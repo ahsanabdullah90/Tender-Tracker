@@ -1,6 +1,6 @@
 import * as cheerio from 'cheerio';
 import { sanitizeOriginUrl } from '../../shared/documentUtils.js';
-import { PORTAL_DEFINITIONS, PortalDefinition } from './portalList.js';
+import { PORTAL_DEFINITIONS, PortalDefinition } from '../domain/portalList.js';
 import { updatePortalHealth } from '../db/index.js';
 import { discoverTenderLinkWithAI, extractTenderListFromHtmlWithAI } from '../services/ocrService.js';
 import { fetchHtmlSmart } from './crawlerDeps.js';
@@ -10,7 +10,8 @@ import {
   parsePortalHtml,
   hasEmptyTenderTableState,
   hasProcurementSignals,
-  compactHtmlForAiExtraction
+  compactHtmlForAiExtraction,
+  sanitizeScrapedItems
 } from './portalParsers.js';
 
 /**
@@ -97,10 +98,16 @@ export function shouldTriggerAutoHeal(fetchError: any, isManualTrigger: boolean 
   if (!fetchError) return false;
   const msg = String(fetchError?.message || fetchError || '');
   const statusCode = Number(fetchError?.statusCode || 0);
-  if (statusCode === 404 || statusCode === 410) return true;
+  if (statusCode === 404 || statusCode === 410 || statusCode === 500) return true;
   if (/^HTTP\s+(404|410|500)\b/i.test(msg)) return true;
   return false;
 }
+
+const PUBLIC_SUFFIX_HOSTS = new Set([
+  'gov.pk', 'com.pk', 'org.pk', 'edu.pk', 'net.pk', 'ac.pk',
+  'gop.pk', 'gos.pk', 'gkp.pk', 'gob.pk',
+  'co.uk', 'gov.uk', 'org.uk', 'com', 'org', 'net', 'pk'
+]);
 
 /**
  * Rule 3: Registrable Domain Boundary — candidate URL must belong to the same hostname/subdomain as the portal
@@ -112,14 +119,15 @@ export function isAllowedPortalDomain(
   redirectedRootUrl?: string
 ): boolean {
   try {
-    const candHost = new URL(candidateUrl).hostname.toLowerCase().replace(/^www\./, '');
+    const candHost = new URL(candidateUrl).hostname.toLowerCase().replace(/^www\./, '').replace(/\.+$/, '');
+    if (!candHost || PUBLIC_SUFFIX_HOSTS.has(candHost)) return false;
     const allowedHosts = new Set<string>();
 
     const addHost = (u?: string) => {
       if (!u) return;
       try {
-        const h = new URL(u).hostname.toLowerCase().replace(/^www\./, '');
-        if (h) allowedHosts.add(h);
+        const h = new URL(u).hostname.toLowerCase().replace(/^www\./, '').replace(/\.+$/, '');
+        if (h && !PUBLIC_SUFFIX_HOSTS.has(h)) allowedHosts.add(h);
       } catch {}
     };
 
@@ -304,7 +312,7 @@ export async function healPortalConnection(
             tendersUrl: candidatePortal.tendersUrl
           });
           if (aiItems.length > 0) {
-            parsed = { items: aiItems, hitlRequired: false };
+            parsed = { items: sanitizeScrapedItems(aiItems, candidatePortal), hitlRequired: false };
           }
         }
 

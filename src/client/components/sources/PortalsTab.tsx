@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ExternalLink, KeyRound, Pencil, Plus, Trash2 } from 'lucide-react';
 import type { PortalHealth } from '../../../shared/types';
+import { isSafeHttpUrl } from '../../../shared/documentUtils';
 import { Button, Chip, Dialog, FIELD_INPUT_CLASS, Panel } from '../../ui';
 import { apiMutate } from '../../utils/apiClient';
 import { formatRelativeAge, isPortalOffline } from '../../utils/format';
@@ -27,14 +28,23 @@ function normalizeUrlInput(raw: string): string {
 export function PortalsTab(
   props: Pick<
     SourcesScreenProps,
-    'portals' | 'onUpdatePortal' | 'onAddPortal' | 'onDeletePortal' | 'onLaunchHitl' | 'onVerifyHitl' | 'onScanSinglePortal'
+    | 'portals'
+    | 'onUpdatePortal'
+    | 'onAddPortal'
+    | 'onDeletePortal'
+    | 'onPortalsChanged'
+    | 'onLaunchHitl'
+    | 'onVerifyHitl'
+    | 'onScanSinglePortal'
   >
 ) {
   const { portals } = props;
   const [editing, setEditing] = useState<PortalHealth | null>(null);
   const [form, setForm] = useState({ portal_name: '', website_url: '' });
+  const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [savingAdd, setSavingAdd] = useState(false);
   const [addForm, setAddForm] = useState({
     portal_name: '',
     website_url: '',
@@ -45,9 +55,11 @@ export function PortalsTab(
   });
   const [addError, setAddError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<PortalHealth | null>(null);
+  const [deletingBusy, setDeletingBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [removeUnreviewedOnDelete, setRemoveUnreviewedOnDelete] = useState(false);
   const [credentialsFor, setCredentialsFor] = useState<PortalHealth | null>(null);
-  const [verifying, setVerifying] = useState<string | null>(null);
+  const [verifyingIds, setVerifyingIds] = useState<Set<string>>(() => new Set());
   const [healing, setHealing] = useState(false);
   const [healMessage, setHealMessage] = useState<string | null>(null);
   const [resetting, setResetting] = useState(false);
@@ -114,15 +126,7 @@ export function PortalsTab(
         website_url: data.tenders_url || form.website_url
       });
       setHealMessage(data.message || 'Restored official default URL.');
-      void Promise.resolve(
-        props.onUpdatePortal(editing.portal_id, {
-          portal_name: data.portal_name || form.portal_name,
-          tenders_url: data.tenders_url,
-          base_url: data.base_url,
-          status: data.status || 'online',
-          last_error_message: null
-        })
-      ).catch(() => {});
+      props.onPortalsChanged?.();
     } catch (err) {
       const errData = (err as { data?: { message?: string } } | null)?.data;
       setHealMessage(
@@ -181,7 +185,7 @@ export function PortalsTab(
                     )}
                   </div>
                   <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[13px]">
-                    {website ? (
+                    {isSafeHttpUrl(website) ? (
                       <a
                         href={website}
                         target="_blank"
@@ -192,6 +196,10 @@ export function PortalsTab(
                         <span className="truncate max-w-[280px] sm:max-w-[420px]">{website}</span>
                         <ExternalLink className="h-3 w-3 shrink-0 opacity-70" />
                       </a>
+                    ) : website ? (
+                      <span className="inline-flex items-center gap-1 font-mono text-[12px] text-ink-muted">
+                        <span className="truncate max-w-[280px] sm:max-w-[420px]">{website}</span>
+                      </span>
                     ) : (
                       <span className="font-mono text-[12px] font-medium text-danger">⚠️ Missing website address</span>
                     )}
@@ -225,11 +233,33 @@ export function PortalsTab(
                     </>
                   )}
 
-                  {state === 'verify' && verifying !== p.portal_id && (
-                    <Button size="sm" variant="primary" onClick={() => { props.onLaunchHitl(p.portal_id); setVerifying(p.portal_id); }}>Verify now</Button>
+                  {state === 'verify' && !verifyingIds.has(p.portal_id) && (
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      onClick={() => {
+                        props.onLaunchHitl(p.portal_id);
+                        setVerifyingIds(prev => new Set(prev).add(p.portal_id));
+                      }}
+                    >
+                      Verify now
+                    </Button>
                   )}
-                  {state === 'verify' && verifying === p.portal_id && (
-                    <Button size="sm" variant="primary" onClick={() => { props.onVerifyHitl(p.portal_id); setVerifying(null); }}>I've finished</Button>
+                  {state === 'verify' && verifyingIds.has(p.portal_id) && (
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      onClick={() => {
+                        props.onVerifyHitl(p.portal_id);
+                        setVerifyingIds(prev => {
+                          const next = new Set(prev);
+                          next.delete(p.portal_id);
+                          return next;
+                        });
+                      }}
+                    >
+                      I've finished
+                    </Button>
                   )}
                   {state === 'offline' && <Button size="sm" onClick={() => props.onScanSinglePortal(p.portal_id)}>Retry</Button>}
                   {state === 'working' && p.status !== 'scanning' && (
@@ -276,29 +306,36 @@ export function PortalsTab(
               <Trash2 className="h-4 w-4" /> Delete portal
             </Button>
             <div className="flex items-center gap-2">
-              <Button onClick={() => { setEditing(null); setEditError(null); }}>Cancel</Button>
+              <Button onClick={() => { setEditing(null); setEditError(null); }} disabled={savingEdit}>Cancel</Button>
               <Button
                 variant="primary"
+                disabled={savingEdit || !form.portal_name.trim() || (Boolean(editing?.tenders_url || editing?.base_url) && !form.website_url.trim())}
                 onClick={async () => {
-                  if (!editing) return;
+                  if (!editing || savingEdit) return;
+                  setSavingEdit(true);
                   setEditError(null);
                   const url = normalizeUrlInput(form.website_url);
                   try {
-                    const ok = await props.onUpdatePortal(editing.portal_id, {
-                      portal_name: form.portal_name.trim(),
-                      tenders_url: url,
-                      base_url: url
-                    });
+                    const payload: Partial<PortalHealth> = {
+                      portal_name: form.portal_name.trim()
+                    };
+                    if (url) {
+                      payload.tenders_url = url;
+                      payload.base_url = url;
+                    }
+                    const ok = await props.onUpdatePortal(editing.portal_id, payload);
                     if (ok === false) {
                       throw new Error('Failed to save portal changes');
                     }
                     setEditing(null);
                   } catch (err: any) {
                     setEditError(err?.message || 'Failed to save portal changes');
+                  } finally {
+                    setSavingEdit(false);
                   }
                 }}
               >
-                Save
+                {savingEdit ? 'Saving…' : 'Save'}
               </Button>
             </div>
           </div>
@@ -360,16 +397,17 @@ export function PortalsTab(
 
       <Dialog
         open={adding}
-        onClose={() => setAdding(false)}
+        onClose={() => { if (!savingAdd) setAdding(false); }}
         title="Add procurement portal"
         footer={
           <>
-            <Button onClick={() => setAdding(false)}>Cancel</Button>
+            <Button onClick={() => setAdding(false)} disabled={savingAdd}>Cancel</Button>
             <Button
               variant="primary"
-              disabled={!addForm.portal_name.trim() || !addForm.website_url.trim()}
+              disabled={savingAdd || !addForm.portal_name.trim() || !addForm.website_url.trim()}
               onClick={async () => {
-                if (!addForm.portal_name.trim() || !addForm.website_url.trim()) return;
+                if (savingAdd || !addForm.portal_name.trim() || !addForm.website_url.trim()) return;
+                setSavingAdd(true);
                 setAddError(null);
                 const websiteUrl = normalizeUrlInput(addForm.website_url);
                 const loginUrl = addForm.login_url.trim() ? normalizeUrlInput(addForm.login_url) : undefined;
@@ -408,10 +446,12 @@ export function PortalsTab(
                   });
                 } catch (err: any) {
                   setAddError(err?.message || 'Failed to add portal');
+                } finally {
+                  setSavingAdd(false);
                 }
               }}
             >
-              Add portal
+              {savingAdd ? 'Adding…' : 'Add portal'}
             </Button>
           </>
         }
@@ -453,12 +493,26 @@ export function PortalsTab(
             <Field label="Access type">
               <select
                 value={addForm.access_mode}
-                onChange={e => setAddForm({ ...addForm, access_mode: e.target.value })}
+                onChange={e => setAddForm({
+                  ...addForm,
+                  access_mode: e.target.value,
+                  tier: e.target.value === 'cloudflare' ? 'playwright' : addForm.tier
+                })}
                 className={FIELD_INPUT_CLASS}
               >
                 <option value="public">Public / Open</option>
                 <option value="login_required">Login Required</option>
                 <option value="cloudflare">Cloudflare / CAPTCHA</option>
+              </select>
+            </Field>
+            <Field label="Scraper engine tier">
+              <select
+                value={addForm.tier}
+                onChange={e => setAddForm({ ...addForm, tier: e.target.value })}
+                className={FIELD_INPUT_CLASS}
+              >
+                <option value="http">Fast HTTP (Cheerio)</option>
+                <option value="playwright">Browser (Playwright)</option>
               </select>
             </Field>
           </div>
@@ -482,32 +536,41 @@ export function PortalsTab(
 
       <Dialog
         open={Boolean(deleting)}
-        onClose={() => { setDeleting(null); setRemoveUnreviewedOnDelete(false); }}
+        onClose={() => { if (!deletingBusy) { setDeleting(null); setDeleteError(null); setRemoveUnreviewedOnDelete(false); } }}
         title="Delete this portal?"
         footer={
           <>
-            <Button onClick={() => { setDeleting(null); setRemoveUnreviewedOnDelete(false); }}>Keep it</Button>
+            <Button onClick={() => { setDeleting(null); setDeleteError(null); setRemoveUnreviewedOnDelete(false); }} disabled={deletingBusy}>Keep it</Button>
             <Button
               variant="danger"
+              disabled={deletingBusy}
               onClick={async () => {
-                if (deleting) {
+                if (!deleting || deletingBusy) return;
+                setDeletingBusy(true);
+                setDeleteError(null);
+                try {
                   if (props.onDeletePortal) {
-                    if (removeUnreviewedOnDelete) {
-                      await props.onDeletePortal(deleting.portal_id, { removeUnreviewedTenders: true });
-                    } else {
-                      await props.onDeletePortal(deleting.portal_id);
+                    const ok = removeUnreviewedOnDelete
+                      ? await props.onDeletePortal(deleting.portal_id, { removeUnreviewedTenders: true })
+                      : await props.onDeletePortal(deleting.portal_id);
+                    if (ok === false) {
+                      throw new Error('Could not delete portal');
                     }
                   } else if (removeUnreviewedOnDelete) {
                     await apiMutate(`/api/portals/${deleting.portal_id}`, 'DELETE', { removeUnreviewedTenders: true });
                   } else {
                     await apiMutate(`/api/portals/${deleting.portal_id}`, 'DELETE');
                   }
+                  setDeleting(null);
+                  setRemoveUnreviewedOnDelete(false);
+                } catch (err: any) {
+                  setDeleteError(err?.message || 'Could not delete portal');
+                } finally {
+                  setDeletingBusy(false);
                 }
-                setDeleting(null);
-                setRemoveUnreviewedOnDelete(false);
               }}
             >
-              Delete
+              {deletingBusy ? 'Deleting…' : 'Delete'}
             </Button>
           </>
         }
@@ -517,6 +580,11 @@ export function PortalsTab(
             Are you sure you want to remove <span className="font-semibold text-ink">{deleting?.portal_name}</span>?
             This will exclude it from future scans and crawler runs.
           </p>
+          {deleteError && (
+            <div role="alert" className="rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger">
+              {deleteError}
+            </div>
+          )}
           <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-line bg-surface-2 px-3 py-2.5 text-xs">
             <input
               type="checkbox"

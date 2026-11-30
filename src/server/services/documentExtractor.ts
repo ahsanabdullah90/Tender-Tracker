@@ -1,9 +1,9 @@
 import { getPktDateKey } from '../../shared/pktDate.js';
 import type { DocType } from '../../shared/types.js';
 import { inferDocType, isPdfBuffer, isDocxBuffer } from '../domain/fileUtils.js';
-import { extractTenderFromImage, summarizeTenderTextWithAI, OcrExtractedData } from './ocrService.js';
+import { extractTenderFromImage, summarizeTenderTextWithAI, hasTextAiEngine, OcrExtractedData } from './ocrService.js';
 import { extractTextWithLocalOcr, isLocalOcrEnabled } from './localOcrService.js';
-import { getGeminiApiKey } from '../db/repositories/systemRepo.js';
+import { getDeepSeekApiKey } from '../db/repositories/systemRepo.js';
 import { DATE_CANDIDATE_PATTERN, parseDateString, normalizeExtractedDate, formatClosingDate } from '../domain/dateParser.js';
 import { isValidReferenceNo } from './deduplicator.js';
 import { tryConsumeDailyAiText, tryConsumeDailyVision } from './ingestBudget.js';
@@ -401,7 +401,7 @@ async function extractFromPlainText(
     control.allowAiCrossCheck &&
     confidence !== 'high' &&
     opts.allowAiCrossCheck !== false &&
-    getGeminiApiKey() &&
+    hasTextAiEngine() &&
     allowAiCall()
   ) {
     try {
@@ -412,7 +412,9 @@ async function extractFromPlainText(
         rawText: digest
       });
       if (ai) {
-        method = 'local_text_ai';
+        if (method !== 'local_ocr') {
+          method = 'local_text_ai';
+        }
         const aiDate = normalizeExtractedDate(ai.closingDateISO);
         if (aiDate && anchored.some(d => sameInstant(d, aiDate, 24 * 3600000))) {
           closing = anchored.find(d => sameInstant(d, aiDate, 24 * 3600000))!;
@@ -525,7 +527,7 @@ export async function extractFromDocument(
         if (localOcr && ocrChars >= MIN_TEXT_CHARS) {
           return extractFromPlainText(localOcr.text, label, labelType, ocrChars, opts, {
             baseMethod: 'local_ocr',
-            allowAiCrossCheck: false,
+            allowAiCrossCheck: Boolean(getDeepSeekApiKey()),
             allowAutoExpire: false
           });
         }

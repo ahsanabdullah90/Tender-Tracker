@@ -101,17 +101,42 @@ export function detectExtensionAndMime(
       return { ext: '.gif', mimeType: 'image/gif' };
     }
     if (buffer[0] === 0x50 && buffer[1] === 0x4b && buffer[2] === 0x03 && buffer[3] === 0x04) {
-      const slice = buffer.subarray(0, Math.min(buffer.length, 2048)).toString('binary');
+      const cleanCt = (contentTypeHeader || '').split(';')[0].trim().toLowerCase();
+      if (cleanCt === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+        return { ext: '.docx', mimeType: cleanCt };
+      }
+      if (cleanCt === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') {
+        return { ext: '.xlsx', mimeType: cleanCt };
+      }
+      const slice = buffer.subarray(0, Math.min(buffer.length, 65536)).toString('binary');
       if (slice.includes('word/')) {
         return { ext: '.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
       }
       if (slice.includes('xl/')) {
         return { ext: '.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
       }
+      const lowerUrl = (urlOrFilename || '').split('?')[0].toLowerCase();
+      if (lowerUrl.endsWith('.docx')) {
+        return { ext: '.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
+      }
+      if (lowerUrl.endsWith('.xlsx')) {
+        return { ext: '.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
+      }
       return { ext: '.zip', mimeType: 'application/zip' };
     }
     if (buffer[0] === 0xd0 && buffer[1] === 0xcf && buffer[2] === 0x11 && buffer[3] === 0xe0) {
+      const cleanCt = (contentTypeHeader || '').split(';')[0].trim().toLowerCase();
+      const lowerUrl = (urlOrFilename || '').split('?')[0].toLowerCase();
+      if (cleanCt === 'application/vnd.ms-excel' || lowerUrl.endsWith('.xls')) {
+        return { ext: '.xls', mimeType: 'application/vnd.ms-excel' };
+      }
       return { ext: '.doc', mimeType: 'application/msword' };
+    }
+    if (
+      (buffer[0] === 0x49 && buffer[1] === 0x49 && buffer[2] === 0x2a && buffer[3] === 0x00) ||
+      (buffer[0] === 0x4d && buffer[1] === 0x4d && buffer[2] === 0x00 && buffer[3] === 0x2a)
+    ) {
+      return { ext: '.tif', mimeType: 'image/tiff' };
     }
   }
 
@@ -125,6 +150,8 @@ export function detectExtensionAndMime(
       case 'image/jpg': return { ext: '.jpg', mimeType: 'image/jpeg' };
       case 'image/webp': return { ext: '.webp', mimeType: 'image/webp' };
       case 'image/gif': return { ext: '.gif', mimeType: 'image/gif' };
+      case 'image/tiff':
+      case 'image/tif': return { ext: '.tif', mimeType: 'image/tiff' };
       case 'application/msword': return { ext: '.doc', mimeType: 'application/msword' };
       case 'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
         return { ext: '.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
@@ -214,6 +241,31 @@ export function inferDocType(labelOrName: string = '', remoteUrl?: string | null
 }
 
 /**
+ * Resolves a single path segment safely as a direct child directory/file of `rootDir`.
+ * Rejects empty strings, dot segments, separators, drive colons, and null bytes.
+ */
+export function resolveSafeSubdir(rootDir: string, segment: string): string | null {
+  if (
+    typeof segment !== 'string' ||
+    !segment ||
+    segment === '.' ||
+    segment === '..' ||
+    segment.includes('/') ||
+    segment.includes('\\') ||
+    segment.includes(':') ||
+    segment.includes('\0')
+  ) {
+    return null;
+  }
+  const resolvedRoot = path.resolve(rootDir);
+  const resolved = path.resolve(resolvedRoot, segment);
+  if (path.dirname(resolved) !== resolvedRoot || resolved === resolvedRoot) {
+    return null;
+  }
+  return resolved;
+}
+
+/**
  * Moves tender folders to .trash and deletes them, calling `onPurgeFailure` when a Windows/Drive file lock holds a handle.
  */
 export function purgeTenderDirsOnDisk(
@@ -232,8 +284,8 @@ export function purgeTenderDirsOnDisk(
   }
 
   for (const id of tenderIds) {
-    if (!id || id.includes('..') || id.includes('/') || id.includes('\\')) continue;
-    const dir = path.resolve(dossiersDir, id);
+    const dir = resolveSafeSubdir(dossiersDir, id);
+    if (!dir) continue;
     if (!fs.existsSync(dir)) continue;
 
     const trashTarget = path.resolve(trashDir, `${id}_${Date.now()}`);
@@ -255,4 +307,18 @@ export function purgeTenderDirsOnDisk(
   }
 
   return { purged, queued };
+}
+
+/**
+ * Detects whether a response Content-Type header or buffered payload represents HTML
+ * rather than a downloadable binary document.
+ */
+export function isHtmlContent(buffer: Buffer, contentTypeHeader?: string): boolean {
+  if (contentTypeHeader) {
+    const cleanCt = contentTypeHeader.split(';')[0].trim().toLowerCase();
+    if (cleanCt === 'text/html' || cleanCt === 'application/xhtml+xml') return true;
+  }
+  if (!buffer || buffer.length === 0) return false;
+  const prefix = buffer.subarray(0, 200).toString('utf8').trim().toLowerCase();
+  return prefix.startsWith('<!doctype html') || prefix.startsWith('<html') || prefix.startsWith('<head');
 }

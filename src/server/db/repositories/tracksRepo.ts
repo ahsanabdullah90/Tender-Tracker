@@ -1,4 +1,4 @@
-import { db, safeJsonParse } from '../connection.js';
+import { db, generateRecordId, safeJsonParse } from '../connection.js';
 import { DomainTrack, CorrigendumLog } from '../../../shared/types.js';
 import { matchTracks, applyDocumentScopeToTracks } from '../../domain/trackMatcher.js';
 import {
@@ -49,13 +49,12 @@ export function getAllDomainTracks(): DomainTrack[] {
 }
 
 export function saveDomainTrack(track: { id?: string; name: string; positive_keywords: string[]; negative_keywords: string[]; is_active?: number }) {
-  const id = track.id || 'track-' + Date.now();
+  const id = track.id || generateRecordId('track');
   const existingById = track.id
     ? (db.prepare('SELECT id, name, positive_keywords, embedding FROM domain_tracks WHERE id = ?').get(track.id) as TrackEmbeddingBackfillRow | undefined)
     : undefined;
-  const existingForEmbedding = existingById || (
-    db.prepare('SELECT id, name, positive_keywords, embedding FROM domain_tracks WHERE name = ?').get(track.name) as TrackEmbeddingBackfillRow | undefined
-  );
+  const existingByName = db.prepare('SELECT id, name, positive_keywords, embedding FROM domain_tracks WHERE name = ?').get(track.name) as TrackEmbeddingBackfillRow | undefined;
+  const existingForEmbedding = existingById || existingByName;
 
   const posJson = JSON.stringify(track.positive_keywords);
   const preserveEmbedding =
@@ -72,6 +71,7 @@ export function saveDomainTrack(track: { id?: string; name: string; positive_key
     ? existingForEmbedding.embedding!
     : serializeEmbedding(computeFastSemanticEmbedding(trackText));
 
+  let persistedId = id;
   if (existingById) {
     db.prepare(`
       UPDATE domain_tracks
@@ -88,11 +88,14 @@ export function saveDomainTrack(track: { id?: string; name: string; positive_key
         is_active = excluded.is_active,
         embedding = excluded.embedding
     `).run(id, track.name, posJson, JSON.stringify(track.negative_keywords), track.is_active ?? 1, embeddingBuf);
+    if (existingByName) {
+      persistedId = existingByName.id;
+    }
   }
 
   // Re-evaluate tenders against tracks when track rules change
   reScoreTendersAgainstTracks();
-  return id;
+  return persistedId;
 }
 
 export function deleteDomainTrack(id: string) {
@@ -120,7 +123,19 @@ export function reScoreTendersAgainstTracks() {
   const tenders = db.prepare('SELECT id, title, description, organization, reference_no, extracted_text, embedding, portal_id, pipeline_status, is_bookmarked, ingestion_status FROM tenders').all() as any[];
 
   const updateStmt = db.prepare(`
-    UPDATE tenders SET domain_tracks = ?, matched_keywords = ?, match_score = ?, semantic_score = ?, embedding = COALESCE(embedding, ?), ingestion_status = ? WHERE id = ?
+    UPDATE tenders
+    SET domain_tracks = ?,
+        matched_keywords = ?,
+        match_score = ?,
+        semantic_score = ?,
+        embedding = COALESCE(embedding, ?),
+        ingestion_status = ?,
+        updated_at = CASE
+          WHEN COALESCE(ingestion_status, 'ready') != 'awaiting_scope' AND ? = 'awaiting_scope'
+            THEN CURRENT_TIMESTAMP
+          ELSE updated_at
+        END
+    WHERE id = ?
   `);
 
   const updateTx = db.transaction(() => {
@@ -175,6 +190,7 @@ export function reScoreTendersAgainstTracks() {
         matchScore,
         baseMatch.semanticScore ?? 0,
         tenderEmbedBuf,
+        nextIngestionStatus,
         nextIngestionStatus,
         tender.id
       );

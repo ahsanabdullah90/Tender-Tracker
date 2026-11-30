@@ -1,10 +1,11 @@
 /**
  * Probe Portals CLI Tool
- * Checks connectivity and HTTP status of all 19 configured portals.
+ * Checks connectivity and HTTP status of all configured portals.
  *
  * Run: npm run probe:portals
  */
-import { PORTAL_DEFINITIONS } from '../src/server/scrapers/portalList.js';
+import { PORTAL_DEFINITIONS } from '../src/server/domain/portalList.js';
+import { sslTolerantDispatcher } from '../src/server/domain/tlsTransport.js';
 
 interface ProbeResult {
   id: string;
@@ -22,9 +23,10 @@ async function probeUrl(url: string): Promise<{ status: number | string; latency
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 10000);
 
-    // Using node-compatible fetch with custom dispatcher / agent if supported
+    // Using node-compatible fetch with SSL-tolerant dispatcher for self-signed .gov.pk portals
     const res = await fetch(url, {
       signal: controller.signal,
+      dispatcher: sslTolerantDispatcher,
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
@@ -52,15 +54,29 @@ async function runProbe() {
   for (const portal of PORTAL_DEFINITIONS) {
     process.stdout.write(`Checking ${portal.id.padEnd(20)} ... `);
     const targetUrl = portal.tendersUrl || portal.baseUrl;
+
+    if (portal.accessMode === 'offline_broken') {
+      const detectedStatus = 'offline_broken';
+      const notes = 'Known offline/unreachable portal (skipped probe)';
+      results.push({
+        id: portal.id,
+        name: portal.name,
+        accessMode: portal.accessMode,
+        httpStatus: 'SKIP',
+        latencyMs: 0,
+        detectedStatus,
+        notes
+      });
+      console.log(`SKIP (offline_broken)`);
+      continue;
+    }
+
     const probe = await probeUrl(targetUrl);
 
     let detectedStatus = 'online';
     let notes = '';
 
-    if (portal.accessMode === 'offline_broken') {
-      detectedStatus = 'offline_broken';
-      notes = 'Known offline/unreachable portal';
-    } else if (probe.status === 'ERR') {
+    if (probe.status === 'ERR') {
       detectedStatus = 'error';
       notes = probe.error || 'Connection failed';
     } else if (typeof probe.status === 'number' && (probe.status === 403 || probe.status === 503)) {

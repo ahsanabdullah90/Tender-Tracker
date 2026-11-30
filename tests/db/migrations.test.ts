@@ -12,6 +12,7 @@ import {
   setSchemaVersion,
   type Migration
 } from '../../src/server/db/index.js';
+import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
 
 const openDatabases: Database.Database[] = [];
 
@@ -33,17 +34,17 @@ afterEach(() => {
 });
 
 describe('Versioned SQLite Migrations (PRAGMA user_version)', () => {
-  it('migrates a fresh user_version=0 DB cleanly through v1..v7, creates tables/FTS5/indexes, and stamps sentinels', () => {
+  it('migrates a fresh user_version=0 DB cleanly through v1..v10, creates tables/FTS5/indexes, and stamps sentinels', () => {
     const memDb = createMemoryDb();
     expect(getSchemaVersion(memDb)).toBe(0);
 
     const result = initDatabase(memDb);
 
-    expect(LATEST_SCHEMA_VERSION).toBe(7);
+    expect(LATEST_SCHEMA_VERSION).toBe(10);
     expect(result.fromVersion).toBe(0);
     expect(result.toVersion).toBe(LATEST_SCHEMA_VERSION);
     expect(result.skipped).toBe(false);
-    expect(result.applied.map(a => a.version)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+    expect(result.applied.map(a => a.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(getSchemaVersion(memDb)).toBe(LATEST_SCHEMA_VERSION);
 
     const expectedTables = [
@@ -57,7 +58,15 @@ describe('Versioned SQLite Migrations (PRAGMA user_version)', () => {
       'deleted_tenders',
       'document_ingest_jobs',
       'deleted_portals',
-      'tenders_fts'
+      'tenders_fts',
+      'companies',
+      'knowledge_base_items',
+      'knowledge_base_chunks',
+      'knowledge_cards',
+      'tender_bid_teams',
+      'rfp_forms',
+      'proposal_drafts',
+      'proposal_snapshots'
     ];
     for (const table of expectedTables) {
       expect(hasTable(memDb, table), table).toBe(true);
@@ -100,7 +109,7 @@ describe('Versioned SQLite Migrations (PRAGMA user_version)', () => {
     const trackCount = (memDb.prepare('SELECT COUNT(*) AS c FROM domain_tracks').get() as { c: number }).c;
     const portalCount = (memDb.prepare('SELECT COUNT(*) AS c FROM portal_health').get() as { c: number }).c;
     expect(trackCount).toBe(6);
-    expect(portalCount).toBe(19);
+    expect(portalCount).toBe(PORTAL_DEFINITIONS.length);
     expect(memDb.prepare("SELECT portal_id FROM deleted_portals WHERE portal_id = 'epads'").get()).toBeDefined();
   });
 
@@ -371,8 +380,17 @@ describe('Versioned SQLite Migrations (PRAGMA user_version)', () => {
 
     const result = initDatabase(memDb);
     expect(result.fromVersion).toBe(6);
-    expect(result.toVersion).toBe(7);
-    expect(result.applied.map(a => a.version)).toEqual([7]);
+    expect(result.toVersion).toBe(LATEST_SCHEMA_VERSION);
+    expect(result.applied.map(a => a.version)).toEqual([7, 8, 9, 10]);
+    expect(hasColumn(memDb, 'tenders', 'gap_report')).toBe(true);
+    expect(hasTable(memDb, 'companies')).toBe(true);
+    expect(hasTable(memDb, 'knowledge_base_items')).toBe(true);
+    expect(hasTable(memDb, 'knowledge_base_chunks')).toBe(true);
+    expect(hasTable(memDb, 'knowledge_cards')).toBe(true);
+    expect(hasTable(memDb, 'tender_bid_teams')).toBe(true);
+    expect(hasTable(memDb, 'rfp_forms')).toBe(true);
+    expect(hasTable(memDb, 'proposal_drafts')).toBe(true);
+    expect(hasTable(memDb, 'proposal_snapshots')).toBe(true);
 
     const epadsRow = memDb.prepare('SELECT portal_id, portal_name FROM tenders WHERE id = ?').get('t-epads-old') as {
       portal_id: string;

@@ -118,6 +118,7 @@ export class NetworkMonitor {
   private cachedStatus: NetworkStatus | null = null;
   private lastCheckedMs: number | null = null;
   private inFlightProbe: Promise<NetworkStatus> | null = null;
+  private probeSeq = 0;
   private deepScanPending = false;
   private passiveTimeouts: PassiveTimeoutEvent[] = [];
   private readonly initialPorts?: Partial<NetworkMonitorPorts>;
@@ -202,6 +203,7 @@ export class NetworkMonitor {
   }
 
   reset(): void {
+    this.probeSeq++;
     this.cachedStatus = null;
     this.lastCheckedMs = null;
     this.inFlightProbe = null;
@@ -231,6 +233,7 @@ export class NetworkMonitor {
       return this.inFlightProbe;
     }
 
+    const probeSeq = ++this.probeSeq;
     const runProbe = async (): Promise<NetworkStatus> => {
       const results = await Promise.all(
         NETWORK_PROBE_ENDPOINTS.map(ep => this.ports.probeEndpoint(ep, NETWORK_PROBE_TIMEOUT_MS))
@@ -272,6 +275,9 @@ export class NetworkMonitor {
         }
       }
 
+      if (probeSeq !== this.probeSeq) {
+        return this.withCurrentCounts(this.cachedStatus ?? next);
+      }
       this.cachedStatus = next;
       this.lastCheckedMs = doneAtMs;
       return this.withCurrentCounts(next);
@@ -339,7 +345,7 @@ export class NetworkMonitor {
 
     if ((!ok && opts.isTimeout) || isSlow) {
       this.passiveTimeouts.push({ host: normHost, at: nowMs });
-      if (this.hasMultiHostPassiveTimeouts(nowMs)) {
+      if (this.hasMultiHostPassiveTimeouts(nowMs) && this.cachedStatus?.state !== 'offline') {
         this.cachedStatus = this.buildStatus(
           'degraded',
           this.cachedStatus?.latencyMs ?? null,

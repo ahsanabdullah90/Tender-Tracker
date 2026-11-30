@@ -1,6 +1,20 @@
 import https from 'https';
 import { Agent as UndiciAgent } from 'undici';
 
+export const strictHttpsAgent = new https.Agent({
+  rejectUnauthorized: true,
+  keepAlive: false,
+  timeout: 90000
+});
+
+export function createStrictDispatcher(): UndiciAgent {
+  return new UndiciAgent({
+    connect: { rejectUnauthorized: true }
+  });
+}
+
+export const strictDispatcher = createStrictDispatcher();
+
 // Agent socket timeout ceiling (90s) sits above per-request timeouts (35s EPMS, 45s-90s PDFs)
 // so individual request timeouts control slow-network cutoffs rather than agent pooling.
 export const sslTolerantAgent = new https.Agent({
@@ -80,4 +94,32 @@ export function isLegacyTlsHost(hostname: string): boolean {
     return false;
   }
   return true;
+}
+
+/**
+ * Merges an existing Cookie header string with incoming Set-Cookie headers,
+ * returning an updated Cookie header string (or undefined when empty).
+ */
+export function mergeCookieHeaders(
+  existing?: string,
+  setCookieHeaders?: string | string[]
+): string | undefined {
+  const map = new Map<string, string>();
+  for (const part of (existing || '').split(';')) {
+    const trimmed = part.trim();
+    const eq = trimmed.indexOf('=');
+    if (eq > 0) map.set(trimmed.slice(0, eq).trim(), trimmed.slice(eq + 1).trim());
+  }
+  const incoming = Array.isArray(setCookieHeaders)
+    ? setCookieHeaders
+    : setCookieHeaders
+      ? [setCookieHeaders]
+      : [];
+  for (const raw of incoming) {
+    const pair = raw.split(';')[0]?.trim() || '';
+    const eq = pair.indexOf('=');
+    if (eq > 0) map.set(pair.slice(0, eq).trim(), pair.slice(eq + 1).trim());
+  }
+  if (map.size === 0) return undefined;
+  return Array.from(map.entries()).map(([k, v]) => `${k}=${v}`).join('; ');
 }

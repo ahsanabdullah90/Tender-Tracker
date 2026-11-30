@@ -6,7 +6,8 @@ import { CachedDossier } from '../../shared/types.js';
 import {
   safeDecodeURIComponent,
   isCorrigendumLabel,
-  isGenericDossierLabel
+  isGenericDossierLabel,
+  isUndpSharepointDownloadUrl
 } from '../../shared/documentUtils.js';
 import { DOSSIERS_DIR, getTenderById } from '../db/index.js';
 import {
@@ -15,7 +16,9 @@ import {
   inferDocType,
   saveTenderDocument
 } from './dossierStore.js';
-import { detectExtensionAndMime, getMimeTypeFromExt } from './fileUtils.js';
+import { detectExtensionAndMime, getMimeTypeFromExt, isHtmlContent } from '../domain/fileUtils.js';
+
+export { isHtmlContent };
 import { maxFileBytes } from './ingestBudget.js';
 import {
   sslTolerantAgent,
@@ -26,6 +29,10 @@ import {
   markLegacyTlsHost
 } from '../domain/tlsTransport.js';
 import { isSppraDownloadUrl, parseSppraDownloadUrl, downloadSppraFileBuffer } from './sppraClient.js';
+import {
+  parseUndpSharepointDownloadUrl,
+  downloadUndpSharepointFileBuffer
+} from './undpSharepointClient.js';
 import { isTransientNetworkError, reportNetworkOutcome, PASSIVE_SLOW_DOC_MS } from './networkMonitor.js';
 
 export { detectExtensionAndMime };
@@ -50,6 +57,16 @@ export function deriveDossierLabel(remoteUrl: string, fallbackLabel?: string, in
       return `${base} ${index}`;
     }
     return base;
+  }
+
+  // 0b. Check for UNDP SharePoint Docs-Public download URL (?SourceUrl=...)
+  const undpSpParams = parseUndpSharepointDownloadUrl(remoteUrl);
+  if (undpSpParams?.sourceUrl) {
+    const rawName = path.basename(safeDecodeURIComponent(undpSpParams.sourceUrl));
+    const cleanName = rawName.replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (cleanName.length > 2) {
+      return cleanName;
+    }
   }
 
   try {
@@ -148,15 +165,6 @@ export interface DownloadDossierOptions {
     referenceNo?: string | null;
     title?: string | null;
   };
-}
-
-export function isHtmlContent(buffer: Buffer, contentTypeHeader?: string): boolean {
-  if (contentTypeHeader) {
-    const cleanCt = contentTypeHeader.split(';')[0].trim().toLowerCase();
-    if (cleanCt === 'text/html' || cleanCt === 'application/xhtml+xml') return true;
-  }
-  const prefix = buffer.subarray(0, 200).toString('utf8').trim().toLowerCase();
-  return prefix.startsWith('<!doctype html') || prefix.startsWith('<html') || prefix.startsWith('<head');
 }
 
 /**
@@ -258,10 +266,17 @@ export function saveManualDossier(
     tender = getTenderById(tenderId);
   } catch {}
 
-  const rawExt = path.extname(originalFilename || '');
+  const rawExt = path.extname(originalFilename || '').toLowerCase();
   const detected = detectExtensionAndMime(buffer, explicitMimeType, originalFilename);
-  const ext = rawExt ? rawExt.toLowerCase() : detected.ext;
-  const mimeType = explicitMimeType || (rawExt ? getMimeTypeFromExt(rawExt) : detected.mimeType);
+  const hasStrongMagicMatch =
+    detected.mimeType === 'application/pdf' ||
+    detected.mimeType.startsWith('image/') ||
+    detected.mimeType.includes('wordprocessingml') ||
+    detected.mimeType.includes('spreadsheetml');
+  const ext = hasStrongMagicMatch ? detected.ext : (rawExt || detected.ext);
+  const mimeType = hasStrongMagicMatch
+    ? detected.mimeType
+    : (explicitMimeType || (rawExt ? getMimeTypeFromExt(rawExt) : detected.mimeType));
 
   const doc = saveTenderDocument(tenderId, buffer, {
     portalCode: tender?.portal_id ? getPortalFileCode(tender.portal_id) : undefined,
@@ -291,6 +306,9 @@ export function fetchFileBuffer(
   if (isSppraDownloadUrl(url)) {
     return downloadSppraFileBuffer(url, options);
   }
+  if (isUndpSharepointDownloadUrl(url)) {
+    return downloadUndpSharepointFileBuffer(url, options);
+  }
   return new Promise((resolve, reject) => {
     if (options?.signal?.aborted) {
       return reject(new Error('File download aborted'));
@@ -302,6 +320,9 @@ export function fetchFileBuffer(
     let parsedUrl: URL;
     try {
       parsedUrl = new URL(url);
+      if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+        return reject(new Error(`Unsupported URL scheme: ${parsedUrl.protocol}`));
+      }
     } catch {
       return reject(new Error(`Invalid URL: ${url}`));
     }
@@ -319,10 +340,16 @@ export function fetchFileBuffer(
     };
     if (cookie) headers['Cookie'] = cookie;
 
+    const totalTimeoutMs = options?.timeoutMs ?? 45000;
+    let wallClockTimer: ReturnType<typeof setTimeout> | null = null;
     let settled = false;
     const finish = (fn: () => void) => {
       if (settled) return;
       settled = true;
+      if (wallClockTimer) {
+        clearTimeout(wallClockTimer);
+        wallClockTimer = null;
+      }
       if (options?.signal) options.signal.removeEventListener('abort', onAbort);
       fn();
     };
@@ -330,17 +357,26 @@ export function fetchFileBuffer(
     const req = client.get(url, {
       agent: isHttps ? (effectiveUseLegacyTls ? legacySslTolerantAgent : sslTolerantAgent) : undefined,
       headers,
-      timeout: options?.timeoutMs ?? 45000
+      timeout: totalTimeoutMs
     }, res => {
-      // Follow redirects cleanly without leaking weak TLS across cross-origin hosts
+      // Follow redirects cleanly without leaking weak TLS or cookies across cross-origin hosts
       if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         res.resume();
-        const nextUrl = new URL(res.headers.location, url).toString();
-        const nextHost = new URL(nextUrl).hostname.toLowerCase();
+        let resolvedRedirect: URL;
+        try {
+          resolvedRedirect = new URL(res.headers.location, url);
+          if (resolvedRedirect.protocol !== 'http:' && resolvedRedirect.protocol !== 'https:') {
+            return finish(() => reject(new Error(`Blocked non-HTTP redirect scheme: ${resolvedRedirect.protocol}`)));
+          }
+        } catch {
+          return finish(() => reject(new Error(`Invalid redirect URL: ${res.headers.location}`)));
+        }
+        const nextUrl = resolvedRedirect.toString();
+        const nextHost = resolvedRedirect.hostname.toLowerCase();
         return finish(() => {
           fetchFileBuffer(
             nextUrl,
-            cookie,
+            nextHost === hostKey ? cookie : undefined,
             redirectCount + 1,
             options,
             nextHost === hostKey ? effectiveUseLegacyTls : false
@@ -355,7 +391,7 @@ export function fetchFileBuffer(
 
       const contentType = String(res.headers?.['content-type'] || '');
       const contentDisposition = String(res.headers?.['content-disposition'] || '');
-      if (contentType.toLowerCase().includes('text/html') || contentType.toLowerCase().includes('application/xhtml+xml')) {
+      if (isHtmlContent(Buffer.alloc(0), contentType)) {
         res.resume();
         req.destroy();
         return finish(() => reject(new Error('Downloaded file is HTML (text/html), not a valid document')));
@@ -398,6 +434,12 @@ export function fetchFileBuffer(
       res.on('error', err => finish(() => reject(err)));
     });
 
+    wallClockTimer = setTimeout(() => {
+      req.destroy();
+      finish(() => reject(new Error('File download timed out')));
+    }, totalTimeoutMs);
+    wallClockTimer.unref?.();
+
     const onAbort = () => {
       req.destroy();
       finish(() => reject(new Error('File download aborted')));
@@ -415,7 +457,7 @@ export function fetchFileBuffer(
               if (shouldCacheHost) markLegacyTlsHost(hostKey);
               resolve(buf);
             })
-            .catch(() => reject(err));
+            .catch(retryErr => reject(retryErr));
         });
       }
       finish(() => reject(err));

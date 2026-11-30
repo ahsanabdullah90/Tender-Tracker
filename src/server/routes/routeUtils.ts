@@ -39,6 +39,7 @@ export function maskApiKey(key?: string | null): string | null {
 }
 
 export function decodeBase64Payload(raw: string): Buffer {
-  const cleanBase64 = String(raw).replace(/^data:[^;]+;base64,/, '');
-  return Buffer.from(cleanBase64, 'base64');
+  const trimmed = String(raw || '').trim();
+  const cleanBase64 = trimmed.replace(/^data:[^;]+;base64,/, '').trim();
+  return cleanBase64 ? Buffer.from(cleanBase64, 'base64') : Buffer.alloc(0);
 }

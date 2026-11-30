@@ -1,6 +1,6 @@
 # 14. Active Backlog & Next Steps
 
-**Last updated:** 2026-11-23 · **System Baseline:** v1.9.0 (Plans A–F implemented: BidBrief, 48h Closing Alerts & Digest, Two-Speed Pagination, Parallel Portal Workers & `ScraperErrorCode`, Production Runtime Separation, Offline `local_ocr` Fallback, Standalone Desktop Window & System Tray, and Network Health Monitor & Anti-Corruption Safeguards; Master Plan Workstreams A–G, Architectural Milestones #1–#5, and Migration `v7` Portal Consistency completed; Next Roadmap Planned: `tenderservice.pk` Re-enablement, `'Watching'` Extension Workflow, Hybrid DeepSeek + Gemini Vision Engine, and `brightspyre` Tender/Consultancy Connector).
+**Last updated:** 2026-11-30 · **System Baseline:** v1.9.0 (Plans A–F implemented: BidBrief, 48h Closing Alerts & Digest, Two-Speed Pagination, Parallel Portal Workers & `ScraperErrorCode`, Production Runtime Separation, Offline `local_ocr` Fallback, Standalone Desktop Window & System Tray, and Network Health Monitor & Anti-Corruption Safeguards; Master Plan Workstreams A–G, Architectural Milestones #1–#5, Migration `v7`–`v10`, UNDP Pakistan Multilateral Connector, and Comprehensive Codebase Audit Waves A–D `AUD-001`–`AUD-068` completed).
 
 This document tracks **active operational items and approved non-breaking feature plans**. All historical investigations and completed fixes are archived in [`docs/archive/`](./archive/).
 
@@ -22,13 +22,26 @@ This document tracks **active operational items and approved non-breaking featur
 
 ---
 
-## 2. Planned Improvements & Active Workstreams (Approved — Planned, Not Yet Executed)
+## 2. Planned Improvements & Active Workstreams (Planned — Not Yet Executed)
 
-### Planned Roadmap: Newspaper Clippings (`tenderservice.pk`), Tight-Deadline Extension Watch, Hybrid AI Engine & Development-Sector Portals (`brightspyre`)
+No code has been written for any workstream in this section. Workstreams 1–4 are approved designs; Workstream 5 is a draft scope expansion specified in [`15-rfp-lifecycle-design.md`](./15-rfp-lifecycle-design.md).
 
-The following four workstreams have been investigated, designed, and approved for upcoming execution (recorded in planning documentation first before any code changes are applied):
+### Execution Order, Sentinel Ports & Dependencies
 
-#### Planned Workstream 1: `tenderservice.pk` (`tender_services`) Re-enablement & Cross-Portal Deduplication
+Tender Tracker incorporates 5 high-value functional workflows ported from the **Sentinel** architecture (translated natively into TypeScript/Node.js/SQLite, omitting Python sidecars, Tauri IPC, and external ChromaDB daemons). The Node.js application process runs with **up to 2 GB RAM headroom** allocated for in-memory processing, vector dot products, multi-page PDF rendering, and document compilation to guarantee snappy desktop responsiveness.
+
+| Phase | Workstream & Sentinel Ports | Depends on | Core Deliverable |
+|---|---|---|---|
+| **Phase 1** | **WS2** ("Watch for Extension") + **Sentinel Feature E** (Anti-Hallucination URL Resolver) | — | `'Watching'` status, 7-day post-deadline retention grace, corrigendum alert banner, and substring/word-overlap ($\ge 0.3$) title-to-`<a>` link resolver in `portalParsers.ts` |
+| **Phase 2** | **WS3** (Hybrid DeepSeek Engine) + **Sentinel Feature A** ("Paste Link" Extraction) | — | Provider-agnostic text client (`deepseek-chat`), privacy tagging (`public_tender` vs `firm_private`), daily budget cap in `ingestBudget.ts`, and "Paste Link" URL extraction tab in `AddTenderModal.tsx` via `POST /api/tenders/extract-url` (SSRF-guarded via `urlSafety.ts`) |
+| **Phase 3** | **WS4** (BrightSpyre Firm Adapter) + **WS1** (`tenderservice.pk` Re-enablement) | Phase 2 (WS3 OCR routing) | BrightSpyre HTTP RDFa connector for firm-level tenders/consultancies; TenderService newspaper clipping downloads, 21-day undated expiry policy, and cross-portal deduplication into statutory tenders |
+| **Phase 4** | **WS5a** (Firm Vault Foundation) + **Sentinel Feature B** (Compliance Gap Engine) + **Feature C** (Hybrid SQLite RAG) | Phase 2 (WS3 text engine) | Multi-company registry, typed Knowledge Cards (`project_credential`, `personnel_cv`, `statutory_proof`) + 1,500-char overlapping text chunk embeddings in SQLite (fast in-memory dot product ranking within 2 GB RAM budget), and on-screen interactive Compliance Gap Analyzer (`gap_report` in `Detail.tsx`) |
+| **Phase 5** | **WS5b–5d** (Proposal Studio) + **Sentinel Feature D** (Drafting Workspace & Word Hand-Off) | Phase 4 (WS5a Vault & Gap Engine) | RFP Prescribed Forms Inventory, 4 Word Packs (`.docx`) on company letterheads, A4 Excel Financial Framework (`.xlsx`), safe `-WORKING.docx` Word hand-off workflow, and Outline-First Custom Document Builder |
+
+Every workstream ships with tests mirroring the `src/` layout, synchronized docs per the `AGENTS.md` matrix, and a green `npm run verify`.
+
+#### Completed Workstream 1: `tenderservice.pk` (`tender_services`) Re-enablement & Cross-Portal Deduplication
+- **Status:** **COMPLETED** (`tenderServicesAdapter.ts`, `portalList.ts` upgraded to `tier: 'http'` / `accessMode: 'public'`, 21-day undated expiry in `tenderLifecycleRepo.ts`, detail discovery in `detailDiscovery.ts`).
 - **Portal Context & Live Probe Findings:**
   - `https://tenderservice.pk` (`tender_services`) is a nationwide newspaper tender clipping aggregator (`171 KB` public listing HTML, 50 rows/page, `a#jobLink` hrefs `/<numeric_id>/<slug>`).
   - Listing rows place the newspaper category in `a#jobLink`, the **real tender scope summary** inside `<font color=grey>`, the **actual procuring agency** inside the HTML comment wrapping `<a id="company_sub_link">`, and the **newspaper publication date** in `calendar-search.php?date=YYYY-MM-DD`.
@@ -36,46 +49,58 @@ The following four workstreams have been investigated, designed, and approved fo
 - **Planned Implementation Steps:**
   1. **Dedicated Portal Adapter (`src/server/scrapers/adapters/`) & Config (`src/server/domain/portalList.ts`):** Re-enable `tender_services` (`tier: 'http'`, `accessMode: 'public'`, `tendersUrl: 'https://tenderservice.pk'`, query pagination `?page=N` with `quickMaxPages: 2` / `deepMaxPages: 5`), running in **Phase 2** of Two-Phase Scan Execution after the 7 statutory boards.
   2. **Clean Field Mapping:** Use the `<font color=grey>` scope summary as `title`, the uncommented/detail `Company Name` as `organization` (never `"Tender Service"`), treat the listing date strictly as `publishDate` (`closingDate: null` until extracted from the clipping), and never store synthetic `Ts<id>e` aggregator IDs as `reference_no` so statutory reference numbers cannot collide or mismatch.
-  3. **Authenticated Clipping Enrichment & Stage 2 OCR:** When operator credentials (`username`/`password`) are configured for `tender_services`, authenticate via `src/server/scrapers/portalAuth.ts`, download the newspaper clipping image from the detail page into `data/dossiers/`, and extract `closingDate`, `referenceNo`, and `BidBrief` via Stage 2 Vision / OCR (`src/server/services/documentExtractor.ts`).
-  4. **Cross-Portal Deduplication against Statutory Boards:** Leverage undated-vs-dated cross-portal matching in `src/server/services/deduplicator.ts` and `src/server/scrapers/ingestPipeline.ts` so newspaper notices that duplicate a statutory tender (`epms_ppra`, `punjab_eproc`, `sppra`, `kppra`, `bppra`, `gilgit`, `ajk_ppra`) merge cleanly into `secondary_sources` (*"Also listed on Tender Services Pakistan"*) and attach the newspaper clipping to the canonical statutory tender's `cached_dossiers` with zero duplicate Inbox cards.
+  3. **Authenticated Clipping Enrichment & Stage 2 OCR:** When operator credentials are configured for `tender_services`, authenticate via `src/server/scrapers/portalAuth.ts`, download the clipping image into `data/dossiers/`, and extract `closingDate`, `referenceNo`, and `BidBrief` via the WS3 Vision / OCR routing (`src/server/services/documentExtractor.ts`).
+  4. **Cross-Portal Deduplication against Statutory Boards:** Leverage undated-vs-dated cross-portal matching in `src/server/services/deduplicator.ts` and `src/server/scrapers/ingestPipeline.ts` so newspaper notices that duplicate a statutory tender merge into `secondary_sources` (*"Also listed on Tender Services Pakistan"*) and attach the clipping to the canonical tender's `cached_dossiers` with zero duplicate Inbox cards.
+  5. **Volume & Cost Guards:** Download and OCR clippings only for rows that match an active domain track; clipping OCR counts against the existing Vision / OCR budgets in `src/server/services/ingestBudget.ts`.
+  6. **Undated Expiry Policy:** A `tender_services` tender whose closing date is never extracted expires from the Inbox 21 days after its newspaper `publishDate`, unless tracked or watched.
+- **Acceptance Criteria:** Offline fixture parser test covering title / agency / publish-date mapping; no `Ts<id>e` value ever stored as `reference_no`; a fixture duplicate of a statutory tender merges into `secondary_sources` with zero new Inbox rows; untracked-track rows trigger no clipping download.
 
-#### Planned Workstream 2: Tight-Deadline "Watch for Date Extension" (`'Watching'`) Workflow
+#### Completed Workstream 2: Tight-Deadline "Watch for Date Extension" (`'Watching'`) & Sentinel URL Guard
+- **Status:** **COMPLETED** (Migration `v8`, repository methods, 7-day retention grace, UI Watching filter pill and button, Corrigendum alert banner, Sentinel anti-hallucination URL resolver).
 - **Problem Statement:** Some relevant tenders are discovered when the closing deadline is too close (e.g., $\le 3\text{–}5\text{ days}$) to prepare a full bid, unless the procuring agency issues a **Corrigendum / Date Extension Notice** (often published on the closing day or 1–3 days after in newspapers or on the statutory portal).
-- **Planned Implementation Steps:**
-  1. **First-Class `'Watching'` Status (`src/shared/types.ts`, `src/server/db/repositories/tendersRepo.ts`):** Add `'Watching'` (*"Watching for Extension"*) alongside `'New Opportunity'`, `'Under Review'`, and `'Passed'` in `TENDER_STATUSES`.
-  2. **1-Click Action & Inbox Filter Pill (`src/client/components/InboxScreen.tsx`, `src/client/components/inbox/Detail.tsx`):** Add a **"Watch for Extension"** button next to **Track This Bid** and **Pass** (highlighted when a tender closes within $\le 5\text{ days}$), plus a dedicated **`Watching (N)`** filter pill in the Inbox header so active Bid Pipeline lanes stay uncluttered.
-  3. **Extended 7-Day Post-Deadline Retention Grace (`src/server/services/retention.ts`):** Exempt `'Watching'` tenders from immediate post-deadline archival and retain them for **7 days past `closing_date`** so late extension notices and newspaper corrigenda are captured.
-  4. **Automatic Re-Promotion on Extension / Corrigendum (`src/server/scrapers/ingestPipeline.ts`, `src/server/services/documentApply.ts`):** Whenever a re-scan, statutory update, or `tenderservice.pk` newspaper clipping detects `isCorrigendum = true` or a later `closing_date` on a `'Watching'` tender, automatically set `has_corrigendum = 1`, `viewed = 0`, surface it in the top Inbox Corrigendum Alert Banner and Daily Digest (`src/server/db/repositories/systemRepo.ts`), and notify the operator that the bid window has re-opened.
+- **Delivered Implementation:**
+  1. **First-Class `'Watching'` Status (`src/shared/types.ts`, `src/server/db/schema.ts`, `src/server/db/repositories/tendersRepo.ts`):** Added `'Watching'` (*"Watching for Extension"*) to `TENDER_STATUSES`, with schema migration `v8` (`LATEST_SCHEMA_VERSION = 8`) adding `gap_report` column, and an updated state machine in `docs/06-pipeline-and-workflow.md`.
+  2. **1-Click Action & Inbox Filter Pill (`src/client/components/InboxScreen.tsx`, `src/client/components/inbox/Detail.tsx`):** Added a **"Watch for Extension"** button next to **Track this bid** and **Pass** (highlighted when closing within $\le 5\text{ days}$), plus a **`Watching (N)`** quick filter pill and Corrigendum alert banner.
+  3. **Extended 7-Day Post-Deadline Retention Grace (`src/server/services/retention.ts`, `src/server/db/repositories/tenderLifecycleRepo.ts`):** Retains `'Watching'` tenders for **7 days past `closing_date`** so late extension notices and newspaper corrigenda are captured; afterwards they retire to `Passed` with reason `"No extension issued"`.
+  4. **Automatic Re-Promotion on Extension / Corrigendum (`src/server/scrapers/ingestPipeline.ts`):** When a re-scan detects `isCorrigendum = true` or a later `closing_date` on a `'Watching'` tender, sets `has_corrigendum = 1`, `viewed = 0`, logs scope corrigendum, and surfaces it via the alert banner.
+  5. **Sentinel Anti-Hallucination URL Resolver (`src/server/domain/detailDiscovery.ts`, `src/server/services/ocrService.ts`):** Substring and word-overlap ($\ge 0.3$) title-to-`<a>` link matching in `extractTenderListFromHtmlWithAI` post-processing so broken-layout AI scraping fallbacks never persist fabricated detail URLs.
+- **Verification:** Unit tests passing in `tests/scraper/retention.test.ts`, `tests/unit/anti-hallucination-url.test.ts`, `tests/db/migrations.test.ts`, and `tests/unit/docs-consistency.test.ts`.
 
-#### Planned Workstream 3: Hybrid DeepSeek (`deepseek-chat`) + Gemini Vision AI Engine
-- **Architecture Decision:** Adopt a **Hybrid AI Architecture** pairing **DeepSeek-V3 (`deepseek-chat`)** as the high-precision, low-cost text & structured-extraction engine with **Gemini Vision (or optional OpenAI-compatible Vision)** + **Local Tesseract OCR** for scanned documents and newspaper clippings:
-  1. **DeepSeek Text Engine for Digital PDFs, Word Docs & Executive Summaries (`src/server/services/ocrService.ts`, `src/server/services/documentExtractor.ts`, `src/server/scrapers/tenderAnalysis.ts`):**
-     - Route all digital text extraction (`chars >= 200` from `pdfjs-dist` or `mammoth`, which accounts for ~70% of dossiers) and manual **"Analyze with AI"** requests to DeepSeek (`https://api.deepseek.com/v1/chat/completions`, model `deepseek-chat`, `response_format: { type: 'json_object' }`, `temperature: 0.1`).
-     - Extract structured `BidBrief` (`bidSecurityAmount`, `tenderFee`, `requiredRegistrations`, `requiredExperience`, `deliverablesSummary`, `bidMethod`), verified `closingDateISO`, `referenceNo`, `issuingOrg`, and a rich 4–6 bullet **Executive Summary (`summaryScope`)**.
-  2. **Upgraded `local_ocr` $\rightarrow$ DeepSeek Cleanup Pipeline (`src/server/services/documentExtractor.ts`, `src/server/runtime/ingestWorker.ts`):**
-     - When a scanned PDF or image is processed via local `tesseract.js` (`src/server/services/localOcrService.ts`), pass the raw OCR text through DeepSeek (`allowAiCrossCheck: true` when `deepseek_api_key` is configured) so DeepSeek reconstructs noisy OCR tables and produces a complete `BidBrief` and Executive Summary even without Vision quota.
-  3. **Vision Stage Reserved Strictly for Scanned NITs & Clippings (`chars < 200`):**
-     - Use Gemini Vision (`gemini_api_key`) or an optional OpenAI-compatible Vision model (`vision_base_url` / `vision_model`) exclusively for raw visual images and scanned PDFs (`tenderservice.pk` newspaper clippings and scanned NITs), falling back automatically to `local_ocr` + DeepSeek text analysis if Vision is unconfigured or rate-limited.
-  4. **Settings & Operator UI (`src/server/db/repositories/systemRepo.ts`, `src/server/routes/system.routes.ts`, `src/client/components/sources/DataTab.tsx`):**
-     - Store `deepseek_api_key`, `deepseek_base_url` (default `https://api.deepseek.com/v1`), and `deepseek_model` (default `deepseek-chat`) in `app_settings` alongside `gemini_api_key`, and expose both **Text AI Engine (DeepSeek)** and **Vision OCR Engine (Gemini)** status cards in **Configuration $\rightarrow$ Data & AI**.
+#### Completed Workstream 3: Hybrid DeepSeek Engine & Sentinel "Paste Link" Extraction
+- **Status:** **COMPLETED** (Provider-agnostic OpenAI-compatible client `textAiClient.ts` with `public_tender` / `firm_private` privacy tagging, DeepSeek-first routing in `ocrService.ts` / `documentExtractor.ts` / `tenderAnalysis.ts`, `local_ocr` DeepSeek cleanup, SSRF-guarded `POST /api/tenders/extract-url` + `singleOpportunityExtractor.ts`, "Paste URL" tab in `AddTenderModal.tsx`, and `POST /api/ai/text-config` + Text AI Engine card in `DataTab.tsx`).
+- **Architecture Decision:** Pair **DeepSeek-V3 (`deepseek-chat`)** as the text and structured-extraction engine with **Gemini Vision** (or an optional OpenAI-compatible Vision endpoint) plus **local Tesseract OCR** for scanned documents and clippings:
+  1. **DeepSeek Text Engine (`src/server/services/textAiClient.ts`, `src/server/services/ocrService.ts`, `src/server/services/documentExtractor.ts`, `src/server/scrapers/tenderAnalysis.ts`):** Routes digital text (`chars >= 200` from `pdfjs-dist` or `mammoth`) and manual **"Analyze with AI"** requests to DeepSeek (`response_format: { type: 'json_object' }`, `temperature: 0.1`) to extract `BidBrief`, `closingDateISO`, `referenceNo`, `issuingOrg`, and a 4–6 bullet Executive Summary (`summaryScope`), falling back to Gemini text models when unconfigured.
+  2. **`local_ocr` $\rightarrow$ DeepSeek Cleanup (`src/server/services/documentExtractor.ts`):** Passes raw `tesseract.js` output (`src/server/services/localOcrService.ts`) through DeepSeek when a DeepSeek key is configured, producing a complete `BidBrief` without Vision quota while preserving `canAutoExpire: false` (`DL-7`/`AI-3`).
+  3. **Vision Reserved for Visual Documents (`chars < 200`):** Gemini Vision handles scanned NITs and clippings only, falling back to `local_ocr` + DeepSeek when unconfigured or rate-limited.
+  4. **Provider-Agnostic Client & Privacy Class:** `callTextAiCompletion` (`src/server/services/textAiClient.ts`) declares `privacyClass: 'public_tender' | 'firm_private'` on every call so firm data (WS5) can be routed to a different provider later without code changes.
+  5. **Sentinel "Paste Link" Single Opportunity Extraction:** Added a **"Paste URL"** tab in `AddTenderModal.tsx` backed by `POST /api/tenders/extract-url` and `extractSingleOpportunityFromUrl` (`src/server/scrapers/singleOpportunityExtractor.ts`, using `urlSafety.ts` for SSRF protection $\rightarrow$ `fetchHtmlSmart` $\rightarrow$ DeepSeek JSON extraction) so off-portal RFPs discovered on WhatsApp, email, or unindexed sites can be ingested into the Inbox with one click.
+  6. **Budget Cap & Operator UI (`src/server/db/repositories/systemRepo.ts`, `src/server/routes/system.routes.ts`, `src/client/components/sources/DataTab.tsx`):** DeepSeek calls count against the daily text budget in `src/server/services/ingestBudget.ts`. Stores `deepseek_api_key`, `deepseek_base_url` (default `https://api.deepseek.com/v1`), and `deepseek_model` (default `deepseek-chat`) in `app_settings`, surfacing **Text AI Engine** and **Vision OCR Engine** status cards in **Sources & Keywords $\rightarrow$ Data**.
+- **Verification:** Unit tests passing in `tests/unit/deepseek-engine.test.ts` (mocked OpenAI-compatible payload/cooldowns, SSRF guard on private/loopback IPs, 404 rejection, and structured URL extraction) plus full `npm run verify`.
 
-#### Planned Workstream 4: BrightSpyre (`resume.brightspyre.com`) Tender & Consultancy Connector
+#### Completed Workstream 4: BrightSpyre (`resume.brightspyre.com`) Firm-Level Tender & Consultancy Connector
+- **Status:** **COMPLETED** (`brightspyreAdapter.ts` with `isFirmLevelBrightspyreNotice` filter, `portalList.ts` registration `BSPYRE`, `?category=604` + `?category=287` crawl in `crawlerEngine.ts`, ToR `uploadtor/*.pdf` detail enrichment).
 - **Portal Context & Live Probe Findings (`2026-11-23`):**
-  - **Direct HTTP Access Verified (`tier: 'http'`):** Live testing via `fetchHtmlWithTolerantAgent` (`src/server/scrapers/htmlFetcher.ts`) confirmed that `https://resume.brightspyre.com` serves full server-side rendered HTML (`200 OK`, `~194 KB` on listing pages, `~48 KB` on detail pages) directly over standard HTTP without Cloudflare challenge blocking or Playwright browser overhead.
-  - **High-Value NGO / Donor / Development-Sector Coverage:** BrightSpyre is a primary procurement & consultancy board for Pakistani NGOs, INGOs, and donor-funded programs (FCDO/Palladium E4H, UNESCO/PJN, Relief International, Better Cotton Initiative, Adam Smith International, SIF, CBM, PVDP, HOPE'87, NIDA-Pakistan) that rarely appear on government PPRA boards.
-  - **Clean Schema.org RDFa Markup & Direct ToR Attachments:**
-    - Listing pages render `[typeof="JobPosting"]` cards with explicit RDFa attributes:
-      - Title & detail URL: `a.title-job` (`href="/jobs/<id>"` $\rightarrow$ `https://resume.brightspyre.com/jobs/<id>`)
-      - Organization: `[property="hiringOrganization"] [property="name"]` / `span[type="PropertyValue"]`
-      - Publish Date & Closing Date: `span[property="datePosted"]` (`YYYY-MM-DD`) and `span[property="validThrough"]` (`YYYY-MM-DD`)
-      - Category & Type: `span[property="occupationalCategory"]` (e.g. `Tender`, `Consultancy`), `span[property="employmentType"]` (e.g. `Tender`, `Consultancy`, `Full Time`, `Contractual`), and description snippet `span[property="description"]`
-      - Location hashtags: `ul li.tags-default a` (e.g. `#Islamabad`, `#Lahore`, `#Karachi`)
-    - Detail pages (`/jobs/<id>`) contain the full HTML Terms of Reference (ToR) / RFP / RFQ body, tender reference numbers, submission instructions, and direct downloadable ToR PDFs hosted under `https://www.brightspyre.com/uploadtor/<id>_job_<filename>.pdf`.
-- **Planned Implementation Steps (Separating Tenders/Consultancies from HR Jobs):**
-  1. **Multi-Category Crawl Targets:** Register canonical portal `brightspyre` (`name: 'BrightSpyre Tenders & Consultancies'`, `baseUrl: 'https://resume.brightspyre.com'`, `tendersUrl: 'https://resume.brightspyre.com/jobs?category=604'`, `category: 'Aggregator'`, `fileCode: 'BSPYRE'`, `tier: 'http'`, `accessMode: 'public'`) with a dedicated adapter in `src/server/scrapers/adapters/` that fetches:
-     - **`?category=604` (`Tender` category — 11 active RFPs/RFQs/EOIs/Tenders):** Ingest all active procurement notices.
-     - **`?category=287` (`Consultancy` category) & Page 1–2 of `/jobs` (`employmentType === 'Consultancy'`):** Ingest institutional and short-term technical assistance (STTA) consultancies, EOIs, and ToRs (e.g., AI portal development, policy frameworks, third-party evaluations, public procurement specialists) while **strictly filtering out** standard HR employment jobs (`employmentType` in `Full Time`, `Part Time`, `Internship`, `Contractual` staff roles like *"Family Doctor"*, *"Procurement Officer"*, *"Country Director"*, or *"Behavior Therapist"* unless flagged as `Tender`/`RFP`/`RFQ`/`EOI`/`ToR`).
-  2. **Detail Enrichment & ToR PDF Discovery:** Extract the full detail-page ToR text into `extracted_text` / `BidBrief` and automatically queue any `https://www.brightspyre.com/uploadtor/*.pdf` links as primary dossier attachments.
+  - **Direct HTTP Access Verified (`tier: 'http'`):** `fetchHtmlWithTolerantAgent` (`src/server/scrapers/htmlFetcher.ts`) retrieves full server-rendered HTML (`200 OK`, `~194 KB` listing pages, `~48 KB` detail pages) without Cloudflare blocking or Playwright.
+  - **High-Value NGO / Donor Coverage:** Procurement and consultancy notices from NGOs, INGOs, and donor programmes (FCDO/Palladium, UNESCO/PJN, Relief International, BCI, Adam Smith International, SIF, CBM, PVDP, HOPE'87, NIDA-Pakistan) that rarely appear on PPRA boards.
+  - **Schema.org RDFa Markup:** `[typeof="JobPosting"]` cards expose title & link (`a.title-job`), organization (`[property="hiringOrganization"] [property="name"]`), `datePosted` / `validThrough` (`YYYY-MM-DD`), `occupationalCategory`, `employmentType`, `description`, and location tags (`ul li.tags-default a`). Detail pages (`/jobs/<id>`) carry the full ToR / RFP text and ToR PDFs under `https://www.brightspyre.com/uploadtor/<id>_job_<filename>.pdf`.
+- **Planned Implementation Steps (Firms Only — operator decision 2026-11-23):**
+  1. **Crawl Targets:** Register canonical portal `brightspyre` (`name: 'BrightSpyre Tenders & Consultancies'`, `baseUrl: 'https://resume.brightspyre.com'`, `tendersUrl: 'https://resume.brightspyre.com/jobs?category=604'`, `category: 'Aggregator'`, `fileCode: 'BSPYRE'`, `tier: 'http'`, `accessMode: 'public'`) with a dedicated adapter in `src/server/scrapers/adapters/` that fetches `?category=604` (Tender) and `?category=287` (Consultancy).
+  2. **Firm-Level Filter:** Ingest all `Tender` notices. Ingest `Consultancy` notices only when the title or description signals a firm-level procurement (`RFP`, `RFQ`, `EOI`, `Expression of Interest`, `Tender`, `Terms of Reference`, `consulting firm`, `firm`, `organization`, `invites bids`, `Invitation to Bid`). Exclude individual consultant positions (e.g. STTA associate / specialist roles, `Individual Consultant` only, CV-based applications) and all `Full Time` / `Part Time` / `Contractual` / `Internship` employment posts. Notices addressed to *"firm / individual consultant"* are kept.
+  3. **Detail Enrichment & ToR PDF Discovery:** Extract the detail-page ToR text into `extracted_text` / `BidBrief` and queue `uploadtor/*.pdf` links as primary dossier attachments.
+- **Acceptance Criteria:** Offline fixture tests proving the 11 Tender cards are ingested, firm-level EOIs (e.g. BRDS workshop EOI, HOPE'87 evaluation ITB) are kept, and individual STTA roles plus HR jobs are rejected; ToR PDF links are queued as attachments.
+
+#### Planned Workstream 5: RFP Lifecycle, Multi-Company / JV Firm Vault & Proposal Studio (Draft — Under Design)
+- **Full specification:** [`15-rfp-lifecycle-design.md`](./15-rfp-lifecycle-design.md) — operator decisions, scope boundaries, data model, forms inventory, output catalog, versioning, formatting standard, and acceptance criteria.
+- **Summary:**
+  - **Memory & Performance:** Single-process Node.js with up to 2 GB RAM headroom for fast in-memory dot-product vector ranking, multi-page PDF processing, and Word/Excel compilation (<15ms retrieval, sub-second UI responsiveness, no ChromaDB daemons).
+  - **Firm Vault (Hybrid Knowledge Model):** Layer 1 reference documents (1–5 past proposals) + Layer 2A typed, operator-verified Knowledge Cards (`project_credential`, `personnel_cv`, `statutory_proof`) + Layer 2B 1,500-char overlapping text chunks for narrative/methodology RAG; Fact-Lock rule with `[ACTION REQUIRED: …]` callouts instead of invented facts.
+  - **Sentinel Compliance Gap Engine:** Zero-shot compliance auditor checking RFP text against firm credentials, saving to `tenders.gap_report` and rendering interactive risk cards in `Detail.tsx`.
+  - **Multi-Company & JV:** Company registry with per-company letterheads; per-bid Lead Bidder + JV partners with attributed pooling and per-member statutory checks.
+  - **RFP Prescribed Forms Inventory:** Forms in the RFP / EOI / PQ detected and used as-is (fidelity `exact` / `rebuilt` / `manual`), with house templates only as fallback.
+  - **Outputs:** 4 Word packs (Go/No-Go & Compliance, Pre-Bid Queries, Technical Proposal, Submission & Declarations), an A4-formatted Excel Financial Framework (heads and guidance; figures entered by the operator), and an outline-first Custom Document Builder. English only; no embedded signatures or stamps.
+  - **Versioning & Word Hand-Off:** Immutable generated versions, a safe `-WORKING.docx` working copy that the app never overwrites, section redrafts as paste-in snippets, stale flags on corrigenda or card changes, and a frozen submitted snapshot.
+  - **Operations:** Firm Vault and submitted snapshots added to daily backups; firm content never logged; dedicated AI budget.
+- **Phases:** **5a Foundation & Gap Analysis (COMPLETED)** → **5b Evaluate (COMPLETED)** → **5c Propose (COMPLETED)** → **5d Custom (COMPLETED)** (all acceptance criteria verified across Phases 4–5).
 
 ---
 
@@ -152,8 +177,6 @@ This master plan establishes the complete **7-portal statutory procurement backb
   3. Synchronize documentation (`docs/02`, `docs/03`, `docs/04`, `docs/05`, `docs/08`, `docs/12`, `docs/14`, `README.md`).
   4. Run `npm run verify` to achieve 0 TypeScript errors, passing test suites, and clean builds.
 - **Status:** `COMPLETED (2026-11-22)` — Added offline contract and dedup suites (`tests/scraper/kp-api.test.ts`, `tests/scraper/ajk-ppra.test.ts`, `tests/scraper/portal-contracts.test.ts`, `tests/unit/deduplicator.test.ts`), finished 19-portal audit across `docs/` and `scripts/`, and passed full `npm run verify`.
-
----
 
 ---
 
@@ -270,7 +293,7 @@ This master plan establishes the complete **7-portal statutory procurement backb
 
 - **Item 7 (Direct Tests for Re-scan & Governance `ID-1`, `DL-3`, `DL-4`, `GOV-6`)**: Proven by dedicated test suites: `tests/scraper/rescan-pipeline.test.ts`, `tests/scraper/healer-rules.test.ts`, `tests/unit/referenceNo.test.ts`, and `tests/unit/trackMatcher.test.ts`.
 
-- **Item 8 (Automated Documentation Check `QA-4`)**: Proven by `tests/unit/docs-consistency.test.ts` verifying all file paths, canonical portal count (19), and table schemas.
+- **Item 8 (Automated Documentation Check `QA-4`)**: Proven by `tests/unit/docs-consistency.test.ts` verifying all file paths, canonical portal count (21), and table schemas.
 
 - **Item 9 (Measure Line Coverage `QA-2`)**: Measured baseline at 84.62% lines (82.84% statements, 81.67% functions, 73.59% branches) with per-submodule coverage exceeding 90% in repositories, deduplication, date parsing, and scrapers. Enforced via thresholds in `vitest.config.ts`.
 

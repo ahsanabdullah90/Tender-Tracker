@@ -112,45 +112,31 @@ export function parseDateString(raw: string): string | null {
 
     // 3a. Full ISO timestamp with an explicit offset (e.g. "...Z" or "...+05:00") is already unambiguous.
     // Re-reading it as PKT wall-clock time would shift UTC timestamps by 5 hours on every round trip.
-    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i.test(str)) {
+    const explicitIsoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i);
+    if (explicitIsoMatch) {
+      const y = parseInt(explicitIsoMatch[1], 10);
+      const m = parseInt(explicitIsoMatch[2], 10);
+      const dayNum = parseInt(explicitIsoMatch[3], 10);
+      if (!isValidCalendarDay(y, m, dayNum)) return null;
       const d = new Date(str);
       if (isNaN(d.getTime()) || !isPlausibleTenderYear(d.getUTCFullYear())) return null;
       return d.toISOString();
     }
 
-    // 3. ISO format YYYY-MM-DD with optional time
-    const isoMatch = cleanStr.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+    // 3. ISO format YYYY-MM-DD (or YYYY/MM/DD) with optional time and AM/PM
+    const isoMatch = cleanStr.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?/i);
     if (isoMatch) {
       const year = parseInt(isoMatch[1], 10);
       const month = parseInt(isoMatch[2], 10);
       const day = parseInt(isoMatch[3], 10);
-      const hour = isoMatch[4] ? parseInt(isoMatch[4], 10) : 14;
-      const minute = isoMatch[5] ? parseInt(isoMatch[5], 10) : 0;
-      const second = isoMatch[6] ? parseInt(isoMatch[6], 10) : 0;
-
-      if (
-        isValidCalendarDay(year, month, day) &&
-        isPlausibleTenderYear(year) &&
-        hour >= 0 && hour < 24 &&
-        minute >= 0 && minute < 60 &&
-        second >= 0 && second < 60
-      ) {
-        const hStr = String(hour).padStart(2, '0');
-        const mStr = String(minute).padStart(2, '0');
-        const sStr = String(second).padStart(2, '0');
-        const d = new Date(Date.parse(`${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}T${hStr}:${mStr}:${sStr}+05:00`));
-        if (!isNaN(d.getTime())) {
-          return d.toISOString();
-        }
-      }
-      return null;
+      return resolvePktDateTime(year, month, day, isoMatch[4], isoMatch[5], isoMatch[6], isoMatch[7]);
     }
 
     // 4. Fallback standard parse. V8 reads many short strings ("12", "Lot 3", "15 June") as dates
-    // in 2001, so only accept it when the text carries an explicit 4-digit year and that year is
-    // plausible for a tender (docs/16 A11).
+    // in 2001, and reads bare "2026" as Jan 1 2026, so require an explicit year plus a month word.
+    if (/^\d{4}$/.test(cleanStr)) return null;
     const yearMatch = str.match(/(?<!\d)(20\d{2})(?!\d)/);
-    if (yearMatch) {
+    if (yearMatch && /[a-z]{3}/i.test(cleanStr)) {
       const fallback = new Date(str);
       if (!isNaN(fallback.getTime()) && isPlausibleTenderYear(fallback.getUTCFullYear()) && fallback.getUTCFullYear() === parseInt(yearMatch[1], 10)) {
         return fallback.toISOString();
@@ -159,6 +145,123 @@ export function parseDateString(raw: string): string | null {
   } catch {}
 
   return null;
+}
+
+const NY_TIME_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/New_York',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23'
+});
+
+function readTimeZoneWallClockMs(utcMs: number): number {
+  const parts = NY_TIME_FORMATTER.formatToParts(new Date(utcMs));
+  const map: Record<string, number> = {};
+  for (const p of parts) {
+    if (p.type !== 'literal') {
+      map[p.type] = parseInt(p.value, 10);
+    }
+  }
+  return Date.UTC(map.year, (map.month || 1) - 1, map.day, map.hour || 0, map.minute || 0, map.second || 0);
+}
+
+function resolveAmericaNewYorkDateTime(
+  year: number,
+  month: number,
+  day: number,
+  hourRaw?: string,
+  minuteRaw?: string,
+  secondRaw?: string,
+  meridiem?: string
+): string | null {
+  let hour = hourRaw ? parseInt(hourRaw, 10) : 17;
+  const minute = minuteRaw ? parseInt(minuteRaw, 10) : 0;
+  const second = secondRaw ? parseInt(secondRaw, 10) : 0;
+
+  if (meridiem) {
+    const upper = meridiem.toUpperCase();
+    if (hour < 1 || hour > 12) return null;
+    if (upper === 'AM') {
+      if (hour === 12) hour = 0;
+    } else if (upper === 'PM') {
+      if (hour !== 12) hour += 12;
+    }
+  }
+
+  if (
+    !isValidCalendarDay(year, month, day) ||
+    !isPlausibleTenderYear(year) ||
+    hour < 0 || hour >= 24 ||
+    minute < 0 || minute >= 60 ||
+    second < 0 || second >= 60
+  ) {
+    return null;
+  }
+
+  const targetWallMs = Date.UTC(year, month - 1, day, hour, minute, second);
+  let utcMs = targetWallMs - (readTimeZoneWallClockMs(targetWallMs) - targetWallMs);
+  const drift = targetWallMs - readTimeZoneWallClockMs(utcMs);
+  if (drift !== 0) {
+    utcMs += drift;
+  }
+  const d = new Date(utcMs);
+  return !isNaN(d.getTime()) ? d.toISOString() : null;
+}
+
+/**
+ * Parses UNDP deadline strings, converting `America/New_York` (`New York time` / EST / EDT)
+ * wall-clock timestamps into canonical UTC ISO strings so PKT countdowns are exact across DST.
+ */
+export function parseUndpDateString(raw: string | null | undefined): string | null {
+  if (!raw || !raw.trim()) return null;
+  const cleaned = raw
+    .replace(/\s+/g, ' ')
+    .replace(/\u00a0/g, ' ')
+    .trim();
+
+  if (/^(not available|n\/a|none|null|undefined|-+)$/i.test(cleaned)) return null;
+
+  const hasNyZone = /(?:\((?:New York|NY)\s+time\)|America\/New_York|\bE[SD]T\b)/i.test(cleaned);
+  const withoutZone = cleaned
+    .replace(/\((?:New York|NY)\s+time\)|America\/New_York|\bE[SD]T\b/gi, '')
+    .replace(/\s*@\s*/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const match = withoutZone.match(
+    /^(\d{1,2})[-/.\s]+([A-Za-z]{3,9})\.?[-/.\s]+(20\d{2}|\d{2})(?:\s*(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?$/i
+  );
+  if (match) {
+    const day = parseInt(match[1], 10);
+    const month = MONTH_NAMES[match[2].toLowerCase()];
+    let year = parseInt(match[3], 10);
+    if (year < 100) year += 2000;
+    if (!month) return null;
+
+    if (hasNyZone && match[4]) {
+      return resolveAmericaNewYorkDateTime(year, month, day, match[4], match[5], match[6], match[7]);
+    }
+    return resolvePktDateTime(year, month, day, match[4], match[5], match[6], match[7]);
+  }
+
+  return parseDateString(withoutZone);
+}
+
+/**
+ * Extracts calendar-date publish timestamps for UNDP notices (`16-Nov-26` or
+ * `16-Nov-26 @ 12:00 AM (New York time)`), keeping PKT calendar day consistent.
+ */
+export function parseUndpPublishDate(raw: string | null | undefined): string | undefined {
+  if (!raw || !raw.trim()) return undefined;
+  const datePart = raw.match(/(\d{1,2}[-/.\s]+[A-Za-z]{3,9}\.?[-/.\s]+(?:20\d{2}|\d{2}))/i)?.[1];
+  if (datePart) {
+    return parseDateString(datePart) || undefined;
+  }
+  return parseDateString(raw) || undefined;
 }
 
 export function formatClosingDate(isoDate: string | null): string {
@@ -353,7 +456,8 @@ export function inferPublishDateFromUrl(url: string | null | undefined): string 
   return `${m[1]}-${m[2]}-${String(lastDay).padStart(2, '0')}`;
 }
 
-export const DATE_CANDIDATE_PATTERN = `(?:\\d{1,2}[-/.]\\d{1,2}[-/.]\\d{2,4}(?:\\s+\\d{1,2}:\\d{2}(?::\\d{2})?)?|\\d{1,2}(?:\\s*(?:st|nd|rd|th))?[-/.\\s]+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?,?[-/.\\s]+\\d{4}(?:\\s+\\d{1,2}:\\d{2}(?::\\d{2})?)?|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?[-/.\\s]+\\d{1,2}(?:\\s*(?:st|nd|rd|th))?(?:\\s*,|\\s*,\\s*|[-/.\\s]+)\\d{4}(?:\\s+\\d{1,2}:\\d{2}(?::\\d{2})?)?|\\d{4}-\\d{2}-\\d{2}(?:[\\sT]\\d{1,2}:\\d{2}(?::\\d{2})?)?)`;
+const TIME_SUFFIX_PATTERN = `(?:(?:\\s+|[\\sT]+)(?:\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\s*(?:AM|PM|hrs?|hours?)\\b)?|\\d{3,4}\\s*(?:hrs?|hours?)\\b))?`;
+export const DATE_CANDIDATE_PATTERN = `(?:\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}${TIME_SUFFIX_PATTERN}|\\d{1,2}[-/.]\\d{1,2}[-/.]\\d{2,4}${TIME_SUFFIX_PATTERN}|\\d{1,2}(?:\\s*(?:st|nd|rd|th))?[-/.\\s]+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?,?[-/.\\s]+\\d{4}${TIME_SUFFIX_PATTERN}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?[-/.\\s]+\\d{1,2}(?:\\s*(?:st|nd|rd|th))?(?:\\s*,|\\s*,\\s*|[-/.\\s]+)\\d{4}${TIME_SUFFIX_PATTERN})`;
 
 /**
  * Extracts and disambiguates publish dates vs closing dates using labels and chronological sorting (Bug B7)
@@ -389,10 +493,14 @@ export function extractDatesFromText(
   let publishDate: string | null = publishMatch ? parseDateString(publishMatch[1]) : null;
 
   let closingDate: string | null = null;
+  const nonClosingDates = new Set<string>();
   for (const m of rowText.matchAll(closingLabelRegex)) {
     const labelText = `${m[1]}${m[2]}`;
-    if (NON_CLOSING_LABEL.test(labelText)) continue;
     const parsed = parseDateString(m[3]);
+    if (NON_CLOSING_LABEL.test(labelText)) {
+      if (parsed) nonClosingDates.add(parsed);
+      continue;
+    }
     if (parsed && (!closingDate || new Date(parsed).getTime() > new Date(closingDate).getTime())) {
       closingDate = parsed;
     }
@@ -400,6 +508,16 @@ export function extractDatesFromText(
 
   if (closingDate) {
     return { publishDate, closingDate };
+  }
+
+  // Track explicitly non-closing labelled dates (e.g. "Pre-bid meeting: 15 Dec 2026", "Query deadline: ...")
+  const nonClosingExplicitRegex = new RegExp(
+    `(?:quer(?:y|ies)|clarif|pre[-\\s]?bid|\\bsale\\b|purchas|validity|meeting|updated|modified)(?:[\\s\\w&-]{0,25}?)(?:[:\\s-])\\s*(${DATE_CANDIDATE_PATTERN})`,
+    'gi'
+  );
+  for (const m of rowText.matchAll(nonClosingExplicitRegex)) {
+    const parsed = parseDateString(m[1]);
+    if (parsed) nonClosingDates.add(parsed);
   }
 
   // 2. If no explicit closing label found, extract all candidate dates
@@ -415,6 +533,9 @@ export function extractDatesFromText(
 
   if (parsedDates.length === 1) {
     if (publishMatch && publishDate === parsedDates[0]) {
+      return { publishDate, closingDate: null };
+    }
+    if (nonClosingDates.has(parsedDates[0])) {
       return { publishDate, closingDate: null };
     }
     const mode = options.singleDate ?? 'auto';

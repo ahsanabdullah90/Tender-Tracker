@@ -758,6 +758,15 @@ describe('Server API Routes', () => {
 
       const res2 = await request(app).get('/api/dossiers/tender-1/..%2Fsecret.pdf');
       expect(res2.status).toBe(400);
+
+      const res3 = await request(app).get('/api/dossiers/%2e%2e/tender_tracker.db');
+      expect(res3.status).toBe(400);
+
+      const res4 = await request(app).get('/api/dossiers/%2e/file.pdf');
+      expect(res4.status).toBe(400);
+
+      const res5 = await request(app).get('/api/dossiers/tender-1/%2e%2e');
+      expect(res5.status).toBe(400);
     });
   });
 
@@ -1499,6 +1508,287 @@ describe('Server API Routes', () => {
         if (prevToken === undefined) delete process.env.TENDER_SHUTDOWN_TOKEN;
         else process.env.TENDER_SHUTDOWN_TOKEN = prevToken;
       }
+    });
+  });
+
+  describe('Wave B1 Security & Input Validation Regressions', () => {
+    it('rejects javascript:/private direct_url on POST /api/tenders and PATCH /api/tenders/:id while allowing "#" and valid URLs', async () => {
+      const badCreate = await request(app)
+        .post('/api/tenders')
+        .send({ title: 'XSS Tender', direct_url: 'javascript:alert(1)' });
+      expect(badCreate.status).toBe(400);
+
+      const ssrfCreate = await request(app)
+        .post('/api/tenders')
+        .send({ title: 'SSRF Tender', direct_url: 'http://127.0.0.1:8080/internal' });
+      expect(ssrfCreate.status).toBe(400);
+
+      const hashCreate = await request(app)
+        .post('/api/tenders')
+        .send({ title: 'Hash Link Tender', direct_url: '#' });
+      expect(hashCreate.status).toBe(201);
+      const createdId = hashCreate.body.tender.id;
+
+      const badPatch = await request(app)
+        .patch(`/api/tenders/${createdId}`)
+        .send({ direct_url: 'data:text/html,<script>alert(1)</script>' });
+      expect(badPatch.status).toBe(400);
+
+      const okPatch = await request(app)
+        .patch(`/api/tenders/${createdId}`)
+        .send({ direct_url: 'https://ppra.org.pk/tenders/123' });
+      expect(okPatch.status).toBe(200);
+    });
+
+    it('redacts session_cookies from GET /api/portals and omits raw cookies from POST /api/portals/:id/credentials', async () => {
+      const listRes = await request(app).get('/api/portals');
+      expect(listRes.status).toBe(200);
+      expect(listRes.body.length).toBeGreaterThan(0);
+      for (const p of listRes.body) {
+        expect('session_cookies' in p).toBe(false);
+      }
+
+      const credRes = await request(app)
+        .post('/api/portals/epms_ppra/credentials')
+        .send({ username: 'alice', password: 'secret', loginUrl: 'https://epms.ppra.gov.pk/login' });
+      expect(credRes.status).toBe(200);
+      expect('cookies' in credRes.body).toBe(false);
+    });
+
+    it('rejects traversal and unknown :portalId on HITL routes and create portal', async () => {
+      const hitlTraversal = await request(app).post('/api/portals/..%2Fescape/hitl-launch');
+      expect(hitlTraversal.status).toBe(400);
+
+      const hitlUnknown = await request(app).post('/api/portals/nonexistent_portal_99/hitl-launch');
+      expect(hitlUnknown.status).toBe(404);
+
+      const createBadId = await request(app)
+        .post('/api/portals')
+        .send({ portal_id: '../evil', portal_name: 'Bad Portal', tenders_url: 'https://example.gov.pk/tenders' });
+      expect(createBadId.status).toBe(400);
+    });
+
+    it('rejects unparseable closing_date with 400 VALIDATION_ERROR on POST /api/tenders and PATCH /api/tenders/:id (AUD-013)', async () => {
+      const badPost = await request(app)
+        .post('/api/tenders')
+        .send({ title: 'Invalid Deadline Tender', closing_date: 'not-a-valid-date-xyz' });
+      expect(badPost.status).toBe(400);
+      expect(badPost.body.code).toBe('VALIDATION_ERROR');
+
+      const validPost = await request(app)
+        .post('/api/tenders')
+        .send({ title: 'Valid Deadline Tender', closing_date: '25/12/2026' });
+      expect(validPost.status).toBe(201);
+      expect(validPost.body.tender.closing_date).toBe('2026-12-25T09:00:00.000Z');
+
+      const badPatch = await request(app)
+        .patch(`/api/tenders/${validPost.body.tender.id}`)
+        .send({ closing_date: '31/02/2026' });
+      expect(badPatch.status).toBe(400);
+      expect(badPatch.body.code).toBe('VALIDATION_ERROR');
+    });
+  });
+
+  describe('Wave C Firm Vault, Proposals & CSV Security Routes (AUD-042, AUD-047, AUD-050, AUD-056)', () => {
+    it('neutralizes CSV formula payloads and includes Watching tenders in scope=inbox', async () => {
+      insertTestTender('csv-watch-1', {
+        title: '=HYPERLINK("http://evil.example","Click")',
+        organization: '+SUM(A1:A2)',
+        pipeline_status: 'Watching'
+      });
+
+      const res = await request(app).get('/api/export/csv?scope=inbox&watchingOnly=true');
+      expect(res.status).toBe(200);
+      expect(res.text).toContain('"=HYPERLINK'.replace('"=H', "\"'=H"));
+      expect(res.text).toContain('"+SUM'.replace('"+S', "\"'+S"));
+    });
+
+    it('returns 404 on POST /api/corrigenda/:id/acknowledge for missing corrigendum', async () => {
+      const res = await request(app).post('/api/corrigenda/nonexistent-corr-id/acknowledge');
+      expect(res.status).toBe(404);
+    });
+
+    it('handles /api/vault/* company assets, documents, cards, warnings, and semantic search', async () => {
+      // Invalid logo extension rejected
+      const badLogo = await request(app)
+        .post('/api/vault/companies')
+        .send({
+          legal_name: 'Bad Asset Ltd',
+          short_name: 'BadCo',
+          logo_filename: 'evil.html',
+          logo_base64: Buffer.from('<html></html>').toString('base64')
+        });
+      expect(badLogo.status).toBe(400);
+
+      // Valid company creation & listing
+      const createComp = await request(app)
+        .post('/api/vault/companies')
+        .send({ legal_name: 'Horizon Systems Pvt Ltd', short_name: 'Horizon', ntn: '1234567-8' });
+      expect(createComp.status).toBe(201);
+      const companyId = createComp.body.company.id;
+
+      const listComps = await request(app).get('/api/vault/companies');
+      expect(listComps.status).toBe(200);
+      expect(listComps.body.some((c: any) => c.id === companyId)).toBe(true);
+
+      // Empty document upload rejected (400)
+      const emptyDoc = await request(app)
+        .post('/api/vault/documents')
+        .send({
+          company_id: companyId,
+          title: 'Empty Doc',
+          doc_kind: 'past_proposal',
+          filename: 'empty.txt',
+          base64Data: ' '
+        });
+      expect(emptyDoc.status).toBe(400);
+
+      // Valid text document upload + list + search
+      const docRes = await request(app)
+        .post('/api/vault/documents')
+        .send({
+          company_id: companyId,
+          title: 'Solar Methodology Profile',
+          doc_kind: 'company_profile',
+          filename: 'methodology.txt',
+          base64Data: Buffer.from('Horizon Systems provides turnkey solar microgrid engineering in Pakistan.').toString('base64')
+        });
+      expect(docRes.status).toBe(201);
+      const docId = docRes.body.document.id;
+
+      const docsList = await request(app).get(`/api/vault/documents?companyId=${companyId}`);
+      expect(docsList.status).toBe(200);
+      expect(docsList.body).toHaveLength(1);
+
+      const searchRes = await request(app)
+        .post('/api/vault/search')
+        .send({ query: 'solar microgrid engineering', companyIds: [companyId], topK: 3 });
+      expect(searchRes.status).toBe(200);
+      expect(searchRes.body.hits.length).toBeGreaterThan(0);
+
+      // Invalid valid_until and unknown source_item_id rejected cleanly
+      const badDateCard = await request(app)
+        .post('/api/vault/cards')
+        .send({
+          company_id: companyId,
+          card_type: 'statutory_proof',
+          title: 'Bad Date Cert',
+          valid_until: 'not-a-date'
+        });
+      expect(badDateCard.status).toBe(400);
+
+      const badFkCard = await request(app)
+        .post('/api/vault/cards')
+        .send({
+          company_id: companyId,
+          card_type: 'statutory_proof',
+          title: 'Missing Doc FK',
+          source_item_id: 'missing-doc-999'
+        });
+      expect(badFkCard.status).toBe(400);
+
+      // Valid card -> verify -> warnings -> delete cleanup
+      const cardRes = await request(app)
+        .post('/api/vault/cards')
+        .send({
+          company_id: companyId,
+          card_type: 'statutory_proof',
+          title: 'PEC C3 Certificate',
+          source_item_id: docId,
+          valid_until: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)
+        });
+      expect(cardRes.status).toBe(201);
+      const cardId = cardRes.body.card.id;
+
+      const verifyRes = await request(app)
+        .patch(`/api/vault/cards/${cardId}/verify`)
+        .send({ verified: true });
+      expect(verifyRes.status).toBe(200);
+      expect(verifyRes.body.card.verified).toBe(1);
+
+      const warningsRes = await request(app).get('/api/vault/warnings');
+      expect(warningsRes.status).toBe(200);
+      expect(warningsRes.body.expiringStatutoryCards.some((c: any) => c.id === cardId)).toBe(true);
+
+      expect((await request(app).delete(`/api/vault/cards/${cardId}`)).status).toBe(200);
+      expect((await request(app).delete(`/api/vault/documents/${docId}`)).status).toBe(200);
+      expect((await request(app).delete(`/api/vault/companies/${companyId}`)).status).toBe(200);
+    });
+
+    it('handles /api/proposals/* packs, forms, custom outline, download guards, and snapshot freeze', async () => {
+      insertTestTender('prop-route-1', {
+        title: 'Supply of SCADA System',
+        pipeline_status: 'Preparing Bid',
+        description: 'Section 4.1 TECH-1 Technical Submission Form'
+      });
+
+      const detectRes = await request(app).post('/api/proposals/prop-route-1/forms/detect');
+      expect(detectRes.status).toBe(200);
+      const forms = detectRes.body.forms;
+      expect(forms.length).toBeGreaterThan(0);
+
+      const patchForm = await request(app)
+        .patch(`/api/proposals/forms/${forms[0].id}`)
+        .send({ status: 'skip' });
+      expect(patchForm.status).toBe(200);
+      expect(patchForm.body.form.status).toBe('skip');
+
+      // Empty snapshot before generation returns 400
+      const emptySnap = await request(app).post('/api/proposals/prop-route-1/snapshot');
+      expect(emptySnap.status).toBe(400);
+
+      // Direct custom_document via /generate is rejected
+      const badCustomGen = await request(app)
+        .post('/api/proposals/prop-route-1/generate')
+        .send({ packType: 'custom_document' });
+      expect(badCustomGen.status).toBe(400);
+
+      // Generate Excel framework & check strict kind=docx vs kind=xlsx download
+      const genXlsx = await request(app)
+        .post('/api/proposals/prop-route-1/generate')
+        .send({ packType: 'financial_framework' });
+      expect(genXlsx.status).toBe(201);
+      const xlsxDraftId = genXlsx.body.draft.id;
+
+      const strictDocxOnXlsx = await request(app).get(`/api/proposals/drafts/${xlsxDraftId}/download?kind=docx`);
+      expect(strictDocxOnXlsx.status).toBe(404);
+
+      const okXlsx = await request(app).get(`/api/proposals/drafts/${xlsxDraftId}/download?kind=xlsx`);
+      expect(okXlsx.status).toBe(200);
+
+      // Word pack + working copy + custom outline + snapshot freeze
+      const genWord = await request(app)
+        .post('/api/proposals/prop-route-1/generate')
+        .send({ packType: 'pack1_gonogo' });
+      expect(genWord.status).toBe(201);
+      const wordDraftId = genWord.body.draft.id;
+
+      const workingRes = await request(app).post(`/api/proposals/drafts/${wordDraftId}/working-copy`);
+      expect(workingRes.status).toBe(200);
+      expect(workingRes.body.created).toBe(true);
+
+      const outlineRes = await request(app)
+        .post('/api/proposals/prop-route-1/custom-outline')
+        .send({ title: 'Implementation Roadmap', topic: 'Commissioning schedule' });
+      expect(outlineRes.status).toBe(201);
+      const customId = outlineRes.body.draft.id;
+
+      const approveRes = await request(app)
+        .post(`/api/proposals/drafts/${customId}/approve-outline`)
+        .send({ outline: [{ heading: 'Phase 1', notes: 'Survey and mobilization' }] });
+      expect(approveRes.status).toBe(200);
+
+      const snapRes = await request(app).post('/api/proposals/prop-route-1/snapshot');
+      expect(snapRes.status).toBe(201);
+      expect(snapRes.body.snapshot.files.length).toBeGreaterThanOrEqual(2);
+
+      // Submitted drafts cannot create new working copies
+      const lockedWorking = await request(app).post(`/api/proposals/drafts/${wordDraftId}/working-copy`);
+      expect(lockedWorking.status).toBe(400);
+
+      const stateRes = await request(app).get('/api/proposals/prop-route-1');
+      expect(stateRes.status).toBe(200);
+      expect(stateRes.body.snapshots).toHaveLength(1);
     });
   });
 });

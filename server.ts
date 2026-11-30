@@ -86,15 +86,29 @@ export async function startServer(ctx: RuntimeContext = getDefaultRuntimeContext
     ctx.scheduler.stop();
 
     const shutdownOcr = Promise.resolve(terminateLocalOcrWorker()).catch(() => {});
-    const ocrWait = Promise.race([shutdownOcr, new Promise<void>(resolve => setTimeout(resolve, 2000))]);
-    void ocrWait.finally(() => {
-      try {
-        closeDatabase();
-        console.log('[Tender Tracker] Database closed cleanly.');
-      } catch {}
-      closeSessionLogger('Clean Shutdown');
-      server.close(() => {
+    const shutdownHitl = Promise.resolve(ctx.playwright.closeAllHitlSessions()).catch(() => {});
+    const waitCleanup = Promise.race([
+      Promise.all([shutdownOcr, shutdownHitl]),
+      new Promise<void>(resolve => setTimeout(resolve, 2000))
+    ]);
+    void waitCleanup.finally(() => {
+      let exited = false;
+      const finalize = () => {
+        if (exited) return;
+        exited = true;
+        try {
+          closeDatabase();
+          console.log('[Tender Tracker] Database closed cleanly.');
+        } catch {}
+        closeSessionLogger('Clean Shutdown');
         process.exit(0);
+      };
+
+      const closeTimer = setTimeout(finalize, 2000);
+      closeTimer.unref?.();
+      server.close(() => {
+        clearTimeout(closeTimer);
+        finalize();
       });
       try {
         server.closeAllConnections?.();

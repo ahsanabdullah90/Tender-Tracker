@@ -10,6 +10,7 @@ import {
   validateQuery,
   type InferSchema
 } from './routeUtils.js';
+import type { Schema } from './validation.js';
 import {
   getAllTenders,
   getTenderById,
@@ -26,7 +27,9 @@ import {
   clearTenderReviewFlag,
   requeueFailedJobs,
   refreshTenderDocFetchStatus,
-  getGeminiApiKey
+  getGeminiApiKey,
+  getTenderBidTeam,
+  setTenderBidTeam
 } from '../db/index.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from '../runtime/context.js';
 import { TENDER_STATUSES } from '../../shared/types.js';
@@ -37,8 +40,11 @@ import {
   parseDateString,
   formatClosingDate
 } from '../scrapers/crawlerEngine.js';
+import { normalizeExtractedDate } from '../domain/dateParser.js';
 import { saveManualDossier } from '../services/dossierManager.js';
 import { extractTenderFromImage } from '../services/ocrService.js';
+import { extractSingleOpportunityFromUrl } from '../scrapers/singleOpportunityExtractor.js';
+import { analyzeTenderComplianceGaps } from '../services/gapAnalyzer.js';
 
 const EXPIRED_MESSAGE = 'Deadline has passed: tender removed from the Inbox.';
 
@@ -102,6 +108,23 @@ const addAttachmentSchema = v.object(
   }
 );
 
+const externalHttpUrlSchema = v.externalHttpUrl({
+  requiredMessage: 'direct_url must be a valid http(s) URL'
+});
+
+const optionalExternalUrlOrHash: Schema<string | null | undefined> = (input, field = 'direct_url') => {
+  if (input === undefined || input === null) {
+    return { ok: true, value: input };
+  }
+  if (typeof input === 'string') {
+    const trimmed = input.trim();
+    if (!trimmed || trimmed === '#') {
+      return { ok: true, value: trimmed };
+    }
+  }
+  return externalHttpUrlSchema(input, field);
+};
+
 const updateTenderSchema = v.object({
   title: v.nullish(v.string()),
   organization: v.nullish(v.string()),
@@ -109,7 +132,7 @@ const updateTenderSchema = v.object({
   closing_date: v.nullish(v.string()),
   estimated_value: v.nullish(v.string()),
   description: v.nullish(v.string()),
-  direct_url: v.nullish(v.string()),
+  direct_url: optionalExternalUrlOrHash,
   location: v.nullish(v.string())
 });
 
@@ -121,12 +144,25 @@ const manualAttachmentSchema = v.object({
   label: v.optional(v.string({ trim: true }))
 });
 
+const updateBidTeamSchema = v.object({
+  members: v.array(
+    v.object({
+      company_id: v.nonEmptyString('company_id is required'),
+      role: v.oneOf(['lead', 'jv_partner'] as const)
+    })
+  )
+});
+
+const extractUrlSchema = v.object({
+  url: v.externalHttpUrl({ requiredMessage: 'Valid external http(s) URL is required' })
+});
+
 const createManualTenderSchema = v.object({
   title: v.nonEmptyString('Title is required'),
   organization: v.nullish(v.string()),
   reference_no: v.nullish(v.string()),
   portal_name: v.nullish(v.string()),
-  direct_url: v.nullish(v.string()),
+  direct_url: optionalExternalUrlOrHash,
   closing_date: v.nullish(v.string()),
   estimated_value: v.nullish(v.string()),
   location: v.nullish(v.string()),
@@ -159,6 +195,20 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
   router.get('/portal-summary', asyncHandler(async (_req, res) => {
     const summary = getPortalTenderSummary();
     res.json(summary);
+  }));
+
+  router.post('/extract-url', validateBody(extractUrlSchema), asyncHandler(async (req, res) => {
+    const { url } = getValidatedBody<InferSchema<typeof extractUrlSchema>>(res, req);
+    const result = await extractSingleOpportunityFromUrl(url);
+    if (!result.ok) {
+      return sendError(
+        res,
+        result.status,
+        result.error,
+        result.status === 400 ? 'BAD_REQUEST' : 'UNPROCESSABLE_ENTITY'
+      );
+    }
+    res.json({ success: true, extracted: result.extracted });
   }));
 
   router.get('/:id', (req, res) => {
@@ -340,9 +390,11 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
         if (aiRes.referenceNo && !existing.reference_no) fieldUpdates.reference_no = aiRes.referenceNo;
         if (aiRes.estimatedValue && !existing.estimated_value) fieldUpdates.estimated_value = aiRes.estimatedValue;
         if (aiRes.closingDateISO && !existing.closing_date) {
-          const iso = parseDateString(aiRes.closingDateISO) || aiRes.closingDateISO;
-          fieldUpdates.closing_date = iso;
-          fieldUpdates.closing_date_formatted = aiRes.closingDateFormatted || formatClosingDate(iso);
+          const iso = normalizeExtractedDate(aiRes.closingDateISO) || parseDateString(aiRes.closingDateISO);
+          if (iso) {
+            fieldUpdates.closing_date = iso;
+            fieldUpdates.closing_date_formatted = aiRes.closingDateFormatted || formatClosingDate(iso);
+          }
         }
       }
     }
@@ -367,9 +419,17 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
     if (body.location !== undefined) updates.location = body.location?.trim() || null;
     if (body.closing_date !== undefined) {
       const rawClosing = body.closing_date?.trim() || '';
-      const parsedIso = rawClosing ? (parseDateString(rawClosing) || rawClosing) : null;
-      updates.closing_date = parsedIso;
-      updates.closing_date_formatted = formatClosingDate(parsedIso);
+      if (rawClosing) {
+        const parsedIso = normalizeExtractedDate(rawClosing);
+        if (!parsedIso) {
+          return sendError(res, 400, 'closing_date must be a valid parsable date', 'VALIDATION_ERROR');
+        }
+        updates.closing_date = parsedIso;
+        updates.closing_date_formatted = formatClosingDate(parsedIso);
+      } else {
+        updates.closing_date = null;
+        updates.closing_date_formatted = formatClosingDate(null);
+      }
     }
 
     const tender = updateTenderFields(existing.id, updates);
@@ -380,7 +440,10 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
     const body = getValidatedBody<InferSchema<typeof createManualTenderSchema>>(res, req);
     const orgName = body.organization?.trim() || 'Not Specified';
     const rawClosing = body.closing_date?.trim() || '';
-    const parsedClosing = rawClosing ? (parseDateString(rawClosing) || rawClosing) : null;
+    const parsedClosing = rawClosing ? normalizeExtractedDate(rawClosing) : null;
+    if (rawClosing && !parsedClosing) {
+      return sendError(res, 400, 'closing_date must be a valid parsable date', 'VALIDATION_ERROR');
+    }
     const activeTracks = getAllDomainTracks().filter(t => t.is_active === 1);
     const { matchedTracks, matchedKeywords, matchScore } = matchTracks(
       {
@@ -425,6 +488,36 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
 
     res.status(201).json({ success: true, tender: created });
   });
+
+  // Phase 4: Bid Team (Lead + JV) & Compliance Gap Analysis
+  router.get('/:id/bid-team', (req: Request, res: Response) => {
+    const tender = getTenderById(req.params.id);
+    if (!tender) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+    res.json({ members: getTenderBidTeam(req.params.id) });
+  });
+
+  router.put('/:id/bid-team', validateBody(updateBidTeamSchema), (req: Request, res: Response) => {
+    const tender = getTenderById(req.params.id);
+    if (!tender) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+    const { members } = getValidatedBody<InferSchema<typeof updateBidTeamSchema>>(res, req);
+    try {
+      const updated = setTenderBidTeam(req.params.id, members);
+      res.json({ success: true, members: updated });
+    } catch (err: any) {
+      if (typeof err?.message === 'string' && err.message.startsWith('Unknown company_id')) {
+        return sendError(res, 400, err.message, 'VALIDATION_ERROR');
+      }
+      throw err;
+    }
+  });
+
+  router.post('/:id/gaps', asyncHandler(async (req: Request, res: Response) => {
+    const tender = getTenderById(req.params.id);
+    if (!tender) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+    const report = await analyzeTenderComplianceGaps(req.params.id);
+    if (!report) return sendError(res, 500, 'Could not generate compliance gap report', 'INTERNAL_ERROR');
+    res.json({ success: true, gap_report: report, tender: getTenderById(req.params.id) });
+  }));
 
   return router;
 }

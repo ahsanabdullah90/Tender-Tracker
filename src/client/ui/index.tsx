@@ -87,24 +87,38 @@ export function Tabs<T extends string>({
   onChange,
   label,
 }: {
-  items: { id: T; label: string; count?: number }[];
+  items: { id: T; label: string; count?: number; controls?: string }[];
   value: T;
   onChange: (id: T) => void;
   label: string;
 }) {
   return (
-    <div role="tablist" aria-label={label} className="flex gap-6 border-b border-line">
+    <div
+      role="tablist"
+      aria-label={label}
+      className="flex overflow-x-auto gap-6 border-b border-line"
+      onKeyDown={e => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        const idx = items.findIndex(item => item.id === value);
+        if (idx === -1) return;
+        const nextIdx = e.key === 'ArrowRight'
+          ? (idx + 1) % items.length
+          : (idx - 1 + items.length) % items.length;
+        onChange(items[nextIdx].id);
+      }}
+    >
       {items.map(item => {
         const on = item.id === value;
         return (
           <button
             key={item.id}
+            type="button"
             role="tab"
             aria-selected={on}
+            aria-controls={item.controls}
+            tabIndex={on ? 0 : -1}
             onClick={() => onChange(item.id)}
-            className={`-mb-px cursor-pointer border-b-2 py-2.5 text-sm font-semibold ${
-              on ? 'border-accent text-ink' : 'border-transparent text-ink-muted hover:text-ink'
-            }`}
+            className="relative flex-none cursor-pointer whitespace-nowrap py-2.5 text-sm font-semibold text-ink-muted hover:text-ink aria-[selected=true]:text-ink after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-transparent aria-[selected=true]:after:border-accent forced-colors:aria-[selected=true]:after:border-[Highlight]"
           >
             {item.label}
             {item.count !== undefined && <span className="ml-2 font-mono text-xs text-ink-muted">{item.count}</span>}
@@ -118,7 +132,9 @@ export function Tabs<T extends string>({
 /** Shows time left to close. Red under 24 hours. Callers re-render to keep it current. */
 export function DeadlineChip({ closingDate }: { closingDate: string | null }) {
   if (!closingDate) return <Chip>No deadline stated</Chip>;
-  const hours = (new Date(closingDate).getTime() - Date.now()) / 3_600_000;
+  const targetMs = new Date(closingDate).getTime();
+  if (!Number.isFinite(targetMs)) return <Chip>Date unclear</Chip>;
+  const hours = (targetMs - Date.now()) / 3_600_000;
   if (hours < 0) return <Chip>Closed</Chip>;
   const label = hours < 48 ? `Closes in ${Math.max(1, Math.floor(hours))}h` : `Closes in ${Math.floor(hours / 24)} days`;
   return <Chip tone={hours < 24 ? 'danger' : 'neutral'}>{label}</Chip>;
@@ -145,15 +161,66 @@ export function EmptyState({
   );
 }
 
+const escapeModalStack: symbol[] = [];
+
 function useEscape(open: boolean, onClose: () => void) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
     if (!open) return;
+    const token = Symbol('modal');
+    escapeModalStack.push(token);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape' && escapeModalStack[escapeModalStack.length - 1] === token) {
+        onCloseRef.current();
+      }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+    return () => {
+      const idx = escapeModalStack.lastIndexOf(token);
+      if (idx !== -1) escapeModalStack.splice(idx, 1);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+}
+
+function useModalFocusTrap(open: boolean, containerRef: React.RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    if (!open) return;
+    const prevFocus = document.activeElement as HTMLElement | null;
+    const el = containerRef.current;
+    if (el && !el.contains(document.activeElement)) {
+      const firstFocusable = el.querySelector<HTMLElement>(
+        'input:not([disabled]), textarea:not([disabled]), select:not([disabled]), button:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      firstFocusable?.focus();
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab' || !containerRef.current) return;
+      const focusables = Array.from(
+        containerRef.current.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter(node => node.offsetParent !== null || node === document.activeElement);
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      if (prevFocus && typeof prevFocus.focus === 'function') {
+        try { prevFocus.focus(); } catch {}
+      }
+    };
+  }, [open, containerRef]);
 }
 
 export function Dialog({
@@ -174,12 +241,14 @@ export function Dialog({
   footer?: React.ReactNode;
 }) {
   const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
   useEscape(open, onClose);
+  useModalFocusTrap(open, dialogRef);
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-ink/40" onClick={onClose} aria-hidden="true" />
-      <div role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative w-full max-w-md rounded-xl border border-line bg-surface shadow-xl">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative w-full max-w-md rounded-xl border border-line bg-surface shadow-xl">
         <div className="flex items-center justify-between border-b border-line px-5 py-4">
           <div className="flex items-center gap-3 min-w-0">
             {icon && <div className="shrink-0">{icon}</div>}
@@ -188,7 +257,7 @@ export function Dialog({
               {subtitle && <p className="truncate text-xs text-ink-muted">{subtitle}</p>}
             </div>
           </div>
-          <button aria-label="Close" onClick={onClose} className="cursor-pointer rounded-md p-1 text-ink-muted hover:bg-surface-2">
+          <button type="button" aria-label="Close" onClick={onClose} className="cursor-pointer rounded-md p-1 text-ink-muted hover:bg-surface-2">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -212,15 +281,17 @@ export function SlideOver({
   children: React.ReactNode;
 }) {
   const titleId = useId();
+  const panelRef = useRef<HTMLElement>(null);
   useEscape(open, onClose);
+  useModalFocusTrap(open, panelRef);
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-40 flex justify-end">
       <div className="absolute inset-0 bg-ink/30" onClick={onClose} aria-hidden="true" />
-      <aside role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative flex h-full w-full max-w-xl flex-col border-l border-line bg-surface shadow-xl">
+      <aside ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative flex h-full w-full max-w-xl flex-col border-l border-line bg-surface shadow-xl">
         <div className="flex items-center justify-between border-b border-line px-5 py-4">
           <h2 id={titleId} className="truncate text-base font-bold">{title}</h2>
-          <button aria-label="Close" onClick={onClose} className="cursor-pointer rounded-md p-1 text-ink-muted hover:bg-surface-2">
+          <button type="button" aria-label="Close" onClick={onClose} className="cursor-pointer rounded-md p-1 text-ink-muted hover:bg-surface-2">
             <X className="h-4 w-4" />
           </button>
         </div>

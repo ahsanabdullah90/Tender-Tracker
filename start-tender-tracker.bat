@@ -37,7 +37,7 @@ echo Solo-Operator Local Edition (http://127.0.0.1:%APP_PORT%)
 echo ========================================================
 
 :: Start browser once server responds on configured port
-start "" powershell -WindowStyle Hidden -Command "$url = 'http://127.0.0.1:%APP_PORT%'; for ($i=0; $i -lt 30; $i++) { try { $r = [System.Net.WebRequest]::Create($url); $r.Timeout = 800; $resp = $r.GetResponse(); $resp.Close(); Start-Process $url; break } catch { Start-Sleep -Milliseconds 500 } }"
+start "" powershell -WindowStyle Hidden -Command "$port = if ($env:APP_PORT) { $env:APP_PORT } else { '3000' }; $url = ('http://127.0.0.1:' + $port); for ($i=0; $i -lt 30; $i++) { try { $r = [System.Net.WebRequest]::Create($url); $r.Timeout = 800; $resp = $r.GetResponse(); $resp.Close(); Start-Process $url; break } catch { Start-Sleep -Milliseconds 500 } }"
 
 call npm start
 pause

@@ -1,0 +1,600 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Building2, CheckCircle2, FileText, Pencil, Plus, ShieldAlert, Trash2, Upload } from 'lucide-react';
+import type {
+  CompanyProfile,
+  KnowledgeBaseItem,
+  KnowledgeCard,
+  KnowledgeCardType,
+  VaultDocumentKind
+} from '../../../shared/types';
+import { KNOWLEDGE_CARD_TYPES, VAULT_DOCUMENT_KINDS } from '../../../shared/types';
+import { Button, Chip, Dialog, FIELD_INPUT_CLASS, Panel } from '../../ui';
+import { apiJson, apiMutate } from '../../utils/apiClient';
+import { fileToBase64, formatBytes } from '../../utils/format';
+import { Field } from './shared';
+
+const MAX_VAULT_UPLOAD_BYTES = 10 * 1024 * 1024;
+
+function inferUploadMimeType(file: File): string {
+  const lower = file.name.toLowerCase();
+  if (lower.endsWith('.txt')) return 'text/plain';
+  if (lower.endsWith('.md')) return 'text/markdown';
+  if (lower.endsWith('.csv')) return 'text/csv';
+  if (lower.endsWith('.docx')) return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  if (lower.endsWith('.doc')) return 'application/msword';
+  if (lower.endsWith('.pdf')) return 'application/pdf';
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+  return file.type || 'application/octet-stream';
+}
+
+export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: number) => void } = {}) {
+  const [companies, setCompanies] = useState<CompanyProfile[]>([]);
+  const [selectedCompanyId, setSelectedCompanyId] = useState<string>('');
+  const [documents, setDocuments] = useState<KnowledgeBaseItem[]>([]);
+  const [cards, setCards] = useState<KnowledgeCard[]>([]);
+  const [warnings, setWarnings] = useState<Array<KnowledgeCard & { is_expired: boolean }>>([]);
+  const [message, setMessage] = useState<string | null>(null);
+
+  // Company form
+  const [showCompanyForm, setShowCompanyForm] = useState(false);
+  const [editingCompanyId, setEditingCompanyId] = useState<string | null>(null);
+  const [companyForm, setCompanyForm] = useState({
+    legal_name: '',
+    short_name: '',
+    ntn: '',
+    sales_tax_regs: '',
+    secp_no: '',
+    pec_pseb_regs: '',
+    annual_turnover_pkr: '',
+    authorized_signatory_name: '',
+    authorized_signatory_designation: '',
+    registered_address: ''
+  });
+  const [logoUpload, setLogoUpload] = useState<{ filename: string; base64: string } | null>(null);
+  const [letterheadUpload, setLetterheadUpload] = useState<{ filename: string; base64: string } | null>(null);
+  const [savingCompany, setSavingCompany] = useState(false);
+
+  // Document upload form
+  const [docTitle, setDocTitle] = useState('');
+  const [docKind, setDocKind] = useState<VaultDocumentKind>('past_proposal');
+  const [uploadingDoc, setUploadingDoc] = useState(false);
+
+  // Knowledge card form
+  const [cardType, setCardType] = useState<KnowledgeCardType>('statutory_proof');
+  const [cardTitle, setCardTitle] = useState('');
+  const [cardValidUntil, setCardValidUntil] = useState('');
+  const [cardNotes, setCardNotes] = useState('');
+  const [savingCard, setSavingCard] = useState(false);
+  const [busyDeleteId, setBusyDeleteId] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<{
+    kind: 'company' | 'document' | 'card';
+    id: string;
+    label: string;
+  } | null>(null);
+
+  const loadAll = useCallback(async () => {
+    try {
+      const [comps, docs, allCards, warnRes] = await Promise.all([
+        apiJson<CompanyProfile[]>('/api/vault/companies'),
+        apiJson<KnowledgeBaseItem[]>('/api/vault/documents'),
+        apiJson<KnowledgeCard[]>('/api/vault/cards'),
+        apiJson<{ expiringStatutoryCards: Array<KnowledgeCard & { is_expired: boolean }> }>('/api/vault/warnings')
+      ]);
+      setCompanies(comps);
+      setDocuments(docs);
+      setCards(allCards);
+      const nextWarnings = warnRes.expiringStatutoryCards || [];
+      setWarnings(nextWarnings);
+      onWarningsChange?.(nextWarnings.length);
+      if (comps.length > 0) {
+        setSelectedCompanyId(prev => prev || comps[0].id);
+      }
+    } catch {
+      setMessage('Could not load Firm Vault data.');
+    }
+  }, [onWarningsChange]);
+
+  useEffect(() => {
+    void loadAll();
+  }, [loadAll]);
+
+  const resetCompanyForm = () => {
+    setEditingCompanyId(null);
+    setLogoUpload(null);
+    setLetterheadUpload(null);
+    setCompanyForm({
+      legal_name: '',
+      short_name: '',
+      ntn: '',
+      sales_tax_regs: '',
+      secp_no: '',
+      pec_pseb_regs: '',
+      annual_turnover_pkr: '',
+      authorized_signatory_name: '',
+      authorized_signatory_designation: '',
+      registered_address: ''
+    });
+  };
+
+  const openEditCompany = (c: CompanyProfile) => {
+    setEditingCompanyId(c.id);
+    setLogoUpload(null);
+    setLetterheadUpload(null);
+    setCompanyForm({
+      legal_name: c.legal_name || '',
+      short_name: c.short_name || '',
+      ntn: c.ntn || '',
+      sales_tax_regs: c.sales_tax_regs || '',
+      secp_no: c.secp_no || '',
+      pec_pseb_regs: c.pec_pseb_regs || '',
+      annual_turnover_pkr: c.annual_turnover_pkr || '',
+      authorized_signatory_name: c.authorized_signatory_name || '',
+      authorized_signatory_designation: c.authorized_signatory_designation || '',
+      registered_address: c.registered_address || ''
+    });
+    setShowCompanyForm(true);
+  };
+
+  const handleSaveCompany = async () => {
+    if (!companyForm.legal_name.trim() || !companyForm.short_name.trim()) return;
+    setSavingCompany(true);
+    try {
+      const payload: Record<string, unknown> = {
+        ...companyForm,
+        ...(editingCompanyId ? { id: editingCompanyId } : {}),
+        ...(logoUpload ? { logo_base64: logoUpload.base64, logo_filename: logoUpload.filename } : {}),
+        ...(letterheadUpload ? { letterhead_base64: letterheadUpload.base64, letterhead_filename: letterheadUpload.filename } : {})
+      };
+      const res = await apiMutate<{ company: CompanyProfile }>('/api/vault/companies', 'POST', payload);
+      setSelectedCompanyId(res.company.id);
+      setShowCompanyForm(false);
+      resetCompanyForm();
+      setMessage(`Saved company "${res.company.legal_name}".`);
+      await loadAll();
+    } catch (err: any) {
+      setMessage(err?.message || 'Could not save company.');
+    } finally {
+      setSavingCompany(false);
+    }
+  };
+
+  const handleExecuteDelete = async () => {
+    if (!confirmDelete) return;
+    const target = confirmDelete;
+    setBusyDeleteId(target.id);
+    try {
+      if (target.kind === 'company') {
+        await apiMutate(`/api/vault/companies/${target.id}`, 'DELETE');
+        if (selectedCompanyId === target.id) setSelectedCompanyId('');
+        setMessage('Company deleted from Firm Vault.');
+      } else if (target.kind === 'document') {
+        await apiMutate(`/api/vault/documents/${target.id}`, 'DELETE');
+        setMessage(`Removed "${target.label}" from Firm Vault.`);
+      } else {
+        await apiMutate(`/api/vault/cards/${target.id}`, 'DELETE');
+        setMessage(`Removed knowledge card "${target.label}".`);
+      }
+      setConfirmDelete(null);
+      await loadAll();
+    } catch {
+      setMessage(`Could not delete ${target.kind}.`);
+    } finally {
+      setBusyDeleteId(null);
+    }
+  };
+
+  const handleUploadDocument = async (file: File) => {
+    if (!selectedCompanyId) {
+      setMessage('Create or select a company first.');
+      return;
+    }
+    if (file.size > MAX_VAULT_UPLOAD_BYTES) {
+      setMessage(`"${file.name}" exceeds the 10 MB Firm Vault upload limit.`);
+      return;
+    }
+    setUploadingDoc(true);
+    try {
+      const base64Data = await fileToBase64(file);
+      const res = await apiMutate<{ document: KnowledgeBaseItem }>('/api/vault/documents', 'POST', {
+        company_id: selectedCompanyId,
+        title: docTitle.trim() || file.name,
+        doc_kind: docKind,
+        filename: file.name,
+        mimeType: inferUploadMimeType(file),
+        base64Data
+      });
+      setDocTitle('');
+      setMessage(`Indexed "${res.document.title}" (${res.document.chunk_count} RAG chunks).`);
+      await loadAll();
+    } catch (err: any) {
+      setMessage(err?.message || 'Document upload failed.');
+    } finally {
+      setUploadingDoc(false);
+    }
+  };
+
+  const handleCreateCard = async () => {
+    if (!selectedCompanyId || !cardTitle.trim()) return;
+    setSavingCard(true);
+    try {
+      await apiMutate('/api/vault/cards', 'POST', {
+        company_id: selectedCompanyId,
+        card_type: cardType,
+        title: cardTitle.trim(),
+        valid_until: cardValidUntil.trim() || null,
+        verified: false,
+        fields: cardNotes.trim() ? { summary: cardNotes.trim() } : {}
+      });
+      setCardTitle('');
+      setCardValidUntil('');
+      setCardNotes('');
+      setMessage('Knowledge card added (unverified). Click Verify to enable it for Gap Analysis.');
+      await loadAll();
+    } catch (err: any) {
+      setMessage(err?.message || 'Could not save knowledge card.');
+    } finally {
+      setSavingCard(false);
+    }
+  };
+
+  const handleToggleVerify = async (card: KnowledgeCard) => {
+    try {
+      await apiMutate(`/api/vault/cards/${card.id}/verify`, 'PATCH', { verified: !card.verified });
+      await loadAll();
+    } catch {
+      setMessage('Could not update verification status.');
+    }
+  };
+
+  const filteredDocs = selectedCompanyId ? documents.filter(d => d.company_id === selectedCompanyId) : documents;
+  const filteredCards = selectedCompanyId ? cards.filter(c => c.company_id === selectedCompanyId) : cards;
+
+  return (
+    <div className="space-y-4">
+      {message && (
+        <div
+          role={/fail|error|could not|exceeds|must|first|enter/i.test(message) ? 'alert' : 'status'}
+          className={`flex items-center justify-between rounded-lg px-4 py-2.5 text-sm font-medium ${
+            /fail|error|could not|exceeds|must|first|enter/i.test(message)
+              ? 'bg-danger-soft text-danger'
+              : 'bg-accent-soft text-accent'
+          }`}
+        >
+          <span>{message}</span>
+          <button type="button" onClick={() => setMessage(null)} className="cursor-pointer text-xs font-semibold underline">
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {warnings.length > 0 && (
+        <div className="rounded-lg border border-warn/30 bg-warn-soft px-4 py-3 text-xs text-warn">
+          <div className="flex items-center gap-2 font-semibold">
+            <ShieldAlert className="h-4 w-4 shrink-0" />
+            <span>{warnings.length} statutory certificate(s) expired or expiring within 30 days</span>
+          </div>
+          <ul className="mt-1 list-disc pl-6">
+            {warnings.map(w => (
+              <li key={w.id}>
+                {w.title} ({w.is_expired ? 'Expired' : `Expires ${w.valid_until}`})
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* 1. Companies Registry */}
+      <Panel className="p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Building2 className="h-4 w-4 text-accent" />
+            <h2 className="text-sm font-bold">Companies Registry (Lead & JV Partners)</h2>
+          </div>
+          <Button
+            size="sm"
+            onClick={() => {
+              if (showCompanyForm) {
+                setShowCompanyForm(false);
+                resetCompanyForm();
+              } else {
+                resetCompanyForm();
+                setShowCompanyForm(true);
+              }
+            }}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Add Company
+          </Button>
+        </div>
+
+        {showCompanyForm && (
+          <div className="grid gap-3 rounded-lg border border-line bg-surface-2 p-3 sm:grid-cols-2">
+            <Field label="Legal Name *">
+              <input value={companyForm.legal_name} onChange={e => setCompanyForm({ ...companyForm, legal_name: e.target.value })} className={FIELD_INPUT_CLASS} />
+            </Field>
+            <Field label="Short Name *">
+              <input value={companyForm.short_name} onChange={e => setCompanyForm({ ...companyForm, short_name: e.target.value })} className={FIELD_INPUT_CLASS} />
+            </Field>
+            <Field label="NTN">
+              <input value={companyForm.ntn} onChange={e => setCompanyForm({ ...companyForm, ntn: e.target.value })} className={FIELD_INPUT_CLASS} />
+            </Field>
+            <Field label="Sales Tax Regs (GST / PST / SRB / KPRA)">
+              <input value={companyForm.sales_tax_regs} onChange={e => setCompanyForm({ ...companyForm, sales_tax_regs: e.target.value })} className={FIELD_INPUT_CLASS} />
+            </Field>
+            <Field label="SECP No">
+              <input value={companyForm.secp_no} onChange={e => setCompanyForm({ ...companyForm, secp_no: e.target.value })} className={FIELD_INPUT_CLASS} />
+            </Field>
+            <Field label="PEC / PSEB Registrations">
+              <input value={companyForm.pec_pseb_regs} onChange={e => setCompanyForm({ ...companyForm, pec_pseb_regs: e.target.value })} className={FIELD_INPUT_CLASS} />
+            </Field>
+            <Field label="Annual Turnover (PKR)">
+              <input value={companyForm.annual_turnover_pkr} onChange={e => setCompanyForm({ ...companyForm, annual_turnover_pkr: e.target.value })} className={FIELD_INPUT_CLASS} />
+            </Field>
+            <Field label="Authorized Signatory Name">
+              <input value={companyForm.authorized_signatory_name} onChange={e => setCompanyForm({ ...companyForm, authorized_signatory_name: e.target.value })} className={FIELD_INPUT_CLASS} />
+            </Field>
+            <Field label="Signatory Designation">
+              <input value={companyForm.authorized_signatory_designation} onChange={e => setCompanyForm({ ...companyForm, authorized_signatory_designation: e.target.value })} className={FIELD_INPUT_CLASS} />
+            </Field>
+            <Field label="Registered Address">
+              <input value={companyForm.registered_address} onChange={e => setCompanyForm({ ...companyForm, registered_address: e.target.value })} className={FIELD_INPUT_CLASS} />
+            </Field>
+            <Field label="Company Logo (.png / .jpg)">
+              <input
+                type="file"
+                accept=".png,.jpg,.jpeg"
+                aria-label="Upload Company Logo"
+                className="block w-full text-xs text-ink-muted"
+                onChange={async e => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  if (f.size > MAX_VAULT_UPLOAD_BYTES) {
+                    setMessage(`"${f.name}" exceeds the 10 MB limit.`);
+                    return;
+                  }
+                  try {
+                    setLogoUpload({ filename: f.name, base64: await fileToBase64(f) });
+                  } catch {
+                    setMessage('Could not read logo file.');
+                  }
+                }}
+              />
+              {logoUpload && <span className="mt-1 block text-[11px] text-ok">Selected: {logoUpload.filename}</span>}
+            </Field>
+            <Field label="Letterhead Template (.docx / .png)">
+              <input
+                type="file"
+                accept=".docx,.png,.jpg,.jpeg"
+                aria-label="Upload Letterhead"
+                className="block w-full text-xs text-ink-muted"
+                onChange={async e => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  if (f.size > MAX_VAULT_UPLOAD_BYTES) {
+                    setMessage(`"${f.name}" exceeds the 10 MB limit.`);
+                    return;
+                  }
+                  try {
+                    setLetterheadUpload({ filename: f.name, base64: await fileToBase64(f) });
+                  } catch {
+                    setMessage('Could not read letterhead file.');
+                  }
+                }}
+              />
+              {letterheadUpload && <span className="mt-1 block text-[11px] text-ok">Selected: {letterheadUpload.filename}</span>}
+            </Field>
+            <div className="sm:col-span-2 flex justify-end gap-2">
+              <Button size="sm" variant="ghost" onClick={() => { setShowCompanyForm(false); resetCompanyForm(); }}>Cancel</Button>
+              <Button size="sm" variant="primary" disabled={savingCompany || !companyForm.legal_name.trim() || !companyForm.short_name.trim()} onClick={() => void handleSaveCompany()}>
+                {savingCompany ? 'Saving…' : editingCompanyId ? 'Update Company' : 'Save Company'}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {companies.length === 0 ? (
+          <p className="text-xs text-ink-muted">No companies registered yet. Add your operating firm and JV partners to enable Firm Vault & Compliance Gap Analysis.</p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {companies.map(c => (
+              <div
+                key={c.id}
+                className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${
+                  selectedCompanyId === c.id ? 'border-accent bg-accent-soft text-accent' : 'border-line bg-surface hover:bg-surface-2'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => setSelectedCompanyId(c.id)}
+                  className="cursor-pointer text-left"
+                >
+                  <div className="font-bold">{c.short_name}</div>
+                  <div className="text-[11px] text-ink-muted">{c.legal_name}{c.ntn ? ` · NTN ${c.ntn}` : ''}</div>
+                  {(c.logo_path || c.letterhead_path) && (
+                    <div className="mt-1 flex gap-1">
+                      {c.logo_path && <Chip tone="ok">Logo</Chip>}
+                      {c.letterhead_path && <Chip tone="ok">Letterhead</Chip>}
+                    </div>
+                  )}
+                </button>
+                <div className="flex items-center gap-1 pt-0.5">
+                  <button
+                    type="button"
+                    aria-label={`Edit ${c.short_name}`}
+                    onClick={() => openEditCompany(c)}
+                    className="cursor-pointer p-1 text-ink-muted hover:text-ink"
+                  >
+                    <Pencil className="h-3 w-3" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Delete ${c.short_name}`}
+                    disabled={busyDeleteId === c.id}
+                    onClick={() => setConfirmDelete({ kind: 'company', id: c.id, label: c.short_name || c.legal_name })}
+                    className="cursor-pointer p-1 text-ink-muted hover:text-danger disabled:opacity-50"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Panel>
+
+      {/* 2. Reference Documents (Layer 1 & RAG Chunks) */}
+      <Panel className="p-4 space-y-3">
+        <div className="flex items-center gap-2">
+          <FileText className="h-4 w-4 text-accent" />
+          <h2 className="text-sm font-bold">Reference Documents & RAG Index (1,500-char Chunks)</h2>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Document Title">
+            <input value={docTitle} onChange={e => setDocTitle(e.target.value)} placeholder="e.g. 2025 Solar Proposal" className={FIELD_INPUT_CLASS} />
+          </Field>
+          <Field label="Document Kind">
+            <select value={docKind} onChange={e => setDocKind(e.target.value as VaultDocumentKind)} className={FIELD_INPUT_CLASS}>
+              {VAULT_DOCUMENT_KINDS.map(k => (
+                <option key={k} value={k}>{k.replace(/_/g, ' ')}</option>
+              ))}
+            </select>
+          </Field>
+          <div className="flex items-end">
+            <label
+              tabIndex={0}
+              onKeyDown={e => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  (e.currentTarget.querySelector('input[type="file"]') as HTMLInputElement | null)?.click();
+                }
+              }}
+              className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-surface-2 px-3 text-xs font-semibold hover:bg-surface focus:outline-none focus:ring-2 focus:ring-accent"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              <span>{uploadingDoc ? 'Indexing…' : 'Upload PDF / DOCX'}</span>
+              <input
+                type="file"
+                accept=".pdf,.docx,.txt,.md"
+                className="sr-only"
+                tabIndex={-1}
+                disabled={uploadingDoc || !selectedCompanyId}
+                onChange={e => {
+                  const f = e.target.files?.[0];
+                  if (f) void handleUploadDocument(f);
+                  e.target.value = '';
+                }}
+              />
+            </label>
+          </div>
+        </div>
+
+        {filteredDocs.length > 0 && (
+          <div className="divide-y divide-line rounded-lg border border-line">
+            {filteredDocs.map(doc => (
+              <div key={doc.id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                <div>
+                  <span className="font-semibold">{doc.title}</span>{' '}
+                  <Chip>{doc.doc_kind.replace(/_/g, ' ')}</Chip>{' '}
+                  <span className="text-ink-muted">{formatBytes(doc.size_bytes)} · {doc.chunk_count} chunks</span>
+                </div>
+                <button
+                  type="button"
+                  aria-label={`Delete ${doc.title}`}
+                  disabled={busyDeleteId === doc.id}
+                  onClick={() => setConfirmDelete({ kind: 'document', id: doc.id, label: doc.title })}
+                  className="cursor-pointer text-ink-muted hover:text-danger disabled:opacity-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </Panel>
+
+      {/* 3. Typed Knowledge Cards (Layer 2A Verification Gate) */}
+      <Panel className="p-4 space-y-3">
+        <div className="flex items-center gap-2">
+          <CheckCircle2 className="h-4 w-4 text-accent" />
+          <h2 className="text-sm font-bold">Typed Knowledge Cards (Verified Facts Only)</h2>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-4">
+          <Field label="Card Type">
+            <select value={cardType} onChange={e => setCardType(e.target.value as KnowledgeCardType)} className={FIELD_INPUT_CLASS}>
+              {KNOWLEDGE_CARD_TYPES.map(t => (
+                <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Title / Credential *">
+            <input value={cardTitle} onChange={e => setCardTitle(e.target.value)} placeholder="e.g. PEC C4 Registration" className={FIELD_INPUT_CLASS} />
+          </Field>
+          <Field label="Valid Until (optional)">
+            <input type="date" value={cardValidUntil} onChange={e => setCardValidUntil(e.target.value)} className={FIELD_INPUT_CLASS} />
+          </Field>
+          <div className="flex items-end">
+            <Button variant="primary" className="w-full" disabled={savingCard || !selectedCompanyId || !cardTitle.trim()} onClick={() => void handleCreateCard()}>
+              {savingCard ? 'Adding…' : 'Add Card'}
+            </Button>
+          </div>
+        </div>
+        <Field label="Summary / Metric (optional)">
+          <input value={cardNotes} onChange={e => setCardNotes(e.target.value)} placeholder="Contract value, client, experience years, or certificate number" className={FIELD_INPUT_CLASS} />
+        </Field>
+
+        {filteredCards.length > 0 && (
+          <div className="divide-y divide-line rounded-lg border border-line">
+            {filteredCards.map(card => (
+              <div key={card.id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-semibold">{card.title}</span>
+                    <Chip>{card.card_type.replace(/_/g, ' ')}</Chip>
+                    <Chip tone={card.verified ? 'ok' : 'warn'}>{card.verified ? 'Verified' : 'Unverified'}</Chip>
+                    {card.valid_until && <span className="text-ink-muted">Valid until {card.valid_until}</span>}
+                  </div>
+                  {card.fields?.summary && <div className="text-ink-muted">{card.fields.summary}</div>}
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button size="sm" variant="secondary" onClick={() => void handleToggleVerify(card)}>
+                    {card.verified ? 'Unverify' : 'Verify'}
+                  </Button>
+                  <button
+                    type="button"
+                    aria-label={`Delete card ${card.title}`}
+                    disabled={busyDeleteId === card.id}
+                    onClick={() => setConfirmDelete({ kind: 'card', id: card.id, label: card.title })}
+                    className="cursor-pointer text-ink-muted hover:text-danger disabled:opacity-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Panel>
+
+      <Dialog
+        open={Boolean(confirmDelete)}
+        onClose={() => { if (!busyDeleteId) setConfirmDelete(null); }}
+        title={`Delete ${confirmDelete?.kind || 'item'}?`}
+        footer={
+          <>
+            <Button onClick={() => setConfirmDelete(null)} disabled={Boolean(busyDeleteId)}>Cancel</Button>
+            <Button variant="danger" onClick={() => void handleExecuteDelete()} disabled={Boolean(busyDeleteId)}>
+              {busyDeleteId ? 'Deleting…' : 'Delete'}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-xs text-ink-muted">
+          Are you sure you want to delete <strong className="text-ink">{confirmDelete?.label}</strong> from Firm Vault?
+        </p>
+      </Dialog>
+    </div>
+  );
+}

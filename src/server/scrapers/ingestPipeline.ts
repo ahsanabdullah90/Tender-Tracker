@@ -5,7 +5,7 @@ import { Tender, CachedDossier } from '../../shared/types.js';
 
 export { isDirectDocumentUrl, isDownloadableCandidateUrl };
 import { RawScrapedItem } from './portalParsers.js';
-import { PortalDefinition } from './portalList.js';
+import { PortalDefinition } from '../domain/portalList.js';
 import { normalizeText, findCanonicalMatch } from '../services/deduplicator.js';
 import {
   formatClosingDate,
@@ -13,14 +13,17 @@ import {
   resolveCanonicalDeadline,
   inferPublishDateFromUrl,
   type DeadlineSignal
-} from './dateParser.js';
+} from '../domain/dateParser.js';
 import {
   getTenderById,
   setTenderDeadline,
   applyDuplicateDeadlineExtension,
+  recordScopeCorrigendum,
   setTenderProvenance,
   appendSecondarySource,
   mergeTenderAttachmentUrls,
+  updateTenderFields,
+  appendTenderExtractedText,
   setTenderTracksAndRelease,
   isTenderSuppressed,
   upsertScrapedTender,
@@ -37,8 +40,8 @@ import {
   isDetailPageDiscoveryUrl,
   JOB_PRIORITY
 } from '../db/repositories/ingestJobsRepo.js';
-import { matchTracks, applyDocumentScopeToTracks } from './trackMatcher.js';
-import { embedTextToBlobAsync, buildTenderEmbeddingText } from '../services/embeddingService.js';
+import { matchTracks, applyDocumentScopeToTracks } from '../domain/trackMatcher.js';
+import { embedTextToBlobAsync, buildTenderEmbeddingText } from '../domain/embeddingService.js';
 import { purgeTenderFiles, readCachedDossier, shouldUpgradeDocType, renameDossierToCanonical } from '../services/dossierStore.js';
 import { canRunHeavyNetworkTask, type NetworkMonitor } from '../services/networkMonitor.js';
 import { deriveDossierLabel } from '../services/dossierManager.js';
@@ -145,19 +148,27 @@ export async function fetchAndReadDocumentsUpfront(
   urls: string[],
   portalId?: string,
   ports?: CrawlerPorts
-): Promise<{ dossiers: CachedDossier[]; extractions: UpfrontExtraction[]; failedUrls: string[]; visionPendingUrls: string[] }> {
+): Promise<{
+  dossiers: CachedDossier[];
+  extractions: UpfrontExtraction[];
+  failedUrls: string[];
+  extractFailedUrls: string[];
+  visionPendingUrls: string[];
+}> {
   const activePorts = ports ?? getCrawlerPorts();
   const budgetEnd = Date.now() + INGEST_DEFAULTS.perTenderBudgetMs;
   const maxBytes = getActiveScanBudget()?.maxFileBytes ?? maxFileBytes();
   const dossiers: CachedDossier[] = [];
   const extractions: UpfrontExtraction[] = [];
   const failedUrls: string[] = [];
+  const extractFailedUrls: string[] = [];
   const visionPendingUrls: string[] = [];
 
   await Promise.all(urls.map(async url => {
     const isImage = /\.(jpe?g|png|webp)(\?|$)/i.test(url);
     const label = isImage ? 'Tender Notice Image' : deriveDossierLabel(url);
     const controller = new AbortController();
+    let downloadCompleted = false;
     try {
       const doc = await withTimeout(
         activePorts.downloadAndCacheDossier(tenderId, url, label, {
@@ -173,10 +184,16 @@ export async function fetchAndReadDocumentsUpfront(
         failedUrls.push(url);
         return;
       }
-      dossiers.push(doc);
+      downloadCompleted = true;
+      if (!doc.sha256 || !dossiers.some(d => d.sha256 === doc.sha256)) {
+        dossiers.push(doc);
+      }
       if ((doc.sizeBytes || 0) > maxBytes) return; // kept for the operator, too large to read
       const buf = readCachedDossier(tenderId, doc);
-      if (!buf) return;
+      if (!buf) {
+        extractFailedUrls.push(url);
+        return;
+      }
       const result = await withTimeout(
         extractFromDocument(buf, doc.mimeType, doc.label || label, {
           title: item.title,
@@ -203,11 +220,15 @@ export async function fetchAndReadDocumentsUpfront(
     } catch (err: any) {
       controller.abort();
       console.warn(`[CrawlIngest] Upfront document fetch for ${tenderId} deferred (${url}):`, err.message);
-      failedUrls.push(url);
+      if (downloadCompleted) {
+        extractFailedUrls.push(url);
+      } else {
+        failedUrls.push(url);
+      }
     }
   }));
 
-  return { dossiers, extractions, failedUrls, visionPendingUrls };
+  return { dossiers, extractions, failedUrls, extractFailedUrls, visionPendingUrls };
 }
 
 /**
@@ -261,41 +282,48 @@ export function applyRescanToExistingTender(
   candidates: string[],
   opts: { trustListingDeadline: boolean; matchedTracks?: string[]; matchedKeywords?: string[]; matchScore?: number }
 ): ProcessTenderResult {
-  // A tender held for its documents (F2) that now matches a track from its listing is released.
+  // A tender held for its documents (F2) that now matches a track from its listing is released,
+  // then continues through secondary-source, document-queue, and deadline checks.
+  let releasedFromScope = false;
   if (existing.ingestion_status === 'awaiting_scope') {
     if (opts.matchedTracks && opts.matchedTracks.length) {
       setTenderTracksAndRelease(existing.id, opts.matchedTracks, opts.matchedKeywords || [], opts.matchScore || 0);
-      return { isNew: true, hasCorrigendum: false, matched: true };
-    }
-    if (existing.portal_name !== portal.name) {
-      appendSecondarySource(existing.id, {
-        portalName: portal.name,
-        directUrl: item.directUrl,
-        discoveredAt: new Date().toISOString(),
-        closingDate: item.closingDate || null
-      });
-    }
-    if (candidates.length > 0) {
-      const cachedUrls = new Set(
-        (Array.isArray(existing.cached_dossiers) ? existing.cached_dossiers : [])
-          .map(d => d.originalUrl)
-          .filter(Boolean)
-      );
-      mergeTenderAttachmentUrls(existing.id, candidates);
-      const uncachedCandidates = candidates.filter(url => !cachedUrls.has(url)).slice(0, UPFRONT_MAX_DOCS);
-      if (uncachedCandidates.length > 0) {
-        try {
-          const added = enqueueDocumentJobs(
-            existing.id,
-            uncachedCandidates.map(url => ({ url, label: deriveDossierLabel(url) }))
-          );
-          if (added > 0) refreshTenderDocFetchStatus(existing.id);
-        } catch (err: any) {
-          console.warn(`[CrawlIngest] Could not queue scope documents for ${existing.id}:`, err.message);
+      releasedFromScope = true;
+    } else {
+      if (existing.portal_name !== portal.name) {
+        appendSecondarySource(existing.id, {
+          portalName: portal.name,
+          directUrl: item.directUrl,
+          discoveredAt: new Date().toISOString(),
+          closingDate: item.closingDate || null
+        });
+      }
+      let queuedNewScopeDocs = false;
+      if (candidates.length > 0) {
+        const cachedUrls = new Set(
+          (Array.isArray(existing.cached_dossiers) ? existing.cached_dossiers : [])
+            .map(d => d.originalUrl)
+            .filter(Boolean)
+        );
+        mergeTenderAttachmentUrls(existing.id, candidates);
+        const uncachedCandidates = candidates.filter(url => !cachedUrls.has(url)).slice(0, UPFRONT_MAX_DOCS);
+        if (uncachedCandidates.length > 0) {
+          try {
+            const added = enqueueDocumentJobs(
+              existing.id,
+              uncachedCandidates.map(url => ({ url, label: deriveDossierLabel(url) }))
+            );
+            if (added > 0) {
+              queuedNewScopeDocs = true;
+              refreshTenderDocFetchStatus(existing.id);
+            }
+          } catch (err: any) {
+            console.warn(`[CrawlIngest] Could not queue scope documents for ${existing.id}:`, err.message);
+          }
         }
       }
+      return { isNew: false, hasCorrigendum: false, matched: false, awaitingScope: queuedNewScopeDocs };
     }
-    return { isNew: false, hasCorrigendum: false, matched: false, awaitingScope: true };
   }
 
   if (existing.portal_name !== portal.name) {
@@ -339,8 +367,12 @@ export function applyRescanToExistingTender(
     }
   }
 
-  const corrigendumDetected = opts.trustListingDeadline ? applyRescannedDeadline(existing, item.closingDate) : false;
-  return { isNew: false, hasCorrigendum: corrigendumDetected, matched: true };
+  let corrigendumDetected = opts.trustListingDeadline ? applyRescannedDeadline(existing, item.closingDate) : false;
+  if (item.isCorrigendum && !existing.has_corrigendum) {
+    recordScopeCorrigendum(existing.id, item.title || 'Corrigendum / Addendum detected');
+    corrigendumDetected = true;
+  }
+  return { isNew: releasedFromScope, hasCorrigendum: corrigendumDetected, matched: true };
 }
 
 function buildScrapedTenderPayload(
@@ -413,9 +445,10 @@ function buildScrapedTenderPayload(
  */
 export function holdForDocumentScope(tenderId: string, item: RawScrapedItem, portal: PortalDefinition, candidates: string[]): ProcessTenderResult {
   if (candidates.length === 0) return NOT_MATCHED;
-  const closingMs = item.closingDate ? new Date(item.closingDate).getTime() : NaN;
+  const normalizedClosing = item.closingDate ? normalizeExtractedDate(item.closingDate) : null;
+  const closingMs = normalizedClosing ? new Date(normalizedClosing).getTime() : NaN;
   if (!isNaN(closingMs) && closingMs < Date.now()) return NOT_MATCHED;
-  if (!item.closingDate) {
+  if (!normalizedClosing) {
     if (referencesOnlyPriorYears(`${item.title} ${item.directUrl}`)) return NOT_MATCHED;
     const publishMs = item.publishDate ? new Date(item.publishDate).getTime() : NaN;
     if (!isNaN(publishMs) && Date.now() - publishMs > UNDATED_MAX_AGE_DAYS * 86400000) return NOT_MATCHED;
@@ -423,7 +456,7 @@ export function holdForDocumentScope(tenderId: string, item: RawScrapedItem, por
     if (inferred && Date.now() - new Date(`${inferred}T23:59:59+05:00`).getTime() > 2 * UNDATED_MAX_AGE_DAYS * 86400000) return NOT_MATCHED;
   }
   try {
-    if (isTenderSuppressed(tenderId, tenderId, item.closingDate)) return NOT_MATCHED;
+    if (isTenderSuppressed(tenderId, tenderId, normalizedClosing)) return NOT_MATCHED;
   } catch {}
 
   const inferredPublish = item.publishDate ? null : inferPublishDateFromUrl(item.directUrl) || candidates.map(inferPublishDateFromUrl).find(Boolean) || null;
@@ -437,11 +470,11 @@ export function holdForDocumentScope(tenderId: string, item: RawScrapedItem, por
       publishDateSource: item.publishDate ? 'listing' : inferredPublish ? 'upload_folder' : null
     },
     {
-      closing_date: item.closingDate || null,
-      closing_date_formatted: formatClosingDate(item.closingDate || null),
+      closing_date: normalizedClosing,
+      closing_date_formatted: formatClosingDate(normalizedClosing),
       has_corrigendum: item.isCorrigendum ? 1 : 0,
       ingestion_status: 'awaiting_scope',
-      deadline_source: item.closingDate ? 'html_row' : null,
+      deadline_source: normalizedClosing ? 'html_row' : null,
       doc_fetch_status: 'pending'
     }
   ));
@@ -586,9 +619,11 @@ export async function processAndSaveTender(
 
   const upfront = runUpfront
     ? await fetchAndReadDocumentsUpfront(tenderId, item, candidates.slice(0, UPFRONT_MAX_DOCS), portal.id, options?.ports)
-    : { dossiers: [] as CachedDossier[], extractions: [] as UpfrontExtraction[], failedUrls: [] as string[], visionPendingUrls: [] as string[] };
+    : { dossiers: [] as CachedDossier[], extractions: [] as UpfrontExtraction[], failedUrls: [] as string[], extractFailedUrls: [] as string[], visionPendingUrls: [] as string[] };
   const fetchedUrls = new Set(upfront.dossiers.map(d => d.originalUrl));
-  const toQueue = candidates.filter(u => !fetchedUrls.has(u) || upfront.visionPendingUrls.includes(u));
+  const toQueue = candidates.filter(
+    u => !fetchedUrls.has(u) || upfront.visionPendingUrls.includes(u) || upfront.extractFailedUrls.includes(u)
+  );
   if (needsUpfront && !runUpfront) noteDeferredDocuments(candidates.length);
 
   // Resolve the deadline from the listing and every document read (later wins; corrigenda may
@@ -613,10 +648,15 @@ export async function processAndSaveTender(
 
   // Fill missing fields from the documents (corrigenda first, then primary documents).
   const descriptionBeforeDocs = item.description;
-  for (const { result } of [...upfront.extractions].sort((a, b) => Number(b.result.isCorrigendum) - Number(a.result.isCorrigendum))) {
+  const sortedExtractions = [...upfront.extractions].sort((a, b) => Number(b.result.isCorrigendum) - Number(a.result.isCorrigendum));
+  let upfrontBidBrief: import('../../shared/types.js').BidBrief | null = null;
+  const extractedTextParts: string[] = [];
+  for (const { result } of sortedExtractions) {
     if (result.referenceNo && !item.referenceNo) item.referenceNo = result.referenceNo;
     if (result.estimatedValue && !item.estimatedValue) item.estimatedValue = result.estimatedValue;
     if (result.summaryScope && (!item.description || item.description === item.title)) item.description = result.summaryScope;
+    if (result.bidBrief && !upfrontBidBrief) upfrontBidBrief = result.bidBrief;
+    if (result.extractedText) extractedTextParts.push(result.extractedText);
   }
 
   // Re-score tracks with the documents' scope of work (Phase 2.5).
@@ -704,7 +744,7 @@ export async function processAndSaveTender(
           ? 'failed'
           : 'none';
 
-  upsertScrapedTender(buildScrapedTenderPayload(
+  const wrote = upsertScrapedTender(buildScrapedTenderPayload(
     {
       tenderId,
       canonicalId,
@@ -735,6 +775,16 @@ export async function processAndSaveTender(
       review_reason: reviewReason
     }
   ));
+
+  if (wrote) {
+    if (upfrontBidBrief) {
+      updateTenderFields(tenderId, { bid_brief: upfrontBidBrief });
+    }
+    const upfrontExtractedText = extractedTextParts.join('\n\n').slice(0, 60000);
+    if (upfrontExtractedText) {
+      appendTenderExtractedText(tenderId, upfrontExtractedText);
+    }
+  }
 
   // Everything not read upfront (dated tenders, remaining attachments, timeouts, scanned files
   // waiting for Vision budget) or dedicated detail pages goes to the durable queue for the worker.

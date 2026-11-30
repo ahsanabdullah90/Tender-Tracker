@@ -2,8 +2,8 @@ import https from 'https';
 import * as cheerio from 'cheerio';
 import { BidBrief, ScanDepth } from '../../shared/types.js';
 import { isImageUrl } from '../../shared/documentUtils.js';
-import { PortalDefinition } from './portalList.js';
-import { extractDatesFromText } from './dateParser.js';
+import { PortalDefinition } from '../domain/portalList.js';
+import { extractDatesFromText } from '../domain/dateParser.js';
 import { sslTolerantAgent, HUMAN_CHROME_HEADERS } from './baseScraper.js';
 import { fetchHtmlSmart } from './crawlerDeps.js';
 import { launchHeadlessChromium } from './playwrightEngine.js';
@@ -186,18 +186,21 @@ export function parseBppraNitApiResponse(raw: any): BppraDetailMeta | null {
   if (attachDoc && /\.pdf$/i.test(attachDoc)) {
     boqPdfUrl = /^https?:\/\//i.test(attachDoc)
       ? normalizeBppraUrl(attachDoc)
-      : `${BPPRA_REPORT_API_BASE}/Images/BOQManual/${encodeURIComponent(attachDoc)}`;
+      : `${BPPRA_REPORT_API_BASE}/Images/BOQManual/${attachDoc.replace(/^\/+/, '').split('/').map(s => encodeURIComponent(s)).join('/')}`;
   }
 
   // 7. FTS5 searchable text
   const textSections: string[] = [];
+  const budgetNum = Number(bd.ApprovedBudget);
   const headerFields = [
     cleanText(bd.TSENumber) ? `Reference: ${cleanText(bd.TSENumber)}` : '',
     cleanText(bd.TenderName || bd.ProcurementTitle),
     cleanText(bd.AgencyName || bd.Agency) ? `Procuring Agency: ${cleanText(bd.AgencyName || bd.Agency)}` : '',
     cleanText(bd.BiddingPlace) ? `Submission Place: ${cleanText(bd.BiddingPlace)}` : '',
     cleanText(bd.Address) ? `Address: ${cleanText(bd.Address)}` : '',
-    bd.ApprovedBudget ? `Approved Budget: PKR ${Number(bd.ApprovedBudget).toLocaleString('en-US')}` : '',
+    bd.ApprovedBudget !== null && bd.ApprovedBudget !== undefined && bd.ApprovedBudget !== '' && Number.isFinite(budgetNum)
+      ? `Approved Budget: PKR ${budgetNum.toLocaleString('en-US')}`
+      : '',
     bidMethod ? `Method: ${bidMethod}` : '',
     tenderFee ? `Tender Fee: ${tenderFee}` : '',
     bidSecurityAmount ? `Bid Security: ${bidSecurityAmount}` : ''
@@ -255,11 +258,23 @@ export function fetchBppraDetailMetadata(bidId: number, timeoutMs: number = 1500
         }
       },
       (res) => {
+        const MAX_BPPRA_JSON_BYTES = 2 * 1024 * 1024;
         const chunks: Buffer[] = [];
-        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        let totalBytes = 0;
+        res.on('data', (chunk: Buffer) => {
+          totalBytes += chunk.length;
+          if (totalBytes > MAX_BPPRA_JSON_BYTES) {
+            req.destroy(new Error(`BPPRA report API response exceeded ${MAX_BPPRA_JSON_BYTES} bytes for bidId=${bidId}`));
+            return;
+          }
+          chunks.push(chunk);
+        });
         res.on('error', finishReject);
         res.on('aborted', () => finishReject(new Error(`BPPRA report API stream aborted for bidId=${bidId}`)));
         res.on('end', () => {
+          if (res.complete === false) {
+            return finishReject(new Error(`BPPRA report API stream incomplete for bidId=${bidId}`));
+          }
           if (!res.statusCode || res.statusCode < 200 || res.statusCode >= 300) {
             return finishResolve(null);
           }
@@ -381,7 +396,7 @@ export function parseBppraHtml($: cheerio.CheerioAPI, portal: PortalDefinition):
     });
   });
 
-  return { matched: true, items, stopOnEmpty: false, sanitize: false };
+  return { matched: true, items, stopOnEmpty: true, sanitize: false };
 }
 
 function parseBppraPageHtml(html: string, portal: PortalWithSession): ScrapeResult {
@@ -431,7 +446,7 @@ async function fetchBppraBlazorPages(
   maxPages: number,
   knownMap: Map<string, KnownTenderStopEntry> | null | undefined,
   timeoutMs: number
-): Promise<{ items: RawScrapedItem[]; pagesScanned: number }> {
+): Promise<{ items: RawScrapedItem[]; pagesScanned: number; hitlRequired?: boolean; isLoginRequired?: boolean }> {
   let browser: any = null;
   try {
     browser = await launchHeadlessChromium();
@@ -463,7 +478,7 @@ async function fetchBppraBlazorPages(
       const recSelect = page.locator('select[name="tenderListView.RecordsPerPage"]').first();
       if ((await recSelect.count()) > 0) {
         await recSelect.selectOption('100');
-        await page.waitForTimeout(1500);
+        await page.locator('tr.tender-row-main').nth(15).waitFor({ state: 'attached', timeout: 1500 }).catch(() => {});
         const rowsAfterSelect = await page.locator('tr.tender-row-main').count();
         if (rowsAfterSelect <= 15) {
           const reloadBtn = page.locator('button[title="Reload"]').first();
@@ -489,6 +504,14 @@ async function fetchBppraBlazorPages(
     const page1Html = await page.content();
     const page1Parsed = parseBppraPageHtml(page1Html, portal);
     pagesScanned++;
+    if (page1Parsed.hitlRequired || page1Parsed.isLoginRequired) {
+      return {
+        items: [],
+        pagesScanned,
+        hitlRequired: page1Parsed.hitlRequired,
+        isLoginRequired: page1Parsed.isLoginRequired
+      };
+    }
     mergeParsedItems(collected, seen, page1Parsed.items);
 
     // Pages 2..maxPages
@@ -504,6 +527,14 @@ async function fetchBppraBlazorPages(
       const pageHtml = await page.content();
       const parsed = parseBppraPageHtml(pageHtml, portal);
       pagesScanned++;
+      if (parsed.hitlRequired || parsed.isLoginRequired) {
+        return {
+          items: collected,
+          pagesScanned,
+          hitlRequired: parsed.hitlRequired,
+          isLoginRequired: parsed.isLoginRequired
+        };
+      }
       if (parsed.items.length === 0) break;
 
       const added = mergeParsedItems(collected, seen, parsed.items);
@@ -540,17 +571,23 @@ export async function scrapeBppraPortal(
   const items: RawScrapedItem[] = [];
   const seen = new Set<string>();
   let pagesScanned = 0;
+  let hitlRequired = false;
+  let isLoginRequired = false;
 
   // Step A: Primary /Tenders via Playwright Blazor pagination (falling back to plain HTTP SSR if Playwright fails)
   try {
     const blazorRes = await fetchBppraBlazorPages(portal, maxPages, depth === 'quick' ? options?.knownMap : null, timeoutMs);
     pagesScanned += blazorRes.pagesScanned;
+    if (blazorRes.hitlRequired) hitlRequired = true;
+    if (blazorRes.isLoginRequired) isLoginRequired = true;
     mergeParsedItems(items, seen, blazorRes.items);
   } catch (pwErr: any) {
     console.warn(`[BPPRA] Playwright pagination fallback to HTTP SSR (${pwErr?.message || pwErr})`);
     const fetched = await fetchHtmlSmart(portal.tendersUrl, portal.sessionCookies, timeoutMs);
     const parsed = parseBppraPageHtml(fetched.html, portal);
     pagesScanned = 1;
+    if (parsed.hitlRequired) hitlRequired = true;
+    if (parsed.isLoginRequired) isLoginRequired = true;
     mergeParsedItems(items, seen, parsed.items);
   }
 
@@ -563,6 +600,8 @@ export async function scrapeBppraPortal(
       if (!fetched.html) continue;
       const tabPortal: PortalDefinition = { ...portal, tendersUrl: tabUrl };
       const parsed = parseBppraPageHtml(fetched.html, tabPortal);
+      if (parsed.hitlRequired) hitlRequired = true;
+      if (parsed.isLoginRequired) isLoginRequired = true;
       if (parsed.items.length > 0) {
         pagesScanned++;
         mergeParsedItems(items, seen, parsed.items);
@@ -574,7 +613,8 @@ export async function scrapeBppraPortal(
 
   return {
     items,
-    hitlRequired: false,
+    hitlRequired: items.length === 0 ? hitlRequired : false,
+    isLoginRequired: items.length === 0 ? isLoginRequired : false,
     pagesScanned: Math.max(1, pagesScanned)
   };
 }

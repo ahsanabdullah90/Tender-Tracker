@@ -1,14 +1,34 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { Inbox, Kanban, SlidersHorizontal, RefreshCw, Monitor, Sun, Moon, Wifi, WifiOff, AlertTriangle } from 'lucide-react';
+import {
+  Inbox,
+  Kanban,
+  Building2,
+  Globe,
+  SlidersHorizontal,
+  Settings,
+  RefreshCw,
+  Monitor,
+  Sun,
+  Moon,
+  Wifi,
+  WifiOff,
+  AlertTriangle
+} from 'lucide-react';
 import { ScanStatus, NetworkStatus, NetworkState } from '../../shared/types';
 import { ThemePref } from '../theme';
 import { Button } from '../ui';
 
-export type Section = 'inbox' | 'pipeline' | 'sources';
+export type Section = 'inbox' | 'pipeline' | 'vault' | 'portals' | 'keywords' | 'settings';
 
 interface AppShellProps {
   section: Section;
   onNavigate: (section: Section) => void;
+  inboxCount?: number;
+  pipelineCount?: number;
+  vaultWarningCount?: number;
+  portalsCount?: number;
+  portalsIssueCount?: number;
+  keywordsCount?: number;
   scanStatus: ScanStatus;
   onRunScan: () => void;
   onRunDeepScan?: () => void;
@@ -20,11 +40,34 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 
-const navItems = [
-  { id: 'inbox', label: 'Inbox', icon: Inbox },
-  { id: 'pipeline', label: 'Pipeline', icon: Kanban },
-  { id: 'sources', label: 'Sources & Keywords', icon: SlidersHorizontal },
-] as const;
+interface NavGroup {
+  heading: string;
+  items: { id: Section; label: string; icon: typeof Inbox }[];
+}
+
+const navGroups: NavGroup[] = [
+  {
+    heading: 'Pursuit',
+    items: [
+      { id: 'inbox', label: 'Inbox', icon: Inbox },
+      { id: 'pipeline', label: 'Pipeline', icon: Kanban },
+      { id: 'vault', label: 'Firm Vault', icon: Building2 },
+    ],
+  },
+  {
+    heading: 'Watchdog',
+    items: [
+      { id: 'portals', label: 'Portals', icon: Globe },
+      { id: 'keywords', label: 'Keywords', icon: SlidersHorizontal },
+    ],
+  },
+  {
+    heading: 'System',
+    items: [
+      { id: 'settings', label: 'Settings & Data', icon: Settings },
+    ],
+  },
+];
 
 const themeOptions: { id: ThemePref; label: string; icon: typeof Monitor }[] = [
   { id: 'system', label: 'System', icon: Monitor },
@@ -41,15 +84,16 @@ function ThemeSwitch({ value, onChange }: { value: ThemePref; onChange: (p: Them
         return (
           <button
             key={opt.id}
+            type="button"
             role="radio"
             aria-checked={on}
             onClick={() => onChange(opt.id)}
-            className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-semibold ${
+            className={`flex cursor-pointer items-center justify-center gap-1 rounded-md py-1 text-[11px] font-semibold ${
               on ? 'bg-surface text-ink shadow-xs' : 'text-ink-muted hover:text-ink'
             }`}
           >
-            <Icon className="h-3.5 w-3.5" />
-            {opt.label}
+            <Icon aria-hidden="true" className="h-3 w-3 shrink-0" />
+            <span>{opt.label}</span>
           </button>
         );
       })}
@@ -60,6 +104,12 @@ function ThemeSwitch({ value, onChange }: { value: ThemePref; onChange: (p: Them
 export function AppShell({
   section,
   onNavigate,
+  inboxCount,
+  pipelineCount,
+  vaultWarningCount,
+  portalsCount,
+  portalsIssueCount,
+  keywordsCount,
   scanStatus,
   onRunScan,
   onRunDeepScan,
@@ -175,34 +225,86 @@ export function AppShell({
     prevPausedReasonRef.current = visiblePausedReason;
   }, [visiblePausedReason]);
 
+  const renderNavBadge = (id: Section) => {
+    if (id === 'inbox' && (inboxCount ?? 0) > 0) {
+      return <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink-muted">{inboxCount}</span>;
+    }
+    if (id === 'pipeline' && (pipelineCount ?? 0) > 0) {
+      return <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink-muted">{pipelineCount}</span>;
+    }
+    if (id === 'vault' && (vaultWarningCount ?? 0) > 0) {
+      return (
+        <span
+          data-testid="vault-warning-badge"
+          title={`${vaultWarningCount} statutory certificate(s) expired or expiring within 30 days`}
+          className="rounded-full bg-warn-soft px-1.5 py-0.5 font-mono text-[11px] font-semibold text-warn"
+        >
+          ! {vaultWarningCount}
+        </span>
+      );
+    }
+    if (id === 'portals') {
+      if ((portalsIssueCount ?? 0) > 0) {
+        return (
+          <span
+            data-testid="portals-issue-badge"
+            title={`${portalsIssueCount} portal(s) need attention`}
+            className="rounded-full bg-warn-soft px-1.5 py-0.5 font-mono text-[11px] font-semibold text-warn"
+          >
+            ! {portalsIssueCount}
+          </span>
+        );
+      }
+      if ((portalsCount ?? 0) > 0) {
+        return <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink-muted">{portalsCount}</span>;
+      }
+    }
+    if (id === 'keywords' && (keywordsCount ?? 0) > 0) {
+      return <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink-muted">{keywordsCount}</span>;
+    }
+    return null;
+  };
+
   return (
     <div className="flex min-h-screen bg-bg text-ink">
-      <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col gap-6 border-r border-line bg-surface p-4">
-        <div className="flex items-center gap-2.5 px-2">
+      <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col gap-4 border-r border-line bg-surface p-4">
+        <div className="flex items-center gap-2.5 px-2 shrink-0">
           <img src="/icon.png" alt="Tender Tracker" className="h-7 w-7 shrink-0 object-contain" />
           <span className="text-sm font-bold tracking-tight">Tender Tracker</span>
         </div>
 
-        <nav aria-label="Main" className="flex flex-col gap-0.5">
-          {navItems.map(({ id, label, icon: Icon }) => {
-            const on = section === id;
-            return (
-              <button
-                key={id}
-                onClick={() => onNavigate(id)}
-                aria-current={on ? 'page' : undefined}
-                className={`flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium ${
-                  on ? 'bg-accent-soft font-semibold text-accent' : 'text-ink-muted hover:bg-surface-2 hover:text-ink'
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span>{label}</span>
-              </button>
-            );
-          })}
+        <nav aria-label="Main" className="flex-1 min-h-0 overflow-y-auto -mx-1 px-1 space-y-4">
+          {navGroups.map(group => (
+            <div key={group.heading}>
+              <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-ink-muted/80">
+                {group.heading}
+              </div>
+              <div className="flex flex-col gap-0.5">
+                {group.items.map(({ id, label, icon: Icon }) => {
+                  const on = section === id;
+                  const badge = renderNavBadge(id);
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => onNavigate(id)}
+                      aria-current={on ? 'page' : undefined}
+                      className="relative flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-left text-sm font-medium text-ink-muted transition-colors hover:bg-surface-2 hover:text-ink aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent before:absolute before:inset-y-1.5 before:left-0 before:w-1 before:rounded-r before:bg-transparent aria-[current=page]:before:bg-accent forced-colors:aria-[current=page]:outline forced-colors:aria-[current=page]:outline-2"
+                    >
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
+                        <span className="truncate">{label}</span>
+                      </span>
+                      {badge}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
 
-        <div className="mt-auto flex flex-col gap-3">
+        <div className="mt-auto flex shrink-0 flex-col gap-2 border-t border-line/60 pt-2">
           <div role="status" className="sr-only" data-testid="status-announcer">
             {politeAnnouncement}
           </div>
@@ -244,12 +346,19 @@ export function AppShell({
               )}
             </div>
           )}
-          <div className="flex items-center gap-2 px-2 text-xs text-ink-muted">
-            <span
-              aria-hidden="true"
-              className={`h-2 w-2 shrink-0 rounded-full ${scanning ? 'motion-safe:animate-pulse bg-warn' : isFullScanStale ? 'bg-danger' : 'bg-ok'}`}
-            />
-            <span>{syncText}</span>
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-2 text-xs text-ink-muted">
+            <div className="flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 shrink-0 rounded-full ${scanning ? 'motion-safe:animate-pulse bg-warn' : isFullScanStale ? 'bg-danger' : 'bg-ok'}`}
+              />
+              <span>{syncText}</span>
+            </div>
+            {fullScanAgeHours !== null && !isFullScanStale && (
+              <span className="text-[11px] leading-snug text-ink-muted" data-testid="last-full-scan-indicator">
+                Full: {fullScanAgeHours < 1 ? 'just now' : `${Math.round(fullScanAgeHours)}h ago`}
+              </span>
+            )}
           </div>
           {scanning && scanStatus.activePortals && scanStatus.activePortals.length > 1 && (
             <div
@@ -260,20 +369,19 @@ export function AppShell({
               Workers ({scanStatus.activePortals.length}): {scanStatus.activePortals.join(', ')}
             </div>
           )}
-          {fullScanAgeHours !== null && (
-            <div className={`px-2 text-[11px] leading-snug ${isFullScanStale ? 'font-semibold text-danger' : 'text-ink-muted'}`} data-testid="last-full-scan-indicator">
-              {isFullScanStale
-                ? `⚠️ Last full scan: ${Math.round(fullScanAgeHours)}h ago`
-                : `Last full scan: ${fullScanAgeHours < 1 ? 'just now' : `${Math.round(fullScanAgeHours)}h ago`}`}
+          {fullScanAgeHours !== null && isFullScanStale && (
+            <div className="px-2 text-[11px] font-semibold leading-snug text-danger" data-testid="last-full-scan-indicator">
+              ⚠️ Last full scan: {Math.round(fullScanAgeHours)}h ago
             </div>
           )}
           {(() => {
             const dq = scanStatus.docQueue;
             const hasLiveDocQueue = !scanning && Boolean(dq && (dq.isFetching || dq.totalPending > 0 || (dq.processing ?? 0) > 0));
+            const docQueueDrained = !scanning && Boolean(dq) && !hasLiveDocQueue;
             const deferredLines = [
-              (scanStatus.documentsDeferred ?? 0) > 0 && !hasLiveDocQueue && `${scanStatus.documentsDeferred} document(s) moved to background`,
+              (scanStatus.documentsDeferred ?? 0) > 0 && !hasLiveDocQueue && !docQueueDrained && `${scanStatus.documentsDeferred} document(s) moved to background`,
               (scanStatus.visionDeferred ?? 0) > 0 && `${scanStatus.visionDeferred} scanned notice(s) waiting for Vision`,
-              (scanStatus.heldForScope ?? 0) > 0 && !hasLiveDocQueue && `${scanStatus.heldForScope} listing(s) held for document scope`
+              (scanStatus.heldForScope ?? 0) > 0 && !hasLiveDocQueue && !docQueueDrained && `${scanStatus.heldForScope} listing(s) held for document scope`
             ].filter(Boolean);
             return deferredLines.length > 0 ? (
               <div className="px-2 text-[11px] leading-snug text-ink-muted" data-testid="scan-deferred">

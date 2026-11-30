@@ -353,4 +353,25 @@ describe('A6 & A7 extractDatesFromText logic', () => {
     const extracted = extractDatesFromText('Last submission date: Nov 20 th, 2026', { nowMs: simulatedNowMs });
     expect(extracted.closingDate).toBe('2026-11-20T09:00:00.000Z');
   });
+
+  it('preserves AM/PM & HHMM hrs, parses YYYY/MM/DD, rejects bare years/Feb 31, and never promotes NON_CLOSING_LABEL future dates (AUD-012)', () => {
+    expect(parseDateString('2026-12-15 03:00 PM')).toBe('2026-12-15T10:00:00.000Z');
+    expect(parseDateString('2026-02-31T10:00:00Z')).toBeNull();
+    expect(parseDateString('2026')).toBeNull();
+
+    const amPm = extractDatesFromText('Submission deadline: 20-12-2026 03:00 PM', { nowMs: simulatedNowMs });
+    expect(amPm.closingDate).toBe('2026-12-20T10:00:00.000Z');
+
+    const hrs = extractDatesFromText('Closing date: 20-12-2026 1100 hrs', { nowMs: simulatedNowMs });
+    expect(hrs.closingDate).toBe('2026-12-20T06:00:00.000Z');
+
+    const slashYmd = extractDatesFromText('Closing date: 2026/12/20', { nowMs: simulatedNowMs });
+    expect(slashYmd.closingDate).toBe('2026-12-20T09:00:00.000Z');
+
+    const preBidOnly = extractDatesFromText('Pre-bid meeting: 20-12-2026', { nowMs: simulatedNowMs });
+    expect(preBidOnly.closingDate).toBeNull();
+
+    const queryOnly = extractDatesFromText('Last date for submission of queries: 20-12-2026', { nowMs: simulatedNowMs });
+    expect(queryOnly.closingDate).toBeNull();
+  });
 });

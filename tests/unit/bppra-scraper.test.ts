@@ -5,8 +5,10 @@ import {
   normalizeBppraUrl,
   extractBppraBidId,
   parseBppraNitApiResponse,
-  fetchBppraDetailMetadata
+  fetchBppraDetailMetadata,
+  scrapeBppraPortal
 } from '../../src/server/scrapers/bppraScraper.js';
+import { defaultPlaywrightManager } from '../../src/server/scrapers/playwrightEngine.js';
 import { parsePortalHtml } from '../../src/server/scrapers/portalParsers.js';
 import { PORTAL_DEFINITIONS } from '../../src/server/scrapers/portalList.js';
 import { isDetailPageDiscoveryUrl } from '../../src/server/db/repositories/ingestJobsRepo.js';
@@ -295,6 +297,23 @@ describe('Balochistan BPPRA upgraded scraper & :9446 API integration', () => {
     } finally {
       restoreCrawlerPorts();
       httpsGetSpy.mockRestore();
+    }
+  });
+
+  it('propagates hitlRequired from BPPRA scraper when Cloudflare/WAF blocks the portal (AUD-021)', async () => {
+    const restorePw = defaultPlaywrightManager.configurePorts({
+      importPlaywright: vi.fn().mockResolvedValue(null)
+    });
+    const restorePorts = configureCrawlerPorts({
+      fetchHtml: vi.fn().mockResolvedValue('<html><title>Just a moment...</title><body>cf-browser-verification</body></html>')
+    });
+    try {
+      const res = await scrapeBppraPortal(bppraPortal, { depth: 'quick' });
+      expect(res.items).toEqual([]);
+      expect(res.hitlRequired).toBe(true);
+    } finally {
+      restorePorts();
+      restorePw();
     }
   });
 });

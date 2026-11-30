@@ -1,6 +1,6 @@
 import { extractSppraPublishedDocId, fetchSppraPublishedDocuments } from '../../services/sppraClient.js';
 import { scrapeSppraPortal } from '../sppraApi.js';
-import { extractDatesFromText, normalizeExtractedDate } from '../dateParser.js';
+import { extractDatesFromText, normalizeExtractedDate } from '../../domain/dateParser.js';
 import {
   RawScrapedItem,
   cleanRowSummary,
@@ -64,7 +64,7 @@ export const sppraAdapter: PortalAdapter = {
       });
     });
 
-    return { matched: true, items, stopOnEmpty: false, sanitize: false };
+    return { matched: true, items, stopOnEmpty: true, sanitize: false };
   },
   async enrichDetail(ctx) {
     const spPublishedDocId = extractSppraPublishedDocId(ctx.tender.direct_url);

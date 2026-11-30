@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { InboxScreen, asList } from '../../src/client/components/InboxScreen.js';
 import type { Tender, DomainTrack } from '../../src/shared/types.js';
@@ -1155,6 +1155,215 @@ describe('InboxScreen component', () => {
       rerender(<InboxScreen {...baseProps} tenders={[completedTender, queuedTender, listingOnlyTender]} />);
       await user.click(screen.getAllByText('Processing School Solar')[0]);
       expect(screen.getByTestId('tender-doc-status')).toHaveTextContent('Processed · 1 document saved');
+    });
+
+    it('supports the Watching workflow with filter pill and Corrigendum alert banner (WS2)', async () => {
+      const user = userEvent.setup();
+      const onStatusChange = vi.fn();
+
+      const urgentClosingDate = new Date(Date.now() + 2 * 86400000).toISOString();
+      const tightDeadlineTender: Tender = {
+        ...sampleTenders[0],
+        id: 't-watch-1',
+        title: 'Tight Deadline Solar Tender',
+        closing_date: urgentClosingDate,
+        closing_date_formatted: '2 days remaining',
+        pipeline_status: 'New Opportunity'
+      };
+
+      const alreadyWatchingTender: Tender = {
+        ...sampleTenders[1],
+        id: 't-watch-2',
+        title: 'Already Watched IT Infrastructure',
+        closing_date: new Date(Date.now() + 1 * 86400000).toISOString(),
+        closing_date_formatted: '1 day remaining',
+        pipeline_status: 'Watching'
+      };
+
+      const amendedWatchedTender: Tender = {
+        ...sampleTenders[0],
+        id: 't-watch-3',
+        title: 'Extended School Renovation Notice',
+        closing_date: new Date(Date.now() + 10 * 86400000).toISOString(),
+        closing_date_formatted: '10 days remaining',
+        pipeline_status: 'Watching',
+        has_corrigendum: 1,
+        viewed: 0
+      };
+
+      render(
+        <InboxScreen
+          {...baseProps}
+          tenders={[tightDeadlineTender, alreadyWatchingTender, amendedWatchedTender]}
+          onStatusChange={onStatusChange}
+        />
+      );
+
+      // 1. Corrigendum / Extension alert banner is rendered for unviewed corrigenda
+      expect(screen.getByText(/Corrigendum \/ Extension Notice:/i)).toBeInTheDocument();
+      expect(screen.getByText(/View Amended \(1\)/i)).toBeInTheDocument();
+
+      // 2. Watching (2) quick filter pill is present in toolbar
+      const watchingPill = screen.getByRole('button', { name: /Watching \(2\)/i });
+      expect(watchingPill).toBeInTheDocument();
+
+      // 3. For tight deadline tender (<= 5 days), button displays "Watch for Extension (!)"
+      const watchBtn = screen.getByRole('button', { name: /Watch for Extension \(!\)/i });
+      expect(watchBtn).toBeInTheDocument();
+
+      // Click "Watch for Extension (!)" triggers onStatusChange with 'Watching'
+      await user.click(watchBtn);
+      expect(onStatusChange).toHaveBeenCalledWith('t-watch-1', 'Watching');
+
+      // 4. Click Watching (2) pill to filter by Watching status
+      await user.click(watchingPill);
+      expect(screen.getAllByText('Already Watched IT Infrastructure').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText('Extended School Renovation Notice').length).toBeGreaterThanOrEqual(1);
+
+      // Detail shows "Watching" button when tender has Watching status
+      expect(screen.getByRole('button', { name: /^Watching$/i })).toBeInTheDocument();
+    });
+
+    it('updates Result expected via onSetResultDate without overwriting unsaved notes and notifies onTenderDeleted on closed-tender cleanup', async () => {
+      const user = userEvent.setup();
+      const onSaveNotes = vi.fn().mockResolvedValue(undefined);
+      const onSetResultDate = vi.fn().mockResolvedValue(undefined);
+      const onTenderDeleted = vi.fn();
+
+      const openTender: Tender = {
+        ...sampleTenders[0],
+        id: 't-res-safe-1',
+        title: 'Open Result Date Tender',
+        closing_date: new Date(Date.now() + 5 * 86400000).toISOString(),
+        pipeline_status: 'New Opportunity'
+      };
+      const closed1: Tender = {
+        ...sampleTenders[1],
+        id: 't-closed-del-1',
+        title: 'Expired Tender Delete Ok',
+        closing_date: new Date(Date.now() - 5 * 86400000).toISOString(),
+        pipeline_status: 'New Opportunity',
+        is_bookmarked: 0,
+        needs_review: 0
+      };
+      const closed2: Tender = {
+        ...sampleTenders[1],
+        id: 't-closed-del-2',
+        title: 'Expired Tender Delete Fail',
+        closing_date: new Date(Date.now() - 4 * 86400000).toISOString(),
+        pipeline_status: 'New Opportunity',
+        is_bookmarked: 0,
+        needs_review: 0
+      };
+
+      const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+        if (url.includes('t-closed-del-2')) {
+          return { ok: false, status: 500, json: async () => ({ success: false, error: 'DB locked' }) };
+        }
+        return { ok: true, json: async () => ({ success: true }) };
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      try {
+        render(
+          <InboxScreen
+            {...baseProps}
+            tenders={[openTender, closed1, closed2]}
+            onSaveNotes={onSaveNotes}
+            onSetResultDate={onSetResultDate}
+            onTenderDeleted={onTenderDeleted}
+          />
+        );
+
+        const notesArea = screen.getByPlaceholderText(/Bank guarantee/i);
+        await user.type(notesArea, 'Unsaved note');
+        expect(onSaveNotes).not.toHaveBeenCalled();
+
+        const dateInput = screen.getByLabelText(/Result expected/i);
+        fireEvent.change(dateInput, { target: { value: '2026-12-20' } });
+        expect(onSetResultDate).toHaveBeenCalledWith('t-res-safe-1', '2026-12-20');
+        expect(onSaveNotes).not.toHaveBeenCalled();
+
+        await user.click(screen.getByRole('button', { name: /Delete now/i }));
+        await waitFor(() => {
+          expect(onTenderDeleted).toHaveBeenCalledTimes(1);
+          expect(onTenderDeleted).toHaveBeenCalledWith('t-closed-del-1');
+        });
+        expect(onTenderDeleted).not.toHaveBeenCalledWith('t-closed-del-2');
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+    it('excludes pipeline tenders from Inbox, restores previous Watching status on Undo, and populates closingDateISO on URL extract', async () => {
+      const user = userEvent.setup();
+      const onStatusChange = vi.fn().mockResolvedValue(undefined);
+      const watchingTender: Tender = {
+        ...sampleTenders[0],
+        id: 't-inbox-watch-1',
+        title: 'Watched Inbox Opportunity',
+        pipeline_status: 'Watching'
+      };
+      const pipelineTender: Tender = {
+        ...sampleTenders[0],
+        id: 't-pipe-hidden-1',
+        title: 'Already In Pipeline Bid',
+        pipeline_status: 'Preparing Bid'
+      };
+
+      const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        if (String(input) === '/api/tenders/extract-url' && init?.method === 'POST') {
+          return {
+            ok: true,
+            json: async () => ({
+              success: true,
+              extracted: {
+                title: 'ISO Deadline Notice',
+                organization: 'Test Org',
+                closingDateISO: '2026-12-28'
+              }
+            })
+          } as any;
+        }
+        return { ok: true, json: async () => ({ success: true }) } as any;
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      try {
+        render(
+          <InboxScreen
+            {...baseProps}
+            tenders={[watchingTender, pipelineTender]}
+            onStatusChange={onStatusChange}
+          />
+        );
+
+        // Pipeline-stage tenders never leak into Inbox even when passed in props
+        expect(screen.queryByText('Already In Pipeline Bid')).not.toBeInTheDocument();
+
+        // Switch to Watching filter pill to view Watched Inbox Opportunity
+        await user.click(screen.getByRole('button', { name: /Watching \(1\)/i }));
+        expect(screen.getAllByText('Watched Inbox Opportunity').length).toBeGreaterThan(0);
+
+        // Moving Watching -> Under Review and clicking Undo restores 'Watching', not hardcoded 'New Opportunity'
+        await user.click(screen.getByRole('button', { name: /Track this bid/i }));
+        expect(onStatusChange).toHaveBeenCalledWith('t-inbox-watch-1', 'Under Review');
+
+        await user.click(await screen.findByRole('button', { name: 'Undo' }));
+        expect(onStatusChange).toHaveBeenCalledWith('t-inbox-watch-1', 'Watching');
+
+        // Paste URL populates closing_date from closingDateISO fallback
+        await user.click(screen.getByRole('button', { name: /Add tender/i }));
+        await user.click(screen.getByRole('tab', { name: /Paste URL/i }));
+        await user.type(screen.getByLabelText('Opportunity URL'), 'https://example.gov.pk/notice/1');
+        await user.click(screen.getByRole('button', { name: /Fetch & Extract/i }));
+
+        await waitFor(() => {
+          expect(screen.getByLabelText('Closing Date')).toHaveValue('2026-12-28');
+        });
+      } finally {
+        vi.unstubAllGlobals();
+      }
     });
   });
 });

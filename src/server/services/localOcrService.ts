@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { TESSDATA_DIR } from '../db/connection.js';
 import { getAppSetting } from '../db/repositories/systemRepo.js';
-import { hasValidImageMagicBytes } from './fileUtils.js';
+import { hasValidImageMagicBytes } from '../domain/fileUtils.js';
 
 export { hasValidImageMagicBytes };
 
@@ -149,8 +149,9 @@ export async function rasterizePdfDefault(
     const limit = Math.min(doc.numPages, Math.max(1, maxPages));
     for (let p = 1; p <= limit; p++) {
       let target: { canvas: any; context: any } | null = null;
+      let page: any = null;
       try {
-        const page = await doc.getPage(p);
+        page = await doc.getPage(p);
         const viewport = page.getViewport({ scale: 2.0 });
         target = canvasFactory.create(viewport.width, viewport.height);
         await page.render({ canvasContext: target.context, viewport, canvasFactory }).promise;
@@ -158,6 +159,11 @@ export async function rasterizePdfDefault(
       } catch (pageErr: any) {
         console.warn(`[LocalOCR] Failed to rasterize PDF page ${p}:`, pageErr?.message || pageErr);
       } finally {
+        try {
+          page?.cleanup?.();
+        } catch {
+          // Ignore pdfjs page cleanup failures
+        }
         if (target) canvasFactory.destroy(target);
       }
     }
@@ -220,7 +226,9 @@ export async function extractTextWithLocalOcr(
   };
 
   const isPdfFile = mimeType === 'application/pdf' || buf.subarray(0, 5).toString('latin1') === '%PDF-';
-  const isImageFile = mimeType.startsWith('image/');
+  const isImageFile =
+    mimeType.startsWith('image/') ||
+    ((!mimeType || mimeType === 'application/octet-stream') && hasValidImageMagicBytes(buf));
 
   if (isPdfFile) {
     const maxPages = opts.maxPages ?? LOCAL_OCR_DEFAULT_MAX_PAGES;

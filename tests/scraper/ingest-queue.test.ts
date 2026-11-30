@@ -26,7 +26,8 @@ import {
   addProgressListener,
   removeProgressListener
 } from '../../src/server/scrapers/crawlerEngine.js';
-import { processDocumentQueue, drainDocumentQueue } from '../../src/server/runtime/ingestWorker.js';
+import { processDocumentQueue, drainDocumentQueue, recoverFailedSppraDocumentJobs } from '../../src/server/runtime/ingestWorker.js';
+import { buildSppraDownloadUrl } from '../../src/server/services/sppraClient.js';
 import { defaultNetworkMonitor, resetNetworkMonitorForTests, checkNetworkHealth } from '../../src/server/services/networkMonitor.js';
 import { beginScanBudget, endScanBudget } from '../../src/server/services/ingestBudget.js';
 import { findSubmissionDeadlines } from '../../src/server/services/documentExtractor.js';
@@ -909,6 +910,108 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
       } finally {
         scanState.setScanningForTest(false);
         removeProgressListener(listener);
+      }
+    });
+
+    it('falls back to SPPRA pdid published documents when listing documentId fails with permanent EPADS Base-64 error and recovers pre-existing failed rows', async () => {
+      db.prepare(`DELETE FROM domain_tracks`).run();
+      db.prepare(`
+        INSERT INTO domain_tracks (id, name, positive_keywords, negative_keywords, is_active)
+        VALUES ('track-solar', 'Solar & Clean Energy', '["solar", "inverter"]', '[]', 1)
+      `).run();
+
+      const sppraPortal = PORTAL_DEFINITIONS.find(p => p.id === 'sppra')!;
+      const brokenListingUrl = buildSppraDownloadUrl(768301, 'guid-broken-listing', 'Tender Notice');
+      const realPublishedUrl = buildSppraDownloadUrl(8981479, 'guid-real-sbd', 'Standard Bidding Document');
+      const solarPdf = noticePdf(14, ['Scope of Work: Supply and installation of 250KW solar energy inverter system']);
+
+      const origFetch = global.fetch;
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          data: [
+            {
+              dmS_FileID: 8981479,
+              dmS_FileGUID: 'guid-real-sbd',
+              documentTemplateName: 'Standard Bidding Document',
+              isCorrigendum: 0
+            }
+          ]
+        })
+      }) as any;
+
+      configureCrawlerPorts({
+        downloadAndCacheDossier: vi.fn().mockImplementation(async (tenderId: string, url: string, label?: string, opts?: any) => {
+          if (url === brokenListingUrl) {
+            const err: Error & { permanent?: boolean } = new Error(
+              'SPPRA DMS returned empty file payload for file ID 768301: The input is not a valid Base-64 string'
+            );
+            err.permanent = true;
+            opts?.onError?.(err, { isTransientNetwork: false });
+            return null;
+          }
+          if (url === realPublishedUrl) {
+            const dir = path.resolve(DOSSIERS_DIR, tenderId);
+            fs.mkdirSync(dir, { recursive: true });
+            const fileName = 'SPPRA_SBD.pdf';
+            fs.writeFileSync(path.resolve(dir, fileName), solarPdf);
+            return {
+              label: label || 'Standard Bidding Document',
+              localPath: `/api/dossiers/${tenderId}/${fileName}`,
+              originalUrl: url,
+              mimeType: 'application/pdf',
+              sha256: 'sha-sppra-sbd',
+              sizeBytes: solarPdf.length
+            };
+          }
+          return null;
+        })
+      });
+
+      try {
+        // 1. Live failure during processDocumentQueue immediately fails attempt 1, fetches pdid docs, and next pass releases awaiting_scope tender
+        const holdRes = await processAndSaveTender({
+          title: 'Notice Inviting Tender 847200',
+          organization: 'Sindh Energy Dept',
+          directUrl: 'https://portalsindh.eprocure.gov.pk/#/?tender=EPADS-S-26110847200&pdid=717344',
+          closingDate: new Date(Date.now() + 14 * DAY).toISOString(),
+          attachmentUrls: [brokenListingUrl]
+        }, sppraPortal, tracks);
+        expect(holdRes.awaitingScope).toBe(true);
+
+        const heldTender = db.prepare(`SELECT id FROM tenders WHERE portal_id = 'sppra'`).get() as { id: string };
+        const firstReport = await processDocumentQueue(5);
+        expect(firstReport.failed).toBe(1);
+
+        const jobsMid = getJobsForTender(heldTender.id);
+        expect(jobsMid.find(j => j.url === brokenListingUrl)?.status).toBe('failed');
+        expect(jobsMid.find(j => j.url === realPublishedUrl)?.status).toBe('pending');
+
+        const secondReport = await processDocumentQueue(5);
+        expect(secondReport.completed).toBe(1);
+        const released = getTenderById(heldTender.id)!;
+        expect(released.ingestion_status).toBe('ready');
+        expect(released.domain_tracks).toContain('Solar & Clean Energy');
+
+        // 2. Pre-existing failed SPPRA tender is recovered on startup by recoverFailedSppraDocumentJobs
+        const preExistingUrl = buildSppraDownloadUrl(768302, 'guid-broken-2', 'Tender Notice');
+        await processAndSaveTender({
+          title: 'Notice Inviting Tender 847201',
+          organization: 'Sindh Works Dept',
+          directUrl: 'https://portalsindh.eprocure.gov.pk/#/?tender=EPADS-S-26110847201&pdid=717345',
+          closingDate: new Date(Date.now() + 14 * DAY).toISOString(),
+          attachmentUrls: [preExistingUrl]
+        }, sppraPortal, tracks);
+        const preTender = db.prepare(`SELECT id FROM tenders WHERE direct_url LIKE '%pdid=717345%'`).get() as { id: string };
+        db.prepare(`UPDATE document_ingest_jobs SET status = 'failed', attempts = 3, last_error = 'SPPRA DMS returned empty file payload for file ID 768302' WHERE tender_id = ?`).run(preTender.id);
+        db.prepare(`UPDATE tenders SET doc_fetch_status = 'failed' WHERE id = ?`).run(preTender.id);
+
+        const recovered = await recoverFailedSppraDocumentJobs();
+        expect(recovered).toBe(1);
+        expect(getJobsForTender(preTender.id).some(j => j.url === realPublishedUrl && j.status === 'pending')).toBe(true);
+      } finally {
+        global.fetch = origFetch;
       }
     });
   });

@@ -26,14 +26,30 @@ export const DATA_DIR = process.env.TENDER_DATA_DIR
   : path.resolve(PROJECT_ROOT, 'data');
 export const BACKUPS_DIR = path.resolve(DATA_DIR, 'backups');
 export const DOSSIERS_DIR = path.resolve(DATA_DIR, 'dossiers');
+export const FIRM_VAULT_DIR = path.resolve(DATA_DIR, 'firm-vault');
+export const PROPOSALS_DIR = path.resolve(DATA_DIR, 'proposals');
 export const SESSIONS_DIR = path.resolve(DATA_DIR, 'sessions');
 export const MODELS_DIR = path.resolve(DATA_DIR, 'models');
 export const LOGS_DIR = path.resolve(DATA_DIR, 'logs');
 export const TESSDATA_DIR = path.resolve(DATA_DIR, 'tessdata');
 
-for (const dir of [DATA_DIR, BACKUPS_DIR, DOSSIERS_DIR, SESSIONS_DIR, MODELS_DIR, LOGS_DIR, TESSDATA_DIR]) {
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true });
+export const ALL_DATA_DIRECTORIES = [
+  DATA_DIR,
+  BACKUPS_DIR,
+  DOSSIERS_DIR,
+  FIRM_VAULT_DIR,
+  PROPOSALS_DIR,
+  SESSIONS_DIR,
+  MODELS_DIR,
+  LOGS_DIR,
+  TESSDATA_DIR
+] as const;
+
+export function ensureDataDirectories(): void {
+  for (const dir of ALL_DATA_DIRECTORIES) {
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
   }
 }
 

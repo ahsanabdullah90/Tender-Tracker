@@ -1,5 +1,5 @@
 import { findTendersByReferenceNorm, findDedupCandidates } from '../db/index.js';
-import { computeTextSemanticSimilarity } from './embeddingService.js';
+import { computeTextSemanticSimilarity } from '../domain/embeddingService.js';
 import { normalizeText } from '../../shared/documentUtils.js';
 
 export { normalizeText };
@@ -45,11 +45,15 @@ export interface DuplicateMatchResult {
   matchedTenderId?: string;
   similarity: number;
   /** How the match was made; only a 'reference' match may change the stored deadline (docs/16 A4). */
-  tier?: 'reference' | 'lexical' | 'semantic';
+  tier?: 'reference' | 'document_hash' | 'lexical' | 'semantic';
 }
 
-export { isValidReferenceNo, normalizeReferenceNo } from './referenceNo.js';
-import { normalizeReferenceNo } from './referenceNo.js';
+export { isValidReferenceNo, normalizeReferenceNo } from '../domain/referenceNo.js';
+import {
+  normalizeReferenceNo,
+  isStrongNormalizedReference,
+  extractNormalizedReferencesFromText
+} from '../domain/referenceNo.js';
 
 /** Words that never tell two tenders apart. */
 const TITLE_STOP_WORDS = new Set([
@@ -77,7 +81,11 @@ export function titlesAreDistinguishable(a: string, b: string): boolean {
   const lotPattern = /\b(?:lot|package|pkg|phase|part)\s*[-:]?\s*([0-9a-z]+)\b/gi;
   const lotsA = new Set([...a.matchAll(lotPattern)].map(m => m[1].toLowerCase()));
   const lotsB = new Set([...b.matchAll(lotPattern)].map(m => m[1].toLowerCase()));
-  if (lotsA.size > 0 && lotsB.size > 0 && [...lotsA].some(l => !lotsB.has(l))) {
+  if (
+    lotsA.size > 0 &&
+    lotsB.size > 0 &&
+    ([...lotsA].some(l => !lotsB.has(l)) || [...lotsB].some(l => !lotsA.has(l)))
+  ) {
     return true;
   }
 
@@ -107,6 +115,17 @@ function closingWithin(a?: string | null, b?: string | null, days: number = 1.5)
  *    and the titles are not distinguishable.
  * 3. Semantic: title similarity >= 0.88 with related organisations, same date rule, not distinguishable.
  */
+function parseDossierSha256s(cachedDossiersJson?: string | null): string[] {
+  if (!cachedDossiersJson || cachedDossiersJson === '[]') return [];
+  try {
+    const arr = JSON.parse(cachedDossiersJson);
+    if (!Array.isArray(arr)) return [];
+    return arr.map((d: any) => (typeof d?.sha256 === 'string' ? d.sha256 : '')).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
 export function findCanonicalMatch(candidate: {
   referenceNo?: string | null;
   title: string;
@@ -115,16 +134,26 @@ export function findCanonicalMatch(candidate: {
   embedding?: Buffer | Uint8Array | null;
   portalId?: string | null;
   includeAwaitingScope?: boolean;
+  excludeTenderId?: string | null;
+  description?: string | null;
+  extractedText?: string | null;
+  documentHashes?: string[];
 }): DuplicateMatchResult {
   const portalId = candidate.portalId ?? null;
+  const excludeId = candidate.excludeTenderId ?? null;
 
-  // Tier 1: reference number, corroborated
+  // Tier 1: reference number, corroborated (primary referenceNo + strong agency refs in text)
   const norm = normalizeReferenceNo(candidate.referenceNo);
-  if (norm) {
-    // A long structured reference ("NUST/IT-2026/01", "TSE-2627111220673") identifies a tender on
-    // its own; a short one ("VR-4345S") needs a second signal before it may merge two tenders.
-    const strongReference = norm.length >= 8 && (norm.match(/\d/g) || []).length >= 2 && (norm.match(/\p{L}/gu) || []).length >= 2;
-    for (const existing of findTendersByReferenceNorm(norm)) {
+  const candidateRefs = new Set<string>();
+  if (norm) candidateRefs.add(norm);
+  for (const r of extractNormalizedReferencesFromText(candidate.description)) candidateRefs.add(r);
+  for (const r of extractNormalizedReferencesFromText(candidate.extractedText)) candidateRefs.add(r);
+
+  for (const refNorm of candidateRefs) {
+    const strongReference = isStrongNormalizedReference(refNorm);
+    for (const existing of findTendersByReferenceNorm(refNorm)) {
+      if (excludeId && existing.id === excludeId) continue;
+      if (titlesAreDistinguishable(candidate.title, existing.title)) continue;
       const corroborated = strongReference ||
         calculateStringSimilarity(candidate.organization, existing.organization) >= 0.5 ||
         calculateStringSimilarity(candidate.title, existing.title) >= 0.5 ||
@@ -135,18 +164,38 @@ export function findCanonicalMatch(candidate: {
     }
   }
 
-  // Tiers 2-3: candidates from other portals with a nearby deadline, undated-recent, or undated-vs-dated
+  // Tiers 1.5 - 3: candidates from other portals with a nearby deadline, undated-recent, or undated-vs-dated
   const candidates = findDedupCandidates(candidate.closingDate, portalId, {
     includeAwaitingScope: candidate.includeAwaitingScope
   });
+  const candidateDocHashes = new Set((candidate.documentHashes || []).filter(Boolean));
   let bestMatch: DuplicateMatchResult = { isDuplicate: false, similarity: 0 };
 
   for (const existing of candidates) {
+    if (excludeId && existing.id === excludeId) continue;
     if (titlesAreDistinguishable(candidate.title, existing.title)) continue;
 
-    const mixedDateStatus = Boolean(candidate.closingDate) !== Boolean(existing.closing_date);
+    // Cross-match strong agency references appearing in the existing tender's description (e.g., PPRA summary)
+    if (candidateRefs.size > 0 && existing.description) {
+      const existingTextRefs = extractNormalizedReferencesFromText(existing.description);
+      if (existingTextRefs.some(r => candidateRefs.has(r))) {
+        return { isDuplicate: true, canonicalId: existing.canonical_id, matchedTenderId: existing.id, similarity: 1.0, tier: 'reference' };
+      }
+    }
+
     const lexicalSim = calculateStringSimilarity(candidate.title, existing.title);
     const orgSim = calculateStringSimilarity(candidate.organization, existing.organization);
+
+    // Tier 1.5: Exact document SHA-256 hash match with corroborating deadline/org/title signal
+    if (candidateDocHashes.size > 0) {
+      const existingHashes = parseDossierSha256s(existing.cached_dossiers);
+      const sharesHash = existingHashes.some(h => candidateDocHashes.has(h));
+      if (sharesHash && (closingWithin(candidate.closingDate, existing.closing_date) || orgSim >= 0.4 || lexicalSim >= 0.4)) {
+        return { isDuplicate: true, canonicalId: existing.canonical_id, matchedTenderId: existing.id, similarity: 1.0, tier: 'document_hash' };
+      }
+    }
+
+    const mixedDateStatus = Boolean(candidate.closingDate) !== Boolean(existing.closing_date);
 
     if (mixedDateStatus) {
       const meetsMixedDateThreshold =

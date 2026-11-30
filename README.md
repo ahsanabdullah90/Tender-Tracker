@@ -1,6 +1,6 @@
 # Tender Tracker - Pakistan Procurement Watchdog
 
-Autonomous procurement scout and opportunity command center monitoring 19 Pakistani statutory authorities, provincial PPRAs, federal ministries, skill development boards, and international agencies.
+Autonomous procurement scout and opportunity command center monitoring 21 Pakistani statutory authorities, provincial PPRAs, federal ministries, skill development boards, aggregators, and multilateral agencies (including UNDP Pakistan).
 
 ## Quick Start (Windows 11)
 
@@ -59,7 +59,7 @@ npm run test:watch
 # Run test coverage analysis
 npm run test:coverage
 
-# Probe live connectivity for all 19 procurement portals
+# Probe live connectivity for all 21 procurement portals
 npm run probe:portals
 
 # Launch standalone desktop window + Windows system tray
@@ -93,4 +93,5 @@ Full architectural and operational documentation is available in the [`docs/`](.
 - [12. Architectural Decisions & Changelog](./docs/12-decisions-and-changelog.md)
 - [13. Quality Standard & Requirements Register](./docs/13-north-star-quality-standard.md)
 - [14. Active Backlog & Next Steps](./docs/14-active-backlog.md)
+- [15. RFP Lifecycle, Firm Vault & Proposal Studio (Draft Design)](./docs/15-rfp-lifecycle-design.md)
 - [Historical Audits & Completed Plans](./docs/archive/) (Archived investigation logs, audit snapshots, and implementation plans)

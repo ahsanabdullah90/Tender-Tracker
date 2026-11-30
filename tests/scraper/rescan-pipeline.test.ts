@@ -4,7 +4,8 @@ import {
   getTenderById,
   upsertScrapedTender,
   updateTenderStatus,
-  updateTenderNotes
+  updateTenderNotes,
+  getJobsForTender
 } from '../../src/server/db/index.js';
 import type { UpsertScrapedTenderInput } from '../../src/server/db/repositories/tendersRepo.js';
 import {
@@ -325,6 +326,37 @@ describe('rescan-pipeline (Re-scan Lifecycle, Deadline Enforcement & Scope Holds
       const result = holdForDocumentScope(tenderId, item as any, portal, item.attachmentUrls);
       expect(result.awaitingScope).toBeFalsy();
       expect(result.matched).toBe(false);
+    });
+
+    it('returns awaitingScope: false when re-scanning an existing awaiting_scope tender with no new unqueued docs, and true only when new docs queue', () => {
+      const tenderId = 'tender-fde-scope-rescan-dedup';
+      const firstPdf = 'https://fde.gov.pk/?wpdmdl=9902';
+      const secondPdf = 'https://fde.gov.pk/?wpdmdl=9903';
+      const item = {
+        title: 'Tender Notice',
+        organization: 'Federal Directorate of Education',
+        directUrl: 'https://fde.gov.pk/download-category/tender-rescan/',
+        closingDate: '2026-12-18T09:00:00.000Z',
+        attachmentUrls: [firstPdf]
+      };
+
+      const initial = holdForDocumentScope(tenderId, item as any, portal, [firstPdf]);
+      expect(initial.awaitingScope).toBe(true);
+      const existing = getTenderById(tenderId)!;
+
+      // Re-scan with the exact same attachment does not re-queue or double-count heldForScope
+      const sameRescan = applyRescanToExistingTender(existing, item as any, portal, [firstPdf], {
+        trustListingDeadline: true
+      });
+      expect(sameRescan.awaitingScope).toBe(false);
+      expect(getJobsForTender(tenderId)).toHaveLength(1);
+
+      // Re-scan with a newly discovered attachment queues it and reports awaitingScope: true
+      const newDocRescan = applyRescanToExistingTender(existing, item as any, portal, [firstPdf, secondPdf], {
+        trustListingDeadline: true
+      });
+      expect(newDocRescan.awaitingScope).toBe(true);
+      expect(getJobsForTender(tenderId)).toHaveLength(2);
     });
   });
 });

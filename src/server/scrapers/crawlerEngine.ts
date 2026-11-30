@@ -1,14 +1,14 @@
-import * as cheerio from 'cheerio';
 import {
   getAllDomainTracks,
   getPortalById,
   updatePortalHealth,
   getPortalHealthList,
+  getPortalAuthCredentials,
   setAppSetting,
   getKnownTenderMapForPortal
 } from '../db/index.js';
 import { getPortalAdapter } from './adapters/registry.js';
-import { PORTAL_DEFINITIONS, PortalDefinition } from './portalList.js';
+import { PORTAL_DEFINITIONS, PortalDefinition } from '../domain/portalList.js';
 import { getHumanJitterDelay, HUMAN_CHROME_HEADERS } from './baseScraper.js';
 import { ScanStatus, ScraperErrorCode, ScanDepth, DomainTrack, DocumentQueueStatus } from '../../shared/types.js';
 import { extractTenderListFromHtmlWithAI } from '../services/ocrService.js';
@@ -18,9 +18,6 @@ import {
   getActiveScanBudget
 } from '../services/ingestBudget.js';
 import { defaultNetworkMonitor, type NetworkMonitor } from '../services/networkMonitor.js';
-import {
-  extractDatesFromText
-} from './dateParser.js';
 import {
   getCrawlerPorts,
   isUsingRealFetchTransport,
@@ -40,9 +37,8 @@ import {
   hasEmptyTenderTableState,
   hasProcurementSignals,
   compactHtmlForAiExtraction,
-  isGenericListingUrl,
-  resolvePortalUrl,
-  buildAspNetPostBackBody
+  buildAspNetPostBackBody,
+  enrichUndatedItemsFromDetailPages
 } from './portalParsers.js';
 import {
   shouldTriggerAutoHeal,
@@ -61,7 +57,7 @@ export {
   parseDateString,
   formatClosingDate,
   extractDatesFromText
-} from './dateParser.js';
+} from '../domain/dateParser.js';
 
 export {
   fetchHtmlWithMetadata,
@@ -103,7 +99,7 @@ export {
 
 export {
   matchTracks
-} from './trackMatcher.js';
+} from '../domain/trackMatcher.js';
 
 export {
   readCachedDossier,
@@ -174,14 +170,18 @@ export function getActivePortalsList(targetPortalId?: string): PortalDefinition[
         loginUrl: dbP.login_url || def?.loginUrl,
         accessMode: (dbP.access_mode as any) || def?.accessMode || 'public',
         verifiedStatus: dbP.verified_status || def?.verifiedStatus || 'Active',
-        sessionCookies: dbP.session_cookies || undefined,
+        sessionCookies: getPortalAuthCredentials(dbP.portal_id)?.cookies || undefined,
         description: def?.description || '',
-        defaultKeywords: def?.defaultKeywords || [],
-        pagination: def?.pagination
+        defaultKeywords: def?.defaultKeywords ? [...def.defaultKeywords] : [],
+        pagination: def?.pagination ? { ...def.pagination } : undefined
       };
     });
   } else {
-    list = [...PORTAL_DEFINITIONS];
+    list = PORTAL_DEFINITIONS.map(p => ({
+      ...p,
+      defaultKeywords: [...p.defaultKeywords],
+      pagination: p.pagination ? { ...p.pagination } : undefined
+    }));
   }
 
   if (targetPortalId) {
@@ -647,7 +647,7 @@ export async function scrapePortal(
         tendersUrl: portal.tendersUrl
       });
       if (aiItems.length > 0) {
-        return { items: sanitizeScrapedItems(aiItems, portal), hitlRequired: false };
+        return { items: sanitizeScrapedItems(aiItems, portal), hitlRequired: false, pagesScanned: 1 };
       }
     }
   }
@@ -725,55 +725,16 @@ export async function scrapePortal(
   result.pagesScanned = pagesScanned;
 
   // Enrich dates for undated items from detail pages (e.g. WPDM / FDE cards where dates exist on detail page)
-  const undatedItems = result.items.filter(it => !it.closingDate && !it.publishDate && it.directUrl && !isGenericListingUrl(it.directUrl, portal));
-  if (undatedItems.length > 0 && undatedItems.length <= 20) {
-    await Promise.allSettled(undatedItems.map(async (it) => {
-      try {
-        const detailHtml = await activePorts.fetchHtml(it.directUrl);
-        const detail$ = cheerio.load(detailHtml);
-        detail$('script, style, nav, header, footer, aside, noscript').remove();
+  await enrichUndatedItemsFromDetailPages(result.items, portal, url => activePorts.fetchHtml(url));
 
-        // 1. Creation / Publish Date: select deepest element carrying Create Date / Creation Date (A10)
-        const createEl = detail$('*').filter((_, e) => {
-          return detail$(e).children().length === 0 && /(?:create|creation)\s*date/i.test(detail$(e).text());
-        });
-        if (createEl.length > 0) {
-          const parentText = detail$(createEl[0]).parent().text().replace(/\s+/g, ' ');
-          const elText = detail$(createEl[0]).text().replace(/\s+/g, ' ');
-          const textToParse = parentText.length < 150 ? parentText : elText;
-          const parsed = extractDatesFromText(textToParse);
-          if (parsed.publishDate && !it.publishDate) {
-            it.publishDate = parsed.publishDate;
-          }
-          // Never assign a closing date from a creation date (docs/16 A10)
-        }
-
-        // 2. Closing Date: only from explicit closing-type labels inside main content (main, article, .wpdm-*, body)
-        const mainContainer = detail$('main, article, [class*="wpdm"], .content, #content, body');
-        const closingEl = mainContainer.find('*').filter((_, e) => {
-          return detail$(e).children().length === 0 && /\b(closing|submission|dead\s*line|due|last)\b/i.test(detail$(e).text());
-        });
-        if (closingEl.length > 0) {
-          const parentText = detail$(closingEl[0]).parent().text().replace(/\s+/g, ' ');
-          const elText = detail$(closingEl[0]).text().replace(/\s+/g, ' ');
-          const textToParse = parentText.length < 150 ? parentText : elText;
-          const parsed = extractDatesFromText(textToParse);
-          if (parsed.closingDate && !it.closingDate) {
-            it.closingDate = parsed.closingDate;
-          }
-        }
-
-        // Collect download links from detail page if attachments not yet populated (e.g. FDE WPDM packages)
-        detail$('a[href*="wpdmdl="], a.wpdm-download-link, a[href$=".pdf"]').each((_, aEl) => {
-          const href = detail$(aEl).attr('href');
-          if (href && !href.startsWith('#') && !href.startsWith('javascript:')) {
-            const absUrl = resolvePortalUrl(href, portal);
-            if (!it.attachmentUrls) it.attachmentUrls = [];
-            if (!it.attachmentUrls.includes(absUrl)) it.attachmentUrls.push(absUrl);
-          }
-        });
-      } catch {}
-    }));
+  if (adapter?.postProcessListings && !result.hitlRequired) {
+    result.items = await adapter.postProcessListings(result.items, portal, {
+      depth,
+      cookies: responseCookies,
+      timeoutMs: htmlTimeoutMs,
+      fetchHtml: (url, cookies, timeoutMs) => fetchHtmlSmart(url, cookies, timeoutMs, activePorts),
+      parseAndSanitize: htmlStr => sanitizeScrapedItems(parsePortalHtml(htmlStr, portal).items, portal)
+    });
   }
 
   return result;

@@ -1,7 +1,7 @@
-import path from 'path';
 import fs from 'fs';
 import { updatePortalHealth, getPortalHealthList, SESSIONS_DIR } from '../db/index.js';
-import { PORTAL_DEFINITIONS } from './portalList.js';
+import { PORTAL_DEFINITIONS } from '../domain/portalList.js';
+import { resolveSafeSubdir } from '../domain/fileUtils.js';
 
 if (!fs.existsSync(SESSIONS_DIR)) {
   fs.mkdirSync(SESSIONS_DIR, { recursive: true });
@@ -51,6 +51,7 @@ function filterDefinedPlaywrightPorts(overrides?: Partial<PlaywrightPorts>): Par
 export class PlaywrightManager {
   // Active HITL browser contexts tracked to prevent multiple hanging processes
   private activeHitlContexts = new Map<string, any>();
+  private launchingHitl = new Map<string, Promise<HitlLaunchResult>>();
   private readonly initialPorts?: Partial<PlaywrightPorts>;
   private ports: PlaywrightPorts;
 
@@ -112,23 +113,52 @@ export class PlaywrightManager {
     portalId: string,
     portOverrides?: Partial<PlaywrightPorts>
   ): Promise<HitlLaunchResult> {
+    const inFlight = this.launchingHitl.get(portalId);
+    if (inFlight) {
+      return inFlight;
+    }
+
+    const promise = this.runLaunchLocalBrowserHITL(portalId, portOverrides).finally(() => {
+      if (this.launchingHitl.get(portalId) === promise) {
+        this.launchingHitl.delete(portalId);
+      }
+    });
+    this.launchingHitl.set(portalId, promise);
+    return promise;
+  }
+
+  private async runLaunchLocalBrowserHITL(
+    portalId: string,
+    portOverrides?: Partial<PlaywrightPorts>
+  ): Promise<HitlLaunchResult> {
     const effectivePorts = this.resolvePorts(portOverrides);
     const dbPortals = getPortalHealthList();
     const dbPortal = dbPortals.find(p => p.portal_id === portalId);
     const defPortal = PORTAL_DEFINITIONS.find(p => p.id === portalId);
 
     const portalName = dbPortal?.portal_name || defPortal?.name || portalId;
-    const targetUrl = dbPortal?.login_url || defPortal?.loginUrl || dbPortal?.tenders_url || defPortal?.tendersUrl || '#';
+    const rawTargetUrl = dbPortal?.login_url || defPortal?.loginUrl || dbPortal?.tenders_url || defPortal?.tendersUrl || '#';
+    const targetUrl = /^https?:\/\//i.test(rawTargetUrl) ? rawTargetUrl : '#';
 
-    const sessionPath = path.resolve(SESSIONS_DIR, portalId);
+    const sessionPath = resolveSafeSubdir(SESSIONS_DIR, portalId);
+    if (!sessionPath) {
+      return {
+        success: false,
+        message: `Invalid portal identifier for HITL session: ${portalId}`,
+        portalName,
+        portalUrl: targetUrl,
+        isHeadlessFallback: true
+      };
+    }
     if (!fs.existsSync(sessionPath)) {
       fs.mkdirSync(sessionPath, { recursive: true });
     }
 
+    let openedBrowser: any = null;
     try {
       const playwright: any = await effectivePorts.importPlaywright();
 
-      if (playwright && effectivePorts.hasDisplay()) {
+      if (playwright && effectivePorts.hasDisplay() && targetUrl !== '#') {
         // Close any already open context for this portal
         if (this.activeHitlContexts.has(portalId)) {
           try {
@@ -142,9 +172,10 @@ export class PlaywrightManager {
           viewport: { width: 1280, height: 800 },
           ignoreHTTPSErrors: true
         });
+        openedBrowser = browser;
 
         this.activeHitlContexts.set(portalId, browser);
-        browser.on('close', () => {
+        browser.on?.('close', () => {
           if (this.activeHitlContexts.get(portalId) === browser) {
             this.activeHitlContexts.delete(portalId);
           }
@@ -170,6 +201,14 @@ export class PlaywrightManager {
         };
       }
     } catch (err: any) {
+      if (openedBrowser) {
+        if (this.activeHitlContexts.get(portalId) === openedBrowser) {
+          this.activeHitlContexts.delete(portalId);
+        }
+        try {
+          await openedBrowser.close?.();
+        } catch {}
+      }
       console.warn(`Local browser launch for ${portalId} encountered:`, err.message);
       return {
         success: true,
@@ -185,6 +224,9 @@ export class PlaywrightManager {
    * Resumes automated scraping on a portal after operator confirms human verification
    */
   verifyPortalHITL(portalId: string): boolean {
+    if (!resolveSafeSubdir(SESSIONS_DIR, portalId)) {
+      return false;
+    }
     if (this.activeHitlContexts.has(portalId)) {
       const ctx = this.activeHitlContexts.get(portalId);
       this.activeHitlContexts.delete(portalId);

@@ -211,4 +211,34 @@ describe('KpiHeader component', () => {
     await user.click(tenderLink);
     expect(handleSelectTender).toHaveBeenCalledWith('t-scope-1');
   });
+
+  it('hides KPI strip when showKpis is false while preserving active alert banners', () => {
+    const { container, rerender } = render(
+      <KpiHeader
+        stats={baseStats}
+        corrigenda={sampleCorrigenda as any}
+        portals={[]}
+        showKpis={false}
+        onAcknowledgeCorrigendum={vi.fn()}
+        onLaunchHitl={vi.fn()}
+        onOpenSources={vi.fn()}
+      />
+    );
+
+    expect(screen.queryByText('Total monitored')).not.toBeInTheDocument();
+    expect(screen.getByText(/Submission deadline extended/)).toBeInTheDocument();
+
+    rerender(
+      <KpiHeader
+        stats={baseStats}
+        corrigenda={[]}
+        portals={[]}
+        showKpis={false}
+        onAcknowledgeCorrigendum={vi.fn()}
+        onLaunchHitl={vi.fn()}
+        onOpenSources={vi.fn()}
+      />
+    );
+    expect(container).toBeEmptyDOMElement();
+  });
 });

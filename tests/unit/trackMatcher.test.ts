@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { containsKeyword, matchTracks, type MatchableItem } from '../../src/server/scrapers/trackMatcher.js';
+import { applyDocumentScopeToTracks } from '../../src/server/domain/trackMatcher.js';
 
 describe('trackMatcher (Domain Track Matching & Word Boundary Logic)', () => {
   describe('containsKeyword', () => {
@@ -313,6 +314,45 @@ describe('trackMatcher (Domain Track Matching & Word Boundary Logic)', () => {
         const res = matchTracks({ title, organization: org }, [priorityOrgTrack]);
         expect(res.matchedTracks, `blocked: ${org} - ${title}`).toEqual([]);
       }
+    });
+  });
+
+  describe('applyDocumentScopeToTracks (AUD-014)', () => {
+    it('drops disproven semantic-only tracks when excludedBy is empty and strips disproven track keywords when another track wins', () => {
+      const solarTrack = {
+        name: 'Solar Energy',
+        positive_keywords: ['photovoltaic', 'inverter', 'solar panel'],
+        negative_keywords: ['textile']
+      };
+      const trainingTrack = {
+        name: 'Vocational Training',
+        positive_keywords: ['curriculum development', 'training'],
+        negative_keywords: []
+      };
+
+      // Case 1: Only semantic match on listing, document text describes unrelated civil/plumbing work -> drops to []
+      const droppedAll = applyDocumentScopeToTracks(
+        { matchedTracks: ['Solar Energy'], matchedKeywords: ['✨ Semantic (62%)'] },
+        { title: 'General Works Package', organization: 'Department of Works' },
+        'Scope of work covers municipal sewerage pipes and road paving works.',
+        [solarTrack]
+      );
+      expect(droppedAll.tracks).toEqual([]);
+      expect(droppedAll.keywords).toEqual([]);
+      expect(droppedAll.excludedBy).toEqual([]);
+      expect(droppedAll.changed).toBe(true);
+
+      // Case 2: Solar was semantic in listing, document matches Training exact keyword -> Solar keywords/semantic stripped
+      const replaced = applyDocumentScopeToTracks(
+        { matchedTracks: ['Solar Energy'], matchedKeywords: ['photovoltaic', '✨ Semantic (61%)'] },
+        { title: 'Institutional Support Package', organization: 'TEVTA' },
+        'Detailed TOR focuses on curriculum development and faculty training modules.',
+        [solarTrack, trainingTrack]
+      );
+      expect(replaced.tracks).toEqual(['Vocational Training']);
+      expect(replaced.keywords).not.toContain('photovoltaic');
+      expect(replaced.keywords).not.toContain('✨ Semantic (61%)');
+      expect(replaced.keywords).toContain('training');
     });
   });
 });

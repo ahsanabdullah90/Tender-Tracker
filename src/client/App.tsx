@@ -13,8 +13,10 @@ import {
 import { InboxScreen } from './components/InboxScreen';
 import { PipelineScreen } from './components/PipelineScreen';
 import { SourcesScreen } from './components/SourcesScreen';
-import { Tender, DomainTrack, PortalHealth, CorrigendumLog, ScanStatus, OpportunityStatus, NetworkStatus, KpiStats } from '../shared/types';
+import { Tender, DomainTrack, PortalHealth, CorrigendumLog, ScanStatus, OpportunityStatus, NetworkStatus, KpiStats, isInboxTenderStatus } from '../shared/types';
+import { isSafeHttpUrl } from '../shared/documentUtils';
 import { apiJson, apiMutate } from './utils/apiClient';
+import { isPortalOffline } from './utils/format';
 
 function isValidNetworkStatus(data: unknown): data is NetworkStatus {
   if (!data || typeof data !== 'object') return false;
@@ -24,8 +26,9 @@ function isValidNetworkStatus(data: unknown): data is NetworkStatus {
 
 const SECTION_KEY = 'tt_section';
 const OLD_KEYS = ['tender_tracker_currentView', 'tender_tracker_sortBy', 'tender_tracker_isDark'];
+const VALID_SECTIONS: Section[] = ['inbox', 'pipeline', 'vault', 'portals', 'keywords', 'settings'];
 
-/** Reads the saved section. Carries over the old view setting once, then clears leftover keys from earlier versions. */
+/** Reads the saved section. Migrates legacy 'sources' / 'data' keys and clears leftover keys from earlier versions. */
 function readSection(): Section {
   try {
     let saved = localStorage.getItem(SECTION_KEY);
@@ -33,12 +36,19 @@ function readSection(): Section {
       saved = localStorage.getItem('tender_tracker_currentView') === 'kanban' ? 'pipeline' : 'inbox';
       localStorage.setItem(SECTION_KEY, saved);
     }
+    if (saved === 'sources') {
+      saved = 'keywords';
+      localStorage.setItem(SECTION_KEY, saved);
+    } else if (saved === 'data') {
+      saved = 'settings';
+      localStorage.setItem(SECTION_KEY, saved);
+    }
     for (const key of OLD_KEYS) localStorage.removeItem(key);
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const key = localStorage.key(i);
       if (key && key.startsWith('sentinel_')) localStorage.removeItem(key);
     }
-    return saved === 'pipeline' || saved === 'sources' ? saved : 'inbox';
+    return VALID_SECTIONS.includes(saved as Section) ? (saved as Section) : 'inbox';
   } catch {
     return 'inbox';
   }
@@ -102,7 +112,7 @@ export default function App() {
   const [section, setSection] = useState<Section>(readSection);
   // A tender to open when arriving from an alert banner.
   const [focusTenderId, setFocusTenderId] = useState<string | null>(null);
-  const [sourcesTab, setSourcesTab] = useState<'keywords' | 'portals' | 'data'>('keywords');
+  const [vaultWarningCount, setVaultWarningCount] = useState<number>(0);
 
   const handleNavigate = (next: Section) => {
     setSection(next);
@@ -134,7 +144,7 @@ export default function App() {
       abortControllerRef.current = new AbortController();
 
       const params = new URLSearchParams();
-      if (inboxMode) params.append('status', 'New Opportunity');
+      if (inboxMode) params.append('status', 'New Opportunity,Watching');
       // The Pipeline shows every stage past the Inbox, so the Inbox filters do not apply.
       if (!pipelineMode) {
         if (selectedTrack !== 'All') params.append('track', selectedTrack);
@@ -235,13 +245,14 @@ export default function App() {
   fetchKpisRef.current = fetchKpis;
   const fetchNetworkStatusRef = useRef(fetchNetworkStatus);
   fetchNetworkStatusRef.current = fetchNetworkStatus;
+  const wasScanningRef = useRef(false);
 
   // Fetch tenders on filter/view change when visible (must stay above metadata/network polls so fetchTenders() is first)
   useEffect(() => {
-    if (section !== 'sources') {
+    if (inboxMode || pipelineMode) {
       void fetchTenders();
     }
-  }, [fetchTenders, section]);
+  }, [fetchTenders, inboxMode, pipelineMode]);
 
   // Initial metadata load (runs once on mount; filter changes do not re-fetch tracks/portals/corrigenda/kpis)
   useEffect(() => {
@@ -249,6 +260,9 @@ export default function App() {
     void fetchPortals();
     void fetchCorrigenda();
     void fetchKpis();
+    apiJson<{ expiringStatutoryCards?: unknown[] }>('/api/vault/warnings')
+      .then(res => setVaultWarningCount(Array.isArray(res?.expiringStatutoryCards) ? res.expiringStatutoryCards.length : 0))
+      .catch(() => {});
   }, [fetchTracks, fetchPortals, fetchCorrigenda, fetchKpis]);
 
   // Network health monitor: poll every 60s, on focus, and on browser online/offline transitions
@@ -285,12 +299,15 @@ export default function App() {
 
         setScanStatus(statusData);
 
-        // Reload live datasets when scan finishes or background document fetch updates tenders
+        const wasScanning = wasScanningRef.current;
+        wasScanningRef.current = Boolean(statusData.isScanning);
+
+        // Reload live datasets only on scan transitions or when background documents update tenders
         if (payload.type === 'documents_updated') {
           void fetchTendersRef.current();
           void fetchKpisRef.current();
           void fetchCorrigendaRef.current();
-        } else if (payload.type !== 'doc_queue_progress' && !statusData.isScanning && statusData.completedPortals > 0) {
+        } else if (wasScanning && payload.type !== 'doc_queue_progress' && !statusData.isScanning && statusData.completedPortals > 0) {
           void fetchTendersRef.current();
           void fetchPortalsRef.current();
           void fetchCorrigendaRef.current();
@@ -321,7 +338,7 @@ export default function App() {
         portalId,
         ...(depth ? { depth } : {})
       });
-      setScanStatus(status);
+      setScanStatus(prev => ({ ...status, docQueue: status.docQueue ?? prev.docQueue }));
       if (!status.isScanning && status.pausedReason) {
         fetchNetworkStatus();
       }
@@ -342,6 +359,7 @@ export default function App() {
       fetchTenders();
     } catch (err) {
       console.error('Failed to update status:', err);
+      throw err;
     }
   };
 
@@ -398,8 +416,8 @@ export default function App() {
         `/api/portals/${portalId}/hitl-launch`,
         'POST'
       );
-      if (data.isHeadlessFallback && data.portalUrl) {
-        window.open(data.portalUrl, '_blank');
+      if (data.isHeadlessFallback && isSafeHttpUrl(data.portalUrl)) {
+        window.open(data.portalUrl, '_blank', 'noopener,noreferrer');
       }
     } catch (err) {
       console.error('HITL launch error:', err);
@@ -443,11 +461,10 @@ export default function App() {
   const handleClearDatabase = async (unreviewedOnly: boolean) => {
     try {
       await apiMutate('/api/tenders/clear', 'POST', { unreviewedOnly });
-      fetchTenders();
-      fetchKpis();
-      fetchCorrigenda();
+      await Promise.all([fetchTenders(), fetchKpis(), fetchCorrigenda()]);
     } catch (err) {
       console.error('Failed to clear database:', err);
+      throw err;
     }
   };
 
@@ -496,7 +513,7 @@ export default function App() {
   const handleSelectTenderById = async (tenderId: string) => {
     try {
       const tender = await apiJson<Tender>(`/api/tenders/${tenderId}`);
-      handleNavigate(tender.pipeline_status === 'New Opportunity' ? 'inbox' : 'pipeline');
+      handleNavigate(isInboxTenderStatus(tender.pipeline_status) ? 'inbox' : 'pipeline');
       setFocusTenderId(tenderId);
     } catch (err) {
       console.error('Failed to open tender:', err);
@@ -508,10 +525,22 @@ export default function App() {
     void fetchKpis();
   }, [fetchKpis]);
 
+  const portalsIssueCount = portals.filter(p => p.status === 'hitl_required' || isPortalOffline(p)).length;
+  const localInboxUnread = tenders.filter(t => isInboxTenderStatus(t.pipeline_status) && !t.viewed).length;
+  const inboxUnreadCount = typeof kpiStats.unreadInbox === 'number'
+    ? kpiStats.unreadInbox
+    : localInboxUnread;
+
   return (
     <AppShell
       section={section}
       onNavigate={handleNavigate}
+      inboxCount={inboxUnreadCount}
+      pipelineCount={kpiStats.inPipeline}
+      vaultWarningCount={vaultWarningCount}
+      portalsCount={portals.length}
+      portalsIssueCount={portalsIssueCount}
+      keywordsCount={tracks.length}
       scanStatus={scanStatus}
       onRunScan={() => handleRunScan()}
       onRunDeepScan={() => handleRunScan(undefined, 'deep')}
@@ -525,10 +554,11 @@ export default function App() {
         stats={kpiStats}
         corrigenda={corrigenda}
         portals={portals}
+        showKpis={inboxMode || pipelineMode}
         onAcknowledgeCorrigendum={handleAcknowledgeCorrigendum}
         onLaunchHitl={handleLaunchHitl}
         onSelectTenderById={handleSelectTenderById}
-        onOpenSources={() => { setSourcesTab('portals'); handleNavigate('sources'); }}
+        onOpenSources={() => handleNavigate('portals')}
       />
 
       {/* 2. Main Active Workspace */}
@@ -549,10 +579,14 @@ export default function App() {
           onStatusChange={handleUpdateStatus}
           onAcknowledgeCorrigendum={handleAcknowledgeCorrigendum}
           onSaveNotes={handleSaveNotes}
+          onSetResultDate={handleSetResultDate}
           onToggleBookmark={handleToggleBookmark}
           onMarkViewed={handleMarkViewed}
           focusId={focusTenderId}
+          onFocusConsumed={() => setFocusTenderId(null)}
           docQueue={scanStatus.docQueue}
+          onManageKeywords={() => handleNavigate('keywords')}
+          onOpenVault={() => handleNavigate('vault')}
           onTenderUpdated={updated => setTenders(prev => prev.map(t => (t.id === updated.id ? updated : t)))}
           onTenderDeleted={handleTenderDeleted}
           onTenderCreated={created => {
@@ -570,6 +604,7 @@ export default function App() {
           onSaveNotes={handleSaveNotes}
           onToggleBookmark={handleToggleBookmark}
           onSetResultDate={handleSetResultDate}
+          onOpenVault={() => handleNavigate('vault')}
           onTenderUpdated={updated => setTenders(prev => prev.map(t => (t.id === updated.id ? updated : t)))}
           onTenderDeleted={handleTenderDeleted}
           focusId={focusTenderId}
@@ -577,7 +612,8 @@ export default function App() {
       ) : (
         <main className="flex-1">
           <SourcesScreen
-            initialTab={sourcesTab}
+            initialTab={section}
+            onVaultWarningsChange={setVaultWarningCount}
             tracks={tracks}
             portals={portals}
             onSaveTrack={handleSaveTrack}
@@ -585,6 +621,10 @@ export default function App() {
             onUpdatePortal={handleUpdatePortal}
             onAddPortal={handleAddPortal}
             onDeletePortal={handleDeletePortal}
+            onPortalsChanged={() => {
+              fetchPortals();
+              fetchKpis();
+            }}
             onLaunchHitl={handleLaunchHitl}
             onVerifyHitl={handleVerifyHitl}
             onScanSinglePortal={handleRunScan}

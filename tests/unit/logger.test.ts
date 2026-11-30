@@ -9,6 +9,7 @@ import {
   stripAnsi,
   formatSessionFilename,
   formatLogEntry,
+  redactSecrets,
   pruneOldSessionLogs,
   listSessionLogs,
   readSessionLog,
@@ -168,5 +169,18 @@ describe('Session Logger (src/server/services/logger.ts)', () => {
 
     const content = readSessionLog(sessionFile, tempLogsDir);
     expect(content).toContain('[HTTP] GET /api/tenders 200');
+  });
+
+  it('redacts Gemini/OpenAI API keys, Bearer tokens, and secret query parameters from logs', () => {
+    const entry = formatLogEntry('WARN', [
+      'Failed request to https://generativelanguage.googleapis.com/v1?key=AIzaSyDummyKey1234567890123456',
+      'with Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9',
+      'and deepseek sk-abc123def456ghi789jkl012'
+    ]);
+    expect(entry).not.toContain('AIzaSyDummyKey');
+    expect(entry).not.toContain('eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9');
+    expect(entry).not.toContain('sk-abc123def456ghi789jkl012');
+    expect(entry).toContain('[REDACTED');
+    expect(redactSecrets('https://x.test/p?api_key=mysecret&ok=1')).toBe('https://x.test/p?api_key=[REDACTED]&ok=1');
   });
 });

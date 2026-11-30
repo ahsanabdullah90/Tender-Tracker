@@ -283,9 +283,7 @@ function Start-TenderServer {
   $psi.EnvironmentVariables['HOST'] = '127.0.0.1'
   $psi.EnvironmentVariables['NODE_ENV'] = 'production'
   $psi.EnvironmentVariables['TENDER_SHUTDOWN_TOKEN'] = $script:ShutdownToken
-  if ($DataDir -and $DataDir.Trim()) {
-    $psi.EnvironmentVariables['TENDER_DATA_DIR'] = $script:EffectiveDataDir
-  }
+  $psi.EnvironmentVariables['TENDER_DATA_DIR'] = $script:EffectiveDataDir
 
   $proc = [System.Diagnostics.Process]::Start($psi)
   if ($null -eq $proc) {
@@ -302,9 +300,15 @@ function Start-TenderServer {
     if (Test-ServerHealthy) {
       return
     }
+    [System.Windows.Forms.Application]::DoEvents()
     Start-Sleep -Milliseconds 300
   }
 
+  try {
+    if (-not $proc.HasExited) { $proc.Kill() }
+  } catch {}
+  try { $proc.Dispose() } catch {}
+  if ($script:ServerProcess -eq $proc) { $script:ServerProcess = $null }
   throw "Tender Tracker server did not respond on $script:BaseUrl within 20 seconds."
 }
 
@@ -537,18 +541,22 @@ $openLogItem.Add_Click({
 $restartItem = New-Object System.Windows.Forms.ToolStripMenuItem('Restart Server')
 $restartItem.Enabled = $script:OwnsServer
 $restartItem.Add_Click({
-  if (-not $script:OwnsServer -or $script:Restarting) { return }
+  if ($script:Restarting) { return }
   $script:Restarting = $true
   $statusTimer.Stop()
   try {
+    $script:AutoRestartTimestamps = @()
+    $script:ServerCrashWarned = $false
     $script:StatusItem.Text = 'Status: Restarting...'
     $script:NotifyIcon.Text = Format-TrayTooltip 'Tender Tracker - Restarting...'
     Stop-TenderServer
+    $script:OwnsServer = $true
     Start-TenderServer
     $script:StatusItem.Text = 'Status: Online'
     $script:NotifyIcon.Text = Format-TrayTooltip 'Tender Tracker - Online'
     Show-TrayBalloon -Title 'Tender Tracker' -Message 'Server restarted cleanly.'
   } catch {
+    $script:OwnsServer = $false
     $script:StatusItem.Text = 'Status: Restart failed'
     Show-TrayBalloon -Title 'Tender Tracker' -Message "Server restart failed: $($_.Exception.Message)" -Icon ([System.Windows.Forms.ToolTipIcon]::Error)
   } finally {
@@ -611,9 +619,6 @@ $statusTimer.Add_Tick({
     }
 
     $script:OwnsServer = $false
-    if ($null -ne $script:RestartItem) {
-      $script:RestartItem.Enabled = $false
-    }
     $script:StatusItem.Text = 'Status: Server stopped'
     $script:NotifyIcon.Text = Format-TrayTooltip 'Tender Tracker - Server stopped'
     if (-not $script:ServerCrashWarned) {

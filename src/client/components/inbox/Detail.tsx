@@ -1,48 +1,26 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  Bookmark,
-  Check,
-  Copy,
-  Download,
-  ExternalLink,
-  Pencil,
-  RotateCw,
-  Sparkles,
-  Trash2,
-  TriangleAlert
-} from 'lucide-react';
+import { ExternalLink, TriangleAlert } from 'lucide-react';
 import { Tender, CorrigendumLog, DocumentQueueStatus } from '../../../shared/types';
-import { Button, Chip, FIELD_INPUT_CLASS } from '../../ui';
+import { isSafeHttpUrl } from '../../../shared/documentUtils';
+import { Button, Chip, Tabs } from '../../ui';
 import { apiMutate } from '../../utils/apiClient';
 import { asList, fileToBase64 } from '../../utils/format';
 import { DeleteTenderModal } from './DeleteTenderModal';
 import {
-  buildEditForm,
   deadlineProvenance,
-  formatCountdown,
   getTenderDocProcessingState,
   hasAutoFetchableDocuments,
   humanReviewReason,
   useTick
 } from './detailHelpers';
+import { DetailHeader } from './DetailHeader';
+import { DetailSummarySection } from './DetailSummarySection';
 import { DossierSection } from './DossierSection';
-import { HighlightedDescription } from './HighlightedDescription';
+import { ComplianceGapSection } from './ComplianceGapSection';
+import { ProposalStudioSection } from './ProposalStudioSection';
 
 export { asList };
 export { useTick, deadlineProvenance, humanReviewReason, getTenderDocProcessingState };
-
-function LiveCountdown({ closingDate }: { closingDate: string | null }) {
-  useTick(1000);
-  const countdown = formatCountdown(closingDate);
-  if (!countdown) return null;
-  const urgent = closingDate ? new Date(closingDate).getTime() - Date.now() < 86_400_000 : false;
-  return (
-    <div>
-      <div className="text-xs text-ink-muted">Time left</div>
-      <div className={`font-mono text-sm font-semibold ${urgent ? 'text-danger' : ''}`}>{countdown}</div>
-    </div>
-  );
-}
 
 function Fact({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
   return (
@@ -57,18 +35,19 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
   return <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-ink-muted">{children}</h3>;
 }
 
-
 interface DetailProps {
   tender: Tender;
   corrigenda: CorrigendumLog[];
   docQueue?: DocumentQueueStatus;
   onTrack?: () => void;
   onPass?: () => void;
+  onWatch?: () => void;
   stageActions?: React.ReactNode;
   onSetResultDate?: (date: string | null) => void;
   onAcknowledgeCorrigendum: (logId: string) => Promise<void>;
   onSaveNotes: (tenderId: string, notes: string) => Promise<void>;
   onToggleBookmark: () => void;
+  onOpenVault?: () => void;
   onTenderUpdated?: (tender: Tender) => void;
   onTenderDeleted?: (tenderId: string) => void;
 }
@@ -80,11 +59,13 @@ export function Detail({
   docQueue,
   onTrack,
   onPass,
+  onWatch,
   stageActions,
   onSetResultDate,
   onAcknowledgeCorrigendum,
   onSaveNotes,
   onToggleBookmark,
+  onOpenVault,
   onTenderUpdated,
   onTenderDeleted,
 }: DetailProps) {
@@ -109,12 +90,11 @@ export function Detail({
   const [fetchingDocs, setFetchingDocs] = useState(false);
   const [uploadingFile, setUploadingFile] = useState(false);
   const [aiStatusMessage, setAiStatusMessage] = useState<{ text: string; isError?: boolean } | null>(null);
-  const [editingDetails, setEditingDetails] = useState(false);
-  const [savingDetails, setSavingDetails] = useState(false);
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-
-  const [editForm, setEditForm] = useState(() => buildEditForm(tender));
+  const [detailTab, setDetailTab] = useState<'overview' | 'gaps' | 'studio'>('overview');
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const [retryingDocs, setRetryingDocs] = useState(false);
 
   useEffect(() => {
     setCurrentTender(tender);
@@ -129,9 +109,8 @@ export function Detail({
       lastSavedNotesRef.current = tender.status_notes || '';
       setNoteState('idle');
       setAiStatusMessage(null);
-      setEditingDetails(false);
       setCopiedSummary(false);
-      setEditForm(buildEditForm(tender));
+      setDetailTab('overview');
     } else if (notesRef.current === lastSavedNotesRef.current) {
       // Same tender refreshed via SSE: preserve unsaved operator notes while keeping clean sync
       setNotes(tender.status_notes || '');
@@ -153,39 +132,47 @@ export function Detail({
     if (!hasAutoFetchableDocuments(tender) || autoFetchedIdsRef.current.has(tender.id)) {
       return;
     }
+    let completed = false;
     autoFetchedIdsRef.current.add(tender.id);
     const controller = new AbortController();
+    const targetTenderId = tender.id;
     setFetchingDocs(true);
 
-    void fetch(`/api/tenders/${tender.id}/fetch-documents`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ forceRefresh: false }),
-      signal: controller.signal
-    })
-      .then(async res => {
-        if (!res.ok || controller.signal.aborted) return;
-        const data = await res.json();
+    void apiMutate<{ expired?: boolean; message?: string; tender?: Tender }>(
+      `/api/tenders/${targetTenderId}/fetch-documents`,
+      'POST',
+      { forceRefresh: false },
+      { signal: controller.signal }
+    )
+      .then(data => {
         if (controller.signal.aborted) return;
+        completed = true;
         if (data.expired) {
-          setAiStatusMessage({ text: data.message || 'Deadline has passed: tender removed from the Inbox.' });
-          onTenderDeletedRef.current?.(tender.id);
+          if (prevTenderIdRef.current === targetTenderId) {
+            setAiStatusMessage({ text: data.message || 'Deadline has passed: tender removed from the Inbox.' });
+          }
+          onTenderDeletedRef.current?.(targetTenderId);
         } else if (data.tender) {
-          setCurrentTender(data.tender);
+          if (prevTenderIdRef.current === targetTenderId) {
+            setCurrentTender(data.tender);
+          }
           onTenderUpdatedRef.current?.(data.tender);
         }
       })
       .catch(() => {
-        // Best-effort auto-fetch on view; operator can still retry via Fetch Documents
+        autoFetchedIdsRef.current.delete(targetTenderId);
       })
       .finally(() => {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && prevTenderIdRef.current === targetTenderId) {
           setFetchingDocs(false);
         }
       });
 
     return () => {
       controller.abort();
+      if (!completed) {
+        autoFetchedIdsRef.current.delete(targetTenderId);
+      }
       setFetchingDocs(false);
     };
   }, [tender.id]);
@@ -196,15 +183,21 @@ export function Detail({
   const amendments = corrigenda.filter(c => c.tender_id === currentTender.id);
 
   const saveNotes = async (notesToSave: string = notes) => {
+    const targetId = currentTender.id;
     hasPendingNotesRef.current = false;
     if (notesToSave === lastSavedNotesRef.current) return;
     setNoteState('saving');
     try {
-      await onSaveNotesRef.current(currentTender.id, notesToSave);
-      lastSavedNotesRef.current = notesToSave;
-      setNoteState('saved');
+      await onSaveNotesRef.current(targetId, notesToSave);
+      if (prevTenderIdRef.current === targetId) {
+        lastSavedNotesRef.current = notesToSave;
+        setNoteState('saved');
+      }
     } catch {
-      setNoteState('failed');
+      if (prevTenderIdRef.current === targetId) {
+        hasPendingNotesRef.current = true;
+        setNoteState('failed');
+      }
     }
   };
 
@@ -225,6 +218,7 @@ export function Detail({
           }
         } catch {
           if (prevTenderIdRef.current === targetId) {
+            hasPendingNotesRef.current = true;
             setNoteState('failed');
           }
         }
@@ -273,13 +267,6 @@ export function Detail({
     } catch {}
   };
 
-  // The server auto-expired (deleted) this tender because its deadline has passed:
-  // drop it from the list instead of leaving a ghost row the operator can still act on.
-  const handleTenderExpired = (message?: string) => {
-    setAiStatusMessage({ text: message || 'Deadline has passed: tender removed from the Inbox.' });
-    onTenderDeleted?.(currentTender.id);
-  };
-
   type TenderMutationPayload = {
     expired?: boolean;
     tender?: Tender;
@@ -304,24 +291,32 @@ export function Detail({
     apiFallback: string,
     networkFallback = apiFallback,
   ) => {
+    const targetId = currentTender.id;
     setBusy(true);
     setAiStatusMessage(null);
     try {
       const data = await apiMutate<TenderMutationPayload>(
-        `/api/tenders/${currentTender.id}/${endpoint}`,
+        `/api/tenders/${targetId}/${endpoint}`,
         'POST'
       );
       if (data.expired) {
-        handleTenderExpired(data.message);
+        if (prevTenderIdRef.current === targetId) {
+          setAiStatusMessage({ text: data.message || 'Deadline has passed: tender removed from the Inbox.' });
+        }
+        onTenderDeletedRef.current?.(targetId);
       } else if (data.tender) {
-        setCurrentTender(data.tender);
-        onTenderUpdated?.(data.tender);
-        setAiStatusMessage({ text: successText(data) });
-      } else {
+        if (prevTenderIdRef.current === targetId) {
+          setCurrentTender(data.tender);
+          setAiStatusMessage({ text: successText(data) });
+        }
+        onTenderUpdatedRef.current?.(data.tender);
+      } else if (prevTenderIdRef.current === targetId) {
         setAiStatusMessage({ text: data.error || apiFallback, isError: true });
       }
     } catch (err) {
-      setAiStatusMessage({ text: readMutationError(err, apiFallback, networkFallback), isError: true });
+      if (prevTenderIdRef.current === targetId) {
+        setAiStatusMessage({ text: readMutationError(err, apiFallback, networkFallback), isError: true });
+      }
     } finally {
       setBusy(false);
     }
@@ -355,12 +350,13 @@ export function Detail({
     );
 
   const handleFileUpload = async (file: File) => {
+    const targetId = currentTender.id;
     setUploadingFile(true);
     setAiStatusMessage(null);
     try {
       const dataBase64 = await fileToBase64(file);
       const data = await apiMutate<TenderMutationPayload>(
-        `/api/tenders/${currentTender.id}/attachments`,
+        `/api/tenders/${targetId}/attachments`,
         'POST',
         {
           filename: file.name,
@@ -371,90 +367,73 @@ export function Detail({
         }
       );
       if (data.tender) {
-        setCurrentTender(data.tender);
-        onTenderUpdated?.(data.tender);
-        setAiStatusMessage({
-          text: data.aiExtracted
-            ? 'Tender file saved and summarized with Google AI.'
-            : 'Tender file saved to dossier.',
-        });
-      } else {
+        if (prevTenderIdRef.current === targetId) {
+          setCurrentTender(data.tender);
+          setAiStatusMessage({
+            text: data.aiExtracted
+              ? 'Tender file saved and summarized with Google AI.'
+              : 'Tender file saved to dossier.',
+          });
+        }
+        onTenderUpdatedRef.current?.(data.tender);
+      } else if (prevTenderIdRef.current === targetId) {
         setAiStatusMessage({ text: data.error || 'Failed to upload file.', isError: true });
       }
     } catch (err) {
-      setAiStatusMessage({ text: readMutationError(err, 'Failed to upload file.'), isError: true });
+      if (prevTenderIdRef.current === targetId) {
+        setAiStatusMessage({ text: readMutationError(err, 'Failed to upload file.'), isError: true });
+      }
     } finally {
       setUploadingFile(false);
     }
   };
 
-  const handleSaveDetails = async () => {
-    setSavingDetails(true);
-    setAiStatusMessage(null);
-    try {
-      const data = await apiMutate<TenderMutationPayload>(`/api/tenders/${currentTender.id}`, 'PATCH', {
-        title: editForm.title,
-        organization: editForm.organization,
-        reference_no: editForm.reference_no,
-        closing_date: editForm.closing_date || null,
-        estimated_value: editForm.estimated_value || null,
-        direct_url: editForm.direct_url,
-        description: editForm.description,
-      });
-      if (data.tender) {
-        setCurrentTender(data.tender);
-        onTenderUpdated?.(data.tender);
-        setEditingDetails(false);
-        setAiStatusMessage({ text: 'Tender details updated.' });
-      } else {
-        setAiStatusMessage({ text: data.error || 'Could not save details.', isError: true });
-      }
-    } catch (err) {
-      setAiStatusMessage({ text: readMutationError(err, 'Could not save details.'), isError: true });
-    } finally {
-      setSavingDetails(false);
-    }
-  };
-
-  const [reviewBusy, setReviewBusy] = useState(false);
-  const [retryingDocs, setRetryingDocs] = useState(false);
-
   const handleConfirmReview = async () => {
+    const targetId = currentTender.id;
     setReviewBusy(true);
     try {
-      const data = await apiMutate<TenderMutationPayload>(`/api/tenders/${currentTender.id}/review`, 'PATCH', {
+      const data = await apiMutate<TenderMutationPayload>(`/api/tenders/${targetId}/review`, 'PATCH', {
         action: 'confirm',
       });
       if (data.tender) {
-        setCurrentTender(data.tender);
-        onTenderUpdated?.(data.tender);
-        setAiStatusMessage({ text: 'Review confirmed.' });
-      } else {
+        if (prevTenderIdRef.current === targetId) {
+          setCurrentTender(data.tender);
+          setAiStatusMessage({ text: 'Review confirmed.' });
+        }
+        onTenderUpdatedRef.current?.(data.tender);
+      } else if (prevTenderIdRef.current === targetId) {
         setAiStatusMessage({ text: data.error || 'Could not confirm review.', isError: true });
       }
     } catch (err) {
-      setAiStatusMessage({ text: readMutationError(err, 'Could not confirm review.'), isError: true });
+      if (prevTenderIdRef.current === targetId) {
+        setAiStatusMessage({ text: readMutationError(err, 'Could not confirm review.'), isError: true });
+      }
     } finally {
       setReviewBusy(false);
     }
   };
 
   const handleRetryDocuments = async () => {
+    const targetId = currentTender.id;
     setRetryingDocs(true);
     try {
       const data = await apiMutate<TenderMutationPayload>(
-        `/api/tenders/${currentTender.id}/retry-documents`,
+        `/api/tenders/${targetId}/retry-documents`,
         'POST'
       );
       if (data.tender) {
-        setCurrentTender(data.tender);
-        onTenderUpdated?.(data.tender);
-        setAiStatusMessage({ text: data.message || 'Retrying document download.' });
-      } else {
+        if (prevTenderIdRef.current === targetId) {
+          setCurrentTender(data.tender);
+          setAiStatusMessage({ text: data.message || 'Retrying document download.' });
+        }
+        onTenderUpdatedRef.current?.(data.tender);
+      } else if (prevTenderIdRef.current === targetId) {
         setAiStatusMessage({ text: data.error || 'Could not retry documents.', isError: true });
       }
     } catch (err) {
-      setAiStatusMessage({ text: readMutationError(err, 'Could not retry documents.'), isError: true });
+      if (prevTenderIdRef.current === targetId) {
+        setAiStatusMessage({ text: readMutationError(err, 'Could not retry documents.'), isError: true });
+      }
     } finally {
       setRetryingDocs(false);
     }
@@ -474,156 +453,28 @@ export function Detail({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="border-b border-line p-6">
-        {Boolean(currentTender.needs_review) && (
-          <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
-            <span className="font-semibold">Review: {humanReviewReason(currentTender.review_reason)}</span>
-            <span className="flex gap-2">
-              <Button variant="secondary" size="sm" onClick={() => void handleConfirmReview()} disabled={reviewBusy}>
-                {reviewBusy ? 'Confirming…' : 'Confirm'}
-              </Button>
-              {onPass && (
-                <Button
-                  variant={currentTender.review_reason?.startsWith('corrigendum_cancelled') ? 'danger' : 'ghost'}
-                  size="sm"
-                  onClick={handlePassClick}
-                >
-                  {currentTender.review_reason?.startsWith('corrigendum_cancelled') ? 'Pass as cancelled' : 'Pass'}
-                </Button>
-              )}
-            </span>
-          </div>
-        )}
-        <div className="text-[13px] text-ink-muted">
-          {currentTender.portal_name} · <span className="font-mono">{currentTender.reference_no || 'No reference'}</span>
-          {currentTender.location && <> · {currentTender.location}</>}
-        </div>
-        <h2 className="mt-1 text-lg font-bold leading-snug">{currentTender.title}</h2>
-        <div className="mt-1 text-sm text-ink-muted">{currentTender.organization}</div>
-
-        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
-          <div>
-            <div className="text-xs text-ink-muted">Closes</div>
-            <div className="text-sm font-semibold">
-              {currentTender.closing_date
-                ? currentTender.closing_date_formatted && currentTender.closing_date_formatted !== 'Not Available'
-                  ? currentTender.closing_date_formatted
-                  : new Date(currentTender.closing_date).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
-                : 'No deadline stated'}
-            </div>
-            <div className="mt-1">
-              <span title={provenance.title} data-testid="deadline-provenance">
-                <Chip tone={provenance.tone}>{provenance.label}</Chip>
-              </span>
-            </div>
-          </div>
-          <LiveCountdown closingDate={currentTender.closing_date} />
-          {onSetResultDate && (
-            <label>
-              <div className="text-xs text-ink-muted">Result expected</div>
-              <input
-                type="date"
-                value={currentTender.result_expected_date?.slice(0, 10) ?? ''}
-                onChange={e => onSetResultDate(e.target.value || null)}
-                className="h-8 rounded-lg border border-line bg-surface px-2 font-mono text-sm"
-              />
-            </label>
-          )}
-        </div>
-
-        <div className="mt-5 flex flex-wrap items-center gap-2">
-          {stageActions ?? (
-            <>
-              <Button variant="primary" onClick={handleTrackClick}>Track this bid</Button>
-              <Button onClick={handlePassClick}>Pass</Button>
-            </>
-          )}
-          <Button
-            variant="ghost"
-            onClick={onToggleBookmark}
-            aria-pressed={Boolean(currentTender.is_bookmarked)}
-            aria-label={currentTender.is_bookmarked ? 'Remove bookmark' : 'Bookmark'}
-            className="px-3"
-          >
-            <Bookmark className={`h-4 w-4 ${currentTender.is_bookmarked ? 'fill-current text-accent' : ''}`} />
-          </Button>
-
-          {/* Fetch Documents action */}
-          <Button
-            variant="secondary"
-            onClick={handleFetchDocuments}
-            disabled={fetchingDocs}
-            className="gap-1.5"
-            title="Download or refresh documents from this portal now"
-          >
-            <Download aria-hidden="true" className={`h-4 w-4 ${fetchingDocs ? 'motion-safe:animate-bounce text-accent' : ''}`} />
-            {fetchingDocs ? 'Fetching docs…' : 'Fetch Documents'}
-          </Button>
-
-          {docState.kind === 'processing' && !fetchingDocs && (
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-accent">
-              <RotateCw aria-hidden="true" className="h-3.5 w-3.5 motion-safe:animate-spin" /> {docState.bannerTitle}
-            </span>
-          )}
-          {docState.kind === 'queued' && !fetchingDocs && (
-            <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
-              <RotateCw aria-hidden="true" className="h-3.5 w-3.5 motion-safe:animate-spin" /> Fetching documents in the background…
-            </span>
-          )}
-          {(currentTender.doc_fetch_status === 'failed' || currentTender.doc_fetch_status === 'partial') && (
-            <Button
-              variant="ghost"
-              onClick={() => void handleRetryDocuments()}
-              disabled={retryingDocs}
-              className="text-warn"
-              title="Some documents could not be downloaded from the portal. Try again."
-            >
-              <RotateCw className={`h-4 w-4 ${retryingDocs ? 'animate-spin' : ''}`} />
-              {retryingDocs ? 'Retrying…' : 'Retry document fetch'}
-            </Button>
-          )}
-
-          <Button
-            variant="ghost"
-            onClick={() => void handleRefreshTender()}
-            disabled={refreshing}
-            aria-label="Refresh info"
-            title="Re-query portal and refresh tender info with AI"
-          >
-            <RotateCw className={`h-4 w-4 ${refreshing ? 'animate-spin text-accent' : ''}`} />
-            {refreshing ? 'Refreshing…' : 'Refresh info'}
-          </Button>
-
-          <Button
-            variant="ghost"
-            onClick={() => void handleCopySummary()}
-            aria-label="Copy summary"
-            title="Copy formatted tender brief to clipboard"
-          >
-            {copiedSummary ? <Check className="h-4 w-4 text-ok" /> : <Copy className="h-4 w-4" />}
-            {copiedSummary ? 'Copied!' : 'Copy summary'}
-          </Button>
-
-          {/* Delete Tender button */}
-          <Button
-            variant="ghost"
-            onClick={() => setDeleteModalOpen(true)}
-            className="text-ink-muted hover:text-danger hover:bg-danger-soft px-2.5"
-            title="Permanently delete this tender and its dossier files"
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
-
-          <a
-            href={currentTender.direct_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="ml-auto inline-flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-accent hover:bg-accent-soft"
-          >
-            Open on portal <ExternalLink className="h-4 w-4" />
-          </a>
-        </div>
-      </div>
+      <DetailHeader
+        tender={currentTender}
+        provenance={provenance}
+        docState={docState}
+        reviewBusy={reviewBusy}
+        fetchingDocs={fetchingDocs}
+        retryingDocs={retryingDocs}
+        refreshing={refreshing}
+        copiedSummary={copiedSummary}
+        stageActions={stageActions}
+        onTrack={handleTrackClick}
+        onWatch={onWatch}
+        onPass={onPass ? handlePassClick : undefined}
+        onSetResultDate={onSetResultDate}
+        onConfirmReview={() => void handleConfirmReview()}
+        onToggleBookmark={onToggleBookmark}
+        onFetchDocuments={() => void handleFetchDocuments()}
+        onRetryDocuments={() => void handleRetryDocuments()}
+        onRefreshTender={() => void handleRefreshTender()}
+        onCopySummary={() => void handleCopySummary()}
+        onDeleteRequest={() => setDeleteModalOpen(true)}
+      />
 
       <div className="flex-1 space-y-6 overflow-y-auto p-6">
         {aiStatusMessage && (
@@ -664,222 +515,121 @@ export function Detail({
           </div>
         )}
 
-        {/* Fact Strip */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <Fact label="Estimated value" value={currentTender.estimated_value || 'Not disclosed'} mono />
-          <Fact label="Published" value={currentTender.publish_date ? new Date(currentTender.publish_date).toLocaleDateString('en-GB') : 'Not stated'} mono />
-          <Fact label="Match" value={`${currentTender.match_score || 0}%`} mono />
-        </div>
-
-        <div>
-          <SectionTitle>Why it matched</SectionTitle>
-          <div className="flex flex-wrap gap-1.5">
-            {asList<string>(currentTender.domain_tracks).map(t => <Chip key={t} tone="accent">{t}</Chip>)}
-            {keywords.map(k => <Chip key={k}>{k}</Chip>)}
-          </div>
-        </div>
-
-        {/* Scope / Summary Section with Keyword Highlighting */}
-        <div>
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Summary</h3>
-            <div className="flex items-center gap-1.5">
-              <Button size="sm" onClick={() => void handleAnalyzeWithAi()} disabled={analyzing}>
-                <Sparkles className="h-3.5 w-3.5" />
-                {analyzing ? 'Analyzing…' : 'Extract with AI'}
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => {
-                  setEditForm(buildEditForm(currentTender));
-                  setEditingDetails(v => !v);
-                }}
-              >
-                <Pencil className="h-3.5 w-3.5" />
-                {editingDetails ? 'Cancel edit' : 'Edit details'}
-              </Button>
-            </div>
-          </div>
-
-          {editingDetails ? (
-            <div className="space-y-3 rounded-xl border border-line bg-surface-2 p-4">
-              <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-ink-muted">Title</span>
-                <input
-                  value={editForm.title}
-                  onChange={e => setEditForm({ ...editForm, title: e.target.value })}
-                  className={FIELD_INPUT_CLASS}
-                />
-              </label>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block">
-                  <span className="mb-1 block text-xs font-semibold text-ink-muted">Organization</span>
-                  <input
-                    value={editForm.organization}
-                    onChange={e => setEditForm({ ...editForm, organization: e.target.value })}
-                    className={FIELD_INPUT_CLASS}
-                  />
-                </label>
-                <label className="block">
-                  <span className="mb-1 block text-xs font-semibold text-ink-muted">Reference No</span>
-                  <input
-                    value={editForm.reference_no}
-                    onChange={e => setEditForm({ ...editForm, reference_no: e.target.value })}
-                    className={`${FIELD_INPUT_CLASS} font-mono`}
-                  />
-                </label>
-                <label className="block">
-                  <span className="mb-1 block text-xs font-semibold text-ink-muted">Closing Date</span>
-                  <input
-                    type="date"
-                    value={editForm.closing_date}
-                    onChange={e => setEditForm({ ...editForm, closing_date: e.target.value })}
-                    className={`${FIELD_INPUT_CLASS} font-mono`}
-                  />
-                </label>
-                <label className="block">
-                  <span className="mb-1 block text-xs font-semibold text-ink-muted">Estimated Value</span>
-                  <input
-                    value={editForm.estimated_value}
-                    onChange={e => setEditForm({ ...editForm, estimated_value: e.target.value })}
-                    placeholder="e.g. PKR 25,000,000"
-                    className={FIELD_INPUT_CLASS}
-                  />
-                </label>
-              </div>
-              <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-ink-muted">Summary / Scope</span>
-                <textarea
-                  rows={4}
-                  value={editForm.description}
-                  onChange={e => setEditForm({ ...editForm, description: e.target.value })}
-                  placeholder="Enter tender scope, eligibility requirements, or summary bullets…"
-                  className={FIELD_INPUT_CLASS}
-                />
-              </label>
-              <div className="flex justify-end gap-2">
-                <Button size="sm" onClick={() => setEditingDetails(false)}>Cancel</Button>
-                <Button size="sm" variant="primary" disabled={savingDetails} onClick={() => void handleSaveDetails()}>
-                  {savingDetails ? 'Saving…' : 'Save changes'}
-                </Button>
-              </div>
-            </div>
-          ) : currentTender.description && currentTender.description.trim() ? (
-            <HighlightedDescription text={currentTender.description} keywords={keywords} />
-          ) : docState.kind === 'processing' || docState.kind === 'queued' ? (
-            <div className="rounded-lg border border-dashed border-line bg-surface-2 px-4 py-3 text-sm text-ink-muted">
-              Documents for this tender are currently {docState.kind === 'processing' ? 'being processed' : 'queued for background extraction'}. Summary and scope details will appear automatically once extracted, or click <span className="font-semibold text-ink">Fetch Documents</span> to run now.
-            </div>
-          ) : (
-            <div className="rounded-lg border border-dashed border-line bg-surface-2 px-4 py-3 text-sm text-ink-muted">
-              No detailed scope was provided on the portal listing page. Click <span className="font-semibold text-ink">Extract with AI</span> to analyze the portal page, or upload a tender notice image/PDF below.
-            </div>
-          )}
-
-          {currentTender.bid_brief && (
-            <details className="mt-4 rounded-xl border border-line bg-surface-2 p-4" open>
-              <summary className="cursor-pointer select-none text-xs font-bold uppercase tracking-wider text-ink-muted">
-                Go / No-Go Bid Brief
-              </summary>
-              <div className="mt-3 space-y-3 text-sm">
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                  <div className="rounded-lg bg-surface px-3 py-2">
-                    <div className="text-[11px] text-ink-muted">Bid security / CDR</div>
-                    <div className="mt-0.5 font-mono text-xs font-semibold text-ink">
-                      {currentTender.bid_brief.bidSecurityAmount || 'Not stated'}
-                    </div>
-                  </div>
-                  <div className="rounded-lg bg-surface px-3 py-2">
-                    <div className="text-[11px] text-ink-muted">Tender fee</div>
-                    <div className="mt-0.5 font-mono text-xs font-semibold text-ink">
-                      {currentTender.bid_brief.tenderFee || 'Not stated'}
-                    </div>
-                  </div>
-                  <div className="rounded-lg bg-surface px-3 py-2">
-                    <div className="text-[11px] text-ink-muted">Bidding method</div>
-                    <div className="mt-0.5 text-xs font-semibold text-ink">
-                      {currentTender.bid_brief.bidMethod || 'Not stated'}
-                    </div>
-                  </div>
-                </div>
-
-                {currentTender.bid_brief.requiredRegistrations?.length > 0 && (
-                  <div>
-                    <div className="mb-1 text-xs font-semibold text-ink-muted">Required registrations</div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {currentTender.bid_brief.requiredRegistrations.map(reg => (
-                        <Chip key={reg} tone="accent">{reg}</Chip>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {currentTender.bid_brief.requiredExperience && (
-                  <div>
-                    <div className="mb-0.5 text-xs font-semibold text-ink-muted">Experience / eligibility</div>
-                    <p className="text-[13px] text-ink">{currentTender.bid_brief.requiredExperience}</p>
-                  </div>
-                )}
-
-                {currentTender.bid_brief.deliverablesSummary?.length > 0 && (
-                  <div>
-                    <div className="mb-1 text-xs font-semibold text-ink-muted">Key deliverables</div>
-                    <ul className="list-disc space-y-1 pl-4 text-[13px] text-ink">
-                      {currentTender.bid_brief.deliverablesSummary.map((item, idx) => (
-                        <li key={idx}>{item}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            </details>
-          )}
-        </div>
-
-        {/* Documents / Dossiers Section */}
-        <DossierSection
-          tenderId={currentTender.id}
-          files={files}
-          docState={docState}
-          fetchingDocs={fetchingDocs}
-          uploadingFile={uploadingFile}
-          onUploadFile={handleFileUpload}
-        />
-
-        {otherSources.length > 0 && (
-          <div>
-            <SectionTitle>Also listed on</SectionTitle>
-            <div className="space-y-1.5">
-              {otherSources.map((s, i) => (
-                <a key={i} href={s.directUrl} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2 hover:underline">
-                  <span className="font-medium">{s.portalName}</span>
-                  <ExternalLink className="h-4 w-4 text-ink-muted" />
-                </a>
-              ))}
-            </div>
-          </div>
+        {(currentTender.pipeline_status === 'Under Review' ||
+          currentTender.pipeline_status === 'Preparing Bid' ||
+          currentTender.pipeline_status === 'Submitted' ||
+          Boolean(currentTender.gap_report)) && (
+          <Tabs
+            label="Tender workspace sections"
+            value={detailTab}
+            onChange={setDetailTab}
+            items={[
+              { id: 'overview', label: 'Overview' },
+              { id: 'gaps', label: 'Gaps & Team' },
+              ...(currentTender.pipeline_status === 'Under Review' ||
+              currentTender.pipeline_status === 'Preparing Bid' ||
+              currentTender.pipeline_status === 'Submitted'
+                ? [{ id: 'studio' as const, label: 'Proposal Studio' }]
+                : [])
+            ]}
+          />
         )}
 
-        <div>
-          <div className="mb-2 flex items-center justify-between">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Notes</h3>
-            <span className={`text-xs ${noteState === 'failed' ? 'text-danger' : 'text-ink-muted'}`}>
-              {noteState === 'saving' ? 'Saving…' : noteState === 'saved' ? 'Saved' : noteState === 'failed' ? 'Could not save' : 'Auto-saves as you type'}
-            </span>
-          </div>
-          <textarea
-            value={notes}
-            onChange={e => {
-              hasPendingNotesRef.current = true;
-              setNotes(e.target.value);
+        {detailTab === 'gaps' && (
+          <ComplianceGapSection
+            tender={currentTender}
+            onOpenVault={onOpenVault}
+            onTenderUpdated={updated => {
+              setCurrentTender(updated);
+              onTenderUpdated?.(updated);
             }}
-            onBlur={() => void saveNotes()}
-            rows={4}
-            placeholder="Bank guarantee, partner contacts, site visit dates…"
-            className="w-full rounded-lg border border-line bg-surface p-3 text-sm placeholder:text-ink-muted"
           />
-        </div>
+        )}
+
+        {detailTab === 'studio' && <ProposalStudioSection tender={currentTender} />}
+
+        {detailTab === 'overview' && (
+          <>
+            {/* Fact Strip */}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <Fact label="Estimated value" value={currentTender.estimated_value || 'Not disclosed'} mono />
+              <Fact label="Published" value={currentTender.publish_date ? new Date(currentTender.publish_date).toLocaleDateString('en-GB') : 'Not stated'} mono />
+              <Fact label="Match" value={`${currentTender.match_score || 0}%`} mono />
+            </div>
+
+            <div>
+              <SectionTitle>Why it matched</SectionTitle>
+              <div className="flex flex-wrap gap-1.5">
+                {asList<string>(currentTender.domain_tracks).map(t => <Chip key={t} tone="accent">{t}</Chip>)}
+                {keywords.map(k => <Chip key={k}>{k}</Chip>)}
+              </div>
+            </div>
+
+            {/* Scope / Summary Section with Keyword Highlighting */}
+            <DetailSummarySection
+              tender={currentTender}
+              keywords={keywords}
+              docState={docState}
+              analyzing={analyzing}
+              onAnalyzeWithAi={() => void handleAnalyzeWithAi()}
+              onTenderSaved={updated => {
+                setCurrentTender(updated);
+                onTenderUpdated?.(updated);
+              }}
+              onStatusMessage={setAiStatusMessage}
+            />
+
+            {/* Documents / Dossiers Section */}
+            <DossierSection
+              tenderId={currentTender.id}
+              files={files}
+              docState={docState}
+              fetchingDocs={fetchingDocs}
+              uploadingFile={uploadingFile}
+              onUploadFile={handleFileUpload}
+            />
+
+            {otherSources.length > 0 && (
+              <div>
+                <SectionTitle>Also listed on</SectionTitle>
+                <div className="space-y-1.5">
+                  {otherSources.map((s, i) =>
+                    isSafeHttpUrl(s.directUrl) ? (
+                      <a key={i} href={s.directUrl} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2 hover:underline">
+                        <span className="font-medium">{s.portalName}</span>
+                        <ExternalLink className="h-4 w-4 text-ink-muted" />
+                      </a>
+                    ) : (
+                      <div key={i} className="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2 text-ink-muted">
+                        <span className="font-medium">{s.portalName}</span>
+                      </div>
+                    )
+                  )}
+                </div>
+              </div>
+            )}
+
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Notes</h3>
+                <span className={`text-xs ${noteState === 'failed' ? 'text-danger' : 'text-ink-muted'}`}>
+                  {noteState === 'saving' ? 'Saving…' : noteState === 'saved' ? 'Saved' : noteState === 'failed' ? 'Could not save' : 'Auto-saves as you type'}
+                </span>
+              </div>
+              <textarea
+                value={notes}
+                onChange={e => {
+                  hasPendingNotesRef.current = true;
+                  setNotes(e.target.value);
+                }}
+                onBlur={() => void saveNotes()}
+                rows={4}
+                placeholder="Bank guarantee, partner contacts, site visit dates…"
+                className="w-full rounded-lg border border-line bg-surface p-3 text-sm placeholder:text-ink-muted"
+              />
+            </div>
+          </>
+        )}
       </div>
 
       <DeleteTenderModal

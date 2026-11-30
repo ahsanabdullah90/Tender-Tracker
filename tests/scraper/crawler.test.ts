@@ -403,7 +403,7 @@ describe('Crawler Engine & Scraper Pipeline', () => {
       expect(igniteRes.items[0].closingDate).toContain('2026-07-16');
 
       // 6. Unauthenticated login_required portal with login.php link
-      const tsPortal = PORTAL_DEFINITIONS.find(p => p.id === 'tender_services')!;
+      const tsPortal = { ...PORTAL_DEFINITIONS.find(p => p.id === 'tender_services')!, accessMode: 'login_required' as const };
       const tsUnauthHtml = `
         <html><body>
           <a href="https://tenderservice.pk/permits/login.php">Login</a>
@@ -1327,10 +1327,13 @@ describe('Crawler Engine & Scraper Pipeline', () => {
       expect(fdeRes.items[0].attachmentUrls).toContain('https://fde.gov.pk/download/supply-of-science-kits/?wpdmdl=4512');
 
       // 3. UNGM
+      const futureDeadline = new Date(Date.now() + 14 * 86400000);
+      const ungmMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const futureUngmDeadline = `${String(futureDeadline.getUTCDate()).padStart(2, '0')}-${ungmMonths[futureDeadline.getUTCMonth()]}-${futureDeadline.getUTCFullYear()}`;
       const ungmHtml = `
         <div class="tableRow dataRow notice-table" data-noticeid="299104">
           <div class="tableCell"><a href="/Public/Notice/299104"><span class="ungm-title">Provision of Solar Hybrid Systems for Health Facilities in KP</span></a></div>
-          <div class="tableCell">28-Nov-2026</div>
+          <div class="tableCell">${futureUngmDeadline}</div>
           <div class="tableCell">10-Nov-2026</div>
           <div class="tableCell">UNDP</div>
           <div class="tableCell">Request for proposal</div>

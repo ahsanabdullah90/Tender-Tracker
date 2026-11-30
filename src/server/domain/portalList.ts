@@ -259,21 +259,49 @@ export const PORTAL_DEFINITIONS: PortalDefinition[] = [
     accessMode: 'public',
     verifiedStatus: 'Working — Global bidding procurement page'
   },
+  {
+    id: 'undp',
+    name: 'UNDP Procurement Notices (Pakistan)',
+    category: 'Multilateral',
+    tier: 'http',
+    baseUrl: 'https://procurement-notices.undp.org',
+    tendersUrl: 'https://procurement-notices.undp.org/index.cfm',
+    fileCode: 'UNDP',
+    description: 'United Nations Development Programme Pakistan firm-level RFPs, ITBs, RFQs & EOIs',
+    defaultKeywords: ['RFP', 'ITB', 'RFQ', 'EOI', 'digital skills', 'training', 'solar', 'consultancy', 'evaluation'],
+    accessMode: 'public',
+    verifiedStatus: 'Working — Public SSR ColdFusion board + Quantum/legacy detail enrichment'
+  },
 
   // 5. Aggregators & Classified Sources
+  {
+    id: 'brightspyre',
+    name: 'BrightSpyre Tenders & Consultancies',
+    category: 'Aggregator',
+    tier: 'http',
+    baseUrl: 'https://resume.brightspyre.com',
+    tendersUrl: 'https://resume.brightspyre.com/jobs?category=604',
+    fileCode: 'BSPYRE',
+    description: 'NGO, INGO, and donor-funded firm-level tenders & consultancies',
+    defaultKeywords: ['RFP', 'RFQ', 'EOI', 'consultancy', 'evaluation', 'baseline', 'solar', 'education', 'training'],
+    accessMode: 'public',
+    verifiedStatus: 'Working — Direct HTTP Schema.org RDFa (Firms Only)',
+    pagination: { kind: 'query', param: 'page', maxPages: 4, quickMaxPages: 2, deepMaxPages: 4 }
+  },
   {
     id: 'tender_services',
     name: 'Tender Services Pakistan',
     category: 'Aggregator',
-    tier: 'playwright',
+    tier: 'http',
     baseUrl: 'https://tenderservice.pk',
     tendersUrl: 'https://tenderservice.pk',
     loginUrl: 'https://tenderservice.pk/permits/login.php',
     fileCode: 'TSP',
-    description: 'Commercial aggregator consolidating nationwide public notices',
+    description: 'Commercial aggregator consolidating nationwide newspaper tender notices',
     defaultKeywords: ['construction', 'solar', 'education', 'stationery', 'video production'],
-    accessMode: 'login_required',
-    verifiedStatus: 'Login required (permits/login.php)'
+    accessMode: 'public',
+    verifiedStatus: 'Working — Public HTTP listing + optional authenticated clipping OCR',
+    pagination: { kind: 'query', param: 'page', maxPages: 5, quickMaxPages: 2, deepMaxPages: 5 }
   },
   {
     id: 'pid',

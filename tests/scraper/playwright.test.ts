@@ -121,6 +121,13 @@ describe('playwrightEngine & HITL orchestration', () => {
     expect(result.success).toBe(true);
     expect(result.isHeadlessFallback).toBe(true);
     expect(result.message).toContain('Open Federal PPRA');
+    expect(mockBrowser.close).toHaveBeenCalled();
+  });
+
+  it('rejects path-traversal portalId in launchLocalBrowserHITL and verifyPortalHITL', async () => {
+    const res = await launchLocalBrowserHITL('../evil');
+    expect(res.success).toBe(false);
+    expect(verifyPortalHITL('../evil')).toBe(false);
   });
 
   it('returns direct link fallback when running in a headless environment without display', async () => {

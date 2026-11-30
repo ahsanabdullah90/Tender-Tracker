@@ -1,45 +1,56 @@
-import { useEffect, useState } from 'react';
-import { Tabs } from '../ui';
 import { DataTab } from './sources/DataTab';
 import { KeywordsTab } from './sources/KeywordsTab';
 import { PortalsTab } from './sources/PortalsTab';
+import { VaultTab } from './sources/VaultTab';
 import type { SourcesScreenProps, SourcesTab } from './sources/shared';
 
-export function SourcesScreen(props: SourcesScreenProps) {
-  const [tab, setTab] = useState<SourcesTab>(props.initialTab || 'keywords');
+const PAGE_HEADERS: Record<Exclude<SourcesTab, 'data'>, { title: string; subtitle?: string }> = {
+  keywords: { title: 'Keywords & Domain Tracks' },
+  portals: { title: 'Portals' },
+  vault: {
+    title: 'Firm Vault',
+    subtitle: 'Company profiles, JV partners, past proposals, and verified statutory proofs for Gap Analysis & Proposal Studio.',
+  },
+  settings: {
+    title: 'Settings & Data',
+    subtitle: 'AI extraction engines, quotas, daily closing alerts, backups, and storage retention.',
+  },
+};
 
-  useEffect(() => {
-    if (props.initialTab) {
-      setTab(props.initialTab);
-    }
-  }, [props.initialTab]);
+export function SourcesScreen(props: SourcesScreenProps) {
+  const rawTab = props.initialTab || 'keywords';
+  const activeView: Exclude<SourcesTab, 'data'> = rawTab === 'data' ? 'settings' : rawTab;
+  const header = PAGE_HEADERS[activeView];
 
   return (
     <div className="mx-auto w-full max-w-4xl space-y-5 p-6">
-      <h1 className="text-xl font-bold">Sources & Keywords</h1>
-      <Tabs
-        label="Sources and keywords"
-        value={tab}
-        onChange={setTab}
-        items={[
-          { id: 'keywords', label: 'Keywords', count: props.tracks.length },
-          { id: 'portals', label: 'Portals', count: props.portals.length },
-          { id: 'data', label: 'Data' },
-        ]}
-      />
-      {tab === 'keywords' && <KeywordsTab tracks={props.tracks} onSaveTrack={props.onSaveTrack} onDeleteTrack={props.onDeleteTrack} />}
-      {tab === 'portals' && (
+      <div>
+        <h1 className="text-xl font-bold">{header.title}</h1>
+        {header.subtitle && <p className="mt-1 text-sm text-ink-muted">{header.subtitle}</p>}
+      </div>
+      {activeView === 'keywords' && (
+        <KeywordsTab tracks={props.tracks} onSaveTrack={props.onSaveTrack} onDeleteTrack={props.onDeleteTrack} />
+      )}
+      {activeView === 'portals' && (
         <PortalsTab
           portals={props.portals}
           onUpdatePortal={props.onUpdatePortal}
           onAddPortal={props.onAddPortal}
           onDeletePortal={props.onDeletePortal}
+          onPortalsChanged={props.onPortalsChanged}
           onLaunchHitl={props.onLaunchHitl}
           onVerifyHitl={props.onVerifyHitl}
           onScanSinglePortal={props.onScanSinglePortal}
         />
       )}
-      {tab === 'data' && <DataTab onClearInbox={props.onClearInbox} onEraseAll={props.onEraseAll} />}
+      {activeView === 'vault' && <VaultTab onWarningsChange={props.onVaultWarningsChange} />}
+      {activeView === 'settings' && (
+        <DataTab
+          initialSubTab={props.initialSettingsTab}
+          onClearInbox={props.onClearInbox}
+          onEraseAll={props.onEraseAll}
+        />
+      )}
     </div>
   );
 }

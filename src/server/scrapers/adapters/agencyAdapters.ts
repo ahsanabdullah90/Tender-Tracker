@@ -1,6 +1,6 @@
 import { safeDecodeURIComponent, isImageUrl } from '../../../shared/documentUtils.js';
 import { isFdeDetailDiscoveryUrl } from '../../domain/detailDiscovery.js';
-import { parseDateString, extractDatesFromText } from '../dateParser.js';
+import { parseDateString, extractDatesFromText } from '../../domain/dateParser.js';
 import {
   RawScrapedItem,
   GENERIC_LINK_LABELS,
@@ -11,6 +11,7 @@ import {
   stripLiteralHtmlTags,
   collectRowAttachments
 } from '../parserHelpers.js';
+import { CLOSED_STATUS_RE } from '../scraperUtils.js';
 import type { PortalAdapter } from './types.js';
 
 export const ndmaAdapter: PortalAdapter = {
@@ -56,7 +57,7 @@ export const ndmaAdapter: PortalAdapter = {
       });
     });
 
-    return { matched: true, items, stopOnEmpty: false, sanitize: false };
+    return { matched: true, items, stopOnEmpty: true, sanitize: false };
   }
 };
 
@@ -98,7 +99,7 @@ export const fdeAdapter: PortalAdapter = {
       });
     });
 
-    return { matched: true, items, stopOnEmpty: false, sanitize: false };
+    return { matched: true, items, stopOnEmpty: true, sanitize: false };
   }
 };
 
@@ -115,7 +116,7 @@ export const psdfAdapter: PortalAdapter = {
     const seenUrls = new Set<string>();
 
     // 3a. Parse active tender PDFs in #tendersdownload-button .dropdown-content
-    $('#tendersdownload-button .dropdown-content a[href$=".pdf"], .dropdown-content a[href$=".pdf"]').each((_, aEl) => {
+    $('#tendersdownload-button .dropdown-content a[href$=".pdf"]').each((_, aEl) => {
       const href = $(aEl).attr('href');
       if (!href) return;
       // Skip historical PSDF upload archive folders (>1 year before current year)
@@ -190,7 +191,7 @@ export const psdfAdapter: PortalAdapter = {
       });
     });
 
-    return { matched: true, items, stopOnEmpty: false, sanitize: true };
+    return { matched: true, items, stopOnEmpty: true, sanitize: true };
   }
 };
 
@@ -211,11 +212,13 @@ export const ungmAdapter: PortalAdapter = {
         $(el).find('.ungm-title, .resultTitle').text()
       ).replace(/\s+/g, ' ').trim();
       if (!title || title.length <= 5) return;
+      if (isNonBidEvaluationOrPlanTitle(title)) return;
 
       const noticeId = $(el).attr('data-noticeid');
       const href = noticeLink.attr('href') || (noticeId ? `/Public/Notice/${noticeId}` : undefined);
       const directUrl = resolvePortalUrl(href, portal);
       const rowText = $(el).text().replace(/\s+/g, ' ').trim();
+      if (CLOSED_STATUS_RE.test(rowText)) return;
       const { publishDate, closingDate } = extractDatesFromText(rowText);
 
       const cells = $(el).find('.tableCell');
@@ -234,6 +237,6 @@ export const ungmAdapter: PortalAdapter = {
       });
     });
 
-    return { matched: true, items, stopOnEmpty: false, sanitize: false };
+    return { matched: true, items, stopOnEmpty: false, sanitize: true };
   }
 };

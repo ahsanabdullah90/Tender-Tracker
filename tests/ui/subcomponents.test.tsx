@@ -1,0 +1,209 @@
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { Tender } from '../../src/shared/types.js';
+import { getPktDateKey } from '../../src/shared/pktDate.js';
+import { PortalPills, type PortalSummaryItem } from '../../src/client/components/inbox/PortalPills.js';
+import { DeadlineRunway } from '../../src/client/components/inbox/DeadlineRunway.js';
+import { AiSettingsPanel } from '../../src/client/components/sources/AiSettingsPanel.js';
+import { AlertsExportPanel } from '../../src/client/components/sources/AlertsExportPanel.js';
+import type { StorageSummary } from '../../src/client/components/sources/shared.js';
+
+function makeTender(overrides: Partial<Tender> = {}): Tender {
+  return {
+    id: 'tender-ui-1',
+    canonical_id: 'tender-ui-1',
+    reference_no: 'REF-001',
+    title: 'Sample RFP Notice',
+    organization: 'Federal Authority',
+    portal_id: 'epms_ppra',
+    portal_name: 'PPRA EPMS',
+    direct_url: 'https://epms.ppra.gov.pk/t/1',
+    secondary_sources: [],
+    domain_tracks: ['IT'],
+    matched_keywords: ['software'],
+    match_score: 70,
+    semantic_score: 0.7,
+    publish_date: null,
+    closing_date: new Date(Date.now() + 2 * 86400000).toISOString(),
+    closing_date_formatted: '2 days remaining',
+    result_expected_date: null,
+    estimated_value: null,
+    location: 'Islamabad',
+    description: '',
+    cached_dossiers: [],
+    attachment_urls: [],
+    has_corrigendum: 0,
+    pipeline_status: 'New Opportunity',
+    status_notes: '',
+    is_bookmarked: 0,
+    viewed: 0,
+    passed_at: null,
+    slimmed_at: null,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    ...overrides
+  };
+}
+
+function makeStorage(overrides: Partial<StorageSummary> = {}): StorageSummary {
+  return {
+    total_bytes: 1024,
+    passed_bytes: 0,
+    passed_tenders: 0,
+    tenders_with_documents: 1,
+    ai_configured: true,
+    ai_masked_key: 'AIza••••1234',
+    text_ai_configured: true,
+    text_ai_masked_key: 'sk-••••9999',
+    text_ai_base_url: 'https://api.deepseek.com/v1',
+    text_ai_model: 'deepseek-chat',
+    ingest_budgets: {
+      upfrontTimeBudgetSec: 300,
+      maxFileMb: 25,
+      visionCallsPerScan: 20,
+      visionCallsPerDay: 100,
+      dailyVisionUsed: 0,
+      aiTextCallsPerDay: 150,
+      dailyAiTextUsed: 0
+    },
+    digest: {
+      settings: {
+        enabled: false,
+        webhookUrl: 'https://hooks.slack.com/services/INITIAL',
+        withinHours: 48,
+        lastSentDatePkt: null
+      },
+      summary: {
+        closingSoonCount: 2,
+        unacknowledgedCorrigendaCount: 1,
+        newMatchesLast24hCount: 3
+      }
+    },
+    ...overrides
+  };
+}
+
+describe('Inbox & Sources Subcomponents (AUD-068)', () => {
+  it('renders PortalPills All count accurately when unread is 0 and overflows >5 portals into Popover', async () => {
+    const user = userEvent.setup();
+    const onSelectPortal = vi.fn();
+    const summary: PortalSummaryItem[] = Array.from({ length: 7 }, (_, i) => ({
+      portal_id: `portal_${i + 1}`,
+      portal_name: `Portal ${i + 1}`,
+      total_count: 10 - i,
+      unread_count: 0
+    }));
+
+    render(
+      <PortalPills
+        summary={summary}
+        selectedPortalId="All"
+        onSelectPortal={onSelectPortal}
+        totalActiveCount={49}
+        totalUnreadCount={0}
+      />
+    );
+
+    expect(screen.getByRole('button', { name: /All Portals\s*\(49\)/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Portal 1/i })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Portal 7/i })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /More portals/i }));
+    const portal7Btn = screen.getByRole('button', { name: /Portal 7/i });
+    expect(portal7Btn).toBeInTheDocument();
+    await user.click(portal7Btn);
+    expect(onSelectPortal).toHaveBeenCalledWith('portal_7');
+  });
+
+  it('allows selecting and clearing a date bucket in DeadlineRunway', async () => {
+    const user = userEvent.setup();
+    const onSelectDate = vi.fn();
+    const tomorrowIso = new Date(Date.now() + 24 * 3600000).toISOString();
+    const tomorrowPkt = getPktDateKey(tomorrowIso);
+
+    const { rerender } = render(
+      <DeadlineRunway
+        tenders={[makeTender({ closing_date: tomorrowIso })]}
+        selectedDate={null}
+        onSelectDate={onSelectDate}
+      />
+    );
+
+    expect(screen.getByText(/1 active deadlines/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Tomorrow/i }));
+    expect(onSelectDate).toHaveBeenCalledWith(tomorrowPkt);
+
+    rerender(
+      <DeadlineRunway
+        tenders={[makeTender({ closing_date: tomorrowIso })]}
+        selectedDate={tomorrowPkt}
+        onSelectDate={onSelectDate}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: /Clear runway filter/i }));
+    expect(onSelectDate).toHaveBeenCalledWith(null);
+  });
+
+  it('preserves dirty Text AI edits in AiSettingsPanel when storage prop reloads', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <AiSettingsPanel
+        storage={makeStorage()}
+        onStorageChange={vi.fn()}
+        onMessage={vi.fn()}
+        onReload={vi.fn().mockResolvedValue(undefined)}
+      />
+    );
+
+    const modelInput = screen.getByDisplayValue('deepseek-chat');
+    await user.clear(modelInput);
+    await user.type(modelInput, 'deepseek-reasoner');
+
+    rerender(
+      <AiSettingsPanel
+        storage={makeStorage({ text_ai_model: 'server-reset-model' })}
+        onStorageChange={vi.fn()}
+        onMessage={vi.fn()}
+        onReload={vi.fn().mockResolvedValue(undefined)}
+      />
+    );
+
+    expect(modelInput).toHaveValue('deepseek-reasoner');
+  });
+
+  it('preserves dirty webhook edits in AlertsExportPanel when storage prop reloads', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(
+      <AlertsExportPanel
+        storage={makeStorage()}
+        onMessage={vi.fn()}
+        onReload={vi.fn().mockResolvedValue(undefined)}
+      />
+    );
+
+    const webhookInput = screen.getByDisplayValue('https://hooks.slack.com/services/INITIAL');
+    await user.clear(webhookInput);
+    await user.type(webhookInput, 'https://hooks.slack.com/services/EDITED');
+
+    rerender(
+      <AlertsExportPanel
+        storage={makeStorage({
+          digest: {
+            settings: {
+              enabled: true,
+              webhookUrl: 'https://hooks.slack.com/services/OVERWRITE',
+              withinHours: 24,
+              lastSentDatePkt: null
+            },
+            summary: { closingSoonCount: 1, unacknowledgedCorrigendaCount: 0, newMatchesLast24hCount: 0 }
+          }
+        })}
+        onMessage={vi.fn()}
+        onReload={vi.fn().mockResolvedValue(undefined)}
+      />
+    );
+
+    expect(webhookInput).toHaveValue('https://hooks.slack.com/services/EDITED');
+  });
+});

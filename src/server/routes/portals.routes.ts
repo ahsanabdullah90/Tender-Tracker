@@ -21,7 +21,7 @@ import {
   getPortalAuthCredentials
 } from '../db/index.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from '../runtime/context.js';
-import { PORTAL_DEFINITIONS } from '../scrapers/portalList.js';
+import { PORTAL_DEFINITIONS } from '../domain/portalList.js';
 import { authenticatePortal } from '../scrapers/portalAuth.js';
 import { healPortalConnection, getActivePortalsList } from '../scrapers/crawlerEngine.js';
 import { sanitizeOriginUrl } from '../../shared/documentUtils.js';
@@ -37,9 +37,27 @@ const optionalExternalUrlOrBlank: Schema<string | undefined> = (input, field = '
   return v.externalHttpUrl()(input, field);
 };
 
+const PORTAL_ID_RE = /^[a-zA-Z0-9_-]+$/;
+
+const optionalPortalIdSchema: Schema<string | undefined> = (input, field = 'portal_id') => {
+  if (input === undefined) return { ok: true, value: undefined };
+  if (typeof input !== 'string') {
+    return { ok: false, issues: [{ field, message: `${field} must be a string` }] };
+  }
+  const trimmed = input.trim();
+  if (!trimmed) return { ok: true, value: '' };
+  if (!PORTAL_ID_RE.test(trimmed)) {
+    return {
+      ok: false,
+      issues: [{ field, message: 'Portal ID may contain only letters, numbers, hyphens, and underscores.' }]
+    };
+  }
+  return { ok: true, value: trimmed };
+};
+
 const createPortalSchema = v.object(
   {
-    portal_id: v.optional(v.string({ trim: true })),
+    portal_id: optionalPortalIdSchema,
     portal_name: v.nonEmptyString('Portal name is required.'),
     tenders_url: optionalExternalUrlOrBlank,
     base_url: optionalExternalUrlOrBlank,
@@ -261,12 +279,28 @@ export function createPortalsRouter(ctx: RuntimeContext = getDefaultRuntimeConte
   }));
 
   router.post('/:portalId/hitl-launch', asyncHandler(async (req, res) => {
-    const result = await ctx.playwright.launchLocalBrowserHITL(req.params.portalId);
+    const { portalId } = req.params;
+    if (!PORTAL_ID_RE.test(portalId)) {
+      return sendError(res, 400, 'Invalid portalId format.', 'VALIDATION_ERROR');
+    }
+    const exists = getPortalById(portalId) || PORTAL_DEFINITIONS.find(p => p.id === portalId);
+    if (!exists) {
+      return sendError(res, 404, 'Portal not found', 'NOT_FOUND');
+    }
+    const result = await ctx.playwright.launchLocalBrowserHITL(portalId);
     res.json(result);
   }));
 
   router.post('/:portalId/hitl-verify', (req, res) => {
-    ctx.playwright.verifyPortalHITL(req.params.portalId);
+    const { portalId } = req.params;
+    if (!PORTAL_ID_RE.test(portalId)) {
+      return sendError(res, 400, 'Invalid portalId format.', 'VALIDATION_ERROR');
+    }
+    const exists = getPortalById(portalId) || PORTAL_DEFINITIONS.find(p => p.id === portalId);
+    if (!exists) {
+      return sendError(res, 404, 'Portal not found', 'NOT_FOUND');
+    }
+    ctx.playwright.verifyPortalHITL(portalId);
     res.json({ success: true });
   });
 
@@ -294,7 +328,8 @@ export function createPortalsRouter(ctx: RuntimeContext = getDefaultRuntimeConte
 
     if (username && password) {
       const authResult = await authenticatePortal(req.params.portalId, username, password, loginUrl);
-      return res.json(authResult);
+      const { cookies: _redactedCookies, ...safeAuthResult } = authResult;
+      return res.json(safeAuthResult);
     }
 
     res.json({ success: true, message: 'Portal credentials saved successfully.' });

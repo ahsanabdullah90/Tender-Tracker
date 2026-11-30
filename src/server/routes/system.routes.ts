@@ -24,6 +24,7 @@ import {
   getStorageStats,
   pruneDossiersForPassed,
   getGeminiApiKey,
+  getDeepSeekConfig,
   setAppSetting,
   getAlertsDigest,
   getDigestSettings,
@@ -32,11 +33,12 @@ import {
 } from '../db/index.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from '../runtime/context.js';
 import { CANDIDATE_MODELS, extractTenderFromImage } from '../services/ocrService.js';
-import { getEmbeddingEngineStatus } from '../services/embeddingService.js';
+import { getEmbeddingEngineStatus } from '../domain/embeddingService.js';
 import { listSessionLogs, readSessionLog, getCurrentSessionFilename } from '../services/logger.js';
 import { getRetentionStatus, runRetentionCycle } from '../services/retention.js';
 import { reconcileDossiers } from '../services/dossierStore.js';
 import { getIngestBudgetSettings, updateIngestBudgetSettings } from '../services/ingestBudget.js';
+import { isInboxTenderStatus } from '../../shared/types.js';
 
 const clearTendersSchema = v.object({
   unreviewedOnly: v.optional(v.boolean())
@@ -50,6 +52,8 @@ const exportCsvQuerySchema = v.object({
   search: v.optional(v.string()),
   bookmarkedOnly: v.optional(v.queryBoolean()),
   corrigendumOnly: v.optional(v.queryBoolean()),
+  unreadOnly: v.optional(v.queryBoolean()),
+  watchingOnly: v.optional(v.queryBoolean()),
   scope: v.optional(v.oneOf(['all', 'inbox', 'pipeline'] as const))
 });
 
@@ -63,6 +67,12 @@ const ingestBudgetsSchema = v.object({
 
 const aiConfigSchema = v.object({
   apiKey: v.nullish(v.string())
+});
+
+const textAiConfigSchema = v.object({
+  apiKey: v.optional(v.nullish(v.string())),
+  baseUrl: v.optional(v.externalHttpUrl({ requiredMessage: 'Base URL must be a valid external http(s) URL' })),
+  model: v.optional(v.nonEmptyString('Model name cannot be empty'))
 });
 
 const extractFileSchema = v.object(
@@ -135,18 +145,42 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
   // 0. Dossier Static File Serving with Path-Traversal Guard
   router.get('/dossiers/:tenderId/:filename', (req, res) => {
     const { tenderId, filename } = req.params;
-    const tenderDir = path.resolve(DOSSIERS_DIR, tenderId);
+    const dossiersRoot = path.resolve(DOSSIERS_DIR);
+
+    if (
+      !tenderId ||
+      !filename ||
+      tenderId === '.' ||
+      tenderId === '..' ||
+      filename === '.' ||
+      filename === '..' ||
+      tenderId.includes('\0') ||
+      filename.includes('\0') ||
+      tenderId.includes(':') ||
+      filename.includes(':') ||
+      path.basename(filename) !== filename ||
+      path.basename(tenderId) !== tenderId
+    ) {
+      return res.status(400).send('Invalid dossier path');
+    }
+
+    const tenderDir = path.resolve(dossiersRoot, tenderId);
     const filePath = path.resolve(tenderDir, filename);
 
     if (
-      path.basename(filename) !== filename ||
-      path.basename(tenderId) !== tenderId ||
+      !tenderDir.startsWith(dossiersRoot + path.sep) ||
       !filePath.startsWith(tenderDir + path.sep)
     ) {
       return res.status(400).send('Invalid dossier path');
     }
 
-    if (!fs.existsSync(filePath)) {
+    let isFile = false;
+    try {
+      isFile = fs.existsSync(filePath) && fs.statSync(filePath).isFile();
+    } catch {
+      isFile = false;
+    }
+    if (!isFile) {
       return res.status(404).send('Dossier file not found on disk');
     }
 
@@ -182,9 +216,17 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
       corrigendumOnly: query.corrigendumOnly
     });
     if (query.scope === 'inbox') {
-      tenders = tenders.filter(t => t.pipeline_status === 'New Opportunity');
+      tenders = tenders.filter(t => isInboxTenderStatus(t.pipeline_status));
+      if (query.watchingOnly) {
+        tenders = tenders.filter(t => t.pipeline_status === 'Watching');
+      } else {
+        tenders = tenders.filter(t => t.pipeline_status === 'New Opportunity' || query.watchingOnly === undefined);
+      }
+      if (query.unreadOnly) {
+        tenders = tenders.filter(t => t.viewed === 0);
+      }
     } else if (query.scope === 'pipeline') {
-      tenders = tenders.filter(t => t.pipeline_status !== 'New Opportunity' && t.pipeline_status !== 'Passed');
+      tenders = tenders.filter(t => !isInboxTenderStatus(t.pipeline_status) && t.pipeline_status !== 'Passed');
     }
 
     const headers = [
@@ -205,7 +247,11 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
 
     const escapeCsv = (str: string | null | undefined) => {
       if (!str) return '""';
-      const s = String(str).replace(/"/g, '""');
+      let raw = String(str);
+      if (/^[=+\-@\t\r]/.test(raw)) {
+        raw = `'${raw}`;
+      }
+      const s = raw.replace(/"/g, '""');
       return `"${s}"`;
     };
 
@@ -244,11 +290,16 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
   router.get('/storage', (_req, res) => {
     const key = getGeminiApiKey();
     const maskedKey = maskApiKey(key);
+    const deepSeek = getDeepSeekConfig();
     const digestSettings = getDigestSettings();
     res.json({
       ...getStorageStats(),
       ai_configured: Boolean(key),
       ai_masked_key: maskedKey,
+      text_ai_configured: Boolean(deepSeek.apiKey),
+      text_ai_masked_key: maskApiKey(deepSeek.apiKey),
+      text_ai_base_url: deepSeek.baseUrl,
+      text_ai_model: deepSeek.model,
       session_logs: listSessionLogs(),
       retention: getRetentionStatus(),
       ingest_budgets: getIngestBudgetSettings(),
@@ -275,15 +326,44 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
   router.get('/system/ingest-budgets', handleGetIngestBudgets);
   router.post('/system/ingest-budgets', validateBody(ingestBudgetsSchema), handleUpdateIngestBudgets);
 
-  // 4. Google AI Studio (Gemini API) Configuration & Extraction Routes
+  // 4. Google AI Studio (Gemini API) & Text AI (DeepSeek) Configuration & Extraction Routes
   router.get('/ai/status', (_req, res) => {
     const key = getGeminiApiKey();
     const maskedKey = maskApiKey(key);
+    const deepSeek = getDeepSeekConfig();
     res.json({
       configured: Boolean(key),
       maskedKey,
       model: 'Gemini Flash (Multi-Model Failover)',
-      candidateModels: CANDIDATE_MODELS
+      candidateModels: CANDIDATE_MODELS,
+      textEngine: {
+        configured: Boolean(deepSeek.apiKey),
+        maskedKey: maskApiKey(deepSeek.apiKey),
+        baseUrl: deepSeek.baseUrl,
+        model: deepSeek.model
+      }
+    });
+  });
+
+  router.post('/ai/text-config', validateBody(textAiConfigSchema), (req, res) => {
+    const { apiKey, baseUrl, model } = getValidatedBody<InferSchema<typeof textAiConfigSchema>>(res, req);
+    if (apiKey !== undefined) {
+      setAppSetting('deepseek_api_key', typeof apiKey === 'string' ? apiKey : null);
+    }
+    if (baseUrl !== undefined) {
+      setAppSetting('deepseek_base_url', baseUrl);
+    }
+    if (model !== undefined) {
+      setAppSetting('deepseek_model', model);
+    }
+    const cfg = getDeepSeekConfig();
+    res.json({
+      success: true,
+      configured: Boolean(cfg.apiKey),
+      maskedKey: maskApiKey(cfg.apiKey),
+      baseUrl: cfg.baseUrl,
+      model: cfg.model,
+      message: cfg.apiKey ? `Text AI Engine (${cfg.model}) saved.` : 'Text AI Engine API key cleared.'
     });
   });
 

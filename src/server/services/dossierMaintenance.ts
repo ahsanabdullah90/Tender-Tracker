@@ -1,0 +1,367 @@
+import fs from 'fs';
+import path from 'path';
+import { DOSSIERS_DIR, safeJsonParse } from '../db/connection.js';
+import { safeDecodeURIComponent } from '../../shared/documentUtils.js';
+import {
+  getMimeTypeFromExt,
+  getPathSizeBytes,
+  inferDocType,
+  purgeTenderDirsOnDisk
+} from '../domain/fileUtils.js';
+import {
+  getAppSetting,
+  setAppSetting
+} from '../db/repositories/systemRepo.js';
+import {
+  enqueuePendingFilePurge,
+  getPendingFilePurges,
+  deletePendingFilePurge,
+  incrementPendingFilePurgeAttempt
+} from '../db/repositories/tenderLifecycleRepo.js';
+import {
+  getAllTenderDossierRows,
+  getAllTendersWithDossiers,
+  setTenderCachedDossiersRaw
+} from '../db/repositories/tendersRepo.js';
+import { CachedDossier, DocType } from '../../shared/types.js';
+import {
+  formatDocTypeDisplayLabel,
+  generateCanonicalFilename,
+  getPortalFileCode,
+  isGenericOrNoisyLabel,
+  renameDossierToCanonical,
+  safeRenameFile,
+  shouldUpgradeDocType
+} from './dossierNaming.js';
+
+export const TRASH_DIR = path.resolve(DOSSIERS_DIR, '.trash');
+
+// Ensure trash directory exists
+if (!fs.existsSync(TRASH_DIR)) {
+  try {
+    fs.mkdirSync(TRASH_DIR, { recursive: true });
+  } catch {}
+}
+
+/**
+ * Idempotently migrates existing cached dossier filenames on disk (e.g. legacy `*_Doc.pdf` or
+ * `PORTAL__REF__type-1__hash8.pdf`) to the unified `{PORTAL}_{Slug}_{DocType}-{N}.{ext}` rule.
+ */
+export function migrateDossierFilenames(): { tendersUpdated: number; filesRenamed: number } {
+  let tendersUpdated = 0;
+  let filesRenamed = 0;
+  if (!fs.existsSync(DOSSIERS_DIR)) return { tendersUpdated, filesRenamed };
+
+  const rows = getAllTendersWithDossiers();
+  for (const row of rows) {
+    const dossiers = safeJsonParse<CachedDossier[]>(row.cached_dossiers, []);
+    if (!Array.isArray(dossiers) || dossiers.length === 0) continue;
+
+    const tenderDir = path.resolve(DOSSIERS_DIR, row.id);
+    if (!fs.existsSync(tenderDir)) continue;
+
+    const portalCode = getPortalFileCode(row.portal_id);
+    const usedNames = new Set<string>();
+    const currentNames = dossiers.map(d => safeDecodeURIComponent(path.basename(d.localPath || '')));
+    // Seed usedNames with non-dossier files present in tenderDir so we never clobber them
+    try {
+      const currentSet = new Set(currentNames.map(n => n.toLowerCase()));
+      for (const diskFile of fs.readdirSync(tenderDir)) {
+        if (!currentSet.has(diskFile.toLowerCase())) {
+          usedNames.add(diskFile.toLowerCase());
+        }
+      }
+    } catch {}
+
+    let rowChanged = false;
+    const updatedDossiers: CachedDossier[] = dossiers.map(doc => {
+      const srcFilename = safeDecodeURIComponent(path.basename(doc.localPath || ''));
+      if (!srcFilename) return doc;
+      const srcPath = path.resolve(tenderDir, srcFilename);
+      if (!srcPath.startsWith(tenderDir + path.sep) || !fs.existsSync(srcPath)) {
+        return doc;
+      }
+
+      const inferred = inferDocType(`${doc.originalName || ''} ${doc.label || ''}`, doc.originalUrl);
+      const docType: DocType =
+        doc.docType && doc.docType !== 'other'
+          ? (inferred === 'corrigendum' ? 'corrigendum' : (doc.docType as DocType))
+          : inferred;
+      const ext = path.extname(srcFilename).toLowerCase() || '.pdf';
+      const version = /\bupdated\b/i.test(doc.label || '') ? 2 : undefined;
+
+      let chosenIdx = 1;
+      let targetFilename = srcFilename;
+      for (let idx = 1; idx <= 50; idx++) {
+        const candidate = generateCanonicalFilename({
+          portalCode,
+          referenceNo: row.reference_no,
+          title: row.title,
+          tenderId: row.id,
+          docType,
+          index: idx,
+          version,
+          extension: ext
+        }).filename;
+
+        if (!usedNames.has(candidate.toLowerCase())) {
+          const destPath = path.resolve(tenderDir, candidate);
+          const blockedByOtherDiskFile =
+            candidate.toLowerCase() !== srcFilename.toLowerCase() && fs.existsSync(destPath);
+          if (!blockedByOtherDiskFile) {
+            targetFilename = candidate;
+            chosenIdx = idx;
+            break;
+          }
+        }
+      }
+
+      usedNames.add(targetFilename.toLowerCase());
+
+      let nextFilename = srcFilename;
+      if (srcFilename !== targetFilename) {
+        const destPath = path.resolve(tenderDir, targetFilename);
+        if (safeRenameFile(srcPath, destPath)) {
+          nextFilename = targetFilename;
+          filesRenamed++;
+          rowChanged = true;
+        }
+      }
+
+      const nextLocalPath = `/api/dossiers/${encodeURIComponent(row.id)}/${encodeURIComponent(nextFilename)}`;
+      const nextLabel = isGenericOrNoisyLabel(doc.label)
+        ? `${formatDocTypeDisplayLabel(docType, chosenIdx)}${version ? ' (Updated)' : ''}`
+        : doc.label;
+
+      if (doc.localPath !== nextLocalPath || doc.label !== nextLabel || doc.docType !== docType) {
+        rowChanged = true;
+      }
+
+      return {
+        ...doc,
+        localPath: nextLocalPath,
+        label: nextLabel,
+        docType
+      };
+    });
+
+    if (rowChanged) {
+      setTenderCachedDossiersRaw(row.id, JSON.stringify(updatedDossiers));
+      tendersUpdated++;
+    }
+  }
+
+  return { tendersUpdated, filesRenamed };
+}
+
+/**
+ * One-time local PDF/DOCX text-based docType upgrade for existing cached dossiers whose
+ * type was unknown or guessed from URL (`other` / `notice`), renaming upgraded files cleanly.
+ */
+export async function reclassifyExistingDossiersFromText(options?: { force?: boolean }): Promise<{ filesReclassified: number }> {
+  if (!options?.force && getAppSetting('dossier_text_classify_v1') === 'done') {
+    return { filesReclassified: 0 };
+  }
+
+  const { extractDocumentText, inferDocTypeFromText } = await import('./documentExtractor.js');
+  const rows = getAllTendersWithDossiers();
+  let filesReclassified = 0;
+
+  for (const row of rows) {
+    const dossiers = safeJsonParse<CachedDossier[]>(row.cached_dossiers, []);
+    if (!Array.isArray(dossiers) || dossiers.length === 0) continue;
+
+    const tenderDir = path.resolve(DOSSIERS_DIR, row.id);
+    if (!fs.existsSync(tenderDir)) continue;
+
+    let rowChanged = false;
+    const updatedList = [...dossiers];
+    for (let i = 0; i < updatedList.length; i++) {
+      const doc = updatedList[i];
+      if (doc.docType && doc.docType !== 'other' && doc.docType !== 'notice') continue;
+      if (
+        doc.mimeType !== 'application/pdf' &&
+        doc.mimeType !== 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' &&
+        !/\.(pdf|docx)$/i.test(doc.localPath || '')
+      ) {
+        continue;
+      }
+
+      const filename = safeDecodeURIComponent(path.basename(doc.localPath || ''));
+      const diskPath = path.resolve(tenderDir, filename);
+      if (!diskPath.startsWith(tenderDir + path.sep) || !fs.existsSync(diskPath)) continue;
+
+      try {
+        const buf = fs.readFileSync(diskPath);
+        const extracted = await extractDocumentText(buf, doc.mimeType || getMimeTypeFromExt(filename));
+        if (!extracted.text || extracted.text.trim().length < 40) continue;
+
+        const nextType = inferDocTypeFromText(extracted.text, (doc.docType as DocType) || 'other');
+        if (!shouldUpgradeDocType(doc.docType as DocType | undefined, nextType)) continue;
+
+        const { dossier: renamedDoc, renamed } = renameDossierToCanonical(row, doc, nextType, updatedList);
+        updatedList[i] = renamedDoc;
+        rowChanged = true;
+        if (renamed || renamedDoc.docType !== doc.docType) {
+          filesReclassified++;
+        }
+      } catch {}
+    }
+
+    if (rowChanged) {
+      setTenderCachedDossiersRaw(row.id, JSON.stringify(updatedList));
+    }
+  }
+
+  setAppSetting('dossier_text_classify_v1', 'done');
+  return { filesReclassified };
+}
+
+/** Reads a cached dossier's bytes from disk, or null if it is missing. */
+export function readCachedDossier(tenderId: string, dossier: CachedDossier): Buffer | null {
+  const filename = safeDecodeURIComponent(path.basename(dossier.localPath || ''));
+  if (!filename) return null;
+  const diskPath = path.resolve(DOSSIERS_DIR, tenderId, filename);
+  if (!diskPath.startsWith(path.resolve(DOSSIERS_DIR) + path.sep) || !fs.existsSync(diskPath)) return null;
+  return fs.readFileSync(diskPath);
+}
+
+/**
+ * Moves tender folder to .trash with retry queue for Windows/Google Drive file locks
+ */
+export function purgeTenderFiles(tenderIds: string[]): { purged: string[]; queued: string[] } {
+  return purgeTenderDirsOnDisk(
+    DOSSIERS_DIR,
+    TRASH_DIR,
+    tenderIds,
+    (id, folderPath, message) => enqueuePendingFilePurge(`purge-${id}-${Date.now()}`, folderPath, message)
+  );
+}
+
+/**
+ * Retries queued file purges from pending_file_purges table
+ */
+export function retryPendingFilePurges(): number {
+  let cleared = 0;
+  try {
+    const pending = getPendingFilePurges(10);
+    for (const item of pending) {
+      if (fs.existsSync(item.folder_path)) {
+        try {
+          fs.rmSync(item.folder_path, { recursive: true, force: true });
+          deletePendingFilePurge(item.id);
+          cleared++;
+        } catch (e: any) {
+          incrementPendingFilePurgeAttempt(item.id, e.message);
+        }
+      } else {
+        deletePendingFilePurge(item.id);
+        cleared++;
+      }
+    }
+  } catch {}
+  return cleared;
+}
+
+export interface ReconcileResult {
+  orphanFoldersCount: number;
+  orphanFolders: { id: string; sizeBytes: number }[];
+  missingFilesRemovedFromTenders: number;
+  trashCleanedBytes: number;
+}
+
+/**
+ * Reconciles dossiers on disk with SQLite database
+ */
+export function reconcileDossiers(options: { dryRun?: boolean; graceMinutes?: number } = {}): ReconcileResult {
+  const graceMinutes = options.graceMinutes ?? 60;
+  const now = Date.now();
+  const graceMs = graceMinutes * 60 * 1000;
+
+  const result: ReconcileResult = {
+    orphanFoldersCount: 0,
+    orphanFolders: [],
+    missingFilesRemovedFromTenders: 0,
+    trashCleanedBytes: 0
+  };
+
+  if (!fs.existsSync(DOSSIERS_DIR)) return result;
+
+  // 1. Find all active and passed tender IDs in SQLite
+  const existingRows = getAllTenderDossierRows();
+  const existingIdSet = new Set(existingRows.map(r => r.id));
+
+  // 2. Scan dossiers folder on disk for orphan folders
+  const entries = fs.readdirSync(DOSSIERS_DIR);
+  for (const entry of entries) {
+    if (entry === '.trash' || entry.startsWith('.')) continue;
+
+    const fullPath = path.resolve(DOSSIERS_DIR, entry);
+    try {
+      const stat = fs.statSync(fullPath);
+      if (stat.isDirectory()) {
+        if (!existingIdSet.has(entry)) {
+          // Check grace period (bypassed if graceMs <= 0)
+          if (graceMs <= 0 || now - stat.mtimeMs >= graceMs) {
+            const size = getPathSizeBytes(fullPath);
+
+            result.orphanFoldersCount++;
+            result.orphanFolders.push({ id: entry, sizeBytes: size });
+
+            if (!options.dryRun) {
+              purgeTenderFiles([entry]);
+            }
+          }
+        }
+      }
+    } catch {}
+  }
+
+  // 3. Drop cached_dossiers entries pointing to missing files on disk
+  if (!options.dryRun) {
+    for (const row of existingRows) {
+      const dossiers = safeJsonParse<CachedDossier[]>(row.cached_dossiers, []);
+      if (!Array.isArray(dossiers) || dossiers.length === 0) continue;
+
+      const tenderDir = path.resolve(DOSSIERS_DIR, row.id);
+      const validDossiers = dossiers.filter(doc => {
+        if (!doc || typeof doc.localPath !== 'string' || !doc.localPath.trim()) return false;
+        const filename = safeDecodeURIComponent(path.basename(doc.localPath));
+        if (!filename || filename === '.' || filename === '..') return false;
+        const diskPath = path.resolve(tenderDir, filename);
+        if (!diskPath.startsWith(tenderDir + path.sep)) return false;
+        try {
+          return fs.existsSync(diskPath) && fs.statSync(diskPath).isFile();
+        } catch {
+          return false;
+        }
+      });
+
+      if (validDossiers.length !== dossiers.length) {
+        result.missingFilesRemovedFromTenders += (dossiers.length - validDossiers.length);
+        setTenderCachedDossiersRaw(row.id, JSON.stringify(validDossiers));
+      }
+    }
+  }
+
+  // 4. Age out .trash/ contents older than 24 hours
+  if (fs.existsSync(TRASH_DIR)) {
+    try {
+      const trashItems = fs.readdirSync(TRASH_DIR);
+      for (const item of trashItems) {
+        const itemPath = path.resolve(TRASH_DIR, item);
+        try {
+          const stat = fs.statSync(itemPath);
+          if (now - stat.mtimeMs > 24 * 60 * 60 * 1000) {
+            result.trashCleanedBytes += getPathSizeBytes(itemPath);
+            if (!options.dryRun) {
+              fs.rmSync(itemPath, { recursive: true, force: true });
+            }
+          }
+        } catch {}
+      }
+    } catch {}
+  }
+
+  return result;
+}

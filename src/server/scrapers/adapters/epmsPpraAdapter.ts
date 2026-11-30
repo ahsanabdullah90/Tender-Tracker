@@ -1,6 +1,6 @@
 import { isDirectDocumentUrl } from '../../../shared/documentUtils.js';
 import { isEpmsDetailDiscoveryUrl } from '../../domain/detailDiscovery.js';
-import { parseDateString } from '../dateParser.js';
+import { parseDateString } from '../../domain/dateParser.js';
 import {
   RawScrapedItem,
   resolvePortalUrl,
@@ -31,7 +31,7 @@ export const epmsPpraAdapter: PortalAdapter = {
     epmsRows.each((_, el) => {
       const statusCell = $(el).find('td[data-label="Status"]');
       const statusText = statusCell.text().replace(/\s+/g, ' ').trim();
-      if (/\bcancelled\b/i.test(statusText) || statusCell.find('.badge-danger').length > 0) return;
+      if (/\b(?:cancelled|canceled|closed|awarded|archived|expired|rejected|completed)\b/i.test(statusText) || statusCell.find('.badge-danger').length > 0) return;
 
       const detailLink = $(el).find('a[href*="/public/tenders/tender-details/"]').first();
       const directUrl = resolvePortalUrl(detailLink.attr('href'), portal);
@@ -116,7 +116,7 @@ export const epmsPpraAdapter: PortalAdapter = {
       });
     });
 
-    return { matched: true, items, sanitize: true, stopOnEmpty: false };
+    return { matched: true, items, sanitize: true, stopOnEmpty: true };
   },
   async enrichDetail(ctx) {
     const { tender } = ctx;
@@ -124,7 +124,10 @@ export const epmsPpraAdapter: PortalAdapter = {
       return { handled: true, checked: false, discoveredUrls: [] };
     }
 
-    const isEpmsUrl = tender.direct_url.includes('epms.ppra.gov.pk');
+    let isEpmsUrl = false;
+    try {
+      isEpmsUrl = new URL(tender.direct_url).hostname.toLowerCase() === 'epms.ppra.gov.pk';
+    } catch {}
     if (ctx.existingDossierCount > 0 && !ctx.forceRefresh && !isEpmsUrl) {
       return { handled: true, checked: false, discoveredUrls: [] };
     }
@@ -153,6 +156,7 @@ export const epmsPpraAdapter: PortalAdapter = {
       checked: true,
       fieldUpdates: Object.keys(fieldUpdates).length > 0 ? fieldUpdates : undefined,
       discoveredUrls: extracted.discoveredUrls,
+      extractedText: extracted.detailText || undefined,
       detailText: extracted.detailText
     };
   }

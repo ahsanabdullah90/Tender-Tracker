@@ -83,31 +83,40 @@ export function createScanRouter(ctx: RuntimeContext = getDefaultRuntimeContext(
     res.flushHeaders();
 
     let unsubscribe: () => void = () => {};
+    let heartbeat: ReturnType<typeof setInterval> | null = null;
+    let cleanedUp = false;
+    const cleanup = () => {
+      if (cleanedUp) return;
+      cleanedUp = true;
+      if (heartbeat) {
+        clearInterval(heartbeat);
+        heartbeat = null;
+      }
+      unsubscribe();
+    };
+
     const sendStatus = (status: ScanStatus, eventType: ScanProgressEventType = 'scan_progress') => {
       try {
         res.write(`data: ${JSON.stringify({ type: eventType, status: withLiveDocQueue(status) })}\n\n`);
       } catch {
-        unsubscribe();
+        cleanup();
       }
     };
 
     sendStatus(ctx.scanState.getSnapshot(), 'scan_progress');
     unsubscribe = ctx.scanState.subscribe(sendStatus);
 
-    const heartbeat = setInterval(() => {
+    heartbeat = setInterval(() => {
       try {
         res.write(': ping\n\n');
       } catch {
-        clearInterval(heartbeat);
-        unsubscribe();
+        cleanup();
       }
     }, 30_000);
     heartbeat.unref?.();
 
-    req.on('close', () => {
-      clearInterval(heartbeat);
-      unsubscribe();
-    });
+    req.on('close', cleanup);
+    res.on('error', cleanup);
   };
 
   router.get('/stream', handleScanSse);

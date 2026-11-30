@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { getPktDateKey } from '../../../shared/pktDate.js';
-import { getPathSizeBytes } from '../../domain/fileUtils.js';
+import { getPathSizeBytes, resolveSafeSubdir } from '../../domain/fileUtils.js';
 import { db, BACKUPS_DIR, DOSSIERS_DIR } from '../connection.js';
 import { deleteTenders, NOT_STAGING_SQL } from './tenderLifecycleRepo.js';
 import { DigestAlertItem, DigestSummary } from '../../../shared/types.js';
@@ -38,6 +38,35 @@ export function getGeminiApiKey(): string | null {
   return null;
 }
 
+export const DEFAULT_DEEPSEEK_BASE_URL = 'https://api.deepseek.com/v1';
+export const DEFAULT_DEEPSEEK_MODEL = 'deepseek-chat';
+
+export function getDeepSeekApiKey(): string | null {
+  const dbKey = getAppSetting('deepseek_api_key');
+  if (dbKey && dbKey.trim() && dbKey !== 'MY_DEEPSEEK_API_KEY') {
+    return dbKey.trim();
+  }
+  const envKey = process.env.DEEPSEEK_API_KEY;
+  if (envKey && envKey.trim() && envKey !== 'MY_DEEPSEEK_API_KEY') {
+    return envKey.trim();
+  }
+  return null;
+}
+
+export function getDeepSeekConfig(): {
+  apiKey: string | null;
+  baseUrl: string;
+  model: string;
+} {
+  const rawBaseUrl = getAppSetting('deepseek_base_url') || process.env.DEEPSEEK_BASE_URL || DEFAULT_DEEPSEEK_BASE_URL;
+  const rawModel = getAppSetting('deepseek_model') || process.env.DEEPSEEK_MODEL || DEFAULT_DEEPSEEK_MODEL;
+  return {
+    apiKey: getDeepSeekApiKey(),
+    baseUrl: rawBaseUrl.trim().replace(/\/+$/, ''),
+    model: rawModel.trim() || DEFAULT_DEEPSEEK_MODEL
+  };
+}
+
 export function getKpiStats() {
   // Staging rows (mid-ingest) are not counted until they are ready.
   const totalTracked = (db.prepare(`SELECT COUNT(*) as c FROM tenders WHERE ${NOT_STAGING_SQL}`).get() as any).c;
@@ -58,6 +87,14 @@ export function getKpiStats() {
     WHERE pipeline_status IN ('Under Review', 'Preparing Bid', 'Submitted')
   `).get() as any).c;
 
+  // Unread opportunities currently waiting in Inbox ('New Opportunity' / 'Watching')
+  const unreadInbox = (db.prepare(`
+    SELECT COUNT(*) as c FROM tenders
+    WHERE ${NOT_STAGING_SQL}
+    AND pipeline_status IN ('New Opportunity', 'Watching')
+    AND COALESCE(viewed, 0) = 0
+  `).get() as any).c;
+
   // Unacknowledged corrigenda
   const unackCorrigenda = (db.prepare(`
     SELECT COUNT(*) as c FROM corrigendum_logs 
@@ -73,6 +110,7 @@ export function getKpiStats() {
     totalTracked,
     closingSoon,
     inPipeline,
+    unreadInbox,
     unackCorrigenda,
     totalPortals,
     onlinePortals,
@@ -187,9 +225,10 @@ export async function backupDatabase(): Promise<{ success: boolean; path?: strin
     const files = fs.readdirSync(BACKUPS_DIR);
     const now = Date.now();
     for (const f of files) {
+      if (!/\.(?:db|sqlite)$/i.test(f)) continue;
       const filePath = path.resolve(BACKUPS_DIR, f);
       const stat = fs.statSync(filePath);
-      if (now - stat.mtimeMs > 15 * 24 * 60 * 60 * 1000) {
+      if (stat.isFile() && now - stat.mtimeMs > 15 * 24 * 60 * 60 * 1000) {
         fs.unlinkSync(filePath);
       }
     }
@@ -250,12 +289,11 @@ export function pruneDossiersForPassed(): { freed_bytes: number; tenders: number
   let freed = 0;
   let count = 0;
   for (const { id } of passed) {
-    const dir = path.resolve(DOSSIERS_DIR, id);
-    // Never follow an id that would leave the dossiers folder.
-    if (!dir.startsWith(DOSSIERS_DIR + path.sep) || !fs.existsSync(dir)) continue;
+    const dir = resolveSafeSubdir(DOSSIERS_DIR, id);
+    if (!dir || !fs.existsSync(dir)) continue;
     freed += getPathSizeBytes(dir);
     fs.rmSync(dir, { recursive: true, force: true });
-    db.prepare(`UPDATE tenders SET cached_dossiers = '[]' WHERE id = ?`).run(id);
+    db.prepare(`UPDATE tenders SET cached_dossiers = '[]', slimmed_at = COALESCE(slimmed_at, CURRENT_TIMESTAMP) WHERE id = ?`).run(id);
     count++;
   }
   return { freed_bytes: freed, tenders: count };
@@ -279,6 +317,9 @@ export function clearAllTenders(unreviewedOnly: boolean = false) {
   }
 
   deleteTenders(ids, 'user');
+  if (!unreviewedOnly) {
+    db.prepare('DELETE FROM deleted_tenders').run();
+  }
   return true;
 }
 

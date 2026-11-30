@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { PortalHealth } from '../../shared/types';
+import { isSafeHttpUrl } from '../../shared/documentUtils';
 import { Button, Dialog, FIELD_INPUT_CLASS } from '../ui';
 import { ApiError, apiJson, apiMutate } from '../utils/apiClient';
 import { KeyRound, ExternalLink, Eye, EyeOff, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
@@ -8,7 +9,7 @@ interface PortalCredentialsModalProps {
   portal: PortalHealth | null;
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (portalId?: string) => void;
 }
 
 export const PortalCredentialsModal: React.FC<PortalCredentialsModalProps> = ({
@@ -28,52 +29,67 @@ export const PortalCredentialsModal: React.FC<PortalCredentialsModalProps> = ({
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
-    return () => {
-      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!isOpen || !portal) return;
-
+  const clearCloseTimer = () => {
     if (closeTimerRef.current) {
       clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
     }
+  };
+
+  useEffect(() => clearCloseTimer, []);
+
+  useEffect(() => {
+    if (!isOpen || !portal) {
+      clearCloseTimer();
+      return;
+    }
+
+    clearCloseTimer();
+    const controller = new AbortController();
 
     setErrorMsg(null);
     setSuccessMsg(null);
     setIsFetching(true);
     setPassword('');
+    setShowPassword(false);
 
     const fallbackLoginUrl = portal.login_url || portal.tenders_url;
     apiJson<{ username?: string; loginUrl?: string; hasPassword?: boolean }>(
-      `/api/portals/${portal.portal_id}/credentials`
+      `/api/portals/${portal.portal_id}/credentials`,
+      { signal: controller.signal }
     )
       .then(data => {
+        if (controller.signal.aborted) return;
         setUsername(data.username || portal.auth_username || '');
         setLoginUrl(data.loginUrl || fallbackLoginUrl);
         setHasExistingPassword(Boolean(data.hasPassword || portal.has_credentials));
       })
       .catch(() => {
+        if (controller.signal.aborted) return;
         setUsername(portal.auth_username || '');
         setLoginUrl(fallbackLoginUrl);
         setHasExistingPassword(Boolean(portal.has_credentials));
       })
-      .finally(() => setIsFetching(false));
+      .finally(() => {
+        if (!controller.signal.aborted) setIsFetching(false);
+      });
+
+    return () => {
+      controller.abort();
+    };
   }, [isOpen, portal]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!portal) return;
+    if (!portal || isLoading) return;
+    const targetPortalId = portal.portal_id;
     setErrorMsg(null);
     setSuccessMsg(null);
     setIsLoading(true);
 
     try {
       const data = await apiMutate<{ success?: boolean; message?: string }>(
-        `/api/portals/${portal.portal_id}/credentials`,
+        `/api/portals/${targetPortalId}/credentials`,
         'POST',
         {
           username: username.trim(),
@@ -83,11 +99,13 @@ export const PortalCredentialsModal: React.FC<PortalCredentialsModalProps> = ({
       );
 
       setSuccessMsg(data.message || 'Credentials authenticated and saved successfully!');
-      setHasExistingPassword(true);
-      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+      if (password.trim()) {
+        setHasExistingPassword(true);
+      }
+      clearCloseTimer();
       closeTimerRef.current = setTimeout(() => {
         closeTimerRef.current = null;
-        onSuccess();
+        onSuccess(targetPortalId);
         onClose();
       }, 1200);
     } catch (err: any) {
@@ -140,15 +158,17 @@ export const PortalCredentialsModal: React.FC<PortalCredentialsModalProps> = ({
                 <label htmlFor="portal-cred-login-url" className="text-xs font-semibold text-ink">
                   Login Page URL
                 </label>
-                <a
-                  href={loginUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex items-center gap-1 text-[11px] text-accent hover:underline"
-                >
-                  <ExternalLink className="h-3 w-3" />
-                  <span>Open in Browser</span>
-                </a>
+                {isSafeHttpUrl(loginUrl) && (
+                  <a
+                    href={loginUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1 text-[11px] text-accent hover:underline"
+                  >
+                    <ExternalLink className="h-3 w-3" />
+                    <span>Open in Browser</span>
+                  </a>
+                )}
               </div>
               <input
                 id="portal-cred-login-url"

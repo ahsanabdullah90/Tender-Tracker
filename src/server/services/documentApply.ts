@@ -1,10 +1,14 @@
 import {
+  getTenderById,
   updateTenderFields,
   setTenderProvenance,
   updateTenderTracks,
   recordDeadlineExtension,
-  appendTenderExtractedText
+  appendTenderExtractedText,
+  getTenderExtractedText,
+  mergeDuplicateTenders
 } from '../db/repositories/tendersRepo.js';
+import { findCanonicalMatch } from './deduplicator.js';
 import { deleteTenders } from '../db/repositories/tenderLifecycleRepo.js';
 import { getAllDomainTracks } from '../db/repositories/tracksRepo.js';
 import { DocumentExtractionResult } from './documentExtractor.js';
@@ -113,8 +117,8 @@ export function applyDocumentResultToTender(
       {
         title: tender.title,
         organization: tender.organization,
-        description: tender.description,
-        referenceNo: tender.reference_no || undefined,
+        description: updates.description ?? tender.description,
+        referenceNo: (updates.reference_no ?? tender.reference_no) || undefined,
         directUrl: tender.direct_url
       },
       result.scopeText,
@@ -128,7 +132,8 @@ export function applyDocumentResultToTender(
   }
 
   const provenance: Parameters<typeof setTenderProvenance>[1] = {};
-  if (deadlineChanged || (!tender.deadline_source && resolved.closingDate)) {
+  const effectiveClosingDate = updates.closing_date ?? tender.closing_date;
+  if (deadlineChanged || (!tender.deadline_source && effectiveClosingDate && resolved.closingDate)) {
     provenance.deadline_source = resolved.source;
     provenance.deadline_confidence = resolved.confidence;
   }
@@ -138,4 +143,61 @@ export function applyDocumentResultToTender(
   }
   setTenderProvenance(tender.id, provenance);
   return 'updated';
+}
+
+/**
+ * Re-checks a ready tender for cross-portal duplicates after document extraction enriches its
+ * reference number, deadline, summary, or cached dossier SHA-256 hashes. Only high-confidence
+ * matches ('reference' or 'document_hash') auto-merge, and never when both tenders are triaged
+ * or bookmarked, or when either side is 'Passed'.
+ */
+export function reconcilePostDocumentDuplicate(
+  tenderId: string
+): { winnerId: string; duplicateId: string; tier: 'reference' | 'document_hash' } | null {
+  const tender = getTenderById(tenderId);
+  if (!tender || tender.ingestion_status !== 'ready' || tender.pipeline_status === 'Passed') {
+    return null;
+  }
+
+  const documentHashes = (Array.isArray(tender.cached_dossiers) ? tender.cached_dossiers : [])
+    .map(d => d?.sha256)
+    .filter((h): h is string => typeof h === 'string' && h.length > 0);
+
+  const match = findCanonicalMatch({
+    referenceNo: tender.reference_no,
+    title: tender.title,
+    organization: tender.organization,
+    closingDate: tender.closing_date,
+    portalId: tender.portal_id,
+    excludeTenderId: tender.id,
+    description: tender.description,
+    extractedText: getTenderExtractedText(tender.id),
+    documentHashes
+  });
+
+  if (!match.isDuplicate || !match.matchedTenderId || match.matchedTenderId === tender.id) {
+    return null;
+  }
+  if (match.tier !== 'reference' && match.tier !== 'document_hash') {
+    return null;
+  }
+
+  const other = getTenderById(match.matchedTenderId);
+  if (!other || other.portal_id === tender.portal_id || other.pipeline_status === 'Passed') {
+    return null;
+  }
+
+  const tenderUntriaged = tender.pipeline_status === 'New Opportunity' && !tender.is_bookmarked;
+  const otherUntriaged = other.pipeline_status === 'New Opportunity' && !other.is_bookmarked;
+  if (!tenderUntriaged && !otherUntriaged) {
+    return null;
+  }
+
+  const winner = tenderUntriaged ? other : tender;
+  const duplicate = tenderUntriaged ? tender : other;
+  if (!mergeDuplicateTenders(winner.id, duplicate.id)) {
+    return null;
+  }
+  console.log(`[DocumentApply] Post-document dedup (${match.tier}) merged ${duplicate.id} into ${winner.id}.`);
+  return { winnerId: winner.id, duplicateId: duplicate.id, tier: match.tier };
 }

@@ -7,7 +7,9 @@ import {
   normalizeReferenceNo,
   findCanonicalMatch
 } from '../../src/server/services/deduplicator.js';
-import { db, initDatabase } from '../../src/server/db/index.js';
+import { extractNormalizedReferencesFromText } from '../../src/server/domain/referenceNo.js';
+import { reconcilePostDocumentDuplicate } from '../../src/server/services/documentApply.js';
+import { db, initDatabase, getTenderById, mergeDuplicateTenders } from '../../src/server/db/index.js';
 import { extractRefFromText } from '../../src/server/scrapers/crawlerEngine.js';
 
 describe('normalizeText', () => {
@@ -250,5 +252,124 @@ describe('Cross-portal undated-vs-dated deduplication (Workstream E)', () => {
       portalId: 'punjab_eproc'
     });
     expect(samePortal.isDuplicate).toBe(false);
+  });
+
+  it('extracts strong agency reference numbers from text and matches across portals via description or SHA-256 hash', () => {
+    const refs = extractNormalizedReferencesFromText(
+      'SCOPE OF SERVICES Tender No. A(01)/PSEB/2026-37 — Outsourcing of Daanish IT Park Islamabad | Closing 15-Jun-2026'
+    );
+    expect(refs).toContain('a01pseb202637');
+
+    db.prepare(`
+      INSERT INTO tenders (
+        id, canonical_id, portal_id, portal_name, reference_no, reference_norm,
+        title, organization, direct_url, closing_date, description, cached_dossiers, ingestion_status
+      )
+      VALUES (
+        'ppra-pseb', 'ppra-pseb', 'epms_ppra', 'Federal PPRA (EPMS)', 'TS9999874424E', 'ts9999874424e',
+        'Outsourcing, Operation, Management, Maintenance and Commercialization of Daanish IT Park Islamabad',
+        'Ministry of IT and Telecom (Pakistan Software Export Board (PSEB))',
+        'https://epms.ppra.gov.pk/tender-details/TS9999874424E',
+        '2026-12-21T10:00:00.000Z',
+        'A(01)/PSEB/2026-37 · Disposal · Request for Proposal (RFP)',
+        '[{"originalUrl":"https://epms.ppra.gov.pk/doc.pdf","sha256":"deadbeef1234567890"}]',
+        'ready'
+      )
+    `).run();
+
+    // Cross-portal match via agency reference discovered in extractedText
+    const refMatch = findCanonicalMatch({
+      referenceNo: null,
+      title: 'IT Park Islamabad Operationalization With International Partner FV',
+      organization: 'Pakistan Software Export Board (TechDestination)',
+      closingDate: '2026-12-21T10:00:00.000Z',
+      portalId: 'pseb',
+      extractedText: 'Tender No. A(01)/PSEB/2026-37 — Outsourcing, Operation, Management, Maintenance and Commercialization of Daanish IT Park Islamabad'
+    });
+    expect(refMatch.isDuplicate).toBe(true);
+    expect(refMatch.matchedTenderId).toBe('ppra-pseb');
+    expect(refMatch.tier).toBe('reference');
+
+    // Cross-portal match via identical document SHA-256 hash
+    const hashMatch = findCanonicalMatch({
+      referenceNo: null,
+      title: 'IT Park Islamabad Operationalization With International Partner FV',
+      organization: 'Pakistan Software Export Board (TechDestination)',
+      closingDate: '2026-12-21T10:00:00.000Z',
+      portalId: 'pseb',
+      documentHashes: ['deadbeef1234567890']
+    });
+    expect(hashMatch.isDuplicate).toBe(true);
+    expect(hashMatch.matchedTenderId).toBe('ppra-pseb');
+    expect(hashMatch.tier).toBe('document_hash');
+
+    // Distinguishable lots (Lot 1 vs Lot 2) must NOT merge even with identical document hash
+    db.prepare(`
+      INSERT INTO tenders (
+        id, canonical_id, portal_id, portal_name, reference_no, title, organization, direct_url, closing_date, cached_dossiers, ingestion_status
+      )
+      VALUES (
+        'lot-1', 'lot-1', 'punjab_eproc', 'Punjab PPRA', NULL,
+        'Supply of IT Equipment Lot 1', 'TEVTA Punjab', 'https://eproc.punjab.gov.pk/lot1',
+        '2026-12-22T10:00:00.000Z', '[{"sha256":"sharedlotpdfhash"}]', 'ready'
+      )
+    `).run();
+
+    const lot2 = findCanonicalMatch({
+      title: 'Supply of IT Equipment Lot 2',
+      organization: 'TEVTA Punjab',
+      closingDate: '2026-12-22T10:00:00.000Z',
+      portalId: 'psdf',
+      documentHashes: ['sharedlotpdfhash']
+    });
+    expect(lot2.isDuplicate).toBe(false);
+  });
+
+  it('reconciles post-document duplicates safely and preserves secondary sources without suppressing winner', () => {
+    db.prepare(`
+      INSERT INTO tenders (
+        id, canonical_id, portal_id, portal_name, reference_no, reference_norm,
+        title, organization, direct_url, closing_date, description, pipeline_status, is_bookmarked, ingestion_status
+      )
+      VALUES
+        ('ppra-win', 'ppra-win', 'epms_ppra', 'Federal PPRA (EPMS)', 'TS9999874424E', 'ts9999874424e',
+         'Outsourcing, Operation, Management, Maintenance and Commercialization of Daanish IT Park Islamabad',
+         'Pakistan Software Export Board (PSEB)', 'https://epms.ppra.gov.pk/t/1', '2026-12-21T10:00:00.000Z',
+         'Ref: A(01)/PSEB/2026-37', 'Reviewing', 0, 'ready'),
+        ('pseb-dup', 'pseb-dup', 'pseb', 'Pakistan Software Export Board (TechDestination)', NULL, NULL,
+         'IT Park Islamabad Operationalization With International Partner FV',
+         'Pakistan Software Export Board (TechDestination)', 'https://techdestination.com/t/1', '2026-12-21T10:00:00.000Z',
+         'Tender No. A(01)/PSEB/2026-37', 'New Opportunity', 0, 'ready')
+    `).run();
+
+    const merged = reconcilePostDocumentDuplicate('pseb-dup');
+    expect(merged).toEqual({ winnerId: 'ppra-win', duplicateId: 'pseb-dup', tier: 'reference' });
+    expect(getTenderById('pseb-dup')).toBeNull();
+
+    const winner = getTenderById('ppra-win')!;
+    expect(winner.secondary_sources.some(s => s.portalName === 'Pakistan Software Export Board (TechDestination)')).toBe(true);
+
+    // Winner's canonical_id must NOT be in deleted_tenders; only the duplicate's own ID is suppressed
+    const supWinner = db.prepare('SELECT id FROM deleted_tenders WHERE canonical_id = ?').get('ppra-win');
+    const supDup = db.prepare('SELECT id, canonical_id FROM deleted_tenders WHERE id = ?').get('pseb-dup') as { id: string; canonical_id: string } | undefined;
+    expect(supWinner).toBeUndefined();
+    expect(supDup).toEqual({ id: 'pseb-dup', canonical_id: 'pseb-dup' });
+
+    // Refuses to auto-merge when both tenders are already triaged/bookmarked
+    db.prepare(`
+      INSERT INTO tenders (
+        id, canonical_id, portal_id, portal_name, reference_no, reference_norm,
+        title, organization, direct_url, closing_date, pipeline_status, is_bookmarked, ingestion_status
+      )
+      VALUES
+        ('triaged-1', 'triaged-1', 'epms_ppra', 'Federal PPRA', 'REF-2026-999', 'ref2026999',
+         'Consulting Services Alpha', 'PSEB', 'https://epms.ppra.gov.pk/t/999', '2026-12-25T10:00:00.000Z', 'Reviewing', 0, 'ready'),
+        ('triaged-2', 'triaged-2', 'pseb', 'PSEB', 'REF-2026-999', 'ref2026999',
+         'Consulting Services Alpha', 'PSEB', 'https://pseb.org.pk/t/999', '2026-12-25T10:00:00.000Z', 'Preparing bid', 0, 'ready')
+    `).run();
+    expect(reconcilePostDocumentDuplicate('triaged-2')).toBeNull();
+    expect(getTenderById('triaged-1')).toBeDefined();
+    expect(getTenderById('triaged-2')).toBeDefined();
+    expect(mergeDuplicateTenders('triaged-1', 'triaged-1')).toBe(false);
   });
 });

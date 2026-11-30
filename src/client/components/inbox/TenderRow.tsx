@@ -44,6 +44,7 @@ export function TenderRow({
             />
           )}
           {Boolean(tender.needs_review) && <Chip tone="danger">Review</Chip>}
+          {tender.pipeline_status === 'Watching' && <Chip tone="warn">Watching</Chip>}
           <DeadlineChip closingDate={tender.closing_date} />
           {tender.match_score > 0 && (
             <span className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink-muted">

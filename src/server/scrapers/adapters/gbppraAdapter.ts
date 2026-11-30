@@ -1,5 +1,5 @@
 import { isImageUrl } from '../../../shared/documentUtils.js';
-import { parseDateString, extractDatesFromText } from '../dateParser.js';
+import { parseDateString, extractDatesFromText } from '../../domain/dateParser.js';
 import {
   RawScrapedItem,
   resolvePortalUrl,

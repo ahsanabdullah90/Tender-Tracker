@@ -1,6 +1,6 @@
 import { isImageUrl, isCorrigendumLabel } from '../../../shared/documentUtils.js';
 import { isAuctionOrDisposalTender } from '../scraperUtils.js';
-import { parseDateString } from '../dateParser.js';
+import { parseDateString } from '../../domain/dateParser.js';
 import {
   RawScrapedItem,
   resolvePortalUrl,
@@ -64,8 +64,8 @@ export const ajkPpraAdapter: PortalAdapter = {
       let mainDocUrl: string | undefined;
       let hasCorrLink = false;
       $(tds[6]).find('a[href]').each((__, aEl) => {
-        const href = $(aEl).attr('href');
-        if (!href) return;
+        const href = ($(aEl).attr('href') || '').trim();
+        if (!href || href.startsWith('#') || /^javascript:/i.test(href)) return;
         const absUrl = resolvePortalUrl(href, portal);
         if (!attachmentUrls.includes(absUrl)) attachmentUrls.push(absUrl);
 

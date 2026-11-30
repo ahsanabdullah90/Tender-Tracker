@@ -121,6 +121,8 @@ export class ScanStateStore {
       newTendersFound: 0,
       corrigendaFound: 0,
       heldForScope: 0,
+      documentsDeferred: 0,
+      visionDeferred: 0,
       pausedReason: null,
       lastScanTimestamp: this.state.lastScanTimestamp,
       ...(this.state.docQueue !== undefined ? { docQueue: this.cloneDocQueue(this.state.docQueue) } : {})
@@ -219,7 +221,7 @@ export class ScanStateStore {
       const counts = getDocumentQueueCounts();
       this.updateDocQueueStatus(
         {
-          isFetching: Boolean(this.state.docQueue?.isFetching || counts.processing > 0),
+          isFetching: Boolean(this.activeDocFetchCounts.size > 0 || counts.processing > 0),
           readyPending: counts.readyPending,
           readyTenders: counts.readyTenders,
           awaitingScopePending: counts.awaitingScopePending,

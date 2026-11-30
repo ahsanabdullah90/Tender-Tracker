@@ -23,9 +23,20 @@ export function isDirectDocumentUrl(url?: string | null): boolean {
   return Boolean(url && (/\.(pdf|docx?|xlsx?|jpe?g|png|webp)(\?|$)/i.test(url) || /[?&]wpdmdl=\d+/i.test(url)));
 }
 
+export function isUndpSharepointDownloadUrl(url?: string | null): boolean {
+  return Boolean(
+    url &&
+      /^https:\/\/undp\.sharepoint\.com\/sites\/Docs-Public\/_layouts\/15\/download\.aspx\?(?=.*SourceUrl=)/i.test(url)
+  );
+}
+
 export function isDownloadableCandidateUrl(url?: string | null): boolean {
   return Boolean(
-    url && (!/\.(html?|aspx?|php|jsp)(\?|$)/i.test(url) || /[?&]wpdmdl=\d+/i.test(url) || /\/pdf\?file=/i.test(url))
+    url &&
+      (!/\.(html?|aspx?|php|jsp)(\?|$)/i.test(url) ||
+        /[?&]wpdmdl=\d+/i.test(url) ||
+        /\/pdf\?file=/i.test(url) ||
+        isUndpSharepointDownloadUrl(url))
   );
 }
 
@@ -38,6 +49,18 @@ export function isGenericDossierLabel(label?: string | null): boolean {
   if (!trimmed) return true;
   if (/_Doc(\s+\d+)?$/i.test(trimmed)) return true;
   return GENERIC_DOSSIER_LABEL_RE.test(trimmed);
+}
+
+export function isSafeHttpUrl(url?: string | null): url is string {
+  if (typeof url !== 'string') return false;
+  const trimmed = url.trim();
+  if (!/^https?:\/\//i.test(trimmed)) return false;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
 }
 
 export function sanitizeOriginUrl(url?: string | null, fallback?: string): string {
@@ -56,7 +79,6 @@ export function sanitizeOriginUrl(url?: string | null, fallback?: string): strin
         return fb.origin;
       }
     } catch {}
-    return fallback.trim();
   }
   return '';
 }

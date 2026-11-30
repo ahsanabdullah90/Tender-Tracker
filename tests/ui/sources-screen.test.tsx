@@ -53,11 +53,10 @@ describe('SourcesScreen component', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders subtabs and switches to Portals tab', async () => {
-    const user = userEvent.setup();
-
-    render(
+  it('renders Portals view when initialTab="portals" and Settings sub-tabs when initialTab="settings"', () => {
+    const { rerender } = render(
       <SourcesScreen
+        initialTab="portals"
         portals={samplePortals}
         tracks={sampleTracks}
         onSaveTrack={vi.fn()}
@@ -71,22 +70,14 @@ describe('SourcesScreen component', () => {
       />
     );
 
-    expect(screen.getByRole('tab', { name: /Portals/ })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Keywords/ })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Data/ })).toBeInTheDocument();
-
-    const portalsTab = screen.getByRole('tab', { name: /Portals/ });
-    await user.click(portalsTab);
-
+    expect(screen.getByRole('heading', { name: 'Portals' })).toBeInTheDocument();
     expect(screen.getByText('Punjab PPRA (eproc.punjab.gov.pk)')).toBeInTheDocument();
     expect(screen.getByText('Tender Services Pakistan')).toBeInTheDocument();
-  });
 
-  it('switches to Keywords tab and shows tracks', async () => {
-    const user = userEvent.setup();
-
-    render(
+    vi.spyOn(global, 'fetch').mockResolvedValue({ ok: true, json: async () => [] } as any);
+    rerender(
       <SourcesScreen
+        initialTab="settings"
         portals={samplePortals}
         tracks={sampleTracks}
         onSaveTrack={vi.fn()}
@@ -100,14 +91,33 @@ describe('SourcesScreen component', () => {
       />
     );
 
-    const tracksTab = screen.getByRole('tab', { name: /Keywords/ });
-    await user.click(tracksTab);
+    expect(screen.getByRole('tab', { name: 'AI & Quotas' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Alerts & Export' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Storage & Logs' })).toBeInTheDocument();
+  });
+
+  it('renders Keywords view when initialTab="keywords" and shows tracks', () => {
+    render(
+      <SourcesScreen
+        initialTab="keywords"
+        portals={samplePortals}
+        tracks={sampleTracks}
+        onSaveTrack={vi.fn()}
+        onDeleteTrack={vi.fn()}
+        onClearInbox={vi.fn()}
+        onEraseAll={vi.fn()}
+        onUpdatePortal={vi.fn()}
+        onLaunchHitl={vi.fn()}
+        onVerifyHitl={vi.fn()}
+        onScanSinglePortal={vi.fn()}
+      />
+    );
 
     expect(screen.getByText('Solar & Clean Energy')).toBeInTheDocument();
     expect(screen.getByText('solar')).toBeInTheDocument();
   });
 
-  it('switches to Data tab and renders Danger zone with accurate B12 wording', async () => {
+  it('switches to Storage & Logs sub-tab in Settings and renders Danger zone with accurate B12 wording', async () => {
     const user = userEvent.setup();
 
     vi.spyOn(global, 'fetch')
@@ -127,6 +137,7 @@ describe('SourcesScreen component', () => {
 
     render(
       <SourcesScreen
+        initialTab="settings"
         portals={samplePortals}
         tracks={sampleTracks}
         onSaveTrack={vi.fn()}
@@ -140,8 +151,7 @@ describe('SourcesScreen component', () => {
       />
     );
 
-    const dataTab = screen.getByRole('tab', { name: /Data/ });
-    await user.click(dataTab);
+    await user.click(screen.getByRole('tab', { name: 'Storage & Logs' }));
 
     // Verify Bug B12 fix: mentions unreviewed opportunities and preserved pipeline/bookmarks
     await waitFor(() => {
@@ -162,6 +172,7 @@ describe('SourcesScreen component', () => {
 
     render(
       <SourcesScreen
+        initialTab="settings"
         portals={samplePortals}
         tracks={sampleTracks}
         onSaveTrack={vi.fn()}
@@ -175,8 +186,7 @@ describe('SourcesScreen component', () => {
       />
     );
 
-    const dataTab = screen.getByRole('tab', { name: /Data/ });
-    await user.click(dataTab);
+    await user.click(screen.getByRole('tab', { name: 'Storage & Logs' }));
 
     const clearInboxBtn = await screen.findByRole('button', { name: 'Clear Inbox' });
     await user.click(clearInboxBtn);
@@ -281,6 +291,7 @@ describe('SourcesScreen component', () => {
 
     render(
       <SourcesScreen
+        initialTab="portals"
         portals={portalsWithOffline}
         tracks={sampleTracks}
         onSaveTrack={vi.fn()}
@@ -293,9 +304,6 @@ describe('SourcesScreen component', () => {
         onScanSinglePortal={handleScanSinglePortal}
       />
     );
-
-    const portalsTab = screen.getByRole('tab', { name: /Portals/ });
-    await user.click(portalsTab);
 
     // Verify now button for Tender Services (needs verification)
     const verifyNowBtn = screen.getByRole('button', { name: 'Verify now' });
@@ -394,6 +402,7 @@ describe('SourcesScreen component', () => {
 
     render(
       <SourcesScreen
+        initialTab="settings"
         portals={samplePortals}
         tracks={sampleTracks}
         onSaveTrack={vi.fn()}
@@ -407,16 +416,12 @@ describe('SourcesScreen component', () => {
       />
     );
 
-    const dataTab = screen.getByRole('tab', { name: /Data/ });
-    const user = userEvent.setup();
-    await user.click(dataTab);
-
     await waitFor(() => {
       expect(consoleSpy).toHaveBeenCalledWith('Failed to load data settings:', expect.any(Error));
     });
   });
 
-  it('handles backups, document pruning, and factory reset in Data tab', async () => {
+  it('handles backups, document pruning, and factory reset in Settings Storage & Logs sub-tab', async () => {
     const user = userEvent.setup();
     const handleEraseAll = vi.fn();
 
@@ -445,6 +450,7 @@ describe('SourcesScreen component', () => {
 
     render(
       <SourcesScreen
+        initialTab="settings"
         portals={samplePortals}
         tracks={sampleTracks}
         onSaveTrack={vi.fn()}
@@ -458,8 +464,7 @@ describe('SourcesScreen component', () => {
       />
     );
 
-    const dataTab = screen.getByRole('tab', { name: /Data/ });
-    await user.click(dataTab);
+    await user.click(screen.getByRole('tab', { name: 'Storage & Logs' }));
 
     // Prune documents
     const pruneBtn = await screen.findByRole('button', { name: /Delete files for passed tenders/ });
@@ -477,13 +482,15 @@ describe('SourcesScreen component', () => {
     const dismissBtn = screen.getByRole('button', { name: 'Dismiss' });
     await user.click(dismissBtn);
 
-    // Export CSV with scope change
+    // Export CSV with scope change under Alerts & Export sub-tab
+    await user.click(screen.getByRole('tab', { name: 'Alerts & Export' }));
     const scopeSelect = screen.getByLabelText(/What to include/i);
     await user.selectOptions(scopeSelect, 'inbox');
     const exportBtn = screen.getByRole('button', { name: /Export/i });
     await user.click(exportBtn);
 
-    // Erase all data confirmation dialog
+    // Erase all data confirmation dialog under Storage & Logs sub-tab
+    await user.click(screen.getByRole('tab', { name: 'Storage & Logs' }));
     const eraseBtn = screen.getByRole('button', { name: 'Erase all data' });
     await user.click(eraseBtn);
 
@@ -519,6 +526,7 @@ describe('SourcesScreen component', () => {
 
     render(
       <SourcesScreen
+        initialTab="settings"
         portals={samplePortals}
         tracks={sampleTracks}
         onSaveTrack={vi.fn()}
@@ -532,8 +540,7 @@ describe('SourcesScreen component', () => {
       />
     );
 
-    const dataTab = screen.getByRole('tab', { name: /Data/ });
-    await user.click(dataTab);
+    await user.click(screen.getByRole('tab', { name: 'Storage & Logs' }));
 
     // 1. Back up now
     const backupBtn = await screen.findByRole('button', { name: /Back up now/i });
@@ -562,6 +569,7 @@ describe('SourcesScreen component', () => {
 
     render(
       <SourcesScreen
+        initialTab="portals"
         portals={samplePortals}
         tracks={sampleTracks}
         onSaveTrack={vi.fn()}
@@ -576,10 +584,6 @@ describe('SourcesScreen component', () => {
         onScanSinglePortal={vi.fn()}
       />
     );
-
-    // Switch to Portals tab
-    const portalsTab = screen.getByRole('tab', { name: /Portals/ });
-    await user.click(portalsTab);
 
     // Click "+ Add portal"
     const addBtn = screen.getByRole('button', { name: /Add portal/i });
@@ -616,6 +620,7 @@ describe('SourcesScreen component', () => {
 
     render(
       <SourcesScreen
+        initialTab="portals"
         portals={samplePortals}
         tracks={sampleTracks}
         onSaveTrack={vi.fn()}
@@ -630,9 +635,6 @@ describe('SourcesScreen component', () => {
         onScanSinglePortal={vi.fn()}
       />
     );
-
-    const portalsTab = screen.getByRole('tab', { name: /Portals/ });
-    await user.click(portalsTab);
 
     // Click delete on first portal
     const deleteBtn = screen.getByRole('button', { name: /Delete Punjab PPRA/i });
@@ -652,8 +654,7 @@ describe('SourcesScreen component', () => {
     });
   });
 
-  it('Plan D: displays structured last_error_code chip on errored portals', async () => {
-    const user = userEvent.setup();
+  it('Plan D: displays structured last_error_code chip on errored portals', () => {
     const portalsWithErrorCode = [
       {
         ...samplePortals[0],
@@ -665,6 +666,7 @@ describe('SourcesScreen component', () => {
 
     render(
       <SourcesScreen
+        initialTab="portals"
         portals={portalsWithErrorCode}
         tracks={sampleTracks}
         onSaveTrack={vi.fn()}
@@ -678,12 +680,11 @@ describe('SourcesScreen component', () => {
       />
     );
 
-    await user.click(screen.getByRole('tab', { name: /Portals/ }));
     expect(screen.getByText('TIMEOUT')).toBeInTheDocument();
     expect(screen.getByText('Timed out after 15s')).toBeInTheDocument();
   });
 
-  it('Plan B: renders and saves Daily Digest & Closing Alerts settings in Data tab', async () => {
+  it('Plan B: renders and saves Daily Digest & Closing Alerts settings in Alerts & Export sub-tab', async () => {
     const user = userEvent.setup();
     const fetchSpy = vi.spyOn(global, 'fetch')
       .mockResolvedValueOnce({ ok: true, json: async () => [] } as any)
@@ -708,6 +709,7 @@ describe('SourcesScreen component', () => {
 
     render(
       <SourcesScreen
+        initialTab="settings"
         portals={samplePortals}
         tracks={sampleTracks}
         onSaveTrack={vi.fn()}
@@ -721,7 +723,7 @@ describe('SourcesScreen component', () => {
       />
     );
 
-    await user.click(screen.getByRole('tab', { name: /Data/ }));
+    await user.click(screen.getByRole('tab', { name: 'Alerts & Export' }));
 
     expect(await screen.findByText(/4 closing within 48h/i)).toBeInTheDocument();
     expect(screen.getByText(/2 unread corrigenda/i)).toBeInTheDocument();
@@ -753,6 +755,7 @@ describe('SourcesScreen component', () => {
 
     render(
       <SourcesScreen
+        initialTab="portals"
         portals={samplePortals}
         tracks={sampleTracks}
         onSaveTrack={vi.fn()}
@@ -768,7 +771,6 @@ describe('SourcesScreen component', () => {
       />
     );
 
-    await user.click(screen.getByRole('tab', { name: /Portals/ }));
     await user.click(screen.getByRole('button', { name: /Add portal/i }));
 
     const dialog = screen.getByRole('dialog', { name: 'Add procurement portal' });
@@ -832,6 +834,7 @@ describe('SourcesScreen component', () => {
 
     render(
       <SourcesScreen
+        initialTab="portals"
         portals={customPortals}
         tracks={sampleTracks}
         onSaveTrack={vi.fn()}
@@ -847,7 +850,6 @@ describe('SourcesScreen component', () => {
       />
     );
 
-    await user.click(screen.getByRole('tab', { name: /Portals/ }));
     await user.click(screen.getByRole('button', { name: 'Edit Custom Irrigation Portal' }));
 
     const editDialog = screen.getByRole('dialog', { name: /Edit Custom Irrigation Portal/ });
@@ -882,6 +884,7 @@ describe('SourcesScreen component', () => {
 
     render(
       <SourcesScreen
+        initialTab="portals"
         portals={samplePortals}
         tracks={sampleTracks}
         onSaveTrack={vi.fn()}
@@ -897,7 +900,6 @@ describe('SourcesScreen component', () => {
       />
     );
 
-    await user.click(screen.getByRole('tab', { name: /Portals/ }));
     await user.click(screen.getByRole('button', { name: /Delete Punjab PPRA/i }));
 
     const dialog = screen.getByRole('dialog', { name: 'Delete this portal?' });
@@ -913,6 +915,80 @@ describe('SourcesScreen component', () => {
     await waitFor(() => {
       expect(handleDeletePortal).toHaveBeenCalledTimes(1);
       expect(handleDeletePortal).toHaveBeenCalledWith('punjab_eproc', { removeUnreviewedTenders: true });
+    });
+  });
+
+  it('renders Settings retention status & triggers cleanup/reconciliation using live flat server payloads', async () => {
+    const user = userEvent.setup();
+    const storagePayload = {
+      total_bytes: 4096,
+      passed_bytes: 1024,
+      passed_tenders: 1,
+      tenders_with_documents: 3,
+      retention: {
+        enabled: true,
+        graceDays: 2,
+        passedRetentionDays: 10,
+        pendingSlimCount: 3,
+        expiredUnreviewedCount: 1,
+        agedOutPassedCount: 4,
+        awaitingScopeCount: 2
+      }
+    };
+
+    vi.spyOn(global, 'fetch')
+      .mockResolvedValueOnce({ ok: true, json: async () => [] } as any)
+      .mockResolvedValueOnce({ ok: true, json: async () => storagePayload } as any)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ slimmedCount: 2, expiredDeletedCount: 1, passedRetiredCount: 3 })
+      } as any)
+      .mockResolvedValueOnce({ ok: true, json: async () => [] } as any)
+      .mockResolvedValueOnce({ ok: true, json: async () => storagePayload } as any)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ orphanFoldersCount: 1, missingFilesRemovedFromTenders: 2, trashCleanedBytes: 2048 })
+      } as any)
+      .mockResolvedValueOnce({ ok: true, json: async () => [] } as any)
+      .mockResolvedValueOnce({ ok: true, json: async () => storagePayload } as any);
+
+    render(
+      <SourcesScreen
+        initialTab="settings"
+        portals={samplePortals}
+        tracks={sampleTracks}
+        onSaveTrack={vi.fn()}
+        onDeleteTrack={vi.fn()}
+        onClearInbox={vi.fn()}
+        onEraseAll={vi.fn()}
+        onUpdatePortal={vi.fn()}
+        onLaunchHitl={vi.fn()}
+        onVerifyHitl={vi.fn()}
+        onScanSinglePortal={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByText('Automated Retention & Cleanup Policy')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Storage & Logs' }));
+
+    expect(screen.getByText('Pending Passed Slim').nextElementSibling).toHaveTextContent('3');
+    expect(screen.getByText('Expired Unreviewed').nextElementSibling).toHaveTextContent('1');
+    expect(screen.getByText('Aged-out Passed').nextElementSibling).toHaveTextContent('4');
+    expect(screen.getByText('Awaiting Scope').nextElementSibling).toHaveTextContent('2');
+    expect(screen.getByRole('checkbox', { name: /Enable background automatic cleanup/i })).toBeChecked();
+
+    await user.click(screen.getByRole('button', { name: /Run retention cleanup now/i }));
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Retention cycle complete: slimmed 2 passed tenders, deleted 1 expired unreviewed tenders, and purged 3 aged-out records\./i)
+      ).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /Reconcile files on disk/i }));
+    await waitFor(() => {
+      expect(
+        screen.getByText(/File reconciliation complete: removed 1 orphan folders, pruned 2 missing DB records, cleaned 2(\.0)? KB of old trash\./i)
+      ).toBeInTheDocument();
     });
   });
 });

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Sparkles, X } from 'lucide-react';
+import { Link2, Sparkles, Upload, X } from 'lucide-react';
 import { Tender } from '../../../shared/types';
 import { Button, Dialog, FIELD_INPUT_CLASS } from '../../ui';
 import { apiMutate } from '../../utils/apiClient';
@@ -12,6 +12,9 @@ interface AddTenderModalProps {
 }
 
 export function AddTenderModal({ open, onClose, onTenderCreated }: AddTenderModalProps) {
+  const [intakeMode, setIntakeMode] = useState<'file' | 'url'>('file');
+  const [pasteUrl, setPasteUrl] = useState('');
+  const [extractingUrl, setExtractingUrl] = useState(false);
   const [creatingManual, setCreatingManual] = useState(false);
   const [extractingManualAi, setExtractingManualAi] = useState(false);
   const [manualError, setManualError] = useState<string | null>(null);
@@ -28,6 +31,8 @@ export function AddTenderModal({ open, onClose, onTenderCreated }: AddTenderModa
   });
 
   const resetForm = () => {
+    setIntakeMode('file');
+    setPasteUrl('');
     setManualFile(null);
     setManualError(null);
     setManualForm({
@@ -66,19 +71,30 @@ export function AddTenderModal({ open, onClose, onTenderCreated }: AddTenderModa
     setExtractingManualAi(true);
     setManualError(null);
     try {
-      const data = await apiMutate<{ extracted?: { title?: string; organization?: string; referenceNo?: string; closingDate?: string; estimatedValue?: string; summaryScope?: string } }>(
+      const data = await apiMutate<{
+        extracted?: {
+          title?: string;
+          organization?: string;
+          referenceNo?: string;
+          closingDateISO?: string;
+          closingDate?: string;
+          estimatedValue?: string;
+          summaryScope?: string;
+        };
+      }>(
         '/api/ai/extract-file',
         'POST',
         { dataBase64: manualFile.dataBase64, mimeType: manualFile.mimeType }
       );
       if (data.extracted) {
         const ext = data.extracted;
+        const aiClosing = ext.closingDateISO || ext.closingDate;
         setManualForm(prev => ({
           ...prev,
           title: ext.title || prev.title,
           organization: ext.organization || prev.organization,
           reference_no: ext.referenceNo || prev.reference_no,
-          closing_date: ext.closingDate && /^\d{4}-\d{2}-\d{2}/.test(ext.closingDate) ? ext.closingDate.slice(0, 10) : prev.closing_date,
+          closing_date: aiClosing && /^\d{4}-\d{2}-\d{2}/.test(aiClosing) ? aiClosing.slice(0, 10) : prev.closing_date,
           estimated_value: ext.estimatedValue || prev.estimated_value,
           description: ext.summaryScope || prev.description,
         }));
@@ -89,6 +105,50 @@ export function AddTenderModal({ open, onClose, onTenderCreated }: AddTenderModa
       setManualError(err?.message && !/^HTTP \d+$/.test(err.message) ? err.message : 'Failed to reach AI extraction service.');
     } finally {
       setExtractingManualAi(false);
+    }
+  };
+
+  const handleExtractFromUrl = async () => {
+    const trimmed = pasteUrl.trim();
+    if (!trimmed) return;
+    setExtractingUrl(true);
+    setManualError(null);
+    try {
+      const data = await apiMutate<{
+        extracted?: {
+          title?: string;
+          organization?: string;
+          referenceNo?: string | null;
+          closingDateISO?: string | null;
+          closingDate?: string | null;
+          estimatedValue?: string | null;
+          summaryScope?: string;
+          directUrl?: string;
+          portalName?: string;
+        };
+      }>('/api/tenders/extract-url', 'POST', { url: trimmed });
+
+      if (data.extracted) {
+        const ext = data.extracted;
+        const aiClosing = ext.closingDateISO || ext.closingDate;
+        setManualForm(prev => ({
+          ...prev,
+          title: ext.title || prev.title,
+          organization: ext.organization || prev.organization,
+          reference_no: ext.referenceNo || prev.reference_no,
+          closing_date: aiClosing && /^\d{4}-\d{2}-\d{2}/.test(aiClosing) ? aiClosing.slice(0, 10) : prev.closing_date,
+          estimated_value: ext.estimatedValue || prev.estimated_value,
+          portal_name: ext.portalName || prev.portal_name,
+          direct_url: ext.directUrl || trimmed,
+          description: ext.summaryScope || prev.description,
+        }));
+      } else {
+        setManualError('Could not extract tender details from that URL.');
+      }
+    } catch (err: any) {
+      setManualError(err?.message && !/^HTTP \d+$/.test(err.message) ? err.message : 'Failed to fetch or extract URL.');
+    } finally {
+      setExtractingUrl(false);
     }
   };
 
@@ -126,6 +186,53 @@ export function AddTenderModal({ open, onClose, onTenderCreated }: AddTenderModa
           </div>
         )}
 
+        <div className="flex gap-1 rounded-lg bg-surface-2 p-1" role="tablist" aria-label="Import source">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={intakeMode === 'file'}
+            onClick={() => setIntakeMode('file')}
+            className={`flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+              intakeMode === 'file' ? 'bg-surface text-ink shadow-xs' : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            <Upload className="h-3.5 w-3.5" />
+            Upload Notice
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={intakeMode === 'url'}
+            onClick={() => setIntakeMode('url')}
+            className={`flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+              intakeMode === 'url' ? 'bg-surface text-ink shadow-xs' : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            <Link2 className="h-3.5 w-3.5" />
+            Paste URL
+          </button>
+        </div>
+
+        {intakeMode === 'url' ? (
+          <div className="flex gap-2 rounded-lg border border-line bg-surface-2 p-3">
+            <input
+              type="url"
+              value={pasteUrl}
+              onChange={e => setPasteUrl(e.target.value)}
+              placeholder="https://example.org/tenders/rfp-notice"
+              aria-label="Opportunity URL"
+              className={FIELD_INPUT_CLASS}
+            />
+            <Button
+              variant="primary"
+              onClick={() => void handleExtractFromUrl()}
+              disabled={extractingUrl || !pasteUrl.trim()}
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              {extractingUrl ? 'Fetching…' : 'Fetch & Extract'}
+            </Button>
+          </div>
+        ) : (
         <div className="rounded-lg border border-dashed border-line p-4 text-center">
           <input
             type="file"
@@ -166,6 +273,7 @@ export function AddTenderModal({ open, onClose, onTenderCreated }: AddTenderModa
             </label>
           )}
         </div>
+        )}
 
         <label className="block">
           <span className="mb-1 block text-xs font-semibold text-ink-muted">Title *</span>

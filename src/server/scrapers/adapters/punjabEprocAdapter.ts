@@ -1,6 +1,6 @@
 import { isImageUrl, isCorrigendumLabel } from '../../../shared/documentUtils.js';
 import { isAuctionOrDisposalTender } from '../scraperUtils.js';
-import { parseDateString } from '../dateParser.js';
+import { parseDateString } from '../../domain/dateParser.js';
 import {
   RawScrapedItem,
   GENERIC_LINK_LABELS,
@@ -92,6 +92,6 @@ export const punjabEprocAdapter: PortalAdapter = {
       });
     });
 
-    return { matched: true, items, sanitize: true, stopOnEmpty: false };
+    return { matched: true, items, sanitize: true, stopOnEmpty: true };
   }
 };

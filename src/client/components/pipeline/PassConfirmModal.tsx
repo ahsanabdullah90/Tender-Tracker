@@ -13,15 +13,24 @@ interface PassConfirmModalProps {
 
 export function PassConfirmModal({ tender, isOpen, onClose, onConfirmPass }: PassConfirmModalProps) {
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    setErrorMsg(null);
+  }, [isOpen, tender.id]);
 
   const dossiers = asList<CachedDossier>(tender.cached_dossiers);
   const hasNotes = Boolean(tender.status_notes && tender.status_notes.trim());
 
   const handleConfirm = async () => {
+    if (isSubmitting) return;
     setIsSubmitting(true);
+    setErrorMsg(null);
     try {
       await onConfirmPass(tender.id);
       onClose();
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Could not pass tender. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -30,7 +39,7 @@ export function PassConfirmModal({ tender, isOpen, onClose, onConfirmPass }: Pas
   return (
     <Dialog
       open={isOpen}
-      onClose={onClose}
+      onClose={() => { if (!isSubmitting) onClose(); }}
       title="Pass Active Bid Pursuit?"
       subtitle={`Currently tracked in ${tender.pipeline_status}`}
       icon={
@@ -61,11 +70,16 @@ export function PassConfirmModal({ tender, isOpen, onClose, onConfirmPass }: Pas
 
         <p>
           This tender has <strong className="font-semibold text-ink">{dossiers.length} cached file(s)</strong>
-          {hasNotes ? ' and operator notes' : ''}.
+          {hasNotes ? ' and operator notes (preserved)' : ''}.
         </p>
         <p className="font-medium text-warn">
-          Passing will archive this tender into the Passed list, slim its record, and permanently delete its cached files and private notes after 2 minutes.
+          Passing will archive this tender into the Passed list, slim its record, and delete its cached files after 2 minutes. Operator notes and metadata are preserved.
         </p>
+        {errorMsg && (
+          <div role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-danger">
+            {errorMsg}
+          </div>
+        )}
       </div>
     </Dialog>
   );

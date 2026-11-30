@@ -11,7 +11,7 @@ Public procurement in Pakistan is fragmented across dozens of independent federa
 ## Core Value Proposition
 
 1. **Autonomous Multi-Portal Discovery**:
-   Continuously monitors 19 public procurement portals across Pakistan, covering all 7 statutory regulatory authorities (Federal PPRA (EPMS), Punjab PPRA, Sindh SPPRA, Balochistan BPPRA, KP KPPRA, Gilgit-Baltistan PPRA, AJK PPRA), federal entities (NDMA, FDE, MOFEPT), technology & skills authorities (PSEB/TechDestination, Ignite, PSDF, PSDA, PEEF), multilateral agencies (UNGM, GIZ), and aggregators (Tender Services Pakistan, PID).
+   Continuously monitors 21 canonical public procurement portals across Pakistan, covering all 7 statutory regulatory authorities (Federal PPRA (EPMS), Punjab PPRA, Sindh SPPRA, Balochistan BPPRA, KP KPPRA, Gilgit-Baltistan PPRA, AJK PPRA), federal entities (NDMA, FDE, MOFEPT), technology & skills authorities (PSEB/TechDestination, Ignite, PSDF, PSDA, PEEF), multilateral agencies (UNGM, GIZ, UNDP Pakistan), and aggregators (BrightSpyre, Tender Services Pakistan, PID).
 
 2. **Self-Healing Scraper & 7 Anti-Corruption Rules**:
    Recovers when a government portal moves its tender page (HTTP 404/410/500) or redirects to a new host/port (e.g., `bppra.gob.pk` $\rightarrow$ `bpptwo.vdc.services:5451/Tenders`), governed by 7 strict Anti-Corruption Rules (`AGENTS.md §2`):
@@ -63,4 +63,4 @@ To maintain focus, security, and low operational overhead, Tender Tracker establ
 4. **No Automated Bid Submission**:
    - Tender Tracker acts as an intelligent scout, analyzer, and proposal preparation tracker. It deliberately **never** submits bids or interacts with legal e-procurement submission forms automatically. Statutory public bidding involves legal bid bonds, earnest money, and strict submission liabilities; the final submission action remains an intentional manual step performed through official statutory channels.
 5. **No External Vector Database Daemons**:
-   - Embeddings (384-D `all-MiniLM-L6-v2`) are stored directly as compact JSON/BLOB arrays inside SQLite, with similarity calculated via vectorized dot-products in Node.js. Running external vector daemons (Pinecone, Chroma, Milvus) is a deliberate non-goal to keep memory footprints below 200 MB and preserve single-file backup integrity.
+   - Embeddings (384-D `all-MiniLM-L6-v2`) are stored directly as compact BLOB arrays inside SQLite, with similarity calculated via vectorized in-memory dot-products in Node.js. The system runs locally with generous memory headroom (up to 2 GB RAM available for high-throughput batching, in-memory vector calculations, multi-page PDF rendering, and document processing), maintaining sub-second desktop responsiveness while deliberately avoiding external vector database daemons (Pinecone, Chroma, Milvus) to preserve single-file SQLite backup integrity and eliminate multi-process dependencies.

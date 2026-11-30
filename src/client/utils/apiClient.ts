@@ -58,7 +58,8 @@ export async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
 export async function apiMutate<T = unknown>(
   url: string,
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
-  body?: unknown
+  body?: unknown,
+  options?: { signal?: AbortSignal }
 ): Promise<T> {
   const init: RequestInit =
     body === undefined
@@ -68,5 +69,8 @@ export async function apiMutate<T = unknown>(
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body)
         };
+  if (options?.signal) {
+    init.signal = options.signal;
+  }
   return apiJson<T>(url, init);
 }

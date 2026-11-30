@@ -21,7 +21,7 @@ Database initialization runs through `initDatabase(database = db)` in `src/serve
   - `getSchemaVersion` / `setSchemaVersion`: Reads and validates SQLite's built-in `PRAGMA user_version` integer.
   - `hasTable` / `hasColumn` / `addColumnIfMissing`: Safe SQLite schema introspection (`sqlite_master` and `PRAGMA table_info`) with strict SQL identifier validation; SQL errors in `addColumnIfMissing` propagate instead of being swallowed so failed migrations roll back cleanly.
   - `runMigrations(database, SCHEMA_MIGRATIONS)`: Validates strictly sequential migration versions (`1..N` with non-empty names and no duplicates) and returns a `MigrationRunResult` (`{ fromVersion, toVersion, applied, skipped }`).
-- **Ordered Transactional Migrations (`SCHEMA_MIGRATIONS`, `LATEST_SCHEMA_VERSION = 7`)**:
+- **Ordered Transactional Migrations (`SCHEMA_MIGRATIONS`, `LATEST_SCHEMA_VERSION = 10`)**:
   Each pending migration executes inside a `database.transaction(...)` alongside `setSchemaVersion(database, version)`. If any DDL/DML step fails, both the schema change and `PRAGMA user_version` roll back atomically:
   1. `v1` (`baseline_core_tables`): Core tables (`tenders`, `corrigendum_logs`, `pipeline_audit_logs`, `domain_tracks`, `portal_health`, `app_settings`, `pending_file_purges`, `deleted_tenders`, `document_ingest_jobs`, `deleted_portals`) and core indexes (`idx_tenders_canonical`, `idx_tenders_status`, `idx_tenders_closing`, `idx_deleted_tenders_canonical`, `idx_ingest_jobs_due`, `idx_ingest_jobs_tender`).
   2. `v2` (`tenders_embeddings_bid_brief_and_portal_error_code`): Adds `result_expected_date`, `embedding`, `semantic_score`, `extracted_text`, `bid_brief` on `tenders`; `embedding` on `domain_tracks`; and `last_error_code` on `portal_health`.
@@ -30,10 +30,13 @@ Database initialization runs through `initDatabase(database = db)` in `src/serve
   5. `v5` (`tenders_fts5_index_and_triggers`): Creates external-content `tenders_fts` virtual table and synchronization triggers (`tenders_fts_ai`, `tenders_fts_ad`, `tenders_fts_au`), running the initial rebuild once under `app_settings` sentinel `migration_tenders_fts_v1_2026_11`.
   6. `v6` (`retire_epads_and_audit_data_cleanup`): Retires the legacy Federal EPADS source in favor of `epms_ppra` (recording the retired ID in `deleted_portals` while preserving historical `tenders` rows, gated by `migration_epms_ppra_2026_11`) and executes one-time data cleanup `runAuditCleanupOnce(database)` (gated by `migration_audit_fixes_2026_11`).
   7. `v7` (`sync_tender_portal_names_and_retire_epads_tenders`): Synchronizes denormalized `tenders.portal_name` labels with current `portal_health.portal_name` values and re-associates remaining legacy Federal EPADS tender rows to `epms_ppra` (`Federal PPRA (EPMS)`).
+  8. `v8` (`add_watching_status_and_gap_report_columns`): Adds `gap_report TEXT DEFAULT NULL` on `tenders` and supports `'Watching'` pipeline status.
+  9. `v9` (`firm_vault_companies_rag_cards_and_bid_teams`): Creates `companies`, `knowledge_base_items`, `knowledge_base_chunks`, `knowledge_cards`, and `tender_bid_teams` (`src/server/db/repositories/firmVaultRepo.ts`).
+  10. `v10` (`proposal_studio_forms_drafts_and_snapshots`): Creates `rfp_forms`, `proposal_drafts`, and `proposal_snapshots` (`src/server/db/repositories/proposalsRepo.ts`).
 - **Safety & Startup Guarantees**:
-  - **Safe Legacy `user_version = 0` Upgrade Path**: Pre-versioned production databases and legacy backups start with `PRAGMA user_version = 0`. Every `v1`–`v7` migration uses `IF NOT EXISTS`, `addColumnIfMissing`, conditional backfills (never overwriting existing `deadline_source` or `doc_fetch_status` values), and `app_settings` sentinel keys to upgrade cleanly to `LATEST_SCHEMA_VERSION` (`7`).
+  - **Safe Legacy `user_version = 0` Upgrade Path**: Pre-versioned production databases and legacy backups start with `PRAGMA user_version = 0`. Every `v1`–`v10` migration uses `IF NOT EXISTS`, `addColumnIfMissing`, conditional backfills (never overwriting existing `deadline_source` or `doc_fetch_status` values), and `app_settings` sentinel keys to upgrade cleanly to `LATEST_SCHEMA_VERSION` (`10`).
   - **Forward-Version Guard**: If `PRAGMA user_version > LATEST_SCHEMA_VERSION`, `runMigrations` refuses to start and throws immediately to prevent older application code from corrupting a newer database schema.
-  - **Steady-State Fast Path**: When `PRAGMA user_version === LATEST_SCHEMA_VERSION`, `runMigrations` skips all DDL and returns `{ fromVersion: 7, toVersion: 7, applied: [], skipped: true }`.
+  - **Steady-State Fast Path**: When `PRAGMA user_version === LATEST_SCHEMA_VERSION`, `runMigrations` skips all DDL and returns `{ fromVersion: 10, toVersion: 10, applied: [], skipped: true }`.
   - **Always-Run Idempotent Catalog & Portal Syncs**: After migrations complete, `initDatabase()` always executes `seedDefaultDomainTracks(database)` (seeds default tracks only when `domain_tracks` is empty) and `seedPortalHealth(database)` (runs `INSERT OR IGNORE` respecting `deleted_portals`, repairs TLS-legacy `offline_broken` flags, enforces clean `base_url` origins, and upgrades known dead portal domains to `PORTAL_DEFINITIONS` defaults).
 
 ---
@@ -224,8 +227,9 @@ The primary entity representing scraped, matched, and tracked procurement opport
 | `embedding` | `BLOB` | `NULL` | Tagged 384-dimensional float32 vector (`model`-tagged `all-MiniLM-L6-v2` or `fast`-tagged fallback). |
 | `semantic_score` | `REAL` | `DEFAULT 0` | Cosine similarity score against the best-matching active domain track. |
 | `has_corrigendum` | `INTEGER`| `DEFAULT 0` | Flag (0 or 1) indicating active amendment notice. |
-| `pipeline_status` | `TEXT` | `DEFAULT 'New Opportunity'` | Status constrained to `TENDER_STATUSES`. |
+| `pipeline_status` | `TEXT` | `DEFAULT 'New Opportunity'` | Status constrained to `TENDER_STATUSES` (`New Opportunity`, `Watching`, `Under Review`, `Preparing Bid`, `Submitted`, `Won`, `Passed`). |
 | `status_notes` | `TEXT` | `DEFAULT ''` | Operator private notes and reminders. |
+| `gap_report` | `TEXT` | `NULL` | Optional JSON report from Compliance Gap Analysis containing area, missing requirements, risk level, and recommendations. |
 | `result_expected_date` | `TEXT` | `NULL` | Target date when bid award results are expected (YYYY-MM-DD). |
 | `passed_at` | `TEXT` | `NULL` | Timestamp when the tender was marked `Passed` (drives 2-minute delayed dossier slimming). |
 | `slimmed_at` | `TEXT` | `NULL` | Timestamp when cached dossier files for a `Passed` tender were purged from disk. |
@@ -309,7 +313,7 @@ Configurable business domain filters.
 ---
 
 ### 5. `portal_health`
-Maintains operational health, credentials, and scan metrics for each of the 19 portals.
+Maintains operational health, credentials, and scan metrics for each of the 21 portals.
 
 | Column | Type | Constraints | Description |
 |---|---|---|---|
@@ -347,6 +351,7 @@ Key-value storage for application configuration managed directly via the UI:
 - `digest_enabled` (`true`/`false`), `digest_webhook_url` (SSRF-validated via `urlSafety.ts`), `digest_within_hours` (default `48`), `digest_last_sent_pkt` (`YYYY-MM-DD`): Daily closing alert digest settings (`OPS-7`, `SEC-5`).
 - `last_full_scan_at`: Timestamp when the last full multi-portal scan completed (`F5`).
 - `last_deep_scan_at`: Timestamp when the last `deep` pagination crawl completed (`scheduler.ts`).
+- `allow_gemini_firm_private` (`true`/`false`, default `false`): Explicit opt-in required before `firm_private` AI prompts (Compliance Gap Analyzer / Proposal Studio) may fall back to Gemini when DeepSeek is unavailable.
 
 | Column | Type | Constraints | Description |
 |---|---|---|---|
@@ -368,3 +373,26 @@ Key-value storage for application configuration managed directly via the UI:
 External-content full-text search index (`content='tenders'`, `content_rowid='rowid'`, `tokenize='unicode61 remove_diacritics 2'`) indexing `title`, `organization`, `reference_no`, `portal_name`, `description`, and `extracted_text` (text extracted from downloaded digital PDFs, DOCX files, and OCR summaries).
 - Maintained automatically on all inserts, deletes, and updates via SQLite triggers (`tenders_fts_ai`, `tenders_fts_ad`, `tenders_fts_au`).
 - Queried safely through `buildFts5PrefixQuery` in `src/server/db/repositories/tendersRepo.ts`, with substring and MiniLM semantic similarity fallbacks so punctuation-heavy queries (`C++`, `2026-27`) never fail.
+
+---
+
+### 9. Firm Vault & Bid Team Tables (`v9`, `src/server/db/repositories/firmVaultRepo.ts`)
+
+- **`companies`**: Multi-company registry for Lead Bidder and JV Partners.
+  - Columns: `id` (`PRIMARY KEY`), `legal_name`, `short_name`, `ntn`, `sales_tax_regs`, `secp_no`, `pec_pseb_regs`, `annual_turnover_pkr`, `authorized_signatory_name`, `authorized_signatory_designation`, `registered_address`, `letterhead_path`, `logo_path`, `created_at`, `updated_at`.
+- **`knowledge_base_items`**: Layer 1 Reference Documents stored under `data/firm-vault/<companyId>/`.
+  - Columns: `id` (`PRIMARY KEY`), `company_id`, `title`, `doc_kind`, `filename`, `local_path`, `mime_type`, `size_bytes`, `extracted_text`, `chunk_count`, `created_at`.
+- **`knowledge_base_chunks`**: Layer 2B 1,500-char overlapping RAG chunks with 384-D `all-MiniLM-L6-v2` embeddings.
+  - Columns: `id` (`PRIMARY KEY`), `item_id`, `company_id`, `chunk_index`, `content`, `embedding`, `embedding_model`, `created_at`.
+- **`knowledge_cards`**: Layer 2A Typed Knowledge Cards (`project_credential`, `personnel_cv`, `statutory_proof`, `methodology_block`, `boilerplate_block`) with operator verification gate (`verified`) and 30-day statutory expiry tracking (`valid_until`).
+  - Columns: `id` (`PRIMARY KEY`), `company_id`, `card_type`, `title`, `source_item_id`, `verified`, `valid_until`, `fields` (JSON), `created_at`, `updated_at`.
+- **`tender_bid_teams`**: Per-tender Lead Bidder and JV Partner assignments.
+  - Columns: `tender_id`, `company_id`, `role` (`'lead'` | `'jv_partner'`), `created_at`.
+
+---
+
+### 10. Proposal Studio Tables (`v10`, `src/server/db/repositories/proposalsRepo.ts`)
+
+- **`rfp_forms`**: Detected prescribed RFP/EOI/PQ forms checklist (`form_code`, `title`, `source_doc`, `page_range`, `target_pack`, `fidelity`, `status`, `raw_excerpt`).
+- **`proposal_drafts`**: Versioned Word/Excel proposal drafts (`pack_type`, `title`, `version`, `status`, `content_markdown`, `outline_json`, `outline_approved`, `docx_path`, `working_docx_path`, `xlsx_path`, `sha256`, `is_stale`, `stale_reason`).
+- **`proposal_snapshots`**: Immutable SHA-256 submitted file snapshots (`tender_id`, `submitted_at`, `files_json`).

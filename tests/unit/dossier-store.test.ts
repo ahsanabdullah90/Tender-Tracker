@@ -17,6 +17,8 @@ import {
   TRASH_DIR
 } from '../../src/server/services/dossierStore.js';
 import { makePdf, FILLER } from '../fixtures/documents/buildFixtures.js';
+import { resolveSafeSubdir } from '../../src/server/domain/fileUtils.js';
+import { ensureDataDirectories } from '../../src/server/domain/paths.js';
 
 describe('dossierStore', () => {
   const testTenderId = 'tender-dossier-store-test-1';
@@ -293,6 +295,29 @@ describe('dossierStore', () => {
       );
       expect(renamedDirect.renamed).toBe(true);
       expect(renamedDirect.dossier.localPath).toContain('_RFP-1.pdf');
+    });
+
+    it('rejects path-traversal segments in resolveSafeSubdir and saveTenderDocument', () => {
+      for (const bad of ['', '.', '..', '../escape', 'a/b', 'a\\b', 'C:relative', 'bad\0id']) {
+        expect(resolveSafeSubdir(DOSSIERS_DIR, bad), `expected null for ${bad}`).toBeNull();
+      }
+      expect(resolveSafeSubdir(DOSSIERS_DIR, 'tender-valid-123')).toBe(path.resolve(DOSSIERS_DIR, 'tender-valid-123'));
+      expect(() =>
+        saveTenderDocument('..', makePdf(['TRAVERSAL TEST', ...FILLER]), {
+          originalUrl: 'https://example.gov.pk/doc.pdf',
+          portalCode: 'PPPRA',
+          title: 'Traversal Check',
+          mimeType: 'application/pdf',
+          docType: 'notice'
+        })
+      ).toThrow(/Invalid tender dossier directory segment/);
+    });
+
+    it('AUD-068: ensureDataDirectories creates isolated data layout idempotently and purgeTenderFiles rejects traversal', () => {
+      ensureDataDirectories();
+      expect(fs.existsSync(DOSSIERS_DIR)).toBe(true);
+      expect(fs.existsSync(TRASH_DIR)).toBe(true);
+      expect(purgeTenderFiles(['../escape'])).toEqual({ purged: [], queued: [] });
     });
   });
 });

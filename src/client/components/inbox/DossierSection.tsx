@@ -115,7 +115,7 @@ export function DossierSection({
       ) : (
         <div className="space-y-3">
           {files.map((file, i) => {
-            const fileUrl = file.localPath.startsWith('/')
+            const fileUrl = file.localPath.startsWith('/') && !file.localPath.startsWith('//')
               ? file.localPath
               : `/api/dossiers/${tenderId}/${encodeURIComponent(file.localPath.replace(/\\/g, '/').split('/').pop() || '')}`;
             const isImage =

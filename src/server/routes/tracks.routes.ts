@@ -1,5 +1,5 @@
 import { Request, Response, Router } from 'express';
-import { getValidatedBody, v, validateBody, type InferSchema } from './routeUtils.js';
+import { getValidatedBody, sendError, v, validateBody, type InferSchema } from './routeUtils.js';
 import {
   getAllDomainTracks,
   saveDomainTrack,
@@ -60,7 +60,10 @@ corrigendaRouter.get('/', (_req, res) => {
 });
 
 const handleAckCorrigendum = (req: Request, res: Response) => {
-  acknowledgeCorrigendum(req.params.id);
+  const ok = acknowledgeCorrigendum(req.params.id);
+  if (!ok) {
+    return sendError(res, 404, 'Corrigendum not found', 'NOT_FOUND');
+  }
   res.json({ success: true });
 };
 corrigendaRouter.post('/:id/acknowledge', handleAckCorrigendum);

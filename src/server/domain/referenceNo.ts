@@ -32,13 +32,15 @@ export function isValidReferenceNo(ref?: string | null): boolean {
 
   // Dates in any spelling are not references ("15-06-2026", "2026-06-15", "06/2026").
   if (/^\d{1,4}[-/.]\d{1,4}(?:[-/.]\d{2,4})?$/.test(trimmed)) return false;
-  const prefix = (lower.match(/^[a-z]+/) || [''])[0];
+  const prefix = (lower.match(/^[a-z]+(?=[\s:/-]|$)/) || [''])[0];
   if (prefix && NON_REFERENCE_PREFIXES.has(prefix)) return false;
   // A bare document-type word with a short serial is not unique across portals.
   if (/^(?:rfp|rfq|nit|eoi|ifb|tender|bid|ref)[-/\s]?\d{1,3}$/.test(lower)) return false;
-  // File names and URL paths ("uploads/2026/05/file", "notice.pdf").
+  // File names and URL paths ("uploads/2026/05/file", "data/procurement/notice", "notice.pdf").
   if (/\.(?:pdf|docx?|xlsx?|jpe?g|png)$/i.test(trimmed)) return false;
-  if ((trimmed.match(/\//g) || []).length >= 2 && /[a-z]{4,}$/i.test(trimmed)) return false;
+  if (/^(?:data|uploads?|wp-content|assets|files|public|documents|images|static|media|download|tenders?)\//i.test(trimmed)) return false;
+  if (/\/(?:uploads?|wp-content|assets|static|media)\//i.test(trimmed)) return false;
+  if ((trimmed.match(/\//g) || []).length >= 2 && /[a-z]{4,}$/.test(trimmed)) return false;
 
   return true;
 }
@@ -48,4 +50,35 @@ export function normalizeReferenceNo(ref?: string | null): string | null {
   if (!isValidReferenceNo(ref)) return null;
   const norm = ref!.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
   return norm.length >= 4 ? norm : null;
+}
+
+/**
+ * True when a normalised reference is specific enough to identify a tender across portals on its
+ * own (at least 8 alphanumeric chars, >= 2 digits, >= 2 letters).
+ */
+export function isStrongNormalizedReference(norm: string): boolean {
+  return norm.length >= 8 && (norm.match(/\d/g) || []).length >= 2 && (norm.match(/\p{L}/gu) || []).length >= 2;
+}
+
+/**
+ * Extracts strong normalised procurement reference numbers from free text (e.g. a PPRA
+ * description or extracted PDF text containing "Tender No. A(01)/PSEB/2026-37").
+ */
+export function extractNormalizedReferencesFromText(text?: string | null): string[] {
+  if (!text) return [];
+  const sanitized = text.replace(/https?:\/\/\S+/gi, ' ');
+  const candidates = new Set<string>();
+  const patterns = [
+    /\b[A-Za-z][A-Za-z0-9()&]{0,12}(?:[-/][A-Za-z0-9()&]{1,16}){1,4}\b/g,
+    /\b[A-Za-z]{2,8}[-/]?\d{5,}\b/g
+  ];
+  for (const pattern of patterns) {
+    for (const match of sanitized.matchAll(pattern)) {
+      const norm = normalizeReferenceNo(match[0]);
+      if (norm && isStrongNormalizedReference(norm)) {
+        candidates.add(norm);
+      }
+    }
+  }
+  return [...candidates];
 }

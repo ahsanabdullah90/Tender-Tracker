@@ -1,8 +1,8 @@
 import {
   getTenderById,
   getPortalById,
+  getPortalAuthCredentials,
   updateTenderFields,
-  getGeminiApiKey,
   mergeTenderAttachmentUrls,
   setTenderProvenance,
   appendTenderExtractedText,
@@ -15,7 +15,7 @@ import {
   isImageUrl
 } from '../../shared/documentUtils.js';
 import { Tender, CachedDossier } from '../../shared/types.js';
-import { PORTAL_DEFINITIONS, PortalDefinition } from './portalList.js';
+import { PORTAL_DEFINITIONS, PortalDefinition } from '../domain/portalList.js';
 import { deriveDossierLabel, isHtmlContent, detectExtensionAndMime } from '../services/dossierManager.js';
 import {
   saveTenderDocument,
@@ -26,9 +26,9 @@ import {
 } from '../services/dossierStore.js';
 import { extractFromDocument, DocumentExtractionResult } from '../services/documentExtractor.js';
 import { applyDocumentResultToTender } from '../services/documentApply.js';
-import { summarizeTenderTextWithAI } from '../services/ocrService.js';
+import { summarizeTenderTextWithAI, hasTextAiEngine } from '../services/ocrService.js';
 import { tryConsumeDailyAiText } from '../services/ingestBudget.js';
-import { normalizeExtractedDate, formatClosingDate } from './dateParser.js';
+import { normalizeExtractedDate, formatClosingDate } from '../domain/dateParser.js';
 import { cleanRowSummary } from './parserHelpers.js';
 import { extractHtmlDetailTargets } from './adapters/guards.js';
 import { runDetailEnrichment } from './adapters/registry.js';
@@ -62,7 +62,7 @@ function resolvePortalDefForTender(tender: Tender): PortalDefinition & { session
       loginUrl: dbPortal.login_url || canonicalDef?.loginUrl,
       accessMode: (dbPortal.access_mode || canonicalDef?.accessMode || 'public') as PortalDefinition['accessMode'],
       verifiedStatus: dbPortal.verified_status || canonicalDef?.verifiedStatus || 'User-configured',
-      sessionCookies: dbPortal.session_cookies || undefined
+      sessionCookies: getPortalAuthCredentials(dbPortal.portal_id)?.cookies || undefined
     };
   }
 
@@ -120,9 +120,18 @@ async function downloadAndAttachCandidateUrl(
       existingDossiers: dossiers,
       source: 'portal_scrape'
     });
-    const added = !dossiers.some(
-      d => d.sha256 === doc.sha256 || d.originalUrl === doc.originalUrl || d.localPath === doc.localPath
-    );
+    const existingShaIdx = dossiers.findIndex(d => d.sha256 === doc.sha256);
+    if (existingShaIdx >= 0) {
+      cachedUrls.add(url);
+      return false;
+    }
+    const existingUrlIdx = url ? dossiers.findIndex(d => d.originalUrl === url) : -1;
+    if (existingUrlIdx >= 0) {
+      dossiers[existingUrlIdx] = doc;
+      cachedUrls.add(url);
+      return true;
+    }
+    const added = !dossiers.some(d => d.localPath === doc.localPath);
     if (added) {
       dossiers.push(doc);
     }
@@ -145,6 +154,218 @@ export function isReadableDocumentMime(mimeType?: string | null): boolean {
   );
 }
 
+/**
+ * Shared detail-source inspection + attachment discovery helper used by both
+ * `fetchDocumentsForTender` and `analyzeTenderById`.
+ */
+async function inspectDetailSourceAndDownload(params: {
+  tender: Tender;
+  portalDef: PortalDefinition & { sessionCookies?: string };
+  portalCode: string;
+  dossiers: CachedDossier[];
+  cachedUrls: Set<string>;
+  forceRefresh: boolean;
+  allowHtmlFallback: boolean;
+  mergeAttachments: boolean;
+  maxDiscoveredToDownload: number;
+  maxDossiers: number;
+  checkCachedUrls: boolean;
+  indexFromDossiersLen: boolean;
+  logMissingDetailWarning?: boolean;
+  warnPrefix: string;
+  throwOnDetailError?: boolean;
+  ports: CrawlerPorts;
+  onDownloaded?: () => void;
+}): Promise<{ detailPageChecked: boolean; detailText: string }> {
+  const {
+    tender,
+    portalDef,
+    portalCode,
+    dossiers,
+    cachedUrls,
+    forceRefresh,
+    allowHtmlFallback,
+    mergeAttachments,
+    maxDiscoveredToDownload,
+    maxDossiers,
+    checkCachedUrls,
+    indexFromDossiersLen,
+    logMissingDetailWarning,
+    warnPrefix,
+    throwOnDetailError,
+    ports,
+    onDownloaded
+  } = params;
+
+  let detailPageChecked = false;
+  let detailText = '';
+
+  const downloadDiscovered = async (urls: string[]) => {
+    for (let idx = 0; idx < urls.slice(0, maxDiscoveredToDownload).length; idx++) {
+      if (dossiers.length >= maxDossiers) break;
+      const added = await downloadAndAttachCandidateUrl(
+        tender,
+        portalCode,
+        urls[idx],
+        indexFromDossiersLen ? dossiers.length + idx : idx,
+        dossiers,
+        cachedUrls,
+        {
+          defaultLabel: indexFromDossiersLen ? 'Bidding Document' : undefined,
+          maxDossiers,
+          checkCachedUrls,
+          warnPrefix,
+          ports
+        }
+      );
+      if (added) onDownloaded?.();
+    }
+  };
+
+  try {
+    const enrichment = await runDetailEnrichment({
+      tender,
+      portal: portalDef,
+      existingDossierCount: dossiers.length,
+      forceRefresh,
+      fetchHtml: (url: string) => ports.fetchHtml(url)
+    });
+
+    if (enrichment?.handled) {
+      if (enrichment.checked !== false) {
+        detailPageChecked = true;
+      }
+      if (enrichment.fieldUpdates && Object.keys(enrichment.fieldUpdates).length > 0) {
+        updateTenderFields(tender.id, enrichment.fieldUpdates);
+      }
+      if (enrichment.extractedText) {
+        appendTenderExtractedText(tender.id, enrichment.extractedText);
+      }
+      if (enrichment.detailText) {
+        detailText = enrichment.detailText;
+      }
+      const discoveredUrls = enrichment.discoveredUrls || [];
+      if (mergeAttachments && discoveredUrls.length > 0) {
+        mergeTenderAttachmentUrls(tender.id, discoveredUrls);
+      }
+      await downloadDiscovered(discoveredUrls);
+    } else if (allowHtmlFallback) {
+      const html = await ports.fetchHtml(tender.direct_url);
+      detailPageChecked = true;
+      const extracted = extractHtmlDetailTargets(html, tender, portalDef);
+      if (extracted.found) {
+        detailText = extracted.detailText;
+        if (mergeAttachments && extracted.discoveredUrls.length > 0) {
+          mergeTenderAttachmentUrls(tender.id, extracted.discoveredUrls);
+        }
+        await downloadDiscovered(extracted.discoveredUrls);
+      } else if (logMissingDetailWarning) {
+        console.warn(
+          `[${warnPrefix}] Tender ${tender.id} has listing URL ${tender.direct_url} and was not found in page rows. Skipping body PDF scraping.`
+        );
+      }
+    }
+  } catch (err: any) {
+    const errVerb = warnPrefix === 'Analyze' ? 'detail page' : 'detail source';
+    console.warn(`[${warnPrefix}] Could not fetch ${errVerb} for ${tender.id}:`, err.message);
+    if (throwOnDetailError && dossiers.length === 0) {
+      throw err;
+    }
+  }
+
+  return { detailPageChecked, detailText };
+}
+
+/**
+ * Shared cached-dossier extraction, doc-type upgrade, and tender-field application loop
+ * used by both `fetchDocumentsForTender` and `analyzeTenderById`.
+ */
+async function extractAndApplyCachedDossiers(params: {
+  tender: Tender;
+  dossiers: CachedDossier[];
+  stopOnFirstResult: boolean;
+  replaceDescription: boolean;
+  catchErrors: boolean;
+  warnPrefix: string;
+}): Promise<{ expired: boolean; appliedAny: boolean }> {
+  const { tender, dossiers, stopOnFirstResult, replaceDescription, catchErrors, warnPrefix } = params;
+  let dossiersRenamed = false;
+  let firstResult: DocumentExtractionResult | null = null;
+  let appliedAny = false;
+
+  const orderedIndices = dossiers
+    .map((_, idx) => idx)
+    .sort((a, b) => {
+      const isCorrA = dossiers[a]?.docType === 'corrigendum' || /corrigend|addend|exten/i.test(dossiers[a]?.label || '');
+      const isCorrB = dossiers[b]?.docType === 'corrigendum' || /corrigend|addend|exten/i.test(dossiers[b]?.label || '');
+      return Number(isCorrB) - Number(isCorrA);
+    });
+
+  for (const i of orderedIndices) {
+    const doc = dossiers[i];
+    if (!isReadableDocumentMime(doc.mimeType)) continue;
+    const buf = readCachedDossier(tender.id, doc);
+    if (!buf) continue;
+
+    try {
+      // Local text first (digital PDFs/DOCX); Gemini Vision only for scans and images.
+      const docResult = await extractFromDocument(buf, doc.mimeType, doc.label || '', {
+        title: tender.title,
+        organization: tender.organization
+      });
+      const upgraded = upgradeDossierDocTypeIfNeeded(tender, doc, docResult.docType as DocType, dossiers);
+      if (upgraded.upgraded) {
+        dossiers.splice(0, dossiers.length, ...upgraded.dossiers);
+        if (stopOnFirstResult) {
+          updateTenderFields(tender.id, { cached_dossiers: dossiers });
+        } else {
+          dossiersRenamed = true;
+        }
+      }
+
+      const hasYield = Boolean(
+        docResult.closingDateISO ||
+        docResult.referenceNo ||
+        docResult.summaryScope ||
+        docResult.bidBrief ||
+        docResult.extractedText
+      );
+      if (!hasYield) continue;
+
+      if (stopOnFirstResult) {
+        firstResult = docResult;
+        break;
+      }
+
+      if (dossiersRenamed) {
+        updateTenderFields(tender.id, { cached_dossiers: dossiers });
+        dossiersRenamed = false;
+      }
+      const applied = applyDocumentResultToTender(getTenderById(tender.id) || tender, docResult);
+      appliedAny = true;
+      if (applied === 'expired') {
+        return { expired: true, appliedAny: true };
+      }
+    } catch (e: any) {
+      if (!catchErrors) throw e;
+      console.warn(`[${warnPrefix}] Extraction failed for document ${doc.label || doc.localPath}:`, e.message);
+    }
+  }
+
+  if (dossiersRenamed) {
+    updateTenderFields(tender.id, { cached_dossiers: dossiers });
+  }
+
+  if (firstResult) {
+    const applied = applyDocumentResultToTender(getTenderById(tender.id) || tender, firstResult, {
+      replaceDescription
+    });
+    return { expired: applied === 'expired', appliedAny: true };
+  }
+
+  return { expired: false, appliedAny };
+}
+
 export interface FetchDocumentsResult {
   tender: Tender | null;
   dossiers: CachedDossier[];
@@ -152,7 +373,16 @@ export interface FetchDocumentsResult {
   expired: boolean;
 }
 
-const inFlightDocFetches = new Map<string, Promise<FetchDocumentsResult>>();
+const inFlightDocFetchesByStore = new WeakMap<ScanStateStore, Map<string, Promise<FetchDocumentsResult>>>();
+
+function getInFlightDocFetches(store: ScanStateStore): Map<string, Promise<FetchDocumentsResult>> {
+  let map = inFlightDocFetchesByStore.get(store);
+  if (!map) {
+    map = new Map<string, Promise<FetchDocumentsResult>>();
+    inFlightDocFetchesByStore.set(store, map);
+  }
+  return map;
+}
 
 /** Returns tender IDs currently undergoing an active on-demand/detail document fetch. */
 export function getInFlightDocFetchTenderIds(): string[] {
@@ -176,15 +406,17 @@ export async function fetchDocumentsForTender(
     ports?: CrawlerPorts;
   } = {}
 ): Promise<FetchDocumentsResult> {
-  if (!options.forceRefresh && !options.throwOnDetailError && !options.scanState && !options.ports) {
-    const existingFlight = inFlightDocFetches.get(tenderId);
+  if (!options.forceRefresh && !options.throwOnDetailError && !options.ports) {
+    const targetStore = options.scanState ?? scanState;
+    const inFlightMap = getInFlightDocFetches(targetStore);
+    const existingFlight = inFlightMap.get(tenderId);
     if (existingFlight) return existingFlight;
     const runPromise = runFetchDocumentsForTender(tenderId, options).finally(() => {
-      if (inFlightDocFetches.get(tenderId) === runPromise) {
-        inFlightDocFetches.delete(tenderId);
+      if (inFlightMap.get(tenderId) === runPromise) {
+        inFlightMap.delete(tenderId);
       }
     });
-    inFlightDocFetches.set(tenderId, runPromise);
+    inFlightMap.set(tenderId, runPromise);
     return runPromise;
   }
   return runFetchDocumentsForTender(tenderId, options);
@@ -256,61 +488,32 @@ async function runFetchDocumentsForTender(
   }
 
   // Step B: Inspect detail source (adapter enrichment or HTML detail page) when needed.
-  let detailPageChecked = false;
   const portalDef = resolvePortalDefForTender(tender);
-
-  try {
-    const enrichment = await runDetailEnrichment({
-      tender,
-      portal: portalDef,
-      existingDossierCount: dossiers.length,
-      forceRefresh: Boolean(options.forceRefresh),
-      fetchHtml: (url: string) => activePorts.fetchHtml(url)
-    });
-
-    if (enrichment?.handled) {
-      if (enrichment.checked !== false) {
-        detailPageChecked = true;
-      }
-      if (enrichment.fieldUpdates && Object.keys(enrichment.fieldUpdates).length > 0) {
-        updateTenderFields(tender.id, enrichment.fieldUpdates);
-      }
-      if (enrichment.extractedText) {
-        appendTenderExtractedText(tender.id, enrichment.extractedText);
-      }
-      const discoveredUrls = enrichment.discoveredUrls || [];
-      if (discoveredUrls.length > 0) {
-        mergeTenderAttachmentUrls(tender.id, discoveredUrls);
-      }
-      for (let idx = 0; idx < discoveredUrls.slice(0, 5).length; idx++) {
-        if (dossiers.length >= 5) break;
-        await downloadAndAttachUrl(discoveredUrls[idx], dossiers.length + idx);
-      }
-    } else if (
+  const { detailPageChecked } = await inspectDetailSourceAndDownload({
+    tender,
+    portalDef,
+    portalCode,
+    dossiers,
+    cachedUrls,
+    forceRefresh: Boolean(options.forceRefresh),
+    allowHtmlFallback: Boolean(
       tender.direct_url &&
       tender.direct_url.startsWith('http') &&
       !isDirectFile &&
       (dossiers.length === 0 || Boolean(options.forceRefresh))
-    ) {
-      const html = await activePorts.fetchHtml(tender.direct_url);
-      detailPageChecked = true;
-      const extracted = extractHtmlDetailTargets(html, tender, portalDef);
-      if (extracted.found) {
-        if (extracted.discoveredUrls.length > 0) {
-          mergeTenderAttachmentUrls(tender.id, extracted.discoveredUrls);
-        }
-        for (let idx = 0; idx < extracted.discoveredUrls.slice(0, 5).length; idx++) {
-          if (dossiers.length >= 5) break;
-          await downloadAndAttachUrl(extracted.discoveredUrls[idx], dossiers.length + idx);
-        }
-      }
+    ),
+    mergeAttachments: true,
+    maxDiscoveredToDownload: 5,
+    maxDossiers: 5,
+    checkCachedUrls: true,
+    indexFromDossiersLen: true,
+    warnPrefix: 'FetchDocs',
+    throwOnDetailError: Boolean(options.throwOnDetailError),
+    ports: activePorts,
+    onDownloaded: () => {
+      newlyFetched++;
     }
-  } catch (err: any) {
-    console.warn(`[FetchDocs] Could not fetch detail source for ${tender.id}:`, err.message);
-    if (options.throwOnDetailError && dossiers.length === 0) {
-      throw err;
-    }
-  }
+  });
 
   // Save the document list first, reconcile queue jobs, then read documents through the shared rules (B3).
   updateTenderFields(tender.id, { cached_dossiers: dossiers });
@@ -329,47 +532,18 @@ async function runFetchDocumentsForTender(
     !tender.description ||
     tender.description === tender.title;
   if (dossiers.length > 0 && needsReading) {
-    let dossiersRenamed = false;
-    for (let i = 0; i < dossiers.length; i++) {
-      const doc = dossiers[i];
-      if (!isReadableDocumentMime(doc.mimeType)) continue;
-      const buf = readCachedDossier(tender.id, doc);
-      if (!buf) continue;
-      try {
-        // Local text first (digital PDFs/DOCX); Gemini Vision only for scans and images.
-        const docResult = await extractFromDocument(buf, doc.mimeType, doc.label || '', {
-          title: tender.title,
-          organization: tender.organization
-        });
-        const upgraded = upgradeDossierDocTypeIfNeeded(tender, doc, docResult.docType as DocType, dossiers);
-        if (upgraded.upgraded) {
-          dossiers.splice(0, dossiers.length, ...upgraded.dossiers);
-          dossiersRenamed = true;
-        }
-        if (
-          docResult.closingDateISO ||
-          docResult.referenceNo ||
-          docResult.summaryScope ||
-          docResult.bidBrief ||
-          docResult.extractedText
-        ) {
-          if (dossiersRenamed) {
-            updateTenderFields(tender.id, { cached_dossiers: dossiers });
-            dossiersRenamed = false;
-          }
-          const applied = applyDocumentResultToTender(getTenderById(tender.id) || tender, docResult);
-          if (applied === 'expired') {
-            // Signal the removal explicitly instead of returning a fake 'Deleted' tender,
-            // which the Inbox kept rendering as a ghost row.
-            return { tender: null, dossiers, newlyFetched, expired: true };
-          }
-        }
-      } catch (e: any) {
-        console.warn(`[FetchDocs] Extraction failed for document ${doc.label || doc.localPath}:`, e.message);
-      }
-    }
-    if (dossiersRenamed) {
-      updateTenderFields(tender.id, { cached_dossiers: dossiers });
+    const readOutcome = await extractAndApplyCachedDossiers({
+      tender,
+      dossiers,
+      stopOnFirstResult: false,
+      replaceDescription: false,
+      catchErrors: true,
+      warnPrefix: 'FetchDocs'
+    });
+    if (readOutcome.expired) {
+      // Signal the removal explicitly instead of returning a fake 'Deleted' tender,
+      // which the Inbox kept rendering as a ghost row.
+      return { tender: null, dossiers, newlyFetched, expired: true };
     }
   }
 
@@ -415,53 +589,25 @@ export async function analyzeTenderById(
       });
     } else {
       const portalDef = resolvePortalDefForTender(tender);
-
-      try {
-        const enrichment = await runDetailEnrichment({
-          tender,
-          portal: portalDef,
-          existingDossierCount: dossiers.length,
-          forceRefresh: Boolean(options.forceRefresh),
-          fetchHtml: (url: string) => activePorts.fetchHtml(url)
-        });
-
-        if (enrichment?.handled) {
-          if (enrichment.fieldUpdates && Object.keys(enrichment.fieldUpdates).length > 0) {
-            updateTenderFields(tender.id, enrichment.fieldUpdates);
-          }
-          if (enrichment.extractedText) {
-            appendTenderExtractedText(tender.id, enrichment.extractedText);
-          }
-          if (enrichment.detailText) {
-            detailText = enrichment.detailText;
-          }
-          const discoveredUrls = enrichment.discoveredUrls || [];
-          for (let idx = 0; idx < discoveredUrls.slice(0, 3).length; idx++) {
-            await downloadAndAttachCandidateUrl(tender, portalCode, discoveredUrls[idx], idx, dossiers, cachedUrls, {
-              maxDossiers: Number.MAX_SAFE_INTEGER,
-              warnPrefix: 'Analyze',
-              ports: activePorts
-            });
-          }
-        } else {
-          const html = await activePorts.fetchHtml(tender.direct_url);
-          const extracted = extractHtmlDetailTargets(html, tender, portalDef);
-          if (extracted.found) {
-            detailText = extracted.detailText;
-            for (let idx = 0; idx < extracted.discoveredUrls.slice(0, 3).length; idx++) {
-              await downloadAndAttachCandidateUrl(tender, portalCode, extracted.discoveredUrls[idx], idx, dossiers, cachedUrls, {
-                maxDossiers: Number.MAX_SAFE_INTEGER,
-                warnPrefix: 'Analyze',
-                ports: activePorts
-              });
-            }
-          } else {
-            console.warn(`[Analyze] Tender ${tender.id} has listing URL ${tender.direct_url} and was not found in page rows. Skipping body PDF scraping.`);
-          }
-        }
-      } catch (err: any) {
-        console.warn(`[Analyze] Could not fetch detail page for ${tender.id}:`, err.message);
-      }
+      const inspected = await inspectDetailSourceAndDownload({
+        tender,
+        portalDef,
+        portalCode,
+        dossiers,
+        cachedUrls,
+        forceRefresh: Boolean(options.forceRefresh),
+        allowHtmlFallback: true,
+        mergeAttachments: false,
+        maxDiscoveredToDownload: 3,
+        maxDossiers: Number.MAX_SAFE_INTEGER,
+        checkCachedUrls: false,
+        indexFromDossiersLen: false,
+        logMissingDetailWarning: true,
+        warnPrefix: 'Analyze',
+        throwOnDetailError: false,
+        ports: activePorts
+      });
+      detailText = inspected.detailText;
     }
   }
 
@@ -469,36 +615,21 @@ export async function analyzeTenderById(
   updateTenderFields(tender.id, { cached_dossiers: dossiers });
 
   // 2. Read the first cached document that yields something, through the shared rules (B3).
-  let docResult: DocumentExtractionResult | null = null;
-  for (let i = 0; i < dossiers.length; i++) {
-    const doc = dossiers[i];
-    if (!isReadableDocumentMime(doc.mimeType)) continue;
-    const buf = readCachedDossier(tender.id, doc);
-    if (!buf) continue;
-    // Local text first (digital PDFs/DOCX); Gemini Vision only for scans and images.
-    const r = await extractFromDocument(buf, doc.mimeType, doc.label || '', {
-      title: tender.title,
-      organization: tender.organization
-    });
-    const upgraded = upgradeDossierDocTypeIfNeeded(tender, doc, r.docType as DocType, dossiers);
-    if (upgraded.upgraded) {
-      dossiers.splice(0, dossiers.length, ...upgraded.dossiers);
-      updateTenderFields(tender.id, { cached_dossiers: dossiers });
-    }
-    if (r.closingDateISO || r.referenceNo || r.summaryScope || r.bidBrief || r.extractedText) {
-      docResult = r;
-      break;
-    }
-  }
-  if (docResult) {
-    // An explicit Analyze may replace the description with the document summary.
-    const applied = applyDocumentResultToTender(getTenderById(tender.id) || tender, docResult, { replaceDescription: true });
-    return applied === 'expired' ? null : getTenderById(tender.id);
+  const readOutcome = await extractAndApplyCachedDossiers({
+    tender,
+    dossiers,
+    stopOnFirstResult: true,
+    replaceDescription: true,
+    catchErrors: false,
+    warnPrefix: 'Analyze'
+  });
+  if (readOutcome.appliedAny) {
+    return readOutcome.expired ? null : getTenderById(tender.id);
   }
 
-  // 3. Fallback: summarize detail page text (or existing title/description) with Gemini AI. A
+  // 3. Fallback: summarize detail page text (or existing title/description) with Text AI (DeepSeek / Gemini). A
   // date read from page text may fill in or extend a deadline but never expire a tender.
-  if (getGeminiApiKey() && tryConsumeDailyAiText()) {
+  if (hasTextAiEngine() && tryConsumeDailyAiText()) {
     const textToAnalyze = detailText || tender.description || tender.title;
     const summary = await summarizeTenderTextWithAI({
       title: tender.title,

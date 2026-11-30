@@ -9,6 +9,7 @@ import {
   enqueueDocumentJobs,
   getJobsForTender,
   getDocumentQueueCounts,
+  getFailedSppraTendersNeedingPublishedDocDiscovery,
   reconcileStaleTenderDocFetchStatuses,
   DETAIL_DISCOVER_LABEL,
   IngestJob
@@ -18,11 +19,17 @@ import {
   updateTenderFields,
   setTenderTracksAndRelease,
   setTenderProvenance,
+  mergeTenderAttachmentUrls,
   hasTenderExtractedText
 } from '../db/repositories/tendersRepo.js';
 import { deleteTenders } from '../db/repositories/tenderLifecycleRepo.js';
 import { getAllDomainTracks } from '../db/repositories/tracksRepo.js';
 import { deriveDossierLabel } from '../services/dossierManager.js';
+import {
+  extractSppraPublishedDocId,
+  fetchSppraPublishedDocuments,
+  isSppraDownloadUrl
+} from '../services/sppraClient.js';
 import { readCachedDossier, upgradeDossierDocTypeIfNeeded } from '../services/dossierStore.js';
 import { extractFromDocument, DocumentExtractionResult } from '../services/documentExtractor.js';
 import { isDownloadableCandidateUrl } from '../../shared/documentUtils.js';
@@ -35,7 +42,7 @@ import {
   type ScanStateStore
 } from '../scrapers/crawlerEngine.js';
 import { applyDocumentScopeToTracks, matchTracks } from '../domain/trackMatcher.js';
-import { applyDocumentResultToTender } from '../services/documentApply.js';
+import { applyDocumentResultToTender, reconcilePostDocumentDuplicate } from '../services/documentApply.js';
 import { Tender } from '../../shared/types.js';
 import {
   defaultNetworkMonitor,
@@ -81,106 +88,212 @@ function resolveCrawlerPorts(overrides?: Partial<CrawlerPorts>): CrawlerPorts {
   };
 }
 
-let running = false;
-let draining = false;
-let lastBatchVisibleChange = false;
+export class IngestWorker {
+  private running = false;
+  private draining = false;
+  private lastBatchVisibleChange = false;
+
+  async processDocumentQueue(
+    limit: number = 5,
+    concurrency: number = DEFAULT_DOC_WORKER_CONCURRENCY,
+    ctx?: IngestWorkerContext
+  ): Promise<WorkerReport> {
+    const activeScanState = ctx?.scanState ?? scanState;
+    const activeNetworkMonitor = ctx?.networkMonitor ?? defaultNetworkMonitor;
+    const activeCrawlerPorts = resolveCrawlerPorts(ctx?.crawlerPorts);
+
+    const report: WorkerReport = { claimed: 0, completed: 0, failed: 0, deferred: 0, expired: 0 };
+    if (this.running) return { ...report, skipped: 'already_running' };
+    // Never fetch portals in parallel with a scan.
+    if (activeScanState.isScanning()) return { ...report, skipped: 'scan_running' };
+
+    this.running = true;
+    this.lastBatchVisibleChange = false;
+    let batchVisibleChange = false;
+    try {
+      // Hold heavy background PDF downloads until network connectivity is healthy (online).
+      const network = await activeNetworkMonitor.checkHealth();
+      if (!activeNetworkMonitor.canRunHeavyTask(network)) {
+        return { ...report, skipped: 'network_unhealthy' };
+      }
+
+      releaseExpiredLeases();
+      const jobs = claimDueJobs(limit, 10);
+      report.claimed = jobs.length;
+
+      if (jobs.length > 0) {
+        try {
+          const liveCounts = getDocumentQueueCounts();
+          const prevDocQueue = activeScanState.getDocQueue();
+          activeScanState.updateDocQueueStatus({
+            isFetching: true,
+            ...liveCounts,
+            completedInRun: prevDocQueue?.completedInRun ?? 0,
+            lastUpdatedAt: prevDocQueue?.lastUpdatedAt ?? null
+          });
+        } catch {}
+      }
+
+      // Group jobs by tender_id (preserving claim order across tenders and strict priority order within a tender)
+      const bucketsMap = new Map<string, IngestJob[]>();
+      for (const job of jobs) {
+        const bucket = bucketsMap.get(job.tender_id);
+        if (bucket) bucket.push(job);
+        else bucketsMap.set(job.tender_id, [job]);
+      }
+      const tenderBuckets = Array.from(bucketsMap.values());
+      const poolSize = Math.max(1, Math.min(concurrency, tenderBuckets.length));
+      let nextIdx = 0;
+
+      await Promise.all(
+        Array.from({ length: poolSize }, async () => {
+          while (true) {
+            const idx = nextIdx++;
+            if (idx >= tenderBuckets.length) break;
+            for (const job of tenderBuckets[idx]) {
+              const { outcome, visibleChange } = await processJob(job, {
+                activeScanState,
+                activeNetworkMonitor,
+                activeCrawlerPorts
+              });
+              report[outcome]++;
+              if (visibleChange) batchVisibleChange = true;
+            }
+          }
+        })
+      );
+      this.lastBatchVisibleChange = batchVisibleChange;
+
+      if (!this.draining && jobs.length > 0) {
+        try {
+          const afterCounts = getDocumentQueueCounts();
+          const prevDocQueue = activeScanState.getDocQueue();
+          const prevCompleted = prevDocQueue?.completedInRun ?? 0;
+          activeScanState.updateDocQueueStatus(
+            {
+              isFetching: afterCounts.processing > 0,
+              ...afterCounts,
+              completedInRun: prevCompleted + report.completed,
+              lastUpdatedAt: batchVisibleChange ? new Date().toISOString() : (prevDocQueue?.lastUpdatedAt ?? null)
+            },
+            batchVisibleChange ? { documentsUpdated: true } : undefined
+          );
+        } catch {}
+      }
+    } finally {
+      this.running = false;
+    }
+    return report;
+  }
+
+  /**
+   * Drains due Inbox ('ready') document jobs continuously in fast bounded-concurrency batches
+   * while leaving unmatched 'awaiting_scope' jobs to trickle gently one batch per tick.
+   */
+  async drainDocumentQueue(
+    options?: {
+      maxBatches?: number;
+      batchSize?: number;
+      concurrency?: number;
+    },
+    ctx?: IngestWorkerContext
+  ): Promise<WorkerReport> {
+    const activeScanState = ctx?.scanState ?? scanState;
+    const activeNetworkMonitor = ctx?.networkMonitor ?? defaultNetworkMonitor;
+    const activeCrawlerPorts = resolveCrawlerPorts(ctx?.crawlerPorts);
+
+    const totalReport: WorkerReport = { claimed: 0, completed: 0, failed: 0, deferred: 0, expired: 0 };
+    if (this.draining) return { ...totalReport, skipped: 'already_running' };
+    if (activeScanState.isScanning()) return { ...totalReport, skipped: 'scan_running' };
+
+    const maxBatches = options?.maxBatches ?? 25;
+    const batchSize = options?.batchSize ?? DEFAULT_DOC_BATCH_SIZE;
+    const concurrency = options?.concurrency ?? DEFAULT_DOC_WORKER_CONCURRENCY;
+
+    this.draining = true;
+    let enteredLoop = false;
+    let lastUpdatedAt: string | null = activeScanState.getDocQueue()?.lastUpdatedAt ?? null;
+    try {
+      const initialNet = await activeNetworkMonitor.checkHealth();
+      if (!activeNetworkMonitor.canRunHeavyTask(initialNet)) {
+        return { ...totalReport, skipped: 'network_unhealthy' };
+      }
+
+      enteredLoop = true;
+      for (let batchIdx = 0; batchIdx < maxBatches; batchIdx++) {
+        if (activeScanState.isScanning()) break;
+        const net = await activeNetworkMonitor.checkHealth();
+        if (!activeNetworkMonitor.canRunHeavyTask(net)) break;
+
+        const countsBefore = getDocumentQueueCounts();
+        if (countsBefore.totalPending === 0) break;
+
+        activeScanState.updateDocQueueStatus({
+          isFetching: true,
+          ...countsBefore,
+          completedInRun: totalReport.completed,
+          lastUpdatedAt
+        });
+
+        const batch = await this.processDocumentQueue(batchSize, concurrency, ctx);
+        totalReport.claimed += batch.claimed;
+        totalReport.completed += batch.completed;
+        totalReport.failed += batch.failed;
+        totalReport.deferred += batch.deferred;
+        totalReport.expired += batch.expired;
+
+        if (batch.skipped || batch.claimed === 0) break;
+
+        const countsAfter = getDocumentQueueCounts();
+        const hadVisibleUpdate = this.lastBatchVisibleChange;
+        if (hadVisibleUpdate) {
+          lastUpdatedAt = new Date().toISOString();
+        }
+        activeScanState.updateDocQueueStatus(
+          {
+            isFetching: countsAfter.readyPending > 0,
+            ...countsAfter,
+            completedInRun: totalReport.completed,
+            lastUpdatedAt
+          },
+          hadVisibleUpdate ? { documentsUpdated: true } : undefined
+        );
+
+        if (countsAfter.readyPending === 0) break;
+        if (!process.env.VITEST) {
+          await activeCrawlerPorts.sleep(200);
+        }
+      }
+    } finally {
+      this.draining = false;
+      if (enteredLoop) {
+        try {
+          reconcileStaleTenderDocFetchStatuses();
+          const finalCounts = getDocumentQueueCounts();
+          activeScanState.updateDocQueueStatus({
+            isFetching: false,
+            ...finalCounts,
+            completedInRun: totalReport.completed,
+            lastUpdatedAt
+          });
+        } catch {}
+      }
+    }
+
+    return totalReport;
+  }
+}
+
+export const defaultIngestWorker = new IngestWorker();
 
 export async function processDocumentQueue(
   limit: number = 5,
   concurrency: number = DEFAULT_DOC_WORKER_CONCURRENCY,
   ctx?: IngestWorkerContext
 ): Promise<WorkerReport> {
-  const activeScanState = ctx?.scanState ?? scanState;
-  const activeNetworkMonitor = ctx?.networkMonitor ?? defaultNetworkMonitor;
-  const activeCrawlerPorts = resolveCrawlerPorts(ctx?.crawlerPorts);
-
-  const report: WorkerReport = { claimed: 0, completed: 0, failed: 0, deferred: 0, expired: 0 };
-  if (running) return { ...report, skipped: 'already_running' };
-  // Never fetch portals in parallel with a scan.
-  if (activeScanState.isScanning()) return { ...report, skipped: 'scan_running' };
-  // Hold heavy background PDF downloads until network connectivity is healthy (online).
-  const network = await activeNetworkMonitor.checkHealth();
-  if (!activeNetworkMonitor.canRunHeavyTask(network)) {
-    return { ...report, skipped: 'network_unhealthy' };
-  }
-
-  running = true;
-  lastBatchVisibleChange = false;
-  let batchVisibleChange = false;
-  try {
-    releaseExpiredLeases();
-    const jobs = claimDueJobs(limit, 10);
-    report.claimed = jobs.length;
-
-    if (jobs.length > 0) {
-      try {
-        const liveCounts = getDocumentQueueCounts();
-        const prevDocQueue = activeScanState.getDocQueue();
-        activeScanState.updateDocQueueStatus({
-          isFetching: true,
-          ...liveCounts,
-          completedInRun: prevDocQueue?.completedInRun ?? 0,
-          lastUpdatedAt: prevDocQueue?.lastUpdatedAt ?? null
-        });
-      } catch {}
-    }
-
-    // Group jobs by tender_id (preserving claim order across tenders and strict priority order within a tender)
-    const bucketsMap = new Map<string, IngestJob[]>();
-    for (const job of jobs) {
-      const bucket = bucketsMap.get(job.tender_id);
-      if (bucket) bucket.push(job);
-      else bucketsMap.set(job.tender_id, [job]);
-    }
-    const tenderBuckets = Array.from(bucketsMap.values());
-    const poolSize = Math.max(1, Math.min(concurrency, tenderBuckets.length));
-    let nextIdx = 0;
-
-    await Promise.all(
-      Array.from({ length: poolSize }, async () => {
-        while (true) {
-          const idx = nextIdx++;
-          if (idx >= tenderBuckets.length) break;
-          for (const job of tenderBuckets[idx]) {
-            const { outcome, visibleChange } = await processJob(job, {
-              activeScanState,
-              activeNetworkMonitor,
-              activeCrawlerPorts
-            });
-            report[outcome]++;
-            if (visibleChange) batchVisibleChange = true;
-          }
-        }
-      })
-    );
-    lastBatchVisibleChange = batchVisibleChange;
-
-    if (!draining && jobs.length > 0) {
-      try {
-        const afterCounts = getDocumentQueueCounts();
-        const prevDocQueue = activeScanState.getDocQueue();
-        const prevCompleted = prevDocQueue?.completedInRun ?? 0;
-        activeScanState.updateDocQueueStatus(
-          {
-            isFetching: afterCounts.processing > 0,
-            ...afterCounts,
-            completedInRun: prevCompleted + report.completed,
-            lastUpdatedAt: batchVisibleChange ? new Date().toISOString() : (prevDocQueue?.lastUpdatedAt ?? null)
-          },
-          batchVisibleChange ? { documentsUpdated: true } : undefined
-        );
-      } catch {}
-    }
-  } finally {
-    running = false;
-  }
-  return report;
+  return defaultIngestWorker.processDocumentQueue(limit, concurrency, ctx);
 }
 
-/**
- * Drains due Inbox ('ready') document jobs continuously in fast bounded-concurrency batches
- * while leaving unmatched 'awaiting_scope' jobs to trickle gently one batch per tick.
- */
 export async function drainDocumentQueue(
   options?: {
     maxBatches?: number;
@@ -189,84 +302,7 @@ export async function drainDocumentQueue(
   },
   ctx?: IngestWorkerContext
 ): Promise<WorkerReport> {
-  const activeScanState = ctx?.scanState ?? scanState;
-  const activeNetworkMonitor = ctx?.networkMonitor ?? defaultNetworkMonitor;
-  const activeCrawlerPorts = resolveCrawlerPorts(ctx?.crawlerPorts);
-
-  const totalReport: WorkerReport = { claimed: 0, completed: 0, failed: 0, deferred: 0, expired: 0 };
-  if (draining) return { ...totalReport, skipped: 'already_running' };
-  if (activeScanState.isScanning()) return { ...totalReport, skipped: 'scan_running' };
-  const initialNet = await activeNetworkMonitor.checkHealth();
-  if (!activeNetworkMonitor.canRunHeavyTask(initialNet)) {
-    return { ...totalReport, skipped: 'network_unhealthy' };
-  }
-
-  const maxBatches = options?.maxBatches ?? 25;
-  const batchSize = options?.batchSize ?? DEFAULT_DOC_BATCH_SIZE;
-  const concurrency = options?.concurrency ?? DEFAULT_DOC_WORKER_CONCURRENCY;
-
-  draining = true;
-  let lastUpdatedAt: string | null = activeScanState.getDocQueue()?.lastUpdatedAt ?? null;
-  try {
-    for (let batchIdx = 0; batchIdx < maxBatches; batchIdx++) {
-      if (activeScanState.isScanning()) break;
-      const net = await activeNetworkMonitor.checkHealth();
-      if (!activeNetworkMonitor.canRunHeavyTask(net)) break;
-
-      const countsBefore = getDocumentQueueCounts();
-      if (countsBefore.totalPending === 0) break;
-
-      activeScanState.updateDocQueueStatus({
-        isFetching: true,
-        ...countsBefore,
-        completedInRun: totalReport.completed,
-        lastUpdatedAt
-      });
-
-      const batch = await processDocumentQueue(batchSize, concurrency, ctx);
-      totalReport.claimed += batch.claimed;
-      totalReport.completed += batch.completed;
-      totalReport.failed += batch.failed;
-      totalReport.deferred += batch.deferred;
-      totalReport.expired += batch.expired;
-
-      if (batch.skipped || batch.claimed === 0) break;
-
-      const countsAfter = getDocumentQueueCounts();
-      const hadVisibleUpdate = lastBatchVisibleChange;
-      if (hadVisibleUpdate) {
-        lastUpdatedAt = new Date().toISOString();
-      }
-      activeScanState.updateDocQueueStatus(
-        {
-          isFetching: countsAfter.readyPending > 0,
-          ...countsAfter,
-          completedInRun: totalReport.completed,
-          lastUpdatedAt
-        },
-        hadVisibleUpdate ? { documentsUpdated: true } : undefined
-      );
-
-      if (countsAfter.readyPending === 0) break;
-      if (!process.env.VITEST) {
-        await activeCrawlerPorts.sleep(200);
-      }
-    }
-  } finally {
-    draining = false;
-    try {
-      reconcileStaleTenderDocFetchStatuses();
-      const finalCounts = getDocumentQueueCounts();
-      activeScanState.updateDocQueueStatus({
-        isFetching: false,
-        ...finalCounts,
-        completedInRun: totalReport.completed,
-        lastUpdatedAt
-      });
-    } catch {}
-  }
-
-  return totalReport;
+  return defaultIngestWorker.drainDocumentQueue(options, ctx);
 }
 
 type JobOutcome = 'completed' | 'failed' | 'deferred' | 'expired';
@@ -352,10 +388,16 @@ async function processJob(
           refreshTenderDocFetchStatus(tender.id);
           return { outcome: 'deferred', visibleChange: false };
         }
-        const status = failJob(job.id, (downloadErr as Error | null)?.message || 'Download failed');
+        const status = failJob(job.id, (downloadErr as Error | null)?.message || 'Download failed', {
+          permanent: Boolean((downloadErr as any)?.permanent)
+        });
         refreshTenderDocFetchStatus(tender.id);
         if (status === 'failed') {
-          finalizeAwaitingScopeAfterJobFailure(tender.id);
+          if (tender.ingestion_status === 'awaiting_scope') {
+            await finalizeAwaitingScopeAfterJobFailure(tender.id);
+          } else if (tender.portal_id === 'sppra' && isSppraDownloadUrl(job.url)) {
+            await discoverSppraPublishedDocsForTender(tender.id);
+          }
         }
         return { outcome: 'failed', visibleChange: wasReady && status === 'failed' };
       }
@@ -378,9 +420,12 @@ async function processJob(
 
     const buf = (doc.sizeBytes || 0) <= maxFileBytes() ? (cachedBuf ?? readCachedDossier(current.id, doc)) : null;
     if (!buf) {
-      completeJob(job.id);
+      failJob(job.id, 'Document exceeds max file size limit for text reading', { permanent: true });
       refreshTenderDocFetchStatus(current.id);
-      return { outcome: 'completed', visibleChange: current.ingestion_status === 'ready' };
+      if (current.ingestion_status === 'awaiting_scope') {
+        await finalizeAwaitingScopeAfterJobFailure(current.id);
+      }
+      return { outcome: 'failed', visibleChange: false };
     }
 
     let visionDenied = false;
@@ -432,6 +477,11 @@ async function processJob(
 
     completeJob(job.id);
     refreshTenderDocFetchStatus(current.id);
+    const merged = reconcilePostDocumentDuplicate(current.id);
+    if (merged) {
+      refreshTenderDocFetchStatus(merged.winnerId);
+      becameVisible = true;
+    }
     return { outcome: 'completed', visibleChange: becameVisible };
   } catch (err: any) {
     if (isTransientNetworkError(err) || !activeNetworkMonitor.canRunHeavyTask()) {
@@ -441,11 +491,18 @@ async function processJob(
       }
       return { outcome: 'deferred', visibleChange: false };
     }
-    const status = failJob(job.id, err?.message || String(err));
-    if (getTenderById(job.tender_id)) {
+    const status = failJob(job.id, err?.message || String(err), {
+      permanent: Boolean(err?.permanent)
+    });
+    const currentTender = getTenderById(job.tender_id);
+    if (currentTender) {
       refreshTenderDocFetchStatus(job.tender_id);
       if (status === 'failed') {
-        finalizeAwaitingScopeAfterJobFailure(job.tender_id);
+        if (currentTender.ingestion_status === 'awaiting_scope') {
+          await finalizeAwaitingScopeAfterJobFailure(job.tender_id);
+        } else if (currentTender.portal_id === 'sppra' && isSppraDownloadUrl(job.url)) {
+          await discoverSppraPublishedDocsForTender(job.tender_id);
+        }
       }
     }
     return { outcome: 'failed', visibleChange: wasReady && status === 'failed' };
@@ -453,12 +510,63 @@ async function processJob(
 }
 
 /**
- * When a document job for an 'awaiting_scope' tender permanently fails and no active jobs
- * remain, either enqueue any unqueued downloadable attachments or (if at least one document was
- * already read with no track match) delete and suppress the tender as 'no-track-match'.
- * If no document has ever succeeded (summary.done === 0), keep the tender per DOC-9.
+ * Queries SPPRA's `getallpublisheddocumentdetailbypdid` API when the initial listing
+ * `documentId` fails, queueing any newly discovered `dmS_FileID` attachments.
  */
-function finalizeAwaitingScopeAfterJobFailure(tenderId: string): void {
+async function discoverSppraPublishedDocsForTender(tenderId: string): Promise<number> {
+  const current = getTenderById(tenderId);
+  if (!current || current.portal_id !== 'sppra' || current.pipeline_status === 'Passed') return 0;
+
+  const pdid = extractSppraPublishedDocId(current.direct_url);
+  if (!pdid) return 0;
+
+  let publishedUrls: string[];
+  try {
+    publishedUrls = await fetchSppraPublishedDocuments(pdid);
+  } catch {
+    return 0;
+  }
+
+  const existingUrls = new Set(getJobsForTender(tenderId).map(j => j.url));
+  const newUrls = publishedUrls.filter(u => u && isDownloadableCandidateUrl(u) && !existingUrls.has(u));
+  if (newUrls.length === 0) return 0;
+
+  mergeTenderAttachmentUrls(tenderId, newUrls);
+  const added = enqueueDocumentJobs(
+    tenderId,
+    newUrls.slice(0, UPFRONT_MAX_DOCS).map(url => ({
+      url,
+      label: deriveDossierLabel(url)
+    }))
+  );
+  if (added > 0) {
+    refreshTenderDocFetchStatus(tenderId);
+  }
+  return added;
+}
+
+/**
+ * Backfills published-document jobs for SPPRA tenders whose initial listing attachment job
+ * permanently failed before the `pdid` fallback was added.
+ */
+export async function recoverFailedSppraDocumentJobs(limit: number = 50): Promise<number> {
+  const candidates = getFailedSppraTendersNeedingPublishedDocDiscovery(limit);
+  let recovered = 0;
+  for (const row of candidates) {
+    const added = await discoverSppraPublishedDocsForTender(row.id);
+    if (added > 0) recovered++;
+  }
+  return recovered;
+}
+
+/**
+ * When a document job for an 'awaiting_scope' tender permanently fails and no active jobs
+ * remain, either enqueue any unqueued downloadable attachments (including SPPRA `pdid` published
+ * documents) or (if at least one document was already read with no track match) delete and
+ * suppress the tender as 'no-track-match'. If no document has ever succeeded (summary.done === 0),
+ * keep the tender per DOC-9.
+ */
+async function finalizeAwaitingScopeAfterJobFailure(tenderId: string): Promise<void> {
   const current = getTenderById(tenderId);
   if (!current || current.ingestion_status !== 'awaiting_scope') return;
 
@@ -481,6 +589,11 @@ function finalizeAwaitingScopeAfterJobFailure(tenderId: string): void {
       refreshTenderDocFetchStatus(tenderId);
       return;
     }
+  }
+
+  if (current.portal_id === 'sppra') {
+    const spAdded = await discoverSppraPublishedDocsForTender(tenderId);
+    if (spAdded > 0) return;
   }
 
   if (summary.done > 0) {

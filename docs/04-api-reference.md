@@ -1,10 +1,12 @@
 # 04. API Reference
 
-All backend routes are mounted under the `/api` prefix via `src/server/routes/index.ts` and organized into five domain route controllers under `src/server/routes/`:
+All backend routes are mounted under the `/api` prefix via `src/server/routes/index.ts` and organized into seven domain route controllers under `src/server/routes/`:
 - `tenders.routes.ts`
 - `portals.routes.ts`
 - `tracks.routes.ts`
 - `scan.routes.ts`
+- `firmVault.routes.ts`
+- `proposals.routes.ts`
 - `system.routes.ts`
 
 The server responds with `application/json` unless streaming files or Server-Sent Events.
@@ -49,7 +51,7 @@ The server responds with `application/json` unless streaming files or Server-Sen
 ### `GET /api/tenders`
 Returns a list of all active opportunities.
 - **Query Parameters**:
-  - `status` *(optional)*: Filter by pipeline status (`New Opportunity`, `Under Review`, `Preparing Bid`, `Submitted`, `Won`, `Passed`).
+  - `status` *(optional)*: Filter by pipeline status (`New Opportunity`, `Watching`, `Under Review`, `Preparing Bid`, `Submitted`, `Won`, `Passed`, or comma-separated list e.g. `New Opportunity,Watching`).
   - `track` *(optional)*: Filter by matched domain track.
   - `portal` / `portalId` *(optional)*: Filter by originating portal identifier (`epms_ppra`, `punjab_eproc`, etc.).
   - `search` *(optional)*: FTS5 prefix + semantic fallback text query matched against title, organization, reference number, description, and extracted PDF/DOCX text (`extracted_text`).
@@ -71,8 +73,13 @@ Retrieves a single tender by its unique identifier.
 Deletes a single tender record and adds it to `deleted_tenders` with `reason = 'user'` so future crawls do not re-import it.
 - **Response**: `200 OK` (`{"success": true, "deleted": 1, "id": "..."}`) or `404 Not Found`.
 
+### `POST /api/tenders/extract-url`
+SSRF-guarded single-opportunity extraction ("Paste Link"). Validates an external HTTP(S) URL (`SEC-5` via `validateExternalHttpUrl`), fetches the page HTML, rejects 404/removed pages, strips boilerplate tags, and extracts structured opportunity fields (`title`, `organization`, `referenceNo`, `closingDate`, `estimatedValue`, `summaryScope`, `bidBrief`, `attachmentUrls`) via the Text AI engine (DeepSeek / Gemini fallback) and deterministic regex patterns.
+- **Request Body**: `{"url": "https://example.org/tenders/rfp-notice"}`
+- **Response**: `200 OK` (`{"success": true, "extracted": {...}}`), `400 Bad Request` (invalid/private URL), or `422 Unprocessable Entity` (404/unreadable page).
+
 ### `POST /api/tenders`
-Creates a manual tender entry with automatic domain track matching and optional file attachment.
+Creates a manual tender entry with automatic domain track matching and optional file attachment. Enforces `SEC-5` external HTTP(S) (or `'#'`) validation on `direct_url` and requires any non-empty `closing_date` to parse to a valid PKT deadline (`400 VALIDATION_ERROR` if unparseable).
 - **Request Body**:
   ```json
   {
@@ -93,7 +100,7 @@ Creates a manual tender entry with automatic domain track matching and optional 
 - **Response**: `201 Created` (`{"success": true, "tender": {...}}`).
 
 ### `PATCH /api/tenders/:id`
-Updates editable fields on a tender record.
+Updates editable fields on a tender record. Validates `direct_url` (`SEC-5` external HTTP(S) or `'#'`) and requires any non-empty `closing_date` to parse to a valid PKT deadline (`400 VALIDATION_ERROR` if unparseable).
 - **Request Body**:
   ```json
   {
@@ -117,8 +124,9 @@ Updates the pipeline status of a tender.
     "notes": "Reviewed specifications; viable commercial opportunity."
   }
   ```
-- **Validation**: Must be one of the six valid `TENDER_STATUSES`:
+- **Validation**: Must be one of the seven valid `TENDER_STATUSES`:
   - `New Opportunity`
+  - `Watching`
   - `Under Review`
   - `Preparing Bid`
   - `Submitted`
@@ -181,6 +189,28 @@ Uploads a manual file attachment (PDF, image, document) to an existing tender an
   ```
 - **Response**: `200 OK` (`{"success": true, "tender": {...}, "attachment": {...}, "aiExtracted": true}`).
 
+### `POST /api/tenders/:id/gaps`
+Runs the Sentinel Compliance Gap Analyzer (`src/server/services/gapAnalyzer.ts`) against the tender's RFP text, BidBrief, assigned Bid Team (`tender_bid_teams`), verified Knowledge Cards, and Hybrid SQLite RAG chunks, persisting `tenders.gap_report`.
+
+### `GET /api/tenders/:id/bid-team` & `PUT /api/tenders/:id/bid-team`
+Reads or assigns the Lead Bidder and JV Partner companies (`{ members: [{ company_id, role: 'lead' | 'jv_partner' }] }`) for a tender.
+
+### `GET/POST/DELETE /api/vault/*`
+Firm Vault endpoints (`src/server/routes/firmVault.routes.ts`):
+- `GET /api/vault/companies`, `POST /api/vault/companies`, `DELETE /api/vault/companies/:id`
+- `GET /api/vault/documents`, `POST /api/vault/documents`, `DELETE /api/vault/documents/:id`
+- `GET /api/vault/cards`, `POST /api/vault/cards`, `PATCH /api/vault/cards/:id/verify`, `DELETE /api/vault/cards/:id`
+- `GET /api/vault/warnings` (30-day statutory certificate expiry alerts) & `POST /api/vault/search` (384-D RAG semantic chunk retrieval)
+
+### `GET/POST/PATCH /api/proposals/*`
+Proposal Studio endpoints (`src/server/routes/proposals.routes.ts`):
+- `GET /api/proposals/:tenderId` (forms inventory, draft versions, submitted snapshots)
+- `POST /api/proposals/:tenderId/forms/detect` & `PATCH /api/proposals/forms/:formId` (`include` | `skip` | `manual`)
+- `POST /api/proposals/:tenderId/generate` (Word packs 1–4 or A4 Excel Financial Framework)
+- `POST /api/proposals/drafts/:draftId/working-copy` (creates non-overwriting `-WORKING.docx`)
+- `POST /api/proposals/:tenderId/custom-outline` & `POST /api/proposals/drafts/:draftId/approve-outline`
+- `GET /api/proposals/drafts/:draftId/download?kind=docx|working|xlsx` & `POST /api/proposals/:tenderId/snapshot` (rejects empty packs with `400 Bad Request`; `submitted` drafts are immutable)
+
 ### `POST /api/tenders/clear`
 Clears unreviewed inbox opportunities or performs a full wipe.
 - **Request Body**:
@@ -194,24 +224,30 @@ Clears unreviewed inbox opportunities or performs a full wipe.
 - **Response**: `200 OK` with confirmation message.
 
 ### `GET /api/export/csv`
-Downloads a CSV export formatted with UTF-8 BOM for Microsoft Excel.
+Downloads a CSV export formatted with UTF-8 BOM for Microsoft Excel, prefixing leading formula characters (`=`, `+`, `-`, `@`, `\t`, `\r`) with `'` to neutralize spreadsheet formula injection.
 - **Query Parameters**:
-  - `scope` *(optional)*: `'inbox'` (unreviewed), `'pipeline'` (active bids in work), or omit for all.
-  - `track`, `status`, `search`, `bookmarkedOnly`, `corrigendumOnly`.
+  - `scope` *(optional)*: `'inbox'` (`New Opportunity` & `Watching`), `'pipeline'` (active bids in work), or omit/`'all'` for all.
+  - `track`, `status`, `search`, `bookmarkedOnly`, `corrigendumOnly`, `unreadOnly`, `watchingOnly`.
 - **Response**: `200 OK` with `Content-Type: text/csv; charset=utf-8`.
 
 ---
 
-## 2. Google AI Studio (Gemini API) Integration
+## 2. Hybrid AI Engines (Gemini Vision & DeepSeek Text)
 
 ### `GET /api/ai/status`
-Returns the current Gemini configuration state, masked API key, and active model.
+Returns the current Vision OCR (Gemini) and Text AI (DeepSeek / OpenAI-compatible) configuration states, masked API keys, and active models.
 - **Response**: `200 OK`
   ```json
   {
     "configured": true,
     "maskedKey": "AIza••••1234",
-    "model": "Gemini Flash (Multi-Model Failover)"
+    "model": "Gemini Flash (Multi-Model Failover)",
+    "textEngine": {
+      "configured": true,
+      "maskedKey": "sk-1••••abcd",
+      "baseUrl": "https://api.deepseek.com/v1",
+      "model": "deepseek-chat"
+    }
   }
   ```
 
@@ -219,6 +255,11 @@ Returns the current Gemini configuration state, masked API key, and active model
 Saves or clears the Google AI Studio API key in the `app_settings` SQLite table.
 - **Request Body**: `{"apiKey": "AIzaSy..."}` (or `""` / `null` to clear).
 - **Response**: `200 OK` (`{"success": true, "configured": true, "maskedKey": "..."}`).
+
+### `POST /api/ai/text-config`
+Configures or clears the OpenAI-compatible Text AI Engine (`deepseek_api_key`, `deepseek_base_url`, `deepseek_model`) in `app_settings` (enforcing `SEC-5` external HTTP(S) validation on `baseUrl`).
+- **Request Body**: `{"apiKey": "sk-...", "baseUrl": "https://api.deepseek.com/v1", "model": "deepseek-chat"}`
+- **Response**: `200 OK` (`{"success": true, "configured": true, "maskedKey": "...", "baseUrl": "...", "model": "..."}`).
 
 ### `POST /api/ai/extract-file`
 Extracts structured tender fields (organization, title, reference number, closing date, scope summary, corrigendum flag) from an uploaded image or PDF document.
@@ -236,21 +277,19 @@ Extracts structured tender fields (organization, title, reference number, closin
 ## 3. Corrigenda & Amendments
 
 ### `GET /api/corrigenda`
-Returns all logged amendments and scope revisions.
-- **Query Parameters**:
-  - `unacknowledged` *(optional, boolean)*: If `true`, returns only unread changes.
+Returns all unacknowledged amendments and scope revisions (`is_acknowledged = 0`).
 - **Response**: `200 OK` array of `CorrigendumLog` records.
 
 ### `POST /api/corrigenda/:id/acknowledge`
 Acknowledges and clears an amendment alert.
-- **Response**: `200 OK` (`{"success": true}`).
+- **Response**: `200 OK` (`{"success": true}`) or `404 Not Found`.
 
 ---
 
 ## 4. Portals, Health & Authentication
 
 ### `GET /api/portals`
-Returns health metrics, access modes, and configuration for all active procurement portals, including `is_builtin` (`true` when `portal_id` belongs to the canonical `PORTAL_DEFINITIONS` catalog, `false` for user-added custom portals).
+Returns health metrics, access modes, and configuration for all active procurement portals, including `is_builtin` (`true` when `portal_id` belongs to the canonical `PORTAL_DEFINITIONS` catalog, `false` for user-added custom portals). Sensitive credential fields (`session_cookies`, `auth_password`) are omitted from the response. All `:portalId` path parameters must match `/^[a-zA-Z0-9_-]+$/`.
 - **Response**: `200 OK` array of `PortalHealth` records.
 
 ### `POST /api/portals`
@@ -303,7 +342,7 @@ Retrieves saved credentials metadata for a portal (e.g., `tender_services`).
 - **Response**: `200 OK` (`{"username": "...", "loginUrl": "...", "hasPassword": true}`).
 
 ### `POST /api/portals/:id/credentials`
-Submits credentials and attempts immediate portal authentication.
+Submits credentials and attempts immediate portal authentication. Session cookies are persisted internally and never returned in the API response.
 - **Request Body**:
   ```json
   {
@@ -344,7 +383,7 @@ Returns immediate snapshot of crawler status.
     "scanDepth": "quick",
     "progressPercent": 45,
     "completedPortals": 8,
-    "totalPortals": 19,
+    "totalPortals": 21,
     "newTendersFound": 12,
     "corrigendaFound": 2,
     "heldForScope": 3,

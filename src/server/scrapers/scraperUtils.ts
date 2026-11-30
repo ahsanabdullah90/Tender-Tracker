@@ -1,5 +1,5 @@
-import { PortalDefinition } from './portalList.js';
-import { parseDateString } from './dateParser.js';
+import { PortalDefinition } from '../domain/portalList.js';
+import { parseDateString } from '../domain/dateParser.js';
 import { getPktDateKey } from '../../shared/pktDate.js';
 
 export const CLOSED_STATUS_RE = /\b(closed|cancelled|canceled|completed|awarded|archived|expired|dropped)\b/i;

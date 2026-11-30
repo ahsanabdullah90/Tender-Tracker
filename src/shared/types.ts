@@ -1,5 +1,6 @@
 export const TENDER_STATUSES = [
   'New Opportunity',
+  'Watching',
   'Under Review',
   'Preparing Bid',
   'Submitted',
@@ -8,6 +9,10 @@ export const TENDER_STATUSES = [
 ] as const;
 
 export type OpportunityStatus = (typeof TENDER_STATUSES)[number];
+
+export function isInboxTenderStatus(status?: string | null): boolean {
+  return status === 'New Opportunity' || status === 'Watching';
+}
 
 export type DocType =
   | 'notice'
@@ -63,6 +68,7 @@ export interface KpiStats {
   totalTracked: number;
   closingSoon: number;
   inPipeline: number;
+  unreadInbox?: number;
   unackCorrigenda: number;
   totalPortals: number;
   onlinePortals: number;
@@ -140,6 +146,7 @@ export interface Tender {
   review_reason?: string | null;
   attachment_urls?: string[];
   bid_brief?: BidBrief | null;
+  gap_report?: GapReport | null;
 }
 
 export interface CorrigendumLog {
@@ -246,4 +253,188 @@ export interface NetworkStatus {
     deepScanPending: boolean;
     pendingDocumentJobs: number;
   };
+}
+
+// ---------------------------------------------------------------------------
+// Phase 4 (WS5a): Multi-Company Firm Vault, Hybrid RAG & Compliance Gap Engine
+// ---------------------------------------------------------------------------
+
+export type VaultDocumentKind =
+  | 'past_proposal'
+  | 'company_profile'
+  | 'cv'
+  | 'work_order_or_certificate'
+  | 'statutory_certificate'
+  | 'letterhead'
+  | 'other';
+
+export const VAULT_DOCUMENT_KINDS: readonly VaultDocumentKind[] = [
+  'past_proposal',
+  'company_profile',
+  'cv',
+  'work_order_or_certificate',
+  'statutory_certificate',
+  'letterhead',
+  'other'
+];
+
+export type KnowledgeCardType =
+  | 'project_credential'
+  | 'personnel_cv'
+  | 'statutory_proof'
+  | 'methodology_block'
+  | 'boilerplate_block';
+
+export const KNOWLEDGE_CARD_TYPES: readonly KnowledgeCardType[] = [
+  'project_credential',
+  'personnel_cv',
+  'statutory_proof',
+  'methodology_block',
+  'boilerplate_block'
+];
+
+export interface CompanyProfile {
+  id: string;
+  legal_name: string;
+  short_name: string;
+  ntn?: string | null;
+  sales_tax_regs?: string | null;
+  secp_no?: string | null;
+  pec_pseb_regs?: string | null;
+  annual_turnover_pkr?: string | null;
+  authorized_signatory_name?: string | null;
+  authorized_signatory_designation?: string | null;
+  registered_address?: string | null;
+  letterhead_path?: string | null;
+  logo_path?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface KnowledgeBaseItem {
+  id: string;
+  company_id: string;
+  title: string;
+  doc_kind: VaultDocumentKind;
+  filename: string;
+  local_path: string;
+  mime_type: string;
+  size_bytes: number;
+  extracted_text?: string;
+  chunk_count: number;
+  created_at: string;
+}
+
+export interface KnowledgeCard {
+  id: string;
+  company_id: string;
+  card_type: KnowledgeCardType;
+  title: string;
+  source_item_id?: string | null;
+  verified: number;
+  valid_until?: string | null;
+  fields: Record<string, any>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BidTeamMember {
+  company_id: string;
+  role: 'lead' | 'jv_partner';
+  legal_name?: string;
+  short_name?: string;
+}
+
+export interface ComplianceGapItem {
+  area: string;
+  requirement: string;
+  description: string;
+  risk_level: 'high' | 'medium' | 'low';
+  recommendation: string;
+  matched_evidence?: string[];
+}
+
+export interface GapReport {
+  generated_at: string;
+  model: string;
+  summary: string;
+  overall_readiness: 'ready' | 'gaps_found' | 'critical_gaps';
+  gaps: ComplianceGapItem[];
+}
+
+// ---------------------------------------------------------------------------
+// Phase 5 (WS5b-5d): Proposal Studio, Prescribed Forms & Word/Excel Packs
+// ---------------------------------------------------------------------------
+
+export type RfpFormFidelity = 'exact' | 'rebuilt' | 'manual';
+export type RfpFormStatus = 'include' | 'skip' | 'manual';
+
+export interface RfpPrescribedForm {
+  id: string;
+  tender_id: string;
+  form_code: string;
+  title: string;
+  source_doc: string;
+  page_range: string;
+  target_pack: ProposalPackType;
+  fidelity: RfpFormFidelity;
+  status: RfpFormStatus;
+  raw_excerpt?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type ProposalPackType =
+  | 'pack1_gonogo'
+  | 'pack2_queries'
+  | 'pack3_technical'
+  | 'pack4_declarations'
+  | 'financial_framework'
+  | 'custom_document';
+
+export const PROPOSAL_PACK_TYPES: readonly ProposalPackType[] = [
+  'pack1_gonogo',
+  'pack2_queries',
+  'pack3_technical',
+  'pack4_declarations',
+  'financial_framework',
+  'custom_document'
+];
+
+export interface ProposalOutlineSection {
+  heading: string;
+  notes: string;
+}
+
+export interface ProposalDraft {
+  id: string;
+  tender_id: string;
+  pack_type: ProposalPackType;
+  title: string;
+  version: number;
+  status: 'draft' | 'approved' | 'submitted';
+  content_markdown: string;
+  outline_json?: ProposalOutlineSection[] | null;
+  outline_approved: number;
+  docx_path?: string | null;
+  working_docx_path?: string | null;
+  xlsx_path?: string | null;
+  sha256?: string | null;
+  is_stale: number;
+  stale_reason?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProposalSnapshot {
+  id: string;
+  tender_id: string;
+  submitted_at: string;
+  files: Array<{
+    pack_type: ProposalPackType;
+    title: string;
+    filename: string;
+    path: string;
+    sha256: string;
+  }>;
 }

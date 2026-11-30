@@ -463,4 +463,77 @@ describe('Sindh SPPRA EPADS API module', () => {
     ).rejects.toThrow('File download aborted');
     expect(abortFetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it('marks EPADS Base-64/responseCode 03 empty payload errors as permanent while leaving generic empty payloads retryable', async () => {
+    const badUrl = buildSppraDownloadUrl(768301, 'guid-bad', 'Tender Notice');
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        data: null,
+        responseCode: '03',
+        responseMessage: 'The input is not a valid Base-64 string as it contains a non-base 64 character.',
+        success: false
+      })
+    }) as any;
+
+    let permErr: (Error & { permanent?: boolean }) | null = null;
+    try {
+      await downloadSppraFileBuffer(badUrl, { maxAttempts: 1 });
+    } catch (e: any) {
+      permErr = e;
+    }
+    expect(permErr).not.toBeNull();
+    expect(permErr!.message).toContain('SPPRA DMS returned empty file payload for file ID 768301');
+    expect(permErr!.message).toContain('not a valid Base-64 string');
+    expect(permErr!.permanent).toBe(true);
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        data: { bytes: '' },
+        success: true
+      })
+    }) as any;
+
+    let transientErr: (Error & { permanent?: boolean }) | null = null;
+    try {
+      await downloadSppraFileBuffer(badUrl, { maxAttempts: 1 });
+    } catch (e: any) {
+      transientErr = e;
+    }
+    expect(transientErr).not.toBeNull();
+    expect(transientErr!.permanent).toBeUndefined();
+
+    // AUD-022: HTML body masquerading as a document must be rejected
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        data: {
+          bytes: Buffer.from('<!DOCTYPE html><html><body>Login required</body></html>').toString('base64'),
+          contentType: 'application/pdf'
+        },
+        success: true
+      })
+    }) as any;
+
+    await expect(downloadSppraFileBuffer(badUrl, { maxAttempts: 1 })).rejects.toThrow(/HTML or empty/i);
+  });
+
+  it('AUD-062: rejects non-HTTPS or spoofed suffix hosts in parseSppraDownloadUrl', () => {
+    const valid = buildSppraDownloadUrl(9012, 'guid-ok', 'Notice.pdf');
+    expect(parseSppraDownloadUrl(valid)).toEqual({
+      fileId: 9012,
+      guid: 'guid-ok',
+      label: 'Notice.pdf'
+    });
+
+    expect(parseSppraDownloadUrl(valid.replace('https://', 'http://'))).toBeNull();
+    const spoofed = new URL(valid);
+    spoofed.hostname = 'evil-eprocure.gov.pk';
+    expect(parseSppraDownloadUrl(spoofed.toString())).toBeNull();
+  });
 });

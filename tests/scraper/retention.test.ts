@@ -374,4 +374,43 @@ describe('Retention Lifecycle Daemon', () => {
       db.prepare('DELETE FROM tenders WHERE id = ?').run(heldId);
     }
   });
+
+  it('WS2: retains Watching tenders for 7 days post-closing, then retires them to Passed with reason "No extension issued"', () => {
+    const watchingRecentId = 'tender-watching-recent';
+    const watchingExpiredId = 'tender-watching-expired';
+
+    // 1. Watching tender closed 3 days ago (within 7-day grace window)
+    db.prepare(`
+      INSERT INTO tenders (
+        id, canonical_id, title, organization, portal_id, portal_name, direct_url,
+        domain_tracks, matched_keywords, match_score, closing_date, pipeline_status, created_at
+      ) VALUES (?, ?, 'Watching Recent', 'Org', 'epads', 'Federal PPRA', 'https://example.com/w1',
+        '[]', '[]', 80, date('now', '-3 days'), 'Watching', datetime('now', '-10 days'))
+    `).run(watchingRecentId, watchingRecentId);
+
+    // 2. Watching tender closed 8 days ago (past 7-day grace window)
+    db.prepare(`
+      INSERT INTO tenders (
+        id, canonical_id, title, organization, portal_id, portal_name, direct_url,
+        domain_tracks, matched_keywords, match_score, closing_date, pipeline_status, created_at
+      ) VALUES (?, ?, 'Watching Expired', 'Org', 'epads', 'Federal PPRA', 'https://example.com/w2',
+        '[]', '[]', 80, date('now', '-8 days'), 'Watching', datetime('now', '-15 days'))
+    `).run(watchingExpiredId, watchingExpiredId);
+
+    try {
+      const report = runRetentionCycle({ dryRun: false });
+      expect(report.expiredWatchingRetiredCount).toBeGreaterThanOrEqual(1);
+
+      // The recent watching tender must STILL be 'Watching'
+      const recent = getTenderById(watchingRecentId);
+      expect(recent?.pipeline_status).toBe('Watching');
+
+      // The expired watching tender must have transitioned to 'Passed' with reason
+      const expired = getTenderById(watchingExpiredId);
+      expect(expired?.pipeline_status).toBe('Passed');
+      expect(expired?.status_notes).toContain('No extension issued');
+    } finally {
+      db.prepare('DELETE FROM tenders WHERE id IN (?, ?)').run(watchingRecentId, watchingExpiredId);
+    }
+  });
 });

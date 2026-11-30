@@ -6,6 +6,8 @@ import { createPortalsRouter } from './portals.routes.js';
 import { createTracksRouter, kpisRouter, corrigendaRouter } from './tracks.routes.js';
 import { createScanRouter } from './scan.routes.js';
 import { createSystemRouter } from './system.routes.js';
+import { createFirmVaultRouter } from './firmVault.routes.js';
+import { createProposalsRouter } from './proposals.routes.js';
 
 export function createApiRouter(ctx: RuntimeContext = getDefaultRuntimeContext()): Router {
   const router = Router();
@@ -16,6 +18,8 @@ export function createApiRouter(ctx: RuntimeContext = getDefaultRuntimeContext()
   router.use('/kpis', kpisRouter);
   router.use('/corrigenda', corrigendaRouter);
   router.use('/scan', createScanRouter(ctx));
+  router.use('/vault', createFirmVaultRouter());
+  router.use('/proposals', createProposalsRouter());
   router.use('/', createSystemRouter(ctx));
 
   router.use((_req, res) => {

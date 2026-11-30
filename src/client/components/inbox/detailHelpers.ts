@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { DocumentQueueStatus, Tender } from '../../../shared/types';
 import { isDirectDocumentUrl } from '../../../shared/documentUtils';
+import { getPktDateKey } from '../../../shared/pktDate';
 import { asList } from '../../utils/format';
 
 export function formatCountdown(closingDate: string | null) {
@@ -16,11 +17,18 @@ export function formatCountdown(closingDate: string | null) {
 }
 
 export function buildEditForm(t: Tender) {
+  let pktDate = '';
+  if (t.closing_date) {
+    const ms = new Date(t.closing_date).getTime();
+    if (Number.isFinite(ms)) {
+      pktDate = getPktDateKey(ms);
+    }
+  }
   return {
     title: t.title || '',
     organization: t.organization || '',
     reference_no: t.reference_no || '',
-    closing_date: t.closing_date ? t.closing_date.slice(0, 10) : '',
+    closing_date: pktDate,
     estimated_value: t.estimated_value || '',
     direct_url: t.direct_url || '',
     description: t.description || '',

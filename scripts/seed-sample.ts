@@ -17,8 +17,10 @@ if (!fs.existsSync(sampleDir)) {
   fs.mkdirSync(sampleDir, { recursive: true });
 }
 const dbFile = path.resolve(sampleDir, 'tender_tracker.db');
-if (fs.existsSync(dbFile)) {
-  try { fs.rmSync(dbFile, { force: true }); } catch {}
+for (const sidecar of [dbFile, `${dbFile}-wal`, `${dbFile}-shm`]) {
+  if (fs.existsSync(sidecar)) {
+    try { fs.rmSync(sidecar, { force: true }); } catch {}
+  }
 }
 for (const sub of ['backups', 'dossiers', 'sessions', 'models', 'logs', 'tessdata']) {
   const p = path.resolve(sampleDir, sub);
@@ -28,8 +30,9 @@ for (const sub of ['backups', 'dossiers', 'sessions', 'models', 'logs', 'tessdat
 }
 process.env.TENDER_DATA_DIR = sampleDir;
 
-const { db, initDatabase, DATA_DIR } = await import('../src/server/db/index.js');
-const { formatClosingDate } = await import('../src/server/scrapers/dateParser.js');
+const { db, initDatabase, closeDatabase, DATA_DIR } = await import('../src/server/db/index.js');
+const { formatClosingDate } = await import('../src/server/domain/dateParser.js');
+const { normalizeReferenceNo } = await import('../src/server/domain/referenceNo.js');
 if (path.resolve(DATA_DIR) !== sampleDir) throw new Error('Refusing to seed: not pointing at sampleDir');
 initDatabase();
 
@@ -73,35 +76,41 @@ console.log('Seeding', SAMPLES.length, 'rich realistic tenders into data-sample.
 
 const insertTender = db.prepare(`
   INSERT INTO tenders (
-    id, canonical_id, reference_no, title, organization, portal_id, portal_name, direct_url,
-    domain_tracks, matched_keywords, match_score, semantic_score, publish_date, closing_date, closing_date_formatted,
-    estimated_value, location, description, has_corrigendum, pipeline_status, is_bookmarked, viewed, status_notes, created_at, updated_at
-  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'New Opportunity', ?, ?, ?, ?, ?)
+    id, canonical_id, reference_no, reference_norm, title, organization, portal_id, portal_name, direct_url,
+    domain_tracks, matched_keywords, match_score, semantic_score, publish_date, publish_date_source, closing_date, closing_date_formatted,
+    deadline_source, deadline_confidence, estimated_value, location, description, has_corrigendum, pipeline_status, is_bookmarked, viewed, status_notes, created_at, updated_at
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'listing', ?, ?, 'html_row', 'medium', ?, ?, ?, ?, 'New Opportunity', ?, ?, ?, ?, ?)
 `);
 
-db.transaction(() => {
-  for (let i = 0; i < SAMPLES.length; i++) {
-    const [portalId, refNo, title, org, closingMs, tracks, keywords, opts = {}] = SAMPLES[i];
-    const id = `sample-${portalId}-${String(i + 1).padStart(3, '0')}`;
-    const pubMs = now - (opts.ageDays ?? (i % 5 + 1)) * D;
-    const closingIso = closingMs !== null ? iso(closingMs) : null;
-    const closingFmt = closingMs !== null ? fmt(closingMs) : 'Not Available';
-    const isBookmarked = opts.bookmark ? 1 : 0;
-    const isAmended = opts.amended ? 1 : 0;
-    const viewed = i < 3 ? 1 : 0;
-    const matchScore = 75 + ((i * 7) % 25);
-    const desc = `${title}. Issued by ${org}. Scope includes complete supply, installation, testing, and commissioning in accordance with standard bidding documents. Interested bidders must hold valid PEC / SECP registration and relevant past experience.`;
+try {
+  db.transaction(() => {
+    for (let i = 0; i < SAMPLES.length; i++) {
+      const [portalId, refNo, title, org, closingMs, tracks, keywords, opts = {}] = SAMPLES[i];
+      const id = `sample-${portalId}-${String(i + 1).padStart(3, '0')}`;
+      const pubMs = now - (opts.ageDays ?? (i % 5 + 1)) * D;
+      const closingIso = closingMs !== null ? iso(closingMs) : null;
+      const closingFmt = closingMs !== null ? fmt(closingMs) : 'Not Available';
+      const isBookmarked = opts.bookmark ? 1 : 0;
+      const isAmended = opts.amended ? 1 : 0;
+      const viewed = i < 3 ? 1 : 0;
+      const matchScore = 75 + ((i * 7) % 25);
+      const desc = `${title}. Issued by ${org}. Scope includes complete supply, installation, testing, and commissioning in accordance with standard bidding documents. Interested bidders must hold valid PEC / SECP registration and relevant past experience.`;
 
-    insertTender.run(
-      id, id, refNo, title, org, portalId, portalId.toUpperCase(),
-      `https://example.com/tenders/${portalId}/${encodeURIComponent(refNo)}`,
-      JSON.stringify(tracks), JSON.stringify(keywords), matchScore, matchScore,
-      iso(pubMs).slice(0, 10), closingIso, closingFmt,
-      opts.value || null, opts.location || 'Pakistan', desc, isAmended,
-      isBookmarked, viewed, opts.notes || null, iso(pubMs), iso(now)
-    );
+      insertTender.run(
+        id, id, refNo, normalizeReferenceNo(refNo), title, org, portalId, portalId.toUpperCase(),
+        `https://example.com/tenders/${portalId}/${encodeURIComponent(refNo)}`,
+        JSON.stringify(tracks), JSON.stringify(keywords), matchScore, matchScore,
+        iso(pubMs).slice(0, 10), closingIso, closingFmt,
+        opts.value || null, opts.location || 'Pakistan', desc, isAmended,
+        isBookmarked, viewed, opts.notes || null, iso(pubMs), iso(now)
+      );
+    }
+  })();
+
+  console.log(`Seeded successfully: ${SAMPLES.length} tenders, clean runway distribution across portals.`);
+  console.log('Database path:', path.resolve(sampleDir, 'tender_tracker.db'));
+} finally {
+  if (!process.env.VITEST) {
+    closeDatabase();
   }
-})();
-
-console.log('Seeded successfully: 20 tenders, clean runway distribution across all 19 portals.');
-console.log('Database path:', path.resolve(sampleDir, 'tender_tracker.db'));
+}

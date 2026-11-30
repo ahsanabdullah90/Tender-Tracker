@@ -4,6 +4,7 @@ import { startCrawlerScan } from '../scrapers/crawlerEngine.js';
 import { PlaywrightManager, defaultPlaywrightManager } from '../scrapers/playwrightEngine.js';
 import { NetworkMonitor, defaultNetworkMonitor } from '../services/networkMonitor.js';
 import {
+  IngestWorker,
   drainDocumentQueue,
   processDocumentQueue,
   type IngestWorkerContext
@@ -35,6 +36,7 @@ export function createRuntimeContext(overrides: Partial<RuntimeContext> = {}): R
     scanState: localScanState,
     networkMonitor: localNetworkMonitor
   };
+  const localIngestWorker = new IngestWorker();
 
   const localStartCrawlerScan: RuntimeContext['startCrawlerScan'] =
     overrides.startCrawlerScan ??
@@ -49,7 +51,7 @@ export function createRuntimeContext(overrides: Partial<RuntimeContext> = {}): R
   const localDrainDocumentQueue: typeof drainDocumentQueue =
     overrides.drainDocumentQueue ??
     ((opts, ctx) =>
-      drainDocumentQueue(opts, {
+      localIngestWorker.drainDocumentQueue(opts, {
         ...workerCtx,
         ...ctx
       }));
@@ -57,7 +59,7 @@ export function createRuntimeContext(overrides: Partial<RuntimeContext> = {}): R
   const localProcessDocumentQueue: typeof processDocumentQueue =
     overrides.processDocumentQueue ??
     ((limit, concurrency, ctx) =>
-      processDocumentQueue(limit, concurrency, {
+      localIngestWorker.processDocumentQueue(limit, concurrency, {
         ...workerCtx,
         ...ctx
       }));

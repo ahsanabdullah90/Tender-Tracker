@@ -1,7 +1,7 @@
 import type * as cheerio from 'cheerio';
 import { safeDecodeURIComponent } from '../../../shared/documentUtils.js';
-import type { PortalDefinition } from '../portalList.js';
-import { parseDateString, extractDatesFromText } from '../dateParser.js';
+import type { PortalDefinition } from '../../domain/portalList.js';
+import { parseDateString, extractDatesFromText } from '../../domain/dateParser.js';
 import {
   RawScrapedItem,
   GENERIC_LINK_LABELS,
@@ -34,7 +34,8 @@ export function parseGenericPortalHtml($: cheerio.CheerioAPI, portal: PortalDefi
   ].join(', ');
 
   $(selector).each((_, el) => {
-    if ($(el).closest('form, select, nav, header, footer, .job-search, .search-form, .filter-bar, .pagination, aside').length > 0) return;
+    if ($(el).closest('select, nav, header, footer, .job-search, .search-form, .filter-bar, .pagination, aside').length > 0) return;
+    if ($(el).closest('form:not(#aspnetForm):not(#form1)').length > 0) return;
     if ($(el).is('article') && $(el).find('table, tbody tr, .tender-row, .tender-card, .job-post-item').length > 0) return;
     if ($(el).is('th') || $(el).closest('thead').length > 0 || $(el).find('th').length > $(el).find('td').length) return;
 
@@ -94,11 +95,11 @@ export function parseGenericPortalHtml($: cheerio.CheerioAPI, portal: PortalDefi
 
     let { publishDate, closingDate } = extractDatesFromText(rowText);
     if (!closingDate) {
-      const closingCellText = $(el).find('.views-field-field-tender-closing-date, td:nth-child(4), td:nth-child(3)').text().trim();
+      const closingCellText = $(el).find('.views-field-field-tender-closing-date, td:nth-child(4), td:nth-child(3)').first().text().trim();
       closingDate = parseDateString(closingCellText);
     }
     if (!publishDate) {
-      const openingCellText = $(el).find('.views-field-field-tender-opening-date, td:nth-child(3), td:nth-child(2)').text().trim();
+      const openingCellText = $(el).find('.views-field-field-tender-opening-date, td:nth-child(3), td:nth-child(2)').first().text().trim();
       const candidatePub = parseDateString(openingCellText);
       if (candidatePub && candidatePub !== closingDate) {
         publishDate = candidatePub;
@@ -158,7 +159,7 @@ export function parseGenericPortalHtml($: cheerio.CheerioAPI, portal: PortalDefi
 }
 
 export const genericAdapter: PortalAdapter = {
-  portalIds: ['pseb', 'mofept', 'ignite', 'psda', 'peef', 'giz', 'tender_services', 'pid'],
+  portalIds: ['pseb', 'mofept', 'ignite', 'psda', 'peef', 'giz', 'pid'],
   parseHtml($, portal) {
     return {
       matched: true,

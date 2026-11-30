@@ -1,6 +1,6 @@
 import type * as cheerio from 'cheerio';
 import type { ScanDepth, Tender } from '../../../shared/types.js';
-import type { PortalDefinition } from '../portalList.js';
+import type { PortalDefinition } from '../../domain/portalList.js';
 import type { RawScrapedItem, ScrapeResult } from '../parserHelpers.js';
 import type { KnownTenderStopEntry } from '../scraperUtils.js';
 
@@ -10,6 +10,7 @@ export interface AdapterScrapeContext {
   depth: ScanDepth;
   degradedMode: boolean;
   usingRealTransport: boolean;
+  signal?: AbortSignal;
   getKnownMap: () => Map<string, KnownTenderStopEntry> | null;
 }
 
@@ -25,6 +26,7 @@ export interface AdapterDetailContext {
   portal: PortalDefinition;
   existingDossierCount: number;
   forceRefresh: boolean;
+  usingRealTransport?: boolean;
   fetchHtml: (url: string) => Promise<string>;
 }
 
@@ -59,10 +61,23 @@ export interface PortalTransportConfig {
   forwardResponseCookiesOnPagination?: boolean;
 }
 
+export interface AdapterPostProcessContext {
+  depth: ScanDepth;
+  cookies?: string;
+  timeoutMs?: number;
+  fetchHtml: (url: string, cookies?: string, timeoutMs?: number) => Promise<{ html: string }>;
+  parseAndSanitize: (html: string) => RawScrapedItem[];
+}
+
 export interface PortalAdapter {
   readonly portalIds: readonly string[];
   scrapeListings?: (portal: PortalWithSession, ctx: AdapterScrapeContext) => Promise<ScrapeResult | null>;
   parseHtml?: ($: cheerio.CheerioAPI, portal: PortalDefinition) => HtmlParseMatchResult;
+  postProcessListings?: (
+    items: RawScrapedItem[],
+    portal: PortalWithSession,
+    ctx: AdapterPostProcessContext
+  ) => Promise<RawScrapedItem[]>;
   transport?: PortalTransportConfig;
   isDetailDiscoveryUrl?: (url: string) => boolean;
   enrichDetail?: (ctx: AdapterDetailContext) => Promise<DetailEnrichmentResult | null>;

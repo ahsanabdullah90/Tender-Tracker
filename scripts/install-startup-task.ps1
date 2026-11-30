@@ -19,11 +19,11 @@ if (Test-Path -LiteralPath $launchVbs) {
     $action = New-ScheduledTaskAction -Execute $launchCmd -Argument "--minimized" -WorkingDirectory $projectRoot
 }
 
-# Create Trigger (At Logon)
-$trigger = New-ScheduledTaskTrigger -AtLogOn
+# Create Trigger (At Logon for current user so non-admin registration succeeds)
+$trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
 
 # Create Settings: restart on failure, allow execution on battery
-$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Days 365)
+$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit (New-TimeSpan -Days 365)
 
 # Register the task for current user
 try {

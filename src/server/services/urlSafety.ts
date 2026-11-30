@@ -15,15 +15,17 @@ function isPrivateIpv4(ip: string): boolean {
   if (a === 0 || a === 10 || a === 127) return true;
   if (a === 169 && b === 254) return true;
   if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 0 && parts[2] === 0) return true;
   if (a === 192 && b === 168) return true;
   if (a === 100 && b >= 64 && b <= 127) return true;
+  if (a >= 224) return true;
   return false;
 }
 
 function isPrivateIpv6(rawHost: string): boolean {
   const ip = rawHost.replace(/^\[|\]$/g, '').split('%')[0].toLowerCase();
   if (ip === '::' || ip === '::1') return true;
-  if (ip.startsWith('fe80:') || ip.startsWith('fc') || ip.startsWith('fd')) return true;
+  if (/^fe[89ab][0-9a-f]:/i.test(ip) || ip.startsWith('fc') || ip.startsWith('fd')) return true;
   if (ip.startsWith('::ffff:')) {
     const mapped = ip.slice('::ffff:'.length);
     return net.isIPv4(mapped) ? isPrivateIpv4(mapped) : true;
@@ -56,7 +58,7 @@ export function validateExternalHttpUrl(rawUrl: string): UrlValidationResult {
     return { valid: false, reason: 'Embedded URL credentials are not allowed.' };
   }
 
-  const host = parsed.hostname.toLowerCase();
+  const host = parsed.hostname.toLowerCase().replace(/\.+$/, '');
   if (!host || host === 'localhost' || BLOCKED_HOST_SUFFIXES.some(s => host.endsWith(s))) {
     return { valid: false, reason: 'Local or internal hostnames are not allowed.' };
   }

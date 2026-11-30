@@ -1,6 +1,6 @@
 import * as cheerio from 'cheerio';
 import type { Tender } from '../../../shared/types.js';
-import type { PortalDefinition } from '../portalList.js';
+import type { PortalDefinition } from '../../domain/portalList.js';
 import { collectRowAttachments, isGenericListingUrl, ScrapeResult } from '../parserHelpers.js';
 import type { PortalWithSession } from './types.js';
 
@@ -62,6 +62,8 @@ export function detectHtmlAccessBlock(
 export function findListingRowContainer($: cheerio.CheerioAPI, tender: Tender): cheerio.Cheerio<any> | null {
   let matchingContainer: cheerio.Cheerio<any> | null = null;
   $('tr, .job-post-item, .tender-card, .card, article').each((_, el) => {
+    const hasNestedRow = $(el).find('tr, .job-post-item, .tender-card').length > 0;
+    if (hasNestedRow) return;
     const text = $(el).text();
     if (
       (tender.reference_no && text.includes(tender.reference_no)) ||
@@ -85,7 +87,7 @@ export function extractHtmlDetailTargets(
 ): { found: boolean; isListing: boolean; detailText: string; discoveredUrls: string[] } {
   const isListing = isGenericListingUrl(tender.direct_url, portal);
   const $ = cheerio.load(html);
-  $('script, style, nav, header, footer, select, option, form, .job-search, .search-form, .filter-bar, aside').remove();
+  $('script, style, nav, header, footer, select, option, form:not(#aspnetForm):not(#form1), .job-search, .search-form, .filter-bar, aside').remove();
 
   const targetEl: any = isListing ? (findListingRowContainer($, tender)?.get(0) ?? null) : $('body').get(0);
   if (!targetEl) {

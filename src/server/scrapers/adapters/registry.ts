@@ -9,6 +9,9 @@ import { punjabEprocAdapter } from './punjabEprocAdapter.js';
 import { epmsPpraAdapter } from './epmsPpraAdapter.js';
 import { ajkPpraAdapter } from './ajkPpraAdapter.js';
 import { kppraAdapter } from './kppraAdapter.js';
+import { brightspyreAdapter } from './brightspyreAdapter.js';
+import { tenderServicesAdapter } from './tenderServicesAdapter.js';
+import { undpAdapter } from './undpAdapter.js';
 import { genericAdapter } from './genericAdapter.js';
 import type {
   AdapterDetailContext,
@@ -29,16 +32,22 @@ export const PORTAL_ADAPTERS: readonly PortalAdapter[] = [
   bppraAdapter,
   gbppraAdapter,
   sppraAdapter,
+  undpAdapter,
   ungmAdapter,
   punjabEprocAdapter,
   epmsPpraAdapter,
   ajkPpraAdapter,
-  kppraAdapter
+  kppraAdapter,
+  brightspyreAdapter,
+  tenderServicesAdapter
 ];
 
 const ADAPTER_BY_PORTAL_ID = new Map<string, PortalAdapter>();
 for (const adapter of [...PORTAL_ADAPTERS, genericAdapter]) {
   for (const id of adapter.portalIds) {
+    if (ADAPTER_BY_PORTAL_ID.has(id)) {
+      throw new Error(`Duplicate PortalAdapter registration for portalId: ${id}`);
+    }
     ADAPTER_BY_PORTAL_ID.set(id, adapter);
   }
 }
@@ -62,8 +71,19 @@ export function parseWithAdapters(html: string, portal: PortalWithSession): Scra
     return blocked;
   }
 
+  const preferred = ADAPTER_BY_PORTAL_ID.get(portal.id);
+  if (preferred && preferred !== genericAdapter && preferred.parseHtml) {
+    const res = preferred.parseHtml($, portal);
+    if (res.matched && (res.items.length > 0 || res.stopOnEmpty)) {
+      return {
+        items: res.sanitize ? sanitizeScrapedItems(res.items, portal) : res.items,
+        hitlRequired: false
+      };
+    }
+  }
+
   for (const adapter of PORTAL_ADAPTERS) {
-    if (!adapter.parseHtml) continue;
+    if (adapter === preferred || !adapter.parseHtml) continue;
     const res = adapter.parseHtml($, portal);
     if (res.matched && (res.items.length > 0 || res.stopOnEmpty)) {
       return {

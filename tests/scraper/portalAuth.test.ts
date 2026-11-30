@@ -151,4 +151,26 @@ describe('portalAuth', () => {
       global.fetch = originalFetch;
     }
   });
+
+  it('marks authentication failed on HTTP 4xx/5xx responses and rejects traversal portalId', async () => {
+    const originalFetch = global.fetch;
+    try {
+      global.fetch = vi.fn().mockResolvedValue({
+        status: 403,
+        ok: false,
+        text: async () => '<html><body>Forbidden</body></html>',
+        headers: { get: () => null }
+      } as any);
+
+      const httpErrRes = await authenticatePortal('tender_services', 'user@example.com', 'pass');
+      expect(httpErrRes.success).toBe(false);
+      expect(httpErrRes.message).toContain('HTTP 403');
+    } finally {
+      global.fetch = originalFetch;
+    }
+
+    const badPortal = await authenticatePortal('../escape', 'u', 'p');
+    expect(badPortal.success).toBe(false);
+    expect(badPortal.message).toContain('Invalid portal identifier');
+  });
 });

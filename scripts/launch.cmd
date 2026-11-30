@@ -8,11 +8,26 @@ cd /d "%~dp0\.."
 set "APP_PORT=%PORT%"
 if "%APP_PORT%"=="" set "APP_PORT=3000"
 
+:: Verify node_modules exists, install if missing on fresh clone
+if not exist "node_modules\" (
+    echo First-time setup detected. Installing dependencies...
+    call npm install
+    if %errorlevel% neq 0 (
+        echo [ERROR] Command failed with exit code %errorlevel%.
+        pause
+        exit /b %errorlevel%
+    )
+)
+
 :: Optional foreground console mode for diagnostics (--console)
 if /i "%~1"=="--console" goto console_mode
 
 call :ensure_build
-if %errorlevel% neq 0 exit /b %errorlevel%
+if %errorlevel% neq 0 (
+    echo [ERROR] Build failed with exit code %errorlevel%.
+    pause
+    exit /b %errorlevel%
+)
 
 :: Launch standalone desktop window + Windows system tray quietly
 start "" wscript.exe "%~dp0launch-desktop.vbs" %*
@@ -35,11 +50,15 @@ if %errorlevel% equ 0 (
 )
 
 call :ensure_build
-if %errorlevel% neq 0 exit /b %errorlevel%
+if %errorlevel% neq 0 (
+    echo [ERROR] Build failed with exit code %errorlevel%.
+    pause
+    exit /b %errorlevel%
+)
 
 echo Starting server...
 :: Spawn background browser waiter that opens the tab as soon as configured port responds
-start "" powershell -WindowStyle Hidden -Command "$url = 'http://127.0.0.1:%APP_PORT%'; for ($i=0; $i -lt 30; $i++) { try { $r = [System.Net.WebRequest]::Create($url); $r.Timeout = 800; $resp = $r.GetResponse(); $resp.Close(); Start-Process $url; break } catch { Start-Sleep -Milliseconds 500 } }"
+start "" powershell -WindowStyle Hidden -Command "$port = if ($env:APP_PORT) { $env:APP_PORT } else { '3000' }; $url = ('http://127.0.0.1:' + $port); for ($i=0; $i -lt 30; $i++) { try { $r = [System.Net.WebRequest]::Create($url); $r.Timeout = 800; $resp = $r.GetResponse(); $resp.Close(); Start-Process $url; break } catch { Start-Sleep -Milliseconds 500 } }"
 
 :: Start production server (use npm run dev for interactive development)
 call npm start

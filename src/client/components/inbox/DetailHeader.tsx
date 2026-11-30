@@ -1,0 +1,270 @@
+import React from 'react';
+import {
+  Bookmark,
+  Check,
+  Copy,
+  Download,
+  ExternalLink,
+  Eye,
+  RotateCw,
+  Trash2
+} from 'lucide-react';
+import type { Tender } from '../../../shared/types';
+import { isSafeHttpUrl } from '../../../shared/documentUtils';
+import { Button, Chip } from '../../ui';
+import {
+  deadlineProvenance,
+  formatCountdown,
+  getTenderDocProcessingState,
+  humanReviewReason,
+  useTick
+} from './detailHelpers';
+
+function LiveCountdown({ closingDate }: { closingDate: string | null }) {
+  useTick(1000);
+  const countdown = formatCountdown(closingDate);
+  if (!countdown) return null;
+  const urgent = closingDate ? new Date(closingDate).getTime() - Date.now() < 86_400_000 : false;
+  return (
+    <div>
+      <div className="text-xs text-ink-muted">Time left</div>
+      <div className={`font-mono text-sm font-semibold ${urgent ? 'text-danger' : ''}`}>{countdown}</div>
+    </div>
+  );
+}
+
+interface DetailHeaderProps {
+  tender: Tender;
+  provenance: ReturnType<typeof deadlineProvenance>;
+  docState: ReturnType<typeof getTenderDocProcessingState>;
+  reviewBusy: boolean;
+  fetchingDocs: boolean;
+  retryingDocs: boolean;
+  refreshing: boolean;
+  copiedSummary: boolean;
+  stageActions?: React.ReactNode;
+  onTrack?: () => void;
+  onWatch?: () => void;
+  onPass?: () => void;
+  onSetResultDate?: (date: string | null) => void;
+  onConfirmReview: () => void;
+  onToggleBookmark: () => void;
+  onFetchDocuments: () => void;
+  onRetryDocuments: () => void;
+  onRefreshTender: () => void;
+  onCopySummary: () => void;
+  onDeleteRequest: () => void;
+}
+
+/** Top header & primary action toolbar for the tender Detail pane. */
+export function DetailHeader({
+  tender,
+  provenance,
+  docState,
+  reviewBusy,
+  fetchingDocs,
+  retryingDocs,
+  refreshing,
+  copiedSummary,
+  stageActions,
+  onTrack,
+  onWatch,
+  onPass,
+  onSetResultDate,
+  onConfirmReview,
+  onToggleBookmark,
+  onFetchDocuments,
+  onRetryDocuments,
+  onRefreshTender,
+  onCopySummary,
+  onDeleteRequest,
+}: DetailHeaderProps) {
+  const isWatching = tender.pipeline_status === 'Watching';
+  const closesWithin5Days = (() => {
+    if (!tender.closing_date) return false;
+    const ms = new Date(tender.closing_date).getTime();
+    const nowMs = Date.now();
+    return !Number.isNaN(ms) && ms > nowMs && ms <= nowMs + 5 * 86400000;
+  })();
+
+  return (
+    <div className="border-b border-line p-6">
+      {Boolean(tender.needs_review) && (
+        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
+          <span className="font-semibold">Review: {humanReviewReason(tender.review_reason)}</span>
+          <span className="flex gap-2">
+            <Button variant="secondary" size="sm" onClick={onConfirmReview} disabled={reviewBusy}>
+              {reviewBusy ? 'Confirming…' : 'Confirm'}
+            </Button>
+            {onPass && (
+              <Button
+                variant={tender.review_reason?.startsWith('corrigendum_cancelled') ? 'danger' : 'ghost'}
+                size="sm"
+                onClick={onPass}
+              >
+                {tender.review_reason?.startsWith('corrigendum_cancelled') ? 'Pass as cancelled' : 'Pass'}
+              </Button>
+            )}
+          </span>
+        </div>
+      )}
+      <div className="text-[13px] text-ink-muted">
+        {tender.portal_name} · <span className="font-mono">{tender.reference_no || 'No reference'}</span>
+        {tender.location && <> · {tender.location}</>}
+      </div>
+      <h2 className="mt-1 text-lg font-bold leading-snug">{tender.title}</h2>
+      <div className="mt-1 text-sm text-ink-muted">{tender.organization}</div>
+
+      <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+        <div>
+          <div className="text-xs text-ink-muted">Closes</div>
+          <div className="text-sm font-semibold">
+            {tender.closing_date
+              ? tender.closing_date_formatted && tender.closing_date_formatted !== 'Not Available'
+                ? tender.closing_date_formatted
+                : new Date(tender.closing_date).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
+              : 'No deadline stated'}
+          </div>
+          <div className="mt-1">
+            <span title={provenance.title} data-testid="deadline-provenance">
+              <Chip tone={provenance.tone}>{provenance.label}</Chip>
+            </span>
+          </div>
+        </div>
+        <LiveCountdown closingDate={tender.closing_date} />
+        {onSetResultDate && (
+          <label>
+            <div className="text-xs text-ink-muted">Result expected</div>
+            <input
+              type="date"
+              value={tender.result_expected_date?.slice(0, 10) ?? ''}
+              onChange={e => onSetResultDate(e.target.value || null)}
+              className="h-8 rounded-lg border border-line bg-surface px-2 font-mono text-sm"
+            />
+          </label>
+        )}
+      </div>
+
+      <div className="mt-5 flex flex-wrap items-center gap-2">
+        {stageActions ?? (
+          <>
+            <Button variant="primary" onClick={onTrack}>Track this bid</Button>
+            {onWatch && (
+              <Button
+                variant="secondary"
+                onClick={onWatch}
+                className={
+                  isWatching || closesWithin5Days
+                    ? 'border-warn text-warn bg-warn-soft hover:bg-warn hover:text-accent-ink font-semibold'
+                    : ''
+                }
+                title={
+                  isWatching
+                    ? 'Currently watching for deadline extension. Click to stop watching.'
+                    : closesWithin5Days
+                      ? 'Deadline closes within 5 days! Watch for date extension or corrigendum.'
+                      : 'Watch for deadline extension or corrigendum'
+                }
+              >
+                <Eye className="h-4 w-4" />
+                {isWatching
+                  ? 'Watching'
+                  : closesWithin5Days
+                    ? 'Watch for Extension (!)'
+                    : 'Watch for Extension'}
+              </Button>
+            )}
+            <Button onClick={onPass}>Pass</Button>
+          </>
+        )}
+        <Button
+          variant="ghost"
+          onClick={onToggleBookmark}
+          aria-pressed={Boolean(tender.is_bookmarked)}
+          aria-label={tender.is_bookmarked ? 'Remove bookmark' : 'Bookmark'}
+          className="px-3"
+        >
+          <Bookmark className={`h-4 w-4 ${tender.is_bookmarked ? 'fill-current text-accent' : ''}`} />
+        </Button>
+
+        {/* Fetch Documents action */}
+        <Button
+          variant="secondary"
+          onClick={onFetchDocuments}
+          disabled={fetchingDocs}
+          className="gap-1.5"
+          title="Download or refresh documents from this portal now"
+        >
+          <Download aria-hidden="true" className={`h-4 w-4 ${fetchingDocs ? 'motion-safe:animate-bounce text-accent' : ''}`} />
+          {fetchingDocs ? 'Fetching docs…' : 'Fetch Documents'}
+        </Button>
+
+        {docState.kind === 'processing' && !fetchingDocs && (
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-accent">
+            <RotateCw aria-hidden="true" className="h-3.5 w-3.5 motion-safe:animate-spin" /> {docState.bannerTitle}
+          </span>
+        )}
+        {docState.kind === 'queued' && !fetchingDocs && (
+          <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
+            <RotateCw aria-hidden="true" className="h-3.5 w-3.5 motion-safe:animate-spin" /> Fetching documents in the background…
+          </span>
+        )}
+        {(tender.doc_fetch_status === 'failed' || tender.doc_fetch_status === 'partial') && (
+          <Button
+            variant="ghost"
+            onClick={onRetryDocuments}
+            disabled={retryingDocs}
+            className="text-warn"
+            title="Some documents could not be downloaded from the portal. Try again."
+          >
+            <RotateCw aria-hidden="true" className={`h-4 w-4 ${retryingDocs ? 'motion-safe:animate-spin' : ''}`} />
+            {retryingDocs ? 'Retrying…' : 'Retry document fetch'}
+          </Button>
+        )}
+
+        <Button
+          variant="ghost"
+          onClick={onRefreshTender}
+          disabled={refreshing}
+          aria-label="Refresh info"
+          title="Re-query portal and refresh tender info with AI"
+        >
+          <RotateCw aria-hidden="true" className={`h-4 w-4 ${refreshing ? 'motion-safe:animate-spin text-accent' : ''}`} />
+          {refreshing ? 'Refreshing…' : 'Refresh info'}
+        </Button>
+
+        <Button
+          variant="ghost"
+          onClick={onCopySummary}
+          aria-label="Copy summary"
+          title="Copy formatted tender brief to clipboard"
+        >
+          {copiedSummary ? <Check className="h-4 w-4 text-ok" /> : <Copy className="h-4 w-4" />}
+          {copiedSummary ? 'Copied!' : 'Copy summary'}
+        </Button>
+
+        {/* Delete Tender button */}
+        <Button
+          variant="ghost"
+          onClick={onDeleteRequest}
+          aria-label="Delete tender"
+          className="text-ink-muted hover:text-danger hover:bg-danger-soft px-2.5"
+          title="Permanently delete this tender and its dossier files"
+        >
+          <Trash2 className="h-4 w-4" />
+        </Button>
+
+        {isSafeHttpUrl(tender.direct_url) && (
+          <a
+            href={tender.direct_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="ml-auto inline-flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-accent hover:bg-accent-soft"
+          >
+            Open on portal <ExternalLink className="h-4 w-4" />
+          </a>
+        )}
+      </div>
+    </div>
+  );
+}

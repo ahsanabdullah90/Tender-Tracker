@@ -158,6 +158,13 @@ describe('RuntimeContext, ScanStateStore & NetworkMonitor isolation', () => {
       store.endDocFetch('t-1');
       store.endDocFetch('t-2');
       expect(store.getInFlightDocFetchTenderIds()).toEqual([]);
+      expect(store.getDocQueue()?.isFetching).toBe(false);
+
+      store.finishScan({ documentsDeferred: 4, visionDeferred: 2, timestamp: new Date().toISOString() });
+      expect(store.getSnapshot().documentsDeferred).toBe(4);
+      store.beginScan({ depth: 'quick', totalPortals: 1 });
+      expect(store.getSnapshot().documentsDeferred).toBe(0);
+      expect(store.getSnapshot().visionDeferred).toBe(0);
 
       store.updateDocQueueStatus(
         {

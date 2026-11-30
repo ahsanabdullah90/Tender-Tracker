@@ -13,16 +13,29 @@ export function KeywordsTab({
 }: Pick<SourcesScreenProps, 'tracks' | 'onSaveTrack' | 'onDeleteTrack'>) {
   const [editing, setEditing] = useState<{ id?: string; name: string; positive: string; negative: string } | null>(null);
   const [deleting, setDeleting] = useState<DomainTrack | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [deletingBusy, setDeletingBusy] = useState(false);
+  const [dialogError, setDialogError] = useState<string | null>(null);
 
-  const save = () => {
-    if (!editing || !editing.name.trim()) return;
-    onSaveTrack({
-      id: editing.id,
-      name: editing.name.trim(),
-      positive_keywords: splitWords(editing.positive),
-      negative_keywords: splitWords(editing.negative),
-    });
-    setEditing(null);
+  const save = async () => {
+    if (!editing || !editing.name.trim() || saving) return;
+    setSaving(true);
+    setDialogError(null);
+    try {
+      await Promise.resolve(
+        onSaveTrack({
+          id: editing.id,
+          name: editing.name.trim(),
+          positive_keywords: splitWords(editing.positive),
+          negative_keywords: splitWords(editing.negative),
+        })
+      );
+      setEditing(null);
+    } catch (err: any) {
+      setDialogError(err?.message || 'Could not save domain track.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -31,7 +44,7 @@ export function KeywordsTab({
         <p className="max-w-xl text-ink-muted">
           A tender is tagged with a domain when its text contains one of the domain's words. Words in the Ignore list rule a tender out.
         </p>
-        <Button variant="primary" onClick={() => setEditing({ name: '', positive: '', negative: '' })}>
+        <Button variant="primary" onClick={() => { setDialogError(null); setEditing({ name: '', positive: '', negative: '' }); }}>
           <Plus className="h-4 w-4" /> Add domain
         </Button>
       </div>
@@ -45,12 +58,12 @@ export function KeywordsTab({
               <div className="min-w-0 space-y-2">
                 <div className="font-semibold">{t.name}</div>
                 <div className="flex flex-wrap gap-1.5">
-                  {t.positive_keywords.map(k => <Chip key={k} tone="accent">{k}</Chip>)}
+                  {t.positive_keywords.map((k, idx) => <Chip key={`${k}-${idx}`} tone="accent">{k}</Chip>)}
                 </div>
                 {t.negative_keywords.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-xs font-semibold text-ink-muted">Ignore:</span>
-                    {t.negative_keywords.map(k => <Chip key={k}>{k}</Chip>)}
+                    {t.negative_keywords.map((k, idx) => <Chip key={`${k}-${idx}`}>{k}</Chip>)}
                   </div>
                 )}
               </div>
@@ -59,11 +72,11 @@ export function KeywordsTab({
                   size="sm"
                   variant="ghost"
                   aria-label={`Edit ${t.name}`}
-                  onClick={() => setEditing({ id: t.id, name: t.name, positive: t.positive_keywords.join(', '), negative: t.negative_keywords.join(', ') })}
+                  onClick={() => { setDialogError(null); setEditing({ id: t.id, name: t.name, positive: t.positive_keywords.join(', '), negative: t.negative_keywords.join(', ') }); }}
                 >
                   <Pencil className="h-4 w-4" />
                 </Button>
-                <Button size="sm" variant="ghost" aria-label={`Delete ${t.name}`} onClick={() => setDeleting(t)}>
+                <Button size="sm" variant="ghost" aria-label={`Delete ${t.name}`} onClick={() => { setDialogError(null); setDeleting(t); }}>
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </div>
@@ -74,17 +87,22 @@ export function KeywordsTab({
 
       <Dialog
         open={Boolean(editing)}
-        onClose={() => setEditing(null)}
+        onClose={() => { if (!saving) { setEditing(null); setDialogError(null); } }}
         title={editing?.id ? 'Edit domain' : 'Add domain'}
         footer={
           <>
-            <Button onClick={() => setEditing(null)}>Cancel</Button>
-            <Button variant="primary" onClick={save} disabled={!editing?.name.trim()}>Save</Button>
+            <Button onClick={() => { setEditing(null); setDialogError(null); }} disabled={saving}>Cancel</Button>
+            <Button variant="primary" onClick={() => void save()} disabled={saving || !editing?.name.trim()}>
+              {saving ? 'Saving…' : 'Save'}
+            </Button>
           </>
         }
       >
         {editing && (
           <div className="space-y-4">
+            {dialogError && (
+              <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">{dialogError}</div>
+            )}
             <Field label="Domain name">
               <input autoFocus value={editing.name} onChange={e => setEditing({ ...editing, name: e.target.value })} className={FIELD_INPUT_CLASS} />
             </Field>
@@ -100,15 +118,36 @@ export function KeywordsTab({
 
       <Dialog
         open={Boolean(deleting)}
-        onClose={() => setDeleting(null)}
+        onClose={() => { if (!deletingBusy) { setDeleting(null); setDialogError(null); } }}
         title="Delete this domain?"
         footer={
           <>
-            <Button onClick={() => setDeleting(null)}>Keep it</Button>
-            <Button variant="danger" onClick={() => { if (deleting) onDeleteTrack(deleting.id); setDeleting(null); }}>Delete</Button>
+            <Button onClick={() => { setDeleting(null); setDialogError(null); }} disabled={deletingBusy}>Keep it</Button>
+            <Button
+              variant="danger"
+              disabled={deletingBusy}
+              onClick={async () => {
+                if (!deleting || deletingBusy) return;
+                setDeletingBusy(true);
+                setDialogError(null);
+                try {
+                  await Promise.resolve(onDeleteTrack(deleting.id));
+                  setDeleting(null);
+                } catch (err: any) {
+                  setDialogError(err?.message || 'Could not delete domain track.');
+                } finally {
+                  setDeletingBusy(false);
+                }
+              }}
+            >
+              {deletingBusy ? 'Deleting…' : 'Delete'}
+            </Button>
           </>
         }
       >
+        {dialogError && (
+          <div role="alert" className="mb-3 rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">{dialogError}</div>
+        )}
         <p>"{deleting?.name}" will stop tagging new tenders. Tenders already tagged stay as they are.</p>
       </Dialog>
     </div>

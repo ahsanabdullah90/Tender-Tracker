@@ -25,10 +25,10 @@ On Windows 11:
 ### 2. Configuring Google AI Studio (Gemini)
 
 To enable automatic First-Look summaries, image/PDF OCR notice extraction, and Self-Healing AI DOM extraction:
-1. Navigate to **Sources & Keywords > Data**.
-2. Under **Google AI Studio (Gemini API)**:
+1. Navigate to **Settings & Data > AI & Quotas** in the left sidebar.
+2. Under **Vision OCR Engine (Google AI Studio / Gemini)**:
    - Paste your Gemini API key.
-   - Click **"Save Key"**.
+   - Click **"Save API key"**.
 3. Status will display as `Connected (••••) · Gemini Flash`.
 4. The key is stored securely in your local `app_settings` SQLite table and powers the 4-model failover chain (`gemini-flash-lite-latest` $\rightarrow$ `gemini-3.1-flash-lite` $\rightarrow$ `gemini-3.5-flash` $\rightarrow$ `gemini-3.8-flash`).
 
@@ -106,24 +106,23 @@ Switch to the **Pipeline** tab to manage active pursuits:
 
 ---
 
-### 7. Managing Keywords, Portals & Data
+### 7. Managing Firm Vault, Portals, Keywords & Settings
 
-Navigate to **Sources & Keywords**:
-1. **Keywords Subtab**:
-   - Add new domain tracks or customize positive and negative match terms.
+Use the grouped left sidebar (**Pursuit**: *Inbox*, *Pipeline*, *Firm Vault*; **Watchdog**: *Portals*, *Keywords*; **System**: *Settings & Data*):
+1. **Firm Vault**:
+   - Register your operating company and JV partners (including NTN, SECP, PEC/PSEB registrations, logos, and letterheads), upload past proposals/CVs for RAG indexing, and maintain verified Knowledge Cards with 30-day expiry warnings (surfaced directly on the **Firm Vault** sidebar item).
+2. **Keywords**:
+   - Add new domain tracks or customize positive and negative match terms (or jump directly from the Inbox Filters popover via **Manage keywords →**).
    - Example: Add `inverter` or `photovoltaic` to *Solar & Clean Energy*; add `cleaning` or `janitorial` to the Ignore list.
    - **Organization Watchlist (`track-priority-orgs`)**: Tracks priority education, PPP, and TVET bodies (such as `PEF`, `PEIMA`, `SEF`, `PSDF`, `NAVTTC`, `TEVTA`s, `KPITB`, `BEF`, `NCHD`, `FDE`, `MOFEPT`, `Ignite`, `PSEB`, `HEC`) across all statutory portals while pairing strict negative exclusions for supply, civil works, solar, gas, uniforms, vehicles, and catering.
-2. **Portals Subtab**:
-   - Check the operational health, clickable website URL, and last scan yields of all active portals.
+3. **Portals**:
+   - Check the operational health, clickable website URL, and last scan yields of all active portals (any offline or HITL-blocked portals surface a warning badge directly on **Portals** in the sidebar).
    - **Self-Healing Recovery**: If a portal moves its tenders sub-page or changes its HTML layout, the scraper automatically runs the 5-step discovery process during the scan and updates the portal URL.
    - **Explicit Diagnostics**: If a portal cannot be reached even after self-healing, the exact failure reason (`Reason: <error>`) is displayed in red below its URL.
    - **Streamlined Adding & Editing**: Click **"Add portal"** or **"Edit"** on any portal to configure its **Portal name** and **Website address** (bare domains such as `irrigation.punjab.gov.pk/tenders` automatically normalize to `https://`, and validation errors are shown inline without closing the dialog). Built-in canonical portals include **"Reset to default URL"**, and renaming a portal immediately updates its display label across Inbox filter pills and tender cards.
    - **Clean Portal Deletion**: When deleting a portal, you can optionally check **"Also remove unreviewed inbox tenders from this portal"** to clean up its unreviewed Inbox listings while preserving bookmarked tenders and active Pipeline bids.
    - **Portal Login**: Enter your login credentials for **Tender Services Pakistan** (`https://tenderservice.pk/permits/login.php`).
-3. **Data Subtab**:
-   - **Document Ingest, Offline OCR & Vision Budgets**: View today's Gemini Vision usage, toggle offline `local_ocr` fallback (`local_ocr_enabled`), and configure the upfront scan time budget (seconds), maximum file size (MB), and Vision/text call caps per scan and per day.
-   - **Daily Closing Digest Webhook**: Opt-in daily alert webhook (`digest_enabled`, `digest_webhook_url`, `digest_within_hours` default 48h) dispatching once per PKT day for urgent closings and unacknowledged corrigenda.
-   - **CSV Export**: Export all bids, unreviewed inbox items, or active pipeline pursuits formatted with UTF-8 BOM for Microsoft Excel.
-   - **Backups**: Create on-demand database snapshots (`data/backups/`).
-   - **Saved Documents & Automated Retention**: Delete cached documents for passed tenders, run on-demand disk-to-DB file reconciliation (`Reconcile files on disk`), or configure automated background retention cleanup.
-   - **Clear Inbox**: Safely removes unreviewed opportunities from the Inbox while strictly preserving active pipeline bids and starred bookmarks.
+4. **Settings & Data** (organized into three sub-tabs):
+   - **AI & Quotas**: Configure Text AI (`DeepSeek` / OpenAI-compatible) and Vision OCR (`Gemini`), toggle offline `local_ocr` fallback (`local_ocr_enabled`), view daily call usage, and set upfront scan time budget, max file size, and Vision/AI-text caps.
+   - **Alerts & Export**: Configure the opt-in daily closing digest webhook (`digest_enabled`, `digest_webhook_url`, `digest_within_hours` default 48h) and export bids (All, Inbox, or Pipeline) to Excel-compatible UTF-8 BOM CSV.
+   - **Storage & Logs**: Create database backups (`data/backups/`), inspect/download the last 3 session logs, delete cached documents for passed tenders, run disk-to-DB file reconciliation (`Reconcile files on disk`), configure automated background retention cleanup, or **Clear Inbox** (removes unbookmarked `New Opportunity` and `Passed` tenders while preserving active pipeline bids and starred bookmarks).

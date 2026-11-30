@@ -254,7 +254,6 @@ export async function scrapeSppraPortal(
       pageItems.push(mapped);
     }
 
-    if (pageItems.length === 0) break;
     if (page >= 2 && shouldEarlyStopKnownPage(pageItems, options?.knownMap)) {
       break;
     }

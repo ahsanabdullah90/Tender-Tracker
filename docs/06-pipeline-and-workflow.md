@@ -2,11 +2,16 @@
 
 ## Opportunity Lifecycle Stages
 
-Every scraped tender moves through a deterministic, auditable state machine governed by the six defined `TENDER_STATUSES`:
+Every scraped tender moves through a deterministic, auditable state machine governed by the seven defined `TENDER_STATUSES`:
 
 ```mermaid
 stateDiagram-v2
     [*] --> NewOpportunity: Crawler matches keyword track
+
+    NewOpportunity --> Watching: Operator clicks "Watch for Extension" (tight deadline)
+    Watching --> NewOpportunity: Operator stops watching
+    Watching --> UnderReview: Operator clicks "Track this bid"
+    Watching --> Passed: 7 days past closing date with no extension issued
 
     NewOpportunity --> UnderReview: Operator reviews in Inbox & clicks "Track this bid"
     NewOpportunity --> Passed: Operator passes (archived)
@@ -73,15 +78,17 @@ stateDiagram-v2
 
 1. **`New Opportunity` (Inbox)**:
    Default stage for incoming tenders discovered by the scraper that matched at least one active domain track. The tender remains in the Inbox until the operator takes action.
-2. **`Under Review` (Pipeline)**:
+2. **`Watching` (Hold / Extension Watch)**:
+   Tenders with tight submission deadlines (e.g., $\le 5$ days) held in an Inbox sub-lane while monitoring for deadline extension notices or newspaper corrigenda. Retained for 7 days post-closing. If an extension arrives, marked amended (`has_corrigendum = 1, viewed = 0`) and surfaced via the top alert banner; if no extension is issued within 7 days post-deadline, retired to `Passed` with reason `"No extension issued"`.
+3. **`Under Review` (Pipeline)**:
    The operator has flagged the tender as commercially viable. The technical specifications, eligibility criteria, and delivery dates are undergoing evaluation.
-3. **`Preparing Bid` (Pipeline)**:
+4. **`Preparing Bid` (Pipeline)**:
    Active proposal drafting stage: procuring bid bonds, preparing technical envelopes, costing bill of quantities (BOQ), and completing compliance sheets.
-4. **`Submitted` (Pipeline)**:
+5. **`Submitted` (Pipeline)**:
    The bid has been formally delivered (physically by courier or electronically via e-Procurement / EPMS). The tender awaits opening and technical evaluation.
-5. **`Won` (Pipeline)**:
+6. **`Won` (Pipeline)**:
    Contract awarded to Ahsan Abdullah / operating entity. Successfully closed opportunity.
-6. **`Passed` (Archive)**:
+7. **`Passed` (Archive)**:
    Tenders that were disqualified, unviable, cancelled by the procuring authority, or lost. Passed records are excluded from active board views but preserved with notes for historical intelligence.
 
 ---

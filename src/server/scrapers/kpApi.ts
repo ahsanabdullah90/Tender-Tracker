@@ -1,7 +1,7 @@
 import { RawScrapedItem, ScrapeResult, isNonBidEvaluationOrPlanTitle, extractLocationFromPatterns } from './parserHelpers.js';
-import { PortalDefinition } from './portalList.js';
-import { parseDateString, formatClosingDate } from './dateParser.js';
-import { isValidReferenceNo } from '../services/referenceNo.js';
+import { PortalDefinition } from '../domain/portalList.js';
+import { parseDateString, formatClosingDate } from '../domain/dateParser.js';
+import { isValidReferenceNo } from '../domain/referenceNo.js';
 import { reportNetworkOutcome, PASSIVE_SLOW_HTML_MS } from '../services/networkMonitor.js';
 import { sslTolerantDispatcher } from './baseScraper.js';
 import {
@@ -318,6 +318,41 @@ export async function fetchKpTendersPage(
   }
 }
 
+const KP_TRANSIENT_STATUSES = new Set([429, 500, 502, 503, 504]);
+
+function isTransientKpError(err: any): boolean {
+  const status = Number(err?.statusCode);
+  if (Number.isFinite(status) && KP_TRANSIENT_STATUSES.has(status)) return true;
+  const msg = String(err?.message || '').toLowerCase();
+  return (
+    err?.name === 'AbortError' ||
+    msg.includes('timeout') ||
+    msg.includes('aborted') ||
+    msg.includes('econnreset') ||
+    msg.includes('etimedout') ||
+    msg.includes('fetch failed')
+  );
+}
+
+async function fetchKpTendersPageWithRetry(
+  pageNumber: number,
+  timeoutMs: number,
+  maxRetries: number = 2
+): ReturnType<typeof fetchKpTendersPage> {
+  let attempt = 0;
+  while (true) {
+    try {
+      return await fetchKpTendersPage(pageNumber, timeoutMs);
+    } catch (err: any) {
+      if (attempt >= maxRetries || !isTransientKpError(err)) {
+        throw err;
+      }
+      attempt++;
+      await new Promise(resolve => setTimeout(resolve, 250 * attempt));
+    }
+  }
+}
+
 /**
  * Scrapes Khyber Pakhtunkhwa KPPRA & KP Portal via its official public REST API with
  * quick/deep pagination and DB early-stop when page >= 2 repeats unchanged notices.
@@ -340,7 +375,7 @@ export async function scrapeKpPortal(
   for (let page = 1; page <= maxPages; page++) {
     let pageData: { records: KpTenderRecord[]; lastPage: number };
     try {
-      pageData = await fetchKpTendersPage(page, options?.timeoutMs ?? 20000);
+      pageData = await fetchKpTendersPageWithRetry(page, options?.timeoutMs ?? 20000);
     } catch (err: any) {
       if (pagesScanned > 0) {
         console.warn(`[KP] Stopping pagination on page ${page} after collecting ${allItems.length} item(s): ${err?.message || err}`);
@@ -357,7 +392,10 @@ export async function scrapeKpPortal(
     for (const rec of records) {
       const mapped = mapKpRecordToScrapedTender(rec);
       if (!mapped) continue;
-      const key = (mapped.directUrl || mapped.referenceNo || mapped.title).toLowerCase();
+      const isGenericUrl = !rec.uuid || !String(rec.uuid).trim();
+      const key = isGenericUrl
+        ? `nourl:${(mapped.referenceNo || '').toLowerCase()}::${mapped.title.toLowerCase()}`
+        : (mapped.directUrl || mapped.referenceNo || mapped.title).toLowerCase();
       if (seenKeys.has(key)) continue;
       seenKeys.add(key);
 

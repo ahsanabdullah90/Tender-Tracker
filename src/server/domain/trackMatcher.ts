@@ -1,6 +1,15 @@
 import { PORTAL_DEFINITIONS } from './portalList.js';
 import { buildTrackEmbeddingText, computeTextSemanticSimilarity } from './embeddingService.js';
 
+export type ActiveTrackInput = {
+  id?: string | number;
+  name: string;
+  positive_keywords?: string[] | null;
+  negative_keywords?: string[] | null;
+  is_active?: number | boolean | null;
+  embedding?: Buffer | Uint8Array | number[] | null;
+};
+
 /**
  * Track matching: decides which domain tracks a tender belongs to (keywords first, then semantic
  * similarity) and re-scores tracks once a tender's documents have been read. Kept separate from
@@ -45,7 +54,7 @@ export function containsKeyword(text: string, keyword: string): boolean {
  */
 export function matchTracks(
   item: MatchableItem,
-  activeTracks: any[],
+  activeTracks: ActiveTrackInput[],
   options?: { tenderEmbedding?: Buffer | null }
 ): { matchedTracks: string[]; matchedKeywords: string[]; matchScore: number; semanticScore?: number } {
   // Exclude generic portal name from keyword matching to prevent 100% false-positive matches on education/skills portals
@@ -82,7 +91,7 @@ export function matchTracks(
       tenderSemanticText,
       trackText,
       options?.tenderEmbedding,
-      track.embedding
+      track.embedding instanceof Uint8Array ? track.embedding : null
     );
     if (sim > maxSemanticSim) maxSemanticSim = sim;
 
@@ -128,7 +137,7 @@ export function applyDocumentScopeToTracks(
   base: { matchedTracks: string[]; matchedKeywords: string[] },
   item: MatchableItem,
   scopeText: string,
-  activeTracks: any[]
+  activeTracks: ActiveTrackInput[]
 ): { tracks: string[]; keywords: string[]; excludedBy: string[]; changed: boolean } {
   const unchanged = { tracks: base.matchedTracks, keywords: base.matchedKeywords, excludedBy: [] as string[], changed: false };
   if (!scopeText || !scopeText.trim()) return unchanged;
@@ -157,8 +166,25 @@ export function applyDocumentScopeToTracks(
     if (!activeTracks.some(t => t.name === name) && !tracks.includes(name)) tracks.push(name);
   }
 
-  if (tracks.length === 0) return { ...unchanged, excludedBy };
-  const keywords = Array.from(new Set([...base.matchedKeywords, ...withScope.matchedKeywords]));
+  if (tracks.length === 0) {
+    if (excludedBy.length > 0) return { ...unchanged, excludedBy };
+    return { tracks: [], keywords: [], excludedBy: [], changed: base.matchedTracks.length > 0 };
+  }
+  const droppedTracks = activeTracks.filter(t => base.matchedTracks.includes(t.name) && !tracks.includes(t.name));
+  const droppedKeywords = new Set<string>(droppedTracks.flatMap(t => (t.positive_keywords || []).map(String)));
+  const keptActiveKeywords = new Set<string>(
+    activeTracks.filter(t => tracks.includes(t.name)).flatMap(t => (t.positive_keywords || []).map(String))
+  );
+  const filteredBase = base.matchedKeywords.filter(k => {
+    if (k.startsWith('✨ Semantic')) return false;
+    if (droppedKeywords.has(k) && !keptActiveKeywords.has(k)) return false;
+    return true;
+  });
+  const combinedExact = Array.from(
+    new Set([...filteredBase, ...withScope.matchedKeywords.filter(k => !k.startsWith('✨ Semantic'))])
+  );
+  const semanticFallback = [...withScope.matchedKeywords, ...base.matchedKeywords].filter(k => k.startsWith('✨ Semantic'));
+  const keywords = combinedExact.length > 0 ? combinedExact : semanticFallback;
   const changed = tracks.length !== base.matchedTracks.length || tracks.some(t => !base.matchedTracks.includes(t));
   return { tracks, keywords, excludedBy, changed };
 }

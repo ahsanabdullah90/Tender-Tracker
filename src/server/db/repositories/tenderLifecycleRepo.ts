@@ -1,6 +1,7 @@
+import fs from 'fs';
 import path from 'path';
-import { db, DOSSIERS_DIR } from '../connection.js';
-import { purgeTenderDirsOnDisk } from '../../domain/fileUtils.js';
+import { db, generateRecordId, DOSSIERS_DIR, PROPOSALS_DIR } from '../connection.js';
+import { purgeTenderDirsOnDisk, resolveSafeSubdir } from '../../domain/fileUtils.js';
 
 /**
  * Rows in 'staging' are mid-ingest (documents still being checked) and must not be visible as
@@ -20,6 +21,7 @@ export type IngestionStatus = 'staging' | 'ready' | 'awaiting_scope';
  * the three never disagree (docs/16 A2).
  */
 export const UNDATED_MAX_AGE_DAYS = 90;
+export const TENDER_SERVICES_UNDATED_MAX_AGE_DAYS = 21;
 
 /** Pipeline stages after triage; a tender that reached any of them is history worth keeping. */
 const PIPELINE_STAGES_SQL = "'Under Review', 'Preparing Bid', 'Submitted', 'Won'";
@@ -32,7 +34,7 @@ const PIPELINE_STAGES_SQL = "'Under Review', 'Preparing Bid', 'Submitted', 'Won'
 export const UNDATED_AGE_ANCHOR_SQL =
   "CASE WHEN publish_date IS NULL OR COALESCE(publish_date_source, 'listing') = 'upload_folder' THEN created_at ELSE publish_date END";
 
-export const ACTIVE_UNEXPIRED_SQL = `((closing_date IS NULL AND ((${UNDATED_AGE_ANCHOR_SQL}) IS NULL OR julianday('now') - julianday(${UNDATED_AGE_ANCHOR_SQL}) <= ${UNDATED_MAX_AGE_DAYS})) OR julianday(closing_date) >= julianday('now') OR is_bookmarked = 1 OR COALESCE(needs_review, 0) = 1)`;
+export const ACTIVE_UNEXPIRED_SQL = `((closing_date IS NULL AND ((${UNDATED_AGE_ANCHOR_SQL}) IS NULL OR julianday('now') - julianday(${UNDATED_AGE_ANCHOR_SQL}) <= CASE WHEN portal_id = 'tender_services' THEN ${TENDER_SERVICES_UNDATED_MAX_AGE_DAYS} ELSE ${UNDATED_MAX_AGE_DAYS} END)) OR julianday(closing_date) >= julianday('now') OR is_bookmarked = 1 OR COALESCE(needs_review, 0) = 1)`;
 
 /**
  * Crash recovery: a tender left in 'staging' longer than `olderThanMinutes` (e.g. the process
@@ -57,30 +59,29 @@ export function deleteTenders(
     return { deletedCount: 0, purgedFiles: [] };
   }
 
-  const placeholders = tenderIds.map(() => '?').join(',');
-
-  // Record every user-deleted or auto-expired tender in the suppression list, whatever its pipeline
-  // stage. Restricting this to 'New Opportunity' let tenders deleted from the Pipeline (e.g. 'Under
-  // Review') be re-scraped straight back into the Inbox on the next scan.
-  const suppressedTenders = db.prepare(`
-    SELECT id, canonical_id, closing_date FROM tenders
-    WHERE id IN (${placeholders})
-  `).all(...tenderIds) as { id: string; canonical_id: string; closing_date: string | null }[];
-
+  let deletedCount = 0;
+  const CHUNK_SIZE = 200;
   const deleteTx = db.transaction(() => {
-    if (reason === 'user' || reason === 'auto-expired' || reason === 'no-track-match') {
-      for (const t of suppressedTenders) {
-        recordTenderSuppression(t.id, t.canonical_id || t.id, t.closing_date, reason);
+    for (let i = 0; i < tenderIds.length; i += CHUNK_SIZE) {
+      const chunk = tenderIds.slice(i, i + CHUNK_SIZE);
+      const placeholders = chunk.map(() => '?').join(',');
+      if (reason === 'user' || reason === 'auto-expired' || reason === 'no-track-match') {
+        const suppressedTenders = db.prepare(`
+          SELECT id, canonical_id, closing_date FROM tenders
+          WHERE id IN (${placeholders})
+        `).all(...chunk) as { id: string; canonical_id: string; closing_date: string | null }[];
+        for (const t of suppressedTenders) {
+          recordTenderSuppression(t.id, t.canonical_id || t.id, t.closing_date, reason);
+        }
       }
+      deletedCount += db.prepare(`DELETE FROM tenders WHERE id IN (${placeholders})`).run(...chunk).changes;
     }
-
-    db.prepare(`DELETE FROM tenders WHERE id IN (${placeholders})`).run(...tenderIds);
   });
 
   deleteTx();
 
   const { purged } = purgeTenderDirectories(tenderIds);
-  return { deletedCount: tenderIds.length, purgedFiles: purged };
+  return { deletedCount, purgedFiles: purged };
 }
 
 /**
@@ -167,12 +168,59 @@ export function getExpiredUnreviewedTenderIds(graceDays: number = 2, limit: numb
         -- Undated: age from the stated publish date, else first-seen time (never from an
         -- upload-folder guess). Same limit as ingest and the Inbox (docs/16 A2).
         (closing_date IS NULL AND (${UNDATED_AGE_ANCHOR_SQL}) IS NOT NULL
-          AND julianday(${UNDATED_AGE_ANCHOR_SQL}) <= julianday('now', '-' || ? || ' days'))
+          AND julianday(${UNDATED_AGE_ANCHOR_SQL}) <= julianday('now', '-' || CASE WHEN portal_id = 'tender_services' THEN ? ELSE ? END || ' days'))
       )
     ORDER BY closing_date ASC
     LIMIT ?
-  `).all(graceDays, UNDATED_MAX_AGE_DAYS, limit) as { id: string }[];
+  `).all(graceDays, TENDER_SERVICES_UNDATED_MAX_AGE_DAYS, UNDATED_MAX_AGE_DAYS, limit) as { id: string }[];
   return rows.map(r => r.id);
+}
+
+export function getExpiredWatchingTenderIds(graceDays: number = 7, limit: number = 200): string[] {
+  const rows = db.prepare(`
+    SELECT id FROM tenders
+    WHERE pipeline_status = 'Watching'
+      AND is_bookmarked = 0
+      AND ${NOT_STAGING_SQL}
+      AND COALESCE(needs_review, 0) = 0
+      AND (
+        (closing_date IS NOT NULL AND julianday(closing_date) <= julianday('now', '-' || ? || ' days'))
+        OR
+        (closing_date IS NULL AND (${UNDATED_AGE_ANCHOR_SQL}) IS NOT NULL
+          AND julianday(${UNDATED_AGE_ANCHOR_SQL}) <= julianday('now', '-' || CASE WHEN portal_id = 'tender_services' THEN ? ELSE ? END || ' days'))
+      )
+    ORDER BY closing_date ASC
+    LIMIT ?
+  `).all(graceDays, TENDER_SERVICES_UNDATED_MAX_AGE_DAYS, UNDATED_MAX_AGE_DAYS, limit) as { id: string }[];
+  return rows.map(r => r.id);
+}
+
+export function retireExpiredWatchingTenders(ids: string[]): { retiredCount: number } {
+  if (ids.length === 0) return { retiredCount: 0 };
+  let retiredCount = 0;
+  const tx = db.transaction(() => {
+    const updateStmt = db.prepare(`
+      UPDATE tenders
+      SET pipeline_status = 'Passed',
+          status_notes = CASE WHEN status_notes IS NULL OR status_notes = '' THEN 'No extension issued' ELSE status_notes || ' (No extension issued)' END,
+          passed_at = CURRENT_TIMESTAMP,
+          updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `);
+    const auditStmt = db.prepare(`
+      INSERT INTO pipeline_audit_logs (id, tender_id, previous_status, new_status, notes)
+      VALUES (?, ?, 'Watching', 'Passed', 'No extension issued')
+    `);
+    for (const id of ids) {
+      const res = updateStmt.run(id);
+      if (res.changes > 0) {
+        retiredCount += res.changes;
+        auditStmt.run(generateRecordId('log'), id);
+      }
+    }
+  });
+  tx();
+  return { retiredCount };
 }
 
 export function getAgedOutPassedTenderIds(retentionDays: number = 10, limit: number = 200): string[] {
@@ -339,6 +387,14 @@ export function countPendingFilePurges(maxAttempts: number = 10): number {
 }
 
 function purgeTenderDirectories(tenderIds: string[]): { purged: string[]; queued: string[] } {
+  for (const id of tenderIds) {
+    const proposalDir = resolveSafeSubdir(PROPOSALS_DIR, id);
+    if (proposalDir && fs.existsSync(proposalDir)) {
+      try {
+        fs.rmSync(proposalDir, { recursive: true, force: true });
+      } catch {}
+    }
+  }
   return purgeTenderDirsOnDisk(
     DOSSIERS_DIR,
     path.resolve(DOSSIERS_DIR, '.trash'),

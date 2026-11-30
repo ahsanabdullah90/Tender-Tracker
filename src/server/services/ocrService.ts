@@ -1,6 +1,12 @@
 import { GoogleGenAI } from '@google/genai';
-import { getGeminiApiKey } from '../db/index.js';
+import { getDeepSeekApiKey, getGeminiApiKey } from '../db/index.js';
 import { BidBrief } from '../../shared/types.js';
+import { extractMarkdownLinks, resolveAntiHallucinatedUrl } from '../domain/detailDiscovery.js';
+import { callTextAiCompletion, type AiPrivacyClass } from './textAiClient.js';
+
+export function hasTextAiEngine(): boolean {
+  return Boolean(getDeepSeekApiKey() || getGeminiApiKey());
+}
 
 export interface OcrExtractedData {
   referenceNo: string | null;
@@ -168,7 +174,7 @@ export function parseAndRepairTenderJson(
   defaults?: { title?: string; organization?: string }
 ): OcrExtractedData | null {
   const parsed = parseAiJsonObject<any>(raw);
-  if (!parsed || typeof parsed !== 'object') {
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     if (raw && typeof raw === 'string') {
       console.warn('[Gemini] JSON parsing failed after repair attempt');
     }
@@ -185,13 +191,15 @@ export function parseAndRepairTenderJson(
     closingDateFormatted: parsed.closingDateFormatted ? String(parsed.closingDateFormatted).trim() : 'Not Available',
     estimatedValue: parsed.estimatedValue ? String(parsed.estimatedValue).trim() : null,
     summaryScope: parsed.summaryScope ? String(parsed.summaryScope).trim() : '• Detailed scope is not stated in the notice.',
-    isCorrigendum: Boolean(parsed.isCorrigendum)
+    isCorrigendum:
+      parsed.isCorrigendum === true ||
+      (typeof parsed.isCorrigendum === 'string' && parsed.isCorrigendum.trim().toLowerCase() === 'true')
   };
   if (bidBrief) result.bidBrief = bidBrief;
   return result;
 }
 
-async function generateWithFallback(
+export async function generateWithFallback(
   ai: GoogleGenAI,
   params: Omit<Parameters<GoogleGenAI['models']['generateContent']>[0], 'model'>
 ): Promise<string | null> {
@@ -231,7 +239,7 @@ async function generateWithFallback(
     }
   }
   if (lastErr) {
-    console.warn('[Gemini] All candidate models exhausted:', lastErr);
+    console.warn('[Gemini] All candidate models exhausted:', lastErr instanceof Error ? lastErr.message : String(lastErr));
   }
   return null;
 }
@@ -298,21 +306,24 @@ Important guidelines:
     if (!rawText) return null;
     return parseAndRepairTenderJson(rawText);
   } catch (err) {
-    console.warn('Gemini Vision/Document extraction encountered an error:', err);
+    console.warn('Gemini Vision/Document extraction encountered an error:', err instanceof Error ? err.message : String(err));
     return null;
   }
 }
 
 /**
- * Summarizes raw portal detail-page text or pasted tender text into a structured First-Look brief using Gemini
+ * Summarizes raw portal detail-page text, OCR output, or pasted tender text into a structured
+ * First-Look brief and BidBrief. Prefers DeepSeek (`deepseek-chat`) when configured and falls
+ * back to Gemini text models.
  */
 export async function summarizeTenderTextWithAI(params: {
   title: string;
   organization: string;
   rawText: string;
+  privacyClass?: AiPrivacyClass;
+  preferProvider?: 'deepseek' | 'gemini';
 }): Promise<OcrExtractedData | null> {
-  const apiKey = getGeminiApiKey();
-  if (!apiKey || !params.rawText || !params.rawText.trim()) {
+  if (!hasTextAiEngine() || !params.rawText || !params.rawText.trim()) {
     return null;
   }
 
@@ -326,22 +337,57 @@ export async function summarizeTenderTextWithAI(params: {
     return null;
   }
 
-  try {
-    const ai = getAiClient(apiKey);
-    const prompt = `You are a procurement specialist analyzing a tender listing from Pakistan.
+  const prompt = `You are a procurement specialist analyzing a tender listing from Pakistan.
 Title: ${params.title}
 Organization: ${params.organization}
 Raw Page / Notice Text:
 ${cleanText}
 
-Extract the official tender details into strict JSON matching the schema:
-- For summaryScope, write a clean, high-signal "First Look" summary (2 to 4 bullet points using "• ") explaining:
+Extract the official tender details into a valid JSON object with these exact keys:
+- "referenceNo": string or null
+- "organization": string
+- "title": string
+- "closingDateISO": ISO 8601 date string with +05:00 PKT offset if stated, or null
+- "closingDateFormatted": human-readable closing date or "Not Available"
+- "estimatedValue": string or null
+- "isCorrigendum": boolean (true if Extension Notice, Corrigendum, Addendum, or Amendment)
+- "summaryScope": clean, high-signal "First Look" summary (4 to 6 bullet points using "• ") explaining:
   • What is being procured (core scope, quantities, or objectives)
   • Eligibility / qualification requirements (if mentioned)
-  • Bid security / earnest money / submission instructions (if mentioned)
+  • Bid security / earnest money / tender fee / submission instructions (if mentioned)
   Do NOT repeat raw table headers or navigation menu text. If the raw text only contains a title and dates with no detailed scope, state: "• Detailed scope and eligibility criteria are not stated in the portal listing text; please refer to the attached bidding document or portal page."
-- When any qualification/financial terms are present, also populate the structured "bidBrief" object (bidSecurityAmount, tenderFee, requiredRegistrations, requiredExperience, deliverablesSummary, bidMethod).`;
+- "bidBrief": object (or null if no structured terms present) with keys:
+  - "bidSecurityAmount": string or null
+  - "tenderFee": string or null
+  - "requiredRegistrations": string[] (e.g. ["PEC C5", "NTN", "GST"])
+  - "requiredExperience": string or null
+  - "deliverablesSummary": string[] (3-5 short items)
+  - "bidMethod": string or null`;
 
+  const fallbackMeta = {
+    title: params.title,
+    organization: params.organization
+  };
+
+  if (getDeepSeekApiKey() && params.preferProvider !== 'gemini') {
+    const deepSeekRaw = await callTextAiCompletion({
+      systemPrompt: 'Return strictly valid JSON matching the requested schema. Do not include markdown fences.',
+      userPrompt: prompt,
+      jsonMode: true,
+      temperature: 0.1,
+      privacyClass: params.privacyClass ?? 'public_tender'
+    });
+    if (deepSeekRaw) {
+      const parsed = parseAndRepairTenderJson(deepSeekRaw, fallbackMeta);
+      if (parsed) return parsed;
+    }
+  }
+
+  const geminiKey = getGeminiApiKey();
+  if (!geminiKey) return null;
+
+  try {
+    const ai = getAiClient(geminiKey);
     const rawText = await generateWithFallback(ai, {
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       config: {
@@ -351,12 +397,9 @@ Extract the official tender details into strict JSON matching the schema:
     });
 
     if (!rawText) return null;
-    return parseAndRepairTenderJson(rawText, {
-      title: params.title,
-      organization: params.organization
-    });
+    return parseAndRepairTenderJson(rawText, fallbackMeta);
   } catch (err) {
-    console.warn('Gemini text summarization encountered an error:', err);
+    console.warn('Gemini text summarization encountered an error:', err instanceof Error ? err.message : String(err));
     return null;
   }
 }
@@ -453,6 +496,7 @@ ${cleanDigest}`;
     const parsed = parseAiJsonObject<{ items?: any[] }>(rawText);
     if (!parsed || !Array.isArray(parsed.items)) return [];
 
+    const candidateLinks = extractMarkdownLinks(params.compactedHtml);
     const validItems: AiScrapedTenderItem[] = [];
     for (const rawItem of parsed.items) {
       if (!rawItem || typeof rawItem.title !== 'string') continue;
@@ -471,6 +515,9 @@ ${cleanDigest}`;
       };
 
       let directUrl = resolveUrl(rawItem.directUrl, params.tendersUrl);
+      // Sentinel Feature E: Anti-Hallucination URL Resolver
+      directUrl = resolveAntiHallucinatedUrl(title, directUrl, candidateLinks, 0.3);
+
       const attachmentUrls = Array.isArray(rawItem.attachmentUrls)
         ? rawItem.attachmentUrls
             .filter((u: unknown) => typeof u === 'string' && u.trim().length > 0)
@@ -516,7 +563,7 @@ ${cleanDigest}`;
 
     return validItems;
   } catch (err) {
-    console.warn('[Gemini] Adaptive HTML tender list extraction failed:', err);
+    console.warn('[Gemini] Adaptive HTML tender list extraction failed:', err instanceof Error ? err.message : String(err));
     return [];
   }
 }

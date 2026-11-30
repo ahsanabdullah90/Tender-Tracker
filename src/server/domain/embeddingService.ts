@@ -342,7 +342,7 @@ export function computeFastSemanticEmbedding(rawText: string): Float32Array {
   for (const cluster of PROCUREMENT_CONCEPT_CLUSTERS) {
     let hits = 0;
     for (const term of cluster.terms) {
-      if (padded.includes(` ${term} `) || (term.length >= 5 && norm.includes(term))) {
+      if (padded.includes(` ${term} `) || (term.length >= 5 && padded.includes(` ${term}`))) {
         hits++;
       }
     }

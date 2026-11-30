@@ -28,7 +28,12 @@ describe('validateExternalHttpUrl (SEC-5 SSRF & scheme guard)', () => {
       'http://[::1]:3000/',
       'http://[::ffff:127.0.0.1]/hook',
       'http://2130706433/',
-      'http://0x7f000001/'
+      'http://0x7f000001/',
+      'http://localhost./webhook',
+      'http://foo.internal./tenders',
+      'http://[fe90::1]/meta',
+      'http://224.0.0.1/multicast',
+      'http://192.0.0.1/reserved'
     ];
 
     for (const candidate of blocked) {

@@ -40,7 +40,9 @@ export function formatRelativeAge(
   options?: { prefix?: string; empty?: string; compactHours?: boolean }
 ): string {
   if (!iso) return options?.empty ?? 'Never';
-  const diffMs = Date.now() - new Date(iso).getTime();
+  const parsedMs = new Date(iso).getTime();
+  if (!Number.isFinite(parsedMs)) return options?.empty ?? 'Never';
+  const diffMs = Date.now() - parsedMs;
   let core: string;
   if (options?.compactHours) {
     const hours = Math.round(diffMs / 3_600_000);

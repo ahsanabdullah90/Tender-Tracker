@@ -28,6 +28,7 @@ import {
   markDocumentJobsDoneForUrls,
   pruneAlreadyCachedPendingJobs,
   getDocumentQueueCounts,
+  getFailedSppraTendersNeedingPublishedDocDiscovery,
   backfillExistingTenderDocumentJobs,
   reconcileStaleTenderDocFetchStatuses,
   updateTenderFields
@@ -381,6 +382,69 @@ describe('Phase 1: ingestion schema, document job queue and staging visibility',
       expect(reconcileStaleTenderDocFetchStatuses()).toBeGreaterThanOrEqual(2);
       expect(getTenderById(orphanPending.id)?.doc_fetch_status).toBe('none');
       expect(getTenderById(cachedNone.id)?.doc_fetch_status).toBe('complete');
+    });
+
+    it('includes Watching tenders in getPortalTenderSummary unread and total counts', () => {
+      const tNew = newTender('Inbox New Opportunity');
+      const tWatch = newTender('Inbox Watching Tender');
+      db.prepare(`UPDATE tenders SET portal_id = 'pseb', portal_name = 'PSEB', viewed = 0, closing_date = datetime('now', '+2 days')`).run();
+      db.prepare(`UPDATE tenders SET pipeline_status = 'Watching' WHERE id = ?`).run(tWatch.id);
+
+      const summary = getPortalTenderSummary().find(r => r.portal_id === 'pseb');
+      expect(summary).toBeDefined();
+      expect(summary!.total_count).toBe(2);
+      expect(summary!.unread_count).toBe(2);
+      expect(getAllTenders().map(t => t.id)).toEqual(expect.arrayContaining([tNew.id, tWatch.id]));
+    });
+
+    it('fails permanent errors on attempt 1, skips awaiting_scope in cached-job pruning, and finds failed SPPRA pdid tenders', () => {
+      // 1. failJob({ permanent: true }) fails immediately on attempt 1
+      const tPerm = newTender('Permanent Fail Test');
+      enqueueDocumentJobs(tPerm.id, [{ url: 'https://x.gov.pk/perm.pdf' }]);
+      const [claimed] = claimDueJobs(1, 10);
+      expect(failJob(claimed.id, 'EPADS Base-64 invalid', { permanent: true })).toBe('failed');
+      expect(getJobsForTender(tPerm.id)[0].status).toBe('failed');
+
+      // 2. pruneAlreadyCachedPendingJobs() prunes cached ready jobs but preserves awaiting_scope pending jobs
+      const tReady = newTender('Cached Ready');
+      const tScope = newTender('Cached Awaiting Scope');
+      setTenderIngestionStatus(tScope.id, 'awaiting_scope');
+      const readyUrl = 'https://x.gov.pk/ready-cached.pdf';
+      const scopeUrl = 'https://x.gov.pk/scope-cached.pdf';
+      updateTenderFields(tReady.id, {
+        cached_dossiers: [{ label: 'NIT', localPath: `/api/dossiers/${tReady.id}/doc.pdf`, originalUrl: readyUrl, mimeType: 'application/pdf', sha256: 'r1' }]
+      });
+      updateTenderFields(tScope.id, {
+        cached_dossiers: [{ label: 'NIT', localPath: `/api/dossiers/${tScope.id}/doc.pdf`, originalUrl: scopeUrl, mimeType: 'application/pdf', sha256: 's1' }]
+      });
+      enqueueDocumentJobs(tReady.id, [{ url: readyUrl }]);
+      enqueueDocumentJobs(tScope.id, [{ url: scopeUrl }]);
+
+      expect(pruneAlreadyCachedPendingJobs()).toBe(1);
+      expect(getJobsForTender(tReady.id)[0].status).toBe('done');
+      expect(getJobsForTender(tScope.id)[0].status).toBe('pending');
+
+      // 3. getFailedSppraTendersNeedingPublishedDocDiscovery() returns eligible SPPRA rows only
+      const spEligible = newTender('SPPRA Eligible');
+      db.prepare(`UPDATE tenders SET portal_id = 'sppra', direct_url = 'https://portalsindh.eprocure.gov.pk/#/?tender=EPADS-S-1&pdid=717344' WHERE id = ?`).run(spEligible.id);
+      enqueueDocumentJobs(spEligible.id, [{ url: 'https://apiprd.eprocure.gov.pk/dl?id=768301&guid=g1' }]);
+      const [spJob] = claimDueJobs(5, 10).filter(j => j.tender_id === spEligible.id);
+      failJob(spJob.id, 'Empty payload', { permanent: true });
+      refreshTenderDocFetchStatus(spEligible.id);
+
+      const spMulti = newTender('SPPRA Already Tried Multiple');
+      db.prepare(`UPDATE tenders SET portal_id = 'sppra', direct_url = 'https://portalsindh.eprocure.gov.pk/#/?tender=EPADS-S-2&pdid=717345' WHERE id = ?`).run(spMulti.id);
+      enqueueDocumentJobs(spMulti.id, [
+        { url: 'https://apiprd.eprocure.gov.pk/dl?id=768302&guid=g2' },
+        { url: 'https://apiprd.eprocure.gov.pk/dl?id=8981532&guid=g3' }
+      ]);
+      for (const j of claimDueJobs(10, 10).filter(x => x.tender_id === spMulti.id)) {
+        failJob(j.id, 'Empty payload', { permanent: true });
+      }
+      refreshTenderDocFetchStatus(spMulti.id);
+
+      const candidates = getFailedSppraTendersNeedingPublishedDocDiscovery();
+      expect(candidates.map(c => c.id)).toEqual([spEligible.id]);
     });
   });
 });

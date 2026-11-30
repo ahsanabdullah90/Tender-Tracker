@@ -104,7 +104,7 @@ export function enqueueDocumentJobs(
  * cannot loop forever). Prioritizes tracked/bookmarked ready tenders first, then open Inbox
  * ('ready') tenders by soonest closing deadline, then hidden 'awaiting_scope' listings.
  */
-export function claimDueJobs(limit: number = 5, leaseMinutes: number = 10): IngestJob[] {
+export function claimDueJobs(limit: number = 5, leaseMinutes: number = 5): IngestJob[] {
   const select = db.prepare(`
     SELECT j.id FROM document_ingest_jobs j
     LEFT JOIN tenders t ON t.id = j.tender_id
@@ -153,16 +153,17 @@ export function completeJob(jobId: string): boolean {
 
 /**
  * Records a failed attempt. Retries with exponential backoff (2 → 10 → 30 minutes) until
- * max_attempts is reached, then marks the job 'failed'. Returns the job's new status.
+ * max_attempts is reached (or immediately when `options.permanent` is true), then marks the
+ * job 'failed'. Returns the job's new status.
  */
-export function failJob(jobId: string, error: string): IngestJobStatus | null {
+export function failJob(jobId: string, error: string, options?: { permanent?: boolean }): IngestJobStatus | null {
   const job = db.prepare('SELECT attempts, max_attempts FROM document_ingest_jobs WHERE id = ?').get(jobId) as
     | { attempts: number; max_attempts: number }
     | undefined;
   if (!job) return null;
 
   const message = String(error || 'Unknown error').slice(0, 1000);
-  if (job.attempts >= job.max_attempts) {
+  if (options?.permanent || job.attempts >= job.max_attempts) {
     db.prepare(`
       UPDATE document_ingest_jobs SET status = 'failed', lease_until = NULL, last_error = ? WHERE id = ?
     `).run(message, jobId);
@@ -185,6 +186,10 @@ export function failJob(jobId: string, error: string): IngestJobStatus | null {
  */
 export function releaseExpiredLeases(): number {
   const tx = db.transaction(() => {
+    const expiredTenders = db.prepare(`
+      SELECT DISTINCT tender_id FROM document_ingest_jobs
+      WHERE status = 'processing' AND julianday(lease_until) < julianday('now') AND attempts >= max_attempts
+    `).all() as { tender_id: string }[];
     const exhausted = db.prepare(`
       UPDATE document_ingest_jobs
       SET status = 'failed', lease_until = NULL,
@@ -196,6 +201,9 @@ export function releaseExpiredLeases(): number {
       SET status = 'pending', lease_until = NULL, next_retry_at = CURRENT_TIMESTAMP
       WHERE status = 'processing' AND julianday(lease_until) < julianday('now')
     `).run().changes;
+    for (const row of expiredTenders) {
+      refreshTenderDocFetchStatus(row.tender_id);
+    }
     return exhausted + requeued;
   });
   return tx();
@@ -323,6 +331,7 @@ export function pruneAlreadyCachedPendingJobs(): number {
     FROM document_ingest_jobs j
     JOIN tenders t ON t.id = j.tender_id
     WHERE j.status = 'pending'
+      AND COALESCE(t.ingestion_status, 'ready') = 'ready'
       AND COALESCE(j.last_error, '') NOT LIKE '%Vision%'
       AND t.cached_dossiers IS NOT NULL
       AND t.cached_dossiers != '[]'
@@ -497,4 +506,31 @@ export function refreshTenderDocFetchStatus(tenderId: string, database: Database
   const status = deriveDocFetchStatus(getJobSummaryForTender(tenderId, database));
   database.prepare('UPDATE tenders SET doc_fetch_status = ? WHERE id = ?').run(status, tenderId);
   return status;
+}
+
+/**
+ * Returns SPPRA tenders whose initial listing document job failed permanently and have a `pdid=`
+ * parameter in `direct_url` with no other active or completed jobs yet.
+ */
+export function getFailedSppraTendersNeedingPublishedDocDiscovery(
+  limit: number = 50,
+  database: Database.Database = db
+): { id: string; direct_url: string }[] {
+  return database.prepare(`
+    SELECT t.id, t.direct_url
+    FROM tenders t
+    WHERE t.portal_id = 'sppra'
+      AND t.direct_url LIKE '%pdid=%'
+      AND t.pipeline_status != 'Passed'
+      AND t.doc_fetch_status = 'failed'
+      AND NOT EXISTS (
+        SELECT 1 FROM document_ingest_jobs j
+        WHERE j.tender_id = t.id AND j.status IN ('pending', 'processing', 'done')
+      )
+      AND (
+        SELECT COUNT(*) FROM document_ingest_jobs j
+        WHERE j.tender_id = t.id AND j.status = 'failed'
+      ) = 1
+    LIMIT ?
+  `).all(limit) as { id: string; direct_url: string }[];
 }

@@ -18,7 +18,6 @@ function mapPortalHealthRow(r: any): PortalHealth {
     login_url: r.login_url,
     auth_username: r.auth_username,
     has_credentials: Boolean(r.auth_password),
-    session_cookies: r.session_cookies,
     status: r.status,
     last_scan_at: r.last_scan_at,
     last_items_found: r.last_items_found,

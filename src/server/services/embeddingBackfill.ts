@@ -4,7 +4,7 @@ import {
   embedWithModelAsync,
   isModelEmbeddingAvailable,
   serializeEmbedding
-} from './embeddingService.js';
+} from '../domain/embeddingService.js';
 import {
   getTendersNeedingModelEmbedding,
   setTenderEmbeddingIfUnchanged

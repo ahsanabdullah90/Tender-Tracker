@@ -1,4 +1,4 @@
-import { PortalDefinition } from './portalList.js';
+import { PortalDefinition } from '../domain/portalList.js';
 import { ScrapeResult } from './parserHelpers.js';
 import { parseWithAdapters } from './adapters/registry.js';
 

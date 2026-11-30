@@ -1,6 +1,7 @@
 import { maxFileBytes } from './ingestBudget.js';
 import { reportNetworkOutcome, PASSIVE_SLOW_DOC_MS } from './networkMonitor.js';
 import { createSslTolerantDispatcher } from '../domain/tlsTransport.js';
+import { isHtmlContent } from '../domain/fileUtils.js';
 
 export const SPPRA_API_BASE = 'https://apiprd.eprocure.gov.pk';
 export const SPPRA_LIST_URL = `${SPPRA_API_BASE}/websiteportal/publicportal/1.0.0/api/v1/publicportal/getallpublictenders`;
@@ -181,7 +182,9 @@ export function parseSppraDownloadUrl(rawUrl: string): SppraDownloadFileParams |
   if (!rawUrl || !rawUrl.includes('downloadportalfilebyguid')) return null;
   try {
     const parsed = new URL(rawUrl);
-    if (!parsed.hostname.endsWith('eprocure.gov.pk')) return null;
+    const host = parsed.hostname.toLowerCase();
+    if (parsed.protocol !== 'https:') return null;
+    if (host !== 'eprocure.gov.pk' && !host.endsWith('.eprocure.gov.pk')) return null;
     if (!parsed.pathname.toLowerCase().includes('downloadportalfilebyguid')) return null;
     const idStr = parsed.searchParams.get('id');
     const guid = parsed.searchParams.get('guid')?.trim();
@@ -301,7 +304,14 @@ export async function downloadSppraFileBuffer(
 
   const base64Bytes = json?.data?.bytes;
   if (typeof base64Bytes !== 'string' || base64Bytes.length < 16) {
-    throw new Error(`SPPRA DMS returned empty file payload for file ID ${params.fileId}`);
+    const serverMsg = typeof json?.responseMessage === 'string' ? json.responseMessage.trim() : '';
+    const err: Error & { permanent?: boolean } = new Error(
+      `SPPRA DMS returned empty file payload for file ID ${params.fileId}${serverMsg ? `: ${serverMsg.slice(0, 140)}` : ''}`
+    );
+    if (json?.success === false && (String(json?.responseCode ?? '') === '03' || /not a valid base-?64/i.test(serverMsg))) {
+      err.permanent = true;
+    }
+    throw err;
   }
 
   const buf = Buffer.from(base64Bytes, 'base64');
@@ -309,12 +319,16 @@ export async function downloadSppraFileBuffer(
     throw new Error(`File too large (${(buf.length / 1024 / 1024).toFixed(1)} MB)`);
   }
 
+  const contentType = (json?.data?.contentType || 'application/pdf').trim();
+  if (buf.length === 0 || isHtmlContent(buf, contentType)) {
+    throw new Error(`Downloaded SPPRA DMS file ${params.fileId} is HTML or empty, not a valid document`);
+  }
+
   reportNetworkOutcome('apiprd.eprocure.gov.pk', true, {
     durationMs: Date.now() - startedAt,
     slowThresholdMs: PASSIVE_SLOW_DOC_MS
   });
 
-  const contentType = (json?.data?.contentType || 'application/pdf').trim();
   const fileName = (json?.data?.fileName || '').trim();
   (buf as any).contentType = contentType;
   if (fileName) {

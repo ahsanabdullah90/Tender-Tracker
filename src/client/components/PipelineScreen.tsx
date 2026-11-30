@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Archive, ExternalLink, Paperclip, TriangleAlert } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Archive, ExternalLink, Paperclip, TriangleAlert, Undo2 } from 'lucide-react';
 import { Tender, CorrigendumLog, OpportunityStatus, DocumentQueueStatus } from '../../shared/types';
+import { isSafeHttpUrl } from '../../shared/documentUtils';
 import { Button, Chip, DeadlineChip, DocStatusChip, EmptyState, Panel, SlideOver, Tabs } from '../ui';
 import { Detail, deadlineProvenance, getTenderDocProcessingState, useTick } from './inbox';
 import { PassConfirmModal } from './pipeline/PassConfirmModal';
@@ -18,6 +19,7 @@ interface PipelineScreenProps {
   onSetResultDate: (tenderId: string, date: string | null) => void;
   onTenderUpdated?: (tender: Tender) => void;
   onTenderDeleted?: (tenderId: string) => void;
+  onOpenVault?: () => void;
   focusId?: string | null;
 }
 
@@ -226,7 +228,26 @@ export function PipelineScreen(props: PipelineScreenProps) {
   const [openId, setOpenId] = useState<string | null>(props.focusId ?? null);
   const [showArchive, setShowArchive] = useState(false);
   const [passTarget, setPassTarget] = useState<Tender | null>(null);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+  const [lastPassed, setLastPassed] = useState<{ tender: Tender; previousStatus: OpportunityStatus } | null>(null);
+  const passUndoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useTick(60_000);
+
+  const handleStatusChange = async (id: string, status: Tender['pipeline_status']) => {
+    if (updatingStatus) return;
+    setUpdatingStatus(true);
+    try {
+      await props.onStatusChange(id, status);
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (passUndoTimerRef.current) clearTimeout(passUndoTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (props.focusId) {
@@ -246,12 +267,13 @@ export function PipelineScreen(props: PipelineScreenProps) {
           size="sm"
           variant={open.pipeline_status === s.status ? 'primary' : 'secondary'}
           aria-pressed={open.pipeline_status === s.status}
-          onClick={() => void props.onStatusChange(open.id, s.status)}
+          disabled={updatingStatus}
+          onClick={() => void handleStatusChange(open.id, s.status)}
         >
           {s.label}
         </Button>
       ))}
-      <Button size="sm" variant="danger" onClick={() => setPassTarget(open)}>
+      <Button size="sm" variant="danger" disabled={updatingStatus} onClick={() => setPassTarget(open)}>
         Pass
       </Button>
     </>
@@ -263,6 +285,8 @@ export function PipelineScreen(props: PipelineScreenProps) {
         <h1 className="text-xl font-bold">Pipeline</h1>
         <span className="font-mono text-sm text-ink-muted">{working.length}</span>
         <button
+          type="button"
+          aria-expanded={showArchive}
           onClick={() => setShowArchive(s => !s)}
           className="ml-auto inline-flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-accent hover:bg-accent-soft"
         >
@@ -276,6 +300,35 @@ export function PipelineScreen(props: PipelineScreenProps) {
         onChange={setView}
         items={[{ id: 'board', label: 'Board' }, { id: 'gantt', label: 'Gantt' }]}
       />
+
+      {lastPassed && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface-2 px-4 py-2.5 text-xs"
+        >
+          <span>
+            Passed <strong className="font-semibold text-ink">{lastPassed.tender.title}</strong>. Undo within 2 minutes before cached files are deleted.
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={async () => {
+                const restore = lastPassed;
+                if (passUndoTimerRef.current) clearTimeout(passUndoTimerRef.current);
+                setLastPassed(null);
+                await props.onStatusChange(restore.tender.id, restore.previousStatus);
+                setOpenId(restore.tender.id);
+              }}
+            >
+              <Undo2 className="h-3.5 w-3.5" /> Restore to {lastPassed.previousStatus}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setLastPassed(null)}>
+              Dismiss
+            </Button>
+          </div>
+        </div>
+      )}
 
       {working.length === 0 && view === 'board' ? (
         <Panel><EmptyState title="No tenders in your pipeline" body="Choose Track this bid on a tender in the Inbox and it will appear here." /></Panel>
@@ -307,7 +360,7 @@ export function PipelineScreen(props: PipelineScreenProps) {
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  {t.direct_url && t.direct_url !== '#' && (
+                  {isSafeHttpUrl(t.direct_url) && (
                     <a
                       href={t.direct_url}
                       target="_blank"
@@ -317,7 +370,7 @@ export function PipelineScreen(props: PipelineScreenProps) {
                       Open <ExternalLink className="h-3 w-3" />
                     </a>
                   )}
-                  <Button size="sm" onClick={() => void props.onStatusChange(t.id, 'New Opportunity')}>
+                  <Button size="sm" disabled={updatingStatus} onClick={() => void handleStatusChange(t.id, 'New Opportunity')}>
                     Reopen
                   </Button>
                 </div>
@@ -340,6 +393,7 @@ export function PipelineScreen(props: PipelineScreenProps) {
               onAcknowledgeCorrigendum={props.onAcknowledgeCorrigendum}
               onSaveNotes={props.onSaveNotes}
               onToggleBookmark={() => props.onToggleBookmark(open.id)}
+              onOpenVault={props.onOpenVault}
               onTenderUpdated={props.onTenderUpdated}
               onTenderDeleted={id => {
                 setOpenId(null);
@@ -356,9 +410,16 @@ export function PipelineScreen(props: PipelineScreenProps) {
           isOpen={Boolean(passTarget)}
           onClose={() => setPassTarget(null)}
           onConfirmPass={async (tenderId) => {
+            const passedTender = passTarget;
             await props.onStatusChange(tenderId, 'Passed');
             setOpenId(null);
             setPassTarget(null);
+            if (passUndoTimerRef.current) clearTimeout(passUndoTimerRef.current);
+            setLastPassed({ tender: passedTender, previousStatus: passedTender.pipeline_status });
+            passUndoTimerRef.current = setTimeout(() => {
+              passUndoTimerRef.current = null;
+              setLastPassed(null);
+            }, 120_000);
           }}
         />
       )}

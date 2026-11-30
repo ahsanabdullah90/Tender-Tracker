@@ -115,6 +115,7 @@ export function DeadlineRunway({ tenders, selectedDate, onSelectDate }: Deadline
             <button
               key={bucket.dateStr}
               type="button"
+              aria-pressed={isSelected}
               onClick={() => onSelectDate(isSelected ? null : bucket.dateStr)}
               title={`${bucket.dayLabel}: ${bucket.tenders.length} tender(s) closing`}
               className={`group flex cursor-pointer flex-col items-center rounded-lg border p-1.5 transition text-left ${

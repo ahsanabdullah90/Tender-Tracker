@@ -6,13 +6,24 @@ import {
   Plus,
   Search,
   SlidersHorizontal,
+  TriangleAlert,
   Undo2,
   X
 } from 'lucide-react';
-import { Tender, DomainTrack, CorrigendumLog, OpportunityStatus, PortalHealth, DocumentQueueStatus } from '../../shared/types';
+import {
+  Tender,
+  DomainTrack,
+  CorrigendumLog,
+  OpportunityStatus,
+  PortalHealth,
+  DocumentQueueStatus,
+  isInboxTenderStatus
+} from '../../shared/types';
+import { isSafeHttpUrl } from '../../shared/documentUtils';
 import { getPktDateKey } from '../../shared/pktDate';
 import { Button, EmptyState, Panel, Popover } from '../ui';
 import { DeadlineRunway, PortalPills, PortalSummaryItem, Detail, TenderRow, AddTenderModal, useTick } from './inbox';
+import { apiMutate } from '../utils/apiClient';
 import { formatRelativeAge } from '../utils/format';
 
 export {
@@ -41,12 +52,16 @@ export interface InboxScreenProps {
   onStatusChange: (tenderId: string, status: OpportunityStatus) => Promise<void>;
   onAcknowledgeCorrigendum: (logId: string) => Promise<void>;
   onSaveNotes: (tenderId: string, notes: string) => Promise<void>;
+  onSetResultDate?: (tenderId: string, date: string | null) => Promise<void> | void;
   onToggleBookmark: (tenderId: string) => void;
   onMarkViewed?: (tenderId: string) => void;
   focusId?: string | null;
+  onFocusConsumed?: () => void;
   onTenderUpdated?: (tender: Tender) => void;
   onTenderCreated?: (tender: Tender) => void;
   onTenderDeleted?: (tenderId: string) => void;
+  onManageKeywords?: () => void;
+  onOpenVault?: () => void;
   portals?: PortalHealth[];
   docQueue?: DocumentQueueStatus;
 }
@@ -69,9 +84,11 @@ export function InboxScreen(props: InboxScreenProps) {
   const [showClosedTenders, setShowClosedTenders] = useState(false);
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [urgent48hOnly, setUrgent48hOnly] = useState(false);
+  const [watchingOnly, setWatchingOnly] = useState(false);
   const [viewedIds, setViewedIds] = useState<Set<string>>(() => new Set());
   const [deletedIds, setDeletedIds] = useState<Set<string>>(() => new Set());
   const [deletingClosed, setDeletingClosed] = useState(false);
+  const [archivingExpired, setArchivingExpired] = useState(false);
 
   // Undo Toast state
   const [undoItem, setUndoItem] = useState<{ tender: Tender; status: OpportunityStatus } | null>(null);
@@ -86,9 +103,14 @@ export function InboxScreen(props: InboxScreenProps) {
 
   useEffect(() => {
     if (props.focusId) {
+      const target = tenders.find(t => t.id === props.focusId);
+      if (target) {
+        setWatchingOnly(target.pipeline_status === 'Watching');
+      }
       setSelectedId(props.focusId);
+      props.onFocusConsumed?.();
     }
-  }, [props.focusId]);
+  }, [props.focusId, tenders, props.onFocusConsumed]);
 
   useEffect(() => {
     return () => {
@@ -108,9 +130,9 @@ export function InboxScreen(props: InboxScreenProps) {
     props.onMarkViewed?.(id);
   };
 
-  // Base list of live tenders excluding manually deleted items
+  // Base list of live Inbox tenders excluding manually deleted and pipeline-stage items
   const activeTenders = useMemo(() => {
-    return tenders.filter(t => !deletedIds.has(t.id));
+    return tenders.filter(t => !deletedIds.has(t.id) && isInboxTenderStatus(t.pipeline_status));
   }, [tenders, deletedIds]);
 
   // Filter and sort tenders
@@ -121,6 +143,7 @@ export function InboxScreen(props: InboxScreenProps) {
   const isClosedUntracked = (t: Tender) => {
     // Flagged tenders stay visible until the operator confirms or passes them (decision 1).
     if (t.is_bookmarked || t.needs_review) return false;
+    if (t.pipeline_status === 'Watching') return false;
     if (t.closing_date && new Date(t.closing_date).getTime() < now) return true;
     const seenAt = (t.publish_date_source === 'upload_folder' ? t.created_at : t.publish_date) || t.created_at;
     if (!t.closing_date && seenAt && now - new Date(seenAt).getTime() > 90 * 86400000) return true;
@@ -178,6 +201,14 @@ export function InboxScreen(props: InboxScreenProps) {
     }).length;
   }, [activeTenders, now]);
 
+  const watchingCount = useMemo(() => {
+    return activeTenders.filter(t => t.pipeline_status === 'Watching').length;
+  }, [activeTenders]);
+
+  const extendedWatchedTenders = useMemo(() => {
+    return activeTenders.filter(t => Boolean(t.has_corrigendum) && !isTenderViewed(t));
+  }, [activeTenders, viewedIds]);
+
   // Tenders matching active category filters
   const filteredTenders = useMemo(() => {
     const urgentCutoff = now + 48 * 3600000;
@@ -192,6 +223,13 @@ export function InboxScreen(props: InboxScreenProps) {
         if (Number.isNaN(ms) || ms <= now || ms > urgentCutoff) return false;
       }
 
+      // 1c. Watching filter
+      if (watchingOnly) {
+        if (t.pipeline_status !== 'Watching') return false;
+      } else {
+        if (t.pipeline_status === 'Watching') return false;
+      }
+
       // 2. Portal filter
       if (selectedPortalId !== 'All' && t.portal_id !== selectedPortalId) {
         return false;
@@ -204,7 +242,7 @@ export function InboxScreen(props: InboxScreenProps) {
 
       return true;
     });
-  }, [activeTenders, unreadOnly, urgent48hOnly, now, viewedIds, selectedPortalId, selectedRunwayDate]);
+  }, [activeTenders, unreadOnly, urgent48hOnly, watchingOnly, now, viewedIds, selectedPortalId, selectedRunwayDate]);
 
   // Count hidden closed tenders in current filter
   const hiddenClosedTenders = useMemo(() => {
@@ -228,7 +266,9 @@ export function InboxScreen(props: InboxScreenProps) {
     if (sortBy === 'newest') {
       const time = (t: Tender) => {
         const at = t.publish_date || t.created_at;
-        return at ? new Date(at).getTime() : 0;
+        if (!at) return 0;
+        const ms = new Date(at).getTime();
+        return Number.isFinite(ms) ? ms : 0;
       };
       return list.sort((a, b) => time(b) - time(a));
     }
@@ -237,6 +277,7 @@ export function InboxScreen(props: InboxScreenProps) {
     const rank = (t: Tender) => {
       if (!t.closing_date) return Infinity;
       const at = new Date(t.closing_date).getTime();
+      if (!Number.isFinite(at)) return Infinity;
       return at < now ? Number.MAX_SAFE_INTEGER - (now - at) : at;
     };
     return list.sort((a, b) => rank(a) - rank(b));
@@ -266,6 +307,7 @@ export function InboxScreen(props: InboxScreenProps) {
 
   // Quick Action Handler (Track / Pass)
   const act = (tender: Tender, status: OpportunityStatus) => {
+    const prevSelectedId = selectedId;
     const index = ordered.findIndex(t => t.id === tender.id);
     const next = ordered[index + 1] ?? ordered[index - 1] ?? null;
     setSelectedId(next ? next.id : null);
@@ -280,7 +322,11 @@ export function InboxScreen(props: InboxScreenProps) {
 
     const res = props.onStatusChange(tender.id, status);
     if (res && typeof (res as any).then === 'function') {
-      void res;
+      void (res as Promise<void>).catch(() => {
+        if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+        setUndoItem(null);
+        setSelectedId(prevSelectedId);
+      });
     }
   };
 
@@ -291,7 +337,8 @@ export function InboxScreen(props: InboxScreenProps) {
     const revertedTender = undoItem.tender;
     setUndoItem(null);
 
-    await props.onStatusChange(revertedTender.id, 'New Opportunity');
+    await props.onStatusChange(revertedTender.id, revertedTender.pipeline_status);
+    setWatchingOnly(revertedTender.pipeline_status === 'Watching');
     setSelectedId(revertedTender.id);
   };
 
@@ -300,8 +347,13 @@ export function InboxScreen(props: InboxScreenProps) {
     setDeletingClosed(true);
     try {
       for (const t of hiddenClosedTenders) {
-        await fetch(`/api/tenders/${t.id}`, { method: 'DELETE' });
-        setDeletedIds(prev => new Set(prev).add(t.id));
+        try {
+          await apiMutate(`/api/tenders/${t.id}`, 'DELETE');
+          setDeletedIds(prev => new Set(prev).add(t.id));
+          props.onTenderDeleted?.(t.id);
+        } catch (err) {
+          console.error(`Failed to delete closed tender ${t.id}:`, err);
+        }
       }
     } finally {
       setDeletingClosed(false);
@@ -309,8 +361,14 @@ export function InboxScreen(props: InboxScreenProps) {
   };
 
   const handleArchiveExpired = async () => {
-    for (const t of expiredTenders) {
-      await props.onStatusChange(t.id, 'Passed');
+    if (archivingExpired || expiredTenders.length === 0) return;
+    setArchivingExpired(true);
+    try {
+      for (const t of expiredTenders) {
+        await props.onStatusChange(t.id, 'Passed');
+      }
+    } finally {
+      setArchivingExpired(false);
     }
   };
 
@@ -319,6 +377,7 @@ export function InboxScreen(props: InboxScreenProps) {
     const onKey = (e: KeyboardEvent) => {
       if (addingManual || e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
+      if ((target instanceof Element && target.closest('[role="dialog"]')) || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
       const tag = target?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) return;
 
@@ -353,7 +412,7 @@ export function InboxScreen(props: InboxScreenProps) {
       } else if (e.key === 'b' || e.key === 'B') {
         e.preventDefault();
         props.onToggleBookmark(selected.id);
-      } else if ((e.key === 'o' || e.key === 'O') && selected.direct_url && selected.direct_url !== '#') {
+      } else if ((e.key === 'o' || e.key === 'O') && isSafeHttpUrl(selected.direct_url)) {
         e.preventDefault();
         window.open(selected.direct_url, '_blank', 'noopener,noreferrer');
       }
@@ -370,7 +429,8 @@ export function InboxScreen(props: InboxScreenProps) {
     (bookmarkedOnly ? 1 : 0) +
     (corrigendumOnly ? 1 : 0) +
     (unreadOnly ? 1 : 0) +
-    (urgent48hOnly ? 1 : 0);
+    (urgent48hOnly ? 1 : 0) +
+    (watchingOnly ? 1 : 0);
   const filtering = activeFilters > 0 || searchQuery.trim() !== '';
 
   const exportCsvUrl = useMemo(() => {
@@ -380,8 +440,10 @@ export function InboxScreen(props: InboxScreenProps) {
     if (searchQuery.trim()) params.set('search', searchQuery.trim());
     if (bookmarkedOnly) params.set('bookmarkedOnly', 'true');
     if (corrigendumOnly) params.set('corrigendumOnly', 'true');
+    if (unreadOnly) params.set('unreadOnly', 'true');
+    if (watchingOnly) params.set('watchingOnly', 'true');
     return `/api/export/csv?${params.toString()}`;
-  }, [selectedTrack, selectedPortalId, searchQuery, bookmarkedOnly, corrigendumOnly]);
+  }, [selectedTrack, selectedPortalId, searchQuery, bookmarkedOnly, corrigendumOnly, unreadOnly, watchingOnly]);
 
   const totalUnreadAll = portalSummary.reduce((sum, p) => sum + (p.unread_count || 0), 0);
 
@@ -471,9 +533,21 @@ export function InboxScreen(props: InboxScreenProps) {
         )}>
           {() => (
             <div className="w-64 space-y-4 p-2">
-              <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-ink-muted">Domain</span>
+              <div className="block">
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-ink-muted">Domain</span>
+                  {props.onManageKeywords && (
+                    <button
+                      type="button"
+                      onClick={props.onManageKeywords}
+                      className="cursor-pointer text-xs font-semibold text-accent hover:underline"
+                    >
+                      Manage keywords →
+                    </button>
+                  )}
+                </div>
                 <select
+                  aria-label="Domain"
                   value={selectedTrack}
                   onChange={e => props.onSelectTrack(e.target.value)}
                   className="h-10 w-full rounded-lg border border-line bg-surface px-2"
@@ -481,7 +555,7 @@ export function InboxScreen(props: InboxScreenProps) {
                   <option value="All">All domains</option>
                   {tracks.map(t => <option key={t.id} value={t.name}>{t.name}</option>)}
                 </select>
-              </label>
+              </div>
               <label className="flex cursor-pointer items-center gap-2">
                 <input type="checkbox" checked={bookmarkedOnly} onChange={props.onToggleBookmarked} className="h-4 w-4 accent-[var(--accent)]" />
                 Bookmarked only
@@ -516,7 +590,7 @@ export function InboxScreen(props: InboxScreenProps) {
         summary={portalSummary}
         selectedPortalId={selectedPortalId}
         onSelectPortal={setSelectedPortalId}
-        totalActiveCount={activeTenders.length}
+        totalActiveCount={portalSummary.reduce((sum, p) => sum + p.total_count, 0)}
         totalUnreadCount={totalUnreadAll}
       />
 
@@ -573,6 +647,22 @@ export function InboxScreen(props: InboxScreenProps) {
               title="Filter opportunities closing within the next 48 hours"
             >
               Closing ≤48h ({urgent48hCount})
+            </button>
+          )}
+
+          {(watchingCount > 0 || watchingOnly) && (
+            <button
+              type="button"
+              onClick={() => setWatchingOnly(v => !v)}
+              aria-pressed={watchingOnly}
+              className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                watchingOnly
+                  ? 'bg-warn text-white'
+                  : 'border border-warn/30 bg-warn-soft text-warn hover:opacity-90'
+              }`}
+              title="Filter opportunities watched for date extension"
+            >
+              Watching ({watchingCount})
             </button>
           )}
 
@@ -636,6 +726,7 @@ export function InboxScreen(props: InboxScreenProps) {
                 if (corrigendumOnly) props.onToggleCorrigendum();
                 if (unreadOnly) setUnreadOnly(false);
                 if (urgent48hOnly) setUrgent48hOnly(false);
+                if (watchingOnly) setWatchingOnly(false);
                 if (searchQuery) props.onSearchChange('');
               }}
               className="ml-1 cursor-pointer text-xs font-semibold text-ink-muted underline hover:text-ink"
@@ -643,6 +734,33 @@ export function InboxScreen(props: InboxScreenProps) {
               Clear all
             </button>
           )}
+        </div>
+      )}
+
+      {/* Corrigendum / Extension Alert Banner */}
+      {extendedWatchedTenders.length > 0 && (
+        <div className="mb-4 flex items-center justify-between rounded-lg border border-warn/30 bg-warn-soft px-4 py-3 text-sm text-warn">
+          <div className="flex items-center gap-2">
+            <TriangleAlert className="h-5 w-5 shrink-0" />
+            <span>
+              <strong>Corrigendum / Extension Notice:</strong> {extendedWatchedTenders.length} opportunit{extendedWatchedTenders.length === 1 ? 'y has' : 'ies have'} an amended deadline or scope revision.
+            </span>
+          </div>
+          <Button
+            size="sm"
+            variant="secondary"
+            className="border-warn text-warn hover:bg-warn hover:text-white"
+            onClick={() => {
+              if (!corrigendumOnly) props.onToggleCorrigendum();
+              const target = extendedWatchedTenders[0];
+              if (target) {
+                setSelectedId(target.id);
+                markViewed(target.id);
+              }
+            }}
+          >
+            View Amended ({extendedWatchedTenders.length})
+          </Button>
         </div>
       )}
 
@@ -726,18 +844,21 @@ export function InboxScreen(props: InboxScreenProps) {
                 corrigenda={corrigenda}
                 docQueue={props.docQueue}
                 onTrack={() => act(selected, 'Under Review')}
+                onWatch={() => act(selected, selected.pipeline_status === 'Watching' ? 'New Opportunity' : 'Watching')}
                 onPass={() => act(selected, 'Passed')}
                 onSetResultDate={date => {
-                  props.onSaveNotes(selected.id, selected.status_notes || '');
-                  fetch(`/api/tenders/${selected.id}/result-date`, {
-                    method: 'PATCH',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ date })
-                  });
+                  if (props.onSetResultDate) {
+                    void props.onSetResultDate(selected.id, date);
+                  } else {
+                    void apiMutate(`/api/tenders/${selected.id}/result-date`, 'PATCH', { date })
+                      .then(() => props.onTenderUpdated?.({ ...selected, result_expected_date: date }))
+                      .catch(() => {});
+                  }
                 }}
                 onAcknowledgeCorrigendum={props.onAcknowledgeCorrigendum}
                 onSaveNotes={props.onSaveNotes}
                 onToggleBookmark={() => props.onToggleBookmark(selected.id)}
+                onOpenVault={props.onOpenVault}
                 onTenderUpdated={updated => {
                   props.onTenderUpdated?.(updated);
                 }}

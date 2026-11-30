@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AppShell } from '../../src/client/components/AppShell.js';
 import type { ScanStatus, NetworkStatus } from '../../src/shared/types.js';
@@ -34,7 +34,7 @@ describe('AppShell component', () => {
     expect(screen.queryByText(/sentinel/i)).not.toBeInTheDocument();
   });
 
-  it('navigates between main sections (Inbox, Pipeline, Sources & Keywords)', async () => {
+  it('navigates across grouped sidebar sections (Pursuit, Watchdog, System) and renders status badges', async () => {
     const user = userEvent.setup();
     const handleNavigate = vi.fn();
 
@@ -42,6 +42,10 @@ describe('AppShell component', () => {
       <AppShell
         section="inbox"
         onNavigate={handleNavigate}
+        vaultWarningCount={2}
+        portalsIssueCount={1}
+        portalsCount={20}
+        keywordsCount={5}
         scanStatus={idleScan}
         onRunScan={vi.fn()}
         themePref="system"
@@ -51,13 +55,29 @@ describe('AppShell component', () => {
       </AppShell>
     );
 
-    const pipelineBtn = screen.getByRole('button', { name: /Pipeline/ });
-    await user.click(pipelineBtn);
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(nav).getByText('Pursuit')).toBeInTheDocument();
+    expect(within(nav).getByText('Watchdog')).toBeInTheDocument();
+    expect(within(nav).getByText('System')).toBeInTheDocument();
+
+    expect(screen.getByRole('button', { name: /Inbox/ })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('vault-warning-badge')).toHaveTextContent('! 2');
+    expect(screen.getByTestId('portals-issue-badge')).toHaveTextContent('! 1');
+
+    await user.click(screen.getByRole('button', { name: /Pipeline/ }));
     expect(handleNavigate).toHaveBeenCalledWith('pipeline');
 
-    const sourcesBtn = screen.getByRole('button', { name: /Sources & Keywords/ });
-    await user.click(sourcesBtn);
-    expect(handleNavigate).toHaveBeenCalledWith('sources');
+    await user.click(screen.getByRole('button', { name: /Firm Vault/ }));
+    expect(handleNavigate).toHaveBeenCalledWith('vault');
+
+    await user.click(screen.getByRole('button', { name: /Portals/ }));
+    expect(handleNavigate).toHaveBeenCalledWith('portals');
+
+    await user.click(screen.getByRole('button', { name: /Keywords/ }));
+    expect(handleNavigate).toHaveBeenCalledWith('keywords');
+
+    await user.click(screen.getByRole('button', { name: /Settings & Data/ }));
+    expect(handleNavigate).toHaveBeenCalledWith('settings');
   });
 
   it('switches themes between System, Light, and Dark', async () => {
@@ -754,5 +774,68 @@ describe('AppShell component', () => {
     );
     expect(screen.getByTestId('doc-queue-indicator')).toHaveTextContent('Scope check queued (387 files)');
     expect(screen.getByTestId('doc-queue-indicator')).toHaveTextContent('Scope queue: 387 files · 200 listings');
+
+    // Once the document queue drains to 0, stale heldForScope / documentsDeferred counts must not re-appear
+    rerender(
+      <AppShell
+        section="inbox"
+        onNavigate={vi.fn()}
+        scanStatus={{
+          ...idleScan,
+          heldForScope: 93,
+          documentsDeferred: 4,
+          visionDeferred: 0,
+          docQueue: {
+            isFetching: false,
+            readyPending: 0,
+            readyTenders: 0,
+            awaitingScopePending: 0,
+            awaitingScopeTenders: 0,
+            totalPending: 0,
+            processing: 0,
+            processingTenders: 0,
+            completedInRun: 93
+          }
+        }}
+        onRunScan={vi.fn()}
+        themePref="system"
+        onThemePref={vi.fn()}
+      >
+        <div>Content</div>
+      </AppShell>
+    );
+    expect(screen.queryByTestId('doc-queue-indicator')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('scan-deferred')).not.toBeInTheDocument();
+
+    // While a scan is actively running, heldForScope is shown live
+    rerender(
+      <AppShell
+        section="inbox"
+        onNavigate={vi.fn()}
+        scanStatus={{
+          ...idleScan,
+          isScanning: true,
+          progressPercent: 40,
+          heldForScope: 12,
+          docQueue: {
+            isFetching: false,
+            readyPending: 0,
+            readyTenders: 0,
+            awaitingScopePending: 0,
+            awaitingScopeTenders: 0,
+            totalPending: 0,
+            processing: 0,
+            processingTenders: 0,
+            completedInRun: 0
+          }
+        }}
+        onRunScan={vi.fn()}
+        themePref="system"
+        onThemePref={vi.fn()}
+      >
+        <div>Content</div>
+      </AppShell>
+    );
+    expect(screen.getByTestId('scan-deferred')).toHaveTextContent('12 listing(s) held for document scope');
   });
 });

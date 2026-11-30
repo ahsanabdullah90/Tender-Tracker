@@ -70,13 +70,14 @@ export async function fetchHtmlSmart(
   url: string,
   cookieStr?: string,
   timeoutMs?: number,
-  ports: CrawlerPorts = activePorts
+  ports: CrawlerPorts = activePorts,
+  validateRedirectUrl?: (url: string) => void
 ): Promise<HtmlFetchResult> {
   if (ports.fetchHtml !== fetchHtmlWithTolerantAgent) {
     const html = await ports.fetchHtml(url, 0, cookieStr);
     return { html, finalUrl: url, cookies: cookieStr };
   }
-  return fetchHtmlWithMetadata(url, 0, cookieStr, false, true, timeoutMs);
+  return fetchHtmlWithMetadata(url, 0, cookieStr, false, true, timeoutMs, validateRedirectUrl);
 }
 
 /**

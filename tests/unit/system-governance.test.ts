@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { db, initDatabase } from '../../src/server/db/index.js';
@@ -15,6 +15,16 @@ import { isValidHealedTendersUrl } from '../../src/server/scrapers/healer.js';
 describe('System Governance, Security & Operational Invariants', () => {
   beforeEach(() => {
     initDatabase();
+  });
+
+  afterEach(() => {
+    try {
+      db.prepare(
+        "UPDATE portal_health SET auth_username = NULL, auth_password = NULL, login_url = NULL WHERE portal_id = 'pseb'"
+      ).run();
+      db.prepare("DELETE FROM app_settings WHERE key = 'ingest_ai_text_calls_per_day' OR key LIKE 'ingest_ai_text_calls_20%'").run();
+      db.prepare("DELETE FROM tenders WHERE id LIKE 'tender-ded3-%'").run();
+    } catch {}
   });
 
   describe('GOV-2: server.ts architectural boundary', () => {
@@ -251,7 +261,7 @@ describe('System Governance, Security & Operational Invariants', () => {
 
       const graph = new Map<string, string[]>();
       const stripComments = (source: string) =>
-        source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n\r]*/g, '');
+        source.replace(/("(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\n\r]*/g, (_m, str) => str || '');
       const importRe = /(?:import|export)\s+(?:type\s+)?(?:[\w*{},\s$]+)\s+from\s+['"](\.[^'"]+)['"]|import\s*\(\s*['"](\.[^'"]+)['"]\s*\)|import\s+['"](\.[^'"]+)['"]/g;
       for (const file of files) {
         const content = stripComments(fs.readFileSync(file, 'utf8'));
@@ -326,7 +336,7 @@ describe('System Governance, Security & Operational Invariants', () => {
       };
 
       const stripComments = (source: string) =>
-        source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n\r]*/g, '');
+        source.replace(/("(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\n\r]*/g, (_m, str) => str || '');
       const importRe = /(?:import|export)\s+(?:type\s+)?(?:[\w*{},\s$]+)\s+from\s+['"](\.[^'"]+)['"]|import\s*\(\s*['"](\.[^'"]+)['"]\s*\)|import\s+['"](\.[^'"]+)['"]/g;
       const violations: string[] = [];
 
@@ -361,6 +371,27 @@ describe('System Governance, Security & Operational Invariants', () => {
         }
       }
 
+      expect(violations).toEqual([]);
+    });
+
+    it('enforces zero db.prepare, db.exec, or better-sqlite3 usage outside src/server/db/', () => {
+      const srcRoot = path.resolve(__dirname, '../../src');
+      const violations: string[] = [];
+      const walk = (dir: string) => {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+          const full = path.join(dir, entry.name);
+          if (entry.isDirectory()) walk(full);
+          else if (/\.(ts|tsx)$/.test(entry.name)) {
+            const rel = path.relative(srcRoot, full).replace(/\\/g, '/');
+            if (rel.startsWith('server/db/')) continue;
+            const code = fs.readFileSync(full, 'utf8');
+            if (/\bdb\.(prepare|exec)\s*\(|from\s+['"]better-sqlite3['"]/.test(code)) {
+              violations.push(rel);
+            }
+          }
+        }
+      };
+      walk(srcRoot);
       expect(violations).toEqual([]);
     });
   });

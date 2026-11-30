@@ -12,6 +12,8 @@ import {
   deleteTenders,
   releaseStaleStagingTenders,
   getStaleAwaitingScopeTenderIds,
+  getExpiredWatchingTenderIds,
+  retireExpiredWatchingTenders,
   countAwaitingScopeTenders,
   countPendingFilePurges
 } from '../db/repositories/tenderLifecycleRepo.js';
@@ -26,6 +28,7 @@ import { canRunHeavyNetworkTask } from './networkMonitor.js';
 export interface RetentionReport {
   slimmedCount: number;
   expiredDeletedCount: number;
+  expiredWatchingRetiredCount?: number;
   passedRetiredCount: number;
   purgesRetriedCount: number;
   staleAwaitingScopeDeletedCount?: number;
@@ -41,6 +44,7 @@ export interface RetentionStatus {
   passedRetentionDays: number;
   pendingSlimCount: number;
   expiredUnreviewedCount: number;
+  pendingExpiredWatchingCount?: number;
   agedOutPassedCount: number;
   pendingPurgesCount: number;
   awaitingScopeCount?: number;
@@ -75,10 +79,10 @@ export function runRetentionCycle(options: { dryRun?: boolean; forceAll?: boolea
   }
 
   const configuredGrace = parseInt(getAppSetting('retention_grace_days') || '2', 10);
-  const graceDays = options.graceDays !== undefined
-    ? Math.max(0, options.graceDays)
-    : (isNaN(configuredGrace) ? 2 : Math.max(0, configuredGrace));
-  const passedRetentionDays = Math.max(1, parseInt(getAppSetting('retention_passed_days') || '10', 10));
+  const rawGrace = options.graceDays !== undefined ? options.graceDays : configuredGrace;
+  const graceDays = Number.isFinite(rawGrace) ? Math.min(90, Math.max(0, rawGrace)) : 2;
+  const configuredPassed = parseInt(getAppSetting('retention_passed_days') || '10', 10);
+  const passedRetentionDays = Number.isFinite(configuredPassed) ? Math.max(1, configuredPassed) : 10;
   const batchCap = 200;
 
   // 0. Release tenders stuck in 'staging' (e.g. the process died mid-ingest) so they become
@@ -122,6 +126,17 @@ export function runRetentionCycle(options: { dryRun?: boolean; forceAll?: boolea
       } else {
         report.staleAwaitingScopeDeletedCount = staleAwaitingScope.length;
       }
+    }
+  }
+
+  // 2c. Retire expired Watching tenders (closing date + 7 days has passed without extension)
+  const expiredWatching = getExpiredWatchingTenderIds(7, batchCap);
+  if (expiredWatching.length > 0) {
+    if (!isDryRun) {
+      const retireResult = retireExpiredWatchingTenders(expiredWatching);
+      report.expiredWatchingRetiredCount = retireResult.retiredCount;
+    } else {
+      report.expiredWatchingRetiredCount = expiredWatching.length;
     }
   }
 
@@ -178,6 +193,7 @@ export function getRetentionStatus(): RetentionStatus {
 
   const pendingSlim = getPassedTendersPendingSlim(2, 500);
   const expiredUnreviewed = getExpiredUnreviewedTenderIds(graceDays, 500);
+  const expiredWatching = getExpiredWatchingTenderIds(7, 500);
   const agedOutPassed = getAgedOutPassedTenderIds(passedRetentionDays, 500);
 
   const pendingPurgesCount = countPendingFilePurges(10);
@@ -196,6 +212,7 @@ export function getRetentionStatus(): RetentionStatus {
     passedRetentionDays,
     pendingSlimCount: pendingSlim.length,
     expiredUnreviewedCount: expiredUnreviewed.length,
+    pendingExpiredWatchingCount: expiredWatching.length,
     agedOutPassedCount: agedOutPassed.length,
     pendingPurgesCount,
     awaitingScopeCount: countAwaitingScopeTenders(),

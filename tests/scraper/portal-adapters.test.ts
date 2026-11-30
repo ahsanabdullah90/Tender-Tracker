@@ -10,7 +10,7 @@ import {
 import { bppraAdapter } from '../../src/server/scrapers/adapters/bppraAdapter.js';
 
 describe('PortalAdapter Registry & Specialized Connector Dispatch', () => {
-  it('resolves an adapter for all 19 canonical PORTAL_DEFINITIONS and falls back to genericAdapter for custom portals', () => {
+  it('resolves an adapter for all canonical PORTAL_DEFINITIONS and falls back to genericAdapter for custom portals', () => {
     const allAdapters = getAllPortalAdapters();
     expect(allAdapters.length).toBeGreaterThanOrEqual(10);
 
@@ -22,6 +22,8 @@ describe('PortalAdapter Registry & Specialized Connector Dispatch', () => {
 
     const custom = getPortalAdapter('custom_provincial_authority');
     expect(custom).toBe(genericAdapter);
+    expect(genericAdapter.portalIds).not.toContain('tender_services');
+    expect(getPortalAdapter('tender_services')).not.toBe(genericAdapter);
   });
 
   it('configures EPMS PPRA transport tuning (55s degraded timeout and no cookie forwarding on pagination)', () => {

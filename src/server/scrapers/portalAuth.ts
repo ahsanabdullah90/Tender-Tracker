@@ -1,6 +1,8 @@
 import { sslTolerantDispatcher } from './baseScraper.js';
 import fs from 'fs';
 import path from 'path';
+import { resolveSafeSubdir } from '../domain/fileUtils.js';
+import { strictDispatcher, isTlsFallbackError } from '../domain/tlsTransport.js';
 import { updatePortalHealth, SESSIONS_DIR } from '../db/index.js';
 
 export interface AuthResult {
@@ -18,7 +20,13 @@ export async function authenticatePortal(
   password: string,
   customLoginUrl?: string
 ): Promise<AuthResult> {
-  const sessionDir = path.resolve(SESSIONS_DIR, portalId);
+  const sessionDir = resolveSafeSubdir(SESSIONS_DIR, portalId);
+  if (!sessionDir) {
+    return {
+      success: false,
+      message: `Invalid portal identifier: ${portalId}`
+    };
+  }
   if (!fs.existsSync(sessionDir)) {
     fs.mkdirSync(sessionDir, { recursive: true });
   }
@@ -31,10 +39,10 @@ export async function authenticatePortal(
       params.append('email', username);
       params.append('password', password);
 
-      const res = await fetch(loginUrl, {
+      const requestOptions = {
         method: 'POST',
         redirect: 'manual',
-        dispatcher: sslTolerantDispatcher,
+        dispatcher: strictDispatcher,
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36',
@@ -42,7 +50,24 @@ export async function authenticatePortal(
           'Referer': loginUrl
         },
         body: params.toString()
-      } as any);
+      };
+      let res: Response;
+      try {
+        res = await fetch(loginUrl, requestOptions as any);
+      } catch (err) {
+        if (/^https:/i.test(loginUrl) && isTlsFallbackError(err)) {
+          res = await fetch(loginUrl, { ...requestOptions, dispatcher: sslTolerantDispatcher } as any);
+        } else {
+          throw err;
+        }
+      }
+
+      if (typeof (res as any).status === 'number' && (res as any).status >= 400) {
+        return {
+          success: false,
+          message: `Login endpoint returned HTTP ${(res as any).status}. Please verify credentials or login URL.`
+        };
+      }
 
       const bodyText = await res.text();
 

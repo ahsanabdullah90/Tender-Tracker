@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { isValidReferenceNo, normalizeReferenceNo } from '../../src/server/services/referenceNo.js';
+import {
+  isValidReferenceNo,
+  normalizeReferenceNo,
+  extractNormalizedReferencesFromText
+} from '../../src/server/services/referenceNo.js';
 
 describe('referenceNo (Procurement Reference Normalization & Validation)', () => {
   describe('isValidReferenceNo', () => {
@@ -67,10 +71,20 @@ describe('referenceNo (Procurement Reference Normalization & Validation)', () =>
     it('returns true for genuine procurement references', () => {
       expect(isValidReferenceNo('TSE-2425026')).toBe(true);
       expect(isValidReferenceNo('P&S/IT/2026/04')).toBe(true);
+      expect(isValidReferenceNo('FDE/PROC/2026/SOLAR')).toBe(true);
+      expect(isValidReferenceNo('No.F.1(2)/2026')).toBe(true);
       expect(isValidReferenceNo('NDMA/PROC/2026/01')).toBe(true);
       expect(isValidReferenceNo('PUNJAB-FDE-8821')).toBe(true);
       expect(isValidReferenceNo('TEVTA/GIZ/2026-99')).toBe(true);
       expect(isValidReferenceNo('PPRA-ADV-10492')).toBe(true);
+    });
+
+    it('extracts & references while ignoring URL path tokens', () => {
+      const refs = extractNormalizedReferencesFromText(
+        'Ref M&E/PROC/2026-01 details at https://portal.gov.pk/uploads/2026/FAKE-9999/notice.pdf'
+      );
+      expect(refs).toContain('meproc202601');
+      expect(refs).not.toContain('fake9999');
     });
   });
 

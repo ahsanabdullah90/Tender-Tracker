@@ -25,8 +25,9 @@ import { findSubmissionDeadlines } from '../services/documentExtractor.js';
 import { migrateDossierFilenames, reclassifyExistingDossiersFromText } from '../services/dossierStore.js';
 import { runRetentionCycle } from '../services/retention.js';
 import { backfillModelEmbeddings } from '../services/embeddingBackfill.js';
-import { drainDocumentQueue, type WorkerReport } from './ingestWorker.js';
+import { drainDocumentQueue, recoverFailedSppraDocumentJobs, type WorkerReport } from './ingestWorker.js';
 import { defaultNetworkMonitor, type NetworkMonitor } from '../services/networkMonitor.js';
+import { validateExternalHttpUrl } from '../services/urlSafety.js';
 
 export { getPktDateKey };
 
@@ -101,7 +102,9 @@ export class SchedulerController {
   private documentQueueInterval: NodeJS.Timeout | null = null;
   private startupDocDrainTimer: NodeJS.Timeout | null = null;
   private lastDailyHealthCheck: number = 0;
+  private drainingDocTick = false;
   private unsubscribeScanFinished: (() => void) | null = null;
+  private unsubscribeStartupHealthCheck: (() => void) | null = null;
   private readonly scanState: ScanStateStore;
   private readonly networkMonitor: NetworkMonitor;
   private readonly initialPorts?: Partial<SchedulerPorts>;
@@ -135,12 +138,19 @@ export class SchedulerController {
         }),
       reclassifyExistingDossiersFromText: () => reclassifyExistingDossiersFromText(),
       sendDigestWebhook: async (webhookUrl: string, payload: DigestSummary) => {
+        const verdict = validateExternalHttpUrl(webhookUrl);
+        if (!verdict.valid) {
+          throw new Error(`Blocked unsafe digest webhook URL: ${verdict.reason || 'invalid'}`);
+        }
         const res = await fetch(webhookUrl, {
           method: 'POST',
+          redirect: 'manual',
+          signal: AbortSignal.timeout(15000),
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
         });
         if (!res.ok) {
+          await res.body?.cancel?.().catch(() => {});
           throw new Error(`Digest webhook responded with HTTP ${res.status}`);
         }
       }
@@ -241,6 +251,8 @@ export class SchedulerController {
     // (skips heavy network work when degraded/offline or while a scan is active).
     if (this.documentQueueInterval) clearInterval(this.documentQueueInterval);
     this.documentQueueInterval = setInterval(async () => {
+      if (this.drainingDocTick) return;
+      this.drainingDocTick = true;
       try {
         const net = await this.networkMonitor.checkHealth();
         if (!this.networkMonitor.canRunHeavyTask(net)) {
@@ -248,12 +260,16 @@ export class SchedulerController {
         }
         if (this.networkMonitor.isDeepScanPending() && !this.scanState.isScanning()) {
           this.networkMonitor.setDeepScanPending(false);
-          this.ports.startCrawlerScan(undefined, false, { depth: 'deep' });
+          this.ports.startCrawlerScan(undefined, false, { depth: 'deep' }).catch(err =>
+            console.warn('[Tender Tracker Scheduler] Deep scan resume error:', err)
+          );
           return;
         }
         await this.ports.drainDocumentQueue();
       } catch (err) {
         console.warn('[Tender Tracker Scheduler] Document queue error:', err);
+      } finally {
+        this.drainingDocTick = false;
       }
     }, 2 * 60 * 1000);
 
@@ -266,6 +282,9 @@ export class SchedulerController {
         if (this.scanState.isScanning()) return;
         const net = await this.networkMonitor.checkHealth();
         if (!this.networkMonitor.canRunHeavyTask(net)) return;
+        await recoverFailedSppraDocumentJobs().catch(err =>
+          console.warn('[Tender Tracker Scheduler] SPPRA published-doc recovery note:', err)
+        );
         await this.ports.drainDocumentQueue();
       } catch (err) {
         console.warn('[Tender Tracker Scheduler] Startup document drain error:', err);
@@ -273,18 +292,32 @@ export class SchedulerController {
     }, 4000);
 
     // 2. Check if a catch-up scan is required; run daily health check after it finishes (docs/16 B7)
+    const scheduleStartupHealthCheck = () => {
+      if (this.scanState.isScanning()) {
+        this.unsubscribeStartupHealthCheck?.();
+        const unsub = this.scanState.onScanFinished(() => {
+          unsub();
+          if (this.unsubscribeStartupHealthCheck === unsub) {
+            this.unsubscribeStartupHealthCheck = null;
+          }
+          this.runDailyPortalHealthAdvisement().catch(e => console.warn('[Scheduler] Health check error:', e));
+        });
+        this.unsubscribeStartupHealthCheck = unsub;
+      } else {
+        this.runDailyPortalHealthAdvisement().catch(e => console.warn('[Scheduler] Health check error:', e));
+      }
+    };
+
     const catchUpTask = this.checkAndTriggerCatchUpScan();
     if (catchUpTask && typeof (catchUpTask as any).then === 'function') {
       (catchUpTask as Promise<any>)
-        .then(() => {
-          this.runDailyPortalHealthAdvisement().catch(e => console.warn('[Scheduler] Health check error:', e));
-        })
+        .then(scheduleStartupHealthCheck)
         .catch(err => {
           console.warn('[Scheduler] Catch-up scan error:', err);
-          this.runDailyPortalHealthAdvisement().catch(e => console.warn('[Scheduler] Health check error:', e));
+          scheduleStartupHealthCheck();
         });
     } else {
-      this.runDailyPortalHealthAdvisement().catch(e => console.warn('[Scheduler] Health check error:', e));
+      scheduleStartupHealthCheck();
     }
 
     // 3b. Opt-in once-per-PKT-day digest webhook dispatch
@@ -311,6 +344,8 @@ export class SchedulerController {
   stop(): void {
     this.unsubscribeScanFinished?.();
     this.unsubscribeScanFinished = null;
+    this.unsubscribeStartupHealthCheck?.();
+    this.unsubscribeStartupHealthCheck = null;
     if (this.startupDocDrainTimer) {
       clearTimeout(this.startupDocDrainTimer);
       this.startupDocDrainTimer = null;

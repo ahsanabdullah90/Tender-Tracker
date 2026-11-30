@@ -276,9 +276,13 @@ describe('App root component', () => {
     render(<App />);
 
     expect(screen.getByText('Tender Tracker')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Inbox/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Pipeline/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Sources & Keywords/i })).toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(nav).getByRole('button', { name: /Inbox/i })).toBeInTheDocument();
+    expect(within(nav).getByRole('button', { name: /Pipeline/i })).toBeInTheDocument();
+    expect(within(nav).getByRole('button', { name: /Firm Vault/i })).toBeInTheDocument();
+    expect(within(nav).getByRole('button', { name: /Portals/i })).toBeInTheDocument();
+    expect(within(nav).getByRole('button', { name: /Keywords/i })).toBeInTheDocument();
+    expect(within(nav).getByRole('button', { name: /Settings & Data/i })).toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByText('Solar Power System')).toBeInTheDocument();
@@ -299,8 +303,9 @@ describe('App root component', () => {
   it('navigates between sections and persists selection', async () => {
     const user = userEvent.setup();
     render(<App />);
+    const nav = screen.getByRole('navigation', { name: 'Main' });
 
-    const pipelineBtn = screen.getByRole('button', { name: /Pipeline/i });
+    const pipelineBtn = within(nav).getByRole('button', { name: /Pipeline/i });
     await user.click(pipelineBtn);
 
     await waitFor(() => {
@@ -308,13 +313,13 @@ describe('App root component', () => {
     });
     expect(localStorage.getItem('tt_section')).toBe('pipeline');
 
-    const sourcesBtn = screen.getByRole('button', { name: /Sources & Keywords/i });
-    await user.click(sourcesBtn);
+    const portalsBtn = within(nav).getByRole('button', { name: /Portals/i });
+    await user.click(portalsBtn);
 
     await waitFor(() => {
-      expect(screen.getByRole('tab', { name: /Portals/i })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Portals' })).toBeInTheDocument();
     });
-    expect(localStorage.getItem('tt_section')).toBe('sources');
+    expect(localStorage.getItem('tt_section')).toBe('portals');
   });
 
   it('handles SSE scan progress updates and re-fetches when scan finishes', async () => {
@@ -507,16 +512,20 @@ describe('App root component', () => {
     });
   });
 
-  it('handles Sources screen operations: tracks, portals, and data management', async () => {
+  it('handles Sidebar section operations: keywords, portals, settings/data management, and KPI scoping', async () => {
     const user = userEvent.setup();
     render(<App />);
 
-    // Navigate to sources
-    const sourcesBtn = screen.getByRole('button', { name: /Sources & Keywords/i });
-    await user.click(sourcesBtn);
+    // KPI strip is visible on Inbox
+    expect(await screen.findByText('Total monitored')).toBeInTheDocument();
+
+    // Navigate to Keywords via sidebar
+    const keywordsBtn = screen.getByRole('button', { name: /Keywords/i });
+    await user.click(keywordsBtn);
 
     await waitFor(() => {
-      expect(screen.getByRole('tab', { name: /Keywords/i })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Keywords & Domain Tracks' })).toBeInTheDocument();
+      expect(screen.queryByText('Total monitored')).not.toBeInTheDocument();
     });
 
     // 1. Add track
@@ -553,9 +562,9 @@ describe('App root component', () => {
       );
     });
 
-    // 3. Portals tab: update portal and verify HITL
-    const portalsTab = screen.getByRole('tab', { name: /Portals/i });
-    await user.click(portalsTab);
+    // 3. Portals view via sidebar: update portal and verify HITL
+    const portalsBtn = screen.getByRole('button', { name: /^Portals/i });
+    await user.click(portalsBtn);
 
     const editPortalBtn = screen.getByRole('button', { name: /Edit Federal PPRA \(EPADS\)/i });
     await user.click(editPortalBtn);
@@ -571,9 +580,11 @@ describe('App root component', () => {
       );
     });
 
-    // 4. Switch to Data tab and test Clear Inbox & Factory reset
-    const dataTab = screen.getByRole('tab', { name: 'Data' });
-    await user.click(dataTab);
+    // 4. Switch to Settings & Data via sidebar -> Storage & Logs sub-tab for Clear Inbox & Factory reset
+    const settingsBtn = screen.getByRole('button', { name: /Settings & Data/i });
+    await user.click(settingsBtn);
+
+    await user.click(screen.getByRole('tab', { name: 'Storage & Logs' }));
 
     const clearInboxBtn = await screen.findByRole('button', { name: 'Clear Inbox' });
     await user.click(clearInboxBtn);
@@ -705,7 +716,7 @@ describe('App root component', () => {
     });
   });
 
-  it('opens sources view on the Portals tab when Review portals is clicked from outage banner', async () => {
+  it('opens Portals view directly when Review portals is clicked from outage banner', async () => {
     const user = userEvent.setup();
     render(<App />);
 
@@ -713,8 +724,8 @@ describe('App root component', () => {
     await user.click(reviewBtn);
 
     await waitFor(() => {
-      expect(localStorage.getItem('tt_section')).toBe('sources');
-      expect(screen.getByRole('tab', { name: /Portals/i })).toHaveAttribute('aria-selected', 'true');
+      expect(localStorage.getItem('tt_section')).toBe('portals');
+      expect(screen.getByRole('button', { name: /^Portals/i })).toHaveAttribute('aria-current', 'page');
     });
   });
 
@@ -729,7 +740,7 @@ describe('App root component', () => {
     });
   });
 
-  it('handles error states in sources and banner navigation', async () => {
+  it('handles error states in settings/storage and migrates legacy sources section', async () => {
     const user = userEvent.setup();
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
@@ -737,14 +748,20 @@ describe('App root component', () => {
 
     render(<App />);
 
-    // Switch to Portals tab and Data tab
-    const dataTab = await screen.findByRole('tab', { name: 'Data' });
-    await user.click(dataTab);
+    // Legacy 'sources' section migrates cleanly to 'keywords'
+    await waitFor(() => {
+      expect(localStorage.getItem('tt_section')).toBe('keywords');
+      expect(screen.getByRole('heading', { name: 'Keywords & Domain Tracks' })).toBeInTheDocument();
+    });
+
+    // Navigate to Settings & Data -> Storage & Logs sub-tab
+    await user.click(screen.getByRole('button', { name: /Settings & Data/i }));
+    await user.click(await screen.findByRole('tab', { name: 'Storage & Logs' }));
 
     // Make fetch reject
     vi.spyOn(global, 'fetch').mockRejectedValue(new Error('Clear error'));
 
-    // Clear inbox in Data tab
+    // Clear inbox in Storage & Logs sub-tab
     const clearInboxBtn = screen.getByRole('button', { name: 'Clear Inbox' });
     await user.click(clearInboxBtn);
     const confirmDialog = screen.getByRole('dialog', { name: 'Clear the Inbox?' });
@@ -925,6 +942,87 @@ describe('App root component', () => {
       expect(urls.some(u => u.includes('/api/kpis'))).toBe(true);
       expect(urls.some(u => u.includes('/api/corrigenda'))).toBe(true);
       expect(urls.some(u => u.includes('/api/portals'))).toBe(false);
+    });
+  });
+
+  it('routes amended Watching tenders from KPI corrigendum alerts back to Inbox and counts them in Inbox unread badge', async () => {
+    const user = userEvent.setup();
+    const watchingTender = {
+      id: 't-watch-app-1',
+      canonical_id: 't-watch-app-1',
+      reference_no: 'REF-W1',
+      title: 'Amended Watching Solar Tender',
+      organization: 'NTDCL',
+      portal_id: 'epms_ppra',
+      portal_name: 'Federal PPRA (EPMS)',
+      direct_url: 'https://epms.ppra.gov.pk/1',
+      secondary_sources: [],
+      domain_tracks: ['Solar'],
+      matched_keywords: ['solar'],
+      match_score: 90,
+      publish_date: '2026-11-20',
+      closing_date: '2026-12-20T09:00:00Z',
+      closing_date_formatted: '20 Dec 2026',
+      estimated_value: null,
+      location: 'Islamabad',
+      description: 'Extended deadline.',
+      cached_dossiers: [],
+      has_corrigendum: 1,
+      pipeline_status: 'Watching',
+      status_notes: '',
+      is_bookmarked: 0,
+      viewed: 0,
+      created_at: '2026-11-20',
+      updated_at: '2026-11-26'
+    };
+
+    const prevFetch = global.fetch as any;
+    (global.fetch as any) = vi.fn(async (url: string, init?: RequestInit) => {
+      const u = String(url);
+      if (u.startsWith('/api/tenders/t-watch-app-1') && (!init?.method || init.method === 'GET')) {
+        return { ok: true, json: async () => watchingTender };
+      }
+      if (u.startsWith('/api/tenders?') || u === '/api/tenders') {
+        return { ok: true, json: async () => [watchingTender] };
+      }
+      if (u === '/api/corrigenda') {
+        return {
+          ok: true,
+          json: async () => [
+            {
+              id: 'corr-w1',
+              tender_id: 't-watch-app-1',
+              tender_title: 'Amended Watching Solar Tender',
+              change_type: 'deadline_extension',
+              previous_value: '10 Dec 2026',
+              new_value: '20 Dec 2026',
+              is_acknowledged: 0,
+              detected_at: '2026-11-26'
+            }
+          ]
+        };
+      }
+      return prevFetch(url, init);
+    });
+
+    render(<App />);
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+
+    await waitFor(() => {
+      expect(within(nav).getByRole('button', { name: /Inbox/i })).toHaveTextContent('1');
+    });
+
+    // Switch to Pipeline first, then click the KPI corrigendum banner link for the Watching tender
+    await user.click(within(nav).getByRole('button', { name: /Pipeline/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Submission deadline extended/i)).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: /Amended Watching Solar Tender/i }));
+
+    await waitFor(() => {
+      expect(within(nav).getByRole('button', { name: /Inbox/i })).toHaveAttribute('aria-current', 'page');
+      expect(screen.getAllByText('Amended Watching Solar Tender').length).toBeGreaterThanOrEqual(1);
     });
   });
 });

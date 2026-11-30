@@ -5,6 +5,7 @@
     "moduleResolution": "bundler",
     "isolatedModules": true,
     "moduleDetection": "force",
+    "strict": true,
     "skipLibCheck": true,
     "allowImportingTsExtensions": true,
     "noUnusedLocals": true,

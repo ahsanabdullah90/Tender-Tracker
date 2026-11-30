@@ -1,10 +1,69 @@
 import React from 'react';
-import type { DomainTrack, PortalHealth } from '../../../shared/types';
+import type { DigestSummary, DomainTrack, PortalHealth, SessionLogMeta } from '../../../shared/types';
+import { Panel } from '../../ui';
 
-export type SourcesTab = 'keywords' | 'portals' | 'data';
+export type SourcesTab = 'keywords' | 'portals' | 'vault' | 'data' | 'settings';
+export type SettingsSubTab = 'ai' | 'alerts' | 'storage';
+
+export type DigestAlertCounts = Pick<
+  DigestSummary,
+  'closingSoonCount' | 'unacknowledgedCorrigendaCount' | 'newMatchesLast24hCount'
+>;
+
+export interface BackupEntry {
+  name: string;
+  created_at: string;
+  size_bytes: number;
+}
+
+export interface StorageSummary {
+  total_bytes: number;
+  passed_bytes: number;
+  passed_tenders: number;
+  tenders_with_documents: number;
+  awaiting_scope_count?: number;
+  ai_configured?: boolean;
+  ai_masked_key?: string | null;
+  text_ai_configured?: boolean;
+  text_ai_masked_key?: string | null;
+  text_ai_base_url?: string;
+  text_ai_model?: string;
+  session_logs?: SessionLogMeta[];
+  retention?: {
+    enabled: boolean;
+    graceDays: number;
+    passedRetentionDays: number;
+    pendingSlimCount: number;
+    expiredUnreviewedCount: number;
+    pendingExpiredWatchingCount?: number;
+    agedOutPassedCount: number;
+    pendingPurgesCount?: number;
+    awaitingScopeCount?: number;
+  };
+  ingest_budgets?: {
+    upfrontTimeBudgetSec: number;
+    maxFileMb: number;
+    visionCallsPerScan: number;
+    visionCallsPerDay: number;
+    dailyVisionUsed: number;
+    aiTextCallsPerDay?: number;
+    dailyAiTextUsed?: number;
+  };
+  digest?: {
+    settings: {
+      enabled: boolean;
+      webhookUrl: string;
+      withinHours: number;
+      lastSentDatePkt: string | null;
+    };
+    summary: DigestAlertCounts;
+  };
+}
 
 export interface SourcesScreenProps {
   initialTab?: SourcesTab;
+  initialSettingsTab?: SettingsSubTab;
+  onVaultWarningsChange?: (count: number) => void;
   tracks: DomainTrack[];
   portals: PortalHealth[];
   onSaveTrack: (track: { id?: string; name: string; positive_keywords: string[]; negative_keywords: string[] }) => void;
@@ -12,11 +71,22 @@ export interface SourcesScreenProps {
   onUpdatePortal: (portalId: string, updates: Partial<PortalHealth>) => Promise<boolean> | void;
   onAddPortal?: (portal: { portal_name: string; tenders_url: string; base_url?: string; category?: string; tier?: string; access_mode?: string; login_url?: string }) => Promise<boolean> | void;
   onDeletePortal?: (portalId: string, options?: { removeUnreviewedTenders?: boolean }) => Promise<boolean> | void;
+  onPortalsChanged?: () => void;
   onLaunchHitl: (portalId: string) => void;
   onVerifyHitl: (portalId: string) => void;
   onScanSinglePortal: (portalId: string) => void;
-  onClearInbox: () => void;
-  onEraseAll: () => void;
+  onClearInbox: () => Promise<void> | void;
+  onEraseAll: () => Promise<void> | void;
+}
+
+export function DataSection({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+  return (
+    <Panel className="p-5">
+      <h2 className="text-base font-bold">{title}</h2>
+      {description && <p className="mt-1 text-ink-muted">{description}</p>}
+      <div className="mt-4">{children}</div>
+    </Panel>
+  );
 }
 
 export function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {

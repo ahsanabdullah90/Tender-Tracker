@@ -1,25 +1,37 @@
+import crypto from 'crypto';
+import fs from 'fs';
 import Database from 'better-sqlite3';
 import {
   DATA_DIR,
   BACKUPS_DIR,
   DOSSIERS_DIR,
+  FIRM_VAULT_DIR,
+  PROPOSALS_DIR,
   SESSIONS_DIR,
   MODELS_DIR,
   LOGS_DIR,
   TESSDATA_DIR,
-  DB_PATH
+  DB_PATH,
+  ensureDataDirectories
 } from '../domain/paths.js';
 
 export {
   DATA_DIR,
   BACKUPS_DIR,
   DOSSIERS_DIR,
+  FIRM_VAULT_DIR,
+  PROPOSALS_DIR,
   SESSIONS_DIR,
   MODELS_DIR,
   LOGS_DIR,
   TESSDATA_DIR,
-  DB_PATH
+  DB_PATH,
+  ensureDataDirectories
 };
+
+if (!fs.existsSync(DATA_DIR)) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+}
 
 export const db = new Database(DB_PATH);
 
@@ -39,8 +51,24 @@ export function closeDatabase(): void {
 export function safeJsonParse<T>(raw: string | null | undefined, fallback: T): T {
   if (!raw) return fallback;
   try {
-    return JSON.parse(raw);
+    const parsed = JSON.parse(raw);
+    if (parsed === null || parsed === undefined) return fallback;
+    if (Array.isArray(fallback) && !Array.isArray(parsed)) return fallback;
+    if (
+      !Array.isArray(fallback) &&
+      typeof fallback === 'object' &&
+      fallback !== null &&
+      (typeof parsed !== 'object' || Array.isArray(parsed))
+    ) {
+      return fallback;
+    }
+    return parsed as T;
   } catch {
     return fallback;
   }
+}
+
+/** Generates a compact time-sortable unique record ID with the given prefix. */
+export function generateRecordId(prefix: string): string {
+  return `${prefix}-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
 }

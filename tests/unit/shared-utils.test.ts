@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { getPktDateKey, endOfPktDayMs } from '../../src/shared/pktDate.js';
-import { isCorrigendumLabel } from '../../src/shared/documentUtils.js';
+import { isCorrigendumLabel, sanitizeOriginUrl } from '../../src/shared/documentUtils.js';
 import { detectExtensionAndMime } from '../../src/server/services/fileUtils.js';
 import { saveManualDossier } from '../../src/server/services/dossierManager.js';
 import { inferDocType } from '../../src/server/services/dossierStore.js';
@@ -91,5 +91,13 @@ describe('Phase 3A consolidated shared utilities', () => {
     expect(maskApiKey('AIzaSy1234567890WXYZ')).toBe('AIza••••WXYZ');
     const decoded = decodeBase64Payload('data:text/plain;base64,SGVsbG8=').toString('utf8');
     expect(decoded).toBe('Hello');
+  });
+
+  it('AUD-068: sanitizeOriginUrl accepts only HTTP/HTTPS origins and returns fallback otherwise', () => {
+    expect(sanitizeOriginUrl('https://portalsindh.eprocure.gov.pk/tenders?id=1')).toBe('https://portalsindh.eprocure.gov.pk');
+    expect(sanitizeOriginUrl('http://localhost:3000/api')).toBe('http://localhost:3000');
+    expect(sanitizeOriginUrl('javascript:alert(1)')).toBe('');
+    expect(sanitizeOriginUrl('ftp://files.example.org/a.pdf', 'https://fallback.test')).toBe('https://fallback.test');
+    expect(sanitizeOriginUrl('/relative/path', 'https://fallback.test')).toBe('https://fallback.test');
   });
 });

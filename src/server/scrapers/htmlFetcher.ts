@@ -7,7 +7,8 @@ import {
   isTlsFallbackError,
   isStrictTlsHandshakeError,
   markLegacyTlsHost,
-  isLegacyTlsHost
+  isLegacyTlsHost,
+  mergeCookieHeaders
 } from '../domain/tlsTransport.js';
 import { isTransientNetworkError, reportNetworkOutcome, PASSIVE_SLOW_HTML_MS } from '../services/networkMonitor.js';
 
@@ -24,21 +25,7 @@ export interface HtmlFetchResult {
   cookies?: string;
 }
 
-function mergeCookies(existing?: string, setCookieHeaders?: string[]): string | undefined {
-  const map = new Map<string, string>();
-  for (const part of (existing || '').split(';')) {
-    const trimmed = part.trim();
-    const eq = trimmed.indexOf('=');
-    if (eq > 0) map.set(trimmed.slice(0, eq).trim(), trimmed.slice(eq + 1).trim());
-  }
-  for (const raw of setCookieHeaders || []) {
-    const pair = raw.split(';')[0]?.trim() || '';
-    const eq = pair.indexOf('=');
-    if (eq > 0) map.set(pair.slice(0, eq).trim(), pair.slice(eq + 1).trim());
-  }
-  if (map.size === 0) return undefined;
-  return Array.from(map.entries()).map(([k, v]) => `${k}=${v}`).join('; ');
-}
+const MAX_HTML_BYTES = 20 * 1024 * 1024;
 
 function requestHtmlWithMetadata(
   url: string,
@@ -50,9 +37,10 @@ function requestHtmlWithMetadata(
     useLegacyTls: boolean;
     allowHttpDowngrade: boolean;
     timeoutMs?: number;
+    validateRedirectUrl?: (url: string) => void;
   }
 ): Promise<HtmlFetchResult> {
-  const { method, formBody, cookieStr, redirectCount, useLegacyTls, allowHttpDowngrade, timeoutMs } = options;
+  const { method, formBody, cookieStr, redirectCount, useLegacyTls, allowHttpDowngrade, timeoutMs, validateRedirectUrl } = options;
   const startedAt = Date.now();
   const reportTopLevel = redirectCount === 0 && !useLegacyTls;
   let parsedUrlForTelemetry: URL | null = null;
@@ -87,6 +75,9 @@ function requestHtmlWithMetadata(
     let parsedUrl: URL;
     try {
       parsedUrl = new URL(url);
+      if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+        return finishReject(new Error(`Unsupported URL scheme: ${parsedUrl.protocol}`));
+      }
       parsedUrlForTelemetry = parsedUrl;
     } catch {
       return finishReject(new Error(`Invalid URL: ${url}`));
@@ -116,21 +107,34 @@ function requestHtmlWithMetadata(
     };
 
     const handleResponse = (res: http.IncomingMessage) => {
-      const nextCookies = mergeCookies(cookieStr, res.headers?.['set-cookie']);
+      const nextCookies = mergeCookieHeaders(cookieStr, res.headers?.['set-cookie']);
 
       if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         res.resume();
-        const nextUrl = new URL(res.headers.location, url).toString();
-        const nextHost = new URL(nextUrl).hostname.toLowerCase();
+        let resolvedRedirect: URL;
+        try {
+          resolvedRedirect = new URL(res.headers.location, url);
+          if (resolvedRedirect.protocol !== 'http:' && resolvedRedirect.protocol !== 'https:') {
+            return finishReject(new Error(`Blocked non-HTTP redirect scheme: ${resolvedRedirect.protocol}`));
+          }
+          if (validateRedirectUrl) {
+            validateRedirectUrl(resolvedRedirect.toString());
+          }
+        } catch (err: any) {
+          return finishReject(err instanceof Error ? err : new Error(`Invalid redirect URL: ${res.headers.location}`));
+        }
+        const nextUrl = resolvedRedirect.toString();
+        const nextHost = resolvedRedirect.hostname.toLowerCase();
         // Never downgrade back to http:// if an http:// origin explicitly redirected us to https://
         const nextAllowDowngrade = allowHttpDowngrade && !(!isHttps && nextUrl.startsWith('https:'));
         return requestHtmlWithMetadata(nextUrl, {
           method: 'GET',
-          cookieStr: nextCookies,
+          cookieStr: nextHost === hostKey ? nextCookies : undefined,
           redirectCount: redirectCount + 1,
           useLegacyTls: nextHost === hostKey ? effectiveUseLegacyTls : false,
           allowHttpDowngrade: nextAllowDowngrade,
-          timeoutMs
+          timeoutMs,
+          validateRedirectUrl
         }).then(finishResolve).catch(finishReject);
       }
 
@@ -156,7 +160,16 @@ function requestHtmlWithMetadata(
       }
 
       const chunks: Buffer[] = [];
-      res.on('data', chunk => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
+      let totalBytes = 0;
+      res.on('data', chunk => {
+        const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+        totalBytes += buf.length;
+        if (totalBytes > MAX_HTML_BYTES) {
+          req.destroy();
+          return finishReject(new Error(`Portal HTML exceeded maximum limit (${MAX_HTML_BYTES} bytes)`));
+        }
+        chunks.push(buf);
+      });
       res.on('end', () => {
         if ((res as any).complete === false) {
           return finishReject(new Error('Portal HTML response truncated before completion'));
@@ -198,6 +211,7 @@ function requestHtmlWithMetadata(
       : client.get(url, reqOpts, handleResponse);
 
     req.on('error', (err: any) => {
+      if (settled) return;
       const msg = String(err?.message || '');
       // 1. Retry HTTPS TLS / cipher-record failures (including wrong version number) with legacySslTolerantAgent first
       if (isHttps && !effectiveUseLegacyTls && isTlsFallbackError(err)) {
@@ -225,6 +239,7 @@ function requestHtmlWithMetadata(
       finishReject(err);
     });
     req.on('timeout', () => {
+      if (settled) return;
       req.destroy();
       finishReject(new Error('Connection timed out'));
     });
@@ -242,7 +257,8 @@ export function fetchHtmlWithMetadata(
   cookieStr?: string,
   useLegacyTls: boolean = false,
   allowHttpDowngrade: boolean = true,
-  timeoutMs?: number
+  timeoutMs?: number,
+  validateRedirectUrl?: (url: string) => void
 ): Promise<HtmlFetchResult> {
   return requestHtmlWithMetadata(url, {
     method: 'GET',
@@ -250,7 +266,8 @@ export function fetchHtmlWithMetadata(
     redirectCount,
     useLegacyTls,
     allowHttpDowngrade,
-    timeoutMs
+    timeoutMs,
+    validateRedirectUrl
   });
 }
 

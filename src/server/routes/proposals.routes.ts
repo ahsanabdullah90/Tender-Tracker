@@ -1,0 +1,184 @@
+import { Request, Response, Router } from 'express';
+import fs from 'fs';
+import path from 'path';
+import {
+  asyncHandler,
+  getValidatedBody,
+  getValidatedQuery,
+  sendError,
+  v,
+  validateBody,
+  validateQuery,
+  type InferSchema
+} from './routeUtils.js';
+import {
+  PROPOSALS_DIR,
+  getProposalDraftById,
+  getTenderById,
+  listProposalDrafts,
+  listProposalSnapshots,
+  listRfpForms,
+  updateRfpFormStatus
+} from '../db/index.js';
+import { detectRfpPrescribedForms } from '../services/rfpFormsDetector.js';
+import {
+  approveAndBuildCustomDocument,
+  createCustomOutlineDraft,
+  ensureWorkingCopy,
+  freezeSubmittedSnapshot,
+  generateProposalPack
+} from '../services/proposalGenerator.js';
+import { PROPOSAL_PACK_TYPES } from '../../shared/types.js';
+
+const updateFormStatusSchema = v.object({
+  status: v.oneOf(['include', 'skip', 'manual'] as const, {
+    requiredMessage: 'status must be include, skip, or manual'
+  })
+});
+
+const generatePackSchema = v.object({
+  packType: v.oneOf(PROPOSAL_PACK_TYPES, {
+    requiredMessage: 'Valid packType is required'
+  }),
+  customTitle: v.optional(v.string({ trim: true }))
+});
+
+const createOutlineSchema = v.object({
+  title: v.nonEmptyString('title is required'),
+  topic: v.nonEmptyString('topic is required')
+});
+
+const approveOutlineSchema = v.object({
+  outline: v.optional(
+    v.array(
+      v.object({
+        heading: v.nonEmptyString('heading is required'),
+        notes: v.string()
+      })
+    )
+  )
+});
+
+const downloadQuerySchema = v.object({
+  kind: v.optional(v.oneOf(['docx', 'working', 'xlsx'] as const))
+});
+
+export function createProposalsRouter(): Router {
+  const router = Router();
+
+  router.get('/:tenderId', (req: Request, res: Response) => {
+    const tender = getTenderById(req.params.tenderId);
+    if (!tender) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+    res.json({
+      forms: listRfpForms(req.params.tenderId),
+      drafts: listProposalDrafts(req.params.tenderId),
+      snapshots: listProposalSnapshots(req.params.tenderId)
+    });
+  });
+
+  router.post('/:tenderId/forms/detect', (req: Request, res: Response) => {
+    const tender = getTenderById(req.params.tenderId);
+    if (!tender) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+    const forms = detectRfpPrescribedForms(req.params.tenderId);
+    res.json({ success: true, forms });
+  });
+
+  router.patch('/forms/:formId', validateBody(updateFormStatusSchema), (req: Request, res: Response) => {
+    const { status } = getValidatedBody<InferSchema<typeof updateFormStatusSchema>>(res, req);
+    const updated = updateRfpFormStatus(req.params.formId, status);
+    if (!updated) return sendError(res, 404, 'Prescribed form not found', 'NOT_FOUND');
+    res.json({ success: true, form: updated });
+  });
+
+  router.post('/:tenderId/generate', validateBody(generatePackSchema), asyncHandler(async (req: Request, res: Response) => {
+    const { packType, customTitle } = getValidatedBody<InferSchema<typeof generatePackSchema>>(res, req);
+    if (packType === 'custom_document') {
+      return sendError(res, 400, 'Use /custom-outline and /approve-outline to build custom documents', 'VALIDATION_ERROR');
+    }
+    const draft = await generateProposalPack({
+      tenderId: req.params.tenderId,
+      packType,
+      customTitle
+    });
+    if (!draft) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+    res.status(201).json({ success: true, draft });
+  }));
+
+  router.post('/drafts/:draftId/working-copy', (req: Request, res: Response) => {
+    const existing = getProposalDraftById(req.params.draftId);
+    if (!existing) return sendError(res, 404, 'Proposal draft not found', 'NOT_FOUND');
+    if (existing.status === 'submitted') {
+      return sendError(res, 400, 'Submitted drafts are locked and cannot create a working copy', 'VALIDATION_ERROR');
+    }
+    const result = ensureWorkingCopy(req.params.draftId);
+    if (!result) return sendError(res, 404, 'Word draft file not found', 'NOT_FOUND');
+    res.json({ success: true, created: result.created, draft: result.draft });
+  });
+
+  router.post('/:tenderId/custom-outline', validateBody(createOutlineSchema), (req: Request, res: Response) => {
+    const { title, topic } = getValidatedBody<InferSchema<typeof createOutlineSchema>>(res, req);
+    const draft = createCustomOutlineDraft({ tenderId: req.params.tenderId, title, topic });
+    if (!draft) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+    res.status(201).json({ success: true, draft });
+  });
+
+  router.post('/drafts/:draftId/approve-outline', validateBody(approveOutlineSchema), asyncHandler(async (req: Request, res: Response) => {
+    const existing = getProposalDraftById(req.params.draftId);
+    if (!existing) return sendError(res, 404, 'Custom outline draft not found', 'NOT_FOUND');
+    if (existing.pack_type !== 'custom_document' || existing.status === 'submitted') {
+      return sendError(res, 400, 'Draft is not an editable custom_document outline', 'VALIDATION_ERROR');
+    }
+    const { outline } = getValidatedBody<InferSchema<typeof approveOutlineSchema>>(res, req);
+    const finalOutline = outline && outline.length > 0 ? outline : existing.outline_json || [];
+    if (finalOutline.length === 0) {
+      return sendError(res, 400, 'Custom outline cannot be empty', 'VALIDATION_ERROR');
+    }
+    const draft = await approveAndBuildCustomDocument(req.params.draftId, outline);
+    if (!draft) return sendError(res, 404, 'Custom outline draft not found', 'NOT_FOUND');
+    res.json({ success: true, draft });
+  }));
+
+  router.get('/drafts/:draftId/download', validateQuery(downloadQuerySchema), (req: Request, res: Response) => {
+    const draft = getProposalDraftById(req.params.draftId);
+    if (!draft) return sendError(res, 404, 'Proposal draft not found', 'NOT_FOUND');
+    const { kind } = getValidatedQuery<InferSchema<typeof downloadQuerySchema>>(res);
+    const targetPath =
+      kind === 'working'
+        ? draft.working_docx_path
+        : kind === 'xlsx'
+          ? draft.xlsx_path
+          : kind === 'docx'
+            ? draft.docx_path
+            : draft.docx_path || draft.xlsx_path;
+
+    if (!targetPath) {
+      return sendError(res, 404, 'Generated file not found on disk', 'NOT_FOUND');
+    }
+    const proposalsRoot = path.resolve(PROPOSALS_DIR);
+    const resolvedTarget = path.resolve(targetPath);
+    if (!resolvedTarget.startsWith(proposalsRoot + path.sep)) {
+      return sendError(res, 400, 'Invalid proposal file path', 'BAD_REQUEST');
+    }
+    try {
+      if (!fs.statSync(resolvedTarget).isFile()) {
+        return sendError(res, 404, 'Generated file not found on disk', 'NOT_FOUND');
+      }
+    } catch {
+      return sendError(res, 404, 'Generated file not found on disk', 'NOT_FOUND');
+    }
+    res.download(resolvedTarget, path.basename(resolvedTarget));
+  });
+
+  router.post('/:tenderId/snapshot', (req: Request, res: Response) => {
+    if (!getTenderById(req.params.tenderId)) {
+      return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+    }
+    const snapshot = freezeSubmittedSnapshot(req.params.tenderId);
+    if (!snapshot) {
+      return sendError(res, 400, 'No generated proposal files are available to freeze into a snapshot', 'VALIDATION_ERROR');
+    }
+    res.status(201).json({ success: true, snapshot });
+  });
+
+  return router;
+}

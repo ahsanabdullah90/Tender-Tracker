@@ -12,10 +12,16 @@
  * Run with TENDER_DATA_DIR pointing at a scratch folder so the live database is never touched.
  */
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import * as cheerio from 'cheerio';
-import { PORTAL_DEFINITIONS } from '../src/server/scrapers/portalList.js';
-import { fetchHtmlWithTolerantAgent, parsePortalHtml } from '../src/server/scrapers/crawlerEngine.js';
+import { PORTAL_DEFINITIONS } from '../src/server/domain/portalList.js';
+import { fetchHtmlWithTolerantAgent } from '../src/server/scrapers/htmlFetcher.js';
+import { parsePortalHtml } from '../src/server/scrapers/portalParsers.js';
+
+if (!process.env.TENDER_DATA_DIR) {
+  process.env.TENDER_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-capture-fixture-'));
+}
 
 const MAX_BYTES = 50 * 1024;
 const MAX_ROWS = 25;

@@ -52,10 +52,18 @@ export function formatSessionFilename(date: Date = new Date()): string {
 /**
  * Formats a single log entry line with timestamp and level
  */
+export function redactSecrets(text: string): string {
+  return text
+    .replace(/\bAIza[0-9A-Za-z_-]{20,}/g, '[REDACTED_GEMINI_KEY]')
+    .replace(/\bsk-[0-9A-Za-z_-]{16,}/g, '[REDACTED_API_KEY]')
+    .replace(/(Bearer\s+)[A-Za-z0-9._~+/=-]{12,}/gi, '$1[REDACTED_TOKEN]')
+    .replace(/([?&](?:key|api_key|apikey|token|password|secret)=)[^&\s'"]+/gi, '$1[REDACTED]');
+}
+
 export function formatLogEntry(level: LogLevel, args: any[]): string {
   const timestamp = new Date().toISOString();
   const raw = util.format(...args);
-  const clean = stripAnsi(raw);
+  const clean = redactSecrets(stripAnsi(raw));
   return `[${timestamp}] [${level}] ${clean}\n`;
 }
 
