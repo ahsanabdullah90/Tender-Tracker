@@ -1,15 +1,15 @@
 # 14. Active Backlog & Next Steps
 
-**Last updated:** 2026-11-30 · **System Baseline:** v1.9.0 (Plans A–F implemented: BidBrief, 48h Closing Alerts & Digest, Two-Speed Pagination, Parallel Portal Workers & `ScraperErrorCode`, Production Runtime Separation, Offline `local_ocr` Fallback, Standalone Desktop Window & System Tray, and Network Health Monitor & Anti-Corruption Safeguards; Master Plan Workstreams A–G, Architectural Milestones #1–#5, Migration `v7`–`v10`, UNDP Pakistan Multilateral Connector, and Comprehensive Codebase Audit Waves A–D `AUD-001`–`AUD-068` completed).
+**Last updated:** 2026-12-01 · **System Baseline:** v1.9.0 (Plans A–F implemented: BidBrief, 48h Closing Alerts & Digest, Two-Speed Pagination, Parallel Portal Workers & `ScraperErrorCode`, Production Runtime Separation, Offline `local_ocr` Fallback, Standalone Desktop Window & System Tray, and Network Health Monitor & Anti-Corruption Safeguards; Master Plan Workstreams A–G, Architectural Milestones #1–#5, Migration `v7`–`v10`, WS1–WS5 Firm Vault & Proposal Studio, UNDP & World Bank Multilateral Connectors, Comprehensive Codebase Audit Waves A–D `AUD-001`–`AUD-068`, and Upgrade Wave 2 (`2.1`–`2.5`) completed).
 
-This document tracks **active operational items and approved non-breaking feature plans**. All historical investigations and completed fixes are archived in [`docs/archive/`](./archive/).
+This document tracks **active operational monitoring and completed feature workstreams**. All historical investigations and archived fix logs live in [`docs/archive/`](./archive/).
 
 ---
 
 ## 1. Portal Maintenance & Periodic Connector Monitoring
 
 ### Item 1: Connector & Session Monitoring
-- **Active Regulatory Coverage (`14/14` online in live DB — full 7-portal statutory backbone active):**
+- **Active Regulatory Coverage (`15/15` canonical statutory + multilateral connectors online — full 7-portal statutory backbone active):**
   - `epms_ppra`: Open Federal PPRA EPMS (`https://epms.ppra.gov.pk/public/tenders/active-tenders?status=1`, `tier: 'http'`, `accessMode: 'public'`, 50/page, `quickMaxPages: 4` / `deepMaxPages: 20`), paired with deterministic detail-page `BidBrief`, cancelled-reason/corrigendum-badge/`&#38;` parser guards (`parseEpmsDetailHtml` in `src/server/scrapers/portalParsers.ts`), and folder-aware `/pdf?file=` labels (`dossierManager.ts`). Legacy `epads` is retired in `deleted_portals` while preserving historical tenders.
   - `punjab_eproc`: Primary Punjab provincial source (`https://eproc.punjab.gov.pk/ActiveTenders.aspx`, ASP.NET postback pagination bumped to `quickMaxPages: 3` / `deepMaxPages: 10`), aggregating tenders across Punjab departments and authorities centrally.
   - `bppra`: Upgraded Balochistan BPPRA (`https://bpptwo.vdc.services:5451/Tenders`, `tier: 'playwright'`) with `src/server/scrapers/bppraScraper.ts` for Blazor `Active Tenders` 100/page pagination + `/RFP`, `/PreQualification`, and `/EOI` tabs, `District` location & `Corrigendum` extraction (`portalParsers.ts`), and deterministic `:9446` NIT JSON API `BidBrief` / FTS5 text & automatic BOQ PDF discovery (`tenderAnalysis.ts`).
@@ -22,9 +22,9 @@ This document tracks **active operational items and approved non-breaking featur
 
 ---
 
-## 2. Planned Improvements & Active Workstreams (Planned — Not Yet Executed)
+## 2. Completed Workstreams (WS1–WS5) & Upgrade Wave 2 (2.1–2.5)
 
-No code has been written for any workstream in this section. Workstreams 1–4 are approved designs; Workstream 5 is a draft scope expansion specified in [`15-rfp-lifecycle-design.md`](./15-rfp-lifecycle-design.md).
+All workstreams below (WS1–WS5) and Upgrade Wave 2 items (`2.1`–`2.5`) have been implemented and verified. Design rationales and detailed schemas for WS5 live in [`15-rfp-lifecycle-design.md`](./15-rfp-lifecycle-design.md).
 
 ### Execution Order, Sentinel Ports & Dependencies
 
@@ -89,18 +89,106 @@ Every workstream ships with tests mirroring the `src/` layout, synchronized docs
   3. **Detail Enrichment & ToR PDF Discovery:** Extract the detail-page ToR text into `extracted_text` / `BidBrief` and queue `uploadtor/*.pdf` links as primary dossier attachments.
 - **Acceptance Criteria:** Offline fixture tests proving the 11 Tender cards are ingested, firm-level EOIs (e.g. BRDS workshop EOI, HOPE'87 evaluation ITB) are kept, and individual STTA roles plus HR jobs are rejected; ToR PDF links are queued as attachments.
 
-#### Planned Workstream 5: RFP Lifecycle, Multi-Company / JV Firm Vault & Proposal Studio (Draft — Under Design)
-- **Full specification:** [`15-rfp-lifecycle-design.md`](./15-rfp-lifecycle-design.md) — operator decisions, scope boundaries, data model, forms inventory, output catalog, versioning, formatting standard, and acceptance criteria.
+#### Completed Workstream 5: RFP Lifecycle, Multi-Company / JV Firm Vault & Proposal Studio (Phases 5a–5d)
+- **Status:** **COMPLETED** (`5a`–`5d` + **Upgrade 2.3** bulk card extraction & post-award Vault learning loop verified; see [`15-rfp-lifecycle-design.md`](./15-rfp-lifecycle-design.md)).
 - **Summary:**
   - **Memory & Performance:** Single-process Node.js with up to 2 GB RAM headroom for fast in-memory dot-product vector ranking, multi-page PDF processing, and Word/Excel compilation (<15ms retrieval, sub-second UI responsiveness, no ChromaDB daemons).
-  - **Firm Vault (Hybrid Knowledge Model):** Layer 1 reference documents (1–5 past proposals) + Layer 2A typed, operator-verified Knowledge Cards (`project_credential`, `personnel_cv`, `statutory_proof`) + Layer 2B 1,500-char overlapping text chunks for narrative/methodology RAG; Fact-Lock rule with `[ACTION REQUIRED: …]` callouts instead of invented facts.
+  - **Firm Vault (Hybrid Knowledge Model):** Layer 1 reference documents (1–5 past proposals, multi-file upload) + Layer 2A typed, operator-verified Knowledge Cards (`project_credential`, `personnel_cv`, `statutory_proof`, `methodology_block`, `boilerplate_block`, including one-click **Extract Cards** via `firm_private` Text AI + deterministic fallback) + Layer 2B 1,500-char overlapping text chunks for narrative/methodology RAG; Fact-Lock rule with `[ACTION REQUIRED: …]` callouts instead of invented facts.
   - **Sentinel Compliance Gap Engine:** Zero-shot compliance auditor checking RFP text against firm credentials, saving to `tenders.gap_report` and rendering interactive risk cards in `Detail.tsx`.
-  - **Multi-Company & JV:** Company registry with per-company letterheads; per-bid Lead Bidder + JV partners with attributed pooling and per-member statutory checks.
+  - **Multi-Company & JV:** Company registry with per-company letterheads and logos; per-bid Lead Bidder + JV partners with attributed pooling and per-member statutory checks.
   - **RFP Prescribed Forms Inventory:** Forms in the RFP / EOI / PQ detected and used as-is (fidelity `exact` / `rebuilt` / `manual`), with house templates only as fallback.
   - **Outputs:** 4 Word packs (Go/No-Go & Compliance, Pre-Bid Queries, Technical Proposal, Submission & Declarations), an A4-formatted Excel Financial Framework (heads and guidance; figures entered by the operator), and an outline-first Custom Document Builder. English only; no embedded signatures or stamps.
-  - **Versioning & Word Hand-Off:** Immutable generated versions, a safe `-WORKING.docx` working copy that the app never overwrites, section redrafts as paste-in snippets, stale flags on corrigenda or card changes, and a frozen submitted snapshot.
-  - **Operations:** Firm Vault and submitted snapshots added to daily backups; firm content never logged; dedicated AI budget.
-- **Phases:** **5a Foundation & Gap Analysis (COMPLETED)** → **5b Evaluate (COMPLETED)** → **5c Propose (COMPLETED)** → **5d Custom (COMPLETED)** (all acceptance criteria verified across Phases 4–5).
+  - **Versioning, Word Hand-Off & Post-Award Loop:** Immutable generated versions, a safe `-WORKING.docx` working copy that the app never overwrites, stale flags on corrigenda or card changes, frozen SHA-256 submitted snapshots, and one-click **Promote to Vault** from `Won`/`Submitted` bids.
+  - **Operations:** Firm content never logged (`SEC-4`); dedicated daily text budget (`ingest_ai_text_calls_per_day`).
+
+#### Completed Upgrade Wave 2 (Upgrades 2.1–2.5, December 1, 2026)
+- **2.1 — BPPRA Blazor Hardening & Multi-Endpoint `:9446` API (`bppraScraper.ts`, `bppraAdapter.ts`):** Added NIT/RFP/PQN report routing, nested JSON unwrapping, eligibility + BOQ enrichment, and Blazor tab stability tests.
+- **2.2 — World Bank Pakistan Connector (`worldbankAdapter.ts`, `portalList.ts`):** Added the 22nd canonical portal querying `search.worldbank.org/api/v2/procnotices` for Pakistan firm procurement notices (`format=json`).
+- **2.3 — Bulk Vault Extraction & Post-Award Learning Loop (`vaultCardExtractor.ts`):** Multi-file Vault uploads, `POST /api/vault/documents/:id/extract-cards`, **Proposal Studio** enabled on `Won` bids, and `POST /api/proposals/drafts/:draftId/promote-to-vault`.
+- **2.4 — Native SMTP Daily Digest Channel (`smtpDigest.ts`, `scheduler.ts`, `system.routes.ts`, `AlertsExportPanel.tsx`):** Zero-dependency TLS/STARTTLS email digest delivery alongside webhooks, `SEC-4` password masking, `SEC-5` hostname SSRF protection, and `POST /api/system/digest/test`.
+- **2.5 — Documentation Housekeeping (`docs/14`, `docs/15`, `docs/12`, `README.md`):** Synchronized lifecycle design status headers, completed workstreams, v8–v10 tables, and `README.md` navigation links.
+
+#### Completed Upgrade Wave 3 (`3.1`–`3.5` + Native Anthropic Claude, December 1, 2026)
+- **3.1 — Full Vault & Proposal Backup Bundles (`src/server/domain/zipArchive.ts`, `src/server/db/repositories/systemRepo.ts`, `src/server/routes/system.routes.ts`, `src/client/components/sources/StorageLogsPanel.tsx`):** Daily and manual `*_bundle.zip` archives bundling SQLite, `data/firm-vault/`, `data/proposals/`, and SHA-256 `manifest.json` with 15-day pruning and `GET /api/backups/:filename/download`.
+- **3.2 — Section-Level AI Redrafting & Snippets (`src/server/services/proposalGenerator.ts`, `src/server/routes/proposals.routes.ts`, `src/client/components/inbox/ProposalStudioSection.tsx`):** `POST /api/proposals/:tenderId/redraft-section` and standalone `.docx` snippet downloads without altering `-WORKING.docx`.
+- **3.3 — Asian Development Bank (`adb`) Connector (`src/server/scrapers/adapters/adbAdapter.ts`, `src/server/domain/portalList.ts`, `src/server/domain/detailDiscovery.ts`):** Registered `adb` as the 23rd canonical portal (`tier: 'playwright'`, `accessMode: 'cloudflare'`, Pakistan firm-only filtering).
+- **3.4 — Calendar `.ics` Export & Pipeline Analytics (`src/server/services/calendarExport.ts`, `src/client/components/inbox/DetailHeader.tsx`, `src/client/components/PipelineScreen.tsx`):** RFC 5545 `.ics` deadline export (`GET /api/export/ics`) with 48h/24h reminders and Pipeline Analytics (Active Bids, Win Rate, Closing ≤7d, Top Track).
+- **3.5 — Failed Document Queue Inspector & Retry (`src/server/db/repositories/ingestJobsRepo.ts`, `src/server/routes/system.routes.ts`, `src/client/components/sources/StorageLogsPanel.tsx`):** `GET /api/system/ingest-jobs/failed`, `/retry`, `DELETE`, and **Failed Document Downloads** UI panel.
+- **Native Anthropic Claude Gateway (`src/server/services/textAiClient.ts`, `src/client/components/sources/AiSettingsPanel.tsx`):** Added `/v1/messages` protocol dispatch (`x-api-key`, `anthropic-version: 2023-06-01`), `ANTHROPIC_API_KEY` env fallback, and **Provider Preset** selector.
+
+---
+
+## 2b. Planned Upgrade Waves 4 & 5 (Approved Roadmap — Not Yet Executed)
+
+Every item in **Wave 4** and **Wave 5** must satisfy the [`13-north-star-quality-standard.md`](./13-north-star-quality-standard.md) engineering standard before merge:
+- **Architectural Boundaries (`GOV-3`, `GOV-4`):** Strict unidirectional imports (`shared -> domain -> db -> services -> scrapers -> runtime -> routes`) and `0` circular dependencies across `src/`.
+- **Security & Privacy (`SEC-4`, `SEC-5`):** Zero secrets or `firm_private` payloads in logs; strict `path.resolve` containment on all file operations; zero-dependency runtime `v.*` schema validation and `AppHttpError` envelopes on all routes.
+- **Verification & Documentation (`QA-1`–`QA-4`):** Strict TypeScript (`0` errors across root/client/server), dedicated unit + API + UI regression tests with negative/error-path coverage, synchronized docs per `AGENTS.md` §4, and a clean `npm run verify` build.
+
+---
+
+### Upgrade Wave 4 — Operational Polish, Restore & Financial Visibility
+
+#### 4.1 — One-Click Backup Restore (`*_bundle.zip`)
+- **Objective:** Enable safe, checksum-verified restoration of `tender_tracker.db`, `data/firm-vault/`, and `data/proposals/` directly from a daily or manual `*_bundle.zip` archive in **Settings → Storage & Logs** without manual file extraction.
+- **Implementation Steps:**
+  1. **PKZIP Reader & Integrity Verifier (`src/server/domain/zipArchive.ts`):** Implement `readZipArchive(zipPath)` (parsing EOCD + Central Directory + `zlib.inflateRawSync` with CRC-32 verification and Zip-Slip path-traversal rejection so no entry resolves outside target roots) and `verifyBackupBundle(zipPath)` validating `manifest.json` SHA-256 digests against every extracted entry.
+  2. **Pre-Restore Snapshot & Atomic Swap (`src/server/db/repositories/systemRepo.ts`, `src/server/db/connection.ts`):** Before restoring, auto-create a `pre_restore` safety `.db` + `_bundle.zip` in `data/backups/`. Close/checkpoint WAL cleanly or restore via SQLite `backup` / staged temp directory + atomic directory swap, rolling back automatically on any verification or I/O error.
+  3. **API Endpoint (`src/server/routes/system.routes.ts`):** Add `POST /api/backups/:filename/restore` (validated `.zip` filename inside `BACKUPS_DIR`, returning `400` on invalid/corrupted bundle or `404` if missing) plus optional `POST /api/backups/restore-upload` (`base64Data` bounded size guard).
+  4. **Operator UI (`src/client/components/sources/StorageLogsPanel.tsx`):** Add a **Restore** action on `.zip` backup rows protected by an explicit typed confirmation `Dialog` (`RESTORE`) and post-restore reload banner.
+- **Acceptance Criteria:** Unit test proves valid bundle restore + SHA-256 tamper rejection + Zip-Slip (`../../etc/passwd`) rejection; API test verifies `400`/`404` guards and `200` full DB + Vault + Proposal state restoration after mutation; UI test confirms typed `RESTORE` guard and API invocation.
+
+#### 4.2 — Pipeline Currency Normalization & Bid Value Analytics
+- **Objective:** Normalize heterogeneous Pakistani tender `estimated_value` strings into approximate PKR totals so **Pipeline Analytics** displays financial exposure across stages alongside win rate.
+- **Implementation Steps:**
+  1. **Pure Currency & Magnitude Parser (`src/shared/` + `src/client/utils/format.ts`):** Implement `parseEstimatedValueToPkr(rawValue: string | null | undefined, usdToPkrRate?: number): number | null` supporting `PKR`, `Rs.`, `Million`/`M`, `Billion`/`B`, `Crore`, `Lac`/`Lakh`, and `USD`/`$` (with conservative explicit `approx.` indicator when FX conversion applies), rejecting unparseable/range-ambiguous strings cleanly as `null`.
+  2. **Configurable FX Rate Setting (`src/server/db/repositories/systemRepo.ts`, `src/server/routes/system.routes.ts`):** Store optional `usd_to_pkr_rate` (default `278`) in `app_settings` and expose it in `/api/storage` so operators can keep USD multilateral bids (`undp`, `worldbank`, `adb`) aligned.
+  3. **Pipeline Analytics Cards (`src/client/components/PipelineScreen.tsx`):** Surface **Active Pipeline Value (PKR)**, **Submitted Value**, **Won Value**, and parsed-coverage count (`X of Y bids valued`) in the **Pipeline Analytics** strip.
+- **Acceptance Criteria:** Unit test covers PKR/Rs./Crore/Lac/Million/USD edge cases and malformed inputs (`null`); UI test in `tests/ui/pipeline-screen.test.tsx` verifies aggregated PKR totals across `Under Review`, `Preparing Bid`, `Submitted`, and `Won` tenders.
+
+#### 4.3 — Windows Desktop Toast Alerts & Threshold Controls
+- **Objective:** Deliver native Windows desktop toast notifications from the system tray host when background scans discover high-match opportunities, corrigenda, or imminent 24h deadlines.
+- **Implementation Steps:**
+  1. **Alert Settings & SSE Signal (`src/server/db/repositories/systemRepo.ts`, `src/server/routes/system.routes.ts`, `src/server/routes/scan.routes.ts`):** Persist `toast_alerts_enabled` and `toast_min_match_score` (default `80`) in `app_settings`; emit scan completion summary fields (`highMatchNewCount`, `urgent24hCount`) in the existing `scan_progress` SSE payload and `GET /api/scan/status`.
+  2. **PowerShell Tray Toast Dispatcher (`scripts/tray-app.ps1`):** Poll/subscribe cleanly inside the existing tray timer to display native `NotifyIcon.ShowBalloonTip` / Windows toast notifications when `highMatchNewCount > 0` or `unacknowledgedCorrigendaCount` increases, deduplicated per tender ID.
+  3. **Settings UI (`src/client/components/sources/AlertsExportPanel.tsx`):** Add **Desktop Tray Notifications** toggle and minimum match-score threshold input (`50–100`).
+- **Acceptance Criteria:** API & settings validation tests (`400` on out-of-range score), SSE payload contract test, and UI settings persistence test in `tests/ui/sources-screen.test.tsx`.
+
+#### 4.4 — Firm Vault Card Merge & Duplicate Review UI
+- **Objective:** Prevent fragmented duplicate `project_credential` and `personnel_cv` cards across multi-document Vault uploads by surfacing merge candidates with one-click consolidation.
+- **Implementation Steps:**
+  1. **Duplicate Detection & Transactional Merge (`src/server/db/repositories/firmVaultRepo.ts`):** Add `findDuplicateKnowledgeCardGroups(companyId?)` (matching normalized titles, Dice similarity >= `0.80`, or matching `personnel_cv` full name within the same company) and `mergeKnowledgeCards(primaryId, duplicateId)` (merges non-empty `fields`, preserves highest `valid_until`, keeps `verified = 0` unless primary was already verified, and deletes `duplicateId` inside `db.transaction`).
+  2. **API Endpoints (`src/server/routes/firmVault.routes.ts`):** Add `GET /api/vault/cards/duplicates` and `POST /api/vault/cards/merge` (`primaryId`, `duplicateId`, validated via `v.*` and company-boundary checked).
+  3. **Vault Review Banner (`src/client/components/sources/VaultTab.tsx`):** Render a **Potential Duplicate Cards** banner when pairs exist with side-by-side comparison and a **Merge into Primary** button.
+- **Acceptance Criteria:** Unit/DB test proves transactional field merging + cross-company merge rejection (`400`); UI test in `tests/ui/vault-and-proposal-studio.test.tsx` verifies rendering duplicate pairs and issuing `POST /api/vault/cards/merge`.
+
+---
+
+### Upgrade Wave 5 — Deeper Proposal Automation & Donor Coverage
+
+#### 5.1 — Auto-Filled RFP Prescribed Forms (`.docx`)
+- **Objective:** Transform `rfp_forms` from a checklist into pre-filled `.docx` form tables populated strictly from verified **Firm Vault** cards (`SEC-4` / Fact-Lock compliant).
+- **Implementation Steps:**
+  1. **Structured Form Mapper (`src/server/services/rfpFormsDetector.ts`, `src/server/services/proposalGenerator.ts`):** Map standard form codes (`TECH-1` Firm Profile/Lead+JV, `TECH-2` Similar Experience from `project_credential`, `TECH-5`/`TECH-6` Team & CVs from `personnel_cv`, `FIN-1`/Declarations from `statutory_proof`) into `docx` tables.
+  2. **Strict Fact-Lock Enforcement:** Never pull from `verified = 0` cards; any missing required field renders an explicit highlighted `[ACTION REQUIRED: <field>]` cell so operators spot gaps in Microsoft Word immediately.
+  3. **Proposal Pack Integration:** Include pre-filled tables for `status = 'include'` forms in Pack 3 (`pack3_technical`) and Pack 4 (`pack4_declarations`) while never overwriting existing `-WORKING.docx` files.
+- **Acceptance Criteria:** Unit test in `tests/unit/proposal-studio.test.ts` proves verified `project_credential`/`personnel_cv` rows populate `.docx` tables, unverified cards are excluded (`[ACTION REQUIRED: ...]`), and `-WORKING.docx` remains untouched.
+
+#### 5.2 — Agency Bid History & Intelligence Panel
+- **Objective:** Surface historical context for each procuring agency directly inside `Detail.tsx` so bid decisions factor in recurring agency behavior and past outcomes.
+- **Implementation Steps:**
+  1. **Repository Aggregation (`src/server/db/repositories/tendersRepo.ts`):** Add `getAgencyHistorySummary(organization, excludeTenderId)` returning past tender counts, corrigendum rate, average lead time, and own pipeline outcomes (`Won`, `Submitted`, `Under Review`, `Passed`) normalized by agency name.
+  2. **API Endpoint (`src/server/routes/tenders.routes.ts`):** Add `GET /api/tenders/:id/agency-history` (`404` when tender not found).
+  3. **Detail UI (`src/client/components/inbox/Detail.tsx`):** Render a compact, collapsible **Agency History** card in the Overview sub-tab showing historical outcomes, corrigendum frequency, and clickable links to prior tenders from the same organization.
+- **Acceptance Criteria:** API test in `tests/api/routes.test.ts` (`200` aggregation + `404` missing tender) and UI test verifying agency stats and empty-state rendering.
+
+#### 5.3 — Anthropic Claude Vision OCR Support for Scanned PDFs
+- **Objective:** Allow native **Anthropic Claude** (`/v1/messages` image/document blocks) to serve as an optional Vision OCR backend for scanned NITs and newspaper clippings when Gemini Vision is unconfigured or in cooldown.
+- **Implementation Steps:**
+  1. **Anthropic Multimodal Transport (`src/server/services/textAiClient.ts`):** Add `callAnthropicVisionExtraction(params: { base64Data, mimeType, systemPrompt, userPrompt })` supporting `image/png`, `image/jpeg`, `image/webp`, and `application/pdf` document blocks over `/v1/messages` (`x-api-key`, `anthropic-version: 2023-06-01`), honoring `textAiCooldownUntil` and `SEC-4` no-key-logging rules.
+  2. **Vision Failover Integration (`src/server/services/ocrService.ts`, `src/server/services/documentExtractor.ts`):** In `extractTenderFromImage` / scanned-PDF handling, when Gemini Vision is unconfigured or cooling down (`429`/`503`) and `detectTextAiProtocol` is `'anthropic'` within daily Vision budget (`tryConsumeDailyVision()`), route to `callAnthropicVisionExtraction` before falling back to offline `local_ocr`.
+  3. **Status UI (`src/client/components/sources/AiSettingsPanel.tsx`):** Display an indicator in the **Vision OCR Engine** card when Anthropic Claude Vision fallback is active.
+- **Acceptance Criteria:** Unit test with mocked `/v1/messages` verifies multimodal `image`/`document` payload formatting, JSON `BidBrief` extraction, daily budget enforcement, and graceful fallback to `local_ocr` on HTTP `429`/`500`.
 
 ---
 
@@ -293,7 +381,7 @@ This master plan establishes the complete **7-portal statutory procurement backb
 
 - **Item 7 (Direct Tests for Re-scan & Governance `ID-1`, `DL-3`, `DL-4`, `GOV-6`)**: Proven by dedicated test suites: `tests/scraper/rescan-pipeline.test.ts`, `tests/scraper/healer-rules.test.ts`, `tests/unit/referenceNo.test.ts`, and `tests/unit/trackMatcher.test.ts`.
 
-- **Item 8 (Automated Documentation Check `QA-4`)**: Proven by `tests/unit/docs-consistency.test.ts` verifying all file paths, canonical portal count (21), and table schemas.
+- **Item 8 (Automated Documentation Check `QA-4`)**: Proven by `tests/unit/docs-consistency.test.ts` verifying all file paths, canonical portal count (22), and table schemas.
 
 - **Item 9 (Measure Line Coverage `QA-2`)**: Measured baseline at 84.62% lines (82.84% statements, 81.67% functions, 73.59% branches) with per-submodule coverage exceeding 90% in repositories, deduplication, date parsing, and scrapers. Enforced via thresholds in `vitest.config.ts`.
 

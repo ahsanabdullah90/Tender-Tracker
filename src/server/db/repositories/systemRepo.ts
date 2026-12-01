@@ -2,7 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import { getPktDateKey } from '../../../shared/pktDate.js';
 import { getPathSizeBytes, resolveSafeSubdir } from '../../domain/fileUtils.js';
-import { db, BACKUPS_DIR, DOSSIERS_DIR } from '../connection.js';
+import { createFullBackupBundle } from '../../domain/zipArchive.js';
+import { db, BACKUPS_DIR, DOSSIERS_DIR, FIRM_VAULT_DIR, PROPOSALS_DIR } from '../connection.js';
 import { deleteTenders, NOT_STAGING_SQL } from './tenderLifecycleRepo.js';
 import { DigestAlertItem, DigestSummary } from '../../../shared/types.js';
 
@@ -40,6 +41,8 @@ export function getGeminiApiKey(): string | null {
 
 export const DEFAULT_DEEPSEEK_BASE_URL = 'https://api.deepseek.com/v1';
 export const DEFAULT_DEEPSEEK_MODEL = 'deepseek-chat';
+export const DEFAULT_ANTHROPIC_BASE_URL = 'https://api.anthropic.com/v1';
+export const DEFAULT_ANTHROPIC_MODEL = 'claude-sonnet-4-20250514';
 
 export function getDeepSeekApiKey(): string | null {
   const dbKey = getAppSetting('deepseek_api_key');
@@ -49,6 +52,10 @@ export function getDeepSeekApiKey(): string | null {
   const envKey = process.env.DEEPSEEK_API_KEY;
   if (envKey && envKey.trim() && envKey !== 'MY_DEEPSEEK_API_KEY') {
     return envKey.trim();
+  }
+  const anthropicEnvKey = process.env.ANTHROPIC_API_KEY;
+  if (anthropicEnvKey && anthropicEnvKey.trim() && anthropicEnvKey !== 'MY_ANTHROPIC_API_KEY') {
+    return anthropicEnvKey.trim();
   }
   return null;
 }
@@ -179,11 +186,77 @@ export function getAlertsDigest(withinHours: number = 48): DigestSummary {
   };
 }
 
+export interface DigestSmtpSettings {
+  enabled: boolean;
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string;
+  hasPassword: boolean;
+  from: string;
+  to: string;
+}
+
+export interface DigestSmtpRuntimeConfig {
+  enabled: boolean;
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string;
+  pass: string;
+  from: string;
+  to: string;
+}
+
 export interface DigestSettings {
   enabled: boolean;
   webhookUrl: string;
   withinHours: number;
   lastSentDatePkt: string | null;
+  smtp: DigestSmtpSettings;
+}
+
+export interface UpdateDigestSettingsInput {
+  enabled?: boolean;
+  webhookUrl?: string;
+  withinHours?: number;
+  smtp?: Partial<{
+    enabled: boolean;
+    host: string;
+    port: number;
+    secure: boolean;
+    user: string;
+    pass: string | null;
+    clearPassword: boolean;
+    from: string;
+    to: string;
+  }>;
+}
+
+function clampSmtpPort(raw: unknown): number {
+  const num = Number(raw);
+  if (Number.isInteger(num) && num >= 1 && num <= 65535) return num;
+  return 587;
+}
+
+/**
+ * Returns full SMTP runtime configuration including stored password (for internal
+ * scheduler/route delivery only — never serialize `pass` to HTTP responses).
+ */
+export function getDigestSmtpRuntimeConfig(): DigestSmtpRuntimeConfig {
+  const enabled = getAppSetting('digest_smtp_enabled') === 'true';
+  const host = (getAppSetting('digest_smtp_host') ?? process.env.SMTP_HOST ?? '').trim();
+  const portRaw = getAppSetting('digest_smtp_port') ?? process.env.SMTP_PORT ?? '587';
+  const port = clampSmtpPort(portRaw);
+  const secureSetting = getAppSetting('digest_smtp_secure') ?? process.env.SMTP_SECURE;
+  const secure = secureSetting !== null && secureSetting !== undefined
+    ? secureSetting.trim().toLowerCase() === 'true'
+    : port === 465;
+  const user = (getAppSetting('digest_smtp_user') ?? process.env.SMTP_USER ?? '').trim();
+  const pass = (getAppSetting('digest_smtp_pass') ?? process.env.SMTP_PASS ?? '').trim();
+  const from = (getAppSetting('digest_smtp_from') ?? process.env.SMTP_FROM ?? user).trim();
+  const to = (getAppSetting('digest_smtp_to') ?? process.env.SMTP_TO ?? '').trim();
+  return { enabled, host, port, secure, user, pass, from, to };
 }
 
 export function getDigestSettings(): DigestSettings {
@@ -192,10 +265,26 @@ export function getDigestSettings(): DigestSettings {
   const hoursRaw = Number(getAppSetting('digest_within_hours') || '48');
   const withinHours = Number.isFinite(hoursRaw) && hoursRaw >= 1 && hoursRaw <= 336 ? Math.floor(hoursRaw) : 48;
   const lastSentDatePkt = getAppSetting('last_digest_sent_at');
-  return { enabled, webhookUrl, withinHours, lastSentDatePkt };
+  const runtimeSmtp = getDigestSmtpRuntimeConfig();
+  return {
+    enabled,
+    webhookUrl,
+    withinHours,
+    lastSentDatePkt,
+    smtp: {
+      enabled: runtimeSmtp.enabled,
+      host: runtimeSmtp.host,
+      port: runtimeSmtp.port,
+      secure: runtimeSmtp.secure,
+      user: runtimeSmtp.user,
+      hasPassword: Boolean(runtimeSmtp.pass),
+      from: runtimeSmtp.from,
+      to: runtimeSmtp.to
+    }
+  };
 }
 
-export function updateDigestSettings(input: Partial<{ enabled: boolean; webhookUrl: string; withinHours: number }>): DigestSettings {
+export function updateDigestSettings(input: UpdateDigestSettingsInput): DigestSettings {
   if (input.enabled !== undefined) {
     setAppSetting('digest_enabled', input.enabled ? 'true' : 'false');
   }
@@ -206,33 +295,74 @@ export function updateDigestSettings(input: Partial<{ enabled: boolean; webhookU
     const clamped = Math.max(1, Math.min(336, Math.floor(Number(input.withinHours) || 48)));
     setAppSetting('digest_within_hours', String(clamped));
   }
+  if (input.smtp) {
+    const s = input.smtp;
+    if (s.enabled !== undefined) {
+      setAppSetting('digest_smtp_enabled', s.enabled ? 'true' : 'false');
+    }
+    if (s.host !== undefined) {
+      setAppSetting('digest_smtp_host', s.host.trim() || null);
+    }
+    if (s.port !== undefined) {
+      setAppSetting('digest_smtp_port', String(clampSmtpPort(s.port)));
+    }
+    if (s.secure !== undefined) {
+      setAppSetting('digest_smtp_secure', s.secure ? 'true' : 'false');
+    }
+    if (s.user !== undefined) {
+      setAppSetting('digest_smtp_user', s.user.trim() || null);
+    }
+    if (s.clearPassword === true || s.pass === null) {
+      setAppSetting('digest_smtp_pass', null);
+    } else if (typeof s.pass === 'string' && s.pass.trim().length > 0) {
+      setAppSetting('digest_smtp_pass', s.pass.trim());
+    }
+    if (s.from !== undefined) {
+      setAppSetting('digest_smtp_from', s.from.trim() || null);
+    }
+    if (s.to !== undefined) {
+      setAppSetting('digest_smtp_to', s.to.trim() || null);
+    }
+  }
   return getDigestSettings();
 }
 
-export async function backupDatabase(): Promise<{ success: boolean; path?: string; skipped?: boolean }> {
+export async function backupDatabase(): Promise<{ success: boolean; path?: string; bundlePath?: string; skipped?: boolean }> {
   const timestamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 8);
   const backupPath = path.resolve(BACKUPS_DIR, `tender_tracker_${timestamp}.db`);
-  
+  const bundlePath = path.resolve(BACKUPS_DIR, `tender_tracker_${timestamp}_bundle.zip`);
+
   // Skip if today's backup already exists
   if (fs.existsSync(backupPath)) {
-    return { success: true, path: backupPath, skipped: true };
+    return { success: true, path: backupPath, ...(fs.existsSync(bundlePath) ? { bundlePath } : {}), skipped: true };
   }
 
   try {
     await db.backup(backupPath);
     console.log(`[Tender Tracker DB] Daily backup generated: ${backupPath}`);
+    try {
+      createFullBackupBundle({
+        dbBackupPath: backupPath,
+        firmVaultDir: FIRM_VAULT_DIR,
+        proposalsDir: PROPOSALS_DIR,
+        destZipPath: bundlePath
+      });
+    } catch (bundleErr: any) {
+      console.warn('[Tender Tracker DB] Backup bundle note:', bundleErr?.message || String(bundleErr));
+    }
+
     // Prune backups older than 15 days
     const files = fs.readdirSync(BACKUPS_DIR);
     const now = Date.now();
     for (const f of files) {
-      if (!/\.(?:db|sqlite)$/i.test(f)) continue;
+      if (!/\.(?:db|sqlite|zip)$/i.test(f)) continue;
       const filePath = path.resolve(BACKUPS_DIR, f);
       const stat = fs.statSync(filePath);
       if (stat.isFile() && now - stat.mtimeMs > 15 * 24 * 60 * 60 * 1000) {
         fs.unlinkSync(filePath);
       }
     }
-    return { success: true, path: backupPath };
+    return { success: true, path: backupPath, ...(fs.existsSync(bundlePath) ? { bundlePath } : {}) };
   } catch (err) {
     console.error('Database backup failed:', err);
     return { success: false };
@@ -243,12 +373,13 @@ export interface BackupInfo {
   name: string;
   created_at: string;
   size_bytes: number;
+  bundle_name?: string;
 }
 
 export function listBackups(): BackupInfo[] {
   return fs
     .readdirSync(BACKUPS_DIR)
-    .filter(f => f.endsWith('.db'))
+    .filter(f => f.endsWith('.db') || f.endsWith('.zip'))
     .map(name => {
       const stat = fs.statSync(path.resolve(BACKUPS_DIR, name));
       return { name, created_at: stat.mtime.toISOString(), size_bytes: stat.size };
@@ -256,13 +387,28 @@ export function listBackups(): BackupInfo[] {
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
-/** On-demand backup. Unlike the daily one, it never skips and keeps its own file name. */
+/** On-demand backup. Unlike the daily one, it never skips and keeps its own file name + full Vault/Proposal bundle. */
 export async function backupNow(): Promise<BackupInfo | null> {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '_').slice(0, 15);
   const name = `tender_tracker_${stamp}_manual.db`;
+  const dbPath = path.resolve(BACKUPS_DIR, name);
+  const bundleName = `tender_tracker_${stamp}_manual_bundle.zip`;
+  const bundlePath = path.resolve(BACKUPS_DIR, bundleName);
   try {
-    await db.backup(path.resolve(BACKUPS_DIR, name));
-    return listBackups().find(b => b.name === name) ?? null;
+    await db.backup(dbPath);
+    try {
+      createFullBackupBundle({
+        dbBackupPath: dbPath,
+        firmVaultDir: FIRM_VAULT_DIR,
+        proposalsDir: PROPOSALS_DIR,
+        destZipPath: bundlePath
+      });
+    } catch (bundleErr: any) {
+      console.warn('[Tender Tracker DB] Manual bundle note:', bundleErr?.message || String(bundleErr));
+    }
+    const entry = listBackups().find(b => b.name === name) ?? null;
+    if (!entry) return null;
+    return fs.existsSync(bundlePath) ? { ...entry, bundle_name: bundleName } : entry;
   } catch (err) {
     console.error('Manual backup failed:', err);
     return null;

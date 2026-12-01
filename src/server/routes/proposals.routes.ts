@@ -26,8 +26,10 @@ import {
   createCustomOutlineDraft,
   ensureWorkingCopy,
   freezeSubmittedSnapshot,
-  generateProposalPack
+  generateProposalPack,
+  redraftProposalSection
 } from '../services/proposalGenerator.js';
+import { promoteDraftToVault } from '../services/vaultCardExtractor.js';
 import { PROPOSAL_PACK_TYPES } from '../../shared/types.js';
 
 const updateFormStatusSchema = v.object({
@@ -41,6 +43,12 @@ const generatePackSchema = v.object({
     requiredMessage: 'Valid packType is required'
   }),
   customTitle: v.optional(v.string({ trim: true }))
+});
+
+const redraftSectionSchema = v.object({
+  sectionHeading: v.nonEmptyString('sectionHeading is required'),
+  instructions: v.nonEmptyString('instructions is required'),
+  currentText: v.optional(v.string())
 });
 
 const createOutlineSchema = v.object({
@@ -115,6 +123,40 @@ export function createProposalsRouter(): Router {
     res.json({ success: true, created: result.created, draft: result.draft });
   });
 
+  const promoteDraftSchema = v.object({
+    companyId: v.optional(v.string({ trim: true })),
+    cardType: v.optional(v.oneOf(['methodology_block', 'project_credential', 'boilerplate_block'] as const)),
+    title: v.optional(v.string({ trim: true })),
+    sectionHeading: v.optional(v.string({ trim: true })),
+    bodyOverride: v.optional(v.string())
+  });
+
+  router.post('/drafts/:draftId/promote-to-vault', validateBody(promoteDraftSchema), asyncHandler(async (req: Request, res: Response) => {
+    const existing = getProposalDraftById(req.params.draftId);
+    if (!existing) return sendError(res, 404, 'Proposal draft not found', 'NOT_FOUND');
+    const body = getValidatedBody<InferSchema<typeof promoteDraftSchema>>(res, req);
+    try {
+      const result = await promoteDraftToVault({
+        draftId: req.params.draftId,
+        companyId: body.companyId,
+        cardType: body.cardType,
+        title: body.title,
+        sectionHeading: body.sectionHeading,
+        bodyOverride: body.bodyOverride
+      });
+      if (!result) return sendError(res, 404, 'Proposal draft or tender not found', 'NOT_FOUND');
+      res.status(201).json({ success: true, card: result.card, source: result.source });
+    } catch (err: any) {
+      if (err?.code === 'NOT_FOUND') {
+        return sendError(res, 404, err.message || 'Target company not found', 'NOT_FOUND');
+      }
+      if (err?.code === 'NO_COMPANY') {
+        return sendError(res, 400, err.message || 'Create a company in Firm Vault first', 'VALIDATION_ERROR');
+      }
+      throw err;
+    }
+  }));
+
   router.post('/:tenderId/custom-outline', validateBody(createOutlineSchema), (req: Request, res: Response) => {
     const { title, topic } = getValidatedBody<InferSchema<typeof createOutlineSchema>>(res, req);
     const draft = createCustomOutlineDraft({ tenderId: req.params.tenderId, title, topic });
@@ -178,6 +220,47 @@ export function createProposalsRouter(): Router {
       return sendError(res, 400, 'No generated proposal files are available to freeze into a snapshot', 'VALIDATION_ERROR');
     }
     res.status(201).json({ success: true, snapshot });
+  });
+
+  // 3.2 Section-Level AI Redrafting & Paste-In Snippets
+  router.post('/:tenderId/redraft-section', validateBody(redraftSectionSchema), asyncHandler(async (req: Request, res: Response) => {
+    const body = getValidatedBody<InferSchema<typeof redraftSectionSchema>>(res, req);
+    const result = await redraftProposalSection({
+      tenderId: req.params.tenderId,
+      sectionHeading: body.sectionHeading,
+      instructions: body.instructions,
+      currentText: body.currentText
+    });
+    if (!result) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+    res.json({ success: true, ...result });
+  }));
+
+  router.get('/:tenderId/snippets/:filename', (req: Request, res: Response) => {
+    const { tenderId, filename } = req.params;
+    if (
+      !tenderId ||
+      !filename ||
+      tenderId.includes('..') ||
+      filename.includes('..') ||
+      /[\\/:]/.test(tenderId) ||
+      /[\\/:]/.test(filename) ||
+      !filename.endsWith('.docx')
+    ) {
+      return sendError(res, 400, 'Invalid snippet path', 'BAD_REQUEST');
+    }
+    const proposalsRoot = path.resolve(PROPOSALS_DIR);
+    const targetPath = path.resolve(proposalsRoot, tenderId, filename);
+    if (!targetPath.startsWith(proposalsRoot + path.sep)) {
+      return sendError(res, 400, 'Invalid snippet path', 'BAD_REQUEST');
+    }
+    try {
+      if (!fs.statSync(targetPath).isFile()) {
+        return sendError(res, 404, 'Snippet file not found', 'NOT_FOUND');
+      }
+    } catch {
+      return sendError(res, 404, 'Snippet file not found', 'NOT_FOUND');
+    }
+    res.download(targetPath, path.basename(targetPath));
   });
 
   return router;

@@ -483,4 +483,33 @@ describe('PipelineScreen component', () => {
     await user.click(confirmPassBtn);
     expect(handleStatusChange).toHaveBeenCalledWith('tender-cancelled', 'Passed');
   });
+
+  it('displays Pipeline Analytics win rate and Export .ics link (3.4)', () => {
+    const analyticsTenders: Tender[] = [
+      { ...samplePipelineTenders[0], id: 'p-win-1', pipeline_status: 'Won', domain_tracks: ['Solar Energy'] },
+      { ...samplePipelineTenders[0], id: 'p-pass-1', pipeline_status: 'Passed', domain_tracks: ['IT'] },
+      { ...samplePipelineTenders[0], id: 'p-sub-1', pipeline_status: 'Submitted', domain_tracks: ['Solar Energy'] }
+    ];
+
+    render(
+      <PipelineScreen
+        tenders={analyticsTenders}
+        corrigenda={[]}
+        onStatusChange={vi.fn()}
+        onAcknowledgeCorrigendum={vi.fn()}
+        onSaveNotes={vi.fn()}
+        onToggleBookmark={vi.fn()}
+        onSetResultDate={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText('Win Rate')).toBeInTheDocument();
+    expect(screen.getByText('50%')).toBeInTheDocument();
+    expect(screen.getByText('1W / 1L')).toBeInTheDocument();
+    expect(screen.getByText('Solar Energy')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Export Pipeline Calendar/i })).toHaveAttribute(
+      'href',
+      '/api/export/ics?scope=pipeline'
+    );
+  });
 });

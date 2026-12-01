@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Download, RotateCw } from 'lucide-react';
+import { Download, Mail, RotateCw, Send } from 'lucide-react';
 import { Button, Chip, FIELD_INPUT_CLASS } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { DataSection, DigestAlertCounts, Field, StorageSummary } from './shared';
@@ -10,7 +10,33 @@ interface AlertsExportPanelProps {
   onReload: () => Promise<void>;
 }
 
-/** Settings panel for Daily Digest webhook notifications and Excel CSV exports. */
+interface SmtpFormState {
+  enabled: boolean;
+  host: string;
+  port: number;
+  secure: boolean;
+  user: string;
+  pass: string;
+  clearPassword: boolean;
+  from: string;
+  to: string;
+  hasPassword: boolean;
+}
+
+const DEFAULT_SMTP_FORM: SmtpFormState = {
+  enabled: false,
+  host: '',
+  port: 587,
+  secure: false,
+  user: '',
+  pass: '',
+  clearPassword: false,
+  from: '',
+  to: '',
+  hasPassword: false
+};
+
+/** Settings panel for Daily Digest (Webhook + SMTP Email) notifications and Excel CSV exports. */
 export function AlertsExportPanel({
   storage,
   onMessage,
@@ -22,11 +48,30 @@ export function AlertsExportPanel({
     webhookUrl: '',
     withinHours: 48
   });
+  const [smtpForm, setSmtpForm] = useState<SmtpFormState>(DEFAULT_SMTP_FORM);
   const [digestSummary, setDigestSummary] = useState<DigestAlertCounts | null>(null);
   const [queriedWithinHours, setQueriedWithinHours] = useState(48);
   const [digestDirty, setDigestDirty] = useState(false);
+  const [smtpDirty, setSmtpDirty] = useState(false);
   const [digestSaving, setDigestSaving] = useState(false);
   const [digestRefreshing, setDigestRefreshing] = useState(false);
+  const [digestTesting, setDigestTesting] = useState(false);
+
+  const applySmtpFromServer = (serverSmtp?: NonNullable<StorageSummary['digest']>['settings']['smtp']) => {
+    if (!serverSmtp) return;
+    setSmtpForm({
+      enabled: Boolean(serverSmtp.enabled),
+      host: serverSmtp.host ?? '',
+      port: serverSmtp.port ?? 587,
+      secure: Boolean(serverSmtp.secure),
+      user: serverSmtp.user ?? '',
+      pass: '',
+      clearPassword: false,
+      from: serverSmtp.from ?? '',
+      to: serverSmtp.to ?? '',
+      hasPassword: Boolean(serverSmtp.hasPassword)
+    });
+  };
 
   useEffect(() => {
     if (!storage?.digest) return;
@@ -37,15 +82,18 @@ export function AlertsExportPanel({
         withinHours: storage.digest.settings.withinHours ?? 48
       });
     }
+    if (!smtpDirty && storage.digest.settings.smtp) {
+      applySmtpFromServer(storage.digest.settings.smtp);
+    }
     setDigestSummary(storage.digest.summary);
     setQueriedWithinHours(storage.digest.settings.withinHours ?? 48);
-  }, [storage, digestDirty]);
+  }, [storage, digestDirty, smtpDirty]);
 
   return (
     <div className="space-y-4">
       <DataSection
         title="Daily Digest & Closing Alerts"
-        description="Track bids closing soon and unacknowledged corrigenda, with optional daily 08:00 PKT webhook delivery."
+        description="Track bids closing soon and unacknowledged corrigenda, with optional daily 08:00 PKT webhook and email (SMTP) delivery."
       >
         <div className="space-y-4">
           {digestSummary && (
@@ -96,6 +144,125 @@ export function AlertsExportPanel({
             </div>
           </div>
 
+          <div className="space-y-3 rounded-lg border border-line bg-surface-2/50 p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-ink">
+                <Mail className="h-3.5 w-3.5 text-accent" />
+                <span>Email Digest (SMTP)</span>
+                {smtpForm.hasPassword && <Chip tone="ok">Password saved</Chip>}
+              </div>
+              <label className="flex cursor-pointer items-center gap-2 text-xs font-medium">
+                <input
+                  type="checkbox"
+                  checked={smtpForm.enabled}
+                  onChange={e => { setSmtpDirty(true); setSmtpForm(f => ({ ...f, enabled: e.target.checked })); }}
+                  className="h-3.5 w-3.5 rounded border-line"
+                />
+                <span>Enable daily email digest (SMTP, 08:00 PKT)</span>
+              </label>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+              <div className="sm:col-span-2">
+                <Field label="SMTP Host">
+                  <input
+                    type="text"
+                    placeholder="smtp.gmail.com"
+                    value={smtpForm.host}
+                    onChange={e => { setSmtpDirty(true); setSmtpForm(f => ({ ...f, host: e.target.value })); }}
+                    className={FIELD_INPUT_CLASS}
+                  />
+                </Field>
+              </div>
+              <Field label="SMTP Port">
+                <input
+                  type="number"
+                  min={1}
+                  max={65535}
+                  value={smtpForm.port}
+                  onChange={e => { setSmtpDirty(true); setSmtpForm(f => ({ ...f, port: Number(e.target.value) })); }}
+                  className={FIELD_INPUT_CLASS}
+                />
+              </Field>
+              <Field label="SMTP Security">
+                <select
+                  aria-label="SMTP Security"
+                  value={smtpForm.secure ? 'ssl' : 'starttls'}
+                  onChange={e => {
+                    const useSsl = e.target.value === 'ssl';
+                    setSmtpDirty(true);
+                    setSmtpForm(f => ({
+                      ...f,
+                      secure: useSsl,
+                      port: useSsl && f.port === 587 ? 465 : !useSsl && f.port === 465 ? 587 : f.port
+                    }));
+                  }}
+                  className={FIELD_INPUT_CLASS}
+                >
+                  <option value="starttls">STARTTLS (587)</option>
+                  <option value="ssl">SSL/TLS (465)</option>
+                </select>
+              </Field>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="SMTP Username">
+                <input
+                  type="text"
+                  placeholder="alerts@example.com"
+                  value={smtpForm.user}
+                  onChange={e => { setSmtpDirty(true); setSmtpForm(f => ({ ...f, user: e.target.value })); }}
+                  className={FIELD_INPUT_CLASS}
+                />
+              </Field>
+              <Field
+                label="SMTP Password / App Password"
+                hint={smtpForm.hasPassword && !smtpForm.clearPassword ? 'Leave blank to keep existing saved password.' : undefined}
+              >
+                <div className="flex items-center gap-2">
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    placeholder={smtpForm.hasPassword && !smtpForm.clearPassword ? '•••••••• (saved)' : 'App password or SMTP secret'}
+                    value={smtpForm.pass}
+                    onChange={e => { setSmtpDirty(true); setSmtpForm(f => ({ ...f, pass: e.target.value, clearPassword: false })); }}
+                    className={FIELD_INPUT_CLASS}
+                  />
+                  {smtpForm.hasPassword && (
+                    <Button
+                      size="sm"
+                      variant={smtpForm.clearPassword ? 'danger' : 'ghost'}
+                      onClick={() => { setSmtpDirty(true); setSmtpForm(f => ({ ...f, pass: '', clearPassword: !f.clearPassword })); }}
+                    >
+                      {smtpForm.clearPassword ? 'Clearing' : 'Clear'}
+                    </Button>
+                  )}
+                </div>
+              </Field>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="From Email">
+                <input
+                  type="email"
+                  placeholder="tenders@yourfirm.com"
+                  value={smtpForm.from}
+                  onChange={e => { setSmtpDirty(true); setSmtpForm(f => ({ ...f, from: e.target.value })); }}
+                  className={FIELD_INPUT_CLASS}
+                />
+              </Field>
+              <Field label="To Recipients (comma-separated)">
+                <input
+                  type="text"
+                  placeholder="bidmanager@yourfirm.com, director@yourfirm.com"
+                  value={smtpForm.to}
+                  onChange={e => { setSmtpDirty(true); setSmtpForm(f => ({ ...f, to: e.target.value })); }}
+                  className={FIELD_INPUT_CLASS}
+                />
+              </Field>
+            </div>
+          </div>
+
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="primary"
@@ -109,10 +276,39 @@ export function AlertsExportPanel({
                   onMessage('Enter a webhook URL before enabling daily digest delivery.');
                   return;
                 }
+                if (smtpForm.enabled && (!smtpForm.host.trim() || !smtpForm.to.trim())) {
+                  onMessage('Enter an SMTP host and recipient email(s) before enabling email digest delivery.');
+                  return;
+                }
+                const payload: Record<string, unknown> = {
+                  enabled: digestForm.enabled,
+                  webhookUrl: digestForm.webhookUrl,
+                  withinHours: digestForm.withinHours
+                };
+                if (smtpDirty || smtpForm.enabled) {
+                  const smtpPayload: Record<string, unknown> = {
+                    enabled: smtpForm.enabled,
+                    host: smtpForm.host,
+                    port: Number(smtpForm.port) || 587,
+                    secure: smtpForm.secure,
+                    user: smtpForm.user,
+                    from: smtpForm.from,
+                    to: smtpForm.to
+                  };
+                  if (smtpForm.clearPassword) {
+                    smtpPayload.clearPassword = true;
+                  } else if (smtpForm.pass.trim()) {
+                    smtpPayload.pass = smtpForm.pass.trim();
+                  }
+                  payload.smtp = smtpPayload;
+                }
+
                 setDigestSaving(true);
                 try {
-                  await apiMutate('/api/system/digest/settings', 'POST', digestForm);
+                  await apiMutate('/api/system/digest/settings', 'POST', payload);
                   setDigestDirty(false);
+                  setSmtpDirty(false);
+                  setSmtpForm(f => ({ ...f, pass: '', clearPassword: false }));
                   onMessage('Daily digest settings saved.');
                   void onReload();
                 } catch (err: any) {
@@ -125,6 +321,30 @@ export function AlertsExportPanel({
               {digestSaving ? 'Saving…' : 'Save digest settings'}
             </Button>
             <Button
+              variant="secondary"
+              disabled={digestTesting}
+              onClick={async () => {
+                setDigestTesting(true);
+                try {
+                  const res = await apiMutate<{ sentChannels?: string[]; warnings?: string[] }>(
+                    '/api/system/digest/test',
+                    'POST',
+                    { channel: 'all' }
+                  );
+                  const channels = (res.sentChannels || []).join(' + ') || 'configured channel';
+                  const warnSuffix = res.warnings && res.warnings.length > 0 ? ` (warning: ${res.warnings.join('; ')})` : '';
+                  onMessage(`Test digest sent via ${channels}${warnSuffix}.`);
+                } catch (err: any) {
+                  onMessage(err?.message || 'Could not send test digest.');
+                } finally {
+                  setDigestTesting(false);
+                }
+              }}
+            >
+              <Send aria-hidden="true" className="h-3.5 w-3.5" />
+              {digestTesting ? 'Sending test…' : 'Send test digest'}
+            </Button>
+            <Button
               variant="ghost"
               disabled={digestRefreshing}
               onClick={async () => {
@@ -135,7 +355,12 @@ export function AlertsExportPanel({
                 try {
                   const data = await apiJson<
                     DigestAlertCounts & {
-                      settings?: { enabled?: boolean; webhookUrl?: string; withinHours?: number };
+                      settings?: {
+                        enabled?: boolean;
+                        webhookUrl?: string;
+                        withinHours?: number;
+                        smtp?: NonNullable<StorageSummary['digest']>['settings']['smtp'];
+                      };
                     }
                   >(`/api/system/digest?hours=${reqHours}`);
                   setDigestSummary({
@@ -150,7 +375,11 @@ export function AlertsExportPanel({
                       webhookUrl: data.settings.webhookUrl ?? '',
                       withinHours: data.settings.withinHours ?? 48
                     });
+                    if (data.settings.smtp) {
+                      applySmtpFromServer(data.settings.smtp);
+                    }
                     setDigestDirty(false);
+                    setSmtpDirty(false);
                   }
                 } catch {
                   onMessage('Could not refresh digest status.');

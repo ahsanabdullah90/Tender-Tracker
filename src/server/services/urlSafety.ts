@@ -4,6 +4,10 @@ export type UrlValidationResult =
   | { valid: true; url: URL }
   | { valid: false; reason: string };
 
+export type HostValidationResult =
+  | { valid: true; host: string }
+  | { valid: false; reason: string };
+
 const BLOCKED_HOST_SUFFIXES = ['.localhost', '.local', '.internal'];
 
 function isPrivateIpv4(ip: string): boolean {
@@ -34,6 +38,37 @@ function isPrivateIpv6(rawHost: string): boolean {
 }
 
 /**
+ * Validates an external hostname or IP literal (used for HTTP URLs and SMTP hosts),
+ * rejecting loopback, link-local, RFC1918, local suffixes, and non-FQDN hosts.
+ */
+export function validateExternalHostname(rawHost: string): HostValidationResult {
+  const host = rawHost.trim().toLowerCase().replace(/\.+$/, '');
+  if (!host || host === 'localhost' || BLOCKED_HOST_SUFFIXES.some(s => host.endsWith(s))) {
+    return { valid: false, reason: 'Local or internal hostnames are not allowed.' };
+  }
+
+  // Reject bare decimal/hex/octal host obfuscations (e.g. http://2130706433 or http://0x7f000001)
+  if (/^(?:\d+|0x[0-9a-f]+)$/i.test(host)) {
+    return { valid: false, reason: 'Numeric host literals are not allowed.' };
+  }
+
+  const unbracketed = host.replace(/^\[|\]$/g, '');
+  const ipVersion = net.isIP(unbracketed);
+  if (ipVersion === 4 && isPrivateIpv4(unbracketed)) {
+    return { valid: false, reason: 'Private, loopback, or link-local IPv4 addresses are not allowed.' };
+  }
+  if (ipVersion === 6 && isPrivateIpv6(unbracketed)) {
+    return { valid: false, reason: 'Private, loopback, or link-local IPv6 addresses are not allowed.' };
+  }
+
+  if (ipVersion === 0 && !host.includes('.')) {
+    return { valid: false, reason: 'Hostname must be a fully qualified public domain.' };
+  }
+
+  return { valid: true, host };
+}
+
+/**
  * Validates operator-supplied HTTP(S) URLs (portals & digest webhooks) and rejects
  * non-HTTP schemes, embedded credentials, loopback, link-local, and private RFC1918 targets.
  */
@@ -58,27 +93,9 @@ export function validateExternalHttpUrl(rawUrl: string): UrlValidationResult {
     return { valid: false, reason: 'Embedded URL credentials are not allowed.' };
   }
 
-  const host = parsed.hostname.toLowerCase().replace(/\.+$/, '');
-  if (!host || host === 'localhost' || BLOCKED_HOST_SUFFIXES.some(s => host.endsWith(s))) {
-    return { valid: false, reason: 'Local or internal hostnames are not allowed.' };
-  }
-
-  // Reject bare decimal/hex/octal host obfuscations (e.g. http://2130706433 or http://0x7f000001)
-  if (/^(?:\d+|0x[0-9a-f]+)$/i.test(host)) {
-    return { valid: false, reason: 'Numeric host literals are not allowed.' };
-  }
-
-  const unbracketed = host.replace(/^\[|\]$/g, '');
-  const ipVersion = net.isIP(unbracketed);
-  if (ipVersion === 4 && isPrivateIpv4(unbracketed)) {
-    return { valid: false, reason: 'Private, loopback, or link-local IPv4 addresses are not allowed.' };
-  }
-  if (ipVersion === 6 && isPrivateIpv6(unbracketed)) {
-    return { valid: false, reason: 'Private, loopback, or link-local IPv6 addresses are not allowed.' };
-  }
-
-  if (ipVersion === 0 && !host.includes('.')) {
-    return { valid: false, reason: 'Hostname must be a fully qualified public domain.' };
+  const hostCheck = validateExternalHostname(parsed.hostname);
+  if (!hostCheck.valid) {
+    return hostCheck;
   }
 
   return { valid: true, url: parsed };

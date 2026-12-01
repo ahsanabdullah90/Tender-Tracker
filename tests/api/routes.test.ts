@@ -1171,6 +1171,85 @@ describe('Server API Routes', () => {
       expect(getRes.body.settings.enabled).toBe(true);
     });
 
+    it('validates and masks SMTP digest settings and dispatches test digests via POST /api/system/digest/test', async () => {
+      // Reject private/SSRF SMTP host and malformed recipient
+      const badHost = await request(app)
+        .post('/api/system/digest/settings')
+        .send({ smtp: { enabled: true, host: '127.0.0.1', port: 587, to: 'team@firm.com' } });
+      expect(badHost.status).toBe(400);
+
+      const badEmail = await request(app)
+        .post('/api/system/digest/settings')
+        .send({ smtp: { enabled: true, host: 'smtp.gmail.com', port: 587, to: 'not-an-email' } });
+      expect(badEmail.status).toBe(400);
+
+      // Test digest returns 400 when neither webhook nor SMTP is configured
+      const unconfiguredTest = await request(app)
+        .post('/api/system/digest/test')
+        .send({ channel: 'email' });
+      expect(unconfiguredTest.status).toBe(400);
+
+      // Save valid SMTP config with password
+      const saveSmtp = await request(app)
+        .post('/api/system/digest/settings')
+        .send({
+          smtp: {
+            enabled: true,
+            host: 'smtp.gmail.com',
+            port: 587,
+            secure: false,
+            user: 'alerts@firm.com',
+            pass: 'app-password-secret',
+            from: 'alerts@firm.com',
+            to: 'lead@firm.com, bid@firm.com'
+          }
+        });
+      expect(saveSmtp.status).toBe(200);
+      expect(saveSmtp.body.settings.smtp.enabled).toBe(true);
+      expect(saveSmtp.body.settings.smtp.hasPassword).toBe(true);
+      expect(saveSmtp.body.settings.smtp.pass).toBeUndefined();
+
+      // GET /api/system/digest and /api/storage never leak raw SMTP password
+      const digestRes = await request(app).get('/api/system/digest');
+      expect(digestRes.status).toBe(200);
+      expect(digestRes.body.settings.smtp.hasPassword).toBe(true);
+      expect(JSON.stringify(digestRes.body)).not.toContain('app-password-secret');
+
+      const storageRes = await request(app).get('/api/storage');
+      expect(storageRes.status).toBe(200);
+      expect(storageRes.body.digest.settings.smtp.hasPassword).toBe(true);
+      expect(JSON.stringify(storageRes.body)).not.toContain('app-password-secret');
+
+      // Test digest succeeds through scheduler sendDigestEmail port
+      const sendEmailMock = vi.fn().mockResolvedValue(undefined);
+      const restorePorts = configureSchedulerPorts({ sendDigestEmail: sendEmailMock });
+      try {
+        const testRes = await request(app)
+          .post('/api/system/digest/test')
+          .send({ channel: 'email' });
+        expect(testRes.status).toBe(200);
+        expect(testRes.body.sentChannels).toEqual(['email']);
+        expect(sendEmailMock).toHaveBeenCalledTimes(1);
+        expect(sendEmailMock.mock.calls[0][0].host).toBe('smtp.gmail.com');
+        expect(sendEmailMock.mock.calls[0][0].pass).toBe('app-password-secret');
+      } finally {
+        restorePorts();
+      }
+
+      // Partial update preserves existing password; clearPassword removes it
+      const partialRes = await request(app)
+        .post('/api/system/digest/settings')
+        .send({ smtp: { to: 'lead@firm.com' } });
+      expect(partialRes.status).toBe(200);
+      expect(partialRes.body.settings.smtp.hasPassword).toBe(true);
+
+      const clearedRes = await request(app)
+        .post('/api/system/digest/settings')
+        .send({ smtp: { clearPassword: true } });
+      expect(clearedRes.status).toBe(200);
+      expect(clearedRes.body.settings.smtp.hasPassword).toBe(false);
+    });
+
     it('POST /api/scan/start accepts optional depth parameter', async () => {
       const startSpy = vi.fn().mockResolvedValue({
         isScanning: true,
@@ -1789,6 +1868,176 @@ describe('Server API Routes', () => {
       const stateRes = await request(app).get('/api/proposals/prop-route-1');
       expect(stateRes.status).toBe(200);
       expect(stateRes.body.snapshots).toHaveLength(1);
+    });
+
+    it('extracts unverified cards from Vault documents and promotes proposal drafts back to the Vault', async () => {
+      const compRes = await request(app)
+        .post('/api/vault/companies')
+        .send({ legal_name: 'Delta Energy Contractors (Pvt) Ltd', short_name: 'Delta Energy' });
+      expect(compRes.status).toBe(201);
+      const companyId = compRes.body.company.id;
+
+      const docRes = await request(app)
+        .post('/api/vault/documents')
+        .send({
+          company_id: companyId,
+          title: 'PEC & NTN Pack',
+          doc_kind: 'statutory_certificate',
+          filename: 'statutory-pack.txt',
+          base64Data: Buffer.from(
+            'Pakistan Engineering Council PEC Category C-2 License valid until 2028-06-30.\nNTN 7654321-0 registered with FBR.'
+          ).toString('base64')
+        });
+      expect(docRes.status).toBe(201);
+      const docId = docRes.body.document.id;
+
+      const extractRes = await request(app).post(`/api/vault/documents/${docId}/extract-cards`);
+      expect(extractRes.status).toBe(200);
+      expect(extractRes.body.success).toBe(true);
+      expect(extractRes.body.cards.length).toBeGreaterThanOrEqual(2);
+      expect(extractRes.body.method).toBe('deterministic');
+      expect(extractRes.body.cards.every((c: { verified: number }) => c.verified === 0)).toBe(true);
+
+      // Re-running extraction skips already extracted duplicates
+      const secondExtract = await request(app).post(`/api/vault/documents/${docId}/extract-cards`);
+      expect(secondExtract.status).toBe(200);
+      expect(secondExtract.body.cards).toHaveLength(0);
+      expect(secondExtract.body.skippedDuplicates).toBeGreaterThanOrEqual(2);
+
+      // Unknown document returns 404
+      const missingDoc = await request(app).post('/api/vault/documents/nonexistent-doc/extract-cards');
+      expect(missingDoc.status).toBe(404);
+
+      // Post-award proposal draft promotion to Vault
+      insertTestTender('prop-promote-1', {
+        title: 'Supply and Installation of 5MW Grid Substation',
+        pipeline_status: 'Won'
+      });
+      const genDraft = await request(app)
+        .post('/api/proposals/prop-promote-1/generate')
+        .send({ packType: 'pack3_technical' });
+      expect(genDraft.status).toBe(201);
+      const draftId = genDraft.body.draft.id;
+
+      const workingRes = await request(app).post(`/api/proposals/drafts/${draftId}/working-copy`);
+      expect(workingRes.status).toBe(200);
+
+      const promoteRes = await request(app)
+        .post(`/api/proposals/drafts/${draftId}/promote-to-vault`)
+        .send({ companyId, cardType: 'project_credential' });
+      expect(promoteRes.status).toBe(201);
+      expect(promoteRes.body.success).toBe(true);
+      expect(promoteRes.body.source).toBe('working_docx');
+      expect(promoteRes.body.card.card_type).toBe('project_credential');
+      expect(promoteRes.body.card.verified).toBe(0);
+      expect(promoteRes.body.card.company_id).toBe(companyId);
+
+      // Unknown draft returns 404
+      const missingDraft = await request(app)
+        .post('/api/proposals/drafts/nonexistent-draft/promote-to-vault')
+        .send({ cardType: 'methodology_block' });
+      expect(missingDraft.status).toBe(404);
+    });
+
+    it('inspects, retries, and dismisses failed document jobs (3.5) and redrafts proposal sections as .docx snippets (3.2)', async () => {
+      insertTestTender('t-queue-fail-1', { title: 'Solar Grid Upgrade RFP', portal_id: 'epms_ppra', portal_name: 'Federal PPRA (EPMS)' });
+      db.prepare(`
+        INSERT INTO document_ingest_jobs (id, tender_id, url, label, priority, status, attempts, max_attempts, last_error)
+        VALUES
+          ('job-fail-1', 't-queue-fail-1', 'https://example.test/doc1.pdf', 'RFP PDF', 1, 'failed', 3, 3, 'HTTP 503 Service Unavailable'),
+          ('job-fail-2', 't-queue-fail-1', 'https://example.test/doc2.pdf', 'BOQ PDF', 2, 'failed', 3, 3, 'Connection timeout')
+      `).run();
+
+      const failedRes = await request(app).get('/api/system/ingest-jobs/failed');
+      expect(failedRes.status).toBe(200);
+      expect(failedRes.body.totalFailed).toBe(2);
+      expect(failedRes.body.jobs.some((j: any) => j.id === 'job-fail-1' && j.last_error === 'HTTP 503 Service Unavailable')).toBe(true);
+
+      const storageRes = await request(app).get('/api/storage');
+      expect(storageRes.status).toBe(200);
+      expect(storageRes.body.failed_doc_jobs).toHaveLength(2);
+
+      // Retry job-fail-1 -> moves back to pending
+      const retryRes = await request(app).post('/api/system/ingest-jobs/job-fail-1/retry');
+      expect(retryRes.status).toBe(200);
+      expect(retryRes.body.success).toBe(true);
+      const job1Row = db.prepare('SELECT status, attempts FROM document_ingest_jobs WHERE id = ?').get('job-fail-1') as any;
+      expect(['pending', 'processing']).toContain(job1Row.status);
+      expect(job1Row.attempts).toBeLessThanOrEqual(1);
+
+      // Dismiss job-fail-2
+      const dismissRes = await request(app).delete('/api/system/ingest-jobs/job-fail-2');
+      expect(dismissRes.status).toBe(200);
+      const afterFailed = await request(app).get('/api/system/ingest-jobs/failed');
+      expect(afterFailed.body.totalFailed).toBe(0);
+
+      expect((await request(app).post('/api/system/ingest-jobs/missing/retry')).status).toBe(404);
+      expect((await request(app).delete('/api/system/ingest-jobs/missing')).status).toBe(404);
+
+      // Section-level redraft & snippet download (3.2)
+      const redraftRes = await request(app)
+        .post('/api/proposals/t-queue-fail-1/redraft-section')
+        .send({
+          sectionHeading: 'Approach & Methodology',
+          instructions: 'Focus on 24/7 SCADA O&M SLAs and local engineering team.'
+        });
+      expect(redraftRes.status).toBe(200);
+      expect(redraftRes.body.success).toBe(true);
+      expect(redraftRes.body.mode).toBe('deterministic');
+      expect(redraftRes.body.markdown).toContain('Approach & Methodology');
+      expect(redraftRes.body.snippetFilename).toMatch(/^snippet-.*\.docx$/);
+
+      const dlSnippet = await request(app).get(
+        `/api/proposals/t-queue-fail-1/snippets/${encodeURIComponent(redraftRes.body.snippetFilename)}`
+      );
+      expect(dlSnippet.status).toBe(200);
+
+      // Traversal / non-docx guard
+      expect((await request(app).get('/api/proposals/t-queue-fail-1/snippets/..%2Fsecret.txt')).status).toBe(400);
+      expect(
+        (
+          await request(app)
+            .post('/api/proposals/missing-tender/redraft-section')
+            .send({ sectionHeading: 'Exec Summary', instructions: 'Summarize' })
+        ).status
+      ).toBe(404);
+    });
+
+    it('creates downloadable full backup ZIP bundles (3.1) and exports .ics calendar deadlines (3.4)', async () => {
+      const backupRes = await request(app).post('/api/backups');
+      expect(backupRes.status).toBe(200);
+      expect(backupRes.body.bundle_name).toMatch(/^tender_tracker_.*_manual_bundle\.zip$/);
+
+      const dlZip = await request(app).get(`/api/backups/${encodeURIComponent(backupRes.body.bundle_name)}/download`);
+      expect(dlZip.status).toBe(200);
+
+      expect((await request(app).get('/api/backups/..%2Fsecret.db/download')).status).toBe(400);
+      expect((await request(app).get('/api/backups/missing.zip/download')).status).toBe(404);
+
+      insertTestTender('t-ics-api-1', {
+        title: 'Grid Automation RFP',
+        pipeline_status: 'Preparing Bid',
+        closing_date: '2026-12-25T10:00:00.000Z'
+      });
+      insertTestTender('t-ics-api-nodate', {
+        title: 'Undated Bid',
+        pipeline_status: 'Under Review',
+        closing_date: null
+      });
+
+      const singleIcs = await request(app).get('/api/export/ics?tenderId=t-ics-api-1');
+      expect(singleIcs.status).toBe(200);
+      expect(singleIcs.headers['content-type']).toContain('text/calendar');
+      expect(singleIcs.text).toContain('UID:t-ics-api-1@tender-tracker.local');
+      expect(singleIcs.text).toContain('TRIGGER:-PT48H');
+
+      expect((await request(app).get('/api/export/ics?tenderId=t-ics-api-nodate')).status).toBe(400);
+      expect((await request(app).get('/api/export/ics?tenderId=missing-tender')).status).toBe(404);
+
+      const pipelineIcs = await request(app).get('/api/export/ics?scope=pipeline');
+      expect(pipelineIcs.status).toBe(200);
+      expect(pipelineIcs.text).toContain('UID:t-ics-api-1@tender-tracker.local');
+      expect(pipelineIcs.text).not.toContain('t-ics-api-nodate');
     });
   });
 });

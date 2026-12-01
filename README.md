@@ -1,6 +1,6 @@
 # Tender Tracker - Pakistan Procurement Watchdog
 
-Autonomous procurement scout and opportunity command center monitoring 21 Pakistani statutory authorities, provincial PPRAs, federal ministries, skill development boards, aggregators, and multilateral agencies (including UNDP Pakistan).
+Autonomous procurement scout and opportunity command center monitoring 23 Pakistani statutory authorities, provincial PPRAs, federal ministries, skill development boards, aggregators, and multilateral agencies (including UNDP Pakistan, World Bank Pakistan, and ADB Pakistan).
 
 ## Quick Start (Windows 11)
 
@@ -43,6 +43,7 @@ Sample data is kept in `./data-sample/`, separate from `./data/`.
 - **Network Health Monitor & Anti-Corruption Safeguards**: Classifies connectivity (`online`, `degraded`, `offline`), gates heavy tasks (deep multi-page scans, upfront PDFs, background document queue, `awaiting_scope` purges) while preserving serial quick scans, enforces 90s TLS socket ceilings and strict stream/atomic-file checks, and surfaces accessible live status + manual recheck controls in the sidebar and tray.
 - **Standalone Desktop Window & Windows System Tray**: Launches silently via `Launch Tender Tracker.lnk` and `scripts/tray-app.ps1` into an isolated Edge/Chrome `--app` window (`data/app-profile/`) with tray scan/network controls, closing alerts, and token-guarded SQLite WAL shutdown.
 - **UTF-8 BOM CSV Export**: Filter-aware export rendered cleanly for Microsoft Excel on Windows.
+- **Firm Vault, Compliance Gap Engine & Proposal Studio**: Multi-company / JV registry, verified typed Knowledge Cards & 1,500-char SQLite RAG chunks (`vaultCardExtractor.ts`), on-screen gap audits (`gapAnalyzer.ts`), prescribed RFP forms inventory, 4 letterhead Word packs (`.docx`), A4 Excel Financial Framework (`.xlsx`), safe `-WORKING.docx` Word hand-off, frozen SHA-256 submission snapshots, and multi-channel daily digests (Webhook + native TLS/STARTTLS SMTP email).
 
 ## Testing & Quality Assurance
 
@@ -59,7 +60,7 @@ npm run test:watch
 # Run test coverage analysis
 npm run test:coverage
 
-# Probe live connectivity for all 21 procurement portals
+# Probe live connectivity for all 22 procurement portals
 npm run probe:portals
 
 # Launch standalone desktop window + Windows system tray
@@ -93,5 +94,5 @@ Full architectural and operational documentation is available in the [`docs/`](.
 - [12. Architectural Decisions & Changelog](./docs/12-decisions-and-changelog.md)
 - [13. Quality Standard & Requirements Register](./docs/13-north-star-quality-standard.md)
 - [14. Active Backlog & Next Steps](./docs/14-active-backlog.md)
-- [15. RFP Lifecycle, Firm Vault & Proposal Studio (Draft Design)](./docs/15-rfp-lifecycle-design.md)
+- [15. RFP Lifecycle, Firm Vault & Proposal Studio](./docs/15-rfp-lifecycle-design.md)
 - [Historical Audits & Completed Plans](./docs/archive/) (Archived investigation logs, audit snapshots, and implementation plans)

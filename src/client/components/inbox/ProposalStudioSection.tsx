@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Check, Download, FileSpreadsheet, FileText, Lock, RefreshCw, Sparkles } from 'lucide-react';
+import { AlertTriangle, Check, Copy, Download, FileSpreadsheet, FileText, Lock, RefreshCw, Sparkles } from 'lucide-react';
 import type {
   ProposalDraft,
   ProposalPackType,
@@ -30,6 +30,18 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
   const [detectingForms, setDetectingForms] = useState(false);
   const [customTitle, setCustomTitle] = useState('');
   const [customTopic, setCustomTopic] = useState('');
+  const [promoteCardType, setPromoteCardType] = useState<'methodology_block' | 'project_credential'>('methodology_block');
+  const [redraftHeading, setRedraftHeading] = useState('Approach & Methodology');
+  const [redraftInstructions, setRedraftInstructions] = useState('');
+  const [redraftCurrentText, setRedraftCurrentText] = useState('');
+  const [redraftResult, setRedraftResult] = useState<{
+    sectionHeading: string;
+    markdown: string;
+    citations: string[];
+    mode: 'ai' | 'deterministic';
+    snippetFilename: string;
+  } | null>(null);
+  const [copiedSnippet, setCopiedSnippet] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const activeTenderIdRef = useRef(tender.id);
   activeTenderIdRef.current = tender.id;
@@ -161,6 +173,57 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
       await load(targetId);
     } catch {
       if (activeTenderIdRef.current === targetId) setMessage('Could not freeze snapshot.');
+    } finally {
+      if (activeTenderIdRef.current === targetId) setBusyPack(null);
+    }
+  };
+
+  const handlePromoteDraft = async (draft: ProposalDraft) => {
+    const targetId = tender.id;
+    setBusyPack(`promote:${draft.id}`);
+    try {
+      const res = await apiMutate<{ card: { title: string } }>(
+        `/api/proposals/drafts/${draft.id}/promote-to-vault`,
+        'POST',
+        { cardType: promoteCardType }
+      );
+      if (activeTenderIdRef.current !== targetId) return;
+      setMessage(
+        `Promoted "${res.card.title}" to Firm Vault (unverified). Review and verify in Sources → Firm Vault.`
+      );
+    } catch (err: any) {
+      if (activeTenderIdRef.current === targetId) {
+        setMessage(err?.message || 'Could not promote proposal draft to Firm Vault.');
+      }
+    } finally {
+      if (activeTenderIdRef.current === targetId) setBusyPack(null);
+    }
+  };
+
+  const handleRedraftSection = async () => {
+    if (!redraftHeading.trim() || !redraftInstructions.trim()) return;
+    const targetId = tender.id;
+    setBusyPack('redraft');
+    setCopiedSnippet(false);
+    try {
+      const res = await apiMutate<{
+        sectionHeading: string;
+        markdown: string;
+        citations: string[];
+        mode: 'ai' | 'deterministic';
+        snippetFilename: string;
+      }>(`/api/proposals/${targetId}/redraft-section`, 'POST', {
+        sectionHeading: redraftHeading.trim(),
+        instructions: redraftInstructions.trim(),
+        ...(redraftCurrentText.trim() ? { currentText: redraftCurrentText.trim() } : {})
+      });
+      if (activeTenderIdRef.current !== targetId) return;
+      setRedraftResult(res);
+      setMessage(`Redrafted "${res.sectionHeading}" as a paste-in snippet (${res.mode}).`);
+    } catch (err: any) {
+      if (activeTenderIdRef.current === targetId) {
+        setMessage(err?.message || 'Could not redraft proposal section.');
+      }
     } finally {
       if (activeTenderIdRef.current === targetId) setBusyPack(null);
     }
@@ -310,6 +373,27 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
                           <Download className="h-3 w-3" /> -WORKING.docx
                         </a>
                       )}
+                      {(tender.pipeline_status === 'Won' || tender.pipeline_status === 'Submitted') && (
+                        <>
+                          <select
+                            aria-label="Promote card type"
+                            value={promoteCardType}
+                            onChange={e => setPromoteCardType(e.target.value as 'methodology_block' | 'project_credential')}
+                            className="h-7 rounded border border-line bg-surface px-1.5 text-xs text-ink"
+                          >
+                            <option value="methodology_block">Methodology Block</option>
+                            <option value="project_credential">Project Credential</option>
+                          </select>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={busyPack !== null}
+                            onClick={() => void handlePromoteDraft(d)}
+                          >
+                            {busyPack === `promote:${d.id}` ? 'Promoting…' : 'Promote to Vault'}
+                          </Button>
+                        </>
+                      )}
                     </>
                   )}
                   {d.xlsx_path && (
@@ -334,7 +418,97 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
         </div>
       )}
 
-      {/* 5. Frozen Snapshots */}
+      {/* 5. Section-Level AI Redrafting & Paste-In Snippets */}
+      <div className="space-y-2.5 rounded-lg border border-line bg-surface p-3">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
+            <Sparkles className="h-3.5 w-3.5 text-accent" />
+            <span>Section Redraft &amp; Paste-In Snippet</span>
+          </div>
+          <span className="text-[11px] text-ink-muted">Never modifies -WORKING.docx</span>
+        </div>
+
+        <div className="grid gap-2 sm:grid-cols-3">
+          <input
+            aria-label="Section heading"
+            list="proposal-section-presets"
+            value={redraftHeading}
+            onChange={e => setRedraftHeading(e.target.value)}
+            placeholder="Section heading"
+            className={FIELD_INPUT_CLASS}
+          />
+          <datalist id="proposal-section-presets">
+            <option value="Approach & Methodology" />
+            <option value="Executive Summary" />
+            <option value="Team Composition & Key Experts" />
+            <option value="Quality & HSE Management" />
+            <option value="Risk Mitigation Plan" />
+          </datalist>
+          <input
+            aria-label="Redraft instructions"
+            value={redraftInstructions}
+            onChange={e => setRedraftInstructions(e.target.value)}
+            placeholder="Instructions (e.g. Emphasize solar O&M SLAs and JV capacity)"
+            className={`${FIELD_INPUT_CLASS} sm:col-span-2`}
+          />
+        </div>
+
+        <textarea
+          aria-label="Existing section text (optional)"
+          rows={2}
+          value={redraftCurrentText}
+          onChange={e => setRedraftCurrentText(e.target.value)}
+          placeholder="Optional: paste existing section text to refine…"
+          className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink outline-none focus:border-accent"
+        />
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={busyPack !== null || !redraftHeading.trim() || !redraftInstructions.trim()}
+            onClick={() => void handleRedraftSection()}
+          >
+            <Sparkles className="h-3.5 w-3.5 text-accent" />
+            {busyPack === 'redraft' ? 'Redrafting…' : 'Redraft Section'}
+          </Button>
+        </div>
+
+        {redraftResult && (
+          <div className="space-y-2 rounded-lg border border-line bg-surface-2/60 p-2.5 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 font-semibold text-ink">
+                <span>{redraftResult.sectionHeading}</span>
+                <Chip>{redraftResult.mode}</Chip>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText?.(redraftResult.markdown);
+                    setCopiedSnippet(true);
+                  }}
+                >
+                  <Copy className="h-3 w-3" />
+                  {copiedSnippet ? 'Copied' : 'Copy Markdown'}
+                </Button>
+                <a
+                  href={`/api/proposals/${tender.id}/snippets/${encodeURIComponent(redraftResult.snippetFilename)}`}
+                  className="inline-flex h-7 items-center gap-1 rounded border border-line bg-surface px-2 font-semibold hover:bg-surface-2"
+                >
+                  <Download className="h-3 w-3" /> Snippet .docx
+                </a>
+              </div>
+            </div>
+            <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded border border-line bg-surface p-2 font-mono text-[11px] text-ink">
+              {redraftResult.markdown}
+            </pre>
+          </div>
+        )}
+      </div>
+
+      {/* 6. Frozen Snapshots */}
       {snapshots.length > 0 && (
         <div className="space-y-1 text-xs">
           <div className="font-semibold text-ink">Submitted Snapshots ({snapshots.length})</div>

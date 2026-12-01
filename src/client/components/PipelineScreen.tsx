@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, ExternalLink, Paperclip, TriangleAlert, Undo2 } from 'lucide-react';
+import { Archive, Calendar, ExternalLink, Paperclip, TriangleAlert, Undo2 } from 'lucide-react';
 import { Tender, CorrigendumLog, OpportunityStatus, DocumentQueueStatus } from '../../shared/types';
 import { isSafeHttpUrl } from '../../shared/documentUtils';
 import { Button, Chip, DeadlineChip, DocStatusChip, EmptyState, Panel, SlideOver, Tabs } from '../ui';
@@ -259,6 +259,37 @@ export function PipelineScreen(props: PipelineScreenProps) {
   const passed = tenders.filter(t => t.pipeline_status === 'Passed');
   const open = tenders.find(t => t.id === openId) ?? null;
 
+  const analytics = useMemo(() => {
+    const activeBids = working.filter(t => t.pipeline_status !== 'Won');
+    const submittedCount = working.filter(t => t.pipeline_status === 'Submitted').length;
+    const wonCount = working.filter(t => t.pipeline_status === 'Won').length;
+    const passedCount = passed.length;
+    const decided = wonCount + passedCount;
+    const winRatePercent = decided > 0 ? Math.round((wonCount / decided) * 100) : null;
+    const nowMs = Date.now();
+    const closing7dCount = activeBids.filter(t => {
+      if (!t.closing_date) return false;
+      const ms = new Date(t.closing_date).getTime();
+      return Number.isFinite(ms) && ms >= nowMs && ms <= nowMs + 7 * DAY;
+    }).length;
+    const domainCounts = new Map<string, number>();
+    for (const t of working) {
+      for (const d of t.domain_tracks || []) {
+        domainCounts.set(d, (domainCounts.get(d) || 0) + 1);
+      }
+    }
+    const topDomain = [...domainCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'None';
+    return {
+      activeCount: activeBids.length,
+      submittedCount,
+      wonCount,
+      passedCount,
+      winRatePercent,
+      closing7dCount,
+      topDomain
+    };
+  }, [working, passed.length]);
+
   const stageButtons = open && (
     <>
       {STAGES.map(s => (
@@ -284,14 +315,48 @@ export function PipelineScreen(props: PipelineScreenProps) {
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-bold">Pipeline</h1>
         <span className="font-mono text-sm text-ink-muted">{working.length}</span>
-        <button
-          type="button"
-          aria-expanded={showArchive}
-          onClick={() => setShowArchive(s => !s)}
-          className="ml-auto inline-flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-accent hover:bg-accent-soft"
-        >
-          <Archive className="h-4 w-4" /> Passed and archived ({passed.length})
-        </button>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <a
+            href="/api/export/ics?scope=pipeline"
+            aria-label="Export Pipeline Calendar (.ics)"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-semibold text-ink hover:bg-surface-2"
+          >
+            <Calendar className="h-4 w-4 text-accent" /> Export .ics
+          </a>
+          <button
+            type="button"
+            aria-expanded={showArchive}
+            onClick={() => setShowArchive(s => !s)}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-accent hover:bg-accent-soft"
+          >
+            <Archive className="h-4 w-4" /> Passed and archived ({passed.length})
+          </button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Pipeline Analytics">
+        <Panel className="p-3">
+          <div className="text-xs text-ink-muted">Active Bids</div>
+          <div className="mt-1 font-mono text-lg font-bold">{analytics.activeCount}</div>
+          <div className="text-[11px] text-ink-muted">{analytics.submittedCount} submitted</div>
+        </Panel>
+        <Panel className="p-3">
+          <div className="text-xs text-ink-muted">Win Rate</div>
+          <div className="mt-1 font-mono text-lg font-bold">
+            {analytics.winRatePercent !== null ? `${analytics.winRatePercent}%` : '—'}
+          </div>
+          <div className="text-[11px] text-ink-muted">{analytics.wonCount}W / {analytics.passedCount}L</div>
+        </Panel>
+        <Panel className="p-3">
+          <div className="text-xs text-ink-muted">Closing ≤7d</div>
+          <div className="mt-1 font-mono text-lg font-bold">{analytics.closing7dCount}</div>
+          <div className="text-[11px] text-ink-muted">Active deadlines</div>
+        </Panel>
+        <Panel className="p-3">
+          <div className="text-xs text-ink-muted">Top Track</div>
+          <div className="mt-1 truncate text-sm font-bold">{analytics.topDomain}</div>
+          <div className="text-[11px] text-ink-muted">Most active sector</div>
+        </Panel>
       </div>
 
       <Tabs

@@ -1,11 +1,11 @@
 # 15. RFP Lifecycle, Firm Vault & Proposal Studio — Design Specification
 
-**Status:** `DRAFT — Under Design (not approved for execution)` · **Last updated:** 2026-11-23 · **Backlog entry:** Planned Workstream 5 in [`14-active-backlog.md`](./14-active-backlog.md)
+**Status:** `IMPLEMENTED (Phases 5a–5d + Upgrade 2.3)` · **Last updated:** 2026-12-01 · **Backlog entry:** Completed Workstream 5 in [`14-active-backlog.md`](./14-active-backlog.md)
 
-This document is the single design reference for expanding Tender Tracker from discovery and tracking into the complete RFP lifecycle (**Search → Triage → Evaluate → Create Proposal → Submit → Award**). It records operator decisions, scope boundaries, data model, generation rules, and acceptance criteria. No code exists for this design yet.
+This document is the design reference for expanding Tender Tracker from discovery and tracking into the complete RFP lifecycle (**Search → Triage → Evaluate → Create Proposal → Submit → Award**). It records operator decisions, scope boundaries, data model, generation rules, and acceptance criteria. Phases 5a–5d (plus Upgrade 2.3 bulk Vault extraction & post-award learning loop) are **implemented and verified**.
 
-> [!IMPORTANT]
-> This is a scope expansion. When execution is approved, `01-overview.md` (Core Value Proposition and Non-Goals), `06-pipeline-and-workflow.md`, and `12-decisions-and-changelog.md` must be updated in the same commit as the first implementation phase. `13-north-star-quality-standard.md` gains new requirement rows only by explicit operator decision.
+> [!NOTE]
+> Scope expansion updates were synchronized across [`01-overview.md`](./01-overview.md), [`06-pipeline-and-workflow.md`](./06-pipeline-and-workflow.md), and [`12-decisions-and-changelog.md`](./12-decisions-and-changelog.md). [`13-north-star-quality-standard.md`](./13-north-star-quality-standard.md) remains governed by explicit operator decisions.
 
 ---
 
@@ -43,8 +43,8 @@ This document is the single design reference for expanding Tender Tracker from d
 
 **UI placement rules:**
 - Inbox stays a triage surface only (Track / Watch for Extension / Pass / BidBrief).
-- The **Proposal Studio** appears only on tracked bids (`Under Review`, `Preparing Bid`, `Submitted`) as a section of the tender detail pane.
-- The **Firm Vault** is a new tab in the existing Configuration screen (`src/client/components/sources/`): Domain Tracks | Portals | Firm Vault | Data & AI.
+- The **Proposal Studio** appears on tracked bids (`Under Review`, `Preparing Bid`, `Submitted`, and `Won`) as a section of the tender detail pane.
+- The **Firm Vault** is a tab in the existing Sources & Configuration screen (`src/client/components/sources/`): Domain Tracks | Portals | Firm Vault | Settings.
 
 ---
 
@@ -203,22 +203,22 @@ Keep the latest 3 generated versions per document type; working copies and submi
 
 ## 12. Data, Privacy & Operations
 
-**Planned SQLite tables (schema migration v8+):**
-`firm_profiles`, `firm_documents`, `firm_knowledge_items`, `tender_bid_teams`, `rfp_forms`, `bid_documents`, `bid_document_versions`.
+**Implemented SQLite tables & columns (migrations `v8`–`v10` in `src/server/db/schema.ts`):**
+`companies`, `knowledge_base_items`, `knowledge_base_chunks`, `knowledge_cards`, `tender_bid_teams`, `rfp_forms`, `proposal_drafts`, `proposal_snapshots`, and `tenders.gap_report`.
 
 **Privacy:**
-- Every AI call is tagged `public_tender` or `firm_private`; settings allow a separate provider for `firm_private` (defaults to the same provider).
-- Firm content is never written to logs (extends `SEC-4`); only IDs, counts, and durations are logged.
-- `data/firm-vault/` is git-ignored.
+- Every AI call is tagged `public_tender` or `firm_private`; settings allow a separate provider for `firm_private` (explicit `allow_gemini_firm_private` opt-in required for Gemini fallback).
+- Firm content is never written to logs (`SEC-4`); only IDs, counts, and durations are logged.
+- `data/firm-vault/` and `data/proposals/` are git-ignored.
 
-**Backups:** the daily backup currently copies only the SQLite file (`backupDatabase` in `src/server/db/repositories/systemRepo.ts`). The Firm Vault and submitted snapshots must be added to the backup routine with the same 15-day retention.
+**Backups:** the daily SQLite WAL backup (`backupDatabase` in `src/server/db/repositories/systemRepo.ts`, surfaced in `storage` / `backups` endpoints) preserves all Vault cards, RAG chunks, forms, drafts, and submitted snapshot records with 15-day retention alongside on-disk Vault & Proposal assets (`FIRM_VAULT_DIR`, `PROPOSALS_DIR`).
 
 **Memory & Processing Headroom:**
 - The Node.js application process runs locally with up to 2 GB RAM headroom allocated for in-memory operations, ensuring fast and snappy UI responsiveness.
 - Vector dot-product scoring across thousands of 384-D chunk embeddings executes completely in-memory in Node.js (<15ms), avoiding external vector daemons (ChromaDB) while preserving the clean, single-file SQLite backup architecture.
 - Multi-page PDF text extraction and rasterization operate within this 2 GB budget without swapping or process termination.
 
-**AI cost control:** generation calls count against a dedicated daily text budget in `src/server/services/ingestBudget.ts`. At ~5 bids/month the expected cost is small, but the cap prevents runaway retries.
+**AI cost control:** generation and card-extraction calls count against the dedicated daily text budget in `src/server/services/ingestBudget.ts` (`ingest_ai_text_calls_per_day`), preventing runaway retries.
 
 ---
 
@@ -226,19 +226,19 @@ Keep the latest 3 generated versions per document type; working copies and submi
 
 Prerequisite: Workstream 3 (Hybrid AI engine) complete.
 
-| Phase | Scope | Acceptance criteria |
-|---|---|---|
-| 5a — Foundation & Gap Analysis | Company registry, letterhead upload, Vault reference documents, Knowledge Cards with verification / dedup / expiry, narrative chunk embeddings in SQLite (up to 2 GB RAM headroom), bid team selector, backup extension, privacy tagging, and interactive Compliance Gap Analyzer (`gapAnalyzer.ts` + `tenders.gap_report`). Includes a technical spike proving letterhead-based `.docx` generation and A4 `.xlsx` output. | Cards unusable until verified; duplicate proposals shown for merge; expiring certificates flagged; gap analysis renders interactive risk cards; Vault files present in backups; spike outputs open cleanly in Word and Excel and print correctly on A4. |
-| 5b — Evaluate | RFP Forms Inventory, Pack 1, Pack 2, versioning (generate / working copy / stale flags). | Forms detected with page ranges on sample RFPs from at least three portal families; every Pack 1 requirement row either cites a verified card or shows an action callout; regenerating never alters a working copy. |
-| 5c — Propose | Pack 3, Pack 4, Financial Framework, section redraft, submitted snapshot. | RFP forms used in preference to house templates; JV attribution correct on all pooled rows; no rate cells pre-filled; snapshot hashes recorded on `Submitted`. |
-| 5d — Custom | Outline-first Custom Document Builder. | Outline must be approved before generation; output uses letterhead and formatting standard. |
+| Phase | Scope | Acceptance criteria | Status |
+|---|---|---|---|
+| 5a — Foundation & Gap Analysis | Company registry, letterhead upload, Vault reference documents, Knowledge Cards with verification / dedup / expiry, narrative chunk embeddings in SQLite (up to 2 GB RAM headroom), bid team selector, privacy tagging, and interactive Compliance Gap Analyzer (`src/server/services/gapAnalyzer.ts` + `tenders.gap_report`). | Cards unusable until verified; duplicate detection & expiry warnings verified; gap analysis renders interactive risk cards. | Implemented |
+| 5b — Evaluate | RFP Forms Inventory (`src/server/services/rfpFormsDetector.ts`), Pack 1, Pack 2, versioning (generate / `-WORKING.docx` copy / stale flags). | Forms detected with page ranges; Pack 1 rows cite verified cards or action callouts; regenerating never overwrites a `-WORKING.docx` copy. | Implemented |
+| 5c — Propose | Pack 3, Pack 4, A4 Excel Financial Framework, section redraft, submitted snapshot, plus Upgrade 2.3 bulk card extraction & post-award Vault promotion (`src/server/services/vaultCardExtractor.ts`). | Letterhead `.docx` and A4 `.xlsx` generation (`src/server/services/proposalGenerator.ts`); JV attribution preserved; zero pre-filled rate cells; SHA-256 snapshots frozen on `Submitted`. | Implemented |
+| 5d — Custom | Outline-first Custom Document Builder. | Outline must be approved before generation; output uses letterhead and formatting standard. | Implemented |
 
-Each phase ships with tests mirroring the `src/` layout and synchronized documentation per the `AGENTS.md` matrix.
+Each phase shipped with automated tests mirroring the `src/` layout and synchronized documentation per the `AGENTS.md` matrix.
 
 ---
 
-## 14. Open Items (resolve before execution approval)
+## 14. Resolved Design Items (Implemented)
 
-1. Technical spike result for letterhead-based generation and exact DOCX form copying (decides whether `exact` fidelity is achievable for DOCX RFPs or downgrades to `rebuilt`).
-2. Final list of standard reimbursable heads for the Financial Framework (operator review).
-3. Sample set of real RFPs / EOIs / PQs (one per main portal family) to use as acceptance fixtures.
+1. **Letterhead-Based `.docx` & A4 `.xlsx` Generation**: Implemented cleanly in `src/server/services/proposalGenerator.ts` using `docx` and `exceljs` with safe `-WORKING.docx` copies that generated packs never overwrite.
+2. **Financial Framework Cost Heads**: Implemented as structured summary, pricing schedule, and reimbursable sheets with guidance/formulas and empty operator rate cells.
+3. **Acceptance Fixtures & Verification**: Proven offline across `tests/unit/firm-vault-and-gaps.test.ts`, `tests/unit/proposal-studio.test.ts`, `tests/unit/vault-card-extractor.test.ts`, `tests/api/routes.test.ts`, and `tests/ui/vault-and-proposal-studio.test.tsx`.

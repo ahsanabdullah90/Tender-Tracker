@@ -14,6 +14,7 @@ Tender Tracker supports the following environment variables (defined in `.env` o
 | `HOST` | `string` | `127.0.0.1` | Network interface to bind. Defaults strictly to loopback for security. |
 | `TENDER_DATA_DIR` | `string` | `<repo>/data` | Directory where SQLite database, backups, dossiers, and sessions reside. Set to `data-sample` for demo data. |
 | `GEMINI_API_KEY` | `string` | `""` | Google Gemini API key fallback. Can also be set directly in the UI under Sources & Keywords > Data (persisted in SQLite `app_settings`). |
+| `ANTHROPIC_API_KEY` | `string` | `""` | Optional native Anthropic Claude API key fallback when Text AI Base URL targets `https://api.anthropic.com/v1` (or when `DEEPSEEK_API_KEY` is unset). |
 | `TENDER_SHUTDOWN_TOKEN` | `string` | `""` | Optional per-session secret injected by the desktop tray host to authorize `POST /api/system/shutdown`. When unset, the shutdown endpoint stays disabled (`403`). |
 | `NODE_ENV` | `string` | `development` | Runtime mode (`development`, `production`, `test`). |
 
@@ -38,7 +39,15 @@ In addition to environment variables, system-level budgets and operational flags
 | `digest_enabled` | `'false'` | Enables/disables opt-in daily closing digest webhook delivery (`maybeDispatchDailyDigest`). |
 | `digest_webhook_url` | `""` | Webhook endpoint URL for the daily digest (validated via `urlSafety.ts`, `SEC-5`). |
 | `digest_within_hours` | `48` | Lookahead window in hours for urgent closing alerts (`getAlertsDigest`). |
-| `digest_last_sent_pkt` | `null` | PKT calendar date (`YYYY-MM-DD`) when the last daily digest webhook succeeded. |
+| `digest_last_sent_pkt` | `null` | PKT calendar date (`YYYY-MM-DD`) when the last daily digest succeeded. |
+| `digest_smtp_enabled` | `'false'` | Enables/disables opt-in daily closing digest email delivery over SMTP (`smtpDigest.ts`). |
+| `digest_smtp_host` | `""` | Public SMTP server hostname (also supports `SMTP_HOST` env fallback; SSRF-validated via `urlSafety.ts`, `SEC-5`). |
+| `digest_smtp_port` | `587` | SMTP server port (`1..65535`; also supports `SMTP_PORT` env fallback). |
+| `digest_smtp_secure` | `'false'` | `true` for implicit TLS (port `465`), `false` for STARTTLS negotiation (port `587`; supports `SMTP_SECURE`). |
+| `digest_smtp_user` | `""` | Optional SMTP authentication username (`SMTP_USER` env fallback). |
+| `digest_smtp_pass` | `""` | Optional SMTP password/app-password (`SMTP_PASS` env fallback; masked as `hasPassword` in API responses, `SEC-4`). |
+| `digest_smtp_from` | `""` | Sender email address (`SMTP_FROM` or username fallback). |
+| `digest_smtp_to` | `""` | Comma-separated recipient email addresses (`SMTP_TO` env fallback). |
 | `last_full_scan_at` | `null` | ISO timestamp of the last complete scan across all portals (`F5`). |
 | `last_deep_scan_at` | `null` | ISO timestamp of the last completed `deep` multi-page scan (`scheduler.ts`). |
 | `allow_gemini_firm_private` | `false` | Opt-in flag required before `firm_private` AI prompts (Compliance Gap Analyzer / Proposal Studio) may fall back to Gemini when DeepSeek is unavailable. |

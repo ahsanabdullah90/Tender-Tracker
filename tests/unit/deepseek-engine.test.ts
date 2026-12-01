@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { initDatabase, setAppSetting } from '../../src/server/db/index.js';
 import {
   callTextAiCompletion,
+  detectTextAiProtocol,
   setTextAiFetchForTests,
   resetTextAiCooldownForTests
 } from '../../src/server/services/textAiClient.js';
@@ -173,5 +174,51 @@ describe('WS3: Hybrid DeepSeek Engine & Sentinel Paste-Link Extractor', () => {
       expect(res.extracted.attachmentUrls).toEqual(['https://relief.example.org/docs/tor-solar-kits.pdf']);
       expect(res.extracted.aiUsed).toBe(true);
     }
+  });
+
+  it('detects and dispatches native Anthropic Claude /v1/messages requests with x-api-key and system field', async () => {
+    expect(detectTextAiProtocol('https://api.anthropic.com/v1', 'claude-sonnet-4-20250514')).toBe('anthropic');
+    expect(detectTextAiProtocol('https://openrouter.ai/api/v1', 'anthropic/claude-sonnet-4')).toBe('openai');
+    expect(detectTextAiProtocol('https://api.deepseek.com/v1', 'deepseek-chat')).toBe('openai');
+
+    setAppSetting('deepseek_api_key', 'sk-ant-api03-test');
+    setAppSetting('deepseek_base_url', 'https://api.anthropic.com/v1');
+    setAppSetting('deepseek_model', 'claude-sonnet-4-20250514');
+
+    const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
+      expect(url).toBe('https://api.anthropic.com/v1/messages');
+      const headers = init.headers as Record<string, string>;
+      expect(headers['x-api-key']).toBe('sk-ant-api03-test');
+      expect(headers['anthropic-version']).toBe('2023-06-01');
+      expect(headers.Authorization).toBeUndefined();
+
+      const body = JSON.parse(String(init.body));
+      expect(body.model).toBe('claude-sonnet-4-20250514');
+      expect(body.system).toBe('Be concise.');
+      expect(body.max_tokens).toBe(1024);
+      expect(body.messages).toEqual([{ role: 'user', content: 'Draft methodology\n\nRespond ONLY with valid JSON.' }]);
+
+      return new Response(
+        JSON.stringify({
+          id: 'msg_123',
+          type: 'message',
+          role: 'assistant',
+          content: [{ type: 'text', text: '{"section":"Methodology"}' }]
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    });
+    setTextAiFetchForTests(fetchMock);
+
+    const out = await callTextAiCompletion({
+      systemPrompt: 'Be concise.',
+      userPrompt: 'Draft methodology',
+      jsonMode: true,
+      maxTokens: 1024,
+      privacyClass: 'firm_private'
+    });
+
+    expect(out).toBe('{"section":"Methodology"}');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

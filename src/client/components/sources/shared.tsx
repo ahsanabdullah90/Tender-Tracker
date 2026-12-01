@@ -10,6 +10,20 @@ export type DigestAlertCounts = Pick<
   'closingSoonCount' | 'unacknowledgedCorrigendaCount' | 'newMatchesLast24hCount'
 >;
 
+export interface FailedDocumentJobEntry {
+  id: string;
+  tender_id: string;
+  tender_title: string;
+  portal_id: string;
+  portal_name: string;
+  doc_url: string;
+  doc_label: string;
+  attempts: number;
+  max_attempts: number;
+  last_error: string | null;
+  updated_at: string;
+}
+
 export interface BackupEntry {
   name: string;
   created_at: string;
@@ -29,6 +43,7 @@ export interface StorageSummary {
   text_ai_base_url?: string;
   text_ai_model?: string;
   session_logs?: SessionLogMeta[];
+  failed_doc_jobs?: FailedDocumentJobEntry[];
   retention?: {
     enabled: boolean;
     graceDays: number;
@@ -55,6 +70,16 @@ export interface StorageSummary {
       webhookUrl: string;
       withinHours: number;
       lastSentDatePkt: string | null;
+      smtp?: {
+        enabled: boolean;
+        host: string;
+        port: number;
+        secure: boolean;
+        user: string;
+        hasPassword: boolean;
+        from: string;
+        to: string;
+      };
     };
     summary: DigestAlertCounts;
   };

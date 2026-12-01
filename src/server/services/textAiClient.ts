@@ -1,11 +1,36 @@
 import { getDeepSeekConfig } from '../db/index.js';
 
 export type AiPrivacyClass = 'public_tender' | 'firm_private';
+export type TextAiProtocol = 'openai' | 'anthropic';
 
 export interface TextAiConfig {
   apiKey: string;
   baseUrl: string;
   model: string;
+}
+
+const ANTHROPIC_API_VERSION = '2023-06-01';
+
+/**
+ * Detects whether a configured Text AI endpoint uses Anthropic's native `/v1/messages`
+ * protocol or an OpenAI-compatible `/chat/completions` endpoint (DeepSeek, OpenRouter, LiteLLM).
+ */
+export function detectTextAiProtocol(baseUrl: string, model?: string): TextAiProtocol {
+  const normalizedUrl = (baseUrl || '').trim().toLowerCase();
+  if (normalizedUrl.includes('anthropic.com')) {
+    return 'anthropic';
+  }
+  if (!normalizedUrl && (model || '').trim().toLowerCase().startsWith('claude-')) {
+    return 'anthropic';
+  }
+  return 'openai';
+}
+
+function buildAnthropicMessagesEndpoint(baseUrl: string): string {
+  const clean = baseUrl.trim().replace(/\/+$/, '');
+  if (clean.endsWith('/messages')) return clean;
+  if (clean.endsWith('/v1')) return `${clean}/messages`;
+  return `${clean}/v1/messages`;
 }
 
 export interface TextAiCompletionParams {
@@ -60,33 +85,60 @@ export async function callTextAiCompletion(
     return null;
   }
 
-  const endpoint = `${baseUrl}/chat/completions`;
-  const messages: Array<{ role: 'system' | 'user'; content: string }> = [];
-  if (params.systemPrompt && params.systemPrompt.trim()) {
-    messages.push({ role: 'system', content: params.systemPrompt.trim() });
-  }
-  messages.push({ role: 'user', content: params.userPrompt });
+  const protocol = detectTextAiProtocol(baseUrl, model);
+  const endpoint =
+    protocol === 'anthropic'
+      ? buildAnthropicMessagesEndpoint(baseUrl)
+      : `${baseUrl}/chat/completions`;
 
-  const body: Record<string, unknown> = {
-    model,
-    messages,
-    temperature: params.temperature ?? 0.1
-  };
-  if (params.jsonMode) {
-    body.response_format = { type: 'json_object' };
-  }
-  if (typeof params.maxTokens === 'number' && params.maxTokens > 0) {
-    body.max_tokens = params.maxTokens;
+  let headers: Record<string, string>;
+  let body: Record<string, unknown>;
+
+  if (protocol === 'anthropic') {
+    headers = {
+      'Content-Type': 'application/json',
+      'x-api-key': apiKey,
+      'anthropic-version': ANTHROPIC_API_VERSION
+    };
+    const userContent = params.jsonMode
+      ? `${params.userPrompt}\n\nRespond ONLY with valid JSON.`
+      : params.userPrompt;
+    body = {
+      model,
+      max_tokens: typeof params.maxTokens === 'number' && params.maxTokens > 0 ? params.maxTokens : 4096,
+      temperature: params.temperature ?? 0.1,
+      ...(params.systemPrompt && params.systemPrompt.trim() ? { system: params.systemPrompt.trim() } : {}),
+      messages: [{ role: 'user', content: userContent }]
+    };
+  } else {
+    headers = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`
+    };
+    const messages: Array<{ role: 'system' | 'user'; content: string }> = [];
+    if (params.systemPrompt && params.systemPrompt.trim()) {
+      messages.push({ role: 'system', content: params.systemPrompt.trim() });
+    }
+    messages.push({ role: 'user', content: params.userPrompt });
+
+    body = {
+      model,
+      messages,
+      temperature: params.temperature ?? 0.1
+    };
+    if (params.jsonMode) {
+      body.response_format = { type: 'json_object' };
+    }
+    if (typeof params.maxTokens === 'number' && params.maxTokens > 0) {
+      body.max_tokens = params.maxTokens;
+    }
   }
 
   const doFetch = customFetchFn ?? fetch;
   try {
     const res = await doFetch(endpoint, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`
-      },
+      headers,
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(params.timeoutMs ?? 45_000)
     });
@@ -103,6 +155,18 @@ export async function callTextAiCompletion(
         console.warn(`[TextAI:${params.privacyClass}] Request rejected with HTTP ${res.status} by ${model}.`);
       }
       return null;
+    }
+
+    if (protocol === 'anthropic') {
+      const payload = (await res.json()) as {
+        content?: Array<{ type?: string; text?: string }>;
+      };
+      const text = (payload?.content || [])
+        .filter(block => block?.type === 'text' && typeof block.text === 'string')
+        .map(block => block.text!)
+        .join('\n')
+        .trim();
+      return text || null;
     }
 
     const payload = (await res.json()) as {

@@ -247,6 +247,72 @@ export function requeueFailedJobs(tenderId: string): number {
   return requeued + newlyQueued;
 }
 
+export interface FailedDocumentJobView {
+  id: string;
+  tender_id: string;
+  tender_title: string;
+  portal_id: string;
+  portal_name: string;
+  doc_url: string;
+  doc_label: string;
+  attempts: number;
+  max_attempts: number;
+  last_error: string | null;
+  updated_at: string;
+}
+
+/** Lists failed document ingest jobs joined with tender metadata for operator inspection/retry. */
+export function listFailedDocumentJobs(limit: number = 50): FailedDocumentJobView[] {
+  const safeLimit = Math.max(1, Math.min(200, Math.floor(limit) || 50));
+  return db.prepare(`
+    SELECT j.id, j.tender_id, COALESCE(t.title, j.tender_id) AS tender_title,
+           COALESCE(t.portal_id, '') AS portal_id, COALESCE(t.portal_name, '') AS portal_name,
+           j.url AS doc_url, COALESCE(j.label, '') AS doc_label,
+           j.attempts, j.max_attempts, j.last_error,
+           COALESCE(j.next_retry_at, j.created_at) AS updated_at
+    FROM document_ingest_jobs j
+    LEFT JOIN tenders t ON t.id = j.tender_id
+    WHERE j.status = 'failed'
+    ORDER BY j.created_at DESC
+    LIMIT ?
+  `).all(safeLimit) as FailedDocumentJobView[];
+}
+
+/** Re-queues a single failed document job for immediate processing. */
+export function retryDocumentJob(jobId: string): { retried: boolean; tenderId: string | null } {
+  const row = db.prepare(`SELECT tender_id FROM document_ingest_jobs WHERE id = ? AND status = 'failed'`).get(jobId) as
+    | { tender_id: string }
+    | undefined;
+  if (!row) return { retried: false, tenderId: null };
+
+  const res = db.prepare(`
+    UPDATE document_ingest_jobs
+    SET status = 'pending', attempts = 0, lease_until = NULL, next_retry_at = CURRENT_TIMESTAMP
+    WHERE id = ? AND status = 'failed'
+  `).run(jobId);
+
+  if (res.changes > 0) {
+    refreshTenderDocFetchStatus(row.tender_id);
+    return { retried: true, tenderId: row.tender_id };
+  }
+  return { retried: false, tenderId: null };
+}
+
+/** Removes a failed document job from the queue so it no longer surfaces as an active failure. */
+export function dismissFailedDocumentJob(jobId: string): { dismissed: boolean; tenderId: string | null } {
+  const row = db.prepare(`SELECT tender_id FROM document_ingest_jobs WHERE id = ? AND status = 'failed'`).get(jobId) as
+    | { tender_id: string }
+    | undefined;
+  if (!row) return { dismissed: false, tenderId: null };
+
+  const res = db.prepare(`DELETE FROM document_ingest_jobs WHERE id = ? AND status = 'failed'`).run(jobId);
+  if (res.changes > 0) {
+    refreshTenderDocFetchStatus(row.tender_id);
+    return { dismissed: true, tenderId: row.tender_id };
+  }
+  return { dismissed: false, tenderId: null };
+}
+
 function collectRowDocumentUrls(directUrl?: string | null, attachmentUrlsRaw?: string | null): string[] {
   const urls: string[] = [];
   if (isDirectDocumentUrl(directUrl)) urls.push(directUrl!);

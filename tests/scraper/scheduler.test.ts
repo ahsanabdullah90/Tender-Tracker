@@ -255,6 +255,57 @@ describe('scheduler and startup watchdog', () => {
       }
     });
 
+    it('dispatches daily digest via SMTP email alone and alongside webhook when enabled', async () => {
+      const webhookMock = vi.fn().mockResolvedValue(undefined);
+      const emailMock = vi.fn().mockResolvedValue(undefined);
+      const restore = configureSchedulerPorts({
+        sendDigestWebhook: webhookMock,
+        sendDigestEmail: emailMock
+      });
+
+      try {
+        const soon = new Date(Date.now() + 6 * 3600000).toISOString();
+        db.prepare(`
+          INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url, closing_date, pipeline_status, ingestion_status)
+          VALUES ('t-sched-smtp', 't-sched-smtp', 'epms_ppra', 'Federal PPRA', 'SMTP Urgent Bid', 'FDE', 'https://epms.ppra.gov.pk/su2', ?, 'New Opportunity', 'ready')
+        `).run(soon);
+
+        // Email-only channel enabled (webhook disabled)
+        updateDigestSettings({
+          enabled: false,
+          webhookUrl: '',
+          withinHours: 48,
+          smtp: {
+            enabled: true,
+            host: 'smtp.gmail.com',
+            port: 587,
+            secure: false,
+            user: 'alerts@firm.com',
+            pass: 'app-secret',
+            from: 'alerts@firm.com',
+            to: 'lead@firm.com'
+          }
+        });
+
+        const day1 = Date.UTC(2026, 10, 15, 6, 0, 0);
+        const first = await maybeDispatchDailyDigest(day1);
+        expect(first).toEqual({ sent: true, reason: 'dispatched' });
+        expect(webhookMock).not.toHaveBeenCalled();
+        expect(emailMock).toHaveBeenCalledTimes(1);
+        expect(emailMock.mock.calls[0][0].host).toBe('smtp.gmail.com');
+
+        // Enable both webhook + email on the next PKT calendar day
+        updateDigestSettings({ enabled: true, webhookUrl: 'https://hooks.example.test/pkt' });
+        const day2 = Date.UTC(2026, 10, 16, 6, 0, 0);
+        const second = await maybeDispatchDailyDigest(day2);
+        expect(second).toEqual({ sent: true, reason: 'dispatched' });
+        expect(webhookMock).toHaveBeenCalledTimes(1);
+        expect(emailMock).toHaveBeenCalledTimes(2);
+      } finally {
+        restore();
+      }
+    });
+
     it('requests deep depth on catch-up when last_deep_scan_at is absent or older than 24h', () => {
       setAppSetting('last_full_scan_at', new Date(Date.now() - 15 * 3600000).toISOString());
       setAppSetting('last_deep_scan_at', null);

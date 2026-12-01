@@ -16,9 +16,11 @@ import crypto from 'crypto';
 import path from 'path';
 import fs from 'fs';
 import {
+  BACKUPS_DIR,
   clearAllTenders,
   countTenderEmbeddingsBySpace,
   getAllTenders,
+  getTenderById,
   listBackups,
   backupNow,
   getStorageStats,
@@ -28,6 +30,10 @@ import {
   setAppSetting,
   getAlertsDigest,
   getDigestSettings,
+  getDigestSmtpRuntimeConfig,
+  listFailedDocumentJobs,
+  retryDocumentJob,
+  dismissFailedDocumentJob,
   updateDigestSettings,
   DOSSIERS_DIR
 } from '../db/index.js';
@@ -38,7 +44,14 @@ import { listSessionLogs, readSessionLog, getCurrentSessionFilename } from '../s
 import { getRetentionStatus, runRetentionCycle } from '../services/retention.js';
 import { reconcileDossiers } from '../services/dossierStore.js';
 import { getIngestBudgetSettings, updateIngestBudgetSettings } from '../services/ingestBudget.js';
+import { isValidEmailAddress, parseEmailRecipients, validateSmtpHost } from '../services/smtpDigest.js';
+import { generateTenderIcs } from '../services/calendarExport.js';
 import { isInboxTenderStatus } from '../../shared/types.js';
+
+const exportIcsQuerySchema = v.object({
+  tenderId: v.optional(v.string({ trim: true })),
+  scope: v.optional(v.oneOf(['pipeline', 'inbox', 'all'] as const))
+});
 
 const clearTendersSchema = v.object({
   unreviewedOnly: v.optional(v.boolean())
@@ -122,10 +135,72 @@ const optionalWebhookUrlSchema: Schema<string | undefined> = (input, field = 'we
   return v.externalHttpUrl()(input, field);
 };
 
+const optionalSmtpHostSchema: Schema<string | undefined> = (input, field = 'smtp.host') => {
+  if (input === undefined) return { ok: true, value: undefined };
+  if (typeof input !== 'string') {
+    return { ok: false, issues: [{ field, message: `${field} must be a string` }] };
+  }
+  const trimmed = input.trim();
+  if (!trimmed) return { ok: true, value: '' };
+  const verdict = validateSmtpHost(trimmed);
+  if (!verdict.valid) {
+    return { ok: false, issues: [{ field, message: verdict.reason }] };
+  }
+  return { ok: true, value: trimmed };
+};
+
+const optionalEmailSchema: Schema<string | undefined> = (input, field = 'smtp.from') => {
+  if (input === undefined) return { ok: true, value: undefined };
+  if (typeof input !== 'string') {
+    return { ok: false, issues: [{ field, message: `${field} must be a string` }] };
+  }
+  const trimmed = input.trim();
+  if (!trimmed) return { ok: true, value: '' };
+  if (!isValidEmailAddress(trimmed)) {
+    return { ok: false, issues: [{ field, message: `${field} must be a valid email address` }] };
+  }
+  return { ok: true, value: trimmed };
+};
+
+const optionalRecipientListSchema: Schema<string | undefined> = (input, field = 'smtp.to') => {
+  if (input === undefined) return { ok: true, value: undefined };
+  if (typeof input !== 'string') {
+    return { ok: false, issues: [{ field, message: `${field} must be a string` }] };
+  }
+  const trimmed = input.trim();
+  if (!trimmed) return { ok: true, value: '' };
+  const parsed = parseEmailRecipients(trimmed);
+  if (parsed.length === 0 || parsed.length > 10) {
+    return { ok: false, issues: [{ field, message: `${field} must list 1 to 10 valid email addresses` }] };
+  }
+  const bad = parsed.find(addr => !isValidEmailAddress(addr));
+  if (bad) {
+    return { ok: false, issues: [{ field, message: `Invalid recipient email address: ${bad}` }] };
+  }
+  return { ok: true, value: parsed.join(', ') };
+};
+
+const digestSmtpSettingsSchema = v.object({
+  enabled: v.optional(v.boolean()),
+  host: optionalSmtpHostSchema,
+  port: v.optional(v.number({ integer: true, min: 1, max: 65535 })),
+  secure: v.optional(v.boolean()),
+  user: v.optional(v.string({ trim: true })),
+  pass: v.nullish(v.string()),
+  clearPassword: v.optional(v.boolean()),
+  from: optionalEmailSchema,
+  to: optionalRecipientListSchema
+});
+
 const digestSettingsSchema = v.object({
   enabled: v.optional(v.boolean()),
   webhookUrl: optionalWebhookUrlSchema,
-  withinHours: v.optional(v.number({ min: 1, max: 336 }))
+  withinHours: v.optional(v.number({ min: 1, max: 336 })),
+  smtp: v.optional(digestSmtpSettingsSchema)
+});
+
+const digestTestSchema = v.object({
+  channel: v.optional(v.oneOf(['webhook', 'email', 'all'] as const))
 });
 
 export function setShutdownHandler(handler: (() => void) | null): void {
@@ -278,8 +353,56 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
     res.send(csvContent);
   });
 
+  // 2b. Export Closing Deadlines to Calendar (.ics, Upgrade 3.4)
+  router.get('/export/ics', validateQuery(exportIcsQuerySchema), (_req: Request, res: Response) => {
+    const query = getValidatedQuery<InferSchema<typeof exportIcsQuerySchema>>(res);
+    if (query.tenderId) {
+      const tender = getTenderById(query.tenderId);
+      if (!tender) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+      if (!tender.closing_date) {
+        return sendError(res, 400, 'Tender does not have a closing date to export', 'VALIDATION_ERROR');
+      }
+      const ics = generateTenderIcs([tender], tender.title);
+      res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="tender-${tender.id.replace(/[^a-zA-Z0-9_-]/g, '_')}.ics"`);
+      return res.send(ics);
+    }
+
+    const scope = query.scope ?? 'pipeline';
+    let tenders = getAllTenders({});
+    if (scope === 'pipeline') {
+      tenders = tenders.filter(t => t.pipeline_status !== 'New Opportunity' && t.pipeline_status !== 'Passed');
+    } else if (scope === 'inbox') {
+      tenders = tenders.filter(t => isInboxTenderStatus(t.pipeline_status));
+    }
+    const ics = generateTenderIcs(tenders, `Tender Tracker (${scope})`);
+    res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="tender-tracker-${scope}.ics"`);
+    res.send(ics);
+  });
+
   // 3. Backups & Storage
   router.get('/backups', (_req, res) => res.json(listBackups()));
+
+  router.get('/backups/:filename/download', (req: Request, res: Response) => {
+    const { filename } = req.params;
+    if (!filename || filename.includes('..') || /[\\/:]/.test(filename) || !/\.(?:db|zip)$/i.test(filename)) {
+      return sendError(res, 400, 'Invalid backup filename', 'BAD_REQUEST');
+    }
+    const backupsRoot = path.resolve(BACKUPS_DIR);
+    const targetPath = path.resolve(backupsRoot, filename);
+    if (!targetPath.startsWith(backupsRoot + path.sep)) {
+      return sendError(res, 400, 'Invalid backup path', 'BAD_REQUEST');
+    }
+    try {
+      if (!fs.statSync(targetPath).isFile()) {
+        return sendError(res, 404, 'Backup file not found', 'NOT_FOUND');
+      }
+    } catch {
+      return sendError(res, 404, 'Backup file not found', 'NOT_FOUND');
+    }
+    res.download(targetPath, path.basename(targetPath));
+  });
 
   router.post('/backups', asyncHandler(async (_req, res) => {
     const backup = await backupNow();
@@ -301,6 +424,7 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
       text_ai_base_url: deepSeek.baseUrl,
       text_ai_model: deepSeek.model,
       session_logs: listSessionLogs(),
+      failed_doc_jobs: listFailedDocumentJobs(50),
       retention: getRetentionStatus(),
       ingest_budgets: getIngestBudgetSettings(),
       digest: {
@@ -311,6 +435,29 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
   });
 
   router.post('/dossiers/prune-passed', (_req, res) => res.json(pruneDossiersForPassed()));
+
+  // 3a. Failed Document Queue Inspector & Retry (Upgrade 3.5)
+  router.get('/system/ingest-jobs/failed', (_req: Request, res: Response) => {
+    const jobs = listFailedDocumentJobs(50);
+    res.json({ jobs, totalFailed: jobs.length });
+  });
+
+  router.post('/system/ingest-jobs/:jobId/retry', (req: Request, res: Response) => {
+    const result = retryDocumentJob(req.params.jobId);
+    if (!result.retried) {
+      return sendError(res, 404, 'Failed document job not found', 'NOT_FOUND');
+    }
+    void ctx.drainDocumentQueue({ maxBatches: 1, batchSize: 3 }).catch(() => {});
+    res.json({ success: true, tenderId: result.tenderId });
+  });
+
+  router.delete('/system/ingest-jobs/:jobId', (req: Request, res: Response) => {
+    const result = dismissFailedDocumentJob(req.params.jobId);
+    if (!result.dismissed) {
+      return sendError(res, 404, 'Failed document job not found', 'NOT_FOUND');
+    }
+    res.json({ success: true, tenderId: result.tenderId });
+  });
 
   // 3b. Ingest & Vision Budgets Configuration
   const handleGetIngestBudgets = (_req: Request, res: Response) => {
@@ -504,18 +651,75 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
   };
 
   const handleUpdateDigestSettings = (req: Request, res: Response) => {
-    const { enabled, webhookUrl, withinHours } =
+    const { enabled, webhookUrl, withinHours, smtp } =
       getValidatedBody<InferSchema<typeof digestSettingsSchema>>(res, req);
     const updated = updateDigestSettings({
       ...(enabled !== undefined ? { enabled } : {}),
       ...(webhookUrl !== undefined ? { webhookUrl } : {}),
-      ...(withinHours !== undefined ? { withinHours } : {})
+      ...(withinHours !== undefined ? { withinHours } : {}),
+      ...(smtp !== undefined ? { smtp } : {})
     });
     res.json({ success: true, settings: updated });
   };
 
+  const handleTestDigest = async (req: Request, res: Response) => {
+    const { channel } = getValidatedBody<InferSchema<typeof digestTestSchema>>(res, req);
+    const requestedChannel = channel ?? 'all';
+    const settings = getDigestSettings();
+    const smtpConfig = getDigestSmtpRuntimeConfig();
+    const summary = getAlertsDigest(settings.withinHours);
+    const ports = ctx.scheduler.getPorts();
+
+    const wantWebhook = requestedChannel === 'all' || requestedChannel === 'webhook';
+    const wantEmail = requestedChannel === 'all' || requestedChannel === 'email';
+    const hasWebhook = wantWebhook && Boolean(settings.webhookUrl);
+    const hasEmail = wantEmail && Boolean(smtpConfig.host) && Boolean(smtpConfig.to);
+
+    if (!hasWebhook && !hasEmail) {
+      return sendError(
+        res,
+        400,
+        'Configure a webhook URL and/or SMTP host + recipient emails before sending a test digest.',
+        'VALIDATION_ERROR'
+      );
+    }
+
+    const sentChannels: Array<'webhook' | 'email'> = [];
+    const errors: string[] = [];
+
+    if (hasWebhook) {
+      try {
+        await ports.sendDigestWebhook(settings.webhookUrl, summary);
+        sentChannels.push('webhook');
+      } catch (err: any) {
+        errors.push(`webhook: ${err?.message || 'delivery failed'}`);
+      }
+    }
+
+    if (hasEmail) {
+      try {
+        await ports.sendDigestEmail(smtpConfig, summary);
+        sentChannels.push('email');
+      } catch (err: any) {
+        errors.push(`email: ${err?.message || 'delivery failed'}`);
+      }
+    }
+
+    if (sentChannels.length === 0) {
+      return sendError(res, 502, `Test digest delivery failed (${errors.join('; ')})`, 'SERVICE_UNAVAILABLE');
+    }
+
+    res.json({
+      success: true,
+      sentChannels,
+      ...(errors.length > 0 ? { warnings: errors } : {}),
+      summary
+    });
+  };
+
   router.get('/system/digest', validateQuery(digestQuerySchema), handleGetDigest);
   router.post('/system/digest/settings', validateBody(digestSettingsSchema), handleUpdateDigestSettings);
+  router.post('/system/digest/test', validateBody(digestTestSchema), asyncHandler(handleTestDigest));
 
   // 9. Token-Guarded Graceful Shutdown (for standalone desktop tray host)
   router.post('/system/shutdown', (req, res) => {

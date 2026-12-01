@@ -30,6 +30,7 @@ import {
 } from '../db/index.js';
 import { detectExtensionAndMime } from '../domain/fileUtils.js';
 import { ingestKnowledgeDocument, removeKnowledgeDocument, retrieveTopChunks } from '../services/ragService.js';
+import { extractCardsFromVaultDocument } from '../services/vaultCardExtractor.js';
 import { KNOWLEDGE_CARD_TYPES, VAULT_DOCUMENT_KINDS } from '../../shared/types.js';
 
 const upsertCompanySchema = v.object({
@@ -200,6 +201,17 @@ export function createFirmVaultRouter(): Router {
       mimeType: body.mimeType
     });
     res.status(201).json({ success: true, document: item });
+  }));
+
+  router.post('/documents/:id/extract-cards', asyncHandler(async (req: Request, res: Response) => {
+    if (!getKnowledgeItemById(req.params.id)) {
+      return sendError(res, 404, 'Vault document not found', 'NOT_FOUND');
+    }
+    const result = await extractCardsFromVaultDocument(req.params.id);
+    if (!result) {
+      return sendError(res, 404, 'Vault document not found', 'NOT_FOUND');
+    }
+    res.json({ success: true, ...result });
   }));
 
   router.delete('/documents/:id', (req: Request, res: Response) => {

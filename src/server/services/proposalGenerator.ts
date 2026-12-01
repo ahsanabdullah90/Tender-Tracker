@@ -914,3 +914,155 @@ export function freezeSubmittedSnapshot(tenderId: string): ProposalSnapshot | nu
   if (files.length === 0) return null;
   return createProposalSnapshot(tenderId, files);
 }
+
+export interface SectionRedraftResult {
+  sectionHeading: string;
+  markdown: string;
+  citations: string[];
+  mode: 'ai' | 'deterministic';
+  snippetFilename: string;
+  snippetPath: string;
+}
+
+/**
+ * Redrafts a single proposal section as a paste-in Markdown + standalone `.docx` snippet
+ * grounded in verified Firm Vault cards and RAG chunks. Never modifies `-WORKING.docx`.
+ */
+export async function redraftProposalSection(params: {
+  tenderId: string;
+  sectionHeading: string;
+  instructions: string;
+  currentText?: string;
+}): Promise<SectionRedraftResult | null> {
+  const tender = getTenderById(params.tenderId);
+  if (!tender) return null;
+
+  const heading = params.sectionHeading.trim();
+  const instructions = params.instructions.trim();
+  const { lead, jvPartners, allMembers, verifiedCards } = resolveTeamContext(params.tenderId);
+  const companyIds = allMembers.map(m => m.company.id);
+
+  const ragHits = await retrieveTopChunks(`${heading} ${instructions} ${tender.title}`, {
+    ...(companyIds.length > 0 ? { companyIds } : {}),
+    topK: 4
+  });
+  const ragExcerpts = ragHits.map(h => `[${h.itemTitle}]: ${h.content.slice(0, 600)}`).join('\n\n');
+  const citations = [
+    ...verifiedCards.slice(0, 6).map(c => `Card: ${c.title} (${c.card_type})`),
+    ...ragHits.map(h => `Doc: ${h.itemTitle}`)
+  ];
+
+  const deterministicSnippet = (): string => {
+    const lines: string[] = [`## ${heading}`, ''];
+    lines.push(
+      `Prepared for **${tender.organization}** — *${tender.title}*${tender.reference_no ? ` (Ref: ${tender.reference_no})` : ''}.`
+    );
+    lines.push('');
+    lines.push(`**Redraft Focus:** ${instructions}`);
+    lines.push('');
+    if (lead) {
+      lines.push(`**Lead Bidder:** ${lead.legal_name}${jvPartners.length > 0 ? ` (with JV Partners: ${jvPartners.map(j => j.short_name).join(', ')})` : ''}`);
+      lines.push('');
+    }
+    const relevantCards = verifiedCards.slice(0, 5);
+    if (relevantCards.length > 0) {
+      lines.push('### Verified Firm Evidence');
+      for (const c of relevantCards) {
+        const summary = typeof c.fields?.summary === 'string' && c.fields.summary ? ` — ${c.fields.summary}` : '';
+        lines.push(`- **${c.title}** (${c.card_type})${summary}`);
+      }
+      lines.push('');
+    } else {
+      lines.push('[ACTION REQUIRED: Add and verify relevant Firm Vault Knowledge Cards to ground this section with verified credentials.]');
+      lines.push('');
+    }
+    if (ragHits.length > 0) {
+      lines.push('### Past Proposal Reference');
+      lines.push(ragHits[0].content.slice(0, 500));
+      lines.push('');
+    }
+    if (params.currentText?.trim()) {
+      lines.push('### Operator Draft Context');
+      lines.push(params.currentText.trim().slice(0, 800));
+    }
+    return lines.join('\n');
+  };
+
+  let markdown: string | null = null;
+  let mode: 'ai' | 'deterministic' = 'deterministic';
+
+  const systemPrompt =
+    'You are a Pakistani public-procurement proposal specialist. Redraft ONE standalone proposal section in formal English Markdown. ' +
+    'Follow the Fact-Lock rule strictly: cite only facts present in Verified Knowledge Cards or RAG excerpts; insert [ACTION REQUIRED: ...] for missing facts.';
+  const userPrompt = [
+    `Tender: ${tender.title} | Agency: ${tender.organization} | Ref: ${tender.reference_no || 'N/A'}`,
+    `Section Heading: ${heading}`,
+    `Operator Instructions: ${instructions}`,
+    params.currentText?.trim() ? `Existing Section Text:\n${params.currentText.trim().slice(0, 2000)}` : '',
+    `Lead Bidder: ${lead ? lead.legal_name : 'Not assigned'}`,
+    `Verified Cards:\n${verifiedCards.slice(0, 8).map(c => `- [${c.card_type}] ${c.title}: ${JSON.stringify(c.fields)}`).join('\n') || 'None'}`,
+    ragExcerpts ? `RAG Excerpts:\n${ragExcerpts}` : ''
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+
+  if (getDeepSeekApiKey() && tryConsumeDailyAiText()) {
+    const out = await callTextAiCompletion({
+      systemPrompt,
+      userPrompt,
+      temperature: 0.25,
+      maxTokens: 1600,
+      privacyClass: 'firm_private'
+    });
+    if (out && out.trim().length > 40) {
+      markdown = out.trim();
+      mode = 'ai';
+    }
+  } else {
+    const geminiKey = getGeminiApiKey();
+    if (getAppSetting('allow_gemini_firm_private') === 'true' && geminiKey && tryConsumeDailyAiText()) {
+      const client = getAiClient(geminiKey);
+      try {
+        const out = await generateWithFallback(client, {
+          contents: [{ role: 'user', parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }] }]
+        });
+        if (out && out.trim().length > 40) {
+          markdown = out.trim();
+          mode = 'ai';
+        }
+      } catch {
+        // Fallback to deterministic snippet below
+      }
+    }
+  }
+
+  if (!markdown) {
+    markdown = deterministicSnippet();
+  }
+
+  const slug = heading
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 32) || 'section';
+  const snippetFilename = `snippet-${slug}-${Date.now()}.docx`;
+  const dir = ensureTenderProposalDir(params.tenderId);
+  const snippetPath = path.join(dir, snippetFilename);
+
+  await writeWordDocument({
+    destPath: snippetPath,
+    tender,
+    title: `${heading} (Redrafted Snippet)`,
+    lead,
+    markdown
+  });
+
+  return {
+    sectionHeading: heading,
+    markdown,
+    citations,
+    mode,
+    snippetFilename,
+    snippetPath
+  };
+}

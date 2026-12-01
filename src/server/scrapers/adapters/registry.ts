@@ -12,6 +12,8 @@ import { kppraAdapter } from './kppraAdapter.js';
 import { brightspyreAdapter } from './brightspyreAdapter.js';
 import { tenderServicesAdapter } from './tenderServicesAdapter.js';
 import { undpAdapter } from './undpAdapter.js';
+import { worldbankAdapter } from './worldbankAdapter.js';
+import { adbAdapter } from './adbAdapter.js';
 import { genericAdapter } from './genericAdapter.js';
 import type {
   AdapterDetailContext,
@@ -33,6 +35,8 @@ export const PORTAL_ADAPTERS: readonly PortalAdapter[] = [
   gbppraAdapter,
   sppraAdapter,
   undpAdapter,
+  worldbankAdapter,
+  adbAdapter,
   ungmAdapter,
   punjabEprocAdapter,
   epmsPpraAdapter,

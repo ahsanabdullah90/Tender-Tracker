@@ -39,29 +39,69 @@ export function normalizeBppraUrl(url: string): string {
   return url.trim().replace(/^(https?:\/\/[^/]+)(\/{2,})/i, '$1/');
 }
 
+export type BppraReportKind = 'nit' | 'rfp' | 'pqn';
+
+export interface BppraReportTarget {
+  bidId: number;
+  kind: BppraReportKind;
+}
+
 /**
- * Extracts the numeric BPPRA report/bid ID from any `:9446/Reports/...?id=<num>` URL,
+ * Extracts and classifies the numeric BPPRA report/bid ID from any `:9446/Reports/...?id=<num>` URL,
  * including malformed query strings like `?id=1164Nitflaf=true`.
  */
-export function extractBppraBidId(url?: string | null): number | null {
+export function extractBppraReportTarget(url?: string | null): BppraReportTarget | null {
   if (!url) return null;
-  const match = url.match(/bpptwo\.vdc\.services:9446\/+Reports\/[^?#]*[?&]id=(\d+)/i);
+  const match = url.match(/bpptwo\.vdc\.services:9446\/+Reports\/([^?#]*)[?&]id=(\d+)/i);
   if (!match) return null;
-  const id = Number(match[1]);
-  return Number.isFinite(id) && id > 0 ? id : null;
+  const reportPath = match[1] || '';
+  const id = Number(match[2]);
+  if (!Number.isFinite(id) || id <= 0) return null;
+
+  let kind: BppraReportKind = 'nit';
+  if (/CS\/RFPDocument|RFP(?:NIT)?Document/i.test(reportPath)) {
+    kind = 'rfp';
+  } else if (/PQN\/|PQNDocument|NITDocumentPQN|NITDocumentCSEOI/i.test(reportPath)) {
+    kind = 'pqn';
+  }
+  return { bidId: id, kind };
+}
+
+/**
+ * Backward-compatible helper returning only the numeric BPPRA report/bid ID.
+ */
+export function extractBppraBidId(url?: string | null): number | null {
+  return extractBppraReportTarget(url)?.bidId ?? null;
 }
 
 function parseJsonArrayField(val: unknown): any[] {
-  if (Array.isArray(val)) return val;
-  if (typeof val !== 'string') return [];
-  const trimmed = val.trim();
-  if (!trimmed || trimmed === 'null' || !trimmed.startsWith('[')) return [];
-  try {
-    const parsed = JSON.parse(trimmed);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
+  let cur: unknown = val;
+  for (let depth = 0; depth < 3; depth++) {
+    if (typeof cur === 'string') {
+      const trimmed = cur.trim();
+      if (!trimmed || trimmed === 'null' || !trimmed.startsWith('[')) return [];
+      try {
+        cur = JSON.parse(trimmed);
+        continue;
+      } catch {
+        return [];
+      }
+    }
+    if (Array.isArray(cur)) {
+      const curArr: any[] = cur;
+      if (curArr.length === 1 && typeof curArr[0] === 'string' && curArr[0].trim().startsWith('[')) {
+        try {
+          cur = JSON.parse(curArr[0].trim());
+          continue;
+        } catch {
+          return curArr;
+        }
+      }
+      return curArr;
+    }
     return [];
   }
+  return Array.isArray(cur) ? cur : [];
 }
 
 function cleanText(val: unknown): string {
@@ -74,6 +114,69 @@ function pushUnique(arr: string[], value: string) {
   if (!arr.some(existing => existing.toLowerCase() === clean.toLowerCase())) {
     arr.push(clean);
   }
+}
+
+function resolveBoqPdfUrl(attachDoc: string): string | null {
+  if (!attachDoc || !/\.pdf$/i.test(attachDoc)) return null;
+  return /^https?:\/\//i.test(attachDoc)
+    ? normalizeBppraUrl(attachDoc)
+    : `${BPPRA_REPORT_API_BASE}/Images/BOQManual/${attachDoc.replace(/^\/+/, '').split('/').map(s => encodeURIComponent(s)).join('/')}`;
+}
+
+function extractBppraEligibility(eligibility: any[]): {
+  requiredRegistrations: string[];
+  requiredExperience: string | null;
+  eligibilityTextLines: string[];
+} {
+  const requiredRegistrations: string[] = [];
+  const experienceParts: string[] = [];
+  const eligibilityTextLines: string[] = [];
+
+  for (const row of eligibility) {
+    if (!row || typeof row !== 'object') continue;
+    const factor = cleanText(row.EligibilityFactor);
+    const desc = cleanText(row.FactorDescription);
+    const reqDoc = cleanText(row.RequiredDocument);
+    const combined = `${factor} ${desc} ${reqDoc}`;
+
+    if (row.IncomeTaxCheck || /\b(tax payer|atl|ntn|income tax)\b/i.test(combined)) {
+      pushUnique(requiredRegistrations, 'NTN / Active Tax Payer (ATL)');
+    }
+    if (row.BRARegistrationcheck || row.BRACheck || /\b(bra|balochistan revenue)\b/i.test(combined)) {
+      pushUnique(requiredRegistrations, 'BRA Registration');
+    }
+    if (row.PECCheck || /\b(pec|pakistan engineering council)\b/i.test(combined)) {
+      pushUnique(requiredRegistrations, cleanText(row.SpecializedCode) ? `PEC (${cleanText(row.SpecializedCode)})` : 'PEC Registration');
+    }
+    if (row.SalesTaxCheck || /\b(gst|sales tax|strn)\b/i.test(combined)) {
+      pushUnique(requiredRegistrations, 'Sales Tax / GST');
+    }
+    if (!row.IncomeTaxCheck && !row.BRARegistrationcheck && !row.BRACheck && !row.PECCheck && !row.SalesTaxCheck) {
+      if (/registration|license|certificate/i.test(factor)) {
+        pushUnique(requiredRegistrations, factor);
+      }
+    }
+
+    if (
+      row.RelevantCheck ||
+      row.FinancialCapabilityCheck ||
+      /\b(experience|turnover|financial capacity|financial capability|similar nature|similar assignment|annual)\b/i.test(`${factor} ${desc}`)
+    ) {
+      const expLine = desc || factor;
+      if (expLine && !experienceParts.includes(expLine)) {
+        experienceParts.push(expLine);
+      }
+    }
+
+    const line = [factor, desc, reqDoc ? `Doc: ${reqDoc}` : ''].filter(Boolean).join(' — ');
+    if (line) eligibilityTextLines.push(line);
+  }
+
+  return {
+    requiredRegistrations,
+    requiredExperience: experienceParts.length > 0 ? experienceParts.join('; ').slice(0, 500) : null,
+    eligibilityTextLines
+  };
 }
 
 /**
@@ -112,46 +215,7 @@ export function parseBppraNitApiResponse(raw: any): BppraDetailMeta | null {
     : null;
 
   // 3. Required Registrations & Experience from EligibilityCriteria
-  const requiredRegistrations: string[] = [];
-  const experienceParts: string[] = [];
-  const eligibilityTextLines: string[] = [];
-
-  for (const row of eligibility) {
-    if (!row || typeof row !== 'object') continue;
-    const factor = cleanText(row.EligibilityFactor);
-    const desc = cleanText(row.FactorDescription);
-    const reqDoc = cleanText(row.RequiredDocument);
-
-    if (row.IncomeTaxCheck || /\b(tax payer|atl|ntn|income tax)\b/i.test(`${factor} ${desc} ${reqDoc}`)) {
-      pushUnique(requiredRegistrations, 'NTN / Active Tax Payer (ATL)');
-    }
-    if (row.BRARegistrationcheck || /\b(bra|balochistan revenue)\b/i.test(`${factor} ${desc} ${reqDoc}`)) {
-      pushUnique(requiredRegistrations, 'BRA Registration');
-    }
-    if (row.PECCheck || /\b(pec|pakistan engineering council)\b/i.test(`${factor} ${desc} ${reqDoc}`)) {
-      pushUnique(requiredRegistrations, cleanText(row.SpecializedCode) ? `PEC (${cleanText(row.SpecializedCode)})` : 'PEC Registration');
-    }
-    if (row.SalesTaxCheck || /\b(gst|sales tax|strn)\b/i.test(`${factor} ${desc} ${reqDoc}`)) {
-      pushUnique(requiredRegistrations, 'Sales Tax / GST');
-    }
-    if (!row.IncomeTaxCheck && !row.BRARegistrationcheck && !row.PECCheck && !row.SalesTaxCheck) {
-      if (/registration|license|certificate/i.test(factor)) {
-        pushUnique(requiredRegistrations, factor);
-      }
-    }
-
-    if (/\b(experience|turnover|financial capacity|similar nature|annual)\b/i.test(`${factor} ${desc}`)) {
-      const expLine = desc || factor;
-      if (expLine && !experienceParts.includes(expLine)) {
-        experienceParts.push(expLine);
-      }
-    }
-
-    const line = [factor, desc, reqDoc ? `Doc: ${reqDoc}` : ''].filter(Boolean).join(' — ');
-    if (line) eligibilityTextLines.push(line);
-  }
-
-  const requiredExperience = experienceParts.length > 0 ? experienceParts.join('; ').slice(0, 500) : null;
+  const { requiredRegistrations, requiredExperience, eligibilityTextLines } = extractBppraEligibility(eligibility);
 
   // 4. Deliverables summary
   const deliverablesSummary: string[] = [];
@@ -181,13 +245,7 @@ export function parseBppraNitApiResponse(raw: any): BppraDetailMeta | null {
   const bidMethod = methodParts.length > 0 ? methodParts.join(' • ') : null;
 
   // 6. BOQ PDF URL
-  const attachDoc = cleanText(bd.AttachDocument);
-  let boqPdfUrl: string | null = null;
-  if (attachDoc && /\.pdf$/i.test(attachDoc)) {
-    boqPdfUrl = /^https?:\/\//i.test(attachDoc)
-      ? normalizeBppraUrl(attachDoc)
-      : `${BPPRA_REPORT_API_BASE}/Images/BOQManual/${attachDoc.replace(/^\/+/, '').split('/').map(s => encodeURIComponent(s)).join('/')}`;
-  }
+  const boqPdfUrl = resolveBoqPdfUrl(cleanText(bd.AttachDocument));
 
   // 7. FTS5 searchable text
   const textSections: string[] = [];
@@ -227,12 +285,180 @@ export function parseBppraNitApiResponse(raw: any): BppraDetailMeta | null {
 }
 
 /**
- * Fetches structured NIT & Eligibility metadata from `bpptwo.vdc.services:9446` JSON API
+ * Parses the JSON response from `api/CSDocument/GetRFPReportLatest/<id>` into deterministic `BidBrief` and FTS5 text.
+ */
+export function parseBppraRfpApiResponse(raw: any): BppraDetailMeta | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const docs = parseJsonArrayField(raw.Document);
+  const doc = docs[0];
+  if (!doc || typeof doc !== 'object') return null;
+
+  const bidId = Number(doc.RFP_ID ?? doc.ID ?? 0);
+  const secPct = Number(doc.BidSecurityPercentage);
+  let bidSecurityAmount: string | null = null;
+  if (Number.isFinite(secPct) && secPct > 0) {
+    bidSecurityAmount = `${secPct}%`;
+  } else {
+    const rawSec = cleanText(doc.BidSecurity);
+    if (rawSec && rawSec !== '0') bidSecurityAmount = rawSec;
+  }
+
+  const rawFee = Number(doc.TenderDocFee ?? doc.PayableAmount);
+  const tenderFee = Number.isFinite(rawFee) && rawFee > 0
+    ? `PKR ${rawFee.toLocaleString('en-US')}`
+    : null;
+
+  const qWeight = Number(doc.QualityWeightage);
+  const cWeight = Number(doc.CostWeightage);
+  const qMarks = Number(doc.QualifyingMarks);
+  const methodParts = [
+    cleanText(doc.Method),
+    Number.isFinite(qWeight) && qWeight > 0 && Number.isFinite(cWeight) && cWeight > 0
+      ? `QCBS ${qWeight}/${cWeight}`
+      : '',
+    Number.isFinite(qMarks) && qMarks > 0 ? `Min ${qMarks} marks` : ''
+  ].filter(Boolean);
+  const bidMethod = methodParts.length > 0 ? methodParts.join(' • ') : null;
+
+  const { requiredRegistrations, requiredExperience, eligibilityTextLines } = extractBppraEligibility(
+    parseJsonArrayField(raw.EligibilityCriteria)
+  );
+
+  const deliverablesSummary: string[] = [];
+  for (const candidate of [
+    cleanText(doc.ProcurementTitle),
+    cleanText(doc.ProcurementCategory) ? `Category: ${cleanText(doc.ProcurementCategory)}` : ''
+  ]) {
+    if (candidate) pushUnique(deliverablesSummary, candidate);
+  }
+
+  const boqPdfUrl = resolveBoqPdfUrl(cleanText(doc.AttachDocument));
+  const budgetNum = Number(doc.ApprovedBudget);
+  const headerFields = [
+    cleanText(doc.TSENumber) ? `Reference: ${cleanText(doc.TSENumber)}` : '',
+    cleanText(doc.ProcurementTitle),
+    cleanText(doc.AgencyName || doc.Agency) ? `Procuring Agency: ${cleanText(doc.AgencyName || doc.Agency)}` : '',
+    cleanText(doc.Address || doc.Address1) ? `Address: ${cleanText(doc.Address || doc.Address1)}` : '',
+    doc.ApprovedBudget !== null && doc.ApprovedBudget !== undefined && doc.ApprovedBudget !== '' && Number.isFinite(budgetNum)
+      ? `Approved Budget: PKR ${budgetNum.toLocaleString('en-US')}`
+      : '',
+    bidMethod ? `Method: ${bidMethod}` : '',
+    tenderFee ? `Tender Fee: ${tenderFee}` : '',
+    bidSecurityAmount ? `Bid Security: ${bidSecurityAmount}` : ''
+  ].filter(Boolean);
+
+  const textSections: string[] = [];
+  if (headerFields.length > 0) textSections.push(headerFields.join(' | '));
+  if (eligibilityTextLines.length > 0) textSections.push(`Eligibility: ${eligibilityTextLines.join(' ; ')}`);
+
+  return {
+    bidId,
+    bidBrief: {
+      bidSecurityAmount,
+      tenderFee,
+      requiredRegistrations,
+      requiredExperience,
+      deliverablesSummary,
+      bidMethod
+    },
+    extractedText: textSections.join('\n').trim(),
+    boqPdfUrl,
+    isCorrigendum: Boolean(doc.IsCorrigendum || doc.InstructionIsChanged)
+  };
+}
+
+/**
+ * Parses the JSON response from `api/BiddingDocumentWorks/PQGet?PlanID=<id>` into deterministic `BidBrief` and FTS5 text.
+ */
+export function parseBppraPqnApiResponse(raw: any): BppraDetailMeta | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const docs = parseJsonArrayField(raw.Data);
+  const doc = docs[0];
+  if (!doc || typeof doc !== 'object') return null;
+
+  const bidId = Number(doc.ProcPlan_ID ?? doc.ProcurementPlanID ?? doc.NIP_ID ?? 0);
+  const secPct = Number(doc.BidSecurityPercentage);
+  let bidSecurityAmount: string | null = null;
+  if (Number.isFinite(secPct) && secPct > 0) {
+    bidSecurityAmount = `${secPct}%`;
+  } else {
+    const rawSec = cleanText(doc.BidSecurity);
+    if (rawSec && rawSec !== '0') bidSecurityAmount = rawSec;
+  }
+
+  const rawFee = Number(doc.TenderDocFee ?? doc.PayableAmount);
+  const tenderFee = Number.isFinite(rawFee) && rawFee > 0
+    ? `PKR ${rawFee.toLocaleString('en-US')}`
+    : null;
+
+  const methodParts = [
+    doc.ISEOI ? 'EOI / Shortlisting' : 'Pre-Qualification',
+    cleanText(doc.Status1),
+    cleanText(doc.EligibilityGroup)
+  ].filter(Boolean);
+  const bidMethod = methodParts.length > 0 ? methodParts.join(' • ') : null;
+
+  const { requiredRegistrations, requiredExperience, eligibilityTextLines } = extractBppraEligibility(
+    parseJsonArrayField(raw.eligibilityList)
+  );
+
+  const deliverablesSummary: string[] = [];
+  for (const candidate of [
+    cleanText(doc.ProcurementTitle || doc.Name),
+    cleanText(doc.PlanStatus) ? `Stage: ${cleanText(doc.PlanStatus)}` : ''
+  ]) {
+    if (candidate) pushUnique(deliverablesSummary, candidate);
+  }
+
+  const boqPdfUrl = resolveBoqPdfUrl(cleanText(doc.AttachDocument));
+  const budgetNum = Number(doc.EstimatedBudget);
+  const headerFields = [
+    cleanText(doc.TSENumber) ? `Reference: ${cleanText(doc.TSENumber)}` : '',
+    cleanText(doc.ProcurementTitle || doc.Name),
+    cleanText(doc.AgencyName) ? `Procuring Agency: ${cleanText(doc.AgencyName)}` : '',
+    cleanText(doc.BidsOpeningPlace || doc.Address) ? `Address: ${cleanText(doc.BidsOpeningPlace || doc.Address)}` : '',
+    doc.EstimatedBudget !== null && doc.EstimatedBudget !== undefined && doc.EstimatedBudget !== '' && Number.isFinite(budgetNum)
+      ? `Estimated Budget: PKR ${budgetNum.toLocaleString('en-US')}`
+      : '',
+    bidMethod ? `Method: ${bidMethod}` : ''
+  ].filter(Boolean);
+
+  const textSections: string[] = [];
+  if (headerFields.length > 0) textSections.push(headerFields.join(' | '));
+  if (eligibilityTextLines.length > 0) textSections.push(`Eligibility: ${eligibilityTextLines.join(' ; ')}`);
+
+  return {
+    bidId,
+    bidBrief: {
+      bidSecurityAmount,
+      tenderFee,
+      requiredRegistrations,
+      requiredExperience,
+      deliverablesSummary,
+      bidMethod
+    },
+    extractedText: textSections.join('\n').trim(),
+    boqPdfUrl,
+    isCorrigendum: Boolean(doc.IsCorrigendum)
+  };
+}
+
+/**
+ * Fetches structured NIT, RFP, or PQN/EOI Eligibility metadata from `bpptwo.vdc.services:9446` JSON APIs
  * over HTTPS using `sslTolerantAgent`. Returns `null` on non-200 or invalid payloads.
  */
-export function fetchBppraDetailMetadata(bidId: number, timeoutMs: number = 15000): Promise<BppraDetailMeta | null> {
+export function fetchBppraDetailMetadata(
+  bidId: number,
+  timeoutMs: number = 15000,
+  kind: BppraReportKind = 'nit'
+): Promise<BppraDetailMeta | null> {
   if (!Number.isFinite(bidId) || bidId <= 0) return Promise.resolve(null);
-  const url = `${BPPRA_REPORT_API_BASE}/api/BiddingDocument/GetProc_NITItemsReportDataHTML?id=${bidId}`;
+  const endpoint =
+    kind === 'rfp'
+      ? `${BPPRA_REPORT_API_BASE}/api/CSDocument/GetRFPReportLatest/${bidId}`
+      : kind === 'pqn'
+      ? `${BPPRA_REPORT_API_BASE}/api/BiddingDocumentWorks/PQGet?PlanID=${bidId}`
+      : `${BPPRA_REPORT_API_BASE}/api/BiddingDocument/GetProc_NITItemsReportDataHTML?id=${bidId}`;
 
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -248,7 +474,7 @@ export function fetchBppraDetailMetadata(bidId: number, timeoutMs: number = 1500
     };
 
     const req = https.get(
-      url,
+      endpoint,
       {
         agent: sslTolerantAgent,
         timeout: timeoutMs,
@@ -282,7 +508,13 @@ export function fetchBppraDetailMetadata(bidId: number, timeoutMs: number = 1500
             const rawText = Buffer.concat(chunks).toString('utf8');
             if (!rawText || !rawText.trim().startsWith('{')) return finishResolve(null);
             const parsed = JSON.parse(rawText);
-            finishResolve(parseBppraNitApiResponse(parsed));
+            const meta =
+              kind === 'rfp'
+                ? parseBppraRfpApiResponse(parsed)
+                : kind === 'pqn'
+                ? parseBppraPqnApiResponse(parsed)
+                : parseBppraNitApiResponse(parsed);
+            finishResolve(meta);
           } catch {
             finishResolve(null);
           }
@@ -457,17 +689,74 @@ async function fetchBppraBlazorPages(
     });
     const page = await context.newPage();
 
-    await page.goto(portal.tendersUrl, { waitUntil: 'networkidle', timeout: Math.max(timeoutMs, 25000) });
+    if (typeof page.route === 'function') {
+      await page.route('**/*', (route: any) => {
+        const req = route.request();
+        const url = req.url();
+        const rt = req.resourceType();
+        if (
+          rt === 'image' ||
+          rt === 'font' ||
+          rt === 'media' ||
+          /recaptcha|ipify\.org|fonts\.googleapis\.com|fonts\.gstatic\.com|googletagmanager/i.test(url)
+        ) {
+          return route.abort();
+        }
+        return route.continue();
+      });
+    }
+
+    const spinnerCss = '#spinner, #spinner.show { display: none !important; pointer-events: none !important; visibility: hidden !important; }';
+    if (typeof page.addInitScript === 'function') {
+      await page.addInitScript((css: string) => {
+        const doc = (globalThis as any).document;
+        if (!doc) return;
+        const inject = () => {
+          if (!doc.head) return;
+          const style = doc.createElement('style');
+          style.textContent = css;
+          doc.head.appendChild(style);
+        };
+        if (doc.head) inject();
+        else doc.addEventListener('DOMContentLoaded', inject, { once: true });
+      }, spinnerCss);
+    }
+
+    const blazorReady =
+      typeof page.waitForResponse === 'function'
+        ? page
+            .waitForResponse(
+              (r: any) => typeof r?.url === 'function' && r.url().includes('/_blazor/negotiate'),
+              { timeout: Math.min(timeoutMs, 12000) }
+            )
+            .catch(() => null)
+        : Promise.resolve(null);
+
+    await page.goto(portal.tendersUrl, { waitUntil: 'domcontentloaded', timeout: Math.max(timeoutMs, 25000) });
+    if (typeof page.addStyleTag === 'function') {
+      await page.addStyleTag({ content: spinnerCss }).catch(() => {});
+    }
+    await page.locator('tr.tender-row-main').first().waitFor({ state: 'attached', timeout: 12000 }).catch(() => {});
+    await blazorReady;
+    await page.waitForTimeout(350);
 
     // Switch filter dropdown from "All Tenders" (85k+) to "Active Tenders" (~400)
     try {
-      const beforeFilter = await readShowingText(page);
-      const toggle = page.locator('.dropdown-toggle:has-text("All Tenders")').first();
-      if ((await toggle.count()) > 0) {
-        await toggle.click({ timeout: 4000 });
-        await page.locator('.dropdown-item:has-text("Active Tenders")').first().click({ timeout: 4000 });
-        await waitForShowingChange(page, beforeFilter, 5000);
-        await page.waitForTimeout(300);
+      const switchActiveTenders = async (): Promise<string> => {
+        const beforeFilter = await readShowingText(page);
+        const toggle = page.locator('.dropdown-toggle:has-text("All Tenders")').first();
+        if ((await toggle.count()) > 0) {
+          await toggle.click({ timeout: 4000 });
+          await page.locator('.dropdown-item:has-text("Active Tenders")').first().click({ timeout: 4000 });
+          await waitForShowingChange(page, beforeFilter, 6000);
+          await page.waitForTimeout(300);
+        }
+        return beforeFilter;
+      };
+      const beforeFilter = await switchActiveTenders();
+      if (beforeFilter && (await readShowingText(page)) === beforeFilter) {
+        await page.waitForTimeout(500);
+        await switchActiveTenders();
       }
     } catch (e: any) {
       console.warn('[BPPRA] Could not switch to Active Tenders dropdown:', e?.message || e);

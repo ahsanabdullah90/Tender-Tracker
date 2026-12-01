@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Bookmark,
+  Calendar,
   Check,
   Copy,
   Download,
@@ -242,6 +243,18 @@ export function DetailHeader({
           {copiedSummary ? <Check className="h-4 w-4 text-ok" /> : <Copy className="h-4 w-4" />}
           {copiedSummary ? 'Copied!' : 'Copy summary'}
         </Button>
+
+        {tender.closing_date && (
+          <a
+            href={`/api/export/ics?tenderId=${encodeURIComponent(tender.id)}`}
+            aria-label="Add to Calendar (.ics)"
+            title="Download .ics calendar reminder (48h and 24h alerts)"
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-ink-muted hover:bg-surface-2 hover:text-ink"
+          >
+            <Calendar className="h-4 w-4" />
+            Calendar .ics
+          </a>
+        )}
 
         {/* Delete Tender button */}
         <Button

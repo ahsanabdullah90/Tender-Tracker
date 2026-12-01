@@ -12,7 +12,13 @@ import {
   setTenderDeadline,
   clearTenderReviewFlag
 } from '../db/index.js';
-import { getAppSetting, setAppSetting, getAlertsDigest, getDigestSettings } from '../db/repositories/systemRepo.js';
+import {
+  getAppSetting,
+  setAppSetting,
+  getAlertsDigest,
+  getDigestSettings,
+  getDigestSmtpRuntimeConfig
+} from '../db/repositories/systemRepo.js';
 import { ScanDepth, ScanStatus, DigestSummary } from '../../shared/types.js';
 import {
   startCrawlerScan,
@@ -27,6 +33,7 @@ import { runRetentionCycle } from '../services/retention.js';
 import { backfillModelEmbeddings } from '../services/embeddingBackfill.js';
 import { drainDocumentQueue, recoverFailedSppraDocumentJobs, type WorkerReport } from './ingestWorker.js';
 import { defaultNetworkMonitor, type NetworkMonitor } from '../services/networkMonitor.js';
+import { sendDigestEmail as sendSmtpDigestEmail, type SmtpDeliveryConfig } from '../services/smtpDigest.js';
 import { validateExternalHttpUrl } from '../services/urlSafety.js';
 
 export { getPktDateKey };
@@ -39,6 +46,7 @@ export interface SchedulerPorts {
   drainDocumentQueue: (opts?: { maxBatches?: number; batchSize?: number; concurrency?: number }) => Promise<WorkerReport>;
   reclassifyExistingDossiersFromText: () => Promise<any>;
   sendDigestWebhook: (webhookUrl: string, payload: DigestSummary) => Promise<void>;
+  sendDigestEmail: (config: SmtpDeliveryConfig, payload: DigestSummary) => Promise<void>;
 }
 
 export interface SchedulerControllerOptions {
@@ -60,7 +68,8 @@ function filterDefinedSchedulerPorts(overrides?: Partial<SchedulerPorts>): Parti
     ...(overrides.reclassifyExistingDossiersFromText !== undefined
       ? { reclassifyExistingDossiersFromText: overrides.reclassifyExistingDossiersFromText }
       : {}),
-    ...(overrides.sendDigestWebhook !== undefined ? { sendDigestWebhook: overrides.sendDigestWebhook } : {})
+    ...(overrides.sendDigestWebhook !== undefined ? { sendDigestWebhook: overrides.sendDigestWebhook } : {}),
+    ...(overrides.sendDigestEmail !== undefined ? { sendDigestEmail: overrides.sendDigestEmail } : {})
   };
 }
 
@@ -153,6 +162,9 @@ export class SchedulerController {
           await res.body?.cancel?.().catch(() => {});
           throw new Error(`Digest webhook responded with HTTP ${res.status}`);
         }
+      },
+      sendDigestEmail: async (config: SmtpDeliveryConfig, payload: DigestSummary) => {
+        await sendSmtpDigestEmail(config, payload);
       }
     };
   }
@@ -409,8 +421,8 @@ export class SchedulerController {
   }
 
   /**
-   * Dispatches an opt-in webhook digest once per Pakistan calendar day (Asia/Karachi)
-   * when closingSoon <= withinHours or unacknowledged corrigenda exist.
+   * Dispatches opt-in daily digest notifications (webhook and/or SMTP email) once per
+   * Pakistan calendar day (Asia/Karachi) when closingSoon <= withinHours or unread corrigenda exist.
    */
   async maybeDispatchDailyDigest(
     nowMs: number = Date.now(),
@@ -421,12 +433,20 @@ export class SchedulerController {
       : this.ports;
 
     const settings = getDigestSettings();
-    if (!settings.enabled) {
+    const smtpConfig = getDigestSmtpRuntimeConfig();
+    if (!settings.enabled && !smtpConfig.enabled) {
       return { sent: false, reason: 'disabled' };
     }
-    if (!settings.webhookUrl) {
-      return { sent: false, reason: 'no_webhook_url' };
+
+    const webhookActive = settings.enabled && Boolean(settings.webhookUrl);
+    const smtpActive = smtpConfig.enabled && Boolean(smtpConfig.host) && Boolean(smtpConfig.to);
+    if (!webhookActive && !smtpActive) {
+      return {
+        sent: false,
+        reason: settings.enabled && !settings.webhookUrl && !smtpConfig.enabled ? 'no_webhook_url' : 'no_channel_configured'
+      };
     }
+
     const net = await this.networkMonitor.checkHealth();
     if (!this.networkMonitor.canRunLightTask(net)) {
       return { sent: false, reason: 'offline' };
@@ -441,7 +461,34 @@ export class SchedulerController {
       return { sent: false, reason: 'no_urgent_alerts' };
     }
 
-    await effectivePorts.sendDigestWebhook(settings.webhookUrl, summary);
+    let dispatched = 0;
+    const errors: Error[] = [];
+
+    if (webhookActive) {
+      try {
+        await effectivePorts.sendDigestWebhook(settings.webhookUrl, summary);
+        dispatched++;
+      } catch (err: any) {
+        errors.push(err instanceof Error ? err : new Error(String(err)));
+      }
+    }
+
+    if (smtpActive) {
+      try {
+        await effectivePorts.sendDigestEmail(smtpConfig, summary);
+        dispatched++;
+      } catch (err: any) {
+        errors.push(err instanceof Error ? err : new Error(String(err)));
+      }
+    }
+
+    if (dispatched === 0 && errors.length > 0) {
+      throw errors[0];
+    }
+    if (errors.length > 0) {
+      console.warn('[Tender Tracker Scheduler] Partial digest delivery issue:', errors.map(e => e.message).join(' | '));
+    }
+
     setAppSetting('last_digest_sent_at', todayPkt);
     return { sent: true, reason: 'dispatched' };
   }

@@ -4,10 +4,14 @@ import { EventEmitter } from 'events';
 import {
   normalizeBppraUrl,
   extractBppraBidId,
+  extractBppraReportTarget,
   parseBppraNitApiResponse,
+  parseBppraRfpApiResponse,
+  parseBppraPqnApiResponse,
   fetchBppraDetailMetadata,
   scrapeBppraPortal
 } from '../../src/server/scrapers/bppraScraper.js';
+import { bppraAdapter } from '../../src/server/scrapers/adapters/bppraAdapter.js';
 import { defaultPlaywrightManager } from '../../src/server/scrapers/playwrightEngine.js';
 import { parsePortalHtml } from '../../src/server/scrapers/portalParsers.js';
 import { PORTAL_DEFINITIONS } from '../../src/server/scrapers/portalList.js';
@@ -314,6 +318,213 @@ describe('Balochistan BPPRA upgraded scraper & :9446 API integration', () => {
     } finally {
       restorePorts();
       restorePw();
+    }
+  });
+
+  it('extractBppraReportTarget classifies NIT, RFP, and PQN/EOI report URLs accurately', () => {
+    expect(
+      extractBppraReportTarget('https://bpptwo.vdc.services:9446//Reports/Works/BiddingDocumentWorks.html?id=106231')
+    ).toEqual({ bidId: 106231, kind: 'nit' });
+    expect(
+      extractBppraReportTarget('https://bpptwo.vdc.services:9446/Reports/GoodsProcurement/BiddingDocument.html?id=106325')
+    ).toEqual({ bidId: 106325, kind: 'nit' });
+
+    expect(
+      extractBppraReportTarget('https://bpptwo.vdc.services:9446/Reports/CS/RFPDocument.html?id=1170')
+    ).toEqual({ bidId: 1170, kind: 'rfp' });
+    expect(
+      extractBppraReportTarget('https://bpptwo.vdc.services:9446/Reports/GoodsProcurement/RFPNITDocument.html?id=1164Nitflaf=true')
+    ).toEqual({ bidId: 1164, kind: 'rfp' });
+
+    expect(
+      extractBppraReportTarget('https://bpptwo.vdc.services:9446/Reports/PQN/PQNDocumentReport.html?id=102280')
+    ).toEqual({ bidId: 102280, kind: 'pqn' });
+    expect(
+      extractBppraReportTarget('https://bpptwo.vdc.services:9446/Reports/GoodsProcurement/NITDocumentCSEOI.html?id=2459&Nitflaf=true')
+    ).toEqual({ bidId: 2459, kind: 'pqn' });
+  });
+
+  it('parseBppraRfpApiResponse extracts QCBS bidMethod, bidSecurityAmount, eligibility, and corrigendum flags', () => {
+    const meta = parseBppraRfpApiResponse({
+      Document: JSON.stringify([
+        {
+          RFP_ID: 1170,
+          TSENumber: 'TSE-2627111229234',
+          ProcurementTitle: 'Consultancy Services for Quetta Green Digital Corridor',
+          ProcurementCategory: 'Consulting Services',
+          AgencyName: 'Science And IT Department',
+          Address: 'Block No 14, Civil Secretariat, Quetta',
+          ApprovedBudget: 150000000,
+          TenderDocFee: 5000,
+          BidSecurityPercentage: 2,
+          Method: 'Single Stage Two Envelope Bidding Procedure',
+          QualityWeightage: 70,
+          CostWeightage: 30,
+          QualifyingMarks: 70,
+          InstructionIsChanged: 1
+        }
+      ]),
+      EligibilityCriteria: [
+        {
+          EligibilityFactor: 'Similar Assignment',
+          FactorDescription: '2 Assignments of Similar Nature and Complexity',
+          RequiredDocument: 'Copies of work order and completion certificate',
+          RelevantCheck: true
+        },
+        {
+          EligibilityFactor: 'BRA Registration',
+          FactorDescription: 'Valid Balochistan Revenue Authority Registration',
+          BRACheck: true
+        }
+      ]
+    });
+
+    expect(meta).not.toBeNull();
+    expect(meta!.bidId).toBe(1170);
+    expect(meta!.bidBrief.bidSecurityAmount).toBe('2%');
+    expect(meta!.bidBrief.tenderFee).toBe('PKR 5,000');
+    expect(meta!.bidBrief.bidMethod).toBe('Single Stage Two Envelope Bidding Procedure • QCBS 70/30 • Min 70 marks');
+    expect(meta!.bidBrief.requiredRegistrations).toContain('BRA Registration');
+    expect(meta!.bidBrief.requiredExperience).toContain('2 Assignments of Similar Nature and Complexity');
+    expect(meta!.bidBrief.deliverablesSummary).toContain('Consultancy Services for Quetta Green Digital Corridor');
+    expect(meta!.extractedText).toContain('TSE-2627111229234');
+    expect(meta!.extractedText).toContain('Science And IT Department');
+    expect(meta!.isCorrigendum).toBe(true);
+  });
+
+  it('parseBppraPqnApiResponse unwraps double-encoded Data and extracts BRA/financial capability criteria', () => {
+    const meta = parseBppraPqnApiResponse({
+      Data: JSON.stringify([
+        JSON.stringify([
+          {
+            ProcPlan_ID: 102280,
+            TSENumber: 'TSE-2627111221003',
+            ProcurementTitle: 'Micro / Mini Grid Solutions in Balochistan',
+            AgencyName: 'BALOCHISTAN ENERGY COMPANY LIMITED (BECL)',
+            BidsOpeningPlace: 'BECL Main Office Quetta',
+            EstimatedBudget: '4000000000',
+            ISEOI: 0,
+            Status1: 'Single',
+            EligibilityGroup: 'ExperiencedFirmsOnly',
+            PlanStatus: 'Bidding Document Preparing',
+            IsCorrigendum: 1
+          }
+        ])
+      ]),
+      eligibilityList: [
+        {
+          EligibilityFactor: 'BRA Registration',
+          FactorDescription: 'BRA registration required',
+          BRACheck: true
+        },
+        {
+          EligibilityFactor: 'Financial Capability',
+          FactorDescription: '2,000 Million PKR (JV)',
+          FinancialCapabilityCheck: true
+        }
+      ]
+    });
+
+    expect(meta).not.toBeNull();
+    expect(meta!.bidId).toBe(102280);
+    expect(meta!.bidBrief.bidMethod).toBe('Pre-Qualification • Single • ExperiencedFirmsOnly');
+    expect(meta!.bidBrief.requiredRegistrations).toContain('BRA Registration');
+    expect(meta!.bidBrief.requiredExperience).toContain('2,000 Million PKR (JV)');
+    expect(meta!.isCorrigendum).toBe(true);
+    expect(meta!.extractedText).toContain('TSE-2627111221003');
+    expect(meta!.extractedText).toContain('2,000 Million PKR (JV)');
+  });
+
+  it('fetchBppraDetailMetadata routes rfp and pqn kinds to exact :9446 endpoints and bppraAdapter enriches RFP tenders without fetchHtml', async () => {
+    const requestedUrls: string[] = [];
+    const httpsGetSpy = vi.spyOn(https, 'get').mockImplementation(((url: any, _opts: any, cb: any) => {
+      const urlStr = String(url);
+      requestedUrls.push(urlStr);
+      const res: any = new EventEmitter();
+      res.statusCode = 200;
+      res.complete = true;
+      const req: any = new EventEmitter();
+      req.destroy = vi.fn();
+
+      const payload = urlStr.includes('/api/CSDocument/GetRFPReportLatest/')
+        ? {
+            Document: JSON.stringify([
+              {
+                RFP_ID: 1170,
+                TSENumber: 'TSE-RFP-1170',
+                ProcurementTitle: 'Digital Corridor Consultancy',
+                AgencyName: 'Science Dept',
+                BidSecurityPercentage: 2,
+                Method: 'QCBS',
+                QualityWeightage: 80,
+                CostWeightage: 20
+              }
+            ]),
+            EligibilityCriteria: []
+          }
+        : {
+            Data: JSON.stringify([
+              JSON.stringify([
+                {
+                  ProcPlan_ID: 102280,
+                  TSENumber: 'TSE-PQN-102280',
+                  ProcurementTitle: 'Off-Grid Mini Grid PQ',
+                  AgencyName: 'BECL',
+                  ISEOI: 1
+                }
+              ])
+            ]),
+            eligibilityList: []
+          };
+
+      process.nextTick(() => {
+        cb(res);
+        res.emit('data', Buffer.from(JSON.stringify(payload)));
+        res.emit('end');
+      });
+      return req;
+    }) as any);
+
+    try {
+      const rfpMeta = await fetchBppraDetailMetadata(1170, 5000, 'rfp');
+      expect(rfpMeta?.bidId).toBe(1170);
+      expect(rfpMeta?.bidBrief.bidMethod).toBe('QCBS • QCBS 80/20');
+
+      const pqnMeta = await fetchBppraDetailMetadata(102280, 5000, 'pqn');
+      expect(pqnMeta?.bidId).toBe(102280);
+      expect(pqnMeta?.bidBrief.bidMethod).toBe('EOI / Shortlisting');
+
+      expect(requestedUrls).toEqual([
+        'https://bpptwo.vdc.services:9446/api/CSDocument/GetRFPReportLatest/1170',
+        'https://bpptwo.vdc.services:9446/api/BiddingDocumentWorks/PQGet?PlanID=102280'
+      ]);
+
+      const fetchHtmlMock = vi.fn();
+      const enrichment = await bppraAdapter.enrichDetail!({
+        tender: {
+          id: 't-bppra-rfp-1',
+          portal_id: 'bppra',
+          title: 'Digital Corridor Consultancy',
+          organization: 'Science Dept',
+          direct_url: 'https://bpptwo.vdc.services:9446/Reports/CS/RFPDocument.html?id=1170',
+          attachment_urls: [],
+          has_corrigendum: 0,
+          bid_brief: null
+        } as any,
+        portal: bppraPortal,
+        existingDossierCount: 0,
+        forceRefresh: false,
+        fetchHtml: fetchHtmlMock
+      });
+
+      expect(fetchHtmlMock).not.toHaveBeenCalled();
+      expect(enrichment).not.toBeNull();
+      expect(enrichment!.handled).toBe(true);
+      expect(enrichment!.checked).toBe(true);
+      expect(enrichment!.fieldUpdates?.bid_brief?.bidMethod).toBe('QCBS • QCBS 80/20');
+      expect(enrichment!.extractedText).toContain('TSE-RFP-1170');
+    } finally {
+      httpsGetSpy.mockRestore();
     }
   });
 });

@@ -2,8 +2,9 @@ import { isBppraDetailDiscoveryUrl } from '../../domain/detailDiscovery.js';
 import {
   scrapeBppraPortal,
   parseBppraHtml,
-  extractBppraBidId,
-  fetchBppraDetailMetadata
+  extractBppraReportTarget,
+  fetchBppraDetailMetadata,
+  type BppraReportTarget
 } from '../bppraScraper.js';
 import type { AdapterFieldUpdates, PortalAdapter } from './types.js';
 
@@ -25,16 +26,16 @@ export const bppraAdapter: PortalAdapter = {
   isDetailDiscoveryUrl: isBppraDetailDiscoveryUrl,
   async enrichDetail(ctx) {
     const { tender } = ctx;
-    const bppraBidId =
-      extractBppraBidId(tender.direct_url) ??
-      (tender.attachment_urls || []).map(u => extractBppraBidId(u)).find((id): id is number => id !== null) ??
+    const target =
+      extractBppraReportTarget(tender.direct_url) ??
+      (tender.attachment_urls || []).map(u => extractBppraReportTarget(u)).find((t): t is BppraReportTarget => t !== null) ??
       null;
 
-    if (!bppraBidId || !(ctx.forceRefresh || !tender.bid_brief || ctx.existingDossierCount === 0)) {
+    if (!target || !(ctx.forceRefresh || !tender.bid_brief || ctx.existingDossierCount === 0)) {
       return { handled: true, checked: false, discoveredUrls: [] };
     }
 
-    const meta = await fetchBppraDetailMetadata(bppraBidId);
+    const meta = await fetchBppraDetailMetadata(target.bidId, undefined, target.kind);
     if (!meta) {
       return { handled: true, checked: true, discoveredUrls: [] };
     }

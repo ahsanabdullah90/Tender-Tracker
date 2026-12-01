@@ -272,6 +272,34 @@ export const PORTAL_DEFINITIONS: PortalDefinition[] = [
     accessMode: 'public',
     verifiedStatus: 'Working — Public SSR ColdFusion board + Quantum/legacy detail enrichment'
   },
+  {
+    id: 'worldbank',
+    name: 'World Bank Procurement Notices (Pakistan)',
+    category: 'Multilateral',
+    tier: 'http',
+    baseUrl: 'https://projects.worldbank.org',
+    tendersUrl: 'https://projects.worldbank.org/en/projects-operations/procurement?ctrycode=PK',
+    fileCode: 'WB',
+    description: 'World Bank funded Pakistan firm-level RFBs, RFPs, RFQs & EOIs across federal and provincial PIUs',
+    defaultKeywords: ['RFP', 'RFB', 'RFQ', 'EOI', 'consultancy', 'education', 'energy', 'solar', 'health', 'digital'],
+    accessMode: 'public',
+    verifiedStatus: 'Working — Official World Bank v2/procnotices JSON REST API (Firms Only)',
+    pagination: { kind: 'query', param: 'os', maxPages: 3, quickMaxPages: 2, deepMaxPages: 4 }
+  },
+  {
+    id: 'adb',
+    name: 'Asian Development Bank (Pakistan)',
+    category: 'Multilateral',
+    tier: 'playwright',
+    baseUrl: 'https://www.adb.org',
+    tendersUrl: 'https://www.adb.org/projects/tenders?country=PAK',
+    fileCode: 'ADB',
+    description: 'Asian Development Bank Pakistan firm-level IFBs, PQs, RFPs & CSRNs',
+    defaultKeywords: ['IFB', 'RFP', 'PQ', 'CSRN', 'consultancy', 'energy', 'solar', 'water', 'education', 'transport'],
+    accessMode: 'cloudflare',
+    verifiedStatus: 'Working — ADB Pakistan procurement tenders portal (Cloudflare Playwright + firm filter)',
+    pagination: { kind: 'query', param: 'page', maxPages: 3, quickMaxPages: 2, deepMaxPages: 4 }
+  },
 
   // 5. Aggregators & Classified Sources
   {

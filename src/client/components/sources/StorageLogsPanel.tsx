@@ -34,8 +34,37 @@ export function StorageLogsPanel({
   const [retentionSaving, setRetentionSaving] = useState(false);
   const [retentionRunning, setRetentionRunning] = useState(false);
   const [reconciling, setReconciling] = useState(false);
+  const [busyJobId, setBusyJobId] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<'inbox' | 'prune' | 'erase' | null>(null);
   const [typed, setTyped] = useState('');
+
+  const failedJobs = storage?.failed_doc_jobs ?? [];
+
+  const handleRetryFailedJob = async (jobId: string) => {
+    setBusyJobId(jobId);
+    try {
+      await apiMutate(`/api/system/ingest-jobs/${encodeURIComponent(jobId)}/retry`, 'POST');
+      onMessage('Queued failed document download for retry.');
+      await onReload();
+    } catch (err: any) {
+      onMessage(err?.message || 'Could not retry failed document job.');
+    } finally {
+      setBusyJobId(null);
+    }
+  };
+
+  const handleDismissFailedJob = async (jobId: string) => {
+    setBusyJobId(jobId);
+    try {
+      await apiMutate(`/api/system/ingest-jobs/${encodeURIComponent(jobId)}`, 'DELETE');
+      onMessage('Dismissed failed document job.');
+      await onReload();
+    } catch (err: any) {
+      onMessage(err?.message || 'Could not dismiss failed document job.');
+    } finally {
+      setBusyJobId(null);
+    }
+  };
 
   const closeConfirm = () => {
     if (pruning || dangerBusy) return;
@@ -221,13 +250,73 @@ export function StorageLogsPanel({
               <div className="px-4 py-3 text-ink-muted">No backups yet.</div>
             ) : (
               backups.map(b => (
-                <div key={b.name} className="flex items-center justify-between px-4 py-2.5">
-                  <span>{new Date(b.created_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</span>
-                  <span className="font-mono text-[13px] text-ink-muted">{formatBytes(b.size_bytes)}</span>
+                <div key={b.name} className="flex items-center justify-between gap-3 px-4 py-2.5">
+                  <div className="min-w-0">
+                    <div>{new Date(b.created_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</div>
+                    <div className="truncate font-mono text-[11px] text-ink-muted">{b.name}</div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <span className="font-mono text-[13px] text-ink-muted">{formatBytes(b.size_bytes)}</span>
+                    <a
+                      href={`/api/backups/${encodeURIComponent(b.name)}/download`}
+                      aria-label={`Download ${b.name}`}
+                      className="inline-flex h-7 items-center gap-1 rounded border border-line bg-surface px-2 text-xs font-semibold hover:bg-surface-2"
+                    >
+                      <Download className="h-3 w-3" /> Download
+                    </a>
+                  </div>
                 </div>
               ))
             )}
           </div>
+        </DataSection>
+
+        <DataSection
+          title="Failed Document Downloads"
+          description="Inspect document ingest jobs that exhausted automatic retries and re-queue or dismiss them individually."
+        >
+          {failedJobs.length === 0 ? (
+            <div className="rounded-lg border border-line px-4 py-3 text-xs text-ink-muted">
+              No failed document downloads.
+            </div>
+          ) : (
+            <div className="divide-y divide-line rounded-lg border border-line">
+              {failedJobs.map(job => (
+                <div key={job.id} className="flex flex-wrap items-start justify-between gap-3 px-4 py-3 text-xs">
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="font-semibold text-ink">
+                      {job.tender_title}
+                      {job.portal_name && <span className="ml-2 font-normal text-ink-muted">({job.portal_name})</span>}
+                    </div>
+                    <div className="truncate font-mono text-[11px] text-ink-muted" title={job.doc_url}>
+                      {job.doc_label ? `${job.doc_label} · ` : ''}{job.doc_url}
+                    </div>
+                    <div className="text-danger">
+                      {job.last_error || 'Download failed'} · Attempts: {job.attempts}/{job.max_attempts}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={busyJobId === job.id}
+                      onClick={() => void handleRetryFailedJob(job.id)}
+                    >
+                      {busyJobId === job.id ? 'Retrying…' : 'Retry'}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={busyJobId === job.id}
+                      onClick={() => void handleDismissFailedJob(job.id)}
+                    >
+                      Dismiss
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </DataSection>
 
         <DataSection

@@ -112,8 +112,8 @@ export function AiSettingsPanel({
   return (
     <div className="space-y-4">
       <DataSection
-        title="Text AI Engine (DeepSeek / OpenAI-Compatible)"
-        description="Structured text extraction for digital PDFs, DOCX, local OCR cleanup, and Paste URL extraction."
+        title="Text AI Engine (DeepSeek / Anthropic Claude / OpenAI-Compatible)"
+        description="Structured text extraction for digital PDFs, DOCX, local OCR cleanup, Paste URL extraction, Firm Vault cards, and Proposal Studio."
       >
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -124,6 +124,37 @@ export function AiSettingsPanel({
               <Chip>Not configured (falls back to Gemini if set)</Chip>
             )}
           </div>
+          <Field label="Provider Preset">
+            <select
+              aria-label="Text AI Provider Preset"
+              value={
+                textAiBaseUrl.includes('anthropic.com')
+                  ? 'anthropic'
+                  : textAiBaseUrl.includes('deepseek.com')
+                    ? 'deepseek'
+                    : 'custom'
+              }
+              onChange={e => {
+                const preset = e.target.value;
+                setTextAiDirty(true);
+                if (preset === 'anthropic') {
+                  setTextAiBaseUrl('https://api.anthropic.com/v1');
+                  setTextAiModel('claude-sonnet-4-20250514');
+                } else if (preset === 'deepseek') {
+                  setTextAiBaseUrl('https://api.deepseek.com/v1');
+                  setTextAiModel('deepseek-chat');
+                } else if (preset === 'custom' && (textAiBaseUrl.includes('anthropic.com') || textAiBaseUrl.includes('deepseek.com'))) {
+                  setTextAiBaseUrl('https://openrouter.ai/api/v1');
+                  setTextAiModel('anthropic/claude-sonnet-4');
+                }
+              }}
+              className={FIELD_INPUT_CLASS}
+            >
+              <option value="deepseek">DeepSeek (deepseek-chat)</option>
+              <option value="anthropic">Anthropic Claude (claude-sonnet-4-20250514)</option>
+              <option value="custom">OpenRouter / Custom OpenAI-Compatible</option>
+            </select>
+          </Field>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Base URL">
               <input
@@ -151,7 +182,7 @@ export function AiSettingsPanel({
                   autoComplete="off"
                   value={textAiKeyInput}
                   onChange={e => setTextAiKeyInput(e.target.value)}
-                  placeholder={storage?.text_ai_configured ? 'Enter a new key to replace current key…' : 'Paste sk-… DeepSeek API key'}
+                  placeholder={storage?.text_ai_configured ? 'Enter a new key to replace current key…' : 'Paste API key (sk-… or sk-ant-…)'}
                   className={`${FIELD_INPUT_CLASS} font-mono text-[13px]`}
                 />
               </Field>

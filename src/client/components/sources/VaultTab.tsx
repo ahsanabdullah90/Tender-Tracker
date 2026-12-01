@@ -59,6 +59,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
   const [docTitle, setDocTitle] = useState('');
   const [docKind, setDocKind] = useState<VaultDocumentKind>('past_proposal');
   const [uploadingDoc, setUploadingDoc] = useState(false);
+  const [extractingDocId, setExtractingDocId] = useState<string | null>(null);
 
   // Knowledge card form
   const [cardType, setCardType] = useState<KnowledgeCardType>('statutory_proof');
@@ -184,33 +185,71 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
     }
   };
 
-  const handleUploadDocument = async (file: File) => {
+  const handleUploadDocuments = async (files: File[]) => {
     if (!selectedCompanyId) {
       setMessage('Create or select a company first.');
       return;
     }
-    if (file.size > MAX_VAULT_UPLOAD_BYTES) {
-      setMessage(`"${file.name}" exceeds the 10 MB Firm Vault upload limit.`);
+    if (files.length === 0) return;
+
+    const oversized = files.filter(f => f.size > MAX_VAULT_UPLOAD_BYTES);
+    const validFiles = files.filter(f => f.size <= MAX_VAULT_UPLOAD_BYTES);
+    if (oversized.length > 0 && validFiles.length === 0) {
+      setMessage(`"${oversized[0].name}" exceeds the 10 MB Firm Vault upload limit.`);
       return;
     }
+
     setUploadingDoc(true);
+    let indexedCount = 0;
+    let totalChunks = 0;
+    let lastTitle = '';
     try {
-      const base64Data = await fileToBase64(file);
-      const res = await apiMutate<{ document: KnowledgeBaseItem }>('/api/vault/documents', 'POST', {
-        company_id: selectedCompanyId,
-        title: docTitle.trim() || file.name,
-        doc_kind: docKind,
-        filename: file.name,
-        mimeType: inferUploadMimeType(file),
-        base64Data
-      });
+      for (const file of validFiles) {
+        const base64Data = await fileToBase64(file);
+        const res = await apiMutate<{ document: KnowledgeBaseItem }>('/api/vault/documents', 'POST', {
+          company_id: selectedCompanyId,
+          title: validFiles.length === 1 && docTitle.trim() ? docTitle.trim() : file.name,
+          doc_kind: docKind,
+          filename: file.name,
+          mimeType: inferUploadMimeType(file),
+          base64Data
+        });
+        indexedCount++;
+        totalChunks += res.document.chunk_count;
+        lastTitle = res.document.title;
+      }
       setDocTitle('');
-      setMessage(`Indexed "${res.document.title}" (${res.document.chunk_count} RAG chunks).`);
+      if (validFiles.length === 1 && oversized.length === 0) {
+        setMessage(`Indexed "${lastTitle}" (${totalChunks} RAG chunks).`);
+      } else {
+        const skippedNote = oversized.length > 0 ? ` (${oversized.length} over 10 MB skipped)` : '';
+        setMessage(`Indexed ${indexedCount} document(s) (${totalChunks} RAG chunks total)${skippedNote}.`);
+      }
       await loadAll();
     } catch (err: any) {
       setMessage(err?.message || 'Document upload failed.');
     } finally {
       setUploadingDoc(false);
+    }
+  };
+
+  const handleExtractCards = async (doc: KnowledgeBaseItem) => {
+    setExtractingDocId(doc.id);
+    try {
+      const res = await apiMutate<{
+        cards: KnowledgeCard[];
+        method: 'ai' | 'deterministic';
+        skippedDuplicates: number;
+      }>(`/api/vault/documents/${doc.id}/extract-cards`, 'POST');
+      const dupNote = res.skippedDuplicates > 0 ? ` (${res.skippedDuplicates} duplicate(s) skipped)` : '';
+      setMessage(
+        `Extracted ${res.cards.length} unverified card(s) from "${doc.title}"${dupNote}. Click Verify to enable them.`
+      );
+      await loadAll();
+    } catch (err: any) {
+      setMessage(err?.message || `Could not extract cards from "${doc.title}".`);
+    } finally {
+      setExtractingDocId(null);
     }
   };
 
@@ -476,13 +515,14 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
               <span>{uploadingDoc ? 'Indexing…' : 'Upload PDF / DOCX'}</span>
               <input
                 type="file"
+                multiple
                 accept=".pdf,.docx,.txt,.md"
                 className="sr-only"
                 tabIndex={-1}
                 disabled={uploadingDoc || !selectedCompanyId}
                 onChange={e => {
-                  const f = e.target.files?.[0];
-                  if (f) void handleUploadDocument(f);
+                  const list = e.target.files ? Array.from(e.target.files) : [];
+                  if (list.length > 0) void handleUploadDocuments(list);
                   e.target.value = '';
                 }}
               />
@@ -499,15 +539,25 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
                   <Chip>{doc.doc_kind.replace(/_/g, ' ')}</Chip>{' '}
                   <span className="text-ink-muted">{formatBytes(doc.size_bytes)} · {doc.chunk_count} chunks</span>
                 </div>
-                <button
-                  type="button"
-                  aria-label={`Delete ${doc.title}`}
-                  disabled={busyDeleteId === doc.id}
-                  onClick={() => setConfirmDelete({ kind: 'document', id: doc.id, label: doc.title })}
-                  className="cursor-pointer text-ink-muted hover:text-danger disabled:opacity-50"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={extractingDocId === doc.id || busyDeleteId === doc.id}
+                    onClick={() => void handleExtractCards(doc)}
+                  >
+                    {extractingDocId === doc.id ? 'Extracting…' : 'Extract Cards'}
+                  </Button>
+                  <button
+                    type="button"
+                    aria-label={`Delete ${doc.title}`}
+                    disabled={busyDeleteId === doc.id}
+                    onClick={() => setConfirmDelete({ kind: 'document', id: doc.id, label: doc.title })}
+                    className="cursor-pointer text-ink-muted hover:text-danger disabled:opacity-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>

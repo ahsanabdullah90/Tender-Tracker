@@ -198,7 +198,7 @@ Reads or assigns the Lead Bidder and JV Partner companies (`{ members: [{ compan
 ### `GET/POST/DELETE /api/vault/*`
 Firm Vault endpoints (`src/server/routes/firmVault.routes.ts`):
 - `GET /api/vault/companies`, `POST /api/vault/companies`, `DELETE /api/vault/companies/:id`
-- `GET /api/vault/documents`, `POST /api/vault/documents`, `DELETE /api/vault/documents/:id`
+- `GET /api/vault/documents`, `POST /api/vault/documents`, `POST /api/vault/documents/:id/extract-cards` (`firm_private` AI / deterministic unverified Knowledge Card extraction), `DELETE /api/vault/documents/:id`
 - `GET /api/vault/cards`, `POST /api/vault/cards`, `PATCH /api/vault/cards/:id/verify`, `DELETE /api/vault/cards/:id`
 - `GET /api/vault/warnings` (30-day statutory certificate expiry alerts) & `POST /api/vault/search` (384-D RAG semantic chunk retrieval)
 
@@ -207,8 +207,9 @@ Proposal Studio endpoints (`src/server/routes/proposals.routes.ts`):
 - `GET /api/proposals/:tenderId` (forms inventory, draft versions, submitted snapshots)
 - `POST /api/proposals/:tenderId/forms/detect` & `PATCH /api/proposals/forms/:formId` (`include` | `skip` | `manual`)
 - `POST /api/proposals/:tenderId/generate` (Word packs 1–4 or A4 Excel Financial Framework)
-- `POST /api/proposals/drafts/:draftId/working-copy` (creates non-overwriting `-WORKING.docx`)
+- `POST /api/proposals/drafts/:draftId/working-copy` (creates non-overwriting `-WORKING.docx`) & `POST /api/proposals/drafts/:draftId/promote-to-vault` (promotes `-WORKING.docx`/`.docx` draft into an unverified `methodology_block` or `project_credential` Knowledge Card)
 - `POST /api/proposals/:tenderId/custom-outline` & `POST /api/proposals/drafts/:draftId/approve-outline`
+- `POST /api/proposals/:tenderId/redraft-section` & `GET /api/proposals/:tenderId/snippets/:filename` (redrafts a single section grounded in verified Vault cards + RAG chunks as paste-in Markdown and a standalone `.docx` snippet without altering `-WORKING.docx`)
 - `GET /api/proposals/drafts/:draftId/download?kind=docx|working|xlsx` & `POST /api/proposals/:tenderId/snapshot` (rejects empty packs with `400 Bad Request`; `submitted` drafts are immutable)
 
 ### `POST /api/tenders/clear`
@@ -383,7 +384,7 @@ Returns immediate snapshot of crawler status.
     "scanDepth": "quick",
     "progressPercent": 45,
     "completedPortals": 8,
-    "totalPortals": 21,
+    "totalPortals": 22,
     "newTendersFound": 12,
     "corrigendaFound": 2,
     "heldForScope": 3,
@@ -444,8 +445,18 @@ Deletes a domain track.
 
 ## 7. Storage, Dossiers & Backups
 
+- `GET /api/export/ics`: Exports closing deadlines as an RFC 5545 iCalendar (`.ics`) file with 48h & 24h `VALARM` reminders (`?tenderId=<id>` for a single tender, or `?scope=pipeline|inbox|all`).
+- `GET /api/backups`: Lists `.db` and full Vault/Proposal `_bundle.zip` backup archives in `data/backups/`.
+- `GET /api/backups/:filename/download`: Downloads a validated `.db` or `.zip` backup file from `data/backups/` (`400` on traversal/invalid filename, `404` if missing).
+- `POST /api/backups`: Creates an immediate manual SQLite backup plus companion `_manual_bundle.zip` archive (`tender_tracker_YYYYMMDD_HHMMSS_manual.db`).
+
 ### `GET /api/storage`
-Reports disk usage for dossiers, databases, passed tenders, Gemini AI status, session logs, automated retention status, and current document ingest budgets (`ingest_budgets`).
+Reports disk usage for dossiers, databases, passed tenders, Gemini/DeepSeek AI status, session logs, `failed_doc_jobs` (up to 50 failed document ingest jobs), automated retention status, and current document ingest budgets (`ingest_budgets`).
+
+### `GET /api/system/ingest-jobs/failed`, `POST /api/system/ingest-jobs/:jobId/retry` & `DELETE /api/system/ingest-jobs/:jobId`
+- `GET /api/system/ingest-jobs/failed`: Lists failed `document_ingest_jobs` joined with tender title/portal metadata and error diagnostics (`{ jobs, totalFailed }`).
+- `POST /api/system/ingest-jobs/:jobId/retry`: Re-queues a failed document job (`status = 'pending'`, `attempts = 0`), refreshes `doc_fetch_status`, and kicks off a background worker pass (`404` if not found/not failed).
+- `DELETE /api/system/ingest-jobs/:jobId`: Dismisses/removes a failed job from the queue and refreshes `doc_fetch_status` (`404` if not found/not failed).
 
 ### `GET /api/system/ingest-budgets` & `POST /api/system/ingest-budgets`
 Reads or updates the document ingestion and Gemini Vision / text cost caps (`upfrontTimeBudgetSec`, `maxFileMb`, `visionCallsPerScan`, `visionCallsPerDay`, `aiTextCallsPerDay`) persisted in `app_settings`. Responses also include today's usage counters (`dailyVisionUsed`, `dailyAiTextUsed`).
@@ -468,9 +479,10 @@ Lists the last 3 retained session execution logs or retrieves/downloads (`?downl
 ### `GET /api/backups` & `POST /api/backups`
 Lists all available SQLite backups with filenames, creation timestamps, and byte sizes, or generates an immediate SQLite online backup (`db.backup()`) in `data/backups/`.
 
-### `GET /api/system/digest` & `POST /api/system/digest/settings`
-- `GET /api/system/digest` *(optional `?hours=48`)*: Returns the proactive alert summary (`closingSoon`, `closingSoonCount`, `unacknowledgedCorrigendaCount`, `newMatchesLast24hCount`) plus current `settings` (`enabled`, `webhookUrl`, `withinHours`, `lastSentDatePkt`).
-- `POST /api/system/digest/settings`: Updates opt-in daily digest webhook configuration (`enabled`, `webhookUrl`, `withinHours`) in `app_settings`. Non-empty `webhookUrl` values must pass `validateExternalHttpUrl` (`urlSafety.ts`, `SEC-5`, returning `400 Bad Request` on invalid or private/loopback targets).
+### `GET /api/system/digest`, `POST /api/system/digest/settings` & `POST /api/system/digest/test`
+- `GET /api/system/digest` *(optional `?hours=48`)*: Returns the proactive alert summary (`closingSoon`, `closingSoonCount`, `unacknowledgedCorrigendaCount`, `newMatchesLast24hCount`) plus current `settings` (`enabled`, `webhookUrl`, `withinHours`, `lastSentDatePkt`, and masked `smtp: { enabled, host, port, secure, user, hasPassword, from, to }` without ever exposing raw passwords).
+- `POST /api/system/digest/settings`: Updates opt-in daily digest configuration (`enabled`, `webhookUrl`, `withinHours`, and optional `smtp` object `{ enabled, host, port, secure, user, pass, clearPassword, from, to }`) in `app_settings`. Non-empty `webhookUrl` and `smtp.host` values must pass `urlSafety.ts` (`SEC-5`) and email format checks, returning `400 VALIDATION_ERROR` on invalid or private/loopback targets. Passing omitted/blank `smtp.pass` preserves an existing password; `smtp.clearPassword: true` deletes it.
+- `POST /api/system/digest/test`: Triggers an immediate on-demand test digest over `channel` (`'webhook' | 'email' | 'all'`, default `'all'`) without modifying `last_digest_sent_at`; returns `400` if the selected channel is unconfigured, `200 { success: true, sentChannels, summary }`, or `502 SERVICE_UNAVAILABLE` if delivery fails.
 
 ### `POST /api/system/shutdown`
 Token-guarded graceful shutdown endpoint used by the standalone Windows system tray host (`TENDER_SHUTDOWN_TOKEN`).

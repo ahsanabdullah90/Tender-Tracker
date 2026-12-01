@@ -38,6 +38,20 @@ export function isUndpDetailDiscoveryUrl(url: string, portalId?: string | null):
   return portalId === 'undp' && /\/view_(?:negotiation|notice)\.cfm/i.test(url);
 }
 
+export function isWorldBankDetailDiscoveryUrl(url: string, portalId?: string | null): boolean {
+  if (!isHttpUrl(url) || isDirectDocumentUrl(url)) return false;
+  if (/projects\.worldbank\.org\/.*\/procurement-detail\/OP\d+/i.test(url)) {
+    return true;
+  }
+  return portalId === 'worldbank' && /\/procurement-detail\/[A-Z0-9]+/i.test(url);
+}
+
+export function isAdbDetailDiscoveryUrl(url: string, portalId?: string | null): boolean {
+  if (!isHttpUrl(url) || isDirectDocumentUrl(url)) return false;
+  if (/\/projects\/tenders\/country\//i.test(url)) return false;
+  return (/adb\.org/i.test(url) || portalId === 'adb') && /\/projects\/tenders\/[^/?#]+/i.test(url);
+}
+
 /**
  * Dedicated tender detail pages whose listing row omits downloadable PDF/attachment links,
  * so the background worker must inspect the detail page HTML once to discover them.
@@ -51,6 +65,8 @@ export function isDetailPageDiscoveryUrl(url?: string | null, portalId?: string 
   if (isBrightspyreDetailDiscoveryUrl(url, portalId)) return true;
   if (isTenderServicesDetailDiscoveryUrl(url, portalId)) return true;
   if (isUndpDetailDiscoveryUrl(url, portalId)) return true;
+  if (isWorldBankDetailDiscoveryUrl(url, portalId)) return true;
+  if (isAdbDetailDiscoveryUrl(url, portalId)) return true;
   return false;
 }
 

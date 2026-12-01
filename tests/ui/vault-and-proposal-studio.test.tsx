@@ -266,4 +266,213 @@ describe('Phase 4 & 5 UI: VaultTab & Detail Proposal/Gap Sub-tabs', () => {
       expect(screen.getByText('TECH-1')).toBeInTheDocument();
     });
   });
+
+  it('supports multi-file Vault uploads, Extract Cards trigger, and Promote to Vault on Won bids', async () => {
+    const user = userEvent.setup();
+    const vaultFetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/api/vault/companies') {
+        return {
+          ok: true,
+          json: async () => [
+            { id: 'comp-1', legal_name: 'Apex Engineering Pvt Ltd', short_name: 'Apex Eng', created_at: '2026-11-23', updated_at: '2026-11-23' }
+          ]
+        } as any;
+      }
+      if (url === '/api/vault/documents') {
+        return {
+          ok: true,
+          json: async () => [
+            {
+              id: 'doc-1',
+              company_id: 'comp-1',
+              doc_kind: 'statutory_certificate',
+              title: 'PEC Renewal 2026',
+              file_path: 'data/firm-vault/comp-1/docs/pec.pdf',
+              mime_type: 'application/pdf',
+              size_bytes: 2048,
+              chunk_count: 3,
+              created_at: '2026-11-25'
+            }
+          ]
+        } as any;
+      }
+      if (url === '/api/vault/documents/doc-1/extract-cards' && init?.method === 'POST') {
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            method: 'deterministic',
+            skippedDuplicates: 0,
+            cards: [
+              { id: 'c1', company_id: 'comp-1', card_type: 'statutory_proof', title: 'PEC C2 License', verified: 0, fields: {} },
+              { id: 'c2', company_id: 'comp-1', card_type: 'statutory_proof', title: 'NTN Certificate', verified: 0, fields: {} }
+            ]
+          })
+        } as any;
+      }
+      if (url === '/api/vault/cards' || url === '/api/tenders/t-won-ui/bid-team') {
+        return { ok: true, json: async () => (url.includes('bid-team') ? { members: [] } : []) } as any;
+      }
+      if (url === '/api/vault/warnings') {
+        return { ok: true, json: async () => ({ expiringStatutoryCards: [] }) } as any;
+      }
+      if (url === '/api/proposals/t-won-ui') {
+        return {
+          ok: true,
+          json: async () => ({
+            tender_id: 't-won-ui',
+            forms: [],
+            snapshots: [],
+            drafts: [
+              {
+                id: 'draft-won-1',
+                tender_id: 't-won-ui',
+                pack_type: 'pack3_technical',
+                title: 'Technical Proposal Pack 3',
+                version: 1,
+                status: 'draft',
+                docx_path: 'data/proposals/t-won-ui/tech.docx',
+                working_docx_path: 'data/proposals/t-won-ui/tech-WORKING.docx',
+                outline: [],
+                citations: [],
+                created_at: '2026-11-25',
+                updated_at: '2026-11-25'
+              }
+            ]
+          })
+        } as any;
+      }
+      if (url === '/api/proposals/drafts/draft-won-1/promote-to-vault' && init?.method === 'POST') {
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            source: 'working_docx',
+            card: { id: 'card-promoted-1', title: 'Technical Proposal Pack 3', card_type: 'project_credential', verified: 0 }
+          })
+        } as any;
+      }
+      if (url === '/api/proposals/t-won-ui/redraft-section' && init?.method === 'POST') {
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            sectionHeading: 'Approach & Methodology',
+            markdown: '## Approach & Methodology\n\nFact-locked grid O&M plan.',
+            citations: ['Card: NTDC 132kV Substation'],
+            mode: 'deterministic',
+            snippetFilename: 'snippet-approach-123.docx'
+          })
+        } as any;
+      }
+      return { ok: true, json: async () => ({}) } as any;
+    });
+
+    vi.spyOn(global, 'fetch').mockImplementation(vaultFetchMock as any);
+
+    const { unmount } = render(<VaultTab />);
+    await waitFor(() => {
+      expect(screen.getByText('PEC Renewal 2026')).toBeInTheDocument();
+    });
+
+    // Document input allows multi-file upload
+    const uploadText = screen.getByText('Upload PDF / DOCX');
+    const fileInput = uploadText.parentElement?.querySelector('input[type="file"]') as HTMLInputElement | null;
+    expect(fileInput?.multiple).toBe(true);
+
+    // Click Extract Cards
+    await user.click(screen.getByRole('button', { name: 'Extract Cards' }));
+    await waitFor(() => {
+      expect(vaultFetchMock).toHaveBeenCalledWith(
+        '/api/vault/documents/doc-1/extract-cards',
+        expect.objectContaining({ method: 'POST' })
+      );
+      expect(screen.getByText(/Extracted 2 unverified card\(s\) from "PEC Renewal 2026"/i)).toBeInTheDocument();
+    });
+
+    unmount();
+
+    const wonTender: Tender = {
+      id: 't-won-ui',
+      canonical_id: 't-won-ui',
+      reference_no: 'RFP-2026-WON',
+      title: 'Grid Modernization EPC',
+      organization: 'NTDC',
+      portal_id: 'epms_ppra',
+      portal_name: 'Federal PPRA (EPMS)',
+      direct_url: 'https://epms.ppra.gov.pk/public/tenders/tender-details/2',
+      secondary_sources: [],
+      domain_tracks: ['Power'],
+      matched_keywords: ['grid'],
+      match_score: 90,
+      publish_date: '2026-11-10',
+      closing_date: '2026-11-30T14:00:00+05:00',
+      closing_date_formatted: '30 Nov 2026',
+      estimated_value: 'PKR 100M',
+      location: 'Lahore',
+      description: 'Substation turnkey upgrade.',
+      cached_dossiers: [],
+      has_corrigendum: 0,
+      pipeline_status: 'Won',
+      status_notes: '',
+      is_bookmarked: 0,
+      viewed: 1,
+      created_at: '2026-11-10',
+      updated_at: '2026-11-25'
+    };
+
+    render(
+      <Detail
+        tender={wonTender}
+        corrigenda={[]}
+        onAcknowledgeCorrigendum={async () => {}}
+        onSaveNotes={async () => {}}
+        onToggleBookmark={() => {}}
+      />
+    );
+
+    const studioTab = await screen.findByRole('tab', { name: 'Proposal Studio' });
+    await user.click(studioTab);
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Promote to Vault' })).toBeInTheDocument();
+    });
+
+    await user.selectOptions(screen.getByLabelText('Promote card type'), 'project_credential');
+    await user.click(screen.getByRole('button', { name: 'Promote to Vault' }));
+
+    await waitFor(() => {
+      expect(vaultFetchMock).toHaveBeenCalledWith(
+        '/api/proposals/drafts/draft-won-1/promote-to-vault',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ cardType: 'project_credential' })
+        })
+      );
+      expect(screen.getByText(/Promoted "Technical Proposal Pack 3" to Firm Vault \(unverified\)/i)).toBeInTheDocument();
+    });
+
+    // Section-level redraft & paste-in snippet (3.2)
+    await user.type(screen.getByLabelText('Redraft instructions'), 'Highlight grid SLA guarantees');
+    await user.click(screen.getByRole('button', { name: 'Redraft Section' }));
+
+    await waitFor(() => {
+      expect(vaultFetchMock).toHaveBeenCalledWith(
+        '/api/proposals/t-won-ui/redraft-section',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({
+            sectionHeading: 'Approach & Methodology',
+            instructions: 'Highlight grid SLA guarantees'
+          })
+        })
+      );
+      expect(screen.getByText(/Fact-locked grid O&M plan\./i)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: /Snippet \.docx/i })).toHaveAttribute(
+        'href',
+        '/api/proposals/t-won-ui/snippets/snippet-approach-123.docx'
+      );
+    });
+  });
 });
