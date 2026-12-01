@@ -1,0 +1,153 @@
+import type { PortalHealth, Tender } from '../../../shared/types';
+import { getPktDateKey } from '../../../shared/pktDate';
+import type { PortalSummaryItem } from './PortalPills';
+
+/**
+ * Pure Inbox list logic: closed-tender rule, portal summary, filters, sorting and triage order.
+ * Kept free of React so it can be unit-tested and memoised with complete dependencies.
+ */
+
+export type InboxSortBy = 'urgency' | 'score' | 'newest';
+
+const DAY_MS = 86_400_000;
+const URGENT_WINDOW_MS = 48 * 3_600_000;
+
+/**
+ * Closed = deadline passed, or undated and first published/seen over 90 days ago. Bookmarked,
+ * flagged-for-review and Watching tenders are never treated as closed.
+ */
+export function isClosedUntracked(t: Tender, now: number): boolean {
+  if (t.is_bookmarked || t.needs_review) return false;
+  if (t.pipeline_status === 'Watching') return false;
+  if (t.closing_date && new Date(t.closing_date).getTime() < now) return true;
+  const seenAt = (t.publish_date_source === 'upload_folder' ? t.created_at : t.publish_date) || t.created_at;
+  if (!t.closing_date && seenAt && now - new Date(seenAt).getTime() > 90 * DAY_MS) return true;
+  return false;
+}
+
+export function isTenderViewed(t: Tender, viewedIds: ReadonlySet<string>): boolean {
+  return Boolean(t.viewed) || viewedIds.has(t.id);
+}
+
+export function buildPortalNameMap(portals: PortalHealth[] | undefined): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const p of portals || []) map.set(p.portal_id, p.portal_name);
+  return map;
+}
+
+/** Per-portal totals and unread counts for the portal pills, most unread first. */
+export function computePortalSummary(
+  activeTenders: Tender[],
+  opts: { showClosed: boolean; viewedIds: ReadonlySet<string>; portalNameById: Map<string, string>; now: number }
+): PortalSummaryItem[] {
+  const map = new Map<string, PortalSummaryItem>();
+  for (const t of activeTenders) {
+    if (!opts.showClosed && isClosedUntracked(t, opts.now)) continue;
+    const pid = t.portal_id || 'other';
+    const existing = map.get(pid);
+    const isUnread = !isTenderViewed(t, opts.viewedIds);
+    if (existing) {
+      existing.total_count += 1;
+      if (isUnread) existing.unread_count += 1;
+    } else {
+      map.set(pid, {
+        portal_id: pid,
+        portal_name: opts.portalNameById.get(pid) || t.portal_name || pid,
+        total_count: 1,
+        unread_count: isUnread ? 1 : 0
+      });
+    }
+  }
+  return Array.from(map.values()).sort((a, b) => b.unread_count - a.unread_count || b.total_count - a.total_count);
+}
+
+export function closesWithin48h(t: Tender, now: number): boolean {
+  if (!t.closing_date) return false;
+  const ms = new Date(t.closing_date).getTime();
+  return !Number.isNaN(ms) && ms > now && ms <= now + URGENT_WINDOW_MS;
+}
+
+export interface InboxListFilters {
+  unreadOnly: boolean;
+  urgent48hOnly: boolean;
+  watchingOnly: boolean;
+  selectedPortalId: string;
+  selectedRunwayDate: string | null;
+  viewedIds: ReadonlySet<string>;
+  now: number;
+}
+
+/** Applies the Inbox's client-side filters (unread, ≤48h, Watching, portal, runway day). */
+export function filterInboxTenders(tenders: Tender[], f: InboxListFilters): Tender[] {
+  return tenders.filter(t => {
+    if (f.unreadOnly && isTenderViewed(t, f.viewedIds)) return false;
+    if (f.urgent48hOnly && !closesWithin48h(t, f.now)) return false;
+    if (f.watchingOnly ? t.pipeline_status !== 'Watching' : t.pipeline_status === 'Watching') return false;
+    if (f.selectedPortalId !== 'All' && t.portal_id !== f.selectedPortalId) return false;
+    if (f.selectedRunwayDate !== null && (!t.closing_date || getPktDateKey(t.closing_date) !== f.selectedRunwayDate)) {
+      return false;
+    }
+    return true;
+  });
+}
+
+/** Sorts by best match, newest, or urgency (soonest open deadline, then closed, then undated). */
+export function sortInboxTenders(tenders: Tender[], sortBy: InboxSortBy, now: number): Tender[] {
+  const list = [...tenders];
+  if (sortBy === 'score') return list.sort((a, b) => (b.match_score || 0) - (a.match_score || 0));
+  if (sortBy === 'newest') {
+    const time = (t: Tender) => {
+      const at = t.publish_date || t.created_at;
+      if (!at) return 0;
+      const ms = new Date(at).getTime();
+      return Number.isFinite(ms) ? ms : 0;
+    };
+    return list.sort((a, b) => time(b) - time(a));
+  }
+  const rank = (t: Tender) => {
+    if (!t.closing_date) return Infinity;
+    const at = new Date(t.closing_date).getTime();
+    if (!Number.isFinite(at)) return Infinity;
+    return at < now ? Number.MAX_SAFE_INTEGER - (now - at) : at;
+  };
+  return list.sort((a, b) => rank(a) - rank(b));
+}
+
+/**
+ * Final triage order: flagged-for-review tenders first; under urgency sort, undated tenders
+ * are grouped after dated ones and the first undated id is returned for the section divider.
+ */
+export function orderForTriage(
+  sorted: Tender[],
+  sortBy: InboxSortBy
+): { ordered: Tender[]; firstNoDeadlineId: string | undefined } {
+  const withDeadline = sorted.filter(t => t.closing_date);
+  const noDeadline = sorted.filter(t => !t.closing_date);
+  const base = sortBy === 'urgency' ? [...withDeadline, ...noDeadline] : sorted;
+  return {
+    ordered: [...base.filter(t => t.needs_review), ...base.filter(t => !t.needs_review)],
+    firstNoDeadlineId: sortBy === 'urgency' ? noDeadline[0]?.id : undefined
+  };
+}
+
+export interface InboxExportFilters {
+  selectedTrack: string;
+  selectedPortalId: string;
+  searchQuery: string;
+  bookmarkedOnly: boolean;
+  corrigendumOnly: boolean;
+  unreadOnly: boolean;
+  watchingOnly: boolean;
+}
+
+export function buildInboxCsvExportUrl(f: InboxExportFilters): string {
+  const params = new URLSearchParams({ scope: 'inbox' });
+  if (f.selectedTrack !== 'All') params.set('track', f.selectedTrack);
+  if (f.selectedPortalId !== 'All') params.set('portal', f.selectedPortalId);
+  if (f.searchQuery.trim()) params.set('search', f.searchQuery.trim());
+  if (f.bookmarkedOnly) params.set('bookmarkedOnly', 'true');
+  if (f.corrigendumOnly) params.set('corrigendumOnly', 'true');
+  if (f.unreadOnly) params.set('unreadOnly', 'true');
+  if (f.watchingOnly) params.set('watchingOnly', 'true');
+  return `/api/export/csv?${params.toString()}`;
+}

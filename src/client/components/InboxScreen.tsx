@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, Download, Inbox, Plus, Search, SlidersHorizontal, TriangleAlert, Undo2, X } from 'lucide-react';
+import { Archive, Download, Inbox, Plus, Search, TriangleAlert, X } from 'lucide-react';
 import {
   Tender,
   DomainTrack,
@@ -10,15 +10,27 @@ import {
   isInboxTenderStatus
 } from '../../shared/types';
 import { isSafeHttpUrl } from '../../shared/documentUtils';
-import { getPktDateKey } from '../../shared/pktDate';
-import { Button, EmptyState, Panel, Popover } from '../ui';
+import { Button, EmptyState, Panel } from '../ui';
 import { DeadlineRunway, PortalPills, PortalSummaryItem, Detail, TenderRow, AddTenderModal, useTick } from './inbox';
 import { apiMutate } from '../utils/apiClient';
 import { formatRelativeAge } from '../utils/format';
+import {
+  type InboxSortBy,
+  buildInboxCsvExportUrl,
+  buildPortalNameMap,
+  closesWithin48h,
+  computePortalSummary,
+  filterInboxTenders,
+  isClosedUntracked,
+  isTenderViewed,
+  orderForTriage,
+  sortInboxTenders
+} from './inbox/inboxFilters';
+import { InboxFiltersPopover } from './inbox/InboxFiltersPopover';
+import { TrackQuickFilters } from './inbox/TrackQuickFilters';
+import { UndoToast } from './inbox/UndoToast';
 
 export { Detail, getTenderDocProcessingState, deadlineProvenance, humanReviewReason, asList, useTick } from './inbox';
-
-type SortBy = 'urgency' | 'score' | 'newest';
 
 export interface InboxScreenProps {
   tenders: Tender[];
@@ -52,7 +64,7 @@ export interface InboxScreenProps {
 export function InboxScreen(props: InboxScreenProps) {
   const { tenders, tracks, corrigenda, selectedTrack, searchQuery, bookmarkedOnly, corrigendumOnly } = props;
 
-  const [sortBy, setSortBy] = useState<SortBy>('urgency');
+  const [sortBy, setSortBy] = useState<InboxSortBy>('urgency');
   const [selectedId, setSelectedId] = useState<string | null>(props.focusId ?? null);
   const [selectedPortalId, setSelectedPortalId] = useState<string>('All');
   const [selectedRunwayDate, setSelectedRunwayDate] = useState<string | null>(null);
@@ -93,7 +105,7 @@ export function InboxScreen(props: InboxScreenProps) {
     };
   }, []);
 
-  const isTenderViewed = (t: Tender) => Boolean(t.viewed) || viewedIds.has(t.id);
+  const isViewed = (t: Tender) => isTenderViewed(t, viewedIds);
 
   const markViewed = (id: string) => {
     setViewedIds(prev => {
@@ -110,164 +122,63 @@ export function InboxScreen(props: InboxScreenProps) {
     return tenders.filter(t => !deletedIds.has(t.id) && isInboxTenderStatus(t.pipeline_status));
   }, [tenders, deletedIds]);
 
-  // Filter and sort tenders
-  // Closed = deadline passed, or undated and first published/seen over 90 days ago. Bookmarked
-  // tenders are never treated as closed. Closed tenders are always hidden unless the operator
-  // turns on "Show closed" (previously they were shown as normal whenever no open tender
-  // remained, so an all-expired Inbox looked active).
-  const isClosedUntracked = (t: Tender) => {
-    // Flagged tenders stay visible until the operator confirms or passes them (decision 1).
-    if (t.is_bookmarked || t.needs_review) return false;
-    if (t.pipeline_status === 'Watching') return false;
-    if (t.closing_date && new Date(t.closing_date).getTime() < now) return true;
-    const seenAt = (t.publish_date_source === 'upload_folder' ? t.created_at : t.publish_date) || t.created_at;
-    if (!t.closing_date && seenAt && now - new Date(seenAt).getTime() > 90 * 86400000) return true;
-    return false;
-  };
-
-  const portalNameById = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const p of props.portals || []) {
-      map.set(p.portal_id, p.portal_name);
-    }
-    return map;
-  }, [props.portals]);
+  const portalNameById = useMemo(() => buildPortalNameMap(props.portals), [props.portals]);
 
   // Dynamic portal summary computed directly from active tenders
-  const computedPortalSummary: PortalSummaryItem[] = useMemo(() => {
-    const map = new Map<string, PortalSummaryItem>();
-    for (const t of activeTenders) {
-      if (!showClosedTenders && isClosedUntracked(t)) {
-        continue;
-      }
-      const pid = t.portal_id || 'other';
-      const existing = map.get(pid);
-      const isUnread = !t.viewed && !viewedIds.has(t.id);
-      if (existing) {
-        existing.total_count += 1;
-        if (isUnread) existing.unread_count += 1;
-      } else {
-        map.set(pid, {
-          portal_id: pid,
-          portal_name: portalNameById.get(pid) || t.portal_name || pid,
-          total_count: 1,
-          unread_count: isUnread ? 1 : 0
-        });
-      }
-    }
-    return Array.from(map.values()).sort((a, b) => b.unread_count - a.unread_count || b.total_count - a.total_count);
-  }, [activeTenders, showClosedTenders, viewedIds, portalNameById]);
+  const portalSummary: PortalSummaryItem[] = useMemo(
+    () => computePortalSummary(activeTenders, { showClosed: showClosedTenders, viewedIds, portalNameById, now }),
+    [activeTenders, showClosedTenders, viewedIds, portalNameById, now]
+  );
 
   useEffect(() => {
-    if (selectedPortalId !== 'All' && !computedPortalSummary.some(p => p.portal_id === selectedPortalId)) {
+    if (selectedPortalId !== 'All' && !portalSummary.some(p => p.portal_id === selectedPortalId)) {
       setSelectedPortalId('All');
     }
-  }, [selectedPortalId, computedPortalSummary]);
-
-  const portalSummary = computedPortalSummary;
+  }, [selectedPortalId, portalSummary]);
 
   // Tenders closing within 48 hours (proactive urgent triage queue)
-  const urgent48hCount = useMemo(() => {
-    const cutoff = now + 48 * 3600000;
-    return activeTenders.filter(t => {
-      if (!t.closing_date) return false;
-      const ms = new Date(t.closing_date).getTime();
-      return !Number.isNaN(ms) && ms > now && ms <= cutoff;
-    }).length;
-  }, [activeTenders, now]);
+  const urgent48hCount = useMemo(() => activeTenders.filter(t => closesWithin48h(t, now)).length, [activeTenders, now]);
 
-  const watchingCount = useMemo(() => {
-    return activeTenders.filter(t => t.pipeline_status === 'Watching').length;
-  }, [activeTenders]);
+  const watchingCount = useMemo(
+    () => activeTenders.filter(t => t.pipeline_status === 'Watching').length,
+    [activeTenders]
+  );
 
-  const extendedWatchedTenders = useMemo(() => {
-    return activeTenders.filter(t => Boolean(t.has_corrigendum) && !isTenderViewed(t));
-  }, [activeTenders, viewedIds]);
+  const extendedWatchedTenders = useMemo(
+    () => activeTenders.filter(t => Boolean(t.has_corrigendum) && !isTenderViewed(t, viewedIds)),
+    [activeTenders, viewedIds]
+  );
 
   // Tenders matching active category filters
-  const filteredTenders = useMemo(() => {
-    const urgentCutoff = now + 48 * 3600000;
-    return activeTenders.filter(t => {
-      // 1. Unread filter
-      if (unreadOnly && isTenderViewed(t)) return false;
+  const filteredTenders = useMemo(
+    () =>
+      filterInboxTenders(activeTenders, {
+        unreadOnly,
+        urgent48hOnly,
+        watchingOnly,
+        selectedPortalId,
+        selectedRunwayDate,
+        viewedIds,
+        now
+      }),
+    [activeTenders, unreadOnly, urgent48hOnly, watchingOnly, now, viewedIds, selectedPortalId, selectedRunwayDate]
+  );
 
-      // 1b. Closing <= 48h urgent filter
-      if (urgent48hOnly) {
-        if (!t.closing_date) return false;
-        const ms = new Date(t.closing_date).getTime();
-        if (Number.isNaN(ms) || ms <= now || ms > urgentCutoff) return false;
-      }
+  // Closed tenders in the current filter, hidden unless "Show closed" is on.
+  const hiddenClosedTenders = useMemo(
+    () => filteredTenders.filter(t => isClosedUntracked(t, now)),
+    [filteredTenders, now]
+  );
 
-      // 1c. Watching filter
-      if (watchingOnly) {
-        if (t.pipeline_status !== 'Watching') return false;
-      } else {
-        if (t.pipeline_status === 'Watching') return false;
-      }
+  const displayTenders = useMemo(
+    () => (showClosedTenders ? filteredTenders : filteredTenders.filter(t => !isClosedUntracked(t, now))),
+    [filteredTenders, showClosedTenders, now]
+  );
 
-      // 2. Portal filter
-      if (selectedPortalId !== 'All' && t.portal_id !== selectedPortalId) {
-        return false;
-      }
-
-      // 3. Runway date filter (PKT calendar day)
-      if (selectedRunwayDate !== null && (!t.closing_date || getPktDateKey(t.closing_date) !== selectedRunwayDate)) {
-        return false;
-      }
-
-      return true;
-    });
-  }, [activeTenders, unreadOnly, urgent48hOnly, watchingOnly, now, viewedIds, selectedPortalId, selectedRunwayDate]);
-
-  // Count hidden closed tenders in current filter
-  const hiddenClosedTenders = useMemo(() => {
-    return filteredTenders.filter(isClosedUntracked);
-  }, [filteredTenders]);
-
-  // Final list displayed in triage column: closed tenders are excluded unless "Show closed" is on.
-  const displayTenders = useMemo(() => {
-    if (!showClosedTenders) {
-      return filteredTenders.filter(t => !isClosedUntracked(t));
-    }
-    return filteredTenders;
-  }, [filteredTenders, showClosedTenders]);
-
-  // Sort display tenders
-  const sorted = useMemo(() => {
-    const list = [...displayTenders];
-    if (sortBy === 'score') {
-      return list.sort((a, b) => (b.match_score || 0) - (a.match_score || 0));
-    }
-    if (sortBy === 'newest') {
-      const time = (t: Tender) => {
-        const at = t.publish_date || t.created_at;
-        if (!at) return 0;
-        const ms = new Date(at).getTime();
-        return Number.isFinite(ms) ? ms : 0;
-      };
-      return list.sort((a, b) => time(b) - time(a));
-    }
-
-    // Urgency sort: soonest open deadline first, closed ones after, no deadline last.
-    const rank = (t: Tender) => {
-      if (!t.closing_date) return Infinity;
-      const at = new Date(t.closing_date).getTime();
-      if (!Number.isFinite(at)) return Infinity;
-      return at < now ? Number.MAX_SAFE_INTEGER - (now - at) : at;
-    };
-    return list.sort((a, b) => rank(a) - rank(b));
-  }, [displayTenders, sortBy, now]);
+  const sorted = useMemo(() => sortInboxTenders(displayTenders, sortBy, now), [displayTenders, sortBy, now]);
 
   // Tenders flagged for review (e.g. a corrigendum moved the deadline earlier) always come first.
-  const { ordered, firstNoDeadlineId } = useMemo(() => {
-    const withDeadline = sorted.filter(t => t.closing_date);
-    const noDeadline = sorted.filter(t => !t.closing_date);
-    const orderedBase = sortBy === 'urgency' ? [...withDeadline, ...noDeadline] : sorted;
-    return {
-      ordered: [...orderedBase.filter(t => t.needs_review), ...orderedBase.filter(t => !t.needs_review)],
-      firstNoDeadlineId: sortBy === 'urgency' ? noDeadline[0]?.id : undefined
-    };
-  }, [sorted, sortBy]);
+  const { ordered, firstNoDeadlineId } = useMemo(() => orderForTriage(sorted, sortBy), [sorted, sortBy]);
 
   const expiredTenders = useMemo(() => {
     return ordered.filter(t => t.closing_date && new Date(t.closing_date).getTime() <= now);
@@ -296,8 +207,8 @@ export function InboxScreen(props: InboxScreenProps) {
     }, 6000);
 
     const res = props.onStatusChange(tender.id, status);
-    if (res && typeof (res as any).then === 'function') {
-      void (res as Promise<void>).catch(() => {
+    if (res && typeof res.then === 'function') {
+      void res.catch(() => {
         if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
         setUndoItem(null);
         setSelectedId(prevSelectedId);
@@ -412,17 +323,27 @@ export function InboxScreen(props: InboxScreenProps) {
     (watchingOnly ? 1 : 0);
   const filtering = activeFilters > 0 || searchQuery.trim() !== '';
 
-  const exportCsvUrl = useMemo(() => {
-    const params = new URLSearchParams({ scope: 'inbox' });
-    if (selectedTrack !== 'All') params.set('track', selectedTrack);
-    if (selectedPortalId !== 'All') params.set('portal', selectedPortalId);
-    if (searchQuery.trim()) params.set('search', searchQuery.trim());
-    if (bookmarkedOnly) params.set('bookmarkedOnly', 'true');
-    if (corrigendumOnly) params.set('corrigendumOnly', 'true');
-    if (unreadOnly) params.set('unreadOnly', 'true');
-    if (watchingOnly) params.set('watchingOnly', 'true');
-    return `/api/export/csv?${params.toString()}`;
-  }, [selectedTrack, selectedPortalId, searchQuery, bookmarkedOnly, corrigendumOnly, unreadOnly, watchingOnly]);
+  const exportCsvUrl = buildInboxCsvExportUrl({
+    selectedTrack,
+    selectedPortalId,
+    searchQuery,
+    bookmarkedOnly,
+    corrigendumOnly,
+    unreadOnly,
+    watchingOnly
+  });
+
+  const clearAllFilters = () => {
+    setSelectedPortalId('All');
+    setSelectedRunwayDate(null);
+    if (selectedTrack !== 'All') props.onSelectTrack('All');
+    if (bookmarkedOnly) props.onToggleBookmarked();
+    if (corrigendumOnly) props.onToggleCorrigendum();
+    if (unreadOnly) setUnreadOnly(false);
+    if (urgent48hOnly) setUrgent48hOnly(false);
+    if (watchingOnly) setWatchingOnly(false);
+    if (searchQuery) props.onSearchChange('');
+  };
 
   const totalUnreadAll = portalSummary.reduce((sum, p) => sum + (p.unread_count || 0), 0);
 
@@ -513,98 +434,24 @@ export function InboxScreen(props: InboxScreenProps) {
           Add tender
         </Button>
 
-        <Popover
-          align="end"
-          trigger={({ toggle }) => (
-            <Button onClick={toggle}>
-              <SlidersHorizontal className="h-4 w-4" />
-              Filters
-              {activeFilters > 0 && (
-                <span className="rounded-full bg-accent px-1.5 font-mono text-xs text-accent-ink">{activeFilters}</span>
-              )}
-            </Button>
-          )}
-        >
-          {() => (
-            <div className="w-64 space-y-4 p-2">
-              <div className="block">
-                <div className="mb-1 flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-ink-muted">Domain</span>
-                  {props.onManageKeywords && (
-                    <button
-                      type="button"
-                      onClick={props.onManageKeywords}
-                      className="cursor-pointer text-xs font-semibold text-accent hover:underline"
-                    >
-                      Manage keywords →
-                    </button>
-                  )}
-                </div>
-                <select
-                  aria-label="Domain"
-                  value={selectedTrack}
-                  onChange={e => props.onSelectTrack(e.target.value)}
-                  className="h-10 w-full rounded-lg border border-line bg-surface px-2"
-                >
-                  <option value="All">All domains</option>
-                  {tracks.map(t => (
-                    <option key={t.id} value={t.name}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <label className="flex cursor-pointer items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={bookmarkedOnly}
-                  onChange={props.onToggleBookmarked}
-                  className="h-4 w-4 accent-[var(--accent)]"
-                />
-                Bookmarked only
-              </label>
-              <label className="flex cursor-pointer items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={corrigendumOnly}
-                  onChange={props.onToggleCorrigendum}
-                  className="h-4 w-4 accent-[var(--accent)]"
-                />
-                Amended only
-              </label>
-              <label className="flex cursor-pointer items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={unreadOnly}
-                  onChange={() => setUnreadOnly(v => !v)}
-                  className="h-4 w-4 accent-[var(--accent)]"
-                />
-                Unread only
-              </label>
-              <label className="flex cursor-pointer items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={showClosedTenders}
-                  onChange={() => setShowClosedTenders(v => !v)}
-                  className="h-4 w-4 accent-[var(--accent)]"
-                />
-                Show closed tenders ({hiddenClosedTenders.length})
-              </label>
-              <label className="block">
-                <span className="mb-1 block text-xs font-semibold text-ink-muted">Sort by</span>
-                <select
-                  value={sortBy}
-                  onChange={e => setSortBy(e.target.value as SortBy)}
-                  className="h-10 w-full rounded-lg border border-line bg-surface px-2"
-                >
-                  <option value="urgency">Closing soonest</option>
-                  <option value="score">Best match</option>
-                  <option value="newest">Newest</option>
-                </select>
-              </label>
-            </div>
-          )}
-        </Popover>
+        <InboxFiltersPopover
+          tracks={tracks}
+          activeFilters={activeFilters}
+          selectedTrack={selectedTrack}
+          onSelectTrack={props.onSelectTrack}
+          onManageKeywords={props.onManageKeywords}
+          bookmarkedOnly={bookmarkedOnly}
+          onToggleBookmarked={props.onToggleBookmarked}
+          corrigendumOnly={corrigendumOnly}
+          onToggleCorrigendum={props.onToggleCorrigendum}
+          unreadOnly={unreadOnly}
+          onToggleUnread={() => setUnreadOnly(v => !v)}
+          showClosedTenders={showClosedTenders}
+          onToggleShowClosed={() => setShowClosedTenders(v => !v)}
+          hiddenClosedCount={hiddenClosedTenders.length}
+          sortBy={sortBy}
+          onSortChange={setSortBy}
+        />
       </div>
 
       {/* 2. Portal Pills Bar with Notification Badges */}
@@ -627,134 +474,32 @@ export function InboxScreen(props: InboxScreenProps) {
 
       {/* 4. Domain Track Quick Filters */}
       {(tracks.length > 0 || filtering) && (
-        <div className="mb-4 flex flex-wrap items-center gap-1.5" role="group" aria-label="Track quick filters">
-          <button
-            type="button"
-            onClick={() => props.onSelectTrack('All')}
-            aria-pressed={selectedTrack === 'All'}
-            className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-              selectedTrack === 'All'
-                ? 'bg-accent text-accent-ink'
-                : 'border border-line bg-surface text-ink-muted hover:bg-surface-2 hover:text-ink'
-            }`}
-          >
-            All domains
-          </button>
-          {tracks.map(track => (
-            <button
-              key={track.id}
-              type="button"
-              onClick={() => props.onSelectTrack(selectedTrack === track.name ? 'All' : track.name)}
-              aria-pressed={selectedTrack === track.name}
-              className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-                selectedTrack === track.name
-                  ? 'bg-accent text-accent-ink'
-                  : 'border border-line bg-surface text-ink-muted hover:bg-surface-2 hover:text-ink'
-              }`}
-            >
-              {track.name}
-            </button>
-          ))}
-
-          {(urgent48hCount > 0 || urgent48hOnly) && (
-            <button
-              type="button"
-              onClick={() => setUrgent48hOnly(v => !v)}
-              aria-pressed={urgent48hOnly}
-              className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-                urgent48hOnly
-                  ? 'bg-danger text-white'
-                  : 'border border-danger/30 bg-danger-soft text-danger hover:opacity-90'
-              }`}
-              title="Filter opportunities closing within the next 48 hours"
-            >
-              Closing ≤48h ({urgent48hCount})
-            </button>
-          )}
-
-          {(watchingCount > 0 || watchingOnly) && (
-            <button
-              type="button"
-              onClick={() => setWatchingOnly(v => !v)}
-              aria-pressed={watchingOnly}
-              className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-                watchingOnly ? 'bg-warn text-white' : 'border border-warn/30 bg-warn-soft text-warn hover:opacity-90'
-              }`}
-              title="Filter opportunities watched for date extension"
-            >
-              Watching ({watchingCount})
-            </button>
-          )}
-
-          {selectedPortalId !== 'All' && (
-            <button
-              type="button"
-              onClick={() => setSelectedPortalId('All')}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent"
-            >
-              Portal: {portalSummary.find(p => p.portal_id === selectedPortalId)?.portal_name || selectedPortalId}
-              <X className="h-3 w-3" />
-            </button>
-          )}
-
-          {selectedRunwayDate !== null && (
-            <button
-              type="button"
-              onClick={() => setSelectedRunwayDate(null)}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent"
-            >
-              Runway: {selectedRunwayDate}
-              <X className="h-3 w-3" />
-            </button>
-          )}
-
-          {bookmarkedOnly && (
-            <button
-              type="button"
-              onClick={props.onToggleBookmarked}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent"
-            >
-              Bookmarked <X className="h-3 w-3" />
-            </button>
-          )}
-          {corrigendumOnly && (
-            <button
-              type="button"
-              onClick={props.onToggleCorrigendum}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-warn-soft px-2.5 py-1 text-xs font-semibold text-warn"
-            >
-              Amended <X className="h-3 w-3" />
-            </button>
-          )}
-          {unreadOnly && (
-            <button
-              type="button"
-              onClick={() => setUnreadOnly(false)}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-accent-soft px-2.5 py-1 text-xs font-semibold text-accent"
-            >
-              Unread <X className="h-3 w-3" />
-            </button>
-          )}
-          {filtering && (
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedPortalId('All');
-                setSelectedRunwayDate(null);
-                if (selectedTrack !== 'All') props.onSelectTrack('All');
-                if (bookmarkedOnly) props.onToggleBookmarked();
-                if (corrigendumOnly) props.onToggleCorrigendum();
-                if (unreadOnly) setUnreadOnly(false);
-                if (urgent48hOnly) setUrgent48hOnly(false);
-                if (watchingOnly) setWatchingOnly(false);
-                if (searchQuery) props.onSearchChange('');
-              }}
-              className="ml-1 cursor-pointer text-xs font-semibold text-ink-muted underline hover:text-ink"
-            >
-              Clear all
-            </button>
-          )}
-        </div>
+        <TrackQuickFilters
+          tracks={tracks}
+          selectedTrack={selectedTrack}
+          onSelectTrack={props.onSelectTrack}
+          urgent48hCount={urgent48hCount}
+          urgent48hOnly={urgent48hOnly}
+          onToggleUrgent48h={() => setUrgent48hOnly(v => !v)}
+          watchingCount={watchingCount}
+          watchingOnly={watchingOnly}
+          onToggleWatching={() => setWatchingOnly(v => !v)}
+          selectedPortalId={selectedPortalId}
+          selectedPortalName={
+            portalSummary.find(p => p.portal_id === selectedPortalId)?.portal_name || selectedPortalId
+          }
+          onClearPortal={() => setSelectedPortalId('All')}
+          selectedRunwayDate={selectedRunwayDate}
+          onClearRunwayDate={() => setSelectedRunwayDate(null)}
+          bookmarkedOnly={bookmarkedOnly}
+          onToggleBookmarked={props.onToggleBookmarked}
+          corrigendumOnly={corrigendumOnly}
+          onToggleCorrigendum={props.onToggleCorrigendum}
+          unreadOnly={unreadOnly}
+          onClearUnread={() => setUnreadOnly(false)}
+          filtering={filtering}
+          onClearAll={clearAllFilters}
+        />
       )}
 
       {/* Corrigendum / Extension Alert Banner */}
@@ -849,7 +594,7 @@ export function InboxScreen(props: InboxScreenProps) {
                   tender={t}
                   docQueue={props.docQueue}
                   selected={t.id === selected?.id}
-                  unread={!isTenderViewed(t)}
+                  unread={!isViewed(t)}
                   onSelect={() => {
                     setSelectedId(t.id);
                     markViewed(t.id);
@@ -895,26 +640,7 @@ export function InboxScreen(props: InboxScreenProps) {
       )}
 
       {/* Floating 6-Second Undo Toast */}
-      {undoItem && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-full border border-line bg-surface px-4 py-2.5 shadow-2xl"
-        >
-          <span className="text-xs font-semibold text-ink">
-            Moved to {undoItem.status}: "{undoItem.tender.title.slice(0, 32)}..."
-          </span>
-          <button
-            type="button"
-            onClick={handleUndo}
-            aria-label="Undo"
-            className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-accent px-3 py-1 text-xs font-bold text-accent-ink hover:brightness-110 shadow-sm"
-          >
-            <Undo2 className="h-3 w-3" />
-            Undo
-          </button>
-        </div>
-      )}
+      {undoItem && <UndoToast item={undoItem} onUndo={handleUndo} />}
 
       {/* Manual Tender Modal */}
       <AddTenderModal
