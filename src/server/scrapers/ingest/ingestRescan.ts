@@ -1,0 +1,172 @@
+import { getPktDateKey } from '../../../shared/pktDate.js';
+import { Tender } from '../../../shared/types.js';
+import { RawScrapedItem } from '../portalParsers.js';
+import { PortalDefinition } from '../../domain/portalList.js';
+import { formatClosingDate, normalizeExtractedDate } from '../../domain/dateParser.js';
+import {
+  setTenderDeadline,
+  applyDuplicateDeadlineExtension,
+  recordScopeCorrigendum,
+  setTenderProvenance,
+  appendSecondarySource,
+  mergeTenderAttachmentUrls,
+  setTenderTracksAndRelease
+} from '../../db/index.js';
+import {
+  enqueueDocumentJobs,
+  refreshTenderDocFetchStatus,
+  DETAIL_DISCOVER_LABEL,
+  isDetailPageDiscoveryUrl,
+  JOB_PRIORITY
+} from '../../db/repositories/ingestJobsRepo.js';
+import { deriveDossierLabel } from '../../services/dossierManager.js';
+import { UPFRONT_MAX_DOCS } from '../../services/ingestBudget.js';
+import { asErrorLike } from '../../../shared/errors.js';
+import { ProcessTenderResult } from './ingestShared.js';
+
+/** Applying a re-scan of an already-known tender: deadline moves, corrigenda and secondary sources. */
+
+/**
+ * Applies a deadline seen on a re-scan of a tender already stored (docs/16 A4, A5, docs/15 F4).
+ * One rule for every re-scan path:
+ *  - no stored deadline → the listing date is stored;
+ *  - same PKT calendar day → no change (listing times are defaults);
+ *  - later day → the deadline is extended, a corrigendum is logged, the tender is marked amended;
+ *  - earlier day → the stored deadline is kept and the tender is flagged for review.
+ * Returns true when an extension was logged.
+ */
+export function applyRescannedDeadline(existing: Tender, scannedRaw: string | null | undefined): boolean {
+  const scanned = normalizeExtractedDate(scannedRaw ?? null);
+  if (!scanned) return false;
+  const scannedFormatted = formatClosingDate(scanned);
+  if (!existing.closing_date || isNaN(new Date(existing.closing_date).getTime())) {
+    setTenderDeadline(existing.id, scanned, scannedFormatted, 'html_row', null);
+    return false;
+  }
+  const scannedMs = new Date(scanned).getTime();
+  const existingMs = new Date(existing.closing_date).getTime();
+  if (getPktDateKey(scannedMs) === getPktDateKey(existingMs)) return false;
+
+  const previousFormatted = existing.closing_date_formatted || formatClosingDate(existing.closing_date);
+  if (scannedMs > existingMs) {
+    applyDuplicateDeadlineExtension(existing.id, scanned, scannedFormatted, previousFormatted);
+    return true;
+  }
+  if (!existing.needs_review) {
+    setTenderProvenance(existing.id, {
+      needs_review: 1,
+      review_reason: `deadline_moved_earlier: ${previousFormatted} → ${scannedFormatted}`
+    });
+  }
+  return false;
+}
+
+/**
+ * A re-scan of a tender that is already stored: whatever its pipeline stage, the row is never
+ * re-staged, re-downloaded upfront or deleted here (docs/16 A1). Only these change:
+ *  - another portal is recorded under "Also listed on" (never the tender's own portal, B1);
+ *  - new document links are queued for the background worker (already-queued links are ignored);
+ *  - the deadline, through applyRescannedDeadline, when the listing is known to describe this
+ *    tender (same source, or a reference-number match). A similarity match from another portal
+ *    only records its date on the secondary source (A4).
+ */
+export function applyRescanToExistingTender(
+  existing: Tender,
+  item: RawScrapedItem,
+  portal: PortalDefinition,
+  candidates: string[],
+  opts: { trustListingDeadline: boolean; matchedTracks?: string[]; matchedKeywords?: string[]; matchScore?: number }
+): ProcessTenderResult {
+  // A tender held for its documents (F2) that now matches a track from its listing is released,
+  // then continues through secondary-source, document-queue, and deadline checks.
+  let releasedFromScope = false;
+  if (existing.ingestion_status === 'awaiting_scope') {
+    if (opts.matchedTracks && opts.matchedTracks.length) {
+      setTenderTracksAndRelease(existing.id, opts.matchedTracks, opts.matchedKeywords || [], opts.matchScore || 0);
+      releasedFromScope = true;
+    } else {
+      if (existing.portal_name !== portal.name) {
+        appendSecondarySource(existing.id, {
+          portalName: portal.name,
+          directUrl: item.directUrl,
+          discoveredAt: new Date().toISOString(),
+          closingDate: item.closingDate || null
+        });
+      }
+      let queuedNewScopeDocs = false;
+      if (candidates.length > 0) {
+        const cachedUrls = new Set(
+          (Array.isArray(existing.cached_dossiers) ? existing.cached_dossiers : [])
+            .map(d => d.originalUrl)
+            .filter(Boolean)
+        );
+        mergeTenderAttachmentUrls(existing.id, candidates);
+        const uncachedCandidates = candidates.filter(url => !cachedUrls.has(url)).slice(0, UPFRONT_MAX_DOCS);
+        if (uncachedCandidates.length > 0) {
+          try {
+            const added = enqueueDocumentJobs(
+              existing.id,
+              uncachedCandidates.map(url => ({ url, label: deriveDossierLabel(url) }))
+            );
+            if (added > 0) {
+              queuedNewScopeDocs = true;
+              refreshTenderDocFetchStatus(existing.id);
+            }
+          } catch (errCaught) {
+            const err = asErrorLike(errCaught);
+            console.warn(`[CrawlIngest] Could not queue scope documents for ${existing.id}:`, err.message);
+          }
+        }
+      }
+      return { isNew: false, hasCorrigendum: false, matched: false, awaitingScope: queuedNewScopeDocs };
+    }
+  }
+
+  if (existing.portal_name !== portal.name) {
+    appendSecondarySource(existing.id, {
+      portalName: portal.name,
+      directUrl: item.directUrl,
+      discoveredAt: new Date().toISOString(),
+      closingDate: item.closingDate || null
+    });
+  }
+
+  if (existing.pipeline_status !== 'Passed') {
+    const cachedUrls = new Set(
+      (Array.isArray(existing.cached_dossiers) ? existing.cached_dossiers : []).map(d => d.originalUrl).filter(Boolean)
+    );
+    if (candidates.length > 0) {
+      mergeTenderAttachmentUrls(existing.id, candidates);
+      const uncachedCandidates = candidates.filter(url => !cachedUrls.has(url));
+      if (uncachedCandidates.length > 0) {
+        try {
+          const added = enqueueDocumentJobs(
+            existing.id,
+            uncachedCandidates.map(url => ({ url, label: deriveDossierLabel(url) }))
+          );
+          if (added > 0) refreshTenderDocFetchStatus(existing.id);
+        } catch (errCaught) {
+          const err = asErrorLike(errCaught);
+          console.warn(`[CrawlIngest] Could not queue re-scan documents for ${existing.id}:`, err.message);
+        }
+      }
+    } else if (cachedUrls.size === 0 && isDetailPageDiscoveryUrl(item.directUrl, portal.id)) {
+      try {
+        const added = enqueueDocumentJobs(existing.id, [
+          { url: item.directUrl, label: DETAIL_DISCOVER_LABEL, priority: JOB_PRIORITY.primary }
+        ]);
+        if (added > 0) refreshTenderDocFetchStatus(existing.id);
+      } catch (errCaught) {
+        const err = asErrorLike(errCaught);
+        console.warn(`[CrawlIngest] Could not queue detail discovery for ${existing.id}:`, err.message);
+      }
+    }
+  }
+
+  let corrigendumDetected = opts.trustListingDeadline ? applyRescannedDeadline(existing, item.closingDate) : false;
+  if (item.isCorrigendum && !existing.has_corrigendum) {
+    recordScopeCorrigendum(existing.id, item.title || 'Corrigendum / Addendum detected');
+    corrigendumDetected = true;
+  }
+  return { isNew: releasedFromScope, hasCorrigendum: corrigendumDetected, matched: true };
+}
