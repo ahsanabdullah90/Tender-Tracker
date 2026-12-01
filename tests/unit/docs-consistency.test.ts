@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
-import { PORTAL_DEFINITIONS } from '../../src/server/scrapers/portalList.js';
+import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
 
 describe('docs-consistency (QA-4 Automated Documentation Consistency)', () => {
   const rootDir = path.resolve(__dirname, '../../');

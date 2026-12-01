@@ -4,7 +4,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import https from 'https';
 import { EventEmitter } from 'events';
-import { PORTAL_DEFINITIONS } from '../../src/server/scrapers/portalList.js';
+import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
 import { parsePortalHtml, extractAjkLocation } from '../../src/server/scrapers/portalParsers.js';
 import { getPortalFileCode, inferDocType } from '../../src/server/services/dossierStore.js';
 import { fetchFileBuffer } from '../../src/server/services/dossierManager.js';

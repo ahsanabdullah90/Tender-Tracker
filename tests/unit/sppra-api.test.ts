@@ -15,7 +15,7 @@ import {
   SPPRA_DOWNLOAD_URL
 } from '../../src/server/scrapers/sppraApi.js';
 import { deriveDossierLabel } from '../../src/server/services/dossierManager.js';
-import { PORTAL_DEFINITIONS } from '../../src/server/scrapers/portalList.js';
+import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
 import { db, initDatabase, getAllTenders, setAppSetting } from '../../src/server/db/index.js';
 import { processAndSaveTender, fetchDocumentsForTender, configureCrawlerPorts, getCrawlerPorts } from '../../src/server/scrapers/crawlerEngine.js';
 

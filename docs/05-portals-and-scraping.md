@@ -4,7 +4,7 @@
 
 Tender Tracker catalogs 23 official and aggregator procurement portals across Pakistan, categorized into 5 operational sectors.
 
-These 23 are the canonical definitions in `PORTAL_DEFINITIONS` (`src/server/scrapers/portalList.ts`). A given installation can track fewer: a portal the operator removes from **Sources > Portals** is recorded in the `deleted_portals` table and is not re-seeded on restart. The live database tracks 16+ active online portals (completing the full 7-board statutory backbone: `epms_ppra`, `punjab_eproc`, `sppra`, `kppra`, `bppra`, `gilgit`, and `ajk_ppra`, with `deleted_portals` recording `epads`, `giz`, `pid`, `tender_services`, `ungm`, and `psda`).
+These 23 are the canonical definitions in `PORTAL_DEFINITIONS` (`src/server/domain/portalList.ts`). A given installation can track fewer: a portal the operator removes from **Sources > Portals** is recorded in the `deleted_portals` table and is not re-seeded on restart. The live database tracks 16+ active online portals (completing the full 7-board statutory backbone: `epms_ppra`, `punjab_eproc`, `sppra`, `kppra`, `bppra`, `gilgit`, and `ajk_ppra`, with `deleted_portals` recording `epads`, `giz`, `pid`, `tender_services`, `ungm`, and `psda`).
 
 | ID | Portal Name | Category | Tier | Access Mode | Default Tenders URL | Scraping Strategy & Operational Status |
 |---|---|---|---|---|---|---|
@@ -123,7 +123,7 @@ When a portal deploys Cloudflare Turnstile, CAPTCHA bot protection, or requires 
 
 ---
 
-## Portal Configuration & Pagination Schema (`src/server/scrapers/portalList.ts`)
+## Portal Configuration & Pagination Schema (`src/server/domain/portalList.ts`)
 
 Every canonical portal in `PORTAL_DEFINITIONS` conforms to `PortalDefinition` and optional two-speed `PaginationConfig`:
 

@@ -4,7 +4,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { db, initDatabase, getAllTenders, setAppSetting } from '../../src/server/db/index.js';
 import { parsePortalHtml, processAndSaveTender, configureCrawlerPorts, resetCrawlerPorts, orderDocumentCandidates, fetchDocumentsForTender, hasEmptyTenderTableState } from '../../src/server/scrapers/crawlerEngine.js';
-import { PORTAL_DEFINITIONS } from '../../src/server/scrapers/portalList.js';
+import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
 import { getPortalFileCode } from '../../src/server/services/dossierStore.js';
 
 /**

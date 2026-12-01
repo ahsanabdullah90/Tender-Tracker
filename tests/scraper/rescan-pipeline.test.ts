@@ -17,7 +17,7 @@ import {
   applyRescanToExistingTender,
   holdForDocumentScope
 } from '../../src/server/scrapers/ingestPipeline.js';
-import { PORTAL_DEFINITIONS } from '../../src/server/scrapers/portalList.js';
+import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
 
 function makeTestTender(overrides: Partial<UpsertScrapedTenderInput> & { id: string; title: string }): UpsertScrapedTenderInput {
   return {

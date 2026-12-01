@@ -9,7 +9,7 @@ import {
   getEmbeddingSpace,
   embedTextToBlobAsync,
   __setExtractorPipelineForTests
-} from '../../src/server/services/embeddingService.js';
+} from '../../src/server/domain/embeddingService.js';
 import { backfillModelEmbeddings } from '../../src/server/services/embeddingBackfill.js';
 import {
   db,

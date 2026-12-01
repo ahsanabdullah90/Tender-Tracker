@@ -3,7 +3,7 @@ import {
   isValidReferenceNo,
   normalizeReferenceNo,
   extractNormalizedReferencesFromText
-} from '../../src/server/services/referenceNo.js';
+} from '../../src/server/domain/referenceNo.js';
 
 describe('referenceNo (Procurement Reference Normalization & Validation)', () => {
   describe('isValidReferenceNo', () => {

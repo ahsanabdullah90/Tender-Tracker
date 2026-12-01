@@ -31,7 +31,7 @@ import { buildSppraDownloadUrl } from '../../src/server/services/sppraClient.js'
 import { defaultNetworkMonitor, resetNetworkMonitorForTests, checkNetworkHealth } from '../../src/server/services/networkMonitor.js';
 import { beginScanBudget, endScanBudget } from '../../src/server/services/ingestBudget.js';
 import { findSubmissionDeadlines } from '../../src/server/services/documentExtractor.js';
-import { PORTAL_DEFINITIONS } from '../../src/server/scrapers/portalList.js';
+import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
 import { createApp } from '../../server.js';
 import { makePdf, FILLER } from '../fixtures/documents/buildFixtures.js';
 

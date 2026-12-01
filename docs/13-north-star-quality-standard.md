@@ -272,7 +272,7 @@ Counted from §3 for **v1.9.0**:
 All four core architectural design areas are now fully specified and documented:
 
 1. **Module layout for `crawlerEngine.ts`**: **Completed 2026-11-11** — decomposed into single-responsibility submodules (`htmlFetcher.ts`, `crawlerDeps.ts`, `portalParsers.ts`, `trackMatcher.ts`, `tenderAnalysis.ts`, `ingestPipeline.ts`) while keeping `crawlerEngine.ts` as the orchestrator and facade (`docs/02`).
-2. **Per-portal settings schema**: **Completed 2026-11-13** — `PortalDefinition` and two-speed `PaginationConfig` (`quickMaxPages`/`deepMaxPages`) documented in `docs/05-portals-and-scraping.md` matching `src/server/scrapers/portalList.ts`.
+2. **Per-portal settings schema**: **Completed 2026-11-13** — `PortalDefinition` and two-speed `PaginationConfig` (`quickMaxPages`/`deepMaxPages`) documented in `docs/05-portals-and-scraping.md` matching `src/server/domain/portalList.ts`.
 3. **Allowed transitions for `ingestion_status`**: **Completed 2026-11-11** — state diagram and invariants documented in `docs/06-pipeline-and-workflow.md`, defining transitions between `staging`, `awaiting_scope`, `ready`, and `failed_verification`, alongside retention auto-release guards (`RET-8`, `MATCH-4`).
 4. **Non-goals & system boundaries**: **Completed 2026-11-11** — explicitly documented in `docs/01-overview.md`, establishing single-operator scope, local Pakistan ISP network trust, zero-cost HITL browser sessions, manual final bid submission, and embedded SQLite vector storage.
 

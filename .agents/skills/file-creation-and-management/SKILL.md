@@ -75,7 +75,7 @@ When creating a new file, find its exact home using this decision table:
 | **New database query or table access** | `src/server/db/repositories/` | `<domain>Repo.ts` (export via `db/index.ts`) |
 | **Database table DDL or schema migration** | `src/server/db/schema.ts` | Within `initDatabase()` or migration block |
 | **New procurement portal parser** | `src/server/scrapers/` | `portalParsers.ts` or registered in `crawlerEngine.ts` |
-| **Date / string / parsing utility** | `src/server/scrapers/dateParser.ts` | Standalone exported function with tests |
+| **Date / string / parsing utility** | `src/server/domain/dateParser.ts` | Standalone exported function with tests |
 | **Scraper recovery or link scoring** | `src/server/scrapers/healer.ts` | Adhere strictly to the 7 Anti-Corruption Rules |
 | **Scraper transport & ingestion pipeline** | `src/server/scrapers/` | `htmlFetcher.ts`, `ingestPipeline.ts`, `tenderAnalysis.ts` |
 | **Core backend service or orchestrator** | `src/server/services/` | `<serviceName>.ts` (e.g. `dossierManager.ts`) |
@@ -117,7 +117,7 @@ When creating a new file, find its exact home using this decision table:
 - `src/server/db/index.ts` re-exports all connection and repository symbols directly.
 
 ### Rule 4: Scraper Pipeline & Autonomous Healer (`src/server/scrapers/`)
-- Date parsing logic and regexes belong in `src/server/scrapers/dateParser.ts`. Always parse Pakistani dates with explicit PKT (+05:00) timezone and DD/MM/YYYY priority to prevent US day/month swaps.
+- Date parsing logic and regexes belong in `src/server/domain/dateParser.ts`. Always parse Pakistani dates with explicit PKT (+05:00) timezone and DD/MM/YYYY priority to prevent US day/month swaps.
 - Self-healing and portal link discovery belong in `src/server/scrapers/healer.ts` and **must strictly obey the 7 Anti-Corruption Rules**:
   1. **Strict Trigger Gating**: Never trigger Auto-Heal on 200 OK 0-item scans, TLS resets, or timeouts. Only trigger on dead-link HTTP 404/410/500 errors or manual operator request.
   2. **Non-Destructive Redirects**: Only persist redirect URLs if valid and verified with tender yield.

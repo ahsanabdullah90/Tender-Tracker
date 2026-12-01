@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { getPktDateKey, endOfPktDayMs } from '../../src/shared/pktDate.js';
 import { isCorrigendumLabel, sanitizeOriginUrl } from '../../src/shared/documentUtils.js';
-import { detectExtensionAndMime } from '../../src/server/services/fileUtils.js';
+import { detectExtensionAndMime } from '../../src/server/domain/fileUtils.js';
 import { saveManualDossier } from '../../src/server/services/dossierManager.js';
 import { inferDocType } from '../../src/server/services/dossierStore.js';
 import { documentJobPriority, JOB_PRIORITY } from '../../src/server/db/repositories/ingestJobsRepo.js';

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parseDateString, formatClosingDate, extractDatesFromText } from '../../src/server/scrapers/crawlerEngine.js';
-import { isPlausibleTenderYear, normalizeExtractedDate } from '../../src/server/scrapers/dateParser.js';
+import { isPlausibleTenderYear, normalizeExtractedDate } from '../../src/server/domain/dateParser.js';
 
 describe('parseDateString - Pakistani Procurement Date Formats', () => {
   it('parses standard DD/MM/YYYY and DD-MM-YYYY formats', () => {
@@ -153,7 +153,7 @@ describe('Extracted date normalization (audit finding 1)', () => {
   });
 });
 
-import { resolveCanonicalDeadline, inferPublishDateFromUrl } from '../../src/server/scrapers/dateParser.js';
+import { resolveCanonicalDeadline, inferPublishDateFromUrl } from '../../src/server/domain/dateParser.js';
 
 describe('resolveCanonicalDeadline (Phase 2.3)', () => {
   const NOW = Date.parse('2026-11-10T09:00:00.000Z');

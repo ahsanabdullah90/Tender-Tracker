@@ -10,7 +10,7 @@ import {
   deserializeEmbedding,
   initEmbeddingModel,
   getEmbeddingEngineStatus
-} from '../../src/server/services/embeddingService.js';
+} from '../../src/server/domain/embeddingService.js';
 import { matchTracks } from '../../src/server/scrapers/crawlerEngine.js';
 import { findCanonicalMatch, calculateStringSimilarity } from '../../src/server/services/deduplicator.js';
 import {

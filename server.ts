@@ -8,7 +8,7 @@ import {
   closeDatabase
 } from './src/server/db/index.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from './src/server/runtime/context.js';
-import { initEmbeddingModel } from './src/server/services/embeddingService.js';
+import { initEmbeddingModel } from './src/server/domain/embeddingService.js';
 import { backfillModelEmbeddings } from './src/server/services/embeddingBackfill.js';
 import { createApiRouter } from './src/server/routes/index.js';
 import { errorHandler } from './src/server/routes/httpErrors.js';

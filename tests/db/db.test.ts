@@ -56,7 +56,7 @@ import {
   serializeEmbedding,
   getEmbeddingSpace,
   EMBEDDING_DIM
-} from '../../src/server/services/embeddingService.js';
+} from '../../src/server/domain/embeddingService.js';
 
 describe('Database and Repository Layer', () => {
   beforeEach(() => {

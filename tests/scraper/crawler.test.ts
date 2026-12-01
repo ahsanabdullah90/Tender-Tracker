@@ -52,7 +52,7 @@ import {
 import * as cheerio from 'cheerio';
 import http from 'http';
 import * as ocrSvc from '../../src/server/services/ocrService.js';
-import { PORTAL_DEFINITIONS } from '../../src/server/scrapers/portalList.js';
+import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
 import { parseEpmsDetailHtml } from '../../src/server/scrapers/portalParsers.js';
 import { deriveDossierLabel } from '../../src/server/services/dossierManager.js';
 import type { RawScrapedItem } from '../../src/server/scrapers/crawlerEngine.js';

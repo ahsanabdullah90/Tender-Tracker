@@ -9,7 +9,7 @@ import { findDedupCandidates } from '../../src/server/db/repositories/tendersRep
 import { processDocumentQueue } from '../../src/server/runtime/ingestWorker.js';
 import { scanState } from '../../src/server/scrapers/crawlerEngine.js';
 import { hasProcurementSignals } from '../../src/server/scrapers/portalParsers.js';
-import { PORTAL_DEFINITIONS } from '../../src/server/scrapers/portalList.js';
+import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
 import { isValidHealedTendersUrl } from '../../src/server/scrapers/healer.js';
 
 describe('System Governance, Security & Operational Invariants', () => {

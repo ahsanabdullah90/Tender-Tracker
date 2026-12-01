@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeTextSemanticSimilarity } from '../../src/server/services/embeddingService.js';
+import { computeTextSemanticSimilarity } from '../../src/server/domain/embeddingService.js';
 import { matchTracks } from '../../src/server/scrapers/crawlerEngine.js';
 import { calculateStringSimilarity, titlesAreDistinguishable } from '../../src/server/services/deduplicator.js';
 import { TRACK_MATCH_CALIBRATION_SET } from '../fixtures/calibration/trackMatchPairs.js';

@@ -14,7 +14,7 @@ import {
 import { bppraAdapter } from '../../src/server/scrapers/adapters/bppraAdapter.js';
 import { defaultPlaywrightManager } from '../../src/server/scrapers/playwrightEngine.js';
 import { parsePortalHtml } from '../../src/server/scrapers/portalParsers.js';
-import { PORTAL_DEFINITIONS } from '../../src/server/scrapers/portalList.js';
+import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
 import { isDetailPageDiscoveryUrl } from '../../src/server/db/repositories/ingestJobsRepo.js';
 import { db, initDatabase, getAllTenders, setAppSetting } from '../../src/server/db/index.js';
 import { processAndSaveTender, fetchDocumentsForTender, configureCrawlerPorts, getCrawlerPorts } from '../../src/server/scrapers/crawlerEngine.js';

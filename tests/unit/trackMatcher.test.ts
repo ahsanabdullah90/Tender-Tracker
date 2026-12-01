@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { containsKeyword, matchTracks, type MatchableItem } from '../../src/server/scrapers/trackMatcher.js';
+import { containsKeyword, matchTracks, type MatchableItem } from '../../src/server/domain/trackMatcher.js';
 import { applyDocumentScopeToTracks } from '../../src/server/domain/trackMatcher.js';
 
 describe('trackMatcher (Domain Track Matching & Word Boundary Logic)', () => {

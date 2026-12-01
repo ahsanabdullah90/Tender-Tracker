@@ -6,7 +6,7 @@ import {
   hasVerifiedTenderYield,
   sanitizeBaseOrigin
 } from '../../src/server/scrapers/healer.js';
-import { PORTAL_DEFINITIONS, type PortalDefinition } from '../../src/server/scrapers/portalList.js';
+import { PORTAL_DEFINITIONS, type PortalDefinition } from '../../src/server/domain/portalList.js';
 import type { RawScrapedItem } from '../../src/server/scrapers/crawlerEngine.js';
 
 describe('healer-rules (The 7 Self-Healing Anti-Corruption Rules)', () => {
