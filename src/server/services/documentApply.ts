@@ -12,7 +12,12 @@ import { findCanonicalMatch } from './deduplicator.js';
 import { deleteTenders } from '../db/repositories/tenderLifecycleRepo.js';
 import { getAllDomainTracks } from '../db/repositories/tracksRepo.js';
 import { DocumentExtractionResult } from './documentExtractor.js';
-import { resolveCanonicalDeadline, formatClosingDate, DeadlineSourceKind, DeadlineConfidence } from '../domain/dateParser.js';
+import {
+  resolveCanonicalDeadline,
+  formatClosingDate,
+  DeadlineSourceKind,
+  DeadlineConfidence
+} from '../domain/dateParser.js';
 import { applyDocumentScopeToTracks } from '../domain/trackMatcher.js';
 import { Tender } from '../../shared/types.js';
 
@@ -44,7 +49,8 @@ export function applyDocumentResultToTender(
   result: DocumentExtractionResult,
   options: ApplyDocumentOptions = {}
 ): 'expired' | 'updated' {
-  const source: DeadlineSourceKind = options.source ?? (result.docType === 'corrigendum' ? 'corrigendum_doc' : 'primary_doc');
+  const source: DeadlineSourceKind =
+    options.source ?? (result.docType === 'corrigendum' ? 'corrigendum_doc' : 'primary_doc');
   const fromDocument = source === 'corrigendum_doc' || source === 'primary_doc';
   const allowAutoExpire = options.allowAutoExpire ?? fromDocument;
 
@@ -54,18 +60,22 @@ export function applyDocumentResultToTender(
       source: (tender.deadline_source as DeadlineSourceKind) || 'html_row',
       confidence: (tender.deadline_confidence as DeadlineConfidence) || null
     },
-    [{
-      date: result.closingDateISO,
-      source,
-      confidence: result.confidence,
-      canAutoExpire: fromDocument ? result.canAutoExpire : false,
-      cancelled: result.isCancellation
-    }]
+    [
+      {
+        date: result.closingDateISO,
+        source,
+        confidence: result.confidence,
+        canAutoExpire: fromDocument ? result.canAutoExpire : false,
+        cancelled: result.isCancellation
+      }
+    ]
   );
 
   const autoExpirable = tender.pipeline_status === 'New Opportunity' && !tender.is_bookmarked && !tender.needs_review;
   if (allowAutoExpire && resolved.canAutoExpire && autoExpirable) {
-    console.log(`[DocumentApply] Tender ${tender.id} document deadline has passed (${resolved.closingDate}). Auto-expiring.`);
+    console.log(
+      `[DocumentApply] Tender ${tender.id} document deadline has passed (${resolved.closingDate}). Auto-expiring.`
+    );
     deleteTenders([tender.id], 'auto-expired');
     return 'expired';
   }
@@ -80,11 +90,18 @@ export function applyDocumentResultToTender(
     // set an already-past one.
     const acceptable = fromDocument || !resolved.isExpired;
     if (acceptable) {
-      const formatted = result.closingDateISO === resolved.closingDate && result.closingDateFormatted && result.closingDateFormatted !== 'Not Available'
-        ? result.closingDateFormatted
-        : formatClosingDate(resolved.closingDate);
+      const formatted =
+        result.closingDateISO === resolved.closingDate &&
+        result.closingDateFormatted &&
+        result.closingDateFormatted !== 'Not Available'
+          ? result.closingDateFormatted
+          : formatClosingDate(resolved.closingDate);
       if (resolved.isExtension && tender.closing_date) {
-        recordDeadlineExtension(tender.id, tender.closing_date_formatted || formatClosingDate(tender.closing_date), formatted);
+        recordDeadlineExtension(
+          tender.id,
+          tender.closing_date_formatted || formatClosingDate(tender.closing_date),
+          formatted
+        );
       }
       updates.closing_date = resolved.closingDate;
       updates.closing_date_formatted = formatted;
@@ -98,7 +115,10 @@ export function applyDocumentResultToTender(
 
   if (result.referenceNo && !tender.reference_no) updates.reference_no = result.referenceNo;
   if (result.estimatedValue && !tender.estimated_value) updates.estimated_value = result.estimatedValue;
-  if (result.summaryScope && (options.replaceDescription || !tender.description || tender.description === tender.title)) {
+  if (
+    result.summaryScope &&
+    (options.replaceDescription || !tender.description || tender.description === tender.title)
+  ) {
     updates.description = result.summaryScope;
   }
   if (result.bidBrief && (options.replaceDescription || !tender.bid_brief)) {

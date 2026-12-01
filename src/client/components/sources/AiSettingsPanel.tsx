@@ -11,12 +11,7 @@ interface AiSettingsPanelProps {
 }
 
 /** Settings panel for Text AI, Vision OCR keys, and daily document ingest budgets. */
-export function AiSettingsPanel({
-  storage,
-  onStorageChange,
-  onMessage,
-  onReload
-}: AiSettingsPanelProps) {
+export function AiSettingsPanel({ storage, onStorageChange, onMessage, onReload }: AiSettingsPanelProps) {
   const [aiKeyInput, setAiKeyInput] = useState('');
   const [aiSaving, setAiSaving] = useState(false);
   const [textAiKeyInput, setTextAiKeyInput] = useState('');
@@ -119,7 +114,9 @@ export function AiSettingsPanel({
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span className="text-ink-muted">Status:</span>
             {storage?.text_ai_configured ? (
-              <Chip tone="ok">Connected ({storage.text_ai_masked_key || 'Active'}) · {storage.text_ai_model || textAiModel}</Chip>
+              <Chip tone="ok">
+                Connected ({storage.text_ai_masked_key || 'Active'}) · {storage.text_ai_model || textAiModel}
+              </Chip>
             ) : (
               <Chip>Not configured (falls back to Gemini if set)</Chip>
             )}
@@ -143,7 +140,10 @@ export function AiSettingsPanel({
                 } else if (preset === 'deepseek') {
                   setTextAiBaseUrl('https://api.deepseek.com/v1');
                   setTextAiModel('deepseek-chat');
-                } else if (preset === 'custom' && (textAiBaseUrl.includes('anthropic.com') || textAiBaseUrl.includes('deepseek.com'))) {
+                } else if (
+                  preset === 'custom' &&
+                  (textAiBaseUrl.includes('anthropic.com') || textAiBaseUrl.includes('deepseek.com'))
+                ) {
                   setTextAiBaseUrl('https://openrouter.ai/api/v1');
                   setTextAiModel('anthropic/claude-sonnet-4');
                 }
@@ -160,7 +160,10 @@ export function AiSettingsPanel({
               <input
                 type="url"
                 value={textAiBaseUrl}
-                onChange={e => { setTextAiDirty(true); setTextAiBaseUrl(e.target.value); }}
+                onChange={e => {
+                  setTextAiDirty(true);
+                  setTextAiBaseUrl(e.target.value);
+                }}
                 placeholder="https://api.deepseek.com/v1"
                 className={`${FIELD_INPUT_CLASS} font-mono text-[13px]`}
               />
@@ -168,7 +171,10 @@ export function AiSettingsPanel({
             <Field label="Model">
               <input
                 value={textAiModel}
-                onChange={e => { setTextAiDirty(true); setTextAiModel(e.target.value); }}
+                onChange={e => {
+                  setTextAiDirty(true);
+                  setTextAiModel(e.target.value);
+                }}
                 placeholder="deepseek-chat"
                 className={`${FIELD_INPUT_CLASS} font-mono text-[13px]`}
               />
@@ -182,7 +188,11 @@ export function AiSettingsPanel({
                   autoComplete="off"
                   value={textAiKeyInput}
                   onChange={e => setTextAiKeyInput(e.target.value)}
-                  placeholder={storage?.text_ai_configured ? 'Enter a new key to replace current key…' : 'Paste API key (sk-… or sk-ant-…)'}
+                  placeholder={
+                    storage?.text_ai_configured
+                      ? 'Enter a new key to replace current key…'
+                      : 'Paste API key (sk-… or sk-ant-…)'
+                  }
                   className={`${FIELD_INPUT_CLASS} font-mono text-[13px]`}
                 />
               </Field>
@@ -211,7 +221,9 @@ export function AiSettingsPanel({
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span className="text-ink-muted">Status:</span>
             {storage?.ai_configured ? (
-              <Chip tone="ok">Connected ({storage.ai_masked_key || 'Active'}) · Gemini Flash (Multi-Model Failover)</Chip>
+              <Chip tone="ok">
+                Connected ({storage.ai_masked_key || 'Active'}) · Gemini Flash (Multi-Model Failover)
+              </Chip>
             ) : (
               <Chip>Not configured</Chip>
             )}
@@ -224,7 +236,11 @@ export function AiSettingsPanel({
                   autoComplete="off"
                   value={aiKeyInput}
                   onChange={e => setAiKeyInput(e.target.value)}
-                  placeholder={storage?.ai_configured ? 'Enter a new key to replace current key…' : 'Paste AIzaSy… key from aistudio.google.com'}
+                  placeholder={
+                    storage?.ai_configured
+                      ? 'Enter a new key to replace current key…'
+                      : 'Paste AIzaSy… key from aistudio.google.com'
+                  }
                   className={`${FIELD_INPUT_CLASS} font-mono text-[13px]`}
                 />
               </Field>
@@ -253,10 +269,18 @@ export function AiSettingsPanel({
           {storage?.ingest_budgets && (
             <div className="flex flex-wrap gap-4 text-xs text-ink-muted">
               <div>
-                Daily Vision usage today: <span className="font-mono font-semibold text-ink">{storage.ingest_budgets.dailyVisionUsed} / {storage.ingest_budgets.visionCallsPerDay}</span> calls
+                Daily Vision usage today:{' '}
+                <span className="font-mono font-semibold text-ink">
+                  {storage.ingest_budgets.dailyVisionUsed} / {storage.ingest_budgets.visionCallsPerDay}
+                </span>{' '}
+                calls
               </div>
               <div>
-                Daily AI-text usage today: <span className="font-mono font-semibold text-ink">{storage.ingest_budgets.dailyAiTextUsed ?? 0} / {storage.ingest_budgets.aiTextCallsPerDay ?? 150}</span> calls
+                Daily AI-text usage today:{' '}
+                <span className="font-mono font-semibold text-ink">
+                  {storage.ingest_budgets.dailyAiTextUsed ?? 0} / {storage.ingest_budgets.aiTextCallsPerDay ?? 150}
+                </span>{' '}
+                calls
               </div>
             </div>
           )}
@@ -267,7 +291,10 @@ export function AiSettingsPanel({
                 min={0}
                 max={3600}
                 value={budgetsForm.upfrontTimeBudgetSec}
-                onChange={e => { setBudgetsDirty(true); setBudgetsForm(f => ({ ...f, upfrontTimeBudgetSec: Number(e.target.value) })); }}
+                onChange={e => {
+                  setBudgetsDirty(true);
+                  setBudgetsForm(f => ({ ...f, upfrontTimeBudgetSec: Number(e.target.value) }));
+                }}
                 className={FIELD_INPUT_CLASS}
               />
             </Field>
@@ -277,7 +304,10 @@ export function AiSettingsPanel({
                 min={1}
                 max={200}
                 value={budgetsForm.maxFileMb}
-                onChange={e => { setBudgetsDirty(true); setBudgetsForm(f => ({ ...f, maxFileMb: Number(e.target.value) })); }}
+                onChange={e => {
+                  setBudgetsDirty(true);
+                  setBudgetsForm(f => ({ ...f, maxFileMb: Number(e.target.value) }));
+                }}
                 className={FIELD_INPUT_CLASS}
               />
             </Field>
@@ -287,7 +317,10 @@ export function AiSettingsPanel({
                 min={0}
                 max={500}
                 value={budgetsForm.visionCallsPerScan}
-                onChange={e => { setBudgetsDirty(true); setBudgetsForm(f => ({ ...f, visionCallsPerScan: Number(e.target.value) })); }}
+                onChange={e => {
+                  setBudgetsDirty(true);
+                  setBudgetsForm(f => ({ ...f, visionCallsPerScan: Number(e.target.value) }));
+                }}
                 className={FIELD_INPUT_CLASS}
               />
             </Field>
@@ -297,7 +330,10 @@ export function AiSettingsPanel({
                 min={0}
                 max={5000}
                 value={budgetsForm.visionCallsPerDay}
-                onChange={e => { setBudgetsDirty(true); setBudgetsForm(f => ({ ...f, visionCallsPerDay: Number(e.target.value) })); }}
+                onChange={e => {
+                  setBudgetsDirty(true);
+                  setBudgetsForm(f => ({ ...f, visionCallsPerDay: Number(e.target.value) }));
+                }}
                 className={FIELD_INPUT_CLASS}
               />
             </Field>
@@ -307,7 +343,10 @@ export function AiSettingsPanel({
                 min={0}
                 max={5000}
                 value={budgetsForm.aiTextCallsPerDay}
-                onChange={e => { setBudgetsDirty(true); setBudgetsForm(f => ({ ...f, aiTextCallsPerDay: Number(e.target.value) })); }}
+                onChange={e => {
+                  setBudgetsDirty(true);
+                  setBudgetsForm(f => ({ ...f, aiTextCallsPerDay: Number(e.target.value) }));
+                }}
                 className={FIELD_INPUT_CLASS}
               />
             </Field>

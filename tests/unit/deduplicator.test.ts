@@ -133,29 +133,32 @@ describe('A3 Title Distinguishability (docs/16 A3 Pairs)', () => {
     expect(titlesAreDistinguishable('Supply of Laptops', 'Supply of Printers')).toBe(true);
 
     // Pair 2: Graphic Design vs Web Design
-    expect(titlesAreDistinguishable(
-      'Hiring of Training Providers for Graphic Design',
-      'Hiring of Training Providers for Web Design'
-    )).toBe(true);
+    expect(
+      titlesAreDistinguishable(
+        'Hiring of Training Providers for Graphic Design',
+        'Hiring of Training Providers for Web Design'
+      )
+    ).toBe(true);
 
     // Pair 3: Lahore Office vs Multan Office
-    expect(titlesAreDistinguishable(
-      'Procurement of Furniture for Lahore Office',
-      'Procurement of Furniture for Multan Office'
-    )).toBe(true);
+    expect(
+      titlesAreDistinguishable(
+        'Procurement of Furniture for Lahore Office',
+        'Procurement of Furniture for Multan Office'
+      )
+    ).toBe(true);
   });
 
   it('allows identical or minor rephrasing without distinguishing tokens to merge across portals', () => {
-    expect(titlesAreDistinguishable(
-      'Procurement of IT Equipment and Servers for Data Center',
-      'Procurement of IT Equipment and Servers for Data Center'
-    )).toBe(false);
+    expect(
+      titlesAreDistinguishable(
+        'Procurement of IT Equipment and Servers for Data Center',
+        'Procurement of IT Equipment and Servers for Data Center'
+      )
+    ).toBe(false);
 
     // Minor stopword difference
-    expect(titlesAreDistinguishable(
-      'Supply and Installation of Solar Panels',
-      'Supply of Solar Panels'
-    )).toBe(false);
+    expect(titlesAreDistinguishable('Supply and Installation of Solar Panels', 'Supply of Solar Panels')).toBe(false);
   });
 });
 
@@ -166,10 +169,12 @@ describe('Cross-portal undated-vs-dated deduplication (Workstream E)', () => {
   });
 
   it('matches an undated agency notice against a dated statutory tender when Dice >= 0.90 and orgSim >= 0.50, or Dice >= 0.94 regardless of orgSim', () => {
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO tenders (id, canonical_id, portal_id, portal_name, reference_no, title, organization, direct_url, closing_date, ingestion_status)
       VALUES ('stat-1', 'stat-1', 'punjab_eproc', 'Punjab PPRA', NULL, 'Hiring of Industry Training Partners for Advance Technology Program (Round III)', 'Punjab Skills Development Fund', 'https://eproc.punjab.gov.pk/t/1', '2026-12-20T09:00:00.000Z', 'ready')
-    `).run();
+    `
+    ).run();
 
     // Case 1: Dice >= 0.90 & orgSim >= 0.50 (different punctuation/trailing whitespace)
     const matchWithOrg = findCanonicalMatch({
@@ -194,10 +199,12 @@ describe('Cross-portal undated-vs-dated deduplication (Workstream E)', () => {
   });
 
   it('matches an incoming dated statutory tender against a recent undated agency tender', () => {
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO tenders (id, canonical_id, portal_id, portal_name, reference_no, title, organization, direct_url, closing_date, ingestion_status, created_at)
       VALUES ('agency-1', 'agency-1', 'psdf', 'PSDF', NULL, 'Provision of HR Outsourcing Services for Regional Offices', 'Punjab Skills Development Fund (PSDF)', 'https://psdf.org.pk/hr.pdf', NULL, 'ready', datetime('now', '-2 days'))
-    `).run();
+    `
+    ).run();
 
     const match = findCanonicalMatch({
       title: 'Provision of HR Outsourcing Services for Regional Offices',
@@ -211,12 +218,14 @@ describe('Cross-portal undated-vs-dated deduplication (Workstream E)', () => {
   });
 
   it('rejects mixed-date pairs when Dice < 0.90, when titles are distinguishable, or from the same portal (DED-3)', () => {
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO tenders (id, canonical_id, portal_id, portal_name, reference_no, title, organization, direct_url, closing_date, ingestion_status)
       VALUES
         ('stat-lot1', 'stat-lot1', 'punjab_eproc', 'Punjab PPRA', NULL, 'Procurement of Lab Equipment for TEVTA Lahore Lot 1', 'TEVTA Punjab', 'https://eproc.punjab.gov.pk/t/lot1', '2026-12-25T09:00:00.000Z', 'ready'),
         ('stat-low', 'stat-low', 'epms_ppra', 'Federal PPRA', NULL, 'Consultancy Services for Curriculum Standardization and Assessment', 'NAVTTC', 'https://epms.ppra.gov.pk/t/low', '2026-12-25T09:00:00.000Z', 'ready')
-    `).run();
+    `
+    ).run();
 
     // Distinguishable (Lot 1 vs Lot 2, Lahore vs Multan) must stay separate despite high Dice
     const distLot = findCanonicalMatch({
@@ -260,7 +269,8 @@ describe('Cross-portal undated-vs-dated deduplication (Workstream E)', () => {
     );
     expect(refs).toContain('a01pseb202637');
 
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO tenders (
         id, canonical_id, portal_id, portal_name, reference_no, reference_norm,
         title, organization, direct_url, closing_date, description, cached_dossiers, ingestion_status
@@ -275,7 +285,8 @@ describe('Cross-portal undated-vs-dated deduplication (Workstream E)', () => {
         '[{"originalUrl":"https://epms.ppra.gov.pk/doc.pdf","sha256":"deadbeef1234567890"}]',
         'ready'
       )
-    `).run();
+    `
+    ).run();
 
     // Cross-portal match via agency reference discovered in extractedText
     const refMatch = findCanonicalMatch({
@@ -284,7 +295,8 @@ describe('Cross-portal undated-vs-dated deduplication (Workstream E)', () => {
       organization: 'Pakistan Software Export Board (TechDestination)',
       closingDate: '2026-12-21T10:00:00.000Z',
       portalId: 'pseb',
-      extractedText: 'Tender No. A(01)/PSEB/2026-37 — Outsourcing, Operation, Management, Maintenance and Commercialization of Daanish IT Park Islamabad'
+      extractedText:
+        'Tender No. A(01)/PSEB/2026-37 — Outsourcing, Operation, Management, Maintenance and Commercialization of Daanish IT Park Islamabad'
     });
     expect(refMatch.isDuplicate).toBe(true);
     expect(refMatch.matchedTenderId).toBe('ppra-pseb');
@@ -304,7 +316,8 @@ describe('Cross-portal undated-vs-dated deduplication (Workstream E)', () => {
     expect(hashMatch.tier).toBe('document_hash');
 
     // Distinguishable lots (Lot 1 vs Lot 2) must NOT merge even with identical document hash
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO tenders (
         id, canonical_id, portal_id, portal_name, reference_no, title, organization, direct_url, closing_date, cached_dossiers, ingestion_status
       )
@@ -313,7 +326,8 @@ describe('Cross-portal undated-vs-dated deduplication (Workstream E)', () => {
         'Supply of IT Equipment Lot 1', 'TEVTA Punjab', 'https://eproc.punjab.gov.pk/lot1',
         '2026-12-22T10:00:00.000Z', '[{"sha256":"sharedlotpdfhash"}]', 'ready'
       )
-    `).run();
+    `
+    ).run();
 
     const lot2 = findCanonicalMatch({
       title: 'Supply of IT Equipment Lot 2',
@@ -326,7 +340,8 @@ describe('Cross-portal undated-vs-dated deduplication (Workstream E)', () => {
   });
 
   it('reconciles post-document duplicates safely and preserves secondary sources without suppressing winner', () => {
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO tenders (
         id, canonical_id, portal_id, portal_name, reference_no, reference_norm,
         title, organization, direct_url, closing_date, description, pipeline_status, is_bookmarked, ingestion_status
@@ -340,23 +355,28 @@ describe('Cross-portal undated-vs-dated deduplication (Workstream E)', () => {
          'IT Park Islamabad Operationalization With International Partner FV',
          'Pakistan Software Export Board (TechDestination)', 'https://techdestination.com/t/1', '2026-12-21T10:00:00.000Z',
          'Tender No. A(01)/PSEB/2026-37', 'New Opportunity', 0, 'ready')
-    `).run();
+    `
+    ).run();
 
     const merged = reconcilePostDocumentDuplicate('pseb-dup');
     expect(merged).toEqual({ winnerId: 'ppra-win', duplicateId: 'pseb-dup', tier: 'reference' });
     expect(getTenderById('pseb-dup')).toBeNull();
 
     const winner = getTenderById('ppra-win')!;
-    expect(winner.secondary_sources.some(s => s.portalName === 'Pakistan Software Export Board (TechDestination)')).toBe(true);
+    expect(
+      winner.secondary_sources.some(s => s.portalName === 'Pakistan Software Export Board (TechDestination)')
+    ).toBe(true);
 
     // Winner's canonical_id must NOT be in deleted_tenders; only the duplicate's own ID is suppressed
     const supWinner = db.prepare('SELECT id FROM deleted_tenders WHERE canonical_id = ?').get('ppra-win');
-    const supDup = db.prepare('SELECT id, canonical_id FROM deleted_tenders WHERE id = ?').get('pseb-dup') as { id: string; canonical_id: string } | undefined;
+    const supDup = db.prepare('SELECT id, canonical_id FROM deleted_tenders WHERE id = ?').get('pseb-dup') as
+      { id: string; canonical_id: string } | undefined;
     expect(supWinner).toBeUndefined();
     expect(supDup).toEqual({ id: 'pseb-dup', canonical_id: 'pseb-dup' });
 
     // Refuses to auto-merge when both tenders are already triaged/bookmarked
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO tenders (
         id, canonical_id, portal_id, portal_name, reference_no, reference_norm,
         title, organization, direct_url, closing_date, pipeline_status, is_bookmarked, ingestion_status
@@ -366,7 +386,8 @@ describe('Cross-portal undated-vs-dated deduplication (Workstream E)', () => {
          'Consulting Services Alpha', 'PSEB', 'https://epms.ppra.gov.pk/t/999', '2026-12-25T10:00:00.000Z', 'Reviewing', 0, 'ready'),
         ('triaged-2', 'triaged-2', 'pseb', 'PSEB', 'REF-2026-999', 'ref2026999',
          'Consulting Services Alpha', 'PSEB', 'https://pseb.org.pk/t/999', '2026-12-25T10:00:00.000Z', 'Preparing bid', 0, 'ready')
-    `).run();
+    `
+    ).run();
     expect(reconcilePostDocumentDuplicate('triaged-2')).toBeNull();
     expect(getTenderById('triaged-1')).toBeDefined();
     expect(getTenderById('triaged-2')).toBeDefined();

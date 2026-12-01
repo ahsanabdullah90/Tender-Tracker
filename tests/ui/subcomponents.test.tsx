@@ -175,11 +175,7 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
   it('preserves dirty webhook edits in AlertsExportPanel when storage prop reloads', async () => {
     const user = userEvent.setup();
     const { rerender } = render(
-      <AlertsExportPanel
-        storage={makeStorage()}
-        onMessage={vi.fn()}
-        onReload={vi.fn().mockResolvedValue(undefined)}
-      />
+      <AlertsExportPanel storage={makeStorage()} onMessage={vi.fn()} onReload={vi.fn().mockResolvedValue(undefined)} />
     );
 
     const webhookInput = screen.getByDisplayValue('https://hooks.slack.com/services/INITIAL');

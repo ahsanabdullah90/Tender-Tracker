@@ -86,10 +86,7 @@ export async function callTextAiCompletion(
   }
 
   const protocol = detectTextAiProtocol(baseUrl, model);
-  const endpoint =
-    protocol === 'anthropic'
-      ? buildAnthropicMessagesEndpoint(baseUrl)
-      : `${baseUrl}/chat/completions`;
+  const endpoint = protocol === 'anthropic' ? buildAnthropicMessagesEndpoint(baseUrl) : `${baseUrl}/chat/completions`;
 
   let headers: Record<string, string>;
   let body: Record<string, unknown>;
@@ -100,9 +97,7 @@ export async function callTextAiCompletion(
       'x-api-key': apiKey,
       'anthropic-version': ANTHROPIC_API_VERSION
     };
-    const userContent = params.jsonMode
-      ? `${params.userPrompt}\n\nRespond ONLY with valid JSON.`
-      : params.userPrompt;
+    const userContent = params.jsonMode ? `${params.userPrompt}\n\nRespond ONLY with valid JSON.` : params.userPrompt;
     body = {
       model,
       max_tokens: typeof params.maxTokens === 'number' && params.maxTokens > 0 ? params.maxTokens : 4096,

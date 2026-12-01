@@ -131,7 +131,10 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
     return;
   }
 
-  if (errRecord && (errRecord.status === 413 || errRecord.statusCode === 413 || errRecord.type === 'entity.too.large')) {
+  if (
+    errRecord &&
+    (errRecord.status === 413 || errRecord.statusCode === 413 || errRecord.type === 'entity.too.large')
+  ) {
     sendError(res, 413, 'Request payload exceeds limit', 'BAD_REQUEST');
     return;
   }

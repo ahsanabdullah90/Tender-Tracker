@@ -26,10 +26,7 @@ export const defaultImportPlaywright = async (): Promise<any> => {
 
 export const defaultHasDisplay = (): boolean => {
   return Boolean(
-    process.env.DISPLAY ||
-    process.env.WAYLAND_DISPLAY ||
-    process.platform === 'win32' ||
-    process.platform === 'darwin'
+    process.env.DISPLAY || process.env.WAYLAND_DISPLAY || process.platform === 'win32' || process.platform === 'darwin'
   );
 };
 
@@ -109,10 +106,7 @@ export class PlaywrightManager {
    * Launches the local Playwright browser window on the operator's desktop (headless: false)
    * for CAPTCHA / Cloudflare Turnstile / 2FA resolution.
    */
-  async launchLocalBrowserHITL(
-    portalId: string,
-    portOverrides?: Partial<PlaywrightPorts>
-  ): Promise<HitlLaunchResult> {
+  async launchLocalBrowserHITL(portalId: string, portOverrides?: Partial<PlaywrightPorts>): Promise<HitlLaunchResult> {
     const inFlight = this.launchingHitl.get(portalId);
     if (inFlight) {
       return inFlight;
@@ -137,7 +131,8 @@ export class PlaywrightManager {
     const defPortal = PORTAL_DEFINITIONS.find(p => p.id === portalId);
 
     const portalName = dbPortal?.portal_name || defPortal?.name || portalId;
-    const rawTargetUrl = dbPortal?.login_url || defPortal?.loginUrl || dbPortal?.tenders_url || defPortal?.tendersUrl || '#';
+    const rawTargetUrl =
+      dbPortal?.login_url || defPortal?.loginUrl || dbPortal?.tenders_url || defPortal?.tendersUrl || '#';
     const targetUrl = /^https?:\/\//i.test(rawTargetUrl) ? rawTargetUrl : '#';
 
     const sessionPath = resolveSafeSubdir(SESSIONS_DIR, portalId);
@@ -163,7 +158,9 @@ export class PlaywrightManager {
         if (this.activeHitlContexts.has(portalId)) {
           try {
             await this.activeHitlContexts.get(portalId).close();
-          } catch { /* stale context may already be closed */ }
+          } catch {
+            /* stale context may already be closed */
+          }
           this.activeHitlContexts.delete(portalId);
         }
 
@@ -207,7 +204,9 @@ export class PlaywrightManager {
         }
         try {
           await openedBrowser.close?.();
-        } catch { /* browser may already be closed */ }
+        } catch {
+          /* browser may already be closed */
+        }
       }
       console.warn(`Local browser launch for ${portalId} encountered:`, err.message);
       return {
@@ -232,7 +231,9 @@ export class PlaywrightManager {
       this.activeHitlContexts.delete(portalId);
       try {
         Promise.resolve(ctx?.close?.()).catch(() => {});
-      } catch { /* context may already be closed */ }
+      } catch {
+        /* context may already be closed */
+      }
     }
 
     updatePortalHealth(portalId, {
@@ -249,7 +250,9 @@ export class PlaywrightManager {
       entries.map(async ([, ctx]) => {
         try {
           await ctx?.close?.();
-        } catch { /* context may already be closed */ }
+        } catch {
+          /* context may already be closed */
+        }
       })
     );
   }

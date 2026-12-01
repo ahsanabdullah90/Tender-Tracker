@@ -6,12 +6,7 @@ import { parseDateString } from '../../domain/dateParser.js';
 import { isAdbDetailDiscoveryUrl } from '../../domain/detailDiscovery.js';
 import type { PortalDefinition } from '../../domain/portalList.js';
 import { isValidReferenceNo } from '../../domain/referenceNo.js';
-import {
-  RawScrapedItem,
-  ScrapeResult,
-  isNonBidEvaluationOrPlanTitle,
-  sanitizeScrapedItems
-} from '../parserHelpers.js';
+import { RawScrapedItem, ScrapeResult, isNonBidEvaluationOrPlanTitle, sanitizeScrapedItems } from '../parserHelpers.js';
 import { isAuctionOrDisposalTender } from '../scraperUtils.js';
 import type { AdapterDetailContext, DetailEnrichmentResult, PortalAdapter } from './types.js';
 
@@ -85,12 +80,20 @@ export function isAdbFirmNotice(notice: AdbNoticeSignal): boolean {
   }
 
   const noticeType = cleanText(notice.noticeType);
-  if (/\b(?:contracts?\s+awarded|contract\s+award|general\s+procurement\s+notice|gpn|advance\s+action\s+awarded)\b/i.test(noticeType)) {
+  if (
+    /\b(?:contracts?\s+awarded|contract\s+award|general\s+procurement\s+notice|gpn|advance\s+action\s+awarded)\b/i.test(
+      noticeType
+    )
+  ) {
     return false;
   }
 
   const scopeText = `${title} ${noticeType} ${cleanText(notice.selectionScope)}`;
-  if (/\bindividual\s+consultant(?:s|ing)?\b|\bcsrn\s*[-–]?\s*individual\b|\bnational\s+individual\b|\binternational\s+individual\b/i.test(scopeText)) {
+  if (
+    /\bindividual\s+consultant(?:s|ing)?\b|\bcsrn\s*[-–]?\s*individual\b|\bnational\s+individual\b|\binternational\s+individual\b/i.test(
+      scopeText
+    )
+  ) {
     return false;
   }
 
@@ -108,9 +111,7 @@ export function parseAdbListingHtml(html: string, portal: PortalDefinition): Scr
   const rows = $('table tbody tr, .views-row, .item-list li.views-row, article.tender-item').toArray();
   for (const el of rows) {
     const $row = $(el);
-    const linkEl = $row
-      .find('a[href*="/projects/tenders/"], a[href*="adb.org/projects/tenders/"]')
-      .first();
+    const linkEl = $row.find('a[href*="/projects/tenders/"], a[href*="adb.org/projects/tenders/"]').first();
     const fallbackLink = linkEl.length > 0 ? linkEl : $row.find('a[href]').first();
     const rawHref = fallbackLink.attr('href');
     const directUrl = resolveAdbUrl(rawHref);
@@ -121,19 +122,33 @@ export function parseAdbListingHtml(html: string, portal: PortalDefinition): Scr
     if (!title || title.length < 6) continue;
 
     const rowText = cleanText($row.text());
-    const cells = $row.find('td').toArray().map(td => cleanText($(td).text()));
+    const cells = $row
+      .find('td')
+      .toArray()
+      .map(td => cleanText($(td).text()));
 
-    const country = cleanText(
-      $row.find('.views-field-field-country, .field--name-field-country, [data-label="Country"]').text()
-    ) || (cells.find(c => /\bpakistan\b/i.test(c)) ?? '');
+    const country =
+      cleanText($row.find('.views-field-field-country, .field--name-field-country, [data-label="Country"]').text()) ||
+      (cells.find(c => /\bpakistan\b/i.test(c)) ?? '');
 
-    const noticeType = cleanText(
-      $row.find('.views-field-field-tender-type, .views-field-field-notice-type, .field--name-field-tender-type, [data-label*="Type"]').text()
-    ) || (cells.find(c => /\b(?:invitation for bids|ifb|prequalification|rfp|consulting services|csrn|contract award|general procurement notice|advance notice)\b/i.test(c)) ?? '');
+    const noticeType =
+      cleanText(
+        $row
+          .find(
+            '.views-field-field-tender-type, .views-field-field-notice-type, .field--name-field-tender-type, [data-label*="Type"]'
+          )
+          .text()
+      ) ||
+      (cells.find(c =>
+        /\b(?:invitation for bids|ifb|prequalification|rfp|consulting services|csrn|contract award|general procurement notice|advance notice)\b/i.test(
+          c
+        )
+      ) ??
+        '');
 
-    const status = cleanText(
-      $row.find('.views-field-field-tender-status, .views-field-status, [data-label*="Status"]').text()
-    ) || (cells.find(c => /\b(?:active|open|closed|cancelled|canceled|awarded)\b/i.test(c)) ?? '');
+    const status =
+      cleanText($row.find('.views-field-field-tender-status, .views-field-status, [data-label*="Status"]').text()) ||
+      (cells.find(c => /\b(?:active|open|closed|cancelled|canceled|awarded)\b/i.test(c)) ?? '');
 
     if (!isAdbFirmNotice({ title, country, noticeType, status, selectionScope: rowText })) {
       continue;
@@ -142,16 +157,23 @@ export function parseAdbListingHtml(html: string, portal: PortalDefinition): Scr
     let referenceNo: string | undefined;
     const rawRefCandidate =
       cleanText(
-        $row.find('.views-field-field-loan-number, .views-field-field-reference-no, .views-field-field-project-number').text()
+        $row
+          .find('.views-field-field-loan-number, .views-field-field-reference-no, .views-field-field-project-number')
+          .text()
       ).replace(/^(?:Loan|Grant|TA|Package|Project|Ref)\s*(?:No\.?|#|:)?\s*/i, '') ||
-      (rowText.match(/\b(?:Loan|Grant|TA|Package|Project|Ref)\s*(?:No\.?|#|:)?\s*([A-Z0-9][A-Z0-9\-/]{3,28})\b/i)?.[1] ?? '');
+      (rowText.match(
+        /\b(?:Loan|Grant|TA|Package|Project|Ref)\s*(?:No\.?|#|:)?\s*([A-Z0-9][A-Z0-9\-/]{3,28})\b/i
+      )?.[1] ??
+        '');
     if (rawRefCandidate && isValidReferenceNo(rawRefCandidate)) {
       referenceNo = rawRefCandidate;
     }
 
     let closingDate: string | null = null;
     const deadlineText = cleanText(
-      $row.find('.views-field-field-deadline, .views-field-field-closing-date, .field--name-field-closing-date, time').text()
+      $row
+        .find('.views-field-field-deadline, .views-field-field-closing-date, .field--name-field-closing-date, time')
+        .text()
     );
     const dateCandidates = [
       deadlineText,
@@ -169,7 +191,12 @@ export function parseAdbListingHtml(html: string, portal: PortalDefinition): Scr
     const attachmentUrls: string[] = [];
     $row.find('a[href]').each((_idx, a) => {
       const resolved = resolveAdbUrl($(a).attr('href'));
-      if (resolved && resolved !== directUrl && isDownloadableCandidateUrl(resolved) && !attachmentUrls.includes(resolved)) {
+      if (
+        resolved &&
+        resolved !== directUrl &&
+        isDownloadableCandidateUrl(resolved) &&
+        !attachmentUrls.includes(resolved)
+      ) {
         attachmentUrls.push(resolved);
       }
     });

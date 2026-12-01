@@ -1,5 +1,15 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { getHumanJitterDelay, sleep, sslTolerantAgent, legacySslTolerantAgent, sslTolerantDispatcher, createSslTolerantDispatcher, LEGACY_TLS_CIPHERS, isTlsFallbackError, HUMAN_CHROME_HEADERS } from '../../src/server/scrapers/baseScraper.js';
+import {
+  getHumanJitterDelay,
+  sleep,
+  sslTolerantAgent,
+  legacySslTolerantAgent,
+  sslTolerantDispatcher,
+  createSslTolerantDispatcher,
+  LEGACY_TLS_CIPHERS,
+  isTlsFallbackError,
+  HUMAN_CHROME_HEADERS
+} from '../../src/server/scrapers/baseScraper.js';
 
 describe('baseScraper utility module', () => {
   afterEach(() => {
@@ -77,7 +87,9 @@ describe('baseScraper utility module', () => {
 
   describe('isTlsFallbackError', () => {
     it('detects wrong version number and TLS handshake errors', () => {
-      expect(isTlsFallbackError({ code: 'ERR_SSL_WRONG_VERSION_NUMBER', message: 'ssl3_get_record:wrong version number' })).toBe(true);
+      expect(
+        isTlsFallbackError({ code: 'ERR_SSL_WRONG_VERSION_NUMBER', message: 'ssl3_get_record:wrong version number' })
+      ).toBe(true);
       expect(isTlsFallbackError(new Error('EPROTO handshake failure'))).toBe(true);
       expect(isTlsFallbackError(new Error('socket hang up'))).toBe(true);
       expect(isTlsFallbackError(new Error('HTTP 404 Not Found'))).toBe(false);

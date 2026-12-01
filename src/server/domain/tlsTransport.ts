@@ -100,26 +100,21 @@ export function isLegacyTlsHost(hostname: string): boolean {
  * Merges an existing Cookie header string with incoming Set-Cookie headers,
  * returning an updated Cookie header string (or undefined when empty).
  */
-export function mergeCookieHeaders(
-  existing?: string,
-  setCookieHeaders?: string | string[]
-): string | undefined {
+export function mergeCookieHeaders(existing?: string, setCookieHeaders?: string | string[]): string | undefined {
   const map = new Map<string, string>();
   for (const part of (existing || '').split(';')) {
     const trimmed = part.trim();
     const eq = trimmed.indexOf('=');
     if (eq > 0) map.set(trimmed.slice(0, eq).trim(), trimmed.slice(eq + 1).trim());
   }
-  const incoming = Array.isArray(setCookieHeaders)
-    ? setCookieHeaders
-    : setCookieHeaders
-      ? [setCookieHeaders]
-      : [];
+  const incoming = Array.isArray(setCookieHeaders) ? setCookieHeaders : setCookieHeaders ? [setCookieHeaders] : [];
   for (const raw of incoming) {
     const pair = raw.split(';')[0]?.trim() || '';
     const eq = pair.indexOf('=');
     if (eq > 0) map.set(pair.slice(0, eq).trim(), pair.slice(eq + 1).trim());
   }
   if (map.size === 0) return undefined;
-  return Array.from(map.entries()).map(([k, v]) => `${k}=${v}`).join('; ');
+  return Array.from(map.entries())
+    .map(([k, v]) => `${k}=${v}`)
+    .join('; ');
 }

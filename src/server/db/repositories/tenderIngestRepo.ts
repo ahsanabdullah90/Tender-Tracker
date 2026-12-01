@@ -23,7 +23,13 @@ export interface TenderProvenanceUpdate {
 
 /** Updates only the provenance/review columns given (Phase 3/4). */
 export function setTenderProvenance(id: string, fields: TenderProvenanceUpdate): boolean {
-  const allowed = ['deadline_source', 'deadline_confidence', 'doc_fetch_status', 'needs_review', 'review_reason'] as const;
+  const allowed = [
+    'deadline_source',
+    'deadline_confidence',
+    'doc_fetch_status',
+    'needs_review',
+    'review_reason'
+  ] as const;
   const keys = allowed.filter(k => fields[k] !== undefined);
   if (keys.length === 0) return false;
   const sql = `UPDATE tenders SET ${keys.map(k => `${k} = ?`).join(', ')} WHERE id = ?`;
@@ -32,24 +38,35 @@ export function setTenderProvenance(id: string, fields: TenderProvenanceUpdate):
 
 /** Operator confirmed a flagged tender (e.g. a deadline moved earlier): clears the review flag. */
 export function clearTenderReviewFlag(id: string): boolean {
-  return db.prepare(`
+  return (
+    db
+      .prepare(
+        `
     UPDATE tenders SET needs_review = 0, review_reason = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?
-  `).run(id).changes > 0;
+  `
+      )
+      .run(id).changes > 0
+  );
 }
 
 /** Replaces a tender's matched tracks and keywords (document-scope re-scoring, Phase 2.5). */
 export function updateTenderTracks(id: string, tracks: string[], keywords: string[]): boolean {
-  return db.prepare('UPDATE tenders SET domain_tracks = ?, matched_keywords = ? WHERE id = ?')
-    .run(JSON.stringify(tracks), JSON.stringify(Array.from(new Set(keywords))), id).changes > 0;
+  return (
+    db
+      .prepare('UPDATE tenders SET domain_tracks = ?, matched_keywords = ? WHERE id = ?')
+      .run(JSON.stringify(tracks), JSON.stringify(Array.from(new Set(keywords))), id).changes > 0
+  );
 }
 
 /** Logs a deadline extension as an unacknowledged corrigendum and marks the tender amended. */
 export function recordDeadlineExtension(tenderId: string, previousFormatted: string, newFormatted: string): void {
   const tx = db.transaction(() => {
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO corrigendum_logs (id, tender_id, change_type, previous_value, new_value, is_acknowledged)
       VALUES (?, ?, 'deadline_extension', ?, ?, 0)
-    `).run(generateRecordId('corr'), tenderId, previousFormatted, newFormatted);
+    `
+    ).run(generateRecordId('corr'), tenderId, previousFormatted, newFormatted);
     db.prepare('UPDATE tenders SET has_corrigendum = 1, viewed = 0 WHERE id = ?').run(tenderId);
     markProposalDraftsStale(tenderId, `Deadline extended: ${previousFormatted} → ${newFormatted}`);
   });
@@ -59,10 +76,12 @@ export function recordDeadlineExtension(tenderId: string, previousFormatted: str
 /** Logs a scope revision corrigendum and marks the tender amended and unviewed. */
 export function recordScopeCorrigendum(tenderId: string, description: string): void {
   const tx = db.transaction(() => {
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO corrigendum_logs (id, tender_id, change_type, previous_value, new_value, is_acknowledged)
       VALUES (?, ?, 'scope_revision', NULL, ?, 0)
-    `).run(generateRecordId('corr'), tenderId, description);
+    `
+    ).run(generateRecordId('corr'), tenderId, description);
     db.prepare('UPDATE tenders SET has_corrigendum = 1, viewed = 0 WHERE id = ?').run(tenderId);
     markProposalDraftsStale(tenderId, `Scope corrigendum: ${description.slice(0, 120)}`);
   });
@@ -72,12 +91,23 @@ export function recordScopeCorrigendum(tenderId: string, description: string): v
 /**
  * Lookup map of known tender links/titles for a portal (used by pagination early-stop in crawlerEngine).
  */
-export function getKnownTenderMapForPortal(portalId: string): Map<string, { closing_date: string | null; has_corrigendum: number }> {
-  const rows = db.prepare(`
+export function getKnownTenderMapForPortal(
+  portalId: string
+): Map<string, { closing_date: string | null; has_corrigendum: number }> {
+  const rows = db
+    .prepare(
+      `
     SELECT direct_url, title, closing_date, has_corrigendum
     FROM tenders
     WHERE portal_id = ?
-  `).all(portalId) as { direct_url: string | null; title: string; closing_date: string | null; has_corrigendum: number }[];
+  `
+    )
+    .all(portalId) as {
+    direct_url: string | null;
+    title: string;
+    closing_date: string | null;
+    has_corrigendum: number;
+  }[];
 
   const map = new Map<string, { closing_date: string | null; has_corrigendum: number }>();
   for (const r of rows) {
@@ -91,7 +121,8 @@ export function getKnownTenderMapForPortal(portalId: string): Map<string, { clos
 
 /** Recomputes `reference_norm` from `reference_no` (one normalisation for every write path). */
 export function syncReferenceNorm(id: string): void {
-  const row = db.prepare('SELECT reference_no FROM tenders WHERE id = ?').get(id) as { reference_no: string | null } | undefined;
+  const row = db.prepare('SELECT reference_no FROM tenders WHERE id = ?').get(id) as
+    { reference_no: string | null } | undefined;
   if (!row) return;
   db.prepare('UPDATE tenders SET reference_norm = ? WHERE id = ?').run(normalizeReferenceNo(row.reference_no), id);
 }
@@ -102,7 +133,10 @@ export function syncReferenceNorm(id: string): void {
  * cleared.
  */
 export function backfillReferenceNorms(database: Database.Database = db): { normalized: number; cleared: number } {
-  const rows = database.prepare('SELECT id, reference_no FROM tenders WHERE reference_no IS NOT NULL').all() as { id: string; reference_no: string }[];
+  const rows = database.prepare('SELECT id, reference_no FROM tenders WHERE reference_no IS NOT NULL').all() as {
+    id: string;
+    reference_no: string;
+  }[];
   let normalized = 0;
   let cleared = 0;
   const setNorm = database.prepare('UPDATE tenders SET reference_norm = ? WHERE id = ?');
@@ -110,7 +144,13 @@ export function backfillReferenceNorms(database: Database.Database = db): { norm
   database.transaction(() => {
     for (const r of rows) {
       const norm = normalizeReferenceNo(r.reference_no);
-      if (norm) { setNorm.run(norm, r.id); normalized++; } else { clear.run(r.id); cleared++; }
+      if (norm) {
+        setNorm.run(norm, r.id);
+        normalized++;
+      } else {
+        clear.run(r.id);
+        cleared++;
+      }
     }
   })();
   return { normalized, cleared };
@@ -137,7 +177,9 @@ export interface DedupCandidateRow {
  * staging rows are, so a tender being verified is not inserted twice.
  */
 export function findTendersByReferenceNorm(referenceNorm: string): DedupCandidateRow[] {
-  return db.prepare(`
+  return db
+    .prepare(
+      `
     SELECT id, canonical_id, reference_no, title, organization, closing_date, embedding, portal_id,
            description, cached_dossiers, pipeline_status, is_bookmarked
     FROM tenders
@@ -146,7 +188,9 @@ export function findTendersByReferenceNorm(referenceNorm: string): DedupCandidat
         OR (reference_norm IS NULL AND reference_no IS NOT NULL
             AND LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(reference_no, '-', ''), '/', ''), ' ', ''), '_', ''), '.', ''), char(9), ''), '(', ''), ')', ''), '&', ''), ',', '')) = ?))
       AND COALESCE(ingestion_status, 'ready') != 'awaiting_scope'
-  `).all(referenceNorm, referenceNorm) as DedupCandidateRow[];
+  `
+    )
+    .all(referenceNorm, referenceNorm) as DedupCandidateRow[];
 }
 
 /**
@@ -167,7 +211,9 @@ export function findDedupCandidates(
     : "AND COALESCE(ingestion_status, 'ready') != 'awaiting_scope'";
 
   if (closingDate) {
-    return db.prepare(`
+    return db
+      .prepare(
+        `
       SELECT id, canonical_id, reference_no, title, organization, closing_date, embedding, portal_id,
              description, cached_dossiers, pipeline_status, is_bookmarked
       FROM tenders
@@ -177,9 +223,13 @@ export function findDedupCandidates(
       )
       ${scopeClause}
       ${portalClause}
-    `).all(closingDate, ...portalParams) as DedupCandidateRow[];
+    `
+      )
+      .all(closingDate, ...portalParams) as DedupCandidateRow[];
   }
-  return db.prepare(`
+  return db
+    .prepare(
+      `
     SELECT id, canonical_id, reference_no, title, organization, closing_date, embedding, portal_id,
            description, cached_dossiers, pipeline_status, is_bookmarked
     FROM tenders
@@ -189,7 +239,9 @@ export function findDedupCandidates(
     )
     ${scopeClause}
     ${portalClause}
-  `).all(...portalParams) as DedupCandidateRow[];
+  `
+    )
+    .all(...portalParams) as DedupCandidateRow[];
 }
 
 export interface SecondarySourceInput {
@@ -206,19 +258,28 @@ export interface SecondarySourceInput {
  * same secondary portal are both kept.
  */
 export function appendSecondarySource(id: string, source: SecondarySourceInput): boolean {
-  const row = db.prepare('SELECT secondary_sources, portal_name FROM tenders WHERE id = ?').get(id) as { secondary_sources?: string; portal_name?: string } | undefined;
+  const row = db.prepare('SELECT secondary_sources, portal_name FROM tenders WHERE id = ?').get(id) as
+    { secondary_sources?: string; portal_name?: string } | undefined;
   if (!row) return false;
   if (source.portalName === row.portal_name) return false;
   const sources = safeJsonParse<SecondarySourceInput[]>(row.secondary_sources, []);
   if (sources.some(s => s.directUrl === source.directUrl)) return false;
-  sources.push(source.closingDate ? source : { portalName: source.portalName, directUrl: source.directUrl, discoveredAt: source.discoveredAt });
+  sources.push(
+    source.closingDate
+      ? source
+      : { portalName: source.portalName, directUrl: source.directUrl, discoveredAt: source.discoveredAt }
+  );
   db.prepare('UPDATE tenders SET secondary_sources = ? WHERE id = ?').run(JSON.stringify(sources), id);
   return true;
 }
 
 /** One-time cleanup: removes "Also listed on" entries that name the tender's own portal (B1). */
 export function removeSelfSecondarySources(database: Database.Database = db): number {
-  const rows = database.prepare(`SELECT id, portal_name, secondary_sources FROM tenders WHERE secondary_sources IS NOT NULL AND secondary_sources != '[]'`).all() as { id: string; portal_name: string; secondary_sources: string }[];
+  const rows = database
+    .prepare(
+      `SELECT id, portal_name, secondary_sources FROM tenders WHERE secondary_sources IS NOT NULL AND secondary_sources != '[]'`
+    )
+    .all() as { id: string; portal_name: string; secondary_sources: string }[];
   let changed = 0;
   const update = database.prepare('UPDATE tenders SET secondary_sources = ? WHERE id = ?');
   database.transaction(() => {
@@ -237,7 +298,8 @@ export function removeSelfSecondarySources(database: Database.Database = db): nu
 /** Adds document links seen on a re-scan to the stored list (union, order kept). */
 export function mergeTenderAttachmentUrls(id: string, attachmentUrls: string[]): boolean {
   if (!attachmentUrls || attachmentUrls.length === 0) return false;
-  const row = db.prepare('SELECT attachment_urls FROM tenders WHERE id = ?').get(id) as { attachment_urls?: string } | undefined;
+  const row = db.prepare('SELECT attachment_urls FROM tenders WHERE id = ?').get(id) as
+    { attachment_urls?: string } | undefined;
   if (!row) return false;
   const existing = safeJsonParse<string[]>(row.attachment_urls, []);
   const merged = [...existing];
@@ -255,103 +317,115 @@ export function mergeTenderAttachmentUrls(id: string, attachmentUrls: string[]):
 export function mergeDuplicateTenders(winnerId: string, duplicateId: string): boolean {
   if (!winnerId || !duplicateId || winnerId === duplicateId) return false;
 
-  const tx = db.transaction((): { dupDir: string | null; migratedFiles: Array<{ from: string; to: string }> } | null => {
-    const winner = db.prepare('SELECT * FROM tenders WHERE id = ?').get(winnerId) as Record<string, any> | undefined;
-    const dup = db.prepare('SELECT * FROM tenders WHERE id = ?').get(duplicateId) as Record<string, any> | undefined;
-    if (!winner || !dup) return null;
+  const tx = db.transaction(
+    (): { dupDir: string | null; migratedFiles: Array<{ from: string; to: string }> } | null => {
+      const winner = db.prepare('SELECT * FROM tenders WHERE id = ?').get(winnerId) as Record<string, any> | undefined;
+      const dup = db.prepare('SELECT * FROM tenders WHERE id = ?').get(duplicateId) as Record<string, any> | undefined;
+      if (!winner || !dup) return null;
 
-    // 1. Secondary sources ("Also listed on")
-    const sources = safeJsonParse<SecondarySourceInput[]>(winner.secondary_sources, []);
-    const seenUrls = new Set(sources.map(s => s.directUrl));
-    const addSource = (s: SecondarySourceInput) => {
-      if (!s.directUrl || s.portalName === winner.portal_name || seenUrls.has(s.directUrl)) return;
-      seenUrls.add(s.directUrl);
-      sources.push(s.closingDate ? s : { portalName: s.portalName, directUrl: s.directUrl, discoveredAt: s.discoveredAt });
-    };
-    addSource({
-      portalName: dup.portal_name,
-      directUrl: dup.direct_url,
-      discoveredAt: dup.created_at || new Date().toISOString(),
-      closingDate: dup.closing_date || null
-    });
-    for (const s of safeJsonParse<SecondarySourceInput[]>(dup.secondary_sources, [])) {
-      addSource(s);
-    }
+      // 1. Secondary sources ("Also listed on")
+      const sources = safeJsonParse<SecondarySourceInput[]>(winner.secondary_sources, []);
+      const seenUrls = new Set(sources.map(s => s.directUrl));
+      const addSource = (s: SecondarySourceInput) => {
+        if (!s.directUrl || s.portalName === winner.portal_name || seenUrls.has(s.directUrl)) return;
+        seenUrls.add(s.directUrl);
+        sources.push(
+          s.closingDate ? s : { portalName: s.portalName, directUrl: s.directUrl, discoveredAt: s.discoveredAt }
+        );
+      };
+      addSource({
+        portalName: dup.portal_name,
+        directUrl: dup.direct_url,
+        discoveredAt: dup.created_at || new Date().toISOString(),
+        closingDate: dup.closing_date || null
+      });
+      for (const s of safeJsonParse<SecondarySourceInput[]>(dup.secondary_sources, [])) {
+        addSource(s);
+      }
 
-    // 2. Attachments & cached dossiers
-    const attachments = [...safeJsonParse<string[]>(winner.attachment_urls, [])];
-    for (const u of safeJsonParse<string[]>(dup.attachment_urls, [])) {
-      if (u && !attachments.includes(u)) attachments.push(u);
-    }
+      // 2. Attachments & cached dossiers
+      const attachments = [...safeJsonParse<string[]>(winner.attachment_urls, [])];
+      for (const u of safeJsonParse<string[]>(dup.attachment_urls, [])) {
+        if (u && !attachments.includes(u)) attachments.push(u);
+      }
 
-    const dossiers = [...safeJsonParse<any[]>(winner.cached_dossiers, [])];
-    const seenDossierKeys = new Set(
-      dossiers.map(d => (d.sha256 ? `sha:${d.sha256}` : d.localPath ? `path:${d.localPath}` : `url:${d.originalUrl || ''}`))
-    );
-    const winnerDir = resolveSafeSubdir(DOSSIERS_DIR, winnerId);
-    const dupDir = resolveSafeSubdir(DOSSIERS_DIR, duplicateId);
-    const migratedFiles: Array<{ from: string; to: string }> = [];
+      const dossiers = [...safeJsonParse<any[]>(winner.cached_dossiers, [])];
+      const seenDossierKeys = new Set(
+        dossiers.map(d =>
+          d.sha256 ? `sha:${d.sha256}` : d.localPath ? `path:${d.localPath}` : `url:${d.originalUrl || ''}`
+        )
+      );
+      const winnerDir = resolveSafeSubdir(DOSSIERS_DIR, winnerId);
+      const dupDir = resolveSafeSubdir(DOSSIERS_DIR, duplicateId);
+      const migratedFiles: Array<{ from: string; to: string }> = [];
 
-    for (const rawD of safeJsonParse<any[]>(dup.cached_dossiers, [])) {
-      const d = rawD && typeof rawD === 'object' ? { ...rawD } : rawD;
-      const key = d?.sha256 ? `sha:${d.sha256}` : d?.localPath ? `path:${d.localPath}` : `url:${d?.originalUrl || ''}`;
-      if (!seenDossierKeys.has(key)) {
-        seenDossierKeys.add(key);
-        if (d && typeof d.localPath === 'string' && winnerDir && dupDir) {
-          const origFile = path.basename(d.localPath.replace(/\\/g, '/'));
-          if (origFile && origFile !== '.' && origFile !== '..') {
-            const srcPath = path.resolve(dupDir, origFile);
-            if (srcPath.startsWith(dupDir + path.sep) && fs.existsSync(srcPath)) {
-              fs.mkdirSync(winnerDir, { recursive: true });
-              let destName = origFile;
-              let destPath = path.resolve(winnerDir, destName);
-              if (fs.existsSync(destPath)) {
-                const ext = path.extname(origFile);
-                const stem = ext ? origFile.slice(0, -ext.length) : origFile;
-                destName = `${stem}-merged-${Date.now()}${ext}`;
-                destPath = path.resolve(winnerDir, destName);
-              }
-              if (destPath.startsWith(winnerDir + path.sep)) {
-                try {
-                  fs.copyFileSync(srcPath, destPath);
-                  migratedFiles.push({ from: srcPath, to: destPath });
-                  d.localPath = `/api/dossiers/${winnerId}/${encodeURIComponent(destName)}`;
-                } catch (err) { reportIgnoredError('Dedup', err); }
+      for (const rawD of safeJsonParse<any[]>(dup.cached_dossiers, [])) {
+        const d = rawD && typeof rawD === 'object' ? { ...rawD } : rawD;
+        const key = d?.sha256
+          ? `sha:${d.sha256}`
+          : d?.localPath
+            ? `path:${d.localPath}`
+            : `url:${d?.originalUrl || ''}`;
+        if (!seenDossierKeys.has(key)) {
+          seenDossierKeys.add(key);
+          if (d && typeof d.localPath === 'string' && winnerDir && dupDir) {
+            const origFile = path.basename(d.localPath.replace(/\\/g, '/'));
+            if (origFile && origFile !== '.' && origFile !== '..') {
+              const srcPath = path.resolve(dupDir, origFile);
+              if (srcPath.startsWith(dupDir + path.sep) && fs.existsSync(srcPath)) {
+                fs.mkdirSync(winnerDir, { recursive: true });
+                let destName = origFile;
+                let destPath = path.resolve(winnerDir, destName);
+                if (fs.existsSync(destPath)) {
+                  const ext = path.extname(origFile);
+                  const stem = ext ? origFile.slice(0, -ext.length) : origFile;
+                  destName = `${stem}-merged-${Date.now()}${ext}`;
+                  destPath = path.resolve(winnerDir, destName);
+                }
+                if (destPath.startsWith(winnerDir + path.sep)) {
+                  try {
+                    fs.copyFileSync(srcPath, destPath);
+                    migratedFiles.push({ from: srcPath, to: destPath });
+                    d.localPath = `/api/dossiers/${winnerId}/${encodeURIComponent(destName)}`;
+                  } catch (err) {
+                    reportIgnoredError('Dedup', err);
+                  }
+                }
               }
             }
           }
+          dossiers.push(d);
         }
-        dossiers.push(d);
       }
-    }
 
-    // 3. Tracks & keywords
-    const tracks = [...safeJsonParse<string[]>(winner.domain_tracks, [])];
-    for (const t of safeJsonParse<string[]>(dup.domain_tracks, [])) {
-      if (t && !tracks.includes(t)) tracks.push(t);
-    }
-    const keywords = [...safeJsonParse<string[]>(winner.matched_keywords, [])];
-    for (const k of safeJsonParse<string[]>(dup.matched_keywords, [])) {
-      if (k && !keywords.includes(k)) keywords.push(k);
-    }
+      // 3. Tracks & keywords
+      const tracks = [...safeJsonParse<string[]>(winner.domain_tracks, [])];
+      for (const t of safeJsonParse<string[]>(dup.domain_tracks, [])) {
+        if (t && !tracks.includes(t)) tracks.push(t);
+      }
+      const keywords = [...safeJsonParse<string[]>(winner.matched_keywords, [])];
+      for (const k of safeJsonParse<string[]>(dup.matched_keywords, [])) {
+        if (k && !keywords.includes(k)) keywords.push(k);
+      }
 
-    // 4. Fill empty metadata fields on winner
-    const referenceNo = winner.reference_no || dup.reference_no || null;
-    const referenceNorm = winner.reference_norm || dup.reference_norm || null;
-    const estimatedValue = winner.estimated_value || dup.estimated_value || null;
-    const description =
-      winner.description && winner.description !== winner.title
-        ? winner.description
-        : dup.description || winner.description || null;
-    const bidBrief = winner.bid_brief || dup.bid_brief || null;
-    const winnerText = String(winner.extracted_text || '').trim();
-    const dupText = String(dup.extracted_text || '').trim();
-    const extractedText =
-      winnerText && dupText && !winnerText.includes(dupText)
-        ? `${winnerText}\n\n${dupText}`
-        : winnerText || dupText || '';
+      // 4. Fill empty metadata fields on winner
+      const referenceNo = winner.reference_no || dup.reference_no || null;
+      const referenceNorm = winner.reference_norm || dup.reference_norm || null;
+      const estimatedValue = winner.estimated_value || dup.estimated_value || null;
+      const description =
+        winner.description && winner.description !== winner.title
+          ? winner.description
+          : dup.description || winner.description || null;
+      const bidBrief = winner.bid_brief || dup.bid_brief || null;
+      const winnerText = String(winner.extracted_text || '').trim();
+      const dupText = String(dup.extracted_text || '').trim();
+      const extractedText =
+        winnerText && dupText && !winnerText.includes(dupText)
+          ? `${winnerText}\n\n${dupText}`
+          : winnerText || dupText || '';
 
-    db.prepare(`
+      db.prepare(
+        `
       UPDATE tenders SET
         secondary_sources = ?,
         attachment_urls = ?,
@@ -366,46 +440,54 @@ export function mergeDuplicateTenders(winnerId: string, duplicateId: string): bo
         extracted_text = ?,
         updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
-    `).run(
-      JSON.stringify(sources),
-      JSON.stringify(attachments),
-      JSON.stringify(dossiers),
-      JSON.stringify(tracks),
-      JSON.stringify(keywords),
-      referenceNo,
-      referenceNorm,
-      estimatedValue,
-      description,
-      bidBrief,
-      extractedText,
-      winnerId
-    );
+    `
+      ).run(
+        JSON.stringify(sources),
+        JSON.stringify(attachments),
+        JSON.stringify(dossiers),
+        JSON.stringify(tracks),
+        JSON.stringify(keywords),
+        referenceNo,
+        referenceNorm,
+        estimatedValue,
+        description,
+        bidBrief,
+        extractedText,
+        winnerId
+      );
 
-    // 5. Re-home active document jobs to winner; duplicate jobs on same URL remain ignored & cascade-deleted
-    db.prepare(`
+      // 5. Re-home active document jobs to winner; duplicate jobs on same URL remain ignored & cascade-deleted
+      db.prepare(
+        `
       UPDATE OR IGNORE document_ingest_jobs
       SET tender_id = ?
       WHERE tender_id = ? AND status IN ('pending', 'processing')
-    `).run(winnerId, duplicateId);
+    `
+      ).run(winnerId, duplicateId);
 
-    // 6. Suppress only the duplicate's own ID (never winner.canonical_id) so re-scans don't re-insert it
-    db.prepare(`
+      // 6. Suppress only the duplicate's own ID (never winner.canonical_id) so re-scans don't re-insert it
+      db.prepare(
+        `
       INSERT INTO deleted_tenders (id, canonical_id, closing_date, reason)
       VALUES (?, ?, ?, 'legacy')
       ON CONFLICT(id) DO NOTHING
-    `).run(dup.id, dup.id, dup.closing_date || null);
+    `
+      ).run(dup.id, dup.id, dup.closing_date || null);
 
-    // 7. Remove duplicate row
-    db.prepare('DELETE FROM tenders WHERE id = ?').run(duplicateId);
-    return { dupDir, migratedFiles };
-  });
+      // 7. Remove duplicate row
+      db.prepare('DELETE FROM tenders WHERE id = ?').run(duplicateId);
+      return { dupDir, migratedFiles };
+    }
+  );
 
   const result = tx();
   if (!result) return false;
   if (result.dupDir && fs.existsSync(result.dupDir)) {
     try {
       fs.rmSync(result.dupDir, { recursive: true, force: true });
-    } catch (err) { reportIgnoredError('Dedup', err); }
+    } catch (err) {
+      reportIgnoredError('Dedup', err);
+    }
   }
   return true;
 }
@@ -421,41 +503,63 @@ export function applyDuplicateDeadlineExtension(
   previousFormatted: string
 ): void {
   const tx = db.transaction(() => {
-    db.prepare(`
+    db.prepare(
+      `
       UPDATE tenders SET closing_date = ?, closing_date_formatted = ?, has_corrigendum = 1, viewed = 0,
         deadline_source = 'html_row', deadline_confidence = NULL, updated_at = CURRENT_TIMESTAMP
       WHERE id = ?
-    `).run(closingDate, formattedDate, id);
+    `
+    ).run(closingDate, formattedDate, id);
 
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO corrigendum_logs (id, tender_id, change_type, previous_value, new_value, is_acknowledged)
       VALUES (?, ?, 'deadline_extension', ?, ?, 0)
-    `).run(
-      generateRecordId('corr'),
-      id,
-      previousFormatted,
-      formattedDate
-    );
+    `
+    ).run(generateRecordId('corr'), id, previousFormatted, formattedDate);
     markProposalDraftsStale(id, `Deadline extended: ${previousFormatted} → ${formattedDate}`);
   });
   tx();
 }
 
 /** Sets a tender's deadline and its provenance together (never one without the other). */
-export function setTenderDeadline(id: string, closingDate: string | null, formatted: string, source: string | null, confidence: string | null): boolean {
-  return db.prepare(`
+export function setTenderDeadline(
+  id: string,
+  closingDate: string | null,
+  formatted: string,
+  source: string | null,
+  confidence: string | null
+): boolean {
+  return (
+    db
+      .prepare(
+        `
     UPDATE tenders SET closing_date = ?, closing_date_formatted = ?, deadline_source = ?, deadline_confidence = ?, updated_at = CURRENT_TIMESTAMP
     WHERE id = ?
-  `).run(closingDate, formatted, source, confidence, id).changes > 0;
+  `
+      )
+      .run(closingDate, formatted, source, confidence, id).changes > 0
+  );
 }
 
 /** Releases a tender held for its documents (awaiting_scope) once a track matches (docs/15 F2). */
-export function setTenderTracksAndRelease(id: string, tracks: string[], keywords: string[], matchScore: number): boolean {
-  return db.prepare(`
+export function setTenderTracksAndRelease(
+  id: string,
+  tracks: string[],
+  keywords: string[],
+  matchScore: number
+): boolean {
+  return (
+    db
+      .prepare(
+        `
     UPDATE tenders SET domain_tracks = ?, matched_keywords = ?, match_score = ?, ingestion_status = 'ready',
       created_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
     WHERE id = ? AND ingestion_status = 'awaiting_scope'
-  `).run(JSON.stringify(tracks), JSON.stringify(Array.from(new Set(keywords))), matchScore, id).changes > 0;
+  `
+      )
+      .run(JSON.stringify(tracks), JSON.stringify(Array.from(new Set(keywords))), matchScore, id).changes > 0
+  );
 }
 
 export interface UpsertScrapedTenderInput {
@@ -531,9 +635,11 @@ export function upsertScrapedTender(input: UpsertScrapedTenderInput): boolean {
   ];
 
   const tx = db.transaction((): boolean => {
-    const existing = db.prepare('SELECT ingestion_status FROM tenders WHERE id = ?').get(input.id) as { ingestion_status: string | null } | undefined;
+    const existing = db.prepare('SELECT ingestion_status FROM tenders WHERE id = ?').get(input.id) as
+      { ingestion_status: string | null } | undefined;
     if (!existing) {
-      db.prepare(`
+      db.prepare(
+        `
         INSERT INTO tenders (
           canonical_id, reference_no, reference_norm, title, organization, portal_id, portal_name, direct_url,
           domain_tracks, matched_keywords, match_score, semantic_score, embedding, publish_date, publish_date_source,
@@ -541,11 +647,13 @@ export function upsertScrapedTender(input: UpsertScrapedTenderInput): boolean {
           has_corrigendum, ingestion_status, deadline_source, deadline_confidence, doc_fetch_status, needs_review, review_reason,
           pipeline_status, id
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'New Opportunity', ?)
-      `).run(...values, input.id);
+      `
+      ).run(...values, input.id);
       return true;
     }
     if (existing.ingestion_status !== 'staging' && existing.ingestion_status !== 'awaiting_scope') return false;
-    db.prepare(`
+    db.prepare(
+      `
       UPDATE tenders SET
         canonical_id = ?, reference_no = ?, reference_norm = ?, title = ?, organization = ?, portal_id = ?, portal_name = ?, direct_url = ?,
         domain_tracks = ?, matched_keywords = ?, match_score = ?, semantic_score = ?, embedding = COALESCE(?, embedding),
@@ -553,7 +661,8 @@ export function upsertScrapedTender(input: UpsertScrapedTenderInput): boolean {
         description = ?, cached_dossiers = ?, attachment_urls = ?, has_corrigendum = ?, ingestion_status = ?, deadline_source = ?,
         deadline_confidence = ?, doc_fetch_status = ?, needs_review = ?, review_reason = ?, updated_at = CURRENT_TIMESTAMP
       WHERE id = ? AND ingestion_status IN ('staging', 'awaiting_scope')
-    `).run(...values, input.id);
+    `
+    ).run(...values, input.id);
     return true;
   });
   return tx();
@@ -564,5 +673,7 @@ export function upsertScrapedTender(input: UpsertScrapedTenderInput): boolean {
  * stage can be removed, so a stored tender can never be deleted here (docs/16 A1).
  */
 export function deleteStagedTender(id: string): void {
-  db.prepare(`DELETE FROM tenders WHERE id = ? AND ingestion_status = 'staging' AND pipeline_status = 'New Opportunity'`).run(id);
+  db.prepare(
+    `DELETE FROM tenders WHERE id = ? AND ingestion_status = 'staging' AND pipeline_status = 'New Opportunity'`
+  ).run(id);
 }

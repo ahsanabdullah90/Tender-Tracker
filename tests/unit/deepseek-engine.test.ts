@@ -121,28 +121,29 @@ describe('WS3: Hybrid DeepSeek Engine & Sentinel Paste-Link Extractor', () => {
 
   it('extracts structured opportunity, deadline, attachments, and DeepSeek summary from external URL', async () => {
     setAppSetting('deepseek_api_key', 'sk-test-url');
-    setTextAiFetchForTests(async () =>
-      new Response(
-        JSON.stringify({
-          choices: [
-            {
-              message: {
-                content: JSON.stringify({
-                  referenceNo: 'NGO-ITB-2026-09',
-                  organization: 'Relief International Pakistan',
-                  title: 'Supply of Solar Kits for Schools in Swat',
-                  closingDateISO: '2026-12-20T15:00:00+05:00',
-                  closingDateFormatted: '20 Dec 2026, 03:00 PM',
-                  estimatedValue: 'PKR 8,500,000',
-                  summaryScope: '• Supply & install 120 solar kits\n• Valid NTN & PEC C6 required',
-                  isCorrigendum: false
-                })
+    setTextAiFetchForTests(
+      async () =>
+        new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    referenceNo: 'NGO-ITB-2026-09',
+                    organization: 'Relief International Pakistan',
+                    title: 'Supply of Solar Kits for Schools in Swat',
+                    closingDateISO: '2026-12-20T15:00:00+05:00',
+                    closingDateFormatted: '20 Dec 2026, 03:00 PM',
+                    estimatedValue: 'PKR 8,500,000',
+                    summaryScope: '• Supply & install 120 solar kits\n• Valid NTN & PEC C6 required',
+                    isCorrigendum: false
+                  })
+                }
               }
-            }
-          ]
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      )
+            ]
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
     );
 
     const res = await extractSingleOpportunityFromUrl('https://relief.example.org/tenders/solar-kits', {

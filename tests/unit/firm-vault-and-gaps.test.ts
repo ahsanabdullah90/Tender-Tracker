@@ -13,7 +13,12 @@ import {
   getTenderBidTeam,
   getTenderById
 } from '../../src/server/db/index.js';
-import { chunkText, ingestKnowledgeDocument, retrieveTopChunks, removeKnowledgeDocument } from '../../src/server/services/ragService.js';
+import {
+  chunkText,
+  ingestKnowledgeDocument,
+  retrieveTopChunks,
+  removeKnowledgeDocument
+} from '../../src/server/services/ragService.js';
 import { analyzeTenderComplianceGaps } from '../../src/server/services/gapAnalyzer.js';
 import { setTextAiFetchForTests, resetTextAiCooldownForTests } from '../../src/server/services/textAiClient.js';
 
@@ -48,13 +53,15 @@ describe('Phase 4: Firm Vault (WS5a), Hybrid SQLite RAG (Feature C) & Compliance
     companyAId = compA.id;
     companyBId = compB.id;
 
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO tenders (
         id, canonical_id, title, organization, portal_id, portal_name, direct_url,
         pipeline_status, bid_brief, extracted_text
       ) VALUES (?, ?, ?, ?, 'epms_ppra', 'Federal PPRA (EPMS)', 'https://example.com/p4',
         'Under Review', ?, ?)
-    `).run(
+    `
+    ).run(
       createdTenderId,
       createdTenderId,
       'Design & Installation of 500kW Solar Microgrid',
@@ -113,7 +120,10 @@ describe('Phase 4: Firm Vault (WS5a), Hybrid SQLite RAG (Feature C) & Compliance
   });
 
   it('chunks narrative text (1500/150 overlap) and retrieves top RAG hits from SQLite', async () => {
-    const longBody = Array.from({ length: 120 }, (_, i) => `Solar microgrid inverter installation standard clause ${i + 1}.`).join(' ');
+    const longBody = Array.from(
+      { length: 120 },
+      (_, i) => `Solar microgrid inverter installation standard clause ${i + 1}.`
+    ).join(' ');
     const chunks = chunkText(longBody, 1500, 150);
     expect(chunks.length).toBeGreaterThanOrEqual(2);
     // Verify overlap exists between chunk 0 tail and chunk 1 head
@@ -174,32 +184,33 @@ describe('Phase 4: Firm Vault (WS5a), Hybrid SQLite RAG (Feature C) & Compliance
     setAppSetting('deepseek_api_key', 'sk-test-gap-123');
     setTenderBidTeam(createdTenderId, [{ company_id: companyAId, role: 'lead' }]);
 
-    const fetchMock = vi.fn(async () =>
-      new Response(
-        JSON.stringify({
-          choices: [
-            {
-              message: {
-                content: JSON.stringify({
-                  summary: 'Lead bidder lacks PEC C4 upgrade.',
-                  overall_readiness: 'critical_gaps',
-                  gaps: [
-                    {
-                      area: 'PEC Category',
-                      requirement: 'PEC C4',
-                      description: 'Alpha Eng currently holds PEC C5, below the required PEC C4.',
-                      risk_level: 'high',
-                      recommendation: 'Partner with a PEC C4 JV partner or upgrade license.',
-                      matched_evidence: ['Alpha Eng: PEC C5']
-                    }
-                  ]
-                })
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    summary: 'Lead bidder lacks PEC C4 upgrade.',
+                    overall_readiness: 'critical_gaps',
+                    gaps: [
+                      {
+                        area: 'PEC Category',
+                        requirement: 'PEC C4',
+                        description: 'Alpha Eng currently holds PEC C5, below the required PEC C4.',
+                        risk_level: 'high',
+                        recommendation: 'Partner with a PEC C4 JV partner or upgrade license.',
+                        matched_evidence: ['Alpha Eng: PEC C5']
+                      }
+                    ]
+                  })
+                }
               }
-            }
-          ]
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      )
+            ]
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
     );
     setTextAiFetchForTests(fetchMock);
 

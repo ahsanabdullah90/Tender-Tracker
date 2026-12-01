@@ -53,7 +53,9 @@ describe('dossierStore', () => {
       expect(inferDocType('Tender Notice Advertisement.jpg')).toBe('notice');
       expect(inferDocType('General Miscellaneous Attachment.bin')).toBe('other');
 
-      expect(inferDocType('Doc', 'https://eproc.punjab.gov.pk/BiddingDocuments/50485054/111.pdf')).toBe('bidding-document');
+      expect(inferDocType('Doc', 'https://eproc.punjab.gov.pk/BiddingDocuments/50485054/111.pdf')).toBe(
+        'bidding-document'
+      );
       expect(inferDocType('Doc', 'https://eproc.punjab.gov.pk/Tenders/50485054/222.pdf')).toBe('notice');
       expect(inferDocType('Doc', 'https://bpptwo.vdc.services:9446/Images/BOQManual/solar-boq.pdf')).toBe('boq');
     });
@@ -122,10 +124,12 @@ describe('dossierStore', () => {
     });
 
     it('increments index for distinct URLs and versions -v2 for updated bytes from the same URL', () => {
-      db.prepare(`
+      db.prepare(
+        `
         INSERT INTO tenders (id, canonical_id, portal_id, portal_name, reference_no, title, organization, direct_url)
         VALUES (?, ?, 'punjab_eproc', 'Punjab PPRA', NULL, 'PEIMA School Rehabilitation', 'SED', 'https://eproc.punjab.gov.pk/1')
-      `).run(testTenderId, testTenderId);
+      `
+      ).run(testTenderId, testTenderId);
 
       const doc1 = saveTenderDocument(testTenderId, Buffer.from('%PDF-1.4 doc A'), {
         portalCode: 'PPPRA',
@@ -221,10 +225,12 @@ describe('dossierStore', () => {
       fs.mkdirSync(testLockPath, { recursive: true });
       fs.writeFileSync(path.resolve(testLockPath, 'locked.tmp'), 'locked content');
 
-      db.prepare(`
+      db.prepare(
+        `
         INSERT INTO pending_file_purges (id, folder_path, attempts, last_error)
         VALUES (?, ?, 0, 'Initial lock')
-      `).run('test-lock-id', testLockPath);
+      `
+      ).run('test-lock-id', testLockPath);
 
       const cleared = retryPendingFilePurges();
       expect(cleared).toBeGreaterThanOrEqual(1);
@@ -260,10 +266,12 @@ describe('dossierStore', () => {
         }
       ];
 
-      db.prepare(`
+      db.prepare(
+        `
         INSERT INTO tenders (id, canonical_id, portal_id, portal_name, reference_no, title, organization, direct_url, cached_dossiers)
         VALUES (?, ?, 'punjab_eproc', 'Punjab PPRA', NULL, 'Rehabilitation Of Dangerous PEIMA North Zone', 'SED', 'https://eproc.punjab.gov.pk/detail/1', ?)
-      `).run(testTenderId, testTenderId, JSON.stringify(legacyDossiers));
+      `
+      ).run(testTenderId, testTenderId, JSON.stringify(legacyDossiers));
 
       const first = migrateDossierFilenames();
       expect(first.tendersUpdated).toBe(1);
@@ -278,17 +286,28 @@ describe('dossierStore', () => {
       const reclass = await reclassifyExistingDossiersFromText();
       expect(reclass.filesReclassified).toBe(1);
 
-      const row = db.prepare('SELECT cached_dossiers FROM tenders WHERE id = ?').get(testTenderId) as { cached_dossiers: string };
+      const row = db.prepare('SELECT cached_dossiers FROM tenders WHERE id = ?').get(testTenderId) as {
+        cached_dossiers: string;
+      };
       const parsed = JSON.parse(row.cached_dossiers);
       expect(parsed[0].docType).toBe('bidding-document');
-      expect(parsed[0].localPath).toContain('PPPRA_Rehabilitation-Of-Dangerous-PEIMA-North-Zone_Bidding-Document-1.pdf');
+      expect(parsed[0].localPath).toContain(
+        'PPPRA_Rehabilitation-Of-Dangerous-PEIMA-North-Zone_Bidding-Document-1.pdf'
+      );
       expect(parsed[1].docType).toBe('corrigendum');
       expect(parsed[1].localPath).toContain('PPPRA_Rehabilitation-Of-Dangerous-PEIMA-North-Zone_Corrigendum-1.pdf');
-      expect(fs.existsSync(path.resolve(testDir, 'PPPRA_Rehabilitation-Of-Dangerous-PEIMA-North-Zone_Corrigendum-1.pdf'))).toBe(true);
+      expect(
+        fs.existsSync(path.resolve(testDir, 'PPPRA_Rehabilitation-Of-Dangerous-PEIMA-North-Zone_Corrigendum-1.pdf'))
+      ).toBe(true);
 
       // renameDossierToCanonical direct check
       const renamedDirect = renameDossierToCanonical(
-        { id: testTenderId, portal_id: 'punjab_eproc', reference_no: null, title: 'Rehabilitation Of Dangerous PEIMA North Zone' },
+        {
+          id: testTenderId,
+          portal_id: 'punjab_eproc',
+          reference_no: null,
+          title: 'Rehabilitation Of Dangerous PEIMA North Zone'
+        },
         parsed[0],
         'rfp',
         parsed

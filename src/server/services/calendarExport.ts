@@ -1,11 +1,7 @@
 import type { Tender } from '../../shared/types.js';
 
 function escapeIcsText(value: string): string {
-  return value
-    .replace(/\\/g, '\\\\')
-    .replace(/\r?\n/g, '\\n')
-    .replace(/;/g, '\\;')
-    .replace(/,/g, '\\,');
+  return value.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/;/g, '\\;').replace(/,/g, '\\,');
 }
 
 function formatIcsUtcTimestamp(date: Date): string {
@@ -30,10 +26,7 @@ function safeCalendarUrl(url?: string | null): string {
  * Generates an RFC 5545 iCalendar (`.ics`) feed for tenders with closing dates,
  * embedding 48-hour and 24-hour `VALARM` deadline reminders.
  */
-export function generateTenderIcs(
-  tenders: Tender[],
-  calendarName: string = 'Tender Tracker Deadlines'
-): string {
+export function generateTenderIcs(tenders: Tender[], calendarName: string = 'Tender Tracker Deadlines'): string {
   const nowStamp = formatIcsUtcTimestamp(new Date());
   const lines: string[] = [
     'BEGIN:VCALENDAR',

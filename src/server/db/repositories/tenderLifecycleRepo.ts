@@ -42,11 +42,15 @@ export const ACTIVE_UNEXPIRED_SQL = `((closing_date IS NULL AND ((${UNDATED_AGE_
  * died mid-ingest) is released to 'ready' so it is neither invisible nor exempt from retention.
  */
 export function releaseStaleStagingTenders(olderThanMinutes: number = 60): number {
-  return db.prepare(`
+  return db
+    .prepare(
+      `
     UPDATE tenders SET ingestion_status = 'ready'
     WHERE ingestion_status = 'staging'
       AND julianday(COALESCE(updated_at, created_at)) <= julianday('now', '-' || ? || ' minutes')
-  `).run(olderThanMinutes).changes;
+  `
+    )
+    .run(olderThanMinutes).changes;
 }
 
 /**
@@ -67,10 +71,14 @@ export function deleteTenders(
       const chunk = tenderIds.slice(i, i + CHUNK_SIZE);
       const placeholders = chunk.map(() => '?').join(',');
       if (reason === 'user' || reason === 'auto-expired' || reason === 'no-track-match') {
-        const suppressedTenders = db.prepare(`
+        const suppressedTenders = db
+          .prepare(
+            `
           SELECT id, canonical_id, closing_date FROM tenders
           WHERE id IN (${placeholders})
-        `).all(...chunk) as { id: string; canonical_id: string; closing_date: string | null }[];
+        `
+          )
+          .all(...chunk) as { id: string; canonical_id: string; closing_date: string | null }[];
         for (const t of suppressedTenders) {
           recordTenderSuppression(t.id, t.canonical_id || t.id, t.closing_date, reason);
         }
@@ -95,10 +103,16 @@ export function slimPassedTenders(tenderIds: string[]): { slimmedCount: number; 
 
   const placeholders = tenderIds.map(() => '?').join(',');
   const fromPipeline = new Set(
-    (db.prepare(`
+    (
+      db
+        .prepare(
+          `
       SELECT DISTINCT tender_id FROM pipeline_audit_logs
       WHERE tender_id IN (${placeholders}) AND new_status IN (${PIPELINE_STAGES_SQL})
-    `).all(...tenderIds) as { tender_id: string }[]).map(r => r.tender_id)
+    `
+        )
+        .all(...tenderIds) as { tender_id: string }[]
+    ).map(r => r.tender_id)
   );
   const inboxOnly = tenderIds.filter(id => !fromPipeline.has(id));
   const pipelineIds = tenderIds.filter(id => fromPipeline.has(id));
@@ -110,7 +124,8 @@ export function slimPassedTenders(tenderIds: string[]): { slimmedCount: number; 
     if (inboxOnly.length) {
       const ph = inboxOnly.map(() => '?').join(',');
       db.prepare(`DELETE FROM corrigendum_logs WHERE tender_id IN (${ph})`).run(...inboxOnly);
-      db.prepare(`
+      db.prepare(
+        `
         UPDATE tenders
         SET cached_dossiers = '[]',
             description = '',
@@ -121,14 +136,17 @@ export function slimPassedTenders(tenderIds: string[]): { slimmedCount: number; 
             slimmed_at = CURRENT_TIMESTAMP,
             updated_at = CURRENT_TIMESTAMP
         WHERE id IN (${ph})
-      `).run(...inboxOnly);
+      `
+      ).run(...inboxOnly);
     }
     if (pipelineIds.length) {
       const ph = pipelineIds.map(() => '?').join(',');
-      db.prepare(`
+      db.prepare(
+        `
         UPDATE tenders SET cached_dossiers = '[]', slimmed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
         WHERE id IN (${ph})
-      `).run(...pipelineIds);
+      `
+      ).run(...pipelineIds);
     }
   });
 
@@ -142,7 +160,9 @@ export function slimPassedTenders(tenderIds: string[]): { slimmedCount: number; 
  * Retention queries for automated lifecycle daemon
  */
 export function getPassedTendersPendingSlim(olderThanMinutes: number = 2, limit: number = 200): string[] {
-  const rows = db.prepare(`
+  const rows = db
+    .prepare(
+      `
     SELECT id FROM tenders
     WHERE pipeline_status = 'Passed'
       AND slimmed_at IS NULL
@@ -150,12 +170,16 @@ export function getPassedTendersPendingSlim(olderThanMinutes: number = 2, limit:
       AND julianday('now') >= julianday(passed_at, '+' || ? || ' minutes')
     ORDER BY passed_at ASC
     LIMIT ?
-  `).all(olderThanMinutes, limit) as { id: string }[];
+  `
+    )
+    .all(olderThanMinutes, limit) as { id: string }[];
   return rows.map(r => r.id);
 }
 
 export function getExpiredUnreviewedTenderIds(graceDays: number = 2, limit: number = 200): string[] {
-  const rows = db.prepare(`
+  const rows = db
+    .prepare(
+      `
     SELECT id FROM tenders
     WHERE pipeline_status = 'New Opportunity'
       AND is_bookmarked = 0
@@ -173,12 +197,16 @@ export function getExpiredUnreviewedTenderIds(graceDays: number = 2, limit: numb
       )
     ORDER BY closing_date ASC
     LIMIT ?
-  `).all(graceDays, TENDER_SERVICES_UNDATED_MAX_AGE_DAYS, UNDATED_MAX_AGE_DAYS, limit) as { id: string }[];
+  `
+    )
+    .all(graceDays, TENDER_SERVICES_UNDATED_MAX_AGE_DAYS, UNDATED_MAX_AGE_DAYS, limit) as { id: string }[];
   return rows.map(r => r.id);
 }
 
 export function getExpiredWatchingTenderIds(graceDays: number = 7, limit: number = 200): string[] {
-  const rows = db.prepare(`
+  const rows = db
+    .prepare(
+      `
     SELECT id FROM tenders
     WHERE pipeline_status = 'Watching'
       AND is_bookmarked = 0
@@ -192,7 +220,9 @@ export function getExpiredWatchingTenderIds(graceDays: number = 7, limit: number
       )
     ORDER BY closing_date ASC
     LIMIT ?
-  `).all(graceDays, TENDER_SERVICES_UNDATED_MAX_AGE_DAYS, UNDATED_MAX_AGE_DAYS, limit) as { id: string }[];
+  `
+    )
+    .all(graceDays, TENDER_SERVICES_UNDATED_MAX_AGE_DAYS, UNDATED_MAX_AGE_DAYS, limit) as { id: string }[];
   return rows.map(r => r.id);
 }
 
@@ -225,7 +255,9 @@ export function retireExpiredWatchingTenders(ids: string[]): { retiredCount: num
 }
 
 export function getAgedOutPassedTenderIds(retentionDays: number = 10, limit: number = 200): string[] {
-  const rows = db.prepare(`
+  const rows = db
+    .prepare(
+      `
     SELECT id FROM tenders
     WHERE pipeline_status = 'Passed'
       AND slimmed_at IS NOT NULL
@@ -237,7 +269,9 @@ export function getAgedOutPassedTenderIds(retentionDays: number = 10, limit: num
       AND julianday('now') >= julianday(COALESCE(closing_date, passed_at, slimmed_at), '+' || ? || ' days')
     ORDER BY COALESCE(closing_date, passed_at, slimmed_at) ASC
     LIMIT ?
-  `).all(retentionDays, limit) as { id: string }[];
+  `
+    )
+    .all(retentionDays, limit) as { id: string }[];
   return rows.map(r => r.id);
 }
 
@@ -265,7 +299,8 @@ export function recordTenderSuppression(
   closingDate: string | null,
   reason: SuppressionReason = 'auto-expired'
 ): void {
-  db.prepare(`
+  db.prepare(
+    `
     INSERT INTO deleted_tenders (id, canonical_id, closing_date, reason)
     VALUES (?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
@@ -273,7 +308,8 @@ export function recordTenderSuppression(
       closing_date = COALESCE(excluded.closing_date, deleted_tenders.closing_date),
       -- An operator deletion is never downgraded to an automatic one.
       reason = CASE WHEN deleted_tenders.reason = 'user' THEN 'user' ELSE excluded.reason END
-  `).run(id, canonicalId, closingDate, reason);
+  `
+  ).run(id, canonicalId, closingDate, reason);
 }
 
 const SUPPRESSION_ACTIVE_SQL = `
@@ -294,15 +330,21 @@ const SUPPRESSION_ACTIVE_SQL = `
  * the deadline was extended after it expired (docs/15 F4). An operator deletion is never lifted.
  */
 export function isTenderSuppressed(id: string, canonicalId: string, scannedClosingDate?: string | null): boolean {
-  const hits = db.prepare(`
+  const hits = db
+    .prepare(
+      `
     SELECT id, closing_date, COALESCE(reason, 'legacy') AS reason FROM deleted_tenders
     WHERE (id = ? OR canonical_id = ?) AND ${SUPPRESSION_ACTIVE_SQL}
-  `).all(id, canonicalId) as { id: string; closing_date: string | null; reason: SuppressionReason }[];
+  `
+    )
+    .all(id, canonicalId) as { id: string; closing_date: string | null; reason: SuppressionReason }[];
   if (hits.length === 0) return false;
 
   const scannedMs = scannedClosingDate ? new Date(scannedClosingDate).getTime() : NaN;
   if (!isNaN(scannedMs) && scannedMs > Date.now()) {
-    const liftable = hits.filter(h => h.reason !== 'user' && (!h.closing_date || scannedMs > new Date(h.closing_date).getTime()));
+    const liftable = hits.filter(
+      h => h.reason !== 'user' && (!h.closing_date || scannedMs > new Date(h.closing_date).getTime())
+    );
     if (liftable.length === hits.length) {
       const del = db.prepare('DELETE FROM deleted_tenders WHERE id = ?');
       for (const h of liftable) del.run(h.id);
@@ -321,26 +363,35 @@ export function cleanExpiredDeletedTenderRecords(
   minRetentionDays: number = SUPPRESSION_MIN_RETENTION_DAYS,
   undatedRetentionDays: number = SUPPRESSION_UNDATED_RETENTION_DAYS
 ): number {
-  const info = db.prepare(`
+  const info = db
+    .prepare(
+      `
     DELETE FROM deleted_tenders
     WHERE (closing_date IS NOT NULL
         AND julianday('now') > julianday(closing_date, '+' || ? || ' days')
         AND julianday('now') > julianday(deleted_at, '+' || ? || ' days'))
        OR (closing_date IS NULL
         AND julianday('now') > julianday(deleted_at, '+' || ? || ' days'))
-  `).run(closingGraceDays, minRetentionDays, undatedRetentionDays);
+  `
+    )
+    .run(closingGraceDays, minRetentionDays, undatedRetentionDays);
   return info.changes;
 }
 
 /** Total count of tenders currently held awaiting document scope analysis (Phase 4 / docs/15 F2). */
 export function countAwaitingScopeTenders(): number {
-  const row = db.prepare(`SELECT COUNT(*) AS n FROM tenders WHERE ingestion_status = 'awaiting_scope'`).get() as { n: number };
+  const row = db.prepare(`SELECT COUNT(*) AS n FROM tenders WHERE ingestion_status = 'awaiting_scope'`).get() as {
+    n: number;
+  };
   return row ? row.n : 0;
 }
 
 /** Tenders held for their documents longer than `olderThanDays` (their documents never arrived). */
 export function getStaleAwaitingScopeTenderIds(olderThanDays: number = 3, limit: number = 200): string[] {
-  return (db.prepare(`
+  return (
+    db
+      .prepare(
+        `
     SELECT id FROM tenders
     WHERE ingestion_status = 'awaiting_scope'
       AND julianday(COALESCE(updated_at, created_at)) <= julianday('now', '-' || ? || ' days')
@@ -349,7 +400,10 @@ export function getStaleAwaitingScopeTenderIds(olderThanDays: number = 3, limit:
         WHERE j.tender_id = tenders.id AND j.status = 'pending' AND j.attempts = 0
       )
     LIMIT ?
-  `).all(olderThanDays, limit) as { id: string }[]).map(r => r.id);
+  `
+      )
+      .all(olderThanDays, limit) as { id: string }[]
+  ).map(r => r.id);
 }
 
 export interface PendingFilePurgeRow {
@@ -359,15 +413,19 @@ export interface PendingFilePurgeRow {
 }
 
 export function enqueuePendingFilePurge(id: string, folderPath: string, errorMessage: string): void {
-  db.prepare(`
+  db.prepare(
+    `
     INSERT INTO pending_file_purges (id, folder_path, attempts, last_error)
     VALUES (?, ?, 1, ?)
     ON CONFLICT(id) DO UPDATE SET attempts = attempts + 1, last_error = excluded.last_error
-  `).run(id, folderPath, errorMessage);
+  `
+  ).run(id, folderPath, errorMessage);
 }
 
 export function getPendingFilePurges(maxAttempts: number = 10): PendingFilePurgeRow[] {
-  return db.prepare('SELECT id, folder_path, attempts FROM pending_file_purges WHERE attempts < ?').all(maxAttempts) as PendingFilePurgeRow[];
+  return db
+    .prepare('SELECT id, folder_path, attempts FROM pending_file_purges WHERE attempts < ?')
+    .all(maxAttempts) as PendingFilePurgeRow[];
 }
 
 export function deletePendingFilePurge(id: string): void {
@@ -375,12 +433,16 @@ export function deletePendingFilePurge(id: string): void {
 }
 
 export function incrementPendingFilePurgeAttempt(id: string, errorMessage: string): void {
-  db.prepare('UPDATE pending_file_purges SET attempts = attempts + 1, last_error = ? WHERE id = ?').run(errorMessage, id);
+  db.prepare('UPDATE pending_file_purges SET attempts = attempts + 1, last_error = ? WHERE id = ?').run(
+    errorMessage,
+    id
+  );
 }
 
 export function countPendingFilePurges(maxAttempts: number = 10): number {
   try {
-    const row = db.prepare('SELECT COUNT(*) as c FROM pending_file_purges WHERE attempts < ?').get(maxAttempts) as { c: number } | undefined;
+    const row = db.prepare('SELECT COUNT(*) as c FROM pending_file_purges WHERE attempts < ?').get(maxAttempts) as
+      { c: number } | undefined;
     return row?.c || 0;
   } catch {
     return 0;
@@ -393,7 +455,9 @@ function purgeTenderDirectories(tenderIds: string[]): { purged: string[]; queued
     if (proposalDir && fs.existsSync(proposalDir)) {
       try {
         fs.rmSync(proposalDir, { recursive: true, force: true });
-      } catch (err) { reportIgnoredError('TenderDelete', err); }
+      } catch (err) {
+        reportIgnoredError('TenderDelete', err);
+      }
     }
   }
   return purgeTenderDirsOnDisk(

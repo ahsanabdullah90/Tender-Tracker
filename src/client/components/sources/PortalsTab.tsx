@@ -145,37 +145,65 @@ export function PortalsTab(
         <div>
           <h2 className="text-base font-bold text-ink flex items-center gap-2">
             Procurement Portals
-            <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs font-semibold text-ink-muted">{portals.length}</span>
+            <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs font-semibold text-ink-muted">
+              {portals.length}
+            </span>
           </h2>
           <p className="text-xs text-ink-muted mt-0.5">
-            <span className="font-semibold text-ink">{working} of {portals.length} portals are working.</span>{' '}
-            Automated crawlers monitor these endpoints. Add new provincial/federal portals or delete portals at any time.
+            <span className="font-semibold text-ink">
+              {working} of {portals.length} portals are working.
+            </span>{' '}
+            Automated crawlers monitor these endpoints. Add new provincial/federal portals or delete portals at any
+            time.
           </p>
         </div>
-        <Button variant="primary" className="shrink-0" onClick={() => { setAdding(true); setAddError(null); }}>
+        <Button
+          variant="primary"
+          className="shrink-0"
+          onClick={() => {
+            setAdding(true);
+            setAddError(null);
+          }}
+        >
           <Plus className="h-4 w-4" /> Add portal
         </Button>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
         <div>
-          <span className="font-semibold text-ink">{portals.filter(p => p.status === 'online').length} of {portals.length}</span> sources checked successfully
+          <span className="font-semibold text-ink">
+            {portals.filter(p => p.status === 'online').length} of {portals.length}
+          </span>{' '}
+          sources checked successfully
           {(() => {
-            const latestSuccess = portals.map(p => p.last_success_at).filter((x): x is string => Boolean(x)).sort().reverse()[0];
-            return latestSuccess ? <span> · {formatRelativeAge(latestSuccess, { prefix: 'Last success' })}</span> : null;
+            const latestSuccess = portals
+              .map(p => p.last_success_at)
+              .filter((x): x is string => Boolean(x))
+              .sort()
+              .reverse()[0];
+            return latestSuccess ? (
+              <span> · {formatRelativeAge(latestSuccess, { prefix: 'Last success' })}</span>
+            ) : null;
           })()}
         </div>
       </div>
 
       <Panel>
         {[...portals]
-          .sort((a, b) => ['verify', 'offline', 'working'].indexOf(portalState(a)) - ['verify', 'offline', 'working'].indexOf(portalState(b)))
+          .sort(
+            (a, b) =>
+              ['verify', 'offline', 'working'].indexOf(portalState(a)) -
+              ['verify', 'offline', 'working'].indexOf(portalState(b))
+          )
           .map(p => {
             const state = portalState(p);
             const website = p.tenders_url || p.base_url;
             const isAutoHealed = Boolean(p.verified_status && p.verified_status.startsWith('Auto-healed'));
             return (
-              <div key={p.portal_id} className="flex items-center justify-between gap-4 border-b border-line px-5 py-3.5 last:border-b-0">
+              <div
+                key={p.portal_id}
+                className="flex items-center justify-between gap-4 border-b border-line px-5 py-3.5 last:border-b-0"
+              >
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <span className="truncate font-semibold">{p.portal_name}</span>
@@ -204,12 +232,15 @@ export function PortalsTab(
                       <span className="font-mono text-[12px] font-medium text-danger">⚠️ Missing website address</span>
                     )}
                     <span className="text-ink-muted">
-                      · {p.category} · {formatRelativeAge(p.last_scan_at, { prefix: 'Checked', empty: 'Never checked' })}
+                      · {p.category} ·{' '}
+                      {formatRelativeAge(p.last_scan_at, { prefix: 'Checked', empty: 'Never checked' })}
                       {p.last_items_found > 0 ? ` · ${p.last_items_found} matched` : ''}
                     </span>
                   </div>
                   {(p.last_error_message || p.last_error_code) && (
-                    <div className={`mt-1 flex flex-wrap items-center gap-1.5 text-[12px] ${state === 'working' ? 'text-amber-700 dark:text-amber-400' : 'text-danger'}`}>
+                    <div
+                      className={`mt-1 flex flex-wrap items-center gap-1.5 text-[12px] ${state === 'working' ? 'text-amber-700 dark:text-amber-400' : 'text-danger'}`}
+                    >
                       {p.last_error_code && (
                         <Chip tone={state === 'working' ? 'warn' : 'danger'}>{p.last_error_code}</Chip>
                       )}
@@ -261,9 +292,15 @@ export function PortalsTab(
                       I've finished
                     </Button>
                   )}
-                  {state === 'offline' && <Button size="sm" onClick={() => props.onScanSinglePortal(p.portal_id)}>Retry</Button>}
+                  {state === 'offline' && (
+                    <Button size="sm" onClick={() => props.onScanSinglePortal(p.portal_id)}>
+                      Retry
+                    </Button>
+                  )}
                   {state === 'working' && p.status !== 'scanning' && (
-                    <Button size="sm" variant="ghost" onClick={() => props.onScanSinglePortal(p.portal_id)}>Scan</Button>
+                    <Button size="sm" variant="ghost" onClick={() => props.onScanSinglePortal(p.portal_id)}>
+                      Scan
+                    </Button>
                   )}
                   <Button size="sm" variant="ghost" aria-label={`Edit ${p.portal_name}`} onClick={() => startEdit(p)}>
                     <Pencil className="h-4 w-4" />
@@ -289,7 +326,10 @@ export function PortalsTab(
 
       <Dialog
         open={Boolean(editing)}
-        onClose={() => { setEditing(null); setEditError(null); }}
+        onClose={() => {
+          setEditing(null);
+          setEditError(null);
+        }}
         title={editing ? `Edit ${editing.portal_name}` : ''}
         footer={
           <div className="flex w-full items-center justify-between">
@@ -306,10 +346,22 @@ export function PortalsTab(
               <Trash2 className="h-4 w-4" /> Delete portal
             </Button>
             <div className="flex items-center gap-2">
-              <Button onClick={() => { setEditing(null); setEditError(null); }} disabled={savingEdit}>Cancel</Button>
+              <Button
+                onClick={() => {
+                  setEditing(null);
+                  setEditError(null);
+                }}
+                disabled={savingEdit}
+              >
+                Cancel
+              </Button>
               <Button
                 variant="primary"
-                disabled={savingEdit || !form.portal_name.trim() || (Boolean(editing?.tenders_url || editing?.base_url) && !form.website_url.trim())}
+                disabled={
+                  savingEdit ||
+                  !form.portal_name.trim() ||
+                  (Boolean(editing?.tenders_url || editing?.base_url) && !form.website_url.trim())
+                }
                 onClick={async () => {
                   if (!editing || savingEdit) return;
                   setSavingEdit(true);
@@ -358,16 +410,8 @@ export function PortalsTab(
               placeholder="https://..."
             />
           </Field>
-          {healMessage && (
-            <div className="rounded-lg bg-surface-2 px-3 py-2 text-xs text-ink-muted">
-              {healMessage}
-            </div>
-          )}
-          {editError && (
-            <div className="rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger">
-              {editError}
-            </div>
-          )}
+          {healMessage && <div className="rounded-lg bg-surface-2 px-3 py-2 text-xs text-ink-muted">{healMessage}</div>}
+          {editError && <div className="rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger">{editError}</div>}
           <div className="flex flex-wrap items-center gap-2">
             <Button disabled={healing || !form.website_url.trim()} onClick={() => void runAutoHealInDialog()}>
               {healing ? 'Searching website…' : 'Auto-find tender page'}
@@ -377,7 +421,13 @@ export function PortalsTab(
                 {resetting ? 'Resetting…' : 'Reset to default URL'}
               </Button>
             )}
-            <Button onClick={() => { setCredentialsFor(editing); setEditing(null); setEditError(null); }}>
+            <Button
+              onClick={() => {
+                setCredentialsFor(editing);
+                setEditing(null);
+                setEditError(null);
+              }}
+            >
               <KeyRound className="h-4 w-4" /> Login details
             </Button>
           </div>
@@ -397,11 +447,15 @@ export function PortalsTab(
 
       <Dialog
         open={adding}
-        onClose={() => { if (!savingAdd) setAdding(false); }}
+        onClose={() => {
+          if (!savingAdd) setAdding(false);
+        }}
         title="Add procurement portal"
         footer={
           <>
-            <Button onClick={() => setAdding(false)} disabled={savingAdd}>Cancel</Button>
+            <Button onClick={() => setAdding(false)} disabled={savingAdd}>
+              Cancel
+            </Button>
             <Button
               variant="primary"
               disabled={savingAdd || !addForm.portal_name.trim() || !addForm.website_url.trim()}
@@ -493,11 +547,13 @@ export function PortalsTab(
             <Field label="Access type">
               <select
                 value={addForm.access_mode}
-                onChange={e => setAddForm({
-                  ...addForm,
-                  access_mode: e.target.value,
-                  tier: e.target.value === 'cloudflare' ? 'playwright' : addForm.tier
-                })}
+                onChange={e =>
+                  setAddForm({
+                    ...addForm,
+                    access_mode: e.target.value,
+                    tier: e.target.value === 'cloudflare' ? 'playwright' : addForm.tier
+                  })
+                }
                 className={FIELD_INPUT_CLASS}
               >
                 <option value="public">Public / Open</option>
@@ -526,21 +582,32 @@ export function PortalsTab(
               />
             </Field>
           )}
-          {addError && (
-            <div className="rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger">
-              {addError}
-            </div>
-          )}
+          {addError && <div className="rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger">{addError}</div>}
         </div>
       </Dialog>
 
       <Dialog
         open={Boolean(deleting)}
-        onClose={() => { if (!deletingBusy) { setDeleting(null); setDeleteError(null); setRemoveUnreviewedOnDelete(false); } }}
+        onClose={() => {
+          if (!deletingBusy) {
+            setDeleting(null);
+            setDeleteError(null);
+            setRemoveUnreviewedOnDelete(false);
+          }
+        }}
         title="Delete this portal?"
         footer={
           <>
-            <Button onClick={() => { setDeleting(null); setDeleteError(null); setRemoveUnreviewedOnDelete(false); }} disabled={deletingBusy}>Keep it</Button>
+            <Button
+              onClick={() => {
+                setDeleting(null);
+                setDeleteError(null);
+                setRemoveUnreviewedOnDelete(false);
+              }}
+              disabled={deletingBusy}
+            >
+              Keep it
+            </Button>
             <Button
               variant="danger"
               disabled={deletingBusy}

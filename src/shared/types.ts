@@ -15,15 +15,7 @@ export function isInboxTenderStatus(status?: string | null): boolean {
 }
 
 export type DocType =
-  | 'notice'
-  | 'bidding-document'
-  | 'rfp'
-  | 'boq'
-  | 'tor'
-  | 'drawings'
-  | 'corrigendum'
-  | 'clarification'
-  | 'other';
+  'notice' | 'bidding-document' | 'rfp' | 'boq' | 'tor' | 'drawings' | 'corrigendum' | 'clarification' | 'other';
 
 export interface CachedDossier {
   label: string;
@@ -230,7 +222,6 @@ export interface ScanStatus {
   docQueue?: DocumentQueueStatus;
 }
 
-
 export interface SessionLogMeta {
   filename: string;
   createdAt: string;
@@ -279,11 +270,7 @@ export const VAULT_DOCUMENT_KINDS: readonly VaultDocumentKind[] = [
 ];
 
 export type KnowledgeCardType =
-  | 'project_credential'
-  | 'personnel_cv'
-  | 'statutory_proof'
-  | 'methodology_block'
-  | 'boilerplate_block';
+  'project_credential' | 'personnel_cv' | 'statutory_proof' | 'methodology_block' | 'boilerplate_block';
 
 export const KNOWLEDGE_CARD_TYPES: readonly KnowledgeCardType[] = [
   'project_credential',

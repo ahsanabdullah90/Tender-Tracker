@@ -4,8 +4,10 @@
  */
 
 export const IMAGE_URL_RE = /\.(jpe?g|png|webp)(\?|$)/i;
-export const CORRIGENDUM_TEXT_RE = /(corrigend(?:um|a)?|amendment|addend(?:um|a)|errat(?:um|a)?|date[\s_-]*extension|(?:^|[^a-z0-9])corr\.?(?:[^a-z0-9]|$)|corri\d+)/i;
-export const GENERIC_DOSSIER_LABEL_RE = /^(?:bidding document|tender document|document|notice|tender notice|tender notice image)(?:\s+\d+)?$/i;
+export const CORRIGENDUM_TEXT_RE =
+  /(corrigend(?:um|a)?|amendment|addend(?:um|a)|errat(?:um|a)?|date[\s_-]*extension|(?:^|[^a-z0-9])corr\.?(?:[^a-z0-9]|$)|corri\d+)/i;
+export const GENERIC_DOSSIER_LABEL_RE =
+  /^(?:bidding document|tender document|document|notice|tender notice|tender notice image)(?:\s+\d+)?$/i;
 
 export function safeDecodeURIComponent(value: string): string {
   try {
@@ -26,17 +28,17 @@ export function isDirectDocumentUrl(url?: string | null): boolean {
 export function isUndpSharepointDownloadUrl(url?: string | null): boolean {
   return Boolean(
     url &&
-      /^https:\/\/undp\.sharepoint\.com\/sites\/Docs-Public\/_layouts\/15\/download\.aspx\?(?=.*SourceUrl=)/i.test(url)
+    /^https:\/\/undp\.sharepoint\.com\/sites\/Docs-Public\/_layouts\/15\/download\.aspx\?(?=.*SourceUrl=)/i.test(url)
   );
 }
 
 export function isDownloadableCandidateUrl(url?: string | null): boolean {
   return Boolean(
     url &&
-      (!/\.(html?|aspx?|php|jsp)(\?|$)/i.test(url) ||
-        /[?&]wpdmdl=\d+/i.test(url) ||
-        /\/pdf\?file=/i.test(url) ||
-        isUndpSharepointDownloadUrl(url))
+    (!/\.(html?|aspx?|php|jsp)(\?|$)/i.test(url) ||
+      /[?&]wpdmdl=\d+/i.test(url) ||
+      /\/pdf\?file=/i.test(url) ||
+      isUndpSharepointDownloadUrl(url))
   );
 }
 
@@ -70,7 +72,9 @@ export function sanitizeOriginUrl(url?: string | null, fallback?: string): strin
       if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
         return parsed.origin;
       }
-    } catch { /* invalid URL; try the fallback */ }
+    } catch {
+      /* invalid URL; try the fallback */
+    }
   }
   if (typeof fallback === 'string' && fallback.trim()) {
     try {
@@ -78,7 +82,9 @@ export function sanitizeOriginUrl(url?: string | null, fallback?: string): strin
       if (fb.protocol === 'http:' || fb.protocol === 'https:') {
         return fb.origin;
       }
-    } catch { /* invalid fallback URL; return the default */ }
+    } catch {
+      /* invalid fallback URL; return the default */
+    }
   }
   return '';
 }

@@ -9,12 +9,13 @@ const PAGE_HEADERS: Record<Exclude<SourcesTab, 'data'>, { title: string; subtitl
   portals: { title: 'Portals' },
   vault: {
     title: 'Firm Vault',
-    subtitle: 'Company profiles, JV partners, past proposals, and verified statutory proofs for Gap Analysis & Proposal Studio.',
+    subtitle:
+      'Company profiles, JV partners, past proposals, and verified statutory proofs for Gap Analysis & Proposal Studio.'
   },
   settings: {
     title: 'Settings & Data',
-    subtitle: 'AI extraction engines, quotas, daily closing alerts, backups, and storage retention.',
-  },
+    subtitle: 'AI extraction engines, quotas, daily closing alerts, backups, and storage retention.'
+  }
 };
 
 export function SourcesScreen(props: SourcesScreenProps) {

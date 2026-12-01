@@ -112,12 +112,14 @@ export function createProposalDraft(input: {
   sha256?: string | null;
 }): ProposalDraft {
   const id = generateRecordId('drf');
-  db.prepare(`
+  db.prepare(
+    `
     INSERT INTO proposal_drafts (
       id, tender_id, pack_type, title, version, status, content_markdown, outline_json,
       outline_approved, docx_path, working_docx_path, xlsx_path, sha256, is_stale
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
-  `).run(
+  `
+  ).run(
     id,
     input.tender_id,
     input.pack_type,
@@ -140,7 +142,17 @@ export function updateProposalDraft(
   updates: Partial<
     Pick<
       ProposalDraft,
-      'title' | 'status' | 'content_markdown' | 'outline_json' | 'outline_approved' | 'docx_path' | 'working_docx_path' | 'xlsx_path' | 'sha256' | 'is_stale' | 'stale_reason'
+      | 'title'
+      | 'status'
+      | 'content_markdown'
+      | 'outline_json'
+      | 'outline_approved'
+      | 'docx_path'
+      | 'working_docx_path'
+      | 'xlsx_path'
+      | 'sha256'
+      | 'is_stale'
+      | 'stale_reason'
     >
   >
 ): ProposalDraft | null {
@@ -150,7 +162,8 @@ export function updateProposalDraft(
     throw new Error('Cannot modify a submitted proposal draft');
   }
 
-  db.prepare(`
+  db.prepare(
+    `
     UPDATE proposal_drafts
     SET title = ?,
         status = ?,
@@ -165,7 +178,8 @@ export function updateProposalDraft(
         stale_reason = ?,
         updated_at = CURRENT_TIMESTAMP
     WHERE id = ?
-  `).run(
+  `
+  ).run(
     updates.title ?? existing.title,
     updates.status ?? existing.status,
     updates.content_markdown ?? existing.content_markdown,
@@ -177,12 +191,12 @@ export function updateProposalDraft(
         ? JSON.stringify(existing.outline_json)
         : null,
     updates.outline_approved ?? existing.outline_approved,
-    updates.docx_path !== undefined ? updates.docx_path : existing.docx_path ?? null,
-    updates.working_docx_path !== undefined ? updates.working_docx_path : existing.working_docx_path ?? null,
-    updates.xlsx_path !== undefined ? updates.xlsx_path : existing.xlsx_path ?? null,
-    updates.sha256 !== undefined ? updates.sha256 : existing.sha256 ?? null,
+    updates.docx_path !== undefined ? updates.docx_path : (existing.docx_path ?? null),
+    updates.working_docx_path !== undefined ? updates.working_docx_path : (existing.working_docx_path ?? null),
+    updates.xlsx_path !== undefined ? updates.xlsx_path : (existing.xlsx_path ?? null),
+    updates.sha256 !== undefined ? updates.sha256 : (existing.sha256 ?? null),
     updates.is_stale ?? existing.is_stale,
-    updates.stale_reason !== undefined ? updates.stale_reason : existing.stale_reason ?? null,
+    updates.stale_reason !== undefined ? updates.stale_reason : (existing.stale_reason ?? null),
     id
   );
   return getProposalDraftById(id);
@@ -190,7 +204,9 @@ export function updateProposalDraft(
 
 export function markProposalDraftsStale(tenderId: string, reason: string): number {
   const res = db
-    .prepare("UPDATE proposal_drafts SET is_stale = 1, stale_reason = ?, updated_at = CURRENT_TIMESTAMP WHERE tender_id = ? AND status != 'submitted'")
+    .prepare(
+      "UPDATE proposal_drafts SET is_stale = 1, stale_reason = ?, updated_at = CURRENT_TIMESTAMP WHERE tender_id = ? AND status != 'submitted'"
+    )
     .run(reason, tenderId);
   return res.changes;
 }
@@ -201,7 +217,9 @@ export function markProposalDraftsStale(tenderId: string, reason: string): numbe
 
 export function listProposalSnapshots(tenderId: string): ProposalSnapshot[] {
   const rows = db
-    .prepare('SELECT id, tender_id, submitted_at, files_json FROM proposal_snapshots WHERE tender_id = ? ORDER BY submitted_at DESC')
+    .prepare(
+      'SELECT id, tender_id, submitted_at, files_json FROM proposal_snapshots WHERE tender_id = ? ORDER BY submitted_at DESC'
+    )
     .all(tenderId) as Array<{ id: string; tender_id: string; submitted_at: string; files_json: string }>;
   return rows.map(r => {
     const files = safeJsonParse<ProposalSnapshot['files']>(r.files_json, []);
@@ -222,7 +240,9 @@ export function createProposalSnapshot(tenderId: string, files: ProposalSnapshot
       tenderId,
       JSON.stringify(files)
     );
-    db.prepare("UPDATE proposal_drafts SET status = 'submitted', updated_at = CURRENT_TIMESTAMP WHERE tender_id = ?").run(tenderId);
+    db.prepare(
+      "UPDATE proposal_drafts SET status = 'submitted', updated_at = CURRENT_TIMESTAMP WHERE tender_id = ?"
+    ).run(tenderId);
   });
   tx();
   return listProposalSnapshots(tenderId).find(s => s.id === id)!;

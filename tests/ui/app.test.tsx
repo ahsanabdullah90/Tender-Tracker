@@ -38,7 +38,7 @@ describe('App root component', () => {
       status_notes: 'Initial note',
       has_unacknowledged_corrigenda: 0,
       created_at: '2026-10-01T10:00:00Z',
-      updated_at: '2026-10-01T10:00:00Z',
+      updated_at: '2026-10-01T10:00:00Z'
     },
     {
       id: 't-2',
@@ -59,7 +59,7 @@ describe('App root component', () => {
       status_notes: 'Under eval',
       has_unacknowledged_corrigenda: 1,
       created_at: '2026-10-02T10:00:00Z',
-      updated_at: '2026-10-02T10:00:00Z',
+      updated_at: '2026-10-02T10:00:00Z'
     }
   ];
 
@@ -393,12 +393,12 @@ describe('App root component', () => {
     const searchInput = screen.getByPlaceholderText(/Search tenders/i);
     await user.type(searchInput, 'inverter');
 
-    await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining('search=inverter'),
-        expect.anything()
-      );
-    }, { timeout: 2000 });
+    await waitFor(
+      () => {
+        expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('search=inverter'), expect.anything());
+      },
+      { timeout: 2000 }
+    );
 
     expect(lastEventSource).toBe(initialEventSource);
     expect(initialEventSource.close).not.toHaveBeenCalled();
@@ -429,10 +429,7 @@ describe('App root component', () => {
     await user.click(scanBtn);
 
     await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith(
-        '/api/scan/start',
-        expect.objectContaining({ method: 'POST' })
-      );
+      expect(global.fetch).toHaveBeenCalledWith('/api/scan/start', expect.objectContaining({ method: 'POST' }));
     });
   });
 
@@ -479,10 +476,7 @@ describe('App root component', () => {
     await user.type(notesArea, 'Urgent follow-up needed');
     await user.tab(); // trigger blur
     await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith(
-        '/api/tenders/t-1/notes',
-        expect.objectContaining({ method: 'PATCH' })
-      );
+      expect(global.fetch).toHaveBeenCalledWith('/api/tenders/t-1/notes', expect.objectContaining({ method: 'PATCH' }));
     });
   });
 
@@ -505,10 +499,7 @@ describe('App root component', () => {
     await user.click(corrigendumToggle);
 
     await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining('bookmarkedOnly=true'),
-        expect.anything()
-      );
+      expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('bookmarkedOnly=true'), expect.anything());
     });
   });
 
@@ -541,10 +532,7 @@ describe('App root component', () => {
     await user.click(saveTrackBtn);
 
     await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith(
-        '/api/tracks',
-        expect.objectContaining({ method: 'POST' })
-      );
+      expect(global.fetch).toHaveBeenCalledWith('/api/tracks', expect.objectContaining({ method: 'POST' }));
     });
 
     // 2. Delete track
@@ -556,10 +544,7 @@ describe('App root component', () => {
     await user.click(confirmDelBtn);
 
     await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith(
-        '/api/tracks/track-1',
-        expect.objectContaining({ method: 'DELETE' })
-      );
+      expect(global.fetch).toHaveBeenCalledWith('/api/tracks/track-1', expect.objectContaining({ method: 'DELETE' }));
     });
 
     // 3. Portals view via sidebar: update portal and verify HITL
@@ -574,10 +559,7 @@ describe('App root component', () => {
     await user.click(savePortalBtn);
 
     await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith(
-        '/api/portals/epads',
-        expect.objectContaining({ method: 'PUT' })
-      );
+      expect(global.fetch).toHaveBeenCalledWith('/api/portals/epads', expect.objectContaining({ method: 'PUT' }));
     });
 
     // 4. Switch to Settings & Data via sidebar -> Storage & Logs sub-tab for Clear Inbox & Factory reset
@@ -595,10 +577,7 @@ describe('App root component', () => {
     await user.click(confirmClearBtn);
 
     await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith(
-        '/api/tenders/clear',
-        expect.objectContaining({ method: 'POST' })
-      );
+      expect(global.fetch).toHaveBeenCalledWith('/api/tenders/clear', expect.objectContaining({ method: 'POST' }));
     });
 
     // Factory reset
@@ -628,20 +607,25 @@ describe('App root component', () => {
     vi.spyOn(global, 'fetch').mockImplementation(async (url: any) => {
       const urlStr = String(url);
       if (urlStr.includes('/api/tenders/t-banner')) {
-        return { ok: true, json: async () => ({ id: 't-banner', title: 'New Opp Tender', pipeline_status: 'New Opportunity' }) } as any;
+        return {
+          ok: true,
+          json: async () => ({ id: 't-banner', title: 'New Opp Tender', pipeline_status: 'New Opportunity' })
+        } as any;
       }
       if (urlStr.includes('/api/corrigenda')) {
         return {
           ok: true,
-          json: async () => [{
-            id: 'c-new',
-            tender_id: 't-banner',
-            tender_title: 'New Opp Tender',
-            portal_name: 'Federal PPRA',
-            change_type: 'deadline_extension',
-            detected_at: '2026-11-01T10:00:00Z',
-            is_acknowledged: 0
-          }]
+          json: async () => [
+            {
+              id: 'c-new',
+              tender_id: 't-banner',
+              tender_title: 'New Opp Tender',
+              portal_name: 'Federal PPRA',
+              change_type: 'deadline_extension',
+              detected_at: '2026-11-01T10:00:00Z',
+              is_acknowledged: 0
+            }
+          ]
         } as any;
       }
       if (urlStr.includes('/api/tenders')) {
@@ -828,7 +812,8 @@ describe('App root component', () => {
 
   it('displays pausedReason without staying stuck in scanning state when scan start defers', async () => {
     const user = userEvent.setup();
-    const pausedMessage = 'Slow network detected — deep scan held until connection is healthy (Quick Scan remains available)';
+    const pausedMessage =
+      'Slow network detected — deep scan held until connection is healthy (Quick Scan remains available)';
 
     render(<App />);
     await waitFor(() => {
@@ -849,8 +834,8 @@ describe('App root component', () => {
             newTendersFound: 0,
             corrigendaFound: 0,
             lastScanTimestamp: null,
-            pausedReason: pausedMessage,
-          }),
+            pausedReason: pausedMessage
+          })
         } as any;
       }
       if (urlStr.includes('/api/system/network')) {
@@ -862,8 +847,8 @@ describe('App root component', () => {
             checkedAt: '2026-11-19T10:02:00Z',
             reason: 'High latency',
             heavyTasksPaused: true,
-            deferredHeavyTasks: { deepScanPending: true, pendingDocumentJobs: 2 },
-          }),
+            deferredHeavyTasks: { deepScanPending: true, pendingDocumentJobs: 2 }
+          })
         } as any;
       }
       return { ok: true, json: async () => ({}) } as any;
@@ -905,7 +890,13 @@ describe('App root component', () => {
             newTendersFound: 0,
             corrigendaFound: 0,
             lastScanTimestamp: '2026-11-19T10:00:00Z',
-            docQueue: { isFetching: true, readyPending: 4, awaitingScopePending: 9, totalPending: 13, completedInRun: 1 }
+            docQueue: {
+              isFetching: true,
+              readyPending: 4,
+              awaitingScopePending: 9,
+              totalPending: 13,
+              completedInRun: 1
+            }
           }
         })
       });
@@ -930,7 +921,13 @@ describe('App root component', () => {
             newTendersFound: 0,
             corrigendaFound: 0,
             lastScanTimestamp: '2026-11-19T10:00:00Z',
-            docQueue: { isFetching: false, readyPending: 0, awaitingScopePending: 9, totalPending: 9, completedInRun: 5 }
+            docQueue: {
+              isFetching: false,
+              readyPending: 0,
+              awaitingScopePending: 9,
+              totalPending: 9,
+              completedInRun: 5
+            }
           }
         })
       });

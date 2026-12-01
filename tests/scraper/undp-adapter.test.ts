@@ -247,13 +247,15 @@ describe('UNDP Procurement Notices Adapter & Timezone Conversion', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(5);
 
     // Save them to DB so quick rescan skips known unchanged URLs
-    const track = [{
-      id: 'track-skills',
-      name: 'Education',
-      positive_keywords: ['digital skills', 'coaching', 'communication', 'furniture'],
-      negative_keywords: [],
-      is_active: 1
-    }];
+    const track = [
+      {
+        id: 'track-skills',
+        name: 'Education',
+        positive_keywords: ['digital skills', 'coaching', 'communication', 'furniture'],
+        negative_keywords: [],
+        is_active: 1
+      }
+    ];
     for (const item of firstScan.items) {
       await processAndSaveTender(item, undpPortal, track);
     }
@@ -266,7 +268,10 @@ describe('UNDP Procurement Notices Adapter & Timezone Conversion', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1);
 
     // Verify case-insensitive knownMap lookup skips detail fetch even when directUrl casing differs
-    const mixedCaseHtml = listHtml.replace(/view_negotiation\.cfm\?nego_id=52112/g, 'VIEW_NEGOTIATION.CFM?nego_id=52112');
+    const mixedCaseHtml = listHtml.replace(
+      /view_negotiation\.cfm\?nego_id=52112/g,
+      'VIEW_NEGOTIATION.CFM?nego_id=52112'
+    );
     fetchSpy.mockImplementation(async (url: string) => {
       if (url.includes('index.cfm')) return mixedCaseHtml;
       return '<html><body></body></html>';
@@ -278,10 +283,22 @@ describe('UNDP Procurement Notices Adapter & Timezone Conversion', () => {
       usingRealTransport: false,
       getKnownMap: () =>
         new Map([
-          ['https://procurement-notices.undp.org/view_negotiation.cfm?nego_id=52112', { closing_date: '2026-12-09T11:00:00.000Z', has_corrigendum: 0 }],
-          ['https://procurement-notices.undp.org/view_negotiation.cfm?nego_id=52088', { closing_date: '2026-12-16T11:00:00.000Z', has_corrigendum: 0 }],
-          ['https://procurement-notices.undp.org/view_negotiation.cfm?nego_id=51781', { closing_date: '2026-12-01T11:00:00.000Z', has_corrigendum: 0 }],
-          ['https://procurement-notices.undp.org/view_negotiation.cfm?nego_id=51767', { closing_date: '2026-11-30T11:00:00.000Z', has_corrigendum: 0 }]
+          [
+            'https://procurement-notices.undp.org/view_negotiation.cfm?nego_id=52112',
+            { closing_date: '2026-12-09T11:00:00.000Z', has_corrigendum: 0 }
+          ],
+          [
+            'https://procurement-notices.undp.org/view_negotiation.cfm?nego_id=52088',
+            { closing_date: '2026-12-16T11:00:00.000Z', has_corrigendum: 0 }
+          ],
+          [
+            'https://procurement-notices.undp.org/view_negotiation.cfm?nego_id=51781',
+            { closing_date: '2026-12-01T11:00:00.000Z', has_corrigendum: 0 }
+          ],
+          [
+            'https://procurement-notices.undp.org/view_negotiation.cfm?nego_id=51767',
+            { closing_date: '2026-11-30T11:00:00.000Z', has_corrigendum: 0 }
+          ]
         ])
     });
     expect(mixedCaseResult?.items).toHaveLength(4);
@@ -289,8 +306,12 @@ describe('UNDP Procurement Notices Adapter & Timezone Conversion', () => {
   });
 
   it('recognizes UNDP detail discovery URLs and SharePoint direct download URLs without allowing AllItems.aspx viewer links', () => {
-    expect(isUndpDetailDiscoveryUrl('https://procurement-notices.undp.org/view_negotiation.cfm?nego_id=51781', 'undp')).toBe(true);
-    expect(isDetailPageDiscoveryUrl('https://procurement-notices.undp.org/view_notice.cfm?notice_id=98835', 'undp')).toBe(true);
+    expect(
+      isUndpDetailDiscoveryUrl('https://procurement-notices.undp.org/view_negotiation.cfm?nego_id=51781', 'undp')
+    ).toBe(true);
+    expect(
+      isDetailPageDiscoveryUrl('https://procurement-notices.undp.org/view_notice.cfm?notice_id=98835', 'undp')
+    ).toBe(true);
     expect(isDetailPageDiscoveryUrl('https://procurement-notices.undp.org/index.cfm', 'undp')).toBe(false);
 
     const viewerUrl =
@@ -298,7 +319,9 @@ describe('UNDP Procurement Notices Adapter & Timezone Conversion', () => {
     expect(isUndpSharepointDownloadUrl(viewerUrl)).toBe(false);
     expect(isDownloadableCandidateUrl(viewerUrl)).toBe(false);
 
-    const dlUrl = buildUndpSharepointDownloadUrl('/sites/Docs-Public/Procurement/Sourcing/UNDP_RFP_2026_265_Annex1.pdf');
+    const dlUrl = buildUndpSharepointDownloadUrl(
+      '/sites/Docs-Public/Procurement/Sourcing/UNDP_RFP_2026_265_Annex1.pdf'
+    );
     expect(isUndpSharepointDownloadUrl(dlUrl)).toBe(true);
     expect(isDownloadableCandidateUrl(dlUrl)).toBe(true);
     expect(deriveDossierLabel(dlUrl)).toBe('UNDP RFP 2026 265 Annex1');

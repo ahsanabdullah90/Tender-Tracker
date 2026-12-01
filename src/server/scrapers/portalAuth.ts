@@ -54,9 +54,10 @@ export async function authenticatePortal(
         signal: AbortSignal.timeout(15000),
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36',
-          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-          'Referer': loginUrl
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36',
+          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+          Referer: loginUrl
         },
         body: params.toString()
       };
@@ -69,11 +70,14 @@ export async function authenticatePortal(
         if (
           isTlsFallbackError(err) ||
           isTlsFallbackError(cause) ||
-          /certificate|CERT_|DEPTH_ZERO_SELF_SIGNED_CERT|SELF_SIGNED_CERT_IN_CHAIN|UNABLE_TO_VERIFY_LEAF_SIGNATURE|ERR_TLS/i.test(tlsInfo)
+          /certificate|CERT_|DEPTH_ZERO_SELF_SIGNED_CERT|SELF_SIGNED_CERT_IN_CHAIN|UNABLE_TO_VERIFY_LEAF_SIGNATURE|ERR_TLS/i.test(
+            tlsInfo
+          )
         ) {
           return {
             success: false,
-            message: 'Login aborted: portal TLS certificate verification failed. Use interactive browser login if the portal uses a self-signed certificate.'
+            message:
+              'Login aborted: portal TLS certificate verification failed. Use interactive browser login if the portal uses a self-signed certificate.'
           };
         }
         throw err;

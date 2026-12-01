@@ -22,7 +22,8 @@ describe('RuntimeContext, ScanStateStore & NetworkMonitor isolation', () => {
   describe('ScanStateStore transitions, immutability, doc fetches & listeners', () => {
     it('manages start lock, scan lifecycle, budget/tender counters, and finishScan', () => {
       const store = new ScanStateStore();
-      const events: Array<{ type: string | undefined; isScanning: boolean; progress: number; current: string | null }> = [];
+      const events: Array<{ type: string | undefined; isScanning: boolean; progress: number; current: string | null }> =
+        [];
       const unsub = store.subscribe((status, eventType) => {
         events.push({
           type: eventType,

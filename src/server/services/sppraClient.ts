@@ -229,7 +229,7 @@ export async function fetchSppraPublishedDocuments(
       loggedInUserID: 1,
       loggedInUserOfficeID: 1
     },
-    (status) => `SPPRA published docs HTTP ${status} for pdid=${publishedDocumentId}`,
+    status => `SPPRA published docs HTTP ${status} for pdid=${publishedDocumentId}`,
     {
       timeoutMs,
       maxAttempts: retryOptions?.maxAttempts,
@@ -246,8 +246,10 @@ export async function fetchSppraPublishedDocuments(
     const isCorr = item.isCorrigendum === 1 || item.isCorrigendum === true;
     const rawLabel = (item.displayName || item.documentTemplateName || '').trim();
     const label = isCorr
-      ? (rawLabel && /corrigendum/i.test(rawLabel) ? rawLabel : 'Corrigendum')
-      : (rawLabel || 'Standard Bidding Document');
+      ? rawLabel && /corrigendum/i.test(rawLabel)
+        ? rawLabel
+        : 'Corrigendum'
+      : rawLabel || 'Standard Bidding Document';
     const u = buildSppraDownloadUrl(fileId, guid, label);
     if (!seen.has(u)) {
       seen.add(u);
@@ -292,7 +294,7 @@ export async function downloadSppraFileBuffer(
       ID: params.fileId,
       idsList: params.guid
     },
-    (status) => `SPPRA file download HTTP ${status}`,
+    status => `SPPRA file download HTTP ${status}`,
     {
       timeoutMs,
       signal: options?.signal,
@@ -308,7 +310,10 @@ export async function downloadSppraFileBuffer(
     const err: Error & { permanent?: boolean } = new Error(
       `SPPRA DMS returned empty file payload for file ID ${params.fileId}${serverMsg ? `: ${serverMsg.slice(0, 140)}` : ''}`
     );
-    if (json?.success === false && (String(json?.responseCode ?? '') === '03' || /not a valid base-?64/i.test(serverMsg))) {
+    if (
+      json?.success === false &&
+      (String(json?.responseCode ?? '') === '03' || /not a valid base-?64/i.test(serverMsg))
+    ) {
       err.permanent = true;
     }
     throw err;

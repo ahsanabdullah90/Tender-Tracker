@@ -28,7 +28,9 @@ export function scoreCandidateTenderLinks(
   if (baseTagHref) {
     try {
       effectiveBase = new URL(baseTagHref, finalBaseUrl).toString();
-    } catch { /* invalid <base href>; keep the page URL */ }
+    } catch {
+      /* invalid <base href>; keep the page URL */
+    }
   }
 
   const scoreMap = new Map<string, { text: string; href: string; score: number }>();
@@ -45,7 +47,11 @@ export function scoreCandidateTenderLinks(
     }
 
     // Ignore external social media and map links
-    if (/facebook\.com|twitter\.com|x\.com|linkedin\.com|youtube\.com|instagram\.com|google\.com\/maps|whatsapp\.com/i.test(absUrl)) {
+    if (
+      /facebook\.com|twitter\.com|x\.com|linkedin\.com|youtube\.com|instagram\.com|google\.com\/maps|whatsapp\.com/i.test(
+        absUrl
+      )
+    ) {
       return;
     }
 
@@ -58,16 +64,28 @@ export function scoreCandidateTenderLinks(
     const combined = `${text} ${rawHref}`;
     let score = 0;
 
-    if (/\b(active\s+tenders?|open\s+tenders?|tenders?|e-?tenders?|procurement|tender\s+notices?|rfps?|active\s+bids?|nit|quotations?)\b/i.test(text)) {
+    if (
+      /\b(active\s+tenders?|open\s+tenders?|tenders?|e-?tenders?|procurement|tender\s+notices?|rfps?|active\s+bids?|nit|quotations?)\b/i.test(
+        text
+      )
+    ) {
       score += 10;
     }
     if (/^(tenders?|active\s+tenders?|open\s+tenders?|procurement|bids?|rfps?|e-?tenders?|nit)$/i.test(text)) {
       score += 4;
     }
-    if (/\/(tenders?|active-tenders|procurement|bids|rfp|nit|quotations?|download-category\/tender)(\/|$|\?)/i.test(absUrl)) {
+    if (
+      /\/(tenders?|active-tenders|procurement|bids|rfp|nit|quotations?|download-category\/tender)(\/|$|\?)/i.test(
+        absUrl
+      )
+    ) {
       score += 5;
     }
-    if (/\b(archived?|closed|awarded|cancelled|corrigendum-archive|rules|regulations|act|ordinance|faq|contact|about|login|register|sign\s*in|career|jobs?|press\s+release|gallery|team|wings|prc\s+decisions|tendersstats)\b/i.test(combined)) {
+    if (
+      /\b(archived?|closed|awarded|cancelled|corrigendum-archive|rules|regulations|act|ordinance|faq|contact|about|login|register|sign\s*in|career|jobs?|press\s+release|gallery|team|wings|prc\s+decisions|tendersstats)\b/i.test(
+        combined
+      )
+    ) {
       score -= 15;
     }
 
@@ -104,9 +122,23 @@ export function shouldTriggerAutoHeal(fetchError: any, isManualTrigger: boolean 
 }
 
 const PUBLIC_SUFFIX_HOSTS = new Set([
-  'gov.pk', 'com.pk', 'org.pk', 'edu.pk', 'net.pk', 'ac.pk',
-  'gop.pk', 'gos.pk', 'gkp.pk', 'gob.pk',
-  'co.uk', 'gov.uk', 'org.uk', 'com', 'org', 'net', 'pk'
+  'gov.pk',
+  'com.pk',
+  'org.pk',
+  'edu.pk',
+  'net.pk',
+  'ac.pk',
+  'gop.pk',
+  'gos.pk',
+  'gkp.pk',
+  'gob.pk',
+  'co.uk',
+  'gov.uk',
+  'org.uk',
+  'com',
+  'org',
+  'net',
+  'pk'
 ]);
 
 /**
@@ -119,16 +151,24 @@ export function isAllowedPortalDomain(
   redirectedRootUrl?: string
 ): boolean {
   try {
-    const candHost = new URL(candidateUrl).hostname.toLowerCase().replace(/^www\./, '').replace(/\.+$/, '');
+    const candHost = new URL(candidateUrl).hostname
+      .toLowerCase()
+      .replace(/^www\./, '')
+      .replace(/\.+$/, '');
     if (!candHost || PUBLIC_SUFFIX_HOSTS.has(candHost)) return false;
     const allowedHosts = new Set<string>();
 
     const addHost = (u?: string) => {
       if (!u) return;
       try {
-        const h = new URL(u).hostname.toLowerCase().replace(/^www\./, '').replace(/\.+$/, '');
+        const h = new URL(u).hostname
+          .toLowerCase()
+          .replace(/^www\./, '')
+          .replace(/\.+$/, '');
         if (h && !PUBLIC_SUFFIX_HOSTS.has(h)) allowedHosts.add(h);
-      } catch { /* skip unparseable candidate URLs */ }
+      } catch {
+        /* skip unparseable candidate URLs */
+      }
     };
 
     addHost(portal.baseUrl);
@@ -166,7 +206,11 @@ export function isValidHealedTendersUrl(candidateUrl: string, portal: PortalDefi
     }
 
     // Block login, auth, or non-procurement pages
-    if (/\/(login|signin|sign-in|auth|register|about|contact|careers?|jobs?|faq|gallery|press|rules|regulations)(\/|$|\.)/i.test(pathname)) {
+    if (
+      /\/(login|signin|sign-in|auth|register|about|contact|careers?|jobs?|faq|gallery|press|rules|regulations)(\/|$|\.)/i.test(
+        pathname
+      )
+    ) {
       return false;
     }
 
@@ -174,8 +218,10 @@ export function isValidHealedTendersUrl(candidateUrl: string, portal: PortalDefi
     const canonicalDef = PORTAL_DEFINITIONS.find(p => p.id === portal.id);
     const referenceTendersUrl = canonicalDef?.tendersUrl || portal.tendersUrl;
     const currentPath = new URL(referenceTendersUrl).pathname || '/';
-    const isCurrentSpecific = currentPath !== '/' && currentPath !== '' && !/^\/index\.(html?|php|aspx?)$/i.test(currentPath);
-    const isCandidateRoot = pathname === '/' || pathname === '' || /^\/(index|home|default)\.(html?|php|aspx?)$/i.test(pathname);
+    const isCurrentSpecific =
+      currentPath !== '/' && currentPath !== '' && !/^\/index\.(html?|php|aspx?)$/i.test(currentPath);
+    const isCandidateRoot =
+      pathname === '/' || pathname === '' || /^\/(index|home|default)\.(html?|php|aspx?)$/i.test(pathname);
 
     if (isCurrentSpecific && isCandidateRoot) {
       return false;
@@ -196,7 +242,8 @@ export function hasVerifiedTenderYield(items: RawScrapedItem[]): boolean {
   if (items.length >= 2) return true;
   const first = items[0];
   const hasDate = Boolean(first.closingDate || first.publishDate);
-  const hasRefOrAttachment = Boolean(first.referenceNo) || Boolean(first.attachmentUrls && first.attachmentUrls.length > 0);
+  const hasRefOrAttachment =
+    Boolean(first.referenceNo) || Boolean(first.attachmentUrls && first.attachmentUrls.length > 0);
   return hasDate && hasRefOrAttachment;
 }
 
@@ -222,7 +269,9 @@ export async function healPortalConnection(
     if (!rootCandidates.includes(tendersOrigin)) {
       rootCandidates.push(tendersOrigin);
     }
-  } catch { /* invalid tenders URL contributes no root candidate */ }
+  } catch {
+    /* invalid tenders URL contributes no root candidate */
+  }
 
   for (const rootUrl of rootCandidates) {
     let rootHtml = '';
@@ -259,7 +308,9 @@ export async function healPortalConnection(
           if (!rawLinks.some(r => r.href === abs)) {
             rawLinks.push({ text, href: abs });
           }
-        } catch { /* skip unresolvable hrefs */ }
+        } catch {
+          /* skip unresolvable hrefs */
+        }
       });
       if (rawLinks.length > 0) {
         const aiUrls = await discoverTenderLinkWithAI({
@@ -284,7 +335,10 @@ export async function healPortalConnection(
           candidateUrl,
           portal.sessionCookies
         );
-        if (!isAllowedPortalDomain(resolvedCandidateUrl, portal, finalRootUrl) || !isValidHealedTendersUrl(resolvedCandidateUrl, portal)) {
+        if (
+          !isAllowedPortalDomain(resolvedCandidateUrl, portal, finalRootUrl) ||
+          !isValidHealedTendersUrl(resolvedCandidateUrl, portal)
+        ) {
           continue;
         }
 

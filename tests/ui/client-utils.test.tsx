@@ -155,7 +155,8 @@ describe('Client Utilities & Shared Modal Accessibility', () => {
     });
 
     it('apiMutate omits body/headers when body is undefined and sends JSON when body is supplied', async () => {
-      const fetchSpy = vi.spyOn(globalThis, 'fetch')
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
         .mockResolvedValueOnce({
           ok: true,
           status: 200,
@@ -186,12 +187,7 @@ describe('Client Utilities & Shared Modal Accessibility', () => {
       const onConfirmDelete = vi.fn().mockResolvedValue(undefined);
 
       render(
-        <DeleteTenderModal
-          tender={baseTender}
-          isOpen={true}
-          onClose={onClose}
-          onConfirmDelete={onConfirmDelete}
-        />
+        <DeleteTenderModal tender={baseTender} isOpen={true} onClose={onClose} onConfirmDelete={onConfirmDelete} />
       );
 
       const dialog = screen.getByRole('dialog', { name: 'Delete Tender Permanently?' });
@@ -212,14 +208,7 @@ describe('Client Utilities & Shared Modal Accessibility', () => {
       const onClose = vi.fn();
       const onConfirmPass = vi.fn().mockResolvedValue(undefined);
 
-      render(
-        <PassConfirmModal
-          tender={baseTender}
-          isOpen={true}
-          onClose={onClose}
-          onConfirmPass={onConfirmPass}
-        />
-      );
+      render(<PassConfirmModal tender={baseTender} isOpen={true} onClose={onClose} onConfirmPass={onConfirmPass} />);
 
       const dialog = screen.getByRole('dialog', { name: 'Pass Active Bid Pursuit?' });
       expect(dialog).toHaveAttribute('aria-modal', 'true');

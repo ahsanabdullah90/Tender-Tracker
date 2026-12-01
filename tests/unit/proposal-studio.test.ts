@@ -68,13 +68,15 @@ describe('Phase 5 (WS5b-5d): Proposal Studio, Forms Inventory, Word/Excel Packs 
       fields: { summary: 'Valid PEC C4' }
     });
 
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO tenders (
         id, canonical_id, reference_no, title, organization, portal_id, portal_name, direct_url,
         pipeline_status, closing_date_formatted, bid_brief, extracted_text
       ) VALUES (?, ?, 'RFP-2026-P5', 'Campus Solarization Consultancy & Turnkey', 'HEC Islamabad', 'epms_ppra', 'Federal PPRA (EPMS)', 'https://example.com/p5',
         'Preparing Bid', '25 Dec 2026', ?, ?)
-    `).run(
+    `
+    ).run(
       tenderId,
       tenderId,
       JSON.stringify({

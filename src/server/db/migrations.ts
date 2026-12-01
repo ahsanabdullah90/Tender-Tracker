@@ -33,11 +33,7 @@ export function setSchemaVersion(database: Database.Database, version: number): 
 }
 
 export function hasTable(database: Database.Database, table: string): boolean {
-  return Boolean(
-    database
-      .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?")
-      .get(table)
-  );
+  return Boolean(database.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table));
 }
 
 export function hasColumn(database: Database.Database, table: string, column: string): boolean {
@@ -98,10 +94,7 @@ function validateMigrations(migrations: readonly Migration[]): Migration[] {
  * Applies pending migrations strictly sequentially inside per-migration SQLite transactions,
  * advancing `PRAGMA user_version` atomically alongside each migration's DDL/DML changes.
  */
-export function runMigrations(
-  database: Database.Database,
-  migrations: readonly Migration[]
-): MigrationRunResult {
+export function runMigrations(database: Database.Database, migrations: readonly Migration[]): MigrationRunResult {
   const ordered = validateMigrations(migrations);
   const latest = ordered.length === 0 ? 0 : ordered[ordered.length - 1].version;
   const current = getSchemaVersion(database);

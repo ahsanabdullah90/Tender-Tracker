@@ -163,7 +163,12 @@ describe('Session Logger (src/server/services/logger.ts)', () => {
     // Non-api
     let nonApiLogged = false;
     const reqStatic: any = { originalUrl: '/favicon.ico', method: 'GET' };
-    const resStatic: any = { statusCode: 200, on: () => { nonApiLogged = true; } };
+    const resStatic: any = {
+      statusCode: 200,
+      on: () => {
+        nonApiLogged = true;
+      }
+    };
     requestLoggerMiddleware(reqStatic, resStatic, () => {});
     expect(nonApiLogged).toBe(false);
 

@@ -4,7 +4,11 @@ import fs from 'fs';
 import path from 'path';
 import { createApp } from '../../server.js';
 import { configureCrawlerPorts, resetCrawlerPorts, scanState } from '../../src/server/scrapers/crawlerEngine.js';
-import { configureSchedulerPorts, resetSchedulerPorts, stopStartupScheduler } from '../../src/server/runtime/scheduler.js';
+import {
+  configureSchedulerPorts,
+  resetSchedulerPorts,
+  stopStartupScheduler
+} from '../../src/server/runtime/scheduler.js';
 import { createRuntimeContext } from '../../src/server/runtime/context.js';
 import { defaultNetworkMonitor, resetNetworkMonitorForTests } from '../../src/server/services/networkMonitor.js';
 import {
@@ -32,7 +36,8 @@ describe('Server API Routes', () => {
   });
 
   const insertTestTender = (id: string, overrides: Record<string, any> = {}) => {
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO tenders (
         id, canonical_id, portal_id, portal_name, reference_no, title, organization,
         description, estimated_value, location, publish_date, closing_date,
@@ -46,7 +51,8 @@ describe('Server API Routes', () => {
         ?, ?, ?, ?, ?,
         ?, ?, ?
       )
-    `).run(
+    `
+    ).run(
       id,
       overrides.canonical_id || id,
       overrides.portal_id || 'epads',
@@ -141,9 +147,7 @@ describe('Server API Routes', () => {
 
     it('returns 400 when status is not in allowed TENDER_STATUSES', async () => {
       insertTestTender('t-val');
-      const res = await request(app)
-        .patch('/api/tenders/t-val/status')
-        .send({ status: 'InvalidPipelineStatus' });
+      const res = await request(app).patch('/api/tenders/t-val/status').send({ status: 'InvalidPipelineStatus' });
 
       expect(res.status).toBe(400);
       expect(res.body.error).toContain('Invalid status: "InvalidPipelineStatus"');
@@ -152,9 +156,7 @@ describe('Server API Routes', () => {
     });
 
     it('returns 404 when updating status of non-existent tender', async () => {
-      const res = await request(app)
-        .patch('/api/tenders/non-existent/status')
-        .send({ status: 'Preparing Bid' });
+      const res = await request(app).patch('/api/tenders/non-existent/status').send({ status: 'Preparing Bid' });
 
       expect(res.status).toBe(404);
       expect(res.body.error).toBe('Tender not found');
@@ -187,9 +189,7 @@ describe('Server API Routes', () => {
       expect(resPatch.status).toBe(200);
       expect(resPatch.body.notes).toBe('Meeting scheduled with partner');
 
-      const resPost = await request(app)
-        .post('/api/tenders/t-notes/notes')
-        .send({ notes: 'Partner agreed to terms' });
+      const resPost = await request(app).post('/api/tenders/t-notes/notes').send({ notes: 'Partner agreed to terms' });
       expect(resPost.status).toBe(200);
       expect(resPost.body.notes).toBe('Partner agreed to terms');
 
@@ -197,9 +197,7 @@ describe('Server API Routes', () => {
     });
 
     it('returns 404 when updating notes on non-existent tender', async () => {
-      const res = await request(app)
-        .patch('/api/tenders/non-existent/notes')
-        .send({ notes: 'Some note' });
+      const res = await request(app).patch('/api/tenders/non-existent/notes').send({ notes: 'Some note' });
       expect(res.status).toBe(404);
       expect(res.body.error).toBe('Tender not found');
     });
@@ -209,9 +207,7 @@ describe('Server API Routes', () => {
     it('updates expected result date', async () => {
       insertTestTender('t-res');
 
-      const res = await request(app)
-        .patch('/api/tenders/t-res/result-date')
-        .send({ date: '2026-08-15' });
+      const res = await request(app).patch('/api/tenders/t-res/result-date').send({ date: '2026-08-15' });
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
@@ -221,17 +217,13 @@ describe('Server API Routes', () => {
     });
 
     it('returns 404 for missing tender', async () => {
-      const res = await request(app)
-        .patch('/api/tenders/missing/result-date')
-        .send({ date: '2026-08-15' });
+      const res = await request(app).patch('/api/tenders/missing/result-date').send({ date: '2026-08-15' });
       expect(res.status).toBe(404);
     });
 
     it('returns 400 for invalid date', async () => {
       insertTestTender('t-res-inv');
-      const res = await request(app)
-        .patch('/api/tenders/t-res-inv/result-date')
-        .send({ date: 'invalid-date-string' });
+      const res = await request(app).patch('/api/tenders/t-res-inv/result-date').send({ date: 'invalid-date-string' });
       expect(res.status).toBe(400);
       expect(res.body.error).toBe('Invalid date');
     });
@@ -261,9 +253,7 @@ describe('Server API Routes', () => {
     it('marks tender as viewed', async () => {
       insertTestTender('t-view', { viewed: 0 });
 
-      const res = await request(app)
-        .patch('/api/tenders/t-view/viewed')
-        .send({ viewed: true });
+      const res = await request(app).patch('/api/tenders/t-view/viewed').send({ viewed: true });
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.viewed).toBe(1);
@@ -272,9 +262,7 @@ describe('Server API Routes', () => {
     });
 
     it('returns 404 when marking missing tender as viewed', async () => {
-      const res = await request(app)
-        .patch('/api/tenders/missing/viewed')
-        .send({ viewed: true });
+      const res = await request(app).patch('/api/tenders/missing/viewed').send({ viewed: true });
       expect(res.status).toBe(404);
       expect(res.body.error).toBe('Tender not found');
     });
@@ -296,10 +284,12 @@ describe('Server API Routes', () => {
   describe('Corrigenda API (/api/corrigenda)', () => {
     it('retrieves unacknowledged corrigenda and allows acknowledging them', async () => {
       insertTestTender('t-corr');
-      db.prepare(`
+      db.prepare(
+        `
         INSERT INTO corrigendum_logs (id, tender_id, change_type, previous_value, new_value, is_acknowledged)
         VALUES ('corr-api-1', 't-corr', 'deadline_extension', '2026-06-01', '2026-06-15', 0)
-      `).run();
+      `
+      ).run();
 
       const getRes = await request(app).get('/api/corrigenda');
       expect(getRes.status).toBe(200);
@@ -356,13 +346,11 @@ describe('Server API Routes', () => {
       expect(listRes.status).toBe(200);
       expect(listRes.body.length).toBeGreaterThan(0);
 
-      const credRes = await request(app)
-        .post('/api/portals/epms_ppra/credentials')
-        .send({
-          username: 'portal_officer',
-          password: 'pass123Password!',
-          loginUrl: 'https://epms.ppra.gov.pk/custom'
-        });
+      const credRes = await request(app).post('/api/portals/epms_ppra/credentials').send({
+        username: 'portal_officer',
+        password: 'pass123Password!',
+        loginUrl: 'https://epms.ppra.gov.pk/custom'
+      });
 
       expect(credRes.status).toBe(200);
       expect(credRes.body.success).toBe(true);
@@ -418,14 +406,12 @@ describe('Server API Routes', () => {
       expect(unsafePortal2.status).toBe(400);
 
       // Success
-      const createRes = await request(app)
-        .post('/api/portals')
-        .send({
-          portal_name: 'Custom WAPDA Unit',
-          tenders_url: 'https://wapda.custom.gov.pk/tenders',
-          category: 'Federal',
-          access_mode: 'public'
-        });
+      const createRes = await request(app).post('/api/portals').send({
+        portal_name: 'Custom WAPDA Unit',
+        tenders_url: 'https://wapda.custom.gov.pk/tenders',
+        category: 'Federal',
+        access_mode: 'public'
+      });
 
       expect(createRes.status).toBe(201);
       expect(createRes.body.success).toBe(true);
@@ -439,12 +425,10 @@ describe('Server API Routes', () => {
     });
 
     it('deletes an existing portal and returns 404 for unknown portal', async () => {
-      const createRes = await request(app)
-        .post('/api/portals')
-        .send({
-          portal_name: 'Portal To Delete API',
-          tenders_url: 'https://delete-me.gov.pk/tenders'
-        });
+      const createRes = await request(app).post('/api/portals').send({
+        portal_name: 'Portal To Delete API',
+        tenders_url: 'https://delete-me.gov.pk/tenders'
+      });
       const portalId = createRes.body.portal.portal_id;
 
       const deleteRes = await request(app).delete(`/api/portals/${portalId}`);
@@ -460,13 +444,11 @@ describe('Server API Routes', () => {
       const beforeStatus = await request(app).get('/api/scan/status');
       const baseTotal = beforeStatus.body.totalPortals;
 
-      const createRes = await request(app)
-        .post('/api/portals')
-        .send({
-          portal_name: 'Custom Lifecycle Portal',
-          tenders_url: 'https://custom-lifecycle.gov.pk/tenders',
-          category: 'Federal/Regional'
-        });
+      const createRes = await request(app).post('/api/portals').send({
+        portal_name: 'Custom Lifecycle Portal',
+        tenders_url: 'https://custom-lifecycle.gov.pk/tenders',
+        category: 'Federal/Regional'
+      });
       expect(createRes.status).toBe(201);
       expect(createRes.body.portal.is_builtin).toBe(false);
       const customPortalId = createRes.body.portal.portal_id;
@@ -511,13 +493,11 @@ describe('Server API Routes', () => {
         viewed: 1
       });
 
-      const putRes = await request(app)
-        .put('/api/portals/sppra')
-        .send({
-          portal_name: 'Sindh SPPRA Unified',
-          category: 'Regulatory',
-          login_url: 'https://ppms.pprasindh.gov.pk/login'
-        });
+      const putRes = await request(app).put('/api/portals/sppra').send({
+        portal_name: 'Sindh SPPRA Unified',
+        category: 'Regulatory',
+        login_url: 'https://ppms.pprasindh.gov.pk/login'
+      });
       expect(putRes.status).toBe(200);
       expect(putRes.body.success).toBe(true);
       expect(putRes.body.portal.portal_name).toBe('Sindh SPPRA Unified');
@@ -547,12 +527,10 @@ describe('Server API Routes', () => {
     });
 
     it('DELETE /api/portals/:portalId cancels pending document_ingest_jobs, removes unreviewed New Opportunity tenders when removeUnreviewedTenders=true, preserves bookmarked and pipeline tenders, and syncs scanState.totalPortals', async () => {
-      const createRes = await request(app)
-        .post('/api/portals')
-        .send({
-          portal_name: 'Portal With Tenders & Jobs',
-          tenders_url: 'https://cleanup-test.gov.pk/tenders'
-        });
+      const createRes = await request(app).post('/api/portals').send({
+        portal_name: 'Portal With Tenders & Jobs',
+        tenders_url: 'https://cleanup-test.gov.pk/tenders'
+      });
       expect(createRes.status).toBe(201);
       const portalId = createRes.body.portal.portal_id;
 
@@ -579,19 +557,19 @@ describe('Server API Routes', () => {
       });
 
       // Enqueue pending & processing jobs across the tenders
-      db.prepare(`
+      db.prepare(
+        `
         INSERT INTO document_ingest_jobs (id, tender_id, url, status, lease_until)
         VALUES
           ('job-del-1', 't-del-unreviewed', 'https://cleanup-test.gov.pk/doc1.pdf', 'pending', NULL),
           ('job-del-2', 't-del-bookmarked', 'https://cleanup-test.gov.pk/doc2.pdf', 'pending', NULL),
           ('job-del-3', 't-del-pipeline', 'https://cleanup-test.gov.pk/doc3.pdf', 'processing', datetime('now', '+10 minutes'))
-      `).run();
+      `
+      ).run();
 
       const beforeDeleteTotal = (await request(app).get('/api/scan/status')).body.totalPortals;
 
-      const delRes = await request(app)
-        .delete(`/api/portals/${portalId}`)
-        .send({ removeUnreviewedTenders: true });
+      const delRes = await request(app).delete(`/api/portals/${portalId}`).send({ removeUnreviewedTenders: true });
 
       expect(delRes.status).toBe(200);
       expect(delRes.body).toMatchObject({
@@ -608,7 +586,9 @@ describe('Server API Routes', () => {
 
       // Remaining jobs on preserved tenders are marked failed with 'Portal deleted by operator'
       const remainingJobs = db
-        .prepare("SELECT id, status, last_error, lease_until FROM document_ingest_jobs WHERE id IN ('job-del-2', 'job-del-3') ORDER BY id ASC")
+        .prepare(
+          "SELECT id, status, last_error, lease_until FROM document_ingest_jobs WHERE id IN ('job-del-2', 'job-del-3') ORDER BY id ASC"
+        )
         .all() as any[];
       expect(remainingJobs).toEqual([
         {
@@ -725,9 +705,7 @@ describe('Server API Routes', () => {
       insertTestTender('t-unreviewed', { pipeline_status: 'New Opportunity' });
       insertTestTender('t-active', { pipeline_status: 'Preparing Bid' });
 
-      const res = await request(app)
-        .post('/api/tenders/clear')
-        .send({ unreviewedOnly: true });
+      const res = await request(app).post('/api/tenders/clear').send({ unreviewedOnly: true });
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
@@ -741,9 +719,7 @@ describe('Server API Routes', () => {
       insertTestTender('t-1', { pipeline_status: 'New Opportunity' });
       insertTestTender('t-2', { pipeline_status: 'Preparing Bid' });
 
-      const res = await request(app)
-        .post('/api/tenders/clear')
-        .send({ unreviewedOnly: false });
+      const res = await request(app).post('/api/tenders/clear').send({ unreviewedOnly: false });
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
@@ -772,9 +748,7 @@ describe('Server API Routes', () => {
 
   describe('AI Configuration, Manual Tenders & Attachments API', () => {
     it('saves, masks, and clears Google AI Studio API key via /api/ai/config and /api/ai/status', async () => {
-      const saveRes = await request(app)
-        .post('/api/ai/config')
-        .send({ apiKey: 'AIzaSyTestKey1234567890' });
+      const saveRes = await request(app).post('/api/ai/config').send({ apiKey: 'AIzaSyTestKey1234567890' });
       expect(saveRes.status).toBe(200);
       expect(saveRes.body.configured).toBe(true);
       expect(saveRes.body.maskedKey).toBe('AIza••••7890');
@@ -784,28 +758,24 @@ describe('Server API Routes', () => {
       expect(statusRes.body.configured).toBe(true);
       expect(statusRes.body.maskedKey).toBe('AIza••••7890');
 
-      const clearRes = await request(app)
-        .post('/api/ai/config')
-        .send({ apiKey: '' });
+      const clearRes = await request(app).post('/api/ai/config').send({ apiKey: '' });
       expect(clearRes.status).toBe(200);
       expect(clearRes.body.configured).toBe(false);
     });
 
     it('creates a manual tender via POST /api/tenders with automatic track matching and attachment', async () => {
       const fakePdfBase64 = Buffer.from('%PDF-1.4 Manual Tender Document').toString('base64');
-      const res = await request(app)
-        .post('/api/tenders')
-        .send({
-          title: 'Procurement of Solar Photovoltaic Inverter Systems',
-          organization: 'Punjab Energy Department',
-          reference_no: 'PED-SOLAR-2026-09',
-          closing_date: '2026-12-15',
-          estimated_value: 'PKR 32,000,000',
-          description: 'Supply and installation of 150kW hybrid solar inverters.',
-          fileBase64: fakePdfBase64,
-          filename: 'solar_notice.pdf',
-          mimeType: 'application/pdf'
-        });
+      const res = await request(app).post('/api/tenders').send({
+        title: 'Procurement of Solar Photovoltaic Inverter Systems',
+        organization: 'Punjab Energy Department',
+        reference_no: 'PED-SOLAR-2026-09',
+        closing_date: '2026-12-15',
+        estimated_value: 'PKR 32,000,000',
+        description: 'Supply and installation of 150kW hybrid solar inverters.',
+        fileBase64: fakePdfBase64,
+        filename: 'solar_notice.pdf',
+        mimeType: 'application/pdf'
+      });
 
       expect(res.status).toBe(201);
       expect(res.body.success).toBe(true);
@@ -820,16 +790,14 @@ describe('Server API Routes', () => {
     it('updates tender fields via PATCH /api/tenders/:id', async () => {
       insertTestTender('t-edit-1', { title: 'Initial Title', description: '' });
 
-      const res = await request(app)
-        .patch('/api/tenders/t-edit-1')
-        .send({
-          title: 'Updated Tender Title',
-          organization: 'Updated Dept',
-          reference_no: 'REF-UPD-99',
-          closing_date: '2026-11-30',
-          estimated_value: 'PKR 12,500,000',
-          description: '• Scope: Updated scope details\n• Eligibility: PEC C4 required'
-        });
+      const res = await request(app).patch('/api/tenders/t-edit-1').send({
+        title: 'Updated Tender Title',
+        organization: 'Updated Dept',
+        reference_no: 'REF-UPD-99',
+        closing_date: '2026-11-30',
+        estimated_value: 'PKR 12,500,000',
+        description: '• Scope: Updated scope details\n• Eligibility: PEC C4 required'
+      });
 
       expect(res.status).toBe(200);
       expect(res.body.tender.title).toBe('Updated Tender Title');
@@ -844,15 +812,13 @@ describe('Server API Routes', () => {
       insertTestTender('t-attach-1', { title: 'Tender needing notice image' });
 
       const fakePngBase64 = Buffer.from('fake-png-image-bytes').toString('base64');
-      const res = await request(app)
-        .post('/api/tenders/t-attach-1/attachments')
-        .send({
-          filename: 'notice_scan.png',
-          mimeType: 'image/png',
-          dataBase64: fakePngBase64,
-          label: 'Scanned Newspaper Notice',
-          runAi: false
-        });
+      const res = await request(app).post('/api/tenders/t-attach-1/attachments').send({
+        filename: 'notice_scan.png',
+        mimeType: 'image/png',
+        dataBase64: fakePngBase64,
+        label: 'Scanned Newspaper Notice',
+        runAi: false
+      });
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
@@ -914,9 +880,14 @@ describe('Server API Routes', () => {
       });
       try {
         vi.spyOn(ocrSvc, 'extractTenderFromImage').mockResolvedValueOnce({
-          referenceNo: 'OLD-1', organization: '', title: '',
-          closingDateISO: '2025-10-30T11:00:00+05:00', closingDateFormatted: '30 Oct 2025',
-          summaryScope: 'Expired notice', estimatedValue: null, isCorrigendum: false
+          referenceNo: 'OLD-1',
+          organization: '',
+          title: '',
+          closingDateISO: '2025-10-30T11:00:00+05:00',
+          closingDateFormatted: '30 Oct 2025',
+          summaryScope: 'Expired notice',
+          estimatedValue: null,
+          isCorrigendum: false
         });
         insertTestTender('t-expire-docs', {
           reference_no: 'OLD-1',
@@ -960,7 +931,7 @@ describe('Server API Routes', () => {
     it('serves SSE scan progress and closes cleanly', async () => {
       const http = await import('http');
 
-      await new Promise<void>((resolve) => {
+      await new Promise<void>(resolve => {
         const srv = app.listen(0, '127.0.0.1', () => {
           const port = (srv.address() as any).port;
           const req = http.get(`http://127.0.0.1:${port}/api/scan/progress`, (res: any) => {
@@ -1021,7 +992,7 @@ describe('Server API Routes', () => {
       let srv: any;
       try {
         srv = await startServer();
-        await new Promise<void>((resolve) => srv.on('listening', resolve));
+        await new Promise<void>(resolve => srv.on('listening', resolve));
         expect(srv.listening).toBe(true);
 
         const port = (srv.address() as any).port;
@@ -1042,12 +1013,14 @@ describe('Server API Routes', () => {
         restoreScheduler();
         resetSchedulerPorts();
         if (srv) {
-          await new Promise<void>((resolve) => srv.close(() => resolve()));
+          await new Promise<void>(resolve => srv.close(() => resolve()));
         }
         process.env.NODE_ENV = prevEnv;
         process.env.PORT = prevPort;
         if (createdDistFixture) {
-          try { fs.rmSync(distIndex, { force: true }); } catch {}
+          try {
+            fs.rmSync(distIndex, { force: true });
+          } catch {}
         }
       }
     });
@@ -1073,14 +1046,14 @@ describe('Server API Routes', () => {
       let srv: any;
       try {
         srv = await startServer();
-        await new Promise<void>((resolve) => srv.on('listening', resolve));
+        await new Promise<void>(resolve => srv.on('listening', resolve));
         expect(srv.listening).toBe(true);
       } finally {
         stopStartupScheduler();
         restoreScheduler();
         resetSchedulerPorts();
         if (srv) {
-          await new Promise<void>((resolve) => srv.close(() => resolve()));
+          await new Promise<void>(resolve => srv.close(() => resolve()));
         }
         process.env.NODE_ENV = prevEnv;
         process.env.PORT = prevPort;
@@ -1111,13 +1084,13 @@ describe('Server API Routes', () => {
       let handler: any;
       try {
         const srv = await startServer();
-        await new Promise<void>((resolve) => srv.on('listening', resolve));
+        await new Promise<void>(resolve => srv.on('listening', resolve));
 
         const sigintListeners = process.listeners('SIGINT');
         handler = sigintListeners[sigintListeners.length - 1];
         expect(handler).toBeDefined();
 
-        await new Promise<void>((resolve) => {
+        await new Promise<void>(resolve => {
           const origSrvClose = srv.close.bind(srv);
           srv.close = ((cb: any) => {
             origSrvClose(() => {
@@ -1184,9 +1157,7 @@ describe('Server API Routes', () => {
       expect(badEmail.status).toBe(400);
 
       // Test digest returns 400 when neither webhook nor SMTP is configured
-      const unconfiguredTest = await request(app)
-        .post('/api/system/digest/test')
-        .send({ channel: 'email' });
+      const unconfiguredTest = await request(app).post('/api/system/digest/test').send({ channel: 'email' });
       expect(unconfiguredTest.status).toBe(400);
 
       // Save valid SMTP config with password
@@ -1224,9 +1195,7 @@ describe('Server API Routes', () => {
       const sendEmailMock = vi.fn().mockResolvedValue(undefined);
       const restorePorts = configureSchedulerPorts({ sendDigestEmail: sendEmailMock });
       try {
-        const testRes = await request(app)
-          .post('/api/system/digest/test')
-          .send({ channel: 'email' });
+        const testRes = await request(app).post('/api/system/digest/test').send({ channel: 'email' });
         expect(testRes.status).toBe(200);
         expect(testRes.body.sentChannels).toEqual(['email']);
         expect(sendEmailMock).toHaveBeenCalledTimes(1);
@@ -1265,9 +1234,7 @@ describe('Server API Routes', () => {
       });
       const isolatedApp = createApp(createRuntimeContext({ startCrawlerScan: startSpy }));
 
-      const res = await request(isolatedApp)
-        .post('/api/scan/start')
-        .send({ portalId: 'epms_ppra', depth: 'deep' });
+      const res = await request(isolatedApp).post('/api/scan/start').send({ portalId: 'epms_ppra', depth: 'deep' });
 
       expect(res.status).toBe(200);
       expect(res.body.scanDepth).toBe('deep');
@@ -1280,9 +1247,7 @@ describe('Server API Routes', () => {
       const prevToken = process.env.TENDER_SHUTDOWN_TOKEN;
       delete process.env.TENDER_SHUTDOWN_TOKEN;
       try {
-        const res = await request(app)
-          .post('/api/system/shutdown')
-          .set('X-Shutdown-Token', 'any-token');
+        const res = await request(app).post('/api/system/shutdown').set('X-Shutdown-Token', 'any-token');
         expect(res.status).toBe(403);
         expect(res.body.success).toBe(false);
       } finally {
@@ -1302,9 +1267,7 @@ describe('Server API Routes', () => {
         const missing = await request(app).post('/api/system/shutdown');
         expect(missing.status).toBe(403);
 
-        const wrongLength = await request(app)
-          .post('/api/system/shutdown')
-          .set('X-Shutdown-Token', 'short');
+        const wrongLength = await request(app).post('/api/system/shutdown').set('X-Shutdown-Token', 'short');
         expect(wrongLength.status).toBe(403);
 
         const sameLengthWrong = await request(app)
@@ -1413,9 +1376,7 @@ describe('Server API Routes', () => {
       insertTestTender('t-val-env');
 
       // 1. Strict boolean on PATCH /api/tenders/:id/viewed rejects string "false"
-      const badViewed = await request(app)
-        .patch('/api/tenders/t-val-env/viewed')
-        .send({ viewed: 'false' });
+      const badViewed = await request(app).patch('/api/tenders/t-val-env/viewed').send({ viewed: 'false' });
       expect(badViewed.status).toBe(400);
       expect(badViewed.body).toEqual({
         success: false,
@@ -1426,9 +1387,7 @@ describe('Server API Routes', () => {
       });
 
       // 2. Strict boolean on POST /api/tenders/clear rejects string "yes"
-      const badClear = await request(app)
-        .post('/api/tenders/clear')
-        .send({ unreviewedOnly: 'yes' });
+      const badClear = await request(app).post('/api/tenders/clear').send({ unreviewedOnly: 'yes' });
       expect(badClear.status).toBe(400);
       expect(badClear.body).toEqual({
         success: false,
@@ -1439,9 +1398,7 @@ describe('Server API Routes', () => {
       });
 
       // 3. Numeric validation on POST /api/system/ingest-budgets
-      const badBudget = await request(app)
-        .post('/api/system/ingest-budgets')
-        .send({ maxFileMb: 'not-a-number' });
+      const badBudget = await request(app).post('/api/system/ingest-budgets').send({ maxFileMb: 'not-a-number' });
       expect(badBudget.status).toBe(400);
       expect(badBudget.body).toEqual({
         success: false,
@@ -1452,9 +1409,7 @@ describe('Server API Routes', () => {
       });
 
       // 4. Enum validation on POST /api/scan/start depth
-      const badDepth = await request(app)
-        .post('/api/scan/start')
-        .send({ depth: 'full' });
+      const badDepth = await request(app).post('/api/scan/start').send({ depth: 'full' });
       expect(badDepth.status).toBe(400);
       expect(badDepth.body).toEqual({
         success: false,
@@ -1476,9 +1431,7 @@ describe('Server API Routes', () => {
       });
 
       // 6. Rejects numeric timestamp on PATCH /api/tenders/:id/result-date with exact 'Invalid date'
-      const badDateNum = await request(app)
-        .patch('/api/tenders/t-val-env/result-date')
-        .send({ date: 1700000000000 });
+      const badDateNum = await request(app).patch('/api/tenders/t-val-env/result-date').send({ date: 1700000000000 });
       expect(badDateNum.status).toBe(400);
       expect(badDateNum.body).toEqual({
         success: false,
@@ -1602,9 +1555,7 @@ describe('Server API Routes', () => {
         .send({ title: 'SSRF Tender', direct_url: 'http://127.0.0.1:8080/internal' });
       expect(ssrfCreate.status).toBe(400);
 
-      const hashCreate = await request(app)
-        .post('/api/tenders')
-        .send({ title: 'Hash Link Tender', direct_url: '#' });
+      const hashCreate = await request(app).post('/api/tenders').send({ title: 'Hash Link Tender', direct_url: '#' });
       expect(hashCreate.status).toBe(201);
       const createdId = hashCreate.body.tender.id;
 
@@ -1678,8 +1629,8 @@ describe('Server API Routes', () => {
 
       const res = await request(app).get('/api/export/csv?scope=inbox&watchingOnly=true');
       expect(res.status).toBe(200);
-      expect(res.text).toContain('"=HYPERLINK'.replace('"=H', "\"'=H"));
-      expect(res.text).toContain('"+SUM'.replace('"+S', "\"'+S"));
+      expect(res.text).toContain('"=HYPERLINK'.replace('"=H', '"\'=H'));
+      expect(res.text).toContain('"+SUM'.replace('"+S', '"\'+S'));
     });
 
     it('returns 404 on POST /api/corrigenda/:id/acknowledge for missing corrigendum', async () => {
@@ -1711,15 +1662,13 @@ describe('Server API Routes', () => {
       expect(listComps.body.some((c: any) => c.id === companyId)).toBe(true);
 
       // Empty document upload rejected (400)
-      const emptyDoc = await request(app)
-        .post('/api/vault/documents')
-        .send({
-          company_id: companyId,
-          title: 'Empty Doc',
-          doc_kind: 'past_proposal',
-          filename: 'empty.txt',
-          base64Data: ' '
-        });
+      const emptyDoc = await request(app).post('/api/vault/documents').send({
+        company_id: companyId,
+        title: 'Empty Doc',
+        doc_kind: 'past_proposal',
+        filename: 'empty.txt',
+        base64Data: ' '
+      });
       expect(emptyDoc.status).toBe(400);
 
       // Valid text document upload + list + search
@@ -1730,7 +1679,9 @@ describe('Server API Routes', () => {
           title: 'Solar Methodology Profile',
           doc_kind: 'company_profile',
           filename: 'methodology.txt',
-          base64Data: Buffer.from('Horizon Systems provides turnkey solar microgrid engineering in Pakistan.').toString('base64')
+          base64Data: Buffer.from('Horizon Systems provides turnkey solar microgrid engineering in Pakistan.').toString(
+            'base64'
+          )
         });
       expect(docRes.status).toBe(201);
       const docId = docRes.body.document.id;
@@ -1746,24 +1697,20 @@ describe('Server API Routes', () => {
       expect(searchRes.body.hits.length).toBeGreaterThan(0);
 
       // Invalid valid_until and unknown source_item_id rejected cleanly
-      const badDateCard = await request(app)
-        .post('/api/vault/cards')
-        .send({
-          company_id: companyId,
-          card_type: 'statutory_proof',
-          title: 'Bad Date Cert',
-          valid_until: 'not-a-date'
-        });
+      const badDateCard = await request(app).post('/api/vault/cards').send({
+        company_id: companyId,
+        card_type: 'statutory_proof',
+        title: 'Bad Date Cert',
+        valid_until: 'not-a-date'
+      });
       expect(badDateCard.status).toBe(400);
 
-      const badFkCard = await request(app)
-        .post('/api/vault/cards')
-        .send({
-          company_id: companyId,
-          card_type: 'statutory_proof',
-          title: 'Missing Doc FK',
-          source_item_id: 'missing-doc-999'
-        });
+      const badFkCard = await request(app).post('/api/vault/cards').send({
+        company_id: companyId,
+        card_type: 'statutory_proof',
+        title: 'Missing Doc FK',
+        source_item_id: 'missing-doc-999'
+      });
       expect(badFkCard.status).toBe(400);
 
       // Valid card -> verify -> warnings -> delete cleanup
@@ -1779,9 +1726,7 @@ describe('Server API Routes', () => {
       expect(cardRes.status).toBe(201);
       const cardId = cardRes.body.card.id;
 
-      const verifyRes = await request(app)
-        .patch(`/api/vault/cards/${cardId}/verify`)
-        .send({ verified: true });
+      const verifyRes = await request(app).patch(`/api/vault/cards/${cardId}/verify`).send({ verified: true });
       expect(verifyRes.status).toBe(200);
       expect(verifyRes.body.card.verified).toBe(1);
 
@@ -1806,9 +1751,7 @@ describe('Server API Routes', () => {
       const forms = detectRes.body.forms;
       expect(forms.length).toBeGreaterThan(0);
 
-      const patchForm = await request(app)
-        .patch(`/api/proposals/forms/${forms[0].id}`)
-        .send({ status: 'skip' });
+      const patchForm = await request(app).patch(`/api/proposals/forms/${forms[0].id}`).send({ status: 'skip' });
       expect(patchForm.status).toBe(200);
       expect(patchForm.body.form.status).toBe('skip');
 
@@ -1940,18 +1883,26 @@ describe('Server API Routes', () => {
     });
 
     it('inspects, retries, and dismisses failed document jobs (3.5) and redrafts proposal sections as .docx snippets (3.2)', async () => {
-      insertTestTender('t-queue-fail-1', { title: 'Solar Grid Upgrade RFP', portal_id: 'epms_ppra', portal_name: 'Federal PPRA (EPMS)' });
-      db.prepare(`
+      insertTestTender('t-queue-fail-1', {
+        title: 'Solar Grid Upgrade RFP',
+        portal_id: 'epms_ppra',
+        portal_name: 'Federal PPRA (EPMS)'
+      });
+      db.prepare(
+        `
         INSERT INTO document_ingest_jobs (id, tender_id, url, label, priority, status, attempts, max_attempts, last_error)
         VALUES
           ('job-fail-1', 't-queue-fail-1', 'https://example.test/doc1.pdf', 'RFP PDF', 1, 'failed', 3, 3, 'HTTP 503 Service Unavailable'),
           ('job-fail-2', 't-queue-fail-1', 'https://example.test/doc2.pdf', 'BOQ PDF', 2, 'failed', 3, 3, 'Connection timeout')
-      `).run();
+      `
+      ).run();
 
       const failedRes = await request(app).get('/api/system/ingest-jobs/failed');
       expect(failedRes.status).toBe(200);
       expect(failedRes.body.totalFailed).toBe(2);
-      expect(failedRes.body.jobs.some((j: any) => j.id === 'job-fail-1' && j.last_error === 'HTTP 503 Service Unavailable')).toBe(true);
+      expect(
+        failedRes.body.jobs.some((j: any) => j.id === 'job-fail-1' && j.last_error === 'HTTP 503 Service Unavailable')
+      ).toBe(true);
 
       const storageRes = await request(app).get('/api/storage');
       expect(storageRes.status).toBe(200);
@@ -1961,7 +1912,9 @@ describe('Server API Routes', () => {
       const retryRes = await request(app).post('/api/system/ingest-jobs/job-fail-1/retry');
       expect(retryRes.status).toBe(200);
       expect(retryRes.body.success).toBe(true);
-      const job1Row = db.prepare('SELECT status, attempts FROM document_ingest_jobs WHERE id = ?').get('job-fail-1') as any;
+      const job1Row = db
+        .prepare('SELECT status, attempts FROM document_ingest_jobs WHERE id = ?')
+        .get('job-fail-1') as any;
       expect(['pending', 'processing']).toContain(job1Row.status);
       expect(job1Row.attempts).toBeLessThanOrEqual(1);
 
@@ -1975,12 +1928,10 @@ describe('Server API Routes', () => {
       expect((await request(app).delete('/api/system/ingest-jobs/missing')).status).toBe(404);
 
       // Section-level redraft & snippet download (3.2)
-      const redraftRes = await request(app)
-        .post('/api/proposals/t-queue-fail-1/redraft-section')
-        .send({
-          sectionHeading: 'Approach & Methodology',
-          instructions: 'Focus on 24/7 SCADA O&M SLAs and local engineering team.'
-        });
+      const redraftRes = await request(app).post('/api/proposals/t-queue-fail-1/redraft-section').send({
+        sectionHeading: 'Approach & Methodology',
+        instructions: 'Focus on 24/7 SCADA O&M SLAs and local engineering team.'
+      });
       expect(redraftRes.status).toBe(200);
       expect(redraftRes.body.success).toBe(true);
       expect(redraftRes.body.mode).toBe('deterministic');

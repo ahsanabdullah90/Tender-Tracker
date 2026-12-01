@@ -98,19 +98,28 @@ export function createProposalsRouter(): Router {
     res.json({ success: true, form: updated });
   });
 
-  router.post('/:tenderId/generate', validateBody(generatePackSchema), asyncHandler(async (req: Request, res: Response) => {
-    const { packType, customTitle } = getValidatedBody<InferSchema<typeof generatePackSchema>>(res, req);
-    if (packType === 'custom_document') {
-      return sendError(res, 400, 'Use /custom-outline and /approve-outline to build custom documents', 'VALIDATION_ERROR');
-    }
-    const draft = await generateProposalPack({
-      tenderId: req.params.tenderId,
-      packType,
-      customTitle
-    });
-    if (!draft) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
-    res.status(201).json({ success: true, draft });
-  }));
+  router.post(
+    '/:tenderId/generate',
+    validateBody(generatePackSchema),
+    asyncHandler(async (req: Request, res: Response) => {
+      const { packType, customTitle } = getValidatedBody<InferSchema<typeof generatePackSchema>>(res, req);
+      if (packType === 'custom_document') {
+        return sendError(
+          res,
+          400,
+          'Use /custom-outline and /approve-outline to build custom documents',
+          'VALIDATION_ERROR'
+        );
+      }
+      const draft = await generateProposalPack({
+        tenderId: req.params.tenderId,
+        packType,
+        customTitle
+      });
+      if (!draft) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+      res.status(201).json({ success: true, draft });
+    })
+  );
 
   router.post('/drafts/:draftId/working-copy', (req: Request, res: Response) => {
     const existing = getProposalDraftById(req.params.draftId);
@@ -131,31 +140,35 @@ export function createProposalsRouter(): Router {
     bodyOverride: v.optional(v.string())
   });
 
-  router.post('/drafts/:draftId/promote-to-vault', validateBody(promoteDraftSchema), asyncHandler(async (req: Request, res: Response) => {
-    const existing = getProposalDraftById(req.params.draftId);
-    if (!existing) return sendError(res, 404, 'Proposal draft not found', 'NOT_FOUND');
-    const body = getValidatedBody<InferSchema<typeof promoteDraftSchema>>(res, req);
-    try {
-      const result = await promoteDraftToVault({
-        draftId: req.params.draftId,
-        companyId: body.companyId,
-        cardType: body.cardType,
-        title: body.title,
-        sectionHeading: body.sectionHeading,
-        bodyOverride: body.bodyOverride
-      });
-      if (!result) return sendError(res, 404, 'Proposal draft or tender not found', 'NOT_FOUND');
-      res.status(201).json({ success: true, card: result.card, source: result.source });
-    } catch (err: any) {
-      if (err?.code === 'NOT_FOUND') {
-        return sendError(res, 404, err.message || 'Target company not found', 'NOT_FOUND');
+  router.post(
+    '/drafts/:draftId/promote-to-vault',
+    validateBody(promoteDraftSchema),
+    asyncHandler(async (req: Request, res: Response) => {
+      const existing = getProposalDraftById(req.params.draftId);
+      if (!existing) return sendError(res, 404, 'Proposal draft not found', 'NOT_FOUND');
+      const body = getValidatedBody<InferSchema<typeof promoteDraftSchema>>(res, req);
+      try {
+        const result = await promoteDraftToVault({
+          draftId: req.params.draftId,
+          companyId: body.companyId,
+          cardType: body.cardType,
+          title: body.title,
+          sectionHeading: body.sectionHeading,
+          bodyOverride: body.bodyOverride
+        });
+        if (!result) return sendError(res, 404, 'Proposal draft or tender not found', 'NOT_FOUND');
+        res.status(201).json({ success: true, card: result.card, source: result.source });
+      } catch (err: any) {
+        if (err?.code === 'NOT_FOUND') {
+          return sendError(res, 404, err.message || 'Target company not found', 'NOT_FOUND');
+        }
+        if (err?.code === 'NO_COMPANY') {
+          return sendError(res, 400, err.message || 'Create a company in Firm Vault first', 'VALIDATION_ERROR');
+        }
+        throw err;
       }
-      if (err?.code === 'NO_COMPANY') {
-        return sendError(res, 400, err.message || 'Create a company in Firm Vault first', 'VALIDATION_ERROR');
-      }
-      throw err;
-    }
-  }));
+    })
+  );
 
   router.post('/:tenderId/custom-outline', validateBody(createOutlineSchema), (req: Request, res: Response) => {
     const { title, topic } = getValidatedBody<InferSchema<typeof createOutlineSchema>>(res, req);
@@ -164,21 +177,25 @@ export function createProposalsRouter(): Router {
     res.status(201).json({ success: true, draft });
   });
 
-  router.post('/drafts/:draftId/approve-outline', validateBody(approveOutlineSchema), asyncHandler(async (req: Request, res: Response) => {
-    const existing = getProposalDraftById(req.params.draftId);
-    if (!existing) return sendError(res, 404, 'Custom outline draft not found', 'NOT_FOUND');
-    if (existing.pack_type !== 'custom_document' || existing.status === 'submitted') {
-      return sendError(res, 400, 'Draft is not an editable custom_document outline', 'VALIDATION_ERROR');
-    }
-    const { outline } = getValidatedBody<InferSchema<typeof approveOutlineSchema>>(res, req);
-    const finalOutline = outline && outline.length > 0 ? outline : existing.outline_json || [];
-    if (finalOutline.length === 0) {
-      return sendError(res, 400, 'Custom outline cannot be empty', 'VALIDATION_ERROR');
-    }
-    const draft = await approveAndBuildCustomDocument(req.params.draftId, outline);
-    if (!draft) return sendError(res, 404, 'Custom outline draft not found', 'NOT_FOUND');
-    res.json({ success: true, draft });
-  }));
+  router.post(
+    '/drafts/:draftId/approve-outline',
+    validateBody(approveOutlineSchema),
+    asyncHandler(async (req: Request, res: Response) => {
+      const existing = getProposalDraftById(req.params.draftId);
+      if (!existing) return sendError(res, 404, 'Custom outline draft not found', 'NOT_FOUND');
+      if (existing.pack_type !== 'custom_document' || existing.status === 'submitted') {
+        return sendError(res, 400, 'Draft is not an editable custom_document outline', 'VALIDATION_ERROR');
+      }
+      const { outline } = getValidatedBody<InferSchema<typeof approveOutlineSchema>>(res, req);
+      const finalOutline = outline && outline.length > 0 ? outline : existing.outline_json || [];
+      if (finalOutline.length === 0) {
+        return sendError(res, 400, 'Custom outline cannot be empty', 'VALIDATION_ERROR');
+      }
+      const draft = await approveAndBuildCustomDocument(req.params.draftId, outline);
+      if (!draft) return sendError(res, 404, 'Custom outline draft not found', 'NOT_FOUND');
+      res.json({ success: true, draft });
+    })
+  );
 
   router.get('/drafts/:draftId/download', validateQuery(downloadQuerySchema), (req: Request, res: Response) => {
     const draft = getProposalDraftById(req.params.draftId);
@@ -217,23 +234,32 @@ export function createProposalsRouter(): Router {
     }
     const snapshot = freezeSubmittedSnapshot(req.params.tenderId);
     if (!snapshot) {
-      return sendError(res, 400, 'No generated proposal files are available to freeze into a snapshot', 'VALIDATION_ERROR');
+      return sendError(
+        res,
+        400,
+        'No generated proposal files are available to freeze into a snapshot',
+        'VALIDATION_ERROR'
+      );
     }
     res.status(201).json({ success: true, snapshot });
   });
 
   // 3.2 Section-Level AI Redrafting & Paste-In Snippets
-  router.post('/:tenderId/redraft-section', validateBody(redraftSectionSchema), asyncHandler(async (req: Request, res: Response) => {
-    const body = getValidatedBody<InferSchema<typeof redraftSectionSchema>>(res, req);
-    const result = await redraftProposalSection({
-      tenderId: req.params.tenderId,
-      sectionHeading: body.sectionHeading,
-      instructions: body.instructions,
-      currentText: body.currentText
-    });
-    if (!result) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
-    res.json({ success: true, ...result });
-  }));
+  router.post(
+    '/:tenderId/redraft-section',
+    validateBody(redraftSectionSchema),
+    asyncHandler(async (req: Request, res: Response) => {
+      const body = getValidatedBody<InferSchema<typeof redraftSectionSchema>>(res, req);
+      const result = await redraftProposalSection({
+        tenderId: req.params.tenderId,
+        sectionHeading: body.sectionHeading,
+        instructions: body.instructions,
+        currentText: body.currentText
+      });
+      if (!result) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+      res.json({ success: true, ...result });
+    })
+  );
 
   router.get('/:tenderId/snippets/:filename', (req: Request, res: Response) => {
     const { tenderId, filename } = req.params;

@@ -31,7 +31,11 @@ function readCellTextWithLineBreaks($: cheerio.CheerioAPI, cellEl: any): string 
   const clone = $(cellEl).clone();
   clone.find('.vacanciesTable__cell__label').remove();
   clone.find('br').replaceWith(' ');
-  return clone.text().replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+  return clone
+    .text()
+    .replace(/\u00a0/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function readBlockTextWithBreaks($: cheerio.CheerioAPI, el: any): string {
@@ -100,11 +104,7 @@ export function parseUndpReference(
   return { referenceNo, secondaryRef, revision };
 }
 
-export function isPakistanUndpRow(params: {
-  officeCountry: string;
-  refNo: string;
-  title: string;
-}): boolean {
+export function isPakistanUndpRow(params: { officeCountry: string; refNo: string; title: string }): boolean {
   const office = params.officeCountry.trim();
   const ref = params.refNo.trim();
   const title = params.title.trim();
@@ -118,11 +118,7 @@ export function isPakistanUndpRow(params: {
   return false;
 }
 
-export function isExcludedUndpIndividualNotice(params: {
-  process: string;
-  title: string;
-  rowClass?: string;
-}): boolean {
+export function isExcludedUndpIndividualNotice(params: { process: string; title: string; rowClass?: string }): boolean {
   const process = params.process.trim();
   const title = params.title.trim();
   const rowClass = params.rowClass || '';
@@ -164,7 +160,10 @@ export interface UndpDetailParsed {
 
 function stripQuantumRegistrationFooter(text: string): string {
   return text
-    .replace(/\bRegistration in Quantum\s*:[\s\S]*?(?=\bNote\s*:|\bAll the local supplier|\bThank you\b|\bRegards,|$)/i, '')
+    .replace(
+      /\bRegistration in Quantum\s*:[\s\S]*?(?=\bNote\s*:|\bAll the local supplier|\bThank you\b|\bRegards,|$)/i,
+      ''
+    )
     .trim();
 }
 
@@ -175,16 +174,16 @@ function extractConciseScopeHeadline(cleanedIntro: string): string {
     .filter(Boolean)
     .filter(
       l =>
-        !/^(?:UNDP-[A-Z]+-\d{4}-\d+|REQUEST FOR PROPOSAL|INVITATION TO BID|REQUEST FOR QUOTATION|EXPRESSION OF INTEREST|SECTION\s+\d+\s*:)/i.test(l)
+        !/^(?:UNDP-[A-Z]+-\d{4}-\d+|REQUEST FOR PROPOSAL|INVITATION TO BID|REQUEST FOR QUOTATION|EXPRESSION OF INTEREST|SECTION\s+\d+\s*:)/i.test(
+          l
+        )
     );
   return lines[0] || '';
 }
 
 export function parseUndpDetailHtml(html: string, portal: PortalDefinition): UndpDetailParsed | null {
   const $ = cheerio.load(html);
-  const title = ($('.post-wrapper h2, main h2').first().text() || $('title').text() || '')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const title = ($('.post-wrapper h2, main h2').first().text() || $('title').text() || '').replace(/\s+/g, ' ').trim();
 
   const metadata: Record<string, string> = {};
   let contact = '';
@@ -263,9 +262,7 @@ export function parseUndpDetailHtml(html: string, portal: PortalDefinition): Und
   const cleanedIntro = stripQuantumRegistrationFooter(introText);
   const scopeHeadline = extractConciseScopeHeadline(cleanedIntro);
 
-  const preBidMatch = cleanedIntro.match(
-    /pre[-\s]?(?:proposal|bid)\s+(?:meeting|conference)[^\n]{0,180}/i
-  )?.[0];
+  const preBidMatch = cleanedIntro.match(/pre[-\s]?(?:proposal|bid)\s+(?:meeting|conference)[^\n]{0,180}/i)?.[0];
   const currencyMatches = Array.from(
     cleanedIntro.matchAll(/All the (?:local|international) suppliers?[^\n]{0,160}/gi),
     m => m[0].replace(/\s+/g, ' ').trim()
@@ -477,9 +474,7 @@ export const undpAdapter: PortalAdapter = {
             item.isCorrigendum = true;
           }
           if (detail.directAttachments.length > 0) {
-            item.attachmentUrls = Array.from(
-              new Set([...(item.attachmentUrls || []), ...detail.directAttachments])
-            );
+            item.attachmentUrls = Array.from(new Set([...(item.attachmentUrls || []), ...detail.directAttachments]));
           }
         } catch {
           // Graceful fallback: keep row-level metadata extracted from index.cfm

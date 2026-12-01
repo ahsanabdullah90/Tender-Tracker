@@ -12,13 +12,7 @@ interface TenderRowProps {
   onSelect: () => void;
 }
 
-export function TenderRow({
-  tender,
-  docQueue,
-  selected,
-  unread,
-  onSelect,
-}: TenderRowProps) {
+export function TenderRow({ tender, docQueue, selected, unread, onSelect }: TenderRowProps) {
   const tracks = asList<string>(tender.domain_tracks);
   const keywords = asList<string>(tender.matched_keywords);
   const files = asList<{ label?: string; localPath: string }>(tender.cached_dossiers);
@@ -75,7 +69,9 @@ export function TenderRow({
             </span>
           )}
           {Boolean(tender.has_corrigendum) && <TriangleAlert className="h-4 w-4 text-warn" aria-label="Amended" />}
-          {Boolean(tender.is_bookmarked) && <Bookmark className="h-4 w-4 fill-current text-accent" aria-label="Bookmarked" />}
+          {Boolean(tender.is_bookmarked) && (
+            <Bookmark className="h-4 w-4 fill-current text-accent" aria-label="Bookmarked" />
+          )}
         </span>
       </div>
       <div className="mt-2 line-clamp-2 text-sm font-semibold leading-snug">{tender.title}</div>

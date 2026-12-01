@@ -120,7 +120,11 @@ function resolveBoqPdfUrl(attachDoc: string): string | null {
   if (!attachDoc || !/\.pdf$/i.test(attachDoc)) return null;
   return /^https?:\/\//i.test(attachDoc)
     ? normalizeBppraUrl(attachDoc)
-    : `${BPPRA_REPORT_API_BASE}/Images/BOQManual/${attachDoc.replace(/^\/+/, '').split('/').map(s => encodeURIComponent(s)).join('/')}`;
+    : `${BPPRA_REPORT_API_BASE}/Images/BOQManual/${attachDoc
+        .replace(/^\/+/, '')
+        .split('/')
+        .map(s => encodeURIComponent(s))
+        .join('/')}`;
 }
 
 function extractBppraEligibility(eligibility: any[]): {
@@ -146,7 +150,10 @@ function extractBppraEligibility(eligibility: any[]): {
       pushUnique(requiredRegistrations, 'BRA Registration');
     }
     if (row.PECCheck || /\b(pec|pakistan engineering council)\b/i.test(combined)) {
-      pushUnique(requiredRegistrations, cleanText(row.SpecializedCode) ? `PEC (${cleanText(row.SpecializedCode)})` : 'PEC Registration');
+      pushUnique(
+        requiredRegistrations,
+        cleanText(row.SpecializedCode) ? `PEC (${cleanText(row.SpecializedCode)})` : 'PEC Registration'
+      );
     }
     if (row.SalesTaxCheck || /\b(gst|sales tax|strn)\b/i.test(combined)) {
       pushUnique(requiredRegistrations, 'Sales Tax / GST');
@@ -160,7 +167,9 @@ function extractBppraEligibility(eligibility: any[]): {
     if (
       row.RelevantCheck ||
       row.FinancialCapabilityCheck ||
-      /\b(experience|turnover|financial capacity|financial capability|similar nature|similar assignment|annual)\b/i.test(`${factor} ${desc}`)
+      /\b(experience|turnover|financial capacity|financial capability|similar nature|similar assignment|annual)\b/i.test(
+        `${factor} ${desc}`
+      )
     ) {
       const expLine = desc || factor;
       if (expLine && !experienceParts.includes(expLine)) {
@@ -201,18 +210,14 @@ export function parseBppraNitApiResponse(raw: any): BppraDetailMeta | null {
     const payType = cleanText(bd.BidPaymentType);
     const payMethod = cleanText(bd.BidSecurityPaymentMethod);
     const methodLabel = payType || (payMethod && !/^[\d,\s]+$/.test(payMethod) ? payMethod : '');
-    bidSecurityAmount = methodLabel
-      ? `${secPct}% (${methodLabel.replace(/,(?=\S)/g, ', ')})`
-      : `${secPct}%`;
+    bidSecurityAmount = methodLabel ? `${secPct}% (${methodLabel.replace(/,(?=\S)/g, ', ')})` : `${secPct}%`;
   } else if (cleanText(bd.BidSecurity)) {
     bidSecurityAmount = cleanText(bd.BidSecurity);
   }
 
   // 2. Tender Document Fee
   const docFee = Number(bd.TenderDocFee);
-  const tenderFee = Number.isFinite(docFee) && docFee > 0
-    ? `PKR ${docFee.toLocaleString('en-US')}`
-    : null;
+  const tenderFee = Number.isFinite(docFee) && docFee > 0 ? `PKR ${docFee.toLocaleString('en-US')}` : null;
 
   // 3. Required Registrations & Experience from EligibilityCriteria
   const { requiredRegistrations, requiredExperience, eligibilityTextLines } = extractBppraEligibility(eligibility);
@@ -224,7 +229,8 @@ export function parseBppraNitApiResponse(raw: any): BppraDetailMeta | null {
     if (!item || typeof item !== 'object') continue;
     const name = cleanText(item.ItemName || item.SubItemName || item.SubsubItemName || item.ItemDetail);
     const detail = cleanText(item.ItemDetail);
-    const qty = item.Quantity !== null && item.Quantity !== undefined && item.Quantity !== '' ? String(item.Quantity).trim() : '';
+    const qty =
+      item.Quantity !== null && item.Quantity !== undefined && item.Quantity !== '' ? String(item.Quantity).trim() : '';
     if (!name) continue;
     const line = qty ? `${name} (Qty: ${qty})` : name;
     if (deliverablesSummary.length < 8) pushUnique(deliverablesSummary, line);
@@ -256,7 +262,10 @@ export function parseBppraNitApiResponse(raw: any): BppraDetailMeta | null {
     cleanText(bd.AgencyName || bd.Agency) ? `Procuring Agency: ${cleanText(bd.AgencyName || bd.Agency)}` : '',
     cleanText(bd.BiddingPlace) ? `Submission Place: ${cleanText(bd.BiddingPlace)}` : '',
     cleanText(bd.Address) ? `Address: ${cleanText(bd.Address)}` : '',
-    bd.ApprovedBudget !== null && bd.ApprovedBudget !== undefined && bd.ApprovedBudget !== '' && Number.isFinite(budgetNum)
+    bd.ApprovedBudget !== null &&
+    bd.ApprovedBudget !== undefined &&
+    bd.ApprovedBudget !== '' &&
+    Number.isFinite(budgetNum)
       ? `Approved Budget: PKR ${budgetNum.toLocaleString('en-US')}`
       : '',
     bidMethod ? `Method: ${bidMethod}` : '',
@@ -304,9 +313,7 @@ export function parseBppraRfpApiResponse(raw: any): BppraDetailMeta | null {
   }
 
   const rawFee = Number(doc.TenderDocFee ?? doc.PayableAmount);
-  const tenderFee = Number.isFinite(rawFee) && rawFee > 0
-    ? `PKR ${rawFee.toLocaleString('en-US')}`
-    : null;
+  const tenderFee = Number.isFinite(rawFee) && rawFee > 0 ? `PKR ${rawFee.toLocaleString('en-US')}` : null;
 
   const qWeight = Number(doc.QualityWeightage);
   const cWeight = Number(doc.CostWeightage);
@@ -339,7 +346,10 @@ export function parseBppraRfpApiResponse(raw: any): BppraDetailMeta | null {
     cleanText(doc.ProcurementTitle),
     cleanText(doc.AgencyName || doc.Agency) ? `Procuring Agency: ${cleanText(doc.AgencyName || doc.Agency)}` : '',
     cleanText(doc.Address || doc.Address1) ? `Address: ${cleanText(doc.Address || doc.Address1)}` : '',
-    doc.ApprovedBudget !== null && doc.ApprovedBudget !== undefined && doc.ApprovedBudget !== '' && Number.isFinite(budgetNum)
+    doc.ApprovedBudget !== null &&
+    doc.ApprovedBudget !== undefined &&
+    doc.ApprovedBudget !== '' &&
+    Number.isFinite(budgetNum)
       ? `Approved Budget: PKR ${budgetNum.toLocaleString('en-US')}`
       : '',
     bidMethod ? `Method: ${bidMethod}` : '',
@@ -387,9 +397,7 @@ export function parseBppraPqnApiResponse(raw: any): BppraDetailMeta | null {
   }
 
   const rawFee = Number(doc.TenderDocFee ?? doc.PayableAmount);
-  const tenderFee = Number.isFinite(rawFee) && rawFee > 0
-    ? `PKR ${rawFee.toLocaleString('en-US')}`
-    : null;
+  const tenderFee = Number.isFinite(rawFee) && rawFee > 0 ? `PKR ${rawFee.toLocaleString('en-US')}` : null;
 
   const methodParts = [
     doc.ISEOI ? 'EOI / Shortlisting' : 'Pre-Qualification',
@@ -417,7 +425,10 @@ export function parseBppraPqnApiResponse(raw: any): BppraDetailMeta | null {
     cleanText(doc.ProcurementTitle || doc.Name),
     cleanText(doc.AgencyName) ? `Procuring Agency: ${cleanText(doc.AgencyName)}` : '',
     cleanText(doc.BidsOpeningPlace || doc.Address) ? `Address: ${cleanText(doc.BidsOpeningPlace || doc.Address)}` : '',
-    doc.EstimatedBudget !== null && doc.EstimatedBudget !== undefined && doc.EstimatedBudget !== '' && Number.isFinite(budgetNum)
+    doc.EstimatedBudget !== null &&
+    doc.EstimatedBudget !== undefined &&
+    doc.EstimatedBudget !== '' &&
+    Number.isFinite(budgetNum)
       ? `Estimated Budget: PKR ${budgetNum.toLocaleString('en-US')}`
       : '',
     bidMethod ? `Method: ${bidMethod}` : ''
@@ -457,8 +468,8 @@ export function fetchBppraDetailMetadata(
     kind === 'rfp'
       ? `${BPPRA_REPORT_API_BASE}/api/CSDocument/GetRFPReportLatest/${bidId}`
       : kind === 'pqn'
-      ? `${BPPRA_REPORT_API_BASE}/api/BiddingDocumentWorks/PQGet?PlanID=${bidId}`
-      : `${BPPRA_REPORT_API_BASE}/api/BiddingDocument/GetProc_NITItemsReportDataHTML?id=${bidId}`;
+        ? `${BPPRA_REPORT_API_BASE}/api/BiddingDocumentWorks/PQGet?PlanID=${bidId}`
+        : `${BPPRA_REPORT_API_BASE}/api/BiddingDocument/GetProc_NITItemsReportDataHTML?id=${bidId}`;
 
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -483,14 +494,16 @@ export function fetchBppraDetailMetadata(
           'User-Agent': HUMAN_CHROME_HEADERS['User-Agent']
         }
       },
-      (res) => {
+      res => {
         const MAX_BPPRA_JSON_BYTES = 2 * 1024 * 1024;
         const chunks: Buffer[] = [];
         let totalBytes = 0;
         res.on('data', (chunk: Buffer) => {
           totalBytes += chunk.length;
           if (totalBytes > MAX_BPPRA_JSON_BYTES) {
-            req.destroy(new Error(`BPPRA report API response exceeded ${MAX_BPPRA_JSON_BYTES} bytes for bidId=${bidId}`));
+            req.destroy(
+              new Error(`BPPRA report API response exceeded ${MAX_BPPRA_JSON_BYTES} bytes for bidId=${bidId}`)
+            );
             return;
           }
           chunks.push(chunk);
@@ -512,8 +525,8 @@ export function fetchBppraDetailMetadata(
               kind === 'rfp'
                 ? parseBppraRfpApiResponse(parsed)
                 : kind === 'pqn'
-                ? parseBppraPqnApiResponse(parsed)
-                : parseBppraNitApiResponse(parsed);
+                  ? parseBppraPqnApiResponse(parsed)
+                  : parseBppraNitApiResponse(parsed);
             finishResolve(meta);
           } catch {
             finishResolve(null);
@@ -547,7 +560,10 @@ export function parseBppraHtml($: cheerio.CheerioAPI, portal: PortalDefinition):
     const footerEl = $(el).find('.td-title-footer');
     const hasClosedBadge =
       footerEl.find('[title="Closed"], [title="Cancelled"], [title="Canceled"], [title="Awarded"]').length > 0 ||
-      footerEl.find('.badge').toArray().some(b => /\b(Closed|Cancelled|Canceled|Awarded)\b/i.test($(b).text()));
+      footerEl
+        .find('.badge')
+        .toArray()
+        .some(b => /\b(Closed|Cancelled|Canceled|Awarded)\b/i.test($(b).text()));
     if (hasClosedBadge) return;
 
     const titleLink = $(el).find('.td-title-link').first();
@@ -568,24 +584,31 @@ export function parseBppraHtml($: cheerio.CheerioAPI, portal: PortalDefinition):
     const districtMatch = agencyText.match(/District:\s*([A-Za-z0-9\s,&/-]+?)(?=\s*$|\s+Department:)/i);
     const rawDistrict = districtMatch?.[1]?.trim().replace(/[.,;:]+$/, '');
     const location = rawDistrict
-      ? (/balochistan/i.test(rawDistrict) ? rawDistrict : `${rawDistrict}, Balochistan`)
+      ? /balochistan/i.test(rawDistrict)
+        ? rawDistrict
+        : `${rawDistrict}, Balochistan`
       : 'Balochistan, Pakistan';
     const unspscText = $(el).find('td:nth-child(4)').text().replace(/\s+/g, ' ').trim();
-    const budgetText = (
-      $(el).find('td:nth-child(5)').text() ||
-      footerEl.text()
-    ).replace(/Estimated\s*budget\s*:\s*/i, '').replace(/\bOpen\b/gi, '').replace(/\s+/g, ' ').trim();
+    const budgetText = ($(el).find('td:nth-child(5)').text() || footerEl.text())
+      .replace(/Estimated\s*budget\s*:\s*/i, '')
+      .replace(/\bOpen\b/gi, '')
+      .replace(/\s+/g, ' ')
+      .trim();
 
     const isCorrigendum =
-      footerEl.find('[title="Corrigendum"]').length > 0 ||
-      /\bCorrigendum\s*\(/i.test(footerEl.text());
+      footerEl.find('[title="Corrigendum"]').length > 0 || /\bCorrigendum\s*\(/i.test(footerEl.text());
 
     // Extract dates from sibling .tender-row-dates rows belonging to this rowspan group
     let siblingDatesText = '';
     let nextTr = $(el).next('tr');
     let steps = 0;
     while (nextTr.length > 0 && !nextTr.hasClass('tender-row-main') && steps < 3) {
-      siblingDatesText += ' ' + (nextTr.html() || nextTr.text()).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      siblingDatesText +=
+        ' ' +
+        (nextTr.html() || nextTr.text())
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
       nextTr = nextTr.next('tr');
       steps++;
     }
@@ -594,18 +617,21 @@ export function parseBppraHtml($: cheerio.CheerioAPI, portal: PortalDefinition):
 
     // Collect document links (.td-doc-link and standard file attachments)
     const attachmentUrls = collectRowAttachments($, el, portal);
-    $(el).find('a.td-doc-link[href], .td-doc-links a[href]').each((__, aEl) => {
-      const href = $(aEl).attr('href');
-      if (href) {
-        const absUrl = resolvePortalUrl(href, portal);
-        if (!attachmentUrls.includes(absUrl)) attachmentUrls.push(absUrl);
-      }
-    });
+    $(el)
+      .find('a.td-doc-link[href], .td-doc-links a[href]')
+      .each((__, aEl) => {
+        const href = $(aEl).attr('href');
+        if (href) {
+          const absUrl = resolvePortalUrl(href, portal);
+          if (!attachmentUrls.includes(absUrl)) attachmentUrls.push(absUrl);
+        }
+      });
 
     const titleHref = titleLink.attr('href');
-    const tenderDetailUrl = (titleHref && !titleHref.startsWith('#') && !titleHref.startsWith('javascript:'))
-      ? resolvePortalUrl(titleHref, portal)
-      : null;
+    const tenderDetailUrl =
+      titleHref && !titleHref.startsWith('#') && !titleHref.startsWith('javascript:')
+        ? resolvePortalUrl(titleHref, portal)
+        : null;
     const reportUrl =
       attachmentUrls.find(u => /\/Reports\/.+(?:BiddingDocument|PQNDocument|RFPDocument).*?[?&]id=\d+/i.test(u)) ||
       attachmentUrls.find(u => /\/Reports\/.+[?&]id=\d+/i.test(u));
@@ -639,11 +665,7 @@ function parseBppraPageHtml(html: string, portal: PortalWithSession): ScrapeResu
   return { items: res.items, hitlRequired: false };
 }
 
-function mergeParsedItems(
-  target: RawScrapedItem[],
-  seen: Set<string>,
-  incoming: RawScrapedItem[]
-): number {
+function mergeParsedItems(target: RawScrapedItem[], seen: Set<string>, incoming: RawScrapedItem[]): number {
   let added = 0;
   for (const item of incoming) {
     const k = dedupKey(item);
@@ -706,7 +728,8 @@ async function fetchBppraBlazorPages(
       });
     }
 
-    const spinnerCss = '#spinner, #spinner.show { display: none !important; pointer-events: none !important; visibility: hidden !important; }';
+    const spinnerCss =
+      '#spinner, #spinner.show { display: none !important; pointer-events: none !important; visibility: hidden !important; }';
     if (typeof page.addInitScript === 'function') {
       await page.addInitScript((css: string) => {
         const doc = (globalThis as any).document;
@@ -725,10 +748,9 @@ async function fetchBppraBlazorPages(
     const blazorReady =
       typeof page.waitForResponse === 'function'
         ? page
-            .waitForResponse(
-              (r: any) => typeof r?.url === 'function' && r.url().includes('/_blazor/negotiate'),
-              { timeout: Math.min(timeoutMs, 12000) }
-            )
+            .waitForResponse((r: any) => typeof r?.url === 'function' && r.url().includes('/_blazor/negotiate'), {
+              timeout: Math.min(timeoutMs, 12000)
+            })
             .catch(() => null)
         : Promise.resolve(null);
 
@@ -736,7 +758,11 @@ async function fetchBppraBlazorPages(
     if (typeof page.addStyleTag === 'function') {
       await page.addStyleTag({ content: spinnerCss }).catch(() => {});
     }
-    await page.locator('tr.tender-row-main').first().waitFor({ state: 'attached', timeout: 12000 }).catch(() => {});
+    await page
+      .locator('tr.tender-row-main')
+      .first()
+      .waitFor({ state: 'attached', timeout: 12000 })
+      .catch(() => {});
     await blazorReady;
     await page.waitForTimeout(350);
 
@@ -767,7 +793,11 @@ async function fetchBppraBlazorPages(
       const recSelect = page.locator('select[name="tenderListView.RecordsPerPage"]').first();
       if ((await recSelect.count()) > 0) {
         await recSelect.selectOption('100');
-        await page.locator('tr.tender-row-main').nth(15).waitFor({ state: 'attached', timeout: 1500 }).catch(() => {});
+        await page
+          .locator('tr.tender-row-main')
+          .nth(15)
+          .waitFor({ state: 'attached', timeout: 1500 })
+          .catch(() => {});
         const rowsAfterSelect = await page.locator('tr.tender-row-main').count();
         if (rowsAfterSelect <= 15) {
           const reloadBtn = page.locator('button[title="Reload"]').first();
@@ -865,7 +895,12 @@ export async function scrapeBppraPortal(
 
   // Step A: Primary /Tenders via Playwright Blazor pagination (falling back to plain HTTP SSR if Playwright fails)
   try {
-    const blazorRes = await fetchBppraBlazorPages(portal, maxPages, depth === 'quick' ? options?.knownMap : null, timeoutMs);
+    const blazorRes = await fetchBppraBlazorPages(
+      portal,
+      maxPages,
+      depth === 'quick' ? options?.knownMap : null,
+      timeoutMs
+    );
     pagesScanned += blazorRes.pagesScanned;
     if (blazorRes.hitlRequired) hitlRequired = true;
     if (blazorRes.isLoginRequired) isLoginRequired = true;

@@ -2,11 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import {
-  initDatabase,
-  reScoreTendersAgainstTracks,
-  closeDatabase
-} from './src/server/db/index.js';
+import { initDatabase, reScoreTendersAgainstTracks, closeDatabase } from './src/server/db/index.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from './src/server/runtime/context.js';
 import { initEmbeddingModel } from './src/server/domain/embeddingService.js';
 import { backfillModelEmbeddings } from './src/server/services/embeddingBackfill.js';
@@ -49,9 +45,17 @@ export async function startServer(ctx: RuntimeContext = getDefaultRuntimeContext
     if (isShuttingDown) return;
     // Upgrade legacy/fast vectors to MiniLM before re-scoring, so track matching compares
     // like with like.
-    try { await backfillModelEmbeddings(1000); } catch (err) { console.warn('[Embedding Engine] Backfill failed:', err); }
+    try {
+      await backfillModelEmbeddings(1000);
+    } catch (err) {
+      console.warn('[Embedding Engine] Backfill failed:', err);
+    }
     if (isShuttingDown) return;
-    try { reScoreTendersAgainstTracks(); } catch (err) { reportIgnoredError('Startup', err); }
+    try {
+      reScoreTendersAgainstTracks();
+    } catch (err) {
+      reportIgnoredError('Startup', err);
+    }
   });
 
   const app = createApp(ctx);
@@ -104,7 +108,9 @@ export async function startServer(ctx: RuntimeContext = getDefaultRuntimeContext
         try {
           closeDatabase();
           console.log('[Tender Tracker] Database closed cleanly.');
-        } catch (err) { reportIgnoredError('Shutdown', err); }
+        } catch (err) {
+          reportIgnoredError('Shutdown', err);
+        }
         closeSessionLogger('Clean Shutdown');
         process.exit(0);
       };
@@ -117,7 +123,9 @@ export async function startServer(ctx: RuntimeContext = getDefaultRuntimeContext
       });
       try {
         server.closeAllConnections?.();
-      } catch { /* closeAllConnections is optional on older Node versions */ }
+      } catch {
+        /* closeAllConnections is optional on older Node versions */
+      }
     });
   };
 
@@ -131,9 +139,9 @@ export async function startServer(ctx: RuntimeContext = getDefaultRuntimeContext
 const isDirectRun = Boolean(
   process.argv[1] &&
   (fileURLToPath(import.meta.url) === path.resolve(process.argv[1]) ||
-   process.argv[1].endsWith('server.ts') ||
-   process.argv[1].endsWith('server.js') ||
-   process.argv[1].endsWith('server.mjs'))
+    process.argv[1].endsWith('server.ts') ||
+    process.argv[1].endsWith('server.js') ||
+    process.argv[1].endsWith('server.mjs'))
 );
 
 /* v8 ignore next 3 - direct execution branch is impossible by construction when imported by Vitest */

@@ -3,12 +3,7 @@ import { ScanStateStore, scanState } from '../scrapers/scanState.js';
 import { startCrawlerScan } from '../scrapers/crawlerEngine.js';
 import { PlaywrightManager, defaultPlaywrightManager } from '../scrapers/playwrightEngine.js';
 import { NetworkMonitor, defaultNetworkMonitor } from '../services/networkMonitor.js';
-import {
-  IngestWorker,
-  drainDocumentQueue,
-  processDocumentQueue,
-  type IngestWorkerContext
-} from './ingestWorker.js';
+import { IngestWorker, drainDocumentQueue, processDocumentQueue, type IngestWorkerContext } from './ingestWorker.js';
 import { SchedulerController, defaultScheduler } from './scheduler.js';
 
 export interface RuntimeContext {
@@ -70,8 +65,7 @@ export function createRuntimeContext(overrides: Partial<RuntimeContext> = {}): R
       scanState: localScanState,
       networkMonitor: localNetworkMonitor,
       ports: {
-        startCrawlerScan: (portalId, awaitCompletion, opts) =>
-          localStartCrawlerScan(portalId, awaitCompletion, opts),
+        startCrawlerScan: (portalId, awaitCompletion, opts) => localStartCrawlerScan(portalId, awaitCompletion, opts),
         drainDocumentQueue: opts => localDrainDocumentQueue(opts)
       }
     });

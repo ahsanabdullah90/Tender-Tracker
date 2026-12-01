@@ -102,9 +102,7 @@ const addAttachmentSchema = v.object(
   },
   {
     refine: val =>
-      !val.base64Data && !val.dataBase64
-        ? [{ field: 'base64Data', message: 'base64Data is required' }]
-        : null
+      !val.base64Data && !val.dataBase64 ? [{ field: 'base64Data', message: 'base64Data is required' }] : null
   }
 );
 
@@ -177,39 +175,50 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
   const router = Router();
 
   // 1. Tenders Listing & Filtering
-  router.get('/', validateQuery(listTendersQuerySchema), asyncHandler(async (_req, res) => {
-    const query = getValidatedQuery<InferSchema<typeof listTendersQuerySchema>>(res);
-    const tenders = getAllTenders({
-      track: query.track,
-      portalId: query.portal || query.portalId,
-      status: query.status,
-      search: query.search,
-      bookmarkedOnly: query.bookmarkedOnly,
-      corrigendumOnly: query.corrigendumOnly,
-      unreadOnly: query.unreadOnly,
-      excludeExpired: query.excludeExpired
-    });
-    res.json(tenders);
-  }));
+  router.get(
+    '/',
+    validateQuery(listTendersQuerySchema),
+    asyncHandler(async (_req, res) => {
+      const query = getValidatedQuery<InferSchema<typeof listTendersQuerySchema>>(res);
+      const tenders = getAllTenders({
+        track: query.track,
+        portalId: query.portal || query.portalId,
+        status: query.status,
+        search: query.search,
+        bookmarkedOnly: query.bookmarkedOnly,
+        corrigendumOnly: query.corrigendumOnly,
+        unreadOnly: query.unreadOnly,
+        excludeExpired: query.excludeExpired
+      });
+      res.json(tenders);
+    })
+  );
 
-  router.get('/portal-summary', asyncHandler(async (_req, res) => {
-    const summary = getPortalTenderSummary();
-    res.json(summary);
-  }));
+  router.get(
+    '/portal-summary',
+    asyncHandler(async (_req, res) => {
+      const summary = getPortalTenderSummary();
+      res.json(summary);
+    })
+  );
 
-  router.post('/extract-url', validateBody(extractUrlSchema), asyncHandler(async (req, res) => {
-    const { url } = getValidatedBody<InferSchema<typeof extractUrlSchema>>(res, req);
-    const result = await extractSingleOpportunityFromUrl(url);
-    if (!result.ok) {
-      return sendError(
-        res,
-        result.status,
-        result.error,
-        result.status === 400 ? 'BAD_REQUEST' : 'UNPROCESSABLE_ENTITY'
-      );
-    }
-    res.json({ success: true, extracted: result.extracted });
-  }));
+  router.post(
+    '/extract-url',
+    validateBody(extractUrlSchema),
+    asyncHandler(async (req, res) => {
+      const { url } = getValidatedBody<InferSchema<typeof extractUrlSchema>>(res, req);
+      const result = await extractSingleOpportunityFromUrl(url);
+      if (!result.ok) {
+        return sendError(
+          res,
+          result.status,
+          result.error,
+          result.status === 400 ? 'BAD_REQUEST' : 'UNPROCESSABLE_ENTITY'
+        );
+      }
+      res.json({ success: true, extracted: result.extracted });
+    })
+  );
 
   router.get('/:id', (req, res) => {
     const tender = getTenderById(req.params.id);
@@ -273,64 +282,75 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
   // 3. On-Demand Tender AI Analysis & Live Refresh
   // When analysis finds the deadline has passed, the tender is auto-expired (deleted). Report that
   // explicitly so the Inbox removes the row, rather than a 404 that left a ghost row behind.
-  router.post('/:id/analyze', asyncHandler(async (req, res) => {
-    if (!getGeminiApiKey()) {
-      return sendError(
-        res,
-        400,
-        'Google AI Studio API key is not configured. Add it in Sources & Keywords > Data.',
-        'BAD_REQUEST'
-      );
-    }
-    if (!getTenderById(req.params.id)) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
-    const tender = await analyzeTenderById(req.params.id);
-    if (!tender) return res.json({ success: true, expired: true, id: req.params.id, message: EXPIRED_MESSAGE });
-    res.json({ success: true, tender, message: 'Tender analyzed with Google AI.' });
-  }));
+  router.post(
+    '/:id/analyze',
+    asyncHandler(async (req, res) => {
+      if (!getGeminiApiKey()) {
+        return sendError(
+          res,
+          400,
+          'Google AI Studio API key is not configured. Add it in Sources & Keywords > Data.',
+          'BAD_REQUEST'
+        );
+      }
+      if (!getTenderById(req.params.id)) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+      const tender = await analyzeTenderById(req.params.id);
+      if (!tender) return res.json({ success: true, expired: true, id: req.params.id, message: EXPIRED_MESSAGE });
+      res.json({ success: true, tender, message: 'Tender analyzed with Google AI.' });
+    })
+  );
 
-  router.post('/:id/refresh', asyncHandler(async (req, res) => {
-    if (!getTenderById(req.params.id)) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
-    const tender = await analyzeTenderById(req.params.id, { forceRefresh: true });
-    if (!tender) return res.json({ success: true, expired: true, id: req.params.id, message: EXPIRED_MESSAGE });
-    res.json({
-      success: true,
-      tender,
-      message: getGeminiApiKey()
-        ? 'Tender information refreshed from portal and summarized with AI.'
-        : 'Tender information refreshed from portal.'
-    });
-  }));
-
-  router.post('/:id/fetch-documents', validateBody(fetchDocumentsSchema), asyncHandler(async (req, res) => {
-    const existing = getTenderById(req.params.id);
-    if (!existing) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
-    const body = getValidatedBody<InferSchema<typeof fetchDocumentsSchema>>(res, req);
-    const forceRefresh = body.forceRefresh !== false;
-    const result = await fetchDocumentsForTender(req.params.id, {
-      forceRefresh,
-      scanState: ctx.scanState
-    });
-    if (result.expired) {
-      return res.json({
+  router.post(
+    '/:id/refresh',
+    asyncHandler(async (req, res) => {
+      if (!getTenderById(req.params.id)) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+      const tender = await analyzeTenderById(req.params.id, { forceRefresh: true });
+      if (!tender) return res.json({ success: true, expired: true, id: req.params.id, message: EXPIRED_MESSAGE });
+      res.json({
         success: true,
-        expired: true,
-        id: req.params.id,
-        newlyFetched: result.newlyFetched,
-        message: EXPIRED_MESSAGE
+        tender,
+        message: getGeminiApiKey()
+          ? 'Tender information refreshed from portal and summarized with AI.'
+          : 'Tender information refreshed from portal.'
       });
-    }
-    res.json({
-      success: true,
-      tender: result.tender,
-      dossiers: result.dossiers,
-      newlyFetched: result.newlyFetched,
-      message: result.newlyFetched > 0
-        ? `Successfully fetched ${result.newlyFetched} document(s) from portal.`
-        : result.dossiers.length > 0
-          ? 'Documents already downloaded and up to date.'
-          : 'Checked portal; no new documents found.'
-    });
-  }));
+    })
+  );
+
+  router.post(
+    '/:id/fetch-documents',
+    validateBody(fetchDocumentsSchema),
+    asyncHandler(async (req, res) => {
+      const existing = getTenderById(req.params.id);
+      if (!existing) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+      const body = getValidatedBody<InferSchema<typeof fetchDocumentsSchema>>(res, req);
+      const forceRefresh = body.forceRefresh !== false;
+      const result = await fetchDocumentsForTender(req.params.id, {
+        forceRefresh,
+        scanState: ctx.scanState
+      });
+      if (result.expired) {
+        return res.json({
+          success: true,
+          expired: true,
+          id: req.params.id,
+          newlyFetched: result.newlyFetched,
+          message: EXPIRED_MESSAGE
+        });
+      }
+      res.json({
+        success: true,
+        tender: result.tender,
+        dossiers: result.dossiers,
+        newlyFetched: result.newlyFetched,
+        message:
+          result.newlyFetched > 0
+            ? `Successfully fetched ${result.newlyFetched} document(s) from portal.`
+            : result.dossiers.length > 0
+              ? 'Documents already downloaded and up to date.'
+              : 'Checked portal; no new documents found.'
+      });
+    })
+  );
 
   // Operator confirms a tender flagged for review (e.g. a corrigendum moved the deadline earlier).
   router.patch('/:id/review', validateBody(reviewTenderSchema), (req, res) => {
@@ -347,9 +367,9 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
     const requeued = requeueFailedJobs(existing.id);
     refreshTenderDocFetchStatus(existing.id);
     if (requeued > 0) {
-      void ctx.drainDocumentQueue({ maxBatches: 3, batchSize: 10 }).catch(err =>
-        console.warn('[Tenders] Document retry worker error:', err)
-      );
+      void ctx
+        .drainDocumentQueue({ maxBatches: 3, batchSize: 10 })
+        .catch(err => console.warn('[Tenders] Document retry worker error:', err));
     }
     res.json({
       success: true,
@@ -359,49 +379,59 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
     });
   });
 
-  router.post('/:id/attachments', validateBody(addAttachmentSchema), asyncHandler(async (req, res) => {
-    const existing = getTenderById(req.params.id);
-    if (!existing) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+  router.post(
+    '/:id/attachments',
+    validateBody(addAttachmentSchema),
+    asyncHandler(async (req, res) => {
+      const existing = getTenderById(req.params.id);
+      if (!existing) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
 
-    const { filename, mimeType, base64Data, dataBase64, label, runAi = true } =
-      getValidatedBody<InferSchema<typeof addAttachmentSchema>>(res, req);
-    const rawBase64 = base64Data || dataBase64!;
+      const {
+        filename,
+        mimeType,
+        base64Data,
+        dataBase64,
+        label,
+        runAi = true
+      } = getValidatedBody<InferSchema<typeof addAttachmentSchema>>(res, req);
+      const rawBase64 = base64Data || dataBase64!;
 
-    const buffer = decodeBase64Payload(rawBase64);
-    const doc = saveManualDossier(
-      existing.id,
-      filename || 'notice.png',
-      buffer,
-      label || undefined,
-      mimeType || undefined
-    );
-    const updatedDossiers = [...(Array.isArray(existing.cached_dossiers) ? existing.cached_dossiers : []), doc];
+      const buffer = decodeBase64Payload(rawBase64);
+      const doc = saveManualDossier(
+        existing.id,
+        filename || 'notice.png',
+        buffer,
+        label || undefined,
+        mimeType || undefined
+      );
+      const updatedDossiers = [...(Array.isArray(existing.cached_dossiers) ? existing.cached_dossiers : []), doc];
 
-    const fieldUpdates: Parameters<typeof updateTenderFields>[1] = {
-      cached_dossiers: updatedDossiers
-    };
+      const fieldUpdates: Parameters<typeof updateTenderFields>[1] = {
+        cached_dossiers: updatedDossiers
+      };
 
-    let aiExtracted = false;
-    if (runAi && getGeminiApiKey() && (doc.mimeType.startsWith('image/') || doc.mimeType === 'application/pdf')) {
-      const aiRes = await extractTenderFromImage(buffer, doc.mimeType);
-      if (aiRes) {
-        aiExtracted = true;
-        if (aiRes.summaryScope) fieldUpdates.description = aiRes.summaryScope;
-        if (aiRes.referenceNo && !existing.reference_no) fieldUpdates.reference_no = aiRes.referenceNo;
-        if (aiRes.estimatedValue && !existing.estimated_value) fieldUpdates.estimated_value = aiRes.estimatedValue;
-        if (aiRes.closingDateISO && !existing.closing_date) {
-          const iso = normalizeExtractedDate(aiRes.closingDateISO) || parseDateString(aiRes.closingDateISO);
-          if (iso) {
-            fieldUpdates.closing_date = iso;
-            fieldUpdates.closing_date_formatted = aiRes.closingDateFormatted || formatClosingDate(iso);
+      let aiExtracted = false;
+      if (runAi && getGeminiApiKey() && (doc.mimeType.startsWith('image/') || doc.mimeType === 'application/pdf')) {
+        const aiRes = await extractTenderFromImage(buffer, doc.mimeType);
+        if (aiRes) {
+          aiExtracted = true;
+          if (aiRes.summaryScope) fieldUpdates.description = aiRes.summaryScope;
+          if (aiRes.referenceNo && !existing.reference_no) fieldUpdates.reference_no = aiRes.referenceNo;
+          if (aiRes.estimatedValue && !existing.estimated_value) fieldUpdates.estimated_value = aiRes.estimatedValue;
+          if (aiRes.closingDateISO && !existing.closing_date) {
+            const iso = normalizeExtractedDate(aiRes.closingDateISO) || parseDateString(aiRes.closingDateISO);
+            if (iso) {
+              fieldUpdates.closing_date = iso;
+              fieldUpdates.closing_date_formatted = aiRes.closingDateFormatted || formatClosingDate(iso);
+            }
           }
         }
       }
-    }
 
-    const tender = updateTenderFields(existing.id, fieldUpdates);
-    res.json({ success: true, tender, attachment: doc, aiExtracted });
-  }));
+      const tender = updateTenderFields(existing.id, fieldUpdates);
+      res.json({ success: true, tender, attachment: doc, aiExtracted });
+    })
+  );
 
   router.patch('/:id', validateBody(updateTenderSchema), (req, res) => {
     const existing = getTenderById(req.params.id);
@@ -411,7 +441,8 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
     const updates: Parameters<typeof updateTenderFields>[1] = {};
 
     if (body.title !== undefined) updates.title = (body.title ?? '').trim() || existing.title;
-    if (body.organization !== undefined) updates.organization = (body.organization ?? '').trim() || existing.organization;
+    if (body.organization !== undefined)
+      updates.organization = (body.organization ?? '').trim() || existing.organization;
     if (body.reference_no !== undefined) updates.reference_no = body.reference_no?.trim() || null;
     if (body.estimated_value !== undefined) updates.estimated_value = body.estimated_value?.trim() || null;
     if (body.description !== undefined) updates.description = body.description ?? '';
@@ -511,13 +542,16 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
     }
   });
 
-  router.post('/:id/gaps', asyncHandler(async (req: Request, res: Response) => {
-    const tender = getTenderById(req.params.id);
-    if (!tender) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
-    const report = await analyzeTenderComplianceGaps(req.params.id);
-    if (!report) return sendError(res, 500, 'Could not generate compliance gap report', 'INTERNAL_ERROR');
-    res.json({ success: true, gap_report: report, tender: getTenderById(req.params.id) });
-  }));
+  router.post(
+    '/:id/gaps',
+    asyncHandler(async (req: Request, res: Response) => {
+      const tender = getTenderById(req.params.id);
+      if (!tender) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+      const report = await analyzeTenderComplianceGaps(req.params.id);
+      if (!report) return sendError(res, 500, 'Could not generate compliance gap report', 'INTERNAL_ERROR');
+      res.json({ success: true, gap_report: report, tender: getTenderById(req.params.id) });
+    })
+  );
 
   return router;
 }

@@ -220,7 +220,9 @@ export const PortalCredentialsModal: React.FC<PortalCredentialsModalProps> = ({
                   autoComplete="current-password"
                   value={password}
                   onChange={e => setPassword(e.target.value)}
-                  placeholder={hasExistingPassword ? '•••••••• (leave blank to keep current)' : 'Enter password or access key'}
+                  placeholder={
+                    hasExistingPassword ? '•••••••• (leave blank to keep current)' : 'Enter password or access key'
+                  }
                   required={!hasExistingPassword}
                   className={`${FIELD_INPUT_CLASS} pr-9 text-xs`}
                 />
@@ -245,12 +247,7 @@ export const PortalCredentialsModal: React.FC<PortalCredentialsModalProps> = ({
               <Button variant="secondary" size="sm" onClick={onClose} disabled={isLoading}>
                 Cancel
               </Button>
-              <Button
-                type="submit"
-                variant="primary"
-                size="sm"
-                disabled={isLoading || (!username.trim() && !password)}
-              >
+              <Button type="submit" variant="primary" size="sm" disabled={isLoading || (!username.trim() && !password)}>
                 {isLoading ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />

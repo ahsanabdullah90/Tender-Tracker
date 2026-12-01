@@ -13,13 +13,7 @@ import {
 } from '../../src/server/domain/embeddingService.js';
 import { matchTracks } from '../../src/server/scrapers/crawlerEngine.js';
 import { findCanonicalMatch, calculateStringSimilarity } from '../../src/server/services/deduplicator.js';
-import {
-  db,
-  initDatabase,
-  getAllTenders,
-  saveDomainTrack,
-  createManualTender
-} from '../../src/server/db/index.js';
+import { db, initDatabase, getAllTenders, saveDomainTrack, createManualTender } from '../../src/server/db/index.js';
 import { createApp } from '../../server.js';
 
 describe('Local Hybrid Semantic & Keyword Engine', () => {
@@ -151,11 +145,13 @@ describe('Local Hybrid Semantic & Keyword Engine', () => {
       expect(lexicalSim).toBeLessThan(0.85);
 
       const embBuf = serializeEmbedding(computeFastSemanticEmbedding(existingTitle));
-      db.prepare(`
+      db.prepare(
+        `
         INSERT INTO tenders (
           id, canonical_id, portal_id, portal_name, reference_no, title, organization, direct_url, closing_date, embedding
         ) VALUES ('t-epads-1', 'canon-hec-it', 'epads', 'Federal PPRA', 'HEC-REF-01', ?, 'Higher Education Commission', 'https://epads.gov.pk/1', ?, ?)
-      `).run(existingTitle, closingDate, embBuf);
+      `
+      ).run(existingTitle, closingDate, embBuf);
 
       // Re-posted on Punjab PPRA with a different portal reference number and reworded title
       const match = findCanonicalMatch({

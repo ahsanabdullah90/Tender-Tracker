@@ -34,9 +34,10 @@ export function PortalPills({
   // Check if currently selected portal is in the "remaining" list
   const selectedInRemaining = remaining.find(p => p.portal_id === selectedPortalId);
 
-  const filteredRemaining = remaining.filter(p =>
-    p.portal_name.toLowerCase().includes(searchFilter.toLowerCase()) ||
-    p.portal_id.toLowerCase().includes(searchFilter.toLowerCase())
+  const filteredRemaining = remaining.filter(
+    p =>
+      p.portal_name.toLowerCase().includes(searchFilter.toLowerCase()) ||
+      p.portal_id.toLowerCase().includes(searchFilter.toLowerCase())
   );
 
   return (
@@ -56,9 +57,7 @@ export function PortalPills({
         {totalUnreadCount > 0 ? (
           <span
             className={`ml-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-              selectedPortalId === 'All'
-                ? 'bg-accent-ink/20 text-accent-ink'
-                : 'bg-accent text-accent-ink'
+              selectedPortalId === 'All' ? 'bg-accent-ink/20 text-accent-ink' : 'bg-accent text-accent-ink'
             }`}
           >
             {totalUnreadCount}
@@ -69,7 +68,7 @@ export function PortalPills({
       </button>
 
       {/* Top 5 Portals */}
-      {top5.map((p) => {
+      {top5.map(p => {
         const isSelected = selectedPortalId === p.portal_id;
         return (
           <button
@@ -86,9 +85,7 @@ export function PortalPills({
             {p.unread_count > 0 ? (
               <span
                 className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                  isSelected
-                    ? 'bg-accent-ink/20 text-accent-ink'
-                    : 'bg-accent text-accent-ink'
+                  isSelected ? 'bg-accent-ink/20 text-accent-ink' : 'bg-accent text-accent-ink'
                 }`}
               >
                 {p.unread_count}
@@ -137,14 +134,14 @@ export function PortalPills({
           </button>
         )}
       >
-        {(close) => (
+        {close => (
           <>
             <div className="relative mb-2">
               <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-ink-muted" />
               <input
                 type="text"
                 value={searchFilter}
-                onChange={(e) => setSearchFilter(e.target.value)}
+                onChange={e => setSearchFilter(e.target.value)}
                 placeholder="Find portal..."
                 className="w-full rounded-lg border border-line bg-surface-2 py-1.5 pl-8 pr-2 text-xs text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
                 autoFocus
@@ -155,7 +152,7 @@ export function PortalPills({
               {filteredRemaining.length === 0 ? (
                 <div className="py-3 text-center text-xs text-ink-muted">No portals found</div>
               ) : (
-                filteredRemaining.map((p) => {
+                filteredRemaining.map(p => {
                   const isCurrent = selectedPortalId === p.portal_id;
                   return (
                     <button
@@ -166,9 +163,7 @@ export function PortalPills({
                         close();
                       }}
                       className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-xs text-left transition ${
-                        isCurrent
-                          ? 'bg-accent-soft font-semibold text-accent'
-                          : 'text-ink hover:bg-surface-2'
+                        isCurrent ? 'bg-accent-soft font-semibold text-accent' : 'text-ink hover:bg-surface-2'
                       }`}
                     >
                       <span className="truncate pr-2">{p.portal_name}</span>

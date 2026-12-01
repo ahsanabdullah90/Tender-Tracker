@@ -7,7 +7,11 @@ import { setAppSetting } from '../../src/server/db/repositories/systemRepo.js';
 import { saveTenderDocument } from '../../src/server/services/dossierStore.js';
 import { getTenderById } from '../../src/server/db/repositories/tendersRepo.js';
 import { enqueueDocumentJobs } from '../../src/server/db/repositories/ingestJobsRepo.js';
-import { checkNetworkHealth, defaultNetworkMonitor, resetNetworkMonitorForTests } from '../../src/server/services/networkMonitor.js';
+import {
+  checkNetworkHealth,
+  defaultNetworkMonitor,
+  resetNetworkMonitorForTests
+} from '../../src/server/services/networkMonitor.js';
 
 describe('Retention Lifecycle Daemon', () => {
   const tenderPassedOld = 'tender-retention-passed-old';
@@ -31,7 +35,9 @@ describe('Retention Lifecycle Daemon', () => {
       db.prepare('DELETE FROM deleted_tenders WHERE id = ?').run(id);
       const dir = path.resolve(DOSSIERS_DIR, id);
       if (fs.existsSync(dir)) {
-        try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
+        try {
+          fs.rmSync(dir, { recursive: true, force: true });
+        } catch {}
       }
     }
   };
@@ -50,7 +56,8 @@ describe('Retention Lifecycle Daemon', () => {
 
   it('slims Passed tenders older than 2 minutes and preserves tenders within the undo window', () => {
     // 1. Create Passed tender older than 2 minutes (e.g. 5 minutes ago)
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO tenders (
         id, canonical_id, title, organization, portal_id, portal_name, direct_url,
         domain_tracks, matched_keywords, match_score, publish_date, closing_date,
@@ -58,7 +65,8 @@ describe('Retention Lifecycle Daemon', () => {
       ) VALUES (?, ?, 'Passed Old Tender', 'Org 1', 'epads', 'Federal PPRA', 'https://example.com/1',
         '[]', '["keyword1"]', 85, '2026-10-01', '2026-12-01',
         'Detailed tender description', 'Interesting notes', 'Passed', datetime('now', '-5 minutes'))
-    `).run(tenderPassedOld, tenderPassedOld);
+    `
+    ).run(tenderPassedOld, tenderPassedOld);
 
     // Create file for old passed tender
     saveTenderDocument(tenderPassedOld, Buffer.from('file 1'), {
@@ -69,7 +77,8 @@ describe('Retention Lifecycle Daemon', () => {
     expect(fs.existsSync(path.resolve(DOSSIERS_DIR, tenderPassedOld))).toBe(true);
 
     // 2. Create Passed tender passed 30 seconds ago (inside undo window)
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO tenders (
         id, canonical_id, title, organization, portal_id, portal_name, direct_url,
         domain_tracks, matched_keywords, match_score, publish_date, closing_date,
@@ -77,7 +86,8 @@ describe('Retention Lifecycle Daemon', () => {
       ) VALUES (?, ?, 'Passed Fresh Tender', 'Org 2', 'epads', 'Federal PPRA', 'https://example.com/2',
         '[]', '["keyword2"]', 85, '2026-10-01', '2026-12-01',
         'Fresh tender description', 'Fresh notes', 'Passed', datetime('now', '-30 seconds'))
-    `).run(tenderPassedFresh, tenderPassedFresh);
+    `
+    ).run(tenderPassedFresh, tenderPassedFresh);
 
     // Run retention cycle
     const report = runRetentionCycle({ dryRun: false });
@@ -103,7 +113,8 @@ describe('Retention Lifecycle Daemon', () => {
 
   it('deletes expired unreviewed New Opportunities (closing date + 2 days past)', () => {
     // Closing date was 5 days ago
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO tenders (
         id, canonical_id, title, organization, portal_id, portal_name, direct_url,
         domain_tracks, matched_keywords, match_score, publish_date, closing_date,
@@ -111,7 +122,8 @@ describe('Retention Lifecycle Daemon', () => {
       ) VALUES (?, ?, 'Expired Unreviewed Tender', 'Org 3', 'epads', 'Federal PPRA', 'https://example.com/3',
         '[]', '[]', 80, '2026-10-01', date('now', '-5 days'),
         'New Opportunity', 0)
-    `).run(tenderExpiredUnreviewed, tenderExpiredUnreviewed);
+    `
+    ).run(tenderExpiredUnreviewed, tenderExpiredUnreviewed);
 
     const report = runRetentionCycle({ dryRun: false });
     expect(report.expiredDeletedCount).toBeGreaterThanOrEqual(1);
@@ -122,7 +134,8 @@ describe('Retention Lifecycle Daemon', () => {
 
   it('NEVER auto-deletes bookmarked tenders even when closed long ago', () => {
     // Bookmarked tender closed 30 days ago
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO tenders (
         id, canonical_id, title, organization, portal_id, portal_name, direct_url,
         domain_tracks, matched_keywords, match_score, publish_date, closing_date,
@@ -130,7 +143,8 @@ describe('Retention Lifecycle Daemon', () => {
       ) VALUES (?, ?, 'Expired Bookmarked Tender', 'Org 4', 'epads', 'Federal PPRA', 'https://example.com/4',
         '[]', '[]', 90, '2026-09-01', date('now', '-30 days'),
         'New Opportunity', 1)
-    `).run(tenderExpiredBookmarked, tenderExpiredBookmarked);
+    `
+    ).run(tenderExpiredBookmarked, tenderExpiredBookmarked);
 
     runRetentionCycle({ dryRun: false });
 
@@ -141,7 +155,8 @@ describe('Retention Lifecycle Daemon', () => {
 
   it('NEVER auto-deletes tracked bid pursuits in active pipeline stages', () => {
     // Tracked in Preparing Bid, closed 10 days ago
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO tenders (
         id, canonical_id, title, organization, portal_id, portal_name, direct_url,
         domain_tracks, matched_keywords, match_score, publish_date, closing_date,
@@ -149,7 +164,8 @@ describe('Retention Lifecycle Daemon', () => {
       ) VALUES (?, ?, 'Active Bid Tracked', 'Org 5', 'epads', 'Federal PPRA', 'https://example.com/5',
         '[]', '[]', 95, '2026-09-01', date('now', '-10 days'),
         'Preparing Bid', 0)
-    `).run(tenderTrackedActive, tenderTrackedActive);
+    `
+    ).run(tenderTrackedActive, tenderTrackedActive);
 
     runRetentionCycle({ dryRun: false });
 
@@ -160,7 +176,8 @@ describe('Retention Lifecycle Daemon', () => {
 
   it('retires slim Passed tenders older than 10 days post-closing', () => {
     // Passed and slimmed tender closed 15 days ago
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO tenders (
         id, canonical_id, title, organization, portal_id, portal_name, direct_url,
         domain_tracks, matched_keywords, match_score, publish_date, closing_date,
@@ -168,7 +185,8 @@ describe('Retention Lifecycle Daemon', () => {
       ) VALUES (?, ?, 'Passed Aged Out', 'Org 6', 'epads', 'Federal PPRA', 'https://example.com/6',
         '[]', '[]', 50, '2026-08-01', date('now', '-15 days'),
         'Passed', datetime('now', '-15 days'), datetime('now', '-15 days'))
-    `).run(tenderPassedAgedOut, tenderPassedAgedOut);
+    `
+    ).run(tenderPassedAgedOut, tenderPassedAgedOut);
 
     const report = runRetentionCycle({ dryRun: false });
     expect(report.passedRetiredCount).toBeGreaterThanOrEqual(1);
@@ -178,7 +196,8 @@ describe('Retention Lifecycle Daemon', () => {
   });
 
   it('accurately reports counts in dryRun mode without modifying data', () => {
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO tenders (
         id, canonical_id, title, organization, portal_id, portal_name, direct_url,
         domain_tracks, matched_keywords, match_score, publish_date, closing_date,
@@ -186,7 +205,8 @@ describe('Retention Lifecycle Daemon', () => {
       ) VALUES (?, ?, 'Dry Run Test Passed', 'Org Dry', 'epads', 'Federal PPRA', 'https://example.com/dry',
         '[]', '[]', 50, '2026-08-01', date('now', '-10 days'),
         'Passed', datetime('now', '-10 minutes'))
-    `).run(tenderPassedOld, tenderPassedOld);
+    `
+    ).run(tenderPassedOld, tenderPassedOld);
 
     const report = runRetentionCycle({ dryRun: true });
     expect(report.dryRun).toBe(true);
@@ -213,8 +233,20 @@ describe('Retention Lifecycle Daemon', () => {
         domain_tracks, matched_keywords, match_score, publish_date, closing_date, pipeline_status, created_at)
       VALUES (?, ?, ?, 'Org', 'epads', 'Federal PPRA', ?, '[]', '[]', 80, NULL, NULL, 'New Opportunity', datetime('now', ?))
     `);
-    insert.run(tenderExpiredUnreviewed, tenderExpiredUnreviewed, 'Undated seen 100 days ago', 'https://example.com/u1', '-100 days');
-    insert.run(tenderTrackedActive, tenderTrackedActive, 'Undated seen 10 days ago', 'https://example.com/u2', '-10 days');
+    insert.run(
+      tenderExpiredUnreviewed,
+      tenderExpiredUnreviewed,
+      'Undated seen 100 days ago',
+      'https://example.com/u1',
+      '-100 days'
+    );
+    insert.run(
+      tenderTrackedActive,
+      tenderTrackedActive,
+      'Undated seen 10 days ago',
+      'https://example.com/u2',
+      '-10 days'
+    );
 
     const ids = getExpiredUnreviewedTenderIds(2, 500);
     expect(ids).toContain(tenderExpiredUnreviewed);
@@ -223,13 +255,15 @@ describe('Retention Lifecycle Daemon', () => {
 
   it('MATCH-4: purges awaiting_scope tenders older than 3 days during retention cycle', () => {
     const staleHeldId = 'tender-stale-awaiting-scope';
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO tenders (
         id, canonical_id, title, organization, portal_id, portal_name, direct_url,
         domain_tracks, matched_keywords, match_score, ingestion_status, created_at, updated_at
       ) VALUES (?, ?, 'Stale Awaiting Scope', 'Org', 'epads', 'Federal PPRA', 'https://example.com/stale',
         '[]', '[]', 0, 'awaiting_scope', datetime('now', '-4 days'), datetime('now', '-4 days'))
-    `).run(staleHeldId, staleHeldId);
+    `
+    ).run(staleHeldId, staleHeldId);
 
     const report = runRetentionCycle({ dryRun: false });
     expect(report.staleAwaitingScopeDeletedCount).toBeGreaterThanOrEqual(1);
@@ -246,7 +280,8 @@ describe('Retention Lifecycle Daemon', () => {
     const { getExpiredUnreviewedTenderIds } = await import('../../src/server/db/repositories/tenderLifecycleRepo.js');
     const folderDateId = 'tender-upload-folder-date';
     // publish_date is old (120 days ago), but it came from an upload folder; created_at is fresh (2 days ago)
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO tenders (
         id, canonical_id, title, organization, portal_id, portal_name, direct_url,
         domain_tracks, matched_keywords, match_score, publish_date, publish_date_source,
@@ -254,7 +289,8 @@ describe('Retention Lifecycle Daemon', () => {
       ) VALUES (?, ?, 'Upload Folder Date Tender', 'Org', 'epads', 'Federal PPRA', 'https://example.com/uf',
         '[]', '[]', 80, date('now', '-120 days'), 'upload_folder',
         NULL, 'New Opportunity', datetime('now', '-2 days'))
-    `).run(folderDateId, folderDateId);
+    `
+    ).run(folderDateId, folderDateId);
 
     const expiredIds = getExpiredUnreviewedTenderIds(2, 500);
     expect(expiredIds).not.toContain(folderDateId);
@@ -264,13 +300,15 @@ describe('Retention Lifecycle Daemon', () => {
   it('RET-3: records every deletion in deleted_tenders with explicit reason (G3)', async () => {
     const { deleteTenders } = await import('../../src/server/db/repositories/tenderLifecycleRepo.js');
     const testDelId = 'tender-test-deletion-record';
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO tenders (
         id, canonical_id, title, organization, portal_id, portal_name, direct_url,
         domain_tracks, matched_keywords, match_score, pipeline_status
       ) VALUES (?, ?, 'Deletion Record Test', 'Org', 'epads', 'Federal PPRA', 'https://example.com/del',
         '[]', '[]', 75, 'New Opportunity')
-    `).run(testDelId, testDelId);
+    `
+    ).run(testDelId, testDelId);
 
     deleteTenders([testDelId], 'user');
     const record = db.prepare('SELECT reason FROM deleted_tenders WHERE id = ?').get(testDelId) as any;
@@ -280,15 +318,18 @@ describe('Retention Lifecycle Daemon', () => {
   });
 
   it('RET-4: permanent user suppression vs auto-expired suppression lifting on future date (F4, B8)', async () => {
-    const { deleteTenders, isTenderSuppressed } = await import('../../src/server/db/repositories/tenderLifecycleRepo.js');
+    const { deleteTenders, isTenderSuppressed } =
+      await import('../../src/server/db/repositories/tenderLifecycleRepo.js');
     const userSuppressedId = 'tender-user-suppressed';
     const autoExpiredId = 'tender-auto-expired';
 
     // Insert and delete with reason = 'user'
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO tenders (id, canonical_id, title, organization, portal_id, portal_name, direct_url, pipeline_status)
       VALUES (?, ?, 'User Suppressed', 'Org', 'epads', 'Federal PPRA', 'https://example.com/u', 'New Opportunity')
-    `).run(userSuppressedId, userSuppressedId);
+    `
+    ).run(userSuppressedId, userSuppressedId);
     deleteTenders([userSuppressedId], 'user');
 
     // Future closing date does NOT lift user suppression
@@ -296,10 +337,12 @@ describe('Retention Lifecycle Daemon', () => {
     expect(isTenderSuppressed(userSuppressedId, userSuppressedId, futureDate)).toBe(true);
 
     // Insert and delete with reason = 'auto-expired'
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO tenders (id, canonical_id, title, organization, portal_id, portal_name, direct_url, pipeline_status)
       VALUES (?, ?, 'Auto Expired', 'Org', 'epads', 'Federal PPRA', 'https://example.com/ae', 'New Opportunity')
-    `).run(autoExpiredId, autoExpiredId);
+    `
+    ).run(autoExpiredId, autoExpiredId);
     deleteTenders([autoExpiredId], 'auto-expired');
 
     // Future closing date DOES lift auto-expired suppression
@@ -310,7 +353,8 @@ describe('Retention Lifecycle Daemon', () => {
 
   it('RET-5: tender with needs_review = 1 is NEVER auto-expired', () => {
     const reviewTenderId = 'tender-needs-review-retention';
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO tenders (
         id, canonical_id, title, organization, portal_id, portal_name, direct_url,
         domain_tracks, matched_keywords, match_score, publish_date, closing_date,
@@ -318,7 +362,8 @@ describe('Retention Lifecycle Daemon', () => {
       ) VALUES (?, ?, 'Needs Review Tender', 'Org', 'epads', 'Federal PPRA', 'https://example.com/rev',
         '[]', '[]', 80, '2026-10-01', date('now', '-10 days'),
         'New Opportunity', 0, 1)
-    `).run(reviewTenderId, reviewTenderId);
+    `
+    ).run(reviewTenderId, reviewTenderId);
 
     runRetentionCycle({ dryRun: false });
 
@@ -330,13 +375,15 @@ describe('Retention Lifecycle Daemon', () => {
 
   it('RET-8: releases staging tenders older than 60 minutes to ready status', () => {
     const stagingTenderId = 'tender-stale-staging';
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO tenders (
         id, canonical_id, title, organization, portal_id, portal_name, direct_url,
         domain_tracks, matched_keywords, match_score, ingestion_status, created_at, updated_at
       ) VALUES (?, ?, 'Stale Staging Tender', 'Org', 'epads', 'Federal PPRA', 'https://example.com/stg',
         '[]', '[]', 80, 'staging', datetime('now', '-75 minutes'), datetime('now', '-75 minutes'))
-    `).run(stagingTenderId, stagingTenderId);
+    `
+    ).run(stagingTenderId, stagingTenderId);
 
     runRetentionCycle({ dryRun: false });
 
@@ -348,13 +395,15 @@ describe('Retention Lifecycle Daemon', () => {
 
   it('Refinement #2: never purges awaiting_scope tenders while heavy tasks are paused or when pending jobs have 0 attempts', async () => {
     const heldId = 'tender-awaiting-scope-protected';
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO tenders (
         id, canonical_id, title, organization, portal_id, portal_name, direct_url,
         domain_tracks, matched_keywords, match_score, ingestion_status, created_at, updated_at
       ) VALUES (?, ?, 'Protected Awaiting Scope', 'Org', 'epms_ppra', 'Federal PPRA', 'https://example.com/prot',
         '[]', '[]', 0, 'awaiting_scope', datetime('now', '-5 days'), datetime('now', '-5 days'))
-    `).run(heldId, heldId);
+    `
+    ).run(heldId, heldId);
 
     try {
       // 1. Even with 0 jobs, when network is degraded, retention skips awaiting_scope purge
@@ -380,22 +429,26 @@ describe('Retention Lifecycle Daemon', () => {
     const watchingExpiredId = 'tender-watching-expired';
 
     // 1. Watching tender closed 3 days ago (within 7-day grace window)
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO tenders (
         id, canonical_id, title, organization, portal_id, portal_name, direct_url,
         domain_tracks, matched_keywords, match_score, closing_date, pipeline_status, created_at
       ) VALUES (?, ?, 'Watching Recent', 'Org', 'epads', 'Federal PPRA', 'https://example.com/w1',
         '[]', '[]', 80, date('now', '-3 days'), 'Watching', datetime('now', '-10 days'))
-    `).run(watchingRecentId, watchingRecentId);
+    `
+    ).run(watchingRecentId, watchingRecentId);
 
     // 2. Watching tender closed 8 days ago (past 7-day grace window)
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO tenders (
         id, canonical_id, title, organization, portal_id, portal_name, direct_url,
         domain_tracks, matched_keywords, match_score, closing_date, pipeline_status, created_at
       ) VALUES (?, ?, 'Watching Expired', 'Org', 'epads', 'Federal PPRA', 'https://example.com/w2',
         '[]', '[]', 80, date('now', '-8 days'), 'Watching', datetime('now', '-15 days'))
-    `).run(watchingExpiredId, watchingExpiredId);
+    `
+    ).run(watchingExpiredId, watchingExpiredId);
 
     try {
       const report = runRetentionCycle({ dryRun: false });

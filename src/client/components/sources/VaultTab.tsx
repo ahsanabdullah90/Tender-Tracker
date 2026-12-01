@@ -145,7 +145,9 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
         ...companyForm,
         ...(editingCompanyId ? { id: editingCompanyId } : {}),
         ...(logoUpload ? { logo_base64: logoUpload.base64, logo_filename: logoUpload.filename } : {}),
-        ...(letterheadUpload ? { letterhead_base64: letterheadUpload.base64, letterhead_filename: letterheadUpload.filename } : {})
+        ...(letterheadUpload
+          ? { letterhead_base64: letterheadUpload.base64, letterhead_filename: letterheadUpload.filename }
+          : {})
       };
       const res = await apiMutate<{ company: CompanyProfile }>('/api/vault/companies', 'POST', payload);
       setSelectedCompanyId(res.company.id);
@@ -301,7 +303,11 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
           }`}
         >
           <span>{message}</span>
-          <button type="button" onClick={() => setMessage(null)} className="cursor-pointer text-xs font-semibold underline">
+          <button
+            type="button"
+            onClick={() => setMessage(null)}
+            className="cursor-pointer text-xs font-semibold underline"
+          >
             Dismiss
           </button>
         </div>
@@ -350,34 +356,74 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
         {showCompanyForm && (
           <div className="grid gap-3 rounded-lg border border-line bg-surface-2 p-3 sm:grid-cols-2">
             <Field label="Legal Name *">
-              <input value={companyForm.legal_name} onChange={e => setCompanyForm({ ...companyForm, legal_name: e.target.value })} className={FIELD_INPUT_CLASS} />
+              <input
+                value={companyForm.legal_name}
+                onChange={e => setCompanyForm({ ...companyForm, legal_name: e.target.value })}
+                className={FIELD_INPUT_CLASS}
+              />
             </Field>
             <Field label="Short Name *">
-              <input value={companyForm.short_name} onChange={e => setCompanyForm({ ...companyForm, short_name: e.target.value })} className={FIELD_INPUT_CLASS} />
+              <input
+                value={companyForm.short_name}
+                onChange={e => setCompanyForm({ ...companyForm, short_name: e.target.value })}
+                className={FIELD_INPUT_CLASS}
+              />
             </Field>
             <Field label="NTN">
-              <input value={companyForm.ntn} onChange={e => setCompanyForm({ ...companyForm, ntn: e.target.value })} className={FIELD_INPUT_CLASS} />
+              <input
+                value={companyForm.ntn}
+                onChange={e => setCompanyForm({ ...companyForm, ntn: e.target.value })}
+                className={FIELD_INPUT_CLASS}
+              />
             </Field>
             <Field label="Sales Tax Regs (GST / PST / SRB / KPRA)">
-              <input value={companyForm.sales_tax_regs} onChange={e => setCompanyForm({ ...companyForm, sales_tax_regs: e.target.value })} className={FIELD_INPUT_CLASS} />
+              <input
+                value={companyForm.sales_tax_regs}
+                onChange={e => setCompanyForm({ ...companyForm, sales_tax_regs: e.target.value })}
+                className={FIELD_INPUT_CLASS}
+              />
             </Field>
             <Field label="SECP No">
-              <input value={companyForm.secp_no} onChange={e => setCompanyForm({ ...companyForm, secp_no: e.target.value })} className={FIELD_INPUT_CLASS} />
+              <input
+                value={companyForm.secp_no}
+                onChange={e => setCompanyForm({ ...companyForm, secp_no: e.target.value })}
+                className={FIELD_INPUT_CLASS}
+              />
             </Field>
             <Field label="PEC / PSEB Registrations">
-              <input value={companyForm.pec_pseb_regs} onChange={e => setCompanyForm({ ...companyForm, pec_pseb_regs: e.target.value })} className={FIELD_INPUT_CLASS} />
+              <input
+                value={companyForm.pec_pseb_regs}
+                onChange={e => setCompanyForm({ ...companyForm, pec_pseb_regs: e.target.value })}
+                className={FIELD_INPUT_CLASS}
+              />
             </Field>
             <Field label="Annual Turnover (PKR)">
-              <input value={companyForm.annual_turnover_pkr} onChange={e => setCompanyForm({ ...companyForm, annual_turnover_pkr: e.target.value })} className={FIELD_INPUT_CLASS} />
+              <input
+                value={companyForm.annual_turnover_pkr}
+                onChange={e => setCompanyForm({ ...companyForm, annual_turnover_pkr: e.target.value })}
+                className={FIELD_INPUT_CLASS}
+              />
             </Field>
             <Field label="Authorized Signatory Name">
-              <input value={companyForm.authorized_signatory_name} onChange={e => setCompanyForm({ ...companyForm, authorized_signatory_name: e.target.value })} className={FIELD_INPUT_CLASS} />
+              <input
+                value={companyForm.authorized_signatory_name}
+                onChange={e => setCompanyForm({ ...companyForm, authorized_signatory_name: e.target.value })}
+                className={FIELD_INPUT_CLASS}
+              />
             </Field>
             <Field label="Signatory Designation">
-              <input value={companyForm.authorized_signatory_designation} onChange={e => setCompanyForm({ ...companyForm, authorized_signatory_designation: e.target.value })} className={FIELD_INPUT_CLASS} />
+              <input
+                value={companyForm.authorized_signatory_designation}
+                onChange={e => setCompanyForm({ ...companyForm, authorized_signatory_designation: e.target.value })}
+                className={FIELD_INPUT_CLASS}
+              />
             </Field>
             <Field label="Registered Address">
-              <input value={companyForm.registered_address} onChange={e => setCompanyForm({ ...companyForm, registered_address: e.target.value })} className={FIELD_INPUT_CLASS} />
+              <input
+                value={companyForm.registered_address}
+                onChange={e => setCompanyForm({ ...companyForm, registered_address: e.target.value })}
+                className={FIELD_INPUT_CLASS}
+              />
             </Field>
             <Field label="Company Logo (.png / .jpg)">
               <input
@@ -421,11 +467,27 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
                   }
                 }}
               />
-              {letterheadUpload && <span className="mt-1 block text-[11px] text-ok">Selected: {letterheadUpload.filename}</span>}
+              {letterheadUpload && (
+                <span className="mt-1 block text-[11px] text-ok">Selected: {letterheadUpload.filename}</span>
+              )}
             </Field>
             <div className="sm:col-span-2 flex justify-end gap-2">
-              <Button size="sm" variant="ghost" onClick={() => { setShowCompanyForm(false); resetCompanyForm(); }}>Cancel</Button>
-              <Button size="sm" variant="primary" disabled={savingCompany || !companyForm.legal_name.trim() || !companyForm.short_name.trim()} onClick={() => void handleSaveCompany()}>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setShowCompanyForm(false);
+                  resetCompanyForm();
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={savingCompany || !companyForm.legal_name.trim() || !companyForm.short_name.trim()}
+                onClick={() => void handleSaveCompany()}
+              >
                 {savingCompany ? 'Saving…' : editingCompanyId ? 'Update Company' : 'Save Company'}
               </Button>
             </div>
@@ -433,23 +495,27 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
         )}
 
         {companies.length === 0 ? (
-          <p className="text-xs text-ink-muted">No companies registered yet. Add your operating firm and JV partners to enable Firm Vault & Compliance Gap Analysis.</p>
+          <p className="text-xs text-ink-muted">
+            No companies registered yet. Add your operating firm and JV partners to enable Firm Vault & Compliance Gap
+            Analysis.
+          </p>
         ) : (
           <div className="flex flex-wrap gap-2">
             {companies.map(c => (
               <div
                 key={c.id}
                 className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${
-                  selectedCompanyId === c.id ? 'border-accent bg-accent-soft text-accent' : 'border-line bg-surface hover:bg-surface-2'
+                  selectedCompanyId === c.id
+                    ? 'border-accent bg-accent-soft text-accent'
+                    : 'border-line bg-surface hover:bg-surface-2'
                 }`}
               >
-                <button
-                  type="button"
-                  onClick={() => setSelectedCompanyId(c.id)}
-                  className="cursor-pointer text-left"
-                >
+                <button type="button" onClick={() => setSelectedCompanyId(c.id)} className="cursor-pointer text-left">
                   <div className="font-bold">{c.short_name}</div>
-                  <div className="text-[11px] text-ink-muted">{c.legal_name}{c.ntn ? ` · NTN ${c.ntn}` : ''}</div>
+                  <div className="text-[11px] text-ink-muted">
+                    {c.legal_name}
+                    {c.ntn ? ` · NTN ${c.ntn}` : ''}
+                  </div>
                   {(c.logo_path || c.letterhead_path) && (
                     <div className="mt-1 flex gap-1">
                       {c.logo_path && <Chip tone="ok">Logo</Chip>}
@@ -491,12 +557,23 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
 
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Document Title">
-            <input value={docTitle} onChange={e => setDocTitle(e.target.value)} placeholder="e.g. 2025 Solar Proposal" className={FIELD_INPUT_CLASS} />
+            <input
+              value={docTitle}
+              onChange={e => setDocTitle(e.target.value)}
+              placeholder="e.g. 2025 Solar Proposal"
+              className={FIELD_INPUT_CLASS}
+            />
           </Field>
           <Field label="Document Kind">
-            <select value={docKind} onChange={e => setDocKind(e.target.value as VaultDocumentKind)} className={FIELD_INPUT_CLASS}>
+            <select
+              value={docKind}
+              onChange={e => setDocKind(e.target.value as VaultDocumentKind)}
+              className={FIELD_INPUT_CLASS}
+            >
               {VAULT_DOCUMENT_KINDS.map(k => (
-                <option key={k} value={k}>{k.replace(/_/g, ' ')}</option>
+                <option key={k} value={k}>
+                  {k.replace(/_/g, ' ')}
+                </option>
               ))}
             </select>
           </Field>
@@ -535,9 +612,10 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
             {filteredDocs.map(doc => (
               <div key={doc.id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
                 <div>
-                  <span className="font-semibold">{doc.title}</span>{' '}
-                  <Chip>{doc.doc_kind.replace(/_/g, ' ')}</Chip>{' '}
-                  <span className="text-ink-muted">{formatBytes(doc.size_bytes)} · {doc.chunk_count} chunks</span>
+                  <span className="font-semibold">{doc.title}</span> <Chip>{doc.doc_kind.replace(/_/g, ' ')}</Chip>{' '}
+                  <span className="text-ink-muted">
+                    {formatBytes(doc.size_bytes)} · {doc.chunk_count} chunks
+                  </span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Button
@@ -573,26 +651,52 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
 
         <div className="grid gap-3 sm:grid-cols-4">
           <Field label="Card Type">
-            <select value={cardType} onChange={e => setCardType(e.target.value as KnowledgeCardType)} className={FIELD_INPUT_CLASS}>
+            <select
+              value={cardType}
+              onChange={e => setCardType(e.target.value as KnowledgeCardType)}
+              className={FIELD_INPUT_CLASS}
+            >
               {KNOWLEDGE_CARD_TYPES.map(t => (
-                <option key={t} value={t}>{t.replace(/_/g, ' ')}</option>
+                <option key={t} value={t}>
+                  {t.replace(/_/g, ' ')}
+                </option>
               ))}
             </select>
           </Field>
           <Field label="Title / Credential *">
-            <input value={cardTitle} onChange={e => setCardTitle(e.target.value)} placeholder="e.g. PEC C4 Registration" className={FIELD_INPUT_CLASS} />
+            <input
+              value={cardTitle}
+              onChange={e => setCardTitle(e.target.value)}
+              placeholder="e.g. PEC C4 Registration"
+              className={FIELD_INPUT_CLASS}
+            />
           </Field>
           <Field label="Valid Until (optional)">
-            <input type="date" value={cardValidUntil} onChange={e => setCardValidUntil(e.target.value)} className={FIELD_INPUT_CLASS} />
+            <input
+              type="date"
+              value={cardValidUntil}
+              onChange={e => setCardValidUntil(e.target.value)}
+              className={FIELD_INPUT_CLASS}
+            />
           </Field>
           <div className="flex items-end">
-            <Button variant="primary" className="w-full" disabled={savingCard || !selectedCompanyId || !cardTitle.trim()} onClick={() => void handleCreateCard()}>
+            <Button
+              variant="primary"
+              className="w-full"
+              disabled={savingCard || !selectedCompanyId || !cardTitle.trim()}
+              onClick={() => void handleCreateCard()}
+            >
               {savingCard ? 'Adding…' : 'Add Card'}
             </Button>
           </div>
         </div>
         <Field label="Summary / Metric (optional)">
-          <input value={cardNotes} onChange={e => setCardNotes(e.target.value)} placeholder="Contract value, client, experience years, or certificate number" className={FIELD_INPUT_CLASS} />
+          <input
+            value={cardNotes}
+            onChange={e => setCardNotes(e.target.value)}
+            placeholder="Contract value, client, experience years, or certificate number"
+            className={FIELD_INPUT_CLASS}
+          />
         </Field>
 
         {filteredCards.length > 0 && (
@@ -630,11 +734,15 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
 
       <Dialog
         open={Boolean(confirmDelete)}
-        onClose={() => { if (!busyDeleteId) setConfirmDelete(null); }}
+        onClose={() => {
+          if (!busyDeleteId) setConfirmDelete(null);
+        }}
         title={`Delete ${confirmDelete?.kind || 'item'}?`}
         footer={
           <>
-            <Button onClick={() => setConfirmDelete(null)} disabled={Boolean(busyDeleteId)}>Cancel</Button>
+            <Button onClick={() => setConfirmDelete(null)} disabled={Boolean(busyDeleteId)}>
+              Cancel
+            </Button>
             <Button variant="danger" onClick={() => void handleExecuteDelete()} disabled={Boolean(busyDeleteId)}>
               {busyDeleteId ? 'Deleting…' : 'Delete'}
             </Button>

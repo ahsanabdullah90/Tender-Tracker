@@ -53,7 +53,7 @@ describe('Semantic Similarity Calibration & Metric Verification (MATCH-5 & DED-7
       console.log(`- F1-Score: ${(f1 * 100).toFixed(2)}% (Target >= 90.0%)`);
 
       // MATCH-5 North-Star Target: F1 >= 0.90
-      expect(f1).toBeGreaterThanOrEqual(0.90);
+      expect(f1).toBeGreaterThanOrEqual(0.9);
       expect(fp).toBe(0); // Zero false-positive track matches
     });
   });

@@ -8,13 +8,18 @@ function classifyTargetPack(label: string): ProposalPackType {
   if (/^FIN-\d+|bill\s+of\s+quantities|\bboq\b|financial/i.test(label)) {
     return 'financial_framework';
   }
-  if (/affidavit|undertaking|bid\s+(?:submission\s+)?form|power\s+of\s+attorney|declaration|integrity\s+pact/i.test(label)) {
+  if (
+    /affidavit|undertaking|bid\s+(?:submission\s+)?form|power\s+of\s+attorney|declaration|integrity\s+pact/i.test(label)
+  ) {
     return 'pack4_declarations';
   }
   return 'pack3_technical';
 }
 
-function inferSourceFidelity(tender: ReturnType<typeof getTenderById>, extractedLen: number): { sourceDoc: string; fidelity: RfpFormFidelity } {
+function inferSourceFidelity(
+  tender: ReturnType<typeof getTenderById>,
+  extractedLen: number
+): { sourceDoc: string; fidelity: RfpFormFidelity } {
   const dossiers = Array.isArray(tender?.cached_dossiers) ? tender.cached_dossiers : [];
   const docx = dossiers.find(
     d =>
@@ -50,7 +55,10 @@ export function detectRfpPrescribedForms(tenderId: string): RfpPrescribedForm[] 
   const { sourceDoc, fidelity } = inferSourceFidelity(tender, extractedText.length);
 
   const rawLines = fullText.split(/\r?\n/);
-  const lines: Array<{ text: string; fromCollapsed: boolean }> = rawLines.flatMap<{ text: string; fromCollapsed: boolean }>(raw =>
+  const lines: Array<{ text: string; fromCollapsed: boolean }> = rawLines.flatMap<{
+    text: string;
+    fromCollapsed: boolean;
+  }>(raw =>
     raw.length > 140
       ? raw
           .replace(
@@ -86,7 +94,11 @@ export function detectRfpPrescribedForms(tenderId: string): RfpPrescribedForm[] 
     const subtitle = (match[2] || '').trim();
     const title = subtitle ? `${code}: ${subtitle}` : code;
     const estPage = Math.max(1, Math.floor(i / 45) + 1);
-    const excerpt = lines.slice(i, Math.min(lines.length, i + 4)).map(l => l.text).join('\n').slice(0, 400);
+    const excerpt = lines
+      .slice(i, Math.min(lines.length, i + 4))
+      .map(l => l.text)
+      .join('\n')
+      .slice(0, 400);
 
     found.push({
       form_code: code.toUpperCase().replace(/\s+/g, '-').slice(0, 24),

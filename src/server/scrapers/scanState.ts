@@ -208,10 +208,7 @@ export class ScanStateStore {
     };
   }
 
-  updateDocQueueStatus(
-    docQueue: DocumentQueueStatus,
-    options?: { documentsUpdated?: boolean }
-  ): void {
+  updateDocQueueStatus(docQueue: DocumentQueueStatus, options?: { documentsUpdated?: boolean }): void {
     this.state.docQueue = this.mergeLiveDocQueueStatus(docQueue);
     this.broadcast(options?.documentsUpdated ? 'documents_updated' : 'doc_queue_progress');
   }

@@ -21,7 +21,9 @@ export const epmsPpraAdapter: PortalAdapter = {
   isDetailDiscoveryUrl: (url: string) => isEpmsDetailDiscoveryUrl(url, 'epms_ppra'),
   parseHtml($, portal) {
     // 3f. Structured Federal PPRA EPMS Active Tenders Table (https://epms.ppra.gov.pk/public/tenders/active-tenders)
-    const epmsRows = $('table tbody tr').filter((_, el) => $(el).find('a[href*="/public/tenders/tender-details/"]').length > 0);
+    const epmsRows = $('table tbody tr').filter(
+      (_, el) => $(el).find('a[href*="/public/tenders/tender-details/"]').length > 0
+    );
     if (epmsRows.length === 0) {
       return { matched: false, items: [] };
     }
@@ -31,7 +33,11 @@ export const epmsPpraAdapter: PortalAdapter = {
     epmsRows.each((_, el) => {
       const statusCell = $(el).find('td[data-label="Status"]');
       const statusText = statusCell.text().replace(/\s+/g, ' ').trim();
-      if (/\b(?:cancelled|canceled|closed|awarded|archived|expired|rejected|completed)\b/i.test(statusText) || statusCell.find('.badge-danger').length > 0) return;
+      if (
+        /\b(?:cancelled|canceled|closed|awarded|archived|expired|rejected|completed)\b/i.test(statusText) ||
+        statusCell.find('.badge-danger').length > 0
+      )
+        return;
 
       const detailLink = $(el).find('a[href*="/public/tenders/tender-details/"]').first();
       const directUrl = resolvePortalUrl(detailLink.attr('href'), portal);
@@ -45,8 +51,14 @@ export const epmsPpraAdapter: PortalAdapter = {
       const ppraRef = (tenderNoCell.find('strong').first().text() || '').replace(/\s+/g, ' ').trim();
       const noticeMethod = (tenderNoCell.find('.badge').first().text() || '').replace(/\s+/g, ' ').trim();
 
-      const snippet = decodeAmp((detailsCell.find('small.text-muted').first().text() || '').replace(/\s+/g, ' ').trim());
-      const detailBadges = detailsCell.find('div small.badge').map((__, b) => $(b).text().replace(/\s+/g, ' ').trim()).get().filter(Boolean);
+      const snippet = decodeAmp(
+        (detailsCell.find('small.text-muted').first().text() || '').replace(/\s+/g, ' ').trim()
+      );
+      const detailBadges = detailsCell
+        .find('div small.badge')
+        .map((__, b) => $(b).text().replace(/\s+/g, ' ').trim())
+        .get()
+        .filter(Boolean);
       const sectorBadge = detailBadges[0] || '';
       const inquiryRef = detailBadges[1] && detailBadges[1] !== ppraRef ? detailBadges[1] : '';
 
@@ -83,9 +95,10 @@ export const epmsPpraAdapter: PortalAdapter = {
       const closeCell = $(el).find('td[data-label="Closing"]').first();
       const closeDatePart = closeCell.find('strong').first().text().replace(/\s+/g, ' ').trim();
       const closeTimePart = closeCell.find('small').first().text().replace(/\s+/g, ' ').trim();
-      const closeRaw = closeDatePart && closeTimePart
-        ? `${closeDatePart} ${closeTimePart}`
-        : closeCell.text().replace(/\s+/g, ' ').trim();
+      const closeRaw =
+        closeDatePart && closeTimePart
+          ? `${closeDatePart} ${closeTimePart}`
+          : closeCell.text().replace(/\s+/g, ' ').trim();
       const closingDate = parseDateString(closeRaw);
 
       const metaTags = [
@@ -99,7 +112,10 @@ export const epmsPpraAdapter: PortalAdapter = {
       const description = [snippet, metaTags.join(' · ')].filter(Boolean).join(' — ').slice(0, 350);
 
       items.push({
-        referenceNo: (ppraRef && /^[A-Z]{2}\d{5,}[A-Z0-9]*$/i.test(ppraRef) ? ppraRef : undefined) || inquiryRef || extractRefFromText(title),
+        referenceNo:
+          (ppraRef && /^[A-Z]{2}\d{5,}[A-Z0-9]*$/i.test(ppraRef) ? ppraRef : undefined) ||
+          inquiryRef ||
+          extractRefFromText(title),
         title,
         organization,
         directUrl,
@@ -127,7 +143,9 @@ export const epmsPpraAdapter: PortalAdapter = {
     let isEpmsUrl = false;
     try {
       isEpmsUrl = new URL(tender.direct_url).hostname.toLowerCase() === 'epms.ppra.gov.pk';
-    } catch { /* invalid URL is not an EPMS URL */ }
+    } catch {
+      /* invalid URL is not an EPMS URL */
+    }
     if (ctx.existingDossierCount > 0 && !ctx.forceRefresh && !isEpmsUrl) {
       return { handled: true, checked: false, discoveredUrls: [] };
     }
@@ -141,7 +159,10 @@ export const epmsPpraAdapter: PortalAdapter = {
         if (meta.bidBrief && (ctx.forceRefresh || !tender.bid_brief)) {
           fieldUpdates.bid_brief = meta.bidBrief;
         }
-        if (meta.description && (ctx.forceRefresh || !tender.description || meta.description.length > tender.description.length + 20)) {
+        if (
+          meta.description &&
+          (ctx.forceRefresh || !tender.description || meta.description.length > tender.description.length + 20)
+        ) {
           fieldUpdates.description = meta.description;
         }
         if (meta.location && (!tender.location || tender.location === 'Pakistan')) {

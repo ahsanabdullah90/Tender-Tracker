@@ -74,10 +74,7 @@ describe('Upgrade 3.1 & 3.4: Backup Bundles & Calendar ICS Export', () => {
       updated_at: '2026-12-01'
     };
 
-    const ics = generateTenderIcs([
-      sampleTender,
-      { ...sampleTender, id: 't-ics-nodate', closing_date: null }
-    ]);
+    const ics = generateTenderIcs([sampleTender, { ...sampleTender, id: 't-ics-nodate', closing_date: null }]);
 
     expect(ics).toContain('BEGIN:VCALENDAR');
     expect(ics).toContain('UID:t-ics-1@tender-tracker.local');

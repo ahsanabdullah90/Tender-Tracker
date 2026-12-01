@@ -28,7 +28,9 @@ export const bppraAdapter: PortalAdapter = {
     const { tender } = ctx;
     const target =
       extractBppraReportTarget(tender.direct_url) ??
-      (tender.attachment_urls || []).map(u => extractBppraReportTarget(u)).find((t): t is BppraReportTarget => t !== null) ??
+      (tender.attachment_urls || [])
+        .map(u => extractBppraReportTarget(u))
+        .find((t): t is BppraReportTarget => t !== null) ??
       null;
 
     if (!target || !(ctx.forceRefresh || !tender.bid_brief || ctx.existingDossierCount === 0)) {

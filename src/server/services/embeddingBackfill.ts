@@ -5,14 +5,8 @@ import {
   isModelEmbeddingAvailable,
   serializeEmbedding
 } from '../domain/embeddingService.js';
-import {
-  getTendersNeedingModelEmbedding,
-  setTenderEmbeddingIfUnchanged
-} from '../db/repositories/tendersRepo.js';
-import {
-  getTracksNeedingModelEmbedding,
-  setTrackEmbeddingIfUnchanged
-} from '../db/repositories/tracksRepo.js';
+import { getTendersNeedingModelEmbedding, setTenderEmbeddingIfUnchanged } from '../db/repositories/tendersRepo.js';
+import { getTracksNeedingModelEmbedding, setTrackEmbeddingIfUnchanged } from '../db/repositories/tracksRepo.js';
 import { safeJsonParse } from '../db/connection.js';
 
 export interface EmbeddingBackfillReport {
@@ -63,7 +57,9 @@ async function runBackfill(tenderLimit: number): Promise<EmbeddingBackfillReport
   }
 
   if (report.tendersUpdated || report.tracksUpdated) {
-    console.log(`[Embedding Engine] Backfilled MiniLM vectors: ${report.tendersUpdated} tenders, ${report.tracksUpdated} tracks.`);
+    console.log(
+      `[Embedding Engine] Backfilled MiniLM vectors: ${report.tendersUpdated} tenders, ${report.tracksUpdated} tracks.`
+    );
   }
   return report;
 }

@@ -35,7 +35,7 @@ export function calculateStringSimilarity(str1: string, str2: string): number {
     }
   }
 
-  const total = (s1.length - 1) + (s2.length - 1);
+  const total = s1.length - 1 + (s2.length - 1);
   return (2.0 * intersection) / total;
 }
 
@@ -57,15 +57,69 @@ import {
 
 /** Words that never tell two tenders apart. */
 const TITLE_STOP_WORDS = new Set([
-  'a', 'an', 'and', 'the', 'of', 'for', 'to', 'in', 'on', 'at', 'by', 'with', 'from', 'or', 'its', 'is',
-  'tender', 'tenders', 'notice', 'nit', 'rfp', 'rfq', 'eoi', 'ifb', 'request', 'proposal', 'proposals',
-  'invitation', 'bid', 'bids', 'bidding', 'procurement', 'supply', 'provision', 'hiring', 'purchase',
-  'services', 'service', 'firm', 'firms', 'document', 'documents', 'advertisement', 'quotation', 'quotations',
-  'corrigendum', 'addendum', 'extension', 'reg', 'regarding', 'govt', 'government', 'pakistan', 'pvt', 'ltd'
+  'a',
+  'an',
+  'and',
+  'the',
+  'of',
+  'for',
+  'to',
+  'in',
+  'on',
+  'at',
+  'by',
+  'with',
+  'from',
+  'or',
+  'its',
+  'is',
+  'tender',
+  'tenders',
+  'notice',
+  'nit',
+  'rfp',
+  'rfq',
+  'eoi',
+  'ifb',
+  'request',
+  'proposal',
+  'proposals',
+  'invitation',
+  'bid',
+  'bids',
+  'bidding',
+  'procurement',
+  'supply',
+  'provision',
+  'hiring',
+  'purchase',
+  'services',
+  'service',
+  'firm',
+  'firms',
+  'document',
+  'documents',
+  'advertisement',
+  'quotation',
+  'quotations',
+  'corrigendum',
+  'addendum',
+  'extension',
+  'reg',
+  'regarding',
+  'govt',
+  'government',
+  'pakistan',
+  'pvt',
+  'ltd'
 ]);
 
 function contentTokens(title: string): Set<string> {
-  return new Set(normalizeText(title).split(' ').filter(t => t && !TITLE_STOP_WORDS.has(t)));
+  return new Set(
+    normalizeText(title)
+      .split(' ')
+      .filter(t => t && !TITLE_STOP_WORDS.has(t))
+  );
 }
 
 /**
@@ -154,12 +208,19 @@ export function findCanonicalMatch(candidate: {
     for (const existing of findTendersByReferenceNorm(refNorm)) {
       if (excludeId && existing.id === excludeId) continue;
       if (titlesAreDistinguishable(candidate.title, existing.title)) continue;
-      const corroborated = strongReference ||
+      const corroborated =
+        strongReference ||
         calculateStringSimilarity(candidate.organization, existing.organization) >= 0.5 ||
         calculateStringSimilarity(candidate.title, existing.title) >= 0.5 ||
         closingWithin(candidate.closingDate, existing.closing_date);
       if (corroborated) {
-        return { isDuplicate: true, canonicalId: existing.canonical_id, matchedTenderId: existing.id, similarity: 1.0, tier: 'reference' };
+        return {
+          isDuplicate: true,
+          canonicalId: existing.canonical_id,
+          matchedTenderId: existing.id,
+          similarity: 1.0,
+          tier: 'reference'
+        };
       }
     }
   }
@@ -179,7 +240,13 @@ export function findCanonicalMatch(candidate: {
     if (candidateRefs.size > 0 && existing.description) {
       const existingTextRefs = extractNormalizedReferencesFromText(existing.description);
       if (existingTextRefs.some(r => candidateRefs.has(r))) {
-        return { isDuplicate: true, canonicalId: existing.canonical_id, matchedTenderId: existing.id, similarity: 1.0, tier: 'reference' };
+        return {
+          isDuplicate: true,
+          canonicalId: existing.canonical_id,
+          matchedTenderId: existing.id,
+          similarity: 1.0,
+          tier: 'reference'
+        };
       }
     }
 
@@ -190,17 +257,24 @@ export function findCanonicalMatch(candidate: {
     if (candidateDocHashes.size > 0) {
       const existingHashes = parseDossierSha256s(existing.cached_dossiers);
       const sharesHash = existingHashes.some(h => candidateDocHashes.has(h));
-      if (sharesHash && (closingWithin(candidate.closingDate, existing.closing_date) || orgSim >= 0.4 || lexicalSim >= 0.4)) {
-        return { isDuplicate: true, canonicalId: existing.canonical_id, matchedTenderId: existing.id, similarity: 1.0, tier: 'document_hash' };
+      if (
+        sharesHash &&
+        (closingWithin(candidate.closingDate, existing.closing_date) || orgSim >= 0.4 || lexicalSim >= 0.4)
+      ) {
+        return {
+          isDuplicate: true,
+          canonicalId: existing.canonical_id,
+          matchedTenderId: existing.id,
+          similarity: 1.0,
+          tier: 'document_hash'
+        };
       }
     }
 
     const mixedDateStatus = Boolean(candidate.closingDate) !== Boolean(existing.closing_date);
 
     if (mixedDateStatus) {
-      const meetsMixedDateThreshold =
-        (lexicalSim >= 0.90 && orgSim >= 0.50) ||
-        lexicalSim >= 0.94;
+      const meetsMixedDateThreshold = (lexicalSim >= 0.9 && orgSim >= 0.5) || lexicalSim >= 0.94;
       if (meetsMixedDateThreshold && lexicalSim > bestMatch.similarity) {
         bestMatch = {
           isDuplicate: true,
@@ -214,14 +288,31 @@ export function findCanonicalMatch(candidate: {
     }
 
     if (lexicalSim >= 0.85 && lexicalSim > bestMatch.similarity) {
-      bestMatch = { isDuplicate: true, canonicalId: existing.canonical_id, matchedTenderId: existing.id, similarity: lexicalSim, tier: 'lexical' };
+      bestMatch = {
+        isDuplicate: true,
+        canonicalId: existing.canonical_id,
+        matchedTenderId: existing.id,
+        similarity: lexicalSim,
+        tier: 'lexical'
+      };
       continue;
     }
 
-    if (orgSim >= 0.50) {
-      const semanticSim = computeTextSemanticSimilarity(candidate.title, existing.title, candidate.embedding, existing.embedding);
+    if (orgSim >= 0.5) {
+      const semanticSim = computeTextSemanticSimilarity(
+        candidate.title,
+        existing.title,
+        candidate.embedding,
+        existing.embedding
+      );
       if (semanticSim >= 0.88 && semanticSim > bestMatch.similarity) {
-        bestMatch = { isDuplicate: true, canonicalId: existing.canonical_id, matchedTenderId: existing.id, similarity: semanticSim, tier: 'semantic' };
+        bestMatch = {
+          isDuplicate: true,
+          canonicalId: existing.canonical_id,
+          matchedTenderId: existing.id,
+          similarity: semanticSim,
+          tier: 'semantic'
+        };
       }
     }
   }

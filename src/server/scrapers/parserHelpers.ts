@@ -5,11 +5,7 @@ import { PortalDefinition } from '../domain/portalList.js';
 import { isValidReferenceNo } from '../services/deduplicator.js';
 import { DATE_CANDIDATE_PATTERN, extractDatesFromText } from '../domain/dateParser.js';
 export type { CandidateLink } from '../domain/detailDiscovery.js';
-export {
-  extractMarkdownLinks,
-  tokenizeWords,
-  resolveAntiHallucinatedUrl
-} from '../domain/detailDiscovery.js';
+export { extractMarkdownLinks, tokenizeWords, resolveAntiHallucinatedUrl } from '../domain/detailDiscovery.js';
 
 export function cleanHtmlText(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
@@ -36,7 +32,8 @@ export interface ScrapeResult {
   pagesScanned?: number;
 }
 
-export const GENERIC_LINK_LABELS = /^(download(?:\s+rfp|\s+specs|\s+doc|\s+file)?|click\s+to\s+view|view(?:\s+tender\s+details?|\s+details?|\s+file)?|details|advertisement|bidding\s+document|nit\s+document|boq\s+document|rfq\s+document|bid\s+document|evaluation\s+report|tender\s+document|read\s+more|open|apply|corrigendum|asset\s+register|o&m\s+manuals|drawings)$/i;
+export const GENERIC_LINK_LABELS =
+  /^(download(?:\s+rfp|\s+specs|\s+doc|\s+file)?|click\s+to\s+view|view(?:\s+tender\s+details?|\s+details?|\s+file)?|details|advertisement|bidding\s+document|nit\s+document|boq\s+document|rfq\s+document|bid\s+document|evaluation\s+report|tender\s+document|read\s+more|open|apply|corrigendum|asset\s+register|o&m\s+manuals|drawings)$/i;
 
 export function resolvePortalUrl(href: string | undefined, portal: PortalDefinition): string {
   if (!href || href.startsWith('#') || href.startsWith('javascript:')) return portal.tendersUrl;
@@ -56,7 +53,10 @@ export function resolvePortalUrl(href: string | undefined, portal: PortalDefinit
 export function isNonBidEvaluationOrPlanTitle(title: string, url?: string): boolean {
   const cleanTitle = (title || '').replace(/\s+/g, ' ').trim();
   const fileSlug = url
-    ? safeDecodeURIComponent(url.split('/').pop() || '').replace(/\.pdf$/i, '').replace(/[-_]+/g, ' ').trim()
+    ? safeDecodeURIComponent(url.split('/').pop() || '')
+        .replace(/\.pdf$/i, '')
+        .replace(/[-_]+/g, ' ')
+        .trim()
     : '';
   const combined = `${cleanTitle} ${fileSlug}`;
 
@@ -71,15 +71,21 @@ export function isNonBidEvaluationOrPlanTitle(title: string, url?: string): bool
 
   // 2. Pre-bid minutes, pre-bid meeting notices, procurement plans, templates, and non-tender notices
   if (
-    /^(?:minutes?\s+of\s+pre[- ]?bid|minuets?\s+of\s+meeting|mom\s+of\s+|annual\s+procurement\s+plan|cancellation(?:\s+notice)?|approval\s+mechanism|management\s+team\s+cv\s+format|cv\s+format|list\s+of\s+trades|manual\s+skills\s+scholarship\s+program\s+system|formats?|pre[- ]?bid\s+meeting)\b/i.test(cleanTitle) ||
-    /\b(?:annual\s+procurement\s+plan|minutes?\s+of\s+pre[- ]?bid|minuets?\s+of\s+meeting|pre[- ]?bid\s+meeting)\b/i.test(combined)
+    /^(?:minutes?\s+of\s+pre[- ]?bid|minuets?\s+of\s+meeting|mom\s+of\s+|annual\s+procurement\s+plan|cancellation(?:\s+notice)?|approval\s+mechanism|management\s+team\s+cv\s+format|cv\s+format|list\s+of\s+trades|manual\s+skills\s+scholarship\s+program\s+system|formats?|pre[- ]?bid\s+meeting)\b/i.test(
+      cleanTitle
+    ) ||
+    /\b(?:annual\s+procurement\s+plan|minutes?\s+of\s+pre[- ]?bid|minuets?\s+of\s+meeting|pre[- ]?bid\s+meeting)\b/i.test(
+      combined
+    )
   ) {
     return true;
   }
 
   // 3. CAD floor plans, site plans, asset registers, and bid summaries (e.g. PSEB sub-files like "SITE PLANGround")
   if (
-    /(?:site\s*plan|floor\s*plans?|ground\s*floor|elevation\s*plan|cad\s*drawing|assets?\s*register|bid\s*summary|tech\s+destination\s+of\s+the\s+year|approval\s+mechanism)/i.test(combined)
+    /(?:site\s*plan|floor\s*plans?|ground\s*floor|elevation\s*plan|cad\s*drawing|assets?\s*register|bid\s*summary|tech\s+destination\s+of\s+the\s+year|approval\s+mechanism)/i.test(
+      combined
+    )
   ) {
     return true;
   }
@@ -88,7 +94,9 @@ export function isNonBidEvaluationOrPlanTitle(title: string, url?: string): bool
 }
 
 export function extractRefFromText(text: string): string | undefined {
-  const refMatch = text.match(/(?:\bTS[-/]?\d{3,10}\b|\bPID\s*\([A-Z]+\)\s*\d+\b|\b[A-Z]{2,10}[-/][A-Z0-9/-]*\d[A-Z0-9/-]{1,20}\b)/i);
+  const refMatch = text.match(
+    /(?:\bTS[-/]?\d{3,10}\b|\bPID\s*\([A-Z]+\)\s*\d+\b|\b[A-Z]{2,10}[-/][A-Z0-9/-]*\d[A-Z0-9/-]{1,20}\b)/i
+  );
   return refMatch && isValidReferenceNo(refMatch[0]) ? refMatch[0] : undefined;
 }
 
@@ -121,7 +129,10 @@ export function cleanRowSummary(rowText: string, title: string, $el?: cheerio.Ch
   // Remove dates, standalone row numbers, and generic action button labels
   cleaned = cleaned
     .replace(new RegExp(DATE_CANDIDATE_PATTERN, 'gi'), ' ')
-    .replace(/\b(?:download(?:\s+rfp|\s+specs|\s+doc|\s+file)?|click\s+to\s+view|view(?:\s+details|\s+file)?|details|advertisement|tender\s+document|read\s+more|open|apply|submission\s+date|opening\s+date|closing\s+date|publish\s+date|published|due\s+date|closed|active)\b/gi, ' ')
+    .replace(
+      /\b(?:download(?:\s+rfp|\s+specs|\s+doc|\s+file)?|click\s+to\s+view|view(?:\s+details|\s+file)?|details|advertisement|tender\s+document|read\s+more|open|apply|submission\s+date|opening\s+date|closing\s+date|publish\s+date|published|due\s+date|closed|active)\b/gi,
+      ' '
+    )
     .replace(/^\s*\d+\s*/, '')
     .replace(/[|•:,-]+/g, ' ')
     .replace(/\s+/g, ' ')
@@ -133,7 +144,8 @@ export function cleanRowSummary(rowText: string, title: string, $el?: cheerio.Ch
   return cleaned.slice(0, 350);
 }
 
-const NEWSPAPER_LIST_PATTERN = /\b(all\s+newspapers|dawn|nawaiwaqt|the\s+news|the\s+nation|express|daily\s+jang|dunya|khabrain|mashriq|ausaf|business\s+recorder)\b/gi;
+const NEWSPAPER_LIST_PATTERN =
+  /\b(all\s+newspapers|dawn|nawaiwaqt|the\s+news|the\s+nation|express|daily\s+jang|dunya|khabrain|mashriq|ausaf|business\s+recorder)\b/gi;
 
 export function isGenericListingUrl(url: string, portalDef?: PortalDefinition): boolean {
   if (!url) return true;
@@ -145,7 +157,11 @@ export function isGenericListingUrl(url: string, portalDef?: PortalDefinition): 
       if (cleanUrl === cleanBase || cleanUrl === cleanTenders) return true;
     }
     const parsed = new URL(url);
-    return parsed.pathname === '' || parsed.pathname === '/' || /^\/(tenders?|active-tenders?|procurements?|viewall)$/i.test(parsed.pathname);
+    return (
+      parsed.pathname === '' ||
+      parsed.pathname === '/' ||
+      /^\/(tenders?|active-tenders?|procurements?|viewall)$/i.test(parsed.pathname)
+    );
   } catch {
     return false;
   }
@@ -181,7 +197,10 @@ export function isNavigationRow(item: RawScrapedItem, portal: PortalDefinition):
 }
 
 export function stripLiteralHtmlTags(text: string): string {
-  return (text || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  return (text || '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export function sanitizeScrapedItems(items: RawScrapedItem[], portal: PortalDefinition): RawScrapedItem[] {
@@ -199,43 +218,61 @@ export function sanitizeScrapedItems(items: RawScrapedItem[], portal: PortalDefi
 
 export function collectRowAttachments($: cheerio.CheerioAPI, el: any, portal: PortalDefinition): string[] {
   const attachmentUrls: string[] = [];
-  $(el).find('a[href], a[data-downloadurl]').each((__, aEl) => {
-    const aHref = $(aEl).attr('data-downloadurl') || $(aEl).attr('href');
-    if (!aHref || aHref.startsWith('#') || aHref.startsWith('javascript:')) return;
+  $(el)
+    .find('a[href], a[data-downloadurl]')
+    .each((__, aEl) => {
+      const aHref = $(aEl).attr('data-downloadurl') || $(aEl).attr('href');
+      if (!aHref || aHref.startsWith('#') || aHref.startsWith('javascript:')) return;
 
-    if (/\.(pdf|docx?|xlsx?)(\?|$)/i.test(aHref) || /[?&]wpdmdl=\d+/i.test(aHref) || /\/pdf\?file=/i.test(aHref) || $(aEl).hasClass('wpdm-download-link')) {
-      const absUrl = resolvePortalUrl(aHref, portal);
+      if (
+        /\.(pdf|docx?|xlsx?)(\?|$)/i.test(aHref) ||
+        /[?&]wpdmdl=\d+/i.test(aHref) ||
+        /\/pdf\?file=/i.test(aHref) ||
+        $(aEl).hasClass('wpdm-download-link')
+      ) {
+        const absUrl = resolvePortalUrl(aHref, portal);
+        if (!attachmentUrls.includes(absUrl)) attachmentUrls.push(absUrl);
+      } else if (isImageUrl(aHref)) {
+        // Image linked via <a>: only if not site-chrome (/img/, /images/) and not a stamp/seal/logo/watermark (docs/16 B5)
+        if (/\/(img|images)\//i.test(aHref)) return;
+        if (/stamp|seal|badge|watermark|logo|icon|avatar|spinner|zoom-onhover|banner|flag|placeholder/i.test(aHref))
+          return;
+        const absUrl = resolvePortalUrl(aHref, portal);
+        if (!attachmentUrls.includes(absUrl)) attachmentUrls.push(absUrl);
+      }
+    });
+
+  $(el)
+    .find('img')
+    .each((__, imgEl) => {
+      const src = $(imgEl).attr('data-lazy-src') || $(imgEl).attr('data-src') || $(imgEl).attr('src');
+      if (!src || src.startsWith('data:')) return;
+      if (!isImageUrl(src)) return;
+
+      const cls = ($(imgEl).attr('class') || '').toLowerCase();
+      const alt = ($(imgEl).attr('alt') || '').toLowerCase();
+      const combo = `${src} ${cls} ${alt}`;
+
+      // Skip site-chrome (/img/, /images/), logos, stamps, seals, badges, watermarks (docs/16 B5)
+      if (/\/(img|images)\//i.test(src)) return;
+      if (
+        /stamp|seal|badge|watermark|logo|icon|avatar|spinner|zoom-onhover|banner|flag|placeholder|download-icon/i.test(
+          combo
+        )
+      )
+        return;
+
+      // Only collect images that are inside an <a> tag OR whose src is under an uploads/notices/tenders path
+      const insideLink = $(imgEl).closest('a[href]').length > 0;
+      const isUploadPath =
+        /\/(upload|uploads|notice|notices|tender|tenders|advertisement|documents|proc_files|wp-content\/uploads)\//i.test(
+          src
+        );
+      if (!insideLink && !isUploadPath) return;
+
+      const absUrl = resolvePortalUrl(src, portal);
       if (!attachmentUrls.includes(absUrl)) attachmentUrls.push(absUrl);
-    } else if (isImageUrl(aHref)) {
-      // Image linked via <a>: only if not site-chrome (/img/, /images/) and not a stamp/seal/logo/watermark (docs/16 B5)
-      if (/\/(img|images)\//i.test(aHref)) return;
-      if (/stamp|seal|badge|watermark|logo|icon|avatar|spinner|zoom-onhover|banner|flag|placeholder/i.test(aHref)) return;
-      const absUrl = resolvePortalUrl(aHref, portal);
-      if (!attachmentUrls.includes(absUrl)) attachmentUrls.push(absUrl);
-    }
-  });
-
-  $(el).find('img').each((__, imgEl) => {
-    const src = $(imgEl).attr('data-lazy-src') || $(imgEl).attr('data-src') || $(imgEl).attr('src');
-    if (!src || src.startsWith('data:')) return;
-    if (!isImageUrl(src)) return;
-
-    const cls = ($(imgEl).attr('class') || '').toLowerCase();
-    const alt = ($(imgEl).attr('alt') || '').toLowerCase();
-    const combo = `${src} ${cls} ${alt}`;
-
-    // Skip site-chrome (/img/, /images/), logos, stamps, seals, badges, watermarks (docs/16 B5)
-    if (/\/(img|images)\//i.test(src)) return;
-    if (/stamp|seal|badge|watermark|logo|icon|avatar|spinner|zoom-onhover|banner|flag|placeholder|download-icon/i.test(combo)) return;
-
-    // Only collect images that are inside an <a> tag OR whose src is under an uploads/notices/tenders path
-    const insideLink = $(imgEl).closest('a[href]').length > 0;
-    const isUploadPath = /\/(upload|uploads|notice|notices|tender|tenders|advertisement|documents|proc_files|wp-content\/uploads)\//i.test(src);
-    if (!insideLink && !isUploadPath) return;
-
-    const absUrl = resolvePortalUrl(src, portal);
-    if (!attachmentUrls.includes(absUrl)) attachmentUrls.push(absUrl);
-  });
+    });
   return attachmentUrls;
 }
 
@@ -382,7 +419,13 @@ export function extractPunjabLocation(deptText: string, title?: string): string 
  * Extracts a canonical Gilgit-Baltistan district/city location from department text (or title fallback).
  */
 export function extractGbLocation(deptText: string, title?: string): string {
-  return extractLocationFromPatterns(GB_LOCATION_PATTERNS, 'Gilgit-Baltistan', 'Gilgit-Baltistan, Pakistan', deptText, title);
+  return extractLocationFromPatterns(
+    GB_LOCATION_PATTERNS,
+    'Gilgit-Baltistan',
+    'Gilgit-Baltistan, Pakistan',
+    deptText,
+    title
+  );
 }
 
 /**
@@ -394,7 +437,9 @@ export function extractAjkLocation(deptText: string, title?: string): string {
 
 export function compactHtmlForAiExtraction(html: string, baseUrl: string): string {
   const $ = cheerio.load(html);
-  $('script, style, svg, noscript, iframe, nav, footer, header, select, option, optgroup, datalist, form, .job-search, .search-form, .filter-bar, .pagination, aside').remove();
+  $(
+    'script, style, svg, noscript, iframe, nav, footer, header, select, option, optgroup, datalist, form, .job-search, .search-form, .filter-bar, .pagination, aside'
+  ).remove();
 
   $('a[href]').each((_, aEl) => {
     const href = $(aEl).attr('href');
@@ -417,11 +462,16 @@ export function compactHtmlForAiExtraction(html: string, baseUrl: string): strin
 }
 
 export function hasEmptyTenderTableState(html: string): boolean {
-  return /no\s+active\s+(?:tenders?|records?|procurements?)|no\s+records?\s+found|currently\s+0\s+open\s+tenders?|no\s+open\s+tenders?|0\s+tenders?\s+found|no\s+openings?\b/i.test(html);
+  return /no\s+active\s+(?:tenders?|records?|procurements?)|no\s+records?\s+found|currently\s+0\s+open\s+tenders?|no\s+open\s+tenders?|0\s+tenders?\s+found|no\s+openings?\b/i.test(
+    html
+  );
 }
 
 export function hasProcurementSignals(html: string): boolean {
-  const text = html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  const text = html
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   if (text.length < 120) return false;
   const signals = [
     /\btenders?\b/i,
@@ -496,9 +546,12 @@ export function parseEpmsDetailHtml(html: string): EpmsDetailMetadata | null {
 
   const bidSecRaw = fields['bid security'];
   const bidSecNormalized = bidSecRaw ? bidSecRaw.replace(/(?:PKR|Rs\.?|[, \t])/gi, '') : '';
-  const bidSecurityAmount = bidSecRaw && !/^0+(?:\.0+)?$/i.test(bidSecNormalized)
-    ? (/^(?:PKR|Rs)/i.test(bidSecRaw) ? bidSecRaw : `PKR ${bidSecRaw}`)
-    : null;
+  const bidSecurityAmount =
+    bidSecRaw && !/^0+(?:\.0+)?$/i.test(bidSecNormalized)
+      ? /^(?:PKR|Rs)/i.test(bidSecRaw)
+        ? bidSecRaw
+        : `PKR ${bidSecRaw}`
+      : null;
   const bidMethod = fields['procurement procedure'] || null;
   const bidValidity = fields['bid validity'] || null;
   const inquiryRef = fields['tender no / reference no / tender inquiry no'] || null;
@@ -513,20 +566,20 @@ export function parseEpmsDetailHtml(html: string): EpmsDetailMetadata | null {
     contactBits ? `Contact: ${contactBits}` : ''
   ].filter(Boolean);
 
-  const deliverablesSummary = summaryParts.length > 0
-    ? summaryParts
-    : (fields['description'] ? [fields['description'].slice(0, 220)] : []);
+  const deliverablesSummary =
+    summaryParts.length > 0 ? summaryParts : fields['description'] ? [fields['description'].slice(0, 220)] : [];
 
-  const bidBrief: BidBrief | undefined = (bidSecurityAmount || bidMethod || deliverablesSummary.length > 0)
-    ? {
-        bidSecurityAmount,
-        tenderFee: null,
-        requiredRegistrations: [],
-        requiredExperience: null,
-        deliverablesSummary,
-        bidMethod
-      }
-    : undefined;
+  const bidBrief: BidBrief | undefined =
+    bidSecurityAmount || bidMethod || deliverablesSummary.length > 0
+      ? {
+          bidSecurityAmount,
+          tenderFee: null,
+          requiredRegistrations: [],
+          requiredExperience: null,
+          deliverablesSummary,
+          bidMethod
+        }
+      : undefined;
 
   return {
     description: fields['description'] || undefined,
@@ -598,7 +651,9 @@ export async function enrichUndatedItemsFromDetailPages(
             if (!it.attachmentUrls.includes(absUrl)) it.attachmentUrls.push(absUrl);
           }
         });
-      } catch { /* attachment scan is best-effort on malformed markup */ }
+      } catch {
+        /* attachment scan is best-effort on malformed markup */
+      }
     })
   );
 }

@@ -17,7 +17,12 @@ import {
 import { deriveDossierLabel } from '../../src/server/services/dossierManager.js';
 import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
 import { db, initDatabase, getAllTenders, setAppSetting } from '../../src/server/db/index.js';
-import { processAndSaveTender, fetchDocumentsForTender, configureCrawlerPorts, getCrawlerPorts } from '../../src/server/scrapers/crawlerEngine.js';
+import {
+  processAndSaveTender,
+  fetchDocumentsForTender,
+  configureCrawlerPorts,
+  getCrawlerPorts
+} from '../../src/server/scrapers/crawlerEngine.js';
 
 describe('Sindh SPPRA EPADS API module', () => {
   const originalFetch = global.fetch;
@@ -44,7 +49,9 @@ describe('Sindh SPPRA EPADS API module', () => {
   });
 
   it('extracts publishedDocumentID (pdid) from SPPRA direct_url', () => {
-    expect(extractSppraPublishedDocId('https://portalsindh.eprocure.gov.pk/#/?tender=EPADS-S-26110847166&pdid=717150')).toBe(717150);
+    expect(
+      extractSppraPublishedDocId('https://portalsindh.eprocure.gov.pk/#/?tender=EPADS-S-26110847166&pdid=717150')
+    ).toBe(717150);
     expect(extractSppraPublishedDocId('https://portalsindh.eprocure.gov.pk/#/')).toBeNull();
     expect(extractSppraPublishedDocId(null)).toBeNull();
   });
@@ -117,10 +124,13 @@ describe('Sindh SPPRA EPADS API module', () => {
     // Known map marks all page-2 items as already known & unchanged -> should stop after page 2
     const knownMap = new Map<string, { closing_date?: string | null; title?: string | null }>();
     for (let n = 51; n <= 100; n++) {
-      knownMap.set(`https://portalsindh.eprocure.gov.pk/#/?tender=EPADS-S-2611000${n}&pdid=${700000 + n}`.toLowerCase(), {
-        closing_date: '2026-12-25T06:00:00.000Z',
-        title: `Sindh Solarization Tender Package ${n}`
-      });
+      knownMap.set(
+        `https://portalsindh.eprocure.gov.pk/#/?tender=EPADS-S-2611000${n}&pdid=${700000 + n}`.toLowerCase(),
+        {
+          closing_date: '2026-12-25T06:00:00.000Z',
+          title: `Sindh Solarization Tender Package ${n}`
+        }
+      );
     }
 
     const res = await scrapeSppraPortal(
@@ -301,7 +311,11 @@ describe('Sindh SPPRA EPADS API module', () => {
 
   it('rotates dispatcher on transient HTTP 500 WSO2 auth failures, drains error bodies, and rejects 4xx without rotating', async () => {
     let attempts = 0;
-    const drainText = vi.fn().mockResolvedValue('{"code":"900900","message":"Unclassified Authentication Failure","description":"peer not authenticated"}');
+    const drainText = vi
+      .fn()
+      .mockResolvedValue(
+        '{"code":"900900","message":"Unclassified Authentication Failure","description":"peer not authenticated"}'
+      );
     const retryMock = vi.fn().mockImplementation(async () => {
       attempts++;
       if (attempts <= 3) {
@@ -354,9 +368,9 @@ describe('Sindh SPPRA EPADS API module', () => {
     });
     global.fetch = clientErrorMock as any;
 
-    await expect(
-      fetchSppraTendersPage(1, 50, 5000, { maxAttempts: 6, retryDelaysMs: [0] })
-    ).rejects.toThrow('SPPRA API HTTP 400 on page 1');
+    await expect(fetchSppraTendersPage(1, 50, 5000, { maxAttempts: 6, retryDelaysMs: [0] })).rejects.toThrow(
+      'SPPRA API HTTP 400 on page 1'
+    );
     expect(clientErrorMock).toHaveBeenCalledTimes(1);
     expect(getSppraDispatcher()).toBe(before400Dispatcher);
   });

@@ -128,7 +128,15 @@ function startMockSmtpServer(opts: { rejectAuth?: boolean } = {}): Promise<{
 
 describe('Upgrade 2.4: Native SMTP Digest Service & Host SSRF Guard', () => {
   it('validates external hostnames for SSRF protection and accepts public FQDNs', () => {
-    for (const blocked of ['localhost', '127.0.0.1', '10.0.0.5', '192.168.1.10', '[::1]', 'mail.internal', 'intranet']) {
+    for (const blocked of [
+      'localhost',
+      '127.0.0.1',
+      '10.0.0.5',
+      '192.168.1.10',
+      '[::1]',
+      'mail.internal',
+      'intranet'
+    ]) {
       expect(validateExternalHostname(blocked).valid).toBe(false);
       expect(validateSmtpHost(blocked).valid).toBe(false);
     }

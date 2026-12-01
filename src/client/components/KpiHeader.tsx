@@ -26,7 +26,7 @@ export const KpiHeader: React.FC<KpiHeaderProps> = ({
   onLaunchHitl,
   onSelectTenderById,
   onOpenSources,
-  showKpis = true,
+  showKpis = true
 }) => {
   const hitlPortals = portals.filter(p => p.status === 'hitl_required');
   const brokenPortals = portals.filter(isPortalOffline);
@@ -44,8 +44,8 @@ export const KpiHeader: React.FC<KpiHeaderProps> = ({
             <div className="flex items-center gap-2 font-medium text-danger">
               <AlertOctagon className="h-4 w-4 shrink-0" />
               <span>
-                <strong>Action needed:</strong> Human verification required on {hitlPortals.map(p => p.portal_name).join(', ')}.
-                Background scan paused on this portal.
+                <strong>Action needed:</strong> Human verification required on{' '}
+                {hitlPortals.map(p => p.portal_name).join(', ')}. Background scan paused on this portal.
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -71,7 +71,11 @@ export const KpiHeader: React.FC<KpiHeaderProps> = ({
             <div className="flex min-w-0 items-center gap-2 font-medium">
               <AlertTriangle className="h-4 w-4 shrink-0" />
               <span className="truncate">
-                <strong>Corrigendum:</strong> {corrigenda[0].change_type === 'deadline_extension' ? 'Submission deadline extended' : 'Dossier BOQ updated'} on{' '}
+                <strong>Corrigendum:</strong>{' '}
+                {corrigenda[0].change_type === 'deadline_extension'
+                  ? 'Submission deadline extended'
+                  : 'Dossier BOQ updated'}{' '}
+                on{' '}
                 <button
                   onClick={() => onSelectTenderById && onSelectTenderById(corrigenda[0].tender_id)}
                   className="cursor-pointer font-semibold underline underline-offset-2"
@@ -103,8 +107,13 @@ export const KpiHeader: React.FC<KpiHeaderProps> = ({
             <div className="flex items-center gap-2 font-medium">
               <AlertTriangle className="h-4 w-4 shrink-0" />
               <span>
-                <strong>{brokenPortals.length} portals</strong> ({brokenPortals.map(p => p.portal_name).slice(0, 3).join(', ')}
-                {brokenPortals.length > 3 ? ` +${brokenPortals.length - 3}` : ''}) are not responding. Routine crawl continues on healthy portals.
+                <strong>{brokenPortals.length} portals</strong> (
+                {brokenPortals
+                  .map(p => p.portal_name)
+                  .slice(0, 3)
+                  .join(', ')}
+                {brokenPortals.length > 3 ? ` +${brokenPortals.length - 3}` : ''}) are not responding. Routine crawl
+                continues on healthy portals.
               </span>
             </div>
             <button
@@ -127,7 +136,9 @@ export const KpiHeader: React.FC<KpiHeaderProps> = ({
             </div>
             <div className="rounded-lg border border-line bg-surface p-3">
               <div className="text-xs font-semibold text-ink-muted">Closing in 72 hours</div>
-              <div className={`mt-1 font-mono text-xl font-bold ${stats.closingSoon > 0 ? 'text-danger' : ''}`}>{stats.closingSoon}</div>
+              <div className={`mt-1 font-mono text-xl font-bold ${stats.closingSoon > 0 ? 'text-danger' : ''}`}>
+                {stats.closingSoon}
+              </div>
             </div>
             <div className="rounded-lg border border-line bg-surface p-3">
               <div className="text-xs font-semibold text-ink-muted">In pipeline</div>
@@ -135,7 +146,9 @@ export const KpiHeader: React.FC<KpiHeaderProps> = ({
             </div>
             <div className="rounded-lg border border-line bg-surface p-3">
               <div className="text-xs font-semibold text-ink-muted">Amendments to review</div>
-              <div className={`mt-1 font-mono text-xl font-bold ${stats.unackCorrigenda > 0 ? 'text-warn' : ''}`}>{stats.unackCorrigenda}</div>
+              <div className={`mt-1 font-mono text-xl font-bold ${stats.unackCorrigenda > 0 ? 'text-warn' : ''}`}>
+                {stats.unackCorrigenda}
+              </div>
             </div>
             <button
               onClick={() => onOpenSources()}

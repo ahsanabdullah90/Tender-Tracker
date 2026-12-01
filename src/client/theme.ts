@@ -7,9 +7,7 @@ export type ThemePref = 'system' | 'light' | 'dark';
 
 const STORAGE_KEY = 'tt_theme';
 const systemQuery =
-  typeof window !== 'undefined' && window.matchMedia
-    ? window.matchMedia('(prefers-color-scheme: dark)')
-    : null;
+  typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 
 export function readThemePref(): ThemePref {
   try {

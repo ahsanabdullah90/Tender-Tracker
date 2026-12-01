@@ -107,7 +107,10 @@ export const psdfAdapter: PortalAdapter = {
   portalIds: ['psdf'],
   parseHtml($, portal) {
     // 3. Structured PSDF advertisement listing boxes (.inner-advertisement-listing-box) & dropdown PDFs (#tendersdownload-button)
-    if ($('.inner-advertisement-listing-box').length === 0 && $('#tendersdownload-button .dropdown-content a[href$=".pdf"]').length === 0) {
+    if (
+      $('.inner-advertisement-listing-box').length === 0 &&
+      $('#tendersdownload-button .dropdown-content a[href$=".pdf"]').length === 0
+    ) {
       return { matched: false, items: [] };
     }
 
@@ -135,10 +138,21 @@ export const psdfAdapter: PortalAdapter = {
         .replace(/[-_]+/g, ' ')
         .trim();
 
-      const isGenericLabel = !liText || liText.length <= 5 || GENERIC_LINK_LABELS.test(liText) || /^(tender\s+document(?:\s+uploaded)?|bidding\s+document|corrigendum(?:\s+bd|\s+tender\s+doc)?|advertisement(?:\s+\d+)?|formats?|ks)$/i.test(liText);
+      const isGenericLabel =
+        !liText ||
+        liText.length <= 5 ||
+        GENERIC_LINK_LABELS.test(liText) ||
+        /^(tender\s+document(?:\s+uploaded)?|bidding\s+document|corrigendum(?:\s+bd|\s+tender\s+doc)?|advertisement(?:\s+\d+)?|formats?|ks)$/i.test(
+          liText
+        );
       const title = isGenericLabel ? fileSlug : liText;
       if (!title || title.length <= 5) return;
-      if (/^(tender\s+document(?:\s+uploaded)?|bidding\s+document|corrigendum(?:\s+bd|\s+tender\s+doc)?|advertisement(?:\s+\d+)?|formats?|ks)$/i.test(title)) return;
+      if (
+        /^(tender\s+document(?:\s+uploaded)?|bidding\s+document|corrigendum(?:\s+bd|\s+tender\s+doc)?|advertisement(?:\s+\d+)?|formats?|ks)$/i.test(
+          title
+        )
+      )
+        return;
       if (isNonBidEvaluationOrPlanTitle(title, fullUrl)) return;
 
       const normTitle = title.toLowerCase();
@@ -162,7 +176,12 @@ export const psdfAdapter: PortalAdapter = {
     // 3a-2. Parse advertisement listing boxes (.inner-advertisement-listing-box)
     $('.inner-advertisement-listing-box').each((_, el) => {
       const title = stripLiteralHtmlTags(
-        ($(el).find('h4.listingadver-title1').first().text() || $(el).find('h4, h3, .listingadver-title1').first().text()).replace(/\s+/g, ' ').trim()
+        (
+          $(el).find('h4.listingadver-title1').first().text() ||
+          $(el).find('h4, h3, .listingadver-title1').first().text()
+        )
+          .replace(/\s+/g, ' ')
+          .trim()
       );
       if (title.length <= 5 || seenTitles.has(title.toLowerCase())) return;
       if (isNonBidEvaluationOrPlanTitle(title)) return;
@@ -173,9 +192,10 @@ export const psdfAdapter: PortalAdapter = {
       const { publishDate, closingDate } = extractDatesFromText(rowText);
 
       const boxLink = $(el).find('a[href]').first().attr('href');
-      const boxDetailUrl = (boxLink && !boxLink.startsWith('#') && !boxLink.startsWith('javascript:'))
-        ? resolvePortalUrl(boxLink, portal)
-        : null;
+      const boxDetailUrl =
+        boxLink && !boxLink.startsWith('#') && !boxLink.startsWith('javascript:')
+          ? resolvePortalUrl(boxLink, portal)
+          : null;
       const nonImageDoc = attachmentUrls.find(u => !isImageUrl(u));
       const directUrl = boxDetailUrl || nonImageDoc || portal.tendersUrl;
 
@@ -210,7 +230,9 @@ export const ungmAdapter: PortalAdapter = {
         noticeLink.find('.ungm-title').text() ||
         noticeLink.text() ||
         $(el).find('.ungm-title, .resultTitle').text()
-      ).replace(/\s+/g, ' ').trim();
+      )
+        .replace(/\s+/g, ' ')
+        .trim();
       if (!title || title.length <= 5) return;
       if (isNonBidEvaluationOrPlanTitle(title)) return;
 
@@ -226,9 +248,13 @@ export const ungmAdapter: PortalAdapter = {
       const agencyText = cells.length >= 4 ? $(cells[3]).text().replace(/\s+/g, ' ').trim() : undefined;
 
       items.push({
-        referenceNo: (refText && refText.length >= 3 && refText.length <= 40 ? refText : undefined) || extractRefFromText(rowText),
+        referenceNo:
+          (refText && refText.length >= 3 && refText.length <= 40 ? refText : undefined) || extractRefFromText(rowText),
         title,
-        organization: (agencyText && agencyText.length >= 2 && agencyText.length <= 60) ? `${agencyText} (${portal.name})` : portal.name,
+        organization:
+          agencyText && agencyText.length >= 2 && agencyText.length <= 60
+            ? `${agencyText} (${portal.name})`
+            : portal.name,
         directUrl,
         publishDate: publishDate || undefined,
         closingDate,

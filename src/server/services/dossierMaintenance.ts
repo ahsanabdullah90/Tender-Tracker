@@ -2,16 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import { DOSSIERS_DIR, safeJsonParse } from '../db/connection.js';
 import { safeDecodeURIComponent } from '../../shared/documentUtils.js';
-import {
-  getMimeTypeFromExt,
-  getPathSizeBytes,
-  inferDocType,
-  purgeTenderDirsOnDisk
-} from '../domain/fileUtils.js';
-import {
-  getAppSetting,
-  setAppSetting
-} from '../db/repositories/systemRepo.js';
+import { getMimeTypeFromExt, getPathSizeBytes, inferDocType, purgeTenderDirsOnDisk } from '../domain/fileUtils.js';
+import { getAppSetting, setAppSetting } from '../db/repositories/systemRepo.js';
 import {
   enqueuePendingFilePurge,
   getPendingFilePurges,
@@ -41,7 +33,9 @@ export const TRASH_DIR = path.resolve(DOSSIERS_DIR, '.trash');
 if (!fs.existsSync(TRASH_DIR)) {
   try {
     fs.mkdirSync(TRASH_DIR, { recursive: true });
-  } catch (err) { reportIgnoredError('DossierMaintenance', err); }
+  } catch (err) {
+    reportIgnoredError('DossierMaintenance', err);
+  }
 }
 
 /**
@@ -72,7 +66,9 @@ export function migrateDossierFilenames(): { tendersUpdated: number; filesRename
           usedNames.add(diskFile.toLowerCase());
         }
       }
-    } catch (err) { reportIgnoredError('DossierMaintenance', err); }
+    } catch (err) {
+      reportIgnoredError('DossierMaintenance', err);
+    }
 
     let rowChanged = false;
     const updatedDossiers: CachedDossier[] = dossiers.map(doc => {
@@ -86,7 +82,9 @@ export function migrateDossierFilenames(): { tendersUpdated: number; filesRename
       const inferred = inferDocType(`${doc.originalName || ''} ${doc.label || ''}`, doc.originalUrl);
       const docType: DocType =
         doc.docType && doc.docType !== 'other'
-          ? (inferred === 'corrigendum' ? 'corrigendum' : (doc.docType as DocType))
+          ? inferred === 'corrigendum'
+            ? 'corrigendum'
+            : (doc.docType as DocType)
           : inferred;
       const ext = path.extname(srcFilename).toLowerCase() || '.pdf';
       const version = /\bupdated\b/i.test(doc.label || '') ? 2 : undefined;
@@ -159,7 +157,9 @@ export function migrateDossierFilenames(): { tendersUpdated: number; filesRename
  * One-time local PDF/DOCX text-based docType upgrade for existing cached dossiers whose
  * type was unknown or guessed from URL (`other` / `notice`), renaming upgraded files cleanly.
  */
-export async function reclassifyExistingDossiersFromText(options?: { force?: boolean }): Promise<{ filesReclassified: number }> {
+export async function reclassifyExistingDossiersFromText(options?: {
+  force?: boolean;
+}): Promise<{ filesReclassified: number }> {
   if (!options?.force && getAppSetting('dossier_text_classify_v1') === 'done') {
     return { filesReclassified: 0 };
   }
@@ -206,7 +206,9 @@ export async function reclassifyExistingDossiersFromText(options?: { force?: boo
         if (renamed || renamedDoc.docType !== doc.docType) {
           filesReclassified++;
         }
-      } catch (err) { reportIgnoredError('DossierMaintenance', err); }
+      } catch (err) {
+        reportIgnoredError('DossierMaintenance', err);
+      }
     }
 
     if (rowChanged) {
@@ -231,11 +233,8 @@ export function readCachedDossier(tenderId: string, dossier: CachedDossier): Buf
  * Moves tender folder to .trash with retry queue for Windows/Google Drive file locks
  */
 export function purgeTenderFiles(tenderIds: string[]): { purged: string[]; queued: string[] } {
-  return purgeTenderDirsOnDisk(
-    DOSSIERS_DIR,
-    TRASH_DIR,
-    tenderIds,
-    (id, folderPath, message) => enqueuePendingFilePurge(`purge-${id}-${Date.now()}`, folderPath, message)
+  return purgeTenderDirsOnDisk(DOSSIERS_DIR, TRASH_DIR, tenderIds, (id, folderPath, message) =>
+    enqueuePendingFilePurge(`purge-${id}-${Date.now()}`, folderPath, message)
   );
 }
 
@@ -260,7 +259,9 @@ export function retryPendingFilePurges(): number {
         cleared++;
       }
     }
-  } catch (err) { reportIgnoredError('DossierMaintenance', err); }
+  } catch (err) {
+    reportIgnoredError('DossierMaintenance', err);
+  }
   return cleared;
 }
 
@@ -315,7 +316,9 @@ export function reconcileDossiers(options: { dryRun?: boolean; graceMinutes?: nu
           }
         }
       }
-    } catch (err) { reportIgnoredError('DossierMaintenance', err); }
+    } catch (err) {
+      reportIgnoredError('DossierMaintenance', err);
+    }
   }
 
   // 3. Drop cached_dossiers entries pointing to missing files on disk
@@ -339,7 +342,7 @@ export function reconcileDossiers(options: { dryRun?: boolean; graceMinutes?: nu
       });
 
       if (validDossiers.length !== dossiers.length) {
-        result.missingFilesRemovedFromTenders += (dossiers.length - validDossiers.length);
+        result.missingFilesRemovedFromTenders += dossiers.length - validDossiers.length;
         setTenderCachedDossiersRaw(row.id, JSON.stringify(validDossiers));
       }
     }
@@ -359,9 +362,13 @@ export function reconcileDossiers(options: { dryRun?: boolean; graceMinutes?: nu
               fs.rmSync(itemPath, { recursive: true, force: true });
             }
           }
-        } catch (err) { reportIgnoredError('DossierMaintenance', err); }
+        } catch (err) {
+          reportIgnoredError('DossierMaintenance', err);
+        }
       }
-    } catch (err) { reportIgnoredError('DossierMaintenance', err); }
+    } catch (err) {
+      reportIgnoredError('DossierMaintenance', err);
+    }
   }
 
   return result;

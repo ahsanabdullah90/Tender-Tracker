@@ -1,9 +1,6 @@
 import { db, generateRecordId, safeJsonParse } from '../connection.js';
 import { Tender, BidBrief } from '../../../shared/types.js';
-import {
-  ACTIVE_UNEXPIRED_SQL,
-  NOT_STAGING_SQL
-} from './tenderLifecycleRepo.js';
+import { ACTIVE_UNEXPIRED_SQL, NOT_STAGING_SQL } from './tenderLifecycleRepo.js';
 import {
   buildTenderEmbeddingText,
   computeFastSemanticEmbedding,
@@ -26,14 +23,18 @@ export interface EmbeddingBackfillRow {
 
 /** Tenders whose stored embedding is missing, legacy-untagged, or not in the MiniLM space. */
 export function getTendersNeedingModelEmbedding(limit: number = 100): EmbeddingBackfillRow[] {
-  return db.prepare(`
+  return db
+    .prepare(
+      `
     SELECT id, title, organization, description, embedding FROM tenders
     WHERE embedding IS NULL
        OR length(embedding) <> ?
        OR hex(substr(embedding, 1, 4)) <> ?
     ORDER BY updated_at DESC
     LIMIT ?
-  `).all(EMBEDDING_BLOB_BYTES, MINILM_BLOB_HEADER_HEX, limit) as EmbeddingBackfillRow[];
+  `
+    )
+    .all(EMBEDDING_BLOB_BYTES, MINILM_BLOB_HEADER_HEX, limit) as EmbeddingBackfillRow[];
 }
 
 /**
@@ -42,21 +43,33 @@ export function getTendersNeedingModelEmbedding(limit: number = 100): EmbeddingB
  * Does not touch updated_at (Inbox ordering).
  */
 export function setTenderEmbeddingIfUnchanged(row: EmbeddingBackfillRow, blob: Buffer): boolean {
-  const res = db.prepare(`
+  const res = db
+    .prepare(
+      `
     UPDATE tenders SET embedding = ?
     WHERE id = ? AND title IS ? AND organization IS ? AND description IS ? AND embedding IS ?
-  `).run(blob, row.id, row.title, row.organization, row.description, row.embedding);
+  `
+    )
+    .run(blob, row.id, row.title, row.organization, row.description, row.embedding);
   return res.changes > 0;
 }
 
-export function countTenderEmbeddingsBySpace(): { totalTenders: number; indexedTenders: number; modelIndexedTenders: number } {
-  const row = db.prepare(`
+export function countTenderEmbeddingsBySpace(): {
+  totalTenders: number;
+  indexedTenders: number;
+  modelIndexedTenders: number;
+} {
+  const row = db
+    .prepare(
+      `
     SELECT
       COUNT(*) AS total,
       SUM(CASE WHEN embedding IS NOT NULL THEN 1 ELSE 0 END) AS indexed,
       SUM(CASE WHEN length(embedding) = ? AND hex(substr(embedding, 1, 4)) = ? THEN 1 ELSE 0 END) AS model
     FROM tenders
-  `).get(EMBEDDING_BLOB_BYTES, MINILM_BLOB_HEADER_HEX) as any;
+  `
+    )
+    .get(EMBEDDING_BLOB_BYTES, MINILM_BLOB_HEADER_HEX) as any;
   return { totalTenders: row?.total || 0, indexedTenders: row?.indexed || 0, modelIndexedTenders: row?.model || 0 };
 }
 
@@ -107,7 +120,8 @@ export function appendTenderExtractedText(id: string, text: string): boolean {
   const cleaned = (text || '').replace(/\s+/g, ' ').trim();
   if (!cleaned) return false;
 
-  const existingRow = db.prepare('SELECT extracted_text FROM tenders WHERE id = ?').get(id) as { extracted_text?: string | null } | undefined;
+  const existingRow = db.prepare('SELECT extracted_text FROM tenders WHERE id = ?').get(id) as
+    { extracted_text?: string | null } | undefined;
   if (!existingRow) return false;
 
   const existing = existingRow.extracted_text || '';
@@ -126,21 +140,52 @@ export function appendTenderExtractedText(id: string, text: string): boolean {
 
 export function hasTenderExtractedText(id: string): boolean {
   const row = db.prepare(`SELECT length(COALESCE(extracted_text, '')) AS len FROM tenders WHERE id = ?`).get(id) as
-    | { len: number }
-    | undefined;
+    { len: number } | undefined;
   return Boolean(row && row.len > 0);
 }
 
 const TENDER_LIST_COLUMNS = [
-  'id', 'canonical_id', 'reference_no', 'reference_norm', 'title', 'organization',
-  'portal_id', 'portal_name', 'direct_url', 'secondary_sources', 'domain_tracks',
-  'matched_keywords', 'match_score', 'semantic_score', 'publish_date',
-  'publish_date_source', 'closing_date', 'closing_date_formatted', 'result_expected_date',
-  'deadline_source', 'deadline_confidence', 'estimated_value', 'location', 'description',
-  'attachment_urls', 'cached_dossiers', 'has_corrigendum', 'pipeline_status',
-  'status_notes', 'is_bookmarked', 'viewed', 'passed_at', 'slimmed_at',
-  'ingestion_status', 'doc_fetch_status', 'needs_review', 'review_reason',
-  'bid_brief', 'gap_report', 'created_at', 'updated_at',
+  'id',
+  'canonical_id',
+  'reference_no',
+  'reference_norm',
+  'title',
+  'organization',
+  'portal_id',
+  'portal_name',
+  'direct_url',
+  'secondary_sources',
+  'domain_tracks',
+  'matched_keywords',
+  'match_score',
+  'semantic_score',
+  'publish_date',
+  'publish_date_source',
+  'closing_date',
+  'closing_date_formatted',
+  'result_expected_date',
+  'deadline_source',
+  'deadline_confidence',
+  'estimated_value',
+  'location',
+  'description',
+  'attachment_urls',
+  'cached_dossiers',
+  'has_corrigendum',
+  'pipeline_status',
+  'status_notes',
+  'is_bookmarked',
+  'viewed',
+  'passed_at',
+  'slimmed_at',
+  'ingestion_status',
+  'doc_fetch_status',
+  'needs_review',
+  'review_reason',
+  'bid_brief',
+  'gap_report',
+  'created_at',
+  'updated_at'
 ].join(', ');
 
 export function getAllTenders(filters?: {
@@ -160,7 +205,10 @@ export function getAllTenders(filters?: {
 
   if (filters?.status && filters.status !== 'All') {
     if (filters.status.includes(',')) {
-      const parts = filters.status.split(',').map(s => s.trim()).filter(Boolean);
+      const parts = filters.status
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean);
       if (parts.length > 0) {
         query += ` AND pipeline_status IN (${parts.map(() => '?').join(', ')})`;
         params.push(...parts);
@@ -210,7 +258,9 @@ export function getAllTenders(filters?: {
     const ftsMatchedRowIds = new Set<number>();
     if (ftsQuery) {
       try {
-        const hits = db.prepare('SELECT rowid FROM tenders_fts WHERE tenders_fts MATCH ?').all(ftsQuery) as { rowid: number }[];
+        const hits = db.prepare('SELECT rowid FROM tenders_fts WHERE tenders_fts MATCH ?').all(ftsQuery) as {
+          rowid: number;
+        }[];
         for (const h of hits) ftsMatchedRowIds.add(h.rowid);
       } catch {
         // Safe fallback to substring/semantic filters on exotic inputs
@@ -256,7 +306,8 @@ export function getTenderById(id: string): Tender | null {
 }
 
 export function getTenderExtractedText(id: string): string {
-  const row = db.prepare('SELECT extracted_text FROM tenders WHERE id = ?').get(id) as { extracted_text?: string | null } | undefined;
+  const row = db.prepare('SELECT extracted_text FROM tenders WHERE id = ?').get(id) as
+    { extracted_text?: string | null } | undefined;
   return row?.extracted_text || '';
 }
 
@@ -269,12 +320,16 @@ function attachDocJobCounts(tenders: Tender[]): Tender[] {
     for (let i = 0; i < tenders.length; i += CHUNK_SIZE) {
       const ids = tenders.slice(i, i + CHUNK_SIZE).map(t => t.id);
       const placeholders = ids.map(() => '?').join(', ');
-      const rows = db.prepare(`
+      const rows = db
+        .prepare(
+          `
         SELECT tender_id, status, COUNT(*) AS n
         FROM document_ingest_jobs
         WHERE tender_id IN (${placeholders})
         GROUP BY tender_id, status
-      `).all(...ids) as { tender_id: string; status: string; n: number }[];
+      `
+        )
+        .all(...ids) as { tender_id: string; status: string; n: number }[];
       for (const r of rows) {
         let c = countsByTender.get(r.tender_id);
         if (!c) {
@@ -315,16 +370,20 @@ export function updateTenderStatus(id: string, newStatus: string, notes?: string
       passedClause = ', passed_at = NULL, slimmed_at = NULL';
     }
 
-    db.prepare(`
+    db.prepare(
+      `
       UPDATE tenders 
       SET pipeline_status = ?, status_notes = COALESCE(?, status_notes), updated_at = CURRENT_TIMESTAMP${passedClause}
       WHERE id = ?
-    `).run(newStatus, notes, id);
+    `
+    ).run(newStatus, notes, id);
 
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO pipeline_audit_logs (id, tender_id, previous_status, new_status, notes)
       VALUES (?, ?, ?, ?, ?)
-    `).run(generateRecordId('log'), id, previousStatus, newStatus, notes || null);
+    `
+    ).run(generateRecordId('log'), id, previousStatus, newStatus, notes || null);
   });
 
   updateTx();
@@ -340,7 +399,9 @@ export function getPortalTenderSummary(): {
   total_count: number;
   unread_count: number;
 }[] {
-  return db.prepare(`
+  return db
+    .prepare(
+      `
     WITH active_tenders AS (
       SELECT portal_id, portal_name, viewed
       FROM tenders
@@ -357,7 +418,9 @@ export function getPortalTenderSummary(): {
     LEFT JOIN portal_health ph ON ph.portal_id = t.portal_id
     GROUP BY t.portal_id
     ORDER BY unread_count DESC, total_count DESC
-  `).all() as any[];
+  `
+    )
+    .all() as any[];
 }
 
 export function toggleTenderBookmark(id: string): { success: boolean; is_bookmarked: number } {
@@ -365,34 +428,48 @@ export function toggleTenderBookmark(id: string): { success: boolean; is_bookmar
   if (!tender) return { success: false, is_bookmarked: 0 };
 
   const nextState = tender.is_bookmarked === 1 ? 0 : 1;
-  db.prepare(`
+  db.prepare(
+    `
     UPDATE tenders 
     SET is_bookmarked = ?, updated_at = CURRENT_TIMESTAMP
     WHERE id = ?
-  `).run(nextState, id);
+  `
+  ).run(nextState, id);
 
   return { success: true, is_bookmarked: nextState };
 }
 
 export function updateTenderNotes(id: string, notes: string): boolean {
-  const res = db.prepare(`
+  const res = db
+    .prepare(
+      `
     UPDATE tenders SET status_notes = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?
-  `).run(notes, id);
+  `
+    )
+    .run(notes, id);
   return res.changes > 0;
 }
 
 export function markTenderViewed(id: string, viewed: boolean = true): boolean {
-  const res = db.prepare(`
+  const res = db
+    .prepare(
+      `
     UPDATE tenders SET viewed = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?
-  `).run(viewed ? 1 : 0, id);
+  `
+    )
+    .run(viewed ? 1 : 0, id);
   return res.changes > 0;
 }
 
 /** Pass null or an empty string to clear the date. */
 export function updateTenderResultDate(id: string, date: string | null): boolean {
-  const res = db.prepare(`
+  const res = db
+    .prepare(
+      `
     UPDATE tenders SET result_expected_date = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?
-  `).run(date || null, id);
+  `
+    )
+    .run(date || null, id);
   return res.changes > 0;
 }
 
@@ -422,33 +499,46 @@ export function updateTenderFields(
   const nextOrg = fields.organization !== undefined ? fields.organization : existing.organization;
   const nextDesc = fields.description !== undefined ? fields.description : existing.description;
 
-  const nextDeadlineSource = fields.deadline_source !== undefined
-    ? fields.deadline_source
-    : (fields.closing_date !== undefined && fields.closing_date !== existing.closing_date)
-      ? (fields.closing_date ? 'manual' : null)
-      : existing.deadline_source;
+  const nextDeadlineSource =
+    fields.deadline_source !== undefined
+      ? fields.deadline_source
+      : fields.closing_date !== undefined && fields.closing_date !== existing.closing_date
+        ? fields.closing_date
+          ? 'manual'
+          : null
+        : existing.deadline_source;
 
-  const nextDeadlineConfidence = fields.deadline_confidence !== undefined
-    ? fields.deadline_confidence
-    : (fields.closing_date !== undefined && fields.closing_date !== existing.closing_date)
-      ? (fields.closing_date ? 'high' : null)
-      : existing.deadline_confidence;
+  const nextDeadlineConfidence =
+    fields.deadline_confidence !== undefined
+      ? fields.deadline_confidence
+      : fields.closing_date !== undefined && fields.closing_date !== existing.closing_date
+        ? fields.closing_date
+          ? 'high'
+          : null
+        : existing.deadline_confidence;
 
   // Only re-embed when the embedded text actually changed. Previously every update (including
   // fetch-documents and analyze, which only touch dossiers/dates) overwrote a MiniLM vector with
   // a fast-space one. When the text did change, a fast-tagged vector is stored now and the
   // background backfill upgrades it to MiniLM.
   const textChanged =
-    nextTitle !== existing.title || nextOrg !== existing.organization || (nextDesc || '') !== (existing.description || '');
-  const existingEmbedding = (db.prepare('SELECT embedding FROM tenders WHERE id = ?').get(id) as any)?.embedding ?? null;
-  const embeddingBuf = textChanged || !existingEmbedding
-    ? serializeEmbedding(
-        computeFastSemanticEmbedding(buildTenderEmbeddingText({ title: nextTitle, organization: nextOrg, description: nextDesc })),
-        'fast'
-      )
-    : existingEmbedding;
+    nextTitle !== existing.title ||
+    nextOrg !== existing.organization ||
+    (nextDesc || '') !== (existing.description || '');
+  const existingEmbedding =
+    (db.prepare('SELECT embedding FROM tenders WHERE id = ?').get(id) as any)?.embedding ?? null;
+  const embeddingBuf =
+    textChanged || !existingEmbedding
+      ? serializeEmbedding(
+          computeFastSemanticEmbedding(
+            buildTenderEmbeddingText({ title: nextTitle, organization: nextOrg, description: nextDesc })
+          ),
+          'fast'
+        )
+      : existingEmbedding;
 
-  db.prepare(`
+  db.prepare(
+    `
     UPDATE tenders
     SET title = ?,
         organization = ?,
@@ -467,7 +557,8 @@ export function updateTenderFields(
         embedding = ?,
         updated_at = CURRENT_TIMESTAMP
     WHERE id = ?
-  `).run(
+  `
+  ).run(
     nextTitle,
     nextOrg,
     fields.reference_no !== undefined ? fields.reference_no : existing.reference_no,
@@ -479,11 +570,17 @@ export function updateTenderFields(
     nextDesc,
     fields.direct_url !== undefined ? fields.direct_url : existing.direct_url,
     fields.location !== undefined ? fields.location : existing.location,
-    fields.cached_dossiers !== undefined ? JSON.stringify(fields.cached_dossiers) : JSON.stringify(existing.cached_dossiers || []),
+    fields.cached_dossiers !== undefined
+      ? JSON.stringify(fields.cached_dossiers)
+      : JSON.stringify(existing.cached_dossiers || []),
     fields.has_corrigendum !== undefined ? fields.has_corrigendum : existing.has_corrigendum,
     fields.bid_brief !== undefined
-      ? (fields.bid_brief ? JSON.stringify(fields.bid_brief) : null)
-      : (existing.bid_brief ? JSON.stringify(existing.bid_brief) : null),
+      ? fields.bid_brief
+        ? JSON.stringify(fields.bid_brief)
+        : null
+      : existing.bid_brief
+        ? JSON.stringify(existing.bid_brief)
+        : null,
     embeddingBuf,
     id
   );
@@ -520,14 +617,16 @@ export function createManualTender(input: {
     )
   );
 
-  db.prepare(`
+  db.prepare(
+    `
     INSERT INTO tenders (
       id, canonical_id, reference_no, title, organization, portal_id, portal_name, direct_url,
       domain_tracks, matched_keywords, match_score, publish_date, closing_date, closing_date_formatted,
       deadline_source, deadline_confidence,
       estimated_value, location, description, cached_dossiers, has_corrigendum, pipeline_status, embedding
     ) VALUES (?, ?, ?, ?, ?, 'manual', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'New Opportunity', ?)
-  `).run(
+  `
+  ).run(
     id,
     id,
     input.reference_no || null,
@@ -567,11 +666,15 @@ export interface TenderDossierMigrationRow {
 }
 
 export function getAllTendersWithDossiers(): TenderDossierMigrationRow[] {
-  return db.prepare(`
+  return db
+    .prepare(
+      `
     SELECT id, portal_id, reference_no, title, cached_dossiers
     FROM tenders
     WHERE cached_dossiers IS NOT NULL AND cached_dossiers != '[]'
-  `).all() as TenderDossierMigrationRow[];
+  `
+    )
+    .all() as TenderDossierMigrationRow[];
 }
 
 export interface EarlierDeadlineReviewRow {
@@ -584,14 +687,18 @@ export interface EarlierDeadlineReviewRow {
 }
 
 export function getEarlierDeadlineReviewTenders(): EarlierDeadlineReviewRow[] {
-  return db.prepare(`
+  return db
+    .prepare(
+      `
     SELECT id, closing_date, deadline_source, deadline_confidence, review_reason, extracted_text
     FROM tenders
     WHERE needs_review = 1
       AND review_reason LIKE 'deadline_moved_earlier:%'
       AND extracted_text IS NOT NULL
       AND extracted_text != ''
-  `).all() as EarlierDeadlineReviewRow[];
+  `
+    )
+    .all() as EarlierDeadlineReviewRow[];
 }
 
 export function setTenderCachedDossiersRaw(id: string, cachedDossiersJson: string): void {

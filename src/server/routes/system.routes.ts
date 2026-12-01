@@ -97,9 +97,7 @@ const extractFileSchema = v.object(
   },
   {
     refine: val =>
-      !val.base64Data && !val.dataBase64
-        ? [{ field: 'base64Data', message: 'base64Data is required' }]
-        : null
+      !val.base64Data && !val.dataBase64 ? [{ field: 'base64Data', message: 'base64Data is required' }] : null
   }
 );
 
@@ -243,10 +241,7 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
     const tenderDir = path.resolve(dossiersRoot, tenderId);
     const filePath = path.resolve(tenderDir, filename);
 
-    if (
-      !tenderDir.startsWith(dossiersRoot + path.sep) ||
-      !filePath.startsWith(tenderDir + path.sep)
-    ) {
+    if (!tenderDir.startsWith(dossiersRoot + path.sep) || !filePath.startsWith(tenderDir + path.sep)) {
       return res.status(400).send('Invalid dossier path');
     }
 
@@ -339,7 +334,11 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
       escapeCsv(t.domain_tracks.join(', ')),
       escapeCsv(t.matched_keywords.join(', ')),
       escapeCsv(t.pipeline_status),
-      escapeCsv(!t.closing_date || t.closing_date_formatted === 'Not Available' ? 'No deadline stated' : t.closing_date_formatted),
+      escapeCsv(
+        !t.closing_date || t.closing_date_formatted === 'Not Available'
+          ? 'No deadline stated'
+          : t.closing_date_formatted
+      ),
       escapeCsv(t.estimated_value),
       escapeCsv(t.location),
       escapeCsv(t.has_corrigendum ? 'Yes' : 'No'),
@@ -350,7 +349,10 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
     const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\r\n');
 
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="tender_tracker_tenders_' + new Date().toISOString().slice(0, 10) + '.csv"');
+    res.setHeader(
+      'Content-Disposition',
+      'attachment; filename="tender_tracker_tenders_' + new Date().toISOString().slice(0, 10) + '.csv"'
+    );
     res.send(csvContent);
   });
 
@@ -365,7 +367,10 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
       }
       const ics = generateTenderIcs([tender], tender.title);
       res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
-      res.setHeader('Content-Disposition', `attachment; filename="tender-${tender.id.replace(/[^a-zA-Z0-9_-]/g, '_')}.ics"`);
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="tender-${tender.id.replace(/[^a-zA-Z0-9_-]/g, '_')}.ics"`
+      );
       return res.send(ics);
     }
 
@@ -405,11 +410,14 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
     res.download(targetPath, path.basename(targetPath));
   });
 
-  router.post('/backups', asyncHandler(async (_req, res) => {
-    const backup = await backupNow();
-    if (!backup) return sendError(res, 500, 'Backup failed', 'INTERNAL_ERROR');
-    res.json(backup);
-  }));
+  router.post(
+    '/backups',
+    asyncHandler(async (_req, res) => {
+      const backup = await backupNow();
+      if (!backup) return sendError(res, 500, 'Backup failed', 'INTERNAL_ERROR');
+      res.json(backup);
+    })
+  );
 
   router.get('/storage', (_req, res) => {
     const key = getGeminiApiKey();
@@ -528,29 +536,33 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
     });
   });
 
-  router.post('/ai/extract-file', validateBody(extractFileSchema), asyncHandler(async (req, res) => {
-    const { base64Data, dataBase64, mimeType } = getValidatedBody<InferSchema<typeof extractFileSchema>>(res, req);
-    const rawBase64 = base64Data || dataBase64!;
-    if (!getGeminiApiKey()) {
-      return sendError(
-        res,
-        400,
-        'Google AI Studio API key is not configured. Add it in Sources & Keywords > Data.',
-        'BAD_REQUEST'
-      );
-    }
-    const buffer = decodeBase64Payload(rawBase64);
-    const extracted = await extractTenderFromImage(buffer, mimeType || 'image/jpeg');
-    if (!extracted) {
-      return sendError(
-        res,
-        422,
-        'Could not extract structured tender information from this file.',
-        'UNPROCESSABLE_ENTITY'
-      );
-    }
-    res.json({ success: true, extracted });
-  }));
+  router.post(
+    '/ai/extract-file',
+    validateBody(extractFileSchema),
+    asyncHandler(async (req, res) => {
+      const { base64Data, dataBase64, mimeType } = getValidatedBody<InferSchema<typeof extractFileSchema>>(res, req);
+      const rawBase64 = base64Data || dataBase64!;
+      if (!getGeminiApiKey()) {
+        return sendError(
+          res,
+          400,
+          'Google AI Studio API key is not configured. Add it in Sources & Keywords > Data.',
+          'BAD_REQUEST'
+        );
+      }
+      const buffer = decodeBase64Payload(rawBase64);
+      const extracted = await extractTenderFromImage(buffer, mimeType || 'image/jpeg');
+      if (!extracted) {
+        return sendError(
+          res,
+          422,
+          'Could not extract structured tender information from this file.',
+          'UNPROCESSABLE_ENTITY'
+        );
+      }
+      res.json({ success: true, extracted });
+    })
+  );
 
   // 5. Local Hybrid Embedding Engine Status
   router.get('/system/embedding-status', (_req, res) => {
@@ -558,7 +570,9 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
     let counts = { totalTenders: 0, indexedTenders: 0, modelIndexedTenders: 0 };
     try {
       counts = countTenderEmbeddingsBySpace();
-    } catch (err) { reportIgnoredError('SystemRoutes', err); }
+    } catch (err) {
+      reportIgnoredError('SystemRoutes', err);
+    }
 
     res.json({
       ...engineStatus,
@@ -608,8 +622,10 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
   };
 
   const handleUpdateRetentionSettings = (req: Request, res: Response) => {
-    const { autoClean, graceDays, passedDays } =
-      getValidatedBody<InferSchema<typeof retentionSettingsSchema>>(res, req);
+    const { autoClean, graceDays, passedDays } = getValidatedBody<InferSchema<typeof retentionSettingsSchema>>(
+      res,
+      req
+    );
     if (autoClean !== undefined) setAppSetting('retention_auto_clean', String(autoClean));
     if (graceDays !== undefined) setAppSetting('retention_grace_days', String(graceDays));
     if (passedDays !== undefined) setAppSetting('retention_passed_days', String(passedDays));
@@ -631,11 +647,7 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
     validateBody(dryRunBodySchema),
     handleRunRetention
   );
-  router.post(
-    '/system/retention/settings',
-    validateBody(retentionSettingsSchema),
-    handleUpdateRetentionSettings
-  );
+  router.post('/system/retention/settings', validateBody(retentionSettingsSchema), handleUpdateRetentionSettings);
   router.post(
     '/system/dossiers/reconcile',
     validateQuery(dryRunQuerySchema),
@@ -652,8 +664,10 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
   };
 
   const handleUpdateDigestSettings = (req: Request, res: Response) => {
-    const { enabled, webhookUrl, withinHours, smtp } =
-      getValidatedBody<InferSchema<typeof digestSettingsSchema>>(res, req);
+    const { enabled, webhookUrl, withinHours, smtp } = getValidatedBody<InferSchema<typeof digestSettingsSchema>>(
+      res,
+      req
+    );
     const updated = updateDigestSettings({
       ...(enabled !== undefined ? { enabled } : {}),
       ...(webhookUrl !== undefined ? { webhookUrl } : {}),
@@ -745,13 +759,19 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
   });
 
   // 10. Network Connectivity Health Diagnostics
-  router.get('/system/network', asyncHandler(async (_req, res) => {
-    res.json(await ctx.networkMonitor.checkHealth());
-  }));
+  router.get(
+    '/system/network',
+    asyncHandler(async (_req, res) => {
+      res.json(await ctx.networkMonitor.checkHealth());
+    })
+  );
 
-  router.post('/system/network/check', asyncHandler(async (_req, res) => {
-    res.json(await ctx.networkMonitor.checkHealth({ force: true }));
-  }));
+  router.post(
+    '/system/network/check',
+    asyncHandler(async (_req, res) => {
+      res.json(await ctx.networkMonitor.checkHealth({ force: true }));
+    })
+  );
 
   return router;
 }

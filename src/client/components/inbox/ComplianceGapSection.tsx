@@ -118,7 +118,11 @@ export function ComplianceGapSection({ tender, onTenderUpdated, onOpenVault }: C
       {companies.length === 0 && onOpenVault && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-line bg-surface px-3 py-2 text-xs text-ink-muted">
           <span>No companies registered in Firm Vault yet.</span>
-          <button type="button" onClick={onOpenVault} className="cursor-pointer font-semibold text-accent hover:underline">
+          <button
+            type="button"
+            onClick={onOpenVault}
+            className="cursor-pointer font-semibold text-accent hover:underline"
+          >
             Open Firm Vault →
           </button>
         </div>
@@ -137,7 +141,9 @@ export function ComplianceGapSection({ tender, onTenderUpdated, onOpenVault }: C
             >
               <option value="">Select Lead…</option>
               {companies.map(c => (
-                <option key={c.id} value={c.id}>{c.short_name}</option>
+                <option key={c.id} value={c.id}>
+                  {c.short_name}
+                </option>
               ))}
             </select>
           </label>
@@ -154,7 +160,9 @@ export function ComplianceGapSection({ tender, onTenderUpdated, onOpenVault }: C
                     disabled={savingTeam}
                     onClick={() => handleToggleJv(c.id)}
                     className={`cursor-pointer rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
-                      jvIds.has(c.id) ? 'border-accent bg-accent-soft text-accent' : 'border-line bg-surface text-ink-muted'
+                      jvIds.has(c.id)
+                        ? 'border-accent bg-accent-soft text-accent'
+                        : 'border-line bg-surface text-ink-muted'
                     }`}
                   >
                     {c.short_name}
@@ -165,14 +173,30 @@ export function ComplianceGapSection({ tender, onTenderUpdated, onOpenVault }: C
         </div>
       )}
 
-      {error && <div role="alert" className="rounded bg-danger-soft px-3 py-2 text-xs text-danger">{error}</div>}
+      {error && (
+        <div role="alert" className="rounded bg-danger-soft px-3 py-2 text-xs text-danger">
+          {error}
+        </div>
+      )}
 
       {report && (
         <div className="space-y-2.5 pt-1">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2">
-              <Chip tone={report.overall_readiness === 'ready' ? 'ok' : report.overall_readiness === 'critical_gaps' ? 'danger' : 'warn'}>
-                {report.overall_readiness === 'ready' ? 'Ready' : report.overall_readiness === 'critical_gaps' ? 'Critical Gaps' : 'Gaps Found'}
+              <Chip
+                tone={
+                  report.overall_readiness === 'ready'
+                    ? 'ok'
+                    : report.overall_readiness === 'critical_gaps'
+                      ? 'danger'
+                      : 'warn'
+                }
+              >
+                {report.overall_readiness === 'ready'
+                  ? 'Ready'
+                  : report.overall_readiness === 'critical_gaps'
+                    ? 'Critical Gaps'
+                    : 'Gaps Found'}
               </Chip>
               <span className="font-medium text-ink">{report.summary}</span>
             </div>
@@ -187,9 +211,14 @@ export function ComplianceGapSection({ tender, onTenderUpdated, onOpenVault }: C
           ) : (
             <div className="space-y-2">
               {report.gaps.map((gap, idx) => (
-                <div key={`${gap.area}-${idx}`} className="rounded-lg border border-line bg-surface p-3 text-xs space-y-1">
+                <div
+                  key={`${gap.area}-${idx}`}
+                  className="rounded-lg border border-line bg-surface p-3 text-xs space-y-1"
+                >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-ink">{gap.area}: {gap.requirement}</span>
+                    <span className="font-bold text-ink">
+                      {gap.area}: {gap.requirement}
+                    </span>
                     <Chip tone={riskTone(gap.risk_level)}>{gap.risk_level.toUpperCase()}</Chip>
                   </div>
                   <p className="text-ink-muted">{gap.description}</p>

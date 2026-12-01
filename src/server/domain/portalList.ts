@@ -32,7 +32,8 @@ export const PORTAL_DEFINITIONS: PortalDefinition[] = [
     baseUrl: 'https://epms.ppra.gov.pk',
     tendersUrl: 'https://epms.ppra.gov.pk/public/tenders/active-tenders?status=1',
     fileCode: 'FPPRA',
-    description: 'Federal Public Procurement Regulatory Authority open tender board (50/page + public PDFs & bid security)',
+    description:
+      'Federal Public Procurement Regulatory Authority open tender board (50/page + public PDFs & bid security)',
     defaultKeywords: ['construction', 'solar', 'stationery', 'education', 'tvet'],
     accessMode: 'public',
     verifiedStatus: 'Verified open Federal EPMS SSR tender board (50/page, Published filter + public PDFs)',
@@ -60,7 +61,8 @@ export const PORTAL_DEFINITIONS: PortalDefinition[] = [
     baseUrl: 'https://portalsindh.eprocure.gov.pk',
     tendersUrl: 'https://portalsindh.eprocure.gov.pk/#/',
     fileCode: 'SPPRA',
-    description: 'Sindh Public Procurement Regulatory Authority EPADS public portal (13,500+ live tenders via public JSON API & DMS PDFs)',
+    description:
+      'Sindh Public Procurement Regulatory Authority EPADS public portal (13,500+ live tenders via public JSON API & DMS PDFs)',
     defaultKeywords: ['masonry', 'solarization', 'curriculum', 'toner', 'infrastructure'],
     accessMode: 'public',
     verifiedStatus: 'Working — Live SPPRA EPADS public JSON API & DMS PDF downloads',
@@ -88,7 +90,8 @@ export const PORTAL_DEFINITIONS: PortalDefinition[] = [
     baseUrl: 'https://bpptwo.vdc.services:5451',
     tendersUrl: 'https://bpptwo.vdc.services:5451/Tenders',
     fileCode: 'BPPRA',
-    description: 'Balochistan Public Procurement Regulatory Authority ePPS portal (400+ active tenders across Tenders, RFP, Pre-Qualification & EOI + NIT/BOQ API)',
+    description:
+      'Balochistan Public Procurement Regulatory Authority ePPS portal (400+ active tenders across Tenders, RFP, Pre-Qualification & EOI + NIT/BOQ API)',
     defaultKeywords: ['infrastructure', 'solar', 'office supplies', 'training'],
     accessMode: 'public',
     verifiedStatus: 'Working — Live BPPRA Blazor active tenders (100/page) & :9446 NIT/BOQ API',
@@ -157,7 +160,8 @@ export const PORTAL_DEFINITIONS: PortalDefinition[] = [
     baseUrl: 'https://gbppra.gov.pk',
     tendersUrl: 'https://gbppra.gov.pk/viewall',
     fileCode: 'GBPPRA',
-    description: 'Gilgit-Baltistan Public Procurement Regulatory Authority active procurement board (gbppra.gov.pk/viewall)',
+    description:
+      'Gilgit-Baltistan Public Procurement Regulatory Authority active procurement board (gbppra.gov.pk/viewall)',
     defaultKeywords: ['civil works', 'solar', 'education', 'printing'],
     accessMode: 'public',
     verifiedStatus: 'Working — Live GBPPRA procurement board with query pagination',

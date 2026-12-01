@@ -19,7 +19,9 @@ import {
 } from '../../src/server/scrapers/ingestPipeline.js';
 import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
 
-function makeTestTender(overrides: Partial<UpsertScrapedTenderInput> & { id: string; title: string }): UpsertScrapedTenderInput {
+function makeTestTender(
+  overrides: Partial<UpsertScrapedTenderInput> & { id: string; title: string }
+): UpsertScrapedTenderInput {
   return {
     id: overrides.id,
     canonical_id: overrides.canonical_id || overrides.id,
@@ -154,21 +156,23 @@ describe('rescan-pipeline (Re-scan Lifecycle, Deadline Enforcement & Scope Holds
   describe('applyRescannedDeadline (DL-3)', () => {
     it('updates deadline and logs corrigendum on extended deadline (later calendar day)', () => {
       const tenderId = 'tender-test-rescan-ext-1';
-      upsertScrapedTender(makeTestTender({
-        id: tenderId,
-        canonical_id: tenderId,
-        title: 'Solar Inverters Supply',
-        organization: 'Energy Dept',
-        portal_id: 'punjab_eproc',
-        portal_name: 'Punjab PPRA',
-        direct_url: 'https://eproc.punjab.gov.pk/t1',
-        domain_tracks: ['Solar & Clean Energy'],
-        matched_keywords: ['solar'],
-        match_score: 90,
-        closing_date: '2026-11-20T09:00:00.000Z',
-        closing_date_formatted: '20 Nov 2026, 02:00 PM',
-        deadline_source: 'html_row'
-      }));
+      upsertScrapedTender(
+        makeTestTender({
+          id: tenderId,
+          canonical_id: tenderId,
+          title: 'Solar Inverters Supply',
+          organization: 'Energy Dept',
+          portal_id: 'punjab_eproc',
+          portal_name: 'Punjab PPRA',
+          direct_url: 'https://eproc.punjab.gov.pk/t1',
+          domain_tracks: ['Solar & Clean Energy'],
+          matched_keywords: ['solar'],
+          match_score: 90,
+          closing_date: '2026-11-20T09:00:00.000Z',
+          closing_date_formatted: '20 Nov 2026, 02:00 PM',
+          deadline_source: 'html_row'
+        })
+      );
 
       const existing = getTenderById(tenderId)!;
       // Re-scan finds an extended closing date: 2026-11-28
@@ -182,21 +186,23 @@ describe('rescan-pipeline (Re-scan Lifecycle, Deadline Enforcement & Scope Holds
 
     it('preserves existing deadline and flags for review on earlier calendar day (DL-3, A4)', () => {
       const tenderId = 'tender-test-rescan-earlier-1';
-      upsertScrapedTender(makeTestTender({
-        id: tenderId,
-        canonical_id: tenderId,
-        title: 'Server Hardware Supply',
-        organization: 'PITB',
-        portal_id: 'punjab_eproc',
-        portal_name: 'Punjab PPRA',
-        direct_url: 'https://eproc.punjab.gov.pk/t2',
-        domain_tracks: ['IT & Software'],
-        matched_keywords: ['server'],
-        match_score: 90,
-        closing_date: '2026-11-30T09:00:00.000Z',
-        closing_date_formatted: '30 Nov 2026, 02:00 PM',
-        deadline_source: 'html_row'
-      }));
+      upsertScrapedTender(
+        makeTestTender({
+          id: tenderId,
+          canonical_id: tenderId,
+          title: 'Server Hardware Supply',
+          organization: 'PITB',
+          portal_id: 'punjab_eproc',
+          portal_name: 'Punjab PPRA',
+          direct_url: 'https://eproc.punjab.gov.pk/t2',
+          domain_tracks: ['IT & Software'],
+          matched_keywords: ['server'],
+          match_score: 90,
+          closing_date: '2026-11-30T09:00:00.000Z',
+          closing_date_formatted: '30 Nov 2026, 02:00 PM',
+          deadline_source: 'html_row'
+        })
+      );
 
       const existing = getTenderById(tenderId)!;
       // Re-scan finds an earlier date: 2026-11-20
@@ -213,23 +219,25 @@ describe('rescan-pipeline (Re-scan Lifecycle, Deadline Enforcement & Scope Holds
 
     it('does nothing on same calendar day re-scans with default hours', () => {
       const tenderId = 'tender-test-rescan-same-1';
-      upsertScrapedTender(makeTestTender({
-        id: tenderId,
-        canonical_id: tenderId,
-        title: 'Network Switches',
-        organization: 'PITB',
-        portal_id: 'punjab_eproc',
-        portal_name: 'Punjab PPRA',
-        direct_url: 'https://eproc.punjab.gov.pk/t3',
-        domain_tracks: ['IT & Software'],
-        matched_keywords: ['network'],
-        match_score: 90,
-        closing_date: '2026-11-25T09:00:00.000Z',
-        closing_date_formatted: '25 Nov 2026, 02:00 PM',
-        deadline_source: 'html_row',
-        needs_review: 0,
-        has_corrigendum: 0
-      }));
+      upsertScrapedTender(
+        makeTestTender({
+          id: tenderId,
+          canonical_id: tenderId,
+          title: 'Network Switches',
+          organization: 'PITB',
+          portal_id: 'punjab_eproc',
+          portal_name: 'Punjab PPRA',
+          direct_url: 'https://eproc.punjab.gov.pk/t3',
+          domain_tracks: ['IT & Software'],
+          matched_keywords: ['network'],
+          match_score: 90,
+          closing_date: '2026-11-25T09:00:00.000Z',
+          closing_date_formatted: '25 Nov 2026, 02:00 PM',
+          deadline_source: 'html_row',
+          needs_review: 0,
+          has_corrigendum: 0
+        })
+      );
 
       const existing = getTenderById(tenderId)!;
       const hasCorrigendum = applyRescannedDeadline(existing, '2026-11-25T14:00:00+05:00');
@@ -246,19 +254,21 @@ describe('rescan-pipeline (Re-scan Lifecycle, Deadline Enforcement & Scope Holds
 
     it('preserves pipeline status and notes across re-scans unconditionally', () => {
       const tenderId = 'tender-test-pipeline-preservation';
-      upsertScrapedTender(makeTestTender({
-        id: tenderId,
-        canonical_id: tenderId,
-        title: 'Solar Panels Package 1',
-        organization: 'Energy Dept',
-        portal_id: 'punjab_eproc',
-        portal_name: 'Punjab PPRA',
-        direct_url: 'https://eproc.punjab.gov.pk/solar1',
-        domain_tracks: ['Solar & Clean Energy'],
-        matched_keywords: ['solar'],
-        match_score: 90,
-        closing_date: '2026-12-01T09:00:00.000Z'
-      }));
+      upsertScrapedTender(
+        makeTestTender({
+          id: tenderId,
+          canonical_id: tenderId,
+          title: 'Solar Panels Package 1',
+          organization: 'Energy Dept',
+          portal_id: 'punjab_eproc',
+          portal_name: 'Punjab PPRA',
+          direct_url: 'https://eproc.punjab.gov.pk/solar1',
+          domain_tracks: ['Solar & Clean Energy'],
+          matched_keywords: ['solar'],
+          match_score: 90,
+          closing_date: '2026-12-01T09:00:00.000Z'
+        })
+      );
 
       // Advance tender to Preparing Bid in pipeline and write notes
       updateTenderStatus(tenderId, 'Preparing Bid');

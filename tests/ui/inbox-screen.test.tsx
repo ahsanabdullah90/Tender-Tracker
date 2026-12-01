@@ -309,29 +309,35 @@ describe('InboxScreen component', () => {
     const tenderWithExtra: Tender = {
       ...sampleTenders[0],
       is_bookmarked: 1,
-      cached_dossiers: [{
-        label: 'Tender RFP',
-        localPath: 'rfp.pdf',
-        originalUrl: 'http://example.com/rfp.pdf',
-        mimeType: 'application/pdf',
-        sha256: 'abc'
-      }],
-      secondary_sources: [{
-        portalName: 'Federal PPRA',
-        directUrl: 'http://ppra.gov.pk',
-        discoveredAt: '2026-05-01'
-      }]
+      cached_dossiers: [
+        {
+          label: 'Tender RFP',
+          localPath: 'rfp.pdf',
+          originalUrl: 'http://example.com/rfp.pdf',
+          mimeType: 'application/pdf',
+          sha256: 'abc'
+        }
+      ],
+      secondary_sources: [
+        {
+          portalName: 'Federal PPRA',
+          directUrl: 'http://ppra.gov.pk',
+          discoveredAt: '2026-05-01'
+        }
+      ]
     };
 
-    const corrigenda = [{
-      id: 'corr-1',
-      tender_id: tenderWithExtra.id,
-      change_type: 'deadline_extension' as const,
-      previous_value: '2026-05-10',
-      new_value: '2026-05-20',
-      is_acknowledged: 0,
-      detected_at: '2026-05-02'
-    }];
+    const corrigenda = [
+      {
+        id: 'corr-1',
+        tender_id: tenderWithExtra.id,
+        change_type: 'deadline_extension' as const,
+        previous_value: '2026-05-10',
+        new_value: '2026-05-20',
+        is_acknowledged: 0,
+        detected_at: '2026-05-02'
+      }
+    ];
 
     render(
       <InboxScreen
@@ -439,14 +445,20 @@ describe('InboxScreen component', () => {
     await waitFor(() => expect(rowEl('tender-row-2')).toHaveAttribute('aria-current', 'true'));
 
     // Keyboard ArrowUp moves to first
-    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' })); });
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+    });
     await waitFor(() => expect(rowEl('tender-row-1')).toHaveAttribute('aria-current', 'true'));
     // Keyboard ArrowDown moves to second
-    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' })); });
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    });
     await waitFor(() => expect(rowEl('tender-row-2')).toHaveAttribute('aria-current', 'true'));
 
     // Non-arrow key does nothing
-    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); });
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    });
     expect(rowEl('tender-row-2')).toHaveAttribute('aria-current', 'true');
 
     // Target inside input ignored
@@ -554,7 +566,8 @@ describe('InboxScreen component', () => {
       ]
     };
 
-    const fetchSpy = vi.spyOn(global, 'fetch')
+    const fetchSpy = vi
+      .spyOn(global, 'fetch')
       // 1. Refresh tender response
       .mockResolvedValueOnce({
         ok: true,
@@ -627,7 +640,9 @@ describe('InboxScreen component', () => {
     // Click Refresh info
     const refreshBtn = screen.getByRole('button', { name: /Refresh info/i });
     await user.click(refreshBtn);
-    expect(onTenderUpdated).toHaveBeenCalledWith(expect.objectContaining({ description: '• Scope: Refreshed from portal' }));
+    expect(onTenderUpdated).toHaveBeenCalledWith(
+      expect.objectContaining({ description: '• Scope: Refreshed from portal' })
+    );
 
     // Trigger Extract with AI
     const aiBtn = screen.getByRole('button', { name: /Extract with AI/i });
@@ -744,7 +759,7 @@ describe('InboxScreen component', () => {
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText: writeTextMock },
       writable: true,
-      configurable: true,
+      configurable: true
     });
 
     render(
@@ -784,7 +799,9 @@ describe('InboxScreen component', () => {
     // 4. Copy summary
     const copySummaryBtn = screen.getByRole('button', { name: /Copy summary/i });
     await user.click(copySummaryBtn);
-    expect(writeTextMock).toHaveBeenCalledWith(expect.stringContaining('Solarization of District Headquarters Hospitals'));
+    expect(writeTextMock).toHaveBeenCalledWith(
+      expect.stringContaining('Solarization of District Headquarters Hospitals')
+    );
     expect(screen.getByText('Copied!')).toBeInTheDocument();
   });
 
@@ -830,8 +847,18 @@ describe('InboxScreen component', () => {
 
   it('hides expired tenders alongside open ones and keeps bookmarked expired tenders visible', () => {
     const open: Tender = { ...sampleTenders[0], id: 't-open', title: 'Open Solar Tender' };
-    const expired: Tender = { ...sampleTenders[0], id: 't-closed', title: 'Closed Solar Tender', closing_date: new Date(Date.now() - 3600000).toISOString() };
-    const bookmarkedExpired: Tender = { ...expired, id: 't-closed-bm', title: 'Bookmarked Closed Tender', is_bookmarked: 1 };
+    const expired: Tender = {
+      ...sampleTenders[0],
+      id: 't-closed',
+      title: 'Closed Solar Tender',
+      closing_date: new Date(Date.now() - 3600000).toISOString()
+    };
+    const bookmarkedExpired: Tender = {
+      ...expired,
+      id: 't-closed-bm',
+      title: 'Bookmarked Closed Tender',
+      is_bookmarked: 1
+    };
 
     render(
       <InboxScreen
@@ -864,7 +891,12 @@ describe('InboxScreen component', () => {
     const onTenderDeleted = vi.fn();
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
-      json: async () => ({ success: true, expired: true, id: 'tender-1', message: 'Deadline has passed: tender removed from the Inbox.' })
+      json: async () => ({
+        success: true,
+        expired: true,
+        id: 'tender-1',
+        message: 'Deadline has passed: tender removed from the Inbox.'
+      })
     });
     vi.stubGlobal('fetch', fetchMock);
 
@@ -918,23 +950,56 @@ describe('InboxScreen component', () => {
 
     it('labels where each deadline came from', async () => {
       const { deadlineProvenance } = await import('../../src/client/components/InboxScreen.js');
-      expect(deadlineProvenance({ closing_date: '2026-12-01T09:00:00Z', deadline_source: 'primary_doc', deadline_confidence: 'high' }).label).toBe('Document verified');
-      expect(deadlineProvenance({ closing_date: '2026-12-01T09:00:00Z', deadline_source: 'corrigendum_doc', deadline_confidence: 'high' }).label).toBe('Verified from corrigendum');
-      expect(deadlineProvenance({ closing_date: '2026-12-01T09:00:00Z', deadline_source: 'primary_doc', deadline_confidence: 'medium' }).tone).toBe('warn');
-      expect(deadlineProvenance({ closing_date: '2026-12-01T09:00:00Z', deadline_source: 'html_row', deadline_confidence: null }).label).toBe('Portal listing');
-      expect(deadlineProvenance({ closing_date: null, deadline_source: null, deadline_confidence: null }).label).toBe('No deadline · Portal HTML only');
+      expect(
+        deadlineProvenance({
+          closing_date: '2026-12-01T09:00:00Z',
+          deadline_source: 'primary_doc',
+          deadline_confidence: 'high'
+        }).label
+      ).toBe('Document verified');
+      expect(
+        deadlineProvenance({
+          closing_date: '2026-12-01T09:00:00Z',
+          deadline_source: 'corrigendum_doc',
+          deadline_confidence: 'high'
+        }).label
+      ).toBe('Verified from corrigendum');
+      expect(
+        deadlineProvenance({
+          closing_date: '2026-12-01T09:00:00Z',
+          deadline_source: 'primary_doc',
+          deadline_confidence: 'medium'
+        }).tone
+      ).toBe('warn');
+      expect(
+        deadlineProvenance({
+          closing_date: '2026-12-01T09:00:00Z',
+          deadline_source: 'html_row',
+          deadline_confidence: null
+        }).label
+      ).toBe('Portal listing');
+      expect(deadlineProvenance({ closing_date: null, deadline_source: null, deadline_confidence: null }).label).toBe(
+        'No deadline · Portal HTML only'
+      );
     });
 
     it('turns review reasons into sentences', async () => {
       const { humanReviewReason } = await import('../../src/client/components/InboxScreen.js');
-      expect(humanReviewReason('deadline_moved_earlier: 15 Dec 2026 → 05 Dec 2026')).toBe('A corrigendum moved the deadline earlier (15 Dec 2026 → 05 Dec 2026).');
+      expect(humanReviewReason('deadline_moved_earlier: 15 Dec 2026 → 05 Dec 2026')).toBe(
+        'A corrigendum moved the deadline earlier (15 Dec 2026 → 05 Dec 2026).'
+      );
       expect(humanReviewReason('corrigendum_cancelled: x')).toMatch(/cancelled or withdrawn/);
       expect(humanReviewReason(null)).toBe('Please check this tender.');
     });
 
     it('shows the provenance badge and "No deadline stated" in the detail pane', async () => {
       const user = userEvent.setup();
-      const undated: Tender = { ...sampleTenders[0], closing_date: null, closing_date_formatted: 'Not Available', publish_date: new Date().toISOString().slice(0, 10) };
+      const undated: Tender = {
+        ...sampleTenders[0],
+        closing_date: null,
+        closing_date_formatted: 'Not Available',
+        publish_date: new Date().toISOString().slice(0, 10)
+      };
       render(<InboxScreen {...baseProps} tenders={[undated]} />);
       await user.click(screen.getAllByText(undated.title)[0]);
       expect(screen.getAllByText('No deadline stated').length).toBeGreaterThanOrEqual(1);
@@ -954,18 +1019,26 @@ describe('InboxScreen component', () => {
         deadline_source: 'corrigendum_doc',
         deadline_confidence: 'high'
       };
-      const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ success: true, tender: { ...flagged, needs_review: 0, review_reason: null } }) });
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ success: true, tender: { ...flagged, needs_review: 0, review_reason: null } })
+      });
       vi.stubGlobal('fetch', fetchMock);
 
       const { container } = render(<InboxScreen {...baseProps} tenders={[open, flagged]} />);
-      const rows = Array.from(container.querySelectorAll('[data-tender-id]')).map(el => el.getAttribute('data-tender-id'));
+      const rows = Array.from(container.querySelectorAll('[data-tender-id]')).map(el =>
+        el.getAttribute('data-tender-id')
+      );
       expect(rows[0]).toBe('t-flag');
       expect(screen.getAllByText('Review').length).toBeGreaterThanOrEqual(1);
 
       await user.click(screen.getAllByText('Flagged Solar Tender')[0]);
       expect(screen.getByRole('alert')).toHaveTextContent('A corrigendum moved the deadline earlier');
       await user.click(screen.getByRole('button', { name: 'Confirm' }));
-      expect(fetchMock).toHaveBeenCalledWith('/api/tenders/t-flag/review', expect.objectContaining({ method: 'PATCH' }));
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/tenders/t-flag/review',
+        expect.objectContaining({ method: 'PATCH' })
+      );
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       vi.unstubAllGlobals();
     });
@@ -973,7 +1046,15 @@ describe('InboxScreen component', () => {
     it('shows background fetching and a retry action for failed documents', async () => {
       const user = userEvent.setup();
       const failed: Tender = { ...sampleTenders[0], doc_fetch_status: 'failed' };
-      const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ success: true, requeued: 1, tender: { ...failed, doc_fetch_status: 'pending' }, message: 'Retrying 1 document(s) in the background.' }) });
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          success: true,
+          requeued: 1,
+          tender: { ...failed, doc_fetch_status: 'pending' },
+          message: 'Retrying 1 document(s) in the background.'
+        })
+      });
       vi.stubGlobal('fetch', fetchMock);
 
       render(<InboxScreen {...baseProps} tenders={[failed]} />);
@@ -1015,7 +1096,9 @@ describe('InboxScreen component', () => {
       expect(urgentBtn).toHaveTextContent('(1)');
       await user.click(urgentBtn);
 
-      const visibleIds = Array.from(container.querySelectorAll('[data-tender-id]')).map(el => el.getAttribute('data-tender-id'));
+      const visibleIds = Array.from(container.querySelectorAll('[data-tender-id]')).map(el =>
+        el.getAttribute('data-tender-id')
+      );
       expect(visibleIds).toEqual(['t-urg-ui']);
 
       // Go / No-Go Bid Brief card renders structured qualification fields
@@ -1040,23 +1123,32 @@ describe('InboxScreen component', () => {
       const updatedTender: Tender = {
         ...tenderWithAttachments,
         doc_fetch_status: 'complete',
-        cached_dossiers: [{
-          label: 'Bidding Document',
-          localPath: '/api/dossiers/t-autofetch-1/doc.pdf',
-          originalUrl: 'https://eproc.punjab.gov.pk/BiddingDocuments/258280.pdf',
-          mimeType: 'application/pdf',
-          sha256: 'sha123'
-        }]
+        cached_dossiers: [
+          {
+            label: 'Bidding Document',
+            localPath: '/api/dossiers/t-autofetch-1/doc.pdf',
+            originalUrl: 'https://eproc.punjab.gov.pk/BiddingDocuments/258280.pdf',
+            mimeType: 'application/pdf',
+            sha256: 'sha123'
+          }
+        ]
       };
 
       const fetchMock = vi.fn().mockResolvedValue({
         ok: true,
-        json: async () => ({ success: true, tender: updatedTender, dossiers: updatedTender.cached_dossiers, newlyFetched: 1 })
+        json: async () => ({
+          success: true,
+          tender: updatedTender,
+          dossiers: updatedTender.cached_dossiers,
+          newlyFetched: 1
+        })
       });
       vi.stubGlobal('fetch', fetchMock);
 
       try {
-        const { rerender } = render(<InboxScreen {...baseProps} tenders={[tenderWithAttachments]} onTenderUpdated={onTenderUpdated} />);
+        const { rerender } = render(
+          <InboxScreen {...baseProps} tenders={[tenderWithAttachments]} onTenderUpdated={onTenderUpdated} />
+        );
 
         await waitFor(() => {
           expect(fetchMock).toHaveBeenCalledWith(
@@ -1146,7 +1238,9 @@ describe('InboxScreen component', () => {
 
       // Clicking listing-only tender distinguishes zero-attachment notice cleanly
       await user.click(screen.getAllByText('Listing Only Tender')[0]);
-      expect(screen.getByTestId('tender-doc-status')).toHaveTextContent('Portal listing only · No downloadable files provided');
+      expect(screen.getByTestId('tender-doc-status')).toHaveTextContent(
+        'Portal listing only · No downloadable files provided'
+      );
 
       // Transition processingTender to complete with saved document
       const completedTender: Tender = {
@@ -1155,7 +1249,15 @@ describe('InboxScreen component', () => {
         doc_jobs_processing: 0,
         doc_jobs_pending: 0,
         doc_jobs_done: 1,
-        cached_dossiers: [{ label: 'Tender Notice', localPath: '/api/dossiers/t-proc-1/doc.pdf', originalUrl: 'https://x/doc.pdf', mimeType: 'application/pdf', sha256: 'sha-proc-1' }]
+        cached_dossiers: [
+          {
+            label: 'Tender Notice',
+            localPath: '/api/dossiers/t-proc-1/doc.pdf',
+            originalUrl: 'https://x/doc.pdf',
+            mimeType: 'application/pdf',
+            sha256: 'sha-proc-1'
+          }
+        ]
       };
       rerender(<InboxScreen {...baseProps} tenders={[completedTender, queuedTender, listingOnlyTender]} />);
       await user.click(screen.getAllByText('Processing School Solar')[0]);
@@ -1336,11 +1438,7 @@ describe('InboxScreen component', () => {
 
       try {
         render(
-          <InboxScreen
-            {...baseProps}
-            tenders={[watchingTender, pipelineTender]}
-            onStatusChange={onStatusChange}
-          />
+          <InboxScreen {...baseProps} tenders={[watchingTender, pipelineTender]} onStatusChange={onStatusChange} />
         );
 
         // Pipeline-stage tenders never leak into Inbox even when passed in props

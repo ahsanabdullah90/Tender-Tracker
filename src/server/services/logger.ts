@@ -85,10 +85,14 @@ export function writeToSessionLog(level: LogLevel, args: any[]): void {
 /**
  * Prunes session logs in the target directory, retaining only the newest `maxRetained` files
  */
-export function pruneOldSessionLogs(targetDir: string = LOGS_DIR, maxRetained: number = MAX_RETAINED_SESSIONS): string[] {
+export function pruneOldSessionLogs(
+  targetDir: string = LOGS_DIR,
+  maxRetained: number = MAX_RETAINED_SESSIONS
+): string[] {
   if (!fs.existsSync(targetDir)) return [];
 
-  const files = fs.readdirSync(targetDir)
+  const files = fs
+    .readdirSync(targetDir)
     .filter(f => f.startsWith('session-') && f.endsWith('.log'))
     .map(f => {
       const fullPath = path.resolve(targetDir, f);
@@ -247,7 +251,9 @@ export function closeSessionLogger(reason: string = 'Clean Shutdown'): void {
 
   try {
     fs.appendFileSync(currentSessionFullPath, footer, 'utf8');
-  } catch { /* the log file itself is unwritable; nothing else to report to */ }
+  } catch {
+    /* the log file itself is unwritable; nothing else to report to */
+  }
 
   restoreConsole();
   currentSessionFile = null;
@@ -268,7 +274,8 @@ export function getCurrentSessionFilename(): string | null {
 export function listSessionLogs(targetDir: string = LOGS_DIR): SessionLogMeta[] {
   if (!fs.existsSync(targetDir)) return [];
 
-  const files = fs.readdirSync(targetDir)
+  const files = fs
+    .readdirSync(targetDir)
     .filter(f => f.startsWith('session-') && f.endsWith('.log'))
     .map(f => {
       const fullPath = path.resolve(targetDir, f);
@@ -301,7 +308,9 @@ export function listSessionLogs(targetDir: string = LOGS_DIR): SessionLogMeta[] 
           warnCount++;
         }
       }
-    } catch { /* unreadable log file counts as zero warnings */ }
+    } catch {
+      /* unreadable log file counts as zero warnings */
+    }
 
     return {
       filename: file.filename,
@@ -359,9 +368,10 @@ export function requestLoggerMiddleware(req: Request, res: Response, next: NextF
     const duration = Date.now() - start;
     const status = res.statusCode;
     const level: LogLevel = status >= 500 ? 'ERROR' : status >= 400 ? 'WARN' : 'HTTP';
-    const logLine = level === 'HTTP'
-      ? `${req.method} ${url} ${status} (${duration}ms)`
-      : `[HTTP] ${req.method} ${url} ${status} (${duration}ms)`;
+    const logLine =
+      level === 'HTTP'
+        ? `${req.method} ${url} ${status} (${duration}ms)`
+        : `[HTTP] ${req.method} ${url} ${status} (${duration}ms)`;
 
     if (level === 'ERROR') {
       sessionErrorCount++;

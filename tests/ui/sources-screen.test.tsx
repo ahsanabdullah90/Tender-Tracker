@@ -156,7 +156,9 @@ describe('SourcesScreen component', () => {
     // Verify Bug B12 fix: mentions unreviewed opportunities and preserved pipeline/bookmarks
     await waitFor(() => {
       expect(screen.getByText(/Removes unreviewed opportunities from the inbox/i)).toBeInTheDocument();
-      expect(screen.getByText(/Active bid pursuits, bookmarks, and pipeline records are preserved/i)).toBeInTheDocument();
+      expect(
+        screen.getByText(/Active bid pursuits, bookmarks, and pipeline records are preserved/i)
+      ).toBeInTheDocument();
     });
   });
 
@@ -164,11 +166,10 @@ describe('SourcesScreen component', () => {
     const user = userEvent.setup();
     const handleClearInbox = vi.fn();
 
-    vi.spyOn(global, 'fetch')
-      .mockResolvedValue({
-        ok: true,
-        json: async () => []
-      } as any);
+    vi.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => []
+    } as any);
 
     render(
       <SourcesScreen
@@ -359,9 +360,12 @@ describe('SourcesScreen component', () => {
     const verifyBtn = screen.getByRole('button', { name: /Save & Log In/i });
     await user.click(verifyBtn);
 
-    await waitFor(() => {
-      expect(handleUpdatePortal).toHaveBeenCalledWith('punjab_eproc', { status: 'online' });
-    }, { timeout: 3000 });
+    await waitFor(
+      () => {
+        expect(handleUpdatePortal).toHaveBeenCalledWith('punjab_eproc', { status: 'online' });
+      },
+      { timeout: 3000 }
+    );
 
     // Reopen edit dialog to test save
     await user.click(editPortalBtn);
@@ -371,9 +375,12 @@ describe('SourcesScreen component', () => {
     await user.type(webAddrInput2, 'https://eproc.punjab.gov.pk/home');
     const savePortalBtn = within(editDialog2).getByRole('button', { name: 'Save' });
     await user.click(savePortalBtn);
-    expect(handleUpdatePortal).toHaveBeenCalledWith('punjab_eproc', expect.objectContaining({
-      base_url: 'https://eproc.punjab.gov.pk/home'
-    }));
+    expect(handleUpdatePortal).toHaveBeenCalledWith(
+      'punjab_eproc',
+      expect.objectContaining({
+        base_url: 'https://eproc.punjab.gov.pk/home'
+      })
+    );
 
     // Test Auto-find tender page button inside edit portal dialog
     await user.click(editPortalBtn);
@@ -446,7 +453,10 @@ describe('SourcesScreen component', () => {
       } as any)
       // Reload backups & storage after prune
       .mockResolvedValueOnce({ ok: true, json: async () => [] } as any)
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ total_bytes: 0, passed_bytes: 0, passed_tenders: 0, tenders_with_documents: 0 }) } as any);
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ total_bytes: 0, passed_bytes: 0, passed_tenders: 0, tenders_with_documents: 0 })
+      } as any);
 
     render(
       <SourcesScreen
@@ -512,17 +522,26 @@ describe('SourcesScreen component', () => {
     vi.spyOn(global, 'fetch')
       // initial load
       .mockResolvedValueOnce({ ok: true, json: async () => [] } as any)
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ total_bytes: 1000, passed_bytes: 500, passed_tenders: 2, tenders_with_documents: 2 }) } as any)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ total_bytes: 1000, passed_bytes: 500, passed_tenders: 2, tenders_with_documents: 2 })
+      } as any)
       // backup success
       .mockResolvedValueOnce({ ok: true } as any)
       // reload after backup
       .mockResolvedValueOnce({ ok: true, json: async () => [] } as any)
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ total_bytes: 1000, passed_bytes: 500, passed_tenders: 2, tenders_with_documents: 2 }) } as any)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ total_bytes: 1000, passed_bytes: 500, passed_tenders: 2, tenders_with_documents: 2 })
+      } as any)
       // prune failure
       .mockResolvedValueOnce({ ok: false } as any)
       // reload after prune
       .mockResolvedValueOnce({ ok: true, json: async () => [] } as any)
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ total_bytes: 1000, passed_bytes: 500, passed_tenders: 2, tenders_with_documents: 2 }) } as any);
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ total_bytes: 1000, passed_bytes: 500, passed_tenders: 2, tenders_with_documents: 2 })
+      } as any);
 
     render(
       <SourcesScreen
@@ -686,7 +705,8 @@ describe('SourcesScreen component', () => {
 
   it('Plan B: renders and saves Daily Digest & Closing Alerts settings in Alerts & Export sub-tab', async () => {
     const user = userEvent.setup();
-    const fetchSpy = vi.spyOn(global, 'fetch')
+    const fetchSpy = vi
+      .spyOn(global, 'fetch')
       .mockResolvedValueOnce({ ok: true, json: async () => [] } as any)
       .mockResolvedValueOnce({
         ok: true,
@@ -696,14 +716,27 @@ describe('SourcesScreen component', () => {
           passed_tenders: 0,
           tenders_with_documents: 1,
           digest: {
-            settings: { enabled: true, webhookUrl: 'https://hooks.example/test', withinHours: 48, lastSentDatePkt: null },
+            settings: {
+              enabled: true,
+              webhookUrl: 'https://hooks.example/test',
+              withinHours: 48,
+              lastSentDatePkt: null
+            },
             summary: { closingSoonCount: 4, unacknowledgedCorrigendaCount: 2, newMatchesLast24hCount: 5 }
           }
         })
       } as any)
       .mockResolvedValueOnce({
         ok: true,
-        json: async () => ({ success: true, settings: { enabled: true, webhookUrl: 'https://hooks.example/updated', withinHours: 72, lastSentDatePkt: null } })
+        json: async () => ({
+          success: true,
+          settings: {
+            enabled: true,
+            webhookUrl: 'https://hooks.example/updated',
+            withinHours: 72,
+            lastSentDatePkt: null
+          }
+        })
       } as any)
       .mockResolvedValue({ ok: true, json: async () => [] } as any);
 
@@ -747,55 +780,57 @@ describe('SourcesScreen component', () => {
 
   it('configures SMTP email digest settings and sends a test digest in Alerts & Export sub-tab', async () => {
     const user = userEvent.setup();
-    const fetchSpy = vi.spyOn(global, 'fetch').mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      if (url === '/api/backups') {
-        return { ok: true, json: async () => [] } as any;
-      }
-      if (url === '/api/storage') {
-        return {
-          ok: true,
-          json: async () => ({
-            total_bytes: 2048,
-            passed_bytes: 0,
-            passed_tenders: 0,
-            tenders_with_documents: 2,
-            digest: {
-              settings: {
-                enabled: false,
-                webhookUrl: '',
-                withinHours: 48,
-                lastSentDatePkt: null,
-                smtp: {
+    const fetchSpy = vi
+      .spyOn(global, 'fetch')
+      .mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url === '/api/backups') {
+          return { ok: true, json: async () => [] } as any;
+        }
+        if (url === '/api/storage') {
+          return {
+            ok: true,
+            json: async () => ({
+              total_bytes: 2048,
+              passed_bytes: 0,
+              passed_tenders: 0,
+              tenders_with_documents: 2,
+              digest: {
+                settings: {
                   enabled: false,
-                  host: '',
-                  port: 587,
-                  secure: false,
-                  user: '',
-                  hasPassword: false,
-                  from: '',
-                  to: ''
-                }
-              },
-              summary: { closingSoonCount: 2, unacknowledgedCorrigendaCount: 1, newMatchesLast24hCount: 3 }
-            }
-          })
-        } as any;
-      }
-      if (url === '/api/system/digest/settings' && init?.method === 'POST') {
-        return {
-          ok: true,
-          json: async () => ({ success: true, settings: { enabled: false, webhookUrl: '', withinHours: 48 } })
-        } as any;
-      }
-      if (url === '/api/system/digest/test' && init?.method === 'POST') {
-        return {
-          ok: true,
-          json: async () => ({ success: true, sentChannels: ['email'] })
-        } as any;
-      }
-      return { ok: true, json: async () => [] } as any;
-    });
+                  webhookUrl: '',
+                  withinHours: 48,
+                  lastSentDatePkt: null,
+                  smtp: {
+                    enabled: false,
+                    host: '',
+                    port: 587,
+                    secure: false,
+                    user: '',
+                    hasPassword: false,
+                    from: '',
+                    to: ''
+                  }
+                },
+                summary: { closingSoonCount: 2, unacknowledgedCorrigendaCount: 1, newMatchesLast24hCount: 3 }
+              }
+            })
+          } as any;
+        }
+        if (url === '/api/system/digest/settings' && init?.method === 'POST') {
+          return {
+            ok: true,
+            json: async () => ({ success: true, settings: { enabled: false, webhookUrl: '', withinHours: 48 } })
+          } as any;
+        }
+        if (url === '/api/system/digest/test' && init?.method === 'POST') {
+          return {
+            ok: true,
+            json: async () => ({ success: true, sentChannels: ['email'] })
+          } as any;
+        }
+        return { ok: true, json: async () => [] } as any;
+      });
 
     render(
       <SourcesScreen
@@ -836,10 +871,7 @@ describe('SourcesScreen component', () => {
 
     await user.click(screen.getByRole('button', { name: 'Send test digest' }));
     await waitFor(() => {
-      expect(fetchSpy).toHaveBeenCalledWith(
-        '/api/system/digest/test',
-        expect.objectContaining({ method: 'POST' })
-      );
+      expect(fetchSpy).toHaveBeenCalledWith('/api/system/digest/test', expect.objectContaining({ method: 'POST' }));
       expect(screen.getByText(/Test digest sent via email/i)).toBeInTheDocument();
     });
   });
@@ -1079,59 +1111,65 @@ describe('SourcesScreen component', () => {
     await user.click(screen.getByRole('button', { name: /Run retention cleanup now/i }));
     await waitFor(() => {
       expect(
-        screen.getByText(/Retention cycle complete: slimmed 2 passed tenders, deleted 1 expired unreviewed tenders, and purged 3 aged-out records\./i)
+        screen.getByText(
+          /Retention cycle complete: slimmed 2 passed tenders, deleted 1 expired unreviewed tenders, and purged 3 aged-out records\./i
+        )
       ).toBeInTheDocument();
     });
 
     await user.click(screen.getByRole('button', { name: /Reconcile files on disk/i }));
     await waitFor(() => {
       expect(
-        screen.getByText(/File reconciliation complete: removed 1 orphan folders, pruned 2 missing DB records, cleaned 2(\.0)? KB of old trash\./i)
+        screen.getByText(
+          /File reconciliation complete: removed 1 orphan folders, pruned 2 missing DB records, cleaned 2(\.0)? KB of old trash\./i
+        )
       ).toBeInTheDocument();
     });
   });
 
   it('lists failed document jobs in Storage & Logs and triggers Retry and Dismiss actions (3.5)', async () => {
     const user = userEvent.setup();
-    const fetchSpy = vi.spyOn(global, 'fetch').mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      if (url === '/api/backups') {
+    const fetchSpy = vi
+      .spyOn(global, 'fetch')
+      .mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url === '/api/backups') {
+          return { ok: true, json: async () => [] } as any;
+        }
+        if (url === '/api/storage') {
+          return {
+            ok: true,
+            json: async () => ({
+              total_bytes: 1024,
+              passed_bytes: 0,
+              passed_tenders: 0,
+              tenders_with_documents: 1,
+              failed_doc_jobs: [
+                {
+                  id: 'job-ui-1',
+                  tender_id: 't-1',
+                  tender_title: 'Solar Substation Tender',
+                  portal_id: 'epms_ppra',
+                  portal_name: 'Federal PPRA (EPMS)',
+                  doc_url: 'https://epms.ppra.gov.pk/files/rfp.pdf',
+                  doc_label: 'RFP PDF',
+                  attempts: 3,
+                  max_attempts: 3,
+                  last_error: 'HTTP 503 Timeout',
+                  updated_at: '2026-12-01'
+                }
+              ]
+            })
+          } as any;
+        }
+        if (url === '/api/system/ingest-jobs/job-ui-1/retry' && init?.method === 'POST') {
+          return { ok: true, json: async () => ({ success: true, tenderId: 't-1' }) } as any;
+        }
+        if (url === '/api/system/ingest-jobs/job-ui-1' && init?.method === 'DELETE') {
+          return { ok: true, json: async () => ({ success: true, tenderId: 't-1' }) } as any;
+        }
         return { ok: true, json: async () => [] } as any;
-      }
-      if (url === '/api/storage') {
-        return {
-          ok: true,
-          json: async () => ({
-            total_bytes: 1024,
-            passed_bytes: 0,
-            passed_tenders: 0,
-            tenders_with_documents: 1,
-            failed_doc_jobs: [
-              {
-                id: 'job-ui-1',
-                tender_id: 't-1',
-                tender_title: 'Solar Substation Tender',
-                portal_id: 'epms_ppra',
-                portal_name: 'Federal PPRA (EPMS)',
-                doc_url: 'https://epms.ppra.gov.pk/files/rfp.pdf',
-                doc_label: 'RFP PDF',
-                attempts: 3,
-                max_attempts: 3,
-                last_error: 'HTTP 503 Timeout',
-                updated_at: '2026-12-01'
-              }
-            ]
-          })
-        } as any;
-      }
-      if (url === '/api/system/ingest-jobs/job-ui-1/retry' && init?.method === 'POST') {
-        return { ok: true, json: async () => ({ success: true, tenderId: 't-1' }) } as any;
-      }
-      if (url === '/api/system/ingest-jobs/job-ui-1' && init?.method === 'DELETE') {
-        return { ok: true, json: async () => ({ success: true, tenderId: 't-1' }) } as any;
-      }
-      return { ok: true, json: async () => [] } as any;
-    });
+      });
 
     render(
       <SourcesScreen
@@ -1175,40 +1213,42 @@ describe('SourcesScreen component', () => {
 
   it('supports Anthropic Claude preset selection and saves native Anthropic endpoint in AI & Quotas', async () => {
     const user = userEvent.setup();
-    const fetchSpy = vi.spyOn(global, 'fetch').mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
-      if (url === '/api/backups') {
+    const fetchSpy = vi
+      .spyOn(global, 'fetch')
+      .mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url === '/api/backups') {
+          return { ok: true, json: async () => [] } as any;
+        }
+        if (url === '/api/storage') {
+          return {
+            ok: true,
+            json: async () => ({
+              total_bytes: 1024,
+              passed_bytes: 0,
+              passed_tenders: 0,
+              tenders_with_documents: 1,
+              text_ai_configured: false,
+              text_ai_base_url: 'https://api.deepseek.com/v1',
+              text_ai_model: 'deepseek-chat'
+            })
+          } as any;
+        }
+        if (url === '/api/ai/text-config' && init?.method === 'POST') {
+          return {
+            ok: true,
+            json: async () => ({
+              success: true,
+              configured: true,
+              maskedKey: 'sk-ant…1234',
+              baseUrl: 'https://api.anthropic.com/v1',
+              model: 'claude-sonnet-4-20250514',
+              message: 'Text AI Engine (claude-sonnet-4-20250514) saved.'
+            })
+          } as any;
+        }
         return { ok: true, json: async () => [] } as any;
-      }
-      if (url === '/api/storage') {
-        return {
-          ok: true,
-          json: async () => ({
-            total_bytes: 1024,
-            passed_bytes: 0,
-            passed_tenders: 0,
-            tenders_with_documents: 1,
-            text_ai_configured: false,
-            text_ai_base_url: 'https://api.deepseek.com/v1',
-            text_ai_model: 'deepseek-chat'
-          })
-        } as any;
-      }
-      if (url === '/api/ai/text-config' && init?.method === 'POST') {
-        return {
-          ok: true,
-          json: async () => ({
-            success: true,
-            configured: true,
-            maskedKey: 'sk-ant…1234',
-            baseUrl: 'https://api.anthropic.com/v1',
-            model: 'claude-sonnet-4-20250514',
-            message: 'Text AI Engine (claude-sonnet-4-20250514) saved.'
-          })
-        } as any;
-      }
-      return { ok: true, json: async () => [] } as any;
-    });
+      });
 
     render(
       <SourcesScreen

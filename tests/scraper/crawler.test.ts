@@ -403,7 +403,10 @@ describe('Crawler Engine & Scraper Pipeline', () => {
       expect(igniteRes.items[0].closingDate).toContain('2026-07-16');
 
       // 6. Unauthenticated login_required portal with login.php link
-      const tsPortal = { ...PORTAL_DEFINITIONS.find(p => p.id === 'tender_services')!, accessMode: 'login_required' as const };
+      const tsPortal = {
+        ...PORTAL_DEFINITIONS.find(p => p.id === 'tender_services')!,
+        accessMode: 'login_required' as const
+      };
       const tsUnauthHtml = `
         <html><body>
           <a href="https://tenderservice.pk/permits/login.php">Login</a>
@@ -418,7 +421,9 @@ describe('Crawler Engine & Scraper Pipeline', () => {
 
   describe('isNonBidEvaluationOrPlanTitle (DL-8)', () => {
     it('detects evaluation reports, annual plans, and pre-bid meeting notices', () => {
-      expect(isNonBidEvaluationOrPlanTitle('Pre-Bid Meeting — Skills for Agriculture & Green Environment (SAGE) Programme')).toBe(true);
+      expect(
+        isNonBidEvaluationOrPlanTitle('Pre-Bid Meeting — Skills for Agriculture & Green Environment (SAGE) Programme')
+      ).toBe(true);
       expect(isNonBidEvaluationOrPlanTitle('Minutes of Pre-bid Meeting held on 15 Oct')).toBe(true);
       expect(isNonBidEvaluationOrPlanTitle('Technical Evaluation Report for IT Equipment')).toBe(true);
       expect(isNonBidEvaluationOrPlanTitle('Financial Evaluation Report as per PPRA Rule 35')).toBe(true);
@@ -559,7 +564,9 @@ describe('Crawler Engine & Scraper Pipeline', () => {
 
       let portal = getPortalHealthList().find(p => p.portal_id === 'punjab_eproc');
       expect(portal?.consecutive_zero_yields).toBe(1);
-      expect(portal?.last_error_message).toBe('0 tenders found on page — check website URL manually if active tenders are expected');
+      expect(portal?.last_error_message).toBe(
+        '0 tenders found on page — check website URL manually if active tenders are expected'
+      );
       expect(portal?.status).toBe('online');
 
       // Second zero yield
@@ -589,7 +596,9 @@ describe('Crawler Engine & Scraper Pipeline', () => {
     });
 
     it('handles scrape network error and updates portal health to error', async () => {
-      configureCrawlerPorts({ fetchHtml: vi.fn().mockRejectedValue(new Error('ETIMEDOUT: Connection dropped by gateway')) });
+      configureCrawlerPorts({
+        fetchHtml: vi.fn().mockRejectedValue(new Error('ETIMEDOUT: Connection dropped by gateway'))
+      });
 
       await startCrawlerScan('punjab_eproc', true);
 
@@ -609,13 +618,15 @@ describe('Crawler Engine & Scraper Pipeline', () => {
         attachmentUrls: ['http://127.0.0.1:1/file.pdf']
       };
 
-      const tracks = [{
-        id: 'track-solar',
-        name: 'Solar & Clean Energy',
-        positive_keywords: ['solar', 'photovoltaic'],
-        negative_keywords: [],
-        is_active: 1
-      }];
+      const tracks = [
+        {
+          id: 'track-solar',
+          name: 'Solar & Clean Energy',
+          positive_keywords: ['solar', 'photovoltaic'],
+          negative_keywords: [],
+          is_active: 1
+        }
+      ];
 
       const portalDef = PORTAL_DEFINITIONS.find(p => p.id === 'punjab_eproc')!;
       const res = await processAndSaveTender(itemWithAttachment, portalDef, tracks);
@@ -656,15 +667,19 @@ describe('Crawler Engine & Scraper Pipeline', () => {
 
       let serverPort = 0;
       const srv = http.createServer((_req, _res) => {});
-      await new Promise<void>((resolve) => srv.listen(0, '127.0.0.1', () => {
-        serverPort = (srv.address() as any).port;
-        resolve();
-      }));
+      await new Promise<void>(resolve =>
+        srv.listen(0, '127.0.0.1', () => {
+          serverPort = (srv.address() as any).port;
+          resolve();
+        })
+      );
 
-      await expect(fetchHtmlWithTolerantAgent(`http://127.0.0.1:${serverPort}`)).rejects.toThrow('Connection timed out');
+      await expect(fetchHtmlWithTolerantAgent(`http://127.0.0.1:${serverPort}`)).rejects.toThrow(
+        'Connection timed out'
+      );
 
       spy.mockRestore();
-      await new Promise<void>((resolve) => srv.close(() => resolve()));
+      await new Promise<void>(resolve => srv.close(() => resolve()));
     });
 
     it('returns null for impossible dates in parseDateString', () => {
@@ -679,10 +694,12 @@ describe('Crawler Engine & Scraper Pipeline', () => {
         res.writeHead(200, { 'Content-Type': 'image/jpeg' });
         res.end(Buffer.from('fake image content'));
       });
-      await new Promise<void>((resolve) => srv.listen(0, '127.0.0.1', () => {
-        serverPort = (srv.address() as any).port;
-        resolve();
-      }));
+      await new Promise<void>(resolve =>
+        srv.listen(0, '127.0.0.1', () => {
+          serverPort = (srv.address() as any).port;
+          resolve();
+        })
+      );
 
       const spyOcr = vi.spyOn(ocrSvc, 'extractTenderFromImage').mockResolvedValueOnce({
         referenceNo: 'OCR-REF-999',
@@ -702,13 +719,15 @@ describe('Crawler Engine & Scraper Pipeline', () => {
         attachmentUrls: [`http://127.0.0.1:${serverPort}/scan.jpg`]
       };
 
-      const tracks = [{
-        id: 'track-solar',
-        name: 'Solar & Clean Energy',
-        positive_keywords: ['solar'],
-        negative_keywords: [],
-        is_active: 1
-      }];
+      const tracks = [
+        {
+          id: 'track-solar',
+          name: 'Solar & Clean Energy',
+          positive_keywords: ['solar'],
+          negative_keywords: [],
+          is_active: 1
+        }
+      ];
 
       const portalDef = PORTAL_DEFINITIONS.find(p => p.id === 'punjab_eproc')!;
       const res = await processAndSaveTender(itemWithoutDateOrRef, portalDef, tracks);
@@ -723,7 +742,7 @@ describe('Crawler Engine & Scraper Pipeline', () => {
       expect(updated?.closing_date).toBe('2026-12-25T09:00:00.000Z');
 
       spyOcr.mockRestore();
-      await new Promise<void>((resolve) => srv.close(() => resolve()));
+      await new Promise<void>(resolve => srv.close(() => resolve()));
     });
 
     it('handles OCR extraction errors gracefully in background', async () => {
@@ -732,10 +751,12 @@ describe('Crawler Engine & Scraper Pipeline', () => {
         res.writeHead(200, { 'Content-Type': 'image/jpeg' });
         res.end(Buffer.from('fake image content'));
       });
-      await new Promise<void>((resolve) => srv.listen(0, '127.0.0.1', () => {
-        serverPort = (srv.address() as any).port;
-        resolve();
-      }));
+      await new Promise<void>(resolve =>
+        srv.listen(0, '127.0.0.1', () => {
+          serverPort = (srv.address() as any).port;
+          resolve();
+        })
+      );
 
       const spyOcr = vi.spyOn(ocrSvc, 'extractTenderFromImage').mockRejectedValueOnce(new Error('OCR Timeout'));
 
@@ -746,20 +767,22 @@ describe('Crawler Engine & Scraper Pipeline', () => {
         attachmentUrls: [`http://127.0.0.1:${serverPort}/scan.jpg`]
       };
 
-      const tracks = [{
-        id: 'track-solar',
-        name: 'Solar',
-        positive_keywords: ['solar'],
-        negative_keywords: [],
-        is_active: 1
-      }];
+      const tracks = [
+        {
+          id: 'track-solar',
+          name: 'Solar',
+          positive_keywords: ['solar'],
+          negative_keywords: [],
+          is_active: 1
+        }
+      ];
 
       const portalDef = PORTAL_DEFINITIONS.find(p => p.id === 'punjab_eproc')!;
       await expect(processAndSaveTender(item, portalDef, tracks)).resolves.not.toThrow();
       await new Promise(r => setTimeout(r, 200));
 
       spyOcr.mockRestore();
-      await new Promise<void>((resolve) => srv.close(() => resolve()));
+      await new Promise<void>(resolve => srv.close(() => resolve()));
     });
   });
 
@@ -787,10 +810,12 @@ describe('Crawler Engine & Scraper Pipeline', () => {
       });
 
       let port = 0;
-      await new Promise<void>((resolve) => srv.listen(0, '127.0.0.1', () => {
-        port = (srv.address() as any).port;
-        resolve();
-      }));
+      await new Promise<void>(resolve =>
+        srv.listen(0, '127.0.0.1', () => {
+          port = (srv.address() as any).port;
+          resolve();
+        })
+      );
 
       try {
         // 1. Redirect and cookie header check
@@ -803,22 +828,28 @@ describe('Crawler Engine & Scraper Pipeline', () => {
         expect(cfHtml).toContain('cloudflare challenge');
 
         // 3. HTTP 500 error rejects
-        await expect(fetchHtmlWithTolerantAgent(`http://127.0.0.1:${port}/error500`)).rejects.toThrow('HTTP 500 from portal server');
+        await expect(fetchHtmlWithTolerantAgent(`http://127.0.0.1:${port}/error500`)).rejects.toThrow(
+          'HTTP 500 from portal server'
+        );
 
         // 4. Too many redirects rejects
-        await expect(fetchHtmlWithTolerantAgent(`http://127.0.0.1:${port}/infinite-loop`)).rejects.toThrow('Too many redirects');
+        await expect(fetchHtmlWithTolerantAgent(`http://127.0.0.1:${port}/infinite-loop`)).rejects.toThrow(
+          'Too many redirects'
+        );
 
         // 5. Invalid URL rejects
         await expect(fetchHtmlWithTolerantAgent('not-a-valid-url')).rejects.toThrow('Invalid URL');
       } finally {
-        await new Promise<void>((resolve) => srv.close(() => resolve()));
+        await new Promise<void>(resolve => srv.close(() => resolve()));
       }
     });
 
     it('handles formatClosingDate error fallback to Not Available', () => {
       const corruptDateObj = {
         getTime: () => 1234567,
-        toLocaleDateString: () => { throw new Error('Localization crash'); }
+        toLocaleDateString: () => {
+          throw new Error('Localization crash');
+        }
       };
       // Force exception in formatClosingDate
       const origDate = global.Date;
@@ -1075,7 +1106,14 @@ describe('Crawler Engine & Scraper Pipeline', () => {
 
     it('hardens GBPPRA .job-post-item parsing: skips non-biddable badges, flags Corrigendum/Addendum, reads .text-success/.text-danger dates, and extracts all 10 GB districts', () => {
       const portal = PORTAL_DEFINITIONS.find(p => p.id === 'gilgit')!;
-      const makeCard = (id: number, badge: string, title: string, org: string, pub = '18 Nov, 2026', close = '05 Dec, 2026') => `
+      const makeCard = (
+        id: number,
+        badge: string,
+        title: string,
+        org: string,
+        pub = '18 Nov, 2026',
+        close = '05 Dec, 2026'
+      ) => `
         <div class="job-post-item">
           <div class="job-post-item-header">
             <h2>[TSE-202611${id}]</h2>
@@ -1092,8 +1130,22 @@ describe('Crawler Engine & Scraper Pipeline', () => {
       `;
 
       const mixedHtml = [
-        makeCard(4001, 'Corrigendum', 'Rehabilitation of Girls High School Building', 'XEN B&R Division Skardu', '20 Nov, 2026', '10 Dec, 2026'),
-        makeCard(4002, 'Addendum', 'Procurement of Science Lab Equipment for Colleges', 'Director Education Gilgit-Baltistan', '21 Nov, 2026', '12 Dec, 2026'),
+        makeCard(
+          4001,
+          'Corrigendum',
+          'Rehabilitation of Girls High School Building',
+          'XEN B&R Division Skardu',
+          '20 Nov, 2026',
+          '10 Dec, 2026'
+        ),
+        makeCard(
+          4002,
+          'Addendum',
+          'Procurement of Science Lab Equipment for Colleges',
+          'Director Education Gilgit-Baltistan',
+          '21 Nov, 2026',
+          '12 Dec, 2026'
+        ),
         makeCard(4003, 'Tender Notice', 'Supply of Solar Heating Systems for Hospital', 'Health Department Chilas'),
         makeCard(4004, 'Final Evaluation Report', 'Construction of Bridge over River', 'C&W Division Gilgit'),
         makeCard(4005, 'Technical Evaluation', 'Consultancy for Hydropower Feasibility', 'Water & Power GB'),
@@ -1134,12 +1186,27 @@ describe('Crawler Engine & Scraper Pipeline', () => {
       expect(filteredOnly.items).toHaveLength(0);
 
       // Verify all 10 GB districts and fallback
-      const districts = ['Gilgit', 'Skardu', 'Chilas', 'Nagar', 'Hunza', 'Ghizer', 'Shigar', 'Kharmang', 'Ghanche', 'Astore'];
+      const districts = [
+        'Gilgit',
+        'Skardu',
+        'Chilas',
+        'Nagar',
+        'Hunza',
+        'Ghizer',
+        'Shigar',
+        'Kharmang',
+        'Ghanche',
+        'Astore'
+      ];
       for (const d of districts) {
         expect(extractGbLocation(`XEN C&W Division ${d}`)).toBe(`${d}, Gilgit-Baltistan`);
       }
-      expect(extractGbLocation('Government of Gilgit-Baltistan', 'Supply of Textbooks')).toBe('Gilgit-Baltistan, Pakistan');
-      expect(extractGbLocation('Government of Gilgit-Baltistan', 'Renovation of School in Ghanche')).toBe('Ghanche, Gilgit-Baltistan');
+      expect(extractGbLocation('Government of Gilgit-Baltistan', 'Supply of Textbooks')).toBe(
+        'Gilgit-Baltistan, Pakistan'
+      );
+      expect(extractGbLocation('Government of Gilgit-Baltistan', 'Renovation of School in Ghanche')).toBe(
+        'Ghanche, Gilgit-Baltistan'
+      );
     });
 
     it('identifies generic listing URLs vs specific detail pages', () => {
@@ -1153,10 +1220,12 @@ describe('Crawler Engine & Scraper Pipeline', () => {
 
     it('guards analyzeTenderById against whole-body PDF scraping when direct_url is a listing URL', async () => {
       // Seed tender with generic portal URL
-      db.prepare(`
+      db.prepare(
+        `
         INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url, pipeline_status)
         VALUES ('t-generic-url-guard', 't-generic-url-guard', 'gilgit', 'GBPPRA', 'Unique Unmatched Opportunity Title', 'Govt of GB', 'https://gbppra.gov.pk/', 'New Opportunity')
-      `).run();
+      `
+      ).run();
 
       const homepageWithUnrelatedPdfs = `
         <html><body>
@@ -1172,7 +1241,9 @@ describe('Crawler Engine & Scraper Pipeline', () => {
       const analyzed = await analyzeTenderById('t-generic-url-guard', { forceRefresh: true });
       expect(analyzed).not.toBeNull();
       // Must NOT scrape the random unrelated PDF from the homepage
-      const dossiers = Array.isArray(analyzed?.cached_dossiers) ? analyzed.cached_dossiers : JSON.parse(analyzed?.cached_dossiers as any || '[]');
+      const dossiers = Array.isArray(analyzed?.cached_dossiers)
+        ? analyzed.cached_dossiers
+        : JSON.parse((analyzed?.cached_dossiers as any) || '[]');
       expect(dossiers.length).toBe(0);
     });
 
@@ -1202,21 +1273,31 @@ describe('Crawler Engine & Scraper Pipeline', () => {
 
       // Rule 5: Quality-Verified Yield Proof (reject 0 items or 1 item without date+ref/attachment)
       expect(hasVerifiedTenderYield([])).toBe(false);
-      expect(hasVerifiedTenderYield([{
-        title: 'Unverified Single Link',
-        organization: 'Org',
-        directUrl: 'https://eproc.punjab.gov.pk/page'
-      }])).toBe(false);
-      expect(hasVerifiedTenderYield([{
-        title: 'Verified Single Tender',
-        organization: 'Org',
-        directUrl: 'https://eproc.punjab.gov.pk/tender/1',
-        closingDate: '2026-12-01T14:00:00.000Z',
-        referenceNo: 'PPRA-2026-01'
-      }])).toBe(true);
+      expect(
+        hasVerifiedTenderYield([
+          {
+            title: 'Unverified Single Link',
+            organization: 'Org',
+            directUrl: 'https://eproc.punjab.gov.pk/page'
+          }
+        ])
+      ).toBe(false);
+      expect(
+        hasVerifiedTenderYield([
+          {
+            title: 'Verified Single Tender',
+            organization: 'Org',
+            directUrl: 'https://eproc.punjab.gov.pk/tender/1',
+            closingDate: '2026-12-01T14:00:00.000Z',
+            referenceNo: 'PPRA-2026-01'
+          }
+        ])
+      ).toBe(true);
 
       // Rule 6: Strict base_url Origin Normalization
-      expect(sanitizeBaseOrigin('https://www.giz.de/en/workingwithgiz/bidding_procurement.html')).toBe('https://www.giz.de');
+      expect(sanitizeBaseOrigin('https://www.giz.de/en/workingwithgiz/bidding_procurement.html')).toBe(
+        'https://www.giz.de'
+      );
     });
 
     it('never runs healPortalConnection on a 0-item HTTP 200 scan and surfaces manual URL check warning', async () => {
@@ -1292,7 +1373,9 @@ describe('Crawler Engine & Scraper Pipeline', () => {
       const res = parsePortalHtml(psdfHtml, psdfPortal);
       expect(res.items.length).toBe(2);
       expect(res.items[0].title).toBe('Advance Tech Digital Skills Scholarship Program (2025-26)');
-      expect(res.items[0].attachmentUrls).toEqual(['https://psdf.org.pk/wp-content/uploads/2026/02/Advance-Tech-Digital-Skills-Scholarship-Program-2025-26-2.pdf']);
+      expect(res.items[0].attachmentUrls).toEqual([
+        'https://psdf.org.pk/wp-content/uploads/2026/02/Advance-Tech-Digital-Skills-Scholarship-Program-2025-26-2.pdf'
+      ]);
       expect(res.items[1].title).toBe('Hiring of Training Service Providers for Umeed Program');
       expect(res.items[1].attachmentUrls).toEqual(['https://psdf.org.pk/wp-content/uploads/2026/10/umeed-ad.jpg']);
     });
@@ -1324,7 +1407,9 @@ describe('Crawler Engine & Scraper Pipeline', () => {
       const fdePortal = PORTAL_DEFINITIONS.find(p => p.id === 'fde')!;
       const fdeRes = parsePortalHtml(fdeHtml, fdePortal);
       expect(fdeRes.items.length).toBe(1);
-      expect(fdeRes.items[0].attachmentUrls).toContain('https://fde.gov.pk/download/supply-of-science-kits/?wpdmdl=4512');
+      expect(fdeRes.items[0].attachmentUrls).toContain(
+        'https://fde.gov.pk/download/supply-of-science-kits/?wpdmdl=4512'
+      );
 
       // 3. UNGM
       const futureDeadline = new Date(Date.now() + 14 * 86400000);
@@ -1360,13 +1445,15 @@ describe('Crawler Engine & Scraper Pipeline', () => {
         attachmentUrls: ['https://techdestination.com/wp-content/uploads/2026/11/Cloud-Procurement.pdf']
       };
 
-      const tracks = [{
-        id: 'track-it',
-        name: 'IT & Software',
-        positive_keywords: ['cloud', 'enterprise'],
-        negative_keywords: [],
-        is_active: 1
-      }];
+      const tracks = [
+        {
+          id: 'track-it',
+          name: 'IT & Software',
+          positive_keywords: ['cloud', 'enterprise'],
+          negative_keywords: [],
+          is_active: 1
+        }
+      ];
 
       configureCrawlerPorts({
         downloadAndCacheDossier: vi.fn().mockImplementation(async (tenderId, url, _label) => {
@@ -1420,13 +1507,15 @@ describe('Crawler Engine & Scraper Pipeline', () => {
         attachmentUrls: ['https://techdestination.com/wp-content/uploads/2026/10/RFP-for-Purchase-of-Stationery.pdf']
       };
 
-      const tracks = [{
-        id: 'track-stationery',
-        name: 'Office Stationery',
-        positive_keywords: ['stationery', 'computer'],
-        negative_keywords: [],
-        is_active: 1
-      }];
+      const tracks = [
+        {
+          id: 'track-stationery',
+          name: 'Office Stationery',
+          positive_keywords: ['stationery', 'computer'],
+          negative_keywords: [],
+          is_active: 1
+        }
+      ];
 
       configureCrawlerPorts({
         downloadAndCacheDossier: vi.fn().mockImplementation(async (tenderId, url, _label) => {
@@ -1473,10 +1562,12 @@ describe('Crawler Engine & Scraper Pipeline', () => {
     it('auto-expires unreviewed tender when fetchDocumentsForTender extracts an expired deadline', async () => {
       // Insert a fresh opportunity without closing date
       const testId = 'tender-test-fetch-expired-1';
-      db.prepare(`
+      db.prepare(
+        `
         INSERT INTO tenders (id, canonical_id, title, organization, portal_id, portal_name, direct_url, pipeline_status, closing_date)
         VALUES (?, ?, 'Tender Under Fetch Review', 'Org', 'fde', 'Federal Directorate of Education', 'https://fde.gov.pk/download/rfp-science.pdf', 'New Opportunity', NULL)
-      `).run(testId, testId);
+      `
+      ).run(testId, testId);
 
       configureCrawlerPorts({ fetchFileBuffer: vi.fn().mockResolvedValue(Buffer.from('dummy-pdf-content')) });
 
@@ -1503,20 +1594,24 @@ describe('Crawler Engine & Scraper Pipeline', () => {
 
     it('auto-expires unreviewed tender when analyzeTenderById extracts an expired deadline', async () => {
       const testId = 'tender-test-analyze-expired-1';
-      db.prepare(`
+      db.prepare(
+        `
         INSERT INTO tenders (id, canonical_id, title, organization, portal_id, portal_name, direct_url, pipeline_status, closing_date, cached_dossiers)
         VALUES (?, ?, 'Tender For AI Analysis', 'Org', 'fde', 'Federal Directorate of Education', 'https://fde.gov.pk/test2', 'New Opportunity', NULL, ?)
-      `).run(
+      `
+      ).run(
         testId,
         testId,
-        JSON.stringify([{
-          label: 'Notice',
-          localPath: `/api/dossiers/${testId}/notice.pdf`,
-          originalUrl: 'https://fde.gov.pk/notice.pdf',
-          mimeType: 'application/pdf',
-          sha256: 'notice999',
-          sizeBytes: 1024
-        }])
+        JSON.stringify([
+          {
+            label: 'Notice',
+            localPath: `/api/dossiers/${testId}/notice.pdf`,
+            originalUrl: 'https://fde.gov.pk/notice.pdf',
+            mimeType: 'application/pdf',
+            sha256: 'notice999',
+            sizeBytes: 1024
+          }
+        ])
       );
 
       const tenderDir = path.resolve(DOSSIERS_DIR, testId);
@@ -1547,23 +1642,26 @@ describe('Crawler Engine & Scraper Pipeline', () => {
   describe('Pipeline audit regressions (findings 1-5)', () => {
     const DAY = 86400000;
     const psebPortal = () => PORTAL_DEFINITIONS.find(p => p.id === 'pseb')!;
-    const itTracks = [{
-      id: 'track-it',
-      name: 'IT & Software',
-      positive_keywords: ['cloud', 'servers'],
-      negative_keywords: [],
-      is_active: 1
-    }];
-    const ocrResult = (closingDateISO: string | null) => ({
-      referenceNo: 'AUDIT-REF-1',
-      closingDateISO,
-      closingDateFormatted: 'Not Available',
-      summaryScope: 'Audit regression scope',
-      estimatedValue: null,
-      isCorrigendum: false,
-      organization: null,
-      title: null
-    } as any);
+    const itTracks = [
+      {
+        id: 'track-it',
+        name: 'IT & Software',
+        positive_keywords: ['cloud', 'servers'],
+        negative_keywords: [],
+        is_active: 1
+      }
+    ];
+    const ocrResult = (closingDateISO: string | null) =>
+      ({
+        referenceNo: 'AUDIT-REF-1',
+        closingDateISO,
+        closingDateFormatted: 'Not Available',
+        summaryScope: 'Audit regression scope',
+        estimatedValue: null,
+        isCorrigendum: false,
+        organization: null,
+        title: null
+      }) as any;
     const mockDownloadWritingPdf = () => {
       configureCrawlerPorts({
         downloadAndCacheDossier: vi.fn().mockImplementation(async (tenderId: string, url: string) => {
@@ -1581,12 +1679,24 @@ describe('Crawler Engine & Scraper Pipeline', () => {
         })
       });
     };
-    const insertTender = (id: string, extra: { closing_date?: string | null; status?: string; bookmarked?: number; directUrl?: string; dossiers?: any[] } = {}) => {
-      db.prepare(`
+    const insertTender = (
+      id: string,
+      extra: {
+        closing_date?: string | null;
+        status?: string;
+        bookmarked?: number;
+        directUrl?: string;
+        dossiers?: any[];
+      } = {}
+    ) => {
+      db.prepare(
+        `
         INSERT INTO tenders (id, canonical_id, title, organization, portal_id, portal_name, direct_url, pipeline_status, closing_date, is_bookmarked, cached_dossiers)
         VALUES (?, ?, 'Cloud Servers Supply', 'Org', 'fde', 'Federal Directorate of Education', ?, ?, ?, ?, ?)
-      `).run(
-        id, id,
+      `
+      ).run(
+        id,
+        id,
         extra.directUrl ?? 'https://fde.gov.pk/download/cloud-servers.pdf',
         extra.status ?? 'New Opportunity',
         extra.closing_date ?? null,
@@ -1600,11 +1710,15 @@ describe('Crawler Engine & Scraper Pipeline', () => {
       mockDownloadWritingPdf();
       vi.spyOn(ocrSvc, 'extractTenderFromImage').mockResolvedValueOnce(ocrResult('next Friday'));
 
-      const res = await processAndSaveTender({
-        title: 'Supply of Cloud Servers',
-        organization: 'PSEB',
-        directUrl: 'https://techdestination.com/wp-content/uploads/2026/11/cloud-servers.pdf'
-      }, psebPortal(), itTracks);
+      const res = await processAndSaveTender(
+        {
+          title: 'Supply of Cloud Servers',
+          organization: 'PSEB',
+          directUrl: 'https://techdestination.com/wp-content/uploads/2026/11/cloud-servers.pdf'
+        },
+        psebPortal(),
+        itTracks
+      );
 
       expect(res.isNew).toBe(true);
       const saved = getAllTenders()[0];
@@ -1613,12 +1727,16 @@ describe('Crawler Engine & Scraper Pipeline', () => {
     });
 
     it('drops an unparseable scraped closing date instead of storing it', async () => {
-      const res = await processAndSaveTender({
-        title: 'Supply of Cloud Servers for Data Centre',
-        organization: 'PSEB',
-        directUrl: 'https://techdestination.com/tenders/cloud-servers',
-        closingDate: 'To be announced'
-      }, psebPortal(), itTracks);
+      const res = await processAndSaveTender(
+        {
+          title: 'Supply of Cloud Servers for Data Centre',
+          organization: 'PSEB',
+          directUrl: 'https://techdestination.com/tenders/cloud-servers',
+          closingDate: 'To be announced'
+        },
+        psebPortal(),
+        itTracks
+      );
 
       expect(res.isNew).toBe(true);
       const row = db.prepare('SELECT closing_date FROM tenders').get() as any;
@@ -1631,11 +1749,15 @@ describe('Crawler Engine & Scraper Pipeline', () => {
         ocrResult(new Date(Date.now() - 3 * DAY).toISOString())
       );
 
-      const res = await processAndSaveTender({
-        title: 'Cloud Servers Annual Maintenance',
-        organization: 'PSEB',
-        directUrl: 'https://techdestination.com/wp-content/uploads/2026/11/cloud-amc.pdf'
-      }, psebPortal(), itTracks);
+      const res = await processAndSaveTender(
+        {
+          title: 'Cloud Servers Annual Maintenance',
+          organization: 'PSEB',
+          directUrl: 'https://techdestination.com/wp-content/uploads/2026/11/cloud-amc.pdf'
+        },
+        psebPortal(),
+        itTracks
+      );
 
       expect(res.isNew).toBe(false);
       expect(getAllTenders().length).toBe(0);
@@ -1646,10 +1768,12 @@ describe('Crawler Engine & Scraper Pipeline', () => {
     it('keeps undated and still-recent suppression records through retention cleanup', async () => {
       const { cleanExpiredDeletedTenderRecords } = await import('../../src/server/db/index.js');
       const iso = (offsetDays: number) => new Date(Date.now() + offsetDays * DAY).toISOString();
-      const ins = db.prepare(`INSERT INTO deleted_tenders (id, canonical_id, closing_date, deleted_at) VALUES (?, ?, ?, datetime('now', ?))`);
-      ins.run('undated-old', 'undated-old', null, '-30 days');          // previously purged after 7 days
+      const ins = db.prepare(
+        `INSERT INTO deleted_tenders (id, canonical_id, closing_date, deleted_at) VALUES (?, ?, ?, datetime('now', ?))`
+      );
+      ins.run('undated-old', 'undated-old', null, '-30 days'); // previously purged after 7 days
       ins.run('recently-deleted', 'recently-deleted', iso(-20), '-10 days'); // inside 90-day window
-      ins.run('long-gone', 'long-gone', iso(-200), '-100 days');         // both windows passed
+      ins.run('long-gone', 'long-gone', iso(-200), '-100 days'); // both windows passed
 
       const removed = cleanExpiredDeletedTenderRecords();
       expect(removed).toBe(1);
@@ -1658,7 +1782,8 @@ describe('Crawler Engine & Scraper Pipeline', () => {
     });
 
     it('does not resurrect a user-deleted undated tender after the retention cycle runs', async () => {
-      const { deleteTenders: repoDelete, cleanExpiredDeletedTenderRecords } = await import('../../src/server/db/index.js');
+      const { deleteTenders: repoDelete, cleanExpiredDeletedTenderRecords } =
+        await import('../../src/server/db/index.js');
       const item: RawScrapedItem = {
         title: 'Cloud Servers Procurement Notice',
         organization: 'PSEB',
@@ -1674,7 +1799,9 @@ describe('Crawler Engine & Scraper Pipeline', () => {
       expect(again.isNew).toBe(false);
       expect(getAllTenders().length).toBe(0);
       // The re-sighting refreshed the suppression record
-      const rec = db.prepare(`SELECT julianday('now') - julianday(deleted_at) AS age FROM deleted_tenders WHERE id = ?`).get(id) as any;
+      const rec = db
+        .prepare(`SELECT julianday('now') - julianday(deleted_at) AS age FROM deleted_tenders WHERE id = ?`)
+        .get(id) as any;
       expect(rec.age).toBeLessThan(1);
     });
 
@@ -1703,16 +1830,20 @@ describe('Crawler Engine & Scraper Pipeline', () => {
     it('keeps the listing deadline when a direct document OCR shows an older, past deadline', async () => {
       mockDownloadWritingPdf();
       const listingDeadline = new Date(Date.now() + 15 * DAY).toISOString();
-      const ocrSpy = vi.spyOn(ocrSvc, 'extractTenderFromImage').mockResolvedValueOnce(
-        ocrResult(new Date(Date.now() - 10 * DAY).toISOString())
-      );
+      const ocrSpy = vi
+        .spyOn(ocrSvc, 'extractTenderFromImage')
+        .mockResolvedValueOnce(ocrResult(new Date(Date.now() - 10 * DAY).toISOString()));
 
-      const res = await processAndSaveTender({
-        title: 'Cloud Servers Extended Notice',
-        organization: 'PSEB',
-        directUrl: 'https://techdestination.com/wp-content/uploads/2026/11/cloud-extended.pdf',
-        closingDate: listingDeadline
-      }, psebPortal(), itTracks);
+      const res = await processAndSaveTender(
+        {
+          title: 'Cloud Servers Extended Notice',
+          organization: 'PSEB',
+          directUrl: 'https://techdestination.com/wp-content/uploads/2026/11/cloud-extended.pdf',
+          closingDate: listingDeadline
+        },
+        psebPortal(),
+        itTracks
+      );
 
       expect(res.isNew).toBe(true);
       const inserted = getAllTenders()[0];
@@ -1730,17 +1861,21 @@ describe('Crawler Engine & Scraper Pipeline', () => {
     it('background attachment OCR with a past date does not delete a tender with a later known deadline', async () => {
       mockDownloadWritingPdf();
       const listingDeadline = new Date(Date.now() + 15 * DAY).toISOString();
-      const ocrSpy = vi.spyOn(ocrSvc, 'extractTenderFromImage').mockResolvedValueOnce(
-        ocrResult(new Date(Date.now() - 10 * DAY).toISOString())
-      );
+      const ocrSpy = vi
+        .spyOn(ocrSvc, 'extractTenderFromImage')
+        .mockResolvedValueOnce(ocrResult(new Date(Date.now() - 10 * DAY).toISOString()));
 
-      await processAndSaveTender({
-        title: 'Cloud Servers With Annexure',
-        organization: 'PSEB',
-        directUrl: 'https://techdestination.com/tenders/cloud-annexure',
-        closingDate: listingDeadline,
-        attachmentUrls: ['https://techdestination.com/wp-content/uploads/2026/11/annexure.pdf']
-      }, psebPortal(), itTracks);
+      await processAndSaveTender(
+        {
+          title: 'Cloud Servers With Annexure',
+          organization: 'PSEB',
+          directUrl: 'https://techdestination.com/tenders/cloud-annexure',
+          closingDate: listingDeadline,
+          attachmentUrls: ['https://techdestination.com/wp-content/uploads/2026/11/annexure.pdf']
+        },
+        psebPortal(),
+        itTracks
+      );
 
       // Dated tender: the attachment is queued, not read before insert
       expect(ocrSpy).not.toHaveBeenCalled();
@@ -1781,13 +1916,17 @@ describe('Crawler Engine & Scraper Pipeline', () => {
       const bidDocUrl = 'https://eproc.punjab.gov.pk/BiddingDocuments/50485054/4949/258280-bid.pdf';
       const noticeDocUrl = 'https://eproc.punjab.gov.pk/Tenders/50485054/4949/258280-notice.pdf';
 
-      await processAndSaveTender({
-        title: 'Rehabilitation of PEIMA School Buildings',
-        organization: 'School Education Department',
-        directUrl: 'https://eproc.punjab.gov.pk/ActiveTendersDetail.aspx?id=258280',
-        closingDate: future,
-        attachmentUrls: [bidDocUrl, noticeDocUrl]
-      }, punjabPortal, [{ id: 't-edu', name: 'Education', positive_keywords: ['school'], negative_keywords: [], is_active: 1 }]);
+      await processAndSaveTender(
+        {
+          title: 'Rehabilitation of PEIMA School Buildings',
+          organization: 'School Education Department',
+          directUrl: 'https://eproc.punjab.gov.pk/ActiveTendersDetail.aspx?id=258280',
+          closingDate: future,
+          attachmentUrls: [bidDocUrl, noticeDocUrl]
+        },
+        punjabPortal,
+        [{ id: 't-edu', name: 'Education', positive_keywords: ['school'], negative_keywords: [], is_active: 1 }]
+      );
 
       const saved = getAllTenders()[0];
       expect(saved.doc_fetch_status).toBe('pending');
@@ -1796,9 +1935,7 @@ describe('Crawler Engine & Scraper Pipeline', () => {
       // Suppose an extra pending job was also queued
       enqueueDocumentJobs(saved.id, [{ url: bidDocUrl }]);
 
-      const fetchBufSpy = vi.fn().mockImplementation(async (url: string) =>
-        Buffer.from(`%PDF-1.4 content for ${url}`)
-      );
+      const fetchBufSpy = vi.fn().mockImplementation(async (url: string) => Buffer.from(`%PDF-1.4 content for ${url}`));
       const fetchHtmlSpy = vi.fn().mockResolvedValue('<html><body></body></html>');
       const restoreFetchPorts = configureCrawlerPorts({
         fetchFileBuffer: fetchBufSpy,
@@ -1830,7 +1967,16 @@ describe('Crawler Engine & Scraper Pipeline', () => {
       insertTender(id, {
         bookmarked: 1,
         directUrl: 'https://fde.gov.pk/tenders/42',
-        dossiers: [{ label: 'Notice', localPath: `/api/dossiers/${id}/notice.pdf`, originalUrl: 'https://fde.gov.pk/notice.pdf', mimeType: 'application/pdf', sha256: 'bm1', sizeBytes: 8 }]
+        dossiers: [
+          {
+            label: 'Notice',
+            localPath: `/api/dossiers/${id}/notice.pdf`,
+            originalUrl: 'https://fde.gov.pk/notice.pdf',
+            mimeType: 'application/pdf',
+            sha256: 'bm1',
+            sizeBytes: 8
+          }
+        ]
       });
       fs.mkdirSync(path.resolve(DOSSIERS_DIR, id), { recursive: true });
       fs.writeFileSync(path.resolve(DOSSIERS_DIR, id, 'notice.pdf'), 'pdf');
@@ -1845,23 +1991,31 @@ describe('Crawler Engine & Scraper Pipeline', () => {
 
     // Finding 5
     it('B6b keeps an old-published tender that has a valid future deadline', async () => {
-      const res = await processAndSaveTender({
-        title: 'Cloud Servers Re-advertised',
-        organization: 'PSEB',
-        directUrl: 'https://techdestination.com/tenders/cloud-readvertised',
-        publishDate: new Date(Date.now() - 120 * DAY).toISOString(),
-        closingDate: new Date(Date.now() + 10 * DAY).toISOString()
-      }, psebPortal(), itTracks);
+      const res = await processAndSaveTender(
+        {
+          title: 'Cloud Servers Re-advertised',
+          organization: 'PSEB',
+          directUrl: 'https://techdestination.com/tenders/cloud-readvertised',
+          publishDate: new Date(Date.now() - 120 * DAY).toISOString(),
+          closingDate: new Date(Date.now() + 10 * DAY).toISOString()
+        },
+        psebPortal(),
+        itTracks
+      );
       expect(res.isNew).toBe(true);
     });
 
     it('B6b rejects and suppresses an undated tender published over 90 days ago', async () => {
-      const res = await processAndSaveTender({
-        title: 'Cloud Servers Stale Notice',
-        organization: 'PSEB',
-        directUrl: 'https://techdestination.com/tenders/cloud-stale',
-        publishDate: new Date(Date.now() - 120 * DAY).toISOString()
-      }, psebPortal(), itTracks);
+      const res = await processAndSaveTender(
+        {
+          title: 'Cloud Servers Stale Notice',
+          organization: 'PSEB',
+          directUrl: 'https://techdestination.com/tenders/cloud-stale',
+          publishDate: new Date(Date.now() - 120 * DAY).toISOString()
+        },
+        psebPortal(),
+        itTracks
+      );
       expect(res.isNew).toBe(false);
       expect(getAllTenders().length).toBe(0);
       expect((db.prepare('SELECT COUNT(*) c FROM deleted_tenders').get() as any).c).toBe(1);
@@ -2075,7 +2229,9 @@ describe('Crawler Engine & Scraper Pipeline', () => {
         </body></html>
       `;
 
-      const page1Html = makeRadGridPage(1, `
+      const page1Html = makeRadGridPage(
+        1,
+        `
         <tr class="rgRow">
           <td>Corrigendum</td>
           <td>CIVIL, MEP AND HVAC WORKS FOR MODULAR OT (PRO-231-2026) (<a href="ActiveTendersDetail.aspx?id=258296">View Tender Detail</a>)</td>
@@ -2098,9 +2254,12 @@ describe('Crawler Engine & Scraper Pipeline', () => {
           <td><a href="Tenders/5048/12112026_gcuf.pdf"><img src="images/icon_view.gif"></a></td>
           <td><a href="BiddingDocuments/5048/12112026_gcuf_bd.pdf"><img src="images/icon_view.gif"></a></td>
         </tr>
-      `);
+      `
+      );
 
-      const page2Html = makeRadGridPage(2, `
+      const page2Html = makeRadGridPage(
+        2,
+        `
         <tr class="rgRow">
           <td>Tender Notice</td>
           <td>Rehabilitation of School Buildings Under PEIMA</td>
@@ -2112,7 +2271,8 @@ describe('Crawler Engine & Scraper Pipeline', () => {
           <td><a href="Tenders/5048/11112026_peima.pdf"><img src="images/icon_view.gif"></a></td>
           <td><a href="BiddingDocuments/5048/11112026_peima_bd.pdf"><img src="images/icon_view.gif"></a></td>
         </tr>
-      `);
+      `
+      );
 
       // Direct parser check on Page 1
       const parsed1 = parsePortalHtml(page1Html, punjabDef);
@@ -2136,11 +2296,15 @@ describe('Crawler Engine & Scraper Pipeline', () => {
 
       // Postback payload extraction check
       const postBody = buildAspNetPostBackBody(page1Html, 2);
-      expect(postBody).toContain('__EVENTTARGET=ctl00%24ContentPlaceHolderSRIS%24rdgrdManageTender%24ctl00%24ctl03%24ctl01%24ctl07');
+      expect(postBody).toContain(
+        '__EVENTTARGET=ctl00%24ContentPlaceHolderSRIS%24rdgrdManageTender%24ctl00%24ctl03%24ctl01%24ctl07'
+      );
       expect(postBody).toContain('__VIEWSTATE=VS_PAGE_1');
 
       // Full scrapePortal postback pagination check
-      const postFormMock = vi.fn().mockResolvedValue({ html: page2Html, finalUrl: punjabDef.tendersUrl, cookies: 'ASP.NET_SessionId=abc' });
+      const postFormMock = vi
+        .fn()
+        .mockResolvedValue({ html: page2Html, finalUrl: punjabDef.tendersUrl, cookies: 'ASP.NET_SessionId=abc' });
       configureCrawlerPorts({
         fetchHtml: vi.fn().mockResolvedValue(page1Html),
         postForm: postFormMock
@@ -2296,16 +2460,21 @@ describe('Crawler Engine & Scraper Pipeline', () => {
 
       const makePage = (nums: number[]) =>
         `<table><tr><th>Title</th><th>Closing</th></tr>${nums
-          .map(n => `<tr><td><a href="https://eproc.punjab.gov.pk/t/${n}">School Solar Item ${n}</a></td><td>20-12-2026</td></tr>`)
+          .map(
+            n =>
+              `<tr><td><a href="https://eproc.punjab.gov.pk/t/${n}">School Solar Item ${n}</a></td><td>20-12-2026</td></tr>`
+          )
           .join('')}</table>`;
 
       // Pre-seed items 3 and 4 as already known with matching closing date
-      db.prepare(`
+      db.prepare(
+        `
         INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url, closing_date, has_corrigendum)
         VALUES
           ('t-k-3', 't-k-3', 'punjab_eproc', 'Punjab', 'School Solar Item 3', 'Org', 'https://eproc.punjab.gov.pk/t/3', '2026-12-20T00:00:00+05:00', 0),
           ('t-k-4', 't-k-4', 'punjab_eproc', 'Punjab', 'School Solar Item 4', 'Org', 'https://eproc.punjab.gov.pk/t/4', '2026-12-20T00:00:00+05:00', 0)
-      `).run();
+      `
+      ).run();
 
       const fetched: string[] = [];
       configureCrawlerPorts({
@@ -2352,7 +2521,9 @@ describe('Crawler Engine & Scraper Pipeline', () => {
 
     it('Plan D: multi-portal concurrent scan isolates failing portal and writes last_error_code', async () => {
       // Keep only 2 HTTP portals enabled for a fast deterministic concurrent scan
-      db.prepare(`UPDATE portal_health SET access_mode = 'offline_broken' WHERE portal_id NOT IN ('punjab_eproc', 'epms_ppra')`).run();
+      db.prepare(
+        `UPDATE portal_health SET access_mode = 'offline_broken' WHERE portal_id NOT IN ('punjab_eproc', 'epms_ppra')`
+      ).run();
 
       configureCrawlerPorts({
         fetchHtml: vi.fn().mockImplementation(async (url: string) => {
@@ -2384,7 +2555,9 @@ describe('Crawler Engine & Scraper Pipeline', () => {
     });
 
     it('Network Gate: pauses scans cleanly on offline, defers full deep scan on degraded while allowing quick/single-portal scans, and omits last_full_scan_at if all portals time out', async () => {
-      db.prepare(`UPDATE portal_health SET access_mode = 'offline_broken' WHERE portal_id NOT IN ('punjab_eproc', 'epms_ppra')`).run();
+      db.prepare(
+        `UPDATE portal_health SET access_mode = 'offline_broken' WHERE portal_id NOT IN ('punjab_eproc', 'epms_ppra')`
+      ).run();
       db.prepare(`DELETE FROM app_settings WHERE key IN ('last_full_scan_at', 'last_deep_scan_at')`).run();
 
       // 1. Offline: aborts immediately without scanning portals or touching portal_health
@@ -2437,18 +2610,22 @@ describe('Crawler Engine & Scraper Pipeline', () => {
     });
 
     it('Workstream E: runs Phase 1 statutory portals completely before Phase 2 agencies and prevents cross-portal duplicates on undated agency listings', async () => {
-      db.prepare(`UPDATE portal_health SET access_mode = 'public', status = 'online' WHERE portal_id IN ('punjab_eproc', 'psdf')`).run();
-      db.prepare(`UPDATE portal_health SET access_mode = 'offline_broken' WHERE portal_id NOT IN ('punjab_eproc', 'psdf')`).run();
+      db.prepare(
+        `UPDATE portal_health SET access_mode = 'public', status = 'online' WHERE portal_id IN ('punjab_eproc', 'psdf')`
+      ).run();
+      db.prepare(
+        `UPDATE portal_health SET access_mode = 'offline_broken' WHERE portal_id NOT IN ('punjab_eproc', 'psdf')`
+      ).run();
 
       const events: string[] = [];
       configureCrawlerPorts({
         downloadAndCacheDossier: vi.fn().mockResolvedValue(null),
         fetchHtml: vi.fn().mockImplementation(async (url: string) => {
-        if (url.includes('eproc.punjab.gov.pk')) {
-          events.push('start:punjab_eproc');
-          await new Promise(resolve => setTimeout(resolve, 25));
-          events.push('end:punjab_eproc');
-          return `
+          if (url.includes('eproc.punjab.gov.pk')) {
+            events.push('start:punjab_eproc');
+            await new Promise(resolve => setTimeout(resolve, 25));
+            events.push('end:punjab_eproc');
+            return `
             <form id="aspnetForm" action="./ActiveTenders.aspx">
               <table class="rgMasterTable">
                 <tbody>
@@ -2466,16 +2643,16 @@ describe('Crawler Engine & Scraper Pipeline', () => {
               </table>
             </form>
           `;
-        }
-        if (url.includes('psdf.org.pk/procurement')) {
-          events.push('start:psdf');
-          return `
+          }
+          if (url.includes('psdf.org.pk/procurement')) {
+            events.push('start:psdf');
+            return `
             <div class="inner-advertisement-listing-box">
               <h3>Solarization of Vocational Training Centers in Punjab</h3>
               <a href="https://psdf.org.pk/wp-content/uploads/2026/11/psdf-solar.pdf">Download Notice</a>
             </div>
           `;
-        }
+          }
           return '<html><body></body></html>';
         })
       });

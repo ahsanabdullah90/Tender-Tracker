@@ -13,7 +13,11 @@ import {
   saveManualDossier
 } from '../../src/server/services/dossierManager.js';
 import { fetchHtmlWithMetadata } from '../../src/server/scrapers/crawlerEngine.js';
-import { postFormWithMetadata, resetLegacyTlsHostsForTests, isLegacyTlsHost } from '../../src/server/scrapers/htmlFetcher.js';
+import {
+  postFormWithMetadata,
+  resetLegacyTlsHostsForTests,
+  isLegacyTlsHost
+} from '../../src/server/scrapers/htmlFetcher.js';
 import { sslTolerantAgent, legacySslTolerantAgent } from '../../src/server/scrapers/baseScraper.js';
 import { db, initDatabase, DOSSIERS_DIR, setAppSetting } from '../../src/server/db/index.js';
 import { maxFileBytes } from '../../src/server/services/ingestBudget.js';
@@ -27,7 +31,7 @@ describe('dossierManager', () => {
   beforeEach(async () => {
     resetLegacyTlsHostsForTests();
     // Start local in-memory HTTP server for file download testing
-    await new Promise<void>((resolve) => {
+    await new Promise<void>(resolve => {
       server = http.createServer((req, res) => {
         if (req.url === '/download/rfp.pdf' || req.url?.startsWith('/BiddingDocuments/')) {
           res.writeHead(200, { 'Content-Type': 'application/pdf' });
@@ -75,7 +79,7 @@ describe('dossierManager', () => {
 
   afterEach(async () => {
     resetLegacyTlsHostsForTests();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await new Promise<void>(resolve => server.close(() => resolve()));
   });
 
   it('downloads remote file, saves to DOSSIERS_DIR, and computes sha256', async () => {
@@ -161,14 +165,20 @@ describe('dossierManager', () => {
     const formats = ['jpg', 'png', 'doc', 'docx', 'xls', 'xlsx', 'bin'];
 
     for (const fmt of formats) {
-      const dossier = await downloadAndCacheDossier(tenderId, `${serverBaseUrl}/download/file.${fmt}`, `document.${fmt}`);
+      const dossier = await downloadAndCacheDossier(
+        tenderId,
+        `${serverBaseUrl}/download/file.${fmt}`,
+        `document.${fmt}`
+      );
       expect(dossier).not.toBeNull();
       if (fmt === 'jpg') expect(dossier?.mimeType).toBe('image/jpeg');
       if (fmt === 'png') expect(dossier?.mimeType).toBe('image/png');
       if (fmt === 'doc') expect(dossier?.mimeType).toBe('application/msword');
-      if (fmt === 'docx') expect(dossier?.mimeType).toBe('application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+      if (fmt === 'docx')
+        expect(dossier?.mimeType).toBe('application/vnd.openxmlformats-officedocument.wordprocessingml.document');
       if (fmt === 'xls') expect(dossier?.mimeType).toBe('application/vnd.ms-excel');
-      if (fmt === 'xlsx') expect(dossier?.mimeType).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      if (fmt === 'xlsx')
+        expect(dossier?.mimeType).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       if (fmt === 'bin') expect(dossier?.mimeType).toBe('application/octet-stream');
     }
   });
@@ -214,12 +224,14 @@ describe('dossierManager', () => {
 
   describe('deriveDossierLabel', () => {
     it('decodes Laravel/Filament base64 meta filenames into clean titles', () => {
-      const url = 'https://gbppra.gov.pk/storage/proc_files/9Kl6Xm1MJWugaECLMKzqJ2HuzevxzQ-metaQWR2ZXJ0aXNlbWVudCBGYWJyaWNhdGlvbiBvZiBBbWJ1bGFuY2UgRC5wZGY=-.pdf';
+      const url =
+        'https://gbppra.gov.pk/storage/proc_files/9Kl6Xm1MJWugaECLMKzqJ2HuzevxzQ-metaQWR2ZXJ0aXNlbWVudCBGYWJyaWNhdGlvbiBvZiBBbWJ1bGFuY2UgRC5wZGY=-.pdf';
       expect(deriveDossierLabel(url)).toBe('Advertisement Fabrication of Ambulance D');
     });
 
     it('humanizes standard descriptive file slugs', () => {
-      const url = 'https://techdestination.com/wp-content/uploads/2026/10/RFP-for-Purchase-of-Stationery-Computer-Stationery-Items.pdf';
+      const url =
+        'https://techdestination.com/wp-content/uploads/2026/10/RFP-for-Purchase-of-Stationery-Computer-Stationery-Items.pdf';
       expect(deriveDossierLabel(url)).toBe('RFP for Purchase of Stationery Computer Stationery Items');
     });
 
@@ -389,7 +401,11 @@ describe('dossierManager', () => {
         expect(getAgents).toEqual([sslTolerantAgent, legacySslTolerantAgent]);
         expect(isLegacyTlsHost('punjab-cache.example.gov.pk')).toBe(true);
 
-        const postRes = await postFormWithMetadata(targetUrl, '__EVENTTARGET=next&__VIEWSTATE=abc', 'ASP.NET_SessionId=xyz');
+        const postRes = await postFormWithMetadata(
+          targetUrl,
+          '__EVENTTARGET=next&__VIEWSTATE=abc',
+          'ASP.NET_SessionId=xyz'
+        );
         expect(postRes.html).toContain('POST Page 2 OK');
         expect(postAgents).toEqual([legacySslTolerantAgent]);
         expect(postHeaders[0]['Origin']).toBe('https://punjab-cache.example.gov.pk');
@@ -551,10 +567,12 @@ describe('dossierManager', () => {
       db.prepare('DELETE FROM tenders WHERE id = ?').run(tenderId);
       const tDir = path.resolve(DOSSIERS_DIR, tenderId);
       if (fs.existsSync(tDir)) fs.rmSync(tDir, { recursive: true, force: true });
-      db.prepare(`
+      db.prepare(
+        `
         INSERT INTO tenders (id, canonical_id, portal_id, portal_name, reference_no, title, organization, direct_url)
         VALUES (?, ?, 'punjab_eproc', 'Punjab PPRA', 'REF-MAN-1', 'PEIMA School Rehabilitation', 'SED', 'https://eproc.punjab.gov.pk/d/1')
-      `).run(tenderId, tenderId);
+      `
+      ).run(tenderId, tenderId);
 
       const downloaded = await downloadAndCacheDossier(
         tenderId,
@@ -564,7 +582,12 @@ describe('dossierManager', () => {
       expect(downloaded?.docType).toBe('bidding-document');
       expect(downloaded?.localPath).toContain('/PPPRA_REF-MAN-1_Bidding-Document-1.pdf');
 
-      const manual = saveManualDossier(tenderId, 'Corrigendum Notice.pdf', Buffer.from('%PDF-1.4 manual'), 'Corrigendum Notice');
+      const manual = saveManualDossier(
+        tenderId,
+        'Corrigendum Notice.pdf',
+        Buffer.from('%PDF-1.4 manual'),
+        'Corrigendum Notice'
+      );
       expect(manual.docType).toBe('corrigendum');
       expect(manual.localPath).toContain('/PPPRA_REF-MAN-1_Corrigendum-1.pdf');
     });

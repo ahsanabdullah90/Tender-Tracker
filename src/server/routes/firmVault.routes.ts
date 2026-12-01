@@ -96,14 +96,20 @@ const ragSearchSchema = v.object({
 const ALLOWED_LOGO_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
 const ALLOWED_LETTERHEAD_EXTS = new Set(['.docx', '.pdf', '.png', '.jpg', '.jpeg']);
 
-function saveCompanyAsset(companyId: string, kind: 'letterhead' | 'logo', base64Data: string, filename?: string): string {
+function saveCompanyAsset(
+  companyId: string,
+  kind: 'letterhead' | 'logo',
+  base64Data: string,
+  filename?: string
+): string {
   const buf = decodeBase64Payload(base64Data);
   if (buf.length === 0) {
     throw new Error(`Uploaded ${kind} file is empty`);
   }
   const detected = detectExtensionAndMime(buf, undefined, filename);
   const rawExt = path.extname(filename || '').toLowerCase();
-  const ext = rawExt || (detected.ext && detected.ext !== '.bin' ? detected.ext : kind === 'letterhead' ? '.docx' : '.png');
+  const ext =
+    rawExt || (detected.ext && detected.ext !== '.bin' ? detected.ext : kind === 'letterhead' ? '.docx' : '.png');
   const allowed = kind === 'logo' ? ALLOWED_LOGO_EXTS : ALLOWED_LETTERHEAD_EXTS;
   if (!allowed.has(ext)) {
     throw new Error(`Unsupported ${kind} file extension: ${ext}`);
@@ -144,7 +150,12 @@ export function createFirmVaultRouter(): Router {
     let logoPath: string | null = null;
     try {
       if (body.letterhead_base64) {
-        letterheadPath = saveCompanyAsset(provisionalId, 'letterhead', body.letterhead_base64, body.letterhead_filename);
+        letterheadPath = saveCompanyAsset(
+          provisionalId,
+          'letterhead',
+          body.letterhead_base64,
+          body.letterhead_filename
+        );
       }
       if (body.logo_base64) {
         logoPath = saveCompanyAsset(provisionalId, 'logo', body.logo_base64, body.logo_filename);
@@ -183,36 +194,43 @@ export function createFirmVaultRouter(): Router {
     res.json(listKnowledgeItems(q.companyId));
   });
 
-  router.post('/documents', validateBody(uploadVaultDocSchema), asyncHandler(async (req: Request, res: Response) => {
-    const body = getValidatedBody<InferSchema<typeof uploadVaultDocSchema>>(res, req);
-    if (!getCompanyById(body.company_id)) {
-      return sendError(res, 404, 'Company not found', 'NOT_FOUND');
-    }
-    const buffer = decodeBase64Payload(body.base64Data);
-    if (buffer.length === 0) {
-      return sendError(res, 400, 'Uploaded document payload is empty', 'VALIDATION_ERROR');
-    }
-    const item = await ingestKnowledgeDocument({
-      companyId: body.company_id,
-      title: body.title,
-      docKind: body.doc_kind,
-      filename: body.filename,
-      buffer,
-      mimeType: body.mimeType
-    });
-    res.status(201).json({ success: true, document: item });
-  }));
+  router.post(
+    '/documents',
+    validateBody(uploadVaultDocSchema),
+    asyncHandler(async (req: Request, res: Response) => {
+      const body = getValidatedBody<InferSchema<typeof uploadVaultDocSchema>>(res, req);
+      if (!getCompanyById(body.company_id)) {
+        return sendError(res, 404, 'Company not found', 'NOT_FOUND');
+      }
+      const buffer = decodeBase64Payload(body.base64Data);
+      if (buffer.length === 0) {
+        return sendError(res, 400, 'Uploaded document payload is empty', 'VALIDATION_ERROR');
+      }
+      const item = await ingestKnowledgeDocument({
+        companyId: body.company_id,
+        title: body.title,
+        docKind: body.doc_kind,
+        filename: body.filename,
+        buffer,
+        mimeType: body.mimeType
+      });
+      res.status(201).json({ success: true, document: item });
+    })
+  );
 
-  router.post('/documents/:id/extract-cards', asyncHandler(async (req: Request, res: Response) => {
-    if (!getKnowledgeItemById(req.params.id)) {
-      return sendError(res, 404, 'Vault document not found', 'NOT_FOUND');
-    }
-    const result = await extractCardsFromVaultDocument(req.params.id);
-    if (!result) {
-      return sendError(res, 404, 'Vault document not found', 'NOT_FOUND');
-    }
-    res.json({ success: true, ...result });
-  }));
+  router.post(
+    '/documents/:id/extract-cards',
+    asyncHandler(async (req: Request, res: Response) => {
+      if (!getKnowledgeItemById(req.params.id)) {
+        return sendError(res, 404, 'Vault document not found', 'NOT_FOUND');
+      }
+      const result = await extractCardsFromVaultDocument(req.params.id);
+      if (!result) {
+        return sendError(res, 404, 'Vault document not found', 'NOT_FOUND');
+      }
+      res.json({ success: true, ...result });
+    })
+  );
 
   router.delete('/documents/:id', (req: Request, res: Response) => {
     const ok = removeKnowledgeDocument(req.params.id);
@@ -287,14 +305,18 @@ export function createFirmVaultRouter(): Router {
   });
 
   // Hybrid SQLite RAG Semantic Search
-  router.post('/search', validateBody(ragSearchSchema), asyncHandler(async (req: Request, res: Response) => {
-    const body = getValidatedBody<InferSchema<typeof ragSearchSchema>>(res, req);
-    const hits = await retrieveTopChunks(body.query, {
-      companyIds: body.companyIds,
-      topK: body.topK ?? 5
-    });
-    res.json({ success: true, hits });
-  }));
+  router.post(
+    '/search',
+    validateBody(ragSearchSchema),
+    asyncHandler(async (req: Request, res: Response) => {
+      const body = getValidatedBody<InferSchema<typeof ragSearchSchema>>(res, req);
+      const hits = await retrieveTopChunks(body.query, {
+        companyIds: body.companyIds,
+        topK: body.topK ?? 5
+      });
+      res.json({ success: true, hits });
+    })
+  );
 
   return router;
 }

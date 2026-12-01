@@ -22,10 +22,12 @@ export function setAppSetting(key: string, value: string | null): void {
   if (value === null || !value.trim()) {
     db.prepare('DELETE FROM app_settings WHERE key = ?').run(key);
   } else {
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO app_settings (key, value) VALUES (?, ?)
       ON CONFLICT(key) DO UPDATE SET value = excluded.value
-    `).run(key, SECRET_SETTING_KEYS.has(key) ? sealSecret(value.trim()) : value.trim());
+    `
+    ).run(key, SECRET_SETTING_KEYS.has(key) ? sealSecret(value.trim()) : value.trim());
   }
 }
 
@@ -81,39 +83,65 @@ export function getKpiStats() {
   const totalTracked = (db.prepare(`SELECT COUNT(*) as c FROM tenders WHERE ${NOT_STAGING_SQL}`).get() as any).c;
 
   // Accurate Julian-day comparison handles both ISO 'T' and SQLite space formats cleanly
-  const closingSoon = (db.prepare(`
+  const closingSoon = (
+    db
+      .prepare(
+        `
     SELECT COUNT(*) as c FROM tenders
     WHERE ${NOT_STAGING_SQL}
     AND closing_date IS NOT NULL
     AND julianday(closing_date) > julianday('now')
     AND julianday(closing_date) <= julianday('now', '+3 days')
     AND pipeline_status NOT IN ('Won', 'Passed')
-  `).get() as any).c;
+  `
+      )
+      .get() as any
+  ).c;
 
   // In active pipeline
-  const inPipeline = (db.prepare(`
+  const inPipeline = (
+    db
+      .prepare(
+        `
     SELECT COUNT(*) as c FROM tenders 
     WHERE pipeline_status IN ('Under Review', 'Preparing Bid', 'Submitted')
-  `).get() as any).c;
+  `
+      )
+      .get() as any
+  ).c;
 
   // Unread opportunities currently waiting in Inbox ('New Opportunity' / 'Watching')
-  const unreadInbox = (db.prepare(`
+  const unreadInbox = (
+    db
+      .prepare(
+        `
     SELECT COUNT(*) as c FROM tenders
     WHERE ${NOT_STAGING_SQL}
     AND pipeline_status IN ('New Opportunity', 'Watching')
     AND COALESCE(viewed, 0) = 0
-  `).get() as any).c;
+  `
+      )
+      .get() as any
+  ).c;
 
   // Unacknowledged corrigenda
-  const unackCorrigenda = (db.prepare(`
+  const unackCorrigenda = (
+    db
+      .prepare(
+        `
     SELECT COUNT(*) as c FROM corrigendum_logs 
     WHERE is_acknowledged = 0
-  `).get() as any).c;
+  `
+      )
+      .get() as any
+  ).c;
 
   // Portals online
   const totalPortals = (db.prepare('SELECT COUNT(*) as c FROM portal_health').get() as any).c;
   const onlinePortals = (db.prepare("SELECT COUNT(*) as c FROM portal_health WHERE status = 'online'").get() as any).c;
-  const hitlRequiredCount = (db.prepare("SELECT COUNT(*) as c FROM portal_health WHERE status = 'hitl_required'").get() as any).c;
+  const hitlRequiredCount = (
+    db.prepare("SELECT COUNT(*) as c FROM portal_health WHERE status = 'hitl_required'").get() as any
+  ).c;
 
   return {
     totalTracked,
@@ -136,7 +164,9 @@ export function getAlertsDigest(withinHours: number = 48): DigestSummary {
   const safeHours = Math.max(1, Math.min(336, Math.floor(withinHours) || 48));
   const nowMs = Date.now();
 
-  const closingRows = db.prepare(`
+  const closingRows = db
+    .prepare(
+      `
     SELECT id, reference_no, title, organization, portal_id, portal_name,
            pipeline_status, closing_date, closing_date_formatted, direct_url, is_bookmarked
     FROM tenders
@@ -147,7 +177,9 @@ export function getAlertsDigest(withinHours: number = 48): DigestSummary {
       AND pipeline_status NOT IN ('Won', 'Passed')
     ORDER BY julianday(closing_date) ASC
     LIMIT 50
-  `).all(`+${safeHours} hours`) as any[];
+  `
+    )
+    .all(`+${safeHours} hours`) as any[];
 
   const closingSoon: DigestAlertItem[] = closingRows.map(r => {
     const closeMs = new Date(r.closing_date).getTime();
@@ -168,15 +200,29 @@ export function getAlertsDigest(withinHours: number = 48): DigestSummary {
     };
   });
 
-  const unackCorrigendaCount = (db.prepare(`
+  const unackCorrigendaCount =
+    (
+      db
+        .prepare(
+          `
     SELECT COUNT(*) as c FROM corrigendum_logs WHERE is_acknowledged = 0
-  `).get() as any).c || 0;
+  `
+        )
+        .get() as any
+    ).c || 0;
 
-  const newMatchesLast24hCount = (db.prepare(`
+  const newMatchesLast24hCount =
+    (
+      db
+        .prepare(
+          `
     SELECT COUNT(*) as c FROM tenders
     WHERE ${NOT_STAGING_SQL}
       AND julianday(created_at) >= julianday('now', '-24 hours')
-  `).get() as any).c || 0;
+  `
+        )
+        .get() as any
+    ).c || 0;
 
   return {
     generatedAt: new Date(nowMs).toISOString(),
@@ -251,9 +297,10 @@ export function getDigestSmtpRuntimeConfig(): DigestSmtpRuntimeConfig {
   const portRaw = getAppSetting('digest_smtp_port') ?? process.env.SMTP_PORT ?? '587';
   const port = clampSmtpPort(portRaw);
   const secureSetting = getAppSetting('digest_smtp_secure') ?? process.env.SMTP_SECURE;
-  const secure = secureSetting !== null && secureSetting !== undefined
-    ? secureSetting.trim().toLowerCase() === 'true'
-    : port === 465;
+  const secure =
+    secureSetting !== null && secureSetting !== undefined
+      ? secureSetting.trim().toLowerCase() === 'true'
+      : port === 465;
   const user = (getAppSetting('digest_smtp_user') ?? process.env.SMTP_USER ?? '').trim();
   const pass = (getAppSetting('digest_smtp_pass') ?? process.env.SMTP_PASS ?? '').trim();
   const from = (getAppSetting('digest_smtp_from') ?? process.env.SMTP_FROM ?? user).trim();
@@ -329,7 +376,12 @@ export function updateDigestSettings(input: UpdateDigestSettingsInput): DigestSe
   return getDigestSettings();
 }
 
-export async function backupDatabase(): Promise<{ success: boolean; path?: string; bundlePath?: string; skipped?: boolean }> {
+export async function backupDatabase(): Promise<{
+  success: boolean;
+  path?: string;
+  bundlePath?: string;
+  skipped?: boolean;
+}> {
   const timestamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 8);
   const backupPath = path.resolve(BACKUPS_DIR, `tender_tracker_${timestamp}.db`);
   const bundlePath = path.resolve(BACKUPS_DIR, `tender_tracker_${timestamp}_bundle.zip`);
@@ -420,8 +472,12 @@ export async function backupNow(): Promise<BackupInfo | null> {
 export function getStorageStats() {
   const passed = db.prepare(`SELECT id FROM tenders WHERE pipeline_status = 'Passed'`).all() as { id: string }[];
   const passedBytes = passed.reduce((sum, t) => sum + getPathSizeBytes(path.resolve(DOSSIERS_DIR, t.id)), 0);
-  const withDocs = db.prepare(`SELECT COUNT(*) AS n FROM tenders WHERE cached_dossiers IS NOT NULL AND cached_dossiers != '[]'`).get() as { n: number };
-  const awaitingScope = db.prepare(`SELECT COUNT(*) AS n FROM tenders WHERE ingestion_status = 'awaiting_scope'`).get() as { n: number };
+  const withDocs = db
+    .prepare(`SELECT COUNT(*) AS n FROM tenders WHERE cached_dossiers IS NOT NULL AND cached_dossiers != '[]'`)
+    .get() as { n: number };
+  const awaitingScope = db
+    .prepare(`SELECT COUNT(*) AS n FROM tenders WHERE ingestion_status = 'awaiting_scope'`)
+    .get() as { n: number };
   return {
     total_bytes: getPathSizeBytes(DOSSIERS_DIR),
     passed_bytes: passedBytes,
@@ -441,7 +497,9 @@ export function pruneDossiersForPassed(): { freed_bytes: number; tenders: number
     if (!dir || !fs.existsSync(dir)) continue;
     freed += getPathSizeBytes(dir);
     fs.rmSync(dir, { recursive: true, force: true });
-    db.prepare(`UPDATE tenders SET cached_dossiers = '[]', slimmed_at = COALESCE(slimmed_at, CURRENT_TIMESTAMP) WHERE id = ?`).run(id);
+    db.prepare(
+      `UPDATE tenders SET cached_dossiers = '[]', slimmed_at = COALESCE(slimmed_at, CURRENT_TIMESTAMP) WHERE id = ?`
+    ).run(id);
     count++;
   }
   return { freed_bytes: freed, tenders: count };
@@ -455,9 +513,13 @@ export function pruneDossiersForPassed(): { freed_bytes: number; tenders: number
 export function clearAllTenders(unreviewedOnly: boolean = false) {
   let ids: string[];
   if (unreviewedOnly) {
-    const rows = db.prepare(`
+    const rows = db
+      .prepare(
+        `
       SELECT id FROM tenders WHERE pipeline_status IN ('New Opportunity', 'Passed') AND is_bookmarked = 0
-    `).all() as { id: string }[];
+    `
+      )
+      .all() as { id: string }[];
     ids = rows.map(r => r.id);
   } else {
     const rows = db.prepare('SELECT id FROM tenders').all() as { id: string }[];
@@ -479,13 +541,16 @@ export function pruneOldDailyVisionCounters(keepDays: number = 7): number {
   try {
     const cutoffDay = getPktDateKey(Date.now() - Math.max(1, keepDays) * 86400000);
     // Vision counters: ingest_vision_calls_YYYY-MM-DD; AI text counters: ingest_ai_text_calls_YYYY-MM-DD.
-    return db.prepare(`
+    return db
+      .prepare(
+        `
       DELETE FROM app_settings
       WHERE (key LIKE 'ingest_vision_calls_20%' OR key LIKE 'ingest_ai_text_calls_20%')
         AND substr(key, -10) < ?
-    `).run(cutoffDay).changes;
+    `
+      )
+      .run(cutoffDay).changes;
   } catch {
     return 0;
   }
 }
-

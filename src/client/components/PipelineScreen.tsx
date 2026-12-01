@@ -27,7 +27,7 @@ const STAGES: { status: OpportunityStatus; label: string; bar: string }[] = [
   { status: 'Under Review', label: 'Reviewing', bar: 'bg-ink-muted' },
   { status: 'Preparing Bid', label: 'Preparing bid', bar: 'bg-accent' },
   { status: 'Submitted', label: 'Submitted', bar: 'bg-warn' },
-  { status: 'Won', label: 'Won', bar: 'bg-ok' },
+  { status: 'Won', label: 'Won', bar: 'bg-ok' }
 ];
 
 const DAY = 86_400_000;
@@ -49,17 +49,27 @@ function Card({ tender, docQueue, onOpen }: { tender: Tender; docQueue?: Documen
   const provenance = deadlineProvenance(tender);
   const docState = getTenderDocProcessingState(tender, docQueue);
   return (
-    <button onClick={onOpen} className="block w-full cursor-pointer rounded-lg border border-line bg-surface p-3 text-left hover:border-accent">
+    <button
+      onClick={onOpen}
+      className="block w-full cursor-pointer rounded-lg border border-line bg-surface p-3 text-left hover:border-accent"
+    >
       <div className="line-clamp-2 text-sm font-semibold leading-snug">{tender.title}</div>
       <div className="mt-1 truncate text-[13px] text-ink-muted">{tender.organization}</div>
       {open && share !== null && (
         <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-chip" aria-hidden="true">
-          <div className={`h-full rounded-full ${urgent ? 'bg-danger' : 'bg-accent'}`} style={{ width: `${Math.round(share * 100)}%` }} />
+          <div
+            className={`h-full rounded-full ${urgent ? 'bg-danger' : 'bg-accent'}`}
+            style={{ width: `${Math.round(share * 100)}%` }}
+          />
         </div>
       )}
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          {tender.pipeline_status === 'Won' ? <Chip tone="ok">Won</Chip> : <DeadlineChip closingDate={tender.closing_date} />}
+          {tender.pipeline_status === 'Won' ? (
+            <Chip tone="ok">Won</Chip>
+          ) : (
+            <DeadlineChip closingDate={tender.closing_date} />
+          )}
           {Boolean(tender.needs_review) && <Chip tone="danger">Review</Chip>}
           <DocStatusChip
             kind={docState.kind}
@@ -75,7 +85,10 @@ function Card({ tender, docQueue, onOpen }: { tender: Tender; docQueue?: Documen
         </div>
         <span className="flex items-center gap-1.5">
           {docState.savedCount > 0 && (
-            <span className="inline-flex items-center gap-0.5 font-mono text-xs text-ink-muted" title={`${docState.savedCount} saved document(s)`}>
+            <span
+              className="inline-flex items-center gap-0.5 font-mono text-xs text-ink-muted"
+              title={`${docState.savedCount} saved document(s)`}
+            >
               <Paperclip className="h-3.5 w-3.5" />
               {docState.savedCount}
             </span>
@@ -87,7 +100,15 @@ function Card({ tender, docQueue, onOpen }: { tender: Tender; docQueue?: Documen
   );
 }
 
-function Board({ tenders, docQueue, onOpen }: { tenders: Tender[]; docQueue?: DocumentQueueStatus; onOpen: (t: Tender) => void }) {
+function Board({
+  tenders,
+  docQueue,
+  onOpen
+}: {
+  tenders: Tender[];
+  docQueue?: DocumentQueueStatus;
+  onOpen: (t: Tender) => void;
+}) {
   return (
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
       {STAGES.map(stage => {
@@ -97,7 +118,10 @@ function Board({ tenders, docQueue, onOpen }: { tenders: Tender[]; docQueue?: Do
             if (Boolean(a.needs_review) !== Boolean(b.needs_review)) {
               return a.needs_review ? -1 : 1;
             }
-            return (a.closing_date ? new Date(a.closing_date).getTime() : Infinity) - (b.closing_date ? new Date(b.closing_date).getTime() : Infinity);
+            return (
+              (a.closing_date ? new Date(a.closing_date).getTime() : Infinity) -
+              (b.closing_date ? new Date(b.closing_date).getTime() : Infinity)
+            );
           });
         return (
           <div key={stage.status} className="flex flex-col gap-3 rounded-xl bg-surface-2 p-3">
@@ -107,7 +131,9 @@ function Board({ tenders, docQueue, onOpen }: { tenders: Tender[]; docQueue?: Do
               <span className="font-mono text-xs text-ink-muted">{list.length}</span>
             </div>
             {list.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-line px-3 py-8 text-center text-ink-muted">Nothing here</div>
+              <div className="rounded-lg border border-dashed border-line px-3 py-8 text-center text-ink-muted">
+                Nothing here
+              </div>
             ) : (
               list.map(t => <Card key={t.id} tender={t} docQueue={docQueue} onOpen={() => onOpen(t)} />)
             )}
@@ -118,8 +144,7 @@ function Board({ tenders, docQueue, onOpen }: { tenders: Tender[]; docQueue?: Do
   );
 }
 
-const formatAxisLabel = (ms: number) =>
-  new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+const formatAxisLabel = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 interface GanttRowProps {
   tender: Tender;
@@ -151,7 +176,9 @@ function GanttRow({ tender: t, onOpen, pct, inAxis }: GanttRowProps) {
           />
         ) : (
           t.pipeline_status !== 'Won' && (
-            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-ink-muted">Result date not set</span>
+            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-ink-muted">
+              Result date not set
+            </span>
           )
         )}
         {closeAt !== null && inAxis(closeAt) && (
@@ -180,11 +207,17 @@ function Gantt({ tenders, onOpen }: { tenders: Tender[]; onOpen: (t: Tender) => 
   const today = pct(Date.now());
 
   const active = tenders.filter(t => stageOf(t.pipeline_status));
-  const dated = active.filter(t => t.closing_date).sort((a, b) => new Date(a.closing_date!).getTime() - new Date(b.closing_date!).getTime());
+  const dated = active
+    .filter(t => t.closing_date)
+    .sort((a, b) => new Date(a.closing_date!).getTime() - new Date(b.closing_date!).getTime());
   const undated = active.filter(t => !t.closing_date);
 
   if (active.length === 0) {
-    return <Panel><EmptyState title="Nothing to chart yet" body="Tenders you track from the Inbox will show up here." /></Panel>;
+    return (
+      <Panel>
+        <EmptyState title="Nothing to chart yet" body="Tenders you track from the Inbox will show up here." />
+      </Panel>
+    );
   }
 
   return (
@@ -203,20 +236,32 @@ function Gantt({ tenders, onOpen }: { tenders: Tender[]; onOpen: (t: Tender) => 
         {/* Today line, drawn over the timeline column only. */}
         <div className="pointer-events-none absolute inset-y-0 left-[240px] right-0 z-10" aria-hidden="true">
           <div className="absolute inset-y-0 w-px bg-accent" style={{ left: `${today}%` }}>
-            <span className="absolute -top-0 left-1 rounded bg-accent px-1 text-[11px] font-semibold text-accent-ink">Today</span>
+            <span className="absolute -top-0 left-1 rounded bg-accent px-1 text-[11px] font-semibold text-accent-ink">
+              Today
+            </span>
           </div>
         </div>
-        {dated.map(t => <GanttRow key={t.id} tender={t} onOpen={onOpen} pct={pct} inAxis={inAxis} />)}
+        {dated.map(t => (
+          <GanttRow key={t.id} tender={t} onOpen={onOpen} pct={pct} inAxis={inAxis} />
+        ))}
         {undated.length > 0 && (
           <>
-            <div className="border-b border-line bg-surface-2 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-ink-muted">No deadline stated</div>
-            {undated.map(t => <GanttRow key={t.id} tender={t} onOpen={onOpen} pct={pct} inAxis={inAxis} />)}
+            <div className="border-b border-line bg-surface-2 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-ink-muted">
+              No deadline stated
+            </div>
+            {undated.map(t => (
+              <GanttRow key={t.id} tender={t} onOpen={onOpen} pct={pct} inAxis={inAxis} />
+            ))}
           </>
         )}
       </div>
       <div className="flex gap-5 border-t border-line px-4 py-2 text-xs text-ink-muted">
-        <span className="flex items-center gap-2"><span className="h-2.5 w-2.5 rotate-45 bg-danger" /> Closing date</span>
-        <span className="flex items-center gap-2"><span className="h-2.5 w-6 rounded-full bg-accent opacity-80" /> Start to expected result</span>
+        <span className="flex items-center gap-2">
+          <span className="h-2.5 w-2.5 rotate-45 bg-danger" /> Closing date
+        </span>
+        <span className="flex items-center gap-2">
+          <span className="h-2.5 w-6 rounded-full bg-accent opacity-80" /> Start to expected result
+        </span>
       </div>
     </Panel>
   );
@@ -345,7 +390,9 @@ export function PipelineScreen(props: PipelineScreenProps) {
           <div className="mt-1 font-mono text-lg font-bold">
             {analytics.winRatePercent !== null ? `${analytics.winRatePercent}%` : '—'}
           </div>
-          <div className="text-[11px] text-ink-muted">{analytics.wonCount}W / {analytics.passedCount}L</div>
+          <div className="text-[11px] text-ink-muted">
+            {analytics.wonCount}W / {analytics.passedCount}L
+          </div>
         </Panel>
         <Panel className="p-3">
           <div className="text-xs text-ink-muted">Closing ≤7d</div>
@@ -363,7 +410,10 @@ export function PipelineScreen(props: PipelineScreenProps) {
         label="Pipeline view"
         value={view}
         onChange={setView}
-        items={[{ id: 'board', label: 'Board' }, { id: 'gantt', label: 'Gantt' }]}
+        items={[
+          { id: 'board', label: 'Board' },
+          { id: 'gantt', label: 'Gantt' }
+        ]}
       />
 
       {lastPassed && (
@@ -372,7 +422,8 @@ export function PipelineScreen(props: PipelineScreenProps) {
           className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface-2 px-4 py-2.5 text-xs"
         >
           <span>
-            Passed <strong className="font-semibold text-ink">{lastPassed.tender.title}</strong>. Undo within 2 minutes before cached files are deleted.
+            Passed <strong className="font-semibold text-ink">{lastPassed.tender.title}</strong>. Undo within 2 minutes
+            before cached files are deleted.
           </span>
           <div className="flex items-center gap-2">
             <Button
@@ -396,7 +447,12 @@ export function PipelineScreen(props: PipelineScreenProps) {
       )}
 
       {working.length === 0 && view === 'board' ? (
-        <Panel><EmptyState title="No tenders in your pipeline" body="Choose Track this bid on a tender in the Inbox and it will appear here." /></Panel>
+        <Panel>
+          <EmptyState
+            title="No tenders in your pipeline"
+            body="Choose Track this bid on a tender in the Inbox and it will appear here."
+          />
+        </Panel>
       ) : view === 'board' ? (
         <Board tenders={working} docQueue={props.docQueue} onOpen={t => setOpenId(t.id)} />
       ) : (
@@ -409,7 +465,10 @@ export function PipelineScreen(props: PipelineScreenProps) {
             <EmptyState title="Nothing archived" />
           ) : (
             passed.map(t => (
-              <div key={t.id} className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 last:border-b-0">
+              <div
+                key={t.id}
+                className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 last:border-b-0"
+              >
                 <div className="min-w-0">
                   <div className="truncate text-sm font-semibold">{t.title}</div>
                   <div className="flex items-center gap-2 truncate text-[13px] text-ink-muted">
@@ -435,7 +494,11 @@ export function PipelineScreen(props: PipelineScreenProps) {
                       Open <ExternalLink className="h-3 w-3" />
                     </a>
                   )}
-                  <Button size="sm" disabled={updatingStatus} onClick={() => void handleStatusChange(t.id, 'New Opportunity')}>
+                  <Button
+                    size="sm"
+                    disabled={updatingStatus}
+                    onClick={() => void handleStatusChange(t.id, 'New Opportunity')}
+                  >
                     Reopen
                   </Button>
                 </div>
@@ -474,7 +537,7 @@ export function PipelineScreen(props: PipelineScreenProps) {
           tender={passTarget}
           isOpen={Boolean(passTarget)}
           onClose={() => setPassTarget(null)}
-          onConfirmPass={async (tenderId) => {
+          onConfirmPass={async tenderId => {
             const passedTender = passTarget;
             await props.onStatusChange(tenderId, 'Passed');
             setOpenId(null);

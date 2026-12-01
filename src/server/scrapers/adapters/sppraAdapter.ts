@@ -1,11 +1,7 @@
 import { extractSppraPublishedDocId, fetchSppraPublishedDocuments } from '../../services/sppraClient.js';
 import { scrapeSppraPortal } from '../sppraApi.js';
 import { extractDatesFromText, normalizeExtractedDate } from '../../domain/dateParser.js';
-import {
-  RawScrapedItem,
-  cleanRowSummary,
-  collectRowAttachments
-} from '../parserHelpers.js';
+import { RawScrapedItem, cleanRowSummary, collectRowAttachments } from '../parserHelpers.js';
 import type { PortalAdapter } from './types.js';
 
 export const sppraAdapter: PortalAdapter = {
@@ -30,7 +26,11 @@ export const sppraAdapter: PortalAdapter = {
       const cardText = card.text().replace(/\s+/g, ' ').trim();
       if (/Status:\s*(Closed|Cancelled|Completed|Awarded)/i.test(cardText)) return;
 
-      const headings = card.find('h6').map((__, h) => $(h).text().replace(/\s+/g, ' ').trim()).get().filter(Boolean);
+      const headings = card
+        .find('h6')
+        .map((__, h) => $(h).text().replace(/\s+/g, ' ').trim())
+        .get()
+        .filter(Boolean);
       const refNo = headings.find(h => /^EPADS-S-\d+/i.test(h)) || cardText.match(/\b(EPADS-S-\d+)\b/i)?.[1];
       const title = headings.find(h => !/^EPADS-S-\d+/i.test(h) && !/^Department Name:/i.test(h) && h.length > 5) || '';
       if (!title) return;
@@ -41,8 +41,12 @@ export const sppraAdapter: PortalAdapter = {
       const rawLoc = locMatch?.[1]?.trim();
       const location = rawLoc ? (/sindh/i.test(rawLoc) ? rawLoc : `${rawLoc}, Sindh`) : 'Sindh, Pakistan';
 
-      const pubMatch = cardText.match(/Published Date:\s*([A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}(?:,?\s+\d{1,2}:\d{2}\s*[AP]M)?)/i);
-      const closeMatch = cardText.match(/Closing Date:\s*([A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}(?:,?\s+\d{1,2}:\d{2}\s*[AP]M)?)/i);
+      const pubMatch = cardText.match(
+        /Published Date:\s*([A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}(?:,?\s+\d{1,2}:\d{2}\s*[AP]M)?)/i
+      );
+      const closeMatch = cardText.match(
+        /Closing Date:\s*([A-Za-z]{3,9}\s+\d{1,2},?\s+\d{4}(?:,?\s+\d{1,2}:\d{2}\s*[AP]M)?)/i
+      );
       const { publishDate: fallbackPub, closingDate: fallbackClose } = extractDatesFromText(cardText);
       const publishDate = (pubMatch ? normalizeExtractedDate(pubMatch[1]) : undefined) || fallbackPub || undefined;
       const closingDate = (closeMatch ? normalizeExtractedDate(closeMatch[1]) : undefined) || fallbackClose;

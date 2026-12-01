@@ -13,10 +13,10 @@ describe('portalAuth', () => {
   beforeEach(async () => {
     initDatabase();
 
-    await new Promise<void>((resolve) => {
+    await new Promise<void>(resolve => {
       server = http.createServer((req, res) => {
         let body = '';
-        req.on('data', chunk => body += chunk);
+        req.on('data', chunk => (body += chunk));
         req.on('end', () => {
           const params = new URLSearchParams(body);
           const email = params.get('email');
@@ -48,16 +48,11 @@ describe('portalAuth', () => {
   });
 
   afterEach(async () => {
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await new Promise<void>(resolve => server.close(() => resolve()));
   });
 
   it('authenticates successfully for tender_services and persists cookies', async () => {
-    const result = await authenticatePortal(
-      'tender_services',
-      'user@example.com',
-      'validPass123',
-      serverLoginUrl
-    );
+    const result = await authenticatePortal('tender_services', 'user@example.com', 'validPass123', serverLoginUrl);
 
     expect(result.success).toBe(true);
     expect(result.cookies).toContain('PHPSESSID=session_secret_12345');
@@ -74,12 +69,7 @@ describe('portalAuth', () => {
   });
 
   it('handles invalid credentials response cleanly', async () => {
-    const result = await authenticatePortal(
-      'tender_services',
-      'user@example.com',
-      'wrong',
-      serverLoginUrl
-    );
+    const result = await authenticatePortal('tender_services', 'user@example.com', 'wrong', serverLoginUrl);
 
     expect(result.success).toBe(false);
     expect(result.message).toContain('Invalid credentials or payment missing');
@@ -112,15 +102,11 @@ describe('portalAuth', () => {
       global.fetch = vi.fn().mockResolvedValue({
         text: async () => '<html><body>Welcome to Dashboard</body></html>',
         headers: {
-          get: (name: string) => name.toLowerCase() === 'set-cookie' ? 'FALLBACK_SESS=secret; path=/' : null
+          get: (name: string) => (name.toLowerCase() === 'set-cookie' ? 'FALLBACK_SESS=secret; path=/' : null)
         }
       } as any);
 
-      const result = await authenticatePortal(
-        'tender_services',
-        'user@example.com',
-        'pass'
-      );
+      const result = await authenticatePortal('tender_services', 'user@example.com', 'pass');
 
       expect(result.success).toBe(true);
       expect(result.cookies).toBe('FALLBACK_SESS=secret');
@@ -139,11 +125,7 @@ describe('portalAuth', () => {
         }
       } as any);
 
-      const result = await authenticatePortal(
-        'tender_services',
-        'user@example.com',
-        'pass'
-      );
+      const result = await authenticatePortal('tender_services', 'user@example.com', 'pass');
 
       expect(result.success).toBe(true);
       expect(result.cookies).toBe('');

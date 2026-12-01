@@ -22,28 +22,40 @@ export function getPathSizeBytes(targetPath: string): number {
 export function getMimeTypeFromExt(filenameOrExt: string): string {
   const clean = (filenameOrExt || '').trim();
   const ext = (
-    clean.startsWith('.') && !clean.includes('/') && !clean.includes('\\')
-      ? clean
-      : path.extname(clean)
+    clean.startsWith('.') && !clean.includes('/') && !clean.includes('\\') ? clean : path.extname(clean)
   ).toLowerCase();
 
   switch (ext) {
-    case '.pdf': return 'application/pdf';
-    case '.png': return 'image/png';
+    case '.pdf':
+      return 'application/pdf';
+    case '.png':
+      return 'image/png';
     case '.jpg':
-    case '.jpeg': return 'image/jpeg';
-    case '.webp': return 'image/webp';
-    case '.gif': return 'image/gif';
-    case '.bmp': return 'image/bmp';
+    case '.jpeg':
+      return 'image/jpeg';
+    case '.webp':
+      return 'image/webp';
+    case '.gif':
+      return 'image/gif';
+    case '.bmp':
+      return 'image/bmp';
     case '.tif':
-    case '.tiff': return 'image/tiff';
-    case '.docx': return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-    case '.doc': return 'application/msword';
-    case '.xlsx': return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-    case '.xls': return 'application/vnd.ms-excel';
-    case '.zip': return 'application/zip';
-    case '.rar': return 'application/x-rar-compressed';
-    default: return 'application/octet-stream';
+    case '.tiff':
+      return 'image/tiff';
+    case '.docx':
+      return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    case '.doc':
+      return 'application/msword';
+    case '.xlsx':
+      return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    case '.xls':
+      return 'application/vnd.ms-excel';
+    case '.zip':
+      return 'application/zip';
+    case '.rar':
+      return 'application/x-rar-compressed';
+    default:
+      return 'application/octet-stream';
   }
 }
 
@@ -66,8 +78,14 @@ export function hasValidImageMagicBytes(buf: Buffer): boolean {
   }
   // WEBP: RIFF....WEBP
   if (
-    buf[0] === 0x52 && buf[1] === 0x49 && buf[2] === 0x46 && buf[3] === 0x46 &&
-    buf[8] === 0x57 && buf[9] === 0x45 && buf[10] === 0x42 && buf[11] === 0x50
+    buf[0] === 0x52 &&
+    buf[1] === 0x49 &&
+    buf[2] === 0x46 &&
+    buf[3] === 0x46 &&
+    buf[8] === 0x57 &&
+    buf[9] === 0x45 &&
+    buf[10] === 0x42 &&
+    buf[11] === 0x50
   ) {
     return true;
   }
@@ -85,8 +103,14 @@ export function detectExtensionAndMime(
   }
   if (buffer.length >= 12) {
     if (
-      buffer[0] === 0x52 && buffer[1] === 0x49 && buffer[2] === 0x46 && buffer[3] === 0x46 &&
-      buffer[8] === 0x57 && buffer[9] === 0x45 && buffer[10] === 0x42 && buffer[11] === 0x50
+      buffer[0] === 0x52 &&
+      buffer[1] === 0x49 &&
+      buffer[2] === 0x46 &&
+      buffer[3] === 0x46 &&
+      buffer[8] === 0x57 &&
+      buffer[9] === 0x45 &&
+      buffer[10] === 0x42 &&
+      buffer[11] === 0x50
     ) {
       return { ext: '.webp', mimeType: 'image/webp' };
     }
@@ -145,21 +169,30 @@ export function detectExtensionAndMime(
   if (contentTypeHeader) {
     const cleanCt = contentTypeHeader.split(';')[0].trim().toLowerCase();
     switch (cleanCt) {
-      case 'application/pdf': return { ext: '.pdf', mimeType: 'application/pdf' };
-      case 'image/png': return { ext: '.png', mimeType: 'image/png' };
+      case 'application/pdf':
+        return { ext: '.pdf', mimeType: 'application/pdf' };
+      case 'image/png':
+        return { ext: '.png', mimeType: 'image/png' };
       case 'image/jpeg':
-      case 'image/jpg': return { ext: '.jpg', mimeType: 'image/jpeg' };
-      case 'image/webp': return { ext: '.webp', mimeType: 'image/webp' };
-      case 'image/gif': return { ext: '.gif', mimeType: 'image/gif' };
+      case 'image/jpg':
+        return { ext: '.jpg', mimeType: 'image/jpeg' };
+      case 'image/webp':
+        return { ext: '.webp', mimeType: 'image/webp' };
+      case 'image/gif':
+        return { ext: '.gif', mimeType: 'image/gif' };
       case 'image/tiff':
-      case 'image/tif': return { ext: '.tif', mimeType: 'image/tiff' };
-      case 'application/msword': return { ext: '.doc', mimeType: 'application/msword' };
+      case 'image/tif':
+        return { ext: '.tif', mimeType: 'image/tiff' };
+      case 'application/msword':
+        return { ext: '.doc', mimeType: 'application/msword' };
       case 'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
         return { ext: '.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
-      case 'application/vnd.ms-excel': return { ext: '.xls', mimeType: 'application/vnd.ms-excel' };
+      case 'application/vnd.ms-excel':
+        return { ext: '.xls', mimeType: 'application/vnd.ms-excel' };
       case 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':
         return { ext: '.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' };
-      case 'application/zip': return { ext: '.zip', mimeType: 'application/zip' };
+      case 'application/zip':
+        return { ext: '.zip', mimeType: 'application/zip' };
     }
   }
 
@@ -170,7 +203,9 @@ export function detectExtensionAndMime(
       if (/^https?:\/\//i.test(targetPath)) {
         targetPath = new URL(targetPath).pathname;
       }
-    } catch { /* not a URL; keep the raw path */ }
+    } catch {
+      /* not a URL; keep the raw path */
+    }
     const fileExt = path.extname(targetPath.split('?')[0]).toLowerCase();
     if (fileExt && /^\.[a-z0-9]{2,5}$/.test(fileExt)) {
       return { ext: fileExt, mimeType: getMimeTypeFromExt(fileExt) };
@@ -204,7 +239,9 @@ function extractUrlClues(remoteUrl?: string | null): string {
       try {
         const decoded = Buffer.from(fileParam, 'base64').toString('utf8').trim();
         if (/^[\w./-\s]+$/.test(decoded)) parts.push(decoded);
-      } catch { /* not valid base64; ignore this hint */ }
+      } catch {
+        /* not valid base64; ignore this hint */
+      }
     }
 
     const baseName = path.basename(parsed.pathname);
@@ -213,7 +250,9 @@ function extractUrlClues(remoteUrl?: string | null): string {
       try {
         const decoded = Buffer.from(metaMatch[1], 'base64').toString('utf8').trim();
         if (decoded) parts.push(decoded);
-      } catch { /* not valid base64; ignore this hint */ }
+      } catch {
+        /* not valid base64; ignore this hint */
+      }
     }
   } catch {
     parts.push(safeDecodeURIComponent(remoteUrl));
@@ -227,15 +266,31 @@ function extractUrlClues(remoteUrl?: string | null): string {
 export function inferDocType(labelOrName: string = '', remoteUrl?: string | null): DocType {
   const combined = `${labelOrName || ''} ${extractUrlClues(remoteUrl)}`.toLowerCase();
   if (isCorrigendumLabel(combined)) return 'corrigendum';
-  if (/(?:^|[^a-z0-9])boq(?:[^a-z0-9]|$)|\/boqmanual\/|bill[\s_-]*of[\s_-]*quantit|pricing[\s_-]*schedule|schedule[\s_-]*of[\s_-]*requirement/i.test(combined)) return 'boq';
+  if (
+    /(?:^|[^a-z0-9])boq(?:[^a-z0-9]|$)|\/boqmanual\/|bill[\s_-]*of[\s_-]*quantit|pricing[\s_-]*schedule|schedule[\s_-]*of[\s_-]*requirement/i.test(
+      combined
+    )
+  )
+    return 'boq';
   if (/(?:^|[^a-z0-9])rfp(?:[^a-z0-9]|$)|request[\s_-]*for[\s_-]*proposal/i.test(combined)) return 'rfp';
   if (/(?:^|[^a-z0-9])tor(?:[^a-z0-9]|$)|terms[\s_-]*of[\s_-]*reference/i.test(combined)) return 'tor';
   if (/(drawing|blueprint|diagram|(?:^|[^a-z0-9])map(?:[^a-z0-9]|$)|layout)/i.test(combined)) return 'drawings';
-  if (/(?:^|[^a-z0-9])(?:qa|q\s*&\s*a)(?:[^a-z0-9]|$)|clarification|pre[-\s]?bid[\s_-]*minutes|\bquery\b/i.test(combined)) return 'clarification';
-  if (/bidding[\s_-]*doc|\/biddingdocuments\/|standard[\s_-]*bidding|tender[\s_-]*doc|(?:^|[^a-z0-9])rfq(?:[^a-z0-9]|$)|solicitation/i.test(combined)) {
+  if (
+    /(?:^|[^a-z0-9])(?:qa|q\s*&\s*a)(?:[^a-z0-9]|$)|clarification|pre[-\s]?bid[\s_-]*minutes|\bquery\b/i.test(combined)
+  )
+    return 'clarification';
+  if (
+    /bidding[\s_-]*doc|\/biddingdocuments\/|standard[\s_-]*bidding|tender[\s_-]*doc|(?:^|[^a-z0-9])rfq(?:[^a-z0-9]|$)|solicitation/i.test(
+      combined
+    )
+  ) {
     return 'bidding-document';
   }
-  if (/notice|advertisement|\/advertisement_docs\/|\/tenders\/|(?:^|[^a-z0-9])(?:nit|ifb|eoi)(?:[^a-z0-9]|$)|invitation|banner|clipp(?:er|ing)|image/i.test(combined)) {
+  if (
+    /notice|advertisement|\/advertisement_docs\/|\/tenders\/|(?:^|[^a-z0-9])(?:nit|ifb|eoi)(?:[^a-z0-9]|$)|invitation|banner|clipp(?:er|ing)|image/i.test(
+      combined
+    )
+  ) {
     return 'notice';
   }
   return 'other';
@@ -281,7 +336,9 @@ export function purgeTenderDirsOnDisk(
   if (!fs.existsSync(trashDir)) {
     try {
       fs.mkdirSync(trashDir, { recursive: true });
-    } catch (err) { reportIgnoredError('FileUtils', err); }
+    } catch (err) {
+      reportIgnoredError('FileUtils', err);
+    }
   }
 
   for (const id of tenderIds) {

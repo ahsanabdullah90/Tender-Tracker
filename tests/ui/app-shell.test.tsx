@@ -273,7 +273,7 @@ describe('AppShell component', () => {
       checkedAt: '2026-11-19T10:00:00Z',
       reason: 'Healthy',
       heavyTasksPaused: false,
-      deferredHeavyTasks: { deepScanPending: false, pendingDocumentJobs: 0 },
+      deferredHeavyTasks: { deepScanPending: false, pendingDocumentJobs: 0 }
     };
 
     render(
@@ -307,7 +307,7 @@ describe('AppShell component', () => {
       checkedAt: '2026-11-19T10:00:00Z',
       reason: 'High RTT latency',
       heavyTasksPaused: true,
-      deferredHeavyTasks: { deepScanPending: true, pendingDocumentJobs: 3 },
+      deferredHeavyTasks: { deepScanPending: true, pendingDocumentJobs: 3 }
     };
 
     render(
@@ -341,7 +341,7 @@ describe('AppShell component', () => {
       checkedAt: '2026-11-19T10:00:00Z',
       reason: 'No internet connection',
       heavyTasksPaused: true,
-      deferredHeavyTasks: { deepScanPending: false, pendingDocumentJobs: 0 },
+      deferredHeavyTasks: { deepScanPending: false, pendingDocumentJobs: 0 }
     };
 
     render(
@@ -405,7 +405,7 @@ describe('AppShell component', () => {
       checkedAt: '2026-11-19T10:00:00Z',
       reason: 'Healthy',
       heavyTasksPaused: false,
-      deferredHeavyTasks: { deepScanPending: false, pendingDocumentJobs: 0 },
+      deferredHeavyTasks: { deepScanPending: false, pendingDocumentJobs: 0 }
     };
     const degradedNet: NetworkStatus = {
       state: 'degraded',
@@ -413,7 +413,7 @@ describe('AppShell component', () => {
       checkedAt: '2026-11-19T10:01:00Z',
       reason: 'High latency',
       heavyTasksPaused: true,
-      deferredHeavyTasks: { deepScanPending: true, pendingDocumentJobs: 2 },
+      deferredHeavyTasks: { deepScanPending: true, pendingDocumentJobs: 2 }
     };
     const offlineNet: NetworkStatus = {
       state: 'offline',
@@ -421,7 +421,7 @@ describe('AppShell component', () => {
       checkedAt: '2026-11-19T10:02:00Z',
       reason: 'No internet connection',
       heavyTasksPaused: true,
-      deferredHeavyTasks: { deepScanPending: false, pendingDocumentJobs: 0 },
+      deferredHeavyTasks: { deepScanPending: false, pendingDocumentJobs: 0 }
     };
 
     const { rerender } = render(
@@ -481,9 +481,7 @@ describe('AppShell component', () => {
         <div>Content</div>
       </AppShell>
     );
-    expect(statusAnnouncer).toHaveTextContent(
-      'Network slow. Heavy tasks paused · Deep scan held · 2 doc(s) queued.'
-    );
+    expect(statusAnnouncer).toHaveTextContent('Network slow. Heavy tasks paused · Deep scan held · 2 doc(s) queued.');
     expect(alertAnnouncer).toHaveTextContent('');
 
     // Offline drop announces assertively via role="alert"
@@ -584,7 +582,7 @@ describe('AppShell component', () => {
       checkedAt: '2026-11-19T10:00:00Z',
       reason: 'High latency',
       heavyTasksPaused: true,
-      deferredHeavyTasks: { deepScanPending: true, pendingDocumentJobs: 1 },
+      deferredHeavyTasks: { deepScanPending: true, pendingDocumentJobs: 1 }
     };
     const offlineNet: NetworkStatus = {
       state: 'offline',
@@ -592,7 +590,7 @@ describe('AppShell component', () => {
       checkedAt: '2026-11-19T10:01:00Z',
       reason: 'No internet connection',
       heavyTasksPaused: true,
-      deferredHeavyTasks: { deepScanPending: false, pendingDocumentJobs: 0 },
+      deferredHeavyTasks: { deepScanPending: false, pendingDocumentJobs: 0 }
     };
 
     const { rerender } = render(

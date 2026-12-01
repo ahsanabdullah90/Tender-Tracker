@@ -65,24 +65,28 @@ describe('secretCipher (SEC-8 secrets sealed at rest)', () => {
     expect(() => sealSecret('x')).toThrow(/32 bytes/);
   });
 
-  it.runIf(process.platform === 'win32')('creates a DPAPI-wrapped key file when no env key is set', () => {
-    const file = secretKeyFilePath();
-    const existed = fs.existsSync(file);
-    const backup = existed ? fs.readFileSync(file) : null;
-    try {
-      if (existed) fs.rmSync(file);
-      delete process.env.TT_SECRET_KEY;
-      resetSecretKeyCache();
-      const sealed = sealSecret('dpapi-check');
-      const record = JSON.parse(fs.readFileSync(file, 'utf8'));
-      expect(record.protection).toBe('dpapi');
-      resetSecretKeyCache();
-      expect(openSecret(sealed)).toBe('dpapi-check');
-    } finally {
-      if (backup) fs.writeFileSync(file, backup);
-      else if (fs.existsSync(file)) fs.rmSync(file);
-    }
-  }, 30000);
+  it.runIf(process.platform === 'win32')(
+    'creates a DPAPI-wrapped key file when no env key is set',
+    () => {
+      const file = secretKeyFilePath();
+      const existed = fs.existsSync(file);
+      const backup = existed ? fs.readFileSync(file) : null;
+      try {
+        if (existed) fs.rmSync(file);
+        delete process.env.TT_SECRET_KEY;
+        resetSecretKeyCache();
+        const sealed = sealSecret('dpapi-check');
+        const record = JSON.parse(fs.readFileSync(file, 'utf8'));
+        expect(record.protection).toBe('dpapi');
+        resetSecretKeyCache();
+        expect(openSecret(sealed)).toBe('dpapi-check');
+      } finally {
+        if (backup) fs.writeFileSync(file, backup);
+        else if (fs.existsSync(file)) fs.rmSync(file);
+      }
+    },
+    30000
+  );
 });
 
 describe('repositories seal secrets transparently', () => {
@@ -91,7 +95,11 @@ describe('repositories seal secrets transparently', () => {
     setAppSetting('deepseek_api_key', 'sk-deep-secret');
     setAppSetting('digest_smtp_pass', 'smtp-pass');
     setAppSetting('digest_enabled', 'true');
-    const raw = db.prepare("SELECT key, value FROM app_settings WHERE key IN ('deepseek_api_key','digest_smtp_pass','digest_enabled')").all() as { key: string; value: string }[];
+    const raw = db
+      .prepare(
+        "SELECT key, value FROM app_settings WHERE key IN ('deepseek_api_key','digest_smtp_pass','digest_enabled')"
+      )
+      .all() as { key: string; value: string }[];
     const byKey = Object.fromEntries(raw.map(r => [r.key, r.value]));
     expect(isSealedSecret(byKey.deepseek_api_key)).toBe(true);
     expect(isSealedSecret(byKey.digest_smtp_pass)).toBe(true);
@@ -105,7 +113,9 @@ describe('repositories seal secrets transparently', () => {
     const portalId = getPortalHealthList()[0].portal_id;
     savePortalCredentials(portalId, { username: 'op', password: 'p@ss' });
     updatePortalHealth(portalId, { session_cookies: 'SID=abc' } as never);
-    const raw = db.prepare('SELECT auth_password, session_cookies FROM portal_health WHERE portal_id = ?').get(portalId) as { auth_password: string; session_cookies: string };
+    const raw = db
+      .prepare('SELECT auth_password, session_cookies FROM portal_health WHERE portal_id = ?')
+      .get(portalId) as { auth_password: string; session_cookies: string };
     expect(isSealedSecret(raw.auth_password)).toBe(true);
     expect(isSealedSecret(raw.session_cookies)).toBe(true);
     expect(getPortalAuthCredentials(portalId)).toMatchObject({ username: 'op', password: 'p@ss', cookies: 'SID=abc' });

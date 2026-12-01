@@ -100,7 +100,8 @@ export const TRACK_MATCH_CALIBRATION_SET: TrackMatchEvaluationPair[] = [
   },
   {
     id: 'pos-edu-2',
-    tenderTitle: 'Procurement of science laboratory equipment, glassware, and physics models for higher secondary schools',
+    tenderTitle:
+      'Procurement of science laboratory equipment, glassware, and physics models for higher secondary schools',
     trackName: 'Education & Learning',
     trackKeywords: ['education', 'learning material', 'school supplies', 'classroom'],
     isMatch: true,
@@ -124,7 +125,8 @@ export const TRACK_MATCH_CALIBRATION_SET: TrackMatchEvaluationPair[] = [
   },
   {
     id: 'pos-edu-5',
-    tenderTitle: 'Merit-based scholarship disbursement program for deserving college students in underprivileged districts',
+    tenderTitle:
+      'Merit-based scholarship disbursement program for deserving college students in underprivileged districts',
     trackName: 'Education & Learning',
     trackKeywords: ['education', 'scholarships', 'learning material'],
     isMatch: true,
@@ -132,7 +134,8 @@ export const TRACK_MATCH_CALIBRATION_SET: TrackMatchEvaluationPair[] = [
   },
   {
     id: 'pos-tvet-1',
-    tenderTitle: 'Hiring of training service providers for technical courses in industrial automation and CNC machining',
+    tenderTitle:
+      'Hiring of training service providers for technical courses in industrial automation and CNC machining',
     trackName: 'Vocational Training (TVET)',
     trackKeywords: ['tvet', 'vocational', 'technical training', 'training service provider'],
     isMatch: true,

@@ -9,13 +9,7 @@ export class ApiError extends Error {
   readonly code?: string;
   readonly details?: ApiErrorDetail[];
 
-  constructor(
-    status: number,
-    message: string,
-    data?: unknown,
-    code?: string,
-    details?: ApiErrorDetail[]
-  ) {
+  constructor(status: number, message: string, data?: unknown, code?: string, details?: ApiErrorDetail[]) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
@@ -32,7 +26,10 @@ export class ApiError extends Error {
 export async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = init ? await fetch(url, init) : await fetch(url);
   const data = typeof res.json === 'function' ? await res.json().catch(() => null) : null;
-  if (!res.ok || (data && typeof data === 'object' && 'success' in data && (data as { success?: boolean }).success === false)) {
+  if (
+    !res.ok ||
+    (data && typeof data === 'object' && 'success' in data && (data as { success?: boolean }).success === false)
+  ) {
     const payload = data as {
       message?: string;
       error?: string;

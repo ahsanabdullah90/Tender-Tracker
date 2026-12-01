@@ -45,7 +45,9 @@ db.pragma('foreign_keys = ON');
 export function closeDatabase(): void {
   try {
     db.pragma('wal_checkpoint(TRUNCATE)');
-  } catch (err) { reportIgnoredError('Database', err); }
+  } catch (err) {
+    reportIgnoredError('Database', err);
+  }
   db.close();
 }
 

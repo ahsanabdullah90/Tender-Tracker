@@ -44,11 +44,7 @@ export type GuardVerdict = { ok: true } | { ok: false; reason: string };
  * Non-browser local clients (curl, tests, scripts) send no Origin/Sec-Fetch headers and
  * are accepted as long as they address a loopback host.
  */
-export function evaluateLocalRequest(headers: {
-  host?: string;
-  origin?: string;
-  secFetchSite?: string;
-}): GuardVerdict {
+export function evaluateLocalRequest(headers: { host?: string; origin?: string; secFetchSite?: string }): GuardVerdict {
   const host = headers.host?.trim();
   if (!host) return { ok: false, reason: 'Missing Host header' };
   const hostname = hostnameFromHostHeader(host);

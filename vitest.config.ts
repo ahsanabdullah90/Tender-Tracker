@@ -8,10 +8,7 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'lcov', 'html'],
       include: ['src/**/*.ts', 'src/**/*.tsx', 'server.ts'],
-      exclude: [
-        'src/client/main.tsx',
-        'src/shared/types.ts'
-      ],
+      exclude: ['src/client/main.tsx', 'src/shared/types.ts'],
       thresholds: {
         lines: 80,
         functions: 80,

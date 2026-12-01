@@ -47,20 +47,36 @@ describe('documentExtractor (Phase 2)', () => {
     });
 
     it('handles common Pakistani phrasings and time formats', () => {
-      expect(findSubmissionDeadlines('Bids should reach this office on or before 15.12.2026 by 2:30 PM')).toEqual([pkt('2026-12-15T14:30:00+05:00')]);
-      expect(findSubmissionDeadlines('Last date for submission of documents shall be 20-11-2026 (11:00 a.m)')).toEqual([pkt('2026-11-20T11:00:00+05:00')]);
+      expect(findSubmissionDeadlines('Bids should reach this office on or before 15.12.2026 by 2:30 PM')).toEqual([
+        pkt('2026-12-15T14:30:00+05:00')
+      ]);
+      expect(findSubmissionDeadlines('Last date for submission of documents shall be 20-11-2026 (11:00 a.m)')).toEqual([
+        pkt('2026-11-20T11:00:00+05:00')
+      ]);
       expect(findSubmissionDeadlines('Closing Date: 3rd December, 2026')).toEqual([pkt('2026-12-03T14:00:00+05:00')]);
       expect(findSubmissionDeadlines('Sale of bidding documents on or before 05-11-2026')).toEqual([]);
 
       // A8: military time formats
-      expect(findSubmissionDeadlines('on or before 15-12-2026 at 1100 hrs')).toEqual([pkt('2026-12-15T11:00:00+05:00')]);
-      expect(findSubmissionDeadlines('submission deadline: 15-12-2026 at 1430 hrs')).toEqual([pkt('2026-12-15T14:30:00+05:00')]);
-      expect(findSubmissionDeadlines('closing date: 15-12-2026 at 1430 hours')).toEqual([pkt('2026-12-15T14:30:00+05:00')]);
-      expect(findSubmissionDeadlines('last date for submission: 15-12-2026 at 11:00 AM')).toEqual([pkt('2026-12-15T11:00:00+05:00')]);
+      expect(findSubmissionDeadlines('on or before 15-12-2026 at 1100 hrs')).toEqual([
+        pkt('2026-12-15T11:00:00+05:00')
+      ]);
+      expect(findSubmissionDeadlines('submission deadline: 15-12-2026 at 1430 hrs')).toEqual([
+        pkt('2026-12-15T14:30:00+05:00')
+      ]);
+      expect(findSubmissionDeadlines('closing date: 15-12-2026 at 1430 hours')).toEqual([
+        pkt('2026-12-15T14:30:00+05:00')
+      ]);
+      expect(findSubmissionDeadlines('last date for submission: 15-12-2026 at 11:00 AM')).toEqual([
+        pkt('2026-12-15T11:00:00+05:00')
+      ]);
 
       // Tabular pre-anchor dates: "<Date> by or before <Time>"
-      expect(findSubmissionDeadlines('Provision of Trainers October 28, 2026 by or before 03:00 PM')).toEqual([pkt('2026-10-28T15:00:00+05:00')]);
-      expect(findSubmissionDeadlines('Last Date of Submission of Association Form March 10 , 2026 at 11:00 AM')).toEqual([pkt('2026-03-10T11:00:00+05:00')]);
+      expect(findSubmissionDeadlines('Provision of Trainers October 28, 2026 by or before 03:00 PM')).toEqual([
+        pkt('2026-10-28T15:00:00+05:00')
+      ]);
+      expect(
+        findSubmissionDeadlines('Last Date of Submission of Association Form March 10 , 2026 at 11:00 AM')
+      ).toEqual([pkt('2026-03-10T11:00:00+05:00')]);
     });
 
     it('returns several distinct deadlines when a document is ambiguous', () => {
@@ -73,7 +89,9 @@ describe('documentExtractor (Phase 2)', () => {
       expect(findReferenceNumber('Tender Notice for supply')).toBeNull();
       expect(findEstimatedValue('Estimated Cost: Rs. 9,901,242/-')).toBe('PKR 9,901,242');
       expect(findEstimatedValue('Estimated cost 25 million')).toBe('PKR 25 million');
-      expect(findScopeText('Header text. Scope of Work: supply of 40 laptops and 2 servers.')).toMatch(/^Scope of Work: supply of 40 laptops/);
+      expect(findScopeText('Header text. Scope of Work: supply of 40 laptops and 2 servers.')).toMatch(
+        /^Scope of Work: supply of 40 laptops/
+      );
     });
   });
 
@@ -108,7 +126,10 @@ describe('documentExtractor (Phase 2)', () => {
 
     it('reads a .docx file', async () => {
       const docx = await makeDocx(['Tender No. PSEB-CLOUD-2026-01', 'Closing date: 30-12-2026']);
-      const doc = await extractDocumentText(docx, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+      const doc = await extractDocumentText(
+        docx,
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      );
       expect(doc.kind).toBe('docx');
       expect(doc.text).toContain('PSEB-CLOUD-2026-01');
     });
@@ -118,7 +139,12 @@ describe('documentExtractor (Phase 2)', () => {
     it('digital PDF with one anchored deadline → local, high confidence, can auto-expire, no Gemini call', async () => {
       const vision = vi.spyOn(ocrSvc, 'extractTenderFromImage');
       const text = vi.spyOn(ocrSvc, 'summarizeTenderTextWithAI');
-      const pdf = makePdf([...FILLER, 'Tender No. FDE/IT/2026-77', 'Estimated Cost: Rs. 4,500,000', 'Last date for submission of bids: 25-11-2026 at 11:00 AM']);
+      const pdf = makePdf([
+        ...FILLER,
+        'Tender No. FDE/IT/2026-77',
+        'Estimated Cost: Rs. 4,500,000',
+        'Last date for submission of bids: 25-11-2026 at 11:00 AM'
+      ]);
 
       const r = await extractFromDocument(pdf, 'application/pdf', 'RFP Laptops');
       expect(r.extractionMethod).toBe('local_text_regex');
@@ -142,8 +168,14 @@ describe('documentExtractor (Phase 2)', () => {
     it('AI cross-check that agrees raises confidence to high', async () => {
       setAppSetting('gemini_api_key', 'test-key');
       vi.spyOn(ocrSvc, 'summarizeTenderTextWithAI').mockResolvedValueOnce({
-        referenceNo: null, organization: '', title: '', closingDateISO: '2026-11-27T14:00:00+05:00',
-        closingDateFormatted: '27 Nov 2026', estimatedValue: null, summaryScope: 'AI scope', isCorrigendum: false
+        referenceNo: null,
+        organization: '',
+        title: '',
+        closingDateISO: '2026-11-27T14:00:00+05:00',
+        closingDateFormatted: '27 Nov 2026',
+        estimatedValue: null,
+        summaryScope: 'AI scope',
+        isCorrigendum: false
       });
       const pdf = makePdf([...FILLER, 'Last date for submission: 20-11-2026', 'Deadline for submission: 27-11-2026']);
       const r = await extractFromDocument(pdf, 'application/pdf', 'Notice');
@@ -155,8 +187,14 @@ describe('documentExtractor (Phase 2)', () => {
     it('scanned PDF (no text layer) goes to Gemini Vision when a key is set', async () => {
       setAppSetting('gemini_api_key', 'test-key');
       const vision = vi.spyOn(ocrSvc, 'extractTenderFromImage').mockResolvedValueOnce({
-        referenceNo: 'SCAN-1', organization: '', title: '', closingDateISO: '2026-12-01T11:00:00+05:00',
-        closingDateFormatted: '01 Dec 2026, 11:00 AM PKT', estimatedValue: null, summaryScope: 'Scanned notice', isCorrigendum: false
+        referenceNo: 'SCAN-1',
+        organization: '',
+        title: '',
+        closingDateISO: '2026-12-01T11:00:00+05:00',
+        closingDateFormatted: '01 Dec 2026, 11:00 AM PKT',
+        estimatedValue: null,
+        summaryScope: 'Scanned notice',
+        isCorrigendum: false
       });
       const r = await extractFromDocument(makePdf([]), 'application/pdf', 'Notice scan');
       expect(vision).toHaveBeenCalledTimes(1);
@@ -174,7 +212,9 @@ describe('documentExtractor (Phase 2)', () => {
 
       setAppSetting('gemini_api_key', 'test-key');
       vision.mockClear();
-      const overBudget = await extractFromDocument(Buffer.from('jpeg-bytes'), 'image/jpeg', 'clipping', { allowVisionCall: () => false });
+      const overBudget = await extractFromDocument(Buffer.from('jpeg-bytes'), 'image/jpeg', 'clipping', {
+        allowVisionCall: () => false
+      });
       expect(overBudget.needsVision).toBe(true);
       expect(vision).not.toHaveBeenCalled();
     });
@@ -182,8 +222,14 @@ describe('documentExtractor (Phase 2)', () => {
     it('never stores an unparseable Vision date', async () => {
       setAppSetting('gemini_api_key', 'test-key');
       vi.spyOn(ocrSvc, 'extractTenderFromImage').mockResolvedValueOnce({
-        referenceNo: null, organization: '', title: '', closingDateISO: 'next Friday',
-        closingDateFormatted: 'next Friday', estimatedValue: null, summaryScope: '', isCorrigendum: false
+        referenceNo: null,
+        organization: '',
+        title: '',
+        closingDateISO: 'next Friday',
+        closingDateFormatted: 'next Friday',
+        estimatedValue: null,
+        summaryScope: '',
+        isCorrigendum: false
       });
       const r = await extractFromDocument(Buffer.from('jpeg-bytes'), 'image/jpeg', 'clipping');
       expect(r.closingDateISO).toBeNull();
@@ -192,7 +238,11 @@ describe('documentExtractor (Phase 2)', () => {
 
     it('detects corrigenda and cancellations from the document text', async () => {
       const ext = await extractFromDocument(
-        makePdf(['CORRIGENDUM', ...FILLER, 'The last date for submission of bids is extended to 10-12-2026 at 11:00 AM']),
+        makePdf([
+          'CORRIGENDUM',
+          ...FILLER,
+          'The last date for submission of bids is extended to 10-12-2026 at 11:00 AM'
+        ]),
         'application/pdf',
         'document-2.pdf'
       );
@@ -218,18 +268,18 @@ describe('documentExtractor (Phase 2)', () => {
         ...FILLER,
         'Last date for submission of bids: 25-12-2026 at 11:00 AM'
       ];
-      const sbd = await extractFromDocument(
-        makePdf(sbdText),
-        'application/pdf',
-        'Bidding-Document-SBD.pdf'
-      );
+      const sbd = await extractFromDocument(makePdf(sbdText), 'application/pdf', 'Bidding-Document-SBD.pdf');
       expect(sbd.docType).not.toBe('corrigendum');
       expect(sbd.isCancellation).toBe(false);
       expect(sbd.closingDateISO).toBe(pkt('2026-12-25T11:00:00+05:00'));
     });
 
     it('a document with text but no deadline returns no date and low confidence', async () => {
-      const r = await extractFromDocument(makePdf([...FILLER, 'Bill of quantities: item 1 cement 500 bags']), 'application/pdf', 'BOQ');
+      const r = await extractFromDocument(
+        makePdf([...FILLER, 'Bill of quantities: item 1 cement 500 bags']),
+        'application/pdf',
+        'BOQ'
+      );
       expect(r.closingDateISO).toBeNull();
       expect(r.confidence).toBe('low');
       expect(r.canAutoExpire).toBe(false);
@@ -238,7 +288,9 @@ describe('documentExtractor (Phase 2)', () => {
 
   describe('Plan F (#9): Offline Local OCR fallback', () => {
     it('validates image magic bytes and falls back to local_ocr when Gemini key or Vision quota is unavailable', async () => {
-      expect(hasValidImageMagicBytes(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]))).toBe(true);
+      expect(hasValidImageMagicBytes(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]))).toBe(
+        true
+      );
       expect(hasValidImageMagicBytes(Buffer.from('fake png'))).toBe(false);
 
       const ocrSampleText = [
@@ -251,7 +303,9 @@ describe('documentExtractor (Phase 2)', () => {
       ].join('\n');
 
       const recognizeMock = vi.fn().mockResolvedValue(ocrSampleText);
-      const rasterizeMock = vi.fn().mockResolvedValue([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])]);
+      const rasterizeMock = vi
+        .fn()
+        .mockResolvedValue([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])]);
       const restoreOcrPorts = configureLocalOcrPorts({
         recognizeImage: recognizeMock,
         rasterizePdf: rasterizeMock
@@ -259,7 +313,11 @@ describe('documentExtractor (Phase 2)', () => {
 
       try {
         // 1. Scanned image with no Gemini key -> falls back to local_ocr, indexes FTS text, never auto-expires (DL-7/AI-3)
-        const imgRes = await extractFromDocument(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0]), 'image/jpeg', 'newspaper-clipping.jpg');
+        const imgRes = await extractFromDocument(
+          Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0]),
+          'image/jpeg',
+          'newspaper-clipping.jpg'
+        );
         expect(imgRes.extractionMethod).toBe('local_ocr');
         expect(imgRes.needsVision).toBe(false);
         expect(imgRes.referenceNo).toBe('FDE-SOLAR-2026-88');
@@ -270,7 +328,9 @@ describe('documentExtractor (Phase 2)', () => {
 
         // 2. Scanned PDF over Vision budget -> rasterizes PDF pages and runs local_ocr
         setAppSetting('gemini_api_key', 'test-key');
-        const pdfRes = await extractFromDocument(makePdf([]), 'application/pdf', 'scanned-rfp.pdf', { allowVisionCall: () => false });
+        const pdfRes = await extractFromDocument(makePdf([]), 'application/pdf', 'scanned-rfp.pdf', {
+          allowVisionCall: () => false
+        });
         expect(rasterizeMock).toHaveBeenCalled();
         expect(pdfRes.extractionMethod).toBe('local_ocr');
         expect(pdfRes.closingDateISO).toBe(pkt('2026-12-28T11:00:00+05:00'));
@@ -278,7 +338,10 @@ describe('documentExtractor (Phase 2)', () => {
 
         // 3. Disabled via app_settings -> skips local OCR cleanly
         setAppSetting('local_ocr_enabled', 'false');
-        const disabled = await extractTextWithLocalOcr(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0, 0, 0, 0, 0]), 'image/png');
+        const disabled = await extractTextWithLocalOcr(
+          Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0, 0, 0, 0, 0]),
+          'image/png'
+        );
         expect(disabled).toBeNull();
       } finally {
         setAppSetting('local_ocr_enabled', 'true');
@@ -302,10 +365,7 @@ describe('documentExtractor (Phase 2)', () => {
       ];
 
       const deadlines = findSubmissionDeadlines(peimaLines.join('\n'));
-      expect(deadlines).toEqual([
-        pkt('2026-11-12T11:00:00+05:00'),
-        pkt('2026-11-20T15:00:00+05:00')
-      ]);
+      expect(deadlines).toEqual([pkt('2026-11-12T11:00:00+05:00'), pkt('2026-11-20T15:00:00+05:00')]);
 
       const extracted = await extractFromDocument(makePdf(peimaLines), 'application/pdf', 'Tender Notice');
       expect(extracted.docType).toBe('corrigendum');
@@ -319,7 +379,12 @@ describe('documentExtractor (Phase 2)', () => {
     it('infers document type from heading text while keeping DL-10 SBD ToC safety', () => {
       expect(inferDocTypeFromText('BILL OF QUANTITIES\nCivil Works Packages', 'notice')).toBe('boq');
       expect(inferDocTypeFromText('REQUEST FOR PROPOSAL (RFP)\nConsulting Services', 'other')).toBe('rfp');
-      expect(inferDocTypeFromText('STANDARD BIDDING DOCUMENT\nTable of Contents\n8. Amendment of Bidding Documents .... 12', 'notice')).toBe('bidding-document');
+      expect(
+        inferDocTypeFromText(
+          'STANDARD BIDDING DOCUMENT\nTable of Contents\n8. Amendment of Bidding Documents .... 12',
+          'notice'
+        )
+      ).toBe('bidding-document');
       expect(inferDocTypeFromText('PRE-BID MINUTES\nClarification Responses', 'notice')).toBe('clarification');
       expect(inferDocTypeFromText('NOTICE INVITING TENDER\nSupply of Equipment', 'other')).toBe('notice');
     });

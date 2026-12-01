@@ -28,138 +28,421 @@ const PROCUREMENT_CONCEPT_CLUSTERS: { id: number; weight: number; terms: string[
     id: 0,
     weight: 2.6,
     terms: [
-      'solar', 'solarization', 'photovoltaic', 'pv system', 'pv array', 'pv module', 'pv panel',
-      'rooftop pv', 'inverter', 'net metering', 'hybrid solar', 'clean energy', 'renewable energy',
-      'green energy', 'battery bank', 'lithium battery', 'tubewell solar', 'off grid', 'grid tied',
-      'sunlight', 'solar powered', 'solar street light', 'bifacial', 'monocrystalline', 'kilowatt peak', 'kwp'
+      'solar',
+      'solarization',
+      'photovoltaic',
+      'pv system',
+      'pv array',
+      'pv module',
+      'pv panel',
+      'rooftop pv',
+      'inverter',
+      'net metering',
+      'hybrid solar',
+      'clean energy',
+      'renewable energy',
+      'green energy',
+      'battery bank',
+      'lithium battery',
+      'tubewell solar',
+      'off grid',
+      'grid tied',
+      'sunlight',
+      'solar powered',
+      'solar street light',
+      'bifacial',
+      'monocrystalline',
+      'kilowatt peak',
+      'kwp'
     ]
   },
   {
     id: 1,
     weight: 2.5,
     terms: [
-      'construction', 'civil works', 'civil engineering', 'renovation', 'rehabilitation', 'refurbishment',
-      'infrastructure', 'masonry', 'building repair', 'prefabricated', 'asphalt', 'earthwork', 'excavation',
-      'concreting', 'rcc', 'pcc', 'road construction', 'highway', 'pavement', 'bridge', 'culvert',
-      'drainage', 'sewerage', 'boundary wall', 'tiling', 'plastering', 'waterproofing', 'steel structure'
+      'construction',
+      'civil works',
+      'civil engineering',
+      'renovation',
+      'rehabilitation',
+      'refurbishment',
+      'infrastructure',
+      'masonry',
+      'building repair',
+      'prefabricated',
+      'asphalt',
+      'earthwork',
+      'excavation',
+      'concreting',
+      'rcc',
+      'pcc',
+      'road construction',
+      'highway',
+      'pavement',
+      'bridge',
+      'culvert',
+      'drainage',
+      'sewerage',
+      'boundary wall',
+      'tiling',
+      'plastering',
+      'waterproofing',
+      'steel structure'
     ]
   },
   {
     id: 2,
     weight: 2.5,
     terms: [
-      'it hardware', 'computer', 'laptop', 'notebook', 'desktop', 'workstation', 'all in one pc',
-      'server', 'rack server', 'blade server', 'datacenter', 'data center', 'storage area network',
-      'san', 'nas', 'ups', 'network switch', 'router', 'firewall', 'access point', 'wifi',
-      'fiber optic', 'peripherals', 'printer', 'scanner', 'multimedia projector', 'led display', 'computing'
+      'it hardware',
+      'computer',
+      'laptop',
+      'notebook',
+      'desktop',
+      'workstation',
+      'all in one pc',
+      'server',
+      'rack server',
+      'blade server',
+      'datacenter',
+      'data center',
+      'storage area network',
+      'san',
+      'nas',
+      'ups',
+      'network switch',
+      'router',
+      'firewall',
+      'access point',
+      'wifi',
+      'fiber optic',
+      'peripherals',
+      'printer',
+      'scanner',
+      'multimedia projector',
+      'led display',
+      'computing'
     ]
   },
   {
     id: 3,
     weight: 2.5,
     terms: [
-      'software', 'erp', 'enterprise resource planning', 'cloud', 'saas', 'database', 'application development',
-      'web portal', 'mobile app', 'management information system', 'mis', 'hmis', 'lmis', 'cybersecurity',
-      'information security', 'siem', 'antivirus', 'endpoint protection', 'license renewal', 'microsoft',
-      'oracle', 'sap', 'digitization', 'automation system', 'artificial intelligence', 'gis'
+      'software',
+      'erp',
+      'enterprise resource planning',
+      'cloud',
+      'saas',
+      'database',
+      'application development',
+      'web portal',
+      'mobile app',
+      'management information system',
+      'mis',
+      'hmis',
+      'lmis',
+      'cybersecurity',
+      'information security',
+      'siem',
+      'antivirus',
+      'endpoint protection',
+      'license renewal',
+      'microsoft',
+      'oracle',
+      'sap',
+      'digitization',
+      'automation system',
+      'artificial intelligence',
+      'gis'
     ]
   },
   {
     id: 4,
     weight: 2.5,
     terms: [
-      'medical', 'hospital', 'healthcare', 'clinical', 'surgical', 'diagnostic', 'laboratory equipment',
-      'biomedical', 'radiology', 'xray', 'x ray', 'ultrasound', 'ct scan', 'mri', 'ventilator',
-      'defibrillator', 'patient monitor', 'anesthesia', 'autoclave', 'dialysis', 'endoscopy',
-      'pathology', 'reagents', 'pharmaceutical', 'medicine', 'drugs', 'vaccine', 'surgical instruments', 'icu'
+      'medical',
+      'hospital',
+      'healthcare',
+      'clinical',
+      'surgical',
+      'diagnostic',
+      'laboratory equipment',
+      'biomedical',
+      'radiology',
+      'xray',
+      'x ray',
+      'ultrasound',
+      'ct scan',
+      'mri',
+      'ventilator',
+      'defibrillator',
+      'patient monitor',
+      'anesthesia',
+      'autoclave',
+      'dialysis',
+      'endoscopy',
+      'pathology',
+      'reagents',
+      'pharmaceutical',
+      'medicine',
+      'drugs',
+      'vaccine',
+      'surgical instruments',
+      'icu'
     ]
   },
   {
     id: 5,
     weight: 2.4,
     terms: [
-      'electrical', 'transformer', 'substation', 'grid station', 'switchgear', 'circuit breaker',
-      'transmission line', 'distribution line', 'ht cable', 'lt cable', 'conductor', 'insulator',
-      'generator', 'genset', 'diesel generator', 'avr', 'control panel', 'electrification',
-      'energy meter', 'ami meter', 'smart meter', 'power system'
+      'electrical',
+      'transformer',
+      'substation',
+      'grid station',
+      'switchgear',
+      'circuit breaker',
+      'transmission line',
+      'distribution line',
+      'ht cable',
+      'lt cable',
+      'conductor',
+      'insulator',
+      'generator',
+      'genset',
+      'diesel generator',
+      'avr',
+      'control panel',
+      'electrification',
+      'energy meter',
+      'ami meter',
+      'smart meter',
+      'power system'
     ]
   },
   {
     id: 6,
     weight: 2.4,
     terms: [
-      'hvac', 'air conditioning', 'chiller', 'cooling tower', 'air handling unit', 'ahu',
-      'vrf', 'split ac', 'inverter ac', 'ventilation', 'ducting', 'heating system', 'refrigeration', 'cold storage'
+      'hvac',
+      'air conditioning',
+      'chiller',
+      'cooling tower',
+      'air handling unit',
+      'ahu',
+      'vrf',
+      'split ac',
+      'inverter ac',
+      'ventilation',
+      'ducting',
+      'heating system',
+      'refrigeration',
+      'cold storage'
     ]
   },
   {
     id: 7,
     weight: 2.4,
     terms: [
-      'cctv', 'surveillance', 'ip camera', 'nvr', 'dvr', 'video wall', 'access control',
-      'biometric', 'turnstile', 'walkthrough gate', 'metal detector', 'baggage scanner',
-      'fire alarm', 'firefighting', 'fire suppression', 'smoke detector', 'intrusion detection'
+      'cctv',
+      'surveillance',
+      'ip camera',
+      'nvr',
+      'dvr',
+      'video wall',
+      'access control',
+      'biometric',
+      'turnstile',
+      'walkthrough gate',
+      'metal detector',
+      'baggage scanner',
+      'fire alarm',
+      'firefighting',
+      'fire suppression',
+      'smoke detector',
+      'intrusion detection'
     ]
   },
   {
     id: 8,
     weight: 2.4,
     terms: [
-      'water supply', 'filtration plant', 'reverse osmosis', 'ro plant', 'water treatment',
-      'wastewater', 'effluent treatment', 'submersible pump', 'centrifugal pump', 'pumping machinery',
-      'tubewell', 'borehole', 'hdpe pipe', 'pprc pipe', 'pipeline', 'irrigation', 'canal', 'dam'
+      'water supply',
+      'filtration plant',
+      'reverse osmosis',
+      'ro plant',
+      'water treatment',
+      'wastewater',
+      'effluent treatment',
+      'submersible pump',
+      'centrifugal pump',
+      'pumping machinery',
+      'tubewell',
+      'borehole',
+      'hdpe pipe',
+      'pprc pipe',
+      'pipeline',
+      'irrigation',
+      'canal',
+      'dam'
     ]
   },
   {
     id: 9,
     weight: 2.3,
     terms: [
-      'vehicle', 'automobile', 'pickup', 'double cabin', 'suv', 'sedan', 'motorcycle', 'ambulance',
-      'bus', 'coaster', 'truck', 'tractor', 'excavator', 'backhoe loader', 'crane', 'forklift',
-      'spare parts', 'tyres', 'tires', 'fleet', 'lubricants'
+      'vehicle',
+      'automobile',
+      'pickup',
+      'double cabin',
+      'suv',
+      'sedan',
+      'motorcycle',
+      'ambulance',
+      'bus',
+      'coaster',
+      'truck',
+      'tractor',
+      'excavator',
+      'backhoe loader',
+      'crane',
+      'forklift',
+      'spare parts',
+      'tyres',
+      'tires',
+      'fleet',
+      'lubricants'
     ]
   },
   {
     id: 10,
     weight: 2.3,
     terms: [
-      'consultancy', 'consultant', 'advisory', 'feasibility study', 'design and supervision',
-      'third party validation', 'tpv', 'audit', 'financial audit', 'technical evaluation',
-      'environmental impact assessment', 'eia', 'master plan', 'survey', 'topographic', 'geotechnical'
+      'consultancy',
+      'consultant',
+      'advisory',
+      'feasibility study',
+      'design and supervision',
+      'third party validation',
+      'tpv',
+      'audit',
+      'financial audit',
+      'technical evaluation',
+      'environmental impact assessment',
+      'eia',
+      'master plan',
+      'survey',
+      'topographic',
+      'geotechnical'
     ]
   },
   {
     id: 11,
     weight: 2.3,
     terms: [
-      'training', 'capacity building', 'skill development', 'vocational', 'curriculum',
-      'educational equipment', 'science lab', 'teaching aids', 'smart classroom', 'scholarship'
+      'training',
+      'capacity building',
+      'skill development',
+      'vocational',
+      'curriculum',
+      'educational equipment',
+      'science lab',
+      'teaching aids',
+      'smart classroom',
+      'scholarship'
     ]
   },
   {
     id: 12,
     weight: 2.2,
     terms: [
-      'furniture', 'office furniture', 'workstation desk', 'executive chair', 'revolving chair',
-      'classroom furniture', 'almirah', 'racking', 'shelving', 'interior fitout', 'furnishing'
+      'furniture',
+      'office furniture',
+      'workstation desk',
+      'executive chair',
+      'revolving chair',
+      'classroom furniture',
+      'almirah',
+      'racking',
+      'shelving',
+      'interior fitout',
+      'furnishing'
     ]
   },
   {
     id: 13,
     weight: 2.2,
     terms: [
-      'telecom', 'telecommunication', 'pabx', 'ip pbx', 'voip', 'call center', 'radio communication',
-      'vhf', 'uhf', 'microwave link', 'satellite', 'vsat', 'optical fiber'
+      'telecom',
+      'telecommunication',
+      'pabx',
+      'ip pbx',
+      'voip',
+      'call center',
+      'radio communication',
+      'vhf',
+      'uhf',
+      'microwave link',
+      'satellite',
+      'vsat',
+      'optical fiber'
     ]
   }
 ];
 
 const STOP_WORDS = new Set([
-  'the', 'and', 'for', 'with', 'from', 'under', 'into', 'near', 'of', 'in', 'on', 'at', 'to', 'by',
-  'as', 'is', 'are', 'be', 'or', 'an', 'a', 'tender', 'notice', 'inviting', 'invitation', 'bids',
-  'bid', 'bidding', 'sealed', 'quotations', 'quotation', 'rfp', 'rfq', 'eoi', 'prequalification',
-  'pakistan', 'government', 'ministry', 'department', 'authority', 'directorate', 'office', 'project',
-  'limited', 'ltd', 'pvt', 'public', 'sector', 'year', 'fy', '2025', '2026', '2027'
+  'the',
+  'and',
+  'for',
+  'with',
+  'from',
+  'under',
+  'into',
+  'near',
+  'of',
+  'in',
+  'on',
+  'at',
+  'to',
+  'by',
+  'as',
+  'is',
+  'are',
+  'be',
+  'or',
+  'an',
+  'a',
+  'tender',
+  'notice',
+  'inviting',
+  'invitation',
+  'bids',
+  'bid',
+  'bidding',
+  'sealed',
+  'quotations',
+  'quotation',
+  'rfp',
+  'rfq',
+  'eoi',
+  'prequalification',
+  'pakistan',
+  'government',
+  'ministry',
+  'department',
+  'authority',
+  'directorate',
+  'office',
+  'project',
+  'limited',
+  'ltd',
+  'pvt',
+  'public',
+  'sector',
+  'year',
+  'fy',
+  '2025',
+  '2026',
+  '2027'
 ]);
 
 /**
@@ -250,7 +533,10 @@ export const MINILM_BLOB_HEADER_HEX = '45560102';
  * Serializes a 384-dimensional Float32Array into a tagged 1,540-byte SQLite BLOB
  * (4-byte header naming the vector space + 1,536 bytes of float32 data).
  */
-export function serializeEmbedding(vec: Float32Array | null | undefined, space: EmbeddingSpace = 'fast'): Buffer | null {
+export function serializeEmbedding(
+  vec: Float32Array | null | undefined,
+  space: EmbeddingSpace = 'fast'
+): Buffer | null {
   if (!vec || vec.length !== EMBEDDING_DIM) return null;
   const out = Buffer.alloc(EMBEDDING_BLOB_BYTES);
   out[0] = BLOB_MAGIC[0];
@@ -275,7 +561,9 @@ export function readEmbeddingBlob(
 
   if (
     bytes.byteLength === EMBEDDING_BLOB_BYTES &&
-    bytes[0] === BLOB_MAGIC[0] && bytes[1] === BLOB_MAGIC[1] && bytes[2] === BLOB_VERSION
+    bytes[0] === BLOB_MAGIC[0] &&
+    bytes[1] === BLOB_MAGIC[1] &&
+    bytes[2] === BLOB_VERSION
   ) {
     offset = BLOB_HEADER_BYTES;
     space = bytes[3] === SPACE_CODES.minilm ? 'minilm' : bytes[3] === SPACE_CODES.fast ? 'fast' : 'unknown';
@@ -304,10 +592,7 @@ export function getEmbeddingSpace(buf: Buffer | Uint8Array | null | undefined): 
  * Computes Cosine Similarity between two 384-dimensional vectors in [-1.0, 1.0].
  * Returns 0 if either vector is null, mismatched, or zero-norm.
  */
-export function cosineSimilarity(
-  a: Float32Array | null | undefined,
-  b: Float32Array | null | undefined
-): number {
+export function cosineSimilarity(a: Float32Array | null | undefined, b: Float32Array | null | undefined): number {
   if (!a || !b || a.length !== b.length || a.length === 0) return 0;
   let dot = 0;
   let normA = 0;
@@ -437,7 +722,9 @@ export async function initEmbeddingModel(forceInitInTest = false): Promise<boole
       lastModelError = err?.message || 'ONNX model initialization failed';
       modelState = 'fallback_keyword_only';
       extractorPipeline = null;
-      console.warn(`[Embedding Engine] Local ONNX pipeline unavailable (${lastModelError}). Using built-in concept & keyword hybrid engine.`);
+      console.warn(
+        `[Embedding Engine] Local ONNX pipeline unavailable (${lastModelError}). Using built-in concept & keyword hybrid engine.`
+      );
       return false;
     } finally {
       initPromise = null;
@@ -452,7 +739,9 @@ export async function initEmbeddingModel(forceInitInTest = false): Promise<boole
  * or falls back seamlessly to `computeFastSemanticEmbedding`, reporting which vector space the
  * result is in so callers that persist it can tag the BLOB correctly.
  */
-export async function generateEmbeddingWithSpaceAsync(rawText: string): Promise<{ vec: Float32Array; space: EmbeddingSpace }> {
+export async function generateEmbeddingWithSpaceAsync(
+  rawText: string
+): Promise<{ vec: Float32Array; space: EmbeddingSpace }> {
   const norm = normalizeEmbeddingText(rawText);
   if (!norm) return { vec: new Float32Array(EMBEDDING_DIM), space: 'fast' };
   const modelVec = await embedWithModelAsync(norm);

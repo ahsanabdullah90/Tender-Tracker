@@ -78,11 +78,15 @@ describe('Embedding vector spaces are never mixed', () => {
     const fastOnly = computeTextSemanticSimilarity(a, b);
     const same = unitVector(7); // identical numbers on both sides would score 1.0 if compared
 
-    expect(computeTextSemanticSimilarity(a, b, serializeEmbedding(same, 'minilm'), serializeEmbedding(same, 'fast'))).toBeCloseTo(fastOnly, 6);
+    expect(
+      computeTextSemanticSimilarity(a, b, serializeEmbedding(same, 'minilm'), serializeEmbedding(same, 'fast'))
+    ).toBeCloseTo(fastOnly, 6);
     const legacy = Buffer.from(same.buffer.slice(0));
     expect(computeTextSemanticSimilarity(a, b, legacy, legacy)).toBeCloseTo(fastOnly, 6);
     // Two MiniLM vectors are compared in the MiniLM space
-    expect(computeTextSemanticSimilarity(a, b, serializeEmbedding(same, 'minilm'), serializeEmbedding(same, 'minilm'))).toBeCloseTo(1.0, 5);
+    expect(
+      computeTextSemanticSimilarity(a, b, serializeEmbedding(same, 'minilm'), serializeEmbedding(same, 'minilm'))
+    ).toBeCloseTo(1.0, 5);
   });
 
   it('tags new embeddings by the engine that produced them', async () => {
@@ -96,7 +100,10 @@ describe('Embedding vector spaces are never mixed', () => {
     const modelBlob = serializeEmbedding(unitVector(3), 'minilm')!;
     db.prepare('UPDATE tenders SET embedding = ? WHERE id = ?').run(modelBlob, t.id);
 
-    updateTenderFields(t.id, { cached_dossiers: [{ label: 'x', localPath: '/x', mimeType: 'application/pdf' }], closing_date: '2026-12-01T09:00:00.000Z' });
+    updateTenderFields(t.id, {
+      cached_dossiers: [{ label: 'x', localPath: '/x', mimeType: 'application/pdf' }],
+      closing_date: '2026-12-01T09:00:00.000Z'
+    });
     expect(getEmbeddingSpace(tenderBlob(t.id))).toBe('minilm');
 
     updateTenderFields(t.id, { description: 'Supply and installation of rack servers' });

@@ -31,22 +31,55 @@ describe('World Bank Procurement Notices (Pakistan) Adapter (worldbank)', () => 
     expect(wbPortal.fileCode).toBe('WB');
     expect(wbPortal.tier).toBe('http');
     expect(getPortalAdapter('worldbank')).toBe(worldbankAdapter);
-    expect(extractWorldBankNoticeId('https://projects.worldbank.org/en/projects-operations/procurement-detail/op00484382')).toBe('OP00484382');
-    expect(isDetailPageDiscoveryUrl('https://projects.worldbank.org/en/projects-operations/procurement-detail/OP00484382', 'worldbank')).toBe(true);
+    expect(
+      extractWorldBankNoticeId('https://projects.worldbank.org/en/projects-operations/procurement-detail/op00484382')
+    ).toBe('OP00484382');
+    expect(
+      isDetailPageDiscoveryUrl(
+        'https://projects.worldbank.org/en/projects-operations/procurement-detail/OP00484382',
+        'worldbank'
+      )
+    ).toBe(true);
   });
 
   it('filters firm notices vs INDV/award/cancelled/foreign entries and parses PKT deadlines accurately', () => {
-    expect(isWorldBankFirmNotice({ project_ctry_name: 'Pakistan', notice_status: 'Published', notice_type: 'Invitation for Bids', procurement_method_code: 'RFB' })).toBe(true);
-    expect(isWorldBankFirmNotice({ project_ctry_name: 'Pakistan', procurement_method_code: 'INDV', bid_reference_no: 'PK-PROJ-1-CS-INDV' })).toBe(false);
-    expect(isWorldBankFirmNotice({ project_ctry_name: 'Pakistan', procurement_method_name: 'Individual Consultant Selection' })).toBe(false);
+    expect(
+      isWorldBankFirmNotice({
+        project_ctry_name: 'Pakistan',
+        notice_status: 'Published',
+        notice_type: 'Invitation for Bids',
+        procurement_method_code: 'RFB'
+      })
+    ).toBe(true);
+    expect(
+      isWorldBankFirmNotice({
+        project_ctry_name: 'Pakistan',
+        procurement_method_code: 'INDV',
+        bid_reference_no: 'PK-PROJ-1-CS-INDV'
+      })
+    ).toBe(false);
+    expect(
+      isWorldBankFirmNotice({
+        project_ctry_name: 'Pakistan',
+        procurement_method_name: 'Individual Consultant Selection'
+      })
+    ).toBe(false);
     expect(isWorldBankFirmNotice({ project_ctry_name: 'Pakistan', notice_type: 'Contract Award' })).toBe(false);
-    expect(isWorldBankFirmNotice({ project_ctry_name: 'Pakistan', notice_type: 'General Procurement Notice' })).toBe(false);
+    expect(isWorldBankFirmNotice({ project_ctry_name: 'Pakistan', notice_type: 'General Procurement Notice' })).toBe(
+      false
+    );
     expect(isWorldBankFirmNotice({ project_ctry_name: 'Pakistan', notice_status: 'Cancelled' })).toBe(false);
     expect(isWorldBankFirmNotice({ project_ctry_name: 'Nigeria', notice_status: 'Published' })).toBe(false);
 
-    expect(parseWorldBankDeadline('2026-12-17T00:00:00Z', '11:30')).toBe(new Date('2026-12-17T11:30:00+05:00').toISOString());
-    expect(parseWorldBankDeadline('2026-12-17T00:00:00Z', '00:00')).toBe(new Date('2026-12-17T17:00:00+05:00').toISOString());
-    expect(parseWorldBankDeadline('2026-12-17T00:00:00Z', null)).toBe(new Date('2026-12-17T17:00:00+05:00').toISOString());
+    expect(parseWorldBankDeadline('2026-12-17T00:00:00Z', '11:30')).toBe(
+      new Date('2026-12-17T11:30:00+05:00').toISOString()
+    );
+    expect(parseWorldBankDeadline('2026-12-17T00:00:00Z', '00:00')).toBe(
+      new Date('2026-12-17T17:00:00+05:00').toISOString()
+    );
+    expect(parseWorldBankDeadline('2026-12-17T00:00:00Z', null)).toBe(
+      new Date('2026-12-17T17:00:00+05:00').toISOString()
+    );
   });
 
   it('maps active Pakistan firm record with location, corrigendum flag, and downloadable attachments', () => {
@@ -81,7 +114,10 @@ describe('World Bank Procurement Notices (Pakistan) Adapter (worldbank)', () => 
     expect(item!.attachmentUrls).toContain('https://spa.gos.pk/rfp/media-rfp.pdf');
 
     // Already expired row is filtered out
-    const expired = mapWorldBankRecordToScrapedItem({ ...rec, submission_deadline_date: '2026-11-10T00:00:00Z' }, nowMs);
+    const expired = mapWorldBankRecordToScrapedItem(
+      { ...rec, submission_deadline_date: '2026-11-10T00:00:00Z' },
+      nowMs
+    );
     expect(expired).toBeNull();
   });
 
@@ -108,7 +144,12 @@ describe('World Bank Procurement Notices (Pakistan) Adapter (worldbank)', () => 
         return { ok: false, status: 503, text: async () => 'Busy' } as any;
       }
       if (url.includes('os=0')) {
-        return { ok: true, status: 200, text: async () => JSON.stringify({ total: '100', procnotices: Object.fromEntries(page1Records.map((r, i) => [`k${i}`, r])) }) } as any;
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({ total: '100', procnotices: Object.fromEntries(page1Records.map((r, i) => [`k${i}`, r])) })
+        } as any;
       }
       // Page 2 has only expired entries
       return {

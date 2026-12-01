@@ -92,11 +92,7 @@ function applyDotStuffing(rawMime: string): string {
 /**
  * Formats a `DigestSummary` into plain text, sanitized HTML table, and RFC 5322 MIME payload.
  */
-export function formatDigestEmail(
-  summary: DigestSummary,
-  from: string,
-  recipients: string[]
-): FormattedDigestEmail {
+export function formatDigestEmail(summary: DigestSummary, from: string, recipients: string[]): FormattedDigestEmail {
   const safeFrom = sanitizeHeaderValue(from);
   const safeRecipients = recipients.map(sanitizeHeaderValue);
   const subject = sanitizeHeaderValue(
@@ -132,7 +128,9 @@ export function formatDigestEmail(
       const titleCell = safeUrl
         ? `<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title)}</a>`
         : escapeHtml(item.title);
-      const refHtml = item.reference_no ? `<div style="color:#64748b;font-size:12px;">Ref: ${escapeHtml(item.reference_no)}</div>` : '';
+      const refHtml = item.reference_no
+        ? `<div style="color:#64748b;font-size:12px;">Ref: ${escapeHtml(item.reference_no)}</div>`
+        : '';
       return `<tr>
         <td style="padding:8px;border:1px solid #cbd5e1;vertical-align:top;">${titleCell}${refHtml}</td>
         <td style="padding:8px;border:1px solid #cbd5e1;vertical-align:top;">${escapeHtml(item.organization)}</td>
@@ -296,7 +294,13 @@ async function expectCommand(
   return res;
 }
 
-function connectSocket(host: string, port: number, secure: boolean, timeoutMs: number, rejectUnauthorized: boolean): Promise<net.Socket> {
+function connectSocket(
+  host: string,
+  port: number,
+  secure: boolean,
+  timeoutMs: number,
+  rejectUnauthorized: boolean
+): Promise<net.Socket> {
   return new Promise((resolve, reject) => {
     const socket = secure
       ? tls.connect({ host, port, servername: host, rejectUnauthorized })
@@ -428,8 +432,20 @@ export async function sendSmtpMail(
         await expectCommand(activeSocket, reader, `AUTH PLAIN ${plainToken}`, [235], 'AUTH PLAIN');
       } else {
         await expectCommand(activeSocket, reader, 'AUTH LOGIN', [334], 'AUTH LOGIN');
-        await expectCommand(activeSocket, reader, Buffer.from(user, 'utf8').toString('base64'), [334], 'AUTH LOGIN user');
-        await expectCommand(activeSocket, reader, Buffer.from(pass, 'utf8').toString('base64'), [235], 'AUTH LOGIN pass');
+        await expectCommand(
+          activeSocket,
+          reader,
+          Buffer.from(user, 'utf8').toString('base64'),
+          [334],
+          'AUTH LOGIN user'
+        );
+        await expectCommand(
+          activeSocket,
+          reader,
+          Buffer.from(pass, 'utf8').toString('base64'),
+          [235],
+          'AUTH LOGIN pass'
+        );
       }
     }
 
@@ -443,7 +459,9 @@ export async function sendSmtpMail(
     activeSocket.write(`${email.rawMime}\r\n.\r\n`);
     const dataRes = await dataWait;
     if (dataRes.code !== 250) {
-      throw new Error(`SMTP DATA rejected (${dataRes.code}): ${dataRes.lines[dataRes.lines.length - 1] || 'unknown error'}`);
+      throw new Error(
+        `SMTP DATA rejected (${dataRes.code}): ${dataRes.lines[dataRes.lines.length - 1] || 'unknown error'}`
+      );
     }
 
     try {

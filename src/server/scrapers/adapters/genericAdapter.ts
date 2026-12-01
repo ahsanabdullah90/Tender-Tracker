@@ -34,30 +34,38 @@ export function parseGenericPortalHtml($: cheerio.CheerioAPI, portal: PortalDefi
   ].join(', ');
 
   $(selector).each((_, el) => {
-    if ($(el).closest('select, nav, header, footer, .job-search, .search-form, .filter-bar, .pagination, aside').length > 0) return;
+    if (
+      $(el).closest('select, nav, header, footer, .job-search, .search-form, .filter-bar, .pagination, aside').length >
+      0
+    )
+      return;
     if ($(el).closest('form:not(#aspnetForm):not(#form1)').length > 0) return;
-    if ($(el).is('article') && $(el).find('table, tbody tr, .tender-row, .tender-card, .job-post-item').length > 0) return;
-    if ($(el).is('th') || $(el).closest('thead').length > 0 || $(el).find('th').length > $(el).find('td').length) return;
+    if ($(el).is('article') && $(el).find('table, tbody tr, .tender-row, .tender-card, .job-post-item').length > 0)
+      return;
+    if ($(el).is('th') || $(el).closest('thead').length > 0 || $(el).find('th').length > $(el).find('td').length)
+      return;
 
     const rowText = $(el).text().replace(/\s+/g, ' ').trim();
     if (!rowText || rowText.length < 20) return;
 
     let chosenHref: string | undefined;
     let chosenLinkText = '';
-    $(el).find('a[href]').each((__, aEl) => {
-      const aText = $(aEl).text().replace(/\s+/g, ' ').trim();
-      const aHref = $(aEl).attr('href');
-      if (!chosenHref && aHref) chosenHref = aHref;
-      if (!chosenLinkText && aText.length > 5 && !GENERIC_LINK_LABELS.test(aText) && !parseDateString(aText)) {
-        chosenLinkText = aText;
-        if (aHref) chosenHref = aHref;
-      }
-    });
+    $(el)
+      .find('a[href]')
+      .each((__, aEl) => {
+        const aText = $(aEl).text().replace(/\s+/g, ' ').trim();
+        const aHref = $(aEl).attr('href');
+        if (!chosenHref && aHref) chosenHref = aHref;
+        if (!chosenLinkText && aText.length > 5 && !GENERIC_LINK_LABELS.test(aText) && !parseDateString(aText)) {
+          chosenLinkText = aText;
+          if (aHref) chosenHref = aHref;
+        }
+      });
 
     if (
       chosenHref &&
       (/\/(category|tag|searchresults?|search|login)(\/|$)/i.test(chosenHref) ||
-       /^(all newspapers|newspapers?|canteen|all categories)$/i.test(chosenLinkText))
+        /^(all newspapers|newspapers?|canteen|all categories)$/i.test(chosenLinkText))
     ) {
       return;
     }
@@ -95,11 +103,19 @@ export function parseGenericPortalHtml($: cheerio.CheerioAPI, portal: PortalDefi
 
     let { publishDate, closingDate } = extractDatesFromText(rowText);
     if (!closingDate) {
-      const closingCellText = $(el).find('.views-field-field-tender-closing-date, td:nth-child(4), td:nth-child(3)').first().text().trim();
+      const closingCellText = $(el)
+        .find('.views-field-field-tender-closing-date, td:nth-child(4), td:nth-child(3)')
+        .first()
+        .text()
+        .trim();
       closingDate = parseDateString(closingCellText);
     }
     if (!publishDate) {
-      const openingCellText = $(el).find('.views-field-field-tender-opening-date, td:nth-child(3), td:nth-child(2)').first().text().trim();
+      const openingCellText = $(el)
+        .find('.views-field-field-tender-opening-date, td:nth-child(3), td:nth-child(2)')
+        .first()
+        .text()
+        .trim();
       const candidatePub = parseDateString(openingCellText);
       if (candidatePub && candidatePub !== closingDate) {
         publishDate = candidatePub;
@@ -131,9 +147,12 @@ export function parseGenericPortalHtml($: cheerio.CheerioAPI, portal: PortalDefi
       const fullUrl = resolvePortalUrl(href, portal);
       if (seenUrls.has(fullUrl)) return;
 
-      const fileSlug = safeDecodeURIComponent(fullUrl.split('/').pop() || '').replace(/\.pdf$/i, '').replace(/[-_]+/g, ' ').trim();
+      const fileSlug = safeDecodeURIComponent(fullUrl.split('/').pop() || '')
+        .replace(/\.pdf$/i, '')
+        .replace(/[-_]+/g, ' ')
+        .trim();
       const aText = $(aEl).text().replace(/\s+/g, ' ').trim();
-      const title = (!aText || GENERIC_LINK_LABELS.test(aText)) ? fileSlug : aText;
+      const title = !aText || GENERIC_LINK_LABELS.test(aText) ? fileSlug : aText;
       if (title.length <= 5) return;
       if (isNonBidEvaluationOrPlanTitle(title, fullUrl)) return;
 

@@ -158,11 +158,9 @@ describe('ocrService', () => {
       process.env.GEMINI_API_KEY = 'valid-test-key';
       const dummyBuffer = Buffer.from('fake image data');
 
-      mockGenerateContent
-        .mockRejectedValueOnce(new Error('503 Service Unavailable'))
-        .mockResolvedValueOnce({
-          text: JSON.stringify(expectedOcr)
-        });
+      mockGenerateContent.mockRejectedValueOnce(new Error('503 Service Unavailable')).mockResolvedValueOnce({
+        text: JSON.stringify(expectedOcr)
+      });
 
       const result = await extractTenderFromImage(dummyBuffer);
       expect(result).toEqual(expectedOcr);
@@ -266,7 +264,8 @@ describe('ocrService', () => {
       });
 
       const items = await extractTenderListFromHtmlWithAI({
-        compactedHtml: 'Balochistan Public Procurement Notice: Supply and Installation of Solar Street Lights in Quetta [NIT](/Reports/NIT_881.pdf)',
+        compactedHtml:
+          'Balochistan Public Procurement Notice: Supply and Installation of Solar Street Lights in Quetta [NIT](/Reports/NIT_881.pdf)',
         portalName: 'Balochistan BPPRA',
         baseUrl: 'https://bpptwo.vdc.services:5451',
         tendersUrl: 'https://bpptwo.vdc.services:5451/Tenders'
@@ -301,17 +300,19 @@ describe('ocrService', () => {
 
   describe('Plan A: Structured BidBrief extraction', () => {
     it('parses and normalizes optional bidBrief while omitting empty bidBriefs', () => {
-      const withBrief = parseAndRepairTenderJson(JSON.stringify({
-        ...expectedOcr,
-        bidBrief: {
-          bidSecurityAmount: '2% CDR of estimated cost',
-          tenderFee: 'PKR 5,000',
-          requiredRegistrations: ['PEC C5', 'NTN/GST', ''],
-          requiredExperience: '3 years school solarization projects',
-          deliverablesSummary: ['10kW hybrid solar plant', '2-year O&M'],
-          bidMethod: 'Single Stage - Two Envelope'
-        }
-      }));
+      const withBrief = parseAndRepairTenderJson(
+        JSON.stringify({
+          ...expectedOcr,
+          bidBrief: {
+            bidSecurityAmount: '2% CDR of estimated cost',
+            tenderFee: 'PKR 5,000',
+            requiredRegistrations: ['PEC C5', 'NTN/GST', ''],
+            requiredExperience: '3 years school solarization projects',
+            deliverablesSummary: ['10kW hybrid solar plant', '2-year O&M'],
+            bidMethod: 'Single Stage - Two Envelope'
+          }
+        })
+      );
 
       expect(withBrief?.bidBrief).toEqual({
         bidSecurityAmount: '2% CDR of estimated cost',
@@ -322,17 +323,19 @@ describe('ocrService', () => {
         bidMethod: 'Single Stage - Two Envelope'
       });
 
-      const withEmptyBrief = parseAndRepairTenderJson(JSON.stringify({
-        ...expectedOcr,
-        bidBrief: {
-          bidSecurityAmount: null,
-          tenderFee: '',
-          requiredRegistrations: [],
-          requiredExperience: null,
-          deliverablesSummary: [],
-          bidMethod: null
-        }
-      }));
+      const withEmptyBrief = parseAndRepairTenderJson(
+        JSON.stringify({
+          ...expectedOcr,
+          bidBrief: {
+            bidSecurityAmount: null,
+            tenderFee: '',
+            requiredRegistrations: [],
+            requiredExperience: null,
+            deliverablesSummary: [],
+            bidMethod: null
+          }
+        })
+      );
 
       expect(withEmptyBrief).toEqual(expectedOcr);
       expect('bidBrief' in (withEmptyBrief || {})).toBe(false);

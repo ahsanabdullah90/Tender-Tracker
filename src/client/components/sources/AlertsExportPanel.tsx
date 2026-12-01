@@ -37,11 +37,7 @@ const DEFAULT_SMTP_FORM: SmtpFormState = {
 };
 
 /** Settings panel for Daily Digest (Webhook + SMTP Email) notifications and Excel CSV exports. */
-export function AlertsExportPanel({
-  storage,
-  onMessage,
-  onReload
-}: AlertsExportPanelProps) {
+export function AlertsExportPanel({ storage, onMessage, onReload }: AlertsExportPanelProps) {
   const [scope, setScope] = useState('all');
   const [digestForm, setDigestForm] = useState({
     enabled: false,
@@ -104,9 +100,7 @@ export function AlertsExportPanel({
               <Chip tone={digestSummary.unacknowledgedCorrigendaCount > 0 ? 'warn' : 'neutral'}>
                 {digestSummary.unacknowledgedCorrigendaCount} unread corrigenda
               </Chip>
-              <Chip tone="neutral">
-                {digestSummary.newMatchesLast24hCount} new in 24h
-              </Chip>
+              <Chip tone="neutral">{digestSummary.newMatchesLast24hCount} new in 24h</Chip>
             </div>
           )}
 
@@ -114,7 +108,10 @@ export function AlertsExportPanel({
             <input
               type="checkbox"
               checked={digestForm.enabled}
-              onChange={e => { setDigestDirty(true); setDigestForm(f => ({ ...f, enabled: e.target.checked })); }}
+              onChange={e => {
+                setDigestDirty(true);
+                setDigestForm(f => ({ ...f, enabled: e.target.checked }));
+              }}
               className="h-4 w-4 rounded border-line"
             />
             <span>Enable daily digest webhook (08:00 PKT)</span>
@@ -127,7 +124,10 @@ export function AlertsExportPanel({
                 min={6}
                 max={336}
                 value={digestForm.withinHours}
-                onChange={e => { setDigestDirty(true); setDigestForm(f => ({ ...f, withinHours: Number(e.target.value) })); }}
+                onChange={e => {
+                  setDigestDirty(true);
+                  setDigestForm(f => ({ ...f, withinHours: Number(e.target.value) }));
+                }}
                 className={FIELD_INPUT_CLASS}
               />
             </Field>
@@ -137,7 +137,10 @@ export function AlertsExportPanel({
                   type="url"
                   placeholder="https://hooks.slack.com/services/..."
                   value={digestForm.webhookUrl}
-                  onChange={e => { setDigestDirty(true); setDigestForm(f => ({ ...f, webhookUrl: e.target.value })); }}
+                  onChange={e => {
+                    setDigestDirty(true);
+                    setDigestForm(f => ({ ...f, webhookUrl: e.target.value }));
+                  }}
                   className={FIELD_INPUT_CLASS}
                 />
               </Field>
@@ -155,7 +158,10 @@ export function AlertsExportPanel({
                 <input
                   type="checkbox"
                   checked={smtpForm.enabled}
-                  onChange={e => { setSmtpDirty(true); setSmtpForm(f => ({ ...f, enabled: e.target.checked })); }}
+                  onChange={e => {
+                    setSmtpDirty(true);
+                    setSmtpForm(f => ({ ...f, enabled: e.target.checked }));
+                  }}
                   className="h-3.5 w-3.5 rounded border-line"
                 />
                 <span>Enable daily email digest (SMTP, 08:00 PKT)</span>
@@ -169,7 +175,10 @@ export function AlertsExportPanel({
                     type="text"
                     placeholder="smtp.gmail.com"
                     value={smtpForm.host}
-                    onChange={e => { setSmtpDirty(true); setSmtpForm(f => ({ ...f, host: e.target.value })); }}
+                    onChange={e => {
+                      setSmtpDirty(true);
+                      setSmtpForm(f => ({ ...f, host: e.target.value }));
+                    }}
                     className={FIELD_INPUT_CLASS}
                   />
                 </Field>
@@ -180,7 +189,10 @@ export function AlertsExportPanel({
                   min={1}
                   max={65535}
                   value={smtpForm.port}
-                  onChange={e => { setSmtpDirty(true); setSmtpForm(f => ({ ...f, port: Number(e.target.value) })); }}
+                  onChange={e => {
+                    setSmtpDirty(true);
+                    setSmtpForm(f => ({ ...f, port: Number(e.target.value) }));
+                  }}
                   className={FIELD_INPUT_CLASS}
                 />
               </Field>
@@ -211,28 +223,45 @@ export function AlertsExportPanel({
                   type="text"
                   placeholder="alerts@example.com"
                   value={smtpForm.user}
-                  onChange={e => { setSmtpDirty(true); setSmtpForm(f => ({ ...f, user: e.target.value })); }}
+                  onChange={e => {
+                    setSmtpDirty(true);
+                    setSmtpForm(f => ({ ...f, user: e.target.value }));
+                  }}
                   className={FIELD_INPUT_CLASS}
                 />
               </Field>
               <Field
                 label="SMTP Password / App Password"
-                hint={smtpForm.hasPassword && !smtpForm.clearPassword ? 'Leave blank to keep existing saved password.' : undefined}
+                hint={
+                  smtpForm.hasPassword && !smtpForm.clearPassword
+                    ? 'Leave blank to keep existing saved password.'
+                    : undefined
+                }
               >
                 <div className="flex items-center gap-2">
                   <input
                     type="password"
                     autoComplete="new-password"
-                    placeholder={smtpForm.hasPassword && !smtpForm.clearPassword ? '•••••••• (saved)' : 'App password or SMTP secret'}
+                    placeholder={
+                      smtpForm.hasPassword && !smtpForm.clearPassword
+                        ? '•••••••• (saved)'
+                        : 'App password or SMTP secret'
+                    }
                     value={smtpForm.pass}
-                    onChange={e => { setSmtpDirty(true); setSmtpForm(f => ({ ...f, pass: e.target.value, clearPassword: false })); }}
+                    onChange={e => {
+                      setSmtpDirty(true);
+                      setSmtpForm(f => ({ ...f, pass: e.target.value, clearPassword: false }));
+                    }}
                     className={FIELD_INPUT_CLASS}
                   />
                   {smtpForm.hasPassword && (
                     <Button
                       size="sm"
                       variant={smtpForm.clearPassword ? 'danger' : 'ghost'}
-                      onClick={() => { setSmtpDirty(true); setSmtpForm(f => ({ ...f, pass: '', clearPassword: !f.clearPassword })); }}
+                      onClick={() => {
+                        setSmtpDirty(true);
+                        setSmtpForm(f => ({ ...f, pass: '', clearPassword: !f.clearPassword }));
+                      }}
                     >
                       {smtpForm.clearPassword ? 'Clearing' : 'Clear'}
                     </Button>
@@ -247,7 +276,10 @@ export function AlertsExportPanel({
                   type="email"
                   placeholder="tenders@yourfirm.com"
                   value={smtpForm.from}
-                  onChange={e => { setSmtpDirty(true); setSmtpForm(f => ({ ...f, from: e.target.value })); }}
+                  onChange={e => {
+                    setSmtpDirty(true);
+                    setSmtpForm(f => ({ ...f, from: e.target.value }));
+                  }}
                   className={FIELD_INPUT_CLASS}
                 />
               </Field>
@@ -256,7 +288,10 @@ export function AlertsExportPanel({
                   type="text"
                   placeholder="bidmanager@yourfirm.com, director@yourfirm.com"
                   value={smtpForm.to}
-                  onChange={e => { setSmtpDirty(true); setSmtpForm(f => ({ ...f, to: e.target.value })); }}
+                  onChange={e => {
+                    setSmtpDirty(true);
+                    setSmtpForm(f => ({ ...f, to: e.target.value }));
+                  }}
                   className={FIELD_INPUT_CLASS}
                 />
               </Field>
@@ -268,7 +303,11 @@ export function AlertsExportPanel({
               variant="primary"
               disabled={digestSaving}
               onClick={async () => {
-                if (!Number.isFinite(digestForm.withinHours) || digestForm.withinHours < 6 || digestForm.withinHours > 336) {
+                if (
+                  !Number.isFinite(digestForm.withinHours) ||
+                  digestForm.withinHours < 6 ||
+                  digestForm.withinHours > 336
+                ) {
                   onMessage('Alert window must be between 6 and 336 hours.');
                   return;
                 }
@@ -332,7 +371,8 @@ export function AlertsExportPanel({
                     { channel: 'all' }
                   );
                   const channels = (res.sentChannels || []).join(' + ') || 'configured channel';
-                  const warnSuffix = res.warnings && res.warnings.length > 0 ? ` (warning: ${res.warnings.join('; ')})` : '';
+                  const warnSuffix =
+                    res.warnings && res.warnings.length > 0 ? ` (warning: ${res.warnings.join('; ')})` : '';
                   onMessage(`Test digest sent via ${channels}${warnSuffix}.`);
                 } catch (err: any) {
                   onMessage(err?.message || 'Could not send test digest.');
@@ -388,7 +428,10 @@ export function AlertsExportPanel({
                 }
               }}
             >
-              <RotateCw aria-hidden="true" className={`h-4 w-4 ${digestRefreshing ? 'motion-safe:animate-spin' : ''}`} />
+              <RotateCw
+                aria-hidden="true"
+                className={`h-4 w-4 ${digestRefreshing ? 'motion-safe:animate-spin' : ''}`}
+              />
               {digestRefreshing ? 'Refreshing…' : 'Refresh digest'}
             </Button>
           </div>
@@ -398,13 +441,22 @@ export function AlertsExportPanel({
       <DataSection title="Export to Excel" description="Downloads a spreadsheet file you can open in Excel.">
         <div className="flex flex-wrap items-end gap-3">
           <Field label="What to include">
-            <select value={scope} onChange={e => setScope(e.target.value)} className="h-10 rounded-lg border border-line bg-surface px-3">
+            <select
+              value={scope}
+              onChange={e => setScope(e.target.value)}
+              className="h-10 rounded-lg border border-line bg-surface px-3"
+            >
               <option value="all">Everything</option>
               <option value="inbox">Inbox only</option>
               <option value="pipeline">Pipeline only</option>
             </select>
           </Field>
-          <Button variant="primary" onClick={() => { window.location.href = `/api/export/csv?scope=${scope}`; }}>
+          <Button
+            variant="primary"
+            onClick={() => {
+              window.location.href = `/api/export/csv?scope=${scope}`;
+            }}
+          >
             <Download className="h-4 w-4" /> Export
           </Button>
         </div>

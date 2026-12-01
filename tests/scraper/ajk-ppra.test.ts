@@ -25,7 +25,12 @@ describe('AJK PPRA (ajk_ppra) statutory connector', () => {
     expect(ajk!.fileCode).toBe('AJKPPRA');
 
     expect(getPortalFileCode('ajk_ppra')).toBe('AJKPPRA');
-    expect(inferDocType('Download File', 'https://www.ajkppra.gov.pk/uploadfiles/tenderdocuments/1794998019JARBJ - Corr. 6704.pdf')).toBe('corrigendum');
+    expect(
+      inferDocType(
+        'Download File',
+        'https://www.ajkppra.gov.pk/uploadfiles/tenderdocuments/1794998019JARBJ - Corr. 6704.pdf'
+      )
+    ).toBe('corrigendum');
   });
 
   it('parses Section 3g AJK PPRA table rows, strips badge counts, resolves inline Corrigendum PDFs, and skips Sales/Auction/Disposal rows', () => {
@@ -55,7 +60,9 @@ describe('AJK PPRA (ajk_ppra) statutory connector', () => {
 
     const second = result.items[1];
     expect(second.referenceNo).toBe('AJKPPRA-6716');
-    expect(second.title).toBe('Construction, Upgradation & Improvement of Education Facilities in AJK District Bagh (EEC)');
+    expect(second.title).toBe(
+      'Construction, Upgradation & Improvement of Education Facilities in AJK District Bagh (EEC)'
+    );
     expect(second.organization).toBe('Elementary and Secondary Education (Education Department)');
     expect(second.location).toBe('Bagh, Azad Kashmir');
     expect(second.publishDate).toBe('2026-11-16T09:00:00.000Z');

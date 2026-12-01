@@ -44,11 +44,7 @@ import {
 import { applyDocumentScopeToTracks, matchTracks } from '../domain/trackMatcher.js';
 import { applyDocumentResultToTender, reconcilePostDocumentDuplicate } from '../services/documentApply.js';
 import { Tender } from '../../shared/types.js';
-import {
-  defaultNetworkMonitor,
-  isTransientNetworkError,
-  type NetworkMonitor
-} from '../services/networkMonitor.js';
+import { defaultNetworkMonitor, isTransientNetworkError, type NetworkMonitor } from '../services/networkMonitor.js';
 import { reportIgnoredError } from '../../shared/errors.js';
 
 /**
@@ -132,7 +128,9 @@ export class IngestWorker {
             completedInRun: prevDocQueue?.completedInRun ?? 0,
             lastUpdatedAt: prevDocQueue?.lastUpdatedAt ?? null
           });
-        } catch (err) { reportIgnoredError('IngestWorker', err); }
+        } catch (err) {
+          reportIgnoredError('IngestWorker', err);
+        }
       }
 
       // Group jobs by tender_id (preserving claim order across tenders and strict priority order within a tender)
@@ -179,7 +177,9 @@ export class IngestWorker {
             },
             batchVisibleChange ? { documentsUpdated: true } : undefined
           );
-        } catch (err) { reportIgnoredError('IngestWorker', err); }
+        } catch (err) {
+          reportIgnoredError('IngestWorker', err);
+        }
       }
     } finally {
       this.running = false;
@@ -277,7 +277,9 @@ export class IngestWorker {
             completedInRun: totalReport.completed,
             lastUpdatedAt
           });
-        } catch (err) { reportIgnoredError('IngestWorker', err); }
+        } catch (err) {
+          reportIgnoredError('IngestWorker', err);
+        }
       }
     }
 
@@ -610,7 +612,11 @@ async function finalizeAwaitingScopeAfterJobFailure(tenderId: string): Promise<v
  *  - 'removed': no match and no documents left; the row is deleted and suppressed so the next
  *    scan does not download it again.
  */
-function decideAwaitingScope(tender: Tender, result: DocumentExtractionResult, jobId: string): 'released' | 'waiting' | 'removed' {
+function decideAwaitingScope(
+  tender: Tender,
+  result: DocumentExtractionResult,
+  jobId: string
+): 'released' | 'waiting' | 'removed' {
   const activeTracks = getAllDomainTracks().filter(t => t.is_active === 1);
   const scope = [result.scopeText, result.summaryScope].filter(Boolean).join(' ');
   const listing = {
@@ -621,9 +627,17 @@ function decideAwaitingScope(tender: Tender, result: DocumentExtractionResult, j
     directUrl: tender.direct_url
   };
   if (scope.trim()) {
-    const rescored = applyDocumentScopeToTracks({ matchedTracks: [], matchedKeywords: [] }, listing, scope, activeTracks);
+    const rescored = applyDocumentScopeToTracks(
+      { matchedTracks: [], matchedKeywords: [] },
+      listing,
+      scope,
+      activeTracks
+    );
     if (rescored.tracks.length > 0) {
-      const { matchScore } = matchTracks({ ...listing, description: `${tender.description || ''} ${scope}` }, activeTracks);
+      const { matchScore } = matchTracks(
+        { ...listing, description: `${tender.description || ''} ${scope}` },
+        activeTracks
+      );
       setTenderTracksAndRelease(tender.id, rescored.tracks, rescored.keywords, matchScore);
       return 'released';
     }

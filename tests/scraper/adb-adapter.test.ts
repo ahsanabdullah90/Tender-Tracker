@@ -117,7 +117,9 @@ describe('Upgrade 3.3: Asian Development Bank (adb) Pakistan Adapter', () => {
     const parsedDetail = parseAdbDetailHtml(detailHtml);
     expect(parsedDetail.issuingOrg).toBe('National Transmission and Despatch Company (NTDC)');
     expect(parsedDetail.bidBrief.bidMethod).toBe('International Competitive Bidding');
-    expect(parsedDetail.attachmentUrls).toEqual(['https://www.adb.org/sites/default/files/tender-docs/bidding-doc.pdf']);
+    expect(parsedDetail.attachmentUrls).toEqual([
+      'https://www.adb.org/sites/default/files/tender-docs/bidding-doc.pdf'
+    ]);
 
     const enriched = await adbAdapter.enrichDetail!({
       tender: {

@@ -27,7 +27,7 @@ export function AddTenderModal({ open, onClose, onTenderCreated }: AddTenderModa
     estimated_value: '',
     portal_name: 'Manual Entry',
     direct_url: '',
-    description: '',
+    description: ''
   });
 
   const resetForm = () => {
@@ -43,7 +43,7 @@ export function AddTenderModal({ open, onClose, onTenderCreated }: AddTenderModa
       estimated_value: '',
       portal_name: 'Manual Entry',
       direct_url: '',
-      description: '',
+      description: ''
     });
   };
 
@@ -59,7 +59,7 @@ export function AddTenderModal({ open, onClose, onTenderCreated }: AddTenderModa
       setManualFile({
         filename: file.name,
         mimeType: file.type || 'application/octet-stream',
-        dataBase64: b64,
+        dataBase64: b64
       });
     } catch {
       setManualError('Could not read the uploaded file.');
@@ -81,11 +81,7 @@ export function AddTenderModal({ open, onClose, onTenderCreated }: AddTenderModa
           estimatedValue?: string;
           summaryScope?: string;
         };
-      }>(
-        '/api/ai/extract-file',
-        'POST',
-        { dataBase64: manualFile.dataBase64, mimeType: manualFile.mimeType }
-      );
+      }>('/api/ai/extract-file', 'POST', { dataBase64: manualFile.dataBase64, mimeType: manualFile.mimeType });
       if (data.extracted) {
         const ext = data.extracted;
         const aiClosing = ext.closingDateISO || ext.closingDate;
@@ -96,13 +92,15 @@ export function AddTenderModal({ open, onClose, onTenderCreated }: AddTenderModa
           reference_no: ext.referenceNo || prev.reference_no,
           closing_date: aiClosing && /^\d{4}-\d{2}-\d{2}/.test(aiClosing) ? aiClosing.slice(0, 10) : prev.closing_date,
           estimated_value: ext.estimatedValue || prev.estimated_value,
-          description: ext.summaryScope || prev.description,
+          description: ext.summaryScope || prev.description
         }));
       } else {
         setManualError('Could not extract fields from file.');
       }
     } catch (err: any) {
-      setManualError(err?.message && !/^HTTP \d+$/.test(err.message) ? err.message : 'Failed to reach AI extraction service.');
+      setManualError(
+        err?.message && !/^HTTP \d+$/.test(err.message) ? err.message : 'Failed to reach AI extraction service.'
+      );
     } finally {
       setExtractingManualAi(false);
     }
@@ -140,7 +138,7 @@ export function AddTenderModal({ open, onClose, onTenderCreated }: AddTenderModa
           estimated_value: ext.estimatedValue || prev.estimated_value,
           portal_name: ext.portalName || prev.portal_name,
           direct_url: ext.directUrl || trimmed,
-          description: ext.summaryScope || prev.description,
+          description: ext.summaryScope || prev.description
         }));
       } else {
         setManualError('Could not extract tender details from that URL.');
@@ -161,7 +159,7 @@ export function AddTenderModal({ open, onClose, onTenderCreated }: AddTenderModa
         ...manualForm,
         fileBase64: manualFile?.dataBase64,
         filename: manualFile?.filename,
-        mimeType: manualFile?.mimeType,
+        mimeType: manualFile?.mimeType
       });
       if (data.tender) {
         onTenderCreated?.(data.tender);
@@ -180,11 +178,7 @@ export function AddTenderModal({ open, onClose, onTenderCreated }: AddTenderModa
   return (
     <Dialog open={open} onClose={handleClose} title="Add tender">
       <div className="space-y-4">
-        {manualError && (
-          <div className="rounded-lg bg-danger-soft p-3 text-xs text-danger">
-            {manualError}
-          </div>
-        )}
+        {manualError && <div className="rounded-lg bg-danger-soft p-3 text-xs text-danger">{manualError}</div>}
 
         <div className="flex gap-1 rounded-lg bg-surface-2 p-1" role="tablist" aria-label="Import source">
           <button
@@ -233,46 +227,46 @@ export function AddTenderModal({ open, onClose, onTenderCreated }: AddTenderModa
             </Button>
           </div>
         ) : (
-        <div className="rounded-lg border border-dashed border-line p-4 text-center">
-          <input
-            type="file"
-            accept="image/*,.pdf"
-            id="manual-file-input"
-            className="hidden"
-            onChange={e => {
-              const f = e.target.files?.[0];
-              if (f) void handleManualFilePicked(f);
-              e.target.value = '';
-            }}
-          />
-          {manualFile ? (
-            <div className="flex items-center justify-between">
-              <span className="truncate text-xs font-medium">{manualFile.filename}</span>
-              <div className="flex items-center gap-2">
-                <Button
-                  size="sm"
-                  variant="primary"
-                  onClick={() => void handleAutoFillManualWithAi()}
-                  disabled={extractingManualAi}
-                >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  {extractingManualAi ? 'Extracting…' : 'Extract with AI'}
-                </Button>
-                <button
-                  type="button"
-                  onClick={() => setManualFile(null)}
-                  className="cursor-pointer text-ink-muted hover:text-ink"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+          <div className="rounded-lg border border-dashed border-line p-4 text-center">
+            <input
+              type="file"
+              accept="image/*,.pdf"
+              id="manual-file-input"
+              className="hidden"
+              onChange={e => {
+                const f = e.target.files?.[0];
+                if (f) void handleManualFilePicked(f);
+                e.target.value = '';
+              }}
+            />
+            {manualFile ? (
+              <div className="flex items-center justify-between">
+                <span className="truncate text-xs font-medium">{manualFile.filename}</span>
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => void handleAutoFillManualWithAi()}
+                    disabled={extractingManualAi}
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {extractingManualAi ? 'Extracting…' : 'Extract with AI'}
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={() => setManualFile(null)}
+                    className="cursor-pointer text-ink-muted hover:text-ink"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
-            </div>
-          ) : (
-            <label htmlFor="manual-file-input" className="cursor-pointer text-xs text-ink-muted hover:text-ink">
-              Upload image or PDF to extract details with AI
-            </label>
-          )}
-        </div>
+            ) : (
+              <label htmlFor="manual-file-input" className="cursor-pointer text-xs text-ink-muted hover:text-ink">
+                Upload image or PDF to extract details with AI
+              </label>
+            )}
+          </div>
         )}
 
         <label className="block">
@@ -347,7 +341,11 @@ export function AddTenderModal({ open, onClose, onTenderCreated }: AddTenderModa
 
         <div className="flex justify-end gap-2">
           <Button onClick={handleClose}>Cancel</Button>
-          <Button variant="primary" disabled={creatingManual || !manualForm.title.trim()} onClick={() => void handleCreateManualTender()}>
+          <Button
+            variant="primary"
+            disabled={creatingManual || !manualForm.title.trim()}
+            onClick={() => void handleCreateManualTender()}
+          >
             {creatingManual ? 'Creating…' : 'Create tender'}
           </Button>
         </div>

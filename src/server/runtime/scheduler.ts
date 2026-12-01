@@ -20,12 +20,7 @@ import {
   getDigestSmtpRuntimeConfig
 } from '../db/repositories/systemRepo.js';
 import { ScanDepth, ScanStatus, DigestSummary } from '../../shared/types.js';
-import {
-  startCrawlerScan,
-  getActivePortalsList,
-  scanState,
-  type ScanStateStore
-} from '../scrapers/crawlerEngine.js';
+import { startCrawlerScan, getActivePortalsList, scanState, type ScanStateStore } from '../scrapers/crawlerEngine.js';
 import { formatClosingDate } from '../domain/dateParser.js';
 import { findSubmissionDeadlines } from '../services/documentExtractor.js';
 import { migrateDossierFilenames, reclassifyExistingDossiersFromText } from '../services/dossierStore.js';
@@ -43,7 +38,11 @@ export interface SchedulerPorts {
   backupDatabase: () => Promise<any>;
   runRetentionCycle: (opts?: any) => any;
   backfillModelEmbeddings: (limit?: number) => Promise<any>;
-  drainDocumentQueue: (opts?: { maxBatches?: number; batchSize?: number; concurrency?: number }) => Promise<WorkerReport>;
+  drainDocumentQueue: (opts?: {
+    maxBatches?: number;
+    batchSize?: number;
+    concurrency?: number;
+  }) => Promise<WorkerReport>;
   reclassifyExistingDossiersFromText: () => Promise<any>;
   sendDigestWebhook: (webhookUrl: string, payload: DigestSummary) => Promise<void>;
   sendDigestEmail: (config: SmtpDeliveryConfig, payload: DigestSummary) => Promise<void>;
@@ -221,7 +220,14 @@ export class SchedulerController {
       const pruned = pruneAlreadyCachedPendingJobs();
       const reconciledStatuses = reconcileStaleTenderDocFetchStatuses();
       const backfilled = backfillExistingTenderDocumentJobs();
-      if (releasedLeases > 0 || filesRenamed > 0 || reviewedResolved > 0 || pruned > 0 || reconciledStatuses > 0 || backfilled > 0) {
+      if (
+        releasedLeases > 0 ||
+        filesRenamed > 0 ||
+        reviewedResolved > 0 ||
+        pruned > 0 ||
+        reconciledStatuses > 0 ||
+        backfilled > 0
+      ) {
         console.log(
           `[Tender Tracker Scheduler] Document queue hygiene: released ${releasedLeases} expired lease(s), renamed ${filesRenamed} file(s), resolved ${reviewedResolved} corrigendum deadline(s), pruned ${pruned} already-cached job(s), reconciled ${reconciledStatuses} status(es), queued ${backfilled} backfill tender(s).`
         );
@@ -232,9 +238,9 @@ export class SchedulerController {
 
     // 0c. Kick off prioritized document drain automatically whenever any crawl finishes
     this.unsubscribeScanFinished = this.scanState.onScanFinished(() => {
-      void this.ports.drainDocumentQueue().catch(err =>
-        console.warn('[Tender Tracker Scheduler] Post-scan document drain error:', err)
-      );
+      void this.ports
+        .drainDocumentQueue()
+        .catch(err => console.warn('[Tender Tracker Scheduler] Post-scan document drain error:', err));
     });
 
     // 1. Run database backup on startup if needed
@@ -247,43 +253,49 @@ export class SchedulerController {
       console.warn('[Tender Tracker Scheduler] Initial retention cycle error:', err);
     }
     if (this.retentionInterval) clearInterval(this.retentionInterval);
-    this.retentionInterval = setInterval(() => {
-      try {
-        this.ports.runRetentionCycle();
-      } catch (err) {
-        console.warn('[Tender Tracker Scheduler] Retention cycle error:', err);
-      }
-      // Upgrade vectors written while the model was unavailable or after edits (no-op if the model is not loaded)
-      this.ports.backfillModelEmbeddings(100).catch(err =>
-        console.warn('[Tender Tracker Scheduler] Embedding backfill error:', err)
-      );
-    }, 5 * 60 * 1000);
+    this.retentionInterval = setInterval(
+      () => {
+        try {
+          this.ports.runRetentionCycle();
+        } catch (err) {
+          console.warn('[Tender Tracker Scheduler] Retention cycle error:', err);
+        }
+        // Upgrade vectors written while the model was unavailable or after edits (no-op if the model is not loaded)
+        this.ports
+          .backfillModelEmbeddings(100)
+          .catch(err => console.warn('[Tender Tracker Scheduler] Embedding backfill error:', err));
+      },
+      5 * 60 * 1000
+    );
 
     // 2b. Background document worker & deferred heavy-task recovery check every 2 minutes
     // (skips heavy network work when degraded/offline or while a scan is active).
     if (this.documentQueueInterval) clearInterval(this.documentQueueInterval);
-    this.documentQueueInterval = setInterval(async () => {
-      if (this.drainingDocTick) return;
-      this.drainingDocTick = true;
-      try {
-        const net = await this.networkMonitor.checkHealth();
-        if (!this.networkMonitor.canRunHeavyTask(net)) {
-          return;
+    this.documentQueueInterval = setInterval(
+      async () => {
+        if (this.drainingDocTick) return;
+        this.drainingDocTick = true;
+        try {
+          const net = await this.networkMonitor.checkHealth();
+          if (!this.networkMonitor.canRunHeavyTask(net)) {
+            return;
+          }
+          if (this.networkMonitor.isDeepScanPending() && !this.scanState.isScanning()) {
+            this.networkMonitor.setDeepScanPending(false);
+            this.ports
+              .startCrawlerScan(undefined, false, { depth: 'deep' })
+              .catch(err => console.warn('[Tender Tracker Scheduler] Deep scan resume error:', err));
+            return;
+          }
+          await this.ports.drainDocumentQueue();
+        } catch (err) {
+          console.warn('[Tender Tracker Scheduler] Document queue error:', err);
+        } finally {
+          this.drainingDocTick = false;
         }
-        if (this.networkMonitor.isDeepScanPending() && !this.scanState.isScanning()) {
-          this.networkMonitor.setDeepScanPending(false);
-          this.ports.startCrawlerScan(undefined, false, { depth: 'deep' }).catch(err =>
-            console.warn('[Tender Tracker Scheduler] Deep scan resume error:', err)
-          );
-          return;
-        }
-        await this.ports.drainDocumentQueue();
-      } catch (err) {
-        console.warn('[Tender Tracker Scheduler] Document queue error:', err);
-      } finally {
-        this.drainingDocTick = false;
-      }
-    }, 2 * 60 * 1000);
+      },
+      2 * 60 * 1000
+    );
 
     // 2c. Short non-blocking startup drain so pending Inbox documents begin downloading within seconds
     if (this.startupDocDrainTimer) clearTimeout(this.startupDocDrainTimer);
@@ -322,12 +334,10 @@ export class SchedulerController {
 
     const catchUpTask = this.checkAndTriggerCatchUpScan();
     if (catchUpTask && typeof (catchUpTask as any).then === 'function') {
-      (catchUpTask as Promise<any>)
-        .then(scheduleStartupHealthCheck)
-        .catch(err => {
-          console.warn('[Scheduler] Catch-up scan error:', err);
-          scheduleStartupHealthCheck();
-        });
+      (catchUpTask as Promise<any>).then(scheduleStartupHealthCheck).catch(err => {
+        console.warn('[Scheduler] Catch-up scan error:', err);
+        scheduleStartupHealthCheck();
+      });
     } else {
       scheduleStartupHealthCheck();
     }
@@ -337,20 +347,25 @@ export class SchedulerController {
 
     // 4. Periodic watchdog check every 30 minutes
     if (this.schedulerInterval) clearInterval(this.schedulerInterval);
-    this.schedulerInterval = setInterval(() => {
-      // Run backup check periodically so backups occur daily during long uptimes
-      this.ports.backupDatabase().catch(err => console.error('Periodic backup error:', err));
-      const catchUpStarted = this.checkAndTriggerCatchUpScan();
-      if (!catchUpStarted && shouldRunDeepScanNow()) {
-        this.ports.startCrawlerScan(undefined, false, { depth: 'deep' });
-      }
-      this.maybeDispatchDailyDigest().catch(err => console.warn('[Tender Tracker Scheduler] Digest dispatch note:', err));
+    this.schedulerInterval = setInterval(
+      () => {
+        // Run backup check periodically so backups occur daily during long uptimes
+        this.ports.backupDatabase().catch(err => console.error('Periodic backup error:', err));
+        const catchUpStarted = this.checkAndTriggerCatchUpScan();
+        if (!catchUpStarted && shouldRunDeepScanNow()) {
+          this.ports.startCrawlerScan(undefined, false, { depth: 'deep' });
+        }
+        this.maybeDispatchDailyDigest().catch(err =>
+          console.warn('[Tender Tracker Scheduler] Digest dispatch note:', err)
+        );
 
-      // Check broken/offline links once every 24 hours
-      if (Date.now() - this.lastDailyHealthCheck > 24 * 60 * 60 * 1000) {
-        this.runDailyPortalHealthAdvisement();
-      }
-    }, 30 * 60 * 1000);
+        // Check broken/offline links once every 24 hours
+        if (Date.now() - this.lastDailyHealthCheck > 24 * 60 * 60 * 1000) {
+          this.runDailyPortalHealthAdvisement();
+        }
+      },
+      30 * 60 * 1000
+    );
   }
 
   stop(): void {
@@ -412,7 +427,9 @@ export class SchedulerController {
           console.log(`[Tender Tracker Scheduler] Deferring catch-up ${depth} scan while network is ${net.state}.`);
           return;
         }
-        console.log(`[Tender Tracker Scheduler] Last scan was ${hoursSinceLastScan.toFixed(1)}h ago. Starting ${depth} catch-up scan...`);
+        console.log(
+          `[Tender Tracker Scheduler] Last scan was ${hoursSinceLastScan.toFixed(1)}h ago. Starting ${depth} catch-up scan...`
+        );
         return this.ports.startCrawlerScan(undefined, false, { depth });
       }
     } catch (err) {
@@ -428,9 +445,7 @@ export class SchedulerController {
     nowMs: number = Date.now(),
     overrides?: Partial<SchedulerPorts>
   ): Promise<{ sent: boolean; reason: string }> {
-    const effectivePorts = overrides
-      ? { ...this.ports, ...filterDefinedSchedulerPorts(overrides) }
-      : this.ports;
+    const effectivePorts = overrides ? { ...this.ports, ...filterDefinedSchedulerPorts(overrides) } : this.ports;
 
     const settings = getDigestSettings();
     const smtpConfig = getDigestSmtpRuntimeConfig();
@@ -443,7 +458,8 @@ export class SchedulerController {
     if (!webhookActive && !smtpActive) {
       return {
         sent: false,
-        reason: settings.enabled && !settings.webhookUrl && !smtpConfig.enabled ? 'no_webhook_url' : 'no_channel_configured'
+        reason:
+          settings.enabled && !settings.webhookUrl && !smtpConfig.enabled ? 'no_webhook_url' : 'no_channel_configured'
       };
     }
 
@@ -504,7 +520,9 @@ export class SchedulerController {
         return;
       }
       const portals = getActivePortalsList();
-      const problemPortals = portals.filter(p => p.accessMode === 'offline_broken' || p.verifiedStatus.toLowerCase().includes('broken'));
+      const problemPortals = portals.filter(
+        p => p.accessMode === 'offline_broken' || p.verifiedStatus.toLowerCase().includes('broken')
+      );
       let checkedCount = 0;
 
       for (const portal of problemPortals) {

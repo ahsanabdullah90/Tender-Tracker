@@ -22,7 +22,9 @@ describe('System Governance, Security & Operational Invariants', () => {
       db.prepare(
         "UPDATE portal_health SET auth_username = NULL, auth_password = NULL, login_url = NULL WHERE portal_id = 'pseb'"
       ).run();
-      db.prepare("DELETE FROM app_settings WHERE key = 'ingest_ai_text_calls_per_day' OR key LIKE 'ingest_ai_text_calls_20%'").run();
+      db.prepare(
+        "DELETE FROM app_settings WHERE key = 'ingest_ai_text_calls_per_day' OR key LIKE 'ingest_ai_text_calls_20%'"
+      ).run();
       db.prepare("DELETE FROM tenders WHERE id LIKE 'tender-ded3-%'").run();
     } catch {}
   });
@@ -100,15 +102,19 @@ describe('System Governance, Security & Operational Invariants', () => {
       const tenderSamePortal = 'tender-ded3-same-portal';
       const tenderOtherPortal = 'tender-ded3-other-portal';
 
-      db.prepare(`
+      db.prepare(
+        `
         INSERT OR REPLACE INTO tenders (id, canonical_id, title, organization, portal_id, portal_name, direct_url, closing_date)
         VALUES (?, ?, 'IT Hardware Supply', 'Gov Department', 'punjab_ppra', 'Punjab PPRA', 'https://a.pk/1', ?)
-      `).run(tenderSamePortal, tenderSamePortal, closingDate);
+      `
+      ).run(tenderSamePortal, tenderSamePortal, closingDate);
 
-      db.prepare(`
+      db.prepare(
+        `
         INSERT OR REPLACE INTO tenders (id, canonical_id, title, organization, portal_id, portal_name, direct_url, closing_date)
         VALUES (?, ?, 'IT Hardware Supply', 'Gov Department', 'sppra', 'Sindh PPRA', 'https://b.pk/1', ?)
-      `).run(tenderOtherPortal, tenderOtherPortal, closingDate);
+      `
+      ).run(tenderOtherPortal, tenderOtherPortal, closingDate);
 
       // Query dedup candidates for a new tender arriving from punjab_ppra
       const candidates = findDedupCandidates(closingDate, 'punjab_ppra');
@@ -124,8 +130,10 @@ describe('System Governance, Security & Operational Invariants', () => {
 
   describe('HEAL-2 & SCR-1: Scraper fallbacks and yield gating', () => {
     it('SCR-1: hasProcurementSignals recognizes tender board terms and rejects non-procurement pages', () => {
-      const procurementHtml = '<html><body><h1>Active Bids and Tender Opportunities</h1><p>Government Procurement Agency of Pakistan announces competitive bidding for goods and infrastructure services. Submission deadline is 25-Dec-2026.</p></body></html>';
-      const aboutUsHtml = '<html><body><h1>About Our Organization</h1><p>Our history and mission since 1995. We operate several community programs and outreach centers across the region for youth development.</p></body></html>';
+      const procurementHtml =
+        '<html><body><h1>Active Bids and Tender Opportunities</h1><p>Government Procurement Agency of Pakistan announces competitive bidding for goods and infrastructure services. Submission deadline is 25-Dec-2026.</p></body></html>';
+      const aboutUsHtml =
+        '<html><body><h1>About Our Organization</h1><p>Our history and mission since 1995. We operate several community programs and outreach centers across the region for youth development.</p></body></html>';
       const shortHtml = '<html><body><p>Tenders</p></body></html>';
 
       expect(hasProcurementSignals(procurementHtml)).toBe(true);
@@ -261,8 +269,12 @@ describe('System Governance, Security & Operational Invariants', () => {
 
       const graph = new Map<string, string[]>();
       const stripComments = (source: string) =>
-        source.replace(/("(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\n\r]*/g, (_m, str) => str || '');
-      const importRe = /(?:import|export)\s+(?:type\s+)?(?:[\w*{},\s$]+)\s+from\s+['"](\.[^'"]+)['"]|import\s*\(\s*['"](\.[^'"]+)['"]\s*\)|import\s+['"](\.[^'"]+)['"]/g;
+        source.replace(
+          /("(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\n\r]*/g,
+          (_m, str) => str || ''
+        );
+      const importRe =
+        /(?:import|export)\s+(?:type\s+)?(?:[\w*{},\s$]+)\s+from\s+['"](\.[^'"]+)['"]|import\s*\(\s*['"](\.[^'"]+)['"]\s*\)|import\s+['"](\.[^'"]+)['"]/g;
       for (const file of files) {
         const content = stripComments(fs.readFileSync(file, 'utf8'));
         const targets: string[] = [];
@@ -336,8 +348,12 @@ describe('System Governance, Security & Operational Invariants', () => {
       };
 
       const stripComments = (source: string) =>
-        source.replace(/("(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\n\r]*/g, (_m, str) => str || '');
-      const importRe = /(?:import|export)\s+(?:type\s+)?(?:[\w*{},\s$]+)\s+from\s+['"](\.[^'"]+)['"]|import\s*\(\s*['"](\.[^'"]+)['"]\s*\)|import\s+['"](\.[^'"]+)['"]/g;
+        source.replace(
+          /("(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\n\r]*/g,
+          (_m, str) => str || ''
+        );
+      const importRe =
+        /(?:import|export)\s+(?:type\s+)?(?:[\w*{},\s$]+)\s+from\s+['"](\.[^'"]+)['"]|import\s*\(\s*['"](\.[^'"]+)['"]\s*\)|import\s+['"](\.[^'"]+)['"]/g;
       const violations: string[] = [];
 
       for (const file of files) {

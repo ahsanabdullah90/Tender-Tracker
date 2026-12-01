@@ -44,11 +44,25 @@ export function updatePortalHealth(portalId: string, updates: Partial<PortalHeal
   if (!existing) return;
 
   const allowedColumns = new Set([
-    'portal_name', 'category', 'tier', 'base_url', 'tenders_url', 'login_url',
-    'auth_username', 'auth_password', 'session_cookies',
-    'status', 'last_scan_at', 'last_items_found', 'consecutive_zero_yields',
-    'last_error_message', 'last_error_code', 'access_mode', 'verified_status',
-    'last_success_at', 'pages_scanned'
+    'portal_name',
+    'category',
+    'tier',
+    'base_url',
+    'tenders_url',
+    'login_url',
+    'auth_username',
+    'auth_password',
+    'session_cookies',
+    'status',
+    'last_scan_at',
+    'last_items_found',
+    'consecutive_zero_yields',
+    'last_error_message',
+    'last_error_code',
+    'access_mode',
+    'verified_status',
+    'last_success_at',
+    'pages_scanned'
   ]);
 
   const fields: string[] = [];
@@ -76,14 +90,20 @@ export function updatePortalHealth(portalId: string, updates: Partial<PortalHeal
     db.prepare(`UPDATE portal_health SET ${fields.join(', ')} WHERE portal_id = ?`).run(...values);
     if (typeof updates.portal_name === 'string' && updates.portal_name.trim()) {
       const nextName = updates.portal_name.trim();
-      db.prepare('UPDATE tenders SET portal_name = ? WHERE portal_id = ? AND portal_name != ?')
-        .run(nextName, portalId, nextName);
+      db.prepare('UPDATE tenders SET portal_name = ? WHERE portal_id = ? AND portal_name != ?').run(
+        nextName,
+        portalId,
+        nextName
+      );
     }
   });
   updateTx();
 }
 
-export function savePortalCredentials(portalId: string, creds: { username?: string; password?: string; loginUrl?: string }) {
+export function savePortalCredentials(
+  portalId: string,
+  creds: { username?: string; password?: string; loginUrl?: string }
+) {
   const updates: any = {};
   if (creds.username !== undefined) updates.auth_username = creds.username;
   if (creds.password !== undefined && creds.password.trim().length > 0) updates.auth_password = creds.password;
@@ -91,8 +111,12 @@ export function savePortalCredentials(portalId: string, creds: { username?: stri
   updatePortalHealth(portalId, updates);
 }
 
-export function getPortalAuthCredentials(portalId: string): { username?: string; password?: string; loginUrl?: string; cookies?: string } | null {
-  const row = db.prepare('SELECT auth_username, auth_password, login_url, session_cookies FROM portal_health WHERE portal_id = ?').get(portalId) as any;
+export function getPortalAuthCredentials(
+  portalId: string
+): { username?: string; password?: string; loginUrl?: string; cookies?: string } | null {
+  const row = db
+    .prepare('SELECT auth_username, auth_password, login_url, session_cookies FROM portal_health WHERE portal_id = ?')
+    .get(portalId) as any;
   if (!row) return null;
   return {
     username: row.auth_username,
@@ -120,14 +144,15 @@ export function createPortal(input: {
   const name = input.portal_name.trim();
   const tendersUrl = input.tenders_url.trim();
   const rawBaseUrl = (input.base_url || '').trim();
-  const baseUrl = rawBaseUrl
-    ? sanitizeOriginUrl(rawBaseUrl, rawBaseUrl)
-    : sanitizeOriginUrl(tendersUrl, tendersUrl);
+  const baseUrl = rawBaseUrl ? sanitizeOriginUrl(rawBaseUrl, rawBaseUrl) : sanitizeOriginUrl(tendersUrl, tendersUrl);
 
   // Derive unique portal_id slug
   let portalId = (input.portal_id || '').trim();
   if (!portalId) {
-    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    const slug = name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
     portalId = slug || `portal-${Date.now()}`;
   }
 
@@ -138,8 +163,8 @@ export function createPortal(input: {
   }
 
   const category = input.category?.trim() || 'Provincial';
-  const tier = (input.tier === 'playwright' ? 'playwright' : 'http');
-  const accessMode = (input.access_mode || 'public');
+  const tier = input.tier === 'playwright' ? 'playwright' : 'http';
+  const accessMode = input.access_mode || 'public';
   const status = accessMode === 'login_required' || accessMode === 'cloudflare' ? 'hitl_required' : 'online';
   const loginUrl = input.login_url?.trim() || null;
 
@@ -147,14 +172,18 @@ export function createPortal(input: {
     // If this portal was previously deleted, remove it from deleted_portals tracking
     try {
       db.prepare('DELETE FROM deleted_portals WHERE portal_id = ?').run(portalId);
-    } catch (err) { reportIgnoredError('Portals', err); }
+    } catch (err) {
+      reportIgnoredError('Portals', err);
+    }
 
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO portal_health (
         portal_id, portal_name, category, tier, base_url, tenders_url, login_url,
         status, last_items_found, consecutive_zero_yields, access_mode, verified_status
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, 'User-added portal')
-    `).run(portalId, name, category, tier, baseUrl, tendersUrl, loginUrl, status, accessMode);
+    `
+    ).run(portalId, name, category, tier, baseUrl, tendersUrl, loginUrl, status, accessMode);
   });
 
   insertTx();
@@ -166,7 +195,9 @@ export function deletePortal(portalId: string): boolean {
   const deleteTx = db.transaction(() => {
     try {
       db.prepare('INSERT OR IGNORE INTO deleted_portals (portal_id) VALUES (?)').run(portalId);
-    } catch (err) { reportIgnoredError('Portals', err); }
+    } catch (err) {
+      reportIgnoredError('Portals', err);
+    }
 
     const res = db.prepare('DELETE FROM portal_health WHERE portal_id = ?').run(portalId);
     return res.changes > 0;
@@ -179,24 +210,32 @@ export function cleanupDeletedPortalResources(
   portalId: string,
   options?: { removeUnreviewedTenders?: boolean }
 ): { cancelledJobs: number; removedTenders: number } {
-  const affectedRows = db.prepare(`
+  const affectedRows = db
+    .prepare(
+      `
     SELECT DISTINCT j.tender_id
     FROM document_ingest_jobs j
     JOIN tenders t ON t.id = j.tender_id
     WHERE t.portal_id = ? AND j.status IN ('pending', 'processing')
-  `).all(portalId) as { tender_id: string }[];
+  `
+    )
+    .all(portalId) as { tender_id: string }[];
 
   let cancelledJobs = 0;
   if (affectedRows.length > 0) {
     const cancelTx = db.transaction(() => {
-      const res = db.prepare(`
+      const res = db
+        .prepare(
+          `
         UPDATE document_ingest_jobs
         SET status = 'failed',
             last_error = 'Portal deleted by operator',
             lease_until = NULL
         WHERE status IN ('pending', 'processing')
           AND tender_id IN (SELECT id FROM tenders WHERE portal_id = ?)
-      `).run(portalId);
+      `
+        )
+        .run(portalId);
       cancelledJobs = res.changes;
       for (const row of affectedRows) {
         refreshTenderDocFetchStatus(row.tender_id);
@@ -207,12 +246,16 @@ export function cleanupDeletedPortalResources(
 
   let removedTenders = 0;
   if (options?.removeUnreviewedTenders === true) {
-    const unreviewed = db.prepare(`
+    const unreviewed = db
+      .prepare(
+        `
       SELECT id FROM tenders
       WHERE portal_id = ?
         AND pipeline_status = 'New Opportunity'
         AND COALESCE(is_bookmarked, 0) = 0
-    `).all(portalId) as { id: string }[];
+    `
+      )
+      .all(portalId) as { id: string }[];
     if (unreviewed.length > 0) {
       const { deletedCount } = deleteTenders(
         unreviewed.map(r => r.id),
@@ -226,12 +269,14 @@ export function cleanupDeletedPortalResources(
 }
 
 export function getScanningPortalIds(): string[] {
-  const rows = db.prepare("SELECT portal_id FROM portal_health WHERE status = 'scanning'").all() as { portal_id: string }[];
+  const rows = db.prepare("SELECT portal_id FROM portal_health WHERE status = 'scanning'").all() as {
+    portal_id: string;
+  }[];
   return rows.map(r => r.portal_id);
 }
 
 export function getLastSuccessfulScanTimestamp(): string | null {
-  const row = db.prepare("SELECT MAX(last_scan_at) as last_scan FROM portal_health WHERE status != 'error'").get() as { last_scan?: string | null } | undefined;
+  const row = db.prepare("SELECT MAX(last_scan_at) as last_scan FROM portal_health WHERE status != 'error'").get() as
+    { last_scan?: string | null } | undefined;
   return row?.last_scan ?? null;
 }
-

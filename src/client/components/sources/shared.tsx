@@ -94,7 +94,15 @@ export interface SourcesScreenProps {
   onSaveTrack: (track: { id?: string; name: string; positive_keywords: string[]; negative_keywords: string[] }) => void;
   onDeleteTrack: (id: string) => void;
   onUpdatePortal: (portalId: string, updates: Partial<PortalHealth>) => Promise<boolean> | void;
-  onAddPortal?: (portal: { portal_name: string; tenders_url: string; base_url?: string; category?: string; tier?: string; access_mode?: string; login_url?: string }) => Promise<boolean> | void;
+  onAddPortal?: (portal: {
+    portal_name: string;
+    tenders_url: string;
+    base_url?: string;
+    category?: string;
+    tier?: string;
+    access_mode?: string;
+    login_url?: string;
+  }) => Promise<boolean> | void;
   onDeletePortal?: (portalId: string, options?: { removeUnreviewedTenders?: boolean }) => Promise<boolean> | void;
   onPortalsChanged?: () => void;
   onLaunchHitl: (portalId: string) => void;
@@ -104,7 +112,15 @@ export interface SourcesScreenProps {
   onEraseAll: () => Promise<void> | void;
 }
 
-export function DataSection({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
+export function DataSection({
+  title,
+  description,
+  children
+}: {
+  title: string;
+  description?: string;
+  children: React.ReactNode;
+}) {
   return (
     <Panel className="p-5">
       <h2 className="text-base font-bold">{title}</h2>

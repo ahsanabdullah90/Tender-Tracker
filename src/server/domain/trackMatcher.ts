@@ -38,7 +38,10 @@ const keywordCache = new Map<string, RegExp>();
  * A trailing plural "s"/"es" is accepted (docs/15 F7).
  */
 export function containsKeyword(text: string, keyword: string): boolean {
-  const kw = String(keyword || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const kw = String(keyword || '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ');
   if (!kw) return false;
   let re = keywordCache.get(kw);
   if (!re) {
@@ -60,7 +63,8 @@ export function matchTracks(
   // Exclude generic portal name from keyword matching to prevent 100% false-positive matches on education/skills portals
   const orgLower = (item.organization || '').toLowerCase();
   const orgForMatching = DEFAULT_PORTAL_NAMES.has(orgLower) ? '' : orgLower;
-  const combinedText = `${item.title} ${item.description || ''} ${orgForMatching} ${item.referenceNo || ''}`.toLowerCase();
+  const combinedText =
+    `${item.title} ${item.description || ''} ${orgForMatching} ${item.referenceNo || ''}`.toLowerCase();
   const tenderSemanticText = `${item.title} ${item.description || ''} ${orgForMatching}`.trim();
 
   const matchedTracks: string[] = [];
@@ -139,13 +143,21 @@ export function applyDocumentScopeToTracks(
   scopeText: string,
   activeTracks: ActiveTrackInput[]
 ): { tracks: string[]; keywords: string[]; excludedBy: string[]; changed: boolean } {
-  const unchanged = { tracks: base.matchedTracks, keywords: base.matchedKeywords, excludedBy: [] as string[], changed: false };
+  const unchanged = {
+    tracks: base.matchedTracks,
+    keywords: base.matchedKeywords,
+    excludedBy: [] as string[],
+    changed: false
+  };
   if (!scopeText || !scopeText.trim()) return unchanged;
 
   const withScope = matchTracks({ ...item, description: `${item.description || ''} ${scopeText}` }, activeTracks);
   const scopeLower = scopeText.toLowerCase();
-  const orgForMatching = DEFAULT_PORTAL_NAMES.has((item.organization || '').toLowerCase()) ? '' : (item.organization || '');
-  const listingText = `${item.title} ${item.description || ''} ${orgForMatching} ${item.referenceNo || ''}`.toLowerCase();
+  const orgForMatching = DEFAULT_PORTAL_NAMES.has((item.organization || '').toLowerCase())
+    ? ''
+    : item.organization || '';
+  const listingText =
+    `${item.title} ${item.description || ''} ${orgForMatching} ${item.referenceNo || ''}`.toLowerCase();
 
   const tracks: string[] = [];
   const excludedBy: string[] = [];
@@ -158,7 +170,8 @@ export function applyDocumentScopeToTracks(
       excludedBy.push(`${track.name} ("${negative}")`);
       continue;
     }
-    const keywordMatchedInListing = inBase && (track.positive_keywords || []).some((k: string) => containsKeyword(listingText, String(k)));
+    const keywordMatchedInListing =
+      inBase && (track.positive_keywords || []).some((k: string) => containsKeyword(listingText, String(k)));
     if (keywordMatchedInListing || inScope) tracks.push(track.name);
   }
   // Tracks from the listing that are no longer active are left as they were.
@@ -183,7 +196,9 @@ export function applyDocumentScopeToTracks(
   const combinedExact = Array.from(
     new Set([...filteredBase, ...withScope.matchedKeywords.filter(k => !k.startsWith('✨ Semantic'))])
   );
-  const semanticFallback = [...withScope.matchedKeywords, ...base.matchedKeywords].filter(k => k.startsWith('✨ Semantic'));
+  const semanticFallback = [...withScope.matchedKeywords, ...base.matchedKeywords].filter(k =>
+    k.startsWith('✨ Semantic')
+  );
   const keywords = combinedExact.length > 0 ? combinedExact : semanticFallback;
   const changed = tracks.length !== base.matchedTracks.length || tracks.some(t => !base.matchedTracks.includes(t));
   return { tracks, keywords, excludedBy, changed };

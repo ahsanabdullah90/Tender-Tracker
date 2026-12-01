@@ -60,7 +60,12 @@ export const punjabEprocAdapter: PortalAdapter = {
       if (isAuctionOrDisposalTender(rawTitle, procType, typeText)) return;
 
       let title = rawTitle;
-      if (deptText && /^(?:tender\s+notice|notice\s+inviting\s+tenders?|invitation\s+(?:for|to)\s+bids?|tender\s+advertisement|procurement\s+notice|short\s+tender\s+notice|nit)$/i.test(rawTitle)) {
+      if (
+        deptText &&
+        /^(?:tender\s+notice|notice\s+inviting\s+tenders?|invitation\s+(?:for|to)\s+bids?|tender\s+advertisement|procurement\s+notice|short\s+tender\s+notice|nit)$/i.test(
+          rawTitle
+        )
+      ) {
         title = `Tender Notice — ${deptText}`;
       } else if (deptText && /^(?:corrigendum|addendum)(?:\s+notice)?$/i.test(rawTitle)) {
         title = `${rawTitle} — ${deptText}`;

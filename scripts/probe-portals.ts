@@ -17,7 +17,9 @@ interface ProbeResult {
   notes: string;
 }
 
-async function probeUrl(url: string): Promise<{ status: number | string; latency: number; bodyPreview: string; error?: string }> {
+async function probeUrl(
+  url: string
+): Promise<{ status: number | string; latency: number; bodyPreview: string; error?: string }> {
   const start = Date.now();
   try {
     const controller = new AbortController();
@@ -28,8 +30,9 @@ async function probeUrl(url: string): Promise<{ status: number | string; latency
       signal: controller.signal,
       dispatcher: sslTolerantDispatcher,
       headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
       }
     } as any).finally(() => clearTimeout(timeoutId));
 
@@ -38,7 +41,7 @@ async function probeUrl(url: string): Promise<{ status: number | string; latency
     return { status: res.status, latency, bodyPreview: text.slice(0, 500) };
   } catch (err: any) {
     const latency = Date.now() - start;
-    const msg = err.name === 'AbortError' ? 'TIMEOUT (10s)' : (err.code || err.message || 'Network Error');
+    const msg = err.name === 'AbortError' ? 'TIMEOUT (10s)' : err.code || err.message || 'Network Error';
     return { status: 'ERR', latency, bodyPreview: '', error: msg };
   }
 }
@@ -80,7 +83,11 @@ async function runProbe() {
       detectedStatus = 'error';
       notes = probe.error || 'Connection failed';
     } else if (typeof probe.status === 'number' && (probe.status === 403 || probe.status === 503)) {
-      if (probe.bodyPreview.includes('cf-browser-verification') || probe.bodyPreview.includes('Turnstile') || probe.bodyPreview.includes('Cloudflare')) {
+      if (
+        probe.bodyPreview.includes('cf-browser-verification') ||
+        probe.bodyPreview.includes('Turnstile') ||
+        probe.bodyPreview.includes('Cloudflare')
+      ) {
         detectedStatus = 'cloudflare';
         notes = 'Cloudflare challenge page';
       } else {
@@ -112,15 +119,17 @@ async function runProbe() {
   }
 
   console.log('\n--- Summary Table ---');
-  console.table(results.map(r => ({
-    Portal: r.id,
-    Name: r.name,
-    Mode: r.accessMode,
-    HTTP: r.httpStatus,
-    'Latency (ms)': r.latencyMs,
-    Status: r.detectedStatus,
-    Notes: r.notes
-  })));
+  console.table(
+    results.map(r => ({
+      Portal: r.id,
+      Name: r.name,
+      Mode: r.accessMode,
+      HTTP: r.httpStatus,
+      'Latency (ms)': r.latencyMs,
+      Status: r.detectedStatus,
+      Notes: r.notes
+    }))
+  );
 
   console.log(`\nProbe completed for ${results.length} portals.\n`);
 }

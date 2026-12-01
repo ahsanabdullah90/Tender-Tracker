@@ -1,4 +1,9 @@
-import { RawScrapedItem, ScrapeResult, isNonBidEvaluationOrPlanTitle, extractLocationFromPatterns } from './parserHelpers.js';
+import {
+  RawScrapedItem,
+  ScrapeResult,
+  isNonBidEvaluationOrPlanTitle,
+  extractLocationFromPatterns
+} from './parserHelpers.js';
 import { PortalDefinition } from '../domain/portalList.js';
 import { parseDateString, formatClosingDate } from '../domain/dateParser.js';
 import { isValidReferenceNo } from '../domain/referenceNo.js';
@@ -200,9 +205,12 @@ export function mapKpRecordToScrapedTender(record: KpTenderRecord): RawScrapedIt
   const isGenericCompany = !rawCompanyTitle || /^khyber\s+pakhtunkhwa(?:\s+portal)?$/i.test(rawCompanyTitle);
   const organization = !isGenericDept
     ? rawDept
-    : (!isGenericCompany ? rawCompanyTitle : 'Khyber Pakhtunkhwa Procurement (KPPRA)');
+    : !isGenericCompany
+      ? rawCompanyTitle
+      : 'Khyber Pakhtunkhwa Procurement (KPPRA)';
 
-  const publishDate = parseDateString((record.date_of_advertisement_formatted || record.date_of_advertisement || '').trim()) || undefined;
+  const publishDate =
+    parseDateString((record.date_of_advertisement_formatted || record.date_of_advertisement || '').trim()) || undefined;
   let closingDate: string | null = parseDateString((record.closing_date_formatted || record.closing_date || '').trim());
 
   const attachmentUrls: string[] = [];
@@ -241,9 +249,8 @@ export function mapKpRecordToScrapedTender(record: KpTenderRecord): RawScrapedIt
 
   const location = extractKpLocation(organization, title);
   const sourceLabel = rawRefSource.toLowerCase() === 'kppra' ? 'KPPRA' : 'KP Portal';
-  const baseDesc = record.description && record.description.trim()
-    ? record.description.replace(/\s+/g, ' ').trim()
-    : title;
+  const baseDesc =
+    record.description && record.description.trim() ? record.description.replace(/\s+/g, ' ').trim() : title;
 
   const metaParts: string[] = [`Source: ${sourceLabel}`];
   if (referenceNo) metaParts.push(`Ref: ${referenceNo}`);
@@ -307,7 +314,9 @@ export async function fetchKpTendersPage(
     const json: any = await res.json();
     const records: KpTenderRecord[] = Array.isArray(json?.data)
       ? json.data
-      : (Array.isArray(json?.data?.data) ? json.data.data : []);
+      : Array.isArray(json?.data?.data)
+        ? json.data.data
+        : [];
     const meta = json?.meta || {};
     const currentPage = Number(meta.current_page ?? pageNumber) || pageNumber;
     const lastPage = Number(meta.last_page ?? currentPage) || currentPage;
@@ -378,7 +387,9 @@ export async function scrapeKpPortal(
       pageData = await fetchKpTendersPageWithRetry(page, options?.timeoutMs ?? 20000);
     } catch (err: any) {
       if (pagesScanned > 0) {
-        console.warn(`[KP] Stopping pagination on page ${page} after collecting ${allItems.length} item(s): ${err?.message || err}`);
+        console.warn(
+          `[KP] Stopping pagination on page ${page} after collecting ${allItems.length} item(s): ${err?.message || err}`
+        );
         break;
       }
       throw err;

@@ -32,16 +32,20 @@ export const gbppraAdapter: PortalAdapter = {
       if (badgeText && NON_BID_GB_BADGE_RE.test(badgeText)) return;
 
       let refNo: string | undefined;
-      const refMatch = $(el).text().match(/\[?(TSE-[\w\d]+)\]?/i);
+      const refMatch = $(el)
+        .text()
+        .match(/\[?(TSE-[\w\d]+)\]?/i);
       if (refMatch) refNo = refMatch[1];
 
       let title = '';
-      $(el).find('.job-post-item-header h2, .job-post-item-header h3, .job-post-item-header h4').each((__, hEl) => {
-        const text = $(hEl).text().replace(/\s+/g, ' ').trim();
-        if (text && (!refNo || !text.includes(refNo)) && text.length > 5 && !title) {
-          title = text;
-        }
-      });
+      $(el)
+        .find('.job-post-item-header h2, .job-post-item-header h3, .job-post-item-header h4')
+        .each((__, hEl) => {
+          const text = $(hEl).text().replace(/\s+/g, ' ').trim();
+          if (text && (!refNo || !text.includes(refNo)) && text.length > 5 && !title) {
+            title = text;
+          }
+        });
       if (!title) {
         title = $(el).find('h2, h3, h4').last().text().replace(/\s+/g, ' ').trim();
       }
@@ -55,13 +59,15 @@ export const gbppraAdapter: PortalAdapter = {
       }
 
       const attachmentUrls = collectRowAttachments($, el, portal);
-      $(el).find('a[href*="proc_files"], a[href$=".pdf"]').each((__, aEl) => {
-        const href = $(aEl).attr('href');
-        if (href) {
-          const absUrl = resolvePortalUrl(href, portal);
-          if (!attachmentUrls.includes(absUrl)) attachmentUrls.push(absUrl);
-        }
-      });
+      $(el)
+        .find('a[href*="proc_files"], a[href$=".pdf"]')
+        .each((__, aEl) => {
+          const href = $(aEl).attr('href');
+          if (href) {
+            const absUrl = resolvePortalUrl(href, portal);
+            if (!attachmentUrls.includes(absUrl)) attachmentUrls.push(absUrl);
+          }
+        });
 
       let detailUrl: string | undefined;
       const detailLink = $(el).find('a[href*="/procurementdetails/"], a.btn-primary[href]').first().attr('href');
@@ -78,13 +84,13 @@ export const gbppraAdapter: PortalAdapter = {
       const rawDangerDate = $(el).find('.text-danger').first().text().replace(/\s+/g, ' ').trim();
       const directPublish = rawSuccessDate ? parseDateString(rawSuccessDate) : null;
       const directClosing = rawDangerDate ? parseDateString(rawDangerDate) : null;
-      const fallbackDates = (!directPublish || !directClosing) ? extractDatesFromText(rowText) : { publishDate: null, closingDate: null };
+      const fallbackDates =
+        !directPublish || !directClosing ? extractDatesFromText(rowText) : { publishDate: null, closingDate: null };
       const publishDate = directPublish || fallbackDates.publishDate;
       const closingDate = directClosing || fallbackDates.closingDate;
 
       const isCorrigendum =
-        /\b(?:corrigendum|addendum)\b/i.test(badgeText) ||
-        /\b(?:corrigendum|addendum)\b/i.test(title);
+        /\b(?:corrigendum|addendum)\b/i.test(badgeText) || /\b(?:corrigendum|addendum)\b/i.test(title);
 
       items.push({
         referenceNo: refNo || extractRefFromText(rowText),

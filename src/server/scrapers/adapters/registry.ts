@@ -15,12 +15,7 @@ import { undpAdapter } from './undpAdapter.js';
 import { worldbankAdapter } from './worldbankAdapter.js';
 import { adbAdapter } from './adbAdapter.js';
 import { genericAdapter } from './genericAdapter.js';
-import type {
-  AdapterDetailContext,
-  DetailEnrichmentResult,
-  PortalAdapter,
-  PortalWithSession
-} from './types.js';
+import type { AdapterDetailContext, DetailEnrichmentResult, PortalAdapter, PortalWithSession } from './types.js';
 
 export { genericAdapter };
 

@@ -105,7 +105,9 @@ export function StorageLogsPanel({
     setPruning(true);
     try {
       const r = await apiMutate<{ tenders: number; freed_bytes: number }>('/api/dossiers/prune-passed', 'POST');
-      onMessage(`Deleted files for ${r.tenders} passed ${r.tenders === 1 ? 'tender' : 'tenders'} and freed ${formatBytes(r.freed_bytes)}.`);
+      onMessage(
+        `Deleted files for ${r.tenders} passed ${r.tenders === 1 ? 'tender' : 'tenders'} and freed ${formatBytes(r.freed_bytes)}.`
+      );
       setConfirm(null);
       setTyped('');
       await onReload();
@@ -138,7 +140,9 @@ export function StorageLogsPanel({
         expiredDeletedCount?: number;
         passedRetiredCount?: number;
       }>('/api/system/retention/run', 'POST');
-      onMessage(`Retention cycle complete: slimmed ${data.slimmedCount ?? 0} passed tenders, deleted ${data.expiredDeletedCount ?? 0} expired unreviewed tenders, and purged ${data.passedRetiredCount ?? 0} aged-out records.`);
+      onMessage(
+        `Retention cycle complete: slimmed ${data.slimmedCount ?? 0} passed tenders, deleted ${data.expiredDeletedCount ?? 0} expired unreviewed tenders, and purged ${data.passedRetiredCount ?? 0} aged-out records.`
+      );
       void onReload();
     } catch (err) {
       const isHttpError = (err as { name?: string } | null)?.name === 'ApiError';
@@ -156,7 +160,9 @@ export function StorageLogsPanel({
         missingFilesRemovedFromTenders?: number;
         trashCleanedBytes?: number;
       }>('/api/system/dossiers/reconcile', 'POST');
-      onMessage(`File reconciliation complete: removed ${data.orphanFoldersCount ?? 0} orphan folders, pruned ${data.missingFilesRemovedFromTenders ?? 0} missing DB records, cleaned ${formatBytes(data.trashCleanedBytes ?? 0)} of old trash.`);
+      onMessage(
+        `File reconciliation complete: removed ${data.orphanFoldersCount ?? 0} orphan folders, pruned ${data.missingFilesRemovedFromTenders ?? 0} missing DB records, cleaned ${formatBytes(data.trashCleanedBytes ?? 0)} of old trash.`
+      );
       void onReload();
     } catch (err) {
       const isHttpError = (err as { name?: string } | null)?.name === 'ApiError';
@@ -171,12 +177,17 @@ export function StorageLogsPanel({
       <div className="space-y-4">
         <DataSection
           title="Saved documents"
-          description={storage ? `${formatBytes(storage.total_bytes)} used across ${storage.tenders_with_documents} tenders.` : 'Checking…'}
+          description={
+            storage
+              ? `${formatBytes(storage.total_bytes)} used across ${storage.tenders_with_documents} tenders.`
+              : 'Checking…'
+          }
         >
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-3">
               <Button onClick={() => setConfirm('prune')} disabled={!storage || storage.passed_bytes === 0}>
-                Delete files for passed tenders{storage && storage.passed_bytes > 0 ? ` (${formatBytes(storage.passed_bytes)})` : ''}
+                Delete files for passed tenders
+                {storage && storage.passed_bytes > 0 ? ` (${formatBytes(storage.passed_bytes)})` : ''}
               </Button>
               <Button
                 variant="ghost"
@@ -193,8 +204,9 @@ export function StorageLogsPanel({
               <div className="rounded-lg border border-line p-4 space-y-3">
                 <div className="font-semibold text-sm">Automated Retention & Cleanup Policy</div>
                 <p className="text-xs text-ink-muted">
-                  Passed tenders are slimmed 2 minutes after passing (purging dossier files while keeping pipeline records for 10 days post-closing).
-                  Unreviewed closed opportunities are automatically cleaned after the deadline grace period. Backups are retained for 15 days.
+                  Passed tenders are slimmed 2 minutes after passing (purging dossier files while keeping pipeline
+                  records for 10 days post-closing). Unreviewed closed opportunities are automatically cleaned after the
+                  deadline grace period. Backups are retained for 15 days.
                 </p>
 
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 pt-2">
@@ -204,15 +216,21 @@ export function StorageLogsPanel({
                   </div>
                   <div className="rounded-lg bg-surface-2 p-2.5">
                     <div className="text-xs text-ink-muted">Expired Unreviewed</div>
-                    <div className="mt-0.5 font-mono text-sm font-bold">{storage.retention.expiredUnreviewedCount ?? 0}</div>
+                    <div className="mt-0.5 font-mono text-sm font-bold">
+                      {storage.retention.expiredUnreviewedCount ?? 0}
+                    </div>
                   </div>
                   <div className="rounded-lg bg-surface-2 p-2.5">
                     <div className="text-xs text-ink-muted">Aged-out Passed</div>
-                    <div className="mt-0.5 font-mono text-sm font-bold">{storage.retention.agedOutPassedCount ?? 0}</div>
+                    <div className="mt-0.5 font-mono text-sm font-bold">
+                      {storage.retention.agedOutPassedCount ?? 0}
+                    </div>
                   </div>
                   <div className="rounded-lg bg-surface-2 p-2.5">
                     <div className="text-xs text-ink-muted">Awaiting Scope</div>
-                    <div className="mt-0.5 font-mono text-sm font-bold">{storage.retention.awaitingScopeCount ?? storage.awaiting_scope_count ?? 0}</div>
+                    <div className="mt-0.5 font-mono text-sm font-bold">
+                      {storage.retention.awaitingScopeCount ?? storage.awaiting_scope_count ?? 0}
+                    </div>
                   </div>
                 </div>
 
@@ -230,10 +248,7 @@ export function StorageLogsPanel({
                 </div>
 
                 <div className="pt-2">
-                  <Button
-                    onClick={() => void runRetentionCleanup()}
-                    disabled={retentionRunning}
-                  >
+                  <Button onClick={() => void runRetentionCleanup()} disabled={retentionRunning}>
                     <RotateCw className={`h-4 w-4 ${retentionRunning ? 'animate-spin' : ''}`} />
                     {retentionRunning ? 'Running cleanup…' : 'Run retention cleanup now'}
                   </Button>
@@ -243,8 +258,13 @@ export function StorageLogsPanel({
           </div>
         </DataSection>
 
-        <DataSection title="Backups" description="A backup is made automatically every day. Backups older than 15 days are removed.">
-          <Button onClick={backUp} disabled={busy}>{busy ? 'Backing up…' : 'Back up now'}</Button>
+        <DataSection
+          title="Backups"
+          description="A backup is made automatically every day. Backups older than 15 days are removed."
+        >
+          <Button onClick={backUp} disabled={busy}>
+            {busy ? 'Backing up…' : 'Back up now'}
+          </Button>
           <div className="mt-4 divide-y divide-line rounded-lg border border-line">
             {backups.length === 0 ? (
               <div className="px-4 py-3 text-ink-muted">No backups yet.</div>
@@ -252,7 +272,9 @@ export function StorageLogsPanel({
               backups.map(b => (
                 <div key={b.name} className="flex items-center justify-between gap-3 px-4 py-2.5">
                   <div className="min-w-0">
-                    <div>{new Date(b.created_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}</div>
+                    <div>
+                      {new Date(b.created_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}
+                    </div>
                     <div className="truncate font-mono text-[11px] text-ink-muted">{b.name}</div>
                   </div>
                   <div className="flex shrink-0 items-center gap-3">
@@ -289,7 +311,8 @@ export function StorageLogsPanel({
                       {job.portal_name && <span className="ml-2 font-normal text-ink-muted">({job.portal_name})</span>}
                     </div>
                     <div className="truncate font-mono text-[11px] text-ink-muted" title={job.doc_url}>
-                      {job.doc_label ? `${job.doc_label} · ` : ''}{job.doc_url}
+                      {job.doc_label ? `${job.doc_label} · ` : ''}
+                      {job.doc_url}
                     </div>
                     <div className="text-danger">
                       {job.last_error || 'Download failed'} · Attempts: {job.attempts}/{job.max_attempts}
@@ -334,17 +357,14 @@ export function StorageLogsPanel({
                     <div>
                       <div className="flex items-center gap-2 font-mono text-[13px] font-medium">
                         <span>{log.filename}</span>
-                        {log.isCurrent ? (
-                          <Chip tone="ok">Active Session</Chip>
-                        ) : (
-                          <Chip>Past Session</Chip>
-                        )}
+                        {log.isCurrent ? <Chip tone="ok">Active Session</Chip> : <Chip>Past Session</Chip>}
                         {Boolean(log.errorCount && log.errorCount > 0) && (
                           <Chip tone="warn">{log.errorCount} Errors</Chip>
                         )}
                       </div>
                       <div className="text-xs text-ink-muted">
-                        {new Date(log.createdAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })} · {formatBytes(log.sizeBytes)}
+                        {new Date(log.createdAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })} ·{' '}
+                        {formatBytes(log.sizeBytes)}
                       </div>
                     </div>
                   </div>
@@ -373,16 +393,25 @@ export function StorageLogsPanel({
             <div className="flex items-center justify-between gap-4">
               <div>
                 <div className="font-semibold">Clear Inbox</div>
-                <p className="text-ink-muted">Removes unreviewed opportunities from the inbox. Active bid pursuits, bookmarks, and pipeline records are preserved.</p>
+                <p className="text-ink-muted">
+                  Removes unreviewed opportunities from the inbox. Active bid pursuits, bookmarks, and pipeline records
+                  are preserved.
+                </p>
               </div>
-              <Button variant="danger" onClick={() => setConfirm('inbox')}>Clear Inbox</Button>
+              <Button variant="danger" onClick={() => setConfirm('inbox')}>
+                Clear Inbox
+              </Button>
             </div>
             <div className="flex items-center justify-between gap-4 border-t border-line pt-4">
               <div>
                 <div className="font-semibold">Erase all data</div>
-                <p className="text-ink-muted">Removes every tender, including your pipeline and notes. This cannot be undone.</p>
+                <p className="text-ink-muted">
+                  Removes every tender, including your pipeline and notes. This cannot be undone.
+                </p>
               </div>
-              <Button variant="danger" onClick={() => setConfirm('erase')}>Erase all data</Button>
+              <Button variant="danger" onClick={() => setConfirm('erase')}>
+                Erase all data
+              </Button>
             </div>
           </div>
         </section>
@@ -394,7 +423,9 @@ export function StorageLogsPanel({
         title="Clear the Inbox?"
         footer={
           <>
-            <Button onClick={closeConfirm} disabled={dangerBusy}>Cancel</Button>
+            <Button onClick={closeConfirm} disabled={dangerBusy}>
+              Cancel
+            </Button>
             <Button
               variant="danger"
               disabled={dangerBusy}
@@ -418,7 +449,9 @@ export function StorageLogsPanel({
           </>
         }
       >
-        <p>Unreviewed opportunities in the inbox will be cleared. Tenders in your pipeline and bookmarks are preserved.</p>
+        <p>
+          Unreviewed opportunities in the inbox will be cleared. Tenders in your pipeline and bookmarks are preserved.
+        </p>
       </Dialog>
 
       <Dialog
@@ -427,14 +460,19 @@ export function StorageLogsPanel({
         title="Delete files for passed tenders?"
         footer={
           <>
-            <Button onClick={closeConfirm} disabled={pruning}>Cancel</Button>
+            <Button onClick={closeConfirm} disabled={pruning}>
+              Cancel
+            </Button>
             <Button variant="danger" onClick={() => void prune()} disabled={pruning}>
               {pruning ? 'Deleting…' : 'Delete files'}
             </Button>
           </>
         }
       >
-        <p>The saved documents for tenders you passed will be deleted. The tenders stay listed, and the originals remain on the portals.</p>
+        <p>
+          The saved documents for tenders you passed will be deleted. The tenders stay listed, and the originals remain
+          on the portals.
+        </p>
       </Dialog>
 
       <Dialog
@@ -443,7 +481,9 @@ export function StorageLogsPanel({
         title="Erase all data?"
         footer={
           <>
-            <Button onClick={closeConfirm} disabled={dangerBusy}>Cancel</Button>
+            <Button onClick={closeConfirm} disabled={dangerBusy}>
+              Cancel
+            </Button>
             <Button
               variant="danger"
               disabled={typed !== 'CLEAR' || dangerBusy}
@@ -467,8 +507,15 @@ export function StorageLogsPanel({
           </>
         }
       >
-        <p className="mb-3">Every tender and note will be removed. Type <span className="font-mono font-bold">CLEAR</span> to confirm.</p>
-        <input value={typed} onChange={e => setTyped(e.target.value)} aria-label="Type CLEAR to confirm" className={`${FIELD_INPUT_CLASS} font-mono`} />
+        <p className="mb-3">
+          Every tender and note will be removed. Type <span className="font-mono font-bold">CLEAR</span> to confirm.
+        </p>
+        <input
+          value={typed}
+          onChange={e => setTyped(e.target.value)}
+          aria-label="Type CLEAR to confirm"
+          className={`${FIELD_INPUT_CLASS} font-mono`}
+        />
       </Dialog>
 
       <Dialog

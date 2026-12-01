@@ -9,11 +9,7 @@ import {
   markDocumentJobsDoneForUrls,
   refreshTenderDocFetchStatus
 } from '../db/index.js';
-import {
-  sanitizeOriginUrl,
-  isDirectDocumentUrl,
-  isImageUrl
-} from '../../shared/documentUtils.js';
+import { sanitizeOriginUrl, isDirectDocumentUrl, isImageUrl } from '../../shared/documentUtils.js';
 import { Tender, CachedDossier } from '../../shared/types.js';
 import { PORTAL_DEFINITIONS, PortalDefinition } from '../domain/portalList.js';
 import { deriveDossierLabel, isHtmlContent, detectExtensionAndMime } from '../services/dossierManager.js';
@@ -146,11 +142,10 @@ async function downloadAndAttachCandidateUrl(
 /** Document types the extractor can read: PDF, Word (.docx) and images. */
 export function isReadableDocumentMime(mimeType?: string | null): boolean {
   return Boolean(
-    mimeType && (
-      mimeType.startsWith('image/') ||
+    mimeType &&
+    (mimeType.startsWith('image/') ||
       mimeType === 'application/pdf' ||
-      mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-    )
+      mimeType === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
   );
 }
 
@@ -296,8 +291,10 @@ async function extractAndApplyCachedDossiers(params: {
   const orderedIndices = dossiers
     .map((_, idx) => idx)
     .sort((a, b) => {
-      const isCorrA = dossiers[a]?.docType === 'corrigendum' || /corrigend|addend|exten/i.test(dossiers[a]?.label || '');
-      const isCorrB = dossiers[b]?.docType === 'corrigendum' || /corrigend|addend|exten/i.test(dossiers[b]?.label || '');
+      const isCorrA =
+        dossiers[a]?.docType === 'corrigendum' || /corrigend|addend|exten/i.test(dossiers[a]?.label || '');
+      const isCorrB =
+        dossiers[b]?.docType === 'corrigendum' || /corrigend|addend|exten/i.test(dossiers[b]?.label || '');
       return Number(isCorrB) - Number(isCorrA);
     });
 
@@ -462,99 +459,98 @@ async function runFetchDocumentsForTender(
 
   activeScanState.beginDocFetch(tenderId);
   try {
+    const isDirectFile = isDirectDocumentUrl(tender.direct_url);
 
-  const isDirectFile = isDirectDocumentUrl(tender.direct_url);
+    const downloadAndAttachUrl = async (u: string, idx: number): Promise<boolean> => {
+      const added = await downloadAndAttachCandidateUrl(tender, portalCode, u, idx, dossiers, cachedUrls, {
+        defaultLabel: isDirectFile && u === tender.direct_url ? 'Tender Document' : 'Bidding Document',
+        maxDossiers: 5,
+        checkCachedUrls: true,
+        warnPrefix: 'FetchDocs',
+        ports: activePorts
+      });
+      if (added) newlyFetched++;
+      return added;
+    };
 
-  const downloadAndAttachUrl = async (u: string, idx: number): Promise<boolean> => {
-    const added = await downloadAndAttachCandidateUrl(tender, portalCode, u, idx, dossiers, cachedUrls, {
-      defaultLabel: isDirectFile && u === tender.direct_url ? 'Tender Document' : 'Bidding Document',
+    // Step A: Download known candidate URLs (attachment_urls + direct document URL) first.
+    const knownUrls = orderDocumentCandidates({
+      directUrl: tender.direct_url,
+      attachmentUrls: tender.attachment_urls
+    });
+    for (let idx = 0; idx < knownUrls.length; idx++) {
+      if (dossiers.length >= 5) break;
+      await downloadAndAttachUrl(knownUrls[idx], idx);
+    }
+
+    // Step B: Inspect detail source (adapter enrichment or HTML detail page) when needed.
+    const portalDef = resolvePortalDefForTender(tender);
+    const { detailPageChecked } = await inspectDetailSourceAndDownload({
+      tender,
+      portalDef,
+      portalCode,
+      dossiers,
+      cachedUrls,
+      forceRefresh: Boolean(options.forceRefresh),
+      allowHtmlFallback: Boolean(
+        tender.direct_url &&
+        tender.direct_url.startsWith('http') &&
+        !isDirectFile &&
+        (dossiers.length === 0 || Boolean(options.forceRefresh))
+      ),
+      mergeAttachments: true,
+      maxDiscoveredToDownload: 5,
       maxDossiers: 5,
       checkCachedUrls: true,
+      indexFromDossiersLen: true,
       warnPrefix: 'FetchDocs',
-      ports: activePorts
+      throwOnDetailError: Boolean(options.throwOnDetailError),
+      ports: activePorts,
+      onDownloaded: () => {
+        newlyFetched++;
+      }
     });
-    if (added) newlyFetched++;
-    return added;
-  };
 
-  // Step A: Download known candidate URLs (attachment_urls + direct document URL) first.
-  const knownUrls = orderDocumentCandidates({
-    directUrl: tender.direct_url,
-    attachmentUrls: tender.attachment_urls
-  });
-  for (let idx = 0; idx < knownUrls.length; idx++) {
-    if (dossiers.length >= 5) break;
-    await downloadAndAttachUrl(knownUrls[idx], idx);
-  }
-
-  // Step B: Inspect detail source (adapter enrichment or HTML detail page) when needed.
-  const portalDef = resolvePortalDefForTender(tender);
-  const { detailPageChecked } = await inspectDetailSourceAndDownload({
-    tender,
-    portalDef,
-    portalCode,
-    dossiers,
-    cachedUrls,
-    forceRefresh: Boolean(options.forceRefresh),
-    allowHtmlFallback: Boolean(
-      tender.direct_url &&
-      tender.direct_url.startsWith('http') &&
-      !isDirectFile &&
-      (dossiers.length === 0 || Boolean(options.forceRefresh))
-    ),
-    mergeAttachments: true,
-    maxDiscoveredToDownload: 5,
-    maxDossiers: 5,
-    checkCachedUrls: true,
-    indexFromDossiersLen: true,
-    warnPrefix: 'FetchDocs',
-    throwOnDetailError: Boolean(options.throwOnDetailError),
-    ports: activePorts,
-    onDownloaded: () => {
-      newlyFetched++;
+    // Save the document list first, reconcile queue jobs, then read documents through the shared rules (B3).
+    updateTenderFields(tender.id, { cached_dossiers: dossiers });
+    markDocumentJobsDoneForUrls(tender.id, Array.from(cachedUrls), {
+      includeDetailDiscover: dossiers.length > 0 || detailPageChecked
+    });
+    const derivedStatus = refreshTenderDocFetchStatus(tender.id);
+    if (derivedStatus === 'none' && dossiers.length > 0) {
+      setTenderProvenance(tender.id, { doc_fetch_status: 'complete' });
     }
-  });
 
-  // Save the document list first, reconcile queue jobs, then read documents through the shared rules (B3).
-  updateTenderFields(tender.id, { cached_dossiers: dossiers });
-  markDocumentJobsDoneForUrls(tender.id, Array.from(cachedUrls), {
-    includeDetailDiscover: dossiers.length > 0 || detailPageChecked
-  });
-  const derivedStatus = refreshTenderDocFetchStatus(tender.id);
-  if (derivedStatus === 'none' && dossiers.length > 0) {
-    setTenderProvenance(tender.id, { doc_fetch_status: 'complete' });
-  }
+    const needsReading =
+      newlyFetched > 0 ||
+      !tender.closing_date ||
+      !tender.reference_no ||
+      !tender.description ||
+      tender.description === tender.title;
+    if (dossiers.length > 0 && needsReading) {
+      const readOutcome = await extractAndApplyCachedDossiers({
+        tender,
+        dossiers,
+        stopOnFirstResult: false,
+        replaceDescription: false,
+        catchErrors: true,
+        warnPrefix: 'FetchDocs'
+      });
+      if (readOutcome.expired) {
+        // Signal the removal explicitly instead of returning a fake 'Deleted' tender,
+        // which the Inbox kept rendering as a ghost row.
+        return { tender: null, dossiers, newlyFetched, expired: true };
+      }
+    }
 
-  const needsReading =
-    newlyFetched > 0 ||
-    !tender.closing_date ||
-    !tender.reference_no ||
-    !tender.description ||
-    tender.description === tender.title;
-  if (dossiers.length > 0 && needsReading) {
-    const readOutcome = await extractAndApplyCachedDossiers({
-      tender,
+    const updatedTender = getTenderById(tender.id)!;
+
+    return {
+      tender: updatedTender,
       dossiers,
-      stopOnFirstResult: false,
-      replaceDescription: false,
-      catchErrors: true,
-      warnPrefix: 'FetchDocs'
-    });
-    if (readOutcome.expired) {
-      // Signal the removal explicitly instead of returning a fake 'Deleted' tender,
-      // which the Inbox kept rendering as a ghost row.
-      return { tender: null, dossiers, newlyFetched, expired: true };
-    }
-  }
-
-  const updatedTender = getTenderById(tender.id)!;
-
-  return {
-    tender: updatedTender,
-    dossiers,
-    newlyFetched,
-    expired: false
-  };
+      newlyFetched,
+      expired: false
+    };
   } finally {
     activeScanState.endDocFetch(tenderId);
   }

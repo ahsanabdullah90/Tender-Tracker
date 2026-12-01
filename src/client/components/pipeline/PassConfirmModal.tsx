@@ -39,7 +39,9 @@ export function PassConfirmModal({ tender, isOpen, onClose, onConfirmPass }: Pas
   return (
     <Dialog
       open={isOpen}
-      onClose={() => { if (!isSubmitting) onClose(); }}
+      onClose={() => {
+        if (!isSubmitting) onClose();
+      }}
       title="Pass Active Bid Pursuit?"
       subtitle={`Currently tracked in ${tender.pipeline_status}`}
       icon={
@@ -73,7 +75,8 @@ export function PassConfirmModal({ tender, isOpen, onClose, onConfirmPass }: Pas
           {hasNotes ? ' and operator notes (preserved)' : ''}.
         </p>
         <p className="font-medium text-warn">
-          Passing will archive this tender into the Passed list, slim its record, and delete its cached files after 2 minutes. Operator notes and metadata are preserved.
+          Passing will archive this tender into the Passed list, slim its record, and delete its cached files after 2
+          minutes. Operator notes and metadata are preserved.
         </p>
         {errorMsg && (
           <div role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-danger">

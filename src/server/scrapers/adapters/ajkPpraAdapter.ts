@@ -13,15 +13,17 @@ export const ajkPpraAdapter: PortalAdapter = {
   portalIds: ['ajk_ppra'],
   parseHtml($, portal) {
     // 3g. Structured AJK PPRA Active Advertisements Table (https://www.ajkppra.gov.pk/advertisements.php)
-    const ajkTable = $('table.table').filter((_, tbl) => {
-      const firstRowText = $(tbl).find('tr').first().text().replace(/\s+/g, ' ').trim().toLowerCase();
-      return (
-        firstRowText.includes('procurement') &&
-        firstRowText.includes('publishing date') &&
-        firstRowText.includes('closing date') &&
-        (firstRowText.includes('procuring agency') || portal.id === 'ajk_ppra')
-      );
-    }).first();
+    const ajkTable = $('table.table')
+      .filter((_, tbl) => {
+        const firstRowText = $(tbl).find('tr').first().text().replace(/\s+/g, ' ').trim().toLowerCase();
+        return (
+          firstRowText.includes('procurement') &&
+          firstRowText.includes('publishing date') &&
+          firstRowText.includes('closing date') &&
+          (firstRowText.includes('procuring agency') || portal.id === 'ajk_ppra')
+        );
+      })
+      .first();
     if (ajkTable.length === 0) {
       return { matched: false, items: [] };
     }
@@ -37,7 +39,10 @@ export const ajkPpraAdapter: PortalAdapter = {
 
       const idMatch = col0Text.match(/\b(\d{3,8})\b/);
       const referenceNo = idMatch ? `AJKPPRA-${idMatch[1]}` : undefined;
-      const procType = col0Text.replace(/\b\d{3,8}\b/, '').replace(/\s+/g, ' ').trim();
+      const procType = col0Text
+        .replace(/\b\d{3,8}\b/, '')
+        .replace(/\s+/g, ' ')
+        .trim();
 
       const titleClone = $(tds[1]).clone();
       titleClone.find('strong').each((__, sEl) => {
@@ -58,38 +63,37 @@ export const ajkPpraAdapter: PortalAdapter = {
       const organization =
         agency && department && !agency.toLowerCase().includes(department.toLowerCase())
           ? `${agency} (${department})`
-          : (agency || department || portal.name);
+          : agency || department || portal.name;
 
       const attachmentUrls: string[] = [];
       let mainDocUrl: string | undefined;
       let hasCorrLink = false;
-      $(tds[6]).find('a[href]').each((__, aEl) => {
-        const href = ($(aEl).attr('href') || '').trim();
-        if (!href || href.startsWith('#') || /^javascript:/i.test(href)) return;
-        const absUrl = resolvePortalUrl(href, portal);
-        if (!attachmentUrls.includes(absUrl)) attachmentUrls.push(absUrl);
+      $(tds[6])
+        .find('a[href]')
+        .each((__, aEl) => {
+          const href = ($(aEl).attr('href') || '').trim();
+          if (!href || href.startsWith('#') || /^javascript:/i.test(href)) return;
+          const absUrl = resolvePortalUrl(href, portal);
+          if (!attachmentUrls.includes(absUrl)) attachmentUrls.push(absUrl);
 
-        const linkText = $(aEl).text().replace(/\s+/g, ' ').trim();
-        const linkTitle = $(aEl).attr('title') || '';
-        const linkStyle = ($(aEl).attr('style') || '').toLowerCase();
-        const isCorr =
-          isCorrigendumLabel(linkText) ||
-          isCorrigendumLabel(`${href} ${linkTitle}`) ||
-          /#ff0000|\bred\b/.test(linkStyle);
-        if (isCorr) {
-          hasCorrLink = true;
-        } else if (!mainDocUrl && !isImageUrl(absUrl)) {
-          mainDocUrl = absUrl;
-        }
-      });
+          const linkText = $(aEl).text().replace(/\s+/g, ' ').trim();
+          const linkTitle = $(aEl).attr('title') || '';
+          const linkStyle = ($(aEl).attr('style') || '').toLowerCase();
+          const isCorr =
+            isCorrigendumLabel(linkText) ||
+            isCorrigendumLabel(`${href} ${linkTitle}`) ||
+            /#ff0000|\bred\b/.test(linkStyle);
+          if (isCorr) {
+            hasCorrLink = true;
+          } else if (!mainDocUrl && !isImageUrl(absUrl)) {
+            mainDocUrl = absUrl;
+          }
+        });
 
       const directUrl = mainDocUrl || attachmentUrls[0] || portal.tendersUrl;
       if (isNonBidEvaluationOrPlanTitle(title, directUrl)) return;
 
-      const isCorrigendum =
-        hasCorrLink ||
-        isCorrigendumLabel(col0Text) ||
-        isCorrigendumLabel(title);
+      const isCorrigendum = hasCorrLink || isCorrigendumLabel(col0Text) || isCorrigendumLabel(title);
 
       items.push({
         referenceNo,

@@ -226,20 +226,26 @@ describe('Phase 3: BrightSpyre (WS4) & TenderService.pk (WS1)', () => {
       const recentTsId = 'ts-undated-recent-10d';
       const oldOtherId = 'other-undated-30d';
 
-      db.prepare(`
+      db.prepare(
+        `
         INSERT INTO tenders (id, canonical_id, title, organization, portal_id, portal_name, direct_url, publish_date, closing_date, pipeline_status)
         VALUES (?, ?, 'Old TS Notice', 'Org', 'tender_services', 'Tender Services Pakistan', 'https://tenderservice.pk/1/a', date('now', '-22 days'), NULL, 'New Opportunity')
-      `).run(oldTsId, oldTsId);
+      `
+      ).run(oldTsId, oldTsId);
 
-      db.prepare(`
+      db.prepare(
+        `
         INSERT INTO tenders (id, canonical_id, title, organization, portal_id, portal_name, direct_url, publish_date, closing_date, pipeline_status)
         VALUES (?, ?, 'Recent TS Notice', 'Org', 'tender_services', 'Tender Services Pakistan', 'https://tenderservice.pk/2/b', date('now', '-10 days'), NULL, 'New Opportunity')
-      `).run(recentTsId, recentTsId);
+      `
+      ).run(recentTsId, recentTsId);
 
-      db.prepare(`
+      db.prepare(
+        `
         INSERT INTO tenders (id, canonical_id, title, organization, portal_id, portal_name, direct_url, publish_date, closing_date, pipeline_status)
         VALUES (?, ?, 'Other Undated 30d', 'Org', 'pid', 'PID', 'https://pid.gov.pk/3', date('now', '-30 days'), NULL, 'New Opportunity')
-      `).run(oldOtherId, oldOtherId);
+      `
+      ).run(oldOtherId, oldOtherId);
 
       try {
         const expiredIds = getExpiredUnreviewedTenderIds(2, 500);

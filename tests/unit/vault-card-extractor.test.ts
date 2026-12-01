@@ -112,31 +112,34 @@ describe('Upgrade 2.3: Vault Card Extraction & Post-Award Feedback Loop', () => 
       mimeType: 'text/plain'
     });
 
-    setTextAiFetchForTests(async () => ({
-      ok: true,
-      json: async () => ({
-        choices: [
-          {
-            message: {
-              content: JSON.stringify({
-                cards: [
-                  {
-                    card_type: 'personnel_cv',
-                    title: 'Sana Khan — Senior Solar Engineer',
-                    valid_until: null,
-                    fields: { full_name: 'Sana Khan', experience: '11 years' }
-                  },
-                  {
-                    card_type: 'invalid_type',
-                    title: 'Should be ignored'
-                  }
-                ]
-              })
-            }
-          }
-        ]
-      })
-    }) as any);
+    setTextAiFetchForTests(
+      async () =>
+        ({
+          ok: true,
+          json: async () => ({
+            choices: [
+              {
+                message: {
+                  content: JSON.stringify({
+                    cards: [
+                      {
+                        card_type: 'personnel_cv',
+                        title: 'Sana Khan — Senior Solar Engineer',
+                        valid_until: null,
+                        fields: { full_name: 'Sana Khan', experience: '11 years' }
+                      },
+                      {
+                        card_type: 'invalid_type',
+                        title: 'Should be ignored'
+                      }
+                    ]
+                  })
+                }
+              }
+            ]
+          })
+        }) as any
+    );
 
     const res = await extractCardsFromVaultDocument(doc.id);
     expect(res!.method).toBe('ai');
@@ -146,10 +149,12 @@ describe('Upgrade 2.3: Vault Card Extraction & Post-Award Feedback Loop', () => 
   });
 
   it('promoteDraftToVault prefers -WORKING.docx, binds to Lead Bidder, and fails cleanly when Vault has no company', async () => {
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO tenders (id, canonical_id, reference_no, title, organization, portal_id, portal_name, direct_url, pipeline_status, estimated_value)
       VALUES ('t-won-1', 't-won-1', 'PEF-2026-WIN', 'LMS Implementation for Schools', 'PEF', 'epms_ppra', 'PPRA EPMS', 'https://epms.ppra.gov.pk/t/won-1', 'Won', 'PKR 25,000,000')
-    `).run();
+    `
+    ).run();
 
     const comp = upsertCompany({
       id: 'comp-win-1',

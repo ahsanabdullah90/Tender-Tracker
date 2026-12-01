@@ -12,7 +12,8 @@ describe('docs-consistency (QA-4 Automated Documentation Consistency)', () => {
   });
 
   it('proves all source files quoted in active docs exist on disk (QA-4)', () => {
-    const activeDocFiles = fs.readdirSync(docsDir)
+    const activeDocFiles = fs
+      .readdirSync(docsDir)
       .filter(f => f.endsWith('.md'))
       .map(f => path.join(docsDir, f));
 
@@ -160,8 +161,7 @@ describe('docs-consistency (QA-4 Automated Documentation Consistency)', () => {
       }
     }
 
-    const missingScripts = fs.readdirSync(path.resolve(rootDir, 'scripts'))
-      .filter(f => !doc11.includes(f));
+    const missingScripts = fs.readdirSync(path.resolve(rootDir, 'scripts')).filter(f => !doc11.includes(f));
 
     expect(missingModules).toEqual([]);
     expect(missingScripts).toEqual([]);
@@ -234,12 +234,28 @@ describe('docs-consistency (QA-4 Automated Documentation Consistency)', () => {
 
     const filesToCheck = [
       path.resolve(rootDir, 'README.md'),
-      ...fs.readdirSync(docsDir)
+      ...fs
+        .readdirSync(docsDir)
         .filter(f => /^\d{2}-.*\.md$/.test(f))
         .map(f => path.join(docsDir, f))
     ];
     const brittleCountFiles: string[] = [];
-    const currentFiles = ['README.md', '01-overview.md', '02-architecture-and-stack.md', '03-database-schema.md', '04-api-reference.md', '05-portals-and-scraping.md', '06-pipeline-and-workflow.md', '07-operations-and-backup.md', '08-testing-and-coverage.md', '09-known-bugs-and-fixes.md', '10-operator-guide.md', '11-configuration-and-env.md', '13-north-star-quality-standard.md', '14-active-backlog.md'];
+    const currentFiles = [
+      'README.md',
+      '01-overview.md',
+      '02-architecture-and-stack.md',
+      '03-database-schema.md',
+      '04-api-reference.md',
+      '05-portals-and-scraping.md',
+      '06-pipeline-and-workflow.md',
+      '07-operations-and-backup.md',
+      '08-testing-and-coverage.md',
+      '09-known-bugs-and-fixes.md',
+      '10-operator-guide.md',
+      '11-configuration-and-env.md',
+      '13-north-star-quality-standard.md',
+      '14-active-backlog.md'
+    ];
     for (const filePath of filesToCheck) {
       const base = path.basename(filePath);
       if (!currentFiles.includes(base)) continue;

@@ -51,28 +51,26 @@ const navGroups: NavGroup[] = [
     items: [
       { id: 'inbox', label: 'Inbox', icon: Inbox },
       { id: 'pipeline', label: 'Pipeline', icon: Kanban },
-      { id: 'vault', label: 'Firm Vault', icon: Building2 },
-    ],
+      { id: 'vault', label: 'Firm Vault', icon: Building2 }
+    ]
   },
   {
     heading: 'Watchdog',
     items: [
       { id: 'portals', label: 'Portals', icon: Globe },
-      { id: 'keywords', label: 'Keywords', icon: SlidersHorizontal },
-    ],
+      { id: 'keywords', label: 'Keywords', icon: SlidersHorizontal }
+    ]
   },
   {
     heading: 'System',
-    items: [
-      { id: 'settings', label: 'Settings & Data', icon: Settings },
-    ],
-  },
+    items: [{ id: 'settings', label: 'Settings & Data', icon: Settings }]
+  }
 ];
 
 const themeOptions: { id: ThemePref; label: string; icon: typeof Monitor }[] = [
   { id: 'system', label: 'System', icon: Monitor },
   { id: 'light', label: 'Light', icon: Sun },
-  { id: 'dark', label: 'Dark', icon: Moon },
+  { id: 'dark', label: 'Dark', icon: Moon }
 ];
 
 function ThemeSwitch({ value, onChange }: { value: ThemePref; onChange: (p: ThemePref) => void }) {
@@ -118,14 +116,14 @@ export function AppShell({
   onRecheckNetwork,
   themePref,
   onThemePref,
-  children,
+  children
 }: AppShellProps) {
   const scanning = scanStatus.isScanning;
   const lastSync = scanStatus.lastScanTimestamp
     ? new Date(scanStatus.lastScanTimestamp).toLocaleTimeString('en-GB', {
         hour: '2-digit',
         minute: '2-digit',
-        timeZone: 'Asia/Karachi',
+        timeZone: 'Asia/Karachi'
       })
     : null;
 
@@ -136,9 +134,7 @@ export function AppShell({
       : 'Not synced yet';
 
   const fullScanTime = scanStatus.lastFullScanTimestamp || scanStatus.lastScanTimestamp;
-  const fullScanAgeHours = fullScanTime
-    ? (Date.now() - new Date(fullScanTime).getTime()) / (1000 * 60 * 60)
-    : null;
+  const fullScanAgeHours = fullScanTime ? (Date.now() - new Date(fullScanTime).getTime()) / (1000 * 60 * 60) : null;
   const isFullScanStale = fullScanAgeHours !== null && fullScanAgeHours >= 24;
 
   const netLabelId = useId();
@@ -173,7 +169,7 @@ export function AppShell({
           networkStatus.deferredHeavyTasks?.deepScanPending ? 'Deep scan held' : null,
           (networkStatus.deferredHeavyTasks?.pendingDocumentJobs ?? 0) > 0
             ? `${networkStatus.deferredHeavyTasks.pendingDocumentJobs} doc(s) queued`
-            : null,
+            : null
         ]
           .filter(Boolean)
           .join(' · ')
@@ -227,10 +223,18 @@ export function AppShell({
 
   const renderNavBadge = (id: Section) => {
     if (id === 'inbox' && (inboxCount ?? 0) > 0) {
-      return <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink-muted">{inboxCount}</span>;
+      return (
+        <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink-muted">
+          {inboxCount}
+        </span>
+      );
     }
     if (id === 'pipeline' && (pipelineCount ?? 0) > 0) {
-      return <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink-muted">{pipelineCount}</span>;
+      return (
+        <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink-muted">
+          {pipelineCount}
+        </span>
+      );
     }
     if (id === 'vault' && (vaultWarningCount ?? 0) > 0) {
       return (
@@ -256,11 +260,19 @@ export function AppShell({
         );
       }
       if ((portalsCount ?? 0) > 0) {
-        return <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink-muted">{portalsCount}</span>;
+        return (
+          <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink-muted">
+            {portalsCount}
+          </span>
+        );
       }
     }
     if (id === 'keywords' && (keywordsCount ?? 0) > 0) {
-      return <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink-muted">{keywordsCount}</span>;
+      return (
+        <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink-muted">
+          {keywordsCount}
+        </span>
+      );
     }
     return null;
   };
@@ -320,7 +332,9 @@ export function AppShell({
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2 text-xs font-medium">
                   <NetIcon aria-hidden="true" className={`h-3.5 w-3.5 shrink-0 ${netIconClass}`} />
-                  <span id={netLabelId} className="truncate">{netLabel}</span>
+                  <span id={netLabelId} className="truncate">
+                    {netLabel}
+                  </span>
                 </div>
                 {onRecheckNetwork && (
                   <button
@@ -340,7 +354,11 @@ export function AppShell({
                 )}
               </div>
               {netSubtitle && (
-                <div id={netDetailId} className="pl-5 text-[11px] leading-snug opacity-90" data-testid="network-status-detail">
+                <div
+                  id={netDetailId}
+                  className="pl-5 text-[11px] leading-snug opacity-90"
+                  data-testid="network-status-detail"
+                >
                   {netSubtitle}
                 </div>
               )}
@@ -370,18 +388,29 @@ export function AppShell({
             </div>
           )}
           {fullScanAgeHours !== null && isFullScanStale && (
-            <div className="px-2 text-[11px] font-semibold leading-snug text-danger" data-testid="last-full-scan-indicator">
+            <div
+              className="px-2 text-[11px] font-semibold leading-snug text-danger"
+              data-testid="last-full-scan-indicator"
+            >
               ⚠️ Last full scan: {Math.round(fullScanAgeHours)}h ago
             </div>
           )}
           {(() => {
             const dq = scanStatus.docQueue;
-            const hasLiveDocQueue = !scanning && Boolean(dq && (dq.isFetching || dq.totalPending > 0 || (dq.processing ?? 0) > 0));
+            const hasLiveDocQueue =
+              !scanning && Boolean(dq && (dq.isFetching || dq.totalPending > 0 || (dq.processing ?? 0) > 0));
             const docQueueDrained = !scanning && Boolean(dq) && !hasLiveDocQueue;
             const deferredLines = [
-              (scanStatus.documentsDeferred ?? 0) > 0 && !hasLiveDocQueue && !docQueueDrained && `${scanStatus.documentsDeferred} document(s) moved to background`,
-              (scanStatus.visionDeferred ?? 0) > 0 && `${scanStatus.visionDeferred} scanned notice(s) waiting for Vision`,
-              (scanStatus.heldForScope ?? 0) > 0 && !hasLiveDocQueue && !docQueueDrained && `${scanStatus.heldForScope} listing(s) held for document scope`
+              (scanStatus.documentsDeferred ?? 0) > 0 &&
+                !hasLiveDocQueue &&
+                !docQueueDrained &&
+                `${scanStatus.documentsDeferred} document(s) moved to background`,
+              (scanStatus.visionDeferred ?? 0) > 0 &&
+                `${scanStatus.visionDeferred} scanned notice(s) waiting for Vision`,
+              (scanStatus.heldForScope ?? 0) > 0 &&
+                !hasLiveDocQueue &&
+                !docQueueDrained &&
+                `${scanStatus.heldForScope} listing(s) held for document scope`
             ].filter(Boolean);
             return deferredLines.length > 0 ? (
               <div className="px-2 text-[11px] leading-snug text-ink-muted" data-testid="scan-deferred">
@@ -393,20 +422,22 @@ export function AppShell({
             scanStatus.docQueue &&
             (scanStatus.docQueue.isFetching ||
               scanStatus.docQueue.totalPending > 0 ||
-              (scanStatus.docQueue.processing ?? 0) > 0) && (() => {
+              (scanStatus.docQueue.processing ?? 0) > 0) &&
+            (() => {
               const dq = scanStatus.docQueue!;
               const processingFiles = dq.processing ?? 0;
               const processingTenders = dq.processingTenders ?? 0;
               const isActivelyProcessing = dq.isFetching || processingFiles > 0;
-              const headline = isActivelyProcessing && dq.readyPending > 0
-                ? `Downloading Inbox docs (${dq.readyPending} left)`
-                : isActivelyProcessing && dq.awaitingScopePending > 0
-                  ? `Checking unmatched listings (${dq.awaitingScopePending} left)`
-                  : isActivelyProcessing
-                    ? 'Processing tender documents…'
-                    : dq.readyPending > 0
-                      ? `Inbox docs queued (${dq.readyPending})`
-                      : `Scope check queued (${dq.awaitingScopePending} files)`;
+              const headline =
+                isActivelyProcessing && dq.readyPending > 0
+                  ? `Downloading Inbox docs (${dq.readyPending} left)`
+                  : isActivelyProcessing && dq.awaitingScopePending > 0
+                    ? `Checking unmatched listings (${dq.awaitingScopePending} left)`
+                    : isActivelyProcessing
+                      ? 'Processing tender documents…'
+                      : dq.readyPending > 0
+                        ? `Inbox docs queued (${dq.readyPending})`
+                        : `Scope check queued (${dq.awaitingScopePending} files)`;
 
               return (
                 <div
@@ -416,7 +447,10 @@ export function AppShell({
                   <div className="flex items-center gap-1.5 font-medium text-ink">
                     {isActivelyProcessing && (
                       <>
-                        <RefreshCw aria-hidden="true" className="h-3 w-3 shrink-0 motion-safe:animate-spin text-accent" />
+                        <RefreshCw
+                          aria-hidden="true"
+                          className="h-3 w-3 shrink-0 motion-safe:animate-spin text-accent"
+                        />
                         <progress
                           className="sr-only"
                           aria-label={
@@ -435,19 +469,24 @@ export function AppShell({
                     <div className="flex flex-col gap-0.5 pl-0.5 text-[10px] text-ink-muted">
                       {processingFiles > 0 && (
                         <div className="font-medium text-accent">
-                          Active now: {processingTenders || 1} {(processingTenders || 1) === 1 ? 'tender' : 'tenders'} · {processingFiles} {processingFiles === 1 ? 'file' : 'files'}
+                          Active now: {processingTenders || 1} {(processingTenders || 1) === 1 ? 'tender' : 'tenders'} ·{' '}
+                          {processingFiles} {processingFiles === 1 ? 'file' : 'files'}
                         </div>
                       )}
                       {dq.readyPending > 0 && (
                         <div>
                           Inbox queue: {dq.readyPending} {dq.readyPending === 1 ? 'file' : 'files'}
-                          {dq.readyTenders ? ` · ${dq.readyTenders} ${dq.readyTenders === 1 ? 'tender' : 'tenders'}` : ''}
+                          {dq.readyTenders
+                            ? ` · ${dq.readyTenders} ${dq.readyTenders === 1 ? 'tender' : 'tenders'}`
+                            : ''}
                         </div>
                       )}
                       {dq.awaitingScopePending > 0 && (
                         <div>
                           Scope queue: {dq.awaitingScopePending} {dq.awaitingScopePending === 1 ? 'file' : 'files'}
-                          {dq.awaitingScopeTenders ? ` · ${dq.awaitingScopeTenders} ${dq.awaitingScopeTenders === 1 ? 'listing' : 'listings'}` : ''}
+                          {dq.awaitingScopeTenders
+                            ? ` · ${dq.awaitingScopeTenders} ${dq.awaitingScopeTenders === 1 ? 'listing' : 'listings'}`
+                            : ''}
                         </div>
                       )}
                     </div>
@@ -456,10 +495,7 @@ export function AppShell({
               );
             })()}
           {visiblePausedReason && (
-            <div
-              data-testid="scan-paused-reason"
-              className="px-2 text-[11px] leading-snug text-warn"
-            >
+            <div data-testid="scan-paused-reason" className="px-2 text-[11px] leading-snug text-warn">
               {visiblePausedReason}
             </div>
           )}
@@ -468,7 +504,13 @@ export function AppShell({
               onClick={onRunScan}
               disabled={scanning || isOffline}
               aria-describedby={isOffline && netSubtitle ? netDetailId : undefined}
-              title={isOffline ? 'Scan paused while offline' : isDegraded ? 'Quick scan (serial mode on slow network)' : 'Run quick scan'}
+              title={
+                isOffline
+                  ? 'Scan paused while offline'
+                  : isDegraded
+                    ? 'Quick scan (serial mode on slow network)'
+                    : 'Run quick scan'
+              }
               className="flex-1"
             >
               <RefreshCw aria-hidden="true" className={`h-4 w-4 ${scanning ? 'motion-safe:animate-spin' : ''}`} />
@@ -482,7 +524,11 @@ export function AppShell({
                 disabled={scanning || deepPaused}
                 aria-label="Run deep multi-page scan"
                 aria-describedby={deepPaused && netSubtitle ? netDetailId : undefined}
-                title={deepPaused ? 'Deep scan held until network connection is healthy' : 'Deep scan (scans deeper archive pages per portal)'}
+                title={
+                  deepPaused
+                    ? 'Deep scan held until network connection is healthy'
+                    : 'Deep scan (scans deeper archive pages per portal)'
+                }
                 className="shrink-0"
               >
                 Deep

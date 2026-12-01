@@ -115,10 +115,7 @@ export function createZipArchive(
   return { sizeBytes: fullBuffer.length, entryCount: entries.length };
 }
 
-export function collectDirectoryZipEntries(
-  rootDir: string,
-  archivePrefix: string
-): ZipEntryInput[] {
+export function collectDirectoryZipEntries(rootDir: string, archivePrefix: string): ZipEntryInput[] {
   const entries: ZipEntryInput[] = [];
   if (!rootDir || !fs.existsSync(rootDir)) return entries;
 

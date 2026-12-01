@@ -47,21 +47,39 @@ describe('Phase 1: ingestion schema, document job queue and staging visibility',
   });
 
   const newTender = (title = 'Supply of Rack Servers') =>
-    createManualTender({ title, organization: 'PSEB', closing_date: new Date(Date.now() + 10 * 86400000).toISOString() });
+    createManualTender({
+      title,
+      organization: 'PSEB',
+      closing_date: new Date(Date.now() + 10 * 86400000).toISOString()
+    });
 
   describe('1.1 schema migration', () => {
     it('is idempotent and adds the provenance columns and job table', () => {
-      expect(() => { initDatabase(); initDatabase(); }).not.toThrow();
-      const cols = (db.prepare('PRAGMA table_info(tenders)').all() as { name: string; dflt_value: string | null }[]);
+      expect(() => {
+        initDatabase();
+        initDatabase();
+      }).not.toThrow();
+      const cols = db.prepare('PRAGMA table_info(tenders)').all() as { name: string; dflt_value: string | null }[];
       const byName = Object.fromEntries(cols.map(c => [c.name, c]));
-      for (const c of ['ingestion_status', 'deadline_source', 'deadline_confidence', 'doc_fetch_status', 'needs_review', 'review_reason']) {
+      for (const c of [
+        'ingestion_status',
+        'deadline_source',
+        'deadline_confidence',
+        'doc_fetch_status',
+        'needs_review',
+        'review_reason'
+      ]) {
         expect(byName[c], c).toBeDefined();
       }
       expect(byName.ingestion_status.dflt_value).toBe("'ready'");
       expect(byName.doc_fetch_status.dflt_value).toBe("'none'");
 
-      const jobCols = (db.prepare('PRAGMA table_info(document_ingest_jobs)').all() as { name: string }[]).map(c => c.name);
-      expect(jobCols).toEqual(expect.arrayContaining(['tender_id', 'url', 'priority', 'attempts', 'status', 'lease_until', 'next_retry_at']));
+      const jobCols = (db.prepare('PRAGMA table_info(document_ingest_jobs)').all() as { name: string }[]).map(
+        c => c.name
+      );
+      expect(jobCols).toEqual(
+        expect.arrayContaining(['tender_id', 'url', 'priority', 'attempts', 'status', 'lease_until', 'next_retry_at'])
+      );
     });
 
     it('new tenders default to ready / none / not flagged', () => {
@@ -169,7 +187,10 @@ describe('Phase 1: ingestion schema, document job queue and staging visibility',
     it('derives doc_fetch_status from job states', () => {
       const t = newTender();
       expect(refreshTenderDocFetchStatus(t.id)).toBe('none');
-      enqueueDocumentJobs(t.id, [{ url: 'https://x/a.pdf', maxAttempts: 1 }, { url: 'https://x/b.pdf', maxAttempts: 1 }]);
+      enqueueDocumentJobs(t.id, [
+        { url: 'https://x/a.pdf', maxAttempts: 1 },
+        { url: 'https://x/b.pdf', maxAttempts: 1 }
+      ]);
       expect(refreshTenderDocFetchStatus(t.id)).toBe('pending');
 
       const [a, b] = claimDueJobs(2);
@@ -184,7 +205,7 @@ describe('Phase 1: ingestion schema, document job queue and staging visibility',
       expect(deriveDocFetchStatus({ pending: 0, processing: 1, done: 1, failed: 0, total: 2 })).toBe('pending');
     });
 
-    it('deletes a tender\'s jobs with the tender (ON DELETE CASCADE)', () => {
+    it("deletes a tender's jobs with the tender (ON DELETE CASCADE)", () => {
       const t = newTender();
       enqueueDocumentJobs(t.id, [{ url: 'https://x/a.pdf' }]);
       deleteTenders([t.id], 'user');
@@ -235,19 +256,22 @@ describe('Phase 1: ingestion schema, document job queue and staging visibility',
       });
 
       const claimed = claimDueJobs(4, 10);
-      expect(claimed.map(j => j.tender_id)).toEqual([
-        trackedLater.id,
-        readySoon.id,
-        readyLater.id,
-        awaiting.id
-      ]);
+      expect(claimed.map(j => j.tender_id)).toEqual([trackedLater.id, readySoon.id, readyLater.id, awaiting.id]);
     });
 
     it('prunes already-cached pending jobs, marks jobs done by URL, and backfills epms_ppra/fde detail pages', () => {
       const tCached = newTender('Already Cached Tender');
       const cachedUrl = 'https://eproc.punjab.gov.pk/BiddingDocuments/cached.pdf';
       db.prepare(`UPDATE tenders SET cached_dossiers = ? WHERE id = ?`).run(
-        JSON.stringify([{ label: 'Doc', localPath: '/api/dossiers/x/doc.pdf', originalUrl: cachedUrl, mimeType: 'application/pdf', sha256: 'abc' }]),
+        JSON.stringify([
+          {
+            label: 'Doc',
+            localPath: '/api/dossiers/x/doc.pdf',
+            originalUrl: cachedUrl,
+            mimeType: 'application/pdf',
+            sha256: 'abc'
+          }
+        ]),
         tCached.id
       );
       enqueueDocumentJobs(tCached.id, [{ url: cachedUrl }, { url: 'https://eproc.punjab.gov.pk/Tenders/second.pdf' }]);
@@ -259,12 +283,20 @@ describe('Phase 1: ingestion schema, document job queue and staging visibility',
       expect(jobsAfterPrune.find(j => j.url.endsWith('second.pdf'))?.status).toBe('pending');
 
       // markDocumentJobsDoneForUrls reconciles remaining URL & detail discovery
-      enqueueDocumentJobs(tCached.id, [{ url: 'https://epms.ppra.gov.pk/public/tenders/tender-details/TS1', label: DETAIL_DISCOVER_LABEL }]);
-      expect(markDocumentJobsDoneForUrls(tCached.id, ['https://eproc.punjab.gov.pk/Tenders/second.pdf'], { includeDetailDiscover: true })).toBe(2);
+      enqueueDocumentJobs(tCached.id, [
+        { url: 'https://epms.ppra.gov.pk/public/tenders/tender-details/TS1', label: DETAIL_DISCOVER_LABEL }
+      ]);
+      expect(
+        markDocumentJobsDoneForUrls(tCached.id, ['https://eproc.punjab.gov.pk/Tenders/second.pdf'], {
+          includeDetailDiscover: true
+        })
+      ).toBe(2);
       expect(refreshTenderDocFetchStatus(tCached.id)).toBe('complete');
 
       // Backfill detects dedicated epms_ppra & fde detail URLs while ignoring generic links
-      expect(isDetailPageDiscoveryUrl('https://epms.ppra.gov.pk/public/tenders/tender-details/TS001', 'epms_ppra')).toBe(true);
+      expect(
+        isDetailPageDiscoveryUrl('https://epms.ppra.gov.pk/public/tenders/tender-details/TS001', 'epms_ppra')
+      ).toBe(true);
       expect(isDetailPageDiscoveryUrl('https://fde.gov.pk/download/printing-textbooks/', 'fde')).toBe(true);
       expect(isDetailPageDiscoveryUrl('https://fde.gov.pk/download-category/tender/', 'fde')).toBe(false);
       expect(isDetailPageDiscoveryUrl('https://x.pk/tenders/2', 'pseb')).toBe(false);
@@ -311,9 +343,17 @@ describe('Phase 1: ingestion schema, document job queue and staging visibility',
     });
 
     it('lets duplicate detection see a staging tender so a parallel scan cannot insert it twice', () => {
-      const staged = createManualTender({ title: 'Supply of Laptops', organization: 'FDE', reference_no: 'FDE-IT-2026-77' });
+      const staged = createManualTender({
+        title: 'Supply of Laptops',
+        organization: 'FDE',
+        reference_no: 'FDE-IT-2026-77'
+      });
       setTenderIngestionStatus(staged.id, 'staging');
-      const match = findCanonicalMatch({ referenceNo: 'FDE-IT-2026-77', title: 'Supply of Laptops', organization: 'FDE' });
+      const match = findCanonicalMatch({
+        referenceNo: 'FDE-IT-2026-77',
+        title: 'Supply of Laptops',
+        organization: 'FDE'
+      });
       expect(match.isDuplicate).toBe(true);
       expect(match.matchedTenderId).toBe(staged.id);
     });
@@ -336,15 +376,9 @@ describe('Phase 1: ingestion schema, document job queue and staging visibility',
       const tScope = newTender('Awaiting Scope Tender');
       setTenderIngestionStatus(tScope.id, 'awaiting_scope');
 
-      enqueueDocumentJobs(tReady1.id, [
-        { url: 'https://x.gov.pk/r1-a.pdf' },
-        { url: 'https://x.gov.pk/r1-b.pdf' }
-      ]);
+      enqueueDocumentJobs(tReady1.id, [{ url: 'https://x.gov.pk/r1-a.pdf' }, { url: 'https://x.gov.pk/r1-b.pdf' }]);
       enqueueDocumentJobs(tReady2.id, [{ url: 'https://x.gov.pk/r2-a.pdf' }]);
-      enqueueDocumentJobs(tScope.id, [
-        { url: 'https://x.gov.pk/s1-a.pdf' },
-        { url: 'https://x.gov.pk/s1-b.pdf' }
-      ]);
+      enqueueDocumentJobs(tScope.id, [{ url: 'https://x.gov.pk/s1-a.pdf' }, { url: 'https://x.gov.pk/s1-b.pdf' }]);
 
       // Claim 1 ready job so it enters 'processing'
       const claimed = claimDueJobs(1, 10);
@@ -375,7 +409,15 @@ describe('Phase 1: ingestion schema, document job queue and staging visibility',
 
       const cachedNone = newTender('Cached None');
       updateTenderFields(cachedNone.id, {
-        cached_dossiers: [{ label: 'NIT', localPath: `/api/dossiers/${cachedNone.id}/doc.pdf`, originalUrl: 'https://x/doc.pdf', mimeType: 'application/pdf', sha256: 'abc' }]
+        cached_dossiers: [
+          {
+            label: 'NIT',
+            localPath: `/api/dossiers/${cachedNone.id}/doc.pdf`,
+            originalUrl: 'https://x/doc.pdf',
+            mimeType: 'application/pdf',
+            sha256: 'abc'
+          }
+        ]
       });
       db.prepare(`UPDATE tenders SET doc_fetch_status = 'none' WHERE id = ?`).run(cachedNone.id);
 
@@ -387,7 +429,9 @@ describe('Phase 1: ingestion schema, document job queue and staging visibility',
     it('includes Watching tenders in getPortalTenderSummary unread and total counts', () => {
       const tNew = newTender('Inbox New Opportunity');
       const tWatch = newTender('Inbox Watching Tender');
-      db.prepare(`UPDATE tenders SET portal_id = 'pseb', portal_name = 'PSEB', viewed = 0, closing_date = datetime('now', '+2 days')`).run();
+      db.prepare(
+        `UPDATE tenders SET portal_id = 'pseb', portal_name = 'PSEB', viewed = 0, closing_date = datetime('now', '+2 days')`
+      ).run();
       db.prepare(`UPDATE tenders SET pipeline_status = 'Watching' WHERE id = ?`).run(tWatch.id);
 
       const summary = getPortalTenderSummary().find(r => r.portal_id === 'pseb');
@@ -412,10 +456,26 @@ describe('Phase 1: ingestion schema, document job queue and staging visibility',
       const readyUrl = 'https://x.gov.pk/ready-cached.pdf';
       const scopeUrl = 'https://x.gov.pk/scope-cached.pdf';
       updateTenderFields(tReady.id, {
-        cached_dossiers: [{ label: 'NIT', localPath: `/api/dossiers/${tReady.id}/doc.pdf`, originalUrl: readyUrl, mimeType: 'application/pdf', sha256: 'r1' }]
+        cached_dossiers: [
+          {
+            label: 'NIT',
+            localPath: `/api/dossiers/${tReady.id}/doc.pdf`,
+            originalUrl: readyUrl,
+            mimeType: 'application/pdf',
+            sha256: 'r1'
+          }
+        ]
       });
       updateTenderFields(tScope.id, {
-        cached_dossiers: [{ label: 'NIT', localPath: `/api/dossiers/${tScope.id}/doc.pdf`, originalUrl: scopeUrl, mimeType: 'application/pdf', sha256: 's1' }]
+        cached_dossiers: [
+          {
+            label: 'NIT',
+            localPath: `/api/dossiers/${tScope.id}/doc.pdf`,
+            originalUrl: scopeUrl,
+            mimeType: 'application/pdf',
+            sha256: 's1'
+          }
+        ]
       });
       enqueueDocumentJobs(tReady.id, [{ url: readyUrl }]);
       enqueueDocumentJobs(tScope.id, [{ url: scopeUrl }]);
@@ -426,14 +486,18 @@ describe('Phase 1: ingestion schema, document job queue and staging visibility',
 
       // 3. getFailedSppraTendersNeedingPublishedDocDiscovery() returns eligible SPPRA rows only
       const spEligible = newTender('SPPRA Eligible');
-      db.prepare(`UPDATE tenders SET portal_id = 'sppra', direct_url = 'https://portalsindh.eprocure.gov.pk/#/?tender=EPADS-S-1&pdid=717344' WHERE id = ?`).run(spEligible.id);
+      db.prepare(
+        `UPDATE tenders SET portal_id = 'sppra', direct_url = 'https://portalsindh.eprocure.gov.pk/#/?tender=EPADS-S-1&pdid=717344' WHERE id = ?`
+      ).run(spEligible.id);
       enqueueDocumentJobs(spEligible.id, [{ url: 'https://apiprd.eprocure.gov.pk/dl?id=768301&guid=g1' }]);
       const [spJob] = claimDueJobs(5, 10).filter(j => j.tender_id === spEligible.id);
       failJob(spJob.id, 'Empty payload', { permanent: true });
       refreshTenderDocFetchStatus(spEligible.id);
 
       const spMulti = newTender('SPPRA Already Tried Multiple');
-      db.prepare(`UPDATE tenders SET portal_id = 'sppra', direct_url = 'https://portalsindh.eprocure.gov.pk/#/?tender=EPADS-S-2&pdid=717345' WHERE id = ?`).run(spMulti.id);
+      db.prepare(
+        `UPDATE tenders SET portal_id = 'sppra', direct_url = 'https://portalsindh.eprocure.gov.pk/#/?tender=EPADS-S-2&pdid=717345' WHERE id = ?`
+      ).run(spMulti.id);
       enqueueDocumentJobs(spMulti.id, [
         { url: 'https://apiprd.eprocure.gov.pk/dl?id=768302&guid=g2' },
         { url: 'https://apiprd.eprocure.gov.pk/dl?id=8981532&guid=g3' }

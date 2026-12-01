@@ -108,7 +108,10 @@ describe('Phase 4 & 5 UI: VaultTab & Detail Proposal/Gap Sub-tabs', () => {
     // Delete company requires confirmation dialog before issuing DELETE
     await user.click(screen.getByRole('button', { name: 'Delete Apex Eng' }));
     expect(screen.getByRole('dialog', { name: /Delete company\?/i })).toBeInTheDocument();
-    expect(fetchMock).not.toHaveBeenCalledWith('/api/vault/companies/comp-1', expect.objectContaining({ method: 'DELETE' }));
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      '/api/vault/companies/comp-1',
+      expect.objectContaining({ method: 'DELETE' })
+    );
 
     await user.click(screen.getByRole('button', { name: /^Delete$/ }));
     await waitFor(() => {
@@ -275,7 +278,13 @@ describe('Phase 4 & 5 UI: VaultTab & Detail Proposal/Gap Sub-tabs', () => {
         return {
           ok: true,
           json: async () => [
-            { id: 'comp-1', legal_name: 'Apex Engineering Pvt Ltd', short_name: 'Apex Eng', created_at: '2026-11-23', updated_at: '2026-11-23' }
+            {
+              id: 'comp-1',
+              legal_name: 'Apex Engineering Pvt Ltd',
+              short_name: 'Apex Eng',
+              created_at: '2026-11-23',
+              updated_at: '2026-11-23'
+            }
           ]
         } as any;
       }
@@ -305,8 +314,22 @@ describe('Phase 4 & 5 UI: VaultTab & Detail Proposal/Gap Sub-tabs', () => {
             method: 'deterministic',
             skippedDuplicates: 0,
             cards: [
-              { id: 'c1', company_id: 'comp-1', card_type: 'statutory_proof', title: 'PEC C2 License', verified: 0, fields: {} },
-              { id: 'c2', company_id: 'comp-1', card_type: 'statutory_proof', title: 'NTN Certificate', verified: 0, fields: {} }
+              {
+                id: 'c1',
+                company_id: 'comp-1',
+                card_type: 'statutory_proof',
+                title: 'PEC C2 License',
+                verified: 0,
+                fields: {}
+              },
+              {
+                id: 'c2',
+                company_id: 'comp-1',
+                card_type: 'statutory_proof',
+                title: 'NTN Certificate',
+                verified: 0,
+                fields: {}
+              }
             ]
           })
         } as any;
@@ -349,7 +372,12 @@ describe('Phase 4 & 5 UI: VaultTab & Detail Proposal/Gap Sub-tabs', () => {
           json: async () => ({
             success: true,
             source: 'working_docx',
-            card: { id: 'card-promoted-1', title: 'Technical Proposal Pack 3', card_type: 'project_credential', verified: 0 }
+            card: {
+              id: 'card-promoted-1',
+              title: 'Technical Proposal Pack 3',
+              card_type: 'project_credential',
+              verified: 0
+            }
           })
         } as any;
       }
@@ -450,7 +478,9 @@ describe('Phase 4 & 5 UI: VaultTab & Detail Proposal/Gap Sub-tabs', () => {
           body: JSON.stringify({ cardType: 'project_credential' })
         })
       );
-      expect(screen.getByText(/Promoted "Technical Proposal Pack 3" to Firm Vault \(unverified\)/i)).toBeInTheDocument();
+      expect(
+        screen.getByText(/Promoted "Technical Proposal Pack 3" to Firm Vault \(unverified\)/i)
+      ).toBeInTheDocument();
     });
 
     // Section-level redraft & paste-in snippet (3.2)

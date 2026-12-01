@@ -10,9 +10,7 @@ interface HighlightedDescriptionProps {
  */
 export function HighlightedDescription({ text, keywords }: HighlightedDescriptionProps) {
   const cleanKeywords = useMemo(() => {
-    return keywords
-      .map(k => k.replace(/^[✨🔍#\s]+/u, '').trim())
-      .filter(k => k.length > 2);
+    return keywords.map(k => k.replace(/^[✨🔍#\s]+/u, '').trim()).filter(k => k.length > 2);
   }, [keywords]);
 
   const elements = useMemo(() => {
@@ -29,10 +27,7 @@ export function HighlightedDescription({ text, keywords }: HighlightedDescriptio
       const isMatch = cleanKeywords.some(k => k.toLowerCase() === part.toLowerCase());
       if (isMatch) {
         return (
-          <mark
-            key={index}
-            className="rounded bg-accent-soft px-1 py-0.5 font-semibold text-accent not-italic"
-          >
+          <mark key={index} className="rounded bg-accent-soft px-1 py-0.5 font-semibold text-accent not-italic">
             {part}
           </mark>
         );

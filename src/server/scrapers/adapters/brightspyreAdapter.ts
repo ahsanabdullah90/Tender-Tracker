@@ -83,9 +83,12 @@ export const brightspyreAdapter: PortalAdapter = {
 
       const rawPublish = readRdfaText(card.find('[property="datePosted"]').first());
       const rawClosing = readRdfaText(card.find('[property="validThrough"]').first());
-      const publishDate = rawPublish && normalizeExtractedDate(rawPublish)
-        ? (/^\d{4}-\d{2}-\d{2}$/.test(rawPublish) ? rawPublish : normalizeExtractedDate(rawPublish)!)
-        : undefined;
+      const publishDate =
+        rawPublish && normalizeExtractedDate(rawPublish)
+          ? /^\d{4}-\d{2}-\d{2}$/.test(rawPublish)
+            ? rawPublish
+            : normalizeExtractedDate(rawPublish)!
+          : undefined;
       const closingDate = rawClosing ? normalizeExtractedDate(rawClosing) : null;
       const occupationalCategory = readRdfaText(card.find('[property="occupationalCategory"]').first());
       const employmentType = readRdfaText(card.find('[property="employmentType"]').first());
@@ -153,10 +156,8 @@ export const brightspyreAdapter: PortalAdapter = {
         try {
           const fallbackBase = /uploadtor\//i.test(href)
             ? 'https://www.brightspyre.com'
-            : (ctx.portal.tendersUrl || ctx.portal.baseUrl || 'https://www.brightspyre.com');
-          const abs = /^https?:\/\//i.test(href)
-            ? href
-            : new URL(href, fallbackBase).toString();
+            : ctx.portal.tendersUrl || ctx.portal.baseUrl || 'https://www.brightspyre.com';
+          const abs = /^https?:\/\//i.test(href) ? href : new URL(href, fallbackBase).toString();
           discoveredUrls.add(abs);
         } catch {
           // Ignore malformed URL

@@ -12,11 +12,7 @@ import { PORTAL_DEFINITIONS, PortalDefinition } from '../domain/portalList.js';
 import { getHumanJitterDelay, HUMAN_CHROME_HEADERS } from './baseScraper.js';
 import { ScanStatus, ScraperErrorCode, ScanDepth, DomainTrack, DocumentQueueStatus } from '../../shared/types.js';
 import { extractTenderListFromHtmlWithAI } from '../services/ocrService.js';
-import {
-  beginScanBudget,
-  endScanBudget,
-  getActiveScanBudget
-} from '../services/ingestBudget.js';
+import { beginScanBudget, endScanBudget, getActiveScanBudget } from '../services/ingestBudget.js';
 import { defaultNetworkMonitor, type NetworkMonitor } from '../services/networkMonitor.js';
 import {
   getCrawlerPorts,
@@ -25,11 +21,7 @@ import {
   postFormSmart,
   type CrawlerPorts
 } from './crawlerDeps.js';
-import {
-  ScanStateStore,
-  scanState,
-  type ProgressListener
-} from './scanState.js';
+import { ScanStateStore, scanState, type ProgressListener } from './scanState.js';
 import {
   ScrapeResult,
   parsePortalHtml,
@@ -40,12 +32,7 @@ import {
   buildAspNetPostBackBody,
   enrichUndatedItemsFromDetailPages
 } from './portalParsers.js';
-import {
-  shouldTriggerAutoHeal,
-  healPortalConnection,
-  isValidHealedTendersUrl,
-  sanitizeBaseOrigin
-} from './healer.js';
+import { shouldTriggerAutoHeal, healPortalConnection, isValidHealedTendersUrl, sanitizeBaseOrigin } from './healer.js';
 import { processAndSaveTender } from './ingestPipeline.js';
 import { launchHeadlessChromium, type PlaywrightManager } from './playwrightEngine.js';
 import { resolvePaginationMaxPages, shouldEarlyStopKnownPage } from './scraperUtils.js';
@@ -53,16 +40,9 @@ import { resolvePaginationMaxPages, shouldEarlyStopKnownPage } from './scraperUt
 // ===========================================================================
 // Re-exports for backward compatibility across active callers and tests
 // ===========================================================================
-export {
-  parseDateString,
-  formatClosingDate,
-  extractDatesFromText
-} from '../domain/dateParser.js';
+export { parseDateString, formatClosingDate, extractDatesFromText } from '../domain/dateParser.js';
 
-export {
-  fetchHtmlWithMetadata,
-  fetchHtmlWithTolerantAgent
-} from './htmlFetcher.js';
+export { fetchHtmlWithMetadata, fetchHtmlWithTolerantAgent } from './htmlFetcher.js';
 
 export {
   getCrawlerPorts,
@@ -74,12 +54,7 @@ export {
   type CrawlerPorts
 } from './crawlerDeps.js';
 
-export {
-  ScanStateStore,
-  scanState,
-  type ScanProgressEventType,
-  type ProgressListener
-} from './scanState.js';
+export { ScanStateStore, scanState, type ScanProgressEventType, type ProgressListener } from './scanState.js';
 
 export {
   type RawScrapedItem,
@@ -97,20 +72,11 @@ export {
   buildAspNetPostBackBody
 } from './portalParsers.js';
 
-export {
-  matchTracks
-} from '../domain/trackMatcher.js';
+export { matchTracks } from '../domain/trackMatcher.js';
 
-export {
-  readCachedDossier,
-  fetchDocumentsForTender,
-  analyzeTenderById
-} from './tenderAnalysis.js';
+export { readCachedDossier, fetchDocumentsForTender, analyzeTenderById } from './tenderAnalysis.js';
 
-export {
-  orderDocumentCandidates,
-  processAndSaveTender
-} from './ingestPipeline.js';
+export { orderDocumentCandidates, processAndSaveTender } from './ingestPipeline.js';
 
 export {
   scoreCandidateTenderLinks,
@@ -138,10 +104,7 @@ export function mergeLiveDocQueueStatus(docQueue: DocumentQueueStatus): Document
   return scanState.mergeLiveDocQueueStatus(docQueue);
 }
 
-export function updateDocQueueStatus(
-  docQueue: DocumentQueueStatus,
-  options?: { documentsUpdated?: boolean }
-): void {
+export function updateDocQueueStatus(docQueue: DocumentQueueStatus, options?: { documentsUpdated?: boolean }): void {
   scanState.updateDocQueueStatus(docQueue, options);
 }
 
@@ -332,9 +295,10 @@ async function scanSinglePortal(
         consecutive_zero_yields: newZeros,
         pages_scanned: scrapeResult.pagesScanned || 1,
         last_error_code: rawItems.length === 0 ? 'PARSE_EMPTY' : null,
-        last_error_message: rawItems.length === 0
-          ? '0 tenders found on page — check website URL manually if active tenders are expected'
-          : null
+        last_error_message:
+          rawItems.length === 0
+            ? '0 tenders found on page — check website URL manually if active tenders are expected'
+            : null
       });
     }
     return 'ok';
@@ -395,7 +359,12 @@ export async function startCrawlerScan(
       return activeScanState.pauseScan(net.reason || 'No internet connection detected — scan paused');
     }
 
-    if (!activeNetworkMonitor.canRunHeavyTask(net) && !targetPortalId && depth === 'deep' && !options?.forceOnDegraded) {
+    if (
+      !activeNetworkMonitor.canRunHeavyTask(net) &&
+      !targetPortalId &&
+      depth === 'deep' &&
+      !options?.forceOnDegraded
+    ) {
       activeNetworkMonitor.setDeepScanPending(true);
       return activeScanState.pauseScan(
         'Slow network detected — deep scan held until connection is healthy (Quick Scan remains available)'
@@ -406,9 +375,7 @@ export async function startCrawlerScan(
     effectiveHttpConcurrency = degradedMode ? 1 : HTTP_PORTAL_CONCURRENCY;
     const allPortals = getActivePortalsList(targetPortalId);
     // In automated full scans, skip offline_broken portals unless explicitly triggered individually
-    portalsToScan = targetPortalId
-      ? allPortals
-      : allPortals.filter(p => p.accessMode !== 'offline_broken');
+    portalsToScan = targetPortalId ? allPortals : allPortals.filter(p => p.accessMode !== 'offline_broken');
 
     activeScanState.beginScan({ depth, totalPortals: portalsToScan.length });
   } finally {
@@ -548,9 +515,7 @@ export async function scrapePortal(
     }
   }
 
-  const htmlTimeoutMs = options?.degradedMode
-    ? (adapter.transport?.degradedTimeoutMs ?? 45000)
-    : undefined;
+  const htmlTimeoutMs = options?.degradedMode ? (adapter.transport?.degradedTimeoutMs ?? 45000) : undefined;
   let html: string | null = null;
   let fetchError: any = null;
   let redirectedUrl: string | null = null;
@@ -570,7 +535,9 @@ export async function scrapePortal(
       const page = await context.newPage();
       await page.goto(portal.tendersUrl, { waitUntil: 'domcontentloaded', timeout: 25000 });
       await page
-        .waitForSelector('table, .job-post-item, .notice-table, .tableRow.dataRow, .tender-card, a[href*=".pdf"]', { timeout: 6000 })
+        .waitForSelector('table, .job-post-item, .notice-table, .tableRow.dataRow, .tender-card, a[href*=".pdf"]', {
+          timeout: 6000
+        })
         .catch(() => {});
       html = await page.content();
       await browser.close();
@@ -578,7 +545,11 @@ export async function scrapePortal(
       playwrightError = pwErr;
       console.warn(`[Crawler] Playwright execution failed for ${portal.id}:`, pwErr?.message || pwErr);
       if (browser) {
-        try { await browser.close(); } catch { /* browser may already be closed */ }
+        try {
+          await browser.close();
+        } catch {
+          /* browser may already be closed */
+        }
       }
     }
   }
@@ -600,7 +571,9 @@ export async function scrapePortal(
         const isTimeout = /timeout|timed out|ETIMEDOUT|ESOCKETTIMEDOUT/i.test(err?.message || err?.code || '');
         if (isTimeout && attempt < maxRetries) {
           const backoffMs = attempt === 0 ? 30000 : 120000;
-          console.log(`[Crawler] Timed out fetching ${portal.id}, retrying attempt ${attempt + 1}/${maxRetries} after backoff...`);
+          console.log(
+            `[Crawler] Timed out fetching ${portal.id}, retrying attempt ${attempt + 1}/${maxRetries} after backoff...`
+          );
           await activePorts.sleep(backoffMs);
           continue;
         }
@@ -610,7 +583,9 @@ export async function scrapePortal(
 
     if (portal.tier === 'playwright' && playwrightError && (fetchError || html === null)) {
       const pwMsg = playwrightError.message || 'Playwright launch/render failed';
-      fetchError = new Error(`Playwright error: ${pwMsg}${fetchError ? ` (HTTP fallback: ${fetchError.message})` : ''}`);
+      fetchError = new Error(
+        `Playwright error: ${pwMsg}${fetchError ? ` (HTTP fallback: ${fetchError.message})` : ''}`
+      );
     }
   }
 
@@ -686,7 +661,12 @@ export async function scrapePortal(
         const forwardCookies = adapter.transport?.forwardResponseCookiesOnPagination ?? true;
         const pageFetched = postBody
           ? await postFormSmart(pageUrl, postBody, currentCookies, htmlTimeoutMs, activePorts)
-          : await fetchHtmlSmart(pageUrl, forwardCookies ? currentCookies : portal.sessionCookies, htmlTimeoutMs, activePorts);
+          : await fetchHtmlSmart(
+              pageUrl,
+              forwardCookies ? currentCookies : portal.sessionCookies,
+              htmlTimeoutMs,
+              activePorts
+            );
         if (!pageFetched.html) break;
         currentPageHtml = pageFetched.html;
         if (pageFetched.cookies) currentCookies = pageFetched.cookies;

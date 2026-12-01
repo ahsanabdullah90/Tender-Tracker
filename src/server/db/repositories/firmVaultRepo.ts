@@ -17,9 +17,7 @@ import { reportIgnoredError } from '../../../shared/errors.js';
 // ---------------------------------------------------------------------------
 
 export function listCompanies(): CompanyProfile[] {
-  return db
-    .prepare('SELECT * FROM companies ORDER BY legal_name ASC')
-    .all() as CompanyProfile[];
+  return db.prepare('SELECT * FROM companies ORDER BY legal_name ASC').all() as CompanyProfile[];
 }
 
 export function getCompanyById(id: string): CompanyProfile | null {
@@ -30,7 +28,8 @@ export function upsertCompany(
   input: Omit<CompanyProfile, 'id' | 'created_at' | 'updated_at'> & { id?: string }
 ): CompanyProfile {
   const id = input.id && input.id.trim() ? input.id.trim() : generateRecordId('comp');
-  db.prepare(`
+  db.prepare(
+    `
     INSERT INTO companies (
       id, legal_name, short_name, ntn, sales_tax_regs, secp_no, pec_pseb_regs,
       annual_turnover_pkr, authorized_signatory_name, authorized_signatory_designation,
@@ -50,7 +49,8 @@ export function upsertCompany(
       letterhead_path = COALESCE(excluded.letterhead_path, companies.letterhead_path),
       logo_path = COALESCE(excluded.logo_path, companies.logo_path),
       updated_at = CURRENT_TIMESTAMP
-  `).run(
+  `
+  ).run(
     id,
     input.legal_name.trim(),
     input.short_name.trim(),
@@ -76,7 +76,9 @@ export function deleteCompany(id: string): boolean {
     if (companyDir && fs.existsSync(companyDir)) {
       try {
         fs.rmSync(companyDir, { recursive: true, force: true });
-      } catch (err) { reportIgnoredError('FirmVault', err); }
+      } catch (err) {
+        reportIgnoredError('FirmVault', err);
+      }
     }
     const vaultRoot = path.resolve(FIRM_VAULT_DIR);
     for (const assetPath of [existing?.logo_path, existing?.letterhead_path]) {
@@ -85,7 +87,9 @@ export function deleteCompany(id: string): boolean {
       if (resolved.startsWith(vaultRoot + path.sep) && fs.existsSync(resolved)) {
         try {
           fs.unlinkSync(resolved);
-        } catch (err) { reportIgnoredError('FirmVault', err); }
+        } catch (err) {
+          reportIgnoredError('FirmVault', err);
+        }
       }
     }
   }
@@ -99,16 +103,22 @@ export function deleteCompany(id: string): boolean {
 export function listKnowledgeItems(companyId?: string): KnowledgeBaseItem[] {
   if (companyId) {
     return db
-      .prepare('SELECT id, company_id, title, doc_kind, filename, local_path, mime_type, size_bytes, chunk_count, created_at FROM knowledge_base_items WHERE company_id = ? ORDER BY created_at DESC')
+      .prepare(
+        'SELECT id, company_id, title, doc_kind, filename, local_path, mime_type, size_bytes, chunk_count, created_at FROM knowledge_base_items WHERE company_id = ? ORDER BY created_at DESC'
+      )
       .all(companyId) as KnowledgeBaseItem[];
   }
   return db
-    .prepare('SELECT id, company_id, title, doc_kind, filename, local_path, mime_type, size_bytes, chunk_count, created_at FROM knowledge_base_items ORDER BY created_at DESC')
+    .prepare(
+      'SELECT id, company_id, title, doc_kind, filename, local_path, mime_type, size_bytes, chunk_count, created_at FROM knowledge_base_items ORDER BY created_at DESC'
+    )
     .all() as KnowledgeBaseItem[];
 }
 
 export function getKnowledgeItemById(id: string): KnowledgeBaseItem | null {
-  return (db.prepare('SELECT * FROM knowledge_base_items WHERE id = ?').get(id) as KnowledgeBaseItem | undefined) ?? null;
+  return (
+    (db.prepare('SELECT * FROM knowledge_base_items WHERE id = ?').get(id) as KnowledgeBaseItem | undefined) ?? null
+  );
 }
 
 export function createKnowledgeItem(input: {
@@ -124,11 +134,13 @@ export function createKnowledgeItem(input: {
   chunk_count: number;
 }): KnowledgeBaseItem {
   const id = input.id || generateRecordId('kb');
-  db.prepare(`
+  db.prepare(
+    `
     INSERT INTO knowledge_base_items (
       id, company_id, title, doc_kind, filename, local_path, mime_type, size_bytes, extracted_text, chunk_count
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
+  `
+  ).run(
     id,
     input.company_id,
     input.title.trim(),
@@ -185,24 +197,28 @@ export function listChunksForRetrieval(companyIds?: string[]): StoredKbChunk[] {
   if (companyIds && companyIds.length > 0) {
     const placeholders = companyIds.map(() => '?').join(', ');
     return db
-      .prepare(`
+      .prepare(
+        `
         SELECT c.id, c.item_id, c.company_id, c.chunk_index, c.content, c.embedding, c.embedding_model,
                i.title AS item_title, i.doc_kind AS doc_kind
         FROM knowledge_base_chunks c
         JOIN knowledge_base_items i ON i.id = c.item_id
         WHERE c.company_id IN (${placeholders})
           AND c.embedding IS NOT NULL
-      `)
+      `
+      )
       .all(...companyIds) as StoredKbChunk[];
   }
   return db
-    .prepare(`
+    .prepare(
+      `
       SELECT c.id, c.item_id, c.company_id, c.chunk_index, c.content, c.embedding, c.embedding_model,
              i.title AS item_title, i.doc_kind AS doc_kind
       FROM knowledge_base_chunks c
       JOIN knowledge_base_items i ON i.id = c.item_id
       WHERE c.embedding IS NOT NULL
-    `)
+    `
+    )
     .all() as StoredKbChunk[];
 }
 
@@ -268,7 +284,8 @@ export function upsertKnowledgeCard(input: {
   const id = input.id && input.id.trim() ? input.id.trim() : generateRecordId('card');
   const fieldsJson = JSON.stringify(input.fields ?? {});
   const verified = input.verified ? 1 : 0;
-  db.prepare(`
+  db.prepare(
+    `
     INSERT INTO knowledge_cards (
       id, company_id, card_type, title, source_item_id, verified, valid_until, fields, created_at, updated_at
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
@@ -281,7 +298,8 @@ export function upsertKnowledgeCard(input: {
       valid_until = excluded.valid_until,
       fields = excluded.fields,
       updated_at = CURRENT_TIMESTAMP
-  `).run(
+  `
+  ).run(
     id,
     input.company_id,
     input.card_type,
@@ -311,14 +329,16 @@ export function deleteKnowledgeCard(id: string): boolean {
  */
 export function getExpiringStatutoryCards(withinDays: number = 30): Array<KnowledgeCard & { is_expired: boolean }> {
   const rows = db
-    .prepare(`
+    .prepare(
+      `
       SELECT * FROM knowledge_cards
       WHERE card_type = 'statutory_proof'
         AND valid_until IS NOT NULL
         AND TRIM(valid_until) != ''
         AND julianday(valid_until) <= julianday('now', '+' || ? || ' days')
       ORDER BY julianday(valid_until) ASC
-    `)
+    `
+    )
     .all(withinDays) as any[];
   const nowMs = Date.now();
   return rows.map(r => {
@@ -337,17 +357,22 @@ export function getExpiringStatutoryCards(withinDays: number = 30): Array<Knowle
 
 export function getTenderBidTeam(tenderId: string): BidTeamMember[] {
   return db
-    .prepare(`
+    .prepare(
+      `
       SELECT bt.company_id, bt.role, c.legal_name, c.short_name
       FROM tender_bid_teams bt
       JOIN companies c ON c.id = bt.company_id
       WHERE bt.tender_id = ?
       ORDER BY CASE bt.role WHEN 'lead' THEN 0 ELSE 1 END, c.legal_name ASC
-    `)
+    `
+    )
     .all(tenderId) as BidTeamMember[];
 }
 
-export function setTenderBidTeam(tenderId: string, members: Array<{ company_id: string; role: 'lead' | 'jv_partner' }>): BidTeamMember[] {
+export function setTenderBidTeam(
+  tenderId: string,
+  members: Array<{ company_id: string; role: 'lead' | 'jv_partner' }>
+): BidTeamMember[] {
   const tx = db.transaction(() => {
     for (const m of members) {
       const exists = db.prepare('SELECT 1 FROM companies WHERE id = ?').get(m.company_id);

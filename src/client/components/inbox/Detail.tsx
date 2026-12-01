@@ -67,7 +67,7 @@ export function Detail({
   onToggleBookmark,
   onOpenVault,
   onTenderUpdated,
-  onTenderDeleted,
+  onTenderDeleted
 }: DetailProps) {
   const [currentTender, setCurrentTender] = useState<Tender>(tender);
   const [notes, setNotes] = useState(tender.status_notes || '');
@@ -178,7 +178,9 @@ export function Detail({
   }, [tender.id]);
 
   const keywords = asList<string>(currentTender.matched_keywords);
-  const files = asList<{ label?: string; localPath: string; mimeType?: string; docType?: string; sizeBytes?: number }>(currentTender.cached_dossiers);
+  const files = asList<{ label?: string; localPath: string; mimeType?: string; docType?: string; sizeBytes?: number }>(
+    currentTender.cached_dossiers
+  );
   const otherSources = asList<{ portalName: string; directUrl: string }>(currentTender.secondary_sources);
   const amendments = corrigenda.filter(c => c.tender_id === currentTender.id);
 
@@ -243,7 +245,9 @@ export function Detail({
 
   const handleCopySummary = async () => {
     const formattedCloses =
-      currentTender.closing_date && currentTender.closing_date_formatted && currentTender.closing_date_formatted !== 'Not Available'
+      currentTender.closing_date &&
+      currentTender.closing_date_formatted &&
+      currentTender.closing_date_formatted !== 'Not Available'
         ? currentTender.closing_date_formatted
         : 'No deadline stated';
     const summaryLines = [
@@ -253,8 +257,10 @@ export function Detail({
       `⏰ Closes: ${formattedCloses}`,
       currentTender.estimated_value ? `💰 Estimated Value: ${currentTender.estimated_value}` : null,
       `🌐 Portal: ${currentTender.portal_name}`,
-      currentTender.direct_url && currentTender.direct_url !== '#' ? `🔗 Link: ${currentTender.direct_url}` : null,
-    ].filter(Boolean).join('\n');
+      currentTender.direct_url && currentTender.direct_url !== '#' ? `🔗 Link: ${currentTender.direct_url}` : null
+    ]
+      .filter(Boolean)
+      .join('\n');
 
     try {
       await navigator.clipboard?.writeText(summaryLines);
@@ -264,7 +270,9 @@ export function Detail({
         copyTimerRef.current = null;
         setCopiedSummary(false);
       }, 2000);
-    } catch { /* clipboard can be unavailable (permissions or insecure context) */ }
+    } catch {
+      /* clipboard can be unavailable (permissions or insecure context) */
+    }
   };
 
   type TenderMutationPayload = {
@@ -289,16 +297,13 @@ export function Detail({
     setBusy: (busy: boolean) => void,
     successText: (data: TenderMutationPayload) => string,
     apiFallback: string,
-    networkFallback = apiFallback,
+    networkFallback = apiFallback
   ) => {
     const targetId = currentTender.id;
     setBusy(true);
     setAiStatusMessage(null);
     try {
-      const data = await apiMutate<TenderMutationPayload>(
-        `/api/tenders/${targetId}/${endpoint}`,
-        'POST'
-      );
+      const data = await apiMutate<TenderMutationPayload>(`/api/tenders/${targetId}/${endpoint}`, 'POST');
       if (data.expired) {
         if (prevTenderIdRef.current === targetId) {
           setAiStatusMessage({ text: data.message || 'Deadline has passed: tender removed from the Inbox.' });
@@ -355,24 +360,20 @@ export function Detail({
     setAiStatusMessage(null);
     try {
       const dataBase64 = await fileToBase64(file);
-      const data = await apiMutate<TenderMutationPayload>(
-        `/api/tenders/${targetId}/attachments`,
-        'POST',
-        {
-          filename: file.name,
-          mimeType: file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg'),
-          dataBase64,
-          label: file.name,
-          runAi: true,
-        }
-      );
+      const data = await apiMutate<TenderMutationPayload>(`/api/tenders/${targetId}/attachments`, 'POST', {
+        filename: file.name,
+        mimeType: file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg'),
+        dataBase64,
+        label: file.name,
+        runAi: true
+      });
       if (data.tender) {
         if (prevTenderIdRef.current === targetId) {
           setCurrentTender(data.tender);
           setAiStatusMessage({
             text: data.aiExtracted
               ? 'Tender file saved and summarized with Google AI.'
-              : 'Tender file saved to dossier.',
+              : 'Tender file saved to dossier.'
           });
         }
         onTenderUpdatedRef.current?.(data.tender);
@@ -393,7 +394,7 @@ export function Detail({
     setReviewBusy(true);
     try {
       const data = await apiMutate<TenderMutationPayload>(`/api/tenders/${targetId}/review`, 'PATCH', {
-        action: 'confirm',
+        action: 'confirm'
       });
       if (data.tender) {
         if (prevTenderIdRef.current === targetId) {
@@ -417,10 +418,7 @@ export function Detail({
     const targetId = currentTender.id;
     setRetryingDocs(true);
     try {
-      const data = await apiMutate<TenderMutationPayload>(
-        `/api/tenders/${targetId}/retry-documents`,
-        'POST'
-      );
+      const data = await apiMutate<TenderMutationPayload>(`/api/tenders/${targetId}/retry-documents`, 'POST');
       if (data.tender) {
         if (prevTenderIdRef.current === targetId) {
           setCurrentTender(data.tender);
@@ -498,7 +496,10 @@ export function Detail({
             </div>
             <div className="space-y-2">
               {amendments.map(log => (
-                <div key={log.id} className="flex items-start justify-between gap-3 rounded-lg bg-surface p-3 text-[13px]">
+                <div
+                  key={log.id}
+                  className="flex items-start justify-between gap-3 rounded-lg bg-surface p-3 text-[13px]"
+                >
                   <div>
                     <div className="font-semibold capitalize">{log.change_type.replace(/_/g, ' ')}</div>
                     <div className="mt-0.5 text-ink-muted">
@@ -507,7 +508,9 @@ export function Detail({
                     </div>
                   </div>
                   {!log.is_acknowledged && (
-                    <Button size="sm" onClick={() => onAcknowledgeCorrigendum(log.id)}>Got it</Button>
+                    <Button size="sm" onClick={() => onAcknowledgeCorrigendum(log.id)}>
+                      Got it
+                    </Button>
                   )}
                 </div>
               ))}
@@ -555,15 +558,29 @@ export function Detail({
             {/* Fact Strip */}
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <Fact label="Estimated value" value={currentTender.estimated_value || 'Not disclosed'} mono />
-              <Fact label="Published" value={currentTender.publish_date ? new Date(currentTender.publish_date).toLocaleDateString('en-GB') : 'Not stated'} mono />
+              <Fact
+                label="Published"
+                value={
+                  currentTender.publish_date
+                    ? new Date(currentTender.publish_date).toLocaleDateString('en-GB')
+                    : 'Not stated'
+                }
+                mono
+              />
               <Fact label="Match" value={`${currentTender.match_score || 0}%`} mono />
             </div>
 
             <div>
               <SectionTitle>Why it matched</SectionTitle>
               <div className="flex flex-wrap gap-1.5">
-                {asList<string>(currentTender.domain_tracks).map(t => <Chip key={t} tone="accent">{t}</Chip>)}
-                {keywords.map(k => <Chip key={k}>{k}</Chip>)}
+                {asList<string>(currentTender.domain_tracks).map(t => (
+                  <Chip key={t} tone="accent">
+                    {t}
+                  </Chip>
+                ))}
+                {keywords.map(k => (
+                  <Chip key={k}>{k}</Chip>
+                ))}
               </div>
             </div>
 
@@ -597,12 +614,21 @@ export function Detail({
                 <div className="space-y-1.5">
                   {otherSources.map((s, i) =>
                     isSafeHttpUrl(s.directUrl) ? (
-                      <a key={i} href={s.directUrl} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2 hover:underline">
+                      <a
+                        key={i}
+                        href={s.directUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2 hover:underline"
+                      >
                         <span className="font-medium">{s.portalName}</span>
                         <ExternalLink className="h-4 w-4 text-ink-muted" />
                       </a>
                     ) : (
-                      <div key={i} className="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2 text-ink-muted">
+                      <div
+                        key={i}
+                        className="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2 text-ink-muted"
+                      >
                         <span className="font-medium">{s.portalName}</span>
                       </div>
                     )
@@ -615,7 +641,13 @@ export function Detail({
               <div className="mb-2 flex items-center justify-between">
                 <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Notes</h3>
                 <span className={`text-xs ${noteState === 'failed' ? 'text-danger' : 'text-ink-muted'}`}>
-                  {noteState === 'saving' ? 'Saving…' : noteState === 'saved' ? 'Saved' : noteState === 'failed' ? 'Could not save' : 'Auto-saves as you type'}
+                  {noteState === 'saving'
+                    ? 'Saving…'
+                    : noteState === 'saved'
+                      ? 'Saved'
+                      : noteState === 'failed'
+                        ? 'Could not save'
+                        : 'Auto-saves as you type'}
                 </span>
               </div>
               <textarea

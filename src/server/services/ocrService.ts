@@ -116,7 +116,10 @@ function normalizeBidBrief(raw: any): BidBrief | undefined {
   const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
   const arr = (v: unknown): string[] =>
     Array.isArray(v)
-      ? v.map(x => (typeof x === 'string' ? x.trim() : '')).filter(Boolean).slice(0, 8)
+      ? v
+          .map(x => (typeof x === 'string' ? x.trim() : ''))
+          .filter(Boolean)
+          .slice(0, 8)
       : [];
 
   const bidSecurityAmount = str(raw.bidSecurityAmount);
@@ -150,7 +153,10 @@ function normalizeBidBrief(raw: any): BidBrief | undefined {
 function parseAiJsonObject<T = Record<string, any>>(raw: string | null | undefined): T | null {
   if (!raw || typeof raw !== 'string') return null;
 
-  let cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+  let cleaned = raw
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
   const firstBrace = cleaned.indexOf('{');
   const lastBrace = cleaned.lastIndexOf('}');
   if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
@@ -185,12 +191,14 @@ export function parseAndRepairTenderJson(
 
   const result: OcrExtractedData = {
     referenceNo: parsed.referenceNo ? String(parsed.referenceNo).trim() : null,
-    organization: parsed.organization ? String(parsed.organization).trim() : (defaults?.organization || 'Not Specified'),
-    title: parsed.title ? String(parsed.title).trim() : (defaults?.title || 'Tender Notice'),
+    organization: parsed.organization ? String(parsed.organization).trim() : defaults?.organization || 'Not Specified',
+    title: parsed.title ? String(parsed.title).trim() : defaults?.title || 'Tender Notice',
     closingDateISO: parsed.closingDateISO ? String(parsed.closingDateISO).trim() : null,
     closingDateFormatted: parsed.closingDateFormatted ? String(parsed.closingDateFormatted).trim() : 'Not Available',
     estimatedValue: parsed.estimatedValue ? String(parsed.estimatedValue).trim() : null,
-    summaryScope: parsed.summaryScope ? String(parsed.summaryScope).trim() : '• Detailed scope is not stated in the notice.',
+    summaryScope: parsed.summaryScope
+      ? String(parsed.summaryScope).trim()
+      : '• Detailed scope is not stated in the notice.',
     isCorrigendum:
       parsed.isCorrigendum === true ||
       (typeof parsed.isCorrigendum === 'string' && parsed.isCorrigendum.trim().toLowerCase() === 'true')
@@ -239,7 +247,10 @@ export async function generateWithFallback(
     }
   }
   if (lastErr) {
-    console.warn('[Gemini] All candidate models exhausted:', lastErr instanceof Error ? lastErr.message : String(lastErr));
+    console.warn(
+      '[Gemini] All candidate models exhausted:',
+      lastErr instanceof Error ? lastErr.message : String(lastErr)
+    );
   }
   return null;
 }
@@ -247,7 +258,10 @@ export async function generateWithFallback(
 /**
  * Extracts structured tender information from a scanned newspaper clipping, notice image, or PDF buffer
  */
-export async function extractTenderFromImage(imageBuffer: Buffer, mimeType: string = 'image/jpeg'): Promise<OcrExtractedData | null> {
+export async function extractTenderFromImage(
+  imageBuffer: Buffer,
+  mimeType: string = 'image/jpeg'
+): Promise<OcrExtractedData | null> {
   const apiKey = getGeminiApiKey();
   if (!apiKey) {
     return null;
@@ -306,7 +320,10 @@ Important guidelines:
     if (!rawText) return null;
     return parseAndRepairTenderJson(rawText);
   } catch (err) {
-    console.warn('Gemini Vision/Document extraction encountered an error:', err instanceof Error ? err.message : String(err));
+    console.warn(
+      'Gemini Vision/Document extraction encountered an error:',
+      err instanceof Error ? err.message : String(err)
+    );
     return null;
   }
 }
@@ -565,7 +582,10 @@ ${cleanDigest}`;
 
     return validItems;
   } catch (err) {
-    console.warn('[Gemini] Adaptive HTML tender list extraction failed:', err instanceof Error ? err.message : String(err));
+    console.warn(
+      '[Gemini] Adaptive HTML tender list extraction failed:',
+      err instanceof Error ? err.message : String(err)
+    );
     return [];
   }
 }

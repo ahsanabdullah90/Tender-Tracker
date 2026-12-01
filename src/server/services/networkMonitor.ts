@@ -70,28 +70,32 @@ function defaultProbeEndpoint(
       resolve(result);
     };
 
-    const req = client.request(
-      parsed,
-      { method: 'HEAD', agent: false, timeout: timeoutMs },
-      res => {
-        res.resume();
-        const status = res.statusCode ?? 0;
-        const latencyMs = Math.max(0, nowFn() - startedAt);
-        finish({
-          ok: status > 0 && status < 500,
-          latencyMs,
-          error: status >= 500 ? `HTTP ${status}` : undefined
-        });
-      }
-    );
+    const req = client.request(parsed, { method: 'HEAD', agent: false, timeout: timeoutMs }, res => {
+      res.resume();
+      const status = res.statusCode ?? 0;
+      const latencyMs = Math.max(0, nowFn() - startedAt);
+      finish({
+        ok: status > 0 && status < 500,
+        latencyMs,
+        error: status >= 500 ? `HTTP ${status}` : undefined
+      });
+    });
 
     hardTimer = setTimeout(() => {
-      try { req.destroy(); } catch { /* socket may already be destroyed */ }
+      try {
+        req.destroy();
+      } catch {
+        /* socket may already be destroyed */
+      }
       finish({ ok: false, latencyMs: null, error: 'Probe timed out' });
     }, timeoutMs + 250);
 
     req.on('timeout', () => {
-      try { req.destroy(); } catch { /* socket may already be destroyed */ }
+      try {
+        req.destroy();
+      } catch {
+        /* socket may already be destroyed */
+      }
       finish({ ok: false, latencyMs: null, error: 'Probe timed out' });
     });
 
@@ -134,8 +138,7 @@ export class NetworkMonitor {
 
   private createDefaultPorts(): NetworkMonitorPorts {
     return {
-      probeEndpoint: (url: string, timeoutMs: number) =>
-        defaultProbeEndpoint(url, timeoutMs, () => this.ports.now()),
+      probeEndpoint: (url: string, timeoutMs: number) => defaultProbeEndpoint(url, timeoutMs, () => this.ports.now()),
       now: () => Date.now(),
       countPendingDocumentJobs: () => {
         try {
@@ -253,7 +256,12 @@ export class NetworkMonitor {
         );
       } else if (okResults.length < results.length) {
         const latency = typeof okResults[0].latencyMs === 'number' ? okResults[0].latencyMs : null;
-        next = this.buildStatus('degraded', latency, checkedAt, 'Unstable network (partial connectivity probe timeout)');
+        next = this.buildStatus(
+          'degraded',
+          latency,
+          checkedAt,
+          'Unstable network (partial connectivity probe timeout)'
+        );
       } else {
         const latencies = okResults
           .map(r => r.latencyMs)
@@ -268,7 +276,12 @@ export class NetworkMonitor {
             this.passiveTimeouts = [];
           }
           if (this.hasMultiHostPassiveTimeouts(doneAtMs)) {
-            next = this.buildStatus('degraded', latencyMs, checkedAt, 'Slow network detected (multiple portal timeouts)');
+            next = this.buildStatus(
+              'degraded',
+              latencyMs,
+              checkedAt,
+              'Slow network detected (multiple portal timeouts)'
+            );
           } else {
             next = this.buildStatus('online', latencyMs, checkedAt, null);
           }
@@ -320,15 +333,11 @@ export class NetworkMonitor {
    * Transitions cached status immediately to 'degraded' if multiple distinct hosts time out or
    * complete slowly inside a short sliding window.
    */
-  reportOutcome(
-    host: string,
-    ok: boolean,
-    options: boolean | NetworkOutcomeOptions = false
-  ): void {
+  reportOutcome(host: string, ok: boolean, options: boolean | NetworkOutcomeOptions = false): void {
     const normHost = (host || '').trim().toLowerCase();
     if (!normHost || normHost === '127.0.0.1' || normHost === 'localhost' || normHost === '::1') return;
 
-    const opts: NetworkOutcomeOptions = typeof options === 'boolean' ? { isTimeout: options } : (options || {});
+    const opts: NetworkOutcomeOptions = typeof options === 'boolean' ? { isTimeout: options } : options || {};
     const isSlow =
       ok &&
       typeof opts.durationMs === 'number' &&
@@ -400,7 +409,9 @@ export function isTransientNetworkError(err: unknown): boolean {
     return false;
   }
 
-  return /\b(ETIMEDOUT|ESOCKETTIMEDOUT|ECONNRESET|ECONNREFUSED|ENETUNREACH|EHOSTUNREACH|EAI_AGAIN|ENOTFOUND|AbortError)\b|timed out|timeout|socket hang up|truncated|aborted by remote host|stream aborted|fetch failed|connection closed/i.test(info);
+  return /\b(ETIMEDOUT|ESOCKETTIMEDOUT|ECONNRESET|ECONNREFUSED|ENETUNREACH|EHOSTUNREACH|EAI_AGAIN|ENOTFOUND|AbortError)\b|timed out|timeout|socket hang up|truncated|aborted by remote host|stream aborted|fetch failed|connection closed/i.test(
+    info
+  );
 }
 
 export function reportNetworkOutcome(

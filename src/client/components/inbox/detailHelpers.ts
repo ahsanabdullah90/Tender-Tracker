@@ -31,7 +31,7 @@ export function buildEditForm(t: Tender) {
     closing_date: pktDate,
     estimated_value: t.estimated_value || '',
     direct_url: t.direct_url || '',
-    description: t.description || '',
+    description: t.description || ''
   };
 }
 
@@ -54,7 +54,11 @@ export function deadlineProvenance(t: Pick<Tender, 'closing_date' | 'deadline_so
   title: string;
 } {
   if (!t.closing_date) {
-    return { label: 'No deadline · Portal HTML only', tone: 'neutral', title: 'The portal gave no deadline and none was found in the documents.' };
+    return {
+      label: 'No deadline · Portal HTML only',
+      tone: 'neutral',
+      title: 'The portal gave no deadline and none was found in the documents.'
+    };
   }
   const fromDocument = t.deadline_source === 'corrigendum_doc' || t.deadline_source === 'primary_doc';
   if (fromDocument && t.deadline_confidence === 'high') {
@@ -63,12 +67,20 @@ export function deadlineProvenance(t: Pick<Tender, 'closing_date' | 'deadline_so
       : { label: 'Document verified', tone: 'ok', title: 'Deadline read from the official tender document.' };
   }
   if (fromDocument) {
-    return { label: 'From document · check', tone: 'warn', title: 'Deadline read from a document, but the reading was not certain. Check before bidding.' };
+    return {
+      label: 'From document · check',
+      tone: 'warn',
+      title: 'Deadline read from a document, but the reading was not certain. Check before bidding.'
+    };
   }
   if (t.deadline_source === 'manual') {
     return { label: 'Entered manually', tone: 'neutral', title: 'Deadline entered by hand.' };
   }
-  return { label: 'Portal listing', tone: 'neutral', title: 'Deadline taken from the portal listing; the documents have not confirmed it.' };
+  return {
+    label: 'Portal listing',
+    tone: 'neutral',
+    title: 'Deadline taken from the portal listing; the documents have not confirmed it.'
+  };
 }
 
 /** Turns a stored review_reason ("kind: detail") into a sentence for the operator. */
@@ -123,12 +135,14 @@ export function getTenderDocProcessingState(
       processingCount,
       failedCount,
       shortLabel: savedCount > 0 ? 'Processing more…' : 'Processing…',
-      bannerTitle: processingCount > 0 ? `Actively processing ${processingCount} file(s)…` : 'Downloading & extracting documents…',
-      bannerDetail: pendingCount > 0
-        ? `${pendingCount} additional file(s) queued next.`
-        : savedCount > 0
-          ? `${savedCount} document(s) already saved; updating metadata and text index.`
-          : 'Reading portal documents, dates, and scope right now.',
+      bannerTitle:
+        processingCount > 0 ? `Actively processing ${processingCount} file(s)…` : 'Downloading & extracting documents…',
+      bannerDetail:
+        pendingCount > 0
+          ? `${pendingCount} additional file(s) queued next.`
+          : savedCount > 0
+            ? `${savedCount} document(s) already saved; updating metadata and text index.`
+            : 'Reading portal documents, dates, and scope right now.',
       tone: 'accent'
     };
   }
@@ -142,10 +156,12 @@ export function getTenderDocProcessingState(
       processingCount,
       failedCount,
       shortLabel: savedCount > 0 ? `+${q} queued` : `Queued (${q})`,
-      bannerTitle: pendingCount > 0 ? `Queued for processing (${pendingCount} file(s))` : 'Queued for background processing',
-      bannerDetail: savedCount > 0
-        ? `${savedCount} document(s) saved; remaining file(s) will process automatically or on Fetch Documents.`
-        : 'Waiting in the background document queue — click Fetch Documents to pull now.',
+      bannerTitle:
+        pendingCount > 0 ? `Queued for processing (${pendingCount} file(s))` : 'Queued for background processing',
+      bannerDetail:
+        savedCount > 0
+          ? `${savedCount} document(s) saved; remaining file(s) will process automatically or on Fetch Documents.`
+          : 'Waiting in the background document queue — click Fetch Documents to pull now.',
       tone: 'accent'
     };
   }
@@ -158,9 +174,10 @@ export function getTenderDocProcessingState(
       processingCount,
       failedCount,
       shortLabel: 'Retry docs',
-      bannerTitle: t.doc_fetch_status === 'partial' || savedCount > 0
-        ? `Partial download (${savedCount} saved, ${failedCount || 1} failed)`
-        : 'Document download failed',
+      bannerTitle:
+        t.doc_fetch_status === 'partial' || savedCount > 0
+          ? `Partial download (${savedCount} saved, ${failedCount || 1} failed)`
+          : 'Document download failed',
       bannerDetail: 'Some portal files could not be downloaded. Click Retry document fetch to try again.',
       tone: 'warn'
     };
@@ -174,12 +191,14 @@ export function getTenderDocProcessingState(
       processingCount,
       failedCount,
       shortLabel: savedCount > 0 ? `${savedCount} saved` : 'Processed',
-      bannerTitle: savedCount > 0
-        ? `Processed · ${savedCount} ${savedCount === 1 ? 'document' : 'documents'} saved`
-        : 'Processed · Portal checked',
-      bannerDetail: savedCount > 0
-        ? 'Files downloaded and indexed for deadline and keyword matching.'
-        : 'Portal page was checked; no pending document jobs remain.',
+      bannerTitle:
+        savedCount > 0
+          ? `Processed · ${savedCount} ${savedCount === 1 ? 'document' : 'documents'} saved`
+          : 'Processed · Portal checked',
+      bannerDetail:
+        savedCount > 0
+          ? 'Files downloaded and indexed for deadline and keyword matching.'
+          : 'Portal page was checked; no pending document jobs remain.',
       tone: 'ok'
     };
   }
@@ -192,7 +211,8 @@ export function getTenderDocProcessingState(
     failedCount,
     shortLabel: 'Listing only',
     bannerTitle: 'Portal listing only · No downloadable files provided',
-    bannerDetail: 'This notice did not publish PDF/Word attachments on the portal. Click Fetch Documents to re-check or upload a notice manually.',
+    bannerDetail:
+      'This notice did not publish PDF/Word attachments on the portal. Click Fetch Documents to re-check or upload a notice manually.',
     tone: 'neutral'
   };
 }

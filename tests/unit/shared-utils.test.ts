@@ -23,11 +23,13 @@ describe('Phase 3A consolidated shared utilities', () => {
 
   it('detects WebP magic bytes, image/webp header, and extensionless DOCX files accurately', () => {
     const webpBuf = Buffer.from([
-      0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00,
-      0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20
+      0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x20
     ]);
     expect(detectExtensionAndMime(webpBuf)).toEqual({ ext: '.webp', mimeType: 'image/webp' });
-    expect(detectExtensionAndMime(Buffer.from('opaque'), 'image/webp')).toEqual({ ext: '.webp', mimeType: 'image/webp' });
+    expect(detectExtensionAndMime(Buffer.from('opaque'), 'image/webp')).toEqual({
+      ext: '.webp',
+      mimeType: 'image/webp'
+    });
 
     const docxZip = Buffer.concat([
       Buffer.from([0x50, 0x4b, 0x03, 0x04]),
@@ -94,7 +96,9 @@ describe('Phase 3A consolidated shared utilities', () => {
   });
 
   it('AUD-068: sanitizeOriginUrl accepts only HTTP/HTTPS origins and returns fallback otherwise', () => {
-    expect(sanitizeOriginUrl('https://portalsindh.eprocure.gov.pk/tenders?id=1')).toBe('https://portalsindh.eprocure.gov.pk');
+    expect(sanitizeOriginUrl('https://portalsindh.eprocure.gov.pk/tenders?id=1')).toBe(
+      'https://portalsindh.eprocure.gov.pk'
+    );
     expect(sanitizeOriginUrl('http://localhost:3000/api')).toBe('http://localhost:3000');
     expect(sanitizeOriginUrl('javascript:alert(1)')).toBe('');
     expect(sanitizeOriginUrl('ftp://files.example.org/a.pdf', 'https://fallback.test')).toBe('https://fallback.test');

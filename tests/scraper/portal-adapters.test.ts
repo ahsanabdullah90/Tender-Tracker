@@ -87,10 +87,14 @@ describe('PortalAdapter Registry & Specialized Connector Dispatch', () => {
   });
 
   it('classifies detail-page discovery URLs accurately for epms_ppra, fde, and bppra', () => {
-    expect(isDetailPageDiscoveryUrl('https://epms.ppra.gov.pk/public/tenders/tender-details/12345', 'epms_ppra')).toBe(true);
+    expect(isDetailPageDiscoveryUrl('https://epms.ppra.gov.pk/public/tenders/tender-details/12345', 'epms_ppra')).toBe(
+      true
+    );
     expect(isDetailPageDiscoveryUrl('https://fde.gov.pk/download/procurement-of-furniture/', 'fde')).toBe(true);
     expect(isDetailPageDiscoveryUrl('https://fde.gov.pk/download-category/tenders/', 'fde')).toBe(false);
-    expect(isDetailPageDiscoveryUrl('https://bpptwo.vdc.services:9446/Reports/ViewTender.aspx?id=7788', 'bppra')).toBe(true);
+    expect(isDetailPageDiscoveryUrl('https://bpptwo.vdc.services:9446/Reports/ViewTender.aspx?id=7788', 'bppra')).toBe(
+      true
+    );
     expect(isDetailPageDiscoveryUrl('https://example.gov.pk/notice.pdf', 'epms_ppra')).toBe(false);
   });
 });

@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Check, Copy, Download, FileSpreadsheet, FileText, Lock, RefreshCw, Sparkles } from 'lucide-react';
+import {
+  AlertTriangle,
+  Check,
+  Copy,
+  Download,
+  FileSpreadsheet,
+  FileText,
+  Lock,
+  RefreshCw,
+  Sparkles
+} from 'lucide-react';
 import type {
   ProposalDraft,
   ProposalPackType,
@@ -30,7 +40,9 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
   const [detectingForms, setDetectingForms] = useState(false);
   const [customTitle, setCustomTitle] = useState('');
   const [customTopic, setCustomTopic] = useState('');
-  const [promoteCardType, setPromoteCardType] = useState<'methodology_block' | 'project_credential'>('methodology_block');
+  const [promoteCardType, setPromoteCardType] = useState<'methodology_block' | 'project_credential'>(
+    'methodology_block'
+  );
   const [redraftHeading, setRedraftHeading] = useState('Approach & Methodology');
   const [redraftInstructions, setRedraftInstructions] = useState('');
   const [redraftCurrentText, setRedraftCurrentText] = useState('');
@@ -46,21 +58,24 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
   const activeTenderIdRef = useRef(tender.id);
   activeTenderIdRef.current = tender.id;
 
-  const load = useCallback(async (expectedTenderId: string = tender.id) => {
-    try {
-      const data = await apiJson<{
-        forms: RfpPrescribedForm[];
-        drafts: ProposalDraft[];
-        snapshots: ProposalSnapshot[];
-      }>(`/api/proposals/${expectedTenderId}`);
-      if (activeTenderIdRef.current !== expectedTenderId) return;
-      setForms(data.forms || []);
-      setDrafts(data.drafts || []);
-      setSnapshots(data.snapshots || []);
-    } catch {
-      // Ignore initial load error
-    }
-  }, [tender.id]);
+  const load = useCallback(
+    async (expectedTenderId: string = tender.id) => {
+      try {
+        const data = await apiJson<{
+          forms: RfpPrescribedForm[];
+          drafts: ProposalDraft[];
+          snapshots: ProposalSnapshot[];
+        }>(`/api/proposals/${expectedTenderId}`);
+        if (activeTenderIdRef.current !== expectedTenderId) return;
+        setForms(data.forms || []);
+        setDrafts(data.drafts || []);
+        setSnapshots(data.snapshots || []);
+      } catch {
+        // Ignore initial load error
+      }
+    },
+    [tender.id]
+  );
 
   useEffect(() => {
     setForms([]);
@@ -188,9 +203,7 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
         { cardType: promoteCardType }
       );
       if (activeTenderIdRef.current !== targetId) return;
-      setMessage(
-        `Promoted "${res.card.title}" to Firm Vault (unverified). Review and verify in Sources → Firm Vault.`
-      );
+      setMessage(`Promoted "${res.card.title}" to Firm Vault (unverified). Review and verify in Sources → Firm Vault.`);
     } catch (err: any) {
       if (activeTenderIdRef.current === targetId) {
         setMessage(err?.message || 'Could not promote proposal draft to Firm Vault.');
@@ -240,10 +253,18 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" onClick={() => void handleDetectForms()} disabled={detectingForms}>
-            <RefreshCw aria-hidden="true" className={`h-3.5 w-3.5 ${detectingForms ? 'motion-safe:animate-spin' : ''}`} />
+            <RefreshCw
+              aria-hidden="true"
+              className={`h-3.5 w-3.5 ${detectingForms ? 'motion-safe:animate-spin' : ''}`}
+            />
             {detectingForms ? 'Scanning Forms…' : 'Detect RFP Forms'}
           </Button>
-          <Button size="sm" variant="secondary" onClick={() => void handleFreezeSnapshot()} disabled={busyPack === 'snapshot' || drafts.length === 0}>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => void handleFreezeSnapshot()}
+            disabled={busyPack === 'snapshot' || drafts.length === 0}
+          >
             <Lock className="h-3.5 w-3.5" />
             Freeze Submitted Snapshot
           </Button>
@@ -326,7 +347,12 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
           placeholder="Topic / instructions"
           className={FIELD_INPUT_CLASS}
         />
-        <Button size="sm" variant="primary" disabled={busyPack !== null || !customTitle.trim() || !customTopic.trim()} onClick={() => void handleCreateOutline()}>
+        <Button
+          size="sm"
+          variant="primary"
+          disabled={busyPack !== null || !customTitle.trim() || !customTopic.trim()}
+          onClick={() => void handleCreateOutline()}
+        >
           Draft Outline First
         </Button>
       </div>
@@ -349,7 +375,12 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {!d.outline_approved && d.pack_type === 'custom_document' && (
-                    <Button size="sm" variant="primary" disabled={busyPack === d.id} onClick={() => void handleApproveOutline(d)}>
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={busyPack === d.id}
+                      onClick={() => void handleApproveOutline(d)}
+                    >
                       <Check className="h-3.5 w-3.5" />
                       Approve Outline & Build .docx
                     </Button>
@@ -378,7 +409,9 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
                           <select
                             aria-label="Promote card type"
                             value={promoteCardType}
-                            onChange={e => setPromoteCardType(e.target.value as 'methodology_block' | 'project_credential')}
+                            onChange={e =>
+                              setPromoteCardType(e.target.value as 'methodology_block' | 'project_credential')
+                            }
                             className="h-7 rounded border border-line bg-surface px-1.5 text-xs text-ink"
                           >
                             <option value="methodology_block">Methodology Block</option>
@@ -409,7 +442,9 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
               {!d.outline_approved && d.outline_json && (
                 <ul className="list-disc pl-5 text-ink-muted">
                   {d.outline_json.map((sec, idx) => (
-                    <li key={idx}><strong>{sec.heading}:</strong> {sec.notes}</li>
+                    <li key={idx}>
+                      <strong>{sec.heading}:</strong> {sec.notes}
+                    </li>
                   ))}
                 </ul>
               )}

@@ -185,10 +185,42 @@ describe('KpiHeader component', () => {
     ];
 
     const fourBrokenPortals: any[] = [
-      { portal_id: 'p1', portal_name: 'P1', status: 'error', last_scan_at: null, last_items_found: 0, consecutive_zero_yields: 1, last_error_message: 'err' },
-      { portal_id: 'p2', portal_name: 'P2', status: 'error', last_scan_at: null, last_items_found: 0, consecutive_zero_yields: 1, last_error_message: 'err' },
-      { portal_id: 'p3', portal_name: 'P3', status: 'error', last_scan_at: null, last_items_found: 0, consecutive_zero_yields: 1, last_error_message: 'err' },
-      { portal_id: 'p4', portal_name: 'P4', status: 'error', last_scan_at: null, last_items_found: 0, consecutive_zero_yields: 1, last_error_message: 'err' },
+      {
+        portal_id: 'p1',
+        portal_name: 'P1',
+        status: 'error',
+        last_scan_at: null,
+        last_items_found: 0,
+        consecutive_zero_yields: 1,
+        last_error_message: 'err'
+      },
+      {
+        portal_id: 'p2',
+        portal_name: 'P2',
+        status: 'error',
+        last_scan_at: null,
+        last_items_found: 0,
+        consecutive_zero_yields: 1,
+        last_error_message: 'err'
+      },
+      {
+        portal_id: 'p3',
+        portal_name: 'P3',
+        status: 'error',
+        last_scan_at: null,
+        last_items_found: 0,
+        consecutive_zero_yields: 1,
+        last_error_message: 'err'
+      },
+      {
+        portal_id: 'p4',
+        portal_name: 'P4',
+        status: 'error',
+        last_scan_at: null,
+        last_items_found: 0,
+        consecutive_zero_yields: 1,
+        last_error_message: 'err'
+      }
     ];
 
     render(

@@ -40,7 +40,16 @@ function requestHtmlWithMetadata(
     validateRedirectUrl?: (url: string) => void;
   }
 ): Promise<HtmlFetchResult> {
-  const { method, formBody, cookieStr, redirectCount, useLegacyTls, allowHttpDowngrade, timeoutMs, validateRedirectUrl } = options;
+  const {
+    method,
+    formBody,
+    cookieStr,
+    redirectCount,
+    useLegacyTls,
+    allowHttpDowngrade,
+    timeoutMs,
+    validateRedirectUrl
+  } = options;
   const startedAt = Date.now();
   const reportTopLevel = redirectCount === 0 && !useLegacyTls;
   let parsedUrlForTelemetry: URL | null = null;
@@ -135,7 +144,9 @@ function requestHtmlWithMetadata(
           allowHttpDowngrade: nextAllowDowngrade,
           timeoutMs,
           validateRedirectUrl
-        }).then(finishResolve).catch(finishReject);
+        })
+          .then(finishResolve)
+          .catch(finishReject);
       }
 
       if (res.statusCode && res.statusCode >= 400) {
@@ -206,9 +217,10 @@ function requestHtmlWithMetadata(
       res.on('error', err => finishReject(err));
     };
 
-    const req = method === 'POST'
-      ? client.request(url, { ...reqOpts, method: 'POST' }, handleResponse)
-      : client.get(url, reqOpts, handleResponse);
+    const req =
+      method === 'POST'
+        ? client.request(url, { ...reqOpts, method: 'POST' }, handleResponse)
+        : client.get(url, reqOpts, handleResponse);
 
     req.on('error', (err: any) => {
       if (settled) return;
@@ -219,12 +231,14 @@ function requestHtmlWithMetadata(
         return requestHtmlWithMetadata(url, {
           ...options,
           useLegacyTls: true
-        }).then((res) => {
-          if (shouldCacheHost) {
-            markLegacyTlsHost(hostKey);
-          }
-          finishResolve(res);
-        }).catch(() => finishReject(err));
+        })
+          .then(res => {
+            if (shouldCacheHost) {
+              markLegacyTlsHost(hostKey);
+            }
+            finishResolve(res);
+          })
+          .catch(() => finishReject(err));
       }
       // 2. Only fall back to plain HTTP if legacy TLS already failed with wrong version number and we weren't redirected from HTTP
       if (isHttps && effectiveUseLegacyTls && allowHttpDowngrade && /wrong version number/i.test(msg)) {
@@ -234,7 +248,9 @@ function requestHtmlWithMetadata(
           redirectCount: redirectCount + 1,
           useLegacyTls: false,
           allowHttpDowngrade: false
-        }).then(finishResolve).catch(() => finishReject(err));
+        })
+          .then(finishResolve)
+          .catch(() => finishReject(err));
       }
       finishReject(err);
     });
@@ -288,6 +304,10 @@ export function postFormWithMetadata(
   });
 }
 
-export function fetchHtmlWithTolerantAgent(url: string, redirectCount: number = 0, cookieStr?: string): Promise<string> {
+export function fetchHtmlWithTolerantAgent(
+  url: string,
+  redirectCount: number = 0,
+  cookieStr?: string
+): Promise<string> {
   return fetchHtmlWithMetadata(url, redirectCount, cookieStr).then(res => res.html);
 }

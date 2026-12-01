@@ -3,10 +3,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { DOSSIERS_DIR } from '../db/connection.js';
 import { PORTAL_DEFINITIONS } from '../domain/portalList.js';
-import {
-  safeDecodeURIComponent,
-  isGenericDossierLabel
-} from '../../shared/documentUtils.js';
+import { safeDecodeURIComponent, isGenericDossierLabel } from '../../shared/documentUtils.js';
 import { CachedDossier, DocType, Tender } from '../../shared/types.js';
 import { resolveSafeSubdir } from '../domain/fileUtils.js';
 
@@ -48,9 +45,10 @@ export function formatDocTypeDisplayLabel(docType: DocType, index?: number): str
  */
 export const PORTAL_FILE_CODES: Record<string, string> = {
   ...Object.fromEntries(
-    PORTAL_DEFINITIONS
-      .filter((p): p is typeof p & { fileCode: string } => Boolean(p.fileCode))
-      .map(p => [p.id, p.fileCode])
+    PORTAL_DEFINITIONS.filter((p): p is typeof p & { fileCode: string } => Boolean(p.fileCode)).map(p => [
+      p.id,
+      p.fileCode
+    ])
   ),
   manual: 'MAN'
 };
@@ -59,7 +57,12 @@ export function getPortalFileCode(portalId?: string | null): string {
   if (!portalId) return 'GEN';
   const clean = portalId.toLowerCase().trim();
   if (PORTAL_FILE_CODES[clean]) return PORTAL_FILE_CODES[clean];
-  return clean.replace(/[^a-z0-9]/g, '').slice(0, 6).toUpperCase() || 'GEN';
+  return (
+    clean
+      .replace(/[^a-z0-9]/g, '')
+      .slice(0, 6)
+      .toUpperCase() || 'GEN'
+  );
 }
 
 const GENERIC_TITLE_SLUGS = new Set(['tender', 'tender-notice', 'notice', 'corrigendum', 'document', 'item']);
@@ -145,7 +148,8 @@ export function generateCanonicalFilename(opts: FilenameOptions): { filename: st
   if (!ext.startsWith('.')) ext = `.${ext}`;
   ext = ext.replace(/[^a-zA-Z0-9.]/g, '').toLowerCase() || '.pdf';
 
-  const fixedOverhead = portal.length + 1 + 1 + typeToken.length + 1 + String(n).length + versionSuffix.length + ext.length;
+  const fixedOverhead =
+    portal.length + 1 + 1 + typeToken.length + 1 + String(n).length + versionSuffix.length + ext.length;
   const availableSlugLen = Math.max(12, 100 - fixedOverhead);
   const refSlug = deriveRefSlug(opts.referenceNo, opts.title, opts.tenderId, availableSlugLen);
 
@@ -195,7 +199,9 @@ export function fallbackTitleFromLabel(label?: string, originalName?: string): s
 export function isGenericOrNoisyLabel(label?: string | null): boolean {
   if (isGenericDossierLabel(label)) return true;
   const trimmed = (label || '').trim();
-  return /^(bidding document|tender document|tender notice|tender notice image|document|notice|file|download)(?:\s+\d+)?(?:\s*\(Updated\))?$/i.test(trimmed);
+  return /^(bidding document|tender document|tender notice|tender notice image|document|notice|file|download)(?:\s+\d+)?(?:\s*\(Updated\))?$/i.test(
+    trimmed
+  );
 }
 
 export function computeFileSha256(filePath: string): string | null {
@@ -256,7 +262,13 @@ export function renameDossierToCanonical(
 ): { dossier: CachedDossier; renamed: boolean } {
   const tenderDir = resolveSafeSubdir(DOSSIERS_DIR, tender.id);
   const currentFilename = safeDecodeURIComponent(path.basename(dossier.localPath || ''));
-  if (!tenderDir || !currentFilename || currentFilename === '.' || currentFilename === '..' || !fs.existsSync(tenderDir)) {
+  if (
+    !tenderDir ||
+    !currentFilename ||
+    currentFilename === '.' ||
+    currentFilename === '..' ||
+    !fs.existsSync(tenderDir)
+  ) {
     return { dossier: { ...dossier, docType: nextDocType }, renamed: false };
   }
 
@@ -274,7 +286,9 @@ export function renameDossierToCanonical(
     for (const f of fs.readdirSync(tenderDir)) {
       if (f.toLowerCase() !== currentFilename.toLowerCase()) siblingNames.add(f.toLowerCase());
     }
-  } catch { /* missing folder means no sibling names */ }
+  } catch {
+    /* missing folder means no sibling names */
+  }
   for (const other of allDossiers) {
     if (other === dossier || other.localPath === dossier.localPath) continue;
     const otherName = safeDecodeURIComponent(path.basename(other.localPath || ''));

@@ -1,7 +1,7 @@
 /* Fonts are bundled, so the app works offline. */
-@import "@fontsource-variable/plus-jakarta-sans";
-@import "@fontsource-variable/jetbrains-mono";
-@import "tailwindcss";
+@import '@fontsource-variable/plus-jakarta-sans';
+@import '@fontsource-variable/jetbrains-mono';
+@import 'tailwindcss';
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*

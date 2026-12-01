@@ -19,20 +19,28 @@ export interface TrackEmbeddingBackfillRow {
 
 /** Tracks whose stored embedding is missing, legacy-untagged, or not in the MiniLM space. */
 export function getTracksNeedingModelEmbedding(): TrackEmbeddingBackfillRow[] {
-  return db.prepare(`
+  return db
+    .prepare(
+      `
     SELECT id, name, positive_keywords, embedding FROM domain_tracks
     WHERE embedding IS NULL
        OR length(embedding) <> ?
        OR hex(substr(embedding, 1, 4)) <> ?
-  `).all(EMBEDDING_BLOB_BYTES, MINILM_BLOB_HEADER_HEX) as TrackEmbeddingBackfillRow[];
+  `
+    )
+    .all(EMBEDDING_BLOB_BYTES, MINILM_BLOB_HEADER_HEX) as TrackEmbeddingBackfillRow[];
 }
 
 /** Stores a re-computed track embedding only if the track is unchanged since it was read. */
 export function setTrackEmbeddingIfUnchanged(row: TrackEmbeddingBackfillRow, blob: Buffer): boolean {
-  const res = db.prepare(`
+  const res = db
+    .prepare(
+      `
     UPDATE domain_tracks SET embedding = ?
     WHERE id = ? AND name IS ? AND positive_keywords IS ? AND embedding IS ?
-  `).run(blob, row.id, row.name, row.positive_keywords, row.embedding);
+  `
+    )
+    .run(blob, row.id, row.name, row.positive_keywords, row.embedding);
   return res.changes > 0;
 }
 
@@ -48,12 +56,21 @@ export function getAllDomainTracks(): DomainTrack[] {
   });
 }
 
-export function saveDomainTrack(track: { id?: string; name: string; positive_keywords: string[]; negative_keywords: string[]; is_active?: number }) {
+export function saveDomainTrack(track: {
+  id?: string;
+  name: string;
+  positive_keywords: string[];
+  negative_keywords: string[];
+  is_active?: number;
+}) {
   const id = track.id || generateRecordId('track');
   const existingById = track.id
-    ? (db.prepare('SELECT id, name, positive_keywords, embedding FROM domain_tracks WHERE id = ?').get(track.id) as TrackEmbeddingBackfillRow | undefined)
+    ? (db.prepare('SELECT id, name, positive_keywords, embedding FROM domain_tracks WHERE id = ?').get(track.id) as
+        TrackEmbeddingBackfillRow | undefined)
     : undefined;
-  const existingByName = db.prepare('SELECT id, name, positive_keywords, embedding FROM domain_tracks WHERE name = ?').get(track.name) as TrackEmbeddingBackfillRow | undefined;
+  const existingByName = db
+    .prepare('SELECT id, name, positive_keywords, embedding FROM domain_tracks WHERE name = ?')
+    .get(track.name) as TrackEmbeddingBackfillRow | undefined;
   const existingForEmbedding = existingById || existingByName;
 
   const posJson = JSON.stringify(track.positive_keywords);
@@ -73,13 +90,16 @@ export function saveDomainTrack(track: { id?: string; name: string; positive_key
 
   let persistedId = id;
   if (existingById) {
-    db.prepare(`
+    db.prepare(
+      `
       UPDATE domain_tracks
       SET name = ?, positive_keywords = ?, negative_keywords = ?, is_active = ?, embedding = ?
       WHERE id = ?
-    `).run(track.name, posJson, JSON.stringify(track.negative_keywords), track.is_active ?? 1, embeddingBuf, id);
+    `
+    ).run(track.name, posJson, JSON.stringify(track.negative_keywords), track.is_active ?? 1, embeddingBuf, id);
   } else {
-    db.prepare(`
+    db.prepare(
+      `
       INSERT INTO domain_tracks (id, name, positive_keywords, negative_keywords, is_active, embedding)
       VALUES (?, ?, ?, ?, ?, ?)
       ON CONFLICT(name) DO UPDATE SET
@@ -87,7 +107,8 @@ export function saveDomainTrack(track: { id?: string; name: string; positive_key
         negative_keywords = excluded.negative_keywords,
         is_active = excluded.is_active,
         embedding = excluded.embedding
-    `).run(id, track.name, posJson, JSON.stringify(track.negative_keywords), track.is_active ?? 1, embeddingBuf);
+    `
+    ).run(id, track.name, posJson, JSON.stringify(track.negative_keywords), track.is_active ?? 1, embeddingBuf);
     if (existingByName) {
       persistedId = existingByName.id;
     }
@@ -120,7 +141,11 @@ export function reScoreTendersAgainstTracks() {
     };
   });
 
-  const tenders = db.prepare('SELECT id, title, description, organization, reference_no, extracted_text, embedding, portal_id, pipeline_status, is_bookmarked, ingestion_status FROM tenders').all() as any[];
+  const tenders = db
+    .prepare(
+      'SELECT id, title, description, organization, reference_no, extracted_text, embedding, portal_id, pipeline_status, is_bookmarked, ingestion_status FROM tenders'
+    )
+    .all() as any[];
 
   const updateStmt = db.prepare(`
     UPDATE tenders
@@ -160,7 +185,12 @@ export function reScoreTendersAgainstTracks() {
       if (tender.extracted_text && tender.extracted_text.trim()) {
         const rescored = applyDocumentScopeToTracks(
           { matchedTracks, matchedKeywords: allMatchedKeywords },
-          { title: tender.title, organization: tender.organization, description: tender.description, referenceNo: tender.reference_no },
+          {
+            title: tender.title,
+            organization: tender.organization,
+            description: tender.description,
+            referenceNo: tender.reference_no
+          },
           tender.extracted_text,
           tracks
         );
@@ -201,24 +231,33 @@ export function reScoreTendersAgainstTracks() {
 }
 
 export function getUnacknowledgedCorrigenda(): (CorrigendumLog & { tender_title: string; portal_name: string })[] {
-  return db.prepare(`
+  return db
+    .prepare(
+      `
     SELECT c.*, t.title as tender_title, t.portal_name
     FROM corrigendum_logs c
     JOIN tenders t ON c.tender_id = t.id
     WHERE c.is_acknowledged = 0
     ORDER BY c.detected_at DESC
-  `).all() as any[];
+  `
+    )
+    .all() as any[];
 }
 
 export function acknowledgeCorrigendum(id: string) {
-  const log = db.prepare('SELECT tender_id FROM corrigendum_logs WHERE id = ?').get(id) as { tender_id: string } | undefined;
+  const log = db.prepare('SELECT tender_id FROM corrigendum_logs WHERE id = ?').get(id) as
+    { tender_id: string } | undefined;
   if (!log) return false;
 
   const updateTx = db.transaction(() => {
     db.prepare('UPDATE corrigendum_logs SET is_acknowledged = 1 WHERE id = ?').run(id);
 
     // If no other unacknowledged corrigenda remain for this tender, clear tender flag
-    const remaining = (db.prepare('SELECT COUNT(*) as c FROM corrigendum_logs WHERE tender_id = ? AND is_acknowledged = 0').get(log.tender_id) as any).c;
+    const remaining = (
+      db
+        .prepare('SELECT COUNT(*) as c FROM corrigendum_logs WHERE tender_id = ? AND is_acknowledged = 0')
+        .get(log.tender_id) as any
+    ).c;
     if (remaining === 0) {
       db.prepare('UPDATE tenders SET has_corrigendum = 0 WHERE id = ?').run(log.tender_id);
     }

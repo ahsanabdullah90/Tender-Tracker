@@ -57,9 +57,7 @@ describe('localOriginGuard', () => {
     const ok = await request(app).get('/api/backups/x/download');
     expect(ok.status).toBe(200);
 
-    const crossSite = await request(app)
-      .get('/api/backups/x/download')
-      .set('Sec-Fetch-Site', 'cross-site');
+    const crossSite = await request(app).get('/api/backups/x/download').set('Sec-Fetch-Site', 'cross-site');
     expect(crossSite.status).toBe(403);
     expect(crossSite.body).toMatchObject({ success: false, code: 'FORBIDDEN' });
 

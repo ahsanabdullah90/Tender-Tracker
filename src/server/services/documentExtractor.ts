@@ -4,7 +4,12 @@ import { inferDocType, isPdfBuffer, isDocxBuffer } from '../domain/fileUtils.js'
 import { extractTenderFromImage, summarizeTenderTextWithAI, hasTextAiEngine, OcrExtractedData } from './ocrService.js';
 import { extractTextWithLocalOcr, isLocalOcrEnabled } from './localOcrService.js';
 import { getDeepSeekApiKey } from '../db/repositories/systemRepo.js';
-import { DATE_CANDIDATE_PATTERN, parseDateString, normalizeExtractedDate, formatClosingDate } from '../domain/dateParser.js';
+import {
+  DATE_CANDIDATE_PATTERN,
+  parseDateString,
+  normalizeExtractedDate,
+  formatClosingDate
+} from '../domain/dateParser.js';
 import { isValidReferenceNo } from './deduplicator.js';
 import { tryConsumeDailyAiText, tryConsumeDailyVision } from './ingestBudget.js';
 
@@ -152,14 +157,16 @@ const SUBMISSION_ANCHOR = new RegExp(
 );
 
 /** Words that, appearing between an anchor and a date, mean the date is about something else. */
-const NON_SUBMISSION_CONTEXT = /\b(issu(?:e|ance|ed)|pre[-\s]?bid|opening|opened|open\b|validity|valid|sale\s+of|purchase\s+of|published|dated|clarification)/i;
+const NON_SUBMISSION_CONTEXT =
+  /\b(issu(?:e|ance|ed)|pre[-\s]?bid|opening|opened|open\b|validity|valid|sale\s+of|purchase\s+of|published|dated|clarification)/i;
 
 const DATE_RE = new RegExp(DATE_CANDIDATE_PATTERN, 'gi');
 // 24-hour "military" times common in Pakistani notices: "1100 hrs", "1430 hours", "11:00 hrs".
 // Checked first: the 12-hour pattern below used to match the "00 hrs" tail of "1100 hrs" as
 // midnight (docs/16 A8).
 const MILITARY_TIME_RE = /(?<![\d:.])([01]?\d|2[0-3])[:.]?([0-5]\d)\s*(?:hrs|hours|hr|h)\b/i;
-const TIME_RE = /(?:at\s+|by\s+|upto\s+|up\s+to\s+|till\s+|time\s*[:\-]?\s*)?(?<![\d:.])(\d{1,2})(?:[:.](\d{2}))?\s*(a\.?\s?m\.?|p\.?\s?m\.?|hrs|hours)(?![a-z])/i;
+const TIME_RE =
+  /(?:at\s+|by\s+|upto\s+|up\s+to\s+|till\s+|time\s*[:\-]?\s*)?(?<![\d:.])(\d{1,2})(?:[:.](\d{2}))?\s*(a\.?\s?m\.?|p\.?\s?m\.?|hrs|hours)(?![a-z])/i;
 
 /** Reads a time of day from text: 24-hour forms first, then 12-hour am/pm forms. */
 export function parseTimeOfDay(text: string): { hour: number; minute: number } | null {
@@ -225,7 +232,13 @@ export function findSubmissionDeadlines(rawText: string): string[] {
     if (!/submi|receipt|reach|receiv|deliver|drop|deposit/i.test(m[0])) {
       const lineStart = text.lastIndexOf('\n', m.index) + 1;
       const before = text.slice(Math.max(lineStart, m.index - 80), m.index);
-      if (NON_SUBMISSION_CONTEXT.test(before) && !/submi|receipt|bids?\b|tenders?\b|proposals?|quotations?|offers?/i.test(before.replace(/bidding\s+documents?/gi, ''))) continue;
+      if (
+        NON_SUBMISSION_CONTEXT.test(before) &&
+        !/submi|receipt|bids?\b|tenders?\b|proposals?|quotations?|offers?/i.test(
+          before.replace(/bidding\s+documents?/gi, '')
+        )
+      )
+        continue;
     }
     const iso = combineDateAndTime(dm[0], window.slice(dm.index + dm[0].length), between);
     if (iso) found.add(iso);
@@ -244,7 +257,10 @@ export function findSubmissionDeadlines(rawText: string): string[] {
     }
     if (lastDateMatch) {
       const between = beforeWindow.slice(lastDateMatch.index + lastDateMatch[0].length);
-      if (!NON_SUBMISSION_CONTEXT.test(between) && !NON_SUBMISSION_CONTEXT.test(beforeWindow.slice(0, lastDateMatch.index))) {
+      if (
+        !NON_SUBMISSION_CONTEXT.test(between) &&
+        !NON_SUBMISSION_CONTEXT.test(beforeWindow.slice(0, lastDateMatch.index))
+      ) {
         const afterAnchor = text.slice(pm.index + pm[0].length, pm.index + pm[0].length + 40);
         const iso = combineDateAndTime(lastDateMatch[0], afterAnchor);
         if (iso) found.add(iso);
@@ -256,7 +272,8 @@ export function findSubmissionDeadlines(rawText: string): string[] {
 }
 
 export function findReferenceNumber(text: string): string | null {
-  const re = /\b(?:tender|bid|ifb|nit|rfp|rfq|eoi|ref(?:erence)?|inquiry|enquiry)\s*(?:no|number|#)\.?\s*[:\-]?\s*([A-Z0-9][A-Z0-9/\-_.()]{2,40})/gi;
+  const re =
+    /\b(?:tender|bid|ifb|nit|rfp|rfq|eoi|ref(?:erence)?|inquiry|enquiry)\s*(?:no|number|#)\.?\s*[:\-]?\s*([A-Z0-9][A-Z0-9/\-_.()]{2,40})/gi;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text))) {
     const candidate = m[1].replace(/[.)\-]+$/, '');
@@ -271,13 +288,15 @@ export function findEstimatedValue(text: string): string | null {
   );
   if (!m) return null;
   const digits = m[1].replace(/,/g, '');
-  if (!/^\d+(\.\d+)?$/.test(digits) || parseFloat(digits) < 1000 && !m[2]) return null;
+  if (!/^\d+(\.\d+)?$/.test(digits) || (parseFloat(digits) < 1000 && !m[2])) return null;
   return `PKR ${m[1]}${m[2] ? ' ' + m[2] : ''}`.trim();
 }
 
 export function findScopeText(text: string, maxChars: number = 1500): string {
   const clean = text.replace(/\s+/g, ' ').trim();
-  const m = clean.match(/\b(scope\s+of\s+(?:work|services|supply)|schedule\s+of\s+requirements?|description\s+of\s+(?:works?|goods|services)|subject\s*:|name\s+of\s+work)/i);
+  const m = clean.match(
+    /\b(scope\s+of\s+(?:work|services|supply)|schedule\s+of\s+requirements?|description\s+of\s+(?:works?|goods|services)|subject\s*:|name\s+of\s+work)/i
+  );
   const start = m ? m.index! : 0;
   return clean.slice(start, start + maxChars);
 }
@@ -287,7 +306,10 @@ export function findScopeText(text: string, maxChars: number = 1500): string {
  * and skipping table-of-contents style lines ("8. Amendment of Bidding Documents ..... 12").
  */
 export function documentHeading(text: string, maxChars: number = 300): string {
-  const lines = text.split(/\r?\n/).map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const lines = text
+    .split(/\r?\n/)
+    .map(l => l.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
   const head: string[] = [];
   for (const line of lines) {
     if (/\btable\s+of\s+contents\b|^contents$/i.test(line)) break;
@@ -298,7 +320,8 @@ export function documentHeading(text: string, maxChars: number = 300): string {
   return head.join(' ').slice(0, maxChars);
 }
 
-const CORRIGENDUM_HEADING = /\b(corrigend(?:um|a)|addend(?:um|a)|amendment\s*(?:no\.?|#|-?\s*\d)|errat(?:um|a)|(?:extension|change)\s+(?:in|of)\s+(?:the\s+)?(?:closing|due|last|submission|opening)\s+date|date\s+extension)\b/i;
+const CORRIGENDUM_HEADING =
+  /\b(corrigend(?:um|a)|addend(?:um|a)|amendment\s*(?:no\.?|#|-?\s*\d)|errat(?:um|a)|(?:extension|change)\s+(?:in|of)\s+(?:the\s+)?(?:closing|due|last|submission|opening)\s+date|date\s+extension)\b/i;
 
 /**
  * A corrigendum is recognised from the document's heading only. Searching the first 800
@@ -322,11 +345,16 @@ export function inferDocTypeFromText(text: string, fallbackType: DocType = 'othe
     return fallbackType;
   }
   const heading = documentHeading(text, 300);
-  if (/\b(boq|bill\s+of\s+quantit(?:y|ies)|pricing\s+schedule|schedule\s+of\s+requirements?)\b/i.test(heading)) return 'boq';
+  if (/\b(boq|bill\s+of\s+quantit(?:y|ies)|pricing\s+schedule|schedule\s+of\s+requirements?)\b/i.test(heading))
+    return 'boq';
   if (/\b(rfp|request\s+for\s+proposals?)\b/i.test(heading)) return 'rfp';
   if (/\b(tor|terms\s+of\s+reference)\b/i.test(heading)) return 'tor';
   if (/\b(clarification|minutes\s+of\s+pre[-\s]?bid|pre[-\s]?bid\s+minutes)\b/i.test(heading)) return 'clarification';
-  if (/\b(standard\s+bidding\s+documents?|bidding\s+documents?|tender\s+documents?|rfq|request\s+for\s+quotations?|solicitation\s+documents?)\b/i.test(heading)) {
+  if (
+    /\b(standard\s+bidding\s+documents?|bidding\s+documents?|tender\s+documents?|rfq|request\s+for\s+quotations?|solicitation\s+documents?)\b/i.test(
+      heading
+    )
+  ) {
     return 'bidding-document';
   }
   if (/\b(tender\s+notice|notice\s+inviting\s+tenders?|invitation\s+for\s+(?:e[-\s]?)?bids?|nit\b)\b/i.test(heading)) {
@@ -340,8 +368,13 @@ export function inferDocTypeFromText(text: string, fallbackType: DocType = 'othe
  * announced in the heading. Clauses such as "if the bid is withdrawn" are not cancellations.
  */
 export function detectCancellation(text: string): boolean {
-  if (/\bcancel+(?:ation|ed)\b|\bwithdrawal\s+of\s+(?:tender|nit|rfp|advertisement)\b/i.test(documentHeading(text, 200))) return true;
-  return /\b(?:this|the\s+above|above|subject|captioned|said|aforementioned|referred|aforesaid)\s+(?:mentioned\s+|cited\s+)?(?:tender|bid(?:ding)?(?:\s+process)?|procurement(?:\s+process)?|nit|rfp|rfq|eoi|notice|advertisement)[^.\n]{0,60}?\b(?:is|has\s+been|stands|have\s+been|are)\s+(?:hereby\s+)?(?:cancel+ed|withdrawn|scrapped|annulled)\b/i.test(text);
+  if (
+    /\bcancel+(?:ation|ed)\b|\bwithdrawal\s+of\s+(?:tender|nit|rfp|advertisement)\b/i.test(documentHeading(text, 200))
+  )
+    return true;
+  return /\b(?:this|the\s+above|above|subject|captioned|said|aforementioned|referred|aforesaid)\s+(?:mentioned\s+|cited\s+)?(?:tender|bid(?:ding)?(?:\s+process)?|procurement(?:\s+process)?|nit|rfp|rfq|eoi|notice|advertisement)[^.\n]{0,60}?\b(?:is|has\s+been|stands|have\s+been|are)\s+(?:hereby\s+)?(?:cancel+ed|withdrawn|scrapped|annulled)\b/i.test(
+    text
+  );
 }
 
 function sameInstant(a: string, b: string, toleranceMs: number = 60 * 60 * 1000): boolean {
@@ -483,7 +516,11 @@ export async function extractFromDocument(
 
   // ---- Stage 2: no usable text layer → Gemini Vision, with offline Tesseract OCR fallback ----
   if (chars < MIN_TEXT_CHARS) {
-    const visual = docText.kind === 'image' || docText.kind === 'pdf' || mimeType.startsWith('image/') || mimeType === 'application/pdf';
+    const visual =
+      docText.kind === 'image' ||
+      docText.kind === 'pdf' ||
+      mimeType.startsWith('image/') ||
+      mimeType === 'application/pdf';
     const result = emptyResult(labelType, 'none', chars);
     if (!visual) return result;
 
@@ -509,7 +546,10 @@ export async function extractFromDocument(
         confidence: 'medium',
         docType,
         scopeText: (ocr.summaryScope || '').slice(0, 1500),
-        extractedText: [ocr.referenceNo, ocr.title, ocr.organization, ocr.summaryScope].filter(Boolean).join(' ').slice(0, 8000),
+        extractedText: [ocr.referenceNo, ocr.title, ocr.organization, ocr.summaryScope]
+          .filter(Boolean)
+          .join(' ')
+          .slice(0, 8000),
         isCancellation: docType === 'corrigendum' && detectCancellation(ocr.summaryScope || ''),
         anchoredDeadlines: closing ? [closing] : [],
         // Vision reads the official document itself, so its deadline may expire a tender (I3).

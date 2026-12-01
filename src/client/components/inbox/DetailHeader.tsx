@@ -1,15 +1,5 @@
 import React from 'react';
-import {
-  Bookmark,
-  Calendar,
-  Check,
-  Copy,
-  Download,
-  ExternalLink,
-  Eye,
-  RotateCw,
-  Trash2
-} from 'lucide-react';
+import { Bookmark, Calendar, Check, Copy, Download, ExternalLink, Eye, RotateCw, Trash2 } from 'lucide-react';
 import type { Tender } from '../../../shared/types';
 import { isSafeHttpUrl } from '../../../shared/documentUtils';
 import { Button, Chip } from '../../ui';
@@ -78,7 +68,7 @@ export function DetailHeader({
   onRetryDocuments,
   onRefreshTender,
   onCopySummary,
-  onDeleteRequest,
+  onDeleteRequest
 }: DetailHeaderProps) {
   const isWatching = tender.pipeline_status === 'Watching';
   const closesWithin5Days = (() => {
@@ -91,7 +81,10 @@ export function DetailHeader({
   return (
     <div className="border-b border-line p-6">
       {Boolean(tender.needs_review) && (
-        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
+        <div
+          role="alert"
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger"
+        >
           <span className="font-semibold">Review: {humanReviewReason(tender.review_reason)}</span>
           <span className="flex gap-2">
             <Button variant="secondary" size="sm" onClick={onConfirmReview} disabled={reviewBusy}>
@@ -149,7 +142,9 @@ export function DetailHeader({
       <div className="mt-5 flex flex-wrap items-center gap-2">
         {stageActions ?? (
           <>
-            <Button variant="primary" onClick={onTrack}>Track this bid</Button>
+            <Button variant="primary" onClick={onTrack}>
+              Track this bid
+            </Button>
             {onWatch && (
               <Button
                 variant="secondary"
@@ -168,11 +163,7 @@ export function DetailHeader({
                 }
               >
                 <Eye className="h-4 w-4" />
-                {isWatching
-                  ? 'Watching'
-                  : closesWithin5Days
-                    ? 'Watch for Extension (!)'
-                    : 'Watch for Extension'}
+                {isWatching ? 'Watching' : closesWithin5Days ? 'Watch for Extension (!)' : 'Watch for Extension'}
               </Button>
             )}
             <Button onClick={onPass}>Pass</Button>
@@ -196,7 +187,10 @@ export function DetailHeader({
           className="gap-1.5"
           title="Download or refresh documents from this portal now"
         >
-          <Download aria-hidden="true" className={`h-4 w-4 ${fetchingDocs ? 'motion-safe:animate-bounce text-accent' : ''}`} />
+          <Download
+            aria-hidden="true"
+            className={`h-4 w-4 ${fetchingDocs ? 'motion-safe:animate-bounce text-accent' : ''}`}
+          />
           {fetchingDocs ? 'Fetching docs…' : 'Fetch Documents'}
         </Button>
 
@@ -207,7 +201,8 @@ export function DetailHeader({
         )}
         {docState.kind === 'queued' && !fetchingDocs && (
           <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
-            <RotateCw aria-hidden="true" className="h-3.5 w-3.5 motion-safe:animate-spin" /> Fetching documents in the background…
+            <RotateCw aria-hidden="true" className="h-3.5 w-3.5 motion-safe:animate-spin" /> Fetching documents in the
+            background…
           </span>
         )}
         {(tender.doc_fetch_status === 'failed' || tender.doc_fetch_status === 'partial') && (
@@ -230,7 +225,10 @@ export function DetailHeader({
           aria-label="Refresh info"
           title="Re-query portal and refresh tender info with AI"
         >
-          <RotateCw aria-hidden="true" className={`h-4 w-4 ${refreshing ? 'motion-safe:animate-spin text-accent' : ''}`} />
+          <RotateCw
+            aria-hidden="true"
+            className={`h-4 w-4 ${refreshing ? 'motion-safe:animate-spin text-accent' : ''}`}
+          />
           {refreshing ? 'Refreshing…' : 'Refresh info'}
         </Button>
 

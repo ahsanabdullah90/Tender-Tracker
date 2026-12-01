@@ -26,7 +26,7 @@ export function DossierSection({
   docState,
   fetchingDocs,
   uploadingFile,
-  onUploadFile,
+  onUploadFile
 }: DossierSectionProps) {
   const [previewPdfIndex, setPreviewPdfIndex] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -105,21 +105,23 @@ export function DossierSection({
           </div>
         ) : docState.kind === 'processing' || docState.kind === 'queued' ? (
           <p className="text-ink-muted">
-            Queued for automatic download — documents will appear here shortly, or click Fetch Documents to pull them now.
+            Queued for automatic download — documents will appear here shortly, or click Fetch Documents to pull them
+            now.
           </p>
         ) : (
           <p className="text-ink-muted">
-            No documents saved yet. Click Fetch Documents to check the portal now, or upload a tender image/PDF manually.
+            No documents saved yet. Click Fetch Documents to check the portal now, or upload a tender image/PDF
+            manually.
           </p>
         )
       ) : (
         <div className="space-y-3">
           {files.map((file, i) => {
-            const fileUrl = file.localPath.startsWith('/') && !file.localPath.startsWith('//')
-              ? file.localPath
-              : `/api/dossiers/${tenderId}/${encodeURIComponent(file.localPath.replace(/\\/g, '/').split('/').pop() || '')}`;
-            const isImage =
-              file.mimeType?.startsWith('image/') || /\.(jpe?g|png|webp|gif)$/i.test(file.localPath);
+            const fileUrl =
+              file.localPath.startsWith('/') && !file.localPath.startsWith('//')
+                ? file.localPath
+                : `/api/dossiers/${tenderId}/${encodeURIComponent(file.localPath.replace(/\\/g, '/').split('/').pop() || '')}`;
+            const isImage = file.mimeType?.startsWith('image/') || /\.(jpe?g|png|webp|gif)$/i.test(file.localPath);
             const isPdf = file.mimeType === 'application/pdf' || /\.pdf$/i.test(file.localPath);
 
             return (

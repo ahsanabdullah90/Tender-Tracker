@@ -1,12 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import request from 'supertest';
-import {
-  AppHttpError,
-  errorHandler,
-  sendError,
-  statusToErrorCode
-} from '../../src/server/routes/httpErrors.js';
+import { AppHttpError, errorHandler, sendError, statusToErrorCode } from '../../src/server/routes/httpErrors.js';
 import {
   getValidatedBody,
   getValidatedQuery,
@@ -177,7 +172,12 @@ describe('httpErrors & uniform API error handling', () => {
 
     // Payload too large (413 / entity.too.large)
     const resTooLarge = createMockResponse();
-    errorHandler({ status: 413, type: 'entity.too.large', message: 'request entity too large' }, {} as Request, resTooLarge, next);
+    errorHandler(
+      { status: 413, type: 'entity.too.large', message: 'request entity too large' },
+      {} as Request,
+      resTooLarge,
+      next
+    );
     expect(resTooLarge.statusCodeValue).toBe(413);
     expect(resTooLarge.jsonBody).toEqual({
       success: false,
@@ -361,7 +361,7 @@ describe('zero-dependency validation engine (v.*)', () => {
 
     const statusSchema = v.oneOf(['New Opportunity', 'Preparing Bid'] as const, {
       requiredMessage: 'Status is required',
-      invalidMessage: (raw) => `Invalid status: "${raw}"`,
+      invalidMessage: raw => `Invalid status: "${raw}"`,
       trim: true
     });
     expect(statusSchema('  Preparing Bid  ', 'status')).toEqual({
@@ -520,7 +520,7 @@ describe('zero-dependency validation engine (v.*)', () => {
         base_url: v.optional(v.externalHttpUrl())
       },
       {
-        refine: (val) => {
+        refine: val => {
           if (!val.tenders_url && !val.base_url) {
             return 'Portal website or tenders URL is required.';
           }
@@ -541,9 +541,7 @@ describe('zero-dependency validation engine (v.*)', () => {
       ok: false,
       issues: [{ field: 'body', message: 'Portal website or tenders URL is required.' }]
     });
-    expect(
-      portalSchema({ portal_name: 'WAPDA', tenders_url: 'https://wapda.gov.pk/tenders' })
-    ).toEqual({
+    expect(portalSchema({ portal_name: 'WAPDA', tenders_url: 'https://wapda.gov.pk/tenders' })).toEqual({
       ok: true,
       value: { portal_name: 'WAPDA', tenders_url: 'https://wapda.gov.pk/tenders' }
     });
@@ -554,10 +552,8 @@ describe('zero-dependency validation engine (v.*)', () => {
         dataBase64: v.optional(v.nonEmptyString())
       },
       {
-        refine: (val) =>
-          !val.base64Data && !val.dataBase64
-            ? [{ field: 'base64Data', message: 'base64Data is required' }]
-            : null
+        refine: val =>
+          !val.base64Data && !val.dataBase64 ? [{ field: 'base64Data', message: 'base64Data is required' }] : null
       }
     );
     expect(multiIssueSchema({})).toEqual({
@@ -646,7 +642,12 @@ describe('Express validation middlewares & routeUtils re-exports', () => {
 
     app.get(
       '/items',
-      validateQuery(v.object({ active: v.optional(v.queryBoolean()), limit: v.optional(v.number({ coerce: true, integer: true, min: 1 })) })),
+      validateQuery(
+        v.object({
+          active: v.optional(v.queryBoolean()),
+          limit: v.optional(v.number({ coerce: true, integer: true, min: 1 }))
+        })
+      ),
       (_req, res) => {
         res.json({ query: getValidatedQuery(res) });
       }

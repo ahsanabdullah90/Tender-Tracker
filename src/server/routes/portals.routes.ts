@@ -67,8 +67,7 @@ const createPortalSchema = v.object(
     access_mode: v.optional(v.string({ trim: true }))
   },
   {
-    refine: val =>
-      !val.tenders_url && !val.base_url ? 'Portal website or tenders URL is required.' : null
+    refine: val => (!val.tenders_url && !val.base_url ? 'Portal website or tenders URL is required.' : null)
   }
 );
 
@@ -81,9 +80,7 @@ const updatePortalSchema = v.object({
   tier: v.optional(v.oneOf(['http', 'playwright'] as const)),
   access_mode: v.optional(v.string({ trim: true })),
   verified_status: v.optional(v.string({ trim: true })),
-  status: v.optional(
-    v.oneOf(['online', 'scanning', 'hitl_required', 'selector_broken', 'error'] as const)
-  ),
+  status: v.optional(v.oneOf(['online', 'scanning', 'hitl_required', 'selector_broken', 'error'] as const)),
   last_error_message: v.nullish(v.string())
 });
 
@@ -113,28 +110,32 @@ export function createPortalsRouter(ctx: RuntimeContext = getDefaultRuntimeConte
     res.json(portals);
   });
 
-  router.post('/', validateBody(createPortalSchema), asyncHandler(async (req, res) => {
-    const body = getValidatedBody<InferSchema<typeof createPortalSchema>>(res, req);
-    const effectiveUrl = (body.tenders_url || body.base_url)!;
+  router.post(
+    '/',
+    validateBody(createPortalSchema),
+    asyncHandler(async (req, res) => {
+      const body = getValidatedBody<InferSchema<typeof createPortalSchema>>(res, req);
+      const effectiveUrl = (body.tenders_url || body.base_url)!;
 
-    const portal = createPortal({
-      portal_id: body.portal_id || undefined,
-      portal_name: body.portal_name,
-      tenders_url: effectiveUrl,
-      base_url: body.base_url || effectiveUrl,
-      category: body.category || undefined,
-      tier: body.tier,
-      access_mode: body.access_mode || undefined,
-      login_url: body.login_url
-    });
-    ctx.scanState.syncTotalPortals();
+      const portal = createPortal({
+        portal_id: body.portal_id || undefined,
+        portal_name: body.portal_name,
+        tenders_url: effectiveUrl,
+        base_url: body.base_url || effectiveUrl,
+        category: body.category || undefined,
+        tier: body.tier,
+        access_mode: body.access_mode || undefined,
+        login_url: body.login_url
+      });
+      ctx.scanState.syncTotalPortals();
 
-    res.status(201).json({
-      success: true,
-      portal,
-      message: `Added portal "${portal.portal_name}" successfully.`
-    });
-  }));
+      res.status(201).json({
+        success: true,
+        portal,
+        message: `Added portal "${portal.portal_name}" successfully.`
+      });
+    })
+  );
 
   router.delete(
     '/:portalId',
@@ -149,9 +150,7 @@ export function createPortalsRouter(ctx: RuntimeContext = getDefaultRuntimeConte
 
       const body = getValidatedBody<InferSchema<typeof deletePortalBodySchema>>(res, req);
       const query = getValidatedQuery<InferSchema<typeof deletePortalQuerySchema>>(res);
-      const removeUnreviewedTenders = Boolean(
-        body?.removeUnreviewedTenders ?? query?.removeUnreviewedTenders
-      );
+      const removeUnreviewedTenders = Boolean(body?.removeUnreviewedTenders ?? query?.removeUnreviewedTenders);
 
       const success = deletePortal(portalId);
       if (!success) {
@@ -248,48 +247,55 @@ export function createPortalsRouter(ctx: RuntimeContext = getDefaultRuntimeConte
     });
   });
 
-  router.post('/:portalId/heal', validateBody(healPortalSchema), asyncHandler(async (req, res) => {
-    const { portalId } = req.params;
-    const portals = getActivePortalsList(portalId);
-    if (portals.length === 0) {
-      return sendError(res, 404, 'Portal not found', 'NOT_FOUND');
-    }
+  router.post(
+    '/:portalId/heal',
+    validateBody(healPortalSchema),
+    asyncHandler(async (req, res) => {
+      const { portalId } = req.params;
+      const portals = getActivePortalsList(portalId);
+      if (portals.length === 0) {
+        return sendError(res, 404, 'Portal not found', 'NOT_FOUND');
+      }
 
-    const { baseUrl } = getValidatedBody<InferSchema<typeof healPortalSchema>>(res, req);
-    const targetPortal = { ...portals[0] };
-    if (baseUrl) {
-      targetPortal.baseUrl = baseUrl;
-    }
+      const { baseUrl } = getValidatedBody<InferSchema<typeof healPortalSchema>>(res, req);
+      const targetPortal = { ...portals[0] };
+      if (baseUrl) {
+        targetPortal.baseUrl = baseUrl;
+      }
 
-    const healed = await healPortalConnection(targetPortal);
-    if (!healed) {
-      return res.json({
-        success: false,
-        message: 'Could not automatically locate an active tenders page from this website.'
+      const healed = await healPortalConnection(targetPortal);
+      if (!healed) {
+        return res.json({
+          success: false,
+          message: 'Could not automatically locate an active tenders page from this website.'
+        });
+      }
+
+      res.json({
+        success: true,
+        baseUrl: healed.healedPortal.baseUrl,
+        tendersUrl: healed.healedPortal.tendersUrl,
+        itemsFound: healed.result.items.length,
+        message: `Discovered tender page (${healed.result.items.length} listings found)`
       });
-    }
+    })
+  );
 
-    res.json({
-      success: true,
-      baseUrl: healed.healedPortal.baseUrl,
-      tendersUrl: healed.healedPortal.tendersUrl,
-      itemsFound: healed.result.items.length,
-      message: `Discovered tender page (${healed.result.items.length} listings found)`
-    });
-  }));
-
-  router.post('/:portalId/hitl-launch', asyncHandler(async (req, res) => {
-    const { portalId } = req.params;
-    if (!PORTAL_ID_RE.test(portalId)) {
-      return sendError(res, 400, 'Invalid portalId format.', 'VALIDATION_ERROR');
-    }
-    const exists = getPortalById(portalId) || PORTAL_DEFINITIONS.find(p => p.id === portalId);
-    if (!exists) {
-      return sendError(res, 404, 'Portal not found', 'NOT_FOUND');
-    }
-    const result = await ctx.playwright.launchLocalBrowserHITL(portalId);
-    res.json(result);
-  }));
+  router.post(
+    '/:portalId/hitl-launch',
+    asyncHandler(async (req, res) => {
+      const { portalId } = req.params;
+      if (!PORTAL_ID_RE.test(portalId)) {
+        return sendError(res, 400, 'Invalid portalId format.', 'VALIDATION_ERROR');
+      }
+      const exists = getPortalById(portalId) || PORTAL_DEFINITIONS.find(p => p.id === portalId);
+      if (!exists) {
+        return sendError(res, 404, 'Portal not found', 'NOT_FOUND');
+      }
+      const result = await ctx.playwright.launchLocalBrowserHITL(portalId);
+      res.json(result);
+    })
+  );
 
   router.post('/:portalId/hitl-verify', (req, res) => {
     const { portalId } = req.params;
@@ -316,24 +322,27 @@ export function createPortalsRouter(ctx: RuntimeContext = getDefaultRuntimeConte
     });
   });
 
-  router.post('/:portalId/credentials', validateBody(portalCredentialsSchema), asyncHandler(async (req, res) => {
-    const existing = getPortalById(req.params.portalId);
-    if (!existing) {
-      return sendError(res, 404, 'Portal not found', 'NOT_FOUND');
-    }
+  router.post(
+    '/:portalId/credentials',
+    validateBody(portalCredentialsSchema),
+    asyncHandler(async (req, res) => {
+      const existing = getPortalById(req.params.portalId);
+      if (!existing) {
+        return sendError(res, 404, 'Portal not found', 'NOT_FOUND');
+      }
 
-    const { username, password, loginUrl } =
-      getValidatedBody<InferSchema<typeof portalCredentialsSchema>>(res, req);
-    savePortalCredentials(req.params.portalId, { username, password, loginUrl });
+      const { username, password, loginUrl } = getValidatedBody<InferSchema<typeof portalCredentialsSchema>>(res, req);
+      savePortalCredentials(req.params.portalId, { username, password, loginUrl });
 
-    if (username && password) {
-      const authResult = await authenticatePortal(req.params.portalId, username, password, loginUrl);
-      const { cookies: _redactedCookies, ...safeAuthResult } = authResult;
-      return res.json(safeAuthResult);
-    }
+      if (username && password) {
+        const authResult = await authenticatePortal(req.params.portalId, username, password, loginUrl);
+        const { cookies: _redactedCookies, ...safeAuthResult } = authResult;
+        return res.json(safeAuthResult);
+      }
 
-    res.json({ success: true, message: 'Portal credentials saved successfully.' });
-  }));
+      res.json({ success: true, message: 'Portal credentials saved successfully.' });
+    })
+  );
 
   return router;
 }

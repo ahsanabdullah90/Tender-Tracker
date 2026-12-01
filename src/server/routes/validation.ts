@@ -3,9 +3,7 @@ import { AppHttpError, type FieldValidationIssue } from './httpErrors.js';
 import { validateExternalHttpUrl } from '../services/urlSafety.js';
 
 /** Discriminated result returned by every schema parser. */
-export type ParseResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; issues: FieldValidationIssue[] };
+export type ParseResult<T> = { ok: true; value: T } | { ok: false; issues: FieldValidationIssue[] };
 
 /** Composable validation parser function for a typed value `T`. */
 export type Schema<T> = (input: unknown, field?: string) => ParseResult<T>;
@@ -71,9 +69,7 @@ export const v = {
         }
         return fail(
           field,
-          opts.minLength === 1
-            ? `${field} must not be empty`
-            : `${field} must be at least ${opts.minLength} characters`
+          opts.minLength === 1 ? `${field} must not be empty` : `${field} must be at least ${opts.minLength} characters`
         );
       }
       if (opts?.maxLength !== undefined && value.length > opts.maxLength) {
@@ -85,8 +81,7 @@ export const v = {
 
   /** Trims input and rejects missing, non-string, or whitespace-only values. */
   nonEmptyString(requiredMessage?: string): Schema<string> {
-    return (input, field = 'value') =>
-      validateNonEmptyTrimmedString(input, field, { requiredMessage });
+    return (input, field = 'value') => validateNonEmptyTrimmedString(input, field, { requiredMessage });
   },
 
   /** Strictly validates a boolean primitive (rejects stringified booleans like `"false"`). */
@@ -184,10 +179,7 @@ export const v = {
   },
 
   /** Validates an array and every element against `itemSchema`. */
-  array<T>(
-    itemSchema: Schema<T>,
-    opts?: { maxLength?: number; typeMessage?: string }
-  ): Schema<T[]> {
+  array<T>(itemSchema: Schema<T>, opts?: { maxLength?: number; typeMessage?: string }): Schema<T[]> {
     return (input, field = 'value') => {
       if (!Array.isArray(input)) {
         return fail(field, opts?.typeMessage ?? `${field} must be an array`);

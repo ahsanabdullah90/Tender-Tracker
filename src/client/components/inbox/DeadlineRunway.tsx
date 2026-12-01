@@ -106,8 +106,11 @@ export function DeadlineRunway({ tenders, selectedDate, onSelectDate }: Deadline
       </div>
 
       {/* 15-day runway grid */}
-      <div className="grid grid-cols-15 gap-1.5 overflow-x-auto pb-1 text-center" style={{ gridTemplateColumns: 'repeat(15, minmax(0, 1fr))' }}>
-        {runwayDays.map((bucket) => {
+      <div
+        className="grid grid-cols-15 gap-1.5 overflow-x-auto pb-1 text-center"
+        style={{ gridTemplateColumns: 'repeat(15, minmax(0, 1fr))' }}
+      >
+        {runwayDays.map(bucket => {
           const isSelected = selectedDate === bucket.dateStr;
           const hasTenders = bucket.tenders.length > 0;
 
@@ -122,8 +125,8 @@ export function DeadlineRunway({ tenders, selectedDate, onSelectDate }: Deadline
                 isSelected
                   ? 'border-accent bg-accent-soft text-ink ring-2 ring-accent'
                   : bucket.isToday
-                  ? 'border-line bg-surface-2 hover:border-accent'
-                  : 'border-line/60 bg-surface hover:border-line hover:bg-surface-2'
+                    ? 'border-line bg-surface-2 hover:border-accent'
+                    : 'border-line/60 bg-surface hover:border-line hover:bg-surface-2'
               }`}
             >
               <div className="text-[11px] font-bold leading-tight">
@@ -151,10 +154,7 @@ export function DeadlineRunway({ tenders, selectedDate, onSelectDate }: Deadline
                       />
                     )}
                     {bucket.normalCount > 0 && (
-                      <span
-                        className="h-2 w-2 rounded-full bg-accent"
-                        title={`${bucket.normalCount} closing later`}
-                      />
+                      <span className="h-2 w-2 rounded-full bg-accent" title={`${bucket.normalCount} closing later`} />
                     )}
                   </>
                 ) : (
@@ -167,11 +167,7 @@ export function DeadlineRunway({ tenders, selectedDate, onSelectDate }: Deadline
                 {hasTenders ? (
                   <span
                     className={`font-semibold ${
-                      bucket.urgentCount > 0
-                        ? 'text-danger'
-                        : bucket.warningCount > 0
-                        ? 'text-warn'
-                        : 'text-ink-muted'
+                      bucket.urgentCount > 0 ? 'text-danger' : bucket.warningCount > 0 ? 'text-warn' : 'text-ink-muted'
                     }`}
                   >
                     {bucket.tenders.length}

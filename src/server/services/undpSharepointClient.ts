@@ -83,7 +83,8 @@ function requestSharepointHttps(
     }
 
     const reqHeaders: Record<string, string> = {
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+      'User-Agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
       ...options.headers
     };
     if (options.body !== undefined) {
@@ -229,7 +230,9 @@ export async function discoverUndpSharepointFiles(params: {
         if (formsIdx > 0) {
           listDecodedPath = parsed.pathname.slice(0, formsIdx);
         }
-      } catch { /* invalid URL keeps the default list path */ }
+      } catch {
+        /* invalid URL keeps the default list path */
+      }
     }
 
     if (!negotiationNumber) return [];
@@ -269,7 +272,9 @@ export async function discoverUndpSharepointFiles(params: {
     const json = JSON.parse(res.body.toString('utf8'));
     const rows: any[] =
       (json?.ListData && Array.isArray(json.ListData.Row) && json.ListData.Row) ||
-      (json?.d?.RenderListDataAsStream && Array.isArray(json.d.RenderListDataAsStream.Row) && json.d.RenderListDataAsStream.Row) ||
+      (json?.d?.RenderListDataAsStream &&
+        Array.isArray(json.d.RenderListDataAsStream.Row) &&
+        json.d.RenderListDataAsStream.Row) ||
       [];
 
     const urls: string[] = [];

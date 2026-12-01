@@ -3,7 +3,15 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { db, initDatabase, getAllTenders, setAppSetting } from '../../src/server/db/index.js';
-import { parsePortalHtml, processAndSaveTender, configureCrawlerPorts, resetCrawlerPorts, orderDocumentCandidates, fetchDocumentsForTender, hasEmptyTenderTableState } from '../../src/server/scrapers/crawlerEngine.js';
+import {
+  parsePortalHtml,
+  processAndSaveTender,
+  configureCrawlerPorts,
+  resetCrawlerPorts,
+  orderDocumentCandidates,
+  fetchDocumentsForTender,
+  hasEmptyTenderTableState
+} from '../../src/server/scrapers/crawlerEngine.js';
 import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
 import { getPortalFileCode } from '../../src/server/services/dossierStore.js';
 
@@ -30,7 +38,8 @@ interface Expected {
   withAttachments: number;
 }
 
-const captured = fs.readdirSync(FIXTURES)
+const captured = fs
+  .readdirSync(FIXTURES)
   .filter(d => fs.existsSync(path.join(FIXTURES, d, 'expected.json')))
   .map(d => ({
     dir: d,
@@ -38,7 +47,9 @@ const captured = fs.readdirSync(FIXTURES)
     expected: JSON.parse(fs.readFileSync(path.join(FIXTURES, d, 'expected.json'), 'utf8')) as Expected
   }));
 
-const synthetic = ['punjab_eproc', 'sppra', 'gilgit', 'ajk_ppra', 'tender_services', 'brightspyre'].filter(d => fs.existsSync(path.join(FIXTURES, d, 'page.html')));
+const synthetic = ['punjab_eproc', 'sppra', 'gilgit', 'ajk_ppra', 'tender_services', 'brightspyre'].filter(d =>
+  fs.existsSync(path.join(FIXTURES, d, 'page.html'))
+);
 
 /** Portals with no fixture, and why. */
 const NOT_COVERED: Record<string, string> = {
@@ -51,7 +62,8 @@ const NOT_COVERED: Record<string, string> = {
 describe('Portal contract tests', () => {
   beforeEach(() => {
     initDatabase();
-    for (const t of ['document_ingest_jobs', 'corrigendum_logs', 'pipeline_audit_logs', 'tenders', 'deleted_tenders']) db.prepare(`DELETE FROM ${t}`).run();
+    for (const t of ['document_ingest_jobs', 'corrigendum_logs', 'pipeline_audit_logs', 'tenders', 'deleted_tenders'])
+      db.prepare(`DELETE FROM ${t}`).run();
     setAppSetting('gemini_api_key', '');
     // No network: every document download "fails", so documents are queued, never fetched.
     configureCrawlerPorts({ downloadAndCacheDossier: vi.fn().mockResolvedValue(null) });
@@ -98,13 +110,15 @@ describe('Portal contract tests', () => {
         vi.useFakeTimers({ toFake: ['Date'] });
         vi.setSystemTime(new Date(`${expected.capturedAt}T12:00:00+05:00`));
         const items = parsePortalHtml(html, portal).items;
-        const catchAll = [{
-          id: 'track-all',
-          name: 'All',
-          positive_keywords: Array.from(new Set(items.map(i => i.title.toLowerCase().slice(0, 20)))),
-          negative_keywords: [],
-          is_active: 1
-        }];
+        const catchAll = [
+          {
+            id: 'track-all',
+            name: 'All',
+            positive_keywords: Array.from(new Set(items.map(i => i.title.toLowerCase().slice(0, 20)))),
+            negative_keywords: [],
+            is_active: 1
+          }
+        ];
         for (const item of items) await processAndSaveTender({ ...item }, portal, catchAll);
 
         const now = Date.now();
@@ -151,21 +165,23 @@ describe('Portal contract tests', () => {
     const firstItem = parsePortalHtml(fdeListingHtml, fdePortal).items[0];
     expect(firstItem).toBeDefined();
 
-    const catchAll = [{
-      id: 'track-fde',
-      name: 'Education',
-      positive_keywords: [firstItem.title.toLowerCase().slice(0, 15)],
-      negative_keywords: [],
-      is_active: 1
-    }];
+    const catchAll = [
+      {
+        id: 'track-fde',
+        name: 'Education',
+        positive_keywords: [firstItem.title.toLowerCase().slice(0, 15)],
+        negative_keywords: [],
+        is_active: 1
+      }
+    ];
     await processAndSaveTender({ ...firstItem, closingDate: '2026-12-15T09:00:00.000Z' }, fdePortal, catchAll);
     const saved = getAllTenders()[0];
     expect(saved).toBeDefined();
 
     const fetchHtmlSpy = vi.fn().mockResolvedValue(detailHtml);
-    const fetchBufSpy = vi.fn().mockImplementation(async (url: string) =>
-      Buffer.from(`%PDF-1.4 synthetic FDE attachment from ${url}`)
-    );
+    const fetchBufSpy = vi
+      .fn()
+      .mockImplementation(async (url: string) => Buffer.from(`%PDF-1.4 synthetic FDE attachment from ${url}`));
     const restorePorts = configureCrawlerPorts({
       fetchHtml: fetchHtmlSpy,
       fetchFileBuffer: fetchBufSpy

@@ -17,7 +17,12 @@ import { parsePortalHtml } from '../../src/server/scrapers/portalParsers.js';
 import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
 import { isDetailPageDiscoveryUrl } from '../../src/server/db/repositories/ingestJobsRepo.js';
 import { db, initDatabase, getAllTenders, setAppSetting } from '../../src/server/db/index.js';
-import { processAndSaveTender, fetchDocumentsForTender, configureCrawlerPorts, getCrawlerPorts } from '../../src/server/scrapers/crawlerEngine.js';
+import {
+  processAndSaveTender,
+  fetchDocumentsForTender,
+  configureCrawlerPorts,
+  getCrawlerPorts
+} from '../../src/server/scrapers/crawlerEngine.js';
 
 describe('Balochistan BPPRA upgraded scraper & :9446 API integration', () => {
   const bppraPortal = PORTAL_DEFINITIONS.find(p => p.id === 'bppra')!;
@@ -31,13 +36,24 @@ describe('Balochistan BPPRA upgraded scraper & :9446 API integration', () => {
   });
 
   it('normalizes double slashes in :9446 report URLs and extracts bid IDs including malformed query strings', () => {
-    expect(normalizeBppraUrl('https://bpptwo.vdc.services:9446//Reports/Works/BiddingDocumentWorks.html?id=106231'))
-      .toBe('https://bpptwo.vdc.services:9446/Reports/Works/BiddingDocumentWorks.html?id=106231');
+    expect(
+      normalizeBppraUrl('https://bpptwo.vdc.services:9446//Reports/Works/BiddingDocumentWorks.html?id=106231')
+    ).toBe('https://bpptwo.vdc.services:9446/Reports/Works/BiddingDocumentWorks.html?id=106231');
 
-    expect(extractBppraBidId('https://bpptwo.vdc.services:9446//Reports/Works/BiddingDocumentWorks.html?id=106231')).toBe(106231);
-    expect(extractBppraBidId('https://bpptwo.vdc.services:9446/Reports/GoodsProcurement/BiddingDocument.html?id=106325')).toBe(106325);
-    expect(extractBppraBidId('https://bpptwo.vdc.services:9446/Reports/GoodsProcurement/NITDocument.html?id=106231')).toBe(106231);
-    expect(extractBppraBidId('https://bpptwo.vdc.services:9446/Reports/GoodsProcurement/RFPNITDocument.html?id=1164Nitflaf=true')).toBe(1164);
+    expect(
+      extractBppraBidId('https://bpptwo.vdc.services:9446//Reports/Works/BiddingDocumentWorks.html?id=106231')
+    ).toBe(106231);
+    expect(
+      extractBppraBidId('https://bpptwo.vdc.services:9446/Reports/GoodsProcurement/BiddingDocument.html?id=106325')
+    ).toBe(106325);
+    expect(
+      extractBppraBidId('https://bpptwo.vdc.services:9446/Reports/GoodsProcurement/NITDocument.html?id=106231')
+    ).toBe(106231);
+    expect(
+      extractBppraBidId(
+        'https://bpptwo.vdc.services:9446/Reports/GoodsProcurement/RFPNITDocument.html?id=1164Nitflaf=true'
+      )
+    ).toBe(1164);
     expect(extractBppraBidId('https://bpptwo.vdc.services:5451/Tenders')).toBeNull();
   });
 
@@ -89,13 +105,17 @@ describe('Balochistan BPPRA upgraded scraper & :9446 API integration', () => {
     expect(meta!.bidId).toBe(106231);
     expect(meta!.bidBrief.tenderFee).toBe('PKR 1,500');
     expect(meta!.bidBrief.bidSecurityAmount).toBe('3% (Cash Deposit, Green Challan)');
-    expect(meta!.bidBrief.bidMethod).toBe('Single Stage Two Envelope Bidding Procedure • Package wise • Least Cost Selection');
+    expect(meta!.bidBrief.bidMethod).toBe(
+      'Single Stage Two Envelope Bidding Procedure • Package wise • Least Cost Selection'
+    );
     expect(meta!.bidBrief.requiredRegistrations).toEqual([
       'NTN / Active Tax Payer (ATL)',
       'BRA Registration',
       'PEC (CE-01)'
     ]);
-    expect(meta!.boqPdfUrl).toBe('https://bpptwo.vdc.services:9446/Images/BOQManual/888c2540-7d5c-4cfc-a323-1611eea8a1a8.pdf');
+    expect(meta!.boqPdfUrl).toBe(
+      'https://bpptwo.vdc.services:9446/Images/BOQManual/888c2540-7d5c-4cfc-a323-1611eea8a1a8.pdf'
+    );
     expect(meta!.extractedText).toContain('TSE-2627111226773');
     expect(meta!.extractedText).toContain('BRA Certificate');
     expect(meta!.isCorrigendum).toBe(false);
@@ -197,12 +217,21 @@ describe('Balochistan BPPRA upgraded scraper & :9446 API integration', () => {
     expect(item.isCorrigendum).toBe(true);
     expect(item.directUrl).toBe('https://bpptwo.vdc.services:9446/Reports/Works/BiddingDocumentWorks.html?id=106231');
     expect(item.attachmentUrls).toContain('https://bpptwo.vdc.services:9446/Images/BOQManual/solar-boq.pdf');
-    expect(item.attachmentUrls).toContain('https://bpptwo.vdc.services:9446/Reports/Works/BiddingDocumentWorks.html?id=106231');
+    expect(item.attachmentUrls).toContain(
+      'https://bpptwo.vdc.services:9446/Reports/Works/BiddingDocumentWorks.html?id=106231'
+    );
   });
 
   it('marks BPPRA :9446 report URLs as background detail-discovery targets', () => {
-    expect(isDetailPageDiscoveryUrl('https://bpptwo.vdc.services:9446/Reports/Works/BiddingDocumentWorks.html?id=106231', 'bppra')).toBe(true);
-    expect(isDetailPageDiscoveryUrl('https://bpptwo.vdc.services:9446/Reports/PQN/PQNDocumentReport.html?id=102280', 'bppra')).toBe(true);
+    expect(
+      isDetailPageDiscoveryUrl(
+        'https://bpptwo.vdc.services:9446/Reports/Works/BiddingDocumentWorks.html?id=106231',
+        'bppra'
+      )
+    ).toBe(true);
+    expect(
+      isDetailPageDiscoveryUrl('https://bpptwo.vdc.services:9446/Reports/PQN/PQNDocumentReport.html?id=102280', 'bppra')
+    ).toBe(true);
     expect(isDetailPageDiscoveryUrl('https://bpptwo.vdc.services:9446/Images/BOQManual/file.pdf', 'bppra')).toBe(false);
   });
 
@@ -309,7 +338,9 @@ describe('Balochistan BPPRA upgraded scraper & :9446 API integration', () => {
       importPlaywright: vi.fn().mockResolvedValue(null)
     });
     const restorePorts = configureCrawlerPorts({
-      fetchHtml: vi.fn().mockResolvedValue('<html><title>Just a moment...</title><body>cf-browser-verification</body></html>')
+      fetchHtml: vi
+        .fn()
+        .mockResolvedValue('<html><title>Just a moment...</title><body>cf-browser-verification</body></html>')
     });
     try {
       const res = await scrapeBppraPortal(bppraPortal, { depth: 'quick' });
@@ -326,21 +357,28 @@ describe('Balochistan BPPRA upgraded scraper & :9446 API integration', () => {
       extractBppraReportTarget('https://bpptwo.vdc.services:9446//Reports/Works/BiddingDocumentWorks.html?id=106231')
     ).toEqual({ bidId: 106231, kind: 'nit' });
     expect(
-      extractBppraReportTarget('https://bpptwo.vdc.services:9446/Reports/GoodsProcurement/BiddingDocument.html?id=106325')
+      extractBppraReportTarget(
+        'https://bpptwo.vdc.services:9446/Reports/GoodsProcurement/BiddingDocument.html?id=106325'
+      )
     ).toEqual({ bidId: 106325, kind: 'nit' });
 
+    expect(extractBppraReportTarget('https://bpptwo.vdc.services:9446/Reports/CS/RFPDocument.html?id=1170')).toEqual({
+      bidId: 1170,
+      kind: 'rfp'
+    });
     expect(
-      extractBppraReportTarget('https://bpptwo.vdc.services:9446/Reports/CS/RFPDocument.html?id=1170')
-    ).toEqual({ bidId: 1170, kind: 'rfp' });
-    expect(
-      extractBppraReportTarget('https://bpptwo.vdc.services:9446/Reports/GoodsProcurement/RFPNITDocument.html?id=1164Nitflaf=true')
+      extractBppraReportTarget(
+        'https://bpptwo.vdc.services:9446/Reports/GoodsProcurement/RFPNITDocument.html?id=1164Nitflaf=true'
+      )
     ).toEqual({ bidId: 1164, kind: 'rfp' });
 
     expect(
       extractBppraReportTarget('https://bpptwo.vdc.services:9446/Reports/PQN/PQNDocumentReport.html?id=102280')
     ).toEqual({ bidId: 102280, kind: 'pqn' });
     expect(
-      extractBppraReportTarget('https://bpptwo.vdc.services:9446/Reports/GoodsProcurement/NITDocumentCSEOI.html?id=2459&Nitflaf=true')
+      extractBppraReportTarget(
+        'https://bpptwo.vdc.services:9446/Reports/GoodsProcurement/NITDocumentCSEOI.html?id=2459&Nitflaf=true'
+      )
     ).toEqual({ bidId: 2459, kind: 'pqn' });
   });
 

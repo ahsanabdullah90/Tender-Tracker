@@ -68,7 +68,10 @@ function loadOrCreateKeyFile(): Buffer {
     try {
       record = { v: 1, protection: 'dpapi', key: runDpapi('Protect', key.toString('base64')) };
     } catch (err) {
-      console.warn('[Secrets] DPAPI unavailable; storing master key with file permissions only:', (err as Error).message);
+      console.warn(
+        '[Secrets] DPAPI unavailable; storing master key with file permissions only:',
+        (err as Error).message
+      );
     }
   }
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -132,9 +135,11 @@ export function sealLegacySecrets(database: Database.Database): number {
     .prepare(`SELECT key, value FROM app_settings WHERE key IN (${settingKeys.map(() => '?').join(',')})`)
     .all(...settingKeys) as { key: string; value: string | null }[];
   const updateSetting = database.prepare('UPDATE app_settings SET value = ? WHERE key = ?');
-  const portalRows = database
-    .prepare('SELECT portal_id, auth_password, session_cookies FROM portal_health')
-    .all() as { portal_id: string; auth_password: string | null; session_cookies: string | null }[];
+  const portalRows = database.prepare('SELECT portal_id, auth_password, session_cookies FROM portal_health').all() as {
+    portal_id: string;
+    auth_password: string | null;
+    session_cookies: string | null;
+  }[];
 
   const tx = database.transaction(() => {
     for (const row of settingRows) {
@@ -147,7 +152,9 @@ export function sealLegacySecrets(database: Database.Database): number {
       for (const column of SECRET_PORTAL_COLUMNS) {
         const value = row[column as 'auth_password' | 'session_cookies'];
         if (value && !isSealedSecret(value)) {
-          database.prepare(`UPDATE portal_health SET ${column} = ? WHERE portal_id = ?`).run(sealSecret(value), row.portal_id);
+          database
+            .prepare(`UPDATE portal_health SET ${column} = ? WHERE portal_id = ?`)
+            .run(sealSecret(value), row.portal_id);
           sealed++;
         }
       }

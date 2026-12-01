@@ -20,7 +20,9 @@ export function detectHtmlAccessBlock(
     html.includes('challenges.cloudflare.com') ||
     html.includes('Just a moment...') ||
     html.includes('Attention Required! | Cloudflare') ||
-    /Web Page Blocked!|Attack ID:\s*\d+|FortiWeb|The page cannot be displayed\.\s*Please contact the administrator/i.test(html)
+    /Web Page Blocked!|Attack ID:\s*\d+|FortiWeb|The page cannot be displayed\.\s*Please contact the administrator/i.test(
+      html
+    )
   ) {
     return { items: [], hitlRequired: true };
   }
@@ -87,7 +89,9 @@ export function extractHtmlDetailTargets(
 ): { found: boolean; isListing: boolean; detailText: string; discoveredUrls: string[] } {
   const isListing = isGenericListingUrl(tender.direct_url, portal);
   const $ = cheerio.load(html);
-  $('script, style, nav, header, footer, select, option, form:not(#aspnetForm):not(#form1), .job-search, .search-form, .filter-bar, aside').remove();
+  $(
+    'script, style, nav, header, footer, select, option, form:not(#aspnetForm):not(#form1), .job-search, .search-form, .filter-bar, aside'
+  ).remove();
 
   const targetEl: any = isListing ? (findListingRowContainer($, tender)?.get(0) ?? null) : $('body').get(0);
   if (!targetEl) {

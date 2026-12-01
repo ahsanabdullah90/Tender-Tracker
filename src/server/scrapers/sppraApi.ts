@@ -34,11 +34,7 @@ export {
   fetchSppraPublishedDocuments,
   downloadSppraFileBuffer
 } from '../services/sppraClient.js';
-export type {
-  SppraRetryOptions,
-  SppraPublishedDocRecord,
-  SppraDownloadFileParams
-} from '../services/sppraClient.js';
+export type { SppraRetryOptions, SppraPublishedDocRecord, SppraDownloadFileParams } from '../services/sppraClient.js';
 
 export const SPPRA_DEFAULT_PAGE_SIZE = 50;
 
@@ -98,12 +94,16 @@ export function mapSppraRecordToScrapedTender(record: SppraTenderRecord): RawScr
     return null;
   }
 
-  const referenceNo = (record.tenderNumbers || record.tenderNumber || record.ppraTenderNumber || '').trim() || undefined;
-  const organization = (record.departmentName || '').replace(/\s+/g, ' ').trim() || 'Sindh Public Procurement Regulatory Authority';
+  const referenceNo =
+    (record.tenderNumbers || record.tenderNumber || record.ppraTenderNumber || '').trim() || undefined;
+  const organization =
+    (record.departmentName || '').replace(/\s+/g, ' ').trim() || 'Sindh Public Procurement Regulatory Authority';
 
   const rawLocation = (record.location || '').replace(/\s+/g, ' ').trim();
   const location = rawLocation
-    ? (/sindh/i.test(rawLocation) ? rawLocation : `${rawLocation}, Sindh`)
+    ? /sindh/i.test(rawLocation)
+      ? rawLocation
+      : `${rawLocation}, Sindh`
     : 'Sindh, Pakistan';
 
   const publishDate = parseSppraIsoDate(record.publishDate);
@@ -113,9 +113,8 @@ export function mapSppraRecordToScrapedTender(record: SppraTenderRecord): RawScr
   const queryParts: string[] = [];
   if (referenceNo) queryParts.push(`tender=${encodeURIComponent(referenceNo)}`);
   if (Number.isFinite(pdid) && pdid > 0) queryParts.push(`pdid=${pdid}`);
-  const directUrl = queryParts.length > 0
-    ? `${SPPRA_PORTAL_ORIGIN}/#/?${queryParts.join('&')}`
-    : `${SPPRA_PORTAL_ORIGIN}/#/`;
+  const directUrl =
+    queryParts.length > 0 ? `${SPPRA_PORTAL_ORIGIN}/#/?${queryParts.join('&')}` : `${SPPRA_PORTAL_ORIGIN}/#/`;
 
   const attachmentUrls: string[] = [];
   if (record.documentId && Number(record.documentId) > 0 && record.documentGUID && String(record.documentGUID).trim()) {
@@ -140,9 +139,8 @@ export function mapSppraRecordToScrapedTender(record: SppraTenderRecord): RawScr
   if (record.procurementMethod) metaParts.push(`Method: ${record.procurementMethod}`);
   if (record.procurementProcedure) metaParts.push(`Procedure: ${record.procurementProcedure}`);
 
-  const description = metaParts.length > 0
-    ? `${descParts.join(' — ')} | ${metaParts.join(' • ')}`
-    : descParts.join(' — ');
+  const description =
+    metaParts.length > 0 ? `${descParts.join(' — ')} | ${metaParts.join(' • ')}` : descParts.join(' — ');
 
   return {
     title,
@@ -190,7 +188,7 @@ export async function fetchSppraTendersPage(
       loggedInUserID: 1,
       loggedInUserOfficeID: SPPRA_OFFICE_ID
     },
-    (status) => `SPPRA API HTTP ${status} on page ${pageNumber}`,
+    status => `SPPRA API HTTP ${status} on page ${pageNumber}`,
     {
       timeoutMs,
       maxAttempts: retryOptions?.maxAttempts,
@@ -233,7 +231,9 @@ export async function scrapeSppraPortal(
       records = pageData.records;
     } catch (err: any) {
       if (pagesScanned > 0) {
-        console.warn(`[SPPRA] Stopping pagination on page ${page} after collecting ${allItems.length} item(s): ${err?.message || err}`);
+        console.warn(
+          `[SPPRA] Stopping pagination on page ${page} after collecting ${allItems.length} item(s): ${err?.message || err}`
+        );
         break;
       }
       throw err;

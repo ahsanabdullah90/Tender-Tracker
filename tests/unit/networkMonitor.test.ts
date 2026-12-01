@@ -156,9 +156,18 @@ describe('networkMonitor', () => {
     });
 
     // Local POP probe is fast, but 3 slow .gov.pk HTML fetches (>= 12s) occur across 2 hosts
-    reportNetworkOutcome('epms.ppra.gov.pk', true, { durationMs: PASSIVE_SLOW_HTML_MS + 500, slowThresholdMs: PASSIVE_SLOW_HTML_MS });
-    reportNetworkOutcome('epms.ppra.gov.pk', true, { durationMs: PASSIVE_SLOW_HTML_MS + 100, slowThresholdMs: PASSIVE_SLOW_HTML_MS });
-    reportNetworkOutcome('psdf.org.pk', true, { durationMs: PASSIVE_SLOW_HTML_MS + 900, slowThresholdMs: PASSIVE_SLOW_HTML_MS });
+    reportNetworkOutcome('epms.ppra.gov.pk', true, {
+      durationMs: PASSIVE_SLOW_HTML_MS + 500,
+      slowThresholdMs: PASSIVE_SLOW_HTML_MS
+    });
+    reportNetworkOutcome('epms.ppra.gov.pk', true, {
+      durationMs: PASSIVE_SLOW_HTML_MS + 100,
+      slowThresholdMs: PASSIVE_SLOW_HTML_MS
+    });
+    reportNetworkOutcome('psdf.org.pk', true, {
+      durationMs: PASSIVE_SLOW_HTML_MS + 900,
+      slowThresholdMs: PASSIVE_SLOW_HTML_MS
+    });
 
     expect(getCachedNetworkStatus().state).toBe('degraded');
     expect(getCachedNetworkStatus().reason).toContain('slow portal responses');

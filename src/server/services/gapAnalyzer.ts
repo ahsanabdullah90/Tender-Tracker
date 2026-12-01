@@ -14,13 +14,7 @@ import { callTextAiCompletion } from './textAiClient.js';
 import { getAiClient, generateWithFallback, hasTextAiEngine } from './ocrService.js';
 import { tryConsumeDailyAiText } from './ingestBudget.js';
 import { retrieveTopChunks } from './ragService.js';
-import type {
-  CompanyProfile,
-  ComplianceGapItem,
-  GapReport,
-  KnowledgeCard,
-  Tender
-} from '../../shared/types.js';
+import type { CompanyProfile, ComplianceGapItem, GapReport, KnowledgeCard, Tender } from '../../shared/types.js';
 
 function normalizeGapItem(raw: any): ComplianceGapItem | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -42,16 +36,25 @@ function normalizeGapItem(raw: any): ComplianceGapItem | null {
     ? raw.matched_evidence.map((x: unknown) => String(x || '').trim()).filter(Boolean)
     : undefined;
 
-  return { area, requirement, description, risk_level, recommendation, ...(matched_evidence ? { matched_evidence } : {}) };
+  return {
+    area,
+    requirement,
+    description,
+    risk_level,
+    recommendation,
+    ...(matched_evidence ? { matched_evidence } : {})
+  };
 }
 
 function parseGapReportJson(rawText: string, modelLabel: string): GapReport | null {
   try {
-    const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+    const cleaned = rawText
+      .replace(/^```json\s*/i, '')
+      .replace(/```\s*$/i, '')
+      .trim();
     const objStart = cleaned.indexOf('{');
     const arrStart = cleaned.indexOf('[');
-    const start =
-      arrStart !== -1 && (objStart === -1 || arrStart < objStart) ? arrStart : objStart;
+    const start = arrStart !== -1 && (objStart === -1 || arrStart < objStart) ? arrStart : objStart;
     if (start === -1) return null;
     const isArrayRoot = start === arrStart;
     const end = isArrayRoot ? cleaned.lastIndexOf(']') : cleaned.lastIndexOf('}');
@@ -60,7 +63,9 @@ function parseGapReportJson(rawText: string, modelLabel: string): GapReport | nu
     const parsed = JSON.parse(repairedJson);
 
     const rawGaps = Array.isArray(parsed?.gaps) ? parsed.gaps : Array.isArray(parsed) ? parsed : [];
-    const gaps = rawGaps.map(normalizeGapItem).filter((g: ComplianceGapItem | null): g is ComplianceGapItem => Boolean(g));
+    const gaps = rawGaps
+      .map(normalizeGapItem)
+      .filter((g: ComplianceGapItem | null): g is ComplianceGapItem => Boolean(g));
     const hasHigh = gaps.some((g: ComplianceGapItem) => g.risk_level === 'high');
     const readinessRaw = String(parsed?.overall_readiness || '').toLowerCase();
     let overall_readiness: GapReport['overall_readiness'] =
@@ -181,7 +186,8 @@ export function buildDeterministicGapReport(
     gaps.push({
       area: 'Past Experience',
       requirement: brief.requiredExperience,
-      description: 'RFP specifies prior project experience, but no verified project_credential cards exist for the Bid Team.',
+      description:
+        'RFP specifies prior project experience, but no verified project_credential cards exist for the Bid Team.',
       risk_level: 'medium',
       recommendation: 'Add and verify relevant project_credential cards in Firm Vault.'
     });
@@ -227,9 +233,7 @@ export async function analyzeTenderComplianceGaps(tenderId: string): Promise<Gap
       : [];
 
   const verifiedCards =
-    targetCompanyIds.length > 0
-      ? listKnowledgeCards({ companyIds: targetCompanyIds, verifiedOnly: true })
-      : [];
+    targetCompanyIds.length > 0 ? listKnowledgeCards({ companyIds: targetCompanyIds, verifiedOnly: true }) : [];
 
   const extractedText = getTenderExtractedText(tenderId);
   const rfpText = [
@@ -267,7 +271,9 @@ export async function analyzeTenderComplianceGaps(tenderId: string): Promise<Gap
       fields: c.fields
     }));
 
-    const ragContext = ragHits.map(h => `[${h.itemTitle} | score=${h.score.toFixed(2)}]: ${h.content.slice(0, 800)}`).join('\n\n');
+    const ragContext = ragHits
+      .map(h => `[${h.itemTitle} | score=${h.score.toFixed(2)}]: ${h.content.slice(0, 800)}`)
+      .join('\n\n');
 
     const prompt = `You are a strict procurement Compliance Auditor for a Pakistani bidding firm.
 Compare the RFP requirements below against the Firm Vault evidence (Bid Team profiles, verified Knowledge Cards, and reference excerpts).

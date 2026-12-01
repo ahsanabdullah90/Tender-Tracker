@@ -66,18 +66,18 @@ export function DeleteTenderModal({ tender, isOpen, onClose, onConfirmDelete }: 
 
         <p>
           This will permanently remove the tender from your database along with{' '}
-          <strong className="font-semibold text-ink">{dossiers.length} document(s) ({totalSizeMB} MB)</strong> from disk.
+          <strong className="font-semibold text-ink">
+            {dossiers.length} document(s) ({totalSizeMB} MB)
+          </strong>{' '}
+          from disk.
         </p>
 
         <div className="rounded-lg bg-surface-2/60 p-2 text-[11px] leading-relaxed text-ink-muted">
-          🛡️ <strong>Scraper suppression guard:</strong> This tender will be recorded in your suppression list and will not be re-imported during future automated scans.
+          🛡️ <strong>Scraper suppression guard:</strong> This tender will be recorded in your suppression list and will
+          not be re-imported during future automated scans.
         </div>
 
-        {error && (
-          <div className="rounded-lg bg-danger-soft p-2.5 text-xs text-danger">
-            {error}
-          </div>
-        )}
+        {error && <div className="rounded-lg bg-danger-soft p-2.5 text-xs text-danger">{error}</div>}
       </div>
     </Dialog>
   );

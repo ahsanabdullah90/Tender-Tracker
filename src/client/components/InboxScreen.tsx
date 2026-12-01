@@ -1,15 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Archive,
-  Download,
-  Inbox,
-  Plus,
-  Search,
-  SlidersHorizontal,
-  TriangleAlert,
-  Undo2,
-  X
-} from 'lucide-react';
+import { Archive, Download, Inbox, Plus, Search, SlidersHorizontal, TriangleAlert, Undo2, X } from 'lucide-react';
 import {
   Tender,
   DomainTrack,
@@ -26,14 +16,7 @@ import { DeadlineRunway, PortalPills, PortalSummaryItem, Detail, TenderRow, AddT
 import { apiMutate } from '../utils/apiClient';
 import { formatRelativeAge } from '../utils/format';
 
-export {
-  Detail,
-  getTenderDocProcessingState,
-  deadlineProvenance,
-  humanReviewReason,
-  asList,
-  useTick
-} from './inbox';
+export { Detail, getTenderDocProcessingState, deadlineProvenance, humanReviewReason, asList, useTick } from './inbox';
 
 type SortBy = 'urgency' | 'score' | 'newest';
 
@@ -67,15 +50,7 @@ export interface InboxScreenProps {
 }
 
 export function InboxScreen(props: InboxScreenProps) {
-  const {
-    tenders,
-    tracks,
-    corrigenda,
-    selectedTrack,
-    searchQuery,
-    bookmarkedOnly,
-    corrigendumOnly
-  } = props;
+  const { tenders, tracks, corrigenda, selectedTrack, searchQuery, bookmarkedOnly, corrigendumOnly } = props;
 
   const [sortBy, setSortBy] = useState<SortBy>('urgency');
   const [selectedId, setSelectedId] = useState<string | null>(props.focusId ?? null);
@@ -377,7 +352,11 @@ export function InboxScreen(props: InboxScreenProps) {
     const onKey = (e: KeyboardEvent) => {
       if (addingManual || e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
-      if ((target instanceof Element && target.closest('[role="dialog"]')) || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      if (
+        (target instanceof Element && target.closest('[role="dialog"]')) ||
+        document.querySelector('[role="dialog"][aria-modal="true"]')
+      )
+        return;
       const tag = target?.tagName?.toLowerCase();
       if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) return;
 
@@ -455,15 +434,24 @@ export function InboxScreen(props: InboxScreenProps) {
         <span className="font-mono text-sm text-ink-muted">{ordered.length}</span>
         {props.portals && props.portals.length > 0 && (
           <span className="text-xs text-ink-muted" data-testid="sources-checked-summary">
-            ({props.portals.filter(p => p.status === 'online').length} of {props.portals.length} sources checked successfully
+            ({props.portals.filter(p => p.status === 'online').length} of {props.portals.length} sources checked
+            successfully
             {(() => {
-              const latestSuccess = props.portals.map(p => p.last_success_at).filter(Boolean).sort().reverse()[0];
+              const latestSuccess = props.portals
+                .map(p => p.last_success_at)
+                .filter(Boolean)
+                .sort()
+                .reverse()[0];
               if (!latestSuccess) return '';
               return ` · last success ${formatRelativeAge(latestSuccess, { compactHours: true })}`;
-            })()})
+            })()}
+            )
           </span>
         )}
-        <span className="hidden text-xs text-ink-muted xl:inline" title="Keyboard shortcuts: J/K or Arrows to navigate, T to Track, P to Pass, B to Bookmark, / to Search">
+        <span
+          className="hidden text-xs text-ink-muted xl:inline"
+          title="Keyboard shortcuts: J/K or Arrows to navigate, T to Track, P to Pass, B to Bookmark, / to Search"
+        >
           Shortcuts: <kbd className="rounded border border-line bg-surface-2 px-1 font-mono text-[11px]">J/K</kbd>{' '}
           <kbd className="rounded border border-line bg-surface-2 px-1 font-mono text-[11px]">T</kbd>{' '}
           <kbd className="rounded border border-line bg-surface-2 px-1 font-mono text-[11px]">P</kbd>{' '}
@@ -525,12 +513,18 @@ export function InboxScreen(props: InboxScreenProps) {
           Add tender
         </Button>
 
-        <Popover align="end" trigger={({ toggle }) => (
-          <Button onClick={toggle}>
-            <SlidersHorizontal className="h-4 w-4" />
-            Filters{activeFilters > 0 && <span className="rounded-full bg-accent px-1.5 font-mono text-xs text-accent-ink">{activeFilters}</span>}
-          </Button>
-        )}>
+        <Popover
+          align="end"
+          trigger={({ toggle }) => (
+            <Button onClick={toggle}>
+              <SlidersHorizontal className="h-4 w-4" />
+              Filters
+              {activeFilters > 0 && (
+                <span className="rounded-full bg-accent px-1.5 font-mono text-xs text-accent-ink">{activeFilters}</span>
+              )}
+            </Button>
+          )}
+        >
           {() => (
             <div className="w-64 space-y-4 p-2">
               <div className="block">
@@ -553,28 +547,56 @@ export function InboxScreen(props: InboxScreenProps) {
                   className="h-10 w-full rounded-lg border border-line bg-surface px-2"
                 >
                   <option value="All">All domains</option>
-                  {tracks.map(t => <option key={t.id} value={t.name}>{t.name}</option>)}
+                  {tracks.map(t => (
+                    <option key={t.id} value={t.name}>
+                      {t.name}
+                    </option>
+                  ))}
                 </select>
               </div>
               <label className="flex cursor-pointer items-center gap-2">
-                <input type="checkbox" checked={bookmarkedOnly} onChange={props.onToggleBookmarked} className="h-4 w-4 accent-[var(--accent)]" />
+                <input
+                  type="checkbox"
+                  checked={bookmarkedOnly}
+                  onChange={props.onToggleBookmarked}
+                  className="h-4 w-4 accent-[var(--accent)]"
+                />
                 Bookmarked only
               </label>
               <label className="flex cursor-pointer items-center gap-2">
-                <input type="checkbox" checked={corrigendumOnly} onChange={props.onToggleCorrigendum} className="h-4 w-4 accent-[var(--accent)]" />
+                <input
+                  type="checkbox"
+                  checked={corrigendumOnly}
+                  onChange={props.onToggleCorrigendum}
+                  className="h-4 w-4 accent-[var(--accent)]"
+                />
                 Amended only
               </label>
               <label className="flex cursor-pointer items-center gap-2">
-                <input type="checkbox" checked={unreadOnly} onChange={() => setUnreadOnly(v => !v)} className="h-4 w-4 accent-[var(--accent)]" />
+                <input
+                  type="checkbox"
+                  checked={unreadOnly}
+                  onChange={() => setUnreadOnly(v => !v)}
+                  className="h-4 w-4 accent-[var(--accent)]"
+                />
                 Unread only
               </label>
               <label className="flex cursor-pointer items-center gap-2">
-                <input type="checkbox" checked={showClosedTenders} onChange={() => setShowClosedTenders(v => !v)} className="h-4 w-4 accent-[var(--accent)]" />
+                <input
+                  type="checkbox"
+                  checked={showClosedTenders}
+                  onChange={() => setShowClosedTenders(v => !v)}
+                  className="h-4 w-4 accent-[var(--accent)]"
+                />
                 Show closed tenders ({hiddenClosedTenders.length})
               </label>
               <label className="block">
                 <span className="mb-1 block text-xs font-semibold text-ink-muted">Sort by</span>
-                <select value={sortBy} onChange={e => setSortBy(e.target.value as SortBy)} className="h-10 w-full rounded-lg border border-line bg-surface px-2">
+                <select
+                  value={sortBy}
+                  onChange={e => setSortBy(e.target.value as SortBy)}
+                  className="h-10 w-full rounded-lg border border-line bg-surface px-2"
+                >
                   <option value="urgency">Closing soonest</option>
                   <option value="score">Best match</option>
                   <option value="newest">Newest</option>
@@ -656,9 +678,7 @@ export function InboxScreen(props: InboxScreenProps) {
               onClick={() => setWatchingOnly(v => !v)}
               aria-pressed={watchingOnly}
               className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-                watchingOnly
-                  ? 'bg-warn text-white'
-                  : 'border border-warn/30 bg-warn-soft text-warn hover:opacity-90'
+                watchingOnly ? 'bg-warn text-white' : 'border border-warn/30 bg-warn-soft text-warn hover:opacity-90'
               }`}
               title="Filter opportunities watched for date extension"
             >
@@ -743,7 +763,8 @@ export function InboxScreen(props: InboxScreenProps) {
           <div className="flex items-center gap-2">
             <TriangleAlert className="h-5 w-5 shrink-0" />
             <span>
-              <strong>Corrigendum / Extension Notice:</strong> {extendedWatchedTenders.length} opportunit{extendedWatchedTenders.length === 1 ? 'y has' : 'ies have'} an amended deadline or scope revision.
+              <strong>Corrigendum / Extension Notice:</strong> {extendedWatchedTenders.length} opportunit
+              {extendedWatchedTenders.length === 1 ? 'y has' : 'ies have'} an amended deadline or scope revision.
             </span>
           </div>
           <Button
@@ -793,7 +814,8 @@ export function InboxScreen(props: InboxScreenProps) {
             {hiddenClosedTenders.length > 0 && !showClosedTenders && (
               <div className="flex items-center justify-between border-b border-line bg-surface-2 px-4 py-2 text-xs">
                 <span className="text-ink-muted">
-                  📁 <strong className="text-ink font-semibold">{hiddenClosedTenders.length}</strong> closed tender(s) hidden
+                  📁 <strong className="text-ink font-semibold">{hiddenClosedTenders.length}</strong> closed tender(s)
+                  hidden
                 </span>
                 <div className="flex items-center gap-2">
                   <button

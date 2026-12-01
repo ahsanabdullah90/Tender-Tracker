@@ -1,7 +1,17 @@
 import { CachedDossier } from '../../shared/types.js';
-import { fetchHtmlWithTolerantAgent, fetchHtmlWithMetadata, postFormWithMetadata, HtmlFetchResult } from './htmlFetcher.js';
+import {
+  fetchHtmlWithTolerantAgent,
+  fetchHtmlWithMetadata,
+  postFormWithMetadata,
+  HtmlFetchResult
+} from './htmlFetcher.js';
 import { sleep } from './baseScraper.js';
-import { downloadAndCacheDossier, deriveDossierLabel, fetchFileBuffer, DownloadDossierOptions } from '../services/dossierManager.js';
+import {
+  downloadAndCacheDossier,
+  deriveDossierLabel,
+  fetchFileBuffer,
+  DownloadDossierOptions
+} from '../services/dossierManager.js';
 
 export interface CrawlerPorts {
   fetchHtml: (url: string, retryCount?: number, cookieStr?: string) => Promise<string>;
@@ -13,11 +23,7 @@ export interface CrawlerPorts {
     label?: string,
     options?: DownloadDossierOptions
   ) => Promise<CachedDossier | null>;
-  fetchFileBuffer: (
-    url: string,
-    cookie?: string,
-    options?: DownloadDossierOptions
-  ) => Promise<Buffer>;
+  fetchFileBuffer: (url: string, cookie?: string, options?: DownloadDossierOptions) => Promise<Buffer>;
 }
 
 export const defaultCrawlerPorts: CrawlerPorts = {
@@ -25,7 +31,14 @@ export const defaultCrawlerPorts: CrawlerPorts = {
   postForm: postFormWithMetadata,
   sleep: (ms: number) => sleep(ms),
   downloadAndCacheDossier: (tenderId: string, url: string, label?: string, options?: DownloadDossierOptions) =>
-    downloadAndCacheDossier(tenderId, url, label || deriveDossierLabel(url, 'Tender Document'), undefined, undefined, options),
+    downloadAndCacheDossier(
+      tenderId,
+      url,
+      label || deriveDossierLabel(url, 'Tender Document'),
+      undefined,
+      undefined,
+      options
+    ),
   fetchFileBuffer: (url: string, cookie?: string, options?: DownloadDossierOptions) =>
     fetchFileBuffer(url, cookie, 0, options)
 };

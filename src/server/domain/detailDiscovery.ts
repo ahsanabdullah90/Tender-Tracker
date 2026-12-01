@@ -12,7 +12,9 @@ export function isEpmsDetailDiscoveryUrl(url: string, portalId?: string | null):
 
 export function isFdeDetailDiscoveryUrl(url: string): boolean {
   if (!isHttpUrl(url) || isDirectDocumentUrl(url)) return false;
-  return /fde\.gov\.pk\/download\/[^/?#]+/i.test(url) && !/\/download-category\//i.test(url) && !/[?&]wpdmdl=\d+/i.test(url);
+  return (
+    /fde\.gov\.pk\/download\/[^/?#]+/i.test(url) && !/\/download-category\//i.test(url) && !/[?&]wpdmdl=\d+/i.test(url)
+  );
 }
 
 export function isBppraDetailDiscoveryUrl(url: string): boolean {
@@ -32,7 +34,9 @@ export function isTenderServicesDetailDiscoveryUrl(url: string, portalId?: strin
 
 export function isUndpDetailDiscoveryUrl(url: string, portalId?: string | null): boolean {
   if (!isHttpUrl(url) || isDirectDocumentUrl(url)) return false;
-  if (/procurement-notices\.undp\.org\/view_(?:negotiation|notice)\.cfm\?(?:.*&)?(?:nego_id|notice_id)=\d+/i.test(url)) {
+  if (
+    /procurement-notices\.undp\.org\/view_(?:negotiation|notice)\.cfm\?(?:.*&)?(?:nego_id|notice_id)=\d+/i.test(url)
+  ) {
     return true;
   }
   return portalId === 'undp' && /\/view_(?:negotiation|notice)\.cfm/i.test(url);
@@ -153,7 +157,9 @@ export function resolveAntiHallucinatedUrl(
     try {
       const parsed = new URL(candidate.url);
       isBareRoot = parsed.pathname === '/' && parsed.search === '';
-    } catch { /* invalid URL is not a bare root */ }
+    } catch {
+      /* invalid URL is not a bare root */
+    }
     if (isBareRoot && candidateText.length < 8) continue;
 
     let score = 0;

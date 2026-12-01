@@ -9,21 +9,14 @@ export const AUCTION_TYPE_RE = /\b(?:sales?\s*\/\s*auction|auction|disposal|sale
 export const AUCTION_TITLE_RE =
   /^(?:auction|disposal|sale)\b|\b(?:open\s+auction|public\s+auction|auction\s+(?:notice|of\b)|auction\s+of\s+toll\s+tax|toll\s+tax\s+auction|sale\s+of\s+(?:scrap|condemned|unserviceable|obsolete|vehicles|trees|fruit|wood)|disposal\s+of\s+(?:scrap|condemned|unserviceable|obsolete|old|surplus|assets))\b/i;
 
-export function isAuctionOrDisposalTender(
-  title: string,
-  ...typeFields: Array<string | null | undefined>
-): boolean {
+export function isAuctionOrDisposalTender(title: string, ...typeFields: Array<string | null | undefined>): boolean {
   if (typeFields.some(f => Boolean(f && AUCTION_TYPE_RE.test(f)))) {
     return true;
   }
   return AUCTION_TITLE_RE.test(title || '');
 }
 
-export function resolvePaginationMaxPages(
-  portal: PortalDefinition,
-  depth: 'quick' | 'deep',
-  fallback: number
-): number {
+export function resolvePaginationMaxPages(portal: PortalDefinition, depth: 'quick' | 'deep', fallback: number): number {
   if (!portal.pagination) return fallback;
   return depth === 'deep'
     ? (portal.pagination.deepMaxPages ?? portal.pagination.maxPages)
@@ -37,7 +30,7 @@ export function normalizeClosingDayKey(val?: string | null): string {
   const isOffsetIso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed);
   const resolved = isOffsetIso
     ? trimmed
-    : (parseDateString(trimmed) || (/^\d{4}-\d{2}-\d{2}/.test(trimmed) ? trimmed : ''));
+    : parseDateString(trimmed) || (/^\d{4}-\d{2}-\d{2}/.test(trimmed) ? trimmed : '');
   if (resolved) {
     return getPktDateKey(resolved) || trimmed.toLowerCase();
   }
@@ -51,7 +44,12 @@ export interface KnownTenderStopEntry {
 }
 
 export function shouldEarlyStopKnownPage(
-  items: Array<{ directUrl?: string | null; title?: string | null; closingDate?: string | null; isCorrigendum?: boolean }>,
+  items: Array<{
+    directUrl?: string | null;
+    title?: string | null;
+    closingDate?: string | null;
+    isCorrigendum?: boolean;
+  }>,
   knownMap: Map<string, KnownTenderStopEntry> | null | undefined,
   options?: { threshold?: number; keyMode?: 'url' | 'urlOrTitle' }
 ): boolean {

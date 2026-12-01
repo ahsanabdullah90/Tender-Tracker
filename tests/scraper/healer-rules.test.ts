@@ -23,7 +23,9 @@ describe('healer-rules (The 7 Self-Healing Anti-Corruption Rules)', () => {
     it('never triggers Auto-Heal on network timeouts, TLS resets, or Cloudflare challenges', () => {
       expect(shouldTriggerAutoHeal(new Error('ETIMEDOUT: Connection timed out'), false)).toBe(false);
       expect(shouldTriggerAutoHeal(new Error('ECONNRESET: Connection reset by peer'), false)).toBe(false);
-      expect(shouldTriggerAutoHeal({ statusCode: 403, message: 'Cloudflare Turnstile challenge detected' }, false)).toBe(false);
+      expect(
+        shouldTriggerAutoHeal({ statusCode: 403, message: 'Cloudflare Turnstile challenge detected' }, false)
+      ).toBe(false);
       expect(shouldTriggerAutoHeal({ statusCode: 503, message: 'HTTP 503 Service Unavailable' }, false)).toBe(false);
       expect(shouldTriggerAutoHeal({ statusCode: 502, message: 'HTTP 502 Bad Gateway' }, false)).toBe(false);
     });
@@ -53,7 +55,13 @@ describe('healer-rules (The 7 Self-Healing Anti-Corruption Rules)', () => {
     it('allows redirected official roots (e.g., Balochistan BPPRA redirect)', () => {
       const bppraPortal = PORTAL_DEFINITIONS.find(p => p.id === 'bppra')!;
       // Balochistan redirects to bpptwo.vdc.services:5451
-      expect(isAllowedPortalDomain('https://bpptwo.vdc.services:5451/Tenders', bppraPortal, 'https://bpptwo.vdc.services:5451')).toBe(true);
+      expect(
+        isAllowedPortalDomain(
+          'https://bpptwo.vdc.services:5451/Tenders',
+          bppraPortal,
+          'https://bpptwo.vdc.services:5451'
+        )
+      ).toBe(true);
     });
 
     it('strictly rejects third-party external domains and social/ad networks', () => {
@@ -140,7 +148,9 @@ describe('healer-rules (The 7 Self-Healing Anti-Corruption Rules)', () => {
   describe('Rule 6: Strict base_url Normalization (sanitizeBaseOrigin)', () => {
     it('extracts clean origin and strips paths, query strings, and hashes', () => {
       expect(sanitizeBaseOrigin('https://ndma.gov.pk/tenders/active?page=1#top')).toBe('https://ndma.gov.pk');
-      expect(sanitizeBaseOrigin('http://eproc.punjab.gov.pk:8080/ActiveTenders.aspx')).toBe('http://eproc.punjab.gov.pk:8080');
+      expect(sanitizeBaseOrigin('http://eproc.punjab.gov.pk:8080/ActiveTenders.aspx')).toBe(
+        'http://eproc.punjab.gov.pk:8080'
+      );
       expect(sanitizeBaseOrigin('https://techdestination.com/procurement/')).toBe('https://techdestination.com');
     });
 

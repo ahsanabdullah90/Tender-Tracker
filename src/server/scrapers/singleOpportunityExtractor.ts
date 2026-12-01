@@ -3,11 +3,7 @@ import { validateExternalHttpUrl } from '../services/urlSafety.js';
 import { fetchHtmlSmart } from './crawlerDeps.js';
 import { summarizeTenderTextWithAI, hasTextAiEngine } from '../services/ocrService.js';
 import { tryConsumeDailyAiText } from '../services/ingestBudget.js';
-import {
-  findSubmissionDeadlines,
-  findReferenceNumber,
-  findEstimatedValue
-} from '../services/documentExtractor.js';
+import { findSubmissionDeadlines, findReferenceNumber, findEstimatedValue } from '../services/documentExtractor.js';
 import { normalizeExtractedDate, formatClosingDate } from '../domain/dateParser.js';
 import { isDirectDocumentUrl } from '../../shared/documentUtils.js';
 import type { BidBrief } from '../../shared/types.js';
@@ -29,8 +25,7 @@ export interface ExtractedUrlOpportunity {
 }
 
 export type ExtractUrlResult =
-  | { ok: true; extracted: ExtractedUrlOpportunity }
-  | { ok: false; status: number; error: string };
+  { ok: true; extracted: ExtractedUrlOpportunity } | { ok: false; status: number; error: string };
 
 const NOT_FOUND_INDICATORS =
   /\b(?:404\s*(?:error|not\s*found)|page\s+(?:not|cannot\s+be)\s+found|tender\s+(?:not\s+found|has\s+been\s+removed)|this\s+page\s+does\s+not\s+exist|no\s+longer\s+available)\b/i;
@@ -63,7 +58,7 @@ export async function extractSingleOpportunityFromUrl(
       html = res.html;
       if (res.finalUrl) finalUrl = res.finalUrl;
     } else {
-      const res = await fetchHtmlSmart(safeUrl, undefined, undefined, undefined, (redirectUrl) => {
+      const res = await fetchHtmlSmart(safeUrl, undefined, undefined, undefined, redirectUrl => {
         const check = validateExternalHttpUrl(redirectUrl);
         if (!check.valid) {
           throw new Error(check.reason || 'Redirect to disallowed URL');
@@ -144,16 +139,16 @@ export async function extractSingleOpportunityFromUrl(
     aiUsed = Boolean(aiData);
   }
 
-  const resolvedDeadline =
-    normalizeExtractedDate(aiData?.closingDateISO) ||
-    localDeadline ||
-    null;
+  const resolvedDeadline = normalizeExtractedDate(aiData?.closingDateISO) || localDeadline || null;
 
   return {
     ok: true,
     extracted: {
       title: (aiData?.title && aiData.title.length > 4 ? aiData.title : fallbackTitle).slice(0, 300),
-      organization: (aiData?.organization && aiData.organization !== hostname ? aiData.organization : hostname).slice(0, 200),
+      organization: (aiData?.organization && aiData.organization !== hostname ? aiData.organization : hostname).slice(
+        0,
+        200
+      ),
       referenceNo: aiData?.referenceNo || localRef || null,
       closingDate: resolvedDeadline,
       closingDateFormatted: resolvedDeadline ? formatClosingDate(resolvedDeadline) : 'Not Available',

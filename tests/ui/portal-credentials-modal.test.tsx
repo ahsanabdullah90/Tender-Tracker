@@ -28,12 +28,7 @@ describe('PortalCredentialsModal component', () => {
 
   it('does not render when isOpen is false or portal is null', () => {
     const { container } = render(
-      <PortalCredentialsModal
-        portal={samplePortal}
-        isOpen={false}
-        onClose={vi.fn()}
-        onSuccess={vi.fn()}
-      />
+      <PortalCredentialsModal portal={samplePortal} isOpen={false} onClose={vi.fn()} onSuccess={vi.fn()} />
     );
     expect(container.firstChild).toBeNull();
   });
@@ -48,14 +43,7 @@ describe('PortalCredentialsModal component', () => {
       })
     } as any);
 
-    render(
-      <PortalCredentialsModal
-        portal={samplePortal}
-        isOpen={true}
-        onClose={vi.fn()}
-        onSuccess={vi.fn()}
-      />
-    );
+    render(<PortalCredentialsModal portal={samplePortal} isOpen={true} onClose={vi.fn()} onSuccess={vi.fn()} />);
 
     await screen.findByDisplayValue('operator@tenderservice.pk');
 
@@ -82,12 +70,7 @@ describe('PortalCredentialsModal component', () => {
       } as any);
 
     render(
-      <PortalCredentialsModal
-        portal={samplePortal}
-        isOpen={true}
-        onClose={handleClose}
-        onSuccess={handleSuccess}
-      />
+      <PortalCredentialsModal portal={samplePortal} isOpen={true} onClose={handleClose} onSuccess={handleSuccess} />
     );
 
     const userInput = await screen.findByPlaceholderText('e.g. yourname@company.com');
@@ -104,10 +87,13 @@ describe('PortalCredentialsModal component', () => {
     });
 
     // Advance timer past the 1200ms auto-close delay
-    await waitFor(() => {
-      expect(handleSuccess).toHaveBeenCalledTimes(1);
-      expect(handleClose).toHaveBeenCalledTimes(1);
-    }, { timeout: 2000 });
+    await waitFor(
+      () => {
+        expect(handleSuccess).toHaveBeenCalledTimes(1);
+        expect(handleClose).toHaveBeenCalledTimes(1);
+      },
+      { timeout: 2000 }
+    );
   });
 
   it('toggles password visibility, updates loginUrl, and handles escape key', async () => {
@@ -119,14 +105,7 @@ describe('PortalCredentialsModal component', () => {
       json: async () => ({ username: 'user1', loginUrl: 'https://example.com/login', hasPassword: false })
     } as any);
 
-    render(
-      <PortalCredentialsModal
-        portal={samplePortal}
-        isOpen={true}
-        onClose={handleClose}
-        onSuccess={vi.fn()}
-      />
-    );
+    render(<PortalCredentialsModal portal={samplePortal} isOpen={true} onClose={handleClose} onSuccess={vi.fn()} />);
 
     const userInput = await screen.findByPlaceholderText('e.g. yourname@company.com');
     expect(userInput).toBeInTheDocument();
@@ -166,14 +145,7 @@ describe('PortalCredentialsModal component', () => {
       has_credentials: true
     };
 
-    render(
-      <PortalCredentialsModal
-        portal={otherPortal}
-        isOpen={true}
-        onClose={vi.fn()}
-        onSuccess={vi.fn()}
-      />
-    );
+    render(<PortalCredentialsModal portal={otherPortal} isOpen={true} onClose={vi.fn()} onSuccess={vi.fn()} />);
 
     await screen.findByDisplayValue('fed_user');
     expect(screen.getByDisplayValue('https://epms.ppra.gov.pk/login')).toBeInTheDocument();
@@ -193,14 +165,7 @@ describe('PortalCredentialsModal component', () => {
         json: async () => ({ success: false, message: 'Invalid credentials provided' })
       } as any);
 
-    render(
-      <PortalCredentialsModal
-        portal={samplePortal}
-        isOpen={true}
-        onClose={vi.fn()}
-        onSuccess={vi.fn()}
-      />
-    );
+    render(<PortalCredentialsModal portal={samplePortal} isOpen={true} onClose={vi.fn()} onSuccess={vi.fn()} />);
 
     const userInput = await screen.findByPlaceholderText('e.g. yourname@company.com');
     const passInput = screen.getByPlaceholderText(/Enter password or access key/i);
@@ -228,12 +193,7 @@ describe('PortalCredentialsModal component', () => {
     };
 
     render(
-      <PortalCredentialsModal
-        portal={portalWithoutLoginUrl}
-        isOpen={true}
-        onClose={vi.fn()}
-        onSuccess={vi.fn()}
-      />
+      <PortalCredentialsModal portal={portalWithoutLoginUrl} isOpen={true} onClose={vi.fn()} onSuccess={vi.fn()} />
     );
 
     const loginInput = await screen.findByDisplayValue('https://eproc.punjab.gov.pk/tenders');
@@ -253,14 +213,7 @@ describe('PortalCredentialsModal component', () => {
         json: async () => ({ success: false }) // no message
       } as any);
 
-    render(
-      <PortalCredentialsModal
-        portal={samplePortal}
-        isOpen={true}
-        onClose={vi.fn()}
-        onSuccess={vi.fn()}
-      />
-    );
+    render(<PortalCredentialsModal portal={samplePortal} isOpen={true} onClose={vi.fn()} onSuccess={vi.fn()} />);
 
     const userInput = await screen.findByPlaceholderText('e.g. yourname@company.com');
     const passInput = screen.getByPlaceholderText(/Enter password or access key/i);

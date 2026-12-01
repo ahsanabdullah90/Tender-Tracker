@@ -120,7 +120,10 @@ export const tenderServicesAdapter: PortalAdapter = {
 
     // Only download newspaper clipping images when authenticated session cookies exist
     const discoveredUrls: string[] = [];
-    const hasSession = Boolean((ctx.portal as { sessionCookies?: string; session_cookies?: string } | undefined)?.sessionCookies || (ctx.portal as { session_cookies?: string } | undefined)?.session_cookies);
+    const hasSession = Boolean(
+      (ctx.portal as { sessionCookies?: string; session_cookies?: string } | undefined)?.sessionCookies ||
+      (ctx.portal as { session_cookies?: string } | undefined)?.session_cookies
+    );
     if (hasSession) {
       $('img[src], a[href]').each((_, el) => {
         const src = $(el).attr('src') || $(el).attr('href');

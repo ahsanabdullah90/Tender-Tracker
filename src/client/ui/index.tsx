@@ -3,7 +3,8 @@ import { RotateCw, X } from 'lucide-react';
 
 /* Shared building blocks. Every screen uses these, so the look stays consistent. */
 
-export const FIELD_INPUT_CLASS = 'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm placeholder:text-ink-muted';
+export const FIELD_INPUT_CLASS =
+  'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm placeholder:text-ink-muted';
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
@@ -11,7 +12,7 @@ const buttonStyles: Record<ButtonVariant, string> = {
   primary: 'bg-accent text-accent-ink border-transparent hover:brightness-110',
   secondary: 'bg-surface text-ink border-line hover:bg-surface-2',
   ghost: 'bg-transparent text-ink-muted border-transparent hover:bg-surface-2 hover:text-ink',
-  danger: 'bg-surface text-danger border-danger hover:bg-danger-soft',
+  danger: 'bg-surface text-danger border-danger hover:bg-danger-soft'
 };
 
 export const Button = React.forwardRef<
@@ -36,12 +37,22 @@ const chipTones: Record<ChipTone, string> = {
   accent: 'bg-accent-soft text-accent',
   danger: 'bg-danger-soft text-danger',
   warn: 'bg-warn-soft text-warn',
-  ok: 'bg-ok-soft text-ok',
+  ok: 'bg-ok-soft text-ok'
 };
 
-export function Chip({ tone = 'neutral', children, className = '' }: { tone?: ChipTone; children: React.ReactNode; className?: string }) {
+export function Chip({
+  tone = 'neutral',
+  children,
+  className = ''
+}: {
+  tone?: ChipTone;
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${chipTones[tone]} ${className}`}>
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${chipTones[tone]} ${className}`}
+    >
       {children}
     </span>
   );
@@ -51,7 +62,7 @@ export function DocStatusChip({
   kind,
   shortLabel,
   title,
-  testId,
+  testId
 }: {
   kind: 'processing' | 'queued' | 'failed' | 'complete' | 'listing_only';
   shortLabel: string;
@@ -85,7 +96,7 @@ export function Tabs<T extends string>({
   items,
   value,
   onChange,
-  label,
+  label
 }: {
   items: { id: T; label: string; count?: number; controls?: string }[];
   value: T;
@@ -101,9 +112,7 @@ export function Tabs<T extends string>({
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
         const idx = items.findIndex(item => item.id === value);
         if (idx === -1) return;
-        const nextIdx = e.key === 'ArrowRight'
-          ? (idx + 1) % items.length
-          : (idx - 1 + items.length) % items.length;
+        const nextIdx = e.key === 'ArrowRight' ? (idx + 1) % items.length : (idx - 1 + items.length) % items.length;
         onChange(items[nextIdx].id);
       }}
     >
@@ -136,7 +145,8 @@ export function DeadlineChip({ closingDate }: { closingDate: string | null }) {
   if (!Number.isFinite(targetMs)) return <Chip>Date unclear</Chip>;
   const hours = (targetMs - Date.now()) / 3_600_000;
   if (hours < 0) return <Chip>Closed</Chip>;
-  const label = hours < 48 ? `Closes in ${Math.max(1, Math.floor(hours))}h` : `Closes in ${Math.floor(hours / 24)} days`;
+  const label =
+    hours < 48 ? `Closes in ${Math.max(1, Math.floor(hours))}h` : `Closes in ${Math.floor(hours / 24)} days`;
   return <Chip tone={hours < 24 ? 'danger' : 'neutral'}>{label}</Chip>;
 }
 
@@ -144,7 +154,7 @@ export function EmptyState({
   icon,
   title,
   body,
-  action,
+  action
 }: {
   icon?: React.ReactNode;
   title: string;
@@ -217,7 +227,11 @@ function useModalFocusTrap(open: boolean, containerRef: React.RefObject<HTMLElem
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       if (prevFocus && typeof prevFocus.focus === 'function') {
-        try { prevFocus.focus(); } catch { /* the previously focused element may have been removed */ }
+        try {
+          prevFocus.focus();
+        } catch {
+          /* the previously focused element may have been removed */
+        }
       }
     };
   }, [open, containerRef]);
@@ -230,7 +244,7 @@ export function Dialog({
   subtitle,
   icon,
   children,
-  footer,
+  footer
 }: {
   open: boolean;
   onClose: () => void;
@@ -248,16 +262,29 @@ export function Dialog({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-ink/40" onClick={onClose} aria-hidden="true" />
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative w-full max-w-md rounded-xl border border-line bg-surface shadow-xl">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="relative w-full max-w-md rounded-xl border border-line bg-surface shadow-xl"
+      >
         <div className="flex items-center justify-between border-b border-line px-5 py-4">
           <div className="flex items-center gap-3 min-w-0">
             {icon && <div className="shrink-0">{icon}</div>}
             <div className="min-w-0">
-              <h2 id={titleId} className="text-base font-bold">{title}</h2>
+              <h2 id={titleId} className="text-base font-bold">
+                {title}
+              </h2>
               {subtitle && <p className="truncate text-xs text-ink-muted">{subtitle}</p>}
             </div>
           </div>
-          <button type="button" aria-label="Close" onClick={onClose} className="cursor-pointer rounded-md p-1 text-ink-muted hover:bg-surface-2">
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={onClose}
+            className="cursor-pointer rounded-md p-1 text-ink-muted hover:bg-surface-2"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -273,7 +300,7 @@ export function SlideOver({
   open,
   onClose,
   title,
-  children,
+  children
 }: {
   open: boolean;
   onClose: () => void;
@@ -288,10 +315,23 @@ export function SlideOver({
   return (
     <div className="fixed inset-0 z-40 flex justify-end">
       <div className="absolute inset-0 bg-ink/30" onClick={onClose} aria-hidden="true" />
-      <aside ref={panelRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className="relative flex h-full w-full max-w-xl flex-col border-l border-line bg-surface shadow-xl">
+      <aside
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="relative flex h-full w-full max-w-xl flex-col border-l border-line bg-surface shadow-xl"
+      >
         <div className="flex items-center justify-between border-b border-line px-5 py-4">
-          <h2 id={titleId} className="truncate text-base font-bold">{title}</h2>
-          <button type="button" aria-label="Close" onClick={onClose} className="cursor-pointer rounded-md p-1 text-ink-muted hover:bg-surface-2">
+          <h2 id={titleId} className="truncate text-base font-bold">
+            {title}
+          </h2>
+          <button
+            type="button"
+            aria-label="Close"
+            onClick={onClose}
+            className="cursor-pointer rounded-md p-1 text-ink-muted hover:bg-surface-2"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -306,7 +346,7 @@ export function Popover({
   trigger,
   children,
   align = 'start',
-  panelClassName = 'min-w-56',
+  panelClassName = 'min-w-56'
 }: {
   trigger: (p: { open: boolean; toggle: () => void }) => React.ReactNode;
   children: (close: () => void) => React.ReactNode;
@@ -336,7 +376,9 @@ export function Popover({
     <div ref={ref} className="relative inline-block">
       {trigger({ open, toggle: () => setOpen(o => !o) })}
       {open && (
-        <div className={`absolute z-40 mt-2 rounded-xl border border-line bg-surface p-2 shadow-lg ${panelClassName} ${align === 'end' ? 'right-0' : 'left-0'}`}>
+        <div
+          className={`absolute z-40 mt-2 rounded-xl border border-line bg-surface p-2 shadow-lg ${panelClassName} ${align === 'end' ? 'right-0' : 'left-0'}`}
+        >
           {children(() => setOpen(false))}
         </div>
       )}

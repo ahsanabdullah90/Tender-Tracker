@@ -131,7 +131,15 @@ export function parseWorldBankDeadline(deadlineDate?: string | null, deadlineTim
   if (timeMatch) {
     const h = Number(timeMatch[1]);
     const min = Number(timeMatch[2]);
-    if (Number.isFinite(h) && Number.isFinite(min) && h >= 0 && h <= 23 && min >= 0 && min <= 59 && !(h === 0 && min === 0)) {
+    if (
+      Number.isFinite(h) &&
+      Number.isFinite(min) &&
+      h >= 0 &&
+      h <= 23 &&
+      min >= 0 &&
+      min <= 59 &&
+      !(h === 0 && min === 0)
+    ) {
       timeStr = `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
     }
   }
@@ -182,10 +190,7 @@ export function cleanWorldBankNoticeText(html?: string | null): string {
 /**
  * Extracts unique downloadable document URLs embedded inside World Bank notice text or contact URL.
  */
-export function extractWorldBankNoticeAttachments(
-  html?: string | null,
-  contactWebUrl?: string | null
-): string[] {
+export function extractWorldBankNoticeAttachments(html?: string | null, contactWebUrl?: string | null): string[] {
   const seen = new Set<string>();
   const addCandidate = (raw: string) => {
     const cleaned = raw.trim().replace(/[),.;]+$/, '');
@@ -195,9 +200,7 @@ export function extractWorldBankNoticeAttachments(
   };
 
   if (html) {
-    const cleanHtml = html
-      .replace(/&(?:nbsp|lt|gt|quot|#39|#x27);/gi, ' ')
-      .replace(/&amp;/gi, '&');
+    const cleanHtml = html.replace(/&(?:nbsp|lt|gt|quot|#39|#x27);/gi, ' ').replace(/&amp;/gi, '&');
     const urlMatches = cleanHtml.match(/https?:\/\/[^\s"'<>]+/gi) || [];
     for (const m of urlMatches) addCandidate(m);
   }
@@ -291,11 +294,7 @@ async function fetchWorldBankJson(url: string, timeoutMs: number): Promise<any> 
   }
 }
 
-async function fetchWorldBankJsonWithRetry(
-  url: string,
-  timeoutMs: number,
-  maxRetries: number = 2
-): Promise<any> {
+async function fetchWorldBankJsonWithRetry(url: string, timeoutMs: number, maxRetries: number = 2): Promise<any> {
   let attempt = 0;
   while (true) {
     try {
@@ -324,8 +323,8 @@ export async function fetchWorldBankNoticesPage(
   const records: WorldBankNoticeRecord[] = Array.isArray(procnotices)
     ? procnotices
     : procnotices && typeof procnotices === 'object'
-    ? Object.values(procnotices)
-    : [];
+      ? Object.values(procnotices)
+      : [];
   const total = Number(json?.total ?? records.length) || records.length;
   return { records, total };
 }
@@ -342,8 +341,8 @@ export async function fetchWorldBankNoticeDetail(
   const records: WorldBankNoticeRecord[] = Array.isArray(procnotices)
     ? procnotices
     : procnotices && typeof procnotices === 'object'
-    ? Object.values(procnotices)
-    : [];
+      ? Object.values(procnotices)
+      : [];
   return records[0] ?? null;
 }
 
@@ -372,7 +371,9 @@ export async function scrapeWorldBankPortal(
       pageData = await fetchWorldBankNoticesPage(page * WORLDBANK_PAGE_SIZE, WORLDBANK_PAGE_SIZE, timeoutMs);
     } catch (err: any) {
       if (pagesScanned > 0) {
-        console.warn(`[WorldBank] Stopping pagination on page ${page + 1} after collecting ${allItems.length} item(s): ${err?.message || err}`);
+        console.warn(
+          `[WorldBank] Stopping pagination on page ${page + 1} after collecting ${allItems.length} item(s): ${err?.message || err}`
+        );
         break;
       }
       throw err;
@@ -441,9 +442,8 @@ export const worldbankAdapter: PortalAdapter = {
     }
 
     const fullText = cleanWorldBankNoticeText(rec.notice_text);
-    const bidMethod = [cleanText(rec.procurement_method_name), cleanText(rec.procurement_group)]
-      .filter(Boolean)
-      .join(' • ') || null;
+    const bidMethod =
+      [cleanText(rec.procurement_method_name), cleanText(rec.procurement_group)].filter(Boolean).join(' • ') || null;
     const deliverablesSummary: string[] = [];
     for (const candidate of [cleanText(rec.bid_description), cleanText(rec.project_name)]) {
       if (candidate && !deliverablesSummary.includes(candidate)) {

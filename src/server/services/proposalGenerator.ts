@@ -93,9 +93,7 @@ function resolveTeamContext(tenderId: string): {
   const jvPartners = allMembers.filter(m => m.role === 'jv_partner').map(m => m.company);
   const companyIds = allMembers.map(m => m.company.id);
   const verifiedCards =
-    companyIds.length > 0
-      ? listKnowledgeCards({ companyIds, verifiedOnly: true }).filter(c => !isCardExpired(c))
-      : [];
+    companyIds.length > 0 ? listKnowledgeCards({ companyIds, verifiedOnly: true }).filter(c => !isCardExpired(c)) : [];
   return { lead, jvPartners, allMembers, verifiedCards };
 }
 
@@ -214,18 +212,21 @@ function markdownToDocxBlocks(markdown: string): Array<Paragraph | Table> {
           blocks.push(
             new Table({
               width: { size: 100, type: WidthType.PERCENTAGE },
-              rows: parsedRows.map((cells, rowIdx) =>
-                new TableRow({
-                  children: Array.from({ length: colCount }, (_, colIdx) =>
-                    new TableCell({
-                      children: [
-                        new Paragraph({
-                          children: parseInlineTextRuns(cells[colIdx] || '', '111827', rowIdx === 0)
+              rows: parsedRows.map(
+                (cells, rowIdx) =>
+                  new TableRow({
+                    children: Array.from(
+                      { length: colCount },
+                      (_, colIdx) =>
+                        new TableCell({
+                          children: [
+                            new Paragraph({
+                              children: parseInlineTextRuns(cells[colIdx] || '', '111827', rowIdx === 0)
+                            })
+                          ]
                         })
-                      ]
-                    })
-                  )
-                })
+                    )
+                  })
               )
             })
           );
@@ -299,7 +300,11 @@ function writeBufferAtomically(destPath: string, buffer: Buffer): string {
     fs.writeFileSync(tempPath, buffer);
     fs.renameSync(tempPath, destPath);
   } catch (err) {
-    try { if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath); } catch { /* temp file cleanup is best-effort */ }
+    try {
+      if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath);
+    } catch {
+      /* temp file cleanup is best-effort */
+    }
     throw err;
   }
   return crypto.createHash('sha256').update(buffer).digest('hex');
@@ -402,13 +407,35 @@ async function writeFinancialFrameworkXlsx(params: {
   ];
   summary.addRow(['FINANCIAL PROPOSAL FRAMEWORK — SUMMARY (A4)']);
   summary.addRow([`Opportunity: ${params.tender.title}`]);
-  summary.addRow([`Lead Bidder: ${params.lead?.legal_name || '[ACTION REQUIRED: Assign Lead Bidder]'} | Ref: ${params.tender.reference_no || 'N/A'}`]);
+  summary.addRow([
+    `Lead Bidder: ${params.lead?.legal_name || '[ACTION REQUIRED: Assign Lead Bidder]'} | Ref: ${params.tender.reference_no || 'N/A'}`
+  ]);
   summary.addRow([]);
-  const sumHeader = summary.addRow(['Code', 'Cost Head', 'Guidance / Notes (Enter figures on detail sheets)', 'Total (PKR)']);
+  const sumHeader = summary.addRow([
+    'Code',
+    'Cost Head',
+    'Guidance / Notes (Enter figures on detail sheets)',
+    'Total (PKR)'
+  ]);
   sumHeader.font = { bold: true };
-  summary.addRow(['A', 'Personnel & Remuneration', 'Enter person-months and unit rates on Personnel sheet', { formula: "='Personnel & Remuneration'!F11" }]);
-  summary.addRow(['B', 'Reimbursables & Direct Expenses', 'Enter quantities and unit costs on Reimbursables sheet', { formula: "='Reimbursables & Taxes'!F12" }]);
-  const totalRow = summary.addRow(['', 'GRAND TOTAL (EXCLUDING / INCLUDING APPLICABLE TAXES AS PER RFP)', 'Verify tax treatment (GST/PST/SRB/KPRA) before submission', { formula: 'SUM(D6:D7)' }]);
+  summary.addRow([
+    'A',
+    'Personnel & Remuneration',
+    'Enter person-months and unit rates on Personnel sheet',
+    { formula: "='Personnel & Remuneration'!F11" }
+  ]);
+  summary.addRow([
+    'B',
+    'Reimbursables & Direct Expenses',
+    'Enter quantities and unit costs on Reimbursables sheet',
+    { formula: "='Reimbursables & Taxes'!F12" }
+  ]);
+  const totalRow = summary.addRow([
+    '',
+    'GRAND TOTAL (EXCLUDING / INCLUDING APPLICABLE TAXES AS PER RFP)',
+    'Verify tax treatment (GST/PST/SRB/KPRA) before submission',
+    { formula: 'SUM(D6:D7)' }
+  ]);
   totalRow.font = { bold: true };
 
   // 2. Personnel & Remuneration Sheet (Rates strictly NULL)
@@ -423,9 +450,18 @@ async function writeFinancialFrameworkXlsx(params: {
     { key: 'total', width: 22 }
   ];
   personnel.addRow(['A. PERSONNEL & REMUNERATION SCHEDULE']);
-  personnel.addRow(['Guidance: Enter Person-Months (Col D) and Monthly Rate in PKR (Col E). Rate cells are intentionally blank.']);
+  personnel.addRow([
+    'Guidance: Enter Person-Months (Col D) and Monthly Rate in PKR (Col E). Rate cells are intentionally blank.'
+  ]);
   personnel.addRow([]);
-  const pHeader = personnel.addRow(['Sr #', 'Key Expert / Position', 'Bid Team Member', 'Person-Months', 'Unit Rate (PKR)', 'Amount (PKR)']);
+  const pHeader = personnel.addRow([
+    'Sr #',
+    'Key Expert / Position',
+    'Bid Team Member',
+    'Person-Months',
+    'Unit Rate (PKR)',
+    'Amount (PKR)'
+  ]);
   pHeader.font = { bold: true };
 
   const leadShort = params.lead?.short_name || 'Lead Bidder';
@@ -466,7 +502,14 @@ async function writeFinancialFrameworkXlsx(params: {
   reimb.addRow(['B. REIMBURSABLES, LOGISTICS & TAX HEADS']);
   reimb.addRow(['Guidance: Enter Quantity (Col D) and Unit Cost in PKR (Col E). Leave unused rows blank.']);
   reimb.addRow([]);
-  const rHeader = reimb.addRow(['Sr #', 'Cost Head / Reimbursable Item', 'Unit', 'Quantity', 'Unit Rate (PKR)', 'Amount (PKR)']);
+  const rHeader = reimb.addRow([
+    'Sr #',
+    'Cost Head / Reimbursable Item',
+    'Unit',
+    'Quantity',
+    'Unit Rate (PKR)',
+    'Amount (PKR)'
+  ]);
   rHeader.font = { bold: true };
   const heads = [
     ['1', 'Inter-City Travel & Per Diem', 'Trips'],
@@ -528,10 +571,14 @@ async function draftMarkdownWithAiOrFallback(params: {
     if (packType === 'pack1_gonogo') {
       sections.push('\n## Opportunity Bid Brief');
       if (tender.bid_brief) {
-        sections.push(`- Bid Security: ${tender.bid_brief.bidSecurityAmount || '[ACTION REQUIRED: Verify Bid Security]'}`);
+        sections.push(
+          `- Bid Security: ${tender.bid_brief.bidSecurityAmount || '[ACTION REQUIRED: Verify Bid Security]'}`
+        );
         sections.push(`- Tender Fee: ${tender.bid_brief.tenderFee || 'Not specified'}`);
         sections.push(`- Bid Method: ${tender.bid_brief.bidMethod || 'Standard'}`);
-        sections.push(`- Required Registrations: ${(tender.bid_brief.requiredRegistrations || []).join(', ') || 'None extracted'}`);
+        sections.push(
+          `- Required Registrations: ${(tender.bid_brief.requiredRegistrations || []).join(', ') || 'None extracted'}`
+        );
       } else {
         sections.push('[ACTION REQUIRED: Run Extract with AI to populate structured BidBrief]');
       }
@@ -548,7 +595,9 @@ async function draftMarkdownWithAiOrFallback(params: {
           if (matchedCard) {
             sections.push(`- ${req}: Verified Card — ${matchedCard.title} (${matchedCard.card_type})`);
           } else if (/\bntn\b/i.test(req) && allMembers.length > 0 && allMembers.every(m => Boolean(m.ntn?.trim()))) {
-            sections.push(`- ${req}: Verified Company Profiles — NTN on file for all ${allMembers.length} bid team member(s)`);
+            sections.push(
+              `- ${req}: Verified Company Profiles — NTN on file for all ${allMembers.length} bid team member(s)`
+            );
           } else if (/\bsecp\b/i.test(req) && allMembers.some(m => Boolean(m.secp_no?.trim()))) {
             sections.push(`- ${req}: Verified Company Profile — SECP registration on file`);
           } else {
@@ -569,21 +618,29 @@ async function draftMarkdownWithAiOrFallback(params: {
           sections.push(`${idx + 1}. Regarding ${g.area} (${g.requirement}): Please clarify whether ${g.description}`);
         });
       } else {
-        sections.push('1. [ACTION REQUIRED: Review RFP evaluation criteria and insert specific technical/commercial queries prior to pre-bid deadline]');
+        sections.push(
+          '1. [ACTION REQUIRED: Review RFP evaluation criteria and insert specific technical/commercial queries prior to pre-bid deadline]'
+        );
       }
     } else if (packType === 'pack3_technical') {
       sections.push('\n## 1. Executive Summary & Firm Background');
       const boiler = verifiedCards.find(c => c.card_type === 'boilerplate_block');
-      sections.push(boiler?.fields?.summary || `${leadLabel} submits this technical proposal in response to ${tender.title}.`);
+      sections.push(
+        boiler?.fields?.summary || `${leadLabel} submits this technical proposal in response to ${tender.title}.`
+      );
 
       sections.push('\n## 2. Technical Approach & Methodology');
       const meth = verifiedCards.find(c => c.card_type === 'methodology_block');
-      sections.push(meth?.fields?.summary || ragExcerpts || '[ACTION REQUIRED: Elaborate project-specific technical methodology]');
+      sections.push(
+        meth?.fields?.summary || ragExcerpts || '[ACTION REQUIRED: Elaborate project-specific technical methodology]'
+      );
 
       sections.push('\n## 3. Relevant Past Experience');
       const creds = verifiedCards.filter(c => c.card_type === 'project_credential');
       if (creds.length === 0) {
-        sections.push('[ACTION REQUIRED: Verify project_credential cards in Firm Vault to populate experience section]');
+        sections.push(
+          '[ACTION REQUIRED: Verify project_credential cards in Firm Vault to populate experience section]'
+        );
       } else {
         for (const c of creds) {
           sections.push(`- ${c.title}: ${c.fields?.summary || 'Verified project credential'}`);
@@ -602,7 +659,9 @@ async function draftMarkdownWithAiOrFallback(params: {
     } else if (packType === 'pack4_declarations') {
       sections.push('\n## Bid Submission Letter & Prescribed Undertakings');
       sections.push(`To: ${tender.organization}`);
-      sections.push(`Subject: Submission of Bid for ${tender.title} (Ref: ${tender.reference_no || '[ACTION REQUIRED: Verify Ref]'})`);
+      sections.push(
+        `Subject: Submission of Bid for ${tender.title} (Ref: ${tender.reference_no || '[ACTION REQUIRED: Verify Ref]'})`
+      );
       sections.push(
         `\nWe, ${leadLabel}, hereby submit our proposal in accordance with the bidding documents. All statements and credentials herein are true and verified.`
       );
@@ -613,7 +672,9 @@ async function draftMarkdownWithAiOrFallback(params: {
           }`
         );
       } else {
-        sections.push('\n[ACTION REQUIRED: Authorized Signatory Name, Designation, Signature & Company Stamp before submission]');
+        sections.push(
+          '\n[ACTION REQUIRED: Authorized Signatory Name, Designation, Signature & Company Stamp before submission]'
+        );
       }
     } else if (packType === 'custom_document' && outline) {
       for (const sec of outline) {
@@ -631,7 +692,11 @@ async function draftMarkdownWithAiOrFallback(params: {
   if ((hasDeepSeek || hasGemini) && hasTextAiEngine() && tryConsumeDailyAiText()) {
     const sanitizeCompanyForAi = (company: CompanyProfile | null | undefined) => {
       if (!company) return null;
-      const { logo_path: _logo, letterhead_path: _letterhead, ...rest } = company as CompanyProfile & {
+      const {
+        logo_path: _logo,
+        letterhead_path: _letterhead,
+        ...rest
+      } = company as CompanyProfile & {
         logo_path?: string | null;
         letterhead_path?: string | null;
       };
@@ -768,9 +833,7 @@ export function ensureWorkingCopy(draftId: string): { draft: ProposalDraft; crea
 
   const dir = ensureTenderProposalDir(draft.tender_id);
   const workingFilename =
-    draft.pack_type === 'custom_document'
-      ? `custom-${draft.id}-WORKING.docx`
-      : `${draft.pack_type}-WORKING.docx`;
+    draft.pack_type === 'custom_document' ? `custom-${draft.id}-WORKING.docx` : `${draft.pack_type}-WORKING.docx`;
   const workingPath = path.join(dir, workingFilename);
   let created = false;
   try {
@@ -797,7 +860,10 @@ export function createCustomOutlineDraft(params: {
   const version = getNextDraftVersion(params.tenderId, 'custom_document');
   const outline: ProposalOutlineSection[] = [
     { heading: '1. Purpose & Context', notes: `Response to ${tender.title} (${params.topic})` },
-    { heading: '2. Technical / Operational Details', notes: `Address ${params.topic} using verified Firm Vault records` },
+    {
+      heading: '2. Technical / Operational Details',
+      notes: `Address ${params.topic} using verified Firm Vault records`
+    },
     { heading: '3. Compliance & Sign-Off', notes: 'Authorized signatory confirmation' }
   ];
 
@@ -961,7 +1027,9 @@ export async function redraftProposalSection(params: {
     lines.push(`**Redraft Focus:** ${instructions}`);
     lines.push('');
     if (lead) {
-      lines.push(`**Lead Bidder:** ${lead.legal_name}${jvPartners.length > 0 ? ` (with JV Partners: ${jvPartners.map(j => j.short_name).join(', ')})` : ''}`);
+      lines.push(
+        `**Lead Bidder:** ${lead.legal_name}${jvPartners.length > 0 ? ` (with JV Partners: ${jvPartners.map(j => j.short_name).join(', ')})` : ''}`
+      );
       lines.push('');
     }
     const relevantCards = verifiedCards.slice(0, 5);
@@ -973,7 +1041,9 @@ export async function redraftProposalSection(params: {
       }
       lines.push('');
     } else {
-      lines.push('[ACTION REQUIRED: Add and verify relevant Firm Vault Knowledge Cards to ground this section with verified credentials.]');
+      lines.push(
+        '[ACTION REQUIRED: Add and verify relevant Firm Vault Knowledge Cards to ground this section with verified credentials.]'
+      );
       lines.push('');
     }
     if (ragHits.length > 0) {
@@ -1000,7 +1070,12 @@ export async function redraftProposalSection(params: {
     `Operator Instructions: ${instructions}`,
     params.currentText?.trim() ? `Existing Section Text:\n${params.currentText.trim().slice(0, 2000)}` : '',
     `Lead Bidder: ${lead ? lead.legal_name : 'Not assigned'}`,
-    `Verified Cards:\n${verifiedCards.slice(0, 8).map(c => `- [${c.card_type}] ${c.title}: ${JSON.stringify(c.fields)}`).join('\n') || 'None'}`,
+    `Verified Cards:\n${
+      verifiedCards
+        .slice(0, 8)
+        .map(c => `- [${c.card_type}] ${c.title}: ${JSON.stringify(c.fields)}`)
+        .join('\n') || 'None'
+    }`,
     ragExcerpts ? `RAG Excerpts:\n${ragExcerpts}` : ''
   ]
     .filter(Boolean)
@@ -1040,11 +1115,12 @@ export async function redraftProposalSection(params: {
     markdown = deterministicSnippet();
   }
 
-  const slug = heading
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 32) || 'section';
+  const slug =
+    heading
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 32) || 'section';
   const snippetFilename = `snippet-${slug}-${Date.now()}.docx`;
   const dir = ensureTenderProposalDir(params.tenderId);
   const snippetPath = path.join(dir, snippetFilename);

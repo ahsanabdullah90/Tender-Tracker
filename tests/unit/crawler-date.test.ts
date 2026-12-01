@@ -219,11 +219,19 @@ describe('resolveCanonicalDeadline (Phase 2.3)', () => {
   });
 
   it('auto-expires only on a trustworthy document date, or a past listing date with no documents', () => {
-    const docOnlyMedium = resolveCanonicalDeadline(null, [{ date: iso('2026-10-01T11:00:00+05:00'), source: 'primary_doc', confidence: 'medium', canAutoExpire: false }], NOW);
+    const docOnlyMedium = resolveCanonicalDeadline(
+      null,
+      [{ date: iso('2026-10-01T11:00:00+05:00'), source: 'primary_doc', confidence: 'medium', canAutoExpire: false }],
+      NOW
+    );
     expect(docOnlyMedium.isExpired).toBe(true);
     expect(docOnlyMedium.canAutoExpire).toBe(false);
 
-    const docHigh = resolveCanonicalDeadline(null, [{ date: iso('2026-10-01T11:00:00+05:00'), source: 'primary_doc', confidence: 'high', canAutoExpire: true }], NOW);
+    const docHigh = resolveCanonicalDeadline(
+      null,
+      [{ date: iso('2026-10-01T11:00:00+05:00'), source: 'primary_doc', confidence: 'high', canAutoExpire: true }],
+      NOW
+    );
     expect(docHigh.canAutoExpire).toBe(true);
 
     const rowOnly = resolveCanonicalDeadline({ date: iso('2026-10-01T14:00:00+05:00'), source: 'html_row' }, [], NOW);
@@ -248,7 +256,9 @@ describe('resolveCanonicalDeadline (Phase 2.3)', () => {
 
 describe('inferPublishDateFromUrl (Phase 2.4)', () => {
   it('returns the last day of a CMS upload month and ignores coarse or dateless URLs', () => {
-    expect(inferPublishDateFromUrl('https://techdestination.com/wp-content/uploads/2025/10/RFP.pdf')).toBe('2025-10-31');
+    expect(inferPublishDateFromUrl('https://techdestination.com/wp-content/uploads/2025/10/RFP.pdf')).toBe(
+      '2025-10-31'
+    );
     expect(inferPublishDateFromUrl('https://x.gov.pk/wp-content/uploads/2024/02/a.pdf')).toBe('2024-02-29');
     expect(inferPublishDateFromUrl('https://x.gov.pk/tenders/2025/a.pdf')).toBeNull();
     expect(inferPublishDateFromUrl('https://fde.gov.pk/download/rfp?wpdmdl=1234')).toBeNull();
@@ -262,7 +272,14 @@ describe('resolveCanonicalDeadline: corrigendum supersedes the original', () => 
     const corrDate = new Date('2026-11-20T11:00:00+05:00').toISOString();
     const r = resolveCanonicalDeadline(
       { date: corrDate, source: 'corrigendum_doc', confidence: 'high' },
-      [{ date: new Date('2026-12-05T11:00:00+05:00').toISOString(), source: 'primary_doc', confidence: 'high', canAutoExpire: true }],
+      [
+        {
+          date: new Date('2026-12-05T11:00:00+05:00').toISOString(),
+          source: 'primary_doc',
+          confidence: 'high',
+          canAutoExpire: true
+        }
+      ],
       NOW
     );
     expect(r.closingDate).toBe(corrDate);
@@ -371,7 +388,9 @@ describe('A6 & A7 extractDatesFromText logic', () => {
     const preBidOnly = extractDatesFromText('Pre-bid meeting: 20-12-2026', { nowMs: simulatedNowMs });
     expect(preBidOnly.closingDate).toBeNull();
 
-    const queryOnly = extractDatesFromText('Last date for submission of queries: 20-12-2026', { nowMs: simulatedNowMs });
+    const queryOnly = extractDatesFromText('Last date for submission of queries: 20-12-2026', {
+      nowMs: simulatedNowMs
+    });
     expect(queryOnly.closingDate).toBeNull();
   });
 });

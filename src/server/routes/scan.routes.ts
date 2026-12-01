@@ -40,7 +40,9 @@ export function createScanRouter(ctx: RuntimeContext = getDefaultRuntimeContext(
     };
     try {
       counts = getDocumentQueueCounts();
-    } catch (err) { reportIgnoredError('ScanRoutes', err); }
+    } catch (err) {
+      reportIgnoredError('ScanRoutes', err);
+    }
     return {
       ...status,
       docQueue: ctx.scanState.mergeLiveDocQueueStatus({

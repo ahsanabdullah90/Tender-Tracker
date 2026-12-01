@@ -33,14 +33,22 @@ const ROOT = path.resolve(process.cwd(), 'tests', 'fixtures', 'portals');
  */
 function shrinkKeepingListings(html: string, keepUrls: string[]): string {
   const $ = cheerio.load(html);
-  const keep = keepUrls.map(u => {
-    try { return new URL(u).pathname + new URL(u).search; } catch { return u; }
-  }).filter(Boolean);
+  const keep = keepUrls
+    .map(u => {
+      try {
+        return new URL(u).pathname + new URL(u).search;
+      } catch {
+        return u;
+      }
+    })
+    .filter(Boolean);
   const containsKeep = (el: any) => {
     const h = $.html(el);
     return keep.some(k => h.includes(k) || h.includes(k.replace(/&/g, '&amp;')));
   };
-  $('header, footer, nav, aside, form').each((_, el) => { if (!containsKeep(el)) $(el).remove(); });
+  $('header, footer, nav, aside, form').each((_, el) => {
+    if (!containsKeep(el)) $(el).remove();
+  });
   $('.inner-advertisement-listing-box, .dropdown-content a, tr, li, section, .elementor-section').each((_, el) => {
     if (!containsKeep(el)) $(el).remove();
   });
@@ -64,7 +72,9 @@ function shrinkKeepingListings(html: string, keepUrls: string[]): string {
       const cls = $(el).attr('class') || '';
       const keepClasses = cls
         .split(/\s+/)
-        .filter(c => /inner-advertisement-listing-box|listingadver-title1|dropdown-content|tender|package|card|wpdm/i.test(c));
+        .filter(c =>
+          /inner-advertisement-listing-box|listingadver-title1|dropdown-content|tender|package|card|wpdm/i.test(c)
+        );
       if (keepClasses.length > 0) $(el).attr('class', keepClasses.join(' '));
       else $(el).removeAttr('class');
     });
@@ -89,7 +99,10 @@ export function sanitizeHtml(html: string, baseUrl: string, keepUrls: string[] =
   });
   // Keep listings representative but small.
   $('table').each((_, t) => {
-    $(t).find('tr').slice(MAX_ROWS + 1).remove();
+    $(t)
+      .find('tr')
+      .slice(MAX_ROWS + 1)
+      .remove();
   });
   $('ul, ol').each((_, l) => {
     $(l).children('li').slice(MAX_ROWS).remove();
@@ -101,7 +114,10 @@ export function sanitizeHtml(html: string, baseUrl: string, keepUrls: string[] =
     .replace(/\b\d{5}-\d{7}-\d\b/g, '00000-0000000-0')
     .replace(/(?:\+92[\s-]?|\b0)\d{2,4}[\s-]?\d{6,8}\b/g, '000-0000000')
     .replace(/\(\s*0\d{2,4}\s*\)\s*\d{6,8}/g, '(000) 0000000')
-    .replace(/\b(Mr|Mrs|Ms|Miss|Engr|Dr|Syed|Sardar|Malik|Ch|President|Prime\s+Minister|Federal\s+Minister(?:\s+for\s+[A-Za-z]+)?|Minister(?:\s+for\s+[A-Za-z]+|\s+of\s+State)?|Chairman|Director(?:\s+General)?|Secretary|Ambassador|Datuk\s+Seri)\.?\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,4}/g, '$1 [name]')
+    .replace(
+      /\b(Mr|Mrs|Ms|Miss|Engr|Dr|Syed|Sardar|Malik|Ch|President|Prime\s+Minister|Federal\s+Minister(?:\s+for\s+[A-Za-z]+)?|Minister(?:\s+for\s+[A-Za-z]+|\s+of\s+State)?|Chairman|Director(?:\s+General)?|Secretary|Ambassador|Datuk\s+Seri)\.?\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,4}/g,
+      '$1 [name]'
+    )
     .replace(/([?&](?:sid|session|sessionid|token|auth|key|jsessionid|phpsessid|ticket)=)[^&"'\s]+/gi, '$1REDACTED')
     .replace(/(__VIEWSTATE|__EVENTVALIDATION|__VIEWSTATEGENERATOR)[^>]*>/g, '');
 
@@ -130,15 +146,16 @@ async function capture(portalId: string) {
     rawItems: rawResult.items.length,
     hitlRequired: result.hitlRequired,
     withClosingDate: result.items.filter(i => i.closingDate).length,
-    withAttachments: result.items.filter(i => (i.attachmentUrls || []).length > 0 || /\.(pdf|docx?|jpe?g|png)(\?|$)|wpdmdl=/i.test(i.directUrl)).length
+    withAttachments: result.items.filter(
+      i => (i.attachmentUrls || []).length > 0 || /\.(pdf|docx?|jpe?g|png)(\?|$)|wpdmdl=/i.test(i.directUrl)
+    ).length
   };
   fs.writeFileSync(path.join(dir, 'expected.json'), JSON.stringify(expected, null, 2) + '\n', 'utf8');
   return { bytes: Buffer.byteLength(clean), ...expected };
 }
 
 const isDirectRun = Boolean(
-  process.argv[1] &&
-  path.resolve(process.argv[1]).toLowerCase().endsWith('capture-portal-fixture.ts')
+  process.argv[1] && path.resolve(process.argv[1]).toLowerCase().endsWith('capture-portal-fixture.ts')
 );
 
 if (isDirectRun) {

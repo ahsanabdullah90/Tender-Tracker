@@ -155,13 +155,15 @@ export function getIngestBudgetSettings(): IngestBudgetSettings {
   };
 }
 
-export function updateIngestBudgetSettings(input: Partial<{
-  upfrontTimeBudgetSec: number;
-  maxFileMb: number;
-  visionCallsPerScan: number;
-  visionCallsPerDay: number;
-  aiTextCallsPerDay: number;
-}>): IngestBudgetSettings {
+export function updateIngestBudgetSettings(
+  input: Partial<{
+    upfrontTimeBudgetSec: number;
+    maxFileMb: number;
+    visionCallsPerScan: number;
+    visionCallsPerDay: number;
+    aiTextCallsPerDay: number;
+  }>
+): IngestBudgetSettings {
   if (input.aiTextCallsPerDay !== undefined) {
     const val = Math.max(0, Math.min(5000, Math.round(Number(input.aiTextCallsPerDay))));
     if (Number.isFinite(val)) setAppSetting('ingest_ai_text_calls_per_day', String(val));

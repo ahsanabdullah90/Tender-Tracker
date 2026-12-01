@@ -24,7 +24,7 @@ export function DetailSummarySection({
   analyzing,
   onAnalyzeWithAi,
   onTenderSaved,
-  onStatusMessage,
+  onStatusMessage
 }: DetailSummarySectionProps) {
   const [editingDetails, setEditingDetails] = useState(false);
   const [savingDetails, setSavingDetails] = useState(false);
@@ -46,7 +46,7 @@ export function DetailSummarySection({
         reference_no: editForm.reference_no,
         estimated_value: editForm.estimated_value || null,
         direct_url: editForm.direct_url,
-        description: editForm.description,
+        description: editForm.description
       };
       if (editForm.closing_date !== initialClosingDate) {
         patchPayload.closing_date = editForm.closing_date || null;
@@ -154,7 +154,9 @@ export function DetailSummarySection({
             />
           </label>
           <div className="flex justify-end gap-2">
-            <Button size="sm" onClick={() => setEditingDetails(false)}>Cancel</Button>
+            <Button size="sm" onClick={() => setEditingDetails(false)}>
+              Cancel
+            </Button>
             <Button size="sm" variant="primary" disabled={savingDetails} onClick={() => void handleSaveDetails()}>
               {savingDetails ? 'Saving…' : 'Save changes'}
             </Button>
@@ -164,11 +166,16 @@ export function DetailSummarySection({
         <HighlightedDescription text={tender.description} keywords={keywords} />
       ) : docState.kind === 'processing' || docState.kind === 'queued' ? (
         <div className="rounded-lg border border-dashed border-line bg-surface-2 px-4 py-3 text-sm text-ink-muted">
-          Documents for this tender are currently {docState.kind === 'processing' ? 'being processed' : 'queued for background extraction'}. Summary and scope details will appear automatically once extracted, or click <span className="font-semibold text-ink">Fetch Documents</span> to run now.
+          Documents for this tender are currently{' '}
+          {docState.kind === 'processing' ? 'being processed' : 'queued for background extraction'}. Summary and scope
+          details will appear automatically once extracted, or click{' '}
+          <span className="font-semibold text-ink">Fetch Documents</span> to run now.
         </div>
       ) : (
         <div className="rounded-lg border border-dashed border-line bg-surface-2 px-4 py-3 text-sm text-ink-muted">
-          No detailed scope was provided on the portal listing page. Click <span className="font-semibold text-ink">Extract with AI</span> to analyze the portal page, or upload a tender notice image/PDF below.
+          No detailed scope was provided on the portal listing page. Click{' '}
+          <span className="font-semibold text-ink">Extract with AI</span> to analyze the portal page, or upload a tender
+          notice image/PDF below.
         </div>
       )}
 
@@ -204,7 +211,9 @@ export function DetailSummarySection({
                 <div className="mb-1 text-xs font-semibold text-ink-muted">Required registrations</div>
                 <div className="flex flex-wrap gap-1.5">
                   {tender.bid_brief.requiredRegistrations.map(reg => (
-                    <Chip key={reg} tone="accent">{reg}</Chip>
+                    <Chip key={reg} tone="accent">
+                      {reg}
+                    </Chip>
                   ))}
                 </div>
               </div>

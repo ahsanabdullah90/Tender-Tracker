@@ -31,7 +31,10 @@ export function chunkText(
   chunkSize: number = DEFAULT_CHUNK_SIZE,
   overlap: number = DEFAULT_CHUNK_OVERLAP
 ): string[] {
-  const clean = (rawText || '').replace(/\r\n/g, '\n').replace(/[ \t]+/g, ' ').trim();
+  const clean = (rawText || '')
+    .replace(/\r\n/g, '\n')
+    .replace(/[ \t]+/g, ' ')
+    .trim();
   if (!clean) return [];
   if (clean.length <= chunkSize) return [clean];
 
@@ -83,7 +86,11 @@ export async function ingestKnowledgeDocument(params: {
     fs.writeFileSync(tempPath, params.buffer);
     fs.renameSync(tempPath, destPath);
   } catch (err) {
-    try { if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath); } catch { /* temp file cleanup is best-effort */ }
+    try {
+      if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath);
+    } catch {
+      /* temp file cleanup is best-effort */
+    }
     throw err;
   }
 

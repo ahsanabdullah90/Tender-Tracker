@@ -27,7 +27,11 @@ describe('UI Primitives (src/ui/index.tsx)', () => {
     });
 
     it('applies variant and size styles properly', () => {
-      const { rerender } = render(<Button variant="danger" size="sm">Danger</Button>);
+      const { rerender } = render(
+        <Button variant="danger" size="sm">
+          Danger
+        </Button>
+      );
       expect(screen.getByRole('button')).toHaveClass('text-danger');
 
       rerender(<Button variant="primary">Primary</Button>);
@@ -37,7 +41,11 @@ describe('UI Primitives (src/ui/index.tsx)', () => {
     it('respects disabled state', async () => {
       const user = userEvent.setup();
       const handleClick = vi.fn();
-      render(<Button disabled onClick={handleClick}>Disabled</Button>);
+      render(
+        <Button disabled onClick={handleClick}>
+          Disabled
+        </Button>
+      );
 
       const btn = screen.getByRole('button');
       expect(btn).toBeDisabled();
@@ -58,7 +66,11 @@ describe('UI Primitives (src/ui/index.tsx)', () => {
 
   describe('Panel', () => {
     it('renders container children', () => {
-      render(<Panel><p>Inside Panel</p></Panel>);
+      render(
+        <Panel>
+          <p>Inside Panel</p>
+        </Panel>
+      );
       expect(screen.getByText('Inside Panel')).toBeInTheDocument();
     });
   });
@@ -200,14 +212,8 @@ describe('UI Primitives (src/ui/index.tsx)', () => {
       const user = userEvent.setup();
 
       render(
-        <Popover
-          trigger={({ toggle }) => (
-            <button onClick={toggle}>Menu</button>
-          )}
-        >
-          {close => (
-            <button onClick={close}>Action 1</button>
-          )}
+        <Popover trigger={({ toggle }) => <button onClick={toggle}>Menu</button>}>
+          {close => <button onClick={close}>Action 1</button>}
         </Popover>
       );
 
@@ -227,12 +233,7 @@ describe('UI Primitives (src/ui/index.tsx)', () => {
       render(
         <div>
           <button>Outside</button>
-          <Popover
-            align="end"
-            trigger={({ toggle }) => (
-              <button onClick={toggle}>AlignedMenu</button>
-            )}
-          >
+          <Popover align="end" trigger={({ toggle }) => <button onClick={toggle}>AlignedMenu</button>}>
             {() => <span>Dropdown Content</span>}
           </Popover>
         </div>

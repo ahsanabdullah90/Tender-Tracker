@@ -1,12 +1,8 @@
 import net from 'net';
 
-export type UrlValidationResult =
-  | { valid: true; url: URL }
-  | { valid: false; reason: string };
+export type UrlValidationResult = { valid: true; url: URL } | { valid: false; reason: string };
 
-export type HostValidationResult =
-  | { valid: true; host: string }
-  | { valid: false; reason: string };
+export type HostValidationResult = { valid: true; host: string } | { valid: false; reason: string };
 
 const BLOCKED_HOST_SUFFIXES = ['.localhost', '.local', '.internal'];
 
@@ -27,7 +23,10 @@ function isPrivateIpv4(ip: string): boolean {
 }
 
 function isPrivateIpv6(rawHost: string): boolean {
-  const ip = rawHost.replace(/^\[|\]$/g, '').split('%')[0].toLowerCase();
+  const ip = rawHost
+    .replace(/^\[|\]$/g, '')
+    .split('%')[0]
+    .toLowerCase();
   if (ip === '::' || ip === '::1') return true;
   if (/^fe[89ab][0-9a-f]:/i.test(ip) || ip.startsWith('fc') || ip.startsWith('fd')) return true;
   if (ip.startsWith('::ffff:')) {

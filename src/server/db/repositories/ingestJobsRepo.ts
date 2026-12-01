@@ -57,7 +57,8 @@ export const JOB_BACKOFF_MINUTES = [2, 10, 30];
 export function documentJobPriority(labelOrUrl: string): number {
   const text = safeDecodeURIComponent(labelOrUrl).toLowerCase();
   if (isCorrigendumLabel(text) || /\bextension\b/.test(text)) return JOB_PRIORITY.corrigendum;
-  if (/\brfp\b|\brfq\b|\bnit\b|\beoi\b|bidding|tender[\s_-]*(notice|document)|notice|\bifb\b/.test(text)) return JOB_PRIORITY.primary;
+  if (/\brfp\b|\brfq\b|\bnit\b|\beoi\b|bidding|tender[\s_-]*(notice|document)|notice|\bifb\b/.test(text))
+    return JOB_PRIORITY.primary;
   return JOB_PRIORITY.other;
 }
 
@@ -147,9 +148,15 @@ export function claimDueJobs(limit: number = 5, leaseMinutes: number = 5): Inges
 }
 
 export function completeJob(jobId: string): boolean {
-  return db.prepare(`
+  return (
+    db
+      .prepare(
+        `
     UPDATE document_ingest_jobs SET status = 'done', lease_until = NULL, last_error = NULL WHERE id = ?
-  `).run(jobId).changes > 0;
+  `
+      )
+      .run(jobId).changes > 0
+  );
 }
 
 /**
@@ -159,25 +166,28 @@ export function completeJob(jobId: string): boolean {
  */
 export function failJob(jobId: string, error: string, options?: { permanent?: boolean }): IngestJobStatus | null {
   const job = db.prepare('SELECT attempts, max_attempts FROM document_ingest_jobs WHERE id = ?').get(jobId) as
-    | { attempts: number; max_attempts: number }
-    | undefined;
+    { attempts: number; max_attempts: number } | undefined;
   if (!job) return null;
 
   const message = String(error || 'Unknown error').slice(0, 1000);
   if (options?.permanent || job.attempts >= job.max_attempts) {
-    db.prepare(`
+    db.prepare(
+      `
       UPDATE document_ingest_jobs SET status = 'failed', lease_until = NULL, last_error = ? WHERE id = ?
-    `).run(message, jobId);
+    `
+    ).run(message, jobId);
     return 'failed';
   }
 
   const delay = JOB_BACKOFF_MINUTES[Math.min(Math.max(job.attempts - 1, 0), JOB_BACKOFF_MINUTES.length - 1)];
-  db.prepare(`
+  db.prepare(
+    `
     UPDATE document_ingest_jobs
     SET status = 'pending', lease_until = NULL, last_error = ?,
         next_retry_at = datetime('now', '+' || ? || ' minutes')
     WHERE id = ?
-  `).run(message, delay, jobId);
+  `
+  ).run(message, delay, jobId);
   return 'pending';
 }
 
@@ -187,21 +197,33 @@ export function failJob(jobId: string, error: string, options?: { permanent?: bo
  */
 export function releaseExpiredLeases(): number {
   const tx = db.transaction(() => {
-    const expiredTenders = db.prepare(`
+    const expiredTenders = db
+      .prepare(
+        `
       SELECT DISTINCT tender_id FROM document_ingest_jobs
       WHERE status = 'processing' AND julianday(lease_until) < julianday('now') AND attempts >= max_attempts
-    `).all() as { tender_id: string }[];
-    const exhausted = db.prepare(`
+    `
+      )
+      .all() as { tender_id: string }[];
+    const exhausted = db
+      .prepare(
+        `
       UPDATE document_ingest_jobs
       SET status = 'failed', lease_until = NULL,
           last_error = COALESCE(last_error, 'Lease expired (worker interrupted)')
       WHERE status = 'processing' AND julianday(lease_until) < julianday('now') AND attempts >= max_attempts
-    `).run().changes;
-    const requeued = db.prepare(`
+    `
+      )
+      .run().changes;
+    const requeued = db
+      .prepare(
+        `
       UPDATE document_ingest_jobs
       SET status = 'pending', lease_until = NULL, next_retry_at = CURRENT_TIMESTAMP
       WHERE status = 'processing' AND julianday(lease_until) < julianday('now')
-    `).run().changes;
+    `
+      )
+      .run().changes;
     for (const row of expiredTenders) {
       refreshTenderDocFetchStatus(row.tender_id);
     }
@@ -215,36 +237,50 @@ export function releaseExpiredLeases(): number {
  * Vision budget is spent and a scanned document must wait.
  */
 export function deferJob(jobId: string, minutes: number, reason: string): boolean {
-  return db.prepare(`
+  return (
+    db
+      .prepare(
+        `
     UPDATE document_ingest_jobs
     SET status = 'pending', lease_until = NULL, last_error = ?,
         attempts = MAX(attempts - 1, 0),
         next_retry_at = datetime('now', '+' || ? || ' minutes')
     WHERE id = ?
-  `).run(reason, minutes, jobId).changes > 0;
+  `
+      )
+      .run(reason, minutes, jobId).changes > 0
+  );
 }
 
 /** Puts a tender's failed jobs back in the queue with fresh attempts (operator "Retry" action). */
 export function requeueFailedJobs(tenderId: string): number {
-  const requeued = db.prepare(`
+  const requeued = db
+    .prepare(
+      `
     UPDATE document_ingest_jobs
     SET status = 'pending', attempts = 0, lease_until = NULL, next_retry_at = CURRENT_TIMESTAMP
     WHERE tender_id = ? AND status = 'failed'
-  `).run(tenderId).changes;
+  `
+    )
+    .run(tenderId).changes;
 
   // Also enqueue any stored attachment_urls or direct-document direct_url not yet in the queue.
   let newlyQueued = 0;
   try {
     const row = db.prepare('SELECT direct_url, attachment_urls FROM tenders WHERE id = ?').get(tenderId) as
-      | { direct_url: string | null; attachment_urls?: string | null }
-      | undefined;
+      { direct_url: string | null; attachment_urls?: string | null } | undefined;
     if (row) {
       const urls = collectRowDocumentUrls(row.direct_url, row.attachment_urls);
       if (urls.length > 0) {
-        newlyQueued = enqueueDocumentJobs(tenderId, urls.map(url => ({ url })));
+        newlyQueued = enqueueDocumentJobs(
+          tenderId,
+          urls.map(url => ({ url }))
+        );
       }
     }
-  } catch (err) { reportIgnoredError('IngestJobs', err); }
+  } catch (err) {
+    reportIgnoredError('IngestJobs', err);
+  }
   return requeued + newlyQueued;
 }
 
@@ -265,7 +301,9 @@ export interface FailedDocumentJobView {
 /** Lists failed document ingest jobs joined with tender metadata for operator inspection/retry. */
 export function listFailedDocumentJobs(limit: number = 50): FailedDocumentJobView[] {
   const safeLimit = Math.max(1, Math.min(200, Math.floor(limit) || 50));
-  return db.prepare(`
+  return db
+    .prepare(
+      `
     SELECT j.id, j.tender_id, COALESCE(t.title, j.tender_id) AS tender_title,
            COALESCE(t.portal_id, '') AS portal_id, COALESCE(t.portal_name, '') AS portal_name,
            j.url AS doc_url, COALESCE(j.label, '') AS doc_label,
@@ -276,21 +314,26 @@ export function listFailedDocumentJobs(limit: number = 50): FailedDocumentJobVie
     WHERE j.status = 'failed'
     ORDER BY j.created_at DESC
     LIMIT ?
-  `).all(safeLimit) as FailedDocumentJobView[];
+  `
+    )
+    .all(safeLimit) as FailedDocumentJobView[];
 }
 
 /** Re-queues a single failed document job for immediate processing. */
 export function retryDocumentJob(jobId: string): { retried: boolean; tenderId: string | null } {
   const row = db.prepare(`SELECT tender_id FROM document_ingest_jobs WHERE id = ? AND status = 'failed'`).get(jobId) as
-    | { tender_id: string }
-    | undefined;
+    { tender_id: string } | undefined;
   if (!row) return { retried: false, tenderId: null };
 
-  const res = db.prepare(`
+  const res = db
+    .prepare(
+      `
     UPDATE document_ingest_jobs
     SET status = 'pending', attempts = 0, lease_until = NULL, next_retry_at = CURRENT_TIMESTAMP
     WHERE id = ? AND status = 'failed'
-  `).run(jobId);
+  `
+    )
+    .run(jobId);
 
   if (res.changes > 0) {
     refreshTenderDocFetchStatus(row.tender_id);
@@ -302,8 +345,7 @@ export function retryDocumentJob(jobId: string): { retried: boolean; tenderId: s
 /** Removes a failed document job from the queue so it no longer surfaces as an active failure. */
 export function dismissFailedDocumentJob(jobId: string): { dismissed: boolean; tenderId: string | null } {
   const row = db.prepare(`SELECT tender_id FROM document_ingest_jobs WHERE id = ? AND status = 'failed'`).get(jobId) as
-    | { tender_id: string }
-    | undefined;
+    { tender_id: string } | undefined;
   if (!row) return { dismissed: false, tenderId: null };
 
   const res = db.prepare(`DELETE FROM document_ingest_jobs WHERE id = ? AND status = 'failed'`).run(jobId);
@@ -329,21 +371,26 @@ function collectRowDocumentUrls(directUrl?: string | null, attachmentUrlsRaw?: s
  * page URL, no cached dossiers yet, and doc_fetch_status = 'none'. Returns how many tenders had jobs queued.
  */
 export function backfillExistingTenderDocumentJobs(database: Database.Database = db): number {
-  const rows = database.prepare(`
+  const rows = database
+    .prepare(
+      `
     SELECT id, portal_id, direct_url, attachment_urls FROM tenders
     WHERE pipeline_status = 'New Opportunity'
       AND COALESCE(doc_fetch_status, 'none') = 'none'
       AND (cached_dossiers IS NULL OR cached_dossiers = '[]')
-  `).all() as { id: string; portal_id: string; direct_url: string | null; attachment_urls?: string | null }[];
+  `
+    )
+    .all() as { id: string; portal_id: string; direct_url: string | null; attachment_urls?: string | null }[];
 
   let tendersQueued = 0;
   for (const row of rows) {
     const urls = collectRowDocumentUrls(row.direct_url, row.attachment_urls);
-    const jobsToQueue: EnqueueJobInput[] = urls.length > 0
-      ? urls.map(url => ({ url }))
-      : isDetailPageDiscoveryUrl(row.direct_url, row.portal_id)
-        ? [{ url: row.direct_url!, label: DETAIL_DISCOVER_LABEL, priority: JOB_PRIORITY.primary }]
-        : [];
+    const jobsToQueue: EnqueueJobInput[] =
+      urls.length > 0
+        ? urls.map(url => ({ url }))
+        : isDetailPageDiscoveryUrl(row.direct_url, row.portal_id)
+          ? [{ url: row.direct_url!, label: DETAIL_DISCOVER_LABEL, priority: JOB_PRIORITY.primary }]
+          : [];
     if (jobsToQueue.length === 0) continue;
     const added = enqueueDocumentJobs(row.id, jobsToQueue, database);
     if (added > 0) {
@@ -393,7 +440,9 @@ export function markDocumentJobsDoneForUrls(
  * `doc_fetch_status` for every affected tender. Returns how many jobs were pruned.
  */
 export function pruneAlreadyCachedPendingJobs(): number {
-  const rows = db.prepare(`
+  const rows = db
+    .prepare(
+      `
     SELECT j.id AS job_id, j.tender_id, j.url, j.label, t.cached_dossiers
     FROM document_ingest_jobs j
     JOIN tenders t ON t.id = j.tender_id
@@ -402,7 +451,9 @@ export function pruneAlreadyCachedPendingJobs(): number {
       AND COALESCE(j.last_error, '') NOT LIKE '%Vision%'
       AND t.cached_dossiers IS NOT NULL
       AND t.cached_dossiers != '[]'
-  `).all() as { job_id: string; tender_id: string; url: string; label: string | null; cached_dossiers: string }[];
+  `
+    )
+    .all() as { job_id: string; tender_id: string; url: string; label: string | null; cached_dossiers: string }[];
 
   const markDone = db.prepare(`
     UPDATE document_ingest_jobs
@@ -417,8 +468,7 @@ export function pruneAlreadyCachedPendingJobs(): number {
       const dossiers = safeJsonParse<{ originalUrl?: string }[]>(row.cached_dossiers, []);
       if (dossiers.length === 0) continue;
       const alreadyCached =
-        row.label === DETAIL_DISCOVER_LABEL ||
-        dossiers.some(d => Boolean(d.originalUrl) && d.originalUrl === row.url);
+        row.label === DETAIL_DISCOVER_LABEL || dossiers.some(d => Boolean(d.originalUrl) && d.originalUrl === row.url);
       if (!alreadyCached) continue;
       const changed = markDone.run(row.job_id).changes;
       if (changed > 0) {
@@ -450,7 +500,9 @@ export interface DocumentQueueCounts {
 }
 
 export function getDocumentQueueCounts(): DocumentQueueCounts {
-  const row = db.prepare(`
+  const row = db
+    .prepare(
+      `
     SELECT
       SUM(CASE WHEN j.status = 'pending' AND t.ingestion_status = 'ready' THEN 1 ELSE 0 END) AS readyPending,
       COUNT(DISTINCT CASE WHEN j.status = 'pending' AND t.ingestion_status = 'ready' THEN j.tender_id END) AS readyTenders,
@@ -462,19 +514,27 @@ export function getDocumentQueueCounts(): DocumentQueueCounts {
     FROM document_ingest_jobs j
     LEFT JOIN tenders t ON t.id = j.tender_id
     WHERE j.status IN ('pending', 'processing')
-  `).get() as {
-    readyPending: number | null;
-    readyTenders: number | null;
-    awaitingScopePending: number | null;
-    awaitingScopeTenders: number | null;
-    totalPending: number | null;
-    processing: number | null;
-    processingTenders: number | null;
-  } | undefined;
+  `
+    )
+    .get() as
+    | {
+        readyPending: number | null;
+        readyTenders: number | null;
+        awaitingScopePending: number | null;
+        awaitingScopeTenders: number | null;
+        totalPending: number | null;
+        processing: number | null;
+        processingTenders: number | null;
+      }
+    | undefined;
 
-  const activeRows = db.prepare(`
+  const activeRows = db
+    .prepare(
+      `
     SELECT DISTINCT tender_id FROM document_ingest_jobs WHERE status = 'processing'
-  `).all() as { tender_id: string }[];
+  `
+    )
+    .all() as { tender_id: string }[];
 
   return {
     readyPending: row?.readyPending || 0,
@@ -494,11 +554,15 @@ export function getDocumentQueueCounts(): DocumentQueueCounts {
  * at 'none' despite already having cached dossiers). Returns how many rows were reconciled.
  */
 export function reconcileStaleTenderDocFetchStatuses(): number {
-  const candidates = db.prepare(`
+  const candidates = db
+    .prepare(
+      `
     SELECT id, COALESCE(doc_fetch_status, 'none') AS doc_fetch_status, cached_dossiers
     FROM tenders
     WHERE COALESCE(doc_fetch_status, 'none') IN ('pending', 'none')
-  `).all() as { id: string; doc_fetch_status: string; cached_dossiers: string }[];
+  `
+    )
+    .all() as { id: string; doc_fetch_status: string; cached_dossiers: string }[];
 
   const setStatus = db.prepare(`UPDATE tenders SET doc_fetch_status = ? WHERE id = ?`);
   let reconciled = 0;
@@ -532,9 +596,13 @@ export interface JobSummary {
 }
 
 export function getJobSummaryForTender(tenderId: string, database: Database.Database = db): JobSummary {
-  const rows = database.prepare(`
+  const rows = database
+    .prepare(
+      `
     SELECT status, COUNT(*) AS n FROM document_ingest_jobs WHERE tender_id = ? GROUP BY status
-  `).all(tenderId) as { status: IngestJobStatus; n: number }[];
+  `
+    )
+    .all(tenderId) as { status: IngestJobStatus; n: number }[];
   const summary: JobSummary = { pending: 0, processing: 0, done: 0, failed: 0, total: 0 };
   for (const r of rows) {
     if (r.status in summary) (summary as any)[r.status] = r.n;
@@ -545,15 +613,18 @@ export function getJobSummaryForTender(tenderId: string, database: Database.Data
 
 export function countPendingDocumentJobs(): number {
   const row = db.prepare(`SELECT COUNT(*) AS n FROM document_ingest_jobs WHERE status = 'pending'`).get() as
-    | { n: number }
-    | undefined;
+    { n: number } | undefined;
   return row?.n || 0;
 }
 
 export function getJobsForTender(tenderId: string): IngestJob[] {
-  return db.prepare(`
+  return db
+    .prepare(
+      `
     SELECT * FROM document_ingest_jobs WHERE tender_id = ? ORDER BY priority ASC, created_at ASC
-  `).all(tenderId) as IngestJob[];
+  `
+    )
+    .all(tenderId) as IngestJob[];
 }
 
 /**
@@ -583,7 +654,9 @@ export function getFailedSppraTendersNeedingPublishedDocDiscovery(
   limit: number = 50,
   database: Database.Database = db
 ): { id: string; direct_url: string }[] {
-  return database.prepare(`
+  return database
+    .prepare(
+      `
     SELECT t.id, t.direct_url
     FROM tenders t
     WHERE t.portal_id = 'sppra'
@@ -599,5 +672,7 @@ export function getFailedSppraTendersNeedingPublishedDocDiscovery(
         WHERE j.tender_id = t.id AND j.status = 'failed'
       ) = 1
     LIMIT ?
-  `).all(limit) as { id: string; direct_url: string }[];
+  `
+    )
+    .all(limit) as { id: string; direct_url: string }[];
 }

@@ -57,12 +57,16 @@ describe('DOC-10: Local Document Reading & Two-Stage Extraction Benchmark', () =
     const avgTimeMs = totalTimeMs / sample.length;
     console.log(`\n--- DOC-10 Benchmark Summary ---`);
     console.log(`- Evaluated Fixture PDFs: ${sample.length}`);
-    console.log(`- Digital Text Layer Extracted Locally: ${digitalCount}/${sample.length} (${Math.round((digitalCount / sample.length) * 100)}%)`);
-    console.log(`- Scanned / Needs Vision Fallback: ${scannedCount}/${sample.length} (${Math.round((scannedCount / sample.length) * 100)}%)`);
+    console.log(
+      `- Digital Text Layer Extracted Locally: ${digitalCount}/${sample.length} (${Math.round((digitalCount / sample.length) * 100)}%)`
+    );
+    console.log(
+      `- Scanned / Needs Vision Fallback: ${scannedCount}/${sample.length} (${Math.round((scannedCount / sample.length) * 100)}%)`
+    );
     console.log(`- Average Extraction Latency: ${avgTimeMs.toFixed(1)} ms per document (Target < 500ms)`);
 
     // 1. Digital extraction rate >= 60%
-    expect(digitalCount / sample.length).toBeGreaterThanOrEqual(0.60);
+    expect(digitalCount / sample.length).toBeGreaterThanOrEqual(0.6);
     // 2. Average local latency < 500 ms after warm-up (zero API cost)
     expect(avgTimeMs).toBeLessThan(500);
   });

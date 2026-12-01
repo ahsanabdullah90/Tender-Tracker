@@ -8,12 +8,22 @@ import {
   systemPrefersDark,
   resolveDark,
   applyDarkClass,
-  onSystemThemeChange,
+  onSystemThemeChange
 } from './theme';
 import { InboxScreen } from './components/InboxScreen';
 import { PipelineScreen } from './components/PipelineScreen';
 import { SourcesScreen } from './components/SourcesScreen';
-import { Tender, DomainTrack, PortalHealth, CorrigendumLog, ScanStatus, OpportunityStatus, NetworkStatus, KpiStats, isInboxTenderStatus } from '../shared/types';
+import {
+  Tender,
+  DomainTrack,
+  PortalHealth,
+  CorrigendumLog,
+  ScanStatus,
+  OpportunityStatus,
+  NetworkStatus,
+  KpiStats,
+  isInboxTenderStatus
+} from '../shared/types';
 import { isSafeHttpUrl } from '../shared/documentUtils';
 import { apiJson, apiMutate } from './utils/apiClient';
 import { isPortalOffline } from './utils/format';
@@ -71,7 +81,6 @@ export default function App() {
     setThemePref(pref);
   };
 
-
   // Data States
   const [tenders, setTenders] = useState<Tender[]>([]);
   const [tracks, setTracks] = useState<DomainTrack[]>([]);
@@ -117,7 +126,11 @@ export default function App() {
   const handleNavigate = (next: Section) => {
     setSection(next);
     setFocusTenderId(null);
-    try { localStorage.setItem(SECTION_KEY, next); } catch { /* storage unavailable */ }
+    try {
+      localStorage.setItem(SECTION_KEY, next);
+    } catch {
+      /* storage unavailable */
+    }
   };
 
   // The Inbox only lists tenders that have not been reviewed yet.
@@ -261,7 +274,9 @@ export default function App() {
     void fetchCorrigenda();
     void fetchKpis();
     apiJson<{ expiringStatutoryCards?: unknown[] }>('/api/vault/warnings')
-      .then(res => setVaultWarningCount(Array.isArray(res?.expiringStatutoryCards) ? res.expiringStatutoryCards.length : 0))
+      .then(res =>
+        setVaultWarningCount(Array.isArray(res?.expiringStatutoryCards) ? res.expiringStatutoryCards.length : 0)
+      )
       .catch(() => {});
   }, [fetchTracks, fetchPortals, fetchCorrigenda, fetchKpis]);
 
@@ -292,7 +307,7 @@ export default function App() {
   useEffect(() => {
     const eventSource = new EventSource('/api/scan/stream');
 
-    eventSource.onmessage = (event) => {
+    eventSource.onmessage = event => {
       try {
         const payload = JSON.parse(event.data);
         const statusData: ScanStatus = payload.status || payload;
@@ -307,7 +322,12 @@ export default function App() {
           void fetchTendersRef.current();
           void fetchKpisRef.current();
           void fetchCorrigendaRef.current();
-        } else if (wasScanning && payload.type !== 'doc_queue_progress' && !statusData.isScanning && statusData.completedPortals > 0) {
+        } else if (
+          wasScanning &&
+          payload.type !== 'doc_queue_progress' &&
+          !statusData.isScanning &&
+          statusData.completedPortals > 0
+        ) {
           void fetchTendersRef.current();
           void fetchPortalsRef.current();
           void fetchCorrigendaRef.current();
@@ -321,7 +341,7 @@ export default function App() {
       }
     };
 
-    eventSource.onerror = (err) => {
+    eventSource.onerror = err => {
       console.warn('SSE connection closed or re-connecting:', err);
     };
 
@@ -351,9 +371,7 @@ export default function App() {
   const handleUpdateStatus = async (tenderId: string, newStatus: OpportunityStatus) => {
     try {
       await apiMutate(`/api/tenders/${tenderId}/status`, 'PATCH', { status: newStatus });
-      setTenders(prev =>
-        prev.map(t => (t.id === tenderId ? { ...t, pipeline_status: newStatus } : t))
-      );
+      setTenders(prev => prev.map(t => (t.id === tenderId ? { ...t, pipeline_status: newStatus } : t)));
       fetchKpis();
       // Re-query so a tender that changed stage leaves the list it no longer belongs to.
       fetchTenders();
@@ -366,9 +384,7 @@ export default function App() {
   const handleToggleBookmark = async (tenderId: string) => {
     try {
       const data = await apiMutate<{ is_bookmarked: number }>(`/api/tenders/${tenderId}/bookmark`, 'PATCH');
-      setTenders(prev =>
-        prev.map(t => (t.id === tenderId ? { ...t, is_bookmarked: data.is_bookmarked } : t))
-      );
+      setTenders(prev => prev.map(t => (t.id === tenderId ? { ...t, is_bookmarked: data.is_bookmarked } : t)));
     } catch (err) {
       console.error('Failed to toggle bookmark:', err);
     }
@@ -385,9 +401,7 @@ export default function App() {
 
   const handleSaveNotes = async (tenderId: string, notes: string): Promise<void> => {
     await apiMutate(`/api/tenders/${tenderId}/notes`, 'PATCH', { notes });
-    setTenders(prev =>
-      prev.map(t => (t.id === tenderId ? { ...t, status_notes: notes } : t))
-    );
+    setTenders(prev => prev.map(t => (t.id === tenderId ? { ...t, status_notes: notes } : t)));
   };
 
   const handleSetResultDate = async (tenderId: string, date: string | null) => {
@@ -434,7 +448,12 @@ export default function App() {
     }
   };
 
-  const handleSaveTrack = async (track: { id?: string; name: string; positive_keywords: string[]; negative_keywords: string[] }) => {
+  const handleSaveTrack = async (track: {
+    id?: string;
+    name: string;
+    positive_keywords: string[];
+    negative_keywords: string[];
+  }) => {
     try {
       await apiMutate('/api/tracks', 'POST', track);
       fetchTracks();
@@ -468,7 +487,15 @@ export default function App() {
     }
   };
 
-  const handleAddPortal = async (portal: { portal_name: string; tenders_url: string; base_url?: string; category?: string; tier?: string; access_mode?: string; login_url?: string }): Promise<boolean> => {
+  const handleAddPortal = async (portal: {
+    portal_name: string;
+    tenders_url: string;
+    base_url?: string;
+    category?: string;
+    tier?: string;
+    access_mode?: string;
+    login_url?: string;
+  }): Promise<boolean> => {
     try {
       await apiMutate('/api/portals', 'POST', portal);
       fetchPortals();
@@ -480,7 +507,10 @@ export default function App() {
     }
   };
 
-  const handleDeletePortal = async (portalId: string, options?: { removeUnreviewedTenders?: boolean }): Promise<boolean> => {
+  const handleDeletePortal = async (
+    portalId: string,
+    options?: { removeUnreviewedTenders?: boolean }
+  ): Promise<boolean> => {
     try {
       if (options?.removeUnreviewedTenders) {
         await apiMutate(`/api/portals/${portalId}`, 'DELETE', { removeUnreviewedTenders: true });
@@ -520,16 +550,17 @@ export default function App() {
     }
   };
 
-  const handleTenderDeleted = useCallback((deletedId: string) => {
-    setTenders(prev => prev.filter(t => t.id !== deletedId));
-    void fetchKpis();
-  }, [fetchKpis]);
+  const handleTenderDeleted = useCallback(
+    (deletedId: string) => {
+      setTenders(prev => prev.filter(t => t.id !== deletedId));
+      void fetchKpis();
+    },
+    [fetchKpis]
+  );
 
   const portalsIssueCount = portals.filter(p => p.status === 'hitl_required' || isPortalOffline(p)).length;
   const localInboxUnread = tenders.filter(t => isInboxTenderStatus(t.pipeline_status) && !t.viewed).length;
-  const inboxUnreadCount = typeof kpiStats.unreadInbox === 'number'
-    ? kpiStats.unreadInbox
-    : localInboxUnread;
+  const inboxUnreadCount = typeof kpiStats.unreadInbox === 'number' ? kpiStats.unreadInbox : localInboxUnread;
 
   return (
     <AppShell

@@ -36,9 +36,9 @@ describe('Khyber Pakhtunkhwa (kppra) Official JSON API scraper', () => {
       extractKpLocation('Elementary & Secondary Education Department', 'Supply of Furniture for Govt High School Kohat')
     ).toBe('Kohat, Khyber Pakhtunkhwa');
 
-    expect(
-      extractKpLocation('Khyber Pakhtunkhwa Textbook Board', 'Construction of Overhead Water Tank')
-    ).toBe('Khyber Pakhtunkhwa, Pakistan');
+    expect(extractKpLocation('Khyber Pakhtunkhwa Textbook Board', 'Construction of Overhead Water Tank')).toBe(
+      'Khyber Pakhtunkhwa, Pakistan'
+    );
   });
 
   it('maps active KP JSON records, ignores empty file_path, resolves corrigenda extensions, and skips auctions/closed tenders', () => {

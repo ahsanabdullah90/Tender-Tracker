@@ -1,8 +1,4 @@
-import {
-  getAppSetting,
-  setAppSetting,
-  pruneOldDailyVisionCounters
-} from '../db/repositories/systemRepo.js';
+import { getAppSetting, setAppSetting, pruneOldDailyVisionCounters } from '../db/repositories/systemRepo.js';
 import {
   getPassedTendersPendingSlim,
   getExpiredUnreviewedTenderIds,
@@ -18,11 +14,7 @@ import {
   countPendingFilePurges
 } from '../db/repositories/tenderLifecycleRepo.js';
 import { releaseExpiredLeases } from '../db/repositories/ingestJobsRepo.js';
-import {
-  retryPendingFilePurges,
-  reconcileDossiers,
-  ReconcileResult
-} from './dossierStore.js';
+import { retryPendingFilePurges, reconcileDossiers, ReconcileResult } from './dossierStore.js';
 import { canRunHeavyNetworkTask } from './networkMonitor.js';
 import { reportIgnoredError } from '../../shared/errors.js';
 
@@ -55,7 +47,9 @@ export interface RetentionStatus {
 /**
  * Runs the automated lifecycle retention daemon
  */
-export function runRetentionCycle(options: { dryRun?: boolean; forceAll?: boolean; graceDays?: number } = {}): RetentionReport {
+export function runRetentionCycle(
+  options: { dryRun?: boolean; forceAll?: boolean; graceDays?: number } = {}
+): RetentionReport {
   const isDryRun = Boolean(options.dryRun);
   const enabled = getAppSetting('retention_auto_clean') !== 'false';
 
@@ -174,8 +168,8 @@ export function runRetentionCycle(options: { dryRun?: boolean; forceAll?: boolea
     setAppSetting('last_retention_run', JSON.stringify(report));
     console.log(
       `[Retention] Cycle completed: ${report.slimmedCount} slimmed, ${report.expiredDeletedCount} expired deleted, ` +
-      `${report.passedRetiredCount} passed retired, ${report.purgesRetriedCount} purges retried, ` +
-      `${report.reconcileResult.orphanFoldersCount} orphan folders checked.`
+        `${report.passedRetiredCount} passed retired, ${report.purgesRetriedCount} purges retried, ` +
+        `${report.reconcileResult.orphanFoldersCount} orphan folders checked.`
     );
   }
 
@@ -204,7 +198,9 @@ export function getRetentionStatus(): RetentionStatus {
   if (lastRunRaw) {
     try {
       lastRun = JSON.parse(lastRunRaw);
-    } catch (err) { reportIgnoredError('Retention', err); }
+    } catch (err) {
+      reportIgnoredError('Retention', err);
+    }
   }
 
   return {

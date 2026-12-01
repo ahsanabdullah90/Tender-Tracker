@@ -62,11 +62,13 @@ export function saveTenderDocument(
   if (needsTenderLookup) {
     try {
       tender = getTenderById(tenderId);
-    } catch (err) { reportIgnoredError('DossierStore', err); }
+    } catch (err) {
+      reportIgnoredError('DossierStore', err);
+    }
   }
 
   const portalCode = meta.portalCode || (tender?.portal_id ? getPortalFileCode(tender.portal_id) : 'GEN');
-  const referenceNo = meta.referenceNo !== undefined ? meta.referenceNo : tender?.reference_no ?? null;
+  const referenceNo = meta.referenceNo !== undefined ? meta.referenceNo : (tender?.reference_no ?? null);
   const titleForSlug = meta.title || tender?.title || fallbackTitleFromLabel(meta.label, meta.originalName) || tenderId;
 
   const cdFilename = parseContentDispositionFilename(meta.contentDisposition);
@@ -83,8 +85,7 @@ export function saveTenderDocument(
 
   const sha256 = crypto.createHash('sha256').update(buffer).digest('hex');
   const existingDossiers =
-    meta.existingDossiers ??
-    (Array.isArray(tender?.cached_dossiers) ? tender.cached_dossiers : []);
+    meta.existingDossiers ?? (Array.isArray(tender?.cached_dossiers) ? tender.cached_dossiers : []);
 
   const exactHashMatch = existingDossiers.find(d => d.sha256 === sha256);
   if (exactHashMatch) {
@@ -178,7 +179,7 @@ export function saveTenderDocument(
       title: titleForSlug,
       tenderId,
       docType: effectiveDocType,
-      index: startIdx + Date.now() % 1000,
+      index: startIdx + (Date.now() % 1000),
       buffer,
       extension: ext
     }).filename;
@@ -191,7 +192,11 @@ export function saveTenderDocument(
       fs.writeFileSync(tempPath, buffer);
       fs.renameSync(tempPath, finalPath);
     } catch (err) {
-      try { if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath); } catch { /* temp file cleanup is best-effort */ }
+      try {
+        if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath);
+      } catch {
+        /* temp file cleanup is best-effort */
+      }
       throw err;
     }
   }

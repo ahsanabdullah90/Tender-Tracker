@@ -23,7 +23,9 @@ export function makeMultiPagePdf(pages: string[][]): Buffer {
     const content = lines.length
       ? `BT /F1 10 Tf 40 800 Td 12 TL\n${lines.map(l => `(${esc(l)}) Tj T*`).join('\n')}\nET`
       : '';
-    pageObjects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ${contentNum} 0 R /Resources << /Font << /F1 ${fontObjNum} 0 R >> >> >>`);
+    pageObjects.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ${contentNum} 0 R /Resources << /Font << /F1 ${fontObjNum} 0 R >> >> >>`
+    );
     contentObjects.push(`<< /Length ${Buffer.byteLength(content, 'latin1')} >>\nstream\n${content}\nendstream`);
   }
 

@@ -97,7 +97,9 @@ describe('scheduler and startup watchdog', () => {
 
   it('handles catch-up scan error gracefully when DB throws', () => {
     const originalPrepare = db.prepare;
-    db.prepare = vi.fn().mockImplementation(() => { throw new Error('DB error'); });
+    db.prepare = vi.fn().mockImplementation(() => {
+      throw new Error('DB error');
+    });
 
     expect(() => initStartupScheduler()).not.toThrow();
     db.prepare = originalPrepare;
@@ -153,7 +155,7 @@ describe('scheduler and startup watchdog', () => {
   it('handles database errors gracefully during stuck check and catchup scan', () => {
     const origPrepare = db.prepare.bind(db);
     const prepareSpy = vi.spyOn(db, 'prepare').mockImplementation((sql: string) => {
-      if (sql.includes('status = \'scanning\'')) {
+      if (sql.includes("status = 'scanning'")) {
         throw new Error('Disk read failure');
       }
       return origPrepare(sql);
@@ -233,10 +235,12 @@ describe('scheduler and startup watchdog', () => {
 
       try {
         const soon = new Date(Date.now() + 8 * 3600000).toISOString();
-        db.prepare(`
+        db.prepare(
+          `
           INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url, closing_date, pipeline_status, ingestion_status)
           VALUES ('t-sched-urg', 't-sched-urg', 'epads', 'EPADS', 'Urgent Solar Notice', 'FDE', 'https://epads.gov.pk/su1', ?, 'New Opportunity', 'ready')
-        `).run(soon);
+        `
+        ).run(soon);
 
         updateDigestSettings({ enabled: true, webhookUrl: 'https://hooks.example.test/pkt', withinHours: 48 });
 
@@ -265,10 +269,12 @@ describe('scheduler and startup watchdog', () => {
 
       try {
         const soon = new Date(Date.now() + 6 * 3600000).toISOString();
-        db.prepare(`
+        db.prepare(
+          `
           INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url, closing_date, pipeline_status, ingestion_status)
           VALUES ('t-sched-smtp', 't-sched-smtp', 'epms_ppra', 'Federal PPRA', 'SMTP Urgent Bid', 'FDE', 'https://epms.ppra.gov.pk/su2', ?, 'New Opportunity', 'ready')
-        `).run(soon);
+        `
+        ).run(soon);
 
         // Email-only channel enabled (webhook disabled)
         updateDigestSettings({
@@ -372,7 +378,8 @@ describe('scheduler and startup watchdog', () => {
     });
 
     it('recheckEarlierDeadlineReviewTenders restores PEIMA extended deadline and clears false review flag', () => {
-      db.prepare(`
+      db.prepare(
+        `
         INSERT INTO tenders (
           id, canonical_id, portal_id, portal_name, title, organization, direct_url,
           closing_date, closing_date_formatted, deadline_source, deadline_confidence,
@@ -385,12 +392,17 @@ describe('scheduler and startup watchdog', () => {
           'AMENDMENT NO-02 Invitation for e-Bids Submission Date and Time (12-11-26, 11:00 AM) - The bid submission date is extended - Bid Submission Date and Time 03:00 PM, on Nov 20 th, 2026 (Date).',
           'New Opportunity', 'ready'
         )
-      `).run();
+      `
+      ).run();
 
       const resolved = recheckEarlierDeadlineReviewTenders();
       expect(resolved).toBe(1);
 
-      const updated = db.prepare(`SELECT closing_date, closing_date_formatted, needs_review, review_reason FROM tenders WHERE id = 't-peima-review'`).get() as any;
+      const updated = db
+        .prepare(
+          `SELECT closing_date, closing_date_formatted, needs_review, review_reason FROM tenders WHERE id = 't-peima-review'`
+        )
+        .get() as any;
       expect(updated.closing_date).toBe('2026-11-20T10:00:00.000Z');
       expect(updated.closing_date_formatted).toContain('20 Nov 2026');
       expect(updated.needs_review).toBe(0);
@@ -398,21 +410,27 @@ describe('scheduler and startup watchdog', () => {
     });
 
     it('releases expired processing document leases back to pending on initStartupScheduler', () => {
-      db.prepare(`
+      db.prepare(
+        `
         INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url, pipeline_status, ingestion_status)
         VALUES ('t-lease-rec', 't-lease-rec', 'punjab_eproc', 'Punjab PPRA', 'Solar Works', 'SED', 'https://eproc.punjab.gov.pk/lease/1', 'New Opportunity', 'ready')
-      `).run();
+      `
+      ).run();
 
       const expiredLease = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-      db.prepare(`
+      db.prepare(
+        `
         INSERT INTO document_ingest_jobs (id, tender_id, url, label, priority, status, attempts, max_attempts, lease_until)
         VALUES ('job-lease-1', 't-lease-rec', 'https://eproc.punjab.gov.pk/doc1.pdf', 'Tender Notice', 100, 'processing', 1, 3, ?)
-      `).run(expiredLease);
+      `
+      ).run(expiredLease);
 
       setAppSetting('last_full_scan_at', new Date().toISOString());
       initStartupScheduler();
 
-      const job = db.prepare(`SELECT status, lease_until FROM document_ingest_jobs WHERE id = 'job-lease-1'`).get() as any;
+      const job = db
+        .prepare(`SELECT status, lease_until FROM document_ingest_jobs WHERE id = 'job-lease-1'`)
+        .get() as any;
       expect(job.status).toBe('pending');
       expect(job.lease_until).toBeNull();
     });

@@ -14,10 +14,29 @@ export function isValidCalendarDay(year: number, month: number, day: number): bo
 }
 
 export const MONTH_NAMES: Record<string, number> = {
-  jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3,
-  apr: 4, april: 4, may: 5, jun: 6, june: 6, jul: 7, july: 7,
-  aug: 8, august: 8, sep: 9, september: 9, oct: 10, october: 10,
-  nov: 11, november: 11, dec: 12, december: 12
+  jan: 1,
+  january: 1,
+  feb: 2,
+  february: 2,
+  mar: 3,
+  march: 3,
+  apr: 4,
+  april: 4,
+  may: 5,
+  jun: 6,
+  june: 6,
+  jul: 7,
+  july: 7,
+  aug: 8,
+  august: 8,
+  sep: 9,
+  september: 9,
+  oct: 10,
+  october: 10,
+  nov: 11,
+  november: 11,
+  dec: 12,
+  december: 12
 };
 
 function resolvePktDateTime(
@@ -46,9 +65,12 @@ function resolvePktDateTime(
   if (
     !isValidCalendarDay(year, month, day) ||
     !isPlausibleTenderYear(year) ||
-    hour < 0 || hour >= 24 ||
-    minute < 0 || minute >= 60 ||
-    second < 0 || second >= 60
+    hour < 0 ||
+    hour >= 24 ||
+    minute < 0 ||
+    minute >= 60 ||
+    second < 0 ||
+    second >= 60
   ) {
     return null;
   }
@@ -56,7 +78,11 @@ function resolvePktDateTime(
   const hStr = String(hour).padStart(2, '0');
   const mStr = String(minute).padStart(2, '0');
   const sStr = String(second).padStart(2, '0');
-  const d = new Date(Date.parse(`${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}T${hStr}:${mStr}:${sStr}+05:00`));
+  const d = new Date(
+    Date.parse(
+      `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}T${hStr}:${mStr}:${sStr}+05:00`
+    )
+  );
   return !isNaN(d.getTime()) ? d.toISOString() : null;
 }
 
@@ -79,7 +105,9 @@ export function parseDateString(raw: string): string | null {
 
   try {
     // 1. Check numeric DD/MM/YYYY or DD-MM-YYYY with optional time (+ optional AM/PM)
-    const dmyMatch = cleanStr.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})(?:[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?/i);
+    const dmyMatch = cleanStr.match(
+      /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})(?:[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?/i
+    );
     if (dmyMatch) {
       const day = parseInt(dmyMatch[1], 10);
       const month = parseInt(dmyMatch[2], 10);
@@ -89,30 +117,52 @@ export function parseDateString(raw: string): string | null {
     }
 
     // 2. Named month format (Day first): e.g. 15 Nov 2026, 30 Oct, 2026, 15-November-2026 02:30 PM
-    const namedMonthMatch = cleanStr.match(/^(\d{1,2})\s*[-/.\s]\s*([A-Za-z]{3,9})\.?\s*[-/.\s]\s*(\d{2,4})(?:[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?/i);
+    const namedMonthMatch = cleanStr.match(
+      /^(\d{1,2})\s*[-/.\s]\s*([A-Za-z]{3,9})\.?\s*[-/.\s]\s*(\d{2,4})(?:[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?/i
+    );
     if (namedMonthMatch) {
       const day = parseInt(namedMonthMatch[1], 10);
       const month = MONTH_NAMES[namedMonthMatch[2].toLowerCase()];
       let year = parseInt(namedMonthMatch[3], 10);
       if (year < 100) year += 2000;
       if (!month) return null;
-      return resolvePktDateTime(year, month, day, namedMonthMatch[4], namedMonthMatch[5], namedMonthMatch[6], namedMonthMatch[7]);
+      return resolvePktDateTime(
+        year,
+        month,
+        day,
+        namedMonthMatch[4],
+        namedMonthMatch[5],
+        namedMonthMatch[6],
+        namedMonthMatch[7]
+      );
     }
 
     // 2b. Named month format (Month first): e.g. Saturday, November 14, 2026 12:00 PM, Jun 30th 2026
-    const monthFirstMatch = cleanStr.match(/^([A-Za-z]{3,9})\.?\s*[-/.\s]\s*(\d{1,2})\s*[-/.\s]\s*(\d{2,4})(?:[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?/i);
+    const monthFirstMatch = cleanStr.match(
+      /^([A-Za-z]{3,9})\.?\s*[-/.\s]\s*(\d{1,2})\s*[-/.\s]\s*(\d{2,4})(?:[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?/i
+    );
     if (monthFirstMatch) {
       const month = MONTH_NAMES[monthFirstMatch[1].toLowerCase()];
       const day = parseInt(monthFirstMatch[2], 10);
       let year = parseInt(monthFirstMatch[3], 10);
       if (year < 100) year += 2000;
       if (!month) return null;
-      return resolvePktDateTime(year, month, day, monthFirstMatch[4], monthFirstMatch[5], monthFirstMatch[6], monthFirstMatch[7]);
+      return resolvePktDateTime(
+        year,
+        month,
+        day,
+        monthFirstMatch[4],
+        monthFirstMatch[5],
+        monthFirstMatch[6],
+        monthFirstMatch[7]
+      );
     }
 
     // 3a. Full ISO timestamp with an explicit offset (e.g. "...Z" or "...+05:00") is already unambiguous.
     // Re-reading it as PKT wall-clock time would shift UTC timestamps by 5 hours on every round trip.
-    const explicitIsoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i);
+    const explicitIsoMatch = str.match(
+      /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i
+    );
     if (explicitIsoMatch) {
       const y = parseInt(explicitIsoMatch[1], 10);
       const m = parseInt(explicitIsoMatch[2], 10);
@@ -124,7 +174,9 @@ export function parseDateString(raw: string): string | null {
     }
 
     // 3. ISO format YYYY-MM-DD (or YYYY/MM/DD) with optional time and AM/PM
-    const isoMatch = cleanStr.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?/i);
+    const isoMatch = cleanStr.match(
+      /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?/i
+    );
     if (isoMatch) {
       const year = parseInt(isoMatch[1], 10);
       const month = parseInt(isoMatch[2], 10);
@@ -138,11 +190,17 @@ export function parseDateString(raw: string): string | null {
     const yearMatch = str.match(/(?<!\d)(20\d{2})(?!\d)/);
     if (yearMatch && /[a-z]{3}/i.test(cleanStr)) {
       const fallback = new Date(str);
-      if (!isNaN(fallback.getTime()) && isPlausibleTenderYear(fallback.getUTCFullYear()) && fallback.getUTCFullYear() === parseInt(yearMatch[1], 10)) {
+      if (
+        !isNaN(fallback.getTime()) &&
+        isPlausibleTenderYear(fallback.getUTCFullYear()) &&
+        fallback.getUTCFullYear() === parseInt(yearMatch[1], 10)
+      ) {
         return fallback.toISOString();
       }
     }
-  } catch { /* unparseable date falls through to the next strategy */ }
+  } catch {
+    /* unparseable date falls through to the next strategy */
+  }
 
   return null;
 }
@@ -195,9 +253,12 @@ function resolveAmericaNewYorkDateTime(
   if (
     !isValidCalendarDay(year, month, day) ||
     !isPlausibleTenderYear(year) ||
-    hour < 0 || hour >= 24 ||
-    minute < 0 || minute >= 60 ||
-    second < 0 || second >= 60
+    hour < 0 ||
+    hour >= 24 ||
+    minute < 0 ||
+    minute >= 60 ||
+    second < 0 ||
+    second >= 60
   ) {
     return null;
   }
@@ -269,17 +330,22 @@ export function formatClosingDate(isoDate: string | null): string {
   try {
     const d = new Date(isoDate);
     if (isNaN(d.getTime())) return 'Not Available';
-    return d.toLocaleDateString('en-GB', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      timeZone: 'Asia/Karachi'
-    }) + ', ' + d.toLocaleTimeString('en-US', {
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true,
-      timeZone: 'Asia/Karachi'
-    }) + ' PKT';
+    return (
+      d.toLocaleDateString('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        timeZone: 'Asia/Karachi'
+      }) +
+      ', ' +
+      d.toLocaleTimeString('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+        timeZone: 'Asia/Karachi'
+      }) +
+      ' PKT'
+    );
   } catch {
     return 'Not Available';
   }
@@ -361,20 +427,43 @@ export interface CanonicalDeadline {
  *     marked trustworthy, or when there are no document signals at all (existing Rule B6).
  */
 export function resolveCanonicalDeadline(
-  known: { date: string | null | undefined; source?: DeadlineSourceKind | null; confidence?: DeadlineConfidence | null } | null,
+  known: {
+    date: string | null | undefined;
+    source?: DeadlineSourceKind | null;
+    confidence?: DeadlineConfidence | null;
+  } | null,
   signals: DeadlineSignal[],
   nowMs: number = Date.now()
 ): CanonicalDeadline {
-  type Valid = { date: string; ms: number; source: DeadlineSourceKind; confidence: DeadlineConfidence | null; canAutoExpire: boolean; cancelled: boolean };
+  type Valid = {
+    date: string;
+    ms: number;
+    source: DeadlineSourceKind;
+    confidence: DeadlineConfidence | null;
+    canAutoExpire: boolean;
+    cancelled: boolean;
+  };
   const toValid = (s: DeadlineSignal): Valid | null => {
     const date = normalizeExtractedDate(s.date ?? null);
     return date
-      ? { date, ms: new Date(date).getTime(), source: s.source, confidence: s.confidence ?? null, canAutoExpire: Boolean(s.canAutoExpire), cancelled: Boolean(s.cancelled) }
+      ? {
+          date,
+          ms: new Date(date).getTime(),
+          source: s.source,
+          confidence: s.confidence ?? null,
+          canAutoExpire: Boolean(s.canAutoExpire),
+          cancelled: Boolean(s.cancelled)
+        }
       : null;
   };
 
   const knownValid = known?.date
-    ? toValid({ date: known.date, source: known.source || 'html_row', confidence: known.confidence ?? null, canAutoExpire: false })
+    ? toValid({
+        date: known.date,
+        source: known.source || 'html_row',
+        confidence: known.confidence ?? null,
+        canAutoExpire: false
+      })
     : null;
   const valid = signals.map(toValid).filter((v): v is Valid => v !== null);
   const cancelled = signals.some(s => s.source === 'corrigendum_doc' && s.cancelled);
@@ -408,7 +497,10 @@ export function resolveCanonicalDeadline(
     }
   } else {
     for (const cand of valid) {
-      if (!winner) { winner = cand; continue; }
+      if (!winner) {
+        winner = cand;
+        continue;
+      }
       const sameDay = getPktDateKey(cand.date) === getPktDateKey(winner.date);
       if (sameDay && isDocumentSource(cand.source) !== isDocumentSource(winner.source)) {
         if (isDocumentSource(cand.source)) winner = cand; // document time beats listing time
@@ -430,7 +522,12 @@ export function resolveCanonicalDeadline(
     result.source = winner.source;
     result.confidence = winner.confidence;
     result.isExpired = winner.ms < nowMs;
-    result.isExtension = Boolean(knownValid && winner !== knownValid && winner.ms > knownValid.ms && getPktDateKey(winner.date) !== getPktDateKey(knownValid.date));
+    result.isExtension = Boolean(
+      knownValid &&
+      winner !== knownValid &&
+      winner.ms > knownValid.ms &&
+      getPktDateKey(winner.date) !== getPktDateKey(knownValid.date)
+    );
     const wellSourced = isDocumentSource(winner.source) ? winner.canAutoExpire : !hasDocSignal;
     // Never auto-expire during the deadline's own PKT day: deadline times read from text are the
     // least reliable part ("1100 hrs" was once read as midnight), so wait until the day is over
@@ -466,7 +563,8 @@ export const DATE_CANDIDATE_PATTERN = `(?:\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}${TIME_S
  * Words that, inside a closing-type label, mean the date is about something else:
  * "Submission of queries", "Last date of sale", "Last updated", "Due date for pre-bid…" (docs/16 A7).
  */
-const NON_CLOSING_LABEL = /quer(?:y|ies)|clarif|pre[-\s]?bid|\bsale\b|purchas|issu|opening|validity|meeting|updated|modified|posted|published/i;
+const NON_CLOSING_LABEL =
+  /quer(?:y|ies)|clarif|pre[-\s]?bid|\bsale\b|purchas|issu|opening|validity|meeting|updated|modified|posted|published/i;
 
 export interface ExtractDatesOptions {
   /**
@@ -486,8 +584,14 @@ export function extractDatesFromText(
   // 1. Look for explicit labels (including "Dead Line" with space used on BPPRA ePPS). Every
   // labelled match is considered; labels about queries, sale, pre-bid etc. are ignored and the
   // latest remaining closing-type date wins.
-  const closingLabelRegex = new RegExp(`\\b(closing|submission|dead\\s*line|due|last)((?:[\\s\\w]{0,20}?)(?:[:\\s-]))\\s*(${DATE_CANDIDATE_PATTERN})`, 'gi');
-  const publishLabelRegex = new RegExp(`(?:publish(?:ed)?|posted|advertised|issue(?:d)?|opening|create(?:d)?|creation)(?:[\\s\\w]{0,20}?)(?:[:\\s-])\\s*(${DATE_CANDIDATE_PATTERN})`, 'i');
+  const closingLabelRegex = new RegExp(
+    `\\b(closing|submission|dead\\s*line|due|last)((?:[\\s\\w]{0,20}?)(?:[:\\s-]))\\s*(${DATE_CANDIDATE_PATTERN})`,
+    'gi'
+  );
+  const publishLabelRegex = new RegExp(
+    `(?:publish(?:ed)?|posted|advertised|issue(?:d)?|opening|create(?:d)?|creation)(?:[\\s\\w]{0,20}?)(?:[:\\s-])\\s*(${DATE_CANDIDATE_PATTERN})`,
+    'i'
+  );
 
   const publishMatch = rowText.match(publishLabelRegex);
   const publishDate: string | null = publishMatch ? parseDateString(publishMatch[1]) : null;
