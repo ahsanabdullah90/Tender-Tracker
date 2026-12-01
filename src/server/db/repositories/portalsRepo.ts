@@ -6,10 +6,11 @@ import { deleteTenders } from './tenderLifecycleRepo.js';
 import { refreshTenderDocFetchStatus } from './ingestJobsRepo.js';
 import { SECRET_PORTAL_COLUMNS, openSecret, sealSecret } from '../secretCipher.js';
 import { reportIgnoredError } from '../../../shared/errors.js';
+import type { PortalHealthRow, SqlValue } from '../rowTypes.js';
 
 const BUILTIN_PORTAL_IDS = new Set(PORTAL_DEFINITIONS.map(p => p.id));
 
-function mapPortalHealthRow(r: any): PortalHealth {
+function mapPortalHealthRow(r: PortalHealthRow): PortalHealth {
   return {
     portal_id: r.portal_id,
     portal_name: r.portal_name,
@@ -17,8 +18,8 @@ function mapPortalHealthRow(r: any): PortalHealth {
     tier: r.tier,
     base_url: r.base_url,
     tenders_url: r.tenders_url,
-    login_url: r.login_url,
-    auth_username: r.auth_username,
+    login_url: r.login_url ?? undefined,
+    auth_username: r.auth_username ?? undefined,
     has_credentials: Boolean(r.auth_password),
     status: r.status,
     last_scan_at: r.last_scan_at,
@@ -35,7 +36,7 @@ function mapPortalHealthRow(r: any): PortalHealth {
 }
 
 export function getPortalHealthList(): PortalHealth[] {
-  const rows = db.prepare('SELECT * FROM portal_health ORDER BY portal_name ASC').all() as any[];
+  const rows = db.prepare('SELECT * FROM portal_health ORDER BY portal_name ASC').all() as PortalHealthRow[];
   return rows.map(mapPortalHealthRow);
 }
 
@@ -66,7 +67,7 @@ export function updatePortalHealth(portalId: string, updates: Partial<PortalHeal
   ]);
 
   const fields: string[] = [];
-  const values: any[] = [];
+  const values: SqlValue[] = [];
 
   for (const [key, val] of Object.entries(updates)) {
     if (allowedColumns.has(key) && val !== undefined) {
@@ -79,7 +80,7 @@ export function updatePortalHealth(portalId: string, updates: Partial<PortalHeal
         normalizedVal = sealSecret(val);
       }
       fields.push(`${key} = ?`);
-      values.push(normalizedVal);
+      values.push(typeof normalizedVal === 'boolean' ? Number(normalizedVal) : (normalizedVal as SqlValue));
     }
   }
 
@@ -104,7 +105,7 @@ export function savePortalCredentials(
   portalId: string,
   creds: { username?: string; password?: string; loginUrl?: string }
 ) {
-  const updates: any = {};
+  const updates: Parameters<typeof updatePortalHealth>[1] = {};
   if (creds.username !== undefined) updates.auth_username = creds.username;
   if (creds.password !== undefined && creds.password.trim().length > 0) updates.auth_password = creds.password;
   if (creds.loginUrl !== undefined) updates.login_url = creds.loginUrl;
@@ -116,18 +117,18 @@ export function getPortalAuthCredentials(
 ): { username?: string; password?: string; loginUrl?: string; cookies?: string } | null {
   const row = db
     .prepare('SELECT auth_username, auth_password, login_url, session_cookies FROM portal_health WHERE portal_id = ?')
-    .get(portalId) as any;
+    .get(portalId) as PortalHealthRow | undefined;
   if (!row) return null;
   return {
-    username: row.auth_username,
+    username: row.auth_username ?? undefined,
     password: openSecret(row.auth_password) ?? undefined,
-    loginUrl: row.login_url,
+    loginUrl: row.login_url ?? undefined,
     cookies: openSecret(row.session_cookies) ?? undefined
   };
 }
 
 export function getPortalById(portalId: string): PortalHealth | null {
-  const r = db.prepare('SELECT * FROM portal_health WHERE portal_id = ?').get(portalId) as any;
+  const r = db.prepare('SELECT * FROM portal_health WHERE portal_id = ?').get(portalId) as PortalHealthRow | undefined;
   return r ? mapPortalHealthRow(r) : null;
 }
 

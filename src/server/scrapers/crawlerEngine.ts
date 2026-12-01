@@ -36,6 +36,7 @@ import { shouldTriggerAutoHeal, healPortalConnection, isValidHealedTendersUrl, s
 import { processAndSaveTender } from './ingestPipeline.js';
 import { launchHeadlessChromium, type PlaywrightManager } from './playwrightEngine.js';
 import { resolvePaginationMaxPages, shouldEarlyStopKnownPage } from './scraperUtils.js';
+import { asErrorLike } from '../../shared/errors.js';
 
 // ===========================================================================
 // Re-exports for backward compatibility across active callers and tests
@@ -275,7 +276,8 @@ async function scanSinglePortal(
           });
           activeScanState.recordTenderResult(result);
           if (result.matched) itemsMatched++;
-        } catch (itemErr: any) {
+        } catch (itemErrCaught) {
+          const itemErr = asErrorLike(itemErrCaught);
           console.warn(`[Crawler] Failed saving item from ${portal.id}:`, itemErr.message);
         }
       }
@@ -302,7 +304,8 @@ async function scanSinglePortal(
       });
     }
     return 'ok';
-  } catch (err: any) {
+  } catch (errCaught) {
+    const err = asErrorLike(errCaught);
     console.error(`[Crawler] Error scanning portal ${portal.id}:`, err.message || err);
     const errorCode = classifyScraperError(err);
     updatePortalHealth(portal.id, {
@@ -541,7 +544,8 @@ export async function scrapePortal(
         .catch(() => {});
       html = await page.content();
       await browser.close();
-    } catch (pwErr: any) {
+    } catch (pwErrCaught) {
+      const pwErr = asErrorLike(pwErrCaught);
       playwrightError = pwErr;
       console.warn(`[Crawler] Playwright execution failed for ${portal.id}:`, pwErr?.message || pwErr);
       if (browser) {
@@ -566,7 +570,8 @@ export async function scrapePortal(
         }
         fetchError = null;
         break;
-      } catch (err: any) {
+      } catch (errCaught) {
+        const err = asErrorLike(errCaught);
         fetchError = err;
         const isTimeout = /timeout|timed out|ETIMEDOUT|ESOCKETTIMEDOUT/i.test(err?.message || err?.code || '');
         if (isTimeout && attempt < maxRetries) {

@@ -8,6 +8,7 @@ import type {
   RfpFormStatus,
   RfpPrescribedForm
 } from '../../../shared/types.js';
+import type { ProposalDraftRow } from '../rowTypes.js';
 
 // ---------------------------------------------------------------------------
 // RFP Prescribed Forms Inventory
@@ -70,7 +71,7 @@ export function updateRfpFormStatus(formId: string, status: RfpFormStatus): RfpP
 // Proposal Drafts & Immutable Versioning
 // ---------------------------------------------------------------------------
 
-function parseDraftRow(row: any): ProposalDraft {
+function parseDraftRow(row: ProposalDraftRow): ProposalDraft {
   const outline_json: ProposalOutlineSection[] | null =
     typeof row.outline_json === 'string' && row.outline_json.trim()
       ? safeJsonParse<ProposalOutlineSection[] | null>(row.outline_json, null)
@@ -81,12 +82,12 @@ function parseDraftRow(row: any): ProposalDraft {
 export function listProposalDrafts(tenderId: string): ProposalDraft[] {
   const rows = db
     .prepare('SELECT * FROM proposal_drafts WHERE tender_id = ? ORDER BY pack_type ASC, version DESC, created_at DESC')
-    .all(tenderId) as any[];
+    .all(tenderId) as ProposalDraftRow[];
   return rows.map(parseDraftRow);
 }
 
 export function getProposalDraftById(id: string): ProposalDraft | null {
-  const row = db.prepare('SELECT * FROM proposal_drafts WHERE id = ?').get(id) as any;
+  const row = db.prepare('SELECT * FROM proposal_drafts WHERE id = ?').get(id) as ProposalDraftRow | undefined;
   return row ? parseDraftRow(row) : null;
 }
 

@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import type { DocType } from '../../shared/types.js';
 import { isCorrigendumLabel, safeDecodeURIComponent } from '../../shared/documentUtils.js';
-import { reportIgnoredError } from '../../shared/errors.js';
+import { asErrorLike, reportIgnoredError } from '../../shared/errors.js';
 
 export function getPathSizeBytes(targetPath: string): number {
   try {
@@ -354,11 +354,13 @@ export function purgeTenderDirsOnDisk(
       try {
         fs.rmSync(trashTarget, { recursive: true, force: true });
         purged.push(id);
-      } catch (rmErr: any) {
+      } catch (rmErrCaught) {
+        const rmErr = asErrorLike(rmErrCaught);
         onPurgeFailure?.(id, trashTarget, rmErr?.message || String(rmErr));
         queued.push(id);
       }
-    } catch (renameErr: any) {
+    } catch (renameErrCaught) {
+      const renameErr = asErrorLike(renameErrCaught);
       onPurgeFailure?.(id, dir, renameErr?.message || String(renameErr));
       queued.push(id);
     }

@@ -16,6 +16,7 @@ import {
   shouldEarlyStopKnownPage,
   KnownTenderStopEntry
 } from './scraperUtils.js';
+import { asErrorLike } from '../../shared/errors.js';
 
 export const KP_API_BASE = 'https://mgn1.kp.gov.pk';
 export const KP_TENDERS_API_URL = `${KP_API_BASE}/api/tenders`;
@@ -352,7 +353,8 @@ async function fetchKpTendersPageWithRetry(
   while (true) {
     try {
       return await fetchKpTendersPage(pageNumber, timeoutMs);
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       if (attempt >= maxRetries || !isTransientKpError(err)) {
         throw err;
       }
@@ -385,7 +387,8 @@ export async function scrapeKpPortal(
     let pageData: { records: KpTenderRecord[]; lastPage: number };
     try {
       pageData = await fetchKpTendersPageWithRetry(page, options?.timeoutMs ?? 20000);
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       if (pagesScanned > 0) {
         console.warn(
           `[KP] Stopping pagination on page ${page} after collecting ${allItems.length} item(s): ${err?.message || err}`

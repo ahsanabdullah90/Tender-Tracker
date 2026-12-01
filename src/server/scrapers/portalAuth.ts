@@ -3,6 +3,7 @@ import path from 'path';
 import { resolveSafeSubdir } from '../domain/fileUtils.js';
 import { isTlsFallbackError } from '../domain/tlsTransport.js';
 import { updatePortalHealth, SESSIONS_DIR } from '../db/index.js';
+import { asErrorLike } from '../../shared/errors.js';
 
 export interface AuthResult {
   success: boolean;
@@ -64,8 +65,9 @@ export async function authenticatePortal(
       let res: Response;
       try {
         res = await fetch(loginUrl, requestOptions as any);
-      } catch (err: any) {
-        const cause = err?.cause || err;
+      } catch (errCaught) {
+        const err = asErrorLike(errCaught);
+        const cause = err.cause ? asErrorLike(err.cause) : err;
         const tlsInfo = `${err?.code || ''} ${err?.message || ''} ${cause?.code || ''} ${cause?.message || ''}`;
         if (
           isTlsFallbackError(err) ||
@@ -132,7 +134,8 @@ export async function authenticatePortal(
         message: 'Successfully authenticated with tenderservice.pk! Active session saved.',
         cookies: cookieHeader
       };
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       console.error('[PortalAuth] tender_services login error:', err);
       return {
         success: false,

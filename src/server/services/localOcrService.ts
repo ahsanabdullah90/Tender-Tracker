@@ -3,6 +3,7 @@ import path from 'path';
 import { TESSDATA_DIR } from '../db/connection.js';
 import { getAppSetting } from '../db/repositories/systemRepo.js';
 import { hasValidImageMagicBytes } from '../domain/fileUtils.js';
+import { asErrorLike } from '../../shared/errors.js';
 
 export { hasValidImageMagicBytes };
 
@@ -156,7 +157,8 @@ export async function rasterizePdfDefault(
         target = canvasFactory.create(viewport.width, viewport.height);
         await page.render({ canvasContext: target.context, viewport, canvasFactory }).promise;
         pngPages.push(target.canvas.toBuffer('image/png'));
-      } catch (pageErr: any) {
+      } catch (pageErrCaught) {
+        const pageErr = asErrorLike(pageErrCaught);
         console.warn(`[LocalOCR] Failed to rasterize PDF page ${p}:`, pageErr?.message || pageErr);
       } finally {
         try {

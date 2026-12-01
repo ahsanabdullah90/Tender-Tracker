@@ -14,6 +14,7 @@ import {
   type KnownTenderStopEntry
 } from '../scraperUtils.js';
 import type { AdapterFieldUpdates, DetailEnrichmentResult, PortalAdapter } from './types.js';
+import { asErrorLike } from '../../../shared/errors.js';
 
 export const WORLDBANK_API_BASE = 'https://search.worldbank.org/api/v2/procnotices';
 export const WORLDBANK_DETAIL_BASE = 'https://projects.worldbank.org/en/projects-operations/procurement-detail';
@@ -299,7 +300,8 @@ async function fetchWorldBankJsonWithRetry(url: string, timeoutMs: number, maxRe
   while (true) {
     try {
       return await fetchWorldBankJson(url, timeoutMs);
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       if (attempt >= maxRetries || !isTransientWbError(err)) {
         throw err;
       }
@@ -369,7 +371,8 @@ export async function scrapeWorldBankPortal(
     let pageData: { records: WorldBankNoticeRecord[]; total: number };
     try {
       pageData = await fetchWorldBankNoticesPage(page * WORLDBANK_PAGE_SIZE, WORLDBANK_PAGE_SIZE, timeoutMs);
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       if (pagesScanned > 0) {
         console.warn(
           `[WorldBank] Stopping pagination on page ${page + 1} after collecting ${allItems.length} item(s): ${err?.message || err}`

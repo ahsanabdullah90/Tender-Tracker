@@ -19,6 +19,7 @@ import type {
 } from '../../../shared/types';
 import { Button, Chip, FIELD_INPUT_CLASS } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
+import { asErrorLike } from '../../../shared/errors.js';
 
 interface ProposalStudioSectionProps {
   tender: Tender;
@@ -114,7 +115,8 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
       if (activeTenderIdRef.current !== targetId) return;
       setMessage(`Generated v${res.draft.version} of "${res.draft.title}".`);
       await load(targetId);
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       if (activeTenderIdRef.current === targetId) setMessage(err?.message || 'Generation failed.');
     } finally {
       if (activeTenderIdRef.current === targetId) setBusyPack(null);
@@ -204,7 +206,8 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
       );
       if (activeTenderIdRef.current !== targetId) return;
       setMessage(`Promoted "${res.card.title}" to Firm Vault (unverified). Review and verify in Sources → Firm Vault.`);
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       if (activeTenderIdRef.current === targetId) {
         setMessage(err?.message || 'Could not promote proposal draft to Firm Vault.');
       }
@@ -233,7 +236,8 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
       if (activeTenderIdRef.current !== targetId) return;
       setRedraftResult(res);
       setMessage(`Redrafted "${res.sectionHeading}" as a paste-in snippet (${res.mode}).`);
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       if (activeTenderIdRef.current === targetId) {
         setMessage(err?.message || 'Could not redraft proposal section.');
       }

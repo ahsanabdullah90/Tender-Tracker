@@ -6,6 +6,7 @@
  */
 import { PORTAL_DEFINITIONS } from '../src/server/domain/portalList.js';
 import { sslTolerantDispatcher } from '../src/server/domain/tlsTransport.js';
+import { asErrorLike } from '../src/shared/errors.js';
 
 interface ProbeResult {
   id: string;
@@ -39,7 +40,8 @@ async function probeUrl(
     const latency = Date.now() - start;
     const text = await res.text().catch(() => '');
     return { status: res.status, latency, bodyPreview: text.slice(0, 500) };
-  } catch (err: any) {
+  } catch (errCaught) {
+    const err = asErrorLike(errCaught);
     const latency = Date.now() - start;
     const msg = err.name === 'AbortError' ? 'TIMEOUT (10s)' : err.code || err.message || 'Network Error';
     return { status: 'ERR', latency, bodyPreview: '', error: msg };

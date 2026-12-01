@@ -3,6 +3,7 @@ import { AlertCircle } from 'lucide-react';
 import { Tender, CachedDossier } from '../../../shared/types';
 import { Button, Dialog } from '../../ui';
 import { asList } from '../../utils/format';
+import { asErrorLike } from '../../../shared/errors.js';
 
 interface PassConfirmModalProps {
   tender: Tender;
@@ -29,7 +30,8 @@ export function PassConfirmModal({ tender, isOpen, onClose, onConfirmPass }: Pas
     try {
       await onConfirmPass(tender.id);
       onClose();
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       setErrorMsg(err?.message || 'Could not pass tender. Please try again.');
     } finally {
       setIsSubmitting(false);

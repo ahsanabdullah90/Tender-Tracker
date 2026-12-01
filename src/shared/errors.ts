@@ -19,6 +19,34 @@ export function describeError(err: unknown): string {
   }
 }
 
+/**
+ * Typed view of a caught value. Node, undici, better-sqlite3 and Playwright errors carry
+ * extra fields (`code`, `statusCode`, `cause`); this exposes them without `any`.
+ */
+export type ErrorLike = Error & {
+  code?: string;
+  errno?: number;
+  status?: number;
+  statusCode?: number;
+  cause?: unknown;
+};
+
+/**
+ * Narrows a `catch` binding to {@link ErrorLike}. Objects are returned as-is (identity is
+ * preserved, so `throw err` re-throws the original); primitives are wrapped in an `Error`.
+ */
+export function asErrorLike(caught: unknown): ErrorLike {
+  if (caught instanceof Error) return caught as ErrorLike;
+  if (caught && typeof caught === 'object') {
+    const obj = caught as Partial<ErrorLike>;
+    if (typeof obj.message !== 'string') {
+      Object.defineProperty(obj, 'message', { value: describeError(caught), configurable: true, writable: true });
+    }
+    return obj as ErrorLike;
+  }
+  return new Error(describeError(caught)) as ErrorLike;
+}
+
 export function reportIgnoredError(context: string, err: unknown): void {
   console.warn(`[${context}] Recovered from error: ${describeError(err)}`);
 }

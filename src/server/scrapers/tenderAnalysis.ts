@@ -31,6 +31,7 @@ import { runDetailEnrichment } from './adapters/registry.js';
 import { orderDocumentCandidates } from './ingestPipeline.js';
 import { getCrawlerPorts, type CrawlerPorts } from './crawlerDeps.js';
 import { scanState, type ScanStateStore } from './scanState.js';
+import { asErrorLike } from '../../shared/errors.js';
 
 export { readCachedDossier };
 
@@ -133,7 +134,8 @@ async function downloadAndAttachCandidateUrl(
     }
     cachedUrls.add(url);
     return added;
-  } catch (dlErr: any) {
+  } catch (dlErrCaught) {
+    const dlErr = asErrorLike(dlErrCaught);
     console.warn(`[${tag}] Failed to download attachment ${url} for ${tender.id}:`, dlErr.message);
     return false;
   }
@@ -260,7 +262,8 @@ async function inspectDetailSourceAndDownload(params: {
         );
       }
     }
-  } catch (err: any) {
+  } catch (errCaught) {
+    const err = asErrorLike(errCaught);
     const errVerb = warnPrefix === 'Analyze' ? 'detail page' : 'detail source';
     console.warn(`[${warnPrefix}] Could not fetch ${errVerb} for ${tender.id}:`, err.message);
     if (throwOnDetailError && dossiers.length === 0) {
@@ -343,7 +346,8 @@ async function extractAndApplyCachedDossiers(params: {
       if (applied === 'expired') {
         return { expired: true, appliedAny: true };
       }
-    } catch (e: any) {
+    } catch (eCaught) {
+      const e = asErrorLike(eCaught);
       if (!catchErrors) throw e;
       console.warn(`[${warnPrefix}] Extraction failed for document ${doc.label || doc.localPath}:`, e.message);
     }

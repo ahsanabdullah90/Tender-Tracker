@@ -3,6 +3,7 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import type { DomainTrack } from '../../../shared/types';
 import { Button, Chip, Dialog, EmptyState, FIELD_INPUT_CLASS, Panel } from '../../ui';
 import { Field, SourcesScreenProps } from './shared';
+import { asErrorLike } from '../../../shared/errors.js';
 
 const splitWords = (text: string) =>
   text
@@ -37,7 +38,8 @@ export function KeywordsTab({
         })
       );
       setEditing(null);
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       setDialogError(err?.message || 'Could not save domain track.');
     } finally {
       setSaving(false);
@@ -216,7 +218,8 @@ export function KeywordsTab({
                 try {
                   await Promise.resolve(onDeleteTrack(deleting.id));
                   setDeleting(null);
-                } catch (err: any) {
+                } catch (errCaught) {
+                  const err = asErrorLike(errCaught);
                   setDialogError(err?.message || 'Could not delete domain track.');
                 } finally {
                   setDeletingBusy(false);

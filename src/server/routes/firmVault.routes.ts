@@ -32,6 +32,7 @@ import { detectExtensionAndMime } from '../domain/fileUtils.js';
 import { ingestKnowledgeDocument, removeKnowledgeDocument, retrieveTopChunks } from '../services/ragService.js';
 import { extractCardsFromVaultDocument } from '../services/vaultCardExtractor.js';
 import { KNOWLEDGE_CARD_TYPES, VAULT_DOCUMENT_KINDS } from '../../shared/types.js';
+import { asErrorLike } from '../../shared/errors.js';
 
 const upsertCompanySchema = v.object({
   id: v.optional(v.string({ trim: true })),
@@ -160,7 +161,8 @@ export function createFirmVaultRouter(): Router {
       if (body.logo_base64) {
         logoPath = saveCompanyAsset(provisionalId, 'logo', body.logo_base64, body.logo_filename);
       }
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       return sendError(res, 400, err?.message || 'Invalid company asset payload', 'VALIDATION_ERROR');
     }
 

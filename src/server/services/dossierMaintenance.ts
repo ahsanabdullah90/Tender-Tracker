@@ -25,7 +25,7 @@ import {
   safeRenameFile,
   shouldUpgradeDocType
 } from './dossierNaming.js';
-import { reportIgnoredError } from '../../shared/errors.js';
+import { asErrorLike, reportIgnoredError } from '../../shared/errors.js';
 
 export const TRASH_DIR = path.resolve(DOSSIERS_DIR, '.trash');
 
@@ -251,7 +251,8 @@ export function retryPendingFilePurges(): number {
           fs.rmSync(item.folder_path, { recursive: true, force: true });
           deletePendingFilePurge(item.id);
           cleared++;
-        } catch (e: any) {
+        } catch (eCaught) {
+          const e = asErrorLike(eCaught);
           incrementPendingFilePurgeAttempt(item.id, e.message);
         }
       } else {

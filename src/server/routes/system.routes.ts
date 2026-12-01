@@ -47,7 +47,7 @@ import { getIngestBudgetSettings, updateIngestBudgetSettings } from '../services
 import { isValidEmailAddress, parseEmailRecipients, validateSmtpHost } from '../services/smtpDigest.js';
 import { generateTenderIcs } from '../services/calendarExport.js';
 import { isInboxTenderStatus } from '../../shared/types.js';
-import { reportIgnoredError } from '../../shared/errors.js';
+import { asErrorLike, reportIgnoredError } from '../../shared/errors.js';
 
 const exportIcsQuerySchema = v.object({
   tenderId: v.optional(v.string({ trim: true })),
@@ -706,7 +706,8 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
       try {
         await ports.sendDigestWebhook(settings.webhookUrl, summary);
         sentChannels.push('webhook');
-      } catch (err: any) {
+      } catch (errCaught) {
+        const err = asErrorLike(errCaught);
         errors.push(`webhook: ${err?.message || 'delivery failed'}`);
       }
     }
@@ -715,7 +716,8 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
       try {
         await ports.sendDigestEmail(smtpConfig, summary);
         sentChannels.push('email');
-      } catch (err: any) {
+      } catch (errCaught) {
+        const err = asErrorLike(errCaught);
         errors.push(`email: ${err?.message || 'delivery failed'}`);
       }
     }

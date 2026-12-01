@@ -2,6 +2,7 @@ import fs from 'fs';
 import { updatePortalHealth, getPortalHealthList, SESSIONS_DIR } from '../db/index.js';
 import { PORTAL_DEFINITIONS } from '../domain/portalList.js';
 import { resolveSafeSubdir } from '../domain/fileUtils.js';
+import { asErrorLike } from '../../shared/errors.js';
 
 if (!fs.existsSync(SESSIONS_DIR)) {
   fs.mkdirSync(SESSIONS_DIR, { recursive: true });
@@ -197,7 +198,8 @@ export class PlaywrightManager {
           isHeadlessFallback: true
         };
       }
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       if (openedBrowser) {
         if (this.activeHitlContexts.get(portalId) === openedBrowser) {
           this.activeHitlContexts.delete(portalId);

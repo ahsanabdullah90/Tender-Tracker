@@ -4,6 +4,7 @@ import { isSafeHttpUrl } from '../../shared/documentUtils';
 import { Button, Dialog, FIELD_INPUT_CLASS } from '../ui';
 import { ApiError, apiJson, apiMutate } from '../utils/apiClient';
 import { KeyRound, ExternalLink, Eye, EyeOff, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
+import { asErrorLike } from '../../shared/errors.js';
 
 interface PortalCredentialsModalProps {
   portal: PortalHealth | null;
@@ -108,7 +109,8 @@ export const PortalCredentialsModal: React.FC<PortalCredentialsModalProps> = ({
         onSuccess(targetPortalId);
         onClose();
       }, 1200);
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       const payload = err instanceof ApiError ? (err.data as { message?: string; error?: string } | null) : null;
       const serverMsg = payload?.message || payload?.error || (err instanceof ApiError ? '' : err?.message);
       setErrorMsg(serverMsg || 'Failed to authenticate portal credentials');

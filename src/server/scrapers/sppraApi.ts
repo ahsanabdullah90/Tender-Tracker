@@ -15,6 +15,7 @@ import {
   shouldEarlyStopKnownPage,
   KnownTenderStopEntry
 } from './scraperUtils.js';
+import { asErrorLike } from '../../shared/errors.js';
 
 export {
   SPPRA_API_BASE,
@@ -229,7 +230,8 @@ export async function scrapeSppraPortal(
         retryDelaysMs: options?.retryDelaysMs
       });
       records = pageData.records;
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       if (pagesScanned > 0) {
         console.warn(
           `[SPPRA] Stopping pagination on page ${page} after collecting ${allItems.length} item(s): ${err?.message || err}`

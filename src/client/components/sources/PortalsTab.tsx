@@ -7,6 +7,7 @@ import { apiMutate } from '../../utils/apiClient';
 import { formatRelativeAge, isPortalOffline } from '../../utils/format';
 import { PortalCredentialsModal } from '../PortalCredentialsModal';
 import { Field, SourcesScreenProps } from './shared';
+import { asErrorLike } from '../../../shared/errors.js';
 
 type PortalState = 'working' | 'verify' | 'offline';
 
@@ -380,7 +381,8 @@ export function PortalsTab(
                       throw new Error('Failed to save portal changes');
                     }
                     setEditing(null);
-                  } catch (err: any) {
+                  } catch (errCaught) {
+                    const err = asErrorLike(errCaught);
                     setEditError(err?.message || 'Failed to save portal changes');
                   } finally {
                     setSavingEdit(false);
@@ -498,7 +500,8 @@ export function PortalsTab(
                     access_mode: 'public',
                     login_url: ''
                   });
-                } catch (err: any) {
+                } catch (errCaught) {
+                  const err = asErrorLike(errCaught);
                   setAddError(err?.message || 'Failed to add portal');
                 } finally {
                   setSavingAdd(false);
@@ -630,7 +633,8 @@ export function PortalsTab(
                   }
                   setDeleting(null);
                   setRemoveUnreviewedOnDelete(false);
-                } catch (err: any) {
+                } catch (errCaught) {
+                  const err = asErrorLike(errCaught);
                   setDeleteError(err?.message || 'Could not delete portal');
                 } finally {
                   setDeletingBusy(false);

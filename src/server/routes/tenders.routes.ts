@@ -45,6 +45,7 @@ import { saveManualDossier } from '../services/dossierManager.js';
 import { extractTenderFromImage } from '../services/ocrService.js';
 import { extractSingleOpportunityFromUrl } from '../scrapers/singleOpportunityExtractor.js';
 import { analyzeTenderComplianceGaps } from '../services/gapAnalyzer.js';
+import { asErrorLike } from '../../shared/errors.js';
 
 const EXPIRED_MESSAGE = 'Deadline has passed: tender removed from the Inbox.';
 
@@ -534,7 +535,8 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
     try {
       const updated = setTenderBidTeam(req.params.id, members);
       res.json({ success: true, members: updated });
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       if (typeof err?.message === 'string' && err.message.startsWith('Unknown company_id')) {
         return sendError(res, 400, err.message, 'VALIDATION_ERROR');
       }

@@ -18,6 +18,7 @@ import * as cheerio from 'cheerio';
 import { PORTAL_DEFINITIONS } from '../src/server/domain/portalList.js';
 import { fetchHtmlWithTolerantAgent } from '../src/server/scrapers/htmlFetcher.js';
 import { parsePortalHtml } from '../src/server/scrapers/portalParsers.js';
+import { asErrorLike } from '../src/shared/errors.js';
 
 if (!process.env.TENDER_DATA_DIR) {
   process.env.TENDER_DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-capture-fixture-'));
@@ -167,7 +168,8 @@ if (isDirectRun) {
   for (const id of ids) {
     try {
       console.log(JSON.stringify(await capture(id)));
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       console.log(JSON.stringify({ portalId: id, error: err?.message || String(err) }));
     }
   }

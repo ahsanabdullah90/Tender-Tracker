@@ -3,6 +3,7 @@ import { ShieldAlert, ShieldCheck, Users } from 'lucide-react';
 import type { BidTeamMember, CompanyProfile, GapReport, Tender } from '../../../shared/types';
 import { Button, Chip } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
+import { asErrorLike } from '../../../shared/errors.js';
 
 interface ComplianceGapSectionProps {
   tender: Tender;
@@ -81,7 +82,8 @@ export function ComplianceGapSection({ tender, onTenderUpdated, onOpenVault }: C
       if (res.tender) {
         onTenderUpdated?.(res.tender);
       }
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       setError(err?.message || 'Compliance gap analysis failed.');
     } finally {
       setAnalyzing(false);

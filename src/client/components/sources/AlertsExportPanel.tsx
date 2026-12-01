@@ -3,6 +3,7 @@ import { Download, Mail, RotateCw, Send } from 'lucide-react';
 import { Button, Chip, FIELD_INPUT_CLASS } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { DataSection, DigestAlertCounts, Field, StorageSummary } from './shared';
+import { asErrorLike } from '../../../shared/errors.js';
 
 interface AlertsExportPanelProps {
   storage: StorageSummary | null;
@@ -350,7 +351,8 @@ export function AlertsExportPanel({ storage, onMessage, onReload }: AlertsExport
                   setSmtpForm(f => ({ ...f, pass: '', clearPassword: false }));
                   onMessage('Daily digest settings saved.');
                   void onReload();
-                } catch (err: any) {
+                } catch (errCaught) {
+                  const err = asErrorLike(errCaught);
                   onMessage(err?.message || 'Could not save daily digest settings.');
                 } finally {
                   setDigestSaving(false);
@@ -374,7 +376,8 @@ export function AlertsExportPanel({ storage, onMessage, onReload }: AlertsExport
                   const warnSuffix =
                     res.warnings && res.warnings.length > 0 ? ` (warning: ${res.warnings.join('; ')})` : '';
                   onMessage(`Test digest sent via ${channels}${warnSuffix}.`);
-                } catch (err: any) {
+                } catch (errCaught) {
+                  const err = asErrorLike(errCaught);
                   onMessage(err?.message || 'Could not send test digest.');
                 } finally {
                   setDigestTesting(false);

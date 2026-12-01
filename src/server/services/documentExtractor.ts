@@ -12,6 +12,7 @@ import {
 } from '../domain/dateParser.js';
 import { isValidReferenceNo } from './deduplicator.js';
 import { tryConsumeDailyAiText, tryConsumeDailyVision } from './ingestBudget.js';
+import { asErrorLike } from '../../shared/errors.js';
 
 /**
  * Two-stage document extractor (docs/13-ingestion-pipeline-plan.md, Phase 2.2).
@@ -465,7 +466,8 @@ async function extractFromPlainText(
         if (ai.summaryScope) summaryScope = ai.summaryScope;
         if (ai.bidBrief) bidBrief = ai.bidBrief;
       }
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       console.warn('[DocExtractor] AI cross-check failed:', err?.message);
     }
   }
@@ -508,7 +510,8 @@ export async function extractFromDocument(
   let docText: DocumentText = { text: '', pages: 0, kind: 'other' };
   try {
     docText = await extractDocumentText(buf, mimeType);
-  } catch (err: any) {
+  } catch (errCaught) {
+    const err = asErrorLike(errCaught);
     console.warn('[DocExtractor] Local text extraction failed:', err?.message);
   }
   const chars = printableLength(docText.text);
@@ -530,7 +533,8 @@ export async function extractFromDocument(
     if (canCall) {
       try {
         ocr = await extractTenderFromImage(buf, mimeType.startsWith('image/') ? mimeType : 'application/pdf');
-      } catch (err: any) {
+      } catch (errCaught) {
+        const err = asErrorLike(errCaught);
         console.warn('[DocExtractor] Vision extraction failed:', err?.message);
       }
     }
@@ -571,7 +575,8 @@ export async function extractFromDocument(
             allowAutoExpire: false
           });
         }
-      } catch (err: any) {
+      } catch (errCaught) {
+        const err = asErrorLike(errCaught);
         console.warn('[DocExtractor] Local OCR fallback failed:', err?.message);
       }
     }

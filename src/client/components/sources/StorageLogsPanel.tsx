@@ -5,6 +5,7 @@ import { Button, Chip, Dialog, FIELD_INPUT_CLASS } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { formatBytes } from '../../utils/format';
 import { BackupEntry, DataSection, StorageSummary } from './shared';
+import { asErrorLike } from '../../../shared/errors.js';
 
 interface StorageLogsPanelProps {
   storage: StorageSummary | null;
@@ -46,7 +47,8 @@ export function StorageLogsPanel({
       await apiMutate(`/api/system/ingest-jobs/${encodeURIComponent(jobId)}/retry`, 'POST');
       onMessage('Queued failed document download for retry.');
       await onReload();
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       onMessage(err?.message || 'Could not retry failed document job.');
     } finally {
       setBusyJobId(null);
@@ -59,7 +61,8 @@ export function StorageLogsPanel({
       await apiMutate(`/api/system/ingest-jobs/${encodeURIComponent(jobId)}`, 'DELETE');
       onMessage('Dismissed failed document job.');
       await onReload();
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       onMessage(err?.message || 'Could not dismiss failed document job.');
     } finally {
       setBusyJobId(null);

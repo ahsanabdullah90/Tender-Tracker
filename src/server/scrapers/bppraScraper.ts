@@ -17,6 +17,7 @@ import {
 } from './parserHelpers.js';
 import { detectHtmlAccessBlock } from './adapters/guards.js';
 import type { HtmlParseMatchResult, PortalWithSession } from './adapters/types.js';
+import { asErrorLike } from '../../shared/errors.js';
 
 export const BPPRA_PORTAL_ORIGIN = 'https://bpptwo.vdc.services:5451';
 export const BPPRA_REPORT_API_BASE = 'https://bpptwo.vdc.services:9446';
@@ -784,7 +785,8 @@ async function fetchBppraBlazorPages(
         await page.waitForTimeout(500);
         await switchActiveTenders();
       }
-    } catch (e: any) {
+    } catch (eCaught) {
+      const e = asErrorLike(eCaught);
       console.warn('[BPPRA] Could not switch to Active Tenders dropdown:', e?.message || e);
     }
 
@@ -811,7 +813,8 @@ async function fetchBppraBlazorPages(
           }
         }
       }
-    } catch (e: any) {
+    } catch (eCaught) {
+      const e = asErrorLike(eCaught);
       console.warn('[BPPRA] RecordsPerPage=100 adjustment note:', e?.message || e);
     }
 
@@ -905,7 +908,8 @@ export async function scrapeBppraPortal(
     if (blazorRes.hitlRequired) hitlRequired = true;
     if (blazorRes.isLoginRequired) isLoginRequired = true;
     mergeParsedItems(items, seen, blazorRes.items);
-  } catch (pwErr: any) {
+  } catch (pwErrCaught) {
+    const pwErr = asErrorLike(pwErrCaught);
     console.warn(`[BPPRA] Playwright pagination fallback to HTTP SSR (${pwErr?.message || pwErr})`);
     const fetched = await fetchHtmlSmart(portal.tendersUrl, portal.sessionCookies, timeoutMs);
     const parsed = parseBppraPageHtml(fetched.html, portal);
@@ -930,7 +934,8 @@ export async function scrapeBppraPortal(
         pagesScanned++;
         mergeParsedItems(items, seen, parsed.items);
       }
-    } catch (tabErr: any) {
+    } catch (tabErrCaught) {
+      const tabErr = asErrorLike(tabErrCaught);
       console.warn(`[BPPRA] Failed to fetch extra tab ${tabPath}: ${tabErr?.message || tabErr}`);
     }
   }

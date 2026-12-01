@@ -4,6 +4,7 @@ import { Tender } from '../../../shared/types';
 import { Button, Dialog, FIELD_INPUT_CLASS } from '../../ui';
 import { apiMutate } from '../../utils/apiClient';
 import { fileToBase64 } from '../../utils/format';
+import { asErrorLike } from '../../../shared/errors.js';
 
 interface AddTenderModalProps {
   open: boolean;
@@ -97,7 +98,8 @@ export function AddTenderModal({ open, onClose, onTenderCreated }: AddTenderModa
       } else {
         setManualError('Could not extract fields from file.');
       }
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       setManualError(
         err?.message && !/^HTTP \d+$/.test(err.message) ? err.message : 'Failed to reach AI extraction service.'
       );
@@ -143,7 +145,8 @@ export function AddTenderModal({ open, onClose, onTenderCreated }: AddTenderModa
       } else {
         setManualError('Could not extract tender details from that URL.');
       }
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       setManualError(err?.message && !/^HTTP \d+$/.test(err.message) ? err.message : 'Failed to fetch or extract URL.');
     } finally {
       setExtractingUrl(false);
@@ -168,7 +171,8 @@ export function AddTenderModal({ open, onClose, onTenderCreated }: AddTenderModa
       } else {
         setManualError('Failed to create tender.');
       }
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       setManualError(err?.message && !/^HTTP \d+$/.test(err.message) ? err.message : 'Failed to create tender.');
     } finally {
       setCreatingManual(false);

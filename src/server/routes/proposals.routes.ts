@@ -31,6 +31,7 @@ import {
 } from '../services/proposalGenerator.js';
 import { promoteDraftToVault } from '../services/vaultCardExtractor.js';
 import { PROPOSAL_PACK_TYPES } from '../../shared/types.js';
+import { asErrorLike } from '../../shared/errors.js';
 
 const updateFormStatusSchema = v.object({
   status: v.oneOf(['include', 'skip', 'manual'] as const, {
@@ -158,7 +159,8 @@ export function createProposalsRouter(): Router {
         });
         if (!result) return sendError(res, 404, 'Proposal draft or tender not found', 'NOT_FOUND');
         res.status(201).json({ success: true, card: result.card, source: result.source });
-      } catch (err: any) {
+      } catch (errCaught) {
+        const err = asErrorLike(errCaught);
         if (err?.code === 'NOT_FOUND') {
           return sendError(res, 404, err.message || 'Target company not found', 'NOT_FOUND');
         }

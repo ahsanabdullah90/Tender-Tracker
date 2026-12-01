@@ -10,6 +10,7 @@ import {
   MINILM_BLOB_HEADER_HEX
 } from '../../domain/embeddingService.js';
 import { syncReferenceNorm } from './tenderIngestRepo.js';
+import type { TenderRow, SqlValue } from '../rowTypes.js';
 
 export * from './tenderIngestRepo.js';
 
@@ -69,11 +70,12 @@ export function countTenderEmbeddingsBySpace(): {
     FROM tenders
   `
     )
-    .get(EMBEDDING_BLOB_BYTES, MINILM_BLOB_HEADER_HEX) as any;
+    .get(EMBEDDING_BLOB_BYTES, MINILM_BLOB_HEADER_HEX) as
+    { total: number; indexed: number | null; model: number | null } | undefined;
   return { totalTenders: row?.total || 0, indexedTenders: row?.indexed || 0, modelIndexedTenders: row?.model || 0 };
 }
 
-function mapTenderRow(row: any): Tender {
+function mapTenderRow(row: TenderRow): Tender {
   const { rowid: _rowid, embedding: _embedding, extracted_text: _extractedText, ...rest } = row;
   return {
     ...rest,
@@ -201,7 +203,7 @@ export function getAllTenders(filters?: {
   const hasSearch = Boolean(filters?.search && filters.search.trim());
   const selectCols = hasSearch ? 'rowid, *' : TENDER_LIST_COLUMNS;
   let query = `SELECT ${selectCols} FROM tenders WHERE ${NOT_STAGING_SQL}`;
-  const params: any[] = [];
+  const params: SqlValue[] = [];
 
   if (filters?.status && filters.status !== 'All') {
     if (filters.status.includes(',')) {
@@ -248,7 +250,7 @@ export function getAllTenders(filters?: {
 
   query += ' ORDER BY CASE WHEN closing_date IS NULL THEN 1 ELSE 0 END, closing_date ASC, updated_at DESC';
 
-  let rows = db.prepare(query).all(...params) as any[];
+  let rows = db.prepare(query).all(...params) as TenderRow[];
 
   if (filters?.search && filters.search.trim()) {
     const rawSearch = filters.search.trim();
@@ -300,7 +302,7 @@ export function getAllTenders(filters?: {
 }
 
 export function getTenderById(id: string): Tender | null {
-  const row = db.prepare('SELECT * FROM tenders WHERE id = ?').get(id) as any;
+  const row = db.prepare('SELECT * FROM tenders WHERE id = ?').get(id) as TenderRow | undefined;
   if (!row) return null;
   return attachDocJobCounts([mapTenderRow(row)])[0];
 }
@@ -526,7 +528,8 @@ export function updateTenderFields(
     nextOrg !== existing.organization ||
     (nextDesc || '') !== (existing.description || '');
   const existingEmbedding =
-    (db.prepare('SELECT embedding FROM tenders WHERE id = ?').get(id) as any)?.embedding ?? null;
+    (db.prepare('SELECT embedding FROM tenders WHERE id = ?').get(id) as Pick<TenderRow, 'embedding'> | undefined)
+      ?.embedding ?? null;
   const embeddingBuf =
     textChanged || !existingEmbedding
       ? serializeEmbedding(

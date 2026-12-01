@@ -3,6 +3,7 @@ import { getDeepSeekApiKey, getGeminiApiKey } from '../db/index.js';
 import { BidBrief } from '../../shared/types.js';
 import { extractMarkdownLinks, resolveAntiHallucinatedUrl } from '../domain/detailDiscovery.js';
 import { callTextAiCompletion, type AiPrivacyClass } from './textAiClient.js';
+import { asErrorLike } from '../../shared/errors.js';
 
 export function hasTextAiEngine(): boolean {
   return Boolean(getDeepSeekApiKey() || getGeminiApiKey());
@@ -229,7 +230,8 @@ export async function generateWithFallback(
       if (response?.text && response.text.trim()) {
         return response.text;
       }
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       lastErr = err;
       if (isQuotaExhaustedError(err)) {
         modelCooldownUntil.set(model, Date.now() + QUOTA_COOLDOWN_MS);

@@ -7,6 +7,7 @@ import { findSubmissionDeadlines, findReferenceNumber, findEstimatedValue } from
 import { normalizeExtractedDate, formatClosingDate } from '../domain/dateParser.js';
 import { isDirectDocumentUrl } from '../../shared/documentUtils.js';
 import type { BidBrief } from '../../shared/types.js';
+import { asErrorLike } from '../../shared/errors.js';
 
 export interface ExtractedUrlOpportunity {
   title: string;
@@ -67,7 +68,8 @@ export async function extractSingleOpportunityFromUrl(
       html = res.html;
       if (res.finalUrl) finalUrl = res.finalUrl;
     }
-  } catch (err: any) {
+  } catch (errCaught) {
+    const err = asErrorLike(errCaught);
     return {
       ok: false,
       status: 422,

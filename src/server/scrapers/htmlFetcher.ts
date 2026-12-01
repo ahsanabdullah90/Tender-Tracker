@@ -11,6 +11,7 @@ import {
   mergeCookieHeaders
 } from '../domain/tlsTransport.js';
 import { isTransientNetworkError, reportNetworkOutcome, PASSIVE_SLOW_HTML_MS } from '../services/networkMonitor.js';
+import { asErrorLike } from '../../shared/errors.js';
 
 export {
   LEGACY_TLS_TTL_MS,
@@ -129,7 +130,8 @@ function requestHtmlWithMetadata(
           if (validateRedirectUrl) {
             validateRedirectUrl(resolvedRedirect.toString());
           }
-        } catch (err: any) {
+        } catch (errCaught) {
+          const err = asErrorLike(errCaught);
           return finishReject(err instanceof Error ? err : new Error(`Invalid redirect URL: ${res.headers.location}`));
         }
         const nextUrl = resolvedRedirect.toString();

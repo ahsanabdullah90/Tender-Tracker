@@ -1,5 +1,6 @@
 import { MODELS_DIR } from './paths.js';
 import { normalizeText } from '../../shared/documentUtils.js';
+import { asErrorLike } from '../../shared/errors.js';
 
 export const EMBEDDING_DIM = 384;
 export const MODEL_ID = 'Xenova/all-MiniLM-L6-v2';
@@ -718,7 +719,8 @@ export async function initEmbeddingModel(forceInitInTest = false): Promise<boole
       modelState = 'ready';
       lastModelError = null;
       return true;
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       lastModelError = err?.message || 'ONNX model initialization failed';
       modelState = 'fallback_keyword_only';
       extractorPipeline = null;
@@ -784,7 +786,8 @@ export async function embedWithModelAsync(rawText: string): Promise<Float32Array
       onnxEmbeddingCache.set(norm, vec);
       return vec;
     }
-  } catch (err: any) {
+  } catch (errCaught) {
+    const err = asErrorLike(errCaught);
     console.warn('[Embedding Engine] ONNX inference warning, using fast semantic fallback:', err?.message);
   }
   return null;

@@ -1,4 +1,5 @@
 import { getDeepSeekConfig } from '../db/index.js';
+import { asErrorLike } from '../../shared/errors.js';
 
 export type AiPrivacyClass = 'public_tender' | 'firm_private';
 export type TextAiProtocol = 'openai' | 'anthropic';
@@ -169,7 +170,8 @@ export async function callTextAiCompletion(
     };
     const content = payload?.choices?.[0]?.message?.content;
     return typeof content === 'string' && content.trim() ? content.trim() : null;
-  } catch (err: any) {
+  } catch (errCaught) {
+    const err = asErrorLike(errCaught);
     console.warn(`[TextAI:${params.privacyClass}] Completion error:`, err?.message || String(err));
     return null;
   }

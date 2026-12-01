@@ -9,6 +9,7 @@ import {
   EMBEDDING_BLOB_BYTES,
   MINILM_BLOB_HEADER_HEX
 } from '../../domain/embeddingService.js';
+import type { DomainTrackRow } from '../rowTypes.js';
 
 export interface TrackEmbeddingBackfillRow {
   id: string;
@@ -45,7 +46,7 @@ export function setTrackEmbeddingIfUnchanged(row: TrackEmbeddingBackfillRow, blo
 }
 
 export function getAllDomainTracks(): DomainTrack[] {
-  const rows = db.prepare('SELECT * FROM domain_tracks ORDER BY name ASC').all() as any[];
+  const rows = db.prepare('SELECT * FROM domain_tracks ORDER BY name ASC').all() as DomainTrackRow[];
   return rows.map(r => {
     const { embedding: _embedding, ...rest } = r;
     return {
@@ -126,7 +127,9 @@ export function deleteDomainTrack(id: string) {
 }
 
 export function reScoreTendersAgainstTracks() {
-  const rawTracks = db.prepare('SELECT * FROM domain_tracks WHERE is_active = 1 ORDER BY name ASC').all() as any[];
+  const rawTracks = db
+    .prepare('SELECT * FROM domain_tracks WHERE is_active = 1 ORDER BY name ASC')
+    .all() as DomainTrackRow[];
   const tracks = rawTracks.map(r => {
     const pos = safeJsonParse<string[]>(r.positive_keywords, []);
     const neg = safeJsonParse<string[]>(r.negative_keywords, []);

@@ -4,6 +4,7 @@ import { cleanHtmlText, RawScrapedItem, resolvePortalUrl } from '../parserHelper
 import { normalizeExtractedDate } from '../../domain/dateParser.js';
 import { detectHtmlAccessBlock } from './guards.js';
 import type { PortalAdapter } from './types.js';
+import { asErrorLike } from '../../../shared/errors.js';
 
 const FIRM_PROCUREMENT_SIGNAL_RX =
   /\b(?:rfp|rfq|eoi|expression\s+of\s+interest|tender|terms\s+of\s+reference|consulting\s+firm|consultancy\s+firm|firms?|organizations?|companies|invites?\s+bids|invitation\s+to\s+bid|request\s+for\s+proposals?|request\s+for\s+quotations?|pre[\s-]?qualification)\b/i;
@@ -193,7 +194,8 @@ export const brightspyreAdapter: PortalAdapter = {
         }
       }
       return merged;
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       console.warn(`[Crawler] BrightSpyre consultancy category (?category=287) fetch failed:`, err?.message || err);
       return items;
     }

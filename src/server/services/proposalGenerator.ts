@@ -50,6 +50,7 @@ import type {
   RfpPrescribedForm,
   Tender
 } from '../../shared/types.js';
+import { asErrorLike } from '../../shared/errors.js';
 
 const PACK_TITLES: Record<ProposalPackType, string> = {
   pack1_gonogo: 'Pack 1 — Go/No-Go & Compliance Matrix',
@@ -839,7 +840,8 @@ export function ensureWorkingCopy(draftId: string): { draft: ProposalDraft; crea
   try {
     fs.copyFileSync(draft.docx_path, workingPath, fs.constants.COPYFILE_EXCL);
     created = true;
-  } catch (err: any) {
+  } catch (errCaught) {
+    const err = asErrorLike(errCaught);
     if (err?.code !== 'EEXIST') throw err;
   }
   const updated = updateProposalDraft(draftId, { working_docx_path: workingPath }) || draft;

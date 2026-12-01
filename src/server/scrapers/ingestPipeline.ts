@@ -61,7 +61,7 @@ import {
   tryConsumeScanVision
 } from '../services/ingestBudget.js';
 import { getCrawlerPorts, type CrawlerPorts } from './crawlerDeps.js';
-import { reportIgnoredError } from '../../shared/errors.js';
+import { asErrorLike, reportIgnoredError } from '../../shared/errors.js';
 
 export { UPFRONT_MAX_DOCS };
 export const MAX_DOCUMENTS_PER_TENDER = 5;
@@ -227,7 +227,8 @@ export async function fetchAndReadDocumentsUpfront(
         }
         if (result.needsVision) visionPendingUrls.push(url);
         extractions.push({ dossier: finalDoc, result });
-      } catch (err: any) {
+      } catch (errCaught) {
+        const err = asErrorLike(errCaught);
         controller.abort();
         console.warn(`[CrawlIngest] Upfront document fetch for ${tenderId} deferred (${url}):`, err.message);
         if (downloadCompleted) {
@@ -328,7 +329,8 @@ export function applyRescanToExistingTender(
               queuedNewScopeDocs = true;
               refreshTenderDocFetchStatus(existing.id);
             }
-          } catch (err: any) {
+          } catch (errCaught) {
+            const err = asErrorLike(errCaught);
             console.warn(`[CrawlIngest] Could not queue scope documents for ${existing.id}:`, err.message);
           }
         }
@@ -360,7 +362,8 @@ export function applyRescanToExistingTender(
             uncachedCandidates.map(url => ({ url, label: deriveDossierLabel(url) }))
           );
           if (added > 0) refreshTenderDocFetchStatus(existing.id);
-        } catch (err: any) {
+        } catch (errCaught) {
+          const err = asErrorLike(errCaught);
           console.warn(`[CrawlIngest] Could not queue re-scan documents for ${existing.id}:`, err.message);
         }
       }
@@ -370,7 +373,8 @@ export function applyRescanToExistingTender(
           { url: item.directUrl, label: DETAIL_DISCOVER_LABEL, priority: JOB_PRIORITY.primary }
         ]);
         if (added > 0) refreshTenderDocFetchStatus(existing.id);
-      } catch (err: any) {
+      } catch (errCaught) {
+        const err = asErrorLike(errCaught);
         console.warn(`[CrawlIngest] Could not queue detail discovery for ${existing.id}:`, err.message);
       }
     }
@@ -506,7 +510,8 @@ export function holdForDocumentScope(
       candidates.slice(0, UPFRONT_MAX_DOCS).map(url => ({ url, label: deriveDossierLabel(url) }))
     );
     refreshTenderDocFetchStatus(tenderId);
-  } catch (err: any) {
+  } catch (errCaught) {
+    const err = asErrorLike(errCaught);
     console.warn(`[CrawlIngest] Could not queue scope documents for ${tenderId}:`, err.message);
   }
   return { isNew: false, hasCorrigendum: false, matched: false, awaitingScope: true };
@@ -872,7 +877,8 @@ export async function processAndSaveTender(
         toQueue.map(url => ({ url, label: deriveDossierLabel(url) }))
       );
       refreshTenderDocFetchStatus(tenderId);
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       console.warn(`[CrawlIngest] Could not queue documents for ${tenderId}:`, err.message);
     }
   } else if (shouldQueueDetailDiscover) {
@@ -881,7 +887,8 @@ export async function processAndSaveTender(
         { url: item.directUrl, label: DETAIL_DISCOVER_LABEL, priority: JOB_PRIORITY.primary }
       ]);
       refreshTenderDocFetchStatus(tenderId);
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       console.warn(`[CrawlIngest] Could not queue detail discovery for ${tenderId}:`, err.message);
     }
   }

@@ -2,6 +2,7 @@ import { maxFileBytes } from './ingestBudget.js';
 import { reportNetworkOutcome, PASSIVE_SLOW_DOC_MS } from './networkMonitor.js';
 import { createSslTolerantDispatcher } from '../domain/tlsTransport.js';
 import { isHtmlContent } from '../domain/fileUtils.js';
+import { asErrorLike } from '../../shared/errors.js';
 
 export const SPPRA_API_BASE = 'https://apiprd.eprocure.gov.pk';
 export const SPPRA_LIST_URL = `${SPPRA_API_BASE}/websiteportal/publicportal/1.0.0/api/v1/publicportal/getallpublictenders`;
@@ -120,7 +121,8 @@ export async function fetchSppraJson<T = any>(
       } else {
         return (await res.json()) as T;
       }
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       if (opts?.signal?.aborted) {
         throw new Error(abortMessage, { cause: err });
       }

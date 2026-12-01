@@ -45,7 +45,7 @@ import { applyDocumentScopeToTracks, matchTracks } from '../domain/trackMatcher.
 import { applyDocumentResultToTender, reconcilePostDocumentDuplicate } from '../services/documentApply.js';
 import { Tender } from '../../shared/types.js';
 import { defaultNetworkMonitor, isTransientNetworkError, type NetworkMonitor } from '../services/networkMonitor.js';
-import { reportIgnoredError } from '../../shared/errors.js';
+import { type ErrorLike, asErrorLike, reportIgnoredError } from '../../shared/errors.js';
 
 /**
  * Background document worker (docs/13-ingestion-pipeline-plan.md, §3.3).
@@ -486,7 +486,8 @@ async function processJob(
       becameVisible = true;
     }
     return { outcome: 'completed', visibleChange: becameVisible };
-  } catch (err: any) {
+  } catch (errCaught) {
+    const err = asErrorLike(errCaught);
     if (isTransientNetworkError(err) || !activeNetworkMonitor.canRunHeavyTask()) {
       deferJob(job.id, 10, err?.message || 'Deferred due to transient network error');
       if (getTenderById(job.tender_id)) {
@@ -495,7 +496,7 @@ async function processJob(
       return { outcome: 'deferred', visibleChange: false };
     }
     const status = failJob(job.id, err?.message || String(err), {
-      permanent: Boolean(err?.permanent)
+      permanent: Boolean((err as ErrorLike & { permanent?: boolean }).permanent)
     });
     const currentTender = getTenderById(job.tender_id);
     if (currentTender) {

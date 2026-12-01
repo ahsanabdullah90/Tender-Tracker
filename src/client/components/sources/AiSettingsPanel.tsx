@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Button, Chip, FIELD_INPUT_CLASS } from '../../ui';
 import { apiMutate } from '../../utils/apiClient';
 import { DataSection, Field, StorageSummary } from './shared';
+import { asErrorLike } from '../../../shared/errors.js';
 
 interface AiSettingsPanelProps {
   storage: StorageSummary | null;
@@ -59,7 +60,8 @@ export function AiSettingsPanel({ storage, onStorageChange, onMessage, onReload 
       );
       setAiKeyInput('');
       onMessage(data.message || 'Google AI Studio settings updated.');
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       onMessage(err?.message || 'Could not save API key.');
     } finally {
       setAiSaving(false);
@@ -97,7 +99,8 @@ export function AiSettingsPanel({ storage, onStorageChange, onMessage, onReload 
       setTextAiKeyInput('');
       setTextAiDirty(false);
       onMessage(data.message || 'Text AI Engine settings updated.');
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       onMessage(err?.message || 'Could not save Text AI Engine settings.');
     } finally {
       setTextAiSaving(false);
@@ -373,7 +376,8 @@ export function AiSettingsPanel({ storage, onStorageChange, onMessage, onReload 
                 setBudgetsDirty(false);
                 onMessage('Document ingest budgets saved.');
                 void onReload();
-              } catch (err: any) {
+              } catch (errCaught) {
+                const err = asErrorLike(errCaught);
                 onMessage(err?.message || 'Could not save ingest budgets.');
               } finally {
                 setBudgetsSaving(false);

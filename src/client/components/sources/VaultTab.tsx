@@ -12,6 +12,7 @@ import { Button, Chip, Dialog, FIELD_INPUT_CLASS, Panel } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { fileToBase64, formatBytes } from '../../utils/format';
 import { Field } from './shared';
+import { asErrorLike } from '../../../shared/errors.js';
 
 const MAX_VAULT_UPLOAD_BYTES = 10 * 1024 * 1024;
 
@@ -155,7 +156,8 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
       resetCompanyForm();
       setMessage(`Saved company "${res.company.legal_name}".`);
       await loadAll();
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       setMessage(err?.message || 'Could not save company.');
     } finally {
       setSavingCompany(false);
@@ -228,7 +230,8 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
         setMessage(`Indexed ${indexedCount} document(s) (${totalChunks} RAG chunks total)${skippedNote}.`);
       }
       await loadAll();
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       setMessage(err?.message || 'Document upload failed.');
     } finally {
       setUploadingDoc(false);
@@ -248,7 +251,8 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
         `Extracted ${res.cards.length} unverified card(s) from "${doc.title}"${dupNote}. Click Verify to enable them.`
       );
       await loadAll();
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       setMessage(err?.message || `Could not extract cards from "${doc.title}".`);
     } finally {
       setExtractingDocId(null);
@@ -272,7 +276,8 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
       setCardNotes('');
       setMessage('Knowledge card added (unverified). Click Verify to enable it for Gap Analysis.');
       await loadAll();
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       setMessage(err?.message || 'Could not save knowledge card.');
     } finally {
       setSavingCard(false);

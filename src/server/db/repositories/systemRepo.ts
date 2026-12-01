@@ -7,6 +7,9 @@ import { db, BACKUPS_DIR, DOSSIERS_DIR, FIRM_VAULT_DIR, PROPOSALS_DIR } from '..
 import { deleteTenders, NOT_STAGING_SQL } from './tenderLifecycleRepo.js';
 import { SECRET_SETTING_KEYS, openSecret, sealSecret } from '../secretCipher.js';
 import { DigestAlertItem, DigestSummary } from '../../../shared/types.js';
+import { asErrorLike } from '../../../shared/errors.js';
+import type { CountRow } from '../rowTypes.js';
+import type { Tender } from '../../../shared/types.js';
 
 export function getAppSetting(key: string): string | null {
   try {
@@ -80,7 +83,7 @@ export function getDeepSeekConfig(): {
 
 export function getKpiStats() {
   // Staging rows (mid-ingest) are not counted until they are ready.
-  const totalTracked = (db.prepare(`SELECT COUNT(*) as c FROM tenders WHERE ${NOT_STAGING_SQL}`).get() as any).c;
+  const totalTracked = (db.prepare(`SELECT COUNT(*) as c FROM tenders WHERE ${NOT_STAGING_SQL}`).get() as CountRow).c;
 
   // Accurate Julian-day comparison handles both ISO 'T' and SQLite space formats cleanly
   const closingSoon = (
@@ -95,7 +98,7 @@ export function getKpiStats() {
     AND pipeline_status NOT IN ('Won', 'Passed')
   `
       )
-      .get() as any
+      .get() as CountRow
   ).c;
 
   // In active pipeline
@@ -107,7 +110,7 @@ export function getKpiStats() {
     WHERE pipeline_status IN ('Under Review', 'Preparing Bid', 'Submitted')
   `
       )
-      .get() as any
+      .get() as CountRow
   ).c;
 
   // Unread opportunities currently waiting in Inbox ('New Opportunity' / 'Watching')
@@ -121,7 +124,7 @@ export function getKpiStats() {
     AND COALESCE(viewed, 0) = 0
   `
       )
-      .get() as any
+      .get() as CountRow
   ).c;
 
   // Unacknowledged corrigenda
@@ -133,14 +136,16 @@ export function getKpiStats() {
     WHERE is_acknowledged = 0
   `
       )
-      .get() as any
+      .get() as CountRow
   ).c;
 
   // Portals online
-  const totalPortals = (db.prepare('SELECT COUNT(*) as c FROM portal_health').get() as any).c;
-  const onlinePortals = (db.prepare("SELECT COUNT(*) as c FROM portal_health WHERE status = 'online'").get() as any).c;
+  const totalPortals = (db.prepare('SELECT COUNT(*) as c FROM portal_health').get() as CountRow).c;
+  const onlinePortals = (
+    db.prepare("SELECT COUNT(*) as c FROM portal_health WHERE status = 'online'").get() as CountRow
+  ).c;
   const hitlRequiredCount = (
-    db.prepare("SELECT COUNT(*) as c FROM portal_health WHERE status = 'hitl_required'").get() as any
+    db.prepare("SELECT COUNT(*) as c FROM portal_health WHERE status = 'hitl_required'").get() as CountRow
   ).c;
 
   return {
@@ -160,6 +165,20 @@ export function getKpiStats() {
  * Queries active non-Passed/non-Won tenders closing within `withinHours` (default 48h),
  * unacknowledged corrigenda, and new matches discovered in the last 24h.
  */
+type ClosingDigestRow = Pick<
+  Tender,
+  | 'id'
+  | 'reference_no'
+  | 'title'
+  | 'organization'
+  | 'portal_id'
+  | 'portal_name'
+  | 'pipeline_status'
+  | 'closing_date_formatted'
+  | 'direct_url'
+  | 'is_bookmarked'
+> & { closing_date: string };
+
 export function getAlertsDigest(withinHours: number = 48): DigestSummary {
   const safeHours = Math.max(1, Math.min(336, Math.floor(withinHours) || 48));
   const nowMs = Date.now();
@@ -179,7 +198,7 @@ export function getAlertsDigest(withinHours: number = 48): DigestSummary {
     LIMIT 50
   `
     )
-    .all(`+${safeHours} hours`) as any[];
+    .all(`+${safeHours} hours`) as ClosingDigestRow[];
 
   const closingSoon: DigestAlertItem[] = closingRows.map(r => {
     const closeMs = new Date(r.closing_date).getTime();
@@ -208,7 +227,7 @@ export function getAlertsDigest(withinHours: number = 48): DigestSummary {
     SELECT COUNT(*) as c FROM corrigendum_logs WHERE is_acknowledged = 0
   `
         )
-        .get() as any
+        .get() as CountRow
     ).c || 0;
 
   const newMatchesLast24hCount =
@@ -221,7 +240,7 @@ export function getAlertsDigest(withinHours: number = 48): DigestSummary {
       AND julianday(created_at) >= julianday('now', '-24 hours')
   `
         )
-        .get() as any
+        .get() as CountRow
     ).c || 0;
 
   return {
@@ -401,7 +420,8 @@ export async function backupDatabase(): Promise<{
         proposalsDir: PROPOSALS_DIR,
         destZipPath: bundlePath
       });
-    } catch (bundleErr: any) {
+    } catch (bundleErrCaught) {
+      const bundleErr = asErrorLike(bundleErrCaught);
       console.warn('[Tender Tracker DB] Backup bundle note:', bundleErr?.message || String(bundleErr));
     }
 
@@ -457,7 +477,8 @@ export async function backupNow(): Promise<BackupInfo | null> {
         proposalsDir: PROPOSALS_DIR,
         destZipPath: bundlePath
       });
-    } catch (bundleErr: any) {
+    } catch (bundleErrCaught) {
+      const bundleErr = asErrorLike(bundleErrCaught);
       console.warn('[Tender Tracker DB] Manual bundle note:', bundleErr?.message || String(bundleErr));
     }
     const entry = listBackups().find(b => b.name === name) ?? null;

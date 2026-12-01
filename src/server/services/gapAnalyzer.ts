@@ -15,6 +15,7 @@ import { getAiClient, generateWithFallback, hasTextAiEngine } from './ocrService
 import { tryConsumeDailyAiText } from './ingestBudget.js';
 import { retrieveTopChunks } from './ragService.js';
 import type { CompanyProfile, ComplianceGapItem, GapReport, KnowledgeCard, Tender } from '../../shared/types.js';
+import { asErrorLike } from '../../shared/errors.js';
 
 function normalizeGapItem(raw: any): ComplianceGapItem | null {
   if (!raw || typeof raw !== 'object') return null;
@@ -335,7 +336,8 @@ Return strictly valid JSON with keys:
             return parsed;
           }
         }
-      } catch (err: any) {
+      } catch (errCaught) {
+        const err = asErrorLike(errCaught);
         console.warn('[GapAnalyzer] Gemini fallback failed:', err instanceof Error ? err.message : String(err));
       }
     }

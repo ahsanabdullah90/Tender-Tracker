@@ -3,6 +3,7 @@ import { AlertTriangle, Trash2 } from 'lucide-react';
 import { Tender, CachedDossier } from '../../../shared/types';
 import { Button, Dialog } from '../../ui';
 import { asList, formatMegabytes } from '../../utils/format';
+import { asErrorLike } from '../../../shared/errors.js';
 
 interface DeleteTenderModalProps {
   tender: Tender;
@@ -25,7 +26,8 @@ export function DeleteTenderModal({ tender, isOpen, onClose, onConfirmDelete }: 
     try {
       await onConfirmDelete(tender.id);
       onClose();
-    } catch (err: any) {
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
       setError(err?.message || 'Failed to delete tender.');
       setIsDeleting(false);
     }

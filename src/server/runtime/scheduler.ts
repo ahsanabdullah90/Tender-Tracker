@@ -30,6 +30,7 @@ import { drainDocumentQueue, recoverFailedSppraDocumentJobs, type WorkerReport }
 import { defaultNetworkMonitor, type NetworkMonitor } from '../services/networkMonitor.js';
 import { sendDigestEmail as sendSmtpDigestEmail, type SmtpDeliveryConfig } from '../services/smtpDigest.js';
 import { validateExternalHttpUrl } from '../services/urlSafety.js';
+import { asErrorLike } from '../../shared/errors.js';
 
 export { getPktDateKey };
 
@@ -484,7 +485,8 @@ export class SchedulerController {
       try {
         await effectivePorts.sendDigestWebhook(settings.webhookUrl, summary);
         dispatched++;
-      } catch (err: any) {
+      } catch (errCaught) {
+        const err = asErrorLike(errCaught);
         errors.push(err instanceof Error ? err : new Error(String(err)));
       }
     }
@@ -493,7 +495,8 @@ export class SchedulerController {
       try {
         await effectivePorts.sendDigestEmail(smtpConfig, summary);
         dispatched++;
-      } catch (err: any) {
+      } catch (errCaught) {
+        const err = asErrorLike(errCaught);
         errors.push(err instanceof Error ? err : new Error(String(err)));
       }
     }
@@ -530,7 +533,8 @@ export class SchedulerController {
         try {
           await this.ports.startCrawlerScan(portal.id, true);
           checkedCount++;
-        } catch (err: any) {
+        } catch (errCaught) {
+          const err = asErrorLike(errCaught);
           checkedCount++;
           updatePortalHealth(portal.id, {
             last_error_message: `Daily health check: Portal remains unreachable (${err.message})`

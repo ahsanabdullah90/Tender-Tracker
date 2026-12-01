@@ -11,6 +11,7 @@ import type {
   VaultDocumentKind
 } from '../../../shared/types.js';
 import { reportIgnoredError } from '../../../shared/errors.js';
+import type { KnowledgeCardRow, SqlValue } from '../rowTypes.js';
 
 // ---------------------------------------------------------------------------
 // Companies Registry
@@ -226,7 +227,7 @@ export function listChunksForRetrieval(companyIds?: string[]): StoredKbChunk[] {
 // Layer 2A: Typed Knowledge Cards (Verification Gate & Expiry)
 // ---------------------------------------------------------------------------
 
-function parseCardRow(row: any): KnowledgeCard {
+function parseCardRow(row: KnowledgeCardRow): KnowledgeCard {
   const fields: Record<string, any> =
     typeof row.fields === 'string' && row.fields.trim()
       ? safeJsonParse<Record<string, any>>(row.fields, {})
@@ -243,7 +244,7 @@ export function listKnowledgeCards(filters?: {
   verifiedOnly?: boolean;
 }): KnowledgeCard[] {
   const clauses: string[] = [];
-  const params: any[] = [];
+  const params: SqlValue[] = [];
   if (filters?.companyId) {
     clauses.push('company_id = ?');
     params.push(filters.companyId);
@@ -262,12 +263,12 @@ export function listKnowledgeCards(filters?: {
   const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
   const rows = db
     .prepare(`SELECT * FROM knowledge_cards ${where} ORDER BY verified DESC, updated_at DESC`)
-    .all(...params) as any[];
+    .all(...params) as KnowledgeCardRow[];
   return rows.map(parseCardRow);
 }
 
 export function getKnowledgeCardById(id: string): KnowledgeCard | null {
-  const row = db.prepare('SELECT * FROM knowledge_cards WHERE id = ?').get(id) as any;
+  const row = db.prepare('SELECT * FROM knowledge_cards WHERE id = ?').get(id) as KnowledgeCardRow | undefined;
   return row ? parseCardRow(row) : null;
 }
 
@@ -339,7 +340,7 @@ export function getExpiringStatutoryCards(withinDays: number = 30): Array<Knowle
       ORDER BY julianday(valid_until) ASC
     `
     )
-    .all(withinDays) as any[];
+    .all(withinDays) as KnowledgeCardRow[];
   const nowMs = Date.now();
   return rows.map(r => {
     const parsed = parseCardRow(r);
