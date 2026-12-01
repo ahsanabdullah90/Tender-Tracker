@@ -163,7 +163,7 @@ export class PlaywrightManager {
         if (this.activeHitlContexts.has(portalId)) {
           try {
             await this.activeHitlContexts.get(portalId).close();
-          } catch {}
+          } catch { /* stale context may already be closed */ }
           this.activeHitlContexts.delete(portalId);
         }
 
@@ -207,7 +207,7 @@ export class PlaywrightManager {
         }
         try {
           await openedBrowser.close?.();
-        } catch {}
+        } catch { /* browser may already be closed */ }
       }
       console.warn(`Local browser launch for ${portalId} encountered:`, err.message);
       return {
@@ -232,7 +232,7 @@ export class PlaywrightManager {
       this.activeHitlContexts.delete(portalId);
       try {
         Promise.resolve(ctx?.close?.()).catch(() => {});
-      } catch {}
+      } catch { /* context may already be closed */ }
     }
 
     updatePortalHealth(portalId, {
@@ -249,7 +249,7 @@ export class PlaywrightManager {
       entries.map(async ([, ctx]) => {
         try {
           await ctx?.close?.();
-        } catch {}
+        } catch { /* context may already be closed */ }
       })
     );
   }

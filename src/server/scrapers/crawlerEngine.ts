@@ -578,7 +578,7 @@ export async function scrapePortal(
       playwrightError = pwErr;
       console.warn(`[Crawler] Playwright execution failed for ${portal.id}:`, pwErr?.message || pwErr);
       if (browser) {
-        try { await browser.close(); } catch {}
+        try { await browser.close(); } catch { /* browser may already be closed */ }
       }
     }
   }
@@ -625,7 +625,7 @@ export async function scrapePortal(
     throw fetchError || new Error('Scrape connection failure');
   }
 
-  let result = parsePortalHtml(html, portal);
+  const result = parsePortalHtml(html, portal);
   result.items = sanitizeScrapedItems(result.items, portal);
 
   // Rule 2: Non-Destructive Redirect Handling — only update in-memory URL if redirect target is valid and yielded tenders

@@ -10,6 +10,7 @@ import type {
   KnowledgeCardType,
   VaultDocumentKind
 } from '../../../shared/types.js';
+import { reportIgnoredError } from '../../../shared/errors.js';
 
 // ---------------------------------------------------------------------------
 // Companies Registry
@@ -75,7 +76,7 @@ export function deleteCompany(id: string): boolean {
     if (companyDir && fs.existsSync(companyDir)) {
       try {
         fs.rmSync(companyDir, { recursive: true, force: true });
-      } catch {}
+      } catch (err) { reportIgnoredError('FirmVault', err); }
     }
     const vaultRoot = path.resolve(FIRM_VAULT_DIR);
     for (const assetPath of [existing?.logo_path, existing?.letterhead_path]) {
@@ -84,7 +85,7 @@ export function deleteCompany(id: string): boolean {
       if (resolved.startsWith(vaultRoot + path.sep) && fs.existsSync(resolved)) {
         try {
           fs.unlinkSync(resolved);
-        } catch {}
+        } catch (err) { reportIgnoredError('FirmVault', err); }
       }
     }
   }

@@ -46,7 +46,7 @@ export function detectRfpPrescribedForms(tenderId: string): RfpPrescribedForm[] 
   if (!tender) return [];
 
   const extractedText = getTenderExtractedText(tenderId);
-  let fullText = [extractedText, tender.description || ''].filter(Boolean).join('\n');
+  const fullText = [extractedText, tender.description || ''].filter(Boolean).join('\n');
   const { sourceDoc, fidelity } = inferSourceFidelity(tender, extractedText.length);
 
   const rawLines = fullText.split(/\r?\n/);

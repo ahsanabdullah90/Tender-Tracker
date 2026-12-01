@@ -274,7 +274,7 @@ export function renameDossierToCanonical(
     for (const f of fs.readdirSync(tenderDir)) {
       if (f.toLowerCase() !== currentFilename.toLowerCase()) siblingNames.add(f.toLowerCase());
     }
-  } catch {}
+  } catch { /* missing folder means no sibling names */ }
   for (const other of allDossiers) {
     if (other === dossier || other.localPath === dossier.localPath) continue;
     const otherName = safeDecodeURIComponent(path.basename(other.localPath || ''));

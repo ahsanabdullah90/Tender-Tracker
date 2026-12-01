@@ -47,7 +47,7 @@ tests/
 - **Routes, Contracts & PDF Benchmark**: `tests/api/routes.test.ts` covers `/api/tenders/*`, `/api/portals/*`, `/api/tracks/*`, `/api/scan/*`, `/api/system/*`, `/api/vault/*`, `/api/proposals/*`, CSV formula neutralization, and dossier path-safety; `tests/unit/pdf-benchmark.test.ts` benchmarks deterministic local vs. Vision PDF extraction fixtures in isolation.
 
 ```powershell
-# Run full quality gate: TypeScript typecheck, all Vitest suites, and production client/server builds
+# Run full quality gate: typecheck + oxlint, Prettier check, all Vitest suites, and production client/server builds
 npm run verify
 
 # Run all unit, db, scraper, API, and UI tests
@@ -59,12 +59,20 @@ npm run test:watch
 # Run tests with V8 coverage analysis
 npm run test:coverage
 
-# Run TypeScript type check
+# Run TypeScript type check only
+npm run typecheck
+
+# Run type check plus oxlint static analysis (.oxlintrc.json; no-empty, rules-of-hooks, Vitest rules are errors)
 npm run lint
+
+# Apply oxlint auto-fixes / Prettier formatting, or only check formatting
+npm run lint:fix
+npm run format
+npm run format:check
 
 # Build production client and server bundles
 npm run build
 
-# Probe live connectivity against all 22 government procurement portals
+# Probe live connectivity against all 23 canonical procurement portals
 npm run probe:portals
 ```

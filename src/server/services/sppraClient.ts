@@ -122,7 +122,7 @@ export async function fetchSppraJson<T = any>(
       }
     } catch (err: any) {
       if (opts?.signal?.aborted) {
-        throw new Error(abortMessage);
+        throw new Error(abortMessage, { cause: err });
       }
       if (typeof err?.statusCode === 'number' && !isRetryableSppraStatus(err.statusCode)) {
         throw err;

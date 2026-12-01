@@ -21,7 +21,7 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryS
   private handleReturnToInbox = () => {
     try {
       localStorage.setItem('tt_section', 'inbox');
-    } catch {}
+    } catch { /* storage can be unavailable in private mode */ }
     window.location.reload();
   };
 

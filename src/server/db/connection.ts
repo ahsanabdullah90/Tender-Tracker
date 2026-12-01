@@ -14,6 +14,7 @@ import {
   DB_PATH,
   ensureDataDirectories
 } from '../domain/paths.js';
+import { reportIgnoredError } from '../../shared/errors.js';
 
 export {
   DATA_DIR,
@@ -44,7 +45,7 @@ db.pragma('foreign_keys = ON');
 export function closeDatabase(): void {
   try {
     db.pragma('wal_checkpoint(TRUNCATE)');
-  } catch {}
+  } catch (err) { reportIgnoredError('Database', err); }
   db.close();
 }
 

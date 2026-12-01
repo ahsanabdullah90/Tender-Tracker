@@ -329,6 +329,7 @@ export async function summarizeTenderTextWithAI(params: {
 
   // Pre-process and sanitize raw portal text: strip unprintable control characters and limit length
   const cleanText = params.rawText
+    // oxlint-disable-next-line no-control-regex -- stripping control characters is the intent
     .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
     .trim()
     .slice(0, 15000);
@@ -461,6 +462,7 @@ export async function extractTenderListFromHtmlWithAI(params: {
   }
 
   const cleanDigest = params.compactedHtml
+    // oxlint-disable-next-line no-control-regex -- stripping control characters is the intent
     .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
     .trim()
     .slice(0, 25000);

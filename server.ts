@@ -15,6 +15,7 @@ import { errorHandler } from './src/server/routes/httpErrors.js';
 import { localOriginGuard } from './src/server/routes/localOriginGuard.js';
 import { initSessionLogger, closeSessionLogger, requestLoggerMiddleware } from './src/server/services/logger.js';
 import { terminateLocalOcrWorker } from './src/server/services/localOcrService.js';
+import { reportIgnoredError } from './src/shared/errors.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -50,7 +51,7 @@ export async function startServer(ctx: RuntimeContext = getDefaultRuntimeContext
     // like with like.
     try { await backfillModelEmbeddings(1000); } catch (err) { console.warn('[Embedding Engine] Backfill failed:', err); }
     if (isShuttingDown) return;
-    try { reScoreTendersAgainstTracks(); } catch {}
+    try { reScoreTendersAgainstTracks(); } catch (err) { reportIgnoredError('Startup', err); }
   });
 
   const app = createApp(ctx);
@@ -103,7 +104,7 @@ export async function startServer(ctx: RuntimeContext = getDefaultRuntimeContext
         try {
           closeDatabase();
           console.log('[Tender Tracker] Database closed cleanly.');
-        } catch {}
+        } catch (err) { reportIgnoredError('Shutdown', err); }
         closeSessionLogger('Clean Shutdown');
         process.exit(0);
       };
@@ -116,7 +117,7 @@ export async function startServer(ctx: RuntimeContext = getDefaultRuntimeContext
       });
       try {
         server.closeAllConnections?.();
-      } catch {}
+      } catch { /* closeAllConnections is optional on older Node versions */ }
     });
   };
 

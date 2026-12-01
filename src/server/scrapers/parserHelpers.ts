@@ -598,7 +598,7 @@ export async function enrichUndatedItemsFromDetailPages(
             if (!it.attachmentUrls.includes(absUrl)) it.attachmentUrls.push(absUrl);
           }
         });
-      } catch {}
+      } catch { /* attachment scan is best-effort on malformed markup */ }
     })
   );
 }

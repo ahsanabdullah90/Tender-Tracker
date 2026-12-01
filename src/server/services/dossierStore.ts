@@ -15,6 +15,7 @@ import {
   isGenericOrNoisyLabel,
   parseContentDispositionFilename
 } from './dossierNaming.js';
+import { reportIgnoredError } from '../../shared/errors.js';
 
 export type { DocType };
 export { getMimeTypeFromExt, inferDocType };
@@ -61,7 +62,7 @@ export function saveTenderDocument(
   if (needsTenderLookup) {
     try {
       tender = getTenderById(tenderId);
-    } catch {}
+    } catch (err) { reportIgnoredError('DossierStore', err); }
   }
 
   const portalCode = meta.portalCode || (tender?.portal_id ? getPortalFileCode(tender.portal_id) : 'GEN');
@@ -190,7 +191,7 @@ export function saveTenderDocument(
       fs.writeFileSync(tempPath, buffer);
       fs.renameSync(tempPath, finalPath);
     } catch (err) {
-      try { if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath); } catch {}
+      try { if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath); } catch { /* temp file cleanup is best-effort */ }
       throw err;
     }
   }

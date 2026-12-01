@@ -56,6 +56,7 @@ import {
   tryConsumeScanVision
 } from '../services/ingestBudget.js';
 import { getCrawlerPorts, type CrawlerPorts } from './crawlerDeps.js';
+import { reportIgnoredError } from '../../shared/errors.js';
 
 export { UPFRONT_MAX_DOCS };
 export const MAX_DOCUMENTS_PER_TENDER = 5;
@@ -457,7 +458,7 @@ export function holdForDocumentScope(tenderId: string, item: RawScrapedItem, por
   }
   try {
     if (isTenderSuppressed(tenderId, tenderId, normalizedClosing)) return NOT_MATCHED;
-  } catch {}
+  } catch (err) { reportIgnoredError('Ingest', err); }
 
   const inferredPublish = item.publishDate ? null : inferPublishDateFromUrl(item.directUrl) || candidates.map(inferPublishDateFromUrl).find(Boolean) || null;
   upsertScrapedTender(buildScrapedTenderPayload(
@@ -567,7 +568,7 @@ export async function processAndSaveTender(
     if (isTenderSuppressed(tenderId, canonicalId, item.closingDate)) {
       return { isNew: false, hasCorrigendum: false, matched: true };
     }
-  } catch {}
+  } catch (err) { reportIgnoredError('Ingest', err); }
 
   // Never carry an unparseable closing date forward: B6 would skip it (NaN) and SQLite's
   // julianday() would return NULL, exempting the tender from every expiry/retention query.
@@ -682,7 +683,7 @@ export async function processAndSaveTender(
         if (upfront.dossiers.length) purgeTenderFiles([tenderId]);
         try {
           recordTenderSuppression(tenderId, canonicalId, item.closingDate, 'auto-expired');
-        } catch {}
+        } catch (err) { reportIgnoredError('Ingest', err); }
         return { isNew: false, hasCorrigendum: false, matched: true };
       }
       // Past its stated time but still on the deadline day: stored as closed, never deleted
@@ -715,7 +716,7 @@ export async function processAndSaveTender(
       if (runUpfront) deleteStagedTender(tenderId);
       if (upfront.dossiers.length) purgeTenderFiles([tenderId]);
       // Suppress so the next scan does not re-download and re-read the same stale notice.
-      try { recordTenderSuppression(tenderId, canonicalId, null, 'stale'); } catch {}
+      try { recordTenderSuppression(tenderId, canonicalId, null, 'stale'); } catch (err) { reportIgnoredError('Ingest', err); }
       return { isNew: false, hasCorrigendum: false, matched: true };
     }
   }
@@ -724,7 +725,7 @@ export async function processAndSaveTender(
   if (!item.closingDate && referencesOnlyPriorYears(`${item.title} ${item.directUrl}`)) {
     if (runUpfront) deleteStagedTender(tenderId);
     if (upfront.dossiers.length) purgeTenderFiles([tenderId]);
-    try { recordTenderSuppression(tenderId, canonicalId, null, 'stale'); } catch {}
+    try { recordTenderSuppression(tenderId, canonicalId, null, 'stale'); } catch (err) { reportIgnoredError('Ingest', err); }
     return { isNew: false, hasCorrigendum: false, matched: true };
   }
 

@@ -21,8 +21,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Lint (Type Check)
+      - name: Lint (type check + oxlint)
         run: npm run lint
+
+      - name: Format check
+        run: npm run format:check
+
+      - name: Dependency audit
+        run: npm audit --audit-level=moderate
 
       - name: Build
         run: npm run build

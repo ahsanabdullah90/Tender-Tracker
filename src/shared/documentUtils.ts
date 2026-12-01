@@ -70,7 +70,7 @@ export function sanitizeOriginUrl(url?: string | null, fallback?: string): strin
       if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
         return parsed.origin;
       }
-    } catch {}
+    } catch { /* invalid URL; try the fallback */ }
   }
   if (typeof fallback === 'string' && fallback.trim()) {
     try {
@@ -78,7 +78,7 @@ export function sanitizeOriginUrl(url?: string | null, fallback?: string): strin
       if (fb.protocol === 'http:' || fb.protocol === 'https:') {
         return fb.origin;
       }
-    } catch {}
+    } catch { /* invalid fallback URL; return the default */ }
   }
   return '';
 }

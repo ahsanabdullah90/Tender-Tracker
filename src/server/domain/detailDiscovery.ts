@@ -153,7 +153,7 @@ export function resolveAntiHallucinatedUrl(
     try {
       const parsed = new URL(candidate.url);
       isBareRoot = parsed.pathname === '/' && parsed.search === '';
-    } catch {}
+    } catch { /* invalid URL is not a bare root */ }
     if (isBareRoot && candidateText.length < 8) continue;
 
     let score = 0;

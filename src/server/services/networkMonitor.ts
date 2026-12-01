@@ -86,12 +86,12 @@ function defaultProbeEndpoint(
     );
 
     hardTimer = setTimeout(() => {
-      try { req.destroy(); } catch {}
+      try { req.destroy(); } catch { /* socket may already be destroyed */ }
       finish({ ok: false, latencyMs: null, error: 'Probe timed out' });
     }, timeoutMs + 250);
 
     req.on('timeout', () => {
-      try { req.destroy(); } catch {}
+      try { req.destroy(); } catch { /* socket may already be destroyed */ }
       finish({ ok: false, latencyMs: null, error: 'Probe timed out' });
     });
 

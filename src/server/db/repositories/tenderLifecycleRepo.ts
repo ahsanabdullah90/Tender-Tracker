@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { db, generateRecordId, DOSSIERS_DIR, PROPOSALS_DIR } from '../connection.js';
 import { purgeTenderDirsOnDisk, resolveSafeSubdir } from '../../domain/fileUtils.js';
+import { reportIgnoredError } from '../../../shared/errors.js';
 
 /**
  * Rows in 'staging' are mid-ingest (documents still being checked) and must not be visible as
@@ -392,7 +393,7 @@ function purgeTenderDirectories(tenderIds: string[]): { purged: string[]; queued
     if (proposalDir && fs.existsSync(proposalDir)) {
       try {
         fs.rmSync(proposalDir, { recursive: true, force: true });
-      } catch {}
+      } catch (err) { reportIgnoredError('TenderDelete', err); }
     }
   }
   return purgeTenderDirsOnDisk(

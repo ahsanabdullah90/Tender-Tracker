@@ -11,7 +11,7 @@ interface HighlightedDescriptionProps {
 export function HighlightedDescription({ text, keywords }: HighlightedDescriptionProps) {
   const cleanKeywords = useMemo(() => {
     return keywords
-      .map(k => k.replace(/^[✨🔍#\s]+/, '').trim())
+      .map(k => k.replace(/^[✨🔍#\s]+/u, '').trim())
       .filter(k => k.length > 2);
   }, [keywords]);
 

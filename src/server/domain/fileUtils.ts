@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import type { DocType } from '../../shared/types.js';
 import { isCorrigendumLabel, safeDecodeURIComponent } from '../../shared/documentUtils.js';
+import { reportIgnoredError } from '../../shared/errors.js';
 
 export function getPathSizeBytes(targetPath: string): number {
   try {
@@ -169,7 +170,7 @@ export function detectExtensionAndMime(
       if (/^https?:\/\//i.test(targetPath)) {
         targetPath = new URL(targetPath).pathname;
       }
-    } catch {}
+    } catch { /* not a URL; keep the raw path */ }
     const fileExt = path.extname(targetPath.split('?')[0]).toLowerCase();
     if (fileExt && /^\.[a-z0-9]{2,5}$/.test(fileExt)) {
       return { ext: fileExt, mimeType: getMimeTypeFromExt(fileExt) };
@@ -203,7 +204,7 @@ function extractUrlClues(remoteUrl?: string | null): string {
       try {
         const decoded = Buffer.from(fileParam, 'base64').toString('utf8').trim();
         if (/^[\w./-\s]+$/.test(decoded)) parts.push(decoded);
-      } catch {}
+      } catch { /* not valid base64; ignore this hint */ }
     }
 
     const baseName = path.basename(parsed.pathname);
@@ -212,7 +213,7 @@ function extractUrlClues(remoteUrl?: string | null): string {
       try {
         const decoded = Buffer.from(metaMatch[1], 'base64').toString('utf8').trim();
         if (decoded) parts.push(decoded);
-      } catch {}
+      } catch { /* not valid base64; ignore this hint */ }
     }
   } catch {
     parts.push(safeDecodeURIComponent(remoteUrl));
@@ -280,7 +281,7 @@ export function purgeTenderDirsOnDisk(
   if (!fs.existsSync(trashDir)) {
     try {
       fs.mkdirSync(trashDir, { recursive: true });
-    } catch {}
+    } catch (err) { reportIgnoredError('FileUtils', err); }
   }
 
   for (const id of tenderIds) {

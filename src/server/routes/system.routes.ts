@@ -47,6 +47,7 @@ import { getIngestBudgetSettings, updateIngestBudgetSettings } from '../services
 import { isValidEmailAddress, parseEmailRecipients, validateSmtpHost } from '../services/smtpDigest.js';
 import { generateTenderIcs } from '../services/calendarExport.js';
 import { isInboxTenderStatus } from '../../shared/types.js';
+import { reportIgnoredError } from '../../shared/errors.js';
 
 const exportIcsQuerySchema = v.object({
   tenderId: v.optional(v.string({ trim: true })),
@@ -557,7 +558,7 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
     let counts = { totalTenders: 0, indexedTenders: 0, modelIndexedTenders: 0 };
     try {
       counts = countTenderEmbeddingsBySpace();
-    } catch {}
+    } catch (err) { reportIgnoredError('SystemRoutes', err); }
 
     res.json({
       ...engineStatus,

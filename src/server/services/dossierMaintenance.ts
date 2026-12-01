@@ -33,6 +33,7 @@ import {
   safeRenameFile,
   shouldUpgradeDocType
 } from './dossierNaming.js';
+import { reportIgnoredError } from '../../shared/errors.js';
 
 export const TRASH_DIR = path.resolve(DOSSIERS_DIR, '.trash');
 
@@ -40,7 +41,7 @@ export const TRASH_DIR = path.resolve(DOSSIERS_DIR, '.trash');
 if (!fs.existsSync(TRASH_DIR)) {
   try {
     fs.mkdirSync(TRASH_DIR, { recursive: true });
-  } catch {}
+  } catch (err) { reportIgnoredError('DossierMaintenance', err); }
 }
 
 /**
@@ -71,7 +72,7 @@ export function migrateDossierFilenames(): { tendersUpdated: number; filesRename
           usedNames.add(diskFile.toLowerCase());
         }
       }
-    } catch {}
+    } catch (err) { reportIgnoredError('DossierMaintenance', err); }
 
     let rowChanged = false;
     const updatedDossiers: CachedDossier[] = dossiers.map(doc => {
@@ -205,7 +206,7 @@ export async function reclassifyExistingDossiersFromText(options?: { force?: boo
         if (renamed || renamedDoc.docType !== doc.docType) {
           filesReclassified++;
         }
-      } catch {}
+      } catch (err) { reportIgnoredError('DossierMaintenance', err); }
     }
 
     if (rowChanged) {
@@ -259,7 +260,7 @@ export function retryPendingFilePurges(): number {
         cleared++;
       }
     }
-  } catch {}
+  } catch (err) { reportIgnoredError('DossierMaintenance', err); }
   return cleared;
 }
 
@@ -314,7 +315,7 @@ export function reconcileDossiers(options: { dryRun?: boolean; graceMinutes?: nu
           }
         }
       }
-    } catch {}
+    } catch (err) { reportIgnoredError('DossierMaintenance', err); }
   }
 
   // 3. Drop cached_dossiers entries pointing to missing files on disk
@@ -358,9 +359,9 @@ export function reconcileDossiers(options: { dryRun?: boolean; graceMinutes?: nu
               fs.rmSync(itemPath, { recursive: true, force: true });
             }
           }
-        } catch {}
+        } catch (err) { reportIgnoredError('DossierMaintenance', err); }
       }
-    } catch {}
+    } catch (err) { reportIgnoredError('DossierMaintenance', err); }
   }
 
   return result;

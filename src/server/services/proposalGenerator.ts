@@ -299,7 +299,7 @@ function writeBufferAtomically(destPath: string, buffer: Buffer): string {
     fs.writeFileSync(tempPath, buffer);
     fs.renameSync(tempPath, destPath);
   } catch (err) {
-    try { if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath); } catch {}
+    try { if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath); } catch { /* temp file cleanup is best-effort */ }
     throw err;
   }
   return crypto.createHash('sha256').update(buffer).digest('hex');

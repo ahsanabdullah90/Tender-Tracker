@@ -142,7 +142,7 @@ export function parseDateString(raw: string): string | null {
         return fallback.toISOString();
       }
     }
-  } catch {}
+  } catch { /* unparseable date falls through to the next strategy */ }
 
   return null;
 }
@@ -490,7 +490,7 @@ export function extractDatesFromText(
   const publishLabelRegex = new RegExp(`(?:publish(?:ed)?|posted|advertised|issue(?:d)?|opening|create(?:d)?|creation)(?:[\\s\\w]{0,20}?)(?:[:\\s-])\\s*(${DATE_CANDIDATE_PATTERN})`, 'i');
 
   const publishMatch = rowText.match(publishLabelRegex);
-  let publishDate: string | null = publishMatch ? parseDateString(publishMatch[1]) : null;
+  const publishDate: string | null = publishMatch ? parseDateString(publishMatch[1]) : null;
 
   let closingDate: string | null = null;
   const nonClosingDates = new Set<string>();

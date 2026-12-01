@@ -34,6 +34,7 @@ import {
   downloadUndpSharepointFileBuffer
 } from './undpSharepointClient.js';
 import { isTransientNetworkError, reportNetworkOutcome, PASSIVE_SLOW_DOC_MS } from './networkMonitor.js';
+import { reportIgnoredError } from '../../shared/errors.js';
 
 export { detectExtensionAndMime };
 
@@ -83,7 +84,7 @@ export function deriveDossierLabel(remoteUrl: string, fallbackLabel?: string, in
             return cleanDecoded;
           }
         }
-      } catch {}
+      } catch { /* undecodable name; try the next naming strategy */ }
     }
 
     // 1b. Check for EPMS PPRA ?file=<base64> pattern (e.g. tender_attachments/bidding-document_1_415.pdf)
@@ -124,7 +125,7 @@ export function deriveDossierLabel(remoteUrl: string, fallbackLabel?: string, in
           return folderLabel;
         }
       }
-    } catch {}
+    } catch { /* undecodable name; try the next naming strategy */ }
 
     // 2. Check if raw filename is meaningful (not an opaque hash or ID)
     const baseNameWithoutExt = rawFilename.replace(/\.[a-z0-9]+$/i, '');
@@ -141,7 +142,7 @@ export function deriveDossierLabel(remoteUrl: string, fallbackLabel?: string, in
         return humanized;
       }
     }
-  } catch {}
+  } catch { /* undecodable name; try the next naming strategy */ }
 
   const urlInferred = inferDocType('', remoteUrl);
   const urlFallback = urlInferred !== 'other' ? formatDocTypeDisplayLabel(urlInferred) : 'Bidding Document';
@@ -184,7 +185,7 @@ export async function downloadAndCacheDossier(
     : label.trim();
 
   let hostForTelemetry = '';
-  try { hostForTelemetry = new URL(remoteUrl).hostname; } catch {}
+  try { hostForTelemetry = new URL(remoteUrl).hostname; } catch { /* invalid URL leaves telemetry host unset */ }
   const startedAt = Date.now();
 
   try {
@@ -211,7 +212,7 @@ export async function downloadAndCacheDossier(
     let tender: ReturnType<typeof getTenderById> | undefined;
     try {
       tender = getTenderById(tenderId);
-    } catch {}
+    } catch (err) { reportIgnoredError('Dossier', err); }
 
     const portalId = tender?.portal_id ?? options?.tenderMeta?.portalId ?? null;
     const referenceNo = tender?.reference_no ?? options?.tenderMeta?.referenceNo ?? null;
@@ -223,7 +224,7 @@ export async function downloadAndCacheDossier(
       if (candidateName && candidateName !== '/' && !/^download$/i.test(candidateName)) {
         remoteBasename = safeDecodeURIComponent(candidateName);
       }
-    } catch {}
+    } catch { /* invalid URL keeps the default basename */ }
 
     return saveTenderDocument(tenderId, buffer, {
       portalCode: portalId ? getPortalFileCode(portalId) : undefined,
@@ -245,7 +246,7 @@ export async function downloadAndCacheDossier(
     if (hostForTelemetry && transient) {
       reportNetworkOutcome(hostForTelemetry, false, { isTimeout: true });
     }
-    try { options?.onError?.(errObj, { isTransientNetwork: transient }); } catch {}
+    try { options?.onError?.(errObj, { isTransientNetwork: transient }); } catch { /* a throwing onError callback must not mask the download error */ }
     console.warn(`Failed to download dossier from ${remoteUrl}:`, errObj.message || err);
     return null;
   }
@@ -264,7 +265,7 @@ export function saveManualDossier(
   let tender: ReturnType<typeof getTenderById> | undefined;
   try {
     tender = getTenderById(tenderId);
-  } catch {}
+  } catch (err) { reportIgnoredError('Dossier', err); }
 
   const rawExt = path.extname(originalFilename || '').toLowerCase();
   const detected = detectExtensionAndMime(buffer, explicitMimeType, originalFilename);

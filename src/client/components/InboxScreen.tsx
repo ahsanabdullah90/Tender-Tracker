@@ -167,7 +167,7 @@ export function InboxScreen(props: InboxScreenProps) {
       }
       const pid = t.portal_id || 'other';
       const existing = map.get(pid);
-      const isUnread = !Boolean(t.viewed) && !viewedIds.has(t.id);
+      const isUnread = !t.viewed && !viewedIds.has(t.id);
       if (existing) {
         existing.total_count += 1;
         if (isUnread) existing.unread_count += 1;

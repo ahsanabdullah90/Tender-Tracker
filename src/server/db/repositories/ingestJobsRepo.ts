@@ -8,6 +8,7 @@ import {
   isCorrigendumLabel
 } from '../../../shared/documentUtils.js';
 import { isDetailPageDiscoveryUrl } from '../../domain/detailDiscovery.js';
+import { reportIgnoredError } from '../../../shared/errors.js';
 
 export { isDetailPageDiscoveryUrl };
 
@@ -243,7 +244,7 @@ export function requeueFailedJobs(tenderId: string): number {
         newlyQueued = enqueueDocumentJobs(tenderId, urls.map(url => ({ url })));
       }
     }
-  } catch {}
+  } catch (err) { reportIgnoredError('IngestJobs', err); }
   return requeued + newlyQueued;
 }
 

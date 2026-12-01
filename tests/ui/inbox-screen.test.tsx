@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { InboxScreen, asList } from '../../src/client/components/InboxScreen.js';
 import type { Tender, DomainTrack } from '../../src/shared/types.js';
@@ -435,14 +435,19 @@ describe('InboxScreen component', () => {
     // Click second tender
     const secondRow = screen.getByText('Second Tender Beta');
     await user.click(secondRow);
+    const rowEl = (id: string) => document.querySelector(`[data-tender-id="${id}"]`);
+    await waitFor(() => expect(rowEl('tender-row-2')).toHaveAttribute('aria-current', 'true'));
 
     // Keyboard ArrowUp moves to first
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' })); });
+    await waitFor(() => expect(rowEl('tender-row-1')).toHaveAttribute('aria-current', 'true'));
     // Keyboard ArrowDown moves to second
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' })); });
+    await waitFor(() => expect(rowEl('tender-row-2')).toHaveAttribute('aria-current', 'true'));
 
     // Non-arrow key does nothing
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); });
+    expect(rowEl('tender-row-2')).toHaveAttribute('aria-current', 'true');
 
     // Target inside input ignored
     const searchInput = screen.getByPlaceholderText('Search tenders');

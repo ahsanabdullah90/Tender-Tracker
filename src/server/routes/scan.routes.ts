@@ -12,6 +12,7 @@ import { getDocumentQueueCounts } from '../db/index.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from '../runtime/context.js';
 import { ScanStatus } from '../../shared/types.js';
 import { ScanProgressEventType } from '../scrapers/crawlerEngine.js';
+import { reportIgnoredError } from '../../shared/errors.js';
 
 const startScanBodySchema = v.object({
   portalId: v.nullish(v.string({ trim: true })),
@@ -39,7 +40,7 @@ export function createScanRouter(ctx: RuntimeContext = getDefaultRuntimeContext(
     };
     try {
       counts = getDocumentQueueCounts();
-    } catch {}
+    } catch (err) { reportIgnoredError('ScanRoutes', err); }
     return {
       ...status,
       docQueue: ctx.scanState.mergeLiveDocQueueStatus({

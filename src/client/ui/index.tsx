@@ -217,7 +217,7 @@ function useModalFocusTrap(open: boolean, containerRef: React.RefObject<HTMLElem
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       if (prevFocus && typeof prevFocus.focus === 'function') {
-        try { prevFocus.focus(); } catch {}
+        try { prevFocus.focus(); } catch { /* the previously focused element may have been removed */ }
       }
     };
   }, [open, containerRef]);

@@ -5,6 +5,7 @@ import { PORTAL_DEFINITIONS } from '../../domain/portalList.js';
 import { deleteTenders } from './tenderLifecycleRepo.js';
 import { refreshTenderDocFetchStatus } from './ingestJobsRepo.js';
 import { SECRET_PORTAL_COLUMNS, openSecret, sealSecret } from '../secretCipher.js';
+import { reportIgnoredError } from '../../../shared/errors.js';
 
 const BUILTIN_PORTAL_IDS = new Set(PORTAL_DEFINITIONS.map(p => p.id));
 
@@ -146,7 +147,7 @@ export function createPortal(input: {
     // If this portal was previously deleted, remove it from deleted_portals tracking
     try {
       db.prepare('DELETE FROM deleted_portals WHERE portal_id = ?').run(portalId);
-    } catch {}
+    } catch (err) { reportIgnoredError('Portals', err); }
 
     db.prepare(`
       INSERT INTO portal_health (
@@ -165,7 +166,7 @@ export function deletePortal(portalId: string): boolean {
   const deleteTx = db.transaction(() => {
     try {
       db.prepare('INSERT OR IGNORE INTO deleted_portals (portal_id) VALUES (?)').run(portalId);
-    } catch {}
+    } catch (err) { reportIgnoredError('Portals', err); }
 
     const res = db.prepare('DELETE FROM portal_health WHERE portal_id = ?').run(portalId);
     return res.changes > 0;

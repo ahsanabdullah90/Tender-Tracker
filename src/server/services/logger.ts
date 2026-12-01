@@ -31,6 +31,7 @@ const originalConsole = {
  */
 export function stripAnsi(str: string): string {
   // Matches 7-bit and 8-bit C1 ANSI escape sequences
+  // oxlint-disable-next-line no-control-regex -- ESC (0x1B) is the sequence being stripped
   return str.replace(/\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])/g, '');
 }
 
@@ -246,7 +247,7 @@ export function closeSessionLogger(reason: string = 'Clean Shutdown'): void {
 
   try {
     fs.appendFileSync(currentSessionFullPath, footer, 'utf8');
-  } catch {}
+  } catch { /* the log file itself is unwritable; nothing else to report to */ }
 
   restoreConsole();
   currentSessionFile = null;
@@ -300,7 +301,7 @@ export function listSessionLogs(targetDir: string = LOGS_DIR): SessionLogMeta[] 
           warnCount++;
         }
       }
-    } catch {}
+    } catch { /* unreadable log file counts as zero warnings */ }
 
     return {
       filename: file.filename,

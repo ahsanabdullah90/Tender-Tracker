@@ -83,7 +83,7 @@ export async function ingestKnowledgeDocument(params: {
     fs.writeFileSync(tempPath, params.buffer);
     fs.renameSync(tempPath, destPath);
   } catch (err) {
-    try { if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath); } catch {}
+    try { if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath); } catch { /* temp file cleanup is best-effort */ }
     throw err;
   }
 

@@ -19,13 +19,13 @@ if (!fs.existsSync(sampleDir)) {
 const dbFile = path.resolve(sampleDir, 'tender_tracker.db');
 for (const sidecar of [dbFile, `${dbFile}-wal`, `${dbFile}-shm`]) {
   if (fs.existsSync(sidecar)) {
-    try { fs.rmSync(sidecar, { force: true }); } catch {}
+    try { fs.rmSync(sidecar, { force: true }); } catch { /* sidecar may not exist */ }
   }
 }
 for (const sub of ['backups', 'dossiers', 'sessions', 'models', 'logs', 'tessdata']) {
   const p = path.resolve(sampleDir, sub);
   if (!fs.existsSync(p)) {
-    try { fs.mkdirSync(p, { recursive: true }); } catch {}
+    try { fs.mkdirSync(p, { recursive: true }); } catch { /* directory may already exist */ }
   }
 }
 process.env.TENDER_DATA_DIR = sampleDir;

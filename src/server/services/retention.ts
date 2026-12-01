@@ -24,6 +24,7 @@ import {
   ReconcileResult
 } from './dossierStore.js';
 import { canRunHeavyNetworkTask } from './networkMonitor.js';
+import { reportIgnoredError } from '../../shared/errors.js';
 
 export interface RetentionReport {
   slimmedCount: number;
@@ -203,7 +204,7 @@ export function getRetentionStatus(): RetentionStatus {
   if (lastRunRaw) {
     try {
       lastRun = JSON.parse(lastRunRaw);
-    } catch {}
+    } catch (err) { reportIgnoredError('Retention', err); }
   }
 
   return {

@@ -264,7 +264,7 @@ export function Detail({
         copyTimerRef.current = null;
         setCopiedSummary(false);
       }, 2000);
-    } catch {}
+    } catch { /* clipboard can be unavailable (permissions or insecure context) */ }
   };
 
   type TenderMutationPayload = {
@@ -446,7 +446,7 @@ export function Detail({
     try {
       await apiMutate(`/api/tenders/${tenderId}`, 'DELETE');
     } catch (err) {
-      throw new Error(readMutationError(err, 'Failed to delete tender'));
+      throw new Error(readMutationError(err, 'Failed to delete tender'), { cause: err });
     }
     onTenderDeleted?.(tenderId);
   };

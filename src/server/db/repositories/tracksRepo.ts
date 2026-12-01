@@ -39,7 +39,7 @@ export function setTrackEmbeddingIfUnchanged(row: TrackEmbeddingBackfillRow, blo
 export function getAllDomainTracks(): DomainTrack[] {
   const rows = db.prepare('SELECT * FROM domain_tracks ORDER BY name ASC').all() as any[];
   return rows.map(r => {
-    const { embedding, ...rest } = r;
+    const { embedding: _embedding, ...rest } = r;
     return {
       ...rest,
       positive_keywords: safeJsonParse(r.positive_keywords, []),

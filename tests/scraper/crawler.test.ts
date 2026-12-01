@@ -755,7 +755,7 @@ describe('Crawler Engine & Scraper Pipeline', () => {
       }];
 
       const portalDef = PORTAL_DEFINITIONS.find(p => p.id === 'punjab_eproc')!;
-      await processAndSaveTender(item, portalDef, tracks);
+      await expect(processAndSaveTender(item, portalDef, tracks)).resolves.not.toThrow();
       await new Promise(r => setTimeout(r, 200));
 
       spyOcr.mockRestore();
@@ -2024,7 +2024,7 @@ describe('Crawler Engine & Scraper Pipeline', () => {
         </table>
       `;
 
-      let fetchedUrls: string[] = [];
+      const fetchedUrls: string[] = [];
       const restorePagePorts = configureCrawlerPorts({
         sleep: vi.fn().mockResolvedValue(undefined),
         fetchHtml: vi.fn().mockImplementation(async (url: string) => {

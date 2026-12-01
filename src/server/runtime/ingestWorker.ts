@@ -49,6 +49,7 @@ import {
   isTransientNetworkError,
   type NetworkMonitor
 } from '../services/networkMonitor.js';
+import { reportIgnoredError } from '../../shared/errors.js';
 
 /**
  * Background document worker (docs/13-ingestion-pipeline-plan.md, §3.3).
@@ -131,7 +132,7 @@ export class IngestWorker {
             completedInRun: prevDocQueue?.completedInRun ?? 0,
             lastUpdatedAt: prevDocQueue?.lastUpdatedAt ?? null
           });
-        } catch {}
+        } catch (err) { reportIgnoredError('IngestWorker', err); }
       }
 
       // Group jobs by tender_id (preserving claim order across tenders and strict priority order within a tender)
@@ -178,7 +179,7 @@ export class IngestWorker {
             },
             batchVisibleChange ? { documentsUpdated: true } : undefined
           );
-        } catch {}
+        } catch (err) { reportIgnoredError('IngestWorker', err); }
       }
     } finally {
       this.running = false;
@@ -276,7 +277,7 @@ export class IngestWorker {
             completedInRun: totalReport.completed,
             lastUpdatedAt
           });
-        } catch {}
+        } catch (err) { reportIgnoredError('IngestWorker', err); }
       }
     }
 

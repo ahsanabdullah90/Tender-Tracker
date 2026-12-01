@@ -61,7 +61,7 @@ export function countTenderEmbeddingsBySpace(): { totalTenders: number; indexedT
 }
 
 function mapTenderRow(row: any): Tender {
-  const { rowid: _rowid, embedding, extracted_text: _extractedText, ...rest } = row;
+  const { rowid: _rowid, embedding: _embedding, extracted_text: _extractedText, ...rest } = row;
   return {
     ...rest,
     secondary_sources: safeJsonParse(row.secondary_sources, []),

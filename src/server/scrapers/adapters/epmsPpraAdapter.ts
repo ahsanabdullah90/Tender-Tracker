@@ -127,7 +127,7 @@ export const epmsPpraAdapter: PortalAdapter = {
     let isEpmsUrl = false;
     try {
       isEpmsUrl = new URL(tender.direct_url).hostname.toLowerCase() === 'epms.ppra.gov.pk';
-    } catch {}
+    } catch { /* invalid URL is not an EPMS URL */ }
     if (ctx.existingDossierCount > 0 && !ctx.forceRefresh && !isEpmsUrl) {
       return { handled: true, checked: false, discoveredUrls: [] };
     }

@@ -28,7 +28,7 @@ export function scoreCandidateTenderLinks(
   if (baseTagHref) {
     try {
       effectiveBase = new URL(baseTagHref, finalBaseUrl).toString();
-    } catch {}
+    } catch { /* invalid <base href>; keep the page URL */ }
   }
 
   const scoreMap = new Map<string, { text: string; href: string; score: number }>();
@@ -128,7 +128,7 @@ export function isAllowedPortalDomain(
       try {
         const h = new URL(u).hostname.toLowerCase().replace(/^www\./, '').replace(/\.+$/, '');
         if (h && !PUBLIC_SUFFIX_HOSTS.has(h)) allowedHosts.add(h);
-      } catch {}
+      } catch { /* skip unparseable candidate URLs */ }
     };
 
     addHost(portal.baseUrl);
@@ -222,7 +222,7 @@ export async function healPortalConnection(
     if (!rootCandidates.includes(tendersOrigin)) {
       rootCandidates.push(tendersOrigin);
     }
-  } catch {}
+  } catch { /* invalid tenders URL contributes no root candidate */ }
 
   for (const rootUrl of rootCandidates) {
     let rootHtml = '';
@@ -239,7 +239,7 @@ export async function healPortalConnection(
 
     // Step 3: Look for the tenders button on the official homepage
     const scoredLinks = scoreCandidateTenderLinks(rootHtml, finalRootUrl);
-    let candidateUrls = scoredLinks.filter(l => l.score >= 5).map(l => l.href);
+    const candidateUrls = scoredLinks.filter(l => l.score >= 5).map(l => l.href);
 
     // Rule 7: Always include canonical PORTAL_DEFINITIONS tendersUrl as recovery candidate if current DB tendersUrl diverged
     if (canonicalDef && canonicalDef.tendersUrl !== portal.tendersUrl) {
@@ -259,7 +259,7 @@ export async function healPortalConnection(
           if (!rawLinks.some(r => r.href === abs)) {
             rawLinks.push({ text, href: abs });
           }
-        } catch {}
+        } catch { /* skip unresolvable hrefs */ }
       });
       if (rawLinks.length > 0) {
         const aiUrls = await discoverTenderLinkWithAI({

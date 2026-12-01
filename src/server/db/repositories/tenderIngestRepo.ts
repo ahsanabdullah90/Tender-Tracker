@@ -7,6 +7,7 @@ import { DOSSIERS_DIR } from '../../domain/paths.js';
 import { resolveSafeSubdir } from '../../domain/fileUtils.js';
 import { markProposalDraftsStale } from './proposalsRepo.js';
 import type { IngestionStatus } from './tenderLifecycleRepo.js';
+import { reportIgnoredError } from '../../../shared/errors.js';
 
 export function setTenderIngestionStatus(id: string, status: IngestionStatus): boolean {
   return db.prepare('UPDATE tenders SET ingestion_status = ? WHERE id = ?').run(status, id).changes > 0;
@@ -315,7 +316,7 @@ export function mergeDuplicateTenders(winnerId: string, duplicateId: string): bo
                   fs.copyFileSync(srcPath, destPath);
                   migratedFiles.push({ from: srcPath, to: destPath });
                   d.localPath = `/api/dossiers/${winnerId}/${encodeURIComponent(destName)}`;
-                } catch {}
+                } catch (err) { reportIgnoredError('Dedup', err); }
               }
             }
           }
@@ -404,7 +405,7 @@ export function mergeDuplicateTenders(winnerId: string, duplicateId: string): bo
   if (result.dupDir && fs.existsSync(result.dupDir)) {
     try {
       fs.rmSync(result.dupDir, { recursive: true, force: true });
-    } catch {}
+    } catch (err) { reportIgnoredError('Dedup', err); }
   }
   return true;
 }

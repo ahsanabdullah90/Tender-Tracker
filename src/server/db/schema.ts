@@ -11,6 +11,7 @@ import { PORTAL_DEFINITIONS } from '../domain/portalList.js';
 import { sealLegacySecrets } from './secretCipher.js';
 import { backfillExistingTenderDocumentJobs } from './repositories/ingestJobsRepo.js';
 import { backfillReferenceNorms, removeSelfSecondarySources } from './repositories/tendersRepo.js';
+import { reportIgnoredError } from '../../shared/errors.js';
 
 export const SCHEMA_MIGRATIONS: readonly Migration[] = [
   {
@@ -507,7 +508,7 @@ export function runAuditCleanup(database: Database.Database = db): Record<string
   for (const r of rows) {
     if (!r.direct_url || !SITE_IMAGE(r.direct_url)) continue;
     let attachments: string[] = [];
-    try { attachments = JSON.parse(r.attachment_urls || '[]'); } catch {}
+    try { attachments = JSON.parse(r.attachment_urls || '[]'); } catch { /* malformed legacy JSON is treated as no attachments */ }
     const replacement = attachments.find(u => !SITE_IMAGE(u)) || r.tenders_url || r.direct_url;
     database.prepare('UPDATE tenders SET direct_url = ?, attachment_urls = ? WHERE id = ?').run(replacement, JSON.stringify(attachments.filter(u => !SITE_IMAGE(u))), r.id);
     imageLinksFixed++;
@@ -643,14 +644,14 @@ export function seedPortalHealth(database: Database.Database = db): void {
                 last_error_message = NULL
             WHERE portal_id = ? AND access_mode = 'offline_broken' AND (verified_status LIKE '%TLS%' OR verified_status LIKE '%certificate%')
           `).run(p.verifiedStatus, p.id);
-        } catch {}
+        } catch (err) { reportIgnoredError('Migration', err); }
       }
 
       // If loginUrl is defined in PORTAL_DEFINITIONS and not set in DB, populate it
       if (p.loginUrl) {
         try {
           database.prepare('UPDATE portal_health SET login_url = ? WHERE portal_id = ? AND (login_url IS NULL OR login_url = "")').run(p.loginUrl, p.id);
-        } catch {}
+        } catch (err) { reportIgnoredError('Migration', err); }
       }
 
       // Repair any corrupted base_url (e.g. containing a file path) or root-downgraded auto-healed tenders_url
@@ -709,7 +710,7 @@ export function seedPortalHealth(database: Database.Database = db): void {
             ).run(p.name, p.category, p.baseUrl, p.tendersUrl, p.accessMode, p.verifiedStatus, p.id);
           }
         }
-      } catch {}
+      } catch (err) { reportIgnoredError('Migration', err); }
     }
   });
 
