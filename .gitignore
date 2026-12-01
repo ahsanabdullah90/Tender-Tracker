@@ -15,6 +15,7 @@ data/*.db-shm
 data/backups/
 data/dossiers/
 data/firm-vault/
+data/secret.key
 data/proposals/
 data/sessions/
 data/logs/

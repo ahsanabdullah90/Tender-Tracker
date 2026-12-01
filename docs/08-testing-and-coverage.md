@@ -43,6 +43,7 @@ tests/
 ## Running Tests & Coverage
 
 - **Local Origin Guard (`SEC-6`)**: `tests/api/local-origin-guard.test.ts` proves loopback-only `Host`, exact same-origin `Origin`, `Sec-Fetch-Site` gating, `TT_ALLOWED_HOSTS`, and the `403 FORBIDDEN` envelope on a cross-site backup download.
+- **Secrets at Rest (`SEC-8`)**: `tests/db/secret-cipher.test.ts` proves seal/open round-trips, tamper and wrong-key rejection, legacy plaintext migration, transparent repository sealing, and (on Windows) DPAPI key-file creation. `tests/setup/node-setup.ts` pins `TT_SECRET_KEY` so other suites never call DPAPI.
 - **Routes, Contracts & PDF Benchmark**: `tests/api/routes.test.ts` covers `/api/tenders/*`, `/api/portals/*`, `/api/tracks/*`, `/api/scan/*`, `/api/system/*`, `/api/vault/*`, `/api/proposals/*`, CSV formula neutralization, and dossier path-safety; `tests/unit/pdf-benchmark.test.ts` benchmarks deterministic local vs. Vision PDF extraction fixtures in isolation.
 
 ```powershell

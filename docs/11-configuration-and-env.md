@@ -12,6 +12,7 @@ Tender Tracker supports the following environment variables (defined in `.env` o
 |---|---|---|---|
 | `PORT` | `number` | `3000` | Port on which the Express web server listens. |
 | `HOST` | `string` | `127.0.0.1` | Network interface to bind. Defaults strictly to loopback for security. |
+| `TT_SECRET_KEY` | `string` (base64, 32 bytes) | *(empty)* | Overrides the at-rest master key in `data/secret.key` (`SEC-8`). Normally left empty: on first use the app generates a random key and wraps it with Windows DPAPI for the current user. The test setup sets a fixed value so suites never call DPAPI. If you move the database to another Windows account or PC, the sealed secrets cannot be opened there; the app then treats them as not configured and you re-enter them. |
 | `TT_ALLOWED_HOSTS` | `string` (comma list) | *(empty)* | Extra `Host` header names accepted by `localOriginGuard` (`SEC-6`) besides `localhost`, `127.0.0.1` and `[::1]`. Leave empty unless you deliberately expose the console under another name; requests addressed to any other host get `403 FORBIDDEN`. |
 | `TENDER_DATA_DIR` | `string` | `<repo>/data` | Directory where SQLite database, backups, dossiers, and sessions reside. Set to `data-sample` for demo data. |
 | `GEMINI_API_KEY` | `string` | `""` | Google Gemini API key fallback. Can also be set directly in the UI under Sources & Keywords > Data (persisted in SQLite `app_settings`). |

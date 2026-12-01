@@ -4,6 +4,7 @@ import { PortalHealth } from '../../../shared/types.js';
 import { PORTAL_DEFINITIONS } from '../../domain/portalList.js';
 import { deleteTenders } from './tenderLifecycleRepo.js';
 import { refreshTenderDocFetchStatus } from './ingestJobsRepo.js';
+import { SECRET_PORTAL_COLUMNS, openSecret, sealSecret } from '../secretCipher.js';
 
 const BUILTIN_PORTAL_IDS = new Set(PORTAL_DEFINITIONS.map(p => p.id));
 
@@ -59,6 +60,8 @@ export function updatePortalHealth(portalId: string, updates: Partial<PortalHeal
         normalizedVal = sanitizeOriginUrl(val, val);
       } else if (key === 'portal_name' && typeof val === 'string' && val.trim()) {
         normalizedVal = val.trim();
+      } else if (SECRET_PORTAL_COLUMNS.has(key) && typeof val === 'string') {
+        normalizedVal = sealSecret(val);
       }
       fields.push(`${key} = ?`);
       values.push(normalizedVal);
@@ -92,9 +95,9 @@ export function getPortalAuthCredentials(portalId: string): { username?: string;
   if (!row) return null;
   return {
     username: row.auth_username,
-    password: row.auth_password,
+    password: openSecret(row.auth_password) ?? undefined,
     loginUrl: row.login_url,
-    cookies: row.session_cookies
+    cookies: openSecret(row.session_cookies) ?? undefined
   };
 }
 

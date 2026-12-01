@@ -325,8 +325,8 @@ Maintains operational health, credentials, and scan metrics for each of the 22 p
 | `tenders_url` | `TEXT` | `NOT NULL` | Active tenders page URL. |
 | `login_url` | `TEXT` | `NULL` | Login page URL (for portals requiring authentication). |
 | `auth_username` | `TEXT` | `NULL` | Operator account username / email. |
-| `auth_password` | `TEXT` | `NULL` | Password for portal authentication. |
-| `session_cookies`| `TEXT` | `NULL` | Serialized session cookie storage. |
+| `auth_password` | `TEXT` | `NULL` | Password for portal authentication, sealed at rest as `enc:v1:` AES-256-GCM by `secretCipher.ts` (`SEC-8`). |
+| `session_cookies`| `TEXT` | `NULL` | Serialized session cookie storage, sealed at rest like `auth_password` (`SEC-8`). |
 | `status` | `TEXT` | `DEFAULT 'online'` | `'online'`, `'scanning'`, `'hitl_required'`, `'selector_broken'`, `'error'`. |
 | `last_scan_at` | `TEXT` | `NULL` | Timestamp of last scan completion. |
 | `last_success_at` | `TEXT` | `NULL` | Timestamp of the last scan of this portal that finished without a connection error, verification challenge or login wall, whatever the number of items (`HLT-5` in `docs/13`). |
@@ -342,7 +342,7 @@ Maintains operational health, credentials, and scan metrics for each of the 22 p
 
 ### 6. `app_settings`
 Key-value storage for application configuration managed directly via the UI:
-- `gemini_api_key`: Google AI Studio API key.
+- `gemini_api_key`: Google AI Studio API key. `gemini_api_key`, `deepseek_api_key` and `digest_smtp_pass` are stored sealed (`enc:v1:` AES-256-GCM, `SEC-8`); `getAppSetting`/`setAppSetting` open and seal them transparently, and `initDatabase` seals any legacy plaintext values once.
 - `local_ocr_enabled` (`true`/`false`, default `true`): Enables/disables offline `tesseract.js` fallback (`DOC-11`).
 - `retention_auto_clean` (`true`/`false`), `retention_grace_days` (default `2`), `retention_passed_days` (default `10`).
 - `ingest_upfront_time_budget_sec` (default `300`), `ingest_max_file_mb` (default `25`), `ingest_vision_calls_per_scan` (default `20`), `ingest_vision_calls_per_day` (default `100`).

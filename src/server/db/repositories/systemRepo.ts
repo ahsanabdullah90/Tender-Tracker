@@ -5,12 +5,14 @@ import { getPathSizeBytes, resolveSafeSubdir } from '../../domain/fileUtils.js';
 import { createFullBackupBundle } from '../../domain/zipArchive.js';
 import { db, BACKUPS_DIR, DOSSIERS_DIR, FIRM_VAULT_DIR, PROPOSALS_DIR } from '../connection.js';
 import { deleteTenders, NOT_STAGING_SQL } from './tenderLifecycleRepo.js';
+import { SECRET_SETTING_KEYS, openSecret, sealSecret } from '../secretCipher.js';
 import { DigestAlertItem, DigestSummary } from '../../../shared/types.js';
 
 export function getAppSetting(key: string): string | null {
   try {
     const row = db.prepare('SELECT value FROM app_settings WHERE key = ?').get(key) as { value: string } | undefined;
-    return row?.value ?? null;
+    const value = row?.value ?? null;
+    return SECRET_SETTING_KEYS.has(key) ? openSecret(value) : value;
   } catch {
     return null;
   }
@@ -23,7 +25,7 @@ export function setAppSetting(key: string, value: string | null): void {
     db.prepare(`
       INSERT INTO app_settings (key, value) VALUES (?, ?)
       ON CONFLICT(key) DO UPDATE SET value = excluded.value
-    `).run(key, value.trim());
+    `).run(key, SECRET_SETTING_KEYS.has(key) ? sealSecret(value.trim()) : value.trim());
   }
 }
 

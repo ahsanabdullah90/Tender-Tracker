@@ -9,3 +9,8 @@ if (!process.env.TENDER_DATA_DIR) {
 }
 
 assertSafeTestDataDir();
+
+// Deterministic at-rest secret key so suites never spawn DPAPI or write data/secret.key.
+if (!process.env.TT_SECRET_KEY) {
+  process.env.TT_SECRET_KEY = Buffer.alloc(32, 7).toString('base64');
+}

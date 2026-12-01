@@ -8,6 +8,7 @@ import {
 } from './migrations.js';
 import { sanitizeOriginUrl } from '../../shared/documentUtils.js';
 import { PORTAL_DEFINITIONS } from '../domain/portalList.js';
+import { sealLegacySecrets } from './secretCipher.js';
 import { backfillExistingTenderDocumentJobs } from './repositories/ingestJobsRepo.js';
 import { backfillReferenceNorms, removeSelfSecondarySources } from './repositories/tendersRepo.js';
 
@@ -474,6 +475,7 @@ export function initDatabase(database: Database.Database = db): MigrationRunResu
   const result = runMigrations(database, SCHEMA_MIGRATIONS);
   seedDefaultDomainTracks(database);
   seedPortalHealth(database);
+  sealLegacySecrets(database);
   return result;
 }
 
