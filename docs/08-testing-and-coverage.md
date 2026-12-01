@@ -42,6 +42,7 @@ tests/
 
 ## Running Tests & Coverage
 
+- **Local Origin Guard (`SEC-6`)**: `tests/api/local-origin-guard.test.ts` proves loopback-only `Host`, exact same-origin `Origin`, `Sec-Fetch-Site` gating, `TT_ALLOWED_HOSTS`, and the `403 FORBIDDEN` envelope on a cross-site backup download.
 - **Routes, Contracts & PDF Benchmark**: `tests/api/routes.test.ts` covers `/api/tenders/*`, `/api/portals/*`, `/api/tracks/*`, `/api/scan/*`, `/api/system/*`, `/api/vault/*`, `/api/proposals/*`, CSV formula neutralization, and dossier path-safety; `tests/unit/pdf-benchmark.test.ts` benchmarks deterministic local vs. Vision PDF extraction fixtures in isolation.
 
 ```powershell

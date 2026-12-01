@@ -12,6 +12,7 @@ import { initEmbeddingModel } from './src/server/services/embeddingService.js';
 import { backfillModelEmbeddings } from './src/server/services/embeddingBackfill.js';
 import { createApiRouter } from './src/server/routes/index.js';
 import { errorHandler } from './src/server/routes/httpErrors.js';
+import { localOriginGuard } from './src/server/routes/localOriginGuard.js';
 import { initSessionLogger, closeSessionLogger, requestLoggerMiddleware } from './src/server/services/logger.js';
 import { terminateLocalOcrWorker } from './src/server/services/localOcrService.js';
 
@@ -21,6 +22,9 @@ const projectRoot = path.basename(__dirname) === 'dist-server' ? path.resolve(__
 
 export function createApp(ctx: RuntimeContext = getDefaultRuntimeContext()): express.Express {
   const app = express();
+  app.disable('x-powered-by');
+  // Reject DNS-rebinding, cross-site and cross-port requests before anything else runs.
+  app.use(localOriginGuard);
   app.use(express.json({ limit: '15mb' }));
   app.use(requestLoggerMiddleware);
 

@@ -191,6 +191,8 @@ Every requirement below exists to protect one of these.
 | SEC-3 | The sample-data seeder refuses to run against any folder other than `data-sample/`. | `scripts/seed-sample.ts` | `tests/unit/seed-sample.test.ts` | Tested |
 | SEC-4 | Portal passwords and the Gemini key are never returned by an API response or written to a log. | `portalsRepo.ts`, `logger.ts` | `tests/unit/system-governance.test.ts`, `tests/api/routes.test.ts` | Tested |
 | SEC-5 | Operator-supplied portal URLs and digest webhook URLs enforce `http:`/`https:` and reject embedded credentials, loopback, private RFC1918, and link-local/metadata targets. | `urlSafety.ts`, `portals.routes.ts`, `system.routes.ts` | `tests/unit/urlSafety.test.ts`, `tests/api/routes.test.ts` | Tested |
+| SEC-6 | Every HTTP request (API, SPA and backup downloads) is refused with `403` unless its `Host` is a loopback name, any `Origin` equals the console's own origin, and any `Sec-Fetch-Site` is `same-origin` or `none`. This blocks DNS rebinding, CSRF from other sites or localhost ports, and cross-site backup downloads. (Operator decision, 2026-12-01.) | `localOriginGuard.ts`, `server.ts` | `tests/api/local-origin-guard.test.ts` | Tested |
+| SEC-7 | Credentialed portal logins never fall back to unverified TLS and refuse non-HTTPS login URLs. (Operator decision, 2026-12-01.) | `portalAuth.ts` | `tests/scraper/portalAuth.test.ts` | Tested |
 | DB-1 | Startup schema migrations (including FTS5 backfill/triggers and `epads` to `epms_ppra` retirement) are idempotent and preserve historical `tenders` rows. | `src/server/db/schema.ts` | `tests/db/db.test.ts` | Tested |
 
 ### 3.13 AI services (`AI`)

@@ -11,6 +11,8 @@ All backend routes are mounted under the `/api` prefix via `src/server/routes/in
 
 The server responds with `application/json` unless streaming files or Server-Sent Events.
 
+**Same-origin loopback only (`SEC-6`).** Every request, including the SPA, `GET /api/backups/:filename/download` and the Firm Vault downloads, first passes `localOriginGuard` (`src/server/routes/localOriginGuard.ts`). It returns `403 FORBIDDEN` when the `Host` header is not `localhost`, `127.0.0.1` or `[::1]` (plus any `TT_ALLOWED_HOSTS`), when an `Origin` header differs from the console's own origin, or when `Sec-Fetch-Site` is `cross-site` or `same-site`. Local tools such as `curl` that send no browser headers keep working. There is no login: this is a single-operator console, and the guard is what stops other websites and other localhost ports from driving the API or downloading backups.
+
 ---
 
 ## Error Responses & Runtime Validation

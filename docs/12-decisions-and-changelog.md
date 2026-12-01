@@ -115,6 +115,9 @@
 ## Changelog
 
 ### Version 1.9.0 (November 13–30, 2026)
+- **Same-Origin Loopback Guard (`SEC-6`, `SEC-7` — December 1, 2026)**:
+  - Added [`localOriginGuard.ts`](../src/server/routes/localOriginGuard.ts), mounted first in `createApp()`, which refuses any request whose `Host` is not loopback, whose `Origin` is not the console's own, or whose `Sec-Fetch-Site` is cross-site/same-site. This closes DNS-rebinding and CSRF access to the unauthenticated API, including `GET /api/backups/:filename/download`. Added `TT_ALLOWED_HOSTS` for deliberate extra hostnames and disabled `X-Powered-By`.
+  - Registered `SEC-6` and `SEC-7` (strict login TLS) in `docs/13`.
 - **Audit Hardening — Strict Login TLS, `.gitignore`, `undici` & Launcher Rebuild Checks (December 1, 2026)**:
   - Removed insecure `sslTolerantDispatcher` fallback from credentialed HTTP login in [`portalAuth.ts`](../src/server/scrapers/portalAuth.ts) so login requests strictly verify HTTPS certificates.
   - Added `data/firm-vault/` and `data/proposals/` to [`.gitignore`](../.gitignore), declared `undici` explicitly in [`package.json`](../package.json), and added source-mtime staleness rebuild checks to `start-tender-tracker.bat`, `scripts/launch.cmd`, and `scripts/tray-app.ps1`.

@@ -12,6 +12,7 @@ Tender Tracker supports the following environment variables (defined in `.env` o
 |---|---|---|---|
 | `PORT` | `number` | `3000` | Port on which the Express web server listens. |
 | `HOST` | `string` | `127.0.0.1` | Network interface to bind. Defaults strictly to loopback for security. |
+| `TT_ALLOWED_HOSTS` | `string` (comma list) | *(empty)* | Extra `Host` header names accepted by `localOriginGuard` (`SEC-6`) besides `localhost`, `127.0.0.1` and `[::1]`. Leave empty unless you deliberately expose the console under another name; requests addressed to any other host get `403 FORBIDDEN`. |
 | `TENDER_DATA_DIR` | `string` | `<repo>/data` | Directory where SQLite database, backups, dossiers, and sessions reside. Set to `data-sample` for demo data. |
 | `GEMINI_API_KEY` | `string` | `""` | Google Gemini API key fallback. Can also be set directly in the UI under Sources & Keywords > Data (persisted in SQLite `app_settings`). |
 | `ANTHROPIC_API_KEY` | `string` | `""` | Optional native Anthropic Claude API key fallback when Text AI Base URL targets `https://api.anthropic.com/v1` (or when `DEEPSEEK_API_KEY` is unset). |
