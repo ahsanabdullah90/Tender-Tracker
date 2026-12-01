@@ -22,6 +22,16 @@ This document tracks **active operational monitoring and completed feature works
 
 ---
 
+## 1b. Quality Hardening (2026-12-01) — Completed, with Follow-ups
+
+- **Completed:** same-origin loopback guard (`SEC-6`), strict login TLS (`SEC-7`), secrets sealed at rest with a DPAPI-wrapped key (`SEC-8`), `npm audit` clean via the `uuid` override, legacy domain shims removed, oxlint + Prettier in `lint`/`verify`/CI, all empty `catch {}` blocks replaced, `no-explicit-any` reduced 273 → 157, and `proposalGenerator.ts`, `ingestPipeline.ts` and `InboxScreen.tsx` decomposed (details in `docs/12`).
+- **Follow-ups (not yet done):**
+  - Keep lowering the `lint:code --max-warnings` ratchet: the remaining warnings are mostly `no-explicit-any` in `bppraScraper.ts`, `localOcrService.ts`, `scheduler.ts`, `ocrService.ts` and `playwrightEngine.ts`, plus React effect/dependency warnings in `Detail.tsx` and `InboxScreen.tsx`.
+  - Next decomposition candidates (> 600 lines): `bppraScraper.ts`, `system.routes.ts`, `crawlerEngine.ts`, `schema.ts`, `tenderAnalysis.ts`.
+  - Playwright HITL session files under `data/sessions/` are still plain JSON storage state; consider sealing them like `session_cookies`.
+
+---
+
 ## 2. Completed Workstreams (WS1–WS5) & Upgrade Wave 2 (2.1–2.5)
 
 All workstreams below (WS1–WS5) and Upgrade Wave 2 items (`2.1`–`2.5`) have been implemented and verified. Design rationales and detailed schemas for WS5 live in [`15-rfp-lifecycle-design.md`](./15-rfp-lifecycle-design.md).

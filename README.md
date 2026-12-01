@@ -43,12 +43,13 @@ Sample data is kept in `./data-sample/`, separate from `./data/`.
 - **Network Health Monitor & Anti-Corruption Safeguards**: Classifies connectivity (`online`, `degraded`, `offline`), gates heavy tasks (deep multi-page scans, upfront PDFs, background document queue, `awaiting_scope` purges) while preserving serial quick scans, enforces 90s TLS socket ceilings and strict stream/atomic-file checks, and surfaces accessible live status + manual recheck controls in the sidebar and tray.
 - **Standalone Desktop Window & Windows System Tray**: Launches silently via `Launch Tender Tracker.lnk` and `scripts/tray-app.ps1` into an isolated Edge/Chrome `--app` window (`data/app-profile/`) with tray scan/network controls, closing alerts, and token-guarded SQLite WAL shutdown.
 - **UTF-8 BOM CSV Export**: Filter-aware export rendered cleanly for Microsoft Excel on Windows.
+- **Local Security Model**: The console binds to `127.0.0.1` and refuses any request that is not same-origin loopback traffic (`SEC-6`), so other websites and other localhost ports cannot drive the API or download backups. AI keys, the SMTP password and portal passwords/cookies are sealed at rest with AES-256-GCM under a DPAPI-protected key in `data/secret.key` (`SEC-8`), and credentialed portal logins always verify TLS (`SEC-7`).
 - **Firm Vault, Compliance Gap Engine & Proposal Studio**: Multi-company / JV registry, verified typed Knowledge Cards & 1,500-char SQLite RAG chunks (`vaultCardExtractor.ts`), on-screen gap audits (`gapAnalyzer.ts`), prescribed RFP forms inventory, 4 letterhead Word packs (`.docx`), A4 Excel Financial Framework (`.xlsx`), safe `-WORKING.docx` Word hand-off, frozen SHA-256 submission snapshots, and multi-channel daily digests (Webhook + native TLS/STARTTLS SMTP email).
 
 ## Testing & Quality Assurance
 
 ```powershell
-# Run full quality gate (TypeScript type-check + all unit/DB/scraper/API/UI suites + builds)
+# Run full quality gate (type-check + oxlint + Prettier check + all unit/DB/scraper/API/UI suites + builds)
 npm run verify
 
 # Run all unit, scraper, API, and UI tests
@@ -60,7 +61,7 @@ npm run test:watch
 # Run test coverage analysis
 npm run test:coverage
 
-# Probe live connectivity for all 22 procurement portals
+# Probe live connectivity for all 23 canonical procurement portals
 npm run probe:portals
 
 # Launch standalone desktop window + Windows system tray
@@ -69,8 +70,13 @@ npm run desktop
 # Refresh Windows Desktop shortcut pointing to C:\Tender_Tracker
 npm run shortcut
 
-# Type-check TypeScript
+# Type-check TypeScript only, or type-check + oxlint static analysis
+npm run typecheck
 npm run lint
+
+# Format the codebase / check formatting
+npm run format
+npm run format:check
 
 # Build production bundle
 npm run build

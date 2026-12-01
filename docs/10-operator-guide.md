@@ -19,6 +19,7 @@ On Windows 11:
 - **Optional Logon Auto-Start:** Run `scripts/install-startup-task.ps1` to launch quietly in the system tray (`--minimized`) at Windows logon without opening a window.
 - **Development Mode (Hot Reload):** Run **`npm run dev`** in PowerShell.
 - The local SQLite WAL database initializes in `./data/tender_tracker.db` on `http://127.0.0.1:3000`.
+- **Open it only as `http://127.0.0.1:3000` or `http://localhost:3000`.** Requests addressed any other way (a LAN IP, another hostname), and requests sent by other websites or other local ports, get `403 Forbidden` (`SEC-6`). If you deliberately need another hostname, add it to `TT_ALLOWED_HOSTS` in `.env`.
 
 ---
 
@@ -30,7 +31,7 @@ To enable automatic First-Look summaries, image/PDF OCR notice extraction, and S
    - Paste your Gemini API key.
    - Click **"Save API key"**.
 3. Status will display as `Connected (••••) · Gemini Flash`.
-4. The key is stored securely in your local `app_settings` SQLite table and powers the 4-model failover chain (`gemini-flash-lite-latest` $\rightarrow$ `gemini-3.1-flash-lite` $\rightarrow$ `gemini-3.5-flash` $\rightarrow$ `gemini-3.8-flash`).
+4. The key is stored encrypted in your local `app_settings` SQLite table (sealed with a key only your Windows account can unlock, `SEC-8`; backups never contain it in plain text) and powers the 4-model failover chain (`gemini-flash-lite-latest` $\rightarrow$ `gemini-3.1-flash-lite` $\rightarrow$ `gemini-3.5-flash` $\rightarrow$ `gemini-3.8-flash`).
 
 ---
 

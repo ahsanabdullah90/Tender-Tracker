@@ -313,7 +313,7 @@ Configurable business domain filters.
 ---
 
 ### 5. `portal_health`
-Maintains operational health, credentials, and scan metrics for each of the 22 portals.
+Maintains operational health, credentials, and scan metrics for each of the 23 canonical portals plus any operator-added custom portals.
 
 | Column | Type | Constraints | Description |
 |---|---|---|---|
