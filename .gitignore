@@ -14,6 +14,8 @@ data/*.db-wal
 data/*.db-shm
 data/backups/
 data/dossiers/
+data/firm-vault/
+data/proposals/
 data/sessions/
 data/logs/
 data/models/

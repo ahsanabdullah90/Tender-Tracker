@@ -239,7 +239,29 @@ function Ensure-ProductionBuild {
   $distHtml = Join-Path $script:ProjectRoot 'dist\index.html'
   $distServer = Join-Path $script:ProjectRoot 'dist-server\server.mjs'
   if ((Test-Path -LiteralPath $distHtml) -and (Test-Path -LiteralPath $distServer)) {
-    return
+    $oldestBuildUtc = [Math]::Min(
+      (Get-Item -LiteralPath $distHtml).LastWriteTimeUtc.Ticks,
+      (Get-Item -LiteralPath $distServer).LastWriteTimeUtc.Ticks
+    )
+    $newestSourceUtc = 0L
+    foreach ($rel in @('server.ts', 'index.html', 'package.json')) {
+      $p = Join-Path $script:ProjectRoot $rel
+      if (Test-Path -LiteralPath $p) {
+        $t = (Get-Item -LiteralPath $p).LastWriteTimeUtc.Ticks
+        if ($t -gt $newestSourceUtc) { $newestSourceUtc = $t }
+      }
+    }
+    $srcDir = Join-Path $script:ProjectRoot 'src'
+    if (Test-Path -LiteralPath $srcDir) {
+      Get-ChildItem -LiteralPath $srcDir -Recurse -File | ForEach-Object {
+        if ($_.LastWriteTimeUtc.Ticks -gt $newestSourceUtc) {
+          $newestSourceUtc = $_.LastWriteTimeUtc.Ticks
+        }
+      }
+    }
+    if ($newestSourceUtc -le $oldestBuildUtc) {
+      return
+    }
   }
 
   $psi = New-Object System.Diagnostics.ProcessStartInfo

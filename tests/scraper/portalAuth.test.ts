@@ -173,4 +173,30 @@ describe('portalAuth', () => {
     expect(badPortal.success).toBe(false);
     expect(badPortal.message).toContain('Invalid portal identifier');
   });
+
+  it('enforces HTTPS and strict TLS certificate verification on credentialed login without insecure fallback', async () => {
+    const httpOnly = await authenticatePortal(
+      'tender_services',
+      'user@example.com',
+      'secret',
+      'http://tenderservice.pk/permits/login.php'
+    );
+    expect(httpOnly.success).toBe(false);
+    expect(httpOnly.message).toContain('requires HTTPS');
+
+    const originalFetch = global.fetch;
+    try {
+      const tlsErr: any = new Error('self signed certificate');
+      tlsErr.code = 'DEPTH_ZERO_SELF_SIGNED_CERT';
+      const fetchMock = vi.fn().mockRejectedValue(tlsErr);
+      global.fetch = fetchMock as any;
+
+      const res = await authenticatePortal('tender_services', 'user@example.com', 'secret');
+      expect(res.success).toBe(false);
+      expect(res.message).toContain('TLS certificate verification failed');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
 });

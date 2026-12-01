@@ -1,8 +1,7 @@
-import { sslTolerantDispatcher } from './baseScraper.js';
 import fs from 'fs';
 import path from 'path';
 import { resolveSafeSubdir } from '../domain/fileUtils.js';
-import { strictDispatcher, isTlsFallbackError } from '../domain/tlsTransport.js';
+import { isTlsFallbackError } from '../domain/tlsTransport.js';
 import { updatePortalHealth, SESSIONS_DIR } from '../db/index.js';
 
 export interface AuthResult {
@@ -13,6 +12,8 @@ export interface AuthResult {
 
 /**
  * Attempts direct HTTP authentication against known portal login endpoints.
+ * Enforces strict TLS certificate verification (`rejectUnauthorized: true`) so
+ * credentials are never transmitted to an unverified endpoint.
  */
 export async function authenticatePortal(
   portalId: string,
@@ -34,6 +35,14 @@ export async function authenticatePortal(
   // 1. Specific handler for Tender Services Pakistan
   if (portalId === 'tender_services') {
     const loginUrl = customLoginUrl || 'https://tenderservice.pk/permits/login.php';
+    const isHttps = /^https:\/\//i.test(loginUrl);
+    const isLoopbackHttp = /^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(?:\/|$)/i.test(loginUrl);
+    if (!isHttps && !isLoopbackHttp) {
+      return {
+        success: false,
+        message: 'Login aborted: credentialed authentication requires HTTPS.'
+      };
+    }
     try {
       const params = new URLSearchParams();
       params.append('email', username);
@@ -42,7 +51,7 @@ export async function authenticatePortal(
       const requestOptions = {
         method: 'POST',
         redirect: 'manual',
-        dispatcher: strictDispatcher,
+        signal: AbortSignal.timeout(15000),
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
           'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Safari/537.36',
@@ -54,12 +63,20 @@ export async function authenticatePortal(
       let res: Response;
       try {
         res = await fetch(loginUrl, requestOptions as any);
-      } catch (err) {
-        if (/^https:/i.test(loginUrl) && isTlsFallbackError(err)) {
-          res = await fetch(loginUrl, { ...requestOptions, dispatcher: sslTolerantDispatcher } as any);
-        } else {
-          throw err;
+      } catch (err: any) {
+        const cause = err?.cause || err;
+        const tlsInfo = `${err?.code || ''} ${err?.message || ''} ${cause?.code || ''} ${cause?.message || ''}`;
+        if (
+          isTlsFallbackError(err) ||
+          isTlsFallbackError(cause) ||
+          /certificate|CERT_|DEPTH_ZERO_SELF_SIGNED_CERT|SELF_SIGNED_CERT_IN_CHAIN|UNABLE_TO_VERIFY_LEAF_SIGNATURE|ERR_TLS/i.test(tlsInfo)
+        ) {
+          return {
+            success: false,
+            message: 'Login aborted: portal TLS certificate verification failed. Use interactive browser login if the portal uses a self-signed certificate.'
+          };
         }
+        throw err;
       }
 
       if (typeof (res as any).status === 'number' && (res as any).status >= 400) {

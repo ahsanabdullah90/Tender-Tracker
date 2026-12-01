@@ -115,6 +115,9 @@
 ## Changelog
 
 ### Version 1.9.0 (November 13–30, 2026)
+- **Audit Hardening — Strict Login TLS, `.gitignore`, `undici` & Launcher Rebuild Checks (December 1, 2026)**:
+  - Removed insecure `sslTolerantDispatcher` fallback from credentialed HTTP login in [`portalAuth.ts`](../src/server/scrapers/portalAuth.ts) so login requests strictly verify HTTPS certificates.
+  - Added `data/firm-vault/` and `data/proposals/` to [`.gitignore`](../.gitignore), declared `undici` explicitly in [`package.json`](../package.json), and added source-mtime staleness rebuild checks to `start-tender-tracker.bat`, `scripts/launch.cmd`, and `scripts/tray-app.ps1`.
 - **Native Anthropic Claude Gateway Support (`textAiClient.ts`, `systemRepo.ts`, `AiSettingsPanel.tsx` — December 1, 2026)**:
   - Added native Anthropic `/v1/messages` protocol detection and dispatch (`detectTextAiProtocol`, `x-api-key`, `anthropic-version: 2023-06-01`, top-level `system` prompt, `content[0].text` parsing) alongside DeepSeek and OpenAI-compatible gateways, plus `ANTHROPIC_API_KEY` fallback and a one-click **Provider Preset** selector in **Settings → AI & Quotas**.
 - **Upgrade Wave 3 Completion (`3.1`, `3.4` — December 1, 2026)**:

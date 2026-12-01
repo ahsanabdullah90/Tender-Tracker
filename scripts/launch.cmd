@@ -71,13 +71,10 @@ if %errorlevel% neq 0 (
 exit /b %errorlevel%
 
 :ensure_build
-if not exist "dist\index.html" (
+node -e "const fs=require('fs'),path=require('path');const h='dist/index.html',s='dist-server/server.mjs';if(!fs.existsSync(h)||!fs.existsSync(s))process.exit(1);const b=Math.min(fs.statSync(h).mtimeMs,fs.statSync(s).mtimeMs);const max=(p)=>{if(!fs.existsSync(p))return 0;const st=fs.statSync(p);if(!st.isDirectory())return st.mtimeMs;return fs.readdirSync(p,{withFileTypes:true}).reduce((m,d)=>Math.max(m,max(path.join(p,d.name))),0)};const srcMax=Math.max(max('src'),max('server.ts'),max('index.html'),max('package.json'));process.exit(srcMax>b?1:0);"
+if %errorlevel% neq 0 (
     echo Building production UI and server bundle...
     call npm run build
-    exit /b %errorlevel%
-) else if not exist "dist-server\server.mjs" (
-    echo Building compiled server bundle...
-    call npm run build:server
     exit /b %errorlevel%
 )
 exit /b 0
