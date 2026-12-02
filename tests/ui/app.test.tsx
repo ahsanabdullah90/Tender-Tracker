@@ -291,6 +291,26 @@ describe('App root component', () => {
     });
   });
 
+  it('opens the command palette with Ctrl+K and goes to a section from it (4.5)', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.keyboard('{Control>}k{/Control}');
+    const palette = screen.getByRole('dialog', { name: 'Command palette' });
+    const input = within(palette).getByRole('combobox');
+    expect(input).toHaveFocus();
+    await user.type(input, 'portals');
+    expect(input).toHaveAttribute('aria-activedescendant');
+    await user.keyboard('{Enter}');
+    expect(screen.queryByRole('dialog', { name: 'Command palette' })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Portals' })).toBeInTheDocument());
+
+    // Ctrl+K toggles it closed again.
+    await user.keyboard('{Control>}k{/Control}');
+    expect(screen.getByRole('dialog', { name: 'Command palette' })).toBeInTheDocument();
+    await user.keyboard('{Control>}k{/Control}');
+    expect(screen.queryByRole('dialog', { name: 'Command palette' })).not.toBeInTheDocument();
+  });
+
   it('migrates legacy localStorage keys on mount', () => {
     localStorage.removeItem('tt_section');
     localStorage.setItem('tender_tracker_currentView', 'kanban');

@@ -301,7 +301,8 @@ export function LoadingRegion({
 
 const escapeModalStack: symbol[] = [];
 
-function useEscape(open: boolean, onClose: () => void) {
+/** Closes the top-most open modal on Escape. Exported for custom modals such as the command palette. */
+export function useEscape(open: boolean, onClose: () => void) {
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   useEffect(() => {
@@ -322,7 +323,8 @@ function useEscape(open: boolean, onClose: () => void) {
   }, [open]);
 }
 
-function useModalFocusTrap(open: boolean, containerRef: React.RefObject<HTMLElement | null>) {
+/** Moves focus into a modal, keeps Tab inside it, and returns focus when it closes. */
+export function useModalFocusTrap(open: boolean, containerRef: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
     if (!open) return;
     const prevFocus = document.activeElement as HTMLElement | null;

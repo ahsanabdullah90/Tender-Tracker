@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { HitlBanner, NotificationCentre } from './components/NotificationCentre';
 import { AppShell, Section } from './components/AppShell';
+import { CommandPalette } from './components/CommandPalette';
 import {
   ThemePref,
   readThemePref,
@@ -142,6 +143,22 @@ function AppContent() {
   const [focusTenderId, setFocusTenderId] = useState<string | null>(null);
   const [vaultWarningCount, setVaultWarningCount] = useState<number>(0);
   const [vaultWarnings, setVaultWarnings] = useState<VaultWarning[]>([]);
+
+  // Ctrl+K (Cmd+K on a Mac) opens the command palette from anywhere, including inside a text box.
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'k') return;
+      e.preventDefault();
+      setPaletteOpen(prev => {
+        if (prev) return false;
+        // Another dialog is open: leave it in charge rather than stacking the palette on top.
+        return !document.querySelector('[role="dialog"][aria-modal="true"]');
+      });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const handleNavigate = (next: Section) => {
     setSection(next);
@@ -678,6 +695,18 @@ function AppContent() {
       onThemePref={changeThemePref}
     >
       <HitlBanner portals={portals} onLaunchHitl={id => void handleLaunchHitl(id)} />
+      {paletteOpen && (
+        <CommandPalette
+          open
+          onClose={() => setPaletteOpen(false)}
+          onNavigate={handleNavigate}
+          onRunScan={() => void handleRunScan()}
+          onRunDeepScan={() => void handleRunScan(undefined, 'deep')}
+          onThemePref={changeThemePref}
+          onOpenTender={id => void handleSelectTenderById(id)}
+          scanning={scanStatus.isScanning}
+        />
+      )}
 
       {/* 2. Main Active Workspace */}
       {todayMode ? (

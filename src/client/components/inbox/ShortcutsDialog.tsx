@@ -1,7 +1,7 @@
 import { Keyboard } from 'lucide-react';
 import { Button, Dialog } from '../../ui';
 
-/** Inbox keyboard shortcuts. Every key listed here is handled in InboxScreen. */
+/** Inbox keyboard shortcuts. Every key listed here is handled in InboxScreen, except Ctrl+K (App, on every screen). */
 export const INBOX_SHORTCUTS: { keys: string[]; action: string }[] = [
   { keys: ['J', '↓'], action: 'Next tender' },
   { keys: ['K', '↑'], action: 'Previous tender' },
@@ -10,6 +10,7 @@ export const INBOX_SHORTCUTS: { keys: string[]; action: string }[] = [
   { keys: ['B'], action: 'Bookmark or remove bookmark' },
   { keys: ['O'], action: 'Open on portal' },
   { keys: ['/'], action: 'Search tenders' },
+  { keys: ['Ctrl', 'K'], action: 'Open the command palette (any screen)' },
   { keys: ['?'], action: 'Show these shortcuts' },
   { keys: ['Esc'], action: 'Close a dialog, menu or the search box' }
 ];
