@@ -19,10 +19,6 @@ const HARD_MAX_LINES = 850;
 const RATCHET_SLACK = 25;
 
 const ALLOWLIST: Record<string, { max: number; reason: string }> = {
-  'src/client/App.tsx': {
-    max: 824,
-    reason: 'App shell state, routing and data loading; split once state moves into hooks.'
-  },
   'src/client/components/InboxScreen.tsx': {
     max: 802,
     reason: 'Inbox list, filters and keyboard model share one state tree.'
