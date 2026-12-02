@@ -237,7 +237,7 @@ export function TodayScreen(props: TodayScreenProps) {
           />
         </Panel>
       ) : (
-        <div className="grid items-start gap-4 xl:grid-cols-2 min-[1920px]:grid-cols-3">
+        <div className="grid items-start gap-4 xl:grid-cols-2 min-[120rem]:grid-cols-3">
           <TodayCard
             testId="today-closing"
             title="Closing in the next 7 days"

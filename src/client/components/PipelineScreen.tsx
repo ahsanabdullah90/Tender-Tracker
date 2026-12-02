@@ -130,7 +130,7 @@ function Board({
   onOpen: (t: Tender) => void;
 }) {
   return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[repeat(4,minmax(0,420px))]">
       {STAGES.map(stage => {
         const list = tenders
           .filter(t => t.pipeline_status === stage.status)
@@ -167,7 +167,10 @@ function Board({
 /** Placeholder board columns shown until the first Pipeline load finishes. */
 function PipelineSkeleton() {
   return (
-    <LoadingRegion label="Loading pipeline…" className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+    <LoadingRegion
+      label="Loading pipeline…"
+      className="grid gap-4 md:grid-cols-2 xl:grid-cols-[repeat(4,minmax(0,420px))]"
+    >
       {STAGES.map(stage => (
         <div key={stage.status} className="flex flex-col gap-3 rounded-xl bg-surface-2 p-3">
           <div className="flex items-center gap-2 px-1">

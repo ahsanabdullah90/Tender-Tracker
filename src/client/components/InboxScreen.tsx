@@ -79,8 +79,9 @@ export interface InboxScreenProps {
 }
 
 // At lg+ the split fills the space left under the toolbars (never less than 16rem; the column scrolls below that).
+// At >=1920px the list is 420-640px wide and the wider detail pane splits into reading + Documents/Notes columns.
 const SPLIT_GRID_CLASS =
-  'grid items-start gap-4 lg:min-h-64 lg:flex-1 lg:grid-cols-[minmax(340px,2fr)_3fr] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch';
+  'grid items-start gap-4 lg:min-h-64 lg:flex-1 lg:grid-cols-[minmax(340px,2fr)_3fr] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch min-[120rem]:grid-cols-[minmax(420px,min(30%,640px))_minmax(0,1fr)]';
 const SPLIT_PANE_CLASS = 'lg:min-h-0';
 const SKELETON_ROWS = 6;
 

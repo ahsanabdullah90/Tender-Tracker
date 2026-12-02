@@ -24,7 +24,7 @@ export function SourcesScreen(props: SourcesScreenProps) {
   const header = PAGE_HEADERS[activeView];
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-5 p-6">
+    <div className="mx-auto w-full max-w-4xl space-y-5 p-6 min-[120rem]:max-w-6xl">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold">{header.title}</h1>

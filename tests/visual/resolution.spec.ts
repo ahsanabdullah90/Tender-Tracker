@@ -144,6 +144,10 @@ interface Metrics {
   mainClientHeight: number;
   listBottom: number | null;
   rowsVisible: number;
+  listWidth: number | null;
+  /** Detail side column (Documents and Notes) sits to the right of the reading column. */
+  detailSideBySide: boolean;
+  readingWidth: number | null;
 }
 
 async function measure(page: Page): Promise<Metrics> {
@@ -162,6 +166,12 @@ async function measure(page: Page): Promise<Metrics> {
         if (r.top >= lr.top - 1 && r.bottom <= visibleBottom + 1) rowsVisible++;
       }
     }
+    const side = document.querySelector<HTMLElement>('[data-testid="detail-side-column"]');
+    const overview = document.querySelector<HTMLElement>('[data-testid="detail-overview"]');
+    const reading = overview?.firstElementChild as HTMLElement | null | undefined;
+    const sideRect = side && getComputedStyle(side).display !== 'contents' ? side.getBoundingClientRect() : null;
+    const readingRect =
+      reading && getComputedStyle(reading).display !== 'contents' ? reading.getBoundingClientRect() : null;
     return {
       innerWidth: window.innerWidth,
       innerHeight: window.innerHeight,
@@ -170,7 +180,10 @@ async function measure(page: Page): Promise<Metrics> {
       mainScrollHeight: main?.scrollHeight ?? 0,
       mainClientHeight: main?.clientHeight ?? 0,
       listBottom,
-      rowsVisible
+      rowsVisible,
+      listWidth: list ? list.getBoundingClientRect().width : null,
+      detailSideBySide: Boolean(sideRect && readingRect && sideRect.left >= readingRect.right),
+      readingWidth: readingRect ? readingRect.width : null
     };
   });
 }
@@ -209,6 +222,13 @@ for (const vp of VIEWPORTS) {
     expect(m.mainScrollHeight, 'main column does not scroll on Inbox').toBeLessThanOrEqual(m.mainClientHeight + 1);
     expect(m.listBottom!, 'list pane ends inside the viewport').toBeLessThanOrEqual(m.innerHeight);
     expect(m.rowsVisible).toBeGreaterThanOrEqual(vp.minRows);
+    // >=1920: list, detail reading column and a Documents/Notes column; below that, list + detail.
+    expect(m.detailSideBySide, 'three-column Inbox only at >=1920px').toBe(vp.width >= 1920);
+    if (vp.width >= 1920) {
+      expect(m.listWidth!).toBeGreaterThanOrEqual(419);
+      expect(m.listWidth!).toBeLessThanOrEqual(641);
+      expect(m.readingWidth!).toBeLessThanOrEqual(901);
+    }
   });
 
   test(`Pipeline has no sideways scroll at ${label}`, async ({ page }) => {
@@ -223,7 +243,14 @@ for (const vp of VIEWPORTS) {
 
     const m = await measure(page);
     await page.screenshot({ path: path.join(SHOT_DIR, `pipeline-${label}.png`) });
-    summary[`pipeline ${label}`] = m;
+    const columnWidths = await page.evaluate(() =>
+      ['Reviewing', 'Preparing bid', 'Submitted', 'Won'].map(name => {
+        const h = [...document.querySelectorAll('h2')].find(el => el.textContent?.trim() === name);
+        return h?.parentElement?.parentElement?.getBoundingClientRect().width ?? 0;
+      })
+    );
+    summary[`pipeline ${label}`] = { ...m, columnWidths };
+    for (const w of columnWidths) expect(w, 'Pipeline columns stay at most ~420px').toBeLessThanOrEqual(421);
 
     expect(errors).toEqual([]);
     expect(m.docScrollWidth, 'no horizontal page scroll').toBeLessThanOrEqual(m.innerWidth);
