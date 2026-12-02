@@ -117,7 +117,7 @@ export function DetailSummarySection({
               />
             </label>
             <label className="block">
-              <span className="mb-1 block text-xs font-semibold text-ink-muted">Reference No</span>
+              <span className="mb-1 block text-xs font-semibold text-ink-muted">Reference no.</span>
               <input
                 value={editForm.reference_no}
                 onChange={e => setEditForm({ ...editForm, reference_no: e.target.value })}
@@ -125,7 +125,7 @@ export function DetailSummarySection({
               />
             </label>
             <label className="block">
-              <span className="mb-1 block text-xs font-semibold text-ink-muted">Closing Date</span>
+              <span className="mb-1 block text-xs font-semibold text-ink-muted">Closing date</span>
               <input
                 type="date"
                 value={editForm.closing_date}
@@ -134,7 +134,7 @@ export function DetailSummarySection({
               />
             </label>
             <label className="block">
-              <span className="mb-1 block text-xs font-semibold text-ink-muted">Estimated Value</span>
+              <span className="mb-1 block text-xs font-semibold text-ink-muted">Estimated value</span>
               <input
                 value={editForm.estimated_value}
                 onChange={e => setEditForm({ ...editForm, estimated_value: e.target.value })}
@@ -169,7 +169,7 @@ export function DetailSummarySection({
           Documents for this tender are currently{' '}
           {docState.kind === 'processing' ? 'being processed' : 'queued for background extraction'}. Summary and scope
           details will appear automatically once extracted, or click{' '}
-          <span className="font-semibold text-ink">Fetch Documents</span> to run now.
+          <span className="font-semibold text-ink">Fetch documents</span> to run now.
         </div>
       ) : (
         <div className="rounded-lg border border-dashed border-line bg-surface-2 px-4 py-3 text-sm text-ink-muted">

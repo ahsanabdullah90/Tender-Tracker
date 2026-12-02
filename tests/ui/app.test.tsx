@@ -284,7 +284,7 @@ describe('App root component', () => {
     expect(within(nav).getByRole('button', { name: /Firm Vault/i })).toBeInTheDocument();
     expect(within(nav).getByRole('button', { name: /Portals/i })).toBeInTheDocument();
     expect(within(nav).getByRole('button', { name: /Keywords/i })).toBeInTheDocument();
-    expect(within(nav).getByRole('button', { name: /Settings & Data/i })).toBeInTheDocument();
+    expect(within(nav).getByRole('button', { name: /Settings & data/i })).toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByText('Solar Power System')).toBeInTheDocument();
@@ -519,7 +519,7 @@ describe('App root component', () => {
     await user.click(keywordsBtn);
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Keywords & Domain Tracks' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Keywords & domain tracks' })).toBeInTheDocument();
       expect(screen.queryByText('Total monitored')).not.toBeInTheDocument();
     });
 
@@ -567,7 +567,7 @@ describe('App root component', () => {
     });
 
     // 4. Switch to Settings & Data via sidebar -> Storage & Logs sub-tab for Clear Inbox & Factory reset
-    const settingsBtn = screen.getByRole('button', { name: /Settings & Data/i });
+    const settingsBtn = screen.getByRole('button', { name: /Settings & data/i });
     await user.click(settingsBtn);
 
     // 3.7: Clear Inbox and Erase all data live in their own Danger zone section.
@@ -740,12 +740,12 @@ describe('App root component', () => {
     // Legacy 'sources' section migrates cleanly to 'keywords'
     await waitFor(() => {
       expect(localStorage.getItem('tt_section')).toBe('keywords');
-      expect(screen.getByRole('heading', { name: 'Keywords & Domain Tracks' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Keywords & domain tracks' })).toBeInTheDocument();
     });
 
     // Navigate to Settings & Data -> Storage & Logs sub-tab
-    await user.click(screen.getByRole('button', { name: /Settings & Data/i }));
-    await user.click(await screen.findByRole('tab', { name: 'Storage & Logs' }));
+    await user.click(screen.getByRole('button', { name: /Settings & data/i }));
+    await user.click(await screen.findByRole('tab', { name: 'Storage & logs' }));
 
     // Make fetch reject
     vi.spyOn(global, 'fetch').mockRejectedValue(new Error('Clear error'));

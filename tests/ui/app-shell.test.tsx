@@ -76,7 +76,7 @@ describe('AppShell component', () => {
     await user.click(screen.getByRole('button', { name: /Keywords/ }));
     expect(handleNavigate).toHaveBeenCalledWith('keywords');
 
-    await user.click(screen.getByRole('button', { name: /Settings & Data/ }));
+    await user.click(screen.getByRole('button', { name: /Settings & data/ }));
     expect(handleNavigate).toHaveBeenCalledWith('settings');
   });
 

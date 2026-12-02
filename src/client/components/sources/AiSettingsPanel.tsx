@@ -122,7 +122,7 @@ export function AiSettingsPanel({
   return (
     <div className="space-y-4">
       <DataSection
-        title="Text AI Engine (DeepSeek / Anthropic Claude / OpenAI-Compatible)"
+        title="Text AI (DeepSeek, Anthropic Claude or OpenAI-compatible)"
         description="Structured text extraction for digital PDFs, DOCX, local OCR cleanup, Paste URL extraction, Firm Vault cards, and Proposal Studio."
       >
         <div className="space-y-3">
@@ -136,9 +136,9 @@ export function AiSettingsPanel({
               <Chip>Not configured (falls back to Gemini if set)</Chip>
             )}
           </div>
-          <Field label="Provider Preset">
+          <Field label="Provider preset">
             <select
-              aria-label="Text AI Provider Preset"
+              aria-label="Text AI provider preset"
               value={
                 textAiBaseUrl.includes('anthropic.com')
                   ? 'anthropic'
@@ -167,7 +167,7 @@ export function AiSettingsPanel({
             >
               <option value="deepseek">DeepSeek (deepseek-chat)</option>
               <option value="anthropic">Anthropic Claude (claude-sonnet-4-20250514)</option>
-              <option value="custom">OpenRouter / Custom OpenAI-Compatible</option>
+              <option value="custom">OpenRouter or custom OpenAI-compatible</option>
             </select>
           </Field>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -217,7 +217,7 @@ export function AiSettingsPanel({
               disabled={textAiSaving || (!textAiKeyInput.trim() && !storage?.text_ai_configured)}
               onClick={() => void saveTextAiConfig()}
             >
-              {textAiSaving ? 'Saving…' : 'Save Text AI'}
+              {textAiSaving ? 'Saving…' : 'Save text AI'}
             </Button>
             {storage?.text_ai_configured && (
               <Button disabled={textAiSaving} onClick={() => void saveTextAiConfig({ clearKey: true })}>
@@ -229,7 +229,7 @@ export function AiSettingsPanel({
       </DataSection>
 
       <DataSection
-        title="Vision OCR Engine (Google AI Studio / Gemini)"
+        title="Vision OCR (Google AI Studio, Gemini)"
         description="Reads scanned NITs, newspaper clippings, and image attachments when no digital text layer exists."
       >
         <div className="space-y-3">
@@ -277,7 +277,7 @@ export function AiSettingsPanel({
       </DataSection>
 
       <DataSection
-        title="Document Ingest & Vision Budgets"
+        title="Document download and vision budgets"
         description="Controls how long scans spend fetching documents upfront, maximum file size, and Gemini Vision OCR caps per scan and per day."
       >
         <div className="space-y-3">

@@ -10,7 +10,7 @@ import type {
 import { KNOWLEDGE_CARD_TYPES, VAULT_DOCUMENT_KINDS } from '../../../shared/types';
 import { Button, Chip, Dialog, FIELD_INPUT_CLASS, Panel } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
-import { fileToBase64, formatBytes } from '../../utils/format';
+import { fileToBase64, formatBytes, humanizeCode } from '../../utils/format';
 import { Field } from './shared';
 import { asErrorLike } from '../../../shared/errors.js';
 
@@ -259,10 +259,10 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
       setDocTitle('');
       setDocDialogOpen(false);
       if (validFiles.length === 1 && oversized.length === 0) {
-        setMessage(`Indexed "${lastTitle}" (${totalChunks} RAG chunks).`);
+        setMessage(`Indexed "${lastTitle}" (${totalChunks} search chunks).`);
       } else {
         const skippedNote = oversized.length > 0 ? ` (${oversized.length} over 10 MB skipped)` : '';
-        setMessage(`Indexed ${indexedCount} document(s) (${totalChunks} RAG chunks total)${skippedNote}.`);
+        setMessage(`Indexed ${indexedCount} document(s) (${totalChunks} search chunks total)${skippedNote}.`);
       }
       await loadAll();
     } catch (errCaught) {
@@ -310,7 +310,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
       setCardValidUntil('');
       setCardNotes('');
       setCardDialogOpen(false);
-      setMessage('Knowledge card added (unverified). Click Verify to enable it for Gap Analysis.');
+      setMessage('Card added (unverified). Verify it to use it in Gap analysis.');
       await loadAll();
     } catch (errCaught) {
       const err = asErrorLike(errCaught);
@@ -412,7 +412,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Building2 className="h-4 w-4 text-accent" />
-                <h2 className="text-sm font-bold">Companies Registry (Lead & JV Partners)</h2>
+                <h2 className="text-sm font-bold">Companies (lead and JV partners)</h2>
               </div>
               <Button
                 size="sm"
@@ -484,7 +484,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <FileText className="h-4 w-4 text-accent" />
-                <h2 className="text-sm font-bold">Reference Documents & RAG Index (1,500-char Chunks)</h2>
+                <h2 className="text-sm font-bold">Reference documents</h2>
               </div>
               <Button size="sm" disabled={!selectedCompanyId} onClick={() => setDocDialogOpen(true)}>
                 <Upload className="h-3.5 w-3.5" />
@@ -503,7 +503,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
                     <div className="min-w-0">
                       <div className="truncate font-semibold">{doc.title}</div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-ink-muted">
-                        <Chip>{doc.doc_kind.replace(/_/g, ' ')}</Chip>
+                        <Chip>{humanizeCode(doc.doc_kind)}</Chip>
                         <span>
                           {formatBytes(doc.size_bytes)} · {doc.chunk_count} chunks
                         </span>
@@ -516,7 +516,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
                         disabled={extractingDocId === doc.id || busyDeleteId === doc.id}
                         onClick={() => void handleExtractCards(doc)}
                       >
-                        {extractingDocId === doc.id ? 'Extracting…' : 'Extract Cards'}
+                        {extractingDocId === doc.id ? 'Extracting…' : 'Extract cards'}
                       </Button>
                       <button
                         type="button"
@@ -539,7 +539,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4 text-accent" />
-                <h2 className="text-sm font-bold">Typed Knowledge Cards (Verified Facts Only)</h2>
+                <h2 className="text-sm font-bold">Verified facts</h2>
               </div>
               <Button size="sm" disabled={!selectedCompanyId} onClick={() => setCardDialogOpen(true)}>
                 <Plus className="h-3.5 w-3.5" />
@@ -560,7 +560,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
                       <div className="min-w-0 space-y-1">
                         <div className="truncate font-semibold">{card.title}</div>
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <Chip>{card.card_type.replace(/_/g, ' ')}</Chip>
+                          <Chip>{humanizeCode(card.card_type)}</Chip>
                           <Chip tone={card.verified ? 'ok' : 'warn'}>{card.verified ? 'Verified' : 'Unverified'}</Chip>
                           {expiry && (
                             <span data-testid="card-expiry">
@@ -617,20 +617,20 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
               disabled={savingCompany || !companyForm.legal_name.trim() || !companyForm.short_name.trim()}
               onClick={() => void handleSaveCompany()}
             >
-              {savingCompany ? 'Saving…' : editingCompanyId ? 'Update Company' : 'Save Company'}
+              {savingCompany ? 'Saving…' : editingCompanyId ? 'Update company' : 'Save company'}
             </Button>
           </>
         }
       >
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Legal Name *">
+          <Field label="Legal name *">
             <input
               value={companyForm.legal_name}
               onChange={e => setCompanyForm({ ...companyForm, legal_name: e.target.value })}
               className={FIELD_INPUT_CLASS}
             />
           </Field>
-          <Field label="Short Name *">
+          <Field label="Short name *">
             <input
               value={companyForm.short_name}
               onChange={e => setCompanyForm({ ...companyForm, short_name: e.target.value })}
@@ -644,7 +644,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
               className={FIELD_INPUT_CLASS}
             />
           </Field>
-          <Field label="Sales Tax Regs (GST / PST / SRB / KPRA)">
+          <Field label="Sales tax registrations (GST, PST, SRB, KPRA)">
             <input
               value={companyForm.sales_tax_regs}
               onChange={e => setCompanyForm({ ...companyForm, sales_tax_regs: e.target.value })}
@@ -665,39 +665,39 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
               className={FIELD_INPUT_CLASS}
             />
           </Field>
-          <Field label="Annual Turnover (PKR)">
+          <Field label="Annual turnover (PKR)">
             <input
               value={companyForm.annual_turnover_pkr}
               onChange={e => setCompanyForm({ ...companyForm, annual_turnover_pkr: e.target.value })}
               className={FIELD_INPUT_CLASS}
             />
           </Field>
-          <Field label="Authorized Signatory Name">
+          <Field label="Authorized signatory name">
             <input
               value={companyForm.authorized_signatory_name}
               onChange={e => setCompanyForm({ ...companyForm, authorized_signatory_name: e.target.value })}
               className={FIELD_INPUT_CLASS}
             />
           </Field>
-          <Field label="Signatory Designation">
+          <Field label="Signatory designation">
             <input
               value={companyForm.authorized_signatory_designation}
               onChange={e => setCompanyForm({ ...companyForm, authorized_signatory_designation: e.target.value })}
               className={FIELD_INPUT_CLASS}
             />
           </Field>
-          <Field label="Registered Address">
+          <Field label="Registered address">
             <input
               value={companyForm.registered_address}
               onChange={e => setCompanyForm({ ...companyForm, registered_address: e.target.value })}
               className={FIELD_INPUT_CLASS}
             />
           </Field>
-          <Field label="Company Logo (.png / .jpg)">
+          <Field label="Company logo (.png or .jpg)">
             <input
               type="file"
               accept=".png,.jpg,.jpeg"
-              aria-label="Upload Company Logo"
+              aria-label="Upload company logo"
               className="block w-full text-xs text-ink-muted"
               onChange={async e => {
                 const f = e.target.files?.[0];
@@ -715,11 +715,11 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
             />
             {logoUpload && <span className="mt-1 block text-2xs text-ok">Selected: {logoUpload.filename}</span>}
           </Field>
-          <Field label="Letterhead Template (.docx / .png)">
+          <Field label="Letterhead template (.docx or .png)">
             <input
               type="file"
               accept=".docx,.png,.jpg,.jpeg"
-              aria-label="Upload Letterhead"
+              aria-label="Upload letterhead"
               className="block w-full text-xs text-ink-muted"
               onChange={async e => {
                 const f = e.target.files?.[0];
@@ -756,7 +756,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
         }
       >
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Document Title">
+          <Field label="Document title">
             <input
               value={docTitle}
               onChange={e => setDocTitle(e.target.value)}
@@ -764,7 +764,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
               className={FIELD_INPUT_CLASS}
             />
           </Field>
-          <Field label="Document Kind">
+          <Field label="Document kind">
             <select
               value={docKind}
               onChange={e => setDocKind(e.target.value as VaultDocumentKind)}
@@ -772,7 +772,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
             >
               {VAULT_DOCUMENT_KINDS.map(k => (
                 <option key={k} value={k}>
-                  {k.replace(/_/g, ' ')}
+                  {humanizeCode(k)}
                 </option>
               ))}
             </select>
@@ -823,13 +823,13 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
               disabled={savingCard || !selectedCompanyId || !cardTitle.trim()}
               onClick={() => void handleCreateCard()}
             >
-              {savingCard ? 'Adding…' : 'Add Card'}
+              {savingCard ? 'Adding…' : 'Add card'}
             </Button>
           </>
         }
       >
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Card Type">
+          <Field label="Card type">
             <select
               value={cardType}
               onChange={e => setCardType(e.target.value as KnowledgeCardType)}
@@ -837,12 +837,12 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
             >
               {KNOWLEDGE_CARD_TYPES.map(t => (
                 <option key={t} value={t}>
-                  {t.replace(/_/g, ' ')}
+                  {humanizeCode(t)}
                 </option>
               ))}
             </select>
           </Field>
-          <Field label="Title / Credential *">
+          <Field label="Title or credential *">
             <input
               value={cardTitle}
               onChange={e => setCardTitle(e.target.value)}
@@ -850,7 +850,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
               className={FIELD_INPUT_CLASS}
             />
           </Field>
-          <Field label="Valid Until (optional)">
+          <Field label="Valid until (optional)">
             <input
               type="date"
               value={cardValidUntil}
@@ -858,7 +858,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
               className={FIELD_INPUT_CLASS}
             />
           </Field>
-          <Field label="Summary / Metric (optional)">
+          <Field label="Summary or metric (optional)">
             <input
               value={cardNotes}
               onChange={e => setCardNotes(e.target.value)}

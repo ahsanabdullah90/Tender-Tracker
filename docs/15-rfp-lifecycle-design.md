@@ -72,7 +72,7 @@ The Firm Vault combines **Sentinel-style overlapping text chunking** for narrati
 - Text is extracted with the existing extractor (`src/server/services/documentExtractor.ts`); Word heading structure is preserved so past proposals can be addressed by section.
 - Given the expected volume (1–5 past proposals), past proposals remain reference documents. They are used for structure, voice, and methodology sections; they are not exhaustively converted into cards.
 
-### 4.2 Layer 2A — Typed Knowledge Cards (Exact Facts)
+### 4.2 Layer 2A — Verified facts (Exact Facts)
 Facts that must be exact are held as typed, schema-validated cards. Cards are created by a single structured AI extraction pass on upload (or entered manually) and are **unusable until the operator marks them `verified`**.
 
 | Card type | Required fields | Primary use |

@@ -91,9 +91,9 @@ describe('SourcesScreen component', () => {
       />
     );
 
-    expect(screen.getByRole('tab', { name: 'AI & Quotas' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Alerts & Export' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Storage & Logs' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'AI & quotas' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Alerts & export' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Storage & logs' })).toBeInTheDocument();
   });
 
   it('renders Keywords view when initialTab="keywords" and shows tracks', () => {
@@ -350,9 +350,9 @@ describe('SourcesScreen component', () => {
     await user.click(loginDetailsBtn);
 
     // In credentials modal, submit or trigger success
-    const credHeading = await screen.findByRole('heading', { name: 'Portal Credentials' });
+    const credHeading = await screen.findByRole('heading', { name: 'Portal credentials' });
     expect(credHeading).toBeInTheDocument();
-    const userField = await screen.findByLabelText(/Username \/ Email|Email \/ Username/i);
+    const userField = await screen.findByLabelText(/Username or email|Email or username/i);
     await user.type(userField, 'operator@domain.com');
     const passField = screen.getByLabelText(/Password/i);
     await user.type(passField, 'SecretPass123!');
@@ -474,7 +474,7 @@ describe('SourcesScreen component', () => {
       />
     );
 
-    await user.click(screen.getByRole('tab', { name: 'Storage & Logs' }));
+    await user.click(screen.getByRole('tab', { name: 'Storage & logs' }));
 
     // Prune documents
     const pruneBtn = await screen.findByRole('button', { name: /Delete files for passed tenders/ });
@@ -493,7 +493,7 @@ describe('SourcesScreen component', () => {
     await user.click(dismissBtn);
 
     // Export CSV with scope change under Alerts & Export sub-tab
-    await user.click(screen.getByRole('tab', { name: 'Alerts & Export' }));
+    await user.click(screen.getByRole('tab', { name: 'Alerts & export' }));
     const scopeSelect = screen.getByLabelText(/What to include/i);
     await user.selectOptions(scopeSelect, 'inbox');
     const exportBtn = screen.getByRole('button', { name: /Export/i });
@@ -559,7 +559,7 @@ describe('SourcesScreen component', () => {
       />
     );
 
-    await user.click(screen.getByRole('tab', { name: 'Storage & Logs' }));
+    await user.click(screen.getByRole('tab', { name: 'Storage & logs' }));
 
     // 1. Back up now
     const backupBtn = await screen.findByRole('button', { name: /Back up now/i });
@@ -831,7 +831,7 @@ describe('SourcesScreen component', () => {
       />
     );
 
-    await user.click(screen.getByRole('tab', { name: 'Alerts & Export' }));
+    await user.click(screen.getByRole('tab', { name: 'Alerts & export' }));
 
     expect(await screen.findByText(/4 closing within 48h/i)).toBeInTheDocument();
     expect(screen.getByText(/2 unread corrigenda/i)).toBeInTheDocument();
@@ -1174,13 +1174,13 @@ describe('SourcesScreen component', () => {
       />
     );
 
-    expect(await screen.findByText('Automated Retention & Cleanup Policy')).toBeInTheDocument();
-    await user.click(screen.getByRole('tab', { name: 'Storage & Logs' }));
+    expect(await screen.findByText('Automatic retention and clean-up')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Storage & logs' }));
 
-    expect(screen.getByText('Pending Passed Slim').nextElementSibling).toHaveTextContent('3');
-    expect(screen.getByText('Expired Unreviewed').nextElementSibling).toHaveTextContent('1');
+    expect(screen.getByText('Passed, waiting to slim').nextElementSibling).toHaveTextContent('3');
+    expect(screen.getByText('Expired, never reviewed').nextElementSibling).toHaveTextContent('1');
     expect(screen.getByText('Aged-out Passed').nextElementSibling).toHaveTextContent('4');
-    expect(screen.getByText('Awaiting Scope').nextElementSibling).toHaveTextContent('2');
+    expect(screen.getByText('Waiting for scope').nextElementSibling).toHaveTextContent('2');
     expect(screen.getByRole('checkbox', { name: /Enable background automatic cleanup/i })).toBeChecked();
 
     await user.click(screen.getByRole('button', { name: /Run retention cleanup now/i }));
@@ -1286,7 +1286,7 @@ describe('SourcesScreen component', () => {
     });
   });
 
-  it('supports Anthropic Claude preset selection and saves native Anthropic endpoint in AI & Quotas', async () => {
+  it('supports Anthropic Claude preset selection and saves native Anthropic endpoint in AI & quotas', async () => {
     const user = userEvent.setup();
     const fetchSpy = vi
       .spyOn(global, 'fetch')
@@ -1342,14 +1342,14 @@ describe('SourcesScreen component', () => {
       />
     );
 
-    const presetSelect = await screen.findByLabelText('Text AI Provider Preset');
+    const presetSelect = await screen.findByLabelText('Text AI provider preset');
     await user.selectOptions(presetSelect, 'anthropic');
 
     expect(screen.getByDisplayValue('https://api.anthropic.com/v1')).toBeInTheDocument();
     expect(screen.getByDisplayValue('claude-sonnet-4-20250514')).toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Text AI API key'), 'sk-ant-test-key-1234');
-    await user.click(screen.getByRole('button', { name: 'Save Text AI' }));
+    await user.click(screen.getByRole('button', { name: 'Save text AI' }));
 
     await waitFor(() => {
       expect(fetchSpy).toHaveBeenCalledWith(

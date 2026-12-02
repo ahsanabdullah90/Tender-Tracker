@@ -8,6 +8,7 @@ import {
   formatBytes,
   formatMegabytes,
   formatRelativeAge,
+  humanizeCode,
   isPortalOffline
 } from '../../src/client/utils/format.js';
 import { ApiError, apiJson, apiMutate } from '../../src/client/utils/apiClient.js';
@@ -76,6 +77,12 @@ describe('Client Utilities & Shared Modal Accessibility', () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.useRealTimers();
+  });
+
+  it('humanizeCode turns stored codes into sentence-case text (4.1)', () => {
+    expect(humanizeCode('statutory_proof')).toBe('Statutory proof');
+    expect(humanizeCode('deadline_extension')).toBe('Deadline extension');
+    expect(humanizeCode('')).toBe('');
   });
 
   describe('format utilities', () => {
@@ -190,7 +197,7 @@ describe('Client Utilities & Shared Modal Accessibility', () => {
         <DeleteTenderModal tender={baseTender} isOpen={true} onClose={onClose} onConfirmDelete={onConfirmDelete} />
       );
 
-      const dialog = screen.getByRole('dialog', { name: 'Delete Tender Permanently?' });
+      const dialog = screen.getByRole('dialog', { name: 'Delete this tender permanently?' });
       expect(dialog).toHaveAttribute('aria-modal', 'true');
       expect(dialog.getAttribute('aria-labelledby')).toBeTruthy();
       expect(screen.getByText(/2\.00 MB/)).toBeInTheDocument();
@@ -199,7 +206,7 @@ describe('Client Utilities & Shared Modal Accessibility', () => {
       fireEvent.keyDown(window, { key: 'Escape' });
       expect(onClose).toHaveBeenCalledTimes(1);
 
-      await user.click(screen.getByRole('button', { name: 'Delete Permanently' }));
+      await user.click(screen.getByRole('button', { name: 'Delete permanently' }));
       expect(onConfirmDelete).toHaveBeenCalledWith('tender-util-1');
     });
 
@@ -210,10 +217,10 @@ describe('Client Utilities & Shared Modal Accessibility', () => {
 
       render(<PassConfirmModal tender={baseTender} isOpen={true} onClose={onClose} onConfirmPass={onConfirmPass} />);
 
-      const dialog = screen.getByRole('dialog', { name: 'Pass Active Bid Pursuit?' });
+      const dialog = screen.getByRole('dialog', { name: 'Pass this active bid?' });
       expect(dialog).toHaveAttribute('aria-modal', 'true');
       expect(dialog.getAttribute('aria-labelledby')).toBeTruthy();
-      expect(screen.getByRole('button', { name: 'Keep Tracking' })).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Keep tracking' })).toHaveFocus();
 
       fireEvent.keyDown(window, { key: 'Escape' });
       expect(onClose).toHaveBeenCalledTimes(1);

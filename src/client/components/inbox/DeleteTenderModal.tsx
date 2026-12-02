@@ -37,7 +37,7 @@ export function DeleteTenderModal({ tender, isOpen, onClose, onConfirmDelete }: 
     <Dialog
       open={isOpen}
       onClose={onClose}
-      title="Delete Tender Permanently?"
+      title="Delete this tender permanently?"
       subtitle="This action cannot be undone."
       icon={
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-danger-soft text-danger">
@@ -51,7 +51,7 @@ export function DeleteTenderModal({ tender, isOpen, onClose, onConfirmDelete }: 
           </Button>
           <Button variant="danger" onClick={handleDelete} disabled={isDeleting} className="gap-1.5">
             <Trash2 className="h-4 w-4" />
-            {isDeleting ? 'Deleting...' : 'Delete Permanently'}
+            {isDeleting ? 'Deleting…' : 'Delete permanently'}
           </Button>
         </>
       }

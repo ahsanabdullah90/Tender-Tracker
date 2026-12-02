@@ -30,7 +30,7 @@ const PACK_OPTIONS: Array<{ type: ProposalPackType; label: string }> = [
   { type: 'pack2_queries', label: 'Pack 2: Pre-Bid Queries' },
   { type: 'pack3_technical', label: 'Pack 3: Technical Proposal' },
   { type: 'pack4_declarations', label: 'Pack 4: Submission & Declarations' },
-  { type: 'financial_framework', label: 'Financial Framework (A4 Excel)' }
+  { type: 'financial_framework', label: 'Financial framework (A4 Excel)' }
 ];
 
 export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
@@ -252,7 +252,7 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
         <div className="flex items-center gap-2">
           <FileText className="h-4 w-4 text-accent" />
           <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-            Proposal Studio (Word Packs, A4 Excel & Forms Inventory)
+            Proposal Studio: Word packs, A4 Excel and forms
           </h3>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -261,7 +261,7 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
               aria-hidden="true"
               className={`h-3.5 w-3.5 ${detectingForms ? 'motion-safe:animate-spin' : ''}`}
             />
-            {detectingForms ? 'Scanning Forms…' : 'Detect RFP Forms'}
+            {detectingForms ? 'Scanning forms…' : 'Detect RFP forms'}
           </Button>
           <Button
             size="sm"
@@ -270,7 +270,7 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
             disabled={busyPack === 'snapshot' || drafts.length === 0}
           >
             <Lock className="h-3.5 w-3.5" />
-            Freeze Submitted Snapshot
+            Freeze submitted snapshot
           </Button>
         </div>
       </div>
@@ -309,7 +309,7 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
                 >
                   <option value="include">Include</option>
                   <option value="skip">Skip</option>
-                  <option value="manual">Manual Attach</option>
+                  <option value="manual">Attach manually</option>
                 </select>
               </div>
             ))}
@@ -357,7 +357,7 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
           disabled={busyPack !== null || !customTitle.trim() || !customTopic.trim()}
           onClick={() => void handleCreateOutline()}
         >
-          Draft Outline First
+          Draft outline first
         </Button>
       </div>
 
@@ -398,7 +398,7 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
                         <Download className="h-3 w-3" /> .docx
                       </a>
                       <Button size="sm" variant="secondary" onClick={() => void handleCreateWorkingCopy(d.id)}>
-                        {d.working_docx_path ? 'Working Copy Ready' : 'Create -WORKING.docx'}
+                        {d.working_docx_path ? 'Working copy ready' : 'Create -WORKING.docx'}
                       </Button>
                       {d.working_docx_path && (
                         <a
@@ -418,8 +418,8 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
                             }
                             className="h-7 rounded border border-line bg-surface px-1.5 text-xs text-ink"
                           >
-                            <option value="methodology_block">Methodology Block</option>
-                            <option value="project_credential">Project Credential</option>
+                            <option value="methodology_block">Methodology block</option>
+                            <option value="project_credential">Project credential</option>
                           </select>
                           <Button
                             size="sm"
@@ -462,7 +462,7 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
             <Sparkles className="h-3.5 w-3.5 text-accent" />
-            <span>Section Redraft &amp; Paste-In Snippet</span>
+            <span>Redraft a section to paste in</span>
           </div>
           <span className="text-2xs text-ink-muted">Never modifies -WORKING.docx</span>
         </div>
@@ -509,7 +509,7 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
             onClick={() => void handleRedraftSection()}
           >
             <Sparkles className="h-3.5 w-3.5 text-accent" />
-            {busyPack === 'redraft' ? 'Redrafting…' : 'Redraft Section'}
+            {busyPack === 'redraft' ? 'Redrafting…' : 'Redraft section'}
           </Button>
         </div>
 
@@ -550,7 +550,7 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
       {/* 6. Frozen Snapshots */}
       {snapshots.length > 0 && (
         <div className="space-y-1 text-xs">
-          <div className="font-semibold text-ink">Submitted Snapshots ({snapshots.length})</div>
+          <div className="font-semibold text-ink">Submitted snapshots ({snapshots.length})</div>
           {snapshots.map(snap => (
             <div key={snap.id} className="rounded border border-ok/30 bg-ok-soft px-3 py-2 text-ok">
               Frozen {snap.submitted_at} · {snap.files.length} file(s) hashed (SHA-256)

@@ -24,6 +24,12 @@ export function fileToBase64(file: File): Promise<string> {
   });
 }
 
+/** Turns a stored code such as `statutory_proof` into sentence-case text: "Statutory proof". */
+export function humanizeCode(code: string): string {
+  const text = code.replace(/_/g, ' ').trim();
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
+}
+
 export function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
   if (n < 1024 ** 2) return `${(n / 1024).toFixed(0)} KB`;

@@ -35,7 +35,7 @@ describe('Firm Vault (3.6)', () => {
     expect(screen.queryByRole('button', { name: 'Upload documents' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Add company' }));
     const dialog = screen.getByRole('dialog', { name: 'Add company' });
-    expect(within(dialog).getByLabelText('Legal Name *')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Legal name *')).toBeInTheDocument();
   });
 
   it('adds a card from a dialog and shows expiry status chips', async () => {
@@ -86,8 +86,8 @@ describe('Firm Vault (3.6)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Add card' }));
     const dialog = screen.getByRole('dialog', { name: 'Add card' });
-    await user.type(within(dialog).getByLabelText('Title / Credential *'), 'PSEB Registration');
-    await user.click(within(dialog).getByRole('button', { name: 'Add Card' }));
+    await user.type(within(dialog).getByLabelText('Title or credential *'), 'PSEB Registration');
+    await user.click(within(dialog).getByRole('button', { name: 'Add card' }));
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith('/api/vault/cards', expect.objectContaining({ method: 'POST' }))
     );

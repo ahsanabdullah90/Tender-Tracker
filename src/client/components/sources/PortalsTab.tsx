@@ -295,7 +295,7 @@ export function PortalsTab(
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-line bg-surface p-4">
         <div>
           <h2 className="text-base font-bold text-ink flex items-center gap-2">
-            Procurement Portals
+            Procurement portals
             <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs font-semibold text-ink-muted">
               {portals.length}
             </span>
@@ -615,8 +615,8 @@ export function PortalsTab(
                 }
                 className={FIELD_INPUT_CLASS}
               >
-                <option value="public">Public / Open</option>
-                <option value="login_required">Login Required</option>
+                <option value="public">Public (open)</option>
+                <option value="login_required">Login required</option>
                 <option value="cloudflare">Cloudflare / CAPTCHA</option>
               </select>
             </Field>
@@ -626,8 +626,8 @@ export function PortalsTab(
                 onChange={e => setAddForm({ ...addForm, tier: e.target.value })}
                 className={FIELD_INPUT_CLASS}
               >
-                <option value="http">Fast HTTP (Cheerio)</option>
-                <option value="playwright">Browser (Playwright)</option>
+                <option value="http">Fast (plain HTTP)</option>
+                <option value="playwright">Full browser</option>
               </select>
             </Field>
           </div>

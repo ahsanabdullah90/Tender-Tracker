@@ -191,7 +191,7 @@ export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onR
 
             {storage?.retention && (
               <div className="rounded-lg border border-line p-4 space-y-3">
-                <div className="font-semibold text-sm">Automated Retention & Cleanup Policy</div>
+                <div className="font-semibold text-sm">Automatic retention and clean-up</div>
                 <p className="text-xs text-ink-muted">
                   Passed tenders are slimmed 2 minutes after passing (purging dossier files while keeping pipeline
                   records for 10 days post-closing). Unreviewed closed opportunities are automatically cleaned after the
@@ -200,11 +200,11 @@ export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onR
 
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 pt-2">
                   <div className="rounded-lg bg-surface-2 p-2.5">
-                    <div className="text-xs text-ink-muted">Pending Passed Slim</div>
+                    <div className="text-xs text-ink-muted">Passed, waiting to slim</div>
                     <div className="mt-0.5 font-mono text-sm font-bold">{storage.retention.pendingSlimCount ?? 0}</div>
                   </div>
                   <div className="rounded-lg bg-surface-2 p-2.5">
-                    <div className="text-xs text-ink-muted">Expired Unreviewed</div>
+                    <div className="text-xs text-ink-muted">Expired, never reviewed</div>
                     <div className="mt-0.5 font-mono text-sm font-bold">
                       {storage.retention.expiredUnreviewedCount ?? 0}
                     </div>
@@ -216,7 +216,7 @@ export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onR
                     </div>
                   </div>
                   <div className="rounded-lg bg-surface-2 p-2.5">
-                    <div className="text-xs text-ink-muted">Awaiting Scope</div>
+                    <div className="text-xs text-ink-muted">Waiting for scope</div>
                     <div className="mt-0.5 font-mono text-sm font-bold">
                       {storage.retention.awaitingScopeCount ?? storage.awaiting_scope_count ?? 0}
                     </div>
@@ -283,7 +283,7 @@ export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onR
         </DataSection>
 
         <DataSection
-          title="Failed Document Downloads"
+          title="Failed document downloads"
           description="Inspect document ingest jobs that exhausted automatic retries and re-queue or dismiss them individually."
         >
           {failedJobs.length === 0 ? (
@@ -332,7 +332,7 @@ export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onR
         </DataSection>
 
         <DataSection
-          title="Session Execution Logs (Last 3 Runs)"
+          title="Recent scan logs"
           description="Preserves full terminal console outputs, API requests, and crawler errors for the last 3 sessions to enable easy troubleshooting."
         >
           <div className="divide-y divide-line rounded-lg border border-line">
@@ -346,7 +346,7 @@ export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onR
                     <div>
                       <div className="flex items-center gap-2 font-mono text-body-sm font-medium">
                         <span>{log.filename}</span>
-                        {log.isCurrent ? <Chip tone="ok">Active Session</Chip> : <Chip>Past Session</Chip>}
+                        {log.isCurrent ? <Chip tone="ok">Current run</Chip> : <Chip>Earlier run</Chip>}
                         {Boolean(log.errorCount && log.errorCount > 0) && (
                           <Chip tone="warn">{log.errorCount} Errors</Chip>
                         )}
@@ -401,7 +401,7 @@ export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onR
       <Dialog
         open={Boolean(selectedLog)}
         onClose={() => setSelectedLog(null)}
-        title={selectedLog ? `Session Log: ${selectedLog.filename}` : 'Session Log'}
+        title={selectedLog ? `Scan log: ${selectedLog.filename}` : 'Scan log'}
         footer={
           <div className="flex w-full items-center justify-between">
             {selectedLog && (

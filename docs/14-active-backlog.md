@@ -32,6 +32,12 @@ This document tracks **active operational monitoring and completed feature works
 
 ---
 
+## 1f. UI/UX Phase 4 — Polish (2026-12-02) — Implemented on branch `ui/phase-4-polish` (stacked on Phase 3)
+
+- **4.1 Copy pass (done):** sentence case across screens, plain section names (Reference documents, Verified facts, Recent scan logs), capitalised select options via `humanizeCode`; glossary of kept terms (tender, Track, Pass, Watching, Amended) is in the changelog.
+
+---
+
 ## 1e. UI/UX Phase 3 — Screens (2026-12-02) — Implemented on branch `ui/phase-3-screens` (stacked on Phase 2)
 
 - **3.1 Lost outcome (done):** `Lost` status, Outcome column, confirmed Lost stage button, win rate `Won / (Won + Lost)`. No migration (no `CHECK` constraint on `pipeline_status`); retention keeps Lost like Won.

@@ -5,7 +5,7 @@ import { VaultTab } from './sources/VaultTab';
 import type { SourcesScreenProps, SourcesTab } from './sources/shared';
 
 const PAGE_HEADERS: Record<Exclude<SourcesTab, 'data'>, { title: string; subtitle?: string }> = {
-  keywords: { title: 'Keywords & Domain Tracks' },
+  keywords: { title: 'Keywords & domain tracks' },
   portals: { title: 'Portals' },
   vault: {
     title: 'Firm Vault',
@@ -13,7 +13,7 @@ const PAGE_HEADERS: Record<Exclude<SourcesTab, 'data'>, { title: string; subtitl
       'Company profiles, JV partners, past proposals, and verified statutory proofs for Gap Analysis & Proposal Studio.'
   },
   settings: {
-    title: 'Settings & Data',
+    title: 'Settings & data',
     subtitle: 'AI extraction engines, quotas, daily closing alerts, backups, and storage retention.'
   }
 };

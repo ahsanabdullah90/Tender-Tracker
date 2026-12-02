@@ -14,9 +14,9 @@ describe('Settings & Data sub-nav (3.7)', () => {
     const tabs = screen.getAllByRole('tab');
     expect(tabs.map(t => t.textContent)).toEqual([
       'Appearance',
-      'AI & Quotas',
-      'Alerts & Export',
-      'Storage & Logs',
+      'AI & quotas',
+      'Alerts & export',
+      'Storage & logs',
       'Danger zone'
     ]);
     for (const tab of tabs) {
@@ -24,15 +24,15 @@ describe('Settings & Data sub-nav (3.7)', () => {
       expect(panel).toHaveAttribute('role', 'tabpanel');
       expect(panel).toHaveAttribute('aria-labelledby', tab.id);
     }
-    expect(screen.getByRole('tab', { name: 'AI & Quotas' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'AI & quotas' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('moves between sections with arrow keys, Home and End', async () => {
     const user = userEvent.setup();
     render(<DataTab onClearInbox={vi.fn()} onEraseAll={vi.fn()} />);
-    screen.getByRole('tab', { name: 'AI & Quotas' }).focus();
+    screen.getByRole('tab', { name: 'AI & quotas' }).focus();
     await user.keyboard('{ArrowDown}');
-    expect(screen.getByRole('tab', { name: 'Alerts & Export' })).toHaveFocus();
+    expect(screen.getByRole('tab', { name: 'Alerts & export' })).toHaveFocus();
     await user.keyboard('{End}');
     expect(screen.getByRole('tab', { name: 'Danger zone' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('button', { name: 'Erase all data' })).toBeInTheDocument();
@@ -46,9 +46,9 @@ describe('Settings & Data sub-nav (3.7)', () => {
     render(<DataTab onClearInbox={vi.fn()} onEraseAll={vi.fn()} />);
     expect(screen.getByTestId('settings-save-state')).toHaveTextContent('All changes saved.');
     await user.type(screen.getByLabelText('Gemini API key'), 'AIza-test');
-    expect(screen.getByTestId('settings-save-state')).toHaveTextContent('Unsaved changes in AI & Quotas');
-    expect(screen.getByRole('tab', { name: /AI & Quotas\s*\(unsaved changes\)/ })).toBeInTheDocument();
-    await user.click(screen.getByRole('tab', { name: 'Storage & Logs' }));
+    expect(screen.getByTestId('settings-save-state')).toHaveTextContent('Unsaved changes in AI & quotas');
+    expect(screen.getByRole('tab', { name: /AI & quotas\s*\(unsaved changes\)/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Storage & logs' }));
     expect(screen.getByTestId('settings-save-state')).toHaveTextContent('saved as you make them');
   });
 });

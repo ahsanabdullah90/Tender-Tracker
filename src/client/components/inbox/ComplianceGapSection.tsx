@@ -112,7 +112,7 @@ export function ComplianceGapSection({ tender, onTenderUpdated, onOpenVault }: C
             </Button>
           )}
           <Button size="sm" variant="primary" onClick={() => void handleAnalyzeGaps()} disabled={analyzing}>
-            {analyzing ? 'Analyzing Gaps…' : report ? 'Re-run Gap Analysis' : 'Analyze Gaps'}
+            {analyzing ? 'Analyzing gaps…' : report ? 'Re-run gap analysis' : 'Analyze gaps'}
           </Button>
         </div>
       </div>
@@ -134,14 +134,14 @@ export function ComplianceGapSection({ tender, onTenderUpdated, onOpenVault }: C
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <label className="flex items-center gap-1.5">
             <Users className="h-3.5 w-3.5 text-ink-muted" />
-            <span className="font-semibold text-ink-muted">Lead Bidder:</span>
+            <span className="font-semibold text-ink-muted">Lead bidder:</span>
             <select
               value={leadId}
               disabled={savingTeam}
               onChange={e => handleLeadChange(e.target.value)}
               className="h-8 rounded-md border border-line bg-surface px-2 text-xs"
             >
-              <option value="">Select Lead…</option>
+              <option value="">Select lead…</option>
               {companies.map(c => (
                 <option key={c.id} value={c.id}>
                   {c.short_name}
@@ -197,8 +197,8 @@ export function ComplianceGapSection({ tender, onTenderUpdated, onOpenVault }: C
                 {report.overall_readiness === 'ready'
                   ? 'Ready'
                   : report.overall_readiness === 'critical_gaps'
-                    ? 'Critical Gaps'
-                    : 'Gaps Found'}
+                    ? 'Critical gaps'
+                    : 'Gaps found'}
               </Chip>
               <span className="font-medium text-ink">{report.summary}</span>
             </div>

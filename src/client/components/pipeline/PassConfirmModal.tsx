@@ -44,7 +44,7 @@ export function PassConfirmModal({ tender, isOpen, onClose, onConfirmPass }: Pas
       onClose={() => {
         if (!isSubmitting) onClose();
       }}
-      title="Pass Active Bid Pursuit?"
+      title="Pass this active bid?"
       subtitle={`Currently tracked in ${tender.pipeline_status}`}
       icon={
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-warn-soft text-warn">
@@ -54,7 +54,7 @@ export function PassConfirmModal({ tender, isOpen, onClose, onConfirmPass }: Pas
       footer={
         <>
           <Button variant="secondary" autoFocus onClick={onClose} disabled={isSubmitting}>
-            Keep Tracking
+            Keep tracking
           </Button>
           <Button variant="danger" onClick={handleConfirm} disabled={isSubmitting}>
             {isSubmitting ? 'Passing...' : 'Pass & Remove Files'}

@@ -125,7 +125,7 @@ export const PortalCredentialsModal: React.FC<PortalCredentialsModalProps> = ({
     <Dialog
       open={isOpen}
       onClose={onClose}
-      title="Portal Credentials"
+      title="Portal credentials"
       subtitle={portal.portal_name}
       icon={
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-accent">
@@ -158,7 +158,7 @@ export const PortalCredentialsModal: React.FC<PortalCredentialsModalProps> = ({
             <div>
               <div className="mb-1 flex items-center justify-between">
                 <label htmlFor="portal-cred-login-url" className="text-xs font-semibold text-ink">
-                  Login Page URL
+                  Login page URL
                 </label>
                 {isSafeHttpUrl(loginUrl) && (
                   <a
@@ -185,7 +185,7 @@ export const PortalCredentialsModal: React.FC<PortalCredentialsModalProps> = ({
 
             <div>
               <label htmlFor="portal-cred-username" className="mb-1 block text-xs font-semibold text-ink">
-                {portal.portal_id === 'tender_services' ? 'Registered Email / Username' : 'Username / Email'}
+                {portal.portal_id === 'tender_services' ? 'Registered email or username' : 'Username or email'}
               </label>
               <input
                 id="portal-cred-username"
@@ -210,7 +210,7 @@ export const PortalCredentialsModal: React.FC<PortalCredentialsModalProps> = ({
                   Password / Key
                 </label>
                 {hasExistingPassword && !password && (
-                  <span className="rounded bg-ok-soft px-1.5 py-0.5 text-2xs font-medium text-ok">Password Saved</span>
+                  <span className="rounded bg-ok-soft px-1.5 py-0.5 text-2xs font-medium text-ok">Password saved</span>
                 )}
               </div>
               <div className="relative">

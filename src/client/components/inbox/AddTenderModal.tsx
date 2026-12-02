@@ -195,7 +195,7 @@ export function AddTenderModal({ open, onClose, onTenderCreated }: AddTenderModa
             }`}
           >
             <Upload className="h-3.5 w-3.5" />
-            Upload Notice
+            Upload notice
           </button>
           <button
             type="button"
@@ -294,7 +294,7 @@ export function AddTenderModal({ open, onClose, onTenderCreated }: AddTenderModa
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-ink-muted">Reference No</span>
+            <span className="mb-1 block text-xs font-semibold text-ink-muted">Reference no.</span>
             <input
               value={manualForm.reference_no}
               onChange={e => setManualForm({ ...manualForm, reference_no: e.target.value })}
@@ -303,7 +303,7 @@ export function AddTenderModal({ open, onClose, onTenderCreated }: AddTenderModa
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-ink-muted">Closing Date</span>
+            <span className="mb-1 block text-xs font-semibold text-ink-muted">Closing date</span>
             <input
               type="date"
               value={manualForm.closing_date}
@@ -312,7 +312,7 @@ export function AddTenderModal({ open, onClose, onTenderCreated }: AddTenderModa
             />
           </label>
           <label className="block">
-            <span className="mb-1 block text-xs font-semibold text-ink-muted">Estimated Value</span>
+            <span className="mb-1 block text-xs font-semibold text-ink-muted">Estimated value</span>
             <input
               value={manualForm.estimated_value}
               onChange={e => setManualForm({ ...manualForm, estimated_value: e.target.value })}
@@ -323,7 +323,7 @@ export function AddTenderModal({ open, onClose, onTenderCreated }: AddTenderModa
         </div>
 
         <label className="block">
-          <span className="mb-1 block text-xs font-semibold text-ink-muted">Direct Portal URL</span>
+          <span className="mb-1 block text-xs font-semibold text-ink-muted">Direct portal URL</span>
           <input
             value={manualForm.direct_url}
             onChange={e => setManualForm({ ...manualForm, direct_url: e.target.value })}

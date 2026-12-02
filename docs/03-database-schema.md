@@ -384,7 +384,7 @@ External-content full-text search index (`content='tenders'`, `content_rowid='ro
   - Columns: `id` (`PRIMARY KEY`), `company_id`, `title`, `doc_kind`, `filename`, `local_path`, `mime_type`, `size_bytes`, `extracted_text`, `chunk_count`, `created_at`.
 - **`knowledge_base_chunks`**: Layer 2B 1,500-char overlapping RAG chunks with 384-D `all-MiniLM-L6-v2` embeddings.
   - Columns: `id` (`PRIMARY KEY`), `item_id`, `company_id`, `chunk_index`, `content`, `embedding`, `embedding_model`, `created_at`.
-- **`knowledge_cards`**: Layer 2A Typed Knowledge Cards (`project_credential`, `personnel_cv`, `statutory_proof`, `methodology_block`, `boilerplate_block`) with operator verification gate (`verified`) and 30-day statutory expiry tracking (`valid_until`).
+- **`knowledge_cards`**: Layer 2A Verified facts (`project_credential`, `personnel_cv`, `statutory_proof`, `methodology_block`, `boilerplate_block`) with operator verification gate (`verified`) and 30-day statutory expiry tracking (`valid_until`).
   - Columns: `id` (`PRIMARY KEY`), `company_id`, `card_type`, `title`, `source_item_id`, `verified`, `valid_until`, `fields` (JSON), `created_at`, `updated_at`.
 - **`tender_bid_teams`**: Per-tender Lead Bidder and JV Partner assignments.
   - Columns: `tender_id`, `company_id`, `role` (`'lead'` | `'jv_partner'`), `created_at`.

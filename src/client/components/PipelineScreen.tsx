@@ -714,7 +714,7 @@ export function PipelineScreen(props: PipelineScreenProps) {
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <a
             href="/api/export/ics?scope=pipeline"
-            aria-label="Export Pipeline Calendar (.ics)"
+            aria-label="Export pipeline calendar (.ics)"
             className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-semibold text-ink hover:bg-surface-2"
           >
             <Calendar className="h-4 w-4 text-accent" /> Export .ics
@@ -748,14 +748,14 @@ export function PipelineScreen(props: PipelineScreenProps) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Pipeline Analytics">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Pipeline analytics">
         <Panel className="p-3">
-          <div className="text-xs text-ink-muted">Active Bids</div>
+          <div className="text-xs text-ink-muted">Active bids</div>
           <div className="mt-1 font-mono text-lg font-bold">{analytics.activeCount}</div>
           <div className="text-2xs text-ink-muted">{analytics.submittedCount} submitted</div>
         </Panel>
         <Panel className="p-3">
-          <div className="text-xs text-ink-muted">Win Rate</div>
+          <div className="text-xs text-ink-muted">Win rate</div>
           <div className="mt-1 font-mono text-lg font-bold" data-testid="win-rate">
             {analytics.winRatePercent !== null ? `${analytics.winRatePercent}%` : '—'}
           </div>

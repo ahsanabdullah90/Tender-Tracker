@@ -17,7 +17,7 @@ Requires **Node.js 22+ (LTS)**.
 - **Pipeline**: tenders you are working on, as a **Board** (Reviewing, Preparing bid, Submitted, and an Outcome column for Won and Lost bids; win rate is Won / (Won + Lost)) or a **Gantt** timeline. Passed tenders sit under *Passed and archived*.
 - **Sources & Keywords**: domains and keywords, portal status, and data tools (export, backups, saved documents, erase).
 
-The theme follows your computer by default. You can switch to Light or Dark in the sidebar. To make everything larger or smaller, use **Settings & Data → Appearance → Display size** (Compact, Default, Large). Errors and results of actions appear as notifications in the bottom-right corner. Amendments and portal problems are collected under the bell at the top right of each page, and scan, network and document-queue detail opens from the status line at the bottom of the sidebar.
+The theme follows your computer by default. You can switch to Light or Dark in the sidebar. To make everything larger or smaller, use **Settings & data → Appearance → Display size** (Compact, Default, Large). Errors and results of actions appear as notifications in the bottom-right corner. Amendments and portal problems are collected under the bell at the top right of each page, and scan, network and document-queue detail opens from the status line at the bottom of the sidebar.
 
 ## Trying it without touching real data
 

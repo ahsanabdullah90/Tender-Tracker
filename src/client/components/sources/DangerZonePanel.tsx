@@ -27,7 +27,7 @@ export function DangerZonePanel({ onClearInbox, onEraseAll, onMessage, onReload 
         <div className="mt-4 space-y-4">
           <div className="flex items-center justify-between gap-4">
             <div>
-              <div className="font-semibold">Clear Inbox</div>
+              <div className="font-semibold">Clear the Inbox</div>
               <p className="text-ink-muted">
                 Removes unreviewed opportunities from the inbox. Active bid pursuits, bookmarks, and pipeline records
                 are preserved.

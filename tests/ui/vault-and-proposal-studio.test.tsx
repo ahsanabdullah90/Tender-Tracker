@@ -94,9 +94,9 @@ describe('Phase 4 & 5 UI: VaultTab & Detail Proposal/Gap Sub-tabs', () => {
 
     // Edit company opens pre-filled form with Logo/Letterhead inputs
     await user.click(screen.getByRole('button', { name: 'Edit Apex Eng' }));
-    expect(screen.getByLabelText('Upload Company Logo')).toBeInTheDocument();
-    expect(screen.getByLabelText('Upload Letterhead')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Update Company' }));
+    expect(screen.getByLabelText('Upload company logo')).toBeInTheDocument();
+    expect(screen.getByLabelText('Upload letterhead')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Update company' }));
 
     // Verify Knowledge Card
     await user.click(screen.getByRole('button', { name: 'Verify' }));
@@ -250,21 +250,21 @@ describe('Phase 4 & 5 UI: VaultTab & Detail Proposal/Gap Sub-tabs', () => {
 
     // Sub-tabs are rendered
     expect(screen.getByRole('tab', { name: 'Overview' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Gaps & Team' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Gaps & team' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Proposal Studio' })).toBeInTheDocument();
 
     // Switch to Gaps & Team, verify Open Firm Vault shortcut, and run Analyze Gaps
-    await user.click(screen.getByRole('tab', { name: 'Gaps & Team' }));
+    await user.click(screen.getByRole('tab', { name: 'Gaps & team' }));
     await user.click(screen.getByRole('button', { name: /Open Firm Vault/i }));
     expect(handleOpenVault).toHaveBeenCalledTimes(1);
-    await user.click(screen.getByRole('button', { name: 'Analyze Gaps' }));
+    await user.click(screen.getByRole('button', { name: 'Analyze gaps' }));
     await waitFor(() => {
       expect(screen.getByText(/Statutory Registration: PEC C4/i)).toBeInTheDocument();
     });
 
     // Switch to Proposal Studio and run Detect RFP Forms
     await user.click(screen.getByRole('tab', { name: 'Proposal Studio' }));
-    await user.click(screen.getByRole('button', { name: 'Detect RFP Forms' }));
+    await user.click(screen.getByRole('button', { name: 'Detect RFP forms' }));
     await waitFor(() => {
       expect(screen.getByText('TECH-1')).toBeInTheDocument();
     });
@@ -412,7 +412,7 @@ describe('Phase 4 & 5 UI: VaultTab & Detail Proposal/Gap Sub-tabs', () => {
 
     await user.click(screen.getByRole('button', { name: 'Done' }));
     // Click Extract Cards
-    await user.click(screen.getByRole('button', { name: 'Extract Cards' }));
+    await user.click(screen.getByRole('button', { name: 'Extract cards' }));
     await waitFor(() => {
       expect(vaultFetchMock).toHaveBeenCalledWith(
         '/api/vault/documents/doc-1/extract-cards',
@@ -487,7 +487,7 @@ describe('Phase 4 & 5 UI: VaultTab & Detail Proposal/Gap Sub-tabs', () => {
 
     // Section-level redraft & paste-in snippet (3.2)
     await user.type(screen.getByLabelText('Redraft instructions'), 'Highlight grid SLA guarantees');
-    await user.click(screen.getByRole('button', { name: 'Redraft Section' }));
+    await user.click(screen.getByRole('button', { name: 'Redraft section' }));
 
     await waitFor(() => {
       expect(vaultFetchMock).toHaveBeenCalledWith(

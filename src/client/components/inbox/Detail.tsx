@@ -4,7 +4,7 @@ import { Tender, CorrigendumLog, DocumentQueueStatus } from '../../../shared/typ
 import { isSafeHttpUrl } from '../../../shared/documentUtils';
 import { Button, Chip, Tabs } from '../../ui';
 import { apiMutate } from '../../utils/apiClient';
-import { asList, fileToBase64 } from '../../utils/format';
+import { asList, fileToBase64, humanizeCode } from '../../utils/format';
 import { DeleteTenderModal } from './DeleteTenderModal';
 import {
   deadlineProvenance,
@@ -501,7 +501,7 @@ export function Detail({
                   className="flex items-start justify-between gap-3 rounded-lg bg-surface p-3 text-body-sm"
                 >
                   <div>
-                    <div className="font-semibold capitalize">{log.change_type.replace(/_/g, ' ')}</div>
+                    <div className="font-semibold">{humanizeCode(log.change_type)}</div>
                     <div className="mt-0.5 text-ink-muted">
                       {log.previous_value && <>Was: {log.previous_value} → </>}
                       <span className="font-medium text-ink">Now: {log.new_value}</span>
@@ -530,7 +530,7 @@ export function Detail({
             onChange={setDetailTab}
             items={[
               { id: 'overview', label: 'Overview' },
-              { id: 'gaps', label: 'Gaps & Team' },
+              { id: 'gaps', label: 'Gaps & team' },
               ...(currentTender.pipeline_status === 'Under Review' ||
               currentTender.pipeline_status === 'Preparing Bid' ||
               currentTender.pipeline_status === 'Submitted' ||

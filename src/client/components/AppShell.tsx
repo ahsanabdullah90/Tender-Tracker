@@ -66,7 +66,7 @@ const navGroups: NavGroup[] = [
   },
   {
     heading: 'System',
-    items: [{ id: 'settings', label: 'Settings & Data', icon: Settings }]
+    items: [{ id: 'settings', label: 'Settings & data', icon: Settings }]
   }
 ];
 

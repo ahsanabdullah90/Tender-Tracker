@@ -94,7 +94,7 @@ export function AlertsExportPanel({ storage, onMessage, onReload, onDirtyChange 
   return (
     <div className="space-y-4">
       <DataSection
-        title="Daily Digest & Closing Alerts"
+        title="Daily digest and closing alerts"
         description="Track bids closing soon and unacknowledged corrigenda, with optional daily 08:00 PKT webhook and email (SMTP) delivery."
       >
         <div className="space-y-4">
@@ -157,7 +157,7 @@ export function AlertsExportPanel({ storage, onMessage, onReload, onDirtyChange 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-semibold text-ink">
                 <Mail className="h-3.5 w-3.5 text-accent" />
-                <span>Email Digest (SMTP)</span>
+                <span>Email digest (SMTP)</span>
                 {smtpForm.hasPassword && <Chip tone="ok">Password saved</Chip>}
               </div>
               <label className="flex cursor-pointer items-center gap-2 text-xs font-medium">
@@ -277,7 +277,7 @@ export function AlertsExportPanel({ storage, onMessage, onReload, onDirtyChange 
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Field label="From Email">
+              <Field label="From email">
                 <input
                   type="email"
                   placeholder="tenders@yourfirm.com"
@@ -289,7 +289,7 @@ export function AlertsExportPanel({ storage, onMessage, onReload, onDirtyChange 
                   className={FIELD_INPUT_CLASS}
                 />
               </Field>
-              <Field label="To Recipients (comma-separated)">
+              <Field label="To recipients (comma-separated)">
                 <input
                   type="text"
                   placeholder="bidmanager@yourfirm.com, director@yourfirm.com"

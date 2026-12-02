@@ -1469,7 +1469,7 @@ describe('InboxScreen component', () => {
         await user.click(screen.getByRole('button', { name: /Fetch & Extract/i }));
 
         await waitFor(() => {
-          expect(screen.getByLabelText('Closing Date')).toHaveValue('2026-12-28');
+          expect(screen.getByLabelText('Closing date')).toHaveValue('2026-12-28');
         });
       } finally {
         vi.unstubAllGlobals();

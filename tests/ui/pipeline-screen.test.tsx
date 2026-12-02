@@ -506,7 +506,7 @@ describe('PipelineScreen component', () => {
       />
     );
 
-    expect(screen.getByText('Win Rate')).toBeInTheDocument();
+    expect(screen.getByText('Win rate')).toBeInTheDocument();
     expect(screen.getByText('50%')).toBeInTheDocument();
     // Win rate is Won / (Won + Lost); Passed tenders were never bids (3.1).
     expect(screen.getByText('1 won · 1 lost')).toBeInTheDocument();
@@ -638,7 +638,7 @@ describe('PipelineScreen component', () => {
 
       drag('Drag Me Tender', screen.getByTestId('drop-Passed'));
       expect(onStatusChange).not.toHaveBeenCalled();
-      expect(screen.getByRole('dialog', { name: /Pass Active Bid Pursuit/ })).toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: /Pass this active bid/ })).toBeInTheDocument();
     });
 
     it('moves a card from its Move to… menu with the keyboard', async () => {
