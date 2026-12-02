@@ -30,6 +30,7 @@ import {
 import { isSafeHttpUrl } from '../shared/documentUtils';
 import { apiJson, apiMutate } from './utils/apiClient';
 import { isPortalOffline } from './utils/format';
+import { createCoalescer } from './utils/coalesce';
 import { ToastProvider, useToast, errorMessageOf, type LoadState } from './ui';
 
 function isValidNetworkStatus(data: unknown): data is NetworkStatus {
@@ -386,6 +387,13 @@ function AppContent() {
   // Server-Sent Events (SSE) Listener for Real-Time Scraper Telemetry (stays mounted across filter/search changes)
   useEffect(() => {
     const eventSource = new EventSource('/api/scan/stream');
+    // Background document jobs can send documents_updated in quick bursts; refresh at most
+    // once per 1.5 s window instead of once per event.
+    const documentsRefresh = createCoalescer(() => {
+      void fetchTendersRef.current();
+      void fetchKpisRef.current();
+      void fetchCorrigendaRef.current();
+    }, 1500);
 
     eventSource.onmessage = event => {
       try {
@@ -399,15 +407,14 @@ function AppContent() {
 
         // Reload live datasets only on scan transitions or when background documents update tenders
         if (payload.type === 'documents_updated') {
-          void fetchTendersRef.current();
-          void fetchKpisRef.current();
-          void fetchCorrigendaRef.current();
+          documentsRefresh.call();
         } else if (
           wasScanning &&
           payload.type !== 'doc_queue_progress' &&
           !statusData.isScanning &&
           statusData.completedPortals > 0
         ) {
+          documentsRefresh.cancel(); // the full refresh below covers it
           void fetchTendersRef.current();
           void fetchPortalsRef.current();
           void fetchCorrigendaRef.current();
@@ -426,6 +433,7 @@ function AppContent() {
     };
 
     return () => {
+      documentsRefresh.cancel();
       eventSource.close();
     };
   }, []);

@@ -74,6 +74,28 @@ export function closesWithin48h(t: Tender, now: number): boolean {
   return !Number.isNaN(ms) && ms > now && ms <= now + URGENT_WINDOW_MS;
 }
 
+/**
+ * True when moving the clock from `from` to `to` changes any time-based Inbox rule for these
+ * tenders: a deadline passing, a deadline entering the 48-hour window, or an undated tender
+ * reaching 90 days. Sorting only depends on these too (closed tenders keep their relative order),
+ * so when nothing is crossed the list can keep its old `now` and skip re-filtering and re-rendering.
+ */
+export function deadlineBoundaryCrossed(tenders: readonly Tender[], from: number, to: number): boolean {
+  if (to <= from) return false;
+  // Inclusive at both ends: the rules use both < and <=, so a boundary counts once the clock reaches it.
+  const crossed = (ms: number) => Number.isFinite(ms) && ms >= from && ms <= to;
+  for (const t of tenders) {
+    if (t.closing_date) {
+      const close = new Date(t.closing_date).getTime();
+      if (crossed(close) || crossed(close - URGENT_WINDOW_MS)) return true;
+    } else {
+      const seenAt = (t.publish_date_source === 'upload_folder' ? t.created_at : t.publish_date) || t.created_at;
+      if (seenAt && crossed(new Date(seenAt).getTime() + 90 * DAY_MS)) return true;
+    }
+  }
+  return false;
+}
+
 export interface InboxListFilters {
   unreadOnly: boolean;
   urgent48hOnly: boolean;

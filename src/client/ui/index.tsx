@@ -207,6 +207,8 @@ export function Tabs<T extends string>({
 }
 
 /** How close a deadline is: `urgent` under 24 hours, `soon` under 72 hours. */
+const HOUR_MS = 3_600_000;
+
 export function deadlineUrgency(closingDate: string | null, now = Date.now()): 'urgent' | 'soon' | null {
   if (!closingDate) return null;
   const hours = (new Date(closingDate).getTime() - now) / 3_600_000;
@@ -217,17 +219,29 @@ export function deadlineUrgency(closingDate: string | null, now = Date.now()): '
 /**
  * Shows time left to close. Red with an alarm icon under 24 hours, amber with a clock under 72
  * hours; screen readers hear "Urgent" or "Soon" first, so the meaning never relies on colour.
- * Callers re-render to keep it current.
+ * Keeps itself current: it wakes once when its label next changes (the next whole hour under
+ * 48 hours, the next whole day above), so lists never need to re-render on a timer for it.
  */
 export function DeadlineChip({ closingDate, className = '' }: { closingDate: string | null; className?: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  const targetMs = closingDate ? new Date(closingDate).getTime() : NaN;
+  useEffect(() => {
+    if (!Number.isFinite(targetMs)) return;
+    const left = targetMs - Date.now();
+    if (left < 0) return;
+    // 24, 48 and 72 hours (the urgency and label boundaries) are whole hours and whole days.
+    const step = left < 48 * HOUR_MS ? HOUR_MS : 24 * HOUR_MS;
+    const timer = setTimeout(() => setNow(Date.now()), (left % step) + 1);
+    return () => clearTimeout(timer);
+  }, [targetMs, now]);
+
   if (!closingDate) return <Chip className={className}>No deadline stated</Chip>;
-  const targetMs = new Date(closingDate).getTime();
   if (!Number.isFinite(targetMs)) return <Chip className={className}>Date unclear</Chip>;
-  const hours = (targetMs - Date.now()) / 3_600_000;
+  const hours = (targetMs - now) / HOUR_MS;
   if (hours < 0) return <Chip className={className}>Closed</Chip>;
   const label =
     hours < 48 ? `Closes in ${Math.max(1, Math.floor(hours))}h` : `Closes in ${Math.floor(hours / 24)} days`;
-  const urgency = deadlineUrgency(closingDate);
+  const urgency = deadlineUrgency(closingDate, now);
   if (!urgency) return <Chip className={className}>{label}</Chip>;
   const Icon = urgency === 'urgent' ? AlarmClock : Clock;
   return (

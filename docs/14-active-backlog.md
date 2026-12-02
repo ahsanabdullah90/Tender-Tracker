@@ -9,6 +9,7 @@ This document tracks **active operational monitoring and completed feature works
 ## 1. Portal Maintenance & Periodic Connector Monitoring
 
 ### Item 1: Connector & Session Monitoring
+
 - **Active Regulatory Coverage (`15/15` canonical statutory + multilateral connectors online — full 7-portal statutory backbone active):**
   - `epms_ppra`: Open Federal PPRA EPMS (`https://epms.ppra.gov.pk/public/tenders/active-tenders?status=1`, `tier: 'http'`, `accessMode: 'public'`, 50/page, `quickMaxPages: 4` / `deepMaxPages: 20`), paired with deterministic detail-page `BidBrief`, cancelled-reason/corrigendum-badge/`&#38;` parser guards (`parseEpmsDetailHtml` in `src/server/scrapers/portalParsers.ts`), and folder-aware `/pdf?file=` labels (`dossierManager.ts`). Legacy `epads` is retired in `deleted_portals` while preserving historical tenders.
   - `punjab_eproc`: Primary Punjab provincial source (`https://eproc.punjab.gov.pk/ActiveTenders.aspx`, ASP.NET postback pagination bumped to `quickMaxPages: 3` / `deepMaxPages: 10`), aggregating tenders across Punjab departments and authorities centrally.
@@ -37,16 +38,17 @@ This document tracks **active operational monitoring and completed feature works
 - **4.1 Copy pass (done):** sentence case across screens, plain section names (Reference documents, Verified facts, Recent scan logs), capitalised select options via `humanizeCode`; glossary of kept terms (tender, Track, Pass, Watching, Amended) is in the changelog.
 - **4.2 Icons for emoji (done):** Lucide icons replace UI emoji; the stored `✨` keyword marker renders as a sparkle icon; clipboard summary keeps emoji.
 - **4.3 Logo (done):** no SVG exists; sidebar uses `logo-mark-28/56/84.png` via `srcset` (resized from `icon.png`). An SVG logo would be sharper at every size if the designer can supply one.
-- **4.4 Tender row (done):** title first, deadline right-aligned with red/amber bands plus *Urgent*/*Soon* text, `ScoreMeter`, `LinkButton`/`IconButton`/link variants used for exports and banners.
+- **4.4 Tender row (done):** title first, deadline right-aligned with red/amber bands plus _Urgent_/_Soon_ text, `ScoreMeter`, `LinkButton`/`IconButton`/link variants used for exports and banners.
 - **4.5 Command palette (done):** Ctrl+K on every screen; sections, scans, theme, display size, tender search by title or reference; accessible combobox/listbox; listed in the shortcuts dialog.
 - **4.6 Accessibility (done):** skip link + `<main>`, list semantics with `aria-current` and unread text, 32px icon targets, Popover/Flyout ARIA; axe scan of 5 screens x 2 themes reports 0 violations (`npm run test:a11y`).
+- **4.7 Smoothness (done):** memoised rows and cards (row select 150 → 2 renders), boundary-only Inbox clock (30 s tick 150 → 0 row renders), board tick 40 → 0 card renders, windowed Inbox list above 200 tenders, SSE `documents_updated` refreshes coalesced (10 events → 2 refreshes); see `tests/ui/render-counts.test.tsx`.
 
 ---
 
 ## 1e. UI/UX Phase 3 — Screens (2026-12-02) — Implemented on branch `ui/phase-3-screens` (stacked on Phase 2)
 
 - **3.1 Lost outcome (done):** `Lost` status, Outcome column, confirmed Lost stage button, win rate `Won / (Won + Lost)`. No migration (no `CHECK` constraint on `pipeline_status`); retention keeps Lost like Won.
-- **3.2 Pipeline drag and drop (done):** native DnD, **Move to…** menu per card, Alt+Arrow keys, Undo toast on every move, confirmation for Lost/Pass, counts and *Drop a tender here* hints.
+- **3.2 Pipeline drag and drop (done):** native DnD, **Move to…** menu per card, Alt+Arrow keys, Undo toast on every move, confirmation for Lost/Pass, counts and _Drop a tender here_ hints.
 - **3.3 Gantt (done):** 5/8/12-week switcher, rem label column, inline result date per row; visual spec checks 12-week axis labels at 1366x768.
 - **3.4 Portals (done):** search, tabs with counts, category groups, friendly error text (code in tooltip), one summary line.
 - **3.5 Keywords (done):** 12-word preview with Show all, search across domains and words, token inputs for both lists (saved format unchanged).
@@ -69,6 +71,7 @@ This document tracks **active operational monitoring and completed feature works
 - **Follow-ups:** Phase 2 moves the KPI strip off the Inbox (a "Today" page) to show more rows at 1536x864 (2 rows visible there with both alert banners); consider apply-before-paint for the theme class as well; extend the visual spec to Settings pages and dark mode.
 
 ---
+
 ## 2. Completed Workstreams (WS1–WS5) & Upgrade Wave 2 (2.1–2.5)
 
 All workstreams below (WS1–WS5) and Upgrade Wave 2 items (`2.1`–`2.5`) have been implemented and verified. Design rationales and detailed schemas for WS5 live in [`15-rfp-lifecycle-design.md`](./15-rfp-lifecycle-design.md).
@@ -77,17 +80,18 @@ All workstreams below (WS1–WS5) and Upgrade Wave 2 items (`2.1`–`2.5`) have 
 
 Tender Tracker incorporates 5 high-value functional workflows ported from the **Sentinel** architecture (translated natively into TypeScript/Node.js/SQLite, omitting Python sidecars, Tauri IPC, and external ChromaDB daemons). The Node.js application process runs with **up to 2 GB RAM headroom** allocated for in-memory processing, vector dot products, multi-page PDF rendering, and document compilation to guarantee snappy desktop responsiveness.
 
-| Phase | Workstream & Sentinel Ports | Depends on | Core Deliverable |
-|---|---|---|---|
-| **Phase 1** | **WS2** ("Watch for Extension") + **Sentinel Feature E** (Anti-Hallucination URL Resolver) | — | `'Watching'` status, 7-day post-deadline retention grace, corrigendum alert banner, and substring/word-overlap ($\ge 0.3$) title-to-`<a>` link resolver in `portalParsers.ts` |
-| **Phase 2** | **WS3** (Hybrid DeepSeek Engine) + **Sentinel Feature A** ("Paste Link" Extraction) | — | Provider-agnostic text client (`deepseek-chat`), privacy tagging (`public_tender` vs `firm_private`), daily budget cap in `ingestBudget.ts`, and "Paste Link" URL extraction tab in `AddTenderModal.tsx` via `POST /api/tenders/extract-url` (SSRF-guarded via `urlSafety.ts`) |
-| **Phase 3** | **WS4** (BrightSpyre Firm Adapter) + **WS1** (`tenderservice.pk` Re-enablement) | Phase 2 (WS3 OCR routing) | BrightSpyre HTTP RDFa connector for firm-level tenders/consultancies; TenderService newspaper clipping downloads, 21-day undated expiry policy, and cross-portal deduplication into statutory tenders |
-| **Phase 4** | **WS5a** (Firm Vault Foundation) + **Sentinel Feature B** (Compliance Gap Engine) + **Feature C** (Hybrid SQLite RAG) | Phase 2 (WS3 text engine) | Multi-company registry, typed Knowledge Cards (`project_credential`, `personnel_cv`, `statutory_proof`) + 1,500-char overlapping text chunk embeddings in SQLite (fast in-memory dot product ranking within 2 GB RAM budget), and on-screen interactive Compliance Gap Analyzer (`gap_report` in `Detail.tsx`) |
-| **Phase 5** | **WS5b–5d** (Proposal Studio) + **Sentinel Feature D** (Drafting Workspace & Word Hand-Off) | Phase 4 (WS5a Vault & Gap Engine) | RFP Prescribed Forms Inventory, 4 Word Packs (`.docx`) on company letterheads, A4 Excel Financial Framework (`.xlsx`), safe `-WORKING.docx` Word hand-off workflow, and Outline-First Custom Document Builder |
+| Phase       | Workstream & Sentinel Ports                                                                                           | Depends on                        | Core Deliverable                                                                                                                                                                                                                                                                                               |
+| ----------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Phase 1** | **WS2** ("Watch for Extension") + **Sentinel Feature E** (Anti-Hallucination URL Resolver)                            | —                                 | `'Watching'` status, 7-day post-deadline retention grace, corrigendum alert banner, and substring/word-overlap ($\ge 0.3$) title-to-`<a>` link resolver in `portalParsers.ts`                                                                                                                                  |
+| **Phase 2** | **WS3** (Hybrid DeepSeek Engine) + **Sentinel Feature A** ("Paste Link" Extraction)                                   | —                                 | Provider-agnostic text client (`deepseek-chat`), privacy tagging (`public_tender` vs `firm_private`), daily budget cap in `ingestBudget.ts`, and "Paste Link" URL extraction tab in `AddTenderModal.tsx` via `POST /api/tenders/extract-url` (SSRF-guarded via `urlSafety.ts`)                                 |
+| **Phase 3** | **WS4** (BrightSpyre Firm Adapter) + **WS1** (`tenderservice.pk` Re-enablement)                                       | Phase 2 (WS3 OCR routing)         | BrightSpyre HTTP RDFa connector for firm-level tenders/consultancies; TenderService newspaper clipping downloads, 21-day undated expiry policy, and cross-portal deduplication into statutory tenders                                                                                                          |
+| **Phase 4** | **WS5a** (Firm Vault Foundation) + **Sentinel Feature B** (Compliance Gap Engine) + **Feature C** (Hybrid SQLite RAG) | Phase 2 (WS3 text engine)         | Multi-company registry, typed Knowledge Cards (`project_credential`, `personnel_cv`, `statutory_proof`) + 1,500-char overlapping text chunk embeddings in SQLite (fast in-memory dot product ranking within 2 GB RAM budget), and on-screen interactive Compliance Gap Analyzer (`gap_report` in `Detail.tsx`) |
+| **Phase 5** | **WS5b–5d** (Proposal Studio) + **Sentinel Feature D** (Drafting Workspace & Word Hand-Off)                           | Phase 4 (WS5a Vault & Gap Engine) | RFP Prescribed Forms Inventory, 4 Word Packs (`.docx`) on company letterheads, A4 Excel Financial Framework (`.xlsx`), safe `-WORKING.docx` Word hand-off workflow, and Outline-First Custom Document Builder                                                                                                  |
 
 Every workstream ships with tests mirroring the `src/` layout, synchronized docs per the `AGENTS.md` matrix, and a green `npm run verify`.
 
 #### Completed Workstream 1: `tenderservice.pk` (`tender_services`) Re-enablement & Cross-Portal Deduplication
+
 - **Status:** **COMPLETED** (`tenderServicesAdapter.ts`, `portalList.ts` upgraded to `tier: 'http'` / `accessMode: 'public'`, 21-day undated expiry in `tenderLifecycleRepo.ts`, detail discovery in `detailDiscovery.ts`).
 - **Portal Context & Live Probe Findings:**
   - `https://tenderservice.pk` (`tender_services`) is a nationwide newspaper tender clipping aggregator (`171 KB` public listing HTML, 50 rows/page, `a#jobLink` hrefs `/<numeric_id>/<slug>`).
@@ -97,16 +101,17 @@ Every workstream ships with tests mirroring the `src/` layout, synchronized docs
   1. **Dedicated Portal Adapter (`src/server/scrapers/adapters/`) & Config (`src/server/domain/portalList.ts`):** Re-enable `tender_services` (`tier: 'http'`, `accessMode: 'public'`, `tendersUrl: 'https://tenderservice.pk'`, query pagination `?page=N` with `quickMaxPages: 2` / `deepMaxPages: 5`), running in **Phase 2** of Two-Phase Scan Execution after the 7 statutory boards.
   2. **Clean Field Mapping:** Use the `<font color=grey>` scope summary as `title`, the uncommented/detail `Company Name` as `organization` (never `"Tender Service"`), treat the listing date strictly as `publishDate` (`closingDate: null` until extracted from the clipping), and never store synthetic `Ts<id>e` aggregator IDs as `reference_no` so statutory reference numbers cannot collide or mismatch.
   3. **Authenticated Clipping Enrichment & Stage 2 OCR:** When operator credentials are configured for `tender_services`, authenticate via `src/server/scrapers/portalAuth.ts`, download the clipping image into `data/dossiers/`, and extract `closingDate`, `referenceNo`, and `BidBrief` via the WS3 Vision / OCR routing (`src/server/services/documentExtractor.ts`).
-  4. **Cross-Portal Deduplication against Statutory Boards:** Leverage undated-vs-dated cross-portal matching in `src/server/services/deduplicator.ts` and `src/server/scrapers/ingestPipeline.ts` so newspaper notices that duplicate a statutory tender merge into `secondary_sources` (*"Also listed on Tender Services Pakistan"*) and attach the clipping to the canonical tender's `cached_dossiers` with zero duplicate Inbox cards.
+  4. **Cross-Portal Deduplication against Statutory Boards:** Leverage undated-vs-dated cross-portal matching in `src/server/services/deduplicator.ts` and `src/server/scrapers/ingestPipeline.ts` so newspaper notices that duplicate a statutory tender merge into `secondary_sources` (_"Also listed on Tender Services Pakistan"_) and attach the clipping to the canonical tender's `cached_dossiers` with zero duplicate Inbox cards.
   5. **Volume & Cost Guards:** Download and OCR clippings only for rows that match an active domain track; clipping OCR counts against the existing Vision / OCR budgets in `src/server/services/ingestBudget.ts`.
   6. **Undated Expiry Policy:** A `tender_services` tender whose closing date is never extracted expires from the Inbox 21 days after its newspaper `publishDate`, unless tracked or watched.
 - **Acceptance Criteria:** Offline fixture parser test covering title / agency / publish-date mapping; no `Ts<id>e` value ever stored as `reference_no`; a fixture duplicate of a statutory tender merges into `secondary_sources` with zero new Inbox rows; untracked-track rows trigger no clipping download.
 
 #### Completed Workstream 2: Tight-Deadline "Watch for Date Extension" (`'Watching'`) & Sentinel URL Guard
+
 - **Status:** **COMPLETED** (Migration `v8`, repository methods, 7-day retention grace, UI Watching filter pill and button, Corrigendum alert banner, Sentinel anti-hallucination URL resolver).
 - **Problem Statement:** Some relevant tenders are discovered when the closing deadline is too close (e.g., $\le 3\text{–}5\text{ days}$) to prepare a full bid, unless the procuring agency issues a **Corrigendum / Date Extension Notice** (often published on the closing day or 1–3 days after in newspapers or on the statutory portal).
 - **Delivered Implementation:**
-  1. **First-Class `'Watching'` Status (`src/shared/types.ts`, `src/server/db/schema.ts`, `src/server/db/repositories/tendersRepo.ts`):** Added `'Watching'` (*"Watching for Extension"*) to `TENDER_STATUSES`, with schema migration `v8` (`LATEST_SCHEMA_VERSION = 8`) adding `gap_report` column, and an updated state machine in `docs/06-pipeline-and-workflow.md`.
+  1. **First-Class `'Watching'` Status (`src/shared/types.ts`, `src/server/db/schema.ts`, `src/server/db/repositories/tendersRepo.ts`):** Added `'Watching'` (_"Watching for Extension"_) to `TENDER_STATUSES`, with schema migration `v8` (`LATEST_SCHEMA_VERSION = 8`) adding `gap_report` column, and an updated state machine in `docs/06-pipeline-and-workflow.md`.
   2. **1-Click Action & Inbox Filter Pill (`src/client/components/InboxScreen.tsx`, `src/client/components/inbox/Detail.tsx`):** Added a **"Watch for Extension"** button next to **Track this bid** and **Pass** (highlighted when closing within $\le 5\text{ days}$), plus a **`Watching (N)`** quick filter pill and Corrigendum alert banner.
   3. **Extended 7-Day Post-Deadline Retention Grace (`src/server/services/retention.ts`, `src/server/db/repositories/tenderLifecycleRepo.ts`):** Retains `'Watching'` tenders for **7 days past `closing_date`** so late extension notices and newspaper corrigenda are captured; afterwards they retire to `Passed` with reason `"No extension issued"`.
   4. **Automatic Re-Promotion on Extension / Corrigendum (`src/server/scrapers/ingestPipeline.ts`):** When a re-scan detects `isCorrigendum = true` or a later `closing_date` on a `'Watching'` tender, sets `has_corrigendum = 1`, `viewed = 0`, logs scope corrigendum, and surfaces it via the alert banner.
@@ -114,6 +119,7 @@ Every workstream ships with tests mirroring the `src/` layout, synchronized docs
 - **Verification:** Unit tests passing in `tests/scraper/retention.test.ts`, `tests/unit/anti-hallucination-url.test.ts`, `tests/db/migrations.test.ts`, and `tests/unit/docs-consistency.test.ts`.
 
 #### Completed Workstream 3: Hybrid DeepSeek Engine & Sentinel "Paste Link" Extraction
+
 - **Status:** **COMPLETED** (Provider-agnostic OpenAI-compatible client `textAiClient.ts` with `public_tender` / `firm_private` privacy tagging, DeepSeek-first routing in `ocrService.ts` / `documentExtractor.ts` / `tenderAnalysis.ts`, `local_ocr` DeepSeek cleanup, SSRF-guarded `POST /api/tenders/extract-url` + `singleOpportunityExtractor.ts`, "Paste URL" tab in `AddTenderModal.tsx`, and `POST /api/ai/text-config` + Text AI Engine card in `DataTab.tsx`).
 - **Architecture Decision:** Pair **DeepSeek-V3 (`deepseek-chat`)** as the text and structured-extraction engine with **Gemini Vision** (or an optional OpenAI-compatible Vision endpoint) plus **local Tesseract OCR** for scanned documents and clippings:
   1. **DeepSeek Text Engine (`src/server/services/textAiClient.ts`, `src/server/services/ocrService.ts`, `src/server/services/documentExtractor.ts`, `src/server/scrapers/tenderAnalysis.ts`):** Routes digital text (`chars >= 200` from `pdfjs-dist` or `mammoth`) and manual **"Analyze with AI"** requests to DeepSeek (`response_format: { type: 'json_object' }`, `temperature: 0.1`) to extract `BidBrief`, `closingDateISO`, `referenceNo`, `issuingOrg`, and a 4–6 bullet Executive Summary (`summaryScope`), falling back to Gemini text models when unconfigured.
@@ -125,6 +131,7 @@ Every workstream ships with tests mirroring the `src/` layout, synchronized docs
 - **Verification:** Unit tests passing in `tests/unit/deepseek-engine.test.ts` (mocked OpenAI-compatible payload/cooldowns, SSRF guard on private/loopback IPs, 404 rejection, and structured URL extraction) plus full `npm run verify`.
 
 #### Completed Workstream 4: BrightSpyre (`resume.brightspyre.com`) Firm-Level Tender & Consultancy Connector
+
 - **Status:** **COMPLETED** (`brightspyreAdapter.ts` with `isFirmLevelBrightspyreNotice` filter, `portalList.ts` registration `BSPYRE`, `?category=604` + `?category=287` crawl in `crawlerEngine.ts`, ToR `uploadtor/*.pdf` detail enrichment).
 - **Portal Context & Live Probe Findings (`2026-11-23`):**
   - **Direct HTTP Access Verified (`tier: 'http'`):** `fetchHtmlWithTolerantAgent` (`src/server/scrapers/htmlFetcher.ts`) retrieves full server-rendered HTML (`200 OK`, `~194 KB` listing pages, `~48 KB` detail pages) without Cloudflare blocking or Playwright.
@@ -132,11 +139,12 @@ Every workstream ships with tests mirroring the `src/` layout, synchronized docs
   - **Schema.org RDFa Markup:** `[typeof="JobPosting"]` cards expose title & link (`a.title-job`), organization (`[property="hiringOrganization"] [property="name"]`), `datePosted` / `validThrough` (`YYYY-MM-DD`), `occupationalCategory`, `employmentType`, `description`, and location tags (`ul li.tags-default a`). Detail pages (`/jobs/<id>`) carry the full ToR / RFP text and ToR PDFs under `https://www.brightspyre.com/uploadtor/<id>_job_<filename>.pdf`.
 - **Planned Implementation Steps (Firms Only — operator decision 2026-11-23):**
   1. **Crawl Targets:** Register canonical portal `brightspyre` (`name: 'BrightSpyre Tenders & Consultancies'`, `baseUrl: 'https://resume.brightspyre.com'`, `tendersUrl: 'https://resume.brightspyre.com/jobs?category=604'`, `category: 'Aggregator'`, `fileCode: 'BSPYRE'`, `tier: 'http'`, `accessMode: 'public'`) with a dedicated adapter in `src/server/scrapers/adapters/` that fetches `?category=604` (Tender) and `?category=287` (Consultancy).
-  2. **Firm-Level Filter:** Ingest all `Tender` notices. Ingest `Consultancy` notices only when the title or description signals a firm-level procurement (`RFP`, `RFQ`, `EOI`, `Expression of Interest`, `Tender`, `Terms of Reference`, `consulting firm`, `firm`, `organization`, `invites bids`, `Invitation to Bid`). Exclude individual consultant positions (e.g. STTA associate / specialist roles, `Individual Consultant` only, CV-based applications) and all `Full Time` / `Part Time` / `Contractual` / `Internship` employment posts. Notices addressed to *"firm / individual consultant"* are kept.
+  2. **Firm-Level Filter:** Ingest all `Tender` notices. Ingest `Consultancy` notices only when the title or description signals a firm-level procurement (`RFP`, `RFQ`, `EOI`, `Expression of Interest`, `Tender`, `Terms of Reference`, `consulting firm`, `firm`, `organization`, `invites bids`, `Invitation to Bid`). Exclude individual consultant positions (e.g. STTA associate / specialist roles, `Individual Consultant` only, CV-based applications) and all `Full Time` / `Part Time` / `Contractual` / `Internship` employment posts. Notices addressed to _"firm / individual consultant"_ are kept.
   3. **Detail Enrichment & ToR PDF Discovery:** Extract the detail-page ToR text into `extracted_text` / `BidBrief` and queue `uploadtor/*.pdf` links as primary dossier attachments.
 - **Acceptance Criteria:** Offline fixture tests proving the 11 Tender cards are ingested, firm-level EOIs (e.g. BRDS workshop EOI, HOPE'87 evaluation ITB) are kept, and individual STTA roles plus HR jobs are rejected; ToR PDF links are queued as attachments.
 
 #### Completed Workstream 5: RFP Lifecycle, Multi-Company / JV Firm Vault & Proposal Studio (Phases 5a–5d)
+
 - **Status:** **COMPLETED** (`5a`–`5d` + **Upgrade 2.3** bulk card extraction & post-award Vault learning loop verified; see [`15-rfp-lifecycle-design.md`](./15-rfp-lifecycle-design.md)).
 - **Summary:**
   - **Memory & Performance:** Single-process Node.js with up to 2 GB RAM headroom for fast in-memory dot-product vector ranking, multi-page PDF processing, and Word/Excel compilation (<15ms retrieval, sub-second UI responsiveness, no ChromaDB daemons).
@@ -149,6 +157,7 @@ Every workstream ships with tests mirroring the `src/` layout, synchronized docs
   - **Operations:** Firm content never logged (`SEC-4`); dedicated daily text budget (`ingest_ai_text_calls_per_day`).
 
 #### Completed Upgrade Wave 2 (Upgrades 2.1–2.5, December 1, 2026)
+
 - **2.1 — BPPRA Blazor Hardening & Multi-Endpoint `:9446` API (`bppraScraper.ts`, `bppraAdapter.ts`):** Added NIT/RFP/PQN report routing, nested JSON unwrapping, eligibility + BOQ enrichment, and Blazor tab stability tests.
 - **2.2 — World Bank Pakistan Connector (`worldbankAdapter.ts`, `portalList.ts`):** Added the 22nd canonical portal querying `search.worldbank.org/api/v2/procnotices` for Pakistan firm procurement notices (`format=json`).
 - **2.3 — Bulk Vault Extraction & Post-Award Learning Loop (`vaultCardExtractor.ts`):** Multi-file Vault uploads, `POST /api/vault/documents/:id/extract-cards`, **Proposal Studio** enabled on `Won` bids, and `POST /api/proposals/drafts/:draftId/promote-to-vault`.
@@ -156,6 +165,7 @@ Every workstream ships with tests mirroring the `src/` layout, synchronized docs
 - **2.5 — Documentation Housekeeping (`docs/14`, `docs/15`, `docs/12`, `README.md`):** Synchronized lifecycle design status headers, completed workstreams, v8–v10 tables, and `README.md` navigation links.
 
 #### Completed Upgrade Wave 3 (`3.1`–`3.5` + Native Anthropic Claude, December 1, 2026)
+
 - **3.1 — Full Vault & Proposal Backup Bundles (`src/server/domain/zipArchive.ts`, `src/server/db/repositories/systemRepo.ts`, `src/server/routes/system.routes.ts`, `src/client/components/sources/StorageLogsPanel.tsx`):** Daily and manual `*_bundle.zip` archives bundling SQLite, `data/firm-vault/`, `data/proposals/`, and SHA-256 `manifest.json` with 15-day pruning and `GET /api/backups/:filename/download`.
 - **3.2 — Section-Level AI Redrafting & Snippets (`src/server/services/proposalGenerator.ts`, `src/server/routes/proposals.routes.ts`, `src/client/components/inbox/ProposalStudioSection.tsx`):** `POST /api/proposals/:tenderId/redraft-section` and standalone `.docx` snippet downloads without altering `-WORKING.docx`.
 - **3.3 — Asian Development Bank (`adb`) Connector (`src/server/scrapers/adapters/adbAdapter.ts`, `src/server/domain/portalList.ts`, `src/server/domain/detailDiscovery.ts`):** Registered `adb` as the 23rd canonical portal (`tier: 'playwright'`, `accessMode: 'cloudflare'`, Pakistan firm-only filtering).
@@ -168,6 +178,7 @@ Every workstream ships with tests mirroring the `src/` layout, synchronized docs
 ## 2b. Planned Upgrade Waves 4 & 5 (Approved Roadmap — Not Yet Executed)
 
 Every item in **Wave 4** and **Wave 5** must satisfy the [`13-north-star-quality-standard.md`](./13-north-star-quality-standard.md) engineering standard before merge:
+
 - **Architectural Boundaries (`GOV-3`, `GOV-4`):** Strict unidirectional imports (`shared -> domain -> db -> services -> scrapers -> runtime -> routes`) and `0` circular dependencies across `src/`.
 - **Security & Privacy (`SEC-4`, `SEC-5`):** Zero secrets or `firm_private` payloads in logs; strict `path.resolve` containment on all file operations; zero-dependency runtime `v.*` schema validation and `AppHttpError` envelopes on all routes.
 - **Verification & Documentation (`QA-1`–`QA-4`):** Strict TypeScript (`0` errors across root/client/server), dedicated unit + API + UI regression tests with negative/error-path coverage, synchronized docs per `AGENTS.md` §4, and a clean `npm run verify` build.
@@ -177,6 +188,7 @@ Every item in **Wave 4** and **Wave 5** must satisfy the [`13-north-star-quality
 ### Upgrade Wave 4 — Operational Polish, Restore & Financial Visibility
 
 #### 4.1 — One-Click Backup Restore (`*_bundle.zip`)
+
 - **Objective:** Enable safe, checksum-verified restoration of `tender_tracker.db`, `data/firm-vault/`, and `data/proposals/` directly from a daily or manual `*_bundle.zip` archive in **Settings → Storage & Logs** without manual file extraction.
 - **Implementation Steps:**
   1. **PKZIP Reader & Integrity Verifier (`src/server/domain/zipArchive.ts`):** Implement `readZipArchive(zipPath)` (parsing EOCD + Central Directory + `zlib.inflateRawSync` with CRC-32 verification and Zip-Slip path-traversal rejection so no entry resolves outside target roots) and `verifyBackupBundle(zipPath)` validating `manifest.json` SHA-256 digests against every extracted entry.
@@ -186,6 +198,7 @@ Every item in **Wave 4** and **Wave 5** must satisfy the [`13-north-star-quality
 - **Acceptance Criteria:** Unit test proves valid bundle restore + SHA-256 tamper rejection + Zip-Slip (`../../etc/passwd`) rejection; API test verifies `400`/`404` guards and `200` full DB + Vault + Proposal state restoration after mutation; UI test confirms typed `RESTORE` guard and API invocation.
 
 #### 4.2 — Pipeline Currency Normalization & Bid Value Analytics
+
 - **Objective:** Normalize heterogeneous Pakistani tender `estimated_value` strings into approximate PKR totals so **Pipeline Analytics** displays financial exposure across stages alongside win rate.
 - **Implementation Steps:**
   1. **Pure Currency & Magnitude Parser (`src/shared/` + `src/client/utils/format.ts`):** Implement `parseEstimatedValueToPkr(rawValue: string | null | undefined, usdToPkrRate?: number): number | null` supporting `PKR`, `Rs.`, `Million`/`M`, `Billion`/`B`, `Crore`, `Lac`/`Lakh`, and `USD`/`$` (with conservative explicit `approx.` indicator when FX conversion applies), rejecting unparseable/range-ambiguous strings cleanly as `null`.
@@ -194,6 +207,7 @@ Every item in **Wave 4** and **Wave 5** must satisfy the [`13-north-star-quality
 - **Acceptance Criteria:** Unit test covers PKR/Rs./Crore/Lac/Million/USD edge cases and malformed inputs (`null`); UI test in `tests/ui/pipeline-screen.test.tsx` verifies aggregated PKR totals across `Under Review`, `Preparing Bid`, `Submitted`, and `Won` tenders.
 
 #### 4.3 — Windows Desktop Toast Alerts & Threshold Controls
+
 - **Objective:** Deliver native Windows desktop toast notifications from the system tray host when background scans discover high-match opportunities, corrigenda, or imminent 24h deadlines.
 - **Implementation Steps:**
   1. **Alert Settings & SSE Signal (`src/server/db/repositories/systemRepo.ts`, `src/server/routes/system.routes.ts`, `src/server/routes/scan.routes.ts`):** Persist `toast_alerts_enabled` and `toast_min_match_score` (default `80`) in `app_settings`; emit scan completion summary fields (`highMatchNewCount`, `urgent24hCount`) in the existing `scan_progress` SSE payload and `GET /api/scan/status`.
@@ -202,6 +216,7 @@ Every item in **Wave 4** and **Wave 5** must satisfy the [`13-north-star-quality
 - **Acceptance Criteria:** API & settings validation tests (`400` on out-of-range score), SSE payload contract test, and UI settings persistence test in `tests/ui/sources-screen.test.tsx`.
 
 #### 4.4 — Firm Vault Card Merge & Duplicate Review UI
+
 - **Objective:** Prevent fragmented duplicate `project_credential` and `personnel_cv` cards across multi-document Vault uploads by surfacing merge candidates with one-click consolidation.
 - **Implementation Steps:**
   1. **Duplicate Detection & Transactional Merge (`src/server/db/repositories/firmVaultRepo.ts`):** Add `findDuplicateKnowledgeCardGroups(companyId?)` (matching normalized titles, Dice similarity >= `0.80`, or matching `personnel_cv` full name within the same company) and `mergeKnowledgeCards(primaryId, duplicateId)` (merges non-empty `fields`, preserves highest `valid_until`, keeps `verified = 0` unless primary was already verified, and deletes `duplicateId` inside `db.transaction`).
@@ -214,6 +229,7 @@ Every item in **Wave 4** and **Wave 5** must satisfy the [`13-north-star-quality
 ### Upgrade Wave 5 — Deeper Proposal Automation & Donor Coverage
 
 #### 5.1 — Auto-Filled RFP Prescribed Forms (`.docx`)
+
 - **Objective:** Transform `rfp_forms` from a checklist into pre-filled `.docx` form tables populated strictly from verified **Firm Vault** cards (`SEC-4` / Fact-Lock compliant).
 - **Implementation Steps:**
   1. **Structured Form Mapper (`src/server/services/rfpFormsDetector.ts`, `src/server/services/proposalGenerator.ts`):** Map standard form codes (`TECH-1` Firm Profile/Lead+JV, `TECH-2` Similar Experience from `project_credential`, `TECH-5`/`TECH-6` Team & CVs from `personnel_cv`, `FIN-1`/Declarations from `statutory_proof`) into `docx` tables.
@@ -222,6 +238,7 @@ Every item in **Wave 4** and **Wave 5** must satisfy the [`13-north-star-quality
 - **Acceptance Criteria:** Unit test in `tests/unit/proposal-studio.test.ts` proves verified `project_credential`/`personnel_cv` rows populate `.docx` tables, unverified cards are excluded (`[ACTION REQUIRED: ...]`), and `-WORKING.docx` remains untouched.
 
 #### 5.2 — Agency Bid History & Intelligence Panel
+
 - **Objective:** Surface historical context for each procuring agency directly inside `Detail.tsx` so bid decisions factor in recurring agency behavior and past outcomes.
 - **Implementation Steps:**
   1. **Repository Aggregation (`src/server/db/repositories/tendersRepo.ts`):** Add `getAgencyHistorySummary(organization, excludeTenderId)` returning past tender counts, corrigendum rate, average lead time, and own pipeline outcomes (`Won`, `Submitted`, `Under Review`, `Passed`) normalized by agency name.
@@ -230,6 +247,7 @@ Every item in **Wave 4** and **Wave 5** must satisfy the [`13-north-star-quality
 - **Acceptance Criteria:** API test in `tests/api/routes.test.ts` (`200` aggregation + `404` missing tender) and UI test verifying agency stats and empty-state rendering.
 
 #### 5.3 — Anthropic Claude Vision OCR Support for Scanned PDFs
+
 - **Objective:** Allow native **Anthropic Claude** (`/v1/messages` image/document blocks) to serve as an optional Vision OCR backend for scanned NITs and newspaper clippings when Gemini Vision is unconfigured or in cooldown.
 - **Implementation Steps:**
   1. **Anthropic Multimodal Transport (`src/server/services/textAiClient.ts`):** Add `callAnthropicVisionExtraction(params: { base64Data, mimeType, systemPrompt, userPrompt })` supporting `image/png`, `image/jpeg`, `image/webp`, and `application/pdf` document blocks over `/v1/messages` (`x-api-key`, `anthropic-version: 2023-06-01`), honoring `textAiCooldownUntil` and `SEC-4` no-key-logging rules.
@@ -244,6 +262,7 @@ Every item in **Wave 4** and **Wave 5** must satisfy the [`13-north-star-quality
 This master plan establishes the complete **7-portal statutory procurement backbone** across all provinces and administrative territories of Pakistan, enforces **Statutory-First scan priority**, and hardens cross-portal deduplication so individual agency websites merge cleanly into statutory tenders with zero duplication.
 
 #### Workstream A: Punjab PPRA (`punjab_eproc`) Hardening
+
 - **Objective:** Fix silent Page 2+ pagination timeouts, handle Addendum and auction rows, infer Punjab locations, and disambiguate generic titles.
 - **Tasks:**
   1. `src/server/scrapers/htmlFetcher.ts`: Implement `legacyTlsHosts` memory cache so once a host (e.g. `eproc.punjab.gov.pk`) triggers legacy TLS fallback, subsequent `GET` and `POST` requests immediately use `legacySslTolerantAgent` with proper `Origin` and `Referer` headers. Fixes silent 25–35s IIS 7.5 timeout on `POST` with ~112KB `__VIEWSTATE` (drops Page 1+2 scan from 38s failed down to ~3.4s `200 OK`).
@@ -255,6 +274,7 @@ This master plan establishes the complete **7-portal statutory procurement backb
 - **Status:** `COMPLETED (2026-11-22)` — Implemented `legacyTlsHosts` + `POST` `Origin`/`Referer` headers in `src/server/scrapers/htmlFetcher.ts` and RadGrid hardening (`extractPunjabLocation`, `Addendum` flagging, `Sales/Auction/Disposal` filtering, generic title disambiguation) in `src/server/scrapers/portalParsers.ts`; verified with `npm run verify`.
 
 #### Workstream B: Khyber Pakhtunkhwa (`kppra`) Official JSON API Integration
+
 - **Objective:** Restore KP provincial coverage using the live public REST API powering `https://kp.gov.pk/tenders`, replacing the walled legacy domain.
 - **Tasks:**
   1. Create new KP API scraper submodule (`kpApi.ts` under `src/server/scrapers/`): Scrape `https://mgn1.kp.gov.pk/api/tenders?domain=&page=<n>&search=` (`quickMaxPages: 8`, `deepMaxPages: 15`), paginating through active listings (88 tenders currently active across KPPRA and KP Portal).
@@ -265,6 +285,7 @@ This master plan establishes the complete **7-portal statutory procurement backb
 - **Status:** `COMPLETED (2026-11-22)` — Implemented `src/server/scrapers/kpApi.ts`, wired `kppra` in `portalList.ts` / `crawlerEngine.ts` / `schema.ts`, restored `kppra` in `./data/tender_tracker.db`, added `tests/scraper/kp-api.test.ts`, and verified with `npm run verify`.
 
 #### Workstream C: Gilgit-Baltistan PPRA (`gilgit`) Hardening
+
 - **Objective:** Restore Gilgit-Baltistan statutory coverage by pointing `gilgit` to the live `gbppra.gov.pk/viewall` board.
 - **Tasks:**
   1. `src/server/domain/portalList.ts`: Update `gilgit` from `offline_broken` (`gilgitbaltistan.gov.pk`) to `baseUrl: 'https://gbppra.gov.pk'`, `tendersUrl: 'https://gbppra.gov.pk/viewall'`, `category: 'Regulatory'`, `fileCode: 'GBPPRA'`, `accessMode: 'public'`, with query pagination (`quickMaxPages: 4`, `deepMaxPages: 12`).
@@ -276,6 +297,7 @@ This master plan establishes the complete **7-portal statutory procurement backb
 - **Status:** `COMPLETED (2026-11-22)` — Updated `gilgit` in `portalList.ts` / `dossierStore.ts` / `schema.ts`, hardened Section 3c `.job-post-item` parsing + `extractGbLocation` in `portalParsers.ts`, restored `gilgit` in `./data/tender_tracker.db`, added `tests/fixtures/portals/gilgit/page.html`, and verified with `npm run verify`.
 
 #### Workstream D: Azad Jammu & Kashmir PPRA (`ajk_ppra`) Connector
+
 - **Objective:** Add AJK PPRA as the 7th statutory board, completing nationwide statutory coverage.
 - **Tasks:**
   1. `src/server/domain/portalList.ts`: Register canonical portal `ajk_ppra` (`name: 'AJK PPRA (ajkppra.gov.pk)'`, `baseUrl: 'https://www.ajkppra.gov.pk'`, `tendersUrl: 'https://www.ajkppra.gov.pk/advertisements.php'`, `category: 'Regulatory'`, `fileCode: 'AJKPPRA'`, `tier: 'http'`, `accessMode: 'public'`).
@@ -287,6 +309,7 @@ This master plan establishes the complete **7-portal statutory procurement backb
 - **Status:** `COMPLETED (2026-11-22)` — Registered `ajk_ppra` in `portalList.ts` & `dossierStore.ts`, added Section 3g parser + `extractAjkLocation` in `portalParsers.ts`, added `Referer` headers to `fetchFileBuffer` in `dossierManager.ts`, seeded `ajk_ppra` in `./data/tender_tracker.db` (`14` active portals / 7 statutory boards), added `tests/fixtures/portals/ajk_ppra/page.html` & `tests/scraper/ajk-ppra.test.ts`, and verified with `npm run verify`.
 
 #### Workstream E: Two-Phase Scan Execution & Anti-Duplication Protection
+
 - **Objective:** Ensure Federal and Provincial Statutory Portals take strict priority, and individual agency websites never produce duplicate tender records.
 - **Tasks:**
   1. `src/server/scrapers/crawlerEngine.ts`: Implement **Two-Phase Scan Execution**:
@@ -299,6 +322,7 @@ This master plan establishes the complete **7-portal statutory procurement backb
 - **Status:** `COMPLETED (2026-11-22)` — Implemented Two-Phase Scan Execution in `crawlerEngine.ts`, undated-vs-dated cross-portal dedup (`findDedupCandidates`, `findCanonicalMatch`, `ingestPipeline.ts`), merged 4 unbookmarked `New Opportunity` PSDF duplicates onto statutory `punjab_eproc` records in `./data/tender_tracker.db`, added unit/integration tests in `deduplicator.test.ts` and `crawler.test.ts`, and verified with `npm run verify`.
 
 #### Workstream F: Domain Track Organization Watchlist
+
 - **Objective:** Automate discovery of high-value education, PPP, and TVET tenders across all statutory boards.
 - **Tasks:**
   1. Configure `track-priority-orgs` ("Priority Education & Skills Organizations") in live SQLite with targets: `PEF`, `Punjab Education Foundation`, `PEIMA`, `Sindh Education Foundation`, `SEF`, `PSDF`, `NAVTTC`, `TEVTA`, `STEVTA`, `KPTEVTA`, `BTEVTA`, `KPITB`, `Elementary & Secondary Education`, `School Education Department`, `BEF`, `NCHD`, `FDE`, `MOFEPT`, `Ignite`, `PSEB`, `HEC`.
@@ -306,6 +330,7 @@ This master plan establishes the complete **7-portal statutory procurement backb
 - **Status:** `COMPLETED (2026-11-22)` — Configured `track-priority-orgs` in `./data/tender_tracker.db` with all 21 watch targets and strict exclusions, generated its MiniLM track embedding (`backfillModelEmbeddings`), ran `reScoreTendersAgainstTracks()` (`44` $\rightarrow$ `46` `ready`, `0` demoted, `10` watchlist matches), added unit coverage in `tests/unit/trackMatcher.test.ts`, and verified with `npm run verify`.
 
 #### Workstream G: Governance, Test Coverage & System Synchronization
+
 - **Tasks:**
   1. Add hermetic offline parser contract tests: `tests/scraper/kp-api.test.ts`, `tests/scraper/ajk-ppra.test.ts`, and updated `portal-contracts.test.ts`.
   2. Add cross-portal deduplication tests for dated-vs-undated pairs in `tests/unit/deduplicator.test.ts`.
@@ -391,7 +416,7 @@ This master plan establishes the complete **7-portal statutory procurement backb
   - **Plan C (Two-Speed Pagination + DB Early-Stop):** Added `quickMaxPages` / `deepMaxPages` on paginated portals in `src/server/domain/portalList.ts`, `depth` support on `POST /api/scan/start` (`src/server/routes/scan.routes.ts`) and `startCrawlerScan`/`scrapePortal` (`src/server/scrapers/crawlerEngine.ts`), SQLite early-stop on `page >= 2` when all items match known unchanged notices via `getKnownTenderMapForPortal`, and 24h deep-scan selection in `src/server/runtime/scheduler.ts`.
   - **Plan D (Bounded Concurrency Parallel Workers & Typed Error Taxonomy):** Extracted `scanSinglePortal` + `runWithConcurrency` in `src/server/scrapers/crawlerEngine.ts` (HTTP concurrency `3`, Playwright concurrency `1`), added `activePortals` / `scanDepth` tracking on `ScanStatus`, and classified failures via `classifyScraperError` into `portal_health.last_error_code` (`TIMEOUT`, `TLS_ERROR`, `CLOUDFLARE_HITL`, `LOGIN_REQUIRED`, `HTTP_4XX_5XX`, `PARSE_EMPTY`, `NETWORK_UNREACHABLE`).
 
-- **EPADS v2.0 Open Federal Integration (`2026-11-13`) *(Superseded in v1.9.0 by Item 1 `epms_ppra` after `epads.gov.pk` re-enabled WAF blocking)***:
+- **EPADS v2.0 Open Federal Integration (`2026-11-13`) _(Superseded in v1.9.0 by Item 1 `epms_ppra` after `epads.gov.pk` re-enabled WAF blocking)_**:
   - Updated `epads` in `portalList.ts` from login-gated `epms.ppra.gov.pk` to open `https://epads.gov.pk/` (`tier: 'http'`, `accessMode: 'public'`, `pagination: { kind: 'query', param: 'page', maxPages: 3 }`).
   - Added deterministic EPADS row extractor in `portalParsers.ts` (extracting untruncated tooltip titles, procuring agency, `P`-prefixed ref no, `Published On:` / `Closing On:` PKT timestamps + `"Xh Ym Left"` countdowns, and corrigendum flags).
   - Updated `parseDateString` (`dateParser.ts`) to strip leading weekdays and convert 12h `AM/PM` times explicitly to `+05:00` PKT.
@@ -437,6 +462,7 @@ This master plan establishes the complete **7-portal statutory procurement backb
 ## 5. Completed Design Specifications (from `docs/13` §7)
 
 All four design specifications are completed and documented:
+
 - **Crawler Submodule Layout**: Decomposed into `htmlFetcher.ts`, `crawlerDeps.ts`, `portalParsers.ts`, `tenderAnalysis.ts`, `ingestPipeline.ts` (`docs/02`).
 - **Portal Configuration Schema (`PortalDefinition` / `PaginationConfig`)**: Canonical two-speed pagination and portal metadata schema documented in `docs/05`.
 - **`ingestion_status` Transitions**: Mermaid state diagram and retention invariants documented in `docs/06`.
@@ -445,7 +471,9 @@ All four design specifications are completed and documented:
 ---
 
 ## Historical References & Archived Audits
+
 All resolved plans and completed audits have been moved to `docs/archive/` with full historical context:
+
 - `docs/archive/13-ingestion-pipeline-plan.md`: Phases 0–4 ingestion pipeline implementation (Completed Nov 10).
 - `docs/archive/15-fundamental-logic-issues.md`: Issues F1–F7 resolution details (Completed Nov 11).
 - `docs/archive/16-deep-audit-logic-flaws.md`: Flaws A1–A11, B1–B8, C1–C4 deep audit (Completed Nov 11).

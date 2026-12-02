@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { DocumentQueueStatus, Tender } from '../../../shared/types';
 import { isDirectDocumentUrl } from '../../../shared/documentUtils';
 import { getPktDateKey } from '../../../shared/pktDate';
@@ -42,6 +42,29 @@ export function useTick(ms: number): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), ms);
+    return () => clearInterval(timer);
+  }, [ms]);
+  return now;
+}
+
+/**
+ * A clock for list logic: checks every `ms` but only moves `now` (and so only re-renders the
+ * caller) when `crossed(from, to)` says a time-based rule changed in between. New data is
+ * checked straight away the same way.
+ */
+export function useBoundaryClock(crossed: (from: number, to: number) => boolean, ms: number): number {
+  const [now, setNow] = useState(() => Date.now());
+  const crossedRef = useRef(crossed);
+  useEffect(() => {
+    crossedRef.current = crossed;
+    const t = Date.now();
+    setNow(prev => (crossed(prev, t) ? t : prev));
+  }, [crossed]);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const t = Date.now();
+      setNow(prev => (crossedRef.current(prev, t) ? t : prev));
+    }, ms);
     return () => clearInterval(timer);
   }, [ms]);
   return now;

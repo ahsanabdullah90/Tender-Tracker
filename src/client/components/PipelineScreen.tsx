@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
   Calendar,
@@ -108,19 +108,34 @@ const MOVE_TARGETS: { status: OpportunityStatus; label: string }[] = [
   { status: 'Passed', label: 'Pass (not bidding)' }
 ];
 
+/** Time-used bar on an open card; updates itself each minute so the board does not have to. */
+function ElapsedBar({ tender }: { tender: Tender }) {
+  useTick(60_000);
+  const share = elapsedShare(tender);
+  if (share === null) return null;
+  const urgent = tender.closing_date ? new Date(tender.closing_date).getTime() - Date.now() < DAY : false;
+  return (
+    <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-chip" aria-hidden="true">
+      <div
+        className={`h-full rounded-full ${urgent ? 'bg-danger' : 'bg-accent'}`}
+        style={{ width: `${Math.round(share * 100)}%` }}
+      />
+    </div>
+  );
+}
+
 interface CardProps {
   tender: Tender;
   docQueue?: DocumentQueueStatus;
-  onOpen: () => void;
-  onMove: (status: OpportunityStatus) => void;
-  onDragStart: () => void;
-  onDragEnd: () => void;
+  /** These three take the tender (or its id), so one stable function serves every card. */
+  onOpen: (t: Tender) => void;
+  onMove: (t: Tender, status: OpportunityStatus) => void;
+  onDragChange: (id: string | null) => void;
   dragging: boolean;
 }
 
-function Card({ tender, docQueue, onOpen, onMove, onDragStart, onDragEnd, dragging }: CardProps) {
-  const share = elapsedShare(tender);
-  const urgent = tender.closing_date ? new Date(tender.closing_date).getTime() - Date.now() < DAY : false;
+/** Memoised: a card re-renders only when its own tender, queue state or drag state changes. */
+const Card = memo(function Card({ tender, docQueue, onOpen, onMove, onDragChange, dragging }: CardProps) {
   const open = tender.pipeline_status === 'Under Review' || tender.pipeline_status === 'Preparing Bid';
   const provenance = deadlineProvenance(tender);
   const docState = getTenderDocProcessingState(tender, docQueue);
@@ -132,33 +147,27 @@ function Card({ tender, docQueue, onOpen, onMove, onDragStart, onDragEnd, draggi
       onDragStart={e => {
         e.dataTransfer.effectAllowed = 'move';
         e.dataTransfer.setData('text/plain', tender.id);
-        onDragStart();
+        onDragChange(tender.id);
       }}
-      onDragEnd={onDragEnd}
+      onDragEnd={() => onDragChange(null)}
       className={`group relative ${dragging ? 'opacity-50' : ''}`}
     >
       <button
-        onClick={onOpen}
+        onClick={() => onOpen(tender)}
         onKeyDown={e => {
           if (!e.altKey || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
           const next = adjacentStatus(tender.pipeline_status, e.key === 'ArrowRight' ? 1 : -1);
           if (!next) return;
           e.preventDefault();
-          onMove(next);
+          onMove(tender, next);
         }}
         aria-keyshortcuts="Alt+ArrowLeft Alt+ArrowRight"
         className="block w-full cursor-pointer rounded-lg border border-line bg-surface p-3 pr-10 text-left hover:border-accent"
       >
         <div className="line-clamp-2 text-sm font-semibold leading-snug">{tender.title}</div>
         <div className="mt-1 truncate text-body-sm text-ink-muted">{tender.organization}</div>
-        {open && share !== null && (
-          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-chip" aria-hidden="true">
-            <div
-              className={`h-full rounded-full ${urgent ? 'bg-danger' : 'bg-accent'}`}
-              style={{ width: `${Math.round(share * 100)}%` }}
-            />
-          </div>
-        )}
+        {open && <ElapsedBar tender={tender} />}
+
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             {tender.pipeline_status === 'Won' ? (
@@ -206,13 +215,13 @@ function Card({ tender, docQueue, onOpen, onMove, onDragStart, onDragEnd, draggi
             id: m.status,
             label: m.label,
             tone: m.status === 'Passed' || m.status === 'Lost' ? ('danger' as const) : undefined,
-            onSelect: () => onMove(m.status)
+            onSelect: () => onMove(tender, m.status)
           }))}
         />
       </div>
     </div>
   );
-}
+});
 
 function sortCards(list: Tender[]) {
   return list.sort((a, b) => {
@@ -287,10 +296,9 @@ function DropZone({
             key={t.id}
             tender={t}
             docQueue={props.docQueue}
-            onOpen={() => props.onOpen(t)}
-            onMove={status => props.onMove(t, status)}
-            onDragStart={() => props.setDragId(t.id)}
-            onDragEnd={() => props.setDragId(null)}
+            onOpen={props.onOpen}
+            onMove={props.onMove}
+            onDragChange={props.setDragId}
             dragging={props.dragId === t.id}
           />
         ))
@@ -491,6 +499,7 @@ function Gantt({ tenders, onOpen, onSetResultDate }: GanttProps) {
   const span = weeks * 7 * DAY;
   const pct = (ms: number) => Math.min(100, Math.max(0, ((ms - start) / span) * 100));
   const inAxis = (ms: number) => ms >= start && ms <= start + span;
+  useTick(60_000); // keeps the Today line current
   const today = pct(Date.now());
 
   const active = tenders.filter(t => stageOf(t.pipeline_status));
@@ -590,7 +599,6 @@ export function PipelineScreen(props: PipelineScreenProps) {
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [lastPassed, setLastPassed] = useState<{ tender: Tender; previousStatus: OpportunityStatus } | null>(null);
   const passUndoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useTick(60_000);
 
   const toast = useToast();
 
@@ -638,6 +646,17 @@ export function PipelineScreen(props: PipelineScreenProps) {
     else if (status === 'Lost') setLostTarget(tender);
     else void handleStatusChange(tender.id, status);
   };
+
+  // Stable handlers for the memoised cards, always calling the latest moveTender.
+  const moveTenderRef = useRef(moveTender);
+  useLayoutEffect(() => {
+    moveTenderRef.current = moveTender;
+  });
+  const moveCard = useCallback(
+    (tender: Tender, status: OpportunityStatus) => moveTenderRef.current(tender, status),
+    []
+  );
+  const openCard = useCallback((tender: Tender) => setOpenId(tender.id), []);
 
   useEffect(() => {
     return () => {
@@ -859,13 +878,13 @@ export function PipelineScreen(props: PipelineScreenProps) {
         <Board
           tenders={working}
           docQueue={props.docQueue}
-          onOpen={t => setOpenId(t.id)}
-          onMove={moveTender}
+          onOpen={openCard}
+          onMove={moveCard}
           dragId={dragId}
           setDragId={setDragId}
         />
       ) : (
-        <Gantt tenders={working} onOpen={t => setOpenId(t.id)} onSetResultDate={props.onSetResultDate} />
+        <Gantt tenders={working} onOpen={openCard} onSetResultDate={props.onSetResultDate} />
       )}
 
       {showArchive && (

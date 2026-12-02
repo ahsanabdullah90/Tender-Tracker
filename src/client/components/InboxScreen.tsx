@@ -1,4 +1,4 @@
-import React, { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Archive, CircleHelp, Download, Inbox, Plus, RotateCw, Search, Trash2, TriangleAlert, X } from 'lucide-react';
 import {
   Tender,
@@ -23,7 +23,9 @@ import {
   useToast,
   type LoadState
 } from '../ui';
-import { DeadlineRunway, Detail, TenderRow, AddTenderModal, useTick } from './inbox';
+import { DeadlineRunway, Detail, AddTenderModal } from './inbox';
+import { TenderList } from './inbox/TenderList';
+import { useBoundaryClock } from './inbox/detailHelpers';
 import { DeadlineStripToggle, countRunwayTenders, useDeadlineStripOpen } from './inbox/DeadlineRunway';
 import { apiMutate } from '../utils/apiClient';
 import {
@@ -33,9 +35,9 @@ import {
   buildPortalNameMap,
   closesWithin48h,
   computePortalSummary,
+  deadlineBoundaryCrossed,
   filterInboxTenders,
   isClosedUntracked,
-  isTenderViewed,
   orderForTriage,
   sortInboxTenders
 } from './inbox/inboxFilters';
@@ -145,7 +147,13 @@ export function InboxScreen(props: InboxScreenProps) {
   // Manual Tender Modal state
   const [addingManual, setAddingManual] = useState(false);
 
-  const now = useTick(30_000);
+  // Moves only when a deadline, 48-hour window or 90-day cut-off is crossed, so the list is not
+  // re-filtered, re-sorted and re-rendered every 30 seconds for nothing.
+  const deadlineCrossed = useCallback(
+    (from: number, to: number) => deadlineBoundaryCrossed(tenders, from, to),
+    [tenders]
+  );
+  const now = useBoundaryClock(deadlineCrossed, 30_000);
   const toast = useToast();
 
   useEffect(() => {
@@ -165,8 +173,6 @@ export function InboxScreen(props: InboxScreenProps) {
     };
   }, []);
 
-  const isViewed = (t: Tender) => isTenderViewed(t, viewedIds);
-
   const markViewed = (id: string) => {
     setViewedIds(prev => {
       if (prev.has(id)) return prev;
@@ -176,6 +182,16 @@ export function InboxScreen(props: InboxScreenProps) {
     });
     props.onMarkViewed?.(id);
   };
+
+  // One stable click handler for every row (TenderRow is memoised), always calling the latest markViewed.
+  const markViewedRef = useRef(markViewed);
+  useLayoutEffect(() => {
+    markViewedRef.current = markViewed;
+  });
+  const selectRow = useCallback((id: string) => {
+    setSelectedId(id);
+    markViewedRef.current(id);
+  }, []);
 
   // Base list of live Inbox tenders excluding manually deleted and pipeline-stage items
   const activeTenders = useMemo(() => {
@@ -668,29 +684,14 @@ export function InboxScreen(props: InboxScreenProps) {
               </div>
             )}
 
-            <ul aria-label={`Tenders (${ordered.length})`} data-testid="tender-list">
-              {ordered.map(t => (
-                <Fragment key={t.id}>
-                  {t.id === firstNoDeadlineId && (
-                    <li className="border-b border-line bg-surface-2 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-ink-muted">
-                      No deadline stated
-                    </li>
-                  )}
-                  <li>
-                    <TenderRow
-                      tender={t}
-                      docQueue={props.docQueue}
-                      selected={t.id === selected?.id}
-                      unread={!isViewed(t)}
-                      onSelect={() => {
-                        setSelectedId(t.id);
-                        markViewed(t.id);
-                      }}
-                    />
-                  </li>
-                </Fragment>
-              ))}
-            </ul>
+            <TenderList
+              tenders={ordered}
+              firstNoDeadlineId={firstNoDeadlineId}
+              selectedId={selected?.id ?? null}
+              viewedIds={viewedIds}
+              docQueue={props.docQueue}
+              onSelect={selectRow}
+            />
           </Panel>
 
           <Panel testId="tender-detail-pane" className={`overflow-hidden ${SPLIT_PANE_CLASS}`}>

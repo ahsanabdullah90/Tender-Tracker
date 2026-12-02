@@ -3,36 +3,43 @@
 ## Architectural Decision Records (ADRs)
 
 ### ADR 01: Single-Process Node/Vite Architecture
+
 - **Context**: The application serves a single operator running locally on Windows 11.
 - **Decision**: Avoid microservices or separate frontend/backend deployments. Host both Express API endpoints and the Vite development/production server within a single Node.js runtime.
 - **Consequences**: Zero deployment complexity, instant local startup, direct access to the filesystem and SQLite database.
 
 ### ADR 02: SQLite with Write-Ahead Logging (WAL)
+
 - **Context**: High concurrency during multi-portal scraping requires non-blocking database writes while the UI renders metrics.
 - **Decision**: Use `better-sqlite3` with `PRAGMA journal_mode = WAL`.
 - **Consequences**: Scraper threads insert and update records concurrently without database locks blocking the UI thread. Backups can be taken live using the SQLite online backup API (`db.backup()`).
 
 ### ADR 03: Bigram Dice Similarity for Deduplication
+
 - **Context**: The same government tender is frequently published across both Federal PPRA and provincial portals with minor spelling, punctuation, or formatting differences in the title.
 - **Decision**: Calculate bigram Dice-coefficient similarity combined with exact reference number matching. If similarity exceeds 0.85, group under a single canonical tender.
 - **Consequences**: Clean, unified Inbox with secondary source citations, eliminating duplicate notifications.
 
 ### ADR 04: Human-in-the-Loop (HITL) for Bot Protection
+
 - **Context**: Automated solving of Cloudflare Turnstile or CAPTCHAs via third-party APIs introduces recurring costs and latency.
 - **Decision**: Surface a one-click HITL browser launcher in the UI. The operator solves the challenge once, and harvested cookies allow headless scanning for weeks.
 - **Consequences**: Zero monthly API costs. Headless scanning works only while the harvested cookies remain valid; when they expire the portal returns to `hitl_required` and the operator has to solve the challenge again.
 
 ### ADR 05: 4-Tier Google Gemini Failover Pool & Self-Healing JSON Parser
+
 - **Context**: Bidding documents in Pakistan are frequently published as low-resolution newspaper clipping scans, multi-page PDFs, or unformatted text blocks. Single-model endpoints can experience transient `503` high-demand spikes or rate limits.
 - **Decision**: Integrate Google AI Studio via `@google/genai` using a 4-model failover chain (`gemini-flash-lite-latest` $\rightarrow$ `gemini-3.1-flash-lite` $\rightarrow$ `gemini-3.5-flash` $\rightarrow$ `gemini-3.8-flash`) with a 20-second timeout, cached client pooling, and `parseAndRepairTenderJson()` to strip markdown fences, repair trailing commas, and backfill missing fields.
 - **Consequences**: Zero single-model point of failure and guaranteed structured output across OCR, summarization, and self-healing DOM extraction.
 
 ### ADR 06: Zero-Loss Manual Tender & Dossier Intake
+
 - **Context**: High-value opportunities often arrive via direct channels (WhatsApp, print newspapers, peer referrals) outside monitored web portals.
 - **Decision**: Provide an Inbox "Add Tender" modal supporting drag-and-drop notice uploads, AI auto-fill, and manual editing, linking documents into `./data/dossiers/`.
 - **Consequences**: Tender Tracker functions as a complete, centralized repository for all opportunities, automated or manual.
 
 ### ADR 07: Self-Healing Scraper & 5-Step Autonomous Portal Discovery
+
 - **Context**: Government procurement portals periodically change URL sub-paths (returning HTTP 404/500 on legacy links), redirect across hosts/ports (e.g., `bppra.gob.pk` $\rightarrow$ `bpptwo.vdc.services:5451/Tenders`), or alter their HTML layouts (`rowspan` multi-row tables, custom Blazor/React grids).
 - **Decision**: Implement a two-pronged self-healing mechanism in `crawlerEngine.ts`:
   1. **Phase 2 (Adaptive AI DOM Extraction)**: When deterministic CSS selectors yield `0` items on an HTTP 200 page containing procurement vocabulary, compact the DOM while preserving `[Label](URL)` links and extract structured tender items via the 4-model Gemini pool.
@@ -40,6 +47,7 @@
 - **Consequences**: Broken or migrated portal URLs and layout redesigns heal automatically during scan execution without operator intervention.
 
 ### ADR 08: Local-First Document Reading, Deadline Resolution and Durable Document Queue (2026-11-10)
+
 - **Context**: Every tender PDF used to be sent to Gemini Vision (slow, quota-heavy), a single attachment could delete a tender whose listing showed an extended deadline, and background downloads were fire-and-forget (lost on timeouts or restarts). See archived [`docs/archive/13-ingestion-pipeline-plan.md`](./archive/13-ingestion-pipeline-plan.md).
 - **Decision**:
   1. **Local text first.** `pdfjs-dist@4.10.38` (full multi-page text extraction; initial 5-page cap later lifted in `v1.8.0`) and `mammoth@1.13.0` (`.docx`) read the text layer locally; deadlines are found only next to submission phrases. Gemini Vision (with offline `tesseract.js` fallback capped at 3 rasterized pages/PDF) is used only for documents with no text layer (scans, clippings, images), within per-scan (20) and per-day (100) budgets. `mammoth@1.9.0` was rejected for a directory-traversal advisory (GHSA-rmjr-87wv-gf87).
@@ -49,6 +57,7 @@
 - **Measured on 2026-11-10**: local reading took 100–250 ms per digital PDF on 3 of the 4 real dossiers on disk; the 4th was a scan, correctly routed to Vision. On the Gilgit notice it read the exact time (11:00 a.m.) where the listing had only the date. The planned 20-document Vision-vs-local agreement check (DOC-10) was executed on 2026-11-12 across 20 real cached dossiers, achieving 100% agreement on vision fallback routing and 96.9ms avg local extraction latency (see ADR 13).
 
 ### ADR 09: Strict Repository Layer & 7 Self-Healing Anti-Corruption Rules (2026-11-11)
+
 - **Context**: Ad-hoc `db.prepare` calls scattered across crawler, deduplicator, scheduler, retention, and dossier modules made schema migrations and transaction safety fragile. Additionally, unguarded URL healing on HTTP 200 zero-yield pages risked replacing valid listing paths with root homepages or static files.
 - **Decision**:
   1. **Zero SQL outside `src/server/db/`**: Encapsulate all SQLite queries inside domain repositories (`tendersRepo.ts`, `portalsRepo.ts`, `tracksRepo.ts`, `systemRepo.ts`, `ingestJobsRepo.ts`).
@@ -56,6 +65,7 @@
 - **Consequences**: `0` `db.prepare` calls exist outside `src/server/db/`, all route handlers reside under `src/server/routes/`, and portal configurations cannot be downgraded by transient empty pages.
 
 ### ADR 10: Strict Identity, Pipeline Immutability, Hold-for-Scope, and Verified Deduplication (2026-11-11)
+
 - **Context**: Code and live database audits (archived in `docs/archive/15-fundamental-logic-issues.md` and `docs/archive/16-deep-audit-logic-flaws.md`) identified critical vulnerabilities: re-scans switching pipeline tenders to staging and deleting them (A1), lone dates treated as deadlines (A6), fake reference collisions merging unrelated tenders (F3), generic tenders discarded before reading attachments (F2), and portal single-page limits missing opportunities (F1).
 - **Decision**:
   1. **Identity & Re-scan Safety**: Check deterministic `tenderId` before deduplication. Existing rows take the re-scan path: never re-staged, never deleted, pipeline stages/notes preserved unconditionally. Deadline changes route exclusively through `applyRescannedDeadline` (extensions log corrigenda; earlier dates set `needs_review = 1`).
@@ -66,6 +76,7 @@
 - **Consequences**: Zero accidental deletion or corruptive overwrites of pipeline opportunities; comprehensive portal coverage; robust multi-signal deduplication; and automated cost guardrails.
 
 ### ADR 11: Decoupled Scraper Architecture & Frontend Decomposition (2026-11-11)
+
 - **Context**: Monolithic source files (`crawlerEngine.ts` at 2,446 lines and `InboxScreen.tsx` at 1,967 lines) blurred testing boundaries, made maintenance risky, and reduced architectural modularity scores.
 - **Decision**:
   1. **Backend Scraper Modularization**: Decompose `crawlerEngine.ts` into single-responsibility submodules:
@@ -84,6 +95,7 @@
 - **Consequences**: Architectural design score elevated to 9.7/10. 100% backward compatibility, zero breaking changes, all 525 Vitest tests and Vite build passing.
 
 ### ADR 12: Semantic Similarity Threshold Calibration & Multi-Lot Deduplication Guard (2026-11-12)
+
 - **Context**: Track matching and duplicate detection use 384-dimensional `all-MiniLM-L6-v2` embeddings. Default cosine similarity thresholds (0.58 for track match, 0.88 for duplicate grouping) required calibration on labeled evaluation datasets to satisfy `MATCH-5` and `DED-7`. Furthermore, procurement packages from the same agency divided into distinct Lots (e.g., `Lot 1: Laptops` vs `Lot 2: Switches`) shared high semantic similarity ($0.913$) risking accidental false-merging.
 - **Decision**:
   1. **Labeled Calibration Sets**: Created `tests/fixtures/calibration/trackMatchPairs.ts` (50 labeled tender↔track pairs across 6 domains + negative cross-domain pairs) and `tests/fixtures/calibration/duplicatePairs.ts` (30 labeled tender pairs).
@@ -94,6 +106,7 @@
 - **Consequences**: Zero false merges between distinct procurement packages/lots; calibrated high-precision track classification.
 
 ### ADR 13: Local PDF vs. Gemini Vision Agreement Benchmark (2026-11-12)
+
 - **Context**: Requirement `DOC-10` mandates evaluating at least 20 real procurement PDFs to benchmark local extraction speed and routing agreement between local `pdfjs-dist` reading and Gemini Vision fallback.
 - **Decision**:
   - Executed benchmark across 20 real live cached Pakistani procurement dossiers in `data/dossiers/`.
@@ -103,6 +116,7 @@
 - **Consequences**: Proven zero-cost digital extraction for the majority of tenders; codified into automated benchmark suite `tests/unit/pdf-benchmark.test.ts`.
 
 ### ADR 14: 100% Quality Register Test Coverage & Zero-Untested Invariant Enforcement (2026-11-12)
+
 - **Context**: The North-Star Register (`docs/13-north-star-quality-standard.md`) contained 27 requirements marked "Untested by name", where rules existed in the code or were covered implicitly but lacked explicit named test assertions.
 - **Decision**:
   1. Created `tests/unit/system-governance.test.ts` testing `GOV-2` (server boundary), `SEC-1` (default 127.0.0.1 binding), `SEC-4` (secret redaction in responses/logs), `DOC-3` (Gemini text budget ceiling), `DED-3` (cross-portal dedup isolation), `HEAL-2` (redirected URL replacement gating), `SCR-1` (fixed selector priority & procurement signal gating), `OPS-2` & `OPS-4` (scheduling invariants & document worker mutex), and `OPS-6` (logon task scheduler).
@@ -115,18 +129,20 @@
 ## Changelog
 
 ### Version 1.9.0 (November 13–30, 2026)
+
 - **UI/UX Phase 4 — Polish (December 2, 2026, branch `ui/phase-4-polish`, stacked on Phase 3)**:
-  - Copy pass: headings, labels, buttons, dialog titles and select options are in sentence case, and internal names are replaced with plain ones: Firm Vault sections are **Companies (lead and JV partners)**, **Reference documents** and **Verified facts**; Storage's run logs are **Recent scan logs** (*Current run* / *Earlier run*); settings sections are *AI & quotas*, *Alerts & export*, *Storage & logs*; scraper engines read *Fast (plain HTTP)* / *Full browser*; stored codes such as `statutory_proof` show as *Statutory proof* (`humanizeCode` in `utils/format.ts`). No "HITL" or "RAG" appears in the interface. Glossary of kept terms: **tender** (one procurement notice), **Track** (move a tender into the Pipeline; also a keyword domain), **Pass** (choose not to bid; archived), **Watching** (waiting for a date extension), **Amended** (a corrigendum changed the notice), **Inbox**, **Pipeline**, **Today**, **Firm Vault**, **Proposal Studio** and **Gap analysis** are screen and feature names and stay capitalised.
-  - Icons instead of emoji in the interface: warnings use the Lucide triangle, the hidden-closed-tenders note an archive box, the delete dialog's suppression note a shield, and semantic keyword matches a sparkle icon with *(semantic match)* for screen readers. The `✨` prefix in `matched_keywords` is stored data and is unchanged; `isSemanticKeyword` and `keywordText` in `utils/format.ts` read it. The *Copy summary* clipboard text keeps its emoji, since it is pasted into chat apps.
+  - Copy pass: headings, labels, buttons, dialog titles and select options are in sentence case, and internal names are replaced with plain ones: Firm Vault sections are **Companies (lead and JV partners)**, **Reference documents** and **Verified facts**; Storage's run logs are **Recent scan logs** (_Current run_ / _Earlier run_); settings sections are _AI & quotas_, _Alerts & export_, _Storage & logs_; scraper engines read _Fast (plain HTTP)_ / _Full browser_; stored codes such as `statutory_proof` show as _Statutory proof_ (`humanizeCode` in `utils/format.ts`). No "HITL" or "RAG" appears in the interface. Glossary of kept terms: **tender** (one procurement notice), **Track** (move a tender into the Pipeline; also a keyword domain), **Pass** (choose not to bid; archived), **Watching** (waiting for a date extension), **Amended** (a corrigendum changed the notice), **Inbox**, **Pipeline**, **Today**, **Firm Vault**, **Proposal Studio** and **Gap analysis** are screen and feature names and stay capitalised.
+  - Icons instead of emoji in the interface: warnings use the Lucide triangle, the hidden-closed-tenders note an archive box, the delete dialog's suppression note a shield, and semantic keyword matches a sparkle icon with _(semantic match)_ for screen readers. The `✨` prefix in `matched_keywords` is stored data and is unchanged; `isSemanticKeyword` and `keywordText` in `utils/format.ts` read it. The _Copy summary_ clipboard text keeps its emoji, since it is pasted into chat apps.
   - Logo: there is no SVG logo in `public/brand`, so the sidebar mark uses small PNGs made from `public/icon.png` (`public/brand/logo-mark-28.png`, `-56` and `-84`) through `srcset` 1x/2x/3x, instead of scaling the 512px, 340 KB icon down to 28px. No new artwork.
-  - Inbox row: the title comes first with the deadline right-aligned beside it, then organisation · portal · tracks, status chips, a match-score meter with the percentage (`ScoreMeter`), the value and indicators. Deadlines are red with an alarm icon under 24 hours and amber with a clock under 72 hours; screen readers hear *Urgent:* / *Soon:* first (`deadlineUrgency`, `DeadlineChip`), so the band is never shown by colour alone. New `ui/` primitives: `LinkButton` (a link styled as a button: Export CSV, Pipeline *Export .ics*), `IconButton` (icon-only, label required, 32 or 40px) and `link` / `link-danger` Button variants with an `inline` size for banner and card links (closed-tenders banner, Today's *Open Portals* / *Open Firm Vault*, *Manage keywords*, Gap analysis). Rows fully visible at 1536x864 Default went from 8 to 9.
-  - Command palette (`CommandPalette.tsx`): **Ctrl+K** / **Cmd+K** on any screen opens a modal combobox with a grouped listbox (`role="group"` per heading, `aria-activedescendant` for the active option, a polite result count). It lists *Go to* sections, *Scan now* / *Deep scan*, theme and display-size commands, and matching tenders from `GET /api/tenders?search=` (debounced 200ms, at least two characters, first 8 results, stale requests aborted); choosing a tender opens it in the Inbox or Pipeline like a notification does. It is not opened over another dialog, and it is listed in the Inbox shortcuts dialog. `useEscape` and `useModalFocusTrap` are now exported from `ui/` for custom modals.
-  - Accessibility: a **Skip to main content** link (first Tab stop) and a `<main id="main-content">` landmark around every screen (the Settings/Sources wrapper is no longer a second `main`); the Inbox list is a `<ul>` of `<li>` rows with `aria-current` on the open one and an *Unread:* prefix for screen readers instead of an `aria-label` on a dot; icon-only buttons have 32px targets (dialog/slide-over close, search clear, credential reveal, Firm Vault row actions) or an invisible 32px hit area where the icon must stay small (`HIT_AREA_32_CLASS`: network recheck, banner dismiss, token chips, toast dismiss); `Popover` now hands its trigger `aria-expanded`/`aria-controls`/`aria-haspopup` and returns focus on Escape, and `Flyout` no longer points `aria-controls` at an unmounted panel. axe-core (`@axe-core/playwright`, new dev dependency; `npm run test:a11y`) scans Today, Inbox, Pipeline, Portals and Settings in light and dark against WCAG 2.2 A/AA tags: it first found sidebar group headings at 3.8:1 contrast, a muted network detail line, and two label-in-name mismatches (portal filter and *Export .ics*); all are fixed and the scan now reports no violations of any impact.
+  - Inbox row: the title comes first with the deadline right-aligned beside it, then organisation · portal · tracks, status chips, a match-score meter with the percentage (`ScoreMeter`), the value and indicators. Deadlines are red with an alarm icon under 24 hours and amber with a clock under 72 hours; screen readers hear _Urgent:_ / _Soon:_ first (`deadlineUrgency`, `DeadlineChip`), so the band is never shown by colour alone. New `ui/` primitives: `LinkButton` (a link styled as a button: Export CSV, Pipeline _Export .ics_), `IconButton` (icon-only, label required, 32 or 40px) and `link` / `link-danger` Button variants with an `inline` size for banner and card links (closed-tenders banner, Today's _Open Portals_ / _Open Firm Vault_, _Manage keywords_, Gap analysis). Rows fully visible at 1536x864 Default went from 8 to 9.
+  - Command palette (`CommandPalette.tsx`): **Ctrl+K** / **Cmd+K** on any screen opens a modal combobox with a grouped listbox (`role="group"` per heading, `aria-activedescendant` for the active option, a polite result count). It lists _Go to_ sections, _Scan now_ / _Deep scan_, theme and display-size commands, and matching tenders from `GET /api/tenders?search=` (debounced 200ms, at least two characters, first 8 results, stale requests aborted); choosing a tender opens it in the Inbox or Pipeline like a notification does. It is not opened over another dialog, and it is listed in the Inbox shortcuts dialog. `useEscape` and `useModalFocusTrap` are now exported from `ui/` for custom modals.
+  - Accessibility: a **Skip to main content** link (first Tab stop) and a `<main id="main-content">` landmark around every screen (the Settings/Sources wrapper is no longer a second `main`); the Inbox list is a `<ul>` of `<li>` rows with `aria-current` on the open one and an _Unread:_ prefix for screen readers instead of an `aria-label` on a dot; icon-only buttons have 32px targets (dialog/slide-over close, search clear, credential reveal, Firm Vault row actions) or an invisible 32px hit area where the icon must stay small (`HIT_AREA_32_CLASS`: network recheck, banner dismiss, token chips, toast dismiss); `Popover` now hands its trigger `aria-expanded`/`aria-controls`/`aria-haspopup` and returns focus on Escape, and `Flyout` no longer points `aria-controls` at an unmounted panel. axe-core (`@axe-core/playwright`, new dev dependency; `npm run test:a11y`) scans Today, Inbox, Pipeline, Portals and Settings in light and dark against WCAG 2.2 A/AA tags: it first found sidebar group headings at 3.8:1 contrast, a muted network detail line, and two label-in-name mismatches (portal filter and _Export .ics_); all are fixed and the scan now reports no violations of any impact.
+  - Smoothness (render-count tests in `tests/ui/render-counts.test.tsx`, before → after): `TenderRow` and the Pipeline cards are memoised with one stable handler each, so selecting an Inbox row re-renders 2 rows instead of all of them (150 → 2 in a 150-row list). The Inbox's 30-second clock (`useBoundaryClock` with `deadlineBoundaryCrossed`) only moves when a deadline, a 48-hour window or a 90-day cut-off is actually crossed, so a quiet tick no longer re-filters, re-sorts and re-renders the list (150 → 0 rows per tick); `DeadlineChip` updates itself when its own label changes (next whole hour under 48 hours, next whole day above). The Pipeline no longer re-renders the board every minute (40 → 0 cards per tick); only each card's time-used bar and the Gantt Today line tick. Inbox lists over 200 tenders render only the rows near the visible area (`TenderList.tsx`, about 18 rows plus spacers instead of 500 in a 500-row list) with `aria-setsize`/`aria-posinset`, and j/k to a row that is not rendered scrolls to it. Bursts of `documents_updated` server events refresh at most once per 1.5 s window (`utils/coalesce.ts`: 10 events → 2 refreshes instead of 10). The 1-second countdown was already isolated in `LiveCountdown`.
 - **UI/UX Phase 3 — Screens (December 2, 2026, branch `ui/phase-3-screens`)**:
   - New `Lost` status (submitted, not awarded), separate from `Passed` (chose not to bid). Win rate is now `Won / (Won + Lost)` and shows a dash until a bid is decided; before, Passed tenders were counted as losses. The board's fourth column is **Outcome** (Won and Lost); **Lost** is a stage button with a confirmation dialog (`LostConfirmModal`). `pipeline_status` has no SQL `CHECK` constraint, so no migration was needed and no existing row changed. Lost is treated like Won everywhere else: excluded from closing-soon KPIs and digests, kept by retention (never slimmed or purged), included in Pipeline CSV and `.ics` exports.
-  - Pipeline drag and drop (native HTML5): drop a card on another column, on Won or Lost inside Outcome, or on **Passed and archived**. Each card also has a **Move to…** menu (`MenuButton`) and Alt+Left/Right moves a focused card one stage. Every move shows a toast with **Undo** (toasts gained an optional `action`); Lost and Pass confirm first, and Pass keeps its 2-minute restore banner. Column headers show counts and empty columns read *Drop a tender here*.
+  - Pipeline drag and drop (native HTML5): drop a card on another column, on Won or Lost inside Outcome, or on **Passed and archived**. Each card also has a **Move to…** menu (`MenuButton`) and Alt+Left/Right moves a focused card one stage. Every move shows a toast with **Undo** (toasts gained an optional `action`); Lost and Pass confirm first, and Pass keeps its 2-minute restore banner. Column headers show counts and empty columns read _Drop a tender here_.
   - Gantt: 5 / 8 / 12-week range switcher (`localStorage` `tt_gantt_weeks`), a 15rem label column that scales with Display size, and an inline calendar control per open row to set or change the expected result date (replaces the "Result date not set" text).
-  - Portals page: search (name, category, address), **All / Needs attention / Working** tabs with counts, grouping by category, and plain-language problem text from `utils/portalErrors.ts` (for example `NETWORK_UNREACHABLE` → *Couldn't reach the website*, `PARSE_EMPTY` → *The page loaded but no tenders were found*) with the raw code and message in a tooltip. The duplicate "N of M sources checked successfully" line is gone; the summary keeps "N of M portals are working" and the last success age.
+  - Portals page: search (name, category, address), **All / Needs attention / Working** tabs with counts, grouping by category, and plain-language problem text from `utils/portalErrors.ts` (for example `NETWORK_UNREACHABLE` → _Couldn't reach the website_, `PARSE_EMPTY` → _The page loaded but no tenders were found_) with the raw code and message in a tooltip. The duplicate "N of M sources checked successfully" line is gone; the summary keeps "N of M portals are working" and the last success age.
   - Keywords page: each list shows its first 12 words with **Show all (N)**, a search box matches domain names and words (matching words are outlined), and the edit dialog uses token inputs (`TokenInput.tsx`) for both lists instead of textareas: Enter or comma adds, pasting a comma or line separated list adds each word, × or Backspace removes. Saved data is unchanged: the same trimmed `string[]` in the same order, with a word still being typed included on Save.
   - Firm Vault: a guided empty state ("Start by adding your company" with three steps explaining how the Vault feeds Gap analysis and Proposal Studio); the company, document-upload and card forms moved into dialogs opened from each section header; documents and cards are tidy lists with empty hints, and dated cards show an expiry chip (Expired / Expires in N days / Valid until). No API changes.
   - Settings & Data: one tablist that is a row of tabs below 1280px and a left sub-nav at `xl`, with five sections (Appearance, AI & Quotas, Alerts & Export, Storage & Logs, Danger zone). Arrow keys, Home and End move between sections. The AI and Alerts panels report unsaved changes (`onDirtyChange`), shown as a dot in the nav and a line above the section; instant-save sections say so. The Danger zone (Clear Inbox, Erase all data) moved out of Storage & Logs into its own last section (`DangerZonePanel.tsx`). Tabpanel ids (`settings-panel-*`) and tab names used by tests are kept.
@@ -256,7 +272,7 @@
 - **Workstream G — Governance, Test Coverage & System Synchronization (November 22, 2026)**:
   - Completed the final 19-portal synchronization audit across CLI scripts (`scripts/probe-portals.ts`, `scripts/seed-sample.ts`) and operational documentation (`docs/04-api-reference.md` Two-Phase Scan Execution note and 19-portal status payload, `docs/08-testing-and-coverage.md`, `docs/12-decisions-and-changelog.md`, `docs/14-active-backlog.md`), backed by hermetic offline contract and deduplication suites (`tests/scraper/kp-api.test.ts`, `tests/scraper/ajk-ppra.test.ts`, `tests/scraper/portal-contracts.test.ts`, `tests/unit/deduplicator.test.ts`) and full `npm run verify` gate.
 - **Workstream F — Domain Track Organization Watchlist (November 22, 2026)**:
-  - Configured `track-priority-orgs` (*"Priority Education & Skills Organizations"*) in `./data/tender_tracker.db` targeting 21 priority education, PPP, and TVET authorities (`PEF`, `Punjab Education Foundation`, `PEIMA`, `Sindh Education Foundation`, `SEF`, `PSDF`, `NAVTTC`, `TEVTA`, `STEVTA`, `KPTEVTA`, `BTEVTA`, `KPITB`, `Elementary & Secondary Education`, `School Education Department`, `BEF`, `NCHD`, `FDE`, `MOFEPT`, `Ignite`, `PSEB`, `HEC`) with strict supply/purchase/civil/solar/gas/uniforms/vehicles/catering exclusions, backfilled its 384-D `all-MiniLM-L6-v2` embedding (`backfillModelEmbeddings`), re-scored live tenders (`44` $\rightarrow$ `46` `ready` Inbox opportunities, `0` demoted, `10` watchlist matches), and added unit coverage in `tests/unit/trackMatcher.test.ts`.
+  - Configured `track-priority-orgs` (_"Priority Education & Skills Organizations"_) in `./data/tender_tracker.db` targeting 21 priority education, PPP, and TVET authorities (`PEF`, `Punjab Education Foundation`, `PEIMA`, `Sindh Education Foundation`, `SEF`, `PSDF`, `NAVTTC`, `TEVTA`, `STEVTA`, `KPTEVTA`, `BTEVTA`, `KPITB`, `Elementary & Secondary Education`, `School Education Department`, `BEF`, `NCHD`, `FDE`, `MOFEPT`, `Ignite`, `PSEB`, `HEC`) with strict supply/purchase/civil/solar/gas/uniforms/vehicles/catering exclusions, backfilled its 384-D `all-MiniLM-L6-v2` embedding (`backfillModelEmbeddings`), re-scored live tenders (`44` $\rightarrow$ `46` `ready` Inbox opportunities, `0` demoted, `10` watchlist matches), and added unit coverage in `tests/unit/trackMatcher.test.ts`.
 - **Workstream E — Two-Phase Scan Execution & Anti-Duplication Protection (November 22, 2026)**:
   - Implemented **Two-Phase Scan Execution** in `src/server/scrapers/crawlerEngine.ts` (`STATUTORY_PORTAL_IDS`, `isStatutoryPortal`), completing all 7 Federal & Provincial statutory boards before running individual agency portals.
   - Extended `findDedupCandidates` (`src/server/db/repositories/tendersRepo.ts`), `findCanonicalMatch` (`src/server/services/deduplicator.ts`), and pre-hold deduplication (`src/server/scrapers/ingestPipeline.ts`) to match undated-vs-dated cross-portal pairs (`Dice >= 0.90` with `orgSim >= 0.50`, or `Dice >= 0.94` when `!titlesAreDistinguishable`) and merge agency listings onto existing `ready` or `awaiting_scope` statutory records under `secondary_sources`.
@@ -306,7 +322,7 @@
 - **Standalone Desktop Window & Windows System Tray (Option 2, November 19, 2026)**:
   - Added `public/manifest.webmanifest` (`display: "standalone"`) linked from `index.html` with light/dark `theme-color` metadata.
   - Added token-guarded `POST /api/system/shutdown` (`TENDER_SHUTDOWN_TOKEN` + `X-Shutdown-Token` validated via `crypto.timingSafeEqual`) in `src/server/routes/system.routes.ts` paired with re-entrant `handleExit` + `server.closeAllConnections()` in `server.ts` so the tray host can shut down SQLite WAL cleanly on Windows.
-  - Added `scripts/tray-app.ps1` and zero-flash `scripts/launch-desktop.vbs` running `dist-server/server.mjs --production` silently with a single-instance mutex, Edge-first / Chrome-second `--app` window (`data/app-profile`), tray menu controls (*Open*, *Quick/Deep Scan*, *Data Folder*, *Latest Log*, *Restart*, *Quit*), `SessionEnding` cleanup, and deduplicated `<=48h` closing notifications.
+  - Added `scripts/tray-app.ps1` and zero-flash `scripts/launch-desktop.vbs` running `dist-server/server.mjs --production` silently with a single-instance mutex, Edge-first / Chrome-second `--app` window (`data/app-profile`), tray menu controls (_Open_, _Quick/Deep Scan_, _Data Folder_, _Latest Log_, _Restart_, _Quit_), `SessionEnding` cleanup, and deduplicated `<=48h` closing notifications.
   - Wired `scripts/launch.cmd`, `start-tender-tracker.bat`, `scripts/create-desktop-shortcut.ps1`, `scripts/install-startup-task.ps1` (`--minimized` logon mode), `Launch Tender Tracker.lnk`, and `npm run desktop` (preserving `--console` terminal fallback).
 - **Federal PPRA (EPMS) Integration (`epms_ppra` replacing `epads`, `DB-1`)**:
   - Replaced Imperva/WAF-blocked `epads` (`epads.gov.pk`) with the open Federal PPRA EPMS board (`https://epms.ppra.gov.pk/public/tenders/active-tenders`), retiring `epads` to `deleted_portals` while preserving historical saved tenders.
@@ -326,6 +342,7 @@
   - Added optional `graceDays` override to `runRetentionCycle` (`src/server/services/retention.ts`) and ran a live DB cleanup + MiniLM backfill on `./data/tender_tracker.db` (`179/179` tenders indexed with `all-MiniLM-L6-v2`).
 
 ### Version 1.8.0 (November 13, 2026)
+
 - **Structured Go / No-Go Bid Brief (`BID-1`)**:
   - Added optional `BidBrief` JSON extraction (`bidSecurityAmount`, `tenderFee`, `requiredRegistrations`, `requiredExperience`, `deliverablesSummary`, `bidMethod`) in `ocrService.ts`, `documentExtractor.ts`, `documentApply.ts`, and `tenderAnalysis.ts`, persisted in `tenders.bid_brief` and rendered as a collapsible panel in `Detail.tsx`.
 - **Proactive 48h Closing Alerts & Daily Digest (`OPS-7`)**:
@@ -337,6 +354,7 @@
   - Removed the initial 5-page cap in `documentExtractor.ts` so full digital PDFs are read locally and tabular `<Date> by or before <Time>` deadlines are matched reliably (`DL-8`).
 
 ### Version 1.7.0 (November 12, 2026)
+
 - **100% Clean Audit Pass on North-Star Quality Register**:
   - All 60 active architectural and operational requirements verified and tested by name across 39 test suites (598 passing tests).
   - Unmet items: 0. Unproven live items: 0. Untested by name: 0.
@@ -355,6 +373,7 @@
   - Added `tests/unit/system-governance.test.ts` verifying server boundary, loopback binding, secret redaction, and WCAG AA contrast.
 
 ### Version 1.6.0 (November 11, 2026)
+
 - **Architectural Modularization & Decoupling (Architecture 9.7/10)**:
   - Decomposed monolithic `crawlerEngine.ts` (2,446 lines $\rightarrow$ 434 lines) into decoupled submodules (`htmlFetcher.ts`, `crawlerDeps.ts`, `portalParsers.ts`, `tenderAnalysis.ts`, `ingestPipeline.ts`).
   - Decomposed monolithic `InboxScreen.tsx` (1,967 lines $\rightarrow$ 764 lines) into modular components (`Detail.tsx`, `AddTenderModal.tsx`, `TenderRow.tsx`, `index.ts`).
@@ -363,6 +382,7 @@
   - Full quality gate passed: 0 TypeScript errors, 525/525 Vitest tests passing across 34 suites, clean Vite build.
 
 ### Version 1.5.0 (November 11, 2026)
+
 - **Deep Audit & Fundamental Ingest Logic Resolution**:
   - Resolved all 23 deep audit logic flaws (A1–A11, B1–B8, C1–C4) and all 7 fundamental issues (F1–F7) (archived in `docs/archive/`).
   - Implemented dedicated re-scan path preventing pipeline status and notes corruption.
@@ -377,6 +397,7 @@
   - Ran live database cleanup D1–D3 (D4 full-scan verification subsequently completed in `v1.7.0`) and expanded the test suite to **525 passing tests across 34 test files**.
 
 ### Version 1.4.0 (November 10–11, 2026)
+
 - **Ingestion Pipeline Upgrade (Phases 0–4) & Backlog Resolution (`docs/13`, `docs/14`)**:
   - Added local digital PDF (`pdfjs-dist@4.10.38`) and `.docx` (`mammoth@1.13.0`) text extraction (`documentExtractor.ts`), phrase-anchored submission deadline parsing, and canonical deadline resolution (`resolveCanonicalDeadline`).
   - Added durable document retry queue (`document_ingest_jobs`, `ingestJobsRepo.ts`, `ingestWorker.ts`), scan/daily Vision budgets (`ingestBudget.ts`), and `attachment_urls` persistence + startup backfill for existing tenders (`P1-1`).
@@ -386,6 +407,7 @@
   - Added **Document Ingest & Vision Budgets** UI in **Sources & Keywords > Data** (`P2-8`), moved all 24 remaining SQL statements into `src/server/db/repositories/` (`P2-9`), moved `/api/dossiers/:tenderId/:filename` into `system.routes.ts` (`P2-10`), relocated the workspace to `C:\Tender_Tracker` (`P3-6`), and expanded the test suite to **491 passing tests across 34 suites**.
 
 ### Version 1.3.0 (November 4, 2026)
+
 - **Self-Healing Scraper & 5-Step Autonomous URL Discovery**:
   - Implemented `healPortalConnection()`, `scoreCandidateTenderLinks()`, `compactHtmlForAiExtraction()`, and `fetchHtmlWithMetadata()` in `src/server/scrapers/crawlerEngine.ts`.
   - Added `extractTenderListFromHtmlWithAI()` and `discoverTenderLinkWithAI()` in `src/server/services/ocrService.ts`.
@@ -400,15 +422,18 @@
   - Updated all architectural and operational documentation (`docs/01` through `docs/12`) with complete inter-module communication diagrams.
 
 ### Version 1.2.0 (November 2–4, 2026)
+
 - **Clean Repository Hygiene & On-Demand Tender Refresh**:
   - Added real-time portal re-crawl and AI re-summarization via `POST /api/tenders/:id/refresh` (`f75aca0`).
   - Added in-app Gemini API key configuration, manual tender intake modal, and inline PDF/image previews (`7bc9d84`).
   - Added custom DOM extractors for NDMA, FDE, PSDF, and PSEB (`eb55963`).
 
 ### Version 1.1.0 (November 1, 2026)
+
 - **Test Expansion & Hardening**:
   - Expanded test coverage across UI, API, database, and scraper suites (`a683f66`).
 
 ### Version 1.0.0 (October 31 – November 1, 2026)
+
 - **Rebranding & Redesign**:
   - Transitioned to **Tender Tracker** with modern three-screen architecture (Inbox, Pipeline, Sources & Keywords) and SQLite WAL persistence.

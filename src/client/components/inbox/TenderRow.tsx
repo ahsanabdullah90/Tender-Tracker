@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { Paperclip, TriangleAlert, Bookmark, Sparkles } from 'lucide-react';
 import { Tender, DocumentQueueStatus } from '../../../shared/types';
 import { Chip, DeadlineChip, DocStatusChip, ScoreMeter } from '../../ui';
@@ -9,7 +10,8 @@ interface TenderRowProps {
   docQueue?: DocumentQueueStatus;
   selected: boolean;
   unread: boolean;
-  onSelect: () => void;
+  /** Called with the row's tender id, so one stable handler can serve every row. */
+  onSelect: (id: string) => void;
 }
 
 /*
@@ -18,8 +20,11 @@ interface TenderRowProps {
   portal and domain tracks (truncated), status chips, the match-score meter, the
   estimated value and the document / amendment / bookmark indicators. Compact also
   tightens the padding and drops the estimated value.
+
+  Memoised: a row re-renders only when its own props change, so selecting another row or a
+  list-level state change does not repaint the whole list.
 */
-export function TenderRow({ tender, docQueue, selected, unread, onSelect }: TenderRowProps) {
+export const TenderRow = memo(function TenderRow({ tender, docQueue, selected, unread, onSelect }: TenderRowProps) {
   const tracks = asList<string>(tender.domain_tracks);
   const keywords = asList<string>(tender.matched_keywords);
   const files = asList<{ label?: string; localPath: string }>(tender.cached_dossiers);
@@ -29,7 +34,7 @@ export function TenderRow({ tender, docQueue, selected, unread, onSelect }: Tend
 
   return (
     <button
-      onClick={onSelect}
+      onClick={() => onSelect(tender.id)}
       data-tender-id={tender.id}
       aria-current={selected ? 'true' : undefined}
       className={`relative block w-full cursor-pointer border-b border-line px-4 py-2.5 text-left transition-colors compact:px-3 compact:py-1.5 ${
@@ -95,4 +100,4 @@ export function TenderRow({ tender, docQueue, selected, unread, onSelect }: Tend
       </div>
     </button>
   );
-}
+});

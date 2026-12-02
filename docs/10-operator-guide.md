@@ -9,11 +9,12 @@ This guide outlines the day-to-day routine for managing and tracking tenders usi
 ### 1. Starting the Application
 
 On Windows 11:
+
 - **Standalone Desktop App & System Tray (Recommended):** Double-click **`Launch Tender Tracker.lnk`**, your Desktop shortcut (create or refresh via `npm run shortcut`), **`start-tender-tracker.bat`**, or run **`npm run desktop`**.
   - Builds missing bundles if needed, starts the production server silently in the background (zero console window), and opens Tender Tracker in a dedicated frameless window (**Microsoft Edge first**, **Google Chrome fallback**) using an isolated `data/app-profile` directory.
   - Closing the app window leaves background scans and document ingestion running in the **Windows System Tray** icon:
     - **Double-click tray icon:** Re-open / focus the standalone Tender Tracker window.
-    - **Right-click menu:** *Open Tender Tracker*, *Open in Default Browser*, *Run Quick Scan*, *Run Deep Scan*, *Recheck Network*, live status & network health summary, *Open Data Folder*, *Open Latest Log*, *Restart Server*, and *Quit Tender Tracker* (triggers token-guarded graceful shutdown with SQLite WAL flush).
+    - **Right-click menu:** _Open Tender Tracker_, _Open in Default Browser_, _Run Quick Scan_, _Run Deep Scan_, _Recheck Network_, live status & network health summary, _Open Data Folder_, _Open Latest Log_, _Restart Server_, and _Quit Tender Tracker_ (triggers token-guarded graceful shutdown with SQLite WAL flush).
     - **Desktop alerts:** Shows deduplicated Windows balloon notifications when tenders are closing within `<=48h`, have unacknowledged corrigenda, or when scans are paused/held due to offline or slow connectivity.
 - **Foreground Console Fallback:** Run `start-tender-tracker.bat --console`, `scripts/launch.cmd --console`, or `npm start` to run the production server in a visible terminal window.
 - **Optional Logon Auto-Start:** Run `scripts/install-startup-task.ps1` to launch quietly in the system tray (`--minimized`) at Windows logon without opening a window.
@@ -26,6 +27,7 @@ On Windows 11:
 ### 2. Configuring Google AI Studio (Gemini)
 
 To enable automatic First-Look summaries, image/PDF OCR notice extraction, and Self-Healing AI DOM extraction:
+
 1. Navigate to **Settings & data > AI & quotas** in the left sidebar.
 2. Under **Vision OCR Engine (Google AI Studio / Gemini)**:
    - Paste your Gemini API key.
@@ -38,6 +40,7 @@ To enable automatic First-Look summaries, image/PDF OCR notice extraction, and S
 ### 3. Monitoring Morning Alerts & KPIs
 
 When you open Tender Tracker for the first time it starts on **Today** (first item in the sidebar). Afterwards it reopens the screen you last used; click **Today** at any time for the morning overview:
+
 - **Key figures**: Total monitored, Closing in 72 hours, In pipeline, Amendments to review and Portals online (click it to open **Portals**). These cards are shown only on Today, not on the Inbox or Pipeline.
 - **Closing in the next 7 days**: open tenders (Inbox and pipeline stages before submission), soonest first. Click one to open it in the Inbox or Pipeline.
 - **New matches (last 24 hours)**: Inbox tenders first seen in the last day.
@@ -46,6 +49,7 @@ When you open Tender Tracker for the first time it starts on **Today** (first it
 - **Firm Vault certificates**: statutory certificates expired or expiring within 30 days, with **Open Firm Vault →**.
 
 Each card says plainly when there is nothing to do. The alerts below also appear on every screen:
+
 1. **Human Verification (HITL) Banner**:
    This is the only banner that stays at the top of the window, because a portal that needs verification (e.g., Cloudflare challenge or session expiration) stops scanning until you act:
    - Click **"Launch browser for …"**.
@@ -74,7 +78,8 @@ Each card says plainly when there is nothing to do. The alerts below also appear
 ### 4. Reviewing the Inbox & Provenance Badges
 
 The **Inbox** holds newly discovered opportunities that matched your domain keywords:
-- **Reading a row**: the title comes first, with the time left on the right (**red** with an alarm icon when it closes within 24 hours, **amber** with a clock within 3 days). The second line shows the organisation, portal and domain tracks, then any status chips, the match score as a short bar with its percentage, and icons for documents, amendments and bookmarks. A dot before the title marks a tender you have not opened yet.
+
+- **Reading a row**: the title comes first, with the time left on the right (**red** with an alarm icon when it closes within 24 hours, **amber** with a clock within 3 days). The second line shows the organisation, portal and domain tracks, then any status chips, the match score as a short bar with its percentage, and icons for documents, amendments and bookmarks. A dot before the title marks a tender you have not opened yet. The time left updates by itself; very long lists (over 200 tenders) draw only the rows near where you are scrolled, so they stay quick, and j/k still moves through every tender.
 - **Deadline Provenance Badges**: Below the closing date, a badge shows where the deadline came from (`Verified from corrigendum`, `Verified from tender document`, `Portal listing date`, `No deadline · Portal HTML only`, or `Fetching documents in the background…`).
 - **Operator Review Banner (`Review: ...`)**: Tenders flagged because a corrigendum or re-scan moved the deadline earlier, cancelled the notice, or suggested an uncertain past deadline appear at the top of the list with a red **Review** chip:
   - Click **Confirm** to clear the review flag and keep the tender.
@@ -96,7 +101,7 @@ The **Inbox** holds newly discovered opportunities that matched your domain keyw
 - **Large screens**: At 1920px wide and above the Inbox uses three columns: the tender list (420–640px), the tender detail (up to 900px for comfortable reading), and a right column with **Documents** and **Notes**. Below 1920px the list and detail sit side by side as before. Pipeline columns stop growing at about 420px, and Portals, Keywords, Firm Vault and Settings pages widen at 1920px and above.
 - **Keyboard shortcuts**: Press **?** or click the **?** button next to **Add tender** to see them: **J/K** or arrows to move, **T** track, **P** pass, **B** bookmark, **O** open on portal, **/** search. Portal health ("N of M sources checked") is on **Today** and **Portals**, not in the Inbox title.
 - **Command palette (Ctrl+K)**: On any screen press **Ctrl+K** (**Cmd+K** on a Mac) to open a search box of commands: go to a section, **Scan now** or **Deep scan**, switch the theme or display size, or type at least two letters of a tender title or reference to find and open it. Use the arrow keys and **Enter**, or click; **Esc** or **Ctrl+K** again closes it.
-- **Keyboard and screen readers**: the first **Tab** on any page shows **Skip to main content**, which jumps past the sidebar. Screen readers hear the Inbox as a list of tenders, with *Unread* before tenders you have not opened and the open tender marked as current.
+- **Keyboard and screen readers**: the first **Tab** on any page shows **Skip to main content**, which jumps past the sidebar. Screen readers hear the Inbox as a list of tenders, with _Unread_ before tenders you have not opened and the open tender marked as current.
 - **Go / No-Go Bid Brief**: Open the collapsible **Bid Brief** card inside the tender detail panel to inspect bid security, tender fee, required registrations/experience, bid method, and deliverables extracted from EPMS detail pages or tender PDFs (`BID-1`).
 - **Track this bid**: Moves the tender out of the Inbox and into your active **Pipeline** under `Under Review`.
 - **Pass**: Archives the notice if it is not commercially viable (with an instant **Undo** toast).
@@ -110,6 +115,7 @@ The **Inbox** holds newly discovered opportunities that matched your domain keyw
 ### 5. Adding Manual Tenders & Uploading Documents
 
 For newspaper clippings, direct WhatsApp leads, or PDF tenders from external sources:
+
 1. In the Inbox, click **"Add Tender"**.
 2. **Auto-Fill from File / Clipping**:
    - Click **"Choose clipping / PDF notice to auto-fill"** and select a JPEG, PNG, or PDF.
@@ -122,8 +128,9 @@ For newspaper clippings, direct WhatsApp leads, or PDF tenders from external sou
 ### 6. Working the Pipeline (Board & Gantt)
 
 Switch to the **Pipeline** tab to manage active pursuits:
+
 - **Kanban Board**: Drag or click tenders to advance through the stages:
-  `Under Review` $\rightarrow$ `Preparing Bid` $\rightarrow$ `Submitted` $\rightarrow$ `Won` or `Lost`. Won and Lost bids share the **Outcome** column. **Moving cards:** drag a card to another column (drop on *Won* or *Lost* inside Outcome, or on **Passed and archived** to pass), use the arrow menu (**Move to…**) on each card, or focus a card and press **Alt+Right** / **Alt+Left** to move it one stage. Every move shows a notification with **Undo**; Lost and Pass ask you to confirm first. Empty columns read *Drop a tender here*. Choose **Lost** when you submitted a bid that went to someone else (you are asked to confirm); choose **Pass** only for tenders you decided not to bid on. **Win Rate** is won bids divided by won plus lost bids, and shows a dash until a result is recorded.
+  `Under Review` $\rightarrow$ `Preparing Bid` $\rightarrow$ `Submitted` $\rightarrow$ `Won` or `Lost`. Won and Lost bids share the **Outcome** column. **Moving cards:** drag a card to another column (drop on _Won_ or _Lost_ inside Outcome, or on **Passed and archived** to pass), use the arrow menu (**Move to…**) on each card, or focus a card and press **Alt+Right** / **Alt+Left** to move it one stage. Every move shows a notification with **Undo**; Lost and Pass ask you to confirm first. Empty columns read _Drop a tender here_. Choose **Lost** when you submitted a bid that went to someone else (you are asked to confirm); choose **Pass** only for tenders you decided not to bid on. **Win Rate** is won bids divided by won plus lost bids, and shows a dash until a result is recorded.
 - **Deadline Progress Bars**: Visual indicator of time remaining before the bid closing deadline. Turns into a red danger bar within 24 hours of closing.
 - **Gantt View**: Switch between **Board** and **Gantt** tabs to view submission deadlines (diamonds) and expected award result milestones (bars) over a 5-, 8- or 12-week timeline (choose **5w / 8w / 12w** in the header). Click the calendar icon at the end of a row to set the expected result date without opening the tender.
 - **Tender Slide-over**: Click any card to open the detail panel:
@@ -135,15 +142,16 @@ Switch to the **Pipeline** tab to manage active pursuits:
 
 ### 7. Managing Firm Vault, Portals, Keywords & Settings
 
-Use the grouped left sidebar (**Pursuit**: *Today*, *Inbox*, *Pipeline*, *Firm Vault*; **Watchdog**: *Portals*, *Keywords*; **System**: *Settings & data*):
+Use the grouped left sidebar (**Pursuit**: _Today_, _Inbox_, _Pipeline_, _Firm Vault_; **Watchdog**: _Portals_, _Keywords_; **System**: _Settings & data_):
+
 1. **Firm Vault**:
-   - Register your operating company and JV partners (including NTN, SECP, PEC/PSEB registrations, logos, and letterheads), batch-upload past proposals/CVs/work orders/certificates for RAG indexing, click **Extract Cards** to generate typed unverified Knowledge Cards, verify cards to activate them for Gap Analysis, and use **Promote to Vault** on `Submitted` / `Won` bids in Proposal Studio to capture winning methodologies cleanly. Maintaining valid expiry dates surfaces 30-day warnings directly on the **Firm Vault** sidebar item. With no company yet, the Vault shows three steps (add your company, upload documents, verify facts) and an **Add company** button. Adding or editing a company, uploading documents and adding a card each open a dialog. Each card shows an expiry chip: *Expired …* (red), *Expires in N days* (amber, 30 days or less) or *Valid until …*.
+   - Register your operating company and JV partners (including NTN, SECP, PEC/PSEB registrations, logos, and letterheads), batch-upload past proposals/CVs/work orders/certificates for RAG indexing, click **Extract Cards** to generate typed unverified Knowledge Cards, verify cards to activate them for Gap Analysis, and use **Promote to Vault** on `Submitted` / `Won` bids in Proposal Studio to capture winning methodologies cleanly. Maintaining valid expiry dates surfaces 30-day warnings directly on the **Firm Vault** sidebar item. With no company yet, the Vault shows three steps (add your company, upload documents, verify facts) and an **Add company** button. Adding or editing a company, uploading documents and adding a card each open a dialog. Each card shows an expiry chip: _Expired …_ (red), _Expires in N days_ (amber, 30 days or less) or _Valid until …_.
 2. **Keywords**:
    - Add new domain tracks or customize positive and negative match terms (or jump directly from the Inbox **Sort:** popover via **Manage keywords →**). Each domain shows its first 12 words; **Show all (N)** expands the rest. The search box finds domains by name or by any word. In the edit dialog, type a word and press **Enter** or a comma to add it, paste a comma-separated list to add many at once, and use **×** (or Backspace in an empty box) to remove one.
-   - Example: Add `inverter` or `photovoltaic` to *Solar & Clean Energy*; add `cleaning` or `janitorial` to the Ignore list.
+   - Example: Add `inverter` or `photovoltaic` to _Solar & Clean Energy_; add `cleaning` or `janitorial` to the Ignore list.
    - **Organization Watchlist (`track-priority-orgs`)**: Tracks priority education, PPP, and TVET bodies (such as `PEF`, `PEIMA`, `SEF`, `PSDF`, `NAVTTC`, `TEVTA`s, `KPITB`, `BEF`, `NCHD`, `FDE`, `MOFEPT`, `Ignite`, `PSEB`, `HEC`) across all statutory portals while pairing strict negative exclusions for supply, civil works, solar, gas, uniforms, vehicles, and catering.
 3. **Portals**:
-   - Check the operational health, clickable website URL, and last scan yields of all active portals (any offline or HITL-blocked portals surface a warning badge directly on **Portals** in the sidebar). Portals are grouped by category; use the **All / Needs attention / Working** tabs (each with a count) and the search box (name, category or web address) to narrow the list. Problems are explained in plain words, for example *Couldn't reach the website* or *The page loaded but no tenders were found*; hover the line to see the technical code and message.
+   - Check the operational health, clickable website URL, and last scan yields of all active portals (any offline or HITL-blocked portals surface a warning badge directly on **Portals** in the sidebar). Portals are grouped by category; use the **All / Needs attention / Working** tabs (each with a count) and the search box (name, category or web address) to narrow the list. Problems are explained in plain words, for example _Couldn't reach the website_ or _The page loaded but no tenders were found_; hover the line to see the technical code and message.
    - **Self-Healing Recovery**: If a portal moves its tenders sub-page or changes its HTML layout, the scraper automatically runs the 5-step discovery process during the scan and updates the portal URL.
    - **Explicit Diagnostics**: If a portal cannot be reached even after self-healing, the exact failure reason (`Reason: <error>`) is displayed in red below its URL.
    - **Streamlined Adding & Editing**: Click **"Add portal"** or **"Edit"** on any portal to configure its **Portal name** and **Website address** (bare domains such as `irrigation.punjab.gov.pk/tenders` automatically normalize to `https://`, and validation errors are shown inline without closing the dialog). Built-in canonical portals include **"Reset to default URL"**, and renaming a portal immediately updates its display label across Inbox filter pills and tender cards.
@@ -156,14 +164,13 @@ Use the grouped left sidebar (**Pursuit**: *Today*, *Inbox*, *Pipeline*, *Firm V
    - **Storage & logs**: Create database backups (`data/backups/`), inspect failed document downloads (`Failed document downloads`) with one-click **Retry** / **Dismiss**, inspect/download the last 3 session logs, delete cached documents for passed tenders, run disk-to-DB file reconciliation (`Reconcile files on disk`), and configure automated background retention cleanup.
    - **Danger zone** (last, set apart): **Clear Inbox** (removes unbookmarked `New Opportunity` and `Passed` tenders while preserving active pipeline bids and starred bookmarks) and **Erase all data** (type `CLEAR` to confirm).
 
-
 ---
 
 ### 8. Interface Feedback & Display
 
-- **Notifications (toasts)**: Results of background actions appear as small notifications in the bottom-right corner. Successes (e.g. *Domain added*) close after about 5 seconds; failures (e.g. *Couldn't update the bookmark*, *Couldn't start the scan*, *Couldn't refresh data*) stay for about 8 seconds and are read out immediately by screen readers. Hover or focus a notification to keep it open, or close it with its **×** button. Repeated failures of the same kind (for example while the server is unreachable) update a single notification instead of stacking.
+- **Notifications (toasts)**: Results of background actions appear as small notifications in the bottom-right corner. Successes (e.g. _Domain added_) close after about 5 seconds; failures (e.g. _Couldn't update the bookmark_, _Couldn't start the scan_, _Couldn't refresh data_) stay for about 8 seconds and are read out immediately by screen readers. Hover or focus a notification to keep it open, or close it with its **×** button. Repeated failures of the same kind (for example while the server is unreachable) update a single notification instead of stacking.
 - **Dialog errors stay in the dialog**: If saving or deleting a domain on the **Keywords** page fails, the dialog stays open and shows the reason inline so nothing you typed is lost.
-- **Loading and error states**: While the Inbox or Pipeline loads for the first time you see grey placeholder rows instead of the "Your Inbox is clear" message. If that first load fails, the screen says so (*Couldn't load your Inbox* / *Couldn't load your Pipeline*) with the reason and a **Retry** button. "Your Inbox is clear" only appears after a successful load that really returned nothing. Later automatic refreshes (after scans or document downloads) keep the current list on screen and report any failure as a notification.
-- **Bulk actions ask first**: **Delete now** (on the "closed tender(s) hidden" bar) and **Archive expired (N)** (Inbox toolbar) open a confirmation showing how many tenders are affected and what happens. Delete permanently removes the hidden closed tenders and their saved documents and cannot be undone; Archive moves expired tenders to **Passed** (reopen them from Pipeline → *Passed and archived*). Afterwards a notification summarises the result, including how many failed if some could not be changed.
+- **Loading and error states**: While the Inbox or Pipeline loads for the first time you see grey placeholder rows instead of the "Your Inbox is clear" message. If that first load fails, the screen says so (_Couldn't load your Inbox_ / _Couldn't load your Pipeline_) with the reason and a **Retry** button. "Your Inbox is clear" only appears after a successful load that really returned nothing. Later automatic refreshes (after scans or document downloads) keep the current list on screen and report any failure as a notification.
+- **Bulk actions ask first**: **Delete now** (on the "closed tender(s) hidden" bar) and **Archive expired (N)** (Inbox toolbar) open a confirmation showing how many tenders are affected and what happens. Delete permanently removes the hidden closed tenders and their saved documents and cannot be undone; Archive moves expired tenders to **Passed** (reopen them from Pipeline → _Passed and archived_). Afterwards a notification summarises the result, including how many failed if some could not be changed.
 - **Display size**: **Settings & data → Appearance → Display size** offers **Compact** (13px body text, more rows on screen), **Default** (14px, the standard look) and **Large** (16px, easier to read). All text, spacing and controls scale together; the smallest labels never go below 11px. The choice is saved in this browser and applied as soon as the app opens. Compact also tightens Inbox rows: one-line titles, less padding and no estimated value in the list (it stays in the detail). In every size an Inbox row is the title (up to two lines in Default and Large) and one line with the deadline, match score, organisation, portal and domains.
 - **Fit-to-window Inbox**: On wide screens (1024px and up) the Inbox fills the window exactly: the alerts and toolbars take their natural height and the tender list and detail panes use all the remaining space, each with its own scrollbar. The window itself no longer scrolls, so the verification banner can never push the panes off the bottom. If the window is very short the panes keep a minimum height and the page area scrolls instead. Settings, Portals, Keywords, Firm Vault and the Pipeline scroll normally.
