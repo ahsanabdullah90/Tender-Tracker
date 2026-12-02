@@ -1,0 +1,55 @@
+import { Tender, OpportunityStatus } from '../../../shared/types';
+
+/** Pipeline stages, board columns, win rate and status-move rules shared by the board and Gantt views. */
+
+export const STAGES: { status: OpportunityStatus; label: string; bar: string }[] = [
+  { status: 'Under Review', label: 'Reviewing', bar: 'bg-ink-muted' },
+  { status: 'Preparing Bid', label: 'Preparing bid', bar: 'bg-accent' },
+  { status: 'Submitted', label: 'Submitted', bar: 'bg-warn' },
+  { status: 'Won', label: 'Won', bar: 'bg-ok' },
+  { status: 'Lost', label: 'Lost', bar: 'bg-danger' }
+];
+
+/** Board columns. Won and Lost share one Outcome column so the board stays four columns wide. */
+export const BOARD_COLUMNS: { id: string; label: string; statuses: OpportunityStatus[]; bar: string }[] = [
+  { id: 'Under Review', label: 'Reviewing', statuses: ['Under Review'], bar: 'bg-ink-muted' },
+  { id: 'Preparing Bid', label: 'Preparing bid', statuses: ['Preparing Bid'], bar: 'bg-accent' },
+  { id: 'Submitted', label: 'Submitted', statuses: ['Submitted'], bar: 'bg-warn' },
+  { id: 'Outcome', label: 'Outcome', statuses: ['Won', 'Lost'], bar: 'bg-ok' }
+];
+
+export const DAY = 86_400_000;
+export const stageOf = (s: OpportunityStatus) => STAGES.find(x => x.status === s);
+export const isOutcome = (s: OpportunityStatus) => s === 'Won' || s === 'Lost';
+
+/** Won / (Won + Lost) as a whole percentage, or null when no bid has been decided yet. */
+export function winRate(tenders: Pick<Tender, 'pipeline_status'>[]) {
+  const won = tenders.filter(t => t.pipeline_status === 'Won').length;
+  const lost = tenders.filter(t => t.pipeline_status === 'Lost').length;
+  const decided = won + lost;
+  return { won, lost, percent: decided > 0 ? Math.round((won / decided) * 100) : null };
+}
+
+/** Time between publish (or first seen) and closing, as a share already used. */
+export function elapsedShare(t: Tender) {
+  if (!t.closing_date) return null;
+  const end = new Date(t.closing_date).getTime();
+  const start = new Date(t.publish_date || t.created_at).getTime();
+  if (Number.isNaN(end) || Number.isNaN(start) || end <= start) return null;
+  return Math.min(1, Math.max(0, (Date.now() - start) / (end - start)));
+}
+
+/** Forward order for Alt+Arrow moves on a card. Lost sits after Submitted, like Won. */
+export const KEY_ORDER: OpportunityStatus[] = ['Under Review', 'Preparing Bid', 'Submitted', 'Won'];
+
+export function adjacentStatus(current: OpportunityStatus, dir: 1 | -1): OpportunityStatus | null {
+  const from = current === 'Lost' ? KEY_ORDER.indexOf('Won') : KEY_ORDER.indexOf(current);
+  if (from < 0) return null;
+  return KEY_ORDER[from + dir] ?? null;
+}
+
+/** Choices in a card's "Move to…" menu, in board order, ending with Pass. */
+export const MOVE_TARGETS: { status: OpportunityStatus; label: string }[] = [
+  ...STAGES.map(s => ({ status: s.status, label: s.label })),
+  { status: 'Passed', label: 'Pass (not bidding)' }
+];
