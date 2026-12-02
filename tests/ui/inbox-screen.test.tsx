@@ -191,7 +191,7 @@ describe('InboxScreen component', () => {
     expect(screen.getByText('Your Inbox is clear')).toBeInTheDocument();
   });
 
-  it('interacts with Filters popover, switches domain, toggles flags, and changes sorting', async () => {
+  it('uses the filter bar: switches domain, toggles flags, and changes sorting', async () => {
     const user = userEvent.setup();
     const handleSelectTrack = vi.fn();
     const handleToggleBookmarked = vi.fn();
@@ -217,26 +217,23 @@ describe('InboxScreen component', () => {
       />
     );
 
-    // Open Filters popover
-    const filterBtn = screen.getByRole('button', { name: /Filters/ });
-    await user.click(filterBtn);
-
-    // Select a domain
-    const domainSelect = screen.getByLabelText(/Domain/i);
+    // Select a domain from the one Domain dropdown in the filter bar
+    const domainSelect = screen.getByRole('combobox', { name: 'Domain' });
     await user.selectOptions(domainSelect, 'Solar & Clean Energy');
     expect(handleSelectTrack).toHaveBeenCalledWith('Solar & Clean Energy');
 
-    // Toggle bookmarked checkbox
-    const bookmarkCheck = screen.getByRole('checkbox', { name: /Bookmarked only/i });
-    await user.click(bookmarkCheck);
+    // Toggle buttons replace the old checkboxes
+    const bookmarkToggle = screen.getByRole('button', { name: 'Bookmarked' });
+    expect(bookmarkToggle).toHaveAttribute('aria-pressed', 'false');
+    await user.click(bookmarkToggle);
     expect(handleToggleBookmarked).toHaveBeenCalledTimes(1);
 
-    // Toggle amended checkbox
-    const amendedCheck = screen.getByRole('checkbox', { name: /Amended only/i });
-    await user.click(amendedCheck);
+    await user.click(screen.getByRole('button', { name: 'Amended' }));
     expect(handleToggleCorrigendum).toHaveBeenCalledTimes(1);
 
-    // Change sort
+    // Sort lives in the "Sort:" popover; no domain select is duplicated there
+    await user.click(screen.getByRole('button', { name: /^Sort: / }));
+    expect(screen.getAllByRole('combobox', { name: 'Domain' })).toHaveLength(1);
     const sortSelect = screen.getByLabelText(/Sort by/i);
     await user.selectOptions(sortSelect, 'score');
     await user.selectOptions(sortSelect, 'newest');
@@ -504,9 +501,8 @@ describe('InboxScreen component', () => {
       />
     );
 
-    // Open Filters and switch sort to urgency
-    const filtersBtn = screen.getByRole('button', { name: /Filters/i });
-    await user.click(filtersBtn);
+    // Open the Sort popover and switch sort to urgency
+    await user.click(screen.getByRole('button', { name: /^Sort: / }));
     const sortSelect = screen.getByRole('combobox', { name: 'Sort by' });
     await user.selectOptions(sortSelect, 'urgency');
 
@@ -751,7 +747,7 @@ describe('InboxScreen component', () => {
     expect(handleStatusChange).toHaveBeenCalledWith('tender-1', 'New Opportunity');
   });
 
-  it('renders Domain pill bar, active filter chips, Export CSV, and Copy summary', async () => {
+  it('renders removable filter chips, Export CSV, and Copy summary', async () => {
     const user = userEvent.setup();
     const handleSelectTrack = vi.fn();
     const handleToggleBookmarked = vi.fn();
@@ -782,14 +778,14 @@ describe('InboxScreen component', () => {
       />
     );
 
-    // 1. Domain pill bar
-    const allDomainsBtn = screen.getByRole('button', { name: 'All domains' });
-    await user.click(allDomainsBtn);
+    // 1. Removable domain chip
+    await user.click(screen.getByRole('button', { name: 'Remove filter Domain: Solar & Clean Energy' }));
     expect(handleSelectTrack).toHaveBeenCalledWith('All');
 
-    // 2. Active filter chip
-    const bookmarkedChip = screen.getByRole('button', { name: /Bookmarked/i });
-    await user.click(bookmarkedChip);
+    // 2. Active Bookmarked toggle shows pressed and turns off on click
+    const bookmarkedToggle = screen.getByRole('button', { name: 'Bookmarked' });
+    expect(bookmarkedToggle).toHaveAttribute('aria-pressed', 'true');
+    await user.click(bookmarkedToggle);
     expect(handleToggleBookmarked).toHaveBeenCalled();
 
     // 3. Export CSV link

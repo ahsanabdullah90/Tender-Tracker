@@ -1,5 +1,5 @@
 import React, { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, Download, Inbox, Plus, RotateCw, Search, Trash2, TriangleAlert, X } from 'lucide-react';
+import { Archive, CircleHelp, Download, Inbox, Plus, RotateCw, Search, Trash2, TriangleAlert, X } from 'lucide-react';
 import {
   Tender,
   DomainTrack,
@@ -21,11 +21,11 @@ import {
   useToast,
   type LoadState
 } from '../ui';
-import { DeadlineRunway, PortalPills, PortalSummaryItem, Detail, TenderRow, AddTenderModal, useTick } from './inbox';
+import { DeadlineRunway, Detail, TenderRow, AddTenderModal, useTick } from './inbox';
 import { apiMutate } from '../utils/apiClient';
-import { formatRelativeAge } from '../utils/format';
 import {
   type InboxSortBy,
+  type PortalSummaryItem,
   buildInboxCsvExportUrl,
   buildPortalNameMap,
   closesWithin48h,
@@ -36,8 +36,8 @@ import {
   orderForTriage,
   sortInboxTenders
 } from './inbox/inboxFilters';
-import { InboxFiltersPopover } from './inbox/InboxFiltersPopover';
-import { TrackQuickFilters } from './inbox/TrackQuickFilters';
+import { InboxFilterBar } from './inbox/InboxFilterBar';
+import { ShortcutsDialog } from './inbox/ShortcutsDialog';
 import { UndoToast } from './inbox/UndoToast';
 
 export { Detail, getTenderDocProcessingState, deadlineProvenance, humanReviewReason, asList, useTick } from './inbox';
@@ -118,6 +118,7 @@ export function InboxScreen(props: InboxScreenProps) {
   const loadState: LoadState = props.loadState ?? 'loaded';
 
   const [sortBy, setSortBy] = useState<InboxSortBy>('urgency');
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(props.focusId ?? null);
   const [selectedPortalId, setSelectedPortalId] = useState<string>('All');
   const [selectedRunwayDate, setSelectedRunwayDate] = useState<string | null>(null);
@@ -391,6 +392,12 @@ export function InboxScreen(props: InboxScreenProps) {
         return;
       }
 
+      if (e.key === '?') {
+        e.preventDefault();
+        setShortcutsOpen(true);
+        return;
+      }
+
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'j' || e.key === 'k') {
         e.preventDefault();
         const isDown = e.key === 'ArrowDown' || e.key === 'j';
@@ -467,32 +474,6 @@ export function InboxScreen(props: InboxScreenProps) {
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-bold">Inbox</h1>
         <span className="font-mono text-sm text-ink-muted">{ordered.length}</span>
-        {props.portals && props.portals.length > 0 && (
-          <span className="text-xs text-ink-muted" data-testid="sources-checked-summary">
-            ({props.portals.filter(p => p.status === 'online').length} of {props.portals.length} sources checked
-            successfully
-            {(() => {
-              const latestSuccess = props.portals
-                .map(p => p.last_success_at)
-                .filter(Boolean)
-                .sort()
-                .reverse()[0];
-              if (!latestSuccess) return '';
-              return ` · last success ${formatRelativeAge(latestSuccess, { compactHours: true })}`;
-            })()}
-            )
-          </span>
-        )}
-        <span
-          className="hidden text-xs text-ink-muted xl:inline"
-          title="Keyboard shortcuts: J/K or Arrows to navigate, T to Track, P to Pass, B to Bookmark, / to Search"
-        >
-          Shortcuts: <kbd className="rounded border border-line bg-surface-2 px-1 font-mono text-2xs">J/K</kbd>{' '}
-          <kbd className="rounded border border-line bg-surface-2 px-1 font-mono text-2xs">T</kbd>{' '}
-          <kbd className="rounded border border-line bg-surface-2 px-1 font-mono text-2xs">P</kbd>{' '}
-          <kbd className="rounded border border-line bg-surface-2 px-1 font-mono text-2xs">B</kbd>{' '}
-          <kbd className="rounded border border-line bg-surface-2 px-1 font-mono text-2xs">/</kbd>
-        </span>
 
         <div className="relative ml-auto w-64">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
@@ -549,35 +530,52 @@ export function InboxScreen(props: InboxScreenProps) {
           Add tender
         </Button>
 
-        {props.headerActions}
+        <button
+          type="button"
+          onClick={() => setShortcutsOpen(true)}
+          aria-label="Keyboard shortcuts"
+          title="Keyboard shortcuts (?)"
+          className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-line bg-surface text-ink-muted hover:bg-surface-2 hover:text-ink"
+        >
+          <CircleHelp aria-hidden="true" className="h-4 w-4" />
+        </button>
 
-        <InboxFiltersPopover
-          tracks={tracks}
-          activeFilters={activeFilters}
-          selectedTrack={selectedTrack}
-          onSelectTrack={props.onSelectTrack}
-          onManageKeywords={props.onManageKeywords}
-          bookmarkedOnly={bookmarkedOnly}
-          onToggleBookmarked={props.onToggleBookmarked}
-          corrigendumOnly={corrigendumOnly}
-          onToggleCorrigendum={props.onToggleCorrigendum}
-          unreadOnly={unreadOnly}
-          onToggleUnread={() => setUnreadOnly(v => !v)}
-          showClosedTenders={showClosedTenders}
-          onToggleShowClosed={() => setShowClosedTenders(v => !v)}
-          hiddenClosedCount={hiddenClosedTenders.length}
-          sortBy={sortBy}
-          onSortChange={setSortBy}
-        />
+        {props.headerActions}
       </div>
 
-      {/* 2. Portal Pills Bar with Notification Badges */}
-      <PortalPills
-        summary={portalSummary}
+      {/* 2. One filter row: portal, domain, quick toggles, active-filter chips, sort */}
+      <InboxFilterBar
+        portalSummary={portalSummary}
         selectedPortalId={selectedPortalId}
         onSelectPortal={setSelectedPortalId}
-        totalActiveCount={portalSummary.reduce((sum, p) => sum + p.total_count, 0)}
-        totalUnreadCount={totalUnreadAll}
+        tracks={tracks}
+        selectedTrack={selectedTrack}
+        onSelectTrack={props.onSelectTrack}
+        onManageKeywords={props.onManageKeywords}
+        urgent48hCount={urgent48hCount}
+        urgent48hOnly={urgent48hOnly}
+        onToggleUrgent48h={() => setUrgent48hOnly(v => !v)}
+        watchingCount={watchingCount}
+        watchingOnly={watchingOnly}
+        onToggleWatching={() => setWatchingOnly(v => !v)}
+        unreadCount={totalUnreadAll}
+        unreadOnly={unreadOnly}
+        onToggleUnread={() => setUnreadOnly(v => !v)}
+        bookmarkedOnly={bookmarkedOnly}
+        onToggleBookmarked={props.onToggleBookmarked}
+        corrigendumOnly={corrigendumOnly}
+        onToggleCorrigendum={props.onToggleCorrigendum}
+        selectedRunwayDate={selectedRunwayDate}
+        onClearRunwayDate={() => setSelectedRunwayDate(null)}
+        searchQuery={searchQuery}
+        onClearSearch={() => props.onSearchChange('')}
+        filtering={filtering}
+        onClearAll={clearAllFilters}
+        sortBy={sortBy}
+        onSortChange={setSortBy}
+        showClosedTenders={showClosedTenders}
+        onToggleShowClosed={() => setShowClosedTenders(v => !v)}
+        hiddenClosedCount={hiddenClosedTenders.length}
       />
 
       {/* 3. 15-Day Closing Dates Runway Strip */}
@@ -589,35 +587,7 @@ export function InboxScreen(props: InboxScreenProps) {
         />
       </div>
 
-      {/* 4. Domain Track Quick Filters */}
-      {(tracks.length > 0 || filtering) && (
-        <TrackQuickFilters
-          tracks={tracks}
-          selectedTrack={selectedTrack}
-          onSelectTrack={props.onSelectTrack}
-          urgent48hCount={urgent48hCount}
-          urgent48hOnly={urgent48hOnly}
-          onToggleUrgent48h={() => setUrgent48hOnly(v => !v)}
-          watchingCount={watchingCount}
-          watchingOnly={watchingOnly}
-          onToggleWatching={() => setWatchingOnly(v => !v)}
-          selectedPortalId={selectedPortalId}
-          selectedPortalName={
-            portalSummary.find(p => p.portal_id === selectedPortalId)?.portal_name || selectedPortalId
-          }
-          onClearPortal={() => setSelectedPortalId('All')}
-          selectedRunwayDate={selectedRunwayDate}
-          onClearRunwayDate={() => setSelectedRunwayDate(null)}
-          bookmarkedOnly={bookmarkedOnly}
-          onToggleBookmarked={props.onToggleBookmarked}
-          corrigendumOnly={corrigendumOnly}
-          onToggleCorrigendum={props.onToggleCorrigendum}
-          unreadOnly={unreadOnly}
-          onClearUnread={() => setUnreadOnly(false)}
-          filtering={filtering}
-          onClearAll={clearAllFilters}
-        />
-      )}
+      <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
 
       {/* 5. Main Triage Split Workspace */}
       {loadState === 'loading' || loadState === 'idle' ? (

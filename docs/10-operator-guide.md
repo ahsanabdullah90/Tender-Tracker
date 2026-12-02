@@ -82,7 +82,13 @@ The **Inbox** holds newly discovered opportunities that matched your domain keyw
   - **Instant Auto-Fetch on Open**: If you click into an open tender whose documents have not yet been reached by the background queue (`0` saved documents), Tender Tracker automatically pulls its stored attachment links or detail page (`epms_ppra`, `fde`, `punjab_eproc`) right away and displays them inline under **Saved documents** with **Preview PDF** / **Download** buttons—no need to open the portal in a browser to download files manually.
   - **Clean Document Naming**: Saved and downloaded files automatically use a standardized, human-readable filename format (`{PORTAL}_{Ref_or_Title}_{DocType}-{N}.{ext}`, e.g. `PPPRA_PEIMA-North-Zone_Bidding-Document-1.pdf`, `..._Corrigendum-1.pdf`), inferred from portal URLs and PDF headings (`Bidding-Document`, `Corrigendum`, `Tender-Notice`, `RFP`, `BOQ`, `TOR`, `Drawings`, `Clarification`).
   - **Manual Refresh / Retry**: Click **"Fetch Documents"** in the detail header to force a live re-check of the portal page at any time, or **"Retry document fetch"** if any download previously failed (`Could not fetch all documents`).
-- **Filtering**: Use the FTS5-powered search bar (matches titles, agencies, references, and extracted PDF/DOCX text), the **`Closing <=48h`** quick-filter chip for urgent deadlines, or the **Filters** popover (domain tracks, bookmarked, amended, sort by closing soonest / newest).
+- **Filtering**: Use the FTS5-powered search bar (matches titles, agencies, references, and extracted PDF/DOCX text) and the single filter row under the Inbox title:
+  - **Portal** dropdown: every portal with its tender count and unread badge, with a **Find portal** box.
+  - **Domain** dropdown: one domain track at a time, or **All domains**.
+  - Toggles: **Closing ≤48h**, **Watching**, **Unread**, **Bookmarked** and **Amended** (each shows as pressed while on).
+  - Each active portal, domain, closing-date or search filter shows as a chip with an **×** to remove it; **Clear all** removes every filter.
+  - **Sort:** popover: sort by closing soonest, best match or newest, **Show closed tenders**, and **Manage keywords →**.
+- **Keyboard shortcuts**: Press **?** or click the **?** button next to **Add tender** to see them: **J/K** or arrows to move, **T** track, **P** pass, **B** bookmark, **O** open on portal, **/** search. Portal health ("N of M sources checked") is on **Today** and **Portals**, not in the Inbox title.
 - **Go / No-Go Bid Brief**: Open the collapsible **Bid Brief** card inside the tender detail panel to inspect bid security, tender fee, required registrations/experience, bid method, and deliverables extracted from EPMS detail pages or tender PDFs (`BID-1`).
 - **Track this bid**: Moves the tender out of the Inbox and into your active **Pipeline** under `Under Review`.
 - **Pass**: Archives the notice if it is not commercially viable (with an instant **Undo** toast).
@@ -124,7 +130,7 @@ Use the grouped left sidebar (**Pursuit**: *Today*, *Inbox*, *Pipeline*, *Firm V
 1. **Firm Vault**:
    - Register your operating company and JV partners (including NTN, SECP, PEC/PSEB registrations, logos, and letterheads), batch-upload past proposals/CVs/work orders/certificates for RAG indexing, click **Extract Cards** to generate typed unverified Knowledge Cards, verify cards to activate them for Gap Analysis, and use **Promote to Vault** on `Submitted` / `Won` bids in Proposal Studio to capture winning methodologies cleanly. Maintaining valid expiry dates surfaces 30-day warnings directly on the **Firm Vault** sidebar item.
 2. **Keywords**:
-   - Add new domain tracks or customize positive and negative match terms (or jump directly from the Inbox Filters popover via **Manage keywords →**).
+   - Add new domain tracks or customize positive and negative match terms (or jump directly from the Inbox **Sort:** popover via **Manage keywords →**).
    - Example: Add `inverter` or `photovoltaic` to *Solar & Clean Energy*; add `cleaning` or `janitorial` to the Ignore list.
    - **Organization Watchlist (`track-priority-orgs`)**: Tracks priority education, PPP, and TVET bodies (such as `PEF`, `PEIMA`, `SEF`, `PSDF`, `NAVTTC`, `TEVTA`s, `KPITB`, `BEF`, `NCHD`, `FDE`, `MOFEPT`, `Ignite`, `PSEB`, `HEC`) across all statutory portals while pairing strict negative exclusions for supply, civil works, solar, gas, uniforms, vehicles, and catering.
 3. **Portals**:

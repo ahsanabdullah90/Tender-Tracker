@@ -1,6 +1,13 @@
 import type { PortalHealth, Tender } from '../../../shared/types';
 import { getPktDateKey } from '../../../shared/pktDate';
-import type { PortalSummaryItem } from './PortalPills';
+
+/** Tender and unread counts per portal, for the Inbox Portal dropdown. */
+export interface PortalSummaryItem {
+  portal_id: string;
+  portal_name: string;
+  total_count: number;
+  unread_count: number;
+}
 
 /**
  * Pure Inbox list logic: closed-tender rule, portal summary, filters, sorting and triage order.

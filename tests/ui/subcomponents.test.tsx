@@ -1,9 +1,13 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Tender } from '../../src/shared/types.js';
 import { getPktDateKey } from '../../src/shared/pktDate.js';
-import { PortalPills, type PortalSummaryItem } from '../../src/client/components/inbox/PortalPills.js';
+import {
+  InboxFilterBar,
+  type InboxFilterBarProps,
+  type PortalSummaryItem
+} from '../../src/client/components/inbox/InboxFilterBar.js';
 import { DeadlineRunway } from '../../src/client/components/inbox/DeadlineRunway.js';
 import { AiSettingsPanel } from '../../src/client/components/sources/AiSettingsPanel.js';
 import { AlertsExportPanel } from '../../src/client/components/sources/AlertsExportPanel.js';
@@ -84,8 +88,44 @@ function makeStorage(overrides: Partial<StorageSummary> = {}): StorageSummary {
   };
 }
 
+function filterBarProps(overrides: Partial<InboxFilterBarProps> = {}): InboxFilterBarProps {
+  return {
+    portalSummary: [],
+    selectedPortalId: 'All',
+    onSelectPortal: vi.fn(),
+    tracks: [],
+    selectedTrack: 'All',
+    onSelectTrack: vi.fn(),
+    urgent48hCount: 0,
+    urgent48hOnly: false,
+    onToggleUrgent48h: vi.fn(),
+    watchingCount: 0,
+    watchingOnly: false,
+    onToggleWatching: vi.fn(),
+    unreadCount: 0,
+    unreadOnly: false,
+    onToggleUnread: vi.fn(),
+    bookmarkedOnly: false,
+    onToggleBookmarked: vi.fn(),
+    corrigendumOnly: false,
+    onToggleCorrigendum: vi.fn(),
+    selectedRunwayDate: null,
+    onClearRunwayDate: vi.fn(),
+    searchQuery: '',
+    onClearSearch: vi.fn(),
+    filtering: false,
+    onClearAll: vi.fn(),
+    sortBy: 'urgency',
+    onSortChange: vi.fn(),
+    showClosedTenders: false,
+    onToggleShowClosed: vi.fn(),
+    hiddenClosedCount: 0,
+    ...overrides
+  };
+}
+
 describe('Inbox & Sources Subcomponents (AUD-068)', () => {
-  it('renders PortalPills All count accurately when unread is 0 and overflows >5 portals into Popover', async () => {
+  it('lists every portal with its count in the Inbox portal menu and selects one', async () => {
     const user = userEvent.setup();
     const onSelectPortal = vi.fn();
     const summary: PortalSummaryItem[] = Array.from({ length: 7 }, (_, i) => ({
@@ -95,24 +135,14 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
       unread_count: 0
     }));
 
-    render(
-      <PortalPills
-        summary={summary}
-        selectedPortalId="All"
-        onSelectPortal={onSelectPortal}
-        totalActiveCount={49}
-        totalUnreadCount={0}
-      />
-    );
+    render(<InboxFilterBar {...filterBarProps({ portalSummary: summary, onSelectPortal })} />);
 
-    expect(screen.getByRole('button', { name: /All Portals\s*\(49\)/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Portal 1/i })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Portal 7/i })).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: /More portals/i }));
-    const portal7Btn = screen.getByRole('button', { name: /Portal 7/i });
-    expect(portal7Btn).toBeInTheDocument();
-    await user.click(portal7Btn);
+    const trigger = screen.getByRole('button', { name: 'Portal: All portals' });
+    expect(trigger).toHaveTextContent('49');
+    await user.click(trigger);
+    const menu = screen.getByRole('dialog', { name: 'Choose portal' });
+    expect(within(menu).getByRole('button', { name: /All portals\s*\(49\)/ })).toBeInTheDocument();
+    await user.click(within(menu).getByRole('button', { name: /Portal 7\s*\(4\)/ }));
     expect(onSelectPortal).toHaveBeenCalledWith('portal_7');
   });
 

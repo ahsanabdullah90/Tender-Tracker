@@ -2,4 +2,5 @@ export { Detail, getTenderDocProcessingState, deadlineProvenance, humanReviewRea
 export { TenderRow } from './TenderRow';
 export { AddTenderModal } from './AddTenderModal';
 export { DeadlineRunway } from './DeadlineRunway';
-export { PortalPills, type PortalSummaryItem } from './PortalPills';
+export { InboxFilterBar, type PortalSummaryItem } from './InboxFilterBar';
+export { ShortcutsDialog, INBOX_SHORTCUTS } from './ShortcutsDialog';

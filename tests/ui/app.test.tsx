@@ -470,7 +470,7 @@ describe('App root component', () => {
     });
 
     // 2. Bookmark toggle
-    const bookmarkBtn = screen.getByRole('button', { name: /Bookmark/i });
+    const bookmarkBtn = screen.getByRole('button', { name: /^(Bookmark|Remove bookmark)$/ });
     await user.click(bookmarkBtn);
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
@@ -497,15 +497,9 @@ describe('App root component', () => {
       expect(screen.getByText('Solar Power System')).toBeInTheDocument();
     });
 
-    // Open Filters popover
-    const filterBtn = screen.getByRole('button', { name: /Filters/i });
-    await user.click(filterBtn);
-
-    const bookmarkedToggle = screen.getByRole('checkbox', { name: /Bookmarked only/i });
-    await user.click(bookmarkedToggle);
-
-    const corrigendumToggle = screen.getByRole('checkbox', { name: /Amended only/i });
-    await user.click(corrigendumToggle);
+    // Toggle buttons in the one Inbox filter bar
+    await user.click(screen.getByRole('button', { name: 'Bookmarked' }));
+    await user.click(screen.getByRole('button', { name: 'Amended' }));
 
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('bookmarkedOnly=true'), expect.anything());
@@ -696,7 +690,7 @@ describe('App root component', () => {
     await user.click(scanBtn);
 
     // Trigger bookmark toggle failure
-    const bookmarkBtn = screen.getByRole('button', { name: /Bookmark/i });
+    const bookmarkBtn = screen.getByRole('button', { name: /^(Bookmark|Remove bookmark)$/ });
     await user.click(bookmarkBtn);
 
     // Trigger track status change failure
