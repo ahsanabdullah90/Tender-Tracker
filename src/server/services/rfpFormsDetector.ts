@@ -41,6 +41,48 @@ function inferSourceFidelity(
   return { sourceDoc: 'Portal Notice / RFP Text', fidelity: 'rebuilt' };
 }
 
+/** Auto-fill template a prescribed form maps to (Upgrade 5.1); `null` means checklist-only. */
+export type PrescribedFormTemplate = 'firm_profile' | 'similar_experience' | 'team_cvs' | 'statutory_declarations';
+
+/** Proposal pack each auto-fill template is rendered into (Pack 3 technical tables, Pack 4 statutory tables). */
+export const FORM_TEMPLATE_PACK: Record<PrescribedFormTemplate, ProposalPackType> = {
+  firm_profile: 'pack3_technical',
+  similar_experience: 'pack3_technical',
+  team_cvs: 'pack3_technical',
+  statutory_declarations: 'pack4_declarations'
+};
+
+/**
+ * Maps a detected form to the Firm Vault table that pre-fills it: `TECH-1` firm profile (Lead + JV),
+ * `TECH-2` similar experience (`project_credential`), `TECH-5`/`TECH-6` team & CVs (`personnel_cv`),
+ * `FIN-1` and declaration-style forms (`statutory_proof`). Codes win over title keywords.
+ */
+export function classifyFormTemplate(
+  form: Pick<RfpPrescribedForm, 'form_code' | 'title'>
+): PrescribedFormTemplate | null {
+  const code = form.form_code.toUpperCase();
+  if (code === 'TECH-1') return 'firm_profile';
+  if (code === 'TECH-2') return 'similar_experience';
+  if (code === 'TECH-5' || code === 'TECH-6' || code === 'FORMAT-OF-CV') return 'team_cvs';
+  if (code === 'FIN-1') return 'statutory_declarations';
+  if (/^(?:TECH|FIN)-\d+$/.test(code)) return null;
+
+  const title = form.title;
+  if (/\bcv\b|curriculum\s+vitae|team\s+composition|key\s+(?:personnel|experts?)/i.test(title)) return 'team_cvs';
+  if (/similar\s+(?:experience|assignments?|projects?)|firm'?s?\s+experience|past\s+performance/i.test(title)) {
+    return 'similar_experience';
+  }
+  if (/firm\s+profile|bidder'?s?\s+(?:information|profile)|firm'?s?\s+(?:organi[sz]ation|particulars)/i.test(title)) {
+    return 'firm_profile';
+  }
+  if (
+    /affidavit|undertaking|declaration|integrity\s+pact|bid\s+(?:submission\s+)?form|power\s+of\s+attorney/i.test(title)
+  ) {
+    return 'statutory_declarations';
+  }
+  return null;
+}
+
 /**
  * Deterministic page/heading scanner for RFP prescribed forms (docs/15 §6).
  * Scans tender extracted_text & description for Form / Annex / Appendix / Schedule / TECH-n / FIN-n /
