@@ -50,6 +50,7 @@ In addition to environment variables, system-level budgets and operational flags
 | `digest_smtp_pass` | `""` | Optional SMTP password/app-password (`SMTP_PASS` env fallback; masked as `hasPassword` in API responses, `SEC-4`). |
 | `digest_smtp_from` | `""` | Sender email address (`SMTP_FROM` or username fallback). |
 | `digest_smtp_to` | `""` | Comma-separated recipient email addresses (`SMTP_TO` env fallback). |
+| `usd_to_pkr_rate` | `278` | USD→PKR rate (`1..10000`) for valuing USD bids in Pipeline Analytics; set in **Settings → Alerts & export → Bid value currency** (Upgrade 4.2). |
 | `last_full_scan_at` | `null` | ISO timestamp of the last complete scan across all portals (`F5`). |
 | `last_deep_scan_at` | `null` | ISO timestamp of the last completed `deep` multi-page scan (`scheduler.ts`). |
 | `allow_gemini_firm_private` | `false` | Opt-in flag required before `firm_private` AI prompts (Compliance Gap Analyzer / Proposal Studio) may fall back to Gemini when DeepSeek is unavailable. |

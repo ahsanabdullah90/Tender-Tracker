@@ -9,6 +9,7 @@ Tender Tracker uses **Vitest v4** with V8 code coverage (`QA-1`–`QA-4` in [`13
 
 **Upgrade Waves 4 & 5 suites:**
 - **4.1 Backup restore**: `tests/unit/zip-restore.test.ts` (PKZIP reader round-trip, CRC-32 corruption, SHA-256 manifest tamper, Zip-Slip `../../etc/passwd` rejection), `tests/api/backup-restore.test.ts` (`400`/`404` guards, full DB + Vault + Proposal restore after mutation, `pre_restore` safety copy, `restore-upload`), and `tests/ui/storage-restore.test.tsx` (typed `RESTORE` guard, API call, reload banner, server error kept in dialog).
+- **4.2 Bid values**: `tests/unit/currency.test.ts` (PKR/Rs./Crore/Lac/Million/Billion/USD parsing, ranges/percentages/mixed currencies → `null`, compact formatting), `tests/api/waves45-settings.test.ts` (`usd_to_pkr_rate` read/update/`400` range guard, exposure in `/api/storage` and `/api/kpis`), and `tests/ui/pipeline-screen.test.tsx` (aggregated PKR totals across Under Review, Preparing Bid, Submitted and Won).
 
 ---
 

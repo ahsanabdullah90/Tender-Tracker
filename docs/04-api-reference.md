@@ -439,7 +439,7 @@ Creates or updates a domain track.
   ```
 
 ### `GET /api/kpis`
-Returns live operational KPI summary counts (`totalTracked`, `closingSoon`, `inPipeline`, `unackCorrigenda`, `totalPortals`, `onlinePortals`, `hitlRequiredCount`) via `getKpiStats()`.
+Returns live operational KPI summary counts (`totalTracked`, `closingSoon`, `inPipeline`, `unackCorrigenda`, `totalPortals`, `onlinePortals`, `hitlRequiredCount`) via `getKpiStats()`, plus `usdToPkrRate` (Upgrade 4.2) so Pipeline Analytics can value USD bids.
 
 ### `DELETE /api/tracks/:id`
 Deletes a domain track.
@@ -456,7 +456,10 @@ Deletes a domain track.
 - `POST /api/backups/restore-upload` (Upgrade 4.1): Same restore from a JSON body `{ base64Data }` (decoded size capped at 10 MB by `RESTORE_UPLOAD_MAX_BYTES`); the upload is kept in `data/backups/` as `tender_tracker_upload_<ms>_bundle.zip`. `400` on empty, oversized or invalid bundles.
 
 ### `GET /api/storage`
-Reports disk usage for dossiers, databases, passed tenders, Gemini/DeepSeek AI status, session logs, `failed_doc_jobs` (up to 50 failed document ingest jobs), automated retention status, and current document ingest budgets (`ingest_budgets`).
+Reports disk usage for dossiers, databases, passed tenders, Gemini/DeepSeek AI status, session logs, `failed_doc_jobs` (up to 50 failed document ingest jobs), automated retention status, current document ingest budgets (`ingest_budgets`), and the bid-value FX rate `usd_to_pkr_rate` (Upgrade 4.2).
+
+### `GET /api/system/fx-rate` & `POST /api/system/fx-rate` (Upgrade 4.2)
+Reads or sets the `usd_to_pkr_rate` `app_settings` value used by Pipeline Analytics to convert USD estimates (`undp`, `worldbank`, `adb`) to approximate PKR. Body `{ usdToPkrRate: number | null }` (`1..10000`; `null` resets to the default `278`). Returns `{ success, usdToPkrRate }`; `400 VALIDATION_ERROR` when out of range or not a number.
 
 ### `GET /api/system/ingest-jobs/failed`, `POST /api/system/ingest-jobs/:jobId/retry` & `DELETE /api/system/ingest-jobs/:jobId`
 - `GET /api/system/ingest-jobs/failed`: Lists failed `document_ingest_jobs` joined with tender title/portal metadata and error diagnostics (`{ jobs, totalFailed }`).

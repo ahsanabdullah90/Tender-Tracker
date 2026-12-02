@@ -38,6 +38,10 @@ import {
   restoreBackupBundle,
   BackupRestoreError,
   initDatabase,
+  getUsdToPkrRate,
+  setUsdToPkrRate,
+  USD_TO_PKR_RATE_MIN,
+  USD_TO_PKR_RATE_MAX,
   DOSSIERS_DIR
 } from '../db/index.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from '../runtime/context.js';
@@ -62,6 +66,10 @@ export const RESTORE_UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
 
 const restoreUploadSchema = v.object({
   base64Data: v.string({ minLength: 1, maxLength: Math.ceil((RESTORE_UPLOAD_MAX_BYTES * 4) / 3) + 128 })
+});
+
+const fxRateSchema = v.object({
+  usdToPkrRate: v.nullable(v.number({ coerce: true, min: USD_TO_PKR_RATE_MIN, max: USD_TO_PKR_RATE_MAX }))
 });
 
 const clearTendersSchema = v.object({
@@ -504,6 +512,7 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
       failed_doc_jobs: listFailedDocumentJobs(50),
       retention: getRetentionStatus(),
       ingest_budgets: getIngestBudgetSettings(),
+      usd_to_pkr_rate: getUsdToPkrRate(),
       digest: {
         settings: digestSettings,
         summary: getAlertsDigest(digestSettings.withinHours)
@@ -512,6 +521,15 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
   });
 
   router.post('/dossiers/prune-passed', (_req, res) => res.json(pruneDossiersForPassed()));
+
+  // 3c. Bid value FX rate (Upgrade 4.2)
+  router.get('/system/fx-rate', (_req: Request, res: Response) => {
+    res.json({ usdToPkrRate: getUsdToPkrRate() });
+  });
+  router.post('/system/fx-rate', validateBody(fxRateSchema), (req: Request, res: Response) => {
+    const { usdToPkrRate } = getValidatedBody<InferSchema<typeof fxRateSchema>>(res, req);
+    res.json({ success: true, usdToPkrRate: setUsdToPkrRate(usdToPkrRate ?? null) });
+  });
 
   // 3a. Failed Document Queue Inspector & Retry (Upgrade 3.5)
   router.get('/system/ingest-jobs/failed', (_req: Request, res: Response) => {

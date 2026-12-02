@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { PipelineScreen, winRate } from '../../src/client/components/PipelineScreen.js';
+import { PipelineScreen, bidValueSummary, winRate } from '../../src/client/components/PipelineScreen.js';
 import type { Tender } from '../../src/shared/types.js';
 import { ToastProvider } from '../../src/client/ui/index.js';
 
@@ -534,6 +534,42 @@ describe('PipelineScreen component', () => {
     );
     expect(screen.getByTestId('win-rate')).toHaveTextContent('—');
     expect(screen.getByText('No results recorded yet')).toBeInTheDocument();
+  });
+
+  it('aggregates PKR bid values across Under Review, Preparing Bid, Submitted and Won (4.2)', () => {
+    const base = samplePipelineTenders[0];
+    const tenders: Tender[] = [
+      { ...base, id: 'v-review', pipeline_status: 'Under Review', estimated_value: 'Rs. 2.5 Million' },
+      { ...base, id: 'v-prep', pipeline_status: 'Preparing Bid', estimated_value: 'PKR 3 Crore' },
+      { ...base, id: 'v-sub', pipeline_status: 'Submitted', estimated_value: 'USD 100,000' },
+      { ...base, id: 'v-won', pipeline_status: 'Won', estimated_value: '15 Lac' },
+      { ...base, id: 'v-none', pipeline_status: 'Preparing Bid', estimated_value: 'As per bidding documents' },
+      { ...base, id: 'v-pass', pipeline_status: 'Passed', estimated_value: 'PKR 999,000,000' }
+    ];
+
+    render(
+      <PipelineScreen
+        tenders={tenders}
+        usdToPkrRate={280}
+        corrigenda={[]}
+        onStatusChange={vi.fn()}
+        onAcknowledgeCorrigendum={vi.fn()}
+        onSaveNotes={vi.fn()}
+        onToggleBookmark={vi.fn()}
+        onSetResultDate={vi.fn()}
+      />
+    );
+
+    // Active = 2.5M + 30M + (100,000 × 280 = 28M) = 60.5M; Passed is excluded.
+    expect(screen.getByTestId('active-pipeline-value')).toHaveTextContent('PKR 60.5M');
+    expect(screen.getByTestId('submitted-value')).toHaveTextContent('PKR 28M');
+    expect(screen.getByTestId('won-value')).toHaveTextContent('PKR 1.5M');
+    expect(screen.getByTestId('value-coverage')).toHaveTextContent('4 of 5 bids valued');
+    expect(screen.getByTestId('value-coverage')).toHaveTextContent(/approx/);
+  });
+
+  it('bidValueSummary shows a dash when no bid has a parseable value (4.2)', () => {
+    expect(bidValueSummary([{ ...samplePipelineTenders[1], pipeline_status: 'Submitted' }]).valued).toBe(0);
   });
 
   it('winRate helper counts only Won and Lost', () => {

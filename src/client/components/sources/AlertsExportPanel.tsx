@@ -58,6 +58,10 @@ export function AlertsExportPanel({ storage, onMessage, onReload, onDirtyChange 
   const [digestSaving, setDigestSaving] = useState(false);
   const [digestRefreshing, setDigestRefreshing] = useState(false);
   const [digestTesting, setDigestTesting] = useState(false);
+  // Draft is null until the operator edits, so the field follows the server value without an effect.
+  const [fxDraft, setFxRate] = useState<string | null>(null);
+  const fxRate = fxDraft ?? String(storage?.usd_to_pkr_rate ?? 278);
+  const [fxSaving, setFxSaving] = useState(false);
 
   const applySmtpFromServer = (serverSmtp?: NonNullable<StorageSummary['digest']>['settings']['smtp']) => {
     if (!serverSmtp) return;
@@ -466,6 +470,49 @@ export function AlertsExportPanel({ storage, onMessage, onReload, onDirtyChange 
             }}
           >
             <Download className="h-4 w-4" /> Export
+          </Button>
+        </div>
+      </DataSection>
+
+      <DataSection
+        title="Bid value currency"
+        description="Pipeline Analytics converts USD estimates (UNDP, World Bank, ADB) to approximate PKR at this rate."
+      >
+        <div className="flex flex-wrap items-end gap-3">
+          <Field label="USD → PKR rate">
+            <input
+              type="number"
+              min={1}
+              max={10000}
+              step="0.01"
+              value={fxRate}
+              onChange={e => setFxRate(e.target.value)}
+              className={FIELD_INPUT_CLASS}
+            />
+          </Field>
+          <Button
+            variant="secondary"
+            disabled={fxSaving}
+            onClick={async () => {
+              const rate = Number(fxRate);
+              if (!Number.isFinite(rate) || rate < 1 || rate > 10000) {
+                onMessage('USD → PKR rate must be between 1 and 10000.');
+                return;
+              }
+              setFxSaving(true);
+              try {
+                await apiMutate('/api/system/fx-rate', 'POST', { usdToPkrRate: rate });
+                onMessage(`USD → PKR rate saved (${rate}).`);
+                setFxRate(null);
+                void onReload();
+              } catch (errCaught) {
+                onMessage(asErrorLike(errCaught)?.message || 'Could not save the USD → PKR rate.');
+              } finally {
+                setFxSaving(false);
+              }
+            }}
+          >
+            {fxSaving ? 'Saving…' : 'Save rate'}
           </Button>
         </div>
       </DataSection>

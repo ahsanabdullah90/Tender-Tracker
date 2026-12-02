@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import Database from 'better-sqlite3';
 import { getPktDateKey } from '../../../shared/pktDate.js';
+import { DEFAULT_USD_TO_PKR_RATE } from '../../../shared/currency.js';
 import { getPathSizeBytes, resolveSafeSubdir } from '../../domain/fileUtils.js';
 import {
   createFullBackupBundle,
@@ -88,6 +89,23 @@ export function getDeepSeekConfig(): {
   };
 }
 
+/** Valid operator FX range for `usd_to_pkr_rate` (Upgrade 4.2). */
+export const USD_TO_PKR_RATE_MIN = 1;
+export const USD_TO_PKR_RATE_MAX = 10000;
+
+/** USD→PKR rate used to value multilateral (USD) bids; falls back to `DEFAULT_USD_TO_PKR_RATE`. */
+export function getUsdToPkrRate(): number {
+  const raw = Number(getAppSetting('usd_to_pkr_rate'));
+  return Number.isFinite(raw) && raw >= USD_TO_PKR_RATE_MIN && raw <= USD_TO_PKR_RATE_MAX
+    ? raw
+    : DEFAULT_USD_TO_PKR_RATE;
+}
+
+export function setUsdToPkrRate(rate: number | null): number {
+  setAppSetting('usd_to_pkr_rate', rate === null ? null : String(rate));
+  return getUsdToPkrRate();
+}
+
 export function getKpiStats() {
   // Staging rows (mid-ingest) are not counted until they are ready.
   const totalTracked = (db.prepare(`SELECT COUNT(*) as c FROM tenders WHERE ${NOT_STAGING_SQL}`).get() as CountRow).c;
@@ -163,7 +181,8 @@ export function getKpiStats() {
     unackCorrigenda,
     totalPortals,
     onlinePortals,
-    hitlRequiredCount
+    hitlRequiredCount,
+    usdToPkrRate: getUsdToPkrRate()
   };
 }
 

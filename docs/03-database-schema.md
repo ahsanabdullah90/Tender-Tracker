@@ -349,6 +349,7 @@ Key-value storage for application configuration managed directly via the UI:
 - `ingest_ai_text_calls_per_day` (default `150`): Daily budget cap for Gemini text cross-checks (`C3`).
 - `ingest_vision_calls_YYYY-MM-DD`: Daily background Vision counter (counters older than 7 days are automatically pruned by `pruneOldDailyVisionCounters(7)` during the retention cycle).
 - `digest_enabled` (`true`/`false`), `digest_webhook_url` (SSRF-validated via `urlSafety.ts`), `digest_within_hours` (default `48`), `digest_last_sent_pkt` (`YYYY-MM-DD`), plus optional SMTP email channel settings `digest_smtp_enabled`, `digest_smtp_host` (SSRF-validated), `digest_smtp_port` (`587`/`465`), `digest_smtp_secure` (`true`/`false`), `digest_smtp_user`, `digest_smtp_pass` (write-only masked in API responses), `digest_smtp_from`, `digest_smtp_to`: Daily closing alert digest settings (`OPS-7`, `SEC-4`, `SEC-5`).
+- `usd_to_pkr_rate` (default `278`, range `1..10000`): Operator FX rate that `parseEstimatedValueToPkr` (`src/shared/currency.ts`) uses to value USD bids in Pipeline Analytics (Upgrade 4.2).
 - `last_full_scan_at`: Timestamp when the last full multi-portal scan completed (`F5`).
 - `last_deep_scan_at`: Timestamp when the last `deep` pagination crawl completed (`scheduler.ts`).
 - `allow_gemini_firm_private` (`true`/`false`, default `false`): Explicit opt-in required before `firm_private` AI prompts (Compliance Gap Analyzer / Proposal Studio) may fall back to Gemini when DeepSeek is unavailable.

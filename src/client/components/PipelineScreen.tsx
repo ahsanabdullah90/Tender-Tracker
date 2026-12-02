@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { Tender, CorrigendumLog, OpportunityStatus, DocumentQueueStatus } from '../../shared/types';
 import { isSafeHttpUrl } from '../../shared/documentUtils';
+import { DEFAULT_USD_TO_PKR_RATE, formatPkrCompact, parseEstimatedValue } from '../utils/format';
 import {
   Button,
   Chip,
@@ -54,6 +55,34 @@ interface PipelineScreenProps {
   focusId?: string | null;
   /** Header-right controls supplied by App (notification bell). */
   headerActions?: React.ReactNode;
+  /** Operator USD→PKR rate for valuing USD bids (Upgrade 4.2, `usd_to_pkr_rate`). */
+  usdToPkrRate?: number;
+}
+
+const ACTIVE_VALUE_STATUSES: readonly OpportunityStatus[] = ['Under Review', 'Preparing Bid', 'Submitted'];
+
+/** Sums parsed PKR values per stage group for the Pipeline Analytics value cards (Upgrade 4.2). */
+export function bidValueSummary(tenders: Tender[], usdToPkrRate: number = DEFAULT_USD_TO_PKR_RATE) {
+  let activeValue = 0;
+  let submittedValue = 0;
+  let wonValue = 0;
+  let valued = 0;
+  let considered = 0;
+  let approx = false;
+  for (const t of tenders) {
+    const isActive = ACTIVE_VALUE_STATUSES.includes(t.pipeline_status);
+    const isWon = t.pipeline_status === 'Won';
+    if (!isActive && !isWon) continue;
+    considered++;
+    const parsed = parseEstimatedValue(t.estimated_value, usdToPkrRate);
+    if (!parsed) continue;
+    valued++;
+    if (parsed.approx) approx = true;
+    if (isActive) activeValue += parsed.pkr;
+    if (t.pipeline_status === 'Submitted') submittedValue += parsed.pkr;
+    if (isWon) wonValue += parsed.pkr;
+  }
+  return { activeValue, submittedValue, wonValue, valued, considered, approx };
 }
 
 const STAGES: { status: OpportunityStatus; label: string; bar: string }[] = [
@@ -698,9 +727,10 @@ export function PipelineScreen(props: PipelineScreenProps) {
       lostCount: rate.lost,
       winRatePercent: rate.percent,
       closing7dCount,
-      topDomain
+      topDomain,
+      value: bidValueSummary(working, props.usdToPkrRate ?? DEFAULT_USD_TO_PKR_RATE)
     };
-  }, [working]);
+  }, [working, props.usdToPkrRate]);
 
   const stageButtons = open && (
     <>
@@ -797,6 +827,41 @@ export function PipelineScreen(props: PipelineScreenProps) {
           <div className="text-xs text-ink-muted">Top Track</div>
           <div className="mt-1 truncate text-sm font-bold">{analytics.topDomain}</div>
           <div className="text-2xs text-ink-muted">Most active sector</div>
+        </Panel>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="Pipeline value">
+        <Panel className="p-3">
+          <div className="text-xs text-ink-muted">Active pipeline value</div>
+          <div className="mt-1 font-mono text-lg font-bold" data-testid="active-pipeline-value">
+            {analytics.value.valued > 0 ? formatPkrCompact(analytics.value.activeValue) : '—'}
+          </div>
+          <div
+            className="text-2xs text-ink-muted"
+            data-testid="value-coverage"
+            title={
+              analytics.value.approx
+                ? 'USD estimates are converted at the USD→PKR rate set in Settings, so totals are approximate.'
+                : 'Estimated values parsed from the tender notices.'
+            }
+          >
+            {analytics.value.valued} of {analytics.value.considered} bids valued
+            {analytics.value.approx ? ' · approx. (USD converted)' : ''}
+          </div>
+        </Panel>
+        <Panel className="p-3">
+          <div className="text-xs text-ink-muted">Submitted value</div>
+          <div className="mt-1 font-mono text-lg font-bold" data-testid="submitted-value">
+            {formatPkrCompact(analytics.value.submittedValue)}
+          </div>
+          <div className="text-2xs text-ink-muted">Bids awaiting a result</div>
+        </Panel>
+        <Panel className="p-3">
+          <div className="text-xs text-ink-muted">Won value</div>
+          <div className="mt-1 font-mono text-lg font-bold" data-testid="won-value">
+            {formatPkrCompact(analytics.value.wonValue)}
+          </div>
+          <div className="text-2xs text-ink-muted">Contracts won</div>
         </Panel>
       </div>
 

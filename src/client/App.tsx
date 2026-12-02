@@ -775,6 +775,7 @@ function AppContent() {
       ) : pipelineMode ? (
         <PipelineScreen
           tenders={tenders}
+          usdToPkrRate={kpiStats.usdToPkrRate}
           headerActions={notificationBell}
           loadState={tendersLoadState}
           loadError={tendersLoadError}

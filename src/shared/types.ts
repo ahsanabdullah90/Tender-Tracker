@@ -69,6 +69,8 @@ export interface KpiStats {
   totalPortals: number;
   onlinePortals: number;
   hitlRequiredCount: number;
+  /** Operator FX rate used to value USD bids in Pipeline Analytics (Upgrade 4.2). */
+  usdToPkrRate?: number;
 }
 
 export interface DigestAlertItem {
