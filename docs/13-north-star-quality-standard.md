@@ -53,6 +53,10 @@ Every requirement below exists to protect one of these.
 | GOV-5 | Schema DDL lives in `db/schema.ts` and the connection in `db/connection.ts`. | `src/server/db/` | `tests/db/db.test.ts` | Tested |
 | GOV-6 | Every backend endpoint, repository function and scraper parser has a test under `tests/` that mirrors the `src/` layout. | `AGENTS.md §1` | `tests/` layout check | Tested (Pass: `referenceNo.test.ts`, `trackMatcher.test.ts`, `healer-rules.test.ts`, `rescan-pipeline.test.ts`) |
 | GOV-7 | `tsc --noEmit` reports 0 errors. | `npm run lint` | `npm run verify` | Tested |
+| GOV-8 | `src/` has zero static or dynamic import cycles. | Import graph of `src/` | `tests/unit/system-governance.test.ts` (Tarjan strongly-connected components) | Tested |
+| GOV-9 | Server imports only point down the layer order `shared -> domain -> db -> services -> scrapers -> runtime -> routes`. | `AGENTS.md §1` | `tests/unit/system-governance.test.ts` | Tested |
+| GOV-10 | Every `src/` module is at most 500 lines. Larger modules are listed in a reasoned allowlist with per-file ceilings that may only ratchet down (at most 25 lines of slack), and no ceiling exceeds 850 lines. | `tests/unit/file-size-governance.test.ts` | `npm test` | Tested |
+| GOV-11 | `oxlint` reports 0 warnings and 0 errors (`lint:code --max-warnings=0`), and `src/`, `scripts/` and `server.ts` contain no explicit `any`. | `package.json`, `.oxlintrc.json` | `npm run lint` | Tested |
 
 ### 3.2 Self-healing URL healer (`HEAL`)
 

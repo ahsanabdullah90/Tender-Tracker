@@ -254,7 +254,7 @@ describe('System Governance, Security & Operational Invariants', () => {
     });
   });
 
-  describe('GOV-3: Zero circular imports across src/', () => {
+  describe('GOV-8: Zero circular imports across src/', () => {
     it('contains zero static or dynamic import cycles across src/', () => {
       const srcRoot = path.resolve(__dirname, '../../src');
       const files: string[] = [];
@@ -348,7 +348,7 @@ describe('System Governance, Security & Operational Invariants', () => {
     });
   });
 
-  describe('GOV-4 (Layer Boundaries): Unidirectional server architecture', () => {
+  describe('GOV-9 (Layer Boundaries): Unidirectional server architecture', () => {
     it('enforces shared -> domain -> db -> services -> scrapers -> runtime -> routes without upward imports', () => {
       const srcRoot = path.resolve(__dirname, '../../src');
       const files: string[] = [];

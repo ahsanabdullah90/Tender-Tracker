@@ -198,7 +198,7 @@ export function seedPortalHealth(database: Database.Database = db): void {
         try {
           database
             .prepare(
-              'UPDATE portal_health SET login_url = ? WHERE portal_id = ? AND (login_url IS NULL OR login_url = "")'
+              "UPDATE portal_health SET login_url = ? WHERE portal_id = ? AND (login_url IS NULL OR login_url = '')"
             )
             .run(p.loginUrl, p.id);
         } catch (err) {
