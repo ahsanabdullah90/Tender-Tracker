@@ -38,6 +38,7 @@ This document tracks **active operational monitoring and completed feature works
 - **3.2 Pipeline drag and drop (done):** native DnD, **Move to…** menu per card, Alt+Arrow keys, Undo toast on every move, confirmation for Lost/Pass, counts and *Drop a tender here* hints.
 - **3.3 Gantt (done):** 5/8/12-week switcher, rem label column, inline result date per row; visual spec checks 12-week axis labels at 1366x768.
 - **3.4 Portals (done):** search, tabs with counts, category groups, friendly error text (code in tooltip), one summary line.
+- **3.5 Keywords (done):** 12-word preview with Show all, search across domains and words, token inputs for both lists (saved format unchanged).
 
 ---
 

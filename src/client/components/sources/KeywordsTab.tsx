@@ -1,24 +1,57 @@
 import { useState } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import type { DomainTrack } from '../../../shared/types';
 import { Button, Chip, Dialog, EmptyState, FIELD_INPUT_CLASS, Panel } from '../../ui';
 import { Field, SourcesScreenProps } from './shared';
+import { TokenInput, withDraft } from './TokenInput';
 import { asErrorLike } from '../../../shared/errors.js';
 
-const splitWords = (text: string) =>
-  text
-    .split(/[,\n]/)
-    .map(s => s.trim())
-    .filter(Boolean);
+/** Chips shown per list before "Show all". */
+export const KEYWORD_PREVIEW_COUNT = 12;
+
+interface EditState {
+  id?: string;
+  name: string;
+  positive: string[];
+  negative: string[];
+  positiveDraft: string;
+  negativeDraft: string;
+}
+
+function ChipList({
+  words,
+  tone,
+  expanded,
+  query
+}: {
+  words: string[];
+  tone?: 'accent';
+  expanded: boolean;
+  query: string;
+}) {
+  const shown = expanded ? words : words.slice(0, KEYWORD_PREVIEW_COUNT);
+  return (
+    <>
+      {shown.map((k, idx) => {
+        const hit = Boolean(query) && k.toLowerCase().includes(query);
+        return (
+          <span key={`-${idx}`} className={hit ? 'rounded-full ring-2 ring-accent' : undefined}>
+            <Chip tone={tone}>{k}</Chip>
+          </span>
+        );
+      })}
+    </>
+  );
+}
 
 export function KeywordsTab({
   tracks,
   onSaveTrack,
   onDeleteTrack
 }: Pick<SourcesScreenProps, 'tracks' | 'onSaveTrack' | 'onDeleteTrack'>) {
-  const [editing, setEditing] = useState<{ id?: string; name: string; positive: string; negative: string } | null>(
-    null
-  );
+  const [editing, setEditing] = useState<EditState | null>(null);
+  const [query, setQuery] = useState('');
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [deleting, setDeleting] = useState<DomainTrack | null>(null);
   const [saving, setSaving] = useState(false);
   const [deletingBusy, setDeletingBusy] = useState(false);
@@ -33,8 +66,8 @@ export function KeywordsTab({
         onSaveTrack({
           id: editing.id,
           name: editing.name.trim(),
-          positive_keywords: splitWords(editing.positive),
-          negative_keywords: splitWords(editing.negative)
+          positive_keywords: withDraft(editing.positive, editing.positiveDraft),
+          negative_keywords: withDraft(editing.negative, editing.negativeDraft)
         })
       );
       setEditing(null);
@@ -45,6 +78,16 @@ export function KeywordsTab({
       setSaving(false);
     }
   };
+
+  const q = query.trim().toLowerCase();
+  const visibleTracks = q
+    ? tracks.filter(
+        t =>
+          t.name.toLowerCase().includes(q) ||
+          t.positive_keywords.some(k => k.toLowerCase().includes(q)) ||
+          t.negative_keywords.some(k => k.toLowerCase().includes(q))
+      )
+    : tracks;
 
   return (
     <div className="space-y-4">
@@ -57,76 +100,118 @@ export function KeywordsTab({
           variant="primary"
           onClick={() => {
             setDialogError(null);
-            setEditing({ name: '', positive: '', negative: '' });
+            setEditing({ name: '', positive: [], negative: [], positiveDraft: '', negativeDraft: '' });
           }}
         >
           <Plus className="h-4 w-4" /> Add domain
         </Button>
       </div>
 
+      {tracks.length > 0 && (
+        <label className="relative block w-full sm:w-80">
+          <span className="sr-only">Search domains and words</span>
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
+          />
+          <input
+            type="search"
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            placeholder="Search domains and words"
+            className={`${FIELD_INPUT_CLASS} pl-9`}
+          />
+        </label>
+      )}
+
       {tracks.length === 0 ? (
         <Panel>
           <EmptyState title="No domains yet" body="Add a domain to start tagging tenders." />
         </Panel>
+      ) : visibleTracks.length === 0 ? (
+        <Panel>
+          <EmptyState title="No domains or words match your search" body="Try a shorter or different word." />
+        </Panel>
       ) : (
         <Panel>
-          {tracks.map(t => (
-            <div
-              key={t.id}
-              className="flex items-start justify-between gap-4 border-b border-line px-5 py-4 last:border-b-0"
-            >
-              <div className="min-w-0 space-y-2">
-                <div className="font-semibold">{t.name}</div>
-                <div className="flex flex-wrap gap-1.5">
-                  {t.positive_keywords.map((k, idx) => (
-                    <Chip key={`${k}-${idx}`} tone="accent">
-                      {k}
-                    </Chip>
-                  ))}
-                </div>
-                {t.negative_keywords.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-xs font-semibold text-ink-muted">Ignore:</span>
-                    {t.negative_keywords.map((k, idx) => (
-                      <Chip key={`${k}-${idx}`}>{k}</Chip>
-                    ))}
+          {visibleTracks.map(t => {
+            const total = t.positive_keywords.length + t.negative_keywords.length;
+            const hidden =
+              Math.max(0, t.positive_keywords.length - KEYWORD_PREVIEW_COUNT) +
+              Math.max(0, t.negative_keywords.length - KEYWORD_PREVIEW_COUNT);
+            const isOpen = Boolean(q) || expanded.has(t.id);
+            const listId = `track-words-${t.id}`;
+            return (
+              <div
+                key={t.id}
+                className="flex items-start justify-between gap-4 border-b border-line px-5 py-4 last:border-b-0"
+              >
+                <div id={listId} className="min-w-0 space-y-2">
+                  <div className="font-semibold">{t.name}</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <ChipList words={t.positive_keywords} tone="accent" expanded={isOpen} query={q} />
                   </div>
-                )}
+                  {t.negative_keywords.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-xs font-semibold text-ink-muted">Ignore:</span>
+                      <ChipList words={t.negative_keywords} expanded={isOpen} query={q} />
+                    </div>
+                  )}
+                  {hidden > 0 && !q && (
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      aria-controls={listId}
+                      onClick={() =>
+                        setExpanded(prev => {
+                          const next = new Set(prev);
+                          if (next.has(t.id)) next.delete(t.id);
+                          else next.add(t.id);
+                          return next;
+                        })
+                      }
+                      className="cursor-pointer rounded-md px-1 text-xs font-semibold text-accent hover:underline"
+                    >
+                      {isOpen ? 'Show fewer' : `Show all (${total})`}
+                    </button>
+                  )}
+                </div>
+                <div className="flex shrink-0 gap-1">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`Edit ${t.name}`}
+                    onClick={() => {
+                      setDialogError(null);
+                      setEditing({
+                        id: t.id,
+                        name: t.name,
+                        positive: [...t.positive_keywords],
+                        negative: [...t.negative_keywords],
+                        positiveDraft: '',
+                        negativeDraft: ''
+                      });
+                    }}
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`Delete ${t.name}`}
+                    onClick={() => {
+                      setDialogError(null);
+                      setDeleting(t);
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
               </div>
-              <div className="flex shrink-0 gap-1">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-label={`Edit ${t.name}`}
-                  onClick={() => {
-                    setDialogError(null);
-                    setEditing({
-                      id: t.id,
-                      name: t.name,
-                      positive: t.positive_keywords.join(', '),
-                      negative: t.negative_keywords.join(', ')
-                    });
-                  }}
-                >
-                  <Pencil className="h-4 w-4" />
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-label={`Delete ${t.name}`}
-                  onClick={() => {
-                    setDialogError(null);
-                    setDeleting(t);
-                  }}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </Panel>
       )}
-
       <Dialog
         open={Boolean(editing)}
         onClose={() => {
@@ -168,22 +253,23 @@ export function KeywordsTab({
                 className={FIELD_INPUT_CLASS}
               />
             </Field>
-            <Field label="Words to look for" hint="Separate with commas.">
-              <textarea
-                rows={3}
-                value={editing.positive}
-                onChange={e => setEditing({ ...editing, positive: e.target.value })}
-                className={FIELD_INPUT_CLASS}
-              />
-            </Field>
-            <Field label="Ignore list" hint="Tenders containing these words are left out.">
-              <textarea
-                rows={2}
-                value={editing.negative}
-                onChange={e => setEditing({ ...editing, negative: e.target.value })}
-                className={FIELD_INPUT_CLASS}
-              />
-            </Field>
+            <TokenInput
+              label="Words to look for"
+              hint="Press Enter or type a comma after each word. You can paste a comma-separated list."
+              tone="accent"
+              values={editing.positive}
+              onChange={positive => setEditing(prev => (prev ? { ...prev, positive } : prev))}
+              draft={editing.positiveDraft}
+              onDraftChange={positiveDraft => setEditing(prev => (prev ? { ...prev, positiveDraft } : prev))}
+            />
+            <TokenInput
+              label="Ignore list"
+              hint="Tenders containing these words are left out."
+              values={editing.negative}
+              onChange={negative => setEditing(prev => (prev ? { ...prev, negative } : prev))}
+              draft={editing.negativeDraft}
+              onDraftChange={negativeDraft => setEditing(prev => (prev ? { ...prev, negativeDraft } : prev))}
+            />
           </div>
         )}
       </Dialog>
