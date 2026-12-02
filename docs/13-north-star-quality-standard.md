@@ -151,8 +151,8 @@ Every requirement below exists to protect one of these.
 
 | ID | Requirement | Enforced in | Proven by | Status |
 |---|---|---|---|---|
-| RET-1 | The undated age limit is 90 days and is the same constant at ingest, in retention and in the Inbox. (A2) | `UNDATED_MAX_AGE_DAYS` in `crawlerEngine.ts`, `tendersRepo.ts` | `tests/scraper/retention.test.ts` | Tested |
-| RET-2 | A publish date inferred from an upload folder is never used for ageing; `created_at` is used instead. (A2) | `tendersRepo.ts` (`UNDATED_AGE_ANCHOR_SQL`) | `tests/scraper/retention.test.ts` | Tested |
+| RET-1 | The undated age limit is 90 days and is the same constant at ingest, in retention and in the Inbox. (A2) | `UNDATED_MAX_AGE_DAYS` in `crawlerEngine.ts`, `tenderLifecycleRepo.ts` | `tests/scraper/retention.test.ts` | Tested |
+| RET-2 | A publish date inferred from an upload folder is never used for ageing; `created_at` is used instead. (A2) | `tenderLifecycleRepo.ts` (`UNDATED_AGE_ANCHOR_SQL`) | `tests/scraper/retention.test.ts` | Tested |
 | RET-3 | Every deletion is recorded in `deleted_tenders` with a `reason`. (G3) | `tendersRepo.ts` | `tests/scraper/retention.test.ts`, `tests/db/db.test.ts` | Tested |
 | RET-4 | A suppression with `reason = 'user'` is permanent. An `auto-expired` suppression is lifted when a later scan finds a future closing date. An undated suppression expires after 120 days. (F4, B8) | `tendersRepo.ts` (`isTenderSuppressed`) | `tests/scraper/retention.test.ts` | Tested |
 | RET-5 | A tender with `needs_review = 1` is never auto-expired. | `retention.ts`, `tendersRepo.ts` | `tests/scraper/retention.test.ts` | Tested |

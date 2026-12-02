@@ -1,19 +1,25 @@
-import { db, generateRecordId, safeJsonParse } from '../connection.js';
-import { Tender, BidBrief, type CachedDossier } from '../../../shared/types.js';
-import { ACTIVE_UNEXPIRED_SQL, NOT_STAGING_SQL } from './tenderLifecycleRepo.js';
+import { db, generateRecordId } from '../connection.js';
+import type { Tender, BidBrief, CachedDossier } from '../../../shared/types.js';
 import {
   buildTenderEmbeddingText,
   computeFastSemanticEmbedding,
-  computeTextSemanticSimilarity,
   serializeEmbedding,
   EMBEDDING_BLOB_BYTES,
   MINILM_BLOB_HEADER_HEX
 } from '../../domain/embeddingService.js';
 import { syncReferenceNorm } from './tenderIngestRepo.js';
-import type { TenderRow, SqlValue } from '../rowTypes.js';
+import { getTenderById } from './tenderQueriesRepo.js';
+import type { TenderRow } from '../rowTypes.js';
 export { normalizeAgencyName, getAgencyHistorySummary } from './agencyHistoryRepo.js';
 
 export * from './tenderIngestRepo.js';
+export {
+  buildFts5PrefixQuery,
+  getAllTenders,
+  getTenderById,
+  getTenderExtractedText,
+  getPortalTenderSummary
+} from './tenderQueriesRepo.js';
 
 export interface EmbeddingBackfillRow {
   id: string;
@@ -76,40 +82,12 @@ export function countTenderEmbeddingsBySpace(): {
   return { totalTenders: row?.total || 0, indexedTenders: row?.indexed || 0, modelIndexedTenders: row?.model || 0 };
 }
 
-function mapTenderRow(row: TenderRow): Tender {
-  const { rowid: _rowid, embedding: _embedding, extracted_text: _extractedText, ...rest } = row;
-  return {
-    ...rest,
-    secondary_sources: safeJsonParse(row.secondary_sources, []),
-    domain_tracks: safeJsonParse(row.domain_tracks, []),
-    matched_keywords: safeJsonParse(row.matched_keywords, []),
-    cached_dossiers: safeJsonParse(row.cached_dossiers, []),
-    attachment_urls: safeJsonParse(row.attachment_urls, []),
-    bid_brief: safeJsonParse<BidBrief | null>(row.bid_brief, null),
-    gap_report: safeJsonParse(row.gap_report, null)
-  };
-}
-
 export function setTenderGapReport(id: string, report: unknown | null): Tender | null {
   db.prepare('UPDATE tenders SET gap_report = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(
     report ? JSON.stringify(report) : null,
     id
   );
   return getTenderById(id);
-}
-
-/**
- * Converts a raw operator search string into a safe FTS5 prefix query (`"tok1"* "tok2"*`).
- * Strips FTS5 syntax characters (`"`, `-`, `*`, `(`, `)`, `:`, `+`, etc.) so punctuation-heavy
- * inputs never trigger SQLite `fts5: syntax error`. Returns `null` when no alphanumeric tokens exist.
- */
-export function buildFts5PrefixQuery(rawSearch: string): string | null {
-  const tokens = rawSearch.match(/[\p{L}\p{N}_]+/gu);
-  if (!tokens || tokens.length === 0) return null;
-  return tokens
-    .slice(0, 16)
-    .map(tok => `"${tok}"*`)
-    .join(' ');
 }
 
 const MAX_EXTRACTED_TEXT_CHARS = 120_000;
@@ -147,218 +125,6 @@ export function hasTenderExtractedText(id: string): boolean {
   return Boolean(row && row.len > 0);
 }
 
-const TENDER_LIST_COLUMNS = [
-  'id',
-  'canonical_id',
-  'reference_no',
-  'reference_norm',
-  'title',
-  'organization',
-  'portal_id',
-  'portal_name',
-  'direct_url',
-  'secondary_sources',
-  'domain_tracks',
-  'matched_keywords',
-  'match_score',
-  'semantic_score',
-  'publish_date',
-  'publish_date_source',
-  'closing_date',
-  'closing_date_formatted',
-  'result_expected_date',
-  'deadline_source',
-  'deadline_confidence',
-  'estimated_value',
-  'location',
-  'description',
-  'attachment_urls',
-  'cached_dossiers',
-  'has_corrigendum',
-  'pipeline_status',
-  'status_notes',
-  'is_bookmarked',
-  'viewed',
-  'passed_at',
-  'slimmed_at',
-  'ingestion_status',
-  'doc_fetch_status',
-  'needs_review',
-  'review_reason',
-  'bid_brief',
-  'gap_report',
-  'created_at',
-  'updated_at'
-].join(', ');
-
-export function getAllTenders(filters?: {
-  track?: string;
-  portalId?: string;
-  status?: string;
-  search?: string;
-  bookmarkedOnly?: boolean;
-  corrigendumOnly?: boolean;
-  unreadOnly?: boolean;
-  excludeExpired?: boolean;
-}): Tender[] {
-  const hasSearch = Boolean(filters?.search && filters.search.trim());
-  const selectCols = hasSearch ? 'rowid, *' : TENDER_LIST_COLUMNS;
-  let query = `SELECT ${selectCols} FROM tenders WHERE ${NOT_STAGING_SQL}`;
-  const params: SqlValue[] = [];
-
-  if (filters?.status && filters.status !== 'All') {
-    if (filters.status.includes(',')) {
-      const parts = filters.status
-        .split(',')
-        .map(s => s.trim())
-        .filter(Boolean);
-      if (parts.length > 0) {
-        query += ` AND pipeline_status IN (${parts.map(() => '?').join(', ')})`;
-        params.push(...parts);
-      }
-    } else {
-      query += ' AND pipeline_status = ?';
-      params.push(filters.status);
-    }
-  }
-
-  if (filters?.portalId && filters.portalId !== 'All') {
-    query += ' AND portal_id = ?';
-    params.push(filters.portalId);
-  }
-
-  if (filters?.excludeExpired) {
-    // Undated tenders age from their publish date, or from when we first saw them if the portal gave none.
-    query += ` AND ${ACTIVE_UNEXPIRED_SQL}`;
-  }
-
-  if (filters?.bookmarkedOnly) {
-    query += ' AND is_bookmarked = 1';
-  }
-
-  if (filters?.corrigendumOnly) {
-    query += ' AND has_corrigendum = 1';
-  }
-
-  if (filters?.unreadOnly) {
-    query += ' AND viewed = 0';
-  }
-
-  if (filters?.track && filters.track !== 'All') {
-    query += ' AND EXISTS (SELECT 1 FROM json_each(tenders.domain_tracks) WHERE value = ?)';
-    params.push(filters.track);
-  }
-
-  query += ' ORDER BY CASE WHEN closing_date IS NULL THEN 1 ELSE 0 END, closing_date ASC, updated_at DESC';
-
-  let rows = db.prepare(query).all(...params) as TenderRow[];
-
-  if (filters?.search && filters.search.trim()) {
-    const rawSearch = filters.search.trim();
-    const lowerSearch = rawSearch.toLowerCase();
-
-    const ftsQuery = buildFts5PrefixQuery(rawSearch);
-    const ftsMatchedRowIds = new Set<number>();
-    if (ftsQuery) {
-      try {
-        const hits = db.prepare('SELECT rowid FROM tenders_fts WHERE tenders_fts MATCH ?').all(ftsQuery) as {
-          rowid: number;
-        }[];
-        for (const h of hits) ftsMatchedRowIds.add(h.rowid);
-      } catch {
-        // Safe fallback to substring/semantic filters on exotic inputs
-      }
-    }
-
-    rows = rows.filter(row => {
-      if (typeof row.rowid === 'number' && ftsMatchedRowIds.has(row.rowid)) {
-        return true;
-      }
-
-      const titleMatch = (row.title || '').toLowerCase().includes(lowerSearch);
-      const orgMatch = (row.organization || '').toLowerCase().includes(lowerSearch);
-      const refMatch = (row.reference_no || '').toLowerCase().includes(lowerSearch);
-      const portalMatch = (row.portal_name || '').toLowerCase().includes(lowerSearch);
-      const descMatch = (row.description || '').toLowerCase().includes(lowerSearch);
-      const docMatch = (row.extracted_text || '').toLowerCase().includes(lowerSearch);
-
-      if (titleMatch || orgMatch || refMatch || portalMatch || descMatch || docMatch) {
-        return true;
-      }
-
-      // Hybrid Semantic Search fallback for natural-language queries (>= 4 chars)
-      if (lowerSearch.length >= 4) {
-        const candidateText = `${row.title || ''} ${row.organization || ''}`;
-        const sim = computeTextSemanticSimilarity(lowerSearch, candidateText, null, row.embedding);
-        if (sim >= 0.58) {
-          return true;
-        }
-      }
-
-      return false;
-    });
-  }
-
-  return attachDocJobCounts(rows.map(mapTenderRow));
-}
-
-export function getTenderById(id: string): Tender | null {
-  const row = db.prepare('SELECT * FROM tenders WHERE id = ?').get(id) as TenderRow | undefined;
-  if (!row) return null;
-  return attachDocJobCounts([mapTenderRow(row)])[0];
-}
-
-export function getTenderExtractedText(id: string): string {
-  const row = db.prepare('SELECT extracted_text FROM tenders WHERE id = ?').get(id) as
-    { extracted_text?: string | null } | undefined;
-  return row?.extracted_text || '';
-}
-
-function attachDocJobCounts(tenders: Tender[]): Tender[] {
-  if (tenders.length === 0) return tenders;
-  const countsByTender = new Map<string, { pending: number; processing: number; done: number; failed: number }>();
-
-  try {
-    const CHUNK_SIZE = 400;
-    for (let i = 0; i < tenders.length; i += CHUNK_SIZE) {
-      const ids = tenders.slice(i, i + CHUNK_SIZE).map(t => t.id);
-      const placeholders = ids.map(() => '?').join(', ');
-      const rows = db
-        .prepare(
-          `
-        SELECT tender_id, status, COUNT(*) AS n
-        FROM document_ingest_jobs
-        WHERE tender_id IN (${placeholders})
-        GROUP BY tender_id, status
-      `
-        )
-        .all(...ids) as { tender_id: string; status: string; n: number }[];
-      for (const r of rows) {
-        let c = countsByTender.get(r.tender_id);
-        if (!c) {
-          c = { pending: 0, processing: 0, done: 0, failed: 0 };
-          countsByTender.set(r.tender_id, c);
-        }
-        if (r.status in c) (c as Record<string, number>)[r.status] = r.n;
-      }
-    }
-  } catch {
-    return tenders;
-  }
-
-  return tenders.map(t => {
-    const c = countsByTender.get(t.id);
-    if (!c) return t;
-    return {
-      ...t,
-      doc_jobs_pending: c.pending,
-      doc_jobs_processing: c.processing,
-      doc_jobs_done: c.done,
-      doc_jobs_failed: c.failed
-    };
-  });
-}
-
 export function updateTenderStatus(id: string, newStatus: string, notes?: string) {
   const tender = getTenderById(id);
   if (!tender) return false;
@@ -391,39 +157,6 @@ export function updateTenderStatus(id: string, newStatus: string, notes?: string
 
   updateTx();
   return true;
-}
-
-/**
- * Calculates per-portal total and unread tender counts for active opportunities
- */
-export function getPortalTenderSummary(): {
-  portal_id: string;
-  portal_name: string;
-  total_count: number;
-  unread_count: number;
-}[] {
-  return db
-    .prepare(
-      `
-    WITH active_tenders AS (
-      SELECT portal_id, portal_name, viewed
-      FROM tenders
-      WHERE pipeline_status IN ('New Opportunity', 'Watching')
-        AND ${NOT_STAGING_SQL}
-        AND ${ACTIVE_UNEXPIRED_SQL}
-    )
-    SELECT 
-      t.portal_id as portal_id,
-      COALESCE(ph.portal_name, MAX(t.portal_name)) as portal_name,
-      COUNT(*) as total_count,
-      SUM(CASE WHEN t.viewed = 0 THEN 1 ELSE 0 END) as unread_count
-    FROM active_tenders t
-    LEFT JOIN portal_health ph ON ph.portal_id = t.portal_id
-    GROUP BY t.portal_id
-    ORDER BY unread_count DESC, total_count DESC
-  `
-    )
-    .all() as ReturnType<typeof getPortalTenderSummary>;
 }
 
 export function toggleTenderBookmark(id: string): { success: boolean; is_bookmarked: number } {

@@ -23,7 +23,6 @@ const ALLOWLIST: Record<string, { max: number; reason: string }> = {
     max: 724,
     reason: 'Detail shell; sections already extracted to inbox/ submodules.'
   },
-  'src/server/db/repositories/tendersRepo.ts': { max: 711, reason: 'Core tender queries and FTS search.' },
   'src/server/db/repositories/tenderIngestRepo.ts': {
     max: 682,
     reason: 'Ingest upsert and dossier merge transaction.'
