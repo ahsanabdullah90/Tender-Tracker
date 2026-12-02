@@ -73,7 +73,9 @@ function requestHtmlWithMetadata(
       settled = true;
       if (reportTopLevel && parsedUrlForTelemetry && isTransientNetworkError(err)) {
         const fields = errorFields(err);
-        const isTimeout = /ETIMEDOUT|ESOCKETTIMEDOUT|timed?\s*out/i.test(`${fields.code || ''} ${fields.message || ''}`);
+        const isTimeout = /ETIMEDOUT|ESOCKETTIMEDOUT|timed?\s*out/i.test(
+          `${fields.code || ''} ${fields.message || ''}`
+        );
         reportNetworkOutcome(parsedUrlForTelemetry.hostname, false, { isTimeout });
       }
       reject(err);

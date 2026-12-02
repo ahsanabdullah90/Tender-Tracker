@@ -132,8 +132,9 @@ export async function extractDocumentText(buf: Buffer, mimeType: string = ''): P
 
   if (isDocxBuffer(buf, mimeType)) {
     const mammoth = await import('mammoth');
-    const extractRawText = (mammoth as unknown as { extractRawText: (input: { buffer: Buffer }) => Promise<{ value?: string }> })
-      .extractRawText;
+    const extractRawText = (
+      mammoth as unknown as { extractRawText: (input: { buffer: Buffer }) => Promise<{ value?: string }> }
+    ).extractRawText;
     const res = await extractRawText({ buffer: buf });
     return { text: String(res?.value || ''), pages: 1, kind: 'docx' };
   }

@@ -94,7 +94,9 @@ export function extractHtmlDetailTargets(
     'script, style, nav, header, footer, select, option, form:not(#aspnetForm):not(#form1), .job-search, .search-form, .filter-bar, aside'
   ).remove();
 
-  const targetEl: AnyNode | null | undefined = isListing ? (findListingRowContainer($, tender)?.get(0) ?? null) : $('body').get(0);
+  const targetEl: AnyNode | null | undefined = isListing
+    ? (findListingRowContainer($, tender)?.get(0) ?? null)
+    : $('body').get(0);
   if (!targetEl) {
     return { found: false, isListing, detailText: '', discoveredUrls: [] };
   }

@@ -401,57 +401,57 @@ export function InboxScreen(props: InboxScreenProps) {
 
   // Keyboard Navigation: one window listener that always runs the latest handler.
   const handleGlobalKey = (e: KeyboardEvent) => {
-      if (addingManual || e.metaKey || e.ctrlKey || e.altKey) return;
-      const target = e.target as HTMLElement | null;
-      if (
-        (target instanceof Element && target.closest('[role="dialog"]')) ||
-        document.querySelector('[role="dialog"][aria-modal="true"]')
-      )
-        return;
-      const tag = target?.tagName?.toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) return;
+    if (addingManual || e.metaKey || e.ctrlKey || e.altKey) return;
+    const target = e.target as HTMLElement | null;
+    if (
+      (target instanceof Element && target.closest('[role="dialog"]')) ||
+      document.querySelector('[role="dialog"][aria-modal="true"]')
+    )
+      return;
+    const tag = target?.tagName?.toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) return;
 
-      if (e.key === '/') {
-        e.preventDefault();
-        searchInputRef.current?.focus();
-        return;
+    if (e.key === '/') {
+      e.preventDefault();
+      searchInputRef.current?.focus();
+      return;
+    }
+
+    if (e.key === '?') {
+      e.preventDefault();
+      setShortcutsOpen(true);
+      return;
+    }
+
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'j' || e.key === 'k') {
+      e.preventDefault();
+      const isDown = e.key === 'ArrowDown' || e.key === 'j';
+      const i = ordered.findIndex(t => t.id === selectedId);
+      const next = ordered[isDown ? i + 1 : i - 1];
+      if (next) {
+        setSelectedId(next.id);
+        markViewed(next.id);
+        const rowEl = document.querySelector(`[data-tender-id="${next.id}"]`) as HTMLElement | null;
+        rowEl?.scrollIntoView?.({ block: 'nearest' });
       }
+      return;
+    }
 
-      if (e.key === '?') {
-        e.preventDefault();
-        setShortcutsOpen(true);
-        return;
-      }
+    if (!selected) return;
 
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'j' || e.key === 'k') {
-        e.preventDefault();
-        const isDown = e.key === 'ArrowDown' || e.key === 'j';
-        const i = ordered.findIndex(t => t.id === selectedId);
-        const next = ordered[isDown ? i + 1 : i - 1];
-        if (next) {
-          setSelectedId(next.id);
-          markViewed(next.id);
-          const rowEl = document.querySelector(`[data-tender-id="${next.id}"]`) as HTMLElement | null;
-          rowEl?.scrollIntoView?.({ block: 'nearest' });
-        }
-        return;
-      }
-
-      if (!selected) return;
-
-      if (e.key === 't' || e.key === 'T') {
-        e.preventDefault();
-        act(selected, 'Under Review');
-      } else if (e.key === 'p' || e.key === 'P') {
-        e.preventDefault();
-        act(selected, 'Passed');
-      } else if (e.key === 'b' || e.key === 'B') {
-        e.preventDefault();
-        props.onToggleBookmark(selected.id);
-      } else if ((e.key === 'o' || e.key === 'O') && isSafeHttpUrl(selected.direct_url)) {
-        e.preventDefault();
-        window.open(selected.direct_url, '_blank', 'noopener,noreferrer');
-      }
+    if (e.key === 't' || e.key === 'T') {
+      e.preventDefault();
+      act(selected, 'Under Review');
+    } else if (e.key === 'p' || e.key === 'P') {
+      e.preventDefault();
+      act(selected, 'Passed');
+    } else if (e.key === 'b' || e.key === 'B') {
+      e.preventDefault();
+      props.onToggleBookmark(selected.id);
+    } else if ((e.key === 'o' || e.key === 'O') && isSafeHttpUrl(selected.direct_url)) {
+      e.preventDefault();
+      window.open(selected.direct_url, '_blank', 'noopener,noreferrer');
+    }
   };
   const handleGlobalKeyRef = useLatestRef(handleGlobalKey);
   useEffect(() => {
