@@ -108,12 +108,6 @@ export function sealSecret(plain: string | null | undefined): string | null {
   return SECRET_PREFIX + Buffer.concat([iv, tag, body]).toString('base64');
 }
 
-/**
- * Decrypts a sealed secret. Legacy plaintext values are returned as-is (they are re-sealed
- * on the next write or by {@link sealLegacySecrets}). A value that cannot be decrypted —
- * for example a backup restored under another Windows account — yields `null`, so the
- * feature reports "not configured" instead of sending garbage.
- */
 /** `app_settings` keys whose values are sealed at rest. */
 export const SECRET_SETTING_KEYS: ReadonlySet<string> = new Set([
   'gemini_api_key',
@@ -165,6 +159,36 @@ export function sealLegacySecrets(database: Database.Database): number {
   return sealed;
 }
 
+/** File name of the per-portal session cookie copy under `data/sessions/<portalId>/` (sealed, SEC-10). */
+export const SESSION_COOKIE_FILE = 'cookies.txt';
+
+/**
+ * Idempotent startup pass that seals plaintext `data/sessions/<portalId>/cookies.txt` files
+ * written by earlier versions (SEC-10). Files are rewritten in place, never deleted. Returns
+ * the number of files sealed.
+ */
+export function sealLegacySessionFiles(sessionsDir: string): number {
+  if (!fs.existsSync(sessionsDir)) return 0;
+  let sealed = 0;
+  for (const entry of fs.readdirSync(sessionsDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const file = path.join(sessionsDir, entry.name, SESSION_COOKIE_FILE);
+    if (!fs.existsSync(file)) continue;
+    const content = fs.readFileSync(file, 'utf8');
+    if (!content || isSealedSecret(content)) continue;
+    fs.writeFileSync(file, sealSecret(content), { encoding: 'utf8', mode: 0o600 });
+    sealed++;
+  }
+  if (sealed > 0) console.log(`[Secrets] Sealed ${sealed} legacy plaintext session cookie file(s).`);
+  return sealed;
+}
+
+/**
+ * Decrypts a sealed secret. Legacy plaintext values are returned as-is (they are re-sealed
+ * on the next write or by {@link sealLegacySecrets}). A value that cannot be decrypted —
+ * for example a backup restored under another Windows account — yields `null`, so the
+ * feature reports "not configured" instead of sending garbage.
+ */
 export function openSecret(stored: string | null | undefined): string | null {
   if (stored === null || stored === undefined) return null;
   if (!isSealedSecret(stored)) return stored;

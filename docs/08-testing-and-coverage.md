@@ -60,6 +60,8 @@ tests/
 - **Inbox List Logic**: `tests/ui/inbox-filters.test.ts` unit-tests the pure `inboxFilters.ts` rules (closed-tender protection, 48-hour window, portal summary ordering, filters, three sort orders, review-first triage and the CSV export URL) without rendering React.
 - **Local Origin Guard (`SEC-6`)**: `tests/api/local-origin-guard.test.ts` proves loopback-only `Host`, exact same-origin `Origin`, `Sec-Fetch-Site` gating, `TT_ALLOWED_HOSTS`, and the `403 FORBIDDEN` envelope on a cross-site backup download.
 - **Secrets at Rest (`SEC-8`)**: `tests/db/secret-cipher.test.ts` proves seal/open round-trips, tamper and wrong-key rejection, legacy plaintext migration, transparent repository sealing, and (on Windows) DPAPI key-file creation. `tests/setup/node-setup.ts` pins `TT_SECRET_KEY` so other suites never call DPAPI.
+- **Dossier Serving (`SEC-9`)**: `tests/api/routes.test.ts` proves every dossier response carries `nosniff`, PDFs render inline, and HTML/SVG dossiers are forced to download.
+- **Session Cookie Files (`SEC-10`)**: `tests/scraper/portalAuth.test.ts` proves a successful login writes `cookies.txt` sealed, and `tests/db/secret-cipher.test.ts` proves `sealLegacySessionFiles` seals plaintext files in place exactly once.
 - **Routes, Contracts & PDF Benchmark**: `tests/api/routes.test.ts` covers `/api/tenders/*`, `/api/portals/*`, `/api/tracks/*`, `/api/scan/*`, `/api/system/*`, `/api/vault/*`, `/api/proposals/*`, CSV formula neutralization, and dossier path-safety; `tests/unit/pdf-benchmark.test.ts` benchmarks deterministic local vs. Vision PDF extraction fixtures in isolation.
 
 ```powershell

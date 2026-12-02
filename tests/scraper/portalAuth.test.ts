@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { authenticatePortal } from '../../src/server/scrapers/portalAuth.js';
 import { initDatabase, getPortalHealthList, SESSIONS_DIR } from '../../src/server/db/index.js';
+import { openSecret } from '../../src/server/db/secretCipher.js';
 
 describe('portalAuth', () => {
   let server: http.Server;
@@ -60,7 +61,11 @@ describe('portalAuth', () => {
     // Verify cookies file written to SESSIONS_DIR
     const cookieFile = path.resolve(SESSIONS_DIR, 'tender_services', 'cookies.txt');
     expect(fs.existsSync(cookieFile)).toBe(true);
-    expect(fs.readFileSync(cookieFile, 'utf8')).toContain('session_secret_12345');
+    // SEC-10: the on-disk copy is sealed, never plaintext
+    const stored = fs.readFileSync(cookieFile, 'utf8');
+    expect(stored.startsWith('enc:v1:')).toBe(true);
+    expect(stored).not.toContain('session_secret_12345');
+    expect(openSecret(stored)).toContain('session_secret_12345');
 
     // Verify portal health status updated to online
     const portal = getPortalHealthList().find(p => p.portal_id === 'tender_services');

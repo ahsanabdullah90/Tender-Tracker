@@ -471,7 +471,7 @@ Inspects retention status, triggers an immediate retention and cleanup sweep (`?
 `prune-passed` deletes downloaded documents for tenders marked `Passed`. `reconcile` audits `data/dossiers/` against `cached_dossiers` in SQLite, removing orphan folders and pruning missing file references.
 
 ### `GET /api/dossiers/:tenderId/:filename`
-Serves a cached local bidding document from `src/server/routes/system.routes.ts` with strict path-traversal protection (`!filePath.startsWith(resolvedRoot + path.sep)`). Pass `?download=true` to force an attachment download.
+Serves a cached local bidding document from `src/server/routes/system.routes.ts` with strict path-traversal protection (`!filePath.startsWith(resolvedRoot + path.sep)`). Pass `?download=true` to force an attachment download. Every response carries `X-Content-Type-Options: nosniff`, and only `.pdf`, `.png`, `.jpg`/`.jpeg`, `.gif`, `.webp` and `.txt` render inline; any other type (for example `.html`, `.svg`, `.xml`, `.docx`) is always sent as an attachment (`SEC-9`).
 
 ### `GET /api/system/embedding-status`
 Returns the local `all-MiniLM-L6-v2` semantic embedding engine status and counts of total, indexed, and model-space-indexed tenders.

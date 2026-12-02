@@ -1,5 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import {
   SECRET_PREFIX,
   isSealedSecret,
@@ -18,7 +20,7 @@ import {
   updatePortalHealth,
   getPortalHealthList
 } from '../../src/server/db/index.js';
-import { sealLegacySecrets } from '../../src/server/db/secretCipher.js';
+import { sealLegacySecrets, sealLegacySessionFiles } from '../../src/server/db/secretCipher.js';
 
 describe('secretCipher (SEC-8 secrets sealed at rest)', () => {
   const originalKey = process.env.TT_SECRET_KEY;
@@ -130,5 +132,29 @@ describe('repositories seal secrets transparently', () => {
     expect(sealLegacySecrets(db)).toBe(0);
     expect(getAppSetting('gemini_api_key')).toBe('legacy-gemini');
     expect(getPortalAuthCredentials(portalId)?.password).toBe('legacy-pass');
+  });
+
+  it('SEC-10: sealLegacySessionFiles seals plaintext cookies.txt in place, once', () => {
+    const sessionsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-sessions-'));
+    try {
+      fs.mkdirSync(path.join(sessionsDir, 'portal_a'));
+      fs.mkdirSync(path.join(sessionsDir, 'portal_b'));
+      fs.mkdirSync(path.join(sessionsDir, 'chromium_profile'));
+      fs.writeFileSync(path.join(sessionsDir, 'portal_a', 'cookies.txt'), 'SID=plain-a');
+      fs.writeFileSync(path.join(sessionsDir, 'portal_b', 'cookies.txt'), sealSecret('SID=already-b'));
+
+      expect(sealLegacySessionFiles(sessionsDir)).toBe(1);
+      expect(sealLegacySessionFiles(sessionsDir)).toBe(0);
+
+      const a = fs.readFileSync(path.join(sessionsDir, 'portal_a', 'cookies.txt'), 'utf8');
+      expect(isSealedSecret(a)).toBe(true);
+      expect(openSecret(a)).toBe('SID=plain-a');
+      expect(openSecret(fs.readFileSync(path.join(sessionsDir, 'portal_b', 'cookies.txt'), 'utf8'))).toBe(
+        'SID=already-b'
+      );
+      expect(sealLegacySessionFiles(path.join(sessionsDir, 'missing'))).toBe(0);
+    } finally {
+      fs.rmSync(sessionsDir, { recursive: true, force: true });
+    }
   });
 });

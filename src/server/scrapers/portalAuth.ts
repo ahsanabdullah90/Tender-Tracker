@@ -3,6 +3,7 @@ import path from 'path';
 import { resolveSafeSubdir } from '../domain/fileUtils.js';
 import { isTlsFallbackError } from '../domain/tlsTransport.js';
 import { updatePortalHealth, SESSIONS_DIR } from '../db/index.js';
+import { sealSecret, SESSION_COOKIE_FILE } from '../db/secretCipher.js';
 import { asErrorLike } from '../../shared/errors.js';
 
 export interface AuthResult {
@@ -118,9 +119,12 @@ export async function authenticatePortal(
         }
       }
 
-      // Persist session cookies
+      // Persist the session cookies, sealed like the portal_health copy (SEC-10)
       if (cookieHeader) {
-        fs.writeFileSync(path.resolve(sessionDir, 'cookies.txt'), cookieHeader, 'utf8');
+        fs.writeFileSync(path.resolve(sessionDir, SESSION_COOKIE_FILE), sealSecret(cookieHeader), {
+          encoding: 'utf8',
+          mode: 0o600
+        });
       }
 
       updatePortalHealth(portalId, {

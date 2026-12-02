@@ -3,7 +3,8 @@ import { db, ensureDataDirectories } from './connection.js';
 import { type Migration, type MigrationRunResult, addColumnIfMissing, runMigrations } from './migrations.js';
 import { sanitizeOriginUrl } from '../../shared/documentUtils.js';
 import { PORTAL_DEFINITIONS } from '../domain/portalList.js';
-import { sealLegacySecrets } from './secretCipher.js';
+import { sealLegacySecrets, sealLegacySessionFiles } from './secretCipher.js';
+import { SESSIONS_DIR } from '../domain/paths.js';
 import { backfillExistingTenderDocumentJobs } from './repositories/ingestJobsRepo.js';
 import { backfillReferenceNorms, removeSelfSecondarySources } from './repositories/tendersRepo.js';
 import { reportIgnoredError } from '../../shared/errors.js';
@@ -495,6 +496,11 @@ export function initDatabase(database: Database.Database = db): MigrationRunResu
   seedDefaultDomainTracks(database);
   seedPortalHealth(database);
   sealLegacySecrets(database);
+  try {
+    sealLegacySessionFiles(SESSIONS_DIR);
+  } catch (err) {
+    reportIgnoredError('Secrets', err);
+  }
   return result;
 }
 
