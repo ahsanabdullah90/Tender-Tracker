@@ -103,13 +103,16 @@ export async function draftMarkdownWithAiOrFallback(params: {
       sections.push('\n## 1. Executive Summary & Firm Background');
       const boiler = verifiedCards.find(c => c.card_type === 'boilerplate_block');
       sections.push(
-        boiler?.fields?.summary || `${leadLabel} submits this technical proposal in response to ${tender.title}.`
+        String(boiler?.fields?.summary || '') ||
+          `${leadLabel} submits this technical proposal in response to ${tender.title}.`
       );
 
       sections.push('\n## 2. Technical Approach & Methodology');
       const meth = verifiedCards.find(c => c.card_type === 'methodology_block');
       sections.push(
-        meth?.fields?.summary || ragExcerpts || '[ACTION REQUIRED: Elaborate project-specific technical methodology]'
+        String(meth?.fields?.summary || '') ||
+          ragExcerpts ||
+          '[ACTION REQUIRED: Elaborate project-specific technical methodology]'
       );
 
       sections.push('\n## 3. Relevant Past Experience');

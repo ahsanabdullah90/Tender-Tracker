@@ -1,5 +1,5 @@
 import { db, generateRecordId, safeJsonParse } from '../connection.js';
-import { Tender, BidBrief } from '../../../shared/types.js';
+import { Tender, BidBrief, type CachedDossier } from '../../../shared/types.js';
 import { ACTIVE_UNEXPIRED_SQL, NOT_STAGING_SQL } from './tenderLifecycleRepo.js';
 import {
   buildTenderEmbeddingText,
@@ -422,7 +422,7 @@ export function getPortalTenderSummary(): {
     ORDER BY unread_count DESC, total_count DESC
   `
     )
-    .all() as any[];
+    .all() as ReturnType<typeof getPortalTenderSummary>;
 }
 
 export function toggleTenderBookmark(id: string): { success: boolean; is_bookmarked: number } {
@@ -487,7 +487,7 @@ export function updateTenderFields(
     description: string;
     direct_url: string;
     location: string | null;
-    cached_dossiers: any[];
+    cached_dossiers: CachedDossier[];
     has_corrigendum: number;
     deadline_source?: string | null;
     deadline_confidence?: string | null;
@@ -606,7 +606,7 @@ export function createManualTender(input: {
   domain_tracks?: string[];
   matched_keywords?: string[];
   match_score?: number;
-  cached_dossiers?: any[];
+  cached_dossiers?: CachedDossier[];
 }): Tender {
   const id = generateRecordId('tender-manual');
   const today = new Date().toISOString().slice(0, 10);

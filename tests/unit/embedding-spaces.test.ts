@@ -101,7 +101,7 @@ describe('Embedding vector spaces are never mixed', () => {
     db.prepare('UPDATE tenders SET embedding = ? WHERE id = ?').run(modelBlob, t.id);
 
     updateTenderFields(t.id, {
-      cached_dossiers: [{ label: 'x', localPath: '/x', mimeType: 'application/pdf' }],
+      cached_dossiers: [{ label: 'x', localPath: '/x', mimeType: 'application/pdf', originalUrl: '', sha256: '' }],
       closing_date: '2026-12-01T09:00:00.000Z'
     });
     expect(getEmbeddingSpace(tenderBlob(t.id))).toBe('minilm');

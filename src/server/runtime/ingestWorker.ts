@@ -392,7 +392,7 @@ async function processJob(
           return { outcome: 'deferred', visibleChange: false };
         }
         const status = failJob(job.id, (downloadErr as Error | null)?.message || 'Download failed', {
-          permanent: Boolean((downloadErr as any)?.permanent)
+          permanent: Boolean((downloadErr as { permanent?: unknown } | null)?.permanent)
         });
         refreshTenderDocFetchStatus(tender.id);
         if (status === 'failed') {

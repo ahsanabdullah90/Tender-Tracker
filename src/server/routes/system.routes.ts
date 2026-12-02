@@ -6,11 +6,9 @@ import {
   getValidatedQuery,
   maskApiKey,
   sendError,
-  v,
   validateBody,
   validateQuery,
-  type InferSchema,
-  type Schema
+  type InferSchema
 } from './routeUtils.js';
 import crypto from 'crypto';
 import path from 'path';
@@ -44,163 +42,28 @@ import { listSessionLogs, readSessionLog, getCurrentSessionFilename } from '../s
 import { getRetentionStatus, runRetentionCycle } from '../services/retention.js';
 import { reconcileDossiers } from '../services/dossierStore.js';
 import { getIngestBudgetSettings, updateIngestBudgetSettings } from '../services/ingestBudget.js';
-import { isValidEmailAddress, parseEmailRecipients, validateSmtpHost } from '../services/smtpDigest.js';
 import { generateTenderIcs } from '../services/calendarExport.js';
 import { isInboxTenderStatus } from '../../shared/types.js';
 import { asErrorLike, reportIgnoredError } from '../../shared/errors.js';
+import {
+  aiConfigSchema,
+  clearTendersSchema,
+  digestQuerySchema,
+  digestSettingsSchema,
+  digestTestSchema,
+  dryRunBodySchema,
+  dryRunQuerySchema,
+  exportCsvQuerySchema,
+  exportIcsQuerySchema,
+  extractFileSchema,
+  ingestBudgetsSchema,
+  logFileQuerySchema,
+  retentionSettingsSchema,
+  textAiConfigSchema
+} from './systemSchemas.js';
 
-const exportIcsQuerySchema = v.object({
-  tenderId: v.optional(v.string({ trim: true })),
-  scope: v.optional(v.oneOf(['pipeline', 'inbox', 'all'] as const))
-});
-
-const clearTendersSchema = v.object({
-  unreviewedOnly: v.optional(v.boolean())
-});
-
-const exportCsvQuerySchema = v.object({
-  track: v.optional(v.string()),
-  portal: v.optional(v.string()),
-  portalId: v.optional(v.string()),
-  status: v.optional(v.string()),
-  search: v.optional(v.string()),
-  bookmarkedOnly: v.optional(v.queryBoolean()),
-  corrigendumOnly: v.optional(v.queryBoolean()),
-  unreadOnly: v.optional(v.queryBoolean()),
-  watchingOnly: v.optional(v.queryBoolean()),
-  scope: v.optional(v.oneOf(['all', 'inbox', 'pipeline'] as const))
-});
-
-const ingestBudgetsSchema = v.object({
-  upfrontTimeBudgetSec: v.optional(v.number({ integer: true, min: 0, max: 3600 })),
-  maxFileMb: v.optional(v.number({ integer: true, min: 1, max: 200 })),
-  visionCallsPerScan: v.optional(v.number({ integer: true, min: 0, max: 500 })),
-  visionCallsPerDay: v.optional(v.number({ integer: true, min: 0, max: 5000 })),
-  aiTextCallsPerDay: v.optional(v.number({ integer: true, min: 0, max: 5000 }))
-});
-
-const aiConfigSchema = v.object({
-  apiKey: v.nullish(v.string())
-});
-
-const textAiConfigSchema = v.object({
-  apiKey: v.optional(v.nullish(v.string())),
-  baseUrl: v.optional(v.externalHttpUrl({ requiredMessage: 'Base URL must be a valid external http(s) URL' })),
-  model: v.optional(v.nonEmptyString('Model name cannot be empty'))
-});
-
-const extractFileSchema = v.object(
-  {
-    base64Data: v.optional(v.nonEmptyString()),
-    dataBase64: v.optional(v.nonEmptyString()),
-    mimeType: v.optional(v.string({ trim: true }))
-  },
-  {
-    refine: val =>
-      !val.base64Data && !val.dataBase64 ? [{ field: 'base64Data', message: 'base64Data is required' }] : null
-  }
-);
-
-const logFileQuerySchema = v.object({
-  download: v.optional(v.queryBoolean())
-});
-
-const dryRunQuerySchema = v.object({
-  dryRun: v.optional(v.queryBoolean())
-});
-
-const dryRunBodySchema = v.object({
-  dryRun: v.optional(v.boolean())
-});
-
-const retentionSettingsSchema = v.object({
-  autoClean: v.optional(v.boolean()),
-  graceDays: v.optional(v.number({ integer: true, min: 1, max: 365 })),
-  passedDays: v.optional(v.number({ integer: true, min: 1, max: 365 }))
-});
-
-const digestQuerySchema = v.object({
-  hours: v.optional(v.number({ coerce: true, min: 1, max: 336 }))
-});
-
-const optionalWebhookUrlSchema: Schema<string | undefined> = (input, field = 'webhookUrl') => {
-  if (input === undefined) return { ok: true, value: undefined };
-  if (typeof input !== 'string') {
-    return { ok: false, issues: [{ field, message: `${field} must be a string` }] };
-  }
-  if (!input.trim()) {
-    return { ok: true, value: '' };
-  }
-  return v.externalHttpUrl()(input, field);
-};
-
-const optionalSmtpHostSchema: Schema<string | undefined> = (input, field = 'smtp.host') => {
-  if (input === undefined) return { ok: true, value: undefined };
-  if (typeof input !== 'string') {
-    return { ok: false, issues: [{ field, message: `${field} must be a string` }] };
-  }
-  const trimmed = input.trim();
-  if (!trimmed) return { ok: true, value: '' };
-  const verdict = validateSmtpHost(trimmed);
-  if (!verdict.valid) {
-    return { ok: false, issues: [{ field, message: verdict.reason }] };
-  }
-  return { ok: true, value: trimmed };
-};
-
-const optionalEmailSchema: Schema<string | undefined> = (input, field = 'smtp.from') => {
-  if (input === undefined) return { ok: true, value: undefined };
-  if (typeof input !== 'string') {
-    return { ok: false, issues: [{ field, message: `${field} must be a string` }] };
-  }
-  const trimmed = input.trim();
-  if (!trimmed) return { ok: true, value: '' };
-  if (!isValidEmailAddress(trimmed)) {
-    return { ok: false, issues: [{ field, message: `${field} must be a valid email address` }] };
-  }
-  return { ok: true, value: trimmed };
-};
-
-const optionalRecipientListSchema: Schema<string | undefined> = (input, field = 'smtp.to') => {
-  if (input === undefined) return { ok: true, value: undefined };
-  if (typeof input !== 'string') {
-    return { ok: false, issues: [{ field, message: `${field} must be a string` }] };
-  }
-  const trimmed = input.trim();
-  if (!trimmed) return { ok: true, value: '' };
-  const parsed = parseEmailRecipients(trimmed);
-  if (parsed.length === 0 || parsed.length > 10) {
-    return { ok: false, issues: [{ field, message: `${field} must list 1 to 10 valid email addresses` }] };
-  }
-  const bad = parsed.find(addr => !isValidEmailAddress(addr));
-  if (bad) {
-    return { ok: false, issues: [{ field, message: `Invalid recipient email address: ${bad}` }] };
-  }
-  return { ok: true, value: parsed.join(', ') };
-};
-
-const digestSmtpSettingsSchema = v.object({
-  enabled: v.optional(v.boolean()),
-  host: optionalSmtpHostSchema,
-  port: v.optional(v.number({ integer: true, min: 1, max: 65535 })),
-  secure: v.optional(v.boolean()),
-  user: v.optional(v.string({ trim: true })),
-  pass: v.nullish(v.string()),
-  clearPassword: v.optional(v.boolean()),
-  from: optionalEmailSchema,
-  to: optionalRecipientListSchema
-});
-
-const digestSettingsSchema = v.object({
-  enabled: v.optional(v.boolean()),
-  webhookUrl: optionalWebhookUrlSchema,
-  withinHours: v.optional(v.number({ min: 1, max: 336 })),
-  smtp: v.optional(digestSmtpSettingsSchema)
-});
-
-const digestTestSchema = v.object({
-  channel: v.optional(v.oneOf(['webhook', 'email', 'all'] as const))
-});
+/** Dossier extensions safe to render inline from the console origin (no script-capable formats). */
+const INLINE_DOSSIER_EXTENSIONS = new Set(['.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.txt']);
 
 export function setShutdownHandler(handler: (() => void) | null): void {
   getDefaultRuntimeContext().setShutdownHandler(handler);
@@ -255,7 +118,12 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
       return res.status(404).send('Dossier file not found on disk');
     }
 
-    if (req.query?.download === '1' || req.query?.download === 'true') {
+    // SEC-9: dossier files come from third-party portals but are served from the console's own
+    // origin. Never let the browser sniff them into script, and render inline only types that cannot
+    // carry script (PDF, raster images, plain text); anything else (HTML, SVG, XML, Office) downloads.
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const forceDownload = req.query?.download === '1' || req.query?.download === 'true';
+    if (forceDownload || !INLINE_DOSSIER_EXTENSIONS.has(path.extname(filename).toLowerCase())) {
       return res.download(filePath, filename);
     }
 

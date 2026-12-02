@@ -11,7 +11,7 @@ import {
   mergeCookieHeaders
 } from '../domain/tlsTransport.js';
 import { isTransientNetworkError, reportNetworkOutcome, PASSIVE_SLOW_HTML_MS } from '../services/networkMonitor.js';
-import { asErrorLike } from '../../shared/errors.js';
+import { asErrorLike, errorFields, httpStatusError } from '../../shared/errors.js';
 
 export {
   LEGACY_TLS_TTL_MS,
@@ -68,11 +68,14 @@ function requestHtmlWithMetadata(
       }
       resolve(val);
     };
-    const finishReject = (err: any) => {
+    const finishReject = (err: unknown) => {
       if (settled) return;
       settled = true;
       if (reportTopLevel && parsedUrlForTelemetry && isTransientNetworkError(err)) {
-        const isTimeout = /ETIMEDOUT|ESOCKETTIMEDOUT|timed?\s*out/i.test(`${err?.code || ''} ${err?.message || ''}`);
+        const fields = errorFields(err);
+        const isTimeout = /ETIMEDOUT|ESOCKETTIMEDOUT|timed?\s*out/i.test(
+          `${fields.code || ''} ${fields.message || ''}`
+        );
         reportNetworkOutcome(parsedUrlForTelemetry.hostname, false, { isTimeout });
       }
       reject(err);
@@ -163,9 +166,7 @@ function requestHtmlWithMetadata(
             // Return challenge HTML so parsePortalHtml flags hitlRequired (Bug B4)
             return finishResolve({ html: errBody, finalUrl: url, cookies: nextCookies });
           }
-          const httpErr: any = new Error(`HTTP ${res.statusCode} from portal server`);
-          httpErr.statusCode = res.statusCode;
-          return finishReject(httpErr);
+          return finishReject(httpStatusError(`HTTP ${res.statusCode} from portal server`, res.statusCode ?? 0));
         });
         res.on('aborted', () => finishReject(new Error('Portal HTML stream aborted')));
         res.on('error', err => finishReject(err));
@@ -184,7 +185,7 @@ function requestHtmlWithMetadata(
         chunks.push(buf);
       });
       res.on('end', () => {
-        if ((res as any).complete === false) {
+        if (res.complete === false) {
           return finishReject(new Error('Portal HTML response truncated before completion'));
         }
         const fullBuf = Buffer.concat(chunks);
@@ -224,7 +225,7 @@ function requestHtmlWithMetadata(
         ? client.request(url, { ...reqOpts, method: 'POST' }, handleResponse)
         : client.get(url, reqOpts, handleResponse);
 
-    req.on('error', (err: any) => {
+    req.on('error', (err: NodeJS.ErrnoException) => {
       if (settled) return;
       const msg = String(err?.message || '');
       // 1. Retry HTTPS TLS / cipher-record failures (including wrong version number) with legacySslTolerantAgent first

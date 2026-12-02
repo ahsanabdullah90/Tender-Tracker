@@ -71,17 +71,22 @@ export function resetModelCooldownsForTests(): void {
   modelCooldownUntil.clear();
 }
 
+/** Status-or-code and message of a provider error, without assuming its shape. */
+function providerErrorInfo(err: unknown): { status: unknown; msg: string } {
+  if (!err || typeof err !== 'object') return { status: undefined, msg: String(err || '') };
+  const e = err as { status?: unknown; code?: unknown; message?: unknown };
+  return { status: e.status ?? e.code, msg: String(e.message || err || '') };
+}
+
 function isQuotaExhaustedError(err: unknown): boolean {
-  const status = (err as any)?.status ?? (err as any)?.code;
+  const { status, msg } = providerErrorInfo(err);
   if (status === 429) return true;
-  const msg = String((err as any)?.message || err || '');
   return /\b429\b|RESOURCE_EXHAUSTED|quota\s+exceeded/i.test(msg);
 }
 
 function isTransientOverloadError(err: unknown): boolean {
-  const status = (err as any)?.status ?? (err as any)?.code;
+  const { status, msg } = providerErrorInfo(err);
   if (status === 503 || status === 504) return true;
-  const msg = String((err as any)?.message || err || '');
   return /\b50[34]\b|UNAVAILABLE|DEADLINE_EXCEEDED|Service Unavailable/i.test(msg);
 }
 
@@ -112,8 +117,9 @@ export function getAiClient(apiKey: string): GoogleGenAI {
  * - Repairs trailing commas before closing braces
  * - Enforces typed fallback guarantees for all fields
  */
-function normalizeBidBrief(raw: any): BidBrief | undefined {
-  if (!raw || typeof raw !== 'object') return undefined;
+function normalizeBidBrief(input: unknown): BidBrief | undefined {
+  if (!input || typeof input !== 'object') return undefined;
+  const raw = input as Record<string, unknown>;
   const str = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
   const arr = (v: unknown): string[] =>
     Array.isArray(v)
@@ -151,7 +157,7 @@ function normalizeBidBrief(raw: any): BidBrief | undefined {
   };
 }
 
-function parseAiJsonObject<T = Record<string, any>>(raw: string | null | undefined): T | null {
+function parseAiJsonObject<T = Record<string, unknown>>(raw: string | null | undefined): T | null {
   if (!raw || typeof raw !== 'string') return null;
 
   let cleaned = raw
@@ -180,7 +186,7 @@ export function parseAndRepairTenderJson(
   raw: string | null | undefined,
   defaults?: { title?: string; organization?: string }
 ): OcrExtractedData | null {
-  const parsed = parseAiJsonObject<any>(raw);
+  const parsed = parseAiJsonObject<Record<string, unknown>>(raw);
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     if (raw && typeof raw === 'string') {
       console.warn('[Gemini] JSON parsing failed after repair attempt');
@@ -514,7 +520,7 @@ ${cleanDigest}`;
     });
 
     if (!rawText) return [];
-    const parsed = parseAiJsonObject<{ items?: any[] }>(rawText);
+    const parsed = parseAiJsonObject<{ items?: Array<Record<string, unknown> | null> }>(rawText);
     if (!parsed || !Array.isArray(parsed.items)) return [];
 
     const candidateLinks = extractMarkdownLinks(params.compactedHtml);
@@ -541,8 +547,8 @@ ${cleanDigest}`;
 
       const attachmentUrls = Array.isArray(rawItem.attachmentUrls)
         ? rawItem.attachmentUrls
-            .filter((u: unknown) => typeof u === 'string' && u.trim().length > 0)
-            .map((u: string) => resolveUrl(u, ''))
+            .filter((u: unknown): u is string => typeof u === 'string' && u.trim().length > 0)
+            .map(u => resolveUrl(u, ''))
             .filter(Boolean)
         : [];
 

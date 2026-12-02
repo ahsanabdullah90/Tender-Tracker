@@ -174,7 +174,7 @@ function parseDossierSha256s(cachedDossiersJson?: string | null): string[] {
   try {
     const arr = JSON.parse(cachedDossiersJson);
     if (!Array.isArray(arr)) return [];
-    return arr.map((d: any) => (typeof d?.sha256 === 'string' ? d.sha256 : '')).filter(Boolean);
+    return arr.map((d: { sha256?: unknown } | null) => (typeof d?.sha256 === 'string' ? d.sha256 : '')).filter(Boolean);
   } catch {
     return [];
   }

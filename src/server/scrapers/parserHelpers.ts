@@ -1,3 +1,4 @@
+import type { AnyNode } from 'domhandler';
 import * as cheerio from 'cheerio';
 import { BidBrief } from '../../shared/types.js';
 import { safeDecodeURIComponent, isImageUrl } from '../../shared/documentUtils.js';
@@ -104,7 +105,7 @@ export function extractRefFromText(text: string): string | undefined {
  * Strips repeated titles, dates, serial numbers, and generic button words from raw table/card text
  * so the summary never displays noisy table garbage. Returns empty string if no genuine scope text remains.
  */
-export function cleanRowSummary(rowText: string, title: string, $el?: cheerio.Cheerio<any>): string {
+export function cleanRowSummary(rowText: string, title: string, $el?: cheerio.Cheerio<AnyNode>): string {
   if ($el) {
     const paragraphs: string[] = [];
     $el.find('p').each((_, p) => {
@@ -216,7 +217,11 @@ export function sanitizeScrapedItems(items: RawScrapedItem[], portal: PortalDefi
   return cleaned;
 }
 
-export function collectRowAttachments($: cheerio.CheerioAPI, el: any, portal: PortalDefinition): string[] {
+export function collectRowAttachments(
+  $: cheerio.CheerioAPI,
+  el: AnyNode | undefined,
+  portal: PortalDefinition
+): string[] {
   const attachmentUrls: string[] = [];
   $(el)
     .find('a[href], a[data-downloadurl]')

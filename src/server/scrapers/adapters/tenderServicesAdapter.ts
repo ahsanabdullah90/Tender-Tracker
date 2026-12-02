@@ -1,3 +1,4 @@
+import type { AnyNode } from 'domhandler';
 import * as cheerio from 'cheerio';
 import { isCorrigendumLabel, isImageUrl } from '../../../shared/documentUtils.js';
 import { cleanHtmlText, RawScrapedItem, resolvePortalUrl } from '../parserHelpers.js';
@@ -6,7 +7,7 @@ import type { AdapterFieldUpdates, PortalAdapter } from './types.js';
 
 const GENERIC_TS_ORG_RX = /^(?:tender\s+services?(?:\s+pakistan)?|government\s*\/\s*procuring\s+agency)$/i;
 
-function extractAgencyFromRow($row: cheerio.Cheerio<any>): string {
+function extractAgencyFromRow($row: cheerio.Cheerio<AnyNode>): string {
   // 1. Visible company_sub_link
   const visible = cleanHtmlText($row.find('a#company_sub_link, a[id="company_sub_link"]').first().text());
   if (visible && !GENERIC_TS_ORG_RX.test(visible)) {

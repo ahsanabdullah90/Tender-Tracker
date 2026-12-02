@@ -254,7 +254,7 @@ describe('System Governance, Security & Operational Invariants', () => {
     });
   });
 
-  describe('GOV-3: Zero circular imports across src/', () => {
+  describe('GOV-8: Zero circular imports across src/', () => {
     it('contains zero static or dynamic import cycles across src/', () => {
       const srcRoot = path.resolve(__dirname, '../../src');
       const files: string[] = [];
@@ -297,33 +297,58 @@ describe('System Governance, Security & Operational Invariants', () => {
         graph.set(file, targets);
       }
 
-      const cycles = new Set<string>();
-      const dfs = (node: string, stack: string[], onPath: Set<string>) => {
+      // Tarjan's strongly-connected components: linear in the size of the graph, unlike
+      // enumerating every simple path (which grows exponentially as modules are split).
+      // Any component with more than one module, or a module importing itself, is a cycle.
+      const cycles: string[] = [];
+      const indexOf = new Map<string, number>();
+      const lowLink = new Map<string, number>();
+      const onStack = new Set<string>();
+      const stack: string[] = [];
+      let nextIndex = 0;
+      const strongConnect = (node: string) => {
+        indexOf.set(node, nextIndex);
+        lowLink.set(node, nextIndex);
+        nextIndex++;
+        stack.push(node);
+        onStack.add(node);
         for (const target of graph.get(node) || []) {
-          const idx = stack.indexOf(target);
-          if (idx !== -1) {
-            const cycleNodes = stack.slice(idx).map(p => path.relative(srcRoot, p).replace(/\\/g, '/'));
-            const minNode = cycleNodes.reduce((a, b) => (a < b ? a : b));
-            const minIdx = cycleNodes.indexOf(minNode);
-            const normalized = [...cycleNodes.slice(minIdx), ...cycleNodes.slice(0, minIdx), minNode].join(' -> ');
-            cycles.add(normalized);
-          } else if (!onPath.has(target)) {
-            const next = new Set(onPath);
-            next.add(target);
-            dfs(target, [...stack, target], next);
+          if (!indexOf.has(target)) {
+            strongConnect(target);
+            lowLink.set(node, Math.min(lowLink.get(node)!, lowLink.get(target)!));
+          } else if (onStack.has(target)) {
+            lowLink.set(node, Math.min(lowLink.get(node)!, indexOf.get(target)!));
+          }
+        }
+        if (lowLink.get(node) === indexOf.get(node)) {
+          const component: string[] = [];
+          let member: string;
+          do {
+            member = stack.pop()!;
+            onStack.delete(member);
+            component.push(member);
+          } while (member !== node);
+          const selfLoop = component.length === 1 && (graph.get(node) || []).includes(node);
+          if (component.length > 1 || selfLoop) {
+            cycles.push(
+              component
+                .map(p => path.relative(srcRoot, p).replace(/\\/g, '/'))
+                .sort()
+                .join(' <-> ')
+            );
           }
         }
       };
 
       for (const file of files) {
-        dfs(file, [file], new Set([file]));
+        if (!indexOf.has(file)) strongConnect(file);
       }
 
-      expect([...cycles].sort()).toEqual([]);
+      expect(cycles.sort()).toEqual([]);
     });
   });
 
-  describe('GOV-4 (Layer Boundaries): Unidirectional server architecture', () => {
+  describe('GOV-9 (Layer Boundaries): Unidirectional server architecture', () => {
     it('enforces shared -> domain -> db -> services -> scrapers -> runtime -> routes without upward imports', () => {
       const srcRoot = path.resolve(__dirname, '../../src');
       const files: string[] = [];

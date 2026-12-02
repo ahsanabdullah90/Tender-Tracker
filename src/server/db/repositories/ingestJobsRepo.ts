@@ -605,7 +605,7 @@ export function getJobSummaryForTender(tenderId: string, database: Database.Data
     .all(tenderId) as { status: IngestJobStatus; n: number }[];
   const summary: JobSummary = { pending: 0, processing: 0, done: 0, failed: 0, total: 0 };
   for (const r of rows) {
-    if (r.status in summary) (summary as any)[r.status] = r.n;
+    if (r.status in summary) summary[r.status] = r.n;
     summary.total += r.n;
   }
   return summary;

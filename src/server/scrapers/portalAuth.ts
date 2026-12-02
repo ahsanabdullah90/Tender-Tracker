@@ -3,6 +3,7 @@ import path from 'path';
 import { resolveSafeSubdir } from '../domain/fileUtils.js';
 import { isTlsFallbackError } from '../domain/tlsTransport.js';
 import { updatePortalHealth, SESSIONS_DIR } from '../db/index.js';
+import { sealSecret, SESSION_COOKIE_FILE } from '../db/secretCipher.js';
 import { asErrorLike } from '../../shared/errors.js';
 
 export interface AuthResult {
@@ -49,7 +50,7 @@ export async function authenticatePortal(
       params.append('email', username);
       params.append('password', password);
 
-      const requestOptions = {
+      const requestOptions: RequestInit = {
         method: 'POST',
         redirect: 'manual',
         signal: AbortSignal.timeout(15000),
@@ -64,7 +65,7 @@ export async function authenticatePortal(
       };
       let res: Response;
       try {
-        res = await fetch(loginUrl, requestOptions as any);
+        res = await fetch(loginUrl, requestOptions);
       } catch (errCaught) {
         const err = asErrorLike(errCaught);
         const cause = err.cause ? asErrorLike(err.cause) : err;
@@ -85,10 +86,10 @@ export async function authenticatePortal(
         throw err;
       }
 
-      if (typeof (res as any).status === 'number' && (res as any).status >= 400) {
+      if (typeof res.status === 'number' && res.status >= 400) {
         return {
           success: false,
-          message: `Login endpoint returned HTTP ${(res as any).status}. Please verify credentials or login URL.`
+          message: `Login endpoint returned HTTP ${res.status}. Please verify credentials or login URL.`
         };
       }
 
@@ -108,8 +109,8 @@ export async function authenticatePortal(
 
       // Extract cookies from Set-Cookie headers
       let cookieHeader = '';
-      if (typeof (res.headers as any).getSetCookie === 'function') {
-        const rawCookies: string[] = (res.headers as any).getSetCookie();
+      if (typeof res.headers.getSetCookie === 'function') {
+        const rawCookies: string[] = res.headers.getSetCookie();
         cookieHeader = rawCookies.map(c => c.split(';')[0]).join('; ');
       } else {
         const raw = res.headers.get('set-cookie');
@@ -118,9 +119,12 @@ export async function authenticatePortal(
         }
       }
 
-      // Persist session cookies
+      // Persist the session cookies, sealed like the portal_health copy (SEC-10)
       if (cookieHeader) {
-        fs.writeFileSync(path.resolve(sessionDir, 'cookies.txt'), cookieHeader, 'utf8');
+        fs.writeFileSync(path.resolve(sessionDir, SESSION_COOKIE_FILE), sealSecret(cookieHeader), {
+          encoding: 'utf8',
+          mode: 0o600
+        });
       }
 
       updatePortalHealth(portalId, {

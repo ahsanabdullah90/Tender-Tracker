@@ -1,9 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ExternalLink, Sparkles, TriangleAlert } from 'lucide-react';
 import { Tender, CorrigendumLog, DocumentQueueStatus } from '../../../shared/types';
 import { isSafeHttpUrl } from '../../../shared/documentUtils';
 import { Button, Chip, Tabs } from '../../ui';
 import { apiMutate } from '../../utils/apiClient';
+import { useLatestRef } from '../../utils/hooks';
 import { asList, fileToBase64, humanizeCode, isSemanticKeyword, keywordText } from '../../utils/format';
 import { DeleteTenderModal } from './DeleteTenderModal';
 import {
@@ -71,19 +72,16 @@ export function Detail({
 }: DetailProps) {
   const [currentTender, setCurrentTender] = useState<Tender>(tender);
   const [notes, setNotes] = useState(tender.status_notes || '');
-  const notesRef = useRef(notes);
-  notesRef.current = notes;
+  const notesRef = useLatestRef(notes);
   const [noteState, setNoteState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
   const lastSavedNotesRef = useRef(tender.status_notes || '');
   const hasPendingNotesRef = useRef(false);
   const prevTenderIdRef = useRef<string>(tender.id);
   const autoFetchedIdsRef = useRef<Set<string>>(new Set());
-  const onSaveNotesRef = useRef(onSaveNotes);
-  onSaveNotesRef.current = onSaveNotes;
-  const onTenderDeletedRef = useRef(onTenderDeleted);
-  onTenderDeletedRef.current = onTenderDeleted;
-  const onTenderUpdatedRef = useRef(onTenderUpdated);
-  onTenderUpdatedRef.current = onTenderUpdated;
+  const onSaveNotesRef = useLatestRef(onSaveNotes);
+  const onTenderDeletedRef = useLatestRef(onTenderDeleted);
+  const onTenderUpdatedRef = useLatestRef(onTenderUpdated);
+  const tenderRef = useLatestRef(tender);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [analyzing, setAnalyzing] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -97,6 +95,8 @@ export function Detail({
   const [retryingDocs, setRetryingDocs] = useState(false);
 
   useEffect(() => {
+    // Stays an effect: switching tenders must first persist the previous tender's unsaved notes.
+    // oxlint-disable-next-line react/set-state-in-effect -- prop sync coupled to a save side effect
     setCurrentTender(tender);
     if (prevTenderIdRef.current !== tender.id) {
       if (hasPendingNotesRef.current && notesRef.current !== lastSavedNotesRef.current) {
@@ -116,26 +116,29 @@ export function Detail({
       setNotes(tender.status_notes || '');
       lastSavedNotesRef.current = tender.status_notes || '';
     }
-  }, [tender]);
+  }, [tender, notesRef, onSaveNotesRef]);
 
-  useEffect(() => {
-    return () => {
-      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
-      if (hasPendingNotesRef.current && notesRef.current !== lastSavedNotesRef.current) {
-        hasPendingNotesRef.current = false;
-        void Promise.resolve(onSaveNotesRef.current(prevTenderIdRef.current, notesRef.current)).catch(() => {});
-      }
-    };
-  }, []);
+  /** On unmount: stop the copy-feedback timer and flush unsaved notes, reading the values current then. */
+  const flushOnUnmount = useCallback(() => {
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    if (hasPendingNotesRef.current && notesRef.current !== lastSavedNotesRef.current) {
+      hasPendingNotesRef.current = false;
+      void Promise.resolve(onSaveNotesRef.current(prevTenderIdRef.current, notesRef.current)).catch(() => {});
+    }
+  }, [notesRef, onSaveNotesRef]);
+  useEffect(() => flushOnUnmount, [flushOnUnmount]);
 
+  // Keyed on the tender id only: a refresh of the same tender must not re-trigger the fetch.
+  const tenderId = tender.id;
   useEffect(() => {
-    if (!hasAutoFetchableDocuments(tender) || autoFetchedIdsRef.current.has(tender.id)) {
+    const autoFetchedIds = autoFetchedIdsRef.current;
+    if (!hasAutoFetchableDocuments(tenderRef.current) || autoFetchedIds.has(tenderId)) {
       return;
     }
     let completed = false;
-    autoFetchedIdsRef.current.add(tender.id);
+    autoFetchedIds.add(tenderId);
     const controller = new AbortController();
-    const targetTenderId = tender.id;
+    const targetTenderId = tenderId;
     setFetchingDocs(true);
 
     void apiMutate<{ expired?: boolean; message?: string; tender?: Tender }>(
@@ -160,7 +163,7 @@ export function Detail({
         }
       })
       .catch(() => {
-        autoFetchedIdsRef.current.delete(targetTenderId);
+        autoFetchedIds.delete(targetTenderId);
       })
       .finally(() => {
         if (!controller.signal.aborted && prevTenderIdRef.current === targetTenderId) {
@@ -171,11 +174,11 @@ export function Detail({
     return () => {
       controller.abort();
       if (!completed) {
-        autoFetchedIdsRef.current.delete(targetTenderId);
+        autoFetchedIds.delete(targetTenderId);
       }
       setFetchingDocs(false);
     };
-  }, [tender.id]);
+  }, [tenderId, tenderRef, onTenderDeletedRef, onTenderUpdatedRef]);
 
   const keywords = asList<string>(currentTender.matched_keywords);
   const files = asList<{ label?: string; localPath: string; mimeType?: string; docType?: string; sizeBytes?: number }>(
@@ -227,7 +230,7 @@ export function Detail({
       })();
     }, 700);
     return () => clearTimeout(timer);
-  }, [notes, currentTender.id]);
+  }, [notes, currentTender.id, onSaveNotesRef]);
 
   const handleTrackClick = () => {
     if (notes !== lastSavedNotesRef.current) {
@@ -553,7 +556,7 @@ export function Detail({
           />
         )}
 
-        {detailTab === 'studio' && <ProposalStudioSection tender={currentTender} />}
+        {detailTab === 'studio' && <ProposalStudioSection key={currentTender.id} tender={currentTender} />}
 
         {detailTab === 'overview' && (
           /*
@@ -606,6 +609,7 @@ export function Detail({
               {/* Scope / Summary Section with Keyword Highlighting */}
               <div className="order-3 min-w-0">
                 <DetailSummarySection
+                  key={currentTender.id}
                   tender={currentTender}
                   keywords={keywords}
                   docState={docState}
@@ -656,6 +660,7 @@ export function Detail({
               {/* Documents / Dossiers Section */}
               <div className="order-4 min-w-0">
                 <DossierSection
+                  key={currentTender.id}
                   tenderId={currentTender.id}
                   files={files}
                   docState={docState}

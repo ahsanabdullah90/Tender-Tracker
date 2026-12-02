@@ -3,6 +3,7 @@ import { AlertCircle } from 'lucide-react';
 import { Tender, CachedDossier } from '../../../shared/types';
 import { Button, Dialog } from '../../ui';
 import { asList } from '../../utils/format';
+import { useResetOnChange } from '../../utils/hooks';
 import { asErrorLike } from '../../../shared/errors.js';
 
 interface PassConfirmModalProps {
@@ -16,9 +17,7 @@ export function PassConfirmModal({ tender, isOpen, onClose, onConfirmPass }: Pas
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
 
-  React.useEffect(() => {
-    setErrorMsg(null);
-  }, [isOpen, tender.id]);
+  useResetOnChange(`${isOpen}|${tender.id}`, () => setErrorMsg(null));
 
   const dossiers = asList<CachedDossier>(tender.cached_dossiers);
   const hasNotes = Boolean(tender.status_notes && tender.status_notes.trim());

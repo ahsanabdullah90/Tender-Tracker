@@ -17,6 +17,7 @@ import {
   deletePortal,
   cleanupDeletedPortalResources,
   updatePortalHealth,
+  type PortalHealthUpdate,
   savePortalCredentials,
   getPortalAuthCredentials
 } from '../db/index.js';
@@ -25,7 +26,6 @@ import { PORTAL_DEFINITIONS } from '../domain/portalList.js';
 import { authenticatePortal } from '../scrapers/portalAuth.js';
 import { healPortalConnection, getActivePortalsList } from '../scrapers/crawlerEngine.js';
 import { sanitizeOriginUrl } from '../../shared/documentUtils.js';
-import type { PortalHealth } from '../../shared/types.js';
 
 const optionalExternalUrlOrBlank: Schema<string | undefined> = (input, field = 'url') => {
   if (input === undefined || input === null) {
@@ -178,12 +178,12 @@ export function createPortalsRouter(ctx: RuntimeContext = getDefaultRuntimeConte
     }
 
     const body = getValidatedBody<InferSchema<typeof updatePortalSchema>>(res, req);
-    const updates: Partial<PortalHealth> = {
+    const updates: PortalHealthUpdate = {
       ...(body.portal_name !== undefined ? { portal_name: body.portal_name } : {}),
       ...(body.category !== undefined ? { category: body.category } : {}),
       ...(body.base_url !== undefined ? { base_url: sanitizeOriginUrl(body.base_url, body.base_url) } : {}),
       ...(body.tenders_url !== undefined ? { tenders_url: body.tenders_url } : {}),
-      ...(body.login_url !== undefined ? { login_url: body.login_url || (null as any) } : {}),
+      ...(body.login_url !== undefined ? { login_url: body.login_url || null } : {}),
       ...(body.tier !== undefined ? { tier: body.tier } : {}),
       ...(body.access_mode !== undefined ? { access_mode: body.access_mode } : {}),
       ...(body.verified_status !== undefined ? { verified_status: body.verified_status } : {}),

@@ -20,7 +20,50 @@ export interface LocalOcrPorts {
   rasterizePdf: (buf: Buffer, maxPages?: number) => Promise<Buffer[]>;
 }
 
-let tesseractWorkerPromise: Promise<any> | null = null;
+/** Narrow structural views of the optional OCR/raster libraries, which are imported dynamically. */
+interface TesseractWorkerLike {
+  recognize(image: Buffer): Promise<{ data?: { text?: string } }>;
+  terminate?: () => Promise<unknown>;
+}
+type CreateTesseractWorker = (lang: string, oem: number, opts: Record<string, unknown>) => Promise<TesseractWorkerLike>;
+interface TesseractModuleLike {
+  createWorker?: CreateTesseractWorker;
+  default?: { createWorker?: CreateTesseractWorker };
+}
+interface Canvas2DLike {
+  drawImage: (src: unknown, ...rest: unknown[]) => void;
+}
+interface CanvasElementLike {
+  width: number;
+  height: number;
+  getContext(kind: '2d'): Canvas2DLike;
+  toBuffer(mime: 'image/png'): Buffer;
+}
+interface CanvasPair {
+  canvas: CanvasElementLike;
+  context: Canvas2DLike;
+}
+interface CanvasModuleLike {
+  createCanvas?: (width: number, height: number) => CanvasElementLike;
+  Image?: new () => { src: Buffer };
+  default?: unknown;
+  [key: string]: unknown;
+}
+interface PdfPageLike {
+  getViewport(opts: { scale: number }): { width: number; height: number };
+  render(opts: Record<string, unknown>): { promise: Promise<void> };
+  cleanup?: () => void;
+}
+interface PdfDocumentLike {
+  numPages: number;
+  getPage(pageNumber: number): Promise<PdfPageLike>;
+  destroy(): Promise<void>;
+}
+interface PdfjsLike {
+  getDocument(opts: Record<string, unknown>): { promise: Promise<PdfDocumentLike> };
+}
+
+let tesseractWorkerPromise: Promise<TesseractWorkerLike> | null = null;
 let ocrMutex: Promise<void> = Promise.resolve();
 
 function withOcrMutex<T>(task: () => Promise<T>): Promise<T> {
@@ -43,11 +86,11 @@ function hasCachedTrainedData(): boolean {
   }
 }
 
-async function getOrCreateTesseractWorker(): Promise<any> {
+async function getOrCreateTesseractWorker(): Promise<TesseractWorkerLike> {
   if (!tesseractWorkerPromise) {
     tesseractWorkerPromise = (async () => {
       const modName = 'tesseract.js';
-      const tesseract: any = await import(modName);
+      const tesseract = (await import(modName)) as TesseractModuleLike;
       const createWorker = tesseract.createWorker || tesseract.default?.createWorker;
       if (typeof createWorker !== 'function') {
         throw new Error('tesseract.js createWorker export not found');
@@ -82,11 +125,13 @@ export async function rasterizePdfDefault(
 ): Promise<Buffer[]> {
   if (process.env.VITEST && !hasCachedTrainedData()) return [];
 
-  const pdfjs: any = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const pdfjs = (await import('pdfjs-dist/legacy/build/pdf.mjs')) as unknown as PdfjsLike;
   const canvasModName = '@napi-rs/canvas';
-  const canvasLib: any = await import(canvasModName);
-  const resolvedCanvas =
-    canvasLib.default && typeof canvasLib.default === 'object' ? { ...canvasLib.default, ...canvasLib } : canvasLib;
+  const canvasLib = (await import(canvasModName)) as CanvasModuleLike;
+  const resolvedCanvas: CanvasModuleLike =
+    canvasLib.default && typeof canvasLib.default === 'object'
+      ? { ...(canvasLib.default as CanvasModuleLike), ...canvasLib }
+      : canvasLib;
   const createCanvas = resolvedCanvas.createCanvas;
   if (typeof createCanvas !== 'function') {
     throw new Error('@napi-rs/canvas createCanvas export not found');
@@ -104,14 +149,15 @@ export async function rasterizePdfDefault(
 
   // Guard 9-arg ctx.drawImage(CanvasElement, ...) calls in @napi-rs/canvas on Windows by
   // converting auxiliary CanvasElement sources to PNG-backed Image instances first.
-  const wrapContextDrawImage = (rawCtx: any) => {
+  const wrapContextDrawImage = (rawCtx: Canvas2DLike): Canvas2DLike => {
     if (!rawCtx || typeof rawCtx.drawImage !== 'function') return rawCtx;
     const origDrawImage = rawCtx.drawImage.bind(rawCtx);
-    rawCtx.drawImage = (src: any, ...rest: any[]) => {
-      if (src && typeof src.toBuffer === 'function' && typeof ImageCtor === 'function') {
-        if (!src.width || !src.height) return;
+    rawCtx.drawImage = (src: unknown, ...rest: unknown[]) => {
+      const canvasSrc = src as Partial<CanvasElementLike> | null;
+      if (canvasSrc && typeof canvasSrc.toBuffer === 'function' && typeof ImageCtor === 'function') {
+        if (!canvasSrc.width || !canvasSrc.height) return;
         const img = new ImageCtor();
-        img.src = src.toBuffer('image/png');
+        img.src = canvasSrc.toBuffer('image/png');
         return origDrawImage(img, ...rest);
       }
       return origDrawImage(src, ...rest);
@@ -120,16 +166,16 @@ export async function rasterizePdfDefault(
   };
 
   const canvasFactory = {
-    create(width: number, height: number) {
+    create(width: number, height: number): CanvasPair {
       const canvas = createCanvas(Math.max(1, Math.ceil(width)), Math.max(1, Math.ceil(height)));
       const context = wrapContextDrawImage(canvas.getContext('2d'));
       return { canvas, context };
     },
-    reset(pair: { canvas: any; context: any }, width: number, height: number) {
+    reset(pair: CanvasPair, width: number, height: number) {
       pair.canvas.width = Math.max(1, Math.ceil(width));
       pair.canvas.height = Math.max(1, Math.ceil(height));
     },
-    destroy(pair: { canvas: any; context: any }) {
+    destroy(pair: CanvasPair) {
       pair.canvas.width = 0;
       pair.canvas.height = 0;
     }
@@ -149,8 +195,8 @@ export async function rasterizePdfDefault(
   try {
     const limit = Math.min(doc.numPages, Math.max(1, maxPages));
     for (let p = 1; p <= limit; p++) {
-      let target: { canvas: any; context: any } | null = null;
-      let page: any = null;
+      let target: CanvasPair | null = null;
+      let page: PdfPageLike | null = null;
       try {
         page = await doc.getPage(p);
         const viewport = page.getViewport({ scale: 2.0 });

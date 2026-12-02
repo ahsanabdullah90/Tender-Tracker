@@ -17,8 +17,9 @@ import { retrieveTopChunks } from './ragService.js';
 import type { CompanyProfile, ComplianceGapItem, GapReport, KnowledgeCard, Tender } from '../../shared/types.js';
 import { asErrorLike } from '../../shared/errors.js';
 
-function normalizeGapItem(raw: any): ComplianceGapItem | null {
-  if (!raw || typeof raw !== 'object') return null;
+function normalizeGapItem(input: unknown): ComplianceGapItem | null {
+  if (!input || typeof input !== 'object') return null;
+  const raw = input as Record<string, unknown>;
   const area = typeof raw.area === 'string' && raw.area.trim() ? raw.area.trim() : 'General Compliance';
   const description = typeof raw.description === 'string' ? raw.description.trim() : '';
   const requirement = typeof raw.requirement === 'string' && raw.requirement.trim() ? raw.requirement.trim() : area;

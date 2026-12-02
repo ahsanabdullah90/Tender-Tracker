@@ -51,7 +51,7 @@ import {
   getDigestSettings,
   updateDigestSettings
 } from '../../src/server/db/repositories/systemRepo.js';
-import { runAuditCleanup } from '../../src/server/db/schema.js';
+import { runAuditCleanup, seedPortalHealth } from '../../src/server/db/schema.js';
 import { serializeEmbedding, getEmbeddingSpace, EMBEDDING_DIM } from '../../src/server/domain/embeddingService.js';
 
 describe('Database and Repository Layer', () => {
@@ -75,6 +75,21 @@ describe('Database and Repository Layer', () => {
       expect(tables).toContain('pipeline_audit_logs');
       expect(tables).toContain('domain_tracks');
       expect(tables).toContain('portal_health');
+    });
+
+    it('backfills a missing portal login_url from PORTAL_DEFINITIONS without SQL errors', () => {
+      db.prepare("UPDATE portal_health SET login_url = '' WHERE portal_id = 'tender_services'").run();
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        seedPortalHealth();
+        const row = db.prepare("SELECT login_url FROM portal_health WHERE portal_id = 'tender_services'").get() as {
+          login_url: string | null;
+        };
+        expect(row.login_url).toBe('https://tenderservice.pk/permits/login.php');
+        expect(warn.mock.calls.filter(args => String(args[0]).includes('[Migration]'))).toEqual([]);
+      } finally {
+        warn.mockRestore();
+      }
     });
 
     it('seeds default domain tracks', () => {

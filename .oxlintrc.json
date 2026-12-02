@@ -35,6 +35,7 @@
     "react/purity": "warn",
     "react/exhaustive-effect-dependencies": "off",
     "react/memo-dependencies": "warn",
+    "react/no-unstable-nested-components": ["warn", { "allowAsProps": true }],
     "vitest/require-mock-type-parameters": "off",
     "vitest/no-conditional-expect": "off",
     "vitest/no-conditional-tests": "off",

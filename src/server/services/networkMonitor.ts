@@ -99,7 +99,7 @@ function defaultProbeEndpoint(
       finish({ ok: false, latencyMs: null, error: 'Probe timed out' });
     });
 
-    req.on('error', (err: any) => {
+    req.on('error', (err: NodeJS.ErrnoException) => {
       finish({ ok: false, latencyMs: null, error: err?.code || err?.message || 'Network error' });
     });
 
@@ -400,7 +400,8 @@ export function isDeepScanPending(): boolean {
  * without exhausting job retries) from deterministic HTTP 4xx/5xx or invalid-file failures.
  */
 export function isTransientNetworkError(err: unknown): boolean {
-  const anyErr = err as any;
+  const anyErr: { statusCode?: unknown; status?: unknown; code?: unknown; name?: unknown; message?: unknown } | null =
+    err && typeof err === 'object' ? err : null;
   const status = Number(anyErr?.statusCode ?? anyErr?.status ?? 0);
   if (status >= 400 && status < 600) return false;
 

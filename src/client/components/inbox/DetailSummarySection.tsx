@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Pencil, Sparkles } from 'lucide-react';
 import type { Tender } from '../../../shared/types';
 import { Button, Chip, FIELD_INPUT_CLASS } from '../../ui';
@@ -30,10 +30,7 @@ export function DetailSummarySection({
   const [savingDetails, setSavingDetails] = useState(false);
   const [editForm, setEditForm] = useState(() => buildEditForm(tender));
 
-  useEffect(() => {
-    setEditingDetails(false);
-    setEditForm(buildEditForm(tender));
-  }, [tender.id]);
+  // Edit state is per tender: Detail remounts this section with key={tender.id}.
 
   const handleSaveDetails = async () => {
     setSavingDetails(true);

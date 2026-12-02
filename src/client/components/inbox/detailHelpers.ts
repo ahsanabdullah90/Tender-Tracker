@@ -37,15 +37,7 @@ export function buildEditForm(t: Tender) {
 
 export type EditTenderForm = ReturnType<typeof buildEditForm>;
 
-/** Re-renders its caller once per interval and returns the current timestamp cleanly. */
-export function useTick(ms: number): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), ms);
-    return () => clearInterval(timer);
-  }, [ms]);
-  return now;
-}
+export { useTick } from '../../utils/hooks';
 
 /**
  * A clock for list logic: checks every `ms` but only moves `now` (and so only re-renders the
@@ -58,6 +50,7 @@ export function useBoundaryClock(crossed: (from: number, to: number) => boolean,
   useEffect(() => {
     crossedRef.current = crossed;
     const t = Date.now();
+    // oxlint-disable-next-line react/set-state-in-effect -- re-checks the wall clock (an external system) when the rule changes
     setNow(prev => (crossed(prev, t) ? t : prev));
   }, [crossed]);
   useEffect(() => {

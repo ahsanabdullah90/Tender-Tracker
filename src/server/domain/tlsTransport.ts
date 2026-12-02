@@ -55,11 +55,27 @@ export function createSslTolerantDispatcher(): UndiciAgent {
 export const sslTolerantDispatcher = createSslTolerantDispatcher();
 
 /**
+ * Adds an undici `dispatcher` to global `fetch` options. Node's fetch honours it at runtime, but the
+ * `undici` package's Agent and the `undici-types` Dispatcher bundled with @types/node are nominally
+ * different types, so the join is made here once instead of at every call site.
+ */
+export function withDispatcher(init: Omit<RequestInit, 'dispatcher'>, dispatcher: unknown): RequestInit {
+  return { ...init, dispatcher } as RequestInit;
+}
+
+/**
  * Returns true when an HTTPS error specifically indicates a TLS handshake or record-layer cipher mismatch
  * (not a transient socket reset), making the host eligible for TTL-bounded legacy TLS caching.
  */
-export function isStrictTlsHandshakeError(err: any): boolean {
-  const info = `${err?.code || ''} ${err?.message || ''}`;
+/** `code message` of a transport error, tolerant of null and non-Error values. */
+function transportErrorInfo(err: unknown): string {
+  if (!err || typeof err !== 'object') return ' ';
+  const e = err as { code?: unknown; message?: unknown };
+  return `${e.code || ''} ${e.message || ''}`;
+}
+
+export function isStrictTlsHandshakeError(err: unknown): boolean {
+  const info = transportErrorInfo(err);
   return /wrong version number|EPROTO|ERR_SSL|TLSV1|UNSUPPORTED_PROTOCOL/i.test(info);
 }
 
@@ -67,9 +83,9 @@ export function isStrictTlsHandshakeError(err: any): boolean {
  * Returns true when an HTTPS error indicates a TLS handshake mismatch or transient socket reset
  * that should be retried once with legacySslTolerantAgent.
  */
-export function isTlsFallbackError(err: any): boolean {
+export function isTlsFallbackError(err: unknown): boolean {
   if (isStrictTlsHandshakeError(err)) return true;
-  const info = `${err?.code || ''} ${err?.message || ''}`;
+  const info = transportErrorInfo(err);
   return /ECONNRESET|socket hang up/i.test(info);
 }
 

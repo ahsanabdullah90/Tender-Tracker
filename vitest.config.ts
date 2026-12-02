@@ -9,11 +9,14 @@ export default defineConfig({
       reporter: ['text', 'lcov', 'html'],
       include: ['src/**/*.ts', 'src/**/*.tsx', 'server.ts'],
       exclude: ['src/client/main.tsx', 'src/shared/types.ts'],
+      // QA-2 coverage floor: the measured baseline (2026-12-02: lines 84.37%, functions 82.87%,
+      // statements 81.9%, branches 72.79%) minus about 2 points. Raise these as coverage
+      // grows; never lower them.
       thresholds: {
-        lines: 80,
-        functions: 80,
+        lines: 82,
+        functions: 81,
         statements: 80,
-        branches: 70
+        branches: 71
       }
     },
     projects: [

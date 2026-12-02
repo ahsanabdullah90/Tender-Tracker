@@ -24,10 +24,10 @@ import {
 } from './detailHelpers';
 
 function LiveCountdown({ closingDate }: { closingDate: string | null }) {
-  useTick(1000);
+  const now = useTick(1000);
   const countdown = formatCountdown(closingDate);
   if (!countdown) return null;
-  const urgent = closingDate ? new Date(closingDate).getTime() - Date.now() < 86_400_000 : false;
+  const urgent = closingDate ? new Date(closingDate).getTime() - now < 86_400_000 : false;
   return (
     <div>
       <div className="text-xs text-ink-muted">Time left</div>
@@ -82,13 +82,14 @@ export function DetailHeader({
   onCopySummary,
   onDeleteRequest
 }: DetailHeaderProps) {
+  const now = useTick(60_000);
   const isWatching = tender.pipeline_status === 'Watching';
   const docFetchFailed = tender.doc_fetch_status === 'failed' || tender.doc_fetch_status === 'partial';
   const passAsCancelled = Boolean(tender.review_reason?.startsWith('corrigendum_cancelled'));
   const closesWithin5Days = (() => {
     if (!tender.closing_date) return false;
     const ms = new Date(tender.closing_date).getTime();
-    const nowMs = Date.now();
+    const nowMs = now;
     return !Number.isNaN(ms) && ms > nowMs && ms <= nowMs + 5 * 86400000;
   })();
 

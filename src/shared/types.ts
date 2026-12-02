@@ -324,7 +324,7 @@ export interface KnowledgeCard {
   source_item_id?: string | null;
   verified: number;
   valid_until?: string | null;
-  fields: Record<string, any>;
+  fields: Record<string, unknown>;
   created_at: string;
   updated_at: string;
 }

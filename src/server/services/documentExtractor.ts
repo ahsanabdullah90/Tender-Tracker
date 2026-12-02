@@ -73,7 +73,15 @@ export interface DocumentText {
  * splits words that the PDF stores as separate glyph runs ("SC HOOL", "202 6"), which breaks
  * date and reference matching.
  */
-function joinPdfTextItems(items: any[]): string {
+/** A pdfjs text-content item; marked-content entries have no `str`. */
+interface PdfTextItemLike {
+  str?: string;
+  transform?: number[];
+  width?: number;
+  hasEOL?: boolean;
+}
+
+function joinPdfTextItems(items: PdfTextItemLike[]): string {
   let out = '';
   let prevEndX: number | null = null;
   let prevY: number | null = null;
@@ -114,7 +122,7 @@ export async function extractDocumentText(buf: Buffer, mimeType: string = ''): P
       const pages: string[] = [];
       for (let p = 1; p <= doc.numPages; p++) {
         const content = await (await doc.getPage(p)).getTextContent();
-        pages.push(joinPdfTextItems(content.items as any[]));
+        pages.push(joinPdfTextItems(content.items as PdfTextItemLike[]));
       }
       return { text: pages.join('\n\n'), pages: doc.numPages, kind: 'pdf' };
     } finally {
@@ -124,7 +132,10 @@ export async function extractDocumentText(buf: Buffer, mimeType: string = ''): P
 
   if (isDocxBuffer(buf, mimeType)) {
     const mammoth = await import('mammoth');
-    const res = await (mammoth as any).extractRawText({ buffer: buf });
+    const extractRawText = (
+      mammoth as unknown as { extractRawText: (input: { buffer: Buffer }) => Promise<{ value?: string }> }
+    ).extractRawText;
+    const res = await extractRawText({ buffer: buf });
     return { text: String(res?.value || ''), pages: 1, kind: 'docx' };
   }
 

@@ -33,5 +33,5 @@ jobs:
       - name: Build
         run: npm run build
 
-      - name: Test
-        run: npm test
+      - name: Test with coverage floor (QA-2)
+        run: npm run test:coverage

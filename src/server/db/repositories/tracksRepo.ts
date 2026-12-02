@@ -9,7 +9,7 @@ import {
   EMBEDDING_BLOB_BYTES,
   MINILM_BLOB_HEADER_HEX
 } from '../../domain/embeddingService.js';
-import type { DomainTrackRow } from '../rowTypes.js';
+import type { CountRow, DomainTrackRow, TenderRow } from '../rowTypes.js';
 
 export interface TrackEmbeddingBackfillRow {
   id: string;
@@ -148,7 +148,22 @@ export function reScoreTendersAgainstTracks() {
     .prepare(
       'SELECT id, title, description, organization, reference_no, extracted_text, embedding, portal_id, pipeline_status, is_bookmarked, ingestion_status FROM tenders'
     )
-    .all() as any[];
+    .all() as Array<
+    Pick<
+      TenderRow,
+      | 'id'
+      | 'title'
+      | 'description'
+      | 'organization'
+      | 'reference_no'
+      | 'extracted_text'
+      | 'embedding'
+      | 'portal_id'
+      | 'pipeline_status'
+      | 'is_bookmarked'
+      | 'ingestion_status'
+    >
+  >;
 
   const updateStmt = db.prepare(`
     UPDATE tenders
@@ -192,7 +207,7 @@ export function reScoreTendersAgainstTracks() {
             title: tender.title,
             organization: tender.organization,
             description: tender.description,
-            referenceNo: tender.reference_no
+            referenceNo: tender.reference_no ?? undefined
           },
           tender.extracted_text,
           tracks
@@ -244,7 +259,7 @@ export function getUnacknowledgedCorrigenda(): (CorrigendumLog & { tender_title:
     ORDER BY c.detected_at DESC
   `
     )
-    .all() as any[];
+    .all() as ReturnType<typeof getUnacknowledgedCorrigenda>;
 }
 
 export function acknowledgeCorrigendum(id: string) {
@@ -259,7 +274,7 @@ export function acknowledgeCorrigendum(id: string) {
     const remaining = (
       db
         .prepare('SELECT COUNT(*) as c FROM corrigendum_logs WHERE tender_id = ? AND is_acknowledged = 0')
-        .get(log.tender_id) as any
+        .get(log.tender_id) as CountRow
     ).c;
     if (remaining === 0) {
       db.prepare('UPDATE tenders SET has_corrigendum = 0 WHERE id = ?').run(log.tender_id);

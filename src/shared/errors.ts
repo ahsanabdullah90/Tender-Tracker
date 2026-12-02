@@ -47,6 +47,19 @@ export function asErrorLike(caught: unknown): ErrorLike {
   return new Error(describeError(caught)) as ErrorLike;
 }
 
+/**
+ * Read-only field view of an unknown thrown value. Unlike {@link asErrorLike} it never wraps or
+ * mutates: a non-object yields `{}`. Use it in predicates that classify errors by code/status.
+ */
+export function errorFields(err: unknown): Partial<ErrorLike> {
+  return err && typeof err === 'object' ? (err as Partial<ErrorLike>) : {};
+}
+
+/** An `Error` carrying the HTTP status of a failed upstream response. */
+export function httpStatusError(message: string, statusCode: number): ErrorLike {
+  return Object.assign(new Error(message), { statusCode });
+}
+
 export function reportIgnoredError(context: string, err: unknown): void {
   console.warn(`[${context}] Recovered from error: ${describeError(err)}`);
 }

@@ -53,6 +53,10 @@ Every requirement below exists to protect one of these.
 | GOV-5 | Schema DDL lives in `db/schema.ts` and the connection in `db/connection.ts`. | `src/server/db/` | `tests/db/db.test.ts` | Tested |
 | GOV-6 | Every backend endpoint, repository function and scraper parser has a test under `tests/` that mirrors the `src/` layout. | `AGENTS.md §1` | `tests/` layout check | Tested (Pass: `referenceNo.test.ts`, `trackMatcher.test.ts`, `healer-rules.test.ts`, `rescan-pipeline.test.ts`) |
 | GOV-7 | `tsc --noEmit` reports 0 errors. | `npm run lint` | `npm run verify` | Tested |
+| GOV-8 | `src/` has zero static or dynamic import cycles. | Import graph of `src/` | `tests/unit/system-governance.test.ts` (Tarjan strongly-connected components) | Tested |
+| GOV-9 | Server imports only point down the layer order `shared -> domain -> db -> services -> scrapers -> runtime -> routes`. | `AGENTS.md §1` | `tests/unit/system-governance.test.ts` | Tested |
+| GOV-10 | Every `src/` module is at most 500 lines. Larger modules are listed in a reasoned allowlist with per-file ceilings that may only ratchet down (at most 25 lines of slack), and no ceiling exceeds 850 lines. | `tests/unit/file-size-governance.test.ts` | `npm test` | Tested |
+| GOV-11 | `oxlint` reports 0 warnings and 0 errors (`lint:code --max-warnings=0`), and `src/`, `scripts/` and `server.ts` contain no explicit `any`. | `package.json`, `.oxlintrc.json` | `npm run lint` | Tested |
 
 ### 3.2 Self-healing URL healer (`HEAL`)
 
@@ -194,6 +198,8 @@ Every requirement below exists to protect one of these.
 | SEC-6 | Every HTTP request (API, SPA and backup downloads) is refused with `403` unless its `Host` is a loopback name, any `Origin` equals the console's own origin, and any `Sec-Fetch-Site` is `same-origin` or `none`. This blocks DNS rebinding, CSRF from other sites or localhost ports, and cross-site backup downloads. (Operator decision, 2026-12-01.) | `localOriginGuard.ts`, `server.ts` | `tests/api/local-origin-guard.test.ts` | Tested |
 | SEC-7 | Credentialed portal logins never fall back to unverified TLS and refuse non-HTTPS login URLs. (Operator decision, 2026-12-01.) | `portalAuth.ts` | `tests/scraper/portalAuth.test.ts` | Tested |
 | SEC-8 | AI API keys, the SMTP password, and portal passwords and session cookies are stored only in sealed form (AES-256-GCM under a DPAPI-wrapped `data/secret.key`), so the database file and its backups never hold them in plain text. Legacy plaintext values are sealed at startup. (Operator decision, 2026-12-01.) | `secretCipher.ts`, `systemRepo.ts`, `portalsRepo.ts`, `schema.ts` | `tests/db/secret-cipher.test.ts` | Tested |
+| SEC-9 | Dossier files (third-party content served from the console origin) are sent with `X-Content-Type-Options: nosniff`, and only PDF, raster images and plain text render inline; HTML, SVG, XML and every other type are forced to download, so a portal file can never run script in the console. (Operator decision, 2026-12-02.) | `system.routes.ts` | `tests/api/routes.test.ts` | Tested |
+| SEC-10 | The per-portal session cookie file `data/sessions/<portal>/cookies.txt` is written sealed like the database copy (`SEC-8`), and legacy plaintext files are sealed in place at startup. Persistent Chromium HITL profiles under `data/sessions/` keep Chromium's own DPAPI cookie encryption. (Operator decision, 2026-12-02.) | `secretCipher.ts`, `portalAuth.ts`, `schema.ts` | `tests/db/secret-cipher.test.ts`, `tests/scraper/portalAuth.test.ts` | Tested |
 | DB-1 | Startup schema migrations (including FTS5 backfill/triggers and `epads` to `epms_ppra` retirement) are idempotent and preserve historical `tenders` rows. | `src/server/db/schema.ts` | `tests/db/db.test.ts` | Tested |
 
 ### 3.13 AI services (`AI`)
@@ -219,7 +225,7 @@ Every requirement below exists to protect one of these.
 | ID | Requirement | Enforced in | Proven by | Status |
 |---|---|---|---|---|
 | QA-1 | The `node` test project passes in under 30 seconds and the full `npm run verify` gate (lint + `node` & `jsdom` suites + client/server builds) passes in under 60 seconds. | `vitest.config.ts`, `package.json` | `npm run verify` | Tested |
-| QA-2 | Line coverage across `src/` is ≥ 80% (`repositories`, `deduplicator`, `scrapers`, `dateParser` enforced via coverage thresholds). | `vitest.config.ts` | `npm run test:coverage` | Tested |
+| QA-2 | Coverage across `src/` stays at or above the floor in `vitest.config.ts`: lines ≥ 82%, functions ≥ 81%, statements ≥ 80%, branches ≥ 71% (measured 2026-12-02 at 84.37 / 82.87 / 81.9 / 72.79, floor about 2 points below). CI runs `npm run test:coverage`, so a drop below the floor fails the build. The floor may only rise. | `vitest.config.ts`, `.github/workflows/ci.yml` | `npm run test:coverage` | Tested |
 | QA-3 | No automated test needs a live internet connection. | `tests/fixtures/` | `npm run verify` | Tested |
 | QA-4 | Every source file path in `docs/`, canonical `PORTAL_DEFINITIONS` count & IDs, database tables in `schema.ts`, server modules under `src/server/`, baseline version across `docs/12`/`13`/`14`, and §3 proof-test references stay synchronized; zero duplicate IDs, active untested rows, or brittle hardcoded test counts. | `tests/unit/docs-consistency.test.ts` | `tests/unit/docs-consistency.test.ts` | Tested |
 
@@ -241,7 +247,7 @@ This document is an **absolute standard**, not a runtime status log. Every gate 
 | Active portals vs. canonical catalog | All non-retired `PORTAL_DEFINITIONS` rows present in `portal_health` (minus `deleted_portals`, `HEAL-7` preserved) | `SELECT COUNT(*) FROM portal_health;` |
 | Scan health invariant (`HLT-4`/`HLT-5`) | Every active non-offline portal completes checks without unhandled connection errors (`status='online'` or explicit diagnostic `last_error_code`) | `SELECT portal_id, status, last_error_code FROM portal_health;` |
 | FTS5 index parity | `COUNT(*) FROM tenders_fts` equals `COUNT(*) FROM tenders` | `SELECT (SELECT COUNT(*) FROM tenders) AS tenders_count, (SELECT COUNT(*) FROM tenders_fts) AS fts_count;` |
-| Code line coverage | `>= 80%` across `src/` (`QA-2`, enforced in `vitest.config.ts`) | `npm run test:coverage` |
+| Code line coverage | `>= 82%` lines, `>= 71%` branches across `src/` (`QA-2`, enforced in `vitest.config.ts` and CI) | `npm run test:coverage` |
 
 ---
 

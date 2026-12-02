@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Download, FileText, RotateCw, Upload } from 'lucide-react';
 import { Button } from '../../ui';
 import type { TenderDocProcessingState } from './detailHelpers';
@@ -31,9 +31,7 @@ export function DossierSection({
   const [previewPdfIndex, setPreviewPdfIndex] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  useEffect(() => {
-    setPreviewPdfIndex(null);
-  }, [tenderId]);
+  // Preview state is per tender: Detail remounts this section with key={tenderId}.
 
   return (
     <div
@@ -172,6 +170,9 @@ export function DossierSection({
                   </a>
                 )}
                 {isPdf && previewPdfIndex === i && (
+                  // The PDF is same-origin and served with nosniff (SEC-9); a sandbox attribute would stop
+                  // Chromium's built-in PDF viewer from rendering it.
+                  // oxlint-disable-next-line react/iframe-missing-sandbox
                   <iframe
                     src={fileUrl}
                     title={file.label || `PDF Preview ${i + 1}`}

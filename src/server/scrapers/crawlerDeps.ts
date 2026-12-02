@@ -1,4 +1,5 @@
 import { CachedDossier } from '../../shared/types.js';
+import type { DownloadedBuffer } from '../domain/fileUtils.js';
 import {
   fetchHtmlWithTolerantAgent,
   fetchHtmlWithMetadata,
@@ -23,7 +24,7 @@ export interface CrawlerPorts {
     label?: string,
     options?: DownloadDossierOptions
   ) => Promise<CachedDossier | null>;
-  fetchFileBuffer: (url: string, cookie?: string, options?: DownloadDossierOptions) => Promise<Buffer>;
+  fetchFileBuffer: (url: string, cookie?: string, options?: DownloadDossierOptions) => Promise<DownloadedBuffer>;
 }
 
 export const defaultCrawlerPorts: CrawlerPorts = {
