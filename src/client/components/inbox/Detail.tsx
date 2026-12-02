@@ -498,7 +498,7 @@ export function Detail({
               {amendments.map(log => (
                 <div
                   key={log.id}
-                  className="flex items-start justify-between gap-3 rounded-lg bg-surface p-3 text-[13px]"
+                  className="flex items-start justify-between gap-3 rounded-lg bg-surface p-3 text-body-sm"
                 >
                   <div>
                     <div className="font-semibold capitalize">{log.change_type.replace(/_/g, ' ')}</div>

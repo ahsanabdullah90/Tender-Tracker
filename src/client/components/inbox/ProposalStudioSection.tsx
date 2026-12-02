@@ -464,7 +464,7 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
             <Sparkles className="h-3.5 w-3.5 text-accent" />
             <span>Section Redraft &amp; Paste-In Snippet</span>
           </div>
-          <span className="text-[11px] text-ink-muted">Never modifies -WORKING.docx</span>
+          <span className="text-2xs text-ink-muted">Never modifies -WORKING.docx</span>
         </div>
 
         <div className="grid gap-2 sm:grid-cols-3">
@@ -540,7 +540,7 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
                 </a>
               </div>
             </div>
-            <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded border border-line bg-surface p-2 font-mono text-[11px] text-ink">
+            <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded border border-line bg-surface p-2 font-mono text-2xs text-ink">
               {redraftResult.markdown}
             </pre>
           </div>

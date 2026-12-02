@@ -187,19 +187,19 @@ export function DetailSummarySection({
           <div className="mt-3 space-y-3 text-sm">
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               <div className="rounded-lg bg-surface px-3 py-2">
-                <div className="text-[11px] text-ink-muted">Bid security / CDR</div>
+                <div className="text-2xs text-ink-muted">Bid security / CDR</div>
                 <div className="mt-0.5 font-mono text-xs font-semibold text-ink">
                   {tender.bid_brief.bidSecurityAmount || 'Not stated'}
                 </div>
               </div>
               <div className="rounded-lg bg-surface px-3 py-2">
-                <div className="text-[11px] text-ink-muted">Tender fee</div>
+                <div className="text-2xs text-ink-muted">Tender fee</div>
                 <div className="mt-0.5 font-mono text-xs font-semibold text-ink">
                   {tender.bid_brief.tenderFee || 'Not stated'}
                 </div>
               </div>
               <div className="rounded-lg bg-surface px-3 py-2">
-                <div className="text-[11px] text-ink-muted">Bidding method</div>
+                <div className="text-2xs text-ink-muted">Bidding method</div>
                 <div className="mt-0.5 text-xs font-semibold text-ink">
                   {tender.bid_brief.bidMethod || 'Not stated'}
                 </div>
@@ -222,14 +222,14 @@ export function DetailSummarySection({
             {tender.bid_brief.requiredExperience && (
               <div>
                 <div className="mb-0.5 text-xs font-semibold text-ink-muted">Experience / eligibility</div>
-                <p className="text-[13px] text-ink">{tender.bid_brief.requiredExperience}</p>
+                <p className="text-body-sm text-ink">{tender.bid_brief.requiredExperience}</p>
               </div>
             )}
 
             {tender.bid_brief.deliverablesSummary?.length > 0 && (
               <div>
                 <div className="mb-1 text-xs font-semibold text-ink-muted">Key deliverables</div>
-                <ul className="list-disc space-y-1 pl-4 text-[13px] text-ink">
+                <ul className="list-disc space-y-1 pl-4 text-body-sm text-ink">
                   {tender.bid_brief.deliverablesSummary.map((item, idx) => (
                     <li key={idx}>{item}</li>
                   ))}

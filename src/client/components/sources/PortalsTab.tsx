@@ -213,24 +213,24 @@ export function PortalsTab(
                       <Chip tone="warn">0 tenders — check URL</Chip>
                     )}
                   </div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[13px]">
+                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-body-sm">
                     {isSafeHttpUrl(website) ? (
                       <a
                         href={website}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 font-mono text-[12px] text-accent hover:underline"
+                        className="inline-flex items-center gap-1 font-mono text-caption text-accent hover:underline"
                         onClick={e => e.stopPropagation()}
                       >
                         <span className="truncate max-w-[280px] sm:max-w-[420px]">{website}</span>
                         <ExternalLink className="h-3 w-3 shrink-0 opacity-70" />
                       </a>
                     ) : website ? (
-                      <span className="inline-flex items-center gap-1 font-mono text-[12px] text-ink-muted">
+                      <span className="inline-flex items-center gap-1 font-mono text-caption text-ink-muted">
                         <span className="truncate max-w-[280px] sm:max-w-[420px]">{website}</span>
                       </span>
                     ) : (
-                      <span className="font-mono text-[12px] font-medium text-danger">⚠️ Missing website address</span>
+                      <span className="font-mono text-caption font-medium text-danger">⚠️ Missing website address</span>
                     )}
                     <span className="text-ink-muted">
                       · {p.category} ·{' '}
@@ -240,7 +240,7 @@ export function PortalsTab(
                   </div>
                   {(p.last_error_message || p.last_error_code) && (
                     <div
-                      className={`mt-1 flex flex-wrap items-center gap-1.5 text-[12px] ${state === 'working' ? 'text-warn' : 'text-danger'}`}
+                      className={`mt-1 flex flex-wrap items-center gap-1.5 text-caption ${state === 'working' ? 'text-warn' : 'text-danger'}`}
                     >
                       {p.last_error_code && (
                         <Chip tone={state === 'working' ? 'warn' : 'danger'}>{p.last_error_code}</Chip>
@@ -408,7 +408,7 @@ export function PortalsTab(
             <input
               value={form.website_url}
               onChange={e => setForm({ ...form, website_url: e.target.value })}
-              className={`${FIELD_INPUT_CLASS} font-mono text-[13px]`}
+              className={`${FIELD_INPUT_CLASS} font-mono text-body-sm`}
               placeholder="https://..."
             />
           </Field>
@@ -527,7 +527,7 @@ export function PortalsTab(
             <input
               value={addForm.website_url}
               onChange={e => setAddForm({ ...addForm, website_url: e.target.value })}
-              className={`${FIELD_INPUT_CLASS} font-mono text-[13px]`}
+              className={`${FIELD_INPUT_CLASS} font-mono text-body-sm`}
               placeholder="https://example.gov.pk/tenders"
             />
           </Field>
@@ -580,7 +580,7 @@ export function PortalsTab(
               <input
                 value={addForm.login_url}
                 onChange={e => setAddForm({ ...addForm, login_url: e.target.value })}
-                className={`${FIELD_INPUT_CLASS} font-mono text-[13px]`}
+                className={`${FIELD_INPUT_CLASS} font-mono text-body-sm`}
                 placeholder="https://example.gov.pk/login"
               />
             </Field>
@@ -665,7 +665,7 @@ export function PortalsTab(
             />
             <span className="text-ink">
               Also remove unreviewed inbox tenders from this portal
-              <span className="mt-0.5 block text-[11px] text-ink-muted">
+              <span className="mt-0.5 block text-2xs text-ink-muted">
                 (Bookmarked tenders and active pipeline bids are always preserved.)
               </span>
             </span>

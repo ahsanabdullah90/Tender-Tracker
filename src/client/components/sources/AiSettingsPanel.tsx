@@ -168,7 +168,7 @@ export function AiSettingsPanel({ storage, onStorageChange, onMessage, onReload 
                   setTextAiBaseUrl(e.target.value);
                 }}
                 placeholder="https://api.deepseek.com/v1"
-                className={`${FIELD_INPUT_CLASS} font-mono text-[13px]`}
+                className={`${FIELD_INPUT_CLASS} font-mono text-body-sm`}
               />
             </Field>
             <Field label="Model">
@@ -179,7 +179,7 @@ export function AiSettingsPanel({ storage, onStorageChange, onMessage, onReload 
                   setTextAiModel(e.target.value);
                 }}
                 placeholder="deepseek-chat"
-                className={`${FIELD_INPUT_CLASS} font-mono text-[13px]`}
+                className={`${FIELD_INPUT_CLASS} font-mono text-body-sm`}
               />
             </Field>
           </div>
@@ -196,7 +196,7 @@ export function AiSettingsPanel({ storage, onStorageChange, onMessage, onReload 
                       ? 'Enter a new key to replace current key…'
                       : 'Paste API key (sk-… or sk-ant-…)'
                   }
-                  className={`${FIELD_INPUT_CLASS} font-mono text-[13px]`}
+                  className={`${FIELD_INPUT_CLASS} font-mono text-body-sm`}
                 />
               </Field>
             </div>
@@ -244,7 +244,7 @@ export function AiSettingsPanel({ storage, onStorageChange, onMessage, onReload 
                       ? 'Enter a new key to replace current key…'
                       : 'Paste AIzaSy… key from aistudio.google.com'
                   }
-                  className={`${FIELD_INPUT_CLASS} font-mono text-[13px]`}
+                  className={`${FIELD_INPUT_CLASS} font-mono text-body-sm`}
                 />
               </Field>
             </div>

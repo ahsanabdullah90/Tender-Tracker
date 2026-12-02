@@ -72,7 +72,7 @@ function Card({ tender, docQueue, onOpen }: { tender: Tender; docQueue?: Documen
       className="block w-full cursor-pointer rounded-lg border border-line bg-surface p-3 text-left hover:border-accent"
     >
       <div className="line-clamp-2 text-sm font-semibold leading-snug">{tender.title}</div>
-      <div className="mt-1 truncate text-[13px] text-ink-muted">{tender.organization}</div>
+      <div className="mt-1 truncate text-body-sm text-ink-muted">{tender.organization}</div>
       {open && share !== null && (
         <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-chip" aria-hidden="true">
           <div
@@ -281,7 +281,7 @@ function Gantt({ tenders, onOpen }: { tenders: Tender[]; onOpen: (t: Tender) => 
         {/* Today line, drawn over the timeline column only. */}
         <div className="pointer-events-none absolute inset-y-0 left-[240px] right-0 z-10" aria-hidden="true">
           <div className="absolute inset-y-0 w-px bg-accent" style={{ left: `${today}%` }}>
-            <span className="absolute -top-0 left-1 rounded bg-accent px-1 text-[11px] font-semibold text-accent-ink">
+            <span className="absolute -top-0 left-1 rounded bg-accent px-1 text-2xs font-semibold text-accent-ink">
               Today
             </span>
           </div>
@@ -433,26 +433,26 @@ export function PipelineScreen(props: PipelineScreenProps) {
         <Panel className="p-3">
           <div className="text-xs text-ink-muted">Active Bids</div>
           <div className="mt-1 font-mono text-lg font-bold">{analytics.activeCount}</div>
-          <div className="text-[11px] text-ink-muted">{analytics.submittedCount} submitted</div>
+          <div className="text-2xs text-ink-muted">{analytics.submittedCount} submitted</div>
         </Panel>
         <Panel className="p-3">
           <div className="text-xs text-ink-muted">Win Rate</div>
           <div className="mt-1 font-mono text-lg font-bold">
             {analytics.winRatePercent !== null ? `${analytics.winRatePercent}%` : '—'}
           </div>
-          <div className="text-[11px] text-ink-muted">
+          <div className="text-2xs text-ink-muted">
             {analytics.wonCount}W / {analytics.passedCount}L
           </div>
         </Panel>
         <Panel className="p-3">
           <div className="text-xs text-ink-muted">Closing ≤7d</div>
           <div className="mt-1 font-mono text-lg font-bold">{analytics.closing7dCount}</div>
-          <div className="text-[11px] text-ink-muted">Active deadlines</div>
+          <div className="text-2xs text-ink-muted">Active deadlines</div>
         </Panel>
         <Panel className="p-3">
           <div className="text-xs text-ink-muted">Top Track</div>
           <div className="mt-1 truncate text-sm font-bold">{analytics.topDomain}</div>
-          <div className="text-[11px] text-ink-muted">Most active sector</div>
+          <div className="text-2xs text-ink-muted">Most active sector</div>
         </Panel>
       </div>
 
@@ -548,7 +548,7 @@ export function PipelineScreen(props: PipelineScreenProps) {
               >
                 <div className="min-w-0">
                   <div className="truncate text-sm font-semibold">{t.title}</div>
-                  <div className="flex items-center gap-2 truncate text-[13px] text-ink-muted">
+                  <div className="flex items-center gap-2 truncate text-body-sm text-ink-muted">
                     <span>{t.organization}</span>
                     <span>•</span>
                     <span>{t.portal_name}</span>

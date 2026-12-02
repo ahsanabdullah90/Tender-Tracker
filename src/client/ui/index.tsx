@@ -26,7 +26,7 @@ export const Button = React.forwardRef<
     ref={ref}
     type={type}
     className={`inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg border font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
-      size === 'sm' ? 'h-8 px-3 text-[13px]' : 'h-10 px-4'
+      size === 'sm' ? 'h-8 px-3 text-body-sm' : 'h-10 px-4'
     } ${buttonStyles[variant]} ${className}`}
     {...rest}
   />
@@ -83,7 +83,7 @@ export function DocStatusChip({
     <span
       data-testid={testId}
       title={title}
-      className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-semibold ${toneClass}`}
+      className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-2xs font-semibold ${toneClass}`}
     >
       {kind === 'processing' && <RotateCw aria-hidden="true" className="h-3 w-3 motion-safe:animate-spin" />}
       {shortLabel}

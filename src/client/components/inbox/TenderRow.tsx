@@ -41,14 +41,12 @@ export function TenderRow({ tender, docQueue, selected, unread, onSelect }: Tend
           {tender.pipeline_status === 'Watching' && <Chip tone="warn">Watching</Chip>}
           <DeadlineChip closingDate={tender.closing_date} />
           {tender.match_score > 0 && (
-            <span className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink-muted">
+            <span className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-2xs font-semibold text-ink-muted">
               {tender.match_score}%
             </span>
           )}
           {isSemanticMatch && (
-            <span className="rounded bg-accent-soft px-1.5 py-0.5 text-[11px] font-semibold text-accent">
-              ✨ Semantic
-            </span>
+            <span className="rounded bg-accent-soft px-1.5 py-0.5 text-2xs font-semibold text-accent">✨ Semantic</span>
           )}
         </div>
         <span className="flex shrink-0 items-center gap-2">
@@ -75,14 +73,14 @@ export function TenderRow({ tender, docQueue, selected, unread, onSelect }: Tend
         </span>
       </div>
       <div className="mt-2 line-clamp-2 text-sm font-semibold leading-snug">{tender.title}</div>
-      <div className="mt-1 truncate text-[13px] text-ink-muted">
+      <div className="mt-1 truncate text-body-sm text-ink-muted">
         {tender.organization} · {tender.portal_name}
       </div>
       {(tracks.length > 0 || tender.estimated_value) && (
         <div className="mt-1 flex items-center justify-between gap-2 text-xs text-ink-muted">
           <span className="truncate">{tracks.join(' · ')}</span>
           {tender.estimated_value && (
-            <span className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] font-medium text-ink">
+            <span className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 font-mono text-2xs font-medium text-ink">
               {tender.estimated_value}
             </span>
           )}

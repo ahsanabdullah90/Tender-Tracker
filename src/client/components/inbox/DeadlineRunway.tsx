@@ -129,7 +129,7 @@ export function DeadlineRunway({ tenders, selectedDate, onSelectDate }: Deadline
                     : 'border-line/60 bg-surface hover:border-line hover:bg-surface-2'
               }`}
             >
-              <div className="text-[11px] font-bold leading-tight">
+              <div className="text-2xs font-bold leading-tight">
                 {bucket.isToday ? (
                   <span className="text-accent">Today</span>
                 ) : (
@@ -163,7 +163,7 @@ export function DeadlineRunway({ tenders, selectedDate, onSelectDate }: Deadline
               </div>
 
               {/* Tender count pill */}
-              <div className="mt-1 text-[11px] font-mono">
+              <div className="mt-1 text-2xs font-mono">
                 {hasTenders ? (
                   <span
                     className={`font-semibold ${

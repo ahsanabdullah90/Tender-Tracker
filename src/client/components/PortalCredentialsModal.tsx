@@ -165,7 +165,7 @@ export const PortalCredentialsModal: React.FC<PortalCredentialsModalProps> = ({
                     href={loginUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-1 text-[11px] text-accent hover:underline"
+                    className="flex items-center gap-1 text-2xs text-accent hover:underline"
                   >
                     <ExternalLink className="h-3 w-3" />
                     <span>Open in Browser</span>
@@ -198,7 +198,7 @@ export const PortalCredentialsModal: React.FC<PortalCredentialsModalProps> = ({
                 className={`${FIELD_INPUT_CLASS} text-xs`}
               />
               {portal.portal_id === 'tender_services' && (
-                <p className="mt-1 text-[10px] text-ink-muted">
+                <p className="mt-1 text-2xs text-ink-muted">
                   The email address registered on your Tender Services Pakistan account.
                 </p>
               )}
@@ -210,9 +210,7 @@ export const PortalCredentialsModal: React.FC<PortalCredentialsModalProps> = ({
                   Password / Key
                 </label>
                 {hasExistingPassword && !password && (
-                  <span className="rounded bg-ok-soft px-1.5 py-0.5 text-[10px] font-medium text-ok">
-                    Password Saved
-                  </span>
+                  <span className="rounded bg-ok-soft px-1.5 py-0.5 text-2xs font-medium text-ok">Password Saved</span>
                 )}
               </div>
               <div className="relative">
@@ -239,7 +237,7 @@ export const PortalCredentialsModal: React.FC<PortalCredentialsModalProps> = ({
                 </button>
               </div>
               {portal.portal_id === 'tender_services' && (
-                <p className="mt-1 text-[10px] text-ink-muted">
+                <p className="mt-1 text-2xs text-ink-muted">
                   The password or WhatsApp access key provided by Tender Services.
                 </p>
               )}

@@ -93,7 +93,7 @@ export function DossierSection({
         )}
         <div className="min-w-0">
           <div className="font-semibold">{docState.bannerTitle}</div>
-          <div className="mt-0.5 text-[11px] opacity-90">{docState.bannerDetail}</div>
+          <div className="mt-0.5 text-2xs opacity-90">{docState.bannerDetail}</div>
         </div>
       </div>
       {files.length === 0 ? (
@@ -136,7 +136,7 @@ export function DossierSection({
                     <FileText className="h-4 w-4 shrink-0 text-ink-muted" />
                     <span className="truncate font-semibold">{file.label || `Document ${i + 1}`}</span>
                     {file.docType && (
-                      <span className="rounded bg-chip px-1.5 py-0.5 text-[10px] font-bold uppercase text-ink-muted">
+                      <span className="rounded bg-chip px-1.5 py-0.5 text-2xs font-bold uppercase text-ink-muted">
                         {file.docType}
                       </span>
                     )}

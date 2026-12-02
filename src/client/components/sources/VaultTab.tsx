@@ -450,7 +450,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
                   }
                 }}
               />
-              {logoUpload && <span className="mt-1 block text-[11px] text-ok">Selected: {logoUpload.filename}</span>}
+              {logoUpload && <span className="mt-1 block text-2xs text-ok">Selected: {logoUpload.filename}</span>}
             </Field>
             <Field label="Letterhead Template (.docx / .png)">
               <input
@@ -473,7 +473,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
                 }}
               />
               {letterheadUpload && (
-                <span className="mt-1 block text-[11px] text-ok">Selected: {letterheadUpload.filename}</span>
+                <span className="mt-1 block text-2xs text-ok">Selected: {letterheadUpload.filename}</span>
               )}
             </Field>
             <div className="sm:col-span-2 flex justify-end gap-2">
@@ -517,7 +517,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
               >
                 <button type="button" onClick={() => setSelectedCompanyId(c.id)} className="cursor-pointer text-left">
                   <div className="font-bold">{c.short_name}</div>
-                  <div className="text-[11px] text-ink-muted">
+                  <div className="text-2xs text-ink-muted">
                     {c.legal_name}
                     {c.ntn ? ` · NTN ${c.ntn}` : ''}
                   </div>

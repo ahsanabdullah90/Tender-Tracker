@@ -83,7 +83,7 @@ export const KpiHeader: React.FC<KpiHeaderProps> = ({
                   "{corrigenda[0].tender_title}"
                 </button>
                 {corrigenda[0].previous_value && corrigenda[0].new_value && (
-                  <span className="ml-1 font-mono text-[11px]">
+                  <span className="ml-1 font-mono text-2xs">
                     ({corrigenda[0].previous_value} → {corrigenda[0].new_value})
                   </span>
                 )}

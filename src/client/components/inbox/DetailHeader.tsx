@@ -102,7 +102,7 @@ export function DetailHeader({
           </span>
         </div>
       )}
-      <div className="text-[13px] text-ink-muted">
+      <div className="text-body-sm text-ink-muted">
         {tender.portal_name} · <span className="font-mono">{tender.reference_no || 'No reference'}</span>
         {tender.location && <> · {tender.location}</>}
       </div>

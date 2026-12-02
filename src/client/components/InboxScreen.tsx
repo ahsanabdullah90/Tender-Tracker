@@ -488,11 +488,11 @@ export function InboxScreen(props: InboxScreenProps) {
           className="hidden text-xs text-ink-muted xl:inline"
           title="Keyboard shortcuts: J/K or Arrows to navigate, T to Track, P to Pass, B to Bookmark, / to Search"
         >
-          Shortcuts: <kbd className="rounded border border-line bg-surface-2 px-1 font-mono text-[11px]">J/K</kbd>{' '}
-          <kbd className="rounded border border-line bg-surface-2 px-1 font-mono text-[11px]">T</kbd>{' '}
-          <kbd className="rounded border border-line bg-surface-2 px-1 font-mono text-[11px]">P</kbd>{' '}
-          <kbd className="rounded border border-line bg-surface-2 px-1 font-mono text-[11px]">B</kbd>{' '}
-          <kbd className="rounded border border-line bg-surface-2 px-1 font-mono text-[11px]">/</kbd>
+          Shortcuts: <kbd className="rounded border border-line bg-surface-2 px-1 font-mono text-2xs">J/K</kbd>{' '}
+          <kbd className="rounded border border-line bg-surface-2 px-1 font-mono text-2xs">T</kbd>{' '}
+          <kbd className="rounded border border-line bg-surface-2 px-1 font-mono text-2xs">P</kbd>{' '}
+          <kbd className="rounded border border-line bg-surface-2 px-1 font-mono text-2xs">B</kbd>{' '}
+          <kbd className="rounded border border-line bg-surface-2 px-1 font-mono text-2xs">/</kbd>
         </span>
 
         <div className="relative ml-auto w-64">

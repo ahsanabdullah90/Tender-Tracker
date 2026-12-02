@@ -3,6 +3,7 @@ import type { SessionLogMeta } from '../../../shared/types';
 import { Tabs } from '../../ui';
 import { apiJson } from '../../utils/apiClient';
 import { AiSettingsPanel } from './AiSettingsPanel';
+import { AppearanceSection } from './AppearanceSection';
 import { AlertsExportPanel } from './AlertsExportPanel';
 import { BackupEntry, SettingsSubTab, SourcesScreenProps, StorageSummary } from './shared';
 import { StorageLogsPanel } from './StorageLogsPanel';
@@ -50,6 +51,7 @@ export function DataTab({
 
   return (
     <div className="space-y-4">
+      <AppearanceSection />
       {loadError && (
         <div
           role="alert"

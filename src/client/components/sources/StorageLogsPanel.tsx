@@ -278,10 +278,10 @@ export function StorageLogsPanel({
                     <div>
                       {new Date(b.created_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}
                     </div>
-                    <div className="truncate font-mono text-[11px] text-ink-muted">{b.name}</div>
+                    <div className="truncate font-mono text-2xs text-ink-muted">{b.name}</div>
                   </div>
                   <div className="flex shrink-0 items-center gap-3">
-                    <span className="font-mono text-[13px] text-ink-muted">{formatBytes(b.size_bytes)}</span>
+                    <span className="font-mono text-body-sm text-ink-muted">{formatBytes(b.size_bytes)}</span>
                     <a
                       href={`/api/backups/${encodeURIComponent(b.name)}/download`}
                       aria-label={`Download ${b.name}`}
@@ -313,7 +313,7 @@ export function StorageLogsPanel({
                       {job.tender_title}
                       {job.portal_name && <span className="ml-2 font-normal text-ink-muted">({job.portal_name})</span>}
                     </div>
-                    <div className="truncate font-mono text-[11px] text-ink-muted" title={job.doc_url}>
+                    <div className="truncate font-mono text-2xs text-ink-muted" title={job.doc_url}>
                       {job.doc_label ? `${job.doc_label} · ` : ''}
                       {job.doc_url}
                     </div>
@@ -358,7 +358,7 @@ export function StorageLogsPanel({
                   <div className="flex items-center gap-2">
                     <FileText className="h-4 w-4 text-ink-muted shrink-0" />
                     <div>
-                      <div className="flex items-center gap-2 font-mono text-[13px] font-medium">
+                      <div className="flex items-center gap-2 font-mono text-body-sm font-medium">
                         <span>{log.filename}</span>
                         {log.isCurrent ? <Chip tone="ok">Active Session</Chip> : <Chip>Past Session</Chip>}
                         {Boolean(log.errorCount && log.errorCount > 0) && (

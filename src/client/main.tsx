@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
+import { applyDisplaySize, readDisplaySize } from './displaySize';
 import './index.css';
 
 interface ErrorBoundaryState {
@@ -63,6 +64,9 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryS
     );
   }
 }
+
+// Apply the saved Display size before React renders anything, so the first paint is already at the right scale.
+applyDisplaySize(readDisplaySize());
 
 createRoot(document.getElementById('root')!).render(
   <AppErrorBoundary>

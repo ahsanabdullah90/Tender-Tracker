@@ -56,7 +56,7 @@ export function PortalPills({
         <span>All Portals</span>
         {totalUnreadCount > 0 ? (
           <span
-            className={`ml-1 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+            className={`ml-1 rounded-full px-1.5 py-0.5 text-2xs font-bold ${
               selectedPortalId === 'All' ? 'bg-accent-ink/20 text-accent-ink' : 'bg-accent text-accent-ink'
             }`}
           >
@@ -84,14 +84,14 @@ export function PortalPills({
             <span className="truncate max-w-[140px]">{p.portal_name.replace(/\(.*?\)/g, '').trim()}</span>
             {p.unread_count > 0 ? (
               <span
-                className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                className={`rounded-full px-1.5 py-0.5 text-2xs font-bold ${
                   isSelected ? 'bg-accent-ink/20 text-accent-ink' : 'bg-accent text-accent-ink'
                 }`}
               >
                 {p.unread_count}
               </span>
             ) : (
-              <span className="opacity-60 text-[11px]">({p.total_count})</span>
+              <span className="opacity-60 text-2xs">({p.total_count})</span>
             )}
           </button>
         );
@@ -115,7 +115,7 @@ export function PortalPills({
               <>
                 <span className="truncate max-w-[130px]">{selectedInRemaining.portal_name}</span>
                 {selectedInRemaining.unread_count > 0 && (
-                  <span className="rounded-full bg-accent-ink/20 px-1.5 text-[10px] text-accent-ink">
+                  <span className="rounded-full bg-accent-ink/20 px-1.5 text-2xs text-accent-ink">
                     {selectedInRemaining.unread_count}
                   </span>
                 )}
@@ -124,7 +124,7 @@ export function PortalPills({
               <>
                 <span>More portals</span>
                 {remaining.reduce((sum, p) => sum + p.unread_count, 0) > 0 && (
-                  <span className="rounded-full bg-accent text-accent-ink px-1.5 text-[10px]">
+                  <span className="rounded-full bg-accent text-accent-ink px-1.5 text-2xs">
                     {remaining.reduce((sum, p) => sum + p.unread_count, 0)}
                   </span>
                 )}
@@ -169,11 +169,11 @@ export function PortalPills({
                       <span className="truncate pr-2">{p.portal_name}</span>
                       <div className="flex items-center gap-1.5 flex-shrink-0 font-mono">
                         {p.unread_count > 0 && (
-                          <span className="rounded-full bg-accent text-accent-ink px-1.5 py-0.5 text-[10px] font-bold">
+                          <span className="rounded-full bg-accent text-accent-ink px-1.5 py-0.5 text-2xs font-bold">
                             {p.unread_count}
                           </span>
                         )}
-                        <span className="text-[11px] text-ink-muted">({p.total_count})</span>
+                        <span className="text-2xs text-ink-muted">({p.total_count})</span>
                         {isCurrent && <Check className="h-3.5 w-3.5 text-accent" />}
                       </div>
                     </button>

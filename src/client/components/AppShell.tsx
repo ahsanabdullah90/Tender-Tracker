@@ -86,7 +86,7 @@ function ThemeSwitch({ value, onChange }: { value: ThemePref; onChange: (p: Them
             role="radio"
             aria-checked={on}
             onClick={() => onChange(opt.id)}
-            className={`flex cursor-pointer items-center justify-center gap-1 rounded-md py-1 text-[11px] font-semibold ${
+            className={`flex cursor-pointer items-center justify-center gap-1 rounded-md py-1 text-2xs font-semibold ${
               on ? 'bg-surface text-ink shadow-xs' : 'text-ink-muted hover:text-ink'
             }`}
           >
@@ -224,14 +224,14 @@ export function AppShell({
   const renderNavBadge = (id: Section) => {
     if (id === 'inbox' && (inboxCount ?? 0) > 0) {
       return (
-        <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink-muted">
+        <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-2xs font-semibold text-ink-muted">
           {inboxCount}
         </span>
       );
     }
     if (id === 'pipeline' && (pipelineCount ?? 0) > 0) {
       return (
-        <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink-muted">
+        <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-2xs font-semibold text-ink-muted">
           {pipelineCount}
         </span>
       );
@@ -241,7 +241,7 @@ export function AppShell({
         <span
           data-testid="vault-warning-badge"
           title={`${vaultWarningCount} statutory certificate(s) expired or expiring within 30 days`}
-          className="rounded-full bg-warn-soft px-1.5 py-0.5 font-mono text-[11px] font-semibold text-warn"
+          className="rounded-full bg-warn-soft px-1.5 py-0.5 font-mono text-2xs font-semibold text-warn"
         >
           ! {vaultWarningCount}
         </span>
@@ -253,7 +253,7 @@ export function AppShell({
           <span
             data-testid="portals-issue-badge"
             title={`${portalsIssueCount} portal(s) need attention`}
-            className="rounded-full bg-warn-soft px-1.5 py-0.5 font-mono text-[11px] font-semibold text-warn"
+            className="rounded-full bg-warn-soft px-1.5 py-0.5 font-mono text-2xs font-semibold text-warn"
           >
             ! {portalsIssueCount}
           </span>
@@ -261,7 +261,7 @@ export function AppShell({
       }
       if ((portalsCount ?? 0) > 0) {
         return (
-          <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink-muted">
+          <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-2xs font-semibold text-ink-muted">
             {portalsCount}
           </span>
         );
@@ -269,7 +269,7 @@ export function AppShell({
     }
     if (id === 'keywords' && (keywordsCount ?? 0) > 0) {
       return (
-        <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-ink-muted">
+        <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-2xs font-semibold text-ink-muted">
           {keywordsCount}
         </span>
       );
@@ -288,7 +288,7 @@ export function AppShell({
         <nav aria-label="Main" className="flex-1 min-h-0 overflow-y-auto -mx-1 px-1 space-y-4">
           {navGroups.map(group => (
             <div key={group.heading}>
-              <div className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-ink-muted/80">
+              <div className="px-3 pb-1 text-2xs font-bold uppercase tracking-wider text-ink-muted/80">
                 {group.heading}
               </div>
               <div className="flex flex-col gap-0.5">
@@ -356,7 +356,7 @@ export function AppShell({
               {netSubtitle && (
                 <div
                   id={netDetailId}
-                  className="pl-5 text-[11px] leading-snug opacity-90"
+                  className="pl-5 text-2xs leading-snug opacity-90"
                   data-testid="network-status-detail"
                 >
                   {netSubtitle}
@@ -373,7 +373,7 @@ export function AppShell({
               <span>{syncText}</span>
             </div>
             {fullScanAgeHours !== null && !isFullScanStale && (
-              <span className="text-[11px] leading-snug text-ink-muted" data-testid="last-full-scan-indicator">
+              <span className="text-2xs leading-snug text-ink-muted" data-testid="last-full-scan-indicator">
                 Full: {fullScanAgeHours < 1 ? 'just now' : `${Math.round(fullScanAgeHours)}h ago`}
               </span>
             )}
@@ -381,7 +381,7 @@ export function AppShell({
           {scanning && scanStatus.activePortals && scanStatus.activePortals.length > 1 && (
             <div
               data-testid="active-workers"
-              className="truncate px-2 text-[11px] text-ink-muted"
+              className="truncate px-2 text-2xs text-ink-muted"
               title={scanStatus.activePortals.join(', ')}
             >
               Workers ({scanStatus.activePortals.length}): {scanStatus.activePortals.join(', ')}
@@ -389,7 +389,7 @@ export function AppShell({
           )}
           {fullScanAgeHours !== null && isFullScanStale && (
             <div
-              className="px-2 text-[11px] font-semibold leading-snug text-danger"
+              className="px-2 text-2xs font-semibold leading-snug text-danger"
               data-testid="last-full-scan-indicator"
             >
               ⚠️ Last full scan: {Math.round(fullScanAgeHours)}h ago
@@ -413,7 +413,7 @@ export function AppShell({
                 `${scanStatus.heldForScope} listing(s) held for document scope`
             ].filter(Boolean);
             return deferredLines.length > 0 ? (
-              <div className="px-2 text-[11px] leading-snug text-ink-muted" data-testid="scan-deferred">
+              <div className="px-2 text-2xs leading-snug text-ink-muted" data-testid="scan-deferred">
                 {deferredLines.join(' · ')}
               </div>
             ) : null;
@@ -441,7 +441,7 @@ export function AppShell({
 
               return (
                 <div
-                  className="flex flex-col gap-1 rounded-lg border border-line bg-surface-2 px-2.5 py-2 text-[11px] leading-snug text-ink-muted forced-colors:border"
+                  className="flex flex-col gap-1 rounded-lg border border-line bg-surface-2 px-2.5 py-2 text-2xs leading-snug text-ink-muted forced-colors:border"
                   data-testid="doc-queue-indicator"
                 >
                   <div className="flex items-center gap-1.5 font-medium text-ink">
@@ -466,7 +466,7 @@ export function AppShell({
                     <span>{headline}</span>
                   </div>
                   {(processingFiles > 0 || dq.readyPending > 0 || dq.awaitingScopePending > 0) && (
-                    <div className="flex flex-col gap-0.5 pl-0.5 text-[10px] text-ink-muted">
+                    <div className="flex flex-col gap-0.5 pl-0.5 text-2xs text-ink-muted">
                       {processingFiles > 0 && (
                         <div className="font-medium text-accent">
                           Active now: {processingTenders || 1} {(processingTenders || 1) === 1 ? 'tender' : 'tenders'} ·{' '}
@@ -495,7 +495,7 @@ export function AppShell({
               );
             })()}
           {visiblePausedReason && (
-            <div data-testid="scan-paused-reason" className="px-2 text-[11px] leading-snug text-warn">
+            <div data-testid="scan-paused-reason" className="px-2 text-2xs leading-snug text-warn">
               {visiblePausedReason}
             </div>
           )}

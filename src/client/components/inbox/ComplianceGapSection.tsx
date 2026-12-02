@@ -161,7 +161,7 @@ export function ComplianceGapSection({ tender, onTenderUpdated, onOpenVault }: C
                     aria-pressed={jvIds.has(c.id)}
                     disabled={savingTeam}
                     onClick={() => handleToggleJv(c.id)}
-                    className={`cursor-pointer rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                    className={`cursor-pointer rounded-full border px-2 py-0.5 text-2xs font-semibold ${
                       jvIds.has(c.id)
                         ? 'border-accent bg-accent-soft text-accent'
                         : 'border-line bg-surface text-ink-muted'
@@ -202,7 +202,7 @@ export function ComplianceGapSection({ tender, onTenderUpdated, onOpenVault }: C
               </Chip>
               <span className="font-medium text-ink">{report.summary}</span>
             </div>
-            <span className="font-mono text-[11px] text-ink-muted">{report.model}</span>
+            <span className="font-mono text-2xs text-ink-muted">{report.model}</span>
           </div>
 
           {report.gaps.length === 0 ? (

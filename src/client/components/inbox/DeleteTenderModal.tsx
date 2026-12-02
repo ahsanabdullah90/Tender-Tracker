@@ -74,7 +74,7 @@ export function DeleteTenderModal({ tender, isOpen, onClose, onConfirmDelete }: 
           from disk.
         </p>
 
-        <div className="rounded-lg bg-surface-2/60 p-2 text-[11px] leading-relaxed text-ink-muted">
+        <div className="rounded-lg bg-surface-2/60 p-2 text-2xs leading-relaxed text-ink-muted">
           🛡️ <strong>Scraper suppression guard:</strong> This tender will be recorded in your suppression list and will
           not be re-imported during future automated scans.
         </div>
