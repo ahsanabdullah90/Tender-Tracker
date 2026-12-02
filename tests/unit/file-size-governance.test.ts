@@ -19,10 +19,6 @@ const HARD_MAX_LINES = 850;
 const RATCHET_SLACK = 25;
 
 const ALLOWLIST: Record<string, { max: number; reason: string }> = {
-  'src/client/components/sources/PortalsTab.tsx': {
-    max: 737,
-    reason: 'Portal table, health actions and credential flows in one screen.'
-  },
   'src/client/components/inbox/Detail.tsx': {
     max: 724,
     reason: 'Detail shell; sections already extracted to inbox/ submodules.'
