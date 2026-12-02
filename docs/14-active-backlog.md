@@ -1,6 +1,6 @@
 # 14. Active Backlog & Next Steps
 
-**Last updated:** 2026-12-01 · **System Baseline:** v1.9.0 (Plans A–F implemented: BidBrief, 48h Closing Alerts & Digest, Two-Speed Pagination, Parallel Portal Workers & `ScraperErrorCode`, Production Runtime Separation, Offline `local_ocr` Fallback, Standalone Desktop Window & System Tray, and Network Health Monitor & Anti-Corruption Safeguards; Master Plan Workstreams A–G, Architectural Milestones #1–#5, Migration `v7`–`v10`, WS1–WS5 Firm Vault & Proposal Studio, UNDP & World Bank Multilateral Connectors, Comprehensive Codebase Audit Waves A–D `AUD-001`–`AUD-068`, and Upgrade Wave 2 (`2.1`–`2.5`) completed).
+**Last updated:** 2026-12-02 · **System Baseline:** v1.9.0 (Plans A–F implemented: BidBrief, 48h Closing Alerts & Digest, Two-Speed Pagination, Parallel Portal Workers & `ScraperErrorCode`, Production Runtime Separation, Offline `local_ocr` Fallback, Standalone Desktop Window & System Tray, and Network Health Monitor & Anti-Corruption Safeguards; Master Plan Workstreams A–G, Architectural Milestones #1–#5, Migration `v7`–`v10`, WS1–WS5 Firm Vault & Proposal Studio, UNDP & World Bank Multilateral Connectors, Comprehensive Codebase Audit Waves A–D `AUD-001`–`AUD-068`, and Upgrade Wave 2 (`2.1`–`2.5`) completed).
 
 This document tracks **active operational monitoring and completed feature workstreams**. All historical investigations and archived fix logs live in [`docs/archive/`](./archive/).
 
@@ -173,9 +173,22 @@ Every workstream ships with tests mirroring the `src/` layout, synchronized docs
 - **3.5 — Failed Document Queue Inspector & Retry (`src/server/db/repositories/ingestJobsRepo.ts`, `src/server/routes/system.routes.ts`, `src/client/components/sources/StorageLogsPanel.tsx`):** `GET /api/system/ingest-jobs/failed`, `/retry`, `DELETE`, and **Failed Document Downloads** UI panel.
 - **Native Anthropic Claude Gateway (`src/server/services/textAiClient.ts`, `src/client/components/sources/AiSettingsPanel.tsx`):** Added `/v1/messages` protocol dispatch (`x-api-key`, `anthropic-version: 2023-06-01`), `ANTHROPIC_API_KEY` env fallback, and **Provider Preset** selector.
 
+#### Completed Upgrade Waves 4 & 5 (`4.1`–`5.3`, December 2, 2026, branch `feature/waves-4-5`, not yet merged)
+
+One commit per item, each with its tests and docs; the specification each was built against is kept in §2b below.
+
+- **4.1 — One-Click Backup Restore (`src/server/domain/zipArchive.ts`, `systemRepo.ts`, `system.routes.ts`, `StorageLogsPanel.tsx`):** `POST /api/backups/:filename/restore` and `POST /api/backups/restore-upload` (10 MB cap). The bundle is fully verified first (manifest SHA-256 and sizes, CRC-32, no Zip-Slip paths, exactly one SQLite database), a `_pre_restore` safety DB and bundle are written, the Vault and Proposals folders are swapped atomically and the live database is replaced through the SQLite backup API, with rollback on failure. The UI asks the operator to type `RESTORE` and then to reload.
+- **4.2 — Bid Value Analytics (`src/shared/currency.ts`, `PipelineScreen.tsx`, `AlertsExportPanel.tsx`):** PKR / Rs. / crore / lakh / million / billion / USD parsing (ranges, percentages and mixed currencies rejected), the `usd_to_pkr_rate` setting (`GET`/`POST /api/system/fx-rate`, default 278), and Active / Submitted / Won value totals with valued-bid coverage on the Pipeline.
+- **4.3 — Desktop Toast Alerts (`systemRepo.ts`, `scan.routes.ts`, `scripts/tray-app.ps1`, `AlertsExportPanel.tsx`):** `toast_alerts_enabled` / `toast_min_match_score` (`GET`/`POST /api/system/toast-alerts`), an `alerts` summary on `/api/scan/status` and `scan_progress` events, and tray balloons deduplicated per tender ID.
+- **4.4 — Vault Card Merge (`firmVaultRepo.ts`, `firmVault.routes.ts`, `VaultTab.tsx`):** duplicate detection (same title, Dice ≥ 0.80, or same CV name within one company and card type) and a transactional **Merge into Primary**.
+- **5.1 — Auto-Filled RFP Forms (`rfpFormsDetector.ts`, `proposal/proposalFormTables.ts`, `proposal/proposalDocx.ts`):** `TECH-1` / `TECH-2` / `TECH-5` / `TECH-6` tables in Pack 3 and statutory tables for `FIN-1` and declaration forms in Pack 4, filled only from verified, unexpired bid-team cards, with highlighted `[ACTION REQUIRED: <field>]` gaps. Decision: `FIN-1` belongs to the Excel financial framework, so its statutory table is rendered in Pack 4; `TECH-5` and `TECH-6` share one CV table.
+- **5.2 — Agency History (`tendersRepo.ts`, `tenders.routes.ts`, `inbox/AgencyHistoryCard.tsx`):** `GET /api/tenders/:id/agency-history` and a collapsible Overview card. Decision: the card starts collapsed and loads on first expand, so moving through the Inbox costs no extra request.
+- **5.3 — Claude Vision OCR (`textAiClient.ts`, `ocrService.ts`, `documentExtractor.ts`, `AiSettingsPanel.tsx`):** `callAnthropicVisionExtraction` (image / PDF document blocks) used only when Gemini is unconfigured or every Gemini model is cooling down, within the daily Vision budget and the shared Text AI cooldown; results are recorded as `claude_vision`, and failures still fall back to `local_ocr`.
+- **Follow-ups:** (1) An Agency History link to a tender that is in neither the loaded Inbox nor Pipeline list (for example a Passed or long-closed tender) switches screen but cannot open its detail; opening any tender by ID needs a stand-alone detail view. (2) Restore replaces the database under the running server; the UI asks for a reload but other open browser tabs are not told.
+
 ---
 
-## 2b. Planned Upgrade Waves 4 & 5 (Approved Roadmap — Not Yet Executed)
+## 2b. Upgrade Waves 4 & 5 — Original Specification (Implemented 2026-12-02, see above)
 
 Every item in **Wave 4** and **Wave 5** must satisfy the [`13-north-star-quality-standard.md`](./13-north-star-quality-standard.md) engineering standard before merge:
 
