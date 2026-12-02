@@ -1,6 +1,6 @@
 # 13. Quality Standard & Requirements Register
 
-**Last updated:** 2026-11-13 · **Applies to:** v1.9.0
+**Last updated:** 2026-12-02 · **Applies to:** v1.9.0 · **Register re-checked:** 2026-12-02 (every enforcing file and test named below exists in the code; status changes since 2026-11-13 are recorded in [`12-decisions-and-changelog.md`](./12-decisions-and-changelog.md))
 
 ## 1. Purpose and authority
 
@@ -181,7 +181,7 @@ Every requirement below exists to protect one of these.
 | HLT-1 | A portal with 3 consecutive 0-item scans is marked `selector_broken`. | `crawlerEngine.ts` | `tests/scraper/crawler.test.ts` | Tested |
 | HLT-2 | A failed scan stores the exact error text in `last_error_message`, and the Sources screen shows it. | `crawlerEngine.ts`, `SourcesScreen.tsx` | `tests/ui/sources-screen.test.tsx` | Tested |
 | HLT-3 | `last_success_at` is written at the end of every successful check, as defined in `HLT-5`, and at no other time. | `crawlerEngine.ts` `startCrawlerScan` | `tests/scraper/crawler.test.ts` | Tested |
-| HLT-4 | The "sources checked successfully" count is the number of portals with status `online`. A portal marked `selector_broken` after 3 consecutive 0-item scans is not counted. | `systemRepo.ts` `getKpiStats`, `SourcesScreen.tsx`, `InboxScreen.tsx` | `tests/db/db.test.ts`, `tests/ui/sources-screen.test.tsx` | Tested |
+| HLT-4 | The "sources checked successfully" count is the number of portals with status `online`. A portal marked `selector_broken` after 3 consecutive 0-item scans is not counted. | `systemRepo.ts` `getKpiStats` (`onlinePortals`), `TodayScreen.tsx` (Portals online card), `sources/PortalsTab.tsx` (Portals page summary) | `tests/db/db.test.ts`, `tests/ui/today-screen.test.tsx`, `tests/ui/sources-screen.test.tsx` | Tested |
 | HLT-5 | A source check is successful when the scan finishes without a connection error, verification challenge or login wall, whatever the number of items. (Operator decision, 2026-11-11.) | `crawlerEngine.ts` `startCrawlerScan` | `tests/scraper/crawler.test.ts` | Tested |
 | HLT-6 | Withdrawn by operator decision on 2026-11-11. It required per-portal counts of items seen and items rejected for matching no track. The ID is retired and not reused. | None | None | Withdrawn |
 | HLT-7 | A portal the operator deletes stays deleted across restarts. | `portalsRepo.ts`, `schema.ts` `deleted_portals` | `tests/db/db.test.ts` | Tested |

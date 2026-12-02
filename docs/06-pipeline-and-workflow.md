@@ -2,7 +2,7 @@
 
 ## Opportunity Lifecycle Stages
 
-Every scraped tender moves through a deterministic, auditable state machine governed by the seven defined `TENDER_STATUSES`:
+Every scraped tender moves through a deterministic, auditable state machine governed by the eight defined `TENDER_STATUSES` (`src/shared/types.ts`):
 
 ```mermaid
 stateDiagram-v2
@@ -23,10 +23,12 @@ stateDiagram-v2
     PreparingBid --> Passed: Cancelled / Non-responsive
 
     Submitted --> Won: Contract awarded
-    Submitted --> Passed: Awarded to competitor / rejected
+    Submitted --> Lost: Awarded to competitor (counts towards win rate)
+    Submitted --> Passed: Withdrawn / rejected before evaluation
 
     Passed --> UnderReview: Operator reopens archived bid
     Won --> [*]
+    Lost --> [*]
 ```
 
 ---

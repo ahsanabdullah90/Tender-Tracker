@@ -130,6 +130,9 @@
 
 ### Version 1.9.0 (November 13–30, 2026)
 
+- **Follow-ups F1–F6 (December 2, 2026, branch `chore/docs-and-followups`)** — one commit per item; the list and status are in `docs/14` §0:
+  - **F1 Stale docs**: `docs/14` now records Waves 4–5, the A-grade pass and UI/UX Phases 2–4 as merged into `main` and gathers the open follow-ups in §0; `docs/13` was re-checked (every enforcing file and test it names exists) and its HLT-4 row points at `TodayScreen.tsx` and `sources/PortalsTab.tsx`, where the online-portals count now lives; `docs/06` counts eight `TENDER_STATUSES` and draws the `Submitted → Lost` transition; `docs/09` says it covers only the legacy B1–B13 defects and points to this changelog for later fixes.
+
 - **Code quality A-grade pass (December 2, 2026, branch `quality/a-grade-final`)**:
   - Types: the last 157 explicit `any` are gone from `src/`, `scripts/` and `server.ts`. Playwright code uses Playwright's own types, Cheerio nodes use `AnyNode` from `domhandler`, raw rows use `db/rowTypes.ts`, and caught values go through `asErrorLike` / `errorFields`. Undici's `Agent` is passed to `fetch` through `withDispatcher` in `domain/tlsTransport.ts`, and downloaded buffers carry their headers as `DownloadedBuffer` (`withDownloadMeta` in `domain/fileUtils.ts`).
   - React: every oxlint React warning is fixed rather than silenced where a fix exists. Callbacks read through `useLatestRef`, prop changes reset state during render with `useResetOnChange`, clocks come from `useTick` (all in `client/utils/hooks.ts`), and detail sections are keyed by tender id instead of resetting in effects. The few remaining `set-state-in-effect` cases (async fetches) carry a one-line reason. `lint:code` now runs with `--max-warnings=0` (`GOV-11`).

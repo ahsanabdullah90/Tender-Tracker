@@ -1,8 +1,21 @@
 # 14. Active Backlog & Next Steps
 
-**Last updated:** 2026-12-02 · **System Baseline:** v1.9.0 (Plans A–F implemented: BidBrief, 48h Closing Alerts & Digest, Two-Speed Pagination, Parallel Portal Workers & `ScraperErrorCode`, Production Runtime Separation, Offline `local_ocr` Fallback, Standalone Desktop Window & System Tray, and Network Health Monitor & Anti-Corruption Safeguards; Master Plan Workstreams A–G, Architectural Milestones #1–#5, Migration `v7`–`v10`, WS1–WS5 Firm Vault & Proposal Studio, UNDP & World Bank Multilateral Connectors, Comprehensive Codebase Audit Waves A–D `AUD-001`–`AUD-068`, and Upgrade Wave 2 (`2.1`–`2.5`) completed).
+**Last updated:** 2026-12-02 · **System Baseline:** v1.9.0 (Plans A–F implemented: BidBrief, 48h Closing Alerts & Digest, Two-Speed Pagination, Parallel Portal Workers & `ScraperErrorCode`, Production Runtime Separation, Offline `local_ocr` Fallback, Standalone Desktop Window & System Tray, and Network Health Monitor & Anti-Corruption Safeguards; Master Plan Workstreams A–G, Architectural Milestones #1–#5, Migration `v7`–`v10`, WS1–WS5 Firm Vault & Proposal Studio, UNDP & World Bank Multilateral Connectors, Comprehensive Codebase Audit Waves A–D `AUD-001`–`AUD-068`, Upgrade Wave 2 (`2.1`–`2.5`), Upgrade Waves 4–5 (`4.1`–`5.3`), the A-grade quality pass, and UI/UX Phases 1–4 completed and merged into `main`; the follow-ups in §0 below are the active backlog).
 
 This document tracks **active operational monitoring and completed feature workstreams**. All historical investigations and archived fix logs live in [`docs/archive/`](./archive/).
+
+---
+
+## 0. Active Follow-ups (2026-12-02, branch `chore/docs-and-followups`)
+
+The operator approved these items after Waves 4–5, the A-grade pass and UI/UX Phases 1–4 were merged. Each is one commit with its tests and docs; details are in `docs/12`.
+
+- **F1 — Stale docs (done):** `docs/14` merge status, `docs/13` dates and the HLT-4 row, `docs/06` status count and `Lost` transitions, `docs/09` scope note. `docs/03` already listed `Lost` in the `pipeline_status` row, so it needed no change.
+- **F2 — Waves gaps (pending):** (a) open any tender by ID in a stand-alone detail view (Agency History links, Ctrl+K results); (b) tell other open tabs to reload after a backup restore.
+- **F3 — `GOV-10` file splits (pending):** work down the allowlist in `tests/unit/file-size-governance.test.ts`, largest first (`App.tsx`, `InboxScreen.tsx`, `VaultTab.tsx`, `PortalsTab.tsx`, `crawlerEngine.ts`, …), lowering each ceiling in the same commit. Pure refactors.
+- **F4 — Seal saved browser logins (pending):** persistent Chromium HITL profiles under `data/sessions/` keep Chromium's own cookie store (`SEC-10`).
+- **F5 — Faster `npm run verify` and CI (pending):** profile and remove duplicate work without weakening checks; CI runs `test:visual` and `test:a11y`.
+- **F6 — Small UI follow-ups (pending):** Settings two-column grid at ≥1920px, theme class applied before first paint, SVG logo, visual spec for Settings pages and dark mode.
 
 ---
 
@@ -26,14 +39,12 @@ This document tracks **active operational monitoring and completed feature works
 ## 1b. Quality Hardening (2026-12-01) — Completed, with Follow-ups
 
 - **Completed:** same-origin loopback guard (`SEC-6`), strict login TLS (`SEC-7`), secrets sealed at rest with a DPAPI-wrapped key (`SEC-8`), `npm audit` clean via the `uuid` override, legacy domain shims removed, oxlint + Prettier in `lint`/`verify`/CI, all empty `catch {}` blocks replaced, `no-explicit-any` reduced 273 → 157, and `proposalGenerator.ts`, `ingestPipeline.ts` and `InboxScreen.tsx` decomposed (details in `docs/12`).
-- **A-grade pass (2026-12-02, branch `quality/a-grade-final`) — completed:** explicit `any` 157 → 0 and every oxlint warning cleared, so `lint:code` runs at `--max-warnings=0` (`GOV-11`); session cookie files sealed at rest (`SEC-10`) and dossier files served with `nosniff` plus download for non-allowlisted types (`SEC-9`); `bppraScraper.ts`, `schema.ts`, `embeddingService.ts`, `system.routes.ts`, `ui/index.tsx`, `PipelineScreen.tsx` and `VaultTab.tsx` split into focused modules; `GOV-10` module size budget (500 lines, reasoned allowlist that only ratchets down, 850 hard cap); `GOV-8` cycle check rewritten as linear Tarjan SCC (35 s → 0.3 s); the portal `login_url` seeder backfill fixed (it compared against `""`, an identifier in SQLite, so it never ran and logged `no such column`).
-- **Follow-ups (not yet done):**
-  - Work down the `GOV-10` allowlist in `tests/unit/file-size-governance.test.ts`, largest first: `App.tsx`, `InboxScreen.tsx`, `VaultTab.tsx`, `PortalsTab.tsx`, `crawlerEngine.ts`. Lower each ceiling in the same commit as the split.
-  - Persistent Chromium HITL profiles under `data/sessions/` keep Chromium's own cookie store (see `SEC-10`); only the `cookies.txt` export and the database copy are sealed.
+- **A-grade pass (2026-12-02, merged into `main`) — completed:** explicit `any` 157 → 0 and every oxlint warning cleared, so `lint:code` runs at `--max-warnings=0` (`GOV-11`); session cookie files sealed at rest (`SEC-10`) and dossier files served with `nosniff` plus download for non-allowlisted types (`SEC-9`); `bppraScraper.ts`, `schema.ts`, `embeddingService.ts`, `system.routes.ts`, `ui/index.tsx`, `PipelineScreen.tsx` and `VaultTab.tsx` split into focused modules; `GOV-10` module size budget (500 lines, reasoned allowlist that only ratchets down, 850 hard cap); `GOV-8` cycle check rewritten as linear Tarjan SCC (35 s → 0.3 s); the portal `login_url` seeder backfill fixed (it compared against `""`, an identifier in SQLite, so it never ran and logged `no such column`).
+- **Follow-ups:** moved to §0 (items F3 and F4).
 
 ---
 
-## 1f. UI/UX Phase 4 — Polish (2026-12-02) — Implemented on branch `ui/phase-4-polish` (stacked on Phase 3)
+## 1f. UI/UX Phase 4 — Polish (2026-12-02) — Merged to `main`
 
 - **4.1 Copy pass (done):** sentence case across screens, plain section names (Reference documents, Verified facts, Recent scan logs), capitalised select options via `humanizeCode`; glossary of kept terms (tender, Track, Pass, Watching, Amended) is in the changelog.
 - **4.2 Icons for emoji (done):** Lucide icons replace UI emoji; the stored `✨` keyword marker renders as a sparkle icon; clipboard summary keeps emoji.
@@ -45,7 +56,7 @@ This document tracks **active operational monitoring and completed feature works
 
 ---
 
-## 1e. UI/UX Phase 3 — Screens (2026-12-02) — Implemented on branch `ui/phase-3-screens` (stacked on Phase 2)
+## 1e. UI/UX Phase 3 — Screens (2026-12-02) — Merged to `main`
 
 - **3.1 Lost outcome (done):** `Lost` status, Outcome column, confirmed Lost stage button, win rate `Won / (Won + Lost)`. No migration (no `CHECK` constraint on `pipeline_status`); retention keeps Lost like Won.
 - **3.2 Pipeline drag and drop (done):** native DnD, **Move to…** menu per card, Alt+Arrow keys, Undo toast on every move, confirmation for Lost/Pass, counts and _Drop a tender here_ hints.
@@ -57,18 +68,18 @@ This document tracks **active operational monitoring and completed feature works
 
 ---
 
-## 1d. UI/UX Phase 2 — Structure (2026-12-02) — Implemented on branch `ui/phase-2-structure`
+## 1d. UI/UX Phase 2 — Structure (2026-12-02) — Merged to `main`
 
-- **Done (awaiting merge):** Today start page (KPI cards, closing in 7 days, amendments, portals, new matches, vault warnings; default for new users), notification bell replacing the permanent banners (HITL banner kept, dismissible per session), one Inbox filter bar with removable chips and a keyboard-shortcuts dialog (`?`), collapsible deadline strip (remembered, dark-mode contrast and narrow-width labels fixed), three-column Inbox at ≥1920px with capped Pipeline columns and wider Settings pages, two-line rows plus a tighter Compact mode, detail action bar with a **More** menu, sidebar Activity popover.
+- **Done (merged):** Today start page (KPI cards, closing in 7 days, amendments, portals, new matches, vault warnings; default for new users), notification bell replacing the permanent banners (HITL banner kept, dismissible per session), one Inbox filter bar with removable chips and a keyboard-shortcuts dialog (`?`), collapsible deadline strip (remembered, dark-mode contrast and narrow-width labels fixed), three-column Inbox at ≥1920px with capped Pipeline columns and wider Settings pages, two-line rows plus a tighter Compact mode, detail action bar with a **More** menu, sidebar Activity popover.
 - **Measured (visual spec, Default / Compact rows):** 1366x768 7 / 12, 1536x864 8 / 14, 1920x1080 11 / 18, 2560x1440 20 / 25, 3840x2160 31 / 39; no page scrollbar or horizontal overflow at any size.
-- **Follow-ups:** `docs/13` HLT-4 still names `InboxScreen.tsx` for the "sources checked successfully" count, which moved off the Inbox title (it remains on Today's Portals online card and the Portals page); update that register row when the operator confirms. The 1536x864 Default result is exactly 8 rows with the mock titles, so very long real titles may show 7; Compact gives 14. Consider a Settings-page two-column grid at ≥1920px (pages are only widened to `max-w-6xl` for now).
+- **Follow-ups:** the `docs/13` HLT-4 row now points at `TodayScreen.tsx` (Portals online card) and `sources/PortalsTab.tsx` instead of `InboxScreen.tsx` (done 2026-12-02). The 1536x864 Default result is exactly 8 rows with the mock titles, so very long real titles may show 7; Compact gives 14. The Settings-page two-column grid at ≥1920px is tracked as F6 in §0.
 
 ---
 
 ## 1c. UI/UX Phase 1 — Foundations (2026-12-02) — Merged to `main`
 
 - **Done:** toasts for failed actions, Keywords dialogs keep inline errors, Inbox/Pipeline loading/error/empty states, confirmed bulk Delete now / Archive expired, `*-ink` contrast tokens, rem type scale + Display size setting, fit-to-window Inbox shell, Playwright resolution smoke (`npm run test:visual`).
-- **Follow-ups:** Phase 2 moves the KPI strip off the Inbox (a "Today" page) to show more rows at 1536x864 (2 rows visible there with both alert banners); consider apply-before-paint for the theme class as well; extend the visual spec to Settings pages and dark mode.
+- **Follow-ups:** moving the KPI strip off the Inbox is done (Phase 2 Today page). Apply-before-paint for the theme class and extending the visual spec to Settings pages and dark mode are tracked as F6 in §0.
 
 ---
 
@@ -173,7 +184,7 @@ Every workstream ships with tests mirroring the `src/` layout, synchronized docs
 - **3.5 — Failed Document Queue Inspector & Retry (`src/server/db/repositories/ingestJobsRepo.ts`, `src/server/routes/system.routes.ts`, `src/client/components/sources/StorageLogsPanel.tsx`):** `GET /api/system/ingest-jobs/failed`, `/retry`, `DELETE`, and **Failed Document Downloads** UI panel.
 - **Native Anthropic Claude Gateway (`src/server/services/textAiClient.ts`, `src/client/components/sources/AiSettingsPanel.tsx`):** Added `/v1/messages` protocol dispatch (`x-api-key`, `anthropic-version: 2023-06-01`), `ANTHROPIC_API_KEY` env fallback, and **Provider Preset** selector.
 
-#### Completed Upgrade Waves 4 & 5 (`4.1`–`5.3`, December 2, 2026, branch `feature/waves-4-5`, not yet merged)
+#### Completed Upgrade Waves 4 & 5 (`4.1`–`5.3`, December 2, 2026, merged into `main`)
 
 One commit per item, each with its tests and docs; the specification each was built against is kept in §2b below.
 
@@ -184,7 +195,7 @@ One commit per item, each with its tests and docs; the specification each was bu
 - **5.1 — Auto-Filled RFP Forms (`rfpFormsDetector.ts`, `proposal/proposalFormTables.ts`, `proposal/proposalDocx.ts`):** `TECH-1` / `TECH-2` / `TECH-5` / `TECH-6` tables in Pack 3 and statutory tables for `FIN-1` and declaration forms in Pack 4, filled only from verified, unexpired bid-team cards, with highlighted `[ACTION REQUIRED: <field>]` gaps. Decision: `FIN-1` belongs to the Excel financial framework, so its statutory table is rendered in Pack 4; `TECH-5` and `TECH-6` share one CV table.
 - **5.2 — Agency History (`tendersRepo.ts`, `tenders.routes.ts`, `inbox/AgencyHistoryCard.tsx`):** `GET /api/tenders/:id/agency-history` and a collapsible Overview card. Decision: the card starts collapsed and loads on first expand, so moving through the Inbox costs no extra request.
 - **5.3 — Claude Vision OCR (`textAiClient.ts`, `ocrService.ts`, `documentExtractor.ts`, `AiSettingsPanel.tsx`):** `callAnthropicVisionExtraction` (image / PDF document blocks) used only when Gemini is unconfigured or every Gemini model is cooling down, within the daily Vision budget and the shared Text AI cooldown; results are recorded as `claude_vision`, and failures still fall back to `local_ocr`.
-- **Follow-ups:** (1) An Agency History link to a tender that is in neither the loaded Inbox nor Pipeline list (for example a Passed or long-closed tender) switches screen but cannot open its detail; opening any tender by ID needs a stand-alone detail view. (2) Restore replaces the database under the running server; the UI asks for a reload but other open browser tabs are not told.
+- **Follow-ups:** the stand-alone tender detail and notifying other tabs after a restore are tracked as F2 in §0.
 
 ---
 

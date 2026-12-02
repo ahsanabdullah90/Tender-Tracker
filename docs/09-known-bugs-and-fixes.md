@@ -2,6 +2,8 @@
 
 This document catalogs the 13 architectural and operational defects identified in the legacy codebase and details the test-first solutions implemented.
 
+> **Scope note (2026-12-02):** this page covers only the original legacy defects B1–B13 (fixed by mid-November 2026) and is kept as history. Every later bug fix is recorded in the changelog in [`12-decisions-and-changelog.md`](./12-decisions-and-changelog.md), and open problems in [`14-active-backlog.md`](./14-active-backlog.md). Notable later fixes include: the comprehensive audit waves A–D (`AUD-001`–`AUD-068`); strict login TLS and the same-origin loopback guard (`SEC-6`, `SEC-7`); secrets and session cookie files sealed at rest (`SEC-8`, `SEC-10`); the `seedPortalHealth` login URL backfill that compared `login_url = ""` and never ran; the old win rate that counted Passed tenders as losses (fixed by the `Lost` status); and render storms in the Inbox and Pipeline clocks (fixed by `useBoundaryClock` and memoised rows).
+
 ---
 
 ### Bug B1: Playwright Headless Fallback in Scraper
