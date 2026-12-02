@@ -499,8 +499,10 @@ describe('Crawler Engine & Scraper Pipeline', () => {
     });
 
     it('detects closing date extension as a corrigendum on existing tender', async () => {
-      const initialDate = '2026-12-01T14:00:00+05:00';
-      const extendedDate = '2026-12-15T14:00:00+05:00';
+      const initialDay = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      const extendedDay = new Date(Date.now() + 24 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      const initialDate = `${initialDay}T14:00:00+05:00`;
+      const extendedDate = `${extendedDay}T14:00:00+05:00`;
 
       const initialItem: RawScrapedItem = {
         title: 'Solar Grid Tie System',
