@@ -631,7 +631,7 @@ export function InboxScreen(props: InboxScreenProps) {
           <Button
             size="sm"
             variant="secondary"
-            className="border-warn text-warn hover:bg-warn hover:text-white"
+            className="border-warn text-warn hover:bg-warn hover:text-warn-ink"
             onClick={() => {
               if (!corrigendumOnly) props.onToggleCorrigendum();
               const target = extendedWatchedTenders[0];

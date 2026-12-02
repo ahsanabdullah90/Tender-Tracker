@@ -144,7 +144,7 @@ graph TD
 - **Backend Framework**: Express v4 (`server.ts`, modularized via `createApp()`).
 - **Frontend Framework**: React v19 with React DOM.
 - **Build Tool**: Vite v8 with `@vitejs/plugin-react` and `@tailwindcss/vite`.
-- **Styling**: Tailwind CSS v4 using semantic design tokens defined in `src/client/index.css` and `src/client/theme.ts`.
+- **Styling**: Tailwind CSS v4 using semantic design tokens defined in `src/client/index.css` and `src/client/theme.ts`. Text on solid status fills uses the paired `--danger-ink` / `--warn-ink` / `--ok-ink` tokens (`text-danger-ink` etc.; white in light, near-black in dark) instead of hard-coded `text-white` or Tailwind palette colours, so every pair stays at or above WCAG AA in both themes (proved by `tests/unit/contrast-tokens.test.ts`).
 - **Icons**: Lucide React.
 - **Language**: TypeScript throughout client, server, shared types (`src/shared/types.ts`), and test suites.
 

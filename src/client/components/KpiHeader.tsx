@@ -53,7 +53,7 @@ export const KpiHeader: React.FC<KpiHeaderProps> = ({
                 <button
                   key={portal.portal_id}
                   onClick={() => onLaunchHitl(portal.portal_id)}
-                  className="flex cursor-pointer items-center gap-1.5 rounded bg-danger px-3 py-1 text-xs font-semibold text-accent-ink shadow-xs"
+                  className="flex cursor-pointer items-center gap-1.5 rounded bg-danger px-3 py-1 text-xs font-semibold text-danger-ink shadow-xs"
                 >
                   <ExternalLink className="h-3 w-3" />
                   <span>Launch browser for {portal.portal_name.split(' ')[0]}</span>
@@ -92,7 +92,7 @@ export const KpiHeader: React.FC<KpiHeaderProps> = ({
             </div>
             <button
               onClick={() => onAcknowledgeCorrigendum(corrigenda[0].id)}
-              className="shrink-0 cursor-pointer rounded bg-warn px-2.5 py-1 text-xs font-semibold text-accent-ink"
+              className="shrink-0 cursor-pointer rounded bg-warn px-2.5 py-1 text-xs font-semibold text-warn-ink"
             >
               Acknowledge
             </button>
@@ -118,7 +118,7 @@ export const KpiHeader: React.FC<KpiHeaderProps> = ({
             </div>
             <button
               onClick={() => onOpenSources()}
-              className="shrink-0 cursor-pointer rounded bg-warn px-2.5 py-1 text-xs font-semibold text-accent-ink"
+              className="shrink-0 cursor-pointer rounded bg-warn px-2.5 py-1 text-xs font-semibold text-warn-ink"
             >
               Review portals →
             </button>

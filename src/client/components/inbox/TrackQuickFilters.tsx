@@ -67,7 +67,7 @@ export function TrackQuickFilters(props: TrackQuickFiltersProps) {
           aria-pressed={props.urgent48hOnly}
           className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
             props.urgent48hOnly
-              ? 'bg-danger text-white'
+              ? 'bg-danger text-danger-ink'
               : 'border border-danger/30 bg-danger-soft text-danger hover:opacity-90'
           }`}
           title="Filter opportunities closing within the next 48 hours"
@@ -82,7 +82,9 @@ export function TrackQuickFilters(props: TrackQuickFiltersProps) {
           onClick={props.onToggleWatching}
           aria-pressed={props.watchingOnly}
           className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-            props.watchingOnly ? 'bg-warn text-white' : 'border border-warn/30 bg-warn-soft text-warn hover:opacity-90'
+            props.watchingOnly
+              ? 'bg-warn text-warn-ink'
+              : 'border border-warn/30 bg-warn-soft text-warn hover:opacity-90'
           }`}
           title="Filter opportunities watched for date extension"
         >

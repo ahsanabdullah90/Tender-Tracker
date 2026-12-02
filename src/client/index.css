@@ -27,6 +27,10 @@
   --ok: #0f7b4b;
   --ok-soft: #e4f6ec;
   --chip: #eef0f4;
+  /* Text on solid status fills (bg-danger / bg-warn / bg-ok). Each pair meets WCAG AA 4.5:1. */
+  --danger-ink: #ffffff;
+  --warn-ink: #ffffff;
+  --ok-ink: #ffffff;
 }
 
 :root.dark {
@@ -46,6 +50,9 @@
   --ok: #5fd39a;
   --ok-soft: #163326;
   --chip: #242b36;
+  --danger-ink: #0e1116;
+  --warn-ink: #0e1116;
+  --ok-ink: #0e1116;
 }
 
 @theme {
@@ -68,6 +75,9 @@
   --color-ok: var(--ok);
   --color-ok-soft: var(--ok-soft);
   --color-chip: var(--chip);
+  --color-danger-ink: var(--danger-ink);
+  --color-warn-ink: var(--warn-ink);
+  --color-ok-ink: var(--ok-ink);
 
   /* Toast entrance. Used as motion-safe:animate-toast-in so reduced-motion users get no movement. */
   --animate-toast-in: toast-in 160ms ease-out;

@@ -151,7 +151,7 @@ export function DetailHeader({
                 onClick={onWatch}
                 className={
                   isWatching || closesWithin5Days
-                    ? 'border-warn text-warn bg-warn-soft hover:bg-warn hover:text-accent-ink font-semibold'
+                    ? 'border-warn text-warn bg-warn-soft hover:bg-warn hover:text-warn-ink font-semibold'
                     : ''
                 }
                 title={

@@ -240,7 +240,7 @@ export function PortalsTab(
                   </div>
                   {(p.last_error_message || p.last_error_code) && (
                     <div
-                      className={`mt-1 flex flex-wrap items-center gap-1.5 text-[12px] ${state === 'working' ? 'text-amber-700 dark:text-amber-400' : 'text-danger'}`}
+                      className={`mt-1 flex flex-wrap items-center gap-1.5 text-[12px] ${state === 'working' ? 'text-warn' : 'text-danger'}`}
                     >
                       {p.last_error_code && (
                         <Chip tone={state === 'working' ? 'warn' : 'danger'}>{p.last_error_code}</Chip>
