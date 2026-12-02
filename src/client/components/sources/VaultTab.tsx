@@ -12,9 +12,14 @@ import { Button, Chip, Dialog, FIELD_INPUT_CLASS, Panel } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { fileToBase64, formatBytes, humanizeCode } from '../../utils/format';
 import { Field } from './shared';
+import {
+  CompanyFormDialog,
+  EMPTY_COMPANY_FORM,
+  MAX_VAULT_UPLOAD_BYTES,
+  type CompanyFormValues,
+  type FileUpload
+} from './vault/CompanyFormDialog';
 import { asErrorLike } from '../../../shared/errors.js';
-
-const MAX_VAULT_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 function inferUploadMimeType(file: File): string {
   const lower = file.name.toLowerCase();
@@ -74,20 +79,9 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
   const [docDialogOpen, setDocDialogOpen] = useState(false);
   const [cardDialogOpen, setCardDialogOpen] = useState(false);
   const [editingCompanyId, setEditingCompanyId] = useState<string | null>(null);
-  const [companyForm, setCompanyForm] = useState({
-    legal_name: '',
-    short_name: '',
-    ntn: '',
-    sales_tax_regs: '',
-    secp_no: '',
-    pec_pseb_regs: '',
-    annual_turnover_pkr: '',
-    authorized_signatory_name: '',
-    authorized_signatory_designation: '',
-    registered_address: ''
-  });
-  const [logoUpload, setLogoUpload] = useState<{ filename: string; base64: string } | null>(null);
-  const [letterheadUpload, setLetterheadUpload] = useState<{ filename: string; base64: string } | null>(null);
+  const [companyForm, setCompanyForm] = useState<CompanyFormValues>(EMPTY_COMPANY_FORM);
+  const [logoUpload, setLogoUpload] = useState<FileUpload | null>(null);
+  const [letterheadUpload, setLetterheadUpload] = useState<FileUpload | null>(null);
   const [savingCompany, setSavingCompany] = useState(false);
 
   // Document upload form
@@ -140,18 +134,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
     setEditingCompanyId(null);
     setLogoUpload(null);
     setLetterheadUpload(null);
-    setCompanyForm({
-      legal_name: '',
-      short_name: '',
-      ntn: '',
-      sales_tax_regs: '',
-      secp_no: '',
-      pec_pseb_regs: '',
-      annual_turnover_pkr: '',
-      authorized_signatory_name: '',
-      authorized_signatory_designation: '',
-      registered_address: ''
-    });
+    setCompanyForm(EMPTY_COMPANY_FORM);
   };
 
   const openEditCompany = (c: CompanyProfile) => {
@@ -596,154 +579,23 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
         </>
       )}
 
-      <Dialog
+      <CompanyFormDialog
         open={showCompanyForm}
-        onClose={() => {
-          if (savingCompany) return;
+        editing={Boolean(editingCompanyId)}
+        saving={savingCompany}
+        form={companyForm}
+        onFormChange={setCompanyForm}
+        logoUpload={logoUpload}
+        onLogoUpload={setLogoUpload}
+        letterheadUpload={letterheadUpload}
+        onLetterheadUpload={setLetterheadUpload}
+        onError={setMessage}
+        onCancel={() => {
           setShowCompanyForm(false);
           resetCompanyForm();
         }}
-        title={editingCompanyId ? 'Edit company' : 'Add company'}
-        footer={
-          <>
-            <Button
-              onClick={() => {
-                setShowCompanyForm(false);
-                resetCompanyForm();
-              }}
-              disabled={savingCompany}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              disabled={savingCompany || !companyForm.legal_name.trim() || !companyForm.short_name.trim()}
-              onClick={() => void handleSaveCompany()}
-            >
-              {savingCompany ? 'Saving…' : editingCompanyId ? 'Update company' : 'Save company'}
-            </Button>
-          </>
-        }
-      >
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Legal name *">
-            <input
-              value={companyForm.legal_name}
-              onChange={e => setCompanyForm({ ...companyForm, legal_name: e.target.value })}
-              className={FIELD_INPUT_CLASS}
-            />
-          </Field>
-          <Field label="Short name *">
-            <input
-              value={companyForm.short_name}
-              onChange={e => setCompanyForm({ ...companyForm, short_name: e.target.value })}
-              className={FIELD_INPUT_CLASS}
-            />
-          </Field>
-          <Field label="NTN">
-            <input
-              value={companyForm.ntn}
-              onChange={e => setCompanyForm({ ...companyForm, ntn: e.target.value })}
-              className={FIELD_INPUT_CLASS}
-            />
-          </Field>
-          <Field label="Sales tax registrations (GST, PST, SRB, KPRA)">
-            <input
-              value={companyForm.sales_tax_regs}
-              onChange={e => setCompanyForm({ ...companyForm, sales_tax_regs: e.target.value })}
-              className={FIELD_INPUT_CLASS}
-            />
-          </Field>
-          <Field label="SECP No">
-            <input
-              value={companyForm.secp_no}
-              onChange={e => setCompanyForm({ ...companyForm, secp_no: e.target.value })}
-              className={FIELD_INPUT_CLASS}
-            />
-          </Field>
-          <Field label="PEC / PSEB Registrations">
-            <input
-              value={companyForm.pec_pseb_regs}
-              onChange={e => setCompanyForm({ ...companyForm, pec_pseb_regs: e.target.value })}
-              className={FIELD_INPUT_CLASS}
-            />
-          </Field>
-          <Field label="Annual turnover (PKR)">
-            <input
-              value={companyForm.annual_turnover_pkr}
-              onChange={e => setCompanyForm({ ...companyForm, annual_turnover_pkr: e.target.value })}
-              className={FIELD_INPUT_CLASS}
-            />
-          </Field>
-          <Field label="Authorized signatory name">
-            <input
-              value={companyForm.authorized_signatory_name}
-              onChange={e => setCompanyForm({ ...companyForm, authorized_signatory_name: e.target.value })}
-              className={FIELD_INPUT_CLASS}
-            />
-          </Field>
-          <Field label="Signatory designation">
-            <input
-              value={companyForm.authorized_signatory_designation}
-              onChange={e => setCompanyForm({ ...companyForm, authorized_signatory_designation: e.target.value })}
-              className={FIELD_INPUT_CLASS}
-            />
-          </Field>
-          <Field label="Registered address">
-            <input
-              value={companyForm.registered_address}
-              onChange={e => setCompanyForm({ ...companyForm, registered_address: e.target.value })}
-              className={FIELD_INPUT_CLASS}
-            />
-          </Field>
-          <Field label="Company logo (.png or .jpg)">
-            <input
-              type="file"
-              accept=".png,.jpg,.jpeg"
-              aria-label="Upload company logo"
-              className="block w-full text-xs text-ink-muted"
-              onChange={async e => {
-                const f = e.target.files?.[0];
-                if (!f) return;
-                if (f.size > MAX_VAULT_UPLOAD_BYTES) {
-                  setMessage(`"${f.name}" exceeds the 10 MB limit.`);
-                  return;
-                }
-                try {
-                  setLogoUpload({ filename: f.name, base64: await fileToBase64(f) });
-                } catch {
-                  setMessage('Could not read logo file.');
-                }
-              }}
-            />
-            {logoUpload && <span className="mt-1 block text-2xs text-ok">Selected: {logoUpload.filename}</span>}
-          </Field>
-          <Field label="Letterhead template (.docx or .png)">
-            <input
-              type="file"
-              accept=".docx,.png,.jpg,.jpeg"
-              aria-label="Upload letterhead"
-              className="block w-full text-xs text-ink-muted"
-              onChange={async e => {
-                const f = e.target.files?.[0];
-                if (!f) return;
-                if (f.size > MAX_VAULT_UPLOAD_BYTES) {
-                  setMessage(`"${f.name}" exceeds the 10 MB limit.`);
-                  return;
-                }
-                try {
-                  setLetterheadUpload({ filename: f.name, base64: await fileToBase64(f) });
-                } catch {
-                  setMessage('Could not read letterhead file.');
-                }
-              }}
-            />
-            {letterheadUpload && (
-              <span className="mt-1 block text-2xs text-ok">Selected: {letterheadUpload.filename}</span>
-            )}
-          </Field>
-        </div>
-      </Dialog>
+        onSave={() => void handleSaveCompany()}
+      />
 
       <Dialog
         open={docDialogOpen}
