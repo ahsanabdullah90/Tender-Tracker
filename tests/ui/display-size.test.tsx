@@ -25,6 +25,13 @@ describe('Display size preference', () => {
     document.documentElement.removeAttribute('data-display-size');
   });
 
+  it('declares a compact: variant keyed to data-display-size, which Inbox rows use for one-line titles', () => {
+    expect(css).toMatch(/@custom-variant compact \(&:where\(\[data-display-size='compact'\]/);
+    const row = fs.readFileSync(path.resolve(__dirname, '../../src/client/components/inbox/TenderRow.tsx'), 'utf8');
+    expect(row).toContain('compact:line-clamp-1');
+    expect(row).toContain('compact:py-1.5');
+  });
+
   it('defaults to "default" and validates stored values', () => {
     expect(readDisplaySize()).toBe('default');
     localStorage.setItem(DISPLAY_SIZE_KEY, 'large');

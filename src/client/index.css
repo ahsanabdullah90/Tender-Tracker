@@ -3,6 +3,8 @@
 @import '@fontsource-variable/jetbrains-mono';
 @import 'tailwindcss';
 @custom-variant dark (&:where(.dark, .dark *));
+/* compact: styles applied only when Display size is Compact (data-display-size on <html>). */
+@custom-variant compact (&:where([data-display-size='compact'], [data-display-size='compact'] *));
 
 /*
   Design tokens. Light values are the default. src/client/theme.ts adds the

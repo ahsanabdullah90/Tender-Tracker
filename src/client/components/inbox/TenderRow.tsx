@@ -12,44 +12,69 @@ interface TenderRowProps {
   onSelect: () => void;
 }
 
+/*
+  Two-line row: the title (up to two lines; one line in Compact display size),
+  then one metadata line with the deadline and status chips, organisation,
+  portal and domain tracks (truncated), and the document / amendment /
+  bookmark indicators on the right. Compact also tightens the padding and
+  drops the estimated value.
+*/
 export function TenderRow({ tender, docQueue, selected, unread, onSelect }: TenderRowProps) {
   const tracks = asList<string>(tender.domain_tracks);
   const keywords = asList<string>(tender.matched_keywords);
   const files = asList<{ label?: string; localPath: string }>(tender.cached_dossiers);
   const docState = getTenderDocProcessingState(tender, docQueue);
   const isSemanticMatch = keywords.some(k => k.startsWith('✨'));
+  const meta = [tender.organization, tender.portal_name, ...tracks].filter(Boolean).join(' · ');
 
   return (
     <button
       onClick={onSelect}
       data-tender-id={tender.id}
       aria-current={selected ? 'true' : undefined}
-      className={`block w-full cursor-pointer border-b border-line px-4 py-3 text-left transition-colors ${
+      className={`block w-full cursor-pointer border-b border-line px-4 py-2.5 text-left transition-colors compact:px-3 compact:py-1.5 ${
         selected ? 'bg-accent-soft' : 'hover:bg-surface-2'
       }`}
     >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          {unread && (
-            <span
-              className="h-2 w-2 shrink-0 rounded-full bg-accent"
-              title="Unread tender"
-              aria-label="Unread tender"
-            />
-          )}
-          {Boolean(tender.needs_review) && <Chip tone="danger">Review</Chip>}
-          {tender.pipeline_status === 'Watching' && <Chip tone="warn">Watching</Chip>}
-          <DeadlineChip closingDate={tender.closing_date} />
-          {tender.match_score > 0 && (
-            <span className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-2xs font-semibold text-ink-muted">
-              {tender.match_score}%
-            </span>
-          )}
-          {isSemanticMatch && (
-            <span className="rounded bg-accent-soft px-1.5 py-0.5 text-2xs font-semibold text-accent">✨ Semantic</span>
-          )}
-        </div>
-        <span className="flex shrink-0 items-center gap-2">
+      <div className="flex items-start gap-2">
+        {/* The dot's slot is always reserved so titles line up whether or not a row is unread */}
+        {unread ? (
+          <span
+            className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-accent"
+            title="Unread tender"
+            aria-label="Unread tender"
+          />
+        ) : (
+          <span aria-hidden="true" className="w-2 shrink-0" />
+        )}
+        <span className="line-clamp-2 min-w-0 flex-1 text-sm font-semibold leading-snug compact:line-clamp-1">
+          {tender.title}
+        </span>
+        {tender.estimated_value && (
+          <span className="mt-0.5 shrink-0 rounded bg-surface-2 px-1.5 py-0.5 font-mono text-2xs font-medium text-ink compact:hidden">
+            {tender.estimated_value}
+          </span>
+        )}
+      </div>
+
+      <div className="mt-1 flex items-center gap-1.5 compact:mt-0.5">
+        {Boolean(tender.needs_review) && <Chip tone="danger">Review</Chip>}
+        {tender.pipeline_status === 'Watching' && <Chip tone="warn">Watching</Chip>}
+        <DeadlineChip closingDate={tender.closing_date} />
+        {tender.match_score > 0 && (
+          <span className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 font-mono text-2xs font-semibold text-ink-muted">
+            {tender.match_score}%
+          </span>
+        )}
+        {isSemanticMatch && (
+          <span className="shrink-0 rounded bg-accent-soft px-1.5 py-0.5 text-2xs font-semibold text-accent">
+            ✨ Semantic
+          </span>
+        )}
+        <span className="min-w-0 flex-1 truncate text-xs text-ink-muted" title={meta}>
+          {meta}
+        </span>
+        <span className="flex shrink-0 items-center gap-1.5">
           <DocStatusChip
             kind={docState.kind}
             shortLabel={docState.shortLabel}
@@ -72,20 +97,6 @@ export function TenderRow({ tender, docQueue, selected, unread, onSelect }: Tend
           )}
         </span>
       </div>
-      <div className="mt-2 line-clamp-2 text-sm font-semibold leading-snug">{tender.title}</div>
-      <div className="mt-1 truncate text-body-sm text-ink-muted">
-        {tender.organization} · {tender.portal_name}
-      </div>
-      {(tracks.length > 0 || tender.estimated_value) && (
-        <div className="mt-1 flex items-center justify-between gap-2 text-xs text-ink-muted">
-          <span className="truncate">{tracks.join(' · ')}</span>
-          {tender.estimated_value && (
-            <span className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 font-mono text-2xs font-medium text-ink">
-              {tender.estimated_value}
-            </span>
-          )}
-        </div>
-      )}
     </button>
   );
 }

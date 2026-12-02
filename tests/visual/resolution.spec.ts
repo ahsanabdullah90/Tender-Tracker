@@ -14,10 +14,11 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const SHOT_DIR = path.join(here, 'screenshots');
 
 const VIEWPORTS = [
-  { width: 1536, height: 864, minRows: 1 },
-  { width: 1920, height: 1080, minRows: 1 },
-  { width: 2560, height: 1440, minRows: 1 },
-  { width: 3840, height: 2160, minRows: 1 }
+  { width: 1366, height: 768, minRows: 6, compactMinRows: 10 },
+  { width: 1536, height: 864, minRows: 8, compactMinRows: 12 },
+  { width: 1920, height: 1080, minRows: 10, compactMinRows: 15 },
+  { width: 2560, height: 1440, minRows: 15, compactMinRows: 20 },
+  { width: 3840, height: 2160, minRows: 25, compactMinRows: 30 }
 ];
 
 const DAY = 86_400_000;
@@ -198,38 +199,49 @@ test.afterAll(() => {
   fs.writeFileSync(path.join(SHOT_DIR, 'summary.json'), JSON.stringify(summary, null, 2));
 });
 
+const DISPLAY_SIZES = ['default', 'compact'] as const;
+
 for (const vp of VIEWPORTS) {
   const label = `${vp.width}x${vp.height}`;
 
-  test(`Inbox fits the window at ${label}`, async ({ page }) => {
-    const errors: string[] = [];
-    page.on('pageerror', err => errors.push(err.message));
-    await page.setViewportSize({ width: vp.width, height: vp.height });
-    await page.addInitScript(() => localStorage.setItem('tt_section', 'inbox'));
-    await mockApi(page);
-    await page.goto('/');
-    await expect(page.locator('[data-tender-id]').first()).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Notifications, 2 need attention/ })).toBeVisible();
+  for (const size of DISPLAY_SIZES) {
+    const sizeLabel = size === 'default' ? label : `${label} compact`;
+    test(`Inbox fits the window at ${sizeLabel}`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on('pageerror', err => errors.push(err.message));
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.addInitScript(displaySize => {
+        localStorage.setItem('tt_section', 'inbox');
+        localStorage.setItem('tt_display_size', displaySize);
+      }, size);
+      await mockApi(page);
+      await page.goto('/');
+      await expect(page.locator('[data-tender-id]').first()).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Notifications, 2 need attention/ })).toBeVisible();
 
-    const m = await measure(page);
-    await page.screenshot({ path: path.join(SHOT_DIR, `inbox-${label}.png`) });
-    summary[`inbox ${label}`] = m;
-    test.info().annotations.push({ type: 'rows-visible', description: `${label}: ${m.rowsVisible}` });
+      const m = await measure(page);
+      const shotName = size === 'default' ? `inbox-${label}.png` : `inbox-${label}-compact.png`;
+      await page.screenshot({ path: path.join(SHOT_DIR, shotName) });
+      summary[`inbox ${sizeLabel}`] = m;
+      test.info().annotations.push({ type: 'rows-visible', description: `${sizeLabel}: ${m.rowsVisible}` });
 
-    expect(errors).toEqual([]);
-    expect(m.docScrollWidth, 'no horizontal page scroll').toBeLessThanOrEqual(m.innerWidth);
-    expect(m.docScrollHeight, 'no vertical page scroll').toBeLessThanOrEqual(m.innerHeight);
-    expect(m.mainScrollHeight, 'main column does not scroll on Inbox').toBeLessThanOrEqual(m.mainClientHeight + 1);
-    expect(m.listBottom!, 'list pane ends inside the viewport').toBeLessThanOrEqual(m.innerHeight);
-    expect(m.rowsVisible).toBeGreaterThanOrEqual(vp.minRows);
-    // >=1920: list, detail reading column and a Documents/Notes column; below that, list + detail.
-    expect(m.detailSideBySide, 'three-column Inbox only at >=1920px').toBe(vp.width >= 1920);
-    if (vp.width >= 1920) {
-      expect(m.listWidth!).toBeGreaterThanOrEqual(419);
-      expect(m.listWidth!).toBeLessThanOrEqual(641);
-      expect(m.readingWidth!).toBeLessThanOrEqual(901);
-    }
-  });
+      expect(errors).toEqual([]);
+      expect(m.docScrollWidth, 'no horizontal page scroll').toBeLessThanOrEqual(m.innerWidth);
+      expect(m.docScrollHeight, 'no vertical page scroll').toBeLessThanOrEqual(m.innerHeight);
+      expect(m.mainScrollHeight, 'main column does not scroll on Inbox').toBeLessThanOrEqual(m.mainClientHeight + 1);
+      expect(m.listBottom!, 'list pane ends inside the viewport').toBeLessThanOrEqual(m.innerHeight);
+      expect(m.rowsVisible, 'fully visible Inbox rows').toBeGreaterThanOrEqual(
+        size === 'compact' ? vp.compactMinRows : vp.minRows
+      );
+      // >=1920: list, detail reading column and a Documents/Notes column; below that, list + detail.
+      expect(m.detailSideBySide, 'three-column Inbox only at >=1920px').toBe(vp.width >= 1920);
+      if (vp.width >= 1920) {
+        expect(m.listWidth!).toBeGreaterThanOrEqual(419);
+        expect(m.listWidth!).toBeLessThanOrEqual(641);
+        expect(m.readingWidth!).toBeLessThanOrEqual(901);
+      }
+    });
+  }
 
   test(`Pipeline has no sideways scroll at ${label}`, async ({ page }) => {
     const errors: string[] = [];
