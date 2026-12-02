@@ -145,7 +145,7 @@ Every requirement below exists to protect one of these.
 | DOC-9 | A failed download never suppresses a tender. (B8) | `ingestWorker.ts` | `tests/scraper/ingest-queue.test.ts` | Tested |
 | DOC-10 | Local extraction agrees with Vision on deadline and reference for at least 18 of 20 real PDFs. (P1-5) | `documentExtractor.ts` | `tests/unit/pdf-benchmark.test.ts` | Tested & Benchmarked |
 | DOC-11 | When Gemini Vision is unconfigured, over budget, or fails, scanned PDFs/images fall back to offline `local_ocr` (capped at 3 pages/PDF via serialized mutex), feeding FTS5 without auto-expiring deadlines (`canAutoExpire: false`). | `localOcrService.ts`, `documentExtractor.ts` | `tests/unit/document-extractor.test.ts` | Tested |
-| BID-1 | Structured `BidBrief` (`bidSecurityAmount`, `tenderFee`, `requiredRegistrations`, `requiredExperience`, `deliverablesSummary`, `bidMethod`) is extracted deterministically for EPMS details (`parseEpmsDetailHtml`) or optionally via Gemini (`ocrService.ts`) and persisted cleanly. | `portalParsers.ts`, `ocrService.ts`, `tendersRepo.ts` | `tests/scraper/crawler.test.ts`, `tests/scraper/ocrService.test.ts`, `tests/ui/inbox-screen.test.tsx` | Tested |
+| BID-1 | Structured `BidBrief` (`bidSecurityAmount`, `tenderFee`, `requiredRegistrations`, `requiredExperience`, `deliverablesSummary`, `bidMethod`) is extracted deterministically for EPMS details (`parseEpmsDetailHtml`) or optionally via Gemini (`ocrService.ts`) and persisted cleanly. | `portalParsers.ts`, `epmsDetailParser.ts`, `ocrService.ts`, `tendersRepo.ts` | `tests/scraper/crawler.test.ts`, `tests/scraper/ocrService.test.ts`, `tests/ui/inbox-screen.test.tsx` | Tested |
 
 ### 3.9 Retention, suppression and slimming (`RET`)
 
@@ -207,7 +207,7 @@ Every requirement below exists to protect one of these.
 | ID | Requirement | Enforced in | Proven by | Status |
 |---|---|---|---|---|
 | AI-1 | A failed Gemini call falls through the 4-model chain in order. | `ocrService.ts` | `tests/scraper/ocrService.test.ts` | Tested |
-| AI-2 | Malformed JSON from the model is repaired or rejected, never stored as-is. | `ocrService.ts` `parseAndRepairTenderJson` | `tests/scraper/ocrService.test.ts` | Tested |
+| AI-2 | Malformed JSON from the model is repaired or rejected, never stored as-is. | `ocrResponseParser.ts` `parseAndRepairTenderJson` (re-exported by `ocrService.ts`) | `tests/scraper/ocrService.test.ts` | Tested |
 | AI-3 | No deadline is auto-expired on AI output alone. See `DL-7`. | `dateParser.ts` | `tests/unit/crawler-date.test.ts` | Tested |
 
 ### 3.14 User interface (`UI`)

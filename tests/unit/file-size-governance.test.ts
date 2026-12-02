@@ -19,13 +19,6 @@ const HARD_MAX_LINES = 850;
 const RATCHET_SLACK = 25;
 
 const ALLOWLIST: Record<string, { max: number; reason: string }> = {
-  'src/server/scrapers/parserHelpers.ts': { max: 665, reason: 'Shared DOM extraction helpers used by every adapter.' },
-  'src/server/domain/dateParser.ts': { max: 663, reason: 'Pakistani date formats and deadline reconciliation rules.' },
-  'src/server/services/ocrService.ts': {
-    max: 651,
-    reason: 'Gemini and DeepSeek providers with shared prompt handling.'
-  },
-  'src/server/runtime/ingestWorker.ts': { max: 652, reason: 'Background document worker loop.' },
   'src/server/routes/system.routes.ts': {
     max: 541,
     reason: 'System router; schemas, exports and backup routes already extracted.'
