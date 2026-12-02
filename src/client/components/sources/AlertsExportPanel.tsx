@@ -3,6 +3,7 @@ import { Download, Mail, RotateCw, Send } from 'lucide-react';
 import { Button, Chip, FIELD_INPUT_CLASS } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { DataSection, DigestAlertCounts, Field, StorageSummary } from './shared';
+import { FxRateSection, ToastAlertsSection } from './AlertSettingsSections';
 import { asErrorLike } from '../../../shared/errors.js';
 
 interface AlertsExportPanelProps {
@@ -447,6 +448,8 @@ export function AlertsExportPanel({ storage, onMessage, onReload, onDirtyChange 
         </div>
       </DataSection>
 
+      <ToastAlertsSection storage={storage} onMessage={onMessage} onReload={onReload} />
+
       <DataSection title="Export to Excel" description="Downloads a spreadsheet file you can open in Excel.">
         <div className="flex flex-wrap items-end gap-3">
           <Field label="What to include">
@@ -470,6 +473,8 @@ export function AlertsExportPanel({ storage, onMessage, onReload, onDirtyChange 
           </Button>
         </div>
       </DataSection>
+
+      <FxRateSection storage={storage} onMessage={onMessage} onReload={onReload} />
     </div>
   );
 }

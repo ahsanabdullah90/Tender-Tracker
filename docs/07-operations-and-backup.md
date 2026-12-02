@@ -21,8 +21,20 @@ The production operational environment contains Ahsan Abdullah's private bids, h
 - **Location**: Backups reside safely in `./data/backups/`.
 - **Mechanism**: Uses the SQLite online backup API through `better-sqlite3` (`db.backup()` in `src/server/db/repositories/systemRepo.ts`). It copies the database while the app keeps running and produces a consistent copy.
 
-### Manual Backup Restoration
-To restore from a backup:
+### One-Click Restore from a `*_bundle.zip` (Upgrade 4.1)
+Every daily or manual backup also writes a companion `*_bundle.zip` holding the database, `data/firm-vault/`, `data/proposals/` and a SHA-256 `manifest.json`. To restore one without stopping the app:
+1. Open **Settings → Storage & logs → Backups** and click **Restore** on a `_bundle.zip` row (plain `.db` rows have no Restore button).
+2. Type `RESTORE` in the confirmation dialog and confirm. The server (`restoreBackupBundle` in `src/server/db/repositories/systemRepo.ts`, `POST /api/backups/:filename/restore`):
+   - verifies the archive with `verifyBackupBundle` (`src/server/domain/zipArchive.ts`): CRC-32 per entry, every entry listed in `manifest.json` with a matching SHA-256 digest and size, only `database/`, `firm-vault/` and `proposals/` roots, exactly one SQLite file, and Zip-Slip rejection (`..`, absolute paths, drive letters, backslashes);
+   - stages the files in `data/backups/.restore-staging-*` and runs `PRAGMA integrity_check` on the staged database;
+   - writes a safety copy of the current state first: `tender_tracker_<stamp>_pre_restore.db` and `tender_tracker_<stamp>_pre_restore_bundle.zip`;
+   - swaps `firm-vault/` and `proposals/` by directory rename, copies the database over the live connection with the SQLite backup API, and runs schema migrations; any failure rolls the directories and the database back to the safety copy.
+3. Click **Reload now** in the banner. To undo a restore, restore the `_pre_restore_bundle.zip` the same way.
+
+A tampered, corrupted or unsafe bundle returns `400` and live data is not touched. Bundles kept outside `data/backups/` can be restored with `POST /api/backups/restore-upload` (`base64Data`, up to 10 MB decoded because of the 15 MB JSON body limit); larger bundles should be copied into `data/backups/` and restored from the list.
+
+### Manual Backup Restoration (`.db` only)
+To restore a plain `.db` backup by hand:
 1. Stop the application cleanly so SQLite WAL checkpoints and closes:
    - **Desktop Tray Host:** Right-click the Tender Tracker tray icon and select **Quit Tender Tracker** (triggers graceful `/api/system/shutdown`).
    - **Console Fallback:** Press `Ctrl+C` in the terminal or terminate Node:

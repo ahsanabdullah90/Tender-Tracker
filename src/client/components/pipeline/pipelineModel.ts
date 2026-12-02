@@ -1,4 +1,5 @@
 import { Tender, OpportunityStatus } from '../../../shared/types';
+import { DEFAULT_USD_TO_PKR_RATE, parseEstimatedValue } from '../../utils/format';
 
 /** Pipeline stages, board columns, win rate and status-move rules shared by the board and Gantt views. */
 
@@ -53,3 +54,29 @@ export const MOVE_TARGETS: { status: OpportunityStatus; label: string }[] = [
   ...STAGES.map(s => ({ status: s.status, label: s.label })),
   { status: 'Passed', label: 'Pass (not bidding)' }
 ];
+
+const ACTIVE_VALUE_STATUSES: readonly OpportunityStatus[] = ['Under Review', 'Preparing Bid', 'Submitted'];
+
+/** Sums parsed PKR values per stage group for the Pipeline Analytics value cards (Upgrade 4.2). */
+export function bidValueSummary(tenders: Tender[], usdToPkrRate: number = DEFAULT_USD_TO_PKR_RATE) {
+  let activeValue = 0;
+  let submittedValue = 0;
+  let wonValue = 0;
+  let valued = 0;
+  let considered = 0;
+  let approx = false;
+  for (const t of tenders) {
+    const isActive = ACTIVE_VALUE_STATUSES.includes(t.pipeline_status);
+    const isWon = t.pipeline_status === 'Won';
+    if (!isActive && !isWon) continue;
+    considered++;
+    const parsed = parseEstimatedValue(t.estimated_value, usdToPkrRate);
+    if (!parsed) continue;
+    valued++;
+    if (parsed.approx) approx = true;
+    if (isActive) activeValue += parsed.pkr;
+    if (t.pipeline_status === 'Submitted') submittedValue += parsed.pkr;
+    if (isWon) wonValue += parsed.pkr;
+  }
+  return { activeValue, submittedValue, wonValue, valued, considered, approx };
+}

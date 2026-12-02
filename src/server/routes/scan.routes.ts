@@ -8,7 +8,7 @@ import {
   validateQuery,
   type InferSchema
 } from './routeUtils.js';
-import { getDocumentQueueCounts } from '../db/index.js';
+import { getDesktopAlertSummary, getDocumentQueueCounts } from '../db/index.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from '../runtime/context.js';
 import { ScanStatus } from '../../shared/types.js';
 import { ScanProgressEventType } from '../scrapers/crawlerEngine.js';
@@ -75,8 +75,18 @@ export function createScanRouter(ctx: RuntimeContext = getDefaultRuntimeContext(
     })
   );
 
+  /** Attaches the tray toast summary (Upgrade 4.3); a DB hiccup never breaks the status payload. */
+  function withAlerts(status: ScanStatus): ScanStatus {
+    try {
+      return { ...status, alerts: getDesktopAlertSummary() };
+    } catch (err) {
+      reportIgnoredError('ScanRoutes', err);
+      return status;
+    }
+  }
+
   router.get('/status', (_req, res) => {
-    res.json(withLiveDocQueue(ctx.scanState.getSnapshot()));
+    res.json(withAlerts(withLiveDocQueue(ctx.scanState.getSnapshot())));
   });
 
   const handleScanSse = (req: Request, res: Response) => {
@@ -100,7 +110,10 @@ export function createScanRouter(ctx: RuntimeContext = getDefaultRuntimeContext(
 
     const sendStatus = (status: ScanStatus, eventType: ScanProgressEventType = 'scan_progress') => {
       try {
-        res.write(`data: ${JSON.stringify({ type: eventType, status: withLiveDocQueue(status) })}\n\n`);
+        const live = withLiveDocQueue(status);
+        // Only scan_progress events carry the alert summary; doc-queue heartbeats stay lightweight.
+        const payload = eventType === 'scan_progress' ? withAlerts(live) : live;
+        res.write(`data: ${JSON.stringify({ type: eventType, status: payload })}\n\n`);
       } catch {
         cleanup();
       }

@@ -1366,4 +1366,74 @@ describe('SourcesScreen component', () => {
       expect(screen.getByText(/Text AI Engine \(claude-sonnet-4-20250514\) saved\./i)).toBeInTheDocument();
     });
   });
+
+  it('persists Desktop tray notification toggle and match-score threshold, rejecting out-of-range values (4.3)', async () => {
+    const user = userEvent.setup();
+    let saved = { enabled: true, minMatchScore: 80 };
+    const fetchSpy = vi
+      .spyOn(global, 'fetch')
+      .mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url === '/api/storage') {
+          return {
+            ok: true,
+            json: async () => ({
+              total_bytes: 0,
+              passed_bytes: 0,
+              passed_tenders: 0,
+              tenders_with_documents: 0,
+              toast_alerts: saved
+            })
+          } as any;
+        }
+        if (url === '/api/system/toast-alerts' && init?.method === 'POST') {
+          saved = JSON.parse(String(init.body));
+          return { ok: true, json: async () => ({ success: true, settings: saved }) } as any;
+        }
+        return { ok: true, json: async () => [] } as any;
+      });
+
+    render(
+      <SourcesScreen
+        initialTab="settings"
+        initialSettingsTab="alerts"
+        portals={samplePortals}
+        tracks={sampleTracks}
+        onSaveTrack={vi.fn()}
+        onDeleteTrack={vi.fn()}
+        onClearInbox={vi.fn()}
+        onEraseAll={vi.fn()}
+        onUpdatePortal={vi.fn()}
+        onLaunchHitl={vi.fn()}
+        onVerifyHitl={vi.fn()}
+        onScanSinglePortal={vi.fn()}
+      />
+    );
+
+    const toggle = await screen.findByRole('checkbox', { name: 'Show desktop notifications' });
+    await waitFor(() => expect(toggle).toBeChecked());
+    const scoreInput = screen.getByLabelText('Minimum match score (50–100)');
+    expect(scoreInput).toHaveValue(80);
+
+    await user.clear(scoreInput);
+    await user.type(scoreInput, '120');
+    await user.click(screen.getByRole('button', { name: 'Save notifications' }));
+    expect(await screen.findByText(/between 50 and 100/)).toBeInTheDocument();
+    expect(fetchSpy.mock.calls.some(c => String(c[0]) === '/api/system/toast-alerts')).toBe(false);
+
+    await user.click(toggle);
+    await user.clear(scoreInput);
+    await user.type(scoreInput, '90');
+    await user.click(screen.getByRole('button', { name: 'Save notifications' }));
+
+    await waitFor(() =>
+      expect(fetchSpy).toHaveBeenCalledWith(
+        '/api/system/toast-alerts',
+        expect.objectContaining({ method: 'POST', body: JSON.stringify({ enabled: false, minMatchScore: 90 }) })
+      )
+    );
+    expect(await screen.findByText('Desktop notification settings saved.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Minimum match score (50–100)')).toHaveValue(90));
+    expect(screen.getByRole('checkbox', { name: 'Show desktop notifications' })).not.toBeChecked();
+  });
 });

@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Download, FileText, RotateCw } from 'lucide-react';
+import { Download, FileText, History, RotateCw } from 'lucide-react';
 import type { SessionLogMeta } from '../../../shared/types';
 import { Button, Chip, Dialog } from '../../ui';
+import { RestoreBackupDialog } from './RestoreBackupDialog';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { formatBytes } from '../../utils/format';
 import { BackupEntry, DataSection, StorageSummary } from './shared';
@@ -26,6 +27,8 @@ export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onR
   const [reconciling, setReconciling] = useState(false);
   const [busyJobId, setBusyJobId] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<'prune' | null>(null);
+  const [restoreTarget, setRestoreTarget] = useState<string | null>(null);
+  const [restoredNotice, setRestoredNotice] = useState<string | null>(null);
 
   const failedJobs = storage?.failed_doc_jobs ?? [];
 
@@ -251,6 +254,17 @@ export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onR
           title="Backups"
           description="A backup is made automatically every day. Backups older than 15 days are removed."
         >
+          {restoredNotice && (
+            <div
+              role="status"
+              className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface-2 px-4 py-3 text-sm"
+            >
+              <span>{restoredNotice} Reload the app to see the restored data.</span>
+              <Button size="sm" variant="primary" onClick={() => window.location.reload()}>
+                Reload now
+              </Button>
+            </div>
+          )}
           <Button onClick={backUp} disabled={busy}>
             {busy ? 'Backing up…' : 'Back up now'}
           </Button>
@@ -268,6 +282,16 @@ export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onR
                   </div>
                   <div className="flex shrink-0 items-center gap-3">
                     <span className="font-mono text-body-sm text-ink-muted">{formatBytes(b.size_bytes)}</span>
+                    {/_bundle\.zip$/i.test(b.name) && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`Restore ${b.name}`}
+                        onClick={() => setRestoreTarget(b.name)}
+                      >
+                        <History className="h-3 w-3" /> Restore
+                      </Button>
+                    )}
                     <a
                       href={`/api/backups/${encodeURIComponent(b.name)}/download`}
                       aria-label={`Download ${b.name}`}
@@ -397,6 +421,17 @@ export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onR
           on the portals.
         </p>
       </Dialog>
+
+      <RestoreBackupDialog
+        target={restoreTarget}
+        onClose={() => setRestoreTarget(null)}
+        onRestored={(target, safetyBackup) => {
+          setRestoredNotice(`Restored ${target}. Safety copy saved as ${safetyBackup}.`);
+          onMessage('Backup restored.');
+          setRestoreTarget(null);
+          void onReload();
+        }}
+      />
 
       <Dialog
         open={Boolean(selectedLog)}

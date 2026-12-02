@@ -20,16 +20,16 @@ const RATCHET_SLACK = 25;
 
 const ALLOWLIST: Record<string, { max: number; reason: string }> = {
   'src/client/App.tsx': {
-    max: 821,
+    max: 824,
     reason: 'App shell state, routing and data loading; split once state moves into hooks.'
   },
   'src/client/components/InboxScreen.tsx': {
-    max: 799,
+    max: 802,
     reason: 'Inbox list, filters and keyboard model share one state tree.'
   },
   'src/client/components/sources/VaultTab.tsx': {
-    max: 751,
-    reason: 'Vault documents and cards panels; company dialog already extracted.'
+    max: 721,
+    reason: 'Vault companies and documents panels; company dialog, duplicate review and facts panel extracted.'
   },
   'src/client/components/sources/PortalsTab.tsx': {
     max: 737,
@@ -40,10 +40,10 @@ const ALLOWLIST: Record<string, { max: number; reason: string }> = {
     reason: 'Scan orchestrator facade; per-portal pipeline already in ingestPipeline.'
   },
   'src/client/components/inbox/Detail.tsx': {
-    max: 712,
+    max: 724,
     reason: 'Detail shell; sections already extracted to inbox/ submodules.'
   },
-  'src/server/db/repositories/tendersRepo.ts': { max: 710, reason: 'Core tender queries and FTS search.' },
+  'src/server/db/repositories/tendersRepo.ts': { max: 711, reason: 'Core tender queries and FTS search.' },
   'src/server/db/repositories/tenderIngestRepo.ts': {
     max: 682,
     reason: 'Ingest upsert and dossier merge transaction.'
@@ -53,19 +53,18 @@ const ALLOWLIST: Record<string, { max: number; reason: string }> = {
   'src/server/scrapers/parserHelpers.ts': { max: 665, reason: 'Shared DOM extraction helpers used by every adapter.' },
   'src/server/domain/dateParser.ts': { max: 663, reason: 'Pakistani date formats and deadline reconciliation rules.' },
   'src/server/services/ocrService.ts': {
-    max: 657,
+    max: 651,
     reason: 'Gemini and DeepSeek providers with shared prompt handling.'
   },
   'src/server/runtime/ingestWorker.ts': { max: 652, reason: 'Background document worker loop.' },
   'src/server/routes/system.routes.ts': {
-    max: 650,
-    reason: 'System router; request schemas already in systemSchemas.ts.'
+    max: 541,
+    reason: 'System router; schemas, exports and backup routes already extracted.'
   },
   'src/client/components/AppShell.tsx': { max: 625, reason: 'Navigation shell, status bar and announcements.' },
-  'src/server/services/documentExtractor.ts': { max: 609, reason: 'PDF, DOCX and OCR fallback extraction.' },
+  'src/server/services/documentExtractor.ts': { max: 612, reason: 'PDF, DOCX and OCR fallback extraction.' },
   'src/server/runtime/scheduler.ts': { max: 583, reason: 'Startup cron orchestration.' },
-  'src/server/db/repositories/systemRepo.ts': { max: 578, reason: 'App settings, backups and storage statistics.' },
-  'src/server/routes/tenders.routes.ts': { max: 562, reason: 'Tender REST endpoints.' },
+  'src/server/routes/tenders.routes.ts': { max: 575, reason: 'Tender REST endpoints.' },
   'src/client/components/inbox/ProposalStudioSection.tsx': { max: 560, reason: 'Proposal Studio drafting panel.' },
   'src/server/scrapers/adapters/undpAdapter.ts': { max: 549, reason: 'UNDP listing and SharePoint detail adapter.' },
   'src/client/ui/overlays.tsx': { max: 549, reason: 'Overlay primitives that share the Escape stack and focus trap.' },

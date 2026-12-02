@@ -15,6 +15,9 @@ import {
 } from './routeUtils.js';
 import {
   FIRM_VAULT_DIR,
+  CardMergeError,
+  findDuplicateKnowledgeCardGroups,
+  mergeKnowledgeCards,
   deleteCompany,
   deleteKnowledgeCard,
   getCompanyById,
@@ -82,6 +85,15 @@ const upsertCardSchema = v.object({
   verified: v.optional(v.boolean()),
   valid_until: v.nullish(v.string()),
   fields: v.optional(v.anyObject())
+});
+
+const duplicateCardsQuerySchema = v.object({
+  companyId: v.optional(v.string({ trim: true }))
+});
+
+const mergeCardsSchema = v.object({
+  primaryId: v.nonEmptyString('primaryId is required'),
+  duplicateId: v.nonEmptyString('duplicateId is required')
 });
 
 const verifyCardSchema = v.object({
@@ -250,6 +262,22 @@ export function createFirmVaultRouter(): Router {
         verifiedOnly: q.verifiedOnly
       })
     );
+  });
+
+  // Upgrade 4.4: duplicate card review & merge
+  router.get('/cards/duplicates', validateQuery(duplicateCardsQuerySchema), (_req: Request, res: Response) => {
+    const q = getValidatedQuery<InferSchema<typeof duplicateCardsQuerySchema>>(res);
+    res.json({ pairs: findDuplicateKnowledgeCardGroups(q.companyId) });
+  });
+
+  router.post('/cards/merge', validateBody(mergeCardsSchema), (req: Request, res: Response) => {
+    const { primaryId, duplicateId } = getValidatedBody<InferSchema<typeof mergeCardsSchema>>(res, req);
+    try {
+      res.json({ success: true, card: mergeKnowledgeCards(primaryId, duplicateId) });
+    } catch (errCaught) {
+      if (errCaught instanceof CardMergeError) return sendError(res, 400, errCaught.message, 'BAD_REQUEST');
+      throw errCaught;
+    }
   });
 
   router.post('/cards', validateBody(upsertCardSchema), (req: Request, res: Response) => {

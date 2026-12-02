@@ -21,6 +21,7 @@ import type { ProposalDraft, ProposalOutlineSection, ProposalPackType, ProposalS
 import { asErrorLike } from '../../shared/errors.js';
 import { PACK_TITLES, ensureTenderProposalDir, resolveTeamContext, sha256File } from './proposal/proposalShared.js';
 import { writeWordDocument } from './proposal/proposalDocx.js';
+import { buildPrescribedFormTables } from './proposal/proposalFormTables.js';
 import { writeFinancialFrameworkXlsx } from './proposal/proposalXlsx.js';
 import { draftMarkdownWithAiOrFallback } from './proposal/proposalDrafting.js';
 
@@ -84,7 +85,13 @@ export async function generateProposalPack(params: {
     markdown,
     credentialsTableCards:
       params.packType === 'pack3_technical' || params.packType === 'pack1_gonogo' ? verifiedCards : undefined,
-    membersByCompany: membersMap
+    membersByCompany: membersMap,
+    formTables: buildPrescribedFormTables({
+      packType: params.packType,
+      forms,
+      members: allMembers,
+      cards: verifiedCards
+    })
   });
 
   // Preserve any existing -WORKING.docx path from prior versions without overwriting it

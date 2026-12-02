@@ -763,6 +763,7 @@ function AppContent() {
           onOpenVault={() => handleNavigate('vault')}
           onTenderUpdated={updated => setTenders(prev => prev.map(t => (t.id === updated.id ? updated : t)))}
           onTenderDeleted={handleTenderDeleted}
+          onOpenTender={id => void handleSelectTenderById(id)}
           onTenderCreated={created => {
             setTenders(prev => [created, ...prev]);
             fetchKpis();
@@ -771,6 +772,7 @@ function AppContent() {
       ) : pipelineMode ? (
         <PipelineScreen
           tenders={tenders}
+          usdToPkrRate={kpiStats.usdToPkrRate}
           headerActions={notificationBell}
           loadState={tendersLoadState}
           loadError={tendersLoadError}
@@ -786,6 +788,7 @@ function AppContent() {
           onTenderUpdated={updated => setTenders(prev => prev.map(t => (t.id === updated.id ? updated : t)))}
           onTenderDeleted={handleTenderDeleted}
           focusId={focusTenderId}
+          onOpenTender={id => void handleSelectTenderById(id)}
         />
       ) : (
         <div className="flex-1">

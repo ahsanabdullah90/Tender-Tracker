@@ -71,6 +71,10 @@ Returns grouped non-expired active tender counts per portal (`getPortalTenderSum
 Retrieves a single tender by its unique identifier.
 - **Response**: `200 OK` or `404 Not Found`.
 
+### `GET /api/tenders/:id/agency-history`
+Upgrade 5.2 agency intelligence from `getAgencyHistorySummary(organization, excludeTenderId)`. Prior tenders are grouped by `normalizeAgencyName` (case, punctuation, `&`/`and`, a leading "The" and parenthesised acronyms ignored, so "Higher Education Commission (HEC)" matches "The Higher Education Commission"); staging / awaiting-scope rows and the tender itself are excluded.
+- **Response**: `200 OK` with `{ organization, normalizedName, totalTenders, corrigendumCount, corrigendumRate (0..1), avgLeadTimeDays (publication — or first-seen when the publish date is missing or only an upload-folder bound — to closing, 1 decimal; null when no tender has both dates), outcomes: { "<pipeline status>": count, ... }, recent: [{ id, title, reference_no, pipeline_status, closing_date, has_corrigendum }] }` (`recent` is newest first by closing date or first-seen time, capped at 10), or `404 Not Found` (`code: "NOT_FOUND"`).
+
 ### `DELETE /api/tenders/:id`
 Deletes a single tender record and adds it to `deleted_tenders` with `reason = 'user'` so future crawls do not re-import it.
 - **Response**: `200 OK` (`{"success": true, "deleted": 1, "id": "..."}`) or `404 Not Found`.
@@ -203,6 +207,8 @@ Firm Vault endpoints (`src/server/routes/firmVault.routes.ts`):
 - `GET /api/vault/companies`, `POST /api/vault/companies`, `DELETE /api/vault/companies/:id`
 - `GET /api/vault/documents`, `POST /api/vault/documents`, `POST /api/vault/documents/:id/extract-cards` (`firm_private` AI / deterministic unverified Knowledge Card extraction), `DELETE /api/vault/documents/:id`
 - `GET /api/vault/cards`, `POST /api/vault/cards`, `PATCH /api/vault/cards/:id/verify`, `DELETE /api/vault/cards/:id`
+- `GET /api/vault/cards/duplicates` (Upgrade 4.4, optional `?companyId=`): Returns `{ pairs: [{ primary, duplicate, reason, similarity }] }` from `findDuplicateKnowledgeCardGroups` — `project_credential` / `personnel_cv` cards of the same company and type with equal normalised titles (`same_title`), title Dice similarity `>= 0.80` (`similar_title`), or the same `personnel_cv` `full_name` (`same_person`). The primary is the verified card, else the one with more filled fields, else the older one.
+- `POST /api/vault/cards/merge` (Upgrade 4.4): Body `{ primaryId, duplicateId }` (`v.*` validated). `mergeKnowledgeCards` runs in one `db.transaction`: empty primary fields are filled from the duplicate (primary values win), the later `valid_until` is kept, `verified` stays as on the primary, and the duplicate is deleted. Returns `{ success, card }`; `400` for missing ids, unknown cards, self-merge, different card types, or cards from different companies.
 - `GET /api/vault/warnings` (30-day statutory certificate expiry alerts) & `POST /api/vault/search` (384-D RAG semantic chunk retrieval)
 
 ### `GET/POST/PATCH /api/proposals/*`
@@ -266,7 +272,7 @@ Configures or clears the OpenAI-compatible Text AI Engine (`deepseek_api_key`, `
 - **Response**: `200 OK` (`{"success": true, "configured": true, "maskedKey": "...", "baseUrl": "...", "model": "..."}`).
 
 ### `POST /api/ai/extract-file`
-Extracts structured tender fields (organization, title, reference number, closing date, scope summary, corrigendum flag) from an uploaded image or PDF document.
+Extracts structured tender fields (organization, title, reference number, closing date, scope summary, corrigendum flag) from an uploaded image or PDF document. Gemini Vision reads it; when no Gemini key is set or every Gemini model is cooling down, an Anthropic Claude Text AI engine reads it instead (Upgrade 5.3, one daily Vision unit per Claude call). Returns `400` only when neither engine is configured. The same fallback applies to `POST /api/tenders/:id/attachments` with `runAi`.
 - **Request Body**:
   ```json
   {
@@ -411,11 +417,12 @@ Returns immediate snapshot of crawler status.
   ```
   - `pausedReason` *(optional `string | null`)*: Explains why a requested scan was paused or deferred (for example, offline or slow network connectivity).
   - `docQueue` *(optional `DocumentQueueStatus`)*: Live background document queue telemetry (`isFetching`, `readyPending` / `readyTenders`, `awaitingScopePending` / `awaitingScopeTenders`, `totalPending`, active `processing` / `processingTenders`, `activeTenderIds`, `completedInRun`, and `lastUpdatedAt`).
+  - `alerts` *(optional `DesktopAlertSummary`, Upgrade 4.3)*: Tray toast summary from `getDesktopAlertSummary()`: `{ enabled, minMatchScore, highMatchNewCount, urgent24hCount, unacknowledgedCorrigendaCount, highMatch: [{ id, title, matchScore }], urgent24h: [{ id, title, closingDate }] }`. `highMatchNewCount` counts unread `New Opportunity` tenders created in the last 24h with `match_score >= toast_min_match_score`; `urgent24hCount` counts `Under Review` / `Preparing Bid` / `Watching` tenders closing within 24h. Item lists are capped at 10 so `scripts/tray-app.ps1` can dedupe toasts per tender ID.
 
 ### `GET /api/scan/progress` & `GET /api/scan/stream`
 Server-Sent Events (SSE) connection streaming real-time scan and background document queue telemetry to connected clients.
 - Event envelope: `data: {"type": "<eventType>", "status": {...}}` where `<eventType>` is:
-  - `"scan_progress"`: Crawler scan progress updates and scan start/completion transitions.
+  - `"scan_progress"`: Crawler scan progress updates and scan start/completion transitions; the `status` also carries the `alerts` toast summary (Upgrade 4.3).
   - `"doc_queue_progress"`: Live `docQueue` counter updates while `drainDocumentQueue()` is running.
   - `"documents_updated"`: Emitted after a worker batch completes or expires tenders so connected clients reload tenders, KPIs, and corrigenda immediately.
 
@@ -439,7 +446,7 @@ Creates or updates a domain track.
   ```
 
 ### `GET /api/kpis`
-Returns live operational KPI summary counts (`totalTracked`, `closingSoon`, `inPipeline`, `unackCorrigenda`, `totalPortals`, `onlinePortals`, `hitlRequiredCount`) via `getKpiStats()`.
+Returns live operational KPI summary counts (`totalTracked`, `closingSoon`, `inPipeline`, `unackCorrigenda`, `totalPortals`, `onlinePortals`, `hitlRequiredCount`) via `getKpiStats()`, plus `usdToPkrRate` (Upgrade 4.2) so Pipeline Analytics can value USD bids.
 
 ### `DELETE /api/tracks/:id`
 Deletes a domain track.
@@ -452,9 +459,17 @@ Deletes a domain track.
 - `GET /api/backups`: Lists `.db` and full Vault/Proposal `_bundle.zip` backup archives in `data/backups/`.
 - `GET /api/backups/:filename/download`: Downloads a validated `.db` or `.zip` backup file from `data/backups/` (`400` on traversal/invalid filename, `404` if missing).
 - `POST /api/backups`: Creates an immediate manual SQLite backup plus companion `_manual_bundle.zip` archive (`tender_tracker_YYYYMMDD_HHMMSS_manual.db`).
+- `POST /api/backups/:filename/restore` (Upgrade 4.1): Restores the database, `data/firm-vault/` and `data/proposals/` from a `*_bundle.zip` inside `data/backups/`. The bundle is verified first (CRC-32, `manifest.json` SHA-256 digests, Zip-Slip rejection, SQLite `integrity_check`) and a `tender_tracker_<stamp>_pre_restore.db` + `_pre_restore_bundle.zip` safety copy is written before live data changes; any failure rolls back. Returns `200 { success, restoredFrom, safetyBackup, safetyBundle, vaultFiles, proposalFiles, manifestCreatedAt }`, `400 BAD_REQUEST` for non-`.zip`/traversal names or a corrupted/tampered bundle, and `404` when the file is missing.
+- `POST /api/backups/restore-upload` (Upgrade 4.1): Same restore from a JSON body `{ base64Data }` (decoded size capped at 10 MB by `RESTORE_UPLOAD_MAX_BYTES`); the upload is kept in `data/backups/` as `tender_tracker_upload_<ms>_bundle.zip`. `400` on empty, oversized or invalid bundles.
 
 ### `GET /api/storage`
-Reports disk usage for dossiers, databases, passed tenders, Gemini/DeepSeek AI status, session logs, `failed_doc_jobs` (up to 50 failed document ingest jobs), automated retention status, and current document ingest budgets (`ingest_budgets`).
+Reports disk usage for dossiers, databases, passed tenders, Gemini/DeepSeek AI status, session logs, `failed_doc_jobs` (up to 50 failed document ingest jobs), automated retention status, current document ingest budgets (`ingest_budgets`), the bid-value FX rate `usd_to_pkr_rate` (Upgrade 4.2), and `claude_vision: { configured, available }` (Upgrade 5.3: the Text AI engine is native Anthropic Claude with a key, and is not in its 429/5xx cooldown, so it can read scanned documents when Gemini Vision is unconfigured or cooling down).
+
+### `GET /api/system/toast-alerts` & `POST /api/system/toast-alerts` (Upgrade 4.3)
+Reads or updates the Windows tray toast settings `{ enabled, minMatchScore }` (`toast_alerts_enabled`, `toast_min_match_score`; also returned as `toast_alerts` in `GET /api/storage`). `minMatchScore` must be an integer `50..100` and `enabled` a boolean, otherwise `400 VALIDATION_ERROR`. Returns `{ success, settings }`.
+
+### `GET /api/system/fx-rate` & `POST /api/system/fx-rate` (Upgrade 4.2)
+Reads or sets the `usd_to_pkr_rate` `app_settings` value used by Pipeline Analytics to convert USD estimates (`undp`, `worldbank`, `adb`) to approximate PKR. Body `{ usdToPkrRate: number | null }` (`1..10000`; `null` resets to the default `278`). Returns `{ success, usdToPkrRate }`; `400 VALIDATION_ERROR` when out of range or not a number.
 
 ### `GET /api/system/ingest-jobs/failed`, `POST /api/system/ingest-jobs/:jobId/retry` & `DELETE /api/system/ingest-jobs/:jobId`
 - `GET /api/system/ingest-jobs/failed`: Lists failed `document_ingest_jobs` joined with tender title/portal metadata and error diagnostics (`{ jobs, totalFailed }`).

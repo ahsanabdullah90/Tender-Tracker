@@ -14,13 +14,8 @@ import crypto from 'crypto';
 import path from 'path';
 import fs from 'fs';
 import {
-  BACKUPS_DIR,
   clearAllTenders,
   countTenderEmbeddingsBySpace,
-  getAllTenders,
-  getTenderById,
-  listBackups,
-  backupNow,
   getStorageStats,
   pruneDossiersForPassed,
   getGeminiApiKey,
@@ -33,17 +28,20 @@ import {
   retryDocumentJob,
   dismissFailedDocumentJob,
   updateDigestSettings,
+  getUsdToPkrRate,
+  setUsdToPkrRate,
+  getToastAlertSettings,
+  updateToastAlertSettings,
   DOSSIERS_DIR
 } from '../db/index.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from '../runtime/context.js';
 import { CANDIDATE_MODELS, extractTenderFromImage } from '../services/ocrService.js';
+import { isAnthropicVisionAvailable, isAnthropicVisionConfigured } from '../services/textAiClient.js';
 import { getEmbeddingEngineStatus } from '../domain/embeddingService.js';
 import { listSessionLogs, readSessionLog, getCurrentSessionFilename } from '../services/logger.js';
 import { getRetentionStatus, runRetentionCycle } from '../services/retention.js';
 import { reconcileDossiers } from '../services/dossierStore.js';
 import { getIngestBudgetSettings, updateIngestBudgetSettings } from '../services/ingestBudget.js';
-import { generateTenderIcs } from '../services/calendarExport.js';
-import { isInboxTenderStatus } from '../../shared/types.js';
 import { asErrorLike, reportIgnoredError } from '../../shared/errors.js';
 import {
   aiConfigSchema,
@@ -53,14 +51,18 @@ import {
   digestTestSchema,
   dryRunBodySchema,
   dryRunQuerySchema,
-  exportCsvQuerySchema,
-  exportIcsQuerySchema,
   extractFileSchema,
   ingestBudgetsSchema,
   logFileQuerySchema,
   retentionSettingsSchema,
+  fxRateSchema,
+  toastAlertsSchema,
   textAiConfigSchema
 } from './systemSchemas.js';
+import { registerExportRoutes } from './systemExportRoutes.js';
+import { registerBackupRoutes } from './systemBackupRoutes.js';
+
+export { RESTORE_UPLOAD_MAX_BYTES } from './systemSchemas.js';
 
 /** Dossier extensions safe to render inline from the console origin (no script-capable formats). */
 const INLINE_DOSSIER_EXTENSIONS = new Set(['.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.txt']);
@@ -143,149 +145,10 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
     });
   });
 
-  // 2. Export Tenders to CSV
-  router.get('/export/csv', validateQuery(exportCsvQuerySchema), (_req, res) => {
-    const query = getValidatedQuery<InferSchema<typeof exportCsvQuerySchema>>(res);
-    let tenders = getAllTenders({
-      track: query.track,
-      portalId: query.portal || query.portalId,
-      status: query.status,
-      search: query.search,
-      bookmarkedOnly: query.bookmarkedOnly,
-      corrigendumOnly: query.corrigendumOnly
-    });
-    if (query.scope === 'inbox') {
-      tenders = tenders.filter(t => isInboxTenderStatus(t.pipeline_status));
-      if (query.watchingOnly) {
-        tenders = tenders.filter(t => t.pipeline_status === 'Watching');
-      } else {
-        tenders = tenders.filter(t => t.pipeline_status === 'New Opportunity' || query.watchingOnly === undefined);
-      }
-      if (query.unreadOnly) {
-        tenders = tenders.filter(t => t.viewed === 0);
-      }
-    } else if (query.scope === 'pipeline') {
-      tenders = tenders.filter(t => !isInboxTenderStatus(t.pipeline_status) && t.pipeline_status !== 'Passed');
-    }
-
-    const headers = [
-      'Reference No',
-      'Title',
-      'Organization',
-      'Portal Name',
-      'Domain Tracks',
-      'Matched Keywords',
-      'Pipeline Status',
-      'Closing Date',
-      'Estimated Value',
-      'Location',
-      'Has Corrigendum',
-      'Direct URL',
-      'Notes'
-    ];
-
-    const escapeCsv = (str: string | null | undefined) => {
-      if (!str) return '""';
-      let raw = String(str);
-      if (/^[=+\-@\t\r]/.test(raw)) {
-        raw = `'${raw}`;
-      }
-      const s = raw.replace(/"/g, '""');
-      return `"${s}"`;
-    };
-
-    const rows = tenders.map(t => [
-      escapeCsv(t.reference_no),
-      escapeCsv(t.title),
-      escapeCsv(t.organization),
-      escapeCsv(t.portal_name),
-      escapeCsv(t.domain_tracks.join(', ')),
-      escapeCsv(t.matched_keywords.join(', ')),
-      escapeCsv(t.pipeline_status),
-      escapeCsv(
-        !t.closing_date || t.closing_date_formatted === 'Not Available'
-          ? 'No deadline stated'
-          : t.closing_date_formatted
-      ),
-      escapeCsv(t.estimated_value),
-      escapeCsv(t.location),
-      escapeCsv(t.has_corrigendum ? 'Yes' : 'No'),
-      escapeCsv(t.direct_url),
-      escapeCsv(t.status_notes)
-    ]);
-
-    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\r\n');
-
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader(
-      'Content-Disposition',
-      'attachment; filename="tender_tracker_tenders_' + new Date().toISOString().slice(0, 10) + '.csv"'
-    );
-    res.send(csvContent);
-  });
-
-  // 2b. Export Closing Deadlines to Calendar (.ics, Upgrade 3.4)
-  router.get('/export/ics', validateQuery(exportIcsQuerySchema), (_req: Request, res: Response) => {
-    const query = getValidatedQuery<InferSchema<typeof exportIcsQuerySchema>>(res);
-    if (query.tenderId) {
-      const tender = getTenderById(query.tenderId);
-      if (!tender) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
-      if (!tender.closing_date) {
-        return sendError(res, 400, 'Tender does not have a closing date to export', 'VALIDATION_ERROR');
-      }
-      const ics = generateTenderIcs([tender], tender.title);
-      res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
-      res.setHeader(
-        'Content-Disposition',
-        `attachment; filename="tender-${tender.id.replace(/[^a-zA-Z0-9_-]/g, '_')}.ics"`
-      );
-      return res.send(ics);
-    }
-
-    const scope = query.scope ?? 'pipeline';
-    let tenders = getAllTenders({});
-    if (scope === 'pipeline') {
-      tenders = tenders.filter(t => t.pipeline_status !== 'New Opportunity' && t.pipeline_status !== 'Passed');
-    } else if (scope === 'inbox') {
-      tenders = tenders.filter(t => isInboxTenderStatus(t.pipeline_status));
-    }
-    const ics = generateTenderIcs(tenders, `Tender Tracker (${scope})`);
-    res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="tender-tracker-${scope}.ics"`);
-    res.send(ics);
-  });
+  registerExportRoutes(router);
 
   // 3. Backups & Storage
-  router.get('/backups', (_req, res) => res.json(listBackups()));
-
-  router.get('/backups/:filename/download', (req: Request, res: Response) => {
-    const { filename } = req.params;
-    if (!filename || filename.includes('..') || /[\\/:]/.test(filename) || !/\.(?:db|zip)$/i.test(filename)) {
-      return sendError(res, 400, 'Invalid backup filename', 'BAD_REQUEST');
-    }
-    const backupsRoot = path.resolve(BACKUPS_DIR);
-    const targetPath = path.resolve(backupsRoot, filename);
-    if (!targetPath.startsWith(backupsRoot + path.sep)) {
-      return sendError(res, 400, 'Invalid backup path', 'BAD_REQUEST');
-    }
-    try {
-      if (!fs.statSync(targetPath).isFile()) {
-        return sendError(res, 404, 'Backup file not found', 'NOT_FOUND');
-      }
-    } catch {
-      return sendError(res, 404, 'Backup file not found', 'NOT_FOUND');
-    }
-    res.download(targetPath, path.basename(targetPath));
-  });
-
-  router.post(
-    '/backups',
-    asyncHandler(async (_req, res) => {
-      const backup = await backupNow();
-      if (!backup) return sendError(res, 500, 'Backup failed', 'INTERNAL_ERROR');
-      res.json(backup);
-    })
-  );
+  registerBackupRoutes(router);
 
   router.get('/storage', (_req, res) => {
     const key = getGeminiApiKey();
@@ -304,6 +167,10 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
       failed_doc_jobs: listFailedDocumentJobs(50),
       retention: getRetentionStatus(),
       ingest_budgets: getIngestBudgetSettings(),
+      usd_to_pkr_rate: getUsdToPkrRate(),
+      toast_alerts: getToastAlertSettings(),
+      // Upgrade 5.3: Claude Vision stands in when Gemini is unconfigured or cooling down
+      claude_vision: { configured: isAnthropicVisionConfigured(), available: isAnthropicVisionAvailable() },
       digest: {
         settings: digestSettings,
         summary: getAlertsDigest(digestSettings.withinHours)
@@ -312,6 +179,30 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
   });
 
   router.post('/dossiers/prune-passed', (_req, res) => res.json(pruneDossiersForPassed()));
+
+  // 3d. Windows tray toast alerts (Upgrade 4.3)
+  router.get('/system/toast-alerts', (_req: Request, res: Response) => {
+    res.json(getToastAlertSettings());
+  });
+  router.post('/system/toast-alerts', validateBody(toastAlertsSchema), (req: Request, res: Response) => {
+    const body = getValidatedBody<InferSchema<typeof toastAlertsSchema>>(res, req);
+    res.json({
+      success: true,
+      settings: updateToastAlertSettings({
+        ...(body.enabled !== undefined ? { enabled: body.enabled } : {}),
+        ...(body.minMatchScore !== undefined ? { minMatchScore: body.minMatchScore } : {})
+      })
+    });
+  });
+
+  // 3c. Bid value FX rate (Upgrade 4.2)
+  router.get('/system/fx-rate', (_req: Request, res: Response) => {
+    res.json({ usdToPkrRate: getUsdToPkrRate() });
+  });
+  router.post('/system/fx-rate', validateBody(fxRateSchema), (req: Request, res: Response) => {
+    const { usdToPkrRate } = getValidatedBody<InferSchema<typeof fxRateSchema>>(res, req);
+    res.json({ success: true, usdToPkrRate: setUsdToPkrRate(usdToPkrRate ?? null) });
+  });
 
   // 3a. Failed Document Queue Inspector & Retry (Upgrade 3.5)
   router.get('/system/ingest-jobs/failed', (_req: Request, res: Response) => {
@@ -410,11 +301,11 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
     asyncHandler(async (req, res) => {
       const { base64Data, dataBase64, mimeType } = getValidatedBody<InferSchema<typeof extractFileSchema>>(res, req);
       const rawBase64 = base64Data || dataBase64!;
-      if (!getGeminiApiKey()) {
+      if (!getGeminiApiKey() && !isAnthropicVisionConfigured()) {
         return sendError(
           res,
           400,
-          'Google AI Studio API key is not configured. Add it in Sources & Keywords > Data.',
+          'Google AI Studio API key is not configured (nor an Anthropic Claude Text AI engine for Vision). Add it in Sources & Keywords > Data.',
           'BAD_REQUEST'
         );
       }

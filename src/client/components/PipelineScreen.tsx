@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { Archive, Calendar, ExternalLink, RotateCw, TriangleAlert, Undo2 } from 'lucide-react';
 import { Tender, CorrigendumLog, OpportunityStatus, DocumentQueueStatus } from '../../shared/types';
 import { isSafeHttpUrl } from '../../shared/documentUtils';
+import { DEFAULT_USD_TO_PKR_RATE, formatPkrCompact } from '../utils/format';
 import {
   Button,
   EmptyState,
@@ -17,10 +18,10 @@ import { Detail, useTick } from './inbox';
 import { PassConfirmModal } from './pipeline/PassConfirmModal';
 import { useResetOnChange } from '../utils/hooks';
 import { LostConfirmModal } from './pipeline/LostConfirmModal';
-import { DAY, STAGES, isOutcome, stageOf, winRate } from './pipeline/pipelineModel.js';
+import { DAY, STAGES, bidValueSummary, isOutcome, stageOf, winRate } from './pipeline/pipelineModel.js';
 import { Board, PipelineSkeleton } from './pipeline/PipelineBoard.js';
 import { Gantt } from './pipeline/PipelineGantt.js';
-export { BOARD_COLUMNS, winRate } from './pipeline/pipelineModel.js';
+export { BOARD_COLUMNS, bidValueSummary, winRate } from './pipeline/pipelineModel.js';
 export { GANTT_RANGES } from './pipeline/PipelineGantt.js';
 
 type View = 'board' | 'gantt';
@@ -40,10 +41,14 @@ interface PipelineScreenProps {
   onSetResultDate: (tenderId: string, date: string | null) => void;
   onTenderUpdated?: (tender: Tender) => void;
   onTenderDeleted?: (tenderId: string) => void;
+  /** Opens any tender by id (Agency History links in the detail pane). */
+  onOpenTender?: (tenderId: string) => void;
   onOpenVault?: () => void;
   focusId?: string | null;
   /** Header-right controls supplied by App (notification bell). */
   headerActions?: React.ReactNode;
+  /** Operator USD→PKR rate for valuing USD bids (Upgrade 4.2, `usd_to_pkr_rate`). */
+  usdToPkrRate?: number;
 }
 
 export function PipelineScreen(props: PipelineScreenProps) {
@@ -156,9 +161,10 @@ export function PipelineScreen(props: PipelineScreenProps) {
       lostCount: rate.lost,
       winRatePercent: rate.percent,
       closing7dCount,
-      topDomain
+      topDomain,
+      value: bidValueSummary(working, props.usdToPkrRate ?? DEFAULT_USD_TO_PKR_RATE)
     };
-  }, [working, analyticsNow]);
+  }, [working, analyticsNow, props.usdToPkrRate]);
 
   const stageButtons = open && (
     <>
@@ -255,6 +261,41 @@ export function PipelineScreen(props: PipelineScreenProps) {
           <div className="text-xs text-ink-muted">Top Track</div>
           <div className="mt-1 truncate text-sm font-bold">{analytics.topDomain}</div>
           <div className="text-2xs text-ink-muted">Most active sector</div>
+        </Panel>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="Pipeline value">
+        <Panel className="p-3">
+          <div className="text-xs text-ink-muted">Active pipeline value</div>
+          <div className="mt-1 font-mono text-lg font-bold" data-testid="active-pipeline-value">
+            {analytics.value.valued > 0 ? formatPkrCompact(analytics.value.activeValue) : '—'}
+          </div>
+          <div
+            className="text-2xs text-ink-muted"
+            data-testid="value-coverage"
+            title={
+              analytics.value.approx
+                ? 'USD estimates are converted at the USD→PKR rate set in Settings, so totals are approximate.'
+                : 'Estimated values parsed from the tender notices.'
+            }
+          >
+            {analytics.value.valued} of {analytics.value.considered} bids valued
+            {analytics.value.approx ? ' · approx. (USD converted)' : ''}
+          </div>
+        </Panel>
+        <Panel className="p-3">
+          <div className="text-xs text-ink-muted">Submitted value</div>
+          <div className="mt-1 font-mono text-lg font-bold" data-testid="submitted-value">
+            {formatPkrCompact(analytics.value.submittedValue)}
+          </div>
+          <div className="text-2xs text-ink-muted">Bids awaiting a result</div>
+        </Panel>
+        <Panel className="p-3">
+          <div className="text-xs text-ink-muted">Won value</div>
+          <div className="mt-1 font-mono text-lg font-bold" data-testid="won-value">
+            {formatPkrCompact(analytics.value.wonValue)}
+          </div>
+          <div className="text-2xs text-ink-muted">Contracts won</div>
         </Panel>
       </div>
 
@@ -413,6 +454,7 @@ export function PipelineScreen(props: PipelineScreenProps) {
                 setOpenId(null);
                 props.onTenderDeleted?.(id);
               }}
+              onOpenTender={props.onOpenTender}
             />
           </div>
         )}

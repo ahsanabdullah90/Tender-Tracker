@@ -69,6 +69,8 @@ export interface KpiStats {
   totalPortals: number;
   onlinePortals: number;
   hitlRequiredCount: number;
+  /** Operator FX rate used to value USD bids in Pipeline Analytics (Upgrade 4.2). */
+  usdToPkrRate?: number;
 }
 
 export interface DigestAlertItem {
@@ -224,6 +226,19 @@ export interface ScanStatus {
   pausedReason?: string | null;
   /** Live status of the background document download queue. */
   docQueue?: DocumentQueueStatus;
+  /** Scan-completion alert summary for Windows tray toasts (Upgrade 4.3). */
+  alerts?: DesktopAlertSummary;
+}
+
+/** Tray toast summary attached to `GET /api/scan/status` and `scan_progress` SSE events (Upgrade 4.3). */
+export interface DesktopAlertSummary {
+  enabled: boolean;
+  minMatchScore: number;
+  highMatchNewCount: number;
+  urgent24hCount: number;
+  unacknowledgedCorrigendaCount: number;
+  highMatch: { id: string; title: string; matchScore: number }[];
+  urgent24h: { id: string; title: string; closingDate: string }[];
 }
 
 export interface SessionLogMeta {
@@ -327,6 +342,40 @@ export interface KnowledgeCard {
   fields: Record<string, unknown>;
   created_at: string;
   updated_at: string;
+}
+
+/** One prior tender from the same procuring agency (Upgrade 5.2). */
+export interface AgencyHistoryTender {
+  id: string;
+  title: string;
+  reference_no: string | null;
+  pipeline_status: OpportunityStatus;
+  closing_date: string | null;
+  has_corrigendum: number;
+}
+
+/** `GET /api/tenders/:id/agency-history`: this agency's past tenders and our outcomes with it (Upgrade 5.2). */
+export interface AgencyHistorySummary {
+  organization: string;
+  normalizedName: string;
+  /** Prior tenders from the same agency, excluding the current one. */
+  totalTenders: number;
+  corrigendumCount: number;
+  /** Share of prior tenders that had a corrigendum, 0..1 (0 when there are none). */
+  corrigendumRate: number;
+  /** Mean days from publication (or first seen) to closing; null when no tender has both dates. */
+  avgLeadTimeDays: number | null;
+  outcomes: Record<OpportunityStatus, number>;
+  /** Most recent prior tenders first, capped at 10. */
+  recent: AgencyHistoryTender[];
+}
+
+/** A merge candidate returned by `GET /api/vault/cards/duplicates` (Upgrade 4.4). */
+export interface DuplicateCardPair {
+  primary: KnowledgeCard;
+  duplicate: KnowledgeCard;
+  reason: 'same_title' | 'similar_title' | 'same_person';
+  similarity: number;
 }
 
 export interface BidTeamMember {

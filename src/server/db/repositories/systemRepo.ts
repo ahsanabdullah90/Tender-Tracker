@@ -1,38 +1,33 @@
 import fs from 'fs';
 import path from 'path';
 import { getPktDateKey } from '../../../shared/pktDate.js';
+import { DEFAULT_USD_TO_PKR_RATE } from '../../../shared/currency.js';
 import { getPathSizeBytes, resolveSafeSubdir } from '../../domain/fileUtils.js';
-import { createFullBackupBundle } from '../../domain/zipArchive.js';
-import { db, BACKUPS_DIR, DOSSIERS_DIR, FIRM_VAULT_DIR, PROPOSALS_DIR } from '../connection.js';
+import { db, DOSSIERS_DIR } from '../connection.js';
 import { deleteTenders, NOT_STAGING_SQL } from './tenderLifecycleRepo.js';
-import { SECRET_SETTING_KEYS, openSecret, sealSecret } from '../secretCipher.js';
-import { DigestAlertItem, DigestSummary } from '../../../shared/types.js';
-import { asErrorLike } from '../../../shared/errors.js';
+import { getAppSetting, setAppSetting } from './appSettingsRepo.js';
+import type { DesktopAlertSummary } from '../../../shared/types.js';
 import type { CountRow } from '../rowTypes.js';
-import type { Tender } from '../../../shared/types.js';
-
-export function getAppSetting(key: string): string | null {
-  try {
-    const row = db.prepare('SELECT value FROM app_settings WHERE key = ?').get(key) as { value: string } | undefined;
-    const value = row?.value ?? null;
-    return SECRET_SETTING_KEYS.has(key) ? openSecret(value) : value;
-  } catch {
-    return null;
-  }
-}
-
-export function setAppSetting(key: string, value: string | null): void {
-  if (value === null || !value.trim()) {
-    db.prepare('DELETE FROM app_settings WHERE key = ?').run(key);
-  } else {
-    db.prepare(
-      `
-      INSERT INTO app_settings (key, value) VALUES (?, ?)
-      ON CONFLICT(key) DO UPDATE SET value = excluded.value
-    `
-    ).run(key, SECRET_SETTING_KEYS.has(key) ? sealSecret(value.trim()) : value.trim());
-  }
-}
+export { getAppSetting, setAppSetting } from './appSettingsRepo.js';
+export {
+  getAlertsDigest,
+  type DigestSmtpSettings,
+  type DigestSmtpRuntimeConfig,
+  type DigestSettings,
+  type UpdateDigestSettingsInput,
+  getDigestSmtpRuntimeConfig,
+  getDigestSettings,
+  updateDigestSettings
+} from './digestRepo.js';
+export {
+  backupDatabase,
+  type BackupInfo,
+  listBackups,
+  backupNow,
+  type RestoreBackupResult,
+  BackupRestoreError,
+  restoreBackupBundle
+} from './backupRepo.js';
 
 export function getGeminiApiKey(): string | null {
   const dbKey = getAppSetting('gemini_api_key');
@@ -78,6 +73,118 @@ export function getDeepSeekConfig(): {
     apiKey: getDeepSeekApiKey(),
     baseUrl: rawBaseUrl.trim().replace(/\/+$/, ''),
     model: rawModel.trim() || DEFAULT_DEEPSEEK_MODEL
+  };
+}
+
+/** Valid operator FX range for `usd_to_pkr_rate` (Upgrade 4.2). */
+export const USD_TO_PKR_RATE_MIN = 1;
+export const USD_TO_PKR_RATE_MAX = 10000;
+
+/** USD→PKR rate used to value multilateral (USD) bids; falls back to `DEFAULT_USD_TO_PKR_RATE`. */
+export function getUsdToPkrRate(): number {
+  const raw = Number(getAppSetting('usd_to_pkr_rate'));
+  return Number.isFinite(raw) && raw >= USD_TO_PKR_RATE_MIN && raw <= USD_TO_PKR_RATE_MAX
+    ? raw
+    : DEFAULT_USD_TO_PKR_RATE;
+}
+
+export function setUsdToPkrRate(rate: number | null): number {
+  setAppSetting('usd_to_pkr_rate', rate === null ? null : String(rate));
+  return getUsdToPkrRate();
+}
+
+/** Windows tray toast alert settings (Upgrade 4.3). */
+export const TOAST_MIN_MATCH_SCORE_MIN = 50;
+export const TOAST_MIN_MATCH_SCORE_MAX = 100;
+export const DEFAULT_TOAST_MIN_MATCH_SCORE = 80;
+
+export interface ToastAlertSettings {
+  enabled: boolean;
+  minMatchScore: number;
+}
+
+export function getToastAlertSettings(): ToastAlertSettings {
+  const rawScore = Number(getAppSetting('toast_min_match_score'));
+  const minMatchScore =
+    Number.isInteger(rawScore) && rawScore >= TOAST_MIN_MATCH_SCORE_MIN && rawScore <= TOAST_MIN_MATCH_SCORE_MAX
+      ? rawScore
+      : DEFAULT_TOAST_MIN_MATCH_SCORE;
+  // Opt-out: toasts are on unless the operator turns them off.
+  return { enabled: getAppSetting('toast_alerts_enabled') !== 'false', minMatchScore };
+}
+
+export function updateToastAlertSettings(input: Partial<ToastAlertSettings>): ToastAlertSettings {
+  if (input.enabled !== undefined) setAppSetting('toast_alerts_enabled', input.enabled ? 'true' : 'false');
+  if (input.minMatchScore !== undefined) setAppSetting('toast_min_match_score', String(input.minMatchScore));
+  return getToastAlertSettings();
+}
+
+/**
+ * Scan-completion alert summary for the Windows tray toasts (Upgrade 4.3): unread Inbox tenders
+ * found in the last 24h at or above `toast_min_match_score`, active tenders closing within 24h,
+ * and unacknowledged corrigenda. Item lists carry tender IDs so the tray can dedupe per tender.
+ */
+export function getDesktopAlertSummary(): DesktopAlertSummary {
+  const settings = getToastAlertSettings();
+  const highMatch = db
+    .prepare(
+      `SELECT id, title, match_score FROM tenders
+       WHERE ${NOT_STAGING_SQL}
+         AND pipeline_status = 'New Opportunity'
+         AND COALESCE(viewed, 0) = 0
+         AND COALESCE(match_score, 0) >= ?
+         AND julianday(created_at) >= julianday('now', '-24 hours')
+       ORDER BY match_score DESC, created_at DESC
+       LIMIT 10`
+    )
+    .all(settings.minMatchScore) as { id: string; title: string; match_score: number | null }[];
+  const highMatchNewCount = (
+    db
+      .prepare(
+        `SELECT COUNT(*) AS c FROM tenders
+         WHERE ${NOT_STAGING_SQL}
+           AND pipeline_status = 'New Opportunity'
+           AND COALESCE(viewed, 0) = 0
+           AND COALESCE(match_score, 0) >= ?
+           AND julianday(created_at) >= julianday('now', '-24 hours')`
+      )
+      .get(settings.minMatchScore) as CountRow
+  ).c;
+  const urgent = db
+    .prepare(
+      `SELECT id, title, closing_date FROM tenders
+       WHERE ${NOT_STAGING_SQL}
+         AND closing_date IS NOT NULL
+         AND julianday(closing_date) > julianday('now')
+         AND julianday(closing_date) <= julianday('now', '+24 hours')
+         AND pipeline_status IN ('Under Review', 'Preparing Bid', 'Watching')
+       ORDER BY julianday(closing_date) ASC
+       LIMIT 10`
+    )
+    .all() as { id: string; title: string; closing_date: string }[];
+  const urgentCount = (
+    db
+      .prepare(
+        `SELECT COUNT(*) AS c FROM tenders
+         WHERE ${NOT_STAGING_SQL}
+           AND closing_date IS NOT NULL
+           AND julianday(closing_date) > julianday('now')
+           AND julianday(closing_date) <= julianday('now', '+24 hours')
+           AND pipeline_status IN ('Under Review', 'Preparing Bid', 'Watching')`
+      )
+      .get() as CountRow
+  ).c;
+  const unackCorrigenda = (
+    db.prepare('SELECT COUNT(*) AS c FROM corrigendum_logs WHERE is_acknowledged = 0').get() as CountRow
+  ).c;
+  return {
+    enabled: settings.enabled,
+    minMatchScore: settings.minMatchScore,
+    highMatchNewCount,
+    urgent24hCount: urgentCount,
+    unacknowledgedCorrigendaCount: unackCorrigenda,
+    highMatch: highMatch.map(r => ({ id: r.id, title: r.title, matchScore: Number(r.match_score ?? 0) })),
+    urgent24h: urgent.map(r => ({ id: r.id, title: r.title, closingDate: r.closing_date }))
   };
 }
 
@@ -156,338 +263,9 @@ export function getKpiStats() {
     unackCorrigenda,
     totalPortals,
     onlinePortals,
-    hitlRequiredCount
+    hitlRequiredCount,
+    usdToPkrRate: getUsdToPkrRate()
   };
-}
-
-/**
- * Proactive closing alerts & daily digest summary (Plan B).
- * Queries active non-Passed/non-Won/non-Lost tenders closing within `withinHours` (default 48h),
- * unacknowledged corrigenda, and new matches discovered in the last 24h.
- */
-type ClosingDigestRow = Pick<
-  Tender,
-  | 'id'
-  | 'reference_no'
-  | 'title'
-  | 'organization'
-  | 'portal_id'
-  | 'portal_name'
-  | 'pipeline_status'
-  | 'closing_date_formatted'
-  | 'direct_url'
-  | 'is_bookmarked'
-> & { closing_date: string };
-
-export function getAlertsDigest(withinHours: number = 48): DigestSummary {
-  const safeHours = Math.max(1, Math.min(336, Math.floor(withinHours) || 48));
-  const nowMs = Date.now();
-
-  const closingRows = db
-    .prepare(
-      `
-    SELECT id, reference_no, title, organization, portal_id, portal_name,
-           pipeline_status, closing_date, closing_date_formatted, direct_url, is_bookmarked
-    FROM tenders
-    WHERE ${NOT_STAGING_SQL}
-      AND closing_date IS NOT NULL
-      AND julianday(closing_date) > julianday('now')
-      AND julianday(closing_date) <= julianday('now', ?)
-      AND pipeline_status NOT IN ('Won', 'Lost', 'Passed')
-    ORDER BY julianday(closing_date) ASC
-    LIMIT 50
-  `
-    )
-    .all(`+${safeHours} hours`) as ClosingDigestRow[];
-
-  const closingSoon: DigestAlertItem[] = closingRows.map(r => {
-    const closeMs = new Date(r.closing_date).getTime();
-    const hoursRemaining = Math.max(0, Math.round(((closeMs - nowMs) / 3600000) * 10) / 10);
-    return {
-      id: r.id,
-      reference_no: r.reference_no ?? null,
-      title: r.title,
-      organization: r.organization,
-      portal_id: r.portal_id,
-      portal_name: r.portal_name,
-      pipeline_status: r.pipeline_status,
-      closing_date: r.closing_date,
-      closing_date_formatted: r.closing_date_formatted || 'Not Available',
-      hours_remaining: hoursRemaining,
-      direct_url: r.direct_url,
-      is_bookmarked: Number(r.is_bookmarked || 0)
-    };
-  });
-
-  const unackCorrigendaCount =
-    (
-      db
-        .prepare(
-          `
-    SELECT COUNT(*) as c FROM corrigendum_logs WHERE is_acknowledged = 0
-  `
-        )
-        .get() as CountRow
-    ).c || 0;
-
-  const newMatchesLast24hCount =
-    (
-      db
-        .prepare(
-          `
-    SELECT COUNT(*) as c FROM tenders
-    WHERE ${NOT_STAGING_SQL}
-      AND julianday(created_at) >= julianday('now', '-24 hours')
-  `
-        )
-        .get() as CountRow
-    ).c || 0;
-
-  return {
-    generatedAt: new Date(nowMs).toISOString(),
-    withinHours: safeHours,
-    closingSoonCount: closingSoon.length,
-    closingSoon,
-    unacknowledgedCorrigendaCount: unackCorrigendaCount,
-    newMatchesLast24hCount
-  };
-}
-
-export interface DigestSmtpSettings {
-  enabled: boolean;
-  host: string;
-  port: number;
-  secure: boolean;
-  user: string;
-  hasPassword: boolean;
-  from: string;
-  to: string;
-}
-
-export interface DigestSmtpRuntimeConfig {
-  enabled: boolean;
-  host: string;
-  port: number;
-  secure: boolean;
-  user: string;
-  pass: string;
-  from: string;
-  to: string;
-}
-
-export interface DigestSettings {
-  enabled: boolean;
-  webhookUrl: string;
-  withinHours: number;
-  lastSentDatePkt: string | null;
-  smtp: DigestSmtpSettings;
-}
-
-export interface UpdateDigestSettingsInput {
-  enabled?: boolean;
-  webhookUrl?: string;
-  withinHours?: number;
-  smtp?: Partial<{
-    enabled: boolean;
-    host: string;
-    port: number;
-    secure: boolean;
-    user: string;
-    pass: string | null;
-    clearPassword: boolean;
-    from: string;
-    to: string;
-  }>;
-}
-
-function clampSmtpPort(raw: unknown): number {
-  const num = Number(raw);
-  if (Number.isInteger(num) && num >= 1 && num <= 65535) return num;
-  return 587;
-}
-
-/**
- * Returns full SMTP runtime configuration including stored password (for internal
- * scheduler/route delivery only — never serialize `pass` to HTTP responses).
- */
-export function getDigestSmtpRuntimeConfig(): DigestSmtpRuntimeConfig {
-  const enabled = getAppSetting('digest_smtp_enabled') === 'true';
-  const host = (getAppSetting('digest_smtp_host') ?? process.env.SMTP_HOST ?? '').trim();
-  const portRaw = getAppSetting('digest_smtp_port') ?? process.env.SMTP_PORT ?? '587';
-  const port = clampSmtpPort(portRaw);
-  const secureSetting = getAppSetting('digest_smtp_secure') ?? process.env.SMTP_SECURE;
-  const secure =
-    secureSetting !== null && secureSetting !== undefined
-      ? secureSetting.trim().toLowerCase() === 'true'
-      : port === 465;
-  const user = (getAppSetting('digest_smtp_user') ?? process.env.SMTP_USER ?? '').trim();
-  const pass = (getAppSetting('digest_smtp_pass') ?? process.env.SMTP_PASS ?? '').trim();
-  const from = (getAppSetting('digest_smtp_from') ?? process.env.SMTP_FROM ?? user).trim();
-  const to = (getAppSetting('digest_smtp_to') ?? process.env.SMTP_TO ?? '').trim();
-  return { enabled, host, port, secure, user, pass, from, to };
-}
-
-export function getDigestSettings(): DigestSettings {
-  const enabled = getAppSetting('digest_enabled') === 'true';
-  const webhookUrl = getAppSetting('digest_webhook_url') || '';
-  const hoursRaw = Number(getAppSetting('digest_within_hours') || '48');
-  const withinHours = Number.isFinite(hoursRaw) && hoursRaw >= 1 && hoursRaw <= 336 ? Math.floor(hoursRaw) : 48;
-  const lastSentDatePkt = getAppSetting('last_digest_sent_at');
-  const runtimeSmtp = getDigestSmtpRuntimeConfig();
-  return {
-    enabled,
-    webhookUrl,
-    withinHours,
-    lastSentDatePkt,
-    smtp: {
-      enabled: runtimeSmtp.enabled,
-      host: runtimeSmtp.host,
-      port: runtimeSmtp.port,
-      secure: runtimeSmtp.secure,
-      user: runtimeSmtp.user,
-      hasPassword: Boolean(runtimeSmtp.pass),
-      from: runtimeSmtp.from,
-      to: runtimeSmtp.to
-    }
-  };
-}
-
-export function updateDigestSettings(input: UpdateDigestSettingsInput): DigestSettings {
-  if (input.enabled !== undefined) {
-    setAppSetting('digest_enabled', input.enabled ? 'true' : 'false');
-  }
-  if (input.webhookUrl !== undefined) {
-    setAppSetting('digest_webhook_url', input.webhookUrl.trim() || null);
-  }
-  if (input.withinHours !== undefined) {
-    const clamped = Math.max(1, Math.min(336, Math.floor(Number(input.withinHours) || 48)));
-    setAppSetting('digest_within_hours', String(clamped));
-  }
-  if (input.smtp) {
-    const s = input.smtp;
-    if (s.enabled !== undefined) {
-      setAppSetting('digest_smtp_enabled', s.enabled ? 'true' : 'false');
-    }
-    if (s.host !== undefined) {
-      setAppSetting('digest_smtp_host', s.host.trim() || null);
-    }
-    if (s.port !== undefined) {
-      setAppSetting('digest_smtp_port', String(clampSmtpPort(s.port)));
-    }
-    if (s.secure !== undefined) {
-      setAppSetting('digest_smtp_secure', s.secure ? 'true' : 'false');
-    }
-    if (s.user !== undefined) {
-      setAppSetting('digest_smtp_user', s.user.trim() || null);
-    }
-    if (s.clearPassword === true || s.pass === null) {
-      setAppSetting('digest_smtp_pass', null);
-    } else if (typeof s.pass === 'string' && s.pass.trim().length > 0) {
-      setAppSetting('digest_smtp_pass', s.pass.trim());
-    }
-    if (s.from !== undefined) {
-      setAppSetting('digest_smtp_from', s.from.trim() || null);
-    }
-    if (s.to !== undefined) {
-      setAppSetting('digest_smtp_to', s.to.trim() || null);
-    }
-  }
-  return getDigestSettings();
-}
-
-export async function backupDatabase(): Promise<{
-  success: boolean;
-  path?: string;
-  bundlePath?: string;
-  skipped?: boolean;
-}> {
-  const timestamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 8);
-  const backupPath = path.resolve(BACKUPS_DIR, `tender_tracker_${timestamp}.db`);
-  const bundlePath = path.resolve(BACKUPS_DIR, `tender_tracker_${timestamp}_bundle.zip`);
-
-  // Skip if today's backup already exists
-  if (fs.existsSync(backupPath)) {
-    return { success: true, path: backupPath, ...(fs.existsSync(bundlePath) ? { bundlePath } : {}), skipped: true };
-  }
-
-  try {
-    await db.backup(backupPath);
-    console.log(`[Tender Tracker DB] Daily backup generated: ${backupPath}`);
-    try {
-      createFullBackupBundle({
-        dbBackupPath: backupPath,
-        firmVaultDir: FIRM_VAULT_DIR,
-        proposalsDir: PROPOSALS_DIR,
-        destZipPath: bundlePath
-      });
-    } catch (bundleErrCaught) {
-      const bundleErr = asErrorLike(bundleErrCaught);
-      console.warn('[Tender Tracker DB] Backup bundle note:', bundleErr?.message || String(bundleErr));
-    }
-
-    // Prune backups older than 15 days
-    const files = fs.readdirSync(BACKUPS_DIR);
-    const now = Date.now();
-    for (const f of files) {
-      if (!/\.(?:db|sqlite|zip)$/i.test(f)) continue;
-      const filePath = path.resolve(BACKUPS_DIR, f);
-      const stat = fs.statSync(filePath);
-      if (stat.isFile() && now - stat.mtimeMs > 15 * 24 * 60 * 60 * 1000) {
-        fs.unlinkSync(filePath);
-      }
-    }
-    return { success: true, path: backupPath, ...(fs.existsSync(bundlePath) ? { bundlePath } : {}) };
-  } catch (err) {
-    console.error('Database backup failed:', err);
-    return { success: false };
-  }
-}
-
-export interface BackupInfo {
-  name: string;
-  created_at: string;
-  size_bytes: number;
-  bundle_name?: string;
-}
-
-export function listBackups(): BackupInfo[] {
-  return fs
-    .readdirSync(BACKUPS_DIR)
-    .filter(f => f.endsWith('.db') || f.endsWith('.zip'))
-    .map(name => {
-      const stat = fs.statSync(path.resolve(BACKUPS_DIR, name));
-      return { name, created_at: stat.mtime.toISOString(), size_bytes: stat.size };
-    })
-    .sort((a, b) => b.created_at.localeCompare(a.created_at));
-}
-
-/** On-demand backup. Unlike the daily one, it never skips and keeps its own file name + full Vault/Proposal bundle. */
-export async function backupNow(): Promise<BackupInfo | null> {
-  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '_').slice(0, 15);
-  const name = `tender_tracker_${stamp}_manual.db`;
-  const dbPath = path.resolve(BACKUPS_DIR, name);
-  const bundleName = `tender_tracker_${stamp}_manual_bundle.zip`;
-  const bundlePath = path.resolve(BACKUPS_DIR, bundleName);
-  try {
-    await db.backup(dbPath);
-    try {
-      createFullBackupBundle({
-        dbBackupPath: dbPath,
-        firmVaultDir: FIRM_VAULT_DIR,
-        proposalsDir: PROPOSALS_DIR,
-        destZipPath: bundlePath
-      });
-    } catch (bundleErrCaught) {
-      const bundleErr = asErrorLike(bundleErrCaught);
-      console.warn('[Tender Tracker DB] Manual bundle note:', bundleErr?.message || String(bundleErr));
-    }
-    const entry = listBackups().find(b => b.name === name) ?? null;
-    if (!entry) return null;
-    return fs.existsSync(bundlePath) ? { ...entry, bundle_name: bundleName } : entry;
-  } catch (err) {
-    console.error('Manual backup failed:', err);
-    return null;
-  }
 }
 
 export function getStorageStats() {

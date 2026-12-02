@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { VaultTab } from '../../src/client/components/sources/VaultTab';
 import { Detail } from '../../src/client/components/inbox/Detail';
@@ -120,6 +120,81 @@ describe('Phase 4 & 5 UI: VaultTab & Detail Proposal/Gap Sub-tabs', () => {
         expect.objectContaining({ method: 'DELETE' })
       );
     });
+  });
+
+  it('renders Potential Duplicate Cards side by side and merges a pair into the primary (4.4)', async () => {
+    const user = userEvent.setup();
+    const card = (id: string, title: string, verified: number, fields: Record<string, unknown>) => ({
+      id,
+      company_id: 'comp-1',
+      card_type: 'project_credential',
+      title,
+      verified,
+      valid_until: null,
+      fields,
+      created_at: '2026-11-23',
+      updated_at: '2026-11-23'
+    });
+    let merged = false;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/api/vault/companies') {
+        return {
+          ok: true,
+          json: async () => [{ id: 'comp-1', legal_name: 'Apex Engineering Pvt Ltd', short_name: 'Apex Eng' }]
+        } as any;
+      }
+      if (url === '/api/vault/cards/duplicates') {
+        return {
+          ok: true,
+          json: async () => ({
+            pairs: merged
+              ? []
+              : [
+                  {
+                    primary: card('card-p', 'Solar Microgrid PESCO', 1, { client: 'PESCO' }),
+                    duplicate: card('card-d', 'Solar Microgrid (PESCO)', 0, { value: 'PKR 50M', year: 2024 }),
+                    reason: 'similar_title',
+                    similarity: 0.91
+                  }
+                ]
+          })
+        } as any;
+      }
+      if (url === '/api/vault/cards/merge' && init?.method === 'POST') {
+        merged = true;
+        return {
+          ok: true,
+          json: async () => ({ success: true, card: card('card-p', 'Solar Microgrid PESCO', 1, {}) })
+        } as any;
+      }
+      if (url === '/api/vault/warnings') return { ok: true, json: async () => ({ expiringStatutoryCards: [] }) } as any;
+      return { ok: true, json: async () => [] } as any;
+    });
+    vi.spyOn(global, 'fetch').mockImplementation(fetchMock as any);
+
+    render(<VaultTab />);
+
+    const banner = await screen.findByRole('region', { name: 'Potential duplicate cards' });
+    expect(within(banner).getByTestId('dup-primary')).toHaveTextContent('Solar Microgrid PESCO');
+    expect(within(banner).getByTestId('dup-primary')).toHaveTextContent('Verified');
+    expect(within(banner).getByTestId('dup-duplicate')).toHaveTextContent('Solar Microgrid (PESCO)');
+    expect(within(banner).getByTestId('dup-duplicate')).toHaveTextContent('2 fields');
+
+    await user.click(within(banner).getByRole('button', { name: /Merge "Solar Microgrid \(PESCO\)" into/ }));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/vault/cards/merge',
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ primaryId: 'card-p', duplicateId: 'card-d' })
+        })
+      )
+    );
+    expect(
+      await screen.findByText(/Merged "Solar Microgrid \(PESCO\)" into "Solar Microgrid PESCO"/)
+    ).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Potential duplicate cards' })).toBeNull());
   });
 
   it('switches Detail sub-tabs between Overview, Gaps & Team, and Proposal Studio for Preparing Bid tenders', async () => {

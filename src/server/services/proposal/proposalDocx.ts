@@ -9,6 +9,7 @@ import {
   Packer,
   PageNumber,
   Paragraph,
+  ShadingType,
   Table,
   TableCell,
   TableRow,
@@ -17,6 +18,7 @@ import {
 } from 'docx';
 import type { CompanyProfile, KnowledgeCard, Tender } from '../../../shared/types.js';
 import { writeBufferAtomically } from './proposalShared.js';
+import { ACTION_REQUIRED_RX, type PrescribedFormTable } from './proposalFormTables.js';
 
 /**
  * Word (.docx) rendering for Proposal Studio: letterhead header, footer, Markdown-to-docx
@@ -220,6 +222,46 @@ export function buildCredentialsTable(
   });
 }
 
+/** Renders one auto-filled prescribed form table; `[ACTION REQUIRED: ...]` cells are shaded yellow in bold amber. */
+export function buildPrescribedFormTable(table: PrescribedFormTable): Table {
+  const headerRow = new TableRow({
+    tableHeader: true,
+    children: table.columns.map(
+      label =>
+        new TableCell({
+          shading: { type: ShadingType.CLEAR, color: 'auto', fill: 'E5E7EB' },
+          children: [new Paragraph({ children: [new TextRun({ text: label, bold: true, size: 19 })] })]
+        })
+    )
+  });
+  const rows = table.rows.map(
+    cells =>
+      new TableRow({
+        children: table.columns.map((_, colIdx) => {
+          const value = cells[colIdx] ?? '';
+          const isAction = ACTION_REQUIRED_RX.test(value);
+          return new TableCell({
+            ...(isAction ? { shading: { type: ShadingType.CLEAR, color: 'auto', fill: 'FEF08A' } } : {}),
+            children: [
+              new Paragraph({
+                children: [
+                  new TextRun({
+                    text: value,
+                    size: 19,
+                    bold: isAction,
+                    color: isAction ? 'B45309' : '111827',
+                    ...(isAction ? { highlight: 'yellow' } : {})
+                  })
+                ]
+              })
+            ]
+          });
+        })
+      })
+  );
+  return new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [headerRow, ...rows] });
+}
+
 export async function writeWordDocument(params: {
   destPath: string;
   tender: Tender;
@@ -228,6 +270,7 @@ export async function writeWordDocument(params: {
   markdown: string;
   credentialsTableCards?: KnowledgeCard[];
   membersByCompany?: Map<string, { company: CompanyProfile; role: 'lead' | 'jv_partner' }>;
+  formTables?: PrescribedFormTable[];
 }): Promise<string> {
   const children: Array<Paragraph | Table> = [
     new Paragraph({ text: params.title, heading: HeadingLevel.TITLE }),
@@ -259,6 +302,33 @@ export async function writeWordDocument(params: {
       new Paragraph({ text: 'Verified Credentials & JV Attribution', heading: HeadingLevel.HEADING_2 }),
       buildCredentialsTable(params.credentialsTableCards, params.membersByCompany)
     );
+  }
+
+  if (params.formTables && params.formTables.length > 0) {
+    children.push(
+      new Paragraph({ text: '' }),
+      new Paragraph({
+        text: 'Prescribed RFP Forms (Auto-filled from Verified Firm Vault)',
+        heading: HeadingLevel.HEADING_2
+      }),
+      new Paragraph({
+        children: [
+          new TextRun({
+            text: 'Filled only from verified Firm Vault records. Highlighted cells need operator input before submission.',
+            size: 18,
+            italics: true,
+            color: '555555'
+          })
+        ]
+      })
+    );
+    for (const table of params.formTables) {
+      children.push(
+        new Paragraph({ text: '' }),
+        new Paragraph({ text: table.formTitle, heading: HeadingLevel.HEADING_3 }),
+        buildPrescribedFormTable(table)
+      );
+    }
   }
 
   const doc = new Document({

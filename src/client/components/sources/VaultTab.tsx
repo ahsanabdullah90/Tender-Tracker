@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Building2, CheckCircle2, FileText, Pencil, Plus, ShieldAlert, Trash2, Upload } from 'lucide-react';
+import { Building2, FileText, Pencil, Plus, ShieldAlert, Trash2, Upload } from 'lucide-react';
 import type {
   CompanyProfile,
+  DuplicateCardPair,
   KnowledgeBaseItem,
   KnowledgeCard,
   KnowledgeCardType,
@@ -12,6 +13,10 @@ import { Button, Chip, Dialog, FIELD_INPUT_CLASS, Panel } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { fileToBase64, formatBytes, humanizeCode } from '../../utils/format';
 import { Field } from './shared';
+import { DuplicateCardsReview } from './vault/DuplicateCardsReview';
+import { VerifiedFactsPanel } from './vault/VerifiedFactsPanel';
+
+export { expiryStatus } from './vault/VerifiedFactsPanel';
 import {
   CompanyFormDialog,
   EMPTY_COMPANY_FORM,
@@ -32,23 +37,6 @@ function inferUploadMimeType(file: File): string {
   if (lower.endsWith('.png')) return 'image/png';
   if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
   return file.type || 'application/octet-stream';
-}
-
-const DAY_MS = 86_400_000;
-
-/** Expiry state of a dated card, for its status chip. */
-export function expiryStatus(
-  validUntil: string | null | undefined,
-  now = Date.now()
-): { tone: 'danger' | 'warn' | 'neutral'; label: string } | null {
-  if (!validUntil) return null;
-  const end = new Date(`${validUntil.slice(0, 10)}T23:59:59`).getTime();
-  if (Number.isNaN(end)) return null;
-  const days = Math.floor((end - now) / DAY_MS);
-  const date = new Date(end).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-  if (end < now) return { tone: 'danger', label: `Expired ${date}` };
-  if (days <= 30) return { tone: 'warn', label: days === 0 ? 'Expires today' : `Expires in ${days} days` };
-  return { tone: 'neutral', label: `Valid until ${date}` };
 }
 
 const START_STEPS = [
@@ -73,6 +61,8 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
   const [cards, setCards] = useState<KnowledgeCard[]>([]);
   const [warnings, setWarnings] = useState<Array<KnowledgeCard & { is_expired: boolean }>>([]);
   const [message, setMessage] = useState<string | null>(null);
+  const [duplicatePairs, setDuplicatePairs] = useState<DuplicateCardPair[]>([]);
+  const [mergingId, setMergingId] = useState<string | null>(null);
 
   // Company form
   const [showCompanyForm, setShowCompanyForm] = useState(false);
@@ -105,15 +95,18 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
 
   const loadAll = useCallback(async () => {
     try {
-      const [comps, docs, allCards, warnRes] = await Promise.all([
+      const [comps, docs, allCards, warnRes, dupRes] = await Promise.all([
         apiJson<CompanyProfile[]>('/api/vault/companies'),
         apiJson<KnowledgeBaseItem[]>('/api/vault/documents'),
         apiJson<KnowledgeCard[]>('/api/vault/cards'),
-        apiJson<{ expiringStatutoryCards: Array<KnowledgeCard & { is_expired: boolean }> }>('/api/vault/warnings')
+        apiJson<{ expiringStatutoryCards: Array<KnowledgeCard & { is_expired: boolean }> }>('/api/vault/warnings'),
+        // Duplicate review is advisory: a failure here must not hide the rest of the Vault.
+        apiJson<{ pairs?: DuplicateCardPair[] }>('/api/vault/cards/duplicates').catch(() => ({ pairs: [] }))
       ]);
       setCompanies(comps);
       setDocuments(docs);
       setCards(allCards);
+      setDuplicatePairs(Array.isArray(dupRes?.pairs) ? dupRes.pairs : []);
       const nextWarnings = warnRes.expiringStatutoryCards || [];
       setWarnings(nextWarnings);
       onWarningsChange?.(nextWarnings.length);
@@ -312,6 +305,26 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
       setMessage('Could not update verification status.');
     }
   };
+
+  const handleMergePair = async (pair: DuplicateCardPair) => {
+    setMergingId(pair.duplicate.id);
+    try {
+      await apiMutate('/api/vault/cards/merge', 'POST', {
+        primaryId: pair.primary.id,
+        duplicateId: pair.duplicate.id
+      });
+      setMessage(`Merged "${pair.duplicate.title}" into "${pair.primary.title}".`);
+      await loadAll();
+    } catch (errCaught) {
+      setMessage(asErrorLike(errCaught)?.message || 'Could not merge the cards.');
+    } finally {
+      setMergingId(null);
+    }
+  };
+
+  const visiblePairs = selectedCompanyId
+    ? duplicatePairs.filter(p => p.primary.company_id === selectedCompanyId)
+    : duplicatePairs;
 
   const filteredDocs = selectedCompanyId ? documents.filter(d => d.company_id === selectedCompanyId) : documents;
   const filteredCards = selectedCompanyId ? cards.filter(c => c.company_id === selectedCompanyId) : cards;
@@ -519,63 +532,20 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
           </Panel>
 
           {/* 3. Typed Knowledge Cards (Layer 2A Verification Gate) */}
-          <Panel className="p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-accent" />
-                <h2 className="text-sm font-bold">Verified facts</h2>
-              </div>
-              <Button size="sm" disabled={!selectedCompanyId} onClick={() => setCardDialogOpen(true)}>
-                <Plus className="h-3.5 w-3.5" />
-                Add card
-              </Button>
-            </div>
+          <DuplicateCardsReview
+            pairs={visiblePairs}
+            mergingId={mergingId}
+            onMerge={pair => void handleMergePair(pair)}
+          />
 
-            {filteredCards.length === 0 ? (
-              <p className="text-xs text-ink-muted">
-                No facts yet. Extract them from a document above or add one by hand.
-              </p>
-            ) : (
-              <ul className="divide-y divide-line rounded-lg border border-line">
-                {filteredCards.map(card => {
-                  const expiry = expiryStatus(card.valid_until);
-                  return (
-                    <li key={card.id} className="flex items-center justify-between gap-3 px-3 py-2.5 text-xs">
-                      <div className="min-w-0 space-y-1">
-                        <div className="truncate font-semibold">{card.title}</div>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <Chip>{humanizeCode(card.card_type)}</Chip>
-                          <Chip tone={card.verified ? 'ok' : 'warn'}>{card.verified ? 'Verified' : 'Unverified'}</Chip>
-                          {expiry && (
-                            <span data-testid="card-expiry">
-                              <Chip tone={expiry.tone}>{expiry.label}</Chip>
-                            </span>
-                          )}
-                        </div>
-                        {typeof card.fields?.summary === 'string' && card.fields.summary && (
-                          <div className="text-ink-muted">{card.fields.summary}</div>
-                        )}
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2">
-                        <Button size="sm" variant="secondary" onClick={() => void handleToggleVerify(card)}>
-                          {card.verified ? 'Unverify' : 'Verify'}
-                        </Button>
-                        <button
-                          type="button"
-                          aria-label={`Delete card ${card.title}`}
-                          disabled={busyDeleteId === card.id}
-                          onClick={() => setConfirmDelete({ kind: 'card', id: card.id, label: card.title })}
-                          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-surface-2 hover:text-danger disabled:opacity-50"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Panel>
+          <VerifiedFactsPanel
+            cards={filteredCards}
+            canAdd={Boolean(selectedCompanyId)}
+            busyDeleteId={busyDeleteId}
+            onAdd={() => setCardDialogOpen(true)}
+            onToggleVerify={card => void handleToggleVerify(card)}
+            onDelete={card => setConfirmDelete({ kind: 'card', id: card.id, label: card.title })}
+          />
         </>
       )}
 

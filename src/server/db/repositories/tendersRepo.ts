@@ -11,6 +11,7 @@ import {
 } from '../../domain/embeddingService.js';
 import { syncReferenceNorm } from './tenderIngestRepo.js';
 import type { TenderRow, SqlValue } from '../rowTypes.js';
+export { normalizeAgencyName, getAgencyHistorySummary } from './agencyHistoryRepo.js';
 
 export * from './tenderIngestRepo.js';
 

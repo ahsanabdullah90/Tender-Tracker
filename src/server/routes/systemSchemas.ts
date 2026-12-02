@@ -1,11 +1,33 @@
 import { v, type Schema } from './routeUtils.js';
 import { isValidEmailAddress, parseEmailRecipients, validateSmtpHost } from '../services/smtpDigest.js';
+import {
+  TOAST_MIN_MATCH_SCORE_MAX,
+  TOAST_MIN_MATCH_SCORE_MIN,
+  USD_TO_PKR_RATE_MAX,
+  USD_TO_PKR_RATE_MIN
+} from '../db/index.js';
 
 /** Request schemas for the system router (exports, AI config, extraction, retention, digest and SMTP settings). */
 
 export const exportIcsQuerySchema = v.object({
   tenderId: v.optional(v.string({ trim: true })),
   scope: v.optional(v.oneOf(['pipeline', 'inbox', 'all'] as const))
+});
+
+/** Upload restores ride on the 15 MB JSON body limit; larger bundles are restored from data/backups. */
+export const RESTORE_UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
+
+export const restoreUploadSchema = v.object({
+  base64Data: v.string({ minLength: 1, maxLength: Math.ceil((RESTORE_UPLOAD_MAX_BYTES * 4) / 3) + 128 })
+});
+
+export const fxRateSchema = v.object({
+  usdToPkrRate: v.nullable(v.number({ coerce: true, min: USD_TO_PKR_RATE_MIN, max: USD_TO_PKR_RATE_MAX }))
+});
+
+export const toastAlertsSchema = v.object({
+  enabled: v.optional(v.boolean()),
+  minMatchScore: v.optional(v.number({ integer: true, min: TOAST_MIN_MATCH_SCORE_MIN, max: TOAST_MIN_MATCH_SCORE_MAX }))
 });
 
 export const clearTendersSchema = v.object({
