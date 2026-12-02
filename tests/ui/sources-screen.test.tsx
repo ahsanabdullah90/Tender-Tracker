@@ -117,7 +117,7 @@ describe('SourcesScreen component', () => {
     expect(screen.getByText('solar')).toBeInTheDocument();
   });
 
-  it('switches to Storage & Logs sub-tab in Settings and renders Danger zone with accurate B12 wording', async () => {
+  it('switches to the Danger zone section in Settings and renders accurate B12 wording', async () => {
     const user = userEvent.setup();
 
     vi.spyOn(global, 'fetch')
@@ -151,7 +151,7 @@ describe('SourcesScreen component', () => {
       />
     );
 
-    await user.click(screen.getByRole('tab', { name: 'Storage & Logs' }));
+    await user.click(screen.getByRole('tab', { name: 'Danger zone' }));
 
     // Verify Bug B12 fix: mentions unreviewed opportunities and preserved pipeline/bookmarks
     await waitFor(() => {
@@ -187,7 +187,7 @@ describe('SourcesScreen component', () => {
       />
     );
 
-    await user.click(screen.getByRole('tab', { name: 'Storage & Logs' }));
+    await user.click(screen.getByRole('tab', { name: 'Danger zone' }));
 
     const clearInboxBtn = await screen.findByRole('button', { name: 'Clear Inbox' });
     await user.click(clearInboxBtn);
@@ -499,8 +499,8 @@ describe('SourcesScreen component', () => {
     const exportBtn = screen.getByRole('button', { name: /Export/i });
     await user.click(exportBtn);
 
-    // Erase all data confirmation dialog under Storage & Logs sub-tab
-    await user.click(screen.getByRole('tab', { name: 'Storage & Logs' }));
+    // Erase all data confirmation dialog under the Danger zone section (3.7)
+    await user.click(screen.getByRole('tab', { name: 'Danger zone' }));
     const eraseBtn = screen.getByRole('button', { name: 'Erase all data' });
     await user.click(eraseBtn);
 

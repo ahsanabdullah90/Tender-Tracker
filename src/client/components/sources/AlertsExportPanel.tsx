@@ -6,6 +6,8 @@ import { DataSection, DigestAlertCounts, Field, StorageSummary } from './shared'
 import { asErrorLike } from '../../../shared/errors.js';
 
 interface AlertsExportPanelProps {
+  /** Reports unsaved digest or email changes, for the Settings section status. */
+  onDirtyChange?: (dirty: boolean) => void;
   storage: StorageSummary | null;
   onMessage: (msg: string) => void;
   onReload: () => Promise<void>;
@@ -38,7 +40,7 @@ const DEFAULT_SMTP_FORM: SmtpFormState = {
 };
 
 /** Settings panel for Daily Digest (Webhook + SMTP Email) notifications and Excel CSV exports. */
-export function AlertsExportPanel({ storage, onMessage, onReload }: AlertsExportPanelProps) {
+export function AlertsExportPanel({ storage, onMessage, onReload, onDirtyChange }: AlertsExportPanelProps) {
   const [scope, setScope] = useState('all');
   const [digestForm, setDigestForm] = useState({
     enabled: false,
@@ -50,6 +52,9 @@ export function AlertsExportPanel({ storage, onMessage, onReload }: AlertsExport
   const [queriedWithinHours, setQueriedWithinHours] = useState(48);
   const [digestDirty, setDigestDirty] = useState(false);
   const [smtpDirty, setSmtpDirty] = useState(false);
+  useEffect(() => {
+    onDirtyChange?.(digestDirty || smtpDirty);
+  }, [digestDirty, smtpDirty, onDirtyChange]);
   const [digestSaving, setDigestSaving] = useState(false);
   const [digestRefreshing, setDigestRefreshing] = useState(false);
   const [digestTesting, setDigestTesting] = useState(false);

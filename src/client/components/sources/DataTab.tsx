@@ -1,14 +1,27 @@
-import { useCallback, useEffect, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { CircleCheck, CircleDot } from 'lucide-react';
 import type { SessionLogMeta } from '../../../shared/types';
-import { Tabs } from '../../ui';
 import { apiJson } from '../../utils/apiClient';
 import { AiSettingsPanel } from './AiSettingsPanel';
 import { AppearanceSection } from './AppearanceSection';
 import { AlertsExportPanel } from './AlertsExportPanel';
+import { DangerZonePanel } from './DangerZonePanel';
 import { BackupEntry, SettingsSubTab, SourcesScreenProps, StorageSummary } from './shared';
 import { StorageLogsPanel } from './StorageLogsPanel';
 
-/** Coordinates Settings & Data subtabs (`AI & Quotas`, `Alerts & Export`, `Storage & Logs`). */
+/** Settings sections in order. Sections that save as you change them have no unsaved state. */
+const SECTIONS: { id: SettingsSubTab; label: string; savesInstantly: boolean }[] = [
+  { id: 'appearance', label: 'Appearance', savesInstantly: true },
+  { id: 'ai', label: 'AI & Quotas', savesInstantly: false },
+  { id: 'alerts', label: 'Alerts & Export', savesInstantly: false },
+  { id: 'storage', label: 'Storage & Logs', savesInstantly: true },
+  { id: 'danger', label: 'Danger zone', savesInstantly: true }
+];
+
+/**
+ * Settings & Data. One tablist that is a row of tabs on smaller windows and a left sub-nav from
+ * 1280px (xl). Sections with forms report unsaved changes, shown in the nav and above the section.
+ */
 export function DataTab({
   onClearInbox,
   onEraseAll,
@@ -26,6 +39,14 @@ export function DataTab({
   const [storage, setStorage] = useState<StorageSummary | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [dirty, setDirty] = useState<Partial<Record<SettingsSubTab, boolean>>>({});
+  const tabRefs = useRef<Partial<Record<SettingsSubTab, HTMLButtonElement | null>>>({});
+
+  const markAiDirty = useCallback((d: boolean) => setDirty(prev => (prev.ai === d ? prev : { ...prev, ai: d })), []);
+  const markAlertsDirty = useCallback(
+    (d: boolean) => setDirty(prev => (prev.alerts === d ? prev : { ...prev, alerts: d })),
+    []
+  );
 
   const load = useCallback(async () => {
     try {
@@ -49,69 +70,157 @@ export function DataTab({
     void load();
   }, [load]);
 
+  const select = (id: SettingsSubTab, focus = false) => {
+    setSubTab(id);
+    if (focus) tabRefs.current[id]?.focus();
+  };
+
+  const onTabKeyDown = (e: KeyboardEvent) => {
+    const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+    if (!keys.includes(e.key)) return;
+    e.preventDefault();
+    const i = SECTIONS.findIndex(s => s.id === subTab);
+    const n = SECTIONS.length;
+    const next =
+      e.key === 'Home'
+        ? 0
+        : e.key === 'End'
+          ? n - 1
+          : e.key === 'ArrowLeft' || e.key === 'ArrowUp'
+            ? (i - 1 + n) % n
+            : (i + 1) % n;
+    select(SECTIONS[next].id, true);
+  };
+
+  const current = SECTIONS.find(s => s.id === subTab) ?? SECTIONS[1];
+  const panel = (id: SettingsSubTab, children: ReactNode) => {
+    return (
+      <div id={`settings-panel-${id}`} role="tabpanel" aria-labelledby={`settings-tab-${id}`} hidden={subTab !== id}>
+        {children}
+      </div>
+    );
+  };
+
   return (
-    <div className="space-y-4">
-      <AppearanceSection />
-      {loadError && (
-        <div
-          role="alert"
-          className="flex items-center justify-between rounded-lg bg-danger-soft px-4 py-3 text-sm font-medium text-danger"
-        >
-          <span>{loadError}</span>
-          <button
-            type="button"
-            onClick={() => setLoadError(null)}
-            className="cursor-pointer text-sm font-semibold underline"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
-      {message && (
-        <div
-          role="status"
-          className="flex items-center justify-between rounded-lg bg-accent-soft px-4 py-3 font-medium text-accent"
-        >
-          {message}
-          <button
-            type="button"
-            onClick={() => setMessage(null)}
-            className="cursor-pointer text-sm font-semibold underline"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
-
-      <Tabs
-        label="Settings and data sections"
-        value={subTab}
-        onChange={setSubTab}
-        items={[
-          { id: 'ai', label: 'AI & Quotas', controls: 'settings-panel-ai' },
-          { id: 'alerts', label: 'Alerts & Export', controls: 'settings-panel-alerts' },
-          { id: 'storage', label: 'Storage & Logs', controls: 'settings-panel-storage' }
-        ]}
-      />
-
-      <div id="settings-panel-ai" role="tabpanel" aria-label="AI & Quotas" hidden={subTab !== 'ai'}>
-        <AiSettingsPanel storage={storage} onStorageChange={setStorage} onMessage={setMessage} onReload={load} />
+    <div className="xl:grid xl:grid-cols-[13rem_minmax(0,1fr)] xl:items-start xl:gap-8">
+      <div
+        role="tablist"
+        aria-label="Settings and data sections"
+        onKeyDown={onTabKeyDown}
+        className="mb-4 flex gap-6 overflow-x-auto border-b border-line xl:sticky xl:top-0 xl:mb-0 xl:flex-col xl:gap-0.5 xl:overflow-visible xl:border-b-0"
+      >
+        {SECTIONS.map(s => {
+          const on = s.id === subTab;
+          const unsaved = Boolean(dirty[s.id]);
+          return (
+            <button
+              key={s.id}
+              ref={el => {
+                tabRefs.current[s.id] = el;
+              }}
+              id={`settings-tab-${s.id}`}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              aria-controls={`settings-panel-${s.id}`}
+              tabIndex={on ? 0 : -1}
+              onClick={() => select(s.id)}
+              className={`relative flex flex-none cursor-pointer items-center gap-2 whitespace-nowrap py-2.5 text-sm font-semibold text-ink-muted hover:text-ink aria-[selected=true]:text-ink after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-transparent aria-[selected=true]:after:border-accent forced-colors:aria-[selected=true]:after:border-[Highlight] xl:rounded-lg xl:px-3 xl:after:hidden xl:hover:bg-surface-2 xl:aria-[selected=true]:bg-accent-soft xl:aria-[selected=true]:text-accent ${
+                s.id === 'danger' ? 'xl:mt-4 xl:border-t xl:border-line xl:pt-4 xl:text-danger' : ''
+              }`}
+            >
+              {s.label}
+              {unsaved && (
+                <span className="inline-flex items-center" title="Unsaved changes">
+                  <span aria-hidden="true" className="h-2 w-2 rounded-full bg-warn" />
+                  <span className="sr-only">(unsaved changes)</span>
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
-      <div id="settings-panel-alerts" role="tabpanel" aria-label="Alerts & Export" hidden={subTab !== 'alerts'}>
-        <AlertsExportPanel storage={storage} onMessage={setMessage} onReload={load} />
-      </div>
+      <div className="min-w-0 space-y-4">
+        {loadError && (
+          <div
+            role="alert"
+            className="flex items-center justify-between rounded-lg bg-danger-soft px-4 py-3 text-sm font-medium text-danger"
+          >
+            <span>{loadError}</span>
+            <button
+              type="button"
+              onClick={() => setLoadError(null)}
+              className="cursor-pointer text-sm font-semibold underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+        {message && (
+          <div
+            role="status"
+            className="flex items-center justify-between rounded-lg bg-accent-soft px-4 py-3 font-medium text-accent"
+          >
+            {message}
+            <button
+              type="button"
+              onClick={() => setMessage(null)}
+              className="cursor-pointer text-sm font-semibold underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
-      <div id="settings-panel-storage" role="tabpanel" aria-label="Storage & Logs" hidden={subTab !== 'storage'}>
-        <StorageLogsPanel
-          storage={storage}
-          backups={backups}
-          sessionLogs={sessionLogs}
-          onClearInbox={onClearInbox}
-          onEraseAll={onEraseAll}
-          onMessage={setMessage}
-          onReload={load}
-        />
+        {current.id !== 'danger' && (
+          <p
+            data-testid="settings-save-state"
+            className={`flex items-center gap-1.5 text-xs ${dirty[current.id] ? 'text-warn' : 'text-ink-muted'}`}
+          >
+            {dirty[current.id] ? (
+              <>
+                <CircleDot aria-hidden="true" className="h-3.5 w-3.5" /> Unsaved changes in {current.label}. Use the
+                section&apos;s Save button to keep them.
+              </>
+            ) : (
+              <>
+                <CircleCheck aria-hidden="true" className="h-3.5 w-3.5 text-ok" />
+                {current.savesInstantly ? 'Changes here are saved as you make them.' : 'All changes saved.'}
+              </>
+            )}
+          </p>
+        )}
+
+        {panel('appearance', <AppearanceSection />)}
+        {panel(
+          'ai',
+          <AiSettingsPanel
+            storage={storage}
+            onStorageChange={setStorage}
+            onMessage={setMessage}
+            onReload={load}
+            onDirtyChange={markAiDirty}
+          />
+        )}
+        {panel(
+          'alerts',
+          <AlertsExportPanel storage={storage} onMessage={setMessage} onReload={load} onDirtyChange={markAlertsDirty} />
+        )}
+        {panel(
+          'storage',
+          <StorageLogsPanel
+            storage={storage}
+            backups={backups}
+            sessionLogs={sessionLogs}
+            onMessage={setMessage}
+            onReload={load}
+          />
+        )}
+        {panel(
+          'danger',
+          <DangerZonePanel onClearInbox={onClearInbox} onEraseAll={onEraseAll} onMessage={setMessage} onReload={load} />
+        )}
       </div>
     </div>
   );

@@ -40,6 +40,7 @@ This document tracks **active operational monitoring and completed feature works
 - **3.4 Portals (done):** search, tabs with counts, category groups, friendly error text (code in tooltip), one summary line.
 - **3.5 Keywords (done):** 12-word preview with Show all, search across domains and words, token inputs for both lists (saved format unchanged).
 - **3.6 Firm Vault (done):** guided three-step empty state, add/upload/card forms in dialogs, list tidy-up with expiry chips; no API changes.
+- **3.7 Settings & Data (done):** left sub-nav at ≥1280px (tabs below), five sections with Danger zone last, unsaved-changes indication for AI and Alerts.
 
 ---
 

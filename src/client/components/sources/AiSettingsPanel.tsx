@@ -9,10 +9,18 @@ interface AiSettingsPanelProps {
   onStorageChange: React.Dispatch<React.SetStateAction<StorageSummary | null>>;
   onMessage: (msg: string) => void;
   onReload: () => Promise<void>;
+  /** Reports whether any field differs from what is saved, for the Settings section status. */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 /** Settings panel for Text AI, Vision OCR keys, and daily document ingest budgets. */
-export function AiSettingsPanel({ storage, onStorageChange, onMessage, onReload }: AiSettingsPanelProps) {
+export function AiSettingsPanel({
+  storage,
+  onStorageChange,
+  onMessage,
+  onReload,
+  onDirtyChange
+}: AiSettingsPanelProps) {
   const [aiKeyInput, setAiKeyInput] = useState('');
   const [aiSaving, setAiSaving] = useState(false);
   const [textAiKeyInput, setTextAiKeyInput] = useState('');
@@ -29,6 +37,10 @@ export function AiSettingsPanel({ storage, onStorageChange, onMessage, onReload 
   const [budgetsSaving, setBudgetsSaving] = useState(false);
   const [textAiDirty, setTextAiDirty] = useState(false);
   const [budgetsDirty, setBudgetsDirty] = useState(false);
+  const dirty = textAiDirty || budgetsDirty || aiKeyInput.trim() !== '' || textAiKeyInput.trim() !== '';
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   useEffect(() => {
     if (!storage) return;

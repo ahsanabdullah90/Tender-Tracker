@@ -570,7 +570,8 @@ describe('App root component', () => {
     const settingsBtn = screen.getByRole('button', { name: /Settings & Data/i });
     await user.click(settingsBtn);
 
-    await user.click(screen.getByRole('tab', { name: 'Storage & Logs' }));
+    // 3.7: Clear Inbox and Erase all data live in their own Danger zone section.
+    await user.click(screen.getByRole('tab', { name: 'Danger zone' }));
 
     const clearInboxBtn = await screen.findByRole('button', { name: 'Clear Inbox' });
     await user.click(clearInboxBtn);
@@ -749,7 +750,8 @@ describe('App root component', () => {
     // Make fetch reject
     vi.spyOn(global, 'fetch').mockRejectedValue(new Error('Clear error'));
 
-    // Clear inbox in Storage & Logs sub-tab
+    // Clear inbox in the Danger zone section (3.7)
+    await user.click(screen.getByRole('tab', { name: 'Danger zone' }));
     const clearInboxBtn = screen.getByRole('button', { name: 'Clear Inbox' });
     await user.click(clearInboxBtn);
     const confirmDialog = screen.getByRole('dialog', { name: 'Clear the Inbox?' });

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Download, FileText, RotateCw } from 'lucide-react';
 import type { SessionLogMeta } from '../../../shared/types';
-import { Button, Chip, Dialog, FIELD_INPUT_CLASS } from '../../ui';
+import { Button, Chip, Dialog } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { formatBytes } from '../../utils/format';
 import { BackupEntry, DataSection, StorageSummary } from './shared';
@@ -11,33 +11,21 @@ interface StorageLogsPanelProps {
   storage: StorageSummary | null;
   backups: BackupEntry[];
   sessionLogs: SessionLogMeta[];
-  onClearInbox: () => void;
-  onEraseAll: () => void;
   onMessage: (msg: string) => void;
   onReload: () => Promise<void>;
 }
 
-/** Settings panel for dossier retention, backups, session execution logs, and destructive resets. */
-export function StorageLogsPanel({
-  storage,
-  backups,
-  sessionLogs,
-  onClearInbox,
-  onEraseAll,
-  onMessage,
-  onReload
-}: StorageLogsPanelProps) {
+/** Settings panel for dossier retention, backups and session execution logs (resets live in DangerZonePanel). */
+export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onReload }: StorageLogsPanelProps) {
   const [selectedLog, setSelectedLog] = useState<{ filename: string; content: string } | null>(null);
   const [loadingLog, setLoadingLog] = useState(false);
   const [busy, setBusy] = useState(false);
   const [pruning, setPruning] = useState(false);
-  const [dangerBusy, setDangerBusy] = useState(false);
   const [retentionSaving, setRetentionSaving] = useState(false);
   const [retentionRunning, setRetentionRunning] = useState(false);
   const [reconciling, setReconciling] = useState(false);
   const [busyJobId, setBusyJobId] = useState<string | null>(null);
-  const [confirm, setConfirm] = useState<'inbox' | 'prune' | 'erase' | null>(null);
-  const [typed, setTyped] = useState('');
+  const [confirm, setConfirm] = useState<'prune' | null>(null);
 
   const failedJobs = storage?.failed_doc_jobs ?? [];
 
@@ -70,9 +58,8 @@ export function StorageLogsPanel({
   };
 
   const closeConfirm = () => {
-    if (pruning || dangerBusy) return;
+    if (pruning) return;
     setConfirm(null);
-    setTyped('');
   };
 
   const viewLog = async (filename: string) => {
@@ -112,7 +99,6 @@ export function StorageLogsPanel({
         `Deleted files for ${r.tenders} passed ${r.tenders === 1 ? 'tender' : 'tenders'} and freed ${formatBytes(r.freed_bytes)}.`
       );
       setConfirm(null);
-      setTyped('');
       await onReload();
     } catch {
       onMessage('Could not delete the files.');
@@ -389,73 +375,7 @@ export function StorageLogsPanel({
             )}
           </div>
         </DataSection>
-
-        <section className="rounded-xl border border-danger p-5">
-          <h2 className="text-base font-bold text-danger">Danger zone</h2>
-          <div className="mt-4 space-y-4">
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <div className="font-semibold">Clear Inbox</div>
-                <p className="text-ink-muted">
-                  Removes unreviewed opportunities from the inbox. Active bid pursuits, bookmarks, and pipeline records
-                  are preserved.
-                </p>
-              </div>
-              <Button variant="danger" onClick={() => setConfirm('inbox')}>
-                Clear Inbox
-              </Button>
-            </div>
-            <div className="flex items-center justify-between gap-4 border-t border-line pt-4">
-              <div>
-                <div className="font-semibold">Erase all data</div>
-                <p className="text-ink-muted">
-                  Removes every tender, including your pipeline and notes. This cannot be undone.
-                </p>
-              </div>
-              <Button variant="danger" onClick={() => setConfirm('erase')}>
-                Erase all data
-              </Button>
-            </div>
-          </div>
-        </section>
       </div>
-
-      <Dialog
-        open={confirm === 'inbox'}
-        onClose={closeConfirm}
-        title="Clear the Inbox?"
-        footer={
-          <>
-            <Button onClick={closeConfirm} disabled={dangerBusy}>
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              disabled={dangerBusy}
-              onClick={async () => {
-                setDangerBusy(true);
-                try {
-                  await onClearInbox();
-                  await onReload();
-                  setConfirm(null);
-                  setTyped('');
-                  onMessage('Inbox cleared.');
-                } catch {
-                  onMessage('Could not clear the inbox.');
-                } finally {
-                  setDangerBusy(false);
-                }
-              }}
-            >
-              {dangerBusy ? 'Clearing…' : 'Clear Inbox'}
-            </Button>
-          </>
-        }
-      >
-        <p>
-          Unreviewed opportunities in the inbox will be cleared. Tenders in your pipeline and bookmarks are preserved.
-        </p>
-      </Dialog>
 
       <Dialog
         open={confirm === 'prune'}
@@ -476,49 +396,6 @@ export function StorageLogsPanel({
           The saved documents for tenders you passed will be deleted. The tenders stay listed, and the originals remain
           on the portals.
         </p>
-      </Dialog>
-
-      <Dialog
-        open={confirm === 'erase'}
-        onClose={closeConfirm}
-        title="Erase all data?"
-        footer={
-          <>
-            <Button onClick={closeConfirm} disabled={dangerBusy}>
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              disabled={typed !== 'CLEAR' || dangerBusy}
-              onClick={async () => {
-                setDangerBusy(true);
-                try {
-                  await onEraseAll();
-                  await onReload();
-                  setConfirm(null);
-                  setTyped('');
-                  onMessage('All tender data erased.');
-                } catch {
-                  onMessage('Could not erase tender data.');
-                } finally {
-                  setDangerBusy(false);
-                }
-              }}
-            >
-              {dangerBusy ? 'Erasing…' : 'Erase everything'}
-            </Button>
-          </>
-        }
-      >
-        <p className="mb-3">
-          Every tender and note will be removed. Type <span className="font-mono font-bold">CLEAR</span> to confirm.
-        </p>
-        <input
-          value={typed}
-          onChange={e => setTyped(e.target.value)}
-          aria-label="Type CLEAR to confirm"
-          className={`${FIELD_INPUT_CLASS} font-mono`}
-        />
       </Dialog>
 
       <Dialog
