@@ -37,6 +37,7 @@ This document tracks **active operational monitoring and completed feature works
 - **3.1 Lost outcome (done):** `Lost` status, Outcome column, confirmed Lost stage button, win rate `Won / (Won + Lost)`. No migration (no `CHECK` constraint on `pipeline_status`); retention keeps Lost like Won.
 - **3.2 Pipeline drag and drop (done):** native DnD, **Move to…** menu per card, Alt+Arrow keys, Undo toast on every move, confirmation for Lost/Pass, counts and *Drop a tender here* hints.
 - **3.3 Gantt (done):** 5/8/12-week switcher, rem label column, inline result date per row; visual spec checks 12-week axis labels at 1366x768.
+- **3.4 Portals (done):** search, tabs with counts, category groups, friendly error text (code in tooltip), one summary line.
 
 ---
 

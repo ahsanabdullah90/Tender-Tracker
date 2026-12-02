@@ -699,8 +699,83 @@ describe('SourcesScreen component', () => {
       />
     );
 
-    expect(screen.getByText('TIMEOUT')).toBeInTheDocument();
-    expect(screen.getByText('Timed out after 15s')).toBeInTheDocument();
+    // 3.4: plain-language text; the raw code and message move to a tooltip.
+    const error = screen.getByTestId('portal-error');
+    expect(error).toHaveTextContent('The website took too long to respond');
+    expect(error).toHaveAttribute('title', 'TIMEOUT · Timed out after 15s');
+  });
+
+  describe('Portals page search, tabs and groups (3.4)', () => {
+    const portals = [
+      {
+        ...samplePortals[0],
+        portal_id: 'p-a',
+        portal_name: 'Alpha Board',
+        category: 'Regulatory',
+        status: 'online' as const
+      },
+      {
+        ...samplePortals[0],
+        portal_id: 'p-b',
+        portal_name: 'Beta Authority',
+        category: 'Federal',
+        status: 'error' as const,
+        last_error_code: 'NETWORK_UNREACHABLE' as const,
+        last_error_message: 'getaddrinfo ENOTFOUND'
+      },
+      {
+        ...samplePortals[0],
+        portal_id: 'p-c',
+        portal_name: 'Gamma Fund',
+        category: 'Federal',
+        status: 'online' as const
+      }
+    ];
+    const renderPortals = () =>
+      render(
+        <SourcesScreen
+          initialTab="portals"
+          portals={portals}
+          tracks={sampleTracks}
+          onSaveTrack={vi.fn()}
+          onDeleteTrack={vi.fn()}
+          onClearInbox={vi.fn()}
+          onEraseAll={vi.fn()}
+          onUpdatePortal={vi.fn()}
+          onLaunchHitl={vi.fn()}
+          onVerifyHitl={vi.fn()}
+          onScanSinglePortal={vi.fn()}
+        />
+      );
+
+    it('groups by category, shows tab counts and one summary line', () => {
+      renderPortals();
+      expect(screen.getByRole('heading', { name: /Federal/ })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /Regulatory/ })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /^All\s*3$/ })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByRole('tab', { name: /^Needs attention\s*1$/ })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /^Working\s*2$/ })).toBeInTheDocument();
+      expect(screen.getByTestId('portals-summary')).toHaveTextContent('2 of 3 portals are working.');
+      expect(screen.queryByText(/sources checked successfully/)).toBeNull();
+      expect(screen.getByText("Couldn't reach the website")).toBeInTheDocument();
+    });
+
+    it('filters by tab and by search text', async () => {
+      const user = userEvent.setup();
+      renderPortals();
+      await user.click(screen.getByRole('tab', { name: /^Needs attention\s*1$/ }));
+      expect(screen.getByText('Beta Authority')).toBeInTheDocument();
+      expect(screen.queryByText('Alpha Board')).toBeNull();
+
+      await user.click(screen.getByRole('tab', { name: /^All\s*3$/ }));
+      await user.type(screen.getByRole('searchbox', { name: 'Search portals' }), 'gamma');
+      expect(screen.getByText('Gamma Fund')).toBeInTheDocument();
+      expect(screen.queryByText('Beta Authority')).toBeNull();
+
+      await user.clear(screen.getByRole('searchbox', { name: 'Search portals' }));
+      await user.type(screen.getByRole('searchbox', { name: 'Search portals' }), 'zzz');
+      expect(screen.getByText('No portals match your search')).toBeInTheDocument();
+    });
   });
 
   it('Plan B: renders and saves Daily Digest & Closing Alerts settings in Alerts & Export sub-tab', async () => {

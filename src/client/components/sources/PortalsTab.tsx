@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { ExternalLink, KeyRound, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ExternalLink, KeyRound, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import type { PortalHealth } from '../../../shared/types';
 import { isSafeHttpUrl } from '../../../shared/documentUtils';
-import { Button, Chip, Dialog, FIELD_INPUT_CLASS, Panel } from '../../ui';
+import { Button, Chip, Dialog, EmptyState, FIELD_INPUT_CLASS, Panel, Tabs } from '../../ui';
 import { apiMutate } from '../../utils/apiClient';
 import { formatRelativeAge, isPortalOffline } from '../../utils/format';
+import { friendlyPortalError, portalErrorDetail } from '../../utils/portalErrors';
 import { PortalCredentialsModal } from '../PortalCredentialsModal';
 import { Field, SourcesScreenProps } from './shared';
 import { asErrorLike } from '../../../shared/errors.js';
@@ -64,6 +65,8 @@ export function PortalsTab(
   const [healing, setHealing] = useState(false);
   const [healMessage, setHealMessage] = useState<string | null>(null);
   const [resetting, setResetting] = useState(false);
+  const [view, setView] = useState<'all' | 'attention' | 'working'>('all');
+  const [query, setQuery] = useState('');
 
   const working = portals.filter(p => portalState(p) === 'working').length;
 
@@ -140,6 +143,153 @@ export function PortalsTab(
     }
   };
 
+  const attentionCount = portals.filter(p => portalState(p) !== 'working').length;
+  const latestSuccess = portals
+    .map(p => p.last_success_at)
+    .filter((x): x is string => Boolean(x))
+    .sort()
+    .reverse()[0];
+
+  const q = query.trim().toLowerCase();
+  const visible = portals.filter(p => {
+    const state = portalState(p);
+    if (view === 'attention' && state === 'working') return false;
+    if (view === 'working' && state !== 'working') return false;
+    if (!q) return true;
+    return [p.portal_name, p.category, p.tenders_url, p.base_url, p.portal_id]
+      .filter(Boolean)
+      .some(s => String(s).toLowerCase().includes(q));
+  });
+  const groups = new Map<string, PortalHealth[]>();
+  for (const p of visible) {
+    const key = p.category || 'Other';
+    groups.set(key, [...(groups.get(key) ?? []), p]);
+  }
+  const orderedGroups = [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+  const stateOrder: PortalState[] = ['verify', 'offline', 'working'];
+
+  const renderRow = (p: PortalHealth) => {
+    const state = portalState(p);
+    const website = p.tenders_url || p.base_url;
+    const isAutoHealed = Boolean(p.verified_status && p.verified_status.startsWith('Auto-healed'));
+    const errorText = friendlyPortalError(p.last_error_code, p.last_error_message);
+    return (
+      <li
+        key={p.portal_id}
+        className="flex items-center justify-between gap-4 border-b border-line px-5 py-3.5 last:border-b-0"
+      >
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <span className="truncate font-semibold">{p.portal_name}</span>
+            {isAutoHealed && <Chip tone="accent">Auto-healed</Chip>}
+            {p.consecutive_zero_yields > 0 && p.status === 'online' && <Chip tone="warn">0 tenders — check URL</Chip>}
+          </div>
+          <div className="mt-0.5 flex flex-wrap items-center gap-2 text-body-sm">
+            {isSafeHttpUrl(website) ? (
+              <a
+                href={website}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-mono text-caption text-accent hover:underline"
+                onClick={e => e.stopPropagation()}
+              >
+                <span className="truncate max-w-[280px] sm:max-w-[420px]">{website}</span>
+                <ExternalLink className="h-3 w-3 shrink-0 opacity-70" />
+              </a>
+            ) : website ? (
+              <span className="inline-flex items-center gap-1 font-mono text-caption text-ink-muted">
+                <span className="truncate max-w-[280px] sm:max-w-[420px]">{website}</span>
+              </span>
+            ) : (
+              <span className="font-mono text-caption font-medium text-danger">⚠️ Missing website address</span>
+            )}
+            <span className="text-ink-muted">
+              · {formatRelativeAge(p.last_scan_at, { prefix: 'Checked', empty: 'Never checked' })}
+              {p.last_items_found > 0 ? ` · ${p.last_items_found} matched` : ''}
+            </span>
+          </div>
+          {errorText && (
+            <div
+              data-testid="portal-error"
+              title={portalErrorDetail(p.last_error_code, p.last_error_message) || undefined}
+              className={`mt-1 flex items-center gap-1.5 text-caption ${state === 'working' ? 'text-warn' : 'text-danger'}`}
+            >
+              <span className="font-semibold">{state === 'working' ? 'Notice:' : 'Problem:'}</span>
+              <span className="truncate max-w-[500px]">{errorText}</span>
+              {p.last_error_code && <span className="sr-only">(error code {p.last_error_code})</span>}
+            </div>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          {p.status === 'scanning' ? (
+            <Chip tone="accent">Scanning…</Chip>
+          ) : (
+            <>
+              {state === 'working' && <Chip tone="ok">Working</Chip>}
+              {state === 'verify' && <Chip tone="warn">Needs verification</Chip>}
+              {state === 'offline' && <Chip tone="danger">Offline</Chip>}
+            </>
+          )}
+
+          {state === 'verify' && !verifyingIds.has(p.portal_id) && (
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => {
+                props.onLaunchHitl(p.portal_id);
+                setVerifyingIds(prev => new Set(prev).add(p.portal_id));
+              }}
+            >
+              Verify now
+            </Button>
+          )}
+          {state === 'verify' && verifyingIds.has(p.portal_id) && (
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => {
+                props.onVerifyHitl(p.portal_id);
+                setVerifyingIds(prev => {
+                  const next = new Set(prev);
+                  next.delete(p.portal_id);
+                  return next;
+                });
+              }}
+            >
+              I've finished
+            </Button>
+          )}
+          {state === 'offline' && (
+            <Button size="sm" onClick={() => props.onScanSinglePortal(p.portal_id)}>
+              Retry
+            </Button>
+          )}
+          {state === 'working' && p.status !== 'scanning' && (
+            <Button size="sm" variant="ghost" onClick={() => props.onScanSinglePortal(p.portal_id)}>
+              Scan
+            </Button>
+          )}
+          <Button size="sm" variant="ghost" aria-label={`Edit ${p.portal_name}`} onClick={() => startEdit(p)}>
+            <Pencil className="h-4 w-4" />
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            title={`Delete ${p.portal_name}`}
+            aria-label={`Delete ${p.portal_name}`}
+            className="text-ink-muted hover:bg-danger-soft hover:text-danger"
+            onClick={() => {
+              setRemoveUnreviewedOnDelete(false);
+              setDeleting(p);
+            }}
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
+      </li>
+    );
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-line bg-surface p-4">
@@ -150,12 +300,12 @@ export function PortalsTab(
               {portals.length}
             </span>
           </h2>
-          <p className="text-xs text-ink-muted mt-0.5">
+          <p className="text-xs text-ink-muted mt-0.5" data-testid="portals-summary">
             <span className="font-semibold text-ink">
               {working} of {portals.length} portals are working.
-            </span>{' '}
-            Automated crawlers monitor these endpoints. Add new provincial/federal portals or delete portals at any
-            time.
+            </span>
+            {latestSuccess && <> {formatRelativeAge(latestSuccess, { prefix: 'Last success' })}.</>} Add or remove
+            provincial and federal portals at any time.
           </p>
         </div>
         <Button
@@ -170,161 +320,67 @@ export function PortalsTab(
         </Button>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
-        <div>
-          <span className="font-semibold text-ink">
-            {portals.filter(p => p.status === 'online').length} of {portals.length}
-          </span>{' '}
-          sources checked successfully
-          {(() => {
-            const latestSuccess = portals
-              .map(p => p.last_success_at)
-              .filter((x): x is string => Boolean(x))
-              .sort()
-              .reverse()[0];
-            return latestSuccess ? (
-              <span> · {formatRelativeAge(latestSuccess, { prefix: 'Last success' })}</span>
-            ) : null;
-          })()}
-        </div>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <Tabs
+          label="Show portals"
+          value={view}
+          onChange={setView}
+          items={[
+            { id: 'all', label: 'All', count: portals.length, controls: 'portal-list' },
+            { id: 'attention', label: 'Needs attention', count: attentionCount, controls: 'portal-list' },
+            { id: 'working', label: 'Working', count: working, controls: 'portal-list' }
+          ]}
+        />
+        <label className="relative mb-1 block w-full sm:w-72">
+          <span className="sr-only">Search portals</span>
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
+          />
+          <input
+            type="search"
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            placeholder="Search by name, category or address"
+            className={`${FIELD_INPUT_CLASS} pl-9`}
+          />
+        </label>
       </div>
 
-      <Panel>
-        {[...portals]
-          .sort(
-            (a, b) =>
-              ['verify', 'offline', 'working'].indexOf(portalState(a)) -
-              ['verify', 'offline', 'working'].indexOf(portalState(b))
-          )
-          .map(p => {
-            const state = portalState(p);
-            const website = p.tenders_url || p.base_url;
-            const isAutoHealed = Boolean(p.verified_status && p.verified_status.startsWith('Auto-healed'));
-            return (
-              <div
-                key={p.portal_id}
-                className="flex items-center justify-between gap-4 border-b border-line px-5 py-3.5 last:border-b-0"
+      <div id="portal-list" role="tabpanel" aria-label="Portals" className="space-y-4">
+        {orderedGroups.length === 0 ? (
+          <Panel>
+            <EmptyState
+              title={
+                q
+                  ? 'No portals match your search'
+                  : view === 'attention'
+                    ? 'Every portal is working'
+                    : 'No portals here'
+              }
+              body={q ? 'Try a different name, category or web address.' : undefined}
+            />
+          </Panel>
+        ) : (
+          orderedGroups.map(([category, list]) => (
+            <section key={category} aria-labelledby={`portal-group-${category}`}>
+              <h3
+                id={`portal-group-${category}`}
+                className="mb-1.5 flex items-center gap-2 px-1 text-xs font-semibold uppercase tracking-wider text-ink-muted"
               >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="truncate font-semibold">{p.portal_name}</span>
-                    {isAutoHealed && <Chip tone="accent">Auto-healed</Chip>}
-                    {p.consecutive_zero_yields > 0 && p.status === 'online' && (
-                      <Chip tone="warn">0 tenders — check URL</Chip>
-                    )}
-                  </div>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-body-sm">
-                    {isSafeHttpUrl(website) ? (
-                      <a
-                        href={website}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 font-mono text-caption text-accent hover:underline"
-                        onClick={e => e.stopPropagation()}
-                      >
-                        <span className="truncate max-w-[280px] sm:max-w-[420px]">{website}</span>
-                        <ExternalLink className="h-3 w-3 shrink-0 opacity-70" />
-                      </a>
-                    ) : website ? (
-                      <span className="inline-flex items-center gap-1 font-mono text-caption text-ink-muted">
-                        <span className="truncate max-w-[280px] sm:max-w-[420px]">{website}</span>
-                      </span>
-                    ) : (
-                      <span className="font-mono text-caption font-medium text-danger">⚠️ Missing website address</span>
-                    )}
-                    <span className="text-ink-muted">
-                      · {p.category} ·{' '}
-                      {formatRelativeAge(p.last_scan_at, { prefix: 'Checked', empty: 'Never checked' })}
-                      {p.last_items_found > 0 ? ` · ${p.last_items_found} matched` : ''}
-                    </span>
-                  </div>
-                  {(p.last_error_message || p.last_error_code) && (
-                    <div
-                      className={`mt-1 flex flex-wrap items-center gap-1.5 text-caption ${state === 'working' ? 'text-warn' : 'text-danger'}`}
-                    >
-                      {p.last_error_code && (
-                        <Chip tone={state === 'working' ? 'warn' : 'danger'}>{p.last_error_code}</Chip>
-                      )}
-                      {p.last_error_message && (
-                        <>
-                          <span className="font-semibold">{state === 'working' ? 'Notice:' : 'Reason:'}</span>
-                          <span className="truncate max-w-[500px]">{p.last_error_message}</span>
-                        </>
-                      )}
-                    </div>
-                  )}
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  {p.status === 'scanning' ? (
-                    <Chip tone="accent">Scanning…</Chip>
-                  ) : (
-                    <>
-                      {state === 'working' && <Chip tone="ok">Working</Chip>}
-                      {state === 'verify' && <Chip tone="warn">Needs verification</Chip>}
-                      {state === 'offline' && <Chip tone="danger">Offline</Chip>}
-                    </>
-                  )}
-
-                  {state === 'verify' && !verifyingIds.has(p.portal_id) && (
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      onClick={() => {
-                        props.onLaunchHitl(p.portal_id);
-                        setVerifyingIds(prev => new Set(prev).add(p.portal_id));
-                      }}
-                    >
-                      Verify now
-                    </Button>
-                  )}
-                  {state === 'verify' && verifyingIds.has(p.portal_id) && (
-                    <Button
-                      size="sm"
-                      variant="primary"
-                      onClick={() => {
-                        props.onVerifyHitl(p.portal_id);
-                        setVerifyingIds(prev => {
-                          const next = new Set(prev);
-                          next.delete(p.portal_id);
-                          return next;
-                        });
-                      }}
-                    >
-                      I've finished
-                    </Button>
-                  )}
-                  {state === 'offline' && (
-                    <Button size="sm" onClick={() => props.onScanSinglePortal(p.portal_id)}>
-                      Retry
-                    </Button>
-                  )}
-                  {state === 'working' && p.status !== 'scanning' && (
-                    <Button size="sm" variant="ghost" onClick={() => props.onScanSinglePortal(p.portal_id)}>
-                      Scan
-                    </Button>
-                  )}
-                  <Button size="sm" variant="ghost" aria-label={`Edit ${p.portal_name}`} onClick={() => startEdit(p)}>
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    title={`Delete ${p.portal_name}`}
-                    aria-label={`Delete ${p.portal_name}`}
-                    className="text-ink-muted hover:bg-danger-soft hover:text-danger"
-                    onClick={() => {
-                      setRemoveUnreviewedOnDelete(false);
-                      setDeleting(p);
-                    }}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            );
-          })}
-      </Panel>
-
+                {category} <span className="font-mono normal-case">{list.length}</span>
+              </h3>
+              <Panel>
+                <ul>
+                  {[...list]
+                    .sort((a, b) => stateOrder.indexOf(portalState(a)) - stateOrder.indexOf(portalState(b)))
+                    .map(renderRow)}
+                </ul>
+              </Panel>
+            </section>
+          ))
+        )}
+      </div>
       <Dialog
         open={Boolean(editing)}
         onClose={() => {
