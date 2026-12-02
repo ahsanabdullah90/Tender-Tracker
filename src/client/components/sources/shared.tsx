@@ -87,6 +87,8 @@ export interface StorageSummary {
 
 export interface SourcesScreenProps {
   initialTab?: SourcesTab;
+  /** Header-right controls supplied by App (notification bell). */
+  headerActions?: React.ReactNode;
   initialSettingsTab?: SettingsSubTab;
   onVaultWarningsChange?: (count: number) => void;
   tracks: DomainTrack[];

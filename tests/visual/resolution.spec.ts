@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 /*
   Resolution smoke: the Inbox must fit the window (no page scrollbars, list pane
   inside the viewport, rows visible) and the Pipeline must not scroll sideways,
-  at common desktop sizes. Data comes from deterministic API mocks, including the
-  worst-case alert banners (amendment + portal outage) that squeeze the Inbox.
+  at common desktop sizes. Data comes from deterministic API mocks, including an
+  amendment and a portal outage (now listed in the notification bell, not banners).
 */
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -196,7 +196,7 @@ for (const vp of VIEWPORTS) {
     await mockApi(page);
     await page.goto('/');
     await expect(page.locator('[data-tender-id]').first()).toBeVisible();
-    await expect(page.getByText('Corrigendum:')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Notifications, 2 need attention/ })).toBeVisible();
 
     const m = await measure(page);
     await page.screenshot({ path: path.join(SHOT_DIR, `inbox-${label}.png`) });

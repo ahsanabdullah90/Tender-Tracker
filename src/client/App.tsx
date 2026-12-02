@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { KpiHeader } from './components/KpiHeader';
+import { HitlBanner, NotificationCentre } from './components/NotificationCentre';
 import { AppShell, Section } from './components/AppShell';
 import {
   ThemePref,
@@ -647,6 +647,17 @@ function AppContent() {
   const localInboxUnread = tenders.filter(t => isInboxTenderStatus(t.pipeline_status) && !t.viewed).length;
   const inboxUnreadCount = typeof kpiStats.unreadInbox === 'number' ? kpiStats.unreadInbox : localInboxUnread;
 
+  const notificationBell = (
+    <NotificationCentre
+      corrigenda={corrigenda}
+      portals={portals}
+      onAcknowledgeCorrigendum={id => void handleAcknowledgeCorrigendum(id)}
+      onLaunchHitl={id => void handleLaunchHitl(id)}
+      onSelectTenderById={id => void handleSelectTenderById(id)}
+      onOpenPortals={() => handleNavigate('portals')}
+    />
+  );
+
   return (
     <AppShell
       section={section}
@@ -666,14 +677,7 @@ function AppContent() {
       themePref={themePref}
       onThemePref={changeThemePref}
     >
-      <KpiHeader
-        corrigenda={corrigenda}
-        portals={portals}
-        onAcknowledgeCorrigendum={handleAcknowledgeCorrigendum}
-        onLaunchHitl={handleLaunchHitl}
-        onSelectTenderById={handleSelectTenderById}
-        onOpenSources={() => handleNavigate('portals')}
-      />
+      <HitlBanner portals={portals} onLaunchHitl={id => void handleLaunchHitl(id)} />
 
       {/* 2. Main Active Workspace */}
       {todayMode ? (
@@ -693,6 +697,7 @@ function AppContent() {
           onOpenPortals={() => handleNavigate('portals')}
           onOpenInbox={() => handleNavigate('inbox')}
           onOpenVault={() => handleNavigate('vault')}
+          headerActions={notificationBell}
         />
       ) : inboxMode ? (
         <InboxScreen
@@ -700,6 +705,7 @@ function AppContent() {
           loadState={tendersLoadState}
           loadError={tendersLoadError}
           onRetry={retryTenders}
+          headerActions={notificationBell}
           tracks={tracks}
           portals={portals}
           corrigenda={corrigenda}
@@ -732,6 +738,7 @@ function AppContent() {
       ) : pipelineMode ? (
         <PipelineScreen
           tenders={tenders}
+          headerActions={notificationBell}
           loadState={tendersLoadState}
           loadError={tendersLoadError}
           onRetry={retryTenders}
@@ -750,6 +757,7 @@ function AppContent() {
       ) : (
         <main className="flex-1">
           <SourcesScreen
+            headerActions={notificationBell}
             initialTab={section}
             onVaultWarningsChange={count => {
               setVaultWarningCount(count);

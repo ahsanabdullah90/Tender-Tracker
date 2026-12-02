@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Archive, Calendar, ExternalLink, Paperclip, RotateCw, TriangleAlert, Undo2 } from 'lucide-react';
 import { Tender, CorrigendumLog, OpportunityStatus, DocumentQueueStatus } from '../../shared/types';
 import { isSafeHttpUrl } from '../../shared/documentUtils';
@@ -39,6 +39,8 @@ interface PipelineScreenProps {
   onTenderDeleted?: (tenderId: string) => void;
   onOpenVault?: () => void;
   focusId?: string | null;
+  /** Header-right controls supplied by App (notification bell). */
+  headerActions?: React.ReactNode;
 }
 
 const STAGES: { status: OpportunityStatus; label: string; bar: string }[] = [
@@ -426,6 +428,7 @@ export function PipelineScreen(props: PipelineScreenProps) {
           >
             <Archive className="h-4 w-4" /> Passed and archived ({passed.length})
           </button>
+          {props.headerActions}
         </div>
       </div>
 

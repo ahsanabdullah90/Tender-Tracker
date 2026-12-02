@@ -1310,9 +1310,9 @@ describe('InboxScreen component', () => {
         />
       );
 
-      // 1. Corrigendum / Extension alert banner is rendered for unviewed corrigenda
-      expect(screen.getByText(/Corrigendum \/ Extension Notice:/i)).toBeInTheDocument();
-      expect(screen.getByText(/View Amended \(1\)/i)).toBeInTheDocument();
+      // 1. The duplicate in-Inbox amendment banner is gone (the bell and the Amended filter cover it).
+      expect(screen.queryByText(/Corrigendum \/ Extension Notice:/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/View Amended/i)).not.toBeInTheDocument();
 
       // 2. Watching (2) quick filter pill is present in toolbar
       const watchingPill = screen.getByRole('button', { name: /Watching \(2\)/i });

@@ -25,9 +25,12 @@ export function SourcesScreen(props: SourcesScreenProps) {
 
   return (
     <div className="mx-auto w-full max-w-4xl space-y-5 p-6">
-      <div>
-        <h1 className="text-xl font-bold">{header.title}</h1>
-        {header.subtitle && <p className="mt-1 text-sm text-ink-muted">{header.subtitle}</p>}
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-xl font-bold">{header.title}</h1>
+          {header.subtitle && <p className="mt-1 text-sm text-ink-muted">{header.subtitle}</p>}
+        </div>
+        {props.headerActions && <div className="flex shrink-0 items-center gap-2">{props.headerActions}</div>}
       </div>
       {activeView === 'keywords' && (
         <KeywordsTab tracks={props.tracks} onSaveTrack={props.onSaveTrack} onDeleteTrack={props.onDeleteTrack} />

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Archive, Download, Inbox, Plus, RotateCw, Search, Trash2, TriangleAlert, X } from 'lucide-react';
 import {
   Tender,
@@ -73,6 +73,8 @@ export interface InboxScreenProps {
   onOpenVault?: () => void;
   portals?: PortalHealth[];
   docQueue?: DocumentQueueStatus;
+  /** Header-right controls supplied by App (notification bell). */
+  headerActions?: React.ReactNode;
 }
 
 // At lg+ the split fills the space left under the toolbars (never less than 16rem; the column scrolls below that).
@@ -194,11 +196,6 @@ export function InboxScreen(props: InboxScreenProps) {
   const watchingCount = useMemo(
     () => activeTenders.filter(t => t.pipeline_status === 'Watching').length,
     [activeTenders]
-  );
-
-  const extendedWatchedTenders = useMemo(
-    () => activeTenders.filter(t => Boolean(t.has_corrigendum) && !isTenderViewed(t, viewedIds)),
-    [activeTenders, viewedIds]
   );
 
   // Tenders matching active category filters
@@ -552,6 +549,8 @@ export function InboxScreen(props: InboxScreenProps) {
           Add tender
         </Button>
 
+        {props.headerActions}
+
         <InboxFiltersPopover
           tracks={tracks}
           activeFilters={activeFilters}
@@ -618,34 +617,6 @@ export function InboxScreen(props: InboxScreenProps) {
           filtering={filtering}
           onClearAll={clearAllFilters}
         />
-      )}
-
-      {/* Corrigendum / Extension Alert Banner */}
-      {extendedWatchedTenders.length > 0 && (
-        <div className="mb-4 flex items-center justify-between rounded-lg border border-warn/30 bg-warn-soft px-4 py-3 text-sm text-warn">
-          <div className="flex items-center gap-2">
-            <TriangleAlert className="h-5 w-5 shrink-0" />
-            <span>
-              <strong>Corrigendum / Extension Notice:</strong> {extendedWatchedTenders.length} opportunit
-              {extendedWatchedTenders.length === 1 ? 'y has' : 'ies have'} an amended deadline or scope revision.
-            </span>
-          </div>
-          <Button
-            size="sm"
-            variant="secondary"
-            className="border-warn text-warn hover:bg-warn hover:text-warn-ink"
-            onClick={() => {
-              if (!corrigendumOnly) props.onToggleCorrigendum();
-              const target = extendedWatchedTenders[0];
-              if (target) {
-                setSelectedId(target.id);
-                markViewed(target.id);
-              }
-            }}
-          >
-            View Amended ({extendedWatchedTenders.length})
-          </Button>
-        </div>
       )}
 
       {/* 5. Main Triage Split Workspace */}

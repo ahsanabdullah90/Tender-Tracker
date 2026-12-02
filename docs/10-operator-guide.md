@@ -47,15 +47,18 @@ When you open Tender Tracker for the first time it starts on **Today** (first it
 
 Each card says plainly when there is nothing to do. The alerts below also appear on every screen:
 1. **Human Verification (HITL) Banner**:
-   If an amber alert appears at the top stating that a portal requires verification (e.g., Cloudflare challenge or session expiration):
-   - Click **"Launch HITL Browser"**.
+   This is the only banner that stays at the top of the window, because a portal that needs verification (e.g., Cloudflare challenge or session expiration) stops scanning until you act:
+   - Click **"Launch browser for …"**.
    - A browser window opens directly to the portal.
    - Complete the Cloudflare verification or log in.
    - Click **"I've finished"** to save harvested cookies and resume automated passes.
-2. **Corrigenda Counter**:
-   - Check the **Amendments to review** card on **Today**.
-   - If greater than 0, tenders you are tracking have received deadline extensions or amendments.
-   - Click the alert or filter by **Amended** to inspect modified closing dates.
+   - Click **×** to hide the banner for the rest of this browser session; it comes back if a different portal needs verification. The same portals stay listed in the notification bell.
+2. **Notification bell (every page header)**:
+   - The bell shows how many items need attention. Click it (or press Enter on it) to open the list; press **Escape** to close it and return to the bell.
+   - **Amendments**: deadline extensions, scope revisions and document updates on your tenders. Click the tender name to open it, or **Acknowledge** to clear the amendment.
+   - **Human verification**: portals waiting for you, each with **Launch browser**.
+   - **Portals not responding**: the affected portals, with **Review portals →**.
+   - The same amendment count appears on the **Amendments to review** card on **Today**; in the Inbox, the **Amended** filter shows only amended tenders.
 3. **Network Status Indicator (Sidebar Footer)**:
    - Displays shape-distinct status icons alongside labels (`Healthy`, `Slow`, `Offline`), supports Windows High Contrast (Forced Colors) borders, links status details directly to disabled **Scan now** / **Deep** buttons via assistive descriptions, and announces connectivity transitions or scan pauses cleanly without 60s background poll chatter:
    - **`Healthy`**: Normal high-speed mode; both quick and deep scans as well as background PDF downloads run automatically.
@@ -146,4 +149,4 @@ Use the grouped left sidebar (**Pursuit**: *Today*, *Inbox*, *Pipeline*, *Firm V
 - **Loading and error states**: While the Inbox or Pipeline loads for the first time you see grey placeholder rows instead of the "Your Inbox is clear" message. If that first load fails, the screen says so (*Couldn't load your Inbox* / *Couldn't load your Pipeline*) with the reason and a **Retry** button. "Your Inbox is clear" only appears after a successful load that really returned nothing. Later automatic refreshes (after scans or document downloads) keep the current list on screen and report any failure as a notification.
 - **Bulk actions ask first**: **Delete now** (on the "closed tender(s) hidden" bar) and **Archive expired (N)** (Inbox toolbar) open a confirmation showing how many tenders are affected and what happens. Delete permanently removes the hidden closed tenders and their saved documents and cannot be undone; Archive moves expired tenders to **Passed** (reopen them from Pipeline → *Passed and archived*). Afterwards a notification summarises the result, including how many failed if some could not be changed.
 - **Display size**: **Settings & Data → Appearance → Display size** offers **Compact** (13px body text, more rows on screen), **Default** (14px, the standard look) and **Large** (16px, easier to read). All text, spacing and controls scale together; the smallest labels never go below 11px. The choice is saved in this browser and applied as soon as the app opens.
-- **Fit-to-window Inbox**: On wide screens (1024px and up) the Inbox fills the window exactly: the alerts and toolbars take their natural height and the tender list and detail panes use all the remaining space, each with its own scrollbar. The window itself no longer scrolls, so alert banners can no longer push the panes off the bottom. If the window is very short the panes keep a minimum height and the page area scrolls instead. Settings, Portals, Keywords, Firm Vault and the Pipeline scroll normally.
+- **Fit-to-window Inbox**: On wide screens (1024px and up) the Inbox fills the window exactly: the alerts and toolbars take their natural height and the tender list and detail panes use all the remaining space, each with its own scrollbar. The window itself no longer scrolls, so the verification banner can never push the panes off the bottom. If the window is very short the panes keep a minimum height and the page area scrolls instead. Settings, Portals, Keywords, Firm Vault and the Pipeline scroll normally.

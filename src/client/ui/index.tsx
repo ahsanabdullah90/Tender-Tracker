@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { RotateCw, X } from 'lucide-react';
 
 /* Shared building blocks. Every screen uses these, so the look stays consistent. */
@@ -382,6 +382,127 @@ export function SlideOver({
   );
 }
 
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Non-modal panel anchored to its own trigger button (notification centre, sidebar Activity).
+ * The trigger reports aria-expanded; opening moves focus into the panel; Escape
+ * closes it and returns focus to the trigger; an outside click or tabbing away
+ * closes it. `keepMounted` leaves the closed panel in the DOM (hidden) so live
+ * content inside it keeps its identity.
+ */
+export function Flyout({
+  label,
+  triggerContent,
+  triggerLabel,
+  triggerTitle,
+  triggerClassName = '',
+  triggerTestId,
+  triggerDescribedBy,
+  children,
+  align = 'end',
+  placement = 'below',
+  panelClassName = 'w-80',
+  className = '',
+  keepMounted = false,
+  panelTestId
+}: {
+  label: string;
+  triggerContent: React.ReactNode;
+  triggerLabel?: string;
+  triggerTitle?: string;
+  triggerClassName?: string;
+  triggerTestId?: string;
+  triggerDescribedBy?: string;
+  children: (close: () => void) => React.ReactNode;
+  align?: 'start' | 'end';
+  placement?: 'below' | 'above';
+  panelClassName?: string;
+  className?: string;
+  keepMounted?: boolean;
+  panelTestId?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const triggerId = useId();
+
+  useEffect(() => {
+    if (!open) return;
+    const panel = panelRef.current;
+    const first = panel?.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+    (first ?? panel)?.focus();
+    const onDown = (e: MouseEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  // Closing from an action inside the panel returns focus to the trigger (looked up by id, not ref).
+  const closeAndReturn = useCallback(() => {
+    setOpen(false);
+    document.getElementById(triggerId)?.focus();
+  }, [triggerId]);
+
+  return (
+    <div
+      ref={wrapRef}
+      className={`relative ${className}`}
+      onBlur={e => {
+        const next = e.relatedTarget as Node | null;
+        if (open && next && !wrapRef.current?.contains(next)) setOpen(false);
+      }}
+    >
+      <button
+        ref={triggerRef}
+        id={triggerId}
+        type="button"
+        aria-expanded={open}
+        aria-controls={panelId}
+        aria-haspopup="dialog"
+        aria-label={triggerLabel}
+        aria-describedby={triggerDescribedBy}
+        title={triggerTitle}
+        data-testid={triggerTestId}
+        onClick={() => setOpen(o => !o)}
+        className={triggerClassName}
+      >
+        {triggerContent}
+      </button>
+      {(open || keepMounted) && (
+        <div
+          ref={panelRef}
+          id={panelId}
+          role="dialog"
+          aria-label={label}
+          tabIndex={-1}
+          hidden={!open}
+          data-testid={panelTestId}
+          className={`absolute z-40 rounded-xl border border-line bg-surface p-2 shadow-lg focus:outline-none ${
+            placement === 'above' ? 'bottom-full mb-2' : 'top-full mt-2'
+          } ${align === 'end' ? 'right-0' : 'left-0'} ${panelClassName}`}
+        >
+          {children(closeAndReturn)}
+        </div>
+      )}
+    </div>
+  );
+}
 /** Small menu anchored to a button. Closes on outside click or Escape. */
 export function Popover({
   trigger,

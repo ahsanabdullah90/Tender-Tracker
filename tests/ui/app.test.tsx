@@ -436,12 +436,18 @@ describe('App root component', () => {
     });
   });
 
-  it('navigates and focuses tender when selected from banner', async () => {
+  // Amendments and outages now live in the notification centre (bell) instead of permanent banners.
+  const openNotifications = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole('button', { name: /^Notifications, [1-9]/ }));
+    return screen.getByRole('dialog', { name: 'Notifications' });
+  };
+
+  it('navigates and focuses tender when selected from the notification centre', async () => {
     render(<App />);
 
-    const bannerBtn = await screen.findByRole('button', { name: /IT Hardware Procurement/i });
     const user = userEvent.setup();
-    await user.click(bannerBtn);
+    const panel = await openNotifications(user);
+    await user.click(within(panel).getByRole('button', { name: /IT Hardware Procurement/i }));
 
     // Should fetch tender details and open Pipeline section
     await waitFor(() => {
@@ -646,9 +652,9 @@ describe('App root component', () => {
 
     render(<App />);
 
-    const bannerBtn = await screen.findByRole('button', { name: /New Opp Tender/i });
     const user = userEvent.setup();
-    await user.click(bannerBtn);
+    const panel = await openNotifications(user);
+    await user.click(within(panel).getByRole('button', { name: /New Opp Tender/i }));
 
     await waitFor(() => {
       expect(localStorage.getItem('tt_section')).toBe('inbox');
@@ -704,12 +710,12 @@ describe('App root component', () => {
     });
   });
 
-  it('opens Portals view directly when Review portals is clicked from outage banner', async () => {
+  it('opens Portals view directly when Review portals is clicked in the notification centre', async () => {
     const user = userEvent.setup();
     render(<App />);
 
-    const reviewBtn = await screen.findByRole('button', { name: /Review portals →/i });
-    await user.click(reviewBtn);
+    const panel = await openNotifications(user);
+    await user.click(within(panel).getByRole('button', { name: /Review portals →/i }));
 
     await waitFor(() => {
       expect(localStorage.getItem('tt_section')).toBe('portals');
@@ -766,13 +772,16 @@ describe('App root component', () => {
       status: 404
     } as any);
 
-    // Click banner item
-    const bannerBtn = screen.getByRole('button', { name: /IT Hardware Procurement/i });
-    await user.click(bannerBtn);
+    // Click the amendment in the notification centre (it closes after each choice)
+    const clickAmendment = async () => {
+      const panel = await openNotifications(user);
+      await user.click(within(panel).getByRole('button', { name: /IT Hardware Procurement/i }));
+    };
+    await clickAmendment();
 
     // Test banner tender fetch rejecting
     vi.spyOn(global, 'fetch').mockRejectedValueOnce(new Error('Network error'));
-    await user.click(bannerBtn);
+    await clickAmendment();
 
     await waitFor(() => {
       expect(consoleSpy).toHaveBeenCalledWith('Failed to open tender:', expect.any(Error));
@@ -788,7 +797,7 @@ describe('App root component', () => {
       })
     } as any);
 
-    await user.click(bannerBtn);
+    await clickAmendment();
     await waitFor(() => {
       expect(localStorage.getItem('tt_section')).toBe('inbox');
     });
@@ -1013,13 +1022,13 @@ describe('App root component', () => {
       expect(within(nav).getByRole('button', { name: /Inbox/i })).toHaveTextContent('1');
     });
 
-    // Switch to Pipeline first, then click the KPI corrigendum banner link for the Watching tender
+    // Switch to Pipeline first, then open the amendment for the Watching tender from the notification centre
     await user.click(within(nav).getByRole('button', { name: /Pipeline/i }));
-    await waitFor(() => {
-      expect(screen.getByText(/Submission deadline extended/i)).toBeInTheDocument();
-    });
+    await screen.findByRole('heading', { name: 'Pipeline' });
+    const panel = await openNotifications(user);
+    expect(within(panel).getByText(/Submission deadline extended/i)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Amended Watching Solar Tender/i }));
+    await user.click(within(panel).getByRole('button', { name: /Amended Watching Solar Tender/i }));
 
     await waitFor(() => {
       expect(within(nav).getByRole('button', { name: /Inbox/i })).toHaveAttribute('aria-current', 'page');
