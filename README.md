@@ -62,7 +62,7 @@ npm run test:watch
 # Resolution smoke tests in a headless browser (Inbox/Pipeline at 1366x768 to 3840x2160, Default and Compact; mocked API)
 npm run test:visual
 
-# Run test coverage analysis
+# Run all tests with coverage; fails below the QA-2 floor in vitest.config.ts (CI runs this)
 npm run test:coverage
 
 # Probe live connectivity for all 23 canonical procurement portals

@@ -26,10 +26,10 @@ This document tracks **active operational monitoring and completed feature works
 ## 1b. Quality Hardening (2026-12-01) — Completed, with Follow-ups
 
 - **Completed:** same-origin loopback guard (`SEC-6`), strict login TLS (`SEC-7`), secrets sealed at rest with a DPAPI-wrapped key (`SEC-8`), `npm audit` clean via the `uuid` override, legacy domain shims removed, oxlint + Prettier in `lint`/`verify`/CI, all empty `catch {}` blocks replaced, `no-explicit-any` reduced 273 → 157, and `proposalGenerator.ts`, `ingestPipeline.ts` and `InboxScreen.tsx` decomposed (details in `docs/12`).
+- **A-grade pass (2026-12-02, branch `quality/a-grade-final`) — completed:** explicit `any` 157 → 0 and every oxlint warning cleared, so `lint:code` runs at `--max-warnings=0` (`GOV-11`); session cookie files sealed at rest (`SEC-10`) and dossier files served with `nosniff` plus download for non-allowlisted types (`SEC-9`); `bppraScraper.ts`, `schema.ts`, `embeddingService.ts`, `system.routes.ts`, `ui/index.tsx`, `PipelineScreen.tsx` and `VaultTab.tsx` split into focused modules; `GOV-10` module size budget (500 lines, reasoned allowlist that only ratchets down, 850 hard cap); `GOV-8` cycle check rewritten as linear Tarjan SCC (35 s → 0.3 s); the portal `login_url` seeder backfill fixed (it compared against `""`, an identifier in SQLite, so it never ran and logged `no such column`).
 - **Follow-ups (not yet done):**
-  - Keep lowering the `lint:code --max-warnings` ratchet: the remaining warnings are mostly `no-explicit-any` in `bppraScraper.ts`, `localOcrService.ts`, `scheduler.ts`, `ocrService.ts` and `playwrightEngine.ts`, plus React effect/dependency warnings in `Detail.tsx` and `InboxScreen.tsx`.
-  - Next decomposition candidates (> 600 lines): `bppraScraper.ts`, `system.routes.ts`, `crawlerEngine.ts`, `schema.ts`, `tenderAnalysis.ts`.
-  - Playwright HITL session files under `data/sessions/` are still plain JSON storage state; consider sealing them like `session_cookies`.
+  - Work down the `GOV-10` allowlist in `tests/unit/file-size-governance.test.ts`, largest first: `App.tsx`, `InboxScreen.tsx`, `VaultTab.tsx`, `PortalsTab.tsx`, `crawlerEngine.ts`. Lower each ceiling in the same commit as the split.
+  - Persistent Chromium HITL profiles under `data/sessions/` keep Chromium's own cookie store (see `SEC-10`); only the `cookies.txt` export and the database copy are sealed.
 
 ---
 
