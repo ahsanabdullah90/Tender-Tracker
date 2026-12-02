@@ -88,6 +88,7 @@ The **Inbox** holds newly discovered opportunities that matched your domain keyw
   - Toggles: **Closing ≤48h**, **Watching**, **Unread**, **Bookmarked** and **Amended** (each shows as pressed while on).
   - Each active portal, domain, closing-date or search filter shows as a chip with an **×** to remove it; **Clear all** removes every filter.
   - **Sort:** popover: sort by closing soonest, best match or newest, **Show closed tenders**, and **Manage keywords →**.
+- **Closing dates strip**: The **Closing in 15 days: N** button at the right of the filter row expands a 15-day strip (one cell per day with a count and red / amber / blue dots for closing within 24h / 3 days / later). Click a day to show only tenders closing then; click again or remove its chip to clear. The strip is collapsed by default and the app remembers whether you left it open.
 - **Keyboard shortcuts**: Press **?** or click the **?** button next to **Add tender** to see them: **J/K** or arrows to move, **T** track, **P** pass, **B** bookmark, **O** open on portal, **/** search. Portal health ("N of M sources checked") is on **Today** and **Portals**, not in the Inbox title.
 - **Go / No-Go Bid Brief**: Open the collapsible **Bid Brief** card inside the tender detail panel to inspect bid security, tender fee, required registrations/experience, bid method, and deliverables extracted from EPMS detail pages or tender PDFs (`BID-1`).
 - **Track this bid**: Moves the tender out of the Inbox and into your active **Pipeline** under `Under Review`.

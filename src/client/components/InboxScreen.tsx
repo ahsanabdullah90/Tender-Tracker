@@ -22,6 +22,7 @@ import {
   type LoadState
 } from '../ui';
 import { DeadlineRunway, Detail, TenderRow, AddTenderModal, useTick } from './inbox';
+import { DeadlineStripToggle, countRunwayTenders, useDeadlineStripOpen } from './inbox/DeadlineRunway';
 import { apiMutate } from '../utils/apiClient';
 import {
   type InboxSortBy,
@@ -119,6 +120,7 @@ export function InboxScreen(props: InboxScreenProps) {
 
   const [sortBy, setSortBy] = useState<InboxSortBy>('urgency');
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [runwayOpen, toggleRunway] = useDeadlineStripOpen();
   const [selectedId, setSelectedId] = useState<string | null>(props.focusId ?? null);
   const [selectedPortalId, setSelectedPortalId] = useState<string>('All');
   const [selectedRunwayDate, setSelectedRunwayDate] = useState<string | null>(null);
@@ -176,6 +178,7 @@ export function InboxScreen(props: InboxScreenProps) {
   const activeTenders = useMemo(() => {
     return tenders.filter(t => !deletedIds.has(t.id) && isInboxTenderStatus(t.pipeline_status));
   }, [tenders, deletedIds]);
+  const runwayCount = useMemo(() => countRunwayTenders(activeTenders), [activeTenders]);
 
   const portalNameById = useMemo(() => buildPortalNameMap(props.portals), [props.portals]);
 
@@ -544,47 +547,52 @@ export function InboxScreen(props: InboxScreenProps) {
       </div>
 
       {/* 2. One filter row: portal, domain, quick toggles, active-filter chips, sort */}
-      <InboxFilterBar
-        portalSummary={portalSummary}
-        selectedPortalId={selectedPortalId}
-        onSelectPortal={setSelectedPortalId}
-        tracks={tracks}
-        selectedTrack={selectedTrack}
-        onSelectTrack={props.onSelectTrack}
-        onManageKeywords={props.onManageKeywords}
-        urgent48hCount={urgent48hCount}
-        urgent48hOnly={urgent48hOnly}
-        onToggleUrgent48h={() => setUrgent48hOnly(v => !v)}
-        watchingCount={watchingCount}
-        watchingOnly={watchingOnly}
-        onToggleWatching={() => setWatchingOnly(v => !v)}
-        unreadCount={totalUnreadAll}
-        unreadOnly={unreadOnly}
-        onToggleUnread={() => setUnreadOnly(v => !v)}
-        bookmarkedOnly={bookmarkedOnly}
-        onToggleBookmarked={props.onToggleBookmarked}
-        corrigendumOnly={corrigendumOnly}
-        onToggleCorrigendum={props.onToggleCorrigendum}
-        selectedRunwayDate={selectedRunwayDate}
-        onClearRunwayDate={() => setSelectedRunwayDate(null)}
-        searchQuery={searchQuery}
-        onClearSearch={() => props.onSearchChange('')}
-        filtering={filtering}
-        onClearAll={clearAllFilters}
-        sortBy={sortBy}
-        onSortChange={setSortBy}
-        showClosedTenders={showClosedTenders}
-        onToggleShowClosed={() => setShowClosedTenders(v => !v)}
-        hiddenClosedCount={hiddenClosedTenders.length}
-      />
-
-      {/* 3. 15-Day Closing Dates Runway Strip */}
-      <div className="my-2">
-        <DeadlineRunway
-          tenders={activeTenders}
-          selectedDate={selectedRunwayDate}
-          onSelectDate={setSelectedRunwayDate}
+      <div className="mb-3 space-y-2">
+        <InboxFilterBar
+          portalSummary={portalSummary}
+          selectedPortalId={selectedPortalId}
+          onSelectPortal={setSelectedPortalId}
+          tracks={tracks}
+          selectedTrack={selectedTrack}
+          onSelectTrack={props.onSelectTrack}
+          onManageKeywords={props.onManageKeywords}
+          urgent48hCount={urgent48hCount}
+          urgent48hOnly={urgent48hOnly}
+          onToggleUrgent48h={() => setUrgent48hOnly(v => !v)}
+          watchingCount={watchingCount}
+          watchingOnly={watchingOnly}
+          onToggleWatching={() => setWatchingOnly(v => !v)}
+          unreadCount={totalUnreadAll}
+          unreadOnly={unreadOnly}
+          onToggleUnread={() => setUnreadOnly(v => !v)}
+          bookmarkedOnly={bookmarkedOnly}
+          onToggleBookmarked={props.onToggleBookmarked}
+          corrigendumOnly={corrigendumOnly}
+          onToggleCorrigendum={props.onToggleCorrigendum}
+          selectedRunwayDate={selectedRunwayDate}
+          onClearRunwayDate={() => setSelectedRunwayDate(null)}
+          searchQuery={searchQuery}
+          onClearSearch={() => props.onSearchChange('')}
+          filtering={filtering}
+          onClearAll={clearAllFilters}
+          sortBy={sortBy}
+          onSortChange={setSortBy}
+          showClosedTenders={showClosedTenders}
+          onToggleShowClosed={() => setShowClosedTenders(v => !v)}
+          hiddenClosedCount={hiddenClosedTenders.length}
+          trailing={<DeadlineStripToggle count={runwayCount} open={runwayOpen} onToggle={toggleRunway} />}
         />
+
+        {/* 3. 15-day closing-dates strip, collapsed by default (state remembered in localStorage) */}
+        {runwayOpen ? (
+          <div>
+            <DeadlineRunway
+              tenders={activeTenders}
+              selectedDate={selectedRunwayDate}
+              onSelectDate={setSelectedRunwayDate}
+            />
+          </div>
+        ) : null}
       </div>
 
       <ShortcutsDialog open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />

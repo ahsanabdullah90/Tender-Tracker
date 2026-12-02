@@ -91,7 +91,7 @@ C:\Tender_Tracker/
   docs/                     # Comprehensive architecture and operational documentation
 ```
 
-Browser-only preferences (saved in `localStorage`, never in the database): `tt_theme` (System / Light / Dark), `tt_display_size` (Compact / Default / Large; Settings & Data → Appearance), and `tt_section` (last opened screen).
+Browser-only preferences (saved in `localStorage`, never in the database): `tt_theme` (System / Light / Dark), `tt_display_size` (Compact / Default / Large; Settings & Data → Appearance), `tt_section` (last opened screen), and `tt_deadline_strip_open` (`1` when the Inbox's 15-day closing-dates strip is expanded; collapsed by default). `sessionStorage` key `tt_hitl_banner_dismissed` remembers a dismissed human-verification banner for the browser session.
 
 Test-only environment variables for `npm run test:visual`: `TT_VISUAL_PORT` (preview port, default `4317`) and `TT_VISUAL_CHANNEL` (`chromium` by default; `msedge` or `chrome` to use an installed browser).
 

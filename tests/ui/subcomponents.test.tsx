@@ -8,7 +8,11 @@ import {
   type InboxFilterBarProps,
   type PortalSummaryItem
 } from '../../src/client/components/inbox/InboxFilterBar.js';
-import { DeadlineRunway } from '../../src/client/components/inbox/DeadlineRunway.js';
+import {
+  DeadlineRunway,
+  buildRunwayDays,
+  countRunwayTenders
+} from '../../src/client/components/inbox/DeadlineRunway.js';
 import { AiSettingsPanel } from '../../src/client/components/sources/AiSettingsPanel.js';
 import { AlertsExportPanel } from '../../src/client/components/sources/AlertsExportPanel.js';
 import type { StorageSummary } from '../../src/client/components/sources/shared.js';
@@ -173,6 +177,19 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
     );
     await user.click(screen.getByRole('button', { name: /Clear runway filter/i }));
     expect(onSelectDate).toHaveBeenCalledWith(null);
+  });
+
+  it('labels every runway day with a weekday and day number so cells stay distinct', () => {
+    const tenders = [makeTender({ closing_date: new Date(Date.now() + 5 * 86400000).toISOString() })];
+    render(<DeadlineRunway tenders={tenders} selectedDate={null} onSelectDate={vi.fn()} />);
+    const region = screen.getByRole('region', { name: 'Closing dates, next 15 days' });
+    const days = within(region).getAllByRole('button', { name: /closing$/ });
+    expect(days).toHaveLength(15);
+    expect(days[0]).toHaveAccessibleName('Today: 0 closing');
+    expect(days[1]).toHaveAccessibleName('Tomorrow: 0 closing');
+    expect(days.filter(d => (d.getAttribute('aria-label') ?? '').endsWith(': 1 closing'))).toHaveLength(1);
+    expect(buildRunwayDays(tenders).every(d => d.dayNum !== '')).toBe(true);
+    expect(countRunwayTenders(tenders)).toBe(1);
   });
 
   it('preserves dirty Text AI edits in AiSettingsPanel when storage prop reloads', async () => {

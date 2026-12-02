@@ -195,6 +195,27 @@ describe('Inbox keyboard shortcuts dialog', () => {
     expect(screen.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeInTheDocument();
   });
 
+  it('keeps the deadline strip collapsed by default and remembers it open in localStorage', async () => {
+    const user = userEvent.setup();
+    localStorage.removeItem('tt_deadline_strip_open');
+    const { unmount } = renderInbox();
+
+    const toggle = screen.getByRole('button', { name: 'Closing in 15 days: 1' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('region', { name: 'Closing dates, next 15 days' })).not.toBeInTheDocument();
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('region', { name: 'Closing dates, next 15 days' })).toBeInTheDocument();
+    expect(localStorage.getItem('tt_deadline_strip_open')).toBe('1');
+
+    unmount();
+    renderInbox();
+    expect(screen.getByRole('button', { name: 'Closing in 15 days: 1' })).toHaveAttribute('aria-expanded', 'true');
+    await user.click(screen.getByRole('button', { name: 'Closing in 15 days: 1' }));
+    expect(localStorage.getItem('tt_deadline_strip_open')).toBe('0');
+  });
+
   it('no longer shows the sources-checked summary or inline shortcut hints in the title', () => {
     renderInbox();
     expect(screen.queryByTestId('sources-checked-summary')).not.toBeInTheDocument();
