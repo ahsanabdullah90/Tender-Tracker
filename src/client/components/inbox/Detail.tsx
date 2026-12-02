@@ -1,11 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ExternalLink, Sparkles, TriangleAlert } from 'lucide-react';
 import { Tender, CorrigendumLog, DocumentQueueStatus } from '../../../shared/types';
-import { isSafeHttpUrl } from '../../../shared/documentUtils';
-import { Button, Chip, Tabs } from '../../ui';
+import { Tabs } from '../../ui';
 import { apiMutate } from '../../utils/apiClient';
 import { useLatestRef } from '../../utils/hooks';
-import { asList, fileToBase64, humanizeCode, isSemanticKeyword, keywordText } from '../../utils/format';
+import { asList } from '../../utils/format';
 import { DeleteTenderModal } from './DeleteTenderModal';
 import {
   deadlineProvenance,
@@ -15,27 +13,14 @@ import {
   useTick
 } from './detailHelpers';
 import { DetailHeader } from './DetailHeader';
-import { DetailSummarySection } from './DetailSummarySection';
-import { DossierSection } from './DossierSection';
 import { ComplianceGapSection } from './ComplianceGapSection';
 import { ProposalStudioSection } from './ProposalStudioSection';
-import { AgencyHistoryCard } from './AgencyHistoryCard';
+import { AmendmentsBanner } from './AmendmentsBanner';
+import { DetailOverview, type NoteSaveState } from './DetailOverview';
+import { useTenderActions, readMutationError } from './tenderActions';
 
 export { asList };
 export { useTick, deadlineProvenance, humanReviewReason, getTenderDocProcessingState };
-
-function Fact({ label, value, mono = false }: { label: string; value: string; mono?: boolean }) {
-  return (
-    <div className="rounded-lg bg-surface-2 px-3 py-2.5">
-      <div className="text-xs text-ink-muted">{label}</div>
-      <div className={`mt-0.5 text-sm font-semibold ${mono ? 'font-mono' : ''}`}>{value}</div>
-    </div>
-  );
-}
-
-function SectionTitle({ children }: { children: React.ReactNode }) {
-  return <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-ink-muted">{children}</h3>;
-}
 
 interface DetailProps {
   tender: Tender;
@@ -77,7 +62,7 @@ export function Detail({
   const [currentTender, setCurrentTender] = useState<Tender>(tender);
   const [notes, setNotes] = useState(tender.status_notes || '');
   const notesRef = useLatestRef(notes);
-  const [noteState, setNoteState] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
+  const [noteState, setNoteState] = useState<NoteSaveState>('idle');
   const lastSavedNotesRef = useRef(tender.status_notes || '');
   const hasPendingNotesRef = useRef(false);
   const prevTenderIdRef = useRef<string>(tender.id);
@@ -184,11 +169,6 @@ export function Detail({
     };
   }, [tenderId, tenderRef, onTenderDeletedRef, onTenderUpdatedRef]);
 
-  const keywords = asList<string>(currentTender.matched_keywords);
-  const files = asList<{ label?: string; localPath: string; mimeType?: string; docType?: string; sizeBytes?: number }>(
-    currentTender.cached_dossiers
-  );
-  const otherSources = asList<{ portalName: string; directUrl: string }>(currentTender.secondary_sources);
   const amendments = corrigenda.filter(c => c.tender_id === currentTender.id);
 
   const saveNotes = async (notesToSave: string = notes) => {
@@ -282,60 +262,17 @@ export function Detail({
     }
   };
 
-  type TenderMutationPayload = {
-    expired?: boolean;
-    tender?: Tender;
-    message?: string;
-    newlyFetched?: number;
-    aiExtracted?: boolean;
-    error?: string;
-  };
-
-  const readMutationError = (err: unknown, apiFallback: string, networkFallback = apiFallback): string => {
-    const data = (err as { data?: { error?: string; message?: string } } | null)?.data;
-    if (data !== undefined) {
-      return data?.error || data?.message || apiFallback;
-    }
-    return networkFallback;
-  };
-
-  const runTenderPostAction = async (
-    endpoint: string,
-    setBusy: (busy: boolean) => void,
-    successText: (data: TenderMutationPayload) => string,
-    apiFallback: string,
-    networkFallback = apiFallback
-  ) => {
-    const targetId = currentTender.id;
-    setBusy(true);
-    setAiStatusMessage(null);
-    try {
-      const data = await apiMutate<TenderMutationPayload>(`/api/tenders/${targetId}/${endpoint}`, 'POST');
-      if (data.expired) {
-        if (prevTenderIdRef.current === targetId) {
-          setAiStatusMessage({ text: data.message || 'Deadline has passed: tender removed from the Inbox.' });
-        }
-        onTenderDeletedRef.current?.(targetId);
-      } else if (data.tender) {
-        if (prevTenderIdRef.current === targetId) {
-          setCurrentTender(data.tender);
-          setAiStatusMessage({ text: successText(data) });
-        }
-        onTenderUpdatedRef.current?.(data.tender);
-      } else if (prevTenderIdRef.current === targetId) {
-        setAiStatusMessage({ text: data.error || apiFallback, isError: true });
-      }
-    } catch (err) {
-      if (prevTenderIdRef.current === targetId) {
-        setAiStatusMessage({ text: readMutationError(err, apiFallback, networkFallback), isError: true });
-      }
-    } finally {
-      setBusy(false);
-    }
-  };
+  const actions = useTenderActions({
+    targetId: currentTender.id,
+    prevTenderIdRef,
+    setCurrentTender,
+    setAiStatusMessage,
+    onTenderDeletedRef,
+    onTenderUpdatedRef
+  });
 
   const handleFetchDocuments = () =>
-    runTenderPostAction(
+    actions.runTenderPostAction(
       'fetch-documents',
       setFetchingDocs,
       data => data.message || `Fetched ${data.newlyFetched} document(s) from portal.`,
@@ -344,7 +281,7 @@ export function Detail({
     );
 
   const handleAnalyzeWithAi = () =>
-    runTenderPostAction(
+    actions.runTenderPostAction(
       'analyze',
       setAnalyzing,
       data => data.message || 'Tender summary extracted with AI.',
@@ -353,7 +290,7 @@ export function Detail({
     );
 
   const handleRefreshTender = () =>
-    runTenderPostAction(
+    actions.runTenderPostAction(
       'refresh',
       setRefreshing,
       data => data.message || 'Tender information refreshed from portal.',
@@ -361,88 +298,9 @@ export function Detail({
       'Failed to refresh tender from portal.'
     );
 
-  const handleFileUpload = async (file: File) => {
-    const targetId = currentTender.id;
-    setUploadingFile(true);
-    setAiStatusMessage(null);
-    try {
-      const dataBase64 = await fileToBase64(file);
-      const data = await apiMutate<TenderMutationPayload>(`/api/tenders/${targetId}/attachments`, 'POST', {
-        filename: file.name,
-        mimeType: file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg'),
-        dataBase64,
-        label: file.name,
-        runAi: true
-      });
-      if (data.tender) {
-        if (prevTenderIdRef.current === targetId) {
-          setCurrentTender(data.tender);
-          setAiStatusMessage({
-            text: data.aiExtracted
-              ? 'Tender file saved and summarized with Google AI.'
-              : 'Tender file saved to dossier.'
-          });
-        }
-        onTenderUpdatedRef.current?.(data.tender);
-      } else if (prevTenderIdRef.current === targetId) {
-        setAiStatusMessage({ text: data.error || 'Failed to upload file.', isError: true });
-      }
-    } catch (err) {
-      if (prevTenderIdRef.current === targetId) {
-        setAiStatusMessage({ text: readMutationError(err, 'Failed to upload file.'), isError: true });
-      }
-    } finally {
-      setUploadingFile(false);
-    }
-  };
-
-  const handleConfirmReview = async () => {
-    const targetId = currentTender.id;
-    setReviewBusy(true);
-    try {
-      const data = await apiMutate<TenderMutationPayload>(`/api/tenders/${targetId}/review`, 'PATCH', {
-        action: 'confirm'
-      });
-      if (data.tender) {
-        if (prevTenderIdRef.current === targetId) {
-          setCurrentTender(data.tender);
-          setAiStatusMessage({ text: 'Review confirmed.' });
-        }
-        onTenderUpdatedRef.current?.(data.tender);
-      } else if (prevTenderIdRef.current === targetId) {
-        setAiStatusMessage({ text: data.error || 'Could not confirm review.', isError: true });
-      }
-    } catch (err) {
-      if (prevTenderIdRef.current === targetId) {
-        setAiStatusMessage({ text: readMutationError(err, 'Could not confirm review.'), isError: true });
-      }
-    } finally {
-      setReviewBusy(false);
-    }
-  };
-
-  const handleRetryDocuments = async () => {
-    const targetId = currentTender.id;
-    setRetryingDocs(true);
-    try {
-      const data = await apiMutate<TenderMutationPayload>(`/api/tenders/${targetId}/retry-documents`, 'POST');
-      if (data.tender) {
-        if (prevTenderIdRef.current === targetId) {
-          setCurrentTender(data.tender);
-          setAiStatusMessage({ text: data.message || 'Retrying document download.' });
-        }
-        onTenderUpdatedRef.current?.(data.tender);
-      } else if (prevTenderIdRef.current === targetId) {
-        setAiStatusMessage({ text: data.error || 'Could not retry documents.', isError: true });
-      }
-    } catch (err) {
-      if (prevTenderIdRef.current === targetId) {
-        setAiStatusMessage({ text: readMutationError(err, 'Could not retry documents.'), isError: true });
-      }
-    } finally {
-      setRetryingDocs(false);
-    }
-  };
+  const handleFileUpload = (file: File) => actions.handleFileUpload(file, setUploadingFile);
+  const handleConfirmReview = () => actions.handleConfirmReview(setReviewBusy);
+  const handleRetryDocuments = () => actions.handleRetryDocuments(setRetryingDocs);
 
   const provenance = deadlineProvenance(currentTender);
   const docState = getTenderDocProcessingState(currentTender, docQueue, fetchingDocs);
@@ -497,32 +355,7 @@ export function Detail({
         )}
 
         {amendments.length > 0 && (
-          <div className="rounded-xl bg-warn-soft p-4">
-            <div className="mb-2 flex items-center gap-2 text-sm font-bold text-warn">
-              <TriangleAlert className="h-4 w-4" /> This tender was amended
-            </div>
-            <div className="space-y-2">
-              {amendments.map(log => (
-                <div
-                  key={log.id}
-                  className="flex items-start justify-between gap-3 rounded-lg bg-surface p-3 text-body-sm"
-                >
-                  <div>
-                    <div className="font-semibold">{humanizeCode(log.change_type)}</div>
-                    <div className="mt-0.5 text-ink-muted">
-                      {log.previous_value && <>Was: {log.previous_value} → </>}
-                      <span className="font-medium text-ink">Now: {log.new_value}</span>
-                    </div>
-                  </div>
-                  {!log.is_acknowledged && (
-                    <Button size="sm" onClick={() => onAcknowledgeCorrigendum(log.id)}>
-                      Got it
-                    </Button>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
+          <AmendmentsBanner amendments={amendments} onAcknowledgeCorrigendum={onAcknowledgeCorrigendum} />
         )}
 
         {(currentTender.pipeline_status === 'Under Review' ||
@@ -563,155 +396,30 @@ export function Detail({
         {detailTab === 'studio' && <ProposalStudioSection key={currentTender.id} tender={currentTender} />}
 
         {detailTab === 'overview' && (
-          /*
-            Wide detail panes (container ≥ 1000px, e.g. the Inbox at ≥1920px) split into a reading column
-            (max 900px) and a side column with Documents and Notes. Narrower panes stack every section in
-            the original order: the two groups use `display: contents` and the sections carry `order`.
-          */
-          <div
-            data-testid="detail-overview"
-            className="flex flex-col gap-6 @min-[1000px]:grid @min-[1000px]:grid-cols-[minmax(0,900px)_minmax(280px,1fr)] @min-[1000px]:items-start"
-          >
-            <div className="contents @min-[1000px]:flex @min-[1000px]:min-w-0 @min-[1000px]:flex-col @min-[1000px]:gap-6">
-              {/* Fact Strip */}
-              <div className="order-1 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                <Fact label="Estimated value" value={currentTender.estimated_value || 'Not disclosed'} mono />
-                <Fact
-                  label="Published"
-                  value={
-                    currentTender.publish_date
-                      ? new Date(currentTender.publish_date).toLocaleDateString('en-GB')
-                      : 'Not stated'
-                  }
-                  mono
-                />
-                <Fact label="Match" value={`${currentTender.match_score || 0}%`} mono />
-              </div>
-
-              <div className="order-2">
-                <SectionTitle>Why it matched</SectionTitle>
-                <div className="flex flex-wrap gap-1.5">
-                  {asList<string>(currentTender.domain_tracks).map(t => (
-                    <Chip key={t} tone="accent">
-                      {t}
-                    </Chip>
-                  ))}
-                  {keywords.map(k =>
-                    isSemanticKeyword(k) ? (
-                      <Chip key={k} title="Matched by meaning (semantic match)">
-                        <Sparkles aria-hidden="true" className="h-3 w-3 text-accent" />
-                        {keywordText(k)}
-                        <span className="sr-only"> (semantic match)</span>
-                      </Chip>
-                    ) : (
-                      <Chip key={k}>{keywordText(k)}</Chip>
-                    )
-                  )}
-                </div>
-              </div>
-
-              {/* Scope / Summary Section with Keyword Highlighting */}
-              <div className="order-3 min-w-0">
-                <DetailSummarySection
-                  key={currentTender.id}
-                  tender={currentTender}
-                  keywords={keywords}
-                  docState={docState}
-                  analyzing={analyzing}
-                  onAnalyzeWithAi={() => void handleAnalyzeWithAi()}
-                  onTenderSaved={updated => {
-                    setCurrentTender(updated);
-                    onTenderUpdated?.(updated);
-                  }}
-                  onStatusMessage={setAiStatusMessage}
-                />
-              </div>
-
-              {otherSources.length > 0 && (
-                <div className="order-5">
-                  <SectionTitle>Also listed on</SectionTitle>
-                  <div className="space-y-1.5">
-                    {otherSources.map((s, i) =>
-                      isSafeHttpUrl(s.directUrl) ? (
-                        <a
-                          key={i}
-                          href={s.directUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2 hover:underline"
-                        >
-                          <span className="font-medium">{s.portalName}</span>
-                          <ExternalLink className="h-4 w-4 text-ink-muted" />
-                        </a>
-                      ) : (
-                        <div
-                          key={i}
-                          className="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2 text-ink-muted"
-                        >
-                          <span className="font-medium">{s.portalName}</span>
-                        </div>
-                      )
-                    )}
-                  </div>
-                </div>
-              )}
-
-              <div className="order-5 min-w-0">
-                <AgencyHistoryCard
-                  tenderId={currentTender.id}
-                  organization={currentTender.organization}
-                  onOpenTender={onOpenTender}
-                />
-              </div>
-            </div>
-
-            <div
-              data-testid="detail-side-column"
-              className="contents @min-[1000px]:flex @min-[1000px]:min-w-0 @min-[1000px]:flex-col @min-[1000px]:gap-6"
-            >
-              {/* Documents / Dossiers Section */}
-              <div className="order-4 min-w-0">
-                <DossierSection
-                  key={currentTender.id}
-                  tenderId={currentTender.id}
-                  files={files}
-                  docState={docState}
-                  fetchingDocs={fetchingDocs}
-                  uploadingFile={uploadingFile}
-                  onUploadFile={handleFileUpload}
-                />
-              </div>
-
-              <div className="order-6">
-                <div className="mb-2 flex items-center justify-between">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Notes</h3>
-                  <span className={`text-xs ${noteState === 'failed' ? 'text-danger' : 'text-ink-muted'}`}>
-                    {noteState === 'saving'
-                      ? 'Saving…'
-                      : noteState === 'saved'
-                        ? 'Saved'
-                        : noteState === 'failed'
-                          ? 'Could not save'
-                          : 'Auto-saves as you type'}
-                  </span>
-                </div>
-                <textarea
-                  value={notes}
-                  onChange={e => {
-                    hasPendingNotesRef.current = true;
-                    setNotes(e.target.value);
-                  }}
-                  onBlur={() => void saveNotes()}
-                  rows={4}
-                  placeholder="Bank guarantee, partner contacts, site visit dates…"
-                  className="w-full rounded-lg border border-line bg-surface p-3 text-sm placeholder:text-ink-muted"
-                />
-              </div>
-            </div>
-          </div>
+          <DetailOverview
+            tender={currentTender}
+            docState={docState}
+            analyzing={analyzing}
+            fetchingDocs={fetchingDocs}
+            uploadingFile={uploadingFile}
+            notes={notes}
+            noteState={noteState}
+            onAnalyzeWithAi={() => void handleAnalyzeWithAi()}
+            onTenderSaved={updated => {
+              setCurrentTender(updated);
+              onTenderUpdated?.(updated);
+            }}
+            onStatusMessage={setAiStatusMessage}
+            onUploadFile={handleFileUpload}
+            onNotesChange={value => {
+              hasPendingNotesRef.current = true;
+              setNotes(value);
+            }}
+            onNotesBlur={() => void saveNotes()}
+            onOpenTender={onOpenTender}
+          />
         )}
       </div>
-
       <DeleteTenderModal
         tender={currentTender}
         isOpen={deleteModalOpen}

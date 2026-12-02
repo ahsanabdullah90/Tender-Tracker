@@ -19,10 +19,6 @@ const HARD_MAX_LINES = 850;
 const RATCHET_SLACK = 25;
 
 const ALLOWLIST: Record<string, { max: number; reason: string }> = {
-  'src/client/components/inbox/Detail.tsx': {
-    max: 724,
-    reason: 'Detail shell; sections already extracted to inbox/ submodules.'
-  },
   'src/server/db/repositories/tenderIngestRepo.ts': {
     max: 682,
     reason: 'Ingest upsert and dossier merge transaction.'
