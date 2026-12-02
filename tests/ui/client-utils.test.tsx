@@ -9,8 +9,11 @@ import {
   formatMegabytes,
   formatRelativeAge,
   humanizeCode,
-  isPortalOffline
+  isPortalOffline,
+  isSemanticKeyword,
+  keywordText
 } from '../../src/client/utils/format.js';
+import { TenderRow } from '../../src/client/components/inbox/TenderRow.js';
 import { ApiError, apiJson, apiMutate } from '../../src/client/utils/apiClient.js';
 import { DeleteTenderModal } from '../../src/client/components/inbox/DeleteTenderModal.js';
 import { PassConfirmModal } from '../../src/client/components/pipeline/PassConfirmModal.js';
@@ -83,6 +86,28 @@ describe('Client Utilities & Shared Modal Accessibility', () => {
     expect(humanizeCode('statutory_proof')).toBe('Statutory proof');
     expect(humanizeCode('deadline_extension')).toBe('Deadline extension');
     expect(humanizeCode('')).toBe('');
+  });
+
+  it('reads matched-keyword markers as data and strips them for display (4.2)', () => {
+    expect(isSemanticKeyword('✨ grid storage')).toBe(true);
+    expect(isSemanticKeyword('solar')).toBe(false);
+    expect(keywordText('✨ grid storage')).toBe('grid storage');
+    expect(keywordText('🔍 #inverter')).toBe('inverter');
+    expect(keywordText('solar')).toBe('solar');
+  });
+
+  it('TenderRow shows a semantic match as an icon badge, not an emoji (4.2)', () => {
+    const { container } = render(
+      <TenderRow
+        tender={{ ...baseTender, matched_keywords: ['✨ inverter'] }}
+        selected={false}
+        unread={false}
+        onSelect={() => {}}
+      />
+    );
+    const badge = screen.getByText('Semantic');
+    expect(badge.querySelector('svg')).not.toBeNull();
+    expect(container.textContent).not.toContain('✨');
   });
 
   describe('format utilities', () => {

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, Trash2 } from 'lucide-react';
+import { AlertTriangle, ShieldCheck, Trash2 } from 'lucide-react';
 import { Tender, CachedDossier } from '../../../shared/types';
 import { Button, Dialog } from '../../ui';
 import { asList, formatMegabytes } from '../../utils/format';
@@ -75,8 +75,9 @@ export function DeleteTenderModal({ tender, isOpen, onClose, onConfirmDelete }: 
         </p>
 
         <div className="rounded-lg bg-surface-2/60 p-2 text-2xs leading-relaxed text-ink-muted">
-          🛡️ <strong>Scraper suppression guard:</strong> This tender will be recorded in your suppression list and will
-          not be re-imported during future automated scans.
+          <ShieldCheck aria-hidden="true" className="mr-1 inline h-3.5 w-3.5 align-[-3px]" />
+          <strong>Scraper suppression guard:</strong> This tender will be recorded in your suppression list and will not
+          be re-imported during future automated scans.
         </div>
 
         {error && <div className="rounded-lg bg-danger-soft p-2.5 text-xs text-danger">{error}</div>}

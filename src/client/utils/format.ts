@@ -30,6 +30,19 @@ export function humanizeCode(code: string): string {
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
 }
 
+/**
+ * Matched keywords are stored as data with a marker prefix: `✨` for a semantic (meaning-based)
+ * match and `🔍` / `#` for other match kinds. The interface shows the marker as an icon instead.
+ */
+export function isSemanticKeyword(keyword: string): boolean {
+  return keyword.startsWith('✨');
+}
+
+/** The keyword text without its stored marker prefix. */
+export function keywordText(keyword: string): string {
+  return keyword.replace(/^[✨🔍#\s]+/u, '').trim();
+}
+
 export function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
   if (n < 1024 ** 2) return `${(n / 1024).toFixed(0)} KB`;

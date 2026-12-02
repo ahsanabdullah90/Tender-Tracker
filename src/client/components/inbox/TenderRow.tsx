@@ -1,7 +1,7 @@
-import { Paperclip, TriangleAlert, Bookmark } from 'lucide-react';
+import { Paperclip, TriangleAlert, Bookmark, Sparkles } from 'lucide-react';
 import { Tender, DocumentQueueStatus } from '../../../shared/types';
 import { Chip, DeadlineChip, DocStatusChip } from '../../ui';
-import { asList } from '../../utils/format';
+import { asList, isSemanticKeyword } from '../../utils/format';
 import { getTenderDocProcessingState } from './Detail';
 
 interface TenderRowProps {
@@ -24,7 +24,7 @@ export function TenderRow({ tender, docQueue, selected, unread, onSelect }: Tend
   const keywords = asList<string>(tender.matched_keywords);
   const files = asList<{ label?: string; localPath: string }>(tender.cached_dossiers);
   const docState = getTenderDocProcessingState(tender, docQueue);
-  const isSemanticMatch = keywords.some(k => k.startsWith('✨'));
+  const isSemanticMatch = keywords.some(isSemanticKeyword);
   const meta = [tender.organization, tender.portal_name, ...tracks].filter(Boolean).join(' · ');
 
   return (
@@ -68,7 +68,8 @@ export function TenderRow({ tender, docQueue, selected, unread, onSelect }: Tend
         )}
         {isSemanticMatch && (
           <span className="shrink-0 rounded bg-accent-soft px-1.5 py-0.5 text-2xs font-semibold text-accent">
-            ✨ Semantic
+            <Sparkles aria-hidden="true" className="mr-0.5 inline h-3 w-3 align-[-2px]" />
+            Semantic
           </span>
         )}
         <span className="min-w-0 flex-1 truncate text-xs text-ink-muted" title={meta}>

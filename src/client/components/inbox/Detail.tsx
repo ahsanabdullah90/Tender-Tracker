@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ExternalLink, TriangleAlert } from 'lucide-react';
+import { ExternalLink, Sparkles, TriangleAlert } from 'lucide-react';
 import { Tender, CorrigendumLog, DocumentQueueStatus } from '../../../shared/types';
 import { isSafeHttpUrl } from '../../../shared/documentUtils';
 import { Button, Chip, Tabs } from '../../ui';
 import { apiMutate } from '../../utils/apiClient';
-import { asList, fileToBase64, humanizeCode } from '../../utils/format';
+import { asList, fileToBase64, humanizeCode, isSemanticKeyword, keywordText } from '../../utils/format';
 import { DeleteTenderModal } from './DeleteTenderModal';
 import {
   deadlineProvenance,
@@ -589,9 +589,17 @@ export function Detail({
                       {t}
                     </Chip>
                   ))}
-                  {keywords.map(k => (
-                    <Chip key={k}>{k}</Chip>
-                  ))}
+                  {keywords.map(k =>
+                    isSemanticKeyword(k) ? (
+                      <Chip key={k} title="Matched by meaning (semantic match)">
+                        <Sparkles aria-hidden="true" className="h-3 w-3 text-accent" />
+                        {keywordText(k)}
+                        <span className="sr-only"> (semantic match)</span>
+                      </Chip>
+                    ) : (
+                      <Chip key={k}>{keywordText(k)}</Chip>
+                    )
+                  )}
                 </div>
               </div>
 

@@ -14,7 +14,8 @@ import {
   Wifi,
   WifiOff,
   AlertTriangle,
-  ChevronUp
+  ChevronUp,
+  TriangleAlert
 } from 'lucide-react';
 import { ScanStatus, NetworkStatus, NetworkState } from '../../shared/types';
 import { ThemePref } from '../theme';
@@ -444,7 +445,8 @@ export function AppShell({
                     className="px-2 text-2xs font-semibold leading-snug text-danger"
                     data-testid="last-full-scan-indicator"
                   >
-                    ⚠️ Last full scan: {Math.round(fullScanAgeHours)}h ago
+                    <TriangleAlert aria-hidden="true" className="mr-1 inline h-3 w-3 align-[-2px]" />
+                    Last full scan: {Math.round(fullScanAgeHours)}h ago
                   </div>
                 )}
                 {(() => {

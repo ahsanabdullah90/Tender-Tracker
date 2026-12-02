@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ExternalLink, KeyRound, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { ExternalLink, KeyRound, Pencil, Plus, Search, Trash2, TriangleAlert } from 'lucide-react';
 import type { PortalHealth } from '../../../shared/types';
 import { isSafeHttpUrl } from '../../../shared/documentUtils';
 import { Button, Chip, Dialog, EmptyState, FIELD_INPUT_CLASS, Panel, Tabs } from '../../ui';
@@ -201,7 +201,10 @@ export function PortalsTab(
                 <span className="truncate max-w-[280px] sm:max-w-[420px]">{website}</span>
               </span>
             ) : (
-              <span className="font-mono text-caption font-medium text-danger">⚠️ Missing website address</span>
+              <span className="inline-flex items-center gap-1 font-mono text-caption font-medium text-danger">
+                <TriangleAlert aria-hidden="true" className="h-3 w-3" />
+                Missing website address
+              </span>
             )}
             <span className="text-ink-muted">
               · {formatRelativeAge(p.last_scan_at, { prefix: 'Checked', empty: 'Never checked' })}

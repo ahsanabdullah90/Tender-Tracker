@@ -46,14 +46,17 @@ const chipTones: Record<ChipTone, string> = {
 export function Chip({
   tone = 'neutral',
   children,
-  className = ''
+  className = '',
+  title
 }: {
   tone?: ChipTone;
   children: React.ReactNode;
   className?: string;
+  title?: string;
 }) {
   return (
     <span
+      title={title}
       className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${chipTones[tone]} ${className}`}
     >
       {children}

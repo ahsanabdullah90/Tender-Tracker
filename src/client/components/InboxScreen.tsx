@@ -649,7 +649,8 @@ export function InboxScreen(props: InboxScreenProps) {
             {hiddenClosedTenders.length > 0 && !showClosedTenders && (
               <div className="flex items-center justify-between border-b border-line bg-surface-2 px-4 py-2 text-xs">
                 <span className="text-ink-muted">
-                  📁 <strong className="text-ink font-semibold">{hiddenClosedTenders.length}</strong> closed tender(s)
+                  <Archive aria-hidden="true" className="mr-1 inline h-3.5 w-3.5 align-[-3px]" />
+                  <strong className="text-ink font-semibold">{hiddenClosedTenders.length}</strong> closed tender(s)
                   hidden
                 </span>
                 <div className="flex items-center gap-2">

@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { keywordText } from '../../utils/format';
 
 interface HighlightedDescriptionProps {
   text: string;
@@ -10,7 +11,7 @@ interface HighlightedDescriptionProps {
  */
 export function HighlightedDescription({ text, keywords }: HighlightedDescriptionProps) {
   const cleanKeywords = useMemo(() => {
-    return keywords.map(k => k.replace(/^[✨🔍#\s]+/u, '').trim()).filter(k => k.length > 2);
+    return keywords.map(keywordText).filter(k => k.length > 2);
   }, [keywords]);
 
   const elements = useMemo(() => {

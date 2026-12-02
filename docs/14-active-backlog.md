@@ -35,6 +35,7 @@ This document tracks **active operational monitoring and completed feature works
 ## 1f. UI/UX Phase 4 — Polish (2026-12-02) — Implemented on branch `ui/phase-4-polish` (stacked on Phase 3)
 
 - **4.1 Copy pass (done):** sentence case across screens, plain section names (Reference documents, Verified facts, Recent scan logs), capitalised select options via `humanizeCode`; glossary of kept terms (tender, Track, Pass, Watching, Amended) is in the changelog.
+- **4.2 Icons for emoji (done):** Lucide icons replace UI emoji; the stored `✨` keyword marker renders as a sparkle icon; clipboard summary keeps emoji.
 
 ---
 
