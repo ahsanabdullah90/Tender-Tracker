@@ -35,6 +35,7 @@ This document tracks **active operational monitoring and completed feature works
 ## 1e. UI/UX Phase 3 — Screens (2026-12-02) — Implemented on branch `ui/phase-3-screens` (stacked on Phase 2)
 
 - **3.1 Lost outcome (done):** `Lost` status, Outcome column, confirmed Lost stage button, win rate `Won / (Won + Lost)`. No migration (no `CHECK` constraint on `pipeline_status`); retention keeps Lost like Won.
+- **3.2 Pipeline drag and drop (done):** native DnD, **Move to…** menu per card, Alt+Arrow keys, Undo toast on every move, confirmation for Lost/Pass, counts and *Drop a tender here* hints.
 
 ---
 

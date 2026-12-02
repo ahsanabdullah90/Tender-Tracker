@@ -62,7 +62,7 @@ function tender(i: number, status = 'New Opportunity') {
 }
 
 const INBOX = Array.from({ length: 60 }, (_, i) => tender(i));
-const PIPELINE = ['Under Review', 'Preparing Bid', 'Submitted', 'Won'].flatMap((s, si) =>
+const PIPELINE = ['Under Review', 'Preparing Bid', 'Submitted', 'Won', 'Lost'].flatMap((s, si) =>
   Array.from({ length: 3 }, (_, i) => tender(si * 3 + i, s))
 );
 
@@ -256,7 +256,7 @@ for (const vp of VIEWPORTS) {
     const m = await measure(page);
     await page.screenshot({ path: path.join(SHOT_DIR, `pipeline-${label}.png`) });
     const columnWidths = await page.evaluate(() =>
-      ['Reviewing', 'Preparing bid', 'Submitted', 'Won'].map(name => {
+      ['Reviewing', 'Preparing bid', 'Submitted', 'Outcome'].map(name => {
         const h = [...document.querySelectorAll('h2')].find(el => el.textContent?.trim() === name);
         return h?.parentElement?.parentElement?.getBoundingClientRect().width ?? 0;
       })

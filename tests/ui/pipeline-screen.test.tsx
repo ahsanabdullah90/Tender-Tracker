@@ -1,8 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { PipelineScreen, winRate } from '../../src/client/components/PipelineScreen.js';
 import type { Tender } from '../../src/shared/types.js';
+import { ToastProvider } from '../../src/client/ui/index.js';
 
 describe('PipelineScreen component', () => {
   const samplePipelineTenders: Tender[] = [
@@ -554,7 +555,7 @@ describe('PipelineScreen component', () => {
         onSetResultDate={vi.fn()}
       />
     );
-    const card = screen.getByRole('button', { name: /Lost Bid Tender/ });
+    const card = screen.getByRole('button', { name: /^Lost Bid Tender/ });
     expect(card).toHaveTextContent('Lost');
   });
 
@@ -578,5 +579,87 @@ describe('PipelineScreen component', () => {
     expect(screen.getByRole('dialog', { name: /Mark this bid as lost/ })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Mark as lost' }));
     expect(onStatusChange).toHaveBeenCalledWith('p-sub-9', 'Lost');
+  });
+
+  describe('drag and drop and Move to… (3.2)', () => {
+    const base = (id: string, title: string, pipeline_status: Tender['pipeline_status']): Tender => ({
+      ...samplePipelineTenders[0],
+      id,
+      title,
+      pipeline_status
+    });
+    const renderBoard = (onStatusChange = vi.fn().mockResolvedValue(undefined), tenders?: Tender[]) => {
+      render(
+        <ToastProvider>
+          <PipelineScreen
+            tenders={tenders ?? [base('dnd-1', 'Drag Me Tender', 'Under Review')]}
+            corrigenda={[]}
+            onStatusChange={onStatusChange}
+            onAcknowledgeCorrigendum={vi.fn()}
+            onSaveNotes={vi.fn()}
+            onToggleBookmark={vi.fn()}
+            onSetResultDate={vi.fn()}
+          />
+        </ToastProvider>
+      );
+      return onStatusChange;
+    };
+    const card = (title: string) =>
+      screen.getAllByTestId('pipeline-card').find(c => c.textContent?.includes(title)) as HTMLElement;
+    const drag = (title: string, target: HTMLElement) => {
+      const dataTransfer = { setData: vi.fn(), effectAllowed: '', dropEffect: '' };
+      fireEvent.dragStart(card(title), { dataTransfer });
+      fireEvent.dragOver(target, { dataTransfer });
+      fireEvent.drop(target, { dataTransfer });
+    };
+
+    it('shows a drop hint in empty columns and counts in headers', () => {
+      renderBoard();
+      expect(screen.getAllByText('Drop a tender here').length).toBeGreaterThanOrEqual(3);
+      expect(screen.getByLabelText('1 tenders')).toBeInTheDocument();
+    });
+
+    it('moves a card when dropped on another column and offers Undo', async () => {
+      const onStatusChange = renderBoard();
+      drag('Drag Me Tender', screen.getByTestId('drop-Submitted'));
+      await waitFor(() => expect(onStatusChange).toHaveBeenCalledWith('dnd-1', 'Submitted'));
+      const toast = await screen.findByText('Moved to Submitted');
+      const undo = within(toast.closest('[data-testid="toast"]') as HTMLElement).getByRole('button', { name: 'Undo' });
+      fireEvent.click(undo);
+      await waitFor(() => expect(onStatusChange).toHaveBeenLastCalledWith('dnd-1', 'Under Review'));
+    });
+
+    it('asks for confirmation when dropped on Lost or on the Passed archive', async () => {
+      const onStatusChange = renderBoard();
+      drag('Drag Me Tender', screen.getByTestId('drop-Lost'));
+      expect(onStatusChange).not.toHaveBeenCalled();
+      expect(screen.getByRole('dialog', { name: /Mark this bid as lost/ })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Keep as is' }));
+
+      drag('Drag Me Tender', screen.getByTestId('drop-Passed'));
+      expect(onStatusChange).not.toHaveBeenCalled();
+      expect(screen.getByRole('dialog', { name: /Pass Active Bid Pursuit/ })).toBeInTheDocument();
+    });
+
+    it('moves a card from its Move to… menu with the keyboard', async () => {
+      const user = userEvent.setup();
+      const onStatusChange = renderBoard();
+      await user.click(screen.getByRole('button', { name: 'Move Drag Me Tender to…' }));
+      const menu = screen.getByRole('menu');
+      expect(within(menu).queryByRole('menuitem', { name: 'Reviewing' })).toBeNull();
+      await user.keyboard('{Enter}');
+      expect(onStatusChange).toHaveBeenCalledWith('dnd-1', 'Preparing Bid');
+    });
+
+    it('moves a focused card to the next or previous stage with Alt+Arrow', async () => {
+      const onStatusChange = renderBoard(vi.fn().mockResolvedValue(undefined), [
+        base('dnd-2', 'Arrow Tender', 'Preparing Bid')
+      ]);
+      const btn = screen.getByRole('button', { name: /^Arrow Tender/ });
+      fireEvent.keyDown(btn, { key: 'ArrowRight', altKey: true });
+      await waitFor(() => expect(onStatusChange).toHaveBeenCalledWith('dnd-2', 'Submitted'));
+      fireEvent.keyDown(btn, { key: 'ArrowLeft', altKey: true });
+      await waitFor(() => expect(onStatusChange).toHaveBeenCalledWith('dnd-2', 'Under Review'));
+    });
   });
 });

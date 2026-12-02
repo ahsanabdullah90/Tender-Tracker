@@ -20,11 +20,19 @@ export interface ToastOptions {
   id?: string;
   /** Milliseconds before the toast closes itself. Defaults: 5s, errors 8s. */
   durationMs?: number;
+  /** One inline action, such as Undo. Choosing it runs the callback and closes the toast. */
+  action?: ToastAction;
+}
+
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
 }
 
 interface ToastItem extends Required<Pick<ToastOptions, 'tone' | 'title'>> {
   key: string;
   description?: string;
+  action?: ToastAction;
   durationMs: number;
   /** Bumped when a toast is replaced so its timer restarts. */
   version: number;
@@ -73,6 +81,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         tone,
         title: opts.title,
         description: opts.description,
+        action: opts.action,
         durationMs,
         version: (existing?.version ?? 0) + 1
       };
@@ -155,6 +164,18 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (key: stri
         <div className="font-semibold">{item.title}</div>
         {item.description && <div className="mt-0.5 break-words text-xs text-ink-muted">{item.description}</div>}
       </div>
+      {item.action && (
+        <button
+          type="button"
+          onClick={() => {
+            item.action?.onClick();
+            onDismiss(item.key);
+          }}
+          className="-my-0.5 shrink-0 cursor-pointer rounded-md px-2 py-1 text-xs font-semibold text-accent hover:bg-accent-soft"
+        >
+          {item.action.label}
+        </button>
+      )}
       <button
         type="button"
         aria-label="Dismiss notification"
