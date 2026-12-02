@@ -18,6 +18,23 @@
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="/brand/logo-landscape.png" />
+    <script>
+      // Applies the saved theme and display size before the first paint, so a dark-mode user never
+      // sees a light flash. Same keys and rules as src/client/theme.ts and src/client/displaySize.ts
+      // (tests/ui/theme-boot-script.test.ts keeps them in step).
+      (function () {
+        try {
+          var root = document.documentElement;
+          var pref = localStorage.getItem('tt_theme');
+          var systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (pref === 'dark' || (pref !== 'light' && systemDark)) root.classList.add('dark');
+          var size = localStorage.getItem('tt_display_size');
+          if (size === 'compact' || size === 'large') root.setAttribute('data-display-size', size);
+        } catch (e) {
+          /* storage blocked: React applies the defaults on mount */
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

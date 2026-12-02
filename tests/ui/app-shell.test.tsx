@@ -34,13 +34,12 @@ describe('AppShell component', () => {
 
     expect(screen.getByText('Tender Tracker')).toBeInTheDocument();
     expect(screen.queryByText(/sentinel/i)).not.toBeInTheDocument();
-    // 4.3: the sidebar logo is a small PNG with 2x/3x sources from public/brand, not the 512px icon.
+    // F6: the sidebar logo is the vector mark from public/brand (sharp at every size), not the 512px icon.
     const logo = document.querySelector('aside img')!;
-    expect(logo).toHaveAttribute('src', '/brand/logo-mark-28.png');
-    expect(logo.getAttribute('srcset')).toContain('/brand/logo-mark-56.png 2x');
-    for (const size of [28, 56, 84]) {
-      expect(fs.existsSync(path.resolve(__dirname, `../../public/brand/logo-mark-${size}.png`))).toBe(true);
-    }
+    expect(logo).toHaveAttribute('src', '/brand/logo-mark.svg');
+    const svg = fs.readFileSync(path.resolve(__dirname, '../../public/brand/logo-mark.svg'), 'utf8');
+    expect(svg).toMatch(/^<svg [^>]*viewBox="0 0 64 64"/);
+    expect(svg).not.toMatch(/<script|<image|href=/i);
   });
 
   it('navigates across grouped sidebar sections (Pursuit, Watchdog, System) and renders status badges', async () => {

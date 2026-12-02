@@ -125,6 +125,10 @@ export interface SourcesScreenProps {
   onEraseAll: () => Promise<void> | void;
 }
 
+/** Settings section stack: one column, two columns side by side at >=1920px (120rem). */
+export const SETTINGS_SECTIONS_CLASS =
+  'space-y-4 min-[120rem]:grid min-[120rem]:grid-cols-2 min-[120rem]:items-start min-[120rem]:gap-4 min-[120rem]:space-y-0';
+
 export function DataSection({
   title,
   description,

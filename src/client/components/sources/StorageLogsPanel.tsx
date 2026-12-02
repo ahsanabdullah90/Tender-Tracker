@@ -5,7 +5,7 @@ import { Button, Chip, Dialog } from '../../ui';
 import { RestoreBackupDialog } from './RestoreBackupDialog';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { formatBytes } from '../../utils/format';
-import { BackupEntry, DataSection, StorageSummary } from './shared';
+import { BackupEntry, DataSection, StorageSummary, SETTINGS_SECTIONS_CLASS } from './shared';
 import { asErrorLike } from '../../../shared/errors.js';
 
 interface StorageLogsPanelProps {
@@ -166,7 +166,7 @@ export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onR
 
   return (
     <>
-      <div className="space-y-4">
+      <div className={SETTINGS_SECTIONS_CLASS}>
         <DataSection
           title="Saved documents"
           description={

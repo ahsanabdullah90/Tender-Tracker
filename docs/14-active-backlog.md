@@ -15,7 +15,7 @@ The operator approved these items after Waves 4–5, the A-grade pass and UI/UX 
 - **F3 — `GOV-10` file splits (pending):** work down the allowlist in `tests/unit/file-size-governance.test.ts`, largest first (`App.tsx`, `InboxScreen.tsx`, `VaultTab.tsx`, `PortalsTab.tsx`, `crawlerEngine.ts`, …), lowering each ceiling in the same commit. Pure refactors.
 - **F4 — Seal saved browser logins (done):** the HITL window now runs in a throw-away Chromium context loaded from and saved to the sealed `data/sessions/<portal>/browser-state.sealed` (`hitlSessionStore.ts`, `SEC-10`); old persistent profiles are converted once and deleted. Decision: Playwright storage state instead of sealing the profile folder, because a profile also keeps cache, history and IndexedDB that cannot be sealed while Chromium runs. Trade-off: session-only data outside cookies and local storage (IndexedDB, service workers) is not kept between windows.
 - **F5 — Faster `npm run verify` and CI (pending):** profile and remove duplicate work without weakening checks; CI runs `test:visual` and `test:a11y`.
-- **F6 — Small UI follow-ups (pending):** Settings two-column grid at ≥1920px, theme class applied before first paint, SVG logo, visual spec for Settings pages and dark mode.
+- **F6 — Small UI follow-ups (done):** Settings section cards two to a row at ≥1920px (the Settings page widens to 100rem there); an inline script in `index.html` applies the saved theme and display size before first paint (same keys as `theme.ts` / `displaySize.ts`, pinned by `tests/ui/theme-boot-script.test.ts`); a vector mark `public/brand/logo-mark.svg`, redrawn from `icon.png`, replaces the three sidebar PNGs; `tests/visual/settings.spec.ts` covers every Settings section in light and dark and the no-flash boot. Favicons and the manifest icons stay PNG/ICO.
 
 ---
 
@@ -48,7 +48,7 @@ The operator approved these items after Waves 4–5, the A-grade pass and UI/UX 
 
 - **4.1 Copy pass (done):** sentence case across screens, plain section names (Reference documents, Verified facts, Recent scan logs), capitalised select options via `humanizeCode`; glossary of kept terms (tender, Track, Pass, Watching, Amended) is in the changelog.
 - **4.2 Icons for emoji (done):** Lucide icons replace UI emoji; the stored `✨` keyword marker renders as a sparkle icon; clipboard summary keeps emoji.
-- **4.3 Logo (done):** no SVG exists; sidebar uses `logo-mark-28/56/84.png` via `srcset` (resized from `icon.png`). An SVG logo would be sharper at every size if the designer can supply one.
+- **4.3 Logo (done):** the sidebar uses the vector `public/brand/logo-mark.svg` (F6), redrawn from `icon.png`; a designer may still refine it.
 - **4.4 Tender row (done):** title first, deadline right-aligned with red/amber bands plus _Urgent_/_Soon_ text, `ScoreMeter`, `LinkButton`/`IconButton`/link variants used for exports and banners.
 - **4.5 Command palette (done):** Ctrl+K on every screen; sections, scans, theme, display size, tender search by title or reference; accessible combobox/listbox; listed in the shortcuts dialog.
 - **4.6 Accessibility (done):** skip link + `<main>`, list semantics with `aria-current` and unread text, 32px icon targets, Popover/Flyout ARIA; axe scan of 5 screens x 2 themes reports 0 violations (`npm run test:a11y`).

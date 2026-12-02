@@ -32,7 +32,7 @@ Tender-Search/
 │   └── tessdata/                 # Offline Tesseract OCR language data
 ├── docs/                         # Technical documentation & architecture specs
 ├── public/                       # Static web assets served verbatim by Vite/Express
-│   ├── brand/                    # Application logos (logo-square.png, logo-landscape.png, logo-mark-28/56/84.png)
+│   ├── brand/                    # Application logos (logo-square.png, logo-landscape.png, logo-mark.svg)
 │   ├── manifest.webmanifest      # Standalone desktop PWA manifest
 │   └── favicon.ico / icons
 ├── scripts/                      # Standalone CLI tools, desktop tray host & maintenance scripts

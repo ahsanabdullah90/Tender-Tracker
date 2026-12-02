@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Download, Mail, RotateCw, Send } from 'lucide-react';
 import { Button, Chip, FIELD_INPUT_CLASS } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
-import { DataSection, DigestAlertCounts, Field, StorageSummary } from './shared';
+import { DataSection, DigestAlertCounts, Field, StorageSummary, SETTINGS_SECTIONS_CLASS } from './shared';
 import { FxRateSection, ToastAlertsSection } from './AlertSettingsSections';
 import { asErrorLike } from '../../../shared/errors.js';
 
@@ -94,7 +94,7 @@ export function AlertsExportPanel({ storage, onMessage, onReload, onDirtyChange 
   }, [storage, digestDirty, smtpDirty]);
 
   return (
-    <div className="space-y-4">
+    <div className={SETTINGS_SECTIONS_CLASS}>
       <DataSection
         title="Daily digest and closing alerts"
         description="Track bids closing soon and unacknowledged corrigenda, with optional daily 08:00 PKT webhook and email (SMTP) delivery."

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Button, Chip, FIELD_INPUT_CLASS } from '../../ui';
 import { apiMutate } from '../../utils/apiClient';
-import { DataSection, Field, StorageSummary } from './shared';
+import { DataSection, Field, StorageSummary, SETTINGS_SECTIONS_CLASS } from './shared';
 import { asErrorLike } from '../../../shared/errors.js';
 
 interface AiSettingsPanelProps {
@@ -121,7 +121,7 @@ export function AiSettingsPanel({
   };
 
   return (
-    <div className="space-y-4">
+    <div className={SETTINGS_SECTIONS_CLASS}>
       <DataSection
         title="Text AI (DeepSeek, Anthropic Claude or OpenAI-compatible)"
         description="Structured text extraction for digital PDFs, DOCX, local OCR cleanup, Paste URL extraction, Firm Vault cards, and Proposal Studio."

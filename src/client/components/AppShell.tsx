@@ -184,14 +184,7 @@ export function AppShell({
       </a>
       <aside className="flex h-full w-60 shrink-0 flex-col gap-4 border-r border-line bg-surface p-4">
         <div className="flex items-center gap-2.5 px-2 shrink-0">
-          <img
-            src="/brand/logo-mark-28.png"
-            srcSet="/brand/logo-mark-28.png 1x, /brand/logo-mark-56.png 2x, /brand/logo-mark-84.png 3x"
-            width={28}
-            height={28}
-            alt=""
-            className="h-7 w-7 shrink-0 object-contain"
-          />
+          <img src="/brand/logo-mark.svg" width={28} height={28} alt="" className="h-7 w-7 shrink-0 object-contain" />
           <span className="text-sm font-bold tracking-tight">Tender Tracker</span>
         </div>
 
