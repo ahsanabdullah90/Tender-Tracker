@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -32,6 +34,13 @@ describe('AppShell component', () => {
 
     expect(screen.getByText('Tender Tracker')).toBeInTheDocument();
     expect(screen.queryByText(/sentinel/i)).not.toBeInTheDocument();
+    // 4.3: the sidebar logo is a small PNG with 2x/3x sources from public/brand, not the 512px icon.
+    const logo = screen.getByRole('img', { name: 'Tender Tracker' });
+    expect(logo).toHaveAttribute('src', '/brand/logo-mark-28.png');
+    expect(logo.getAttribute('srcset')).toContain('/brand/logo-mark-56.png 2x');
+    for (const size of [28, 56, 84]) {
+      expect(fs.existsSync(path.resolve(__dirname, `../../public/brand/logo-mark-${size}.png`))).toBe(true);
+    }
   });
 
   it('navigates across grouped sidebar sections (Pursuit, Watchdog, System) and renders status badges', async () => {
