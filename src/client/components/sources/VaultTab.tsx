@@ -29,6 +29,38 @@ function inferUploadMimeType(file: File): string {
   return file.type || 'application/octet-stream';
 }
 
+const DAY_MS = 86_400_000;
+
+/** Expiry state of a dated card, for its status chip. */
+export function expiryStatus(
+  validUntil: string | null | undefined,
+  now = Date.now()
+): { tone: 'danger' | 'warn' | 'neutral'; label: string } | null {
+  if (!validUntil) return null;
+  const end = new Date(`${validUntil.slice(0, 10)}T23:59:59`).getTime();
+  if (Number.isNaN(end)) return null;
+  const days = Math.floor((end - now) / DAY_MS);
+  const date = new Date(end).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  if (end < now) return { tone: 'danger', label: `Expired ${date}` };
+  if (days <= 30) return { tone: 'warn', label: days === 0 ? 'Expires today' : `Expires in ${days} days` };
+  return { tone: 'neutral', label: `Valid until ${date}` };
+}
+
+const START_STEPS = [
+  {
+    title: 'Add your company',
+    body: 'Legal name, NTN, SECP and PEC/PSEB registrations, logo and letterhead. Add JV partners the same way.'
+  },
+  {
+    title: 'Upload past proposals, CVs and certificates',
+    body: 'Each file is read and indexed so Proposal Studio can reuse your own wording when it drafts.'
+  },
+  {
+    title: 'Check the facts and verify them',
+    body: 'Extract facts from a document or add them by hand. Only verified facts count in Gap analysis, which compares what a tender asks for with what your firm can prove.'
+  }
+];
+
 export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: number) => void } = {}) {
   const [companies, setCompanies] = useState<CompanyProfile[]>([]);
   const [selectedCompanyId, setSelectedCompanyId] = useState<string>('');
@@ -39,6 +71,8 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
 
   // Company form
   const [showCompanyForm, setShowCompanyForm] = useState(false);
+  const [docDialogOpen, setDocDialogOpen] = useState(false);
+  const [cardDialogOpen, setCardDialogOpen] = useState(false);
   const [editingCompanyId, setEditingCompanyId] = useState<string | null>(null);
   const [companyForm, setCompanyForm] = useState({
     legal_name: '',
@@ -223,6 +257,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
         lastTitle = res.document.title;
       }
       setDocTitle('');
+      setDocDialogOpen(false);
       if (validFiles.length === 1 && oversized.length === 0) {
         setMessage(`Indexed "${lastTitle}" (${totalChunks} RAG chunks).`);
       } else {
@@ -274,6 +309,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
       setCardTitle('');
       setCardValidUntil('');
       setCardNotes('');
+      setCardDialogOpen(false);
       setMessage('Knowledge card added (unverified). Click Verify to enable it for Gap Analysis.');
       await loadAll();
     } catch (errCaught) {
@@ -334,233 +370,392 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
         </div>
       )}
 
-      {/* 1. Companies Registry */}
-      <Panel className="p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Building2 className="h-4 w-4 text-accent" />
-            <h2 className="text-sm font-bold">Companies Registry (Lead & JV Partners)</h2>
-          </div>
+      {companies.length === 0 ? (
+        <Panel className="p-6">
+          <h2 className="text-lg font-bold">Start by adding your company</h2>
+          <p className="mt-1 max-w-2xl text-ink-muted">
+            The Firm Vault holds what your firm can prove. Gap analysis checks each tender against it, and Proposal
+            Studio drafts from it.
+          </p>
+          <ol data-testid="vault-get-started" className="mt-5 grid gap-4 md:grid-cols-3">
+            {START_STEPS.map((step, i) => (
+              <li key={step.title} className="flex gap-3 rounded-lg border border-line bg-surface-2 p-4">
+                <span
+                  aria-hidden="true"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent-soft font-mono text-sm font-bold text-accent"
+                >
+                  {i + 1}
+                </span>
+                <div>
+                  <div className="font-semibold text-ink">{step.title}</div>
+                  <p className="mt-1 text-body-sm text-ink-muted">{step.body}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
           <Button
-            size="sm"
+            variant="primary"
+            className="mt-5"
             onClick={() => {
-              if (showCompanyForm) {
-                setShowCompanyForm(false);
-                resetCompanyForm();
-              } else {
-                resetCompanyForm();
-                setShowCompanyForm(true);
-              }
+              resetCompanyForm();
+              setShowCompanyForm(true);
             }}
           >
-            <Plus className="h-3.5 w-3.5" />
-            Add Company
+            <Plus className="h-4 w-4" />
+            Add company
           </Button>
-        </div>
-
-        {showCompanyForm && (
-          <div className="grid gap-3 rounded-lg border border-line bg-surface-2 p-3 sm:grid-cols-2">
-            <Field label="Legal Name *">
-              <input
-                value={companyForm.legal_name}
-                onChange={e => setCompanyForm({ ...companyForm, legal_name: e.target.value })}
-                className={FIELD_INPUT_CLASS}
-              />
-            </Field>
-            <Field label="Short Name *">
-              <input
-                value={companyForm.short_name}
-                onChange={e => setCompanyForm({ ...companyForm, short_name: e.target.value })}
-                className={FIELD_INPUT_CLASS}
-              />
-            </Field>
-            <Field label="NTN">
-              <input
-                value={companyForm.ntn}
-                onChange={e => setCompanyForm({ ...companyForm, ntn: e.target.value })}
-                className={FIELD_INPUT_CLASS}
-              />
-            </Field>
-            <Field label="Sales Tax Regs (GST / PST / SRB / KPRA)">
-              <input
-                value={companyForm.sales_tax_regs}
-                onChange={e => setCompanyForm({ ...companyForm, sales_tax_regs: e.target.value })}
-                className={FIELD_INPUT_CLASS}
-              />
-            </Field>
-            <Field label="SECP No">
-              <input
-                value={companyForm.secp_no}
-                onChange={e => setCompanyForm({ ...companyForm, secp_no: e.target.value })}
-                className={FIELD_INPUT_CLASS}
-              />
-            </Field>
-            <Field label="PEC / PSEB Registrations">
-              <input
-                value={companyForm.pec_pseb_regs}
-                onChange={e => setCompanyForm({ ...companyForm, pec_pseb_regs: e.target.value })}
-                className={FIELD_INPUT_CLASS}
-              />
-            </Field>
-            <Field label="Annual Turnover (PKR)">
-              <input
-                value={companyForm.annual_turnover_pkr}
-                onChange={e => setCompanyForm({ ...companyForm, annual_turnover_pkr: e.target.value })}
-                className={FIELD_INPUT_CLASS}
-              />
-            </Field>
-            <Field label="Authorized Signatory Name">
-              <input
-                value={companyForm.authorized_signatory_name}
-                onChange={e => setCompanyForm({ ...companyForm, authorized_signatory_name: e.target.value })}
-                className={FIELD_INPUT_CLASS}
-              />
-            </Field>
-            <Field label="Signatory Designation">
-              <input
-                value={companyForm.authorized_signatory_designation}
-                onChange={e => setCompanyForm({ ...companyForm, authorized_signatory_designation: e.target.value })}
-                className={FIELD_INPUT_CLASS}
-              />
-            </Field>
-            <Field label="Registered Address">
-              <input
-                value={companyForm.registered_address}
-                onChange={e => setCompanyForm({ ...companyForm, registered_address: e.target.value })}
-                className={FIELD_INPUT_CLASS}
-              />
-            </Field>
-            <Field label="Company Logo (.png / .jpg)">
-              <input
-                type="file"
-                accept=".png,.jpg,.jpeg"
-                aria-label="Upload Company Logo"
-                className="block w-full text-xs text-ink-muted"
-                onChange={async e => {
-                  const f = e.target.files?.[0];
-                  if (!f) return;
-                  if (f.size > MAX_VAULT_UPLOAD_BYTES) {
-                    setMessage(`"${f.name}" exceeds the 10 MB limit.`);
-                    return;
-                  }
-                  try {
-                    setLogoUpload({ filename: f.name, base64: await fileToBase64(f) });
-                  } catch {
-                    setMessage('Could not read logo file.');
-                  }
-                }}
-              />
-              {logoUpload && <span className="mt-1 block text-2xs text-ok">Selected: {logoUpload.filename}</span>}
-            </Field>
-            <Field label="Letterhead Template (.docx / .png)">
-              <input
-                type="file"
-                accept=".docx,.png,.jpg,.jpeg"
-                aria-label="Upload Letterhead"
-                className="block w-full text-xs text-ink-muted"
-                onChange={async e => {
-                  const f = e.target.files?.[0];
-                  if (!f) return;
-                  if (f.size > MAX_VAULT_UPLOAD_BYTES) {
-                    setMessage(`"${f.name}" exceeds the 10 MB limit.`);
-                    return;
-                  }
-                  try {
-                    setLetterheadUpload({ filename: f.name, base64: await fileToBase64(f) });
-                  } catch {
-                    setMessage('Could not read letterhead file.');
-                  }
-                }}
-              />
-              {letterheadUpload && (
-                <span className="mt-1 block text-2xs text-ok">Selected: {letterheadUpload.filename}</span>
-              )}
-            </Field>
-            <div className="sm:col-span-2 flex justify-end gap-2">
+        </Panel>
+      ) : (
+        <>
+          {/* 1. Companies Registry */}
+          <Panel className="p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Building2 className="h-4 w-4 text-accent" />
+                <h2 className="text-sm font-bold">Companies Registry (Lead & JV Partners)</h2>
+              </div>
               <Button
                 size="sm"
-                variant="ghost"
                 onClick={() => {
-                  setShowCompanyForm(false);
                   resetCompanyForm();
+                  setShowCompanyForm(true);
                 }}
               >
-                Cancel
-              </Button>
-              <Button
-                size="sm"
-                variant="primary"
-                disabled={savingCompany || !companyForm.legal_name.trim() || !companyForm.short_name.trim()}
-                onClick={() => void handleSaveCompany()}
-              >
-                {savingCompany ? 'Saving…' : editingCompanyId ? 'Update Company' : 'Save Company'}
+                <Plus className="h-3.5 w-3.5" />
+                Add Company
               </Button>
             </div>
-          </div>
-        )}
-
-        {companies.length === 0 ? (
-          <p className="text-xs text-ink-muted">
-            No companies registered yet. Add your operating firm and JV partners to enable Firm Vault & Compliance Gap
-            Analysis.
-          </p>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {companies.map(c => (
-              <div
-                key={c.id}
-                className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${
-                  selectedCompanyId === c.id
-                    ? 'border-accent bg-accent-soft text-accent'
-                    : 'border-line bg-surface hover:bg-surface-2'
-                }`}
-              >
-                <button type="button" onClick={() => setSelectedCompanyId(c.id)} className="cursor-pointer text-left">
-                  <div className="font-bold">{c.short_name}</div>
-                  <div className="text-2xs text-ink-muted">
-                    {c.legal_name}
-                    {c.ntn ? ` · NTN ${c.ntn}` : ''}
-                  </div>
-                  {(c.logo_path || c.letterhead_path) && (
-                    <div className="mt-1 flex gap-1">
-                      {c.logo_path && <Chip tone="ok">Logo</Chip>}
-                      {c.letterhead_path && <Chip tone="ok">Letterhead</Chip>}
+            <div className="flex flex-wrap gap-2">
+              {companies.map(c => (
+                <div
+                  key={c.id}
+                  className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${
+                    selectedCompanyId === c.id
+                      ? 'border-accent bg-accent-soft text-accent'
+                      : 'border-line bg-surface hover:bg-surface-2'
+                  }`}
+                >
+                  <button
+                    type="button"
+                    aria-pressed={selectedCompanyId === c.id}
+                    onClick={() => setSelectedCompanyId(c.id)}
+                    className="cursor-pointer text-left"
+                  >
+                    <div className="font-bold">{c.short_name}</div>
+                    <div className="text-2xs text-ink-muted">
+                      {c.legal_name}
+                      {c.ntn ? ` · NTN ${c.ntn}` : ''}
                     </div>
-                  )}
-                </button>
-                <div className="flex items-center gap-1 pt-0.5">
-                  <button
-                    type="button"
-                    aria-label={`Edit ${c.short_name}`}
-                    onClick={() => openEditCompany(c)}
-                    className="cursor-pointer p-1 text-ink-muted hover:text-ink"
-                  >
-                    <Pencil className="h-3 w-3" />
+                    {(c.logo_path || c.letterhead_path) && (
+                      <div className="mt-1 flex gap-1">
+                        {c.logo_path && <Chip tone="ok">Logo</Chip>}
+                        {c.letterhead_path && <Chip tone="ok">Letterhead</Chip>}
+                      </div>
+                    )}
                   </button>
-                  <button
-                    type="button"
-                    aria-label={`Delete ${c.short_name}`}
-                    disabled={busyDeleteId === c.id}
-                    onClick={() => setConfirmDelete({ kind: 'company', id: c.id, label: c.short_name || c.legal_name })}
-                    className="cursor-pointer p-1 text-ink-muted hover:text-danger disabled:opacity-50"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </button>
+                  <div className="flex items-center gap-1 pt-0.5">
+                    <button
+                      type="button"
+                      aria-label={`Edit ${c.short_name}`}
+                      onClick={() => openEditCompany(c)}
+                      className="cursor-pointer p-1 text-ink-muted hover:text-ink"
+                    >
+                      <Pencil className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete ${c.short_name}`}
+                      disabled={busyDeleteId === c.id}
+                      onClick={() =>
+                        setConfirmDelete({ kind: 'company', id: c.id, label: c.short_name || c.legal_name })
+                      }
+                      className="cursor-pointer p-1 text-ink-muted hover:text-danger disabled:opacity-50"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
                 </div>
+              ))}
+            </div>
+          </Panel>
+
+          {/* 2. Reference Documents (Layer 1 & RAG Chunks) */}
+          <Panel className="p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <FileText className="h-4 w-4 text-accent" />
+                <h2 className="text-sm font-bold">Reference Documents & RAG Index (1,500-char Chunks)</h2>
               </div>
-            ))}
-          </div>
-        )}
-      </Panel>
+              <Button size="sm" disabled={!selectedCompanyId} onClick={() => setDocDialogOpen(true)}>
+                <Upload className="h-3.5 w-3.5" />
+                Upload documents
+              </Button>
+            </div>
 
-      {/* 2. Reference Documents (Layer 1 & RAG Chunks) */}
-      <Panel className="p-4 space-y-3">
-        <div className="flex items-center gap-2">
-          <FileText className="h-4 w-4 text-accent" />
-          <h2 className="text-sm font-bold">Reference Documents & RAG Index (1,500-char Chunks)</h2>
+            {filteredDocs.length === 0 ? (
+              <p className="text-xs text-ink-muted">
+                No documents yet. Upload past proposals, CVs, work orders or certificates.
+              </p>
+            ) : (
+              <ul className="divide-y divide-line rounded-lg border border-line">
+                {filteredDocs.map(doc => (
+                  <li key={doc.id} className="flex items-center justify-between gap-3 px-3 py-2.5 text-xs">
+                    <div className="min-w-0">
+                      <div className="truncate font-semibold">{doc.title}</div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-ink-muted">
+                        <Chip>{doc.doc_kind.replace(/_/g, ' ')}</Chip>
+                        <span>
+                          {formatBytes(doc.size_bytes)} · {doc.chunk_count} chunks
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        disabled={extractingDocId === doc.id || busyDeleteId === doc.id}
+                        onClick={() => void handleExtractCards(doc)}
+                      >
+                        {extractingDocId === doc.id ? 'Extracting…' : 'Extract Cards'}
+                      </Button>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${doc.title}`}
+                        disabled={busyDeleteId === doc.id}
+                        onClick={() => setConfirmDelete({ kind: 'document', id: doc.id, label: doc.title })}
+                        className="cursor-pointer p-1 text-ink-muted hover:text-danger disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Panel>
+
+          {/* 3. Typed Knowledge Cards (Layer 2A Verification Gate) */}
+          <Panel className="p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 text-accent" />
+                <h2 className="text-sm font-bold">Typed Knowledge Cards (Verified Facts Only)</h2>
+              </div>
+              <Button size="sm" disabled={!selectedCompanyId} onClick={() => setCardDialogOpen(true)}>
+                <Plus className="h-3.5 w-3.5" />
+                Add card
+              </Button>
+            </div>
+
+            {filteredCards.length === 0 ? (
+              <p className="text-xs text-ink-muted">
+                No facts yet. Extract them from a document above or add one by hand.
+              </p>
+            ) : (
+              <ul className="divide-y divide-line rounded-lg border border-line">
+                {filteredCards.map(card => {
+                  const expiry = expiryStatus(card.valid_until);
+                  return (
+                    <li key={card.id} className="flex items-center justify-between gap-3 px-3 py-2.5 text-xs">
+                      <div className="min-w-0 space-y-1">
+                        <div className="truncate font-semibold">{card.title}</div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Chip>{card.card_type.replace(/_/g, ' ')}</Chip>
+                          <Chip tone={card.verified ? 'ok' : 'warn'}>{card.verified ? 'Verified' : 'Unverified'}</Chip>
+                          {expiry && (
+                            <span data-testid="card-expiry">
+                              <Chip tone={expiry.tone}>{expiry.label}</Chip>
+                            </span>
+                          )}
+                        </div>
+                        {card.fields?.summary && <div className="text-ink-muted">{card.fields.summary}</div>}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <Button size="sm" variant="secondary" onClick={() => void handleToggleVerify(card)}>
+                          {card.verified ? 'Unverify' : 'Verify'}
+                        </Button>
+                        <button
+                          type="button"
+                          aria-label={`Delete card ${card.title}`}
+                          disabled={busyDeleteId === card.id}
+                          onClick={() => setConfirmDelete({ kind: 'card', id: card.id, label: card.title })}
+                          className="cursor-pointer p-1 text-ink-muted hover:text-danger disabled:opacity-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Panel>
+        </>
+      )}
+
+      <Dialog
+        open={showCompanyForm}
+        onClose={() => {
+          if (savingCompany) return;
+          setShowCompanyForm(false);
+          resetCompanyForm();
+        }}
+        title={editingCompanyId ? 'Edit company' : 'Add company'}
+        footer={
+          <>
+            <Button
+              onClick={() => {
+                setShowCompanyForm(false);
+                resetCompanyForm();
+              }}
+              disabled={savingCompany}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              disabled={savingCompany || !companyForm.legal_name.trim() || !companyForm.short_name.trim()}
+              onClick={() => void handleSaveCompany()}
+            >
+              {savingCompany ? 'Saving…' : editingCompanyId ? 'Update Company' : 'Save Company'}
+            </Button>
+          </>
+        }
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Legal Name *">
+            <input
+              value={companyForm.legal_name}
+              onChange={e => setCompanyForm({ ...companyForm, legal_name: e.target.value })}
+              className={FIELD_INPUT_CLASS}
+            />
+          </Field>
+          <Field label="Short Name *">
+            <input
+              value={companyForm.short_name}
+              onChange={e => setCompanyForm({ ...companyForm, short_name: e.target.value })}
+              className={FIELD_INPUT_CLASS}
+            />
+          </Field>
+          <Field label="NTN">
+            <input
+              value={companyForm.ntn}
+              onChange={e => setCompanyForm({ ...companyForm, ntn: e.target.value })}
+              className={FIELD_INPUT_CLASS}
+            />
+          </Field>
+          <Field label="Sales Tax Regs (GST / PST / SRB / KPRA)">
+            <input
+              value={companyForm.sales_tax_regs}
+              onChange={e => setCompanyForm({ ...companyForm, sales_tax_regs: e.target.value })}
+              className={FIELD_INPUT_CLASS}
+            />
+          </Field>
+          <Field label="SECP No">
+            <input
+              value={companyForm.secp_no}
+              onChange={e => setCompanyForm({ ...companyForm, secp_no: e.target.value })}
+              className={FIELD_INPUT_CLASS}
+            />
+          </Field>
+          <Field label="PEC / PSEB Registrations">
+            <input
+              value={companyForm.pec_pseb_regs}
+              onChange={e => setCompanyForm({ ...companyForm, pec_pseb_regs: e.target.value })}
+              className={FIELD_INPUT_CLASS}
+            />
+          </Field>
+          <Field label="Annual Turnover (PKR)">
+            <input
+              value={companyForm.annual_turnover_pkr}
+              onChange={e => setCompanyForm({ ...companyForm, annual_turnover_pkr: e.target.value })}
+              className={FIELD_INPUT_CLASS}
+            />
+          </Field>
+          <Field label="Authorized Signatory Name">
+            <input
+              value={companyForm.authorized_signatory_name}
+              onChange={e => setCompanyForm({ ...companyForm, authorized_signatory_name: e.target.value })}
+              className={FIELD_INPUT_CLASS}
+            />
+          </Field>
+          <Field label="Signatory Designation">
+            <input
+              value={companyForm.authorized_signatory_designation}
+              onChange={e => setCompanyForm({ ...companyForm, authorized_signatory_designation: e.target.value })}
+              className={FIELD_INPUT_CLASS}
+            />
+          </Field>
+          <Field label="Registered Address">
+            <input
+              value={companyForm.registered_address}
+              onChange={e => setCompanyForm({ ...companyForm, registered_address: e.target.value })}
+              className={FIELD_INPUT_CLASS}
+            />
+          </Field>
+          <Field label="Company Logo (.png / .jpg)">
+            <input
+              type="file"
+              accept=".png,.jpg,.jpeg"
+              aria-label="Upload Company Logo"
+              className="block w-full text-xs text-ink-muted"
+              onChange={async e => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                if (f.size > MAX_VAULT_UPLOAD_BYTES) {
+                  setMessage(`"${f.name}" exceeds the 10 MB limit.`);
+                  return;
+                }
+                try {
+                  setLogoUpload({ filename: f.name, base64: await fileToBase64(f) });
+                } catch {
+                  setMessage('Could not read logo file.');
+                }
+              }}
+            />
+            {logoUpload && <span className="mt-1 block text-2xs text-ok">Selected: {logoUpload.filename}</span>}
+          </Field>
+          <Field label="Letterhead Template (.docx / .png)">
+            <input
+              type="file"
+              accept=".docx,.png,.jpg,.jpeg"
+              aria-label="Upload Letterhead"
+              className="block w-full text-xs text-ink-muted"
+              onChange={async e => {
+                const f = e.target.files?.[0];
+                if (!f) return;
+                if (f.size > MAX_VAULT_UPLOAD_BYTES) {
+                  setMessage(`"${f.name}" exceeds the 10 MB limit.`);
+                  return;
+                }
+                try {
+                  setLetterheadUpload({ filename: f.name, base64: await fileToBase64(f) });
+                } catch {
+                  setMessage('Could not read letterhead file.');
+                }
+              }}
+            />
+            {letterheadUpload && (
+              <span className="mt-1 block text-2xs text-ok">Selected: {letterheadUpload.filename}</span>
+            )}
+          </Field>
         </div>
+      </Dialog>
 
-        <div className="grid gap-3 sm:grid-cols-3">
+      <Dialog
+        open={docDialogOpen}
+        onClose={() => {
+          if (!uploadingDoc) setDocDialogOpen(false);
+        }}
+        title="Upload documents"
+        subtitle="PDF, Word (.docx), text or Markdown, up to 10 MB each. Choose several files at once if you like."
+        footer={
+          <Button onClick={() => setDocDialogOpen(false)} disabled={uploadingDoc}>
+            Done
+          </Button>
+        }
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Document Title">
             <input
               value={docTitle}
@@ -582,79 +777,58 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
               ))}
             </select>
           </Field>
-          <div className="flex items-end">
-            <label
-              tabIndex={0}
-              onKeyDown={e => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  (e.currentTarget.querySelector('input[type="file"]') as HTMLInputElement | null)?.click();
-                }
+          <label
+            tabIndex={0}
+            onKeyDown={e => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                (e.currentTarget.querySelector('input[type="file"]') as HTMLInputElement | null)?.click();
+              }
+            }}
+            className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-surface-2 px-3 text-xs font-semibold hover:bg-surface focus:outline-none focus:ring-2 focus:ring-accent sm:col-span-2"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            <span>{uploadingDoc ? 'Indexing…' : 'Upload PDF / DOCX'}</span>
+            <input
+              type="file"
+              multiple
+              accept=".pdf,.docx,.txt,.md"
+              className="sr-only"
+              tabIndex={-1}
+              disabled={uploadingDoc || !selectedCompanyId}
+              onChange={e => {
+                const list = e.target.files ? Array.from(e.target.files) : [];
+                if (list.length > 0) void handleUploadDocuments(list);
+                e.target.value = '';
               }}
-              className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-surface-2 px-3 text-xs font-semibold hover:bg-surface focus:outline-none focus:ring-2 focus:ring-accent"
+            />
+          </label>
+        </div>
+      </Dialog>
+
+      <Dialog
+        open={cardDialogOpen}
+        onClose={() => {
+          if (!savingCard) setCardDialogOpen(false);
+        }}
+        title="Add card"
+        subtitle="New cards start unverified. Verify a card to use it in Gap analysis."
+        footer={
+          <>
+            <Button onClick={() => setCardDialogOpen(false)} disabled={savingCard}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              disabled={savingCard || !selectedCompanyId || !cardTitle.trim()}
+              onClick={() => void handleCreateCard()}
             >
-              <Upload className="h-3.5 w-3.5" />
-              <span>{uploadingDoc ? 'Indexing…' : 'Upload PDF / DOCX'}</span>
-              <input
-                type="file"
-                multiple
-                accept=".pdf,.docx,.txt,.md"
-                className="sr-only"
-                tabIndex={-1}
-                disabled={uploadingDoc || !selectedCompanyId}
-                onChange={e => {
-                  const list = e.target.files ? Array.from(e.target.files) : [];
-                  if (list.length > 0) void handleUploadDocuments(list);
-                  e.target.value = '';
-                }}
-              />
-            </label>
-          </div>
-        </div>
-
-        {filteredDocs.length > 0 && (
-          <div className="divide-y divide-line rounded-lg border border-line">
-            {filteredDocs.map(doc => (
-              <div key={doc.id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
-                <div>
-                  <span className="font-semibold">{doc.title}</span> <Chip>{doc.doc_kind.replace(/_/g, ' ')}</Chip>{' '}
-                  <span className="text-ink-muted">
-                    {formatBytes(doc.size_bytes)} · {doc.chunk_count} chunks
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={extractingDocId === doc.id || busyDeleteId === doc.id}
-                    onClick={() => void handleExtractCards(doc)}
-                  >
-                    {extractingDocId === doc.id ? 'Extracting…' : 'Extract Cards'}
-                  </Button>
-                  <button
-                    type="button"
-                    aria-label={`Delete ${doc.title}`}
-                    disabled={busyDeleteId === doc.id}
-                    onClick={() => setConfirmDelete({ kind: 'document', id: doc.id, label: doc.title })}
-                    className="cursor-pointer text-ink-muted hover:text-danger disabled:opacity-50"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </Panel>
-
-      {/* 3. Typed Knowledge Cards (Layer 2A Verification Gate) */}
-      <Panel className="p-4 space-y-3">
-        <div className="flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 text-accent" />
-          <h2 className="text-sm font-bold">Typed Knowledge Cards (Verified Facts Only)</h2>
-        </div>
-
-        <div className="grid gap-3 sm:grid-cols-4">
+              {savingCard ? 'Adding…' : 'Add Card'}
+            </Button>
+          </>
+        }
+      >
+        <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Card Type">
             <select
               value={cardType}
@@ -684,58 +858,16 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
               className={FIELD_INPUT_CLASS}
             />
           </Field>
-          <div className="flex items-end">
-            <Button
-              variant="primary"
-              className="w-full"
-              disabled={savingCard || !selectedCompanyId || !cardTitle.trim()}
-              onClick={() => void handleCreateCard()}
-            >
-              {savingCard ? 'Adding…' : 'Add Card'}
-            </Button>
-          </div>
+          <Field label="Summary / Metric (optional)">
+            <input
+              value={cardNotes}
+              onChange={e => setCardNotes(e.target.value)}
+              placeholder="Contract value, client, experience years, or certificate number"
+              className={FIELD_INPUT_CLASS}
+            />
+          </Field>
         </div>
-        <Field label="Summary / Metric (optional)">
-          <input
-            value={cardNotes}
-            onChange={e => setCardNotes(e.target.value)}
-            placeholder="Contract value, client, experience years, or certificate number"
-            className={FIELD_INPUT_CLASS}
-          />
-        </Field>
-
-        {filteredCards.length > 0 && (
-          <div className="divide-y divide-line rounded-lg border border-line">
-            {filteredCards.map(card => (
-              <div key={card.id} className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
-                <div className="space-y-0.5">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-semibold">{card.title}</span>
-                    <Chip>{card.card_type.replace(/_/g, ' ')}</Chip>
-                    <Chip tone={card.verified ? 'ok' : 'warn'}>{card.verified ? 'Verified' : 'Unverified'}</Chip>
-                    {card.valid_until && <span className="text-ink-muted">Valid until {card.valid_until}</span>}
-                  </div>
-                  {card.fields?.summary && <div className="text-ink-muted">{card.fields.summary}</div>}
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button size="sm" variant="secondary" onClick={() => void handleToggleVerify(card)}>
-                    {card.verified ? 'Unverify' : 'Verify'}
-                  </Button>
-                  <button
-                    type="button"
-                    aria-label={`Delete card ${card.title}`}
-                    disabled={busyDeleteId === card.id}
-                    onClick={() => setConfirmDelete({ kind: 'card', id: card.id, label: card.title })}
-                    className="cursor-pointer text-ink-muted hover:text-danger disabled:opacity-50"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </Panel>
+      </Dialog>
 
       <Dialog
         open={Boolean(confirmDelete)}

@@ -404,11 +404,13 @@ describe('Phase 4 & 5 UI: VaultTab & Detail Proposal/Gap Sub-tabs', () => {
       expect(screen.getByText('PEC Renewal 2026')).toBeInTheDocument();
     });
 
-    // Document input allows multi-file upload
+    // Document input allows multi-file upload (3.6: it now lives in the Upload documents dialog)
+    await user.click(screen.getByRole('button', { name: 'Upload documents' }));
     const uploadText = screen.getByText('Upload PDF / DOCX');
     const fileInput = uploadText.parentElement?.querySelector('input[type="file"]') as HTMLInputElement | null;
     expect(fileInput?.multiple).toBe(true);
 
+    await user.click(screen.getByRole('button', { name: 'Done' }));
     // Click Extract Cards
     await user.click(screen.getByRole('button', { name: 'Extract Cards' }));
     await waitFor(() => {
