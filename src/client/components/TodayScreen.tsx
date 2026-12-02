@@ -325,13 +325,9 @@ export function TodayScreen(props: TodayScreenProps) {
             icon={<Globe className="h-4 w-4" />}
             count={portalIssues}
             action={
-              <button
-                type="button"
-                onClick={props.onOpenPortals}
-                className="shrink-0 cursor-pointer text-xs font-semibold text-accent hover:underline"
-              >
+              <Button variant="link" size="inline" onClick={props.onOpenPortals} className="shrink-0 text-xs">
                 Open Portals →
-              </button>
+              </Button>
             }
           >
             {portalIssues === 0 ? (
@@ -380,13 +376,9 @@ export function TodayScreen(props: TodayScreenProps) {
             icon={<ShieldAlert className="h-4 w-4" />}
             count={vaultCount}
             action={
-              <button
-                type="button"
-                onClick={props.onOpenVault}
-                className="shrink-0 cursor-pointer text-xs font-semibold text-accent hover:underline"
-              >
+              <Button variant="link" size="inline" onClick={props.onOpenVault} className="shrink-0 text-xs">
                 Open Firm Vault →
-              </button>
+              </Button>
             }
           >
             {vaultCount === 0 ? (

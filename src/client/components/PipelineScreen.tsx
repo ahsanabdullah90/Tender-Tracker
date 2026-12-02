@@ -18,6 +18,7 @@ import {
   DeadlineChip,
   DocStatusChip,
   EmptyState,
+  LinkButton,
   LoadingRegion,
   MenuButton,
   Panel,
@@ -712,13 +713,14 @@ export function PipelineScreen(props: PipelineScreenProps) {
         <h1 className="text-xl font-bold">Pipeline</h1>
         <span className="font-mono text-sm text-ink-muted">{working.length}</span>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <a
+          <LinkButton
             href="/api/export/ics?scope=pipeline"
+            download
             aria-label="Export pipeline calendar (.ics)"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-semibold text-ink hover:bg-surface-2"
+            title="Add your pipeline deadlines to a calendar app"
           >
-            <Calendar className="h-4 w-4 text-accent" /> Export .ics
-          </a>
+            <Calendar aria-hidden="true" className="h-4 w-4 text-accent" /> Export .ics
+          </LinkButton>
           <button
             type="button"
             aria-expanded={showArchive}

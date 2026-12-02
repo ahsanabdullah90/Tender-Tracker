@@ -74,6 +74,7 @@ Each card says plainly when there is nothing to do. The alerts below also appear
 ### 4. Reviewing the Inbox & Provenance Badges
 
 The **Inbox** holds newly discovered opportunities that matched your domain keywords:
+- **Reading a row**: the title comes first, with the time left on the right (**red** with an alarm icon when it closes within 24 hours, **amber** with a clock within 3 days). The second line shows the organisation, portal and domain tracks, then any status chips, the match score as a short bar with its percentage, and icons for documents, amendments and bookmarks. A dot before the title marks a tender you have not opened yet.
 - **Deadline Provenance Badges**: Below the closing date, a badge shows where the deadline came from (`Verified from corrigendum`, `Verified from tender document`, `Portal listing date`, `No deadline · Portal HTML only`, or `Fetching documents in the background…`).
 - **Operator Review Banner (`Review: ...`)**: Tenders flagged because a corrigendum or re-scan moved the deadline earlier, cancelled the notice, or suggested an uncertain past deadline appear at the top of the list with a red **Review** chip:
   - Click **Confirm** to clear the review flag and keep the tender.

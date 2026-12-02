@@ -14,6 +14,8 @@ import {
   Button,
   Dialog,
   EmptyState,
+  IconButton,
+  LinkButton,
   LoadingRegion,
   Panel,
   Skeleton,
@@ -519,30 +521,24 @@ export function InboxScreen(props: InboxScreenProps) {
           </Button>
         )}
 
-        <a
-          href={exportCsvUrl}
-          download
-          className="inline-flex h-10 items-center gap-2 rounded-lg border border-line bg-surface px-3.5 text-sm font-semibold text-ink hover:bg-surface-2"
-          title="Export filtered Inbox tenders to CSV"
-        >
-          <Download className="h-4 w-4" />
+        <LinkButton href={exportCsvUrl} download title="Export filtered Inbox tenders to CSV">
+          <Download aria-hidden="true" className="h-4 w-4" />
           Export CSV
-        </a>
+        </LinkButton>
 
         <Button onClick={() => setAddingManual(true)}>
           <Plus className="h-4 w-4" />
           Add tender
         </Button>
 
-        <button
-          type="button"
-          onClick={() => setShortcutsOpen(true)}
-          aria-label="Keyboard shortcuts"
+        <IconButton
+          label="Keyboard shortcuts"
           title="Keyboard shortcuts (?)"
-          className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border border-line bg-surface text-ink-muted hover:bg-surface-2 hover:text-ink"
+          variant="secondary"
+          onClick={() => setShortcutsOpen(true)}
         >
           <CircleHelp aria-hidden="true" className="h-4 w-4" />
-        </button>
+        </IconButton>
 
         {props.headerActions}
       </div>
@@ -654,22 +650,20 @@ export function InboxScreen(props: InboxScreenProps) {
                   hidden
                 </span>
                 <div className="flex items-center gap-2">
-                  <button
-                    type="button"
+                  <Button
+                    variant="link-danger"
+                    size="inline"
                     onClick={() => setConfirmBulk({ kind: 'delete', tenders: hiddenClosedTenders })}
                     disabled={bulkBusy}
-                    className="font-semibold text-danger hover:underline cursor-pointer"
                   >
                     {deletingClosed ? 'Deleting…' : 'Delete now'}
-                  </button>
-                  <span className="text-line">•</span>
-                  <button
-                    type="button"
-                    onClick={() => setShowClosedTenders(true)}
-                    className="font-semibold text-accent hover:underline cursor-pointer"
-                  >
+                  </Button>
+                  <span aria-hidden="true" className="text-line">
+                    •
+                  </span>
+                  <Button variant="link" size="inline" onClick={() => setShowClosedTenders(true)}>
                     Show closed
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}

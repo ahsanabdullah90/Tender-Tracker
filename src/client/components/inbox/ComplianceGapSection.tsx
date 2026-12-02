@@ -120,13 +120,9 @@ export function ComplianceGapSection({ tender, onTenderUpdated, onOpenVault }: C
       {companies.length === 0 && onOpenVault && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-line bg-surface px-3 py-2 text-xs text-ink-muted">
           <span>No companies registered in Firm Vault yet.</span>
-          <button
-            type="button"
-            onClick={onOpenVault}
-            className="cursor-pointer font-semibold text-accent hover:underline"
-          >
+          <Button variant="link" size="inline" onClick={onOpenVault}>
             Open Firm Vault →
-          </button>
+          </Button>
         </div>
       )}
 

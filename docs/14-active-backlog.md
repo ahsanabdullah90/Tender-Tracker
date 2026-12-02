@@ -37,6 +37,7 @@ This document tracks **active operational monitoring and completed feature works
 - **4.1 Copy pass (done):** sentence case across screens, plain section names (Reference documents, Verified facts, Recent scan logs), capitalised select options via `humanizeCode`; glossary of kept terms (tender, Track, Pass, Watching, Amended) is in the changelog.
 - **4.2 Icons for emoji (done):** Lucide icons replace UI emoji; the stored `✨` keyword marker renders as a sparkle icon; clipboard summary keeps emoji.
 - **4.3 Logo (done):** no SVG exists; sidebar uses `logo-mark-28/56/84.png` via `srcset` (resized from `icon.png`). An SVG logo would be sharper at every size if the designer can supply one.
+- **4.4 Tender row (done):** title first, deadline right-aligned with red/amber bands plus *Urgent*/*Soon* text, `ScoreMeter`, `LinkButton`/`IconButton`/link variants used for exports and banners.
 
 ---
 

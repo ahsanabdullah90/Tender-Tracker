@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Check, ChevronDown, Globe, Search, SlidersHorizontal, X } from 'lucide-react';
 import type { DomainTrack } from '../../../shared/types';
-import { Flyout, Popover } from '../../ui';
+import { Button, Flyout, Popover } from '../../ui';
 import type { InboxSortBy, PortalSummaryItem } from './inboxFilters';
 
 export type { PortalSummaryItem };
@@ -357,13 +357,9 @@ export function InboxFilterBar(props: InboxFilterBarProps) {
                 Show closed tenders ({props.hiddenClosedCount})
               </label>
               {props.onManageKeywords && (
-                <button
-                  type="button"
-                  onClick={props.onManageKeywords}
-                  className="cursor-pointer text-xs font-semibold text-accent hover:underline"
-                >
+                <Button variant="link" size="inline" onClick={props.onManageKeywords} className="text-xs">
                   Manage keywords →
-                </button>
+                </Button>
               )}
             </div>
           )}

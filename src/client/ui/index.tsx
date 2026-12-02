@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { RotateCw, X } from 'lucide-react';
+import { AlarmClock, Clock, RotateCw, X } from 'lucide-react';
 
 /* Shared building blocks. Every screen uses these, so the look stays consistent. */
 
@@ -9,29 +9,72 @@ export type { ToastAction, ToastApi, ToastOptions, ToastTone } from './toast';
 export const FIELD_INPUT_CLASS =
   'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm placeholder:text-ink-muted';
 
-type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+/** `link` and `link-danger` look like inline text links (for banners and card footers). */
+type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'link' | 'link-danger';
+/** `inline` has no fixed height or padding, for text-link buttons inside a sentence or banner. */
+type ButtonSize = 'sm' | 'md' | 'inline';
 
 const buttonStyles: Record<ButtonVariant, string> = {
   primary: 'bg-accent text-accent-ink border-transparent hover:brightness-110',
   secondary: 'bg-surface text-ink border-line hover:bg-surface-2',
   ghost: 'bg-transparent text-ink-muted border-transparent hover:bg-surface-2 hover:text-ink',
-  danger: 'bg-surface text-danger border-danger hover:bg-danger-soft'
+  danger: 'bg-surface text-danger border-danger hover:bg-danger-soft',
+  link: 'bg-transparent text-accent border-transparent hover:underline',
+  'link-danger': 'bg-transparent text-danger border-transparent hover:underline'
 };
+
+const buttonSizes: Record<ButtonSize, string> = {
+  sm: 'h-8 px-3 text-body-sm',
+  md: 'h-10 px-4',
+  inline: 'px-0.5'
+};
+
+/** The class list shared by `Button` and `LinkButton`, so a link can look exactly like a button. */
+export function buttonClasses(variant: ButtonVariant = 'secondary', size: ButtonSize = 'md', className = ''): string {
+  return `inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg border font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${buttonSizes[size]} ${buttonStyles[variant]} ${className}`;
+}
 
 export const Button = React.forwardRef<
   HTMLButtonElement,
-  React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; size?: 'sm' | 'md' }
+  React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; size?: ButtonSize }
 >(({ variant = 'secondary', size = 'md', className = '', type = 'button', ...rest }, ref) => (
+  <button ref={ref} type={type} className={buttonClasses(variant, size, className)} {...rest} />
+));
+Button.displayName = 'Button';
+
+/** A link (for example a download or export) styled as a button. */
+export const LinkButton = React.forwardRef<
+  HTMLAnchorElement,
+  React.AnchorHTMLAttributes<HTMLAnchorElement> & { variant?: ButtonVariant; size?: ButtonSize }
+>(({ variant = 'secondary', size = 'md', className = '', ...rest }, ref) => (
+  <a ref={ref} className={buttonClasses(variant, size, className)} {...rest} />
+));
+LinkButton.displayName = 'LinkButton';
+
+/**
+ * A square button that shows only an icon. `label` is required and becomes the accessible name and
+ * the tooltip. Sizes are 32px (`sm`) or 40px (`md`), so the click target is never smaller than 32px.
+ */
+export const IconButton = React.forwardRef<
+  HTMLButtonElement,
+  Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label'> & {
+    label: string;
+    variant?: Exclude<ButtonVariant, 'link' | 'link-danger'>;
+    size?: 'sm' | 'md';
+  }
+>(({ label, variant = 'ghost', size = 'md', className = '', type = 'button', title, ...rest }, ref) => (
   <button
     ref={ref}
     type={type}
-    className={`inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg border font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
-      size === 'sm' ? 'h-8 px-3 text-body-sm' : 'h-10 px-4'
+    aria-label={label}
+    title={title ?? label}
+    className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-lg border transition disabled:cursor-not-allowed disabled:opacity-50 ${
+      size === 'sm' ? 'h-8 w-8' : 'h-10 w-10'
     } ${buttonStyles[variant]} ${className}`}
     {...rest}
   />
 ));
-Button.displayName = 'Button';
+IconButton.displayName = 'IconButton';
 
 type ChipTone = 'neutral' | 'accent' | 'danger' | 'warn' | 'ok';
 
@@ -57,7 +100,7 @@ export function Chip({
   return (
     <span
       title={title}
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${chipTones[tone]} ${className}`}
+      className={`relative inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${chipTones[tone]} ${className}`}
     >
       {children}
     </span>
@@ -156,16 +199,57 @@ export function Tabs<T extends string>({
   );
 }
 
-/** Shows time left to close. Red under 24 hours. Callers re-render to keep it current. */
-export function DeadlineChip({ closingDate }: { closingDate: string | null }) {
-  if (!closingDate) return <Chip>No deadline stated</Chip>;
+/** How close a deadline is: `urgent` under 24 hours, `soon` under 72 hours. */
+export function deadlineUrgency(closingDate: string | null, now = Date.now()): 'urgent' | 'soon' | null {
+  if (!closingDate) return null;
+  const hours = (new Date(closingDate).getTime() - now) / 3_600_000;
+  if (!Number.isFinite(hours) || hours < 0) return null;
+  return hours < 24 ? 'urgent' : hours < 72 ? 'soon' : null;
+}
+
+/**
+ * Shows time left to close. Red with an alarm icon under 24 hours, amber with a clock under 72
+ * hours; screen readers hear "Urgent" or "Soon" first, so the meaning never relies on colour.
+ * Callers re-render to keep it current.
+ */
+export function DeadlineChip({ closingDate, className = '' }: { closingDate: string | null; className?: string }) {
+  if (!closingDate) return <Chip className={className}>No deadline stated</Chip>;
   const targetMs = new Date(closingDate).getTime();
-  if (!Number.isFinite(targetMs)) return <Chip>Date unclear</Chip>;
+  if (!Number.isFinite(targetMs)) return <Chip className={className}>Date unclear</Chip>;
   const hours = (targetMs - Date.now()) / 3_600_000;
-  if (hours < 0) return <Chip>Closed</Chip>;
+  if (hours < 0) return <Chip className={className}>Closed</Chip>;
   const label =
     hours < 48 ? `Closes in ${Math.max(1, Math.floor(hours))}h` : `Closes in ${Math.floor(hours / 24)} days`;
-  return <Chip tone={hours < 24 ? 'danger' : 'neutral'}>{label}</Chip>;
+  const urgency = deadlineUrgency(closingDate);
+  if (!urgency) return <Chip className={className}>{label}</Chip>;
+  const Icon = urgency === 'urgent' ? AlarmClock : Clock;
+  return (
+    <Chip
+      tone={urgency === 'urgent' ? 'danger' : 'warn'}
+      className={className}
+      title={urgency === 'urgent' ? 'Closes within 24 hours' : 'Closes within 3 days'}
+    >
+      <Icon aria-hidden="true" className="h-3 w-3 shrink-0" />
+      <span className="sr-only">{urgency === 'urgent' ? 'Urgent: ' : 'Soon: '}</span>
+      {label}
+    </Chip>
+  );
+}
+
+/** Match score as a small bar plus the number, e.g. ▮▮▮▯ 72%. */
+export function ScoreMeter({ score, className = '' }: { score: number; className?: string }) {
+  const value = Math.max(0, Math.min(100, Math.round(score)));
+  return (
+    <span className={`relative inline-flex shrink-0 items-center gap-1 ${className}`} title={`Match score ${value}%`}>
+      <span aria-hidden="true" className="h-1.5 w-8 overflow-hidden rounded-full bg-surface-2 forced-colors:border">
+        <span className="block h-full rounded-full bg-accent" style={{ width: `${value}%` }} />
+      </span>
+      <span className="font-mono text-2xs font-semibold text-ink-muted">
+        <span className="sr-only">Match </span>
+        {value}%
+      </span>
+    </span>
+  );
 }
 
 export function EmptyState({

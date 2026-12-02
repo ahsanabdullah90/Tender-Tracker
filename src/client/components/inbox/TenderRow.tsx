@@ -1,6 +1,6 @@
 import { Paperclip, TriangleAlert, Bookmark, Sparkles } from 'lucide-react';
 import { Tender, DocumentQueueStatus } from '../../../shared/types';
-import { Chip, DeadlineChip, DocStatusChip } from '../../ui';
+import { Chip, DeadlineChip, DocStatusChip, ScoreMeter } from '../../ui';
 import { asList, isSemanticKeyword } from '../../utils/format';
 import { getTenderDocProcessingState } from './Detail';
 
@@ -13,11 +13,11 @@ interface TenderRowProps {
 }
 
 /*
-  Two-line row: the title (up to two lines; one line in Compact display size),
-  then one metadata line with the deadline and status chips, organisation,
-  portal and domain tracks (truncated), and the document / amendment /
-  bookmark indicators on the right. Compact also tightens the padding and
-  drops the estimated value.
+  Two-line row: the title first (up to two lines; one line in Compact display size)
+  with the deadline right-aligned beside it, then one line with the organisation,
+  portal and domain tracks (truncated), status chips, the match-score meter, the
+  estimated value and the document / amendment / bookmark indicators. Compact also
+  tightens the padding and drops the estimated value.
 */
 export function TenderRow({ tender, docQueue, selected, unread, onSelect }: TenderRowProps) {
   const tracks = asList<string>(tender.domain_tracks);
@@ -32,7 +32,7 @@ export function TenderRow({ tender, docQueue, selected, unread, onSelect }: Tend
       onClick={onSelect}
       data-tender-id={tender.id}
       aria-current={selected ? 'true' : undefined}
-      className={`block w-full cursor-pointer border-b border-line px-4 py-2.5 text-left transition-colors compact:px-3 compact:py-1.5 ${
+      className={`relative block w-full cursor-pointer border-b border-line px-4 py-2.5 text-left transition-colors compact:px-3 compact:py-1.5 ${
         selected ? 'bg-accent-soft' : 'hover:bg-surface-2'
       }`}
     >
@@ -50,31 +50,27 @@ export function TenderRow({ tender, docQueue, selected, unread, onSelect }: Tend
         <span className="line-clamp-2 min-w-0 flex-1 text-sm font-semibold leading-snug compact:line-clamp-1">
           {tender.title}
         </span>
-        {tender.estimated_value && (
-          <span className="mt-0.5 shrink-0 rounded bg-surface-2 px-1.5 py-0.5 font-mono text-2xs font-medium text-ink compact:hidden">
-            {tender.estimated_value}
-          </span>
-        )}
+        <DeadlineChip closingDate={tender.closing_date} className="ml-auto shrink-0" />
       </div>
 
-      <div className="mt-1 flex items-center gap-1.5 compact:mt-0.5">
+      <div className="mt-1 flex items-center gap-1.5 pl-4 compact:mt-0.5" data-testid="row-meta">
+        <span className="min-w-0 flex-1 truncate text-xs text-ink-muted" title={meta}>
+          {meta}
+        </span>
         {Boolean(tender.needs_review) && <Chip tone="danger">Review</Chip>}
         {tender.pipeline_status === 'Watching' && <Chip tone="warn">Watching</Chip>}
-        <DeadlineChip closingDate={tender.closing_date} />
-        {tender.match_score > 0 && (
-          <span className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 font-mono text-2xs font-semibold text-ink-muted">
-            {tender.match_score}%
-          </span>
-        )}
         {isSemanticMatch && (
           <span className="shrink-0 rounded bg-accent-soft px-1.5 py-0.5 text-2xs font-semibold text-accent">
             <Sparkles aria-hidden="true" className="mr-0.5 inline h-3 w-3 align-[-2px]" />
             Semantic
           </span>
         )}
-        <span className="min-w-0 flex-1 truncate text-xs text-ink-muted" title={meta}>
-          {meta}
-        </span>
+        {tender.match_score > 0 && <ScoreMeter score={tender.match_score} />}
+        {tender.estimated_value && (
+          <span className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 font-mono text-2xs font-medium text-ink compact:hidden">
+            {tender.estimated_value}
+          </span>
+        )}
         <span className="flex shrink-0 items-center gap-1.5">
           <DocStatusChip
             kind={docState.kind}

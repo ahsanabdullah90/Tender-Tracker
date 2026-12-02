@@ -10,7 +10,11 @@ import {
   EmptyState,
   Dialog,
   SlideOver,
-  Popover
+  Popover,
+  IconButton,
+  LinkButton,
+  ScoreMeter,
+  deadlineUrgency
 } from '../../src/client/ui/index.js';
 
 describe('UI Primitives (src/ui/index.tsx)', () => {
@@ -118,6 +122,69 @@ describe('UI Primitives (src/ui/index.tsx)', () => {
       const closingDays = new Date(Date.now() + 72 * 3600000).toISOString();
       render(<DeadlineChip closingDate={closingDays} />);
       expect(screen.getByText(/Closes in \d+ days/)).toBeInTheDocument();
+    });
+
+    it('renders amber with a "Soon" prefix for screen readers under 72 hours (4.4)', () => {
+      const closing = new Date(Date.now() + 47.5 * 3600000).toISOString();
+      render(<DeadlineChip closingDate={closing} />);
+      const chip = screen.getByText(/Closes in \d+h/);
+      expect(chip).toHaveClass('text-warn');
+      expect(chip).toHaveTextContent(/^Soon: Closes in 47h$/);
+      expect(chip.querySelector('svg')).not.toBeNull();
+    });
+
+    it('says "Urgent" in text under 24 hours, not only in colour (4.4)', () => {
+      const closing = new Date(Date.now() + 5.5 * 3600000).toISOString();
+      render(<DeadlineChip closingDate={closing} />);
+      expect(screen.getByText(/Closes in 5h/)).toHaveTextContent(/^Urgent: Closes in 5h$/);
+    });
+
+    it('deadlineUrgency bands deadlines at 24 and 72 hours', () => {
+      const now = Date.parse('2026-12-02T00:00:00Z');
+      expect(deadlineUrgency('2026-12-02T10:00:00Z', now)).toBe('urgent');
+      expect(deadlineUrgency('2026-12-04T10:00:00Z', now)).toBe('soon');
+      expect(deadlineUrgency('2026-12-06T10:00:00Z', now)).toBeNull();
+      expect(deadlineUrgency('2026-12-01T10:00:00Z', now)).toBeNull();
+      expect(deadlineUrgency(null, now)).toBeNull();
+    });
+  });
+
+  describe('ScoreMeter, LinkButton and IconButton (4.4)', () => {
+    it('ScoreMeter shows a clamped bar and the percentage', () => {
+      const { container } = render(<ScoreMeter score={140} />);
+      expect(screen.getByText(/100%/)).toHaveTextContent('Match 100%');
+      expect(container.querySelector<HTMLElement>('[style]')!.style.width).toBe('100%');
+    });
+
+    it('LinkButton is a link that looks like a button', () => {
+      render(
+        <LinkButton href="/api/export/csv" download>
+          Export CSV
+        </LinkButton>
+      );
+      const link = screen.getByRole('link', { name: 'Export CSV' });
+      expect(link).toHaveAttribute('href', '/api/export/csv');
+      expect(link.className).toContain('h-10');
+    });
+
+    it('IconButton needs a label, which names it and is its tooltip, and is at least 32px', () => {
+      render(
+        <IconButton label="Keyboard shortcuts" size="sm">
+          <svg />
+        </IconButton>
+      );
+      const btn = screen.getByRole('button', { name: 'Keyboard shortcuts' });
+      expect(btn).toHaveAttribute('title', 'Keyboard shortcuts');
+      expect(btn.className).toContain('h-8 w-8');
+    });
+
+    it('Button link variant renders as inline text', () => {
+      render(
+        <Button variant="link" size="inline">
+          Show closed
+        </Button>
+      );
+      expect(screen.getByRole('button', { name: 'Show closed' }).className).toContain('hover:underline');
     });
   });
 

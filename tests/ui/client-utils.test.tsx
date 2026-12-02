@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { PortalHealth, Tender } from '../../src/shared/types.js';
 import {
@@ -108,6 +108,26 @@ describe('Client Utilities & Shared Modal Accessibility', () => {
     const badge = screen.getByText('Semantic');
     expect(badge.querySelector('svg')).not.toBeNull();
     expect(container.textContent).not.toContain('✨');
+  });
+
+  it('TenderRow puts the title first with the deadline beside it, then organisation and portal (4.4)', () => {
+    const closing = new Date(Date.now() + 10 * 3600000).toISOString();
+    render(
+      <TenderRow
+        tender={{ ...baseTender, closing_date: closing, match_score: 72 }}
+        selected={false}
+        unread={false}
+        onSelect={() => {}}
+      />
+    );
+    const row = screen.getByRole('button');
+    const title = screen.getByText('Supply of Inverters');
+    const deadline = screen.getByText(/Closes in \d+h/);
+    expect(title.parentElement).toBe(deadline.parentElement);
+    const meta = screen.getByTestId('row-meta');
+    expect(meta.textContent!.startsWith('Energy Dept · EPADS · Solar')).toBe(true);
+    expect(within(meta).getByText(/72%/)).toHaveTextContent('Match 72%');
+    expect(row.textContent!.indexOf('Supply of Inverters')).toBeLessThan(row.textContent!.indexOf('Energy Dept'));
   });
 
   describe('format utilities', () => {
