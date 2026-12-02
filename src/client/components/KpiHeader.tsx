@@ -1,37 +1,33 @@
 import React from 'react';
 import { AlertTriangle, ExternalLink, AlertOctagon } from 'lucide-react';
-import { CorrigendumLog, PortalHealth, KpiStats } from '../../shared/types';
+import { CorrigendumLog, PortalHealth } from '../../shared/types';
 import { isPortalOffline } from '../utils/format';
 
 /*
-  Alert banners and the KPI strip. Navigation, scan and theme controls now
-  live in the sidebar (AppShell).
+  Alert banners. The KPI cards live on the Today page; navigation, scan and
+  theme controls live in the sidebar (AppShell).
 */
 interface KpiHeaderProps {
-  stats: KpiStats;
   corrigenda: CorrigendumLog[];
   portals: PortalHealth[];
   onAcknowledgeCorrigendum: (id: string) => void;
   onLaunchHitl: (portalId: string) => void;
   onSelectTenderById?: (tenderId: string) => void;
   onOpenSources: () => void;
-  showKpis?: boolean;
 }
 
 export const KpiHeader: React.FC<KpiHeaderProps> = ({
-  stats,
   corrigenda,
   portals,
   onAcknowledgeCorrigendum,
   onLaunchHitl,
   onSelectTenderById,
-  onOpenSources,
-  showKpis = true
+  onOpenSources
 }) => {
   const hitlPortals = portals.filter(p => p.status === 'hitl_required');
   const brokenPortals = portals.filter(isPortalOffline);
 
-  if (!showKpis && hitlPortals.length === 0 && corrigenda.length === 0 && brokenPortals.length === 0) {
+  if (hitlPortals.length === 0 && corrigenda.length === 0 && brokenPortals.length === 0) {
     return null;
   }
 
@@ -121,43 +117,6 @@ export const KpiHeader: React.FC<KpiHeaderProps> = ({
               className="shrink-0 cursor-pointer rounded bg-warn px-2.5 py-1 text-xs font-semibold text-warn-ink"
             >
               Review portals →
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* KPI strip (triage screens only) */}
-      {showKpis && (
-        <div className="px-4 py-3 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            <div className="rounded-lg border border-line bg-surface p-3">
-              <div className="text-xs font-semibold text-ink-muted">Total monitored</div>
-              <div className="mt-1 font-mono text-xl font-bold">{stats.totalTracked}</div>
-            </div>
-            <div className="rounded-lg border border-line bg-surface p-3">
-              <div className="text-xs font-semibold text-ink-muted">Closing in 72 hours</div>
-              <div className={`mt-1 font-mono text-xl font-bold ${stats.closingSoon > 0 ? 'text-danger' : ''}`}>
-                {stats.closingSoon}
-              </div>
-            </div>
-            <div className="rounded-lg border border-line bg-surface p-3">
-              <div className="text-xs font-semibold text-ink-muted">In pipeline</div>
-              <div className="mt-1 font-mono text-xl font-bold">{stats.inPipeline}</div>
-            </div>
-            <div className="rounded-lg border border-line bg-surface p-3">
-              <div className="text-xs font-semibold text-ink-muted">Amendments to review</div>
-              <div className={`mt-1 font-mono text-xl font-bold ${stats.unackCorrigenda > 0 ? 'text-warn' : ''}`}>
-                {stats.unackCorrigenda}
-              </div>
-            </div>
-            <button
-              onClick={() => onOpenSources()}
-              className="cursor-pointer rounded-lg border border-line bg-surface p-3 text-left hover:bg-surface-2"
-            >
-              <div className="text-xs font-semibold text-ink-muted">Portals online</div>
-              <div className="mt-1 font-mono text-xl font-bold">
-                {stats.onlinePortals}/{stats.totalPortals}
-              </div>
             </button>
           </div>
         </div>

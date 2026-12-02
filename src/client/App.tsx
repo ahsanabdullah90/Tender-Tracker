@@ -13,6 +13,8 @@ import {
 import { InboxScreen } from './components/InboxScreen';
 import { PipelineScreen } from './components/PipelineScreen';
 import { SourcesScreen } from './components/SourcesScreen';
+import { TodayScreen } from './components/TodayScreen';
+import type { VaultWarning } from './components/today/todayData';
 import {
   Tender,
   DomainTrack,
@@ -35,18 +37,22 @@ function isValidNetworkStatus(data: unknown): data is NetworkStatus {
   return state === 'online' || state === 'degraded' || state === 'offline';
 }
 
-type TendersView = 'inbox' | 'pipeline' | 'other';
+type TendersView = 'today' | 'inbox' | 'pipeline' | 'other';
 
 const SECTION_KEY = 'tt_section';
 const OLD_KEYS = ['tender_tracker_currentView', 'tender_tracker_sortBy', 'tender_tracker_isDark'];
-const VALID_SECTIONS: Section[] = ['inbox', 'pipeline', 'vault', 'portals', 'keywords', 'settings'];
+const VALID_SECTIONS: Section[] = ['today', 'inbox', 'pipeline', 'vault', 'portals', 'keywords', 'settings'];
 
-/** Reads the saved section. Migrates legacy 'sources' / 'data' keys and clears leftover keys from earlier versions. */
+/**
+ * Reads the saved section. New users start on Today; a saved section (or an older version's view key) is kept.
+ * Migrates legacy 'sources' / 'data' keys and clears leftover keys from earlier versions.
+ */
 function readSection(): Section {
   try {
     let saved = localStorage.getItem(SECTION_KEY);
     if (!saved) {
-      saved = localStorage.getItem('tender_tracker_currentView') === 'kanban' ? 'pipeline' : 'inbox';
+      const legacyView = localStorage.getItem('tender_tracker_currentView');
+      saved = legacyView === 'kanban' ? 'pipeline' : legacyView ? 'inbox' : 'today';
       localStorage.setItem(SECTION_KEY, saved);
     }
     if (saved === 'sources') {
@@ -61,9 +67,9 @@ function readSection(): Section {
       const key = localStorage.key(i);
       if (key && key.startsWith('sentinel_')) localStorage.removeItem(key);
     }
-    return VALID_SECTIONS.includes(saved as Section) ? (saved as Section) : 'inbox';
+    return VALID_SECTIONS.includes(saved as Section) ? (saved as Section) : 'today';
   } catch {
-    return 'inbox';
+    return 'today';
   }
 }
 
@@ -135,6 +141,7 @@ function AppContent() {
   // A tender to open when arriving from an alert banner.
   const [focusTenderId, setFocusTenderId] = useState<string | null>(null);
   const [vaultWarningCount, setVaultWarningCount] = useState<number>(0);
+  const [vaultWarnings, setVaultWarnings] = useState<VaultWarning[]>([]);
 
   const handleNavigate = (next: Section) => {
     setSection(next);
@@ -146,9 +153,10 @@ function AppContent() {
     }
   };
 
-  // The Inbox only lists tenders that have not been reviewed yet.
+  // The Inbox only lists tenders that have not been reviewed yet. Today loads every tender, unfiltered.
   const inboxMode = section === 'inbox';
   const pipelineMode = section === 'pipeline';
+  const todayMode = section === 'today';
 
   // Debounce search query to avoid laggy queries
   useEffect(() => {
@@ -173,7 +181,7 @@ function AppContent() {
 
   // Data Fetchers
   const fetchTenders = useCallback(async () => {
-    const view: TendersView = inboxMode ? 'inbox' : pipelineMode ? 'pipeline' : 'other';
+    const view: TendersView = inboxMode ? 'inbox' : pipelineMode ? 'pipeline' : todayMode ? 'today' : 'other';
     const firstLoadForView = loadedViewRef.current !== view;
     if (firstLoadForView) setFailedLoad(prev => (prev?.view === view ? null : prev));
     try {
@@ -184,8 +192,8 @@ function AppContent() {
 
       const params = new URLSearchParams();
       if (inboxMode) params.append('status', 'New Opportunity,Watching');
-      // The Pipeline shows every stage past the Inbox, so the Inbox filters do not apply.
-      if (!pipelineMode) {
+      // The Pipeline and Today show every stage, so the Inbox filters do not apply.
+      if (!pipelineMode && !todayMode) {
         if (selectedTrack !== 'All') params.append('track', selectedTrack);
         if (debouncedSearch.trim()) params.append('search', debouncedSearch.trim());
         if (bookmarkedOnly) params.append('bookmarkedOnly', 'true');
@@ -210,7 +218,7 @@ function AppContent() {
         }
       }
     }
-  }, [inboxMode, pipelineMode, selectedTrack, debouncedSearch, bookmarkedOnly, corrigendumOnly, toast]);
+  }, [inboxMode, pipelineMode, todayMode, selectedTrack, debouncedSearch, bookmarkedOnly, corrigendumOnly, toast]);
 
   // One shared toast id so a server outage shows a single message, not one per request.
   const reportRefreshFailure = useCallback(
@@ -256,6 +264,17 @@ function AppContent() {
       reportRefreshFailure(err);
     }
   }, [reportRefreshFailure]);
+
+  const fetchVaultWarnings = useCallback(async () => {
+    try {
+      const res = await apiJson<{ expiringStatutoryCards?: VaultWarning[] }>('/api/vault/warnings');
+      const list = Array.isArray(res?.expiringStatutoryCards) ? res.expiringStatutoryCards : [];
+      setVaultWarnings(list);
+      setVaultWarningCount(list.length);
+    } catch {
+      /* best-effort: the Firm Vault page reports its own load errors */
+    }
+  }, []);
 
   const fetchNetworkStatus = useCallback(async () => {
     try {
@@ -310,10 +329,10 @@ function AppContent() {
 
   // Fetch tenders on filter/view change when visible (must stay above metadata/network polls so fetchTenders() is first)
   useEffect(() => {
-    if (inboxMode || pipelineMode) {
+    if (inboxMode || pipelineMode || todayMode) {
       void fetchTenders();
     }
-  }, [fetchTenders, inboxMode, pipelineMode]);
+  }, [fetchTenders, inboxMode, pipelineMode, todayMode]);
 
   // Initial metadata load (runs once on mount; filter changes do not re-fetch tracks/portals/corrigenda/kpis)
   useEffect(() => {
@@ -321,12 +340,8 @@ function AppContent() {
     void fetchPortals();
     void fetchCorrigenda();
     void fetchKpis();
-    apiJson<{ expiringStatutoryCards?: unknown[] }>('/api/vault/warnings')
-      .then(res =>
-        setVaultWarningCount(Array.isArray(res?.expiringStatutoryCards) ? res.expiringStatutoryCards.length : 0)
-      )
-      .catch(() => {});
-  }, [fetchTracks, fetchPortals, fetchCorrigenda, fetchKpis]);
+    void fetchVaultWarnings();
+  }, [fetchTracks, fetchPortals, fetchCorrigenda, fetchKpis, fetchVaultWarnings]);
 
   // Network health monitor: poll every 60s, on focus, and on browser online/offline transitions
   useEffect(() => {
@@ -618,7 +633,7 @@ function AppContent() {
     [fetchKpis]
   );
 
-  const currentView: TendersView | null = inboxMode ? 'inbox' : pipelineMode ? 'pipeline' : null;
+  const currentView: TendersView | null = inboxMode ? 'inbox' : pipelineMode ? 'pipeline' : todayMode ? 'today' : null;
   const tendersLoadState: LoadState =
     currentView !== null && loadedView === currentView
       ? 'loaded'
@@ -652,10 +667,8 @@ function AppContent() {
       onThemePref={changeThemePref}
     >
       <KpiHeader
-        stats={kpiStats}
         corrigenda={corrigenda}
         portals={portals}
-        showKpis={inboxMode || pipelineMode}
         onAcknowledgeCorrigendum={handleAcknowledgeCorrigendum}
         onLaunchHitl={handleLaunchHitl}
         onSelectTenderById={handleSelectTenderById}
@@ -663,7 +676,25 @@ function AppContent() {
       />
 
       {/* 2. Main Active Workspace */}
-      {inboxMode ? (
+      {todayMode ? (
+        <TodayScreen
+          stats={kpiStats}
+          tenders={tenders}
+          loadState={tendersLoadState}
+          loadError={tendersLoadError}
+          onRetry={retryTenders}
+          corrigenda={corrigenda}
+          portals={portals}
+          vaultWarnings={vaultWarnings}
+          vaultWarningCount={vaultWarningCount}
+          onOpenTender={id => void handleSelectTenderById(id)}
+          onAcknowledgeCorrigendum={id => void handleAcknowledgeCorrigendum(id)}
+          onLaunchHitl={id => void handleLaunchHitl(id)}
+          onOpenPortals={() => handleNavigate('portals')}
+          onOpenInbox={() => handleNavigate('inbox')}
+          onOpenVault={() => handleNavigate('vault')}
+        />
+      ) : inboxMode ? (
         <InboxScreen
           tenders={tenders}
           loadState={tendersLoadState}
@@ -720,7 +751,10 @@ function AppContent() {
         <main className="flex-1">
           <SourcesScreen
             initialTab={section}
-            onVaultWarningsChange={setVaultWarningCount}
+            onVaultWarningsChange={count => {
+              setVaultWarningCount(count);
+              void fetchVaultWarnings();
+            }}
             tracks={tracks}
             portals={portals}
             onSaveTrack={handleSaveTrack}

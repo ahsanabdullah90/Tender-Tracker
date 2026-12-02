@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import {
   Inbox,
   Kanban,
+  LayoutDashboard,
   Building2,
   Globe,
   SlidersHorizontal,
@@ -18,7 +19,7 @@ import { ScanStatus, NetworkStatus, NetworkState } from '../../shared/types';
 import { ThemePref } from '../theme';
 import { Button } from '../ui';
 
-export type Section = 'inbox' | 'pipeline' | 'vault' | 'portals' | 'keywords' | 'settings';
+export type Section = 'today' | 'inbox' | 'pipeline' | 'vault' | 'portals' | 'keywords' | 'settings';
 
 interface AppShellProps {
   section: Section;
@@ -49,6 +50,7 @@ const navGroups: NavGroup[] = [
   {
     heading: 'Pursuit',
     items: [
+      { id: 'today', label: 'Today', icon: LayoutDashboard },
       { id: 'inbox', label: 'Inbox', icon: Inbox },
       { id: 'pipeline', label: 'Pipeline', icon: Kanban },
       { id: 'vault', label: 'Firm Vault', icon: Building2 }

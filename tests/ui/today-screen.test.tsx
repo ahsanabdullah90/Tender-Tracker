@@ -1,0 +1,335 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, within, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import App from '../../src/client/App.js';
+import { TodayScreen, type TodayScreenProps } from '../../src/client/components/TodayScreen.js';
+import {
+  closingWithinDays,
+  describeVaultWarning,
+  newMatchesSince,
+  portalsNeedingAttention
+} from '../../src/client/components/today/todayData.js';
+import type { PortalHealth, Tender } from '../../src/shared/types.js';
+
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+const NOW = Date.now();
+
+function tender(id: string, overrides: Partial<Tender> = {}): Tender {
+  return {
+    id,
+    canonical_id: id,
+    reference_no: `REF-${id}`,
+    title: `Tender ${id}`,
+    organization: 'Works Department',
+    portal_id: 'sppra',
+    portal_name: 'Sindh PPRA',
+    direct_url: 'https://example.invalid/t',
+    secondary_sources: [],
+    domain_tracks: [],
+    matched_keywords: [],
+    match_score: 50,
+    publish_date: null,
+    closing_date: new Date(NOW + 3 * DAY).toISOString(),
+    closing_date_formatted: '',
+    estimated_value: null,
+    location: null,
+    description: '',
+    cached_dossiers: [],
+    has_corrigendum: 0,
+    pipeline_status: 'New Opportunity',
+    status_notes: '',
+    is_bookmarked: 0,
+    viewed: 0,
+    created_at: new Date(NOW - 3 * DAY).toISOString(),
+    updated_at: new Date(NOW - DAY).toISOString(),
+    ...overrides
+  };
+}
+
+function portal(id: string, overrides: Partial<PortalHealth> = {}): PortalHealth {
+  return {
+    portal_id: id,
+    portal_name: `Portal ${id}`,
+    category: 'Regulatory',
+    tier: 'http',
+    base_url: 'https://example.invalid',
+    tenders_url: 'https://example.invalid/t',
+    status: 'online',
+    last_scan_at: null,
+    last_items_found: 0,
+    consecutive_zero_yields: 0,
+    last_error_message: null,
+    ...overrides
+  };
+}
+
+const stats = {
+  totalTracked: 72,
+  closingSoon: 4,
+  inPipeline: 12,
+  unackCorrigenda: 1,
+  totalPortals: 5,
+  onlinePortals: 4,
+  hitlRequiredCount: 1
+};
+
+function renderToday(overrides: Partial<TodayScreenProps> = {}) {
+  const props: TodayScreenProps = {
+    stats,
+    tenders: [],
+    corrigenda: [],
+    portals: [],
+    vaultWarnings: [],
+    vaultWarningCount: 0,
+    onOpenTender: vi.fn(),
+    onAcknowledgeCorrigendum: vi.fn(),
+    onLaunchHitl: vi.fn(),
+    onOpenPortals: vi.fn(),
+    onOpenInbox: vi.fn(),
+    onOpenVault: vi.fn(),
+    ...overrides
+  };
+  render(<TodayScreen {...props} />);
+  return props;
+}
+
+describe('Today selectors (todayData)', () => {
+  it('lists open tenders closing within 7 days, soonest first, and skips closed, far-off and finished ones', () => {
+    const list = closingWithinDays(
+      [
+        tender('later', { closing_date: new Date(NOW + 6 * DAY).toISOString() }),
+        tender('soon', { closing_date: new Date(NOW + 2 * HOUR).toISOString() }),
+        tender('pipeline', { closing_date: new Date(NOW + DAY).toISOString(), pipeline_status: 'Preparing Bid' }),
+        tender('closed', { closing_date: new Date(NOW - HOUR).toISOString() }),
+        tender('far', { closing_date: new Date(NOW + 9 * DAY).toISOString() }),
+        tender('submitted', { closing_date: new Date(NOW + DAY).toISOString(), pipeline_status: 'Submitted' }),
+        tender('passed', { closing_date: new Date(NOW + DAY).toISOString(), pipeline_status: 'Passed' }),
+        tender('undated', { closing_date: null })
+      ],
+      7,
+      NOW
+    );
+    expect(list.map(t => t.id)).toEqual(['soon', 'pipeline', 'later']);
+  });
+
+  it('lists Inbox tenders first seen in the last 24 hours, newest first', () => {
+    const list = newMatchesSince(
+      [
+        tender('old', { created_at: new Date(NOW - 30 * HOUR).toISOString() }),
+        tender('new1', { created_at: new Date(NOW - 5 * HOUR).toISOString() }),
+        tender('new2', { created_at: new Date(NOW - HOUR).toISOString(), pipeline_status: 'Watching' }),
+        tender('tracked', { created_at: new Date(NOW - HOUR).toISOString(), pipeline_status: 'Under Review' })
+      ],
+      24,
+      NOW
+    );
+    expect(list.map(t => t.id)).toEqual(['new2', 'new1']);
+  });
+
+  it('splits portals into human verification and not responding', () => {
+    const { hitl, offline } = portalsNeedingAttention([
+      portal('ok'),
+      portal('hitl', { status: 'hitl_required' }),
+      portal('down', { status: 'error' }),
+      portal('broken', { status: 'online', access_mode: 'offline_broken' })
+    ]);
+    expect(hitl.map(p => p.portal_id)).toEqual(['hitl']);
+    expect(offline.map(p => p.portal_id)).toEqual(['down', 'broken']);
+  });
+
+  it('describes Firm Vault certificate warnings', () => {
+    expect(describeVaultWarning({ id: 'a', title: 'NTN', is_expired: true })).toBe('Expired');
+    expect(describeVaultWarning({ id: 'b', title: 'NTN', valid_until: null })).toBe('Expiring soon');
+    expect(describeVaultWarning({ id: 'c', title: 'NTN', valid_until: '2027-01-12' })).toBe('Expires 12 Jan 2027');
+  });
+});
+
+describe('TodayScreen', () => {
+  it('shows the five KPI cards and opens Portals from the Portals online card', async () => {
+    const user = userEvent.setup();
+    const props = renderToday();
+    const kpis = screen.getByRole('group', { name: 'Key figures' });
+    expect(within(kpis).getByText('Total monitored')).toBeInTheDocument();
+    expect(within(kpis).getByText('72')).toBeInTheDocument();
+    expect(within(kpis).getByText('Closing in 72 hours')).toBeInTheDocument();
+    expect(within(kpis).getByText('In pipeline')).toBeInTheDocument();
+    expect(within(kpis).getByText('Amendments to review')).toBeInTheDocument();
+    await user.click(within(kpis).getByRole('button', { name: /Portals online/ }));
+    expect(props.onOpenPortals).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a clear empty state on every card when there is nothing to do', () => {
+    renderToday();
+    expect(screen.getByText(/Nothing you are following closes in the next 7 days/)).toBeInTheDocument();
+    expect(screen.getByText(/No new matching tenders in the last 24 hours/)).toBeInTheDocument();
+    expect(screen.getByText('No unacknowledged amendments.')).toBeInTheDocument();
+    expect(screen.getByText('All portals are responding.')).toBeInTheDocument();
+    expect(screen.getByText(/No certificates expired or expiring within 30 days/)).toBeInTheDocument();
+  });
+
+  it('opens a closing tender and a new match through onOpenTender', async () => {
+    const user = userEvent.setup();
+    const props = renderToday({
+      tenders: [
+        tender('c1', { title: 'Road resurfacing', closing_date: new Date(NOW + DAY).toISOString() }),
+        tender('n1', { title: 'Fresh solar tender', created_at: new Date(NOW - HOUR).toISOString() })
+      ]
+    });
+    const closing = screen.getByTestId('today-closing');
+    await user.click(within(closing).getByRole('button', { name: /Road resurfacing/ }));
+    expect(props.onOpenTender).toHaveBeenCalledWith('c1');
+
+    const fresh = screen.getByTestId('today-new-matches');
+    await user.click(within(fresh).getByRole('button', { name: /Fresh solar tender/ }));
+    expect(props.onOpenTender).toHaveBeenCalledWith('n1');
+  });
+
+  it('acknowledges amendments and opens the amended tender', async () => {
+    const user = userEvent.setup();
+    const props = renderToday({
+      corrigenda: [
+        {
+          id: 'corr-1',
+          tender_id: 't-9',
+          tender_title: 'Water filtration plant',
+          change_type: 'deadline_extension',
+          previous_value: '01/12/2026',
+          new_value: '15/12/2026',
+          is_acknowledged: 0,
+          detected_at: new Date(NOW).toISOString()
+        }
+      ]
+    });
+    const card = screen.getByTestId('today-amendments');
+    expect(within(card).getByText(/01\/12\/2026 → 15\/12\/2026/)).toBeInTheDocument();
+    await user.click(within(card).getByRole('button', { name: 'Acknowledge' }));
+    expect(props.onAcknowledgeCorrigendum).toHaveBeenCalledWith('corr-1');
+    await user.click(within(card).getByRole('button', { name: 'Water filtration plant' }));
+    expect(props.onOpenTender).toHaveBeenCalledWith('t-9');
+  });
+
+  it('lists portals needing attention with a HITL launch action and a link to Portals', async () => {
+    const user = userEvent.setup();
+    const props = renderToday({
+      portals: [portal('epads', { portal_name: 'EPADS', status: 'hitl_required' }), portal('kp', { status: 'error' })]
+    });
+    const card = screen.getByTestId('today-portals');
+    expect(within(card).getByText('Needs human verification')).toBeInTheDocument();
+    expect(within(card).getByText(/Not responding/)).toBeInTheDocument();
+    await user.click(within(card).getByRole('button', { name: /Launch browser/ }));
+    expect(props.onLaunchHitl).toHaveBeenCalledWith('epads');
+    await user.click(within(card).getByRole('button', { name: /Open Portals/ }));
+    expect(props.onOpenPortals).toHaveBeenCalledTimes(1);
+  });
+
+  it('lists Firm Vault certificate warnings', () => {
+    renderToday({
+      vaultWarnings: [{ id: 'w1', title: 'Tax certificate', is_expired: true }],
+      vaultWarningCount: 1
+    });
+    const card = screen.getByTestId('today-vault');
+    expect(within(card).getByText('Tax certificate')).toBeInTheDocument();
+    expect(within(card).getByText('Expired')).toBeInTheDocument();
+  });
+
+  it('shows skeletons while loading and an error state with Retry', async () => {
+    const user = userEvent.setup();
+    const onRetry = vi.fn();
+    const { rerender } = render(
+      <TodayScreen
+        stats={stats}
+        tenders={[]}
+        loadState="loading"
+        corrigenda={[]}
+        portals={[]}
+        vaultWarnings={[]}
+        vaultWarningCount={0}
+        onOpenTender={vi.fn()}
+        onAcknowledgeCorrigendum={vi.fn()}
+        onLaunchHitl={vi.fn()}
+        onOpenPortals={vi.fn()}
+        onOpenInbox={vi.fn()}
+        onOpenVault={vi.fn()}
+      />
+    );
+    expect(screen.getByRole('status', { name: /Loading today/ })).toBeInTheDocument();
+    rerender(
+      <TodayScreen
+        stats={stats}
+        tenders={[]}
+        loadState="error"
+        loadError="Server unreachable."
+        onRetry={onRetry}
+        corrigenda={[]}
+        portals={[]}
+        vaultWarnings={[]}
+        vaultWarningCount={0}
+        onOpenTender={vi.fn()}
+        onAcknowledgeCorrigendum={vi.fn()}
+        onLaunchHitl={vi.fn()}
+        onOpenPortals={vi.fn()}
+        onOpenInbox={vi.fn()}
+        onOpenVault={vi.fn()}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Today as the start page', () => {
+  class MockEventSource {
+    onmessage: ((ev: unknown) => void) | null = null;
+    onerror: ((ev: unknown) => void) | null = null;
+    close = vi.fn();
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    vi.restoreAllMocks();
+    vi.stubGlobal('EventSource', MockEventSource);
+    vi.spyOn(global, 'fetch').mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      const json = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as Response;
+      if (url.startsWith('/api/tenders/t-open')) return json(tender('t-open', { pipeline_status: 'Under Review' }));
+      if (url.startsWith('/api/tenders')) {
+        return json([tender('t-open', { title: 'Bridge repair', closing_date: new Date(NOW + DAY).toISOString() })]);
+      }
+      if (url.startsWith('/api/kpis')) return json(stats);
+      if (url.startsWith('/api/vault/warnings')) return json({ expiringStatutoryCards: [] });
+      if (url.startsWith('/api/system/network')) return json({ state: 'online', latencyMs: 20 });
+      return json([]);
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('opens Today for a new user and loads every tender without Inbox filters', async () => {
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Today', level: 1 })).toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    expect(within(nav).getByRole('button', { name: /Today/ })).toHaveAttribute('aria-current', 'page');
+    await screen.findByText('Bridge repair');
+    const tenderCalls = vi
+      .mocked(global.fetch)
+      .mock.calls.map(c => String(c[0]))
+      .filter(u => u.startsWith('/api/tenders?'));
+    expect(tenderCalls.every(u => !u.includes('status='))).toBe(true);
+  });
+
+  it("keeps a returning user's saved section", async () => {
+    localStorage.setItem('tt_section', 'pipeline');
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Pipeline' })).toBeInTheDocument();
+  });
+
+  it('opens a tender from Today in the screen that holds it', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: /Bridge repair/ }));
+    await waitFor(() => expect(localStorage.getItem('tt_section')).toBe('pipeline'));
+  });
+});

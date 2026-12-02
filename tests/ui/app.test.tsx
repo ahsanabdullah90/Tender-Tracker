@@ -111,6 +111,8 @@ describe('App root component', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    // New users start on Today; these tests exercise a returning user whose last screen was the Inbox.
+    localStorage.setItem('tt_section', 'inbox');
     vi.restoreAllMocks();
     lastEventSource = null;
     vi.stubGlobal('EventSource', MockEventSource);
@@ -290,6 +292,7 @@ describe('App root component', () => {
   });
 
   it('migrates legacy localStorage keys on mount', () => {
+    localStorage.removeItem('tt_section');
     localStorage.setItem('tender_tracker_currentView', 'kanban');
     localStorage.setItem('sentinel_token', 'xyz123');
 
@@ -507,8 +510,9 @@ describe('App root component', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    // KPI strip is visible on Inbox
-    expect(await screen.findByText('Total monitored')).toBeInTheDocument();
+    // The KPI cards moved to Today: the Inbox no longer shows them
+    expect(await screen.findByText('Solar Power System')).toBeInTheDocument();
+    expect(screen.queryByText('Total monitored')).not.toBeInTheDocument();
 
     // Navigate to Keywords via sidebar
     const keywordsBtn = screen.getByRole('button', { name: /Keywords/i });

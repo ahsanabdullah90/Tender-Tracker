@@ -1,0 +1,414 @@
+import React from 'react';
+import {
+  AlertOctagon,
+  CalendarClock,
+  ExternalLink,
+  Globe,
+  RotateCw,
+  ShieldAlert,
+  Sparkles,
+  TriangleAlert
+} from 'lucide-react';
+import type { CorrigendumLog, KpiStats, PortalHealth, Tender } from '../../shared/types';
+import { Button, Chip, DeadlineChip, EmptyState, LoadingRegion, Panel, Skeleton, type LoadState } from '../ui';
+import { useTick } from './inbox';
+import {
+  closingWithinDays,
+  describeVaultWarning,
+  newMatchesSince,
+  portalsNeedingAttention,
+  type VaultWarning
+} from './today/todayData';
+
+export interface TodayScreenProps {
+  stats: KpiStats;
+  /** Every tender (no status filter), loaded by App for this page. */
+  tenders: Tender[];
+  loadState?: LoadState;
+  loadError?: string | null;
+  onRetry?: () => void;
+  corrigenda: CorrigendumLog[];
+  portals: PortalHealth[];
+  vaultWarnings: VaultWarning[];
+  vaultWarningCount: number;
+  onOpenTender: (tenderId: string) => void;
+  onAcknowledgeCorrigendum: (logId: string) => void;
+  onLaunchHitl: (portalId: string) => void;
+  onOpenPortals: () => void;
+  onOpenInbox: () => void;
+  onOpenVault: () => void;
+  /** Header-right controls supplied by App (notification bell). */
+  headerActions?: React.ReactNode;
+}
+
+const LIST_LIMIT = 8;
+
+function KpiCard({
+  label,
+  value,
+  tone,
+  onClick
+}: {
+  label: string;
+  value: React.ReactNode;
+  tone?: 'danger' | 'warn';
+  onClick?: () => void;
+}) {
+  const body = (
+    <>
+      <div className="text-xs font-semibold text-ink-muted">{label}</div>
+      <div
+        className={`mt-1 font-mono text-xl font-bold ${tone === 'danger' ? 'text-danger' : tone === 'warn' ? 'text-warn' : ''}`}
+      >
+        {value}
+      </div>
+    </>
+  );
+  return onClick ? (
+    <button
+      type="button"
+      onClick={onClick}
+      className="cursor-pointer rounded-lg border border-line bg-surface p-3 text-left hover:bg-surface-2"
+    >
+      {body}
+    </button>
+  ) : (
+    <div className="rounded-lg border border-line bg-surface p-3">{body}</div>
+  );
+}
+
+function TodayCard({
+  title,
+  icon,
+  count,
+  action,
+  testId,
+  children
+}: {
+  title: string;
+  icon: React.ReactNode;
+  count?: number;
+  action?: React.ReactNode;
+  testId: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Panel testId={testId} className="flex min-w-0 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
+          <h2 className="flex min-w-0 items-center gap-2 text-sm font-bold">
+            <span aria-hidden="true" className="shrink-0 text-ink-muted">
+              {icon}
+            </span>
+            <span className="truncate">{title}</span>
+            {count !== undefined && <span className="font-mono text-xs font-semibold text-ink-muted">{count}</span>}
+          </h2>
+          {action}
+        </div>
+        <div className="flex-1">{children}</div>
+      </div>
+    </Panel>
+  );
+}
+
+function CardEmpty({ children }: { children: React.ReactNode }) {
+  return <p className="px-4 py-6 text-center text-ink-muted">{children}</p>;
+}
+
+function TenderLine({ tender, onOpen }: { tender: Tender; onOpen: () => void }) {
+  const inPipeline = tender.pipeline_status !== 'New Opportunity' && tender.pipeline_status !== 'Watching';
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex w-full cursor-pointer items-center justify-between gap-3 border-b border-line px-4 py-2.5 text-left last:border-b-0 hover:bg-surface-2"
+      >
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-semibold">{tender.title}</span>
+          <span className="block truncate text-body-sm text-ink-muted">
+            {tender.organization} · {tender.portal_name}
+          </span>
+        </span>
+        <span className="flex shrink-0 items-center gap-1.5">
+          {inPipeline && <Chip tone="accent">{tender.pipeline_status}</Chip>}
+          {tender.pipeline_status === 'Watching' && <Chip tone="warn">Watching</Chip>}
+          <DeadlineChip closingDate={tender.closing_date} />
+        </span>
+      </button>
+    </li>
+  );
+}
+
+function MoreLine({ hidden, label, onClick }: { hidden: number; label: string; onClick: () => void }) {
+  if (hidden <= 0) return null;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="w-full cursor-pointer border-t border-line px-4 py-2 text-left text-xs font-semibold text-accent hover:bg-accent-soft"
+    >
+      +{hidden} more · {label}
+    </button>
+  );
+}
+
+function TodaySkeleton() {
+  return (
+    <LoadingRegion label="Loading today's summary…" className="grid gap-4 xl:grid-cols-2">
+      {[0, 1, 2, 3].map(i => (
+        <Panel key={i} className="space-y-3 p-4">
+          <Skeleton className="h-4 w-1/3" />
+          <Skeleton className="h-4 w-4/5" />
+          <Skeleton className="h-4 w-2/3" />
+        </Panel>
+      ))}
+    </LoadingRegion>
+  );
+}
+
+/** Start page: what needs attention today, gathered from data the app already loads. */
+export function TodayScreen(props: TodayScreenProps) {
+  const { stats, tenders, corrigenda, portals } = props;
+  const loadState: LoadState = props.loadState ?? 'loaded';
+  const now = useTick(60_000);
+
+  const closing = closingWithinDays(tenders, 7, now);
+  const fresh = newMatchesSince(tenders, 24, now);
+  const { hitl, offline } = portalsNeedingAttention(portals);
+  const portalIssues = hitl.length + offline.length;
+  const vaultCount = Math.max(props.vaultWarnings.length, props.vaultWarningCount);
+
+  const dateLabel = new Date(now).toLocaleDateString('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'Asia/Karachi'
+  });
+
+  return (
+    <div className="flex flex-1 flex-col gap-5 p-6">
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-xl font-bold">Today</h1>
+        <span className="text-sm text-ink-muted">{dateLabel}</span>
+        {props.headerActions && <div className="ml-auto flex items-center gap-2">{props.headerActions}</div>}
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" aria-label="Key figures" role="group">
+        <KpiCard label="Total monitored" value={stats.totalTracked} />
+        <KpiCard
+          label="Closing in 72 hours"
+          value={stats.closingSoon}
+          tone={stats.closingSoon > 0 ? 'danger' : undefined}
+        />
+        <KpiCard label="In pipeline" value={stats.inPipeline} />
+        <KpiCard
+          label="Amendments to review"
+          value={stats.unackCorrigenda}
+          tone={stats.unackCorrigenda > 0 ? 'warn' : undefined}
+        />
+        <KpiCard
+          label="Portals online"
+          value={`${stats.onlinePortals}/${stats.totalPortals}`}
+          onClick={props.onOpenPortals}
+        />
+      </div>
+
+      {loadState === 'loading' || loadState === 'idle' ? (
+        <TodaySkeleton />
+      ) : loadState === 'error' ? (
+        <Panel>
+          <EmptyState
+            icon={<TriangleAlert className="h-8 w-8 text-danger" />}
+            title="Couldn't load today's tenders"
+            body={
+              props.loadError
+                ? `${props.loadError} Check that Tender Tracker is still running, then try again.`
+                : 'Check that Tender Tracker is still running, then try again.'
+            }
+            action={
+              props.onRetry ? (
+                <Button variant="primary" onClick={props.onRetry}>
+                  <RotateCw className="h-4 w-4" />
+                  Retry
+                </Button>
+              ) : undefined
+            }
+          />
+        </Panel>
+      ) : (
+        <div className="grid items-start gap-4 xl:grid-cols-2 min-[1920px]:grid-cols-3">
+          <TodayCard
+            testId="today-closing"
+            title="Closing in the next 7 days"
+            icon={<CalendarClock className="h-4 w-4" />}
+            count={closing.length}
+          >
+            {closing.length === 0 ? (
+              <CardEmpty>Nothing you are following closes in the next 7 days.</CardEmpty>
+            ) : (
+              <>
+                <ul>
+                  {closing.slice(0, LIST_LIMIT).map(t => (
+                    <TenderLine key={t.id} tender={t} onOpen={() => props.onOpenTender(t.id)} />
+                  ))}
+                </ul>
+                <MoreLine hidden={closing.length - LIST_LIMIT} label="open the Inbox" onClick={props.onOpenInbox} />
+              </>
+            )}
+          </TodayCard>
+
+          <TodayCard
+            testId="today-new-matches"
+            title="New matches (last 24 hours)"
+            icon={<Sparkles className="h-4 w-4" />}
+            count={fresh.length}
+          >
+            {fresh.length === 0 ? (
+              <CardEmpty>No new matching tenders in the last 24 hours.</CardEmpty>
+            ) : (
+              <>
+                <ul>
+                  {fresh.slice(0, LIST_LIMIT).map(t => (
+                    <TenderLine key={t.id} tender={t} onOpen={() => props.onOpenTender(t.id)} />
+                  ))}
+                </ul>
+                <MoreLine hidden={fresh.length - LIST_LIMIT} label="open the Inbox" onClick={props.onOpenInbox} />
+              </>
+            )}
+          </TodayCard>
+
+          <TodayCard
+            testId="today-amendments"
+            title="Amendments to acknowledge"
+            icon={<TriangleAlert className="h-4 w-4" />}
+            count={corrigenda.length}
+          >
+            {corrigenda.length === 0 ? (
+              <CardEmpty>No unacknowledged amendments.</CardEmpty>
+            ) : (
+              <ul>
+                {corrigenda.slice(0, LIST_LIMIT).map(c => (
+                  <li
+                    key={c.id}
+                    className="flex items-center justify-between gap-3 border-b border-line px-4 py-2.5 last:border-b-0"
+                  >
+                    <span className="min-w-0">
+                      <button
+                        type="button"
+                        onClick={() => props.onOpenTender(c.tender_id)}
+                        className="block max-w-full cursor-pointer truncate text-left text-sm font-semibold hover:underline"
+                      >
+                        {c.tender_title || 'Untitled tender'}
+                      </button>
+                      <span className="block truncate text-body-sm text-ink-muted">
+                        {c.change_type === 'deadline_extension'
+                          ? 'Deadline changed'
+                          : c.change_type === 'scope_revision'
+                            ? 'Scope revised'
+                            : 'Documents updated'}
+                        {c.previous_value && c.new_value ? ` · ${c.previous_value} → ${c.new_value}` : ''}
+                      </span>
+                    </span>
+                    <Button size="sm" onClick={() => props.onAcknowledgeCorrigendum(c.id)}>
+                      Acknowledge
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </TodayCard>
+
+          <TodayCard
+            testId="today-portals"
+            title="Portals needing attention"
+            icon={<Globe className="h-4 w-4" />}
+            count={portalIssues}
+            action={
+              <button
+                type="button"
+                onClick={props.onOpenPortals}
+                className="shrink-0 cursor-pointer text-xs font-semibold text-accent hover:underline"
+              >
+                Open Portals →
+              </button>
+            }
+          >
+            {portalIssues === 0 ? (
+              <CardEmpty>All portals are responding.</CardEmpty>
+            ) : (
+              <ul>
+                {hitl.map(p => (
+                  <li
+                    key={p.portal_id}
+                    className="flex items-center justify-between gap-3 border-b border-line px-4 py-2.5 last:border-b-0"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <AlertOctagon aria-hidden="true" className="h-4 w-4 shrink-0 text-danger" />
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-semibold">{p.portal_name}</span>
+                        <span className="block text-body-sm text-danger">Needs human verification</span>
+                      </span>
+                    </span>
+                    <Button size="sm" onClick={() => props.onLaunchHitl(p.portal_id)}>
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      Launch browser
+                    </Button>
+                  </li>
+                ))}
+                {offline.map(p => (
+                  <li
+                    key={p.portal_id}
+                    className="flex items-center gap-2 border-b border-line px-4 py-2.5 last:border-b-0"
+                  >
+                    <TriangleAlert aria-hidden="true" className="h-4 w-4 shrink-0 text-warn" />
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold">{p.portal_name}</span>
+                      <span className="block truncate text-body-sm text-ink-muted">
+                        Not responding{p.last_error_message ? ` · ${p.last_error_message}` : ''}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </TodayCard>
+
+          <TodayCard
+            testId="today-vault"
+            title="Firm Vault certificates"
+            icon={<ShieldAlert className="h-4 w-4" />}
+            count={vaultCount}
+            action={
+              <button
+                type="button"
+                onClick={props.onOpenVault}
+                className="shrink-0 cursor-pointer text-xs font-semibold text-accent hover:underline"
+              >
+                Open Firm Vault →
+              </button>
+            }
+          >
+            {vaultCount === 0 ? (
+              <CardEmpty>No certificates expired or expiring within 30 days.</CardEmpty>
+            ) : props.vaultWarnings.length === 0 ? (
+              <CardEmpty>{vaultCount} certificate(s) expired or expiring within 30 days.</CardEmpty>
+            ) : (
+              <ul>
+                {props.vaultWarnings.slice(0, LIST_LIMIT).map(w => (
+                  <li
+                    key={w.id}
+                    className="flex items-center justify-between gap-3 border-b border-line px-4 py-2.5 last:border-b-0"
+                  >
+                    <span className="min-w-0 truncate text-sm font-semibold">{w.title}</span>
+                    <Chip tone={w.is_expired ? 'danger' : 'warn'}>{describeVaultWarning(w)}</Chip>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </TodayCard>
+        </div>
+      )}
+    </div>
+  );
+}

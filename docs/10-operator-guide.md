@@ -37,7 +37,15 @@ To enable automatic First-Look summaries, image/PDF OCR notice extraction, and S
 
 ### 3. Monitoring Morning Alerts & KPIs
 
-When you open Tender Tracker:
+When you open Tender Tracker for the first time it starts on **Today** (first item in the sidebar). Afterwards it reopens the screen you last used; click **Today** at any time for the morning overview:
+- **Key figures**: Total monitored, Closing in 72 hours, In pipeline, Amendments to review and Portals online (click it to open **Portals**). These cards are shown only on Today, not on the Inbox or Pipeline.
+- **Closing in the next 7 days**: open tenders (Inbox and pipeline stages before submission), soonest first. Click one to open it in the Inbox or Pipeline.
+- **New matches (last 24 hours)**: Inbox tenders first seen in the last day.
+- **Amendments to acknowledge**: click the tender name to open it, or **Acknowledge** to clear the amendment.
+- **Portals needing attention**: portals that need human verification (**Launch browser**) or are not responding, with **Open Portals →**.
+- **Firm Vault certificates**: statutory certificates expired or expiring within 30 days, with **Open Firm Vault →**.
+
+Each card says plainly when there is nothing to do. The alerts below also appear on every screen:
 1. **Human Verification (HITL) Banner**:
    If an amber alert appears at the top stating that a portal requires verification (e.g., Cloudflare challenge or session expiration):
    - Click **"Launch HITL Browser"**.
@@ -45,7 +53,7 @@ When you open Tender Tracker:
    - Complete the Cloudflare verification or log in.
    - Click **"I've finished"** to save harvested cookies and resume automated passes.
 2. **Corrigenda Counter**:
-   - Check the **Corrigenda** metric in the top KPI bar.
+   - Check the **Amendments to review** card on **Today**.
    - If greater than 0, tenders you are tracking have received deadline extensions or amendments.
    - Click the alert or filter by **Amended** to inspect modified closing dates.
 3. **Network Status Indicator (Sidebar Footer)**:
@@ -109,7 +117,7 @@ Switch to the **Pipeline** tab to manage active pursuits:
 
 ### 7. Managing Firm Vault, Portals, Keywords & Settings
 
-Use the grouped left sidebar (**Pursuit**: *Inbox*, *Pipeline*, *Firm Vault*; **Watchdog**: *Portals*, *Keywords*; **System**: *Settings & Data*):
+Use the grouped left sidebar (**Pursuit**: *Today*, *Inbox*, *Pipeline*, *Firm Vault*; **Watchdog**: *Portals*, *Keywords*; **System**: *Settings & Data*):
 1. **Firm Vault**:
    - Register your operating company and JV partners (including NTN, SECP, PEC/PSEB registrations, logos, and letterheads), batch-upload past proposals/CVs/work orders/certificates for RAG indexing, click **Extract Cards** to generate typed unverified Knowledge Cards, verify cards to activate them for Gap Analysis, and use **Promote to Vault** on `Submitted` / `Won` bids in Proposal Studio to capture winning methodologies cleanly. Maintaining valid expiry dates surfaces 30-day warnings directly on the **Firm Vault** sidebar item.
 2. **Keywords**:
@@ -138,4 +146,4 @@ Use the grouped left sidebar (**Pursuit**: *Inbox*, *Pipeline*, *Firm Vault*; **
 - **Loading and error states**: While the Inbox or Pipeline loads for the first time you see grey placeholder rows instead of the "Your Inbox is clear" message. If that first load fails, the screen says so (*Couldn't load your Inbox* / *Couldn't load your Pipeline*) with the reason and a **Retry** button. "Your Inbox is clear" only appears after a successful load that really returned nothing. Later automatic refreshes (after scans or document downloads) keep the current list on screen and report any failure as a notification.
 - **Bulk actions ask first**: **Delete now** (on the "closed tender(s) hidden" bar) and **Archive expired (N)** (Inbox toolbar) open a confirmation showing how many tenders are affected and what happens. Delete permanently removes the hidden closed tenders and their saved documents and cannot be undone; Archive moves expired tenders to **Passed** (reopen them from Pipeline → *Passed and archived*). Afterwards a notification summarises the result, including how many failed if some could not be changed.
 - **Display size**: **Settings & Data → Appearance → Display size** offers **Compact** (13px body text, more rows on screen), **Default** (14px, the standard look) and **Large** (16px, easier to read). All text, spacing and controls scale together; the smallest labels never go below 11px. The choice is saved in this browser and applied as soon as the app opens.
-- **Fit-to-window Inbox**: On wide screens (1024px and up) the Inbox fills the window exactly: the alerts, KPI strip and toolbars take their natural height and the tender list and detail panes use all the remaining space, each with its own scrollbar. The window itself no longer scrolls, so alert banners can no longer push the panes off the bottom. If the window is very short the panes keep a minimum height and the page area scrolls instead. Settings, Portals, Keywords, Firm Vault and the Pipeline scroll normally.
+- **Fit-to-window Inbox**: On wide screens (1024px and up) the Inbox fills the window exactly: the alerts and toolbars take their natural height and the tender list and detail panes use all the remaining space, each with its own scrollbar. The window itself no longer scrolls, so alert banners can no longer push the panes off the bottom. If the window is very short the panes keep a minimum height and the page area scrolls instead. Settings, Portals, Keywords, Firm Vault and the Pipeline scroll normally.

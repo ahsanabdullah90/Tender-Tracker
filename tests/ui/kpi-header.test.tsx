@@ -5,16 +5,6 @@ import { KpiHeader } from '../../src/client/components/KpiHeader.js';
 import type { CorrigendumLog, PortalHealth } from '../../src/shared/types.js';
 
 describe('KpiHeader component', () => {
-  const baseStats = {
-    totalTracked: 150,
-    closingSoon: 5,
-    inPipeline: 12,
-    unackCorrigenda: 2,
-    totalPortals: 18,
-    onlinePortals: 14,
-    hitlRequiredCount: 1
-  };
-
   const sampleCorrigenda: (CorrigendumLog & { tender_title: string; portal_name: string })[] = [
     {
       id: 'corr-1',
@@ -62,38 +52,12 @@ describe('KpiHeader component', () => {
     }
   ];
 
-  it('renders all KPI counters accurately', () => {
-    render(
-      <KpiHeader
-        stats={baseStats}
-        corrigenda={[]}
-        portals={[]}
-        onAcknowledgeCorrigendum={vi.fn()}
-        onLaunchHitl={vi.fn()}
-        onOpenSources={vi.fn()}
-      />
-    );
-
-    expect(screen.getByText('Total monitored')).toBeInTheDocument();
-    expect(screen.getByText('150')).toBeInTheDocument();
-
-    expect(screen.getByText('Closing in 72 hours')).toBeInTheDocument();
-    expect(screen.getByText('5')).toBeInTheDocument();
-
-    expect(screen.getByText('In pipeline')).toBeInTheDocument();
-    expect(screen.getByText('12')).toBeInTheDocument();
-
-    expect(screen.getByText('Amendments to review')).toBeInTheDocument();
-    expect(screen.getByText('2')).toBeInTheDocument();
-  });
-
   it('renders human verification banner and launches HITL browser', async () => {
     const user = userEvent.setup();
     const handleLaunchHitl = vi.fn();
 
     render(
       <KpiHeader
-        stats={baseStats}
         corrigenda={[]}
         portals={samplePortals}
         onAcknowledgeCorrigendum={vi.fn()}
@@ -114,7 +78,6 @@ describe('KpiHeader component', () => {
 
     render(
       <KpiHeader
-        stats={baseStats}
         corrigenda={sampleCorrigenda as any}
         portals={[]}
         onAcknowledgeCorrigendum={handleAck}
@@ -137,7 +100,6 @@ describe('KpiHeader component', () => {
 
     render(
       <KpiHeader
-        stats={baseStats}
         corrigenda={[]}
         portals={samplePortals}
         onAcknowledgeCorrigendum={vi.fn()}
@@ -150,11 +112,6 @@ describe('KpiHeader component', () => {
     const reviewBtn = screen.getByRole('button', { name: /Review portals/ });
     await user.click(reviewBtn);
     expect(handleOpenSources).toHaveBeenCalledTimes(1);
-
-    // Clicking the Portals online KPI card also calls onOpenSources
-    const portalsCard = screen.getByRole('button', { name: /Portals online/ });
-    await user.click(portalsCard);
-    expect(handleOpenSources).toHaveBeenCalledTimes(2);
   });
 
   it('handles tender selection from corrigendum banner, scope revisions, and multiple items', async () => {
@@ -225,7 +182,6 @@ describe('KpiHeader component', () => {
 
     render(
       <KpiHeader
-        stats={{ ...baseStats, closingSoon: 5, unackCorrigenda: 2 }}
         corrigenda={multiCorrigenda as any}
         portals={fourBrokenPortals}
         onSelectTenderById={handleSelectTender}
@@ -242,35 +198,5 @@ describe('KpiHeader component', () => {
     const tenderLink = screen.getByRole('button', { name: '"Water Filtration Plant"' });
     await user.click(tenderLink);
     expect(handleSelectTender).toHaveBeenCalledWith('t-scope-1');
-  });
-
-  it('hides KPI strip when showKpis is false while preserving active alert banners', () => {
-    const { container, rerender } = render(
-      <KpiHeader
-        stats={baseStats}
-        corrigenda={sampleCorrigenda as any}
-        portals={[]}
-        showKpis={false}
-        onAcknowledgeCorrigendum={vi.fn()}
-        onLaunchHitl={vi.fn()}
-        onOpenSources={vi.fn()}
-      />
-    );
-
-    expect(screen.queryByText('Total monitored')).not.toBeInTheDocument();
-    expect(screen.getByText(/Submission deadline extended/)).toBeInTheDocument();
-
-    rerender(
-      <KpiHeader
-        stats={baseStats}
-        corrigenda={[]}
-        portals={[]}
-        showKpis={false}
-        onAcknowledgeCorrigendum={vi.fn()}
-        onLaunchHitl={vi.fn()}
-        onOpenSources={vi.fn()}
-      />
-    );
-    expect(container).toBeEmptyDOMElement();
   });
 });
