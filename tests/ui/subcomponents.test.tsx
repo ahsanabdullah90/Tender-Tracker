@@ -141,7 +141,7 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
 
     render(<InboxFilterBar {...filterBarProps({ portalSummary: summary, onSelectPortal })} />);
 
-    const trigger = screen.getByRole('button', { name: 'Portal: All portals' });
+    const trigger = screen.getByRole('button', { name: /^Portal:\s*All portals\s*\d+\s*tenders$/ });
     expect(trigger).toHaveTextContent('49');
     await user.click(trigger);
     const menu = screen.getByRole('dialog', { name: 'Choose portal' });

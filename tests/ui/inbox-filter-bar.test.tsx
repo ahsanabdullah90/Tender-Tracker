@@ -68,7 +68,7 @@ describe('InboxFilterBar', () => {
     const p = props();
     render(<InboxFilterBar {...p} />);
 
-    const trigger = screen.getByRole('button', { name: 'Portal: All portals, 3 unread' });
+    const trigger = screen.getByRole('button', { name: /^Portal:\s*All portals\s*3\s*unread$/ });
     await user.click(trigger);
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
     const menu = screen.getByRole('dialog', { name: 'Choose portal' });

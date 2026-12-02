@@ -6,6 +6,13 @@ import { AlarmClock, Clock, RotateCw, X } from 'lucide-react';
 export { ToastProvider, useToast, errorMessageOf } from './toast';
 export type { ToastAction, ToastApi, ToastOptions, ToastTone } from './toast';
 
+/**
+ * Gives a small icon button a 32x32px click target without changing its layout: an invisible,
+ * centred ::after box takes the clicks. Use where the visible button must stay small.
+ */
+export const HIT_AREA_32_CLASS =
+  "relative after:absolute after:left-1/2 after:top-1/2 after:h-8 after:w-8 after:-translate-x-1/2 after:-translate-y-1/2 after:content-['']";
+
 export const FIELD_INPUT_CLASS =
   'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm placeholder:text-ink-muted';
 
@@ -413,7 +420,7 @@ export function Dialog({
             type="button"
             aria-label="Close"
             onClick={onClose}
-            className="cursor-pointer rounded-md p-1 text-ink-muted hover:bg-surface-2"
+            className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-surface-2"
           >
             <X className="h-4 w-4" />
           </button>
@@ -460,7 +467,7 @@ export function SlideOver({
             type="button"
             aria-label="Close"
             onClick={onClose}
-            className="cursor-pointer rounded-md p-1 text-ink-muted hover:bg-surface-2"
+            className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-surface-2"
           >
             <X className="h-4 w-4" />
           </button>
@@ -562,7 +569,7 @@ export function Flyout({
         id={triggerId}
         type="button"
         aria-expanded={open}
-        aria-controls={panelId}
+        aria-controls={open || keepMounted ? panelId : undefined}
         aria-haspopup="dialog"
         aria-label={triggerLabel}
         aria-describedby={triggerDescribedBy}
@@ -774,19 +781,35 @@ export function MenuButton({
 }
 
 /** Small menu anchored to a button. Closes on outside click or Escape. */
+/** ARIA attributes a Popover trigger button should spread onto itself. */
+export interface PopoverTriggerProps {
+  'aria-expanded': boolean;
+  'aria-controls': string | undefined;
+  'aria-haspopup': 'dialog';
+}
+
+/**
+ * Small non-modal panel under a trigger (Inbox sort options). The trigger render prop receives
+ * `triggerProps` (aria-expanded, aria-controls, aria-haspopup) to spread onto its button; the
+ * panel is a labelled dialog; Escape closes it and returns focus to the trigger.
+ */
 export function Popover({
   trigger,
   children,
   align = 'start',
-  panelClassName = 'min-w-56'
+  panelClassName = 'min-w-56',
+  label = 'Options'
 }: {
-  trigger: (p: { open: boolean; toggle: () => void }) => React.ReactNode;
+  trigger: (p: { open: boolean; toggle: () => void; triggerProps: PopoverTriggerProps }) => React.ReactNode;
   children: (close: () => void) => React.ReactNode;
   align?: 'start' | 'end';
   panelClassName?: string;
+  /** Accessible name of the panel. */
+  label?: string;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const panelId = useId();
 
   useEffect(() => {
     if (!open) return;
@@ -794,7 +817,9 @@ export function Popover({
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key !== 'Escape') return;
+      setOpen(false);
+      ref.current?.querySelector<HTMLElement>('[aria-haspopup]')?.focus();
     };
     document.addEventListener('mousedown', onDown);
     document.addEventListener('keydown', onKey);
@@ -806,9 +831,16 @@ export function Popover({
 
   return (
     <div ref={ref} className="relative inline-block">
-      {trigger({ open, toggle: () => setOpen(o => !o) })}
+      {trigger({
+        open,
+        toggle: () => setOpen(o => !o),
+        triggerProps: { 'aria-expanded': open, 'aria-controls': open ? panelId : undefined, 'aria-haspopup': 'dialog' }
+      })}
       {open && (
         <div
+          id={panelId}
+          role="dialog"
+          aria-label={label}
           className={`absolute z-40 mt-2 rounded-xl border border-line bg-surface p-2 shadow-lg ${panelClassName} ${align === 'end' ? 'right-0' : 'left-0'}`}
         >
           {children(() => setOpen(false))}

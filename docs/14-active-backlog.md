@@ -39,6 +39,7 @@ This document tracks **active operational monitoring and completed feature works
 - **4.3 Logo (done):** no SVG exists; sidebar uses `logo-mark-28/56/84.png` via `srcset` (resized from `icon.png`). An SVG logo would be sharper at every size if the designer can supply one.
 - **4.4 Tender row (done):** title first, deadline right-aligned with red/amber bands plus *Urgent*/*Soon* text, `ScoreMeter`, `LinkButton`/`IconButton`/link variants used for exports and banners.
 - **4.5 Command palette (done):** Ctrl+K on every screen; sections, scans, theme, display size, tender search by title or reference; accessible combobox/listbox; listed in the shortcuts dialog.
+- **4.6 Accessibility (done):** skip link + `<main>`, list semantics with `aria-current` and unread text, 32px icon targets, Popover/Flyout ARIA; axe scan of 5 screens x 2 themes reports 0 violations (`npm run test:a11y`).
 
 ---
 

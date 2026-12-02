@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { ScanStatus, NetworkStatus, NetworkState } from '../../shared/types';
 import { ThemePref } from '../theme';
-import { Button, Flyout } from '../ui';
+import { Button, Flyout, HIT_AREA_32_CLASS } from '../ui';
 
 export type Section = 'today' | 'inbox' | 'pipeline' | 'vault' | 'portals' | 'keywords' | 'settings';
 
@@ -303,6 +303,12 @@ export function AppShell({
 
   return (
     <div className="flex h-dvh overflow-hidden bg-bg text-ink">
+      <a
+        href="#main-content"
+        className="sr-only z-[70] rounded-lg bg-accent px-4 py-2 font-semibold text-accent-ink focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
+      >
+        Skip to main content
+      </a>
       <aside className="flex h-full w-60 shrink-0 flex-col gap-4 border-r border-line bg-surface p-4">
         <div className="flex items-center gap-2.5 px-2 shrink-0">
           <img
@@ -310,7 +316,7 @@ export function AppShell({
             srcSet="/brand/logo-mark-28.png 1x, /brand/logo-mark-56.png 2x, /brand/logo-mark-84.png 3x"
             width={28}
             height={28}
-            alt="Tender Tracker"
+            alt=""
             className="h-7 w-7 shrink-0 object-contain"
           />
           <span className="text-sm font-bold tracking-tight">Tender Tracker</span>
@@ -319,7 +325,7 @@ export function AppShell({
         <nav aria-label="Main" className="flex-1 min-h-0 overflow-y-auto -mx-1 px-1 space-y-4">
           {navGroups.map(group => (
             <div key={group.heading}>
-              <div className="px-3 pb-1 text-2xs font-bold uppercase tracking-wider text-ink-muted/80">
+              <div className="px-3 pb-1 text-2xs font-bold uppercase tracking-wider text-ink-muted">
                 {group.heading}
               </div>
               <div className="flex flex-col gap-0.5">
@@ -410,7 +416,7 @@ export function AppShell({
                           aria-label="Recheck network connectivity"
                           aria-describedby={netSubtitle ? `${netLabelId} ${netDetailId}` : netLabelId}
                           title="Recheck network connectivity"
-                          className="inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center rounded p-1 opacity-80 transition hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-40"
+                          className={`inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center rounded p-1 opacity-80 transition hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-40 ${HIT_AREA_32_CLASS}`}
                         >
                           <RefreshCw
                             aria-hidden="true"
@@ -420,11 +426,7 @@ export function AppShell({
                       )}
                     </div>
                     {netSubtitle && (
-                      <div
-                        id={netDetailId}
-                        className="pl-5 text-2xs leading-snug opacity-90"
-                        data-testid="network-status-detail"
-                      >
+                      <div id={netDetailId} className="pl-5 text-2xs leading-snug" data-testid="network-status-detail">
                         {netSubtitle}
                       </div>
                     )}
@@ -606,9 +608,14 @@ export function AppShell({
       </aside>
 
       {/* The window never scrolls: this column does. Inbox fits its list/detail panes inside it at lg+. */}
-      <div data-testid="main-column" className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+      <main
+        id="main-content"
+        tabIndex={-1}
+        data-testid="main-column"
+        className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto focus:outline-none"
+      >
         {children}
-      </div>
+      </main>
     </div>
   );
 }

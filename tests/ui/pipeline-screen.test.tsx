@@ -511,7 +511,7 @@ describe('PipelineScreen component', () => {
     // Win rate is Won / (Won + Lost); Passed tenders were never bids (3.1).
     expect(screen.getByText('1 won · 1 lost')).toBeInTheDocument();
     expect(screen.getByText('Solar Energy')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Export Pipeline Calendar/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /Export \.ics/i })).toHaveAttribute(
       'href',
       '/api/export/ics?scope=pipeline'
     );

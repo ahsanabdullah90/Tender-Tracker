@@ -784,7 +784,7 @@ function AppContent() {
           focusId={focusTenderId}
         />
       ) : (
-        <main className="flex-1">
+        <div className="flex-1">
           <SourcesScreen
             headerActions={notificationBell}
             initialTab={section}
@@ -809,7 +809,7 @@ function AppContent() {
             onClearInbox={() => handleClearDatabase(true)}
             onEraseAll={() => handleClearDatabase(false)}
           />
-        </main>
+        </div>
       )}
     </AppShell>
   );

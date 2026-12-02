@@ -39,11 +39,10 @@ export function TenderRow({ tender, docQueue, selected, unread, onSelect }: Tend
       <div className="flex items-start gap-2">
         {/* The dot's slot is always reserved so titles line up whether or not a row is unread */}
         {unread ? (
-          <span
-            className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-accent"
-            title="Unread tender"
-            aria-label="Unread tender"
-          />
+          <>
+            <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-accent" title="Unread tender" />
+            <span className="sr-only">Unread: </span>
+          </>
         ) : (
           <span aria-hidden="true" className="w-2 shrink-0" />
         )}

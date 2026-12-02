@@ -1,0 +1,143 @@
+import type { Page, Route } from '@playwright/test';
+
+/*
+  Deterministic API mocks shared by the Playwright specs (resolution and accessibility).
+  Every /api call is answered here, so no database, scan or network is involved.
+*/
+
+export const DAY = 86_400_000;
+export const NOW = Date.now();
+export const PORTALS = [
+  ['sppra', 'Sindh PPRA'],
+  ['kppra', 'KP PPRA'],
+  ['punjab_eproc', 'Punjab e-Procurement'],
+  ['epms_ppra', 'PPRA EPMS'],
+  ['bppra', 'Balochistan PPRA']
+];
+
+export function tender(i: number, status = 'New Opportunity') {
+  const [portalId, portalName] = PORTALS[i % PORTALS.length];
+  return {
+    id: `v-${status === 'New Opportunity' ? 'in' : 'pl'}-${i}`,
+    reference_no: `REF-${1000 + i}`,
+    title: `Supply and installation of equipment package ${i + 1} for district facilities`,
+    description: 'Procurement of goods and related services.',
+    portal_id: portalId,
+    portal_name: portalName,
+    organization: `Department ${(i % 7) + 1}`,
+    closing_date: new Date(NOW + ((i % 20) + 1) * DAY).toISOString(),
+    closing_date_raw: '',
+    publish_date: new Date(NOW - 5 * DAY).toISOString(),
+    estimated_value_pkr: 1_000_000 + i * 50_000,
+    tender_url: 'https://example.invalid/t',
+    direct_url: 'https://example.invalid/t',
+    pipeline_status: status,
+    matched_keyword: 'equipment',
+    match_score: 80,
+    is_bookmarked: 0,
+    viewed: i % 3 === 0 ? 1 : 0,
+    status_notes: '',
+    has_corrigendum: 0,
+    domain_tracks: ['Equipment'],
+    cached_dossiers: [],
+    created_at: new Date(NOW - 6 * DAY).toISOString(),
+    updated_at: new Date(NOW - DAY).toISOString()
+  };
+}
+
+export const INBOX = Array.from({ length: 60 }, (_, i) => tender(i));
+export const PIPELINE = ['Under Review', 'Preparing Bid', 'Submitted', 'Won', 'Lost'].flatMap((s, si) =>
+  Array.from({ length: 3 }, (_, i) => tender(si * 3 + i, s))
+);
+
+export const PORTAL_HEALTH = PORTALS.map(([id, name], i) => ({
+  portal_id: id,
+  portal_name: name,
+  status: i === 4 ? 'error' : 'online',
+  category: 'Provincial',
+  consecutive_failures: i === 4 ? 4 : 0,
+  consecutive_zero_yields: 0,
+  last_items_found: 12,
+  last_scan_at: new Date(NOW - 3_600_000).toISOString(),
+  last_success_at: i === 4 ? null : new Date(NOW - 3_600_000).toISOString(),
+  requires_auth: 0,
+  requires_hitl: 0
+}));
+
+export const CORRIGENDA = [
+  {
+    id: 'c-1',
+    tender_id: 'v-in-1',
+    tender_title: INBOX[1].title,
+    portal_name: 'KP PPRA',
+    change_type: 'deadline_extension',
+    previous_value: '01/12/2026',
+    new_value: '15/12/2026',
+    detected_at: new Date(NOW - DAY).toISOString(),
+    acknowledged: 0
+  }
+];
+
+export async function mockApi(page: Page) {
+  await page.route('**/api/**', async (route: Route) => {
+    const url = new URL(route.request().url());
+    const p = url.pathname;
+    const json = (body: unknown, status = 200) =>
+      route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+
+    if (p === '/api/scan/stream') {
+      return route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'retry: 600000\n\n' });
+    }
+    if (p === '/api/tenders') {
+      const status = url.searchParams.get('status') || '';
+      return json(status.includes('New Opportunity') ? INBOX : PIPELINE);
+    }
+    if (p === '/api/tracks') {
+      return json([{ id: 'tr-1', name: 'Equipment', positive_keywords: ['equipment'], negative_keywords: [] }]);
+    }
+    if (p === '/api/portals') return json(PORTAL_HEALTH);
+    if (p === '/api/corrigenda') return json(CORRIGENDA);
+    if (p === '/api/kpis') {
+      return json({
+        totalTracked: INBOX.length + PIPELINE.length,
+        closingSoon: 4,
+        inPipeline: PIPELINE.length,
+        unackCorrigenda: 1,
+        totalPortals: PORTALS.length,
+        onlinePortals: PORTALS.length - 1,
+        hitlRequiredCount: 0,
+        unreadInbox: 40
+      });
+    }
+    if (p.startsWith('/api/system/network')) {
+      return json({ state: 'online', latencyMs: 30, heavyTasksPaused: false, deferredHeavyTasks: {} });
+    }
+    if (p === '/api/vault/warnings') return json({ expiringStatutoryCards: [] });
+    if (p === '/api/vault/companies' || p === '/api/vault/documents' || p === '/api/vault/cards') return json([]);
+    if (p === '/api/backups') return json([]);
+    if (p === '/api/storage') {
+      return json({
+        total_bytes: 52_428_800,
+        passed_bytes: 1_048_576,
+        passed_tenders: 3,
+        tenders_with_documents: 12,
+        ai_configured: false,
+        text_ai_configured: false,
+        session_logs: [],
+        failed_doc_jobs: [],
+        retention: {
+          enabled: true,
+          graceDays: 7,
+          passedRetentionDays: 30,
+          pendingSlimCount: 0,
+          expiredUnreviewedCount: 0,
+          agedOutPassedCount: 0
+        }
+      });
+    }
+    const single = p.match(/^\/api\/tenders\/([^/]+)$/);
+    if (single) return json([...INBOX, ...PIPELINE].find(t => t.id === single[1]) ?? {}, 200);
+    if (route.request().method() !== 'GET') return json({ success: true });
+    return json({ success: false, error: 'Not mocked in visual test' }, 404);
+  });
+}

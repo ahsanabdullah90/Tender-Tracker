@@ -180,7 +180,7 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (key: stri
         type="button"
         aria-label="Dismiss notification"
         onClick={() => onDismiss(item.key)}
-        className="-mr-1 shrink-0 cursor-pointer rounded-md p-1 text-ink-muted hover:bg-surface-2 hover:text-ink"
+        className="relative -mr-1 shrink-0 cursor-pointer rounded-md p-1 text-ink-muted after:absolute after:left-1/2 after:top-1/2 after:h-8 after:w-8 after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] hover:bg-surface-2 hover:text-ink"
       >
         <X aria-hidden="true" className="h-3.5 w-3.5" />
       </button>

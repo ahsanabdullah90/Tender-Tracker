@@ -1,5 +1,6 @@
 import { useId, useRef } from 'react';
 import { X } from 'lucide-react';
+import { HIT_AREA_32_CLASS } from '../../ui';
 
 /** Splits typed or pasted text on commas and new lines, trimming and dropping blanks. */
 export const splitWords = (text: string) =>
@@ -75,7 +76,7 @@ export function TokenInput({
                   type="button"
                   aria-label={`Remove ${v}`}
                   onClick={() => onChange(values.filter((_, j) => j !== i))}
-                  className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-full hover:bg-surface-2"
+                  className={`inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-full hover:bg-surface-2 ${HIT_AREA_32_CLASS}`}
                 >
                   <X aria-hidden="true" className="h-3 w-3" />
                 </button>

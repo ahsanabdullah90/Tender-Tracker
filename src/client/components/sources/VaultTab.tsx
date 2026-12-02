@@ -458,7 +458,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
                       type="button"
                       aria-label={`Edit ${c.short_name}`}
                       onClick={() => openEditCompany(c)}
-                      className="cursor-pointer p-1 text-ink-muted hover:text-ink"
+                      className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-surface-2 hover:text-ink"
                     >
                       <Pencil className="h-3 w-3" />
                     </button>
@@ -469,7 +469,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
                       onClick={() =>
                         setConfirmDelete({ kind: 'company', id: c.id, label: c.short_name || c.legal_name })
                       }
-                      className="cursor-pointer p-1 text-ink-muted hover:text-danger disabled:opacity-50"
+                      className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-surface-2 hover:text-danger disabled:opacity-50"
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>
@@ -523,7 +523,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
                         aria-label={`Delete ${doc.title}`}
                         disabled={busyDeleteId === doc.id}
                         onClick={() => setConfirmDelete({ kind: 'document', id: doc.id, label: doc.title })}
-                        className="cursor-pointer p-1 text-ink-muted hover:text-danger disabled:opacity-50"
+                        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-surface-2 hover:text-danger disabled:opacity-50"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -579,7 +579,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
                           aria-label={`Delete card ${card.title}`}
                           disabled={busyDeleteId === card.id}
                           onClick={() => setConfirmDelete({ kind: 'card', id: card.id, label: card.title })}
-                          className="cursor-pointer p-1 text-ink-muted hover:text-danger disabled:opacity-50"
+                          className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-surface-2 hover:text-danger disabled:opacity-50"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>

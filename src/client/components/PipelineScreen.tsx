@@ -716,8 +716,7 @@ export function PipelineScreen(props: PipelineScreenProps) {
           <LinkButton
             href="/api/export/ics?scope=pipeline"
             download
-            aria-label="Export pipeline calendar (.ics)"
-            title="Add your pipeline deadlines to a calendar app"
+            title="Download your pipeline deadlines as a calendar file (.ics)"
           >
             <Calendar aria-hidden="true" className="h-4 w-4 text-accent" /> Export .ics
           </LinkButton>

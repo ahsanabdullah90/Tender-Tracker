@@ -100,17 +100,25 @@ function PortalMenu({
       label="Choose portal"
       align="start"
       panelClassName="w-80"
-      triggerLabel={`Portal: ${selected ? selected.portal_name : 'All portals'}${shownUnread > 0 ? `, ${shownUnread} unread` : ''}`}
       triggerTestId="portal-filter"
       triggerClassName={`${toggleClass(Boolean(selected))} pr-2`}
       triggerContent={
+        /* The button is named by its visible text plus screen-reader-only words, so the spoken
+           name always contains what is on screen (WCAG 2.5.3 label in name). */
         <>
           <Globe aria-hidden="true" className="h-3.5 w-3.5" />
+          <span className="sr-only">Portal: </span>
           <span className="max-w-40 truncate">{selected ? cleanPortalName(selected.portal_name) : 'All portals'}</span>
           {shownUnread > 0 ? (
-            <UnreadBadge count={shownUnread} inverted={Boolean(selected)} />
+            <>
+              <UnreadBadge count={shownUnread} inverted={Boolean(selected)} />
+              <span className="sr-only"> unread</span>
+            </>
           ) : (
-            <span className="font-mono text-2xs opacity-70">{selected ? selected.total_count : totalCount}</span>
+            <>
+              <span className="font-mono text-2xs opacity-70">{selected ? selected.total_count : totalCount}</span>
+              <span className="sr-only"> tenders</span>
+            </>
           )}
           <ChevronDown aria-hidden="true" className="h-3 w-3 opacity-70" />
         </>
@@ -320,11 +328,12 @@ export function InboxFilterBar(props: InboxFilterBarProps) {
         <Popover
           align="end"
           panelClassName="w-64"
-          trigger={({ open, toggle }) => (
+          label="Sort and closed tenders"
+          trigger={({ toggle, triggerProps }) => (
             <button
               type="button"
               onClick={toggle}
-              aria-expanded={open}
+              {...triggerProps}
               title="Sort order and closed tenders"
               className={`${toggleClass(false)} gap-1.5`}
             >

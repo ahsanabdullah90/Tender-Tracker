@@ -502,7 +502,7 @@ export function InboxScreen(props: InboxScreenProps) {
               type="button"
               onClick={() => props.onSearchChange('')}
               aria-label="Clear search"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer text-ink-muted hover:text-ink"
+              className="absolute right-1 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:text-ink"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -668,25 +668,29 @@ export function InboxScreen(props: InboxScreenProps) {
               </div>
             )}
 
-            {ordered.map(t => (
-              <Fragment key={t.id}>
-                {t.id === firstNoDeadlineId && (
-                  <div className="border-b border-line bg-surface-2 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-ink-muted">
-                    No deadline stated
-                  </div>
-                )}
-                <TenderRow
-                  tender={t}
-                  docQueue={props.docQueue}
-                  selected={t.id === selected?.id}
-                  unread={!isViewed(t)}
-                  onSelect={() => {
-                    setSelectedId(t.id);
-                    markViewed(t.id);
-                  }}
-                />
-              </Fragment>
-            ))}
+            <ul aria-label={`Tenders (${ordered.length})`} data-testid="tender-list">
+              {ordered.map(t => (
+                <Fragment key={t.id}>
+                  {t.id === firstNoDeadlineId && (
+                    <li className="border-b border-line bg-surface-2 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-ink-muted">
+                      No deadline stated
+                    </li>
+                  )}
+                  <li>
+                    <TenderRow
+                      tender={t}
+                      docQueue={props.docQueue}
+                      selected={t.id === selected?.id}
+                      unread={!isViewed(t)}
+                      onSelect={() => {
+                        setSelectedId(t.id);
+                        markViewed(t.id);
+                      }}
+                    />
+                  </li>
+                </Fragment>
+              ))}
+            </ul>
           </Panel>
 
           <Panel testId="tender-detail-pane" className={`overflow-hidden ${SPLIT_PANE_CLASS}`}>

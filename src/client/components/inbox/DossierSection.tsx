@@ -93,7 +93,7 @@ export function DossierSection({
         )}
         <div className="min-w-0">
           <div className="font-semibold">{docState.bannerTitle}</div>
-          <div className="mt-0.5 text-2xs opacity-90">{docState.bannerDetail}</div>
+          <div className="mt-0.5 text-2xs">{docState.bannerDetail}</div>
         </div>
       </div>
       {files.length === 0 ? (

@@ -35,7 +35,7 @@ describe('AppShell component', () => {
     expect(screen.getByText('Tender Tracker')).toBeInTheDocument();
     expect(screen.queryByText(/sentinel/i)).not.toBeInTheDocument();
     // 4.3: the sidebar logo is a small PNG with 2x/3x sources from public/brand, not the 512px icon.
-    const logo = screen.getByRole('img', { name: 'Tender Tracker' });
+    const logo = document.querySelector('aside img')!;
     expect(logo).toHaveAttribute('src', '/brand/logo-mark-28.png');
     expect(logo.getAttribute('srcset')).toContain('/brand/logo-mark-56.png 2x');
     for (const size of [28, 56, 84]) {

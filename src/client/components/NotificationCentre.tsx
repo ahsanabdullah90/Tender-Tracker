@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { AlertOctagon, Bell, ExternalLink, TriangleAlert, X } from 'lucide-react';
 import type { CorrigendumLog, PortalHealth } from '../../shared/types';
 import { isPortalOffline } from '../utils/format';
-import { Button, Flyout } from '../ui';
+import { Button, Flyout, HIT_AREA_32_CLASS } from '../ui';
 
 /*
   Notification centre: one bell in each page header replaces the stack of
@@ -238,7 +238,7 @@ export function HitlBanner({
             onClick={dismiss}
             aria-label="Dismiss verification banner for this session"
             title="Dismiss for this session"
-            className="inline-flex min-h-6 min-w-6 cursor-pointer items-center justify-center rounded p-1 text-danger hover:bg-danger/10"
+            className={`inline-flex min-h-6 min-w-6 cursor-pointer items-center justify-center rounded p-1 text-danger hover:bg-danger/10 ${HIT_AREA_32_CLASS}`}
           >
             <X aria-hidden="true" className="h-3.5 w-3.5" />
           </button>
