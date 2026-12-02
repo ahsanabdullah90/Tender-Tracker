@@ -13,7 +13,7 @@
     "desktop": "wscript.exe scripts/launch-desktop.vbs",
     "clean": "node -e \"try{fs.rmSync('dist',{recursive:true,force:true});fs.rmSync('dist-server',{recursive:true,force:true})}catch(e){}\"",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.client.json --noEmit && tsc -p tsconfig.server.json --noEmit",
-    "lint:code": "oxlint --max-warnings=202 src server.ts scripts tests",
+    "lint:code": "oxlint --max-warnings=0 src server.ts scripts tests",
     "lint": "npm run typecheck && npm run lint:code",
     "lint:fix": "oxlint --fix src server.ts scripts tests",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\" server.ts \"tests/**/*.{ts,tsx}\" \"scripts/**/*.ts\" \"*.config.ts\"",
