@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Download, FileText, RotateCw } from 'lucide-react';
+import { Download, FileText, History, RotateCw } from 'lucide-react';
 import type { SessionLogMeta } from '../../../shared/types';
 import { Button, Chip, Dialog } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
@@ -26,6 +26,11 @@ export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onR
   const [reconciling, setReconciling] = useState(false);
   const [busyJobId, setBusyJobId] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<'prune' | null>(null);
+  const [restoreTarget, setRestoreTarget] = useState<string | null>(null);
+  const [restoreTyped, setRestoreTyped] = useState('');
+  const [restoring, setRestoring] = useState(false);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+  const [restoredNotice, setRestoredNotice] = useState<string | null>(null);
 
   const failedJobs = storage?.failed_doc_jobs ?? [];
 
@@ -87,6 +92,31 @@ export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onR
     } finally {
       setBusy(false);
       void onReload();
+    }
+  };
+
+  const closeRestore = () => {
+    if (restoring) return;
+    setRestoreTarget(null);
+  };
+
+  const restore = async () => {
+    if (!restoreTarget || restoreTyped.trim() !== 'RESTORE' || restoring) return;
+    setRestoring(true);
+    setRestoreError(null);
+    try {
+      const r = await apiMutate<{ safetyBackup: string }>(
+        `/api/backups/${encodeURIComponent(restoreTarget)}/restore`,
+        'POST'
+      );
+      setRestoredNotice(`Restored ${restoreTarget}. Safety copy saved as ${r.safetyBackup}.`);
+      onMessage('Backup restored.');
+      setRestoreTarget(null);
+      void onReload();
+    } catch (errCaught) {
+      setRestoreError(asErrorLike(errCaught)?.message || 'Restore failed. Your current data was kept.');
+    } finally {
+      setRestoring(false);
     }
   };
 
@@ -251,6 +281,17 @@ export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onR
           title="Backups"
           description="A backup is made automatically every day. Backups older than 15 days are removed."
         >
+          {restoredNotice && (
+            <div
+              role="status"
+              className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface-2 px-4 py-3 text-sm"
+            >
+              <span>{restoredNotice} Reload the app to see the restored data.</span>
+              <Button size="sm" variant="primary" onClick={() => window.location.reload()}>
+                Reload now
+              </Button>
+            </div>
+          )}
           <Button onClick={backUp} disabled={busy}>
             {busy ? 'Backing up…' : 'Back up now'}
           </Button>
@@ -268,6 +309,20 @@ export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onR
                   </div>
                   <div className="flex shrink-0 items-center gap-3">
                     <span className="font-mono text-body-sm text-ink-muted">{formatBytes(b.size_bytes)}</span>
+                    {/_bundle\.zip$/i.test(b.name) && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`Restore ${b.name}`}
+                        onClick={() => {
+                          setRestoreTyped('');
+                          setRestoreError(null);
+                          setRestoreTarget(b.name);
+                        }}
+                      >
+                        <History className="h-3 w-3" /> Restore
+                      </Button>
+                    )}
                     <a
                       href={`/api/backups/${encodeURIComponent(b.name)}/download`}
                       aria-label={`Download ${b.name}`}
@@ -396,6 +451,51 @@ export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onR
           The saved documents for tenders you passed will be deleted. The tenders stay listed, and the originals remain
           on the portals.
         </p>
+      </Dialog>
+
+      <Dialog
+        open={restoreTarget !== null}
+        onClose={closeRestore}
+        title="Restore this backup?"
+        footer={
+          <>
+            <Button onClick={closeRestore} disabled={restoring}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              onClick={() => void restore()}
+              disabled={restoring || restoreTyped.trim() !== 'RESTORE'}
+            >
+              {restoring ? 'Restoring…' : 'Restore backup'}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <p>
+            The database, Firm Vault files and proposal drafts will be replaced with the contents of{' '}
+            <span className="font-mono text-xs">{restoreTarget}</span>. A safety backup of the current state is taken
+            first, so this can be undone by restoring that safety copy.
+          </p>
+          <label className="block text-sm">
+            <span className="text-ink-muted">
+              Type <strong>RESTORE</strong> to confirm
+            </span>
+            <input
+              aria-label="Type RESTORE to confirm"
+              value={restoreTyped}
+              onChange={e => setRestoreTyped(e.target.value)}
+              className="mt-1 w-full rounded border border-line bg-surface px-2 py-1.5 font-mono"
+              autoComplete="off"
+            />
+          </label>
+          {restoreError && (
+            <p role="alert" className="text-danger text-sm">
+              {restoreError}
+            </p>
+          )}
+        </div>
       </Dialog>
 
       <Dialog

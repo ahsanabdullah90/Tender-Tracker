@@ -35,6 +35,9 @@ import {
   retryDocumentJob,
   dismissFailedDocumentJob,
   updateDigestSettings,
+  restoreBackupBundle,
+  BackupRestoreError,
+  initDatabase,
   DOSSIERS_DIR
 } from '../db/index.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from '../runtime/context.js';
@@ -52,6 +55,13 @@ import { asErrorLike, reportIgnoredError } from '../../shared/errors.js';
 const exportIcsQuerySchema = v.object({
   tenderId: v.optional(v.string({ trim: true })),
   scope: v.optional(v.oneOf(['pipeline', 'inbox', 'all'] as const))
+});
+
+/** Upload restores ride on the 15 MB JSON body limit; larger bundles are restored from data/backups. */
+export const RESTORE_UPLOAD_MAX_BYTES = 10 * 1024 * 1024;
+
+const restoreUploadSchema = v.object({
+  base64Data: v.string({ minLength: 1, maxLength: Math.ceil((RESTORE_UPLOAD_MAX_BYTES * 4) / 3) + 128 })
 });
 
 const clearTendersSchema = v.object({
@@ -416,6 +426,64 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
       const backup = await backupNow();
       if (!backup) return sendError(res, 500, 'Backup failed', 'INTERNAL_ERROR');
       res.json(backup);
+    })
+  );
+
+  // 3-bis. One-click restore from a verified *_bundle.zip (Upgrade 4.1)
+  const runRestore = async (res: Response, name: string, bundlePath?: string) => {
+    try {
+      const result = await restoreBackupBundle(name, {
+        ...(bundlePath ? { bundlePath } : {}),
+        postRestore: () => {
+          initDatabase();
+        }
+      });
+      res.json({ success: true, ...result });
+    } catch (errCaught) {
+      if (errCaught instanceof BackupRestoreError) {
+        return sendError(res, 400, errCaught.message, 'BAD_REQUEST');
+      }
+      throw errCaught;
+    }
+  };
+
+  router.post(
+    '/backups/:filename/restore',
+    asyncHandler(async (req: Request, res: Response) => {
+      const { filename } = req.params;
+      if (!filename || filename.includes('..') || /[\\/:\0]/.test(filename) || !/\.zip$/i.test(filename)) {
+        return sendError(res, 400, 'Restore needs a .zip backup bundle name', 'BAD_REQUEST');
+      }
+      const backupsRoot = path.resolve(BACKUPS_DIR);
+      const targetPath = path.resolve(backupsRoot, filename);
+      if (!targetPath.startsWith(backupsRoot + path.sep)) {
+        return sendError(res, 400, 'Invalid backup path', 'BAD_REQUEST');
+      }
+      let isFile = false;
+      try {
+        isFile = fs.statSync(targetPath).isFile();
+      } catch {
+        /* missing file → 404 below */
+      }
+      if (!isFile) return sendError(res, 404, 'Backup file not found', 'NOT_FOUND');
+      await runRestore(res, filename);
+    })
+  );
+
+  router.post(
+    '/backups/restore-upload',
+    validateBody(restoreUploadSchema),
+    asyncHandler(async (req: Request, res: Response) => {
+      const { base64Data } = getValidatedBody<InferSchema<typeof restoreUploadSchema>>(res, req);
+      const buffer = decodeBase64Payload(base64Data);
+      if (buffer.length === 0) return sendError(res, 400, 'Uploaded bundle is empty', 'BAD_REQUEST');
+      if (buffer.length > RESTORE_UPLOAD_MAX_BYTES) {
+        return sendError(res, 400, 'Uploaded bundle is too large; copy it into data/backups instead', 'BAD_REQUEST');
+      }
+      const uploadName = `tender_tracker_upload_${Date.now()}_bundle.zip`;
+      const uploadPath = path.resolve(BACKUPS_DIR, uploadName);
+      fs.writeFileSync(uploadPath, buffer);
+      await runRestore(res, uploadName, uploadPath);
     })
   );
 

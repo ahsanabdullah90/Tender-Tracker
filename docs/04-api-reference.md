@@ -452,6 +452,8 @@ Deletes a domain track.
 - `GET /api/backups`: Lists `.db` and full Vault/Proposal `_bundle.zip` backup archives in `data/backups/`.
 - `GET /api/backups/:filename/download`: Downloads a validated `.db` or `.zip` backup file from `data/backups/` (`400` on traversal/invalid filename, `404` if missing).
 - `POST /api/backups`: Creates an immediate manual SQLite backup plus companion `_manual_bundle.zip` archive (`tender_tracker_YYYYMMDD_HHMMSS_manual.db`).
+- `POST /api/backups/:filename/restore` (Upgrade 4.1): Restores the database, `data/firm-vault/` and `data/proposals/` from a `*_bundle.zip` inside `data/backups/`. The bundle is verified first (CRC-32, `manifest.json` SHA-256 digests, Zip-Slip rejection, SQLite `integrity_check`) and a `tender_tracker_<stamp>_pre_restore.db` + `_pre_restore_bundle.zip` safety copy is written before live data changes; any failure rolls back. Returns `200 { success, restoredFrom, safetyBackup, safetyBundle, vaultFiles, proposalFiles, manifestCreatedAt }`, `400 BAD_REQUEST` for non-`.zip`/traversal names or a corrupted/tampered bundle, and `404` when the file is missing.
+- `POST /api/backups/restore-upload` (Upgrade 4.1): Same restore from a JSON body `{ base64Data }` (decoded size capped at 10 MB by `RESTORE_UPLOAD_MAX_BYTES`); the upload is kept in `data/backups/` as `tender_tracker_upload_<ms>_bundle.zip`. `400` on empty, oversized or invalid bundles.
 
 ### `GET /api/storage`
 Reports disk usage for dossiers, databases, passed tenders, Gemini/DeepSeek AI status, session logs, `failed_doc_jobs` (up to 50 failed document ingest jobs), automated retention status, and current document ingest budgets (`ingest_budgets`).
