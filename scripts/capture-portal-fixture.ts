@@ -15,6 +15,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import * as cheerio from 'cheerio';
+import type { AnyNode } from 'domhandler';
 import { PORTAL_DEFINITIONS } from '../src/server/domain/portalList.js';
 import { fetchHtmlWithTolerantAgent } from '../src/server/scrapers/htmlFetcher.js';
 import { parsePortalHtml } from '../src/server/scrapers/portalParsers.js';
@@ -43,7 +44,7 @@ function shrinkKeepingListings(html: string, keepUrls: string[]): string {
       }
     })
     .filter(Boolean);
-  const containsKeep = (el: any) => {
+  const containsKeep = (el: AnyNode) => {
     const h = $.html(el);
     return keep.some(k => h.includes(k) || h.includes(k.replace(/&/g, '&amp;')));
   };
@@ -55,7 +56,7 @@ function shrinkKeepingListings(html: string, keepUrls: string[]): string {
   });
 
   for (let guard = 0; guard < 400 && Buffer.byteLength($.html()) > MAX_BYTES; guard++) {
-    let biggest: any = null;
+    let biggest: AnyNode | null = null;
     let biggestSize = 0;
     $('body *').each((_, el) => {
       const size = $.html(el).length;
@@ -94,7 +95,7 @@ export function sanitizeHtml(html: string, baseUrl: string, keepUrls: string[] =
     $(el).removeAttr('srcset');
   });
   $('*').each((_, el) => {
-    for (const attr of Object.keys((el as any).attribs || {})) {
+    for (const attr of Object.keys('attribs' in el ? el.attribs : {})) {
       if (/^on/i.test(attr) || attr === 'style' || /^data-(?!wpdm)/i.test(attr)) $(el).removeAttr(attr);
     }
   });

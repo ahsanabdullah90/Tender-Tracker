@@ -39,7 +39,7 @@ interface CandidateVaultCard {
   card_type: KnowledgeCardType;
   title: string;
   valid_until: string | null;
-  fields: Record<string, any>;
+  fields: Record<string, unknown>;
 }
 
 const VALID_CARD_TYPE_SET = new Set<string>(KNOWLEDGE_CARD_TYPES);
@@ -67,7 +67,7 @@ export function parseValidUntilDate(raw?: string | null): string | null {
   return null;
 }
 
-function parseJsonObjectSafe(raw: string | null | undefined): Record<string, any> | null {
+function parseJsonObjectSafe(raw: string | null | undefined): Record<string, unknown> | null {
   if (!raw || typeof raw !== 'string') return null;
   let cleaned = raw.trim();
   cleaned = cleaned
@@ -434,9 +434,7 @@ export async function promoteDraftToVault(params: {
 
   let targetCompany = params.companyId ? getCompanyById(params.companyId) : null;
   if (params.companyId && !targetCompany) {
-    const err: any = new Error('Target company not found in Firm Vault');
-    err.code = 'NOT_FOUND';
-    throw err;
+    throw Object.assign(new Error('Target company not found in Firm Vault'), { code: 'NOT_FOUND' });
   }
 
   if (!targetCompany) {
@@ -451,9 +449,9 @@ export async function promoteDraftToVault(params: {
   }
 
   if (!targetCompany) {
-    const err: any = new Error('Create a company in Firm Vault before promoting winning proposal content');
-    err.code = 'NO_COMPANY';
-    throw err;
+    throw Object.assign(new Error('Create a company in Firm Vault before promoting winning proposal content'), {
+      code: 'NO_COMPANY'
+    });
   }
 
   let source: PromoteDraftResult['source'] = 'tender_metadata';
@@ -500,7 +498,7 @@ export async function promoteDraftToVault(params: {
     params.title?.trim() || (cardType === 'project_credential' ? tender.title : `${draft.title} — ${tender.title}`);
   const title = rawTitle.replace(/\s+/g, ' ').trim().slice(0, 160);
 
-  const fields: Record<string, any> =
+  const fields: Record<string, unknown> =
     cardType === 'project_credential'
       ? {
           client: tender.organization,

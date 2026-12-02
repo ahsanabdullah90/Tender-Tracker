@@ -1,3 +1,4 @@
+import type { AnyNode } from 'domhandler';
 import * as cheerio from 'cheerio';
 import type { Tender } from '../../../shared/types.js';
 import type { PortalDefinition } from '../../domain/portalList.js';
@@ -61,8 +62,8 @@ export function detectHtmlAccessBlock(
 /**
  * Locates the matching row or card container for a tender when its direct_url points at a shared listing page.
  */
-export function findListingRowContainer($: cheerio.CheerioAPI, tender: Tender): cheerio.Cheerio<any> | null {
-  let matchingContainer: cheerio.Cheerio<any> | null = null;
+export function findListingRowContainer($: cheerio.CheerioAPI, tender: Tender): cheerio.Cheerio<AnyNode> | null {
+  let matchingContainer: cheerio.Cheerio<AnyNode> | null = null;
   $('tr, .job-post-item, .tender-card, .card, article').each((_, el) => {
     const hasNestedRow = $(el).find('tr, .job-post-item, .tender-card').length > 0;
     if (hasNestedRow) return;
@@ -93,7 +94,7 @@ export function extractHtmlDetailTargets(
     'script, style, nav, header, footer, select, option, form:not(#aspnetForm):not(#form1), .job-search, .search-form, .filter-bar, aside'
   ).remove();
 
-  const targetEl: any = isListing ? (findListingRowContainer($, tender)?.get(0) ?? null) : $('body').get(0);
+  const targetEl: AnyNode | null | undefined = isListing ? (findListingRowContainer($, tender)?.get(0) ?? null) : $('body').get(0);
   if (!targetEl) {
     return { found: false, isListing, detailText: '', discoveredUrls: [] };
   }

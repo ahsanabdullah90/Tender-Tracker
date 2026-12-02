@@ -7,6 +7,7 @@ import { extractDatesFromText } from '../domain/dateParser.js';
 import { sslTolerantAgent, HUMAN_CHROME_HEADERS } from './baseScraper.js';
 import { fetchHtmlSmart } from './crawlerDeps.js';
 import { launchHeadlessChromium } from './playwrightEngine.js';
+import type { Browser, Page, Response as PwResponse, Route } from 'playwright';
 import { resolvePaginationMaxPages, shouldEarlyStopKnownPage, KnownTenderStopEntry } from './scraperUtils.js';
 import {
   RawScrapedItem,
@@ -75,7 +76,19 @@ export function extractBppraBidId(url?: string | null): number | null {
   return extractBppraReportTarget(url)?.bidId ?? null;
 }
 
-function parseJsonArrayField(val: unknown): any[] {
+/** One object from a BPPRA report API payload. Values are untrusted JSON; read them via cleanText/Number. */
+type BppraJsonRow = Record<string, unknown>;
+
+/** Narrows an untrusted payload to a {@link BppraJsonRow}, or null when it is not a plain object. */
+function asJsonRow(val: unknown): BppraJsonRow | null {
+  return val && typeof val === 'object' && !Array.isArray(val) ? (val as BppraJsonRow) : null;
+}
+
+/**
+ * Decodes a BPPRA array field, which may arrive as an array, a JSON string, or a JSON string wrapped in a
+ * one-element array. Elements are returned as-is (callers skip non-objects).
+ */
+function parseJsonArrayField(val: unknown): BppraJsonRow[] {
   let cur: unknown = val;
   for (let depth = 0; depth < 3; depth++) {
     if (typeof cur === 'string') {
@@ -89,10 +102,11 @@ function parseJsonArrayField(val: unknown): any[] {
       }
     }
     if (Array.isArray(cur)) {
-      const curArr: any[] = cur;
-      if (curArr.length === 1 && typeof curArr[0] === 'string' && curArr[0].trim().startsWith('[')) {
+      const curArr = cur as BppraJsonRow[];
+      const first: unknown = curArr[0];
+      if (curArr.length === 1 && typeof first === 'string' && first.trim().startsWith('[')) {
         try {
-          cur = JSON.parse(curArr[0].trim());
+          cur = JSON.parse(first.trim());
           continue;
         } catch {
           return curArr;
@@ -102,7 +116,7 @@ function parseJsonArrayField(val: unknown): any[] {
     }
     return [];
   }
-  return Array.isArray(cur) ? cur : [];
+  return Array.isArray(cur) ? (cur as BppraJsonRow[]) : [];
 }
 
 function cleanText(val: unknown): string {
@@ -128,7 +142,7 @@ function resolveBoqPdfUrl(attachDoc: string): string | null {
         .join('/')}`;
 }
 
-function extractBppraEligibility(eligibility: any[]): {
+function extractBppraEligibility(eligibility: BppraJsonRow[]): {
   requiredRegistrations: string[];
   requiredExperience: string | null;
   eligibilityTextLines: string[];
@@ -193,11 +207,12 @@ function extractBppraEligibility(eligibility: any[]): {
  * Parses the JSON response from `GetProc_NITItemsReportDataHTML?id=<id>` into
  * deterministic `BidBrief`, FTS5 `extractedText`, BOQ PDF URL, and corrigendum flag.
  */
-export function parseBppraNitApiResponse(raw: any): BppraDetailMeta | null {
-  if (!raw || typeof raw !== 'object') return null;
+export function parseBppraNitApiResponse(payload: unknown): BppraDetailMeta | null {
+  const raw = asJsonRow(payload);
+  if (!raw) return null;
   const biddingArr = parseJsonArrayField(raw.BiddingData);
-  const bd = biddingArr[0];
-  if (!bd || typeof bd !== 'object') return null;
+  const bd = asJsonRow(biddingArr[0]);
+  if (!bd) return null;
 
   const bidId = Number(bd.Bidding_ID ?? bd.BidIdCopy ?? 0);
   const eligibility = parseJsonArrayField(raw.EligibilityCriteria);
@@ -297,11 +312,12 @@ export function parseBppraNitApiResponse(raw: any): BppraDetailMeta | null {
 /**
  * Parses the JSON response from `api/CSDocument/GetRFPReportLatest/<id>` into deterministic `BidBrief` and FTS5 text.
  */
-export function parseBppraRfpApiResponse(raw: any): BppraDetailMeta | null {
-  if (!raw || typeof raw !== 'object') return null;
+export function parseBppraRfpApiResponse(payload: unknown): BppraDetailMeta | null {
+  const raw = asJsonRow(payload);
+  if (!raw) return null;
   const docs = parseJsonArrayField(raw.Document);
-  const doc = docs[0];
-  if (!doc || typeof doc !== 'object') return null;
+  const doc = asJsonRow(docs[0]);
+  if (!doc) return null;
 
   const bidId = Number(doc.RFP_ID ?? doc.ID ?? 0);
   const secPct = Number(doc.BidSecurityPercentage);
@@ -381,11 +397,12 @@ export function parseBppraRfpApiResponse(raw: any): BppraDetailMeta | null {
 /**
  * Parses the JSON response from `api/BiddingDocumentWorks/PQGet?PlanID=<id>` into deterministic `BidBrief` and FTS5 text.
  */
-export function parseBppraPqnApiResponse(raw: any): BppraDetailMeta | null {
-  if (!raw || typeof raw !== 'object') return null;
+export function parseBppraPqnApiResponse(payload: unknown): BppraDetailMeta | null {
+  const raw = asJsonRow(payload);
+  if (!raw) return null;
   const docs = parseJsonArrayField(raw.Data);
-  const doc = docs[0];
-  if (!doc || typeof doc !== 'object') return null;
+  const doc = asJsonRow(docs[0]);
+  if (!doc) return null;
 
   const bidId = Number(doc.ProcPlan_ID ?? doc.ProcurementPlanID ?? doc.NIP_ID ?? 0);
   const secPct = Number(doc.BidSecurityPercentage);
@@ -678,7 +695,7 @@ function mergeParsedItems(target: RawScrapedItem[], seen: Set<string>, incoming:
   return added;
 }
 
-async function readShowingText(page: any): Promise<string> {
+async function readShowingText(page: Page): Promise<string> {
   return page
     .locator('text=/Showing\\s+\\d+\\s+to\\s+\\d+/')
     .first()
@@ -687,7 +704,7 @@ async function readShowingText(page: any): Promise<string> {
     .catch(() => '');
 }
 
-async function waitForShowingChange(page: any, prevShowing: string, timeoutMs: number = 6000): Promise<void> {
+async function waitForShowingChange(page: Page, prevShowing: string, timeoutMs: number = 6000): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const current = await readShowingText(page);
@@ -702,7 +719,7 @@ async function fetchBppraBlazorPages(
   knownMap: Map<string, KnownTenderStopEntry> | null | undefined,
   timeoutMs: number
 ): Promise<{ items: RawScrapedItem[]; pagesScanned: number; hitlRequired?: boolean; isLoginRequired?: boolean }> {
-  let browser: any = null;
+  let browser: Browser | null = null;
   try {
     browser = await launchHeadlessChromium();
 
@@ -713,7 +730,7 @@ async function fetchBppraBlazorPages(
     const page = await context.newPage();
 
     if (typeof page.route === 'function') {
-      await page.route('**/*', (route: any) => {
+      await page.route('**/*', (route: Route) => {
         const req = route.request();
         const url = req.url();
         const rt = req.resourceType();
@@ -733,7 +750,16 @@ async function fetchBppraBlazorPages(
       '#spinner, #spinner.show { display: none !important; pointer-events: none !important; visibility: hidden !important; }';
     if (typeof page.addInitScript === 'function') {
       await page.addInitScript((css: string) => {
-        const doc = (globalThis as any).document;
+        // Runs in the browser page; typed structurally because the server build has no DOM lib.
+        const doc = (
+          globalThis as {
+            document?: {
+              head: { appendChild(node: unknown): void } | null;
+              createElement(tag: string): { textContent: string | null };
+              addEventListener(type: string, listener: () => void, opts?: { once: boolean }): void;
+            };
+          }
+        ).document;
         if (!doc) return;
         const inject = () => {
           if (!doc.head) return;
@@ -749,7 +775,7 @@ async function fetchBppraBlazorPages(
     const blazorReady =
       typeof page.waitForResponse === 'function'
         ? page
-            .waitForResponse((r: any) => typeof r?.url === 'function' && r.url().includes('/_blazor/negotiate'), {
+            .waitForResponse((r: PwResponse) => typeof r?.url === 'function' && r.url().includes('/_blazor/negotiate'), {
               timeout: Math.min(timeoutMs, 12000)
             })
             .catch(() => null)

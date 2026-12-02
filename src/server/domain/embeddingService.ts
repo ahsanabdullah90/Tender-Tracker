@@ -9,7 +9,13 @@ export type EmbeddingModelState = 'uninitialized' | 'initializing' | 'ready' | '
 
 let modelState: EmbeddingModelState = 'uninitialized';
 let lastModelError: string | null = null;
-let extractorPipeline: any = null;
+/** The slice of a transformers.js feature-extraction pipeline this module calls. */
+export type FeatureExtractor = (
+  text: string,
+  opts: { pooling: 'mean'; normalize: boolean }
+) => Promise<{ data: ArrayLike<number>; dims?: number[] }>;
+
+let extractorPipeline: FeatureExtractor | null = null;
 let initPromise: Promise<boolean> | null = null;
 
 // In-memory LRU cache for ONNX embeddings (maps normalized text -> 384-dim Float32Array)
@@ -797,7 +803,7 @@ export async function embedWithModelAsync(rawText: string): Promise<Float32Array
  * Test seam: installs a fake feature-extraction pipeline (or removes it with null) so the
  * MiniLM code paths can be exercised without loading the 22 MB model.
  */
-export function __setExtractorPipelineForTests(pipeline: any): void {
+export function __setExtractorPipelineForTests(pipeline: FeatureExtractor | null): void {
   extractorPipeline = pipeline;
   onnxEmbeddingCache.clear();
 }

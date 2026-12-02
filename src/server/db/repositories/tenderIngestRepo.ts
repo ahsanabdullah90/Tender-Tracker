@@ -8,6 +8,8 @@ import { resolveSafeSubdir } from '../../domain/fileUtils.js';
 import { markProposalDraftsStale } from './proposalsRepo.js';
 import type { IngestionStatus } from './tenderLifecycleRepo.js';
 import { reportIgnoredError } from '../../../shared/errors.js';
+import type { CachedDossier } from '../../../shared/types.js';
+import type { SqlValue, TenderRow } from '../rowTypes.js';
 
 export function setTenderIngestionStatus(id: string, status: IngestionStatus): boolean {
   return db.prepare('UPDATE tenders SET ingestion_status = ? WHERE id = ?').run(status, id).changes > 0;
@@ -33,7 +35,7 @@ export function setTenderProvenance(id: string, fields: TenderProvenanceUpdate):
   const keys = allowed.filter(k => fields[k] !== undefined);
   if (keys.length === 0) return false;
   const sql = `UPDATE tenders SET ${keys.map(k => `${k} = ?`).join(', ')} WHERE id = ?`;
-  return db.prepare(sql).run(...keys.map(k => fields[k] as any), id).changes > 0;
+  return db.prepare(sql).run(...keys.map(k => fields[k] as SqlValue), id).changes > 0;
 }
 
 /** Operator confirmed a flagged tender (e.g. a deadline moved earlier): clears the review flag. */
@@ -319,8 +321,8 @@ export function mergeDuplicateTenders(winnerId: string, duplicateId: string): bo
 
   const tx = db.transaction(
     (): { dupDir: string | null; migratedFiles: Array<{ from: string; to: string }> } | null => {
-      const winner = db.prepare('SELECT * FROM tenders WHERE id = ?').get(winnerId) as Record<string, any> | undefined;
-      const dup = db.prepare('SELECT * FROM tenders WHERE id = ?').get(duplicateId) as Record<string, any> | undefined;
+      const winner = db.prepare('SELECT * FROM tenders WHERE id = ?').get(winnerId) as TenderRow | undefined;
+      const dup = db.prepare('SELECT * FROM tenders WHERE id = ?').get(duplicateId) as TenderRow | undefined;
       if (!winner || !dup) return null;
 
       // 1. Secondary sources ("Also listed on")
@@ -349,7 +351,7 @@ export function mergeDuplicateTenders(winnerId: string, duplicateId: string): bo
         if (u && !attachments.includes(u)) attachments.push(u);
       }
 
-      const dossiers = [...safeJsonParse<any[]>(winner.cached_dossiers, [])];
+      const dossiers = [...safeJsonParse<CachedDossier[]>(winner.cached_dossiers, [])];
       const seenDossierKeys = new Set(
         dossiers.map(d =>
           d.sha256 ? `sha:${d.sha256}` : d.localPath ? `path:${d.localPath}` : `url:${d.originalUrl || ''}`
@@ -359,7 +361,7 @@ export function mergeDuplicateTenders(winnerId: string, duplicateId: string): bo
       const dupDir = resolveSafeSubdir(DOSSIERS_DIR, duplicateId);
       const migratedFiles: Array<{ from: string; to: string }> = [];
 
-      for (const rawD of safeJsonParse<any[]>(dup.cached_dossiers, [])) {
+      for (const rawD of safeJsonParse<Array<CachedDossier | null>>(dup.cached_dossiers, [])) {
         const d = rawD && typeof rawD === 'object' ? { ...rawD } : rawD;
         const key = d?.sha256
           ? `sha:${d.sha256}`
@@ -394,7 +396,7 @@ export function mergeDuplicateTenders(winnerId: string, duplicateId: string): bo
               }
             }
           }
-          dossiers.push(d);
+          if (d) dossiers.push(d);
         }
       }
 
@@ -584,7 +586,7 @@ export interface UpsertScrapedTenderInput {
   estimated_value: string | null;
   location: string;
   description: string;
-  cached_dossiers: any[];
+  cached_dossiers: CachedDossier[];
   attachment_urls: string[];
   has_corrigendum: number;
   ingestion_status: IngestionStatus;

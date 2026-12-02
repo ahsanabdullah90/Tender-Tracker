@@ -1,3 +1,4 @@
+import type { AnyNode } from 'domhandler';
 import * as cheerio from 'cheerio';
 import { isCorrigendumLabel } from '../../../shared/documentUtils.js';
 import { cleanHtmlText, RawScrapedItem, resolvePortalUrl } from '../parserHelpers.js';
@@ -53,7 +54,7 @@ export function isFirmLevelBrightspyreNotice(params: {
   return FIRM_PROCUREMENT_SIGNAL_RX.test(combined);
 }
 
-function readRdfaText($el: cheerio.Cheerio<any>): string {
+function readRdfaText($el: cheerio.Cheerio<AnyNode>): string {
   const attr = $el.attr('content');
   if (attr && attr.trim()) return attr.trim();
   return cleanHtmlText($el.text());

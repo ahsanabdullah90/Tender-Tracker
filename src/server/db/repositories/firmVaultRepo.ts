@@ -228,9 +228,9 @@ export function listChunksForRetrieval(companyIds?: string[]): StoredKbChunk[] {
 // ---------------------------------------------------------------------------
 
 function parseCardRow(row: KnowledgeCardRow): KnowledgeCard {
-  const fields: Record<string, any> =
+  const fields: Record<string, unknown> =
     typeof row.fields === 'string' && row.fields.trim()
-      ? safeJsonParse<Record<string, any>>(row.fields, {})
+      ? safeJsonParse<Record<string, unknown>>(row.fields, {})
       : row.fields && typeof row.fields === 'object'
         ? row.fields
         : {};
@@ -280,7 +280,7 @@ export function upsertKnowledgeCard(input: {
   source_item_id?: string | null;
   verified?: number;
   valid_until?: string | null;
-  fields?: Record<string, any>;
+  fields?: Record<string, unknown>;
 }): KnowledgeCard {
   const id = input.id && input.id.trim() ? input.id.trim() : generateRecordId('card');
   const fieldsJson = JSON.stringify(input.fields ?? {});

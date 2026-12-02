@@ -568,7 +568,9 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
                             </span>
                           )}
                         </div>
-                        {card.fields?.summary && <div className="text-ink-muted">{card.fields.summary}</div>}
+                        {typeof card.fields?.summary === 'string' && card.fields.summary && (
+                          <div className="text-ink-muted">{card.fields.summary}</div>
+                        )}
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
                         <Button size="sm" variant="secondary" onClick={() => void handleToggleVerify(card)}>

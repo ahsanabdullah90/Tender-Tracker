@@ -35,8 +35,9 @@ import {
 import { shouldTriggerAutoHeal, healPortalConnection, isValidHealedTendersUrl, sanitizeBaseOrigin } from './healer.js';
 import { processAndSaveTender } from './ingestPipeline.js';
 import { launchHeadlessChromium, type PlaywrightManager } from './playwrightEngine.js';
+import type { Browser } from 'playwright';
 import { resolvePaginationMaxPages, shouldEarlyStopKnownPage } from './scraperUtils.js';
-import { asErrorLike } from '../../shared/errors.js';
+import { asErrorLike, errorFields, type ErrorLike } from '../../shared/errors.js';
 
 // ===========================================================================
 // Re-exports for backward compatibility across active callers and tests
@@ -127,12 +128,12 @@ export function getActivePortalsList(targetPortalId?: string): PortalDefinition[
       return {
         id: dbP.portal_id,
         name: dbP.portal_name || def?.name || dbP.portal_id,
-        category: (dbP.category as any) || def?.category || 'Federal/Regional',
-        tier: (dbP.tier as any) || def?.tier || 'http',
+        category: (dbP.category as PortalDefinition['category']) || def?.category || 'Federal/Regional',
+        tier: (dbP.tier as PortalDefinition['tier']) || def?.tier || 'http',
         baseUrl: dbP.base_url || def?.baseUrl || '',
         tendersUrl: dbP.tenders_url || def?.tendersUrl || '',
         loginUrl: dbP.login_url || def?.loginUrl,
-        accessMode: (dbP.access_mode as any) || def?.accessMode || 'public',
+        accessMode: (dbP.access_mode as PortalDefinition['accessMode']) || def?.accessMode || 'public',
         verifiedStatus: dbP.verified_status || def?.verifiedStatus || 'Active',
         sessionCookies: getPortalAuthCredentials(dbP.portal_id)?.cookies || undefined,
         description: def?.description || '',
@@ -175,9 +176,10 @@ export function isStatutoryPortal(portal: Pick<PortalDefinition, 'id' | 'categor
 /**
  * Classifies an uncaught scraper failure into a compact diagnostic category for portal_health.last_error_code.
  */
-export function classifyScraperError(err: any): ScraperErrorCode {
-  const status = Number(err?.statusCode ?? err?.status ?? 0);
-  const msg = `${err?.code ?? ''} ${err?.name ?? ''} ${err?.message ?? err ?? ''}`;
+export function classifyScraperError(caught: unknown): ScraperErrorCode {
+  const err = errorFields(caught);
+  const status = Number(err.statusCode ?? err.status ?? 0);
+  const msg = `${err.code ?? ''} ${err.name ?? ''} ${err.message ?? caught ?? ''}`;
 
   if (/\b(timeout|timed out|ETIMEDOUT|ESOCKETTIMEDOUT|AbortError)\b/i.test(msg)) {
     return 'TIMEOUT';
@@ -520,13 +522,13 @@ export async function scrapePortal(
 
   const htmlTimeoutMs = options?.degradedMode ? (adapter.transport?.degradedTimeoutMs ?? 45000) : undefined;
   let html: string | null = null;
-  let fetchError: any = null;
+  let fetchError: ErrorLike | null = null;
   let redirectedUrl: string | null = null;
   let responseCookies: string | undefined = portal.sessionCookies;
   let playwrightError: Error | null = null;
 
   if (portal.tier === 'playwright' && usingRealTransport) {
-    let browser: any = null;
+    let browser: Browser | null = null;
     try {
       browser = options?.playwright
         ? await options.playwright.launchHeadlessChromium()

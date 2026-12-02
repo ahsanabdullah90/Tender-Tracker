@@ -1,3 +1,4 @@
+import type { AnyNode } from 'domhandler';
 import * as cheerio from 'cheerio';
 import { isCorrigendumLabel, isDirectDocumentUrl } from '../../../shared/documentUtils.js';
 import type { BidBrief } from '../../../shared/types.js';
@@ -27,7 +28,7 @@ const LEGACY_DOWNLOAD_RE = /\/download\.cfm\?(?:.*&)?doc_id=\d+/i;
 const SHAREPOINT_ALLITEMS_RE = /undp\.sharepoint\.com\/sites\/Docs-Public\/.*\/AllItems\.aspx/i;
 const SHAREPOINT_BOOTSTRAP_RE = /undp\.sharepoint\.com\/:f:\/s\/Docs-Public\//i;
 
-function readCellTextWithLineBreaks($: cheerio.CheerioAPI, cellEl: any): string {
+function readCellTextWithLineBreaks($: cheerio.CheerioAPI, cellEl: AnyNode | undefined): string {
   const clone = $(cellEl).clone();
   clone.find('.vacanciesTable__cell__label').remove();
   clone.find('br').replaceWith(' ');
@@ -38,7 +39,7 @@ function readCellTextWithLineBreaks($: cheerio.CheerioAPI, cellEl: any): string 
     .trim();
 }
 
-function readBlockTextWithBreaks($: cheerio.CheerioAPI, el: any): string {
+function readBlockTextWithBreaks($: cheerio.CheerioAPI, el: AnyNode | undefined): string {
   const clone = $(el).clone();
   clone.find('br').replaceWith('\n');
   clone.find('p, li, h1, h2, h3, h4, h5, h6, tr, div').each((_, node) => {

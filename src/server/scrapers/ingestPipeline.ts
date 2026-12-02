@@ -28,7 +28,7 @@ import {
   isDetailPageDiscoveryUrl,
   JOB_PRIORITY
 } from '../db/repositories/ingestJobsRepo.js';
-import { matchTracks, applyDocumentScopeToTracks } from '../domain/trackMatcher.js';
+import { matchTracks, applyDocumentScopeToTracks, type ActiveTrackInput } from '../domain/trackMatcher.js';
 import { embedTextToBlobAsync, buildTenderEmbeddingText } from '../domain/embeddingService.js';
 import { purgeTenderFiles } from '../services/dossierStore.js';
 import { canRunHeavyNetworkTask, type NetworkMonitor } from '../services/networkMonitor.js';
@@ -62,7 +62,7 @@ export { UPFRONT_MAX_DOCS };
 export async function processAndSaveTender(
   item: RawScrapedItem,
   portal: PortalDefinition,
-  activeTracks: any[],
+  activeTracks: ActiveTrackInput[],
   options?: { ports?: CrawlerPorts; networkMonitor?: NetworkMonitor }
 ): Promise<ProcessTenderResult> {
   // Hybrid Keyword + Semantic Matching across tracks

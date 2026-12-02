@@ -7,6 +7,7 @@ import { sealLegacySecrets } from './secretCipher.js';
 import { backfillExistingTenderDocumentJobs } from './repositories/ingestJobsRepo.js';
 import { backfillReferenceNorms, removeSelfSecondarySources } from './repositories/tendersRepo.js';
 import { reportIgnoredError } from '../../shared/errors.js';
+import type { PortalHealthRow } from './rowTypes.js';
 
 export const SCHEMA_MIGRATIONS: readonly Migration[] = [
   {
@@ -795,7 +796,9 @@ export function seedPortalHealth(database: Database.Database = db): void {
           .prepare(
             'SELECT base_url, tenders_url, verified_status, access_mode, tier, category FROM portal_health WHERE portal_id = ?'
           )
-          .get(p.id) as any;
+          .get(p.id) as
+          | Pick<PortalHealthRow, 'base_url' | 'tenders_url' | 'verified_status' | 'access_mode' | 'tier' | 'category'>
+          | undefined;
         if (dbRow) {
           const cleanBase = sanitizeOriginUrl(dbRow.base_url, p.baseUrl);
           if (cleanBase && cleanBase !== dbRow.base_url) {

@@ -136,7 +136,7 @@ export async function fetchSppraJson<T>(
     } catch (errCaught) {
       const err = asErrorLike(errCaught);
       if (opts?.signal?.aborted) {
-        throw new Error(abortMessage, { cause: err });
+        throw new Error(abortMessage, { cause: errCaught });
       }
       if (typeof err?.statusCode === 'number' && !isRetryableSppraStatus(err.statusCode)) {
         throw err;

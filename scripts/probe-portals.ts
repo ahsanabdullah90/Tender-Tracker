@@ -5,7 +5,7 @@
  * Run: npm run probe:portals
  */
 import { PORTAL_DEFINITIONS } from '../src/server/domain/portalList.js';
-import { sslTolerantDispatcher } from '../src/server/domain/tlsTransport.js';
+import { sslTolerantDispatcher, withDispatcher } from '../src/server/domain/tlsTransport.js';
 import { asErrorLike } from '../src/shared/errors.js';
 
 interface ProbeResult {
@@ -27,15 +27,20 @@ async function probeUrl(
     const timeoutId = setTimeout(() => controller.abort(), 10000);
 
     // Using node-compatible fetch with SSL-tolerant dispatcher for self-signed .gov.pk portals
-    const res = await fetch(url, {
-      signal: controller.signal,
-      dispatcher: sslTolerantDispatcher,
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
-        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
-      }
-    } as any).finally(() => clearTimeout(timeoutId));
+    const res = await fetch(
+      url,
+      withDispatcher(
+        {
+          signal: controller.signal,
+          headers: {
+            'User-Agent':
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+            Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
+          }
+        },
+        sslTolerantDispatcher
+      )
+    ).finally(() => clearTimeout(timeoutId));
 
     const latency = Date.now() - start;
     const text = await res.text().catch(() => '');

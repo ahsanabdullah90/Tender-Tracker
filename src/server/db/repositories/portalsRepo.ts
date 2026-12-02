@@ -40,7 +40,13 @@ export function getPortalHealthList(): PortalHealth[] {
   return rows.map(mapPortalHealthRow);
 }
 
-export function updatePortalHealth(portalId: string, updates: Partial<PortalHealth> & { auth_password?: string }) {
+/** Partial `portal_health` update. `login_url: null` clears a custom login URL. */
+export type PortalHealthUpdate = Omit<Partial<PortalHealth>, 'login_url'> & {
+  auth_password?: string;
+  login_url?: string | null;
+};
+
+export function updatePortalHealth(portalId: string, updates: PortalHealthUpdate) {
   const existing = db.prepare('SELECT * FROM portal_health WHERE portal_id = ?').get(portalId);
   if (!existing) return;
 
