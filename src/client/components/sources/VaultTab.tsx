@@ -132,6 +132,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
   }, [onWarningsChange]);
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- async fetch syncs with the API; state is set after await
     void loadAll();
   }, [loadAll]);
 

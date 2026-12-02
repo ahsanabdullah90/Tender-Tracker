@@ -31,6 +31,7 @@ import {
 } from '../ui';
 import { Detail, deadlineProvenance, getTenderDocProcessingState, useTick } from './inbox';
 import { PassConfirmModal } from './pipeline/PassConfirmModal';
+import { useResetOnChange } from '../utils/hooks';
 import { LostConfirmModal } from './pipeline/LostConfirmModal';
 
 type View = 'board' | 'gantt';
@@ -110,10 +111,10 @@ const MOVE_TARGETS: { status: OpportunityStatus; label: string }[] = [
 
 /** Time-used bar on an open card; updates itself each minute so the board does not have to. */
 function ElapsedBar({ tender }: { tender: Tender }) {
-  useTick(60_000);
+  const now = useTick(60_000);
   const share = elapsedShare(tender);
   if (share === null) return null;
-  const urgent = tender.closing_date ? new Date(tender.closing_date).getTime() - Date.now() < DAY : false;
+  const urgent = tender.closing_date ? new Date(tender.closing_date).getTime() - now < DAY : false;
   return (
     <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-chip" aria-hidden="true">
       <div
@@ -482,12 +483,12 @@ interface GanttProps {
 function Gantt({ tenders, onOpen, onSetResultDate }: GanttProps) {
   const [weeks, setWeeks] = useState<GanttWeeks>(readGanttWeeks);
   // Starts on the Monday of the current week.
-  const start = useMemo(() => {
+  const [start] = useState(() => {
     const d = new Date();
     d.setHours(0, 0, 0, 0);
     d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
     return d.getTime();
-  }, []);
+  });
   const chooseWeeks = (w: GanttWeeks) => {
     setWeeks(w);
     try {
@@ -499,8 +500,8 @@ function Gantt({ tenders, onOpen, onSetResultDate }: GanttProps) {
   const span = weeks * 7 * DAY;
   const pct = (ms: number) => Math.min(100, Math.max(0, ((ms - start) / span) * 100));
   const inAxis = (ms: number) => ms >= start && ms <= start + span;
-  useTick(60_000); // keeps the Today line current
-  const today = pct(Date.now());
+  const now = useTick(60_000); // keeps the Today line current
+  const today = pct(now);
 
   const active = tenders.filter(t => stageOf(t.pipeline_status));
   const dated = active
@@ -664,11 +665,11 @@ export function PipelineScreen(props: PipelineScreenProps) {
     };
   }, []);
 
-  useEffect(() => {
-    if (props.focusId) {
-      setOpenId(props.focusId);
-    }
-  }, [props.focusId]);
+  // A new focus request (Today, command palette) opens that card.
+  useResetOnChange(props.focusId, focusId => {
+    if (focusId) setOpenId(focusId);
+  });
+  const analyticsNow = useTick(5 * 60_000);
 
   const working = tenders.filter(t => stageOf(t.pipeline_status));
   const passed = tenders.filter(t => t.pipeline_status === 'Passed');
@@ -678,7 +679,7 @@ export function PipelineScreen(props: PipelineScreenProps) {
     const activeBids = working.filter(t => !isOutcome(t.pipeline_status));
     const submittedCount = working.filter(t => t.pipeline_status === 'Submitted').length;
     const rate = winRate(working);
-    const nowMs = Date.now();
+    const nowMs = analyticsNow;
     const closing7dCount = activeBids.filter(t => {
       if (!t.closing_date) return false;
       const ms = new Date(t.closing_date).getTime();
@@ -700,7 +701,7 @@ export function PipelineScreen(props: PipelineScreenProps) {
       closing7dCount,
       topDomain
     };
-  }, [working]);
+  }, [working, analyticsNow]);
 
   const stageButtons = open && (
     <>

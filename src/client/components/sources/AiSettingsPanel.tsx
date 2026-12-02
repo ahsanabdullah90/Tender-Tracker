@@ -45,6 +45,7 @@ export function AiSettingsPanel({
   useEffect(() => {
     if (!storage) return;
     if (!textAiDirty) {
+      // oxlint-disable-next-line react/set-state-in-effect -- re-seeds the editable form from server data only while it is clean
       if (storage.text_ai_base_url) setTextAiBaseUrl(storage.text_ai_base_url);
       if (storage.text_ai_model) setTextAiModel(storage.text_ai_model);
     }

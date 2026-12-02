@@ -78,6 +78,7 @@ export function AlertsExportPanel({ storage, onMessage, onReload, onDirtyChange 
   useEffect(() => {
     if (!storage?.digest) return;
     if (!digestDirty) {
+      // oxlint-disable-next-line react/set-state-in-effect -- re-seeds the editable form from server data only while it is clean
       setDigestForm({
         enabled: Boolean(storage.digest.settings.enabled),
         webhookUrl: storage.digest.settings.webhookUrl ?? '',

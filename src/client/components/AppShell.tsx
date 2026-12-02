@@ -20,6 +20,7 @@ import {
 import { ScanStatus, NetworkStatus, NetworkState } from '../../shared/types';
 import { ThemePref } from '../theme';
 import { Button, Flyout, HIT_AREA_32_CLASS } from '../ui';
+import { useTick } from '../utils/hooks';
 
 export type Section = 'today' | 'inbox' | 'pipeline' | 'vault' | 'portals' | 'keywords' | 'settings';
 
@@ -138,7 +139,8 @@ export function AppShell({
       : 'Not synced yet';
 
   const fullScanTime = scanStatus.lastFullScanTimestamp || scanStatus.lastScanTimestamp;
-  const fullScanAgeHours = fullScanTime ? (Date.now() - new Date(fullScanTime).getTime()) / (1000 * 60 * 60) : null;
+  const now = useTick(60_000);
+  const fullScanAgeHours = fullScanTime ? (now - new Date(fullScanTime).getTime()) / (1000 * 60 * 60) : null;
   const isFullScanStale = fullScanAgeHours !== null && fullScanAgeHours >= 24;
 
   const netLabelId = useId();
@@ -188,6 +190,7 @@ export function AppShell({
   useEffect(() => {
     if (checkingNetwork) {
       wasCheckingRef.current = true;
+      // oxlint-disable-next-line react/set-state-in-effect -- live-region announcements are driven by network state transitions
       setPoliteAnnouncement('');
       setAssertiveAnnouncement('');
       return;

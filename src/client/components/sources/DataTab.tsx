@@ -2,6 +2,7 @@ import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useRef, use
 import { CircleCheck, CircleDot } from 'lucide-react';
 import type { SessionLogMeta } from '../../../shared/types';
 import { apiJson } from '../../utils/apiClient';
+import { useResetOnChange } from '../../utils/hooks';
 import { AiSettingsPanel } from './AiSettingsPanel';
 import { AppearanceSection } from './AppearanceSection';
 import { AlertsExportPanel } from './AlertsExportPanel';
@@ -28,11 +29,9 @@ export function DataTab({
   initialSubTab
 }: Pick<SourcesScreenProps, 'onClearInbox' | 'onEraseAll'> & { initialSubTab?: SettingsSubTab }) {
   const [subTab, setSubTab] = useState<SettingsSubTab>(initialSubTab || 'ai');
-  useEffect(() => {
-    if (initialSubTab) {
-      setSubTab(initialSubTab);
-    }
-  }, [initialSubTab]);
+  useResetOnChange(initialSubTab, next => {
+    if (next) setSubTab(next);
+  });
 
   const [backups, setBackups] = useState<BackupEntry[]>([]);
   const [sessionLogs, setSessionLogs] = useState<SessionLogMeta[]>([]);
@@ -67,6 +66,7 @@ export function DataTab({
   }, []);
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- async fetch syncs with the API; state is set after await
     void load();
   }, [load]);
 

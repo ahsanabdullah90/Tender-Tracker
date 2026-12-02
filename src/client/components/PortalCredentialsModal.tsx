@@ -48,6 +48,7 @@ export const PortalCredentialsModal: React.FC<PortalCredentialsModalProps> = ({
     clearCloseTimer();
     const controller = new AbortController();
 
+    // oxlint-disable-next-line react/set-state-in-effect -- opening the modal starts a credentials fetch; its status is reset with it
     setErrorMsg(null);
     setSuccessMsg(null);
     setIsFetching(true);

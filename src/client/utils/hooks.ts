@@ -1,4 +1,14 @@
-import { useLayoutEffect, useRef, useState, type MutableRefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from 'react';
+
+/** Re-renders its caller once per interval and returns the current timestamp, keeping renders pure. */
+export function useTick(ms: number): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), ms);
+    return () => clearInterval(timer);
+  }, [ms]);
+  return now;
+}
 
 /**
  * Runs `onChange` during render when `value` changes (compared with Object.is), so derived state is
