@@ -42,6 +42,7 @@ tests/
 
 ## Running Tests & Coverage
 
+- **Toasts & Action Feedback**: `tests/ui/toast.test.tsx` covers live-region roles, auto-dismiss timing, hover pause, manual dismiss, id de-duplication, the visible-toast cap, reduced-motion entrance and the provider-less no-op; `tests/ui/app-feedback.test.tsx` drives `App` with a mocked API to prove failed actions raise toasts and that the Keywords dialogs stay open with inline errors when saving or deleting a domain fails.
 - **Inbox List Logic**: `tests/ui/inbox-filters.test.ts` unit-tests the pure `inboxFilters.ts` rules (closed-tender protection, 48-hour window, portal summary ordering, filters, three sort orders, review-first triage and the CSV export URL) without rendering React.
 - **Local Origin Guard (`SEC-6`)**: `tests/api/local-origin-guard.test.ts` proves loopback-only `Host`, exact same-origin `Origin`, `Sec-Fetch-Site` gating, `TT_ALLOWED_HOSTS`, and the `403 FORBIDDEN` envelope on a cross-site backup download.
 - **Secrets at Rest (`SEC-8`)**: `tests/db/secret-cipher.test.ts` proves seal/open round-trips, tamper and wrong-key rejection, legacy plaintext migration, transparent repository sealing, and (on Windows) DPAPI key-file creation. `tests/setup/node-setup.ts` pins `TT_SECRET_KEY` so other suites never call DPAPI.

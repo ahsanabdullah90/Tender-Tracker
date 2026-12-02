@@ -2,7 +2,18 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Archive, Calendar, ExternalLink, Paperclip, TriangleAlert, Undo2 } from 'lucide-react';
 import { Tender, CorrigendumLog, OpportunityStatus, DocumentQueueStatus } from '../../shared/types';
 import { isSafeHttpUrl } from '../../shared/documentUtils';
-import { Button, Chip, DeadlineChip, DocStatusChip, EmptyState, Panel, SlideOver, Tabs } from '../ui';
+import {
+  Button,
+  Chip,
+  DeadlineChip,
+  DocStatusChip,
+  EmptyState,
+  Panel,
+  SlideOver,
+  Tabs,
+  errorMessageOf,
+  useToast
+} from '../ui';
 import { Detail, deadlineProvenance, getTenderDocProcessingState, useTick } from './inbox';
 import { PassConfirmModal } from './pipeline/PassConfirmModal';
 
@@ -278,11 +289,15 @@ export function PipelineScreen(props: PipelineScreenProps) {
   const passUndoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useTick(60_000);
 
+  const toast = useToast();
+
   const handleStatusChange = async (id: string, status: Tender['pipeline_status']) => {
     if (updatingStatus) return;
     setUpdatingStatus(true);
     try {
       await props.onStatusChange(id, status);
+    } catch (err) {
+      toast.error(`Couldn't move the tender to ${status}`, errorMessageOf(err));
     } finally {
       setUpdatingStatus(false);
     }
@@ -433,7 +448,12 @@ export function PipelineScreen(props: PipelineScreenProps) {
                 const restore = lastPassed;
                 if (passUndoTimerRef.current) clearTimeout(passUndoTimerRef.current);
                 setLastPassed(null);
-                await props.onStatusChange(restore.tender.id, restore.previousStatus);
+                try {
+                  await props.onStatusChange(restore.tender.id, restore.previousStatus);
+                } catch (err) {
+                  toast.error("Couldn't restore the tender", errorMessageOf(err));
+                  return;
+                }
                 setOpenId(restore.tender.id);
               }}
             >

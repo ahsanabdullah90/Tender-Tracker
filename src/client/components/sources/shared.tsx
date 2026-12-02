@@ -91,8 +91,15 @@ export interface SourcesScreenProps {
   onVaultWarningsChange?: (count: number) => void;
   tracks: DomainTrack[];
   portals: PortalHealth[];
-  onSaveTrack: (track: { id?: string; name: string; positive_keywords: string[]; negative_keywords: string[] }) => void;
-  onDeleteTrack: (id: string) => void;
+  /** May reject; the Keywords dialog then stays open and shows the error inline. */
+  onSaveTrack: (track: {
+    id?: string;
+    name: string;
+    positive_keywords: string[];
+    negative_keywords: string[];
+  }) => Promise<void> | void;
+  /** May reject; the delete dialog then stays open and shows the error inline. */
+  onDeleteTrack: (id: string) => Promise<void> | void;
   onUpdatePortal: (portalId: string, updates: Partial<PortalHealth>) => Promise<boolean> | void;
   onAddPortal?: (portal: {
     portal_name: string;

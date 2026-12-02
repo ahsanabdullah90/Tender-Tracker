@@ -3,6 +3,9 @@ import { RotateCw, X } from 'lucide-react';
 
 /* Shared building blocks. Every screen uses these, so the look stays consistent. */
 
+export { ToastProvider, useToast, errorMessageOf } from './toast';
+export type { ToastApi, ToastOptions, ToastTone } from './toast';
+
 export const FIELD_INPUT_CLASS =
   'w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm placeholder:text-ink-muted';
 

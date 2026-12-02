@@ -10,7 +10,7 @@ import {
   isInboxTenderStatus
 } from '../../shared/types';
 import { isSafeHttpUrl } from '../../shared/documentUtils';
-import { Button, EmptyState, Panel } from '../ui';
+import { Button, EmptyState, Panel, errorMessageOf, useToast } from '../ui';
 import { DeadlineRunway, PortalPills, PortalSummaryItem, Detail, TenderRow, AddTenderModal, useTick } from './inbox';
 import { apiMutate } from '../utils/apiClient';
 import { formatRelativeAge } from '../utils/format';
@@ -87,6 +87,7 @@ export function InboxScreen(props: InboxScreenProps) {
   const [addingManual, setAddingManual] = useState(false);
 
   const now = useTick(30_000);
+  const toast = useToast();
 
   useEffect(() => {
     if (props.focusId) {
@@ -208,10 +209,11 @@ export function InboxScreen(props: InboxScreenProps) {
 
     const res = props.onStatusChange(tender.id, status);
     if (res && typeof res.then === 'function') {
-      void res.catch(() => {
+      void res.catch(err => {
         if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
         setUndoItem(null);
         setSelectedId(prevSelectedId);
+        toast.error(`Couldn't move the tender to ${status}`, errorMessageOf(err));
       });
     }
   };
@@ -223,7 +225,12 @@ export function InboxScreen(props: InboxScreenProps) {
     const revertedTender = undoItem.tender;
     setUndoItem(null);
 
-    await props.onStatusChange(revertedTender.id, revertedTender.pipeline_status);
+    try {
+      await props.onStatusChange(revertedTender.id, revertedTender.pipeline_status);
+    } catch (err) {
+      toast.error("Couldn't undo the move", errorMessageOf(err));
+      return;
+    }
     setWatchingOnly(revertedTender.pipeline_status === 'Watching');
     setSelectedId(revertedTender.id);
   };
@@ -619,7 +626,7 @@ export function InboxScreen(props: InboxScreenProps) {
                   } else {
                     void apiMutate(`/api/tenders/${selected.id}/result-date`, 'PATCH', { date })
                       .then(() => props.onTenderUpdated?.({ ...selected, result_expected_date: date }))
-                      .catch(() => {});
+                      .catch(err => toast.error("Couldn't save the result date", errorMessageOf(err)));
                   }
                 }}
                 onAcknowledgeCorrigendum={props.onAcknowledgeCorrigendum}

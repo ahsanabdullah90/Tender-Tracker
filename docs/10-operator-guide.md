@@ -127,3 +127,11 @@ Use the grouped left sidebar (**Pursuit**: *Inbox*, *Pipeline*, *Firm Vault*; **
    - **AI & Quotas**: Configure Text AI (`DeepSeek`, native `Anthropic Claude`, or any `OpenRouter`/OpenAI-compatible endpoint via **Provider Preset**) and Vision OCR (`Gemini`), toggle offline `local_ocr` fallback (`local_ocr_enabled`), view daily call usage, and set upfront scan time budget, max file size, and Vision/AI-text caps.
    - **Alerts & Export**: Configure opt-in 08:00 PKT daily closing digest delivery over **Webhook** (`digest_enabled`, `digest_webhook_url`, `digest_within_hours` default 48h) and/or **Email (SMTP)** (`digest_smtp_*` host, port `587` STARTTLS / `465` SSL, credentials, sender, and recipients), trigger **Send test digest**, and export bids (All, Inbox, or Pipeline) to Excel-compatible UTF-8 BOM CSV.
    - **Storage & Logs**: Create database backups (`data/backups/`), inspect failed document downloads (`Failed Document Downloads`) with one-click **Retry** / **Dismiss**, inspect/download the last 3 session logs, delete cached documents for passed tenders, run disk-to-DB file reconciliation (`Reconcile files on disk`), configure automated background retention cleanup, or **Clear Inbox** (removes unbookmarked `New Opportunity` and `Passed` tenders while preserving active pipeline bids and starred bookmarks).
+
+
+---
+
+### 8. Interface Feedback & Display
+
+- **Notifications (toasts)**: Results of background actions appear as small notifications in the bottom-right corner. Successes (e.g. *Domain added*) close after about 5 seconds; failures (e.g. *Couldn't update the bookmark*, *Couldn't start the scan*, *Couldn't refresh data*) stay for about 8 seconds and are read out immediately by screen readers. Hover or focus a notification to keep it open, or close it with its **×** button. Repeated failures of the same kind (for example while the server is unreachable) update a single notification instead of stacking.
+- **Dialog errors stay in the dialog**: If saving or deleting a domain on the **Keywords** page fails, the dialog stays open and shows the reason inline so nothing you typed is lost.

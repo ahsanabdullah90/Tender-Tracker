@@ -68,6 +68,19 @@
   --color-ok: var(--ok);
   --color-ok-soft: var(--ok-soft);
   --color-chip: var(--chip);
+
+  /* Toast entrance. Used as motion-safe:animate-toast-in so reduced-motion users get no movement. */
+  --animate-toast-in: toast-in 160ms ease-out;
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(0.5rem);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
 }
 
 @layer base {

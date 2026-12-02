@@ -27,6 +27,7 @@ import {
 import { isSafeHttpUrl } from '../shared/documentUtils';
 import { apiJson, apiMutate } from './utils/apiClient';
 import { isPortalOffline } from './utils/format';
+import { ToastProvider, useToast, errorMessageOf } from './ui';
 
 function isValidNetworkStatus(data: unknown): data is NetworkStatus {
   if (!data || typeof data !== 'object') return false;
@@ -65,6 +66,16 @@ function readSection(): Section {
 }
 
 export default function App() {
+  return (
+    <ToastProvider>
+      <AppContent />
+    </ToastProvider>
+  );
+}
+
+function AppContent() {
+  const toast = useToast();
+
   // Theme: System (default), Light or Dark. System follows the computer and updates live.
   const [themePref, setThemePref] = useState<ThemePref>(readThemePref);
   const [systemDark, setSystemDark] = useState<boolean>(systemPrefersDark);
@@ -173,41 +184,55 @@ export default function App() {
     } catch (err: unknown) {
       if ((err as { name?: string } | null)?.name !== 'AbortError') {
         console.error('Failed to fetch tenders:', err);
+        toast.error("Couldn't load tenders", errorMessageOf(err), { id: 'load-tenders' });
       }
     }
-  }, [inboxMode, pipelineMode, selectedTrack, debouncedSearch, bookmarkedOnly, corrigendumOnly]);
+  }, [inboxMode, pipelineMode, selectedTrack, debouncedSearch, bookmarkedOnly, corrigendumOnly, toast]);
+
+  // One shared toast id so a server outage shows a single message, not one per request.
+  const reportRefreshFailure = useCallback(
+    (err: unknown) =>
+      toast.error("Couldn't refresh data", `${errorMessageOf(err)} Some information may be out of date.`, {
+        id: 'refresh-failed'
+      }),
+    [toast]
+  );
 
   const fetchTracks = useCallback(async () => {
     try {
       setTracks(await apiJson<DomainTrack[]>('/api/tracks'));
     } catch (err) {
       console.error('Failed to fetch tracks:', err);
+      reportRefreshFailure(err);
     }
-  }, []);
+  }, [reportRefreshFailure]);
 
   const fetchPortals = useCallback(async () => {
     try {
       setPortals(await apiJson<PortalHealth[]>('/api/portals'));
     } catch (err) {
       console.error('Failed to fetch portals:', err);
+      reportRefreshFailure(err);
     }
-  }, []);
+  }, [reportRefreshFailure]);
 
   const fetchCorrigenda = useCallback(async () => {
     try {
       setCorrigenda(await apiJson<CorrigendumLog[]>('/api/corrigenda'));
     } catch (err) {
       console.error('Failed to fetch corrigenda:', err);
+      reportRefreshFailure(err);
     }
-  }, []);
+  }, [reportRefreshFailure]);
 
   const fetchKpis = useCallback(async () => {
     try {
       setKpiStats(await apiJson<KpiStats>('/api/kpis'));
     } catch (err) {
       console.error('Failed to fetch KPIs:', err);
+      reportRefreshFailure(err);
     }
-  }, []);
+  }, [reportRefreshFailure]);
 
   const fetchNetworkStatus = useCallback(async () => {
     try {
@@ -364,6 +389,7 @@ export default function App() {
       }
     } catch (err) {
       console.error('Failed to trigger scan:', err);
+      toast.error("Couldn't start the scan", errorMessageOf(err), { id: 'scan-start' });
       setScanStatus(prev => ({ ...prev, isScanning: false }));
     }
   };
@@ -387,6 +413,7 @@ export default function App() {
       setTenders(prev => prev.map(t => (t.id === tenderId ? { ...t, is_bookmarked: data.is_bookmarked } : t)));
     } catch (err) {
       console.error('Failed to toggle bookmark:', err);
+      toast.error("Couldn't update the bookmark", errorMessageOf(err));
     }
   };
 
@@ -410,6 +437,7 @@ export default function App() {
       setTenders(prev => prev.map(t => (t.id === tenderId ? { ...t, result_expected_date: date } : t)));
     } catch (err) {
       console.error('Failed to set result date:', err);
+      toast.error("Couldn't save the result date", errorMessageOf(err));
     }
   };
 
@@ -421,6 +449,7 @@ export default function App() {
       fetchTenders();
     } catch (err) {
       console.error('Failed to acknowledge corrigendum:', err);
+      toast.error("Couldn't acknowledge the amendment", errorMessageOf(err));
     }
   };
 
@@ -435,6 +464,7 @@ export default function App() {
       }
     } catch (err) {
       console.error('HITL launch error:', err);
+      toast.error("Couldn't open the verification browser", errorMessageOf(err));
     }
   };
 
@@ -445,6 +475,7 @@ export default function App() {
       fetchKpis();
     } catch (err) {
       console.error('HITL verify error:', err);
+      toast.error("Couldn't confirm the portal verification", errorMessageOf(err));
     }
   };
 
@@ -454,27 +485,32 @@ export default function App() {
     positive_keywords: string[];
     negative_keywords: string[];
   }) => {
+    // Errors are rethrown so the Keywords dialog stays open and shows them inline (no duplicate toast).
     try {
       await apiMutate('/api/tracks', 'POST', track);
-      fetchTracks();
-      fetchTenders();
     } catch (err) {
       console.error('Failed to save track:', err);
+      throw err;
     }
+    void fetchTracks();
+    void fetchTenders();
+    toast.success(track.id ? 'Domain updated' : 'Domain added', track.name);
   };
 
   const handleDeleteTrack = async (id: string) => {
+    const deletedTrack = tracks.find(t => t.id === id);
     try {
-      const deletedTrack = tracks.find(t => t.id === id);
       await apiMutate(`/api/tracks/${id}`, 'DELETE');
-      fetchTracks();
-      if (deletedTrack && selectedTrack === deletedTrack.name) {
-        setSelectedTrack('All');
-      }
-      fetchTenders();
     } catch (err) {
       console.error('Failed to delete track:', err);
+      throw err;
     }
+    void fetchTracks();
+    if (deletedTrack && selectedTrack === deletedTrack.name) {
+      setSelectedTrack('All');
+    }
+    void fetchTenders();
+    toast.success('Domain deleted', deletedTrack?.name);
   };
 
   const handleClearDatabase = async (unreviewedOnly: boolean) => {
@@ -547,6 +583,7 @@ export default function App() {
       setFocusTenderId(tenderId);
     } catch (err) {
       console.error('Failed to open tender:', err);
+      toast.error("Couldn't open that tender", errorMessageOf(err));
     }
   };
 
