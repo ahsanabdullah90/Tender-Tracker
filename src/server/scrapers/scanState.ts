@@ -2,7 +2,7 @@ import { DocumentQueueStatus, ScanDepth, ScanStatus } from '../../shared/types.j
 import { PORTAL_DEFINITIONS } from '../domain/portalList.js';
 import { getAppSetting, getDocumentQueueCounts, getPortalHealthList } from '../db/index.js';
 
-export type ScanProgressEventType = 'scan_progress' | 'documents_updated' | 'doc_queue_progress';
+export type ScanProgressEventType = 'scan_progress' | 'documents_updated' | 'doc_queue_progress' | 'data_restored';
 export type ProgressListener = (status: ScanStatus, eventType?: ScanProgressEventType) => void;
 
 function resolveActivePortalCount(): number {
@@ -206,6 +206,11 @@ export class ScanStateStore {
       processingTenders,
       activeTenderIds
     };
+  }
+
+  /** Tells every open tab that a backup restore replaced the database, so they offer a reload. */
+  announceDataRestored(): void {
+    this.broadcast('data_restored');
   }
 
   updateDocQueueStatus(docQueue: DocumentQueueStatus, options?: { documentsUpdated?: boolean }): void {

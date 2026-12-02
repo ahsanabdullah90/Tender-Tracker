@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { HitlBanner, NotificationCentre } from './components/NotificationCentre';
 import { AppShell, Section } from './components/AppShell';
 import { CommandPalette } from './components/CommandPalette';
+import { StandaloneTenderDetail } from './components/inbox/StandaloneTenderDetail';
 import {
   ThemePref,
   readThemePref,
@@ -31,50 +32,10 @@ import { isSafeHttpUrl } from '../shared/documentUtils';
 import { apiJson, apiMutate } from './utils/apiClient';
 import { isPortalOffline } from './utils/format';
 import { createCoalescer } from './utils/coalesce';
+import { restoredInThisTab } from './utils/restoreSignal';
 import { useLatestRef } from './utils/hooks';
 import { ToastProvider, useToast, errorMessageOf, type LoadState } from './ui';
-
-function isValidNetworkStatus(data: unknown): data is NetworkStatus {
-  if (!data || typeof data !== 'object') return false;
-  const state = (data as Partial<NetworkStatus>).state;
-  return state === 'online' || state === 'degraded' || state === 'offline';
-}
-
-type TendersView = 'today' | 'inbox' | 'pipeline' | 'other';
-
-const SECTION_KEY = 'tt_section';
-const OLD_KEYS = ['tender_tracker_currentView', 'tender_tracker_sortBy', 'tender_tracker_isDark'];
-const VALID_SECTIONS: Section[] = ['today', 'inbox', 'pipeline', 'vault', 'portals', 'keywords', 'settings'];
-
-/**
- * Reads the saved section. New users start on Today; a saved section (or an older version's view key) is kept.
- * Migrates legacy 'sources' / 'data' keys and clears leftover keys from earlier versions.
- */
-function readSection(): Section {
-  try {
-    let saved = localStorage.getItem(SECTION_KEY);
-    if (!saved) {
-      const legacyView = localStorage.getItem('tender_tracker_currentView');
-      saved = legacyView === 'kanban' ? 'pipeline' : legacyView ? 'inbox' : 'today';
-      localStorage.setItem(SECTION_KEY, saved);
-    }
-    if (saved === 'sources') {
-      saved = 'keywords';
-      localStorage.setItem(SECTION_KEY, saved);
-    } else if (saved === 'data') {
-      saved = 'settings';
-      localStorage.setItem(SECTION_KEY, saved);
-    }
-    for (const key of OLD_KEYS) localStorage.removeItem(key);
-    for (let i = localStorage.length - 1; i >= 0; i--) {
-      const key = localStorage.key(i);
-      if (key && key.startsWith('sentinel_')) localStorage.removeItem(key);
-    }
-    return VALID_SECTIONS.includes(saved as Section) ? (saved as Section) : 'today';
-  } catch {
-    return 'today';
-  }
-}
+import { isValidNetworkStatus, readSection, writeSection, type TendersView } from './components/app/appState';
 
 export default function App() {
   return (
@@ -143,6 +104,8 @@ function AppContent() {
   const [section, setSection] = useState<Section>(readSection);
   // A tender to open when arriving from an alert banner.
   const [focusTenderId, setFocusTenderId] = useState<string | null>(null);
+  // A tender opened by id on its own panel (Agency History links, command palette results).
+  const [standaloneTenderId, setStandaloneTenderId] = useState<string | null>(null);
   const [vaultWarningCount, setVaultWarningCount] = useState<number>(0);
   const [vaultWarnings, setVaultWarnings] = useState<VaultWarning[]>([]);
 
@@ -165,11 +128,7 @@ function AppContent() {
   const handleNavigate = (next: Section) => {
     setSection(next);
     setFocusTenderId(null);
-    try {
-      localStorage.setItem(SECTION_KEY, next);
-    } catch {
-      /* storage unavailable */
-    }
+    writeSection(next);
   };
 
   // The Inbox only lists tenders that have not been reviewed yet. Today loads every tender, unfiltered.
@@ -337,6 +296,7 @@ function AppContent() {
   const fetchCorrigendaRef = useLatestRef(fetchCorrigenda);
   const fetchKpisRef = useLatestRef(fetchKpis);
   const fetchNetworkStatusRef = useLatestRef(fetchNetworkStatus);
+  const toastRef = useLatestRef(toast);
   const wasScanningRef = useRef(false);
 
   // Fetch tenders on filter/view change when visible (must stay above metadata/network polls so fetchTenders() is first)
@@ -394,6 +354,17 @@ function AppContent() {
     eventSource.onmessage = event => {
       try {
         const payload = JSON.parse(event.data);
+        if (payload.type === 'data_restored') {
+          // A backup restore replaced the database (in this or another tab): offer a reload.
+          if (!restoredInThisTab()) {
+            toastRef.current.info('Data restored from a backup', 'Reload to see the restored data.', {
+              id: 'data-restored',
+              durationMs: 10 * 60_000,
+              action: { label: 'Reload', onClick: () => window.location.reload() }
+            });
+          }
+          return;
+        }
         const statusData: ScanStatus = payload.status || payload;
 
         setScanStatus(statusData);
@@ -432,7 +403,7 @@ function AppContent() {
       documentsRefresh.cancel();
       eventSource.close();
     };
-  }, [fetchTendersRef, fetchPortalsRef, fetchCorrigendaRef, fetchKpisRef, fetchNetworkStatusRef]);
+  }, [fetchTendersRef, fetchPortalsRef, fetchCorrigendaRef, fetchKpisRef, fetchNetworkStatusRef, toastRef]);
 
   // Actions
   const handleRunScan = async (portalId?: string, depth?: 'quick' | 'deep') => {
@@ -707,8 +678,29 @@ function AppContent() {
           onRunScan={() => void handleRunScan()}
           onRunDeepScan={() => void handleRunScan(undefined, 'deep')}
           onThemePref={changeThemePref}
-          onOpenTender={id => void handleSelectTenderById(id)}
+          onOpenTender={setStandaloneTenderId}
           scanning={scanStatus.isScanning}
+        />
+      )}
+      {standaloneTenderId && (
+        <StandaloneTenderDetail
+          tenderId={standaloneTenderId}
+          corrigenda={corrigenda}
+          docQueue={scanStatus.docQueue}
+          onClose={() => setStandaloneTenderId(null)}
+          onOpenTender={setStandaloneTenderId}
+          onShowInList={tender => {
+            setStandaloneTenderId(null);
+            void handleSelectTenderById(tender.id);
+          }}
+          onAcknowledgeCorrigendum={handleAcknowledgeCorrigendum}
+          onSaveNotes={handleSaveNotes}
+          onOpenVault={() => {
+            setStandaloneTenderId(null);
+            handleNavigate('vault');
+          }}
+          onTenderUpdated={updated => setTenders(prev => prev.map(t => (t.id === updated.id ? updated : t)))}
+          onTenderDeleted={handleTenderDeleted}
         />
       )}
 
@@ -763,7 +755,7 @@ function AppContent() {
           onOpenVault={() => handleNavigate('vault')}
           onTenderUpdated={updated => setTenders(prev => prev.map(t => (t.id === updated.id ? updated : t)))}
           onTenderDeleted={handleTenderDeleted}
-          onOpenTender={id => void handleSelectTenderById(id)}
+          onOpenTender={setStandaloneTenderId}
           onTenderCreated={created => {
             setTenders(prev => [created, ...prev]);
             fetchKpis();
@@ -788,7 +780,7 @@ function AppContent() {
           onTenderUpdated={updated => setTenders(prev => prev.map(t => (t.id === updated.id ? updated : t)))}
           onTenderDeleted={handleTenderDeleted}
           focusId={focusTenderId}
-          onOpenTender={id => void handleSelectTenderById(id)}
+          onOpenTender={setStandaloneTenderId}
         />
       ) : (
         <div className="flex-1">

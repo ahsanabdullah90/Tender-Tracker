@@ -68,7 +68,7 @@ Returns grouped non-expired active tender counts per portal (`getPortalTenderSum
 - **Response**: `200 OK` array of `{ portal_id, portal_name, count }`.
 
 ### `GET /api/tenders/:id`
-Retrieves a single tender by its unique identifier.
+Retrieves a single tender by its unique identifier, whatever its pipeline stage or ingestion status (the client's stand-alone tender panel uses it for Agency History links and command palette results).
 - **Response**: `200 OK` or `404 Not Found`.
 
 ### `GET /api/tenders/:id/agency-history`
@@ -425,6 +425,7 @@ Server-Sent Events (SSE) connection streaming real-time scan and background docu
   - `"scan_progress"`: Crawler scan progress updates and scan start/completion transitions; the `status` also carries the `alerts` toast summary (Upgrade 4.3).
   - `"doc_queue_progress"`: Live `docQueue` counter updates while `drainDocumentQueue()` is running.
   - `"documents_updated"`: Emitted after a worker batch completes or expires tenders so connected clients reload tenders, KPIs, and corrigenda immediately.
+  - `"data_restored"` (follow-up F2): Emitted once after `POST /api/backups/:filename/restore` or `POST /api/backups/restore-upload` succeeds (`ScanStateStore.announceDataRestored`), so every other open tab and the desktop window offer a reload; rejected restores send nothing.
 
 ---
 
@@ -459,7 +460,7 @@ Deletes a domain track.
 - `GET /api/backups`: Lists `.db` and full Vault/Proposal `_bundle.zip` backup archives in `data/backups/`.
 - `GET /api/backups/:filename/download`: Downloads a validated `.db` or `.zip` backup file from `data/backups/` (`400` on traversal/invalid filename, `404` if missing).
 - `POST /api/backups`: Creates an immediate manual SQLite backup plus companion `_manual_bundle.zip` archive (`tender_tracker_YYYYMMDD_HHMMSS_manual.db`).
-- `POST /api/backups/:filename/restore` (Upgrade 4.1): Restores the database, `data/firm-vault/` and `data/proposals/` from a `*_bundle.zip` inside `data/backups/`. The bundle is verified first (CRC-32, `manifest.json` SHA-256 digests, Zip-Slip rejection, SQLite `integrity_check`) and a `tender_tracker_<stamp>_pre_restore.db` + `_pre_restore_bundle.zip` safety copy is written before live data changes; any failure rolls back. Returns `200 { success, restoredFrom, safetyBackup, safetyBundle, vaultFiles, proposalFiles, manifestCreatedAt }`, `400 BAD_REQUEST` for non-`.zip`/traversal names or a corrupted/tampered bundle, and `404` when the file is missing.
+- `POST /api/backups/:filename/restore` (Upgrade 4.1): Restores the database, `data/firm-vault/` and `data/proposals/` from a `*_bundle.zip` inside `data/backups/`. The bundle is verified first (CRC-32, `manifest.json` SHA-256 digests, Zip-Slip rejection, SQLite `integrity_check`) and a `tender_tracker_<stamp>_pre_restore.db` + `_pre_restore_bundle.zip` safety copy is written before live data changes; any failure rolls back. Returns `200 { success, restoredFrom, safetyBackup, safetyBundle, vaultFiles, proposalFiles, manifestCreatedAt }`, `400 BAD_REQUEST` for non-`.zip`/traversal names or a corrupted/tampered bundle, and `404` when the file is missing. A successful restore also sends the SSE `data_restored` event to every connected client.
 - `POST /api/backups/restore-upload` (Upgrade 4.1): Same restore from a JSON body `{ base64Data }` (decoded size capped at 10 MB by `RESTORE_UPLOAD_MAX_BYTES`); the upload is kept in `data/backups/` as `tender_tracker_upload_<ms>_bundle.zip`. `400` on empty, oversized or invalid bundles.
 
 ### `GET /api/storage`

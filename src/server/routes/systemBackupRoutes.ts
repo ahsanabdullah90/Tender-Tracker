@@ -19,8 +19,9 @@ import {
   restoreBackupBundle
 } from '../db/index.js';
 import { RESTORE_UPLOAD_MAX_BYTES, restoreUploadSchema } from './systemSchemas.js';
+import type { RuntimeContext } from '../runtime/context.js';
 
-export function registerBackupRoutes(router: Router): void {
+export function registerBackupRoutes(router: Router, ctx: RuntimeContext): void {
   // 3. Backups & Storage
   router.get('/backups', (_req, res) => res.json(listBackups()));
 
@@ -62,6 +63,8 @@ export function registerBackupRoutes(router: Router): void {
           initDatabase();
         }
       });
+      // Other open tabs (and the desktop window) still show the old data: tell them to reload.
+      ctx.scanState.announceDataRestored();
       res.json({ success: true, ...result });
     } catch (errCaught) {
       if (errCaught instanceof BackupRestoreError) {

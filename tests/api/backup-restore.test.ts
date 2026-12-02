@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../server.js';
 import { BACKUPS_DIR, FIRM_VAULT_DIR, PROPOSALS_DIR, DATA_DIR, db, initDatabase } from '../../src/server/db/index.js';
 import { createZipArchive, readZipArchive } from '../../src/server/domain/zipArchive.js';
+import { scanState, type ScanProgressEventType } from '../../src/server/scrapers/scanState.js';
 
 describe('Upgrade 4.1: POST /api/backups/:filename/restore', () => {
   const app = createApp();
@@ -111,5 +112,37 @@ describe('Upgrade 4.1: POST /api/backups/:filename/restore', () => {
       .send({ base64Data: zipBytes.toString('base64') });
     expect(ok.status).toBe(200);
     expect(db.prepare('SELECT id FROM tenders').all()).toEqual([{ id: 't-up' }]);
+  });
+
+  it('tells every open tab about a successful restore (data_restored event), not a rejected one', async () => {
+    const events: (ScanProgressEventType | undefined)[] = [];
+    const unsubscribe = scanState.subscribe((_status, type) => events.push(type));
+    try {
+      insertTender('t-ev', 'Event tender');
+      const backup = await request(app).post('/api/backups');
+      const bundleName: string = backup.body.bundle_name;
+
+      const rejected = await request(app).post('/api/backups/nope_bundle.zip/restore');
+      expect(rejected.status).toBe(404);
+      expect(events).not.toContain('data_restored');
+
+      const ok = await request(app).post(`/api/backups/${encodeURIComponent(bundleName)}/restore`);
+      expect(ok.status).toBe(200);
+      expect(events.filter(e => e === 'data_restored')).toHaveLength(1);
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it('GET /api/tenders/:id returns a Passed tender that no list shows (stand-alone detail)', async () => {
+    insertTender('t-passed', 'Long closed tender');
+    db.prepare("UPDATE tenders SET pipeline_status = 'Passed', closing_date = '2025-01-01T09:00:00Z' WHERE id = ?").run(
+      't-passed'
+    );
+    const res = await request(app).get('/api/tenders/t-passed');
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ id: 't-passed', pipeline_status: 'Passed', title: 'Long closed tender' });
+    const missing = await request(app).get('/api/tenders/does-not-exist');
+    expect(missing.status).toBe(404);
   });
 });

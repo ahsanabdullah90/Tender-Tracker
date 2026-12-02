@@ -148,7 +148,7 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
   registerExportRoutes(router);
 
   // 3. Backups & Storage
-  registerBackupRoutes(router);
+  registerBackupRoutes(router, ctx);
 
   router.get('/storage', (_req, res) => {
     const key = getGeminiApiKey();

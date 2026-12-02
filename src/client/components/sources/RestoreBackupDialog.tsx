@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Button, Dialog } from '../../ui';
 import { apiMutate } from '../../utils/apiClient';
+import { markLocalRestore } from '../../utils/restoreSignal';
 import { asErrorLike } from '../../../shared/errors.js';
 
 export interface RestoreBackupDialogProps {
@@ -33,6 +34,8 @@ export function RestoreBackupDialog({ target, onClose, onRestored }: RestoreBack
     if (!target || typed.trim() !== 'RESTORE' || restoring) return;
     setRestoring(true);
     setError(null);
+    // The server tells every tab about the restore; this tab shows its own notice instead.
+    markLocalRestore();
     try {
       const r = await apiMutate<{ safetyBackup: string }>(`/api/backups/${encodeURIComponent(target)}/restore`, 'POST');
       onRestored(target, r.safetyBackup);
