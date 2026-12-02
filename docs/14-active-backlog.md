@@ -32,9 +32,17 @@ This document tracks **active operational monitoring and completed feature works
 
 ---
 
-## 1c. UI/UX Phase 1 — Foundations (2026-12-02) — Implemented on branch `ui/phase-1-foundations`
+## 1d. UI/UX Phase 2 — Structure (2026-12-02) — Implemented on branch `ui/phase-2-structure`
 
-- **Done (awaiting merge):** toasts for failed actions, Keywords dialogs keep inline errors, Inbox/Pipeline loading/error/empty states, confirmed bulk Delete now / Archive expired, `*-ink` contrast tokens, rem type scale + Display size setting, fit-to-window Inbox shell, Playwright resolution smoke (`npm run test:visual`).
+- **Done (awaiting merge):** Today start page (KPI cards, closing in 7 days, amendments, portals, new matches, vault warnings; default for new users), notification bell replacing the permanent banners (HITL banner kept, dismissible per session), one Inbox filter bar with removable chips and a keyboard-shortcuts dialog (`?`), collapsible deadline strip (remembered, dark-mode contrast and narrow-width labels fixed), three-column Inbox at ≥1920px with capped Pipeline columns and wider Settings pages, two-line rows plus a tighter Compact mode, detail action bar with a **More** menu, sidebar Activity popover.
+- **Measured (visual spec, Default / Compact rows):** 1366x768 7 / 12, 1536x864 8 / 14, 1920x1080 11 / 18, 2560x1440 20 / 25, 3840x2160 31 / 39; no page scrollbar or horizontal overflow at any size.
+- **Follow-ups:** `docs/13` HLT-4 still names `InboxScreen.tsx` for the "sources checked successfully" count, which moved off the Inbox title (it remains on Today's Portals online card and the Portals page); update that register row when the operator confirms. The 1536x864 Default result is exactly 8 rows with the mock titles, so very long real titles may show 7; Compact gives 14. Consider a Settings-page two-column grid at ≥1920px (pages are only widened to `max-w-6xl` for now).
+
+---
+
+## 1c. UI/UX Phase 1 — Foundations (2026-12-02) — Merged to `main`
+
+- **Done:** toasts for failed actions, Keywords dialogs keep inline errors, Inbox/Pipeline loading/error/empty states, confirmed bulk Delete now / Archive expired, `*-ink` contrast tokens, rem type scale + Display size setting, fit-to-window Inbox shell, Playwright resolution smoke (`npm run test:visual`).
 - **Follow-ups:** Phase 2 moves the KPI strip off the Inbox (a "Today" page) to show more rows at 1536x864 (2 rows visible there with both alert banners); consider apply-before-paint for the theme class as well; extend the visual spec to Settings pages and dark mode.
 
 ---

@@ -10,13 +10,14 @@ Requires **Node.js 22+ (LTS)**.
 2. For a foreground terminal session use `start-tender-tracker.bat --console` (or `npm start`), or run `npm install` followed by `npm run dev` for development with Vite hot reloading.
 3. Tender Tracker initializes the local SQLite WAL database in `./data/tender_tracker.db` at `http://127.0.0.1:3000`.
 
-## The three screens
+## The main screens
 
-- **Inbox**: new tenders to review. Choose *Track this bid* to move one to the Pipeline, or *Pass* to set it aside.
+- **Today**: the start page: key figures, tenders closing in the next 7 days, amendments to review, portals needing attention, new matches from the last day and Firm Vault warnings.
+- **Inbox**: new tenders to review. Choose *Track this bid* to move one to the Pipeline, or *Pass* to set it aside. One filter row (portal, domain, quick toggles, removable chips) sits above the list; press **?** for keyboard shortcuts.
 - **Pipeline**: tenders you are working on, as a **Board** (Reviewing, Preparing bid, Submitted, Won) or a **Gantt** timeline. Passed tenders sit under *Passed and archived*.
 - **Sources & Keywords**: domains and keywords, portal status, and data tools (export, backups, saved documents, erase).
 
-The theme follows your computer by default. You can switch to Light or Dark in the sidebar. To make everything larger or smaller, use **Settings & Data → Appearance → Display size** (Compact, Default, Large). Errors and results of actions appear as notifications in the bottom-right corner.
+The theme follows your computer by default. You can switch to Light or Dark in the sidebar. To make everything larger or smaller, use **Settings & Data → Appearance → Display size** (Compact, Default, Large). Errors and results of actions appear as notifications in the bottom-right corner. Amendments and portal problems are collected under the bell at the top right of each page, and scan, network and document-queue detail opens from the status line at the bottom of the sidebar.
 
 ## Trying it without touching real data
 
@@ -58,7 +59,7 @@ npm test
 # Run tests in watch mode
 npm run test:watch
 
-# Resolution smoke tests in a headless browser (Inbox/Pipeline at 1536x864 to 3840x2160; mocked API)
+# Resolution smoke tests in a headless browser (Inbox/Pipeline at 1366x768 to 3840x2160, Default and Compact; mocked API)
 npm run test:visual
 
 # Run test coverage analysis
