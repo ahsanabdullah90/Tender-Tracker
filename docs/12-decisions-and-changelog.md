@@ -115,6 +115,13 @@
 ## Changelog
 
 ### Version 1.9.0 (November 13–30, 2026)
+- **UI/UX Phase 1 — Foundations (December 2, 2026, branch `ui/phase-1-foundations`)**:
+  - Accessible toast notifications (`src/client/ui/toast.tsx`) replace console-only error handling for bookmark, result date, amendment acknowledgement, HITL, scan start, open tender and data refresh failures. Saving or deleting a domain now rethrows so the Keywords dialog stays open with its inline error instead of closing as if it had saved.
+  - Inbox and Pipeline track their first-load state: skeletons while loading, an error state with **Retry** on failure, and the empty state only after a successful load; background refresh failures toast instead of blanking the list.
+  - **Delete now** and **Archive expired** in the Inbox ask for confirmation and report full or partial results.
+  - New `--danger-ink` / `--warn-ink` / `--ok-ink` tokens fix white-on-pastel text on solid status fills in dark mode (now 8.28–11.54:1); `tests/unit/contrast-tokens.test.ts` enforces WCAG AA for the token pairs.
+  - Rem-based small type scale (`text-2xs`, `text-caption`, `text-body-sm`) replaces every fixed `text-[Npx]` size, and **Settings & Data → Appearance → Display size** (Compact / Default / Large, `tt_display_size`) scales the whole UI; Default is visually unchanged apart from 10px labels becoming 11px.
+  - Fit-to-window shell: the window no longer scrolls; the Inbox list/detail panes fill the space under the toolbars. `npm run test:visual` (Playwright, mocked API) checks 1536x864 through 3840x2160.
 - **Same-Origin Loopback Guard (`SEC-6`, `SEC-7` — December 1, 2026)**:
   - Added [`localOriginGuard.ts`](../src/server/routes/localOriginGuard.ts), mounted first in `createApp()`, which refuses any request whose `Host` is not loopback, whose `Origin` is not the console's own, or whose `Sec-Fetch-Site` is cross-site/same-site. This closes DNS-rebinding and CSRF access to the unauthenticated API, including `GET /api/backups/:filename/download`. Added `TT_ALLOWED_HOSTS` for deliberate extra hostnames and disabled `X-Powered-By`.
   - Registered `SEC-6` and `SEC-7` (strict login TLS) in `docs/13`.

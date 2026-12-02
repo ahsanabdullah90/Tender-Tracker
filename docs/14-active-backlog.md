@@ -32,6 +32,12 @@ This document tracks **active operational monitoring and completed feature works
 
 ---
 
+## 1c. UI/UX Phase 1 — Foundations (2026-12-02) — Implemented on branch `ui/phase-1-foundations`
+
+- **Done (awaiting merge):** toasts for failed actions, Keywords dialogs keep inline errors, Inbox/Pipeline loading/error/empty states, confirmed bulk Delete now / Archive expired, `*-ink` contrast tokens, rem type scale + Display size setting, fit-to-window Inbox shell, Playwright resolution smoke (`npm run test:visual`).
+- **Follow-ups:** Phase 2 moves the KPI strip off the Inbox (a "Today" page) to show more rows at 1536x864 (2 rows visible there with both alert banners); consider apply-before-paint for the theme class as well; extend the visual spec to Settings pages and dark mode.
+
+---
 ## 2. Completed Workstreams (WS1–WS5) & Upgrade Wave 2 (2.1–2.5)
 
 All workstreams below (WS1–WS5) and Upgrade Wave 2 items (`2.1`–`2.5`) have been implemented and verified. Design rationales and detailed schemas for WS5 live in [`15-rfp-lifecycle-design.md`](./15-rfp-lifecycle-design.md).

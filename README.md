@@ -16,7 +16,7 @@ Requires **Node.js 22+ (LTS)**.
 - **Pipeline**: tenders you are working on, as a **Board** (Reviewing, Preparing bid, Submitted, Won) or a **Gantt** timeline. Passed tenders sit under *Passed and archived*.
 - **Sources & Keywords**: domains and keywords, portal status, and data tools (export, backups, saved documents, erase).
 
-The theme follows your computer by default. You can switch to Light or Dark in the sidebar.
+The theme follows your computer by default. You can switch to Light or Dark in the sidebar. To make everything larger or smaller, use **Settings & Data → Appearance → Display size** (Compact, Default, Large). Errors and results of actions appear as notifications in the bottom-right corner.
 
 ## Trying it without touching real data
 
@@ -57,6 +57,9 @@ npm test
 
 # Run tests in watch mode
 npm run test:watch
+
+# Resolution smoke tests in a headless browser (Inbox/Pipeline at 1536x864 to 3840x2160; mocked API)
+npm run test:visual
 
 # Run test coverage analysis
 npm run test:coverage
