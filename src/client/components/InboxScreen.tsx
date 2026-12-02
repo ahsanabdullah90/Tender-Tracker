@@ -74,6 +74,8 @@ export interface InboxScreenProps {
   onTenderUpdated?: (tender: Tender) => void;
   onTenderCreated?: (tender: Tender) => void;
   onTenderDeleted?: (tenderId: string) => void;
+  /** Opens any tender by id (Agency History links in the detail pane). */
+  onOpenTender?: (tenderId: string) => void;
   onManageKeywords?: () => void;
   onOpenVault?: () => void;
   portals?: PortalHealth[];
@@ -723,6 +725,7 @@ export function InboxScreen(props: InboxScreenProps) {
                   setDeletedIds(prev => new Set(prev).add(id));
                   props.onTenderDeleted?.(id);
                 }}
+                onOpenTender={props.onOpenTender}
               />
             )}
           </Panel>

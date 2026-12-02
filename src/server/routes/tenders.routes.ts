@@ -29,7 +29,8 @@ import {
   refreshTenderDocFetchStatus,
   getGeminiApiKey,
   getTenderBidTeam,
-  setTenderBidTeam
+  setTenderBidTeam,
+  getAgencyHistorySummary
 } from '../db/index.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from '../runtime/context.js';
 import { TENDER_STATUSES } from '../../shared/types.js';
@@ -225,6 +226,13 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
     const tender = getTenderById(req.params.id);
     if (!tender) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
     res.json(tender);
+  });
+
+  // Upgrade 5.2: prior tenders and our outcomes with the same procuring agency
+  router.get('/:id/agency-history', (req, res) => {
+    const tender = getTenderById(req.params.id);
+    if (!tender) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+    res.json(getAgencyHistorySummary(tender.organization, tender.id));
   });
 
   router.delete('/:id', (req, res) => {

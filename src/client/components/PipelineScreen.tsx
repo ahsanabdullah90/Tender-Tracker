@@ -51,6 +51,8 @@ interface PipelineScreenProps {
   onSetResultDate: (tenderId: string, date: string | null) => void;
   onTenderUpdated?: (tender: Tender) => void;
   onTenderDeleted?: (tenderId: string) => void;
+  /** Opens any tender by id (Agency History links in the detail pane). */
+  onOpenTender?: (tenderId: string) => void;
   onOpenVault?: () => void;
   focusId?: string | null;
   /** Header-right controls supplied by App (notification bell). */
@@ -1020,6 +1022,7 @@ export function PipelineScreen(props: PipelineScreenProps) {
                 setOpenId(null);
                 props.onTenderDeleted?.(id);
               }}
+              onOpenTender={props.onOpenTender}
             />
           </div>
         )}

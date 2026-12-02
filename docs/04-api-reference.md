@@ -71,6 +71,10 @@ Returns grouped non-expired active tender counts per portal (`getPortalTenderSum
 Retrieves a single tender by its unique identifier.
 - **Response**: `200 OK` or `404 Not Found`.
 
+### `GET /api/tenders/:id/agency-history`
+Upgrade 5.2 agency intelligence from `getAgencyHistorySummary(organization, excludeTenderId)`. Prior tenders are grouped by `normalizeAgencyName` (case, punctuation, `&`/`and`, a leading "The" and parenthesised acronyms ignored, so "Higher Education Commission (HEC)" matches "The Higher Education Commission"); staging / awaiting-scope rows and the tender itself are excluded.
+- **Response**: `200 OK` with `{ organization, normalizedName, totalTenders, corrigendumCount, corrigendumRate (0..1), avgLeadTimeDays (publication — or first-seen when the publish date is missing or only an upload-folder bound — to closing, 1 decimal; null when no tender has both dates), outcomes: { "<pipeline status>": count, ... }, recent: [{ id, title, reference_no, pipeline_status, closing_date, has_corrigendum }] }` (`recent` is newest first by closing date or first-seen time, capped at 10), or `404 Not Found` (`code: "NOT_FOUND"`).
+
 ### `DELETE /api/tenders/:id`
 Deletes a single tender record and adds it to `deleted_tenders` with `reason = 'user'` so future crawls do not re-import it.
 - **Response**: `200 OK` (`{"success": true, "deleted": 1, "id": "..."}`) or `404 Not Found`.

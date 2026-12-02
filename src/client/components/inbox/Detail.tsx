@@ -18,6 +18,7 @@ import { DetailSummarySection } from './DetailSummarySection';
 import { DossierSection } from './DossierSection';
 import { ComplianceGapSection } from './ComplianceGapSection';
 import { ProposalStudioSection } from './ProposalStudioSection';
+import { AgencyHistoryCard } from './AgencyHistoryCard';
 
 export { asList };
 export { useTick, deadlineProvenance, humanReviewReason, getTenderDocProcessingState };
@@ -50,6 +51,8 @@ interface DetailProps {
   onOpenVault?: () => void;
   onTenderUpdated?: (tender: Tender) => void;
   onTenderDeleted?: (tenderId: string) => void;
+  /** Opens another tender (Agency History links); omitted → prior tenders render as plain text. */
+  onOpenTender?: (tenderId: string) => void;
 }
 
 /** Detail Pane exported for both Inbox and Pipeline */
@@ -67,7 +70,8 @@ export function Detail({
   onToggleBookmark,
   onOpenVault,
   onTenderUpdated,
-  onTenderDeleted
+  onTenderDeleted,
+  onOpenTender
 }: DetailProps) {
   const [currentTender, setCurrentTender] = useState<Tender>(tender);
   const [notes, setNotes] = useState(tender.status_notes || '');
@@ -647,6 +651,14 @@ export function Detail({
                   </div>
                 </div>
               )}
+
+              <div className="order-5 min-w-0">
+                <AgencyHistoryCard
+                  tenderId={currentTender.id}
+                  organization={currentTender.organization}
+                  onOpenTender={onOpenTender}
+                />
+              </div>
             </div>
 
             <div

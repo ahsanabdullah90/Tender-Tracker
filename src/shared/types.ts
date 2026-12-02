@@ -344,6 +344,32 @@ export interface KnowledgeCard {
   updated_at: string;
 }
 
+/** One prior tender from the same procuring agency (Upgrade 5.2). */
+export interface AgencyHistoryTender {
+  id: string;
+  title: string;
+  reference_no: string | null;
+  pipeline_status: OpportunityStatus;
+  closing_date: string | null;
+  has_corrigendum: number;
+}
+
+/** `GET /api/tenders/:id/agency-history`: this agency's past tenders and our outcomes with it (Upgrade 5.2). */
+export interface AgencyHistorySummary {
+  organization: string;
+  normalizedName: string;
+  /** Prior tenders from the same agency, excluding the current one. */
+  totalTenders: number;
+  corrigendumCount: number;
+  /** Share of prior tenders that had a corrigendum, 0..1 (0 when there are none). */
+  corrigendumRate: number;
+  /** Mean days from publication (or first seen) to closing; null when no tender has both dates. */
+  avgLeadTimeDays: number | null;
+  outcomes: Record<OpportunityStatus, number>;
+  /** Most recent prior tenders first, capped at 10. */
+  recent: AgencyHistoryTender[];
+}
+
 /** A merge candidate returned by `GET /api/vault/cards/duplicates` (Upgrade 4.4). */
 export interface DuplicateCardPair {
   primary: KnowledgeCard;

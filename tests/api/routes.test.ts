@@ -2004,4 +2004,62 @@ describe('Server API Routes', () => {
       expect(pipelineIcs.text).not.toContain('t-ics-api-nodate');
     });
   });
+
+  describe('GET /api/tenders/:id/agency-history (Upgrade 5.2)', () => {
+    it('aggregates prior tenders of the same agency with normalised names', async () => {
+      insertTestTender('agency-current', { organization: 'Higher Education Commission (HEC)' });
+      insertTestTender('agency-won', {
+        organization: 'The Higher Education Commission',
+        title: 'Campus LAN Upgrade',
+        pipeline_status: 'Won',
+        publish_date: '2026-01-01',
+        closing_date: '2026-01-21T00:00:00Z',
+        has_corrigendum: 1
+      });
+      insertTestTender('agency-submitted', {
+        organization: 'higher education commission',
+        title: 'Library Solarization',
+        pipeline_status: 'Submitted',
+        publish_date: '2026-03-01',
+        closing_date: '2026-03-11T00:00:00Z'
+      });
+      insertTestTender('agency-passed', {
+        organization: 'Higher Education Commission',
+        title: 'Hostel Furniture',
+        pipeline_status: 'Passed',
+        closing_date: null
+      });
+      insertTestTender('agency-other', { organization: 'Ministry of IT', pipeline_status: 'Won' });
+
+      const res = await request(app).get('/api/tenders/agency-current/agency-history');
+      expect(res.status).toBe(200);
+      expect(res.body.organization).toBe('Higher Education Commission (HEC)');
+      expect(res.body.normalizedName).toBe('higher education commission');
+      expect(res.body.totalTenders).toBe(3);
+      expect(res.body.corrigendumCount).toBe(1);
+      expect(res.body.corrigendumRate).toBeCloseTo(1 / 3);
+      expect(res.body.avgLeadTimeDays).toBe(15); // (20 + 10) / 2; undated tender ignored
+      expect(res.body.outcomes).toMatchObject({ Won: 1, Submitted: 1, 'Under Review': 0, Passed: 1 });
+      // Newest first: closing date, or first-seen time when undated (the Passed row was inserted just now)
+      expect(res.body.recent.map((r: { id: string }) => r.id)).toEqual([
+        'agency-passed',
+        'agency-submitted',
+        'agency-won'
+      ]);
+      expect(res.body.recent.some((r: { id: string }) => r.id === 'agency-current')).toBe(false);
+    });
+
+    it('returns an empty summary for a first-time agency and 404 for a missing tender', async () => {
+      insertTestTender('agency-solo', { organization: 'Sindh Coastal Authority' });
+      const empty = await request(app).get('/api/tenders/agency-solo/agency-history');
+      expect(empty.status).toBe(200);
+      expect(empty.body.totalTenders).toBe(0);
+      expect(empty.body.avgLeadTimeDays).toBeNull();
+      expect(empty.body.recent).toEqual([]);
+
+      const missing = await request(app).get('/api/tenders/does-not-exist/agency-history');
+      expect(missing.status).toBe(404);
+      expect(missing.body.code).toBe('NOT_FOUND');
+    });
+  });
 });
