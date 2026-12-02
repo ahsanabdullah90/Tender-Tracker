@@ -111,11 +111,12 @@ export function sanitizeBaseOrigin(url: string, fallback: string = ''): string {
  * Rule 1: Strict Trigger Gating — never trigger Auto-Heal on 0-item scans, network timeouts, TLS resets, or 502/503/504 gateway errors.
  * Only trigger when explicitly invoked by the operator (isManualTrigger = true) or on structural HTTP 404/410/500 dead-link errors.
  */
-export function shouldTriggerAutoHeal(fetchError: any, isManualTrigger: boolean = false): boolean {
+export function shouldTriggerAutoHeal(fetchError: unknown, isManualTrigger: boolean = false): boolean {
   if (isManualTrigger) return true;
   if (!fetchError) return false;
-  const msg = String(fetchError?.message || fetchError || '');
-  const statusCode = Number(fetchError?.statusCode || 0);
+  const e = typeof fetchError === 'object' ? (fetchError as { message?: unknown; statusCode?: unknown }) : {};
+  const msg = String(e.message || fetchError || '');
+  const statusCode = Number(e.statusCode || 0);
   if (statusCode === 404 || statusCode === 410 || statusCode === 500) return true;
   if (/^HTTP\s+(404|410|500)\b/i.test(msg)) return true;
   return false;

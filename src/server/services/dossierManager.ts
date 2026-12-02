@@ -11,7 +11,13 @@ import {
 } from '../../shared/documentUtils.js';
 import { DOSSIERS_DIR, getTenderById } from '../db/index.js';
 import { formatDocTypeDisplayLabel, getPortalFileCode, inferDocType, saveTenderDocument } from './dossierStore.js';
-import { detectExtensionAndMime, getMimeTypeFromExt, isHtmlContent } from '../domain/fileUtils.js';
+import {
+  detectExtensionAndMime,
+  getMimeTypeFromExt,
+  isHtmlContent,
+  withDownloadMeta,
+  type DownloadedBuffer
+} from '../domain/fileUtils.js';
 
 export { isHtmlContent };
 import { maxFileBytes } from './ingestBudget.js';
@@ -208,7 +214,7 @@ export async function downloadAndCacheDossier(
       });
     }
 
-    const ctHeader = (buffer as any)?.contentType;
+    const ctHeader = buffer.contentType;
     if (isHtmlContent(buffer, ctHeader)) {
       console.warn(`[DossierManager] Rejected HTML content from ${remoteUrl}`);
       return null;
@@ -216,7 +222,7 @@ export async function downloadAndCacheDossier(
 
     // Extension is chosen strictly from magic bytes, Content-Type, or URL (never the label) (B4)
     const { ext, mimeType } = detectExtensionAndMime(buffer, ctHeader, remoteUrl);
-    const cdHeader = (buffer as any)?.contentDisposition as string | undefined;
+    const cdHeader = buffer.contentDisposition;
 
     let tender: ReturnType<typeof getTenderById> | undefined;
     try {
@@ -322,7 +328,7 @@ export function fetchFileBuffer(
   redirectCount: number = 0,
   options?: DownloadDossierOptions,
   useLegacyTls: boolean = false
-): Promise<Buffer> {
+): Promise<DownloadedBuffer> {
   if (isSppraDownloadUrl(url)) {
     return downloadSppraFileBuffer(url, options);
   }
@@ -445,7 +451,7 @@ export function fetchFileBuffer(
         });
         res.on('end', () =>
           finish(() => {
-            if ((res as any).complete === false) {
+            if (res.complete === false) {
               return reject(new Error('File download truncated before completion'));
             }
             const fullBuf = Buffer.concat(chunks);
@@ -457,9 +463,7 @@ export function fetchFileBuffer(
             if (isHtmlContent(fullBuf, contentType)) {
               return reject(new Error('Downloaded file content is HTML, not a valid document'));
             }
-            (fullBuf as any).contentType = contentType;
-            (fullBuf as any).contentDisposition = contentDisposition;
-            resolve(fullBuf);
+            resolve(withDownloadMeta(fullBuf, { contentType, contentDisposition }));
           })
         );
         res.on('aborted', () => finish(() => reject(new Error('File download aborted by remote host'))));

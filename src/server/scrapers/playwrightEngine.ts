@@ -3,6 +3,10 @@ import { updatePortalHealth, getPortalHealthList, SESSIONS_DIR } from '../db/ind
 import { PORTAL_DEFINITIONS } from '../domain/portalList.js';
 import { resolveSafeSubdir } from '../domain/fileUtils.js';
 import { asErrorLike } from '../../shared/errors.js';
+// Type-only: playwright is loaded lazily at runtime (it is optional on machines without browsers).
+import type { Browser, BrowserContext } from 'playwright';
+
+export type PlaywrightModule = typeof import('playwright');
 
 if (!fs.existsSync(SESSIONS_DIR)) {
   fs.mkdirSync(SESSIONS_DIR, { recursive: true });
@@ -17,12 +21,12 @@ export interface HitlLaunchResult {
 }
 
 export interface PlaywrightPorts {
-  importPlaywright: () => Promise<any>;
+  importPlaywright: () => Promise<PlaywrightModule | null>;
   hasDisplay: () => boolean;
 }
 
-export const defaultImportPlaywright = async (): Promise<any> => {
-  return (Function('m', 'return import(m)')('playwright') as Promise<any>).catch(() => null);
+export const defaultImportPlaywright = async (): Promise<PlaywrightModule | null> => {
+  return (Function('m', 'return import(m)')('playwright') as Promise<PlaywrightModule>).catch(() => null);
 };
 
 export const defaultHasDisplay = (): boolean => {
@@ -48,7 +52,7 @@ function filterDefinedPlaywrightPorts(overrides?: Partial<PlaywrightPorts>): Par
 
 export class PlaywrightManager {
   // Active HITL browser contexts tracked to prevent multiple hanging processes
-  private activeHitlContexts = new Map<string, any>();
+  private activeHitlContexts = new Map<string, BrowserContext>();
   private launchingHitl = new Map<string, Promise<HitlLaunchResult>>();
   private readonly initialPorts?: Partial<PlaywrightPorts>;
   private ports: PlaywrightPorts;
@@ -91,16 +95,17 @@ export class PlaywrightManager {
     };
   }
 
-  async launchHeadlessChromium(portOverrides?: Partial<PlaywrightPorts>): Promise<any> {
+  async launchHeadlessChromium(portOverrides?: Partial<PlaywrightPorts>): Promise<Browser> {
     const effectivePorts = this.resolvePorts(portOverrides);
-    const playwright: any = await effectivePorts.importPlaywright();
+    const playwright = await effectivePorts.importPlaywright();
     if (!playwright?.chromium) {
       throw new Error('Playwright Chromium not available');
     }
-    return playwright.chromium
+    const { chromium } = playwright;
+    return chromium
       .launch({ headless: true, channel: 'chromium' })
-      .catch(() => playwright.chromium.launch({ headless: true }))
-      .catch(() => playwright.chromium.launch({ headless: true, channel: 'msedge' }));
+      .catch(() => chromium.launch({ headless: true }))
+      .catch(() => chromium.launch({ headless: true, channel: 'msedge' }));
   }
 
   /**
@@ -150,15 +155,15 @@ export class PlaywrightManager {
       fs.mkdirSync(sessionPath, { recursive: true });
     }
 
-    let openedBrowser: any = null;
+    let openedBrowser: BrowserContext | null = null;
     try {
-      const playwright: any = await effectivePorts.importPlaywright();
+      const playwright = await effectivePorts.importPlaywright();
 
       if (playwright && effectivePorts.hasDisplay() && targetUrl !== '#') {
         // Close any already open context for this portal
         if (this.activeHitlContexts.has(portalId)) {
           try {
-            await this.activeHitlContexts.get(portalId).close();
+            await this.activeHitlContexts.get(portalId)?.close();
           } catch {
             /* stale context may already be closed */
           }
@@ -262,7 +267,7 @@ export class PlaywrightManager {
 
 export const defaultPlaywrightManager = new PlaywrightManager();
 
-export async function launchHeadlessChromium(ports?: Partial<PlaywrightPorts>): Promise<any> {
+export async function launchHeadlessChromium(ports?: Partial<PlaywrightPorts>): Promise<Browser> {
   return defaultPlaywrightManager.launchHeadlessChromium(ports);
 }
 

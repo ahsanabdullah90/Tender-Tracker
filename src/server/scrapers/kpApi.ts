@@ -9,6 +9,7 @@ import { parseDateString, formatClosingDate } from '../domain/dateParser.js';
 import { isValidReferenceNo } from '../domain/referenceNo.js';
 import { reportNetworkOutcome, PASSIVE_SLOW_HTML_MS } from '../services/networkMonitor.js';
 import { sslTolerantDispatcher } from './baseScraper.js';
+import { withDispatcher } from '../domain/tlsTransport.js';
 import {
   CLOSED_STATUS_RE,
   isAuctionOrDisposalTender,
@@ -16,7 +17,7 @@ import {
   shouldEarlyStopKnownPage,
   KnownTenderStopEntry
 } from './scraperUtils.js';
-import { asErrorLike } from '../../shared/errors.js';
+import { asErrorLike, errorFields, httpStatusError } from '../../shared/errors.js';
 
 export const KP_API_BASE = 'https://mgn1.kp.gov.pk';
 export const KP_TENDERS_API_URL = `${KP_API_BASE}/api/tenders`;
@@ -294,17 +295,13 @@ export async function fetchKpTendersPage(
   const startedAt = Date.now();
   try {
     const url = `${KP_TENDERS_API_URL}?domain=&page=${encodeURIComponent(String(pageNumber))}&search=`;
-    const res = await fetch(url, {
-      method: 'GET',
-      headers: KP_API_HEADERS,
-      signal: controller.signal,
-      dispatcher: sslTolerantDispatcher
-    } as any);
+    const res = await fetch(
+      url,
+      withDispatcher({ method: 'GET', headers: KP_API_HEADERS, signal: controller.signal }, sslTolerantDispatcher)
+    );
 
     if (!res.ok) {
-      const err: any = new Error(`KP API HTTP ${res.status} on page ${pageNumber}`);
-      err.statusCode = res.status;
-      throw err;
+      throw httpStatusError(`KP API HTTP ${res.status} on page ${pageNumber}`, res.status);
     }
 
     reportNetworkOutcome('mgn1.kp.gov.pk', true, {
@@ -312,12 +309,12 @@ export async function fetchKpTendersPage(
       slowThresholdMs: PASSIVE_SLOW_HTML_MS
     });
 
-    const json: any = await res.json();
-    const records: KpTenderRecord[] = Array.isArray(json?.data)
-      ? json.data
-      : Array.isArray(json?.data?.data)
-        ? json.data.data
-        : [];
+    const json = (await res.json()) as {
+      data?: KpTenderRecord[] | { data?: KpTenderRecord[] };
+      meta?: { current_page?: unknown; last_page?: unknown; total?: unknown };
+    } | null;
+    const data = json?.data;
+    const records: KpTenderRecord[] = Array.isArray(data) ? data : Array.isArray(data?.data) ? data.data : [];
     const meta = json?.meta || {};
     const currentPage = Number(meta.current_page ?? pageNumber) || pageNumber;
     const lastPage = Number(meta.last_page ?? currentPage) || currentPage;
@@ -330,7 +327,8 @@ export async function fetchKpTendersPage(
 
 const KP_TRANSIENT_STATUSES = new Set([429, 500, 502, 503, 504]);
 
-function isTransientKpError(err: any): boolean {
+function isTransientKpError(caught: unknown): boolean {
+  const err = errorFields(caught);
   const status = Number(err?.statusCode);
   if (Number.isFinite(status) && KP_TRANSIENT_STATUSES.has(status)) return true;
   const msg = String(err?.message || '').toLowerCase();

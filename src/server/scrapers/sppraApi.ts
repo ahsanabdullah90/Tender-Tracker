@@ -7,6 +7,7 @@ import {
   SPPRA_OFFICE_ID,
   type SppraRetryOptions,
   fetchSppraJson,
+  type SppraEnvelope,
   buildSppraDownloadUrl
 } from '../services/sppraClient.js';
 import {
@@ -165,7 +166,7 @@ export async function fetchSppraTendersPage(
   timeoutMs: number = 20000,
   retryOptions?: SppraRetryOptions
 ): Promise<{ totalRecords: number; records: SppraTenderRecord[] }> {
-  const json = await fetchSppraJson(
+  const json = await fetchSppraJson<SppraEnvelope<{ records?: SppraTenderRecord[]; totalRecords?: number }>>(
     SPPRA_LIST_URL,
     {
       pagination: {

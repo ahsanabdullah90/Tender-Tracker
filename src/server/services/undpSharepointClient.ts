@@ -1,7 +1,7 @@
 import https from 'https';
 import { isUndpSharepointDownloadUrl } from '../../shared/documentUtils.js';
 import { sslTolerantAgent, mergeCookieHeaders } from '../domain/tlsTransport.js';
-import { isHtmlContent } from '../domain/fileUtils.js';
+import { isHtmlContent, withDownloadMeta, type DownloadedBuffer } from '../domain/fileUtils.js';
 import { maxFileBytes } from './ingestBudget.js';
 import { reportNetworkOutcome, PASSIVE_SLOW_DOC_MS } from './networkMonitor.js';
 
@@ -130,7 +130,7 @@ function requestSharepointHttps(
 
         res.on('end', () => {
           finish(() => {
-            if ((res as any).complete === false) {
+            if (res.complete === false) {
               return reject(new Error('UNDP SharePoint response truncated before completion'));
             }
             resolve({
@@ -270,7 +270,7 @@ export async function discoverUndpSharepointFiles(params: {
 
     if (res.status !== 200) return [];
     const json = JSON.parse(res.body.toString('utf8'));
-    const rows: any[] =
+    const rows: Array<Record<string, unknown>> =
       (json?.ListData && Array.isArray(json.ListData.Row) && json.ListData.Row) ||
       (json?.d?.RenderListDataAsStream &&
         Array.isArray(json.d.RenderListDataAsStream.Row) &&
@@ -306,7 +306,7 @@ export async function downloadUndpSharepointFileBuffer(
     maxBytes?: number;
     timeoutMs?: number;
   }
-): Promise<Buffer> {
+): Promise<DownloadedBuffer> {
   const params = parseUndpSharepointDownloadUrl(rawUrl);
   if (!params) {
     throw new Error(`Invalid UNDP SharePoint download URL: ${rawUrl}`);
@@ -377,9 +377,5 @@ export async function downloadUndpSharepointFileBuffer(
     slowThresholdMs: PASSIVE_SLOW_DOC_MS
   });
 
-  (res.body as any).contentType = contentType;
-  if (contentDisposition) {
-    (res.body as any).contentDisposition = contentDisposition;
-  }
-  return res.body;
+  return withDownloadMeta(res.body, { contentType, contentDisposition: contentDisposition || undefined });
 }

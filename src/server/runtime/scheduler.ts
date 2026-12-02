@@ -36,15 +36,15 @@ export { getPktDateKey };
 
 export interface SchedulerPorts {
   startCrawlerScan: (portalId?: string, awaitCompletion?: boolean, opts?: { depth?: ScanDepth }) => Promise<ScanStatus>;
-  backupDatabase: () => Promise<any>;
-  runRetentionCycle: (opts?: any) => any;
-  backfillModelEmbeddings: (limit?: number) => Promise<any>;
+  backupDatabase: () => Promise<unknown>;
+  runRetentionCycle: (opts?: Parameters<typeof runRetentionCycle>[0]) => unknown;
+  backfillModelEmbeddings: (limit?: number) => Promise<unknown>;
   drainDocumentQueue: (opts?: {
     maxBatches?: number;
     batchSize?: number;
     concurrency?: number;
   }) => Promise<WorkerReport>;
-  reclassifyExistingDossiersFromText: () => Promise<any>;
+  reclassifyExistingDossiersFromText: () => Promise<unknown>;
   sendDigestWebhook: (webhookUrl: string, payload: DigestSummary) => Promise<void>;
   sendDigestEmail: (config: SmtpDeliveryConfig, payload: DigestSummary) => Promise<void>;
 }
@@ -138,7 +138,7 @@ export class SchedulerController {
           networkMonitor: this.networkMonitor
         }),
       backupDatabase: () => backupDatabase(),
-      runRetentionCycle: (opts?: any) => runRetentionCycle(opts),
+      runRetentionCycle: opts => runRetentionCycle(opts),
       backfillModelEmbeddings: (limit?: number) => backfillModelEmbeddings(limit),
       drainDocumentQueue: (opts?: { maxBatches?: number; batchSize?: number; concurrency?: number }) =>
         drainDocumentQueue(opts, {
@@ -334,8 +334,8 @@ export class SchedulerController {
     };
 
     const catchUpTask = this.checkAndTriggerCatchUpScan();
-    if (catchUpTask && typeof (catchUpTask as any).then === 'function') {
-      (catchUpTask as Promise<any>).then(scheduleStartupHealthCheck).catch(err => {
+    if (catchUpTask) {
+      catchUpTask.then(scheduleStartupHealthCheck).catch(err => {
         console.warn('[Scheduler] Catch-up scan error:', err);
         scheduleStartupHealthCheck();
       });
@@ -393,7 +393,7 @@ export class SchedulerController {
     this.lastDailyHealthCheck = 0;
   }
 
-  private checkAndTriggerCatchUpScan(): Promise<any> | void {
+  private checkAndTriggerCatchUpScan(): Promise<unknown> | void {
     try {
       const lastFullScan = getAppSetting('last_full_scan_at');
       const lastScanStr = lastFullScan || getLastSuccessfulScanTimestamp();

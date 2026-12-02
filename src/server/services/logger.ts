@@ -61,7 +61,7 @@ export function redactSecrets(text: string): string {
     .replace(/([?&](?:key|api_key|apikey|token|password|secret)=)[^&\s'"]+/gi, '$1[REDACTED]');
 }
 
-export function formatLogEntry(level: LogLevel, args: any[]): string {
+export function formatLogEntry(level: LogLevel, args: unknown[]): string {
   const timestamp = new Date().toISOString();
   const raw = util.format(...args);
   const clean = redactSecrets(stripAnsi(raw));
@@ -71,7 +71,7 @@ export function formatLogEntry(level: LogLevel, args: any[]): string {
 /**
  * Writes directly to the active session log file
  */
-export function writeToSessionLog(level: LogLevel, args: any[]): void {
+export function writeToSessionLog(level: LogLevel, args: unknown[]): void {
   if (!currentSessionFullPath) return;
   try {
     const entry = formatLogEntry(level, args);
@@ -172,29 +172,29 @@ export function initSessionLogger(options?: InitSessionOptions): string {
 
   // Intercept standard console methods (Tee pattern: prints to terminal AND appends to session file)
   if (!isConsoleIntercepted) {
-    console.log = (...args: any[]) => {
+    console.log = (...args: unknown[]) => {
       originalConsole.log(...args);
       writeToSessionLog('INFO', args);
     };
 
-    console.info = (...args: any[]) => {
+    console.info = (...args: unknown[]) => {
       originalConsole.info(...args);
       writeToSessionLog('INFO', args);
     };
 
-    console.warn = (...args: any[]) => {
+    console.warn = (...args: unknown[]) => {
       originalConsole.warn(...args);
       sessionWarnCount++;
       writeToSessionLog('WARN', args);
     };
 
-    console.error = (...args: any[]) => {
+    console.error = (...args: unknown[]) => {
       originalConsole.error(...args);
       sessionErrorCount++;
       writeToSessionLog('ERROR', args);
     };
 
-    console.debug = (...args: any[]) => {
+    console.debug = (...args: unknown[]) => {
       originalConsole.debug(...args);
       writeToSessionLog('DEBUG', args);
     };

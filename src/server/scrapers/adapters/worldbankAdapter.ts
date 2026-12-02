@@ -14,7 +14,7 @@ import {
   type KnownTenderStopEntry
 } from '../scraperUtils.js';
 import type { AdapterFieldUpdates, DetailEnrichmentResult, PortalAdapter } from './types.js';
-import { asErrorLike } from '../../../shared/errors.js';
+import { asErrorLike, errorFields, httpStatusError } from '../../../shared/errors.js';
 
 export const WORLDBANK_API_BASE = 'https://search.worldbank.org/api/v2/procnotices';
 export const WORLDBANK_DETAIL_BASE = 'https://projects.worldbank.org/en/projects-operations/procurement-detail';
@@ -66,7 +66,14 @@ function cleanText(val?: string | null): string {
   return typeof val === 'string' ? val.replace(/\s+/g, ' ').trim() : '';
 }
 
-function isTransientWbError(err: any): boolean {
+/** Raw `v2/procnotices` payload: notices arrive as an array or as an id-keyed object. */
+interface WorldBankApiResponse {
+  procnotices?: WorldBankNoticeRecord[] | Record<string, WorldBankNoticeRecord>;
+  total?: unknown;
+}
+
+function isTransientWbError(caught: unknown): boolean {
+  const err = errorFields(caught);
   const status = Number(err?.statusCode);
   if (Number.isFinite(status) && WORLDBANK_TRANSIENT_STATUSES.has(status)) return true;
   const msg = String(err?.message || '').toLowerCase();
@@ -263,7 +270,7 @@ export function mapWorldBankRecordToScrapedItem(
   };
 }
 
-async function fetchWorldBankJson(url: string, timeoutMs: number): Promise<any> {
+async function fetchWorldBankJson(url: string, timeoutMs: number): Promise<WorldBankApiResponse> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const startedAt = Date.now();
@@ -278,9 +285,7 @@ async function fetchWorldBankJson(url: string, timeoutMs: number): Promise<any> 
     });
 
     if (!res.ok) {
-      const err: any = new Error(`World Bank API HTTP ${res.status}`);
-      err.statusCode = res.status;
-      throw err;
+      throw httpStatusError(`World Bank API HTTP ${res.status}`, res.status);
     }
 
     reportNetworkOutcome('search.worldbank.org', true, {
@@ -295,7 +300,11 @@ async function fetchWorldBankJson(url: string, timeoutMs: number): Promise<any> 
   }
 }
 
-async function fetchWorldBankJsonWithRetry(url: string, timeoutMs: number, maxRetries: number = 2): Promise<any> {
+async function fetchWorldBankJsonWithRetry(
+  url: string,
+  timeoutMs: number,
+  maxRetries: number = 2
+): Promise<WorldBankApiResponse> {
   let attempt = 0;
   while (true) {
     try {

@@ -96,13 +96,13 @@ async function downloadAndAttachCandidateUrl(
   const activePorts = options.ports ?? getCrawlerPorts();
   try {
     const buf = await activePorts.fetchFileBuffer(url);
-    const ct = (buf as any)?.contentType;
+    const ct = buf.contentType;
     if (isHtmlContent(buf, ct)) {
       console.warn(`[${tag}] Rejected HTML content from ${url} for ${tender.id}`);
       return false;
     }
     const detected = detectExtensionAndMime(buf, ct, url);
-    const cdHeader = (buf as any)?.contentDisposition as string | undefined;
+    const cdHeader = buf.contentDisposition;
     const defaultLabel = options.defaultLabel ?? (isImageUrl(url) ? 'Tender Notice Image' : 'Bidding Document');
     const doc = saveTenderDocument(tender.id, buf, {
       portalCode,
@@ -644,7 +644,7 @@ export async function analyzeTenderById(
         closingDateFormatted: closing ? summary.closingDateFormatted || formatClosingDate(closing) : 'Not Available',
         extractionMethod: 'local_text_ai',
         confidence: 'low',
-        docType: 'other' as any,
+        docType: 'other',
         scopeText: (summary.summaryScope || '').slice(0, 1500),
         isCancellation: false,
         anchoredDeadlines: closing ? [closing] : [],

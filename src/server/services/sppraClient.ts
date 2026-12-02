@@ -1,8 +1,8 @@
 import { maxFileBytes } from './ingestBudget.js';
 import { reportNetworkOutcome, PASSIVE_SLOW_DOC_MS } from './networkMonitor.js';
-import { createSslTolerantDispatcher } from '../domain/tlsTransport.js';
-import { isHtmlContent } from '../domain/fileUtils.js';
-import { asErrorLike } from '../../shared/errors.js';
+import { createSslTolerantDispatcher, withDispatcher } from '../domain/tlsTransport.js';
+import { isHtmlContent, withDownloadMeta, type DownloadedBuffer } from '../domain/fileUtils.js';
+import { asErrorLike, httpStatusError, type ErrorLike } from '../../shared/errors.js';
 
 export const SPPRA_API_BASE = 'https://apiprd.eprocure.gov.pk';
 export const SPPRA_LIST_URL = `${SPPRA_API_BASE}/websiteportal/publicportal/1.0.0/api/v1/publicportal/getallpublictenders`;
@@ -67,7 +67,15 @@ export const SPPRA_PUBLIC_HEADERS: Record<string, string> = {
   referer: `${SPPRA_PORTAL_ORIGIN}/`
 };
 
-export async function fetchSppraJson<T = any>(
+/** Shape shared by SPPRA EPADS JSON responses; `data` varies per endpoint. */
+export interface SppraEnvelope<D> {
+  data?: D;
+  success?: boolean;
+  responseCode?: string | number;
+  responseMessage?: unknown;
+}
+
+export async function fetchSppraJson<T>(
   url: string,
   payload: Record<string, unknown>,
   formatHttpError: (status: number) => string,
@@ -98,21 +106,25 @@ export async function fetchSppraJson<T = any>(
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: SPPRA_PUBLIC_HEADERS,
-        signal: controller.signal,
-        dispatcher: attemptDispatcher,
-        body: JSON.stringify(payload)
-      } as any);
+      const res = await fetch(
+        url,
+        withDispatcher(
+          {
+            method: 'POST',
+            headers: SPPRA_PUBLIC_HEADERS,
+            signal: controller.signal,
+            body: JSON.stringify(payload)
+          },
+          attemptDispatcher
+        )
+      );
 
       if (!res.ok) {
         // Drain error body so Undici recycles/closes the socket cleanly on transient WSO2 500s.
-        if (typeof (res as any).text === 'function') {
-          await (res as any).text().catch(() => '');
+        if (typeof res.text === 'function') {
+          await res.text().catch(() => '');
         }
-        const err: any = new Error(formatHttpError(res.status));
-        err.statusCode = res.status;
+        const err: ErrorLike = httpStatusError(formatHttpError(res.status), res.status);
         lastError = err;
 
         if (!isRetryableSppraStatus(res.status) || attempt >= maxAttempts || opts?.signal?.aborted) {
@@ -224,7 +236,7 @@ export async function fetchSppraPublishedDocuments(
   retryOptions?: SppraRetryOptions
 ): Promise<string[]> {
   if (!Number.isFinite(publishedDocumentId) || publishedDocumentId <= 0) return [];
-  const json = await fetchSppraJson(
+  const json = await fetchSppraJson<SppraEnvelope<SppraPublishedDocRecord[]>>(
     SPPRA_DOCS_URL,
     {
       Id: publishedDocumentId,
@@ -275,7 +287,7 @@ export async function downloadSppraFileBuffer(
     maxAttempts?: number;
     retryDelaysMs?: readonly number[];
   }
-): Promise<Buffer> {
+): Promise<DownloadedBuffer> {
   const params = parseSppraDownloadUrl(rawUrl);
   if (!params) {
     throw new Error(`Invalid SPPRA download URL: ${rawUrl}`);
@@ -288,7 +300,7 @@ export async function downloadSppraFileBuffer(
   const limitBytes = options?.maxBytes ?? maxFileBytes();
   const startedAt = Date.now();
 
-  const json = await fetchSppraJson(
+  const json = await fetchSppraJson<SppraEnvelope<{ bytes?: unknown; fileName?: string; contentType?: string }>>(
     SPPRA_DOWNLOAD_URL,
     {
       loggedInUserOfficeID: SPPRA_OFFICE_ID,
@@ -337,9 +349,8 @@ export async function downloadSppraFileBuffer(
   });
 
   const fileName = (json?.data?.fileName || '').trim();
-  (buf as any).contentType = contentType;
-  if (fileName) {
-    (buf as any).contentDisposition = `attachment; filename="${fileName.replace(/"/g, '')}"`;
-  }
-  return buf;
+  return withDownloadMeta(buf, {
+    contentType,
+    contentDisposition: fileName ? `attachment; filename="${fileName.replace(/"/g, '')}"` : undefined
+  });
 }

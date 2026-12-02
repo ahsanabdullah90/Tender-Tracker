@@ -4,6 +4,20 @@ import type { DocType } from '../../shared/types.js';
 import { isCorrigendumLabel, safeDecodeURIComponent } from '../../shared/documentUtils.js';
 import { asErrorLike, reportIgnoredError } from '../../shared/errors.js';
 
+/** A downloaded file body with the response headers the dossier pipeline needs to classify it. */
+export type DownloadedBuffer = Buffer & { contentType?: string; contentDisposition?: string };
+
+/** Attaches response header metadata to a downloaded body (mutates and returns the same Buffer). */
+export function withDownloadMeta(
+  buf: Buffer,
+  meta: { contentType?: string; contentDisposition?: string }
+): DownloadedBuffer {
+  const out = buf as DownloadedBuffer;
+  if (meta.contentType !== undefined) out.contentType = meta.contentType;
+  if (meta.contentDisposition !== undefined) out.contentDisposition = meta.contentDisposition;
+  return out;
+}
+
 export function getPathSizeBytes(targetPath: string): number {
   try {
     if (!fs.existsSync(targetPath)) return 0;
