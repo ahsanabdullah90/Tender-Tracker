@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, CircleHelp, Download, Inbox, Plus, RotateCw, Search, Trash2, TriangleAlert, X } from 'lucide-react';
 import {
   Tender,
   DomainTrack,
@@ -9,20 +8,7 @@ import {
   DocumentQueueStatus,
   isInboxTenderStatus
 } from '../../shared/types';
-import { isSafeHttpUrl } from '../../shared/documentUtils';
-import {
-  Button,
-  Dialog,
-  EmptyState,
-  IconButton,
-  LinkButton,
-  LoadingRegion,
-  Panel,
-  Skeleton,
-  errorMessageOf,
-  useToast,
-  type LoadState
-} from '../ui';
+import { Panel, errorMessageOf, useToast, type LoadState } from '../ui';
 import { DeadlineRunway, Detail, AddTenderModal } from './inbox';
 import { TenderList } from './inbox/TenderList';
 import { useBoundaryClock } from './inbox/detailHelpers';
@@ -45,6 +31,17 @@ import {
 import { InboxFilterBar } from './inbox/InboxFilterBar';
 import { ShortcutsDialog } from './inbox/ShortcutsDialog';
 import { UndoToast } from './inbox/UndoToast';
+import {
+  HiddenClosedBanner,
+  InboxEmpty,
+  InboxLoadError,
+  InboxSkeleton,
+  SPLIT_GRID_CLASS,
+  SPLIT_PANE_CLASS
+} from './inbox/InboxStates';
+import { BulkConfirmDialog, useInboxBulkActions } from './inbox/InboxBulkActions';
+import { useInboxKeyboard } from './inbox/useInboxKeyboard';
+import { InboxToolbar } from './inbox/InboxToolbar';
 
 export { Detail, getTenderDocProcessingState, deadlineProvenance, humanReviewReason, asList, useTick } from './inbox';
 
@@ -85,43 +82,6 @@ export interface InboxScreenProps {
   headerActions?: React.ReactNode;
 }
 
-// At lg+ the split fills the space left under the toolbars (never less than 16rem; the column scrolls below that).
-// At >=1920px the list is 420-640px wide and the wider detail pane splits into reading + Documents/Notes columns.
-const SPLIT_GRID_CLASS =
-  'grid items-start gap-4 lg:min-h-64 lg:flex-1 lg:grid-cols-[minmax(340px,2fr)_3fr] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch min-[120rem]:grid-cols-[minmax(420px,min(30%,640px))_minmax(0,1fr)]';
-const SPLIT_PANE_CLASS = 'lg:min-h-0';
-const SKELETON_ROWS = 6;
-
-/** Placeholder list/detail split shown until the first Inbox load finishes. */
-function InboxSkeleton() {
-  return (
-    <LoadingRegion label="Loading tenders…" className={SPLIT_GRID_CLASS}>
-      <Panel className={`overflow-hidden ${SPLIT_PANE_CLASS}`}>
-        {Array.from({ length: SKELETON_ROWS }, (_, i) => (
-          <div
-            key={i}
-            data-testid="tender-row-skeleton"
-            className="space-y-2 border-b border-line px-4 py-3.5 last:border-b-0"
-          >
-            <Skeleton className="h-4 w-4/5" />
-            <Skeleton className="h-3 w-1/2" />
-            <div className="flex gap-2 pt-1">
-              <Skeleton className="h-5 w-24 rounded-full" />
-              <Skeleton className="h-5 w-16 rounded-full" />
-            </div>
-          </div>
-        ))}
-      </Panel>
-      <Panel className={`hidden space-y-3 p-6 lg:block ${SPLIT_PANE_CLASS}`}>
-        <Skeleton className="h-6 w-3/4" />
-        <Skeleton className="h-4 w-1/3" />
-        <Skeleton className="mt-6 h-24 w-full" />
-        <Skeleton className="h-4 w-2/3" />
-      </Panel>
-    </LoadingRegion>
-  );
-}
-
 export function InboxScreen(props: InboxScreenProps) {
   const { tenders, tracks, corrigenda, selectedTrack, searchQuery, bookmarkedOnly, corrigendumOnly } = props;
   const loadState: LoadState = props.loadState ?? 'loaded';
@@ -138,8 +98,6 @@ export function InboxScreen(props: InboxScreenProps) {
   const [watchingOnly, setWatchingOnly] = useState(false);
   const [viewedIds, setViewedIds] = useState<Set<string>>(() => new Set());
   const [deletedIds, setDeletedIds] = useState<Set<string>>(() => new Set());
-  const [deletingClosed, setDeletingClosed] = useState(false);
-  const [archivingExpired, setArchivingExpired] = useState(false);
 
   // Undo Toast state
   const [undoItem, setUndoItem] = useState<{ tender: Tender; status: OpportunityStatus } | null>(null);
@@ -174,11 +132,12 @@ export function InboxScreen(props: InboxScreenProps) {
     }
   }, [focusId, tenders, onFocusConsumed]);
 
-  useEffect(() => {
-    return () => {
+  useEffect(
+    () => () => {
       if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
-    };
-  }, []);
+    },
+    []
+  );
 
   const markViewed = (id: string) => {
     setViewedIds(prev => {
@@ -312,155 +271,28 @@ export function InboxScreen(props: InboxScreenProps) {
     setSelectedId(revertedTender.id);
   };
 
-  // Bulk actions run only after a confirmation dialog. The affected tenders are captured when the
-  // dialog opens so the count the operator confirmed is exactly what gets changed.
-  const [confirmBulk, setConfirmBulk] = useState<{ kind: 'delete' | 'archive'; tenders: Tender[] } | null>(null);
-  const bulkBusy = deletingClosed || archivingExpired;
-
-  const runBulk = async (
-    targets: Tender[],
-    apply: (t: Tender) => Promise<unknown>,
-    onSuccess?: (t: Tender) => void
-  ): Promise<{ ok: number; failed: number; firstError: unknown }> => {
-    let ok = 0;
-    let failed = 0;
-    let firstError: unknown = null;
-    for (const t of targets) {
-      try {
-        await apply(t);
-        ok++;
-        onSuccess?.(t);
-      } catch (err) {
-        failed++;
-        firstError ??= err;
-      }
+  const bulk = useInboxBulkActions({
+    onStatusChange: props.onStatusChange,
+    onDeleted: id => {
+      setDeletedIds(prev => new Set(prev).add(id));
+      props.onTenderDeleted?.(id);
     }
-    return { ok, failed, firstError };
-  };
+  });
 
-  const reportBulk = (
-    verb: string,
-    baseVerb: string,
-    total: number,
-    result: { ok: number; failed: number; firstError: unknown }
-  ) => {
-    const noun = (n: number) => `${n} tender${n === 1 ? '' : 's'}`;
-    if (result.failed === 0) {
-      toast.success(`${verb} ${noun(result.ok)}`);
-    } else if (result.ok === 0) {
-      toast.error(`Couldn't ${baseVerb} ${noun(total)}`, errorMessageOf(result.firstError));
-    } else {
-      toast.error(
-        `${verb} ${result.ok} of ${noun(total)}`,
-        `${result.failed} failed: ${errorMessageOf(result.firstError)}`
-      );
-    }
-  };
-
-  const handleDeleteHiddenClosed = async (targets: Tender[]) => {
-    if (targets.length === 0) return;
-    setDeletingClosed(true);
-    try {
-      const result = await runBulk(
-        targets,
-        async t => {
-          try {
-            await apiMutate(`/api/tenders/${t.id}`, 'DELETE');
-          } catch (err) {
-            console.error(`Failed to delete closed tender ${t.id}:`, err);
-            throw err;
-          }
-        },
-        t => {
-          setDeletedIds(prev => new Set(prev).add(t.id));
-          props.onTenderDeleted?.(t.id);
-        }
-      );
-      reportBulk('Deleted', 'delete', targets.length, result);
-    } finally {
-      setDeletingClosed(false);
-    }
-  };
-
-  const handleArchiveExpired = async (targets: Tender[]) => {
-    if (archivingExpired || targets.length === 0) return;
-    setArchivingExpired(true);
-    try {
-      const result = await runBulk(targets, t => props.onStatusChange(t.id, 'Passed'));
-      reportBulk('Archived', 'archive', targets.length, result);
-    } finally {
-      setArchivingExpired(false);
-    }
-  };
-
-  const confirmAndRunBulk = async () => {
-    if (!confirmBulk) return;
-    const { kind, tenders: targets } = confirmBulk;
-    setConfirmBulk(null);
-    if (kind === 'delete') await handleDeleteHiddenClosed(targets);
-    else await handleArchiveExpired(targets);
-  };
-
-  // Keyboard Navigation: one window listener that always runs the latest handler.
-  const handleGlobalKey = (e: KeyboardEvent) => {
-    if (addingManual || e.metaKey || e.ctrlKey || e.altKey) return;
-    const target = e.target as HTMLElement | null;
-    if (
-      (target instanceof Element && target.closest('[role="dialog"]')) ||
-      document.querySelector('[role="dialog"][aria-modal="true"]')
-    )
-      return;
-    const tag = target?.tagName?.toLowerCase();
-    if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) return;
-
-    if (e.key === '/') {
-      e.preventDefault();
-      searchInputRef.current?.focus();
-      return;
-    }
-
-    if (e.key === '?') {
-      e.preventDefault();
-      setShortcutsOpen(true);
-      return;
-    }
-
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'j' || e.key === 'k') {
-      e.preventDefault();
-      const isDown = e.key === 'ArrowDown' || e.key === 'j';
-      const i = ordered.findIndex(t => t.id === selectedId);
-      const next = ordered[isDown ? i + 1 : i - 1];
-      if (next) {
-        setSelectedId(next.id);
-        markViewed(next.id);
-        const rowEl = document.querySelector(`[data-tender-id="${next.id}"]`) as HTMLElement | null;
-        rowEl?.scrollIntoView?.({ block: 'nearest' });
-      }
-      return;
-    }
-
-    if (!selected) return;
-
-    if (e.key === 't' || e.key === 'T') {
-      e.preventDefault();
-      act(selected, 'Under Review');
-    } else if (e.key === 'p' || e.key === 'P') {
-      e.preventDefault();
-      act(selected, 'Passed');
-    } else if (e.key === 'b' || e.key === 'B') {
-      e.preventDefault();
-      props.onToggleBookmark(selected.id);
-    } else if ((e.key === 'o' || e.key === 'O') && isSafeHttpUrl(selected.direct_url)) {
-      e.preventDefault();
-      window.open(selected.direct_url, '_blank', 'noopener,noreferrer');
-    }
-  };
-  const handleGlobalKeyRef = useLatestRef(handleGlobalKey);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => handleGlobalKeyRef.current(e);
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [handleGlobalKeyRef]);
+  useInboxKeyboard({
+    disabled: addingManual,
+    ordered,
+    selectedId,
+    selected,
+    onMove: next => {
+      setSelectedId(next.id);
+      markViewed(next.id);
+    },
+    onAct: act,
+    onToggleBookmark: props.onToggleBookmark,
+    onFocusSearch: () => searchInputRef.current?.focus(),
+    onOpenShortcuts: () => setShortcutsOpen(true)
+  });
 
   const activeFilters =
     (selectedTrack !== 'All' ? 1 : 0) +
@@ -500,71 +332,20 @@ export function InboxScreen(props: InboxScreenProps) {
   return (
     <div className="flex flex-1 flex-col p-6 lg:min-h-0">
       {/* 1. Top Toolbar */}
-      <div className="mb-3 flex flex-wrap items-center gap-3">
-        <h1 className="text-xl font-bold">Inbox</h1>
-        <span className="font-mono text-sm text-ink-muted">{ordered.length}</span>
-
-        <div className="relative ml-auto w-64">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
-          <input
-            ref={searchInputRef}
-            value={searchQuery}
-            onChange={e => props.onSearchChange(e.target.value)}
-            onKeyDown={e => {
-              if (e.key === 'Escape') {
-                if (searchQuery) props.onSearchChange('');
-                searchInputRef.current?.blur();
-              }
-            }}
-            placeholder="Search tenders"
-            aria-label="Search tenders"
-            className="h-10 w-full rounded-lg border border-line bg-surface pl-9 pr-8 placeholder:text-ink-muted"
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => props.onSearchChange('')}
-              aria-label="Clear search"
-              className="absolute right-1 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:text-ink"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-
-        {expiredTenders.length > 0 && (
-          <Button
-            variant="ghost"
-            onClick={() => setConfirmBulk({ kind: 'archive', tenders: expiredTenders })}
-            disabled={bulkBusy}
-            title="Move all expired tenders in the current Inbox view to Passed"
-          >
-            <Archive className="h-4 w-4" />
-            {archivingExpired ? 'Archiving…' : `Archive expired (${expiredTenders.length})`}
-          </Button>
-        )}
-
-        <LinkButton href={exportCsvUrl} download title="Export filtered Inbox tenders to CSV">
-          <Download aria-hidden="true" className="h-4 w-4" />
-          Export CSV
-        </LinkButton>
-
-        <Button onClick={() => setAddingManual(true)}>
-          <Plus className="h-4 w-4" />
-          Add tender
-        </Button>
-
-        <IconButton
-          label="Keyboard shortcuts"
-          title="Keyboard shortcuts (?)"
-          variant="secondary"
-          onClick={() => setShortcutsOpen(true)}
-        >
-          <CircleHelp aria-hidden="true" className="h-4 w-4" />
-        </IconButton>
-
-        {props.headerActions}
-      </div>
+      <InboxToolbar
+        count={ordered.length}
+        searchQuery={searchQuery}
+        onSearchChange={props.onSearchChange}
+        searchInputRef={searchInputRef}
+        expiredCount={expiredTenders.length}
+        archivingExpired={bulk.archivingExpired}
+        bulkBusy={bulk.bulkBusy}
+        onArchiveExpired={() => bulk.requestBulk('archive', expiredTenders)}
+        exportCsvUrl={exportCsvUrl}
+        onAddTender={() => setAddingManual(true)}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
+        headerActions={props.headerActions}
+      />
 
       {/* 2. One filter row: portal, domain, quick toggles, active-filter chips, sort */}
       <div className="mb-3 space-y-2">
@@ -621,74 +402,25 @@ export function InboxScreen(props: InboxScreenProps) {
       {loadState === 'loading' || loadState === 'idle' ? (
         <InboxSkeleton />
       ) : loadState === 'error' ? (
-        <Panel className="flex-1">
-          <EmptyState
-            icon={<TriangleAlert className="h-8 w-8 text-danger" />}
-            title="Couldn't load your Inbox"
-            body={
-              props.loadError
-                ? `${props.loadError} Check that Tender Tracker is still running, then try again.`
-                : 'Check that Tender Tracker is still running, then try again.'
-            }
-            action={
-              props.onRetry ? (
-                <Button variant="primary" onClick={props.onRetry}>
-                  <RotateCw className="h-4 w-4" />
-                  Retry
-                </Button>
-              ) : undefined
-            }
-          />
-        </Panel>
+        <InboxLoadError message={props.loadError} onRetry={props.onRetry} />
       ) : ordered.length === 0 ? (
-        <Panel className="flex-1">
-          <EmptyState
-            icon={<Inbox className="h-8 w-8" />}
-            title={filtering ? 'Nothing matches these filters' : 'Your Inbox is clear'}
-            body={
-              hiddenClosedTenders.length > 0 && !showClosedTenders
-                ? `${hiddenClosedTenders.length} closed tender(s) are hidden because their deadline has passed.`
-                : filtering
-                  ? 'Try removing a filter or clearing the search.'
-                  : 'New tenders from your portals will appear here after the next scan.'
-            }
-            action={
-              hiddenClosedTenders.length > 0 && !showClosedTenders ? (
-                <Button variant="ghost" onClick={() => setShowClosedTenders(true)}>
-                  Show closed
-                </Button>
-              ) : undefined
-            }
-          />
-        </Panel>
+        <InboxEmpty
+          filtering={filtering}
+          hiddenClosedCount={hiddenClosedTenders.length}
+          showClosedTenders={showClosedTenders}
+          onShowClosed={() => setShowClosedTenders(true)}
+        />
       ) : (
         <div className={SPLIT_GRID_CLASS}>
           <Panel testId="tender-list-pane" className={`overflow-y-auto ${SPLIT_PANE_CLASS}`}>
-            {/* Auto-hidden Closed Tenders Banner */}
             {hiddenClosedTenders.length > 0 && !showClosedTenders && (
-              <div className="flex items-center justify-between border-b border-line bg-surface-2 px-4 py-2 text-xs">
-                <span className="text-ink-muted">
-                  <Archive aria-hidden="true" className="mr-1 inline h-3.5 w-3.5 align-[-3px]" />
-                  <strong className="text-ink font-semibold">{hiddenClosedTenders.length}</strong> closed tender(s)
-                  hidden
-                </span>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="link-danger"
-                    size="inline"
-                    onClick={() => setConfirmBulk({ kind: 'delete', tenders: hiddenClosedTenders })}
-                    disabled={bulkBusy}
-                  >
-                    {deletingClosed ? 'Deleting…' : 'Delete now'}
-                  </Button>
-                  <span aria-hidden="true" className="text-line">
-                    •
-                  </span>
-                  <Button variant="link" size="inline" onClick={() => setShowClosedTenders(true)}>
-                    Show closed
-                  </Button>
-                </div>
-              </div>
+              <HiddenClosedBanner
+                count={hiddenClosedTenders.length}
+                deleting={bulk.deletingClosed}
+                disabled={bulk.bulkBusy}
+                onDelete={() => bulk.requestBulk('delete', hiddenClosedTenders)}
+                onShowClosed={() => setShowClosedTenders(true)}
+              />
             )}
 
             <TenderList
@@ -723,9 +455,7 @@ export function InboxScreen(props: InboxScreenProps) {
                 onSaveNotes={props.onSaveNotes}
                 onToggleBookmark={() => props.onToggleBookmark(selected.id)}
                 onOpenVault={props.onOpenVault}
-                onTenderUpdated={updated => {
-                  props.onTenderUpdated?.(updated);
-                }}
+                onTenderUpdated={props.onTenderUpdated}
                 onTenderDeleted={id => {
                   setDeletedIds(prev => new Set(prev).add(id));
                   props.onTenderDeleted?.(id);
@@ -741,51 +471,11 @@ export function InboxScreen(props: InboxScreenProps) {
       {undoItem && <UndoToast item={undoItem} onUndo={handleUndo} />}
 
       {/* Confirmation for bulk Delete now / Archive expired */}
-      <Dialog
-        open={Boolean(confirmBulk)}
-        onClose={() => setConfirmBulk(null)}
-        title={
-          confirmBulk?.kind === 'delete'
-            ? `Delete ${confirmBulk.tenders.length} closed tender${confirmBulk.tenders.length === 1 ? '' : 's'}?`
-            : `Archive ${confirmBulk?.tenders.length ?? 0} expired tender${confirmBulk?.tenders.length === 1 ? '' : 's'}?`
-        }
-        subtitle={confirmBulk?.kind === 'delete' ? 'This cannot be undone.' : undefined}
-        icon={
-          <div
-            className={`flex h-10 w-10 items-center justify-center rounded-xl ${
-              confirmBulk?.kind === 'delete' ? 'bg-danger-soft text-danger' : 'bg-warn-soft text-warn'
-            }`}
-          >
-            {confirmBulk?.kind === 'delete' ? <Trash2 className="h-5 w-5" /> : <Archive className="h-5 w-5" />}
-          </div>
-        }
-        footer={
-          <>
-            <Button autoFocus onClick={() => setConfirmBulk(null)}>
-              Cancel
-            </Button>
-            <Button
-              variant={confirmBulk?.kind === 'delete' ? 'danger' : 'primary'}
-              onClick={() => void confirmAndRunBulk()}
-            >
-              {confirmBulk?.kind === 'delete' ? 'Delete permanently' : 'Move to Passed'}
-            </Button>
-          </>
-        }
-      >
-        {confirmBulk?.kind === 'delete' ? (
-          <p className="text-ink-muted">
-            The closed tenders hidden from this Inbox view, and their saved documents, will be permanently removed from
-            this computer. They are added to the suppression list, so future scans will not import them again.
-          </p>
-        ) : (
-          <p className="text-ink-muted">
-            The expired tenders in this Inbox view will move to <strong className="text-ink">Passed</strong>. Their
-            notes are kept, but cached documents are cleaned up after a short grace period. You can reopen them from
-            Pipeline → Passed and archived.
-          </p>
-        )}
-      </Dialog>
+      <BulkConfirmDialog
+        pending={bulk.confirmBulk}
+        onCancel={bulk.cancelBulk}
+        onConfirm={() => void bulk.confirmAndRun()}
+      />
 
       {/* Manual Tender Modal */}
       <AddTenderModal
