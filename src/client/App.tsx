@@ -27,13 +27,15 @@ import {
 import { isSafeHttpUrl } from '../shared/documentUtils';
 import { apiJson, apiMutate } from './utils/apiClient';
 import { isPortalOffline } from './utils/format';
-import { ToastProvider, useToast, errorMessageOf } from './ui';
+import { ToastProvider, useToast, errorMessageOf, type LoadState } from './ui';
 
 function isValidNetworkStatus(data: unknown): data is NetworkStatus {
   if (!data || typeof data !== 'object') return false;
   const state = (data as Partial<NetworkStatus>).state;
   return state === 'online' || state === 'degraded' || state === 'offline';
 }
+
+type TendersView = 'inbox' | 'pipeline' | 'other';
 
 const SECTION_KEY = 'tt_section';
 const OLD_KEYS = ['tender_tracker_currentView', 'tender_tracker_sortBy', 'tender_tracker_isDark'];
@@ -159,8 +161,21 @@ function AppContent() {
   // In-flight abort controller
   const abortControllerRef = useRef<AbortController | null>(null);
 
+  /*
+    Which view the tenders currently in state were loaded for. The Inbox and
+    Pipeline show skeletons until their own first load succeeds, and an error
+    state (with Retry) if it fails. Later refreshes (filters, SSE events) keep
+    showing the current list and report failures with a toast instead.
+  */
+  const [loadedView, setLoadedView] = useState<TendersView | null>(null);
+  const loadedViewRef = useRef<TendersView | null>(null);
+  const [failedLoad, setFailedLoad] = useState<{ view: TendersView; message: string } | null>(null);
+
   // Data Fetchers
   const fetchTenders = useCallback(async () => {
+    const view: TendersView = inboxMode ? 'inbox' : pipelineMode ? 'pipeline' : 'other';
+    const firstLoadForView = loadedViewRef.current !== view;
+    if (firstLoadForView) setFailedLoad(prev => (prev?.view === view ? null : prev));
     try {
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
@@ -181,10 +196,18 @@ function AppContent() {
         signal: abortControllerRef.current.signal
       });
       setTenders(data);
+      loadedViewRef.current = view;
+      setLoadedView(view);
+      setFailedLoad(null);
     } catch (err: unknown) {
       if ((err as { name?: string } | null)?.name !== 'AbortError') {
         console.error('Failed to fetch tenders:', err);
-        toast.error("Couldn't load tenders", errorMessageOf(err), { id: 'load-tenders' });
+        if (firstLoadForView && view !== 'other') {
+          // Nothing to show yet: the screen renders an error state with Retry.
+          setFailedLoad({ view, message: errorMessageOf(err) });
+        } else {
+          toast.error("Couldn't load tenders", errorMessageOf(err), { id: 'load-tenders' });
+        }
       }
     }
   }, [inboxMode, pipelineMode, selectedTrack, debouncedSearch, bookmarkedOnly, corrigendumOnly, toast]);
@@ -595,6 +618,16 @@ function AppContent() {
     [fetchKpis]
   );
 
+  const currentView: TendersView | null = inboxMode ? 'inbox' : pipelineMode ? 'pipeline' : null;
+  const tendersLoadState: LoadState =
+    currentView !== null && loadedView === currentView
+      ? 'loaded'
+      : failedLoad && failedLoad.view === currentView
+        ? 'error'
+        : 'loading';
+  const tendersLoadError = tendersLoadState === 'error' ? (failedLoad?.message ?? null) : null;
+  const retryTenders = () => void fetchTenders();
+
   const portalsIssueCount = portals.filter(p => p.status === 'hitl_required' || isPortalOffline(p)).length;
   const localInboxUnread = tenders.filter(t => isInboxTenderStatus(t.pipeline_status) && !t.viewed).length;
   const inboxUnreadCount = typeof kpiStats.unreadInbox === 'number' ? kpiStats.unreadInbox : localInboxUnread;
@@ -633,6 +666,9 @@ function AppContent() {
       {inboxMode ? (
         <InboxScreen
           tenders={tenders}
+          loadState={tendersLoadState}
+          loadError={tendersLoadError}
+          onRetry={retryTenders}
           tracks={tracks}
           portals={portals}
           corrigenda={corrigenda}
@@ -665,6 +701,9 @@ function AppContent() {
       ) : pipelineMode ? (
         <PipelineScreen
           tenders={tenders}
+          loadState={tendersLoadState}
+          loadError={tendersLoadError}
+          onRetry={retryTenders}
           corrigenda={corrigenda}
           docQueue={scanStatus.docQueue}
           onStatusChange={handleUpdateStatus}

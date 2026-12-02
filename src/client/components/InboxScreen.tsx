@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, Download, Inbox, Plus, Search, TriangleAlert, X } from 'lucide-react';
+import { Archive, Download, Inbox, Plus, RotateCw, Search, TriangleAlert, X } from 'lucide-react';
 import {
   Tender,
   DomainTrack,
@@ -10,7 +10,7 @@ import {
   isInboxTenderStatus
 } from '../../shared/types';
 import { isSafeHttpUrl } from '../../shared/documentUtils';
-import { Button, EmptyState, Panel, errorMessageOf, useToast } from '../ui';
+import { Button, EmptyState, LoadingRegion, Panel, Skeleton, errorMessageOf, useToast, type LoadState } from '../ui';
 import { DeadlineRunway, PortalPills, PortalSummaryItem, Detail, TenderRow, AddTenderModal, useTick } from './inbox';
 import { apiMutate } from '../utils/apiClient';
 import { formatRelativeAge } from '../utils/format';
@@ -34,6 +34,10 @@ export { Detail, getTenderDocProcessingState, deadlineProvenance, humanReviewRea
 
 export interface InboxScreenProps {
   tenders: Tender[];
+  /** First-load state of `tenders`. Defaults to 'loaded' (data supplied directly). */
+  loadState?: LoadState;
+  loadError?: string | null;
+  onRetry?: () => void;
   tracks: DomainTrack[];
   corrigenda: CorrigendumLog[];
   selectedTrack: string;
@@ -61,8 +65,43 @@ export interface InboxScreenProps {
   docQueue?: DocumentQueueStatus;
 }
 
+const SPLIT_GRID_CLASS = 'grid items-start gap-4 lg:grid-cols-[minmax(340px,2fr)_3fr]';
+const SPLIT_PANE_CLASS = 'lg:sticky lg:top-4 lg:h-[calc(100vh-14.5rem)]';
+const SKELETON_ROWS = 6;
+
+/** Placeholder list/detail split shown until the first Inbox load finishes. */
+function InboxSkeleton() {
+  return (
+    <LoadingRegion label="Loading tenders…" className={SPLIT_GRID_CLASS}>
+      <Panel className={`overflow-hidden ${SPLIT_PANE_CLASS}`}>
+        {Array.from({ length: SKELETON_ROWS }, (_, i) => (
+          <div
+            key={i}
+            data-testid="tender-row-skeleton"
+            className="space-y-2 border-b border-line px-4 py-3.5 last:border-b-0"
+          >
+            <Skeleton className="h-4 w-4/5" />
+            <Skeleton className="h-3 w-1/2" />
+            <div className="flex gap-2 pt-1">
+              <Skeleton className="h-5 w-24 rounded-full" />
+              <Skeleton className="h-5 w-16 rounded-full" />
+            </div>
+          </div>
+        ))}
+      </Panel>
+      <Panel className={`hidden space-y-3 p-6 lg:block ${SPLIT_PANE_CLASS}`}>
+        <Skeleton className="h-6 w-3/4" />
+        <Skeleton className="h-4 w-1/3" />
+        <Skeleton className="mt-6 h-24 w-full" />
+        <Skeleton className="h-4 w-2/3" />
+      </Panel>
+    </LoadingRegion>
+  );
+}
+
 export function InboxScreen(props: InboxScreenProps) {
   const { tenders, tracks, corrigenda, selectedTrack, searchQuery, bookmarkedOnly, corrigendumOnly } = props;
+  const loadState: LoadState = props.loadState ?? 'loaded';
 
   const [sortBy, setSortBy] = useState<InboxSortBy>('urgency');
   const [selectedId, setSelectedId] = useState<string | null>(props.focusId ?? null);
@@ -538,7 +577,29 @@ export function InboxScreen(props: InboxScreenProps) {
       )}
 
       {/* 5. Main Triage Split Workspace */}
-      {ordered.length === 0 ? (
+      {loadState === 'loading' || loadState === 'idle' ? (
+        <InboxSkeleton />
+      ) : loadState === 'error' ? (
+        <Panel className="flex-1">
+          <EmptyState
+            icon={<TriangleAlert className="h-8 w-8 text-danger" />}
+            title="Couldn't load your Inbox"
+            body={
+              props.loadError
+                ? `${props.loadError} Check that Tender Tracker is still running, then try again.`
+                : 'Check that Tender Tracker is still running, then try again.'
+            }
+            action={
+              props.onRetry ? (
+                <Button variant="primary" onClick={props.onRetry}>
+                  <RotateCw className="h-4 w-4" />
+                  Retry
+                </Button>
+              ) : undefined
+            }
+          />
+        </Panel>
+      ) : ordered.length === 0 ? (
         <Panel className="flex-1">
           <EmptyState
             icon={<Inbox className="h-8 w-8" />}
@@ -560,8 +621,8 @@ export function InboxScreen(props: InboxScreenProps) {
           />
         </Panel>
       ) : (
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(340px,2fr)_3fr]">
-          <Panel className="overflow-y-auto lg:sticky lg:top-4 lg:h-[calc(100vh-14.5rem)]">
+        <div className={SPLIT_GRID_CLASS}>
+          <Panel className={`overflow-y-auto ${SPLIT_PANE_CLASS}`}>
             {/* Auto-hidden Closed Tenders Banner */}
             {hiddenClosedTenders.length > 0 && !showClosedTenders && (
               <div className="flex items-center justify-between border-b border-line bg-surface-2 px-4 py-2 text-xs">
@@ -611,7 +672,7 @@ export function InboxScreen(props: InboxScreenProps) {
             ))}
           </Panel>
 
-          <Panel className="overflow-hidden lg:sticky lg:top-4 lg:h-[calc(100vh-14.5rem)]">
+          <Panel className={`overflow-hidden ${SPLIT_PANE_CLASS}`}>
             {selected && (
               <Detail
                 tender={selected}

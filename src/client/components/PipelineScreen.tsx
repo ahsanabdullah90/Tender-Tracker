@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, Calendar, ExternalLink, Paperclip, TriangleAlert, Undo2 } from 'lucide-react';
+import { Archive, Calendar, ExternalLink, Paperclip, RotateCw, TriangleAlert, Undo2 } from 'lucide-react';
 import { Tender, CorrigendumLog, OpportunityStatus, DocumentQueueStatus } from '../../shared/types';
 import { isSafeHttpUrl } from '../../shared/documentUtils';
 import {
@@ -8,11 +8,14 @@ import {
   DeadlineChip,
   DocStatusChip,
   EmptyState,
+  LoadingRegion,
   Panel,
+  Skeleton,
   SlideOver,
   Tabs,
   errorMessageOf,
-  useToast
+  useToast,
+  type LoadState
 } from '../ui';
 import { Detail, deadlineProvenance, getTenderDocProcessingState, useTick } from './inbox';
 import { PassConfirmModal } from './pipeline/PassConfirmModal';
@@ -21,6 +24,10 @@ type View = 'board' | 'gantt';
 
 interface PipelineScreenProps {
   tenders: Tender[];
+  /** First-load state of `tenders`. Defaults to 'loaded' (data supplied directly). */
+  loadState?: LoadState;
+  loadError?: string | null;
+  onRetry?: () => void;
   corrigenda: CorrigendumLog[];
   docQueue?: DocumentQueueStatus;
   onStatusChange: (tenderId: string, status: OpportunityStatus) => Promise<void>;
@@ -155,6 +162,33 @@ function Board({
   );
 }
 
+/** Placeholder board columns shown until the first Pipeline load finishes. */
+function PipelineSkeleton() {
+  return (
+    <LoadingRegion label="Loading pipeline…" className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      {STAGES.map(stage => (
+        <div key={stage.status} className="flex flex-col gap-3 rounded-xl bg-surface-2 p-3">
+          <div className="flex items-center gap-2 px-1">
+            <span className={`h-2 w-2 rounded-full ${stage.bar}`} />
+            <span className="text-sm font-bold">{stage.label}</span>
+          </div>
+          {[0, 1].map(i => (
+            <div
+              key={i}
+              data-testid="pipeline-card-skeleton"
+              className="space-y-2 rounded-lg border border-line bg-surface p-3"
+            >
+              <Skeleton className="h-4 w-4/5" />
+              <Skeleton className="h-3 w-1/2" />
+              <Skeleton className="mt-2 h-1.5 w-full rounded-full" />
+            </div>
+          ))}
+        </div>
+      ))}
+    </LoadingRegion>
+  );
+}
+
 const formatAxisLabel = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 interface GanttRowProps {
@@ -280,6 +314,7 @@ function Gantt({ tenders, onOpen }: { tenders: Tender[]; onOpen: (t: Tender) => 
 
 export function PipelineScreen(props: PipelineScreenProps) {
   const { tenders, corrigenda } = props;
+  const loadState: LoadState = props.loadState ?? 'loaded';
   const [view, setView] = useState<View>('board');
   const [openId, setOpenId] = useState<string | null>(props.focusId ?? null);
   const [showArchive, setShowArchive] = useState(false);
@@ -466,7 +501,29 @@ export function PipelineScreen(props: PipelineScreenProps) {
         </div>
       )}
 
-      {working.length === 0 && view === 'board' ? (
+      {loadState === 'loading' || loadState === 'idle' ? (
+        <PipelineSkeleton />
+      ) : loadState === 'error' ? (
+        <Panel>
+          <EmptyState
+            icon={<TriangleAlert className="h-8 w-8 text-danger" />}
+            title="Couldn't load your Pipeline"
+            body={
+              props.loadError
+                ? `${props.loadError} Check that Tender Tracker is still running, then try again.`
+                : 'Check that Tender Tracker is still running, then try again.'
+            }
+            action={
+              props.onRetry ? (
+                <Button variant="primary" onClick={props.onRetry}>
+                  <RotateCw className="h-4 w-4" />
+                  Retry
+                </Button>
+              ) : undefined
+            }
+          />
+        </Panel>
+      ) : working.length === 0 && view === 'board' ? (
         <Panel>
           <EmptyState
             title="No tenders in your pipeline"

@@ -174,6 +174,32 @@ export function EmptyState({
   );
 }
 
+/** Lifecycle of a screen's first data load. Background refreshes do not move it back to 'loading'. */
+export type LoadState = 'idle' | 'loading' | 'loaded' | 'error';
+
+/** Grey placeholder block shown while content loads. Pulses only when motion is allowed. */
+export function Skeleton({ className = '' }: { className?: string }) {
+  return <div aria-hidden="true" className={`rounded bg-chip motion-safe:animate-pulse ${className}`} />;
+}
+
+/** Wraps skeleton placeholders so assistive tech hears one "Loading …" message. */
+export function LoadingRegion({
+  label,
+  className = '',
+  children
+}: {
+  label: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div role="status" aria-busy="true" aria-label={label} className={className}>
+      <span className="sr-only">{label}</span>
+      {children}
+    </div>
+  );
+}
+
 const escapeModalStack: symbol[] = [];
 
 function useEscape(open: boolean, onClose: () => void) {

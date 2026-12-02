@@ -8,12 +8,17 @@ import App from '../../src/client/App.js';
   and the Inbox / Pipeline loading, error and empty states.
 */
 
+let lastEventSource: MockEventSource | null = null;
+
 class MockEventSource {
-  onmessage: ((ev: unknown) => void) | null = null;
+  onmessage: ((ev: { data: string }) => void) | null = null;
   onerror: ((ev: unknown) => void) | null = null;
   addEventListener = vi.fn();
   removeEventListener = vi.fn();
   close = vi.fn();
+  constructor() {
+    lastEventSource = this;
+  }
 }
 
 const tender = {
@@ -149,5 +154,70 @@ describe('App feedback (toasts, dialogs, load states)', () => {
 
     await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent('In use'));
     expect(screen.getByRole('dialog', { name: 'Delete this domain?' })).toBeInTheDocument();
+  });
+
+  it('shows skeleton rows (not the empty state) until the first Inbox load completes', async () => {
+    let release: (r: Response) => void = () => {};
+    const pending = new Promise<Response>(resolve => (release = resolve));
+    mockFetch(url => (url.startsWith('/api/tenders?') ? pending : undefined));
+    render(<App />);
+
+    expect((await screen.findAllByTestId('tender-row-skeleton')).length).toBeGreaterThan(0);
+    expect(screen.getByRole('status', { name: 'Loading tenders…' })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByText('Your Inbox is clear')).not.toBeInTheDocument();
+
+    release(json([]));
+    expect(await screen.findByText('Your Inbox is clear')).toBeInTheDocument();
+    expect(screen.queryByTestId('tender-row-skeleton')).not.toBeInTheDocument();
+  });
+
+  it('shows an error state with Retry when the first Inbox load fails, then recovers', async () => {
+    const user = userEvent.setup();
+    let fail = true;
+    mockFetch(url =>
+      url.startsWith('/api/tenders?') && fail ? json({ success: false, error: 'Database is locked' }, 500) : undefined
+    );
+    render(<App />);
+
+    expect(await screen.findByText("Couldn't load your Inbox")).toBeInTheDocument();
+    expect(screen.getByText(/Database is locked/)).toBeInTheDocument();
+    expect(screen.queryByText('Your Inbox is clear')).not.toBeInTheDocument();
+    // The inline error is the message: no extra toast for the first load.
+    expect(screen.queryByTestId('toast')).not.toBeInTheDocument();
+
+    fail = false;
+    await user.click(screen.getByRole('button', { name: /Retry/i }));
+    expect((await screen.findAllByText('Solar Power System')).length).toBeGreaterThan(0);
+    expect(screen.queryByText("Couldn't load your Inbox")).not.toBeInTheDocument();
+  });
+
+  it('keeps the current list and shows a toast when a background refresh fails', async () => {
+    let fail = false;
+    mockFetch(url => (url.startsWith('/api/tenders?') && fail ? json({ error: 'Server restarting' }, 503) : undefined));
+    render(<App />);
+    expect((await screen.findAllByText('Solar Power System')).length).toBeGreaterThan(0);
+
+    fail = true;
+    lastEventSource!.onmessage!({ data: JSON.stringify({ type: 'documents_updated', status: { isScanning: false } }) });
+
+    const toast = await screen.findByTestId('toast');
+    expect(toast).toHaveTextContent("Couldn't load tenders");
+    expect(screen.getAllByText('Solar Power System').length).toBeGreaterThan(0);
+    expect(screen.queryByTestId('tender-row-skeleton')).not.toBeInTheDocument();
+  });
+
+  it('shows Pipeline skeletons on first load and an error state with Retry on failure', async () => {
+    localStorage.setItem('tt_section', 'pipeline');
+    let release: (r: Response) => void = () => {};
+    const pending = new Promise<Response>(resolve => (release = resolve));
+    mockFetch(url => (url.startsWith('/api/tenders?') ? pending : undefined));
+    render(<App />);
+
+    expect((await screen.findAllByTestId('pipeline-card-skeleton')).length).toBeGreaterThan(0);
+    expect(screen.queryByText('No tenders in your pipeline')).not.toBeInTheDocument();
+
+    release(json({ error: 'Boom' }, 500));
+    expect(await screen.findByText("Couldn't load your Pipeline")).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Retry/i })).toBeInTheDocument();
   });
 });
