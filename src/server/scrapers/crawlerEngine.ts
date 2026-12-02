@@ -4,40 +4,19 @@ import {
   updatePortalHealth,
   getPortalHealthList,
   getPortalAuthCredentials,
-  setAppSetting,
-  getKnownTenderMapForPortal
+  setAppSetting
 } from '../db/index.js';
-import { getPortalAdapter } from './adapters/registry.js';
 import { PORTAL_DEFINITIONS, PortalDefinition } from '../domain/portalList.js';
-import { getHumanJitterDelay, HUMAN_CHROME_HEADERS } from './baseScraper.js';
+import { getHumanJitterDelay } from './baseScraper.js';
 import { ScanStatus, ScraperErrorCode, ScanDepth, DomainTrack, DocumentQueueStatus } from '../../shared/types.js';
-import { extractTenderListFromHtmlWithAI } from '../services/ocrService.js';
 import { beginScanBudget, endScanBudget, getActiveScanBudget } from '../services/ingestBudget.js';
 import { defaultNetworkMonitor, type NetworkMonitor } from '../services/networkMonitor.js';
-import {
-  getCrawlerPorts,
-  isUsingRealFetchTransport,
-  fetchHtmlSmart,
-  postFormSmart,
-  type CrawlerPorts
-} from './crawlerDeps.js';
+import { getCrawlerPorts, type CrawlerPorts } from './crawlerDeps.js';
 import { ScanStateStore, scanState, type ProgressListener } from './scanState.js';
-import {
-  ScrapeResult,
-  parsePortalHtml,
-  sanitizeScrapedItems,
-  hasEmptyTenderTableState,
-  hasProcurementSignals,
-  compactHtmlForAiExtraction,
-  buildAspNetPostBackBody,
-  enrichUndatedItemsFromDetailPages
-} from './portalParsers.js';
-import { shouldTriggerAutoHeal, healPortalConnection, isValidHealedTendersUrl, sanitizeBaseOrigin } from './healer.js';
 import { processAndSaveTender } from './ingestPipeline.js';
-import { launchHeadlessChromium, type PlaywrightManager } from './playwrightEngine.js';
-import type { Browser } from 'playwright';
-import { resolvePaginationMaxPages, shouldEarlyStopKnownPage } from './scraperUtils.js';
-import { asErrorLike, errorFields, type ErrorLike } from '../../shared/errors.js';
+import { scrapePortal } from './portalScrape.js';
+import { type PlaywrightManager } from './playwrightEngine.js';
+import { asErrorLike, errorFields } from '../../shared/errors.js';
 
 // ===========================================================================
 // Re-exports for backward compatibility across active callers and tests
@@ -79,6 +58,8 @@ export { matchTracks } from '../domain/trackMatcher.js';
 export { readCachedDossier, fetchDocumentsForTender, analyzeTenderById } from './tenderAnalysis.js';
 
 export { orderDocumentCandidates, processAndSaveTender } from './ingestPipeline.js';
+
+export { scrapePortal } from './portalScrape.js';
 
 export {
   scoreCandidateTenderLinks,
@@ -492,237 +473,4 @@ export async function startCrawlerScan(
     scanExecution().catch(err => console.error('[Crawler] Background scan error:', err));
     return activeScanState.getSnapshot();
   }
-}
-
-/**
- * Scrapes a portal via Playwright headless (if tier === 'playwright') with fallback to tolerant HTTP/Cheerio (Bug B1),
- * enhanced with Self-Healing Phase 2 (Adaptive AI Layout Extraction) and strictly gated Phase 3 (Auto-Healer on dead links only).
- */
-export async function scrapePortal(
-  portal: PortalDefinition & { sessionCookies?: string },
-  options?: { depth?: ScanDepth; degradedMode?: boolean; ports?: CrawlerPorts; playwright?: PlaywrightManager }
-): Promise<ScrapeResult> {
-  const activePorts = options?.ports ?? getCrawlerPorts();
-  const usingRealTransport = isUsingRealFetchTransport(activePorts);
-  const adapter = getPortalAdapter(portal.id);
-
-  if (adapter.scrapeListings) {
-    const depth: ScanDepth = options?.depth === 'deep' ? 'deep' : 'quick';
-    const customResult = await adapter.scrapeListings(portal, {
-      depth,
-      degradedMode: Boolean(options?.degradedMode),
-      usingRealTransport,
-      getKnownMap: () => (depth === 'quick' ? getKnownTenderMapForPortal(portal.id) : null)
-    });
-    if (customResult) {
-      customResult.items = sanitizeScrapedItems(customResult.items, portal);
-      return customResult;
-    }
-  }
-
-  const htmlTimeoutMs = options?.degradedMode ? (adapter.transport?.degradedTimeoutMs ?? 45000) : undefined;
-  let html: string | null = null;
-  let fetchError: ErrorLike | null = null;
-  let redirectedUrl: string | null = null;
-  let responseCookies: string | undefined = portal.sessionCookies;
-  let playwrightError: Error | null = null;
-
-  if (portal.tier === 'playwright' && usingRealTransport) {
-    let browser: Browser | null = null;
-    try {
-      browser = options?.playwright
-        ? await options.playwright.launchHeadlessChromium()
-        : await launchHeadlessChromium();
-      const context = await browser.newContext({
-        ignoreHTTPSErrors: true,
-        userAgent: HUMAN_CHROME_HEADERS['User-Agent']
-      });
-      const page = await context.newPage();
-      await page.goto(portal.tendersUrl, { waitUntil: 'domcontentloaded', timeout: 25000 });
-      await page
-        .waitForSelector('table, .job-post-item, .notice-table, .tableRow.dataRow, .tender-card, a[href*=".pdf"]', {
-          timeout: 6000
-        })
-        .catch(() => {});
-      html = await page.content();
-      await browser.close();
-    } catch (pwErrCaught) {
-      const pwErr = asErrorLike(pwErrCaught);
-      playwrightError = pwErr;
-      console.warn(`[Crawler] Playwright execution failed for ${portal.id}:`, pwErr?.message || pwErr);
-      if (browser) {
-        try {
-          await browser.close();
-        } catch {
-          /* browser may already be closed */
-        }
-      }
-    }
-  }
-
-  if (html === null) {
-    const maxRetries = 2;
-    for (let attempt = 0; attempt <= maxRetries; attempt++) {
-      try {
-        const fetched = await fetchHtmlSmart(portal.tendersUrl, portal.sessionCookies, htmlTimeoutMs, activePorts);
-        html = fetched.html;
-        if (fetched.cookies) responseCookies = fetched.cookies;
-        if (fetched.finalUrl && fetched.finalUrl !== portal.tendersUrl) {
-          redirectedUrl = fetched.finalUrl;
-        }
-        fetchError = null;
-        break;
-      } catch (errCaught) {
-        const err = asErrorLike(errCaught);
-        fetchError = err;
-        const isTimeout = /timeout|timed out|ETIMEDOUT|ESOCKETTIMEDOUT/i.test(err?.message || err?.code || '');
-        if (isTimeout && attempt < maxRetries) {
-          const backoffMs = attempt === 0 ? 30000 : 120000;
-          console.log(
-            `[Crawler] Timed out fetching ${portal.id}, retrying attempt ${attempt + 1}/${maxRetries} after backoff...`
-          );
-          await activePorts.sleep(backoffMs);
-          continue;
-        }
-        break;
-      }
-    }
-
-    if (portal.tier === 'playwright' && playwrightError && (fetchError || html === null)) {
-      const pwMsg = playwrightError.message || 'Playwright launch/render failed';
-      fetchError = new Error(
-        `Playwright error: ${pwMsg}${fetchError ? ` (HTTP fallback: ${fetchError.message})` : ''}`
-      );
-    }
-  }
-
-  // Rule 1: Only trigger Auto-Healer on explicit dead-link HTTP errors (404/410/500), NEVER on timeouts/TLS/0-item scans
-  if (fetchError || html === null) {
-    if (shouldTriggerAutoHeal(fetchError, false)) {
-      const healed = await healPortalConnection(portal);
-      if (healed) {
-        return healed.result;
-      }
-    }
-    throw fetchError || new Error('Scrape connection failure');
-  }
-
-  const result = parsePortalHtml(html, portal);
-  result.items = sanitizeScrapedItems(result.items, portal);
-
-  // Rule 2: Non-Destructive Redirect Handling — only update in-memory URL if redirect target is valid and yielded tenders
-  if (redirectedUrl && result.items.length > 0 && isValidHealedTendersUrl(redirectedUrl, portal)) {
-    portal.baseUrl = sanitizeBaseOrigin(redirectedUrl, portal.baseUrl);
-    portal.tendersUrl = redirectedUrl;
-  }
-
-  // If 0 items returned and not a challenge/login wall or explicit empty state:
-  // Run Phase 2 Adaptive AI Layout Extraction on the current page ONLY.
-  // Rule 1: Do NOT run healPortalConnection on 0-item scans; preserve the URL and surface the manual URL check warning.
-  if (result.items.length === 0 && !result.hitlRequired && !hasEmptyTenderTableState(html)) {
-    if (hasProcurementSignals(html)) {
-      const compacted = compactHtmlForAiExtraction(html, portal.baseUrl);
-      const aiItems = await extractTenderListFromHtmlWithAI({
-        compactedHtml: compacted,
-        portalName: portal.name,
-        baseUrl: portal.baseUrl,
-        tendersUrl: portal.tendersUrl
-      });
-      if (aiItems.length > 0) {
-        return { items: sanitizeScrapedItems(aiItems, portal), hitlRequired: false, pagesScanned: 1 };
-      }
-    }
-  }
-
-  // Two-speed pagination (quick vs deep) + DB early-stop when page >= 2 repeats already-known unchanged notices
-  const depth: ScanDepth = options?.depth === 'deep' ? 'deep' : 'quick';
-  const maxPages = resolvePaginationMaxPages(portal, depth, 1);
-  let pagesScanned = 1;
-  if (portal.pagination && maxPages > 1 && !result.hitlRequired && result.items.length > 0) {
-    const seenUrls = new Set(result.items.map(it => (it.directUrl || it.title).toLowerCase()));
-    const knownMap = depth === 'quick' ? getKnownTenderMapForPortal(portal.id) : null;
-    let currentPageHtml = html;
-    let currentCookies = responseCookies;
-
-    for (let page = 2; page <= maxPages; page++) {
-      let pageUrl = portal.tendersUrl;
-      let postBody: string | null = null;
-
-      if (portal.pagination.kind === 'query') {
-        try {
-          const u = new URL(portal.tendersUrl);
-          u.searchParams.set(portal.pagination.param || 'page', String(page));
-          pageUrl = u.toString();
-        } catch {
-          break;
-        }
-      } else if (portal.pagination.kind === 'postback') {
-        postBody = buildAspNetPostBackBody(currentPageHtml, page);
-        if (!postBody) break;
-      } else {
-        break;
-      }
-
-      try {
-        await activePorts.sleep(getHumanJitterDelay(1500, 3000));
-        const forwardCookies = adapter.transport?.forwardResponseCookiesOnPagination ?? true;
-        const pageFetched = postBody
-          ? await postFormSmart(pageUrl, postBody, currentCookies, htmlTimeoutMs, activePorts)
-          : await fetchHtmlSmart(
-              pageUrl,
-              forwardCookies ? currentCookies : portal.sessionCookies,
-              htmlTimeoutMs,
-              activePorts
-            );
-        if (!pageFetched.html) break;
-        currentPageHtml = pageFetched.html;
-        if (pageFetched.cookies) currentCookies = pageFetched.cookies;
-
-        const pageParsed = parsePortalHtml(pageFetched.html, portal);
-        const cleanPageItems = sanitizeScrapedItems(pageParsed.items, portal);
-        if (cleanPageItems.length === 0) {
-          // Stop on empty page (Rule 1: empty later page never triggers Auto-Heal or counts towards zero yields)
-          break;
-        }
-
-        let newOnThisPage = 0;
-        for (const item of cleanPageItems) {
-          const key = (item.directUrl || item.title).toLowerCase();
-          if (!seenUrls.has(key)) {
-            seenUrls.add(key);
-            result.items.push(item);
-            newOnThisPage++;
-          }
-        }
-
-        if (newOnThisPage === 0) {
-          break; // Stop when page yields only items already seen
-        }
-        pagesScanned++;
-        if (shouldEarlyStopKnownPage(cleanPageItems, knownMap, { threshold: 1, keyMode: 'urlOrTitle' })) {
-          // Quick scan caught up to already-indexed unchanged pages in SQLite
-          break;
-        }
-      } catch {
-        // A network or parse error on subsequent pages must not fail the entire scrape
-        break;
-      }
-    }
-  }
-  result.pagesScanned = pagesScanned;
-
-  // Enrich dates for undated items from detail pages (e.g. WPDM / FDE cards where dates exist on detail page)
-  await enrichUndatedItemsFromDetailPages(result.items, portal, url => activePorts.fetchHtml(url));
-
-  if (adapter?.postProcessListings && !result.hitlRequired) {
-    result.items = await adapter.postProcessListings(result.items, portal, {
-      depth,
-      cookies: responseCookies,
-      timeoutMs: htmlTimeoutMs,
-      fetchHtml: (url, cookies, timeoutMs) => fetchHtmlSmart(url, cookies, timeoutMs, activePorts),
-      parseAndSanitize: htmlStr => sanitizeScrapedItems(parsePortalHtml(htmlStr, portal).items, portal)
-    });
-  }
-
-  return result;
 }

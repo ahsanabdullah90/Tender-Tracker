@@ -63,7 +63,7 @@ Every requirement below exists to protect one of these.
 | ID | Requirement | Enforced in | Proven by | Status |
 |---|---|---|---|---|
 | HEAL-1 | The healer runs only on HTTP 404, 410 or 500, or on a manual operator request; never on a 200 response with 0 items, a TLS reset or a timeout. | `healer.ts` `shouldTriggerAutoHeal` | `tests/scraper/crawler.test.ts` | Tested |
-| HEAL-2 | A redirected URL replaces the in-memory URL only after it has produced tenders. | `healer.ts`, `crawlerEngine.ts` | `tests/unit/system-governance.test.ts`, `tests/scraper/crawler.test.ts` | Tested |
+| HEAL-2 | A redirected URL replaces the in-memory URL only after it has produced tenders. | `healer.ts`, `portalScrape.ts` `scrapePortal` | `tests/unit/system-governance.test.ts`, `tests/scraper/crawler.test.ts` | Tested |
 | HEAL-3 | A candidate URL must share the portal's hostname or its official parent domain. | `healer.ts` `isAllowedPortalDomain` | `tests/scraper/crawler.test.ts` | Tested |
 | HEAL-4 | A specific listing path is never replaced by a bare `/` or a static file. | `healer.ts` `isValidHealedTendersUrl` | `tests/scraper/crawler.test.ts` | Tested |
 | HEAL-5 | A healed URL is accepted only with at least 2 items, or 1 item that has a closing date plus a reference or attachment; an empty-table page is never accepted. | `healer.ts` `hasVerifiedTenderYield`, `hasEmptyTenderTableState` | `tests/scraper/crawler.test.ts`, `tests/scraper/portal-contracts.test.ts` | Tested |
@@ -74,11 +74,11 @@ Every requirement below exists to protect one of these.
 
 | ID | Requirement | Enforced in | Proven by | Status |
 |---|---|---|---|---|
-| SCR-1 | Fixed selectors run first; AI extraction runs only when they return 0 items on a 200 page that has procurement words and is not an explicit empty state. | `crawlerEngine.ts` `scrapePortal`, `portalParsers.ts` `hasProcurementSignals` | `tests/unit/system-governance.test.ts`, `tests/scraper/crawler.test.ts` | Tested |
+| SCR-1 | Fixed selectors run first; AI extraction runs only when they return 0 items on a 200 page that has procurement words and is not an explicit empty state. | `portalScrape.ts` `scrapePortal`, `portalParsers.ts` `hasProcurementSignals` | `tests/unit/system-governance.test.ts`, `tests/scraper/crawler.test.ts` | Tested |
 | SCR-2 | A 0-item scan keeps the portal's URL unchanged and records a warning in `last_error_message`. | `crawlerEngine.ts` | `tests/scraper/crawler.test.ts` | Tested |
-| SCR-3 | A Cloudflare challenge or login wall sets the portal to `hitl_required` with the reason recorded. | `crawlerEngine.ts`, `playwrightEngine.ts` | `tests/scraper/playwright.test.ts` | Tested |
-| SCR-4 | A portal with a `pagination` setting is read page by page until a page returns 0 items, every item on a page is already known, or `maxPages` is reached. (F1) | `crawlerEngine.ts`, `portalList.ts` | `tests/scraper/crawler.test.ts` (lines 1710–1760), confirmed live via `pages_scanned` | Tested & proven live |
-| SCR-5 | Transient timeouts are retried with backoff and never trigger the healer. (B7) | `crawlerEngine.ts` | `tests/scraper/healer-rules.test.ts`, `tests/scraper/crawler.test.ts` | Tested |
+| SCR-3 | A Cloudflare challenge or login wall sets the portal to `hitl_required` with the reason recorded. | `crawlerEngine.ts`, `portalScrape.ts`, `playwrightEngine.ts` | `tests/scraper/playwright.test.ts` | Tested |
+| SCR-4 | A portal with a `pagination` setting is read page by page until a page returns 0 items, every item on a page is already known, or `maxPages` is reached. (F1) | `portalScrape.ts`, `portalList.ts` | `tests/scraper/crawler.test.ts` (lines 1710–1760), confirmed live via `pages_scanned` | Tested & proven live |
+| SCR-5 | Transient timeouts are retried with backoff and never trigger the healer. (B7) | `portalScrape.ts` | `tests/scraper/healer-rules.test.ts`, `tests/scraper/crawler.test.ts` | Tested |
 | SCR-6 | Navigation rows are not ingested as tenders, and logos or stamps are not collected as tender documents. (C2, B5) | `src/server/scrapers/portalParsers.ts` (`isNavigationRow`, `collectRowAttachments`) | `tests/scraper/crawler.test.ts` | Tested |
 | SCR-7 | HTML is decoded from the complete response buffer using the declared charset, defaulting to UTF-8. (C4) | `src/server/scrapers/htmlFetcher.ts` (`fetchHtmlWithMetadata`) | `tests/scraper/dossierManager.test.ts` | Tested |
 | SCR-8 | Every reachable portal (`accessMode !== 'offline_broken'`) has an offline contract fixture of 50 KB or less (`NOT_COVERED` documents unreachable or JS-rendered exceptions). | `tests/fixtures/portals/` | `tests/scraper/portal-contracts.test.ts` | Tested |

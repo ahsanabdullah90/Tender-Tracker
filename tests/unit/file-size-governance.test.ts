@@ -27,10 +27,6 @@ const ALLOWLIST: Record<string, { max: number; reason: string }> = {
     max: 737,
     reason: 'Portal table, health actions and credential flows in one screen.'
   },
-  'src/server/scrapers/crawlerEngine.ts': {
-    max: 729,
-    reason: 'Scan orchestrator facade; per-portal pipeline already in ingestPipeline.'
-  },
   'src/client/components/inbox/Detail.tsx': {
     max: 724,
     reason: 'Detail shell; sections already extracted to inbox/ submodules.'
