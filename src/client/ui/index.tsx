@@ -91,8 +91,20 @@ export function DocStatusChip({
   );
 }
 
-export function Panel({ className = '', children }: { className?: string; children: React.ReactNode }) {
-  return <section className={`rounded-xl border border-line bg-surface ${className}`}>{children}</section>;
+export function Panel({
+  className = '',
+  testId,
+  children
+}: {
+  className?: string;
+  testId?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section data-testid={testId} className={`rounded-xl border border-line bg-surface ${className}`}>
+      {children}
+    </section>
+  );
 }
 
 export function Tabs<T extends string>({

@@ -278,8 +278,8 @@ export function AppShell({
   };
 
   return (
-    <div className="flex min-h-screen bg-bg text-ink">
-      <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col gap-4 border-r border-line bg-surface p-4">
+    <div className="flex h-dvh overflow-hidden bg-bg text-ink">
+      <aside className="flex h-full w-60 shrink-0 flex-col gap-4 border-r border-line bg-surface p-4">
         <div className="flex items-center gap-2.5 px-2 shrink-0">
           <img src="/icon.png" alt="Tender Tracker" className="h-7 w-7 shrink-0 object-contain" />
           <span className="text-sm font-bold tracking-tight">Tender Tracker</span>
@@ -539,7 +539,10 @@ export function AppShell({
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+      {/* The window never scrolls: this column does. Inbox fits its list/detail panes inside it at lg+. */}
+      <div data-testid="main-column" className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+        {children}
+      </div>
     </div>
   );
 }

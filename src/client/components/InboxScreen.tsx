@@ -75,8 +75,10 @@ export interface InboxScreenProps {
   docQueue?: DocumentQueueStatus;
 }
 
-const SPLIT_GRID_CLASS = 'grid items-start gap-4 lg:grid-cols-[minmax(340px,2fr)_3fr]';
-const SPLIT_PANE_CLASS = 'lg:sticky lg:top-4 lg:h-[calc(100vh-14.5rem)]';
+// At lg+ the split fills the space left under the toolbars (never less than 16rem; the column scrolls below that).
+const SPLIT_GRID_CLASS =
+  'grid items-start gap-4 lg:min-h-64 lg:flex-1 lg:grid-cols-[minmax(340px,2fr)_3fr] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch';
+const SPLIT_PANE_CLASS = 'lg:min-h-0';
 const SKELETON_ROWS = 6;
 
 /** Placeholder list/detail split shown until the first Inbox load finishes. */
@@ -463,7 +465,7 @@ export function InboxScreen(props: InboxScreenProps) {
   const totalUnreadAll = portalSummary.reduce((sum, p) => sum + (p.unread_count || 0), 0);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col p-6">
+    <div className="flex flex-1 flex-col p-6 lg:min-h-0">
       {/* 1. Top Toolbar */}
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-bold">Inbox</h1>
@@ -692,7 +694,7 @@ export function InboxScreen(props: InboxScreenProps) {
         </Panel>
       ) : (
         <div className={SPLIT_GRID_CLASS}>
-          <Panel className={`overflow-y-auto ${SPLIT_PANE_CLASS}`}>
+          <Panel testId="tender-list-pane" className={`overflow-y-auto ${SPLIT_PANE_CLASS}`}>
             {/* Auto-hidden Closed Tenders Banner */}
             {hiddenClosedTenders.length > 0 && !showClosedTenders && (
               <div className="flex items-center justify-between border-b border-line bg-surface-2 px-4 py-2 text-xs">
@@ -742,7 +744,7 @@ export function InboxScreen(props: InboxScreenProps) {
             ))}
           </Panel>
 
-          <Panel className={`overflow-hidden ${SPLIT_PANE_CLASS}`}>
+          <Panel testId="tender-detail-pane" className={`overflow-hidden ${SPLIT_PANE_CLASS}`}>
             {selected && (
               <Detail
                 tender={selected}
