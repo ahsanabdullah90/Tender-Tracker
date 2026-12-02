@@ -22,6 +22,7 @@
     "seed:sample": "tsx scripts/seed-sample.ts",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:visual": "playwright test -c tests/visual/playwright.config.ts",
     "test:coverage": "vitest run --coverage --maxWorkers=1",
     "probe:portals": "tsx scripts/probe-portals.ts",
     "shortcut": "powershell -ExecutionPolicy Bypass -File scripts/create-desktop-shortcut.ps1"

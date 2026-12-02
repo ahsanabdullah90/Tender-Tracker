@@ -76,6 +76,7 @@ C:\Tender_Tracker/
   dist-server/              # Compiled server bundle (dist-server/server.mjs)
   public/                   # Brand logos (public/brand/), favicons, and web app manifest (public/manifest.webmanifest)
   scripts/                  # Operational scripts (launch.cmd, tray-app.ps1, launch-desktop.vbs, seed-sample.ts, probe-portals.ts, capture-portal-fixture.ts, create-desktop-shortcut.ps1, install-startup-task.ps1)
+  tests/visual/screenshots/ # Resolution screenshots + summary.json from npm run test:visual (gitignored)
   src/                      # Application source code
     client/                 # React 19 UI application (App, theme, index.css, components/, ui/)
       components/           # UI screens (Inbox, Pipeline, Sources, AppShell, inbox/, pipeline/)
@@ -89,6 +90,10 @@ C:\Tender_Tracker/
   tests/                    # Full Vitest suite across node & jsdom runners
   docs/                     # Comprehensive architecture and operational documentation
 ```
+
+Browser-only preferences (saved in `localStorage`, never in the database): `tt_theme` (System / Light / Dark), `tt_display_size` (Compact / Default / Large; Settings & Data → Appearance), and `tt_section` (last opened screen).
+
+Test-only environment variables for `npm run test:visual`: `TT_VISUAL_PORT` (preview port, default `4317`) and `TT_VISUAL_CHANNEL` (`chromium` by default; `msedge` or `chrome` to use an installed browser).
 
 ---
 

@@ -1,0 +1,232 @@
+import { test, expect, type Page, type Route } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+/*
+  Resolution smoke: the Inbox must fit the window (no page scrollbars, list pane
+  inside the viewport, rows visible) and the Pipeline must not scroll sideways,
+  at common desktop sizes. Data comes from deterministic API mocks, including the
+  worst-case alert banners (amendment + portal outage) that squeeze the Inbox.
+*/
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const SHOT_DIR = path.join(here, 'screenshots');
+
+const VIEWPORTS = [
+  { width: 1536, height: 864, minRows: 1 },
+  { width: 1920, height: 1080, minRows: 1 },
+  { width: 2560, height: 1440, minRows: 1 },
+  { width: 3840, height: 2160, minRows: 1 }
+];
+
+const DAY = 86_400_000;
+const NOW = Date.now();
+const PORTALS = [
+  ['sppra', 'Sindh PPRA'],
+  ['kppra', 'KP PPRA'],
+  ['punjab_eproc', 'Punjab e-Procurement'],
+  ['epms_ppra', 'PPRA EPMS'],
+  ['bppra', 'Balochistan PPRA']
+];
+
+function tender(i: number, status = 'New Opportunity') {
+  const [portalId, portalName] = PORTALS[i % PORTALS.length];
+  return {
+    id: `v-${status === 'New Opportunity' ? 'in' : 'pl'}-${i}`,
+    reference_no: `REF-${1000 + i}`,
+    title: `Supply and installation of equipment package ${i + 1} for district facilities`,
+    description: 'Procurement of goods and related services.',
+    portal_id: portalId,
+    portal_name: portalName,
+    organization: `Department ${(i % 7) + 1}`,
+    closing_date: new Date(NOW + ((i % 20) + 1) * DAY).toISOString(),
+    closing_date_raw: '',
+    publish_date: new Date(NOW - 5 * DAY).toISOString(),
+    estimated_value_pkr: 1_000_000 + i * 50_000,
+    tender_url: 'https://example.invalid/t',
+    direct_url: 'https://example.invalid/t',
+    pipeline_status: status,
+    matched_keyword: 'equipment',
+    match_score: 80,
+    is_bookmarked: 0,
+    viewed: i % 3 === 0 ? 1 : 0,
+    status_notes: '',
+    has_corrigendum: 0,
+    domain_tracks: ['Equipment'],
+    cached_dossiers: [],
+    created_at: new Date(NOW - 6 * DAY).toISOString(),
+    updated_at: new Date(NOW - DAY).toISOString()
+  };
+}
+
+const INBOX = Array.from({ length: 60 }, (_, i) => tender(i));
+const PIPELINE = ['Under Review', 'Preparing Bid', 'Submitted', 'Won'].flatMap((s, si) =>
+  Array.from({ length: 3 }, (_, i) => tender(si * 3 + i, s))
+);
+
+const PORTAL_HEALTH = PORTALS.map(([id, name], i) => ({
+  portal_id: id,
+  portal_name: name,
+  status: i === 4 ? 'error' : 'online',
+  category: 'Provincial',
+  consecutive_failures: i === 4 ? 4 : 0,
+  consecutive_zero_yields: 0,
+  last_items_found: 12,
+  last_scan_at: new Date(NOW - 3_600_000).toISOString(),
+  last_success_at: i === 4 ? null : new Date(NOW - 3_600_000).toISOString(),
+  requires_auth: 0,
+  requires_hitl: 0
+}));
+
+const CORRIGENDA = [
+  {
+    id: 'c-1',
+    tender_id: 'v-in-1',
+    tender_title: INBOX[1].title,
+    portal_name: 'KP PPRA',
+    change_type: 'deadline_extension',
+    previous_value: '01/12/2026',
+    new_value: '15/12/2026',
+    detected_at: new Date(NOW - DAY).toISOString(),
+    acknowledged: 0
+  }
+];
+
+async function mockApi(page: Page) {
+  await page.route('**/api/**', async (route: Route) => {
+    const url = new URL(route.request().url());
+    const p = url.pathname;
+    const json = (body: unknown, status = 200) =>
+      route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+
+    if (p === '/api/scan/stream') {
+      return route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'retry: 600000\n\n' });
+    }
+    if (p === '/api/tenders') {
+      const status = url.searchParams.get('status') || '';
+      return json(status.includes('New Opportunity') ? INBOX : PIPELINE);
+    }
+    if (p === '/api/tracks') {
+      return json([{ id: 'tr-1', name: 'Equipment', positive_keywords: ['equipment'], negative_keywords: [] }]);
+    }
+    if (p === '/api/portals') return json(PORTAL_HEALTH);
+    if (p === '/api/corrigenda') return json(CORRIGENDA);
+    if (p === '/api/kpis') {
+      return json({
+        totalTracked: INBOX.length + PIPELINE.length,
+        closingSoon: 4,
+        inPipeline: PIPELINE.length,
+        unackCorrigenda: 1,
+        totalPortals: PORTALS.length,
+        onlinePortals: PORTALS.length - 1,
+        hitlRequiredCount: 0,
+        unreadInbox: 40
+      });
+    }
+    if (p.startsWith('/api/system/network')) {
+      return json({ state: 'online', latencyMs: 30, heavyTasksPaused: false, deferredHeavyTasks: {} });
+    }
+    if (p === '/api/vault/warnings') return json({ expiringStatutoryCards: [] });
+    const single = p.match(/^\/api\/tenders\/([^/]+)$/);
+    if (single) return json([...INBOX, ...PIPELINE].find(t => t.id === single[1]) ?? {}, 200);
+    if (route.request().method() !== 'GET') return json({ success: true });
+    return json({ success: false, error: 'Not mocked in visual test' }, 404);
+  });
+}
+
+interface Metrics {
+  innerWidth: number;
+  innerHeight: number;
+  docScrollWidth: number;
+  docScrollHeight: number;
+  mainScrollHeight: number;
+  mainClientHeight: number;
+  listBottom: number | null;
+  rowsVisible: number;
+}
+
+async function measure(page: Page): Promise<Metrics> {
+  return page.evaluate(() => {
+    const doc = document.scrollingElement || document.documentElement;
+    const main = document.querySelector<HTMLElement>('[data-testid="main-column"]');
+    const list = document.querySelector<HTMLElement>('[data-testid="tender-list-pane"]');
+    let rowsVisible = 0;
+    let listBottom: number | null = null;
+    if (list) {
+      const lr = list.getBoundingClientRect();
+      listBottom = lr.bottom;
+      const visibleBottom = Math.min(lr.bottom, window.innerHeight);
+      for (const row of list.querySelectorAll<HTMLElement>('[data-tender-id]')) {
+        const r = row.getBoundingClientRect();
+        if (r.top >= lr.top - 1 && r.bottom <= visibleBottom + 1) rowsVisible++;
+      }
+    }
+    return {
+      innerWidth: window.innerWidth,
+      innerHeight: window.innerHeight,
+      docScrollWidth: doc.scrollWidth,
+      docScrollHeight: doc.scrollHeight,
+      mainScrollHeight: main?.scrollHeight ?? 0,
+      mainClientHeight: main?.clientHeight ?? 0,
+      listBottom,
+      rowsVisible
+    };
+  });
+}
+
+const summary: Record<string, unknown> = {};
+
+test.beforeAll(() => {
+  fs.mkdirSync(SHOT_DIR, { recursive: true });
+});
+
+test.afterAll(() => {
+  fs.writeFileSync(path.join(SHOT_DIR, 'summary.json'), JSON.stringify(summary, null, 2));
+});
+
+for (const vp of VIEWPORTS) {
+  const label = `${vp.width}x${vp.height}`;
+
+  test(`Inbox fits the window at ${label}`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', err => errors.push(err.message));
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    await page.addInitScript(() => localStorage.setItem('tt_section', 'inbox'));
+    await mockApi(page);
+    await page.goto('/');
+    await expect(page.locator('[data-tender-id]').first()).toBeVisible();
+    await expect(page.getByText('Corrigendum:')).toBeVisible();
+
+    const m = await measure(page);
+    await page.screenshot({ path: path.join(SHOT_DIR, `inbox-${label}.png`) });
+    summary[`inbox ${label}`] = m;
+    test.info().annotations.push({ type: 'rows-visible', description: `${label}: ${m.rowsVisible}` });
+
+    expect(errors).toEqual([]);
+    expect(m.docScrollWidth, 'no horizontal page scroll').toBeLessThanOrEqual(m.innerWidth);
+    expect(m.docScrollHeight, 'no vertical page scroll').toBeLessThanOrEqual(m.innerHeight);
+    expect(m.mainScrollHeight, 'main column does not scroll on Inbox').toBeLessThanOrEqual(m.mainClientHeight + 1);
+    expect(m.listBottom!, 'list pane ends inside the viewport').toBeLessThanOrEqual(m.innerHeight);
+    expect(m.rowsVisible).toBeGreaterThanOrEqual(vp.minRows);
+  });
+
+  test(`Pipeline has no sideways scroll at ${label}`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', err => errors.push(err.message));
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    await page.addInitScript(() => localStorage.setItem('tt_section', 'pipeline'));
+    await mockApi(page);
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Pipeline' })).toBeVisible();
+    await expect(page.getByText(PIPELINE[0].title).first()).toBeVisible();
+
+    const m = await measure(page);
+    await page.screenshot({ path: path.join(SHOT_DIR, `pipeline-${label}.png`) });
+    summary[`pipeline ${label}`] = m;
+
+    expect(errors).toEqual([]);
+    expect(m.docScrollWidth, 'no horizontal page scroll').toBeLessThanOrEqual(m.innerWidth);
+    expect(m.docScrollHeight, 'window itself never scrolls').toBeLessThanOrEqual(m.innerHeight);
+  });
+}

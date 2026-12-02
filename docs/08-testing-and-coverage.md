@@ -21,6 +21,7 @@ tests/
   scraper/                # Offline crawler engine, portal-contracts, ingest-queue, URL healer, Playwright, auth, and Gemini OCR tests
   api/                    # Supertest HTTP integration tests against createApp()
   ui/                     # React Testing Library component & helper tests (including ui-primitives, client-utils)
+  visual/                 # Playwright resolution smoke spec + config (npm run test:visual; not part of npm test)
   fixtures/
     portals/              # Sanitized static HTML fixtures (<= 50 KB each) + expected.json contracts
     documents/            # Programmatic synthetic PDF and .docx builders (buildFixtures.ts)
@@ -45,6 +46,7 @@ tests/
 - **Toasts & Action Feedback**: `tests/ui/toast.test.tsx` covers live-region roles, auto-dismiss timing, hover pause, manual dismiss, id de-duplication, the visible-toast cap, reduced-motion entrance and the provider-less no-op; `tests/ui/app-feedback.test.tsx` drives `App` with a mocked API to prove failed actions raise toasts and that the Keywords dialogs stay open with inline errors when saving or deleting a domain fails. The same suite proves the Inbox/Pipeline first-load lifecycle: skeletons while loading (never the empty state), an error state with a working **Retry** on failure, and toasts (not skeletons) when an SSE-triggered background refresh fails.
 - **Colour Contrast (`UI-5`)**: `tests/unit/contrast-tokens.test.ts` parses the light and dark token blocks in `src/client/index.css` and asserts WCAG AA (≥ 4.5:1) for every rendered text/background pair, including the `*-ink` tokens on solid status fills, and bans `text-white` / `text-amber-*` in client components.
 - **Display Size & Type Scale**: `tests/ui/display-size.test.tsx` covers the `tt_display_size` preference (defaults, validation, blocked storage, `<html>` attribute), the Settings → Appearance control, the 13 / 14 / 16px body mapping and 11px floor read from `index.css`, and bans fixed `text-[Npx]` sizes in client code.
+- **Resolution Smoke (Playwright)**: `tests/visual/resolution.spec.ts` (config `tests/visual/playwright.config.ts`, run with `npm run test:visual`) builds the client to a temp folder, serves it with `vite preview` on port 4317 (`TT_VISUAL_PORT`), and answers every `/api` call with deterministic `page.route` mocks (60 Inbox tenders, 12 Pipeline tenders, an amendment banner and a portal-outage banner), so no database, scheduler, scan or network is involved. At 1536x864, 1920x1080, 2560x1440 and 3840x2160 it asserts no horizontal or vertical window scroll, a non-scrolling main column on the Inbox, the list pane ending inside the viewport and at least one fully visible tender row, plus no sideways scroll on the Pipeline. Screenshots and `summary.json` (measured row counts) are written to the gitignored `tests/visual/screenshots/`. It uses the full Chromium build in headless mode (`TT_VISUAL_CHANNEL=msedge` or `chrome` switches to an installed browser). Vitest never picks these files up.
 - **Fit-to-window Shell**: `tests/ui/app-shell-layout.test.tsx` pins the layout contract (viewport-locked shell, scrolling main column, Inbox split panes filling the remaining height with no `100vh` calc); real geometry is measured by the Playwright resolution spec.
 - **Inbox Bulk Actions**: `tests/ui/inbox-bulk-actions.test.tsx` proves **Delete now** and **Archive expired** open a confirmation (danger variant for delete), that Cancel changes nothing, and that the result toast reports full success or partial failures.
 - **Inbox List Logic**: `tests/ui/inbox-filters.test.ts` unit-tests the pure `inboxFilters.ts` rules (closed-tender protection, 48-hour window, portal summary ordering, filters, three sort orders, review-first triage and the CSV export URL) without rendering React.
@@ -61,6 +63,9 @@ npm test
 
 # Run tests in watch mode during development
 npm run test:watch
+
+# Resolution smoke tests (Playwright, separate from Vitest): Inbox/Pipeline at 1536x864 .. 3840x2160
+npm run test:visual
 
 # Run tests with V8 coverage analysis
 npm run test:coverage
