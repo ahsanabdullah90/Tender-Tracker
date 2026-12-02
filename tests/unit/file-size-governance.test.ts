@@ -19,10 +19,6 @@ const HARD_MAX_LINES = 850;
 const RATCHET_SLACK = 25;
 
 const ALLOWLIST: Record<string, { max: number; reason: string }> = {
-  'src/client/components/sources/VaultTab.tsx': {
-    max: 721,
-    reason: 'Vault companies and documents panels; company dialog, duplicate review and facts panel extracted.'
-  },
   'src/client/components/sources/PortalsTab.tsx': {
     max: 737,
     reason: 'Portal table, health actions and credential flows in one screen.'

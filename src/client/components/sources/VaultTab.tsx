@@ -1,18 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Building2, FileText, Pencil, Plus, ShieldAlert, Trash2, Upload } from 'lucide-react';
 import type {
   CompanyProfile,
   DuplicateCardPair,
   KnowledgeBaseItem,
   KnowledgeCard,
-  KnowledgeCardType,
   VaultDocumentKind
 } from '../../../shared/types';
-import { KNOWLEDGE_CARD_TYPES, VAULT_DOCUMENT_KINDS } from '../../../shared/types';
-import { Button, Chip, Dialog, FIELD_INPUT_CLASS, Panel } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
-import { fileToBase64, formatBytes, humanizeCode } from '../../utils/format';
-import { Field } from './shared';
+import { fileToBase64 } from '../../utils/format';
 import { DuplicateCardsReview } from './vault/DuplicateCardsReview';
 import { VerifiedFactsPanel } from './vault/VerifiedFactsPanel';
 
@@ -24,35 +19,17 @@ import {
   type CompanyFormValues,
   type FileUpload
 } from './vault/CompanyFormDialog';
+import {
+  AddCardDialog,
+  ConfirmDeleteDialog,
+  UploadDocumentsDialog,
+  type CardFormValues,
+  type VaultDeleteTarget
+} from './vault/VaultDialogs';
+import { CompaniesPanel, ReferenceDocumentsPanel } from './vault/VaultListPanels';
+import { ExpiryWarningsBanner, VaultGetStarted, VaultMessageBanner } from './vault/VaultNotices';
+import { inferUploadMimeType } from './vault/uploadMime';
 import { asErrorLike } from '../../../shared/errors.js';
-
-function inferUploadMimeType(file: File): string {
-  const lower = file.name.toLowerCase();
-  if (lower.endsWith('.txt')) return 'text/plain';
-  if (lower.endsWith('.md')) return 'text/markdown';
-  if (lower.endsWith('.csv')) return 'text/csv';
-  if (lower.endsWith('.docx')) return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-  if (lower.endsWith('.doc')) return 'application/msword';
-  if (lower.endsWith('.pdf')) return 'application/pdf';
-  if (lower.endsWith('.png')) return 'image/png';
-  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
-  return file.type || 'application/octet-stream';
-}
-
-const START_STEPS = [
-  {
-    title: 'Add your company',
-    body: 'Legal name, NTN, SECP and PEC/PSEB registrations, logo and letterhead. Add JV partners the same way.'
-  },
-  {
-    title: 'Upload past proposals, CVs and certificates',
-    body: 'Each file is read and indexed so Proposal Studio can reuse your own wording when it drafts.'
-  },
-  {
-    title: 'Check the facts and verify them',
-    body: 'Extract facts from a document or add them by hand. Only verified facts count in Gap analysis, which compares what a tender asks for with what your firm can prove.'
-  }
-];
 
 export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: number) => void } = {}) {
   const [companies, setCompanies] = useState<CompanyProfile[]>([]);
@@ -81,17 +58,15 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
   const [extractingDocId, setExtractingDocId] = useState<string | null>(null);
 
   // Knowledge card form
-  const [cardType, setCardType] = useState<KnowledgeCardType>('statutory_proof');
-  const [cardTitle, setCardTitle] = useState('');
-  const [cardValidUntil, setCardValidUntil] = useState('');
-  const [cardNotes, setCardNotes] = useState('');
+  const [cardForm, setCardForm] = useState<CardFormValues>({
+    cardType: 'statutory_proof',
+    title: '',
+    validUntil: '',
+    notes: ''
+  });
   const [savingCard, setSavingCard] = useState(false);
   const [busyDeleteId, setBusyDeleteId] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState<{
-    kind: 'company' | 'document' | 'card';
-    id: string;
-    label: string;
-  } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<VaultDeleteTarget | null>(null);
 
   const loadAll = useCallback(async () => {
     try {
@@ -272,20 +247,18 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
   };
 
   const handleCreateCard = async () => {
-    if (!selectedCompanyId || !cardTitle.trim()) return;
+    if (!selectedCompanyId || !cardForm.title.trim()) return;
     setSavingCard(true);
     try {
       await apiMutate('/api/vault/cards', 'POST', {
         company_id: selectedCompanyId,
-        card_type: cardType,
-        title: cardTitle.trim(),
-        valid_until: cardValidUntil.trim() || null,
+        card_type: cardForm.cardType,
+        title: cardForm.title.trim(),
+        valid_until: cardForm.validUntil.trim() || null,
         verified: false,
-        fields: cardNotes.trim() ? { summary: cardNotes.trim() } : {}
+        fields: cardForm.notes.trim() ? { summary: cardForm.notes.trim() } : {}
       });
-      setCardTitle('');
-      setCardValidUntil('');
-      setCardNotes('');
+      setCardForm(prev => ({ ...prev, title: '', validUntil: '', notes: '' }));
       setCardDialogOpen(false);
       setMessage('Card added (unverified). Verify it to use it in Gap analysis.');
       await loadAll();
@@ -329,207 +302,42 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
   const filteredDocs = selectedCompanyId ? documents.filter(d => d.company_id === selectedCompanyId) : documents;
   const filteredCards = selectedCompanyId ? cards.filter(c => c.company_id === selectedCompanyId) : cards;
 
+  const openNewCompany = () => {
+    resetCompanyForm();
+    setShowCompanyForm(true);
+  };
+
   return (
     <div className="space-y-4">
-      {message && (
-        <div
-          role={/fail|error|could not|exceeds|must|first|enter/i.test(message) ? 'alert' : 'status'}
-          className={`flex items-center justify-between rounded-lg px-4 py-2.5 text-sm font-medium ${
-            /fail|error|could not|exceeds|must|first|enter/i.test(message)
-              ? 'bg-danger-soft text-danger'
-              : 'bg-accent-soft text-accent'
-          }`}
-        >
-          <span>{message}</span>
-          <button
-            type="button"
-            onClick={() => setMessage(null)}
-            className="cursor-pointer text-xs font-semibold underline"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
+      <VaultMessageBanner message={message} onDismiss={() => setMessage(null)} />
 
-      {warnings.length > 0 && (
-        <div className="rounded-lg border border-warn/30 bg-warn-soft px-4 py-3 text-xs text-warn">
-          <div className="flex items-center gap-2 font-semibold">
-            <ShieldAlert className="h-4 w-4 shrink-0" />
-            <span>{warnings.length} statutory certificate(s) expired or expiring within 30 days</span>
-          </div>
-          <ul className="mt-1 list-disc pl-6">
-            {warnings.map(w => (
-              <li key={w.id}>
-                {w.title} ({w.is_expired ? 'Expired' : `Expires ${w.valid_until}`})
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <ExpiryWarningsBanner warnings={warnings} />
 
       {companies.length === 0 ? (
-        <Panel className="p-6">
-          <h2 className="text-lg font-bold">Start by adding your company</h2>
-          <p className="mt-1 max-w-2xl text-ink-muted">
-            The Firm Vault holds what your firm can prove. Gap analysis checks each tender against it, and Proposal
-            Studio drafts from it.
-          </p>
-          <ol data-testid="vault-get-started" className="mt-5 grid gap-4 md:grid-cols-3">
-            {START_STEPS.map((step, i) => (
-              <li key={step.title} className="flex gap-3 rounded-lg border border-line bg-surface-2 p-4">
-                <span
-                  aria-hidden="true"
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent-soft font-mono text-sm font-bold text-accent"
-                >
-                  {i + 1}
-                </span>
-                <div>
-                  <div className="font-semibold text-ink">{step.title}</div>
-                  <p className="mt-1 text-body-sm text-ink-muted">{step.body}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-          <Button
-            variant="primary"
-            className="mt-5"
-            onClick={() => {
-              resetCompanyForm();
-              setShowCompanyForm(true);
-            }}
-          >
-            <Plus className="h-4 w-4" />
-            Add company
-          </Button>
-        </Panel>
+        <VaultGetStarted onAddCompany={openNewCompany} />
       ) : (
         <>
           {/* 1. Companies Registry */}
-          <Panel className="p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Building2 className="h-4 w-4 text-accent" />
-                <h2 className="text-sm font-bold">Companies (lead and JV partners)</h2>
-              </div>
-              <Button
-                size="sm"
-                onClick={() => {
-                  resetCompanyForm();
-                  setShowCompanyForm(true);
-                }}
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Add Company
-              </Button>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {companies.map(c => (
-                <div
-                  key={c.id}
-                  className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs transition-colors ${
-                    selectedCompanyId === c.id
-                      ? 'border-accent bg-accent-soft text-accent'
-                      : 'border-line bg-surface hover:bg-surface-2'
-                  }`}
-                >
-                  <button
-                    type="button"
-                    aria-pressed={selectedCompanyId === c.id}
-                    onClick={() => setSelectedCompanyId(c.id)}
-                    className="cursor-pointer text-left"
-                  >
-                    <div className="font-bold">{c.short_name}</div>
-                    <div className="text-2xs text-ink-muted">
-                      {c.legal_name}
-                      {c.ntn ? ` · NTN ${c.ntn}` : ''}
-                    </div>
-                    {(c.logo_path || c.letterhead_path) && (
-                      <div className="mt-1 flex gap-1">
-                        {c.logo_path && <Chip tone="ok">Logo</Chip>}
-                        {c.letterhead_path && <Chip tone="ok">Letterhead</Chip>}
-                      </div>
-                    )}
-                  </button>
-                  <div className="flex items-center gap-1 pt-0.5">
-                    <button
-                      type="button"
-                      aria-label={`Edit ${c.short_name}`}
-                      onClick={() => openEditCompany(c)}
-                      className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-surface-2 hover:text-ink"
-                    >
-                      <Pencil className="h-3 w-3" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Delete ${c.short_name}`}
-                      disabled={busyDeleteId === c.id}
-                      onClick={() =>
-                        setConfirmDelete({ kind: 'company', id: c.id, label: c.short_name || c.legal_name })
-                      }
-                      className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-surface-2 hover:text-danger disabled:opacity-50"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Panel>
+          <CompaniesPanel
+            companies={companies}
+            selectedCompanyId={selectedCompanyId}
+            busyDeleteId={busyDeleteId}
+            onAdd={openNewCompany}
+            onSelect={setSelectedCompanyId}
+            onEdit={openEditCompany}
+            onDelete={c => setConfirmDelete({ kind: 'company', id: c.id, label: c.short_name || c.legal_name })}
+          />
 
           {/* 2. Reference Documents (Layer 1 & RAG Chunks) */}
-          <Panel className="p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <FileText className="h-4 w-4 text-accent" />
-                <h2 className="text-sm font-bold">Reference documents</h2>
-              </div>
-              <Button size="sm" disabled={!selectedCompanyId} onClick={() => setDocDialogOpen(true)}>
-                <Upload className="h-3.5 w-3.5" />
-                Upload documents
-              </Button>
-            </div>
-
-            {filteredDocs.length === 0 ? (
-              <p className="text-xs text-ink-muted">
-                No documents yet. Upload past proposals, CVs, work orders or certificates.
-              </p>
-            ) : (
-              <ul className="divide-y divide-line rounded-lg border border-line">
-                {filteredDocs.map(doc => (
-                  <li key={doc.id} className="flex items-center justify-between gap-3 px-3 py-2.5 text-xs">
-                    <div className="min-w-0">
-                      <div className="truncate font-semibold">{doc.title}</div>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-ink-muted">
-                        <Chip>{humanizeCode(doc.doc_kind)}</Chip>
-                        <span>
-                          {formatBytes(doc.size_bytes)} · {doc.chunk_count} chunks
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        disabled={extractingDocId === doc.id || busyDeleteId === doc.id}
-                        onClick={() => void handleExtractCards(doc)}
-                      >
-                        {extractingDocId === doc.id ? 'Extracting…' : 'Extract cards'}
-                      </Button>
-                      <button
-                        type="button"
-                        aria-label={`Delete ${doc.title}`}
-                        disabled={busyDeleteId === doc.id}
-                        onClick={() => setConfirmDelete({ kind: 'document', id: doc.id, label: doc.title })}
-                        className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-surface-2 hover:text-danger disabled:opacity-50"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Panel>
+          <ReferenceDocumentsPanel
+            documents={filteredDocs}
+            canUpload={Boolean(selectedCompanyId)}
+            extractingDocId={extractingDocId}
+            busyDeleteId={busyDeleteId}
+            onUpload={() => setDocDialogOpen(true)}
+            onExtract={doc => void handleExtractCards(doc)}
+            onDelete={doc => setConfirmDelete({ kind: 'document', id: doc.id, label: doc.title })}
+          />
 
           {/* 3. Typed Knowledge Cards (Layer 2A Verification Gate) */}
           <DuplicateCardsReview
@@ -567,154 +375,34 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
         onSave={() => void handleSaveCompany()}
       />
 
-      <Dialog
+      <UploadDocumentsDialog
         open={docDialogOpen}
-        onClose={() => {
-          if (!uploadingDoc) setDocDialogOpen(false);
-        }}
-        title="Upload documents"
-        subtitle="PDF, Word (.docx), text or Markdown, up to 10 MB each. Choose several files at once if you like."
-        footer={
-          <Button onClick={() => setDocDialogOpen(false)} disabled={uploadingDoc}>
-            Done
-          </Button>
-        }
-      >
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Document title">
-            <input
-              value={docTitle}
-              onChange={e => setDocTitle(e.target.value)}
-              placeholder="e.g. 2025 Solar Proposal"
-              className={FIELD_INPUT_CLASS}
-            />
-          </Field>
-          <Field label="Document kind">
-            <select
-              value={docKind}
-              onChange={e => setDocKind(e.target.value as VaultDocumentKind)}
-              className={FIELD_INPUT_CLASS}
-            >
-              {VAULT_DOCUMENT_KINDS.map(k => (
-                <option key={k} value={k}>
-                  {humanizeCode(k)}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <label
-            tabIndex={0}
-            onKeyDown={e => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                (e.currentTarget.querySelector('input[type="file"]') as HTMLInputElement | null)?.click();
-              }
-            }}
-            className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-surface-2 px-3 text-xs font-semibold hover:bg-surface focus:outline-none focus:ring-2 focus:ring-accent sm:col-span-2"
-          >
-            <Upload className="h-3.5 w-3.5" />
-            <span>{uploadingDoc ? 'Indexing…' : 'Upload PDF / DOCX'}</span>
-            <input
-              type="file"
-              multiple
-              accept=".pdf,.docx,.txt,.md"
-              className="sr-only"
-              tabIndex={-1}
-              disabled={uploadingDoc || !selectedCompanyId}
-              onChange={e => {
-                const list = e.target.files ? Array.from(e.target.files) : [];
-                if (list.length > 0) void handleUploadDocuments(list);
-                e.target.value = '';
-              }}
-            />
-          </label>
-        </div>
-      </Dialog>
+        uploading={uploadingDoc}
+        canUpload={Boolean(selectedCompanyId)}
+        title={docTitle}
+        onTitleChange={setDocTitle}
+        kind={docKind}
+        onKindChange={setDocKind}
+        onClose={() => setDocDialogOpen(false)}
+        onFiles={files => void handleUploadDocuments(files)}
+      />
 
-      <Dialog
+      <AddCardDialog
         open={cardDialogOpen}
-        onClose={() => {
-          if (!savingCard) setCardDialogOpen(false);
-        }}
-        title="Add card"
-        subtitle="New cards start unverified. Verify a card to use it in Gap analysis."
-        footer={
-          <>
-            <Button onClick={() => setCardDialogOpen(false)} disabled={savingCard}>
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              disabled={savingCard || !selectedCompanyId || !cardTitle.trim()}
-              onClick={() => void handleCreateCard()}
-            >
-              {savingCard ? 'Adding…' : 'Add card'}
-            </Button>
-          </>
-        }
-      >
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Card type">
-            <select
-              value={cardType}
-              onChange={e => setCardType(e.target.value as KnowledgeCardType)}
-              className={FIELD_INPUT_CLASS}
-            >
-              {KNOWLEDGE_CARD_TYPES.map(t => (
-                <option key={t} value={t}>
-                  {humanizeCode(t)}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Title or credential *">
-            <input
-              value={cardTitle}
-              onChange={e => setCardTitle(e.target.value)}
-              placeholder="e.g. PEC C4 Registration"
-              className={FIELD_INPUT_CLASS}
-            />
-          </Field>
-          <Field label="Valid until (optional)">
-            <input
-              type="date"
-              value={cardValidUntil}
-              onChange={e => setCardValidUntil(e.target.value)}
-              className={FIELD_INPUT_CLASS}
-            />
-          </Field>
-          <Field label="Summary or metric (optional)">
-            <input
-              value={cardNotes}
-              onChange={e => setCardNotes(e.target.value)}
-              placeholder="Contract value, client, experience years, or certificate number"
-              className={FIELD_INPUT_CLASS}
-            />
-          </Field>
-        </div>
-      </Dialog>
+        saving={savingCard}
+        canSave={Boolean(selectedCompanyId)}
+        values={cardForm}
+        onChange={patch => setCardForm(prev => ({ ...prev, ...patch }))}
+        onClose={() => setCardDialogOpen(false)}
+        onSave={() => void handleCreateCard()}
+      />
 
-      <Dialog
-        open={Boolean(confirmDelete)}
-        onClose={() => {
-          if (!busyDeleteId) setConfirmDelete(null);
-        }}
-        title={`Delete ${confirmDelete?.kind || 'item'}?`}
-        footer={
-          <>
-            <Button onClick={() => setConfirmDelete(null)} disabled={Boolean(busyDeleteId)}>
-              Cancel
-            </Button>
-            <Button variant="danger" onClick={() => void handleExecuteDelete()} disabled={Boolean(busyDeleteId)}>
-              {busyDeleteId ? 'Deleting…' : 'Delete'}
-            </Button>
-          </>
-        }
-      >
-        <p className="text-xs text-ink-muted">
-          Are you sure you want to delete <strong className="text-ink">{confirmDelete?.label}</strong> from Firm Vault?
-        </p>
-      </Dialog>
+      <ConfirmDeleteDialog
+        target={confirmDelete}
+        busy={Boolean(busyDeleteId)}
+        onCancel={() => setConfirmDelete(null)}
+        onConfirm={() => void handleExecuteDelete()}
+      />
     </div>
   );
 }
