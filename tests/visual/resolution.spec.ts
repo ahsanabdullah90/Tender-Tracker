@@ -307,3 +307,27 @@ test('Dark mode at 1366x768: open deadline strip and Activity popover stay insid
   expect(m.docScrollWidth, 'no horizontal page scroll').toBeLessThanOrEqual(m.innerWidth);
   expect(m.docScrollHeight, 'no vertical page scroll').toBeLessThanOrEqual(m.innerHeight);
 });
+
+test('Gantt at 12 weeks fits 1366x768 with readable axis labels', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', err => errors.push(err.message));
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.addInitScript(() => {
+    localStorage.setItem('tt_section', 'pipeline');
+    localStorage.setItem('tt_gantt_weeks', '12');
+  });
+  await mockApi(page);
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'Gantt' }).click();
+  await expect(page.getByRole('button', { name: '12 weeks' })).toHaveAttribute('aria-pressed', 'true');
+  const labels = page.getByTestId('gantt-axis-label');
+  await expect(labels).toHaveCount(12);
+  const boxes = await labels.evaluateAll(els => els.map(e => e.getBoundingClientRect()).map(r => [r.left, r.right]));
+  for (let i = 1; i < boxes.length; i++) {
+    expect(boxes[i][0], 'axis labels do not overlap').toBeGreaterThanOrEqual(boxes[i - 1][1] - 0.5);
+  }
+  await page.screenshot({ path: path.join(SHOT_DIR, 'gantt-12w-1366x768.png') });
+  const m = await measure(page);
+  expect(errors).toEqual([]);
+  expect(m.docScrollWidth, 'no horizontal page scroll').toBeLessThanOrEqual(m.innerWidth);
+});

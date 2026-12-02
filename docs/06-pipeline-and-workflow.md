@@ -104,11 +104,12 @@ Displays active bids organized into columns by stage:
 - **Elapsed Progress Bar**: Shows visual indicator of time elapsed between notice publication and closing deadline. Changes to a red danger bar when deadline is within 24 hours.
 - **Corrigendum Badge**: Highlights tenders that have active unacknowledged amendments.
 - **Instant Actions**: One-click slideover opening, stage progression, bookmarking, and notes entry.
+- **Moving Cards**: Drag and drop between columns (Won and Lost are separate drop areas inside **Outcome**; dropping on **Passed and archived** passes), a **Move to…** menu on each card, and Alt+Left/Right on a focused card. Every move offers **Undo**; Lost and Pass confirm first.
 
 ### 2. Gantt Timeline View
-Plots tenders along a 5-week horizon starting from the current Monday in PKT:
+Plots tenders along a 5-, 8- or 12-week horizon (switcher in the header, remembered in `localStorage` `tt_gantt_weeks`) starting from the current Monday in PKT:
 - **Closing Date Diamond**: Plots closing deadline directly against the time axis.
-- **Result Expected Interval**: Displays projected milestone bar from notice discovery to anticipated award date (`result_expected_date`).
+- **Result Expected Interval**: Displays projected milestone bar from notice discovery to anticipated award date (`result_expected_date`). A calendar icon at the end of each open row sets or changes that date inline; decided bids (Won, Lost) have none.
 - **Vertical "Today" Line**: Real-time current day marker in Pakistan Standard Time.
 
 ---

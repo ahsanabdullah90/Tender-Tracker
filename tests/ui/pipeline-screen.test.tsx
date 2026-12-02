@@ -662,4 +662,58 @@ describe('PipelineScreen component', () => {
       await waitFor(() => expect(onStatusChange).toHaveBeenCalledWith('dnd-2', 'Under Review'));
     });
   });
+
+  describe('Gantt range and inline result date (3.3)', () => {
+    const gantt = async (onSetResultDate = vi.fn()) => {
+      const user = userEvent.setup();
+      render(
+        <PipelineScreen
+          tenders={[
+            { ...samplePipelineTenders[0], id: 'g-1', title: 'Gantt Row Tender', result_expected_date: null },
+            {
+              ...samplePipelineTenders[0],
+              id: 'g-2',
+              title: 'Gantt Won Tender',
+              pipeline_status: 'Won',
+              result_expected_date: null
+            }
+          ]}
+          corrigenda={[]}
+          onStatusChange={vi.fn()}
+          onAcknowledgeCorrigendum={vi.fn()}
+          onSaveNotes={vi.fn()}
+          onToggleBookmark={vi.fn()}
+          onSetResultDate={onSetResultDate}
+        />
+      );
+      await user.click(screen.getByRole('tab', { name: /Gantt/ }));
+      return user;
+    };
+
+    it('switches between 5, 8 and 12 week ranges and remembers the choice', async () => {
+      localStorage.removeItem('tt_gantt_weeks');
+      const user = await gantt();
+      expect(screen.getAllByTestId('gantt-axis-label')).toHaveLength(5);
+      expect(screen.getByRole('button', { name: '5 weeks' })).toHaveAttribute('aria-pressed', 'true');
+      await user.click(screen.getByRole('button', { name: '12 weeks' }));
+      expect(screen.getAllByTestId('gantt-axis-label')).toHaveLength(12);
+      expect(localStorage.getItem('tt_gantt_weeks')).toBe('12');
+      await user.click(screen.getByRole('button', { name: '8 weeks' }));
+      expect(screen.getAllByTestId('gantt-axis-label')).toHaveLength(8);
+      localStorage.removeItem('tt_gantt_weeks');
+    });
+
+    it('sets the expected result date from the row, without the old "not set" text', async () => {
+      const onSetResultDate = vi.fn();
+      const user = await gantt(onSetResultDate);
+      expect(screen.queryByText('Result date not set')).toBeNull();
+      // Decided bids have no result-date control.
+      expect(screen.queryByRole('button', { name: /expected result date for Gantt Won Tender/ })).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Set expected result date for Gantt Row Tender' }));
+      const input = screen.getByLabelText('Expected result date for Gantt Row Tender');
+      fireEvent.change(input, { target: { value: '2026-12-20' } });
+      expect(onSetResultDate).toHaveBeenCalledWith('g-1', '2026-12-20');
+      expect(screen.queryByLabelText('Expected result date for Gantt Row Tender')).toBeNull();
+    });
+  });
 });

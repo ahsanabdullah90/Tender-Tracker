@@ -11,7 +11,7 @@ graph TD
         Today[TodayScreen.tsx & src/client/components/today/: Start page with KPI cards, deadlines, amendments, portals, vault warnings]
         Notify[NotificationCentre.tsx: Header bell popover for amendments, outages & HITL, plus the one HITL banner]
         Inbox[InboxScreen.tsx & src/client/components/inbox/: Detail, AddTenderModal, TenderRow, DeadlineRunway]
-        Pipeline[PipelineScreen.tsx: Kanban Board & 5-Week Gantt]
+        Pipeline[PipelineScreen.tsx: Kanban Board & 5/8/12-Week Gantt]
         Sources[SourcesScreen.tsx: Keywords, Portals & Data Mgmt]
     end
 

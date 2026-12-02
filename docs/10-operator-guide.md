@@ -122,7 +122,7 @@ Switch to the **Pipeline** tab to manage active pursuits:
 - **Kanban Board**: Drag or click tenders to advance through the stages:
   `Under Review` $\rightarrow$ `Preparing Bid` $\rightarrow$ `Submitted` $\rightarrow$ `Won` or `Lost`. Won and Lost bids share the **Outcome** column. **Moving cards:** drag a card to another column (drop on *Won* or *Lost* inside Outcome, or on **Passed and archived** to pass), use the arrow menu (**Move to…**) on each card, or focus a card and press **Alt+Right** / **Alt+Left** to move it one stage. Every move shows a notification with **Undo**; Lost and Pass ask you to confirm first. Empty columns read *Drop a tender here*. Choose **Lost** when you submitted a bid that went to someone else (you are asked to confirm); choose **Pass** only for tenders you decided not to bid on. **Win Rate** is won bids divided by won plus lost bids, and shows a dash until a result is recorded.
 - **Deadline Progress Bars**: Visual indicator of time remaining before the bid closing deadline. Turns into a red danger bar within 24 hours of closing.
-- **Gantt View**: Switch between **Board** and **Gantt** tabs to view submission deadlines (diamonds) and expected award result milestones (bars) over a 5-week timeline.
+- **Gantt View**: Switch between **Board** and **Gantt** tabs to view submission deadlines (diamonds) and expected award result milestones (bars) over a 5-, 8- or 12-week timeline (choose **5w / 8w / 12w** in the header). Click the calendar icon at the end of a row to set the expected result date without opening the tender.
 - **Tender Slide-over**: Click any card to open the detail panel:
   - Add private notes (pricing notes, team reminders).
   - Set **Result Expected Date**.
