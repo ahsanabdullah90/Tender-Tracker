@@ -125,12 +125,10 @@ describe('hitlSessionStore (SEC-10 sealed HITL browser logins)', () => {
     makeLegacyProfile(portalDir);
     fs.mkdirSync(cleanDir, { recursive: true });
 
-    const launchPersistentContext = vi
-      .fn()
-      .mockResolvedValue({
-        storageState: vi.fn().mockResolvedValue(STATE),
-        close: vi.fn().mockResolvedValue(undefined)
-      });
+    const launchPersistentContext = vi.fn().mockResolvedValue({
+      storageState: vi.fn().mockResolvedValue(STATE),
+      close: vi.fn().mockResolvedValue(undefined)
+    });
     const manager = new PlaywrightManager({
       importPlaywright: vi.fn().mockResolvedValue({ chromium: { launchPersistentContext } }),
       hasDisplay: () => true
