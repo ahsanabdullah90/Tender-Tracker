@@ -3,7 +3,8 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     testTimeout: 30000,
-    maxWorkers: 2,
+    // Plain runs use Vitest's default worker count (scales with the CPU). Coverage runs pin one
+    // worker on the command line (test:coverage) so V8 coverage stays deterministic.
     coverage: {
       provider: 'v8',
       reporter: ['text', 'lcov', 'html'],

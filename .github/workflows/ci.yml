@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, tests-and-docs]
+    branches: [main]
   pull_request:
-    branches: [main, tests-and-docs]
+    branches: [main]
 
 jobs:
   test:
@@ -35,3 +35,43 @@ jobs:
 
       - name: Test with coverage floor (QA-2)
         run: npm run test:coverage
+
+  # Browser checks against the built client with mocked APIs (no database, no network).
+  # Runs beside the test job; each matrix entry is one of the documented npm scripts.
+  browser:
+    name: browser (${{ matrix.suite }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: visual
+            # Resolution and Settings/dark-mode specs; a11y runs in its own entry below.
+            command: npm run test:visual -- resolution settings
+          - suite: a11y
+            command: npm run test:a11y
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Run ${{ matrix.suite }} specs
+        run: ${{ matrix.command }}
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-${{ matrix.suite }}
+          path: tests/visual/screenshots/
+          if-no-files-found: ignore

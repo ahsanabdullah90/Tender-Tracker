@@ -224,7 +224,7 @@ Every requirement below exists to protect one of these.
 
 | ID | Requirement | Enforced in | Proven by | Status |
 |---|---|---|---|---|
-| QA-1 | The `node` test project passes in under 30 seconds and the full `npm run verify` gate (lint + `node` & `jsdom` suites + client/server builds) passes in under 60 seconds. | `vitest.config.ts`, `package.json` | `npm run verify` | Tested |
+| QA-1 | The `node` test project passes in under 30 seconds and the full `npm run verify` gate (lint + `node` & `jsdom` suites + client/server builds) passes in under 60 seconds. | `vitest.config.ts`, `package.json`, `scripts/verify.ts` | `npm run verify` | Tested |
 | QA-2 | Coverage across `src/` stays at or above the floor in `vitest.config.ts`: lines ≥ 82%, functions ≥ 81%, statements ≥ 80%, branches ≥ 71% (measured 2026-12-02 at 84.37 / 82.87 / 81.9 / 72.79, floor about 2 points below). CI runs `npm run test:coverage`, so a drop below the floor fails the build. The floor may only rise. | `vitest.config.ts`, `.github/workflows/ci.yml` | `npm run test:coverage` | Tested |
 | QA-3 | No automated test needs a live internet connection. | `tests/fixtures/` | `npm run verify` | Tested |
 | QA-4 | Every source file path in `docs/`, canonical `PORTAL_DEFINITIONS` count & IDs, database tables in `schema.ts`, server modules under `src/server/`, baseline version across `docs/12`/`13`/`14`, and §3 proof-test references stay synchronized; zero duplicate IDs, active untested rows, or brittle hardcoded test counts. | `tests/unit/docs-consistency.test.ts` | `tests/unit/docs-consistency.test.ts` | Tested |
