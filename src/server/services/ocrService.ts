@@ -2,7 +2,13 @@ import { GoogleGenAI } from '@google/genai';
 import { getDeepSeekApiKey, getGeminiApiKey } from '../db/index.js';
 import { BidBrief } from '../../shared/types.js';
 import { extractMarkdownLinks, resolveAntiHallucinatedUrl } from '../domain/detailDiscovery.js';
-import { callTextAiCompletion, type AiPrivacyClass } from './textAiClient.js';
+import {
+  callAnthropicVisionExtraction,
+  callTextAiCompletion,
+  isAnthropicVisionAvailable,
+  type AiPrivacyClass
+} from './textAiClient.js';
+import { tryConsumeDailyVision } from './ingestBudget.js';
 import { asErrorLike } from '../../shared/errors.js';
 
 export function hasTextAiEngine(): boolean {
@@ -19,6 +25,8 @@ export interface OcrExtractedData {
   summaryScope: string;
   isCorrigendum: boolean;
   bidBrief?: BidBrief;
+  /** Set to 'claude' when Anthropic Claude Vision read the document instead of Gemini (Upgrade 5.3). */
+  visionEngine?: 'claude';
 }
 
 const TENDER_JSON_SCHEMA = {
@@ -262,13 +270,9 @@ export async function generateWithFallback(
  */
 export async function extractTenderFromImage(
   imageBuffer: Buffer,
-  mimeType: string = 'image/jpeg'
+  mimeType: string = 'image/jpeg',
+  opts: { visionBudgetSpent?: boolean } = {}
 ): Promise<OcrExtractedData | null> {
-  const apiKey = getGeminiApiKey();
-  if (!apiKey) {
-    return null;
-  }
-
   if (!imageBuffer || imageBuffer.length === 0) {
     return null;
   }
@@ -279,11 +283,32 @@ export async function extractTenderFromImage(
     return null;
   }
 
-  try {
-    const ai = getAiClient(apiKey);
-    const base64Data = imageBuffer.toString('base64');
+  const apiKey = getGeminiApiKey();
+  const geminiReady = Boolean(apiKey) && !allGeminiModelsCoolingDown();
+  const viaGemini = geminiReady ? await extractTenderWithGeminiVision(apiKey!, imageBuffer, mimeType) : null;
+  if (viaGemini) return viaGemini;
 
-    const prompt = `You are a procurement data extraction specialist for Pakistan government and multilateral tender notices.
+  // Upgrade 5.3: Claude Vision only when Gemini is unconfigured or cooling down (429/503), never as a
+  // second opinion. Each Claude call spends one daily Vision unit, unless the caller already spent
+  // one for this document and Gemini was never called with it.
+  const geminiUnavailable = !apiKey || allGeminiModelsCoolingDown();
+  if (!geminiUnavailable || !isAnthropicVisionAvailable()) return null;
+  if (!(opts.visionBudgetSpent && !geminiReady) && !tryConsumeDailyVision()) return null;
+  const rawText = await callAnthropicVisionExtraction({
+    base64Data: imageBuffer.toString('base64'),
+    mimeType,
+    userPrompt: `${TENDER_VISION_PROMPT}\n\nReturn one JSON object with these keys: ${JSON.stringify(TENDER_JSON_SCHEMA.properties)}`
+  });
+  const parsed = rawText ? parseAndRepairTenderJson(rawText) : null;
+  return parsed ? { ...parsed, visionEngine: 'claude' } : null;
+}
+
+function allGeminiModelsCoolingDown(): boolean {
+  const now = Date.now();
+  return CANDIDATE_MODELS.every(m => (modelCooldownUntil.get(m) ?? 0) > now);
+}
+
+const TENDER_VISION_PROMPT = `You are a procurement data extraction specialist for Pakistan government and multilateral tender notices.
 Analyze this tender notice image or PDF document and extract the official tender details into strict JSON matching the schema.
 
 Important guidelines:
@@ -297,6 +322,16 @@ Important guidelines:
   If any of these details are not present in the document, explicitly mention that they are not stated in the notice.
 - Also populate the structured "bidBrief" object whenever mentioned: bidSecurityAmount (CDR/earnest money % or PKR), tenderFee, requiredRegistrations (e.g. ["PEC C5", "AEDB C2", "NTN", "GST", "PRA"]), requiredExperience, deliverablesSummary (3-5 short items), and bidMethod (e.g. "Single Stage - Two Envelope").
 - Check if this is an "Extension Notice", "Corrigendum", "Addendum", or "Amendment". Set isCorrigendum: true if so.`;
+
+async function extractTenderWithGeminiVision(
+  apiKey: string,
+  imageBuffer: Buffer,
+  mimeType: string
+): Promise<OcrExtractedData | null> {
+  try {
+    const ai = getAiClient(apiKey);
+    const base64Data = imageBuffer.toString('base64');
+    const prompt = TENDER_VISION_PROMPT;
 
     const rawText = await generateWithFallback(ai, {
       contents: [

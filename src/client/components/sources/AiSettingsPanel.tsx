@@ -243,6 +243,22 @@ export function AiSettingsPanel({
               <Chip>Not configured</Chip>
             )}
           </div>
+          <div data-testid="claude-vision-status" className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-ink-muted">Claude Vision fallback:</span>
+            {storage?.claude_vision?.configured ? (
+              storage.claude_vision.available ? (
+                <Chip tone="ok">
+                  {storage.ai_configured
+                    ? 'Active: reads scans when Gemini is cooling down'
+                    : 'Active: reads scans in place of Gemini'}
+                </Chip>
+              ) : (
+                <Chip tone="warn">Cooling down after a rate limit or server error</Chip>
+              )
+            ) : (
+              <Chip>Off (set Text AI to Anthropic Claude to enable)</Chip>
+            )}
+          </div>
           <div className="flex flex-wrap items-end gap-2">
             <div className="min-w-[260px] flex-1">
               <Field label="Gemini API key">

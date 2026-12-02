@@ -176,3 +176,124 @@ export async function callTextAiCompletion(
     return null;
   }
 }
+
+// ---------------------------------------------------------------------------
+// Anthropic Claude Vision (Upgrade 5.3)
+// ---------------------------------------------------------------------------
+
+/** Media types Claude accepts as `image` (PNG/JPEG/WebP) or `document` (PDF) content blocks. */
+export const ANTHROPIC_VISION_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'] as const;
+export type AnthropicVisionMimeType = (typeof ANTHROPIC_VISION_MIME_TYPES)[number];
+
+/** Anthropic caps a request at 32 MB; leave headroom for the prompt and JSON envelope. */
+const ANTHROPIC_VISION_MAX_BASE64_CHARS = 30 * 1024 * 1024;
+
+export function normalizeAnthropicVisionMimeType(mimeType: string): AnthropicVisionMimeType | null {
+  const clean = (mimeType || '').split(';')[0].trim().toLowerCase();
+  const mapped = clean === 'image/jpg' || clean === 'image/pjpeg' ? 'image/jpeg' : clean;
+  return (ANTHROPIC_VISION_MIME_TYPES as readonly string[]).includes(mapped)
+    ? (mapped as AnthropicVisionMimeType)
+    : null;
+}
+
+/** True when the configured Text AI engine is native Anthropic (`/v1/messages`) with a key. */
+export function isAnthropicVisionConfigured(): boolean {
+  const cfg = getDeepSeekConfig();
+  return Boolean(cfg.apiKey?.trim()) && detectTextAiProtocol(cfg.baseUrl, cfg.model) === 'anthropic';
+}
+
+/** Configured and not in the shared Text AI 429/5xx cooldown. */
+export function isAnthropicVisionAvailable(): boolean {
+  return isAnthropicVisionConfigured() && !isTextAiInCooldown();
+}
+
+export interface AnthropicVisionParams {
+  base64Data: string;
+  mimeType: string;
+  systemPrompt?: string;
+  userPrompt: string;
+  maxTokens?: number;
+  timeoutMs?: number;
+}
+
+/**
+ * Sends one scanned notice (image or PDF) to Claude over `/v1/messages` and returns the text
+ * reply (expected JSON). Shares the Text AI cooldown: `429` cools down for 30 minutes and `5xx`
+ * for 60 seconds. Returns `null` on any failure; never logs the key or document content (SEC-4).
+ */
+export async function callAnthropicVisionExtraction(
+  params: AnthropicVisionParams,
+  configOverride?: Partial<TextAiConfig>
+): Promise<string | null> {
+  const dbCfg = getDeepSeekConfig();
+  const apiKey = (configOverride?.apiKey ?? dbCfg.apiKey)?.trim();
+  const baseUrl = (configOverride?.baseUrl ?? dbCfg.baseUrl).trim().replace(/\/+$/, '');
+  const model = (configOverride?.model ?? dbCfg.model).trim();
+  if (!apiKey || !model || detectTextAiProtocol(baseUrl, model) !== 'anthropic') return null;
+  if (Date.now() < textAiCooldownUntil) return null;
+
+  const mediaType = normalizeAnthropicVisionMimeType(params.mimeType);
+  if (!mediaType) {
+    console.warn(`[ClaudeVision] Unsupported media type ${params.mimeType || '(none)'}; skipping.`);
+    return null;
+  }
+  if (!params.base64Data || params.base64Data.length > ANTHROPIC_VISION_MAX_BASE64_CHARS) {
+    console.warn('[ClaudeVision] Document is empty or larger than the request limit; skipping.');
+    return null;
+  }
+
+  const source = { type: 'base64', media_type: mediaType, data: params.base64Data };
+  const fileBlock = mediaType === 'application/pdf' ? { type: 'document', source } : { type: 'image', source };
+  const body = {
+    model,
+    max_tokens: typeof params.maxTokens === 'number' && params.maxTokens > 0 ? params.maxTokens : 4096,
+    temperature: 0,
+    ...(params.systemPrompt?.trim() ? { system: params.systemPrompt.trim() } : {}),
+    messages: [
+      {
+        role: 'user',
+        content: [fileBlock, { type: 'text', text: `${params.userPrompt}\n\nRespond ONLY with valid JSON.` }]
+      }
+    ]
+  };
+
+  const doFetch = customFetchFn ?? fetch;
+  try {
+    const res = await doFetch(buildAnthropicMessagesEndpoint(baseUrl || 'https://api.anthropic.com'), {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': ANTHROPIC_API_VERSION
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(params.timeoutMs ?? 90_000)
+    });
+
+    if (!res.ok) {
+      await res.body?.cancel?.().catch(() => {});
+      if (res.status === 429) {
+        textAiCooldownUntil = Date.now() + QUOTA_COOLDOWN_MS;
+        console.warn(`[ClaudeVision] Rate limited (429) by ${model}; cooling down for 30m.`);
+      } else if (res.status >= 500) {
+        textAiCooldownUntil = Date.now() + OVERLOAD_COOLDOWN_MS;
+        console.warn(`[ClaudeVision] Transient ${res.status} from ${model}; cooling down for 60s.`);
+      } else {
+        console.warn(`[ClaudeVision] Request rejected with HTTP ${res.status} by ${model}.`);
+      }
+      return null;
+    }
+
+    const payload = (await res.json()) as { content?: Array<{ type?: string; text?: string }> };
+    const text = (payload?.content || [])
+      .filter(block => block?.type === 'text' && typeof block.text === 'string')
+      .map(block => block.text!)
+      .join('\n')
+      .trim();
+    return text || null;
+  } catch (errCaught) {
+    const err = asErrorLike(errCaught);
+    console.warn('[ClaudeVision] Request error:', err?.message || String(err));
+    return null;
+  }
+}

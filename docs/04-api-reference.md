@@ -272,7 +272,7 @@ Configures or clears the OpenAI-compatible Text AI Engine (`deepseek_api_key`, `
 - **Response**: `200 OK` (`{"success": true, "configured": true, "maskedKey": "...", "baseUrl": "...", "model": "..."}`).
 
 ### `POST /api/ai/extract-file`
-Extracts structured tender fields (organization, title, reference number, closing date, scope summary, corrigendum flag) from an uploaded image or PDF document.
+Extracts structured tender fields (organization, title, reference number, closing date, scope summary, corrigendum flag) from an uploaded image or PDF document. Gemini Vision reads it; when no Gemini key is set or every Gemini model is cooling down, an Anthropic Claude Text AI engine reads it instead (Upgrade 5.3, one daily Vision unit per Claude call). Returns `400` only when neither engine is configured. The same fallback applies to `POST /api/tenders/:id/attachments` with `runAi`.
 - **Request Body**:
   ```json
   {
@@ -463,7 +463,7 @@ Deletes a domain track.
 - `POST /api/backups/restore-upload` (Upgrade 4.1): Same restore from a JSON body `{ base64Data }` (decoded size capped at 10 MB by `RESTORE_UPLOAD_MAX_BYTES`); the upload is kept in `data/backups/` as `tender_tracker_upload_<ms>_bundle.zip`. `400` on empty, oversized or invalid bundles.
 
 ### `GET /api/storage`
-Reports disk usage for dossiers, databases, passed tenders, Gemini/DeepSeek AI status, session logs, `failed_doc_jobs` (up to 50 failed document ingest jobs), automated retention status, current document ingest budgets (`ingest_budgets`), and the bid-value FX rate `usd_to_pkr_rate` (Upgrade 4.2).
+Reports disk usage for dossiers, databases, passed tenders, Gemini/DeepSeek AI status, session logs, `failed_doc_jobs` (up to 50 failed document ingest jobs), automated retention status, current document ingest budgets (`ingest_budgets`), the bid-value FX rate `usd_to_pkr_rate` (Upgrade 4.2), and `claude_vision: { configured, available }` (Upgrade 5.3: the Text AI engine is native Anthropic Claude with a key, and is not in its 429/5xx cooldown, so it can read scanned documents when Gemini Vision is unconfigured or cooling down).
 
 ### `GET /api/system/toast-alerts` & `POST /api/system/toast-alerts` (Upgrade 4.3)
 Reads or updates the Windows tray toast settings `{ enabled, minMatchScore }` (`toast_alerts_enabled`, `toast_min_match_score`; also returned as `toast_alerts` in `GET /api/storage`). `minMatchScore` must be an integer `50..100` and `enabled` a boolean, otherwise `400 VALIDATION_ERROR`. Returns `{ success, settings }`.

@@ -34,6 +34,7 @@ To enable automatic First-Look summaries, image/PDF OCR notice extraction, and S
    - Click **"Save API key"**.
 3. Status will display as `Connected (••••) · Gemini Flash`.
 4. The key is stored encrypted in your local `app_settings` SQLite table (sealed with a key only your Windows account can unlock, `SEC-8`; backups never contain it in plain text) and powers the 4-model failover chain (`gemini-flash-lite-latest` $\rightarrow$ `gemini-3.1-flash-lite` $\rightarrow$ `gemini-3.5-flash` $\rightarrow$ `gemini-3.8-flash`).
+5. **Claude Vision fallback** (Upgrade 5.3): if your **Text AI** engine is set to **Anthropic Claude**, the Vision OCR card shows _Claude Vision fallback: Active_. Claude then reads scanned notices and newspaper clippings (PNG, JPEG, WebP or PDF) whenever no Gemini key is saved or every Gemini model is cooling down after a rate limit. Each Claude read counts against **Vision calls per day**. If Claude itself is rate-limited, the card shows _Cooling down_ and the app uses offline OCR (`local_ocr`) until it recovers.
 
 ---
 

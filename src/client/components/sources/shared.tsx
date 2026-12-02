@@ -38,6 +38,8 @@ export interface StorageSummary {
   awaiting_scope_count?: number;
   usd_to_pkr_rate?: number;
   toast_alerts?: { enabled: boolean; minMatchScore: number };
+  /** Upgrade 5.3: Anthropic Text AI engine usable as Vision OCR fallback; `available` is false in cooldown. */
+  claude_vision?: { configured: boolean; available: boolean };
   ai_configured?: boolean;
   ai_masked_key?: string | null;
   text_ai_configured?: boolean;

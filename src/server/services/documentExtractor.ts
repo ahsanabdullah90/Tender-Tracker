@@ -25,7 +25,8 @@ import { asErrorLike } from '../../shared/errors.js';
 
 export const MIN_TEXT_CHARS = 200;
 
-export type ExtractionMethod = 'local_text_regex' | 'local_text_ai' | 'gemini_vision' | 'local_ocr' | 'none';
+export type ExtractionMethod =
+  'local_text_regex' | 'local_text_ai' | 'gemini_vision' | 'claude_vision' | 'local_ocr' | 'none';
 export type ExtractionConfidence = 'high' | 'medium' | 'low';
 
 export interface DocumentExtractionResult extends OcrExtractedData {
@@ -532,7 +533,9 @@ export async function extractFromDocument(
     let ocr: OcrExtractedData | null = null;
     if (canCall) {
       try {
-        ocr = await extractTenderFromImage(buf, mimeType.startsWith('image/') ? mimeType : 'application/pdf');
+        ocr = await extractTenderFromImage(buf, mimeType.startsWith('image/') ? mimeType : 'application/pdf', {
+          visionBudgetSpent: true
+        });
       } catch (errCaught) {
         const err = asErrorLike(errCaught);
         console.warn('[DocExtractor] Vision extraction failed:', err?.message);
@@ -546,7 +549,7 @@ export async function extractFromDocument(
         ...ocr,
         closingDateISO: closing,
         closingDateFormatted: closing ? ocr.closingDateFormatted || formatClosingDate(closing) : 'Not Available',
-        extractionMethod: 'gemini_vision',
+        extractionMethod: ocr.visionEngine === 'claude' ? 'claude_vision' : 'gemini_vision',
         confidence: 'medium',
         docType,
         scopeText: (ocr.summaryScope || '').slice(0, 1500),

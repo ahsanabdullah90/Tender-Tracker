@@ -219,6 +219,33 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
     expect(modelInput).toHaveValue('deepseek-reasoner');
   });
 
+  it('shows the Claude Vision fallback state in the Vision OCR card (Upgrade 5.3)', () => {
+    const props = { onStorageChange: vi.fn(), onMessage: vi.fn(), onReload: vi.fn().mockResolvedValue(undefined) };
+    const { rerender } = render(<AiSettingsPanel storage={makeStorage()} {...props} />);
+    expect(screen.getByTestId('claude-vision-status')).toHaveTextContent('Off (set Text AI to Anthropic Claude');
+
+    rerender(
+      <AiSettingsPanel
+        storage={makeStorage({ ai_configured: false, claude_vision: { configured: true, available: true } })}
+        {...props}
+      />
+    );
+    expect(screen.getByTestId('claude-vision-status')).toHaveTextContent('Active: reads scans in place of Gemini');
+
+    rerender(
+      <AiSettingsPanel
+        storage={makeStorage({ ai_configured: true, claude_vision: { configured: true, available: true } })}
+        {...props}
+      />
+    );
+    expect(screen.getByTestId('claude-vision-status')).toHaveTextContent('when Gemini is cooling down');
+
+    rerender(
+      <AiSettingsPanel storage={makeStorage({ claude_vision: { configured: true, available: false } })} {...props} />
+    );
+    expect(screen.getByTestId('claude-vision-status')).toHaveTextContent('Cooling down');
+  });
+
   it('preserves dirty webhook edits in AlertsExportPanel when storage prop reloads', async () => {
     const user = userEvent.setup();
     const { rerender } = render(

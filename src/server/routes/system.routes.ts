@@ -50,6 +50,7 @@ import {
 } from '../db/index.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from '../runtime/context.js';
 import { CANDIDATE_MODELS, extractTenderFromImage } from '../services/ocrService.js';
+import { isAnthropicVisionAvailable, isAnthropicVisionConfigured } from '../services/textAiClient.js';
 import { getEmbeddingEngineStatus } from '../domain/embeddingService.js';
 import { listSessionLogs, readSessionLog, getCurrentSessionFilename } from '../services/logger.js';
 import { getRetentionStatus, runRetentionCycle } from '../services/retention.js';
@@ -523,6 +524,8 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
       ingest_budgets: getIngestBudgetSettings(),
       usd_to_pkr_rate: getUsdToPkrRate(),
       toast_alerts: getToastAlertSettings(),
+      // Upgrade 5.3: Claude Vision stands in when Gemini is unconfigured or cooling down
+      claude_vision: { configured: isAnthropicVisionConfigured(), available: isAnthropicVisionAvailable() },
       digest: {
         settings: digestSettings,
         summary: getAlertsDigest(digestSettings.withinHours)
@@ -653,11 +656,11 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
     asyncHandler(async (req, res) => {
       const { base64Data, dataBase64, mimeType } = getValidatedBody<InferSchema<typeof extractFileSchema>>(res, req);
       const rawBase64 = base64Data || dataBase64!;
-      if (!getGeminiApiKey()) {
+      if (!getGeminiApiKey() && !isAnthropicVisionConfigured()) {
         return sendError(
           res,
           400,
-          'Google AI Studio API key is not configured. Add it in Sources & Keywords > Data.',
+          'Google AI Studio API key is not configured (nor an Anthropic Claude Text AI engine for Vision). Add it in Sources & Keywords > Data.',
           'BAD_REQUEST'
         );
       }

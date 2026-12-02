@@ -44,6 +44,7 @@ import {
 import { normalizeExtractedDate } from '../domain/dateParser.js';
 import { saveManualDossier } from '../services/dossierManager.js';
 import { extractTenderFromImage } from '../services/ocrService.js';
+import { isAnthropicVisionConfigured } from '../services/textAiClient.js';
 import { extractSingleOpportunityFromUrl } from '../scrapers/singleOpportunityExtractor.js';
 import { analyzeTenderComplianceGaps } from '../services/gapAnalyzer.js';
 import { asErrorLike } from '../../shared/errors.js';
@@ -420,7 +421,11 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
       };
 
       let aiExtracted = false;
-      if (runAi && getGeminiApiKey() && (doc.mimeType.startsWith('image/') || doc.mimeType === 'application/pdf')) {
+      if (
+        runAi &&
+        (getGeminiApiKey() || isAnthropicVisionConfigured()) &&
+        (doc.mimeType.startsWith('image/') || doc.mimeType === 'application/pdf')
+      ) {
         const aiRes = await extractTenderFromImage(buffer, doc.mimeType);
         if (aiRes) {
           aiExtracted = true;
