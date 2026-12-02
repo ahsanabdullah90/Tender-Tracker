@@ -110,7 +110,7 @@ export function DossierSection({
           </p>
         ) : (
           <p className="text-ink-muted">
-            No documents saved yet. Click Fetch Documents to check the portal now, or upload a tender image/PDF
+            No documents saved yet. Choose More → Fetch documents to check the portal now, or upload a tender image/PDF
             manually.
           </p>
         )

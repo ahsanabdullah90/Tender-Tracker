@@ -212,7 +212,7 @@ export function getTenderDocProcessingState(
     shortLabel: 'Listing only',
     bannerTitle: 'Portal listing only · No downloadable files provided',
     bannerDetail:
-      'This notice did not publish PDF/Word attachments on the portal. Click Fetch Documents to re-check or upload a notice manually.',
+      'This notice did not publish PDF/Word attachments on the portal. Choose More → Fetch documents to re-check or upload a notice manually.',
     tone: 'neutral'
   };
 }

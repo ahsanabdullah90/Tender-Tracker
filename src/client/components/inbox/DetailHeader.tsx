@@ -1,8 +1,20 @@
 import React from 'react';
-import { Bookmark, Calendar, Check, Copy, Download, ExternalLink, Eye, RotateCw, Trash2 } from 'lucide-react';
+import {
+  Bookmark,
+  Calendar,
+  Check,
+  Copy,
+  Download,
+  ExternalLink,
+  Eye,
+  MoreHorizontal,
+  RotateCw,
+  Trash2,
+  TriangleAlert
+} from 'lucide-react';
 import type { Tender } from '../../../shared/types';
 import { isSafeHttpUrl } from '../../../shared/documentUtils';
-import { Button, Chip } from '../../ui';
+import { Button, Chip, MenuButton } from '../../ui';
 import {
   deadlineProvenance,
   formatCountdown,
@@ -71,6 +83,8 @@ export function DetailHeader({
   onDeleteRequest
 }: DetailHeaderProps) {
   const isWatching = tender.pipeline_status === 'Watching';
+  const docFetchFailed = tender.doc_fetch_status === 'failed' || tender.doc_fetch_status === 'partial';
+  const passAsCancelled = Boolean(tender.review_reason?.startsWith('corrigendum_cancelled'));
   const closesWithin5Days = (() => {
     if (!tender.closing_date) return false;
     const ms = new Date(tender.closing_date).getTime();
@@ -79,7 +93,7 @@ export function DetailHeader({
   })();
 
   return (
-    <div className="border-b border-line p-6">
+    <div className="border-b border-line px-6 py-4" data-testid="detail-header">
       {Boolean(tender.needs_review) && (
         <div
           role="alert"
@@ -90,13 +104,10 @@ export function DetailHeader({
             <Button variant="secondary" size="sm" onClick={onConfirmReview} disabled={reviewBusy}>
               {reviewBusy ? 'Confirming…' : 'Confirm'}
             </Button>
-            {onPass && (
-              <Button
-                variant={tender.review_reason?.startsWith('corrigendum_cancelled') ? 'danger' : 'ghost'}
-                size="sm"
-                onClick={onPass}
-              >
-                {tender.review_reason?.startsWith('corrigendum_cancelled') ? 'Pass as cancelled' : 'Pass'}
+            {/* A plain Pass here would repeat the Pass in the action bar; only the cancelled case differs */}
+            {onPass && passAsCancelled && (
+              <Button variant="danger" size="sm" onClick={onPass}>
+                Pass as cancelled
               </Button>
             )}
           </span>
@@ -109,7 +120,7 @@ export function DetailHeader({
       <h2 className="mt-1 text-lg font-bold leading-snug">{tender.title}</h2>
       <div className="mt-1 text-sm text-ink-muted">{tender.organization}</div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2">
+      <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
         <div>
           <div className="text-xs text-ink-muted">Closes</div>
           <div className="text-sm font-semibold">
@@ -139,7 +150,7 @@ export function DetailHeader({
         )}
       </div>
 
-      <div className="mt-5 flex flex-wrap items-center gap-2">
+      <div className="mt-3 flex flex-wrap items-center gap-2">
         {stageActions ?? (
           <>
             <Button variant="primary" onClick={onTrack}>
@@ -174,26 +185,108 @@ export function DetailHeader({
           onClick={onToggleBookmark}
           aria-pressed={Boolean(tender.is_bookmarked)}
           aria-label={tender.is_bookmarked ? 'Remove bookmark' : 'Bookmark'}
+          title={tender.is_bookmarked ? 'Remove bookmark (B)' : 'Bookmark (B)'}
           className="px-3"
         >
-          <Bookmark className={`h-4 w-4 ${tender.is_bookmarked ? 'fill-current text-accent' : ''}`} />
-        </Button>
-
-        {/* Fetch Documents action */}
-        <Button
-          variant="secondary"
-          onClick={onFetchDocuments}
-          disabled={fetchingDocs}
-          className="gap-1.5"
-          title="Download or refresh documents from this portal now"
-        >
-          <Download
+          <Bookmark
             aria-hidden="true"
-            className={`h-4 w-4 ${fetchingDocs ? 'motion-safe:animate-bounce text-accent' : ''}`}
+            className={`h-4 w-4 ${tender.is_bookmarked ? 'fill-current text-accent' : ''}`}
           />
-          {fetchingDocs ? 'Fetching docs…' : 'Fetch Documents'}
         </Button>
 
+        {isSafeHttpUrl(tender.direct_url) && (
+          <a
+            href={tender.direct_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Open on portal"
+            title="Open on portal (O)"
+            className="inline-flex h-10 items-center rounded-lg px-3 text-accent hover:bg-accent-soft"
+          >
+            <ExternalLink aria-hidden="true" className="h-4 w-4" />
+          </a>
+        )}
+
+        <MenuButton
+          label="More actions"
+          triggerTitle="More actions"
+          triggerClassName="inline-flex h-10 cursor-pointer items-center gap-1 rounded-lg px-3 text-sm font-semibold text-ink-muted hover:bg-surface-2 hover:text-ink aria-expanded:bg-surface-2 aria-expanded:text-ink"
+          triggerContent={
+            <>
+              <MoreHorizontal aria-hidden="true" className="h-4 w-4" />
+              More
+            </>
+          }
+          items={[
+            {
+              id: 'fetch',
+              label: fetchingDocs ? 'Fetching docs…' : 'Fetch documents',
+              icon: <Download className="h-4 w-4" />,
+              disabled: fetchingDocs,
+              title: 'Download or refresh documents from this portal now',
+              onSelect: onFetchDocuments
+            },
+            ...(docFetchFailed
+              ? [
+                  {
+                    id: 'retry',
+                    label: retryingDocs ? 'Retrying…' : 'Retry document fetch',
+                    icon: <RotateCw className="h-4 w-4" />,
+                    disabled: retryingDocs,
+                    tone: 'warn' as const,
+                    title: 'Some documents could not be downloaded from the portal. Try again.',
+                    onSelect: onRetryDocuments
+                  }
+                ]
+              : []),
+            {
+              id: 'refresh',
+              label: refreshing ? 'Refreshing…' : 'Refresh info',
+              icon: <RotateCw className="h-4 w-4" />,
+              disabled: refreshing,
+              title: 'Re-query portal and refresh tender info with AI',
+              onSelect: onRefreshTender
+            },
+            {
+              id: 'copy',
+              label: 'Copy summary',
+              icon: <Copy className="h-4 w-4" />,
+              title: 'Copy formatted tender brief to clipboard',
+              onSelect: onCopySummary
+            },
+            ...(tender.closing_date
+              ? [
+                  {
+                    id: 'ics',
+                    label: 'Add to calendar (.ics)',
+                    icon: <Calendar className="h-4 w-4" />,
+                    href: `/api/export/ics?tenderId=${encodeURIComponent(tender.id)}`,
+                    download: true,
+                    title: 'Download .ics calendar reminder (48h and 24h alerts)'
+                  }
+                ]
+              : []),
+            {
+              id: 'delete',
+              label: 'Delete tender',
+              icon: <Trash2 className="h-4 w-4" />,
+              tone: 'danger' as const,
+              title: 'Permanently delete this tender and its dossier files',
+              onSelect: onDeleteRequest
+            }
+          ]}
+        />
+
+        {copiedSummary && (
+          <span role="status" className="inline-flex items-center gap-1 text-xs font-semibold text-ok">
+            <Check aria-hidden="true" className="h-3.5 w-3.5" /> Copied!
+          </span>
+        )}
+        {fetchingDocs && (
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-accent">
+            <Download aria-hidden="true" className="h-3.5 w-3.5 motion-safe:animate-bounce" /> Fetching docs…
+          </span>
+        )}
         {docState.kind === 'processing' && !fetchingDocs && (
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-accent">
             <RotateCw aria-hidden="true" className="h-3.5 w-3.5 motion-safe:animate-spin" /> {docState.bannerTitle}
@@ -205,75 +298,15 @@ export function DetailHeader({
             background…
           </span>
         )}
-        {(tender.doc_fetch_status === 'failed' || tender.doc_fetch_status === 'partial') && (
-          <Button
-            variant="ghost"
-            onClick={onRetryDocuments}
-            disabled={retryingDocs}
-            className="text-warn"
-            title="Some documents could not be downloaded from the portal. Try again."
-          >
-            <RotateCw aria-hidden="true" className={`h-4 w-4 ${retryingDocs ? 'motion-safe:animate-spin' : ''}`} />
-            {retryingDocs ? 'Retrying…' : 'Retry document fetch'}
-          </Button>
+        {docFetchFailed && !retryingDocs && (
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-warn">
+            <TriangleAlert aria-hidden="true" className="h-3.5 w-3.5" /> Some documents failed: retry from More
+          </span>
         )}
-
-        <Button
-          variant="ghost"
-          onClick={onRefreshTender}
-          disabled={refreshing}
-          aria-label="Refresh info"
-          title="Re-query portal and refresh tender info with AI"
-        >
-          <RotateCw
-            aria-hidden="true"
-            className={`h-4 w-4 ${refreshing ? 'motion-safe:animate-spin text-accent' : ''}`}
-          />
-          {refreshing ? 'Refreshing…' : 'Refresh info'}
-        </Button>
-
-        <Button
-          variant="ghost"
-          onClick={onCopySummary}
-          aria-label="Copy summary"
-          title="Copy formatted tender brief to clipboard"
-        >
-          {copiedSummary ? <Check className="h-4 w-4 text-ok" /> : <Copy className="h-4 w-4" />}
-          {copiedSummary ? 'Copied!' : 'Copy summary'}
-        </Button>
-
-        {tender.closing_date && (
-          <a
-            href={`/api/export/ics?tenderId=${encodeURIComponent(tender.id)}`}
-            aria-label="Add to Calendar (.ics)"
-            title="Download .ics calendar reminder (48h and 24h alerts)"
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-ink-muted hover:bg-surface-2 hover:text-ink"
-          >
-            <Calendar className="h-4 w-4" />
-            Calendar .ics
-          </a>
-        )}
-
-        {/* Delete Tender button */}
-        <Button
-          variant="ghost"
-          onClick={onDeleteRequest}
-          aria-label="Delete tender"
-          className="text-ink-muted hover:text-danger hover:bg-danger-soft px-2.5"
-          title="Permanently delete this tender and its dossier files"
-        >
-          <Trash2 className="h-4 w-4" />
-        </Button>
-
-        {isSafeHttpUrl(tender.direct_url) && (
-          <a
-            href={tender.direct_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="ml-auto inline-flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-accent hover:bg-accent-soft"
-          >
-            Open on portal <ExternalLink className="h-4 w-4" />
-          </a>
+        {refreshing && (
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-accent">
+            <RotateCw aria-hidden="true" className="h-3.5 w-3.5 motion-safe:animate-spin" /> Refreshing…
+          </span>
         )}
       </div>
     </div>

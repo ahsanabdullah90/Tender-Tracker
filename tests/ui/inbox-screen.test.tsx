@@ -634,7 +634,8 @@ describe('InboxScreen component', () => {
     await user.click(screen.getByRole('button', { name: 'Hide preview' }));
 
     // Click Refresh info
-    const refreshBtn = screen.getByRole('button', { name: /Refresh info/i });
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    const refreshBtn = screen.getByRole('menuitem', { name: /Refresh info/i });
     await user.click(refreshBtn);
     expect(onTenderUpdated).toHaveBeenCalledWith(
       expect.objectContaining({ description: '• Scope: Refreshed from portal' })
@@ -793,7 +794,8 @@ describe('InboxScreen component', () => {
     expect(exportCsvLink).toHaveAttribute('href', expect.stringContaining('/api/export/csv?scope=inbox'));
 
     // 4. Copy summary
-    const copySummaryBtn = screen.getByRole('button', { name: /Copy summary/i });
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    const copySummaryBtn = screen.getByRole('menuitem', { name: /Copy summary/i });
     await user.click(copySummaryBtn);
     expect(writeTextMock).toHaveBeenCalledWith(
       expect.stringContaining('Solarization of District Headquarters Hospitals')
@@ -922,7 +924,8 @@ describe('InboxScreen component', () => {
     );
 
     await user.click(screen.getAllByText('Solarization of District Headquarters Hospitals')[0]);
-    await user.click(screen.getByRole('button', { name: /Fetch documents/i }));
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    await user.click(screen.getByRole('menuitem', { name: /Fetch documents/i }));
 
     expect(fetchMock).toHaveBeenCalledWith('/api/tenders/tender-1/fetch-documents', { method: 'POST' });
     expect(onTenderDeleted).toHaveBeenCalledWith('tender-1');
@@ -1059,7 +1062,8 @@ describe('InboxScreen component', () => {
 
       render(<InboxScreen {...baseProps} tenders={[failed]} />);
       await user.click(screen.getAllByText(failed.title)[0]);
-      await user.click(screen.getByRole('button', { name: /Retry document fetch/i }));
+      await user.click(screen.getByRole('button', { name: 'More actions' }));
+      await user.click(screen.getByRole('menuitem', { name: /Retry document fetch/i }));
       expect(fetchMock).toHaveBeenCalledWith('/api/tenders/tender-1/retry-documents', { method: 'POST' });
       expect(screen.getByText(/Fetching documents in the background/)).toBeInTheDocument();
       vi.unstubAllGlobals();

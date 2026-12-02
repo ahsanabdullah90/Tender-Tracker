@@ -74,14 +74,14 @@ The **Inbox** holds newly discovered opportunities that matched your domain keyw
 - **Deadline Provenance Badges**: Below the closing date, a badge shows where the deadline came from (`Verified from corrigendum`, `Verified from tender document`, `Portal listing date`, `No deadline · Portal HTML only`, or `Fetching documents in the background…`).
 - **Operator Review Banner (`Review: ...`)**: Tenders flagged because a corrigendum or re-scan moved the deadline earlier, cancelled the notice, or suggested an uncertain past deadline appear at the top of the list with a red **Review** chip:
   - Click **Confirm** to clear the review flag and keep the tender.
-  - Click **Pass** (or **Pass as cancelled** on cancelled notices) to move it to Passed.
+  - Click **Pass** in the action bar to move it to Passed; cancelled notices also offer **Pass as cancelled** in the banner.
 - **Automatic Document Fetching & Live Processing Status**:
   - **Live Sidebar Queue Card**: Whenever documents are processing or queued (including unmatched background listings awaiting scope extraction), the sidebar displays exact live counts for **Active now** (tenders & files currently processing), **Inbox queue** (files & tenders), and **Scope queue** (files & listings).
   - **Per-Tender Processing Status**: Each tender card and detail panel (`Saved documents` & `Summary`) explicitly distinguishes **Actively processing**, **Queued in background (`N` file(s))**, **Processed (`N` saved)**, **Download failed (`Retry docs`)**, and **Portal listing only (no files provided)** so you never confuse a queued/processing tender with an empty portal notice.
   - **Immediate Post-Scan Download**: As soon as a portal scan finishes (and 4 seconds after app startup), the background worker immediately downloads bidding documents and notices automatically—prioritizing starred/tracked tenders first, then Inbox tenders closing soonest, ahead of unmatched background listings—and pushes live progress to the sidebar (`Downloading Inbox docs (N left)`).
   - **Instant Auto-Fetch on Open**: If you click into an open tender whose documents have not yet been reached by the background queue (`0` saved documents), Tender Tracker automatically pulls its stored attachment links or detail page (`epms_ppra`, `fde`, `punjab_eproc`) right away and displays them inline under **Saved documents** with **Preview PDF** / **Download** buttons—no need to open the portal in a browser to download files manually.
   - **Clean Document Naming**: Saved and downloaded files automatically use a standardized, human-readable filename format (`{PORTAL}_{Ref_or_Title}_{DocType}-{N}.{ext}`, e.g. `PPPRA_PEIMA-North-Zone_Bidding-Document-1.pdf`, `..._Corrigendum-1.pdf`), inferred from portal URLs and PDF headings (`Bidding-Document`, `Corrigendum`, `Tender-Notice`, `RFP`, `BOQ`, `TOR`, `Drawings`, `Clarification`).
-  - **Manual Refresh / Retry**: Click **"Fetch Documents"** in the detail header to force a live re-check of the portal page at any time, or **"Retry document fetch"** if any download previously failed (`Could not fetch all documents`).
+  - **Manual Refresh / Retry**: Open **More** in the detail action bar and choose **Fetch documents** to force a live re-check of the portal page at any time, or **Retry document fetch** if any download previously failed (the header then shows "Some documents failed: retry from More").
 - **Filtering**: Use the FTS5-powered search bar (matches titles, agencies, references, and extracted PDF/DOCX text) and the single filter row under the Inbox title:
   - **Portal** dropdown: every portal with its tender count and unread badge, with a **Find portal** box.
   - **Domain** dropdown: one domain track at a time, or **All domains**.
@@ -95,7 +95,8 @@ The **Inbox** holds newly discovered opportunities that matched your domain keyw
 - **Track this bid**: Moves the tender out of the Inbox and into your active **Pipeline** under `Under Review`.
 - **Pass**: Archives the notice if it is not commercially viable (with an instant **Undo** toast).
 - **Star (Bookmark)**: Pins high-priority opportunities so you never lose sight of them (bookmarked tenders are never auto-expired).
-- **Refresh from Portal**: Click the refresh button in the detail view to re-crawl the live portal page in real-time and regenerate the AI summary.
+- **Refresh from Portal**: Choose **More → Refresh info** in the detail view to re-crawl the live portal page in real-time and regenerate the AI summary.
+- **Detail action bar**: The title and actions stay at the top of the detail pane while you scroll. The main row holds **Track this bid**, **Watch for Extension** and **Pass** (in the Pipeline: the stage buttons and **Pass**), plus icon buttons for **Bookmark** and **Open on portal** (hover for the name and shortcut). **More** opens a menu (arrow keys to move, Escape to close) with **Fetch documents**, **Retry document fetch** (only after a failed download), **Refresh info**, **Copy summary**, **Add to calendar (.ics)** and **Delete tender**.
 - **Inline Editing**: Click **"Edit details"** to update title, reference number, deadline, budget, or scope directly in the app.
 
 ---
