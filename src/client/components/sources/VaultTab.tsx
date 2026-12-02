@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Building2, CheckCircle2, FileText, Pencil, Plus, ShieldAlert, Trash2, Upload } from 'lucide-react';
+import { Building2, CheckCircle2, Copy, FileText, Pencil, Plus, ShieldAlert, Trash2, Upload } from 'lucide-react';
 import type {
   CompanyProfile,
+  DuplicateCardPair,
   KnowledgeBaseItem,
   KnowledgeCard,
   KnowledgeCardType,
@@ -68,6 +69,8 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
   const [cards, setCards] = useState<KnowledgeCard[]>([]);
   const [warnings, setWarnings] = useState<Array<KnowledgeCard & { is_expired: boolean }>>([]);
   const [message, setMessage] = useState<string | null>(null);
+  const [duplicatePairs, setDuplicatePairs] = useState<DuplicateCardPair[]>([]);
+  const [mergingId, setMergingId] = useState<string | null>(null);
 
   // Company form
   const [showCompanyForm, setShowCompanyForm] = useState(false);
@@ -111,15 +114,18 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
 
   const loadAll = useCallback(async () => {
     try {
-      const [comps, docs, allCards, warnRes] = await Promise.all([
+      const [comps, docs, allCards, warnRes, dupRes] = await Promise.all([
         apiJson<CompanyProfile[]>('/api/vault/companies'),
         apiJson<KnowledgeBaseItem[]>('/api/vault/documents'),
         apiJson<KnowledgeCard[]>('/api/vault/cards'),
-        apiJson<{ expiringStatutoryCards: Array<KnowledgeCard & { is_expired: boolean }> }>('/api/vault/warnings')
+        apiJson<{ expiringStatutoryCards: Array<KnowledgeCard & { is_expired: boolean }> }>('/api/vault/warnings'),
+        // Duplicate review is advisory: a failure here must not hide the rest of the Vault.
+        apiJson<{ pairs?: DuplicateCardPair[] }>('/api/vault/cards/duplicates').catch(() => ({ pairs: [] }))
       ]);
       setCompanies(comps);
       setDocuments(docs);
       setCards(allCards);
+      setDuplicatePairs(Array.isArray(dupRes?.pairs) ? dupRes.pairs : []);
       const nextWarnings = warnRes.expiringStatutoryCards || [];
       setWarnings(nextWarnings);
       onWarningsChange?.(nextWarnings.length);
@@ -329,6 +335,26 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
     }
   };
 
+  const handleMergePair = async (pair: DuplicateCardPair) => {
+    setMergingId(pair.duplicate.id);
+    try {
+      await apiMutate('/api/vault/cards/merge', 'POST', {
+        primaryId: pair.primary.id,
+        duplicateId: pair.duplicate.id
+      });
+      setMessage(`Merged "${pair.duplicate.title}" into "${pair.primary.title}".`);
+      await loadAll();
+    } catch (errCaught) {
+      setMessage(asErrorLike(errCaught)?.message || 'Could not merge the cards.');
+    } finally {
+      setMergingId(null);
+    }
+  };
+
+  const visiblePairs = selectedCompanyId
+    ? duplicatePairs.filter(p => p.primary.company_id === selectedCompanyId)
+    : duplicatePairs;
+
   const filteredDocs = selectedCompanyId ? documents.filter(d => d.company_id === selectedCompanyId) : documents;
   const filteredCards = selectedCompanyId ? cards.filter(c => c.company_id === selectedCompanyId) : cards;
 
@@ -535,6 +561,57 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
           </Panel>
 
           {/* 3. Typed Knowledge Cards (Layer 2A Verification Gate) */}
+          {visiblePairs.length > 0 && (
+            <section
+              aria-label="Potential duplicate cards"
+              className="space-y-3 rounded-lg border border-warn/30 bg-warn-soft px-4 py-3 text-xs"
+            >
+              <div className="flex items-center gap-2 font-semibold text-warn">
+                <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <h2>Potential duplicate cards ({visiblePairs.length})</h2>
+              </div>
+              <p className="text-ink-muted">
+                These cards look like the same project or person extracted from different documents. Merging keeps the
+                primary card, fills its empty fields from the duplicate, keeps the later expiry date and deletes the
+                duplicate.
+              </p>
+              <ul className="space-y-2">
+                {visiblePairs.map(pair => (
+                  <li
+                    key={`${pair.primary.id}:${pair.duplicate.id}`}
+                    className="grid gap-2 rounded-lg border border-line bg-surface p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-center"
+                  >
+                    {(['primary', 'duplicate'] as const).map(side => {
+                      const c = pair[side];
+                      return (
+                        <div key={side} className="min-w-0" data-testid={`dup-${side}`}>
+                          <div className="text-2xs uppercase tracking-wide text-ink-muted">
+                            {side === 'primary' ? 'Primary (kept)' : 'Duplicate (removed)'}
+                          </div>
+                          <div className="truncate font-semibold">{c.title}</div>
+                          <div className="mt-0.5 flex flex-wrap gap-1">
+                            <Chip>{humanizeCode(c.card_type)}</Chip>
+                            <Chip tone={c.verified ? 'ok' : 'warn'}>{c.verified ? 'Verified' : 'Unverified'}</Chip>
+                            <Chip>{Object.keys(c.fields || {}).length} fields</Chip>
+                          </div>
+                        </div>
+                      );
+                    })}
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      disabled={mergingId !== null}
+                      aria-label={`Merge "${pair.duplicate.title}" into "${pair.primary.title}"`}
+                      onClick={() => void handleMergePair(pair)}
+                    >
+                      {mergingId === pair.duplicate.id ? 'Merging…' : 'Merge into Primary'}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           <Panel className="p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">

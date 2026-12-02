@@ -344,6 +344,14 @@ export interface KnowledgeCard {
   updated_at: string;
 }
 
+/** A merge candidate returned by `GET /api/vault/cards/duplicates` (Upgrade 4.4). */
+export interface DuplicateCardPair {
+  primary: KnowledgeCard;
+  duplicate: KnowledgeCard;
+  reason: 'same_title' | 'similar_title' | 'same_person';
+  similarity: number;
+}
+
 export interface BidTeamMember {
   company_id: string;
   role: 'lead' | 'jv_partner';

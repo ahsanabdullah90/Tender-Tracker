@@ -203,6 +203,8 @@ Firm Vault endpoints (`src/server/routes/firmVault.routes.ts`):
 - `GET /api/vault/companies`, `POST /api/vault/companies`, `DELETE /api/vault/companies/:id`
 - `GET /api/vault/documents`, `POST /api/vault/documents`, `POST /api/vault/documents/:id/extract-cards` (`firm_private` AI / deterministic unverified Knowledge Card extraction), `DELETE /api/vault/documents/:id`
 - `GET /api/vault/cards`, `POST /api/vault/cards`, `PATCH /api/vault/cards/:id/verify`, `DELETE /api/vault/cards/:id`
+- `GET /api/vault/cards/duplicates` (Upgrade 4.4, optional `?companyId=`): Returns `{ pairs: [{ primary, duplicate, reason, similarity }] }` from `findDuplicateKnowledgeCardGroups` — `project_credential` / `personnel_cv` cards of the same company and type with equal normalised titles (`same_title`), title Dice similarity `>= 0.80` (`similar_title`), or the same `personnel_cv` `full_name` (`same_person`). The primary is the verified card, else the one with more filled fields, else the older one.
+- `POST /api/vault/cards/merge` (Upgrade 4.4): Body `{ primaryId, duplicateId }` (`v.*` validated). `mergeKnowledgeCards` runs in one `db.transaction`: empty primary fields are filled from the duplicate (primary values win), the later `valid_until` is kept, `verified` stays as on the primary, and the duplicate is deleted. Returns `{ success, card }`; `400` for missing ids, unknown cards, self-merge, different card types, or cards from different companies.
 - `GET /api/vault/warnings` (30-day statutory certificate expiry alerts) & `POST /api/vault/search` (384-D RAG semantic chunk retrieval)
 
 ### `GET/POST/PATCH /api/proposals/*`
