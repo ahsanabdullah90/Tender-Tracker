@@ -674,6 +674,26 @@ describe('Server API Routes', () => {
       expect(notFoundRes.status).toBe(404);
       expect(notFoundRes.text).toBe('Dossier file not found on disk');
     });
+
+    it('SEC-9: serves dossiers with nosniff and downloads script-capable types instead of rendering them', async () => {
+      const tenderId = 'tender-api-doc-sec9';
+      const tenderDir = path.resolve(DOSSIERS_DIR, tenderId);
+      fs.mkdirSync(tenderDir, { recursive: true });
+      fs.writeFileSync(path.resolve(tenderDir, 'notice.pdf'), '%PDF-1.4 inline');
+      fs.writeFileSync(path.resolve(tenderDir, 'page.html'), '<script>alert(1)</script>');
+      fs.writeFileSync(path.resolve(tenderDir, 'logo.svg'), '<svg onload="alert(1)"></svg>');
+
+      const pdf = await request(app).get(`/api/dossiers/${tenderId}/notice.pdf`);
+      expect(pdf.headers['x-content-type-options']).toBe('nosniff');
+      expect(pdf.headers['content-disposition']).toBeUndefined();
+
+      for (const name of ['page.html', 'logo.svg']) {
+        const res = await request(app).get(`/api/dossiers/${tenderId}/${name}`);
+        expect(res.status).toBe(200);
+        expect(res.headers['x-content-type-options']).toBe('nosniff');
+        expect(res.headers['content-disposition']).toMatch(/^attachment/);
+      }
+    });
   });
 
   describe('Backups API (/api/backups)', () => {

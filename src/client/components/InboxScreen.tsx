@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Archive, CircleHelp, Download, Inbox, Plus, RotateCw, Search, Trash2, TriangleAlert, X } from 'lucide-react';
 import {
   Tender,
@@ -28,6 +28,7 @@ import { TenderList } from './inbox/TenderList';
 import { useBoundaryClock } from './inbox/detailHelpers';
 import { DeadlineStripToggle, countRunwayTenders, useDeadlineStripOpen } from './inbox/DeadlineRunway';
 import { apiMutate } from '../utils/apiClient';
+import { useLatestRef } from '../utils/hooks';
 import {
   type InboxSortBy,
   type PortalSummaryItem,
@@ -156,16 +157,20 @@ export function InboxScreen(props: InboxScreenProps) {
   const now = useBoundaryClock(deadlineCrossed, 30_000);
   const toast = useToast();
 
+  // A focus request (from the command palette or Today) is an event from the parent: apply it, then
+  // tell the parent it was consumed, which must happen after render.
+  const { focusId, onFocusConsumed } = props;
   useEffect(() => {
-    if (props.focusId) {
-      const target = tenders.find(t => t.id === props.focusId);
+    if (focusId) {
+      const target = tenders.find(t => t.id === focusId);
       if (target) {
+        // oxlint-disable-next-line react/set-state-in-effect -- applies a one-shot focus event, then acknowledges it
         setWatchingOnly(target.pipeline_status === 'Watching');
       }
-      setSelectedId(props.focusId);
-      props.onFocusConsumed?.();
+      setSelectedId(focusId);
+      onFocusConsumed?.();
     }
-  }, [props.focusId, tenders, props.onFocusConsumed]);
+  }, [focusId, tenders, onFocusConsumed]);
 
   useEffect(() => {
     return () => {
@@ -184,14 +189,14 @@ export function InboxScreen(props: InboxScreenProps) {
   };
 
   // One stable click handler for every row (TenderRow is memoised), always calling the latest markViewed.
-  const markViewedRef = useRef(markViewed);
-  useLayoutEffect(() => {
-    markViewedRef.current = markViewed;
-  });
-  const selectRow = useCallback((id: string) => {
-    setSelectedId(id);
-    markViewedRef.current(id);
-  }, []);
+  const markViewedRef = useLatestRef(markViewed);
+  const selectRow = useCallback(
+    (id: string) => {
+      setSelectedId(id);
+      markViewedRef.current(id);
+    },
+    [markViewedRef]
+  );
 
   // Base list of live Inbox tenders excluding manually deleted and pipeline-stage items
   const activeTenders = useMemo(() => {
@@ -207,11 +212,10 @@ export function InboxScreen(props: InboxScreenProps) {
     [activeTenders, showClosedTenders, viewedIds, portalNameById, now]
   );
 
-  useEffect(() => {
-    if (selectedPortalId !== 'All' && !portalSummary.some(p => p.portal_id === selectedPortalId)) {
-      setSelectedPortalId('All');
-    }
-  }, [selectedPortalId, portalSummary]);
+  // A portal filter whose portal has no tenders left falls back to All (adjusted during render).
+  if (selectedPortalId !== 'All' && !portalSummary.some(p => p.portal_id === selectedPortalId)) {
+    setSelectedPortalId('All');
+  }
 
   // Tenders closing within 48 hours (proactive urgent triage queue)
   const urgent48hCount = useMemo(() => activeTenders.filter(t => closesWithin48h(t, now)).length, [activeTenders, now]);
@@ -258,10 +262,10 @@ export function InboxScreen(props: InboxScreenProps) {
 
   // Maintain active selection
   const selected = ordered.find(t => t.id === selectedId) ?? null;
-  useEffect(() => {
-    if (selected || ordered.length === 0) return;
+  if (!selected && ordered.length > 0) {
+    // Adjusted during render, so the first row and its detail appear in the same paint.
     setSelectedId(ordered[0].id);
-  }, [selected, ordered]);
+  }
 
   // Quick Action Handler (Track / Pass)
   const act = (tender: Tender, status: OpportunityStatus) => {
@@ -395,9 +399,8 @@ export function InboxScreen(props: InboxScreenProps) {
     else await handleArchiveExpired(targets);
   };
 
-  // Keyboard Navigation
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
+  // Keyboard Navigation: one window listener that always runs the latest handler.
+  const handleGlobalKey = (e: KeyboardEvent) => {
       if (addingManual || e.metaKey || e.ctrlKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
       if (
@@ -449,11 +452,13 @@ export function InboxScreen(props: InboxScreenProps) {
         e.preventDefault();
         window.open(selected.direct_url, '_blank', 'noopener,noreferrer');
       }
-    };
-
+  };
+  const handleGlobalKeyRef = useLatestRef(handleGlobalKey);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => handleGlobalKeyRef.current(e);
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [ordered, selectedId, selected, addingManual]);
+  }, [handleGlobalKeyRef]);
 
   const activeFilters =
     (selectedTrack !== 'All' ? 1 : 0) +

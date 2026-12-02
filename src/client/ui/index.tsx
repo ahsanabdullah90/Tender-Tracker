@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { AlarmClock, Clock, RotateCw, X } from 'lucide-react';
+import { useLatestRef } from '../utils/hooks';
 
 /* Shared building blocks. Every screen uses these, so the look stays consistent. */
 
@@ -324,8 +325,7 @@ const escapeModalStack: symbol[] = [];
 
 /** Closes the top-most open modal on Escape. Exported for custom modals such as the command palette. */
 export function useEscape(open: boolean, onClose: () => void) {
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
+  const onCloseRef = useLatestRef(onClose);
   useEffect(() => {
     if (!open) return;
     const token = Symbol('modal');
@@ -341,7 +341,7 @@ export function useEscape(open: boolean, onClose: () => void) {
       if (idx !== -1) escapeModalStack.splice(idx, 1);
       window.removeEventListener('keydown', onKey);
     };
-  }, [open]);
+  }, [open, onCloseRef]);
 }
 
 /** Moves focus into a modal, keeps Tab inside it, and returns focus when it closes. */

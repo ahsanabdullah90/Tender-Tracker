@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -19,6 +19,7 @@ import type {
 } from '../../../shared/types';
 import { Button, Chip, FIELD_INPUT_CLASS } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
+import { useLatestRef } from '../../utils/hooks';
 import { asErrorLike } from '../../../shared/errors.js';
 
 interface ProposalStudioSectionProps {
@@ -56,8 +57,7 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
   } | null>(null);
   const [copiedSnippet, setCopiedSnippet] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-  const activeTenderIdRef = useRef(tender.id);
-  activeTenderIdRef.current = tender.id;
+  const activeTenderIdRef = useLatestRef(tender.id);
 
   const load = useCallback(
     async (expectedTenderId: string = tender.id) => {
@@ -75,16 +75,12 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
         // Ignore initial load error
       }
     },
-    [tender.id]
+    [tender.id, activeTenderIdRef]
   );
 
+  // Per-tender state starts empty: Detail remounts this section with key={tender.id}.
   useEffect(() => {
-    setForms([]);
-    setDrafts([]);
-    setSnapshots([]);
-    setMessage(null);
-    setBusyPack(null);
-    setDetectingForms(false);
+    // oxlint-disable-next-line react/set-state-in-effect -- async fetch syncs with the API; state is set after await
     void load(tender.id);
   }, [load, tender.id]);
 

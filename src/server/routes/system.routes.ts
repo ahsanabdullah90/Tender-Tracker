@@ -202,6 +202,9 @@ const digestTestSchema = v.object({
   channel: v.optional(v.oneOf(['webhook', 'email', 'all'] as const))
 });
 
+/** Dossier extensions safe to render inline from the console origin (no script-capable formats). */
+const INLINE_DOSSIER_EXTENSIONS = new Set(['.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.txt']);
+
 export function setShutdownHandler(handler: (() => void) | null): void {
   getDefaultRuntimeContext().setShutdownHandler(handler);
 }
@@ -255,7 +258,12 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
       return res.status(404).send('Dossier file not found on disk');
     }
 
-    if (req.query?.download === '1' || req.query?.download === 'true') {
+    // SEC-9: dossier files come from third-party portals but are served from the console's own
+    // origin. Never let the browser sniff them into script, and render inline only types that cannot
+    // carry script (PDF, raster images, plain text); anything else (HTML, SVG, XML, Office) downloads.
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const forceDownload = req.query?.download === '1' || req.query?.download === 'true';
+    if (forceDownload || !INLINE_DOSSIER_EXTENSIONS.has(path.extname(filename).toLowerCase())) {
       return res.download(filePath, filename);
     }
 

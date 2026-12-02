@@ -31,6 +31,7 @@ import { isSafeHttpUrl } from '../shared/documentUtils';
 import { apiJson, apiMutate } from './utils/apiClient';
 import { isPortalOffline } from './utils/format';
 import { createCoalescer } from './utils/coalesce';
+import { useLatestRef } from './utils/hooks';
 import { ToastProvider, useToast, errorMessageOf, type LoadState } from './ui';
 
 function isValidNetworkStatus(data: unknown): data is NetworkStatus {
@@ -330,19 +331,12 @@ function AppContent() {
     }
   }, [fetchTenders, fetchPortals, fetchKpis]);
 
-  const handleRecheckNetworkRef = useRef(handleRecheckNetwork);
-  handleRecheckNetworkRef.current = handleRecheckNetwork;
-
-  const fetchTendersRef = useRef(fetchTenders);
-  fetchTendersRef.current = fetchTenders;
-  const fetchPortalsRef = useRef(fetchPortals);
-  fetchPortalsRef.current = fetchPortals;
-  const fetchCorrigendaRef = useRef(fetchCorrigenda);
-  fetchCorrigendaRef.current = fetchCorrigenda;
-  const fetchKpisRef = useRef(fetchKpis);
-  fetchKpisRef.current = fetchKpis;
-  const fetchNetworkStatusRef = useRef(fetchNetworkStatus);
-  fetchNetworkStatusRef.current = fetchNetworkStatus;
+  const handleRecheckNetworkRef = useLatestRef(handleRecheckNetwork);
+  const fetchTendersRef = useLatestRef(fetchTenders);
+  const fetchPortalsRef = useLatestRef(fetchPortals);
+  const fetchCorrigendaRef = useLatestRef(fetchCorrigenda);
+  const fetchKpisRef = useLatestRef(fetchKpis);
+  const fetchNetworkStatusRef = useLatestRef(fetchNetworkStatus);
   const wasScanningRef = useRef(false);
 
   // Fetch tenders on filter/view change when visible (must stay above metadata/network polls so fetchTenders() is first)
@@ -354,6 +348,7 @@ function AppContent() {
 
   // Initial metadata load (runs once on mount; filter changes do not re-fetch tracks/portals/corrigenda/kpis)
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- async fetch syncs with the API; state is set after await
     void fetchTracks();
     void fetchPortals();
     void fetchCorrigenda();
@@ -363,6 +358,7 @@ function AppContent() {
 
   // Network health monitor: poll every 60s, on focus, and on browser online/offline transitions
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- async fetch syncs with the API; state is set after await
     void fetchNetworkStatus();
     const timer = setInterval(() => {
       void fetchNetworkStatus();
@@ -382,7 +378,7 @@ function AppContent() {
       window.removeEventListener('offline', onBrowserNetworkChange);
       window.removeEventListener('focus', onWindowFocus);
     };
-  }, [fetchNetworkStatus]);
+  }, [fetchNetworkStatus, handleRecheckNetworkRef]);
 
   // Server-Sent Events (SSE) Listener for Real-Time Scraper Telemetry (stays mounted across filter/search changes)
   useEffect(() => {
@@ -436,7 +432,7 @@ function AppContent() {
       documentsRefresh.cancel();
       eventSource.close();
     };
-  }, []);
+  }, [fetchTendersRef, fetchPortalsRef, fetchCorrigendaRef, fetchKpisRef, fetchNetworkStatusRef]);
 
   // Actions
   const handleRunScan = async (portalId?: string, depth?: 'quick' | 'deep') => {

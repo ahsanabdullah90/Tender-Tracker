@@ -287,7 +287,7 @@ describe('App root component', () => {
     expect(within(nav).getByRole('button', { name: /Settings & data/i })).toBeInTheDocument();
 
     await waitFor(() => {
-      expect(screen.getByText('Solar Power System')).toBeInTheDocument();
+      expect(screen.getAllByText('Solar Power System')[0]).toBeInTheDocument();
     });
   });
 
@@ -408,7 +408,7 @@ describe('App root component', () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByText('Solar Power System')).toBeInTheDocument();
+      expect(screen.getAllByText('Solar Power System')[0]).toBeInTheDocument();
     });
     const initialEventSource = lastEventSource;
     expect(initialEventSource).not.toBeNull();
@@ -514,7 +514,7 @@ describe('App root component', () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByText('Solar Power System')).toBeInTheDocument();
+      expect(screen.getAllByText('Solar Power System')[0]).toBeInTheDocument();
     });
 
     // Toggle buttons in the one Inbox filter bar
@@ -531,7 +531,7 @@ describe('App root component', () => {
     render(<App />);
 
     // The KPI cards moved to Today: the Inbox no longer shows them
-    expect(await screen.findByText('Solar Power System')).toBeInTheDocument();
+    expect((await screen.findAllByText('Solar Power System'))[0]).toBeInTheDocument();
     expect(screen.queryByText('Total monitored')).not.toBeInTheDocument();
 
     // Navigate to Keywords via sidebar
@@ -700,7 +700,7 @@ describe('App root component', () => {
     render(<App />);
 
     await waitFor(() => {
-      expect(screen.getByText('Solar Power System')).toBeInTheDocument();
+      expect(screen.getAllByText('Solar Power System')[0]).toBeInTheDocument();
     });
 
     // Make fetch reject on next calls
@@ -848,7 +848,7 @@ describe('App root component', () => {
 
     render(<App />);
     await waitFor(() => {
-      expect(screen.getByText('Solar Power System')).toBeInTheDocument();
+      expect(screen.getAllByText('Solar Power System')[0]).toBeInTheDocument();
     });
 
     vi.spyOn(global, 'fetch').mockImplementation(async (url: any) => {
@@ -901,7 +901,7 @@ describe('App root component', () => {
 
     await waitFor(() => {
       expect(lastEventSource).not.toBeNull();
-      expect(screen.getByText('Solar Power System')).toBeInTheDocument();
+      expect(screen.getAllByText('Solar Power System')[0]).toBeInTheDocument();
     });
 
     const fetchSpy = global.fetch as unknown as ReturnType<typeof vi.fn>;
