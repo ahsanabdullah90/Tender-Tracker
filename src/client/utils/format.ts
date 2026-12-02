@@ -1,4 +1,4 @@
-import type { PortalHealth } from '../../shared/types';
+import type { OpportunityStatus, PortalHealth } from '../../shared/types';
 
 export function asList<T>(value: unknown): T[] {
   if (typeof value === 'string') {
@@ -78,4 +78,12 @@ export function formatRelativeAge(
 
 export function isPortalOffline(p: PortalHealth): boolean {
   return p.status === 'selector_broken' || p.status === 'error' || p.access_mode === 'offline_broken';
+}
+
+/** Pipeline status as the board names it (Under Review reads *Reviewing*), for chips outside the board. */
+export function pipelineStatusLabel(status: OpportunityStatus): string {
+  if (status === 'Under Review') return 'Reviewing';
+  if (status === 'Preparing Bid') return 'Preparing bid';
+  if (status === 'New Opportunity') return 'New';
+  return status;
 }

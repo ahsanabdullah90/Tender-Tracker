@@ -9,6 +9,7 @@ import {
   formatMegabytes,
   formatRelativeAge,
   humanizeCode,
+  pipelineStatusLabel,
   isPortalOffline,
   isSemanticKeyword,
   keywordText
@@ -80,6 +81,12 @@ describe('Client Utilities & Shared Modal Accessibility', () => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     vi.useRealTimers();
+  });
+
+  it('pipelineStatusLabel uses the board stage names', () => {
+    expect(pipelineStatusLabel('Under Review')).toBe('Reviewing');
+    expect(pipelineStatusLabel('Preparing Bid')).toBe('Preparing bid');
+    expect(pipelineStatusLabel('Won')).toBe('Won');
   });
 
   it('humanizeCode turns stored codes into sentence-case text (4.1)', () => {

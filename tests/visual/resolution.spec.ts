@@ -194,6 +194,48 @@ test('Dark mode at 1366x768: open deadline strip and Activity popover stay insid
   expect(m.docScrollHeight, 'no vertical page scroll').toBeLessThanOrEqual(m.innerHeight);
 });
 
+// Screenshots of the other main screens at large desktop sizes in both themes.
+const OTHER_SCREENS: { section: string; ready: (page: Page) => Promise<void> }[] = [
+  {
+    section: 'today',
+    ready: page => expect(page.getByRole('heading', { name: 'Today', level: 1 })).toBeVisible()
+  },
+  { section: 'portals', ready: page => expect(page.getByTestId('portals-summary')).toBeVisible() },
+  {
+    section: 'settings',
+    ready: page => expect(page.getByRole('tablist', { name: 'Settings and data sections' })).toBeVisible()
+  }
+];
+
+for (const vp of [VIEWPORTS[2], VIEWPORTS[3]]) {
+  const label = `${vp.width}x${vp.height}`;
+  for (const theme of ['light', 'dark'] as const) {
+    for (const s of OTHER_SCREENS) {
+      test(`${s.section} (${theme}) has no sideways scroll at ${label}`, async ({ page }) => {
+        const errors: string[] = [];
+        page.on('pageerror', err => errors.push(err.message));
+        await page.setViewportSize({ width: vp.width, height: vp.height });
+        await page.addInitScript(
+          ([section, t]) => {
+            localStorage.setItem('tt_section', section);
+            localStorage.setItem('tt_theme', t);
+          },
+          [s.section, theme]
+        );
+        await mockApi(page);
+        await page.goto('/');
+        await s.ready(page);
+        await page.screenshot({ path: path.join(SHOT_DIR, `${s.section}-${label}-${theme}.png`) });
+        const m = await measure(page);
+        summary[`${s.section} ${label} ${theme}`] = { innerWidth: m.innerWidth, docScrollWidth: m.docScrollWidth };
+        expect(errors).toEqual([]);
+        expect(m.docScrollWidth, 'no horizontal page scroll').toBeLessThanOrEqual(m.innerWidth);
+        expect(m.docScrollHeight, 'window itself never scrolls').toBeLessThanOrEqual(m.innerHeight);
+      });
+    }
+  }
+}
+
 test('Gantt at 12 weeks fits 1366x768 with readable axis labels', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', err => errors.push(err.message));

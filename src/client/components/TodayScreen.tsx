@@ -12,6 +12,7 @@ import {
 import type { CorrigendumLog, KpiStats, PortalHealth, Tender } from '../../shared/types';
 import { Button, Chip, DeadlineChip, EmptyState, LoadingRegion, Panel, Skeleton, type LoadState } from '../ui';
 import { useTick } from './inbox';
+import { pipelineStatusLabel } from '../utils/format';
 import {
   closingWithinDays,
   describeVaultWarning,
@@ -131,7 +132,7 @@ function TenderLine({ tender, onOpen }: { tender: Tender; onOpen: () => void }) 
           </span>
         </span>
         <span className="flex shrink-0 items-center gap-1.5">
-          {inPipeline && <Chip tone="accent">{tender.pipeline_status}</Chip>}
+          {inPipeline && <Chip tone="accent">{pipelineStatusLabel(tender.pipeline_status)}</Chip>}
           {tender.pipeline_status === 'Watching' && <Chip tone="warn">Watching</Chip>}
           <DeadlineChip closingDate={tender.closing_date} />
         </span>
