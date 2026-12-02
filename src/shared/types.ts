@@ -226,6 +226,19 @@ export interface ScanStatus {
   pausedReason?: string | null;
   /** Live status of the background document download queue. */
   docQueue?: DocumentQueueStatus;
+  /** Scan-completion alert summary for Windows tray toasts (Upgrade 4.3). */
+  alerts?: DesktopAlertSummary;
+}
+
+/** Tray toast summary attached to `GET /api/scan/status` and `scan_progress` SSE events (Upgrade 4.3). */
+export interface DesktopAlertSummary {
+  enabled: boolean;
+  minMatchScore: number;
+  highMatchNewCount: number;
+  urgent24hCount: number;
+  unacknowledgedCorrigendaCount: number;
+  highMatch: { id: string; title: string; matchScore: number }[];
+  urgent24h: { id: string; title: string; closingDate: string }[];
 }
 
 export interface SessionLogMeta {

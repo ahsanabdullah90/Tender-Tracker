@@ -37,6 +37,7 @@ export interface StorageSummary {
   tenders_with_documents: number;
   awaiting_scope_count?: number;
   usd_to_pkr_rate?: number;
+  toast_alerts?: { enabled: boolean; minMatchScore: number };
   ai_configured?: boolean;
   ai_masked_key?: string | null;
   text_ai_configured?: boolean;

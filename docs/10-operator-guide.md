@@ -15,7 +15,7 @@ On Windows 11:
   - Closing the app window leaves background scans and document ingestion running in the **Windows System Tray** icon:
     - **Double-click tray icon:** Re-open / focus the standalone Tender Tracker window.
     - **Right-click menu:** _Open Tender Tracker_, _Open in Default Browser_, _Run Quick Scan_, _Run Deep Scan_, _Recheck Network_, live status & network health summary, _Open Data Folder_, _Open Latest Log_, _Restart Server_, and _Quit Tender Tracker_ (triggers token-guarded graceful shutdown with SQLite WAL flush).
-    - **Desktop alerts:** Shows deduplicated Windows balloon notifications when tenders are closing within `<=48h`, have unacknowledged corrigenda, or when scans are paused/held due to offline or slow connectivity.
+    - **Desktop alerts:** Shows deduplicated Windows balloon notifications when tenders are closing within `<=48h`, have unacknowledged corrigenda, or when scans are paused/held due to offline or slow connectivity. Since Upgrade 4.3 it also announces new unread tenders scoring at or above your threshold, tracked bids (Under Review, Preparing Bid, Watching) closing within 24 hours, and increases in unacknowledged corrigenda, each tender once per tray session. Turn these off or change the threshold (50–100, default 80) in **Settings → Alerts & export → Desktop tray notifications**.
 - **Foreground Console Fallback:** Run `start-tender-tracker.bat --console`, `scripts/launch.cmd --console`, or `npm start` to run the production server in a visible terminal window.
 - **Optional Logon Auto-Start:** Run `scripts/install-startup-task.ps1` to launch quietly in the system tray (`--minimized`) at Windows logon without opening a window.
 - **Development Mode (Hot Reload):** Run **`npm run dev`** in PowerShell.

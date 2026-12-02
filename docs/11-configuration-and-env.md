@@ -51,6 +51,8 @@ In addition to environment variables, system-level budgets and operational flags
 | `digest_smtp_from` | `""` | Sender email address (`SMTP_FROM` or username fallback). |
 | `digest_smtp_to` | `""` | Comma-separated recipient email addresses (`SMTP_TO` env fallback). |
 | `usd_to_pkr_rate` | `278` | USD→PKR rate (`1..10000`) for valuing USD bids in Pipeline Analytics; set in **Settings → Alerts & export → Bid value currency** (Upgrade 4.2). |
+| `toast_alerts_enabled` | `'true'` | Enables/disables Windows tray toast alerts from `scripts/tray-app.ps1` (Upgrade 4.3). |
+| `toast_min_match_score` | `80` | Minimum `match_score` (`50..100`) for a new tender to trigger a tray toast (Upgrade 4.3). |
 | `last_full_scan_at` | `null` | ISO timestamp of the last complete scan across all portals (`F5`). |
 | `last_deep_scan_at` | `null` | ISO timestamp of the last completed `deep` multi-page scan (`scheduler.ts`). |
 | `allow_gemini_firm_private` | `false` | Opt-in flag required before `firm_private` AI prompts (Compliance Gap Analyzer / Proposal Studio) may fall back to Gemini when DeepSeek is unavailable. |
@@ -103,7 +105,7 @@ Test-only environment variables for `npm run test:visual`: `TT_VISUAL_PORT` (pre
 Double-clicking **`Launch Tender Tracker.lnk`**, **`start-tender-tracker.bat`**, or running **`npm run desktop`** executes the standalone Windows desktop experience:
 1. Verifies dependencies exist (`node_modules/` installs on fresh clones) and builds `dist/` + `dist-server/server.mjs` (`npm run build`) if compiled bundles are missing.
 2. Launches `scripts/launch-desktop.vbs` via `wscript.exe` (zero console-window flash), which starts `scripts/tray-app.ps1`.
-3. `scripts/tray-app.ps1` acquires a single-instance mutex (`Local\TenderTrackerTrayHost_3000`), injects a per-session `TENDER_SHUTDOWN_TOKEN`, spawns `node dist-server/server.mjs --production` hidden, shows a Windows System Tray icon (with scan actions, status polling, log/data shortcuts, deduplicated closing alerts, and clean `/api/system/shutdown` exit), and opens a standalone frameless `--app` window using **Microsoft Edge first** and **Google Chrome second** with an isolated `data/app-profile` directory.
+3. `scripts/tray-app.ps1` acquires a single-instance mutex (`Local\TenderTrackerTrayHost_3000`), injects a per-session `TENDER_SHUTDOWN_TOKEN`, spawns `node dist-server/server.mjs --production` hidden, shows a Windows System Tray icon (with scan actions, status polling, log/data shortcuts, deduplicated closing alerts, per-tender high-match / 24h-deadline / new-corrigenda toasts read from the `alerts` block of `GET /api/scan/status` by `Get-ToastAlertInfo` (Upgrade 4.3), and clean `/api/system/shutdown` exit), and opens a standalone frameless `--app` window using **Microsoft Edge first** and **Google Chrome second** with an isolated `data/app-profile` directory.
 4. Pass `--minimized` (used by `scripts/install-startup-task.ps1` at Windows logon) to start quietly in the tray without opening a window, or pass `--console` to `start-tender-tracker.bat` / `scripts/launch.cmd` for foreground terminal execution via `npm start`.
 
 For active development with live TypeScript & Vite hot reloading, run **`npm run dev`** directly in PowerShell.

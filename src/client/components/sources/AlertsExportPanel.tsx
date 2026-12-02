@@ -62,6 +62,12 @@ export function AlertsExportPanel({ storage, onMessage, onReload, onDirtyChange 
   const [fxDraft, setFxRate] = useState<string | null>(null);
   const fxRate = fxDraft ?? String(storage?.usd_to_pkr_rate ?? 278);
   const [fxSaving, setFxSaving] = useState(false);
+  const [toastDraft, setToastDraft] = useState<{ enabled: boolean; minMatchScore: string } | null>(null);
+  const toastForm = toastDraft ?? {
+    enabled: storage?.toast_alerts?.enabled ?? true,
+    minMatchScore: String(storage?.toast_alerts?.minMatchScore ?? 80)
+  };
+  const [toastSaving, setToastSaving] = useState(false);
 
   const applySmtpFromServer = (serverSmtp?: NonNullable<StorageSummary['digest']>['settings']['smtp']) => {
     if (!serverSmtp) return;
@@ -447,6 +453,60 @@ export function AlertsExportPanel({ storage, onMessage, onReload, onDirtyChange 
               {digestRefreshing ? 'Refreshing…' : 'Refresh digest'}
             </Button>
           </div>
+        </div>
+      </DataSection>
+
+      <DataSection
+        title="Desktop tray notifications"
+        description="The Windows tray icon shows a notification when a scan finds new high-match tenders, a tracked bid closes within 24 hours, or new corrigenda arrive. Each tender is announced once."
+      >
+        <div className="flex flex-wrap items-end gap-4">
+          <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium">
+            <input
+              type="checkbox"
+              checked={toastForm.enabled}
+              onChange={e => setToastDraft({ ...toastForm, enabled: e.target.checked })}
+              className="h-4 w-4 rounded border-line"
+            />
+            <span>Show desktop notifications</span>
+          </label>
+          <Field label="Minimum match score (50–100)">
+            <input
+              type="number"
+              min={50}
+              max={100}
+              value={toastForm.minMatchScore}
+              onChange={e => setToastDraft({ ...toastForm, minMatchScore: e.target.value })}
+              className={FIELD_INPUT_CLASS}
+            />
+          </Field>
+          <Button
+            variant="secondary"
+            disabled={toastSaving}
+            onClick={async () => {
+              const score = Number(toastForm.minMatchScore);
+              if (!Number.isInteger(score) || score < 50 || score > 100) {
+                onMessage('Minimum match score must be a whole number between 50 and 100.');
+                return;
+              }
+              setToastSaving(true);
+              try {
+                await apiMutate('/api/system/toast-alerts', 'POST', {
+                  enabled: toastForm.enabled,
+                  minMatchScore: score
+                });
+                setToastDraft(null);
+                onMessage('Desktop notification settings saved.');
+                void onReload();
+              } catch (errCaught) {
+                onMessage(asErrorLike(errCaught)?.message || 'Could not save desktop notification settings.');
+              } finally {
+                setToastSaving(false);
+              }
+            }}
+          >
+            {toastSaving ? 'Saving…' : 'Save notifications'}
+          </Button>
         </div>
       </DataSection>
 

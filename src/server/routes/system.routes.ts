@@ -42,6 +42,10 @@ import {
   setUsdToPkrRate,
   USD_TO_PKR_RATE_MIN,
   USD_TO_PKR_RATE_MAX,
+  getToastAlertSettings,
+  updateToastAlertSettings,
+  TOAST_MIN_MATCH_SCORE_MIN,
+  TOAST_MIN_MATCH_SCORE_MAX,
   DOSSIERS_DIR
 } from '../db/index.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from '../runtime/context.js';
@@ -70,6 +74,11 @@ const restoreUploadSchema = v.object({
 
 const fxRateSchema = v.object({
   usdToPkrRate: v.nullable(v.number({ coerce: true, min: USD_TO_PKR_RATE_MIN, max: USD_TO_PKR_RATE_MAX }))
+});
+
+const toastAlertsSchema = v.object({
+  enabled: v.optional(v.boolean()),
+  minMatchScore: v.optional(v.number({ integer: true, min: TOAST_MIN_MATCH_SCORE_MIN, max: TOAST_MIN_MATCH_SCORE_MAX }))
 });
 
 const clearTendersSchema = v.object({
@@ -513,6 +522,7 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
       retention: getRetentionStatus(),
       ingest_budgets: getIngestBudgetSettings(),
       usd_to_pkr_rate: getUsdToPkrRate(),
+      toast_alerts: getToastAlertSettings(),
       digest: {
         settings: digestSettings,
         summary: getAlertsDigest(digestSettings.withinHours)
@@ -521,6 +531,21 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
   });
 
   router.post('/dossiers/prune-passed', (_req, res) => res.json(pruneDossiersForPassed()));
+
+  // 3d. Windows tray toast alerts (Upgrade 4.3)
+  router.get('/system/toast-alerts', (_req: Request, res: Response) => {
+    res.json(getToastAlertSettings());
+  });
+  router.post('/system/toast-alerts', validateBody(toastAlertsSchema), (req: Request, res: Response) => {
+    const body = getValidatedBody<InferSchema<typeof toastAlertsSchema>>(res, req);
+    res.json({
+      success: true,
+      settings: updateToastAlertSettings({
+        ...(body.enabled !== undefined ? { enabled: body.enabled } : {}),
+        ...(body.minMatchScore !== undefined ? { minMatchScore: body.minMatchScore } : {})
+      })
+    });
+  });
 
   // 3c. Bid value FX rate (Upgrade 4.2)
   router.get('/system/fx-rate', (_req: Request, res: Response) => {

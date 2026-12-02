@@ -134,6 +134,67 @@ function Get-DigestAlertInfo {
   }
 }
 
+# Upgrade 4.3: builds desktop toasts from the `alerts` block of GET /api/scan/status.
+# $SeenIds is a HashSet[string] owned by the caller; every tender ID is toasted at most once per
+# tray session, and corrigenda only toast when the unacknowledged count goes up.
+function Get-ToastAlertInfo {
+  param(
+    $Alerts,
+    [System.Collections.Generic.HashSet[string]]$SeenIds,
+    [int]$LastCorrigendaCount = -1
+  )
+
+  if ($null -eq $Alerts -or -not [bool]$Alerts.enabled -or $null -eq $SeenIds) {
+    return $null
+  }
+
+  $parts = @()
+  $newHigh = @()
+  if ($null -ne $Alerts.highMatch) {
+    $newHigh = @($Alerts.highMatch | Where-Object { $_ -and $_.id -and -not $SeenIds.Contains("high:$($_.id)") })
+  }
+  if ($newHigh.Count -gt 0) {
+    if ($newHigh.Count -eq 1) {
+      $title = [string]$newHigh[0].title
+      if ($title.Length -gt 70) { $title = $title.Substring(0, 67) + '...' }
+      $parts += "New $([int]$newHigh[0].matchScore)% match: $title"
+    } else {
+      $parts += "$($newHigh.Count) new matches scoring $([int]$Alerts.minMatchScore)%+"
+    }
+  }
+
+  $newUrgent = @()
+  if ($null -ne $Alerts.urgent24h) {
+    $newUrgent = @($Alerts.urgent24h | Where-Object { $_ -and $_.id -and -not $SeenIds.Contains("urgent:$($_.id)") })
+  }
+  if ($newUrgent.Count -gt 0) {
+    if ($newUrgent.Count -eq 1) {
+      $title = [string]$newUrgent[0].title
+      if ($title.Length -gt 70) { $title = $title.Substring(0, 67) + '...' }
+      $parts += "Closing within 24h: $title"
+    } else {
+      $parts += "$($newUrgent.Count) bids closing within 24h"
+    }
+  }
+
+  $corrCount = if ($null -ne $Alerts.unacknowledgedCorrigendaCount) { [int]$Alerts.unacknowledgedCorrigendaCount } else { 0 }
+  if ($LastCorrigendaCount -ge 0 -and $corrCount -gt $LastCorrigendaCount) {
+    $parts += "$($corrCount - $LastCorrigendaCount) new corrigenda to review"
+  }
+
+  foreach ($item in $newHigh) { [void]$SeenIds.Add("high:$($item.id)") }
+  foreach ($item in $newUrgent) { [void]$SeenIds.Add("urgent:$($item.id)") }
+
+  if ($parts.Count -eq 0) {
+    return @{ CorrigendaCount = $corrCount; Body = $null }
+  }
+  return @{
+    CorrigendaCount = $corrCount
+    Title = 'Tender Tracker'
+    Body = ($parts -join ' | ')
+  }
+}
+
 function Format-TrayNetworkSummary {
   param($NetworkStatus)
 
@@ -202,6 +263,8 @@ $script:LastDigestAlertKey = ''
 $script:LastClosingCount = $null
 $script:LastNetworkState = 'online'
 $script:LastNetworkPollUtc = [DateTime]::MinValue
+$script:ToastSeenIds = New-Object 'System.Collections.Generic.HashSet[string]'
+$script:LastToastCorrigendaCount = -1
 
 function Open-DefaultBrowser {
   Start-Process $script:BaseUrl | Out-Null
@@ -669,6 +732,17 @@ $statusTimer.Add_Tick({
       Update-DigestState -Notify
     }
     $script:WasScanning = $isScanning
+
+    # Upgrade 4.3: high-match / 24h-deadline / corrigenda toasts, deduplicated per tender ID.
+    if ($null -ne $scanStatus.alerts) {
+      $toast = Get-ToastAlertInfo -Alerts $scanStatus.alerts -SeenIds $script:ToastSeenIds -LastCorrigendaCount $script:LastToastCorrigendaCount
+      if ($null -ne $toast) {
+        $script:LastToastCorrigendaCount = [int]$toast.CorrigendaCount
+        if ($toast.Body) {
+          Show-TrayBalloon -Title $toast.Title -Message $toast.Body
+        }
+      }
+    }
 
     if ($isScanning) {
       $pct = if ($null -ne $scanStatus.progressPercent) { [int]$scanStatus.progressPercent } else { 0 }

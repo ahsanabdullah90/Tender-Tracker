@@ -411,11 +411,12 @@ Returns immediate snapshot of crawler status.
   ```
   - `pausedReason` *(optional `string | null`)*: Explains why a requested scan was paused or deferred (for example, offline or slow network connectivity).
   - `docQueue` *(optional `DocumentQueueStatus`)*: Live background document queue telemetry (`isFetching`, `readyPending` / `readyTenders`, `awaitingScopePending` / `awaitingScopeTenders`, `totalPending`, active `processing` / `processingTenders`, `activeTenderIds`, `completedInRun`, and `lastUpdatedAt`).
+  - `alerts` *(optional `DesktopAlertSummary`, Upgrade 4.3)*: Tray toast summary from `getDesktopAlertSummary()`: `{ enabled, minMatchScore, highMatchNewCount, urgent24hCount, unacknowledgedCorrigendaCount, highMatch: [{ id, title, matchScore }], urgent24h: [{ id, title, closingDate }] }`. `highMatchNewCount` counts unread `New Opportunity` tenders created in the last 24h with `match_score >= toast_min_match_score`; `urgent24hCount` counts `Under Review` / `Preparing Bid` / `Watching` tenders closing within 24h. Item lists are capped at 10 so `scripts/tray-app.ps1` can dedupe toasts per tender ID.
 
 ### `GET /api/scan/progress` & `GET /api/scan/stream`
 Server-Sent Events (SSE) connection streaming real-time scan and background document queue telemetry to connected clients.
 - Event envelope: `data: {"type": "<eventType>", "status": {...}}` where `<eventType>` is:
-  - `"scan_progress"`: Crawler scan progress updates and scan start/completion transitions.
+  - `"scan_progress"`: Crawler scan progress updates and scan start/completion transitions; the `status` also carries the `alerts` toast summary (Upgrade 4.3).
   - `"doc_queue_progress"`: Live `docQueue` counter updates while `drainDocumentQueue()` is running.
   - `"documents_updated"`: Emitted after a worker batch completes or expires tenders so connected clients reload tenders, KPIs, and corrigenda immediately.
 
@@ -457,6 +458,9 @@ Deletes a domain track.
 
 ### `GET /api/storage`
 Reports disk usage for dossiers, databases, passed tenders, Gemini/DeepSeek AI status, session logs, `failed_doc_jobs` (up to 50 failed document ingest jobs), automated retention status, current document ingest budgets (`ingest_budgets`), and the bid-value FX rate `usd_to_pkr_rate` (Upgrade 4.2).
+
+### `GET /api/system/toast-alerts` & `POST /api/system/toast-alerts` (Upgrade 4.3)
+Reads or updates the Windows tray toast settings `{ enabled, minMatchScore }` (`toast_alerts_enabled`, `toast_min_match_score`; also returned as `toast_alerts` in `GET /api/storage`). `minMatchScore` must be an integer `50..100` and `enabled` a boolean, otherwise `400 VALIDATION_ERROR`. Returns `{ success, settings }`.
 
 ### `GET /api/system/fx-rate` & `POST /api/system/fx-rate` (Upgrade 4.2)
 Reads or sets the `usd_to_pkr_rate` `app_settings` value used by Pipeline Analytics to convert USD estimates (`undp`, `worldbank`, `adb`) to approximate PKR. Body `{ usdToPkrRate: number | null }` (`1..10000`; `null` resets to the default `278`). Returns `{ success, usdToPkrRate }`; `400 VALIDATION_ERROR` when out of range or not a number.

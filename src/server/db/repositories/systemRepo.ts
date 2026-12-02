@@ -14,7 +14,7 @@ import {
 import { db, BACKUPS_DIR, DB_PATH, DOSSIERS_DIR, FIRM_VAULT_DIR, PROPOSALS_DIR } from '../connection.js';
 import { deleteTenders, NOT_STAGING_SQL } from './tenderLifecycleRepo.js';
 import { SECRET_SETTING_KEYS, openSecret, sealSecret } from '../secretCipher.js';
-import { DigestAlertItem, DigestSummary } from '../../../shared/types.js';
+import { DigestAlertItem, DigestSummary, type DesktopAlertSummary } from '../../../shared/types.js';
 import { asErrorLike, reportIgnoredError } from '../../../shared/errors.js';
 import type { CountRow } from '../rowTypes.js';
 import type { Tender } from '../../../shared/types.js';
@@ -104,6 +104,101 @@ export function getUsdToPkrRate(): number {
 export function setUsdToPkrRate(rate: number | null): number {
   setAppSetting('usd_to_pkr_rate', rate === null ? null : String(rate));
   return getUsdToPkrRate();
+}
+
+/** Windows tray toast alert settings (Upgrade 4.3). */
+export const TOAST_MIN_MATCH_SCORE_MIN = 50;
+export const TOAST_MIN_MATCH_SCORE_MAX = 100;
+export const DEFAULT_TOAST_MIN_MATCH_SCORE = 80;
+
+export interface ToastAlertSettings {
+  enabled: boolean;
+  minMatchScore: number;
+}
+
+export function getToastAlertSettings(): ToastAlertSettings {
+  const rawScore = Number(getAppSetting('toast_min_match_score'));
+  const minMatchScore =
+    Number.isInteger(rawScore) && rawScore >= TOAST_MIN_MATCH_SCORE_MIN && rawScore <= TOAST_MIN_MATCH_SCORE_MAX
+      ? rawScore
+      : DEFAULT_TOAST_MIN_MATCH_SCORE;
+  // Opt-out: toasts are on unless the operator turns them off.
+  return { enabled: getAppSetting('toast_alerts_enabled') !== 'false', minMatchScore };
+}
+
+export function updateToastAlertSettings(input: Partial<ToastAlertSettings>): ToastAlertSettings {
+  if (input.enabled !== undefined) setAppSetting('toast_alerts_enabled', input.enabled ? 'true' : 'false');
+  if (input.minMatchScore !== undefined) setAppSetting('toast_min_match_score', String(input.minMatchScore));
+  return getToastAlertSettings();
+}
+
+/**
+ * Scan-completion alert summary for the Windows tray toasts (Upgrade 4.3): unread Inbox tenders
+ * found in the last 24h at or above `toast_min_match_score`, active tenders closing within 24h,
+ * and unacknowledged corrigenda. Item lists carry tender IDs so the tray can dedupe per tender.
+ */
+export function getDesktopAlertSummary(): DesktopAlertSummary {
+  const settings = getToastAlertSettings();
+  const highMatch = db
+    .prepare(
+      `SELECT id, title, match_score FROM tenders
+       WHERE ${NOT_STAGING_SQL}
+         AND pipeline_status = 'New Opportunity'
+         AND COALESCE(viewed, 0) = 0
+         AND COALESCE(match_score, 0) >= ?
+         AND julianday(created_at) >= julianday('now', '-24 hours')
+       ORDER BY match_score DESC, created_at DESC
+       LIMIT 10`
+    )
+    .all(settings.minMatchScore) as { id: string; title: string; match_score: number | null }[];
+  const highMatchNewCount = (
+    db
+      .prepare(
+        `SELECT COUNT(*) AS c FROM tenders
+         WHERE ${NOT_STAGING_SQL}
+           AND pipeline_status = 'New Opportunity'
+           AND COALESCE(viewed, 0) = 0
+           AND COALESCE(match_score, 0) >= ?
+           AND julianday(created_at) >= julianday('now', '-24 hours')`
+      )
+      .get(settings.minMatchScore) as CountRow
+  ).c;
+  const urgent = db
+    .prepare(
+      `SELECT id, title, closing_date FROM tenders
+       WHERE ${NOT_STAGING_SQL}
+         AND closing_date IS NOT NULL
+         AND julianday(closing_date) > julianday('now')
+         AND julianday(closing_date) <= julianday('now', '+24 hours')
+         AND pipeline_status IN ('Under Review', 'Preparing Bid', 'Watching')
+       ORDER BY julianday(closing_date) ASC
+       LIMIT 10`
+    )
+    .all() as { id: string; title: string; closing_date: string }[];
+  const urgentCount = (
+    db
+      .prepare(
+        `SELECT COUNT(*) AS c FROM tenders
+         WHERE ${NOT_STAGING_SQL}
+           AND closing_date IS NOT NULL
+           AND julianday(closing_date) > julianday('now')
+           AND julianday(closing_date) <= julianday('now', '+24 hours')
+           AND pipeline_status IN ('Under Review', 'Preparing Bid', 'Watching')`
+      )
+      .get() as CountRow
+  ).c;
+  const unackCorrigenda = (
+    db.prepare('SELECT COUNT(*) AS c FROM corrigendum_logs WHERE is_acknowledged = 0').get() as CountRow
+  ).c;
+  return {
+    enabled: settings.enabled,
+    minMatchScore: settings.minMatchScore,
+    highMatchNewCount,
+    urgent24hCount: urgentCount,
+    unacknowledgedCorrigendaCount: unackCorrigenda,
+    highMatch: highMatch.map(r => ({ id: r.id, title: r.title, matchScore: Number(r.match_score ?? 0) })),
+    urgent24h: urgent.map(r => ({ id: r.id, title: r.title, closingDate: r.closing_date }))
+  };
 }
 
 export function getKpiStats() {
