@@ -39,6 +39,8 @@ export async function startServer(ctx: RuntimeContext = getDefaultRuntimeContext
   initSessionLogger();
   initDatabase();
   ctx.scheduler.start();
+  // SEC-10: seal and remove any persistent Chromium profile left by an earlier version.
+  void ctx.playwright.migrateLegacyHitlProfiles().catch(err => reportIgnoredError('Startup', err));
 
   let isShuttingDown = false;
   void initEmbeddingModel().then(async () => {

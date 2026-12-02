@@ -72,7 +72,7 @@ C:\Tender_Tracker/
     logs/                   # Last 3 session execution logs
     models/                 # Local HuggingFace MiniLM ONNX model cache
     tessdata/               # Offline Tesseract language traineddata cache
-    sessions/               # Serialized session cookies from HITL portal sessions
+    sessions/               # Per-portal sealed login state: cookies.txt and browser-state.sealed (SEC-10)
     app-profile/            # Isolated Edge/Chrome profile for standalone desktop app window (gitignored)
   data-sample/              # Optional isolated sample data created on demand by npm run seed:sample (gitignored)
   dist/                     # Built Vite client bundle (served by Express in production)

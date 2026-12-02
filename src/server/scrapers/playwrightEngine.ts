@@ -3,6 +3,12 @@ import { updatePortalHealth, getPortalHealthList, SESSIONS_DIR } from '../db/ind
 import { PORTAL_DEFINITIONS } from '../domain/portalList.js';
 import { resolveSafeSubdir } from '../domain/fileUtils.js';
 import { asErrorLike } from '../../shared/errors.js';
+import {
+  hasLegacyChromiumProfile,
+  migrateLegacyChromiumProfile,
+  readSealedBrowserState,
+  writeSealedBrowserState
+} from './hitlSessionStore.js';
 // Type-only: playwright is loaded lazily at runtime (it is optional on machines without browsers).
 import type { Browser, BrowserContext } from 'playwright';
 
@@ -10,6 +16,16 @@ export type PlaywrightModule = typeof import('playwright');
 
 if (!fs.existsSync(SESSIONS_DIR)) {
   fs.mkdirSync(SESSIONS_DIR, { recursive: true });
+}
+
+/** How often an open HITL window's login state is re-sealed to disk. */
+export const HITL_STATE_SAVE_INTERVAL_MS = 15_000;
+
+interface HitlSession {
+  browser: Browser;
+  context: BrowserContext;
+  sessionDir: string;
+  saveTimer: ReturnType<typeof setInterval> | null;
 }
 
 export interface HitlLaunchResult {
@@ -51,8 +67,8 @@ function filterDefinedPlaywrightPorts(overrides?: Partial<PlaywrightPorts>): Par
 }
 
 export class PlaywrightManager {
-  // Active HITL browser contexts tracked to prevent multiple hanging processes
-  private activeHitlContexts = new Map<string, BrowserContext>();
+  // Open HITL windows, one per portal, so a relaunch replaces the old window instead of leaking it
+  private activeHitlSessions = new Map<string, HitlSession>();
   private launchingHitl = new Map<string, Promise<HitlLaunchResult>>();
   private readonly initialPorts?: Partial<PlaywrightPorts>;
   private ports: PlaywrightPorts;
@@ -155,36 +171,42 @@ export class PlaywrightManager {
       fs.mkdirSync(sessionPath, { recursive: true });
     }
 
-    let openedBrowser: BrowserContext | null = null;
+    let openedBrowser: Browser | null = null;
     try {
       const playwright = await effectivePorts.importPlaywright();
 
       if (playwright && effectivePorts.hasDisplay() && targetUrl !== '#') {
-        // Close any already open context for this portal
-        if (this.activeHitlContexts.has(portalId)) {
-          try {
-            await this.activeHitlContexts.get(portalId)?.close();
-          } catch {
-            /* stale context may already be closed */
-          }
-          this.activeHitlContexts.delete(portalId);
-        }
+        // Close (and save) any window already open for this portal
+        await this.closeHitlSession(portalId);
 
-        const browser = await playwright.chromium.launchPersistentContext(sessionPath, {
-          headless: false,
-          viewport: { width: 1280, height: 800 },
-          ignoreHTTPSErrors: true
-        });
+        // SEC-10: convert a persistent profile left by an earlier version, then open a throw-away
+        // context seeded from the sealed storage state instead of an on-disk Chromium profile.
+        await migrateLegacyChromiumProfile(playwright.chromium, sessionPath);
+        const savedState = readSealedBrowserState(sessionPath);
+        const browser = await playwright.chromium.launch({ headless: false });
         openedBrowser = browser;
-
-        this.activeHitlContexts.set(portalId, browser);
-        browser.on?.('close', () => {
-          if (this.activeHitlContexts.get(portalId) === browser) {
-            this.activeHitlContexts.delete(portalId);
+        const context = await browser.newContext({
+          viewport: { width: 1280, height: 800 },
+          ignoreHTTPSErrors: true,
+          ...(savedState ? { storageState: savedState } : {})
+        });
+        const session: HitlSession = { browser, context, sessionDir: sessionPath, saveTimer: null };
+        this.activeHitlSessions.set(portalId, session);
+        session.saveTimer = setInterval(() => void this.saveHitlState(session), HITL_STATE_SAVE_INTERVAL_MS);
+        session.saveTimer.unref?.();
+        browser.on?.('disconnected', () => {
+          if (session.saveTimer) clearInterval(session.saveTimer);
+          if (this.activeHitlSessions.get(portalId) === session) {
+            this.activeHitlSessions.delete(portalId);
           }
         });
 
-        const page = await browser.newPage();
+        const page = await context.newPage();
+        // Save after each page load, and close the browser once the operator closes the last tab.
+        page.on?.('load', () => void this.saveHitlState(session));
+        page.on?.('close', () => {
+          if (context.pages().length === 0) void this.closeHitlSession(portalId, session);
+        });
         await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
 
         return {
@@ -206,8 +228,10 @@ export class PlaywrightManager {
     } catch (errCaught) {
       const err = asErrorLike(errCaught);
       if (openedBrowser) {
-        if (this.activeHitlContexts.get(portalId) === openedBrowser) {
-          this.activeHitlContexts.delete(portalId);
+        const session = this.activeHitlSessions.get(portalId);
+        if (session?.browser === openedBrowser) {
+          if (session.saveTimer) clearInterval(session.saveTimer);
+          this.activeHitlSessions.delete(portalId);
         }
         try {
           await openedBrowser.close?.();
@@ -233,15 +257,8 @@ export class PlaywrightManager {
     if (!resolveSafeSubdir(SESSIONS_DIR, portalId)) {
       return false;
     }
-    if (this.activeHitlContexts.has(portalId)) {
-      const ctx = this.activeHitlContexts.get(portalId);
-      this.activeHitlContexts.delete(portalId);
-      try {
-        Promise.resolve(ctx?.close?.()).catch(() => {});
-      } catch {
-        /* context may already be closed */
-      }
-    }
+    // Saves the sealed login state, then closes the window (both best-effort).
+    void this.closeHitlSession(portalId);
 
     updatePortalHealth(portalId, {
       status: 'online',
@@ -251,17 +268,49 @@ export class PlaywrightManager {
   }
 
   async closeAllHitlSessions(): Promise<void> {
-    const entries = Array.from(this.activeHitlContexts.entries());
-    this.activeHitlContexts.clear();
-    await Promise.allSettled(
-      entries.map(async ([, ctx]) => {
-        try {
-          await ctx?.close?.();
-        } catch {
-          /* context may already be closed */
-        }
-      })
-    );
+    const portalIds = Array.from(this.activeHitlSessions.keys());
+    await Promise.allSettled(portalIds.map(portalId => this.closeHitlSession(portalId)));
+  }
+
+  /**
+   * Converts and removes every legacy persistent Chromium profile under data/sessions/ (SEC-10).
+   * Runs once at startup; a portal without a legacy profile costs one directory check.
+   */
+  async migrateLegacyHitlProfiles(portOverrides?: Partial<PlaywrightPorts>): Promise<number> {
+    if (!fs.existsSync(SESSIONS_DIR)) return 0;
+    const legacyDirs = fs
+      .readdirSync(SESSIONS_DIR)
+      .map(entry => resolveSafeSubdir(SESSIONS_DIR, entry))
+      .filter((dir): dir is string => Boolean(dir) && hasLegacyChromiumProfile(dir as string));
+    if (legacyDirs.length === 0) return 0;
+    const playwright = await this.resolvePorts(portOverrides).importPlaywright();
+    for (const dir of legacyDirs) {
+      await migrateLegacyChromiumProfile(playwright?.chromium ?? null, dir);
+    }
+    return legacyDirs.length;
+  }
+
+  /** Seals the window's current cookies and local storage into data/sessions/<portal>/. */
+  private async saveHitlState(session: HitlSession): Promise<void> {
+    try {
+      writeSealedBrowserState(session.sessionDir, await session.context.storageState());
+    } catch {
+      /* the context is already closed; the last saved state stands */
+    }
+  }
+
+  /** Saves the state of the portal's open window (if any), then closes its browser. */
+  private async closeHitlSession(portalId: string, expected?: HitlSession): Promise<void> {
+    const session = this.activeHitlSessions.get(portalId);
+    if (!session || (expected && session !== expected)) return;
+    this.activeHitlSessions.delete(portalId);
+    if (session.saveTimer) clearInterval(session.saveTimer);
+    await this.saveHitlState(session);
+    try {
+      await session.browser.close();
+    } catch {
+      /* the operator may already have closed the browser */
+    }
   }
 }
 

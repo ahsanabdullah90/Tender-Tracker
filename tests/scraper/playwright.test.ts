@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs';
+import path from 'path';
 import {
   launchLocalBrowserHITL,
   verifyPortalHITL,
@@ -8,6 +9,46 @@ import {
   defaultPlaywrightManager
 } from '../../src/server/scrapers/playwrightEngine.js';
 import { initDatabase, getPortalHealthList, updatePortalHealth, SESSIONS_DIR } from '../../src/server/db/index.js';
+import { isSealedSecret } from '../../src/server/db/secretCipher.js';
+import {
+  BROWSER_STATE_FILE,
+  readSealedBrowserState,
+  writeSealedBrowserState
+} from '../../src/server/scrapers/hitlSessionStore.js';
+
+const SAMPLE_COOKIE = {
+  name: 'ASP.NET_SessionId',
+  value: 'before-login',
+  domain: 'epms.ppra.gov.pk',
+  path: '/',
+  expires: -1,
+  httpOnly: true,
+  secure: true,
+  sameSite: 'Lax' as const
+};
+
+/** A fake Chromium: browser -> context -> page, with the page's event listeners captured. */
+function makeFakeBrowser() {
+  const pageListeners = new Map<string, () => void>();
+  const page = {
+    goto: vi.fn().mockResolvedValue(undefined),
+    on: vi.fn((event: string, cb: () => void) => {
+      pageListeners.set(event, cb);
+    })
+  };
+  const context = {
+    newPage: vi.fn().mockResolvedValue(page),
+    pages: vi.fn().mockReturnValue([page]),
+    storageState: vi.fn().mockResolvedValue({ cookies: [], origins: [] }),
+    close: vi.fn().mockResolvedValue(undefined)
+  };
+  const browser = {
+    newContext: vi.fn().mockResolvedValue(context),
+    on: vi.fn(),
+    close: vi.fn().mockResolvedValue(undefined)
+  };
+  return { browser, context, page, emitPage: (event: string) => pageListeners.get(event)?.() };
+}
 
 describe('playwrightEngine & HITL orchestration', () => {
   beforeEach(() => {
@@ -15,7 +56,8 @@ describe('playwrightEngine & HITL orchestration', () => {
     defaultPlaywrightManager.resetPorts();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await defaultPlaywrightManager.closeAllHitlSessions();
     defaultPlaywrightManager.resetPorts();
     vi.restoreAllMocks();
   });
@@ -59,61 +101,91 @@ describe('playwrightEngine & HITL orchestration', () => {
     expect(getPortalHealthList().find(p => p.portal_id === 'epms_ppra')?.status).toBe('online');
   });
 
-  it('launches local browser window when Playwright is available and handles close event', async () => {
-    let closeListener: (() => void) | null = null;
-    const mockPage = {
-      goto: vi.fn().mockResolvedValue(undefined)
-    };
-    const mockBrowser = {
-      newPage: vi.fn().mockResolvedValue(mockPage),
-      on: vi.fn((event: string, cb: () => void) => {
-        if (event === 'close') closeListener = cb;
-      }),
-      close: vi.fn().mockResolvedValue(undefined)
-    };
-    const mockPlaywright = {
-      chromium: {
-        launchPersistentContext: vi.fn().mockResolvedValue(mockBrowser)
-      }
-    };
+  it('opens a throw-away context seeded from the sealed state, saves it sealed and closes on relaunch', async () => {
+    const sessionDir = path.join(SESSIONS_DIR, 'epms_ppra');
+    fs.rmSync(sessionDir, { recursive: true, force: true });
+    writeSealedBrowserState(sessionDir, { cookies: [SAMPLE_COOKIE], origins: [] });
 
+    const first = makeFakeBrowser();
+    const second = makeFakeBrowser();
+    const launch = vi.fn().mockResolvedValueOnce(first.browser).mockResolvedValueOnce(second.browser);
     defaultPlaywrightManager.configurePorts({
-      importPlaywright: vi.fn().mockResolvedValue(mockPlaywright),
+      importPlaywright: vi.fn().mockResolvedValue({ chromium: { launch, launchPersistentContext: vi.fn() } }),
       hasDisplay: () => true
     });
 
     const result = await launchLocalBrowserHITL('epms_ppra');
     expect(result.success).toBe(true);
     expect(result.isHeadlessFallback).toBe(false);
-    expect(mockPage.goto).toHaveBeenCalled();
+    expect(launch).toHaveBeenCalledWith({ headless: false });
+    expect(first.browser.newContext).toHaveBeenCalledWith(
+      expect.objectContaining({ storageState: { cookies: [SAMPLE_COOKIE], origins: [] } })
+    );
+    expect(first.page.goto).toHaveBeenCalled();
 
-    // Calling launch again for same portal tests closing the previous browser context
-    const result2 = await launchLocalBrowserHITL('epms_ppra');
-    expect(result2.success).toBe(true);
-    expect(mockBrowser.close).toHaveBeenCalled();
+    // A page load re-seals the state the operator just produced.
+    first.context.storageState.mockResolvedValue({
+      cookies: [{ ...SAMPLE_COOKIE, value: 'after-login' }],
+      origins: []
+    });
+    first.emitPage('load');
+    await vi.waitFor(() => expect(readSealedBrowserState(sessionDir)?.cookies[0]?.value).toBe('after-login'));
+    const onDisk = fs.readFileSync(path.join(sessionDir, BROWSER_STATE_FILE), 'utf8');
+    expect(isSealedSecret(onDisk)).toBe(true);
+    expect(onDisk).not.toContain('after-login');
 
-    // Simulate browser close event
-    if (closeListener) (closeListener as () => void)();
-
-    // Verify and resume with active browser context
+    // Relaunching replaces the first window (saved, then closed).
     await launchLocalBrowserHITL('epms_ppra');
-    verifyPortalHITL('epms_ppra');
+    expect(first.browser.close).toHaveBeenCalled();
+
+    // Closing the last tab saves and closes the browser.
+    second.context.storageState.mockResolvedValue({
+      cookies: [{ ...SAMPLE_COOKIE, value: 'closed-tab' }],
+      origins: []
+    });
+    second.context.pages.mockReturnValue([]);
+    second.emitPage('close');
+    await vi.waitFor(() => expect(second.browser.close).toHaveBeenCalled());
+    expect(readSealedBrowserState(sessionDir)?.cookies[0]?.value).toBe('closed-tab');
+  });
+
+  it('verifyPortalHITL saves the sealed state and closes the open window', async () => {
+    const sessionDir = path.join(SESSIONS_DIR, 'epms_ppra');
+    fs.rmSync(sessionDir, { recursive: true, force: true });
+    const fake = makeFakeBrowser();
+    fake.context.storageState.mockResolvedValue({ cookies: [{ ...SAMPLE_COOKIE, value: 'verified' }], origins: [] });
+    defaultPlaywrightManager.configurePorts({
+      importPlaywright: vi.fn().mockResolvedValue({ chromium: { launch: vi.fn().mockResolvedValue(fake.browser) } }),
+      hasDisplay: () => true
+    });
+
+    await launchLocalBrowserHITL('epms_ppra');
+    expect(fake.browser.newContext).toHaveBeenCalledWith(
+      expect.not.objectContaining({ storageState: expect.anything() })
+    );
+    expect(verifyPortalHITL('epms_ppra')).toBe(true);
+    await vi.waitFor(() => expect(fake.browser.close).toHaveBeenCalled());
+    expect(readSealedBrowserState(sessionDir)?.cookies[0]?.value).toBe('verified');
+  });
+
+  it('closeAllHitlSessions saves and closes every open window', async () => {
+    const fake = makeFakeBrowser();
+    defaultPlaywrightManager.configurePorts({
+      importPlaywright: vi.fn().mockResolvedValue({ chromium: { launch: vi.fn().mockResolvedValue(fake.browser) } }),
+      hasDisplay: () => true
+    });
+    await launchLocalBrowserHITL('epms_ppra');
+    await defaultPlaywrightManager.closeAllHitlSessions();
+    expect(fake.context.storageState).toHaveBeenCalled();
+    expect(fake.browser.close).toHaveBeenCalled();
   });
 
   it('handles error gracefully when browser close or page goto throws', async () => {
-    const mockBrowser = {
-      newPage: vi.fn().mockRejectedValue(new Error('Navigation timeout')),
-      on: vi.fn(),
-      close: vi.fn().mockRejectedValue(new Error('Close error'))
-    };
-    const mockPlaywright = {
-      chromium: {
-        launchPersistentContext: vi.fn().mockResolvedValue(mockBrowser)
-      }
-    };
-
+    const fake = makeFakeBrowser();
+    fake.context.newPage.mockRejectedValue(new Error('Navigation timeout'));
+    fake.browser.close.mockRejectedValue(new Error('Close error'));
     defaultPlaywrightManager.configurePorts({
-      importPlaywright: vi.fn().mockResolvedValue(mockPlaywright),
+      importPlaywright: vi.fn().mockResolvedValue({ chromium: { launch: vi.fn().mockResolvedValue(fake.browser) } }),
       hasDisplay: () => true
     });
 
@@ -121,7 +193,7 @@ describe('playwrightEngine & HITL orchestration', () => {
     expect(result.success).toBe(true);
     expect(result.isHeadlessFallback).toBe(true);
     expect(result.message).toContain('Open Federal PPRA');
-    expect(mockBrowser.close).toHaveBeenCalled();
+    expect(fake.browser.close).toHaveBeenCalled();
   });
 
   it('rejects path-traversal portalId in launchLocalBrowserHITL and verifyPortalHITL', async () => {
@@ -133,6 +205,7 @@ describe('playwrightEngine & HITL orchestration', () => {
   it('returns direct link fallback when running in a headless environment without display', async () => {
     const mockPlaywright = {
       chromium: {
+        launch: vi.fn(),
         launchPersistentContext: vi.fn()
       }
     };
@@ -146,6 +219,7 @@ describe('playwrightEngine & HITL orchestration', () => {
     expect(result.success).toBe(true);
     expect(result.isHeadlessFallback).toBe(true);
     expect(result.message).toContain('Direct link provided');
+    expect(mockPlaywright.chromium.launch).not.toHaveBeenCalled();
     expect(mockPlaywright.chromium.launchPersistentContext).not.toHaveBeenCalled();
   });
 
