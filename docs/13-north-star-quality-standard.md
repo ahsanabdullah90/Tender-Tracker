@@ -171,7 +171,7 @@ Every requirement below exists to protect one of these.
 | OPS-4 | The document worker does not run while a scan is active. | `scheduler.ts`, `ingestWorker.ts` | `tests/unit/system-governance.test.ts` | Tested |
 | OPS-5 | The shell shows the age of the last full scan and warns when it is more than 24 hours old. (F6) | `AppShell.tsx` | `tests/ui/app-shell.test.tsx` | Tested |
 | OPS-6 | A script registers the app to start at Windows logon. (F6) | `scripts/install-startup-task.ps1` | `tests/unit/system-governance.test.ts` | Tested |
-| OPS-7 | Closing alerts (`getAlertsDigest`) surface bids within `withinHours`, and opt-in daily digest webhook dispatches (`maybeDispatchDailyDigest`) run once per PKT day. | `systemRepo.ts`, `scheduler.ts`, `system.routes.ts` | `tests/scraper/scheduler.test.ts`, `tests/api/routes.test.ts` | Tested |
+| OPS-7 | Closing alerts (`getAlertsDigest`) surface bids within `withinHours`, and opt-in daily digest webhook dispatches (`maybeDispatchDailyDigest`) run once per PKT day. | `systemRepo.ts`, `scheduler.ts`, `schedulerTasks.ts`, `system.routes.ts` | `tests/scraper/scheduler.test.ts`, `tests/api/routes.test.ts` | Tested |
 | OPS-8 | Production runtime executes `dist-server/server.mjs` cleanly via `npm start` without dev watchers, resolving `PROJECT_ROOT` accurately across `server.ts` and launchers. | `server.ts`, `scripts/launch.cmd`, `start-tender-tracker.bat` | `tests/unit/system-governance.test.ts` | Tested |
 
 ### 3.11 Portal health and observability (`HLT`)

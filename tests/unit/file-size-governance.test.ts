@@ -23,11 +23,6 @@ const ALLOWLIST: Record<string, { max: number; reason: string }> = {
     max: 541,
     reason: 'System router; schemas, exports and backup routes already extracted.'
   },
-  'src/server/services/documentExtractor.ts': { max: 612, reason: 'PDF, DOCX and OCR fallback extraction.' },
-  'src/server/runtime/scheduler.ts': { max: 583, reason: 'Startup cron orchestration.' },
-  'src/server/routes/tenders.routes.ts': { max: 575, reason: 'Tender REST endpoints.' },
-  'src/client/components/inbox/ProposalStudioSection.tsx': { max: 560, reason: 'Proposal Studio drafting panel.' },
-  'src/server/scrapers/adapters/undpAdapter.ts': { max: 549, reason: 'UNDP listing and SharePoint detail adapter.' },
   'src/client/ui/overlays.tsx': { max: 549, reason: 'Overlay primitives that share the Escape stack and focus trap.' },
   'src/server/services/vaultCardExtractor.ts': { max: 531, reason: 'Vault card extraction prompts and parsers.' },
   'src/server/services/dossierManager.ts': { max: 508, reason: 'Dossier download and storage.' },

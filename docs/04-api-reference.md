@@ -1,7 +1,7 @@
 # 04. API Reference
 
 All backend routes are mounted under the `/api` prefix via `src/server/routes/index.ts` and organized into seven domain route controllers under `src/server/routes/`:
-- `tenders.routes.ts`
+- `tenders.routes.ts` (the document and AI endpoints `POST /:id/analyze`, `POST /:id/refresh`, `POST /:id/fetch-documents`, `PATCH /:id/review`, `POST /:id/retry-documents` and `POST /:id/attachments` are registered from `tenderDocumentRoutes.ts`, in the same order)
 - `portals.routes.ts`
 - `tracks.routes.ts`
 - `scan.routes.ts`
