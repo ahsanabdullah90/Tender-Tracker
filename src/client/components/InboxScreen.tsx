@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, Download, Inbox, Plus, RotateCw, Search, TriangleAlert, X } from 'lucide-react';
+import { Archive, Download, Inbox, Plus, RotateCw, Search, Trash2, TriangleAlert, X } from 'lucide-react';
 import {
   Tender,
   DomainTrack,
@@ -10,7 +10,17 @@ import {
   isInboxTenderStatus
 } from '../../shared/types';
 import { isSafeHttpUrl } from '../../shared/documentUtils';
-import { Button, EmptyState, LoadingRegion, Panel, Skeleton, errorMessageOf, useToast, type LoadState } from '../ui';
+import {
+  Button,
+  Dialog,
+  EmptyState,
+  LoadingRegion,
+  Panel,
+  Skeleton,
+  errorMessageOf,
+  useToast,
+  type LoadState
+} from '../ui';
 import { DeadlineRunway, PortalPills, PortalSummaryItem, Detail, TenderRow, AddTenderModal, useTick } from './inbox';
 import { apiMutate } from '../utils/apiClient';
 import { formatRelativeAge } from '../utils/format';
@@ -274,34 +284,93 @@ export function InboxScreen(props: InboxScreenProps) {
     setSelectedId(revertedTender.id);
   };
 
-  const handleDeleteHiddenClosed = async () => {
-    if (hiddenClosedTenders.length === 0) return;
+  // Bulk actions run only after a confirmation dialog. The affected tenders are captured when the
+  // dialog opens so the count the operator confirmed is exactly what gets changed.
+  const [confirmBulk, setConfirmBulk] = useState<{ kind: 'delete' | 'archive'; tenders: Tender[] } | null>(null);
+  const bulkBusy = deletingClosed || archivingExpired;
+
+  const runBulk = async (
+    targets: Tender[],
+    apply: (t: Tender) => Promise<unknown>,
+    onSuccess?: (t: Tender) => void
+  ): Promise<{ ok: number; failed: number; firstError: unknown }> => {
+    let ok = 0;
+    let failed = 0;
+    let firstError: unknown = null;
+    for (const t of targets) {
+      try {
+        await apply(t);
+        ok++;
+        onSuccess?.(t);
+      } catch (err) {
+        failed++;
+        firstError ??= err;
+      }
+    }
+    return { ok, failed, firstError };
+  };
+
+  const reportBulk = (
+    verb: string,
+    baseVerb: string,
+    total: number,
+    result: { ok: number; failed: number; firstError: unknown }
+  ) => {
+    const noun = (n: number) => `${n} tender${n === 1 ? '' : 's'}`;
+    if (result.failed === 0) {
+      toast.success(`${verb} ${noun(result.ok)}`);
+    } else if (result.ok === 0) {
+      toast.error(`Couldn't ${baseVerb} ${noun(total)}`, errorMessageOf(result.firstError));
+    } else {
+      toast.error(
+        `${verb} ${result.ok} of ${noun(total)}`,
+        `${result.failed} failed: ${errorMessageOf(result.firstError)}`
+      );
+    }
+  };
+
+  const handleDeleteHiddenClosed = async (targets: Tender[]) => {
+    if (targets.length === 0) return;
     setDeletingClosed(true);
     try {
-      for (const t of hiddenClosedTenders) {
-        try {
-          await apiMutate(`/api/tenders/${t.id}`, 'DELETE');
+      const result = await runBulk(
+        targets,
+        async t => {
+          try {
+            await apiMutate(`/api/tenders/${t.id}`, 'DELETE');
+          } catch (err) {
+            console.error(`Failed to delete closed tender ${t.id}:`, err);
+            throw err;
+          }
+        },
+        t => {
           setDeletedIds(prev => new Set(prev).add(t.id));
           props.onTenderDeleted?.(t.id);
-        } catch (err) {
-          console.error(`Failed to delete closed tender ${t.id}:`, err);
         }
-      }
+      );
+      reportBulk('Deleted', 'delete', targets.length, result);
     } finally {
       setDeletingClosed(false);
     }
   };
 
-  const handleArchiveExpired = async () => {
-    if (archivingExpired || expiredTenders.length === 0) return;
+  const handleArchiveExpired = async (targets: Tender[]) => {
+    if (archivingExpired || targets.length === 0) return;
     setArchivingExpired(true);
     try {
-      for (const t of expiredTenders) {
-        await props.onStatusChange(t.id, 'Passed');
-      }
+      const result = await runBulk(targets, t => props.onStatusChange(t.id, 'Passed'));
+      reportBulk('Archived', 'archive', targets.length, result);
     } finally {
       setArchivingExpired(false);
     }
+  };
+
+  const confirmAndRunBulk = async () => {
+    if (!confirmBulk) return;
+    const { kind, tenders: targets } = confirmBulk;
+    setConfirmBulk(null);
+    if (kind === 'delete') await handleDeleteHiddenClosed(targets);
+    else await handleArchiveExpired(targets);
   };
 
   // Keyboard Navigation
@@ -457,11 +526,12 @@ export function InboxScreen(props: InboxScreenProps) {
         {expiredTenders.length > 0 && (
           <Button
             variant="ghost"
-            onClick={() => void handleArchiveExpired()}
+            onClick={() => setConfirmBulk({ kind: 'archive', tenders: expiredTenders })}
+            disabled={bulkBusy}
             title="Move all expired tenders in the current Inbox view to Passed"
           >
             <Archive className="h-4 w-4" />
-            Archive expired ({expiredTenders.length})
+            {archivingExpired ? 'Archiving…' : `Archive expired (${expiredTenders.length})`}
           </Button>
         )}
 
@@ -633,8 +703,8 @@ export function InboxScreen(props: InboxScreenProps) {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={handleDeleteHiddenClosed}
-                    disabled={deletingClosed}
+                    onClick={() => setConfirmBulk({ kind: 'delete', tenders: hiddenClosedTenders })}
+                    disabled={bulkBusy}
                     className="font-semibold text-danger hover:underline cursor-pointer"
                   >
                     {deletingClosed ? 'Deleting…' : 'Delete now'}
@@ -709,6 +779,53 @@ export function InboxScreen(props: InboxScreenProps) {
 
       {/* Floating 6-Second Undo Toast */}
       {undoItem && <UndoToast item={undoItem} onUndo={handleUndo} />}
+
+      {/* Confirmation for bulk Delete now / Archive expired */}
+      <Dialog
+        open={Boolean(confirmBulk)}
+        onClose={() => setConfirmBulk(null)}
+        title={
+          confirmBulk?.kind === 'delete'
+            ? `Delete ${confirmBulk.tenders.length} closed tender${confirmBulk.tenders.length === 1 ? '' : 's'}?`
+            : `Archive ${confirmBulk?.tenders.length ?? 0} expired tender${confirmBulk?.tenders.length === 1 ? '' : 's'}?`
+        }
+        subtitle={confirmBulk?.kind === 'delete' ? 'This cannot be undone.' : undefined}
+        icon={
+          <div
+            className={`flex h-10 w-10 items-center justify-center rounded-xl ${
+              confirmBulk?.kind === 'delete' ? 'bg-danger-soft text-danger' : 'bg-warn-soft text-warn'
+            }`}
+          >
+            {confirmBulk?.kind === 'delete' ? <Trash2 className="h-5 w-5" /> : <Archive className="h-5 w-5" />}
+          </div>
+        }
+        footer={
+          <>
+            <Button autoFocus onClick={() => setConfirmBulk(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant={confirmBulk?.kind === 'delete' ? 'danger' : 'primary'}
+              onClick={() => void confirmAndRunBulk()}
+            >
+              {confirmBulk?.kind === 'delete' ? 'Delete permanently' : 'Move to Passed'}
+            </Button>
+          </>
+        }
+      >
+        {confirmBulk?.kind === 'delete' ? (
+          <p className="text-ink-muted">
+            The closed tenders hidden from this Inbox view, and their saved documents, will be permanently removed from
+            this computer. They are added to the suppression list, so future scans will not import them again.
+          </p>
+        ) : (
+          <p className="text-ink-muted">
+            The expired tenders in this Inbox view will move to <strong className="text-ink">Passed</strong>. Their
+            notes are kept, but cached documents are cleaned up after a short grace period. You can reopen them from
+            Pipeline → Passed and archived.
+          </p>
+        )}
+      </Dialog>
 
       {/* Manual Tender Modal */}
       <AddTenderModal

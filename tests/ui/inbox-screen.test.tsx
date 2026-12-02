@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { InboxScreen, asList } from '../../src/client/components/InboxScreen.js';
 import type { Tender, DomainTrack } from '../../src/shared/types.js';
@@ -842,6 +842,10 @@ describe('InboxScreen component', () => {
 
     const archiveBtn = screen.getByRole('button', { name: /Archive expired \(1\)/i });
     await user.click(archiveBtn);
+    // Phase 1: bulk archive now asks for confirmation first.
+    expect(handleStatusChange).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('dialog', { name: 'Archive 1 expired tender?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Move to Passed' }));
     expect(handleStatusChange).toHaveBeenCalledWith('tender-expired-1', 'Passed');
   });
 
@@ -1392,6 +1396,9 @@ describe('InboxScreen component', () => {
         expect(onSaveNotes).not.toHaveBeenCalled();
 
         await user.click(screen.getByRole('button', { name: /Delete now/i }));
+        // Phase 1: bulk delete now asks for confirmation first.
+        const confirmDialog = screen.getByRole('dialog', { name: 'Delete 2 closed tenders?' });
+        await user.click(within(confirmDialog).getByRole('button', { name: 'Delete permanently' }));
         await waitFor(() => {
           expect(onTenderDeleted).toHaveBeenCalledTimes(1);
           expect(onTenderDeleted).toHaveBeenCalledWith('t-closed-del-1');
