@@ -32,6 +32,12 @@ This document tracks **active operational monitoring and completed feature works
 
 ---
 
+## 1e. UI/UX Phase 3 — Screens (2026-12-02) — Implemented on branch `ui/phase-3-screens` (stacked on Phase 2)
+
+- **3.1 Lost outcome (done):** `Lost` status, Outcome column, confirmed Lost stage button, win rate `Won / (Won + Lost)`. No migration (no `CHECK` constraint on `pipeline_status`); retention keeps Lost like Won.
+
+---
+
 ## 1d. UI/UX Phase 2 — Structure (2026-12-02) — Implemented on branch `ui/phase-2-structure`
 
 - **Done (awaiting merge):** Today start page (KPI cards, closing in 7 days, amendments, portals, new matches, vault warnings; default for new users), notification bell replacing the permanent banners (HITL banner kept, dismissible per session), one Inbox filter bar with removable chips and a keyboard-shortcuts dialog (`?`), collapsible deadline strip (remembered, dark-mode contrast and narrow-width labels fixed), three-column Inbox at ≥1920px with capped Pipeline columns and wider Settings pages, two-line rows plus a tighter Compact mode, detail action bar with a **More** menu, sidebar Activity popover.

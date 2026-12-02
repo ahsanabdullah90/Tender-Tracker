@@ -36,7 +36,7 @@ Public procurement in Pakistan is fragmented across dozens of independent federa
    Gracefully navigates Cloudflare Turnstile challenges and portal authentication barriers by launching dedicated interactive browser sessions while isolating session cookies for subsequent headless passes.
 
 8. **Full-Lifecycle Bid Pipeline & Automated Retention**:
-   Tracks bids through 6 deterministic stages: `New Opportunity` $\rightarrow$ `Under Review` $\rightarrow$ `Preparing Bid` $\rightarrow$ `Submitted` $\rightarrow$ `Won` (or `Passed`), supported by an interactive Kanban Board, 5-week Gantt timeline, and automated dossier slimming/reconciliation (`retention.ts`).
+   Tracks bids through 6 deterministic stages: `New Opportunity` $\rightarrow$ `Under Review` $\rightarrow$ `Preparing Bid` $\rightarrow$ `Submitted` $\rightarrow$ `Won` / `Lost` (or `Passed` when not bidding), supported by an interactive Kanban Board, 5-week Gantt timeline, and automated dossier slimming/reconciliation (`retention.ts`).
 
 ---
 

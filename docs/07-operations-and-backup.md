@@ -9,7 +9,7 @@ The production operational environment contains Ahsan Abdullah's private bids, h
 2. **Atomic Write-Ahead Logging (WAL)**:
    SQLite WAL ensures database integrity even during power outages or unexpected process terminations.
 3. **No Irreversible Deletions Without Safe Confirmation**:
-   The "Clear Inbox" routine purges only unreviewed `New Opportunity` items; active pipeline stages (`Under Review`, `Preparing Bid`, `Submitted`, `Won`) and starred bookmarks are strictly retained.
+   The "Clear Inbox" routine purges only unreviewed `New Opportunity` items; active pipeline stages (`Under Review`, `Preparing Bid`, `Submitted`, `Won`, `Lost`) and starred bookmarks are strictly retained.
 
 ---
 

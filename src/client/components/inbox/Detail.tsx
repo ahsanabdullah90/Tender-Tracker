@@ -522,6 +522,7 @@ export function Detail({
           currentTender.pipeline_status === 'Preparing Bid' ||
           currentTender.pipeline_status === 'Submitted' ||
           currentTender.pipeline_status === 'Won' ||
+          currentTender.pipeline_status === 'Lost' ||
           Boolean(currentTender.gap_report)) && (
           <Tabs
             label="Tender workspace sections"
@@ -533,7 +534,8 @@ export function Detail({
               ...(currentTender.pipeline_status === 'Under Review' ||
               currentTender.pipeline_status === 'Preparing Bid' ||
               currentTender.pipeline_status === 'Submitted' ||
-              currentTender.pipeline_status === 'Won'
+              currentTender.pipeline_status === 'Won' ||
+              currentTender.pipeline_status === 'Lost'
                 ? [{ id: 'studio' as const, label: 'Proposal Studio' }]
                 : [])
             ]}

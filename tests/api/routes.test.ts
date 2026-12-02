@@ -177,6 +177,19 @@ describe('Server API Routes', () => {
       expect(updated?.pipeline_status).toBe('Preparing Bid');
       expect(updated?.status_notes).toBe('Shortlisted for technical response');
     });
+
+    it('accepts the Lost outcome and includes it in pipeline CSV exports (3.1)', async () => {
+      insertTestTender('t-lost', { pipeline_status: 'Submitted', title: 'Lost Bid Export' });
+
+      const res = await request(app).patch('/api/tenders/t-lost/status').send({ status: 'Lost' });
+      expect(res.status).toBe(200);
+      expect(getTenderById('t-lost')?.pipeline_status).toBe('Lost');
+
+      const csv = await request(app).get('/api/export/csv?scope=pipeline');
+      expect(csv.status).toBe(200);
+      expect(csv.text).toContain('Lost Bid Export');
+      expect(csv.text).toContain('Lost');
+    });
   });
 
   describe('PATCH & POST /api/tenders/:id/notes', () => {

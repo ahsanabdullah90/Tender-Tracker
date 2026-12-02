@@ -19,6 +19,7 @@ import {
 } from '../ui';
 import { Detail, deadlineProvenance, getTenderDocProcessingState, useTick } from './inbox';
 import { PassConfirmModal } from './pipeline/PassConfirmModal';
+import { LostConfirmModal } from './pipeline/LostConfirmModal';
 
 type View = 'board' | 'gantt';
 
@@ -47,11 +48,29 @@ const STAGES: { status: OpportunityStatus; label: string; bar: string }[] = [
   { status: 'Under Review', label: 'Reviewing', bar: 'bg-ink-muted' },
   { status: 'Preparing Bid', label: 'Preparing bid', bar: 'bg-accent' },
   { status: 'Submitted', label: 'Submitted', bar: 'bg-warn' },
-  { status: 'Won', label: 'Won', bar: 'bg-ok' }
+  { status: 'Won', label: 'Won', bar: 'bg-ok' },
+  { status: 'Lost', label: 'Lost', bar: 'bg-danger' }
+];
+
+/** Board columns. Won and Lost share one Outcome column so the board stays four columns wide. */
+export const BOARD_COLUMNS: { id: string; label: string; statuses: OpportunityStatus[]; bar: string }[] = [
+  { id: 'Under Review', label: 'Reviewing', statuses: ['Under Review'], bar: 'bg-ink-muted' },
+  { id: 'Preparing Bid', label: 'Preparing bid', statuses: ['Preparing Bid'], bar: 'bg-accent' },
+  { id: 'Submitted', label: 'Submitted', statuses: ['Submitted'], bar: 'bg-warn' },
+  { id: 'Outcome', label: 'Outcome', statuses: ['Won', 'Lost'], bar: 'bg-ok' }
 ];
 
 const DAY = 86_400_000;
 const stageOf = (s: OpportunityStatus) => STAGES.find(x => x.status === s);
+const isOutcome = (s: OpportunityStatus) => s === 'Won' || s === 'Lost';
+
+/** Won / (Won + Lost) as a whole percentage, or null when no bid has been decided yet. */
+export function winRate(tenders: Pick<Tender, 'pipeline_status'>[]) {
+  const won = tenders.filter(t => t.pipeline_status === 'Won').length;
+  const lost = tenders.filter(t => t.pipeline_status === 'Lost').length;
+  const decided = won + lost;
+  return { won, lost, percent: decided > 0 ? Math.round((won / decided) * 100) : null };
+}
 
 /** Time between publish (or first seen) and closing, as a share already used. */
 function elapsedShare(t: Tender) {
@@ -87,6 +106,8 @@ function Card({ tender, docQueue, onOpen }: { tender: Tender; docQueue?: Documen
         <div className="flex flex-wrap items-center gap-1.5">
           {tender.pipeline_status === 'Won' ? (
             <Chip tone="ok">Won</Chip>
+          ) : tender.pipeline_status === 'Lost' ? (
+            <Chip tone="danger">Lost</Chip>
           ) : (
             <DeadlineChip closingDate={tender.closing_date} />
           )}
@@ -131,9 +152,9 @@ function Board({
 }) {
   return (
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[repeat(4,minmax(0,420px))]">
-      {STAGES.map(stage => {
+      {BOARD_COLUMNS.map(stage => {
         const list = tenders
-          .filter(t => t.pipeline_status === stage.status)
+          .filter(t => stage.statuses.includes(t.pipeline_status))
           .sort((a, b) => {
             if (Boolean(a.needs_review) !== Boolean(b.needs_review)) {
               return a.needs_review ? -1 : 1;
@@ -144,7 +165,7 @@ function Board({
             );
           });
         return (
-          <div key={stage.status} className="flex flex-col gap-3 rounded-xl bg-surface-2 p-3">
+          <div key={stage.id} className="flex flex-col gap-3 rounded-xl bg-surface-2 p-3">
             <div className="flex items-center gap-2 px-1">
               <span className={`h-2 w-2 rounded-full ${stage.bar}`} />
               <h2 className="text-sm font-bold">{stage.label}</h2>
@@ -171,8 +192,8 @@ function PipelineSkeleton() {
       label="Loading pipeline…"
       className="grid gap-4 md:grid-cols-2 xl:grid-cols-[repeat(4,minmax(0,420px))]"
     >
-      {STAGES.map(stage => (
-        <div key={stage.status} className="flex flex-col gap-3 rounded-xl bg-surface-2 p-3">
+      {BOARD_COLUMNS.map(stage => (
+        <div key={stage.id} className="flex flex-col gap-3 rounded-xl bg-surface-2 p-3">
           <div className="flex items-center gap-2 px-1">
             <span className={`h-2 w-2 rounded-full ${stage.bar}`} />
             <span className="text-sm font-bold">{stage.label}</span>
@@ -225,7 +246,7 @@ function GanttRow({ tender: t, onOpen, pct, inAxis }: GanttRowProps) {
             title={`${formatAxisLabel(from)} to ${formatAxisLabel(resultAt)}`}
           />
         ) : (
-          t.pipeline_status !== 'Won' && (
+          !isOutcome(t.pipeline_status) && (
             <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-ink-muted">
               Result date not set
             </span>
@@ -324,6 +345,7 @@ export function PipelineScreen(props: PipelineScreenProps) {
   const [openId, setOpenId] = useState<string | null>(props.focusId ?? null);
   const [showArchive, setShowArchive] = useState(false);
   const [passTarget, setPassTarget] = useState<Tender | null>(null);
+  const [lostTarget, setLostTarget] = useState<Tender | null>(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [lastPassed, setLastPassed] = useState<{ tender: Tender; previousStatus: OpportunityStatus } | null>(null);
   const passUndoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -360,12 +382,9 @@ export function PipelineScreen(props: PipelineScreenProps) {
   const open = tenders.find(t => t.id === openId) ?? null;
 
   const analytics = useMemo(() => {
-    const activeBids = working.filter(t => t.pipeline_status !== 'Won');
+    const activeBids = working.filter(t => !isOutcome(t.pipeline_status));
     const submittedCount = working.filter(t => t.pipeline_status === 'Submitted').length;
-    const wonCount = working.filter(t => t.pipeline_status === 'Won').length;
-    const passedCount = passed.length;
-    const decided = wonCount + passedCount;
-    const winRatePercent = decided > 0 ? Math.round((wonCount / decided) * 100) : null;
+    const rate = winRate(working);
     const nowMs = Date.now();
     const closing7dCount = activeBids.filter(t => {
       if (!t.closing_date) return false;
@@ -382,13 +401,13 @@ export function PipelineScreen(props: PipelineScreenProps) {
     return {
       activeCount: activeBids.length,
       submittedCount,
-      wonCount,
-      passedCount,
-      winRatePercent,
+      wonCount: rate.won,
+      lostCount: rate.lost,
+      winRatePercent: rate.percent,
       closing7dCount,
       topDomain
     };
-  }, [working, passed.length]);
+  }, [working]);
 
   const stageButtons = open && (
     <>
@@ -399,7 +418,11 @@ export function PipelineScreen(props: PipelineScreenProps) {
           variant={open.pipeline_status === s.status ? 'primary' : 'secondary'}
           aria-pressed={open.pipeline_status === s.status}
           disabled={updatingStatus}
-          onClick={() => void handleStatusChange(open.id, s.status)}
+          onClick={() =>
+            s.status === 'Lost' && open.pipeline_status !== 'Lost'
+              ? setLostTarget(open)
+              : void handleStatusChange(open.id, s.status)
+          }
         >
           {s.label}
         </Button>
@@ -443,11 +466,16 @@ export function PipelineScreen(props: PipelineScreenProps) {
         </Panel>
         <Panel className="p-3">
           <div className="text-xs text-ink-muted">Win Rate</div>
-          <div className="mt-1 font-mono text-lg font-bold">
+          <div className="mt-1 font-mono text-lg font-bold" data-testid="win-rate">
             {analytics.winRatePercent !== null ? `${analytics.winRatePercent}%` : '—'}
           </div>
-          <div className="text-2xs text-ink-muted">
-            {analytics.wonCount}W / {analytics.passedCount}L
+          <div
+            className="text-2xs text-ink-muted"
+            title="Win rate counts won and lost bids. Passed tenders are not bids."
+          >
+            {analytics.winRatePercent !== null
+              ? `${analytics.wonCount} won · ${analytics.lostCount} lost`
+              : 'No results recorded yet'}
           </div>
         </Panel>
         <Panel className="p-3">
@@ -631,6 +659,19 @@ export function PipelineScreen(props: PipelineScreenProps) {
               passUndoTimerRef.current = null;
               setLastPassed(null);
             }, 120_000);
+          }}
+        />
+      )}
+
+      {lostTarget && (
+        <LostConfirmModal
+          key={lostTarget.id}
+          tender={lostTarget}
+          isOpen={Boolean(lostTarget)}
+          onClose={() => setLostTarget(null)}
+          onConfirmLost={async tenderId => {
+            await props.onStatusChange(tenderId, 'Lost');
+            setLostTarget(null);
           }}
         />
       )}

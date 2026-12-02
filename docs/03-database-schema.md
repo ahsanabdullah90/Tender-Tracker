@@ -227,7 +227,7 @@ The primary entity representing scraped, matched, and tracked procurement opport
 | `embedding` | `BLOB` | `NULL` | Tagged 384-dimensional float32 vector (`model`-tagged `all-MiniLM-L6-v2` or `fast`-tagged fallback). |
 | `semantic_score` | `REAL` | `DEFAULT 0` | Cosine similarity score against the best-matching active domain track. |
 | `has_corrigendum` | `INTEGER`| `DEFAULT 0` | Flag (0 or 1) indicating active amendment notice. |
-| `pipeline_status` | `TEXT` | `DEFAULT 'New Opportunity'` | Status constrained to `TENDER_STATUSES` (`New Opportunity`, `Watching`, `Under Review`, `Preparing Bid`, `Submitted`, `Won`, `Passed`). |
+| `pipeline_status` | `TEXT` | `DEFAULT 'New Opportunity'` | Status constrained to `TENDER_STATUSES` (`New Opportunity`, `Watching`, `Under Review`, `Preparing Bid`, `Submitted`, `Won`, `Lost`, `Passed`). The column has no SQL `CHECK` constraint, so adding `Lost` (UI/UX Phase 3.1) needed no migration and changed no existing row. |
 | `status_notes` | `TEXT` | `DEFAULT ''` | Operator private notes and reminders. |
 | `gap_report` | `TEXT` | `NULL` | Optional JSON report from Compliance Gap Analysis containing area, missing requirements, risk level, and recommendations. |
 | `result_expected_date` | `TEXT` | `NULL` | Target date when bid award results are expected (YYYY-MM-DD). |

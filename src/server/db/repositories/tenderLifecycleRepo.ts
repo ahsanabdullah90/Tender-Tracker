@@ -25,7 +25,7 @@ export const UNDATED_MAX_AGE_DAYS = 90;
 export const TENDER_SERVICES_UNDATED_MAX_AGE_DAYS = 21;
 
 /** Pipeline stages after triage; a tender that reached any of them is history worth keeping. */
-const PIPELINE_STAGES_SQL = "'Under Review', 'Preparing Bid', 'Submitted', 'Won'";
+const PIPELINE_STAGES_SQL = "'Under Review', 'Preparing Bid', 'Submitted', 'Won', 'Lost'";
 
 /**
  * The date an undated tender is aged from: its publish date when the portal stated one, otherwise

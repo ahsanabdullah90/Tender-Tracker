@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { PipelineScreen } from '../../src/client/components/PipelineScreen.js';
+import { PipelineScreen, winRate } from '../../src/client/components/PipelineScreen.js';
 import type { Tender } from '../../src/shared/types.js';
 
 describe('PipelineScreen component', () => {
@@ -165,7 +165,8 @@ describe('PipelineScreen component', () => {
     expect(screen.getByText('Reviewing')).toBeInTheDocument();
     expect(screen.getByText('Preparing bid')).toBeInTheDocument();
     expect(screen.getByText('Submitted')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Won' })).toBeInTheDocument();
+    // Won and Lost share one Outcome column (3.1).
+    expect(screen.getByRole('heading', { name: 'Outcome' })).toBeInTheDocument();
 
     expect(screen.getByText('National Data Center Storage Array Expansion')).toBeInTheDocument();
     expect(screen.getByText('School IT Lab Setup')).toBeInTheDocument();
@@ -488,6 +489,7 @@ describe('PipelineScreen component', () => {
     const analyticsTenders: Tender[] = [
       { ...samplePipelineTenders[0], id: 'p-win-1', pipeline_status: 'Won', domain_tracks: ['Solar Energy'] },
       { ...samplePipelineTenders[0], id: 'p-pass-1', pipeline_status: 'Passed', domain_tracks: ['IT'] },
+      { ...samplePipelineTenders[0], id: 'p-lost-1', pipeline_status: 'Lost', domain_tracks: ['IT'] },
       { ...samplePipelineTenders[0], id: 'p-sub-1', pipeline_status: 'Submitted', domain_tracks: ['Solar Energy'] }
     ];
 
@@ -505,11 +507,76 @@ describe('PipelineScreen component', () => {
 
     expect(screen.getByText('Win Rate')).toBeInTheDocument();
     expect(screen.getByText('50%')).toBeInTheDocument();
-    expect(screen.getByText('1W / 1L')).toBeInTheDocument();
+    // Win rate is Won / (Won + Lost); Passed tenders were never bids (3.1).
+    expect(screen.getByText('1 won · 1 lost')).toBeInTheDocument();
     expect(screen.getByText('Solar Energy')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Export Pipeline Calendar/i })).toHaveAttribute(
       'href',
       '/api/export/ics?scope=pipeline'
     );
+  });
+
+  it('shows a dash for win rate when no bid is won or lost, ignoring Passed (3.1)', () => {
+    render(
+      <PipelineScreen
+        tenders={[
+          { ...samplePipelineTenders[0], id: 'p-pass-1', pipeline_status: 'Passed' },
+          { ...samplePipelineTenders[0], id: 'p-sub-1', pipeline_status: 'Submitted' }
+        ]}
+        corrigenda={[]}
+        onStatusChange={vi.fn()}
+        onAcknowledgeCorrigendum={vi.fn()}
+        onSaveNotes={vi.fn()}
+        onToggleBookmark={vi.fn()}
+        onSetResultDate={vi.fn()}
+      />
+    );
+    expect(screen.getByTestId('win-rate')).toHaveTextContent('—');
+    expect(screen.getByText('No results recorded yet')).toBeInTheDocument();
+  });
+
+  it('winRate helper counts only Won and Lost', () => {
+    const s = (pipeline_status: Tender['pipeline_status']) => ({ pipeline_status });
+    expect(winRate([s('Won'), s('Passed'), s('Passed')]).percent).toBe(100);
+    expect(winRate([s('Won'), s('Lost'), s('Lost')]).percent).toBe(33);
+    expect(winRate([s('Submitted'), s('Passed')]).percent).toBeNull();
+  });
+
+  it('shows Lost tenders in the Outcome column with a Lost chip', () => {
+    render(
+      <PipelineScreen
+        tenders={[{ ...samplePipelineTenders[0], id: 'p-lost-1', title: 'Lost Bid Tender', pipeline_status: 'Lost' }]}
+        corrigenda={[]}
+        onStatusChange={vi.fn()}
+        onAcknowledgeCorrigendum={vi.fn()}
+        onSaveNotes={vi.fn()}
+        onToggleBookmark={vi.fn()}
+        onSetResultDate={vi.fn()}
+      />
+    );
+    const card = screen.getByRole('button', { name: /Lost Bid Tender/ });
+    expect(card).toHaveTextContent('Lost');
+  });
+
+  it('asks for confirmation before marking a bid as Lost (3.1)', async () => {
+    const user = userEvent.setup();
+    const onStatusChange = vi.fn().mockResolvedValue(undefined);
+    render(
+      <PipelineScreen
+        tenders={[{ ...samplePipelineTenders[0], id: 'p-sub-9', title: 'Submitted Bid', pipeline_status: 'Submitted' }]}
+        corrigenda={[]}
+        onStatusChange={onStatusChange}
+        onAcknowledgeCorrigendum={vi.fn()}
+        onSaveNotes={vi.fn()}
+        onToggleBookmark={vi.fn()}
+        onSetResultDate={vi.fn()}
+        focusId="p-sub-9"
+      />
+    );
+    await user.click(screen.getByRole('button', { name: 'Lost', pressed: false }));
+    expect(onStatusChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: /Mark this bid as lost/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Mark as lost' }));
+    expect(onStatusChange).toHaveBeenCalledWith('p-sub-9', 'Lost');
   });
 });

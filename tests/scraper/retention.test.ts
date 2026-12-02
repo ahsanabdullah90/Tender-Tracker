@@ -174,6 +174,27 @@ describe('Retention Lifecycle Daemon', () => {
     expect(check?.pipeline_status).toBe('Preparing Bid');
   });
 
+  it('keeps Lost bids like Won ones: never slimmed, purged or expired (3.1)', () => {
+    db.prepare(
+      `
+      INSERT INTO tenders (
+        id, canonical_id, title, organization, portal_id, portal_name, direct_url,
+        domain_tracks, matched_keywords, match_score, publish_date, closing_date,
+        description, pipeline_status, is_bookmarked
+      ) VALUES (?, ?, 'Lost Bid', 'Org 5', 'epads', 'Federal PPRA', 'https://example.com/5',
+        '[]', '["kw"]', 95, '2026-01-01', date('now', '-120 days'),
+        'Kept as history', 'Lost', 0)
+    `
+    ).run(tenderTrackedActive, tenderTrackedActive);
+
+    runRetentionCycle({ dryRun: false });
+
+    const check = getTenderById(tenderTrackedActive);
+    expect(check?.pipeline_status).toBe('Lost');
+    expect(check?.description).toBe('Kept as history');
+    expect(check?.slimmed_at ?? null).toBeNull();
+  });
+
   it('retires slim Passed tenders older than 10 days post-closing', () => {
     // Passed and slimmed tender closed 15 days ago
     db.prepare(

@@ -5,8 +5,12 @@ export const TENDER_STATUSES = [
   'Preparing Bid',
   'Submitted',
   'Won',
+  'Lost',
   'Passed'
 ] as const;
+
+/** Decided outcomes of a submitted bid. Lost means submitted but not awarded; Passed means we chose not to bid. */
+export const OUTCOME_STATUSES = ['Won', 'Lost'] as const;
 
 export type OpportunityStatus = (typeof TENDER_STATUSES)[number];
 

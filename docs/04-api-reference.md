@@ -53,7 +53,7 @@ The server responds with `application/json` unless streaming files or Server-Sen
 ### `GET /api/tenders`
 Returns a list of all active opportunities.
 - **Query Parameters**:
-  - `status` *(optional)*: Filter by pipeline status (`New Opportunity`, `Watching`, `Under Review`, `Preparing Bid`, `Submitted`, `Won`, `Passed`, or comma-separated list e.g. `New Opportunity,Watching`).
+  - `status` *(optional)*: Filter by pipeline status (`New Opportunity`, `Watching`, `Under Review`, `Preparing Bid`, `Submitted`, `Won`, `Lost`, `Passed`, or comma-separated list e.g. `New Opportunity,Watching`).
   - `track` *(optional)*: Filter by matched domain track.
   - `portal` / `portalId` *(optional)*: Filter by originating portal identifier (`epms_ppra`, `punjab_eproc`, etc.).
   - `search` *(optional)*: FTS5 prefix + semantic fallback text query matched against title, organization, reference number, description, and extracted PDF/DOCX text (`extracted_text`).
@@ -126,14 +126,15 @@ Updates the pipeline status of a tender.
     "notes": "Reviewed specifications; viable commercial opportunity."
   }
   ```
-- **Validation**: Must be one of the seven valid `TENDER_STATUSES`:
+- **Validation**: Must be one of the eight valid `TENDER_STATUSES`:
   - `New Opportunity`
   - `Watching`
   - `Under Review`
   - `Preparing Bid`
   - `Submitted`
   - `Won`
-  - `Passed`
+  - `Lost` (submitted, not awarded; counts towards win rate)
+  - `Passed` (chose not to bid)
 - **Response**: `200 OK` or `400 Bad Request`.
 
 ### `PATCH /api/tenders/:id/notes`

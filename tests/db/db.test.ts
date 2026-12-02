@@ -265,6 +265,24 @@ describe('Database and Repository Layer', () => {
       expect(auditLogs[0].notes).toBe('Reviewing RFP terms');
     });
 
+    it('records a Lost outcome without touching passed_at or other tenders (3.1)', () => {
+      insertSampleTender('t-1', { pipeline_status: 'Submitted' });
+      insertSampleTender('t-2', { pipeline_status: 'Won' });
+      insertSampleTender('t-3', { pipeline_status: 'Passed' });
+
+      expect(updateTenderStatus('t-1', 'Lost', 'Awarded to another firm')).toBe(true);
+      const lost = getTenderById('t-1');
+      expect(lost?.pipeline_status).toBe('Lost');
+      expect(lost?.passed_at ?? null).toBeNull();
+      expect(getTenderById('t-2')?.pipeline_status).toBe('Won');
+      expect(getTenderById('t-3')?.pipeline_status).toBe('Passed');
+
+      const log = db
+        .prepare('SELECT previous_status, new_status FROM pipeline_audit_logs WHERE tender_id = ?')
+        .get('t-1') as { previous_status: string; new_status: string };
+      expect(log).toEqual({ previous_status: 'Submitted', new_status: 'Lost' });
+    });
+
     it('returns false when updating status of non-existent tender', () => {
       expect(updateTenderStatus('missing', 'Won')).toBe(false);
     });
@@ -604,6 +622,20 @@ describe('Database and Repository Layer', () => {
       expect(stats.totalTracked).toBe(2);
       expect(stats.closingSoon).toBe(1);
       expect(stats.inPipeline).toBe(1);
+    });
+
+    it('leaves decided Lost bids out of closing-soon and in-pipeline counts (3.1)', () => {
+      const closingTomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+      db.prepare(
+        `
+        INSERT INTO tenders (id, canonical_id, portal_id, portal_name, reference_no, title, organization, direct_url, closing_date, pipeline_status)
+        VALUES ('kpi-l', 'kpi-l', 'epads', 'PPRA', 'REF-KL', 'Lost one', 'Org', 'http://l', ?, 'Lost')
+      `
+      ).run(closingTomorrow);
+
+      const stats = getKpiStats();
+      expect(stats.closingSoon).toBe(0);
+      expect(stats.inPipeline).toBe(0);
     });
 
     it('HLT-4: counts online portals in KPI stats and excludes selector_broken portals', () => {

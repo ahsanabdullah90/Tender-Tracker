@@ -43,7 +43,7 @@ This document is the design reference for expanding Tender Tracker from discover
 
 **UI placement rules:**
 - Inbox stays a triage surface only (Track / Watch for Extension / Pass / BidBrief).
-- The **Proposal Studio** appears on tracked bids (`Under Review`, `Preparing Bid`, `Submitted`, and `Won`) as a section of the tender detail pane.
+- The **Proposal Studio** appears on tracked bids (`Under Review`, `Preparing Bid`, `Submitted`, `Won`, and `Lost`) as a section of the tender detail pane.
 - The **Firm Vault** is a tab in the existing Sources & Configuration screen (`src/client/components/sources/`): Domain Tracks | Portals | Firm Vault | Settings.
 
 ---
@@ -57,7 +57,7 @@ This document is the design reference for expanding Tender Tracker from discover
 | 3. Evaluate & Clarify | `Under Review` | Bid Team selection, RFP Forms Inventory, **Compliance Gap Analyzer** (interactive on-screen gap cards + `gap_report`), Pack 1 (Go/No-Go & Compliance), Pack 2 (Pre-Bid Queries) |
 | 4. Create Proposal | `Preparing Bid` | Pack 3 (Technical Proposal), Pack 4 (Submission & Declarations), Financial Framework (`.xlsx`), Custom Documents |
 | 5. Submit | `Submitted` | Submitted snapshot (frozen final files) and post-bid clarification letters via Custom Documents |
-| 6. Award & Post-Mortem | `Won` / `Passed` | Win/loss reason note; optional promotion of reviewed content into Vault cards |
+| 6. Award & Post-Mortem | `Won` / `Lost` / `Passed` | Win/loss reason note; optional promotion of reviewed content into Vault cards |
 
 Stages 5–6 deliberately reuse existing mechanisms (snapshot + Custom Documents + notes) instead of adding new modules.
 

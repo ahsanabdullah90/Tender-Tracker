@@ -88,8 +88,10 @@ stateDiagram-v2
    The bid has been formally delivered (physically by courier or electronically via e-Procurement / EPMS). The tender awaits opening and technical evaluation.
 6. **`Won` (Pipeline)**:
    Contract awarded to Ahsan Abdullah / operating entity. Successfully closed opportunity.
-7. **`Passed` (Archive)**:
-   Tenders that were disqualified, unviable, cancelled by the procuring authority, or lost. Passed records are excluded from active board views but preserved with notes for historical intelligence.
+7. **`Lost` (Pipeline outcome)**:
+   The bid was submitted but awarded to someone else. Shown with `Won` in the board's **Outcome** column and kept as history like `Won` (never slimmed or purged by retention). Win rate is `Won / (Won + Lost)`; it shows a dash until at least one bid is decided.
+8. **`Passed` (Archive)**:
+   Tenders we chose not to bid on: disqualified, unviable, or cancelled by the procuring authority. Passed tenders are not bids, so they do not count towards win rate. Passed records are excluded from active board views but preserved with notes for historical intelligence.
 
 ---
 
