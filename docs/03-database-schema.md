@@ -245,7 +245,7 @@ The primary entity representing scraped, matched, and tracked procurement opport
 | `review_reason` | `TEXT` | `NULL` | Machine/human-readable reason (`deadline_moved_earlier: ...`, `corrigendum_cancelled`, `uncertain_past_deadline: ...`, `excluded_terms_in_documents: ...`). |
 
 ### `document_ingest_jobs`
-Durable retry queue for tender document downloads and extraction. Rows are deleted with their tender (`ON DELETE CASCADE`). All access goes through `src/server/db/repositories/ingestJobsRepo.ts`.
+Durable retry queue for tender document downloads and extraction. Rows are deleted with their tender (`ON DELETE CASCADE`). All access goes through `src/server/db/repositories/ingestJobsRepo.ts` and its status queries in `ingestJobStatusRepo.ts`.
 
 | Column | Type | Notes |
 |---|---|---|

@@ -19,12 +19,6 @@ const HARD_MAX_LINES = 850;
 const RATCHET_SLACK = 25;
 
 const ALLOWLIST: Record<string, { max: number; reason: string }> = {
-  'src/server/db/repositories/tenderIngestRepo.ts': {
-    max: 682,
-    reason: 'Ingest upsert and dossier merge transaction.'
-  },
-  'src/server/db/repositories/ingestJobsRepo.ts': { max: 679, reason: 'Document job queue state machine.' },
-  'src/server/scrapers/tenderAnalysis.ts': { max: 670, reason: 'Detail page analysis pipeline.' },
   'src/server/scrapers/parserHelpers.ts': { max: 665, reason: 'Shared DOM extraction helpers used by every adapter.' },
   'src/server/domain/dateParser.ts': { max: 663, reason: 'Pakistani date formats and deadline reconciliation rules.' },
   'src/server/services/ocrService.ts': {

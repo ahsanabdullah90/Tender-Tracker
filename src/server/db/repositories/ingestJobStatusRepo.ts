@@ -1,0 +1,250 @@
+import type Database from 'better-sqlite3';
+import { db, safeJsonParse } from '../connection.js';
+
+/**
+ * Job status types, per-tender job summaries / doc_fetch_status derivation, queue counts and failed-job
+ * listing for the durable ingest queue. Split out of ingestJobsRepo.ts (GOV-10); that module re-exports
+ * everything here, so callers keep importing from ingestJobsRepo.ts.
+ */
+
+export type IngestJobStatus = 'pending' | 'processing' | 'done' | 'failed';
+export type DocFetchStatus = 'none' | 'pending' | 'partial' | 'complete' | 'failed';
+
+export interface IngestJob {
+  id: string;
+  tender_id: string;
+  url: string;
+  label: string | null;
+  priority: number;
+  attempts: number;
+  max_attempts: number;
+  status: IngestJobStatus;
+  lease_until: string | null;
+  last_error: string | null;
+  next_retry_at: string;
+  created_at: string;
+}
+
+export interface FailedDocumentJobView {
+  id: string;
+  tender_id: string;
+  tender_title: string;
+  portal_id: string;
+  portal_name: string;
+  doc_url: string;
+  doc_label: string;
+  attempts: number;
+  max_attempts: number;
+  last_error: string | null;
+  updated_at: string;
+}
+
+/** Lists failed document ingest jobs joined with tender metadata for operator inspection/retry. */
+export function listFailedDocumentJobs(limit: number = 50): FailedDocumentJobView[] {
+  const safeLimit = Math.max(1, Math.min(200, Math.floor(limit) || 50));
+  return db
+    .prepare(
+      `
+    SELECT j.id, j.tender_id, COALESCE(t.title, j.tender_id) AS tender_title,
+           COALESCE(t.portal_id, '') AS portal_id, COALESCE(t.portal_name, '') AS portal_name,
+           j.url AS doc_url, COALESCE(j.label, '') AS doc_label,
+           j.attempts, j.max_attempts, j.last_error,
+           COALESCE(j.next_retry_at, j.created_at) AS updated_at
+    FROM document_ingest_jobs j
+    LEFT JOIN tenders t ON t.id = j.tender_id
+    WHERE j.status = 'failed'
+    ORDER BY j.created_at DESC
+    LIMIT ?
+  `
+    )
+    .all(safeLimit) as FailedDocumentJobView[];
+}
+
+export interface DocumentQueueCounts {
+  readyPending: number;
+  readyTenders: number;
+  awaitingScopePending: number;
+  awaitingScopeTenders: number;
+  totalPending: number;
+  processing: number;
+  processingTenders: number;
+  activeTenderIds: string[];
+}
+
+export function getDocumentQueueCounts(): DocumentQueueCounts {
+  const row = db
+    .prepare(
+      `
+    SELECT
+      SUM(CASE WHEN j.status = 'pending' AND t.ingestion_status = 'ready' THEN 1 ELSE 0 END) AS readyPending,
+      COUNT(DISTINCT CASE WHEN j.status = 'pending' AND t.ingestion_status = 'ready' THEN j.tender_id END) AS readyTenders,
+      SUM(CASE WHEN j.status = 'pending' AND t.ingestion_status = 'awaiting_scope' THEN 1 ELSE 0 END) AS awaitingScopePending,
+      COUNT(DISTINCT CASE WHEN j.status = 'pending' AND t.ingestion_status = 'awaiting_scope' THEN j.tender_id END) AS awaitingScopeTenders,
+      SUM(CASE WHEN j.status = 'pending' THEN 1 ELSE 0 END) AS totalPending,
+      SUM(CASE WHEN j.status = 'processing' THEN 1 ELSE 0 END) AS processing,
+      COUNT(DISTINCT CASE WHEN j.status = 'processing' THEN j.tender_id END) AS processingTenders
+    FROM document_ingest_jobs j
+    LEFT JOIN tenders t ON t.id = j.tender_id
+    WHERE j.status IN ('pending', 'processing')
+  `
+    )
+    .get() as
+    | {
+        readyPending: number | null;
+        readyTenders: number | null;
+        awaitingScopePending: number | null;
+        awaitingScopeTenders: number | null;
+        totalPending: number | null;
+        processing: number | null;
+        processingTenders: number | null;
+      }
+    | undefined;
+
+  const activeRows = db
+    .prepare(
+      `
+    SELECT DISTINCT tender_id FROM document_ingest_jobs WHERE status = 'processing'
+  `
+    )
+    .all() as { tender_id: string }[];
+
+  return {
+    readyPending: row?.readyPending || 0,
+    readyTenders: row?.readyTenders || 0,
+    awaitingScopePending: row?.awaitingScopePending || 0,
+    awaitingScopeTenders: row?.awaitingScopeTenders || 0,
+    totalPending: row?.totalPending || 0,
+    processing: row?.processing || 0,
+    processingTenders: row?.processingTenders || 0,
+    activeTenderIds: activeRows.map(r => r.tender_id)
+  };
+}
+
+/**
+ * Repairs tenders whose stored `doc_fetch_status` ('pending' or 'none') has drifted from
+ * `document_ingest_jobs` and `cached_dossiers` (e.g. a tender left at 'pending' with 0 jobs, or
+ * at 'none' despite already having cached dossiers). Returns how many rows were reconciled.
+ */
+export function reconcileStaleTenderDocFetchStatuses(): number {
+  const candidates = db
+    .prepare(
+      `
+    SELECT id, COALESCE(doc_fetch_status, 'none') AS doc_fetch_status, cached_dossiers
+    FROM tenders
+    WHERE COALESCE(doc_fetch_status, 'none') IN ('pending', 'none')
+  `
+    )
+    .all() as { id: string; doc_fetch_status: string; cached_dossiers: string }[];
+
+  const setStatus = db.prepare(`UPDATE tenders SET doc_fetch_status = ? WHERE id = ?`);
+  let reconciled = 0;
+
+  const tx = db.transaction(() => {
+    for (const row of candidates) {
+      const summary = getJobSummaryForTender(row.id);
+      const dossiers = safeJsonParse<unknown[]>(row.cached_dossiers, []);
+      let expected: DocFetchStatus;
+      if (summary.total === 0) {
+        expected = dossiers.length > 0 ? 'complete' : 'none';
+      } else {
+        const derived = deriveDocFetchStatus(summary);
+        expected = derived === 'none' && dossiers.length > 0 ? 'complete' : derived;
+      }
+      if (expected !== row.doc_fetch_status) {
+        reconciled += setStatus.run(expected, row.id).changes;
+      }
+    }
+  });
+  tx();
+  return reconciled;
+}
+
+export interface JobSummary {
+  pending: number;
+  processing: number;
+  done: number;
+  failed: number;
+  total: number;
+}
+
+export function getJobSummaryForTender(tenderId: string, database: Database.Database = db): JobSummary {
+  const rows = database
+    .prepare(
+      `
+    SELECT status, COUNT(*) AS n FROM document_ingest_jobs WHERE tender_id = ? GROUP BY status
+  `
+    )
+    .all(tenderId) as { status: IngestJobStatus; n: number }[];
+  const summary: JobSummary = { pending: 0, processing: 0, done: 0, failed: 0, total: 0 };
+  for (const r of rows) {
+    if (r.status in summary) summary[r.status] = r.n;
+    summary.total += r.n;
+  }
+  return summary;
+}
+
+export function countPendingDocumentJobs(): number {
+  const row = db.prepare(`SELECT COUNT(*) AS n FROM document_ingest_jobs WHERE status = 'pending'`).get() as
+    { n: number } | undefined;
+  return row?.n || 0;
+}
+
+export function getJobsForTender(tenderId: string): IngestJob[] {
+  return db
+    .prepare(
+      `
+    SELECT * FROM document_ingest_jobs WHERE tender_id = ? ORDER BY priority ASC, created_at ASC
+  `
+    )
+    .all(tenderId) as IngestJob[];
+}
+
+/**
+ * Derives a tender's doc_fetch_status from its jobs: any job still queued/running → 'pending';
+ * otherwise all done → 'complete', all failed → 'failed', a mix → 'partial', no jobs → 'none'.
+ */
+export function deriveDocFetchStatus(summary: JobSummary): DocFetchStatus {
+  if (summary.total === 0) return 'none';
+  if (summary.pending + summary.processing > 0) return 'pending';
+  if (summary.failed === 0) return 'complete';
+  if (summary.done === 0) return 'failed';
+  return 'partial';
+}
+
+/** Recomputes and stores a tender's doc_fetch_status from its jobs. Returns the new status. */
+export function refreshTenderDocFetchStatus(tenderId: string, database: Database.Database = db): DocFetchStatus {
+  const status = deriveDocFetchStatus(getJobSummaryForTender(tenderId, database));
+  database.prepare('UPDATE tenders SET doc_fetch_status = ? WHERE id = ?').run(status, tenderId);
+  return status;
+}
+
+/**
+ * Returns SPPRA tenders whose initial listing document job failed permanently and have a `pdid=`
+ * parameter in `direct_url` with no other active or completed jobs yet.
+ */
+export function getFailedSppraTendersNeedingPublishedDocDiscovery(
+  limit: number = 50,
+  database: Database.Database = db
+): { id: string; direct_url: string }[] {
+  return database
+    .prepare(
+      `
+    SELECT t.id, t.direct_url
+    FROM tenders t
+    WHERE t.portal_id = 'sppra'
+      AND t.direct_url LIKE '%pdid=%'
+      AND t.pipeline_status != 'Passed'
+      AND t.doc_fetch_status = 'failed'
+      AND NOT EXISTS (
+        SELECT 1 FROM document_ingest_jobs j
+        WHERE j.tender_id = t.id AND j.status IN ('pending', 'processing', 'done')
+      )
+      AND (
+        SELECT COUNT(*) FROM document_ingest_jobs j
+        WHERE j.tender_id = t.id AND j.status = 'failed'
+      ) = 1
+    LIMIT ?
+  `
+    )
+    .all(limit) as { id: string; direct_url: string }[];
+}

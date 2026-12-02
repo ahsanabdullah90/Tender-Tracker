@@ -98,7 +98,7 @@ Every requirement below exists to protect one of these.
 |---|---|---|---|---|
 | DED-1 | A reference-number match (Tier 1) uses `reference_norm` and needs one supporting signal: organisation similarity ≥ 0.5, title similarity ≥ 0.5, or closing dates within 1.5 days. A reference of 12 or more characters with 2 or more segments needs none. (C1, F3) | `deduplicator.ts` `findCanonicalMatch` | `tests/db/db.test.ts`, `tests/unit/deduplicator.test.ts` | Tested |
 | DED-2 | Reference extraction rejects dates, month-year tokens, fiscal years, file paths and generic prefixes such as `Lot-12`. (F3) | `crawlerEngine.ts` `extractRefFromText`, `referenceNo.ts` | `tests/unit/deduplicator.test.ts` | Tested |
-| DED-3 | Title and semantic matching (Tiers 2 and 3) only consider tenders from other portals. (A3) | `deduplicator.ts`, `tendersRepo.ts` (`findDedupCandidates`) | `tests/unit/system-governance.test.ts` | Tested |
+| DED-3 | Title and semantic matching (Tiers 2 and 3) only consider tenders from other portals. (A3) | `deduplicator.ts`, `tenderDedupRepo.ts` (`findDedupCandidates`) | `tests/unit/system-governance.test.ts` | Tested |
 | DED-4 | Two titles that differ by 1–2 key nouns are never merged. (A3) | `deduplicator.ts` `titlesAreDistinguishable` | `tests/unit/deduplicator.test.ts` | Tested |
 | DED-5 | A tender's own portal is never recorded in `secondary_sources`, and entries are unique by `direct_url`. (B1) | `tendersRepo.ts` | `tests/db/db.test.ts` | Tested |
 | DED-6 | Vectors from the `model` space and the `fast` space are never compared with each other. | `embeddingService.ts` | `tests/unit/embedding-spaces.test.ts` | Tested |
