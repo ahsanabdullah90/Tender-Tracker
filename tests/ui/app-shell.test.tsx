@@ -128,7 +128,8 @@ describe('AppShell component', () => {
     );
 
     expect(screen.getByText(/Scanning Punjab PPRA \(45%\)/)).toBeInTheDocument();
-    const runScanBtn = screen.getByRole('button', { name: /Scanning/ });
+    const runScanBtn = screen.getByRole('button', { name: /^Scanning…$/ });
+    expect(screen.getByTestId('activity-status')).toHaveAccessibleName(/^Activity: Scanning Punjab PPRA \(45%\)/);
     expect(runScanBtn).toBeDisabled();
   });
 
@@ -296,6 +297,8 @@ describe('AppShell component', () => {
     expect(screen.getByRole('button', { name: /Scan now/i })).toBeEnabled();
     expect(screen.getByRole('button', { name: /Run deep multi-page scan/i })).toBeEnabled();
 
+    // Network detail and recheck live in the sidebar Activity popover
+    await user.click(screen.getByTestId('activity-status'));
     await user.click(screen.getByRole('button', { name: /Recheck network connectivity/i }));
     expect(handleRecheck).toHaveBeenCalledTimes(1);
   });
@@ -575,7 +578,7 @@ describe('AppShell component', () => {
     expect(statusAnnouncer).toHaveTextContent('Slow network detected — deep scan held');
   });
 
-  it('keeps interactive controls outside live regions with accessible target size, motion-safe classes, and forced-colors borders', () => {
+  it('keeps interactive controls outside live regions with accessible target size, motion-safe classes, and forced-colors borders', async () => {
     const degradedNet: NetworkStatus = {
       state: 'degraded',
       latencyMs: 2200,
@@ -616,6 +619,8 @@ describe('AppShell component', () => {
     expect(indicator.className).toContain('forced-colors:border');
     expect(indicator.innerHTML).not.toContain('animate-pulse');
 
+    // Network detail and recheck live in the sidebar Activity popover
+    await userEvent.setup().click(screen.getByTestId('activity-status'));
     const recheckBtn = screen.getByRole('button', { name: /Recheck network connectivity/i });
     expect(recheckBtn.closest('[role="status"], [role="alert"]')).toBeNull();
     expect(recheckBtn.className).toContain('min-h-6');

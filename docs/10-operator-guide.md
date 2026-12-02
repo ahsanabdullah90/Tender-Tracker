@@ -59,12 +59,15 @@ Each card says plainly when there is nothing to do. The alerts below also appear
    - **Human verification**: portals waiting for you, each with **Launch browser**.
    - **Portals not responding**: the affected portals, with **Review portals →**.
    - The same amendment count appears on the **Amendments to review** card on **Today**; in the Inbox, the **Amended** filter shows only amended tenders.
-3. **Network Status Indicator (Sidebar Footer)**:
+3. **Activity status line & network status (Sidebar Footer)**:
+   - The footer shows one status line (for example **Synced 10:40**, **Scanning KP PPRA (40%)** or **Offline · scans paused**) above **Scan now**, **Deep** and the theme switch. Small icons on the line flag documents being processed, network trouble, a full scan older than 24 hours or a paused scan.
+   - Click the status line to open **Activity**: network health with **Recheck**, last sync and full-scan age, scan workers, deferred documents, the document queue (**Active now**, **Inbox queue**, **Scope queue**) and any pause reason. Escape or a click elsewhere closes it.
+   - The network indicator inside Activity:
    - Displays shape-distinct status icons alongside labels (`Healthy`, `Slow`, `Offline`), supports Windows High Contrast (Forced Colors) borders, links status details directly to disabled **Scan now** / **Deep** buttons via assistive descriptions, and announces connectivity transitions or scan pauses cleanly without 60s background poll chatter:
    - **`Healthy`**: Normal high-speed mode; both quick and deep scans as well as background PDF downloads run automatically.
    - **`Slow`**: Heavy tasks (**Deep** multi-page scans, upfront PDF downloads, and the background document queue) are automatically held until connectivity recovers to protect data integrity. Lightweight **Quick Scans** (**Scan now** / single-portal refreshes) still run serially with extended timeouts, and all local browsing/editing/searching continues unaffected. Deferred deep scans and document jobs resume automatically once connectivity returns to **Healthy**.
    - **`Offline`**: All network scans and document downloads pause cleanly without corrupting portal health or partial files; local Inbox/Pipeline review, search, notes, and backups remain available.
-   - Click the inline **Recheck** button next to the indicator (or **Recheck Network** in the tray menu) to probe connectivity immediately after switching networks.
+   - Click **Recheck** next to the indicator in Activity (or **Recheck Network** in the tray menu) to probe connectivity immediately after switching networks.
 
 ---
 
@@ -76,7 +79,7 @@ The **Inbox** holds newly discovered opportunities that matched your domain keyw
   - Click **Confirm** to clear the review flag and keep the tender.
   - Click **Pass** in the action bar to move it to Passed; cancelled notices also offer **Pass as cancelled** in the banner.
 - **Automatic Document Fetching & Live Processing Status**:
-  - **Live Sidebar Queue Card**: Whenever documents are processing or queued (including unmatched background listings awaiting scope extraction), the sidebar displays exact live counts for **Active now** (tenders & files currently processing), **Inbox queue** (files & tenders), and **Scope queue** (files & listings).
+  - **Live Sidebar Queue Card**: Whenever documents are processing or queued (including unmatched background listings awaiting scope extraction), the sidebar Activity popover shows exact live counts for **Active now** (tenders & files currently processing), **Inbox queue** (files & tenders), and **Scope queue** (files & listings).
   - **Per-Tender Processing Status**: Each tender card and detail panel (`Saved documents` & `Summary`) explicitly distinguishes **Actively processing**, **Queued in background (`N` file(s))**, **Processed (`N` saved)**, **Download failed (`Retry docs`)**, and **Portal listing only (no files provided)** so you never confuse a queued/processing tender with an empty portal notice.
   - **Immediate Post-Scan Download**: As soon as a portal scan finishes (and 4 seconds after app startup), the background worker immediately downloads bidding documents and notices automatically—prioritizing starred/tracked tenders first, then Inbox tenders closing soonest, ahead of unmatched background listings—and pushes live progress to the sidebar (`Downloading Inbox docs (N left)`).
   - **Instant Auto-Fetch on Open**: If you click into an open tender whose documents have not yet been reached by the background queue (`0` saved documents), Tender Tracker automatically pulls its stored attachment links or detail page (`epms_ppra`, `fde`, `punjab_eproc`) right away and displays them inline under **Saved documents** with **Preview PDF** / **Download** buttons—no need to open the portal in a browser to download files manually.

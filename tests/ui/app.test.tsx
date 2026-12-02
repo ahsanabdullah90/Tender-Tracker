@@ -805,6 +805,8 @@ describe('App root component', () => {
       expect(screen.getByTestId('network-status-indicator')).toHaveTextContent('Network: Healthy (45ms)');
     });
 
+    // Network detail and recheck live in the sidebar Activity popover
+    await userEvent.setup().click(screen.getByTestId('activity-status'));
     const recheckBtn = screen.getByRole('button', { name: /Recheck network connectivity/i });
     await user.click(recheckBtn);
 

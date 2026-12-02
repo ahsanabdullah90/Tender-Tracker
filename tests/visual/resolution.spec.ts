@@ -269,3 +269,41 @@ for (const vp of VIEWPORTS) {
     expect(m.docScrollHeight, 'window itself never scrolls').toBeLessThanOrEqual(m.innerHeight);
   });
 }
+
+test('Dark mode at 1366x768: open deadline strip and Activity popover stay inside the window', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', err => errors.push(err.message));
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.addInitScript(() => {
+    localStorage.setItem('tt_section', 'inbox');
+    localStorage.setItem('tt_theme', 'dark');
+    localStorage.setItem('tt_deadline_strip_open', '1');
+  });
+  await mockApi(page);
+  await page.goto('/');
+  await expect(page.locator('[data-tender-id]').first()).toBeVisible();
+  const strip = page.getByRole('region', { name: 'Closing dates, next 15 days' });
+  await expect(strip).toBeVisible();
+
+  // Day labels must not overlap: each cell's label fits inside its cell.
+  const overlaps = await strip.evaluate(
+    el =>
+      [...el.querySelectorAll('button[aria-label$="closing"]')].filter(cell => {
+        const c = cell.getBoundingClientRect();
+        return [...cell.querySelectorAll('span')].some(s => {
+          const r = s.getBoundingClientRect();
+          return r.width > 0 && (r.left < c.left - 0.5 || r.right > c.right + 0.5);
+        });
+      }).length
+  );
+  expect(overlaps, 'runway labels stay inside their cells').toBe(0);
+
+  await page.getByTestId('activity-status').click();
+  await expect(page.getByRole('dialog', { name: 'Activity' })).toBeVisible();
+  await page.screenshot({ path: path.join(SHOT_DIR, 'dark-strip-activity-1366x768.png') });
+
+  const m = await measure(page);
+  expect(errors).toEqual([]);
+  expect(m.docScrollWidth, 'no horizontal page scroll').toBeLessThanOrEqual(m.innerWidth);
+  expect(m.docScrollHeight, 'no vertical page scroll').toBeLessThanOrEqual(m.innerHeight);
+});

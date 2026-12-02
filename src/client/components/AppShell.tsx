@@ -13,11 +13,12 @@ import {
   Moon,
   Wifi,
   WifiOff,
-  AlertTriangle
+  AlertTriangle,
+  ChevronUp
 } from 'lucide-react';
 import { ScanStatus, NetworkStatus, NetworkState } from '../../shared/types';
 import { ThemePref } from '../theme';
-import { Button } from '../ui';
+import { Button, Flyout } from '../ui';
 
 export type Section = 'today' | 'inbox' | 'pipeline' | 'vault' | 'portals' | 'keywords' | 'settings';
 
@@ -216,6 +217,26 @@ export function AppShell({
   }, [netState, checkingNetwork, netSubtitle]);
 
   const visiblePausedReason = !scanning && scanStatus.pausedReason ? scanStatus.pausedReason : null;
+  const dqLive = scanStatus.docQueue;
+  const docsBusy =
+    !scanning && Boolean(dqLive && (dqLive.isFetching || dqLive.totalPending > 0 || (dqLive.processing ?? 0) > 0));
+  // One status line in the footer; the details live in the Activity popover.
+  const statusLine = scanning
+    ? syncText
+    : isOffline
+      ? 'Offline · scans paused'
+      : isDegraded
+        ? `Slow network · ${syncText}`
+        : syncText;
+  const activitySummary = [
+    syncText,
+    networkStatus ? netLabel.replace('Network: ', 'network ').toLowerCase() : null,
+    isFullScanStale && fullScanAgeHours !== null ? `last full scan ${Math.round(fullScanAgeHours)}h ago` : null,
+    docsBusy ? 'documents processing' : null,
+    visiblePausedReason ? 'scan paused' : null
+  ]
+    .filter(Boolean)
+    .join(', ');
   useEffect(() => {
     if (visiblePausedReason && visiblePausedReason !== prevPausedReasonRef.current) {
       setPoliteAnnouncement(visiblePausedReason);
@@ -325,182 +346,216 @@ export function AppShell({
           <div role="alert" className="sr-only" data-testid="alert-announcer">
             {assertiveAnnouncement}
           </div>
-          {networkStatus && (
-            <div
-              data-testid="network-status-indicator"
-              title={networkStatus.reason || undefined}
-              className={`flex flex-col gap-0.5 ${netContainerClass}`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2 text-xs font-medium">
-                  <NetIcon aria-hidden="true" className={`h-3.5 w-3.5 shrink-0 ${netIconClass}`} />
-                  <span id={netLabelId} className="truncate">
-                    {netLabel}
-                  </span>
-                </div>
-                {onRecheckNetwork && (
-                  <button
-                    type="button"
-                    onClick={onRecheckNetwork}
-                    disabled={checkingNetwork}
-                    aria-label="Recheck network connectivity"
-                    aria-describedby={netSubtitle ? `${netLabelId} ${netDetailId}` : netLabelId}
-                    title="Recheck network connectivity"
-                    className="inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center rounded p-1 opacity-80 transition hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    <RefreshCw
-                      aria-hidden="true"
-                      className={`h-3.5 w-3.5 ${checkingNetwork ? 'motion-safe:animate-spin' : ''}`}
-                    />
-                  </button>
+          <Flyout
+            label="Activity"
+            placement="above"
+            align="start"
+            keepMounted
+            className="w-full"
+            panelClassName="w-72"
+            panelTestId="activity-panel"
+            triggerTestId="activity-status"
+            triggerLabel={`Activity: ${activitySummary}`}
+            triggerTitle="Scan, network and document activity"
+            triggerClassName="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs text-ink-muted hover:bg-surface-2 hover:text-ink aria-expanded:bg-surface-2"
+            triggerContent={
+              <>
+                <span
+                  aria-hidden="true"
+                  className={`h-2 w-2 shrink-0 rounded-full ${scanning ? 'motion-safe:animate-pulse bg-warn' : isOffline || isFullScanStale ? 'bg-danger' : isDegraded || visiblePausedReason ? 'bg-warn' : 'bg-ok'}`}
+                />
+                <span className="min-w-0 flex-1 truncate">{statusLine}</span>
+                {docsBusy && (
+                  <RefreshCw aria-hidden="true" className="h-3 w-3 shrink-0 text-accent motion-safe:animate-spin" />
                 )}
-              </div>
-              {netSubtitle && (
-                <div
-                  id={netDetailId}
-                  className="pl-5 text-2xs leading-snug opacity-90"
-                  data-testid="network-status-detail"
-                >
-                  {netSubtitle}
-                </div>
-              )}
-            </div>
-          )}
-          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-2 text-xs text-ink-muted">
-            <div className="flex items-center gap-2">
-              <span
-                aria-hidden="true"
-                className={`h-2 w-2 shrink-0 rounded-full ${scanning ? 'motion-safe:animate-pulse bg-warn' : isFullScanStale ? 'bg-danger' : 'bg-ok'}`}
-              />
-              <span>{syncText}</span>
-            </div>
-            {fullScanAgeHours !== null && !isFullScanStale && (
-              <span className="text-2xs leading-snug text-ink-muted" data-testid="last-full-scan-indicator">
-                Full: {fullScanAgeHours < 1 ? 'just now' : `${Math.round(fullScanAgeHours)}h ago`}
-              </span>
-            )}
-          </div>
-          {scanning && scanStatus.activePortals && scanStatus.activePortals.length > 1 && (
-            <div
-              data-testid="active-workers"
-              className="truncate px-2 text-2xs text-ink-muted"
-              title={scanStatus.activePortals.join(', ')}
-            >
-              Workers ({scanStatus.activePortals.length}): {scanStatus.activePortals.join(', ')}
-            </div>
-          )}
-          {fullScanAgeHours !== null && isFullScanStale && (
-            <div
-              className="px-2 text-2xs font-semibold leading-snug text-danger"
-              data-testid="last-full-scan-indicator"
-            >
-              ⚠️ Last full scan: {Math.round(fullScanAgeHours)}h ago
-            </div>
-          )}
-          {(() => {
-            const dq = scanStatus.docQueue;
-            const hasLiveDocQueue =
-              !scanning && Boolean(dq && (dq.isFetching || dq.totalPending > 0 || (dq.processing ?? 0) > 0));
-            const docQueueDrained = !scanning && Boolean(dq) && !hasLiveDocQueue;
-            const deferredLines = [
-              (scanStatus.documentsDeferred ?? 0) > 0 &&
-                !hasLiveDocQueue &&
-                !docQueueDrained &&
-                `${scanStatus.documentsDeferred} document(s) moved to background`,
-              (scanStatus.visionDeferred ?? 0) > 0 &&
-                `${scanStatus.visionDeferred} scanned notice(s) waiting for Vision`,
-              (scanStatus.heldForScope ?? 0) > 0 &&
-                !hasLiveDocQueue &&
-                !docQueueDrained &&
-                `${scanStatus.heldForScope} listing(s) held for document scope`
-            ].filter(Boolean);
-            return deferredLines.length > 0 ? (
-              <div className="px-2 text-2xs leading-snug text-ink-muted" data-testid="scan-deferred">
-                {deferredLines.join(' · ')}
-              </div>
-            ) : null;
-          })()}
-          {!scanning &&
-            scanStatus.docQueue &&
-            (scanStatus.docQueue.isFetching ||
-              scanStatus.docQueue.totalPending > 0 ||
-              (scanStatus.docQueue.processing ?? 0) > 0) &&
-            (() => {
-              const dq = scanStatus.docQueue!;
-              const processingFiles = dq.processing ?? 0;
-              const processingTenders = dq.processingTenders ?? 0;
-              const isActivelyProcessing = dq.isFetching || processingFiles > 0;
-              const headline =
-                isActivelyProcessing && dq.readyPending > 0
-                  ? `Downloading Inbox docs (${dq.readyPending} left)`
-                  : isActivelyProcessing && dq.awaitingScopePending > 0
-                    ? `Checking unmatched listings (${dq.awaitingScopePending} left)`
-                    : isActivelyProcessing
-                      ? 'Processing tender documents…'
-                      : dq.readyPending > 0
-                        ? `Inbox docs queued (${dq.readyPending})`
-                        : `Scope check queued (${dq.awaitingScopePending} files)`;
-
-              return (
-                <div
-                  className="flex flex-col gap-1 rounded-lg border border-line bg-surface-2 px-2.5 py-2 text-2xs leading-snug text-ink-muted forced-colors:border"
-                  data-testid="doc-queue-indicator"
-                >
-                  <div className="flex items-center gap-1.5 font-medium text-ink">
-                    {isActivelyProcessing && (
-                      <>
-                        <RefreshCw
-                          aria-hidden="true"
-                          className="h-3 w-3 shrink-0 motion-safe:animate-spin text-accent"
-                        />
-                        <progress
-                          className="sr-only"
-                          aria-label={
-                            dq.readyPending > 0
-                              ? 'Downloading Inbox documents'
-                              : dq.awaitingScopePending > 0
-                                ? 'Checking unmatched listings'
-                                : 'Processing tender documents'
-                          }
-                        />
-                      </>
-                    )}
-                    <span>{headline}</span>
-                  </div>
-                  {(processingFiles > 0 || dq.readyPending > 0 || dq.awaitingScopePending > 0) && (
-                    <div className="flex flex-col gap-0.5 pl-0.5 text-2xs text-ink-muted">
-                      {processingFiles > 0 && (
-                        <div className="font-medium text-accent">
-                          Active now: {processingTenders || 1} {(processingTenders || 1) === 1 ? 'tender' : 'tenders'} ·{' '}
-                          {processingFiles} {processingFiles === 1 ? 'file' : 'files'}
-                        </div>
-                      )}
-                      {dq.readyPending > 0 && (
-                        <div>
-                          Inbox queue: {dq.readyPending} {dq.readyPending === 1 ? 'file' : 'files'}
-                          {dq.readyTenders
-                            ? ` · ${dq.readyTenders} ${dq.readyTenders === 1 ? 'tender' : 'tenders'}`
-                            : ''}
-                        </div>
-                      )}
-                      {dq.awaitingScopePending > 0 && (
-                        <div>
-                          Scope queue: {dq.awaitingScopePending} {dq.awaitingScopePending === 1 ? 'file' : 'files'}
-                          {dq.awaitingScopeTenders
-                            ? ` · ${dq.awaitingScopeTenders} ${dq.awaitingScopeTenders === 1 ? 'listing' : 'listings'}`
-                            : ''}
-                        </div>
+                {networkStatus && netState !== 'online' && (
+                  <NetIcon aria-hidden="true" className={`h-3.5 w-3.5 shrink-0 ${netIconClass}`} />
+                )}
+                {(isFullScanStale || visiblePausedReason) && (
+                  <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-warn" />
+                )}
+                <ChevronUp aria-hidden="true" className="h-3 w-3 shrink-0 opacity-70" />
+              </>
+            }
+          >
+            {() => (
+              <div className="flex flex-col gap-2">
+                <h2 className="px-2 pt-1 text-xs font-bold uppercase tracking-wider text-ink-muted">Activity</h2>{' '}
+                {networkStatus && (
+                  <div
+                    data-testid="network-status-indicator"
+                    title={networkStatus.reason || undefined}
+                    className={`flex flex-col gap-0.5 ${netContainerClass}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2 text-xs font-medium">
+                        <NetIcon aria-hidden="true" className={`h-3.5 w-3.5 shrink-0 ${netIconClass}`} />
+                        <span id={netLabelId} className="truncate">
+                          {netLabel}
+                        </span>
+                      </div>
+                      {onRecheckNetwork && (
+                        <button
+                          type="button"
+                          onClick={onRecheckNetwork}
+                          disabled={checkingNetwork}
+                          aria-label="Recheck network connectivity"
+                          aria-describedby={netSubtitle ? `${netLabelId} ${netDetailId}` : netLabelId}
+                          title="Recheck network connectivity"
+                          className="inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center rounded p-1 opacity-80 transition hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <RefreshCw
+                            aria-hidden="true"
+                            className={`h-3.5 w-3.5 ${checkingNetwork ? 'motion-safe:animate-spin' : ''}`}
+                          />
+                        </button>
                       )}
                     </div>
+                    {netSubtitle && (
+                      <div
+                        id={netDetailId}
+                        className="pl-5 text-2xs leading-snug opacity-90"
+                        data-testid="network-status-detail"
+                      >
+                        {netSubtitle}
+                      </div>
+                    )}
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-2 text-xs text-ink-muted">
+                  <span>Last sync: {lastSync ?? 'not yet'}</span>
+                  {fullScanAgeHours !== null && !isFullScanStale && (
+                    <span className="text-2xs leading-snug text-ink-muted" data-testid="last-full-scan-indicator">
+                      Full scan: {fullScanAgeHours < 1 ? 'just now' : `${Math.round(fullScanAgeHours)}h ago`}
+                    </span>
                   )}
                 </div>
-              );
-            })()}
-          {visiblePausedReason && (
-            <div data-testid="scan-paused-reason" className="px-2 text-2xs leading-snug text-warn">
-              {visiblePausedReason}
-            </div>
-          )}
+                {scanning && scanStatus.activePortals && scanStatus.activePortals.length > 1 && (
+                  <div
+                    data-testid="active-workers"
+                    className="truncate px-2 text-2xs text-ink-muted"
+                    title={scanStatus.activePortals.join(', ')}
+                  >
+                    Workers ({scanStatus.activePortals.length}): {scanStatus.activePortals.join(', ')}
+                  </div>
+                )}
+                {fullScanAgeHours !== null && isFullScanStale && (
+                  <div
+                    className="px-2 text-2xs font-semibold leading-snug text-danger"
+                    data-testid="last-full-scan-indicator"
+                  >
+                    ⚠️ Last full scan: {Math.round(fullScanAgeHours)}h ago
+                  </div>
+                )}
+                {(() => {
+                  const dq = scanStatus.docQueue;
+                  const hasLiveDocQueue =
+                    !scanning && Boolean(dq && (dq.isFetching || dq.totalPending > 0 || (dq.processing ?? 0) > 0));
+                  const docQueueDrained = !scanning && Boolean(dq) && !hasLiveDocQueue;
+                  const deferredLines = [
+                    (scanStatus.documentsDeferred ?? 0) > 0 &&
+                      !hasLiveDocQueue &&
+                      !docQueueDrained &&
+                      `${scanStatus.documentsDeferred} document(s) moved to background`,
+                    (scanStatus.visionDeferred ?? 0) > 0 &&
+                      `${scanStatus.visionDeferred} scanned notice(s) waiting for Vision`,
+                    (scanStatus.heldForScope ?? 0) > 0 &&
+                      !hasLiveDocQueue &&
+                      !docQueueDrained &&
+                      `${scanStatus.heldForScope} listing(s) held for document scope`
+                  ].filter(Boolean);
+                  return deferredLines.length > 0 ? (
+                    <div className="px-2 text-2xs leading-snug text-ink-muted" data-testid="scan-deferred">
+                      {deferredLines.join(' · ')}
+                    </div>
+                  ) : null;
+                })()}
+                {!scanning &&
+                  scanStatus.docQueue &&
+                  (scanStatus.docQueue.isFetching ||
+                    scanStatus.docQueue.totalPending > 0 ||
+                    (scanStatus.docQueue.processing ?? 0) > 0) &&
+                  (() => {
+                    const dq = scanStatus.docQueue!;
+                    const processingFiles = dq.processing ?? 0;
+                    const processingTenders = dq.processingTenders ?? 0;
+                    const isActivelyProcessing = dq.isFetching || processingFiles > 0;
+                    const headline =
+                      isActivelyProcessing && dq.readyPending > 0
+                        ? `Downloading Inbox docs (${dq.readyPending} left)`
+                        : isActivelyProcessing && dq.awaitingScopePending > 0
+                          ? `Checking unmatched listings (${dq.awaitingScopePending} left)`
+                          : isActivelyProcessing
+                            ? 'Processing tender documents…'
+                            : dq.readyPending > 0
+                              ? `Inbox docs queued (${dq.readyPending})`
+                              : `Scope check queued (${dq.awaitingScopePending} files)`;
+
+                    return (
+                      <div
+                        className="flex flex-col gap-1 rounded-lg border border-line bg-surface-2 px-2.5 py-2 text-2xs leading-snug text-ink-muted forced-colors:border"
+                        data-testid="doc-queue-indicator"
+                      >
+                        <div className="flex items-center gap-1.5 font-medium text-ink">
+                          {isActivelyProcessing && (
+                            <>
+                              <RefreshCw
+                                aria-hidden="true"
+                                className="h-3 w-3 shrink-0 motion-safe:animate-spin text-accent"
+                              />
+                              <progress
+                                className="sr-only"
+                                aria-label={
+                                  dq.readyPending > 0
+                                    ? 'Downloading Inbox documents'
+                                    : dq.awaitingScopePending > 0
+                                      ? 'Checking unmatched listings'
+                                      : 'Processing tender documents'
+                                }
+                              />
+                            </>
+                          )}
+                          <span>{headline}</span>
+                        </div>
+                        {(processingFiles > 0 || dq.readyPending > 0 || dq.awaitingScopePending > 0) && (
+                          <div className="flex flex-col gap-0.5 pl-0.5 text-2xs text-ink-muted">
+                            {processingFiles > 0 && (
+                              <div className="font-medium text-accent">
+                                Active now: {processingTenders || 1}{' '}
+                                {(processingTenders || 1) === 1 ? 'tender' : 'tenders'} · {processingFiles}{' '}
+                                {processingFiles === 1 ? 'file' : 'files'}
+                              </div>
+                            )}
+                            {dq.readyPending > 0 && (
+                              <div>
+                                Inbox queue: {dq.readyPending} {dq.readyPending === 1 ? 'file' : 'files'}
+                                {dq.readyTenders
+                                  ? ` · ${dq.readyTenders} ${dq.readyTenders === 1 ? 'tender' : 'tenders'}`
+                                  : ''}
+                              </div>
+                            )}
+                            {dq.awaitingScopePending > 0 && (
+                              <div>
+                                Scope queue: {dq.awaitingScopePending}{' '}
+                                {dq.awaitingScopePending === 1 ? 'file' : 'files'}
+                                {dq.awaitingScopeTenders
+                                  ? ` · ${dq.awaitingScopeTenders} ${dq.awaitingScopeTenders === 1 ? 'listing' : 'listings'}`
+                                  : ''}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+                {visiblePausedReason && (
+                  <div data-testid="scan-paused-reason" className="px-2 text-2xs leading-snug text-warn">
+                    {visiblePausedReason}
+                  </div>
+                )}
+              </div>
+            )}
+          </Flyout>{' '}
           <div className="flex items-center gap-1.5">
             <Button
               onClick={onRunScan}
