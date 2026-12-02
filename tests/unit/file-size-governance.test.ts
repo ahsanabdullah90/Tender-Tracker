@@ -36,7 +36,6 @@ const ALLOWLIST: Record<string, { max: number; reason: string }> = {
     max: 541,
     reason: 'System router; schemas, exports and backup routes already extracted.'
   },
-  'src/client/components/AppShell.tsx': { max: 625, reason: 'Navigation shell, status bar and announcements.' },
   'src/server/services/documentExtractor.ts': { max: 612, reason: 'PDF, DOCX and OCR fallback extraction.' },
   'src/server/runtime/scheduler.ts': { max: 583, reason: 'Startup cron orchestration.' },
   'src/server/routes/tenders.routes.ts': { max: 575, reason: 'Tender REST endpoints.' },

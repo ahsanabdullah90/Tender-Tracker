@@ -1,28 +1,14 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
-import {
-  Inbox,
-  Kanban,
-  LayoutDashboard,
-  Building2,
-  Globe,
-  SlidersHorizontal,
-  Settings,
-  RefreshCw,
-  Monitor,
-  Sun,
-  Moon,
-  Wifi,
-  WifiOff,
-  AlertTriangle,
-  ChevronUp,
-  TriangleAlert
-} from 'lucide-react';
+import { RefreshCw, Wifi, WifiOff, AlertTriangle, ChevronUp, TriangleAlert } from 'lucide-react';
 import { ScanStatus, NetworkStatus, NetworkState } from '../../shared/types';
 import { ThemePref } from '../theme';
 import { Button, Flyout, HIT_AREA_32_CLASS } from '../ui';
 import { useTick } from '../utils/hooks';
+import { Section, SidebarNav } from './shell/SidebarNav';
+import { ThemeSwitch } from './shell/ThemeSwitch';
+import { DocQueueIndicator, ScanDeferredNote } from './shell/DocQueueStatus';
 
-export type Section = 'today' | 'inbox' | 'pipeline' | 'vault' | 'portals' | 'keywords' | 'settings';
+export type { Section } from './shell/SidebarNav';
 
 interface AppShellProps {
   section: Section;
@@ -42,66 +28,6 @@ interface AppShellProps {
   themePref: ThemePref;
   onThemePref: (pref: ThemePref) => void;
   children: React.ReactNode;
-}
-
-interface NavGroup {
-  heading: string;
-  items: { id: Section; label: string; icon: typeof Inbox }[];
-}
-
-const navGroups: NavGroup[] = [
-  {
-    heading: 'Pursuit',
-    items: [
-      { id: 'today', label: 'Today', icon: LayoutDashboard },
-      { id: 'inbox', label: 'Inbox', icon: Inbox },
-      { id: 'pipeline', label: 'Pipeline', icon: Kanban },
-      { id: 'vault', label: 'Firm Vault', icon: Building2 }
-    ]
-  },
-  {
-    heading: 'Watchdog',
-    items: [
-      { id: 'portals', label: 'Portals', icon: Globe },
-      { id: 'keywords', label: 'Keywords', icon: SlidersHorizontal }
-    ]
-  },
-  {
-    heading: 'System',
-    items: [{ id: 'settings', label: 'Settings & data', icon: Settings }]
-  }
-];
-
-const themeOptions: { id: ThemePref; label: string; icon: typeof Monitor }[] = [
-  { id: 'system', label: 'System', icon: Monitor },
-  { id: 'light', label: 'Light', icon: Sun },
-  { id: 'dark', label: 'Dark', icon: Moon }
-];
-
-function ThemeSwitch({ value, onChange }: { value: ThemePref; onChange: (p: ThemePref) => void }) {
-  return (
-    <div role="radiogroup" aria-label="Theme" className="grid grid-cols-3 gap-0.5 rounded-lg bg-surface-2 p-0.5">
-      {themeOptions.map(opt => {
-        const on = value === opt.id;
-        const Icon = opt.icon;
-        return (
-          <button
-            key={opt.id}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            onClick={() => onChange(opt.id)}
-            className={`flex cursor-pointer items-center justify-center gap-1 rounded-md py-1 text-2xs font-semibold ${
-              on ? 'bg-surface text-ink shadow-xs' : 'text-ink-muted hover:text-ink'
-            }`}
-          >
-            <Icon aria-hidden="true" className="h-3 w-3 shrink-0" />
-            <span>{opt.label}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
 }
 
 export function AppShell({
@@ -248,62 +174,6 @@ export function AppShell({
     prevPausedReasonRef.current = visiblePausedReason;
   }, [visiblePausedReason]);
 
-  const renderNavBadge = (id: Section) => {
-    if (id === 'inbox' && (inboxCount ?? 0) > 0) {
-      return (
-        <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-2xs font-semibold text-ink-muted">
-          {inboxCount}
-        </span>
-      );
-    }
-    if (id === 'pipeline' && (pipelineCount ?? 0) > 0) {
-      return (
-        <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-2xs font-semibold text-ink-muted">
-          {pipelineCount}
-        </span>
-      );
-    }
-    if (id === 'vault' && (vaultWarningCount ?? 0) > 0) {
-      return (
-        <span
-          data-testid="vault-warning-badge"
-          title={`${vaultWarningCount} statutory certificate(s) expired or expiring within 30 days`}
-          className="rounded-full bg-warn-soft px-1.5 py-0.5 font-mono text-2xs font-semibold text-warn"
-        >
-          ! {vaultWarningCount}
-        </span>
-      );
-    }
-    if (id === 'portals') {
-      if ((portalsIssueCount ?? 0) > 0) {
-        return (
-          <span
-            data-testid="portals-issue-badge"
-            title={`${portalsIssueCount} portal(s) need attention`}
-            className="rounded-full bg-warn-soft px-1.5 py-0.5 font-mono text-2xs font-semibold text-warn"
-          >
-            ! {portalsIssueCount}
-          </span>
-        );
-      }
-      if ((portalsCount ?? 0) > 0) {
-        return (
-          <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-2xs font-semibold text-ink-muted">
-            {portalsCount}
-          </span>
-        );
-      }
-    }
-    if (id === 'keywords' && (keywordsCount ?? 0) > 0) {
-      return (
-        <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-2xs font-semibold text-ink-muted">
-          {keywordsCount}
-        </span>
-      );
-    }
-    return null;
-  };
-
   return (
     <div className="flex h-dvh overflow-hidden bg-bg text-ink">
       <a
@@ -325,36 +195,11 @@ export function AppShell({
           <span className="text-sm font-bold tracking-tight">Tender Tracker</span>
         </div>
 
-        <nav aria-label="Main" className="flex-1 min-h-0 overflow-y-auto -mx-1 px-1 space-y-4">
-          {navGroups.map(group => (
-            <div key={group.heading}>
-              <div className="px-3 pb-1 text-2xs font-bold uppercase tracking-wider text-ink-muted">
-                {group.heading}
-              </div>
-              <div className="flex flex-col gap-0.5">
-                {group.items.map(({ id, label, icon: Icon }) => {
-                  const on = section === id;
-                  const badge = renderNavBadge(id);
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => onNavigate(id)}
-                      aria-current={on ? 'page' : undefined}
-                      className="relative flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-left text-sm font-medium text-ink-muted transition-colors hover:bg-surface-2 hover:text-ink aria-[current=page]:bg-accent-soft aria-[current=page]:font-semibold aria-[current=page]:text-accent before:absolute before:inset-y-1.5 before:left-0 before:w-1 before:rounded-r before:bg-transparent aria-[current=page]:before:bg-accent forced-colors:aria-[current=page]:outline forced-colors:aria-[current=page]:outline-2"
-                    >
-                      <span className="flex min-w-0 items-center gap-2.5">
-                        <Icon aria-hidden="true" className="h-4 w-4 shrink-0" />
-                        <span className="truncate">{label}</span>
-                      </span>
-                      {badge}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </nav>
+        <SidebarNav
+          section={section}
+          onNavigate={onNavigate}
+          counts={{ inboxCount, pipelineCount, vaultWarningCount, portalsCount, portalsIssueCount, keywordsCount }}
+        />
 
         <div className="mt-auto flex shrink-0 flex-col gap-2 border-t border-line/60 pt-2">
           <div role="status" className="sr-only" data-testid="status-announcer">
@@ -461,107 +306,8 @@ export function AppShell({
                     Last full scan: {Math.round(fullScanAgeHours)}h ago
                   </div>
                 )}
-                {(() => {
-                  const dq = scanStatus.docQueue;
-                  const hasLiveDocQueue =
-                    !scanning && Boolean(dq && (dq.isFetching || dq.totalPending > 0 || (dq.processing ?? 0) > 0));
-                  const docQueueDrained = !scanning && Boolean(dq) && !hasLiveDocQueue;
-                  const deferredLines = [
-                    (scanStatus.documentsDeferred ?? 0) > 0 &&
-                      !hasLiveDocQueue &&
-                      !docQueueDrained &&
-                      `${scanStatus.documentsDeferred} document(s) moved to background`,
-                    (scanStatus.visionDeferred ?? 0) > 0 &&
-                      `${scanStatus.visionDeferred} scanned notice(s) waiting for Vision`,
-                    (scanStatus.heldForScope ?? 0) > 0 &&
-                      !hasLiveDocQueue &&
-                      !docQueueDrained &&
-                      `${scanStatus.heldForScope} listing(s) held for document scope`
-                  ].filter(Boolean);
-                  return deferredLines.length > 0 ? (
-                    <div className="px-2 text-2xs leading-snug text-ink-muted" data-testid="scan-deferred">
-                      {deferredLines.join(' · ')}
-                    </div>
-                  ) : null;
-                })()}
-                {!scanning &&
-                  scanStatus.docQueue &&
-                  (scanStatus.docQueue.isFetching ||
-                    scanStatus.docQueue.totalPending > 0 ||
-                    (scanStatus.docQueue.processing ?? 0) > 0) &&
-                  (() => {
-                    const dq = scanStatus.docQueue!;
-                    const processingFiles = dq.processing ?? 0;
-                    const processingTenders = dq.processingTenders ?? 0;
-                    const isActivelyProcessing = dq.isFetching || processingFiles > 0;
-                    const headline =
-                      isActivelyProcessing && dq.readyPending > 0
-                        ? `Downloading Inbox docs (${dq.readyPending} left)`
-                        : isActivelyProcessing && dq.awaitingScopePending > 0
-                          ? `Checking unmatched listings (${dq.awaitingScopePending} left)`
-                          : isActivelyProcessing
-                            ? 'Processing tender documents…'
-                            : dq.readyPending > 0
-                              ? `Inbox docs queued (${dq.readyPending})`
-                              : `Scope check queued (${dq.awaitingScopePending} files)`;
-
-                    return (
-                      <div
-                        className="flex flex-col gap-1 rounded-lg border border-line bg-surface-2 px-2.5 py-2 text-2xs leading-snug text-ink-muted forced-colors:border"
-                        data-testid="doc-queue-indicator"
-                      >
-                        <div className="flex items-center gap-1.5 font-medium text-ink">
-                          {isActivelyProcessing && (
-                            <>
-                              <RefreshCw
-                                aria-hidden="true"
-                                className="h-3 w-3 shrink-0 motion-safe:animate-spin text-accent"
-                              />
-                              <progress
-                                className="sr-only"
-                                aria-label={
-                                  dq.readyPending > 0
-                                    ? 'Downloading Inbox documents'
-                                    : dq.awaitingScopePending > 0
-                                      ? 'Checking unmatched listings'
-                                      : 'Processing tender documents'
-                                }
-                              />
-                            </>
-                          )}
-                          <span>{headline}</span>
-                        </div>
-                        {(processingFiles > 0 || dq.readyPending > 0 || dq.awaitingScopePending > 0) && (
-                          <div className="flex flex-col gap-0.5 pl-0.5 text-2xs text-ink-muted">
-                            {processingFiles > 0 && (
-                              <div className="font-medium text-accent">
-                                Active now: {processingTenders || 1}{' '}
-                                {(processingTenders || 1) === 1 ? 'tender' : 'tenders'} · {processingFiles}{' '}
-                                {processingFiles === 1 ? 'file' : 'files'}
-                              </div>
-                            )}
-                            {dq.readyPending > 0 && (
-                              <div>
-                                Inbox queue: {dq.readyPending} {dq.readyPending === 1 ? 'file' : 'files'}
-                                {dq.readyTenders
-                                  ? ` · ${dq.readyTenders} ${dq.readyTenders === 1 ? 'tender' : 'tenders'}`
-                                  : ''}
-                              </div>
-                            )}
-                            {dq.awaitingScopePending > 0 && (
-                              <div>
-                                Scope queue: {dq.awaitingScopePending}{' '}
-                                {dq.awaitingScopePending === 1 ? 'file' : 'files'}
-                                {dq.awaitingScopeTenders
-                                  ? ` · ${dq.awaitingScopeTenders} ${dq.awaitingScopeTenders === 1 ? 'listing' : 'listings'}`
-                                  : ''}
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })()}
+                <ScanDeferredNote scanStatus={scanStatus} scanning={scanning} />
+                <DocQueueIndicator scanStatus={scanStatus} scanning={scanning} />
                 {visiblePausedReason && (
                   <div data-testid="scan-paused-reason" className="px-2 text-2xs leading-snug text-warn">
                     {visiblePausedReason}
