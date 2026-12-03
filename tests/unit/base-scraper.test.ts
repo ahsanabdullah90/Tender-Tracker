@@ -1,3 +1,4 @@
+import http from 'http';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   getHumanJitterDelay,
@@ -10,6 +11,7 @@ import {
   isTlsFallbackError,
   HUMAN_CHROME_HEADERS
 } from '../../src/server/scrapers/baseScraper.js';
+import { fetchWithDispatcher } from '../../src/server/domain/tlsTransport.js';
 
 describe('baseScraper utility module', () => {
   afterEach(() => {
@@ -82,6 +84,30 @@ describe('baseScraper utility module', () => {
       expect(typeof (d1 as any).close).toBe('function');
       void d1.close();
       void d2.close();
+    });
+
+    it('dispatches real HTTP requests through fetchWithDispatcher with undici Agent without UND_ERR_INVALID_ARG', async () => {
+      const server = http.createServer((_req, res) => {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ ok: true, source: 'loopback' }));
+      });
+      await new Promise<void>(resolve => server.listen(0, '127.0.0.1', () => resolve()));
+      const addr = server.address();
+      if (!addr || typeof addr === 'string') {
+        server.close();
+        throw new Error('Unexpected server address');
+      }
+
+      const dispatcher = createSslTolerantDispatcher();
+      try {
+        const res = await fetchWithDispatcher(`http://127.0.0.1:${addr.port}/ping`, { method: 'GET' }, dispatcher);
+        expect(res.status).toBe(200);
+        const body = (await res.json()) as { ok: boolean; source: string };
+        expect(body).toEqual({ ok: true, source: 'loopback' });
+      } finally {
+        await dispatcher.close();
+        await new Promise<void>(resolve => server.close(() => resolve()));
+      }
     });
   });
 

@@ -1,3 +1,4 @@
+import type { AnyNode } from 'domhandler';
 import * as cheerio from 'cheerio';
 import { isDownloadableCandidateUrl } from '../../../shared/documentUtils.js';
 import { endOfPktDayMs } from '../../../shared/pktDate.js';
@@ -75,12 +76,13 @@ export function isAdbFirmNotice(notice: AdbNoticeSignal): boolean {
   }
 
   const status = cleanText(notice.status);
-  if (/\b(?:cancel(?:led|ed)?|closed|awarded|expired|completed)\b/i.test(status)) {
+  if (/\b(?:cancel(?:led|ed)?|closed|awarded|expired|completed|archived)\b/i.test(status)) {
     return false;
   }
 
   const noticeType = cleanText(notice.noticeType);
   if (
+    /^\s*individual\s*$/i.test(noticeType) ||
     /\b(?:contracts?\s+awarded|contract\s+award|general\s+procurement\s+notice|gpn|advance\s+action\s+awarded)\b/i.test(
       noticeType
     )
@@ -100,11 +102,132 @@ export function isAdbFirmNotice(notice: AdbNoticeSignal): boolean {
   return true;
 }
 
+function isAdbListingTargetUrl(url: string): boolean {
+  if (isAdbDetailDiscoveryUrl(url, 'adb')) return true;
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    const host = parsed.hostname.toLowerCase();
+    if (host !== 'adb.org' && !host.endsWith('.adb.org')) return false;
+    if (/\/projects\/tenders\/country\//i.test(parsed.pathname)) return false;
+    if (/^\/projects\/tenders\/?$/i.test(parsed.pathname)) return false;
+    if (/\/sites\/default\/files\/tenders\//i.test(parsed.pathname)) return true;
+    if (host === 'selfservice.adb.org') return true;
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+function extractSearchStaxField($card: cheerio.Cheerio<AnyNode>, labelRe: RegExp): string {
+  for (const el of $card.find('.searchstax-search-result-common').toArray()) {
+    const $el = $card.find(el);
+    const strongLabel = cleanText($el.find('strong').first().text()).replace(/:$/, '');
+    if (!strongLabel || !labelRe.test(strongLabel)) continue;
+    const fullText = cleanText($el.text());
+    const idx = fullText.indexOf(':');
+    return idx >= 0 ? cleanText(fullText.slice(idx + 1)) : cleanText(fullText.replace(strongLabel, ''));
+  }
+  return '';
+}
+
+function parseSearchStaxAdbCards($: cheerio.CheerioAPI, cards: AnyNode[], portal: PortalDefinition): ScrapeResult {
+  const items: RawScrapedItem[] = [];
+  const seenUrls = new Set<string>();
+
+  for (const el of cards) {
+    const $card = $(el);
+    const linkEl = $card
+      .find('a.searchstax-search-result-title, .searchstax-search-result-title-container a[href]')
+      .first();
+    const directUrl = resolveAdbUrl(linkEl.attr('href'));
+    if (!directUrl || !isAdbListingTargetUrl(directUrl) || seenUrls.has(directUrl)) continue;
+
+    const title = cleanText(linkEl.text());
+    if (!title || title.length < 6) continue;
+
+    const cardText = cleanText($card.text());
+    const status = extractSearchStaxField($card, /^Status$/i);
+    const deadlineText = extractSearchStaxField($card, /^Deadline$/i);
+    const country = extractSearchStaxField($card, /^Country\/Economy$/i);
+    const sector = extractSearchStaxField($card, /^Sector$/i);
+    const postingDateText = extractSearchStaxField($card, /^Posting\s+Date$/i);
+    const noticeType = extractSearchStaxField($card, /^Notice\s+Type$/i);
+    const approvalNumber = extractSearchStaxField($card, /^Approval\s+Number$/i);
+
+    if (!isAdbFirmNotice({ title, country, noticeType, status, selectionScope: cardText })) {
+      continue;
+    }
+
+    const closingDate = deadlineText ? parseDateString(deadlineText) : null;
+    const publishDate = postingDateText ? (parseDateString(postingDateText) ?? undefined) : undefined;
+
+    let referenceNo: string | undefined;
+    const projectPrefix = title.match(/^(\d{4,6}-\d{2,4})\s*:/)?.[1];
+    if (projectPrefix && isValidReferenceNo(projectPrefix)) {
+      referenceNo = projectPrefix;
+    } else if (approvalNumber) {
+      const cleanedApproval = approvalNumber.replace(/^(?:Loan|Grant|TA)\s*(?:No\.?|#|:)?\s*/i, '').trim();
+      if (isValidReferenceNo(cleanedApproval)) {
+        referenceNo = cleanedApproval;
+      } else if (/^\d{4,8}$/.test(cleanedApproval)) {
+        referenceNo = `ADB-${cleanedApproval}`;
+      }
+    }
+
+    const attachmentUrls: string[] = [];
+    if (isDownloadableCandidateUrl(directUrl)) {
+      attachmentUrls.push(directUrl);
+    }
+    $card.find('a[href]').each((_idx, a) => {
+      const resolved = resolveAdbUrl($(a).attr('href'));
+      if (resolved && isDownloadableCandidateUrl(resolved) && !attachmentUrls.includes(resolved)) {
+        attachmentUrls.push(resolved);
+      }
+    });
+
+    const metaParts: string[] = [];
+    if (noticeType) metaParts.push(`[${noticeType}]`);
+    if (sector) metaParts.push(`Sector: ${sector}`);
+    if (approvalNumber) metaParts.push(`Approval Number: ${approvalNumber}`);
+    if (postingDateText) metaParts.push(`Posting Date: ${postingDateText}`);
+    const description = cleanText(`${metaParts.join(' ')} ${cardText}`).slice(0, 800);
+
+    seenUrls.add(directUrl);
+    items.push({
+      title,
+      organization: 'Asian Development Bank (Pakistan)',
+      referenceNo,
+      directUrl,
+      publishDate,
+      closingDate,
+      location: inferAdbLocation(`${title} ${cardText}`),
+      description,
+      attachmentUrls: attachmentUrls.length > 0 ? attachmentUrls : undefined,
+      isCorrigendum: /\b(?:corrigendum|addendum|amendment|extension)\b/i.test(cardText)
+    });
+  }
+
+  return {
+    items: sanitizeScrapedItems(items, portal),
+    hitlRequired: false
+  };
+}
+
 /**
- * Parses ADB `/projects/tenders` HTML tables and Drupal Views cards into canonical `RawScrapedItem[]`.
+ * Parses ADB `/projects/tenders` SearchStax cards and legacy HTML tables / Drupal Views cards into canonical `RawScrapedItem[]`.
  */
 export function parseAdbListingHtml(html: string, portal: PortalDefinition): ScrapeResult {
   const $ = cheerio.load(html);
+  const searchStaxCards = $('.searchstax-tender-result').toArray();
+  const activeSearchStaxCards =
+    searchStaxCards.length > 0
+      ? searchStaxCards
+      : $('#site-search[data-content="tenders"] .searchstax-search-result').toArray();
+  if (activeSearchStaxCards.length > 0) {
+    return parseSearchStaxAdbCards($, activeSearchStaxCards, portal);
+  }
+
   const items: RawScrapedItem[] = [];
   const seenUrls = new Set<string>();
 
@@ -297,9 +420,11 @@ export const adbAdapter: PortalAdapter = {
 
   parseHtml($: cheerio.CheerioAPI, portal: PortalDefinition) {
     const parsed = parseAdbListingHtml($.html(), portal);
+    const hasSearchStaxUi = $('.searchstax-tender-result, .search-feedback-container').length > 0;
     return {
-      matched: parsed.items.length > 0,
+      matched: parsed.items.length > 0 || hasSearchStaxUi,
       items: parsed.items,
+      stopOnEmpty: hasSearchStaxUi,
       sanitize: false
     };
   },

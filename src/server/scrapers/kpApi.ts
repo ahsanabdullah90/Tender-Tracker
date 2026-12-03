@@ -9,7 +9,7 @@ import { parseDateString, formatClosingDate } from '../domain/dateParser.js';
 import { isValidReferenceNo } from '../domain/referenceNo.js';
 import { reportNetworkOutcome, PASSIVE_SLOW_HTML_MS } from '../services/networkMonitor.js';
 import { sslTolerantDispatcher } from './baseScraper.js';
-import { withDispatcher } from '../domain/tlsTransport.js';
+import { fetchWithDispatcher } from '../domain/tlsTransport.js';
 import {
   CLOSED_STATUS_RE,
   isAuctionOrDisposalTender,
@@ -295,9 +295,10 @@ export async function fetchKpTendersPage(
   const startedAt = Date.now();
   try {
     const url = `${KP_TENDERS_API_URL}?domain=&page=${encodeURIComponent(String(pageNumber))}&search=`;
-    const res = await fetch(
+    const res = await fetchWithDispatcher(
       url,
-      withDispatcher({ method: 'GET', headers: KP_API_HEADERS, signal: controller.signal }, sslTolerantDispatcher)
+      { method: 'GET', headers: KP_API_HEADERS, signal: controller.signal },
+      sslTolerantDispatcher
     );
 
     if (!res.ok) {

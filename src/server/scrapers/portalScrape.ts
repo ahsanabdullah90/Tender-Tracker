@@ -3,9 +3,11 @@
  * hook, Playwright render with HTTP fallback (Bug B1), Phase 2 adaptive AI extraction, gated
  * Phase 3 auto-heal on dead links only, two-speed pagination and detail-page date enrichment.
  */
-import { getKnownTenderMapForPortal } from '../db/index.js';
+import { getKnownTenderMapForPortal, SESSIONS_DIR } from '../db/index.js';
 import { getPortalAdapter } from './adapters/registry.js';
 import type { PortalDefinition } from '../domain/portalList.js';
+import { resolveSafeSubdir } from '../domain/fileUtils.js';
+import { readSealedBrowserState } from './hitlSessionStore.js';
 import { getHumanJitterDelay, HUMAN_CHROME_HEADERS } from './baseScraper.js';
 import type { ScanDepth } from '../../shared/types.js';
 import { extractTenderListFromHtmlWithAI } from '../services/ocrService.js';
@@ -68,19 +70,25 @@ export async function scrapePortal(
   if (portal.tier === 'playwright' && usingRealTransport) {
     let browser: Browser | null = null;
     try {
+      const sessionDir = resolveSafeSubdir(SESSIONS_DIR, portal.id);
+      const savedState = sessionDir ? readSealedBrowserState(sessionDir) : undefined;
       browser = options?.playwright
         ? await options.playwright.launchHeadlessChromium()
         : await launchHeadlessChromium();
       const context = await browser.newContext({
         ignoreHTTPSErrors: true,
-        userAgent: HUMAN_CHROME_HEADERS['User-Agent']
+        ...(!savedState && portal.accessMode !== 'cloudflare' ? { userAgent: HUMAN_CHROME_HEADERS['User-Agent'] } : {}),
+        ...(savedState ? { storageState: savedState } : {})
       });
       const page = await context.newPage();
       await page.goto(portal.tendersUrl, { waitUntil: 'domcontentloaded', timeout: 25000 });
       await page
-        .waitForSelector('table, .job-post-item, .notice-table, .tableRow.dataRow, .tender-card, a[href*=".pdf"]', {
-          timeout: 6000
-        })
+        .waitForSelector(
+          'table, .job-post-item, .notice-table, .tableRow.dataRow, .tender-card, .searchstax-tender-result, .searchstax-search-result, a[href*=".pdf"]',
+          {
+            timeout: portal.id === 'adb' ? 10000 : 6000
+          }
+        )
         .catch(() => {});
       html = await page.content();
       await browser.close();

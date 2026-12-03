@@ -22,6 +22,9 @@ export interface PortalDefinition {
   pagination?: PaginationConfig;
 }
 
+export const ADB_PAKISTAN_ACTIVE_TENDERS_URL =
+  'https://www.adb.org/projects/tenders?searchstax[query]=*&searchstax[page]=1&searchstax[order]=ds_date_closing%20desc&searchstax[facets][0]=or:sm_fct_country:Pakistan&searchstax[facets][1]=or:sm_fct_status:Active';
+
 export const PORTAL_DEFINITIONS: PortalDefinition[] = [
   // 1. Regulatory Authorities (PPRAs)
   {
@@ -296,13 +299,14 @@ export const PORTAL_DEFINITIONS: PortalDefinition[] = [
     category: 'Multilateral',
     tier: 'playwright',
     baseUrl: 'https://www.adb.org',
-    tendersUrl: 'https://www.adb.org/projects/tenders?country=PAK',
+    tendersUrl: ADB_PAKISTAN_ACTIVE_TENDERS_URL,
     fileCode: 'ADB',
     description: 'Asian Development Bank Pakistan firm-level IFBs, PQs, RFPs & CSRNs',
     defaultKeywords: ['IFB', 'RFP', 'PQ', 'CSRN', 'consultancy', 'energy', 'solar', 'water', 'education', 'transport'],
     accessMode: 'cloudflare',
-    verifiedStatus: 'Working — ADB Pakistan procurement tenders portal (Cloudflare Playwright + firm filter)',
-    pagination: { kind: 'query', param: 'page', maxPages: 3, quickMaxPages: 2, deepMaxPages: 4 }
+    verifiedStatus:
+      'Working — ADB Pakistan SearchStax tenders portal (Active + Pakistan facets, Cloudflare Playwright + firm filter)',
+    pagination: { kind: 'query', param: 'searchstax[page]', maxPages: 3, quickMaxPages: 2, deepMaxPages: 4 }
   },
 
   // 5. Aggregators & Classified Sources

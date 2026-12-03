@@ -1,6 +1,6 @@
 import { maxFileBytes } from './ingestBudget.js';
 import { reportNetworkOutcome, PASSIVE_SLOW_DOC_MS } from './networkMonitor.js';
-import { createSslTolerantDispatcher, withDispatcher } from '../domain/tlsTransport.js';
+import { createSslTolerantDispatcher, fetchWithDispatcher } from '../domain/tlsTransport.js';
 import { isHtmlContent, withDownloadMeta, type DownloadedBuffer } from '../domain/fileUtils.js';
 import { asErrorLike, httpStatusError, type ErrorLike } from '../../shared/errors.js';
 
@@ -106,17 +106,15 @@ export async function fetchSppraJson<T>(
     const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
-      const res = await fetch(
+      const res = await fetchWithDispatcher(
         url,
-        withDispatcher(
-          {
-            method: 'POST',
-            headers: SPPRA_PUBLIC_HEADERS,
-            signal: controller.signal,
-            body: JSON.stringify(payload)
-          },
-          attemptDispatcher
-        )
+        {
+          method: 'POST',
+          headers: SPPRA_PUBLIC_HEADERS,
+          signal: controller.signal,
+          body: JSON.stringify(payload)
+        },
+        attemptDispatcher
       );
 
       if (!res.ok) {

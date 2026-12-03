@@ -28,6 +28,15 @@ export function detectHtmlAccessBlock(
     return { items: [], hitlRequired: true };
   }
 
+  // Unmounted SearchStax SPA shell behind Cloudflare (assets/XHR blocked before React renders results)
+  if (
+    portal.accessMode === 'cloudflare' &&
+    $('#site-search.searchstax-site-search').length > 0 &&
+    $('.searchstax-search-result, .searchstax-tender-result, .search-feedback-container').length === 0
+  ) {
+    return { items: [], hitlRequired: true };
+  }
+
   // Generic CAPTCHA check only triggers on small challenge pages without content (prevents false-positives on WP footer widgets)
   if (
     $('iframe[src*="cloudflare"], #captcha, input[name*="captcha"]').length > 0 &&

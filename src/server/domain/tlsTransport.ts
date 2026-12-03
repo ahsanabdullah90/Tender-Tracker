@@ -1,5 +1,12 @@
 import https from 'https';
-import { Agent as UndiciAgent } from 'undici';
+import {
+  Agent as UndiciAgent,
+  fetch as undiciFetch,
+  type Dispatcher as UndiciDispatcher,
+  type RequestInit as UndiciRequestInit
+} from 'undici';
+
+const NATIVE_GLOBAL_FETCH = globalThis.fetch;
 
 export const strictHttpsAgent = new https.Agent({
   rejectUnauthorized: true,
@@ -61,6 +68,23 @@ export const sslTolerantDispatcher = createSslTolerantDispatcher();
  */
 export function withDispatcher(init: Omit<RequestInit, 'dispatcher'>, dispatcher: unknown): RequestInit {
   return { ...init, dispatcher } as RequestInit;
+}
+
+/**
+ * Dispatches a request through an `undici` dispatcher while preserving `globalThis.fetch` mocks/spies in tests.
+ * Node 22's built-in `globalThis.fetch` bundles an older internal undici incompatible with `undici@8` dispatchers,
+ * so real requests route through `undici.fetch` directly.
+ */
+export function fetchWithDispatcher(
+  input: string | URL,
+  init: Omit<RequestInit, 'dispatcher'>,
+  dispatcher: UndiciDispatcher
+): Promise<Response> {
+  const reqInit = withDispatcher(init, dispatcher);
+  if (globalThis.fetch !== NATIVE_GLOBAL_FETCH || 'mock' in globalThis.fetch) {
+    return globalThis.fetch(input, reqInit);
+  }
+  return undiciFetch(input, reqInit as unknown as UndiciRequestInit) as unknown as Promise<Response>;
 }
 
 /**

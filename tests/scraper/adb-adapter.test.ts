@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { getPortalAdapter } from '../../src/server/scrapers/adapters/registry.js';
+import { getPortalAdapter, parseWithAdapters } from '../../src/server/scrapers/adapters/registry.js';
 import { isAdbDetailDiscoveryUrl, isDetailPageDiscoveryUrl } from '../../src/server/domain/detailDiscovery.js';
 import {
   adbAdapter,
@@ -7,7 +7,7 @@ import {
   parseAdbDetailHtml,
   parseAdbListingHtml
 } from '../../src/server/scrapers/adapters/adbAdapter.js';
-import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
+import { ADB_PAKISTAN_ACTIVE_TENDERS_URL, PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
 
 describe('Upgrade 3.3: Asian Development Bank (adb) Pakistan Adapter', () => {
   it('registers canonical adb portal in PORTAL_DEFINITIONS and adapter registry', () => {
@@ -17,6 +17,8 @@ describe('Upgrade 3.3: Asian Development Bank (adb) Pakistan Adapter', () => {
     expect(portal?.fileCode).toBe('ADB');
     expect(portal?.tier).toBe('playwright');
     expect(portal?.accessMode).toBe('cloudflare');
+    expect(portal?.tendersUrl).toBe(ADB_PAKISTAN_ACTIVE_TENDERS_URL);
+    expect(portal?.pagination?.param).toBe('searchstax[page]');
     expect(getPortalAdapter('adb')).toBe(adbAdapter);
 
     expect(isAdbDetailDiscoveryUrl('https://www.adb.org/projects/tenders/49042-005-pak-ifb-1', 'adb')).toBe(true);
@@ -24,7 +26,7 @@ describe('Upgrade 3.3: Asian Development Bank (adb) Pakistan Adapter', () => {
     expect(isAdbDetailDiscoveryUrl('https://www.adb.org/projects/tenders/country/pakistan', 'adb')).toBe(false);
   });
 
-  it('filters out individual consultants, contract awards, GPNs, and non-Pakistan notices', () => {
+  it('filters out individual consultants, contract awards, GPNs, archived notices, and non-Pakistan notices', () => {
     expect(
       isAdbFirmNotice({
         title: 'Supply and Installation of 132kV Grid Substation in Lahore',
@@ -40,6 +42,24 @@ describe('Upgrade 3.3: Asian Development Bank (adb) Pakistan Adapter', () => {
         country: 'Pakistan',
         noticeType: 'Consulting Services Recruitment Notice',
         status: 'Active'
+      })
+    ).toBe(false);
+
+    expect(
+      isAdbFirmNotice({
+        title: 'Water Sector Specialist',
+        country: 'Pakistan',
+        noticeType: 'Individual',
+        status: 'Active'
+      })
+    ).toBe(false);
+
+    expect(
+      isAdbFirmNotice({
+        title: 'Supply of Transformers',
+        country: 'Pakistan',
+        noticeType: 'Invitation for Bids',
+        status: 'Archived'
       })
     ).toBe(false);
 
@@ -160,5 +180,139 @@ describe('Upgrade 3.3: Asian Development Bank (adb) Pakistan Adapter', () => {
     expect(enriched?.fieldUpdates?.organization).toBe('National Transmission and Despatch Company (NTDC)');
     expect(enriched?.fieldUpdates?.closing_date).toContain('2026-12-28');
     expect(enriched?.discoveredUrls).toHaveLength(1);
+  });
+
+  it('parses SearchStax tender result cards for Pakistan firm notices and detects unmounted/empty SPA states', () => {
+    const portal = PORTAL_DEFINITIONS.find(p => p.id === 'adb')!;
+    const searchStaxHtml = `
+      <html>
+        <body>
+          <div id="site-search" class="searchstax-site-search" data-content="tenders">
+            <div class="search-feedback-container">Showing 1 - 4 of 4 results</div>
+            <div class="searchstax-search-results">
+              <div class="searchstax-search-result searchstax-tender-result">
+                <div class="searchstax-search-details-container">
+                  <div class="searchstax-search-result-description mt-0">
+                    <span class="searchstax-search-result-common d-block"><strong>Status:</strong> <span class="status-active">Active</span></span>
+                    <span class="searchstax-search-result-common d-block"><strong>Deadline:</strong> 17 Jan 2027</span>
+                  </div>
+                  <div class="searchstax-search-result-title-container">
+                    <a href="https://selfservice.adb.org/OA_HTML/adb/xxcrs/jsp/ADBCmsCsrnDerHomepage.jsp?csrnKey=C1B619" class="searchstax-search-result-title">60009-001: Project Management and Construction Supervision Consultant</a>
+                  </div>
+                  <div class="searchstax-search-result-description">
+                    <span class="searchstax-search-result-common d-block"><strong>Country/Economy:</strong> Pakistan</span>
+                    <span class="searchstax-search-result-common d-block"><strong>Sector:</strong> Transport</span>
+                    <span class="searchstax-search-result-common"><strong>Posting Date:</strong> <span>19 Sep 2026</span></span>
+                  </div>
+                  <div class="searchstax-search-result-table mb-0">
+                    <span class="searchstax-search-result-common"><strong>Notice Type:</strong><span>Firm</span></span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="searchstax-search-result searchstax-tender-result">
+                <div class="searchstax-search-details-container">
+                  <div class="searchstax-search-result-description mt-0">
+                    <span class="searchstax-search-result-common d-block"><strong>Status:</strong> <span class="status-active">Active</span></span>
+                    <span class="searchstax-search-result-common d-block"><strong>Deadline:</strong> 25 Jan 2027</span>
+                  </div>
+                  <div class="searchstax-search-result-title-container">
+                    <a href="https://www.adb.org/sites/default/files/tenders/ifb-e-058049-001-pak.pdf" class="searchstax-search-result-title">58049-001: Procurement of Grid Equipment for Sindh</a>
+                  </div>
+                  <div class="searchstax-search-result-description">
+                    <span class="searchstax-search-result-common d-block"><strong>Country/Economy:</strong> Pakistan</span>
+                    <span class="searchstax-search-result-common d-block"><strong>Sector:</strong> Energy</span>
+                    <span class="searchstax-search-result-common"><strong>Posting Date:</strong> <span>20 Nov 2026</span></span>
+                  </div>
+                  <div class="searchstax-search-result-table mb-0">
+                    <span class="searchstax-search-result-common"><strong>Notice Type:</strong><span>Invitation for Bids</span></span>
+                    <span class="searchstax-search-result-common"><strong>Approval Number:</strong><span>Loan 4497</span></span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="searchstax-search-result searchstax-tender-result">
+                <div class="searchstax-search-details-container">
+                  <div class="searchstax-search-result-description mt-0">
+                    <span class="searchstax-search-result-common d-block"><strong>Status:</strong> <span class="status-active">Active</span></span>
+                    <span class="searchstax-search-result-common d-block"><strong>Deadline:</strong> 15 Feb 2027</span>
+                  </div>
+                  <div class="searchstax-search-result-title-container">
+                    <a href="https://www.adb.org/sites/default/files/tenders/ifb-e-060019-g0001-0.pdf" class="searchstax-search-result-title">60019-001: Fiscal Resilience Program</a>
+                  </div>
+                  <div class="searchstax-search-result-description">
+                    <span class="searchstax-search-result-common d-block"><strong>Country/Economy:</strong> Samoa</span>
+                    <span class="searchstax-search-result-common"><strong>Posting Date:</strong> <span>20 Nov 2026</span></span>
+                  </div>
+                  <div class="searchstax-search-result-table mb-0">
+                    <span class="searchstax-search-result-common"><strong>Notice Type:</strong><span>Invitation for Bids</span></span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="searchstax-search-result searchstax-tender-result">
+                <div class="searchstax-search-details-container">
+                  <div class="searchstax-search-result-description mt-0">
+                    <span class="searchstax-search-result-common d-block"><strong>Status:</strong> <span class="status-active">Active</span></span>
+                    <span class="searchstax-search-result-common d-block"><strong>Deadline:</strong> 28 Jan 2027</span>
+                  </div>
+                  <div class="searchstax-search-result-title-container">
+                    <a href="https://selfservice.adb.org/OA_HTML/adb/xxcrs/jsp/ADBCmsCsrnDerHomepage.jsp?csrnKey=IND123" class="searchstax-search-result-title">60010-001: Individual Safeguards Advisor</a>
+                  </div>
+                  <div class="searchstax-search-result-description">
+                    <span class="searchstax-search-result-common d-block"><strong>Country/Economy:</strong> Pakistan</span>
+                  </div>
+                  <div class="searchstax-search-result-table mb-0">
+                    <span class="searchstax-search-result-common"><strong>Notice Type:</strong><span>Individual</span></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </body>
+      </html>
+    `;
+
+    const parsed = parseAdbListingHtml(searchStaxHtml, portal);
+    expect(parsed.items).toHaveLength(2);
+    expect(parsed.items[0].title).toBe('60009-001: Project Management and Construction Supervision Consultant');
+    expect(parsed.items[0].referenceNo).toBe('60009-001');
+    expect(parsed.items[0].directUrl).toContain('selfservice.adb.org');
+    expect(parsed.items[0].publishDate).toContain('2026-09-19');
+    expect(parsed.items[0].closingDate).toContain('2027-01-17');
+    expect(parsed.items[0].location).toBe('Pakistan');
+
+    expect(parsed.items[1].title).toBe('58049-001: Procurement of Grid Equipment for Sindh');
+    expect(parsed.items[1].directUrl).toBe('https://www.adb.org/sites/default/files/tenders/ifb-e-058049-001-pak.pdf');
+    expect(parsed.items[1].attachmentUrls).toEqual([
+      'https://www.adb.org/sites/default/files/tenders/ifb-e-058049-001-pak.pdf'
+    ]);
+    expect(parsed.items[1].location).toBe('Sindh, Pakistan');
+    expect(parsed.items[1].closingDate).toContain('2027-01-25');
+
+    // Unmounted SearchStax SPA shell (Cloudflare blocked searchstax assets) triggers HITL
+    const unmountedShell = `
+      <html>
+        <body>
+          <nav><a href="/projects/tenders">Tenders</a></nav>
+          <div id="site-search" class="searchstax-site-search" data-content="tenders"></div>
+        </body>
+      </html>
+    `;
+    expect(parseWithAdapters(unmountedShell, portal)).toEqual({ items: [], hitlRequired: true });
+
+    // Mounted SearchStax page with zero Pakistan firm results stops cleanly instead of falling back to genericAdapter
+    const mountedEmpty = `
+      <html>
+        <body>
+          <nav><a href="/documents/procurement-guidelines.pdf">Procurement Guidelines</a></nav>
+          <div id="site-search" class="searchstax-site-search" data-content="tenders">
+            <div class="search-feedback-container">Showing 0 results</div>
+            <div class="searchstax-search-results"></div>
+          </div>
+        </body>
+      </html>
+    `;
+    expect(parseWithAdapters(mountedEmpty, portal)).toEqual({ items: [], hitlRequired: false });
   });
 });
