@@ -192,6 +192,100 @@ describe('Keywords page (3.5)', () => {
       const addDialog = screen.getByRole('dialog', { name: 'Add domain' });
       expect(within(addDialog).getByRole('button', { name: 'Suggest words' })).toBeDisabled();
       expect(within(addDialog).queryByRole('button', { name: 'Suggest ignore words' })).toBeNull();
+      expect(within(addDialog).queryByRole('button', { name: 'Catch missed tenders' })).toBeNull();
+      expect(within(addDialog).getByLabelText('Start from a sentence')).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('catches missed tenders in Edit domain and adds clicked words to positive list', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        status: 'ok',
+        cached: false,
+        model: 'Gemini Flash-Lite',
+        usage: { used: 1, limit: 30 },
+        suggestions: [{ word: 'flyover', reason: 'overpass structure', matches: 2 }]
+      })
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const onSaveTrack = vi.fn().mockResolvedValue(undefined);
+      render(<KeywordsTab tracks={tracks} onSaveTrack={onSaveTrack} onDeleteTrack={vi.fn()} />);
+      await user.click(screen.getByRole('button', { name: 'Edit Roads' }));
+      const dialog = screen.getByRole('dialog', { name: 'Edit domain' });
+      await user.click(within(dialog).getByRole('button', { name: 'Catch missed tenders' }));
+
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(url).toBe('/api/tracks/suggest');
+      expect(JSON.parse(init.body)).toMatchObject({ mode: 'missed', name: 'Roads', track_id: 't2' });
+
+      await user.click(await within(dialog).findByRole('button', { name: 'Add flyover (2 missed tenders)' }));
+      await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+      await waitFor(() =>
+        expect(onSaveTrack).toHaveBeenCalledWith({
+          id: 't2',
+          name: 'Roads',
+          positive_keywords: ['asphalt', 'bridge', 'flyover'],
+          negative_keywords: []
+        })
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('starts a domain from a sentence in Add domain and saves approved name and keywords', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        status: 'ok',
+        cached: false,
+        model: 'Gemini Flash-Lite',
+        usage: { used: 2, limit: 30 },
+        suggestedName: 'School Solar',
+        suggestions: [
+          { word: 'photovoltaic', reason: 'solar term', matches: 4 },
+          { word: 'battery bank', reason: 'storage', matches: 1 }
+        ],
+        ignoreSuggestions: [{ word: 'streetlight', reason: 'excluded', matches: 2 }]
+      })
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const onSaveTrack = vi.fn().mockResolvedValue(undefined);
+      render(<KeywordsTab tracks={tracks} onSaveTrack={onSaveTrack} onDeleteTrack={vi.fn()} />);
+      await user.click(screen.getByRole('button', { name: /Add domain/ }));
+      const dialog = screen.getByRole('dialog', { name: 'Add domain' });
+      const starterInput = within(dialog).getByLabelText('Start from a sentence');
+      await user.type(starterInput, 'Solar power for schools, excluding streetlights');
+      await user.click(within(dialog).getByRole('button', { name: 'Draft domain' }));
+
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(url).toBe('/api/tracks/suggest');
+      expect(JSON.parse(init.body)).toEqual({
+        mode: 'starter',
+        description: 'Solar power for schools, excluding streetlights',
+        positive_keywords: [],
+        negative_keywords: []
+      });
+
+      await user.click(await within(dialog).findByRole('button', { name: 'Add all suggested' }));
+      await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+      await waitFor(() =>
+        expect(onSaveTrack).toHaveBeenCalledWith({
+          id: undefined,
+          name: 'School Solar',
+          positive_keywords: ['photovoltaic', 'battery bank'],
+          negative_keywords: ['streetlight']
+        })
+      );
     } finally {
       vi.unstubAllGlobals();
     }

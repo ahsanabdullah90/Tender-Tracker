@@ -360,7 +360,7 @@ Key-value storage for application configuration managed directly via the UI:
 - `dossier_text_classify_v1` and the `migration_*` keys named in the migration list above: one-time sentinels that stop a backfill from running twice.
 - `last_full_scan_at`: Timestamp when the last full multi-portal scan completed (`F5`).
 - `last_deep_scan_at`: Timestamp when the last `deep` pagination crawl completed (`scheduler.ts`).
-- `ai_keyword_assist_enabled` (`true`/`false`, default on), `ai_keyword_calls_per_day` (default `30`, range `0..500`), `ai_keyword_calls_YYYY-MM-DD` (PKT daily counter, pruned after 7 days by `pruneOldDailyVisionCounters(7)`) and `ai_keyword_cache:<hash>` (JSON `{createdAt, model, suggestions}`, kept 30 days, at most 200 rows, pruned on write): AI keyword suggestions for the Keywords tab (`keywordAssistant.ts`). No schema change; each call also counts against `ingest_ai_text_calls_per_day`.
+- `ai_keyword_assist_enabled` (`true`/`false`, default on), `ai_keyword_calls_per_day` (default `30`, range `0..500`), `ai_keyword_calls_YYYY-MM-DD` (PKT daily counter, pruned after 7 days by `pruneOldDailyVisionCounters(7)`) and `ai_keyword_cache:<hash>` (JSON `{createdAt, model, suggestedName?, suggestions, ignoreSuggestions?}`, kept 30 days, at most 200 rows, pruned on write): AI keyword suggestions for the Keywords tab (`keywordAssistant.ts`). No schema change; each call also counts against `ingest_ai_text_calls_per_day`.
 - `allow_gemini_firm_private` (`true`/`false`, default `false`): Explicit opt-in required before `firm_private` AI prompts (Compliance Gap Analyzer / Proposal Studio) may fall back to Gemini when DeepSeek is unavailable.
 
 | Column | Type | Constraints | Description |

@@ -5,6 +5,7 @@ import { Button, Chip, Dialog, EmptyState, FIELD_INPUT_CLASS, Panel } from '../.
 import { Field, SourcesScreenProps } from './shared';
 import { TokenInput, addWords, withDraft } from './TokenInput';
 import { KeywordSuggestions } from './KeywordSuggestions';
+import { DomainStarter } from './DomainStarter';
 import { asErrorLike } from '../../../shared/errors.js';
 
 /** Chips shown per list before "Show all". */
@@ -246,6 +247,32 @@ export function KeywordsTab({
                 {dialogError}
               </div>
             )}
+            {!editing.id && (
+              <DomainStarter
+                name={editing.name}
+                positive={withDraft(editing.positive, editing.positiveDraft)}
+                negative={withDraft(editing.negative, editing.negativeDraft)}
+                onUseName={suggestedName => setEditing(prev => (prev ? { ...prev, name: suggestedName } : prev))}
+                onAddPositive={word =>
+                  setEditing(prev => (prev ? { ...prev, positive: addWords(prev.positive, [word]) } : prev))
+                }
+                onAddNegative={word =>
+                  setEditing(prev => (prev ? { ...prev, negative: addWords(prev.negative, [word]) } : prev))
+                }
+                onAddAll={({ name, positive, negative }) =>
+                  setEditing(prev =>
+                    prev
+                      ? {
+                          ...prev,
+                          ...(name ? { name } : {}),
+                          positive: addWords(prev.positive, positive),
+                          negative: addWords(prev.negative, negative)
+                        }
+                      : prev
+                  )
+                }
+              />
+            )}
             <Field label="Domain name">
               <input
                 autoFocus
@@ -271,6 +298,18 @@ export function KeywordsTab({
               trackId={editing.id}
               onAdd={word => setEditing(prev => (prev ? { ...prev, positive: addWords(prev.positive, [word]) } : prev))}
             />
+            {editing.id && (
+              <KeywordSuggestions
+                mode="missed"
+                name={editing.name}
+                positive={withDraft(editing.positive, editing.positiveDraft)}
+                negative={withDraft(editing.negative, editing.negativeDraft)}
+                trackId={editing.id}
+                onAdd={word =>
+                  setEditing(prev => (prev ? { ...prev, positive: addWords(prev.positive, [word]) } : prev))
+                }
+              />
+            )}
             <TokenInput
               label="Ignore list"
               hint="Tenders containing these words are left out."

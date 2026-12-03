@@ -20,8 +20,9 @@ const createTrackSchema = v.object({
 
 const keywordWord = v.string({ trim: true, maxLength: 120 });
 const suggestKeywordsSchema = v.object({
-  mode: v.oneOf(['words', 'ignore'] as const),
-  name: v.string({ trim: true, minLength: 1, maxLength: 120, requiredMessage: 'Domain name is required' }),
+  mode: v.oneOf(['words', 'ignore', 'missed', 'starter'] as const),
+  name: v.optional(v.string({ trim: true, maxLength: 120 })),
+  description: v.optional(v.string({ trim: true, maxLength: 400 })),
   positive_keywords: v.optional(v.array(keywordWord, { maxLength: 500 })),
   negative_keywords: v.optional(v.array(keywordWord, { maxLength: 500 })),
   track_id: v.optional(v.string({ trim: true, maxLength: 80 }))
@@ -36,9 +37,22 @@ export function createTracksRouter(): Router {
     validateBody(suggestKeywordsSchema),
     asyncHandler(async (req, res) => {
       const body = getValidatedBody<InferSchema<typeof suggestKeywordsSchema>>(res, req);
+      if (body.mode === 'starter') {
+        if (!body.description || body.description.length < 5) {
+          return sendError(
+            res,
+            400,
+            'Describe the tenders you want in a short sentence (at least 5 characters).',
+            'VALIDATION_ERROR'
+          );
+        }
+      } else if (!body.name || body.name.length < 1) {
+        return sendError(res, 400, 'Domain name is required', 'VALIDATION_ERROR');
+      }
       const result = await suggestKeywords({
         mode: body.mode,
-        name: body.name,
+        name: body.name || '',
+        description: body.description || undefined,
         positive: (body.positive_keywords || []).filter(Boolean),
         negative: (body.negative_keywords || []).filter(Boolean),
         trackId: body.track_id || undefined

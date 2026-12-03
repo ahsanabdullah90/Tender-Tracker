@@ -11,9 +11,13 @@ describe('AI keyword suggestion routes', () => {
     db.prepare("DELETE FROM app_settings WHERE key LIKE 'ai_keyword%' OR key = 'gemini_api_key'").run();
   });
 
-  it('validates POST /api/tracks/suggest', async () => {
+  it('validates POST /api/tracks/suggest across all modes', async () => {
     expect((await request(app).post('/api/tracks/suggest').send({ mode: 'other', name: 'Solar' })).status).toBe(400);
     expect((await request(app).post('/api/tracks/suggest').send({ mode: 'words', name: '  ' })).status).toBe(400);
+    expect((await request(app).post('/api/tracks/suggest').send({ mode: 'missed', name: '  ' })).status).toBe(400);
+    expect((await request(app).post('/api/tracks/suggest').send({ mode: 'starter', description: 'hi' })).status).toBe(
+      400
+    );
     expect(
       (await request(app).post('/api/tracks/suggest').send({ mode: 'words', name: 'Solar', positive_keywords: 'pv' }))
         .status
@@ -26,6 +30,12 @@ describe('AI keyword suggestion routes', () => {
       .send({ mode: 'words', name: 'Solar', positive_keywords: ['solar'], negative_keywords: [] });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ success: true, status: 'no_key', suggestions: [], cached: false });
+
+    const starterRes = await request(app)
+      .post('/api/tracks/suggest')
+      .send({ mode: 'starter', description: 'Solar power and battery storage for schools' });
+    expect(starterRes.status).toBe(200);
+    expect(starterRes.body).toMatchObject({ success: true, status: 'no_key', suggestions: [], cached: false });
   });
 
   it('reads and saves the keyword-suggestion switch and daily cap with the ingest budgets', async () => {

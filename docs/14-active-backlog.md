@@ -11,10 +11,10 @@ This document tracks **active operational monitoring and completed feature works
 **Open now (nothing else is pending):**
 
 - **`GOV-10` allowlist:** six files between 505 and 549 lines keep reasoned entries (`system.routes.ts`, `overlays.tsx`, `vaultCardExtractor.ts`, `dossierManager.ts`, `schema.ts`, `worldbankAdapter.ts`). Split them the same way if wanted.
-- **Keyword assistant ideas deferred by the operator:** "catch missed tenders" (words for semantic-only matches) and "start a domain from a sentence".
 
 **Completed follow-ups (2026-12-02 to 2026-12-03, all merged into `main`).** Each was one commit with its tests and docs; details are in `docs/12`.
 
+- **Keyword assistant `missed` and `starter` modes (done, 2026-12-03):** added **Catch missed tenders** (`mode: 'missed'`) for semantic-only matches in saved domains and **Start from a sentence** (`mode: 'starter'`, `DomainStarter.tsx`) in Add domain, with `keywordAssistantPrompts.ts` and scrollable `Dialog` bodies.
 - **OCR model cost & daily counter pruning (done, 2026-12-03):** removed `gemini-3.8-flash` from `CANDIDATE_MODELS` (`geminiClient.ts`) ahead of 2027-01-01 and extended `pruneOldDailyVisionCounters` (`systemRepo.ts`) to prune expired `ai_keyword_calls_YYYY-MM-DD` rows.
 
 - **F1 — Stale docs (done):** `docs/14` merge status, `docs/13` dates and the HLT-4 row, `docs/06` status count and `Lost` transitions, `docs/09` scope note. `docs/03` already listed `Lost` in the `pipeline_status` row, so it needed no change.

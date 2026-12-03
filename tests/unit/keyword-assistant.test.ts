@@ -13,17 +13,24 @@ import {
   buildKeywordCacheKey,
   normalizeSuggestedWord,
   parseKeywordSuggestions,
+  parseStarterSuggestion,
   pruneKeywordCache,
   suggestKeywords
 } from '../../src/server/services/keywordAssistant.js';
 import { getDailyKeywordUsage, updateIngestBudgetSettings } from '../../src/server/services/ingestBudget.js';
 
-function insertTender(id: string, title: string, tracks: string[], status = 'New Opportunity') {
+function insertTender(
+  id: string,
+  title: string,
+  tracks: string[],
+  status = 'New Opportunity',
+  matchedKeywords: string[] = []
+) {
   db.prepare(
     `INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url,
-       domain_tracks, pipeline_status)
-     VALUES (?, ?, 'epms_ppra', 'Federal PPRA', ?, 'WAPDA', 'https://example.com/t', ?, ?)`
-  ).run(id, id, title, JSON.stringify(tracks), status);
+       domain_tracks, matched_keywords, pipeline_status)
+     VALUES (?, ?, 'epms_ppra', 'Federal PPRA', ?, 'WAPDA', 'https://example.com/t', ?, ?, ?)`
+  ).run(id, id, title, JSON.stringify(tracks), JSON.stringify(matchedKeywords), status);
 }
 
 const reply = (suggestions: { word: string; reason: string }[]) => JSON.stringify({ suggestions });
@@ -164,5 +171,99 @@ describe('keywordAssistant (AI keyword suggestions)', () => {
     expect(pruneKeywordCache()).toBe(1);
     const left = db.prepare("SELECT key FROM app_settings WHERE key LIKE 'ai_keyword_cache:%'").all();
     expect(left).toEqual([{ key: `${KEYWORD_ASSIST_CACHE_PREFIX}new` }]);
+  });
+
+  it('catches missed tenders matched only semantically and excludes Passed/exact-keyword tenders', async () => {
+    const none = await suggestKeywords({ mode: 'missed', name: 'Solar', positive: ['solar'], negative: [] });
+    expect(none.status).toBe('no_missed');
+    expect(generateWithFallback).not.toHaveBeenCalled();
+
+    insertTender('m1', 'Supply of photovoltaic panels and battery bank', ['Solar'], 'New Opportunity', [
+      '✨ Semantic (66%)'
+    ]);
+    insertTender('m2', 'Installation of solar inverter for BHU', ['Solar'], 'New Opportunity', ['solar']);
+    insertTender('m3', 'Procurement of off-grid hybrid inverter system', ['Solar', 'Energy'], 'Under Review', [
+      'energy'
+    ]);
+    insertTender('m4', 'Passed photovoltaic streetlight tender', ['Solar'], 'Passed', ['✨ Semantic (64%)']);
+
+    generateWithFallback.mockResolvedValue(
+      reply([
+        { word: 'photovoltaic', reason: 'captures PV notices' },
+        { word: 'hybrid inverter', reason: 'catches hybrid systems' },
+        { word: 'solar', reason: 'already listed' }
+      ])
+    );
+
+    const res = await suggestKeywords({ mode: 'missed', name: 'Solar', positive: ['solar'], negative: [] });
+    expect(res.status).toBe('ok');
+    expect(res.cached).toBe(false);
+    expect(res.suggestions).toEqual([
+      { word: 'photovoltaic', reason: 'captures PV notices', matches: 1 },
+      { word: 'hybrid inverter', reason: 'catches hybrid systems', matches: 1 }
+    ]);
+
+    const [, params, models] = generateWithFallback.mock.calls[0];
+    expect(models).toEqual(KEYWORD_ASSIST_MODELS);
+    const prompt = params.contents[0].parts[0].text as string;
+    expect(prompt).toContain('Supply of photovoltaic panels and battery bank');
+    expect(prompt).toContain('Procurement of off-grid hybrid inverter system');
+    expect(prompt).not.toContain('Installation of solar inverter for BHU');
+    expect(prompt).not.toContain('Passed photovoltaic streetlight tender');
+
+    const cached = await suggestKeywords({ mode: 'missed', name: 'Solar', positive: ['solar'], negative: [] });
+    expect(cached.cached).toBe(true);
+    expect(generateWithFallback).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts a domain from a plain-English sentence, counts local hits, and caches by description', async () => {
+    insertTender('s1', 'Supply of photovoltaic array and lithium battery storage for schools', []);
+    insertTender('s2', 'Supply of solar streetlights for municipal park', []);
+
+    expect(parseStarterSuggestion('invalid')).toEqual({ name: null, suggestions: [], ignoreSuggestions: [] });
+    generateWithFallback.mockResolvedValue(
+      JSON.stringify({
+        name: 'School Solar & Storage',
+        suggestions: [
+          { word: 'photovoltaic', reason: 'solar technology' },
+          { word: 'battery storage', reason: 'storage scope' }
+        ],
+        ignore_suggestions: [
+          { word: 'streetlight', reason: 'excluded in sentence' },
+          { word: 'photovoltaic', reason: 'duplicate of positive' }
+        ]
+      })
+    );
+
+    const res = await suggestKeywords({
+      mode: 'starter',
+      name: '',
+      description: 'Solar power and battery storage for schools, excluding streetlights',
+      positive: [],
+      negative: []
+    });
+    expect(res.status).toBe('ok');
+    expect(res.cached).toBe(false);
+    expect(res.suggestedName).toBe('School Solar & Storage');
+    expect(res.suggestions).toEqual([
+      { word: 'photovoltaic', reason: 'solar technology', matches: 1 },
+      { word: 'battery storage', reason: 'storage scope', matches: 1 }
+    ]);
+    expect(res.ignoreSuggestions).toEqual([{ word: 'streetlight', reason: 'excluded in sentence', matches: 1 }]);
+
+    const [, params, models] = generateWithFallback.mock.calls[0];
+    expect(models).toEqual(KEYWORD_ASSIST_MODELS);
+    expect(params.contents[0].parts[0].text as string).toContain('excluding streetlights');
+
+    const cached = await suggestKeywords({
+      mode: 'starter',
+      name: '',
+      description: '  Solar power and   battery storage for schools, excluding streetlights ',
+      positive: [],
+      negative: []
+    });
+    expect(cached.cached).toBe(true);
+    expect(cached.suggestedName).toBe('School Solar & Storage');
+    expect(generateWithFallback).toHaveBeenCalledTimes(1);
   });
 });

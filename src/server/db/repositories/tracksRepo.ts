@@ -52,6 +52,7 @@ export interface KeywordStatsTenderRow {
   organization: string | null;
   reference_no: string | null;
   domain_tracks: string | null;
+  matched_keywords: string | null;
   pipeline_status: string | null;
 }
 
@@ -59,7 +60,7 @@ export interface KeywordStatsTenderRow {
 export function getTendersForKeywordStats(): KeywordStatsTenderRow[] {
   return db
     .prepare(
-      `SELECT title, description, organization, reference_no, domain_tracks, pipeline_status
+      `SELECT title, description, organization, reference_no, domain_tracks, matched_keywords, pipeline_status
        FROM tenders ORDER BY created_at DESC`
     )
     .all() as KeywordStatsTenderRow[];

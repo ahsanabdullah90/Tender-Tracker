@@ -4,7 +4,7 @@ import { Button } from '../../ui';
 import { apiMutate } from '../../utils/apiClient';
 import { asErrorLike } from '../../../shared/errors.js';
 
-export type KeywordSuggestMode = 'words' | 'ignore';
+export type KeywordSuggestMode = 'words' | 'ignore' | 'missed';
 
 export interface KeywordSuggestionItem {
   word: string;
@@ -14,7 +14,7 @@ export interface KeywordSuggestionItem {
 }
 
 export interface KeywordSuggestResponse {
-  status: 'ok' | 'no_key' | 'disabled' | 'limit_reached' | 'unavailable' | 'no_passed';
+  status: 'ok' | 'no_key' | 'disabled' | 'limit_reached' | 'unavailable' | 'no_passed' | 'no_missed';
   message?: string;
   suggestions: KeywordSuggestionItem[];
   cached: boolean;
@@ -44,7 +44,8 @@ export function KeywordSuggestions({ mode, name, positive, negative, trackId, on
   const [result, setResult] = useState<KeywordSuggestResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const label = mode === 'words' ? 'Suggest words' : 'Suggest ignore words';
+  const label =
+    mode === 'words' ? 'Suggest words' : mode === 'missed' ? 'Catch missed tenders' : 'Suggest ignore words';
   const listWords = new Set([...positive, ...negative].map(w => w.toLowerCase()));
   const shown = (result?.suggestions || []).filter(s => !listWords.has(s.word.toLowerCase()));
 
@@ -114,9 +115,13 @@ export function KeywordSuggestions({ mode, name, positive, negative, trackId, on
                     ? zero
                       ? 'no current tenders'
                       : plural(s.matches, 'tender', 'tenders')
-                    : `${plural(s.matches, 'passed tender', 'passed tenders')}${
-                        risky ? ` · also hides ${plural(s.keptHidden ?? 0, 'other', 'others')}` : ''
-                      }`;
+                    : mode === 'missed'
+                      ? zero
+                        ? 'no missed tenders'
+                        : plural(s.matches, 'missed tender', 'missed tenders')
+                      : `${plural(s.matches, 'passed tender', 'passed tenders')}${
+                          risky ? ` · also hides ${plural(s.keptHidden ?? 0, 'other', 'others')}` : ''
+                        }`;
                 return (
                   <li key={s.word}>
                     <button
