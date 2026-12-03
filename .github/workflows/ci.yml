@@ -46,8 +46,8 @@ jobs:
       matrix:
         include:
           - suite: visual
-            # Resolution and Settings/dark-mode specs; a11y runs in its own entry below.
-            command: npm run test:visual -- resolution settings
+            # Resolution, Settings/dark-mode and Saved documents specs; a11y runs in its own entry below.
+            command: npm run test:visual -- resolution settings documents
           - suite: a11y
             command: npm run test:a11y
     steps:

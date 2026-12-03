@@ -630,8 +630,10 @@ describe('InboxScreen component', () => {
     // Toggle PDF preview
     const previewPdfBtn = screen.getByRole('button', { name: 'Preview PDF' });
     await user.click(previewPdfBtn);
-    expect(screen.getByTitle('Bidding Document PDF')).toBeInTheDocument();
+    // The name link carries the same text as a tooltip, so look for the iframe itself.
+    expect(screen.getAllByTitle('Bidding Document PDF').some(el => el.tagName === 'IFRAME')).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Hide preview' }));
+    expect(screen.getAllByTitle('Bidding Document PDF').some(el => el.tagName === 'IFRAME')).toBe(false);
 
     // Click Refresh info
     await user.click(screen.getByRole('button', { name: 'More actions' }));

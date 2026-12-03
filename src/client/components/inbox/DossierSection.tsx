@@ -121,25 +121,36 @@ export function DossierSection({
                 : `/api/dossiers/${tenderId}/${encodeURIComponent(file.localPath.replace(/\\/g, '/').split('/').pop() || '')}`;
             const isImage = file.mimeType?.startsWith('image/') || /\.(jpe?g|png|webp|gif)$/i.test(file.localPath);
             const isPdf = file.mimeType === 'application/pdf' || /\.pdf$/i.test(file.localPath);
+            const name = file.label || `Document ${i + 1}`;
+            // A chip that only repeats the name ("NOTICE  NOTICE") wastes the narrow side column.
+            const typeChip =
+              file.docType && file.docType.trim().toLowerCase() !== name.trim().toLowerCase() ? file.docType : null;
 
             return (
               <div key={i} className="rounded-lg border border-line p-3">
-                <div className="flex items-center justify-between gap-3">
+                {/* The name side keeps a usable minimum width; below that the buttons wrap onto their own line
+                    instead of being squeezed under the name. The name wraps to two lines, the type chip truncates,
+                    and the full text is in the tooltip. */}
+                <div
+                  data-testid="dossier-file-row"
+                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2"
+                >
                   <a
                     href={fileUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex min-w-0 flex-1 items-center gap-3 hover:underline"
+                    title={[name, file.docType].filter(Boolean).join(' · ')}
+                    className="flex min-w-[12rem] flex-1 basis-48 items-center gap-2 overflow-hidden hover:underline"
                   >
                     <FileText className="h-4 w-4 shrink-0 text-ink-muted" />
-                    <span className="truncate font-semibold">{file.label || `Document ${i + 1}`}</span>
-                    {file.docType && (
-                      <span className="rounded bg-chip px-1.5 py-0.5 text-2xs font-bold uppercase text-ink-muted">
-                        {file.docType}
+                    <span className="line-clamp-2 min-w-0 font-semibold [overflow-wrap:anywhere]">{name}</span>
+                    {typeChip && (
+                      <span className="max-w-[45%] shrink-0 truncate rounded bg-chip px-1.5 py-0.5 text-2xs font-bold uppercase text-ink-muted">
+                        {typeChip}
                       </span>
                     )}
                   </a>
-                  <div className="flex items-center gap-2">
+                  <div className="flex shrink-0 items-center gap-2">
                     {isPdf && (
                       <Button
                         size="sm"
