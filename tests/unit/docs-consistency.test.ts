@@ -266,4 +266,49 @@ describe('docs-consistency (QA-4 Automated Documentation Consistency)', () => {
     }
     expect(brittleCountFiles).toEqual([]);
   });
+
+  const walkSource = (dir: string): string[] => {
+    const results: string[] = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) results.push(...walkSource(full));
+      else if (/\.(ts|tsx)$/.test(entry.name)) results.push(full);
+    }
+    return results;
+  };
+  const serverSources = (): string[] =>
+    [...walkSource(path.resolve(rootDir, 'src/server')), path.resolve(rootDir, 'server.ts')].map(f =>
+      fs.readFileSync(f, 'utf8')
+    );
+
+  it('proves package.json carries the documented baseline version (QA-4)', () => {
+    const doc13 = fs.readFileSync(path.resolve(docsDir, '13-north-star-quality-standard.md'), 'utf8');
+    const pkg = JSON.parse(fs.readFileSync(path.resolve(rootDir, 'package.json'), 'utf8')) as { version: string };
+    expect(pkg.version).toBe(doc13.match(/\*\*Applies to:\*\*\s*v(\d+\.\d+\.\d+)/)?.[1]);
+  });
+
+  it('proves every environment variable the server reads is documented in docs/11 (QA-4)', () => {
+    const doc11 = fs.readFileSync(path.resolve(docsDir, '11-configuration-and-env.md'), 'utf8');
+    // Set by the test runner or the operating system, not by the operator.
+    const notOperatorSettings = new Set(['VITEST', 'DISPLAY', 'WAYLAND_DISPLAY']);
+    const envNames = new Set<string>();
+    for (const source of serverSources()) {
+      for (const match of source.matchAll(/process\.env\.([A-Z][A-Z0-9_]*)/g)) envNames.add(match[1]);
+    }
+    const undocumented = [...envNames].filter(name => !notOperatorSettings.has(name) && !doc11.includes(`\`${name}\``));
+    expect(envNames.size).toBeGreaterThanOrEqual(10);
+    expect(undocumented).toEqual([]);
+  });
+
+  it('proves every app_settings key the server reads or writes is documented in docs/03 (QA-4)', () => {
+    const doc03 = fs.readFileSync(path.resolve(docsDir, '03-database-schema.md'), 'utf8');
+    const keys = new Set<string>();
+    for (const source of serverSources()) {
+      for (const match of source.matchAll(/(?:get|set)AppSetting\(\s*'([a-z0-9_]+)'/g)) keys.add(match[1]);
+      for (const match of source.matchAll(/_KEY\s*=\s*'([a-z0-9_]+)'/g)) keys.add(match[1]);
+    }
+    const undocumented = [...keys].filter(key => !doc03.includes(`\`${key}\``));
+    expect(keys.size).toBeGreaterThanOrEqual(20);
+    expect(undocumented).toEqual([]);
+  });
 });

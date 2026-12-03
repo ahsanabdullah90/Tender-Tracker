@@ -15,7 +15,10 @@ Requires **Node.js 22+ (LTS)**.
 - **Today**: the start page: key figures, tenders closing in the next 7 days, amendments to review, portals needing attention, new matches from the last day and Firm Vault warnings.
 - **Inbox**: new tenders to review. Choose *Track this bid* to move one to the Pipeline, or *Pass* to set it aside. One filter row (portal, domain, quick toggles, removable chips) sits above the list; press **?** for keyboard shortcuts.
 - **Pipeline**: tenders you are working on, as a **Board** (Reviewing, Preparing bid, Submitted, and an Outcome column for Won and Lost bids; win rate is Won / (Won + Lost)) or a **Gantt** timeline. Passed tenders sit under *Passed and archived*.
-- **Sources & Keywords**: domains and keywords, portal status, and data tools (export, backups, saved documents, erase). With a Gemini key saved, the domain dialog can suggest extra words and ignore words; you add the ones you want.
+- **Firm Vault**: your companies, reference documents and verified fact cards, used by gap analysis and the Proposal Studio on tracked bids.
+- **Portals**: the status of each monitored portal in plain language, with scan, auto-heal, login and browser-verification actions.
+- **Keywords**: domains with their words and ignore words. With a Gemini key saved, the domain dialog can suggest extra words and ignore words; you add the ones you want.
+- **Settings & data**: Appearance, AI & quotas, Alerts & export, Storage & logs (backups and restore) and the Danger zone (Clear Inbox, erase).
 
 The theme follows your computer by default. You can switch to Light or Dark in the sidebar. To make everything larger or smaller, use **Settings & data → Appearance → Display size** (Compact, Default, Large). Errors and results of actions appear as notifications in the bottom-right corner. Amendments and portal problems are collected under the bell at the top right of each page, and scan, network and document-queue detail opens from the status line at the bottom of the sidebar.
 
@@ -60,8 +63,11 @@ npm test
 # Run tests in watch mode
 npm run test:watch
 
-# Resolution smoke tests in a headless browser (Inbox/Pipeline at 1366x768 to 3840x2160, Default and Compact; mocked API)
+# Browser tests in headless Chromium with a mocked API (layout at 1366x768 to 3840x2160, Settings sections, saved-documents rows)
 npm run test:visual
+
+# Accessibility checks (axe) in the same browser setup
+npm run test:a11y
 
 # Run all tests with coverage; fails below the QA-2 floor in vitest.config.ts (CI runs this)
 npm run test:coverage
@@ -78,6 +84,7 @@ npm run shortcut
 # Type-check TypeScript only, or type-check + oxlint static analysis
 npm run typecheck
 npm run lint
+npm run lint:fix
 
 # Format the codebase / check formatting
 npm run format

@@ -113,7 +113,6 @@ erDiagram
     CORRIGENDUM_LOGS {
         text id PK
         text tender_id FK
-        text tender_title
         text change_type
         text previous_value
         text new_value
@@ -210,16 +209,16 @@ The primary entity representing scraped, matched, and tracked procurement opport
 | `portal_name` | `TEXT` | `NOT NULL` | Display name of the portal. |
 | `direct_url` | `TEXT` | `NOT NULL` | Direct link to the notice on the official website. |
 | `secondary_sources` | `TEXT` | `DEFAULT '[]'` | JSON array of `{portalName, directUrl, discoveredAt}`. Excludes tender's own portal. |
-| `domain_tracks` | `TEXT` | `DEFAULT '[]'` | JSON array of matched track names. |
-| `matched_keywords` | `TEXT` | `DEFAULT '[]'` | JSON array of matched keyword strings. |
+| `domain_tracks` | `TEXT` | `NOT NULL DEFAULT '[]'` | JSON array of matched track names. |
+| `matched_keywords` | `TEXT` | `NOT NULL DEFAULT '[]'` | JSON array of matched keyword strings. |
 | `match_score` | `INTEGER`| `DEFAULT 0` | Relevance score (0 to 100). |
 | `publish_date` | `TEXT` | `NULL` | Notice publication date (ISO string or YYYY-MM-DD). |
-| `publish_date_source` | `TEXT` | `NULL` | Provenance of publish date: `html_row`, `html_detail`, `document`, or `upload_folder` (upload-folder dates are excluded from 90-day ageing calculations). |
+| `publish_date_source` | `TEXT` | `NULL` | Provenance of publish date: `listing` (shown by the portal) or `upload_folder` (inferred from a document URL's upload folder; excluded from 90-day ageing calculations). `NULL` when no publish date is known. |
 | `closing_date` | `TEXT` | `NULL` | Submission deadline (ISO string with PKT offset `+05:00`). |
-| `closing_date_formatted`| `TEXT` | `NOT NULL` | Human-friendly display date in PKT format. |
+| `closing_date_formatted`| `TEXT` | `NULL` | Human-friendly display date in PKT format. |
 | `estimated_value` | `TEXT` | `NULL` | Estimated tender budget (e.g., `"PKR 45,000,000"`). |
 | `location` | `TEXT` | `NULL` | Work/delivery station (e.g., `"Islamabad"`). |
-| `description` | `TEXT` | `DEFAULT ''` | Detailed scope or AI First-Look brief extracted from notice. |
+| `description` | `TEXT` | `NULL` | Detailed scope or AI First-Look brief extracted from notice. |
 | `bid_brief` | `TEXT` | `NULL` | Optional JSON `BidBrief` (`bidSecurityAmount`, `tenderFee`, `requiredRegistrations`, `requiredExperience`, `deliverablesSummary`, `bidMethod`). |
 | `cached_dossiers` | `TEXT` | `DEFAULT '[]'` | JSON array of downloaded bidding document metadata `{label, localPath, originalUrl, mimeType, sha256, sizeBytes, downloadedAt}`. |
 | `attachment_urls` | `TEXT` | `DEFAULT '[]'` | JSON array of discovered document URLs persisted at ingest so attachments can be backfilled or re-queued (`P1-1`). |
@@ -235,8 +234,8 @@ The primary entity representing scraped, matched, and tracked procurement opport
 | `slimmed_at` | `TEXT` | `NULL` | Timestamp when cached dossier files for a `Passed` tender were purged from disk. |
 | `is_bookmarked` | `INTEGER`| `DEFAULT 0` | Starred tender flag (0 or 1). |
 | `viewed` | `INTEGER`| `DEFAULT 0` | Read indicator (0 or 1). |
-| `created_at` | `TEXT` | `NOT NULL` | Discovery timestamp. Also the ageing fallback for undated tenders with no `publish_date`. |
-| `updated_at` | `TEXT` | `NOT NULL` | Last update or rescrape timestamp. |
+| `created_at` | `TEXT` | `DEFAULT CURRENT_TIMESTAMP` | Discovery timestamp. Also the ageing fallback for undated tenders with no `publish_date`. |
+| `updated_at` | `TEXT` | `DEFAULT CURRENT_TIMESTAMP` | Last update or rescrape timestamp. |
 | `ingestion_status` | `TEXT` | `DEFAULT 'ready'` | `staging` (mid-ingest; hidden from listings, KPIs and retention), `awaiting_scope` (held generic/unmatched listing awaiting document reading), `ready`, or `failed_verification`. Staging rows older than 60 minutes are released to `ready` by retention; `awaiting_scope` rows older than 3 days are purged. |
 | `deadline_source` | `TEXT` | `NULL` | Where `closing_date` came from: `corrigendum_doc`, `primary_doc`, `html_detail`, `html_row`, `manual`. |
 | `deadline_confidence` | `TEXT` | `NULL` | `high`, `medium` or `low`. |
@@ -261,10 +260,16 @@ Durable retry queue for tender document downloads and extraction. Rows are delet
 | `next_retry_at` | `TEXT` | Backoff 2 → 10 → 30 minutes after each failed attempt |
 | `created_at` | `TEXT` | |
 
-Indexes:
+Indexes on `document_ingest_jobs`: `idx_ingest_jobs_due` (`status, next_retry_at`) and `idx_ingest_jobs_tender` (`tender_id`).
+
+Indexes on `tenders`:
 - `idx_tenders_canonical`: `ON tenders(canonical_id)`
 - `idx_tenders_status`: `ON tenders(pipeline_status)`
 - `idx_tenders_closing`: `ON tenders(closing_date)`
+- `idx_tenders_ingestion`: `ON tenders(ingestion_status)` (`v3`)
+- `idx_tenders_reference_norm`: `ON tenders(reference_norm)` (`v4`)
+
+Other indexes: `idx_deleted_tenders_canonical`, and for the Firm Vault and Proposal Studio tables `idx_kb_items_company`, `idx_kb_chunks_item`, `idx_kb_chunks_company`, `idx_kb_cards_company_type`, `idx_rfp_forms_tender`, `idx_proposal_drafts_tender` and `idx_proposal_snapshots_tender`.
 
 ---
 
@@ -275,12 +280,11 @@ Tracks detected amendments, deadline extensions, and scope changes over time.
 |---|---|---|---|
 | `id` | `TEXT` | `PRIMARY KEY` | Unique log identifier. |
 | `tender_id` | `TEXT` | `NOT NULL` | Foreign key referencing `tenders(id)`. |
-| `tender_title` | `TEXT` | `NULL` | Title snapshot for quick reference. |
 | `change_type` | `TEXT` | `NOT NULL` | `'deadline_extension'`, `'scope_revision'`, or `'attachment_update'`. |
 | `previous_value` | `TEXT` | `NULL` | Previous deadline date or scope value. |
-| `new_value` | `TEXT` | `NOT NULL` | Newly detected value. |
+| `new_value` | `TEXT` | `NULL` | Newly detected value. |
 | `is_acknowledged`| `INTEGER`| `DEFAULT 0` | 0 if unread, 1 once cleared by operator. |
-| `detected_at` | `TEXT` | `NOT NULL` | Detection timestamp. |
+| `detected_at` | `TEXT` | `DEFAULT CURRENT_TIMESTAMP` | Detection timestamp. |
 
 ---
 
@@ -294,7 +298,7 @@ Provides an immutable audit trail whenever a tender changes status in the pipeli
 | `previous_status`| `TEXT` | `NULL` | Status before transition. |
 | `new_status` | `TEXT` | `NOT NULL` | New status after transition. |
 | `notes` | `TEXT` | `NULL` | Optional operator commentary. |
-| `created_at` | `TEXT` | `NOT NULL` | Transition timestamp. |
+| `created_at` | `TEXT` | `DEFAULT CURRENT_TIMESTAMP` | Transition timestamp. |
 
 ---
 
@@ -304,9 +308,9 @@ Configurable business domain filters.
 | Column | Type | Constraints | Description |
 |---|---|---|---|
 | `id` | `TEXT` | `PRIMARY KEY` | Identifier (e.g., `track-solar`). |
-| `name` | `TEXT` | `NOT NULL` | Track title (e.g., `"Solar & Clean Energy"`). |
+| `name` | `TEXT` | `NOT NULL UNIQUE` | Track title (e.g., `"Solar & Clean Energy"`). |
 | `positive_keywords`| `TEXT` | `NOT NULL` | JSON array of mandatory match words. |
-| `negative_keywords`| `TEXT` | `DEFAULT '[]'` | JSON array of exclusion words. |
+| `negative_keywords`| `TEXT` | `NOT NULL` | JSON array of exclusion words (`[]` when none). |
 | `embedding` | `BLOB` | `NULL` | Cached 384-D `all-MiniLM-L6-v2` embedding of track name + positive keywords. |
 | `is_active` | `INTEGER`| `DEFAULT 1` | 1 if actively evaluated during scraping. |
 
@@ -331,7 +335,7 @@ Maintains operational health, credentials, and scan metrics for each of the 23 c
 | `last_scan_at` | `TEXT` | `NULL` | Timestamp of last scan completion. |
 | `last_success_at` | `TEXT` | `NULL` | Timestamp of the last scan of this portal that finished without a connection error, verification challenge or login wall, whatever the number of items (`HLT-5` in `docs/13`). |
 | `last_items_found` | `INTEGER`| `DEFAULT 0` | Count of tenders discovered on latest crawl. |
-| `pages_scanned` | `INTEGER`| `DEFAULT 1` | Number of pagination pages crawled during latest run. |
+| `pages_scanned` | `INTEGER`| `DEFAULT 0` | Number of pagination pages crawled during latest run. |
 | `consecutive_zero_yields` | `INTEGER`| `DEFAULT 0` | Counter for consecutive runs yielding 0 items. |
 | `last_error_message` | `TEXT` | `NULL` | Error details or failure diagnostics. |
 | `last_error_code` | `TEXT` | `NULL` | Structured `ScraperErrorCode` (`TIMEOUT`, `TLS_ERROR`, `CLOUDFLARE_HITL`, `LOGIN_REQUIRED`, `HTTP_4XX_5XX`, `PARSE_EMPTY`, `NETWORK_UNREACHABLE`). |
@@ -342,15 +346,18 @@ Maintains operational health, credentials, and scan metrics for each of the 23 c
 
 ### 6. `app_settings`
 Key-value storage for application configuration managed directly via the UI:
-- `gemini_api_key`: Google AI Studio API key. `gemini_api_key`, `deepseek_api_key` and `digest_smtp_pass` are stored sealed (`enc:v1:` AES-256-GCM, `SEC-8`); `getAppSetting`/`setAppSetting` open and seal them transparently, and `initDatabase` seals any legacy plaintext values once.
+- `gemini_api_key`: Google AI Studio API key. `gemini_api_key`, `deepseek_api_key` and `digest_smtp_pass` (the keys in `SECRET_SETTING_KEYS`) are stored sealed (`enc:v1:` AES-256-GCM, `SEC-8`); `getAppSetting`/`setAppSetting` open and seal them transparently, and `initDatabase` seals any legacy plaintext values once.
 - `local_ocr_enabled` (`true`/`false`, default `true`): Enables/disables offline `tesseract.js` fallback (`DOC-11`).
 - `retention_auto_clean` (`true`/`false`), `retention_grace_days` (default `2`), `retention_passed_days` (default `10`).
 - `ingest_upfront_time_budget_sec` (default `300`), `ingest_max_file_mb` (default `25`), `ingest_vision_calls_per_scan` (default `20`), `ingest_vision_calls_per_day` (default `100`).
 - `ingest_ai_text_calls_per_day` (default `150`): Daily budget cap for Gemini text cross-checks (`C3`).
-- `ingest_vision_calls_YYYY-MM-DD`: Daily background Vision counter (counters older than 7 days are automatically pruned by `pruneOldDailyVisionCounters(7)` during the retention cycle).
-- `digest_enabled` (`true`/`false`), `digest_webhook_url` (SSRF-validated via `urlSafety.ts`), `digest_within_hours` (default `48`), `digest_last_sent_pkt` (`YYYY-MM-DD`), plus optional SMTP email channel settings `digest_smtp_enabled`, `digest_smtp_host` (SSRF-validated), `digest_smtp_port` (`587`/`465`), `digest_smtp_secure` (`true`/`false`), `digest_smtp_user`, `digest_smtp_pass` (write-only masked in API responses), `digest_smtp_from`, `digest_smtp_to`: Daily closing alert digest settings (`OPS-7`, `SEC-4`, `SEC-5`).
+- `ingest_vision_calls_YYYY-MM-DD` and `ingest_ai_text_calls_YYYY-MM-DD`: Daily Vision and AI text counters (PKT day). Counters older than 7 days are pruned by `pruneOldDailyVisionCounters(7)` during the retention cycle.
+- `digest_enabled` (`true`/`false`), `digest_webhook_url` (SSRF-validated via `urlSafety.ts`), `digest_within_hours` (default `48`), `last_digest_sent_at` (`YYYY-MM-DD`, PKT day of the last send), plus optional SMTP email channel settings `digest_smtp_enabled`, `digest_smtp_host` (SSRF-validated), `digest_smtp_port` (`587`/`465`), `digest_smtp_secure` (`true`/`false`), `digest_smtp_user`, `digest_smtp_pass` (write-only masked in API responses), `digest_smtp_from`, `digest_smtp_to`: Daily closing alert digest settings (`OPS-7`, `SEC-4`, `SEC-5`).
 - `usd_to_pkr_rate` (default `278`, range `1..10000`): Operator FX rate that `parseEstimatedValueToPkr` (`src/shared/currency.ts`) uses to value USD bids in Pipeline Analytics (Upgrade 4.2).
 - `toast_alerts_enabled` (`true`/`false`, default `true`) and `toast_min_match_score` (integer `50..100`, default `80`): Windows tray toast alerts for high-match new tenders, 24h deadlines and new corrigenda (`getDesktopAlertSummary`, Upgrade 4.3).
+- `deepseek_api_key` (sealed; also holds an Anthropic `sk-ant-` key when Claude is the text provider), `deepseek_base_url` (default `https://api.deepseek.com/v1`) and `deepseek_model` (default `deepseek-chat`): text AI provider settings saved by `POST /api/ai/text-config`; each falls back to the matching environment variable.
+- `last_retention_run`: Timestamp of the last retention cycle (`retention.ts`).
+- `dossier_text_classify_v1` and the `migration_*` keys named in the migration list above: one-time sentinels that stop a backfill from running twice.
 - `last_full_scan_at`: Timestamp when the last full multi-portal scan completed (`F5`).
 - `last_deep_scan_at`: Timestamp when the last `deep` pagination crawl completed (`scheduler.ts`).
 - `ai_keyword_assist_enabled` (`true`/`false`, default on), `ai_keyword_calls_per_day` (default `30`, range `0..500`), `ai_keyword_calls_YYYY-MM-DD` (PKT daily counter) and `ai_keyword_cache:<hash>` (JSON `{createdAt, model, suggestions}`, kept 30 days, at most 200 rows, pruned on write): AI keyword suggestions for the Keywords tab (`keywordAssistant.ts`). No schema change; each call also counts against `ingest_ai_text_calls_per_day`.
@@ -359,14 +366,14 @@ Key-value storage for application configuration managed directly via the UI:
 | Column | Type | Constraints | Description |
 |---|---|---|---|
 | `key` | `TEXT` | `PRIMARY KEY` | Setting key (e.g., `'gemini_api_key'`). |
-| `value` | `TEXT` | `NULL` | Plaintext value. |
+| `value` | `TEXT` | `NULL` | Setting value as text. Secret keys hold an `enc:v1:` sealed value, never plaintext. |
 
 ---
 
 ### 7. `deleted_portals`, `deleted_tenders` & `pending_file_purges`
 - **`deleted_portals`**: Tombstone registry (`portal_id TEXT PRIMARY KEY`, `deleted_at TEXT DEFAULT CURRENT_TIMESTAMP`) preserving operator-deleted or retired portals (`HLT-7`) across restarts.
 - **`deleted_tenders`**: Suppression registry (`id`, `canonical_id`, `closing_date`, `deleted_at`, `reason`) preventing deleted, passed-and-retired, or auto-expired notices from being re-downloaded and re-inserted on subsequent crawls:
-  - `reason`: Provenance of deletion (`'user'`, `'auto-expired'`, `'no-track-match'`, `'legacy'`).
+  - `reason`: Provenance of deletion (`'user'`, `'auto-expired'`, `'stale'` for undated listings already too old at ingest, `'no-track-match'`, `'legacy'`). Passed tenders removed after `retention_passed_days` are deleted without a suppression row.
   - Suppression expiry & unblocking: Undated suppressions expire after 120 days. Auto-expired suppressions are automatically lifted if a re-scan finds a new future closing date (`F4`). User-initiated deletions are never unblocked.
 - **`pending_file_purges`**: Retry queue (`id`, `folder_path`, `attempts`, `last_error`, `created_at`) for dossier folders locked by Windows file handles at deletion time (`dossierStore.ts`).
 

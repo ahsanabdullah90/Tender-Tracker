@@ -9,7 +9,7 @@ The production operational environment contains Ahsan Abdullah's private bids, h
 2. **Atomic Write-Ahead Logging (WAL)**:
    SQLite WAL ensures database integrity even during power outages or unexpected process terminations.
 3. **No Irreversible Deletions Without Safe Confirmation**:
-   The "Clear Inbox" routine purges only unreviewed `New Opportunity` items; active pipeline stages (`Under Review`, `Preparing Bid`, `Submitted`, `Won`, `Lost`) and starred bookmarks are strictly retained.
+   **Clear Inbox** (Settings & data → Danger zone) deletes only `New Opportunity` and `Passed` tenders that are not bookmarked; `Watching`, active pipeline stages (`Under Review`, `Preparing Bid`, `Submitted`, `Won`, `Lost`) and starred bookmarks are strictly retained. The separate erase-everything action removes all tenders and the suppression list.
 
 ---
 
@@ -17,14 +17,14 @@ The production operational environment contains Ahsan Abdullah's private bids, h
 
 ### Backup Creation
 - **Automated**: The scheduler creates daily rolling backups (`tender_tracker_YYYYMMDD.db`) and automatically prunes backups older than 15 days.
-- **Manual**: Triggered on-demand via **Sources & Keywords > Data > Back up now** (`POST /api/backups`), creating snapshots named `tender_tracker_<timestamp>_manual.db`.
+- **Manual**: Triggered on-demand via **Settings & data → Storage & logs → Back up now** (`POST /api/backups`), creating snapshots named `tender_tracker_<timestamp>_manual.db`.
 - **Location**: Backups reside safely in `./data/backups/`.
-- **Mechanism**: Uses the SQLite online backup API through `better-sqlite3` (`db.backup()` in `src/server/db/repositories/systemRepo.ts`). It copies the database while the app keeps running and produces a consistent copy.
+- **Mechanism**: Uses the SQLite online backup API through `better-sqlite3` (`db.backup()` in `backupDatabase`, `src/server/db/repositories/backupRepo.ts`). It copies the database while the app keeps running and produces a consistent copy.
 
 ### One-Click Restore from a `*_bundle.zip` (Upgrade 4.1)
 Every daily or manual backup also writes a companion `*_bundle.zip` holding the database, `data/firm-vault/`, `data/proposals/` and a SHA-256 `manifest.json`. To restore one without stopping the app:
 1. Open **Settings → Storage & logs → Backups** and click **Restore** on a `_bundle.zip` row (plain `.db` rows have no Restore button).
-2. Type `RESTORE` in the confirmation dialog and confirm. The server (`restoreBackupBundle` in `src/server/db/repositories/systemRepo.ts`, `POST /api/backups/:filename/restore`):
+2. Type `RESTORE` in the confirmation dialog and confirm. The server (`restoreBackupBundle` in `src/server/db/repositories/backupRepo.ts`, `POST /api/backups/:filename/restore`):
    - verifies the archive with `verifyBackupBundle` (`src/server/domain/zipArchive.ts`): CRC-32 per entry, every entry listed in `manifest.json` with a matching SHA-256 digest and size, only `database/`, `firm-vault/` and `proposals/` roots, exactly one SQLite file, and Zip-Slip rejection (`..`, absolute paths, drive letters, backslashes);
    - stages the files in `data/backups/.restore-staging-*` and runs `PRAGMA integrity_check` on the staged database;
    - writes a safety copy of the current state first: `tender_tracker_<stamp>_pre_restore.db` and `tender_tracker_<stamp>_pre_restore_bundle.zip`;
@@ -61,13 +61,13 @@ Bidding dossiers (PDFs, Word documents, scanned notices) are cached in `data/dos
 
 ### Storage Pruning, Automated Retention & Dossier Reconciliation
 Over months of operation, passed and expired tenders can accumulate cached files.
-- **Automated Retention Cycle (`src/server/services/retention.ts`)**: Runs every 5 minutes in the background (when enabled in **Sources & Keywords > Data**):
+- **Automated Retention Cycle (`src/server/services/retention.ts`)**: Runs every 5 minutes in the background (when enabled in **Settings & data → Storage & logs**):
   1. **Passed Tender Slimming**: Purges cached dossier files from disk 2 minutes after a tender is marked `Passed`, while retaining the SQLite record for 10 days post-closing so Undo and historical notes keep working.
   2. **Expired Unreviewed Cleanup**: Auto-expires unreviewed, unbookmarked, unflagged `New Opportunity` rows after the configurable grace period (default 2 days past closing) and records them in `deleted_tenders`.
   3. **Aged-Out Undated Cleanup**: Retires undated, unreviewed notices 90 days after `COALESCE(publish_date, created_at)`.
-  4. **Pending File Purges & Counter Cleanup**: Retries locked Windows file deletions (`pending_file_purges`) and prunes `ingest_vision_calls_YYYY-MM-DD` counters older than 7 days.
+  4. **Pending File Purges & Counter Cleanup**: Retries locked Windows file deletions (`pending_file_purges`) and prunes `ingest_vision_calls_YYYY-MM-DD` and `ingest_ai_text_calls_YYYY-MM-DD` counters older than 7 days.
 - **On-Demand Dossier Reconciliation (`POST /api/system/dossiers/reconcile`)**: Audits `data/dossiers/` against `cached_dossiers` in SQLite, removing orphan folders older than 60 minutes and pruning missing file references.
-- **Document Ingest & Vision Budgets (`Sources & Keywords > Data`)**: Allows the operator to view daily Gemini Vision usage and adjust `upfrontTimeBudgetSec` (default 300s), `maxFileMb` (default 25 MB), `visionCallsPerScan` (default 20), and `visionCallsPerDay` (default 100).
+- **Document Ingest & Vision Budgets (Settings & data → AI & quotas)**: Allows the operator to view daily Gemini Vision usage and adjust `upfrontTimeBudgetSec` (default 300s), `maxFileMb` (default 25 MB), `visionCallsPerScan` (default 20), and `visionCallsPerDay` (default 100).
 
 ---
 
@@ -77,13 +77,13 @@ At the beginning of each business day:
 1. **Launch Tender Tracker**: Double-click **`Launch Tender Tracker.lnk`** (or **`start-tender-tracker.bat`** / **`npm run desktop`**) for the standalone window and system tray host, or run `npm run dev` during development.
 2. **Check Network Status (Sidebar Footer)**:
    - Confirm the indicator shows **`Healthy`** (`Slow` pauses deep scans and background document queues while keeping quick scans available; `Offline` pauses all network tasks cleanly). Click **Recheck** if you just switched connections.
-3. **Review KPI Banner**:
-   - Check if any portal has `hitl_required` (amber warning). If present, click "Launch HITL Browser", solve the challenge or sign in, and click "I've finished".
-   - Check if any portal is in `error` state.
+3. **Review the Today page and the notification bell**:
+   - Check if any portal needs human verification (`hitl_required`). If so, click **Launch browser**, solve the challenge or sign in, and click **I've finished**.
+   - Check if any portal is in `error` state (Today → portals needing attention, or the **Portals** page).
 4. **Review Corrigenda**:
-   - Check the KPI header for unacknowledged amendments. Click to inspect updated closing deadlines or modified scopes.
+   - Check Today (amendments to review) or the bell for unacknowledged amendments. Click to inspect updated closing deadlines or modified scopes.
 5. **Process New Opportunities**:
    - Review the Inbox. For viable tenders, click "Track this bid" to move to `Under Review`. Pass unwanted notices.
-   - For paper clippings or outside leads, click **"Add Tender"** to create a manual notice or upload an image/PDF with AI auto-extraction.
+   - For paper clippings or outside leads, click **Add tender** to create a manual notice or upload an image/PDF with AI auto-extraction.
 6. **Update Pipeline**:
    - Update bid status, record proposal submission details, and note expected award dates.

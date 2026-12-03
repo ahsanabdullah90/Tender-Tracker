@@ -2,7 +2,7 @@
 
 This document catalogs the 13 architectural and operational defects identified in the legacy codebase and details the test-first solutions implemented.
 
-> **Scope note (2026-12-02):** this page covers only the original legacy defects B1–B13 (fixed by mid-November 2026) and is kept as history. Every later bug fix is recorded in the changelog in [`12-decisions-and-changelog.md`](./12-decisions-and-changelog.md), and open problems in [`14-active-backlog.md`](./14-active-backlog.md). Notable later fixes include: the comprehensive audit waves A–D (`AUD-001`–`AUD-068`); strict login TLS and the same-origin loopback guard (`SEC-6`, `SEC-7`); secrets and session cookie files sealed at rest (`SEC-8`, `SEC-10`); the `seedPortalHealth` login URL backfill that compared `login_url = ""` and never ran; the old win rate that counted Passed tenders as losses (fixed by the `Lost` status); and render storms in the Inbox and Pipeline clocks (fixed by `useBoundaryClock` and memoised rows).
+> **Scope note (2026-12-03):** this page covers only the original legacy defects B1–B13 (fixed by mid-November 2026) and is kept as history. File names in the entries are the ones in use when each bug was fixed; where code has since moved, the current location is given in brackets. Every later bug fix is recorded in the changelog in [`12-decisions-and-changelog.md`](./12-decisions-and-changelog.md), and open problems in [`14-active-backlog.md`](./14-active-backlog.md). Notable later fixes include: the comprehensive audit waves A–D (`AUD-001`–`AUD-068`); strict login TLS and the same-origin loopback guard (`SEC-6`, `SEC-7`); secrets and session cookie files sealed at rest (`SEC-8`, `SEC-10`); the `seedPortalHealth` login URL backfill that compared `login_url = ""` and never ran; the old win rate that counted Passed tenders as losses (fixed by the `Lost` status); render storms in the Inbox and Pipeline clocks (fixed by `useBoundaryClock` and memoised rows); saved document names drawn over **Preview PDF** / **Download**; and the `undici@8` dispatcher error that stopped `sppra` and `kppra` on Node 22 (fixed by `fetchWithDispatcher`).
 
 ---
 
@@ -59,7 +59,7 @@ This document catalogs the 13 architectural and operational defects identified i
 ### Bug B7: Ambiguous Date Extraction on Multi-Date Notices
 - **Symptom**: On notices displaying both "Publish Date", "Pre-Bid Meeting Date", and "Submission Deadline", the parser occasionally selected the earlier pre-bid meeting date as the closing date.
 - **Root Cause**: Regex greedily matched the first chronological date string found in the text.
-- **Solution**: Implemented `extractDatesFromText()` in `src/server/scrapers/portalParsers.ts` (re-exported by `crawlerEngine.ts`). It prioritizes explicit label markers (e.g., `"Submission Deadline:"`, `"Closing Date:"`, `"Last Date:"`). If multiple unlabeled dates exist, it selects the latest chronological date for the deadline.
+- **Solution**: Implemented `extractDatesFromText()` (now in `src/server/domain/dateParser.ts`, re-exported by `crawlerEngine.ts`). It prioritizes explicit label markers (e.g., `"Submission Deadline:"`, `"Closing Date:"`, `"Last Date:"`). If multiple unlabeled dates exist, it selects the latest chronological date for the deadline.
 - **Test File**: `tests/unit/crawler-date.test.ts` & `tests/scraper/crawler.test.ts`.
 
 ---
@@ -74,7 +74,7 @@ This document catalogs the 13 architectural and operational defects identified i
 
 ### Bug B9: Hardcoded Sessions Directory in Browser Engine
 - **Symptom**: `playwrightEngine.ts` and `portalAuth.ts` hardcoded session paths to `data\sessions`, violating environment isolation during tests.
-- **Root Cause**: Bypassed `SESSIONS_DIR` exported from `db.ts`.
+- **Root Cause**: Bypassed the shared `SESSIONS_DIR` constant (now exported from `src/server/domain/paths.ts`).
 - **Solution**: Refactored both modules to import `SESSIONS_DIR` dynamically configured via `TENDER_DATA_DIR`.
 - **Test File**: `tests/scraper/playwright.test.ts` & `tests/scraper/portalAuth.test.ts`.
 
@@ -98,7 +98,7 @@ This document catalogs the 13 architectural and operational defects identified i
 
 ### Bug B12: Clear Inbox Safety Confirmation Copy
 - **Symptom**: The Clear Inbox modal warning text caused operator anxiety by ambiguously implying all pipeline data might be erased.
-- **Root Cause**: Imprecise confirmation text in `SourcesScreen.tsx`.
+- **Root Cause**: Imprecise confirmation text in `SourcesScreen.tsx` (the dialog now lives in `src/client/components/sources/DangerZonePanel.tsx`).
 - **Solution**: Rewrote confirmation copy to clearly state:
   *"Removes unreviewed opportunities from the inbox. Active bid pursuits, bookmarks, and pipeline records are preserved."*
 - **Test File**: `tests/ui/sources-screen.test.tsx`.
@@ -108,7 +108,7 @@ This document catalogs the 13 architectural and operational defects identified i
 ### Bug B13: Sub-Minute Time Synchronization
 - **Symptom**: In-memory countdown clocks on tender deadlines lagged or jumped when client timers drifted.
 - **Root Cause**: Inconsistent tick intervals in React state.
-- **Solution**: Unified time interval hook `useTick(60_000)` in `src/client/components/inbox/Detail.tsx` (re-exported by `InboxScreen.tsx`) and `PipelineScreen.tsx`, driving synchronized deadline rendering across all open cards.
+- **Solution**: Unified time interval hook `useTick(60_000)` (now in `src/client/utils/hooks.ts`), driving synchronized deadline rendering across all open cards; the Inbox and Pipeline clocks have since moved to `useBoundaryClock`.
 - **Test File**: `tests/ui/inbox-screen.test.tsx`.
 
 ---

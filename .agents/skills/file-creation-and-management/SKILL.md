@@ -26,9 +26,12 @@ Tender-Search/
 │   ├── app-profile/              # Isolated Edge/Chrome profile for standalone desktop window
 │   ├── backups/                  # SQLite snapshot backups
 │   ├── dossiers/                 # Cached tender PDF/image attachments
+│   ├── firm-vault/               # Firm Vault reference documents, letterheads and logos
+│   ├── proposals/                # Generated proposal packs and submitted snapshots
+│   ├── secret.key                # DPAPI-wrapped master key for sealed secrets (never commit)
 │   ├── logs/                     # Session execution logs (last 3 retained)
 │   ├── models/                   # Local MiniLM ONNX model cache
-│   ├── sessions/                 # Persistent Playwright browser auth states
+│   ├── sessions/                 # Sealed per-portal login state (cookies.txt, browser-state.sealed)
 │   └── tessdata/                 # Offline Tesseract OCR language data
 ├── docs/                         # Technical documentation & architecture specs
 ├── public/                       # Static web assets served verbatim by Vite/Express
@@ -38,18 +41,21 @@ Tender-Search/
 ├── scripts/                      # Standalone CLI tools, desktop tray host & maintenance scripts
 ├── src/                          # TypeScript source code
 │   ├── client/                   # Frontend React application
-│   │   ├── components/           # React screens and compound UI components (inbox/, pipeline/)
+│   │   ├── components/           # React screens and their submodules (app/, shell/, today/, inbox/, pipeline/, sources/)
 │   │   ├── ui/                   # Atomic design UI primitives (Button, Chip, Dialog, etc.)
+│   │   ├── utils/                # Client hooks and helpers
 │   │   ├── App.tsx / main.tsx    # Vite React entrypoint
 │   │   └── index.css / theme.ts  # Design tokens & theme handler
 │   ├── shared/                   # Shared domain interfaces (client & server)
 │   │   └── types.ts
 │   └── server/                   # Backend Node.js / Express application
-│       ├── routes/               # Modular Express API route controllers
+│       ├── domain/               # Pure rules: paths, portalList, dateParser, referenceNo, trackMatcher, tlsTransport
 │       ├── db/                   # Database connection, schema DDL, and repositories
 │       │   └── repositories/     # Domain data access objects (tenders, portals, etc.)
-│       ├── scrapers/             # Ingestion pipeline, parsers, and auto-healer
-│       └── services/             # Domain services (deduplicator, dossierManager, networkMonitor, ocrService, scheduler, etc.)
+│       ├── services/             # Domain services (deduplicator, dossierManager, networkMonitor, ocrService, etc.)
+│       ├── scrapers/             # Ingestion pipeline, parsers, adapters/ and auto-healer
+│       ├── runtime/              # Runtime wiring: context, scheduler, ingestWorker
+│       └── routes/               # Modular Express API route controllers
 ├── tests/                        # Automated tests mirroring src/ 1:1
 │   ├── api/                      # REST endpoint and SSE integration tests
 │   ├── db/                       # Database schema and repository tests
@@ -74,7 +80,7 @@ When creating a new file, find its exact home using this decision table:
 | **New API endpoint or REST domain** | `src/server/routes/` | `<domain>.routes.ts` (register in `routes/index.ts`) |
 | **New database query or table access** | `src/server/db/repositories/` | `<domain>Repo.ts` (export via `db/index.ts`) |
 | **Database table DDL or schema migration** | `src/server/db/schema.ts` | Within `initDatabase()` or migration block |
-| **New procurement portal parser** | `src/server/scrapers/` | `portalParsers.ts` or registered in `crawlerEngine.ts` |
+| **New procurement portal parser** | `src/server/scrapers/adapters/` | `<portal>Adapter.ts` registered in `adapters/registry.ts` (generic patterns stay in `portalParsers.ts`) |
 | **Date / string / parsing utility** | `src/server/domain/dateParser.ts` | Standalone exported function with tests |
 | **Scraper recovery or link scoring** | `src/server/scrapers/healer.ts` | Adhere strictly to the 7 Anti-Corruption Rules |
 | **Scraper transport & ingestion pipeline** | `src/server/scrapers/` | `htmlFetcher.ts`, `ingestPipeline.ts`, `tenderAnalysis.ts` |
@@ -102,18 +108,20 @@ When creating a new file, find its exact home using this decision table:
   - `portals.routes.ts`: Portal operational health, URL edits, reset to default, credentials, HITL.
   - `tracks.routes.ts`: Domain tracks, positive/negative keywords, corrigenda alerts, KPIs.
   - `scan.routes.ts`: Crawl scan initiation, SSE progress stream, live status.
-  - `system.routes.ts`: Database backups, storage metrics, dossier pruning, wipe, Gemini API key.
+  - `firmVault.routes.ts`: Companies, reference documents, knowledge cards.
+  - `proposals.routes.ts`: RFP forms, proposal drafts, snapshots.
+  - `system.routes.ts`: Database backups, storage metrics, dossier pruning, wipe, AI keys and settings.
 - All domain routers must be aggregated through `src/server/routes/index.ts` mounted under `/api`.
 
 ### Rule 3: Domain Database Repositories (`src/server/db/`)
-- Database connection, WAL pragma configuration, and filesystem paths belong in `src/server/db/connection.ts`.
+- Database connection and WAL pragma configuration belong in `src/server/db/connection.ts`; filesystem paths belong in `src/server/domain/paths.ts`.
 - Schema table creation (`CREATE TABLE IF NOT EXISTS`), index creation, and initial seeders belong in `src/server/db/schema.ts`.
 - SQL queries and database mutations must be organized into domain repositories:
-  - `tendersRepo.ts`
-  - `portalsRepo.ts`
-  - `tracksRepo.ts`
-  - `systemRepo.ts`
-  - `ingestJobsRepo.ts` (document ingest retry queue)
+  - Tenders: `tendersRepo.ts`, `tenderQueriesRepo.ts`, `tenderIngestRepo.ts`, `tenderDedupRepo.ts`, `tenderLifecycleRepo.ts`, `agencyHistoryRepo.ts`
+  - `portalsRepo.ts`, `tracksRepo.ts`
+  - System: `systemRepo.ts`, `appSettingsRepo.ts`, `digestRepo.ts`, `backupRepo.ts`
+  - `ingestJobsRepo.ts`, `ingestJobStatusRepo.ts` (document ingest retry queue)
+  - `firmVaultRepo.ts`, `vaultCardMergeRepo.ts`, `proposalsRepo.ts`
 - `src/server/db/index.ts` re-exports all connection and repository symbols directly.
 
 ### Rule 4: Scraper Pipeline & Autonomous Healer (`src/server/scrapers/`)
@@ -150,5 +158,5 @@ When introducing a new file or refactoring an existing one:
    npx vitest run      # All unit/integration tests must pass
    npm run build       # Vite production bundle must build cleanly
    ```
-5. **Documentation Sync (Same Commit)**: Consult the **Code-to-Documentation Synchronization Matrix** in `AGENTS.md §4` and update matching `docs/` (`docs/02` for new server modules, `docs/03` for `schema.ts`, `docs/04` for routes, `docs/05` for scrapers/portals, `docs/10` for UI workflows, `docs/11` for env/settings, `docs/12`/`14` for releases) so `tests/unit/docs-consistency.test.ts` (`QA-4`) passes cleanly.
+5. **Documentation Sync (Same Commit)**: Consult the **Code-to-Documentation Synchronization Matrix** in `AGENTS.md §4` and update matching `docs/` (`docs/02` for new server modules, `docs/03` for `schema.ts`, `docs/04` for routes, `docs/05` for scrapers/portals, `docs/10` for UI workflows, `docs/11` for env/settings, `docs/12`/`14` for releases) so `tests/unit/docs-consistency.test.ts` (`QA-4`) passes cleanly. Follow the six "Keeping the docs current" rules in `AGENTS.md §4`.
 6. **Git Hygiene**: Commit logical changes in small, well-described commits. Never commit temporary scratch files or loose root assets.

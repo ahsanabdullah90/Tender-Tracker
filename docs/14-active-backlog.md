@@ -1,14 +1,21 @@
 # 14. Active Backlog & Next Steps
 
-**Last updated:** 2026-12-02 · **System Baseline:** v1.9.0 (Plans A–F implemented: BidBrief, 48h Closing Alerts & Digest, Two-Speed Pagination, Parallel Portal Workers & `ScraperErrorCode`, Production Runtime Separation, Offline `local_ocr` Fallback, Standalone Desktop Window & System Tray, and Network Health Monitor & Anti-Corruption Safeguards; Master Plan Workstreams A–G, Architectural Milestones #1–#5, Migration `v7`–`v10`, WS1–WS5 Firm Vault & Proposal Studio, UNDP & World Bank Multilateral Connectors, Comprehensive Codebase Audit Waves A–D `AUD-001`–`AUD-068`, Upgrade Wave 2 (`2.1`–`2.5`), Upgrade Waves 4–5 (`4.1`–`5.3`), the A-grade quality pass, and UI/UX Phases 1–4 completed and merged into `main`; the follow-ups in §0 below are the active backlog).
+**Last updated:** 2026-12-03 · **System Baseline:** v1.9.0 (Plans A–F implemented: BidBrief, 48h Closing Alerts & Digest, Two-Speed Pagination, Parallel Portal Workers & `ScraperErrorCode`, Production Runtime Separation, Offline `local_ocr` Fallback, Standalone Desktop Window & System Tray, and Network Health Monitor & Anti-Corruption Safeguards; Master Plan Workstreams A–G, Architectural Milestones #1–#5, Migration `v7`–`v10`, WS1–WS5 Firm Vault & Proposal Studio, UNDP & World Bank Multilateral Connectors, Comprehensive Codebase Audit Waves A–D `AUD-001`–`AUD-068`, Upgrade Wave 2 (`2.1`–`2.5`), Upgrade Waves 4–5 (`4.1`–`5.3`), the A-grade quality pass, and UI/UX Phases 1–4 completed and merged into `main`; §0 below lists what is still open, followed by the recently completed follow-ups).
 
 This document tracks **active operational monitoring and completed feature workstreams**. All historical investigations and archived fix logs live in [`docs/archive/`](./archive/).
 
 ---
 
-## 0. Active Follow-ups (2026-12-02, branch `chore/docs-and-followups`)
+## 0. Open Items & Recent Follow-ups
 
-The operator approved these items after Waves 4–5, the A-grade pass and UI/UX Phases 1–4 were merged. Each is one commit with its tests and docs; details are in `docs/12`.
+**Open now (nothing else is pending):**
+
+- **`GOV-10` allowlist:** six files between 505 and 549 lines keep reasoned entries (`system.routes.ts`, `overlays.tsx`, `vaultCardExtractor.ts`, `dossierManager.ts`, `schema.ts`, `worldbankAdapter.ts`). Split them the same way if wanted.
+- **Keyword assistant ideas deferred by the operator:** "catch missed tenders" (words for semantic-only matches) and "start a domain from a sentence".
+- **OCR model cost:** `CANDIDATE_MODELS` in `geminiClient.ts` still ends with `gemini-3.8-flash`, whose price doubles on 2027-01-01.
+- **Counter pruning:** the daily `ai_keyword_calls_YYYY-MM-DD` rows in `app_settings` are not pruned by `pruneOldDailyVisionCounters` (the Vision and text counters are).
+
+**Completed follow-ups (2026-12-02 to 2026-12-03, all merged into `main`).** Each was one commit with its tests and docs; details are in `docs/12`.
 
 - **F1 — Stale docs (done):** `docs/14` merge status, `docs/13` dates and the HLT-4 row, `docs/06` status count and `Lost` transitions, `docs/09` scope note. `docs/03` already listed `Lost` in the `pipeline_status` row, so it needed no change.
 - **F2 — Waves gaps (done):** (a) `StandaloneTenderDetail.tsx` opens any tender by id from `GET /api/tenders/:id` in a slide-over, whatever its stage; Agency History links and Ctrl+K results use it, and it offers _Show in Inbox / Pipeline_. (b) A successful restore sends the SSE event `data_restored`; every other tab and the desktop window show a _Reload_ notice (the restoring tab keeps its own banner). Decision: one server event instead of a `BroadcastChannel`, because it also reaches the desktop window and other browsers, and the app already keeps one SSE stream open per tab.
@@ -17,7 +24,9 @@ The operator approved these items after Waves 4–5, the A-grade pass and UI/UX 
 - **F5 — Faster `npm run verify` and CI (done):** `npm run verify` 141 s → 48 s on the same machine (all 1,214 tests, same checks): `scripts/verify.ts` runs the three type checks, oxlint, the Prettier check (now `--cache`) and both builds in parallel, then Vitest, which no longer pins `maxWorkers: 2` (only `test:coverage` pins one worker). The three `tsc` passes are kept: the client and server passes check each side without the other's globals (DOM vs Node). CI drops the obsolete `tests-and-docs` branch and adds a `browser` job matrix (`test:visual` resolution + settings specs, `test:a11y`) with Playwright Chromium installed; the coverage step is unchanged.
 - **F6 — Small UI follow-ups (done):** Settings section cards two to a row at ≥1920px (the Settings page widens to 100rem there); an inline script in `index.html` applies the saved theme and display size before first paint (same keys as `theme.ts` / `displaySize.ts`, pinned by `tests/ui/theme-boot-script.test.ts`); a vector mark `public/brand/logo-mark.svg`, redrawn from `icon.png`, replaces the three sidebar PNGs; `tests/visual/settings.spec.ts` covers every Settings section in light and dark and the no-flash boot. Favicons and the manifest icons stay PNG/ICO.
 - **Saved documents overlap (done, 2026-12-03, branch `fix/saved-docs-row-overlap`):** document names and type chips in the detail's _Saved documents_ list no longer draw over **Preview PDF** / **Download**; at narrow widths the buttons wrap under the name. Covered by `tests/visual/documents.spec.ts` at 1366–2560 px and `tests/ui/dossier-section.test.tsx`.
-- **AI keyword suggestions (done on branch, 2026-12-03, `feat/ai-keyword-suggestions`, awaiting operator approval to merge):** Gemini Flash-Lite **Suggest words** and **Suggest ignore words** in the Keywords dialog (`keywordAssistant.ts`, `POST /api/tracks/suggest`), free tier, no Urdu, 30-day cache, daily cap of 30. Deferred by the operator: "catch missed tenders" (words for semantic-only matches) and "start a domain from a sentence". Worth a separate look: `CANDIDATE_MODELS` in `geminiClient.ts` (OCR) still ends with `gemini-3.8-flash`, whose price doubles on 2027-01-01.
+- **AI keyword suggestions (done, 2026-12-03, merged into `main`):** Gemini Flash-Lite **Suggest words** and **Suggest ignore words** in the Keywords dialog (`keywordAssistant.ts`, `POST /api/tracks/suggest`), free tier, no Urdu, 30-day cache, daily cap of 30.
+- **SPPRA/KPPRA and ADB portal fixes (done, 2026-12-03, merged into `main`):** `fetchWithDispatcher` in `src/server/domain/tlsTransport.ts` fixes the `undici@8` dispatcher error that stopped `sppra` and `kppra` on Node 22; `adb` now reads the SearchStax Pakistan + Active listing (`adbAdapter.ts`) and reuses the sealed HITL browser state. Tests: `tests/scraper/adb-adapter.test.ts`, `tests/unit/base-scraper.test.ts`.
+- **Documentation sync (done, 2026-12-03, branch `docs/sync-docs-with-code`):** every doc was compared with the code and corrected; `AGENTS.md` §4 and `CLAUDE.md` now carry the rule that docs travel with each change. Summary in `docs/12`.
 
 ---
 
@@ -25,15 +34,15 @@ The operator approved these items after Waves 4–5, the A-grade pass and UI/UX 
 
 ### Item 1: Connector & Session Monitoring
 
-- **Active Regulatory Coverage (`15/15` canonical statutory + multilateral connectors online — full 7-portal statutory backbone active):**
-  - `epms_ppra`: Open Federal PPRA EPMS (`https://epms.ppra.gov.pk/public/tenders/active-tenders?status=1`, `tier: 'http'`, `accessMode: 'public'`, 50/page, `quickMaxPages: 4` / `deepMaxPages: 20`), paired with deterministic detail-page `BidBrief`, cancelled-reason/corrigendum-badge/`&#38;` parser guards (`parseEpmsDetailHtml` in `src/server/scrapers/portalParsers.ts`), and folder-aware `/pdf?file=` labels (`dossierManager.ts`). Legacy `epads` is retired in `deleted_portals` while preserving historical tenders.
+- **Active Regulatory Coverage (full 7-portal statutory backbone; the other connectors are listed in [`05-portals-and-scraping.md`](./05-portals-and-scraping.md)):**
+  - `epms_ppra`: Open Federal PPRA EPMS (`https://epms.ppra.gov.pk/public/tenders/active-tenders?status=1`, `tier: 'http'`, `accessMode: 'public'`, 50/page, `quickMaxPages: 4` / `deepMaxPages: 20`), paired with deterministic detail-page `BidBrief`, cancelled-reason/corrigendum-badge/`&#38;` parser guards (`parseEpmsDetailHtml` in `src/server/scrapers/epmsDetailParser.ts`), and folder-aware `/pdf?file=` labels (`dossierManager.ts`). Legacy `epads` is retired in `deleted_portals` while preserving historical tenders.
   - `punjab_eproc`: Primary Punjab provincial source (`https://eproc.punjab.gov.pk/ActiveTenders.aspx`, ASP.NET postback pagination bumped to `quickMaxPages: 3` / `deepMaxPages: 10`), aggregating tenders across Punjab departments and authorities centrally.
   - `bppra`: Upgraded Balochistan BPPRA (`https://bpptwo.vdc.services:5451/Tenders`, `tier: 'playwright'`) with `src/server/scrapers/bppraScraper.ts` for Blazor `Active Tenders` 100/page pagination + `/RFP`, `/PreQualification`, and `/EOI` tabs, `District` location & `Corrigendum` extraction (`portalParsers.ts`), and deterministic `:9446` NIT JSON API `BidBrief` / FTS5 text & automatic BOQ PDF discovery (`tenderAnalysis.ts`).
   - `sppra`: Restored Sindh SPPRA (`https://portalsindh.eprocure.gov.pk/#/`) as the sole active Sindh portal via `src/server/scrapers/sppraApi.ts` (`tier: 'http'`, direct EPADS WSO2 public JSON API + DMS PDF downloads for NIT and PA Published Documents), with Angular `<section class="card">` DOM fallback in `portalParsers.ts` and full unit/contract tests (`tests/unit/sppra-api.test.ts`).
   - `kppra`: Restored Khyber Pakhtunkhwa KPPRA (`https://kp.gov.pk/tenders`) via `src/server/scrapers/kpApi.ts` (`tier: 'http'`, `accessMode: 'public'`, `https://mgn1.kp.gov.pk/api/tenders`, `quickMaxPages: 8` / `deepMaxPages: 15`), mapping `uuid` detail URLs, `media`/`bidding_document`/`corrigenda` PDFs with deadline auto-extension, auction skipping, and KP district location extraction (`tests/scraper/kp-api.test.ts`).
   - `gilgit`: Restored Gilgit-Baltistan PPRA (`https://gbppra.gov.pk/viewall`, `category: 'Regulatory'`, `fileCode: 'GBPPRA'`, `quickMaxPages: 4` / `deepMaxPages: 12`) with hardened `.job-post-item` parsing in `portalParsers.ts` filtering non-biddable `.badge-wrap .badge` statuses, flagging `Corrigendum`/`Addendum`, reading `.text-success`/`.text-danger` dates, and extracting GB district locations (`extractGbLocation`).
   - `ajk_ppra`: Added Azad Jammu & Kashmir PPRA (`https://www.ajkppra.gov.pk/advertisements.php`, `category: 'Regulatory'`, `fileCode: 'AJKPPRA'`) with Section 3g `table.table` parsing, `extractAjkLocation`, inline `Corrigendum` PDF detection, and portal `Referer` headers in `dossierManager.ts` (`tests/scraper/ajk-ppra.test.ts`).
-- **Removed / Blocked Portals (`deleted_portals` in live DB; canonical entries retained in `PORTAL_DEFINITIONS` per `HEAL-7`):**
+- **Removed / Blocked Portals (`deleted_portals` is per installation and changes when the operator removes or re-adds a portal; canonical entries stay in `PORTAL_DEFINITIONS` per `HEAL-7`):**
   - `psda`: Individual Punjab authority (`psda.punjab.gov.pk/tenders`) consistently displays `"No Opening"`; Punjab tenders are covered centrally via `punjab_eproc`, so `psda` was archived via `deletePortal`.
 
 ---
@@ -42,7 +51,7 @@ The operator approved these items after Waves 4–5, the A-grade pass and UI/UX 
 
 - **Completed:** same-origin loopback guard (`SEC-6`), strict login TLS (`SEC-7`), secrets sealed at rest with a DPAPI-wrapped key (`SEC-8`), `npm audit` clean via the `uuid` override, legacy domain shims removed, oxlint + Prettier in `lint`/`verify`/CI, all empty `catch {}` blocks replaced, `no-explicit-any` reduced 273 → 157, and `proposalGenerator.ts`, `ingestPipeline.ts` and `InboxScreen.tsx` decomposed (details in `docs/12`).
 - **A-grade pass (2026-12-02, merged into `main`) — completed:** explicit `any` 157 → 0 and every oxlint warning cleared, so `lint:code` runs at `--max-warnings=0` (`GOV-11`); session cookie files sealed at rest (`SEC-10`) and dossier files served with `nosniff` plus download for non-allowlisted types (`SEC-9`); `bppraScraper.ts`, `schema.ts`, `embeddingService.ts`, `system.routes.ts`, `ui/index.tsx`, `PipelineScreen.tsx` and `VaultTab.tsx` split into focused modules; `GOV-10` module size budget (500 lines, reasoned allowlist that only ratchets down, 850 hard cap); `GOV-8` cycle check rewritten as linear Tarjan SCC (35 s → 0.3 s); the portal `login_url` seeder backfill fixed (it compared against `""`, an identifier in SQLite, so it never ran and logged `no such column`).
-- **Follow-ups:** moved to §0 (items F3 and F4).
+- **Follow-ups:** completed; see §0 (items F3 and F4).
 
 ---
 

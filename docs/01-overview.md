@@ -36,7 +36,16 @@ Public procurement in Pakistan is fragmented across dozens of independent federa
    Gracefully navigates Cloudflare Turnstile challenges and portal authentication barriers by launching dedicated interactive browser sessions while isolating session cookies for subsequent headless passes.
 
 8. **Full-Lifecycle Bid Pipeline & Automated Retention**:
-   Tracks bids through 6 deterministic stages: `New Opportunity` $\rightarrow$ `Under Review` $\rightarrow$ `Preparing Bid` $\rightarrow$ `Submitted` $\rightarrow$ `Won` / `Lost` (or `Passed` when not bidding), supported by an interactive Kanban Board, 5-week Gantt timeline, and automated dossier slimming/reconciliation (`retention.ts`).
+   Tracks bids through the eight `TENDER_STATUSES`: `New Opportunity` (or `Watching` when waiting for a date extension) $\rightarrow$ `Under Review` $\rightarrow$ `Preparing Bid` $\rightarrow$ `Submitted` $\rightarrow$ `Won` / `Lost` (or `Passed` when not bidding), supported by an interactive Kanban Board, a Gantt timeline (5, 8 or 12 weeks), Pipeline Analytics, and automated dossier slimming/reconciliation (`retention.ts`).
+
+9. **Firm Vault, Compliance Gap Analysis & Proposal Studio**:
+   Keeps company profiles, reference documents and operator-verified fact cards for one or more bidding companies (`firmVaultRepo.ts`), checks an RFP against them (`gapAnalyzer.ts`), and drafts Word proposal packs and an Excel financial framework for tracked bids (`proposalGenerator.ts`). The operator revises in Word and enters all prices. Design reference: [`15-rfp-lifecycle-design.md`](./15-rfp-lifecycle-design.md).
+
+10. **Hybrid AI Engines with Privacy Classes**:
+   Gemini handles scanned documents and layout recovery; an OpenAI-compatible text engine (DeepSeek by default, or native Anthropic Claude, which can also read scans when Gemini is unavailable) handles text tasks. Firm-private prompts never fall back to Gemini without the explicit `allow_gemini_firm_private` opt-in. In the Keywords tab, Gemini Flash-Lite can suggest words and ignore words that the operator approves one by one (`keywordAssistant.ts`); matching itself stays local.
+
+11. **Daily Cockpit & Data Safety**:
+   A **Today** page shows what needs attention, a notification bell collects portal and deadline alerts, optional Windows toasts and a daily digest (webhook or email) warn about closing bids, and daily backups with one-click verified restore protect the database, Firm Vault and proposals.
 
 ---
 

@@ -15,20 +15,26 @@ Tender Tracker supports the following environment variables (defined in `.env` o
 | `TT_SECRET_KEY` | `string` (base64, 32 bytes) | *(empty)* | Overrides the at-rest master key in `data/secret.key` (`SEC-8`). Normally left empty: on first use the app generates a random key and wraps it with Windows DPAPI for the current user. The test setup sets a fixed value so suites never call DPAPI. If you move the database to another Windows account or PC, the sealed secrets cannot be opened there; the app then treats them as not configured and you re-enter them. |
 | `TT_ALLOWED_HOSTS` | `string` (comma list) | *(empty)* | Extra `Host` header names accepted by `localOriginGuard` (`SEC-6`) besides `localhost`, `127.0.0.1` and `[::1]`. Leave empty unless you deliberately expose the console under another name; requests addressed to any other host get `403 FORBIDDEN`. |
 | `TENDER_DATA_DIR` | `string` | `<repo>/data` | Directory where SQLite database, backups, dossiers, and sessions reside. Set to `data-sample` for demo data. |
-| `GEMINI_API_KEY` | `string` | `""` | Google Gemini API key fallback. Can also be set directly in the UI under Sources & Keywords > Data (persisted in SQLite `app_settings`). |
+| `GEMINI_API_KEY` | `string` | `""` | Google Gemini API key fallback. Can also be set in the UI under **Settings & data → AI & quotas** (persisted sealed in SQLite `app_settings`). |
 | `ANTHROPIC_API_KEY` | `string` | `""` | Optional native Anthropic Claude API key fallback when Text AI Base URL targets `https://api.anthropic.com/v1` (or when `DEEPSEEK_API_KEY` is unset). |
+| `DEEPSEEK_API_KEY` | `string` | `""` | Text AI key fallback when no key is saved in the UI (`deepseek_api_key`). |
+| `DEEPSEEK_BASE_URL` | `string` | `https://api.deepseek.com/v1` | Text AI base URL fallback (any OpenAI-compatible endpoint, or `https://api.anthropic.com/v1` for native Claude). |
+| `DEEPSEEK_MODEL` | `string` | `deepseek-chat` | Text AI model fallback. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_TO` | `string` | *(empty)* | Fallbacks for the daily digest email channel when the matching `digest_smtp_*` setting is not saved in the UI. |
 | `TENDER_SHUTDOWN_TOKEN` | `string` | `""` | Optional per-session secret injected by the desktop tray host to authorize `POST /api/system/shutdown`. When unset, the shutdown endpoint stays disabled (`403`). |
 | `NODE_ENV` | `string` | `development` | Runtime mode (`development`, `production`, `test`). |
+| `DISABLE_HMR` | `string` | *(unset)* | Development only: set to `true` to turn off Vite hot module reload (`vite.config.ts`). |
 
 ---
 
 ## Application Settings (SQLite `app_settings`)
 
-In addition to environment variables, system-level budgets and operational flags are stored in SQLite and manageable through the UI (**Sources & Keywords > Data**):
+In addition to environment variables, system-level budgets and operational flags are stored in SQLite and manageable through the UI (**Settings & data**: Appearance, AI & quotas, Alerts & export, Storage & logs, Danger zone):
 
 | Setting Key | Default | Description |
 |---|---|---|
-| `gemini_api_key` | `""` | Google AI Studio API key for multimodal document OCR and text cross-checks. |
+| `gemini_api_key` | `""` | Google AI Studio API key for multimodal document OCR and text cross-checks (stored sealed, `SEC-8`). |
+| `deepseek_api_key`, `deepseek_base_url`, `deepseek_model` | `""`, `https://api.deepseek.com/v1`, `deepseek-chat` | Text AI engine (DeepSeek, any OpenAI-compatible endpoint, or native Anthropic Claude). The key is stored sealed; each value falls back to its `DEEPSEEK_*` environment variable. |
 | `local_ocr_enabled` | `'true'` | Enables/disables offline `tesseract.js` + `@napi-rs/canvas` OCR fallback (`localOcrService.ts`) when Gemini Vision is unconfigured or over budget. |
 | `ingest_upfront_time_budget_sec` | `300` | Maximum seconds allowed for upfront document fetching during a portal crawl. |
 | `ingest_max_file_mb` | `25` | Maximum allowable document download size in megabytes. |
@@ -43,7 +49,7 @@ In addition to environment variables, system-level budgets and operational flags
 | `digest_enabled` | `'false'` | Enables/disables opt-in daily closing digest webhook delivery (`maybeDispatchDailyDigest`). |
 | `digest_webhook_url` | `""` | Webhook endpoint URL for the daily digest (validated via `urlSafety.ts`, `SEC-5`). |
 | `digest_within_hours` | `48` | Lookahead window in hours for urgent closing alerts (`getAlertsDigest`). |
-| `digest_last_sent_pkt` | `null` | PKT calendar date (`YYYY-MM-DD`) when the last daily digest succeeded. |
+| `last_digest_sent_at` | `null` | PKT calendar date (`YYYY-MM-DD`) when the last daily digest succeeded. |
 | `digest_smtp_enabled` | `'false'` | Enables/disables opt-in daily closing digest email delivery over SMTP (`smtpDigest.ts`). |
 | `digest_smtp_host` | `""` | Public SMTP server hostname (also supports `SMTP_HOST` env fallback; SSRF-validated via `urlSafety.ts`, `SEC-5`). |
 | `digest_smtp_port` | `587` | SMTP server port (`1..65535`; also supports `SMTP_PORT` env fallback). |
@@ -69,8 +75,11 @@ C:\Tender_Tracker/
     tender_tracker.db       # Primary SQLite database
     tender_tracker.db-wal   # Write-Ahead Log buffer
     tender_tracker.db-shm   # Shared memory index
-    backups/                # Automated (15-day rolling) and manual SQLite snapshots
+    backups/                # Automated (15-day rolling) and manual SQLite snapshots plus *_bundle.zip archives
     dossiers/               # Cached bidding documents (PDFs, images, docs)
+    firm-vault/             # Firm Vault reference documents, letterheads and logos per company
+    proposals/              # Generated proposal packs, working copies and submitted snapshots
+    secret.key              # DPAPI-wrapped master key for sealed secrets (SEC-8; never commit)
     logs/                   # Last 3 session execution logs
     models/                 # Local HuggingFace MiniLM ONNX model cache
     tessdata/               # Offline Tesseract language traineddata cache
@@ -83,15 +92,18 @@ C:\Tender_Tracker/
   scripts/                  # Operational scripts (launch.cmd, tray-app.ps1, launch-desktop.vbs, seed-sample.ts, verify.ts (parallel `npm run verify` runner), probe-portals.ts, capture-portal-fixture.ts, create-desktop-shortcut.ps1, install-startup-task.ps1)
   tests/visual/screenshots/ # Resolution screenshots + summary.json from npm run test:visual (gitignored)
   src/                      # Application source code
-    client/                 # React 19 UI application (App, theme, index.css, components/, ui/)
-      components/           # UI screens (Inbox, Pipeline, Sources, AppShell, inbox/, pipeline/)
+    client/                 # React 19 UI application (App, theme, index.css, components/, ui/, utils/)
+      components/           # UI screens (Today, Inbox, Pipeline, Sources, AppShell) and their submodules (app/, inbox/, pipeline/, sources/, shell/, today/)
       ui/                   # Design system primitive UI components
+      utils/                # Client hooks and helpers
     shared/                 # Isomorphic TypeScript domain types (types.ts)
-    server/                 # Express backend, db/, routes/, scrapers/, services/
+    server/                 # Express backend: domain/, db/, services/, scrapers/, runtime/, routes/ (imports only point down this order, GOV-9)
+      domain/               # Pure rules: paths, portalList, dateParser, referenceNo, trackMatcher, tlsTransport, embeddingService, etc.
       db/                   # SQLite connection, schema migrations, and repositories/
-      routes/               # Modular Express domain routers (tenders, portals, tracks, scan, system)
-      scrapers/             # Modular scrapers (htmlFetcher, crawlerDeps, portalParsers, tenderAnalysis, ingestPipeline, healer, crawlerEngine, etc.)
-      services/             # Domain services (deduplicator, documentExtractor, dossierManager, ocrService, localOcrService, urlSafety, networkMonitor, embeddingService, ingestWorker, retention, scheduler, etc.)
+      services/             # Domain services (deduplicator, documentExtractor, dossierManager, ocrService, localOcrService, urlSafety, networkMonitor, retention, proposalGenerator, etc.)
+      scrapers/             # Modular scrapers (htmlFetcher, crawlerDeps, portalParsers, tenderAnalysis, ingestPipeline, healer, crawlerEngine, adapters/, ingest/, etc.)
+      runtime/              # Runtime wiring and background work (context, scheduler, schedulerTasks, ingestWorker)
+      routes/               # Modular Express domain routers (tenders, portals, tracks, scan, firmVault, proposals, system)
   tests/                    # Full Vitest suite across node & jsdom runners
   docs/                     # Comprehensive architecture and operational documentation
 ```

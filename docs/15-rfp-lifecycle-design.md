@@ -1,6 +1,6 @@
 # 15. RFP Lifecycle, Firm Vault & Proposal Studio — Design Specification
 
-**Status:** `IMPLEMENTED (Phases 5a–5d + Upgrade 2.3)` · **Last updated:** 2026-12-01 · **Backlog entry:** Completed Workstream 5 in [`14-active-backlog.md`](./14-active-backlog.md)
+**Status:** `IMPLEMENTED (Phases 5a–5d + Upgrade 2.3)` · **Last updated:** 2026-12-03 · **Backlog entry:** Completed Workstream 5 in [`14-active-backlog.md`](./14-active-backlog.md)
 
 This document is the design reference for expanding Tender Tracker from discovery and tracking into the complete RFP lifecycle (**Search → Triage → Evaluate → Create Proposal → Submit → Award**). It records operator decisions, scope boundaries, data model, generation rules, and acceptance criteria. Phases 5a–5d (plus Upgrade 2.3 bulk Vault extraction & post-award learning loop) are **implemented and verified**.
 
@@ -44,7 +44,7 @@ This document is the design reference for expanding Tender Tracker from discover
 **UI placement rules:**
 - Inbox stays a triage surface only (Track / Watch for Extension / Pass / BidBrief).
 - The **Proposal Studio** appears on tracked bids (`Under Review`, `Preparing Bid`, `Submitted`, `Won`, and `Lost`) as a section of the tender detail pane.
-- The **Firm Vault** is a tab in the existing Sources & Configuration screen (`src/client/components/sources/`): Domain Tracks | Portals | Firm Vault | Settings.
+- The **Firm Vault** has its own sidebar entry (code in `src/client/components/sources/`, beside Portals, Keywords and Settings & data). The original design placed it as a tab of one Sources screen; UI/UX Phase 2 split that screen into separate sidebar entries.
 
 ---
 
@@ -127,7 +127,7 @@ Run on demand when a tender enters `Under Review` (or manually re-run after a co
 
 | Output | Format | Stage | Contents |
 |---|---|---|---|
-| Compliance Gap Report | On-screen interactive + JSON | Under Review | Zero-shot compliance auditor checking RFP text against firm credentials; outputs validated array of `{"area", "description"}` gap cards in `Detail.tsx` and saves to `tenders.gap_report` |
+| Compliance Gap Report | On-screen interactive + JSON | Under Review | Zero-shot compliance auditor checking RFP text against firm credentials; outputs validated array of `{"area", "description"}` gap cards in the tender detail pane and saves to `tenders.gap_report` |
 | Pack 1 — Go/No-Go & Compliance | `.docx` | Under Review | Bid brief (scope, key dates, bidding procedure, bid security, risks, recommendation); mandatory knock-out table per bid-team member with evidence and annex references; technical evaluation criteria mapped to available evidence and gaps |
 | Pack 2 — Pre-Bid Queries Letter | `.docx` | Under Review | Letter to the procurement committee; table: Sr. # · RFP section / page / clause · existing text · clarification or amendment requested (contradictions, restrictive criteria, ambiguous specifications) |
 | Pack 3 — Technical Proposal Draft | `.docx` | Preparing Bid | RFP technical forms (per §6) or house structure: cover, submission letter, executive summary, understanding of assignment, approach & methodology, work plan & deliverables schedule, team composition, relevant experience, QA & risk |
@@ -211,7 +211,7 @@ Keep the latest 3 generated versions per document type; working copies and submi
 - Firm content is never written to logs (`SEC-4`); only IDs, counts, and durations are logged.
 - `data/firm-vault/` and `data/proposals/` are git-ignored.
 
-**Backups:** the daily SQLite WAL backup (`backupDatabase` in `src/server/db/repositories/systemRepo.ts`, surfaced in `storage` / `backups` endpoints) preserves all Vault cards, RAG chunks, forms, drafts, and submitted snapshot records with 15-day retention alongside on-disk Vault & Proposal assets (`FIRM_VAULT_DIR`, `PROPOSALS_DIR`).
+**Backups:** the daily SQLite WAL backup (`backupDatabase` in `src/server/db/repositories/backupRepo.ts`, surfaced in `storage` / `backups` endpoints) preserves all Vault cards, RAG chunks, forms, drafts, and submitted snapshot records with 15-day retention alongside on-disk Vault & Proposal assets (`FIRM_VAULT_DIR`, `PROPOSALS_DIR`).
 
 **Memory & Processing Headroom:**
 - The Node.js application process runs locally with up to 2 GB RAM headroom allocated for in-memory operations, ensuring fast and snappy UI responsiveness.

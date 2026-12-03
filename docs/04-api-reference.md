@@ -1,13 +1,13 @@
 # 04. API Reference
 
-All backend routes are mounted under the `/api` prefix via `src/server/routes/index.ts` and organized into seven domain route controllers under `src/server/routes/`:
+All backend routes are mounted under the `/api` prefix via `src/server/routes/index.ts` and organized into seven domain route controllers under `src/server/routes/` (mount points: `/tenders`, `/portals`, `/tracks`, `/kpis`, `/corrigenda`, `/scan`, `/vault`, `/proposals`, and the system routes at the API root):
 - `tenders.routes.ts` (the document and AI endpoints `POST /:id/analyze`, `POST /:id/refresh`, `POST /:id/fetch-documents`, `PATCH /:id/review`, `POST /:id/retry-documents` and `POST /:id/attachments` are registered from `tenderDocumentRoutes.ts`, in the same order)
 - `portals.routes.ts`
-- `tracks.routes.ts`
+- `tracks.routes.ts` (also exports the small `/kpis` and `/corrigenda` routers)
 - `scan.routes.ts`
 - `firmVault.routes.ts`
 - `proposals.routes.ts`
-- `system.routes.ts`
+- `system.routes.ts` (backup and export endpoints are registered from `systemBackupRoutes.ts` and `systemExportRoutes.ts`)
 
 The server responds with `application/json` unless streaming files or Server-Sent Events.
 
@@ -103,6 +103,7 @@ Creates a manual tender entry with automatic domain track matching and optional 
     "mimeType": "image/jpeg"
   }
   ```
+  The file may also be sent as an `attachment` object (`{ "base64Data", "filename", "label", "mimeType" }`), which takes precedence over the flat `fileBase64` / `filename` / `mimeType` fields.
 - **Response**: `201 Created` (`{"success": true, "tender": {...}}`).
 
 ### `PATCH /api/tenders/:id`
@@ -145,6 +146,7 @@ Updates the pipeline status of a tender.
 Saves operator notes on a specific tender.
 - **Request Body**: `{"notes": "Follow up with procurement officer."}`
 - **Response**: `200 OK`.
+- `POST /api/tenders/:id/notes` is an alias with the same body and response.
 
 ### `PATCH /api/tenders/:id/result-date`
 Sets or clears the expected award announcement date.
@@ -222,15 +224,15 @@ Proposal Studio endpoints (`src/server/routes/proposals.routes.ts`):
 - `GET /api/proposals/drafts/:draftId/download?kind=docx|working|xlsx` & `POST /api/proposals/:tenderId/snapshot` (rejects empty packs with `400 Bad Request`; `submitted` drafts are immutable)
 
 ### `POST /api/tenders/clear`
-Clears unreviewed inbox opportunities or performs a full wipe.
+Clears unreviewed opportunities or performs a full wipe (`clearAllTenders` in `systemRepo.ts`).
 - **Request Body**:
   ```json
   {
     "unreviewedOnly": true
   }
   ```
-  - When `unreviewedOnly: true`: Deletes unreviewed `New Opportunity` items; active pipeline stages and bookmarked records are preserved.
-  - When `unreviewedOnly: false`: Deletes all tenders.
+  - When `unreviewedOnly: true`: Deletes every `New Opportunity` and `Passed` tender that is not bookmarked, with its saved documents, and records each as a `user` suppression so a re-scan does not bring it back. `Watching`, `Under Review`, `Preparing Bid`, `Submitted`, `Won`, `Lost` and all bookmarked tenders are kept.
+  - When `unreviewedOnly: false` (or omitted): Deletes all tenders and empties the `deleted_tenders` suppression list, so the next scan starts from a clean slate.
 - **Response**: `200 OK` with confirmation message.
 
 ### `GET /api/export/csv`
@@ -252,6 +254,7 @@ Returns the current Vision OCR (Gemini) and Text AI (DeepSeek / OpenAI-compatibl
     "configured": true,
     "maskedKey": "AIza••••1234",
     "model": "Gemini Flash (Multi-Model Failover)",
+    "candidateModels": ["gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash"],
     "textEngine": {
       "configured": true,
       "maskedKey": "sk-1••••abcd",
@@ -347,11 +350,11 @@ Resets a modified portal's URL, access mode, and tier back to canonical baseline
 Triggers operator-requested autonomous URL healing (`healPortalConnection`) on a portal to rediscover its tenders page.
 - **Response**: `200 OK` (`{"success": true, "baseUrl": "...", "tendersUrl": "...", "itemsFound": n}`).
 
-### `GET /api/portals/:id/credentials`
+### `GET /api/portals/:portalId/credentials`
 Retrieves saved credentials metadata for a portal (e.g., `tender_services`).
 - **Response**: `200 OK` (`{"username": "...", "loginUrl": "...", "hasPassword": true}`).
 
-### `POST /api/portals/:id/credentials`
+### `POST /api/portals/:portalId/credentials`
 Submits credentials and attempts immediate portal authentication. Session cookies are persisted internally and never returned in the API response.
 - **Request Body**:
   ```json
@@ -361,13 +364,13 @@ Submits credentials and attempts immediate portal authentication. Session cookie
     "loginUrl": "https://tenderservice.pk/permits/login.php"
   }
   ```
-- **Response**: `200 OK` or `401 Unauthorized`.
+- **Response**: `200 OK`. A login the portal rejects is still `200 OK` with `{"success": false, "message": "..."}`; `404` for an unknown portal.
 
-### `POST /api/portals/:id/hitl-launch`
+### `POST /api/portals/:portalId/hitl-launch`
 Launches an interactive, headed Playwright browser window allowing the operator to solve Cloudflare Turnstile or portal bot checks.
 - **Response**: `200 OK` (`{"success": true, "message": "Browser session launched"}`).
 
-### `POST /api/portals/:id/hitl-verify`
+### `POST /api/portals/:portalId/hitl-verify`
 Validates whether active session cookies exist in `data/sessions/` after HITL completion and marks the portal online.
 - **Response**: `200 OK` (`{"success": true}`).
 
@@ -442,9 +445,12 @@ Creates or updates a domain track.
     "id": "track-solar",
     "name": "Solar & Clean Energy",
     "positive_keywords": ["solar", "photovoltaic", "inverter", "net metering"],
-    "negative_keywords": ["solar geyser repair"]
+    "negative_keywords": ["solar geyser repair"],
+    "is_active": 1
   }
   ```
+  `id` is omitted to create a new track. `is_active` is optional (`0` or `1`, default `1`).
+- **Response**: `200 OK` (`{"success": true, "id": "track-solar"}`).
 
 ### `POST /api/tracks/suggest`
 AI keyword suggestions for the domain dialog (`keywordAssistant.ts`, Gemini Flash-Lite only: `gemini-3.1-flash-lite`, then `gemini-2.5-flash-lite`). The AI only suggests; nothing is saved. Sends the domain name, its words and public tender titles (`public_tender`), never Firm Vault or document content. One call per request, cached for 30 days by a hash of the prompt inputs, capped by `ai_keyword_calls_per_day` and `ingest_ai_text_calls_per_day`.
@@ -454,7 +460,7 @@ AI keyword suggestions for the domain dialog (`keywordAssistant.ts`, Gemini Flas
 - **Response**: always `200 OK` (`400` only for validation): `{"success": true, "status": "ok" | "no_key" | "disabled" | "limit_reached" | "unavailable" | "no_passed", "message"?: "...", "suggestions": [{"word": "photovoltaic", "reason": "...", "matches": 4, "keptHidden"?: 0}], "cached": false, "model": "Gemini Flash-Lite", "usage": {"used": 1, "limit": 30}}`. `matches` is counted locally with `containsKeyword` (words: tenders whose listing contains the word; ignore: Passed tenders it covers). `keptHidden` (ignore only) is the number of other tenders in the domain the word would also hide. Words already in either list (including plurals) are dropped.
 
 ### `GET /api/kpis`
-Returns live operational KPI summary counts (`totalTracked`, `closingSoon`, `inPipeline`, `unackCorrigenda`, `totalPortals`, `onlinePortals`, `hitlRequiredCount`) via `getKpiStats()`, plus `usdToPkrRate` (Upgrade 4.2) so Pipeline Analytics can value USD bids.
+Returns live operational KPI summary counts (`totalTracked`, `closingSoon`, `inPipeline`, `unreadInbox`, `unackCorrigenda`, `totalPortals`, `onlinePortals`, `hitlRequiredCount`) via `getKpiStats()`, plus `usdToPkrRate` (Upgrade 4.2) so Pipeline Analytics can value USD bids.
 
 ### `DELETE /api/tracks/:id`
 Deletes a domain track.
@@ -471,7 +477,7 @@ Deletes a domain track.
 - `POST /api/backups/restore-upload` (Upgrade 4.1): Same restore from a JSON body `{ base64Data }` (decoded size capped at 10 MB by `RESTORE_UPLOAD_MAX_BYTES`); the upload is kept in `data/backups/` as `tender_tracker_upload_<ms>_bundle.zip`. `400` on empty, oversized or invalid bundles.
 
 ### `GET /api/storage`
-Reports disk usage for dossiers, databases, passed tenders, Gemini/DeepSeek AI status, session logs, `failed_doc_jobs` (up to 50 failed document ingest jobs), automated retention status, current document ingest budgets (`ingest_budgets`), the bid-value FX rate `usd_to_pkr_rate` (Upgrade 4.2), and `claude_vision: { configured, available }` (Upgrade 5.3: the Text AI engine is native Anthropic Claude with a key, and is not in its 429/5xx cooldown, so it can read scanned documents when Gemini Vision is unconfigured or cooling down).
+Reports disk usage for dossiers, databases, passed tenders, Gemini/DeepSeek AI status (`ai_configured`, `ai_masked_key`, `text_ai_configured`, `text_ai_masked_key`, `text_ai_base_url`, `text_ai_model`), `session_logs`, `failed_doc_jobs` (up to 50 failed document ingest jobs), automated retention status, current document ingest budgets (`ingest_budgets`), the bid-value FX rate `usd_to_pkr_rate` (Upgrade 4.2), `toast_alerts`, `digest: { settings, summary }` (the same data as `GET /api/system/digest`), and `claude_vision: { configured, available }` (Upgrade 5.3: the Text AI engine is native Anthropic Claude with a key, and is not in its 429/5xx cooldown, so it can read scanned documents when Gemini Vision is unconfigured or cooling down).
 
 ### `GET /api/system/toast-alerts` & `POST /api/system/toast-alerts` (Upgrade 4.3)
 Reads or updates the Windows tray toast settings `{ enabled, minMatchScore }` (`toast_alerts_enabled`, `toast_min_match_score`; also returned as `toast_alerts` in `GET /api/storage`). `minMatchScore` must be an integer `50..100` and `enabled` a boolean, otherwise `400 VALIDATION_ERROR`. Returns `{ success, settings }`.
@@ -501,9 +507,6 @@ Returns the local `all-MiniLM-L6-v2` semantic embedding engine status and counts
 
 ### `GET /api/system/logs` & `GET /api/system/logs/:filename`
 Lists the last 3 retained session execution logs or retrieves/downloads (`?download=true`) a specific log file.
-
-### `GET /api/backups` & `POST /api/backups`
-Lists all available SQLite backups with filenames, creation timestamps, and byte sizes, or generates an immediate SQLite online backup (`db.backup()`) in `data/backups/`.
 
 ### `GET /api/system/digest`, `POST /api/system/digest/settings` & `POST /api/system/digest/test`
 - `GET /api/system/digest` *(optional `?hours=48`)*: Returns the proactive alert summary (`closingSoon`, `closingSoonCount`, `unacknowledgedCorrigendaCount`, `newMatchesLast24hCount`) plus current `settings` (`enabled`, `webhookUrl`, `withinHours`, `lastSentDatePkt`, and masked `smtp: { enabled, host, port, secure, user, hasPassword, from, to }` without ever exposing raw passwords).

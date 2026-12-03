@@ -13,7 +13,7 @@ graph TD
         Palette[CommandPalette.tsx: Ctrl+K palette - go to sections, search and open tenders, scan, theme and display size]
         Inbox[InboxScreen.tsx & src/client/components/inbox/: Detail, AddTenderModal, TenderRow, DeadlineRunway]
         Pipeline[PipelineScreen.tsx: Kanban Board & 5/8/12-Week Gantt]
-        Sources[SourcesScreen.tsx: Keywords, Portals & Data Mgmt]
+        Sources[SourcesScreen.tsx & src/client/components/sources/: Firm Vault, Portals, Keywords, Settings & data]
     end
 
     subgraph Server [Backend Engine: Express on Node 22+]
@@ -40,15 +40,15 @@ graph TD
 
     subgraph Storage [Local Persistence Layer]
         DB[(SQLite WAL: data/tender_tracker.db)]
-        DossierStorage[data/dossiers/]
-        SessionStorage[data/sessions/]
+        DossierStorage[data/dossiers/, data/firm-vault/ & data/proposals/]
+        SessionStorage[data/sessions/ sealed & data/secret.key]
         BackupStorage[data/backups/]
         RuntimeCaches[data/logs/, data/models/, data/tessdata/ & data/app-profile/]
     end
 
     subgraph External [External Web & AI Services]
         GovPortals[23 Canonical Procurement Portals]
-        GeminiAPI[Google AI Studio: 4-Model Failover Pool]
+        GeminiAPI[Google AI Studio: 4-Model Failover Pool; text AI: DeepSeek or Anthropic Claude]
     end
 
     AppShell -->|REST Fetch & Network Check| API
@@ -98,8 +98,8 @@ graph TD
   The sidebar footer keeps one status line, **Scan now** + **Deep** and the theme switch. The status line (`data-testid="activity-status"`, a `Flyout` trigger named "Activity: …") shows the scan or sync state, "Offline · scans paused" or "Slow network", and small icons for processing documents, network trouble, a stale full scan or a paused scan. Its **Activity** popover (`keepMounted`, so the existing `network-status-indicator`, `network-status-detail`, `last-full-scan-indicator`, `active-workers`, `scan-deferred`, `doc-queue-indicator` and `scan-paused-reason` test ids stay in the DOM) holds live network health (`Healthy`, `Slow`, `Offline`) with shape-distinct icons and **Recheck**, full-scan age, workers, deferred documents, the document queue card and the paused reason. `aria-describedby` scan-button context, `forced-colors` borders, `motion-safe` animations and the centralized off-control `role="status"` / `role="alert"` live regions (outside the popover) are unchanged.
 - **Real-Time Scan & Document Queue Telemetry (`scanState.ts`)**:
   `ScanStateStore` (`src/server/scrapers/scanState.ts`, process default `scanState`) encapsulates scan status, start-lock exclusivity, per-tender document-fetch ref-counting, and immutable cloned snapshots (`getSnapshot()`). Whenever `crawlerEngine.ts` or `ingestWorker.ts` updates scan or `docQueue` state, `ScanStateStore` pushes a typed JSON frame (`scan_progress`, `doc_queue_progress`, or `documents_updated`) over SSE to subscribed listeners (`subscribe` / `addProgressListener`). When a scan finishes (`isScanning` transitions to `false`) or when `documents_updated` arrives from `drainDocumentQueue()`, `App.tsx` automatically refreshes tenders, KPIs, and corrigenda so newly cached documents appear live without a manual reload.
-- **Portals Management & Error Diagnostics (`SourcesScreen.tsx`)**:
-  - Displays each portal's live status badge (`Online`, `Action needed`, `Selector broken`, `Connection error`) and surfaces the exact failure cause (`Reason: <last_error_message>`) directly below the website address.
+- **Portals Management & Error Diagnostics (`sources/PortalsTab.tsx`, `sources/portals/PortalRow.tsx`)**:
+  - Displays each portal's live status chip (`Working`, `Needs verification`, `Offline`, `Scanning…`) and explains the last failure in plain language (`friendlyPortalError` in `utils/portalErrors.ts`); the raw `last_error_code` and `last_error_message` stay available in a tooltip.
   - Provides a simplified two-field Edit Dialog (**Portal name** and **Website address**). Saving sends `PUT /api/portals/:portalId`, which updates both `tenders_url` and derived `base_url` in SQLite and clears stale error states.
 
 ### 2. Crawler Engine, Runtime Context & Scraper Submodules (`src/server/scrapers/` & `src/server/runtime/`)
@@ -112,7 +112,7 @@ graph TD
 2. **Stage 2 — Deterministic Multi-Pattern DOM Parsing (`src/server/scrapers/portalParsers.ts`)**:
    - Checks for Cloudflare Turnstile / CAPTCHA challenges and unauthenticated login walls first.
    - Applies specialized extractors for NDMA (`.tender-card`), FDE (`h3.package-title`), PSDF (`.inner-advertisement-listing-box`), **BPPRA ePPS Multi-Row tables** (`tr.tender-row-main` + sibling `tr.tender-row-dates`), standard Drupal/GridView tables, and WordPress PDF directories.
-3. **Stage 3 — Adaptive AI HTML Layout Extraction (`src/server/scrapers/portalParsers.ts`)**:
+3. **Stage 3 — Adaptive AI HTML Layout Extraction (`src/server/scrapers/portalScrape.ts`, helpers in `parserHelpers.ts`)**:
    - If deterministic selectors return `0` items on an HTTP 200 page that has procurement signal words (`tender`, `procurement`, `rfp`, `bid`, `nit`, `deadline`) and is not an explicit empty table (`"No active tenders"`), `compactHtmlForAiExtraction()` strips scripts/styles/menus while converting `<a href="...">Label</a>` into inline `[Label](resolvedUrl)` markdown.
    - Sends the compacted digest to `extractTenderListFromHtmlWithAI()` in `ocrService.ts` to extract structured `RawScrapedItem[]` records.
 4. **Stage 4 — Guarded Autonomous URL Healer (`src/server/scrapers/healer.ts`)**:
@@ -186,7 +186,7 @@ Every source module lives cleanly inside its designated domain directory under `
 
 ## Data Boundary & Security Isolation
 
-- **Production Directory (`data/`)**: Contains live operational database `tender_tracker.db`, dossier downloads (`dossiers/`), serialized session cookies (`sessions/`), database backups (`backups/`), session logs (`logs/`), MiniLM ONNX models (`models/`), Tesseract language files (`tessdata/`), and isolated desktop browser profile (`app-profile/`).
+- **Production Directory (`data/`)**: Contains live operational database `tender_tracker.db`, dossier downloads (`dossiers/`), Firm Vault documents (`firm-vault/`), generated proposals (`proposals/`), sealed per-portal login state (`sessions/`), the DPAPI-wrapped master key (`secret.key`), database backups (`backups/`), session logs (`logs/`), MiniLM ONNX models (`models/`), Tesseract language files (`tessdata/`), and isolated desktop browser profile (`app-profile/`).
 - **Sample Directory (`data-sample/`)**: Isolated environment populated by `npm run seed:sample` for demonstration and preview.
 - **Automated Test Isolation**: Tests enforce `TENDER_DATA_DIR` pointing to temporary isolated folders (`AppData/Local/Temp/tt-suite-temp-*`). The setup guard throws an immediate exception if a test attempts to bind to the root production `data/` directory.
 - **Loopback Binding**: By default, `server.ts` binds strictly to `127.0.0.1` (`HOST=127.0.0.1`), preventing exposure on public network interfaces.

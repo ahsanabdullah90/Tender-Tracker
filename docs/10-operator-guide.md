@@ -29,12 +29,12 @@ On Windows 11:
 To enable automatic First-Look summaries, image/PDF OCR notice extraction, and Self-Healing AI DOM extraction:
 
 1. Navigate to **Settings & data > AI & quotas** in the left sidebar.
-2. Under **Vision OCR Engine (Google AI Studio / Gemini)**:
+2. Under **Google Gemini (scanned documents and keyword suggestions)**:
    - Paste your Gemini API key.
    - Click **"Save API key"**.
-3. Status will display as `Connected (••••) · Gemini Flash`.
+3. Status will display as `Connected (••••) · Gemini Flash (Multi-Model Failover)`.
 4. The key is stored encrypted in your local `app_settings` SQLite table (sealed with a key only your Windows account can unlock, `SEC-8`; backups never contain it in plain text) and powers the 4-model failover chain (`gemini-flash-lite-latest` $\rightarrow$ `gemini-3.1-flash-lite` $\rightarrow$ `gemini-3.5-flash` $\rightarrow$ `gemini-3.8-flash`).
-5. **Claude Vision fallback** (Upgrade 5.3): if your **Text AI** engine is set to **Anthropic Claude**, the Vision OCR card shows _Claude Vision fallback: Active_. Claude then reads scanned notices and newspaper clippings (PNG, JPEG, WebP or PDF) whenever no Gemini key is saved or every Gemini model is cooling down after a rate limit. Each Claude read counts against **Vision calls per day**. If Claude itself is rate-limited, the card shows _Cooling down_ and the app uses offline OCR (`local_ocr`) until it recovers.
+5. **Claude Vision fallback** (Upgrade 5.3): if your **Text AI** engine is set to **Anthropic Claude**, the Gemini card shows _Claude Vision fallback: Active_. Claude then reads scanned notices and newspaper clippings (PNG, JPEG, WebP or PDF) whenever no Gemini key is saved or every Gemini model is cooling down after a rate limit. Each Claude read counts against **Vision calls per day**. If Claude itself is rate-limited, the card shows _Cooling down_ and the app uses offline OCR (`local_ocr`) until it recovers.
 
 ---
 
@@ -118,12 +118,12 @@ The **Inbox** holds newly discovered opportunities that matched your domain keyw
 
 For newspaper clippings, direct WhatsApp leads, or PDF tenders from external sources:
 
-1. In the Inbox, click **"Add Tender"**.
+1. In the Inbox, click **Add tender**. Choose **Upload notice** or **Paste URL**.
 2. **Auto-Fill from File / Clipping**:
-   - Click **"Choose clipping / PDF notice to auto-fill"** and select a JPEG, PNG, or PDF.
-   - Google AI Studio automatically parses the document, extracting title, procuring organization, reference number, deadline, estimated value, and scope.
+   - Under **Upload notice**, pick a JPEG, PNG, or PDF and click **Extract with AI**. Under **Paste URL**, paste the notice link and click **Fetch & Extract**.
+   - The AI reads the document or page, extracting title, procuring organization, reference number, deadline, estimated value, and scope.
 3. Review and adjust any pre-filled fields.
-4. Click **"Save Tender"**. The tender is immediately tracked in your Inbox and the uploaded document is cached in `./data/dossiers/`.
+4. Click **Create tender**. The tender is immediately tracked in your Inbox and the uploaded document is cached in `./data/dossiers/`.
 
 ---
 
@@ -148,7 +148,7 @@ Switch to the **Pipeline** tab to manage active pursuits:
 Use the grouped left sidebar (**Pursuit**: _Today_, _Inbox_, _Pipeline_, _Firm Vault_; **Watchdog**: _Portals_, _Keywords_; **System**: _Settings & data_):
 
 1. **Firm Vault**:
-   - Register your operating company and JV partners (including NTN, SECP, PEC/PSEB registrations, logos, and letterheads), batch-upload past proposals/CVs/work orders/certificates for RAG indexing, click **Extract Cards** to generate typed unverified Knowledge Cards, verify cards to activate them for Gap Analysis, and use **Promote to Vault** on `Submitted` / `Won` bids in Proposal Studio to capture winning methodologies cleanly. Maintaining valid expiry dates surfaces 30-day warnings directly on the **Firm Vault** sidebar item. With no company yet, the Vault shows three steps (add your company, upload documents, verify facts) and an **Add company** button. Adding or editing a company, uploading documents and adding a card each open a dialog. Each card shows an expiry chip: _Expired …_ (red), _Expires in N days_ (amber, 30 days or less) or _Valid until …_.
+   - Register your operating company and JV partners (including NTN, SECP, PEC/PSEB registrations, logos, and letterheads), batch-upload past proposals/CVs/work orders/certificates for RAG indexing, click **Extract cards** to generate typed unverified Knowledge Cards, verify cards to activate them for Gap Analysis, and use **Promote to Vault** on `Submitted` / `Won` bids in Proposal Studio to capture winning methodologies cleanly. Maintaining valid expiry dates surfaces 30-day warnings directly on the **Firm Vault** sidebar item. With no company yet, the Vault shows three steps (add your company, upload documents, verify facts) and an **Add company** button. Adding or editing a company, uploading documents and adding a card each open a dialog. Each card shows an expiry chip: _Expired …_ (red), _Expires in N days_ (amber, 30 days or less) or _Valid until …_.
    - **Auto-filled prescribed forms** (Upgrade 5.1): when you generate Pack 3 (Technical) or Pack 4 (Declarations) in Proposal Studio, every RFP form you left on **Include** that matches a standard format is added as a pre-filled Word table — `TECH-1` firm profile (lead and JV columns from the company profiles), `TECH-2` similar experience (project credentials), `TECH-5` / `TECH-6` team and CVs (personnel CVs) in Pack 3, and `FIN-1`, affidavits, undertakings and other declarations (statutory proofs, with reference numbers and expiry) in Pack 4. Only **verified**, unexpired cards of the bid team are used; every missing value appears as a yellow, bold `[ACTION REQUIRED: <field>]` cell so you can find it in Word. Set a form to **Skip** to leave its table out. Regenerating never overwrites your `-WORKING.docx`.
    - **Potential duplicate cards** (Upgrade 4.4): when several documents produce the same project credential or CV, an amber banner above **Verified facts** shows each pair side by side (primary kept, duplicate removed). **Merge into Primary** fills the primary card's empty fields from the duplicate, keeps the later expiry date, leaves the primary's verified status unchanged, and deletes the duplicate. Cards from different companies are never merged.
 2. **Keywords**:
@@ -167,7 +167,7 @@ Use the grouped left sidebar (**Pursuit**: _Today_, _Inbox_, _Pipeline_, _Firm V
 4. **Settings & data** (five sections: tabs along the top on smaller windows, a list on the left from 1280px wide; at 1920px wide and above the cards in a section sit two to a row; a dot next to a section and a line above it say when it has unsaved changes):
    - **Appearance**: Display size (Compact, Default, Large).
    - **AI & quotas**: Configure Text AI (`DeepSeek`, native `Anthropic Claude`, or any `OpenRouter`/OpenAI-compatible endpoint via **Provider Preset**) and Vision OCR (`Gemini`), toggle offline `local_ocr` fallback (`local_ocr_enabled`), view daily call usage, and set upfront scan time budget, max file size, and Vision/AI-text caps.
-   - **Alerts & export**: Configure opt-in 08:00 PKT daily closing digest delivery over **Webhook** (`digest_enabled`, `digest_webhook_url`, `digest_within_hours` default 48h) and/or **Email (SMTP)** (`digest_smtp_*` host, port `587` STARTTLS / `465` SSL, credentials, sender, and recipients), trigger **Send test digest**, and export bids (All, Inbox, or Pipeline) to Excel-compatible UTF-8 BOM CSV.
+   - **Alerts & export**: Configure the opt-in daily closing digest (sent once per Pakistan calendar day, at the first scheduler check that has something to report) over **Webhook** (`digest_enabled`, `digest_webhook_url`, `digest_within_hours` default 48h) and/or **Email (SMTP)** (`digest_smtp_*` host, port `587` STARTTLS / `465` SSL, credentials, sender, and recipients), trigger **Send test digest**, and export bids (All, Inbox, or Pipeline) to Excel-compatible UTF-8 BOM CSV.
    - **Storage & logs**: Create database backups (`data/backups/`), restore a full `_bundle.zip` backup with **Restore** (type `RESTORE` to confirm; a `pre_restore` safety copy is saved first, then click **Reload now**; any other open tab or the desktop window shows a _Data restored from a backup_ notice with **Reload**), inspect failed document downloads (`Failed document downloads`) with one-click **Retry** / **Dismiss**, inspect/download the last 3 session logs, delete cached documents for passed tenders, run disk-to-DB file reconciliation (`Reconcile files on disk`), and configure automated background retention cleanup.
    - **Danger zone** (last, set apart): **Clear Inbox** (removes unbookmarked `New Opportunity` and `Passed` tenders while preserving active pipeline bids and starred bookmarks) and **Erase all data** (type `CLEAR` to confirm).
 

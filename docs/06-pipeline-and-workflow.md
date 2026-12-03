@@ -60,7 +60,7 @@ stateDiagram-v2
 ### Ingestion Status Rules & Invariants
 1. **`staging`**:
    - Temporary holding status during upfront document downloading and deadline verification (max 20-second budget per tender).
-   - Rows in `staging` are strictly hidden from the Inbox, Pipeline, and KPI banners.
+   - Rows in `staging` are strictly hidden from the Inbox, Pipeline, and KPIs.
    - If upfront verification completes or times out, the row transitions to `ready` (with remaining documents deferred to `document_ingest_jobs`).
    - If the server process terminates mid-fetch, the retention daemon (`retention.ts`) automatically auto-releases any `staging` row older than 60 minutes to `ready` (`RET-8`).
 2. **`awaiting_scope`**:
@@ -81,7 +81,7 @@ stateDiagram-v2
 1. **`New Opportunity` (Inbox)**:
    Default stage for incoming tenders discovered by the scraper that matched at least one active domain track. The tender remains in the Inbox until the operator takes action.
 2. **`Watching` (Hold / Extension Watch)**:
-   Tenders with tight submission deadlines (e.g., $\le 5$ days) held in an Inbox sub-lane while monitoring for deadline extension notices or newspaper corrigenda. Retained for 7 days post-closing. If an extension arrives, marked amended (`has_corrigendum = 1, viewed = 0`) and surfaced via the top alert banner; if no extension is issued within 7 days post-deadline, retired to `Passed` with reason `"No extension issued"`.
+   Tenders with tight submission deadlines (e.g., $\le 5$ days) held in an Inbox sub-lane while monitoring for deadline extension notices or newspaper corrigenda. Retained for 7 days post-closing. If an extension arrives, marked amended (`has_corrigendum = 1, viewed = 0`) and surfaced in the notification bell and on Today; if no extension is issued within 7 days post-deadline, retired to `Passed` with reason `"No extension issued"`.
 3. **`Under Review` (Pipeline)**:
    The operator has flagged the tender as commercially viable. The technical specifications, eligibility criteria, and delivery dates are undergoing evaluation.
 4. **`Preparing Bid` (Pipeline)**:
@@ -119,7 +119,7 @@ Plots tenders along a 5-, 8- or 12-week horizon (switcher in the header, remembe
 ## Corrigenda Detection, Provenance Badges & Operator Review Flags
 
 When government agencies issue amendments or when documents are read during ingestion:
-1. **Deadline Provenance Badges (`deadlineProvenance` in `src/client/components/inbox/Detail.tsx`)**:
+1. **Deadline Provenance Badges (`deadlineProvenance` in `src/client/components/inbox/detailHelpers.ts`)**:
    - Every tender card and detail panel in both the **Inbox** and **Pipeline** surfaces where its closing deadline came from:
      - `Verified from corrigendum` (`corrigendum_doc`)
      - `Verified from tender document` (`primary_doc`)
@@ -136,12 +136,12 @@ When government agencies issue amendments or when documents are read during inge
 
 ## Ingestion Order, Deduplication & Pipeline Safety Invariants
 
-### 1. Re-scan Identity Path & Two-Phase Statutory Priority (`src/server/scrapers/crawlerEngine.ts`, `ingestPipeline.ts`)
+### 1. Re-scan Identity Path & Two-Phase Statutory Priority (`src/server/scrapers/crawlerEngine.ts`, `ingestPipeline.ts`, `ingest/ingestRescan.ts`)
 Multi-portal scans enforce **Two-Phase Scan Execution** (`isStatutoryPortal`): Phase 1 completes all 7 Federal & Provincial statutory boards (`epms_ppra`, `punjab_eproc`, `sppra`, `bppra`, `kppra`, `gilgit`, `ajk_ppra`) before Phase 2 scans individual agency portals, ensuring canonical statutory cards are indexed first. Whenever a crawler visits a portal:
 1. It calculates the deterministic `tenderId`.
 2. It checks if the tender already exists in SQLite:
-   - If it exists: It takes the **Re-scan Path**. It NEVER switches the row to `staging`, NEVER deletes the row, and NEVER overwrites pipeline statuses (`Under Review`, `Preparing Bid`, `Submitted`, `Won`, `Passed`) or operator `status_notes`.
-   - Deadline updates are evaluated exclusively by `applyRescannedDeadline` (`src/server/scrapers/ingestPipeline.ts`):
+   - If it exists: It takes the **Re-scan Path**. It NEVER switches the row to `staging`, NEVER deletes the row, and NEVER overwrites pipeline statuses (`Watching`, `Under Review`, `Preparing Bid`, `Submitted`, `Won`, `Lost`, `Passed`) or operator `status_notes`.
+   - Deadline updates are evaluated exclusively by `applyRescannedDeadline` (`src/server/scrapers/ingest/ingestRescan.ts`, re-exported by `ingestPipeline.ts`):
      - Extended deadline (later PKT day) → updates `closing_date`, sets `has_corrigendum = 1`, and logs a `deadline_extension` corrigendum.
      - Earlier deadline (earlier PKT day) → preserves current deadline, sets `needs_review = 1` with reason `deadline_moved_earlier`.
      - Same calendar day → no deadline change.
@@ -157,7 +157,7 @@ Multi-portal scans enforce **Two-Phase Scan Execution** (`isStatutoryPortal`): P
 - **On-View Auto-Fetch**: Opening a tender in the Inbox/Pipeline detail pane with `0` saved documents and a fetchable attachment or detail page automatically calls `POST /api/tenders/:id/fetch-documents` (`forceRefresh: false`) so urgent tenders appear immediately even before the background queue reaches them.
 - **Unified Canonical Naming & Heading Reclassification (`dossierStore.ts` & `documentExtractor.ts`)**: Every portal download, background fetch, and manual upload uses the hash-free naming rule `{PORTAL}_{Ref_or_Title}_{DocType}-{N}{-vK}.{ext}` (`saveTenderDocument`, `generateCanonicalFilename`), infers initial document type from URL segments (`/BiddingDocuments/`, `/BOQManual/`, `/Tenders/`), upgrades `docType` and renames the file on disk via `renameDossierToCanonical` when PDF heading text identifies a `corrigendum`, `boq`, `rfp`, `tor`, or `bidding-document`, and supports startup migration (`migrateDossierFilenames`, `reclassifyExistingDossiersFromText`) plus `recheckEarlierDeadlineReviewTenders`.
 
-### 3. "Hold for Scope" (`awaiting_scope` in `src/server/scrapers/ingestPipeline.ts`)
+### 3. "Hold for Scope" (`awaiting_scope` in `src/server/scrapers/ingest/ingestScope.ts`, called from `ingestPipeline.ts`)
 - Listings whose listing title/text matches no active domain track, but which contain document candidates (e.g. generic titles like *"Tender Notice"* or *"Corrigendum"* with attached PDFs), are inserted as `ingestion_status = 'awaiting_scope'` (hidden from Inbox, Pipeline, and KPIs).
 - The background worker reads up to 2 documents using `applyDocumentScopeToTracks`.
 - If the document text matches a track, the status is promoted to `'ready'` (appearing in the Inbox).
