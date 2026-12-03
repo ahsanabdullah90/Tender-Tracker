@@ -1,15 +1,11 @@
 import { useRef, useState } from 'react';
-import { Download, FileText, RotateCw, Upload } from 'lucide-react';
+import { Download, Eye, FileText, Image as ImageIcon, RotateCw, Upload } from 'lucide-react';
 import { Button } from '../../ui';
 import type { TenderDocProcessingState } from './detailHelpers';
+import { DocumentViewer } from './DocumentViewer';
+import { formatFileSize, toViewerDocument, type DossierFileEntry } from './documentViewerModel';
 
-export interface DossierFileEntry {
-  label?: string;
-  localPath: string;
-  mimeType?: string;
-  docType?: string;
-  sizeBytes?: number;
-}
+export type { DossierFileEntry } from './documentViewerModel';
 
 interface DossierSectionProps {
   tenderId: string;
@@ -28,10 +24,13 @@ export function DossierSection({
   uploadingFile,
   onUploadFile
 }: DossierSectionProps) {
-  const [previewPdfIndex, setPreviewPdfIndex] = useState<number | null>(null);
+  // Index into `previewable` of the document open in the viewer, or null when it is closed.
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Preview state is per tender: Detail remounts this section with key={tenderId}.
+  // Viewer state is per tender: Detail remounts this section with key={tenderId}.
+  const docs = files.map((file, i) => toViewerDocument(tenderId, file, i));
+  const previewable = docs.filter(d => d.kind !== 'other');
 
   return (
     <div
@@ -113,56 +112,65 @@ export function DossierSection({
           </p>
         )
       ) : (
-        <div className="space-y-3">
-          {files.map((file, i) => {
-            const fileUrl =
-              file.localPath.startsWith('/') && !file.localPath.startsWith('//')
-                ? file.localPath
-                : `/api/dossiers/${tenderId}/${encodeURIComponent(file.localPath.replace(/\\/g, '/').split('/').pop() || '')}`;
-            const isImage = file.mimeType?.startsWith('image/') || /\.(jpe?g|png|webp|gif)$/i.test(file.localPath);
-            const isPdf = file.mimeType === 'application/pdf' || /\.pdf$/i.test(file.localPath);
-            const name = file.label || `Document ${i + 1}`;
-            // A chip that only repeats the name ("NOTICE  NOTICE") wastes the narrow side column.
-            const typeChip =
-              file.docType && file.docType.trim().toLowerCase() !== name.trim().toLowerCase() ? file.docType : null;
+        <ul className="divide-y divide-line rounded-lg border border-line">
+          {docs.map((doc, i) => {
+            const previewIndex = previewable.indexOf(doc);
+            const openViewer = previewIndex >= 0 ? () => setViewerIndex(previewIndex) : null;
+            const meta = [
+              doc.kind === 'pdf' ? 'PDF' : doc.kind === 'image' ? 'Image' : null,
+              formatFileSize(doc.sizeBytes)
+            ]
+              .filter(Boolean)
+              .join(' · ');
+            const KindIcon = doc.kind === 'image' ? ImageIcon : FileText;
 
             return (
-              <div key={i} className="rounded-lg border border-line p-3">
+              <li key={i} className="px-3 py-2">
                 {/* The name side keeps a usable minimum width; below that the buttons wrap onto their own line
                     instead of being squeezed under the name. The name wraps to two lines, the type chip truncates,
-                    and the full text is in the tooltip. */}
+                    and the full text is in the tooltip. Clicking the name opens the large viewer. */}
                 <div
                   data-testid="dossier-file-row"
-                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2"
+                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5"
                 >
                   <a
-                    href={fileUrl}
+                    href={doc.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    title={[name, file.docType].filter(Boolean).join(' · ')}
-                    className="flex min-w-[12rem] flex-1 basis-48 items-center gap-2 overflow-hidden hover:underline"
+                    title={[doc.name, doc.typeChip].filter(Boolean).join(' · ')}
+                    onClick={e => {
+                      if (!openViewer || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+                      e.preventDefault();
+                      openViewer();
+                    }}
+                    className="flex min-w-[12rem] flex-1 basis-48 items-start gap-2 overflow-hidden hover:underline"
                   >
-                    <FileText className="h-4 w-4 shrink-0 text-ink-muted" />
-                    <span className="line-clamp-2 min-w-0 font-semibold [overflow-wrap:anywhere]">{name}</span>
-                    {typeChip && (
-                      <span className="max-w-[45%] shrink-0 truncate rounded bg-chip px-1.5 py-0.5 text-2xs font-bold uppercase text-ink-muted">
-                        {typeChip}
-                      </span>
-                    )}
+                    <KindIcon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-ink-muted" />
+                    <span className="min-w-0 flex-1">
+                      <span className="line-clamp-2 font-semibold [overflow-wrap:anywhere]">{doc.name}</span>
+                      {(doc.typeChip || meta) && (
+                        <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-2xs text-ink-muted">
+                          {doc.typeChip && (
+                            <span className="max-w-full truncate rounded bg-chip px-1.5 py-0.5 font-bold uppercase">
+                              {doc.typeChip}
+                            </span>
+                          )}
+                          {meta && <span className="shrink-0">{meta}</span>}
+                        </span>
+                      )}
+                    </span>
                   </a>
                   <div className="flex shrink-0 items-center gap-2">
-                    {isPdf && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setPreviewPdfIndex(previewPdfIndex === i ? null : i)}
-                      >
-                        {previewPdfIndex === i ? 'Hide preview' : 'Preview PDF'}
+                    {openViewer && (
+                      <Button size="sm" variant="ghost" onClick={openViewer} aria-label={`Preview ${doc.name}`}>
+                        <Eye className="h-3.5 w-3.5" />
+                        Preview
                       </Button>
                     )}
                     <a
-                      href={`${fileUrl}${fileUrl.includes('?') ? '&' : '?'}download=1`}
+                      href={doc.downloadUrl}
                       download
+                      aria-label={`Download ${doc.name}`}
                       className="inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-ink hover:bg-surface-2"
                     >
                       <Download className="h-3 w-3" />
@@ -170,30 +178,33 @@ export function DossierSection({
                     </a>
                   </div>
                 </div>
-                {isImage && (
-                  <a href={fileUrl} target="_blank" rel="noopener noreferrer" className="mt-3 block">
+                {doc.kind === 'image' && openViewer && (
+                  <button
+                    type="button"
+                    onClick={openViewer}
+                    title={`Preview ${doc.name}`}
+                    className="mt-2 block cursor-zoom-in rounded-md border border-line bg-surface-2 p-1"
+                  >
                     <img
-                      src={fileUrl}
-                      alt={file.label || `Tender notice ${i + 1}`}
-                      className="max-h-96 w-full rounded-lg border border-line bg-surface-2 object-contain"
+                      src={doc.url}
+                      alt={doc.name}
                       loading="lazy"
+                      className="h-24 w-auto max-w-full object-contain"
                     />
-                  </a>
+                  </button>
                 )}
-                {isPdf && previewPdfIndex === i && (
-                  // The PDF is same-origin and served with nosniff (SEC-9); a sandbox attribute would stop
-                  // Chromium's built-in PDF viewer from rendering it.
-                  // oxlint-disable-next-line react/iframe-missing-sandbox
-                  <iframe
-                    src={fileUrl}
-                    title={file.label || `PDF Preview ${i + 1}`}
-                    className="mt-3 h-96 w-full rounded-lg border border-line bg-surface"
-                  />
-                )}
-              </div>
+              </li>
             );
           })}
-        </div>
+        </ul>
+      )}
+      {viewerIndex !== null && previewable.length > 0 && (
+        <DocumentViewer
+          docs={previewable}
+          index={Math.min(viewerIndex, previewable.length - 1)}
+          onIndexChange={setViewerIndex}
+          onClose={() => setViewerIndex(null)}
+        />
       )}
     </div>
   );

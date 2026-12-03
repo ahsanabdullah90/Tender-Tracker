@@ -4,6 +4,12 @@ import userEvent from '@testing-library/user-event';
 import { InboxScreen, asList } from '../../src/client/components/InboxScreen.js';
 import type { Tender, DomainTrack } from '../../src/shared/types.js';
 
+// jsdom cannot run pdf.js; the viewer only needs a load that never finishes here.
+vi.mock('../../src/client/components/inbox/pdfDocument.js', () => ({
+  openPdf: () => ({ promise: new Promise(() => undefined), destroy: () => undefined }),
+  isRenderCancelled: () => false
+}));
+
 describe('InboxScreen component', () => {
   const sampleTracks: DomainTrack[] = [
     {
@@ -627,13 +633,11 @@ describe('InboxScreen component', () => {
     // Inline image preview is rendered
     expect(screen.getByAltText('Notice Image')).toBeInTheDocument();
 
-    // Toggle PDF preview
-    const previewPdfBtn = screen.getByRole('button', { name: 'Preview PDF' });
-    await user.click(previewPdfBtn);
-    // The name link carries the same text as a tooltip, so look for the iframe itself.
-    expect(screen.getAllByTitle('Bidding Document PDF').some(el => el.tagName === 'IFRAME')).toBe(true);
-    await user.click(screen.getByRole('button', { name: 'Hide preview' }));
-    expect(screen.getAllByTitle('Bidding Document PDF').some(el => el.tagName === 'IFRAME')).toBe(false);
+    // Preview opens the large document viewer, and closes again
+    await user.click(screen.getByRole('button', { name: 'Preview Bidding Document PDF' }));
+    expect(await screen.findByRole('dialog', { name: 'Bidding Document PDF' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Close preview' }));
+    expect(screen.queryByRole('dialog', { name: 'Bidding Document PDF' })).not.toBeInTheDocument();
 
     // Click Refresh info
     await user.click(screen.getByRole('button', { name: 'More actions' }));
