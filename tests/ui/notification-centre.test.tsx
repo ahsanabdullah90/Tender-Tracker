@@ -160,28 +160,34 @@ describe('HitlBanner', () => {
     sessionStorage.clear();
   });
 
-  it('renders only when a portal needs human verification and launches the browser', async () => {
+  it('renders only when a portal needs human verification, launches the browser and resumes', async () => {
     const user = userEvent.setup();
     const onLaunch = vi.fn();
-    const { rerender } = render(<HitlBanner portals={[portal('kp', { status: 'error' })]} onLaunchHitl={onLaunch} />);
+    const onVerify = vi.fn();
+    const { rerender } = render(
+      <HitlBanner portals={[portal('kp', { status: 'error' })]} onLaunchHitl={onLaunch} onVerifyHitl={onVerify} />
+    );
     expect(screen.queryByTestId('hitl-banner')).not.toBeInTheDocument();
 
-    rerender(<HitlBanner portals={portals} onLaunchHitl={onLaunch} />);
+    rerender(<HitlBanner portals={portals} onLaunchHitl={onLaunch} onVerifyHitl={onVerify} />);
     expect(screen.getByText(/Human verification required on Federal PPRA \(EPADS\)/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: /Launch browser for Federal/ }));
+    // The button names the whole portal, not just its first word.
+    await user.click(screen.getByRole('button', { name: 'Open Federal PPRA (EPADS)' }));
     expect(onLaunch).toHaveBeenCalledWith('epads');
+    await user.click(screen.getByRole('button', { name: /Done verifying Federal PPRA \(EPADS\): resume scan/ }));
+    expect(onVerify).toHaveBeenCalledWith('epads');
   });
 
   it('stays dismissed for the session until a different portal needs verification', async () => {
     const user = userEvent.setup();
-    const { unmount } = render(<HitlBanner portals={portals} onLaunchHitl={vi.fn()} />);
+    const { unmount } = render(<HitlBanner portals={portals} onLaunchHitl={vi.fn()} onVerifyHitl={vi.fn()} />);
     await user.click(screen.getByRole('button', { name: /Dismiss verification banner/ }));
     expect(screen.queryByTestId('hitl-banner')).not.toBeInTheDocument();
     expect(sessionStorage.getItem('tt_hitl_banner_dismissed')).toBe('epads');
 
     // A reload in the same session keeps it hidden.
     unmount();
-    render(<HitlBanner portals={portals} onLaunchHitl={vi.fn()} />);
+    render(<HitlBanner portals={portals} onLaunchHitl={vi.fn()} onVerifyHitl={vi.fn()} />);
     expect(screen.queryByTestId('hitl-banner')).not.toBeInTheDocument();
   });
 
@@ -191,6 +197,7 @@ describe('HitlBanner', () => {
       <HitlBanner
         portals={[...portals, portal('sppra', { portal_name: 'Sindh PPRA', status: 'hitl_required' })]}
         onLaunchHitl={vi.fn()}
+        onVerifyHitl={vi.fn()}
       />
     );
     expect(screen.getByTestId('hitl-banner')).toHaveTextContent('Sindh PPRA');

@@ -43,13 +43,24 @@ export function useSourceActions(deps: SourceActionDeps) {
 
   const launchHitl = async (portalId: string) => {
     try {
-      const data = await apiMutate<{ isHeadlessFallback?: boolean; portalUrl?: string }>(
-        `/api/portals/${portalId}/hitl-launch`,
-        'POST'
-      );
+      const data = await apiMutate<{
+        success?: boolean;
+        message?: string;
+        isHeadlessFallback?: boolean;
+        portalUrl?: string;
+      }>(`/api/portals/${portalId}/hitl-launch`, 'POST');
+      if (data.success === false) {
+        toast.error("Couldn't open the verification browser", data.message);
+        return;
+      }
       if (data.isHeadlessFallback && isSafeHttpUrl(data.portalUrl)) {
         window.open(data.portalUrl, '_blank', 'noopener,noreferrer');
       }
+      // Say what happened: the window can open behind this one, so a silent click looks broken.
+      toast.info(
+        data.isHeadlessFallback ? 'Verify the portal in your browser' : 'Verification browser opened',
+        data.message
+      );
     } catch (err) {
       console.error('HITL launch error:', err);
       toast.error("Couldn't open the verification browser", errorMessageOf(err));

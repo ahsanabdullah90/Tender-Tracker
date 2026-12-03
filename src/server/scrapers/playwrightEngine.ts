@@ -196,18 +196,25 @@ export class PlaywrightManager {
         session.saveTimer.unref?.();
         browser.on?.('disconnected', () => {
           if (session.saveTimer) clearInterval(session.saveTimer);
+          // Still registered means the operator closed the window (the app unregisters before it closes one).
           if (this.activeHitlSessions.get(portalId) === session) {
             this.activeHitlSessions.delete(portalId);
+            this.resumePortal(portalId);
           }
         });
 
         const page = await context.newPage();
-        // Save after each page load, and close the browser once the operator closes the last tab.
+        // Save after each page load. When the operator closes the last tab, save, close the browser
+        // and resume scanning, so closing the window after verifying is all the operator has to do.
         page.on?.('load', () => void this.saveHitlState(session));
         page.on?.('close', () => {
-          if (context.pages().length === 0) void this.closeHitlSession(portalId, session);
+          if (context.pages().length === 0) void this.finishHitlByOperator(portalId, session);
         });
         await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
+        // Raise the window: the app runs from a background process, so it can open behind other windows.
+        await page.bringToFront?.().catch(() => {
+          /* raising is best-effort */
+        });
 
         return {
           success: true,
@@ -259,12 +266,24 @@ export class PlaywrightManager {
     }
     // Saves the sealed login state, then closes the window (both best-effort).
     void this.closeHitlSession(portalId);
+    this.resumePortal(portalId);
+    return true;
+  }
 
+  /** Clears the verification block so the next scan tries the portal again. */
+  private resumePortal(portalId: string): void {
     updatePortalHealth(portalId, {
       status: 'online',
       last_error_message: null
     });
-    return true;
+  }
+
+  /** The operator closed the verification window: save its login state, then resume scanning. */
+  private async finishHitlByOperator(portalId: string, session: HitlSession): Promise<void> {
+    // Not registered any more: the app closed it (relaunch, verify or shutdown), so leave the status alone.
+    if (this.activeHitlSessions.get(portalId) !== session) return;
+    await this.closeHitlSession(portalId, session);
+    this.resumePortal(portalId);
   }
 
   async closeAllHitlSessions(): Promise<void> {
