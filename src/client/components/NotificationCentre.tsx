@@ -183,10 +183,12 @@ function readDismissed(): string {
  */
 export function HitlBanner({
   portals,
-  onLaunchHitl
+  onLaunchHitl,
+  onVerifyHitl
 }: {
   portals: PortalHealth[];
   onLaunchHitl: (portalId: string) => void;
+  onVerifyHitl: (portalId: string) => void;
 }) {
   const hitlPortals = portals.filter(p => p.status === 'hitl_required');
   const signature = hitlPortals
@@ -218,20 +220,31 @@ export function HitlBanner({
           <AlertOctagon aria-hidden="true" className="h-4 w-4 shrink-0" />
           <span>
             <strong>Action needed:</strong> Human verification required on{' '}
-            {hitlPortals.map(p => p.portal_name).join(', ')}. Background scan paused on this portal.
+            {hitlPortals.map(p => p.portal_name).join(', ')}. Background scan paused until you verify and close the
+            browser window.
           </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {hitlPortals.map(portal => (
-            <button
-              key={portal.portal_id}
-              type="button"
-              onClick={() => onLaunchHitl(portal.portal_id)}
-              className="flex cursor-pointer items-center gap-1.5 rounded bg-danger px-3 py-1 text-xs font-semibold text-danger-ink shadow-xs"
-            >
-              <ExternalLink aria-hidden="true" className="h-3 w-3" />
-              <span>Launch browser for {portal.portal_name.split(' ')[0]}</span>
-            </button>
+            <span key={portal.portal_id} className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => onLaunchHitl(portal.portal_id)}
+                title={`Open ${portal.portal_name} in the verification browser`}
+                className="flex max-w-72 cursor-pointer items-center gap-1.5 rounded bg-danger px-3 py-1 text-xs font-semibold text-danger-ink shadow-xs"
+              >
+                <ExternalLink aria-hidden="true" className="h-3 w-3 shrink-0" />
+                <span className="truncate">Open {portal.portal_name}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onVerifyHitl(portal.portal_id)}
+                aria-label={`Done verifying ${portal.portal_name}: resume scan`}
+                className="cursor-pointer rounded border border-danger/40 px-3 py-1 text-xs font-semibold text-danger hover:bg-danger/10"
+              >
+                Done, resume scan
+              </button>
+            </span>
           ))}
           <button
             type="button"

@@ -53,10 +53,11 @@ Each card says plainly when there is nothing to do. The alerts below also appear
 
 1. **Human Verification (HITL) Banner**:
    This is the only banner that stays at the top of the window, because a portal that needs verification (e.g., Cloudflare challenge or session expiration) stops scanning until you act:
-   - Click **"Launch browser for …"**.
-   - A browser window opens directly to the portal.
+   - Click **"Open <portal name>"**. A message confirms the verification browser opened.
+   - A separate browser window opens directly to the portal and comes to the front.
    - Complete the Cloudflare verification or log in.
-   - Click **"I've finished"** to save harvested cookies and resume automated passes.
+   - Close that window, or click **Done, resume scan** on the banner. Either way the login is saved and scanning resumes on that portal.
+   - If the portal shows a page saying you are blocked (rather than a check to complete), the site's firewall is refusing the connection. Verifying cannot pass that; wait a few hours before trying again, or read the portal in your normal browser.
    - Click **×** to hide the banner for the rest of this browser session; it comes back if a different portal needs verification. The same portals stay listed in the notification bell.
 2. **Notification bell (every page header)**:
    - The bell shows how many items need attention. Click it (or press Enter on it) to open the list; press **Escape** to close it and return to the bell.

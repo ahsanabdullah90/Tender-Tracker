@@ -32,6 +32,7 @@ function makeFakeBrowser() {
   const pageListeners = new Map<string, () => void>();
   const page = {
     goto: vi.fn().mockResolvedValue(undefined),
+    bringToFront: vi.fn().mockResolvedValue(undefined),
     on: vi.fn((event: string, cb: () => void) => {
       pageListeners.set(event, cb);
     })
@@ -166,6 +167,41 @@ describe('playwrightEngine & HITL orchestration', () => {
     expect(verifyPortalHITL('epms_ppra')).toBe(true);
     await vi.waitFor(() => expect(fake.browser.close).toHaveBeenCalled());
     expect(readSealedBrowserState(sessionDir)?.cookies[0]?.value).toBe('verified');
+  });
+
+  it('raises the window, and resumes the portal when the operator closes it', async () => {
+    const fake = makeFakeBrowser();
+    defaultPlaywrightManager.configurePorts({
+      importPlaywright: vi.fn().mockResolvedValue({ chromium: { launch: vi.fn().mockResolvedValue(fake.browser) } }),
+      hasDisplay: () => true
+    });
+    updatePortalHealth('epms_ppra', { status: 'hitl_required', last_error_message: 'Challenge' });
+
+    await launchLocalBrowserHITL('epms_ppra');
+    expect(fake.page.bringToFront).toHaveBeenCalled();
+
+    fake.context.pages.mockReturnValue([]);
+    fake.emitPage('close');
+    await vi.waitFor(() => expect(getPortalHealthList().find(p => p.portal_id === 'epms_ppra')?.status).toBe('online'));
+    expect(fake.browser.close).toHaveBeenCalled();
+  });
+
+  it('leaves the portal blocked when the app closes the window itself', async () => {
+    const fake = makeFakeBrowser();
+    defaultPlaywrightManager.configurePorts({
+      importPlaywright: vi.fn().mockResolvedValue({ chromium: { launch: vi.fn().mockResolvedValue(fake.browser) } }),
+      hasDisplay: () => true
+    });
+    updatePortalHealth('epms_ppra', { status: 'hitl_required', last_error_message: 'Challenge' });
+
+    await launchLocalBrowserHITL('epms_ppra');
+    await defaultPlaywrightManager.closeAllHitlSessions();
+    fake.context.pages.mockReturnValue([]);
+    fake.emitPage('close');
+    const disconnected = fake.browser.on.mock.calls.find(([event]) => event === 'disconnected')?.[1] as () => void;
+    disconnected();
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(getPortalHealthList().find(p => p.portal_id === 'epms_ppra')?.status).toBe('hitl_required');
   });
 
   it('closeAllHitlSessions saves and closes every open window', async () => {
