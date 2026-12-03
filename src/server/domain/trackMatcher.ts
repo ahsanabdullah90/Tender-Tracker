@@ -1,5 +1,10 @@
 import { PORTAL_DEFINITIONS } from './portalList.js';
-import { buildTrackEmbeddingText, computeTextSemanticSimilarity } from './embeddingService.js';
+import {
+  buildTrackEmbeddingText,
+  comparePreparedSemanticVectors,
+  prepareSemanticVector,
+  type PreparedSemanticVector
+} from './embeddingService.js';
 
 export type ActiveTrackInput = {
   id?: string | number;
@@ -8,6 +13,8 @@ export type ActiveTrackInput = {
   negative_keywords?: string[] | null;
   is_active?: number | boolean | null;
   embedding?: Buffer | Uint8Array | number[] | null;
+  /** Optional precomputed track semantic vector for tight loops (`prepareActiveTracks`). */
+  preparedSemantic?: PreparedSemanticVector | null;
 };
 
 /**
@@ -25,17 +32,34 @@ export interface MatchableItem {
 }
 
 const DEFAULT_PORTAL_NAMES = new Set(PORTAL_DEFINITIONS.map(p => p.name.toLowerCase()));
+const MAX_KEYWORD_CACHE = 2000;
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function buildLastWordPattern(lastWord: string): string {
+  if (lastWord.length >= 4 && lastWord.endsWith('ies')) {
+    return `${escapeRegExp(lastWord.slice(0, -3))}(?:y|ies)`;
+  }
+  if (lastWord.length >= 4 && /[^aeiou]y$/.test(lastWord)) {
+    return `${escapeRegExp(lastWord.slice(0, -1))}(?:y|ies)`;
+  }
+  if (lastWord.length >= 5 && /(?:ches|shes|xes|zes|ses|oes)$/.test(lastWord)) {
+    return `${escapeRegExp(lastWord.slice(0, -2))}(?:es)?`;
+  }
+  if (lastWord.length >= 5 && lastWord.endsWith('s') && !/(?:ss|us|is|ics)$/.test(lastWord)) {
+    return `${escapeRegExp(lastWord.slice(0, -1))}(?:e?s)?`;
+  }
+  return `${escapeRegExp(lastWord)}(?:e?s)?`;
 }
 
 const keywordCache = new Map<string, RegExp>();
 
 /**
  * True when `keyword` occurs in `text` as whole words: "car" does not match "care", "it" does not
- * match "audit", but "solar" matches "Solar-powered" and "civil works" matches "civil  works".
- * A trailing plural "s"/"es" is accepted (docs/15 F7).
+ * match "audit", but "solar" matches "Solar-powered", "civil works" matches "civil  works",
+ * "battery" matches "batteries", and plural keywords like "solar panels" match "solar panel".
  */
 export function containsKeyword(text: string, keyword: string): boolean {
   const kw = String(keyword || '')
@@ -45,11 +69,35 @@ export function containsKeyword(text: string, keyword: string): boolean {
   if (!kw) return false;
   let re = keywordCache.get(kw);
   if (!re) {
-    const body = kw.split(' ').map(escapeRegExp).join('\\s+');
-    re = new RegExp(`(?<![\\p{L}\\p{N}])${body}(?:e?s)?(?![\\p{L}\\p{N}])`, 'iu');
+    const tokens = kw.split(' ');
+    const lastIdx = tokens.length - 1;
+    const body = tokens
+      .map((tok, idx) => (idx === lastIdx ? buildLastWordPattern(tok) : escapeRegExp(tok)))
+      .join('\\s+');
+    re = new RegExp(`(?<![\\p{L}\\p{N}])${body}(?![\\p{L}\\p{N}])`, 'iu');
+    if (keywordCache.size >= MAX_KEYWORD_CACHE) {
+      const oldest = keywordCache.keys().next().value;
+      if (oldest !== undefined) keywordCache.delete(oldest);
+    }
     keywordCache.set(kw, re);
   }
   return re.test(text);
+}
+
+/** Precomputes each track's semantic vector once ahead of batch tender matching / re-scoring. */
+export function prepareActiveTracks<T extends ActiveTrackInput>(tracks: T[]): T[] {
+  return tracks.map(track => {
+    if (track.preparedSemantic !== undefined) return track;
+    const trackText = buildTrackEmbeddingText({
+      name: track.name,
+      positive_keywords: track.positive_keywords || []
+    });
+    const blob = track.embedding instanceof Uint8Array ? track.embedding : null;
+    return {
+      ...track,
+      preparedSemantic: prepareSemanticVector(trackText, blob)
+    };
+  });
 }
 
 /**
@@ -58,7 +106,7 @@ export function containsKeyword(text: string, keyword: string): boolean {
 export function matchTracks(
   item: MatchableItem,
   activeTracks: ActiveTrackInput[],
-  options?: { tenderEmbedding?: Buffer | null }
+  options?: { tenderEmbedding?: Buffer | null; preparedTenderVector?: PreparedSemanticVector | null }
 ): { matchedTracks: string[]; matchedKeywords: string[]; matchScore: number; semanticScore?: number } {
   // Exclude generic portal name from keyword matching to prevent 100% false-positive matches on education/skills portals
   const orgLower = (item.organization || '').toLowerCase();
@@ -66,9 +114,14 @@ export function matchTracks(
   const combinedText =
     `${item.title} ${item.description || ''} ${orgForMatching} ${item.referenceNo || ''}`.toLowerCase();
   const tenderSemanticText = `${item.title} ${item.description || ''} ${orgForMatching}`.trim();
+  const tenderVec =
+    options?.preparedTenderVector !== undefined
+      ? options.preparedTenderVector
+      : prepareSemanticVector(tenderSemanticText, options?.tenderEmbedding);
 
   const matchedTracks: string[] = [];
   const exactKeywords: string[] = [];
+  const seenExactLower = new Set<string>();
   const semanticTags: string[] = [];
   const semanticDiscoveryScores: number[] = [];
   let maxSemanticSim = 0;
@@ -89,19 +142,26 @@ export function matchTracks(
       }
     }
 
-    // Stage 3: Semantic Vector Similarity
-    const trackText = buildTrackEmbeddingText({ name: track.name, positive_keywords: posKeywords });
-    const sim = computeTextSemanticSimilarity(
-      tenderSemanticText,
-      trackText,
-      options?.tenderEmbedding,
-      track.embedding instanceof Uint8Array ? track.embedding : null
-    );
+    // Stage 3: Semantic Vector Similarity (using precomputed vectors when provided)
+    const trackVec =
+      track.preparedSemantic !== undefined
+        ? track.preparedSemantic
+        : prepareSemanticVector(
+            buildTrackEmbeddingText({ name: track.name, positive_keywords: posKeywords }),
+            track.embedding instanceof Uint8Array ? track.embedding : null
+          );
+    const sim = comparePreparedSemanticVectors(tenderVec, trackVec);
     if (sim > maxSemanticSim) maxSemanticSim = sim;
 
     if (hitKeywords.length > 0) {
       matchedTracks.push(track.name);
-      exactKeywords.push(...hitKeywords);
+      for (const hit of hitKeywords) {
+        const lower = hit.toLowerCase();
+        if (!seenExactLower.has(lower)) {
+          seenExactLower.add(lower);
+          exactKeywords.push(hit);
+        }
+      }
     } else if (sim >= 0.58) {
       matchedTracks.push(track.name);
       const pct = Math.round(sim * 100);
@@ -110,7 +170,8 @@ export function matchTracks(
     }
   }
 
-  const matchedKeywords = exactKeywords.length > 0 ? exactKeywords : semanticTags;
+  const uniqueSemanticTags = Array.from(new Set(semanticTags));
+  const matchedKeywords = exactKeywords.length > 0 ? exactKeywords : uniqueSemanticTags;
   let matchScore = 0;
   if (matchedTracks.length > 0) {
     if (exactKeywords.length > 0) {
@@ -199,7 +260,11 @@ export function applyDocumentScopeToTracks(
   const semanticFallback = [...withScope.matchedKeywords, ...base.matchedKeywords].filter(k =>
     k.startsWith('✨ Semantic')
   );
-  const keywords = combinedExact.length > 0 ? combinedExact : semanticFallback;
-  const changed = tracks.length !== base.matchedTracks.length || tracks.some(t => !base.matchedTracks.includes(t));
+  const keywords = combinedExact.length > 0 ? combinedExact : Array.from(new Set(semanticFallback));
+  const changed =
+    tracks.length !== base.matchedTracks.length ||
+    tracks.some(t => !base.matchedTracks.includes(t)) ||
+    keywords.length !== base.matchedKeywords.length ||
+    keywords.some(k => !base.matchedKeywords.includes(k));
   return { tracks, keywords, excludedBy, changed };
 }

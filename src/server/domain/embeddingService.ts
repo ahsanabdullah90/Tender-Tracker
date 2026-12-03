@@ -382,6 +382,47 @@ export function __setExtractorPipelineForTests(pipeline: FeatureExtractor | null
   onnxEmbeddingCache.clear();
 }
 
+export interface PreparedSemanticVector {
+  norm: string;
+  fastVec: Float32Array;
+  minilmVec: Float32Array | null;
+}
+
+/**
+ * Precomputes normalized text, fast 384-dim concept vector, and optional MiniLM vector once so
+ * repeated similarity comparisons across many tenders/tracks allocate zero per-pair buffers.
+ */
+export function prepareSemanticVector(
+  rawText: string,
+  precomputedBlob?: Buffer | Uint8Array | null
+): PreparedSemanticVector | null {
+  const norm = normalizeEmbeddingText(rawText);
+  if (!norm) return null;
+  return {
+    norm,
+    fastVec: computeFastSemanticEmbedding(norm),
+    minilmVec: minilmVectorFor(norm, precomputedBlob)
+  };
+}
+
+/**
+ * Computes cosine similarity between two precomputed semantic vectors in [0.0, 1.0].
+ */
+export function comparePreparedSemanticVectors(
+  a: PreparedSemanticVector | null,
+  b: PreparedSemanticVector | null
+): number {
+  if (!a || !b) return 0;
+  if (a.norm === b.norm) return 1.0;
+
+  const fastSim = Math.max(0, cosineSimilarity(a.fastVec, b.fastVec));
+  if (a.minilmVec && b.minilmVec) {
+    const blobSim = Math.max(0, cosineSimilarity(a.minilmVec, b.minilmVec));
+    return Math.max(fastSim, blobSim);
+  }
+  return fastSim;
+}
+
 /**
  * Computes semantic similarity between two texts in [0.0, 1.0].
  * The fast concept-space similarity is always computed from the texts themselves. A MiniLM
@@ -395,26 +436,10 @@ export function computeTextSemanticSimilarity(
   precomputedBlobA?: Buffer | Uint8Array | null,
   precomputedBlobB?: Buffer | Uint8Array | null
 ): number {
-  const normA = normalizeEmbeddingText(textA);
-  const normB = normalizeEmbeddingText(textB);
-  if (!normA || !normB) return 0;
-  if (normA === normB) return 1.0;
-
-  // 1. Always compute Concept & Subword 384-dim similarity (same coordinate space)
-  const fastA = computeFastSemanticEmbedding(normA);
-  const fastB = computeFastSemanticEmbedding(normB);
-  const fastSim = Math.max(0, cosineSimilarity(fastA, fastB));
-
-  // 2. If both sides have a MiniLM vector, also compute similarity in the MiniLM space.
-  // A stored BLOB is preferred over the cache because it describes the stored record's full text.
-  const vecA = minilmVectorFor(normA, precomputedBlobA);
-  const vecB = minilmVectorFor(normB, precomputedBlobB);
-  if (vecA && vecB) {
-    const blobSim = Math.max(0, cosineSimilarity(vecA, vecB));
-    return Math.max(fastSim, blobSim);
-  }
-
-  return fastSim;
+  return comparePreparedSemanticVectors(
+    prepareSemanticVector(textA, precomputedBlobA),
+    prepareSemanticVector(textB, precomputedBlobB)
+  );
 }
 
 function minilmVectorFor(norm: string, blob?: Buffer | Uint8Array | null): Float32Array | null {

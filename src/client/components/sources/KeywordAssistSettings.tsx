@@ -67,10 +67,10 @@ export function KeywordAssistSettings({
     <div data-testid="keyword-assist-settings" className="space-y-2 border-t border-line pt-3">
       <div className="text-sm font-semibold">Keyword suggestions</div>
       <p className="text-xs text-ink-muted">
-        Adds "Suggest words" and "Suggest ignore words" to the Keywords tab, using the cheapest Gemini Flash-Lite
-        models. One call per click; asking again with the same words reuses the saved answer for 30 days. Only domain
-        names, your words and public tender titles are sent. On Gemini's free tier, Google may use them to improve its
-        products.
+        Adds "Suggest words", "Catch missed tenders", "Suggest ignore words" and "Start from a sentence" to the Keywords
+        tab, using the cheapest Gemini Flash-Lite models. One call per click; asking again with the same words reuses
+        the saved answer for 30 days. Only domain names, your words, an optional starter sentence and public tender
+        titles are sent. On Gemini's free tier, Google may use them to improve its products.
       </p>
       {budgets?.keywordCallsPerDay !== undefined && (
         <div className="text-xs text-ink-muted">
@@ -100,8 +100,9 @@ export function KeywordAssistSettings({
               max={500}
               value={form.callsPerDay}
               onChange={e => {
+                const parsed = e.target.value === '' ? 0 : parseInt(e.target.value, 10);
                 setDirty(true);
-                setForm(f => ({ ...f, callsPerDay: Number(e.target.value) }));
+                setForm(f => ({ ...f, callsPerDay: Number.isNaN(parsed) ? 0 : parsed }));
               }}
               className={FIELD_INPUT_CLASS}
             />

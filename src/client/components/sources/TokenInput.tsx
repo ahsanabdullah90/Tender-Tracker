@@ -1,18 +1,24 @@
 import { useId, useRef } from 'react';
 import { X } from 'lucide-react';
 import { HIT_AREA_32_CLASS } from '../../ui';
+import { normalizeKeywordWhitespace } from '../../../shared/keywordUtils';
 
-/** Splits typed or pasted text on commas and new lines, trimming and dropping blanks. */
-export const splitWords = (text: string) =>
-  text
-    .split(/[,\n]/)
-    .map(s => s.trim())
-    .filter(Boolean);
+/** Splits typed or pasted text on commas and new lines, trimming, collapsing spaces and dropping blanks. */
+export const splitWords = (text: string) => text.split(/[,\n]/).map(normalizeKeywordWhitespace).filter(Boolean);
 
-/** Adds words to a list, skipping exact repeats, and keeps the order they were given in. */
+/** Adds words to a list, skipping case-insensitive repeats, and keeps the order they were given in. */
 export function addWords(list: string[], words: string[]): string[] {
   const next = [...list];
-  for (const w of words) if (!next.includes(w)) next.push(w);
+  const seen = new Set(next.map(w => w.toLowerCase()));
+  for (const raw of words) {
+    const clean = normalizeKeywordWhitespace(raw);
+    if (!clean) continue;
+    const lower = clean.toLowerCase();
+    if (!seen.has(lower)) {
+      seen.add(lower);
+      next.push(clean);
+    }
+  }
   return next;
 }
 

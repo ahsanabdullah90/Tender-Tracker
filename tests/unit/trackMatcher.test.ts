@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { containsKeyword, matchTracks, type MatchableItem } from '../../src/server/domain/trackMatcher.js';
+import {
+  containsKeyword,
+  matchTracks,
+  prepareActiveTracks,
+  type MatchableItem
+} from '../../src/server/domain/trackMatcher.js';
 import { applyDocumentScopeToTracks } from '../../src/server/domain/trackMatcher.js';
 
 describe('trackMatcher (Domain Track Matching & Word Boundary Logic)', () => {
@@ -28,11 +33,18 @@ describe('trackMatcher (Domain Track Matching & Word Boundary Logic)', () => {
       expect(containsKeyword('Annual target achievement report', 'tar')).toBe(false);
     });
 
-    it('supports plural inflections (-s and -es) (F7)', () => {
+    it('supports bidirectional singular/plural and -y/-ies inflections (F7)', () => {
       expect(containsKeyword('Supply of high performance laptops', 'laptop')).toBe(true);
       expect(containsKeyword('Procurement of commercial buses for transit', 'bus')).toBe(true);
       expect(containsKeyword('Installation of solar panel units', 'solar panel')).toBe(true);
+      expect(containsKeyword('Installation of solar panel units', 'solar panels')).toBe(true);
+      expect(containsKeyword('Procurement of lithium batteries', 'battery')).toBe(true);
+      expect(containsKeyword('Replacement of backup battery', 'batteries')).toBe(true);
+      expect(containsKeyword('Hiring of consulting firms and consultancies', 'consultancy')).toBe(true);
+      expect(containsKeyword('School supply distribution', 'school supplies')).toBe(true);
       expect(containsKeyword('Enterprise network switches for data centers', 'switch')).toBe(true);
+      expect(containsKeyword('Network switch procurement', 'switches')).toBe(true);
+      expect(containsKeyword('Wireless campus network', 'wireles')).toBe(false);
     });
 
     it('matches hyphenated and punctuation-adjacent words', () => {
@@ -387,6 +399,23 @@ describe('trackMatcher (Domain Track Matching & Word Boundary Logic)', () => {
       expect(replaced.keywords).not.toContain('photovoltaic');
       expect(replaced.keywords).not.toContain('✨ Semantic (61%)');
       expect(replaced.keywords).toContain('training');
+    });
+
+    it('deduplicates matchedKeywords across tracks and matches prepareActiveTracks identically', () => {
+      const sharedTracks = [
+        { name: 'Domain A', positive_keywords: ['solar'], negative_keywords: [] },
+        { name: 'Domain B', positive_keywords: ['Solar', 'inverter'], negative_keywords: [] }
+      ];
+      const item: MatchableItem = {
+        title: 'Supply of solar system',
+        organization: 'WAPDA'
+      };
+      const direct = matchTracks(item, sharedTracks);
+      const prepared = matchTracks(item, prepareActiveTracks(sharedTracks));
+      expect(direct.matchedTracks).toEqual(['Domain A', 'Domain B']);
+      expect(direct.matchedKeywords).toEqual(['solar']);
+      expect(direct.matchScore).toBe(30);
+      expect(prepared).toEqual(direct);
     });
   });
 });

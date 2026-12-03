@@ -1,8 +1,9 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Plus, Sparkles } from 'lucide-react';
 import { Button, FIELD_INPUT_CLASS } from '../../ui';
 import { apiMutate } from '../../utils/apiClient';
 import { asErrorLike } from '../../../shared/errors.js';
+import { keywordRoot } from '../../../shared/keywordUtils';
 import type { KeywordSuggestionItem, KeywordSuggestResponse } from './KeywordSuggestions';
 
 export interface DomainStarterResponse extends KeywordSuggestResponse {
@@ -42,16 +43,26 @@ export function DomainStarter({
   const [error, setError] = useState<string | null>(null);
   const inputId = useId();
   const hintId = useId();
+  const trackerRef = useRef({ seq: 0 });
 
-  const existing = new Set([...positive, ...negative].map(w => w.toLowerCase()));
-  const shownPositive = (result?.suggestions || []).filter(s => !existing.has(s.word.toLowerCase()));
-  const shownIgnore = (result?.ignoreSuggestions || []).filter(s => !existing.has(s.word.toLowerCase()));
+  useEffect(() => {
+    const tracker = trackerRef.current;
+    return () => {
+      tracker.seq++;
+    };
+  }, []);
+
+  const existingRoots = new Set([...positive, ...negative].map(keywordRoot));
+  const shownPositive = (result?.suggestions || []).filter(s => !existingRoots.has(keywordRoot(s.word)));
+  const shownIgnore = (result?.ignoreSuggestions || []).filter(s => !existingRoots.has(keywordRoot(s.word)));
   const suggestedName = result?.suggestedName?.trim() || null;
   const showNameSuggestion = Boolean(suggestedName && suggestedName.toLowerCase() !== name.trim().toLowerCase());
   const canDraft = description.trim().length >= 5 && !loading;
 
   const run = async () => {
     if (!canDraft) return;
+    const tracker = trackerRef.current;
+    const seq = ++tracker.seq;
     setLoading(true);
     setError(null);
     try {
@@ -62,13 +73,15 @@ export function DomainStarter({
         positive_keywords: positive,
         negative_keywords: negative
       });
+      if (seq !== tracker.seq) return;
       setResult(data);
     } catch (errCaught) {
+      if (seq !== tracker.seq) return;
       const err = asErrorLike(errCaught);
       setError(err?.message || 'Could not draft domain suggestions.');
       setResult(null);
     } finally {
-      setLoading(false);
+      if (seq === tracker.seq) setLoading(false);
     }
   };
 

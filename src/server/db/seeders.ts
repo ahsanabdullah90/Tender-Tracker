@@ -10,6 +10,10 @@ import type { PortalHealthRow } from './rowTypes.js';
 export function seedDefaultDomainTracks(database: Database.Database = db): void {
   const count = (database.prepare('SELECT COUNT(*) as count FROM domain_tracks').get() as { count: number }).count;
   if (count > 0) return;
+  const userCleared = database
+    .prepare("SELECT value FROM app_settings WHERE key = 'domain_tracks_user_cleared'")
+    .get() as { value: string } | undefined;
+  if (userCleared?.value === '1') return;
 
   const defaultTracks = [
     {

@@ -24,9 +24,9 @@ function Harness({ initial = [] as string[], onValues = (_v: string[]) => {} }) 
 }
 
 describe('TokenInput (3.5)', () => {
-  it('splits, trims and de-duplicates words exactly like the old textarea', () => {
-    expect(splitWords(' solar , pv\n inverter,, ')).toEqual(['solar', 'pv', 'inverter']);
-    expect(addWords(['a'], ['a', 'b'])).toEqual(['a', 'b']);
+  it('splits, trims and de-duplicates words case-insensitively with collapsed whitespace', () => {
+    expect(splitWords(' solar   panels , pv\n inverter,, ')).toEqual(['solar panels', 'pv', 'inverter']);
+    expect(addWords(['Solar'], ['solar', 'a', 'A', 'b'])).toEqual(['Solar', 'a', 'b']);
     expect(withDraft(['a'], ' b, c ')).toEqual(['a', 'b', 'c']);
   });
 
@@ -305,5 +305,22 @@ describe('Keywords page (3.5)', () => {
         negative_keywords: ['cleaning']
       })
     );
+  });
+
+  it('blocks duplicate domain names inline and warns when a word is in both lists', async () => {
+    const user = userEvent.setup();
+    const onSaveTrack = vi.fn().mockResolvedValue(undefined);
+    render(<KeywordsTab tracks={tracks} onSaveTrack={onSaveTrack} onDeleteTrack={vi.fn()} />);
+
+    await user.click(screen.getByRole('button', { name: /Add domain/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Add domain' });
+    await user.type(within(dialog).getByLabelText('Domain name'), 'solar');
+    await user.type(within(dialog).getByLabelText('Words to look for'), 'panel{Enter}');
+    await user.type(within(dialog).getByLabelText('Ignore list'), 'panels{Enter}');
+    expect(within(dialog).getByText(/In both lists \(Ignore takes priority\): panel/)).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('A domain named "Solar" already exists.');
+    expect(onSaveTrack).not.toHaveBeenCalled();
   });
 });

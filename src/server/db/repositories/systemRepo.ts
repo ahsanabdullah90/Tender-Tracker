@@ -328,6 +328,7 @@ export function clearAllTenders(unreviewedOnly: boolean = false) {
   deleteTenders(ids, 'user');
   if (!unreviewedOnly) {
     db.prepare('DELETE FROM deleted_tenders').run();
+    db.prepare("DELETE FROM app_settings WHERE key = 'domain_tracks_user_cleared'").run();
   }
   return true;
 }

@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Plus, Sparkles } from 'lucide-react';
 import { Button } from '../../ui';
 import { apiMutate } from '../../utils/apiClient';
+import { useResetOnChange } from '../../utils/hooks';
 import { asErrorLike } from '../../../shared/errors.js';
+import { keywordRoot } from '../../../shared/keywordUtils';
 
 export type KeywordSuggestMode = 'words' | 'ignore' | 'missed';
 
@@ -43,14 +45,31 @@ export function KeywordSuggestions({ mode, name, positive, negative, trackId, on
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<KeywordSuggestResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const trackerRef = useRef({ seq: 0 });
+
+  useResetOnChange(trackId, () => {
+    trackerRef.current.seq++;
+    setLoading(false);
+    setResult(null);
+    setError(null);
+  });
+
+  useEffect(() => {
+    const tracker = trackerRef.current;
+    return () => {
+      tracker.seq++;
+    };
+  }, []);
 
   const label =
     mode === 'words' ? 'Suggest words' : mode === 'missed' ? 'Catch missed tenders' : 'Suggest ignore words';
-  const listWords = new Set([...positive, ...negative].map(w => w.toLowerCase()));
-  const shown = (result?.suggestions || []).filter(s => !listWords.has(s.word.toLowerCase()));
+  const listRoots = new Set([...positive, ...negative].map(keywordRoot));
+  const shown = (result?.suggestions || []).filter(s => !listRoots.has(keywordRoot(s.word)));
 
   const run = async () => {
     if (!name.trim() || loading) return;
+    const tracker = trackerRef.current;
+    const seq = ++tracker.seq;
     setLoading(true);
     setError(null);
     try {
@@ -61,13 +80,15 @@ export function KeywordSuggestions({ mode, name, positive, negative, trackId, on
         negative_keywords: negative,
         ...(trackId ? { track_id: trackId } : {})
       });
+      if (seq !== tracker.seq) return;
       setResult(data);
     } catch (errCaught) {
+      if (seq !== tracker.seq) return;
       const err = asErrorLike(errCaught);
       setError(err?.message || 'Could not get suggestions.');
       setResult(null);
     } finally {
-      setLoading(false);
+      if (seq === tracker.seq) setLoading(false);
     }
   };
 

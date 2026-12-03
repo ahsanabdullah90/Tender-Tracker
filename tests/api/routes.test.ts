@@ -351,6 +351,30 @@ describe('Server API Routes', () => {
       expect(res.status).toBe(400);
       expect(res.body.error).toBe('Track name is required');
     });
+
+    it('returns 409 on duplicate domain names when adding or renaming instead of overwriting or crashing', async () => {
+      const a = await request(app)
+        .post('/api/tracks')
+        .send({ name: 'Clean Water', positive_keywords: ['filtration'], negative_keywords: [] });
+      const b = await request(app)
+        .post('/api/tracks')
+        .send({ name: 'Grid Storage', positive_keywords: ['battery'], negative_keywords: [] });
+
+      const dupAdd = await request(app)
+        .post('/api/tracks')
+        .send({ name: 'clean water', positive_keywords: ['overwrite'], negative_keywords: [] });
+      expect(dupAdd.status).toBe(409);
+
+      const dupRename = await request(app)
+        .post('/api/tracks')
+        .send({ id: b.body.id, name: 'Clean Water', positive_keywords: ['battery'], negative_keywords: [] });
+      expect(dupRename.status).toBe(409);
+
+      const existing = getAllDomainTracks().find(t => t.id === a.body.id);
+      expect(existing?.positive_keywords).toEqual(['filtration']);
+      await request(app).delete(`/api/tracks/${a.body.id}`);
+      await request(app).delete(`/api/tracks/${b.body.id}`);
+    });
   });
 
   describe('Portals API (/api/portals)', () => {

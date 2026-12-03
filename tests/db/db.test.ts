@@ -579,6 +579,38 @@ describe('Database and Repository Layer', () => {
       expect(zeroRow?.domain_tracks).toEqual([]);
       expect(zeroRow?.match_score).toBe(0);
     });
+
+    it('drops disproven semantic-only matches via extracted_text on rescore and remembers when all tracks are deleted', () => {
+      db.prepare('DELETE FROM domain_tracks').run();
+      const trackId = saveDomainTrack({
+        name: 'Solar Energy Scope',
+        positive_keywords: ['photovoltaic', 'inverter', 'solar panel'],
+        negative_keywords: [],
+        is_active: 1
+      });
+      db.prepare(
+        `
+        INSERT INTO tenders (id, canonical_id, portal_id, portal_name, reference_no, title, organization, direct_url, extracted_text, domain_tracks, matched_keywords, match_score, pipeline_status, is_bookmarked, ingestion_status)
+        VALUES ('t-disproven', 't-disproven', 'punjab_eproc', 'Punjab PPRA', 'REF-DISP', 'Supply of PV equipment', 'Generic Authority', 'https://example.com/disp', 'Scope of work covers municipal sewerage pipes and road paving works.', '["Solar Energy Scope"]', '["✨ Semantic (62%)"]', 62, 'New Opportunity', 0, 'ready')
+      `
+      ).run();
+
+      reScoreTendersAgainstTracks();
+      const row = getTenderById('t-disproven');
+      expect(row?.domain_tracks).toEqual([]);
+      expect(row?.matched_keywords).toEqual([]);
+      expect(row?.match_score).toBe(0);
+      expect(row?.ingestion_status).toBe('awaiting_scope');
+
+      // Deleting the last track prevents seedDefaultDomainTracks from resurrecting defaults on restart
+      deleteDomainTrack(trackId);
+      expect(getAllDomainTracks()).toEqual([]);
+      initDatabase();
+      expect(getAllDomainTracks()).toEqual([]);
+      // Clean up sentinel and restore default tracks for any subsequent tests
+      db.prepare("DELETE FROM app_settings WHERE key = 'domain_tracks_user_cleared'").run();
+      initDatabase();
+    });
   });
 
   describe('Portal Health & Credentials', () => {

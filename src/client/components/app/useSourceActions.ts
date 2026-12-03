@@ -68,6 +68,7 @@ export function useSourceActions(deps: SourceActionDeps) {
   };
 
   const saveTrack = async (track: TrackInput) => {
+    const prevTrack = track.id ? tracks.find(t => t.id === track.id) : undefined;
     // Errors are rethrown so the Keywords dialog stays open and shows them inline (no duplicate toast).
     try {
       await apiMutate('/api/tracks', 'POST', track);
@@ -75,8 +76,12 @@ export function useSourceActions(deps: SourceActionDeps) {
       console.error('Failed to save track:', err);
       throw err;
     }
+    if (prevTrack && selectedTrack === prevTrack.name && prevTrack.name !== track.name) {
+      setSelectedTrack(track.name);
+    }
     void fetchTracks();
     void fetchTenders();
+    void fetchKpis();
     toast.success(track.id ? 'Domain updated' : 'Domain added', track.name);
   };
 
@@ -93,6 +98,7 @@ export function useSourceActions(deps: SourceActionDeps) {
       setSelectedTrack('All');
     }
     void fetchTenders();
+    void fetchKpis();
     toast.success('Domain deleted', deletedTrack?.name);
   };
 

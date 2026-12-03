@@ -1,10 +1,14 @@
 import { Request, Response, Router } from 'express';
 import { asyncHandler, getValidatedBody, sendError, v, validateBody, type InferSchema } from './routeUtils.js';
 import { suggestKeywords } from '../services/keywordAssistant.js';
+import { isModelEmbeddingAvailable } from '../domain/embeddingService.js';
+import { backfillModelEmbeddings } from '../services/embeddingBackfill.js';
+import { reportIgnoredError } from '../../shared/errors.js';
 import {
   getAllDomainTracks,
   saveDomainTrack,
   deleteDomainTrack,
+  reScoreTendersAgainstTracks,
   getKpiStats,
   getUnacknowledgedCorrigenda,
   acknowledgeCorrigendum
@@ -68,13 +72,27 @@ export function createTracksRouter(): Router {
 
   router.post('/', validateBody(createTrackSchema), (req, res) => {
     const body = getValidatedBody<InferSchema<typeof createTrackSchema>>(res, req);
+    const trimmedName = body.name.trim();
+    const conflict = getAllDomainTracks().find(
+      t => t.id !== (body.id || undefined) && t.name.trim().toLowerCase() === trimmedName.toLowerCase()
+    );
+    if (conflict) {
+      return sendError(res, 409, `A domain named "${conflict.name}" already exists.`, 'VALIDATION_ERROR');
+    }
     const trackId = saveDomainTrack({
       id: body.id || undefined,
-      name: body.name,
+      name: trimmedName,
       positive_keywords: body.positive_keywords || [],
       negative_keywords: body.negative_keywords || [],
       is_active: body.is_active ?? 1
     });
+    if (isModelEmbeddingAvailable()) {
+      void backfillModelEmbeddings(0)
+        .then(r => {
+          if (r.tracksUpdated > 0) reScoreTendersAgainstTracks();
+        })
+        .catch(err => reportIgnoredError('TracksRoute', err));
+    }
     res.json({ success: true, id: trackId });
   });
 

@@ -450,7 +450,7 @@ Creates or updates a domain track.
   }
   ```
   `id` is omitted to create a new track. `is_active` is optional (`0` or `1`, default `1`).
-- **Response**: `200 OK` (`{"success": true, "id": "track-solar"}`).
+- **Response**: `200 OK` (`{"success": true, "id": "track-solar"}`), or `409 Conflict` (`VALIDATION_ERROR`) if another domain track with the same name (case-insensitive) already exists.
 
 ### `POST /api/tracks/suggest`
 AI keyword suggestions for the domain dialog (`keywordAssistant.ts`, Gemini Flash-Lite only: `gemini-3.1-flash-lite`, then `gemini-2.5-flash-lite`). The AI only suggests; nothing is saved. Sends the domain name, its words, an optional starter sentence (`description`), and public tender titles (`public_tender`), never Firm Vault or document content. One call per request, cached for 30 days by a hash of the prompt inputs, capped by `ai_keyword_calls_per_day` and `ingest_ai_text_calls_per_day`.

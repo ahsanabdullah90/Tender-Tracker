@@ -10,6 +10,7 @@ import {
 } from '../db/index.js';
 import { containsKeyword } from '../domain/trackMatcher.js';
 import { asErrorLike } from '../../shared/errors.js';
+import { keywordRoot } from '../../shared/keywordUtils.js';
 import { generateWithFallback, getAiClient } from './geminiClient.js';
 import { getDailyKeywordUsage, isKeywordAssistEnabled, tryConsumeDailyKeywordCall } from './ingestBudget.js';
 import {
@@ -86,14 +87,6 @@ export interface KeywordSuggestResult {
 
 function usage(): { used: number; limit: number } {
   return getDailyKeywordUsage();
-}
-
-/** Lower-cased form with a trailing plural removed, so "panels" counts as a repeat of "panel". */
-function wordRoot(word: string): string {
-  const w = word.toLowerCase();
-  if (w.length > 4 && w.endsWith('es')) return w.slice(0, -2);
-  if (w.length > 3 && w.endsWith('s')) return w.slice(0, -1);
-  return w;
 }
 
 function listingText(t: KeywordStatsTenderRow): string {
@@ -258,7 +251,7 @@ function scoreWordList(
   const seen = new Set<string>();
   const out: KeywordSuggestion[] = [];
   for (const { word, reason } of raw) {
-    const root = wordRoot(word);
+    const root = keywordRoot(word);
     if (existingRoots.has(root) || extraExcludeRoots?.has(root) || seen.has(root)) continue;
     seen.add(root);
     out.push({ word, reason, matches: texts.filter(t => containsKeyword(t, word)).length });
@@ -273,7 +266,7 @@ function scoreSuggestions(
   allTenders: KeywordStatsTenderRow[],
   sample: DomainSample
 ): KeywordSuggestion[] {
-  const existing = new Set([...req.positive, ...req.negative].map(wordRoot));
+  const existing = new Set([...req.positive, ...req.negative].map(keywordRoot));
 
   if (req.mode === 'words' || req.mode === 'starter') {
     return scoreWordList(raw, allTenders.map(listingText), existing);
@@ -287,7 +280,7 @@ function scoreSuggestions(
   const seen = new Set<string>();
   const out: KeywordSuggestion[] = [];
   for (const { word, reason } of raw) {
-    const root = wordRoot(word);
+    const root = keywordRoot(word);
     if (existing.has(root) || seen.has(root)) continue;
     seen.add(root);
     out.push({
@@ -308,10 +301,10 @@ function buildStarterResult(
   sample: DomainSample,
   cached: boolean
 ): KeywordSuggestResult {
-  const existing = new Set([...req.positive, ...req.negative].map(wordRoot));
+  const existing = new Set([...req.positive, ...req.negative].map(keywordRoot));
   const allTexts = allTenders.map(listingText);
   const positiveScored = scoreSuggestions(req, entry.suggestions, allTenders, sample);
-  const posRoots = new Set(positiveScored.map(s => wordRoot(s.word)));
+  const posRoots = new Set(positiveScored.map(s => keywordRoot(s.word)));
   const ignoreScored = scoreWordList(entry.ignoreSuggestions || [], allTexts, existing, posRoots);
   return result('ok', {
     suggestedName: entry.suggestedName ?? null,

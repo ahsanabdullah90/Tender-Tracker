@@ -7,6 +7,7 @@ vi.mock('../../src/server/services/geminiClient.js', () => ({
 }));
 
 import { db, initDatabase, setAppSetting } from '../../src/server/db/index.js';
+import { keywordRoot } from '../../src/shared/keywordUtils.js';
 import {
   KEYWORD_ASSIST_CACHE_PREFIX,
   KEYWORD_ASSIST_MODELS,
@@ -24,13 +25,14 @@ function insertTender(
   title: string,
   tracks: string[],
   status = 'New Opportunity',
-  matchedKeywords: string[] = []
+  matchedKeywords: string[] = [],
+  ingestionStatus = 'ready'
 ) {
   db.prepare(
     `INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url,
-       domain_tracks, matched_keywords, pipeline_status)
-     VALUES (?, ?, 'epms_ppra', 'Federal PPRA', ?, 'WAPDA', 'https://example.com/t', ?, ?, ?)`
-  ).run(id, id, title, JSON.stringify(tracks), JSON.stringify(matchedKeywords), status);
+       domain_tracks, matched_keywords, pipeline_status, ingestion_status)
+     VALUES (?, ?, 'epms_ppra', 'Federal PPRA', ?, 'WAPDA', 'https://example.com/t', ?, ?, ?, ?)`
+  ).run(id, id, title, JSON.stringify(tracks), JSON.stringify(matchedKeywords), status, ingestionStatus);
 }
 
 const reply = (suggestions: { word: string; reason: string }[]) => JSON.stringify({ suggestions });
@@ -265,5 +267,32 @@ describe('keywordAssistant (AI keyword suggestions)', () => {
     expect(cached.cached).toBe(true);
     expect(cached.suggestedName).toBe('School Solar & Storage');
     expect(generateWithFallback).toHaveBeenCalledTimes(1);
+  });
+
+  it('stems -e/-ies plurals accurately and excludes staging/failed rows from local stats', async () => {
+    expect(keywordRoot('modules')).toBe('module');
+    expect(keywordRoot('cables')).toBe('cable');
+    expect(keywordRoot('batteries')).toBe('battery');
+    expect(keywordRoot('switches')).toBe('switch');
+    expect(keywordRoot('wireless')).toBe('wireless');
+    expect(keywordRoot('solar   panels')).toBe('solar panel');
+
+    insertTender('v1', 'Supply of PV module and inverter', ['Solar'], 'New Opportunity', ['pv']);
+    insertTender('v2', 'Hidden staging battery tender', ['Solar'], 'New Opportunity', ['pv'], 'staging');
+    insertTender('v3', 'Failed battery tender', ['Solar'], 'New Opportunity', ['pv'], 'failed_verification');
+
+    generateWithFallback.mockResolvedValue(
+      reply([
+        { word: 'modules', reason: 'plural of existing module' },
+        { word: 'battery', reason: 'should ignore staging/failed rows' }
+      ])
+    );
+
+    const res = await suggestKeywords({ mode: 'words', name: 'Solar', positive: ['module'], negative: [] });
+    expect(res.status).toBe('ok');
+    expect(res.suggestions).toEqual([{ word: 'battery', reason: 'should ignore staging/failed rows', matches: 0 }]);
+    const prompt = generateWithFallback.mock.calls[0][1].contents[0].parts[0].text as string;
+    expect(prompt).not.toContain('Hidden staging battery tender');
+    expect(prompt).not.toContain('Failed battery tender');
   });
 });

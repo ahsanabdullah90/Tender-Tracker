@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import type { DomainTrack } from '../../../shared/types';
 import { Button, Chip, Dialog, EmptyState, FIELD_INPUT_CLASS, Panel } from '../../ui';
@@ -7,6 +7,7 @@ import { TokenInput, addWords, withDraft } from './TokenInput';
 import { KeywordSuggestions } from './KeywordSuggestions';
 import { DomainStarter } from './DomainStarter';
 import { asErrorLike } from '../../../shared/errors.js';
+import { keywordRoot } from '../../../shared/keywordUtils';
 
 /** Chips shown per list before "Show all". */
 export const KEYWORD_PREVIEW_COUNT = 12;
@@ -37,7 +38,7 @@ function ChipList({
       {shown.map((k, idx) => {
         const hit = Boolean(query) && k.toLowerCase().includes(query);
         return (
-          <span key={`-${idx}`} className={hit ? 'rounded-full ring-2 ring-accent' : undefined}>
+          <span key={`${k}-${idx}`} className={hit ? 'rounded-full ring-2 ring-accent' : undefined}>
             <Chip tone={tone}>{k}</Chip>
           </span>
         );
@@ -61,13 +62,19 @@ export function KeywordsTab({
 
   const save = async () => {
     if (!editing || !editing.name.trim() || saving) return;
+    const trimmedName = editing.name.trim();
+    const conflict = tracks.find(t => t.id !== editing.id && t.name.trim().toLowerCase() === trimmedName.toLowerCase());
+    if (conflict) {
+      setDialogError(`A domain named "${conflict.name}" already exists.`);
+      return;
+    }
     setSaving(true);
     setDialogError(null);
     try {
       await Promise.resolve(
         onSaveTrack({
           id: editing.id,
-          name: editing.name.trim(),
+          name: trimmedName,
           positive_keywords: withDraft(editing.positive, editing.positiveDraft),
           negative_keywords: withDraft(editing.negative, editing.negativeDraft)
         })
@@ -82,14 +89,23 @@ export function KeywordsTab({
   };
 
   const q = query.trim().toLowerCase();
-  const visibleTracks = q
-    ? tracks.filter(
-        t =>
-          t.name.toLowerCase().includes(q) ||
-          t.positive_keywords.some(k => k.toLowerCase().includes(q)) ||
-          t.negative_keywords.some(k => k.toLowerCase().includes(q))
-      )
-    : tracks;
+  const visibleTracks = useMemo(
+    () =>
+      q
+        ? tracks.filter(
+            t =>
+              t.name.toLowerCase().includes(q) ||
+              t.positive_keywords.some(k => k.toLowerCase().includes(q)) ||
+              t.negative_keywords.some(k => k.toLowerCase().includes(q))
+          )
+        : tracks,
+    [tracks, q]
+  );
+
+  const effectivePositive = editing ? withDraft(editing.positive, editing.positiveDraft) : [];
+  const effectiveNegative = editing ? withDraft(editing.negative, editing.negativeDraft) : [];
+  const negativeRoots = new Set(effectiveNegative.map(keywordRoot));
+  const overlappingWords = effectivePositive.filter(w => negativeRoots.has(keywordRoot(w)));
 
   return (
     <div className="space-y-4">
@@ -318,6 +334,11 @@ export function KeywordsTab({
               draft={editing.negativeDraft}
               onDraftChange={negativeDraft => setEditing(prev => (prev ? { ...prev, negativeDraft } : prev))}
             />
+            {overlappingWords.length > 0 && (
+              <p role="status" className="rounded-lg bg-warn-soft px-3 py-2 text-xs text-warn">
+                In both lists (Ignore takes priority): {overlappingWords.join(', ')}
+              </p>
+            )}
             {editing.id && (
               <KeywordSuggestions
                 mode="ignore"
@@ -382,7 +403,10 @@ export function KeywordsTab({
             {dialogError}
           </div>
         )}
-        <p>"{deleting?.name}" will stop tagging new tenders. Tenders already tagged stay as they are.</p>
+        <p>
+          "{deleting?.name}" will be removed and tenders will be re-checked against your remaining domains. Tracked
+          pipeline bids and bookmarks are kept.
+        </p>
       </Dialog>
     </div>
   );
