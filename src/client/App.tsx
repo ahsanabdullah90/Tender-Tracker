@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { HitlBanner, NotificationCentre } from './components/NotificationCentre';
 import { AppShell, Section } from './components/AppShell';
 import { CommandPalette } from './components/CommandPalette';
@@ -100,6 +100,14 @@ function AppContent() {
 
   const retryTenders = () => void fetchTenders();
   const portalsIssueCount = portals.filter(p => p.status === 'hitl_required' || isPortalOffline(p)).length;
+  const hitlPending = portals.some(p => p.status === 'hitl_required');
+  useEffect(() => {
+    if (!hitlPending) return;
+    // Closing the verification window resumes the portal on the server: refresh when the operator comes back.
+    const onFocus = () => void fetchPortals();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [hitlPending, fetchPortals]);
   const localInboxUnread = tenders.filter(t => isInboxTenderStatus(t.pipeline_status) && !t.viewed).length;
   const inboxUnreadCount = typeof kpiStats.unreadInbox === 'number' ? kpiStats.unreadInbox : localInboxUnread;
 
@@ -133,7 +141,11 @@ function AppContent() {
       themePref={themePref}
       onThemePref={changeThemePref}
     >
-      <HitlBanner portals={portals} onLaunchHitl={id => void sources.launchHitl(id)} />
+      <HitlBanner
+        portals={portals}
+        onLaunchHitl={id => void sources.launchHitl(id)}
+        onVerifyHitl={id => void sources.verifyHitl(id)}
+      />
       {paletteOpen && (
         <CommandPalette
           open
