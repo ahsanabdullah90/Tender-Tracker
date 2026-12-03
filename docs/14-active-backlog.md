@@ -26,7 +26,7 @@ This document tracks **active operational monitoring and completed feature works
 - **Saved documents overlap (done, 2026-12-03, branch `fix/saved-docs-row-overlap`):** document names and type chips in the detail's _Saved documents_ list no longer draw over **Preview PDF** / **Download**; at narrow widths the buttons wrap under the name. Covered by `tests/visual/documents.spec.ts` at 1366–2560 px and `tests/ui/dossier-section.test.tsx`.
 - **AI keyword suggestions (done, 2026-12-03, merged into `main`):** Gemini Flash-Lite **Suggest words** and **Suggest ignore words** in the Keywords dialog (`keywordAssistant.ts`, `POST /api/tracks/suggest`), free tier, no Urdu, 30-day cache, daily cap of 30.
 - **SPPRA/KPPRA and ADB portal fixes (done, 2026-12-03, merged into `main`):** `fetchWithDispatcher` in `src/server/domain/tlsTransport.ts` fixes the `undici@8` dispatcher error that stopped `sppra` and `kppra` on Node 22; `adb` now reads the SearchStax Pakistan + Active listing (`adbAdapter.ts`) and reuses the sealed HITL browser state. Tests: `tests/scraper/adb-adapter.test.ts`, `tests/unit/base-scraper.test.ts`.
-- **Documentation sync (done, 2026-12-03, branch `docs/sync-docs-with-code`):** every doc was compared with the code and corrected; `AGENTS.md` §4 and `CLAUDE.md` now carry the rule that docs travel with each change. Summary in `docs/12`.
+- **Documentation sync (done, 2026-12-03, merged into `main`):** every doc was compared with the code and corrected; `AGENTS.md` §4 and `CLAUDE.md` now carry the rule that docs travel with each change. Summary in `docs/12`.
 
 ---
 
