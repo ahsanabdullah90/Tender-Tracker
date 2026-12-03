@@ -52,7 +52,9 @@ export const ingestBudgetsSchema = v.object({
   maxFileMb: v.optional(v.number({ integer: true, min: 1, max: 200 })),
   visionCallsPerScan: v.optional(v.number({ integer: true, min: 0, max: 500 })),
   visionCallsPerDay: v.optional(v.number({ integer: true, min: 0, max: 5000 })),
-  aiTextCallsPerDay: v.optional(v.number({ integer: true, min: 0, max: 5000 }))
+  aiTextCallsPerDay: v.optional(v.number({ integer: true, min: 0, max: 5000 })),
+  keywordAssistEnabled: v.optional(v.boolean()),
+  keywordCallsPerDay: v.optional(v.number({ integer: true, min: 0, max: 500 }))
 });
 
 export const aiConfigSchema = v.object({

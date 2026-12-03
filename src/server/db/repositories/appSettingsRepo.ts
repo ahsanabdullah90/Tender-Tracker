@@ -13,6 +13,18 @@ export function getAppSetting(key: string): string | null {
   }
 }
 
+/**
+ * Lists non-secret settings whose key starts with `prefix` (e.g. the keyword-suggestion cache).
+ * Secret keys are never returned here.
+ */
+export function listAppSettingsWithPrefix(prefix: string): { key: string; value: string }[] {
+  if (!prefix) return [];
+  const rows = db
+    .prepare('SELECT key, value FROM app_settings WHERE substr(key, 1, ?) = ?')
+    .all(prefix.length, prefix) as { key: string; value: string | null }[];
+  return rows.filter(r => !SECRET_SETTING_KEYS.has(r.key)).map(r => ({ key: r.key, value: r.value ?? '' }));
+}
+
 export function setAppSetting(key: string, value: string | null): void {
   if (value === null || !value.trim()) {
     db.prepare('DELETE FROM app_settings WHERE key = ?').run(key);

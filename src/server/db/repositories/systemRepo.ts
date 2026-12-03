@@ -8,7 +8,7 @@ import { deleteTenders, NOT_STAGING_SQL } from './tenderLifecycleRepo.js';
 import { getAppSetting, setAppSetting } from './appSettingsRepo.js';
 import type { DesktopAlertSummary } from '../../../shared/types.js';
 import type { CountRow } from '../rowTypes.js';
-export { getAppSetting, setAppSetting } from './appSettingsRepo.js';
+export { getAppSetting, setAppSetting, listAppSettingsWithPrefix } from './appSettingsRepo.js';
 export {
   getAlertsDigest,
   type DigestSmtpSettings,

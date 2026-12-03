@@ -109,6 +109,94 @@ describe('Keywords page (3.5)', () => {
     );
   });
 
+  it('adds an AI-suggested word with one click and shows local match counts', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        status: 'ok',
+        cached: false,
+        model: 'Gemini Flash-Lite',
+        usage: { used: 1, limit: 30 },
+        suggestions: [
+          { word: 'culvert', reason: 'small road bridge', matches: 3 },
+          { word: 'carriageway', reason: 'road surface', matches: 0 },
+          { word: 'asphalt', reason: 'already listed', matches: 9 }
+        ]
+      })
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const onSaveTrack = vi.fn().mockResolvedValue(undefined);
+      render(<KeywordsTab tracks={tracks} onSaveTrack={onSaveTrack} onDeleteTrack={vi.fn()} />);
+      await user.click(screen.getByRole('button', { name: 'Edit Roads' }));
+      const dialog = screen.getByRole('dialog', { name: 'Edit domain' });
+      await user.click(within(dialog).getByRole('button', { name: 'Suggest words' }));
+
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(url).toBe('/api/tracks/suggest');
+      expect(JSON.parse(init.body)).toEqual({
+        mode: 'words',
+        name: 'Roads',
+        positive_keywords: ['asphalt', 'bridge'],
+        negative_keywords: [],
+        track_id: 't2'
+      });
+
+      expect(await within(dialog).findByRole('button', { name: 'Add carriageway (no current tenders)' })).toBeVisible();
+      expect(within(dialog).queryByRole('button', { name: /Add asphalt/ })).toBeNull();
+      await user.click(within(dialog).getByRole('button', { name: 'Add culvert (3 tenders)' }));
+      expect(within(dialog).queryByRole('button', { name: /Add culvert/ })).toBeNull();
+      await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+      await waitFor(() =>
+        expect(onSaveTrack).toHaveBeenCalledWith({
+          id: 't2',
+          name: 'Roads',
+          positive_keywords: ['asphalt', 'bridge', 'culvert'],
+          negative_keywords: []
+        })
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('shows the setup message when no Gemini key is saved, and offers ignore suggestions only for saved domains', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          success: true,
+          status: 'no_key',
+          message: 'Add a Gemini API key in Settings → AI to get suggestions.',
+          suggestions: [],
+          cached: false,
+          model: null,
+          usage: { used: 0, limit: 30 }
+        })
+      })
+    );
+    try {
+      render(<KeywordsTab tracks={tracks} onSaveTrack={vi.fn()} onDeleteTrack={vi.fn()} />);
+      await user.click(screen.getByRole('button', { name: 'Edit Solar' }));
+      const dialog = screen.getByRole('dialog', { name: 'Edit domain' });
+      expect(within(dialog).getByRole('button', { name: 'Suggest ignore words' })).toBeInTheDocument();
+      await user.click(within(dialog).getByRole('button', { name: 'Suggest words' }));
+      expect(await within(dialog).findByText(/Add a Gemini API key in Settings/)).toBeInTheDocument();
+      await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+
+      await user.click(screen.getByRole('button', { name: /Add domain/ }));
+      const addDialog = screen.getByRole('dialog', { name: 'Add domain' });
+      expect(within(addDialog).getByRole('button', { name: 'Suggest words' })).toBeDisabled();
+      expect(within(addDialog).queryByRole('button', { name: 'Suggest ignore words' })).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('saves an unchanged domain with exactly the stored lists', async () => {
     const user = userEvent.setup();
     const onSaveTrack = vi.fn().mockResolvedValue(undefined);

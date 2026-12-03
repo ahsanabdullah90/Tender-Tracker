@@ -35,6 +35,8 @@ In addition to environment variables, system-level budgets and operational flags
 | `ingest_vision_calls_per_scan` | `20` | Maximum Gemini Vision OCR calls permitted within a single scan run. |
 | `ingest_vision_calls_per_day` | `100` | Daily cap on Gemini Vision OCR calls across all scans and background workers. |
 | `ingest_ai_text_calls_per_day` | `150` | Daily cap on Gemini text cross-check calls (`C3`). |
+| `ai_keyword_assist_enabled` | `'true'` | Shows AI **Suggest words** / **Suggest ignore words** in the Keywords tab (needs `gemini_api_key`). Settings → AI → Keyword suggestions. |
+| `ai_keyword_calls_per_day` | `30` | Daily cap on keyword-suggestion calls (`0..500`); each call also counts against `ingest_ai_text_calls_per_day`. Cached replies (`ai_keyword_cache:<hash>`, 30 days) cost nothing. |
 | `retention_auto_clean` | `'true'` | Enables/disables automated retention sweeps. |
 | `retention_grace_days` | `2` | Days after closing date before unreviewed New Opportunities are auto-expired. |
 | `retention_passed_days` | `10` | Days after being marked Passed before non-pipeline tenders are auto-retired. |

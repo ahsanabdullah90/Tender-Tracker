@@ -131,6 +131,32 @@ export function getDailyVisionUsage(): { used: number; limit: number } {
   };
 }
 
+// AI keyword suggestions (Keywords tab, `keywordAssistant.ts`): on/off switch and their own daily cap.
+export const KEYWORD_ASSIST_ENABLED_KEY = 'ai_keyword_assist_enabled';
+export const KEYWORD_ASSIST_CALLS_PER_DAY_KEY = 'ai_keyword_calls_per_day';
+export const KEYWORD_ASSIST_DEFAULT_CALLS_PER_DAY = 30;
+const todayKeywordKey = () => `ai_keyword_calls_${getPktDateKey()}`;
+
+export function isKeywordAssistEnabled(): boolean {
+  return getAppSetting(KEYWORD_ASSIST_ENABLED_KEY) !== 'false';
+}
+
+export function getDailyKeywordUsage(): { used: number; limit: number } {
+  return {
+    used: intSetting(todayKeywordKey(), 0),
+    limit: intSetting(KEYWORD_ASSIST_CALLS_PER_DAY_KEY, KEYWORD_ASSIST_DEFAULT_CALLS_PER_DAY)
+  };
+}
+
+/** Spends one keyword-suggestion call from its own daily cap and the shared AI-text cap; false once either is used up. */
+export function tryConsumeDailyKeywordCall(): boolean {
+  const { used, limit } = getDailyKeywordUsage();
+  if (used >= limit) return false;
+  if (!tryConsumeDailyAiText()) return false;
+  setAppSetting(todayKeywordKey(), String(used + 1));
+  return true;
+}
+
 export interface IngestBudgetSettings {
   upfrontTimeBudgetSec: number;
   maxFileMb: number;
@@ -139,11 +165,15 @@ export interface IngestBudgetSettings {
   dailyVisionUsed: number;
   aiTextCallsPerDay: number;
   dailyAiTextUsed: number;
+  keywordAssistEnabled: boolean;
+  keywordCallsPerDay: number;
+  dailyKeywordUsed: number;
 }
 
 export function getIngestBudgetSettings(): IngestBudgetSettings {
   const daily = getDailyVisionUsage();
   const aiText = getDailyAiTextUsage();
+  const keyword = getDailyKeywordUsage();
   return {
     upfrontTimeBudgetSec: intSetting('ingest_upfront_time_budget_sec', INGEST_DEFAULTS.upfrontTimeBudgetSec),
     maxFileMb: intSetting('ingest_max_file_mb', INGEST_DEFAULTS.maxFileMb),
@@ -151,7 +181,10 @@ export function getIngestBudgetSettings(): IngestBudgetSettings {
     visionCallsPerDay: daily.limit,
     dailyVisionUsed: daily.used,
     aiTextCallsPerDay: aiText.limit,
-    dailyAiTextUsed: aiText.used
+    dailyAiTextUsed: aiText.used,
+    keywordAssistEnabled: isKeywordAssistEnabled(),
+    keywordCallsPerDay: keyword.limit,
+    dailyKeywordUsed: keyword.used
   };
 }
 
@@ -162,8 +195,17 @@ export function updateIngestBudgetSettings(
     visionCallsPerScan: number;
     visionCallsPerDay: number;
     aiTextCallsPerDay: number;
+    keywordAssistEnabled: boolean;
+    keywordCallsPerDay: number;
   }>
 ): IngestBudgetSettings {
+  if (input.keywordAssistEnabled !== undefined) {
+    setAppSetting(KEYWORD_ASSIST_ENABLED_KEY, input.keywordAssistEnabled ? 'true' : 'false');
+  }
+  if (input.keywordCallsPerDay !== undefined) {
+    const val = Math.max(0, Math.min(500, Math.round(Number(input.keywordCallsPerDay))));
+    if (Number.isFinite(val)) setAppSetting(KEYWORD_ASSIST_CALLS_PER_DAY_KEY, String(val));
+  }
   if (input.aiTextCallsPerDay !== undefined) {
     const val = Math.max(0, Math.min(5000, Math.round(Number(input.aiTextCallsPerDay))));
     if (Number.isFinite(val)) setAppSetting('ingest_ai_text_calls_per_day', String(val));

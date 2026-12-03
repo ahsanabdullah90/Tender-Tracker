@@ -3,7 +3,8 @@ import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import type { DomainTrack } from '../../../shared/types';
 import { Button, Chip, Dialog, EmptyState, FIELD_INPUT_CLASS, Panel } from '../../ui';
 import { Field, SourcesScreenProps } from './shared';
-import { TokenInput, withDraft } from './TokenInput';
+import { TokenInput, addWords, withDraft } from './TokenInput';
+import { KeywordSuggestions } from './KeywordSuggestions';
 import { asErrorLike } from '../../../shared/errors.js';
 
 /** Chips shown per list before "Show all". */
@@ -262,6 +263,14 @@ export function KeywordsTab({
               draft={editing.positiveDraft}
               onDraftChange={positiveDraft => setEditing(prev => (prev ? { ...prev, positiveDraft } : prev))}
             />
+            <KeywordSuggestions
+              mode="words"
+              name={editing.name}
+              positive={withDraft(editing.positive, editing.positiveDraft)}
+              negative={withDraft(editing.negative, editing.negativeDraft)}
+              trackId={editing.id}
+              onAdd={word => setEditing(prev => (prev ? { ...prev, positive: addWords(prev.positive, [word]) } : prev))}
+            />
             <TokenInput
               label="Ignore list"
               hint="Tenders containing these words are left out."
@@ -270,6 +279,18 @@ export function KeywordsTab({
               draft={editing.negativeDraft}
               onDraftChange={negativeDraft => setEditing(prev => (prev ? { ...prev, negativeDraft } : prev))}
             />
+            {editing.id && (
+              <KeywordSuggestions
+                mode="ignore"
+                name={editing.name}
+                positive={withDraft(editing.positive, editing.positiveDraft)}
+                negative={withDraft(editing.negative, editing.negativeDraft)}
+                trackId={editing.id}
+                onAdd={word =>
+                  setEditing(prev => (prev ? { ...prev, negative: addWords(prev.negative, [word]) } : prev))
+                }
+              />
+            )}
           </div>
         )}
       </Dialog>

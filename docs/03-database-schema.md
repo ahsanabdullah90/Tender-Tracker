@@ -353,6 +353,7 @@ Key-value storage for application configuration managed directly via the UI:
 - `toast_alerts_enabled` (`true`/`false`, default `true`) and `toast_min_match_score` (integer `50..100`, default `80`): Windows tray toast alerts for high-match new tenders, 24h deadlines and new corrigenda (`getDesktopAlertSummary`, Upgrade 4.3).
 - `last_full_scan_at`: Timestamp when the last full multi-portal scan completed (`F5`).
 - `last_deep_scan_at`: Timestamp when the last `deep` pagination crawl completed (`scheduler.ts`).
+- `ai_keyword_assist_enabled` (`true`/`false`, default on), `ai_keyword_calls_per_day` (default `30`, range `0..500`), `ai_keyword_calls_YYYY-MM-DD` (PKT daily counter) and `ai_keyword_cache:<hash>` (JSON `{createdAt, model, suggestions}`, kept 30 days, at most 200 rows, pruned on write): AI keyword suggestions for the Keywords tab (`keywordAssistant.ts`). No schema change; each call also counts against `ingest_ai_text_calls_per_day`.
 - `allow_gemini_firm_private` (`true`/`false`, default `false`): Explicit opt-in required before `firm_private` AI prompts (Compliance Gap Analyzer / Proposal Studio) may fall back to Gemini when DeepSeek is unavailable.
 
 | Column | Type | Constraints | Description |

@@ -45,6 +45,26 @@ export function setTrackEmbeddingIfUnchanged(row: TrackEmbeddingBackfillRow, blo
   return res.changes > 0;
 }
 
+/** Listing text and review state of a tender, for counting how many tenders a word would match. */
+export interface KeywordStatsTenderRow {
+  title: string;
+  description: string | null;
+  organization: string | null;
+  reference_no: string | null;
+  domain_tracks: string | null;
+  pipeline_status: string | null;
+}
+
+/** Every tender's listing text, newest first, for local keyword hit counts (no AI involved). */
+export function getTendersForKeywordStats(): KeywordStatsTenderRow[] {
+  return db
+    .prepare(
+      `SELECT title, description, organization, reference_no, domain_tracks, pipeline_status
+       FROM tenders ORDER BY created_at DESC`
+    )
+    .all() as KeywordStatsTenderRow[];
+}
+
 export function getAllDomainTracks(): DomainTrack[] {
   const rows = db.prepare('SELECT * FROM domain_tracks ORDER BY name ASC').all() as DomainTrackRow[];
   return rows.map(r => {

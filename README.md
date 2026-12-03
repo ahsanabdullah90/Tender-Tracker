@@ -15,7 +15,7 @@ Requires **Node.js 22+ (LTS)**.
 - **Today**: the start page: key figures, tenders closing in the next 7 days, amendments to review, portals needing attention, new matches from the last day and Firm Vault warnings.
 - **Inbox**: new tenders to review. Choose *Track this bid* to move one to the Pipeline, or *Pass* to set it aside. One filter row (portal, domain, quick toggles, removable chips) sits above the list; press **?** for keyboard shortcuts.
 - **Pipeline**: tenders you are working on, as a **Board** (Reviewing, Preparing bid, Submitted, and an Outcome column for Won and Lost bids; win rate is Won / (Won + Lost)) or a **Gantt** timeline. Passed tenders sit under *Passed and archived*.
-- **Sources & Keywords**: domains and keywords, portal status, and data tools (export, backups, saved documents, erase).
+- **Sources & Keywords**: domains and keywords, portal status, and data tools (export, backups, saved documents, erase). With a Gemini key saved, the domain dialog can suggest extra words and ignore words; you add the ones you want.
 
 The theme follows your computer by default. You can switch to Light or Dark in the sidebar. To make everything larger or smaller, use **Settings & data → Appearance → Display size** (Compact, Default, Large). Errors and results of actions appear as notifications in the bottom-right corner. Amendments and portal problems are collected under the bell at the top right of each page, and scan, network and document-queue detail opens from the status line at the bottom of the sidebar.
 

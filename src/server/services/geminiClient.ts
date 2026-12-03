@@ -63,12 +63,18 @@ export function getAiClient(apiKey: string): GoogleGenAI {
   return client;
 }
 
+/**
+ * Tries each model in order (skipping models in cooldown) and returns the first non-empty text.
+ * `models` defaults to `CANDIDATE_MODELS`; callers that only need a cheap model (keyword
+ * suggestions) pass a shorter Flash-Lite list so they never fall through to pricier models.
+ */
 export async function generateWithFallback(
   ai: GoogleGenAI,
-  params: Omit<Parameters<GoogleGenAI['models']['generateContent']>[0], 'model'>
+  params: Omit<Parameters<GoogleGenAI['models']['generateContent']>[0], 'model'>,
+  models: readonly string[] = CANDIDATE_MODELS
 ): Promise<string | null> {
   const now = Date.now();
-  const activeModels = CANDIDATE_MODELS.filter(m => (modelCooldownUntil.get(m) ?? 0) <= now);
+  const activeModels = models.filter(m => (modelCooldownUntil.get(m) ?? 0) <= now);
   if (activeModels.length === 0) {
     console.warn('[Gemini] All candidate models are currently in quota/overload cooldown; skipping request.');
     return null;

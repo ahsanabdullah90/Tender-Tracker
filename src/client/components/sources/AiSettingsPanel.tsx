@@ -3,6 +3,7 @@ import { Button, Chip, FIELD_INPUT_CLASS } from '../../ui';
 import { apiMutate } from '../../utils/apiClient';
 import { DataSection, Field, StorageSummary, SETTINGS_SECTIONS_CLASS } from './shared';
 import { asErrorLike } from '../../../shared/errors.js';
+import { KeywordAssistSettings } from './KeywordAssistSettings';
 
 interface AiSettingsPanelProps {
   storage: StorageSummary | null;
@@ -37,7 +38,8 @@ export function AiSettingsPanel({
   const [budgetsSaving, setBudgetsSaving] = useState(false);
   const [textAiDirty, setTextAiDirty] = useState(false);
   const [budgetsDirty, setBudgetsDirty] = useState(false);
-  const dirty = textAiDirty || budgetsDirty || aiKeyInput.trim() !== '' || textAiKeyInput.trim() !== '';
+  const [keywordDirty, setKeywordDirty] = useState(false);
+  const dirty = textAiDirty || budgetsDirty || keywordDirty || aiKeyInput.trim() !== '' || textAiKeyInput.trim() !== '';
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
@@ -230,8 +232,8 @@ export function AiSettingsPanel({
       </DataSection>
 
       <DataSection
-        title="Vision OCR (Google AI Studio, Gemini)"
-        description="Reads scanned NITs, newspaper clippings, and image attachments when no digital text layer exists."
+        title="Google Gemini (scanned documents and keyword suggestions)"
+        description="Reads scanned NITs, newspaper clippings, and image attachments when no digital text layer exists, and suggests words in the Keywords tab."
       >
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -290,6 +292,13 @@ export function AiSettingsPanel({
               </Button>
             )}
           </div>
+          <KeywordAssistSettings
+            budgets={storage?.ingest_budgets}
+            geminiConfigured={Boolean(storage?.ai_configured)}
+            onMessage={onMessage}
+            onReload={onReload}
+            onDirtyChange={setKeywordDirty}
+          />
         </div>
       </DataSection>
 

@@ -67,6 +67,10 @@ export interface StorageSummary {
     dailyVisionUsed: number;
     aiTextCallsPerDay?: number;
     dailyAiTextUsed?: number;
+    /** AI keyword suggestions in the Keywords tab (Gemini Flash-Lite, uses the Gemini key). */
+    keywordAssistEnabled?: boolean;
+    keywordCallsPerDay?: number;
+    dailyKeywordUsed?: number;
   };
   digest?: {
     settings: {

@@ -1,5 +1,6 @@
 import { Request, Response, Router } from 'express';
-import { getValidatedBody, sendError, v, validateBody, type InferSchema } from './routeUtils.js';
+import { asyncHandler, getValidatedBody, sendError, v, validateBody, type InferSchema } from './routeUtils.js';
+import { suggestKeywords } from '../services/keywordAssistant.js';
 import {
   getAllDomainTracks,
   saveDomainTrack,
@@ -17,8 +18,34 @@ const createTrackSchema = v.object({
   is_active: v.optional(v.number({ integer: true, min: 0, max: 1 }))
 });
 
+const keywordWord = v.string({ trim: true, maxLength: 120 });
+const suggestKeywordsSchema = v.object({
+  mode: v.oneOf(['words', 'ignore'] as const),
+  name: v.string({ trim: true, minLength: 1, maxLength: 120, requiredMessage: 'Domain name is required' }),
+  positive_keywords: v.optional(v.array(keywordWord, { maxLength: 500 })),
+  negative_keywords: v.optional(v.array(keywordWord, { maxLength: 500 })),
+  track_id: v.optional(v.string({ trim: true, maxLength: 80 }))
+});
+
 export function createTracksRouter(): Router {
   const router = Router();
+
+  // AI keyword suggestions (Gemini Flash-Lite). Always 200 with a `status`; the operator approves each word.
+  router.post(
+    '/suggest',
+    validateBody(suggestKeywordsSchema),
+    asyncHandler(async (req, res) => {
+      const body = getValidatedBody<InferSchema<typeof suggestKeywordsSchema>>(res, req);
+      const result = await suggestKeywords({
+        mode: body.mode,
+        name: body.name,
+        positive: (body.positive_keywords || []).filter(Boolean),
+        negative: (body.negative_keywords || []).filter(Boolean),
+        trackId: body.track_id || undefined
+      });
+      res.json({ success: true, ...result });
+    })
+  );
 
   router.get('/', (_req, res) => {
     const tracks = getAllDomainTracks();

@@ -446,6 +446,13 @@ Creates or updates a domain track.
   }
   ```
 
+### `POST /api/tracks/suggest`
+AI keyword suggestions for the domain dialog (`keywordAssistant.ts`, Gemini Flash-Lite only: `gemini-3.1-flash-lite`, then `gemini-2.5-flash-lite`). The AI only suggests; nothing is saved. Sends the domain name, its words and public tender titles (`public_tender`), never Firm Vault or document content. One call per request, cached for 30 days by a hash of the prompt inputs, capped by `ai_keyword_calls_per_day` and `ingest_ai_text_calls_per_day`.
+- **Request Body**: `{"mode": "words" | "ignore", "name": "Solar", "positive_keywords": ["solar"], "negative_keywords": [], "track_id": "track-solar"}` (`track_id` optional; `name` 1..120 chars; each list at most 500 words).
+  - `words`: new synonyms, abbreviations, spellings and tender phrasing, using up to 20 titles already tagged with the domain.
+  - `ignore`: ignore words drawn from up to 40 tenders in the domain marked **Passed**, contrasted with up to 15 still of interest.
+- **Response**: always `200 OK` (`400` only for validation): `{"success": true, "status": "ok" | "no_key" | "disabled" | "limit_reached" | "unavailable" | "no_passed", "message"?: "...", "suggestions": [{"word": "photovoltaic", "reason": "...", "matches": 4, "keptHidden"?: 0}], "cached": false, "model": "Gemini Flash-Lite", "usage": {"used": 1, "limit": 30}}`. `matches` is counted locally with `containsKeyword` (words: tenders whose listing contains the word; ignore: Passed tenders it covers). `keptHidden` (ignore only) is the number of other tenders in the domain the word would also hide. Words already in either list (including plurals) are dropped.
+
 ### `GET /api/kpis`
 Returns live operational KPI summary counts (`totalTracked`, `closingSoon`, `inPipeline`, `unackCorrigenda`, `totalPortals`, `onlinePortals`, `hitlRequiredCount`) via `getKpiStats()`, plus `usdToPkrRate` (Upgrade 4.2) so Pipeline Analytics can value USD bids.
 
@@ -478,7 +485,7 @@ Reads or sets the `usd_to_pkr_rate` `app_settings` value used by Pipeline Analyt
 - `DELETE /api/system/ingest-jobs/:jobId`: Dismisses/removes a failed job from the queue and refreshes `doc_fetch_status` (`404` if not found/not failed).
 
 ### `GET /api/system/ingest-budgets` & `POST /api/system/ingest-budgets`
-Reads or updates the document ingestion and Gemini Vision / text cost caps (`upfrontTimeBudgetSec`, `maxFileMb`, `visionCallsPerScan`, `visionCallsPerDay`, `aiTextCallsPerDay`) persisted in `app_settings`. Responses also include today's usage counters (`dailyVisionUsed`, `dailyAiTextUsed`).
+Reads or updates the document ingestion and Gemini Vision / text cost caps (`upfrontTimeBudgetSec`, `maxFileMb`, `visionCallsPerScan`, `visionCallsPerDay`, `aiTextCallsPerDay`) persisted in `app_settings`, plus the Keywords-tab AI suggestion switch and cap (`keywordAssistEnabled` boolean, `keywordCallsPerDay` integer `0..500`; `ai_keyword_assist_enabled`, `ai_keyword_calls_per_day`). Responses also include today's usage counters (`dailyVisionUsed`, `dailyAiTextUsed`, `dailyKeywordUsed`). The same object is `ingest_budgets` in `GET /api/storage`.
 
 ### `GET /api/system/retention`, `POST /api/system/retention/run`, & `POST /api/system/retention/settings`
 Inspects retention status, triggers an immediate retention and cleanup sweep (`?dryRun=true` optional), or updates `autoClean`, `graceDays`, and `passedDays`.
