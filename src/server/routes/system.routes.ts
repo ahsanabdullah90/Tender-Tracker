@@ -23,11 +23,9 @@ import {
   setAppSetting,
   getAlertsDigest,
   getDigestSettings,
-  getDigestSmtpRuntimeConfig,
   listFailedDocumentJobs,
   retryDocumentJob,
   dismissFailedDocumentJob,
-  updateDigestSettings,
   getUsdToPkrRate,
   setUsdToPkrRate,
   getToastAlertSettings,
@@ -42,13 +40,10 @@ import { listSessionLogs, readSessionLog, getCurrentSessionFilename } from '../s
 import { getRetentionStatus, runRetentionCycle } from '../services/retention.js';
 import { reconcileDossiers } from '../services/dossierStore.js';
 import { getIngestBudgetSettings, updateIngestBudgetSettings } from '../services/ingestBudget.js';
-import { asErrorLike, reportIgnoredError } from '../../shared/errors.js';
+import { reportIgnoredError } from '../../shared/errors.js';
 import {
   aiConfigSchema,
   clearTendersSchema,
-  digestQuerySchema,
-  digestSettingsSchema,
-  digestTestSchema,
   dryRunBodySchema,
   dryRunQuerySchema,
   extractFileSchema,
@@ -61,6 +56,7 @@ import {
 } from './systemSchemas.js';
 import { registerExportRoutes } from './systemExportRoutes.js';
 import { registerBackupRoutes } from './systemBackupRoutes.js';
+import { registerDigestRoutes } from './systemDigestRoutes.js';
 
 export { RESTORE_UPLOAD_MAX_BYTES } from './systemSchemas.js';
 
@@ -415,87 +411,7 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
   );
 
   // 8. Proactive 48h Closing Alerts & Daily Digest (Plan B)
-  const handleGetDigest = (_req: Request, res: Response) => {
-    const settings = getDigestSettings();
-    const query = getValidatedQuery<InferSchema<typeof digestQuerySchema>>(res);
-    const summary = getAlertsDigest(query.hours ?? settings.withinHours);
-    res.json({ ...summary, settings });
-  };
-
-  const handleUpdateDigestSettings = (req: Request, res: Response) => {
-    const { enabled, webhookUrl, withinHours, smtp } = getValidatedBody<InferSchema<typeof digestSettingsSchema>>(
-      res,
-      req
-    );
-    const updated = updateDigestSettings({
-      ...(enabled !== undefined ? { enabled } : {}),
-      ...(webhookUrl !== undefined ? { webhookUrl } : {}),
-      ...(withinHours !== undefined ? { withinHours } : {}),
-      ...(smtp !== undefined ? { smtp } : {})
-    });
-    res.json({ success: true, settings: updated });
-  };
-
-  const handleTestDigest = async (req: Request, res: Response) => {
-    const { channel } = getValidatedBody<InferSchema<typeof digestTestSchema>>(res, req);
-    const requestedChannel = channel ?? 'all';
-    const settings = getDigestSettings();
-    const smtpConfig = getDigestSmtpRuntimeConfig();
-    const summary = getAlertsDigest(settings.withinHours);
-    const ports = ctx.scheduler.getPorts();
-
-    const wantWebhook = requestedChannel === 'all' || requestedChannel === 'webhook';
-    const wantEmail = requestedChannel === 'all' || requestedChannel === 'email';
-    const hasWebhook = wantWebhook && Boolean(settings.webhookUrl);
-    const hasEmail = wantEmail && Boolean(smtpConfig.host) && Boolean(smtpConfig.to);
-
-    if (!hasWebhook && !hasEmail) {
-      return sendError(
-        res,
-        400,
-        'Configure a webhook URL and/or SMTP host + recipient emails before sending a test digest.',
-        'VALIDATION_ERROR'
-      );
-    }
-
-    const sentChannels: Array<'webhook' | 'email'> = [];
-    const errors: string[] = [];
-
-    if (hasWebhook) {
-      try {
-        await ports.sendDigestWebhook(settings.webhookUrl, summary);
-        sentChannels.push('webhook');
-      } catch (errCaught) {
-        const err = asErrorLike(errCaught);
-        errors.push(`webhook: ${err?.message || 'delivery failed'}`);
-      }
-    }
-
-    if (hasEmail) {
-      try {
-        await ports.sendDigestEmail(smtpConfig, summary);
-        sentChannels.push('email');
-      } catch (errCaught) {
-        const err = asErrorLike(errCaught);
-        errors.push(`email: ${err?.message || 'delivery failed'}`);
-      }
-    }
-
-    if (sentChannels.length === 0) {
-      return sendError(res, 502, `Test digest delivery failed (${errors.join('; ')})`, 'SERVICE_UNAVAILABLE');
-    }
-
-    res.json({
-      success: true,
-      sentChannels,
-      ...(errors.length > 0 ? { warnings: errors } : {}),
-      summary
-    });
-  };
-
-  router.get('/system/digest', validateQuery(digestQuerySchema), handleGetDigest);
-  router.post('/system/digest/settings', validateBody(digestSettingsSchema), handleUpdateDigestSettings);
-  router.post('/system/digest/test', validateBody(digestTestSchema), asyncHandler(handleTestDigest));
+  registerDigestRoutes(router, ctx);
 
   // 9. Token-Guarded Graceful Shutdown (for standalone desktop tray host)
   router.post('/system/shutdown', (req, res) => {

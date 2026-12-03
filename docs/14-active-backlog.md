@@ -8,12 +8,11 @@ This document tracks **active operational monitoring and completed feature works
 
 ## 0. Open Items & Recent Follow-ups
 
-**Open now (nothing else is pending):**
-
-- **`GOV-10` allowlist:** six files between 505 and 549 lines keep reasoned entries (`system.routes.ts`, `overlays.tsx`, `vaultCardExtractor.ts`, `dossierManager.ts`, `schema.ts`, `worldbankAdapter.ts`). Split them the same way if wanted.
+**Open now:** none (every backlog item and `GOV-10` file split is complete).
 
 **Completed follow-ups (2026-12-02 to 2026-12-03, all merged into `main`).** Each was one commit with its tests and docs; details are in `docs/12`.
 
+- **Clear `GOV-10` allowlist (done, 2026-12-03):** split the last six files above 500 lines (`system.routes.ts` → `systemDigestRoutes.ts`, `overlays.tsx` → `menus.tsx`, `vaultCardExtractor.ts` → `vaultCardParsers.ts`, `dossierManager.ts` → `dossierLabel.ts`, `schema.ts` → `schemaVaultMigrations.ts`, `worldbankAdapter.ts` → `worldbankParsing.ts`) and emptied `ALLOWLIST` in `tests/unit/file-size-governance.test.ts`.
 - **Keyword assistant `missed` and `starter` modes (done, 2026-12-03):** added **Catch missed tenders** (`mode: 'missed'`) for semantic-only matches in saved domains and **Start from a sentence** (`mode: 'starter'`, `DomainStarter.tsx`) in Add domain, with `keywordAssistantPrompts.ts` and scrollable `Dialog` bodies.
 - **OCR model cost & daily counter pruning (done, 2026-12-03):** removed `gemini-3.8-flash` from `CANDIDATE_MODELS` (`geminiClient.ts`) ahead of 2027-01-01 and extended `pruneOldDailyVisionCounters` (`systemRepo.ts`) to prune expired `ai_keyword_calls_YYYY-MM-DD` rows.
 

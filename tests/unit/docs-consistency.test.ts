@@ -103,7 +103,10 @@ describe('docs-consistency (QA-4 Automated Documentation Consistency)', () => {
   });
 
   it('proves every table and column in schema.ts is documented in docs/03-database-schema.md (QA-4)', () => {
-    const schemaFile = fs.readFileSync(path.resolve(rootDir, 'src/server/db/schema.ts'), 'utf8');
+    const schemaFile = [
+      fs.readFileSync(path.resolve(rootDir, 'src/server/db/schema.ts'), 'utf8'),
+      fs.readFileSync(path.resolve(rootDir, 'src/server/db/schemaVaultMigrations.ts'), 'utf8')
+    ].join('\n');
     const doc03 = fs.readFileSync(path.resolve(docsDir, '03-database-schema.md'), 'utf8');
 
     const tablePattern = /CREATE\s+(?:VIRTUAL\s+)?TABLE\s+IF\s+NOT\s+EXISTS\s+([a-z_][a-z0-9_]*)/gi;

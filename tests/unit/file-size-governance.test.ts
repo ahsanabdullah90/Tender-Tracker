@@ -18,20 +18,7 @@ const DEFAULT_MAX_LINES = 500;
 const HARD_MAX_LINES = 850;
 const RATCHET_SLACK = 25;
 
-const ALLOWLIST: Record<string, { max: number; reason: string }> = {
-  'src/server/routes/system.routes.ts': {
-    max: 541,
-    reason: 'System router; schemas, exports and backup routes already extracted.'
-  },
-  'src/client/ui/overlays.tsx': { max: 549, reason: 'Overlay primitives that share the Escape stack and focus trap.' },
-  'src/server/services/vaultCardExtractor.ts': { max: 531, reason: 'Vault card extraction prompts and parsers.' },
-  'src/server/services/dossierManager.ts': { max: 508, reason: 'Dossier download and storage.' },
-  'src/server/db/schema.ts': {
-    max: 506,
-    reason: 'Ordered schema migrations; seeders and audit cleanup already extracted.'
-  },
-  'src/server/scrapers/adapters/worldbankAdapter.ts': { max: 505, reason: 'World Bank API adapter.' }
-};
+const ALLOWLIST: Record<string, { max: number; reason: string }> = {};
 
 const rootDir = path.resolve(__dirname, '../..');
 
