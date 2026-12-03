@@ -333,18 +333,24 @@ export function clearAllTenders(unreviewedOnly: boolean = false) {
 }
 
 /**
- * Deletes daily Gemini Vision call counter rows in app_settings (`ingest_vision_calls_YYYY-MM-DD`)
- * older than `keepDays` days (docs/14 P2-7).
+ * Deletes daily AI/Vision counter rows in app_settings (`ingest_vision_calls_YYYY-MM-DD`,
+ * `ingest_ai_text_calls_YYYY-MM-DD`, `ai_keyword_calls_YYYY-MM-DD`) older than `keepDays` days
+ * (docs/14 P2-7).
  */
 export function pruneOldDailyVisionCounters(keepDays: number = 7): number {
   try {
     const cutoffDay = getPktDateKey(Date.now() - Math.max(1, keepDays) * 86400000);
-    // Vision counters: ingest_vision_calls_YYYY-MM-DD; AI text counters: ingest_ai_text_calls_YYYY-MM-DD.
+    // Vision: ingest_vision_calls_YYYY-MM-DD; AI text: ingest_ai_text_calls_YYYY-MM-DD; keyword: ai_keyword_calls_YYYY-MM-DD.
+    // Matching `_20%` keeps config/cache keys such as `ai_keyword_calls_per_day` and `ai_keyword_cache:*` untouched.
     return db
       .prepare(
         `
       DELETE FROM app_settings
-      WHERE (key LIKE 'ingest_vision_calls_20%' OR key LIKE 'ingest_ai_text_calls_20%')
+      WHERE (
+        key LIKE 'ingest_vision_calls_20%'
+        OR key LIKE 'ingest_ai_text_calls_20%'
+        OR key LIKE 'ai_keyword_calls_20%'
+      )
         AND substr(key, -10) < ?
     `
       )

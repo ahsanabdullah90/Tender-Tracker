@@ -572,11 +572,20 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
       // P2-7
       setAppSetting('ingest_vision_calls_2025-01-01', '42');
       setAppSetting('ingest_vision_calls_2099-12-31', '5');
-      expect(pruneOldDailyVisionCounters(7)).toBeGreaterThanOrEqual(1);
+      setAppSetting('ai_keyword_calls_2025-01-01', '12');
+      setAppSetting('ai_keyword_calls_2099-12-31', '3');
+      setAppSetting('ai_keyword_calls_per_day', '30');
+      expect(pruneOldDailyVisionCounters(7)).toBeGreaterThanOrEqual(2);
       const oldRow = db.prepare(`SELECT value FROM app_settings WHERE key = 'ingest_vision_calls_2025-01-01'`).get();
       const futureRow = db.prepare(`SELECT value FROM app_settings WHERE key = 'ingest_vision_calls_2099-12-31'`).get();
+      const oldKwRow = db.prepare(`SELECT value FROM app_settings WHERE key = 'ai_keyword_calls_2025-01-01'`).get();
+      const futureKwRow = db.prepare(`SELECT value FROM app_settings WHERE key = 'ai_keyword_calls_2099-12-31'`).get();
+      const kwCapRow = db.prepare(`SELECT value FROM app_settings WHERE key = 'ai_keyword_calls_per_day'`).get();
       expect(oldRow).toBeUndefined();
       expect(futureRow).toBeDefined();
+      expect(oldKwRow).toBeUndefined();
+      expect(futureKwRow).toBeDefined();
+      expect(kwCapRow).toBeDefined();
 
       // P2-8
       const postRes = await request(app).post('/api/system/ingest-budgets').send({

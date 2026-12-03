@@ -7,14 +7,8 @@ import { asErrorLike } from '../../shared/errors.js';
  * 1. gemini-flash-lite-latest (fastest response ~2.0s)
  * 2. gemini-3.1-flash-lite (fast secondary lite ~2.6s)
  * 3. gemini-3.5-flash (high quality multimodal ~3.9s)
- * 4. gemini-3.8-flash (comprehensive reasoning fallback)
  */
-export const CANDIDATE_MODELS = [
-  'gemini-flash-lite-latest',
-  'gemini-3.1-flash-lite',
-  'gemini-3.5-flash',
-  'gemini-3.8-flash'
-];
+export const CANDIDATE_MODELS = ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite', 'gemini-3.5-flash'];
 
 const QUOTA_COOLDOWN_MS = 30 * 60 * 1000;
 const OVERLOAD_COOLDOWN_MS = 60 * 1000;

@@ -56,6 +56,7 @@ describe('ocrService', () => {
       expect(CANDIDATE_MODELS.length).toBeGreaterThanOrEqual(3);
       expect(CANDIDATE_MODELS).toContain('gemini-flash-lite-latest');
       expect(CANDIDATE_MODELS).toContain('gemini-3.5-flash');
+      expect(CANDIDATE_MODELS).not.toContain('gemini-3.8-flash');
     });
 
     it('reuses cached GoogleGenAI client for the same API key', () => {

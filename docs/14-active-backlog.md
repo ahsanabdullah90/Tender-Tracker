@@ -12,10 +12,10 @@ This document tracks **active operational monitoring and completed feature works
 
 - **`GOV-10` allowlist:** six files between 505 and 549 lines keep reasoned entries (`system.routes.ts`, `overlays.tsx`, `vaultCardExtractor.ts`, `dossierManager.ts`, `schema.ts`, `worldbankAdapter.ts`). Split them the same way if wanted.
 - **Keyword assistant ideas deferred by the operator:** "catch missed tenders" (words for semantic-only matches) and "start a domain from a sentence".
-- **OCR model cost:** `CANDIDATE_MODELS` in `geminiClient.ts` still ends with `gemini-3.8-flash`, whose price doubles on 2027-01-01.
-- **Counter pruning:** the daily `ai_keyword_calls_YYYY-MM-DD` rows in `app_settings` are not pruned by `pruneOldDailyVisionCounters` (the Vision and text counters are).
 
 **Completed follow-ups (2026-12-02 to 2026-12-03, all merged into `main`).** Each was one commit with its tests and docs; details are in `docs/12`.
+
+- **OCR model cost & daily counter pruning (done, 2026-12-03):** removed `gemini-3.8-flash` from `CANDIDATE_MODELS` (`geminiClient.ts`) ahead of 2027-01-01 and extended `pruneOldDailyVisionCounters` (`systemRepo.ts`) to prune expired `ai_keyword_calls_YYYY-MM-DD` rows.
 
 - **F1 — Stale docs (done):** `docs/14` merge status, `docs/13` dates and the HLT-4 row, `docs/06` status count and `Lost` transitions, `docs/09` scope note. `docs/03` already listed `Lost` in the `pipeline_status` row, so it needed no change.
 - **F2 — Waves gaps (done):** (a) `StandaloneTenderDetail.tsx` opens any tender by id from `GET /api/tenders/:id` in a slide-over, whatever its stage; Agency History links and Ctrl+K results use it, and it offers _Show in Inbox / Pipeline_. (b) A successful restore sends the SSE event `data_restored`; every other tab and the desktop window show a _Reload_ notice (the restoring tab keeps its own banner). Decision: one server event instead of a `BroadcastChannel`, because it also reaches the desktop window and other browsers, and the app already keeps one SSE stream open per tab.

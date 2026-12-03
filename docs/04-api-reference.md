@@ -254,7 +254,7 @@ Returns the current Vision OCR (Gemini) and Text AI (DeepSeek / OpenAI-compatibl
     "configured": true,
     "maskedKey": "AIza••••1234",
     "model": "Gemini Flash (Multi-Model Failover)",
-    "candidateModels": ["gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash"],
+    "candidateModels": ["gemini-flash-lite-latest", "gemini-3.1-flash-lite", "gemini-3.5-flash"],
     "textEngine": {
       "configured": true,
       "maskedKey": "sk-1••••abcd",
