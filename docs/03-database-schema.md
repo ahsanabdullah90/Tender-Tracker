@@ -74,6 +74,7 @@ erDiagram
         text location
         text description
         text bid_brief
+        text gap_report
         text cached_dossiers
         text attachment_urls
         text extracted_text
@@ -375,7 +376,7 @@ Key-value storage for application configuration managed directly via the UI:
 - **`deleted_portals`**: Tombstone registry (`portal_id TEXT PRIMARY KEY`, `deleted_at TEXT DEFAULT CURRENT_TIMESTAMP`) preserving operator-deleted or retired portals (`HLT-7`) across restarts.
 - **`deleted_tenders`**: Suppression registry (`id`, `canonical_id`, `closing_date`, `deleted_at`, `reason`) preventing deleted, passed-and-retired, or auto-expired notices from being re-downloaded and re-inserted on subsequent crawls:
   - `reason`: Provenance of deletion (`'user'`, `'auto-expired'`, `'stale'` for undated listings already too old at ingest, `'no-track-match'`, `'legacy'`). Passed tenders removed after `retention_passed_days` are deleted without a suppression row.
-  - Suppression expiry & unblocking: Undated suppressions expire after 120 days. Auto-expired suppressions are automatically lifted if a re-scan finds a new future closing date (`F4`). User-initiated deletions are never unblocked.
+  - Suppression expiry & unblocking: Undated suppressions expire after 120 days. Auto-expired suppressions are automatically lifted if a re-scan finds a new future closing date (`F4`), and prior `'no-track-match'` suppressions are lifted (`liftNoTrackMatch: true` in `ingestPipeline.ts`) when updated domain keywords match a listing. User-initiated deletions (`'user'`) are never unblocked.
 - **`pending_file_purges`**: Retry queue (`id`, `folder_path`, `attempts`, `last_error`, `created_at`) for dossier folders locked by Windows file handles at deletion time (`dossierStore.ts`).
 
 ---

@@ -1,6 +1,6 @@
 # 13. Quality Standard & Requirements Register
 
-**Last updated:** 2026-12-03 · **Applies to:** v1.9.0 · **Register re-checked:** 2026-12-03 (every enforcing file and test named below exists in the code, and each named function was confirmed in the file cited; no rule or threshold changed; status changes since 2026-11-13 are recorded in [`12-decisions-and-changelog.md`](./12-decisions-and-changelog.md))
+**Last updated:** 2026-12-04 · **Applies to:** v1.9.0 · **Register re-checked:** 2026-12-04 (every enforcing file and test named below exists in the code, and each named function was confirmed in the file cited; no rule or threshold changed; status changes since 2026-11-13 are recorded in [`12-decisions-and-changelog.md`](./12-decisions-and-changelog.md))
 
 ## 1. Purpose and authority
 
@@ -77,7 +77,7 @@ Every requirement below exists to protect one of these.
 | SCR-1 | Fixed selectors run first; AI extraction runs only when they return 0 items on a 200 page that has procurement words and is not an explicit empty state. | `portalScrape.ts` `scrapePortal`, `parserHelpers.ts` `hasProcurementSignals` | `tests/unit/system-governance.test.ts`, `tests/scraper/crawler.test.ts` | Tested |
 | SCR-2 | A 0-item scan keeps the portal's URL unchanged and records a warning in `last_error_message`. | `crawlerEngine.ts` | `tests/scraper/crawler.test.ts` | Tested |
 | SCR-3 | A Cloudflare challenge or login wall sets the portal to `hitl_required` with the reason recorded. | `crawlerEngine.ts`, `portalScrape.ts`, `playwrightEngine.ts` | `tests/scraper/playwright.test.ts` | Tested |
-| SCR-4 | A portal with a `pagination` setting is read page by page until a page returns 0 items, every item on a page is already known, or `maxPages` is reached. (F1) | `portalScrape.ts`, `portalList.ts` | `tests/scraper/crawler.test.ts` (lines 1710–1760), confirmed live via `pages_scanned` | Tested & proven live |
+| SCR-4 | A portal with a `pagination` setting is read page by page until a page returns 0 items, every item on a page is already known (except closing-date-descending APIs such as `sppra`, which scan until `lastSubmissionDate < today` PKT), or `maxPages` is reached. (F1) | `portalScrape.ts`, `sppraApi.ts`, `portalList.ts` | `tests/scraper/crawler.test.ts` (lines 1710–1760), `tests/unit/sppra-api.test.ts`, confirmed live via `pages_scanned` | Tested & proven live |
 | SCR-5 | Transient timeouts are retried with backoff and never trigger the healer. (B7) | `portalScrape.ts` | `tests/scraper/healer-rules.test.ts`, `tests/scraper/crawler.test.ts` | Tested |
 | SCR-6 | Navigation rows are not ingested as tenders, and logos or stamps are not collected as tender documents. (C2, B5) | `src/server/scrapers/parserHelpers.ts` (`isNavigationRow`, `collectRowAttachments`, re-exported by `portalParsers.ts`) | `tests/scraper/crawler.test.ts` | Tested |
 | SCR-7 | HTML is decoded from the complete response buffer using the declared charset, defaulting to UTF-8. (C4) | `src/server/scrapers/htmlFetcher.ts` (`fetchHtmlWithMetadata`) | `tests/scraper/dossierManager.test.ts` | Tested |
@@ -154,7 +154,7 @@ Every requirement below exists to protect one of these.
 | RET-1 | The undated age limit is 90 days and is the same constant at ingest, in retention and in the Inbox. (A2) | `UNDATED_MAX_AGE_DAYS` in `tenderLifecycleRepo.ts` (used by `ingestPipeline.ts` and `retention.ts`) | `tests/scraper/retention.test.ts` | Tested |
 | RET-2 | A publish date inferred from an upload folder is never used for ageing; `created_at` is used instead. (A2) | `tenderLifecycleRepo.ts` (`UNDATED_AGE_ANCHOR_SQL`) | `tests/scraper/retention.test.ts` | Tested |
 | RET-3 | Every deletion is recorded in `deleted_tenders` with a `reason`. (G3) | `tenderLifecycleRepo.ts` (`deleteTenders`, `recordTenderSuppression`) | `tests/scraper/retention.test.ts`, `tests/db/db.test.ts` | Tested |
-| RET-4 | A suppression with `reason = 'user'` is permanent. An `auto-expired` suppression is lifted when a later scan finds a future closing date. An undated suppression expires after 120 days. (F4, B8) | `tenderLifecycleRepo.ts` (`isTenderSuppressed`) | `tests/scraper/retention.test.ts` | Tested |
+| RET-4 | A suppression with `reason = 'user'` is permanent. An `auto-expired` suppression is lifted when a later scan finds a future closing date, and a `no-track-match` suppression is lifted (`liftNoTrackMatch: true`) once updated domain keywords match a listing. An undated suppression expires after 120 days. (F4, B8) | `tenderLifecycleRepo.ts` (`isTenderSuppressed`), `ingestPipeline.ts` | `tests/scraper/retention.test.ts` | Tested |
 | RET-5 | A tender with `needs_review = 1` is never auto-expired. | `retention.ts`, `tenderLifecycleRepo.ts` | `tests/scraper/retention.test.ts` | Tested |
 | RET-6 | Dossier files of a Passed tender are purged 2 minutes after it is passed, and an Undo is offered during that window. | `dossierStore.ts`, `tenderLifecycleRepo.ts` `pending_file_purges` | `tests/unit/dossier-store.test.ts` | Tested |
 | RET-7 | A Passed tender keeps its `status_notes`; a tender that was ever in the Pipeline also keeps its description, history and corrigenda. (B2) | `tenderLifecycleRepo.ts` (`slimPassedTenders`) | `tests/db/db.test.ts` | Tested |
@@ -206,7 +206,7 @@ Every requirement below exists to protect one of these.
 
 | ID | Requirement | Enforced in | Proven by | Status |
 |---|---|---|---|---|
-| AI-1 | A failed Gemini call falls through the 4-model chain in order. | `geminiClient.ts` `generateWithFallback` (re-exported by `ocrService.ts`) | `tests/scraper/ocrService.test.ts` | Tested |
+| AI-1 | A failed Gemini call falls through the 3-model chain (`gemini-flash-lite-latest` $\rightarrow$ `gemini-3.1-flash-lite` $\rightarrow$ `gemini-3.5-flash`) in order. | `geminiClient.ts` `generateWithFallback` (re-exported by `ocrService.ts`) | `tests/scraper/ocrService.test.ts` | Tested |
 | AI-2 | Malformed JSON from the model is repaired or rejected, never stored as-is. | `ocrResponseParser.ts` `parseAndRepairTenderJson` (re-exported by `ocrService.ts`) | `tests/scraper/ocrService.test.ts` | Tested |
 | AI-3 | No deadline is auto-expired on AI output alone. See `DL-7`. | `dateParser.ts` | `tests/unit/crawler-date.test.ts` | Tested |
 

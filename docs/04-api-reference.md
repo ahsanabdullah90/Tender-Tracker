@@ -7,7 +7,7 @@ All backend routes are mounted under the `/api` prefix via `src/server/routes/in
 - `scan.routes.ts`
 - `firmVault.routes.ts`
 - `proposals.routes.ts`
-- `system.routes.ts` (backup and export endpoints are registered from `systemBackupRoutes.ts` and `systemExportRoutes.ts`)
+- `system.routes.ts` (backup, digest, and export endpoints are registered from `systemBackupRoutes.ts`, `systemDigestRoutes.ts`, and `systemExportRoutes.ts`)
 
 The server responds with `application/json` unless streaming files or Server-Sent Events.
 

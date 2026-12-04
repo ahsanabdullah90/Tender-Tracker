@@ -78,7 +78,7 @@ At the beginning of each business day:
 2. **Check Network Status (Sidebar Footer)**:
    - Confirm the indicator shows **`Healthy`** (`Slow` pauses deep scans and background document queues while keeping quick scans available; `Offline` pauses all network tasks cleanly). Click **Recheck** if you just switched connections.
 3. **Review the Today page and the notification bell**:
-   - Check if any portal needs human verification (`hitl_required`). If so, click **Launch browser**, solve the challenge or sign in, and click **I've finished**.
+   - Check if any portal needs human verification (`hitl_required`). On the verification banner click **Open \<full portal name\>**, complete the challenge or sign in, and close the window (or click **Done, resume scan**); on the **Portals** page use **Verify now** → **I've finished**, or **Launch browser** on **Today**.
    - Check if any portal is in `error` state (Today → portals needing attention, or the **Portals** page).
 4. **Review Corrigenda**:
    - Check Today (amendments to review) or the bell for unacknowledged amendments. Click to inspect updated closing deadlines or modified scopes.

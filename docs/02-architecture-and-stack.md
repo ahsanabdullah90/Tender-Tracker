@@ -33,7 +33,7 @@ graph TD
         Embedding[embeddingService.ts & embeddingBackfill.ts: 384-D MiniLM Vector Spaces]
         DossierMgr[dossierManager.ts & dossierStore.ts: Abortable Cache & Reconciler]
         Repos[src/server/db/repositories/*.ts, migrations.ts & schema.ts: Versioned SQLite Layer]
-        OCR[ocrService.ts & localOcrService.ts: 4-Model Gemini Pool + Offline Tesseract OCR]
+        OCR[ocrService.ts & localOcrService.ts: 3-Model Gemini Pool + Offline Tesseract OCR]
         URLSafety[urlSafety.ts & logger.ts: SEC-5 SSRF Guard & Secret-Redacting Logs]
         BrowserEngine[playwrightEngine.ts & portalAuth.ts]
     end
@@ -48,7 +48,7 @@ graph TD
 
     subgraph External [External Web & AI Services]
         GovPortals[23 Canonical Procurement Portals]
-        GeminiAPI[Google AI Studio: 4-Model Failover Pool; text AI: DeepSeek or Anthropic Claude]
+        GeminiAPI[Google AI Studio: 3-Model Failover Pool; text AI: DeepSeek or Anthropic Claude]
     end
 
     AppShell -->|REST Fetch & Network Check| API
