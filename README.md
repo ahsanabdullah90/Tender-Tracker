@@ -1,6 +1,6 @@
 # Tender Tracker - Pakistan Procurement Watchdog
 
-Autonomous procurement scout and opportunity command center monitoring 23 Pakistani statutory authorities, provincial PPRAs, federal ministries, skill development boards, aggregators, and multilateral agencies (including UNDP Pakistan, World Bank Pakistan, and ADB Pakistan).
+Autonomous procurement scout and opportunity command center monitoring 27 Pakistani statutory authorities, provincial PPRAs, federal ministries, skill development boards, aggregators, and multilateral agencies (including UNDP Pakistan, World Bank Pakistan, and ADB Pakistan).
 
 ## Quick Start (Windows 11)
 
@@ -72,7 +72,7 @@ npm run test:a11y
 # Run all tests with coverage; fails below the QA-2 floor in vitest.config.ts (CI runs this)
 npm run test:coverage
 
-# Probe live connectivity for all 23 canonical procurement portals
+# Probe live connectivity for all 27 canonical procurement portals
 npm run probe:portals
 
 # Launch standalone desktop window + Windows system tray

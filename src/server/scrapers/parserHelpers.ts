@@ -337,12 +337,27 @@ export function hasProcurementSignals(html: string): boolean {
 
 /**
  * Extracts an ASP.NET __doPostBack form payload from an HTML page for navigating to `targetPage`.
+ * Supports numbered pagers (e.g. RadGrid `.rgNumPart`) as well as sequential `Next` postbacks
+ * (e.g. `lnkNext`) on single-step pagers when no numbered links exist.
  */
 export function buildAspNetPostBackBody(html: string, targetPage: number): string | null {
   const $ = cheerio.load(html);
-  const pagerLink = $('.rgNumPart a, .pagination a, a[href*="__doPostBack"]')
+  let pagerLink = $('.rgNumPart a, .pagination a, a[href*="__doPostBack"]')
     .filter((_, a) => $(a).text().replace(/\s+/g, ' ').trim() === String(targetPage))
     .first();
+
+  if (!pagerLink.length && targetPage > 1 && $('.rgNumPart a').length === 0) {
+    pagerLink = $('a[href*="__doPostBack"]')
+      .filter((_, a) => {
+        const el = $(a);
+        const cls = (el.attr('class') || '').toLowerCase();
+        if (el.attr('disabled') !== undefined || /\bdisabled\b/.test(cls)) return false;
+        const text = el.text().replace(/\s+/g, ' ').trim();
+        const id = el.attr('id') || '';
+        return /^next(?:\s*[»›>])?$/i.test(text) || /(?:lnknext|btnnext|nextpage)/i.test(id);
+      })
+      .first();
+  }
   if (!pagerLink.length) return null;
 
   const rawJs = `${pagerLink.attr('href') || ''} ${pagerLink.attr('onclick') || ''}`;
@@ -353,12 +368,13 @@ export function buildAspNetPostBackBody(html: string, targetPage: number): strin
   if (!form.length) return null;
 
   const params = new URLSearchParams();
-  form.find('input').each((_, el) => {
+  form.find('input, select').each((_, el) => {
     const name = $(el).attr('name');
     const type = ($(el).attr('type') || '').toLowerCase();
     if (!name || type === 'submit' || type === 'button' || type === 'image' || type === 'reset') return;
     if ((type === 'checkbox' || type === 'radio') && !$(el).is(':checked')) return;
-    params.set(name, $(el).attr('value') || '');
+    const rawVal = $(el).is('select') ? $(el).val() : $(el).attr('value');
+    params.set(name, String(rawVal ?? ''));
   });
   params.set('__EVENTTARGET', m[1]);
   params.set('__EVENTARGUMENT', m[2]);

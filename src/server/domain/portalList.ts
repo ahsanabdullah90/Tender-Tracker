@@ -237,6 +237,62 @@ export const PORTAL_DEFINITIONS: PortalDefinition[] = [
     accessMode: 'public',
     verifiedStatus: 'Working — Handled via SSL-tolerant agent'
   },
+  {
+    id: 'kpitb',
+    name: 'Khyber Pakhtunkhwa Information Technology Board (KPITB)',
+    category: 'Tech & Skills',
+    tier: 'http',
+    baseUrl: 'https://kpitb.gov.pk',
+    tendersUrl: 'https://kpitb.gov.pk/tender',
+    fileCode: 'KPITB',
+    description: 'Provincial IT board digital transformation, consultancy RFPs & training procurements',
+    defaultKeywords: ['rfp', 'consultancy', 'it equipment', 'software', 'training', 'digital'],
+    accessMode: 'public',
+    verifiedStatus: 'Working — Paginated KPITB SSR tenders (?page=N) + direct PDFs',
+    pagination: { kind: 'query', param: 'page', maxPages: 3, quickMaxPages: 2, deepMaxPages: 4 }
+  },
+  {
+    id: 'kptevta',
+    name: 'KP Technical Education & Vocational Training Authority (KP-TEVTA)',
+    category: 'Tech & Skills',
+    tier: 'http',
+    baseUrl: 'https://kptevta.gov.pk',
+    tendersUrl: 'https://kptevta.gov.pk/category/tender/',
+    fileCode: 'KPTEVTA',
+    description:
+      'Khyber Pakhtunkhwa TVET colleges, ERP & vocational training procurements via WP REST API & SSR archive',
+    defaultKeywords: ['tvet', 'training', 'erp', 'solarization', 'equipment', 'vocational'],
+    accessMode: 'public',
+    verifiedStatus: 'Working — Live KP-TEVTA WP REST v2 API (categories 9,37) + SSR archive fallback',
+    pagination: { kind: 'api', maxPages: 3, quickMaxPages: 2, deepMaxPages: 5 }
+  },
+  {
+    id: 'stevta',
+    name: 'Sindh Technical Education & Vocational Training Authority (STEVTA)',
+    category: 'Tech & Skills',
+    tier: 'http',
+    baseUrl: 'https://stevta.gos.pk',
+    tendersUrl: 'https://stevta.gos.pk/Tenders.aspx',
+    fileCode: 'STEVTA',
+    description: 'Sindh technical and vocational institutes outsourcing, faculty & equipment tenders',
+    defaultKeywords: ['tvet', 'vocational', 'it equipment', 'training', 'faculty', 'outsourcing'],
+    accessMode: 'public',
+    verifiedStatus: 'Working — STEVTA ASP.NET WebForms cards + lnkNext postback + Downloads/*.pdf',
+    pagination: { kind: 'postback', maxPages: 2, quickMaxPages: 2, deepMaxPages: 3 }
+  },
+  {
+    id: 'sef',
+    name: 'Sindh Education Foundation (SEF)',
+    category: 'Tech & Skills',
+    tier: 'http',
+    baseUrl: 'https://sef.org.pk',
+    tendersUrl: 'https://sef.org.pk/tender',
+    fileCode: 'SEF',
+    description: 'Sindh Education Foundation school support, assessment, audit & consultancy tenders',
+    defaultKeywords: ['education', 'printing', 'stationery', 'audit', 'assessment', 'consultancy'],
+    accessMode: 'public',
+    verifiedStatus: 'Working — SEF SSR DataTables board (open tenders filtered from awarded rows)'
+  },
 
   // 4. International & Multilateral Agencies
   {

@@ -74,11 +74,11 @@ describe('Portal contract tests', () => {
     vi.useRealTimers();
   });
 
-  it('accounts for all 23 portals: a fixture, a synthetic fixture, or a stated reason', () => {
+  it('accounts for all 27 portals: a fixture, a synthetic fixture, or a stated reason', () => {
     const covered = new Set([...captured.map(c => c.dir), ...synthetic, ...Object.keys(NOT_COVERED)]);
     const missing = PORTAL_DEFINITIONS.map(p => p.id).filter(id => !covered.has(id));
     expect(missing).toEqual([]);
-    expect(PORTAL_DEFINITIONS).toHaveLength(23);
+    expect(PORTAL_DEFINITIONS).toHaveLength(27);
   });
 
   for (const { dir, html, expected } of captured) {

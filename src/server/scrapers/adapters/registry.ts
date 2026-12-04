@@ -2,6 +2,7 @@ import * as cheerio from 'cheerio';
 import { ScrapeResult, sanitizeScrapedItems } from '../parserHelpers.js';
 import { detectHtmlAccessBlock } from './guards.js';
 import { ndmaAdapter, fdeAdapter, psdfAdapter, ungmAdapter } from './agencyAdapters.js';
+import { kpitbAdapter, kptevtaAdapter, stevtaAdapter, sefAdapter } from './sindhKpEducationAdapters.js';
 import { bppraAdapter } from './bppraAdapter.js';
 import { gbppraAdapter } from './gbppraAdapter.js';
 import { sppraAdapter } from './sppraAdapter.js';
@@ -26,6 +27,10 @@ export const PORTAL_ADAPTERS: readonly PortalAdapter[] = [
   ndmaAdapter,
   fdeAdapter,
   psdfAdapter,
+  kpitbAdapter,
+  kptevtaAdapter,
+  stevtaAdapter,
+  sefAdapter,
   bppraAdapter,
   gbppraAdapter,
   sppraAdapter,

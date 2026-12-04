@@ -56,6 +56,27 @@ export function isAdbDetailDiscoveryUrl(url: string, portalId?: string | null): 
   return (/adb\.org/i.test(url) || portalId === 'adb') && /\/projects\/tenders\/[^/?#]+/i.test(url);
 }
 
+export function isKpTevtaDetailDiscoveryUrl(url: string, portalId?: string | null): boolean {
+  if (!isHttpUrl(url) || isDirectDocumentUrl(url)) return false;
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase();
+    if (host !== 'kptevta.gov.pk' && host !== 'www.kptevta.gov.pk' && portalId !== 'kptevta') {
+      return false;
+    }
+    const pathname = parsed.pathname.toLowerCase();
+    if (!pathname || pathname === '/') return false;
+    if (
+      /^\/(?:category|tenders|procurement-section|downloads|author|page|wp-content|wp-json)(?:\/|$)/i.test(pathname)
+    ) {
+      return false;
+    }
+    return pathname.length > 1;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Dedicated tender detail pages whose listing row omits downloadable PDF/attachment links,
  * so the background worker must inspect the detail page HTML once to discover them.
@@ -71,6 +92,7 @@ export function isDetailPageDiscoveryUrl(url?: string | null, portalId?: string 
   if (isUndpDetailDiscoveryUrl(url, portalId)) return true;
   if (isWorldBankDetailDiscoveryUrl(url, portalId)) return true;
   if (isAdbDetailDiscoveryUrl(url, portalId)) return true;
+  if (isKpTevtaDetailDiscoveryUrl(url, portalId)) return true;
   return false;
 }
 
