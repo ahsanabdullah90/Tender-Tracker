@@ -48,6 +48,7 @@ tests/
    Every database integration test generates an ephemeral temporary directory (e.g., `AppData/Local/Temp/tt-suite-temp-*`).
 2. **Production Guard**:
    `tests/setup/node-setup.ts` validates that `TENDER_DATA_DIR` is set and does **not** resolve to the repository's production `data/` directory. If a test accidentally references `data/`, an immediate exception is thrown before any SQLite connection opens.
+   It also clears `OneDrive`, `OneDriveConsumer` and `OneDriveCommercial`, so the OneDrive bid folder suites (`tests/unit/bid-folder-naming.test.ts`, `tests/unit/bid-folder-sync.test.ts` with an injected Recycle Bin, `tests/api/bid-folder-routes.test.ts`, `tests/ui/bid-folders.test.tsx`) only ever write to temporary folders.
    `vitest.config.ts` sets `TZ=UTC` for every run, matching the GitHub CI runners, so a date that only parses correctly on a PKT machine fails locally too.
 3. **Hermetic Offline Testing & 50 KB Fixture Cap**:
    Scraper and contract tests run against local static HTML fixtures in `tests/fixtures/portals/` (each verified $\le 50\text{ KB}$ and scrubbed of personal contact details) or programmatic PDF/DOCX buffers in `tests/fixtures/documents/buildFixtures.ts`. No live internet connections are required in automated test runs.

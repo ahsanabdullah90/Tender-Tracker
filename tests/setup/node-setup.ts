@@ -10,6 +10,11 @@ if (!process.env.TENDER_DATA_DIR) {
 
 assertSafeTestDataDir();
 
+// OneDrive bid folders must never default to the operator's real OneDrive during tests.
+delete process.env.OneDrive;
+delete process.env.OneDriveConsumer;
+delete process.env.OneDriveCommercial;
+
 // Deterministic at-rest secret key so suites never spawn DPAPI or write data/secret.key.
 if (!process.env.TT_SECRET_KEY) {
   process.env.TT_SECRET_KEY = Buffer.alloc(32, 7).toString('base64');

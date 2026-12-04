@@ -9,13 +9,14 @@ describe('Settings & Data sub-nav (3.7)', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('lists five sections in order with Danger zone last, each controlling a tabpanel', () => {
+  it('lists six sections in order with Danger zone last, each controlling a tabpanel', () => {
     render(<DataTab onClearInbox={vi.fn()} onEraseAll={vi.fn()} />);
     const tabs = screen.getAllByRole('tab');
     expect(tabs.map(t => t.textContent)).toEqual([
       'Appearance',
       'AI & quotas',
       'Alerts & export',
+      'OneDrive folders',
       'Storage & logs',
       'Danger zone'
     ]);

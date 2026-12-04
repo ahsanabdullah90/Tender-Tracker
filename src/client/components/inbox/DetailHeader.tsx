@@ -15,6 +15,7 @@ import {
 import type { Tender } from '../../../shared/types';
 import { isSafeHttpUrl } from '../../../shared/documentUtils';
 import { Button, Chip, MenuButton } from '../../ui';
+import { BidFolderButton } from './BidFolderButton';
 import {
   deadlineProvenance,
   formatCountdown,
@@ -207,6 +208,8 @@ export function DetailHeader({
             <ExternalLink aria-hidden="true" className="h-4 w-4" />
           </a>
         )}
+
+        <BidFolderButton tender={tender} />
 
         <MenuButton
           label="More actions"

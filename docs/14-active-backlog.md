@@ -8,7 +8,9 @@ This document tracks **active operational monitoring and completed feature works
 
 ## 0. Open Items & Recent Follow-ups
 
-**Open now:** none (every backlog item and `GOV-10` file split is complete).
+**Open now:**
+
+- **OneDrive bid folders (built, 2026-12-04, branch `feat/onedrive-bid-folders`, awaiting merge):** tracked bids get a folder in `DNK Work\Opportunities\To Be Decided`; Pass or back to Inbox sends it to the Recycle Bin; Won/Lost untouched. Remaining after merge: turn it on, link the operator's existing folders to tracked bids once (one-time clean-up), and add the coordination paragraph to the operator's Claude daily sync. Details in `docs/12`.
 
 **Completed follow-ups (2026-12-02 to 2026-12-04, all merged into `main`).** Each was one commit with its tests and docs; details are in `docs/12`.
 

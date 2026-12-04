@@ -35,8 +35,10 @@ import { normalizeExtractedDate } from '../domain/dateParser.js';
 import { saveManualDossier } from '../services/dossierManager.js';
 import { extractSingleOpportunityFromUrl } from '../scrapers/singleOpportunityExtractor.js';
 import { analyzeTenderComplianceGaps } from '../services/gapAnalyzer.js';
-import { asErrorLike } from '../../shared/errors.js';
+import { asErrorLike, reportIgnoredError } from '../../shared/errors.js';
 import { registerTenderDocumentRoutes } from './tenderDocumentRoutes.js';
+import { registerBidFolderRoutes } from './tenderBidFolderRoutes.js';
+import { defaultBidFolderSync } from '../services/bidFolderSync.js';
 
 const listTendersQuerySchema = v.object({
   track: v.optional(v.string()),
@@ -184,6 +186,8 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
     })
   );
 
+  registerBidFolderRoutes(router);
+
   router.get('/:id', (req, res) => {
     const tender = getTenderById(req.params.id);
     if (!tender) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
@@ -209,6 +213,8 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
     const { status, notes } = getValidatedBody<InferSchema<typeof updateStatusSchema>>(res, req);
     const success = updateTenderStatus(req.params.id, status, notes ?? undefined);
     if (!success) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+    // OneDrive bid folder follows the stage in the background; a folder problem never blocks tracking.
+    void defaultBidFolderSync.onStatusChanged(req.params.id).catch(err => reportIgnoredError('BidFolders', err));
     res.json({ success: true, status });
   });
 

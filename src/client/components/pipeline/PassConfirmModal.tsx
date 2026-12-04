@@ -79,6 +79,10 @@ export function PassConfirmModal({ tender, isOpen, onClose, onConfirmPass }: Pas
           Passing will archive this tender into the Passed list, slim its record, and delete its cached files after 2
           minutes. Operator notes and metadata are preserved.
         </p>
+        <p data-testid="pass-onedrive-note">
+          If this bid has a OneDrive folder, the whole folder, including files you added, moves to the Recycle Bin.
+          Anyone you shared it with loses it too.
+        </p>
         {errorMsg && (
           <div role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-danger">
             {errorMsg}

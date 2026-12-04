@@ -141,6 +141,16 @@ Updates the pipeline status of a tender.
   - `Lost` (submitted, not awarded; counts towards win rate)
   - `Passed` (chose not to bid)
 - **Response**: `200 OK` or `400 Bad Request`.
+- **Side effect**: when OneDrive bid folders are on, the bid's folder follows the new stage in the background (see the bid folder endpoints below); a folder problem never fails this request.
+
+### OneDrive bid folders: `GET /api/tenders/bid-folders`, `PUT /api/tenders/bid-folders/settings`, `POST /api/tenders/bid-folders/sync`
+Tracked bids (Under Review, Preparing Bid, Submitted) get a folder under the configured root, in the inbox subfolder, with documents in `01 Tender Documents`; Passed, Watching and New Opportunity send it to the Recycle Bin; Won and Lost leave it alone (`services/bidFolderSync.ts`).
+- `GET` returns `{settings: {enabled, root, inboxSubfolder, rootExists}, folders, pending, errors: [BidFolderStatus]}`.
+- `PUT …/settings` body `{enabled?, root?, inboxSubfolder?}` (`inboxSubfolder` must be one folder name, else `400`); returns the same summary and starts a sweep when enabled.
+- `POST …/sync` runs a sweep now and returns `{checked, errors, ...summary}`.
+
+### `GET /api/tenders/:id/bid-folder`, `POST /api/tenders/:id/bid-folder`, `POST /api/tenders/:id/bid-folder/link`, `POST /api/tenders/:id/bid-folder/open`
+Per-bid folder: `GET` returns `{tenderId, state: 'none'|'ok'|'pending'|'error'|'disabled', path, message, updatedAt}`; `POST` makes the folder now (bids tracked before the feature); `/link` body `{path}` adopts an existing folder inside the root (writes the marker, counts files already there as copied; `400` outside the root or for a folder of another bid); `/open` opens it in File Explorer (`404` without a folder). Unknown tenders return `404`.
 
 ### `PATCH /api/tenders/:id/notes`
 Saves operator notes on a specific tender.

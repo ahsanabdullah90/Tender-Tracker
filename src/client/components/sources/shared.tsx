@@ -3,7 +3,7 @@ import type { DigestSummary, DomainTrack, PortalHealth, SessionLogMeta } from '.
 import { Panel } from '../../ui';
 
 export type SourcesTab = 'keywords' | 'portals' | 'vault' | 'data' | 'settings';
-export type SettingsSubTab = 'appearance' | 'ai' | 'alerts' | 'storage' | 'danger';
+export type SettingsSubTab = 'appearance' | 'ai' | 'alerts' | 'onedrive' | 'storage' | 'danger';
 
 export type DigestAlertCounts = Pick<
   DigestSummary,

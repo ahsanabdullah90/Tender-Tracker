@@ -296,7 +296,8 @@ describe('docs-consistency (QA-4 Automated Documentation Consistency)', () => {
     const notOperatorSettings = new Set(['VITEST', 'DISPLAY', 'WAYLAND_DISPLAY']);
     const envNames = new Set<string>();
     for (const source of serverSources()) {
-      for (const match of source.matchAll(/process\.env\.([A-Z][A-Z0-9_]*)/g)) envNames.add(match[1]);
+      // Mixed case too: Windows sets names such as `OneDrive`.
+      for (const match of source.matchAll(/process\.env\.([A-Za-z_][A-Za-z0-9_]*)/g)) envNames.add(match[1]);
     }
     const undocumented = [...envNames].filter(name => !notOperatorSettings.has(name) && !doc11.includes(`\`${name}\``));
     expect(envNames.size).toBeGreaterThanOrEqual(10);

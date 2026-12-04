@@ -6,6 +6,7 @@ import { useResetOnChange } from '../../utils/hooks';
 import { AiSettingsPanel } from './AiSettingsPanel';
 import { AppearanceSection } from './AppearanceSection';
 import { AlertsExportPanel } from './AlertsExportPanel';
+import { BidFoldersPanel } from './BidFoldersPanel';
 import { DangerZonePanel } from './DangerZonePanel';
 import { BackupEntry, SettingsSubTab, SourcesScreenProps, StorageSummary } from './shared';
 import { StorageLogsPanel } from './StorageLogsPanel';
@@ -15,6 +16,7 @@ const SECTIONS: { id: SettingsSubTab; label: string; savesInstantly: boolean }[]
   { id: 'appearance', label: 'Appearance', savesInstantly: true },
   { id: 'ai', label: 'AI & quotas', savesInstantly: false },
   { id: 'alerts', label: 'Alerts & export', savesInstantly: false },
+  { id: 'onedrive', label: 'OneDrive folders', savesInstantly: true },
   { id: 'storage', label: 'Storage & logs', savesInstantly: true },
   { id: 'danger', label: 'Danger zone', savesInstantly: true }
 ];
@@ -207,6 +209,7 @@ export function DataTab({
           'alerts',
           <AlertsExportPanel storage={storage} onMessage={setMessage} onReload={load} onDirtyChange={markAlertsDirty} />
         )}
+        {panel('onedrive', <BidFoldersPanel active={subTab === 'onedrive'} onMessage={setMessage} />)}
         {panel(
           'storage',
           <StorageLogsPanel
