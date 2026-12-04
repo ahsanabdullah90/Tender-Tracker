@@ -327,9 +327,16 @@ const SUPPRESSION_ACTIVE_SQL = `
  *
  * An automatic suppression (auto-expired, stale, no track match) is lifted when the tender
  * reappears with a deadline that is in the future and later than the one it was suppressed with:
- * the deadline was extended after it expired (docs/15 F4). An operator deletion is never lifted.
+ * the deadline was extended after it expired (docs/15 F4). When `options.liftNoTrackMatch` is
+ * true (e.g. a listing now matches updated domain tracks), prior `no-track-match` suppressions
+ * are also lifted. Operator deletions (`reason = 'user'`) are never lifted.
  */
-export function isTenderSuppressed(id: string, canonicalId: string, scannedClosingDate?: string | null): boolean {
+export function isTenderSuppressed(
+  id: string,
+  canonicalId: string,
+  scannedClosingDate?: string | null,
+  options?: { liftNoTrackMatch?: boolean }
+): boolean {
   const hits = db
     .prepare(
       `
@@ -341,15 +348,16 @@ export function isTenderSuppressed(id: string, canonicalId: string, scannedClosi
   if (hits.length === 0) return false;
 
   const scannedMs = scannedClosingDate ? new Date(scannedClosingDate).getTime() : NaN;
-  if (!isNaN(scannedMs) && scannedMs > Date.now()) {
-    const liftable = hits.filter(
-      h => h.reason !== 'user' && (!h.closing_date || scannedMs > new Date(h.closing_date).getTime())
-    );
-    if (liftable.length === hits.length) {
-      const del = db.prepare('DELETE FROM deleted_tenders WHERE id = ?');
-      for (const h of liftable) del.run(h.id);
-      return false;
-    }
+  const hasFutureDeadline = !isNaN(scannedMs) && scannedMs > Date.now();
+  const liftable = hits.filter(h => {
+    if (h.reason === 'user') return false;
+    if (options?.liftNoTrackMatch && h.reason === 'no-track-match') return true;
+    return hasFutureDeadline && (!h.closing_date || scannedMs > new Date(h.closing_date).getTime());
+  });
+  if (liftable.length === hits.length) {
+    const del = db.prepare('DELETE FROM deleted_tenders WHERE id = ?');
+    for (const h of liftable) del.run(h.id);
+    return false;
   }
 
   const touch = db.prepare('UPDATE deleted_tenders SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?');

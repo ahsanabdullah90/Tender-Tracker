@@ -369,7 +369,23 @@ describe('Retention Lifecycle Daemon', () => {
     // Future closing date DOES lift auto-expired suppression
     expect(isTenderSuppressed(autoExpiredId, autoExpiredId, futureDate)).toBe(false);
 
-    db.prepare('DELETE FROM deleted_tenders WHERE id IN (?, ?)').run(userSuppressedId, autoExpiredId);
+    // Prior no-track-match suppression stays suppressed unless liftNoTrackMatch is enabled,
+    // and user deletions are never lifted even with liftNoTrackMatch: true.
+    const noTrackId = 'tender-no-track-match';
+    db.prepare(
+      `
+      INSERT INTO tenders (id, canonical_id, title, organization, portal_id, portal_name, direct_url, closing_date, pipeline_status)
+      VALUES (?, ?, 'Newly Aliased Org Tender', 'SE&LD', 'sppra', 'Sindh SPPRA', 'https://example.com/ntm', ?, 'New Opportunity')
+    `
+    ).run(noTrackId, noTrackId, futureDate);
+    deleteTenders([noTrackId], 'no-track-match');
+
+    expect(isTenderSuppressed(noTrackId, noTrackId, futureDate)).toBe(true);
+    expect(isTenderSuppressed(noTrackId, noTrackId, futureDate, { liftNoTrackMatch: true })).toBe(false);
+    expect(db.prepare('SELECT 1 FROM deleted_tenders WHERE id = ?').get(noTrackId)).toBeUndefined();
+    expect(isTenderSuppressed(userSuppressedId, userSuppressedId, futureDate, { liftNoTrackMatch: true })).toBe(true);
+
+    db.prepare('DELETE FROM deleted_tenders WHERE id IN (?, ?, ?)').run(userSuppressedId, autoExpiredId, noTrackId);
   });
 
   it('RET-5: tender with needs_review = 1 is NEVER auto-expired', () => {

@@ -10,13 +10,9 @@ import {
   type SppraEnvelope,
   buildSppraDownloadUrl
 } from '../services/sppraClient.js';
-import {
-  CLOSED_STATUS_RE,
-  resolvePaginationMaxPages,
-  shouldEarlyStopKnownPage,
-  KnownTenderStopEntry
-} from './scraperUtils.js';
+import { CLOSED_STATUS_RE, resolvePaginationMaxPages, KnownTenderStopEntry } from './scraperUtils.js';
 import { asErrorLike } from '../../shared/errors.js';
+import { endOfPktDayMs } from '../../shared/pktDate.js';
 
 export {
   SPPRA_API_BASE,
@@ -203,21 +199,26 @@ export async function fetchSppraTendersPage(
 }
 
 /**
- * Scrapes Sindh SPPRA via its official public EPADS JSON API with quick/deep pagination
- * and DB early-stop when page >= 2 repeats already-known unchanged notices.
+ * Scrapes Sindh SPPRA via its official public EPADS JSON API across the full open-deadline
+ * window (`quickMaxPages: 12` / `deepMaxPages: 20`) until `lastSubmissionDate < today` PKT.
+ * SPPRA sorts `getallpublictenders` by `lastSubmissionDate` DESC rather than `publishDate` DESC,
+ * so known-page early-stopping is intentionally bypassed to avoid skipping newly published
+ * shorter-deadline tenders on later pages.
  */
 export async function scrapeSppraPortal(
   portal: PortalDefinition,
   options?: {
     depth?: 'quick' | 'deep';
     knownMap?: Map<string, KnownTenderStopEntry> | null;
+    nowMs?: number;
     timeoutMs?: number;
     maxAttempts?: number;
     retryDelaysMs?: readonly number[];
   }
 ): Promise<ScrapeResult> {
   const depth = options?.depth === 'deep' ? 'deep' : 'quick';
-  const maxPages = resolvePaginationMaxPages(portal, depth, 2);
+  const maxPages = resolvePaginationMaxPages(portal, depth, 12);
+  const nowMs = options?.nowMs ?? Date.now();
 
   const allItems: RawScrapedItem[] = [];
   const seenKeys = new Set<string>();
@@ -244,9 +245,21 @@ export async function scrapeSppraPortal(
     pagesScanned++;
     if (records.length === 0) break;
 
-    const pageItems: RawScrapedItem[] = [];
+    let datedOnPage = 0;
+    let openDatedOnPage = 0;
 
     for (const rec of records) {
+      const rawCloseIso = parseSppraIsoDate(rec.lastSubmissionDate);
+      const closeMs = rawCloseIso ? endOfPktDayMs(rawCloseIso) : NaN;
+      if (Number.isFinite(closeMs)) {
+        datedOnPage++;
+        if (closeMs >= nowMs) {
+          openDatedOnPage++;
+        } else {
+          continue;
+        }
+      }
+
       const mapped = mapSppraRecordToScrapedTender(rec);
       if (!mapped) continue;
       const key = (mapped.referenceNo || mapped.directUrl || mapped.title).toLowerCase();
@@ -254,10 +267,9 @@ export async function scrapeSppraPortal(
       seenKeys.add(key);
 
       allItems.push(mapped);
-      pageItems.push(mapped);
     }
 
-    if (page >= 2 && shouldEarlyStopKnownPage(pageItems, options?.knownMap)) {
+    if (datedOnPage > 0 && openDatedOnPage === 0) {
       break;
     }
     if (records.length < SPPRA_DEFAULT_PAGE_SIZE) break;

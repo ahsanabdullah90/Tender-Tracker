@@ -278,11 +278,21 @@ describe('trackMatcher (Domain Track Matching & Word Boundary Logic)', () => {
         'MOFEPT',
         'Ignite',
         'PSEB',
-        'HEC'
+        'HEC',
+        'Reform Support Unit',
+        'SE&LD',
+        'School Education Dept',
+        'BBSYDP',
+        'ESEF',
+        'KPE&SED',
+        'KP-TEVTA',
+        'Sindh Higher Education Commission'
       ],
       negative_keywords: [
         'supply of',
         'purchase of',
+        'printing of',
+        'lab equipment',
         'furniture',
         'stationery',
         'civil works',
@@ -305,7 +315,7 @@ describe('trackMatcher (Domain Track Matching & Word Boundary Logic)', () => {
       is_active: 1
     };
 
-    it('matches education, PPP, and TVET service tenders from all 21 priority organization watch targets', () => {
+    it('matches education, PPP, and TVET service tenders from all priority organization watch targets', () => {
       const targetOrgs = [
         'PEF',
         'Punjab Education Foundation',
@@ -327,7 +337,15 @@ describe('trackMatcher (Domain Track Matching & Word Boundary Logic)', () => {
         'MOFEPT',
         'Ignite',
         'PSEB',
-        'HEC'
+        'HEC',
+        'Reform Support Unit',
+        'SE&LD',
+        'School Education Dept',
+        'BBSYDP',
+        'ESEF',
+        'KPE&SED',
+        'KP-TEVTA',
+        'Sindh Higher Education Commission'
       ];
 
       for (const org of targetOrgs) {
@@ -344,6 +362,41 @@ describe('trackMatcher (Domain Track Matching & Word Boundary Logic)', () => {
       }
     });
 
+    it('matches real Sindh and KP education/skills agency variants with punctuation and abbreviations', () => {
+      const sindhKpVariants = [
+        'Reform Support Unit School Education Dept',
+        'SE&LD Sindh',
+        'School Education Dept Government of Sindh',
+        'BBSYDP Sindh',
+        'ESEF Peshawar',
+        'KPE&SED',
+        'KP-TEVTA',
+        'Sindh Higher Education Commission'
+      ];
+
+      for (const org of sindhKpVariants) {
+        const res = matchTracks(
+          {
+            title: 'Hiring of Third-Party Monitoring and Institutional Capacity Assessment Services',
+            organization: org
+          },
+          [priorityOrgTrack]
+        );
+        expect(res.matchedTracks, `variant ${org}`).toEqual(['Priority Education & Skills Organizations']);
+        expect(res.matchScore).toBeGreaterThanOrEqual(30);
+      }
+
+      const streamEvents = matchTracks(
+        {
+          title: 'Organization of Sindh Stream Events 2027 for SE&LD Schools',
+          organization: 'Reform Support Unit School Education Dept'
+        },
+        [priorityOrgTrack]
+      );
+      expect(streamEvents.matchedTracks).toEqual(['Priority Education & Skills Organizations']);
+      expect(streamEvents.matchScore).toBeGreaterThanOrEqual(30);
+    });
+
     it('strictly excludes supply, civil construction, solar, gas, uniforms, vehicles, and food/catering even from priority organizations', () => {
       const blockedCases: Array<[string, string]> = [
         ['Punjab Education Foundation', 'Supply of Office Stationery and Printing Paper'],
@@ -353,7 +406,16 @@ describe('trackMatcher (Domain Track Matching & Word Boundary Logic)', () => {
         ['KPTEVTA Peshawar', 'Installation of Natural Gas Heating Pipeline'],
         ['PEIMA Lahore', 'Purchase of School Uniforms and Shoes for Students'],
         ['NAVTTC Islamabad', 'Procurement of Operational Vehicles and Vans'],
-        ['Higher Education Commission (HEC)', 'Hiring of Catering and Food Services for Annual Conference']
+        ['Higher Education Commission (HEC)', 'Hiring of Catering and Food Services for Annual Conference'],
+        [
+          'Reform Support Unit School Education Dept',
+          'Printing of Textbooks and Supply of Stationery for SE&LD Schools'
+        ],
+        ['SE&LD Sindh', 'Printing of Examination Answer Sheets for Secondary Schools'],
+        ['KP-TEVTA', 'Supply of Lab Equipment and Workshop Machinery'],
+        ['KPE&SED', 'Construction of Additional Classrooms and Civil Works'],
+        ['ESEF Peshawar', 'Purchase of School Furniture and Stationery'],
+        ['BBSYDP Sindh', 'Supply of Training Kits and Lab Equipment']
       ];
 
       for (const [org, title] of blockedCases) {

@@ -134,9 +134,10 @@ export async function processAndSaveTender(
   let formattedDate = formatClosingDate(item.closingDate || null);
 
   // Check if tender was manually deleted or auto-expired (suppression list stops re-adding). An
-  // auto-expired tender that reappears with a later, future deadline is let back in (F4).
+  // auto-expired tender that reappears with a later, future deadline is let back in (F4), and
+  // prior 'no-track-match' suppressions are lifted once updated track keywords match this tender.
   try {
-    if (isTenderSuppressed(tenderId, canonicalId, item.closingDate)) {
+    if (isTenderSuppressed(tenderId, canonicalId, item.closingDate, { liftNoTrackMatch: true })) {
       return { isNew: false, hasCorrigendum: false, matched: true };
     }
   } catch (err) {

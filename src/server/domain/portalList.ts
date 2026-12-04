@@ -69,7 +69,7 @@ export const PORTAL_DEFINITIONS: PortalDefinition[] = [
     defaultKeywords: ['masonry', 'solarization', 'curriculum', 'toner', 'infrastructure'],
     accessMode: 'public',
     verifiedStatus: 'Working — Live SPPRA EPADS public JSON API & DMS PDF downloads',
-    pagination: { kind: 'api', maxPages: 3, quickMaxPages: 2, deepMaxPages: 6 }
+    pagination: { kind: 'api', maxPages: 12, quickMaxPages: 12, deepMaxPages: 20 }
   },
   {
     id: 'kppra',

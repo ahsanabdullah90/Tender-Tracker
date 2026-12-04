@@ -97,31 +97,48 @@ describe('Sindh SPPRA EPADS API module', () => {
     ).toBeNull();
   });
 
-  it('paginates scrapeSppraPortal and stops early on known unchanged quick-scan pages', async () => {
+  it('configures SPPRA catalog pagination for 12 quick pages and 20 deep pages', () => {
+    const spPortal = PORTAL_DEFINITIONS.find(p => p.id === 'sppra');
+    expect(spPortal?.pagination).toMatchObject({
+      kind: 'api',
+      maxPages: 12,
+      quickMaxPages: 12,
+      deepMaxPages: 20
+    });
+  });
+
+  it('continues past known unchanged pages when closing dates remain open to capture shorter-deadline tenders', async () => {
     const spPortal = PORTAL_DEFINITIONS.find(p => p.id === 'sppra')!;
-    const makeRec = (n: number) => ({
+    const nowMs = Date.parse('2026-12-04T05:00:00Z');
+    const makeRec = (n: number, lastSubmissionDate: string) => ({
       publishedDocumentID: 700000 + n,
       name: `Sindh Solarization Tender Package ${n}`,
       tenderNumbers: `EPADS-S-2611000${n}`,
       departmentName: 'Sindh Energy Dept',
       statusName: 'In-Progress',
       location: 'Hyderabad',
-      lastSubmissionDate: '2026-12-25T11:00:00'
+      lastSubmissionDate
     });
 
     const fetchMock = vi.fn().mockImplementation(async (_url: string, init: any) => {
       const body = JSON.parse(init.body);
       const page = Number(body.pagination.pageNumber);
-      const records = Array.from({ length: 50 }, (_, i) => makeRec((page - 1) * 50 + i + 1));
+      const records =
+        page === 1
+          ? Array.from({ length: 50 }, (_, i) => makeRec(i + 1, '2026-12-30T11:00:00'))
+          : page === 2
+            ? Array.from({ length: 50 }, (_, i) => makeRec(50 + i + 1, '2026-12-25T11:00:00'))
+            : Array.from({ length: 20 }, (_, i) => makeRec(100 + i + 1, '2026-12-18T11:00:00'));
       return {
         ok: true,
         status: 200,
-        json: async () => ({ data: { totalRecords: 500, records }, success: true })
+        json: async () => ({ data: { totalRecords: 120, records }, success: true })
       };
     });
     global.fetch = fetchMock as any;
 
-    // Known map marks all page-2 items as already known & unchanged -> should stop after page 2
+    // Known map marks all page-2 items as already known & unchanged; must NOT early-stop because
+    // SPPRA sorts by closing date DESC and newly published 15-day tenders sit on later pages.
     const knownMap = new Map<string, { closing_date?: string | null; title?: string | null }>();
     for (let n = 51; n <= 100; n++) {
       knownMap.set(
@@ -135,11 +152,60 @@ describe('Sindh SPPRA EPADS API module', () => {
 
     const res = await scrapeSppraPortal(
       { ...spPortal, pagination: { kind: 'api', maxPages: 4, quickMaxPages: 4, deepMaxPages: 6 } },
-      { depth: 'quick', knownMap }
+      { depth: 'quick', knownMap, nowMs }
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(res.pagesScanned).toBe(3);
+    expect(res.items).toHaveLength(120);
+  });
+
+  it('filters expired records on boundary pages and stops once a page has only expired dated records', async () => {
+    const spPortal = PORTAL_DEFINITIONS.find(p => p.id === 'sppra')!;
+    const nowMs = Date.parse('2026-12-04T05:00:00Z');
+    const makeRec = (n: number, lastSubmissionDate: string) => ({
+      publishedDocumentID: 705000 + n,
+      name: `Sindh Drainage Tender Package ${n}`,
+      tenderNumbers: `EPADS-S-2612000${n}`,
+      departmentName: 'Sindh Irrigation Dept',
+      statusName: 'In-Progress',
+      location: 'Sukkur',
+      lastSubmissionDate
+    });
+
+    const fetchMock = vi.fn().mockImplementation(async (_url: string, init: any) => {
+      const body = JSON.parse(init.body);
+      const page = Number(body.pagination.pageNumber);
+      if (page === 1) {
+        // Boundary page: 30 open (>= 2026-12-04 PKT) + 20 expired (< 2026-12-04 PKT)
+        const open = Array.from({ length: 30 }, (_, i) => makeRec(i + 1, '2026-12-04T11:00:00'));
+        const expired = Array.from({ length: 20 }, (_, i) => makeRec(30 + i + 1, '2026-12-03T11:00:00'));
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { totalRecords: 200, records: [...open, ...expired] }, success: true })
+        };
+      }
+      if (page === 2) {
+        // Purely expired tail page -> must stop immediately without requesting page 3
+        const expiredOnly = Array.from({ length: 50 }, (_, i) => makeRec(50 + i + 1, '2026-12-02T11:00:00'));
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ data: { totalRecords: 200, records: expiredOnly }, success: true })
+        };
+      }
+      throw new Error(`Unexpected fetch for page ${page}`);
+    });
+    global.fetch = fetchMock as any;
+
+    const res = await scrapeSppraPortal(
+      { ...spPortal, pagination: { kind: 'api', maxPages: 12, quickMaxPages: 12, deepMaxPages: 20 } },
+      { depth: 'quick', nowMs }
     );
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(res.pagesScanned).toBe(2);
-    expect(res.items).toHaveLength(100);
+    expect(res.items).toHaveLength(30);
+    expect(res.items.every(item => item.closingDate?.startsWith('2026-12-04'))).toBe(true);
   });
 
   it('fetches PA Published Documents and labels corrigenda accurately', async () => {
