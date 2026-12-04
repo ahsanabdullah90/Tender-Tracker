@@ -240,6 +240,15 @@ describe('System Governance, Security & Operational Invariants', () => {
       expect(tray).toContain('X-Shutdown-Token');
       expect(tray).toContain('dist-server\\server.mjs');
       expect(tray).toContain('--production');
+      expect(tray).toContain('AddSeconds(45)');
+      expect(tray).toContain('tray-launch.log');
+
+      const proposalXlsx = fs.readFileSync(
+        path.join(rootDir, 'src', 'server', 'services', 'proposal', 'proposalXlsx.ts'),
+        'utf8'
+      );
+      expect(proposalXlsx).toContain("await import('exceljs')");
+      expect(proposalXlsx).not.toMatch(/^import ExcelJS from 'exceljs'/m);
 
       const systemRoutes = fs.readFileSync(systemRoutesPath, 'utf8');
       expect(systemRoutes).toContain("'/system/shutdown'");

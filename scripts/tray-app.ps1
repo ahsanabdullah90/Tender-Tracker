@@ -28,6 +28,32 @@ if ($DataDir -and $DataDir.Trim()) {
   $script:EffectiveDataDir = Join-Path $script:ProjectRoot 'data'
 }
 $script:ProfileDir = Join-Path $script:EffectiveDataDir 'app-profile'
+$script:LaunchLogPath = Join-Path (Join-Path $script:EffectiveDataDir 'logs') 'tray-launch.log'
+
+function Write-TrayLaunchLog {
+  param(
+    [string]$Message,
+    [switch]$Reset
+  )
+
+  if ([string]::IsNullOrWhiteSpace($Message) -and -not $Reset) {
+    return
+  }
+  try {
+    $logsDir = Split-Path -Parent $script:LaunchLogPath
+    if (-not (Test-Path -LiteralPath $logsDir)) {
+      New-Item -ItemType Directory -Path $logsDir -Force | Out-Null
+    }
+    $line = "[$([DateTime]::Now.ToString('yyyy-MM-dd HH:mm:ss.fff'))] $Message"
+    if ($Reset) {
+      Set-Content -LiteralPath $script:LaunchLogPath -Value $line -Encoding UTF8
+    } else {
+      Add-Content -LiteralPath $script:LaunchLogPath -Value $line -Encoding UTF8
+    }
+  } catch {
+    # Best-effort launch diagnostics; never fail tray startup if logging fails
+  }
+}
 
 function Resolve-StandaloneBrowser {
   $browsers = @(
@@ -348,6 +374,7 @@ function Ensure-ProductionBuild {
 }
 
 function Start-TenderServer {
+  Write-TrayLaunchLog 'Checking production build...'
   Ensure-ProductionBuild
 
   $nodeCmd = Get-Command node.exe -ErrorAction Stop
@@ -370,19 +397,24 @@ function Start-TenderServer {
   $psi.EnvironmentVariables['TENDER_SHUTDOWN_TOKEN'] = $script:ShutdownToken
   $psi.EnvironmentVariables['TENDER_DATA_DIR'] = $script:EffectiveDataDir
 
+  $sw = [System.Diagnostics.Stopwatch]::StartNew()
   $proc = [System.Diagnostics.Process]::Start($psi)
   if ($null -eq $proc) {
     throw 'Failed to start Node.js server process.'
   }
   $script:ServerProcess = $proc
   $script:ServerCrashWarned = $false
+  Write-TrayLaunchLog "Spawned Node server (PID=$($proc.Id), exe=$($nodeCmd.Source))"
 
-  $deadline = [DateTime]::UtcNow.AddSeconds(20)
+  $deadline = [DateTime]::UtcNow.AddSeconds(45)
   while ([DateTime]::UtcNow -lt $deadline) {
     if ($proc.HasExited) {
-      throw "Tender Tracker server exited early with code $($proc.ExitCode)."
+      $code = $proc.ExitCode
+      Write-TrayLaunchLog "Node server exited early with code $code after $($sw.ElapsedMilliseconds)ms."
+      throw "Tender Tracker server exited early with code $code."
     }
     if (Test-ServerHealthy) {
+      Write-TrayLaunchLog "Server healthy at $script:BaseUrl in $($sw.ElapsedMilliseconds)ms."
       return
     }
     [System.Windows.Forms.Application]::DoEvents()
@@ -394,7 +426,8 @@ function Start-TenderServer {
   } catch {}
   try { $proc.Dispose() } catch {}
   if ($script:ServerProcess -eq $proc) { $script:ServerProcess = $null }
-  throw "Tender Tracker server did not respond on $script:BaseUrl within 20 seconds."
+  Write-TrayLaunchLog "Timed out waiting for server at $script:BaseUrl after 45 seconds."
+  throw "Tender Tracker server did not respond on $script:BaseUrl within 45 seconds."
 }
 
 function Stop-TenderServer {
@@ -483,19 +516,22 @@ function Update-NetworkState {
 }
 
 try {
+  Write-TrayLaunchLog -Reset -Message "Tray host starting (Port=$script:Port, DataDir=$script:EffectiveDataDir)"
   if (Test-ServerHealthy) {
     $script:OwnsServer = $false
+    Write-TrayLaunchLog "Attached to existing server at $script:BaseUrl."
   } else {
     $script:OwnsServer = $true
     Start-TenderServer
   }
 } catch {
   $errMsg = $_.Exception.Message
+  Write-TrayLaunchLog "Startup failed: $errMsg"
   Stop-TenderServer
   try { $mutex.ReleaseMutex() } catch {}
   $mutex.Dispose()
   [System.Windows.Forms.MessageBox]::Show(
-    "Unable to start Tender Tracker:`n`n$errMsg",
+    "Unable to start Tender Tracker:`n`n$errMsg`n`nDiagnostic log: $script:LaunchLogPath",
     'Tender Tracker',
     [System.Windows.Forms.MessageBoxButtons]::OK,
     [System.Windows.Forms.MessageBoxIcon]::Error

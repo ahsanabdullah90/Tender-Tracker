@@ -1,4 +1,4 @@
-import ExcelJS from 'exceljs';
+import type ExcelJS from 'exceljs';
 import type { CompanyProfile, Tender } from '../../../shared/types.js';
 import { writeBufferAtomically } from './proposalShared.js';
 
@@ -14,6 +14,8 @@ export async function writeFinancialFrameworkXlsx(params: {
   lead: CompanyProfile | null;
   allMembers: Array<{ company: CompanyProfile; role: 'lead' | 'jv_partner' }>;
 }): Promise<string> {
+  const excelMod = await import('exceljs');
+  const ExcelJS = (excelMod.default ?? excelMod) as typeof import('exceljs');
   const workbook = new ExcelJS.Workbook();
   workbook.creator = params.lead?.legal_name || 'Tender Tracker Proposal Studio';
   workbook.created = new Date();
