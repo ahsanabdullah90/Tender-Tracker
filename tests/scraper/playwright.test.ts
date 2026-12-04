@@ -28,11 +28,19 @@ const SAMPLE_COOKIE = {
 };
 
 /** A fake Chromium: browser -> context -> page, with the page's event listeners captured. */
-function makeFakeBrowser() {
+function makeFakeBrowser(options?: { title?: string; content?: string }) {
   const pageListeners = new Map<string, () => void>();
+  let pageTitle = options?.title ?? '';
+  let pageContent = options?.content ?? '';
   const page = {
     goto: vi.fn().mockResolvedValue(undefined),
     bringToFront: vi.fn().mockResolvedValue(undefined),
+    title: vi.fn(async () => pageTitle),
+    content: vi.fn(async () => pageContent),
+    setPageHtml: (title: string, content: string) => {
+      pageTitle = title;
+      pageContent = content;
+    },
     on: vi.fn((event: string, cb: () => void) => {
       pageListeners.set(event, cb);
     })
@@ -118,9 +126,9 @@ describe('playwrightEngine & HITL orchestration', () => {
     const result = await launchLocalBrowserHITL('epms_ppra');
     expect(result.success).toBe(true);
     expect(result.isHeadlessFallback).toBe(false);
-    expect(launch).toHaveBeenCalledWith({ headless: false });
+    expect(launch).toHaveBeenCalledWith({ headless: false, channel: 'msedge' });
     expect(first.browser.newContext).toHaveBeenCalledWith(
-      expect.objectContaining({ storageState: { cookies: [SAMPLE_COOKIE], origins: [] } })
+      expect.objectContaining({ viewport: null, storageState: { cookies: [SAMPLE_COOKIE], origins: [] } })
     );
     expect(first.page.goto).toHaveBeenCalled();
 
@@ -271,5 +279,76 @@ describe('playwrightEngine & HITL orchestration', () => {
   it('calls defaultImportPlaywright wrapper', async () => {
     const defaultRes = await defaultImportPlaywright();
     expect(defaultRes === null || typeof defaultRes === 'object').toBe(true);
+  });
+
+  it('does not overwrite sealed state and sets WAF_BLOCKED when HITL lands on a hard WAF block', async () => {
+    const sessionDir = path.join(SESSIONS_DIR, 'epms_ppra');
+    fs.rmSync(sessionDir, { recursive: true, force: true });
+    writeSealedBrowserState(sessionDir, { cookies: [SAMPLE_COOKIE], origins: [] });
+
+    const fake = makeFakeBrowser({
+      title: 'Attention Required! | Cloudflare',
+      content: '<html><body><h1>Sorry, you have been blocked</h1><p>Why have I been blocked?</p></body></html>'
+    });
+    fake.context.storageState.mockResolvedValue({
+      cookies: [{ ...SAMPLE_COOKIE, value: 'blocked-state' }],
+      origins: []
+    });
+    defaultPlaywrightManager.configurePorts({
+      importPlaywright: vi.fn().mockResolvedValue({ chromium: { launch: vi.fn().mockResolvedValue(fake.browser) } }),
+      hasDisplay: () => true
+    });
+    updatePortalHealth('epms_ppra', { status: 'hitl_required', last_error_message: 'Challenge' });
+
+    await launchLocalBrowserHITL('epms_ppra');
+    fake.emitPage('load');
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(readSealedBrowserState(sessionDir)?.cookies[0]?.value).toBe('before-login');
+
+    fake.context.pages.mockReturnValue([]);
+    fake.emitPage('close');
+    await vi.waitFor(() => {
+      const portal = getPortalHealthList().find(p => p.portal_id === 'epms_ppra');
+      expect(portal?.status).toBe('error');
+      expect(portal?.last_error_code).toBe('WAF_BLOCKED');
+    });
+    expect(fake.browser.close).toHaveBeenCalled();
+    expect(readSealedBrowserState(sessionDir)?.cookies[0]?.value).toBe('before-login');
+  });
+
+  it('does not overwrite sealed state and keeps hitl_required when operator closes an unsolved challenge', async () => {
+    const sessionDir = path.join(SESSIONS_DIR, 'epms_ppra');
+    fs.rmSync(sessionDir, { recursive: true, force: true });
+    writeSealedBrowserState(sessionDir, { cookies: [SAMPLE_COOKIE], origins: [] });
+
+    const fake = makeFakeBrowser({
+      title: 'Just a moment...',
+      content: '<html><body><div id="cf-browser-verification">Checking your browser</div></body></html>'
+    });
+    fake.context.storageState.mockResolvedValue({
+      cookies: [{ ...SAMPLE_COOKIE, value: 'unsolved-challenge' }],
+      origins: []
+    });
+    defaultPlaywrightManager.configurePorts({
+      importPlaywright: vi.fn().mockResolvedValue({ chromium: { launch: vi.fn().mockResolvedValue(fake.browser) } }),
+      hasDisplay: () => true
+    });
+    updatePortalHealth('epms_ppra', {
+      status: 'hitl_required',
+      last_error_code: 'CLOUDFLARE_HITL',
+      last_error_message: 'Verification challenge'
+    });
+
+    await launchLocalBrowserHITL('epms_ppra');
+    fake.emitPage('load');
+    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(readSealedBrowserState(sessionDir)?.cookies[0]?.value).toBe('before-login');
+
+    fake.context.pages.mockReturnValue([]);
+    fake.emitPage('close');
+    await vi.waitFor(() => expect(fake.browser.close).toHaveBeenCalled());
+    const portal = getPortalHealthList().find(p => p.portal_id === 'epms_ppra');
+    expect(portal?.status).toBe('hitl_required');
+    expect(readSealedBrowserState(sessionDir)?.cookies[0]?.value).toBe('before-login');
   });
 });

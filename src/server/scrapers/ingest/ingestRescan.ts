@@ -1,7 +1,7 @@
 import { getPktDateKey } from '../../../shared/pktDate.js';
 import { Tender } from '../../../shared/types.js';
 import { RawScrapedItem } from '../portalParsers.js';
-import { PortalDefinition } from '../../domain/portalList.js';
+import { PortalDefinition, isStatutoryPortalId } from '../../domain/portalList.js';
 import { formatClosingDate, normalizeExtractedDate } from '../../domain/dateParser.js';
 import {
   setTenderDeadline,
@@ -10,7 +10,8 @@ import {
   setTenderProvenance,
   appendSecondarySource,
   mergeTenderAttachmentUrls,
-  setTenderTracksAndRelease
+  setTenderTracksAndRelease,
+  updateTenderFields
 } from '../../db/index.js';
 import {
   enqueueDocumentJobs,
@@ -59,6 +60,27 @@ export function applyRescannedDeadline(existing: Tender, scannedRaw: string | nu
     });
   }
   return false;
+}
+
+/**
+ * A statutory board (PPRA etc.) re-listing a tender first stored from an agency or aggregator site
+ * fills the fields that row lacks (never overwriting a value it already has).
+ */
+function upgradeFromStatutoryListing(existing: Tender, item: RawScrapedItem): void {
+  const patch: Parameters<typeof updateTenderFields>[1] = {};
+  if (!existing.reference_no && item.referenceNo) patch.reference_no = item.referenceNo;
+  if (!existing.estimated_value && item.estimatedValue) patch.estimated_value = item.estimatedValue;
+  if (item.location && (!existing.location || existing.location === 'Pakistan')) patch.location = item.location;
+  if (
+    item.description &&
+    item.description !== item.title &&
+    (!existing.description ||
+      existing.description === existing.title ||
+      item.description.length > existing.description.length + 40)
+  ) {
+    patch.description = item.description;
+  }
+  if (Object.keys(patch).length > 0) updateTenderFields(existing.id, patch);
 }
 
 /**
@@ -129,6 +151,10 @@ export function applyRescanToExistingTender(
       discoveredAt: new Date().toISOString(),
       closingDate: item.closingDate || null
     });
+  }
+
+  if (isStatutoryPortalId(portal.id) && !isStatutoryPortalId(existing.portal_id)) {
+    upgradeFromStatutoryListing(existing, item);
   }
 
   if (existing.pipeline_status !== 'Passed') {

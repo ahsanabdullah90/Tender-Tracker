@@ -52,6 +52,7 @@ export interface BidBrief {
 export type ScraperErrorCode =
   | 'TIMEOUT'
   | 'TLS_ERROR'
+  | 'WAF_BLOCKED'
   | 'CLOUDFLARE_HITL'
   | 'LOGIN_REQUIRED'
   | 'HTTP_4XX_5XX'

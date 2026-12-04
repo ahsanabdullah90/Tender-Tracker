@@ -6,6 +6,20 @@ import { collectRowAttachments, isGenericListingUrl, ScrapeResult } from '../par
 import type { PortalWithSession } from './types.js';
 
 /**
+ * Checks whether HTML represents a hard Cloudflare / FortiWeb WAF block page
+ * (not an interactive Turnstile / JS verification challenge).
+ */
+export function isHardWafBlockHtml(html: string): boolean {
+  return (
+    html.includes('Attention Required! | Cloudflare') ||
+    /Why have I been blocked\?|Cloudflare Ray ID:[\s\S]{0,200}blocked/i.test(html) ||
+    /Web Page Blocked!|Attack ID:\s*\d+|FortiWeb|The page cannot be displayed\.\s*Please contact the administrator/i.test(
+      html
+    )
+  );
+}
+
+/**
  * Detects Cloudflare / FortiWeb / Gov WAF challenges, CAPTCHA blocks, or login walls
  * before deterministic portal DOM parsers run.
  */
@@ -14,17 +28,18 @@ export function detectHtmlAccessBlock(
   html: string,
   portal: PortalWithSession
 ): ScrapeResult | null {
-  // Hard Cloudflare / FortiWeb / Gov WAF / challenge block checks (Bug B4)
-  if (
+  const hasInteractiveCfChallenge =
     $('iframe[src*="challenges.cloudflare.com"], #cf-browser-verification').length > 0 ||
     html.includes('cf-browser-verification') ||
     html.includes('challenges.cloudflare.com') ||
-    html.includes('Just a moment...') ||
-    html.includes('Attention Required! | Cloudflare') ||
-    /Web Page Blocked!|Attack ID:\s*\d+|FortiWeb|The page cannot be displayed\.\s*Please contact the administrator/i.test(
-      html
-    )
-  ) {
+    html.includes('Just a moment...');
+
+  if (!hasInteractiveCfChallenge && isHardWafBlockHtml(html)) {
+    return { items: [], hitlRequired: false, wafBlocked: true };
+  }
+
+  // Interactive Cloudflare / Turnstile challenge checks (Bug B4)
+  if (hasInteractiveCfChallenge) {
     return { items: [], hitlRequired: true };
   }
 

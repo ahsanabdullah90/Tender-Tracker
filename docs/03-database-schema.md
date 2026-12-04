@@ -7,7 +7,9 @@ Tender Tracker uses embedded **SQLite 3** managed via `better-sqlite3`. SQLite w
 The database file resides at `<DATA_DIR>/tender_tracker.db` alongside its WAL write buffer (`-wal`) and shared memory index (`-shm`).
 
 ### Performance Pragmas
+
 Upon connection, `src/server/db/connection.ts` applies:
+
 ```sql
 PRAGMA journal_mode = WAL;
 PRAGMA synchronous = NORMAL;
@@ -15,6 +17,7 @@ PRAGMA foreign_keys = ON;
 ```
 
 ### Versioned SQLite Migration Engine (`src/server/db/migrations.ts` & `src/server/db/schema.ts`)
+
 Database initialization runs through `initDatabase(database = db)` in `src/server/db/schema.ts`, powered by the sequential `PRAGMA user_version` migration runner in `src/server/db/migrations.ts`:
 
 - **Core Migration Primitives (`src/server/db/migrations.ts`)**:
@@ -196,74 +199,77 @@ erDiagram
 ## Table Definitions
 
 ### 1. `tenders`
+
 The primary entity representing scraped, matched, and tracked procurement opportunities.
 
-| Column | Type | Constraints | Description |
-|---|---|---|---|
-| `id` | `TEXT` | `PRIMARY KEY` | Unique identifier (e.g., `punjab_eproc-12345` or UUID). |
-| `canonical_id` | `TEXT` | `NOT NULL` | Identifies duplicate grouping. Points to the parent tender ID. |
-| `reference_no` | `TEXT` | `NULL` | Formal tender reference/tender inquiry number. |
-| `reference_norm` | `TEXT` | `NULL` | Canonical normalized alphanumeric reference (uppercase, stripped dates/prefixes) for strict Tier-1 deduplication. |
-| `title` | `TEXT` | `NOT NULL` | Official tender title / procurement subject. |
-| `organization` | `TEXT` | `NOT NULL` | Procuring entity or government department. |
-| `portal_id` | `TEXT` | `NOT NULL` | Originating portal identifier. |
-| `portal_name` | `TEXT` | `NOT NULL` | Display name of the portal. |
-| `direct_url` | `TEXT` | `NOT NULL` | Direct link to the notice on the official website. |
-| `secondary_sources` | `TEXT` | `DEFAULT '[]'` | JSON array of `{portalName, directUrl, discoveredAt}`. Excludes tender's own portal. |
-| `domain_tracks` | `TEXT` | `NOT NULL DEFAULT '[]'` | JSON array of matched track names. |
-| `matched_keywords` | `TEXT` | `NOT NULL DEFAULT '[]'` | JSON array of matched keyword strings. |
-| `match_score` | `INTEGER`| `DEFAULT 0` | Relevance score (0 to 100). |
-| `publish_date` | `TEXT` | `NULL` | Notice publication date (ISO string or YYYY-MM-DD). |
-| `publish_date_source` | `TEXT` | `NULL` | Provenance of publish date: `listing` (shown by the portal) or `upload_folder` (inferred from a document URL's upload folder; excluded from 90-day ageing calculations). `NULL` when no publish date is known. |
-| `closing_date` | `TEXT` | `NULL` | Submission deadline (ISO string with PKT offset `+05:00`). |
-| `closing_date_formatted`| `TEXT` | `NULL` | Human-friendly display date in PKT format. |
-| `estimated_value` | `TEXT` | `NULL` | Estimated tender budget (e.g., `"PKR 45,000,000"`). |
-| `location` | `TEXT` | `NULL` | Work/delivery station (e.g., `"Islamabad"`). |
-| `description` | `TEXT` | `NULL` | Detailed scope or AI First-Look brief extracted from notice. |
-| `bid_brief` | `TEXT` | `NULL` | Optional JSON `BidBrief` (`bidSecurityAmount`, `tenderFee`, `requiredRegistrations`, `requiredExperience`, `deliverablesSummary`, `bidMethod`). |
-| `cached_dossiers` | `TEXT` | `DEFAULT '[]'` | JSON array of downloaded bidding document metadata `{label, localPath, originalUrl, mimeType, sha256, sizeBytes, downloadedAt}`. |
-| `attachment_urls` | `TEXT` | `DEFAULT '[]'` | JSON array of discovered document URLs persisted at ingest so attachments can be backfilled or re-queued (`P1-1`). |
-| `extracted_text` | `TEXT` | `DEFAULT ''` | Aggregated local PDF/DOCX and OCR document text synchronized into `tenders_fts`. |
-| `embedding` | `BLOB` | `NULL` | Tagged 384-dimensional float32 vector (`model`-tagged `all-MiniLM-L6-v2` or `fast`-tagged fallback). |
-| `semantic_score` | `REAL` | `DEFAULT 0` | Cosine similarity score against the best-matching active domain track. |
-| `has_corrigendum` | `INTEGER`| `DEFAULT 0` | Flag (0 or 1) indicating active amendment notice. |
-| `pipeline_status` | `TEXT` | `DEFAULT 'New Opportunity'` | Status constrained to `TENDER_STATUSES` (`New Opportunity`, `Watching`, `Under Review`, `Preparing Bid`, `Submitted`, `Won`, `Lost`, `Passed`). The column has no SQL `CHECK` constraint, so adding `Lost` (UI/UX Phase 3.1) needed no migration and changed no existing row. |
-| `status_notes` | `TEXT` | `DEFAULT ''` | Operator private notes and reminders. |
-| `gap_report` | `TEXT` | `NULL` | Optional JSON report from Compliance Gap Analysis containing area, missing requirements, risk level, and recommendations. |
-| `result_expected_date` | `TEXT` | `NULL` | Target date when bid award results are expected (YYYY-MM-DD). |
-| `passed_at` | `TEXT` | `NULL` | Timestamp when the tender was marked `Passed` (drives 2-minute delayed dossier slimming). |
-| `slimmed_at` | `TEXT` | `NULL` | Timestamp when cached dossier files for a `Passed` tender were purged from disk. |
-| `is_bookmarked` | `INTEGER`| `DEFAULT 0` | Starred tender flag (0 or 1). |
-| `viewed` | `INTEGER`| `DEFAULT 0` | Read indicator (0 or 1). |
-| `created_at` | `TEXT` | `DEFAULT CURRENT_TIMESTAMP` | Discovery timestamp. Also the ageing fallback for undated tenders with no `publish_date`. |
-| `updated_at` | `TEXT` | `DEFAULT CURRENT_TIMESTAMP` | Last update or rescrape timestamp. |
-| `ingestion_status` | `TEXT` | `DEFAULT 'ready'` | `staging` (mid-ingest; hidden from listings, KPIs and retention), `awaiting_scope` (held generic/unmatched listing awaiting document reading), `ready`, or `failed_verification`. Staging rows older than 60 minutes are released to `ready` by retention; `awaiting_scope` rows older than 3 days are purged. |
-| `deadline_source` | `TEXT` | `NULL` | Where `closing_date` came from: `corrigendum_doc`, `primary_doc`, `html_detail`, `html_row`, `manual`. |
-| `deadline_confidence` | `TEXT` | `NULL` | `high`, `medium` or `low`. |
-| `doc_fetch_status` | `TEXT` | `DEFAULT 'none'` | Derived from `document_ingest_jobs`: `none`, `pending`, `partial`, `complete`, `failed`. |
-| `needs_review` | `INTEGER` | `DEFAULT 0` | `1` when the operator must confirm something, e.g. a corrigendum or re-scan moved the deadline earlier, or a notice was cancelled. |
-| `review_reason` | `TEXT` | `NULL` | Machine/human-readable reason (`deadline_moved_earlier: ...`, `corrigendum_cancelled`, `uncertain_past_deadline: ...`, `excluded_terms_in_documents: ...`). |
+| Column                   | Type      | Constraints                 | Description                                                                                                                                                                                                                                                                                                    |
+| ------------------------ | --------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                     | `TEXT`    | `PRIMARY KEY`               | Unique identifier (e.g., `punjab_eproc-12345` or UUID).                                                                                                                                                                                                                                                        |
+| `canonical_id`           | `TEXT`    | `NOT NULL`                  | Identifies duplicate grouping. Points to the parent tender ID.                                                                                                                                                                                                                                                 |
+| `reference_no`           | `TEXT`    | `NULL`                      | Formal tender reference/tender inquiry number.                                                                                                                                                                                                                                                                 |
+| `reference_norm`         | `TEXT`    | `NULL`                      | Canonical normalized alphanumeric reference (uppercase, stripped dates/prefixes) for strict Tier-1 deduplication.                                                                                                                                                                                              |
+| `title`                  | `TEXT`    | `NOT NULL`                  | Official tender title / procurement subject.                                                                                                                                                                                                                                                                   |
+| `organization`           | `TEXT`    | `NOT NULL`                  | Procuring entity or government department.                                                                                                                                                                                                                                                                     |
+| `portal_id`              | `TEXT`    | `NOT NULL`                  | Originating portal identifier.                                                                                                                                                                                                                                                                                 |
+| `portal_name`            | `TEXT`    | `NOT NULL`                  | Display name of the portal.                                                                                                                                                                                                                                                                                    |
+| `direct_url`             | `TEXT`    | `NOT NULL`                  | Direct link to the notice on the official website.                                                                                                                                                                                                                                                             |
+| `secondary_sources`      | `TEXT`    | `DEFAULT '[]'`              | JSON array of `{portalName, directUrl, discoveredAt}`. Excludes tender's own portal.                                                                                                                                                                                                                           |
+| `domain_tracks`          | `TEXT`    | `NOT NULL DEFAULT '[]'`     | JSON array of matched track names.                                                                                                                                                                                                                                                                             |
+| `matched_keywords`       | `TEXT`    | `NOT NULL DEFAULT '[]'`     | JSON array of matched keyword strings.                                                                                                                                                                                                                                                                         |
+| `match_score`            | `INTEGER` | `DEFAULT 0`                 | Relevance score (0 to 100).                                                                                                                                                                                                                                                                                    |
+| `publish_date`           | `TEXT`    | `NULL`                      | Notice publication date (ISO string or YYYY-MM-DD).                                                                                                                                                                                                                                                            |
+| `publish_date_source`    | `TEXT`    | `NULL`                      | Provenance of publish date: `listing` (shown by the portal) or `upload_folder` (inferred from a document URL's upload folder; excluded from 90-day ageing calculations). `NULL` when no publish date is known.                                                                                                 |
+| `closing_date`           | `TEXT`    | `NULL`                      | Submission deadline (ISO string with PKT offset `+05:00`).                                                                                                                                                                                                                                                     |
+| `closing_date_formatted` | `TEXT`    | `NULL`                      | Human-friendly display date in PKT format.                                                                                                                                                                                                                                                                     |
+| `estimated_value`        | `TEXT`    | `NULL`                      | Estimated tender budget (e.g., `"PKR 45,000,000"`).                                                                                                                                                                                                                                                            |
+| `location`               | `TEXT`    | `NULL`                      | Work/delivery station (e.g., `"Islamabad"`).                                                                                                                                                                                                                                                                   |
+| `description`            | `TEXT`    | `NULL`                      | Detailed scope or AI First-Look brief extracted from notice.                                                                                                                                                                                                                                                   |
+| `bid_brief`              | `TEXT`    | `NULL`                      | Optional JSON `BidBrief` (`bidSecurityAmount`, `tenderFee`, `requiredRegistrations`, `requiredExperience`, `deliverablesSummary`, `bidMethod`).                                                                                                                                                                |
+| `cached_dossiers`        | `TEXT`    | `DEFAULT '[]'`              | JSON array of downloaded bidding document metadata `{label, localPath, originalUrl, mimeType, sha256, sizeBytes, downloadedAt}`.                                                                                                                                                                               |
+| `attachment_urls`        | `TEXT`    | `DEFAULT '[]'`              | JSON array of discovered document URLs persisted at ingest so attachments can be backfilled or re-queued (`P1-1`).                                                                                                                                                                                             |
+| `extracted_text`         | `TEXT`    | `DEFAULT ''`                | Aggregated local PDF/DOCX and OCR document text synchronized into `tenders_fts`.                                                                                                                                                                                                                               |
+| `embedding`              | `BLOB`    | `NULL`                      | Tagged 384-dimensional float32 vector (`model`-tagged `all-MiniLM-L6-v2` or `fast`-tagged fallback).                                                                                                                                                                                                           |
+| `semantic_score`         | `REAL`    | `DEFAULT 0`                 | Cosine similarity score against the best-matching active domain track.                                                                                                                                                                                                                                         |
+| `has_corrigendum`        | `INTEGER` | `DEFAULT 0`                 | Flag (0 or 1) indicating active amendment notice.                                                                                                                                                                                                                                                              |
+| `pipeline_status`        | `TEXT`    | `DEFAULT 'New Opportunity'` | Status constrained to `TENDER_STATUSES` (`New Opportunity`, `Watching`, `Under Review`, `Preparing Bid`, `Submitted`, `Won`, `Lost`, `Passed`). The column has no SQL `CHECK` constraint, so adding `Lost` (UI/UX Phase 3.1) needed no migration and changed no existing row.                                  |
+| `status_notes`           | `TEXT`    | `DEFAULT ''`                | Operator private notes and reminders.                                                                                                                                                                                                                                                                          |
+| `gap_report`             | `TEXT`    | `NULL`                      | Optional JSON report from Compliance Gap Analysis containing area, missing requirements, risk level, and recommendations.                                                                                                                                                                                      |
+| `result_expected_date`   | `TEXT`    | `NULL`                      | Target date when bid award results are expected (YYYY-MM-DD).                                                                                                                                                                                                                                                  |
+| `passed_at`              | `TEXT`    | `NULL`                      | Timestamp when the tender was marked `Passed` (drives 2-minute delayed dossier slimming).                                                                                                                                                                                                                      |
+| `slimmed_at`             | `TEXT`    | `NULL`                      | Timestamp when cached dossier files for a `Passed` tender were purged from disk.                                                                                                                                                                                                                               |
+| `is_bookmarked`          | `INTEGER` | `DEFAULT 0`                 | Starred tender flag (0 or 1).                                                                                                                                                                                                                                                                                  |
+| `viewed`                 | `INTEGER` | `DEFAULT 0`                 | Read indicator (0 or 1).                                                                                                                                                                                                                                                                                       |
+| `created_at`             | `TEXT`    | `DEFAULT CURRENT_TIMESTAMP` | Discovery timestamp. Also the ageing fallback for undated tenders with no `publish_date`.                                                                                                                                                                                                                      |
+| `updated_at`             | `TEXT`    | `DEFAULT CURRENT_TIMESTAMP` | Last update or rescrape timestamp.                                                                                                                                                                                                                                                                             |
+| `ingestion_status`       | `TEXT`    | `DEFAULT 'ready'`           | `staging` (mid-ingest; hidden from listings, KPIs and retention), `awaiting_scope` (held generic/unmatched listing awaiting document reading), `ready`, or `failed_verification`. Staging rows older than 60 minutes are released to `ready` by retention; `awaiting_scope` rows older than 3 days are purged. |
+| `deadline_source`        | `TEXT`    | `NULL`                      | Where `closing_date` came from: `corrigendum_doc`, `primary_doc`, `html_detail`, `html_row`, `manual`.                                                                                                                                                                                                         |
+| `deadline_confidence`    | `TEXT`    | `NULL`                      | `high`, `medium` or `low`.                                                                                                                                                                                                                                                                                     |
+| `doc_fetch_status`       | `TEXT`    | `DEFAULT 'none'`            | Derived from `document_ingest_jobs`: `none`, `pending`, `partial`, `complete`, `failed`.                                                                                                                                                                                                                       |
+| `needs_review`           | `INTEGER` | `DEFAULT 0`                 | `1` when the operator must confirm something, e.g. a corrigendum or re-scan moved the deadline earlier, or a notice was cancelled.                                                                                                                                                                             |
+| `review_reason`          | `TEXT`    | `NULL`                      | Machine/human-readable reason (`deadline_moved_earlier: ...`, `corrigendum_cancelled`, `uncertain_past_deadline: ...`, `excluded_terms_in_documents: ...`).                                                                                                                                                    |
 
 ### `document_ingest_jobs`
+
 Durable retry queue for tender document downloads and extraction. Rows are deleted with their tender (`ON DELETE CASCADE`). All access goes through `src/server/db/repositories/ingestJobsRepo.ts` and its status queries in `ingestJobStatusRepo.ts`.
 
-| Column | Type | Notes |
-|---|---|---|
-| `id` | `TEXT PRIMARY KEY` | `job-<uuid>` |
-| `tender_id` | `TEXT NOT NULL` | `REFERENCES tenders(id) ON DELETE CASCADE` |
-| `url` | `TEXT NOT NULL` | `UNIQUE (tender_id, url)`, so queueing the same file twice is a no-op |
-| `label` | `TEXT` | Display label |
-| `priority` | `INTEGER DEFAULT 50` | Lower runs first: corrigendum 10, RFP/notice 20, other 50 |
-| `attempts` / `max_attempts` | `INTEGER` | Attempt counted when a job is claimed; default max 3 |
-| `status` | `TEXT DEFAULT 'pending'` | `pending`, `processing`, `done`, `failed` |
-| `lease_until` | `TEXT` | Expired leases return to `pending` (or `failed` if out of attempts) |
-| `last_error` | `TEXT` | Last failure message |
-| `next_retry_at` | `TEXT` | Backoff 2 → 10 → 30 minutes after each failed attempt |
-| `created_at` | `TEXT` | |
+| Column                      | Type                     | Notes                                                                 |
+| --------------------------- | ------------------------ | --------------------------------------------------------------------- |
+| `id`                        | `TEXT PRIMARY KEY`       | `job-<uuid>`                                                          |
+| `tender_id`                 | `TEXT NOT NULL`          | `REFERENCES tenders(id) ON DELETE CASCADE`                            |
+| `url`                       | `TEXT NOT NULL`          | `UNIQUE (tender_id, url)`, so queueing the same file twice is a no-op |
+| `label`                     | `TEXT`                   | Display label                                                         |
+| `priority`                  | `INTEGER DEFAULT 50`     | Lower runs first: corrigendum 10, RFP/notice 20, other 50             |
+| `attempts` / `max_attempts` | `INTEGER`                | Attempt counted when a job is claimed; default max 3                  |
+| `status`                    | `TEXT DEFAULT 'pending'` | `pending`, `processing`, `done`, `failed`                             |
+| `lease_until`               | `TEXT`                   | Expired leases return to `pending` (or `failed` if out of attempts)   |
+| `last_error`                | `TEXT`                   | Last failure message                                                  |
+| `next_retry_at`             | `TEXT`                   | Backoff 2 → 10 → 30 minutes after each failed attempt                 |
+| `created_at`                | `TEXT`                   |                                                                       |
 
 Indexes on `document_ingest_jobs`: `idx_ingest_jobs_due` (`status, next_retry_at`) and `idx_ingest_jobs_tender` (`tender_id`).
 
 Indexes on `tenders`:
+
 - `idx_tenders_canonical`: `ON tenders(canonical_id)`
 - `idx_tenders_status`: `ON tenders(pipeline_status)`
 - `idx_tenders_closing`: `ON tenders(closing_date)`
@@ -275,78 +281,84 @@ Other indexes: `idx_deleted_tenders_canonical`, and for the Firm Vault and Propo
 ---
 
 ### 2. `corrigendum_logs`
+
 Tracks detected amendments, deadline extensions, and scope changes over time.
 
-| Column | Type | Constraints | Description |
-|---|---|---|---|
-| `id` | `TEXT` | `PRIMARY KEY` | Unique log identifier. |
-| `tender_id` | `TEXT` | `NOT NULL` | Foreign key referencing `tenders(id)`. |
-| `change_type` | `TEXT` | `NOT NULL` | `'deadline_extension'`, `'scope_revision'`, or `'attachment_update'`. |
-| `previous_value` | `TEXT` | `NULL` | Previous deadline date or scope value. |
-| `new_value` | `TEXT` | `NULL` | Newly detected value. |
-| `is_acknowledged`| `INTEGER`| `DEFAULT 0` | 0 if unread, 1 once cleared by operator. |
-| `detected_at` | `TEXT` | `DEFAULT CURRENT_TIMESTAMP` | Detection timestamp. |
+| Column            | Type      | Constraints                 | Description                                                           |
+| ----------------- | --------- | --------------------------- | --------------------------------------------------------------------- |
+| `id`              | `TEXT`    | `PRIMARY KEY`               | Unique log identifier.                                                |
+| `tender_id`       | `TEXT`    | `NOT NULL`                  | Foreign key referencing `tenders(id)`.                                |
+| `change_type`     | `TEXT`    | `NOT NULL`                  | `'deadline_extension'`, `'scope_revision'`, or `'attachment_update'`. |
+| `previous_value`  | `TEXT`    | `NULL`                      | Previous deadline date or scope value.                                |
+| `new_value`       | `TEXT`    | `NULL`                      | Newly detected value.                                                 |
+| `is_acknowledged` | `INTEGER` | `DEFAULT 0`                 | 0 if unread, 1 once cleared by operator.                              |
+| `detected_at`     | `TEXT`    | `DEFAULT CURRENT_TIMESTAMP` | Detection timestamp.                                                  |
 
 ---
 
 ### 3. `pipeline_audit_logs`
+
 Provides an immutable audit trail whenever a tender changes status in the pipeline.
 
-| Column | Type | Constraints | Description |
-|---|---|---|---|
-| `id` | `TEXT` | `PRIMARY KEY` | Unique audit log ID. |
-| `tender_id` | `TEXT` | `NOT NULL` | Foreign key referencing `tenders(id)`. |
-| `previous_status`| `TEXT` | `NULL` | Status before transition. |
-| `new_status` | `TEXT` | `NOT NULL` | New status after transition. |
-| `notes` | `TEXT` | `NULL` | Optional operator commentary. |
-| `created_at` | `TEXT` | `DEFAULT CURRENT_TIMESTAMP` | Transition timestamp. |
+| Column            | Type   | Constraints                 | Description                            |
+| ----------------- | ------ | --------------------------- | -------------------------------------- |
+| `id`              | `TEXT` | `PRIMARY KEY`               | Unique audit log ID.                   |
+| `tender_id`       | `TEXT` | `NOT NULL`                  | Foreign key referencing `tenders(id)`. |
+| `previous_status` | `TEXT` | `NULL`                      | Status before transition.              |
+| `new_status`      | `TEXT` | `NOT NULL`                  | New status after transition.           |
+| `notes`           | `TEXT` | `NULL`                      | Optional operator commentary.          |
+| `created_at`      | `TEXT` | `DEFAULT CURRENT_TIMESTAMP` | Transition timestamp.                  |
 
 ---
 
 ### 4. `domain_tracks`
+
 Configurable business domain filters.
 
-| Column | Type | Constraints | Description |
-|---|---|---|---|
-| `id` | `TEXT` | `PRIMARY KEY` | Identifier (e.g., `track-solar`). |
-| `name` | `TEXT` | `NOT NULL UNIQUE` | Track title (e.g., `"Solar & Clean Energy"`). |
-| `positive_keywords`| `TEXT` | `NOT NULL` | JSON array of mandatory match words. |
-| `negative_keywords`| `TEXT` | `NOT NULL` | JSON array of exclusion words (`[]` when none). |
-| `embedding` | `BLOB` | `NULL` | Cached 384-D `all-MiniLM-L6-v2` embedding of track name + positive keywords. |
-| `is_active` | `INTEGER`| `DEFAULT 1` | 1 if actively evaluated during scraping. |
+| Column              | Type      | Constraints       | Description                                                                  |
+| ------------------- | --------- | ----------------- | ---------------------------------------------------------------------------- |
+| `id`                | `TEXT`    | `PRIMARY KEY`     | Identifier (e.g., `track-solar`).                                            |
+| `name`              | `TEXT`    | `NOT NULL UNIQUE` | Track title (e.g., `"Solar & Clean Energy"`).                                |
+| `positive_keywords` | `TEXT`    | `NOT NULL`        | JSON array of mandatory match words.                                         |
+| `negative_keywords` | `TEXT`    | `NOT NULL`        | JSON array of exclusion words (`[]` when none).                              |
+| `embedding`         | `BLOB`    | `NULL`            | Cached 384-D `all-MiniLM-L6-v2` embedding of track name + positive keywords. |
+| `is_active`         | `INTEGER` | `DEFAULT 1`       | 1 if actively evaluated during scraping.                                     |
 
 ---
 
 ### 5. `portal_health`
+
 Maintains operational health, credentials, and scan metrics for each of the 27 canonical portals plus any operator-added custom portals.
 
-| Column | Type | Constraints | Description |
-|---|---|---|---|
-| `portal_id` | `TEXT` | `PRIMARY KEY` | Identifier (e.g., `epms_ppra`, `punjab_eproc`). |
-| `portal_name` | `TEXT` | `NOT NULL` | Human-friendly name. |
-| `category` | `TEXT` | `NOT NULL` | `'Regulatory'`, `'Federal/Regional'`, `'Tech & Skills'`, `'Multilateral'`, `'Aggregator'`. |
-| `tier` | `TEXT` | `NOT NULL` | `'http'` (Cheerio) or `'playwright'` (Browser). |
-| `base_url` | `TEXT` | `NOT NULL` | Primary portal homepage URL. |
-| `tenders_url` | `TEXT` | `NOT NULL` | Active tenders page URL. |
-| `login_url` | `TEXT` | `NULL` | Login page URL (for portals requiring authentication). |
-| `auth_username` | `TEXT` | `NULL` | Operator account username / email. |
-| `auth_password` | `TEXT` | `NULL` | Password for portal authentication, sealed at rest as `enc:v1:` AES-256-GCM by `secretCipher.ts` (`SEC-8`). |
-| `session_cookies`| `TEXT` | `NULL` | Serialized session cookie storage, sealed at rest like `auth_password` (`SEC-8`). |
-| `status` | `TEXT` | `DEFAULT 'online'` | `'online'`, `'scanning'`, `'hitl_required'`, `'selector_broken'`, `'error'`. |
-| `last_scan_at` | `TEXT` | `NULL` | Timestamp of last scan completion. |
-| `last_success_at` | `TEXT` | `NULL` | Timestamp of the last scan of this portal that finished without a connection error, verification challenge or login wall, whatever the number of items (`HLT-5` in `docs/13`). |
-| `last_items_found` | `INTEGER`| `DEFAULT 0` | Count of tenders discovered on latest crawl. |
-| `pages_scanned` | `INTEGER`| `DEFAULT 0` | Number of pagination pages crawled during latest run. |
-| `consecutive_zero_yields` | `INTEGER`| `DEFAULT 0` | Counter for consecutive runs yielding 0 items. |
-| `last_error_message` | `TEXT` | `NULL` | Error details or failure diagnostics. |
-| `last_error_code` | `TEXT` | `NULL` | Structured `ScraperErrorCode` (`TIMEOUT`, `TLS_ERROR`, `CLOUDFLARE_HITL`, `LOGIN_REQUIRED`, `HTTP_4XX_5XX`, `PARSE_EMPTY`, `NETWORK_UNREACHABLE`). |
-| `access_mode` | `TEXT` | `DEFAULT 'public'`| `'public'`, `'login_required'`, `'cloudflare'`, `'offline_broken'`. |
-| `verified_status`| `TEXT` | `NULL` | Informational status badge for UI. |
+| Column                    | Type      | Constraints        | Description                                                                                                                                                                    |
+| ------------------------- | --------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `portal_id`               | `TEXT`    | `PRIMARY KEY`      | Identifier (e.g., `epms_ppra`, `punjab_eproc`).                                                                                                                                |
+| `portal_name`             | `TEXT`    | `NOT NULL`         | Human-friendly name.                                                                                                                                                           |
+| `category`                | `TEXT`    | `NOT NULL`         | `'Regulatory'`, `'Federal/Regional'`, `'Tech & Skills'`, `'Multilateral'`, `'Aggregator'`.                                                                                     |
+| `tier`                    | `TEXT`    | `NOT NULL`         | `'http'` (Cheerio) or `'playwright'` (Browser).                                                                                                                                |
+| `base_url`                | `TEXT`    | `NOT NULL`         | Primary portal homepage URL.                                                                                                                                                   |
+| `tenders_url`             | `TEXT`    | `NOT NULL`         | Active tenders page URL.                                                                                                                                                       |
+| `login_url`               | `TEXT`    | `NULL`             | Login page URL (for portals requiring authentication).                                                                                                                         |
+| `auth_username`           | `TEXT`    | `NULL`             | Operator account username / email.                                                                                                                                             |
+| `auth_password`           | `TEXT`    | `NULL`             | Password for portal authentication, sealed at rest as `enc:v1:` AES-256-GCM by `secretCipher.ts` (`SEC-8`).                                                                    |
+| `session_cookies`         | `TEXT`    | `NULL`             | Serialized session cookie storage, sealed at rest like `auth_password` (`SEC-8`).                                                                                              |
+| `status`                  | `TEXT`    | `DEFAULT 'online'` | `'online'`, `'scanning'`, `'hitl_required'`, `'selector_broken'`, `'error'`.                                                                                                   |
+| `last_scan_at`            | `TEXT`    | `NULL`             | Timestamp of last scan completion.                                                                                                                                             |
+| `last_success_at`         | `TEXT`    | `NULL`             | Timestamp of the last scan of this portal that finished without a connection error, verification challenge or login wall, whatever the number of items (`HLT-5` in `docs/13`). |
+| `last_items_found`        | `INTEGER` | `DEFAULT 0`        | Count of tenders discovered on latest crawl.                                                                                                                                   |
+| `pages_scanned`           | `INTEGER` | `DEFAULT 0`        | Number of pagination pages crawled during latest run.                                                                                                                          |
+| `consecutive_zero_yields` | `INTEGER` | `DEFAULT 0`        | Counter for consecutive runs yielding 0 items.                                                                                                                                 |
+| `last_error_message`      | `TEXT`    | `NULL`             | Error details or failure diagnostics.                                                                                                                                          |
+| `last_error_code`         | `TEXT`    | `NULL`             | Structured `ScraperErrorCode` (`TIMEOUT`, `TLS_ERROR`, `CLOUDFLARE_HITL`, `WAF_BLOCKED`, `LOGIN_REQUIRED`, `HTTP_4XX_5XX`, `PARSE_EMPTY`, `NETWORK_UNREACHABLE`).              |
+| `access_mode`             | `TEXT`    | `DEFAULT 'public'` | `'public'`, `'login_required'`, `'cloudflare'`, `'offline_broken'`.                                                                                                            |
+| `verified_status`         | `TEXT`    | `NULL`             | Informational status badge for UI.                                                                                                                                             |
 
 ---
 
 ### 6. `app_settings`
+
 Key-value storage for application configuration managed directly via the UI:
+
 - `gemini_api_key`: Google AI Studio API key. `gemini_api_key`, `deepseek_api_key` and `digest_smtp_pass` (the keys in `SECRET_SETTING_KEYS`) are stored sealed (`enc:v1:` AES-256-GCM, `SEC-8`); `getAppSetting`/`setAppSetting` open and seal them transparently, and `initDatabase` seals any legacy plaintext values once.
 - `local_ocr_enabled` (`true`/`false`, default `true`): Enables/disables offline `tesseract.js` fallback (`DOC-11`).
 - `retention_auto_clean` (`true`/`false`), `retention_grace_days` (default `2`), `retention_passed_days` (default `10`).
@@ -365,14 +377,15 @@ Key-value storage for application configuration managed directly via the UI:
 - `allow_gemini_firm_private` (`true`/`false`, default `false`): Explicit opt-in required before `firm_private` AI prompts (Compliance Gap Analyzer / Proposal Studio) may fall back to Gemini when DeepSeek is unavailable.
 - `domain_tracks_user_cleared` (`'1'` when set): Set if the operator explicitly deletes every domain track via `deleteDomainTrack()`, preventing `seedDefaultDomainTracks()` from re-seeding defaults on restart (cleared when a track is saved or on factory wipe).
 
-| Column | Type | Constraints | Description |
-|---|---|---|---|
-| `key` | `TEXT` | `PRIMARY KEY` | Setting key (e.g., `'gemini_api_key'`). |
-| `value` | `TEXT` | `NULL` | Setting value as text. Secret keys hold an `enc:v1:` sealed value, never plaintext. |
+| Column  | Type   | Constraints   | Description                                                                         |
+| ------- | ------ | ------------- | ----------------------------------------------------------------------------------- |
+| `key`   | `TEXT` | `PRIMARY KEY` | Setting key (e.g., `'gemini_api_key'`).                                             |
+| `value` | `TEXT` | `NULL`        | Setting value as text. Secret keys hold an `enc:v1:` sealed value, never plaintext. |
 
 ---
 
 ### 7. `deleted_portals`, `deleted_tenders` & `pending_file_purges`
+
 - **`deleted_portals`**: Tombstone registry (`portal_id TEXT PRIMARY KEY`, `deleted_at TEXT DEFAULT CURRENT_TIMESTAMP`) preserving operator-deleted or retired portals (`HLT-7`) across restarts.
 - **`deleted_tenders`**: Suppression registry (`id`, `canonical_id`, `closing_date`, `deleted_at`, `reason`) preventing deleted, passed-and-retired, or auto-expired notices from being re-downloaded and re-inserted on subsequent crawls:
   - `reason`: Provenance of deletion (`'user'`, `'auto-expired'`, `'stale'` for undated listings already too old at ingest, `'no-track-match'`, `'legacy'`). Passed tenders removed after `retention_passed_days` are deleted without a suppression row.
@@ -382,7 +395,9 @@ Key-value storage for application configuration managed directly via the UI:
 ---
 
 ### 8. `tenders_fts` (SQLite FTS5 Virtual Table)
+
 External-content full-text search index (`content='tenders'`, `content_rowid='rowid'`, `tokenize='unicode61 remove_diacritics 2'`) indexing `title`, `organization`, `reference_no`, `portal_name`, `description`, and `extracted_text` (text extracted from downloaded digital PDFs, DOCX files, and OCR summaries).
+
 - Maintained automatically on all inserts, deletes, and updates via SQLite triggers (`tenders_fts_ai`, `tenders_fts_ad`, `tenders_fts_au`).
 - Queried safely through `buildFts5PrefixQuery` in `src/server/db/repositories/tenderQueriesRepo.ts`, with substring and MiniLM semantic similarity fallbacks so punctuation-heavy queries (`C++`, `2026-27`) never fail.
 

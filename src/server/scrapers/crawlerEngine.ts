@@ -168,6 +168,11 @@ export function classifyScraperError(caught: unknown): ScraperErrorCode {
   if (/ssl|tls|CERT_|ERR_TLS|wrong version number|unable to verify|self[- ]signed|handshake/i.test(msg)) {
     return 'TLS_ERROR';
   }
+  if (
+    /waf_blocked|attention required!\s*\|\s*cloudflare|why have i been blocked|web page blocked|fortiweb/i.test(msg)
+  ) {
+    return 'WAF_BLOCKED';
+  }
   if (/cloudflare|turnstile|captcha|just a moment|verification challenge/i.test(msg)) {
     return 'CLOUDFLARE_HITL';
   }
@@ -242,6 +247,15 @@ async function scanSinglePortal(
         last_error_message: scrapeResult.isLoginRequired
           ? 'Login credentials or active session required'
           : 'Verification challenge detected (Cloudflare Turnstile or CAPTCHA)'
+      });
+    } else if (scrapeResult.wafBlocked) {
+      updatePortalHealth(portal.id, {
+        status: 'error',
+        last_scan_at: new Date().toISOString(),
+        last_items_found: 0,
+        last_error_code: 'WAF_BLOCKED',
+        last_error_message:
+          'Firewall blocked automated access (Cloudflare/WAF 403) — open portal in your regular browser'
       });
     } else {
       const rawItems = scrapeResult.items;

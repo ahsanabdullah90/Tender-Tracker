@@ -246,10 +246,46 @@ describe('Sindh & KP education/training portal adapters & pagination', () => {
         depth: 'deep',
         nowMs: Date.parse('2026-12-04T05:00:00Z')
       });
-      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
       expect(res.pagesScanned).toBe(1);
       expect(res.items).toHaveLength(20);
       expect(typeof kptevtaAdapter.scrapeListings).toBe('function');
+    });
+
+    it('retries a transient page-1 fetch failed error once and succeeds on attempt 2', async () => {
+      let attempt = 0;
+      const fetchMock = vi.fn().mockImplementation(async () => {
+        attempt++;
+        if (attempt === 1) {
+          throw new TypeError('fetch failed');
+        }
+        return {
+          ok: true,
+          status: 200,
+          headers: new Headers({ 'x-wp-totalpages': '1' }),
+          json: async () => [
+            {
+              id: 951,
+              date: '2026-12-03T10:00:00',
+              link: 'https://kptevta.gov.pk/rfp-lab-equipment/',
+              title: { rendered: 'Procurement of Vocational Lab Equipment for Peshawar' },
+              content: {
+                rendered: '<a href="https://kptevta.gov.pk/wp-content/uploads/2026/12/lab.pdf">PDF</a>'
+              }
+            }
+          ]
+        };
+      });
+      global.fetch = fetchMock as unknown as typeof fetch;
+
+      const res = await scrapeKpTevtaPortal(kptevta, {
+        depth: 'quick',
+        nowMs: Date.parse('2026-12-04T05:00:00Z')
+      });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(res.pagesScanned).toBe(1);
+      expect(res.items).toHaveLength(1);
+      expect(res.items[0].title).toContain('Vocational Lab Equipment');
     });
   });
 

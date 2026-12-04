@@ -121,11 +121,21 @@ export async function scrapePortal(
       } catch (errCaught) {
         const err = asErrorLike(errCaught);
         fetchError = err;
-        const isTimeout = /timeout|timed out|ETIMEDOUT|ESOCKETTIMEDOUT/i.test(err?.message || err?.code || '');
+        const errInfo = `${err?.message || ''} ${err?.code || ''}`;
+        const isTimeout = /timeout|timed out|ETIMEDOUT|ESOCKETTIMEDOUT/i.test(errInfo);
         if (isTimeout && attempt < maxRetries) {
           const backoffMs = attempt === 0 ? 30000 : 120000;
           console.log(
             `[Crawler] Timed out fetching ${portal.id}, retrying attempt ${attempt + 1}/${maxRetries} after backoff...`
+          );
+          await activePorts.sleep(backoffMs);
+          continue;
+        }
+        const isTransientReset = /ECONNRESET|socket hang up|wrong version number|EPROTO|fetch failed/i.test(errInfo);
+        if (isTransientReset && attempt < maxRetries) {
+          const backoffMs = attempt === 0 ? 800 : 2000;
+          console.log(
+            `[Crawler] Transient reset fetching ${portal.id}, retrying attempt ${attempt + 1}/${maxRetries} after ${backoffMs}ms...`
           );
           await activePorts.sleep(backoffMs);
           continue;

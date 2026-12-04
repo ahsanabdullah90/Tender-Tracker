@@ -315,4 +315,28 @@ describe('Upgrade 3.3: Asian Development Bank (adb) Pakistan Adapter', () => {
     `;
     expect(parseWithAdapters(mountedEmpty, portal)).toEqual({ items: [], hitlRequired: false });
   });
+
+  it('distinguishes hard Cloudflare WAF blocks from interactive Turnstile/JS challenges', () => {
+    const portal = PORTAL_DEFINITIONS.find(p => p.id === 'adb')!;
+    const hardWafHtml = `
+      <html>
+        <head><title>Attention Required! | Cloudflare</title></head>
+        <body>
+          <h1>Sorry, you have been blocked</h1>
+          <p>Why have I been blocked? This website is using a security service to protect itself from online attacks.</p>
+        </body>
+      </html>
+    `;
+    expect(parseWithAdapters(hardWafHtml, portal)).toEqual({ items: [], hitlRequired: false, wafBlocked: true });
+
+    const interactiveChallengeHtml = `
+      <html>
+        <head><title>Just a moment...</title></head>
+        <body>
+          <div id="cf-browser-verification">Checking if the site connection is secure</div>
+        </body>
+      </html>
+    `;
+    expect(parseWithAdapters(interactiveChallengeHtml, portal)).toEqual({ items: [], hitlRequired: true });
+  });
 });

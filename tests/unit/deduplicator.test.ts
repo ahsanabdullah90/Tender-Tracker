@@ -5,7 +5,8 @@ import {
   isValidReferenceNo,
   titlesAreDistinguishable,
   normalizeReferenceNo,
-  findCanonicalMatch
+  findCanonicalMatch,
+  areOrganizationsEquivalent
 } from '../../src/server/services/deduplicator.js';
 import { extractNormalizedReferencesFromText } from '../../src/server/domain/referenceNo.js';
 import { reconcilePostDocumentDuplicate } from '../../src/server/services/documentApply.js';
@@ -392,5 +393,20 @@ describe('Cross-portal undated-vs-dated deduplication (Workstream E)', () => {
     expect(getTenderById('triaged-1')).toBeDefined();
     expect(getTenderById('triaged-2')).toBeDefined();
     expect(mergeDuplicateTenders('triaged-1', 'triaged-1')).toBe(false);
+  });
+});
+
+describe('areOrganizationsEquivalent (agency acronym aliases)', () => {
+  it('links acronyms to full agency names', () => {
+    expect(areOrganizationsEquivalent('STEVTA', 'Sindh Technical Education & Vocational Training Authority')).toBe(
+      true
+    );
+    expect(areOrganizationsEquivalent('PSDF', 'Punjab Skills Development Fund')).toBe(true);
+    expect(areOrganizationsEquivalent('PSEB (TechDestination)', 'Pakistan Software Export Board')).toBe(true);
+  });
+
+  it('matches acronyms only as whole words and keeps unrelated agencies apart', () => {
+    expect(areOrganizationsEquivalent('Joseph itself Ltd', 'Sindh Education Foundation')).toBe(false);
+    expect(areOrganizationsEquivalent('PSDF', 'PSDA')).toBe(false);
   });
 });

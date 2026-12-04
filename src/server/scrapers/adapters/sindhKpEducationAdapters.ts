@@ -215,39 +215,53 @@ export async function scrapeKpTevtaPortal(
 
   for (let page = 1; page <= maxPages; page++) {
     const url = `${KPTEVTA_WP_API_URL}?categories=${KPTEVTA_CATEGORIES}&per_page=${KPTEVTA_PER_PAGE}&page=${page}`;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    let posts: KpTevtaWpPost[];
+    let posts: KpTevtaWpPost[] = [];
     let totalPages = page;
+    let stopPagination = false;
 
-    try {
-      const res = await fetchWithDispatcher(
-        url,
-        { method: 'GET', headers: { accept: 'application/json' }, signal: controller.signal },
-        sslTolerantDispatcher
-      );
-      if (res.status === 400 && pagesScanned > 0) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetchWithDispatcher(
+          url,
+          { method: 'GET', headers: { accept: 'application/json' }, signal: controller.signal },
+          sslTolerantDispatcher
+        );
+        if (res.status === 400 && pagesScanned > 0) {
+          stopPagination = true;
+          break;
+        }
+        if (!res.ok) throw httpStatusError(`KP-TEVTA WP API HTTP ${res.status} on page ${page}`, res.status);
+        const headerTotal = Number(res.headers?.get?.('x-wp-totalpages'));
+        if (Number.isFinite(headerTotal) && headerTotal >= 1) totalPages = headerTotal;
+        const json = await res.json();
+        posts = Array.isArray(json) ? (json as KpTevtaWpPost[]) : [];
         break;
+      } catch (errCaught) {
+        const err = asErrorLike(errCaught);
+        const isTransient =
+          /fetch failed|ECONNRESET|ETIMEDOUT|AbortError/i.test(`${err.name} ${err.code || ''} ${err.message}`) ||
+          err.statusCode === 502 ||
+          err.statusCode === 503 ||
+          err.statusCode === 504;
+        if (attempt === 0 && isTransient) {
+          await new Promise(resolve => setTimeout(resolve, 300));
+          continue;
+        }
+        if (pagesScanned > 0) {
+          console.warn(
+            `[KP-TEVTA] Stopping pagination on page ${page} after ${allItems.length} item(s): ${err.message}`
+          );
+          stopPagination = true;
+          break;
+        }
+        throw err;
+      } finally {
+        clearTimeout(timer);
       }
-      if (!res.ok) {
-        throw httpStatusError(`KP-TEVTA WP API HTTP ${res.status} on page ${page}`, res.status);
-      }
-      const headerTotal = Number(res.headers?.get?.('x-wp-totalpages'));
-      if (Number.isFinite(headerTotal) && headerTotal >= 1) {
-        totalPages = headerTotal;
-      }
-      const json = await res.json();
-      posts = Array.isArray(json) ? (json as KpTevtaWpPost[]) : [];
-    } catch (errCaught) {
-      const err = asErrorLike(errCaught);
-      if (pagesScanned > 0) {
-        console.warn(`[KP-TEVTA] Stopping pagination on page ${page} after ${allItems.length} item(s): ${err.message}`);
-        break;
-      }
-      throw err;
-    } finally {
-      clearTimeout(timer);
     }
+    if (stopPagination) break;
 
     pagesScanned++;
     if (posts.length === 0) break;

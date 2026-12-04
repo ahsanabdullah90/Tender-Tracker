@@ -369,4 +369,46 @@ describe('rescan-pipeline (Re-scan Lifecycle, Deadline Enforcement & Scope Holds
       expect(getJobsForTender(tenderId)).toHaveLength(2);
     });
   });
+
+  describe('Statutory authority upgrade', () => {
+    it('fills missing reference, value, location, description and deadline from a statutory re-listing', () => {
+      const id = 'tender-stevta-upgrade-test';
+      upsertScrapedTender(
+        makeTestTender({
+          id,
+          title: 'Hiring of Faculty for Technical Institutes',
+          organization: 'STEVTA',
+          portal_id: 'stevta',
+          portal_name: 'Sindh TEVTA',
+          closing_date: undefined
+        })
+      );
+      const existing = getTenderById(id)!;
+      const portal = PORTAL_DEFINITIONS.find(p => p.id === 'sppra')!;
+      applyRescanToExistingTender(
+        existing,
+        {
+          title: 'Hiring of Faculty for Technical Institutes',
+          organization: 'Sindh Technical Education & Vocational Training Authority',
+          referenceNo: 'S-26120847999',
+          estimatedValue: 'PKR 5M',
+          location: 'Karachi, Sindh',
+          description:
+            'Hiring of faculty for technical institutes across Sindh including lab instructors and outsourced trainers.',
+          closingDate: '2026-12-20T09:00:00.000Z',
+          directUrl: 'https://portalsindh.eprocure.gov.pk/#/?tender=S-26120847999'
+        },
+        portal,
+        [],
+        { trustListingDeadline: true }
+      );
+      const after = getTenderById(id)!;
+      expect(after.reference_no).toBe('S-26120847999');
+      expect(after.estimated_value).toBe('PKR 5M');
+      expect(after.location).toBe('Karachi, Sindh');
+      expect(after.description).toContain('lab instructors');
+      expect(after.closing_date).toBeTruthy();
+      expect(after.secondary_sources?.some(s => s.portalName === portal.name)).toBe(true);
+    });
+  });
 });

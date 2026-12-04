@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import https from 'https';
 import {
   Agent as UndiciAgent,
@@ -41,6 +42,8 @@ export const legacySslTolerantAgent = new https.Agent({
   rejectUnauthorized: false,
   ciphers: LEGACY_TLS_CIPHERS,
   minVersion: 'TLSv1',
+  maxVersion: 'TLSv1.2',
+  secureOptions: crypto.constants.SSL_OP_LEGACY_SERVER_CONNECT,
   keepAlive: false,
   timeout: 90000
 });
@@ -113,6 +116,14 @@ export function isTlsFallbackError(err: unknown): boolean {
   return /ECONNRESET|socket hang up/i.test(info);
 }
 
+export const PERMANENT_LEGACY_TLS_HOSTS = new Set<string>([
+  'eproc.punjab.gov.pk',
+  'epms.ppra.gov.pk',
+  'peef.org.pk',
+  'ndma.gov.pk',
+  'psda.punjab.gov.pk'
+]);
+
 export const LEGACY_TLS_TTL_MS = 30 * 60 * 1000;
 const legacyTlsHosts = new Map<string, number>();
 
@@ -127,6 +138,7 @@ export function markLegacyTlsHost(hostname: string): void {
 
 export function isLegacyTlsHost(hostname: string): boolean {
   const key = hostname.toLowerCase();
+  if (PERMANENT_LEGACY_TLS_HOSTS.has(key)) return true;
   const cachedAt = legacyTlsHosts.get(key);
   if (cachedAt === undefined) return false;
   if (Date.now() - cachedAt > LEGACY_TLS_TTL_MS) {

@@ -130,6 +130,11 @@
 
 ### Version 1.9.0 (November 13 – December 4, 2026)
 
+- **Legacy TLS pinning, WAF-block handling and statutory authority upgrade (December 4, 2026)**:
+  - `legacySslTolerantAgent` (`tlsTransport.ts`) now caps TLS at 1.2 with `SSL_OP_LEGACY_SERVER_CONNECT`, and `PERMANENT_LEGACY_TLS_HOSTS` (`eproc.punjab.gov.pk`, `epms.ppra.gov.pk`, `peef.org.pk`, `ndma.gov.pk`, `psda.punjab.gov.pk`) always use it, so these hosts no longer receive a TLS 1.3 handshake first (it made them reset or briefly shun the client); `bppra` is deliberately not pinned. `scrapePortal` retries transient resets once or twice, and `scrapeKpTevtaPortal` retries a transient fetch failure once. The `TLS_ERROR` Portals text no longer claims a certificate problem.
+  - New `WAF_BLOCKED` error code: a hard Cloudflare/FortiWeb block page (`isHardWafBlockHtml` in `guards.ts`) sets the portal to `error` instead of `hitl_required`, so no unsolvable verification banner is shown. HITL windows prefer installed Edge/Chrome, fill the screen (`viewport: null`), never seal a blocked or challenge page, and never mark such a portal online on close.
+  - A statutory portal (`isStatutoryPortalId`) re-listing a tender first stored from an agency or aggregator now fills its missing reference, value, location and description and supplies its deadline (`applyRescanToExistingTender`). `deduplicator.ts` recognises known agency acronyms and full names (`areOrganizationsEquivalent`) when matching undated agency rows to dated statutory rows.
+
 - **Cold-boot desktop startup hardening (`proposalXlsx.ts`, `scripts/tray-app.ps1` — December 4, 2026)**:
   - Lazy-loaded `exceljs` inside `writeFinancialFrameworkXlsx()` (`src/server/services/proposal/proposalXlsx.ts`) via dynamic `await import('exceljs')` with `import type`, eliminating top-level loading of ~1,000+ ExcelJS modules from every server boot while keeping `.xlsx` Financial Framework exports identical (`GOV-10`, `tests/unit/system-governance.test.ts`).
   - Increased the `Start-TenderServer` cold-boot readiness deadline in `scripts/tray-app.ps1` from `20` seconds to `45` seconds and added best-effort startup milestone logging to `data/logs/tray-launch.log` (pointing timeout/early-exit dialogs directly to the diagnostic log).

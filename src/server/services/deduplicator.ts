@@ -150,6 +150,48 @@ export function titlesAreDistinguishable(a: string, b: string): boolean {
   return onlyA > 0 && onlyB > 0 && Math.max(onlyA, onlyB) <= 2;
 }
 
+/**
+ * Pakistani agencies whose acronym and full name appear on different portals. Acronyms match as
+ * whole words; phrases match as normalised substrings.
+ */
+const AGENCY_ALIAS_GROUPS: ReadonlyArray<ReadonlyArray<string>> = [
+  ['stevta', 'sindh technical education', 'sindh tevta'],
+  ['sef', 'sindh education foundation'],
+  ['kpitb', 'kp information technology board', 'khyber pakhtunkhwa information technology board'],
+  ['kptevta', 'kp tevta', 'kp technical education', 'khyber pakhtunkhwa technical education'],
+  ['psdf', 'punjab skills development fund'],
+  ['psda', 'punjab skills development authority'],
+  ['peef', 'punjab educational endowment fund'],
+  ['pseb', 'pakistan software export board', 'techdestination'],
+  ['fde', 'federal directorate of education'],
+  ['mofept', 'ministry of federal education', 'federal education and professional training'],
+  ['ndma', 'national disaster management authority'],
+  ['ignite', 'national technology fund']
+];
+
+function agencyGroupIndex(org: string): Set<number> {
+  const text = ` ${normalizeText(org)} `;
+  const hits = new Set<number>();
+  AGENCY_ALIAS_GROUPS.forEach((group, idx) => {
+    if (group.some(alias => text.includes(` ${alias} `) || (alias.includes(' ') && text.includes(alias))))
+      hits.add(idx);
+  });
+  return hits;
+}
+
+/** True when both organisations name the same known agency (by acronym or full name). */
+export function areOrganizationsEquivalent(a: string, b: string): boolean {
+  const ga = agencyGroupIndex(a);
+  if (ga.size === 0) return false;
+  for (const idx of agencyGroupIndex(b)) if (ga.has(idx)) return true;
+  return false;
+}
+
+/** Organisation similarity that also recognises known acronym/full-name pairs. */
+export function effectiveOrgSimilarity(a: string, b: string): number {
+  return Math.max(calculateStringSimilarity(a, b), areOrganizationsEquivalent(a, b) ? 0.85 : 0);
+}
+
 function closingWithin(a?: string | null, b?: string | null, days: number = 1.5): boolean {
   if (!a || !b) return false;
   const ma = new Date(a).getTime();
@@ -210,7 +252,7 @@ export function findCanonicalMatch(candidate: {
       if (titlesAreDistinguishable(candidate.title, existing.title)) continue;
       const corroborated =
         strongReference ||
-        calculateStringSimilarity(candidate.organization, existing.organization) >= 0.5 ||
+        effectiveOrgSimilarity(candidate.organization, existing.organization) >= 0.5 ||
         calculateStringSimilarity(candidate.title, existing.title) >= 0.5 ||
         closingWithin(candidate.closingDate, existing.closing_date);
       if (corroborated) {
@@ -251,7 +293,8 @@ export function findCanonicalMatch(candidate: {
     }
 
     const lexicalSim = calculateStringSimilarity(candidate.title, existing.title);
-    const orgSim = calculateStringSimilarity(candidate.organization, existing.organization);
+    const orgSim = effectiveOrgSimilarity(candidate.organization, existing.organization);
+    const orgEquivalent = areOrganizationsEquivalent(candidate.organization, existing.organization);
 
     // Tier 1.5: Exact document SHA-256 hash match with corroborating deadline/org/title signal
     if (candidateDocHashes.size > 0) {
@@ -274,7 +317,8 @@ export function findCanonicalMatch(candidate: {
     const mixedDateStatus = Boolean(candidate.closingDate) !== Boolean(existing.closing_date);
 
     if (mixedDateStatus) {
-      const meetsMixedDateThreshold = (lexicalSim >= 0.9 && orgSim >= 0.5) || lexicalSim >= 0.94;
+      const meetsMixedDateThreshold =
+        (lexicalSim >= 0.9 && orgSim >= 0.5) || (orgEquivalent && lexicalSim >= 0.82) || lexicalSim >= 0.94;
       if (meetsMixedDateThreshold && lexicalSim > bestMatch.similarity) {
         bestMatch = {
           isDuplicate: true,

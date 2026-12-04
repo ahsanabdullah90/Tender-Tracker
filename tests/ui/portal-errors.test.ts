@@ -4,6 +4,10 @@ import { friendlyPortalError, PORTAL_ERROR_TEXT, portalErrorDetail } from '../..
 describe('portal error text (3.4)', () => {
   it('maps every scraper error code to plain language', () => {
     expect(friendlyPortalError('NETWORK_UNREACHABLE', 'ENOTFOUND')).toBe("Couldn't reach the website");
+    expect(friendlyPortalError('TLS_ERROR', 'ERR_TLS')).toBe('Secure connection handshake failed with this server');
+    expect(friendlyPortalError('WAF_BLOCKED', '403')).toBe(
+      "The website's firewall blocked automated access — open it in your regular browser"
+    );
     expect(friendlyPortalError('PARSE_EMPTY', null)).toBe('The page loaded but no tenders were found');
     for (const text of Object.values(PORTAL_ERROR_TEXT)) expect(text).not.toMatch(/[A-Z]{3,}_/);
   });

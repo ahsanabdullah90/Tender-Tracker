@@ -30,6 +30,7 @@ export interface RawScrapedItem {
 export interface ScrapeResult {
   items: RawScrapedItem[];
   hitlRequired: boolean;
+  wafBlocked?: boolean;
   isLoginRequired?: boolean;
   pagesScanned?: number;
 }

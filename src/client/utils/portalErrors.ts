@@ -7,7 +7,8 @@ import type { ScraperErrorCode } from '../../shared/types';
 export const PORTAL_ERROR_TEXT: Record<ScraperErrorCode, string> = {
   NETWORK_UNREACHABLE: "Couldn't reach the website",
   TIMEOUT: 'The website took too long to respond',
-  TLS_ERROR: "The website's security certificate couldn't be checked",
+  TLS_ERROR: 'Secure connection handshake failed with this server',
+  WAF_BLOCKED: "The website's firewall blocked automated access — open it in your regular browser",
   CLOUDFLARE_HITL: 'The website wants a person to confirm before showing tenders',
   LOGIN_REQUIRED: 'The website needs you to sign in',
   HTTP_4XX_5XX: 'The website returned an error page',

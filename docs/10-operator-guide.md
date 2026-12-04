@@ -57,7 +57,7 @@ Each card says plainly when there is nothing to do. The alerts below also appear
    - A separate browser window opens directly to the portal and comes to the front.
    - Complete the Cloudflare verification or log in.
    - Close that window, or click **Done, resume scan** on the banner. Either way the login is saved and scanning resumes on that portal.
-   - If the portal shows a page saying you are blocked (rather than a check to complete), the site's firewall is refusing the connection. Verifying cannot pass that; wait a few hours before trying again, or read the portal in your normal browser.
+   - If the portal shows a page saying you are blocked (rather than a check to complete), the site's firewall is refusing the connection. Verifying cannot pass that. The portal is then listed under **Portals → Needs attention** as _The website's firewall blocked automated access_ (`WAF_BLOCKED`) instead of in this banner, and a blocked page is never saved as a login. Wait a few hours before trying again, or read the portal in your normal browser.
    - Click **×** to hide the banner for the rest of this browser session; it comes back if a different portal needs verification. The same portals stay listed in the notification bell.
 2. **Notification bell (every page header)**:
    - The bell shows how many items need attention. Click it (or press Enter on it) to open the list; press **Escape** to close it and return to the bell.

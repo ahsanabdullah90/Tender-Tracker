@@ -26,6 +26,7 @@ interface HitlSession {
   context: BrowserContext;
   sessionDir: string;
   saveTimer: ReturnType<typeof setInterval> | null;
+  lastPageStatus: 'waf_blocked' | 'challenge' | 'ok';
 }
 
 export interface HitlLaunchResult {
@@ -183,14 +184,23 @@ export class PlaywrightManager {
         // context seeded from the sealed storage state instead of an on-disk Chromium profile.
         await migrateLegacyChromiumProfile(playwright.chromium, sessionPath);
         const savedState = readSealedBrowserState(sessionPath);
-        const browser = await playwright.chromium.launch({ headless: false });
+        const browser = await playwright.chromium
+          .launch({ headless: false, channel: 'msedge' })
+          .catch(() => playwright.chromium.launch({ headless: false, channel: 'chrome' }))
+          .catch(() => playwright.chromium.launch({ headless: false }));
         openedBrowser = browser;
         const context = await browser.newContext({
-          viewport: { width: 1280, height: 800 },
+          viewport: null,
           ignoreHTTPSErrors: true,
           ...(savedState ? { storageState: savedState } : {})
         });
-        const session: HitlSession = { browser, context, sessionDir: sessionPath, saveTimer: null };
+        const session: HitlSession = {
+          browser,
+          context,
+          sessionDir: sessionPath,
+          saveTimer: null,
+          lastPageStatus: 'ok'
+        };
         this.activeHitlSessions.set(portalId, session);
         session.saveTimer = setInterval(() => void this.saveHitlState(session), HITL_STATE_SAVE_INTERVAL_MS);
         session.saveTimer.unref?.();
@@ -199,18 +209,19 @@ export class PlaywrightManager {
           // Still registered means the operator closed the window (the app unregisters before it closes one).
           if (this.activeHitlSessions.get(portalId) === session) {
             this.activeHitlSessions.delete(portalId);
-            this.resumePortal(portalId);
+            this.applyHitlClosedOutcome(portalId, session.lastPageStatus);
           }
         });
 
         const page = await context.newPage();
-        // Save after each page load. When the operator closes the last tab, save, close the browser
-        // and resume scanning, so closing the window after verifying is all the operator has to do.
-        page.on?.('load', () => void this.saveHitlState(session));
+        // Save after each page load only when not on a block/challenge page. When the operator closes
+        // the last tab, inspect the last status, close the browser and update portal health accordingly.
+        page.on?.('load', () => void this.handleHitlPageLoad(session, page));
         page.on?.('close', () => {
           if (context.pages().length === 0) void this.finishHitlByOperator(portalId, session);
         });
         await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
+        session.lastPageStatus = await this.inspectHitlPageBlock(page);
         // Raise the window: the app runs from a background process, so it can open behind other windows.
         await page.bringToFront?.().catch(() => {
           /* raising is best-effort */
@@ -274,16 +285,88 @@ export class PlaywrightManager {
   private resumePortal(portalId: string): void {
     updatePortalHealth(portalId, {
       status: 'online',
+      last_error_code: null,
       last_error_message: null
     });
   }
 
-  /** The operator closed the verification window: save its login state, then resume scanning. */
+  /** Classifies whether an open HITL page is a hard WAF block, an unsolved challenge, or clear. */
+  private async inspectHitlPageBlock(page: {
+    title?: () => Promise<string>;
+    content?: () => Promise<string>;
+  }): Promise<'waf_blocked' | 'challenge' | 'ok'> {
+    const title = (await page.title?.().catch(() => '')) || '';
+    const content = (await page.content?.().catch(() => '')) || '';
+    const combined = `${title}\n${content}`;
+    if (
+      combined.includes('Just a moment...') ||
+      combined.includes('cf-browser-verification') ||
+      combined.includes('challenges.cloudflare.com')
+    ) {
+      return 'challenge';
+    }
+    if (
+      combined.includes('Attention Required! | Cloudflare') ||
+      /Why have I been blocked\?|Web Page Blocked!|FortiWeb/i.test(combined)
+    ) {
+      return 'waf_blocked';
+    }
+    return 'ok';
+  }
+
+  /** Inspects open context pages if any remain; otherwise returns the last observed page status. */
+  private async resolveSessionBlockStatus(session: HitlSession): Promise<'waf_blocked' | 'challenge' | 'ok'> {
+    const pages = session.context.pages?.() ?? [];
+    if (pages.length > 0) {
+      let status: 'waf_blocked' | 'challenge' | 'ok' = 'ok';
+      for (const p of pages) {
+        const pageStatus = await this.inspectHitlPageBlock(p);
+        if (pageStatus === 'waf_blocked') {
+          status = 'waf_blocked';
+          break;
+        }
+        if (pageStatus === 'challenge') {
+          status = 'challenge';
+        }
+      }
+      session.lastPageStatus = status;
+      return status;
+    }
+    return session.lastPageStatus;
+  }
+
+  /** Updates block status on page load and only persists sealed state once verification succeeds. */
+  private async handleHitlPageLoad(
+    session: HitlSession,
+    page: { title?: () => Promise<string>; content?: () => Promise<string> }
+  ): Promise<void> {
+    session.lastPageStatus = await this.inspectHitlPageBlock(page);
+    if (session.lastPageStatus === 'ok') {
+      await this.saveHitlState(session);
+    }
+  }
+
+  /** Applies portal health transition when an operator closes the HITL window. */
+  private applyHitlClosedOutcome(portalId: string, status: 'waf_blocked' | 'challenge' | 'ok'): void {
+    if (status === 'waf_blocked') {
+      updatePortalHealth(portalId, {
+        status: 'error',
+        last_error_code: 'WAF_BLOCKED',
+        last_error_message:
+          'Firewall blocked automated access (Cloudflare/WAF 403) — open portal in your regular browser'
+      });
+    } else if (status === 'ok') {
+      this.resumePortal(portalId);
+    }
+  }
+
+  /** The operator closed the verification window: save its login state (if ok), then update portal health. */
   private async finishHitlByOperator(portalId: string, session: HitlSession): Promise<void> {
     // Not registered any more: the app closed it (relaunch, verify or shutdown), so leave the status alone.
     if (this.activeHitlSessions.get(portalId) !== session) return;
+    const status = await this.resolveSessionBlockStatus(session);
     await this.closeHitlSession(portalId, session);
-    this.resumePortal(portalId);
+    this.applyHitlClosedOutcome(portalId, status);
   }
 
   async closeAllHitlSessions(): Promise<void> {
@@ -312,6 +395,8 @@ export class PlaywrightManager {
   /** Seals the window's current cookies and local storage into data/sessions/<portal>/. */
   private async saveHitlState(session: HitlSession): Promise<void> {
     try {
+      const status = await this.resolveSessionBlockStatus(session);
+      if (status === 'waf_blocked' || status === 'challenge') return;
       writeSealedBrowserState(session.sessionDir, await session.context.storageState());
     } catch {
       /* the context is already closed; the last saved state stands */

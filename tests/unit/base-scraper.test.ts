@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import http from 'http';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
@@ -11,11 +12,21 @@ import {
   isTlsFallbackError,
   HUMAN_CHROME_HEADERS
 } from '../../src/server/scrapers/baseScraper.js';
-import { fetchWithDispatcher } from '../../src/server/domain/tlsTransport.js';
+import {
+  fetchWithDispatcher,
+  PERMANENT_LEGACY_TLS_HOSTS,
+  isLegacyTlsHost,
+  markLegacyTlsHost,
+  resetLegacyTlsHostsForTests
+} from '../../src/server/domain/tlsTransport.js';
+import { defaultCrawlerPorts } from '../../src/server/scrapers/crawlerDeps.js';
+import { scrapePortal } from '../../src/server/scrapers/portalScrape.js';
+import type { PortalDefinition } from '../../src/server/domain/portalList.js';
 
 describe('baseScraper utility module', () => {
   afterEach(() => {
     vi.useRealTimers();
+    resetLegacyTlsHostsForTests();
   });
 
   describe('getHumanJitterDelay', () => {
@@ -72,6 +83,8 @@ describe('baseScraper utility module', () => {
       expect(LEGACY_TLS_CIPHERS).toContain('!ECDHE-RSA-AES256-SHA384');
       expect(LEGACY_TLS_CIPHERS).toContain('!ECDHE-RSA-AES256-GCM-SHA384');
       expect((legacySslTolerantAgent as any).options.minVersion).toBe('TLSv1');
+      expect((legacySslTolerantAgent as any).options.maxVersion).toBe('TLSv1.2');
+      expect((legacySslTolerantAgent as any).options.secureOptions).toBe(crypto.constants.SSL_OP_LEGACY_SERVER_CONNECT);
 
       expect(sslTolerantDispatcher).toBeDefined();
       expect(typeof (sslTolerantDispatcher as any).dispatch).toBe('function');
@@ -119,6 +132,72 @@ describe('baseScraper utility module', () => {
       expect(isTlsFallbackError(new Error('EPROTO handshake failure'))).toBe(true);
       expect(isTlsFallbackError(new Error('socket hang up'))).toBe(true);
       expect(isTlsFallbackError(new Error('HTTP 404 Not Found'))).toBe(false);
+    });
+  });
+
+  describe('PERMANENT_LEGACY_TLS_HOSTS & isLegacyTlsHost', () => {
+    it('pins legacy gov.pk hosts permanently across resets while excluding bpptwo.vdc.services', () => {
+      const expectedPinned = [
+        'eproc.punjab.gov.pk',
+        'epms.ppra.gov.pk',
+        'peef.org.pk',
+        'ndma.gov.pk',
+        'psda.punjab.gov.pk'
+      ];
+      for (const host of expectedPinned) {
+        expect(PERMANENT_LEGACY_TLS_HOSTS.has(host)).toBe(true);
+        expect(isLegacyTlsHost(host)).toBe(true);
+      }
+
+      markLegacyTlsHost('custom-legacy.gov.pk');
+      expect(isLegacyTlsHost('custom-legacy.gov.pk')).toBe(true);
+
+      resetLegacyTlsHostsForTests();
+
+      for (const host of expectedPinned) {
+        expect(isLegacyTlsHost(host.toUpperCase())).toBe(true);
+      }
+      expect(isLegacyTlsHost('custom-legacy.gov.pk')).toBe(false);
+      expect(PERMANENT_LEGACY_TLS_HOSTS.has('bpptwo.vdc.services')).toBe(false);
+      expect(isLegacyTlsHost('bpptwo.vdc.services')).toBe(false);
+    });
+  });
+
+  describe('scrapePortal transient reset retry', () => {
+    const testPortal: PortalDefinition = {
+      id: 'test-transient',
+      name: 'Test Transient Portal',
+      fileCode: 'TT',
+      category: 'Federal/Regional',
+      description: 'test',
+      defaultKeywords: [],
+      verifiedStatus: 'test',
+      tier: 'http',
+      accessMode: 'public',
+      baseUrl: 'https://example.gov.pk',
+      tendersUrl: 'https://example.gov.pk/tenders'
+    };
+
+    const validHtml =
+      '<table><tbody><tr><td>Tender for Supply of Network Switches (REF-2026-01)</td><td>2026-12-28</td><td><a href="/rfp.pdf">PDF</a></td></tr></tbody></table>';
+
+    it.each([
+      Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' }),
+      Object.assign(new Error('write EPROTO ssl3_get_record:wrong version number'), {
+        code: 'ERR_SSL_WRONG_VERSION_NUMBER'
+      })
+    ])('retries transient reset (%s) once with 800ms backoff and succeeds', async transientErr => {
+      const fetchHtml = vi.fn().mockRejectedValueOnce(transientErr).mockResolvedValueOnce(validHtml);
+      const sleepSpy = vi.fn(async () => undefined);
+
+      const res = await scrapePortal(testPortal, {
+        ports: { ...defaultCrawlerPorts, fetchHtml, sleep: sleepSpy }
+      });
+
+      expect(fetchHtml).toHaveBeenCalledTimes(2);
+      expect(sleepSpy).toHaveBeenCalledTimes(1);
+      expect(sleepSpy).toHaveBeenCalledWith(800);
+      expect(res.items).toHaveLength(1);
     });
   });
 

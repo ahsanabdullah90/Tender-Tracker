@@ -25,6 +25,21 @@ export interface PortalDefinition {
 export const ADB_PAKISTAN_ACTIVE_TENDERS_URL =
   'https://www.adb.org/projects/tenders?searchstax[query]=*&searchstax[page]=1&searchstax[order]=ds_date_closing%20desc&searchstax[facets][0]=or:sm_fct_country:Pakistan&searchstax[facets][1]=or:sm_fct_status:Active';
 
+/** The seven statutory procurement boards: their records outrank individual-agency and aggregator listings. */
+export const STATUTORY_PORTAL_IDS: ReadonlySet<string> = new Set([
+  'epms_ppra',
+  'punjab_eproc',
+  'sppra',
+  'bppra',
+  'kppra',
+  'gilgit',
+  'ajk_ppra'
+]);
+
+export function isStatutoryPortalId(portalId?: string | null): boolean {
+  return Boolean(portalId && STATUTORY_PORTAL_IDS.has(portalId));
+}
+
 export const PORTAL_DEFINITIONS: PortalDefinition[] = [
   // 1. Regulatory Authorities (PPRAs)
   {

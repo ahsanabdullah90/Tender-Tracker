@@ -1,7 +1,7 @@
 import { isDirectDocumentUrl, isDownloadableCandidateUrl } from '../../shared/documentUtils.js';
 import { CachedDossier } from '../../shared/types.js';
 import { RawScrapedItem } from './portalParsers.js';
-import { PortalDefinition } from '../domain/portalList.js';
+import { PortalDefinition, isStatutoryPortalId } from '../domain/portalList.js';
 import { findCanonicalMatch } from '../services/deduplicator.js';
 import {
   formatClosingDate,
@@ -99,7 +99,9 @@ export async function processAndSaveTender(
       const existing = getTenderById(preHoldMatch.matchedTenderId);
       if (existing) {
         return applyRescanToExistingTender(existing, item, portal, candidates, {
-          trustListingDeadline: preHoldMatch.tier === 'reference'
+          trustListingDeadline:
+            preHoldMatch.tier === 'reference' ||
+            (isStatutoryPortalId(portal.id) && !isStatutoryPortalId(existing.portal_id) && !existing.closing_date)
         });
       }
     }
@@ -124,7 +126,9 @@ export async function processAndSaveTender(
     const existing = getTenderById(dedupMatch.matchedTenderId);
     if (existing) {
       return applyRescanToExistingTender(existing, item, portal, candidates, {
-        trustListingDeadline: dedupMatch.tier === 'reference'
+        trustListingDeadline:
+          dedupMatch.tier === 'reference' ||
+          (isStatutoryPortalId(portal.id) && !isStatutoryPortalId(existing.portal_id) && !existing.closing_date)
       });
     }
   }
