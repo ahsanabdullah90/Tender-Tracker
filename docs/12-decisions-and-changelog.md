@@ -130,6 +130,10 @@
 
 ### Version 1.9.0 (November 13 – December 4, 2026)
 
+- **CI fix: host-independent date fallback and Node 24 actions (December 4, 2026)**:
+  - `parseDateString` (`dateParser.ts`) re-reads its last-resort `new Date()` fallback as PKT wall-clock time unless the text names a zone, so run-together dates such as STEVTA's `28July2026` card no longer shift by 5 hours on non-PKT hosts (the GitHub CI run failed on UTC). `vitest.config.ts` now runs every suite on `TZ=UTC` to catch this locally.
+  - `.github/workflows/ci.yml` moves `actions/checkout`, `actions/setup-node` and `actions/upload-artifact` from `v4` to `v7`, which run on Node 24.
+
 - **Legacy TLS pinning, WAF-block handling and statutory authority upgrade (December 4, 2026)**:
   - `legacySslTolerantAgent` (`tlsTransport.ts`) now caps TLS at 1.2 with `SSL_OP_LEGACY_SERVER_CONNECT`, and `PERMANENT_LEGACY_TLS_HOSTS` (`eproc.punjab.gov.pk`, `epms.ppra.gov.pk`, `peef.org.pk`, `ndma.gov.pk`, `psda.punjab.gov.pk`) always use it, so these hosts no longer receive a TLS 1.3 handshake first (it made them reset or briefly shun the client); `bppra` is deliberately not pinned. `scrapePortal` retries transient resets once or twice, and `scrapeKpTevtaPortal` retries a transient fetch failure once. The `TLS_ERROR` Portals text no longer claims a certificate problem.
   - New `WAF_BLOCKED` error code: a hard Cloudflare/FortiWeb block page (`isHardWafBlockHtml` in `guards.ts`) sets the portal to `error` instead of `hitl_required`, so no unsolvable verification banner is shown. HITL windows prefer installed Edge/Chrome, fill the screen (`viewport: null`), never seal a blocked or challenge page, and never mark such a portal online on close.

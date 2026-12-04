@@ -1,5 +1,9 @@
 import { defineConfig } from 'vitest/config';
 
+// Run every suite on UTC, like the GitHub CI runners, so a test that only passes on a PKT
+// machine fails locally too. Dates must resolve to PKT explicitly, never via the host zone.
+process.env.TZ = 'UTC';
+
 export default defineConfig({
   test: {
     testTimeout: 30000,

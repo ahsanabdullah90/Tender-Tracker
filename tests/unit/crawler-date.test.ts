@@ -69,6 +69,10 @@ describe('parseDateString - Pakistani Procurement Date Formats', () => {
     expect(parseDateString('Feb 31, 2026')).toBeNull();
   });
 
+  it('reads run-together fallback dates (28July2026) as PKT midnight on any host time zone', () => {
+    expect(parseDateString('28July2026')).toBe('2026-07-27T19:00:00.000Z');
+  });
+
   it('parses ISO format YYYY-MM-DD and with T', () => {
     const res = parseDateString('2026-11-15');
     expect(res).toBeDefined();

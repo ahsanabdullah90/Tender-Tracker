@@ -129,7 +129,17 @@ export function parseDateString(raw: string): string | null {
         isPlausibleTenderYear(fallback.getUTCFullYear()) &&
         fallback.getUTCFullYear() === parseInt(yearMatch[1], 10)
       ) {
-        return fallback.toISOString();
+        // Without an explicit zone, V8 reads the text in the machine's local zone; re-read those
+        // wall-clock fields as PKT so results never depend on the host time zone (CI runs on UTC).
+        if (/(?:\bZ\b|\bGMT\b|\bUTC\b|[+-]\d{2}:?\d{2}\b)/i.test(str)) return fallback.toISOString();
+        return resolvePktDateTime(
+          fallback.getFullYear(),
+          fallback.getMonth() + 1,
+          fallback.getDate(),
+          String(fallback.getHours()),
+          String(fallback.getMinutes()),
+          String(fallback.getSeconds())
+        );
       }
     }
   } catch {
