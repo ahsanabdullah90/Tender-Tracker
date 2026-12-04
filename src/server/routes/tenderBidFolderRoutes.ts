@@ -12,7 +12,8 @@ const settingsSchema = v.object({
 });
 
 const linkSchema = v.object({
-  path: v.nonEmptyString('path is required')
+  path: v.nonEmptyString('path is required'),
+  copyDocuments: v.optional(v.boolean())
 });
 
 /** Registers the bid-folder routes. Call before the router's `/:id` routes so `/bid-folders` is not read as an id. */
@@ -62,9 +63,9 @@ export function registerBidFolderRoutes(router: Router, sync: BidFolderSync = de
     validateBody(linkSchema),
     asyncHandler(async (req, res) => {
       if (!getTenderById(req.params.id)) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
-      const { path } = getValidatedBody<InferSchema<typeof linkSchema>>(res, req);
+      const { path, copyDocuments } = getValidatedBody<InferSchema<typeof linkSchema>>(res, req);
       try {
-        res.json(await sync.linkExistingFolder(req.params.id, path));
+        res.json(await sync.linkExistingFolder(req.params.id, path, { copyDocuments }));
       } catch (errCaught) {
         return sendError(res, 400, asErrorLike(errCaught).message, 'VALIDATION_ERROR');
       }

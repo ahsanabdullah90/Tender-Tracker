@@ -194,6 +194,21 @@ describe('OneDrive bid folder sync', () => {
     await expect(sync.linkExistingFolder('t1', os.tmpdir())).rejects.toThrow(/inside the bid folder location/);
   });
 
+  it('links a folder without copying today’s documents, but copies later ones', async () => {
+    const applied = path.join(root, 'Planned', 'UNDP Tender');
+    fs.mkdirSync(applied);
+    files.set('a', Buffer.from('rfp'));
+    tenders.set('t1', makeTender('t1', 'Submitted', [doc('RFP.pdf', 'a')]));
+    await sync.linkExistingFolder('t1', applied, { copyDocuments: false });
+    await sync.sweep();
+    expect(fs.existsSync(path.join(applied, BID_DOCS_SUBFOLDER))).toBe(false);
+
+    files.set('b', Buffer.from('addendum'));
+    tenders.set('t1', makeTender('t1', 'Submitted', [doc('RFP.pdf', 'a'), doc('Addendum.pdf', 'b')]));
+    await sync.sweep();
+    expect(fs.readdirSync(path.join(applied, BID_DOCS_SUBFOLDER))).toEqual(['Addendum.pdf']);
+  });
+
   it('reports a missing location instead of creating folders elsewhere', async () => {
     saveBidFolderSettings({ root: path.join(root, 'does-not-exist') });
     tenders.set('t1', makeTender('t1', 'Under Review'));
