@@ -67,7 +67,7 @@ stateDiagram-v2
    - Used for notices with generic non-informative titles (e.g., *"Tender Notice"*, *"Corrigendum"*, *"Notice Inviting Tender"*) whose listing text matches no active domain track, but which contain attached PDF/Word documents.
    - Held invisibly while the background queue worker reads up to 2 documents via `applyDocumentScopeToTracks` (`MATCH-2`).
    - If document text matches a track, the row transitions to `ready` and surfaces in the Inbox.
-   - If document text confirms no track match, the row is deleted with `reason = 'no-track-match'` and suppressed, unless the operator has opened, bookmarked, noted or tracked it; then it stays in the Inbox (`MATCH-6`).
+   - If document text confirms no track match, the row is deleted with `reason = 'no-track-match'` and suppressed, unless the operator has opened, bookmarked, noted or tracked it; then it stays in the Inbox (`MATCH-6`). The removed listing keeps its title and reason on the **Filtered out** list (`MATCH-7`).
    - Any `awaiting_scope` record unresolved after 3 days is permanently purged by retention (`MATCH-4`).
 3. **`ready`**:
    - The canonical visible status for all verified opportunities. Only tenders with `ingestion_status = 'ready'` appear in the Inbox and Pipeline.
@@ -129,7 +129,7 @@ When government agencies issue amendments or when documents are read during inge
 2. **Corrigenda Extension Logging**:
    - When a later deadline is discovered on a re-scan or in a corrigendum document, a new entry is written to `corrigendum_logs` and `has_corrigendum` is set to `1`.
 3. **Operator Review Flags (`needs_review = 1`)**:
-   - When a corrigendum or re-scan moves a deadline to an earlier calendar day (`deadline_moved_earlier`), cancels a tender (`corrigendum_cancelled`), suggests an uncertain past deadline (`uncertain_past_deadline`), or introduces excluded terms in attachments (`excluded_terms_in_documents`), the tender is flagged with `needs_review = 1`.
+   - When a corrigendum or re-scan moves a deadline to an earlier calendar day (`deadline_moved_earlier`), cancels a tender (`corrigendum_cancelled`) or suggests an uncertain past deadline (`uncertain_past_deadline`), the tender is flagged with `needs_review = 1`.
    - Flagged tenders sort to the top of both the **Inbox** and their **Pipeline** stage column, display a red `Review` chip, and are protected from automatic retention expiry until the operator clicks **Confirm** (`PATCH /api/tenders/:id/review`) or **Pass** / **Pass as cancelled**.
 
 ---
@@ -162,6 +162,10 @@ Multi-portal scans enforce **Two-Phase Scan Execution** (`isStatutoryPortal`): P
 - The background worker reads up to 2 documents using `applyDocumentScopeToTracks`.
 - If the document text matches a track, the status is promoted to `'ready'` (appearing in the Inbox).
 - If no track matches, the tender is deleted with `reason = 'no-track-match'` and suppressed (never one the operator opened, bookmarked, noted or tracked: `MATCH-6`). Every removal is logged with its title in `data/logs/removed-tenders.log`. Unresolved `awaiting_scope` rows older than 3 days are cleaned up by retention.
+- **Filtered out list (`MATCH-7`)**: every listing kept out of the Inbox by the keyword rules is recorded in `filtered_tenders` with a reason: a listing with no documents (`no_keyword`, or `ignore_word` when a wanted word matched but an ignore word stopped it), a held listing, one whose documents did not match (`documents_no_match`) or could not be read in 3 days (`documents_unread`), and a tender hidden by a keyword change (`keywords_changed`). Listings already closed or too old are not recorded. **Bring back** (`restoreFilteredTender`) returns one to the Inbox for good; saving a keyword group returns every open filtered listing that now matches (`returnMatchingFilteredTenders`), with no new scan. Rows expire 7 days after closing, or after 90 days when undated.
+- **Keyword group rules (`MATCH-9`)**: wanted words are looked for in the title, description, reference and documents, never the buyer name; a group's buyers list looks only at the buyer name; an "only together with" list must also match; ignore words are exact phrases in the title only, and a starred always-keep word beats every ignore word (so a solar tender stays even if "medical" is in its title). Groups can also use the shared common ignore list. Matching forgives common spelling variants (`src/shared/keywordVariants.ts`: upgradation, solarisation, maintainance, const., M & R, rehab, photo voltaic, elearning) and word order in plain phrases, while phrases with a joining word (of, for, and) keep their order.
+- **Keyword changes (`MATCH-8`)**: every save, delete and common ignore list change is previewed first (how many Inbox tenders would leave or come back), recorded in `keyword_changes` and can be undone from **Recent changes** or the toast.
+- **Worth a look (`MATCH-10`)**: once a day (`runWorthALookCheck`, from the 30-minute scheduler tick) up to 300 unchecked open titles on the Filtered out list get a similarity score and one titles-only Gemini Flash-Lite call; the titles it picks are flagged and listed first. Without a key, or when the AI budget is spent, titles scoring at least 0.45 are flagged instead.
 
 ### 4. Deduplication & Provenance Rules (`src/server/services/deduplicator.ts`)
 - **Tier 1 (Strict Reference)**: Match on `reference_norm`. Requires corroborating signals (organization similarity $\ge 0.5$, title similarity $\ge 0.5$, or closing dates within 1.5 days) unless the reference is long and structured ($\ge 12$ chars with $\ge 2$ segments).

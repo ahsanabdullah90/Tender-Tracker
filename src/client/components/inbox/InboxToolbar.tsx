@@ -1,8 +1,10 @@
 import React from 'react';
 import { Archive, CircleHelp, Download, Plus, Search, X } from 'lucide-react';
+import type { KpiStats, Tender } from '../../../shared/types';
 import { Button, IconButton, LinkButton } from '../../ui';
+import { FilteredOutButton } from './FilteredOutPanel';
 
-/** Inbox title row: count, search, Archive expired, Export CSV, Add tender and shortcuts. */
+/** Inbox title row: count, search, Archive expired, Filtered out, Export CSV, Add tender and shortcuts. */
 export function InboxToolbar({
   count,
   searchQuery,
@@ -15,6 +17,9 @@ export function InboxToolbar({
   exportCsvUrl,
   onAddTender,
   onOpenShortcuts,
+  filteredOut,
+  onTenderRestored,
+  onSelectTender,
   headerActions
 }: {
   count: number;
@@ -28,6 +33,11 @@ export function InboxToolbar({
   exportCsvUrl: string;
   onAddTender: () => void;
   onOpenShortcuts: () => void;
+  /** Whole-list figures for the Filtered out button (from the KPI payload). */
+  filteredOut?: KpiStats['filteredOut'];
+  /** A tender brought back from the Filtered out list joins the Inbox and is selected. */
+  onTenderRestored?: (tender: Tender) => void;
+  onSelectTender?: (id: string) => void;
   headerActions?: React.ReactNode;
 }) {
   return (
@@ -74,6 +84,14 @@ export function InboxToolbar({
           {archivingExpired ? 'Archiving…' : `Archive expired (${expiredCount})`}
         </Button>
       )}
+
+      <FilteredOutButton
+        summary={filteredOut}
+        onRestored={restored => {
+          for (const tender of restored) onTenderRestored?.(tender);
+          if (restored[0]) onSelectTender?.(restored[0].id);
+        }}
+      />
 
       <LinkButton href={exportCsvUrl} download title="Export filtered Inbox tenders to CSV">
         <Download aria-hidden="true" className="h-4 w-4" />

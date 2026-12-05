@@ -7,11 +7,12 @@ import { reportIgnoredError } from '../../shared/errors.js';
  * Rules for removing tenders automatically (docs/13 MATCH-6).
  *
  * A tender the operator has engaged with: opened (viewed; opening it is also how documents are
- * downloaded), bookmarked, annotated, moved into the Pipeline, or added by hand. The automatic
- * relevance cleanup ('no-track-match') never removes or hides one.
+ * downloaded), bookmarked, annotated, moved into the Pipeline, added by hand, or brought back
+ * from the Filtered out list. The automatic relevance cleanup ('no-track-match') never removes
+ * or hides one.
  */
 export const OPERATOR_ENGAGED_SQL =
-  "(COALESCE(viewed, 0) = 1 OR COALESCE(is_bookmarked, 0) = 1 OR COALESCE(pipeline_status, 'New Opportunity') != 'New Opportunity' OR TRIM(COALESCE(status_notes, '')) != '' OR portal_id = 'manual')";
+  "(COALESCE(viewed, 0) = 1 OR COALESCE(is_bookmarked, 0) = 1 OR COALESCE(pipeline_status, 'New Opportunity') != 'New Opportunity' OR TRIM(COALESCE(status_notes, '')) != '' OR portal_id = 'manual' OR restored_at IS NOT NULL)";
 
 export function isOperatorEngaged(t: {
   viewed?: number | boolean | null;
@@ -19,13 +20,15 @@ export function isOperatorEngaged(t: {
   pipeline_status?: string | null;
   status_notes?: string | null;
   portal_id?: string | null;
+  restored_at?: string | null;
 }): boolean {
   return (
     Boolean(t.viewed) ||
     Boolean(t.is_bookmarked) ||
     (t.pipeline_status ?? 'New Opportunity') !== 'New Opportunity' ||
     (t.status_notes ?? '').trim() !== '' ||
-    t.portal_id === 'manual'
+    t.portal_id === 'manual' ||
+    Boolean(t.restored_at)
   );
 }
 

@@ -65,7 +65,7 @@ Over months of operation, passed and expired tenders can accumulate cached files
   1. **Passed Tender Slimming**: Purges cached dossier files from disk 2 minutes after a tender is marked `Passed`, while retaining the SQLite record for 10 days post-closing so Undo and historical notes keep working.
   2. **Expired Unreviewed Cleanup**: Auto-expires unreviewed, unbookmarked, unflagged `New Opportunity` rows after the configurable grace period (default 2 days past closing) and records them in `deleted_tenders`.
   3. **Aged-Out Undated Cleanup**: Retires undated, unreviewed notices 90 days after `COALESCE(publish_date, created_at)`.
-  4. **Pending File Purges & Counter Cleanup**: Retries locked Windows file deletions (`pending_file_purges`) and prunes `ingest_vision_calls_YYYY-MM-DD` and `ingest_ai_text_calls_YYYY-MM-DD` counters older than 7 days.
+  4. **Pending File Purges & Counter Cleanup**: Retries locked Windows file deletions (`pending_file_purges`) and prunes `ingest_vision_calls_YYYY-MM-DD` and `ingest_ai_text_calls_YYYY-MM-DD` counters older than 7 days. It also drops **Filtered out** rows 7 days after their closing date, or after 90 days when undated (`cleanExpiredFilteredTenders`).
 - **On-Demand Dossier Reconciliation (`POST /api/system/dossiers/reconcile`)**: Audits `data/dossiers/` against `cached_dossiers` in SQLite, removing orphan folders older than 60 minutes and pruning missing file references.
 - **Document Ingest & Vision Budgets (Settings & data → AI & quotas)**: Allows the operator to view daily Gemini Vision usage and adjust `upfrontTimeBudgetSec` (default 300s), `maxFileMb` (default 25 MB), `visionCallsPerScan` (default 20), and `visionCallsPerDay` (default 100).
 

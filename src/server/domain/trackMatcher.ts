@@ -5,12 +5,18 @@ import {
   prepareSemanticVector,
   type PreparedSemanticVector
 } from './embeddingService.js';
+import {
+  evaluateGroup,
+  hasWantedWords,
+  prepareTenderText,
+  type KeywordGroupRules,
+  type PreparedTenderText
+} from './keywordRules.js';
 
-export type ActiveTrackInput = {
+export { containsKeyword } from './keywordMatch.js';
+
+export type ActiveTrackInput = KeywordGroupRules & {
   id?: string | number;
-  name: string;
-  positive_keywords?: string[] | null;
-  negative_keywords?: string[] | null;
   is_active?: number | boolean | null;
   embedding?: Buffer | Uint8Array | number[] | null;
   /** Optional precomputed track semantic vector for tight loops (`prepareActiveTracks`). */
@@ -18,9 +24,9 @@ export type ActiveTrackInput = {
 };
 
 /**
- * Track matching: decides which domain tracks a tender belongs to (keywords first, then semantic
- * similarity) and re-scores tracks once a tender's documents have been read. Kept separate from
- * the crawler so the document worker and on-demand actions can use it without import cycles.
+ * Track matching: decides which domain tracks a tender belongs to (keyword group rules first, then
+ * semantic similarity) and re-scores tracks once a tender's documents have been read. Kept separate
+ * from the crawler so the document worker and on-demand actions can use it without import cycles.
  */
 
 export interface MatchableItem {
@@ -31,63 +37,33 @@ export interface MatchableItem {
   directUrl?: string;
 }
 
+/** Prefix of the tag stored in `matched_keywords` for a similarity-only match. */
+export const SEMANTIC_TAG_PREFIX = '✨ Semantic';
+const isSemanticTag = (k: string) => k.startsWith(SEMANTIC_TAG_PREFIX);
+
 const DEFAULT_PORTAL_NAMES = new Set(PORTAL_DEFINITIONS.map(p => p.name.toLowerCase()));
-const MAX_KEYWORD_CACHE = 2000;
 
-function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** The buyer's name, blank when it is only the portal's own name. */
+function buyerOf(item: MatchableItem): string {
+  const org = (item.organization || '').toLowerCase();
+  return DEFAULT_PORTAL_NAMES.has(org) ? '' : org;
 }
 
-function buildLastWordPattern(lastWord: string): string {
-  if (lastWord.length >= 4 && lastWord.endsWith('ies')) {
-    return `${escapeRegExp(lastWord.slice(0, -3))}(?:y|ies)`;
-  }
-  if (lastWord.length >= 4 && /[^aeiou]y$/.test(lastWord)) {
-    return `${escapeRegExp(lastWord.slice(0, -1))}(?:y|ies)`;
-  }
-  if (lastWord.length >= 5 && /(?:ches|shes|xes|zes|ses|oes)$/.test(lastWord)) {
-    return `${escapeRegExp(lastWord.slice(0, -2))}(?:es)?`;
-  }
-  if (lastWord.length >= 5 && lastWord.endsWith('s') && !/(?:ss|us|is|ics)$/.test(lastWord)) {
-    return `${escapeRegExp(lastWord.slice(0, -1))}(?:e?s)?`;
-  }
-  return `${escapeRegExp(lastWord)}(?:e?s)?`;
-}
-
-const keywordCache = new Map<string, RegExp>();
-
-/**
- * True when `keyword` occurs in `text` as whole words: "car" does not match "care", "it" does not
- * match "audit", but "solar" matches "Solar-powered", "civil works" matches "civil  works",
- * "battery" matches "batteries", and plural keywords like "solar panels" match "solar panel".
- */
-export function containsKeyword(text: string, keyword: string): boolean {
-  const kw = String(keyword || '')
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, ' ');
-  if (!kw) return false;
-  let re = keywordCache.get(kw);
-  if (!re) {
-    const tokens = kw.split(' ');
-    const lastIdx = tokens.length - 1;
-    const body = tokens
-      .map((tok, idx) => (idx === lastIdx ? buildLastWordPattern(tok) : escapeRegExp(tok)))
-      .join('\\s+');
-    re = new RegExp(`(?<![\\p{L}\\p{N}])${body}(?![\\p{L}\\p{N}])`, 'iu');
-    if (keywordCache.size >= MAX_KEYWORD_CACHE) {
-      const oldest = keywordCache.keys().next().value;
-      if (oldest !== undefined) keywordCache.delete(oldest);
-    }
-    keywordCache.set(kw, re);
-  }
-  return re.test(text);
+/** Wanted words look at the title, description, reference and documents; never the buyer's name (MATCH-9). */
+function prepareItemText(item: MatchableItem): PreparedTenderText {
+  return prepareTenderText({
+    title: item.title || '',
+    buyer: buyerOf(item),
+    body: `${item.title || ''} ${item.description || ''} ${item.referenceNo || ''}`
+  });
 }
 
 /** Precomputes each track's semantic vector once ahead of batch tender matching / re-scoring. */
-export function prepareActiveTracks<T extends ActiveTrackInput>(tracks: T[]): T[] {
+export function prepareActiveTracks<T extends ActiveTrackInput>(
+  tracks: T[]
+): (T & { preparedSemantic: PreparedSemanticVector | null })[] {
   return tracks.map(track => {
-    if (track.preparedSemantic !== undefined) return track;
+    if (track.preparedSemantic !== undefined) return { ...track, preparedSemantic: track.preparedSemantic };
     const trackText = buildTrackEmbeddingText({
       name: track.name,
       positive_keywords: track.positive_keywords || []
@@ -100,20 +76,23 @@ export function prepareActiveTracks<T extends ActiveTrackInput>(tracks: T[]): T[
   });
 }
 
+/** True when the tender satisfies a group's "only together with" list (or the group has none). */
+function meetsRequired(track: ActiveTrackInput, text: PreparedTenderText): boolean {
+  if (!(track.required_keywords || []).length) return true;
+  return evaluateGroup({ name: track.name, positive_keywords: track.required_keywords }, text).hits.length > 0;
+}
+
 /**
- * Matches scraped tender against active domain tracks using the Hybrid Keyword + Semantic Engine
+ * Matches a scraped tender against the active keyword groups: group rules first (MATCH-9), then
+ * semantic similarity for groups with wanted words, which never overrides an ignore word.
  */
 export function matchTracks(
   item: MatchableItem,
   activeTracks: ActiveTrackInput[],
   options?: { tenderEmbedding?: Buffer | null; preparedTenderVector?: PreparedSemanticVector | null }
 ): { matchedTracks: string[]; matchedKeywords: string[]; matchScore: number; semanticScore?: number } {
-  // Exclude generic portal name from keyword matching to prevent 100% false-positive matches on education/skills portals
-  const orgLower = (item.organization || '').toLowerCase();
-  const orgForMatching = DEFAULT_PORTAL_NAMES.has(orgLower) ? '' : orgLower;
-  const combinedText =
-    `${item.title} ${item.description || ''} ${orgForMatching} ${item.referenceNo || ''}`.toLowerCase();
-  const tenderSemanticText = `${item.title} ${item.description || ''} ${orgForMatching}`.trim();
+  const text = prepareItemText(item);
+  const tenderSemanticText = `${item.title} ${item.description || ''} ${buyerOf(item)}`.trim();
   const tenderVec =
     options?.preparedTenderVector !== undefined
       ? options.preparedTenderVector
@@ -127,45 +106,35 @@ export function matchTracks(
   let maxSemanticSim = 0;
 
   for (const track of activeTracks) {
-    // Stage 1: Hard Negative Keyword Gate (AI never overrides negative keywords)
-    const hasNegative = track.negative_keywords?.some((neg: string) => containsKeyword(combinedText, neg));
-    if (hasNegative) continue;
+    const verdict = evaluateGroup(track, text);
+    if (verdict.blocked) continue;
 
-    const posKeywords: string[] = track.positive_keywords || [];
-    if (posKeywords.length === 0) continue;
-
-    // Stage 2: Exact Positive Keyword Check (whole words)
-    const hitKeywords: string[] = [];
-    for (const pos of posKeywords) {
-      if (containsKeyword(combinedText, pos)) {
-        hitKeywords.push(pos);
-      }
+    let sim = 0;
+    if (hasWantedWords(track)) {
+      const trackVec =
+        track.preparedSemantic !== undefined
+          ? track.preparedSemantic
+          : prepareSemanticVector(
+              buildTrackEmbeddingText({ name: track.name, positive_keywords: track.positive_keywords || [] }),
+              track.embedding instanceof Uint8Array ? track.embedding : null
+            );
+      sim = comparePreparedSemanticVectors(tenderVec, trackVec);
+      if (sim > maxSemanticSim) maxSemanticSim = sim;
     }
 
-    // Stage 3: Semantic Vector Similarity (using precomputed vectors when provided)
-    const trackVec =
-      track.preparedSemantic !== undefined
-        ? track.preparedSemantic
-        : prepareSemanticVector(
-            buildTrackEmbeddingText({ name: track.name, positive_keywords: posKeywords }),
-            track.embedding instanceof Uint8Array ? track.embedding : null
-          );
-    const sim = comparePreparedSemanticVectors(tenderVec, trackVec);
-    if (sim > maxSemanticSim) maxSemanticSim = sim;
-
-    if (hitKeywords.length > 0) {
+    if (verdict.hits.length > 0) {
       matchedTracks.push(track.name);
-      for (const hit of hitKeywords) {
+      for (const hit of verdict.hits) {
         const lower = hit.toLowerCase();
         if (!seenExactLower.has(lower)) {
           seenExactLower.add(lower);
           exactKeywords.push(hit);
         }
       }
-    } else if (sim >= 0.58) {
+    } else if (sim >= 0.58 && meetsRequired(track, text)) {
       matchedTracks.push(track.name);
       const pct = Math.round(sim * 100);
-      semanticTags.push(`✨ Semantic (${pct}%)`);
+      semanticTags.push(`${SEMANTIC_TAG_PREFIX} (${pct}%)`);
       semanticDiscoveryScores.push(Math.min(85, Math.max(35, pct)));
     }
   }
@@ -189,82 +158,82 @@ export function matchTracks(
   };
 }
 
+/** One group whose wanted word was found but which an ignore word kept from matching. */
+export interface BlockedTrackMatch {
+  track: string;
+  wanted: string;
+  ignore: string;
+}
+
+/**
+ * Explains a listing that matched no track by keyword: `blockedBy` lists each group that had a
+ * wanted word in the listing but was stopped by an ignore word in the title. Empty when no wanted
+ * word occurs at all. Shown in the Filtered out list (docs/13 MATCH-7).
+ */
+export function explainTrackMiss(item: MatchableItem, activeTracks: ActiveTrackInput[]): BlockedTrackMatch[] {
+  const text = prepareItemText(item);
+  const blockedBy: BlockedTrackMatch[] = [];
+  for (const track of activeTracks) {
+    const { blocked } = evaluateGroup(track, text);
+    if (blocked) blockedBy.push({ track: track.name, ...blocked });
+  }
+  return blockedBy;
+}
+
+/** A one-line reason for the Filtered out list from `explainTrackMiss`. */
+export function describeTrackMiss(blockedBy: BlockedTrackMatch[]): {
+  reason: 'no_keyword' | 'ignore_word';
+  detail: string | null;
+  hadWantedWord: boolean;
+} {
+  if (blockedBy.length === 0) return { reason: 'no_keyword', detail: null, hadWantedWord: false };
+  const parts = blockedBy
+    .slice(0, 3)
+    .map(b => `"${b.wanted}" matched ${b.track}, but the ignore word "${b.ignore}" stopped it`);
+  return { reason: 'ignore_word', detail: parts.join('; '), hadWantedWord: true };
+}
+
 /**
  * Re-scores a tender's tracks using the scope of work read from its documents (docs/13 §2.5).
  *  - A tender may GAIN tracks the document text matches.
- *  - It never loses a track matched by an exact keyword in the listing; a semantic-only track is
- *    dropped if it no longer matches once the document text is included.
- *  - A track's negative keyword found in the document text removes that track.
- * If every track would be removed, the original tracks are kept and `excludedBy` explains why,
- * so the caller can flag the tender for review instead of silently dropping it.
+ *  - Ignore words are checked in the title only (MATCH-9), so document text never removes a track
+ *    matched by a keyword; a similarity-only track is dropped if it no longer matches.
+ *  - Tracks that are no longer active are left as they were.
  */
 export function applyDocumentScopeToTracks(
   base: { matchedTracks: string[]; matchedKeywords: string[] },
   item: MatchableItem,
   scopeText: string,
   activeTracks: ActiveTrackInput[]
-): { tracks: string[]; keywords: string[]; excludedBy: string[]; changed: boolean } {
-  const unchanged = {
-    tracks: base.matchedTracks,
-    keywords: base.matchedKeywords,
-    excludedBy: [] as string[],
-    changed: false
-  };
-  if (!scopeText || !scopeText.trim()) return unchanged;
-
+): { tracks: string[]; keywords: string[]; changed: boolean } {
+  if (!scopeText || !scopeText.trim()) {
+    return { tracks: base.matchedTracks, keywords: base.matchedKeywords, changed: false };
+  }
   const withScope = matchTracks({ ...item, description: `${item.description || ''} ${scopeText}` }, activeTracks);
-  const scopeLower = scopeText.toLowerCase();
-  const orgForMatching = DEFAULT_PORTAL_NAMES.has((item.organization || '').toLowerCase())
-    ? ''
-    : item.organization || '';
-  const listingText =
-    `${item.title} ${item.description || ''} ${orgForMatching} ${item.referenceNo || ''}`.toLowerCase();
-
-  const tracks: string[] = [];
-  const excludedBy: string[] = [];
-  for (const track of activeTracks) {
-    const inBase = base.matchedTracks.includes(track.name);
-    const inScope = withScope.matchedTracks.includes(track.name);
-    if (!inBase && !inScope) continue;
-    const negative = (track.negative_keywords || []).find((n: string) => containsKeyword(scopeLower, String(n)));
-    if (negative) {
-      excludedBy.push(`${track.name} ("${negative}")`);
-      continue;
-    }
-    const keywordMatchedInListing =
-      inBase && (track.positive_keywords || []).some((k: string) => containsKeyword(listingText, String(k)));
-    if (keywordMatchedInListing || inScope) tracks.push(track.name);
-  }
-  // Tracks from the listing that are no longer active are left as they were.
+  const activeNames = new Set(activeTracks.map(t => t.name));
+  const tracks = [...withScope.matchedTracks];
   for (const name of base.matchedTracks) {
-    if (!activeTracks.some(t => t.name === name) && !tracks.includes(name)) tracks.push(name);
+    if (!activeNames.has(name) && !tracks.includes(name)) tracks.push(name);
   }
 
-  if (tracks.length === 0) {
-    if (excludedBy.length > 0) return { ...unchanged, excludedBy };
-    return { tracks: [], keywords: [], excludedBy: [], changed: base.matchedTracks.length > 0 };
+  let keywords: string[] = [];
+  if (tracks.length > 0) {
+    // Words matched for groups that are no longer active stay; active groups are re-read in full.
+    const activeWords = new Set(
+      activeTracks.flatMap(t =>
+        [...(t.positive_keywords || []), ...(t.always_keep_keywords || []), ...(t.buyer_keywords || [])].map(w =>
+          String(w).toLowerCase()
+        )
+      )
+    );
+    const keptBase = base.matchedKeywords.filter(k => !isSemanticTag(k) && !activeWords.has(k.toLowerCase()));
+    const exact = Array.from(new Set([...keptBase, ...withScope.matchedKeywords.filter(k => !isSemanticTag(k))]));
+    keywords = exact.length > 0 ? exact : Array.from(new Set(withScope.matchedKeywords.filter(isSemanticTag)));
   }
-  const droppedTracks = activeTracks.filter(t => base.matchedTracks.includes(t.name) && !tracks.includes(t.name));
-  const droppedKeywords = new Set<string>(droppedTracks.flatMap(t => (t.positive_keywords || []).map(String)));
-  const keptActiveKeywords = new Set<string>(
-    activeTracks.filter(t => tracks.includes(t.name)).flatMap(t => (t.positive_keywords || []).map(String))
-  );
-  const filteredBase = base.matchedKeywords.filter(k => {
-    if (k.startsWith('✨ Semantic')) return false;
-    if (droppedKeywords.has(k) && !keptActiveKeywords.has(k)) return false;
-    return true;
-  });
-  const combinedExact = Array.from(
-    new Set([...filteredBase, ...withScope.matchedKeywords.filter(k => !k.startsWith('✨ Semantic'))])
-  );
-  const semanticFallback = [...withScope.matchedKeywords, ...base.matchedKeywords].filter(k =>
-    k.startsWith('✨ Semantic')
-  );
-  const keywords = combinedExact.length > 0 ? combinedExact : Array.from(new Set(semanticFallback));
   const changed =
     tracks.length !== base.matchedTracks.length ||
     tracks.some(t => !base.matchedTracks.includes(t)) ||
     keywords.length !== base.matchedKeywords.length ||
     keywords.some(k => !base.matchedKeywords.includes(k));
-  return { tracks, keywords, excludedBy, changed };
+  return { tracks, keywords, changed };
 }

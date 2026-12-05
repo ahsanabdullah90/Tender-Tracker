@@ -10,7 +10,7 @@ import {
 } from '../db/repositories/tendersRepo.js';
 import { findCanonicalMatch } from './deduplicator.js';
 import { deleteTenders } from '../db/repositories/tenderLifecycleRepo.js';
-import { getAllDomainTracks } from '../db/repositories/tracksRepo.js';
+import { getMatchTracks } from '../db/repositories/trackRulesRepo.js';
 import { DocumentExtractionResult } from './documentExtractor.js';
 import {
   resolveCanonicalDeadline,
@@ -131,7 +131,7 @@ export function applyDocumentResultToTender(
 
   // Re-score tracks with the document's scope of work (Phase 2.5) for tenders not yet triaged.
   if (result.scopeText && tender.pipeline_status === 'New Opportunity') {
-    const activeTracks = getAllDomainTracks().filter(t => t.is_active === 1);
+    const activeTracks = getMatchTracks();
     const rescored = applyDocumentScopeToTracks(
       { matchedTracks: tender.domain_tracks || [], matchedKeywords: tender.matched_keywords || [] },
       {
@@ -145,10 +145,6 @@ export function applyDocumentResultToTender(
       activeTracks
     );
     if (rescored.changed) updateTenderTracks(tender.id, rescored.tracks, rescored.keywords);
-    if (rescored.excludedBy.length && !rescored.changed && !needsReview) {
-      needsReview = true;
-      reviewReason = `excluded_terms_in_documents: ${rescored.excludedBy.join(', ')}`;
-    }
   }
 
   const provenance: Parameters<typeof setTenderProvenance>[1] = {};

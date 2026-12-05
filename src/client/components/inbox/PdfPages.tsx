@@ -123,7 +123,7 @@ export function PdfPages({
     return (
       <div className="flex h-full items-center justify-center gap-2 text-sm text-ink-muted" role="status">
         <RotateCw aria-hidden="true" className="h-4 w-4 motion-safe:animate-spin text-accent" />
-        Opening documentâ€¦
+        Opening document…
       </div>
     );
   }

@@ -72,6 +72,8 @@ export interface KpiStats {
   hitlRequiredCount: number;
   /** Operator FX rate used to value USD bids in Pipeline Analytics (Upgrade 4.2). */
   usdToPkrRate?: number;
+  /** The Filtered out list: all rows, those that had a wanted word (MATCH-7), worth a look (MATCH-10), added today. */
+  filteredOut?: { total: number; hadWantedWord: number; worthALook?: number; today?: number };
 }
 
 export interface DigestAlertItem {
@@ -146,6 +148,8 @@ export interface Tender {
   attachment_urls?: string[];
   bid_brief?: BidBrief | null;
   gap_report?: GapReport | null;
+  /** Set when the operator brought the tender back from the Filtered out list. */
+  restored_at?: string | null;
 }
 
 export interface CorrigendumLog {
@@ -165,6 +169,14 @@ export interface DomainTrack {
   positive_keywords: string[];
   negative_keywords: string[];
   is_active: number;
+  /** Organizations looked for in the buyer's name only (MATCH-9). */
+  buyer_keywords?: string[];
+  /** "Only together with": the tender must also mention one of these. */
+  required_keywords?: string[];
+  /** Starred wanted words that beat every ignore word. */
+  always_keep_keywords?: string[];
+  /** 1 when the shared common ignore list applies to this group. */
+  use_common_ignore?: number;
 }
 
 export interface PortalHealth {

@@ -5,7 +5,11 @@ import {
   prepareActiveTracks,
   type MatchableItem
 } from '../../src/server/domain/trackMatcher.js';
-import { applyDocumentScopeToTracks } from '../../src/server/domain/trackMatcher.js';
+import {
+  applyDocumentScopeToTracks,
+  describeTrackMiss,
+  explainTrackMiss
+} from '../../src/server/domain/trackMatcher.js';
 
 describe('trackMatcher (Domain Track Matching & Word Boundary Logic)', () => {
   describe('containsKeyword', () => {
@@ -126,7 +130,7 @@ describe('trackMatcher (Domain Track Matching & Word Boundary Logic)', () => {
       expect(result.matchScore).toBe(40);
     });
 
-    it('matches keywords located in referenceNo and organization', () => {
+    it('matches wanted words in referenceNo but never in the buyer name (MATCH-9)', () => {
       const itemMinimal: MatchableItem = {
         title: 'Annual General Supplies',
         organization: 'Pakistan Software Export Board',
@@ -144,8 +148,8 @@ describe('trackMatcher (Domain Track Matching & Word Boundary Logic)', () => {
 
       const result = matchTracks(itemMinimal, tracks);
       expect(result.matchedTracks).toEqual(['ERP Track']);
-      expect(result.matchedKeywords).toEqual(['ERP', 'Software Export']);
-      expect(result.matchScore).toBe(40);
+      expect(result.matchedKeywords).toEqual(['ERP']);
+      expect(result.matchScore).toBe(30);
     });
 
     it('supports multiple matching tracks and aggregates keywords', () => {
@@ -257,7 +261,9 @@ describe('trackMatcher (Domain Track Matching & Word Boundary Logic)', () => {
     const priorityOrgTrack = {
       id: 'track-priority-orgs',
       name: 'Priority Education & Skills Organizations',
-      positive_keywords: [
+      positive_keywords: [],
+      // A buyers list: looked for in the buyer's name only (MATCH-9).
+      buyer_keywords: [
         'PEF',
         'Punjab Education Foundation',
         'PEIMA',
@@ -426,7 +432,7 @@ describe('trackMatcher (Domain Track Matching & Word Boundary Logic)', () => {
   });
 
   describe('applyDocumentScopeToTracks (AUD-014)', () => {
-    it('drops disproven semantic-only tracks when excludedBy is empty and strips disproven track keywords when another track wins', () => {
+    it('drops disproven semantic-only tracks and strips disproven track keywords when another track wins', () => {
       const solarTrack = {
         name: 'Solar Energy',
         positive_keywords: ['photovoltaic', 'inverter', 'solar panel'],
@@ -447,7 +453,6 @@ describe('trackMatcher (Domain Track Matching & Word Boundary Logic)', () => {
       );
       expect(droppedAll.tracks).toEqual([]);
       expect(droppedAll.keywords).toEqual([]);
-      expect(droppedAll.excludedBy).toEqual([]);
       expect(droppedAll.changed).toBe(true);
 
       // Case 2: Solar was semantic in listing, document matches Training exact keyword -> Solar keywords/semantic stripped
@@ -479,5 +484,30 @@ describe('trackMatcher (Domain Track Matching & Word Boundary Logic)', () => {
       expect(direct.matchScore).toBe(30);
       expect(prepared).toEqual(direct);
     });
+  });
+});
+
+describe('explainTrackMiss (why a listing matched no group)', () => {
+  const tracks = [
+    { name: 'Solar', positive_keywords: ['solar', 'solarization'], negative_keywords: ['medical', 'geyser'] },
+    { name: 'Education', positive_keywords: ['school'], negative_keywords: ['furniture'] }
+  ];
+
+  it('names the wanted word, the group and the ignore word that stopped it', () => {
+    const blocked = explainTrackMiss(
+      { title: 'Solar system for Liaquat University of Medical Sciences', organization: 'LUMHS' },
+      tracks
+    );
+    expect(blocked).toEqual([{ track: 'Solar', wanted: 'solar', ignore: 'medical' }]);
+    expect(describeTrackMiss(blocked)).toEqual({
+      reason: 'ignore_word',
+      detail: '"solar" matched Solar, but the ignore word "medical" stopped it',
+      hadWantedWord: true
+    });
+  });
+
+  it('reports no wanted word when nothing matched or only an ignore word did', () => {
+    expect(explainTrackMiss({ title: 'Purchase of medical equipment', organization: 'DHQ' }, tracks)).toEqual([]);
+    expect(describeTrackMiss([])).toEqual({ reason: 'no_keyword', detail: null, hadWantedWord: false });
   });
 });

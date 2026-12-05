@@ -21,7 +21,7 @@ import {
   markTenderViewed,
   updateTenderFields,
   createManualTender,
-  getAllDomainTracks,
+  getMatchTracks,
   deleteTenders,
   getPortalTenderSummary,
   getTenderBidTeam,
@@ -38,6 +38,7 @@ import { analyzeTenderComplianceGaps } from '../services/gapAnalyzer.js';
 import { asErrorLike, reportIgnoredError } from '../../shared/errors.js';
 import { registerTenderDocumentRoutes } from './tenderDocumentRoutes.js';
 import { registerBidFolderRoutes } from './tenderBidFolderRoutes.js';
+import { registerFilteredTenderRoutes } from './tenderFilteredRoutes.js';
 import { defaultBidFolderSync } from '../services/bidFolderSync.js';
 
 const listTendersQuerySchema = v.object({
@@ -187,6 +188,7 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
   );
 
   registerBidFolderRoutes(router);
+  registerFilteredTenderRoutes(router);
 
   router.get('/:id', (req, res) => {
     const tender = getTenderById(req.params.id);
@@ -300,7 +302,7 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
     if (rawClosing && !parsedClosing) {
       return sendError(res, 400, 'closing_date must be a valid parsable date', 'VALIDATION_ERROR');
     }
-    const activeTracks = getAllDomainTracks().filter(t => t.is_active === 1);
+    const activeTracks = getMatchTracks();
     const { matchedTracks, matchedKeywords, matchScore } = matchTracks(
       {
         title: body.title,

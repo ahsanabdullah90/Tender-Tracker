@@ -8,6 +8,7 @@ import { reportIgnoredError } from '../../shared/errors.js';
 import { runAuditCleanupOnce } from './auditCleanup.js';
 import { seedDefaultDomainTracks, seedPortalHealth } from './seeders.js';
 import { VAULT_AND_PROPOSAL_MIGRATIONS } from './schemaVaultMigrations.js';
+import { KEYWORD_MIGRATIONS } from './schemaKeywordMigrations.js';
 export { runAuditCleanupOnce, runAuditCleanup } from './auditCleanup.js';
 export { seedDefaultDomainTracks, seedPortalHealth } from './seeders.js';
 
@@ -354,7 +355,8 @@ export const SCHEMA_MIGRATIONS: readonly Migration[] = [
       addColumnIfMissing(database, 'tenders', 'gap_report', 'TEXT DEFAULT NULL');
     }
   },
-  ...VAULT_AND_PROPOSAL_MIGRATIONS
+  ...VAULT_AND_PROPOSAL_MIGRATIONS,
+  ...KEYWORD_MIGRATIONS
 ];
 
 export const LATEST_SCHEMA_VERSION = SCHEMA_MIGRATIONS.length;

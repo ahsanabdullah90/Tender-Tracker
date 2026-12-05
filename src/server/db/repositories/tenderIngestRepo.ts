@@ -174,7 +174,7 @@ export function setTenderTracksAndRelease(
   keywords: string[],
   matchScore: number
 ): boolean {
-  return (
+  const released =
     db
       .prepare(
         `
@@ -183,8 +183,14 @@ export function setTenderTracksAndRelease(
     WHERE id = ? AND ingestion_status = 'awaiting_scope'
   `
       )
-      .run(JSON.stringify(tracks), JSON.stringify(Array.from(new Set(keywords))), matchScore, id).changes > 0
-  );
+      .run(JSON.stringify(tracks), JSON.stringify(Array.from(new Set(keywords))), matchScore, id).changes > 0;
+  if (released) clearFilteredListing(id);
+  return released;
+}
+
+/** A tender that is visible again leaves the Filtered out list (docs/13 MATCH-7). */
+function clearFilteredListing(id: string): void {
+  db.prepare('DELETE FROM filtered_tenders WHERE id = ?').run(id);
 }
 
 export interface UpsertScrapedTenderInput {
@@ -274,9 +280,11 @@ export function upsertScrapedTender(input: UpsertScrapedTenderInput): boolean {
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'New Opportunity', ?)
       `
       ).run(...values, input.id);
+      if (input.ingestion_status !== 'awaiting_scope') clearFilteredListing(input.id);
       return true;
     }
     if (existing.ingestion_status !== 'staging' && existing.ingestion_status !== 'awaiting_scope') return false;
+    if (input.ingestion_status !== 'awaiting_scope') clearFilteredListing(input.id);
     db.prepare(
       `
       UPDATE tenders SET

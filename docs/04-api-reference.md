@@ -152,6 +152,11 @@ Tracked bids (Under Review, Preparing Bid, Submitted) get a folder under the con
 ### `GET /api/tenders/:id/bid-folder`, `POST /api/tenders/:id/bid-folder`, `POST /api/tenders/:id/bid-folder/link`, `POST /api/tenders/:id/bid-folder/open`
 Per-bid folder: `GET` returns `{tenderId, state: 'none'|'ok'|'pending'|'error'|'disabled', path, message, updatedAt}`; `POST` makes the folder now (bids tracked before the feature); `/link` body `{path, copyDocuments?}` adopts an existing folder inside the root (writes the marker, counts files already there as copied; `copyDocuments: false` also counts today's documents as handled, so only later ones are copied; `400` outside the root or for a folder of another bid); `/open` opens it in File Explorer (`404` without a folder). Unknown tenders return `404`.
 
+### Filtered out list: `GET /api/tenders/filtered`, `POST /api/tenders/filtered/restore`
+Scanned listings the keyword rules kept out of the Inbox (`MATCH-7`, table `filtered_tenders`).
+- `GET` query: `search` (title, buyer or reference), `portal` (portal id), `reason` (`no_keyword` | `ignore_word` | `documents_no_match` | `documents_unread` | `keywords_changed`, else `400`), `wantedOnly=true`, `worthOnly=true` (only rows the daily check flagged, `MATCH-10`), `limit` (default 50, at most 200), `offset`. Returns `{items: [FilteredTender], total, summary: {total, hadWantedWord, worthALook, portals: [{portal_id, portal_name, count}]}}`, rows flagged worth a look first, then rows that had a wanted word, then newest. Each row carries `worth_a_look` and `similarity`. `total` follows the filters; `summary` is the whole list.
+- `POST …/restore` body `{ids: string[]}` (at most 200; ids not on the list are skipped) brings each listing back as a `New Opportunity`, queues its documents, lifts a `no-track-match` suppression and sets `tenders.restored_at`, so it is never filtered out again (`MATCH-6`). Returns `{success: true, restored: [Tender]}`.
+
 ### `PATCH /api/tenders/:id/notes`
 Saves operator notes on a specific tender.
 - **Request Body**: `{"notes": "Follow up with procurement officer."}`
@@ -448,20 +453,35 @@ Server-Sent Events (SSE) connection streaming real-time scan and background docu
 Returns all business domain tracking rules.
 
 ### `POST /api/tracks`
-Creates or updates a domain track.
+Creates or updates one keyword group through the change engine, so it is recorded in the history and can be undone (`MATCH-8`).
 - **Request Body**:
   ```json
   {
     "id": "track-solar",
     "name": "Solar & Clean Energy",
-    "positive_keywords": ["solar", "photovoltaic", "inverter", "net metering"],
-    "negative_keywords": ["solar geyser repair"],
+    "positive_keywords": ["solar", "photovoltaic", "net metering"],
+    "negative_keywords": ["solar geyser"],
+    "buyer_keywords": [],
+    "required_keywords": [],
+    "always_keep_keywords": ["solarization"],
+    "use_common_ignore": 1,
     "is_active": 1
   }
   ```
-  `id` is omitted to create a new track. `is_active` is optional (`0` or `1`, default `1`).
-- **Response**: `200 OK` (`{"success": true, "id": "track-solar"}`), or `409 Conflict` (`VALIDATION_ERROR`) if another domain track with the same name (case-insensitive) already exists.
+  `id` is omitted to create a group. Each list holds at most 500 words of up to 120 characters. `buyer_keywords`, `required_keywords`, `always_keep_keywords`, `use_common_ignore` and `is_active` keep their stored values when left out (a new group starts switched on). The rules themselves are `MATCH-9` in `docs/13`.
+- **Response**: `200 OK` with `{success: true, id, changeId, ids, hidden, returned}`, where `hidden` and `returned` count Inbox tenders the change moved; `409 Conflict` (`VALIDATION_ERROR`) if another group has the same name (case-insensitive).
 
+### Keyword changes: `POST /api/tracks/preview`, `POST /api/tracks/apply`, `GET /api/tracks/history`, `POST /api/tracks/history/:id/undo`
+Registered from `trackChangeRoutes.ts`; data access in `trackChangesRepo.ts` (`MATCH-8`).
+- `preview` and `apply` take `{changes: [{type: "save", track: {...group fields above}} | {type: "delete", id} | {type: "common_ignore", words: string[]}]}` (at most 50 changes; `400` when a change lacks its group, id or words).
+- `preview` runs the changes in a transaction that is always rolled back and returns `{leaving: {count, items}, returning: {count, items}, keptEngaged}`: Inbox tenders that would be hidden or brought back (up to a sample of items each), and how many engaged tenders stay regardless (`MATCH-6`).
+- `apply` saves the changes together, re-scores once and records one history entry (`source` `import` when more than one change). Returns `{success: true, changeId, ids, hidden, returned}`.
+- `GET /history?limit=N` (default 30) returns `{items: [{id, changed_at, source, summary, changes, hidden_count, returned_count, undone_at, canUndo}]}`, newest first.
+- `POST /history/:id/undo` restores every group (and the common ignore list) to its state before that change and records the undo as a new entry. `404` for an unknown id; `409` when it was already undone or a later change touched the same groups.
+
+### `GET /api/tracks/common-ignore` & `GET /api/tracks/health`
+- `common-ignore` returns `{words: string[]}`, the shared list stored in `common_ignore_keywords`. Change it with `preview`/`apply` and `{type: "common_ignore", words}`.
+- `health` returns `{quietGroups, dominantWords: [{word, count}], unreviewedInbox, filteredHadWantedWord, worthALook}` for the Keywords page warnings (`MATCH-11`, `keywordHealthRepo.ts`): active groups with no new match in 14 days (groups created in that time are skipped), words matching more than half of an unreviewed Inbox of at least 20 tenders, and Filtered out counts.
 ### `POST /api/tracks/suggest`
 AI keyword suggestions for the domain dialog (`keywordAssistant.ts`, Gemini Flash-Lite only: `gemini-3.1-flash-lite`, then `gemini-2.5-flash-lite`). The AI only suggests; nothing is saved. Sends the domain name, its words, an optional starter sentence (`description`), and public tender titles (`public_tender`), never Firm Vault or document content. One call per request, cached for 30 days by a hash of the prompt inputs, capped by `ai_keyword_calls_per_day` and `ingest_ai_text_calls_per_day`.
 - **Request Body**: `{"mode": "words" | "ignore" | "missed" | "starter", "name"?: "Solar", "description"?: "...", "positive_keywords": ["solar"], "negative_keywords": [], "track_id": "track-solar"}` (`name` required 1..120 chars for `words`/`ignore`/`missed`; `description` required 5..400 chars for `starter`; `track_id` optional; each list at most 500 words).
@@ -472,10 +492,10 @@ AI keyword suggestions for the domain dialog (`keywordAssistant.ts`, Gemini Flas
 - **Response**: always `200 OK` (`400` only for validation): `{"success": true, "status": "ok" | "no_key" | "disabled" | "limit_reached" | "unavailable" | "no_passed" | "no_missed", "message"?: "...", "suggestedName"?: "School Solar", "suggestions": [{"word": "photovoltaic", "reason": "...", "matches": 4, "keptHidden"?: 0}], "ignoreSuggestions"?: [{"word": "streetlight", "reason": "...", "matches": 2}], "cached": false, "model": "Gemini Flash-Lite", "usage": {"used": 1, "limit": 30}}`. `matches` is counted locally with `containsKeyword` (words/starter: tenders whose listing contains the word; missed: semantic-only tenders caught; ignore: Passed tenders it covers). `keptHidden` (ignore only) is the number of other tenders in the domain the word would also hide. Words already in either list (including plurals) are dropped.
 
 ### `GET /api/kpis`
-Returns live operational KPI summary counts (`totalTracked`, `closingSoon`, `inPipeline`, `unreadInbox`, `unackCorrigenda`, `totalPortals`, `onlinePortals`, `hitlRequiredCount`) via `getKpiStats()`, plus `usdToPkrRate` (Upgrade 4.2) so Pipeline Analytics can value USD bids.
+Returns live operational KPI summary counts (`totalTracked`, `closingSoon`, `inPipeline`, `unreadInbox`, `unackCorrigenda`, `totalPortals`, `onlinePortals`, `hitlRequiredCount`) via `getKpiStats()`, plus `usdToPkrRate` (Upgrade 4.2) so Pipeline Analytics can value USD bids, and `filteredOut: {total, hadWantedWord, worthALook, today}` for the Inbox **Filtered out** button and the Today screen line (`today` counts rows filtered since PKT midnight).
 
 ### `DELETE /api/tracks/:id`
-Deletes a domain track.
+Deletes a keyword group through the change engine (recorded and undoable). Returns `{success: true, changeId, ids, hidden, returned}`.
 
 ---
 

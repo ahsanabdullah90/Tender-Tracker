@@ -28,7 +28,13 @@ import {
   isDetailPageDiscoveryUrl,
   JOB_PRIORITY
 } from '../db/repositories/ingestJobsRepo.js';
-import { matchTracks, applyDocumentScopeToTracks, type ActiveTrackInput } from '../domain/trackMatcher.js';
+import {
+  matchTracks,
+  applyDocumentScopeToTracks,
+  explainTrackMiss,
+  describeTrackMiss,
+  type ActiveTrackInput
+} from '../domain/trackMatcher.js';
 import { embedTextToBlobAsync, buildTenderEmbeddingText } from '../domain/embeddingService.js';
 import { purgeTenderFiles } from '../services/dossierStore.js';
 import { canRunHeavyNetworkTask, type NetworkMonitor } from '../services/networkMonitor.js';
@@ -105,7 +111,13 @@ export async function processAndSaveTender(
         });
       }
     }
-    return holdForDocumentScope(tenderId, item, portal, candidates);
+    return holdForDocumentScope(
+      tenderId,
+      item,
+      portal,
+      candidates,
+      describeTrackMiss(explainTrackMiss(item, activeTracks))
+    );
   }
 
   // Tagged with its vector space (MiniLM, or fast if the model is not loaded yet) so it is
@@ -273,10 +285,6 @@ export async function processAndSaveTender(
     const rescored = applyDocumentScopeToTracks({ matchedTracks, matchedKeywords }, item, scopeText, activeTracks);
     finalTracks = rescored.tracks;
     finalKeywords = rescored.keywords;
-    if (rescored.excludedBy.length && rescored.tracks === matchedTracks) {
-      needsReview = true;
-      reviewReason = reviewReason || `excluded_terms_in_documents: ${rescored.excludedBy.join(', ')}`;
-    }
   }
 
   // B6: past deadline.

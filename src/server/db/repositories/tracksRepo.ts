@@ -1,18 +1,17 @@
-import { db, generateRecordId, safeJsonParse } from '../connection.js';
+import { db, generateRecordId } from '../connection.js';
 import { DomainTrack, CorrigendumLog } from '../../../shared/types.js';
 import { normalizeKeywordWhitespace } from '../../../shared/keywordUtils.js';
-import { matchTracks, applyDocumentScopeToTracks, prepareActiveTracks } from '../../domain/trackMatcher.js';
 import {
   buildTrackEmbeddingText,
-  buildTenderEmbeddingText,
   computeFastSemanticEmbedding,
-  prepareSemanticVector,
   serializeEmbedding,
   EMBEDDING_BLOB_BYTES,
   MINILM_BLOB_HEADER_HEX
 } from '../../domain/embeddingService.js';
-import type { CountRow, DomainTrackRow, TenderRow } from '../rowTypes.js';
-import { isOperatorEngaged } from '../../domain/tenderRemoval.js';
+import type { CountRow, DomainTrackRow } from '../rowTypes.js';
+import { reScoreTendersAgainstTracks } from './trackRescoreRepo.js';
+import { normalizeKeywordList, parseTrackRow } from './trackRulesRepo.js';
+export { reScoreTendersAgainstTracks, type RescoreResult } from './trackRescoreRepo.js';
 
 export interface TrackEmbeddingBackfillRow {
   id: string;
@@ -73,104 +72,108 @@ export function getTendersForKeywordStats(): KeywordStatsTenderRow[] {
 
 export function getAllDomainTracks(): DomainTrack[] {
   const rows = db.prepare('SELECT * FROM domain_tracks ORDER BY name ASC').all() as DomainTrackRow[];
-  return rows.map(r => {
-    const { embedding: _embedding, ...rest } = r;
-    return {
-      ...rest,
-      positive_keywords: safeJsonParse(r.positive_keywords, []),
-      negative_keywords: safeJsonParse(r.negative_keywords, [])
-    };
-  });
+  return rows.map(parseTrackRow);
 }
 
-function normalizeKeywordList(words: string[] | undefined): string[] {
-  const out: string[] = [];
-  const seen = new Set<string>();
-  for (const raw of words || []) {
-    const clean = normalizeKeywordWhitespace(raw);
-    if (!clean) continue;
-    const lower = clean.toLowerCase();
-    if (seen.has(lower)) continue;
-    seen.add(lower);
-    out.push(clean);
-  }
-  return out;
-}
-
-export function saveDomainTrack(track: {
+/** A keyword group to save. Rule lists and the on/off switch left out keep their stored values. */
+export interface DomainTrackInput {
   id?: string;
   name: string;
   positive_keywords: string[];
   negative_keywords: string[];
+  buyer_keywords?: string[];
+  required_keywords?: string[];
+  always_keep_keywords?: string[];
+  use_common_ignore?: number;
   is_active?: number;
-}) {
+}
+
+type ExistingTrackRow = TrackEmbeddingBackfillRow &
+  Pick<
+    DomainTrackRow,
+    'is_active' | 'buyer_keywords' | 'required_keywords' | 'always_keep_keywords' | 'use_common_ignore'
+  >;
+
+const EXISTING_TRACK_COLUMNS =
+  'id, name, positive_keywords, embedding, is_active, buyer_keywords, required_keywords, always_keep_keywords, use_common_ignore';
+
+/**
+ * Creates or updates a keyword group and re-scores the stored tenders. Pass `rescore: false` when
+ * several groups change together and the caller re-scores once at the end.
+ */
+export function saveDomainTrack(track: DomainTrackInput, options: { rescore?: boolean } = {}) {
   const cleanName = normalizeKeywordWhitespace(track.name);
   const posList = normalizeKeywordList(track.positive_keywords);
   const negList = normalizeKeywordList(track.negative_keywords);
   const id = track.id || generateRecordId('track');
   const existingById = track.id
-    ? (db.prepare('SELECT id, name, positive_keywords, embedding FROM domain_tracks WHERE id = ?').get(track.id) as
-        TrackEmbeddingBackfillRow | undefined)
+    ? (db.prepare(`SELECT ${EXISTING_TRACK_COLUMNS} FROM domain_tracks WHERE id = ?`).get(track.id) as
+        ExistingTrackRow | undefined)
     : undefined;
   const existingByName = db
-    .prepare('SELECT id, name, positive_keywords, embedding FROM domain_tracks WHERE LOWER(name) = LOWER(?)')
-    .get(cleanName) as TrackEmbeddingBackfillRow | undefined;
+    .prepare(`SELECT ${EXISTING_TRACK_COLUMNS} FROM domain_tracks WHERE LOWER(name) = LOWER(?)`)
+    .get(cleanName) as ExistingTrackRow | undefined;
 
   if (existingById && existingByName && existingByName.id !== existingById.id) {
     throw Object.assign(new Error(`A domain named "${existingByName.name}" already exists.`), { statusCode: 409 });
   }
 
-  const existingForEmbedding = existingById || existingByName;
+  const existing = existingById || existingByName;
   const posJson = JSON.stringify(posList);
   const negJson = JSON.stringify(negList);
+  const ruleJson = (words: string[] | undefined, stored: string | null | undefined) =>
+    words ? JSON.stringify(normalizeKeywordList(words)) : stored || '[]';
+  const buyersJson = ruleJson(track.buyer_keywords, existing?.buyer_keywords);
+  const requiredJson = ruleJson(track.required_keywords, existing?.required_keywords);
+  const alwaysKeepJson = ruleJson(track.always_keep_keywords, existing?.always_keep_keywords);
+  const useCommon = (track.use_common_ignore ?? existing?.use_common_ignore) ? 1 : 0;
+  // Saving the words never switches a group on or off; only an explicit `is_active` does.
+  const isActive = (track.is_active ?? existing?.is_active ?? 1) ? 1 : 0;
   const preserveEmbedding =
-    existingForEmbedding &&
-    existingForEmbedding.embedding &&
-    existingForEmbedding.name === cleanName &&
-    existingForEmbedding.positive_keywords === posJson;
+    existing && existing.embedding && existing.name === cleanName && existing.positive_keywords === posJson;
 
   const trackText = buildTrackEmbeddingText({
     name: cleanName,
     positive_keywords: posList
   });
   const embeddingBuf = preserveEmbedding
-    ? existingForEmbedding.embedding!
+    ? existing.embedding!
     : serializeEmbedding(computeFastSemanticEmbedding(trackText));
 
-  let persistedId = id;
-  if (existingById) {
+  const persistedId = existing ? existing.id : id;
+  const values = [
+    cleanName,
+    posJson,
+    negJson,
+    buyersJson,
+    requiredJson,
+    alwaysKeepJson,
+    useCommon,
+    isActive,
+    embeddingBuf,
+    persistedId
+  ];
+  if (existing) {
     db.prepare(
-      `
-      UPDATE domain_tracks
-      SET name = ?, positive_keywords = ?, negative_keywords = ?, is_active = ?, embedding = ?
-      WHERE id = ?
-    `
-    ).run(cleanName, posJson, negJson, track.is_active ?? 1, embeddingBuf, id);
-  } else if (existingByName) {
-    persistedId = existingByName.id;
-    db.prepare(
-      `
-      UPDATE domain_tracks
-      SET name = ?, positive_keywords = ?, negative_keywords = ?, is_active = ?, embedding = ?
-      WHERE id = ?
-    `
-    ).run(cleanName, posJson, negJson, track.is_active ?? 1, embeddingBuf, persistedId);
+      `UPDATE domain_tracks
+       SET name = ?, positive_keywords = ?, negative_keywords = ?, buyer_keywords = ?, required_keywords = ?,
+           always_keep_keywords = ?, use_common_ignore = ?, is_active = ?, embedding = ?
+       WHERE id = ?`
+    ).run(...values);
   } else {
     db.prepare(
-      `
-      INSERT INTO domain_tracks (id, name, positive_keywords, negative_keywords, is_active, embedding)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `
-    ).run(id, cleanName, posJson, negJson, track.is_active ?? 1, embeddingBuf);
+      `INSERT INTO domain_tracks (name, positive_keywords, negative_keywords, buyer_keywords, required_keywords,
+         always_keep_keywords, use_common_ignore, is_active, embedding, id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(...values);
   }
 
   db.prepare("DELETE FROM app_settings WHERE key = 'domain_tracks_user_cleared'").run();
   // Re-evaluate tenders against tracks when track rules change
-  reScoreTendersAgainstTracks();
+  if (options.rescore !== false) reScoreTendersAgainstTracks();
   return persistedId;
 }
-
-export function deleteDomainTrack(id: string) {
+export function deleteDomainTrack(id: string, options: { rescore?: boolean } = {}) {
   const res = db.prepare('DELETE FROM domain_tracks WHERE id = ?').run(id);
   if (res.changes > 0) {
     const remaining = (db.prepare('SELECT COUNT(*) as c FROM domain_tracks').get() as CountRow).c;
@@ -178,153 +181,8 @@ export function deleteDomainTrack(id: string) {
       db.prepare("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('domain_tracks_user_cleared', '1')").run();
     }
   }
-  reScoreTendersAgainstTracks();
+  if (options.rescore !== false) reScoreTendersAgainstTracks();
   return true;
-}
-
-export function reScoreTendersAgainstTracks() {
-  const rawTracks = db
-    .prepare('SELECT * FROM domain_tracks WHERE is_active = 1 ORDER BY name ASC')
-    .all() as DomainTrackRow[];
-  const tracks = prepareActiveTracks(
-    rawTracks.map(r => ({
-      ...r,
-      positive_keywords: safeJsonParse<string[]>(r.positive_keywords, []),
-      negative_keywords: safeJsonParse<string[]>(r.negative_keywords, [])
-    }))
-  );
-
-  const tenders = db
-    .prepare(
-      `SELECT id, title, description, organization, reference_no, extracted_text, embedding,
-              portal_id, pipeline_status, is_bookmarked, viewed, status_notes, ingestion_status,
-              domain_tracks, matched_keywords, match_score, semantic_score
-       FROM tenders
-       WHERE COALESCE(ingestion_status, 'ready') != 'staging'`
-    )
-    .all() as Array<
-    Pick<
-      TenderRow,
-      | 'id'
-      | 'title'
-      | 'description'
-      | 'organization'
-      | 'reference_no'
-      | 'extracted_text'
-      | 'embedding'
-      | 'portal_id'
-      | 'pipeline_status'
-      | 'is_bookmarked'
-      | 'viewed'
-      | 'status_notes'
-      | 'ingestion_status'
-      | 'domain_tracks'
-      | 'matched_keywords'
-      | 'match_score'
-      | 'semantic_score'
-    >
-  >;
-
-  const updateStmt = db.prepare(`
-    UPDATE tenders
-    SET domain_tracks = ?,
-        matched_keywords = ?,
-        match_score = ?,
-        semantic_score = ?,
-        embedding = COALESCE(embedding, ?),
-        ingestion_status = ?,
-        updated_at = CASE
-          WHEN COALESCE(ingestion_status, 'ready') != 'awaiting_scope' AND ? = 'awaiting_scope'
-            THEN CURRENT_TIMESTAMP
-          ELSE updated_at
-        END
-    WHERE id = ?
-  `);
-
-  const updateTx = db.transaction(() => {
-    for (const tender of tenders) {
-      const tenderSemanticText = buildTenderEmbeddingText(tender);
-      const tenderEmbedBuf = tender.embedding || serializeEmbedding(computeFastSemanticEmbedding(tenderSemanticText));
-      const preparedTenderVector = prepareSemanticVector(tenderSemanticText, tenderEmbedBuf);
-
-      const baseMatch = matchTracks(
-        {
-          title: tender.title,
-          organization: tender.organization,
-          description: tender.description || '',
-          referenceNo: tender.reference_no || ''
-        },
-        tracks,
-        { tenderEmbedding: tenderEmbedBuf, preparedTenderVector }
-      );
-      const matchedTracks = [...baseMatch.matchedTracks];
-      let allMatchedKeywords = Array.from(new Set(baseMatch.matchedKeywords));
-      let matchScore = baseMatch.matchScore;
-
-      if (tender.extracted_text && tender.extracted_text.trim()) {
-        const rescored = applyDocumentScopeToTracks(
-          { matchedTracks, matchedKeywords: allMatchedKeywords },
-          {
-            title: tender.title,
-            organization: tender.organization,
-            description: tender.description,
-            referenceNo: tender.reference_no ?? undefined
-          },
-          tender.extracted_text,
-          tracks
-        );
-        if (rescored.changed || rescored.tracks.length > 0) {
-          matchedTracks.splice(0, matchedTracks.length, ...rescored.tracks);
-          allMatchedKeywords = rescored.keywords;
-          if (matchedTracks.length === 0) {
-            matchScore = 0;
-          } else {
-            const exactCount = allMatchedKeywords.filter(k => !k.startsWith('âœ¨ Semantic')).length;
-            const scopeScore = exactCount > 0 ? Math.min(100, Math.max(30, exactCount * 20)) : 30;
-            if (matchScore < scopeScore) matchScore = scopeScore;
-          }
-        }
-      }
-
-      let nextIngestionStatus = tender.ingestion_status;
-      if (tender.ingestion_status === 'awaiting_scope' && matchedTracks.length > 0) {
-        nextIngestionStatus = 'ready';
-      } else if (
-        (tender.ingestion_status ?? 'ready') === 'ready' &&
-        matchedTracks.length === 0 &&
-        // A tender the operator opened, bookmarked, noted or tracked stays visible (MATCH-6).
-        !isOperatorEngaged(tender)
-      ) {
-        nextIngestionStatus = 'awaiting_scope';
-      }
-
-      const nextTracksJson = JSON.stringify(matchedTracks);
-      const nextKeywordsJson = JSON.stringify(allMatchedKeywords);
-      const nextSemanticScore = baseMatch.semanticScore ?? 0;
-
-      const unchanged =
-        tender.embedding !== null &&
-        tender.domain_tracks === nextTracksJson &&
-        tender.matched_keywords === nextKeywordsJson &&
-        (tender.match_score ?? 0) === matchScore &&
-        (tender.semantic_score ?? 0) === nextSemanticScore &&
-        tender.ingestion_status === nextIngestionStatus;
-      if (unchanged) continue;
-
-      updateStmt.run(
-        nextTracksJson,
-        nextKeywordsJson,
-        matchScore,
-        nextSemanticScore,
-        tenderEmbedBuf,
-        nextIngestionStatus,
-        nextIngestionStatus,
-        tender.id
-      );
-    }
-  });
-
-  updateTx();
 }
 
 export function getUnacknowledgedCorrigenda(): (CorrigendumLog & { tender_title: string; portal_name: string })[] {

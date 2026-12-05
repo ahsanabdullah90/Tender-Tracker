@@ -1,5 +1,5 @@
 import {
-  getAllDomainTracks,
+  getMatchTracks,
   getPortalById,
   updatePortalHealth,
   getPortalHealthList,
@@ -390,7 +390,7 @@ export async function startCrawlerScan(
     let networkFailedPortals = 0;
     let finalStatus: ScanStatus;
     try {
-      const activeTracks = getAllDomainTracks().filter(t => t.is_active === 1);
+      const activeTracks = getMatchTracks();
       const total = portalsToScan.length;
 
       if (portalsToScan.length <= 1) {

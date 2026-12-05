@@ -6,21 +6,20 @@ import { backfillModelEmbeddings } from '../services/embeddingBackfill.js';
 import { reportIgnoredError } from '../../shared/errors.js';
 import {
   getAllDomainTracks,
-  saveDomainTrack,
-  deleteDomainTrack,
+  applyKeywordChanges,
   reScoreTendersAgainstTracks,
   getKpiStats,
   getUnacknowledgedCorrigenda,
   acknowledgeCorrigendum
 } from '../db/index.js';
+import {
+  keywordGroupFields,
+  registerTrackChangeRoutes,
+  respondWithKeywordChange,
+  toGroupInput
+} from './trackChangeRoutes.js';
 
-const createTrackSchema = v.object({
-  id: v.optional(v.string({ trim: true })),
-  name: v.nonEmptyString('Track name is required'),
-  positive_keywords: v.optional(v.array(v.string({ trim: true }))),
-  negative_keywords: v.optional(v.array(v.string({ trim: true }))),
-  is_active: v.optional(v.number({ integer: true, min: 0, max: 1 }))
-});
+const createTrackSchema = v.object(keywordGroupFields);
 
 const keywordWord = v.string({ trim: true, maxLength: 120 });
 const suggestKeywordsSchema = v.object({
@@ -32,8 +31,19 @@ const suggestKeywordsSchema = v.object({
   track_id: v.optional(v.string({ trim: true, maxLength: 80 }))
 });
 
+/** After a keyword change: refresh the groups' model embeddings and re-score if any changed. */
+function refreshTrackEmbeddings(): void {
+  if (!isModelEmbeddingAvailable()) return;
+  void backfillModelEmbeddings(0)
+    .then(r => {
+      if (r.tracksUpdated > 0) reScoreTendersAgainstTracks();
+    })
+    .catch(err => reportIgnoredError('TracksRoute', err));
+}
+
 export function createTracksRouter(): Router {
   const router = Router();
+  registerTrackChangeRoutes(router, refreshTrackEmbeddings);
 
   // AI keyword suggestions (Gemini Flash-Lite). Always 200 with a `status`; the operator approves each word.
   router.post(
@@ -72,33 +82,22 @@ export function createTracksRouter(): Router {
 
   router.post('/', validateBody(createTrackSchema), (req, res) => {
     const body = getValidatedBody<InferSchema<typeof createTrackSchema>>(res, req);
-    const trimmedName = body.name.trim();
-    const conflict = getAllDomainTracks().find(
-      t => t.id !== (body.id || undefined) && t.name.trim().toLowerCase() === trimmedName.toLowerCase()
+    respondWithKeywordChange(
+      res,
+      () => {
+        const result = applyKeywordChanges([{ type: 'save', track: toGroupInput(body) }]);
+        return { ...result, id: result.ids[0] };
+      },
+      refreshTrackEmbeddings
     );
-    if (conflict) {
-      return sendError(res, 409, `A domain named "${conflict.name}" already exists.`, 'VALIDATION_ERROR');
-    }
-    const trackId = saveDomainTrack({
-      id: body.id || undefined,
-      name: trimmedName,
-      positive_keywords: body.positive_keywords || [],
-      negative_keywords: body.negative_keywords || [],
-      is_active: body.is_active ?? 1
-    });
-    if (isModelEmbeddingAvailable()) {
-      void backfillModelEmbeddings(0)
-        .then(r => {
-          if (r.tracksUpdated > 0) reScoreTendersAgainstTracks();
-        })
-        .catch(err => reportIgnoredError('TracksRoute', err));
-    }
-    res.json({ success: true, id: trackId });
   });
 
   router.delete('/:id', (req, res) => {
-    deleteDomainTrack(req.params.id);
-    res.json({ success: true });
+    respondWithKeywordChange(
+      res,
+      () => applyKeywordChanges([{ type: 'delete', id: req.params.id }]),
+      () => undefined
+    );
   });
 
   return router;

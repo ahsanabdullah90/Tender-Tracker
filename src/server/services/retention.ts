@@ -14,6 +14,7 @@ import {
   countPendingFilePurges
 } from '../db/repositories/tenderLifecycleRepo.js';
 import { releaseExpiredLeases } from '../db/repositories/ingestJobsRepo.js';
+import { cleanExpiredFilteredTenders } from '../db/repositories/filteredTendersRepo.js';
 import { retryPendingFilePurges, reconcileDossiers, ReconcileResult } from './dossierStore.js';
 import { canRunHeavyNetworkTask } from './networkMonitor.js';
 import { reportIgnoredError } from '../../shared/errors.js';
@@ -116,7 +117,9 @@ export function runRetentionCycle(
     const staleAwaitingScope = getStaleAwaitingScopeTenderIds(3, batchCap);
     if (staleAwaitingScope.length > 0) {
       if (!isDryRun) {
-        const deleteResult = deleteTenders(staleAwaitingScope, 'no-track-match');
+        const deleteResult = deleteTenders(staleAwaitingScope, 'no-track-match', {
+          filteredReason: 'documents_unread'
+        });
         report.staleAwaitingScopeDeletedCount = deleteResult.deletedCount;
       } else {
         report.staleAwaitingScopeDeletedCount = staleAwaitingScope.length;
@@ -146,9 +149,10 @@ export function runRetentionCycle(
     }
   }
 
-  // 4. Clean expired suppression records & old daily Vision counters
+  // 4. Clean expired suppression records, Filtered out rows past their keep time & old daily Vision counters
   if (!isDryRun) {
     cleanExpiredDeletedTenderRecords();
+    cleanExpiredFilteredTenders();
     pruneOldDailyVisionCounters(7);
   }
 

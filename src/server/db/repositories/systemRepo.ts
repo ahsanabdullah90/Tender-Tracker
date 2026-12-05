@@ -6,6 +6,7 @@ import { getPathSizeBytes, resolveSafeSubdir } from '../../domain/fileUtils.js';
 import { db, DOSSIERS_DIR } from '../connection.js';
 import { deleteTenders, NOT_STAGING_SQL } from './tenderLifecycleRepo.js';
 import { getAppSetting, setAppSetting } from './appSettingsRepo.js';
+import { countFilteredTenders } from './filteredTendersRepo.js';
 import type { DesktopAlertSummary } from '../../../shared/types.js';
 import type { CountRow } from '../rowTypes.js';
 export { getAppSetting, setAppSetting, listAppSettingsWithPrefix } from './appSettingsRepo.js';
@@ -264,7 +265,8 @@ export function getKpiStats() {
     totalPortals,
     onlinePortals,
     hitlRequiredCount,
-    usdToPkrRate: getUsdToPkrRate()
+    usdToPkrRate: getUsdToPkrRate(),
+    filteredOut: countFilteredTenders()
   };
 }
 

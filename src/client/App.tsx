@@ -229,6 +229,7 @@ function AppContent() {
           docQueue={scanStatus.docQueue}
           onManageKeywords={() => handleNavigate('keywords')}
           onOpenVault={() => handleNavigate('vault')}
+          filteredOut={kpiStats.filteredOut}
           onTenderUpdated={actions.tenderUpdated}
           onTenderDeleted={actions.tenderDeleted}
           onOpenTender={setStandaloneTenderId}
@@ -271,6 +272,9 @@ function AppContent() {
             portals={portals}
             onSaveTrack={sources.saveTrack}
             onDeleteTrack={sources.deleteTrack}
+            onPreviewTrackChange={sources.previewTrackChange}
+            onApplyKeywordChanges={sources.applyKeywordChanges}
+            onUndoKeywordChange={sources.undoKeywordChange}
             onUpdatePortal={sources.updatePortal}
             onAddPortal={sources.addPortal}
             onDeletePortal={sources.deletePortal}
