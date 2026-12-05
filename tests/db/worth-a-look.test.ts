@@ -59,6 +59,33 @@ describe('Daily "worth a look" check (MATCH-10)', () => {
     expect(generate).toHaveBeenCalledTimes(1);
   });
 
+  it('sends titles only, and a failed call settles nothing so the titles are retried with AI', async () => {
+    setAppSetting('gemini_api_key', 'test-key');
+    recordFilteredTender({
+      id: `${PREFIX}org`,
+      title: 'Solar panels for school',
+      organization: 'Secret Buyer Agency',
+      portal_id: 'punjab_eproc',
+      closing_date: '2099-01-15T09:00:00.000Z',
+      reason: 'no_keyword'
+    });
+    generate.mockRejectedValueOnce(new Error('quota'));
+
+    const failed = await runWorthALookCheck();
+    expect(failed).toMatchObject({ usedAi: false, checked: 0 });
+    expect(JSON.stringify(generate.mock.calls[0])).not.toContain('Secret Buyer Agency');
+    expect(listFilteredTenders({}).items[0].similarity).toBeNull();
+
+    generate.mockResolvedValueOnce(JSON.stringify({ fits: [1] }));
+    expect(await runWorthALookCheck({ force: true })).toEqual({ checked: 1, flagged: 1, usedAi: true });
+  });
+
+  it('does not use up the day when there is nothing to check', async () => {
+    expect((await runWorthALookCheck()).skipped).toBe('nothing_to_check');
+    record('a', 'Solar panels for school');
+    expect((await runWorthALookCheck()).checked).toBe(1);
+  });
+
   it('falls back to the similarity score without a key', async () => {
     record('a', 'Solar panels for school');
     const report = await runWorthALookCheck();

@@ -4,7 +4,6 @@ import { db } from '../connection.js';
 export interface WorthCandidate {
   id: string;
   title: string;
-  organization: string | null;
 }
 
 export interface WorthResult {
@@ -13,11 +12,11 @@ export interface WorthResult {
   worth: boolean;
 }
 
-/** Open rows on the Filtered out list not checked yet, newest first. Each title is checked once. */
+/** Open rows on the Filtered out list not checked yet, newest first, at most `limit`. */
 export function getUncheckedFilteredTitles(limit: number): WorthCandidate[] {
   return db
     .prepare(
-      `SELECT f.id, f.title, f.organization FROM filtered_tenders f
+      `SELECT f.id, f.title FROM filtered_tenders f
        WHERE f.worth_checked_at IS NULL
          AND (f.closing_date IS NULL OR datetime(f.closing_date) >= datetime('now'))
          AND NOT EXISTS (
