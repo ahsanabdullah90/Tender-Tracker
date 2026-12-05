@@ -1,6 +1,6 @@
 # 14. Active Backlog & Next Steps
 
-**Last updated:** 2026-12-04 · **System Baseline:** v1.9.0 (Plans A–F implemented: BidBrief, 48h Closing Alerts & Digest, Two-Speed Pagination, Parallel Portal Workers & `ScraperErrorCode`, Production Runtime Separation, Offline `local_ocr` Fallback, Standalone Desktop Window & System Tray, and Network Health Monitor & Anti-Corruption Safeguards; Master Plan Workstreams A–G, Architectural Milestones #1–#5, Migration `v7`–`v10`, WS1–WS5 Firm Vault & Proposal Studio, UNDP & World Bank Multilateral Connectors, Comprehensive Codebase Audit Waves A–D `AUD-001`–`AUD-068`, Upgrade Wave 2 (`2.1`–`2.5`), Upgrade Waves 4–5 (`4.1`–`5.3`), the A-grade quality pass, and UI/UX Phases 1–4 completed and merged into `main`; §0 below lists what is still open, followed by the recently completed follow-ups).
+**Last updated:** 2026-12-05 · **System Baseline:** v1.9.0 (Plans A–F implemented: BidBrief, 48h Closing Alerts & Digest, Two-Speed Pagination, Parallel Portal Workers & `ScraperErrorCode`, Production Runtime Separation, Offline `local_ocr` Fallback, Standalone Desktop Window & System Tray, and Network Health Monitor & Anti-Corruption Safeguards; Master Plan Workstreams A–G, Architectural Milestones #1–#5, Migration `v7`–`v10`, WS1–WS5 Firm Vault & Proposal Studio, UNDP & World Bank Multilateral Connectors, Comprehensive Codebase Audit Waves A–D `AUD-001`–`AUD-068`, Upgrade Wave 2 (`2.1`–`2.5`), Upgrade Waves 4–5 (`4.1`–`5.3`), the A-grade quality pass, and UI/UX Phases 1–4 completed and merged into `main`; §0 below lists what is still open, followed by the recently completed follow-ups).
 
 This document tracks **active operational monitoring and completed feature workstreams**. All historical investigations and archived fix logs live in [`docs/archive/`](./archive/).
 
@@ -10,7 +10,7 @@ This document tracks **active operational monitoring and completed feature works
 
 **Open now:**
 
-- **OneDrive bid folders (built, 2026-12-04, branch `feat/onedrive-bid-folders`, awaiting merge):** tracked bids get a folder in `DNK Work\Opportunities\To Be Decided`; Pass or back to Inbox sends it to the Recycle Bin; Won/Lost untouched. Remaining after merge: turn it on, link the operator's existing folders to tracked bids once (one-time clean-up), and add the coordination paragraph to the operator's Claude daily sync. Details in `docs/12`.
+- **OneDrive bid folders (merged into `main` 2026-12-05):** tracked bids get a folder in `DNK Work\Opportunities\To Be Decided`; Pass or back to Inbox sends it to the Recycle Bin; Won/Lost untouched. Remaining: turn it on, link the operator's existing folders to tracked bids once (one-time clean-up), and add the coordination paragraph to the operator's Claude daily sync. Details in `docs/12`.
 
 **Completed follow-ups (2026-12-02 to 2026-12-04, all merged into `main`).** Each was one commit with its tests and docs; details are in `docs/12`.
 

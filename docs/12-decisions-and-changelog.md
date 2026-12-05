@@ -130,7 +130,7 @@
 
 ### Version 1.9.0 (November 13 – December 4, 2026)
 
-- **OneDrive bid folders (December 4, 2026, branch `feat/onedrive-bid-folders`, awaiting merge)**:
+- **OneDrive bid folders (December 4, 2026, merged into `main` December 5)**:
   - Tracking a bid makes `<Opportunities>\To Be Decided\<Title (Ref)>` (max 50 characters, no date) with its documents in `01 Tender Documents` and a `Portal page.url` shortcut (`services/bidFolderSync.ts`, naming in `domain/bidFolderNaming.ts`). New documents are copied by a sweep 20 s after start-up and every 2 minutes (`runtime/bidFolderWorker.ts`); files are never overwritten, and a file the operator deleted is not copied back.
   - Pass at any stage, Watching or back to Inbox sends the whole folder (operator files included) to the Windows Recycle Bin after a rename proves nothing is locked, and appends a line to `.tender-tracker-log.txt` for the operator's Claude daily sync; Won and Lost leave the folder alone. Locked files keep the folder and retry. Only folders carrying the bid's hidden `.tender-tracker.json` marker inside the root are ever removed, so the operator can move and rename them between stage folders and hand-made `tender.md` folders are never touched.
   - No schema change: settings `bid_folders_*` in `app_settings` (off by default), folder state on disk in the marker. Endpoints under `/api/tenders/bid-folders` and `/api/tenders/:id/bid-folder` (`tenderBidFolderRoutes.ts`), **Settings & data → OneDrive folders**, **Open folder** / **Make folder** in the detail header, a Recycle Bin note in the Pass dialog. Tests clear `OneDrive*` variables; `QA-4` now also catches mixed-case environment variables.
