@@ -16,6 +16,7 @@ import { undpAdapter } from './undpAdapter.js';
 import { worldbankAdapter } from './worldbankAdapter.js';
 import { adbAdapter } from './adbAdapter.js';
 import { genericAdapter } from './genericAdapter.js';
+import { isRssOrAtomFeed, parseRssOrAtomFeed } from './rssFeedAdapter.js';
 import type { AdapterDetailContext, DetailEnrichmentResult, PortalAdapter, PortalWithSession } from './types.js';
 
 export { genericAdapter };
@@ -73,6 +74,13 @@ export function parseWithAdapters(html: string, portal: PortalWithSession): Scra
   const blocked = detectHtmlAccessBlock($, html, portal);
   if (blocked) {
     return blocked;
+  }
+
+  if (isRssOrAtomFeed(html, portal)) {
+    return {
+      items: sanitizeScrapedItems(parseRssOrAtomFeed(html, portal), portal),
+      hitlRequired: false
+    };
   }
 
   const preferred = ADAPTER_BY_PORTAL_ID.get(portal.id);

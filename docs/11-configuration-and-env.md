@@ -20,6 +20,7 @@ Tender Tracker supports the following environment variables (defined in `.env` o
 | `DEEPSEEK_API_KEY` | `string` | `""` | Text AI key fallback when no key is saved in the UI (`deepseek_api_key`). |
 | `DEEPSEEK_BASE_URL` | `string` | `https://api.deepseek.com/v1` | Text AI base URL fallback (any OpenAI-compatible endpoint, or `https://api.anthropic.com/v1` for native Claude). |
 | `DEEPSEEK_MODEL` | `string` | `deepseek-chat` | Text AI model fallback. |
+| `GROQ_API_KEY`, `GROQ_MODEL` | `string` | `""`, `llama-3.3-70b-versatile` | Optional free-tier Groq API key and model fallbacks for Inbox batch shortlisting (`groq_api_key`, `groq_model`). |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_TO` | `string` | *(empty)* | Fallbacks for the daily digest email channel when the matching `digest_smtp_*` setting is not saved in the UI. |
 | `TENDER_SHUTDOWN_TOKEN` | `string` | `""` | Optional per-session secret injected by the desktop tray host to authorize `POST /api/system/shutdown`. When unset, the shutdown endpoint stays disabled (`403`). |
 | `NODE_ENV` | `string` | `development` | Runtime mode (`development`, `production`, `test`). |
@@ -69,6 +70,7 @@ In addition to environment variables, system-level budgets and operational flags
 | `last_full_scan_at` | `null` | ISO timestamp of the last complete scan across all portals (`F5`). |
 | `last_deep_scan_at` | `null` | ISO timestamp of the last completed `deep` multi-page scan (`scheduler.ts`). |
 | `allow_gemini_firm_private` | `false` | Opt-in flag required before `firm_private` AI prompts (Compliance Gap Analyzer / Proposal Studio) may fall back to Gemini when DeepSeek is unavailable. |
+| `groq_api_key`, `groq_model` | `""`, `llama-3.3-70b-versatile` | Optional sealed Groq free-tier API key (`SEC-8`) and model used by `shortlistService.ts`. |
 
 ---
 

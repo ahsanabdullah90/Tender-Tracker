@@ -4,6 +4,7 @@ import { apiMutate } from '../../utils/apiClient';
 import { DataSection, Field, StorageSummary, SETTINGS_SECTIONS_CLASS } from './shared';
 import { asErrorLike } from '../../../shared/errors.js';
 import { KeywordAssistSettings } from './KeywordAssistSettings';
+import { ShortlistAiSettings } from './ShortlistAiSettings';
 
 interface AiSettingsPanelProps {
   storage: StorageSummary | null;
@@ -145,9 +146,13 @@ export function AiSettingsPanel({
               value={
                 textAiBaseUrl.includes('anthropic.com')
                   ? 'anthropic'
-                  : textAiBaseUrl.includes('deepseek.com')
-                    ? 'deepseek'
-                    : 'custom'
+                  : textAiBaseUrl.includes('groq.com')
+                    ? 'groq'
+                    : textAiBaseUrl.includes('cerebras.ai')
+                      ? 'cerebras'
+                      : textAiBaseUrl.includes('deepseek.com')
+                        ? 'deepseek'
+                        : 'custom'
               }
               onChange={e => {
                 const preset = e.target.value;
@@ -155,20 +160,31 @@ export function AiSettingsPanel({
                 if (preset === 'anthropic') {
                   setTextAiBaseUrl('https://api.anthropic.com/v1');
                   setTextAiModel('claude-sonnet-4-20250514');
+                } else if (preset === 'groq') {
+                  setTextAiBaseUrl('https://api.groq.com/openai/v1');
+                  setTextAiModel('llama-3.3-70b-versatile');
+                } else if (preset === 'cerebras') {
+                  setTextAiBaseUrl('https://api.cerebras.ai/v1');
+                  setTextAiModel('llama-3.3-70b');
                 } else if (preset === 'deepseek') {
                   setTextAiBaseUrl('https://api.deepseek.com/v1');
                   setTextAiModel('deepseek-chat');
                 } else if (
                   preset === 'custom' &&
-                  (textAiBaseUrl.includes('anthropic.com') || textAiBaseUrl.includes('deepseek.com'))
+                  (textAiBaseUrl.includes('anthropic.com') ||
+                    textAiBaseUrl.includes('deepseek.com') ||
+                    textAiBaseUrl.includes('groq.com') ||
+                    textAiBaseUrl.includes('cerebras.ai'))
                 ) {
                   setTextAiBaseUrl('https://openrouter.ai/api/v1');
-                  setTextAiModel('anthropic/claude-sonnet-4');
+                  setTextAiModel('meta-llama/llama-3.3-70b-instruct:free');
                 }
               }}
               className={FIELD_INPUT_CLASS}
             >
               <option value="deepseek">DeepSeek (deepseek-chat)</option>
+              <option value="groq">Groq Free Tier (llama-3.3-70b-versatile)</option>
+              <option value="cerebras">Cerebras Free Tier (llama-3.3-70b)</option>
               <option value="anthropic">Anthropic Claude (claude-sonnet-4-20250514)</option>
               <option value="custom">OpenRouter or custom OpenAI-compatible</option>
             </select>
@@ -426,6 +442,8 @@ export function AiSettingsPanel({
           </Button>
         </div>
       </DataSection>
+
+      <ShortlistAiSettings storage={storage} onMessage={onMessage} onReload={onReload} />
     </div>
   );
 }

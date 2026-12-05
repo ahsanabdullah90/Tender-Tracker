@@ -14,7 +14,7 @@ export interface PortalSummaryItem {
  * Kept free of React so it can be unit-tested and memoised with complete dependencies.
  */
 
-export type InboxSortBy = 'urgency' | 'score' | 'newest';
+export type InboxSortBy = 'urgency' | 'shortlist' | 'score' | 'newest';
 
 const DAY_MS = 86_400_000;
 const URGENT_WINDOW_MS = 48 * 3_600_000;
@@ -123,6 +123,11 @@ export function filterInboxTenders(tenders: Tender[], f: InboxListFilters): Tend
 /** Sorts by best match, newest, or urgency (soonest open deadline, then closed, then undated). */
 export function sortInboxTenders(tenders: Tender[], sortBy: InboxSortBy, now: number): Tender[] {
   const list = [...tenders];
+  if (sortBy === 'shortlist') {
+    return list.sort(
+      (a, b) => (b.shortlist_score ?? -1) - (a.shortlist_score ?? -1) || (b.match_score || 0) - (a.match_score || 0)
+    );
+  }
   if (sortBy === 'score') return list.sort((a, b) => (b.match_score || 0) - (a.match_score || 0));
   if (sortBy === 'newest') {
     const time = (t: Tender) => {

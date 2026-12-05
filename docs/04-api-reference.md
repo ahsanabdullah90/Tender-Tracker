@@ -279,10 +279,19 @@ Saves or clears the Google AI Studio API key in the `app_settings` SQLite table.
 - **Request Body**: `{"apiKey": "AIzaSy..."}` (or `""` / `null` to clear).
 - **Response**: `200 OK` (`{"success": true, "configured": true, "maskedKey": "..."}`).
 
-### `POST /api/ai/text-config`
-Configures or clears the OpenAI-compatible Text AI Engine (`deepseek_api_key`, `deepseek_base_url`, `deepseek_model`) in `app_settings` (enforcing `SEC-5` external HTTP(S) validation on `baseUrl`).
+- `POST /api/ai/text-config`
+  Configures or clears the OpenAI-compatible Text AI Engine (`deepseek_api_key`, `deepseek_base_url`, `deepseek_model`) in `app_settings` (enforcing `SEC-5` external HTTP(S) validation on `baseUrl`). Supports DeepSeek, Groq (`https://api.groq.com/openai/v1`), Cerebras (`https://api.cerebras.ai/v1`), Anthropic Claude, and OpenRouter/custom endpoints.
 - **Request Body**: `{"apiKey": "sk-...", "baseUrl": "https://api.deepseek.com/v1", "model": "deepseek-chat"}`
 - **Response**: `200 OK` (`{"success": true, "configured": true, "maskedKey": "...", "baseUrl": "...", "model": "..."}`).
+
+### `POST /api/ai/groq-config`
+Saves or clears the dedicated free-tier Groq shortlisting credentials (`groq_api_key`, `groq_model`) in `app_settings` (sealed at rest per `SEC-8`).
+- **Request Body**: `{"apiKey": "gsk_...", "model": "llama-3.3-70b-versatile"}` (or `{"apiKey": ""}` to clear).
+- **Response**: `200 OK` (`{"success": true, "configured": true, "maskedKey": "...", "model": "..."}`).
+
+### `GET /api/shortlist/status` & `POST /api/shortlist/run`
+- `GET /api/shortlist/status`: Returns local embedding (`bge-small-en-v1.5`) and cross-encoder reranker (`ms-marco-MiniLM-L-6-v2`) readiness, personal Tracked/Passed training sample counts, Inbox scored coverage, and configured Groq/Gemini/Text AI triage availability.
+- `POST /api/shortlist/run`: Scores open Inbox tenders (`{ mode?: 'auto' | 'local' | 'ai', limit?: 1..100, onlyUnscored?: boolean }`), blending personal history, cross-encoder reranker, and optional free-tier Groq/Gemini batch AI (`shortlistService.ts`), persisting `shortlist_score`, `shortlist_reason`, and `shortlist_source`. Returns `{ success: true, report, status }`.
 
 ### `POST /api/ai/extract-file`
 Extracts structured tender fields (organization, title, reference number, closing date, scope summary, corrigendum flag) from an uploaded image or PDF document. Gemini Vision reads it; when no Gemini key is set or every Gemini model is cooling down, an Anthropic Claude Text AI engine reads it instead (Upgrade 5.3, one daily Vision unit per Claude call). Returns `400` only when neither engine is configured. The same fallback applies to `POST /api/tenders/:id/attachments` with `runAi`.
@@ -489,7 +498,7 @@ Deletes a domain track.
 - `POST /api/backups/restore-upload` (Upgrade 4.1): Same restore from a JSON body `{ base64Data }` (decoded size capped at 10 MB by `RESTORE_UPLOAD_MAX_BYTES`); the upload is kept in `data/backups/` as `tender_tracker_upload_<ms>_bundle.zip`. `400` on empty, oversized or invalid bundles.
 
 ### `GET /api/storage`
-Reports disk usage for dossiers, databases, passed tenders, Gemini/DeepSeek AI status (`ai_configured`, `ai_masked_key`, `text_ai_configured`, `text_ai_masked_key`, `text_ai_base_url`, `text_ai_model`), `session_logs`, `failed_doc_jobs` (up to 50 failed document ingest jobs), automated retention status, current document ingest budgets (`ingest_budgets`), the bid-value FX rate `usd_to_pkr_rate` (Upgrade 4.2), `toast_alerts`, `digest: { settings, summary }` (the same data as `GET /api/system/digest`), and `claude_vision: { configured, available }` (Upgrade 5.3: the Text AI engine is native Anthropic Claude with a key, and is not in its 429/5xx cooldown, so it can read scanned documents when Gemini Vision is unconfigured or cooling down).
+Reports disk usage for dossiers, databases, passed tenders, Gemini/DeepSeek/Groq AI status (`ai_configured`, `ai_masked_key`, `text_ai_configured`, `text_ai_masked_key`, `text_ai_base_url`, `text_ai_model`, `groq_configured`, `groq_masked_key`, `groq_model`), `session_logs`, `failed_doc_jobs` (up to 50 failed document ingest jobs), automated retention status, current document ingest budgets (`ingest_budgets`), the bid-value FX rate `usd_to_pkr_rate` (Upgrade 4.2), `toast_alerts`, `digest: { settings, summary }` (the same data as `GET /api/system/digest`), `shortlist: ShortlistStatusResponse` (same status summary as `GET /api/shortlist/status`), and `claude_vision: { configured, available }` (Upgrade 5.3: the Text AI engine is native Anthropic Claude with a key, and is not in its 429/5xx cooldown, so it can read scanned documents when Gemini Vision is unconfigured or cooling down).
 
 ### `GET /api/system/toast-alerts` & `POST /api/system/toast-alerts` (Upgrade 4.3)
 Reads or updates the Windows tray toast settings `{ enabled, minMatchScore }` (`toast_alerts_enabled`, `toast_min_match_score`; also returned as `toast_alerts` in `GET /api/storage`). `minMatchScore` must be an integer `50..100` and `enabled` a boolean, otherwise `400 VALIDATION_ERROR`. Returns `{ success, settings }`.
@@ -515,7 +524,7 @@ Inspects retention status, triggers an immediate retention and cleanup sweep (`?
 Serves a cached local bidding document from `src/server/routes/system.routes.ts` with strict path-traversal protection (`!filePath.startsWith(resolvedRoot + path.sep)`). Pass `?download=true` to force an attachment download. Every response carries `X-Content-Type-Options: nosniff`, and only `.pdf`, `.png`, `.jpg`/`.jpeg`, `.gif`, `.webp` and `.txt` render inline; any other type (for example `.html`, `.svg`, `.xml`, `.docx`) is always sent as an attachment (`SEC-9`).
 
 ### `GET /api/system/embedding-status`
-Returns the local `all-MiniLM-L6-v2` semantic embedding engine status and counts of total, indexed, and model-space-indexed tenders.
+Returns the active local semantic embedding engine status (`Xenova/bge-small-en-v1.5` primary or `Xenova/all-MiniLM-L6-v2` fallback, `space`) and counts of total, indexed, and active-model-space-indexed tenders.
 
 ### `GET /api/system/logs` & `GET /api/system/logs/:filename`
 Lists the last 3 retained session execution logs or retrieves/downloads (`?download=true`) a specific log file.

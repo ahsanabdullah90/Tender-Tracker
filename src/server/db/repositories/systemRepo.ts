@@ -45,6 +45,33 @@ export const DEFAULT_DEEPSEEK_BASE_URL = 'https://api.deepseek.com/v1';
 export const DEFAULT_DEEPSEEK_MODEL = 'deepseek-chat';
 export const DEFAULT_ANTHROPIC_BASE_URL = 'https://api.anthropic.com/v1';
 export const DEFAULT_ANTHROPIC_MODEL = 'claude-sonnet-4-20250514';
+export const DEFAULT_GROQ_BASE_URL = 'https://api.groq.com/openai/v1';
+export const DEFAULT_GROQ_MODEL = 'llama-3.3-70b-versatile';
+
+export function getGroqApiKey(): string | null {
+  const dbKey = getAppSetting('groq_api_key');
+  if (dbKey && dbKey.trim() && dbKey !== 'MY_GROQ_API_KEY') {
+    return dbKey.trim();
+  }
+  const envKey = process.env.GROQ_API_KEY;
+  if (envKey && envKey.trim() && envKey !== 'MY_GROQ_API_KEY') {
+    return envKey.trim();
+  }
+  return null;
+}
+
+export function getGroqConfig(): {
+  apiKey: string | null;
+  baseUrl: string;
+  model: string;
+} {
+  const rawModel = getAppSetting('groq_model') || process.env.GROQ_MODEL || DEFAULT_GROQ_MODEL;
+  return {
+    apiKey: getGroqApiKey(),
+    baseUrl: DEFAULT_GROQ_BASE_URL,
+    model: rawModel.trim() || DEFAULT_GROQ_MODEL
+  };
+}
 
 export function getDeepSeekApiKey(): string | null {
   const dbKey = getAppSetting('deepseek_api_key');

@@ -103,12 +103,16 @@ export function AddPortalDialog({ open, onClose, onAddPortal }: AddPortalDialogP
             placeholder="e.g. Sindh Irrigation Department"
           />
         </Field>
-        <Field label="Tenders website address">
+        <Field label={addForm.access_mode === 'rss' ? 'RSS / Atom feed URL' : 'Tenders website address'}>
           <input
             value={addForm.website_url}
             onChange={e => setAddForm({ ...addForm, website_url: e.target.value })}
             className={`${FIELD_INPUT_CLASS} font-mono text-body-sm`}
-            placeholder="https://example.gov.pk/tenders"
+            placeholder={
+              addForm.access_mode === 'rss'
+                ? 'https://www.google.com/alerts/feeds/... or https://example.org/feed/'
+                : 'https://example.gov.pk/tenders'
+            }
           />
         </Field>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -134,12 +138,14 @@ export function AddPortalDialog({ open, onClose, onAddPortal }: AddPortalDialogP
                 setAddForm({
                   ...addForm,
                   access_mode: e.target.value,
-                  tier: e.target.value === 'cloudflare' ? 'playwright' : addForm.tier
+                  tier:
+                    e.target.value === 'cloudflare' ? 'playwright' : e.target.value === 'rss' ? 'http' : addForm.tier
                 })
               }
               className={FIELD_INPUT_CLASS}
             >
               <option value="public">Public (open)</option>
+              <option value="rss">RSS / Google Alerts feed</option>
               <option value="login_required">Login required</option>
               <option value="cloudflare">Cloudflare / CAPTCHA</option>
             </select>

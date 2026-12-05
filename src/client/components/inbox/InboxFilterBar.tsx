@@ -44,6 +44,7 @@ export interface InboxFilterBarProps {
 
 const SORT_LABELS: Record<InboxSortBy, string> = {
   urgency: 'Closing soonest',
+  shortlist: 'Shortlist fit',
   score: 'Best match',
   newest: 'Newest'
 };
@@ -352,6 +353,7 @@ export function InboxFilterBar(props: InboxFilterBarProps) {
                   className="h-10 w-full rounded-lg border border-line bg-surface px-2"
                 >
                   <option value="urgency">{SORT_LABELS.urgency}</option>
+                  <option value="shortlist">{SORT_LABELS.shortlist}</option>
                   <option value="score">{SORT_LABELS.score}</option>
                   <option value="newest">{SORT_LABELS.newest}</option>
                 </select>

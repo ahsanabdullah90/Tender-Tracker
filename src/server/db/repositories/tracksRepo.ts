@@ -6,10 +6,10 @@ import {
   buildTrackEmbeddingText,
   buildTenderEmbeddingText,
   computeFastSemanticEmbedding,
+  getActiveModelBlobHeaderHex,
   prepareSemanticVector,
   serializeEmbedding,
-  EMBEDDING_BLOB_BYTES,
-  MINILM_BLOB_HEADER_HEX
+  EMBEDDING_BLOB_BYTES
 } from '../../domain/embeddingService.js';
 import type { CountRow, DomainTrackRow, TenderRow } from '../rowTypes.js';
 
@@ -20,8 +20,10 @@ export interface TrackEmbeddingBackfillRow {
   embedding: Buffer | null;
 }
 
-/** Tracks whose stored embedding is missing, legacy-untagged, or not in the MiniLM space. */
-export function getTracksNeedingModelEmbedding(): TrackEmbeddingBackfillRow[] {
+/** Tracks whose stored embedding is missing, legacy-untagged, or not in the active model space. */
+export function getTracksNeedingModelEmbedding(
+  headerHex: string = getActiveModelBlobHeaderHex()
+): TrackEmbeddingBackfillRow[] {
   return db
     .prepare(
       `
@@ -31,7 +33,7 @@ export function getTracksNeedingModelEmbedding(): TrackEmbeddingBackfillRow[] {
        OR hex(substr(embedding, 1, 4)) <> ?
   `
     )
-    .all(EMBEDDING_BLOB_BYTES, MINILM_BLOB_HEADER_HEX) as TrackEmbeddingBackfillRow[];
+    .all(EMBEDDING_BLOB_BYTES, headerHex) as TrackEmbeddingBackfillRow[];
 }
 
 /** Stores a re-computed track embedding only if the track is unchanged since it was read. */

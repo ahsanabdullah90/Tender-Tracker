@@ -112,6 +112,7 @@ export function sealSecret(plain: string | null | undefined): string | null {
 export const SECRET_SETTING_KEYS: ReadonlySet<string> = new Set([
   'gemini_api_key',
   'deepseek_api_key',
+  'groq_api_key',
   'digest_smtp_pass'
 ]);
 

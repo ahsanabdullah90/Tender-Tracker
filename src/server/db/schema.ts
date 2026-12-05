@@ -354,7 +354,17 @@ export const SCHEMA_MIGRATIONS: readonly Migration[] = [
       addColumnIfMissing(database, 'tenders', 'gap_report', 'TEXT DEFAULT NULL');
     }
   },
-  ...VAULT_AND_PROPOSAL_MIGRATIONS
+  ...VAULT_AND_PROPOSAL_MIGRATIONS,
+  {
+    version: 11,
+    name: 'add_tender_shortlist_columns',
+    up: database => {
+      addColumnIfMissing(database, 'tenders', 'shortlist_score', 'INTEGER DEFAULT NULL');
+      addColumnIfMissing(database, 'tenders', 'shortlist_reason', 'TEXT DEFAULT NULL');
+      addColumnIfMissing(database, 'tenders', 'shortlist_source', 'TEXT DEFAULT NULL');
+      addColumnIfMissing(database, 'tenders', 'shortlist_updated_at', 'TEXT DEFAULT NULL');
+    }
+  }
 ];
 
 export const LATEST_SCHEMA_VERSION = SCHEMA_MIGRATIONS.length;

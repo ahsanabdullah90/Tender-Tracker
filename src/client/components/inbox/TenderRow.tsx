@@ -69,6 +69,18 @@ export const TenderRow = memo(function TenderRow({ tender, docQueue, selected, u
             Semantic
           </span>
         )}
+        {typeof tender.shortlist_score === 'number' && (
+          <Chip
+            tone={tender.shortlist_score >= 75 ? 'ok' : tender.shortlist_score >= 50 ? 'accent' : 'neutral'}
+            title={
+              tender.shortlist_reason
+                ? `${tender.shortlist_reason} (${tender.shortlist_source || 'local'})`
+                : 'Shortlist fit score'
+            }
+          >
+            Fit {tender.shortlist_score}
+          </Chip>
+        )}
         {tender.match_score > 0 && <ScoreMeter score={tender.match_score} />}
         {tender.estimated_value && (
           <span className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 font-mono text-2xs font-medium text-ink compact:hidden">

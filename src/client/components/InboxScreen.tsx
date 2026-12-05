@@ -42,6 +42,7 @@ import {
 import { BulkConfirmDialog, useInboxBulkActions } from './inbox/InboxBulkActions';
 import { useInboxKeyboard } from './inbox/useInboxKeyboard';
 import { InboxToolbar } from './inbox/InboxToolbar';
+import { useInboxShortlist } from './inbox/useInboxShortlist';
 
 export { Detail, getTenderDocProcessingState, deadlineProvenance, humanReviewReason, asList, useTick } from './inbox';
 
@@ -74,6 +75,7 @@ export interface InboxScreenProps {
   onTenderDeleted?: (tenderId: string) => void;
   /** Opens any tender by id (Agency History links in the detail pane). */
   onOpenTender?: (tenderId: string) => void;
+  onRefreshTenders?: () => void;
   onManageKeywords?: () => void;
   onOpenVault?: () => void;
   portals?: PortalHealth[];
@@ -116,6 +118,7 @@ export function InboxScreen(props: InboxScreenProps) {
   );
   const now = useBoundaryClock(deadlineCrossed, 30_000);
   const toast = useToast();
+  const { shortlisting, runShortlist } = useInboxShortlist(props.onRefreshTenders);
 
   // A focus request (from the command palette or Today) is an event from the parent: apply it, then
   // tell the parent it was consumed, which must happen after render.
@@ -343,6 +346,8 @@ export function InboxScreen(props: InboxScreenProps) {
         onArchiveExpired={() => bulk.requestBulk('archive', expiredTenders)}
         exportCsvUrl={exportCsvUrl}
         onAddTender={() => setAddingManual(true)}
+        onRunShortlist={() => void runShortlist()}
+        shortlisting={shortlisting}
         onOpenShortcuts={() => setShortcutsOpen(true)}
         headerActions={props.headerActions}
       />

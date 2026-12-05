@@ -10,3 +10,4 @@ export * from './repositories/ingestJobsRepo.js';
 export * from './repositories/firmVaultRepo.js';
 export * from './repositories/vaultCardMergeRepo.js';
 export * from './repositories/proposalsRepo.js';
+export * from './repositories/shortlistRepo.js';
