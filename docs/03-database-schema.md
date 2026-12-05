@@ -24,7 +24,7 @@ Database initialization runs through `initDatabase(database = db)` in `src/serve
   - `getSchemaVersion` / `setSchemaVersion`: Reads and validates SQLite's built-in `PRAGMA user_version` integer.
   - `hasTable` / `hasColumn` / `addColumnIfMissing`: Safe SQLite schema introspection (`sqlite_master` and `PRAGMA table_info`) with strict SQL identifier validation; SQL errors in `addColumnIfMissing` propagate instead of being swallowed so failed migrations roll back cleanly.
   - `runMigrations(database, SCHEMA_MIGRATIONS)`: Validates strictly sequential migration versions (`1..N` with non-empty names and no duplicates) and returns a `MigrationRunResult` (`{ fromVersion, toVersion, applied, skipped }`).
-- **Ordered Transactional Migrations (`SCHEMA_MIGRATIONS`, `LATEST_SCHEMA_VERSION = 11`)**:
+- **Ordered Transactional Migrations (`SCHEMA_MIGRATIONS`, `LATEST_SCHEMA_VERSION = 10`)**:
   Each pending migration executes inside a `database.transaction(...)` alongside `setSchemaVersion(database, version)`. If any DDL/DML step fails, both the schema change and `PRAGMA user_version` roll back atomically:
   1. `v1` (`baseline_core_tables`): Core tables (`tenders`, `corrigendum_logs`, `pipeline_audit_logs`, `domain_tracks`, `portal_health`, `app_settings`, `pending_file_purges`, `deleted_tenders`, `document_ingest_jobs`, `deleted_portals`) and core indexes (`idx_tenders_canonical`, `idx_tenders_status`, `idx_tenders_closing`, `idx_deleted_tenders_canonical`, `idx_ingest_jobs_due`, `idx_ingest_jobs_tender`).
   2. `v2` (`tenders_embeddings_bid_brief_and_portal_error_code`): Adds `result_expected_date`, `embedding`, `semantic_score`, `extracted_text`, `bid_brief` on `tenders`; `embedding` on `domain_tracks`; and `last_error_code` on `portal_health`.
@@ -36,11 +36,10 @@ Database initialization runs through `initDatabase(database = db)` in `src/serve
   8. `v8` (`add_watching_status_and_gap_report_columns`): Adds `gap_report TEXT DEFAULT NULL` on `tenders` and supports `'Watching'` pipeline status.
   9. `v9` (`firm_vault_companies_rag_cards_and_bid_teams`): Creates `companies`, `knowledge_base_items`, `knowledge_base_chunks`, `knowledge_cards`, and `tender_bid_teams` (`src/server/db/repositories/firmVaultRepo.ts`).
   10. `v10` (`proposal_studio_forms_drafts_and_snapshots`): Creates `rfp_forms`, `proposal_drafts`, and `proposal_snapshots` (`src/server/db/repositories/proposalsRepo.ts`).
-  11. `v11` (`add_tender_shortlist_columns`): Adds `shortlist_score`, `shortlist_reason`, `shortlist_source`, and `shortlist_updated_at` on `tenders`.
 - **Safety & Startup Guarantees**:
-  - **Safe Legacy `user_version = 0` Upgrade Path**: Pre-versioned production databases and legacy backups start with `PRAGMA user_version = 0`. Every `v1`–`v11` migration uses `IF NOT EXISTS`, `addColumnIfMissing`, conditional backfills (never overwriting existing `deadline_source` or `doc_fetch_status` values), and `app_settings` sentinel keys to upgrade cleanly to `LATEST_SCHEMA_VERSION` (`11`).
+  - **Safe Legacy `user_version = 0` Upgrade Path**: Pre-versioned production databases and legacy backups start with `PRAGMA user_version = 0`. Every `v1`–`v10` migration uses `IF NOT EXISTS`, `addColumnIfMissing`, conditional backfills (never overwriting existing `deadline_source` or `doc_fetch_status` values), and `app_settings` sentinel keys to upgrade cleanly to `LATEST_SCHEMA_VERSION` (`10`).
   - **Forward-Version Guard**: If `PRAGMA user_version > LATEST_SCHEMA_VERSION`, `runMigrations` refuses to start and throws immediately to prevent older application code from corrupting a newer database schema.
-  - **Steady-State Fast Path**: When `PRAGMA user_version === LATEST_SCHEMA_VERSION`, `runMigrations` skips all DDL and returns `{ fromVersion: 11, toVersion: 11, applied: [], skipped: true }`.
+  - **Steady-State Fast Path**: When `PRAGMA user_version === LATEST_SCHEMA_VERSION`, `runMigrations` skips all DDL and returns `{ fromVersion: 10, toVersion: 10, applied: [], skipped: true }`.
   - **Always-Run Idempotent Catalog & Portal Syncs**: After migrations complete, `initDatabase()` always executes `seedDefaultDomainTracks(database)` (seeds default tracks only when `domain_tracks` is empty) and `seedPortalHealth(database)` (runs `INSERT OR IGNORE` respecting `deleted_portals`, repairs TLS-legacy `offline_broken` flags, enforces clean `base_url` origins, and upgrades known dead portal domains to `PORTAL_DEFINITIONS` defaults).
 
 ---
@@ -248,10 +247,6 @@ The primary entity representing scraped, matched, and tracked procurement opport
 | `doc_fetch_status`       | `TEXT`    | `DEFAULT 'none'`            | Derived from `document_ingest_jobs`: `none`, `pending`, `partial`, `complete`, `failed`.                                                                                                                                                                                                                       |
 | `needs_review`           | `INTEGER` | `DEFAULT 0`                 | `1` when the operator must confirm something, e.g. a corrigendum or re-scan moved the deadline earlier, or a notice was cancelled.                                                                                                                                                                             |
 | `review_reason`          | `TEXT`    | `NULL`                      | Machine/human-readable reason (`deadline_moved_earlier: ...`, `corrigendum_cancelled`, `uncertain_past_deadline: ...`, `excluded_terms_in_documents: ...`).                                                                                                                                                    |
-| `shortlist_score`        | `INTEGER` | `NULL`                      | 0–100 shortlisting fit score blended from personal Tracked/Passed history, cross-encoder reranker, and optional free-tier cloud AI (`shortlistService.ts`).                                                                                                                                                     |
-| `shortlist_reason`       | `TEXT`    | `NULL`                      | Concise rationale explaining the `shortlist_score`.                                                                                                                                                                                                                                                            |
-| `shortlist_source`       | `TEXT`    | `NULL`                      | Signal source (`'personal'`, `'reranker'`, `'ai'`, `'hybrid'`).                                                                                                                                                                                                                                                |
-| `shortlist_updated_at`   | `TEXT`    | `NULL`                      | Timestamp when `shortlist_score` was last updated.                                                                                                                                                                                                                                                             |
 
 ### `document_ingest_jobs`
 
@@ -355,7 +350,7 @@ Maintains operational health, credentials, and scan metrics for each of the 27 c
 | `consecutive_zero_yields` | `INTEGER` | `DEFAULT 0`        | Counter for consecutive runs yielding 0 items.                                                                                                                                 |
 | `last_error_message`      | `TEXT`    | `NULL`             | Error details or failure diagnostics.                                                                                                                                          |
 | `last_error_code`         | `TEXT`    | `NULL`             | Structured `ScraperErrorCode` (`TIMEOUT`, `TLS_ERROR`, `CLOUDFLARE_HITL`, `WAF_BLOCKED`, `LOGIN_REQUIRED`, `HTTP_4XX_5XX`, `PARSE_EMPTY`, `NETWORK_UNREACHABLE`).              |
-| `access_mode`             | `TEXT`    | `DEFAULT 'public'` | `'public'`, `'rss'`, `'login_required'`, `'cloudflare'`, `'offline_broken'`.                                                                                                                                   |
+| `access_mode`             | `TEXT`    | `DEFAULT 'public'` | `'public'`, `'login_required'`, `'cloudflare'`, `'offline_broken'`.                                                                                                            |
 | `verified_status`         | `TEXT`    | `NULL`             | Informational status badge for UI.                                                                                                                                             |
 
 ---
@@ -364,7 +359,7 @@ Maintains operational health, credentials, and scan metrics for each of the 27 c
 
 Key-value storage for application configuration managed directly via the UI:
 
-- `gemini_api_key`: Google AI Studio API key. `gemini_api_key`, `deepseek_api_key`, `groq_api_key` and `digest_smtp_pass` (the keys in `SECRET_SETTING_KEYS`) are stored sealed (`enc:v1:` AES-256-GCM, `SEC-8`); `getAppSetting`/`setAppSetting` open and seal them transparently, and `initDatabase` seals any legacy plaintext values once.
+- `gemini_api_key`: Google AI Studio API key. `gemini_api_key`, `deepseek_api_key` and `digest_smtp_pass` (the keys in `SECRET_SETTING_KEYS`) are stored sealed (`enc:v1:` AES-256-GCM, `SEC-8`); `getAppSetting`/`setAppSetting` open and seal them transparently, and `initDatabase` seals any legacy plaintext values once.
 - `local_ocr_enabled` (`true`/`false`, default `true`): Enables/disables offline `tesseract.js` fallback (`DOC-11`).
 - `retention_auto_clean` (`true`/`false`), `retention_grace_days` (default `2`), `retention_passed_days` (default `10`).
 - `ingest_upfront_time_budget_sec` (default `300`), `ingest_max_file_mb` (default `25`), `ingest_vision_calls_per_scan` (default `20`), `ingest_vision_calls_per_day` (default `100`).
@@ -381,7 +376,6 @@ Key-value storage for application configuration managed directly via the UI:
 - `last_deep_scan_at`: Timestamp when the last `deep` pagination crawl completed (`scheduler.ts`).
 - `ai_keyword_assist_enabled` (`true`/`false`, default on), `ai_keyword_calls_per_day` (default `30`, range `0..500`), `ai_keyword_calls_YYYY-MM-DD` (PKT daily counter, pruned after 7 days by `pruneOldDailyVisionCounters(7)`) and `ai_keyword_cache:<hash>` (JSON `{createdAt, model, suggestedName?, suggestions, ignoreSuggestions?}`, kept 30 days, at most 200 rows, pruned on write): AI keyword suggestions for the Keywords tab (`keywordAssistant.ts`). No schema change; each call also counts against `ingest_ai_text_calls_per_day`.
 - `allow_gemini_firm_private` (`true`/`false`, default `false`): Explicit opt-in required before `firm_private` AI prompts (Compliance Gap Analyzer / Proposal Studio) may fall back to Gemini when DeepSeek is unavailable.
-- `groq_api_key` (sealed, `SEC-8`) and `groq_model` (default `llama-3.3-70b-versatile`): Optional free-tier Groq credentials for Inbox batch shortlisting (`GROQ_API_KEY` / `GROQ_MODEL` env fallbacks).
 - `domain_tracks_user_cleared` (`'1'` when set): Set if the operator explicitly deletes every domain track via `deleteDomainTrack()`, preventing `seedDefaultDomainTracks()` from re-seeding defaults on restart (cleared when a track is saved or on factory wipe).
 
 | Column  | Type   | Constraints   | Description                                                                         |

@@ -232,7 +232,6 @@ function AppContent() {
           onTenderUpdated={actions.tenderUpdated}
           onTenderDeleted={actions.tenderDeleted}
           onOpenTender={setStandaloneTenderId}
-          onRefreshTenders={retryTenders}
           onTenderCreated={created => {
             setTenders(prev => [created, ...prev]);
             void fetchKpis();

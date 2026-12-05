@@ -53,7 +53,7 @@ export function registerDigestRoutes(router: Router, ctx: RuntimeContext): void 
       return sendError(
         res,
         400,
-        'Configure a webhook URL or SMTP host + recipient emails before sending a test digest.',
+        'Configure a webhook URL and/or SMTP host + recipient emails before sending a test digest.',
         'VALIDATION_ERROR'
       );
     }

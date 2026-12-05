@@ -109,27 +109,6 @@ export function DetailOverview({
               )
             )}
           </div>
-          {typeof currentTender.shortlist_score === 'number' && (
-            <div className="mt-2.5 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-surface-2 px-3 py-2 text-xs">
-              <Chip
-                tone={
-                  currentTender.shortlist_score >= 75
-                    ? 'ok'
-                    : currentTender.shortlist_score >= 50
-                      ? 'accent'
-                      : 'neutral'
-                }
-              >
-                Shortlist fit {currentTender.shortlist_score}%
-              </Chip>
-              {currentTender.shortlist_source && (
-                <span className="font-mono text-2xs uppercase text-ink-muted">{currentTender.shortlist_source}</span>
-              )}
-              {currentTender.shortlist_reason && (
-                <span className="text-ink-muted">{currentTender.shortlist_reason}</span>
-              )}
-            </div>
-          )}
         </div>
 
         {/* Scope / Summary Section with Keyword Highlighting */}

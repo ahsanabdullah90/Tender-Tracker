@@ -1,7 +1,3 @@
-import type { ShortlistSource } from './shortlistTypes.js';
-
-export type { ShortlistSource };
-
 export const TENDER_STATUSES = [
   'New Opportunity',
   'Watching',
@@ -150,10 +146,6 @@ export interface Tender {
   attachment_urls?: string[];
   bid_brief?: BidBrief | null;
   gap_report?: GapReport | null;
-  shortlist_score?: number | null;
-  shortlist_reason?: string | null;
-  shortlist_source?: ShortlistSource | null;
-  shortlist_updated_at?: string | null;
 }
 
 export interface CorrigendumLog {

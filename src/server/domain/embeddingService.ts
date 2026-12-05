@@ -2,51 +2,13 @@ import { MODELS_DIR } from './paths.js';
 import { normalizeText } from '../../shared/documentUtils.js';
 import { asErrorLike } from '../../shared/errors.js';
 import { PROCUREMENT_CONCEPT_CLUSTERS, STOP_WORDS } from './embeddingVocabulary.js';
-import {
-  EMBEDDING_DIM,
-  EMBEDDING_BLOB_BYTES,
-  MINILM_BLOB_HEADER_HEX,
-  BGE_BLOB_HEADER_HEX,
-  getBlobHeaderHexForSpace,
-  isModelEmbeddingSpace,
-  normalizeVectorL2,
-  serializeEmbedding,
-  readEmbeddingBlob,
-  deserializeEmbedding,
-  getEmbeddingSpace,
-  cosineSimilarity,
-  type EmbeddingSpace,
-  type ModelEmbeddingSpace,
-  type StoredEmbeddingSpace
-} from './embeddingCodec.js';
 
-export {
-  EMBEDDING_DIM,
-  EMBEDDING_BLOB_BYTES,
-  MINILM_BLOB_HEADER_HEX,
-  BGE_BLOB_HEADER_HEX,
-  getBlobHeaderHexForSpace,
-  isModelEmbeddingSpace,
-  normalizeVectorL2,
-  serializeEmbedding,
-  readEmbeddingBlob,
-  deserializeEmbedding,
-  getEmbeddingSpace,
-  cosineSimilarity,
-  type EmbeddingSpace,
-  type ModelEmbeddingSpace,
-  type StoredEmbeddingSpace
-};
-
-export const BGE_MODEL_ID = 'Xenova/bge-small-en-v1.5';
-export const MINILM_MODEL_ID = 'Xenova/all-MiniLM-L6-v2';
-export const MODEL_ID = BGE_MODEL_ID;
+export const EMBEDDING_DIM = 384;
+export const MODEL_ID = 'Xenova/all-MiniLM-L6-v2';
 
 export type EmbeddingModelState = 'uninitialized' | 'initializing' | 'ready' | 'fallback_keyword_only';
 
 let modelState: EmbeddingModelState = 'uninitialized';
-let activeModelId: string = BGE_MODEL_ID;
-let activeModelSpace: ModelEmbeddingSpace = 'bge';
 let lastModelError: string | null = null;
 /** The slice of a transformers.js feature-extraction pipeline this module calls. */
 export type FeatureExtractor = (
@@ -68,14 +30,6 @@ const fastEmbeddingCache = new Map<string, Float32Array>();
  * Normalizes text for embedding and token extraction.
  */
 export const normalizeEmbeddingText = normalizeText;
-
-export function getActiveModelSpace(): ModelEmbeddingSpace {
-  return activeModelSpace;
-}
-
-export function getActiveModelBlobHeaderHex(): string {
-  return getBlobHeaderHexForSpace(activeModelSpace);
-}
 
 /**
  * Lightweight morphological stemmer for English procurement terms.
@@ -120,6 +74,119 @@ function fnv1aHash(str: string, seed = 0x811c9dc5): number {
     h = Math.imul(h, 0x01000193) >>> 0;
   }
   return h >>> 0;
+}
+
+/**
+ * L2-normalizes a Float32Array in place and returns it.
+ */
+export function normalizeVectorL2(vec: Float32Array): Float32Array {
+  let sumSq = 0;
+  for (let i = 0; i < vec.length; i++) {
+    sumSq += vec[i] * vec[i];
+  }
+  if (sumSq > 1e-12) {
+    const invNorm = 1.0 / Math.sqrt(sumSq);
+    for (let i = 0; i < vec.length; i++) {
+      vec[i] *= invNorm;
+    }
+  }
+  return vec;
+}
+
+/**
+ * Vector spaces. Both produce 384-dim vectors, but their coordinates mean entirely different
+ * things: a cosine between a 'fast' vector and a 'minilm' vector is meaningless noise. Every
+ * stored BLOB therefore carries a 4-byte header naming its space, and similarity is only ever
+ * computed between two vectors of the same space.
+ */
+export type EmbeddingSpace = 'fast' | 'minilm';
+export type StoredEmbeddingSpace = EmbeddingSpace | 'unknown';
+
+const BLOB_MAGIC = [0x45, 0x56]; // "EV"
+const BLOB_VERSION = 1;
+const BLOB_HEADER_BYTES = 4;
+const SPACE_CODES: Record<EmbeddingSpace, number> = { fast: 1, minilm: 2 };
+export const EMBEDDING_BLOB_BYTES = BLOB_HEADER_BYTES + EMBEDDING_DIM * 4; // 1,540
+/** SQLite hex literal of the header of a MiniLM-tagged BLOB, for repository queries. */
+export const MINILM_BLOB_HEADER_HEX = '45560102';
+
+/**
+ * Serializes a 384-dimensional Float32Array into a tagged 1,540-byte SQLite BLOB
+ * (4-byte header naming the vector space + 1,536 bytes of float32 data).
+ */
+export function serializeEmbedding(
+  vec: Float32Array | null | undefined,
+  space: EmbeddingSpace = 'fast'
+): Buffer | null {
+  if (!vec || vec.length !== EMBEDDING_DIM) return null;
+  const out = Buffer.alloc(EMBEDDING_BLOB_BYTES);
+  out[0] = BLOB_MAGIC[0];
+  out[1] = BLOB_MAGIC[1];
+  out[2] = BLOB_VERSION;
+  out[3] = SPACE_CODES[space];
+  Buffer.from(vec.buffer, vec.byteOffset, vec.byteLength).copy(out, BLOB_HEADER_BYTES);
+  return out;
+}
+
+/**
+ * Reads a stored embedding BLOB. Legacy untagged 1,536-byte BLOBs (written before tagging) are
+ * returned with space 'unknown': they may be MiniLM or fast vectors and must not be compared.
+ */
+export function readEmbeddingBlob(
+  buf: Buffer | Uint8Array | null | undefined
+): { vec: Float32Array; space: StoredEmbeddingSpace } | null {
+  if (!buf) return null;
+  const bytes = new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+  let offset = 0;
+  let space: StoredEmbeddingSpace = 'unknown';
+
+  if (
+    bytes.byteLength === EMBEDDING_BLOB_BYTES &&
+    bytes[0] === BLOB_MAGIC[0] &&
+    bytes[1] === BLOB_MAGIC[1] &&
+    bytes[2] === BLOB_VERSION
+  ) {
+    offset = BLOB_HEADER_BYTES;
+    space = bytes[3] === SPACE_CODES.minilm ? 'minilm' : bytes[3] === SPACE_CODES.fast ? 'fast' : 'unknown';
+  } else if (bytes.byteLength !== EMBEDDING_DIM * 4) {
+    return null;
+  }
+
+  const copy = new Uint8Array(EMBEDDING_DIM * 4);
+  copy.set(bytes.subarray(offset, offset + EMBEDDING_DIM * 4));
+  return { vec: new Float32Array(copy.buffer), space };
+}
+
+/**
+ * Deserializes a stored BLOB (tagged or legacy) back into a 384-dimensional Float32Array.
+ */
+export function deserializeEmbedding(buf: Buffer | Uint8Array | null | undefined): Float32Array | null {
+  return readEmbeddingBlob(buf)?.vec ?? null;
+}
+
+/** Returns the vector space a stored BLOB belongs to, or null for a missing/malformed BLOB. */
+export function getEmbeddingSpace(buf: Buffer | Uint8Array | null | undefined): StoredEmbeddingSpace | null {
+  return readEmbeddingBlob(buf)?.space ?? null;
+}
+
+/**
+ * Computes Cosine Similarity between two 384-dimensional vectors in [-1.0, 1.0].
+ * Returns 0 if either vector is null, mismatched, or zero-norm.
+ */
+export function cosineSimilarity(a: Float32Array | null | undefined, b: Float32Array | null | undefined): number {
+  if (!a || !b || a.length !== b.length || a.length === 0) return 0;
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  for (let i = 0; i < a.length; i++) {
+    const va = a[i];
+    const vb = b[i];
+    dot += va * vb;
+    normA += va * va;
+    normB += vb * vb;
+  }
+  if (normA <= 1e-12 || normB <= 1e-12) return 0;
+  return dot / Math.sqrt(normA * normB);
 }
 
 /**
@@ -206,15 +273,14 @@ export function computeFastSemanticEmbedding(rawText: string): Float32Array {
 }
 
 /**
- * Initializes the local ONNX embedding pipeline (`Xenova/bge-small-en-v1.5`, falling back to
- * `Xenova/all-MiniLM-L6-v2` if unavailable) in the background.
+ * Initializes the local ONNX `Xenova/all-MiniLM-L6-v2` pipeline in the background.
  * Never throws; gracefully transitions to `fallback_keyword_only` if offline or in test mode.
  */
 export async function initEmbeddingModel(forceInitInTest = false): Promise<boolean> {
   if (modelState === 'ready' && extractorPipeline) return true;
   if (initPromise) return initPromise;
 
-  // In automated unit/integration tests, skip downloading models unless explicitly testing ONNX loader
+  // In automated unit/integration tests, skip downloading 23MB unless explicitly testing ONNX loader
   if ((process.env.VITEST || process.env.NODE_ENV === 'test') && !forceInitInTest) {
     modelState = 'ready';
     return true;
@@ -227,27 +293,12 @@ export async function initEmbeddingModel(forceInitInTest = false): Promise<boole
       transformers.env.cacheDir = MODELS_DIR;
       transformers.env.allowLocalModels = true;
 
-      const candidates: Array<{ id: string; space: ModelEmbeddingSpace }> = [
-        { id: BGE_MODEL_ID, space: 'bge' },
-        { id: MINILM_MODEL_ID, space: 'minilm' }
-      ];
-      let lastErr: unknown = null;
-      for (const candidate of candidates) {
-        try {
-          extractorPipeline = await transformers.pipeline('feature-extraction', candidate.id, {
-            dtype: 'q8'
-          });
-          activeModelId = candidate.id;
-          activeModelSpace = candidate.space;
-          modelState = 'ready';
-          lastModelError = null;
-          onnxEmbeddingCache.clear();
-          return true;
-        } catch (err) {
-          lastErr = err;
-        }
-      }
-      throw lastErr || new Error('ONNX embedding model initialization failed');
+      extractorPipeline = await transformers.pipeline('feature-extraction', MODEL_ID, {
+        dtype: 'q8'
+      });
+      modelState = 'ready';
+      lastModelError = null;
+      return true;
     } catch (errCaught) {
       const err = asErrorLike(errCaught);
       lastModelError = err?.message || 'ONNX model initialization failed';
@@ -276,7 +327,7 @@ export async function generateEmbeddingWithSpaceAsync(
   const norm = normalizeEmbeddingText(rawText);
   if (!norm) return { vec: new Float32Array(EMBEDDING_DIM), space: 'fast' };
   const modelVec = await embedWithModelAsync(norm);
-  if (modelVec) return { vec: modelVec, space: activeModelSpace };
+  if (modelVec) return { vec: modelVec, space: 'minilm' };
   return { vec: computeFastSemanticEmbedding(norm), space: 'fast' };
 }
 
@@ -286,14 +337,14 @@ export async function embedTextToBlobAsync(rawText: string): Promise<Buffer | nu
   return serializeEmbedding(vec, space);
 }
 
-/** True when the neural embedding pipeline is loaded and can produce model vectors. */
+/** True when the MiniLM pipeline is loaded and can produce 'minilm' vectors. */
 export function isModelEmbeddingAvailable(): boolean {
   return Boolean(extractorPipeline);
 }
 
 /**
- * Returns a model vector for the text, or null when the model is unavailable. Never falls back
- * to the fast space, so the result is always safe to tag with `activeModelSpace`.
+ * Returns a MiniLM vector for the text, or null when the model is unavailable. Never falls back
+ * to the fast space, so the result is always safe to tag as 'minilm'.
  */
 export async function embedWithModelAsync(rawText: string): Promise<Float32Array | null> {
   const norm = normalizeEmbeddingText(rawText);
@@ -324,27 +375,21 @@ export async function embedWithModelAsync(rawText: string): Promise<Float32Array
 
 /**
  * Test seam: installs a fake feature-extraction pipeline (or removes it with null) so the
- * BGE/MiniLM code paths can be exercised without loading ONNX weights from disk.
+ * MiniLM code paths can be exercised without loading the 22 MB model.
  */
-export function __setExtractorPipelineForTests(
-  pipeline: FeatureExtractor | null,
-  space: ModelEmbeddingSpace = 'bge'
-): void {
+export function __setExtractorPipelineForTests(pipeline: FeatureExtractor | null): void {
   extractorPipeline = pipeline;
-  activeModelSpace = space;
-  activeModelId = space === 'minilm' ? MINILM_MODEL_ID : BGE_MODEL_ID;
   onnxEmbeddingCache.clear();
 }
 
 export interface PreparedSemanticVector {
   norm: string;
   fastVec: Float32Array;
-  modelVec: Float32Array | null;
-  modelSpace: ModelEmbeddingSpace | null;
+  minilmVec: Float32Array | null;
 }
 
 /**
- * Precomputes normalized text, fast 384-dim concept vector, and optional model vector once so
+ * Precomputes normalized text, fast 384-dim concept vector, and optional MiniLM vector once so
  * repeated similarity comparisons across many tenders/tracks allocate zero per-pair buffers.
  */
 export function prepareSemanticVector(
@@ -353,18 +398,15 @@ export function prepareSemanticVector(
 ): PreparedSemanticVector | null {
   const norm = normalizeEmbeddingText(rawText);
   if (!norm) return null;
-  const resolved = modelVectorFor(norm, precomputedBlob);
   return {
     norm,
     fastVec: computeFastSemanticEmbedding(norm),
-    modelVec: resolved?.vec ?? null,
-    modelSpace: resolved?.space ?? null
+    minilmVec: minilmVectorFor(norm, precomputedBlob)
   };
 }
 
 /**
  * Computes cosine similarity between two precomputed semantic vectors in [0.0, 1.0].
- * Enforces `DED-6`: model vectors are only compared when both share the same `modelSpace`.
  */
 export function comparePreparedSemanticVectors(
   a: PreparedSemanticVector | null,
@@ -374,8 +416,8 @@ export function comparePreparedSemanticVectors(
   if (a.norm === b.norm) return 1.0;
 
   const fastSim = Math.max(0, cosineSimilarity(a.fastVec, b.fastVec));
-  if (a.modelVec && b.modelVec && a.modelSpace && a.modelSpace === b.modelSpace) {
-    const blobSim = Math.max(0, cosineSimilarity(a.modelVec, b.modelVec));
+  if (a.minilmVec && b.minilmVec) {
+    const blobSim = Math.max(0, cosineSimilarity(a.minilmVec, b.minilmVec));
     return Math.max(fastSim, blobSim);
   }
   return fastSim;
@@ -383,8 +425,10 @@ export function comparePreparedSemanticVectors(
 
 /**
  * Computes semantic similarity between two texts in [0.0, 1.0].
- * The fast concept-space similarity is always computed from the texts themselves. A model
- * similarity is added only when BOTH sides have a vector from the exact same model space (`DED-6`).
+ * The fast concept-space similarity is always computed from the texts themselves. A MiniLM
+ * similarity is added only when BOTH sides have a MiniLM vector (a 'minilm'-tagged BLOB or the
+ * in-memory model cache). Fast-tagged and legacy untagged BLOBs are never compared against
+ * MiniLM vectors, because the two coordinate spaces are unrelated.
  */
 export function computeTextSemanticSimilarity(
   textA: string,
@@ -398,19 +442,10 @@ export function computeTextSemanticSimilarity(
   );
 }
 
-function modelVectorFor(
-  norm: string,
-  blob?: Buffer | Uint8Array | null
-): { vec: Float32Array; space: ModelEmbeddingSpace } | null {
+function minilmVectorFor(norm: string, blob?: Buffer | Uint8Array | null): Float32Array | null {
   const stored = readEmbeddingBlob(blob);
-  if (stored && isModelEmbeddingSpace(stored.space)) {
-    return { vec: stored.vec, space: stored.space };
-  }
-  const cached = onnxEmbeddingCache.get(norm);
-  if (cached) {
-    return { vec: cached, space: activeModelSpace };
-  }
-  return null;
+  if (stored && stored.space === 'minilm') return stored.vec;
+  return onnxEmbeddingCache.get(norm) || null;
 }
 
 /**
@@ -436,8 +471,7 @@ export function buildTenderEmbeddingText(tender: {
  */
 export function getEmbeddingEngineStatus() {
   return {
-    modelId: activeModelId,
-    space: activeModelSpace,
+    modelId: MODEL_ID,
     dimensions: EMBEDDING_DIM,
     state: modelState,
     onnxPipelineLoaded: Boolean(extractorPipeline),

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Archive, CircleHelp, Download, Plus, Search, Sparkles, X } from 'lucide-react';
+import { Archive, CircleHelp, Download, Plus, Search, X } from 'lucide-react';
 import { Button, IconButton, LinkButton } from '../../ui';
 
 /** Inbox title row: count, search, Archive expired, Export CSV, Add tender and shortcuts. */
@@ -14,8 +14,6 @@ export function InboxToolbar({
   onArchiveExpired,
   exportCsvUrl,
   onAddTender,
-  onRunShortlist,
-  shortlisting,
   onOpenShortcuts,
   headerActions
 }: {
@@ -29,8 +27,6 @@ export function InboxToolbar({
   onArchiveExpired: () => void;
   exportCsvUrl: string;
   onAddTender: () => void;
-  onRunShortlist?: () => void;
-  shortlisting?: boolean;
   onOpenShortcuts: () => void;
   headerActions?: React.ReactNode;
 }) {
@@ -83,18 +79,6 @@ export function InboxToolbar({
         <Download aria-hidden="true" className="h-4 w-4" />
         Export CSV
       </LinkButton>
-
-      {onRunShortlist && (
-        <Button
-          variant="secondary"
-          disabled={Boolean(shortlisting)}
-          onClick={onRunShortlist}
-          title="Score Inbox tenders using personal history, local cross-encoder reranker, and free cloud AI"
-        >
-          <Sparkles aria-hidden="true" className="h-4 w-4 text-accent" />
-          {shortlisting ? 'Shortlisting…' : 'Shortlist'}
-        </Button>
-      )}
 
       <Button onClick={onAddTender}>
         <Plus className="h-4 w-4" />

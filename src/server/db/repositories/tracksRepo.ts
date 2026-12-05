@@ -6,10 +6,10 @@ import {
   buildTrackEmbeddingText,
   buildTenderEmbeddingText,
   computeFastSemanticEmbedding,
-  getActiveModelBlobHeaderHex,
   prepareSemanticVector,
   serializeEmbedding,
-  EMBEDDING_BLOB_BYTES
+  EMBEDDING_BLOB_BYTES,
+  MINILM_BLOB_HEADER_HEX
 } from '../../domain/embeddingService.js';
 import type { CountRow, DomainTrackRow, TenderRow } from '../rowTypes.js';
 import { isOperatorEngaged } from '../../domain/tenderRemoval.js';
@@ -21,10 +21,8 @@ export interface TrackEmbeddingBackfillRow {
   embedding: Buffer | null;
 }
 
-/** Tracks whose stored embedding is missing, legacy-untagged, or not in the active model space. */
-export function getTracksNeedingModelEmbedding(
-  headerHex: string = getActiveModelBlobHeaderHex()
-): TrackEmbeddingBackfillRow[] {
+/** Tracks whose stored embedding is missing, legacy-untagged, or not in the MiniLM space. */
+export function getTracksNeedingModelEmbedding(): TrackEmbeddingBackfillRow[] {
   return db
     .prepare(
       `
@@ -34,7 +32,7 @@ export function getTracksNeedingModelEmbedding(
        OR hex(substr(embedding, 1, 4)) <> ?
   `
     )
-    .all(EMBEDDING_BLOB_BYTES, headerHex) as TrackEmbeddingBackfillRow[];
+    .all(EMBEDDING_BLOB_BYTES, MINILM_BLOB_HEADER_HEX) as TrackEmbeddingBackfillRow[];
 }
 
 /** Stores a re-computed track embedding only if the track is unchanged since it was read. */
@@ -281,7 +279,7 @@ export function reScoreTendersAgainstTracks() {
           if (matchedTracks.length === 0) {
             matchScore = 0;
           } else {
-            const exactCount = allMatchedKeywords.filter(k => !k.startsWith('✨ Semantic')).length;
+            const exactCount = allMatchedKeywords.filter(k => !k.startsWith('âœ¨ Semantic')).length;
             const scopeScore = exactCount > 0 ? Math.min(100, Math.max(30, exactCount * 20)) : 30;
             if (matchScore < scopeScore) matchScore = scopeScore;
           }

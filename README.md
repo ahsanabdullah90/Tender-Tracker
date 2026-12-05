@@ -113,5 +113,4 @@ Full architectural and operational documentation is available in the [`docs/`](.
 - [13. Quality Standard & Requirements Register](./docs/13-north-star-quality-standard.md)
 - [14. Active Backlog & Next Steps](./docs/14-active-backlog.md)
 - [15. RFP Lifecycle, Firm Vault & Proposal Studio](./docs/15-rfp-lifecycle-design.md)
-- [16. Commercial Bid, BOQ & Bid-Security Suite (Planned)](./docs/16-commercial-bid-suite-design.md)
 - [Historical Audits & Completed Plans](./docs/archive/) (Archived investigation logs, audit snapshots, and implementation plans)

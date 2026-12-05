@@ -17,7 +17,7 @@ export interface PortalDefinition {
   loginUrl?: string;
   description: string;
   defaultKeywords: string[];
-  accessMode: 'public' | 'login_required' | 'cloudflare' | 'offline_broken' | 'rss';
+  accessMode: 'public' | 'login_required' | 'cloudflare' | 'offline_broken';
   verifiedStatus: string;
   pagination?: PaginationConfig;
 }

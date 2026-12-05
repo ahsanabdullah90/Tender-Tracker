@@ -34,22 +34,18 @@ afterEach(() => {
 });
 
 describe('Versioned SQLite Migrations (PRAGMA user_version)', () => {
-  it('migrates a fresh user_version=0 DB cleanly through v1..v11, creates tables/FTS5/indexes, and stamps sentinels', () => {
+  it('migrates a fresh user_version=0 DB cleanly through v1..v10, creates tables/FTS5/indexes, and stamps sentinels', () => {
     const memDb = createMemoryDb();
     expect(getSchemaVersion(memDb)).toBe(0);
 
     const result = initDatabase(memDb);
 
-    expect(LATEST_SCHEMA_VERSION).toBe(11);
+    expect(LATEST_SCHEMA_VERSION).toBe(10);
     expect(result.fromVersion).toBe(0);
     expect(result.toVersion).toBe(LATEST_SCHEMA_VERSION);
     expect(result.skipped).toBe(false);
-    expect(result.applied.map(a => a.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    expect(result.applied.map(a => a.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     expect(getSchemaVersion(memDb)).toBe(LATEST_SCHEMA_VERSION);
-    expect(hasColumn(memDb, 'tenders', 'shortlist_score')).toBe(true);
-    expect(hasColumn(memDb, 'tenders', 'shortlist_reason')).toBe(true);
-    expect(hasColumn(memDb, 'tenders', 'shortlist_source')).toBe(true);
-    expect(hasColumn(memDb, 'tenders', 'shortlist_updated_at')).toBe(true);
 
     const expectedTables = [
       'tenders',
@@ -422,9 +418,8 @@ describe('Versioned SQLite Migrations (PRAGMA user_version)', () => {
     const result = initDatabase(memDb);
     expect(result.fromVersion).toBe(6);
     expect(result.toVersion).toBe(LATEST_SCHEMA_VERSION);
-    expect(result.applied.map(a => a.version)).toEqual([7, 8, 9, 10, 11]);
+    expect(result.applied.map(a => a.version)).toEqual([7, 8, 9, 10]);
     expect(hasColumn(memDb, 'tenders', 'gap_report')).toBe(true);
-    expect(hasColumn(memDb, 'tenders', 'shortlist_score')).toBe(true);
     expect(hasTable(memDb, 'companies')).toBe(true);
     expect(hasTable(memDb, 'knowledge_base_items')).toBe(true);
     expect(hasTable(memDb, 'knowledge_base_chunks')).toBe(true);

@@ -3,9 +3,9 @@ import type { Tender, BidBrief, CachedDossier } from '../../../shared/types.js';
 import {
   buildTenderEmbeddingText,
   computeFastSemanticEmbedding,
-  getActiveModelBlobHeaderHex,
   serializeEmbedding,
-  EMBEDDING_BLOB_BYTES
+  EMBEDDING_BLOB_BYTES,
+  MINILM_BLOB_HEADER_HEX
 } from '../../domain/embeddingService.js';
 import { syncReferenceNorm } from './tenderIngestRepo.js';
 import { getTenderById } from './tenderQueriesRepo.js';
@@ -29,11 +29,8 @@ export interface EmbeddingBackfillRow {
   embedding: Buffer | null;
 }
 
-/** Tenders whose stored embedding is missing, legacy-untagged, or not in the active model space. */
-export function getTendersNeedingModelEmbedding(
-  limit: number = 100,
-  headerHex: string = getActiveModelBlobHeaderHex()
-): EmbeddingBackfillRow[] {
+/** Tenders whose stored embedding is missing, legacy-untagged, or not in the MiniLM space. */
+export function getTendersNeedingModelEmbedding(limit: number = 100): EmbeddingBackfillRow[] {
   return db
     .prepare(
       `
@@ -45,7 +42,7 @@ export function getTendersNeedingModelEmbedding(
     LIMIT ?
   `
     )
-    .all(EMBEDDING_BLOB_BYTES, headerHex, limit) as EmbeddingBackfillRow[];
+    .all(EMBEDDING_BLOB_BYTES, MINILM_BLOB_HEADER_HEX, limit) as EmbeddingBackfillRow[];
 }
 
 /**
@@ -65,7 +62,7 @@ export function setTenderEmbeddingIfUnchanged(row: EmbeddingBackfillRow, blob: B
   return res.changes > 0;
 }
 
-export function countTenderEmbeddingsBySpace(headerHex: string = getActiveModelBlobHeaderHex()): {
+export function countTenderEmbeddingsBySpace(): {
   totalTenders: number;
   indexedTenders: number;
   modelIndexedTenders: number;
@@ -80,7 +77,7 @@ export function countTenderEmbeddingsBySpace(headerHex: string = getActiveModelB
     FROM tenders
   `
     )
-    .get(EMBEDDING_BLOB_BYTES, headerHex) as
+    .get(EMBEDDING_BLOB_BYTES, MINILM_BLOB_HEADER_HEX) as
     { total: number; indexed: number | null; model: number | null } | undefined;
   return { totalTenders: row?.total || 0, indexedTenders: row?.indexed || 0, modelIndexedTenders: row?.model || 0 };
 }

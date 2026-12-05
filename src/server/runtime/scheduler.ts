@@ -9,7 +9,6 @@ import { backfillModelEmbeddings } from '../services/embeddingBackfill.js';
 import { drainDocumentQueue, recoverFailedSppraDocumentJobs, type WorkerReport } from './ingestWorker.js';
 import { defaultNetworkMonitor, type NetworkMonitor } from '../services/networkMonitor.js';
 import { sendDigestEmail as sendSmtpDigestEmail, type SmtpDeliveryConfig } from '../services/smtpDigest.js';
-import { refreshLocalShortlist } from '../services/shortlistService.js';
 import { validateExternalHttpUrl } from '../services/urlSafety.js';
 import { asErrorLike } from '../../shared/errors.js';
 import {
@@ -168,14 +167,11 @@ export class SchedulerController {
     // 0b. Recover expired leases, migrate filenames, recheck earlier deadlines, prune cached pending jobs & queue backfill
     runDocumentQueueStartupHygiene();
 
-    // 0c. Kick off prioritized document drain & local shortlist refresh automatically whenever any crawl finishes
+    // 0c. Kick off prioritized document drain automatically whenever any crawl finishes
     this.unsubscribeScanFinished = this.scanState.onScanFinished(() => {
       void this.ports
         .drainDocumentQueue()
         .catch(err => console.warn('[Tender Tracker Scheduler] Post-scan document drain error:', err));
-      void refreshLocalShortlist(60).catch(err =>
-        console.warn('[Tender Tracker Scheduler] Post-scan shortlist refresh error:', err)
-      );
     });
 
     // 1. Run database backup on startup if needed

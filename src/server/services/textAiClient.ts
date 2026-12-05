@@ -42,7 +42,6 @@ export interface TextAiCompletionParams {
   maxTokens?: number;
   timeoutMs?: number;
   privacyClass: AiPrivacyClass;
-  fetchFn?: TextAiFetchFn;
 }
 
 export type TextAiFetchFn = (url: string, init: RequestInit) => Promise<Response>;
@@ -131,7 +130,7 @@ export async function callTextAiCompletion(
     }
   }
 
-  const doFetch = params.fetchFn ?? customFetchFn ?? fetch;
+  const doFetch = customFetchFn ?? fetch;
   try {
     const res = await doFetch(endpoint, {
       method: 'POST',
@@ -215,7 +214,6 @@ export interface AnthropicVisionParams {
   userPrompt: string;
   maxTokens?: number;
   timeoutMs?: number;
-  fetchFn?: TextAiFetchFn;
 }
 
 /**
@@ -259,7 +257,7 @@ export async function callAnthropicVisionExtraction(
     ]
   };
 
-  const doFetch = params.fetchFn ?? customFetchFn ?? fetch;
+  const doFetch = customFetchFn ?? fetch;
   try {
     const res = await doFetch(buildAnthropicMessagesEndpoint(baseUrl || 'https://api.anthropic.com'), {
       method: 'POST',

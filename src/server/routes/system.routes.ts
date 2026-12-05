@@ -20,7 +20,6 @@ import {
   pruneDossiersForPassed,
   getGeminiApiKey,
   getDeepSeekConfig,
-  getGroqConfig,
   setAppSetting,
   getAlertsDigest,
   getDigestSettings,
@@ -36,7 +35,6 @@ import {
 import { getDefaultRuntimeContext, type RuntimeContext } from '../runtime/context.js';
 import { CANDIDATE_MODELS, extractTenderFromImage } from '../services/ocrService.js';
 import { isAnthropicVisionAvailable, isAnthropicVisionConfigured } from '../services/textAiClient.js';
-import { getShortlistStatus } from '../services/shortlistService.js';
 import { getEmbeddingEngineStatus } from '../domain/embeddingService.js';
 import { listSessionLogs, readSessionLog, getCurrentSessionFilename } from '../services/logger.js';
 import { getRetentionStatus, runRetentionCycle } from '../services/retention.js';
@@ -59,7 +57,6 @@ import {
 import { registerExportRoutes } from './systemExportRoutes.js';
 import { registerBackupRoutes } from './systemBackupRoutes.js';
 import { registerDigestRoutes } from './systemDigestRoutes.js';
-import { registerShortlistRoutes } from './shortlistRoutes.js';
 
 export { RESTORE_UPLOAD_MAX_BYTES } from './systemSchemas.js';
 
@@ -153,7 +150,6 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
     const key = getGeminiApiKey();
     const maskedKey = maskApiKey(key);
     const deepSeek = getDeepSeekConfig();
-    const groq = getGroqConfig();
     const digestSettings = getDigestSettings();
     res.json({
       ...getStorageStats(),
@@ -163,9 +159,6 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
       text_ai_masked_key: maskApiKey(deepSeek.apiKey),
       text_ai_base_url: deepSeek.baseUrl,
       text_ai_model: deepSeek.model,
-      groq_configured: Boolean(groq.apiKey),
-      groq_masked_key: maskApiKey(groq.apiKey),
-      groq_model: groq.model,
       session_logs: listSessionLogs(),
       failed_doc_jobs: listFailedDocumentJobs(50),
       retention: getRetentionStatus(),
@@ -177,8 +170,7 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
       digest: {
         settings: digestSettings,
         summary: getAlertsDigest(digestSettings.withinHours)
-      },
-      shortlist: getShortlistStatus()
+      }
     });
   });
 
@@ -420,9 +412,6 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
 
   // 8. Proactive 48h Closing Alerts & Daily Digest (Plan B)
   registerDigestRoutes(router, ctx);
-
-  // 8b. Inbox Shortlisting & Groq Free-Tier AI Config
-  registerShortlistRoutes(router);
 
   // 9. Token-Guarded Graceful Shutdown (for standalone desktop tray host)
   router.post('/system/shutdown', (req, res) => {

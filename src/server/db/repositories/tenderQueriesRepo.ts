@@ -77,10 +77,6 @@ const TENDER_LIST_COLUMNS = [
   'review_reason',
   'bid_brief',
   'gap_report',
-  'shortlist_score',
-  'shortlist_reason',
-  'shortlist_source',
-  'shortlist_updated_at',
   'created_at',
   'updated_at'
 ].join(', ');

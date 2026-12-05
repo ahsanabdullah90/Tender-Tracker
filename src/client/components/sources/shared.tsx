@@ -1,5 +1,4 @@
 import React from 'react';
-import type { ShortlistStatusResponse } from '../../../shared/shortlistTypes';
 import type { DigestSummary, DomainTrack, PortalHealth, SessionLogMeta } from '../../../shared/types';
 import { Panel } from '../../ui';
 
@@ -47,10 +46,6 @@ export interface StorageSummary {
   text_ai_masked_key?: string | null;
   text_ai_base_url?: string;
   text_ai_model?: string;
-  groq_configured?: boolean;
-  groq_masked_key?: string | null;
-  groq_model?: string;
-  shortlist?: ShortlistStatusResponse;
   session_logs?: SessionLogMeta[];
   failed_doc_jobs?: FailedDocumentJobEntry[];
   retention?: {
