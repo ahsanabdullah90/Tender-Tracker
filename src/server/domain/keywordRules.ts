@@ -89,6 +89,22 @@ export function matchesWanted(text: PreparedTenderText, word: string): boolean {
 
 const list = (words: string[] | null | undefined) => (words || []).filter(w => String(w || '').trim());
 
+/** True when the tender satisfies the group's "only together with" list (or the group has none). */
+export function meetsRequired(group: KeywordGroupRules, text: PreparedTenderText): boolean {
+  const required = list(group.required_keywords);
+  return (
+    required.length === 0 ||
+    required.some(w => matchesWanted(text, w) || containsKeyword(text.buyer, canonicalizeSpelling(w)))
+  );
+}
+
+/** The first of the group's ignore words (own list, then the common list) found in the title, if any. */
+export function titleIgnoreWord(group: KeywordGroupRules, text: PreparedTenderText): string | undefined {
+  return [...list(group.negative_keywords), ...list(group.common_ignore_keywords)].find(w =>
+    containsKeyword(text.title, w)
+  );
+}
+
 /** Applies one group's rules to a tender. */
 export function evaluateGroup(group: KeywordGroupRules, text: PreparedTenderText): GroupVerdict {
   const none: GroupVerdict = { hits: [], blocked: null };
@@ -97,17 +113,9 @@ export function evaluateGroup(group: KeywordGroupRules, text: PreparedTenderText
   const buyers = list(group.buyer_keywords).filter(w => containsKeyword(text.buyer, w));
   const hits = Array.from(new Set([...starred, ...wanted, ...buyers]));
   if (hits.length === 0) return none;
-  const required = list(group.required_keywords);
-  if (
-    required.length > 0 &&
-    !required.some(w => matchesWanted(text, w) || containsKeyword(text.buyer, canonicalizeSpelling(w)))
-  ) {
-    return none;
-  }
+  if (!meetsRequired(group, text)) return none;
   if (starred.length > 0) return { hits, blocked: null };
-  const ignore = [...list(group.negative_keywords), ...list(group.common_ignore_keywords)].find(w =>
-    containsKeyword(text.title, w)
-  );
+  const ignore = titleIgnoreWord(group, text);
   return ignore ? { hits: [], blocked: { wanted: hits[0], ignore } } : { hits, blocked: null };
 }
 

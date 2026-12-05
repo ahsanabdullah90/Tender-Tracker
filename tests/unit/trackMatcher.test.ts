@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { prepareSemanticVector } from '../../src/server/domain/embeddingService.js';
 import {
   containsKeyword,
   matchTracks,
@@ -509,5 +510,32 @@ describe('explainTrackMiss (why a listing matched no group)', () => {
   it('reports no wanted word when nothing matched or only an ignore word did', () => {
     expect(explainTrackMiss({ title: 'Purchase of medical equipment', organization: 'DHQ' }, tracks)).toEqual([]);
     expect(describeTrackMiss([])).toEqual({ reason: 'no_keyword', detail: null, hadWantedWord: false });
+  });
+});
+
+describe('similarity-only matches follow the group rules (MATCH-9)', () => {
+  const title = 'Rooftop plant for medical ward';
+  const track = (extra: Record<string, string[]>) => ({
+    name: 'Solar',
+    positive_keywords: ['photovoltaic'],
+    negative_keywords: [] as string[],
+    ...extra,
+    preparedSemantic: prepareSemanticVector(title, null)
+  });
+  const item = (organization = 'Works Department'): MatchableItem => ({ title, organization });
+
+  it('matches by similarity when no rule says otherwise', () => {
+    expect(matchTracks(item(), [track({})]).matchedTracks).toEqual(['Solar']);
+  });
+
+  it('never lets similarity override an ignore word in the title', () => {
+    expect(matchTracks(item(), [track({ negative_keywords: ['medical'] })]).matchedTracks).toEqual([]);
+    expect(matchTracks(item(), [track({ common_ignore_keywords: ['ward'] })]).matchedTracks).toEqual([]);
+  });
+
+  it('accepts the "only together with" list in the buyer name, as keyword matches do', () => {
+    const t = track({ required_keywords: ['university'] });
+    expect(matchTracks(item(), [t]).matchedTracks).toEqual([]);
+    expect(matchTracks(item('University of Sindh'), [t]).matchedTracks).toEqual(['Solar']);
   });
 });

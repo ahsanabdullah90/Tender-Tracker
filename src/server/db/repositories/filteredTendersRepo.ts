@@ -77,6 +77,14 @@ export function recordFilteredTender(input: FilteredTenderInput): void {
       END,
       had_wanted_word = MAX(filtered_tenders.had_wanted_word, excluded.had_wanted_word),
       last_seen_at = CURRENT_TIMESTAMP
+    -- A repeat scan of an unchanged listing writes nothing unless last_seen_at is a few hours old.
+    WHERE filtered_tenders.title IS NOT excluded.title
+      OR filtered_tenders.reason IS NOT excluded.reason
+      OR excluded.had_wanted_word > filtered_tenders.had_wanted_word
+      OR (excluded.closing_date IS NOT NULL AND excluded.closing_date IS NOT filtered_tenders.closing_date)
+      OR (excluded.reason_detail IS NOT NULL AND excluded.reason_detail IS NOT filtered_tenders.reason_detail)
+      OR (excluded.attachment_urls <> '[]' AND excluded.attachment_urls IS NOT filtered_tenders.attachment_urls)
+      OR julianday('now') - julianday(filtered_tenders.last_seen_at) > 0.25
   `
   ).run(
     input.id,

@@ -8,7 +8,9 @@ import {
 import {
   evaluateGroup,
   hasWantedWords,
+  meetsRequired,
   prepareTenderText,
+  titleIgnoreWord,
   type KeywordGroupRules,
   type PreparedTenderText
 } from './keywordRules.js';
@@ -76,15 +78,10 @@ export function prepareActiveTracks<T extends ActiveTrackInput>(
   });
 }
 
-/** True when the tender satisfies a group's "only together with" list (or the group has none). */
-function meetsRequired(track: ActiveTrackInput, text: PreparedTenderText): boolean {
-  if (!(track.required_keywords || []).length) return true;
-  return evaluateGroup({ name: track.name, positive_keywords: track.required_keywords }, text).hits.length > 0;
-}
-
 /**
  * Matches a scraped tender against the active keyword groups: group rules first (MATCH-9), then
- * semantic similarity for groups with wanted words, which never overrides an ignore word.
+ * semantic similarity for groups with wanted words. A similarity-only match also needs the "only
+ * together with" list and no ignore word in the title, so it never overrides an ignore word.
  */
 export function matchTracks(
   item: MatchableItem,
@@ -131,7 +128,7 @@ export function matchTracks(
           exactKeywords.push(hit);
         }
       }
-    } else if (sim >= 0.58 && meetsRequired(track, text)) {
+    } else if (sim >= 0.58 && meetsRequired(track, text) && !titleIgnoreWord(track, text)) {
       matchedTracks.push(track.name);
       const pct = Math.round(sim * 100);
       semanticTags.push(`${SEMANTIC_TAG_PREFIX} (${pct}%)`);

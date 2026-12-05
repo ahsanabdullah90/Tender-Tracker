@@ -49,6 +49,35 @@ describe('Filtered out list (MATCH-7)', () => {
   });
   afterEach(cleanup);
 
+  it('writes nothing when a scan sees an unchanged listing again, but records real changes', () => {
+    const listing = {
+      id: `${PREFIX}same`,
+      title: 'Solar geyser',
+      portal_id: 'punjab_eproc',
+      closing_date: '2099-01-15T09:00:00.000Z',
+      reason: 'no_keyword' as const
+    };
+    recordFilteredTender(listing);
+    const seenAt = '2026-01-01 00:00:00';
+    db.prepare('UPDATE filtered_tenders SET last_seen_at = datetime(?, ?) WHERE id = ?').run(
+      'now',
+      '-1 hour',
+      listing.id
+    );
+    const lastSeen = () => getFilteredTender(listing.id)?.last_seen_at;
+    const before = lastSeen();
+
+    recordFilteredTender(listing);
+    expect(lastSeen()).toBe(before);
+
+    recordFilteredTender({ ...listing, closing_date: '2099-02-01T09:00:00.000Z' });
+    expect(getFilteredTender(listing.id)?.closing_date).toBe('2099-02-01T09:00:00.000Z');
+
+    db.prepare('UPDATE filtered_tenders SET last_seen_at = ? WHERE id = ?').run(seenAt, listing.id);
+    recordFilteredTender({ ...listing, closing_date: '2099-02-01T09:00:00.000Z' });
+    expect(lastSeen()).not.toBe(seenAt);
+  });
+
   it('keeps the title and reason of a tender removed for matching no keyword', () => {
     insertTender(`${PREFIX}docs`, 'Supply of office furniture', 'awaiting_scope');
 

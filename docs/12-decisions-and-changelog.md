@@ -130,6 +130,12 @@
 
 ### Version 1.9.0 (November 13 – December 4, 2026)
 
+- **Keyword audit fixes (December 5, 2026, branch `fix/keyword-audit-fixes`, merged into `main`)**: from the post-merge audit of the redesign.
+  - A match on similarity alone now also obeys the ignore words in the title and accepts the "only together with" list in the buyer name, like keyword matches (`meetsRequired` and `titleIgnoreWord` in `keywordRules.ts`).
+  - Worth a look sends titles and group names only (no buyer name), picks the 300 titles closest to the groups instead of the newest, settles low scorers outside the batch, retries the next day after a failed call, and does not use up the day when there is nothing to check.
+  - `recordFilteredTender` skips the write when a scan sees an unchanged listing again (`last_seen_at` refreshes at most every 6 hours).
+  - Tests: `tests/unit/trackMatcher.test.ts`, `tests/db/worth-a-look.test.ts`, `tests/db/filtered-tenders.test.ts`.
+
 - **Keyword filter redesign, steps 1-6 (December 5, 2026, branch `feat/filtered-out-list`, merged into `main`)**:
   - Cause: a scanned listing that matched no keyword group and had no documents was dropped with no trace, and one whose documents did not match was deleted. A wanted tender stopped by one ignore word (a solar tender whose title held "medical") could not be found again.
   - Fix (`MATCH-7`): schema `v11` adds `filtered_tenders`, one lean row per filtered listing with a reason (`no_keyword`, `ignore_word`, `documents_no_match`, `documents_unread`, `keywords_changed`) and a flag for "a wanted word matched but an ignore word stopped it" (`explainTrackMiss` in `trackMatcher.ts`). It is written by `holdForDocumentScope`, `deleteTenders(..., 'no-track-match')` and `reScoreTendersAgainstTracks`, and kept until 7 days after closing (90 days undated).
