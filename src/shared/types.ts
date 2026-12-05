@@ -72,6 +72,8 @@ export interface KpiStats {
   hitlRequiredCount: number;
   /** Operator FX rate used to value USD bids in Pipeline Analytics (Upgrade 4.2). */
   usdToPkrRate?: number;
+  /** Tenders on the Filtered out list, and how many of them had a wanted word (MATCH-7). */
+  filteredOut?: { total: number; hadWantedWord: number };
 }
 
 export interface DigestAlertItem {
@@ -146,6 +148,8 @@ export interface Tender {
   attachment_urls?: string[];
   bid_brief?: BidBrief | null;
   gap_report?: GapReport | null;
+  /** Set when the operator brought the tender back from the Filtered out list. */
+  restored_at?: string | null;
 }
 
 export interface CorrigendumLog {

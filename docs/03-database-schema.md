@@ -24,7 +24,7 @@ Database initialization runs through `initDatabase(database = db)` in `src/serve
   - `getSchemaVersion` / `setSchemaVersion`: Reads and validates SQLite's built-in `PRAGMA user_version` integer.
   - `hasTable` / `hasColumn` / `addColumnIfMissing`: Safe SQLite schema introspection (`sqlite_master` and `PRAGMA table_info`) with strict SQL identifier validation; SQL errors in `addColumnIfMissing` propagate instead of being swallowed so failed migrations roll back cleanly.
   - `runMigrations(database, SCHEMA_MIGRATIONS)`: Validates strictly sequential migration versions (`1..N` with non-empty names and no duplicates) and returns a `MigrationRunResult` (`{ fromVersion, toVersion, applied, skipped }`).
-- **Ordered Transactional Migrations (`SCHEMA_MIGRATIONS`, `LATEST_SCHEMA_VERSION = 10`)**:
+- **Ordered Transactional Migrations (`SCHEMA_MIGRATIONS`, `LATEST_SCHEMA_VERSION = 11`)**:
   Each pending migration executes inside a `database.transaction(...)` alongside `setSchemaVersion(database, version)`. If any DDL/DML step fails, both the schema change and `PRAGMA user_version` roll back atomically:
   1. `v1` (`baseline_core_tables`): Core tables (`tenders`, `corrigendum_logs`, `pipeline_audit_logs`, `domain_tracks`, `portal_health`, `app_settings`, `pending_file_purges`, `deleted_tenders`, `document_ingest_jobs`, `deleted_portals`) and core indexes (`idx_tenders_canonical`, `idx_tenders_status`, `idx_tenders_closing`, `idx_deleted_tenders_canonical`, `idx_ingest_jobs_due`, `idx_ingest_jobs_tender`).
   2. `v2` (`tenders_embeddings_bid_brief_and_portal_error_code`): Adds `result_expected_date`, `embedding`, `semantic_score`, `extracted_text`, `bid_brief` on `tenders`; `embedding` on `domain_tracks`; and `last_error_code` on `portal_health`.
@@ -36,10 +36,11 @@ Database initialization runs through `initDatabase(database = db)` in `src/serve
   8. `v8` (`add_watching_status_and_gap_report_columns`): Adds `gap_report TEXT DEFAULT NULL` on `tenders` and supports `'Watching'` pipeline status.
   9. `v9` (`firm_vault_companies_rag_cards_and_bid_teams`): Creates `companies`, `knowledge_base_items`, `knowledge_base_chunks`, `knowledge_cards`, and `tender_bid_teams` (`src/server/db/repositories/firmVaultRepo.ts`).
   10. `v10` (`proposal_studio_forms_drafts_and_snapshots`): Creates `rfp_forms`, `proposal_drafts`, and `proposal_snapshots` (`src/server/db/repositories/proposalsRepo.ts`).
+  11. `v11` (`filtered_out_tenders_list`): Creates `filtered_tenders` with `idx_filtered_tenders_order` and `idx_filtered_tenders_closing`, adds `tenders.restored_at`, and copies tenders already held as `awaiting_scope` onto the list (`src/server/db/repositories/filteredTendersRepo.ts`).
 - **Safety & Startup Guarantees**:
-  - **Safe Legacy `user_version = 0` Upgrade Path**: Pre-versioned production databases and legacy backups start with `PRAGMA user_version = 0`. Every `v1`–`v10` migration uses `IF NOT EXISTS`, `addColumnIfMissing`, conditional backfills (never overwriting existing `deadline_source` or `doc_fetch_status` values), and `app_settings` sentinel keys to upgrade cleanly to `LATEST_SCHEMA_VERSION` (`10`).
+  - **Safe Legacy `user_version = 0` Upgrade Path**: Pre-versioned production databases and legacy backups start with `PRAGMA user_version = 0`. Every `v1`–`v11` migration uses `IF NOT EXISTS`, `addColumnIfMissing`, conditional backfills (never overwriting existing `deadline_source` or `doc_fetch_status` values), and `app_settings` sentinel keys to upgrade cleanly to `LATEST_SCHEMA_VERSION` (`11`).
   - **Forward-Version Guard**: If `PRAGMA user_version > LATEST_SCHEMA_VERSION`, `runMigrations` refuses to start and throws immediately to prevent older application code from corrupting a newer database schema.
-  - **Steady-State Fast Path**: When `PRAGMA user_version === LATEST_SCHEMA_VERSION`, `runMigrations` skips all DDL and returns `{ fromVersion: 10, toVersion: 10, applied: [], skipped: true }`.
+  - **Steady-State Fast Path**: When `PRAGMA user_version === LATEST_SCHEMA_VERSION`, `runMigrations` skips all DDL and returns `{ fromVersion: 11, toVersion: 11, applied: [], skipped: true }`.
   - **Always-Run Idempotent Catalog & Portal Syncs**: After migrations complete, `initDatabase()` always executes `seedDefaultDomainTracks(database)` (seeds default tracks only when `domain_tracks` is empty) and `seedPortalHealth(database)` (runs `INSERT OR IGNORE` respecting `deleted_portals`, repairs TLS-legacy `offline_broken` flags, enforces clean `base_url` origins, and upgrades known dead portal domains to `PORTAL_DEFINITIONS` defaults).
 
 ---
@@ -95,6 +96,7 @@ erDiagram
         text doc_fetch_status
         integer needs_review
         text review_reason
+        text restored_at
         text created_at
         text updated_at
     }
@@ -180,6 +182,19 @@ erDiagram
         text deleted_at
     }
 
+    FILTERED_TENDERS {
+        text id PK
+        text canonical_id
+        text title
+        text portal_id
+        text closing_date
+        text reason
+        text reason_detail
+        integer had_wanted_word
+        text filtered_at
+        text last_seen_at
+    }
+
     PENDING_FILE_PURGES {
         text id PK
         text folder_path
@@ -247,6 +262,7 @@ The primary entity representing scraped, matched, and tracked procurement opport
 | `doc_fetch_status`       | `TEXT`    | `DEFAULT 'none'`            | Derived from `document_ingest_jobs`: `none`, `pending`, `partial`, `complete`, `failed`.                                                                                                                                                                                                                       |
 | `needs_review`           | `INTEGER` | `DEFAULT 0`                 | `1` when the operator must confirm something, e.g. a corrigendum or re-scan moved the deadline earlier, or a notice was cancelled.                                                                                                                                                                             |
 | `review_reason`          | `TEXT`    | `NULL`                      | Machine/human-readable reason (`deadline_moved_earlier: ...`, `corrigendum_cancelled`, `uncertain_past_deadline: ...`, `excluded_terms_in_documents: ...`).                                                                                                                                                    |
+| `restored_at`            | `TEXT`    | `NULL`                      | Set when the operator brings the tender back from the Filtered out list. Such a tender counts as engaged (`MATCH-6`) and is never filtered out again.                                                                                                                                                          |
 
 ### `document_ingest_jobs`
 
@@ -276,7 +292,7 @@ Indexes on `tenders`:
 - `idx_tenders_ingestion`: `ON tenders(ingestion_status)` (`v3`)
 - `idx_tenders_reference_norm`: `ON tenders(reference_norm)` (`v4`)
 
-Other indexes: `idx_deleted_tenders_canonical`, and for the Firm Vault and Proposal Studio tables `idx_kb_items_company`, `idx_kb_chunks_item`, `idx_kb_chunks_company`, `idx_kb_cards_company_type`, `idx_rfp_forms_tender`, `idx_proposal_drafts_tender` and `idx_proposal_snapshots_tender`.
+Other indexes: `idx_deleted_tenders_canonical`, `idx_filtered_tenders_order` and `idx_filtered_tenders_closing`, and for the Firm Vault and Proposal Studio tables `idx_kb_items_company`, `idx_kb_chunks_item`, `idx_kb_chunks_company`, `idx_kb_cards_company_type`, `idx_rfp_forms_tender`, `idx_proposal_drafts_tender` and `idx_proposal_snapshots_tender`.
 
 ---
 
@@ -395,6 +411,23 @@ Key-value storage for application configuration managed directly via the UI:
 
 ---
 
+### 7b. `filtered_tenders` (`v11`, the Filtered out list)
+
+One lean row for every scanned listing the keyword rules keep out of the Inbox (`MATCH-7`), so nothing is discarded without a record. All access goes through `src/server/db/repositories/filteredTendersRepo.ts` and `filteredRestoreRepo.ts`. A row is removed when its tender becomes visible, when the operator brings it back or deletes the tender, 7 days after `closing_date`, or 90 days after `filtered_at` when undated and no longer listed.
+
+| Column                                                                                              | Type      | Notes                                                                                                                                                                         |
+| --------------------------------------------------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                                                                                | `TEXT`    | `PRIMARY KEY`; the tender id the listing has, or would have, in `tenders`.                                                                                                    |
+| `canonical_id`                                                                                      | `TEXT`    | `NOT NULL`; duplicate-group id, used to check suppression.                                                                                                                    |
+| `title`, `organization`, `reference_no`, `portal_id`, `portal_name`, `direct_url`, `description`    | `TEXT`    | The listing as scanned (`title` and `portal_id` are `NOT NULL`; `description` is cut to 2,000 characters).                                                                    |
+| `publish_date`, `closing_date`, `estimated_value`, `location`                                       | `TEXT`    | Listing dates and details, kept so a restored tender is complete.                                                                                                             |
+| `attachment_urls`                                                                                   | `TEXT`    | `NOT NULL DEFAULT '[]'`; JSON array of document links, queued for download on restore.                                                                                        |
+| `reason`                                                                                            | `TEXT`    | `NOT NULL`: `no_keyword`, `ignore_word`, `documents_no_match`, `documents_unread` or `keywords_changed` (`FILTERED_REASONS` in `src/shared/filteredTypes.ts`).                 |
+| `reason_detail`                                                                                     | `TEXT`    | Plain-language detail, e.g. which ignore word stopped which group.                                                                                                            |
+| `had_wanted_word`                                                                                   | `INTEGER` | `NOT NULL DEFAULT 0`; `1` when a wanted word matched but an ignore word stopped it. These rows are listed first.                                                              |
+| `filtered_at`, `last_seen_at`                                                                       | `TEXT`    | `DEFAULT CURRENT_TIMESTAMP`; first time filtered, and last scan that still listed it.                                                                                         |
+
+---
 ### 8. `tenders_fts` (SQLite FTS5 Virtual Table)
 
 External-content full-text search index (`content='tenders'`, `content_rowid='rowid'`, `tokenize='unicode61 remove_diacritics 2'`) indexing `title`, `organization`, `reference_no`, `portal_name`, `description`, and `extracted_text` (text extracted from downloaded digital PDFs, DOCX files, and OCR summaries).

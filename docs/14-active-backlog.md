@@ -10,6 +10,7 @@ This document tracks **active operational monitoring and completed feature works
 
 **Open now:**
 
+- **Keyword filter redesign (in progress, 2026-12-05):** six steps so wanted tenders stop slipping. Step 1, the **Filtered out** list (`MATCH-7`), is on branch `feat/filtered-out-list`, awaiting merge. Next: preview and undo for keyword changes, smarter group rules, forgiving matching, a daily "worth a look" check, health signals, then the new keyword set and a one-time recovery scan.
 - **OneDrive bid folders (merged into `main` 2026-12-05):** tracked bids get a folder in `DNK Work\Opportunities\To Be Decided`; Pass or back to Inbox sends it to the Recycle Bin; Won/Lost untouched. Remaining: turn it on, link the operator's existing folders to tracked bids once (one-time clean-up), and add the coordination paragraph to the operator's Claude daily sync. Details in `docs/12`.
 
 **Completed follow-ups (2026-12-02 to 2026-12-05, all merged into `main`).** Each was one commit with its tests and docs; details are in `docs/12`.

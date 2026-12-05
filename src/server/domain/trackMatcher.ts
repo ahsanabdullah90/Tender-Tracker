@@ -189,6 +189,46 @@ export function matchTracks(
   };
 }
 
+/** One group whose wanted word was found but which an ignore word kept from matching. */
+export interface BlockedTrackMatch {
+  track: string;
+  wanted: string;
+  ignore: string;
+}
+
+/**
+ * Explains a listing that matched no track by keyword: `blockedBy` lists each group that had a
+ * wanted word in the listing text but was stopped by one of its ignore words. Empty when no
+ * wanted word occurs at all. Shown in the Filtered out list (docs/13 MATCH-7).
+ */
+export function explainTrackMiss(item: MatchableItem, activeTracks: ActiveTrackInput[]): BlockedTrackMatch[] {
+  const orgLower = (item.organization || '').toLowerCase();
+  const orgForMatching = DEFAULT_PORTAL_NAMES.has(orgLower) ? '' : orgLower;
+  const combinedText =
+    `${item.title} ${item.description || ''} ${orgForMatching} ${item.referenceNo || ''}`.toLowerCase();
+  const blockedBy: BlockedTrackMatch[] = [];
+  for (const track of activeTracks) {
+    const ignore = (track.negative_keywords || []).find(neg => containsKeyword(combinedText, neg));
+    if (!ignore) continue;
+    const wanted = (track.positive_keywords || []).find(pos => containsKeyword(combinedText, pos));
+    if (wanted) blockedBy.push({ track: track.name, wanted, ignore });
+  }
+  return blockedBy;
+}
+
+/** A one-line reason for the Filtered out list from `explainTrackMiss`. */
+export function describeTrackMiss(blockedBy: BlockedTrackMatch[]): {
+  reason: 'no_keyword' | 'ignore_word';
+  detail: string | null;
+  hadWantedWord: boolean;
+} {
+  if (blockedBy.length === 0) return { reason: 'no_keyword', detail: null, hadWantedWord: false };
+  const parts = blockedBy
+    .slice(0, 3)
+    .map(b => `"${b.wanted}" matched ${b.track}, but the ignore word "${b.ignore}" stopped it`);
+  return { reason: 'ignore_word', detail: parts.join('; '), hadWantedWord: true };
+}
+
 /**
  * Re-scores a tender's tracks using the scope of work read from its documents (docs/13 §2.5).
  *  - A tender may GAIN tracks the document text matches.

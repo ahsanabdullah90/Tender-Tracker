@@ -11,6 +11,7 @@ import {
   appendSecondarySource,
   mergeTenderAttachmentUrls,
   setTenderTracksAndRelease,
+  touchFilteredTender,
   updateTenderFields
 } from '../../db/index.js';
 import {
@@ -107,6 +108,7 @@ export function applyRescanToExistingTender(
       setTenderTracksAndRelease(existing.id, opts.matchedTracks, opts.matchedKeywords || [], opts.matchScore || 0);
       releasedFromScope = true;
     } else {
+      touchFilteredTender(existing.id);
       if (existing.portal_name !== portal.name) {
         appendSecondarySource(existing.id, {
           portalName: portal.name,

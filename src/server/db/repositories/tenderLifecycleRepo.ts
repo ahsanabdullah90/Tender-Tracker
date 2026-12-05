@@ -1,9 +1,27 @@
 import fs from 'fs';
 import path from 'path';
-import { db, generateRecordId, DOSSIERS_DIR, PROPOSALS_DIR } from '../connection.js';
+import { db, generateRecordId, safeJsonParse, DOSSIERS_DIR, PROPOSALS_DIR } from '../connection.js';
 import { purgeTenderDirsOnDisk, resolveSafeSubdir } from '../../domain/fileUtils.js';
 import { appendRemovalLog, OPERATOR_ENGAGED_SQL, RemovedTenderRow } from '../../domain/tenderRemoval.js';
 import { reportIgnoredError } from '../../../shared/errors.js';
+import { recordFilteredTender, removeFilteredTender } from './filteredTendersRepo.js';
+import { recordTenderSuppression } from './tenderSuppressionRepo.js';
+
+// The suppression list (deleted_tenders) lives in tenderSuppressionRepo.ts.
+export * from './tenderSuppressionRepo.js';
+
+/** The listing columns of a removed tender that the removal log and the Filtered out list keep. */
+interface RemovedTenderDetailRow extends RemovedTenderRow {
+  canonical_id: string | null;
+  reference_no: string | null;
+  portal_id: string;
+  direct_url: string | null;
+  description: string | null;
+  publish_date: string | null;
+  estimated_value: string | null;
+  location: string | null;
+  attachment_urls: string | null;
+}
 
 /**
  * Rows in 'staging' are mid-ingest (documents still being checked) and must not be visible as
@@ -58,10 +76,12 @@ export function releaseStaleStagingTenders(olderThanMinutes: number = 60): numbe
  * Controlled deletion of tenders and their physical dossier files. Every removed tender is written
  * with its title to the removal log (domain/tenderRemoval.ts). For 'no-track-match' an engaged tender
  * (OPERATOR_ENGAGED_SQL, MATCH-6) is not deleted: it is made visible ('ready') and returned in `keptIds`.
+ * Every other 'no-track-match' removal is kept on the Filtered out list with `filteredReason` (MATCH-7).
  */
 export function deleteTenders(
   tenderIds: string[],
-  reason: 'user' | 'auto-expired' | 'passed-aged-out' | 'no-track-match' = 'user'
+  reason: 'user' | 'auto-expired' | 'passed-aged-out' | 'no-track-match' = 'user',
+  options: { filteredReason?: 'documents_no_match' | 'documents_unread' } = {}
 ): { deletedCount: number; purgedFiles: string[]; keptIds: string[] } {
   if (!tenderIds || tenderIds.length === 0) {
     return { deletedCount: 0, purgedFiles: [], keptIds: [] };
@@ -84,7 +104,10 @@ export function deleteTenders(
             `UPDATE tenders SET ingestion_status = 'ready', updated_at = CURRENT_TIMESTAMP
              WHERE id = ? AND ingestion_status = 'awaiting_scope'`
           );
-          for (const id of keep) release.run(id);
+          for (const id of keep) {
+            release.run(id);
+            removeFilteredTender(id);
+          }
           keptIds.push(...keep);
           chunk = chunk.filter(id => !keep.has(id));
           if (chunk.length === 0) continue;
@@ -93,13 +116,26 @@ export function deleteTenders(
       const placeholders = chunk.map(() => '?').join(',');
       const rows = db
         .prepare(
-          `SELECT id, canonical_id, title, organization, portal_name, closing_date FROM tenders WHERE id IN (${placeholders})`
+          `SELECT id, canonical_id, reference_no, title, organization, portal_id, portal_name, direct_url, description,
+                  publish_date, closing_date, estimated_value, location, attachment_urls
+           FROM tenders WHERE id IN (${placeholders})`
         )
-        .all(...chunk) as (RemovedTenderRow & { canonical_id: string | null })[];
+        .all(...chunk) as RemovedTenderDetailRow[];
       for (const t of rows) {
         removed.push(t);
         if (reason !== 'passed-aged-out') {
           recordTenderSuppression(t.id, t.canonical_id || t.id, t.closing_date, reason);
+        }
+        if (reason === 'no-track-match') {
+          recordFilteredTender({
+            ...t,
+            title: t.title || '(untitled)',
+            attachment_urls: safeJsonParse<string[]>(t.attachment_urls, []),
+            reason: options.filteredReason ?? 'documents_no_match'
+          });
+        } else {
+          // Deleted by the operator or expired: it is no longer "filtered out by keywords".
+          removeFilteredTender(t.id);
         }
       }
       deletedCount += db.prepare(`DELETE FROM tenders WHERE id IN (${placeholders})`).run(...chunk).changes;
@@ -294,117 +330,6 @@ export function getAgedOutPassedTenderIds(retentionDays: number = 10, limit: num
     )
     .all(retentionDays, limit) as { id: string }[];
   return rows.map(r => r.id);
-}
-
-/**
- * Suppression-list lifecycle (deleted_tenders). A record suppresses re-import while ANY of:
- *   - it has no closing date (undated deletions are remembered indefinitely), or
- *   - its closing date + SUPPRESSION_CLOSING_GRACE_DAYS has not passed, or
- *   - it was deleted (or last re-sighted) less than SUPPRESSION_MIN_RETENTION_DAYS ago.
- * The ingest check and the retention cleanup share these constants so they can never disagree.
- */
-export const SUPPRESSION_CLOSING_GRACE_DAYS = 7;
-export const SUPPRESSION_MIN_RETENTION_DAYS = 90;
-/**
- * An undated suppression lapses this many days after the portal last listed the tender. Each
- * sighting refreshes it, so a stale notice the portal keeps listing stays suppressed, but no
- * record is permanent (docs/16 A2, B8).
- */
-export const SUPPRESSION_UNDATED_RETENTION_DAYS = 120;
-
-export type SuppressionReason = 'user' | 'auto-expired' | 'stale' | 'no-track-match' | 'legacy';
-
-export function recordTenderSuppression(
-  id: string,
-  canonicalId: string,
-  closingDate: string | null,
-  reason: SuppressionReason = 'auto-expired'
-): void {
-  db.prepare(
-    `
-    INSERT INTO deleted_tenders (id, canonical_id, closing_date, reason)
-    VALUES (?, ?, ?, ?)
-    ON CONFLICT(id) DO UPDATE SET
-      deleted_at = CURRENT_TIMESTAMP,
-      closing_date = COALESCE(excluded.closing_date, deleted_tenders.closing_date),
-      -- An operator deletion is never downgraded to an automatic one.
-      reason = CASE WHEN deleted_tenders.reason = 'user' THEN 'user' ELSE excluded.reason END
-  `
-  ).run(id, canonicalId, closingDate, reason);
-}
-
-const SUPPRESSION_ACTIVE_SQL = `
-  (CASE
-     WHEN closing_date IS NULL THEN julianday('now') <= julianday(deleted_at, '+${SUPPRESSION_UNDATED_RETENTION_DAYS} days')
-     ELSE (julianday('now') <= julianday(closing_date, '+${SUPPRESSION_CLOSING_GRACE_DAYS} days')
-           OR julianday('now') <= julianday(deleted_at, '+${SUPPRESSION_MIN_RETENTION_DAYS} days'))
-   END)
-`;
-
-/**
- * Returns true if a tender (by id or canonical id) is on the active suppression list. A hit
- * refreshes deleted_at, so a record stays alive for as long as the portal keeps listing the
- * tender, rather than lapsing and forcing a fresh download + OCR that may fail and let it back in.
- *
- * An automatic suppression (auto-expired, stale, no track match) is lifted when the tender
- * reappears with a deadline that is in the future and later than the one it was suppressed with:
- * the deadline was extended after it expired (docs/15 F4). When `options.liftNoTrackMatch` is
- * true (e.g. a listing now matches updated domain tracks), prior `no-track-match` suppressions
- * are also lifted. Operator deletions (`reason = 'user'`) are never lifted.
- */
-export function isTenderSuppressed(
-  id: string,
-  canonicalId: string,
-  scannedClosingDate?: string | null,
-  options?: { liftNoTrackMatch?: boolean }
-): boolean {
-  const hits = db
-    .prepare(
-      `
-    SELECT id, closing_date, COALESCE(reason, 'legacy') AS reason FROM deleted_tenders
-    WHERE (id = ? OR canonical_id = ?) AND ${SUPPRESSION_ACTIVE_SQL}
-  `
-    )
-    .all(id, canonicalId) as { id: string; closing_date: string | null; reason: SuppressionReason }[];
-  if (hits.length === 0) return false;
-
-  const scannedMs = scannedClosingDate ? new Date(scannedClosingDate).getTime() : NaN;
-  const hasFutureDeadline = !isNaN(scannedMs) && scannedMs > Date.now();
-  const liftable = hits.filter(h => {
-    if (h.reason === 'user') return false;
-    if (options?.liftNoTrackMatch && h.reason === 'no-track-match') return true;
-    return hasFutureDeadline && (!h.closing_date || scannedMs > new Date(h.closing_date).getTime());
-  });
-  if (liftable.length === hits.length) {
-    const del = db.prepare('DELETE FROM deleted_tenders WHERE id = ?');
-    for (const h of liftable) del.run(h.id);
-    return false;
-  }
-
-  const touch = db.prepare('UPDATE deleted_tenders SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?');
-  for (const h of hits) touch.run(h.id);
-  return true;
-}
-
-/** Removes suppression records that are no longer active (see isTenderSuppressed). */
-export function cleanExpiredDeletedTenderRecords(
-  closingGraceDays: number = SUPPRESSION_CLOSING_GRACE_DAYS,
-  minRetentionDays: number = SUPPRESSION_MIN_RETENTION_DAYS,
-  undatedRetentionDays: number = SUPPRESSION_UNDATED_RETENTION_DAYS
-): number {
-  const info = db
-    .prepare(
-      `
-    DELETE FROM deleted_tenders
-    WHERE (closing_date IS NOT NULL
-        AND julianday('now') > julianday(closing_date, '+' || ? || ' days')
-        AND julianday('now') > julianday(deleted_at, '+' || ? || ' days'))
-       OR (closing_date IS NULL
-        AND julianday('now') > julianday(deleted_at, '+' || ? || ' days'))
-  `
-    )
-    .run(closingGraceDays, minRetentionDays, undatedRetentionDays);
-  return info.changes;
 }
 
 /** Total count of tenders currently held awaiting document scope analysis (Phase 4 / docs/15 F2). */

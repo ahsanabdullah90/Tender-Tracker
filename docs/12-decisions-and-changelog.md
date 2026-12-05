@@ -130,6 +130,12 @@
 
 ### Version 1.9.0 (November 13 – December 4, 2026)
 
+- **Filtered out list: nothing is filtered without a record (December 5, 2026, on branch `feat/filtered-out-list`)**:
+  - Cause: a scanned listing that matched no keyword group and had no documents was dropped with no trace, and one whose documents did not match was deleted. A wanted tender stopped by one ignore word (a solar tender whose title held "medical") could not be found again.
+  - Fix (`MATCH-7`): schema `v11` adds `filtered_tenders`, one lean row per filtered listing with a reason (`no_keyword`, `ignore_word`, `documents_no_match`, `documents_unread`, `keywords_changed`) and a flag for "a wanted word matched but an ignore word stopped it" (`explainTrackMiss` in `trackMatcher.ts`). It is written by `holdForDocumentScope`, `deleteTenders(..., 'no-track-match')` and `reScoreTendersAgainstTracks`, and kept until 7 days after closing (90 days undated).
+  - The Inbox has a **Filtered out** button (counts from `/api/kpis`) opening the list with search, portal filter and **Bring back** (`GET /api/tenders/filtered`, `POST /api/tenders/filtered/restore`). A restored tender gets `tenders.restored_at` and counts as engaged (`MATCH-6`). Saving a keyword group returns open filtered listings that now match, with no new scan.
+  - Housekeeping for the 500-line cap: suppression queries moved to `tenderSuppressionRepo.ts`, restore logic to `filteredRestoreRepo.ts`, list types to `src/shared/filteredTypes.ts`. Tests: `tests/db/filtered-tenders.test.ts`, `tests/api/filtered-routes.test.ts`, `tests/ui/filtered-out-panel.test.tsx`.
+
 - **Opened tenders are never auto-removed; removals are logged with titles (December 5, 2026, merged into `main`)**:
   - Cause: when a keyword group changes, `reScoreTendersAgainstTracks` hid every unmatched New Opportunity as `awaiting_scope`, and the document worker then deleted it as `no-track-match`, with no record of its title. On 5 December this removed hundreds of Punjab tenders, and from 22 November to 4 December 59 solar tenders went the same way while no group held "solar".
   - Fix (`MATCH-6`): `OPERATOR_ENGAGED_SQL` / `isOperatorEngaged` in `domain/tenderRemoval.ts` (viewed, bookmarked, noted, in the Pipeline, or manual). Re-scoring no longer hides such a tender, and `deleteTenders(..., 'no-track-match')` keeps it, returns it in `keptIds` and makes it visible again; `decideAwaitingScope` then reports it as released. Operator deletes and deadline expiry are unchanged.

@@ -152,6 +152,11 @@ Tracked bids (Under Review, Preparing Bid, Submitted) get a folder under the con
 ### `GET /api/tenders/:id/bid-folder`, `POST /api/tenders/:id/bid-folder`, `POST /api/tenders/:id/bid-folder/link`, `POST /api/tenders/:id/bid-folder/open`
 Per-bid folder: `GET` returns `{tenderId, state: 'none'|'ok'|'pending'|'error'|'disabled', path, message, updatedAt}`; `POST` makes the folder now (bids tracked before the feature); `/link` body `{path, copyDocuments?}` adopts an existing folder inside the root (writes the marker, counts files already there as copied; `copyDocuments: false` also counts today's documents as handled, so only later ones are copied; `400` outside the root or for a folder of another bid); `/open` opens it in File Explorer (`404` without a folder). Unknown tenders return `404`.
 
+### Filtered out list: `GET /api/tenders/filtered`, `POST /api/tenders/filtered/restore`
+Scanned listings the keyword rules kept out of the Inbox (`MATCH-7`, table `filtered_tenders`).
+- `GET` query: `search` (title, buyer or reference), `portal` (portal id), `reason` (`no_keyword` | `ignore_word` | `documents_no_match` | `documents_unread` | `keywords_changed`, else `400`), `wantedOnly=true`, `limit` (default 50, at most 200), `offset`. Returns `{items: [FilteredTender], total, summary: {total, hadWantedWord, portals: [{portal_id, portal_name, count}]}}`, rows that had a wanted word first, then newest. `total` follows the filters; `summary` is the whole list.
+- `POST …/restore` body `{ids: string[]}` (at most 200; ids not on the list are skipped) brings each listing back as a `New Opportunity`, queues its documents, lifts a `no-track-match` suppression and sets `tenders.restored_at`, so it is never filtered out again (`MATCH-6`). Returns `{success: true, restored: [Tender]}`.
+
 ### `PATCH /api/tenders/:id/notes`
 Saves operator notes on a specific tender.
 - **Request Body**: `{"notes": "Follow up with procurement officer."}`
@@ -472,7 +477,7 @@ AI keyword suggestions for the domain dialog (`keywordAssistant.ts`, Gemini Flas
 - **Response**: always `200 OK` (`400` only for validation): `{"success": true, "status": "ok" | "no_key" | "disabled" | "limit_reached" | "unavailable" | "no_passed" | "no_missed", "message"?: "...", "suggestedName"?: "School Solar", "suggestions": [{"word": "photovoltaic", "reason": "...", "matches": 4, "keptHidden"?: 0}], "ignoreSuggestions"?: [{"word": "streetlight", "reason": "...", "matches": 2}], "cached": false, "model": "Gemini Flash-Lite", "usage": {"used": 1, "limit": 30}}`. `matches` is counted locally with `containsKeyword` (words/starter: tenders whose listing contains the word; missed: semantic-only tenders caught; ignore: Passed tenders it covers). `keptHidden` (ignore only) is the number of other tenders in the domain the word would also hide. Words already in either list (including plurals) are dropped.
 
 ### `GET /api/kpis`
-Returns live operational KPI summary counts (`totalTracked`, `closingSoon`, `inPipeline`, `unreadInbox`, `unackCorrigenda`, `totalPortals`, `onlinePortals`, `hitlRequiredCount`) via `getKpiStats()`, plus `usdToPkrRate` (Upgrade 4.2) so Pipeline Analytics can value USD bids.
+Returns live operational KPI summary counts (`totalTracked`, `closingSoon`, `inPipeline`, `unreadInbox`, `unackCorrigenda`, `totalPortals`, `onlinePortals`, `hitlRequiredCount`) via `getKpiStats()`, plus `usdToPkrRate` (Upgrade 4.2) so Pipeline Analytics can value USD bids, and `filteredOut: {total, hadWantedWord}` for the Inbox **Filtered out** button.
 
 ### `DELETE /api/tracks/:id`
 Deletes a domain track.

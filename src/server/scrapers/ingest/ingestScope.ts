@@ -1,8 +1,16 @@
 import { CachedDossier } from '../../../shared/types.js';
+import type { FilteredReason } from '../../../shared/filteredTypes.js';
 import { RawScrapedItem } from '../portalParsers.js';
 import { PortalDefinition } from '../../domain/portalList.js';
 import { formatClosingDate, normalizeExtractedDate, inferPublishDateFromUrl } from '../../domain/dateParser.js';
-import { isTenderSuppressed, upsertScrapedTender, UNDATED_MAX_AGE_DAYS } from '../../db/index.js';
+import {
+  isTenderSuppressed,
+  isSuppressedForNoTrackMatchOnly,
+  upsertScrapedTender,
+  recordFilteredTender,
+  touchFilteredTender,
+  UNDATED_MAX_AGE_DAYS
+} from '../../db/index.js';
 import { enqueueDocumentJobs, refreshTenderDocFetchStatus } from '../../db/repositories/ingestJobsRepo.js';
 import { deriveDossierLabel } from '../../services/dossierManager.js';
 import { UPFRONT_MAX_DOCS } from '../../services/ingestBudget.js';
@@ -73,19 +81,62 @@ export function buildScrapedTenderPayload(
   };
 }
 
+/** Why the listing matched no track, as shown on the Filtered out list. */
+export interface ListingMiss {
+  reason: 'no_keyword' | 'ignore_word';
+  detail: string | null;
+  hadWantedWord: boolean;
+}
+
+const NO_KEYWORD_MISS: ListingMiss = { reason: 'no_keyword', detail: null, hadWantedWord: false };
+
+/** Puts a listing that matched no track on the Filtered out list (docs/13 MATCH-7). */
+function recordFilteredListing(
+  tenderId: string,
+  item: RawScrapedItem,
+  portal: PortalDefinition,
+  candidates: string[],
+  closingDate: string | null,
+  miss: Omit<ListingMiss, 'reason'> & { reason: FilteredReason },
+  detail: string | null = miss.detail
+): void {
+  try {
+    recordFilteredTender({
+      id: tenderId,
+      reference_no: item.referenceNo || null,
+      title: item.title,
+      organization: item.organization,
+      portal_id: portal.id,
+      portal_name: portal.name,
+      direct_url: item.directUrl,
+      description: item.description && item.description !== item.title ? item.description : null,
+      publish_date: item.publishDate || null,
+      closing_date: closingDate,
+      estimated_value: item.estimatedValue || null,
+      location: item.location || null,
+      attachment_urls: candidates,
+      reason: miss.reason,
+      reason_detail: detail,
+      had_wanted_word: miss.hadWantedWord
+    });
+  } catch (err) {
+    reportIgnoredError('FilteredOut', err);
+  }
+}
+
 /**
- * A listing that matched no track but has documents is held as 'awaiting_scope' (hidden from
- * every view) and its first documents are queued; the worker releases it if the document text
- * matches a track and removes it otherwise (docs/15 F2). Listings that are plainly over or old
- * are skipped without downloading anything.
+ * A listing that matched no track goes on the Filtered out list (MATCH-7). If it has documents it
+ * is also held as 'awaiting_scope' (hidden from every view) with its first documents queued; the
+ * worker releases it if the document text matches a track and removes it otherwise (docs/15 F2).
+ * Listings that are plainly over or old are skipped without a record or a download.
  */
 export function holdForDocumentScope(
   tenderId: string,
   item: RawScrapedItem,
   portal: PortalDefinition,
-  candidates: string[]
+  candidates: string[],
+  miss: ListingMiss = NO_KEYWORD_MISS
 ): ProcessTenderResult {
-  if (candidates.length === 0) return NOT_MATCHED;
   const normalizedClosing = item.closingDate ? normalizeExtractedDate(item.closingDate) : null;
   const closingMs = normalizedClosing ? new Date(normalizedClosing).getTime() : NaN;
   if (!isNaN(closingMs) && closingMs < Date.now()) return NOT_MATCHED;
@@ -99,9 +150,23 @@ export function holdForDocumentScope(
       return NOT_MATCHED;
   }
   try {
-    if (isTenderSuppressed(tenderId, tenderId, normalizedClosing)) return NOT_MATCHED;
+    if (isTenderSuppressed(tenderId, tenderId, normalizedClosing)) {
+      // Already judged from its documents (or removed before the list existed): keep it listed.
+      // A tender the operator deleted, or one that expired, is not a keyword decision and stays off.
+      if (!touchFilteredTender(tenderId) && isSuppressedForNoTrackMatchOnly(tenderId, tenderId)) {
+        recordFilteredListing(tenderId, item, portal, candidates, normalizedClosing, {
+          ...miss,
+          reason: miss.hadWantedWord ? miss.reason : 'documents_no_match'
+        });
+      }
+      return NOT_MATCHED;
+    }
   } catch (err) {
     reportIgnoredError('Ingest', err);
+  }
+  if (candidates.length === 0) {
+    recordFilteredListing(tenderId, item, portal, candidates, normalizedClosing, miss);
+    return NOT_MATCHED;
   }
 
   const inferredPublish = item.publishDate
@@ -126,6 +191,15 @@ export function holdForDocumentScope(
         doc_fetch_status: 'pending'
       }
     )
+  );
+  recordFilteredListing(
+    tenderId,
+    item,
+    portal,
+    candidates,
+    normalizedClosing,
+    miss,
+    miss.detail || 'Its documents are being checked for your keywords.'
   );
   try {
     enqueueDocumentJobs(

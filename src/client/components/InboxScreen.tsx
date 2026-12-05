@@ -6,6 +6,7 @@ import {
   OpportunityStatus,
   PortalHealth,
   DocumentQueueStatus,
+  KpiStats,
   isInboxTenderStatus
 } from '../../shared/types';
 import { Panel, errorMessageOf, useToast, type LoadState } from '../ui';
@@ -76,6 +77,7 @@ export interface InboxScreenProps {
   onOpenTender?: (tenderId: string) => void;
   onManageKeywords?: () => void;
   onOpenVault?: () => void;
+  filteredOut?: KpiStats['filteredOut'];
   portals?: PortalHealth[];
   docQueue?: DocumentQueueStatus;
   /** Header-right controls supplied by App (notification bell). */
@@ -344,6 +346,9 @@ export function InboxScreen(props: InboxScreenProps) {
         exportCsvUrl={exportCsvUrl}
         onAddTender={() => setAddingManual(true)}
         onOpenShortcuts={() => setShortcutsOpen(true)}
+        filteredOut={props.filteredOut}
+        onTenderRestored={props.onTenderCreated}
+        onSelectTender={setSelectedId}
         headerActions={props.headerActions}
       />
 

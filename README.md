@@ -13,7 +13,7 @@ Requires **Node.js 22+ (LTS)**.
 ## The main screens
 
 - **Today**: the start page: key figures, tenders closing in the next 7 days, amendments to review, portals needing attention, new matches from the last day and Firm Vault warnings.
-- **Inbox**: new tenders to review. Choose *Track this bid* to move one to the Pipeline, or *Pass* to set it aside. One filter row (portal, domain, quick toggles, removable chips) sits above the list; press **?** for keyboard shortcuts.
+- **Inbox**: new tenders to review. Choose *Track this bid* to move one to the Pipeline, or *Pass* to set it aside. One filter row (portal, domain, quick toggles, removable chips) sits above the list; press **?** for keyboard shortcuts. **Filtered out** lists the tenders your keywords kept out, with the reason and a **Bring back** button.
 - **Pipeline**: tenders you are working on, as a **Board** (Reviewing, Preparing bid, Submitted, and an Outcome column for Won and Lost bids; win rate is Won / (Won + Lost)) or a **Gantt** timeline. Passed tenders sit under *Passed and archived*. With **OneDrive folders** turned on in Settings, each tracked bid also gets a OneDrive folder with its documents, which goes to the Recycle Bin when the bid is passed.
 - **Firm Vault**: your companies, reference documents and verified fact cards, used by gap analysis and the Proposal Studio on tracked bids.
 - **Portals**: the status of each monitored portal in plain language, with scan, auto-heal, login and browser-verification actions.

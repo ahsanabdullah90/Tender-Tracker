@@ -229,6 +229,7 @@ function AppContent() {
           docQueue={scanStatus.docQueue}
           onManageKeywords={() => handleNavigate('keywords')}
           onOpenVault={() => handleNavigate('vault')}
+          filteredOut={kpiStats.filteredOut}
           onTenderUpdated={actions.tenderUpdated}
           onTenderDeleted={actions.tenderDeleted}
           onOpenTender={setStandaloneTenderId}

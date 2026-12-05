@@ -1,7 +1,13 @@
 import { db, generateRecordId, safeJsonParse } from '../connection.js';
 import { DomainTrack, CorrigendumLog } from '../../../shared/types.js';
 import { normalizeKeywordWhitespace } from '../../../shared/keywordUtils.js';
-import { matchTracks, applyDocumentScopeToTracks, prepareActiveTracks } from '../../domain/trackMatcher.js';
+import {
+  matchTracks,
+  applyDocumentScopeToTracks,
+  prepareActiveTracks,
+  explainTrackMiss,
+  describeTrackMiss
+} from '../../domain/trackMatcher.js';
 import {
   buildTrackEmbeddingText,
   buildTenderEmbeddingText,
@@ -13,6 +19,8 @@ import {
 } from '../../domain/embeddingService.js';
 import type { CountRow, DomainTrackRow, TenderRow } from '../rowTypes.js';
 import { isOperatorEngaged } from '../../domain/tenderRemoval.js';
+import { recordFilteredTender, removeFilteredTender } from './filteredTendersRepo.js';
+import { returnMatchingFilteredTenders } from './filteredRestoreRepo.js';
 
 export interface TrackEmbeddingBackfillRow {
   id: string;
@@ -182,7 +190,13 @@ export function deleteDomainTrack(id: string) {
   return true;
 }
 
-export function reScoreTendersAgainstTracks() {
+/**
+ * Re-evaluates every stored tender against the active tracks. A visible tender that no longer
+ * matches is hidden and put on the Filtered out list (engaged tenders stay, MATCH-6); a hidden
+ * one that matches is released; and open listings on the Filtered out list that now match by
+ * keyword return to the Inbox (MATCH-7). Returns how many tenders moved each way.
+ */
+export function reScoreTendersAgainstTracks(): { hidden: number; returned: number } {
   const rawTracks = db
     .prepare('SELECT * FROM domain_tracks WHERE is_active = 1 ORDER BY name ASC')
     .all() as DomainTrackRow[];
@@ -197,8 +211,9 @@ export function reScoreTendersAgainstTracks() {
   const tenders = db
     .prepare(
       `SELECT id, title, description, organization, reference_no, extracted_text, embedding,
-              portal_id, pipeline_status, is_bookmarked, viewed, status_notes, ingestion_status,
-              domain_tracks, matched_keywords, match_score, semantic_score
+              portal_id, pipeline_status, is_bookmarked, viewed, status_notes, restored_at, ingestion_status,
+              domain_tracks, matched_keywords, match_score, semantic_score, canonical_id, portal_name,
+              direct_url, publish_date, closing_date, estimated_value, location, attachment_urls
        FROM tenders
        WHERE COALESCE(ingestion_status, 'ready') != 'staging'`
     )
@@ -217,11 +232,20 @@ export function reScoreTendersAgainstTracks() {
       | 'is_bookmarked'
       | 'viewed'
       | 'status_notes'
+      | 'restored_at'
       | 'ingestion_status'
       | 'domain_tracks'
       | 'matched_keywords'
       | 'match_score'
       | 'semantic_score'
+      | 'canonical_id'
+      | 'portal_name'
+      | 'direct_url'
+      | 'publish_date'
+      | 'closing_date'
+      | 'estimated_value'
+      | 'location'
+      | 'attachment_urls'
     >
   >;
 
@@ -241,6 +265,8 @@ export function reScoreTendersAgainstTracks() {
     WHERE id = ?
   `);
 
+  let hidden = 0;
+  let returned = 0;
   const updateTx = db.transaction(() => {
     for (const tender of tenders) {
       const tenderSemanticText = buildTenderEmbeddingText(tender);
@@ -321,10 +347,38 @@ export function reScoreTendersAgainstTracks() {
         nextIngestionStatus,
         tender.id
       );
+
+      const wasHidden = tender.ingestion_status === 'awaiting_scope';
+      if (!wasHidden && nextIngestionStatus === 'awaiting_scope') {
+        hidden++;
+        const miss = describeTrackMiss(
+          explainTrackMiss(
+            {
+              title: tender.title,
+              organization: tender.organization,
+              description: tender.description || '',
+              referenceNo: tender.reference_no || ''
+            },
+            tracks
+          )
+        );
+        recordFilteredTender({
+          ...tender,
+          attachment_urls: safeJsonParse<string[]>(tender.attachment_urls, []),
+          reason: 'keywords_changed',
+          reason_detail: miss.detail,
+          had_wanted_word: miss.hadWantedWord
+        });
+      } else if (wasHidden && nextIngestionStatus === 'ready') {
+        returned++;
+        removeFilteredTender(tender.id);
+      }
     }
+    returned += returnMatchingFilteredTenders(tracks).length;
   });
 
   updateTx();
+  return { hidden, returned };
 }
 
 export function getUnacknowledgedCorrigenda(): (CorrigendumLog & { tender_title: string; portal_name: string })[] {

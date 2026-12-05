@@ -5,7 +5,11 @@ import {
   prepareActiveTracks,
   type MatchableItem
 } from '../../src/server/domain/trackMatcher.js';
-import { applyDocumentScopeToTracks } from '../../src/server/domain/trackMatcher.js';
+import {
+  applyDocumentScopeToTracks,
+  describeTrackMiss,
+  explainTrackMiss
+} from '../../src/server/domain/trackMatcher.js';
 
 describe('trackMatcher (Domain Track Matching & Word Boundary Logic)', () => {
   describe('containsKeyword', () => {
@@ -479,5 +483,30 @@ describe('trackMatcher (Domain Track Matching & Word Boundary Logic)', () => {
       expect(direct.matchScore).toBe(30);
       expect(prepared).toEqual(direct);
     });
+  });
+});
+
+describe('explainTrackMiss (why a listing matched no group)', () => {
+  const tracks = [
+    { name: 'Solar', positive_keywords: ['solar', 'solarization'], negative_keywords: ['medical', 'geyser'] },
+    { name: 'Education', positive_keywords: ['school'], negative_keywords: ['furniture'] }
+  ];
+
+  it('names the wanted word, the group and the ignore word that stopped it', () => {
+    const blocked = explainTrackMiss(
+      { title: 'Solar system for Liaquat University of Medical Sciences', organization: 'LUMHS' },
+      tracks
+    );
+    expect(blocked).toEqual([{ track: 'Solar', wanted: 'solar', ignore: 'medical' }]);
+    expect(describeTrackMiss(blocked)).toEqual({
+      reason: 'ignore_word',
+      detail: '"solar" matched Solar, but the ignore word "medical" stopped it',
+      hadWantedWord: true
+    });
+  });
+
+  it('reports no wanted word when nothing matched or only an ignore word did', () => {
+    expect(explainTrackMiss({ title: 'Purchase of medical equipment', organization: 'DHQ' }, tracks)).toEqual([]);
+    expect(describeTrackMiss([])).toEqual({ reason: 'no_keyword', detail: null, hadWantedWord: false });
   });
 });

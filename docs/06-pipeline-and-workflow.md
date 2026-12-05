@@ -67,7 +67,7 @@ stateDiagram-v2
    - Used for notices with generic non-informative titles (e.g., *"Tender Notice"*, *"Corrigendum"*, *"Notice Inviting Tender"*) whose listing text matches no active domain track, but which contain attached PDF/Word documents.
    - Held invisibly while the background queue worker reads up to 2 documents via `applyDocumentScopeToTracks` (`MATCH-2`).
    - If document text matches a track, the row transitions to `ready` and surfaces in the Inbox.
-   - If document text confirms no track match, the row is deleted with `reason = 'no-track-match'` and suppressed, unless the operator has opened, bookmarked, noted or tracked it; then it stays in the Inbox (`MATCH-6`).
+   - If document text confirms no track match, the row is deleted with `reason = 'no-track-match'` and suppressed, unless the operator has opened, bookmarked, noted or tracked it; then it stays in the Inbox (`MATCH-6`). The removed listing keeps its title and reason on the **Filtered out** list (`MATCH-7`).
    - Any `awaiting_scope` record unresolved after 3 days is permanently purged by retention (`MATCH-4`).
 3. **`ready`**:
    - The canonical visible status for all verified opportunities. Only tenders with `ingestion_status = 'ready'` appear in the Inbox and Pipeline.
@@ -162,6 +162,7 @@ Multi-portal scans enforce **Two-Phase Scan Execution** (`isStatutoryPortal`): P
 - The background worker reads up to 2 documents using `applyDocumentScopeToTracks`.
 - If the document text matches a track, the status is promoted to `'ready'` (appearing in the Inbox).
 - If no track matches, the tender is deleted with `reason = 'no-track-match'` and suppressed (never one the operator opened, bookmarked, noted or tracked: `MATCH-6`). Every removal is logged with its title in `data/logs/removed-tenders.log`. Unresolved `awaiting_scope` rows older than 3 days are cleaned up by retention.
+- **Filtered out list (`MATCH-7`)**: every listing kept out of the Inbox by the keyword rules is recorded in `filtered_tenders` with a reason: a listing with no documents (`no_keyword`, or `ignore_word` when a wanted word matched but an ignore word stopped it), a held listing, one whose documents did not match (`documents_no_match`) or could not be read in 3 days (`documents_unread`), and a tender hidden by a keyword change (`keywords_changed`). Listings already closed or too old are not recorded. **Bring back** (`restoreFilteredTender`) returns one to the Inbox for good; saving a keyword group returns every open filtered listing that now matches (`returnMatchingFilteredTenders`), with no new scan. Rows expire 7 days after closing, or after 90 days when undated.
 
 ### 4. Deduplication & Provenance Rules (`src/server/services/deduplicator.ts`)
 - **Tier 1 (Strict Reference)**: Match on `reference_norm`. Requires corroborating signals (organization similarity $\ge 0.5$, title similarity $\ge 0.5$, or closing dates within 1.5 days) unless the reference is long and structured ($\ge 12$ chars with $\ge 2$ segments).
