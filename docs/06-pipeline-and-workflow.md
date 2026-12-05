@@ -67,7 +67,7 @@ stateDiagram-v2
    - Used for notices with generic non-informative titles (e.g., *"Tender Notice"*, *"Corrigendum"*, *"Notice Inviting Tender"*) whose listing text matches no active domain track, but which contain attached PDF/Word documents.
    - Held invisibly while the background queue worker reads up to 2 documents via `applyDocumentScopeToTracks` (`MATCH-2`).
    - If document text matches a track, the row transitions to `ready` and surfaces in the Inbox.
-   - If document text confirms no track match, the row is deleted with `reason = 'no-track-match'` and suppressed.
+   - If document text confirms no track match, the row is deleted with `reason = 'no-track-match'` and suppressed, unless the operator has opened, bookmarked, noted or tracked it; then it stays in the Inbox (`MATCH-6`).
    - Any `awaiting_scope` record unresolved after 3 days is permanently purged by retention (`MATCH-4`).
 3. **`ready`**:
    - The canonical visible status for all verified opportunities. Only tenders with `ingestion_status = 'ready'` appear in the Inbox and Pipeline.
@@ -161,7 +161,7 @@ Multi-portal scans enforce **Two-Phase Scan Execution** (`isStatutoryPortal`): P
 - Listings whose listing title/text matches no active domain track, but which contain document candidates (e.g. generic titles like *"Tender Notice"* or *"Corrigendum"* with attached PDFs), are inserted as `ingestion_status = 'awaiting_scope'` (hidden from Inbox, Pipeline, and KPIs).
 - The background worker reads up to 2 documents using `applyDocumentScopeToTracks`.
 - If the document text matches a track, the status is promoted to `'ready'` (appearing in the Inbox).
-- If no track matches, the tender is deleted with `reason = 'no-track-match'` and suppressed. Unresolved `awaiting_scope` rows older than 3 days are cleaned up by retention.
+- If no track matches, the tender is deleted with `reason = 'no-track-match'` and suppressed (never one the operator opened, bookmarked, noted or tracked: `MATCH-6`). Every removal is logged with its title in `data/logs/removed-tenders.log`. Unresolved `awaiting_scope` rows older than 3 days are cleaned up by retention.
 
 ### 4. Deduplication & Provenance Rules (`src/server/services/deduplicator.ts`)
 - **Tier 1 (Strict Reference)**: Match on `reference_norm`. Requires corroborating signals (organization similarity $\ge 0.5$, title similarity $\ge 0.5$, or closing dates within 1.5 days) unless the reference is long and structured ($\ge 12$ chars with $\ge 2$ segments).

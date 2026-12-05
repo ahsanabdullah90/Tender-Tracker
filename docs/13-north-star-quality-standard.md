@@ -112,6 +112,7 @@ Every requirement below exists to protect one of these.
 | MATCH-2 | A listing that matches no track but has documents is held as `awaiting_scope`, hidden from Inbox, Pipeline and KPIs, until its documents are read. (F2) | `ingest/ingestScope.ts`, `tenderIngestRepo.ts` | `tests/scraper/ingest-queue.test.ts` | Tested |
 | MATCH-3 | A held listing is released to `ready` if its document text matches a track; otherwise it is deleted with `reason = 'no-track-match'`. (F2) | `awaitingScopeRelease.ts` (run by `ingestWorker.ts`) | `tests/scraper/ingest-queue.test.ts` | Tested |
 | MATCH-4 | An `awaiting_scope` row older than 3 days is purged by retention. | `retention.ts`, `tenderLifecycleRepo.ts` | `tests/scraper/retention.test.ts` | Tested |
+| MATCH-6 | A tender the operator has engaged with (opened, bookmarked, noted, moved into the Pipeline, or added by hand) is never hidden or removed for matching no track; it stays visible in the Inbox. Every removed tender, for any reason, is written with its title to `data/logs/removed-tenders.log`. | `domain/tenderRemoval.ts` (`OPERATOR_ENGAGED_SQL`, removal log), `tenderLifecycleRepo.ts` (`deleteTenders`), `tracksRepo.ts` | `tests/db/tender-removal-guard.test.ts`, `tests/db/db.test.ts` | Tested |
 | MATCH-5 | The track-match threshold (0.58) is calibrated on at least 50 labelled pairs with F1 ≥ 0.90. (P1-6) | `trackMatcher.ts`, `embeddingService.ts` | `tests/unit/semantic-calibration.test.ts` | Tested & Calibrated (F1 = 95.83%, precision 100%, 0 false positives) |
 
 ### 3.7 Deadlines and provenance (`DL`)

@@ -1,0 +1,78 @@
+import fs from 'fs';
+import path from 'path';
+import { LOGS_DIR } from './paths.js';
+import { reportIgnoredError } from '../../shared/errors.js';
+
+/**
+ * Rules for removing tenders automatically (docs/13 MATCH-6).
+ *
+ * A tender the operator has engaged with: opened (viewed; opening it is also how documents are
+ * downloaded), bookmarked, annotated, moved into the Pipeline, or added by hand. The automatic
+ * relevance cleanup ('no-track-match') never removes or hides one.
+ */
+export const OPERATOR_ENGAGED_SQL =
+  "(COALESCE(viewed, 0) = 1 OR COALESCE(is_bookmarked, 0) = 1 OR COALESCE(pipeline_status, 'New Opportunity') != 'New Opportunity' OR TRIM(COALESCE(status_notes, '')) != '' OR portal_id = 'manual')";
+
+export function isOperatorEngaged(t: {
+  viewed?: number | boolean | null;
+  is_bookmarked?: number | boolean | null;
+  pipeline_status?: string | null;
+  status_notes?: string | null;
+  portal_id?: string | null;
+}): boolean {
+  return (
+    Boolean(t.viewed) ||
+    Boolean(t.is_bookmarked) ||
+    (t.pipeline_status ?? 'New Opportunity') !== 'New Opportunity' ||
+    (t.status_notes ?? '').trim() !== '' ||
+    t.portal_id === 'manual'
+  );
+}
+
+/**
+ * Plain-text audit trail of every tender the app removes (`data/logs/removed-tenders.log`), one
+ * tab-separated line per tender: time, reason, portal, closing date, title, organization, id. It is
+ * separate from the session logs, which keep only the last few runs.
+ */
+export const REMOVAL_LOG_FILE = 'removed-tenders.log';
+/** When the log passes this size it is moved to `removed-tenders.old.log` (one generation kept). */
+export const REMOVAL_LOG_MAX_BYTES = 5 * 1024 * 1024;
+
+/** The tender columns the removal log records. */
+export interface RemovedTenderRow {
+  id: string;
+  title: string | null;
+  organization: string | null;
+  portal_name: string | null;
+  closing_date: string | null;
+}
+
+const clean = (v: string | null | undefined) => (v || '').replace(/[\t\r\n]+/g, ' ').trim();
+
+export function formatRemovalLine(row: RemovedTenderRow, reason: string, at: Date = new Date()): string {
+  return [
+    at.toISOString(),
+    reason,
+    clean(row.portal_name) || '-',
+    row.closing_date ? clean(row.closing_date).slice(0, 10) : 'no deadline',
+    clean(row.title) || '(untitled)',
+    clean(row.organization) || '-',
+    row.id
+  ].join('\t');
+}
+
+/** Appends removals to the log. A write failure is reported, never thrown: removal must not fail on it. */
+export function appendRemovalLog(rows: RemovedTenderRow[], reason: string, dir: string = LOGS_DIR): void {
+  if (rows.length === 0) return;
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    const file = path.join(dir, REMOVAL_LOG_FILE);
+    if (fs.existsSync(file) && fs.statSync(file).size > REMOVAL_LOG_MAX_BYTES) {
+      fs.renameSync(file, path.join(dir, 'removed-tenders.old.log'));
+    }
+    const at = new Date();
+    fs.appendFileSync(file, rows.map(r => `${formatRemovalLine(r, reason, at)}\r\n`).join(''), 'utf8');
+  } catch (err) {
+    reportIgnoredError('removal-log-write', err);
+  }
+}

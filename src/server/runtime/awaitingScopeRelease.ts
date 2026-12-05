@@ -114,7 +114,7 @@ export async function finalizeAwaitingScopeAfterJobFailure(tenderId: string): Pr
  *    rest of the result is applied as for any tender;
  *  - 'waiting': no match in this document, but other documents of the tender are still queued;
  *  - 'removed': no match and no documents left; the row is deleted and suppressed so the next
- *    scan does not download it again.
+ *    scan does not download it again. A tender the operator engaged with is kept ('released').
  */
 export function decideAwaitingScope(
   tender: Tender,
@@ -149,6 +149,7 @@ export function decideAwaitingScope(
   completeJob(jobId);
   const summary = getJobSummaryForTender(tender.id);
   if (summary.pending + summary.processing > 0) return 'waiting';
-  deleteTenders([tender.id], 'no-track-match');
-  return 'removed';
+  // An engaged tender (opened, bookmarked, noted) is kept and made visible instead (MATCH-6).
+  const { keptIds } = deleteTenders([tender.id], 'no-track-match');
+  return keptIds.length > 0 ? 'released' : 'removed';
 }

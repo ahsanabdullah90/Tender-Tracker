@@ -130,6 +130,11 @@
 
 ### Version 1.9.0 (November 13 – December 4, 2026)
 
+- **Opened tenders are never auto-removed; removals are logged with titles (December 5, 2026, merged into `main`)**:
+  - Cause: when a keyword group changes, `reScoreTendersAgainstTracks` hid every unmatched New Opportunity as `awaiting_scope`, and the document worker then deleted it as `no-track-match`, with no record of its title. On 5 December this removed hundreds of Punjab tenders, and from 22 November to 4 December 59 solar tenders went the same way while no group held "solar".
+  - Fix (`MATCH-6`): `OPERATOR_ENGAGED_SQL` / `isOperatorEngaged` in `domain/tenderRemoval.ts` (viewed, bookmarked, noted, in the Pipeline, or manual). Re-scoring no longer hides such a tender, and `deleteTenders(..., 'no-track-match')` keeps it, returns it in `keptIds` and makes it visible again; `decideAwaitingScope` then reports it as released. Operator deletes and deadline expiry are unchanged.
+  - Every removed tender, for any reason, is appended with time, reason, portal, deadline, title, organization and id to `data/logs/removed-tenders.log` (also `domain/tenderRemoval.ts`, rotated at 5 MB). No schema change. Tests: `tests/db/tender-removal-guard.test.ts`, `tests/db/db.test.ts`.
+
 - **OneDrive bid folders (December 4, 2026, merged into `main` December 5)**:
   - Tracking a bid makes `<Opportunities>\To Be Decided\<Title (Ref)>` (max 50 characters, no date) with its documents in `01 Tender Documents` and a `Portal page.url` shortcut (`services/bidFolderSync.ts`, naming in `domain/bidFolderNaming.ts`). New documents are copied by a sweep 20 s after start-up and every 2 minutes (`runtime/bidFolderWorker.ts`); files are never overwritten, and a file the operator deleted is not copied back.
   - Pass at any stage, Watching or back to Inbox sends the whole folder (operator files included) to the Windows Recycle Bin after a rename proves nothing is locked, and appends a line to `.tender-tracker-log.txt` for the operator's Claude daily sync; Won and Lost leave the folder alone. Locked files keep the folder and retry. Only folders carrying the bid's hidden `.tender-tracker.json` marker inside the root are ever removed, so the operator can move and rename them between stage folders and hand-made `tender.md` folders are never touched.

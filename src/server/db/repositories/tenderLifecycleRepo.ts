@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { db, generateRecordId, DOSSIERS_DIR, PROPOSALS_DIR } from '../connection.js';
 import { purgeTenderDirsOnDisk, resolveSafeSubdir } from '../../domain/fileUtils.js';
+import { appendRemovalLog, OPERATOR_ENGAGED_SQL, RemovedTenderRow } from '../../domain/tenderRemoval.js';
 import { reportIgnoredError } from '../../../shared/errors.js';
 
 /**
@@ -54,32 +55,50 @@ export function releaseStaleStagingTenders(olderThanMinutes: number = 60): numbe
 }
 
 /**
- * Controlled deletion of tenders and their physical dossier files
+ * Controlled deletion of tenders and their physical dossier files. Every removed tender is written
+ * with its title to the removal log (domain/tenderRemoval.ts). For 'no-track-match' an engaged tender
+ * (OPERATOR_ENGAGED_SQL, MATCH-6) is not deleted: it is made visible ('ready') and returned in `keptIds`.
  */
 export function deleteTenders(
   tenderIds: string[],
   reason: 'user' | 'auto-expired' | 'passed-aged-out' | 'no-track-match' = 'user'
-): { deletedCount: number; purgedFiles: string[] } {
+): { deletedCount: number; purgedFiles: string[]; keptIds: string[] } {
   if (!tenderIds || tenderIds.length === 0) {
-    return { deletedCount: 0, purgedFiles: [] };
+    return { deletedCount: 0, purgedFiles: [], keptIds: [] };
   }
 
   let deletedCount = 0;
+  const keptIds: string[] = [];
+  const removed: RemovedTenderRow[] = [];
   const CHUNK_SIZE = 200;
   const deleteTx = db.transaction(() => {
     for (let i = 0; i < tenderIds.length; i += CHUNK_SIZE) {
-      const chunk = tenderIds.slice(i, i + CHUNK_SIZE);
+      let chunk = tenderIds.slice(i, i + CHUNK_SIZE);
+      if (reason === 'no-track-match') {
+        const engaged = db
+          .prepare(`SELECT id FROM tenders WHERE id IN (${chunk.map(() => '?').join(',')}) AND ${OPERATOR_ENGAGED_SQL}`)
+          .all(...chunk) as { id: string }[];
+        if (engaged.length > 0) {
+          const keep = new Set(engaged.map(r => r.id));
+          const release = db.prepare(
+            `UPDATE tenders SET ingestion_status = 'ready', updated_at = CURRENT_TIMESTAMP
+             WHERE id = ? AND ingestion_status = 'awaiting_scope'`
+          );
+          for (const id of keep) release.run(id);
+          keptIds.push(...keep);
+          chunk = chunk.filter(id => !keep.has(id));
+          if (chunk.length === 0) continue;
+        }
+      }
       const placeholders = chunk.map(() => '?').join(',');
-      if (reason === 'user' || reason === 'auto-expired' || reason === 'no-track-match') {
-        const suppressedTenders = db
-          .prepare(
-            `
-          SELECT id, canonical_id, closing_date FROM tenders
-          WHERE id IN (${placeholders})
-        `
-          )
-          .all(...chunk) as { id: string; canonical_id: string; closing_date: string | null }[];
-        for (const t of suppressedTenders) {
+      const rows = db
+        .prepare(
+          `SELECT id, canonical_id, title, organization, portal_name, closing_date FROM tenders WHERE id IN (${placeholders})`
+        )
+        .all(...chunk) as (RemovedTenderRow & { canonical_id: string | null })[];
+      for (const t of rows) {
+        removed.push(t);
+        if (reason !== 'passed-aged-out') {
           recordTenderSuppression(t.id, t.canonical_id || t.id, t.closing_date, reason);
         }
       }
@@ -88,9 +107,11 @@ export function deleteTenders(
   });
 
   deleteTx();
+  appendRemovalLog(removed, reason);
 
-  const { purged } = purgeTenderDirectories(tenderIds);
-  return { deletedCount, purgedFiles: purged };
+  const kept = new Set(keptIds);
+  const { purged } = purgeTenderDirectories(kept.size ? tenderIds.filter(id => !kept.has(id)) : tenderIds);
+  return { deletedCount, purgedFiles: purged, keptIds };
 }
 
 /**

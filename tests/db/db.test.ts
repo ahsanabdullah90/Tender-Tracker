@@ -511,6 +511,25 @@ describe('Database and Repository Layer', () => {
       expect(keptBookmarked.ingestion_status).toBe('ready');
     });
 
+    it('never hides an unmatched tender the operator has opened or annotated (MATCH-6)', () => {
+      db.prepare(
+        `
+        INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url, domain_tracks, matched_keywords, match_score, pipeline_status, ingestion_status, viewed, status_notes)
+        VALUES
+          ('t-keep-viewed', 't-keep-viewed', 'punjab_eproc', 'Punjab PPRA', 'Miscellaneous Unrelated Viewed Widget', 'Widget Corp', 'https://example.com/5', '["Old Track"]', '["widget"]', 50, 'New Opportunity', 'ready', 1, ''),
+          ('t-keep-noted', 't-keep-noted', 'punjab_eproc', 'Punjab PPRA', 'Miscellaneous Unrelated Noted Widget', 'Widget Corp', 'https://example.com/6', '["Old Track"]', '["widget"]', 50, 'New Opportunity', 'ready', 0, 'call the client')
+      `
+      ).run();
+
+      reScoreTendersAgainstTracks();
+
+      const status = (id: string) =>
+        (db.prepare('SELECT ingestion_status FROM tenders WHERE id = ?').get(id) as { ingestion_status: string })
+          .ingestion_status;
+      expect(status('t-keep-viewed')).toBe('ready');
+      expect(status('t-keep-noted')).toBe('ready');
+    });
+
     it('preserves extracted_text track matches during rescoring and keeps minilm track embeddings when keywords stay unchanged', () => {
       db.prepare(
         `

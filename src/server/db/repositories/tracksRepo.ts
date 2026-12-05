@@ -12,6 +12,7 @@ import {
   EMBEDDING_BLOB_BYTES
 } from '../../domain/embeddingService.js';
 import type { CountRow, DomainTrackRow, TenderRow } from '../rowTypes.js';
+import { isOperatorEngaged } from '../../domain/tenderRemoval.js';
 
 export interface TrackEmbeddingBackfillRow {
   id: string;
@@ -198,7 +199,7 @@ export function reScoreTendersAgainstTracks() {
   const tenders = db
     .prepare(
       `SELECT id, title, description, organization, reference_no, extracted_text, embedding,
-              portal_id, pipeline_status, is_bookmarked, ingestion_status,
+              portal_id, pipeline_status, is_bookmarked, viewed, status_notes, ingestion_status,
               domain_tracks, matched_keywords, match_score, semantic_score
        FROM tenders
        WHERE COALESCE(ingestion_status, 'ready') != 'staging'`
@@ -216,6 +217,8 @@ export function reScoreTendersAgainstTracks() {
       | 'portal_id'
       | 'pipeline_status'
       | 'is_bookmarked'
+      | 'viewed'
+      | 'status_notes'
       | 'ingestion_status'
       | 'domain_tracks'
       | 'matched_keywords'
@@ -291,9 +294,8 @@ export function reScoreTendersAgainstTracks() {
       } else if (
         (tender.ingestion_status ?? 'ready') === 'ready' &&
         matchedTracks.length === 0 &&
-        tender.pipeline_status === 'New Opportunity' &&
-        !tender.is_bookmarked &&
-        tender.portal_id !== 'manual'
+        // A tender the operator opened, bookmarked, noted or tracked stays visible (MATCH-6).
+        !isOperatorEngaged(tender)
       ) {
         nextIngestionStatus = 'awaiting_scope';
       }
