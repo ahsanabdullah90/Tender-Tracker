@@ -10,6 +10,7 @@ This document tracks **active operational monitoring and completed feature works
 
 **Open now:**
 
+- **Keep opened tenders and log removals (on branch `fix/keep-opened-tenders`, awaiting merge, 2026-12-05):** tenders the operator opened, bookmarked, noted or tracked are never hidden or removed for matching no keyword group (`MATCH-6`); every removal is logged with its title in `data/logs/removed-tenders.log`.
 - **OneDrive bid folders (merged into `main` 2026-12-05):** tracked bids get a folder in `DNK Work\Opportunities\To Be Decided`; Pass or back to Inbox sends it to the Recycle Bin; Won/Lost untouched. Remaining: turn it on, link the operator's existing folders to tracked bids once (one-time clean-up), and add the coordination paragraph to the operator's Claude daily sync. Details in `docs/12`.
 
 **Completed follow-ups (2026-12-02 to 2026-12-04, all merged into `main`).** Each was one commit with its tests and docs; details are in `docs/12`.
