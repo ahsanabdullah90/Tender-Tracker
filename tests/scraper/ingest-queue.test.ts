@@ -277,7 +277,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
       expect(getJobsForTender(t.id)).toHaveLength(1);
     });
 
-    it('re-scores tracks from the document scope: gains a track, drops on a negative keyword', async () => {
+    it('re-scores tracks from the document scope: gains a track, and an ignore word only in the documents removes none (MATCH-9)', async () => {
       const url = 'https://x.pk/uploads/2026/11/RFP-Servers.pdf';
       serveDocuments({
         [url]: noticePdf(10, ['Scope of Work: supply of rack servers with rooftop solar panels and inverter backup'])
@@ -302,7 +302,8 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
         tracks
       );
       const t = getAllTenders()[0];
-      expect(t.domain_tracks).toEqual(['Solar & Clean Energy']); // IT dropped: "cctv" is excluded for IT
+      // "cctv" is an IT ignore word, but ignore words are checked in the title only.
+      expect(t.domain_tracks).toEqual(expect.arrayContaining(['IT & Software', 'Solar & Clean Energy']));
     });
 
     it('B6b: an old upload folder rejects only when no document could be read', async () => {

@@ -43,6 +43,10 @@ export interface DomainTrackRow {
   positive_keywords: string;
   negative_keywords: string;
   is_active: number;
+  buyer_keywords?: string | null;
+  required_keywords?: string | null;
+  always_keep_keywords?: string | null;
+  use_common_ignore?: number | null;
   embedding?: Buffer | null;
 }
 

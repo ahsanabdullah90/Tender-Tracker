@@ -11,6 +11,7 @@ import {
   refreshTenderDocFetchStatus
 } from './ingestJobsRepo.js';
 import type { FilteredTenderRow } from './filteredTendersRepo.js';
+import type { KeywordChangeTender } from '../../../shared/keywordChangeTypes.js';
 
 /** Bringing listings back from the Filtered out list into the Inbox (docs/13 MATCH-7). */
 export interface RestoreFilteredOptions {
@@ -110,14 +111,14 @@ export function restoreFilteredTender(id: string, options: RestoreFilteredOption
 /**
  * After a keyword change: every open listing on the Filtered out list that now matches a track
  * by keyword returns to the Inbox without waiting for a scan (docs/13 MATCH-7). Rows whose
- * tender row still exists are left to the tender re-score. Returns the ids brought back.
+ * tender row still exists are left to the tender re-score. Returns the listings brought back.
  */
-export function returnMatchingFilteredTenders(activeTracks: ActiveTrackInput[]): string[] {
+export function returnMatchingFilteredTenders(activeTracks: ActiveTrackInput[]): KeywordChangeTender[] {
   if (activeTracks.length === 0) return [];
   const rows = db
     .prepare(
       `
-    SELECT f.id, f.canonical_id, f.title, f.organization, f.description, f.reference_no
+    SELECT f.id, f.canonical_id, f.title, f.organization, f.description, f.reference_no, f.portal_name, f.closing_date
     FROM filtered_tenders f
     WHERE NOT EXISTS (SELECT 1 FROM tenders t WHERE t.id = f.id)
       AND (f.closing_date IS NULL OR julianday(f.closing_date) IS NULL OR julianday(f.closing_date) >= julianday('now'))
@@ -129,12 +130,12 @@ export function returnMatchingFilteredTenders(activeTracks: ActiveTrackInput[]):
     )
     .all() as Pick<
     FilteredTenderRow,
-    'id' | 'canonical_id' | 'title' | 'organization' | 'description' | 'reference_no'
+    'id' | 'canonical_id' | 'title' | 'organization' | 'description' | 'reference_no' | 'portal_name' | 'closing_date'
   >[];
 
   // Keyword matches only: without the tender's documents a similarity guess is not enough to act on.
   const keywordTracks = activeTracks.map(t => ({ ...t, preparedSemantic: null, embedding: null }));
-  const returned: string[] = [];
+  const returned: KeywordChangeTender[] = [];
   for (const row of rows) {
     const match = matchTracks(
       {
@@ -153,7 +154,15 @@ export function returnMatchingFilteredTenders(activeTracks: ActiveTrackInput[]):
       keywords: match.matchedKeywords,
       matchScore: match.matchScore
     });
-    if (restored) returned.push(restored);
+    if (restored) {
+      returned.push({
+        id: restored,
+        title: row.title,
+        organization: row.organization,
+        portal_name: row.portal_name,
+        closing_date: row.closing_date
+      });
+    }
   }
   return returned;
 }

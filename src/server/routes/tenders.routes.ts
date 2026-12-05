@@ -21,7 +21,7 @@ import {
   markTenderViewed,
   updateTenderFields,
   createManualTender,
-  getAllDomainTracks,
+  getMatchTracks,
   deleteTenders,
   getPortalTenderSummary,
   getTenderBidTeam,
@@ -302,7 +302,7 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
     if (rawClosing && !parsedClosing) {
       return sendError(res, 400, 'closing_date must be a valid parsable date', 'VALIDATION_ERROR');
     }
-    const activeTracks = getAllDomainTracks().filter(t => t.is_active === 1);
+    const activeTracks = getMatchTracks();
     const { matchedTracks, matchedKeywords, matchScore } = matchTracks(
       {
         title: body.title,

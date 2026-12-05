@@ -38,7 +38,15 @@ export function SourcesScreen(props: SourcesScreenProps) {
         {props.headerActions && <div className="flex shrink-0 items-center gap-2">{props.headerActions}</div>}
       </div>
       {activeView === 'keywords' && (
-        <KeywordsTab tracks={props.tracks} onSaveTrack={props.onSaveTrack} onDeleteTrack={props.onDeleteTrack} />
+        <KeywordsTab
+          tracks={props.tracks}
+          onSaveTrack={props.onSaveTrack}
+          onDeleteTrack={props.onDeleteTrack}
+          onPreviewTrackChange={props.onPreviewTrackChange}
+          onApplyKeywordChanges={props.onApplyKeywordChanges}
+          onUndoKeywordChange={props.onUndoKeywordChange}
+          showHealth
+        />
       )}
       {activeView === 'portals' && (
         <PortalsTab

@@ -285,10 +285,6 @@ export async function processAndSaveTender(
     const rescored = applyDocumentScopeToTracks({ matchedTracks, matchedKeywords }, item, scopeText, activeTracks);
     finalTracks = rescored.tracks;
     finalKeywords = rescored.keywords;
-    if (rescored.excludedBy.length && rescored.tracks === matchedTracks) {
-      needsReview = true;
-      reviewReason = reviewReason || `excluded_terms_in_documents: ${rescored.excludedBy.join(', ')}`;
-    }
   }
 
   // B6: past deadline.

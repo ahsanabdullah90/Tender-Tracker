@@ -239,12 +239,14 @@ describe('SourcesScreen component', () => {
     const saveBtn = within(addDialog).getByRole('button', { name: 'Save' });
     await user.click(saveBtn);
 
-    expect(handleSaveTrack).toHaveBeenCalledWith({
-      id: undefined,
-      name: 'Information Technology',
-      positive_keywords: ['software', 'cloud'],
-      negative_keywords: []
-    });
+    expect(handleSaveTrack).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: undefined,
+        name: 'Information Technology',
+        positive_keywords: ['software', 'cloud'],
+        negative_keywords: []
+      })
+    );
 
     // 2. Edit domain dialog
     const editBtn = screen.getByRole('button', { name: 'Edit Solar & Clean Energy' });

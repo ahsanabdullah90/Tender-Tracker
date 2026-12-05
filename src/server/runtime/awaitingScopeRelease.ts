@@ -8,7 +8,7 @@ import {
 } from '../db/repositories/ingestJobsRepo.js';
 import { getTenderById, setTenderTracksAndRelease, mergeTenderAttachmentUrls } from '../db/repositories/tendersRepo.js';
 import { deleteTenders } from '../db/repositories/tenderLifecycleRepo.js';
-import { getAllDomainTracks } from '../db/repositories/tracksRepo.js';
+import { getMatchTracks } from '../db/repositories/trackRulesRepo.js';
 import { deriveDossierLabel } from '../services/dossierManager.js';
 import { extractSppraPublishedDocId, fetchSppraPublishedDocuments } from '../services/sppraClient.js';
 import { DocumentExtractionResult } from '../services/documentExtractor.js';
@@ -121,7 +121,7 @@ export function decideAwaitingScope(
   result: DocumentExtractionResult,
   jobId: string
 ): 'released' | 'waiting' | 'removed' {
-  const activeTracks = getAllDomainTracks().filter(t => t.is_active === 1);
+  const activeTracks = getMatchTracks();
   const scope = [result.scopeText, result.summaryScope].filter(Boolean).join(' ');
   const listing = {
     title: tender.title,

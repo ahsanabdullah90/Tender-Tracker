@@ -6,6 +6,7 @@ import { startCrawlerScan, getActivePortalsList, scanState, type ScanStateStore 
 import { reclassifyExistingDossiersFromText } from '../services/dossierStore.js';
 import { runRetentionCycle } from '../services/retention.js';
 import { backfillModelEmbeddings } from '../services/embeddingBackfill.js';
+import { runWorthALookCheck } from '../services/worthALook.js';
 import { drainDocumentQueue, recoverFailedSppraDocumentJobs, type WorkerReport } from './ingestWorker.js';
 import { defaultNetworkMonitor, type NetworkMonitor } from '../services/networkMonitor.js';
 import { sendDigestEmail as sendSmtpDigestEmail, type SmtpDeliveryConfig } from '../services/smtpDigest.js';
@@ -33,6 +34,8 @@ export interface SchedulerPorts {
   reclassifyExistingDossiersFromText: () => Promise<unknown>;
   sendDigestWebhook: (webhookUrl: string, payload: DigestSummary) => Promise<void>;
   sendDigestEmail: (config: SmtpDeliveryConfig, payload: DigestSummary) => Promise<void>;
+  /** The daily "worth a look" check over the Filtered out list (runs once per PKT day). */
+  runWorthALookCheck: () => Promise<unknown>;
 }
 
 export interface SchedulerControllerOptions {
@@ -55,7 +58,8 @@ function filterDefinedSchedulerPorts(overrides?: Partial<SchedulerPorts>): Parti
       ? { reclassifyExistingDossiersFromText: overrides.reclassifyExistingDossiersFromText }
       : {}),
     ...(overrides.sendDigestWebhook !== undefined ? { sendDigestWebhook: overrides.sendDigestWebhook } : {}),
-    ...(overrides.sendDigestEmail !== undefined ? { sendDigestEmail: overrides.sendDigestEmail } : {})
+    ...(overrides.sendDigestEmail !== undefined ? { sendDigestEmail: overrides.sendDigestEmail } : {}),
+    ...(overrides.runWorthALookCheck !== undefined ? { runWorthALookCheck: overrides.runWorthALookCheck } : {})
   };
 }
 
@@ -101,6 +105,7 @@ export class SchedulerController {
       backupDatabase: () => backupDatabase(),
       runRetentionCycle: opts => runRetentionCycle(opts),
       backfillModelEmbeddings: (limit?: number) => backfillModelEmbeddings(limit),
+      runWorthALookCheck: () => runWorthALookCheck(),
       drainDocumentQueue: (opts?: { maxBatches?: number; batchSize?: number; concurrency?: number }) =>
         drainDocumentQueue(opts, {
           scanState: this.scanState,
@@ -289,6 +294,9 @@ export class SchedulerController {
         this.maybeDispatchDailyDigest().catch(err =>
           console.warn('[Tender Tracker Scheduler] Digest dispatch note:', err)
         );
+        this.ports
+          .runWorthALookCheck()
+          .catch(err => console.warn('[Tender Tracker Scheduler] Worth-a-look check error:', err));
 
         // Check broken/offline links once every 24 hours
         if (Date.now() - this.lastDailyHealthCheck > 24 * 60 * 60 * 1000) {

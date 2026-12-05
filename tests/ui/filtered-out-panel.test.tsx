@@ -22,6 +22,8 @@ const row = (over: Partial<FilteredTender>): FilteredTender => ({
   estimated_value: null,
   location: null,
   had_wanted_word: 1,
+  worth_a_look: 0,
+  similarity: null,
   filtered_at: '2026-12-05T05:00:00Z',
   last_seen_at: '2026-12-05T05:00:00Z',
   ...over
@@ -33,6 +35,7 @@ const page = (items: FilteredTender[], total = items.length): FilteredTenderPage
   summary: {
     total: 2,
     hadWantedWord: 1,
+    worthALook: 0,
     portals: [{ portal_id: 'ppra_punjab', portal_name: 'Punjab PPRA', count: 2 }]
   }
 });

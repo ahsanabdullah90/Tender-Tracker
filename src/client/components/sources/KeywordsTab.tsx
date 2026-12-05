@@ -1,16 +1,22 @@
 import { useMemo, useState } from 'react';
-import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { Plus, Search } from 'lucide-react';
 import type { DomainTrack } from '../../../shared/types';
-import { Button, Chip, Dialog, EmptyState, FIELD_INPUT_CLASS, Panel } from '../../ui';
+import { Button, Dialog, EmptyState, FIELD_INPUT_CLASS, Panel } from '../../ui';
 import { Field, SourcesScreenProps } from './shared';
 import { TokenInput, addWords, withDraft } from './TokenInput';
 import { KeywordSuggestions } from './KeywordSuggestions';
 import { DomainStarter } from './DomainStarter';
 import { asErrorLike } from '../../../shared/errors.js';
 import { keywordRoot } from '../../../shared/keywordUtils';
+import type { KeywordChangePreview, KeywordGroupInput } from '../../../shared/keywordChangeTypes';
+import { KeywordChangeConfirm, KeywordChangeLists, previewMovesTenders } from './KeywordChangeConfirm';
+import { KeywordHistory } from './KeywordHistory';
+import { KeywordGroupRow, groupWords } from './KeywordGroupRow';
+import { GroupRuleFields, VariantHint, emptyRuleState, type GroupRuleState } from './GroupRuleFields';
+import { CommonIgnoreList } from './CommonIgnoreList';
+import { KeywordHealthNotice } from './KeywordHealthNotice';
 
-/** Chips shown per list before "Show all". */
-export const KEYWORD_PREVIEW_COUNT = 12;
+export { KEYWORD_PREVIEW_COUNT } from './KeywordGroupRow';
 
 interface EditState {
   id?: string;
@@ -19,39 +25,37 @@ interface EditState {
   negative: string[];
   positiveDraft: string;
   negativeDraft: string;
+  rules: GroupRuleState;
 }
 
-function ChipList({
-  words,
-  tone,
-  expanded,
-  query
-}: {
-  words: string[];
-  tone?: 'accent';
-  expanded: boolean;
-  query: string;
-}) {
-  const shown = expanded ? words : words.slice(0, KEYWORD_PREVIEW_COUNT);
-  return (
-    <>
-      {shown.map((k, idx) => {
-        const hit = Boolean(query) && k.toLowerCase().includes(query);
-        return (
-          <span key={`${k}-${idx}`} className={hit ? 'rounded-full ring-2 ring-accent' : undefined}>
-            <Chip tone={tone}>{k}</Chip>
-          </span>
-        );
-      })}
-    </>
-  );
-}
+/** A stored group as a save request with its current rule lists and switch. */
+const groupInput = (t: DomainTrack): KeywordGroupInput => ({
+  id: t.id,
+  name: t.name,
+  positive_keywords: t.positive_keywords,
+  negative_keywords: t.negative_keywords,
+  buyer_keywords: t.buyer_keywords ?? [],
+  required_keywords: t.required_keywords ?? [],
+  always_keep_keywords: t.always_keep_keywords ?? [],
+  use_common_ignore: t.use_common_ignore ? 1 : 0,
+  is_active: t.is_active ? 1 : 0
+});
 
 export function KeywordsTab({
   tracks,
   onSaveTrack,
-  onDeleteTrack
-}: Pick<SourcesScreenProps, 'tracks' | 'onSaveTrack' | 'onDeleteTrack'>) {
+  onDeleteTrack,
+  onPreviewTrackChange,
+  onApplyKeywordChanges,
+  onUndoKeywordChange,
+  showHealth
+}: Pick<
+  SourcesScreenProps,
+  'tracks' | 'onSaveTrack' | 'onDeleteTrack' | 'onPreviewTrackChange' | 'onApplyKeywordChanges' | 'onUndoKeywordChange'
+> & {
+  /** Load and show the keyword health warnings (MATCH-11). */
+  showHealth?: boolean;
+}) {
   const [editing, setEditing] = useState<EditState | null>(null);
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
@@ -59,6 +63,33 @@ export function KeywordsTab({
   const [saving, setSaving] = useState(false);
   const [deletingBusy, setDeletingBusy] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
+  // A save that moves tenders waits here for the operator to confirm it.
+  const [pending, setPending] = useState<{ track: KeywordGroupInput; preview: KeywordChangePreview } | null>(null);
+  // What deleting the group in the Delete dialog would move, keyed by group so a late answer is ignored.
+  const [deletePreview, setDeletePreview] = useState<{ id: string; preview: KeywordChangePreview | null } | null>(null);
+
+  const askDelete = (t: DomainTrack) => {
+    setDialogError(null);
+    setDeleting(t);
+    setDeletePreview(null);
+    if (!onPreviewTrackChange) return;
+    void onPreviewTrackChange([{ type: 'delete', id: t.id }]).then(preview => setDeletePreview({ id: t.id, preview }));
+  };
+
+  const commitSave = async (track: KeywordGroupInput) => {
+    setSaving(true);
+    setDialogError(null);
+    try {
+      await Promise.resolve(onSaveTrack(track));
+      setEditing(null);
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
+      setDialogError(err?.message || 'Could not save domain track.');
+    } finally {
+      setSaving(false);
+      setPending(null);
+    }
+  };
 
   const save = async () => {
     if (!editing || !editing.name.trim() || saving) return;
@@ -68,36 +99,38 @@ export function KeywordsTab({
       setDialogError(`A domain named "${conflict.name}" already exists.`);
       return;
     }
-    setSaving(true);
-    setDialogError(null);
-    try {
-      await Promise.resolve(
-        onSaveTrack({
-          id: editing.id,
-          name: trimmedName,
-          positive_keywords: withDraft(editing.positive, editing.positiveDraft),
-          negative_keywords: withDraft(editing.negative, editing.negativeDraft)
-        })
-      );
-      setEditing(null);
-    } catch (errCaught) {
-      const err = asErrorLike(errCaught);
-      setDialogError(err?.message || 'Could not save domain track.');
-    } finally {
+    const { lists, drafts, useCommonIgnore } = editing.rules;
+    await requestSave({
+      id: editing.id,
+      name: trimmedName,
+      positive_keywords: withDraft(editing.positive, editing.positiveDraft),
+      negative_keywords: withDraft(editing.negative, editing.negativeDraft),
+      always_keep_keywords: withDraft(lists.always_keep_keywords, drafts.always_keep_keywords),
+      required_keywords: withDraft(lists.required_keywords, drafts.required_keywords),
+      buyer_keywords: withDraft(lists.buyer_keywords, drafts.buyer_keywords),
+      use_common_ignore: useCommonIgnore ? 1 : 0
+    });
+  };
+
+  /** Saves a group, first asking when the change would move tenders. */
+  const requestSave = async (track: KeywordGroupInput) => {
+    if (onPreviewTrackChange) {
+      setSaving(true);
+      const preview = await onPreviewTrackChange([{ type: 'save', track }]);
       setSaving(false);
+      if (preview && previewMovesTenders(preview)) {
+        setPending({ track, preview });
+        return;
+      }
     }
+    await commitSave(track);
   };
 
   const q = query.trim().toLowerCase();
   const visibleTracks = useMemo(
     () =>
       q
-        ? tracks.filter(
-            t =>
-              t.name.toLowerCase().includes(q) ||
-              t.positive_keywords.some(k => k.toLowerCase().includes(q)) ||
-              t.negative_keywords.some(k => k.toLowerCase().includes(q))
-          )
+        ? tracks.filter(t => t.name.toLowerCase().includes(q) || groupWords(t).some(k => k.toLowerCase().includes(q)))
         : tracks,
     [tracks, q]
   );
@@ -111,19 +144,39 @@ export function KeywordsTab({
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3">
         <p className="max-w-xl text-ink-muted">
-          A tender is tagged with a domain when its text contains one of the domain's words. Words in the Ignore list
-          rule a tender out.
+          A tender is tagged with a domain when its title, description or documents contain one of the domain's words,
+          or its buyer is on the Buyers list. An Ignore word in the title rules it out, unless a starred word matched.
         </p>
         <Button
           variant="primary"
           onClick={() => {
             setDialogError(null);
-            setEditing({ name: '', positive: [], negative: [], positiveDraft: '', negativeDraft: '' });
+            setEditing({
+              name: '',
+              positive: [],
+              negative: [],
+              positiveDraft: '',
+              negativeDraft: '',
+              rules: emptyRuleState()
+            });
           }}
         >
           <Plus className="h-4 w-4" /> Add domain
         </Button>
       </div>
+
+      {showHealth && <KeywordHealthNotice refreshKey={tracks} />}
+
+      {onPreviewTrackChange && onApplyKeywordChanges && (
+        <CommonIgnoreList onPreview={onPreviewTrackChange} onApply={onApplyKeywordChanges} />
+      )}
+      {onUndoKeywordChange && <KeywordHistory onUndo={onUndoKeywordChange} />}
+
+      {dialogError && !editing && !deleting && (
+        <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">
+          {dialogError}
+        </div>
+      )}
 
       {tracks.length > 0 && (
         <label className="relative block w-full sm:w-80">
@@ -152,82 +205,51 @@ export function KeywordsTab({
         </Panel>
       ) : (
         <Panel>
-          {visibleTracks.map(t => {
-            const total = t.positive_keywords.length + t.negative_keywords.length;
-            const hidden =
-              Math.max(0, t.positive_keywords.length - KEYWORD_PREVIEW_COUNT) +
-              Math.max(0, t.negative_keywords.length - KEYWORD_PREVIEW_COUNT);
-            const isOpen = Boolean(q) || expanded.has(t.id);
-            const listId = `track-words-${t.id}`;
-            return (
-              <div
-                key={t.id}
-                className="flex items-start justify-between gap-4 border-b border-line px-5 py-4 last:border-b-0"
-              >
-                <div id={listId} className="min-w-0 space-y-2">
-                  <div className="font-semibold">{t.name}</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    <ChipList words={t.positive_keywords} tone="accent" expanded={isOpen} query={q} />
-                  </div>
-                  {t.negative_keywords.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-xs font-semibold text-ink-muted">Ignore:</span>
-                      <ChipList words={t.negative_keywords} expanded={isOpen} query={q} />
-                    </div>
-                  )}
-                  {hidden > 0 && !q && (
-                    <button
-                      type="button"
-                      aria-expanded={isOpen}
-                      aria-controls={listId}
-                      onClick={() =>
-                        setExpanded(prev => {
-                          const next = new Set(prev);
-                          if (next.has(t.id)) next.delete(t.id);
-                          else next.add(t.id);
-                          return next;
-                        })
-                      }
-                      className="cursor-pointer rounded-md px-1 text-xs font-semibold text-accent hover:underline"
-                    >
-                      {isOpen ? 'Show fewer' : `Show all (${total})`}
-                    </button>
-                  )}
-                </div>
-                <div className="flex shrink-0 gap-1">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={`Edit ${t.name}`}
-                    onClick={() => {
+          {visibleTracks.map(t => (
+            <KeywordGroupRow
+              key={t.id}
+              track={t}
+              query={q}
+              expanded={expanded.has(t.id)}
+              onToggleExpanded={() =>
+                setExpanded(prev => {
+                  const next = new Set(prev);
+                  if (next.has(t.id)) next.delete(t.id);
+                  else next.add(t.id);
+                  return next;
+                })
+              }
+              onEdit={() => {
+                setDialogError(null);
+                setEditing({
+                  id: t.id,
+                  name: t.name,
+                  positive: [...t.positive_keywords],
+                  negative: [...t.negative_keywords],
+                  positiveDraft: '',
+                  negativeDraft: '',
+                  rules: {
+                    ...emptyRuleState(),
+                    lists: {
+                      always_keep_keywords: [...(t.always_keep_keywords ?? [])],
+                      required_keywords: [...(t.required_keywords ?? [])],
+                      buyer_keywords: [...(t.buyer_keywords ?? [])]
+                    },
+                    useCommonIgnore: Boolean(t.use_common_ignore)
+                  }
+                });
+              }}
+              onDelete={() => askDelete(t)}
+              onToggleActive={
+                onPreviewTrackChange
+                  ? () => {
                       setDialogError(null);
-                      setEditing({
-                        id: t.id,
-                        name: t.name,
-                        positive: [...t.positive_keywords],
-                        negative: [...t.negative_keywords],
-                        positiveDraft: '',
-                        negativeDraft: ''
-                      });
-                    }}
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    aria-label={`Delete ${t.name}`}
-                    onClick={() => {
-                      setDialogError(null);
-                      setDeleting(t);
-                    }}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            );
-          })}
+                      void requestSave({ ...groupInput(t), is_active: t.is_active ? 0 : 1 });
+                    }
+                  : undefined
+              }
+            />
+          ))}
         </Panel>
       )}
       <Dialog
@@ -306,6 +328,7 @@ export function KeywordsTab({
               draft={editing.positiveDraft}
               onDraftChange={positiveDraft => setEditing(prev => (prev ? { ...prev, positiveDraft } : prev))}
             />
+            <VariantHint words={[...effectivePositive, ...editing.rules.lists.always_keep_keywords]} />
             <KeywordSuggestions
               mode="words"
               name={editing.name}
@@ -326,9 +349,13 @@ export function KeywordsTab({
                 }
               />
             )}
+            <GroupRuleFields
+              state={editing.rules}
+              onChange={update => setEditing(prev => (prev ? { ...prev, rules: update(prev.rules) } : prev))}
+            />
             <TokenInput
               label="Ignore list"
-              hint="Tenders containing these words are left out."
+              hint="Tenders with one of these words in the title are left out, unless a starred word matched."
               values={editing.negative}
               onChange={negative => setEditing(prev => (prev ? { ...prev, negative } : prev))}
               draft={editing.negativeDraft}
@@ -407,7 +434,21 @@ export function KeywordsTab({
           "{deleting?.name}" will be removed and tenders will be re-checked against your remaining domains. Tracked
           pipeline bids and bookmarks are kept.
         </p>
+        {deletePreview && deletePreview.id === deleting?.id && (
+          <div className="mt-3">
+            <KeywordChangeLists preview={deletePreview.preview} />
+          </div>
+        )}
       </Dialog>
+
+      <KeywordChangeConfirm
+        preview={pending?.preview ?? null}
+        busy={saving}
+        onCancel={() => setPending(null)}
+        onConfirm={() => {
+          if (pending) void commitSave(pending.track);
+        }}
+      />
     </div>
   );
 }

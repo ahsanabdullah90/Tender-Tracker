@@ -54,7 +54,11 @@ describe('Filtered out routes', () => {
     expect((await request(app).get('/api/tenders/filtered?reason=nonsense')).status).toBe(400);
 
     // The Inbox button reads its counts from the KPI payload, not from a request of its own.
-    expect((await request(app).get('/api/kpis')).body.filteredOut).toEqual({ total: 2, hadWantedWord: 1 });
+    expect((await request(app).get('/api/kpis')).body.filteredOut).toMatchObject({
+      total: 2,
+      hadWantedWord: 1,
+      worthALook: 0
+    });
   });
 
   it('POST /api/tenders/filtered/restore brings a listing back into the Inbox', async () => {

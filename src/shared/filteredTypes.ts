@@ -28,6 +28,10 @@ export interface FilteredTender {
   reason_detail: string | null;
   /** 1 when a wanted word was found but an ignore word stopped the match. */
   had_wanted_word: number;
+  /** 1 when the daily check (similarity score, then Gemini on titles) thinks it fits the business (MATCH-10). */
+  worth_a_look: number;
+  /** Closest similarity to any keyword group, 0 to 1; null until checked. */
+  similarity: number | null;
   filtered_at: string;
   last_seen_at: string;
 }
@@ -40,6 +44,7 @@ export interface FilteredTenderPage {
   summary: {
     total: number;
     hadWantedWord: number;
+    worthALook: number;
     portals: { portal_id: string; portal_name: string; count: number }[];
   };
 }

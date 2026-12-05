@@ -55,6 +55,9 @@ describe('TokenInput (3.5)', () => {
   });
 });
 
+/** What the group dialog saves for a group with no extra rule lists (MATCH-9). */
+const NO_RULES = { always_keep_keywords: [], required_keywords: [], buyer_keywords: [], use_common_ignore: 0 };
+
 describe('Keywords page (3.5)', () => {
   const many = Array.from({ length: 20 }, (_, i) => `word${i + 1}`);
   const tracks: DomainTrack[] = [
@@ -101,6 +104,7 @@ describe('Keywords page (3.5)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(onSaveTrack).toHaveBeenCalledWith({
+        ...NO_RULES,
         id: 't2',
         name: 'Roads',
         positive_keywords: ['asphalt', 'bridge', 'culvert'],
@@ -151,6 +155,7 @@ describe('Keywords page (3.5)', () => {
       await user.click(within(dialog).getByRole('button', { name: 'Save' }));
       await waitFor(() =>
         expect(onSaveTrack).toHaveBeenCalledWith({
+          ...NO_RULES,
           id: 't2',
           name: 'Roads',
           positive_keywords: ['asphalt', 'bridge', 'culvert'],
@@ -228,6 +233,7 @@ describe('Keywords page (3.5)', () => {
       await user.click(within(dialog).getByRole('button', { name: 'Save' }));
       await waitFor(() =>
         expect(onSaveTrack).toHaveBeenCalledWith({
+          ...NO_RULES,
           id: 't2',
           name: 'Roads',
           positive_keywords: ['asphalt', 'bridge', 'flyover'],
@@ -280,6 +286,7 @@ describe('Keywords page (3.5)', () => {
       await user.click(within(dialog).getByRole('button', { name: 'Save' }));
       await waitFor(() =>
         expect(onSaveTrack).toHaveBeenCalledWith({
+          ...NO_RULES,
           id: undefined,
           name: 'School Solar',
           positive_keywords: ['photovoltaic', 'battery bank'],
@@ -299,6 +306,7 @@ describe('Keywords page (3.5)', () => {
     await user.click(within(screen.getByRole('dialog', { name: 'Edit domain' })).getByRole('button', { name: 'Save' }));
     await waitFor(() =>
       expect(onSaveTrack).toHaveBeenCalledWith({
+        ...NO_RULES,
         id: 't1',
         name: 'Solar',
         positive_keywords: many,

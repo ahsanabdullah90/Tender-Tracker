@@ -46,6 +46,8 @@ In addition to environment variables, system-level budgets and operational flags
 | `ai_keyword_assist_enabled` | `'true'` | Shows AI **Suggest words** / **Suggest ignore words** in the Keywords tab (needs `gemini_api_key`). Settings → AI → Keyword suggestions. |
 | `ai_keyword_calls_per_day` | `30` | Daily cap on keyword-suggestion calls (`0..500`); each call also counts against `ingest_ai_text_calls_per_day`. Cached replies (`ai_keyword_cache:<hash>`, 30 days) cost nothing. |
 | `ai_keyword_calls_YYYY-MM-DD` | `0` | Daily PKT counter for keyword-assistant calls; pruned after 7 days by `pruneOldDailyVisionCounters(7)`. |
+| `common_ignore_keywords` | `'[]'` | Shared ignore list for groups that tick **Also use the common ignore list**; edited from **Common ignore list** on the Keywords page (`trackRulesRepo.ts`). |
+| `worth_a_look_last_run` | `"` | PKT day (`YYYY-MM-DD`) the daily worth-a-look check last ran, so it runs once a day (`services/worthALook.ts`). The check also needs `gemini_api_key` and `ai_keyword_assist_enabled`, and counts against `ingest_ai_text_calls_per_day`. |
 | `domain_tracks_user_cleared` | `""` (`'1'` when cleared) | Set when all tracks are manually deleted so restarts do not re-seed defaults (`tracksRepo.ts`, `seeders.ts`). |
 | `last_retention_run` | `null` | ISO timestamp of the most recent automated retention sweep (`retention.ts`). |
 | `retention_auto_clean` | `'true'` | Enables/disables automated retention sweeps. |

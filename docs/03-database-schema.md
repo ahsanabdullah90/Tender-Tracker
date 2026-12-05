@@ -24,7 +24,7 @@ Database initialization runs through `initDatabase(database = db)` in `src/serve
   - `getSchemaVersion` / `setSchemaVersion`: Reads and validates SQLite's built-in `PRAGMA user_version` integer.
   - `hasTable` / `hasColumn` / `addColumnIfMissing`: Safe SQLite schema introspection (`sqlite_master` and `PRAGMA table_info`) with strict SQL identifier validation; SQL errors in `addColumnIfMissing` propagate instead of being swallowed so failed migrations roll back cleanly.
   - `runMigrations(database, SCHEMA_MIGRATIONS)`: Validates strictly sequential migration versions (`1..N` with non-empty names and no duplicates) and returns a `MigrationRunResult` (`{ fromVersion, toVersion, applied, skipped }`).
-- **Ordered Transactional Migrations (`SCHEMA_MIGRATIONS`, `LATEST_SCHEMA_VERSION = 11`)**:
+- **Ordered Transactional Migrations (`SCHEMA_MIGRATIONS`, `LATEST_SCHEMA_VERSION = 13`)**:
   Each pending migration executes inside a `database.transaction(...)` alongside `setSchemaVersion(database, version)`. If any DDL/DML step fails, both the schema change and `PRAGMA user_version` roll back atomically:
   1. `v1` (`baseline_core_tables`): Core tables (`tenders`, `corrigendum_logs`, `pipeline_audit_logs`, `domain_tracks`, `portal_health`, `app_settings`, `pending_file_purges`, `deleted_tenders`, `document_ingest_jobs`, `deleted_portals`) and core indexes (`idx_tenders_canonical`, `idx_tenders_status`, `idx_tenders_closing`, `idx_deleted_tenders_canonical`, `idx_ingest_jobs_due`, `idx_ingest_jobs_tender`).
   2. `v2` (`tenders_embeddings_bid_brief_and_portal_error_code`): Adds `result_expected_date`, `embedding`, `semantic_score`, `extracted_text`, `bid_brief` on `tenders`; `embedding` on `domain_tracks`; and `last_error_code` on `portal_health`.
@@ -37,10 +37,12 @@ Database initialization runs through `initDatabase(database = db)` in `src/serve
   9. `v9` (`firm_vault_companies_rag_cards_and_bid_teams`): Creates `companies`, `knowledge_base_items`, `knowledge_base_chunks`, `knowledge_cards`, and `tender_bid_teams` (`src/server/db/repositories/firmVaultRepo.ts`).
   10. `v10` (`proposal_studio_forms_drafts_and_snapshots`): Creates `rfp_forms`, `proposal_drafts`, and `proposal_snapshots` (`src/server/db/repositories/proposalsRepo.ts`).
   11. `v11` (`filtered_out_tenders_list`): Creates `filtered_tenders` with `idx_filtered_tenders_order` and `idx_filtered_tenders_closing`, adds `tenders.restored_at`, and copies tenders already held as `awaiting_scope` onto the list (`src/server/db/repositories/filteredTendersRepo.ts`).
+  12. `v12` (`keyword_change_history`): Creates `keyword_changes` with `idx_keyword_changes_time` (`src/server/db/repositories/trackChangesRepo.ts`).
+  13. `v13` (`keyword_group_rules_and_worth_a_look`): Adds `buyer_keywords`, `required_keywords`, `always_keep_keywords` and `use_common_ignore` on `domain_tracks`, and `similarity`, `worth_a_look` and `worth_checked_at` on `filtered_tenders`. Migrations `v11`-`v13` live in `src/server/db/schemaKeywordMigrations.ts`.
 - **Safety & Startup Guarantees**:
-  - **Safe Legacy `user_version = 0` Upgrade Path**: Pre-versioned production databases and legacy backups start with `PRAGMA user_version = 0`. Every `v1`–`v11` migration uses `IF NOT EXISTS`, `addColumnIfMissing`, conditional backfills (never overwriting existing `deadline_source` or `doc_fetch_status` values), and `app_settings` sentinel keys to upgrade cleanly to `LATEST_SCHEMA_VERSION` (`11`).
+  - **Safe Legacy `user_version = 0` Upgrade Path**: Pre-versioned production databases and legacy backups start with `PRAGMA user_version = 0`. Every `v1`–`v13` migration uses `IF NOT EXISTS`, `addColumnIfMissing`, conditional backfills (never overwriting existing `deadline_source` or `doc_fetch_status` values), and `app_settings` sentinel keys to upgrade cleanly to `LATEST_SCHEMA_VERSION` (`13`).
   - **Forward-Version Guard**: If `PRAGMA user_version > LATEST_SCHEMA_VERSION`, `runMigrations` refuses to start and throws immediately to prevent older application code from corrupting a newer database schema.
-  - **Steady-State Fast Path**: When `PRAGMA user_version === LATEST_SCHEMA_VERSION`, `runMigrations` skips all DDL and returns `{ fromVersion: 11, toVersion: 11, applied: [], skipped: true }`.
+  - **Steady-State Fast Path**: When `PRAGMA user_version === LATEST_SCHEMA_VERSION`, `runMigrations` skips all DDL and returns `{ fromVersion: 13, toVersion: 13, applied: [], skipped: true }`.
   - **Always-Run Idempotent Catalog & Portal Syncs**: After migrations complete, `initDatabase()` always executes `seedDefaultDomainTracks(database)` (seeds default tracks only when `domain_tracks` is empty) and `seedPortalHealth(database)` (runs `INSERT OR IGNORE` respecting `deleted_portals`, repairs TLS-legacy `offline_broken` flags, enforces clean `base_url` origins, and upgrades known dead portal domains to `PORTAL_DEFINITIONS` defaults).
 
 ---
@@ -140,6 +142,10 @@ erDiagram
         text name
         text positive_keywords
         text negative_keywords
+        text buyer_keywords
+        text required_keywords
+        text always_keep_keywords
+        integer use_common_ignore
         blob embedding
         integer is_active
     }
@@ -191,6 +197,8 @@ erDiagram
         text reason
         text reason_detail
         integer had_wanted_word
+        real similarity
+        integer worth_a_look
         text filtered_at
         text last_seen_at
     }
@@ -201,6 +209,15 @@ erDiagram
         integer attempts
         text last_error
         text created_at
+    }
+
+    KEYWORD_CHANGES {
+        text id PK
+        text changed_at
+        text source
+        text summary
+        text changes_json
+        text undone_at
     }
 
     APP_SETTINGS {
@@ -261,7 +278,7 @@ The primary entity representing scraped, matched, and tracked procurement opport
 | `deadline_confidence`    | `TEXT`    | `NULL`                      | `high`, `medium` or `low`.                                                                                                                                                                                                                                                                                     |
 | `doc_fetch_status`       | `TEXT`    | `DEFAULT 'none'`            | Derived from `document_ingest_jobs`: `none`, `pending`, `partial`, `complete`, `failed`.                                                                                                                                                                                                                       |
 | `needs_review`           | `INTEGER` | `DEFAULT 0`                 | `1` when the operator must confirm something, e.g. a corrigendum or re-scan moved the deadline earlier, or a notice was cancelled.                                                                                                                                                                             |
-| `review_reason`          | `TEXT`    | `NULL`                      | Machine/human-readable reason (`deadline_moved_earlier: ...`, `corrigendum_cancelled`, `uncertain_past_deadline: ...`, `excluded_terms_in_documents: ...`).                                                                                                                                                    |
+| `review_reason`          | `TEXT`    | `NULL`                      | Machine/human-readable reason (`deadline_moved_earlier: ...`, `corrigendum_cancelled`, `uncertain_past_deadline: ...`; older rows may still hold `excluded_terms_in_documents: ...`, no longer written since ignore words became title-only).                                                                  |
 | `restored_at`            | `TEXT`    | `NULL`                      | Set when the operator brings the tender back from the Filtered out list. Such a tender counts as engaged (`MATCH-6`) and is never filtered out again.                                                                                                                                                          |
 
 ### `document_ingest_jobs`
@@ -329,16 +346,22 @@ Provides an immutable audit trail whenever a tender changes status in the pipeli
 
 ### 4. `domain_tracks`
 
-Configurable business domain filters.
+Keyword groups. Matching rules (`MATCH-9` in `docs/13`) live in `src/server/domain/keywordRules.ts`; rows are read through `tracksRepo.ts` and `trackRulesRepo.ts`.
 
-| Column              | Type      | Constraints       | Description                                                                  |
-| ------------------- | --------- | ----------------- | ---------------------------------------------------------------------------- |
-| `id`                | `TEXT`    | `PRIMARY KEY`     | Identifier (e.g., `track-solar`).                                            |
-| `name`              | `TEXT`    | `NOT NULL UNIQUE` | Track title (e.g., `"Solar & Clean Energy"`).                                |
-| `positive_keywords` | `TEXT`    | `NOT NULL`        | JSON array of mandatory match words.                                         |
-| `negative_keywords` | `TEXT`    | `NOT NULL`        | JSON array of exclusion words (`[]` when none).                              |
-| `embedding`         | `BLOB`    | `NULL`            | Cached 384-D `all-MiniLM-L6-v2` embedding of track name + positive keywords. |
-| `is_active`         | `INTEGER` | `DEFAULT 1`       | 1 if actively evaluated during scraping.                                     |
+| Column                                                        | Type      | Constraints                     | Description                                                                                                         |
+| ------------------------------------------------------------- | --------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `id`                                                          | `TEXT`    | `PRIMARY KEY`                   | Identifier (e.g., `track-solar`).                                                                                   |
+| `name`                                                        | `TEXT`    | `NOT NULL UNIQUE`               | Track title (e.g., `"Solar & Clean Energy"`).                                                                       |
+| `positive_keywords`                                           | `TEXT`    | `NOT NULL`                      | JSON array of wanted words, matched in the title, description, reference and documents (never the buyer name).      |
+| `negative_keywords`                                           | `TEXT`    | `NOT NULL`                      | JSON array of ignore words, matched in the title only as exact phrases.                                             |
+| `buyer_keywords`, `required_keywords`, `always_keep_keywords` | `TEXT`    | `NOT NULL DEFAULT '[]'` (`v13`) | Buyers (matched in the buyer name only), "only together with" words, and starred words that beat every ignore word. |
+| `use_common_ignore`                                           | `INTEGER` | `NOT NULL DEFAULT 0` (`v13`)    | `1` when the shared `common_ignore_keywords` list also applies.                                                     |
+| `embedding`                                                   | `BLOB`    | `NULL`                          | Cached 384-D `all-MiniLM-L6-v2` embedding of track name + positive keywords.                                        |
+| `is_active`                                                   | `INTEGER` | `DEFAULT 1`                     | 1 if actively evaluated during scraping. Saving a group keeps its stored value unless the request sets it.          |
+
+### 4b. `keyword_changes` (`v12`, keyword history)
+
+One row per keyword change (save, delete, undo or import), written by `trackChangesRepo.ts` so it can be previewed, reviewed and undone (`MATCH-8`): `id`, `changed_at`, `source` (`operator`/`undo`/`import`), `summary`, `changes_json` (`[{action, trackId, trackName, before, after}]`; a common ignore list change uses `trackId` `common-ignore`), `hidden_count`, `returned_count` and `undone_at`.
 
 ---
 
@@ -392,6 +415,7 @@ Key-value storage for application configuration managed directly via the UI:
 - `last_deep_scan_at`: Timestamp when the last `deep` pagination crawl completed (`scheduler.ts`).
 - `ai_keyword_assist_enabled` (`true`/`false`, default on), `ai_keyword_calls_per_day` (default `30`, range `0..500`), `ai_keyword_calls_YYYY-MM-DD` (PKT daily counter, pruned after 7 days by `pruneOldDailyVisionCounters(7)`) and `ai_keyword_cache:<hash>` (JSON `{createdAt, model, suggestedName?, suggestions, ignoreSuggestions?}`, kept 30 days, at most 200 rows, pruned on write): AI keyword suggestions for the Keywords tab (`keywordAssistant.ts`). No schema change; each call also counts against `ingest_ai_text_calls_per_day`.
 - `allow_gemini_firm_private` (`true`/`false`, default `false`): Explicit opt-in required before `firm_private` AI prompts (Compliance Gap Analyzer / Proposal Studio) may fall back to Gemini when DeepSeek is unavailable.
+- `common_ignore_keywords` (JSON array): the shared ignore list used by groups with `use_common_ignore = 1` (`trackRulesRepo.ts`). `worth_a_look_last_run` (PKT `YYYY-MM-DD`): the day the daily worth-a-look check last ran (`services/worthALook.ts`).
 - `domain_tracks_user_cleared` (`'1'` when set): Set if the operator explicitly deletes every domain track via `deleteDomainTrack()`, preventing `seedDefaultDomainTracks()` from re-seeding defaults on restart (cleared when a track is saved or on factory wipe).
 
 | Column  | Type   | Constraints   | Description                                                                         |
@@ -415,19 +439,21 @@ Key-value storage for application configuration managed directly via the UI:
 
 One lean row for every scanned listing the keyword rules keep out of the Inbox (`MATCH-7`), so nothing is discarded without a record. All access goes through `src/server/db/repositories/filteredTendersRepo.ts` and `filteredRestoreRepo.ts`. A row is removed when its tender becomes visible, when the operator brings it back or deletes the tender, 7 days after `closing_date`, or 90 days after `filtered_at` when undated and no longer listed.
 
-| Column                                                                                              | Type      | Notes                                                                                                                                                                         |
-| --------------------------------------------------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                                                                                                | `TEXT`    | `PRIMARY KEY`; the tender id the listing has, or would have, in `tenders`.                                                                                                    |
-| `canonical_id`                                                                                      | `TEXT`    | `NOT NULL`; duplicate-group id, used to check suppression.                                                                                                                    |
-| `title`, `organization`, `reference_no`, `portal_id`, `portal_name`, `direct_url`, `description`    | `TEXT`    | The listing as scanned (`title` and `portal_id` are `NOT NULL`; `description` is cut to 2,000 characters).                                                                    |
-| `publish_date`, `closing_date`, `estimated_value`, `location`                                       | `TEXT`    | Listing dates and details, kept so a restored tender is complete.                                                                                                             |
-| `attachment_urls`                                                                                   | `TEXT`    | `NOT NULL DEFAULT '[]'`; JSON array of document links, queued for download on restore.                                                                                        |
-| `reason`                                                                                            | `TEXT`    | `NOT NULL`: `no_keyword`, `ignore_word`, `documents_no_match`, `documents_unread` or `keywords_changed` (`FILTERED_REASONS` in `src/shared/filteredTypes.ts`).                 |
-| `reason_detail`                                                                                     | `TEXT`    | Plain-language detail, e.g. which ignore word stopped which group.                                                                                                            |
-| `had_wanted_word`                                                                                   | `INTEGER` | `NOT NULL DEFAULT 0`; `1` when a wanted word matched but an ignore word stopped it. These rows are listed first.                                                              |
-| `filtered_at`, `last_seen_at`                                                                       | `TEXT`    | `DEFAULT CURRENT_TIMESTAMP`; first time filtered, and last scan that still listed it.                                                                                         |
+| Column                                                                                           | Type                    | Notes                                                                                                                                                          |
+| ------------------------------------------------------------------------------------------------ | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                                                                             | `TEXT`                  | `PRIMARY KEY`; the tender id the listing has, or would have, in `tenders`.                                                                                     |
+| `canonical_id`                                                                                   | `TEXT`                  | `NOT NULL`; duplicate-group id, used to check suppression.                                                                                                     |
+| `title`, `organization`, `reference_no`, `portal_id`, `portal_name`, `direct_url`, `description` | `TEXT`                  | The listing as scanned (`title` and `portal_id` are `NOT NULL`; `description` is cut to 2,000 characters).                                                     |
+| `publish_date`, `closing_date`, `estimated_value`, `location`                                    | `TEXT`                  | Listing dates and details, kept so a restored tender is complete.                                                                                              |
+| `attachment_urls`                                                                                | `TEXT`                  | `NOT NULL DEFAULT '[]'`; JSON array of document links, queued for download on restore.                                                                         |
+| `reason`                                                                                         | `TEXT`                  | `NOT NULL`: `no_keyword`, `ignore_word`, `documents_no_match`, `documents_unread` or `keywords_changed` (`FILTERED_REASONS` in `src/shared/filteredTypes.ts`). |
+| `reason_detail`                                                                                  | `TEXT`                  | Plain-language detail, e.g. which ignore word stopped which group.                                                                                             |
+| `had_wanted_word`                                                                                | `INTEGER`               | `NOT NULL DEFAULT 0`; `1` when a wanted word matched but an ignore word stopped it. These rows are listed first.                                               |
+| `similarity`, `worth_a_look`, `worth_checked_at`                                                 | `REAL`/`INTEGER`/`TEXT` | `v13`: closeness to the keyword groups, `1` when the daily check (`MATCH-10`) flags the title as worth a look (listed first), and when it was checked.         |
+| `filtered_at`, `last_seen_at`                                                                    | `TEXT`                  | `DEFAULT CURRENT_TIMESTAMP`; first time filtered, and last scan that still listed it.                                                                          |
 
 ---
+
 ### 8. `tenders_fts` (SQLite FTS5 Virtual Table)
 
 External-content full-text search index (`content='tenders'`, `content_rowid='rowid'`, `tokenize='unicode61 remove_diacritics 2'`) indexing `title`, `organization`, `reference_no`, `portal_name`, `description`, and `extracted_text` (text extracted from downloaded digital PDFs, DOCX files, and OCR summaries).

@@ -1,5 +1,6 @@
 import React from 'react';
 import type { DigestSummary, DomainTrack, PortalHealth, SessionLogMeta } from '../../../shared/types';
+import type { KeywordChangePreview, KeywordChangeRequest, KeywordGroupInput } from '../../../shared/keywordChangeTypes';
 import { Panel } from '../../ui';
 
 export type SourcesTab = 'keywords' | 'portals' | 'vault' | 'data' | 'settings';
@@ -102,14 +103,15 @@ export interface SourcesScreenProps {
   tracks: DomainTrack[];
   portals: PortalHealth[];
   /** May reject; the Keywords dialog then stays open and shows the error inline. */
-  onSaveTrack: (track: {
-    id?: string;
-    name: string;
-    positive_keywords: string[];
-    negative_keywords: string[];
-  }) => Promise<void> | void;
+  onSaveTrack: (track: KeywordGroupInput) => Promise<void> | void;
   /** May reject; the delete dialog then stays open and shows the error inline. */
   onDeleteTrack: (id: string) => Promise<void> | void;
+  /** What a keyword change would move; null when unknown (the change then saves without asking). */
+  onPreviewTrackChange?: (changes: KeywordChangeRequest[]) => Promise<KeywordChangePreview | null>;
+  /** Saves changes such as the common ignore list as one history entry. */
+  onApplyKeywordChanges?: (changes: KeywordChangeRequest[]) => Promise<void>;
+  /** Undoes one entry of the keyword change history. */
+  onUndoKeywordChange?: (changeId: string) => Promise<void>;
   onUpdatePortal: (portalId: string, updates: Partial<PortalHealth>) => Promise<boolean> | void;
   onAddPortal?: (portal: {
     portal_name: string;

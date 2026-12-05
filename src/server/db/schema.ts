@@ -8,6 +8,7 @@ import { reportIgnoredError } from '../../shared/errors.js';
 import { runAuditCleanupOnce } from './auditCleanup.js';
 import { seedDefaultDomainTracks, seedPortalHealth } from './seeders.js';
 import { VAULT_AND_PROPOSAL_MIGRATIONS } from './schemaVaultMigrations.js';
+import { KEYWORD_MIGRATIONS } from './schemaKeywordMigrations.js';
 export { runAuditCleanupOnce, runAuditCleanup } from './auditCleanup.js';
 export { seedDefaultDomainTracks, seedPortalHealth } from './seeders.js';
 
@@ -355,55 +356,7 @@ export const SCHEMA_MIGRATIONS: readonly Migration[] = [
     }
   },
   ...VAULT_AND_PROPOSAL_MIGRATIONS,
-  {
-    version: 11,
-    name: 'filtered_out_tenders_list',
-    up: database => {
-      // Every scanned listing the keyword rules keep out of the Inbox, with the reason (docs/13 MATCH-7).
-      database.exec(`
-        CREATE TABLE IF NOT EXISTS filtered_tenders (
-          id TEXT PRIMARY KEY,
-          canonical_id TEXT NOT NULL,
-          reference_no TEXT,
-          title TEXT NOT NULL,
-          organization TEXT,
-          portal_id TEXT NOT NULL,
-          portal_name TEXT,
-          direct_url TEXT,
-          description TEXT,
-          publish_date TEXT,
-          closing_date TEXT,
-          estimated_value TEXT,
-          location TEXT,
-          attachment_urls TEXT NOT NULL DEFAULT '[]',
-          reason TEXT NOT NULL,                -- no_keyword | ignore_word | documents_no_match | documents_unread | keywords_changed
-          reason_detail TEXT,
-          had_wanted_word INTEGER NOT NULL DEFAULT 0,
-          filtered_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-          last_seen_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-        );
-        CREATE INDEX IF NOT EXISTS idx_filtered_tenders_order ON filtered_tenders(had_wanted_word, filtered_at);
-        CREATE INDEX IF NOT EXISTS idx_filtered_tenders_closing ON filtered_tenders(closing_date);
-      `);
-      // Set when the operator brings a tender back from the Filtered out list; it then counts as engaged (MATCH-6).
-      addColumnIfMissing(database, 'tenders', 'restored_at', 'TEXT DEFAULT NULL');
-      // Tenders already hidden for want of a keyword match appear on the list from the first start.
-      database
-        .prepare(
-          `
-        INSERT OR IGNORE INTO filtered_tenders (
-          id, canonical_id, reference_no, title, organization, portal_id, portal_name, direct_url, description,
-          publish_date, closing_date, estimated_value, location, attachment_urls, reason
-        )
-        SELECT id, COALESCE(canonical_id, id), reference_no, title, organization, portal_id, portal_name, direct_url,
-               substr(description, 1, 2000), publish_date, closing_date, estimated_value, location,
-               COALESCE(attachment_urls, '[]'), 'no_keyword'
-        FROM tenders WHERE ingestion_status = 'awaiting_scope'
-      `
-        )
-        .run();
-    }
-  }
+  ...KEYWORD_MIGRATIONS
 ];
 
 export const LATEST_SCHEMA_VERSION = SCHEMA_MIGRATIONS.length;

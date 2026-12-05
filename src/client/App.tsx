@@ -272,6 +272,9 @@ function AppContent() {
             portals={portals}
             onSaveTrack={sources.saveTrack}
             onDeleteTrack={sources.deleteTrack}
+            onPreviewTrackChange={sources.previewTrackChange}
+            onApplyKeywordChanges={sources.applyKeywordChanges}
+            onUndoKeywordChange={sources.undoKeywordChange}
             onUpdatePortal={sources.updatePortal}
             onAddPortal={sources.addPortal}
             onDeletePortal={sources.deletePortal}
