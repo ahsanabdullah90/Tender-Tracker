@@ -37,6 +37,8 @@ export interface MatchableItem {
   description?: string;
   referenceNo?: string;
   directUrl?: string;
+  /** Text read from the tender's documents: wanted words may match it, "only together with" words may not. */
+  documentText?: string;
 }
 
 /** Prefix of the tag stored in `matched_keywords` for a similarity-only match. */
@@ -56,7 +58,8 @@ function prepareItemText(item: MatchableItem): PreparedTenderText {
   return prepareTenderText({
     title: item.title || '',
     buyer: buyerOf(item),
-    body: `${item.title || ''} ${item.description || ''} ${item.referenceNo || ''}`
+    body: `${item.title || ''} ${item.description || ''} ${item.referenceNo || ''}`,
+    documents: item.documentText
   });
 }
 
@@ -89,7 +92,8 @@ export function matchTracks(
   options?: { tenderEmbedding?: Buffer | null; preparedTenderVector?: PreparedSemanticVector | null }
 ): { matchedTracks: string[]; matchedKeywords: string[]; matchScore: number; semanticScore?: number } {
   const text = prepareItemText(item);
-  const tenderSemanticText = `${item.title} ${item.description || ''} ${buyerOf(item)}`.trim();
+  const tenderSemanticText =
+    `${item.title} ${item.description || ''} ${item.documentText || ''} ${buyerOf(item)}`.trim();
   const tenderVec =
     options?.preparedTenderVector !== undefined
       ? options.preparedTenderVector
@@ -206,7 +210,8 @@ export function applyDocumentScopeToTracks(
   if (!scopeText || !scopeText.trim()) {
     return { tracks: base.matchedTracks, keywords: base.matchedKeywords, changed: false };
   }
-  const withScope = matchTracks({ ...item, description: `${item.description || ''} ${scopeText}` }, activeTracks);
+  const documentText = `${item.documentText || ''} ${scopeText}`.trim();
+  const withScope = matchTracks({ ...item, documentText }, activeTracks);
   const activeNames = new Set(activeTracks.map(t => t.name));
   const tracks = [...withScope.matchedTracks];
   for (const name of base.matchedTracks) {

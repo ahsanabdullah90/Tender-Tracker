@@ -1,6 +1,6 @@
 # 14. Active Backlog & Next Steps
 
-**Last updated:** 2026-12-05 · **System Baseline:** v1.9.0 (Plans A–F implemented: BidBrief, 48h Closing Alerts & Digest, Two-Speed Pagination, Parallel Portal Workers & `ScraperErrorCode`, Production Runtime Separation, Offline `local_ocr` Fallback, Standalone Desktop Window & System Tray, and Network Health Monitor & Anti-Corruption Safeguards; Master Plan Workstreams A–G, Architectural Milestones #1–#5, Migration `v7`–`v10`, WS1–WS5 Firm Vault & Proposal Studio, UNDP & World Bank Multilateral Connectors, Comprehensive Codebase Audit Waves A–D `AUD-001`–`AUD-068`, Upgrade Wave 2 (`2.1`–`2.5`), Upgrade Waves 4–5 (`4.1`–`5.3`), the A-grade quality pass, and UI/UX Phases 1–4 completed and merged into `main`; §0 below lists what is still open, followed by the recently completed follow-ups).
+**Last updated:** 2026-12-06 · **System Baseline:** v1.9.0 (Plans A–F implemented: BidBrief, 48h Closing Alerts & Digest, Two-Speed Pagination, Parallel Portal Workers & `ScraperErrorCode`, Production Runtime Separation, Offline `local_ocr` Fallback, Standalone Desktop Window & System Tray, and Network Health Monitor & Anti-Corruption Safeguards; Master Plan Workstreams A–G, Architectural Milestones #1–#5, Migration `v7`–`v10`, WS1–WS5 Firm Vault & Proposal Studio, UNDP & World Bank Multilateral Connectors, Comprehensive Codebase Audit Waves A–D `AUD-001`–`AUD-068`, Upgrade Wave 2 (`2.1`–`2.5`), Upgrade Waves 4–5 (`4.1`–`5.3`), the A-grade quality pass, and UI/UX Phases 1–4 completed and merged into `main`; §0 below lists what is still open, followed by the recently completed follow-ups).
 
 This document tracks **active operational monitoring and completed feature workstreams**. All historical investigations and archived fix logs live in [`docs/archive/`](./archive/).
 
@@ -13,7 +13,9 @@ This document tracks **active operational monitoring and completed feature works
 - **Keyword filter redesign (merged into `main` 2026-12-05):** all six steps are in (`MATCH-7` to `MATCH-11`, details in `docs/12`), plus the fixes from the post-merge audit. Remaining: load the new nine-group keyword set through preview and apply, then one deep rescan. Not built yet: when a tender is brought back from Filtered out, offer to add the word that would have caught it.
 - **OneDrive bid folders (merged into `main` 2026-12-05):** tracked bids get a folder in `DNK Work\Opportunities\To Be Decided`; Pass or back to Inbox sends it to the Recycle Bin; Won/Lost untouched. Remaining: turn it on, link the operator's existing folders to tracked bids once (one-time clean-up), and add the coordination paragraph to the operator's Claude daily sync. Details in `docs/12`.
 
-**Completed follow-ups (2026-12-02 to 2026-12-05, all merged into `main`).** Each was one commit with its tests and docs; details are in `docs/12`.
+**Completed follow-ups (2026-12-02 to 2026-12-06, all merged into `main`).** Each was one commit with its tests and docs; details are in `docs/12`.
+
+- **Construction false positives (done, 2026-12-06, on `main`):** "only together with" words no longer match document text, so unrelated construction tenders stop joining the school works group (`MATCH-9`).
 
 - **Keep opened tenders and log removals (done, 2026-12-05, merged into `main`):** tenders the operator opened, bookmarked, noted or tracked are never hidden or removed for matching no keyword group (`MATCH-6`); every removal is logged with its title in `data/logs/removed-tenders.log`.
 - **CI date fix (done, 2026-12-04, merged into `main`):** the date parser's fallback now always resolves to PKT, so the STEVTA test passes on GitHub's UTC runners; tests run on `TZ=UTC` locally too, and the CI actions moved to `v7` (Node 24).

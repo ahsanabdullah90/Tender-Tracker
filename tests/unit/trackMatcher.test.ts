@@ -488,6 +488,56 @@ describe('trackMatcher (Domain Track Matching & Word Boundary Logic)', () => {
   });
 });
 
+describe('"only together with" words ignore document text (construction false positives)', () => {
+  const schoolWorks = [
+    {
+      name: 'School works',
+      positive_keywords: ['construction', 'civil works', 'renovation'],
+      negative_keywords: ['road'],
+      required_keywords: ['school', 'college', 'university', 'GPS']
+    }
+  ];
+  const boilerplate =
+    'Bidder engineer must hold a degree from a recognised university. Site GPS coordinates attached. ' +
+    'Construction of drainage lines, manholes and civil works as per BOQ.';
+
+  it('rejects an unrelated construction tender whose documents mention "university" or "GPS"', () => {
+    const item: MatchableItem = {
+      title: 'Construction of Drainage & Sewerage System at District Hub (Large Civil Works)',
+      organization: 'Local Government Department'
+    };
+    const base = matchTracks(item, schoolWorks);
+    expect(base.matchedTracks).toEqual([]);
+    const withDocs = applyDocumentScopeToTracks(base, item, boilerplate, schoolWorks);
+    expect(withDocs.tracks).toEqual([]);
+  });
+
+  it('still matches a school construction tender, from the title or the buyer name', () => {
+    const byTitle: MatchableItem = {
+      title: 'Construction of Additional Classrooms at GPS Chak 12',
+      organization: 'District Education Authority'
+    };
+    const base = matchTracks(byTitle, schoolWorks);
+    expect(base.matchedTracks).toEqual(['School works']);
+    expect(applyDocumentScopeToTracks(base, byTitle, boilerplate, schoolWorks).tracks).toEqual(['School works']);
+
+    const byBuyer: MatchableItem = {
+      title: 'Renovation of Washrooms (East Wing)',
+      organization: 'National University of Sciences and Technology'
+    };
+    expect(matchTracks(byBuyer, schoolWorks).matchedTracks).toEqual(['School works']);
+  });
+
+  it('lets document text add a wanted word once the listing names the school', () => {
+    const item: MatchableItem = { title: 'Works at Government High School Kasur', organization: 'C&W Department' };
+    const base = matchTracks(item, schoolWorks);
+    expect(base.matchedTracks).toEqual([]);
+    const withDocs = applyDocumentScopeToTracks(base, item, 'Scope: renovation of classrooms.', schoolWorks);
+    expect(withDocs.tracks).toEqual(['School works']);
+    expect(withDocs.keywords).toEqual(['renovation']);
+  });
+});
+
 describe('explainTrackMiss (why a listing matched no group)', () => {
   const tracks = [
     { name: 'Solar', positive_keywords: ['solar', 'solarization'], negative_keywords: ['medical', 'geyser'] },

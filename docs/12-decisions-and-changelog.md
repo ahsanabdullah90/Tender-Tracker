@@ -130,6 +130,8 @@
 
 ### Version 1.9.0 (November 13 – December 4, 2026)
 
+- **Construction false positives fix (December 6, 2026, committed on `main`)**: since the redesign the "only together with" list was also checked in document text, while ignore words became title-only, so drainage, sewerage, temple and hospital works whose bidding documents mention "university" (engineer's degree) or "GPS" (site coordinates) joined the school works group. `meetsRequired` now checks the listing and buyer name only (`PreparedTenderText.listing` in `keywordRules.ts`; document text is passed as `MatchableItem.documentText`). Wanted words still match documents. On the last two days' tenders the school works group drops from 190 to 156 matches, all from schools, colleges or universities. Tests: `tests/unit/trackMatcher.test.ts`.
+
 - **Keyword audit fixes (December 5, 2026, branch `fix/keyword-audit-fixes`, merged into `main`)**: from the post-merge audit of the redesign.
   - A match on similarity alone now also obeys the ignore words in the title and accepts the "only together with" list in the buyer name, like keyword matches (`meetsRequired` and `titleIgnoreWord` in `keywordRules.ts`).
   - Worth a look sends titles and group names only (no buyer name), picks the 300 titles closest to the groups instead of the newest, settles low scorers outside the batch, retries the next day after a failed call, and does not use up the day when there is nothing to check.

@@ -138,10 +138,7 @@ export function decideAwaitingScope(
       activeTracks
     );
     if (rescored.tracks.length > 0) {
-      const { matchScore } = matchTracks(
-        { ...listing, description: `${tender.description || ''} ${scope}` },
-        activeTracks
-      );
+      const { matchScore } = matchTracks({ ...listing, documentText: scope }, activeTracks);
       setTenderTracksAndRelease(tender.id, rescored.tracks, rescored.keywords, matchScore);
       return 'released';
     }

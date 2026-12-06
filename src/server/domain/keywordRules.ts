@@ -30,6 +30,12 @@ export interface PreparedTenderText {
   body: string;
   /** Word stem -> positions in `body`, for any-order phrase matching. */
   positions: Map<string, number[]>;
+  /**
+   * The listing alone (title, description, reference; no document text), for the "only together
+   * with" list: bidding documents are full of boilerplate ("degree from a recognised university",
+   * "GPS coordinates") that would otherwise let any construction tender pass a school-only group.
+   */
+  listing: { body: string; positions: Map<string, number[]> };
 }
 
 export interface GroupVerdict {
@@ -54,8 +60,8 @@ export function stemWord(word: string): string {
   return w;
 }
 
-export function prepareTenderText(fields: { title: string; buyer?: string | null; body: string }): PreparedTenderText {
-  const body = canonicalizeSpelling(fields.body, 'text');
+function indexWords(raw: string): { body: string; positions: Map<string, number[]> } {
+  const body = canonicalizeSpelling(raw, 'text');
   const positions = new Map<string, number[]>();
   let index = 0;
   for (const match of body.matchAll(TOKEN_RE)) {
@@ -65,7 +71,20 @@ export function prepareTenderText(fields: { title: string; buyer?: string | null
     else positions.set(stem, [index]);
     index++;
   }
-  return { title: fields.title.toLowerCase(), buyer: (fields.buyer || '').toLowerCase(), body, positions };
+  return { body, positions };
+}
+
+/** `body` is the listing text; `documents` (optional) is text read from the tender's documents. */
+export function prepareTenderText(fields: {
+  title: string;
+  buyer?: string | null;
+  body: string;
+  documents?: string | null;
+}): PreparedTenderText {
+  const listing = indexWords(fields.body);
+  const docs = (fields.documents || '').trim();
+  const full = docs ? indexWords(`${fields.body} ${docs}`) : listing;
+  return { title: fields.title.toLowerCase(), buyer: (fields.buyer || '').toLowerCase(), ...full, listing };
 }
 
 /** True when every word of a phrase without joining words occurs within a short window, in any order. */
@@ -78,7 +97,7 @@ function nearMatch(words: string[], positions: Map<string, number[]>): boolean {
 }
 
 /** Wanted-word test: exact whole words after spelling variants, then any word order for plain phrases. */
-export function matchesWanted(text: PreparedTenderText, word: string): boolean {
+export function matchesWanted(text: Pick<PreparedTenderText, 'body' | 'positions'>, word: string): boolean {
   const canon = canonicalizeSpelling(word, 'word').trim().replace(/\s+/g, ' ');
   if (!canon) return false;
   if (containsKeyword(text.body, canon)) return true;
@@ -89,12 +108,15 @@ export function matchesWanted(text: PreparedTenderText, word: string): boolean {
 
 const list = (words: string[] | null | undefined) => (words || []).filter(w => String(w || '').trim());
 
-/** True when the tender satisfies the group's "only together with" list (or the group has none). */
+/**
+ * True when the tender satisfies the group's "only together with" list (or the group has none).
+ * Checked in the listing and buyer name only, never in document text.
+ */
 export function meetsRequired(group: KeywordGroupRules, text: PreparedTenderText): boolean {
   const required = list(group.required_keywords);
   return (
     required.length === 0 ||
-    required.some(w => matchesWanted(text, w) || containsKeyword(text.buyer, canonicalizeSpelling(w)))
+    required.some(w => matchesWanted(text.listing, w) || containsKeyword(text.buyer, canonicalizeSpelling(w)))
   );
 }
 
