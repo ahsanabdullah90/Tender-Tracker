@@ -56,3 +56,24 @@ export type ProposalDraftRow = Omit<ProposalDraft, 'outline_json'> & { outline_j
 
 /** SQLite bind parameter values accepted by prepared statements. */
 export type SqlValue = string | number | bigint | Buffer | null;
+
+/** `triage_decisions` (the Inbox Track/Pass decision log); JSON columns as TEXT, was_top_pick as 0/1. */
+export interface TriageDecisionRow {
+  id: string;
+  tender_id: string;
+  decision: string;
+  previous_status: string | null;
+  new_status: string;
+  decided_at: string;
+  source: string;
+  title: string | null;
+  match_score: number | null;
+  priority_score: number | null;
+  domain_tracks: string | null;
+  matched_keywords: string | null;
+  portal_id: string | null;
+  organization: string | null;
+  days_to_deadline: number | null;
+  estimated_value: string | null;
+  was_top_pick: number;
+}

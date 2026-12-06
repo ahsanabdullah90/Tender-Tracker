@@ -1,0 +1,132 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { InboxScreen } from '../../src/client/components/InboxScreen.js';
+import type { DomainTrack, Tender } from '../../src/shared/types.js';
+
+vi.mock('../../src/client/components/inbox/pdfDocument.js', () => ({
+  openPdf: () => ({ promise: new Promise(() => undefined), destroy: () => undefined }),
+  isRenderCancelled: () => false
+}));
+
+const inDays = (d: number) => new Date(Date.now() + d * 86_400_000).toISOString();
+
+function tender(id: string, extra: Partial<Tender> = {}): Tender {
+  return {
+    id,
+    canonical_id: id,
+    portal_id: 'ppra',
+    portal_name: 'PPRA',
+    reference_no: null,
+    title: `Tender ${id}`,
+    organization: 'Works Department',
+    description: '',
+    estimated_value: null,
+    location: null,
+    publish_date: inDays(-1),
+    closing_date: inDays(10),
+    closing_date_formatted: '',
+    direct_url: 'https://example.com',
+    secondary_sources: [],
+    domain_tracks: ['Solar'],
+    matched_keywords: [],
+    match_score: 90,
+    cached_dossiers: [],
+    has_corrigendum: 0,
+    pipeline_status: 'New Opportunity',
+    status_notes: '',
+    is_bookmarked: 0,
+    viewed: 0,
+    created_at: inDays(-1),
+    updated_at: inDays(-1),
+    ...extra
+  } as Tender;
+}
+
+const tracks: DomainTrack[] = ['Solar', 'IT'].map(name => ({
+  id: name,
+  name,
+  positive_keywords: [],
+  negative_keywords: [],
+  is_active: 1
+}));
+
+function renderInbox(overrides: Partial<React.ComponentProps<typeof InboxScreen>> = {}) {
+  const props = {
+    tenders: [tender('a', { closing_date: inDays(3) }), tender('b', { domain_tracks: [], viewed: 1 })],
+    tracks,
+    corrigenda: [],
+    selectedTrack: 'All',
+    onSelectTrack: vi.fn(),
+    searchQuery: '',
+    onSearchChange: vi.fn(),
+    bookmarkedOnly: false,
+    onToggleBookmarked: vi.fn(),
+    corrigendumOnly: false,
+    onToggleCorrigendum: vi.fn(),
+    onStatusChange: vi.fn().mockResolvedValue(undefined),
+    onAcknowledgeCorrigendum: vi.fn(),
+    onSaveNotes: vi.fn(),
+    onToggleBookmark: vi.fn(),
+    startOnDashboard: true,
+    ...overrides
+  };
+  return { props, ...render(<InboxScreen {...props} />) };
+}
+
+describe('Inbox home (Top picks + categories)', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('opens on the dashboard with labelled category tiles, hiding empty groups', async () => {
+    const user = userEvent.setup();
+    const { props } = renderInbox();
+    expect(screen.getByTestId('inbox-dashboard')).toBeInTheDocument();
+    expect(screen.queryByTestId('tender-list-pane')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Solar: 1 unread, 1 closing this week, 1 open' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Other: 0 unread, 0 closing this week, 1 open' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^IT:/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Show empty (1)' }));
+    expect(screen.getByRole('button', { name: /^IT:/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /^Solar:/ }));
+    expect(props.onSelectTrack).toHaveBeenCalledWith('Solar');
+  });
+
+  it('opens a top pick in the list, then logs a Track as a top pick', async () => {
+    const user = userEvent.setup();
+    const { props } = renderInbox();
+    const picks = screen.getByRole('region', { name: 'Top picks' });
+    await user.click(within(picks).getByRole('button', { name: /Tender a/ }));
+    expect(screen.getByTestId('tender-list-pane')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Track/ }));
+    expect(props.onStatusChange).toHaveBeenCalledWith(
+      'a',
+      'Under Review',
+      expect.objectContaining({ source: 'top_picks', was_top_pick: true })
+    );
+    // "All categories" returns to the dashboard.
+    await user.click(screen.getByRole('button', { name: 'All categories' }));
+    expect(screen.getByTestId('inbox-dashboard')).toBeInTheDocument();
+  });
+
+  it('shows the Other category and Pass all seen for its read tenders', async () => {
+    const user = userEvent.setup();
+    const { props } = renderInbox();
+    await user.click(screen.getByRole('button', { name: /^Other:/ }));
+    expect(screen.getByRole('heading', { name: 'Other' })).toBeInTheDocument();
+    expect(screen.getAllByText('Tender b').length).toBeGreaterThan(0);
+    await user.click(screen.getByRole('button', { name: 'Pass all seen (1)' }));
+    await user.click(screen.getByRole('button', { name: 'Move to Passed' }));
+    expect(props.onStatusChange).toHaveBeenCalledWith('b', 'Passed', { source: 'bulk' });
+  });
+
+  it('remembers "All tenders" as where the Inbox opens', async () => {
+    const user = userEvent.setup();
+    const first = renderInbox();
+    await user.click(screen.getByRole('button', { name: /All tenders/ }));
+    expect(screen.getByTestId('tender-list-pane')).toBeInTheDocument();
+    first.unmount();
+    renderInbox();
+    expect(screen.queryByTestId('inbox-dashboard')).not.toBeInTheDocument();
+  });
+});

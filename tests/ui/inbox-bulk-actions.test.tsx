@@ -124,8 +124,8 @@ describe('Inbox bulk actions', () => {
 
     await user.click(within(dialog).getByRole('button', { name: 'Move to Passed' }));
     await waitFor(() => expect(onStatusChange).toHaveBeenCalledTimes(2));
-    expect(onStatusChange).toHaveBeenCalledWith('e1', 'Passed');
-    expect(onStatusChange).toHaveBeenCalledWith('e2', 'Passed');
+    expect(onStatusChange).toHaveBeenCalledWith('e1', 'Passed', { source: 'bulk' });
+    expect(onStatusChange).toHaveBeenCalledWith('e2', 'Passed', { source: 'bulk' });
     const toast = await screen.findByTestId('toast');
     expect(toast).toHaveAttribute('role', 'status');
     expect(toast).toHaveTextContent('Archived 2 tenders');

@@ -10,6 +10,7 @@ This document tracks **active operational monitoring and completed feature works
 
 **Open now:**
 
+- **Inbox home: Top picks plus categories (merged into `main` 2026-12-06):** dashboard, Priority sort, Pass all seen and the `triage_decisions` log are in (details in `docs/12`). Remaining: once a few hundred decisions are logged, fit learned weights for `priority.ts` from `triage_decisions` (not built yet).
 - **Keyword filter redesign (merged into `main` 2026-12-05):** all six steps are in (`MATCH-7` to `MATCH-11`, details in `docs/12`), plus the fixes from the post-merge audit. Remaining: load the new nine-group keyword set through preview and apply, then one deep rescan. Not built yet: when a tender is brought back from Filtered out, offer to add the word that would have caught it.
 - **OneDrive bid folders (merged into `main` 2026-12-05):** tracked bids get a folder in `DNK Work\Opportunities\To Be Decided`; Pass or back to Inbox sends it to the Recycle Bin; Won/Lost untouched. Remaining: turn it on, link the operator's existing folders to tracked bids once (one-time clean-up), and add the coordination paragraph to the operator's Claude daily sync. Details in `docs/12`.
 

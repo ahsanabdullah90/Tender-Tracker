@@ -141,7 +141,11 @@ describe('InboxScreen component', () => {
 
     const trackBtn = screen.getByRole('button', { name: /Track this bid/i });
     await user.click(trackBtn);
-    expect(handleStatusChange).toHaveBeenCalledWith('tender-1', 'Under Review');
+    expect(handleStatusChange).toHaveBeenCalledWith(
+      'tender-1',
+      'Under Review',
+      expect.objectContaining({ source: expect.any(String) })
+    );
   });
 
   it('moves tender to "Passed" on Pass button click', async () => {
@@ -170,7 +174,11 @@ describe('InboxScreen component', () => {
 
     const passBtn = screen.getByRole('button', { name: /Pass/i });
     await user.click(passBtn);
-    expect(handleStatusChange).toHaveBeenCalledWith('tender-1', 'Passed');
+    expect(handleStatusChange).toHaveBeenCalledWith(
+      'tender-1',
+      'Passed',
+      expect.objectContaining({ source: expect.any(String) })
+    );
   });
 
   it('renders empty state when there are no tenders in inbox', () => {
@@ -539,7 +547,11 @@ describe('InboxScreen component', () => {
 
     const passBtn = screen.getByRole('button', { name: /Pass/i });
     await user.click(passBtn);
-    expect(handleStatusChange).toHaveBeenCalledWith('t-past', 'Passed');
+    expect(handleStatusChange).toHaveBeenCalledWith(
+      't-past',
+      'Passed',
+      expect.objectContaining({ source: expect.any(String) })
+    );
   });
 
   it('supports AI extraction, inline detail editing, inline image/PDF preview, and manual tender creation', async () => {
@@ -706,7 +718,11 @@ describe('InboxScreen component', () => {
 
     // Press 't' to track
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 't' }));
-    expect(handleStatusChange).toHaveBeenCalledWith('tender-1', 'Under Review');
+    expect(handleStatusChange).toHaveBeenCalledWith(
+      'tender-1',
+      'Under Review',
+      expect.objectContaining({ source: expect.any(String) })
+    );
 
     // Press '/' to focus search input
     const searchInput = screen.getByPlaceholderText(/Search tenders/i);
@@ -743,7 +759,11 @@ describe('InboxScreen component', () => {
 
     const passBtn = screen.getByRole('button', { name: /Pass/i });
     await user.click(passBtn);
-    expect(handleStatusChange).toHaveBeenCalledWith('tender-1', 'Passed');
+    expect(handleStatusChange).toHaveBeenCalledWith(
+      'tender-1',
+      'Passed',
+      expect.objectContaining({ source: expect.any(String) })
+    );
 
     // Undo toast should appear
     const undoToast = screen.getByRole('status');
@@ -751,7 +771,11 @@ describe('InboxScreen component', () => {
 
     const undoBtn = screen.getByRole('button', { name: /^Undo$/i });
     await user.click(undoBtn);
-    expect(handleStatusChange).toHaveBeenCalledWith('tender-1', 'New Opportunity');
+    expect(handleStatusChange).toHaveBeenCalledWith(
+      'tender-1',
+      'New Opportunity',
+      expect.objectContaining({ source: expect.any(String) })
+    );
   });
 
   it('renders removable filter chips, Export CSV, and Copy summary', async () => {
@@ -850,7 +874,11 @@ describe('InboxScreen component', () => {
     expect(handleStatusChange).not.toHaveBeenCalled();
     const dialog = screen.getByRole('dialog', { name: 'Archive 1 expired tender?' });
     await user.click(within(dialog).getByRole('button', { name: 'Move to Passed' }));
-    expect(handleStatusChange).toHaveBeenCalledWith('tender-expired-1', 'Passed');
+    expect(handleStatusChange).toHaveBeenCalledWith(
+      'tender-expired-1',
+      'Passed',
+      expect.objectContaining({ source: expect.any(String) })
+    );
   });
 
   it('hides expired tenders alongside open ones and keeps bookmarked expired tenders visible', () => {
@@ -1330,7 +1358,11 @@ describe('InboxScreen component', () => {
 
       // Click "Watch for Extension (!)" triggers onStatusChange with 'Watching'
       await user.click(watchBtn);
-      expect(onStatusChange).toHaveBeenCalledWith('t-watch-1', 'Watching');
+      expect(onStatusChange).toHaveBeenCalledWith(
+        't-watch-1',
+        'Watching',
+        expect.objectContaining({ source: expect.any(String) })
+      );
 
       // 4. Click Watching (2) pill to filter by Watching status
       await user.click(watchingPill);
@@ -1463,10 +1495,18 @@ describe('InboxScreen component', () => {
 
         // Moving Watching -> Under Review and clicking Undo restores 'Watching', not hardcoded 'New Opportunity'
         await user.click(screen.getByRole('button', { name: /Track this bid/i }));
-        expect(onStatusChange).toHaveBeenCalledWith('t-inbox-watch-1', 'Under Review');
+        expect(onStatusChange).toHaveBeenCalledWith(
+          't-inbox-watch-1',
+          'Under Review',
+          expect.objectContaining({ source: expect.any(String) })
+        );
 
         await user.click(await screen.findByRole('button', { name: 'Undo' }));
-        expect(onStatusChange).toHaveBeenCalledWith('t-inbox-watch-1', 'Watching');
+        expect(onStatusChange).toHaveBeenCalledWith(
+          't-inbox-watch-1',
+          'Watching',
+          expect.objectContaining({ source: expect.any(String) })
+        );
 
         // Paste URL populates closing_date from closingDateISO fallback
         await user.click(screen.getByRole('button', { name: /Add tender/i }));

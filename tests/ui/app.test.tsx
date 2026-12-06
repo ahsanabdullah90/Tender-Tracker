@@ -113,6 +113,8 @@ describe('App root component', () => {
     localStorage.clear();
     // New users start on Today; these tests exercise a returning user whose last screen was the Inbox.
     localStorage.setItem('tt_section', 'inbox');
+    // These tests drive the tender list; the categories home has its own tests (inbox-dashboard.test.tsx).
+    localStorage.setItem('tt_inbox_view', 'list');
     vi.restoreAllMocks();
     lastEventSource = null;
     vi.stubGlobal('EventSource', MockEventSource);

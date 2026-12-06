@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { OpportunityStatus, Tender } from '../../../shared/types';
+import type { TriageContext } from '../../../shared/triageTypes';
 import { apiMutate } from '../../utils/apiClient';
 import { errorMessageOf, type ToastApi } from '../../ui';
 
@@ -17,9 +18,10 @@ export function useTenderActions({ setTenders, fetchTenders, fetchKpis, fetchCor
   const patchTender = (tenderId: string, changes: Partial<Tender>) =>
     setTenders(prev => prev.map(t => (t.id === tenderId ? { ...t, ...changes } : t)));
 
-  const updateStatus = async (tenderId: string, newStatus: OpportunityStatus) => {
+  /** `context` (Inbox only) feeds the Track/Pass decision log; it never changes the move itself. */
+  const updateStatus = async (tenderId: string, newStatus: OpportunityStatus, context?: TriageContext) => {
     try {
-      await apiMutate(`/api/tenders/${tenderId}/status`, 'PATCH', { status: newStatus });
+      await apiMutate(`/api/tenders/${tenderId}/status`, 'PATCH', { status: newStatus, ...context });
       patchTender(tenderId, { pipeline_status: newStatus });
       void fetchKpis();
       // Re-query so a tender that changed stage leaves the list it no longer belongs to.

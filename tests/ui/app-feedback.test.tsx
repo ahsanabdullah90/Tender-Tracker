@@ -78,6 +78,7 @@ describe('App feedback (toasts, dialogs, load states)', () => {
     localStorage.clear();
     // A returning user whose last screen was the Inbox (new users start on Today).
     localStorage.setItem('tt_section', 'inbox');
+    localStorage.setItem('tt_inbox_view', 'list');
     vi.restoreAllMocks();
     vi.stubGlobal('EventSource', MockEventSource);
     vi.spyOn(console, 'error').mockImplementation(() => {});

@@ -1,14 +1,6 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  Tender,
-  DomainTrack,
-  CorrigendumLog,
-  OpportunityStatus,
-  PortalHealth,
-  DocumentQueueStatus,
-  KpiStats,
-  isInboxTenderStatus
-} from '../../shared/types';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { isInboxTenderStatus } from '../../shared/types';
+import type { InboxScreenProps } from './inbox/inboxScreenProps';
 import { Panel, errorMessageOf, useToast, type LoadState } from '../ui';
 import { DeadlineRunway, Detail, AddTenderModal } from './inbox';
 import { TenderList } from './inbox/TenderList';
@@ -43,46 +35,16 @@ import {
 import { BulkConfirmDialog, useInboxBulkActions } from './inbox/InboxBulkActions';
 import { useInboxKeyboard } from './inbox/useInboxKeyboard';
 import { InboxToolbar } from './inbox/InboxToolbar';
+import { InboxDashboard } from './inbox/InboxDashboard';
+import { CategoryBackBar } from './inbox/CategoryBackBar';
+import { useInboxTriage } from './inbox/useInboxTriage';
+import { priorityScore } from './inbox/priority';
+import { isOtherCategoryTender, passSeenTargets } from './inbox/inboxDashboardModel';
+import { useInboxHome } from './inbox/useInboxHome';
 
 export { Detail, getTenderDocProcessingState, deadlineProvenance, humanReviewReason, asList, useTick } from './inbox';
 
-export interface InboxScreenProps {
-  tenders: Tender[];
-  /** First-load state of `tenders`. Defaults to 'loaded' (data supplied directly). */
-  loadState?: LoadState;
-  loadError?: string | null;
-  onRetry?: () => void;
-  tracks: DomainTrack[];
-  corrigenda: CorrigendumLog[];
-  selectedTrack: string;
-  onSelectTrack: (name: string) => void;
-  searchQuery: string;
-  onSearchChange: (q: string) => void;
-  bookmarkedOnly: boolean;
-  onToggleBookmarked: () => void;
-  corrigendumOnly: boolean;
-  onToggleCorrigendum: () => void;
-  onStatusChange: (tenderId: string, status: OpportunityStatus) => Promise<void>;
-  onAcknowledgeCorrigendum: (logId: string) => Promise<void>;
-  onSaveNotes: (tenderId: string, notes: string) => Promise<void>;
-  onSetResultDate?: (tenderId: string, date: string | null) => Promise<void> | void;
-  onToggleBookmark: (tenderId: string) => void;
-  onMarkViewed?: (tenderId: string) => void;
-  focusId?: string | null;
-  onFocusConsumed?: () => void;
-  onTenderUpdated?: (tender: Tender) => void;
-  onTenderCreated?: (tender: Tender) => void;
-  onTenderDeleted?: (tenderId: string) => void;
-  /** Opens any tender by id (Agency History links in the detail pane). */
-  onOpenTender?: (tenderId: string) => void;
-  onManageKeywords?: () => void;
-  onOpenVault?: () => void;
-  filteredOut?: KpiStats['filteredOut'];
-  portals?: PortalHealth[];
-  docQueue?: DocumentQueueStatus;
-  /** Header-right controls supplied by App (notification bell). */
-  headerActions?: React.ReactNode;
-}
+export type { InboxScreenProps } from './inbox/inboxScreenProps';
 
 export function InboxScreen(props: InboxScreenProps) {
   const { tenders, tracks, corrigenda, selectedTrack, searchQuery, bookmarkedOnly, corrigendumOnly } = props;
@@ -101,10 +63,6 @@ export function InboxScreen(props: InboxScreenProps) {
   const [viewedIds, setViewedIds] = useState<Set<string>>(() => new Set());
   const [deletedIds, setDeletedIds] = useState<Set<string>>(() => new Set());
 
-  // Undo Toast state
-  const [undoItem, setUndoItem] = useState<{ tender: Tender; status: OpportunityStatus } | null>(null);
-  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   // Manual Tender Modal state
@@ -118,28 +76,6 @@ export function InboxScreen(props: InboxScreenProps) {
   );
   const now = useBoundaryClock(deadlineCrossed, 30_000);
   const toast = useToast();
-
-  // A focus request (from the command palette or Today) is an event from the parent: apply it, then
-  // tell the parent it was consumed, which must happen after render.
-  const { focusId, onFocusConsumed } = props;
-  useEffect(() => {
-    if (focusId) {
-      const target = tenders.find(t => t.id === focusId);
-      if (target) {
-        // oxlint-disable-next-line react/set-state-in-effect -- applies a one-shot focus event, then acknowledges it
-        setWatchingOnly(target.pipeline_status === 'Watching');
-      }
-      setSelectedId(focusId);
-      onFocusConsumed?.();
-    }
-  }, [focusId, tenders, onFocusConsumed]);
-
-  useEffect(
-    () => () => {
-      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
-    },
-    []
-  );
 
   const markViewed = (id: string) => {
     setViewedIds(prev => {
@@ -162,9 +98,45 @@ export function InboxScreen(props: InboxScreenProps) {
   );
 
   // Base list of live Inbox tenders excluding manually deleted and pipeline-stage items
-  const activeTenders = useMemo(() => {
+  const inboxTenders = useMemo(() => {
     return tenders.filter(t => !deletedIds.has(t.id) && isInboxTenderStatus(t.pipeline_status));
   }, [tenders, deletedIds]);
+  const home = useInboxHome({
+    startOnDashboard: Boolean(props.startOnDashboard),
+    inboxTenders,
+    tracks,
+    viewedIds,
+    now,
+    selectedTrack,
+    searchQuery,
+    bookmarkedOnly,
+    corrigendumOnly,
+    onSelectTrack: props.onSelectTrack,
+    onSearchChange: props.onSearchChange,
+    setSortBy
+  });
+  const { otherOnly, setOtherOnly, showDashboard, shownTopPicks, setHomeView } = home;
+
+  // A focus request (from the command palette or Today) is an event from the parent: apply it, then
+  // tell the parent it was consumed, which must happen after render.
+  const { focusId, onFocusConsumed } = props;
+  useEffect(() => {
+    if (focusId) {
+      const target = tenders.find(t => t.id === focusId);
+      if (target) {
+        // oxlint-disable-next-line react/set-state-in-effect -- applies a one-shot focus event, then acknowledges it
+        setWatchingOnly(target.pipeline_status === 'Watching');
+      }
+      setHomeView('list');
+      setSelectedId(focusId);
+      onFocusConsumed?.();
+    }
+  }, [focusId, tenders, onFocusConsumed, setHomeView]);
+
+  const activeTenders = useMemo(
+    () => (otherOnly ? inboxTenders.filter(t => isOtherCategoryTender(t, tracks)) : inboxTenders),
+    [inboxTenders, otherOnly, tracks]
+  );
   const runwayCount = useMemo(() => countRunwayTenders(activeTenders), [activeTenders]);
 
   const portalNameById = useMemo(() => buildPortalNameMap(props.portals), [props.portals]);
@@ -230,48 +202,22 @@ export function InboxScreen(props: InboxScreenProps) {
     setSelectedId(ordered[0].id);
   }
 
-  // Quick Action Handler (Track / Pass)
-  const act = (tender: Tender, status: OpportunityStatus) => {
-    const prevSelectedId = selectedId;
-    const index = ordered.findIndex(t => t.id === tender.id);
-    const next = ordered[index + 1] ?? ordered[index - 1] ?? null;
-    setSelectedId(next ? next.id : null);
-    markViewed(tender.id);
-
-    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
-
-    setUndoItem({ tender, status });
-    undoTimerRef.current = setTimeout(() => {
-      setUndoItem(null);
-    }, 6000);
-
-    const res = props.onStatusChange(tender.id, status);
-    if (res && typeof res.then === 'function') {
-      void res.catch(err => {
-        if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
-        setUndoItem(null);
-        setSelectedId(prevSelectedId);
-        toast.error(`Couldn't move the tender to ${status}`, errorMessageOf(err));
-      });
+  const { act, undoItem, handleUndo } = useInboxTriage({
+    ordered,
+    selectedId,
+    setSelectedId,
+    markViewed,
+    onStatusChange: props.onStatusChange,
+    contextFor: t => ({
+      source: shownTopPicks.current.has(t.id) ? 'top_picks' : 'inbox',
+      priority_score: priorityScore(t, now),
+      was_top_pick: shownTopPicks.current.has(t.id)
+    }),
+    onUndone: t => {
+      setWatchingOnly(t.pipeline_status === 'Watching');
+      setSelectedId(t.id);
     }
-  };
-
-  const handleUndo = async () => {
-    if (!undoItem) return;
-    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
-
-    const revertedTender = undoItem.tender;
-    setUndoItem(null);
-
-    try {
-      await props.onStatusChange(revertedTender.id, revertedTender.pipeline_status);
-    } catch (err) {
-      toast.error("Couldn't undo the move", errorMessageOf(err));
-      return;
-    }
-    setWatchingOnly(revertedTender.pipeline_status === 'Watching');
-    setSelectedId(revertedTender.id);
-  };
+  });
 
   const bulk = useInboxBulkActions({
     onStatusChange: props.onStatusChange,
@@ -281,8 +227,24 @@ export function InboxScreen(props: InboxScreenProps) {
     }
   });
 
+  const activeFilters =
+    (selectedTrack !== 'All' ? 1 : 0) +
+    (otherOnly ? 1 : 0) +
+    (selectedPortalId !== 'All' ? 1 : 0) +
+    (selectedRunwayDate !== null ? 1 : 0) +
+    (bookmarkedOnly ? 1 : 0) +
+    (corrigendumOnly ? 1 : 0) +
+    (unreadOnly ? 1 : 0) +
+    (urgent48hOnly ? 1 : 0) +
+    (watchingOnly ? 1 : 0);
+  const filtering = activeFilters > 0 || searchQuery.trim() !== '';
+  const seenToPass = useMemo(
+    () => (home.categoryOpen ? passSeenTargets(displayTenders, viewedIds) : []),
+    [home.categoryOpen, displayTenders, viewedIds]
+  );
+
   useInboxKeyboard({
-    disabled: addingManual,
+    disabled: addingManual || showDashboard,
     ordered,
     selectedId,
     selected,
@@ -295,17 +257,6 @@ export function InboxScreen(props: InboxScreenProps) {
     onFocusSearch: () => searchInputRef.current?.focus(),
     onOpenShortcuts: () => setShortcutsOpen(true)
   });
-
-  const activeFilters =
-    (selectedTrack !== 'All' ? 1 : 0) +
-    (selectedPortalId !== 'All' ? 1 : 0) +
-    (selectedRunwayDate !== null ? 1 : 0) +
-    (bookmarkedOnly ? 1 : 0) +
-    (corrigendumOnly ? 1 : 0) +
-    (unreadOnly ? 1 : 0) +
-    (urgent48hOnly ? 1 : 0) +
-    (watchingOnly ? 1 : 0);
-  const filtering = activeFilters > 0 || searchQuery.trim() !== '';
 
   const exportCsvUrl = buildInboxCsvExportUrl({
     selectedTrack,
@@ -321,6 +272,7 @@ export function InboxScreen(props: InboxScreenProps) {
     setSelectedPortalId('All');
     setSelectedRunwayDate(null);
     if (selectedTrack !== 'All') props.onSelectTrack('All');
+    setOtherOnly(false);
     if (bookmarkedOnly) props.onToggleBookmarked();
     if (corrigendumOnly) props.onToggleCorrigendum();
     if (unreadOnly) setUnreadOnly(false);
@@ -352,8 +304,19 @@ export function InboxScreen(props: InboxScreenProps) {
         headerActions={props.headerActions}
       />
 
+      {props.startOnDashboard && !showDashboard && (
+        <CategoryBackBar
+          title={otherOnly ? 'Other' : selectedTrack !== 'All' ? selectedTrack : 'All tenders'}
+          onBack={() => home.goHome('dashboard')}
+          seenCount={seenToPass.length}
+          onPassSeen={() => bulk.requestBulk('passSeen', seenToPass)}
+          passing={bulk.passingSeen}
+          disabled={bulk.bulkBusy}
+        />
+      )}
+
       {/* 2. One filter row: portal, domain, quick toggles, active-filter chips, sort */}
-      <div className="mb-3 space-y-2">
+      <div className={showDashboard ? 'hidden' : 'mb-3 space-y-2'}>
         <InboxFilterBar
           portalSummary={portalSummary}
           selectedPortalId={selectedPortalId}
@@ -408,6 +371,19 @@ export function InboxScreen(props: InboxScreenProps) {
         <InboxSkeleton />
       ) : loadState === 'error' ? (
         <InboxLoadError message={props.loadError} onRetry={props.onRetry} />
+      ) : showDashboard ? (
+        <InboxDashboard
+          topPicks={home.topPicks}
+          categories={home.categories}
+          now={now}
+          onOpenTender={id => {
+            setHomeView('list');
+            setSortBy('priority');
+            selectRow(id);
+          }}
+          onOpenCategory={home.openCategory}
+          onShowAllTenders={() => home.goHome('list')}
+        />
       ) : ordered.length === 0 ? (
         <InboxEmpty
           filtering={filtering}
