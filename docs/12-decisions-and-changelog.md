@@ -130,7 +130,7 @@
 
 ### Version 1.9.0 (November 13 – December 4, 2026)
 
-- **Inbox home: Top picks plus categories (December 6, 2026, branch `feat/inbox-dashboard`, awaiting merge)**: the Inbox opens on a home view (remembered in `localStorage` `tt_inbox_view`; **All tenders** shows the flat list).
+- **Inbox home: Top picks plus categories (December 6, 2026, branch `feat/inbox-dashboard`, merged into `main`)**: the Inbox opens on a home view (remembered in `localStorage` `tt_inbox_view`; **All tenders** shows the flat list).
   - **Top picks**: the 8 unread, open New Opportunity tenders with the best priority score (`priority.ts`: about 60% match score, 40% time to bid, best at 5-21 days, penalised under 2 days, closed = 0, small bookmark/amendment bonuses; weights are an optional argument so learned weights can plug in later), each with reason chips.
   - **Categories**: one tile per keyword group plus **Other**, with unread and closing-this-week bubbles; empty groups behind **Show empty**. Opening a tile shows that group's list sorted by the new **Priority** sort, with **All categories** to go back and **Pass all seen** for read, unbookmarked tenders.
   - **Decision log**: every Inbox Track, Pass, Watch or restore is written to the new `triage_decisions` table (migration `v14`, `triageDecisionsRepo.ts`) with a snapshot of the tender and the client's priority score, source and top-pick flag, sent as optional fields on `PATCH /api/tenders/:id/status`. Logging never blocks the move; rows are kept indefinitely and travel in backups. No learning yet. The existing `pipeline_audit_logs` was not reused: it is deleted with the tender and holds no snapshot.
