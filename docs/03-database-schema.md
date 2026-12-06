@@ -24,7 +24,7 @@ Database initialization runs through `initDatabase(database = db)` in `src/serve
   - `getSchemaVersion` / `setSchemaVersion`: Reads and validates SQLite's built-in `PRAGMA user_version` integer.
   - `hasTable` / `hasColumn` / `addColumnIfMissing`: Safe SQLite schema introspection (`sqlite_master` and `PRAGMA table_info`) with strict SQL identifier validation; SQL errors in `addColumnIfMissing` propagate instead of being swallowed so failed migrations roll back cleanly.
   - `runMigrations(database, SCHEMA_MIGRATIONS)`: Validates strictly sequential migration versions (`1..N` with non-empty names and no duplicates) and returns a `MigrationRunResult` (`{ fromVersion, toVersion, applied, skipped }`).
-- **Ordered Transactional Migrations (`SCHEMA_MIGRATIONS`, `LATEST_SCHEMA_VERSION = 13`)**:
+- **Ordered Transactional Migrations (`SCHEMA_MIGRATIONS`, `LATEST_SCHEMA_VERSION = 14`)**:
   Each pending migration executes inside a `database.transaction(...)` alongside `setSchemaVersion(database, version)`. If any DDL/DML step fails, both the schema change and `PRAGMA user_version` roll back atomically:
   1. `v1` (`baseline_core_tables`): Core tables (`tenders`, `corrigendum_logs`, `pipeline_audit_logs`, `domain_tracks`, `portal_health`, `app_settings`, `pending_file_purges`, `deleted_tenders`, `document_ingest_jobs`, `deleted_portals`) and core indexes (`idx_tenders_canonical`, `idx_tenders_status`, `idx_tenders_closing`, `idx_deleted_tenders_canonical`, `idx_ingest_jobs_due`, `idx_ingest_jobs_tender`).
   2. `v2` (`tenders_embeddings_bid_brief_and_portal_error_code`): Adds `result_expected_date`, `embedding`, `semantic_score`, `extracted_text`, `bid_brief` on `tenders`; `embedding` on `domain_tracks`; and `last_error_code` on `portal_health`.
@@ -39,10 +39,11 @@ Database initialization runs through `initDatabase(database = db)` in `src/serve
   11. `v11` (`filtered_out_tenders_list`): Creates `filtered_tenders` with `idx_filtered_tenders_order` and `idx_filtered_tenders_closing`, adds `tenders.restored_at`, and copies tenders already held as `awaiting_scope` onto the list (`src/server/db/repositories/filteredTendersRepo.ts`).
   12. `v12` (`keyword_change_history`): Creates `keyword_changes` with `idx_keyword_changes_time` (`src/server/db/repositories/trackChangesRepo.ts`).
   13. `v13` (`keyword_group_rules_and_worth_a_look`): Adds `buyer_keywords`, `required_keywords`, `always_keep_keywords` and `use_common_ignore` on `domain_tracks`, and `similarity`, `worth_a_look` and `worth_checked_at` on `filtered_tenders`. Migrations `v11`-`v13` live in `src/server/db/schemaKeywordMigrations.ts`.
+  14. `v14` (`triage_decision_log`): Creates `triage_decisions` with `idx_triage_decisions_time` and `idx_triage_decisions_tender` (`src/server/db/schemaTriageMigrations.ts`, `src/server/db/repositories/triageDecisionsRepo.ts`).
 - **Safety & Startup Guarantees**:
-  - **Safe Legacy `user_version = 0` Upgrade Path**: Pre-versioned production databases and legacy backups start with `PRAGMA user_version = 0`. Every `v1`–`v13` migration uses `IF NOT EXISTS`, `addColumnIfMissing`, conditional backfills (never overwriting existing `deadline_source` or `doc_fetch_status` values), and `app_settings` sentinel keys to upgrade cleanly to `LATEST_SCHEMA_VERSION` (`13`).
+  - **Safe Legacy `user_version = 0` Upgrade Path**: Pre-versioned production databases and legacy backups start with `PRAGMA user_version = 0`. Every `v1`–`v14` migration uses `IF NOT EXISTS`, `addColumnIfMissing`, conditional backfills (never overwriting existing `deadline_source` or `doc_fetch_status` values), and `app_settings` sentinel keys to upgrade cleanly to `LATEST_SCHEMA_VERSION` (`14`).
   - **Forward-Version Guard**: If `PRAGMA user_version > LATEST_SCHEMA_VERSION`, `runMigrations` refuses to start and throws immediately to prevent older application code from corrupting a newer database schema.
-  - **Steady-State Fast Path**: When `PRAGMA user_version === LATEST_SCHEMA_VERSION`, `runMigrations` skips all DDL and returns `{ fromVersion: 13, toVersion: 13, applied: [], skipped: true }`.
+  - **Steady-State Fast Path**: When `PRAGMA user_version === LATEST_SCHEMA_VERSION`, `runMigrations` skips all DDL and returns `{ fromVersion: 14, toVersion: 14, applied: [], skipped: true }`.
   - **Always-Run Idempotent Catalog & Portal Syncs**: After migrations complete, `initDatabase()` always executes `seedDefaultDomainTracks(database)` (seeds default tracks only when `domain_tracks` is empty) and `seedPortalHealth(database)` (runs `INSERT OR IGNORE` respecting `deleted_portals`, repairs TLS-legacy `offline_broken` flags, enforces clean `base_url` origins, and upgrades known dead portal domains to `PORTAL_DEFINITIONS` defaults).
 
 ---
@@ -362,6 +363,10 @@ Keyword groups. Matching rules (`MATCH-9` in `docs/13`) live in `src/server/doma
 ### 4b. `keyword_changes` (`v12`, keyword history)
 
 One row per keyword change (save, delete, undo or import), written by `trackChangesRepo.ts` so it can be previewed, reviewed and undone (`MATCH-8`): `id`, `changed_at`, `source` (`operator`/`undo`/`import`), `summary`, `changes_json` (`[{action, trackId, trackName, before, after}]`; a common ignore list change uses `trackId` `common-ignore`), `hidden_count`, `returned_count` and `undone_at`.
+
+### 4c. `triage_decisions` (`v14`, Inbox decision log)
+
+One row per Inbox Track, Pass, Watch or restore, written by `triageDecisionsRepo.ts` from `PATCH /api/tenders/:id/status` as learning data for the Inbox priority score: `id`, `tender_id` (no foreign key, so rows outlive retention deletes), `decision` (`track`/`pass`/`watch`/`restore`), `previous_status`, `new_status`, `decided_at`, `source` (`inbox`/`dashboard`/`top_picks`/`bulk`), and a snapshot taken before the change: `title`, `match_score`, `priority_score` (from the client), `domain_tracks` and `matched_keywords` (JSON), `portal_id`, `organization`, `days_to_deadline`, `estimated_value` and `was_top_pick` (0/1). Rows are kept indefinitely (they are small), are untouched by retention and tender clean-up, and travel in every database backup.
 
 ---
 

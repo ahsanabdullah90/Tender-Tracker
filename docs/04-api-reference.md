@@ -141,7 +141,8 @@ Updates the pipeline status of a tender.
   - `Lost` (submitted, not awarded; counts towards win rate)
   - `Passed` (chose not to bid)
 - **Response**: `200 OK` or `400 Bad Request`.
-- **Side effect**: when OneDrive bid folders are on, the bid's folder follows the new stage in the background (see the bid folder endpoints below); a folder problem never fails this request.
+- **Optional Inbox context** (for the decision log): `source` (`inbox`, `dashboard`, `top_picks` or `bulk`; default `inbox`), `priority_score` (0-100) and `was_top_pick` (boolean). An invalid value is a `400`.
+- **Side effects**: when OneDrive bid folders are on, the bid's folder follows the new stage in the background (see the bid folder endpoints below); a folder problem never fails this request. An Inbox Track, Pass, Watch or restore is also written to `triage_decisions` (`triageDecisionsRepo.ts`) with a snapshot of the tender; a logging failure is reported and never fails the request.
 
 ### OneDrive bid folders: `GET /api/tenders/bid-folders`, `PUT /api/tenders/bid-folders/settings`, `POST /api/tenders/bid-folders/sync`
 Tracked bids (Under Review, Preparing Bid, Submitted) get a folder under the configured root, in the inbox subfolder, with documents in `01 Tender Documents`; Passed, Watching and New Opportunity send it to the Recycle Bin; Won and Lost leave it alone (`services/bidFolderSync.ts`).

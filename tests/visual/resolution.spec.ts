@@ -98,6 +98,7 @@ for (const vp of VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await page.addInitScript(displaySize => {
         localStorage.setItem('tt_section', 'inbox');
+        localStorage.setItem('tt_inbox_view', 'list');
         localStorage.setItem('tt_display_size', displaySize);
       }, size);
       await mockApi(page);
@@ -162,6 +163,7 @@ test('Dark mode at 1366x768: open deadline strip and Activity popover stay insid
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.addInitScript(() => {
     localStorage.setItem('tt_section', 'inbox');
+    localStorage.setItem('tt_inbox_view', 'list');
     localStorage.setItem('tt_theme', 'dark');
     localStorage.setItem('tt_deadline_strip_open', '1');
   });

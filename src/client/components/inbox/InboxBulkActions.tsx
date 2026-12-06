@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Archive, Trash2 } from 'lucide-react';
-import type { OpportunityStatus, Tender } from '../../../shared/types';
+import { Archive, CheckCheck, Trash2 } from 'lucide-react';
+import type { Tender } from '../../../shared/types';
 import { Button, Dialog, errorMessageOf, useToast } from '../../ui';
 import { apiMutate } from '../../utils/apiClient';
+import type { InboxStatusChange } from './useInboxTriage';
 
-type BulkKind = 'delete' | 'archive';
+type BulkKind = 'delete' | 'archive' | 'passSeen';
 interface BulkResult {
   ok: number;
   failed: number;
@@ -33,7 +34,8 @@ async function runBulk(
 }
 
 /**
- * Bulk Delete now (hidden closed tenders) and Archive expired. Both run only after a
+ * Bulk Delete now (hidden closed tenders), Archive expired and Pass all seen (read tenders in the
+ * open category). All run only after a
  * confirmation dialog; the affected tenders are captured when the dialog opens so the count
  * the operator confirmed is exactly what gets changed.
  */
@@ -41,12 +43,13 @@ export function useInboxBulkActions({
   onStatusChange,
   onDeleted
 }: {
-  onStatusChange: (tenderId: string, status: OpportunityStatus) => Promise<void>;
+  onStatusChange: InboxStatusChange;
   onDeleted: (tenderId: string) => void;
 }) {
   const toast = useToast();
   const [deletingClosed, setDeletingClosed] = useState(false);
   const [archivingExpired, setArchivingExpired] = useState(false);
+  const [passingSeen, setPassingSeen] = useState(false);
   const [confirmBulk, setConfirmBulk] = useState<{ kind: BulkKind; tenders: Tender[] } | null>(null);
 
   const reportBulk = (verb: string, baseVerb: string, total: number, result: BulkResult) => {
@@ -85,14 +88,16 @@ export function useInboxBulkActions({
     }
   };
 
-  const archiveExpired = async (targets: Tender[]) => {
-    if (archivingExpired || targets.length === 0) return;
-    setArchivingExpired(true);
+  const passAll = async (targets: Tender[], kind: 'archive' | 'passSeen') => {
+    const setBusy = kind === 'archive' ? setArchivingExpired : setPassingSeen;
+    if (targets.length === 0) return;
+    setBusy(true);
     try {
-      const result = await runBulk(targets, t => onStatusChange(t.id, 'Passed'));
-      reportBulk('Archived', 'archive', targets.length, result);
+      const result = await runBulk(targets, t => onStatusChange(t.id, 'Passed', { source: 'bulk' }));
+      if (kind === 'archive') reportBulk('Archived', 'archive', targets.length, result);
+      else reportBulk('Passed', 'pass', targets.length, result);
     } finally {
-      setArchivingExpired(false);
+      setBusy(false);
     }
   };
 
@@ -101,13 +106,14 @@ export function useInboxBulkActions({
     const { kind, tenders: targets } = confirmBulk;
     setConfirmBulk(null);
     if (kind === 'delete') await deleteHiddenClosed(targets);
-    else await archiveExpired(targets);
+    else await passAll(targets, kind);
   };
 
   return {
     deletingClosed,
     archivingExpired,
-    bulkBusy: deletingClosed || archivingExpired,
+    passingSeen,
+    bulkBusy: deletingClosed || archivingExpired || passingSeen,
     confirmBulk,
     requestBulk: (kind: BulkKind, tenders: Tender[]) => setConfirmBulk({ kind, tenders }),
     cancelBulk: () => setConfirmBulk(null),
@@ -115,7 +121,13 @@ export function useInboxBulkActions({
   };
 }
 
-/** Confirmation for bulk Delete now / Archive expired. */
+const DIALOG_TITLE: Record<BulkKind, (n: string) => string> = {
+  delete: n => `Delete ${n} closed tender${n === '1' ? '' : 's'}?`,
+  archive: n => `Archive ${n} expired tender${n === '1' ? '' : 's'}?`,
+  passSeen: n => `Pass ${n} tender${n === '1' ? '' : 's'} you have already seen?`
+};
+
+/** Confirmation for bulk Delete now / Archive expired / Pass all seen. */
 export function BulkConfirmDialog({
   pending,
   onCancel,
@@ -131,11 +143,7 @@ export function BulkConfirmDialog({
     <Dialog
       open={Boolean(pending)}
       onClose={onCancel}
-      title={
-        isDelete
-          ? `Delete ${count} closed tender${count === 1 ? '' : 's'}?`
-          : `Archive ${count} expired tender${count === 1 ? '' : 's'}?`
-      }
+      title={DIALOG_TITLE[pending?.kind ?? 'archive'](String(count))}
       subtitle={isDelete ? 'This cannot be undone.' : undefined}
       icon={
         <div
@@ -143,7 +151,13 @@ export function BulkConfirmDialog({
             isDelete ? 'bg-danger-soft text-danger' : 'bg-warn-soft text-warn'
           }`}
         >
-          {isDelete ? <Trash2 className="h-5 w-5" /> : <Archive className="h-5 w-5" />}
+          {isDelete ? (
+            <Trash2 className="h-5 w-5" />
+          ) : pending?.kind === 'passSeen' ? (
+            <CheckCheck className="h-5 w-5" />
+          ) : (
+            <Archive className="h-5 w-5" />
+          )}
         </div>
       }
       footer={
@@ -161,6 +175,12 @@ export function BulkConfirmDialog({
         <p className="text-ink-muted">
           The closed tenders hidden from this Inbox view, and their saved documents, will be permanently removed from
           this computer. They are added to the suppression list, so future scans will not import them again.
+        </p>
+      ) : pending?.kind === 'passSeen' ? (
+        <p className="text-ink-muted">
+          The tenders in this category that you have already opened, and have not bookmarked, will move to{' '}
+          <strong className="text-ink">Passed</strong>. Unread tenders stay. You can reopen them from Pipeline → Passed
+          and archived.
         </p>
       ) : (
         <p className="text-ink-muted">

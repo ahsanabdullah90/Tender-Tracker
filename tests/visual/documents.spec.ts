@@ -62,7 +62,10 @@ function twoPagePdf(): Buffer {
 
 async function openTenderWithDocs(page: import('@playwright/test').Page, vp: { width: number; height: number }) {
   await page.setViewportSize(vp);
-  await page.addInitScript(() => localStorage.setItem('tt_section', 'inbox'));
+  await page.addInitScript(() => {
+    localStorage.setItem('tt_section', 'inbox');
+    localStorage.setItem('tt_inbox_view', 'list');
+  });
   await mockApi(page);
   await page.route('**/api/dossiers/**', route =>
     route.fulfill({ status: 200, contentType: 'application/pdf', body: twoPagePdf() })
@@ -122,7 +125,10 @@ for (const vp of WIDTHS) {
     const errors: string[] = [];
     page.on('pageerror', err => errors.push(err.message));
     await page.setViewportSize(vp);
-    await page.addInitScript(() => localStorage.setItem('tt_section', 'inbox'));
+    await page.addInitScript(() => {
+      localStorage.setItem('tt_section', 'inbox');
+      localStorage.setItem('tt_inbox_view', 'list');
+    });
     await mockApi(page);
     await page.route('**/api/tenders**', async (route: Route) => {
       const p = new URL(route.request().url()).pathname;

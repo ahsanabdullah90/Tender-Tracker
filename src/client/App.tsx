@@ -207,6 +207,7 @@ function AppContent() {
           loadError={list.loadError}
           onRetry={retryTenders}
           headerActions={notificationBell}
+          startOnDashboard
           tracks={tracks}
           portals={portals}
           corrigenda={corrigenda}

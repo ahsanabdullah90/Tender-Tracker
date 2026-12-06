@@ -15,6 +15,7 @@ import {
   getAllTenders,
   getTenderById,
   updateTenderStatus,
+  recordTriageDecision,
   updateTenderNotes,
   updateTenderResultDate,
   toggleTenderBookmark,
@@ -30,6 +31,7 @@ import {
 } from '../db/index.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from '../runtime/context.js';
 import { TENDER_STATUSES } from '../../shared/types.js';
+import { TRIAGE_SOURCES } from '../../shared/triageTypes.js';
 import { matchTracks, formatClosingDate } from '../scrapers/crawlerEngine.js';
 import { normalizeExtractedDate } from '../domain/dateParser.js';
 import { saveManualDossier } from '../services/dossierManager.js';
@@ -58,7 +60,11 @@ const updateStatusSchema = v.object({
     requiredMessage: 'Status is required',
     invalidMessage: raw => `Invalid status: "${String(raw)}". Must be one of: ${TENDER_STATUSES.join(', ')}`
   }),
-  notes: v.nullish(v.string())
+  notes: v.nullish(v.string()),
+  // Optional Inbox context for the Track/Pass decision log; never changes the move itself.
+  source: v.optional(v.oneOf(TRIAGE_SOURCES)),
+  priority_score: v.nullish(v.number({ min: 0, max: 100 })),
+  was_top_pick: v.optional(v.boolean())
 });
 
 const updateNotesSchema = v.object({
@@ -212,9 +218,17 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
 
   // 2. Status & Pipeline Updates
   router.patch('/:id/status', validateBody(updateStatusSchema), (req, res) => {
-    const { status, notes } = getValidatedBody<InferSchema<typeof updateStatusSchema>>(res, req);
+    const body = getValidatedBody<InferSchema<typeof updateStatusSchema>>(res, req);
+    const { status, notes } = body;
+    const before = getTenderById(req.params.id);
     const success = updateTenderStatus(req.params.id, status, notes ?? undefined);
-    if (!success) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+    if (!success || !before) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+    // Best-effort learning log (Track / Pass / Watch / restore); a logging failure never fails the move.
+    recordTriageDecision(before, status, {
+      source: body.source,
+      priority_score: body.priority_score,
+      was_top_pick: body.was_top_pick
+    });
     // OneDrive bid folder follows the stage in the background; a folder problem never blocks tracking.
     void defaultBidFolderSync.onStatusChanged(req.params.id).catch(err => reportIgnoredError('BidFolders', err));
     res.json({ success: true, status });
