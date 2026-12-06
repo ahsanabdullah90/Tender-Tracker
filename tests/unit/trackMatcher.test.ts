@@ -9,7 +9,8 @@ import {
 import {
   applyDocumentScopeToTracks,
   describeTrackMiss,
-  explainTrackMiss
+  explainTrackMiss,
+  isGenericListing
 } from '../../src/server/domain/trackMatcher.js';
 
 describe('trackMatcher (Domain Track Matching & Word Boundary Logic)', () => {
@@ -529,12 +530,58 @@ describe('"only together with" words ignore document text (construction false po
   });
 
   it('lets document text add a wanted word once the listing names the school', () => {
-    const item: MatchableItem = { title: 'Works at Government High School Kasur', organization: 'C&W Department' };
-    const base = matchTracks(item, schoolWorks);
+    const generic: MatchableItem = { title: 'Tender Notice: GPS Kasur', organization: 'C&W Department' };
+    const base = matchTracks(generic, schoolWorks);
     expect(base.matchedTracks).toEqual([]);
-    const withDocs = applyDocumentScopeToTracks(base, item, 'Scope: renovation of classrooms.', schoolWorks);
+    const withDocs = applyDocumentScopeToTracks(base, generic, 'Scope: renovation of classrooms.', schoolWorks);
     expect(withDocs.tracks).toEqual(['School works']);
     expect(withDocs.keywords).toEqual(['renovation']);
+  });
+});
+
+describe('documents add a group only to a listing that names no work (incidental words)', () => {
+  const solar = [{ name: 'Solar', positive_keywords: ['solar', 'solar system'], negative_keywords: ['geyser'] }];
+  // Keyword rules only: no similarity vector, so the test isolates the word rules.
+  const curriculum = [
+    { name: 'Curriculum', positive_keywords: ['curriculum'], negative_keywords: [], preparedSemantic: null }
+  ];
+
+  it('rejects a construction tender whose BOQ lists solar street lights', () => {
+    const item: MatchableItem = {
+      title: 'Construction of BT Road, Sewerage Line and Street Lights in District Kharan',
+      organization: 'Local Government'
+    };
+    const base = matchTracks(item, solar);
+    expect(base.matchedTracks).toEqual([]);
+    const boq = 'Item 14: supply and fixing of solar street lights complete with solar system and battery.';
+    expect(applyDocumentScopeToTracks(base, item, boq, solar).tracks).toEqual([]);
+  });
+
+  it('still matches a solar tender from its title, and a generic listing from its documents', () => {
+    const titled: MatchableItem = { title: 'Solarization of Water Supply Scheme Duki', organization: 'PHE' };
+    expect(matchTracks(titled, solar).matchedTracks).toEqual(['Solar']);
+    const misspelt: MatchableItem = { title: 'Solariazation & Laying of Pipe Line', organization: 'PHE' };
+    expect(matchTracks(misspelt, [{ name: 'Solar', positive_keywords: ['solarization'] }]).matchedTracks).toEqual([
+      'Solar'
+    ]);
+
+    const generic: MatchableItem = { title: 'Tender Notice NIT No. 12/2026-27', organization: 'Works Department' };
+    expect(isGenericListing(generic)).toBe(true);
+    const scope = 'Scope of work: design, supply and installation of a 50 kW solar system.';
+    expect(
+      applyDocumentScopeToTracks({ matchedTracks: [], matchedKeywords: [] }, generic, scope, solar).tracks
+    ).toEqual(['Solar']);
+  });
+
+  it('does not read "curriculum vitae" or "non-consultancy" as the wanted word', () => {
+    const generic: MatchableItem = { title: 'General Works', organization: 'NTC' };
+    const docs = 'Each key staff member shall attach a Curriculum Vitae signed by the candidate.';
+    expect(
+      applyDocumentScopeToTracks({ matchedTracks: [], matchedKeywords: [] }, generic, docs, curriculum).tracks
+    ).toEqual([]);
+    expect(containsKeyword('Request for Proposal · Non-consultancy Services', 'consultancy')).toBe(false);
+    expect(containsKeyword('Type: Non Consulting Services', 'consulting')).toBe(false);
+    expect(containsKeyword('Hiring of a consultancy firm', 'consultancy')).toBe(true);
   });
 });
 

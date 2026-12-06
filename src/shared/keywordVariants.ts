@@ -7,8 +7,8 @@ export const KEYWORD_VARIANTS: ReadonlyArray<{ canonical: string; spellings: str
   { canonical: 'upgrade', spellings: ['upgradation', 'upgrading'], pattern: /\bupgrad(?:ation|ing)\b/giu },
   {
     canonical: 'solarization',
-    spellings: ['solarisation', 'solarize', 'solarise'],
-    pattern: /\bsolari[sz](?:ation|e|ed)\b/giu
+    spellings: ['solarisation', 'solarize', 'solarise', 'solariazation', 'solaraization'],
+    pattern: /\bsolar(?:i|ia|ai)[sz](?:ation|e|ed)\b/giu
   },
   { canonical: 'construction', spellings: ['const.', 'constt.'], pattern: /\bconst{1,2}\.(?=\s|$)/giu },
   { canonical: 'maintenance', spellings: ['maintainance', 'maintanance'], pattern: /\bmaint[ae]i?n[ae]nce\b/giu },

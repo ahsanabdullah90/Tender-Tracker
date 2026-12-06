@@ -194,9 +194,32 @@ export function describeTrackMiss(blockedBy: BlockedTrackMatch[]): {
   return { reason: 'ignore_word', detail: parts.join('; '), hadWantedWord: true };
 }
 
+/** Words that say nothing about the work itself ("Tender Notice", "General Works", "NIT No. 5"). */
+const GENERIC_LISTING_WORDS = new Set(
+  (
+    'tender tenders notice notices nit invitation invitations bid bids bidding sealed open eoi rfp rfq rfb ' +
+    'request proposal proposals quotation quotations expression interest advertisement advert work works ' +
+    'civil general various misc miscellaneous original development annual project projects package lot ' +
+    'procurement purchase supply provision required no ref reference fy year financial programme program ' +
+    'of for the and in at to on by from with a an under'
+  ).split(' ')
+);
+
+/**
+ * True when the listing names no line of work, so only its documents can say what the tender is
+ * ("Tender Notice", "General Works", "CWD-05-2026/27"). Codes, numbers and years do not count.
+ */
+export function isGenericListing(item: MatchableItem): boolean {
+  const text = `${item.title || ''} ${item.description || ''}`.toLowerCase();
+  const words = text.match(/\p{L}{3,}/gu) || [];
+  return words.filter(w => !GENERIC_LISTING_WORDS.has(w)).length < 3;
+}
+
 /**
  * Re-scores a tender's tracks using the scope of work read from its documents (docs/13 §2.5).
- *  - A tender may GAIN tracks the document text matches.
+ *  - Documents add a track only when the listing itself names no line of work (`isGenericListing`):
+ *    bidding documents are mostly boilerplate and BOQs, so a word met only there ("solar" street
+ *    lights, "curriculum" vitae) says little about what the tender is.
  *  - Ignore words are checked in the title only (MATCH-9), so document text never removes a track
  *    matched by a keyword; a similarity-only track is dropped if it no longer matches.
  *  - Tracks that are no longer active are left as they were.
@@ -213,7 +236,8 @@ export function applyDocumentScopeToTracks(
   const documentText = `${item.documentText || ''} ${scopeText}`.trim();
   const withScope = matchTracks({ ...item, documentText }, activeTracks);
   const activeNames = new Set(activeTracks.map(t => t.name));
-  const tracks = [...withScope.matchedTracks];
+  const mayGain = isGenericListing(item);
+  const tracks = withScope.matchedTracks.filter(name => mayGain || base.matchedTracks.includes(name));
   for (const name of base.matchedTracks) {
     if (!activeNames.has(name) && !tracks.includes(name)) tracks.push(name);
   }
@@ -229,7 +253,10 @@ export function applyDocumentScopeToTracks(
       )
     );
     const keptBase = base.matchedKeywords.filter(k => !isSemanticTag(k) && !activeWords.has(k.toLowerCase()));
-    const exact = Array.from(new Set([...keptBase, ...withScope.matchedKeywords.filter(k => !isSemanticTag(k))]));
+    // Only words of the groups the tender keeps; a group it did not gain contributes none.
+    const fullText = prepareItemText({ ...item, documentText });
+    const keptHits = activeTracks.filter(t => tracks.includes(t.name)).flatMap(t => evaluateGroup(t, fullText).hits);
+    const exact = Array.from(new Set([...keptBase, ...keptHits]));
     keywords = exact.length > 0 ? exact : Array.from(new Set(withScope.matchedKeywords.filter(isSemanticTag)));
   }
   const changed =

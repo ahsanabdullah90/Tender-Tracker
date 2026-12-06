@@ -28,6 +28,7 @@ const keywordCache = new Map<string, RegExp>();
  * True when `keyword` occurs in `text` as whole words: "car" does not match "care", "it" does not
  * match "audit", but "solar" matches "Solar-powered", "civil works" matches "civil  works",
  * "battery" matches "batteries", and plural keywords like "solar panels" match "solar panel".
+ * A word right after "non-" ("non-consultancy", "non consulting") does not match.
  */
 export function containsKeyword(text: string, keyword: string): boolean {
   const kw = String(keyword || '')
@@ -42,7 +43,8 @@ export function containsKeyword(text: string, keyword: string): boolean {
     const body = tokens
       .map((tok, idx) => (idx === lastIdx ? buildLastWordPattern(tok) : escapeRegExp(tok)))
       .join('\\s+');
-    re = new RegExp(`(?<![\\p{L}\\p{N}])${body}(?![\\p{L}\\p{N}])`, 'iu');
+    // "Non-consultancy services" is not consultancy: a word negated by "non-" does not count.
+    re = new RegExp(`(?<![\\p{L}\\p{N}])(?<!\\bnon[\\s-])${body}(?![\\p{L}\\p{N}])`, 'iu');
     if (keywordCache.size >= MAX_KEYWORD_CACHE) {
       const oldest = keywordCache.keys().next().value;
       if (oldest !== undefined) keywordCache.delete(oldest);

@@ -277,7 +277,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
       expect(getJobsForTender(t.id)).toHaveLength(1);
     });
 
-    it('re-scores tracks from the document scope: gains a track, and an ignore word only in the documents removes none (MATCH-9)', async () => {
+    it('re-scores tracks from the document scope: a specific listing gains no track from its documents, and an ignore word only in the documents removes none (MATCH-9)', async () => {
       const url = 'https://x.pk/uploads/2026/11/RFP-Servers.pdf';
       serveDocuments({
         [url]: noticePdf(10, ['Scope of Work: supply of rack servers with rooftop solar panels and inverter backup'])
@@ -287,9 +287,8 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
         portal(),
         tracks
       );
-      expect(getAllTenders()[0].domain_tracks).toEqual(
-        expect.arrayContaining(['IT & Software', 'Solar & Clean Energy'])
-      );
+      // Solar panels met only in the documents of a server tender are incidental: no Solar track.
+      expect(getAllTenders()[0].domain_tracks).toEqual(['IT & Software']);
 
       db.prepare('DELETE FROM tenders').run();
       const url2 = 'https://x.pk/uploads/2026/11/RFP-Laptops.pdf';

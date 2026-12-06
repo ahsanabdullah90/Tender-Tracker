@@ -60,8 +60,11 @@ export function stemWord(word: string): string {
   return w;
 }
 
+/** "Curriculum vitae" is a CV, not curriculum work: bidding documents ask every bidder for one. */
+const CV_RE = /\bcurricul(?:um|a)[\s-]+vita(?:e|es)?\b/giu;
+
 function indexWords(raw: string): { body: string; positions: Map<string, number[]> } {
-  const body = canonicalizeSpelling(raw, 'text');
+  const body = canonicalizeSpelling(raw, 'text').replace(CV_RE, 'cv');
   const positions = new Map<string, number[]>();
   let index = 0;
   for (const match of body.matchAll(TOKEN_RE)) {

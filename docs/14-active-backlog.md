@@ -15,7 +15,7 @@ This document tracks **active operational monitoring and completed feature works
 
 **Completed follow-ups (2026-12-02 to 2026-12-06, all merged into `main`).** Each was one commit with its tests and docs; details are in `docs/12`.
 
-- **Construction false positives (done, 2026-12-06, on `main`):** "only together with" words no longer match document text, so unrelated construction tenders stop joining the school works group (`MATCH-9`).
+- **Construction false positives (done, 2026-12-06, on `main`):** "only together with" words no longer match document text, and documents add a group only to a listing that names no work, so incidental words in bidding documents (solar street lights, "curriculum vitae", "non-consultancy") stop pulling construction tenders into groups (`MATCH-9`). Possible follow-up: stop downloading documents for unmatched listings that do name their work, since they can no longer be released by them.
 
 - **Keep opened tenders and log removals (done, 2026-12-05, merged into `main`):** tenders the operator opened, bookmarked, noted or tracked are never hidden or removed for matching no keyword group (`MATCH-6`); every removal is logged with its title in `data/logs/removed-tenders.log`.
 - **CI date fix (done, 2026-12-04, merged into `main`):** the date parser's fallback now always resolves to PKT, so the STEVTA test passes on GitHub's UTC runners; tests run on `TZ=UTC` locally too, and the CI actions moved to `v7` (Node 24).
