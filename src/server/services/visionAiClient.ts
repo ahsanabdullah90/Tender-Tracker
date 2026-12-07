@@ -1,4 +1,11 @@
-import { getDeepSeekConfig, getGeminiApiKey, isAiToolEnabled, resolveTextAiConfigForTool } from '../db/index.js';
+import {
+  getDeepSeekConfig,
+  getGeminiApiKey,
+  isAiToolEnabled,
+  isDailySpendCapReached,
+  recordAiUsage,
+  resolveTextAiConfigForTool
+} from '../db/index.js';
 import type { AiToolProtocolMode } from '../../shared/aiTools.js';
 import { asErrorLike } from '../../shared/errors.js';
 import { rasterizePdfDefault } from './localOcrService.js';
@@ -75,6 +82,11 @@ export async function callAnthropicVisionExtraction(
 ): Promise<string | null> {
   const resolved = resolveTextAiConfigForTool(params.toolId ?? 'vision_ocr');
   if (!resolved.enabled && !configOverride?.model) return null;
+  const isTestProbe = Boolean(configOverride?.model);
+  if (!isTestProbe && isDailySpendCapReached()) {
+    console.warn('[ClaudeVision] Daily AI spend cap reached; skipping.');
+    return null;
+  }
   const apiKey = (configOverride?.apiKey ?? resolved.apiKey)?.trim();
   const baseUrl = (configOverride?.baseUrl ?? resolved.baseUrl).trim().replace(/\/+$/, '');
   const models = configOverride?.model?.trim() ? [configOverride.model.trim()] : resolved.candidateModels;
@@ -135,13 +147,39 @@ export async function callAnthropicVisionExtraction(
         continue;
       }
 
-      const payload = (await res.json()) as { content?: Array<{ type?: string; text?: string }> };
+      const payload = (await res.json()) as {
+        content?: Array<{ type?: string; text?: string }>;
+        usage?: {
+          input_tokens?: number;
+          output_tokens?: number;
+          cache_read_input_tokens?: number;
+          cache_creation_input_tokens?: number;
+        };
+      };
       const text = (payload?.content || [])
         .filter(block => block?.type === 'text' && typeof block.text === 'string')
         .map(block => block.text!)
         .join('\n')
         .trim();
-      if (text) return text;
+      if (text) {
+        if (!isTestProbe) {
+          const cacheHitTokens = Math.max(0, payload?.usage?.cache_read_input_tokens ?? 0);
+          const uncachedInput = Math.max(
+            0,
+            (payload?.usage?.input_tokens ?? 0) + (payload?.usage?.cache_creation_input_tokens ?? 0)
+          );
+          recordAiUsage({
+            toolId: params.toolId ?? 'vision_ocr',
+            provider: 'anthropic',
+            model,
+            promptTokens: uncachedInput + cacheHitTokens,
+            cacheHitTokens,
+            cacheMissTokens: uncachedInput,
+            completionTokens: Math.max(0, payload?.usage?.output_tokens ?? 0)
+          });
+        }
+        return text;
+      }
     } catch (errCaught) {
       const err = asErrorLike(errCaught);
       console.warn('[ClaudeVision] Request error:', err?.message || String(err));
@@ -214,6 +252,11 @@ export async function callOpenAiVisionExtraction(
   const baseCfg = getDeepSeekConfig();
   const resolved = resolveTextAiConfigForTool(params.toolId ?? 'vision_ocr');
   if (!resolved.enabled && !configOverride?.model) return null;
+  const isTestProbe = Boolean(configOverride?.model);
+  if (!isTestProbe && isDailySpendCapReached()) {
+    console.warn('[OpenAIVision] Daily AI spend cap reached; skipping.');
+    return null;
+  }
   const apiKey = (configOverride?.apiKey ?? resolved.apiKey ?? baseCfg.apiKey)?.trim();
   const baseUrl = (configOverride?.baseUrl ?? resolved.baseUrl).trim().replace(/\/+$/, '');
   const models = configOverride?.model?.trim() ? [configOverride.model.trim()] : resolved.candidateModels;
@@ -295,9 +338,35 @@ export async function callOpenAiVisionExtraction(
 
       const payload = (await res.json()) as {
         choices?: Array<{ message?: { content?: string | null } }>;
+        usage?: {
+          prompt_tokens?: number;
+          prompt_cache_hit_tokens?: number;
+          prompt_cache_miss_tokens?: number;
+          prompt_tokens_details?: { cached_tokens?: number };
+          completion_tokens?: number;
+        };
       };
       const text = payload?.choices?.[0]?.message?.content;
       if (typeof text === 'string' && text.trim()) {
+        if (!isTestProbe) {
+          const promptTokens = Math.max(0, payload?.usage?.prompt_tokens ?? 0);
+          const rawCacheHit =
+            payload?.usage?.prompt_cache_hit_tokens ?? payload?.usage?.prompt_tokens_details?.cached_tokens ?? 0;
+          const cacheHitTokens = Math.min(promptTokens, Math.max(0, rawCacheHit));
+          const cacheMissTokens =
+            payload?.usage?.prompt_cache_miss_tokens !== undefined
+              ? Math.max(0, payload.usage.prompt_cache_miss_tokens)
+              : Math.max(0, promptTokens - cacheHitTokens);
+          recordAiUsage({
+            toolId: params.toolId ?? 'vision_ocr',
+            provider: 'openai',
+            model,
+            promptTokens,
+            cacheHitTokens,
+            cacheMissTokens,
+            completionTokens: Math.max(0, payload?.usage?.completion_tokens ?? 0)
+          });
+        }
         return { text: text.trim(), model };
       }
     } catch (errCaught) {

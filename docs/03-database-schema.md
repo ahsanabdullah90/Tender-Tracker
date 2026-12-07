@@ -14,6 +14,7 @@
   - [4. `domain_tracks`](#4-domain_tracks)
   - [4b. `keyword_changes` (`v12`, keyword history)](#4b-keyword_changes-v12-keyword-history)
   - [4c. `triage_decisions` (`v14`, Inbox decision log)](#4c-triage_decisions-v14-inbox-decision-log)
+  - [4d. `ai_usage_logs` (`v15`, AI token & spend telemetry)](#4d-ai_usage_logs-v15-ai-token--spend-telemetry)
   - [5. `portal_health`](#5-portal_health)
   - [6. `app_settings`](#6-app_settings)
   - [7. `deleted_portals`, `deleted_tenders` & `pending_file_purges`](#7-deleted_portals-deleted_tenders--pending_file_purges)
@@ -46,7 +47,7 @@ Database initialization runs through `initDatabase(database = db)` in `src/serve
   - `getSchemaVersion` / `setSchemaVersion`: Reads and validates SQLite's built-in `PRAGMA user_version` integer.
   - `hasTable` / `hasColumn` / `addColumnIfMissing`: Safe SQLite schema introspection (`sqlite_master` and `PRAGMA table_info`) with strict SQL identifier validation; SQL errors in `addColumnIfMissing` propagate instead of being swallowed so failed migrations roll back cleanly.
   - `runMigrations(database, SCHEMA_MIGRATIONS)`: Validates strictly sequential migration versions (`1..N` with non-empty names and no duplicates) and returns a `MigrationRunResult` (`{ fromVersion, toVersion, applied, skipped }`).
-- **Ordered Transactional Migrations (`SCHEMA_MIGRATIONS`, `LATEST_SCHEMA_VERSION = 14`)**:
+- **Ordered Transactional Migrations (`SCHEMA_MIGRATIONS`, `LATEST_SCHEMA_VERSION = 15`)**:
   Each pending migration executes inside a `database.transaction(...)` alongside `setSchemaVersion(database, version)`. If any DDL/DML step fails, both the schema change and `PRAGMA user_version` roll back atomically:
   1. `v1` (`baseline_core_tables`): Core tables (`tenders`, `corrigendum_logs`, `pipeline_audit_logs`, `domain_tracks`, `portal_health`, `app_settings`, `pending_file_purges`, `deleted_tenders`, `document_ingest_jobs`, `deleted_portals`) and core indexes (`idx_tenders_canonical`, `idx_tenders_status`, `idx_tenders_closing`, `idx_deleted_tenders_canonical`, `idx_ingest_jobs_due`, `idx_ingest_jobs_tender`).
   2. `v2` (`tenders_embeddings_bid_brief_and_portal_error_code`): Adds `result_expected_date`, `embedding`, `semantic_score`, `extracted_text`, `bid_brief` on `tenders`; `embedding` on `domain_tracks`; and `last_error_code` on `portal_health`.
@@ -62,10 +63,11 @@ Database initialization runs through `initDatabase(database = db)` in `src/serve
   12. `v12` (`keyword_change_history`): Creates `keyword_changes` with `idx_keyword_changes_time` (`src/server/db/repositories/trackChangesRepo.ts`).
   13. `v13` (`keyword_group_rules_and_worth_a_look`): Adds `buyer_keywords`, `required_keywords`, `always_keep_keywords` and `use_common_ignore` on `domain_tracks`, and `similarity`, `worth_a_look` and `worth_checked_at` on `filtered_tenders`. Migrations `v11`-`v13` live in `src/server/db/schemaKeywordMigrations.ts`.
   14. `v14` (`triage_decision_log`): Creates `triage_decisions` with `idx_triage_decisions_time` and `idx_triage_decisions_tender` (`src/server/db/schemaTriageMigrations.ts`, `src/server/db/repositories/triageDecisionsRepo.ts`).
+  15. `v15` (`ai_usage_telemetry_log`): Creates `ai_usage_logs` with `idx_ai_usage_logs_pkt_date` and `idx_ai_usage_logs_created_at` (`src/server/db/schemaAiUsageMigrations.ts`, `src/server/db/repositories/aiUsageRepo.ts`).
 - **Safety & Startup Guarantees**:
-  - **Safe Legacy `user_version = 0` Upgrade Path**: Pre-versioned production databases and legacy backups start with `PRAGMA user_version = 0`. Every `v1`–`v14` migration uses `IF NOT EXISTS`, `addColumnIfMissing`, conditional backfills (never overwriting existing `deadline_source` or `doc_fetch_status` values), and `app_settings` sentinel keys to upgrade cleanly to `LATEST_SCHEMA_VERSION` (`14`).
+  - **Safe Legacy `user_version = 0` Upgrade Path**: Pre-versioned production databases and legacy backups start with `PRAGMA user_version = 0`. Every `v1`–`v15` migration uses `IF NOT EXISTS`, `addColumnIfMissing`, conditional backfills (never overwriting existing `deadline_source` or `doc_fetch_status` values), and `app_settings` sentinel keys to upgrade cleanly to `LATEST_SCHEMA_VERSION` (`15`).
   - **Forward-Version Guard**: If `PRAGMA user_version > LATEST_SCHEMA_VERSION`, `runMigrations` refuses to start and throws immediately to prevent older application code from corrupting a newer database schema.
-  - **Steady-State Fast Path**: When `PRAGMA user_version === LATEST_SCHEMA_VERSION`, `runMigrations` skips all DDL and returns `{ fromVersion: 14, toVersion: 14, applied: [], skipped: true }`.
+  - **Steady-State Fast Path**: When `PRAGMA user_version === LATEST_SCHEMA_VERSION`, `runMigrations` skips all DDL and returns `{ fromVersion: 15, toVersion: 15, applied: [], skipped: true }`.
   - **Always-Run Idempotent Catalog & Portal Syncs**: After migrations complete, `initDatabase()` always executes `seedDefaultDomainTracks(database)` (seeds default tracks only when `domain_tracks` is empty) and `seedPortalHealth(database)` (runs `INSERT OR IGNORE` respecting `deleted_portals`, repairs TLS-legacy `offline_broken` flags, enforces clean `base_url` origins, and upgrades known dead portal domains to `PORTAL_DEFINITIONS` defaults).
 
 ---
@@ -390,6 +392,24 @@ One row per keyword change (save, delete, undo or import), written by `trackChan
 
 One row per Inbox Track, Pass, Watch or restore, written by `triageDecisionsRepo.ts` from `PATCH /api/tenders/:id/status` as learning data for the Inbox priority score: `id`, `tender_id` (no foreign key, so rows outlive retention deletes), `decision` (`track`/`pass`/`watch`/`restore`), `previous_status`, `new_status`, `decided_at`, `source` (`inbox`/`dashboard`/`top_picks`/`bulk`), and a snapshot taken before the change: `title`, `match_score`, `priority_score` (from the client), `domain_tracks` and `matched_keywords` (JSON), `portal_id`, `organization`, `days_to_deadline`, `estimated_value` and `was_top_pick` (0/1). Rows are kept indefinitely (they are small), are untouched by retention and tender clean-up, and travel in every database backup.
 
+### 4d. `ai_usage_logs` (`v15`, AI token & spend telemetry)
+
+Tracks token consumption, prompt-cache hit ratios, and estimated USD spend across Text AI and Vision OCR calls via `aiUsageRepo.ts` (pruned after 90 days by `pruneOldAiUsageLogs`):
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `id` | `TEXT` | `PRIMARY KEY` | UUID row identifier. |
+| `created_at` | `TEXT` | `NOT NULL DEFAULT CURRENT_TIMESTAMP` | UTC insertion timestamp. |
+| `pkt_date` | `TEXT` | `NOT NULL` | Pakistan calendar date (`YYYY-MM-DD`, indexed). |
+| `tool_id` | `TEXT` | `NOT NULL` | Originating `AiToolId` (`proposal_studio`, `gap_analysis`, `auto_brief`, etc.). |
+| `provider` | `TEXT` | `NOT NULL` | Protocol provider (`openai` or `anthropic`). |
+| `model` | `TEXT` | `NOT NULL` | Executed model ID (`deepseek-flash`, `deepseek-v4-pro`, etc.). |
+| `prompt_tokens` | `INTEGER` | `NOT NULL DEFAULT 0` | Total input tokens (cached + uncached). |
+| `cache_hit_tokens` | `INTEGER` | `NOT NULL DEFAULT 0` | Prefix-cache hit input tokens. |
+| `cache_miss_tokens` | `INTEGER` | `NOT NULL DEFAULT 0` | Uncached input tokens. |
+| `completion_tokens` | `INTEGER` | `NOT NULL DEFAULT 0` | Generated output tokens. |
+| `estimated_cost_usd` | `REAL` | `NOT NULL DEFAULT 0` | Estimated USD cost (including DeepSeek off-peak 50% discount). |
+
 ---
 
 ### 5. `portal_health`
@@ -436,6 +456,7 @@ Key-value storage for application configuration managed directly via the UI:
 - `bid_folders_enabled` (`true`/`false`, default off), `bid_folders_root` (default `%OneDrive%\DNK Work\Opportunities`), `bid_folders_inbox_subfolder` (default `To Be Decided`) and `bid_folders_pending` (JSON list of tender ids whose OneDrive folder is still to be made): OneDrive bid folders (`services/bidFolderSync.ts`). Folder state lives on disk in each folder's `.tender-tracker.json` marker, not in a table.
 - `toast_alerts_enabled` (`true`/`false`, default `true`) and `toast_min_match_score` (integer `50..100`, default `80`): Windows tray toast alerts for high-match new tenders, 24h deadlines and new corrigenda (`getDesktopAlertSummary`, Upgrade 4.3).
 - `deepseek_api_key` (sealed; also holds an Anthropic `sk-ant-` key when Claude is the text provider), `deepseek_base_url` (default `https://api.deepseek.com/v1`), `deepseek_model` (default `deepseek-flash`), `text_ai_fallback_model` (optional global fallback model ID), and `text_ai_tool_models` (JSON map of per-feature overrides `{enabled, model, fallbackModel, provider, protocol}` across all 10 AI features, including `auto_brief` and `vault_ocr`): text AI provider settings saved by `POST /api/ai/text-config`; the base key/URL/model fall back to the matching `DEEPSEEK_*` environment variables.
+- `ai_daily_spend_cap_usd` (decimal string, `0` / `null` = unlimited), `ai_offpeak_batch_only` (`true`/`false`, default `false` — defers `Worth-a-Look` and background `Auto-Brief` to DeepSeek's 16:30–00:30 UTC off-peak 50% window), and `ai_auto_prepare_on_track` (`true`/`false`, default `false` — automatically triggers `prepareBidWorkspace` when tracking an opportunity into `Under Review` / `Preparing Bid`): Phase 3–4 cost guardrails and bid automation toggles configured in **Settings & data → AI & quotas**.
 - `last_retention_run`: Timestamp of the last retention cycle (`retention.ts`).
 - `dossier_text_classify_v1` and the `migration_*` keys named in the migration list above: one-time sentinels that stop a backfill from running twice.
 - `last_full_scan_at`: Timestamp when the last full multi-portal scan completed (`F5`).

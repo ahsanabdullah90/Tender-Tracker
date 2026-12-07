@@ -15,6 +15,7 @@ import fs from 'fs';
 import {
   clearAllTenders,
   countTenderEmbeddingsBySpace,
+  getAiUsageSummary,
   getStorageStats,
   pruneDossiersForPassed,
   getGeminiApiKey,
@@ -170,6 +171,7 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
       failed_doc_jobs: listFailedDocumentJobs(50),
       retention: getRetentionStatus(),
       ingest_budgets: getIngestBudgetSettings(),
+      ai_usage: getAiUsageSummary(30),
       usd_to_pkr_rate: getUsdToPkrRate(),
       toast_alerts: getToastAlertSettings(),
       // Upgrade 5.3: Claude Vision stands in when Gemini is unconfigured or cooling down

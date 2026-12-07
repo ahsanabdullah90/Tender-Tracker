@@ -12,6 +12,7 @@ import type {
   Tender
 } from '../../../shared/types.js';
 import { PACK_TITLES } from './proposalShared.js';
+import { buildSharedBidContextPrefix, FIRM_BID_SYSTEM_PROMPT } from './proposalPromptContext.js';
 
 /** AI-assisted (RAG-grounded) proposal Markdown drafting with a deterministic fallback. */
 
@@ -23,9 +24,10 @@ export async function draftMarkdownWithAiOrFallback(params: {
   verifiedCards: KnowledgeCard[];
   forms: RfpPrescribedForm[];
   ragExcerpts: string;
+  extractedText?: string;
   outline?: ProposalOutlineSection[];
 }): Promise<string> {
-  const { tender, packType, lead, jvPartners, verifiedCards, forms, ragExcerpts, outline } = params;
+  const { tender, packType, lead, jvPartners, verifiedCards, forms, ragExcerpts, extractedText, outline } = params;
   const gapReport = tender.gap_report as GapReport | null;
   const relevantForms = forms.filter(f => f.status !== 'skip' && f.target_pack === packType);
 
@@ -175,38 +177,32 @@ export async function draftMarkdownWithAiOrFallback(params: {
     hasTextAiEngine() &&
     tryConsumeDailyAiText()
   ) {
-    const sanitizeCompanyForAi = (company: CompanyProfile | null | undefined) => {
-      if (!company) return null;
-      const {
-        logo_path: _logo,
-        letterhead_path: _letterhead,
-        ...rest
-      } = company as CompanyProfile & {
-        logo_path?: string | null;
-        letterhead_path?: string | null;
-      };
-      return rest;
-    };
-    const prompt = `You are drafting ${PACK_TITLES[packType]} in English for a Pakistani procurement bid.
-STRICT FACT-LOCK RULE: Use ONLY verified facts from the Firm Vault data below. Never invent contract values, dates, personnel names, or registrations. If a required fact is missing, insert "[ACTION REQUIRED: <what is needed>]".
+    const companies = [lead, ...jvPartners].filter((c): c is CompanyProfile => Boolean(c));
+    const sharedPrefix = buildSharedBidContextPrefix({
+      tender,
+      extractedText: extractedText || '',
+      companies,
+      verifiedCards,
+      maxRfpChars: 48_000
+    });
 
-Opportunity: ${tender.title} (${tender.reference_no || 'N/A'})
-Agency: ${tender.organization}
-Lead Bidder: ${JSON.stringify(sanitizeCompanyForAi(lead))}
-JV Partners: ${JSON.stringify(jvPartners.map(sanitizeCompanyForAi))}
-Verified Knowledge Cards: ${JSON.stringify(verifiedCards.slice(0, 20))}
+    const prompt = `${sharedPrefix}
+
+${gapReport ? `Compliance Gap Report:\n${JSON.stringify(gapReport)}` : ''}
 Included RFP Prescribed Forms: ${JSON.stringify(relevantForms)}
 ${outline ? `Approved Outline: ${JSON.stringify(outline)}` : ''}
 Reference Excerpts:
-${ragExcerpts.slice(0, 4000)}
+${ragExcerpts.slice(0, 6000) || 'None'}
 
-Write clean Markdown with #, ##, ### headings and bullet points.`;
+=== TASK: DRAFT ${PACK_TITLES[packType]} ===
+Write clean, thorough Markdown with #, ##, ### headings and bullet points tailored to the full RFP requirements above. Use ONLY verified facts from Firm Vault data and RFP details; insert "[ACTION REQUIRED: <what is needed>]" wherever evidence is missing.`;
 
     if (getDeepSeekApiKey()) {
       const out = await callTextAiCompletion({
-        systemPrompt: 'Write concise, formal procurement proposal prose in English following strict Fact-Lock rules.',
+        systemPrompt: FIRM_BID_SYSTEM_PROMPT,
         userPrompt: prompt,
         temperature: 0.2,
+        maxTokens: 4096,
         privacyClass: 'firm_private',
         toolId: 'proposal_studio'
       });

@@ -14,6 +14,7 @@ import { asErrorLike } from '../../../shared/errors.js';
 import { KeywordAssistSettings } from './KeywordAssistSettings';
 import { ToolModelRoutingPanel } from './ToolModelRoutingPanel';
 import { IngestBudgetsSection } from './IngestBudgetsSection';
+import { AiUsageSection } from './AiUsageSection';
 
 interface AiSettingsPanelProps {
   storage: StorageSummary | null;
@@ -44,8 +45,15 @@ export function AiSettingsPanel({
   const [textAiSaving, setTextAiSaving] = useState(false);
   const [textAiDirty, setTextAiDirty] = useState(false);
   const [budgetsDirty, setBudgetsDirty] = useState(false);
+  const [usageDirty, setUsageDirty] = useState(false);
   const [keywordDirty, setKeywordDirty] = useState(false);
-  const dirty = textAiDirty || budgetsDirty || keywordDirty || aiKeyInput.trim() !== '' || textAiKeyInput.trim() !== '';
+  const dirty =
+    textAiDirty ||
+    budgetsDirty ||
+    usageDirty ||
+    keywordDirty ||
+    aiKeyInput.trim() !== '' ||
+    textAiKeyInput.trim() !== '';
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
@@ -443,6 +451,14 @@ export function AiSettingsPanel({
         onMessage={onMessage}
         onReload={onReload}
         onDirtyChange={setBudgetsDirty}
+      />
+
+      <AiUsageSection
+        usage={storage?.ai_usage}
+        budgets={storage?.ingest_budgets}
+        onMessage={onMessage}
+        onReload={onReload}
+        onDirtyChange={setUsageDirty}
       />
     </div>
   );

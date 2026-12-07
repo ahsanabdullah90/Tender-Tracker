@@ -20,15 +20,16 @@ import {
   listRfpForms,
   updateRfpFormStatus
 } from '../db/index.js';
-import { detectRfpPrescribedForms } from '../services/rfpFormsDetector.js';
+import { detectRfpPrescribedFormsWithAi } from '../services/rfpFormsDetector.js';
 import {
   approveAndBuildCustomDocument,
-  createCustomOutlineDraft,
+  createCustomOutlineDraftWithAi,
   ensureWorkingCopy,
   freezeSubmittedSnapshot,
   generateProposalPack,
   redraftProposalSection
 } from '../services/proposalGenerator.js';
+import { prepareBidWorkspace } from '../services/bidPrepService.js';
 import { promoteDraftToVault } from '../services/vaultCardExtractor.js';
 import { PROPOSAL_PACK_TYPES } from '../../shared/types.js';
 import { asErrorLike } from '../../shared/errors.js';
@@ -68,6 +69,11 @@ const approveOutlineSchema = v.object({
   )
 });
 
+const prepareBidSchema = v.object({
+  force: v.optional(v.boolean()),
+  includeTechnicalPack: v.optional(v.boolean())
+});
+
 const downloadQuerySchema = v.object({
   kind: v.optional(v.oneOf(['docx', 'working', 'xlsx'] as const))
 });
@@ -85,12 +91,26 @@ export function createProposalsRouter(): Router {
     });
   });
 
-  router.post('/:tenderId/forms/detect', (req: Request, res: Response) => {
-    const tender = getTenderById(req.params.tenderId);
-    if (!tender) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
-    const forms = detectRfpPrescribedForms(req.params.tenderId);
-    res.json({ success: true, forms });
-  });
+  router.post(
+    '/:tenderId/forms/detect',
+    asyncHandler(async (req: Request, res: Response) => {
+      const tender = getTenderById(req.params.tenderId);
+      if (!tender) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+      const result = await detectRfpPrescribedFormsWithAi(req.params.tenderId);
+      res.json({ success: true, forms: result.forms, mode: result.mode });
+    })
+  );
+
+  router.post(
+    '/:tenderId/prepare-bid',
+    validateBody(prepareBidSchema),
+    asyncHandler(async (req: Request, res: Response) => {
+      const body = getValidatedBody<InferSchema<typeof prepareBidSchema>>(res, req);
+      const result = await prepareBidWorkspace(req.params.tenderId, body);
+      if (!result) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+      res.json({ success: true, ...result });
+    })
+  );
 
   router.patch('/forms/:formId', validateBody(updateFormStatusSchema), (req: Request, res: Response) => {
     const { status } = getValidatedBody<InferSchema<typeof updateFormStatusSchema>>(res, req);
@@ -172,12 +192,16 @@ export function createProposalsRouter(): Router {
     })
   );
 
-  router.post('/:tenderId/custom-outline', validateBody(createOutlineSchema), (req: Request, res: Response) => {
-    const { title, topic } = getValidatedBody<InferSchema<typeof createOutlineSchema>>(res, req);
-    const draft = createCustomOutlineDraft({ tenderId: req.params.tenderId, title, topic });
-    if (!draft) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
-    res.status(201).json({ success: true, draft });
-  });
+  router.post(
+    '/:tenderId/custom-outline',
+    validateBody(createOutlineSchema),
+    asyncHandler(async (req: Request, res: Response) => {
+      const { title, topic } = getValidatedBody<InferSchema<typeof createOutlineSchema>>(res, req);
+      const result = await createCustomOutlineDraftWithAi({ tenderId: req.params.tenderId, title, topic });
+      if (!result) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+      res.status(201).json({ success: true, draft: result.draft, mode: result.mode });
+    })
+  );
 
   router.post(
     '/drafts/:draftId/approve-outline',

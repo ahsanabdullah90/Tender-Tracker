@@ -12,6 +12,8 @@ import {
   getGeminiApiKey,
   getMatchTracks,
   getUncheckedFilteredTitles,
+  isAiOffPeakBatchOnly,
+  isWithinDeepSeekOffPeakUtc,
   resolveTextAiConfigForTool,
   saveWorthALookResults,
   setAppSetting,
@@ -37,7 +39,7 @@ export interface WorthALookReport {
   checked: number;
   flagged: number;
   usedAi: boolean;
-  skipped?: 'already_ran_today' | 'nothing_to_check';
+  skipped?: 'already_ran_today' | 'nothing_to_check' | 'waiting_for_offpeak';
 }
 
 const WORTH_RESPONSE_SCHEMA = {
@@ -125,10 +127,13 @@ async function askWorthAi(
  * did not make the cut are settled as not worth a look; the rest wait for the next day. A failed
  * Gemini call settles nothing, so those titles still get an AI look the next day.
  */
-export async function runWorthALookCheck(options: { force?: boolean } = {}): Promise<WorthALookReport> {
-  const today = getPktDateKey();
+export async function runWorthALookCheck(options: { force?: boolean; nowMs?: number } = {}): Promise<WorthALookReport> {
+  const today = getPktDateKey(options.nowMs);
   if (!options.force && getAppSetting(WORTH_A_LOOK_LAST_RUN_SETTING) === today) {
     return { checked: 0, flagged: 0, usedAi: false, skipped: 'already_ran_today' };
+  }
+  if (!options.force && isAiOffPeakBatchOnly() && !isWithinDeepSeekOffPeakUtc(options.nowMs)) {
+    return { checked: 0, flagged: 0, usedAi: false, skipped: 'waiting_for_offpeak' };
   }
   const candidates = getUncheckedFilteredTitles(WORTH_A_LOOK_SCAN_LIMIT);
   if (candidates.length === 0) return { checked: 0, flagged: 0, usedAi: false, skipped: 'nothing_to_check' };

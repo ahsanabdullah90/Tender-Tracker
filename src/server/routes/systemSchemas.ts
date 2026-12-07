@@ -55,7 +55,14 @@ export const ingestBudgetsSchema = v.object({
   visionCallsPerDay: v.optional(v.number({ integer: true, min: 0, max: 5000 })),
   aiTextCallsPerDay: v.optional(v.number({ integer: true, min: 0, max: 5000 })),
   keywordAssistEnabled: v.optional(v.boolean()),
-  keywordCallsPerDay: v.optional(v.number({ integer: true, min: 0, max: 500 }))
+  keywordCallsPerDay: v.optional(v.number({ integer: true, min: 0, max: 500 })),
+  dailySpendCapUsd: v.optional(v.number({ min: 0, max: 1000 })),
+  offPeakBatchOnly: v.optional(v.boolean()),
+  autoPrepareOnTrack: v.optional(v.boolean())
+});
+
+export const aiUsageQuerySchema = v.object({
+  days: v.optional(v.number({ coerce: true, integer: true, min: 1, max: 365 }))
 });
 
 export const aiConfigSchema = v.object({

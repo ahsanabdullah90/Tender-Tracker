@@ -77,3 +77,38 @@ export interface TriageDecisionRow {
   estimated_value: string | null;
   was_top_pick: number;
 }
+
+/** Aggregated totals queried from `ai_usage_logs`. */
+export interface AiUsageAggregateRow {
+  calls: number;
+  prompt_tokens: number;
+  cache_hit_tokens: number;
+  cache_miss_tokens: number;
+  completion_tokens: number;
+  estimated_cost_usd: number;
+}
+
+/** Per-tool breakdown row from `ai_usage_logs`. */
+export interface AiUsageToolRow {
+  tool_id: string;
+  calls: number;
+  prompt_tokens: number;
+  cache_hit_tokens: number;
+  completion_tokens: number;
+  estimated_cost_usd: number;
+}
+
+/** Per-model breakdown row from `ai_usage_logs`. */
+export interface AiUsageModelRow {
+  model: string;
+  calls: number;
+  prompt_tokens: number;
+  cache_hit_tokens: number;
+  completion_tokens: number;
+  estimated_cost_usd: number;
+}
+
+/** Today's spend sum row from `ai_usage_logs`. */
+export interface AiSpendRow {
+  spend: number;
+}

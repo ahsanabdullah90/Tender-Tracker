@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FileSpreadsheet, FileText, Lock, RefreshCw, Sparkles } from 'lucide-react';
+import type { BidPrepStepsSummary } from '../../../shared/aiUsageTypes';
 import type {
   ProposalDraft,
   ProposalPackType,
@@ -20,6 +21,7 @@ import { asErrorLike } from '../../../shared/errors.js';
 
 interface ProposalStudioSectionProps {
   tender: Tender;
+  onTenderUpdated?: (tender: Tender) => void;
 }
 
 const PACK_OPTIONS: Array<{ type: ProposalPackType; label: string }> = [
@@ -30,7 +32,7 @@ const PACK_OPTIONS: Array<{ type: ProposalPackType; label: string }> = [
   { type: 'financial_framework', label: 'Financial framework (A4 Excel)' }
 ];
 
-export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
+export function ProposalStudioSection({ tender, onTenderUpdated }: ProposalStudioSectionProps) {
   const [forms, setForms] = useState<RfpPrescribedForm[]>([]);
   const [drafts, setDrafts] = useState<ProposalDraft[]>([]);
   const [snapshots, setSnapshots] = useState<ProposalSnapshot[]>([]);
@@ -77,14 +79,53 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
     setDetectingForms(true);
     setMessage(null);
     try {
-      const res = await apiMutate<{ forms: RfpPrescribedForm[] }>(`/api/proposals/${targetId}/forms/detect`, 'POST');
+      const res = await apiMutate<{ forms: RfpPrescribedForm[]; mode?: string }>(
+        `/api/proposals/${targetId}/forms/detect`,
+        'POST'
+      );
       if (activeTenderIdRef.current !== targetId) return;
       setForms(res.forms || []);
-      setMessage(`Detected ${res.forms?.length || 0} prescribed RFP form(s).`);
+      setMessage(
+        `Detected ${res.forms?.length || 0} prescribed RFP form(s)${res.mode === 'hybrid_ai' ? ' (AI + regex)' : ''}.`
+      );
     } catch {
       if (activeTenderIdRef.current === targetId) setMessage('Could not scan for prescribed RFP forms.');
     } finally {
       if (activeTenderIdRef.current === targetId) setDetectingForms(false);
+    }
+  };
+
+  const handlePrepareBid = async () => {
+    const targetId = tender.id;
+    setBusyPack('prepare_bid');
+    setMessage(null);
+    try {
+      const res = await apiMutate<{
+        tender: Tender;
+        forms: RfpPrescribedForm[];
+        drafts: ProposalDraft[];
+        steps: BidPrepStepsSummary;
+      }>(`/api/proposals/${targetId}/prepare-bid`, 'POST', {});
+      if (activeTenderIdRef.current !== targetId) return;
+      setForms(res.forms || []);
+      setDrafts(res.drafts || []);
+      onTenderUpdated?.(res.tender);
+      const doneSteps = [
+        res.steps.leadAssigned ? 'Lead assigned' : null,
+        res.steps.gapAnalysisRan ? 'Gap analysis ready' : null,
+        res.steps.formsDetected ? `${res.forms?.length ?? 0} form(s) scanned` : null,
+        res.steps.pack1Generated ? 'Pack 1 drafted' : null
+      ].filter(Boolean);
+      setMessage(
+        doneSteps.length > 0
+          ? `Bid workspace prepared: ${doneSteps.join(', ')}.`
+          : 'Bid workspace is already prepared for this tender.'
+      );
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
+      if (activeTenderIdRef.current === targetId) setMessage(err?.message || 'Could not prepare bid workspace.');
+    } finally {
+      if (activeTenderIdRef.current === targetId) setBusyPack(null);
     }
   };
 
@@ -234,6 +275,10 @@ export function ProposalStudioSection({ tender }: ProposalStudioSectionProps) {
           </h3>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="primary" onClick={() => void handlePrepareBid()} disabled={busyPack !== null}>
+            <Sparkles className="h-3.5 w-3.5" />
+            {busyPack === 'prepare_bid' ? 'Preparing bid…' : 'Prepare bid'}
+          </Button>
           <Button size="sm" variant="secondary" onClick={() => void handleDetectForms()} disabled={detectingForms}>
             <RefreshCw
               aria-hidden="true"

@@ -27,7 +27,8 @@ import {
   getPortalTenderSummary,
   getTenderBidTeam,
   setTenderBidTeam,
-  getAgencyHistorySummary
+  getAgencyHistorySummary,
+  isAutoPrepareOnTrackEnabled
 } from '../db/index.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from '../runtime/context.js';
 import { TENDER_STATUSES } from '../../shared/types.js';
@@ -42,6 +43,7 @@ import { registerTenderDocumentRoutes } from './tenderDocumentRoutes.js';
 import { registerBidFolderRoutes } from './tenderBidFolderRoutes.js';
 import { registerFilteredTenderRoutes } from './tenderFilteredRoutes.js';
 import { defaultBidFolderSync } from '../services/bidFolderSync.js';
+import { prepareBidWorkspace } from '../services/bidPrepService.js';
 
 const listTendersQuerySchema = v.object({
   track: v.optional(v.string()),
@@ -231,6 +233,12 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
     });
     // OneDrive bid folder follows the stage in the background; a folder problem never blocks tracking.
     void defaultBidFolderSync.onStatusChanged(req.params.id).catch(err => reportIgnoredError('BidFolders', err));
+    // Opt-in one-click bid prep when transitioning into Under Review / Preparing Bid from outside the pipeline.
+    const isTrackedStage = status === 'Under Review' || status === 'Preparing Bid';
+    const wasTrackedStage = before.pipeline_status === 'Under Review' || before.pipeline_status === 'Preparing Bid';
+    if (isTrackedStage && !wasTrackedStage && isAutoPrepareOnTrackEnabled()) {
+      void prepareBidWorkspace(req.params.id).catch(err => reportIgnoredError('BidPrep', err));
+    }
     res.json({ success: true, status });
   });
 

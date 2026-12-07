@@ -1,4 +1,15 @@
 import { getPktDateKey } from '../../shared/pktDate.js';
+import {
+  getAiDailySpendCapUsd,
+  getTodayAiSpendUsd,
+  isAiOffPeakBatchOnly,
+  isAutoPrepareOnTrackEnabled,
+  isDailySpendCapReached,
+  isWithinDeepSeekOffPeakUtc,
+  setAiDailySpendCapUsd,
+  setAiOffPeakBatchOnly,
+  setAutoPrepareOnTrackEnabled
+} from '../db/index.js';
 import { getAppSetting, setAppSetting } from '../db/repositories/systemRepo.js';
 
 /**
@@ -99,6 +110,7 @@ function todayAiTextKey(): string {
  * budget; false once it is used up (docs/16 C3).
  */
 export function tryConsumeDailyAiText(): boolean {
+  if (isDailySpendCapReached()) return false;
   const limit = intSetting('ingest_ai_text_calls_per_day', INGEST_DEFAULTS.aiTextCallsPerDay);
   const key = todayAiTextKey();
   const used = parseInt(getAppSetting(key) || '0', 10) || 0;
@@ -116,6 +128,7 @@ export function getDailyAiTextUsage(): { used: number; limit: number } {
 
 /** Spends one Vision call from the background worker's daily budget; false once it is used up. */
 export function tryConsumeDailyVision(): boolean {
+  if (isDailySpendCapReached()) return false;
   const limit = intSetting('ingest_vision_calls_per_day', INGEST_DEFAULTS.visionCallsPerDay);
   const key = todayKey();
   const used = parseInt(getAppSetting(key) || '0', 10) || 0;
@@ -168,6 +181,11 @@ export interface IngestBudgetSettings {
   keywordAssistEnabled: boolean;
   keywordCallsPerDay: number;
   dailyKeywordUsed: number;
+  dailySpendCapUsd: number;
+  dailySpendUsd: number;
+  offPeakBatchOnly: boolean;
+  isOffPeakNow: boolean;
+  autoPrepareOnTrack: boolean;
 }
 
 export function getIngestBudgetSettings(): IngestBudgetSettings {
@@ -184,7 +202,12 @@ export function getIngestBudgetSettings(): IngestBudgetSettings {
     dailyAiTextUsed: aiText.used,
     keywordAssistEnabled: isKeywordAssistEnabled(),
     keywordCallsPerDay: keyword.limit,
-    dailyKeywordUsed: keyword.used
+    dailyKeywordUsed: keyword.used,
+    dailySpendCapUsd: getAiDailySpendCapUsd(),
+    dailySpendUsd: getTodayAiSpendUsd(),
+    offPeakBatchOnly: isAiOffPeakBatchOnly(),
+    isOffPeakNow: isWithinDeepSeekOffPeakUtc(),
+    autoPrepareOnTrack: isAutoPrepareOnTrackEnabled()
   };
 }
 
@@ -197,6 +220,9 @@ export function updateIngestBudgetSettings(
     aiTextCallsPerDay: number;
     keywordAssistEnabled: boolean;
     keywordCallsPerDay: number;
+    dailySpendCapUsd: number;
+    offPeakBatchOnly: boolean;
+    autoPrepareOnTrack: boolean;
   }>
 ): IngestBudgetSettings {
   if (input.keywordAssistEnabled !== undefined) {
@@ -225,6 +251,15 @@ export function updateIngestBudgetSettings(
   if (input.visionCallsPerDay !== undefined) {
     const val = Math.max(0, Math.min(5000, Math.round(Number(input.visionCallsPerDay))));
     if (Number.isFinite(val)) setAppSetting('ingest_vision_calls_per_day', String(val));
+  }
+  if (input.dailySpendCapUsd !== undefined) {
+    setAiDailySpendCapUsd(Number(input.dailySpendCapUsd));
+  }
+  if (input.offPeakBatchOnly !== undefined) {
+    setAiOffPeakBatchOnly(Boolean(input.offPeakBatchOnly));
+  }
+  if (input.autoPrepareOnTrack !== undefined) {
+    setAutoPrepareOnTrackEnabled(Boolean(input.autoPrepareOnTrack));
   }
   return getIngestBudgetSettings();
 }

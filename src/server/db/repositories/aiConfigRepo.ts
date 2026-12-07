@@ -11,6 +11,9 @@ import { getDeepSeekConfig } from './systemRepo.js';
 
 export const TEXT_AI_FALLBACK_MODEL_KEY = 'text_ai_fallback_model';
 export const TEXT_AI_TOOL_MODELS_KEY = 'text_ai_tool_models';
+export const AI_DAILY_SPEND_CAP_USD_KEY = 'ai_daily_spend_cap_usd';
+export const AI_OFFPEAK_BATCH_ONLY_KEY = 'ai_offpeak_batch_only';
+export const AI_AUTO_PREPARE_ON_TRACK_KEY = 'ai_auto_prepare_on_track';
 
 const VALID_PROVIDER_MODES = new Set<AiToolProviderMode>(['auto', 'text_ai', 'gemini']);
 const VALID_PROTOCOL_MODES = new Set<AiToolProtocolMode>(['auto', 'openai', 'anthropic']);
@@ -132,4 +135,40 @@ export function resolveTextAiConfigForTool(toolId?: AiToolId): ResolvedToolAiCon
     protocol: toolCfg?.protocol ?? 'auto',
     hasExplicitModel: Boolean(explicitModel)
   };
+}
+
+export function getAiDailySpendCapUsd(): number {
+  const raw = getAppSetting(AI_DAILY_SPEND_CAP_USD_KEY);
+  const parsed = raw ? parseFloat(raw) : NaN;
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+}
+
+export function setAiDailySpendCapUsd(usd: number | null): number {
+  if (usd === null || !Number.isFinite(usd) || usd <= 0) {
+    setAppSetting(AI_DAILY_SPEND_CAP_USD_KEY, null);
+    return 0;
+  }
+  const clamped = Math.min(1000, Math.round(usd * 100) / 100);
+  if (clamped <= 0) {
+    setAppSetting(AI_DAILY_SPEND_CAP_USD_KEY, null);
+    return 0;
+  }
+  setAppSetting(AI_DAILY_SPEND_CAP_USD_KEY, clamped.toFixed(2));
+  return clamped;
+}
+
+export function isAiOffPeakBatchOnly(): boolean {
+  return getAppSetting(AI_OFFPEAK_BATCH_ONLY_KEY) === 'true';
+}
+
+export function setAiOffPeakBatchOnly(enabled: boolean): void {
+  setAppSetting(AI_OFFPEAK_BATCH_ONLY_KEY, enabled ? 'true' : 'false');
+}
+
+export function isAutoPrepareOnTrackEnabled(): boolean {
+  return getAppSetting(AI_AUTO_PREPARE_ON_TRACK_KEY) === 'true';
+}
+
+export function setAutoPrepareOnTrackEnabled(enabled: boolean): void {
+  setAppSetting(AI_AUTO_PREPARE_ON_TRACK_KEY, enabled ? 'true' : 'false');
 }
