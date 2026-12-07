@@ -4,6 +4,9 @@ import {
   type AiProcessingWindowConfig
 } from '../../../shared/aiSchedule.js';
 import {
+  AI_TOOL_PROVIDER_MODES,
+  isClaudeModelId,
+  isDeepSeekOpenAiEndpoint,
   isValidAiToolId,
   type AiToolId,
   type AiToolProtocolMode,
@@ -12,7 +15,7 @@ import {
   type AiToolRoutingMap
 } from '../../../shared/aiTools.js';
 import { getAppSetting, setAppSetting } from './appSettingsRepo.js';
-import { getDeepSeekConfig } from './systemRepo.js';
+import { getAnthropicConfig, getDeepSeekConfig } from './systemRepo.js';
 
 export const TEXT_AI_FALLBACK_MODEL_KEY = 'text_ai_fallback_model';
 export const TEXT_AI_TOOL_MODELS_KEY = 'text_ai_tool_models';
@@ -22,7 +25,7 @@ export const AI_PROCESSING_WINDOW_MODE_KEY = 'ai_processing_window_mode';
 export const AI_PROCESSING_WINDOWS_KEY = 'ai_processing_windows';
 export const AI_AUTO_PREPARE_ON_TRACK_KEY = 'ai_auto_prepare_on_track';
 
-const VALID_PROVIDER_MODES = new Set<AiToolProviderMode>(['auto', 'text_ai', 'gemini']);
+const VALID_PROVIDER_MODES = new Set<AiToolProviderMode>(AI_TOOL_PROVIDER_MODES);
 const VALID_PROTOCOL_MODES = new Set<AiToolProtocolMode>(['auto', 'openai', 'anthropic']);
 
 function sanitizeToolRouteConfig(raw: unknown): AiToolRouteConfig | null {
@@ -112,36 +115,69 @@ export function isAiToolEnabled(toolId: AiToolId): boolean {
   return getTextAiToolModels()[toolId]?.enabled !== false;
 }
 
-/**
- * Resolves the effective Text AI enabled flag, provider, model chain, protocol, and override flags
- * for a given `toolId` (or the default engine when `toolId` is omitted).
- */
-export function resolveTextAiConfigForTool(toolId?: AiToolId): ResolvedToolAiConfig {
-  const baseCfg = getDeepSeekConfig();
-  const globalFallback = getTextAiFallbackModel();
-  const toolCfg = toolId ? getTextAiToolModels()[toolId] : undefined;
-
-  const explicitModel = toolCfg?.model?.trim() || '';
-  const primaryModel = explicitModel || baseCfg.model;
-
+function dedupeModels(models: Array<string | null | undefined>): string[] {
   const seen = new Set<string>();
-  const candidateModels: string[] = [];
-  for (const candidate of [primaryModel, toolCfg?.fallbackModel?.trim(), globalFallback, baseCfg.model]) {
+  const out: string[] = [];
+  for (const raw of models) {
+    const candidate = raw?.trim();
     if (!candidate || seen.has(candidate)) continue;
     seen.add(candidate);
-    candidateModels.push(candidate);
+    out.push(candidate);
   }
+  return out;
+}
+
+/**
+ * Resolves the effective Text AI enabled flag, provider, model chain, protocol, and override flags
+ * for a given `toolId` (or the default engine when `toolId` is omitted). A tool routed to `claude`
+ * gets the dedicated Anthropic key, base URL and model, never the Text AI engine's key.
+ */
+export function resolveTextAiConfigForTool(toolId?: AiToolId): ResolvedToolAiConfig {
+  const toolCfg = toolId ? getTextAiToolModels()[toolId] : undefined;
+  const explicitModel = toolCfg?.model?.trim() || '';
+  const provider = toolCfg?.provider ?? 'auto';
+
+  if (provider === 'claude') {
+    const claude = getAnthropicConfig();
+    // Models picked for another engine (e.g. deepseek-v4-pro left over from the DeepSeek split) are skipped.
+    const claudeModel = isClaudeModelId(explicitModel) ? explicitModel : '';
+    const claudeFallback = isClaudeModelId(toolCfg?.fallbackModel) ? toolCfg?.fallbackModel : undefined;
+    const primaryModel = claudeModel || claude.model;
+    return {
+      enabled: toolCfg?.enabled !== false,
+      apiKey: claude.apiKey,
+      baseUrl: claude.baseUrl,
+      model: primaryModel,
+      candidateModels: dedupeModels([primaryModel, claudeFallback, claude.model]),
+      provider,
+      protocol: 'anthropic',
+      hasExplicitModel: Boolean(claudeModel)
+    };
+  }
+
+  const baseCfg = getDeepSeekConfig();
+  const primaryModel = explicitModel || baseCfg.model;
+  // DeepSeek's /v1 endpoint only speaks the OpenAI format: never send its key there in Anthropic format.
+  const protocol =
+    toolCfg?.protocol === 'anthropic' && isDeepSeekOpenAiEndpoint(baseCfg.baseUrl)
+      ? 'auto'
+      : (toolCfg?.protocol ?? 'auto');
 
   return {
     enabled: toolCfg?.enabled !== false,
     apiKey: baseCfg.apiKey,
     baseUrl: baseCfg.baseUrl,
     model: primaryModel,
-    candidateModels,
-    provider: toolCfg?.provider ?? 'auto',
-    protocol: toolCfg?.protocol ?? 'auto',
+    candidateModels: dedupeModels([primaryModel, toolCfg?.fallbackModel, getTextAiFallbackModel(), baseCfg.model]),
+    provider,
+    protocol,
     hasExplicitModel: Boolean(explicitModel)
   };
+}
+
+/** True when `toolId` resolves to an AI key (Text AI engine or, for Claude-routed tools, the Claude key). */
+export function hasTextAiKeyForTool(toolId?: AiToolId): boolean {
+  return Boolean(resolveTextAiConfigForTool(toolId).apiKey);
 }
 
 export function getAiDailySpendCapUsd(): number {

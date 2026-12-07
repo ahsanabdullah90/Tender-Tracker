@@ -275,7 +275,7 @@ Downloads a CSV export formatted with UTF-8 BOM for Microsoft Excel, prefixing l
 ## 2. Hybrid AI Engines (Text AI Multi-Model Router, Vision OCR & Gemini)
 
 ### `GET /api/ai/status`
-Returns the current Gemini, Text AI (DeepSeek V4 / OpenCode Go / Anthropic / OpenAI-compatible, including `fallbackModel` and `toolModels`), and Vision OCR readiness states (`geminiConfigured`, `claudeConfigured`, `openaiConfigured`, `activeModel`).
+Returns the current Gemini, Text AI (DeepSeek V4 / OpenCode Go / Anthropic / OpenAI-compatible, including `fallbackModel` and `toolModels`), dedicated Claude key (`anthropic: { configured, maskedKey, model, keySource }`, where `keySource` is `own`, `text_ai`, `env` or `null`), and Vision OCR readiness states (`geminiConfigured`, `claudeConfigured`, `openaiConfigured`, `activeModel`).
 - **Response**: `200 OK`
   ```json
   {
@@ -293,6 +293,7 @@ Returns the current Gemini, Text AI (DeepSeek V4 / OpenCode Go / Anthropic / Ope
         "proposal_studio": { "model": "deepseek-v4-pro", "fallbackModel": "deepseek-flash" }
       }
     },
+    "anthropic": { "configured": true, "maskedKey": "sk-a••••4321", "model": "claude-sonnet-5-5", "keySource": "own" },
     "vision": {
       "geminiConfigured": true,
       "claudeConfigured": false,
@@ -313,6 +314,12 @@ Saves or clears the Google AI Studio API key in the `app_settings` SQLite table.
 Configures or clears the Text AI Engine (`deepseek_api_key`, `deepseek_base_url`, `deepseek_model`, `text_ai_fallback_model`, `text_ai_tool_models`) in `app_settings` (enforcing `SEC-5` external HTTP(S) validation on `baseUrl` and validating every `AiToolId` in `toolModels`).
 - **Request Body**: `{"apiKey": "sk-...", "baseUrl": "https://api.deepseek.com/v1", "model": "deepseek-flash", "fallbackModel": "deepseek-flash", "toolModels": {"proposal_studio": {"model": "deepseek-v4-pro"}, "auto_brief": {"enabled": true, "model": "deepseek-flash"}}}` (`enabled: false` disables a feature cleanly across both Text AI and Gemini fallbacks).
 - **Response**: `200 OK` (`{"success": true, "configured": true, "maskedKey": "...", "baseUrl": "...", "model": "...", "fallbackModel": ..., "toolModels": {...}}`).
+- `toolModels.<tool>.provider` is `auto`, `text_ai`, `claude` (the dedicated Claude key below) or `gemini`. `protocol: "anthropic"` is ignored on DeepSeek's OpenAI-format endpoint (`api.deepseek.com` without `/anthropic`). A `claude` tool skips models that do not start with `claude-`.
+
+### `POST /api/ai/anthropic-config`
+Saves the dedicated Anthropic Claude key (`anthropic_api_key`, sealed) and model (`anthropic_model`, default `claude-sonnet-5-5`), used alongside the Text AI engine and Gemini.
+- **Request Body**: `{"apiKey": "sk-ant-...", "model": "claude-haiku-5-5"}` (both optional; `apiKey: ""` removes the key, `model: ""` resets the default).
+- **Response**: `200 OK` (`{"success": true, "configured": true, "maskedKey": "...", "model": "claude-sonnet-5-5", "keySource": "own", "message": "..."}`); the key itself is never returned. `400` on a malformed body.
 
 ### `GET /api/ai/usage`
 Returns aggregated Phase 4 AI token consumption, prefix-cache hit rates, and estimated USD spend from `ai_usage_logs` (`?days=30`, `1..365`), along with `dailySpendCapUsd`, `offPeakBatchOnly`, `autoPrepareOnTrack`, `isOffPeakNow`, `processingWindowMode`, `processingWindows`, `isProcessingWindowOpen`, and `nextProcessingWindowLabel`.
@@ -323,8 +330,8 @@ Fetches available model IDs from `<baseUrl>/models` on the server using the stor
 - **Response**: `200 OK` (`{"success": true, "baseUrl": "...", "models": [...]}`) or `400 Bad Request`.
 
 ### `POST /api/ai/test`
-Sends a lightweight text or vision probe to a configured model (`mode: 'text' | 'vision'`) to verify connectivity, protocol routing, and multimodal support.
-- **Request Body**: `{"model": "deepseek-flash", "baseUrl": "https://api.deepseek.com/v1", "protocol": "auto", "mode": "vision"}`
+Sends a lightweight text or vision probe to a configured model (`mode: 'text' | 'vision'`) to verify connectivity, protocol routing, and multimodal support. `provider: "claude"` probes with the dedicated Claude key on `api.anthropic.com` (ignoring `baseUrl`/`protocol`); otherwise the Text AI engine key is used.
+- **Request Body**: `{"model": "deepseek-flash", "baseUrl": "https://api.deepseek.com/v1", "protocol": "auto", "mode": "vision", "provider": "text_ai"}`
 - **Response**: `200 OK` (`{"success": true, "ok": true, "model": "...", "protocol": "openai", "latencyMs": 420, "message": "..."}`).
 
 ### `POST /api/ai/extract-file`
@@ -547,7 +554,7 @@ Deletes a keyword group through the change engine (recorded and undoable). Retur
 - `POST /api/backups/restore-upload` (Upgrade 4.1): Same restore from a JSON body `{ base64Data }` (decoded size capped at 10 MB by `RESTORE_UPLOAD_MAX_BYTES`); the upload is kept in `data/backups/` as `tender_tracker_upload_<ms>_bundle.zip`. `400` on empty, oversized or invalid bundles.
 
 ### `GET /api/storage`
-Reports disk usage for dossiers, databases, passed tenders, Gemini/DeepSeek AI status (`ai_configured`, `ai_masked_key`, `text_ai_configured`, `text_ai_masked_key`, `text_ai_base_url`, `text_ai_model`), `session_logs`, `failed_doc_jobs` (up to 50 failed document ingest jobs), automated retention status, current document ingest budgets (`ingest_budgets`), 30-day token/cache/spend telemetry (`ai_usage`), the bid-value FX rate `usd_to_pkr_rate` (Upgrade 4.2), `toast_alerts`, `digest: { settings, summary }` (the same data as `GET /api/system/digest`), and `claude_vision: { configured, available }` (Upgrade 5.3: the Text AI engine is native Anthropic Claude with a key, and is not in its 429/5xx cooldown, so it can read scanned documents when Gemini Vision is unconfigured or cooling down).
+Reports disk usage for dossiers, databases, passed tenders, Gemini/DeepSeek AI status (`ai_configured`, `ai_masked_key`, `text_ai_configured`, `text_ai_masked_key`, `text_ai_base_url`, `text_ai_model`), dedicated Claude key status (`anthropic_configured`, `anthropic_masked_key`, `anthropic_model`, `anthropic_key_source`), `session_logs`, `failed_doc_jobs` (up to 50 failed document ingest jobs), automated retention status, current document ingest budgets (`ingest_budgets`), 30-day token/cache/spend telemetry (`ai_usage`), the bid-value FX rate `usd_to_pkr_rate` (Upgrade 4.2), `toast_alerts`, `digest: { settings, summary }` (the same data as `GET /api/system/digest`), and `claude_vision: { configured, available }` (the Vision tool's Engine is Claude or its route is Anthropic, or a Claude key is saved and Engine is Auto, and it is not in its 429/5xx cooldown, so Claude can read scanned documents when Gemini Vision is unconfigured or cooling down).
 
 ### `GET /api/system/toast-alerts` & `POST /api/system/toast-alerts` (Upgrade 4.3)
 Reads or updates the Windows tray toast settings `{ enabled, minMatchScore }` (`toast_alerts_enabled`, `toast_min_match_score`; also returned as `toast_alerts` in `GET /api/storage`). `minMatchScore` must be an integer `50..100` and `enabled` a boolean, otherwise `400 VALIDATION_ERROR`. Returns `{ success, settings }`.

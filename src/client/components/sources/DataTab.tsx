@@ -14,7 +14,7 @@ import { StorageLogsPanel } from './StorageLogsPanel';
 /** Settings sections in order. Sections that save as you change them have no unsaved state. */
 const SECTIONS: { id: SettingsSubTab; label: string; savesInstantly: boolean }[] = [
   { id: 'appearance', label: 'Appearance', savesInstantly: true },
-  { id: 'ai', label: 'AI & quotas', savesInstantly: false },
+  { id: 'ai', label: 'AI Tools', savesInstantly: false },
   { id: 'alerts', label: 'Alerts & export', savesInstantly: false },
   { id: 'onedrive', label: 'OneDrive folders', savesInstantly: true },
   { id: 'storage', label: 'Storage & logs', savesInstantly: true },

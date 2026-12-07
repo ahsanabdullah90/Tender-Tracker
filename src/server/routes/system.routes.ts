@@ -20,6 +20,7 @@ import {
   pruneDossiersForPassed,
   getGeminiApiKey,
   getDeepSeekConfig,
+  getAnthropicConfig,
   setAppSetting,
   getTextAiFallbackModel,
   getTextAiToolModels,
@@ -155,6 +156,7 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
     const key = getGeminiApiKey();
     const maskedKey = maskApiKey(key);
     const deepSeek = getDeepSeekConfig();
+    const claude = getAnthropicConfig();
     const visionCfg = resolveTextAiConfigForTool('vision_ocr');
     const digestSettings = getDigestSettings();
     res.json({
@@ -167,6 +169,10 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
       text_ai_model: deepSeek.model,
       text_ai_fallback_model: getTextAiFallbackModel(),
       text_ai_tool_models: getTextAiToolModels(),
+      anthropic_configured: Boolean(claude.apiKey),
+      anthropic_masked_key: maskApiKey(claude.apiKey),
+      anthropic_model: claude.model,
+      anthropic_key_source: claude.keySource,
       session_logs: listSessionLogs(),
       failed_doc_jobs: listFailedDocumentJobs(50),
       retention: getRetentionStatus(),
@@ -174,7 +180,7 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
       ai_usage: getAiUsageSummary(30),
       usd_to_pkr_rate: getUsdToPkrRate(),
       toast_alerts: getToastAlertSettings(),
-      // Upgrade 5.3: Claude Vision stands in when Gemini is unconfigured or cooling down
+      // Claude Vision (dedicated Claude key) stands in when Gemini is unconfigured or cooling down
       claude_vision: { configured: isAnthropicVisionConfigured(), available: isAnthropicVisionAvailable() },
       openai_vision: {
         configured: isOpenAiVisionConfigured(),

@@ -1,7 +1,7 @@
 import {
   getAppSetting,
   getCompanyById,
-  getDeepSeekApiKey,
+  hasTextAiKeyForTool,
   getGeminiApiKey,
   getTenderBidTeam,
   getTenderById,
@@ -245,9 +245,14 @@ export async function analyzeTenderComplianceGaps(tenderId: string): Promise<Gap
   });
 
   const allowGeminiPrivate = getAppSetting('allow_gemini_firm_private') === 'true';
-  const hasDeepSeek = Boolean(getDeepSeekApiKey());
+  const hasDeepSeek = hasTextAiKeyForTool('gap_analysis');
   const hasGemini = Boolean(getGeminiApiKey()) && allowGeminiPrivate;
-  if (isAiToolEnabled('gap_analysis') && (hasDeepSeek || hasGemini) && hasTextAiEngine() && tryConsumeDailyAiText()) {
+  if (
+    isAiToolEnabled('gap_analysis') &&
+    (hasDeepSeek || hasGemini) &&
+    hasTextAiEngine('gap_analysis') &&
+    tryConsumeDailyAiText()
+  ) {
     const sharedPrefix = buildSharedBidContextPrefix({
       tender,
       extractedText,
@@ -280,7 +285,7 @@ Return strictly valid JSON with keys:
   - "recommendation": actionable next step
   - "matched_evidence": string[] of matching Vault items if partially satisfied`;
 
-    if (getDeepSeekApiKey()) {
+    if (hasDeepSeek) {
       const res = await callTextAiCompletionDetailed({
         systemPrompt: `${FIRM_BID_SYSTEM_PROMPT}\nReturn strictly valid JSON matching the requested schema.`,
         userPrompt: prompt,

@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { getPktDateKey } from '../../../shared/pktDate.js';
 import { DEFAULT_USD_TO_PKR_RATE } from '../../../shared/currency.js';
+import { CLAUDE_DEFAULT_MODEL } from '../../../shared/aiTools.js';
 import { getPathSizeBytes, resolveSafeSubdir } from '../../domain/fileUtils.js';
 import { db, DOSSIERS_DIR } from '../connection.js';
 import { deleteTenders, NOT_STAGING_SQL } from './tenderLifecycleRepo.js';
@@ -46,22 +47,29 @@ export const DEFAULT_DEEPSEEK_BASE_URL = 'https://api.deepseek.com/v1';
 export const DEFAULT_DEEPSEEK_MODEL = 'deepseek-flash';
 export const DEFAULT_OPENCODE_GO_BASE_URL = 'https://opencode.ai/zen/go/v1';
 export const DEFAULT_ANTHROPIC_BASE_URL = 'https://api.anthropic.com/v1';
-export const DEFAULT_ANTHROPIC_MODEL = 'claude-sonnet-4-20250514';
+export const DEFAULT_ANTHROPIC_MODEL = CLAUDE_DEFAULT_MODEL;
+
+function usableKey(value: string | null | undefined, placeholder: string): string | null {
+  return value && value.trim() && value !== placeholder ? value.trim() : null;
+}
+
+function getTextAiBaseUrl(): string {
+  const raw = getAppSetting('deepseek_base_url') || process.env.DEEPSEEK_BASE_URL || DEFAULT_DEEPSEEK_BASE_URL;
+  return raw.trim().replace(/\/+$/, '');
+}
+
+/** True when the shared Text AI engine itself points at Anthropic (the pre-dedicated-key way to use Claude). */
+export function isTextAiEngineAnthropic(): boolean {
+  return getTextAiBaseUrl().toLowerCase().includes('anthropic.com');
+}
 
 export function getDeepSeekApiKey(): string | null {
-  const dbKey = getAppSetting('deepseek_api_key');
-  if (dbKey && dbKey.trim() && dbKey !== 'MY_DEEPSEEK_API_KEY') {
-    return dbKey.trim();
-  }
-  const envKey = process.env.DEEPSEEK_API_KEY;
-  if (envKey && envKey.trim() && envKey !== 'MY_DEEPSEEK_API_KEY') {
-    return envKey.trim();
-  }
-  const anthropicEnvKey = process.env.ANTHROPIC_API_KEY;
-  if (anthropicEnvKey && anthropicEnvKey.trim() && anthropicEnvKey !== 'MY_ANTHROPIC_API_KEY') {
-    return anthropicEnvKey.trim();
-  }
-  return null;
+  const own =
+    usableKey(getAppSetting('deepseek_api_key'), 'MY_DEEPSEEK_API_KEY') ??
+    usableKey(process.env.DEEPSEEK_API_KEY, 'MY_DEEPSEEK_API_KEY');
+  if (own) return own;
+  // ANTHROPIC_API_KEY fills the shared slot only when that engine is Anthropic, so it is never sent to DeepSeek.
+  return isTextAiEngineAnthropic() ? usableKey(process.env.ANTHROPIC_API_KEY, 'MY_ANTHROPIC_API_KEY') : null;
 }
 
 export function getDeepSeekConfig(): {
@@ -69,13 +77,44 @@ export function getDeepSeekConfig(): {
   baseUrl: string;
   model: string;
 } {
-  const rawBaseUrl = getAppSetting('deepseek_base_url') || process.env.DEEPSEEK_BASE_URL || DEFAULT_DEEPSEEK_BASE_URL;
   const rawModel = getAppSetting('deepseek_model') || process.env.DEEPSEEK_MODEL || DEFAULT_DEEPSEEK_MODEL;
   return {
     apiKey: getDeepSeekApiKey(),
-    baseUrl: rawBaseUrl.trim().replace(/\/+$/, ''),
+    baseUrl: getTextAiBaseUrl(),
     model: rawModel.trim() || DEFAULT_DEEPSEEK_MODEL
   };
+}
+
+/** Where the Claude key comes from: its own sealed setting, the legacy Anthropic Text AI engine, or the env. */
+export type AnthropicKeySource = 'own' | 'text_ai' | 'env' | null;
+
+export interface AnthropicConfig {
+  apiKey: string | null;
+  keySource: AnthropicKeySource;
+  baseUrl: string;
+  model: string;
+}
+
+/**
+ * Dedicated Anthropic Claude key (`anthropic_api_key`, sealed) and model (`anthropic_model`).
+ * Back-compat: with no own key, a Text AI engine already pointed at api.anthropic.com lends its key,
+ * then `ANTHROPIC_API_KEY` is used.
+ */
+export function getAnthropicConfig(): AnthropicConfig {
+  const model = (getAppSetting('anthropic_model') || '').trim() || DEFAULT_ANTHROPIC_MODEL;
+  const base = { baseUrl: DEFAULT_ANTHROPIC_BASE_URL, model };
+  const own = usableKey(getAppSetting('anthropic_api_key'), 'MY_ANTHROPIC_API_KEY');
+  if (own) return { ...base, apiKey: own, keySource: 'own' };
+  const legacy = isTextAiEngineAnthropic() ? getDeepSeekApiKey() : null;
+  if (legacy) return { ...base, apiKey: legacy, keySource: 'text_ai' };
+  const env = usableKey(process.env.ANTHROPIC_API_KEY, 'MY_ANTHROPIC_API_KEY');
+  return { ...base, apiKey: env, keySource: env ? 'env' : null };
+}
+
+export function setAnthropicConfig(input: { apiKey?: string | null; model?: string | null }): AnthropicConfig {
+  if (input.apiKey !== undefined) setAppSetting('anthropic_api_key', input.apiKey?.trim() || null);
+  if (input.model !== undefined) setAppSetting('anthropic_model', input.model?.trim().slice(0, 160) || null);
+  return getAnthropicConfig();
 }
 
 /** Valid operator FX range for `usd_to_pkr_rate` (Upgrade 4.2). */

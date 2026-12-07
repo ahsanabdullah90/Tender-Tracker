@@ -42,7 +42,7 @@ export interface StorageSummary {
   awaiting_scope_count?: number;
   usd_to_pkr_rate?: number;
   toast_alerts?: { enabled: boolean; minMatchScore: number };
-  /** Upgrade 5.3: Anthropic Text AI engine usable as Vision OCR fallback; `available` is false in cooldown. */
+  /** Claude Vision OCR fallback (dedicated Claude key); `available` is false in cooldown. */
   claude_vision?: { configured: boolean; available: boolean };
   /** OpenAI-compatible Vision OCR (e.g., DeepSeek Flash, MiMo) for images and rasterized PDFs. */
   openai_vision?: { configured: boolean; available: boolean; model?: string };
@@ -54,6 +54,11 @@ export interface StorageSummary {
   text_ai_model?: string;
   text_ai_fallback_model?: string | null;
   text_ai_tool_models?: AiToolRoutingMap;
+  /** Dedicated Anthropic Claude key; `anthropic_key_source` says whether it is its own, the Text AI engine's, or env. */
+  anthropic_configured?: boolean;
+  anthropic_masked_key?: string | null;
+  anthropic_model?: string;
+  anthropic_key_source?: 'own' | 'text_ai' | 'env' | null;
   session_logs?: SessionLogMeta[];
   failed_doc_jobs?: FailedDocumentJobEntry[];
   retention?: {
@@ -152,17 +157,23 @@ export interface SourcesScreenProps {
 export const SETTINGS_SECTIONS_CLASS =
   'space-y-4 min-[120rem]:grid min-[120rem]:grid-cols-2 min-[120rem]:items-start min-[120rem]:gap-4 min-[120rem]:space-y-0';
 
+/** A settings card that spans both columns of SETTINGS_SECTIONS_CLASS on wide screens. */
+export const SETTINGS_WIDE_SECTION_CLASS = 'min-[120rem]:col-span-2';
+
 export function DataSection({
   title,
   description,
+  className,
   children
 }: {
   title: string;
   description?: string;
+  /** Extra classes, e.g. SETTINGS_WIDE_SECTION_CLASS to span both columns. */
+  className?: string;
   children: React.ReactNode;
 }) {
   return (
-    <Panel className="p-5">
+    <Panel className={className ? `p-5 ${className}` : 'p-5'}>
       <h2 className="text-base font-bold">{title}</h2>
       {description && <p className="mt-1 text-ink-muted">{description}</p>}
       <div className="mt-4">{children}</div>

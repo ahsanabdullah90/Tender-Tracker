@@ -222,7 +222,7 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
   it('shows the Claude Vision fallback state in the Vision OCR card (Upgrade 5.3)', () => {
     const props = { onStorageChange: vi.fn(), onMessage: vi.fn(), onReload: vi.fn().mockResolvedValue(undefined) };
     const { rerender } = render(<AiSettingsPanel storage={makeStorage()} {...props} />);
-    expect(screen.getByTestId('claude-vision-status')).toHaveTextContent('Off (set Text AI to Anthropic Claude');
+    expect(screen.getByTestId('claude-vision-status')).toHaveTextContent('Off (add a key in the Anthropic Claude card');
 
     rerender(
       <AiSettingsPanel
@@ -246,7 +246,103 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
     expect(screen.getByTestId('claude-vision-status')).toHaveTextContent('Cooling down');
   });
 
-  it('renders all 10 per-feature AI toggles & model assignment rows and persists disabled features', async () => {
+  it('shows a separate Anthropic Claude key card and offers Claude as an engine for firm-private tools', async () => {
+    const user = userEvent.setup();
+    const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ configured: true, maskedKey: 'sk-ant…4321', model: 'claude-sonnet-5-5', keySource: 'own' })
+    } as Response);
+    const onStorageChange = vi.fn();
+    render(
+      <AiSettingsPanel
+        storage={makeStorage({ text_ai_configured: true })}
+        onStorageChange={onStorageChange}
+        onMessage={vi.fn()}
+        onReload={vi.fn().mockResolvedValue(undefined)}
+      />
+    );
+
+    expect(screen.getByText('Anthropic Claude')).toBeInTheDocument();
+    expect(screen.getByTestId('claude-key-status')).toHaveTextContent('Not configured');
+    const keyInput = screen.getByLabelText('Claude API key');
+    expect(keyInput).toHaveAttribute('type', 'password');
+    expect(screen.getByLabelText('Claude model')).toHaveValue('claude-sonnet-5-5');
+
+    await user.type(keyInput, 'sk-ant-new-key-4321');
+    await user.click(screen.getByRole('button', { name: 'Save Claude' }));
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/ai/anthropic-config',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ model: 'claude-sonnet-5-5', apiKey: 'sk-ant-new-key-4321' })
+      })
+    );
+    expect(onStorageChange).toHaveBeenCalled();
+
+    // The Engine choice sits on the row itself, without opening Advanced.
+    const proposalRow = screen.getByTestId('tool-route-proposal_studio');
+    const engine = within(proposalRow).getByLabelText('Proposal Studio provider');
+    expect(within(engine).getByRole('option', { name: /Anthropic Claude/ })).toBeInTheDocument();
+    expect(within(engine).queryByRole('option', { name: 'Gemini only' })).toBeNull();
+    fetchSpy.mockRestore();
+  });
+
+  it('clears a DeepSeek model when a feature is switched to Claude, and says why Claude Vision is off', async () => {
+    const user = userEvent.setup();
+    render(
+      <AiSettingsPanel
+        storage={makeStorage({
+          text_ai_configured: true,
+          anthropic_configured: true,
+          anthropic_model: 'claude-sonnet-5-5',
+          claude_vision: { configured: false, available: false },
+          text_ai_tool_models: { proposal_studio: { model: 'deepseek-v4-pro' } }
+        })}
+        onStorageChange={vi.fn()}
+        onMessage={vi.fn()}
+        onReload={vi.fn().mockResolvedValue(undefined)}
+      />
+    );
+    expect(screen.getByTestId('claude-vision-status')).toHaveTextContent('set Engine for Scanned Document Vision OCR');
+
+    const proposalRow = screen.getByTestId('tool-route-proposal_studio');
+    const modelInput = within(proposalRow).getByLabelText('Proposal Studio model');
+    expect(modelInput).toHaveValue('deepseek-v4-pro');
+    await user.selectOptions(within(proposalRow).getByLabelText('Proposal Studio provider'), 'claude');
+    expect(modelInput).toHaveValue('');
+    expect(modelInput).toHaveAttribute('placeholder', 'Default (claude-sonnet-5-5)');
+    await user.click(within(proposalRow).getByRole('button', { name: 'Advanced' }));
+    expect(within(proposalRow).queryByLabelText('Proposal Studio protocol')).toBeNull();
+  });
+
+  it('says the features stay idle until any AI key is saved, and lists the key cards before the feature table', () => {
+    const { unmount } = render(
+      <AiSettingsPanel
+        storage={makeStorage({ ai_configured: false, text_ai_configured: false })}
+        onStorageChange={vi.fn()}
+        onMessage={vi.fn()}
+        onReload={vi.fn().mockResolvedValue(undefined)}
+      />
+    );
+    expect(screen.getByTestId('ai-no-keys-note')).toHaveTextContent('No AI key is saved yet');
+    const headings = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
+    expect(headings.indexOf('Google Gemini (scanned documents and keyword suggestions)')).toBeLessThan(
+      headings.indexOf('Which AI each feature uses')
+    );
+    unmount();
+
+    render(
+      <AiSettingsPanel
+        storage={makeStorage({ ai_configured: false, text_ai_configured: false, anthropic_configured: true })}
+        onStorageChange={vi.fn()}
+        onMessage={vi.fn()}
+        onReload={vi.fn().mockResolvedValue(undefined)}
+      />
+    );
+    expect(screen.queryByTestId('ai-no-keys-note')).toBeNull();
+  });
+
+  it('renders all 10 per-feature AI rows and persists disabled features', async () => {
     const user = userEvent.setup();
     render(
       <AiSettingsPanel
@@ -285,7 +381,7 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
       })
     } as Response);
 
-    await user.click(screen.getByRole('button', { name: 'Apply DeepSeek V4 split' }));
+    await user.click(screen.getByRole('button', { name: 'Use recommended DeepSeek models' }));
     expect(screen.getByLabelText('Proposal Studio model')).toHaveValue('deepseek-v4-pro');
     expect(screen.getByLabelText('Compliance Gap Analyzer model')).toHaveValue('deepseek-v4-pro');
     expect(screen.getByLabelText('Firm Vault Card Extraction model')).toHaveValue('deepseek-flash');
@@ -301,7 +397,7 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
     // Toggling a feature Off disables its model input and persists enabled: false on save
     await user.click(screen.getByLabelText('Enable Auto-Brief Inbox Documents'));
     expect(screen.getByLabelText('Auto-Brief Inbox Documents model')).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Save tool routing' }));
+    await user.click(screen.getByRole('button', { name: 'Save feature choices' }));
     const lastCall = fetchMock.mock.calls.at(-1);
     const savedBody = JSON.parse(String(lastCall?.[1]?.body)) as {
       toolModels: Record<string, { enabled?: boolean }>;

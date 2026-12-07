@@ -1,4 +1,5 @@
-import { getDeepSeekApiKey, getGeminiApiKey, isAiToolEnabled, resolveTextAiConfigForTool } from '../db/index.js';
+import { getGeminiApiKey, isAiToolEnabled, resolveTextAiConfigForTool } from '../db/index.js';
+import { isNonGeminiProvider, type AiToolId } from '../../shared/aiTools.js';
 import { extractMarkdownLinks, resolveAntiHallucinatedUrl } from '../domain/detailDiscovery.js';
 import { buildSmartTenderDigest } from './documentFieldExtractor.js';
 import {
@@ -16,8 +17,14 @@ import { allGeminiModelsCoolingDown, generateWithFallback, getAiClient } from '.
 
 export { parseAndRepairTenderJson, type OcrExtractedData } from './ocrResponseParser.js';
 export { CANDIDATE_MODELS, generateWithFallback, getAiClient, resetModelCooldownsForTests } from './geminiClient.js';
-export function hasTextAiEngine(): boolean {
-  return Boolean(getDeepSeekApiKey() || getGeminiApiKey());
+/**
+ * True when `toolId` can reach an AI engine: its own key (Text AI, or Claude when routed there) or, unless
+ * it is pinned to a non-Gemini engine, Gemini. Callers check this before spending the daily AI text budget.
+ */
+export function hasTextAiEngine(toolId: AiToolId = 'tender_summary'): boolean {
+  const cfg = resolveTextAiConfigForTool(toolId);
+  const ownEngine = Boolean(cfg.apiKey) && cfg.provider !== 'gemini';
+  return ownEngine || (Boolean(getGeminiApiKey()) && !isNonGeminiProvider(cfg.provider));
 }
 
 /**
@@ -43,8 +50,8 @@ export async function extractTenderFromImage(
     return null;
   }
   const apiKey = getGeminiApiKey();
-  const geminiReady = Boolean(apiKey) && !allGeminiModelsCoolingDown() && visionCfg.provider !== 'text_ai';
-  const preferTextAiVision = visionCfg.provider === 'text_ai' || visionCfg.hasExplicitModel;
+  const geminiReady = Boolean(apiKey) && !allGeminiModelsCoolingDown() && !isNonGeminiProvider(visionCfg.provider);
+  const preferTextAiVision = isNonGeminiProvider(visionCfg.provider) || visionCfg.hasExplicitModel;
   const visionPrompt = `${TENDER_VISION_PROMPT}\n\nReturn one JSON object with these keys: ${JSON.stringify(TENDER_JSON_SCHEMA.properties)}`;
 
   let budgetSpent = Boolean(opts.visionBudgetSpent);
@@ -153,7 +160,7 @@ export async function summarizeTenderTextWithAI(params: {
 }): Promise<OcrExtractedData | null> {
   const toolId = params.toolId ?? 'tender_summary';
   const summaryCfg = resolveTextAiConfigForTool(toolId);
-  if (!summaryCfg.enabled || !hasTextAiEngine() || !params.rawText || !params.rawText.trim()) {
+  if (!summaryCfg.enabled || !hasTextAiEngine(toolId) || !params.rawText || !params.rawText.trim()) {
     return null;
   }
 
@@ -196,7 +203,7 @@ Extract the official tender details into a valid JSON object with these exact ke
     organization: params.organization
   };
 
-  if (getDeepSeekApiKey() && params.preferProvider !== 'gemini' && summaryCfg.provider !== 'gemini') {
+  if (summaryCfg.apiKey && params.preferProvider !== 'gemini' && summaryCfg.provider !== 'gemini') {
     const deepSeekRaw = await callTextAiCompletion({
       systemPrompt: 'Return strictly valid JSON matching the requested schema. Do not include markdown fences.',
       userPrompt: prompt,
@@ -211,7 +218,7 @@ Extract the official tender details into a valid JSON object with these exact ke
     }
   }
 
-  if (summaryCfg.provider === 'text_ai') return null;
+  if (isNonGeminiProvider(summaryCfg.provider)) return null;
   const geminiKey = getGeminiApiKey();
   if (!geminiKey) return null;
 
@@ -286,7 +293,7 @@ export async function extractTenderListFromHtmlWithAI(params: {
 }): Promise<AiScrapedTenderItem[]> {
   const healCfg = resolveTextAiConfigForTool('scraper_heal');
   const hasTextAi = Boolean(healCfg.apiKey) && healCfg.provider !== 'gemini';
-  const apiKey = healCfg.provider === 'text_ai' ? null : getGeminiApiKey();
+  const apiKey = isNonGeminiProvider(healCfg.provider) ? null : getGeminiApiKey();
   if (!healCfg.enabled || (!hasTextAi && !apiKey) || !params.compactedHtml || params.compactedHtml.trim().length < 40) {
     return [];
   }
@@ -427,7 +434,7 @@ export async function discoverTenderLinkWithAI(params: {
 }): Promise<string[]> {
   const healCfg = resolveTextAiConfigForTool('scraper_heal');
   const hasTextAi = Boolean(healCfg.apiKey) && healCfg.provider !== 'gemini';
-  const apiKey = healCfg.provider === 'text_ai' ? null : getGeminiApiKey();
+  const apiKey = isNonGeminiProvider(healCfg.provider) ? null : getGeminiApiKey();
   if (!isAiToolEnabled('scraper_heal') || (!hasTextAi && !apiKey) || !params.links || params.links.length === 0) {
     return [];
   }

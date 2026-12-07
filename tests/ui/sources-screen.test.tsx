@@ -91,7 +91,7 @@ describe('SourcesScreen component', () => {
       />
     );
 
-    expect(screen.getByRole('tab', { name: 'AI & quotas' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'AI Tools' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Alerts & export' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Storage & logs' })).toBeInTheDocument();
   });
@@ -1288,7 +1288,7 @@ describe('SourcesScreen component', () => {
     });
   });
 
-  it('supports Anthropic Claude preset selection and saves native Anthropic endpoint in AI & quotas', async () => {
+  it('supports Anthropic Claude preset selection and saves native Anthropic endpoint in AI Tools', async () => {
     const user = userEvent.setup();
     const fetchSpy = vi
       .spyOn(global, 'fetch')
@@ -1319,8 +1319,8 @@ describe('SourcesScreen component', () => {
               configured: true,
               maskedKey: 'sk-ant…1234',
               baseUrl: 'https://api.anthropic.com/v1',
-              model: 'claude-sonnet-4-20250514',
-              message: 'Text AI Engine (claude-sonnet-4-20250514) saved.'
+              model: 'claude-sonnet-5-5',
+              message: 'Text AI Engine (claude-sonnet-5-5) saved.'
             })
           } as any;
         }
@@ -1348,7 +1348,7 @@ describe('SourcesScreen component', () => {
     await user.selectOptions(presetSelect, 'anthropic');
 
     expect(screen.getByDisplayValue('https://api.anthropic.com/v1')).toBeInTheDocument();
-    expect(screen.getByDisplayValue('claude-sonnet-4-20250514')).toBeInTheDocument();
+    expect(screen.getAllByDisplayValue('claude-sonnet-5-5').length).toBeGreaterThan(0);
 
     await user.type(screen.getByLabelText('Text AI API key'), 'sk-ant-test-key-1234');
     await user.click(screen.getByRole('button', { name: 'Save text AI' }));
@@ -1360,12 +1360,12 @@ describe('SourcesScreen component', () => {
           method: 'POST',
           body: JSON.stringify({
             baseUrl: 'https://api.anthropic.com/v1',
-            model: 'claude-sonnet-4-20250514',
+            model: 'claude-sonnet-5-5',
             apiKey: 'sk-ant-test-key-1234'
           })
         })
       );
-      expect(screen.getByText(/Text AI Engine \(claude-sonnet-4-20250514\) saved\./i)).toBeInTheDocument();
+      expect(screen.getByText(/Text AI Engine \(claude-sonnet-5-5\) saved\./i)).toBeInTheDocument();
     });
   });
 

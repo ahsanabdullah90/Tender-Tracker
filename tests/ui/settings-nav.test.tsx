@@ -14,7 +14,7 @@ describe('Settings & Data sub-nav (3.7)', () => {
     const tabs = screen.getAllByRole('tab');
     expect(tabs.map(t => t.textContent)).toEqual([
       'Appearance',
-      'AI & quotas',
+      'AI Tools',
       'Alerts & export',
       'OneDrive folders',
       'Storage & logs',
@@ -25,13 +25,13 @@ describe('Settings & Data sub-nav (3.7)', () => {
       expect(panel).toHaveAttribute('role', 'tabpanel');
       expect(panel).toHaveAttribute('aria-labelledby', tab.id);
     }
-    expect(screen.getByRole('tab', { name: 'AI & quotas' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'AI Tools' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('moves between sections with arrow keys, Home and End', async () => {
     const user = userEvent.setup();
     render(<DataTab onClearInbox={vi.fn()} onEraseAll={vi.fn()} />);
-    screen.getByRole('tab', { name: 'AI & quotas' }).focus();
+    screen.getByRole('tab', { name: 'AI Tools' }).focus();
     await user.keyboard('{ArrowDown}');
     expect(screen.getByRole('tab', { name: 'Alerts & export' })).toHaveFocus();
     await user.keyboard('{End}');
@@ -47,8 +47,8 @@ describe('Settings & Data sub-nav (3.7)', () => {
     render(<DataTab onClearInbox={vi.fn()} onEraseAll={vi.fn()} />);
     expect(screen.getByTestId('settings-save-state')).toHaveTextContent('All changes saved.');
     await user.type(screen.getByLabelText('Gemini API key'), 'AIza-test');
-    expect(screen.getByTestId('settings-save-state')).toHaveTextContent('Unsaved changes in AI & quotas');
-    expect(screen.getByRole('tab', { name: /AI & quotas\s*\(unsaved changes\)/ })).toBeInTheDocument();
+    expect(screen.getByTestId('settings-save-state')).toHaveTextContent('Unsaved changes in AI Tools');
+    expect(screen.getByRole('tab', { name: /AI Tools\s*\(unsaved changes\)/ })).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Storage & logs' }));
     expect(screen.getByTestId('settings-save-state')).toHaveTextContent('saved as you make them');
   });

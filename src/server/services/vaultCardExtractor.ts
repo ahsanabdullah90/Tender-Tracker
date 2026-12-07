@@ -4,7 +4,7 @@ import {
   FIRM_VAULT_DIR,
   PROPOSALS_DIR,
   getCompanyById,
-  getDeepSeekApiKey,
+  hasTextAiKeyForTool,
   getKnowledgeItemById,
   getProposalDraftById,
   getTenderBidTeam,
@@ -93,7 +93,7 @@ export async function extractCardsFromVaultDocument(itemId: string): Promise<Vau
   let method: 'ai' | 'deterministic' = 'deterministic';
   let candidates: CandidateVaultCard[] = [];
 
-  if (isAiToolEnabled('vault_extract') && getDeepSeekApiKey() && tryConsumeDailyAiText()) {
+  if (isAiToolEnabled('vault_extract') && hasTextAiKeyForTool('vault_extract') && tryConsumeDailyAiText()) {
     const rawAi = await callTextAiCompletion({
       privacyClass: 'firm_private',
       toolId: 'vault_extract',

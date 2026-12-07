@@ -1,4 +1,4 @@
-import { getAppSetting, getDeepSeekApiKey, getGeminiApiKey, isAiToolEnabled } from '../../db/index.js';
+import { getAppSetting, getGeminiApiKey, hasTextAiKeyForTool, isAiToolEnabled } from '../../db/index.js';
 import { callTextAiCompletion } from '../textAiClient.js';
 import { getAiClient, generateWithFallback, hasTextAiEngine } from '../ocrService.js';
 import { tryConsumeDailyAiText } from '../ingestBudget.js';
@@ -169,12 +169,12 @@ export async function draftMarkdownWithAiOrFallback(params: {
   };
 
   const allowGeminiPrivate = getAppSetting('allow_gemini_firm_private') === 'true';
-  const hasDeepSeek = Boolean(getDeepSeekApiKey());
+  const hasDeepSeek = hasTextAiKeyForTool('proposal_studio');
   const hasGemini = Boolean(getGeminiApiKey()) && allowGeminiPrivate;
   if (
     isAiToolEnabled('proposal_studio') &&
     (hasDeepSeek || hasGemini) &&
-    hasTextAiEngine() &&
+    hasTextAiEngine('proposal_studio') &&
     tryConsumeDailyAiText()
   ) {
     const companies = [lead, ...jvPartners].filter((c): c is CompanyProfile => Boolean(c));
@@ -197,7 +197,7 @@ ${ragExcerpts.slice(0, 6000) || 'None'}
 === TASK: DRAFT ${PACK_TITLES[packType]} ===
 Write clean, thorough Markdown with #, ##, ### headings and bullet points tailored to the full RFP requirements above. Use ONLY verified facts from Firm Vault data and RFP details; insert "[ACTION REQUIRED: <what is needed>]" wherever evidence is missing.`;
 
-    if (getDeepSeekApiKey()) {
+    if (hasDeepSeek) {
       const out = await callTextAiCompletion({
         systemPrompt: FIRM_BID_SYSTEM_PROMPT,
         userPrompt: prompt,

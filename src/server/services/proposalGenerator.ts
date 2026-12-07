@@ -4,7 +4,7 @@ import {
   createProposalDraft,
   createProposalSnapshot,
   getAppSetting,
-  getDeepSeekApiKey,
+  hasTextAiKeyForTool,
   getGeminiApiKey,
   getNextDraftVersion,
   getProposalDraftById,
@@ -191,7 +191,7 @@ export async function createCustomOutlineDraftWithAi(params: {
   let outline: ProposalOutlineSection[] | null = null;
   let mode: 'ai' | 'deterministic' = 'deterministic';
 
-  if (isAiToolEnabled('proposal_studio') && getDeepSeekApiKey() && tryConsumeDailyAiText()) {
+  if (isAiToolEnabled('proposal_studio') && hasTextAiKeyForTool('proposal_studio') && tryConsumeDailyAiText()) {
     const { allMembers, verifiedCards } = resolveTeamContext(params.tenderId);
     const extractedText = getTenderExtractedText(params.tenderId);
     const aiOutline = await generateAiCustomOutline({
@@ -403,7 +403,7 @@ export async function redraftProposalSection(params: {
     .filter(Boolean)
     .join('\n\n');
 
-  if (isAiToolEnabled('proposal_studio') && getDeepSeekApiKey() && tryConsumeDailyAiText()) {
+  if (isAiToolEnabled('proposal_studio') && hasTextAiKeyForTool('proposal_studio') && tryConsumeDailyAiText()) {
     const out = await callTextAiCompletion({
       systemPrompt,
       userPrompt,

@@ -1,6 +1,12 @@
-import type { AiToolId, AiToolProtocolMode } from '../../shared/aiTools.js';
+import type { AiToolId, AiToolProtocolMode, AiToolProviderMode } from '../../shared/aiTools.js';
 import { asErrorLike } from '../../shared/errors.js';
-import { getDeepSeekConfig, isDailySpendCapReached, recordAiUsage, resolveTextAiConfigForTool } from '../db/index.js';
+import {
+  getAnthropicConfig,
+  getDeepSeekConfig,
+  isDailySpendCapReached,
+  recordAiUsage,
+  resolveTextAiConfigForTool
+} from '../db/index.js';
 import { validateExternalHttpUrl } from './urlSafety.js';
 import {
   ANTHROPIC_API_VERSION,
@@ -376,14 +382,19 @@ export async function testAiModel(params: {
   baseUrl?: string;
   protocol?: AiToolProtocolMode;
   mode?: 'text' | 'vision';
+  /** `claude` probes with the dedicated Claude key and api.anthropic.com; anything else uses the Text AI engine. */
+  provider?: AiToolProviderMode;
 }): Promise<{ ok: boolean; model: string; protocol: TextAiProtocol; latencyMs: number; message: string }> {
-  const cfg = getDeepSeekConfig();
-  const baseUrl = (params.baseUrl ?? cfg.baseUrl).trim().replace(/\/+$/, '');
-  const model = (params.model ?? cfg.model).trim();
-  const protocol = detectTextAiProtocol(baseUrl, model, params.protocol);
+  const isClaude = params.provider === 'claude';
+  const cfg = isClaude ? getAnthropicConfig() : getDeepSeekConfig();
+  const baseUrl = ((isClaude ? undefined : params.baseUrl) ?? cfg.baseUrl).trim().replace(/\/+$/, '');
+  const model = (params.model || cfg.model).trim();
+  const protocolMode: AiToolProtocolMode | undefined = isClaude ? 'anthropic' : params.protocol;
+  const protocol = detectTextAiProtocol(baseUrl, model, protocolMode);
 
   if (!cfg.apiKey) {
-    return { ok: false, model, protocol, latencyMs: 0, message: 'Save a Text AI API key first.' };
+    const message = isClaude ? 'Save a Claude API key first.' : 'Save a Text AI API key first.';
+    return { ok: false, model, protocol, latencyMs: 0, message };
   }
   const urlCheck = validateExternalHttpUrl(baseUrl);
   if (!urlCheck.valid) {
@@ -441,9 +452,9 @@ export async function testAiModel(params: {
       maxTokens: 16,
       timeoutMs: 20_000,
       privacyClass: 'public_tender',
-      protocolOverride: params.protocol
+      protocolOverride: protocolMode
     },
-    { apiKey: cfg.apiKey, baseUrl, model, protocol: params.protocol }
+    { apiKey: cfg.apiKey, baseUrl, model, protocol: protocolMode }
   );
   const latencyMs = Date.now() - startedAt;
   return out

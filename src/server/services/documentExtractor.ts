@@ -2,7 +2,7 @@ import type { DocType } from '../../shared/types.js';
 import { inferDocType, isPdfBuffer, isDocxBuffer } from '../domain/fileUtils.js';
 import { extractTenderFromImage, summarizeTenderTextWithAI, hasTextAiEngine, OcrExtractedData } from './ocrService.js';
 import { extractTextWithLocalOcr, isLocalOcrEnabled } from './localOcrService.js';
-import { getDeepSeekApiKey, isAiToolEnabled } from '../db/index.js';
+import { hasTextAiKeyForTool, isAiToolEnabled } from '../db/index.js';
 import { normalizeExtractedDate, formatClosingDate } from '../domain/dateParser.js';
 import {
   buildSmartTenderDigest,
@@ -221,7 +221,12 @@ async function extractFromPlainText(
   const wantsCrossCheck = control.allowAiCrossCheck && confidence !== 'high' && opts.allowAiCrossCheck !== false;
   const wantsAutoBrief = opts.autoBriefIfMissing === true && !bidBrief && isAiToolEnabled('auto_brief');
   const targetToolId = wantsAutoBrief && !wantsCrossCheck ? 'auto_brief' : (opts.summaryToolId ?? 'tender_summary');
-  if ((wantsCrossCheck || wantsAutoBrief) && isAiToolEnabled(targetToolId) && hasTextAiEngine() && allowAiCall()) {
+  if (
+    (wantsCrossCheck || wantsAutoBrief) &&
+    isAiToolEnabled(targetToolId) &&
+    hasTextAiEngine(targetToolId) &&
+    allowAiCall()
+  ) {
     try {
       const digest = buildSmartTenderDigest(text, 40_000);
       const ai = await summarizeTenderTextWithAI({
@@ -366,7 +371,7 @@ export async function extractFromDocument(
         if (localOcr && ocrChars >= MIN_TEXT_CHARS) {
           return extractFromPlainText(localOcr.text, label, labelType, ocrChars, opts, {
             baseMethod: 'local_ocr',
-            allowAiCrossCheck: Boolean(getDeepSeekApiKey()),
+            allowAiCrossCheck: hasTextAiKeyForTool(opts.summaryToolId ?? 'tender_summary'),
             allowAutoExpire: false
           });
         }

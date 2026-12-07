@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import {
   AI_TOOL_DEFINITIONS,
+  CLAUDE_DEFAULT_MODEL,
+  isDeepSeekOpenAiEndpoint,
   DEEPSEEK_V4_DEFAULT_MODEL,
   DEEPSEEK_V4_PRO_MODEL,
   type AiToolId,
@@ -13,6 +15,7 @@ import { asErrorLike } from '../../../shared/errors.js';
 import { Button, Chip, FIELD_INPUT_CLASS } from '../../ui';
 import { apiMutate } from '../../utils/apiClient';
 import { DataSection, Field } from './shared';
+import { CLAUDE_MODEL_DATALIST_ID } from './ClaudeSettingsSection';
 
 interface ToolModelRoutingPanelProps {
   baseUrl: string;
@@ -20,6 +23,13 @@ interface ToolModelRoutingPanelProps {
   toolModels: AiToolRoutingMap;
   fetchedModels: string[];
   textAiConfigured: boolean;
+  /** Dedicated Anthropic Claude key saved; Claude-routed features use it and claudeModel. */
+  claudeConfigured?: boolean;
+  claudeModel?: string;
+  /** Gemini key saved; used only for the "no key at all" note. */
+  geminiConfigured?: boolean;
+  /** Extra classes for the card, e.g. to span both settings columns on wide screens. */
+  className?: string;
   saving: boolean;
   dirty: boolean;
   onChangeToolRoute: (toolId: AiToolId, patch: Partial<AiToolRouteConfig>) => void;
@@ -28,6 +38,9 @@ interface ToolModelRoutingPanelProps {
   onResetAll: () => void;
   onSave: () => Promise<void>;
 }
+
+/** Feature | Engine | Model | buttons on one line once the card itself is wide enough (container query). */
+const ROW_GRID_CLASS = '@4xl:grid-cols-[minmax(0,1fr)_14rem_17rem_auto]';
 
 interface TestOutcome {
   ok: boolean;
@@ -40,6 +53,10 @@ export function ToolModelRoutingPanel({
   toolModels,
   fetchedModels,
   textAiConfigured,
+  claudeConfigured = false,
+  claudeModel = CLAUDE_DEFAULT_MODEL,
+  geminiConfigured = false,
+  className,
   saving,
   dirty,
   onChangeToolRoute,
@@ -60,15 +77,26 @@ export function ToolModelRoutingPanel({
     setExpandedTools(prev => ({ ...prev, [toolId]: !prev[toolId] }));
   };
 
+  // DeepSeek's /v1 endpoint only speaks the OpenAI format, so the API format choice is for other gateways.
+  const showGatewayFormat = !isDeepSeekOpenAiEndpoint(baseUrl);
+
+  // Models are per engine: switching to or from Claude clears a model picked for the other engine.
+  const changeEngine = (toolId: AiToolId, route: AiToolRouteConfig, next: AiToolProviderMode) => {
+    const crossesClaude = (route.provider === 'claude') !== (next === 'claude');
+    onChangeToolRoute(toolId, { provider: next, ...(crossesClaude ? { model: '', fallbackModel: '' } : {}) });
+  };
+
   const runToolTest = async (toolId: AiToolId, isVision?: boolean) => {
     const route = toolModels[toolId];
-    const targetModel = route?.model?.trim() || defaultModel.trim();
+    const onClaude = route?.provider === 'claude';
+    const targetModel = route?.model?.trim() || (onClaude ? claudeModel : defaultModel.trim());
     setTestingTool(toolId);
     try {
       const res = await apiMutate<{ ok?: boolean; message?: string }>('/api/ai/test', 'POST', {
         model: targetModel || undefined,
-        baseUrl: baseUrl.trim() || undefined,
-        protocol: route?.protocol ?? 'auto',
+        ...(onClaude
+          ? { provider: 'claude' }
+          : { baseUrl: baseUrl.trim() || undefined, protocol: route?.protocol ?? 'auto' }),
         mode: isVision ? 'vision' : 'text'
       });
       setTestResults(prev => ({
@@ -88,8 +116,9 @@ export function ToolModelRoutingPanel({
 
   return (
     <DataSection
-      title="Per-feature AI toggles & model assignment"
-      description="Turn individual AI features on or off and assign a specialized model to each tool (e.g. deepseek-v4-pro for Proposal Studio & Gap Analysis, deepseek-flash for Auto-Brief, Vault OCR, keywords, and Vision OCR). Blank inherits your default model."
+      title="Which AI each feature uses"
+      description="Turn each AI feature on or off and pick its engine and model. Auto uses the Text AI engine; choose Anthropic Claude or Gemini where you want them instead. A blank model uses that engine's default."
+      className={className}
     >
       <datalist id="text-ai-model-options">
         {suggestions.map(id => (
@@ -100,32 +129,53 @@ export function ToolModelRoutingPanel({
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap gap-2">
-            <Button onClick={onApplyDeepSeekSplit}>Apply DeepSeek V4 split</Button>
+            <Button onClick={onApplyDeepSeekSplit}>Use recommended DeepSeek models</Button>
             {onApplyDeepSeekWithOffPeak && (
-              <Button onClick={onApplyDeepSeekWithOffPeak}>Apply DeepSeek V4 + 50% off-peak</Button>
+              <Button onClick={onApplyDeepSeekWithOffPeak}>Recommended + 50% off-peak hours</Button>
             )}
             <Button onClick={onResetAll}>Reset all to default</Button>
           </div>
           <Button variant="primary" disabled={saving || !dirty} onClick={() => void onSave()}>
-            {saving ? 'Saving…' : 'Save tool routing'}
+            {saving ? 'Saving…' : 'Save feature choices'}
           </Button>
         </div>
 
-        <div className="divide-y divide-line rounded-lg border border-line bg-surface">
+        {!textAiConfigured && !claudeConfigured && !geminiConfigured && (
+          <p
+            data-testid="ai-no-keys-note"
+            className="rounded-lg border border-line bg-surface-2 p-2.5 text-xs text-ink-muted"
+          >
+            No AI key is saved yet, so these features stay idle. Save a key in the Text AI engine, Anthropic Claude or
+            Google Gemini card first.
+          </p>
+        )}
+
+        <div className="@container divide-y divide-line rounded-lg border border-line bg-surface">
+          <div
+            aria-hidden="true"
+            className={`hidden px-3 py-2 text-xs font-semibold text-ink-muted @4xl:grid ${ROW_GRID_CLASS}`}
+          >
+            <span>Feature</span>
+            <span>Engine</span>
+            <span>Model</span>
+            <span />
+          </div>
           {AI_TOOL_DEFINITIONS.map(tool => {
             const route = toolModels[tool.id] ?? {};
             const isEnabled = route.enabled !== false;
             const isOpen = Boolean(expandedTools[tool.id]);
             const outcome = testResults[tool.id];
             const isTesting = testingTool === tool.id;
+            const onClaude = route.provider === 'claude';
+            const engineReady = onClaude ? claudeConfigured : textAiConfigured;
             return (
               <div
                 key={tool.id}
                 data-testid={`tool-route-${tool.id}`}
                 className={`space-y-2 p-3 ${isEnabled ? '' : 'opacity-70'}`}
               >
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0 flex-1">
+                <div className={`grid items-center gap-3 @lg:grid-cols-2 ${ROW_GRID_CLASS}`}>
+                  <div className="min-w-0 @lg:col-span-2 @4xl:col-span-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-ink">
                         <input
@@ -140,27 +190,48 @@ export function ToolModelRoutingPanel({
                       <Chip tone={tool.privacyClass === 'firm_private' ? 'warn' : 'neutral'}>
                         {tool.privacyClass === 'firm_private' ? 'Firm private' : 'Public'}
                       </Chip>
+                      {onClaude && (
+                        <Chip tone={claudeConfigured ? 'ok' : 'warn'}>Claude{claudeConfigured ? '' : ' (no key)'}</Chip>
+                      )}
                     </div>
                     <p className="mt-0.5 text-xs text-ink-muted">{tool.description}</p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      aria-label={`${tool.label} model`}
-                      list="text-ai-model-options"
-                      disabled={!isEnabled}
-                      value={route.model ?? ''}
-                      onChange={e => onChangeToolRoute(tool.id, { model: e.target.value })}
-                      placeholder={`Default (${defaultModel || DEEPSEEK_V4_DEFAULT_MODEL})`}
-                      className={`${FIELD_INPUT_CLASS} w-56 font-mono text-body-sm`}
-                    />
+                  <select
+                    aria-label={`${tool.label} provider`}
+                    disabled={!isEnabled}
+                    value={route.provider ?? 'auto'}
+                    onChange={e => changeEngine(tool.id, route, e.target.value as AiToolProviderMode)}
+                    className={FIELD_INPUT_CLASS}
+                  >
+                    <option value="auto">
+                      {tool.supportsGeminiOverride ? 'Auto (Text AI, then Gemini)' : 'Auto (Text AI engine)'}
+                    </option>
+                    <option value="text_ai">Text AI engine only</option>
+                    <option value="claude">Anthropic Claude{claudeConfigured ? '' : ' (add key first)'}</option>
+                    {tool.supportsGeminiOverride && <option value="gemini">Gemini only</option>}
+                  </select>
+
+                  <input
+                    aria-label={`${tool.label} model`}
+                    list={onClaude ? CLAUDE_MODEL_DATALIST_ID : 'text-ai-model-options'}
+                    disabled={!isEnabled}
+                    value={route.model ?? ''}
+                    onChange={e => onChangeToolRoute(tool.id, { model: e.target.value })}
+                    placeholder={`Default (${onClaude ? claudeModel : defaultModel || DEEPSEEK_V4_DEFAULT_MODEL})`}
+                    className={`${FIELD_INPUT_CLASS} font-mono text-body-sm`}
+                  />
+
+                  <div className="flex items-center gap-2 @lg:col-span-2 @4xl:col-span-1 @4xl:justify-end">
                     <Button
-                      disabled={!isEnabled || !textAiConfigured || isTesting}
+                      disabled={!isEnabled || !engineReady || isTesting}
                       onClick={() => void runToolTest(tool.id, tool.isVision)}
                     >
                       {isTesting ? 'Testing…' : 'Test'}
                     </Button>
-                    <Button onClick={() => toggleAdvanced(tool.id)}>{isOpen ? 'Hide' : 'Advanced'}</Button>
+                    <Button aria-expanded={isOpen} onClick={() => toggleAdvanced(tool.id)}>
+                      {isOpen ? 'Hide' : 'Advanced'}
+                    </Button>
                   </div>
                 </div>
 
@@ -169,40 +240,28 @@ export function ToolModelRoutingPanel({
                 )}
 
                 {isOpen && (
-                  <div className="grid gap-3 border-t border-line pt-2 sm:grid-cols-3">
-                    <Field label="Tool fallback model">
+                  <div className="grid gap-3 border-t border-line pt-2 sm:grid-cols-2">
+                    <Field label="Fallback model for this feature">
                       <input
                         aria-label={`${tool.label} fallback model`}
-                        list="text-ai-model-options"
+                        list={onClaude ? CLAUDE_MODEL_DATALIST_ID : 'text-ai-model-options'}
                         value={route.fallbackModel ?? ''}
                         onChange={e => onChangeToolRoute(tool.id, { fallbackModel: e.target.value })}
-                        placeholder="Inherit global fallback"
+                        placeholder="Same as the engine's fallback"
                         className={`${FIELD_INPUT_CLASS} font-mono text-body-sm`}
                       />
                     </Field>
-                    <Field label="API protocol">
-                      <select
-                        aria-label={`${tool.label} protocol`}
-                        value={route.protocol ?? 'auto'}
-                        onChange={e => onChangeToolRoute(tool.id, { protocol: e.target.value as AiToolProtocolMode })}
-                        className={FIELD_INPUT_CLASS}
-                      >
-                        <option value="auto">Auto-detect</option>
-                        <option value="openai">OpenAI (/chat/completions)</option>
-                        <option value="anthropic">Anthropic (/v1/messages)</option>
-                      </select>
-                    </Field>
-                    {tool.supportsGeminiOverride && (
-                      <Field label="Engine preference">
+                    {showGatewayFormat && !onClaude && (
+                      <Field label="Gateway API format">
                         <select
-                          aria-label={`${tool.label} provider`}
-                          value={route.provider ?? 'auto'}
-                          onChange={e => onChangeToolRoute(tool.id, { provider: e.target.value as AiToolProviderMode })}
+                          aria-label={`${tool.label} protocol`}
+                          value={route.protocol ?? 'auto'}
+                          onChange={e => onChangeToolRoute(tool.id, { protocol: e.target.value as AiToolProtocolMode })}
                           className={FIELD_INPUT_CLASS}
                         >
-                          <option value="auto">Auto (Text AI, Gemini fallback)</option>
-                          <option value="text_ai">Text AI only / first</option>
-                          <option value="gemini">Gemini only</option>
+                          <option value="auto">Auto-detect</option>
+                          <option value="openai">OpenAI (/chat/completions)</option>
+                          <option value="anthropic">Anthropic (/v1/messages) on this gateway</option>
                         </select>
                       </Field>
                     )}

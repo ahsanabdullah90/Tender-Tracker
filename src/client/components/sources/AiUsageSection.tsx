@@ -70,7 +70,7 @@ export function AiUsageSection({ usage, budgets, onMessage, onReload, onDirtyCha
 
   return (
     <DataSection
-      title="AI usage telemetry, prompt cache & automation"
+      title="AI spend, prompt cache & automation"
       description="Tracks tokens, DeepSeek prompt-cache hits, estimated USD spend under V4 Peak/Off-Peak pricing, daily spend caps, and automatic bid preparation."
     >
       <div data-testid="ai-usage-section" className="space-y-4">
