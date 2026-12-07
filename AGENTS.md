@@ -38,6 +38,7 @@ Client paths are under `src/client/components/`, server paths under `src/server/
 | Digest, export | `services/smtpDigest.ts`, `routes/systemDigestRoutes.ts`, `routes/systemExportRoutes.ts` | `unit/smtp-digest*` |
 | Scheduler, bid folders | `runtime/scheduler.ts`, `runtime/schedulerTasks.ts`, `services/bidFolderSync.ts` | `scraper/scheduler*`, `unit/bid-folder-sync*` |
 | Tray launcher | `scripts/tray-app.ps1`, `scripts/launch.cmd` | `unit/tray-toast*`, `unit/system-governance*` |
+
 - **Code Quality Gates**: `npm run lint` (type check + oxlint, `.oxlintrc.json`) and `npm run format:check` (Prettier) must pass; `lint:code` uses a `--max-warnings` ratchet that may only go down. Never write an empty `catch {}`: give expected failures a one-line `catch { /* reason */ }` and report unexpected ones with `reportIgnoredError` from `src/shared/errors.ts`; narrow caught values with `asErrorLike` instead of `catch (err: any)`. Type raw SQLite rows with `src/server/db/rowTypes.ts` instead of `as any`.
 - **Secrets**: Store operator secrets only through `getAppSetting`/`setAppSetting` (keys in `SECRET_SETTING_KEYS`) or the portal credential repository, which seal them with `secretCipher.ts`. Never log or return them, and never commit `data/secret.key`.
 
