@@ -10,8 +10,6 @@ This document tracks **open work and active operational monitoring**. All histor
 
 **Open now:**
 
-- **Docs trim (branch `chore/docs-trim`, on top of agent guides, awaiting merge 2026-12-07):** older changelog entries and finished backlog items moved to `docs/archive/`; Contents lists in `docs/02` to `docs/05`. Remaining: merge after the owner approves.
-- **Agent guides (branch `chore/agent-guides`, awaiting merge 2026-12-07):** slimmer root `AGENTS.md` with a feature map, folder guides for `src/client/`, `src/server/scrapers/` and `tests/`, and cheaper test scripts (details in `docs/12`). Remaining: merge after the owner approves.
 - **Inbox home: Top picks plus categories (merged into `main` 2026-12-06):** dashboard, Priority sort, Pass all seen and the `triage_decisions` log are in (details in `docs/12`). Remaining: once a few hundred decisions are logged, fit learned weights for `priority.ts` from `triage_decisions` (not built yet).
 - **Keyword filter redesign (merged into `main` 2026-12-05):** all six steps are in (`MATCH-7` to `MATCH-11`, details in `docs/12`), plus the fixes from the post-merge audit. Remaining: load the new nine-group keyword set through preview and apply, then one deep rescan. Not built yet: when a tender is brought back from Filtered out, offer to add the word that would have caught it.
 - **OneDrive bid folders (merged into `main` 2026-12-05):** tracked bids get a folder in `DNK Work\Opportunities\To Be Decided`; Pass or back to Inbox sends it to the Recycle Bin; Won/Lost untouched. Remaining: turn it on, link the operator's existing folders to tracked bids once (one-time clean-up), and add the coordination paragraph to the operator's Claude daily sync. Details in `docs/12`.
