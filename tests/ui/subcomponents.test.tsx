@@ -279,8 +279,8 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
     );
     expect(onStorageChange).toHaveBeenCalled();
 
+    // The Engine choice sits on the row itself, without opening Advanced.
     const proposalRow = screen.getByTestId('tool-route-proposal_studio');
-    await user.click(within(proposalRow).getByRole('button', { name: 'Advanced' }));
     const engine = within(proposalRow).getByLabelText('Proposal Studio provider');
     expect(within(engine).getByRole('option', { name: /Anthropic Claude/ })).toBeInTheDocument();
     expect(within(engine).queryByRole('option', { name: 'Gemini only' })).toBeNull();
@@ -308,14 +308,41 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
     const proposalRow = screen.getByTestId('tool-route-proposal_studio');
     const modelInput = within(proposalRow).getByLabelText('Proposal Studio model');
     expect(modelInput).toHaveValue('deepseek-v4-pro');
-    await user.click(within(proposalRow).getByRole('button', { name: 'Advanced' }));
     await user.selectOptions(within(proposalRow).getByLabelText('Proposal Studio provider'), 'claude');
     expect(modelInput).toHaveValue('');
     expect(modelInput).toHaveAttribute('placeholder', 'Default (claude-sonnet-5-5)');
+    await user.click(within(proposalRow).getByRole('button', { name: 'Advanced' }));
     expect(within(proposalRow).queryByLabelText('Proposal Studio protocol')).toBeNull();
   });
 
-  it('renders all 10 per-feature AI toggles & model assignment rows and persists disabled features', async () => {
+  it('says the features stay idle until any AI key is saved, and lists the key cards before the feature table', () => {
+    const { unmount } = render(
+      <AiSettingsPanel
+        storage={makeStorage({ ai_configured: false, text_ai_configured: false })}
+        onStorageChange={vi.fn()}
+        onMessage={vi.fn()}
+        onReload={vi.fn().mockResolvedValue(undefined)}
+      />
+    );
+    expect(screen.getByTestId('ai-no-keys-note')).toHaveTextContent('No AI key is saved yet');
+    const headings = screen.getAllByRole('heading', { level: 2 }).map(h => h.textContent);
+    expect(headings.indexOf('Google Gemini (scanned documents and keyword suggestions)')).toBeLessThan(
+      headings.indexOf('Which AI each feature uses')
+    );
+    unmount();
+
+    render(
+      <AiSettingsPanel
+        storage={makeStorage({ ai_configured: false, text_ai_configured: false, anthropic_configured: true })}
+        onStorageChange={vi.fn()}
+        onMessage={vi.fn()}
+        onReload={vi.fn().mockResolvedValue(undefined)}
+      />
+    );
+    expect(screen.queryByTestId('ai-no-keys-note')).toBeNull();
+  });
+
+  it('renders all 10 per-feature AI rows and persists disabled features', async () => {
     const user = userEvent.setup();
     render(
       <AiSettingsPanel
@@ -354,7 +381,7 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
       })
     } as Response);
 
-    await user.click(screen.getByRole('button', { name: 'Apply DeepSeek V4 split' }));
+    await user.click(screen.getByRole('button', { name: 'Use recommended DeepSeek models' }));
     expect(screen.getByLabelText('Proposal Studio model')).toHaveValue('deepseek-v4-pro');
     expect(screen.getByLabelText('Compliance Gap Analyzer model')).toHaveValue('deepseek-v4-pro');
     expect(screen.getByLabelText('Firm Vault Card Extraction model')).toHaveValue('deepseek-flash');
@@ -370,7 +397,7 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
     // Toggling a feature Off disables its model input and persists enabled: false on save
     await user.click(screen.getByLabelText('Enable Auto-Brief Inbox Documents'));
     expect(screen.getByLabelText('Auto-Brief Inbox Documents model')).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Save tool routing' }));
+    await user.click(screen.getByRole('button', { name: 'Save feature choices' }));
     const lastCall = fetchMock.mock.calls.at(-1);
     const savedBody = JSON.parse(String(lastCall?.[1]?.body)) as {
       toolModels: Record<string, { enabled?: boolean }>;

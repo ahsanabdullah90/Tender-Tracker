@@ -159,7 +159,7 @@ export function IngestBudgetsSection({ budgets, onMessage, onReload, onDirtyChan
           </Field>
         </div>
         <Button variant="primary" disabled={budgetsSaving} onClick={() => void saveBudgets()}>
-          {budgetsSaving ? 'Saving…' : 'Save ingest budgets'}
+          {budgetsSaving ? 'Saving…' : 'Save budgets'}
         </Button>
       </div>
     </DataSection>

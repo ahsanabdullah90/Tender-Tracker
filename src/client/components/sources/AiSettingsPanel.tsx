@@ -10,7 +10,7 @@ import {
 } from '../../../shared/aiTools';
 import { Button, Chip, FIELD_INPUT_CLASS } from '../../ui';
 import { apiMutate } from '../../utils/apiClient';
-import { DataSection, Field, StorageSummary, SETTINGS_SECTIONS_CLASS } from './shared';
+import { DataSection, Field, StorageSummary, SETTINGS_SECTIONS_CLASS, SETTINGS_WIDE_SECTION_CLASS } from './shared';
 import { asErrorLike } from '../../../shared/errors.js';
 import { KeywordAssistSettings } from './KeywordAssistSettings';
 import { ToolModelRoutingPanel } from './ToolModelRoutingPanel';
@@ -218,7 +218,7 @@ export function AiSettingsPanel({
   };
 
   return (
-    <div className={SETTINGS_SECTIONS_CLASS}>
+    <div className={`${SETTINGS_SECTIONS_CLASS} min-[120rem]:grid-flow-row-dense`}>
       <DataSection
         title="Text AI engine (DeepSeek, OpenCode Go, OpenRouter)"
         description="Structured text extraction for digital PDFs, DOCX, local OCR cleanup, Paste URL extraction, Firm Vault cards, and Proposal Studio."
@@ -283,22 +283,24 @@ export function AiSettingsPanel({
                 (<code className="font-mono">deepseek-flash</code> + <code className="font-mono">deepseek-v4-pro</code>)
                 for Vision OCR, keyword suggestions, and smarter proposals.
               </span>
-              <Button onClick={() => applyDeepSeekSplit(true)}>Switch to DeepSeek V4 split</Button>
+              <Button onClick={() => applyDeepSeekSplit(true)}>Switch to recommended DeepSeek models</Button>
             </div>
           )}
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="Base URL">
-              <input
-                type="url"
-                value={textAiBaseUrl}
-                onChange={e => {
-                  setTextAiDirty(true);
-                  setTextAiBaseUrl(e.target.value);
-                }}
-                placeholder="https://api.deepseek.com/v1"
-                className={`${FIELD_INPUT_CLASS} font-mono text-body-sm`}
-              />
-            </Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <Field label="Base URL">
+                <input
+                  type="url"
+                  value={textAiBaseUrl}
+                  onChange={e => {
+                    setTextAiDirty(true);
+                    setTextAiBaseUrl(e.target.value);
+                  }}
+                  placeholder="https://api.deepseek.com/v1"
+                  className={`${FIELD_INPUT_CLASS} font-mono text-body-sm`}
+                />
+              </Field>
+            </div>
             <Field label="Default model">
               <input
                 list="text-ai-model-options"
@@ -366,26 +368,6 @@ export function AiSettingsPanel({
         onDirtyChange={setClaudeDirty}
       />
 
-      <ToolModelRoutingPanel
-        baseUrl={textAiBaseUrl}
-        defaultModel={textAiModel}
-        toolModels={toolModels}
-        fetchedModels={fetchedModels}
-        textAiConfigured={Boolean(storage?.text_ai_configured)}
-        claudeConfigured={Boolean(storage?.anthropic_configured)}
-        claudeModel={storage?.anthropic_model || CLAUDE_DEFAULT_MODEL}
-        saving={textAiSaving}
-        dirty={textAiDirty}
-        onChangeToolRoute={updateToolRoute}
-        onApplyDeepSeekSplit={() => applyDeepSeekSplit(false)}
-        onApplyDeepSeekWithOffPeak={() => applyDeepSeekSplit(true)}
-        onResetAll={() => {
-          setTextAiDirty(true);
-          setToolModels({});
-        }}
-        onSave={() => saveTextAiConfig()}
-      />
-
       <DataSection
         title="Google Gemini (scanned documents and keyword suggestions)"
         description="Reads scanned NITs, newspaper clippings, and image attachments when no digital text layer exists, and suggests words in the Keywords tab."
@@ -411,7 +393,7 @@ export function AiSettingsPanel({
                 <Chip tone="warn">Cooling down after a rate limit or server error</Chip>
               )
             ) : (
-              <Chip>Off (assign a vision model like deepseek-flash above to enable)</Chip>
+              <Chip>Off (pick a vision model like deepseek-flash for Scanned Document Vision OCR below)</Chip>
             )}
           </div>
           <div className="flex flex-wrap items-end gap-2">
@@ -454,6 +436,28 @@ export function AiSettingsPanel({
           />
         </div>
       </DataSection>
+
+      <ToolModelRoutingPanel
+        baseUrl={textAiBaseUrl}
+        defaultModel={textAiModel}
+        toolModels={toolModels}
+        fetchedModels={fetchedModels}
+        textAiConfigured={Boolean(storage?.text_ai_configured)}
+        claudeConfigured={Boolean(storage?.anthropic_configured)}
+        claudeModel={storage?.anthropic_model || CLAUDE_DEFAULT_MODEL}
+        geminiConfigured={Boolean(storage?.ai_configured)}
+        className={SETTINGS_WIDE_SECTION_CLASS}
+        saving={textAiSaving}
+        dirty={textAiDirty}
+        onChangeToolRoute={updateToolRoute}
+        onApplyDeepSeekSplit={() => applyDeepSeekSplit(false)}
+        onApplyDeepSeekWithOffPeak={() => applyDeepSeekSplit(true)}
+        onResetAll={() => {
+          setTextAiDirty(true);
+          setToolModels({});
+        }}
+        onSave={() => saveTextAiConfig()}
+      />
 
       <IngestBudgetsSection
         budgets={storage?.ingest_budgets}

@@ -133,7 +133,7 @@ export function ClaudeSettingsSection({
   return (
     <DataSection
       title="Anthropic Claude"
-      description="Claude's own API key, used alongside DeepSeek and Gemini. Pick Claude for a feature under Per-feature AI toggles > Advanced > Engine. With a key saved, Claude also reads scanned tender notices when Gemini is unavailable (while Scanned Document Vision OCR is on Auto)."
+      description="Claude's own API key, used alongside DeepSeek and Gemini. Pick Claude for a feature in the Engine column of “Which AI each feature uses” below. With a key saved, Claude also reads scanned tender notices when Gemini is unavailable (while Scanned Document Vision OCR is on Auto)."
     >
       <datalist id={CLAUDE_MODEL_DATALIST_ID}>
         {CLAUDE_MODEL_SUGGESTIONS.map(id => (

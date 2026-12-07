@@ -157,17 +157,23 @@ export interface SourcesScreenProps {
 export const SETTINGS_SECTIONS_CLASS =
   'space-y-4 min-[120rem]:grid min-[120rem]:grid-cols-2 min-[120rem]:items-start min-[120rem]:gap-4 min-[120rem]:space-y-0';
 
+/** A settings card that spans both columns of SETTINGS_SECTIONS_CLASS on wide screens. */
+export const SETTINGS_WIDE_SECTION_CLASS = 'min-[120rem]:col-span-2';
+
 export function DataSection({
   title,
   description,
+  className,
   children
 }: {
   title: string;
   description?: string;
+  /** Extra classes, e.g. SETTINGS_WIDE_SECTION_CLASS to span both columns. */
+  className?: string;
   children: React.ReactNode;
 }) {
   return (
-    <Panel className="p-5">
+    <Panel className={className ? `p-5 ${className}` : 'p-5'}>
       <h2 className="text-base font-bold">{title}</h2>
       {description && <p className="mt-1 text-ink-muted">{description}</p>}
       <div className="mt-4">{children}</div>

@@ -204,7 +204,7 @@ export function registerAiRoutes(router: Router): void {
         return sendError(
           res,
           400,
-          'Google AI Studio API key is not configured (nor a Vision-capable Text AI engine). Add one in Settings & data > AI & quotas.',
+          'Google AI Studio API key is not configured (nor a Vision-capable Text AI engine). Add one in Settings & data > AI Tools.',
           'BAD_REQUEST'
         );
       }

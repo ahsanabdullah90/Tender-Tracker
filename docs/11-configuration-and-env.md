@@ -15,7 +15,7 @@ Tender Tracker supports the following environment variables (defined in `.env` o
 | `TT_SECRET_KEY` | `string` (base64, 32 bytes) | *(empty)* | Overrides the at-rest master key in `data/secret.key` (`SEC-8`). Normally left empty: on first use the app generates a random key and wraps it with Windows DPAPI for the current user. The test setup sets a fixed value so suites never call DPAPI. If you move the database to another Windows account or PC, the sealed secrets cannot be opened there; the app then treats them as not configured and you re-enter them. |
 | `TT_ALLOWED_HOSTS` | `string` (comma list) | *(empty)* | Extra `Host` header names accepted by `localOriginGuard` (`SEC-6`) besides `localhost`, `127.0.0.1` and `[::1]`. Leave empty unless you deliberately expose the console under another name; requests addressed to any other host get `403 FORBIDDEN`. |
 | `TENDER_DATA_DIR` | `string` | `<repo>/data` | Directory where SQLite database, backups, dossiers, and sessions reside. Set to `data-sample` for demo data. |
-| `GEMINI_API_KEY` | `string` | `""` | Google Gemini API key fallback. Can also be set in the UI under **Settings & data → AI & quotas** (persisted sealed in SQLite `app_settings`). |
+| `GEMINI_API_KEY` | `string` | `""` | Google Gemini API key fallback. Can also be set in the UI under **Settings & data → AI Tools** (persisted sealed in SQLite `app_settings`). |
 | `ANTHROPIC_API_KEY` | `string` | `""` | Fallback for the dedicated Claude key when none is saved in the UI (`anthropic_api_key`). It fills the Text AI engine key only when that engine's Base URL is `https://api.anthropic.com/v1`, so it is never sent to DeepSeek. |
 | `DEEPSEEK_API_KEY` | `string` | `""` | Text AI key fallback when no key is saved in the UI (`deepseek_api_key`). |
 | `DEEPSEEK_BASE_URL` | `string` | `https://api.deepseek.com/v1` | Text AI base URL fallback (any OpenAI-compatible endpoint, or `https://api.anthropic.com/v1` for native Claude). |
@@ -30,7 +30,7 @@ Tender Tracker supports the following environment variables (defined in `.env` o
 
 ## Application Settings (SQLite `app_settings`)
 
-In addition to environment variables, system-level budgets and operational flags are stored in SQLite and manageable through the UI (**Settings & data**: Appearance, AI & quotas, Alerts & export, Storage & logs, Danger zone):
+In addition to environment variables, system-level budgets and operational flags are stored in SQLite and manageable through the UI (**Settings & data**: Appearance, AI Tools, Alerts & export, Storage & logs, Danger zone):
 
 | Setting Key | Default | Description |
 |---|---|---|

@@ -63,7 +63,12 @@ export function buildCommands(p: Omit<CommandPaletteProps, 'open' | 'onClose' | 
     go('vault', 'Firm Vault', <Building2 className={iconClass} />, 'company documents certificates'),
     go('portals', 'Portals', <Globe className={iconClass} />, 'sources websites'),
     go('keywords', 'Keywords', <SlidersHorizontal className={iconClass} />, 'domains tracks words'),
-    go('settings', 'Settings & data', <Settings className={iconClass} />, 'preferences backup export ai'),
+    go(
+      'settings',
+      'Settings & data',
+      <Settings className={iconClass} />,
+      'preferences backup export ai tools claude deepseek gemini'
+    ),
     {
       id: 'scan-now',
       group: 'Scan',

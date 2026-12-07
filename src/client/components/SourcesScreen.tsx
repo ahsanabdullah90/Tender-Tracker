@@ -14,7 +14,7 @@ const PAGE_HEADERS: Record<Exclude<SourcesTab, 'data'>, { title: string; subtitl
   },
   settings: {
     title: 'Settings & data',
-    subtitle: 'AI extraction engines, quotas, daily closing alerts, backups, and storage retention.'
+    subtitle: 'AI tools and budgets, daily closing alerts, backups, and storage retention.'
   }
 };
 

@@ -91,7 +91,7 @@ describe('SourcesScreen component', () => {
       />
     );
 
-    expect(screen.getByRole('tab', { name: 'AI & quotas' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'AI Tools' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Alerts & export' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Storage & logs' })).toBeInTheDocument();
   });
@@ -1288,7 +1288,7 @@ describe('SourcesScreen component', () => {
     });
   });
 
-  it('supports Anthropic Claude preset selection and saves native Anthropic endpoint in AI & quotas', async () => {
+  it('supports Anthropic Claude preset selection and saves native Anthropic endpoint in AI Tools', async () => {
     const user = userEvent.setup();
     const fetchSpy = vi
       .spyOn(global, 'fetch')

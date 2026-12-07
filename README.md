@@ -18,7 +18,7 @@ Requires **Node.js 22+ (LTS)**.
 - **Firm Vault**: your companies, reference documents and verified fact cards, used by gap analysis and the Proposal Studio on tracked bids.
 - **Portals**: the status of each monitored portal in plain language, with scan, auto-heal, login and browser-verification actions.
 - **Keywords**: domains with their words, buyers, "only together with" words, starred always-keep words and ignore words, plus one common ignore list. Every change shows first how many tenders it would move, and can be undone from **Recent changes**. Warnings flag groups that match nothing and words that flood the Inbox. With a Gemini key saved, the domain dialog can suggest extra words and ignore words, and a daily check flags filtered-out tenders worth a look.
-- **Settings & data**: Appearance, AI & quotas, Alerts & export, Storage & logs (backups and restore) and the Danger zone (Clear Inbox, erase).
+- **Settings & data**: Appearance, AI Tools, Alerts & export, Storage & logs (backups and restore) and the Danger zone (Clear Inbox, erase).
 
 The theme follows your computer by default. You can switch to Light or Dark in the sidebar. To make everything larger or smaller, use **Settings & data → Appearance → Display size** (Compact, Default, Large). Errors and results of actions appear as notifications in the bottom-right corner. Amendments and portal problems are collected under the bell at the top right of each page, and scan, network and document-queue detail opens from the status line at the bottom of the sidebar.
 

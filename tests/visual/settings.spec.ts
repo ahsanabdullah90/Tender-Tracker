@@ -15,7 +15,7 @@ const SHOT_DIR = path.join(here, 'screenshots');
 
 const SECTIONS = [
   { id: 'appearance', tab: 'Appearance' },
-  { id: 'ai', tab: 'AI & quotas' },
+  { id: 'ai', tab: 'AI Tools' },
   { id: 'alerts', tab: 'Alerts & export' },
   { id: 'storage', tab: 'Storage & logs' },
   { id: 'danger', tab: 'Danger zone' }
