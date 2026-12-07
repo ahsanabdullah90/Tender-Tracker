@@ -133,7 +133,11 @@ export function registerAiRoutes(router: Router): void {
           ? `Claude model set to ${cfg.model}.`
           : apiKey
             ? `Anthropic Claude key saved (${cfg.model}).`
-            : 'Anthropic Claude key removed.'
+            : cfg.keySource === 'text_ai'
+              ? 'Anthropic Claude key removed; Claude still uses the Text AI engine key.'
+              : cfg.keySource === 'env'
+                ? 'Anthropic Claude key removed; Claude still uses ANTHROPIC_API_KEY from .env.'
+                : 'Anthropic Claude key removed.'
     });
   });
 

@@ -12,6 +12,7 @@ import {
   setTextAiToolModels
 } from '../../src/server/db/index.js';
 import { isSealedSecret } from '../../src/server/db/secretCipher.js';
+import { hasTextAiEngine } from '../../src/server/services/ocrService.js';
 import {
   callAnthropicVisionExtraction,
   callTextAiCompletionDetailed,
@@ -198,7 +199,8 @@ describe('Dedicated Anthropic Claude key (anthropic_api_key)', () => {
     setAppSetting('anthropic_api_key', CLAUDE_KEY);
     setAppSetting('ingest_vision_calls_per_day', '100');
     expect(isAnthropicVisionConfigured()).toBe(true);
-    expect(isAnthropicVisionConfigured('vault_ocr')).toBe(true);
+    // Firm-private Vault scans go to Claude only when that tool's Engine is set to Claude.
+    expect(isAnthropicVisionConfigured('vault_ocr')).toBe(false);
 
     const calls: SeenCall[] = [];
     captureFetch(calls);
@@ -214,6 +216,61 @@ describe('Dedicated Anthropic Claude key (anthropic_api_key)', () => {
 
     setTextAiToolModels({ vision_ocr: { provider: 'gemini' } });
     expect(isAnthropicVisionConfigured()).toBe(false);
+    setTextAiToolModels({ vision_ocr: { provider: 'text_ai', model: 'deepseek-flash' } });
+    expect(isAnthropicVisionConfigured()).toBe(false);
+    setTextAiToolModels({ vault_ocr: { provider: 'claude' } });
+    expect(isAnthropicVisionConfigured('vault_ocr')).toBe(true);
+  });
+
+  it('drops a DeepSeek model left on a tool when its Engine is switched to Claude', () => {
+    setAppSetting('anthropic_api_key', CLAUDE_KEY);
+    setTextAiToolModels({
+      proposal_studio: { provider: 'claude', model: 'deepseek-v4-pro', fallbackModel: 'deepseek-flash' }
+    });
+    const cfg = resolveTextAiConfigForTool('proposal_studio');
+    expect(cfg.model).toBe('claude-sonnet-5-5');
+    expect(cfg.candidateModels).toEqual(['claude-sonnet-5-5']);
+    expect(cfg.hasExplicitModel).toBe(false);
+  });
+
+  it("keeps the Anthropic format on DeepSeek's own /anthropic endpoint", () => {
+    setAppSetting('deepseek_api_key', DEEPSEEK_KEY);
+    setAppSetting('deepseek_base_url', 'https://api.deepseek.com/anthropic');
+    setTextAiToolModels({ proposal_studio: { protocol: 'anthropic' } });
+    expect(resolveTextAiConfigForTool('proposal_studio').protocol).toBe('anthropic');
+  });
+
+  it('spends the AI text budget only when the tool can reach an engine', () => {
+    setAppSetting('anthropic_api_key', CLAUDE_KEY);
+    expect(hasTextAiEngine('tender_summary')).toBe(false);
+    setTextAiToolModels({ tender_summary: { provider: 'claude' } });
+    expect(hasTextAiEngine('tender_summary')).toBe(true);
+    setAppSetting('gemini_api_key', 'AIza-test');
+    setTextAiToolModels({ tender_summary: { provider: 'text_ai' } });
+    expect(hasTextAiEngine('tender_summary')).toBe(false);
+    setTextAiToolModels({});
+    expect(hasTextAiEngine('tender_summary')).toBe(true);
+  });
+
+  it('picks up an env-only Anthropic Text AI setup as the Claude key and explains Remove key', async () => {
+    const saved = { url: process.env.DEEPSEEK_BASE_URL, key: process.env.DEEPSEEK_API_KEY };
+    try {
+      process.env.DEEPSEEK_BASE_URL = 'https://api.anthropic.com/v1';
+      process.env.DEEPSEEK_API_KEY = CLAUDE_KEY;
+      expect(getAnthropicConfig()).toMatchObject({ apiKey: CLAUDE_KEY, keySource: 'text_ai' });
+      setAppSetting('anthropic_api_key', 'sk-ant-own');
+      const removed = await request(app).post('/api/ai/anthropic-config').send({ apiKey: '' });
+      expect(removed.body).toMatchObject({ configured: true, keySource: 'text_ai' });
+      expect(removed.body.message).toContain('still uses the Text AI engine key');
+    } finally {
+      for (const [name, value] of [
+        ['DEEPSEEK_BASE_URL', saved.url],
+        ['DEEPSEEK_API_KEY', saved.key]
+      ] as const) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+    }
   });
 
   it('tests the Claude engine with its own key from /api/ai/test', async () => {

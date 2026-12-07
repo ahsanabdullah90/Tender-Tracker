@@ -174,7 +174,7 @@ export async function draftMarkdownWithAiOrFallback(params: {
   if (
     isAiToolEnabled('proposal_studio') &&
     (hasDeepSeek || hasGemini) &&
-    hasTextAiEngine() &&
+    hasTextAiEngine('proposal_studio') &&
     tryConsumeDailyAiText()
   ) {
     const companies = [lead, ...jvPartners].filter((c): c is CompanyProfile => Boolean(c));

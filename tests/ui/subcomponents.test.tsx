@@ -287,6 +287,34 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
     fetchSpy.mockRestore();
   });
 
+  it('clears a DeepSeek model when a feature is switched to Claude, and says why Claude Vision is off', async () => {
+    const user = userEvent.setup();
+    render(
+      <AiSettingsPanel
+        storage={makeStorage({
+          text_ai_configured: true,
+          anthropic_configured: true,
+          anthropic_model: 'claude-sonnet-5-5',
+          claude_vision: { configured: false, available: false },
+          text_ai_tool_models: { proposal_studio: { model: 'deepseek-v4-pro' } }
+        })}
+        onStorageChange={vi.fn()}
+        onMessage={vi.fn()}
+        onReload={vi.fn().mockResolvedValue(undefined)}
+      />
+    );
+    expect(screen.getByTestId('claude-vision-status')).toHaveTextContent('set Engine for Scanned Document Vision OCR');
+
+    const proposalRow = screen.getByTestId('tool-route-proposal_studio');
+    const modelInput = within(proposalRow).getByLabelText('Proposal Studio model');
+    expect(modelInput).toHaveValue('deepseek-v4-pro');
+    await user.click(within(proposalRow).getByRole('button', { name: 'Advanced' }));
+    await user.selectOptions(within(proposalRow).getByLabelText('Proposal Studio provider'), 'claude');
+    expect(modelInput).toHaveValue('');
+    expect(modelInput).toHaveAttribute('placeholder', 'Default (claude-sonnet-5-5)');
+    expect(within(proposalRow).queryByLabelText('Proposal Studio protocol')).toBeNull();
+  });
+
   it('renders all 10 per-feature AI toggles & model assignment rows and persists disabled features', async () => {
     const user = userEvent.setup();
     render(

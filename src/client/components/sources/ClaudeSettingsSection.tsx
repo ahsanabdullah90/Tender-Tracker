@@ -9,6 +9,8 @@ interface ClaudeSettingsSectionProps {
   storage: StorageSummary | null;
   onStorageChange: React.Dispatch<React.SetStateAction<StorageSummary | null>>;
   onMessage: (msg: string) => void;
+  /** Refreshes storage so the Vision OCR status picks up the new key. */
+  onReload?: () => Promise<void>;
   /** Reports whether the key or model field differs from what is saved. */
   onDirtyChange?: (dirty: boolean) => void;
 }
@@ -21,6 +23,31 @@ interface AnthropicConfigResponse {
   message?: string;
 }
 
+/** "Claude Vision fallback" status line for the scanned-documents card, saying why it is off when it is. */
+export function ClaudeVisionStatus({ storage }: { storage: StorageSummary | null }) {
+  const vision = storage?.claude_vision;
+  return (
+    <div data-testid="claude-vision-status" className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="text-ink-muted">Claude Vision fallback:</span>
+      {vision?.configured ? (
+        vision.available ? (
+          <Chip tone="ok">
+            {storage?.ai_configured
+              ? 'Active: reads scans when Gemini is cooling down'
+              : 'Active: reads scans in place of Gemini'}
+          </Chip>
+        ) : (
+          <Chip tone="warn">Cooling down after a rate limit or server error</Chip>
+        )
+      ) : storage?.anthropic_configured ? (
+        <Chip>Off (set Engine for Scanned Document Vision OCR to Auto or Anthropic Claude)</Chip>
+      ) : (
+        <Chip>Off (add a key in the Anthropic Claude card to enable)</Chip>
+      )}
+    </div>
+  );
+}
+
 /** Datalist id shared with the per-feature model inputs when a feature runs on Claude. */
 export const CLAUDE_MODEL_DATALIST_ID = 'claude-model-options';
 
@@ -29,6 +56,7 @@ export function ClaudeSettingsSection({
   storage,
   onStorageChange,
   onMessage,
+  onReload,
   onDirtyChange
 }: ClaudeSettingsSectionProps) {
   const savedModel = storage?.anthropic_model || CLAUDE_DEFAULT_MODEL;
@@ -69,6 +97,7 @@ export function ClaudeSettingsSection({
       setModelDraft(null);
       setTestResult(null);
       onMessage(data.message || 'Anthropic Claude settings updated.');
+      void onReload?.().catch(() => {});
     } catch (errCaught) {
       const err = asErrorLike(errCaught);
       onMessage(err?.message || 'Could not save Anthropic Claude settings.');
@@ -104,7 +133,7 @@ export function ClaudeSettingsSection({
   return (
     <DataSection
       title="Anthropic Claude"
-      description="Claude's own API key, used alongside DeepSeek and Gemini. Pick Claude for a feature under Per-feature AI toggles > Advanced > Engine. With a key saved, Claude also reads scanned documents when Gemini is unavailable."
+      description="Claude's own API key, used alongside DeepSeek and Gemini. Pick Claude for a feature under Per-feature AI toggles > Advanced > Engine. With a key saved, Claude also reads scanned tender notices when Gemini is unavailable (while Scanned Document Vision OCR is on Auto)."
     >
       <datalist id={CLAUDE_MODEL_DATALIST_ID}>
         {CLAUDE_MODEL_SUGGESTIONS.map(id => (
@@ -131,11 +160,7 @@ export function ClaudeSettingsSection({
                 autoComplete="off"
                 value={keyInput}
                 onChange={e => setKeyInput(e.target.value)}
-                placeholder={
-                  keySource === 'own'
-                    ? 'Enter a new key to replace current key…'
-                    : 'Paste sk-ant-… key from console.anthropic.com'
-                }
+                placeholder={keySource === 'own' ? 'Enter a new key to replace current key…' : 'Paste sk-ant-… key'}
                 className={`${FIELD_INPUT_CLASS} font-mono text-body-sm`}
               />
             </Field>

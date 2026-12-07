@@ -105,7 +105,7 @@ export function getAnthropicConfig(): AnthropicConfig {
   const base = { baseUrl: DEFAULT_ANTHROPIC_BASE_URL, model };
   const own = usableKey(getAppSetting('anthropic_api_key'), 'MY_ANTHROPIC_API_KEY');
   if (own) return { ...base, apiKey: own, keySource: 'own' };
-  const legacy = isTextAiEngineAnthropic() ? usableKey(getAppSetting('deepseek_api_key'), 'MY_DEEPSEEK_API_KEY') : null;
+  const legacy = isTextAiEngineAnthropic() ? getDeepSeekApiKey() : null;
   if (legacy) return { ...base, apiKey: legacy, keySource: 'text_ai' };
   const env = usableKey(process.env.ANTHROPIC_API_KEY, 'MY_ANTHROPIC_API_KEY');
   return { ...base, apiKey: env, keySource: env ? 'env' : null };

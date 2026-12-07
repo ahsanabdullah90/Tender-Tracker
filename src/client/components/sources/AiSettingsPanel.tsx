@@ -17,7 +17,7 @@ import { ToolModelRoutingPanel } from './ToolModelRoutingPanel';
 import { IngestBudgetsSection } from './IngestBudgetsSection';
 import { AiProcessingWindowsSection } from './AiProcessingWindowsSection';
 import { AiUsageSection } from './AiUsageSection';
-import { ClaudeSettingsSection } from './ClaudeSettingsSection';
+import { ClaudeSettingsSection, ClaudeVisionStatus } from './ClaudeSettingsSection';
 
 interface AiSettingsPanelProps {
   storage: StorageSummary | null;
@@ -333,9 +333,7 @@ export function AiSettingsPanel({
                   value={textAiKeyInput}
                   onChange={e => setTextAiKeyInput(e.target.value)}
                   placeholder={
-                    storage?.text_ai_configured
-                      ? 'Enter a new key to replace current key…'
-                      : 'Paste API key (sk-… or sk-ant-…)'
+                    storage?.text_ai_configured ? 'Enter a new key to replace current key…' : 'Paste API key (sk-…)'
                   }
                   className={`${FIELD_INPUT_CLASS} font-mono text-body-sm`}
                 />
@@ -364,6 +362,7 @@ export function AiSettingsPanel({
         storage={storage}
         onStorageChange={onStorageChange}
         onMessage={onMessage}
+        onReload={onReload}
         onDirtyChange={setClaudeDirty}
       />
 
@@ -402,22 +401,7 @@ export function AiSettingsPanel({
               <Chip>Not configured</Chip>
             )}
           </div>
-          <div data-testid="claude-vision-status" className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-ink-muted">Claude Vision fallback:</span>
-            {storage?.claude_vision?.configured ? (
-              storage.claude_vision.available ? (
-                <Chip tone="ok">
-                  {storage.ai_configured
-                    ? 'Active: reads scans when Gemini is cooling down'
-                    : 'Active: reads scans in place of Gemini'}
-                </Chip>
-              ) : (
-                <Chip tone="warn">Cooling down after a rate limit or server error</Chip>
-              )
-            ) : (
-              <Chip>Off (add a key in the Anthropic Claude card to enable)</Chip>
-            )}
-          </div>
+          <ClaudeVisionStatus storage={storage} />
           <div data-testid="openai-vision-status" className="flex flex-wrap items-center gap-2 text-sm">
             <span className="text-ink-muted">Text AI Vision OCR:</span>
             {storage?.openai_vision?.configured ? (

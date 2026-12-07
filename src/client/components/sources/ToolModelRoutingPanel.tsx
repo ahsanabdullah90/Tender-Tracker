@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   AI_TOOL_DEFINITIONS,
   CLAUDE_DEFAULT_MODEL,
+  isDeepSeekOpenAiEndpoint,
   DEEPSEEK_V4_DEFAULT_MODEL,
   DEEPSEEK_V4_PRO_MODEL,
   type AiToolId,
@@ -67,8 +68,14 @@ export function ToolModelRoutingPanel({
     setExpandedTools(prev => ({ ...prev, [toolId]: !prev[toolId] }));
   };
 
-  // DeepSeek's own endpoint only speaks the OpenAI format, so the API format choice is for other gateways.
-  const showGatewayFormat = !baseUrl.toLowerCase().includes('deepseek.com');
+  // DeepSeek's /v1 endpoint only speaks the OpenAI format, so the API format choice is for other gateways.
+  const showGatewayFormat = !isDeepSeekOpenAiEndpoint(baseUrl);
+
+  // Models are per engine: switching to or from Claude clears a model picked for the other engine.
+  const changeEngine = (toolId: AiToolId, route: AiToolRouteConfig, next: AiToolProviderMode) => {
+    const crossesClaude = (route.provider === 'claude') !== (next === 'claude');
+    onChangeToolRoute(toolId, { provider: next, ...(crossesClaude ? { model: '', fallbackModel: '' } : {}) });
+  };
 
   const runToolTest = async (toolId: AiToolId, isVision?: boolean) => {
     const route = toolModels[toolId];
@@ -201,7 +208,7 @@ export function ToolModelRoutingPanel({
                       <select
                         aria-label={`${tool.label} provider`}
                         value={route.provider ?? 'auto'}
-                        onChange={e => onChangeToolRoute(tool.id, { provider: e.target.value as AiToolProviderMode })}
+                        onChange={e => changeEngine(tool.id, route, e.target.value as AiToolProviderMode)}
                         className={FIELD_INPUT_CLASS}
                       >
                         <option value="auto">

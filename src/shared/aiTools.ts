@@ -128,6 +128,17 @@ export const DEFAULT_OPENCODE_GO_BASE_URL = 'https://opencode.ai/zen/go/v1';
 export const CLAUDE_DEFAULT_MODEL = 'claude-sonnet-5-5';
 export const CLAUDE_MODEL_SUGGESTIONS = ['claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-opus-5-5'] as const;
 
+/** Anthropic model IDs all start with `claude-`; anything else (e.g. a DeepSeek model) is not sent to Claude. */
+export function isClaudeModelId(model: string | null | undefined): boolean {
+  return /^claude-/i.test((model || '').trim());
+}
+
+/** DeepSeek's own OpenAI-format endpoint (not its `/anthropic` one), which never accepts the Anthropic format. */
+export function isDeepSeekOpenAiEndpoint(baseUrl: string | null | undefined): boolean {
+  const url = (baseUrl || '').trim().toLowerCase();
+  return url.includes('deepseek.com') && !url.includes('/anthropic');
+}
+
 export const DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS: AiToolRoutingMap = {
   proposal_studio: { model: DEEPSEEK_V4_PRO_MODEL, fallbackModel: DEEPSEEK_V4_DEFAULT_MODEL },
   gap_analysis: { model: DEEPSEEK_V4_PRO_MODEL, fallbackModel: DEEPSEEK_V4_DEFAULT_MODEL },

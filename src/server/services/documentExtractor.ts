@@ -221,7 +221,12 @@ async function extractFromPlainText(
   const wantsCrossCheck = control.allowAiCrossCheck && confidence !== 'high' && opts.allowAiCrossCheck !== false;
   const wantsAutoBrief = opts.autoBriefIfMissing === true && !bidBrief && isAiToolEnabled('auto_brief');
   const targetToolId = wantsAutoBrief && !wantsCrossCheck ? 'auto_brief' : (opts.summaryToolId ?? 'tender_summary');
-  if ((wantsCrossCheck || wantsAutoBrief) && isAiToolEnabled(targetToolId) && hasTextAiEngine() && allowAiCall()) {
+  if (
+    (wantsCrossCheck || wantsAutoBrief) &&
+    isAiToolEnabled(targetToolId) &&
+    hasTextAiEngine(targetToolId) &&
+    allowAiCall()
+  ) {
     try {
       const digest = buildSmartTenderDigest(text, 40_000);
       const ai = await summarizeTenderTextWithAI({

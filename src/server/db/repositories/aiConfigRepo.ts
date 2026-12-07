@@ -5,6 +5,8 @@ import {
 } from '../../../shared/aiSchedule.js';
 import {
   AI_TOOL_PROVIDER_MODES,
+  isClaudeModelId,
+  isDeepSeekOpenAiEndpoint,
   isValidAiToolId,
   type AiToolId,
   type AiToolProtocolMode,
@@ -137,24 +139,29 @@ export function resolveTextAiConfigForTool(toolId?: AiToolId): ResolvedToolAiCon
 
   if (provider === 'claude') {
     const claude = getAnthropicConfig();
-    const primaryModel = explicitModel || claude.model;
+    // Models picked for another engine (e.g. deepseek-v4-pro left over from the DeepSeek split) are skipped.
+    const claudeModel = isClaudeModelId(explicitModel) ? explicitModel : '';
+    const claudeFallback = isClaudeModelId(toolCfg?.fallbackModel) ? toolCfg?.fallbackModel : undefined;
+    const primaryModel = claudeModel || claude.model;
     return {
       enabled: toolCfg?.enabled !== false,
       apiKey: claude.apiKey,
       baseUrl: claude.baseUrl,
       model: primaryModel,
-      candidateModels: dedupeModels([primaryModel, toolCfg?.fallbackModel, claude.model]),
+      candidateModels: dedupeModels([primaryModel, claudeFallback, claude.model]),
       provider,
       protocol: 'anthropic',
-      hasExplicitModel: Boolean(explicitModel)
+      hasExplicitModel: Boolean(claudeModel)
     };
   }
 
   const baseCfg = getDeepSeekConfig();
   const primaryModel = explicitModel || baseCfg.model;
-  // DeepSeek's own endpoint only speaks the OpenAI format: never send its key in Anthropic format there.
-  const isDeepSeekHost = baseCfg.baseUrl.toLowerCase().includes('deepseek.com');
-  const protocol = toolCfg?.protocol === 'anthropic' && isDeepSeekHost ? 'auto' : (toolCfg?.protocol ?? 'auto');
+  // DeepSeek's /v1 endpoint only speaks the OpenAI format: never send its key there in Anthropic format.
+  const protocol =
+    toolCfg?.protocol === 'anthropic' && isDeepSeekOpenAiEndpoint(baseCfg.baseUrl)
+      ? 'auto'
+      : (toolCfg?.protocol ?? 'auto');
 
   return {
     enabled: toolCfg?.enabled !== false,

@@ -57,8 +57,9 @@ interface ClaudeVisionConfig {
 
 /**
  * Claude Vision settings for a Vision tool: the tool's own route when it already resolves to Anthropic
- * (Claude engine or an Anthropic Text AI engine), otherwise the dedicated Claude key and model, so the
- * fallback works whatever the default Text AI engine is. `null` when off, Gemini-only, or keyless.
+ * (Engine set to Claude, or an Anthropic Text AI engine). Otherwise only public-tender `vision_ocr` on
+ * Engine "Auto" borrows the dedicated Claude key, so the fallback works whatever the default Text AI
+ * engine is; firm-private `vault_ocr` and "Text AI engine only" never go to Claude unless chosen.
  */
 function resolveClaudeVisionConfig(toolId: VisionToolId): ClaudeVisionConfig | null {
   const cfg = resolveTextAiConfigForTool(toolId);
@@ -66,6 +67,7 @@ function resolveClaudeVisionConfig(toolId: VisionToolId): ClaudeVisionConfig | n
   if (cfg.apiKey?.trim() && detectTextAiProtocol(cfg.baseUrl, cfg.model, cfg.protocol) === 'anthropic') {
     return { apiKey: cfg.apiKey, baseUrl: cfg.baseUrl, candidateModels: cfg.candidateModels, protocol: cfg.protocol };
   }
+  if (toolId !== 'vision_ocr' || cfg.provider !== 'auto') return null;
   const claude = getAnthropicConfig();
   if (!claude.apiKey) return null;
   return { apiKey: claude.apiKey, baseUrl: claude.baseUrl, candidateModels: [claude.model], protocol: 'anthropic' };

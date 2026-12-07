@@ -331,7 +331,11 @@ export async function suggestKeywords(req: KeywordSuggestRequest): Promise<Keywo
   const hasTextAi = Boolean(kwCfg.apiKey) && kwCfg.provider !== 'gemini';
   const apiKey = isNonGeminiProvider(kwCfg.provider) ? null : getGeminiApiKey();
   if (!hasTextAi && !apiKey) {
-    return result('no_key', { message: 'Add a Text AI or Gemini API key in Settings → AI to get suggestions.' });
+    const message =
+      kwCfg.provider === 'claude'
+        ? 'Keyword suggestions run on Claude: add a Claude API key in Settings → AI → Anthropic Claude.'
+        : 'Add a Text AI or Gemini API key in Settings → AI to get suggestions.';
+    return result('no_key', { message });
   }
 
   const storedName = req.trackId ? (getAllDomainTracks().find(t => t.id === req.trackId)?.name ?? null) : null;

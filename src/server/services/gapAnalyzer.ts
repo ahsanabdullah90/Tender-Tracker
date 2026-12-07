@@ -247,7 +247,12 @@ export async function analyzeTenderComplianceGaps(tenderId: string): Promise<Gap
   const allowGeminiPrivate = getAppSetting('allow_gemini_firm_private') === 'true';
   const hasDeepSeek = hasTextAiKeyForTool('gap_analysis');
   const hasGemini = Boolean(getGeminiApiKey()) && allowGeminiPrivate;
-  if (isAiToolEnabled('gap_analysis') && (hasDeepSeek || hasGemini) && hasTextAiEngine() && tryConsumeDailyAiText()) {
+  if (
+    isAiToolEnabled('gap_analysis') &&
+    (hasDeepSeek || hasGemini) &&
+    hasTextAiEngine('gap_analysis') &&
+    tryConsumeDailyAiText()
+  ) {
     const sharedPrefix = buildSharedBidContextPrefix({
       tender,
       extractedText,

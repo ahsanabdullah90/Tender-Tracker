@@ -1,11 +1,5 @@
-import {
-  getAnthropicConfig,
-  getDeepSeekApiKey,
-  getGeminiApiKey,
-  isAiToolEnabled,
-  resolveTextAiConfigForTool
-} from '../db/index.js';
-import { isNonGeminiProvider } from '../../shared/aiTools.js';
+import { getGeminiApiKey, isAiToolEnabled, resolveTextAiConfigForTool } from '../db/index.js';
+import { isNonGeminiProvider, type AiToolId } from '../../shared/aiTools.js';
 import { extractMarkdownLinks, resolveAntiHallucinatedUrl } from '../domain/detailDiscovery.js';
 import { buildSmartTenderDigest } from './documentFieldExtractor.js';
 import {
@@ -23,8 +17,14 @@ import { allGeminiModelsCoolingDown, generateWithFallback, getAiClient } from '.
 
 export { parseAndRepairTenderJson, type OcrExtractedData } from './ocrResponseParser.js';
 export { CANDIDATE_MODELS, generateWithFallback, getAiClient, resetModelCooldownsForTests } from './geminiClient.js';
-export function hasTextAiEngine(): boolean {
-  return Boolean(getDeepSeekApiKey() || getAnthropicConfig().apiKey || getGeminiApiKey());
+/**
+ * True when `toolId` can reach an AI engine: its own key (Text AI, or Claude when routed there) or, unless
+ * it is pinned to a non-Gemini engine, Gemini. Callers check this before spending the daily AI text budget.
+ */
+export function hasTextAiEngine(toolId: AiToolId = 'tender_summary'): boolean {
+  const cfg = resolveTextAiConfigForTool(toolId);
+  const ownEngine = Boolean(cfg.apiKey) && cfg.provider !== 'gemini';
+  return ownEngine || (Boolean(getGeminiApiKey()) && !isNonGeminiProvider(cfg.provider));
 }
 
 /**
@@ -160,7 +160,7 @@ export async function summarizeTenderTextWithAI(params: {
 }): Promise<OcrExtractedData | null> {
   const toolId = params.toolId ?? 'tender_summary';
   const summaryCfg = resolveTextAiConfigForTool(toolId);
-  if (!summaryCfg.enabled || !hasTextAiEngine() || !params.rawText || !params.rawText.trim()) {
+  if (!summaryCfg.enabled || !hasTextAiEngine(toolId) || !params.rawText || !params.rawText.trim()) {
     return null;
   }
 
