@@ -6,7 +6,8 @@ import {
   DETAIL_DISCOVER_LABEL,
   IngestJob
 } from '../db/repositories/ingestJobsRepo.js';
-import { getDeepSeekApiKey, isAiOffPeakBatchOnly, isAiToolEnabled, isWithinDeepSeekOffPeakUtc } from '../db/index.js';
+import { isAiProcessingWindowOpen } from '../../shared/aiSchedule.js';
+import { getAiProcessingWindowConfig, getDeepSeekApiKey, isAiToolEnabled } from '../db/index.js';
 import {
   getTenderById,
   updateTenderFields,
@@ -156,7 +157,7 @@ export async function processJob(
       !current.bid_brief &&
       isAiToolEnabled('auto_brief') &&
       Boolean(getDeepSeekApiKey()) &&
-      !(isAiOffPeakBatchOnly() && !isWithinDeepSeekOffPeakUtc());
+      isAiProcessingWindowOpen(getAiProcessingWindowConfig());
     const result = await extractFromDocument(buf, doc.mimeType, doc.label || label, {
       title: current.title,
       organization: current.organization,

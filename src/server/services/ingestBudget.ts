@@ -1,6 +1,13 @@
+import {
+  getNextAiWindowOpenLabel,
+  isAiProcessingWindowOpen,
+  type AiProcessingWindow,
+  type AiProcessingWindowMode
+} from '../../shared/aiSchedule.js';
 import { getPktDateKey } from '../../shared/pktDate.js';
 import {
   getAiDailySpendCapUsd,
+  getAiProcessingWindowConfig,
   getTodayAiSpendUsd,
   isAiOffPeakBatchOnly,
   isAutoPrepareOnTrackEnabled,
@@ -8,6 +15,7 @@ import {
   isWithinDeepSeekOffPeakUtc,
   setAiDailySpendCapUsd,
   setAiOffPeakBatchOnly,
+  setAiProcessingWindowConfig,
   setAutoPrepareOnTrackEnabled
 } from '../db/index.js';
 import { getAppSetting, setAppSetting } from '../db/repositories/systemRepo.js';
@@ -186,12 +194,17 @@ export interface IngestBudgetSettings {
   offPeakBatchOnly: boolean;
   isOffPeakNow: boolean;
   autoPrepareOnTrack: boolean;
+  processingWindowMode: AiProcessingWindowMode;
+  processingWindows: AiProcessingWindow[];
+  isProcessingWindowOpen: boolean;
+  nextProcessingWindowLabel: string | null;
 }
 
 export function getIngestBudgetSettings(): IngestBudgetSettings {
   const daily = getDailyVisionUsage();
   const aiText = getDailyAiTextUsage();
   const keyword = getDailyKeywordUsage();
+  const windowConfig = getAiProcessingWindowConfig();
   return {
     upfrontTimeBudgetSec: intSetting('ingest_upfront_time_budget_sec', INGEST_DEFAULTS.upfrontTimeBudgetSec),
     maxFileMb: intSetting('ingest_max_file_mb', INGEST_DEFAULTS.maxFileMb),
@@ -207,7 +220,11 @@ export function getIngestBudgetSettings(): IngestBudgetSettings {
     dailySpendUsd: getTodayAiSpendUsd(),
     offPeakBatchOnly: isAiOffPeakBatchOnly(),
     isOffPeakNow: isWithinDeepSeekOffPeakUtc(),
-    autoPrepareOnTrack: isAutoPrepareOnTrackEnabled()
+    autoPrepareOnTrack: isAutoPrepareOnTrackEnabled(),
+    processingWindowMode: windowConfig.mode,
+    processingWindows: windowConfig.windows,
+    isProcessingWindowOpen: isAiProcessingWindowOpen(windowConfig),
+    nextProcessingWindowLabel: getNextAiWindowOpenLabel(windowConfig)
   };
 }
 
@@ -223,6 +240,8 @@ export function updateIngestBudgetSettings(
     dailySpendCapUsd: number;
     offPeakBatchOnly: boolean;
     autoPrepareOnTrack: boolean;
+    processingWindowMode: AiProcessingWindowMode;
+    processingWindows: AiProcessingWindow[];
   }>
 ): IngestBudgetSettings {
   if (input.keywordAssistEnabled !== undefined) {
@@ -255,7 +274,12 @@ export function updateIngestBudgetSettings(
   if (input.dailySpendCapUsd !== undefined) {
     setAiDailySpendCapUsd(Number(input.dailySpendCapUsd));
   }
-  if (input.offPeakBatchOnly !== undefined) {
+  if (input.processingWindowMode !== undefined || input.processingWindows !== undefined) {
+    setAiProcessingWindowConfig({
+      ...(input.processingWindowMode !== undefined ? { mode: input.processingWindowMode } : {}),
+      ...(input.processingWindows !== undefined ? { windows: input.processingWindows } : {})
+    });
+  } else if (input.offPeakBatchOnly !== undefined) {
     setAiOffPeakBatchOnly(Boolean(input.offPeakBatchOnly));
   }
   if (input.autoPrepareOnTrack !== undefined) {

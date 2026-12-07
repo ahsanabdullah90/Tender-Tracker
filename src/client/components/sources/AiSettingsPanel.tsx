@@ -14,6 +14,7 @@ import { asErrorLike } from '../../../shared/errors.js';
 import { KeywordAssistSettings } from './KeywordAssistSettings';
 import { ToolModelRoutingPanel } from './ToolModelRoutingPanel';
 import { IngestBudgetsSection } from './IngestBudgetsSection';
+import { AiProcessingWindowsSection } from './AiProcessingWindowsSection';
 import { AiUsageSection } from './AiUsageSection';
 
 interface AiSettingsPanelProps {
@@ -45,11 +46,13 @@ export function AiSettingsPanel({
   const [textAiSaving, setTextAiSaving] = useState(false);
   const [textAiDirty, setTextAiDirty] = useState(false);
   const [budgetsDirty, setBudgetsDirty] = useState(false);
+  const [windowsDirty, setWindowsDirty] = useState(false);
   const [usageDirty, setUsageDirty] = useState(false);
   const [keywordDirty, setKeywordDirty] = useState(false);
   const dirty =
     textAiDirty ||
     budgetsDirty ||
+    windowsDirty ||
     usageDirty ||
     keywordDirty ||
     aiKeyInput.trim() !== '' ||
@@ -94,6 +97,7 @@ export function AiSettingsPanel({
     opts: {
       clearKey?: boolean;
       overrideModel?: string;
+      overrideFallbackModel?: string;
       overrideToolModels?: AiToolRoutingMap;
     } = {}
   ) => {
@@ -103,7 +107,7 @@ export function AiSettingsPanel({
       const nextToolModels = opts.overrideToolModels ?? toolModels;
       const hasPrevFallback = Boolean(storage?.text_ai_fallback_model);
       const hasPrevTools = Boolean(storage?.text_ai_tool_models && Object.keys(storage.text_ai_tool_models).length > 0);
-      const trimmedFallback = textAiFallbackModel.trim();
+      const trimmedFallback = (opts.overrideFallbackModel ?? textAiFallbackModel).trim();
       const payload: {
         apiKey?: string | null;
         baseUrl?: string;
@@ -188,17 +192,24 @@ export function AiSettingsPanel({
     });
   };
 
-  const applyDeepSeekSplit = () => {
+  const applyDeepSeekSplit = (enableOffPeak = false) => {
     setTextAiBaseUrl('https://api.deepseek.com/v1');
     setTextAiModel(DEEPSEEK_V4_DEFAULT_MODEL);
+    setTextAiFallbackModel(DEEPSEEK_V4_DEFAULT_MODEL);
     setToolModels(DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS);
     if (storage?.text_ai_configured) {
       void saveTextAiConfig({
         overrideModel: DEEPSEEK_V4_DEFAULT_MODEL,
+        overrideFallbackModel: DEEPSEEK_V4_DEFAULT_MODEL,
         overrideToolModels: DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS
       });
     } else {
       setTextAiDirty(true);
+    }
+    if (enableOffPeak) {
+      void apiMutate('/api/system/ingest-budgets', 'POST', { processingWindowMode: 'deepseek_offpeak' })
+        .then(() => onReload())
+        .catch(() => {});
     }
   };
 
@@ -268,7 +279,7 @@ export function AiSettingsPanel({
                 (<code className="font-mono">deepseek-flash</code> + <code className="font-mono">deepseek-v4-pro</code>)
                 for Vision OCR, keyword suggestions, and smarter proposals.
               </span>
-              <Button onClick={applyDeepSeekSplit}>Switch to DeepSeek V4 split</Button>
+              <Button onClick={() => applyDeepSeekSplit(true)}>Switch to DeepSeek V4 split</Button>
             </div>
           )}
           <div className="grid gap-3 sm:grid-cols-3">
@@ -354,7 +365,8 @@ export function AiSettingsPanel({
         saving={textAiSaving}
         dirty={textAiDirty}
         onChangeToolRoute={updateToolRoute}
-        onApplyDeepSeekSplit={applyDeepSeekSplit}
+        onApplyDeepSeekSplit={() => applyDeepSeekSplit(false)}
+        onApplyDeepSeekWithOffPeak={() => applyDeepSeekSplit(true)}
         onResetAll={() => {
           setTextAiDirty(true);
           setToolModels({});
@@ -451,6 +463,13 @@ export function AiSettingsPanel({
         onMessage={onMessage}
         onReload={onReload}
         onDirtyChange={setBudgetsDirty}
+      />
+
+      <AiProcessingWindowsSection
+        budgets={storage?.ingest_budgets}
+        onMessage={onMessage}
+        onReload={onReload}
+        onDirtyChange={setWindowsDirty}
       />
 
       <AiUsageSection

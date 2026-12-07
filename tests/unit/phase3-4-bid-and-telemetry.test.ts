@@ -467,12 +467,11 @@ describe('Phases 3 & 4: Deep RFP Context, AI Studio Automation, Telemetry, Spend
     expect(getAiUsageSummary().today.calls).toBe(3); // Probe call did NOT increment telemetry
   });
 
-  it('defers Worth-a-Look check to DeepSeek off-peak UTC window (16:30–00:30 UTC) when offPeakBatchOnly is enabled', async () => {
-    expect(isWithinDeepSeekOffPeakUtc(Date.parse('2026-12-07T16:29:00Z'))).toBe(false);
-    expect(isWithinDeepSeekOffPeakUtc(Date.parse('2026-12-07T16:30:00Z'))).toBe(true);
-    expect(isWithinDeepSeekOffPeakUtc(Date.parse('2026-12-07T23:45:00Z'))).toBe(true);
-    expect(isWithinDeepSeekOffPeakUtc(Date.parse('2026-12-08T00:29:00Z'))).toBe(true);
-    expect(isWithinDeepSeekOffPeakUtc(Date.parse('2026-12-08T00:30:00Z'))).toBe(false);
+  it('defers Worth-a-Look check to DeepSeek off-peak UTC window when offPeakBatchOnly is enabled', async () => {
+    expect(isWithinDeepSeekOffPeakUtc(Date.parse('2026-12-07T03:00:00Z'))).toBe(false); // Mon morning peak (08:00 PKT)
+    expect(isWithinDeepSeekOffPeakUtc(Date.parse('2026-12-07T07:00:00Z'))).toBe(false); // Mon afternoon peak (12:00 PKT)
+    expect(isWithinDeepSeekOffPeakUtc(Date.parse('2026-12-07T10:00:00Z'))).toBe(true); // Mon off-peak (15:00 PKT)
+    expect(isWithinDeepSeekOffPeakUtc(Date.parse('2026-12-12T08:00:00Z'))).toBe(true); // Saturday 24h off-peak
 
     db.prepare(
       `INSERT INTO filtered_tenders (id, canonical_id, title, portal_id, portal_name, direct_url, reason)
@@ -489,14 +488,14 @@ describe('Phases 3 & 4: Deep RFP Context, AI Studio Automation, Telemetry, Spend
       });
     });
 
-    // Peak UTC time (10:00 UTC) -> defers without calling AI or stamping worth_a_look_last_run
-    const peakReport = await runWorthALookCheck({ nowMs: Date.parse('2026-12-07T10:00:00Z') });
+    // Peak UTC time (07:00 UTC = 12:00 PKT Mon) -> defers without calling AI or stamping worth_a_look_last_run
+    const peakReport = await runWorthALookCheck({ nowMs: Date.parse('2026-12-07T07:00:00Z') });
     expect(peakReport.skipped).toBe('waiting_for_offpeak');
     expect(peakReport.checked).toBe(0);
     expect(aiCalls).toBe(0);
 
-    // Off-peak UTC time (18:00 UTC = 23:00 PKT) -> proceeds normally and flags tender #1
-    const offPeakReport = await runWorthALookCheck({ nowMs: Date.parse('2026-12-07T18:00:00Z') });
+    // Off-peak UTC time (10:30 UTC = 15:30 PKT Mon) -> proceeds normally and flags tender #1
+    const offPeakReport = await runWorthALookCheck({ nowMs: Date.parse('2026-12-07T10:30:00Z') });
     expect(offPeakReport.skipped).toBeUndefined();
     expect(offPeakReport.checked).toBe(1);
     expect(offPeakReport.flagged).toBe(1);

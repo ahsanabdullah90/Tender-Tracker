@@ -120,8 +120,13 @@ export const DEFAULT_OPENCODE_GO_BASE_URL = 'https://opencode.ai/zen/go/v1';
 export const DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS: AiToolRoutingMap = {
   proposal_studio: { model: DEEPSEEK_V4_PRO_MODEL, fallbackModel: DEEPSEEK_V4_DEFAULT_MODEL },
   gap_analysis: { model: DEEPSEEK_V4_PRO_MODEL, fallbackModel: DEEPSEEK_V4_DEFAULT_MODEL },
-  auto_brief: { model: DEEPSEEK_V4_DEFAULT_MODEL, provider: 'text_ai' },
+  vault_extract: { model: DEEPSEEK_V4_DEFAULT_MODEL, fallbackModel: DEEPSEEK_V4_PRO_MODEL },
   vault_ocr: { model: DEEPSEEK_V4_DEFAULT_MODEL, provider: 'text_ai' },
+  auto_brief: { model: DEEPSEEK_V4_DEFAULT_MODEL, provider: 'text_ai' },
+  tender_summary: { model: DEEPSEEK_V4_DEFAULT_MODEL, provider: 'text_ai' },
+  keyword_assist: { model: DEEPSEEK_V4_DEFAULT_MODEL, provider: 'text_ai' },
+  worth_a_look: { model: DEEPSEEK_V4_DEFAULT_MODEL, provider: 'text_ai' },
+  scraper_heal: { model: DEEPSEEK_V4_DEFAULT_MODEL, provider: 'text_ai' },
   vision_ocr: { model: DEEPSEEK_V4_DEFAULT_MODEL, provider: 'text_ai' }
 };
 

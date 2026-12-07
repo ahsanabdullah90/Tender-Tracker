@@ -6,7 +6,7 @@ vi.mock('../../src/server/services/geminiClient.js', () => ({
   generateWithFallback: generate
 }));
 
-import { db, initDatabase, setAppSetting } from '../../src/server/db/index.js';
+import { db, initDatabase, setAiProcessingWindowConfig, setAppSetting } from '../../src/server/db/index.js';
 import { listFilteredTenders, recordFilteredTender } from '../../src/server/db/repositories/filteredTendersRepo.js';
 import { saveDomainTrack } from '../../src/server/db/repositories/tracksRepo.js';
 import { runWorthALookCheck, WORTH_A_LOOK_LAST_RUN_SETTING } from '../../src/server/services/worthALook.js';
@@ -26,12 +26,13 @@ describe('Daily "worth a look" check (MATCH-10)', () => {
     db.prepare('DELETE FROM filtered_tenders').run();
     db.prepare('DELETE FROM domain_tracks').run();
     db.prepare(
-      `DELETE FROM app_settings WHERE key IN ('${WORTH_A_LOOK_LAST_RUN_SETTING}', 'gemini_api_key', 'deepseek_api_key', 'text_ai_tool_models', 'text_ai_fallback_model')`
+      `DELETE FROM app_settings WHERE key IN ('${WORTH_A_LOOK_LAST_RUN_SETTING}', 'gemini_api_key', 'deepseek_api_key', 'text_ai_tool_models', 'text_ai_fallback_model', 'ai_processing_window_mode', 'ai_processing_windows', 'ai_offpeak_batch_only')`
     ).run();
   };
   beforeEach(() => {
     initDatabase();
     cleanup();
+    setAiProcessingWindowConfig({ mode: 'always', windows: [] });
     generate.mockReset();
     saveDomainTrack({ name: 'Solar', positive_keywords: ['solar'], negative_keywords: [] }, { rescore: false });
   });

@@ -288,8 +288,13 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
     await user.click(screen.getByRole('button', { name: 'Apply DeepSeek V4 split' }));
     expect(screen.getByLabelText('Proposal Studio model')).toHaveValue('deepseek-v4-pro');
     expect(screen.getByLabelText('Compliance Gap Analyzer model')).toHaveValue('deepseek-v4-pro');
+    expect(screen.getByLabelText('Firm Vault Card Extraction model')).toHaveValue('deepseek-flash');
     expect(screen.getByLabelText('Auto-Brief Inbox Documents model')).toHaveValue('deepseek-flash');
     expect(screen.getByLabelText('Firm Vault Scan OCR model')).toHaveValue('deepseek-flash');
+    expect(screen.getByLabelText('Tender Summary & BidBrief model')).toHaveValue('deepseek-flash');
+    expect(screen.getByLabelText('AI Keyword Suggestions model')).toHaveValue('deepseek-flash');
+    expect(screen.getByLabelText('Daily Worth-a-Look Triage model')).toHaveValue('deepseek-flash');
+    expect(screen.getByLabelText('Scraper Self-Healing model')).toHaveValue('deepseek-flash');
     expect(screen.getByLabelText('Scanned Document Vision OCR model')).toHaveValue('deepseek-flash');
     expect(fetchMock).toHaveBeenCalledWith('/api/ai/text-config', expect.objectContaining({ method: 'POST' }));
 
@@ -304,7 +309,7 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
     expect(savedBody.toolModels.auto_brief.enabled).toBe(false);
   });
 
-  it('renders AiUsageSection telemetry in AiSettingsPanel and saves spend cap, off-peak & auto-prepare settings', async () => {
+  it('renders AiProcessingWindowsSection and AiUsageSection in AiSettingsPanel and saves schedules & spend cap', async () => {
     const user = userEvent.setup();
     const fetchMock = vi.spyOn(global, 'fetch').mockResolvedValue({
       ok: true,
@@ -326,7 +331,11 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
             dailySpendUsd: 0.1234,
             offPeakBatchOnly: false,
             isOffPeakNow: true,
-            autoPrepareOnTrack: false
+            autoPrepareOnTrack: false,
+            processingWindowMode: 'always',
+            processingWindows: [],
+            isProcessingWindowOpen: true,
+            nextProcessingWindowLabel: null
           },
           ai_usage: {
             pktDate: '2026-12-07',
@@ -368,15 +377,27 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
       />
     );
 
+    const windowsSection = screen.getByTestId('ai-processing-windows');
+    expect(within(windowsSection).getByText(/DeepSeek Off-Peak active/i)).toBeInTheDocument();
+    await user.click(within(windowsSection).getByLabelText(/Custom PKT schedule/i));
+    expect(within(windowsSection).getByTestId('custom-ai-window-0')).toBeInTheDocument();
+    await user.click(within(windowsSection).getByRole('button', { name: 'Save processing windows' }));
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/system/ingest-budgets',
+      expect.objectContaining({
+        method: 'POST',
+        body: expect.stringContaining('"processingWindowMode":"custom"')
+      })
+    );
+
     const usageSection = screen.getByTestId('ai-usage-section');
     expect(within(usageSection).getByText('$0.1234')).toBeInTheDocument();
     expect(within(usageSection).getByText('75.0%')).toBeInTheDocument();
-    expect(within(usageSection).getByText(/Off-peak active/i)).toBeInTheDocument();
 
     const capInput = within(usageSection).getByLabelText(/Daily spend cap/i);
     await user.clear(capInput);
     await user.type(capInput, '5');
-    await user.click(within(usageSection).getByLabelText(/Defer batch AI/i));
     await user.click(within(usageSection).getByLabelText(/Auto-prepare bid workspace/i));
     await user.click(within(usageSection).getByRole('button', { name: 'Save spend & automation' }));
 
@@ -386,7 +407,6 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
         method: 'POST',
         body: JSON.stringify({
           dailySpendCapUsd: 5,
-          offPeakBatchOnly: true,
           autoPrepareOnTrack: true
         })
       })
