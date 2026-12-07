@@ -247,8 +247,7 @@ describe('System Governance, Security & Operational Invariants', () => {
         path.join(rootDir, 'src', 'server', 'services', 'proposal', 'proposalXlsx.ts'),
         'utf8'
       );
-      expect(proposalXlsx).toContain("await import('exceljs')");
-      expect(proposalXlsx).not.toMatch(/^import ExcelJS from 'exceljs'/m);
+      expect(proposalXlsx).not.toContain('exceljs');
 
       const systemRoutes = fs.readFileSync(systemRoutesPath, 'utf8');
       expect(systemRoutes).toContain("'/system/shutdown'");

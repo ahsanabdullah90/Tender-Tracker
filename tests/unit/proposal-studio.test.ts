@@ -1,7 +1,7 @@
 import fs from 'fs';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import ExcelJS from 'exceljs';
 import mammoth from 'mammoth';
+import { readZipArchive } from '../../src/server/domain/zipArchive.js';
 import {
   db,
   initDatabase,
@@ -150,23 +150,71 @@ describe('Phase 5 (WS5b-5d): Proposal Studio, Forms Inventory, Word/Excel Packs 
     expect(draft).not.toBeNull();
     expect(draft!.xlsx_path && fs.existsSync(draft!.xlsx_path)).toBe(true);
 
-    const wb = new ExcelJS.Workbook();
-    await wb.xlsx.readFile(draft!.xlsx_path!);
-    const summary = wb.getWorksheet('Summary')!;
-    const personnel = wb.getWorksheet('Personnel & Remuneration')!;
-    const reimb = wb.getWorksheet('Reimbursables & Taxes')!;
+    const entries = new Map(readZipArchive(draft!.xlsx_path!).map(e => [e.path, e.data.toString('utf8')]));
+    for (const expectedPart of [
+      '[Content_Types].xml',
+      '_rels/.rels',
+      'docProps/core.xml',
+      'docProps/app.xml',
+      'xl/workbook.xml',
+      'xl/_rels/workbook.xml.rels',
+      'xl/styles.xml',
+      'xl/worksheets/sheet1.xml',
+      'xl/worksheets/sheet2.xml',
+      'xl/worksheets/sheet3.xml'
+    ]) {
+      expect(entries.has(expectedPart)).toBe(true);
+    }
 
-    expect(summary.pageSetup.paperSize).toBe(9); // A4
-    expect(personnel.pageSetup.paperSize).toBe(9);
-    expect(reimb.pageSetup.paperSize).toBe(9);
+    const workbookXml = entries.get('xl/workbook.xml')!;
+    expect(workbookXml).toContain('name="Summary"');
+    expect(workbookXml).toContain('name="Personnel &amp; Remuneration"');
+    expect(workbookXml).toContain('name="Reimbursables &amp; Taxes"');
+    expect(workbookXml).toContain('fullCalcOnLoad="1"');
 
-    // Ensure unit rate cells (Column E, rows 5..9) are strictly blank (null)
+    const summaryXml = entries.get('xl/worksheets/sheet1.xml')!;
+    const personnelXml = entries.get('xl/worksheets/sheet2.xml')!;
+    const reimbXml = entries.get('xl/worksheets/sheet3.xml')!;
+
+    for (const sheetXml of [summaryXml, personnelXml, reimbXml]) {
+      expect(sheetXml).toContain('paperSize="9"'); // A4
+      expect(sheetXml).toContain('orientation="landscape"');
+      expect(sheetXml).toContain('fitToPage="1"');
+      expect(sheetXml).toContain('fitToWidth="1"');
+      expect(sheetXml).toContain('fitToHeight="0"');
+    }
+
+    // Key formulas present without leading '=' and with XML-escaped sheet names
+    expect(summaryXml).toContain('<f>&apos;Personnel &amp; Remuneration&apos;!F11</f>');
+    expect(summaryXml).toContain('<f>&apos;Reimbursables &amp; Taxes&apos;!F12</f>');
+    expect(summaryXml).toContain('<f>SUM(D6:D7)</f>');
+    expect(personnelXml).toContain('<f>SUM(F5:F9)</f>');
+    expect(reimbXml).toContain('<f>SUM(F5:F10)</f>');
+
+    // Tender title '&' is XML-escaped inside inline strings
+    expect(summaryXml).toContain('Campus Solarization Consultancy &amp; Turnkey');
+
+    // Ensure quantity & unit rate cells (Columns D and E) are strictly blank (omitted)
     for (let r = 5; r <= 9; r++) {
-      expect(personnel.getRow(r).getCell(5).value).toBeNull();
+      expect(personnelXml).not.toContain(`<c r="D${r}"`);
+      expect(personnelXml).not.toContain(`<c r="E${r}"`);
     }
     for (let r = 5; r <= 10; r++) {
-      expect(reimb.getRow(r).getCell(5).value).toBeNull();
+      expect(reimbXml).not.toContain(`<c r="D${r}"`);
+      expect(reimbXml).not.toContain(`<c r="E${r}"`);
     }
+
+    // Verify '<' and '>' in tender title & company name are safely XML-escaped
+    db.prepare('UPDATE tenders SET title = ? WHERE id = ?').run('Solar <100kW> & Grid > Off-Grid', tenderId);
+    db.prepare('UPDATE companies SET legal_name = ? WHERE id = ?').run('Apex <Eng> & Co', leadId);
+    const escapedDraft = await generateProposalPack({ tenderId, packType: 'financial_framework' });
+    const escapedEntries = new Map(
+      readZipArchive(escapedDraft!.xlsx_path!).map(e => [e.path, e.data.toString('utf8')])
+    );
+    const escapedSummary = escapedEntries.get('xl/worksheets/sheet1.xml')!;
+    expect(escapedSummary).toContain('Solar &lt;100kW&gt; &amp; Grid &gt; Off-Grid');
+    expect(escapedSummary).toContain('Apex &lt;Eng&gt; &amp; Co');
+    expect(escapedEntries.get('docProps/core.xml')!).toContain('Apex &lt;Eng&gt; &amp; Co');
   });
 
   it('enforces outline-first custom document workflow, corrigendum stale flags, and SHA-256 submitted snapshots', async () => {

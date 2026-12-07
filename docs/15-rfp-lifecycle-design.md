@@ -1,6 +1,6 @@
 # 15. RFP Lifecycle, Firm Vault & Proposal Studio — Design Specification
 
-**Status:** `IMPLEMENTED (Phases 5a–5d + Upgrade 2.3)` · **Last updated:** 2026-12-03 · **Backlog entry:** Completed Workstream 5 in [`14-active-backlog.md`](./14-active-backlog.md)
+**Status:** `IMPLEMENTED (Phases 5a–5d + Upgrade 2.3)` · **Last updated:** 2026-12-07 · **Backlog entry:** Completed Workstream 5 in [`14-active-backlog.md`](./14-active-backlog.md)
 
 This document is the design reference for expanding Tender Tracker from discovery and tracking into the complete RFP lifecycle (**Search → Triage → Evaluate → Create Proposal → Submit → Award**). It records operator decisions, scope boundaries, data model, generation rules, and acceptance criteria. Phases 5a–5d (plus Upgrade 2.3 bulk Vault extraction & post-award learning loop) are **implemented and verified**.
 
@@ -239,6 +239,6 @@ Each phase shipped with automated tests mirroring the `src/` layout and synchron
 
 ## 14. Resolved Design Items (Implemented)
 
-1. **Letterhead-Based `.docx` & A4 `.xlsx` Generation**: Implemented cleanly in `src/server/services/proposalGenerator.ts` using `docx` and `exceljs` with safe `-WORKING.docx` copies that generated packs never overwrite.
+1. **Letterhead-Based `.docx` & A4 `.xlsx` Generation**: Implemented cleanly in `src/server/services/proposalGenerator.ts` using `docx` and the zero-dependency OOXML writer in `src/server/services/proposal/proposalXlsx.ts` with safe `-WORKING.docx` copies that generated packs never overwrite.
 2. **Financial Framework Cost Heads**: Implemented as structured summary, pricing schedule, and reimbursable sheets with guidance/formulas and empty operator rate cells.
 3. **Acceptance Fixtures & Verification**: Proven offline across `tests/unit/firm-vault-and-gaps.test.ts`, `tests/unit/proposal-studio.test.ts`, `tests/unit/vault-card-extractor.test.ts`, `tests/api/routes.test.ts`, and `tests/ui/vault-and-proposal-studio.test.tsx`.
