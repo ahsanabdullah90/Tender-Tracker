@@ -4,16 +4,23 @@ import {
   asyncHandler,
   decodeBase64Payload,
   getValidatedBody,
+  getValidatedQuery,
   maskApiKey,
   sendError,
   validateBody,
+  validateQuery,
   type InferSchema
 } from './routeUtils.js';
 import {
+  getAiDailySpendCapUsd,
+  getAiUsageSummary,
   getDeepSeekConfig,
   getGeminiApiKey,
   getTextAiFallbackModel,
   getTextAiToolModels,
+  isAiOffPeakBatchOnly,
+  isAutoPrepareOnTrackEnabled,
+  isWithinDeepSeekOffPeakUtc,
   resolveTextAiConfigForTool,
   setAppSetting,
   setTextAiFallbackModel,
@@ -31,6 +38,7 @@ import {
 } from '../services/textAiClient.js';
 import {
   aiConfigSchema,
+  aiUsageQuerySchema,
   extractFileSchema,
   listAiModelsSchema,
   testAiModelSchema,
@@ -109,6 +117,18 @@ export function registerAiRoutes(router: Router): void {
       configured: Boolean(key),
       maskedKey,
       message: key ? 'Google AI Studio API key saved.' : 'Google AI Studio API key cleared.'
+    });
+  });
+
+  router.get('/ai/usage', validateQuery(aiUsageQuerySchema), (_req, res) => {
+    const { days } = getValidatedQuery<InferSchema<typeof aiUsageQuerySchema>>(res);
+    const summary = getAiUsageSummary(days ?? 30);
+    res.json({
+      ...summary,
+      dailySpendCapUsd: getAiDailySpendCapUsd(),
+      offPeakBatchOnly: isAiOffPeakBatchOnly(),
+      autoPrepareOnTrack: isAutoPrepareOnTrackEnabled(),
+      isOffPeakNow: isWithinDeepSeekOffPeakUtc()
     });
   });
 

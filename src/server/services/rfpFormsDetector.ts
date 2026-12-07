@@ -1,5 +1,19 @@
-import { getTenderById, getTenderExtractedText, replaceRfpFormsForTender } from '../db/index.js';
-import type { ProposalPackType, RfpFormFidelity, RfpPrescribedForm } from '../../shared/types.js';
+import {
+  getDeepSeekApiKey,
+  getTenderById,
+  getTenderExtractedText,
+  isAiToolEnabled,
+  replaceRfpFormsForTender
+} from '../db/index.js';
+import {
+  PROPOSAL_PACK_TYPES,
+  type ProposalPackType,
+  type RfpFormFidelity,
+  type RfpPrescribedForm
+} from '../../shared/types.js';
+import { buildSmartTenderDigest } from './documentFieldExtractor.js';
+import { tryConsumeDailyAiText } from './ingestBudget.js';
+import { callTextAiCompletion } from './textAiClient.js';
 
 const FORM_HEADING_RX =
   /^(?:\s*)(?:(?:Section\s+\d+(?:\.\d+)*[:.\-–—]?\s*|\d+(?:\.\d+)*[.)]\s*|\([a-z0-9]+\)\s*))?(?:(TECH-\d+|FIN-\d+|Form\s+(?:of\s+[A-Za-z][A-Za-z0-9&/ ]{1,35}|[A-Z0-9.-]+)|Annex(?:ure)?\s*[A-Z0-9.-]+|Appendix\s*[A-Z0-9.-]+|Schedule\s*[A-Z0-9.-]+|Bid\s+(?:Submission\s+)?Form|Format\s+of\s+CV|Bill\s+of\s+Quantities|BOQ|Affidavit(?:\s+of\s+Non-Blacklisting)?|Undertaking|Power\s+of\s+Attorney|Standard\s+Forms?))\b(?:[:\s\-–—]+([^\n]{0,120}))?/i;
@@ -83,16 +97,20 @@ export function classifyFormTemplate(
   return null;
 }
 
-/**
- * Deterministic page/heading scanner for RFP prescribed forms (docs/15 §6).
- * Scans tender extracted_text & description for Form / Annex / Appendix / Schedule / TECH-n / FIN-n /
- * Bid Form / Affidavit / Undertaking / Format of CV / BOQ headings.
- */
-export function detectRfpPrescribedForms(tenderId: string): RfpPrescribedForm[] {
-  const tender = getTenderById(tenderId);
-  if (!tender) return [];
+interface ScannedRfpFormCandidate {
+  form_code: string;
+  title: string;
+  source_doc: string;
+  page_range: string;
+  target_pack: ProposalPackType;
+  fidelity: RfpFormFidelity;
+  raw_excerpt?: string | null;
+}
 
-  const extractedText = getTenderExtractedText(tenderId);
+function scanDeterministicRfpForms(
+  tender: NonNullable<ReturnType<typeof getTenderById>>,
+  extractedText: string
+): { found: ScannedRfpFormCandidate[]; sourceDoc: string; fidelity: RfpFormFidelity } {
   const fullText = [extractedText, tender.description || ''].filter(Boolean).join('\n');
   const { sourceDoc, fidelity } = inferSourceFidelity(tender, extractedText.length);
 
@@ -111,15 +129,7 @@ export function detectRfpPrescribedForms(tenderId: string): RfpPrescribedForm[] 
           .map(text => ({ text, fromCollapsed: true }))
       : [{ text: raw, fromCollapsed: false }]
   );
-  const found: Array<{
-    form_code: string;
-    title: string;
-    source_doc: string;
-    page_range: string;
-    target_pack: ProposalPackType;
-    fidelity: RfpFormFidelity;
-    raw_excerpt?: string | null;
-  }> = [];
+  const found: ScannedRfpFormCandidate[] = [];
   const seenCodes = new Set<string>();
 
   for (let i = 0; i < lines.length; i++) {
@@ -153,5 +163,133 @@ export function detectRfpPrescribedForms(tenderId: string): RfpPrescribedForm[] 
     });
   }
 
+  return { found, sourceDoc, fidelity };
+}
+
+/**
+ * Deterministic page/heading scanner for RFP prescribed forms (docs/15 §6).
+ * Scans tender extracted_text & description for Form / Annex / Appendix / Schedule / TECH-n / FIN-n /
+ * Bid Form / Affidavit / Undertaking / Format of CV / BOQ headings.
+ */
+export function detectRfpPrescribedForms(tenderId: string): RfpPrescribedForm[] {
+  const tender = getTenderById(tenderId);
+  if (!tender) return [];
+  const extractedText = getTenderExtractedText(tenderId);
+  const { found } = scanDeterministicRfpForms(tender, extractedText);
   return replaceRfpFormsForTender(tenderId, found);
+}
+
+function parseAiDetectedForms(
+  rawText: string | null,
+  defaults: { sourceDoc: string; fidelity: RfpFormFidelity }
+): ScannedRfpFormCandidate[] {
+  if (!rawText) return [];
+  try {
+    const cleaned = rawText
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
+    const start = cleaned.indexOf('{');
+    const arrStart = cleaned.indexOf('[');
+    const rootIdx = arrStart !== -1 && (start === -1 || arrStart < start) ? arrStart : start;
+    if (rootIdx === -1) return [];
+    const endIdx = rootIdx === arrStart ? cleaned.lastIndexOf(']') : cleaned.lastIndexOf('}');
+    if (endIdx <= rootIdx) return [];
+    const parsed = JSON.parse(cleaned.slice(rootIdx, endIdx + 1).replace(/,\s*([}\]])/g, '$1')) as {
+      forms?: unknown;
+    };
+    const items = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.forms) ? parsed.forms : [];
+    const validPacks = new Set<string>(PROPOSAL_PACK_TYPES);
+    const out: ScannedRfpFormCandidate[] = [];
+    for (const item of items.slice(0, 20)) {
+      if (!item || typeof item !== 'object') continue;
+      const rec = item as Record<string, unknown>;
+      const rawCode = typeof rec.form_code === 'string' ? rec.form_code.trim() : '';
+      const rawTitle = typeof rec.title === 'string' ? rec.title.trim() : '';
+      if (!rawCode && !rawTitle) continue;
+      const code = (rawCode || rawTitle.slice(0, 24)).toUpperCase().replace(/\s+/g, '-').slice(0, 24);
+      const title = (rawTitle || rawCode).slice(0, 160);
+      const rawPack = typeof rec.target_pack === 'string' ? rec.target_pack.trim() : '';
+      const targetPack: ProposalPackType = validPacks.has(rawPack)
+        ? (rawPack as ProposalPackType)
+        : classifyTargetPack(`${code} ${title}`);
+      const pageRange =
+        typeof rec.page_range === 'string' && rec.page_range.trim() ? rec.page_range.trim().slice(0, 32) : 'RFP';
+      const excerpt = typeof rec.raw_excerpt === 'string' ? rec.raw_excerpt.trim().slice(0, 400) : null;
+      out.push({
+        form_code: code,
+        title,
+        source_doc: defaults.sourceDoc,
+        page_range: pageRange,
+        target_pack: targetPack,
+        fidelity: defaults.fidelity,
+        raw_excerpt: excerpt
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Hybrid deterministic + Text AI prescribed RFP form detector: scans regex headings first, then
+ * asks `proposal_studio` AI to catch non-standard proformas/schedules/undertakings across the digest.
+ */
+export async function detectRfpPrescribedFormsWithAi(
+  tenderId: string
+): Promise<{ forms: RfpPrescribedForm[]; mode: 'deterministic' | 'hybrid_ai' }> {
+  const tender = getTenderById(tenderId);
+  if (!tender) return { forms: [], mode: 'deterministic' };
+
+  const extractedText = getTenderExtractedText(tenderId);
+  const { found, sourceDoc, fidelity } = scanDeterministicRfpForms(tender, extractedText);
+
+  if (
+    extractedText.trim().length >= 200 &&
+    isAiToolEnabled('proposal_studio') &&
+    getDeepSeekApiKey() &&
+    tryConsumeDailyAiText()
+  ) {
+    const digest = buildSmartTenderDigest(extractedText, 48_000);
+    const raw = await callTextAiCompletion({
+      systemPrompt:
+        'You identify prescribed bid submission forms, schedules, proformas, BOQs, and statutory undertakings in Pakistani RFP documents. Return strict JSON.',
+      userPrompt: `Tender: ${tender.title}\nAlready detected codes: ${found.map(f => f.form_code).join(', ') || 'None'}\n\nRFP Digest:\n${digest}\n\nList ALL prescribed forms, schedules, proformas, CVs, BOQs, affidavits, or declarations required for submission that may not be listed above. Return JSON: {"forms":[{"form_code":"FORM-A","title":"Short descriptive title","target_pack":"pack3_technical|pack4_declarations|financial_framework","page_range":"p. 12","raw_excerpt":"..."}]}.`,
+      jsonMode: true,
+      temperature: 0.1,
+      maxTokens: 1500,
+      privacyClass: 'public_tender',
+      toolId: 'proposal_studio'
+    });
+
+    const aiForms = parseAiDetectedForms(raw, { sourceDoc, fidelity });
+    if (aiForms.length > 0) {
+      const merged: ScannedRfpFormCandidate[] = [...found];
+      const seenCodes = new Set(merged.map(f => f.form_code.toLowerCase()));
+      const seenTitles = new Set(
+        merged.map(f =>
+          f.title
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, ' ')
+            .trim()
+        )
+      );
+      for (const cand of aiForms) {
+        if (merged.length >= 30) break;
+        const normCode = cand.form_code.toLowerCase();
+        const normTitle = cand.title
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, ' ')
+          .trim();
+        if (seenCodes.has(normCode) || seenTitles.has(normTitle)) continue;
+        seenCodes.add(normCode);
+        seenTitles.add(normTitle);
+        merged.push(cand);
+      }
+      return { forms: replaceRfpFormsForTender(tenderId, merged), mode: 'hybrid_ai' };
+    }
+  }
+
+  return { forms: replaceRfpFormsForTender(tenderId, found), mode: 'deterministic' };
 }

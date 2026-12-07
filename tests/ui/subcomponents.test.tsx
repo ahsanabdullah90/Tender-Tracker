@@ -304,6 +304,95 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
     expect(savedBody.toolModels.auto_brief.enabled).toBe(false);
   });
 
+  it('renders AiUsageSection telemetry in AiSettingsPanel and saves spend cap, off-peak & auto-prepare settings', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ success: true, budgets: {} })
+    } as Response);
+
+    render(
+      <AiSettingsPanel
+        storage={makeStorage({
+          ingest_budgets: {
+            upfrontTimeBudgetSec: 300,
+            maxFileMb: 25,
+            visionCallsPerScan: 20,
+            visionCallsPerDay: 100,
+            dailyVisionUsed: 2,
+            aiTextCallsPerDay: 150,
+            dailyAiTextUsed: 5,
+            dailySpendCapUsd: 2.5,
+            dailySpendUsd: 0.1234,
+            offPeakBatchOnly: false,
+            isOffPeakNow: true,
+            autoPrepareOnTrack: false
+          },
+          ai_usage: {
+            pktDate: '2026-12-07',
+            days: 30,
+            today: {
+              calls: 5,
+              promptTokens: 20_000,
+              cacheHitTokens: 15_000,
+              cacheMissTokens: 5_000,
+              completionTokens: 2_000,
+              cacheHitRatePct: 75,
+              estimatedCostUsd: 0.1234
+            },
+            period: {
+              calls: 25,
+              promptTokens: 100_000,
+              cacheHitTokens: 70_000,
+              cacheMissTokens: 30_000,
+              completionTokens: 10_000,
+              cacheHitRatePct: 70,
+              estimatedCostUsd: 0.5678
+            },
+            byTool: [
+              {
+                toolId: 'proposal_studio',
+                calls: 10,
+                promptTokens: 60_000,
+                cacheHitTokens: 45_000,
+                completionTokens: 6_000,
+                estimatedCostUsd: 0.41
+              }
+            ],
+            byModel: []
+          }
+        })}
+        onStorageChange={vi.fn()}
+        onMessage={vi.fn()}
+        onReload={vi.fn().mockResolvedValue(undefined)}
+      />
+    );
+
+    const usageSection = screen.getByTestId('ai-usage-section');
+    expect(within(usageSection).getByText('$0.1234')).toBeInTheDocument();
+    expect(within(usageSection).getByText('75.0%')).toBeInTheDocument();
+    expect(within(usageSection).getByText(/Off-peak active/i)).toBeInTheDocument();
+
+    const capInput = within(usageSection).getByLabelText(/Daily spend cap/i);
+    await user.clear(capInput);
+    await user.type(capInput, '5');
+    await user.click(within(usageSection).getByLabelText(/Defer batch AI/i));
+    await user.click(within(usageSection).getByLabelText(/Auto-prepare bid workspace/i));
+    await user.click(within(usageSection).getByRole('button', { name: 'Save spend & automation' }));
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/system/ingest-budgets',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({
+          dailySpendCapUsd: 5,
+          offPeakBatchOnly: true,
+          autoPrepareOnTrack: true
+        })
+      })
+    );
+  });
+
   it('preserves dirty webhook edits in AlertsExportPanel when storage prop reloads', async () => {
     const user = userEvent.setup();
     const { rerender } = render(

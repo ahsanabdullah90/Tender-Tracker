@@ -9,6 +9,7 @@ import {
   getNextDraftVersion,
   getProposalDraftById,
   getTenderById,
+  getTenderExtractedText,
   isAiToolEnabled,
   listProposalDrafts,
   listRfpForms,
@@ -25,6 +26,12 @@ import { writeWordDocument } from './proposal/proposalDocx.js';
 import { buildPrescribedFormTables } from './proposal/proposalFormTables.js';
 import { writeFinancialFrameworkXlsx } from './proposal/proposalXlsx.js';
 import { draftMarkdownWithAiOrFallback } from './proposal/proposalDrafting.js';
+import {
+  buildDeterministicRedraftMarkdown,
+  buildSharedBidContextPrefix,
+  FIRM_BID_SYSTEM_PROMPT,
+  generateAiCustomOutline
+} from './proposal/proposalPromptContext.js';
 
 export async function generateProposalPack(params: {
   tenderId: string;
@@ -60,11 +67,12 @@ export async function generateProposalPack(params: {
   }
 
   const companyIds = allMembers.map(m => m.company.id);
+  const extractedText = getTenderExtractedText(params.tenderId);
   const ragHits = await retrieveTopChunks(`${tender.title} ${tender.description || ''}`, {
     ...(companyIds.length > 0 ? { companyIds } : {}),
-    topK: 4
+    topK: 6
   });
-  const ragExcerpts = ragHits.map(h => `[${h.itemTitle}]: ${h.content.slice(0, 600)}`).join('\n\n');
+  const ragExcerpts = ragHits.map(h => `[${h.itemTitle}]: ${h.content.slice(0, 800)}`).join('\n\n');
 
   const markdown = await draftMarkdownWithAiOrFallback({
     tender,
@@ -73,7 +81,8 @@ export async function generateProposalPack(params: {
     jvPartners,
     verifiedCards,
     forms,
-    ragExcerpts
+    ragExcerpts,
+    extractedText
   });
 
   const docxPath = path.join(dir, `v${version}-${params.packType}.docx`);
@@ -168,6 +177,62 @@ export function createCustomOutlineDraft(params: {
 }
 
 /**
+ * Outline-First Custom Document Builder: step 1 creates an unapproved outline with `proposal_studio`
+ * AI when available (falling back deterministically to the 3-section outline).
+ */
+export async function createCustomOutlineDraftWithAi(params: {
+  tenderId: string;
+  title: string;
+  topic: string;
+}): Promise<{ draft: ProposalDraft; mode: 'ai' | 'deterministic' } | null> {
+  const tender = getTenderById(params.tenderId);
+  if (!tender) return null;
+
+  let outline: ProposalOutlineSection[] | null = null;
+  let mode: 'ai' | 'deterministic' = 'deterministic';
+
+  if (isAiToolEnabled('proposal_studio') && getDeepSeekApiKey() && tryConsumeDailyAiText()) {
+    const { allMembers, verifiedCards } = resolveTeamContext(params.tenderId);
+    const extractedText = getTenderExtractedText(params.tenderId);
+    const aiOutline = await generateAiCustomOutline({
+      tender,
+      extractedText,
+      companies: allMembers.map(m => m.company),
+      verifiedCards,
+      title: params.title.trim(),
+      topic: params.topic.trim()
+    });
+    if (aiOutline && aiOutline.length >= 2) {
+      outline = aiOutline;
+      mode = 'ai';
+    }
+  }
+
+  if (!outline) {
+    outline = [
+      { heading: '1. Purpose & Context', notes: `Response to ${tender.title} (${params.topic})` },
+      {
+        heading: '2. Technical / Operational Details',
+        notes: `Address ${params.topic} using verified Firm Vault records`
+      },
+      { heading: '3. Compliance & Sign-Off', notes: 'Authorized signatory confirmation' }
+    ];
+  }
+
+  const version = getNextDraftVersion(params.tenderId, 'custom_document');
+  const draft = createProposalDraft({
+    tender_id: params.tenderId,
+    pack_type: 'custom_document',
+    title: params.title.trim() || `Custom: ${params.topic}`,
+    version,
+    content_markdown: '',
+    outline_json: outline,
+    outline_approved: 0
+  });
+  return { draft, mode };
+}
+
+/**
  * Outline-First Custom Document Builder: step 2 approves outline and builds the .docx on letterhead.
  */
 export async function approveAndBuildCustomDocument(
@@ -182,8 +247,15 @@ export async function approveAndBuildCustomDocument(
   const finalOutline = outline && outline.length > 0 ? outline : draft.outline_json || [];
   if (finalOutline.length === 0) return null;
 
-  const { lead, jvPartners, verifiedCards } = resolveTeamContext(draft.tender_id);
+  const { lead, jvPartners, allMembers, verifiedCards } = resolveTeamContext(draft.tender_id);
   const forms = listRfpForms(draft.tender_id);
+  const extractedText = getTenderExtractedText(draft.tender_id);
+  const companyIds = allMembers.map(m => m.company.id);
+  const ragHits = await retrieveTopChunks(`${tender.title} ${draft.title}`, {
+    ...(companyIds.length > 0 ? { companyIds } : {}),
+    topK: 4
+  });
+  const ragExcerpts = ragHits.map(h => `[${h.itemTitle}]: ${h.content.slice(0, 700)}`).join('\n\n');
 
   const markdown = await draftMarkdownWithAiOrFallback({
     tender,
@@ -192,7 +264,8 @@ export async function approveAndBuildCustomDocument(
     jvPartners,
     verifiedCards,
     forms,
-    ragExcerpts: '',
+    ragExcerpts,
+    extractedText,
     outline: finalOutline
   });
 
@@ -307,65 +380,25 @@ export async function redraftProposalSection(params: {
     ...ragHits.map(h => `Doc: ${h.itemTitle}`)
   ];
 
-  const deterministicSnippet = (): string => {
-    const lines: string[] = [`## ${heading}`, ''];
-    lines.push(
-      `Prepared for **${tender.organization}** — *${tender.title}*${tender.reference_no ? ` (Ref: ${tender.reference_no})` : ''}.`
-    );
-    lines.push('');
-    lines.push(`**Redraft Focus:** ${instructions}`);
-    lines.push('');
-    if (lead) {
-      lines.push(
-        `**Lead Bidder:** ${lead.legal_name}${jvPartners.length > 0 ? ` (with JV Partners: ${jvPartners.map(j => j.short_name).join(', ')})` : ''}`
-      );
-      lines.push('');
-    }
-    const relevantCards = verifiedCards.slice(0, 5);
-    if (relevantCards.length > 0) {
-      lines.push('### Verified Firm Evidence');
-      for (const c of relevantCards) {
-        const summary = typeof c.fields?.summary === 'string' && c.fields.summary ? ` — ${c.fields.summary}` : '';
-        lines.push(`- **${c.title}** (${c.card_type})${summary}`);
-      }
-      lines.push('');
-    } else {
-      lines.push(
-        '[ACTION REQUIRED: Add and verify relevant Firm Vault Knowledge Cards to ground this section with verified credentials.]'
-      );
-      lines.push('');
-    }
-    if (ragHits.length > 0) {
-      lines.push('### Past Proposal Reference');
-      lines.push(ragHits[0].content.slice(0, 500));
-      lines.push('');
-    }
-    if (params.currentText?.trim()) {
-      lines.push('### Operator Draft Context');
-      lines.push(params.currentText.trim().slice(0, 800));
-    }
-    return lines.join('\n');
-  };
-
   let markdown: string | null = null;
   let mode: 'ai' | 'deterministic' = 'deterministic';
 
-  const systemPrompt =
-    'You are a Pakistani public-procurement proposal specialist. Redraft ONE standalone proposal section in formal English Markdown. ' +
-    'Follow the Fact-Lock rule strictly: cite only facts present in Verified Knowledge Cards or RAG excerpts; insert [ACTION REQUIRED: ...] for missing facts.';
+  const extractedText = getTenderExtractedText(params.tenderId);
+  const sharedPrefix = buildSharedBidContextPrefix({
+    tender,
+    extractedText,
+    companies: allMembers.map(m => m.company),
+    verifiedCards,
+    maxRfpChars: 48_000
+  });
+  const systemPrompt = `${FIRM_BID_SYSTEM_PROMPT} Redraft ONE standalone proposal section in formal English Markdown.`;
   const userPrompt = [
-    `Tender: ${tender.title} | Agency: ${tender.organization} | Ref: ${tender.reference_no || 'N/A'}`,
+    sharedPrefix,
+    ragExcerpts ? `RAG Excerpts:\n${ragExcerpts}` : '',
+    `=== TASK: REDRAFT SECTION ===`,
     `Section Heading: ${heading}`,
     `Operator Instructions: ${instructions}`,
-    params.currentText?.trim() ? `Existing Section Text:\n${params.currentText.trim().slice(0, 2000)}` : '',
-    `Lead Bidder: ${lead ? lead.legal_name : 'Not assigned'}`,
-    `Verified Cards:\n${
-      verifiedCards
-        .slice(0, 8)
-        .map(c => `- [${c.card_type}] ${c.title}: ${JSON.stringify(c.fields)}`)
-        .join('\n') || 'None'
-    }`,
-    ragExcerpts ? `RAG Excerpts:\n${ragExcerpts}` : ''
+    params.currentText?.trim() ? `Existing Section Text:\n${params.currentText.trim().slice(0, 2500)}` : ''
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -402,7 +435,16 @@ export async function redraftProposalSection(params: {
   }
 
   if (!markdown) {
-    markdown = deterministicSnippet();
+    markdown = buildDeterministicRedraftMarkdown({
+      tender,
+      heading,
+      instructions,
+      lead,
+      jvPartners,
+      verifiedCards,
+      ragItems: ragHits,
+      currentText: params.currentText
+    });
   }
 
   const slug =

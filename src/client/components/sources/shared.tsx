@@ -1,5 +1,6 @@
 import React from 'react';
 import type { AiToolRoutingMap } from '../../../shared/aiTools';
+import type { AiUsageSummary } from '../../../shared/aiUsageTypes';
 import type { DigestSummary, DomainTrack, PortalHealth, SessionLogMeta } from '../../../shared/types';
 import type { KeywordChangePreview, KeywordChangeRequest, KeywordGroupInput } from '../../../shared/keywordChangeTypes';
 import { Panel } from '../../ui';
@@ -77,7 +78,13 @@ export interface StorageSummary {
     keywordAssistEnabled?: boolean;
     keywordCallsPerDay?: number;
     dailyKeywordUsed?: number;
+    dailySpendCapUsd?: number;
+    dailySpendUsd?: number;
+    offPeakBatchOnly?: boolean;
+    isOffPeakNow?: boolean;
+    autoPrepareOnTrack?: boolean;
   };
+  ai_usage?: AiUsageSummary;
   digest?: {
     settings: {
       enabled: boolean;

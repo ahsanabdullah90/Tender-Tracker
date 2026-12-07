@@ -14,6 +14,7 @@ import { callTextAiCompletionDetailed } from './textAiClient.js';
 import { getAiClient, generateWithFallback, hasTextAiEngine } from './ocrService.js';
 import { tryConsumeDailyAiText } from './ingestBudget.js';
 import { retrieveTopChunks } from './ragService.js';
+import { buildSharedBidContextPrefix, FIRM_BID_SYSTEM_PROMPT } from './proposal/proposalPromptContext.js';
 import type { CompanyProfile, ComplianceGapItem, GapReport, KnowledgeCard, Tender } from '../../shared/types.js';
 import { asErrorLike } from '../../shared/errors.js';
 
@@ -238,60 +239,35 @@ export async function analyzeTenderComplianceGaps(tenderId: string): Promise<Gap
     targetCompanyIds.length > 0 ? listKnowledgeCards({ companyIds: targetCompanyIds, verifiedOnly: true }) : [];
 
   const extractedText = getTenderExtractedText(tenderId);
-  const rfpText = [
-    `Title: ${tender.title}`,
-    `Organization: ${tender.organization}`,
-    tender.bid_brief ? `BidBrief: ${JSON.stringify(tender.bid_brief)}` : '',
-    tender.description ? `Summary:\n${tender.description}` : '',
-    extractedText ? `Extracted RFP Text:\n${extractedText.slice(0, 12_000)}` : ''
-  ]
-    .filter(Boolean)
-    .join('\n\n');
-
   const ragHits = await retrieveTopChunks(`${tender.title} ${tender.description || ''}`, {
     ...(targetCompanyIds.length > 0 ? { companyIds: targetCompanyIds } : {}),
-    topK: 5
+    topK: 8
   });
 
   const allowGeminiPrivate = getAppSetting('allow_gemini_firm_private') === 'true';
   const hasDeepSeek = Boolean(getDeepSeekApiKey());
   const hasGemini = Boolean(getGeminiApiKey()) && allowGeminiPrivate;
   if (isAiToolEnabled('gap_analysis') && (hasDeepSeek || hasGemini) && hasTextAiEngine() && tryConsumeDailyAiText()) {
-    const teamContext = companies.map(c => ({
-      legal_name: c.legal_name,
-      ntn: c.ntn,
-      sales_tax_regs: c.sales_tax_regs,
-      secp_no: c.secp_no,
-      pec_pseb_regs: c.pec_pseb_regs,
-      annual_turnover_pkr: c.annual_turnover_pkr
-    }));
-
-    const cardsContext = verifiedCards.slice(0, 25).map(c => ({
-      type: c.card_type,
-      title: c.title,
-      valid_until: c.valid_until,
-      fields: c.fields
-    }));
+    const sharedPrefix = buildSharedBidContextPrefix({
+      tender,
+      extractedText,
+      companies,
+      verifiedCards,
+      maxRfpChars: 48_000
+    });
 
     const ragContext = ragHits
-      .map(h => `[${h.itemTitle} | score=${h.score.toFixed(2)}]: ${h.content.slice(0, 800)}`)
+      .map(h => `[${h.itemTitle} | score=${h.score.toFixed(2)}]: ${h.content.slice(0, 1_000)}`)
       .join('\n\n');
 
-    const prompt = `You are a strict procurement Compliance Auditor for a Pakistani bidding firm.
-Compare the RFP requirements below against the Firm Vault evidence (Bid Team profiles, verified Knowledge Cards, and reference excerpts).
-Identify concrete eligibility gaps, missing statutory documents, experience shortfalls, or risks. Do NOT invent credentials not present in the Firm Vault.
-
-RFP Opportunity:
-${rfpText.slice(0, 14_000)}
-
-Assigned Bid Team Profiles:
-${JSON.stringify(teamContext)}
-
-Verified Knowledge Cards:
-${JSON.stringify(cardsContext)}
+    const prompt = `${sharedPrefix}
 
 Relevant Reference Document Excerpts:
 ${ragContext || 'None uploaded'}
+
+=== TASK: COMPLIANCE GAP AUDIT ===
+Compare the full RFP requirements above against the Firm Vault evidence (Bid Team profiles, verified Knowledge Cards, and reference excerpts).
+Identify concrete eligibility gaps, missing statutory documents, experience shortfalls, or risks. Do NOT invent credentials not present in the Firm Vault.
 
 Return strictly valid JSON with keys:
 - "summary": 1-2 sentence readiness overview
@@ -306,7 +282,7 @@ Return strictly valid JSON with keys:
 
     if (getDeepSeekApiKey()) {
       const res = await callTextAiCompletionDetailed({
-        systemPrompt: 'Return strictly valid JSON matching the requested schema.',
+        systemPrompt: `${FIRM_BID_SYSTEM_PROMPT}\nReturn strictly valid JSON matching the requested schema.`,
         userPrompt: prompt,
         jsonMode: true,
         temperature: 0.1,

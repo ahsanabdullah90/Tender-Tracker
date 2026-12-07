@@ -1,6 +1,6 @@
 import type { AiToolId, AiToolProtocolMode } from '../../shared/aiTools.js';
 import { asErrorLike } from '../../shared/errors.js';
-import { getDeepSeekConfig, resolveTextAiConfigForTool } from '../db/index.js';
+import { getDeepSeekConfig, isDailySpendCapReached, recordAiUsage, resolveTextAiConfigForTool } from '../db/index.js';
 import { validateExternalHttpUrl } from './urlSafety.js';
 import {
   ANTHROPIC_API_VERSION,
@@ -94,6 +94,11 @@ export async function callTextAiCompletionDetailed(
   if (params.toolId && !resolved.enabled && !configOverride?.model) {
     return null;
   }
+  const isTestProbe = Boolean(configOverride?.model);
+  if (!isTestProbe && isDailySpendCapReached()) {
+    console.warn(`[TextAI:${params.privacyClass}] Daily AI spend cap reached; skipping call.`);
+    return null;
+  }
   const apiKey = (configOverride?.apiKey ?? resolved.apiKey)?.trim();
   const baseUrl = (configOverride?.baseUrl ?? resolved.baseUrl).trim().replace(/\/+$/, '');
   const models = configOverride?.model?.trim() ? [configOverride.model.trim()] : resolved.candidateModels;
@@ -182,7 +187,12 @@ export async function callTextAiCompletionDetailed(
       if (protocol === 'anthropic') {
         const payload = (await res.json()) as {
           content?: Array<{ type?: string; text?: string }>;
-          usage?: { input_tokens?: number; output_tokens?: number };
+          usage?: {
+            input_tokens?: number;
+            output_tokens?: number;
+            cache_read_input_tokens?: number;
+            cache_creation_input_tokens?: number;
+          };
         };
         const text = (payload?.content || [])
           .filter(block => block?.type === 'text' && typeof block.text === 'string')
@@ -190,6 +200,24 @@ export async function callTextAiCompletionDetailed(
           .join('\n')
           .trim();
         if (text) {
+          const cacheHitTokens = Math.max(0, payload?.usage?.cache_read_input_tokens ?? 0);
+          const uncachedInput = Math.max(
+            0,
+            (payload?.usage?.input_tokens ?? 0) + (payload?.usage?.cache_creation_input_tokens ?? 0)
+          );
+          const promptTokens = uncachedInput + cacheHitTokens;
+          const completionTokens = Math.max(0, payload?.usage?.output_tokens ?? 0);
+          if (!isTestProbe) {
+            recordAiUsage({
+              toolId: params.toolId ?? 'text_ai',
+              provider: protocol,
+              model,
+              promptTokens,
+              cacheHitTokens,
+              cacheMissTokens: uncachedInput,
+              completionTokens
+            });
+          }
           return {
             text,
             model,
@@ -197,8 +225,9 @@ export async function callTextAiCompletionDetailed(
             ...(payload?.usage
               ? {
                   usage: {
-                    promptTokens: payload.usage.input_tokens,
-                    completionTokens: payload.usage.output_tokens
+                    promptTokens,
+                    cacheHitTokens,
+                    completionTokens
                   }
                 }
               : {})
@@ -212,11 +241,33 @@ export async function callTextAiCompletionDetailed(
         usage?: {
           prompt_tokens?: number;
           prompt_cache_hit_tokens?: number;
+          prompt_cache_miss_tokens?: number;
+          prompt_tokens_details?: { cached_tokens?: number };
           completion_tokens?: number;
         };
       };
       const content = payload?.choices?.[0]?.message?.content;
       if (typeof content === 'string' && content.trim()) {
+        const promptTokens = Math.max(0, payload?.usage?.prompt_tokens ?? 0);
+        const rawCacheHit =
+          payload?.usage?.prompt_cache_hit_tokens ?? payload?.usage?.prompt_tokens_details?.cached_tokens ?? 0;
+        const cacheHitTokens = Math.min(promptTokens, Math.max(0, rawCacheHit));
+        const cacheMissTokens =
+          payload?.usage?.prompt_cache_miss_tokens !== undefined
+            ? Math.max(0, payload.usage.prompt_cache_miss_tokens)
+            : Math.max(0, promptTokens - cacheHitTokens);
+        const completionTokens = Math.max(0, payload?.usage?.completion_tokens ?? 0);
+        if (!isTestProbe) {
+          recordAiUsage({
+            toolId: params.toolId ?? 'text_ai',
+            provider: protocol,
+            model,
+            promptTokens,
+            cacheHitTokens,
+            cacheMissTokens,
+            completionTokens
+          });
+        }
         return {
           text: content.trim(),
           model,
@@ -224,9 +275,9 @@ export async function callTextAiCompletionDetailed(
           ...(payload?.usage
             ? {
                 usage: {
-                  promptTokens: payload.usage.prompt_tokens,
-                  cacheHitTokens: payload.usage.prompt_cache_hit_tokens,
-                  completionTokens: payload.usage.completion_tokens
+                  promptTokens,
+                  cacheHitTokens,
+                  completionTokens
                 }
               }
             : {})

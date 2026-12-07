@@ -393,7 +393,16 @@ export function Detail({
           />
         )}
 
-        {detailTab === 'studio' && <ProposalStudioSection key={currentTender.id} tender={currentTender} />}
+        {detailTab === 'studio' && (
+          <ProposalStudioSection
+            key={currentTender.id}
+            tender={currentTender}
+            onTenderUpdated={updated => {
+              setCurrentTender(updated);
+              onTenderUpdated?.(updated);
+            }}
+          />
+        )}
 
         {detailTab === 'overview' && (
           <DetailOverview

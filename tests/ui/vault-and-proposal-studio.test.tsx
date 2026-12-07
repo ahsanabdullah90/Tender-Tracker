@@ -469,6 +469,56 @@ describe('Phase 4 & 5 UI: VaultTab & Detail Proposal/Gap Sub-tabs', () => {
           })
         } as any;
       }
+      if (url === '/api/proposals/t-won-ui/prepare-bid' && init?.method === 'POST') {
+        return {
+          ok: true,
+          json: async () => ({
+            success: true,
+            tender: {
+              id: 't-won-ui',
+              canonical_id: 't-won-ui',
+              title: 'Grid Modernization EPC',
+              organization: 'NTDC',
+              portal_id: 'epms_ppra',
+              portal_name: 'Federal PPRA (EPMS)',
+              direct_url: 'https://epms.ppra.gov.pk/public/tenders/tender-details/2',
+              secondary_sources: [],
+              domain_tracks: ['Power'],
+              matched_keywords: ['grid'],
+              match_score: 90,
+              cached_dossiers: [],
+              has_corrigendum: 0,
+              pipeline_status: 'Won',
+              status_notes: '',
+              is_bookmarked: 0,
+              viewed: 1,
+              created_at: '2026-11-10',
+              updated_at: '2026-11-25'
+            },
+            forms: [
+              {
+                id: 'frm-1',
+                tender_id: 't-won-ui',
+                form_code: 'TECH-1',
+                title: 'Technical Proposal Submission Form',
+                source_doc: 'RFP.pdf',
+                page_range: 'p. 3',
+                target_pack: 'pack3_technical',
+                fidelity: 'rebuilt',
+                status: 'include'
+              }
+            ],
+            drafts: [],
+            steps: {
+              leadAssigned: true,
+              gapAnalysisRan: true,
+              formsDetected: true,
+              pack1Generated: true,
+              technicalPackGenerated: false
+            }
+          })
+        } as any;
+      }
       return { ok: true, json: async () => ({}) } as any;
     });
 
@@ -580,6 +630,16 @@ describe('Phase 4 & 5 UI: VaultTab & Detail Proposal/Gap Sub-tabs', () => {
         'href',
         '/api/proposals/t-won-ui/snippets/snippet-approach-123.docx'
       );
+    });
+
+    // One-click Prepare bid workspace button (Phase 3)
+    await user.click(screen.getByRole('button', { name: 'Prepare bid' }));
+    await waitFor(() => {
+      expect(vaultFetchMock).toHaveBeenCalledWith(
+        '/api/proposals/t-won-ui/prepare-bid',
+        expect.objectContaining({ method: 'POST' })
+      );
+      expect(screen.getByText(/Bid workspace prepared: Lead assigned, Gap analysis ready/i)).toBeInTheDocument();
     });
   });
 });

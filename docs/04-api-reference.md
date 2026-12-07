@@ -243,10 +243,11 @@ Firm Vault endpoints (`src/server/routes/firmVault.routes.ts`):
 ### `GET/POST/PATCH /api/proposals/*`
 Proposal Studio endpoints (`src/server/routes/proposals.routes.ts`):
 - `GET /api/proposals/:tenderId` (forms inventory, draft versions, submitted snapshots)
-- `POST /api/proposals/:tenderId/forms/detect` & `PATCH /api/proposals/forms/:formId` (`include` | `skip` | `manual`)
-- `POST /api/proposals/:tenderId/generate` (Word packs 1–4 or A4 Excel Financial Framework)
+- `POST /api/proposals/:tenderId/prepare-bid` (Phase 3 one-click workspace setup: `{ force?, includeTechnicalPack? }` assigns first Vault Lead if empty, runs `analyzeTenderComplianceGaps`, runs hybrid AI `detectRfpPrescribedFormsWithAi`, and generates Pack 1 Go/No-Go dossier; returns `{ success, tender, forms, drafts, gapReport, steps }`)
+- `POST /api/proposals/:tenderId/forms/detect` (runs deterministic + `proposal_studio` hybrid AI prescribed form detection across up to 48k RFP chars, returning `{ success, forms, mode }`) & `PATCH /api/proposals/forms/:formId` (`include` | `skip` | `manual`)
+- `POST /api/proposals/:tenderId/generate` (Word packs 1–4 or A4 Excel Financial Framework grounded in shared Firm Vault + 48k RFP digest prefix)
 - `POST /api/proposals/drafts/:draftId/working-copy` (creates non-overwriting `-WORKING.docx`) & `POST /api/proposals/drafts/:draftId/promote-to-vault` (promotes `-WORKING.docx`/`.docx` draft into an unverified `methodology_block` or `project_credential` Knowledge Card)
-- `POST /api/proposals/:tenderId/custom-outline` & `POST /api/proposals/drafts/:draftId/approve-outline`
+- `POST /api/proposals/:tenderId/custom-outline` (generates an RFP-tailored custom outline with `proposal_studio` AI or deterministic fallback, returning `{ success, draft, mode }`) & `POST /api/proposals/drafts/:draftId/approve-outline`
 - `POST /api/proposals/:tenderId/redraft-section` & `GET /api/proposals/:tenderId/snippets/:filename` (redrafts a single section grounded in verified Vault cards + RAG chunks as paste-in Markdown and a standalone `.docx` snippet without altering `-WORKING.docx`)
 - `GET /api/proposals/drafts/:draftId/download?kind=docx|working|xlsx` & `POST /api/proposals/:tenderId/snapshot` (rejects empty packs with `400 Bad Request`; `submitted` drafts are immutable)
 
@@ -312,6 +313,9 @@ Saves or clears the Google AI Studio API key in the `app_settings` SQLite table.
 Configures or clears the Text AI Engine (`deepseek_api_key`, `deepseek_base_url`, `deepseek_model`, `text_ai_fallback_model`, `text_ai_tool_models`) in `app_settings` (enforcing `SEC-5` external HTTP(S) validation on `baseUrl` and validating every `AiToolId` in `toolModels`).
 - **Request Body**: `{"apiKey": "sk-...", "baseUrl": "https://api.deepseek.com/v1", "model": "deepseek-flash", "fallbackModel": "deepseek-flash", "toolModels": {"proposal_studio": {"model": "deepseek-v4-pro"}, "auto_brief": {"enabled": true, "model": "deepseek-flash"}}}` (`enabled: false` disables a feature cleanly across both Text AI and Gemini fallbacks).
 - **Response**: `200 OK` (`{"success": true, "configured": true, "maskedKey": "...", "baseUrl": "...", "model": "...", "fallbackModel": ..., "toolModels": {...}}`).
+
+### `GET /api/ai/usage`
+Returns aggregated Phase 4 AI token consumption, prefix-cache hit rates, and estimated USD spend from `ai_usage_logs` (`?days=30`, `1..365`), along with `dailySpendCapUsd`, `offPeakBatchOnly`, `autoPrepareOnTrack`, and `isOffPeakNow`.
 
 ### `POST /api/ai/models`
 Fetches available model IDs from `<baseUrl>/models` on the server using the stored Text AI API key (with `SEC-5` SSRF validation on any overridden `baseUrl`).
@@ -543,7 +547,7 @@ Deletes a keyword group through the change engine (recorded and undoable). Retur
 - `POST /api/backups/restore-upload` (Upgrade 4.1): Same restore from a JSON body `{ base64Data }` (decoded size capped at 10 MB by `RESTORE_UPLOAD_MAX_BYTES`); the upload is kept in `data/backups/` as `tender_tracker_upload_<ms>_bundle.zip`. `400` on empty, oversized or invalid bundles.
 
 ### `GET /api/storage`
-Reports disk usage for dossiers, databases, passed tenders, Gemini/DeepSeek AI status (`ai_configured`, `ai_masked_key`, `text_ai_configured`, `text_ai_masked_key`, `text_ai_base_url`, `text_ai_model`), `session_logs`, `failed_doc_jobs` (up to 50 failed document ingest jobs), automated retention status, current document ingest budgets (`ingest_budgets`), the bid-value FX rate `usd_to_pkr_rate` (Upgrade 4.2), `toast_alerts`, `digest: { settings, summary }` (the same data as `GET /api/system/digest`), and `claude_vision: { configured, available }` (Upgrade 5.3: the Text AI engine is native Anthropic Claude with a key, and is not in its 429/5xx cooldown, so it can read scanned documents when Gemini Vision is unconfigured or cooling down).
+Reports disk usage for dossiers, databases, passed tenders, Gemini/DeepSeek AI status (`ai_configured`, `ai_masked_key`, `text_ai_configured`, `text_ai_masked_key`, `text_ai_base_url`, `text_ai_model`), `session_logs`, `failed_doc_jobs` (up to 50 failed document ingest jobs), automated retention status, current document ingest budgets (`ingest_budgets`), 30-day token/cache/spend telemetry (`ai_usage`), the bid-value FX rate `usd_to_pkr_rate` (Upgrade 4.2), `toast_alerts`, `digest: { settings, summary }` (the same data as `GET /api/system/digest`), and `claude_vision: { configured, available }` (Upgrade 5.3: the Text AI engine is native Anthropic Claude with a key, and is not in its 429/5xx cooldown, so it can read scanned documents when Gemini Vision is unconfigured or cooling down).
 
 ### `GET /api/system/toast-alerts` & `POST /api/system/toast-alerts` (Upgrade 4.3)
 Reads or updates the Windows tray toast settings `{ enabled, minMatchScore }` (`toast_alerts_enabled`, `toast_min_match_score`; also returned as `toast_alerts` in `GET /api/storage`). `minMatchScore` must be an integer `50..100` and `enabled` a boolean, otherwise `400 VALIDATION_ERROR`. Returns `{ success, settings }`.
@@ -557,7 +561,7 @@ Reads or sets the `usd_to_pkr_rate` `app_settings` value used by Pipeline Analyt
 - `DELETE /api/system/ingest-jobs/:jobId`: Dismisses/removes a failed job from the queue and refreshes `doc_fetch_status` (`404` if not found/not failed).
 
 ### `GET /api/system/ingest-budgets` & `POST /api/system/ingest-budgets`
-Reads or updates the document ingestion and Gemini Vision / text cost caps (`upfrontTimeBudgetSec`, `maxFileMb`, `visionCallsPerScan`, `visionCallsPerDay`, `aiTextCallsPerDay`) persisted in `app_settings`, plus the Keywords-tab AI suggestion switch and cap (`keywordAssistEnabled` boolean, `keywordCallsPerDay` integer `0..500`; `ai_keyword_assist_enabled`, `ai_keyword_calls_per_day`). Responses also include today's usage counters (`dailyVisionUsed`, `dailyAiTextUsed`, `dailyKeywordUsed`). The same object is `ingest_budgets` in `GET /api/storage`.
+Reads or updates the document ingestion and Gemini Vision / text cost caps (`upfrontTimeBudgetSec`, `maxFileMb`, `visionCallsPerScan`, `visionCallsPerDay`, `aiTextCallsPerDay`) persisted in `app_settings`, the Keywords-tab AI suggestion switch and cap (`keywordAssistEnabled` boolean, `keywordCallsPerDay` integer `0..500`; `ai_keyword_assist_enabled`, `ai_keyword_calls_per_day`), plus Phase 3–4 automation & spend guardrails (`dailySpendCapUsd` float `0..1000`, `offPeakBatchOnly` boolean, `autoPrepareOnTrack` boolean; `ai_daily_spend_cap_usd`, `ai_offpeak_batch_only`, `ai_auto_prepare_on_track`). Responses also include today's usage counters (`dailyVisionUsed`, `dailyAiTextUsed`, `dailyKeywordUsed`, `dailySpendUsd`, `isOffPeakNow`). The same object is `ingest_budgets` in `GET /api/storage`.
 
 ### `GET /api/system/retention`, `POST /api/system/retention/run`, & `POST /api/system/retention/settings`
 Inspects retention status, triggers an immediate retention and cleanup sweep (`?dryRun=true` optional), or updates `autoClean`, `graceDays`, and `passedDays`.
