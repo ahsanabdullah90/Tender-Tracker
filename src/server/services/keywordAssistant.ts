@@ -5,6 +5,7 @@ import {
   getGeminiApiKey,
   getTendersForKeywordStats,
   listAppSettingsWithPrefix,
+  resolveTextAiConfigForTool,
   setAppSetting,
   type KeywordStatsTenderRow
 } from '../db/index.js';
@@ -12,6 +13,7 @@ import { containsKeyword } from '../domain/trackMatcher.js';
 import { asErrorLike } from '../../shared/errors.js';
 import { keywordRoot } from '../../shared/keywordUtils.js';
 import { generateWithFallback, getAiClient } from './geminiClient.js';
+import { callTextAiCompletionDetailed } from './textAiClient.js';
 import { getDailyKeywordUsage, isKeywordAssistEnabled, tryConsumeDailyKeywordCall } from './ingestBudget.js';
 import {
   KEYWORD_RESPONSE_SCHEMA,
@@ -165,11 +167,16 @@ interface CacheEntry {
   ignoreSuggestions?: RawWordSuggestion[];
 }
 
-export function buildKeywordCacheKey(req: KeywordSuggestRequest, titles: KeywordPromptTitles): string {
+export function buildKeywordCacheKey(
+  req: KeywordSuggestRequest,
+  titles: KeywordPromptTitles,
+  providerTag?: string
+): string {
   const norm = (list: string[]) => [...new Set(list.map(w => w.trim().toLowerCase()).filter(Boolean))].sort();
   const description = (req.description || '').replace(/\s+/g, ' ').trim().toLowerCase();
   const material = JSON.stringify({
     v: KEYWORD_ASSIST_PROMPT_VERSION,
+    ...(providerTag ? { provider: providerTag } : {}),
     mode: req.mode,
     name: req.name.trim().toLowerCase(),
     ...(description ? { description } : {}),
@@ -316,12 +323,14 @@ function buildStarterResult(
 }
 
 export async function suggestKeywords(req: KeywordSuggestRequest): Promise<KeywordSuggestResult> {
-  if (!isKeywordAssistEnabled()) {
+  const kwCfg = resolveTextAiConfigForTool('keyword_assist');
+  if (!isKeywordAssistEnabled() || !kwCfg.enabled) {
     return result('disabled', { message: 'AI keyword suggestions are turned off in Settings → AI.' });
   }
-  const apiKey = getGeminiApiKey();
-  if (!apiKey) {
-    return result('no_key', { message: 'Add a Gemini API key in Settings → AI to get suggestions.' });
+  const hasTextAi = Boolean(kwCfg.apiKey) && kwCfg.provider !== 'gemini';
+  const apiKey = kwCfg.provider === 'text_ai' ? null : getGeminiApiKey();
+  if (!hasTextAi && !apiKey) {
+    return result('no_key', { message: 'Add a Text AI or Gemini API key in Settings → AI to get suggestions.' });
   }
 
   const storedName = req.trackId ? (getAllDomainTracks().find(t => t.id === req.trackId)?.name ?? null) : null;
@@ -353,7 +362,8 @@ export async function suggestKeywords(req: KeywordSuggestRequest): Promise<Keywo
     missed: req.mode === 'missed' ? uniqueTitles(sample.missed, KEYWORD_ASSIST_DEFAULTS.maxMissedTitles) : []
   };
 
-  const cacheKey = buildKeywordCacheKey(req, titles);
+  const cacheProviderTag = hasTextAi ? `text_ai:${kwCfg.model}` : undefined;
+  const cacheKey = buildKeywordCacheKey(req, titles, cacheProviderTag);
   const hit = readCache(cacheKey);
   if (hit) {
     if (req.mode === 'starter') {
@@ -374,33 +384,54 @@ export async function suggestKeywords(req: KeywordSuggestRequest): Promise<Keywo
   }
 
   let raw: string | null = null;
-  try {
-    const ai = getAiClient(apiKey);
-    raw = await generateWithFallback(
-      ai,
-      {
-        contents: [{ role: 'user', parts: [{ text: buildKeywordPrompt(req, titles) }] }],
-        config: {
-          systemInstruction: KEYWORD_SYSTEM_PROMPT,
-          responseMimeType: 'application/json',
-          responseSchema: req.mode === 'starter' ? STARTER_RESPONSE_SCHEMA : KEYWORD_RESPONSE_SCHEMA,
-          temperature: 0.2,
-          maxOutputTokens: 2048
-        }
-      },
-      KEYWORD_ASSIST_MODELS
-    );
-  } catch (errCaught) {
-    const err = asErrorLike(errCaught);
-    console.warn('[KeywordAssist:public_tender] Gemini call failed:', err?.message || String(err));
+  let model = 'Gemini Flash-Lite';
+  const promptText = buildKeywordPrompt(req, titles);
+
+  if (hasTextAi) {
+    const textRes = await callTextAiCompletionDetailed({
+      systemPrompt: `${KEYWORD_SYSTEM_PROMPT} Return strictly valid JSON only.`,
+      userPrompt: promptText,
+      jsonMode: true,
+      temperature: 0.2,
+      maxTokens: 2048,
+      privacyClass: 'public_tender',
+      toolId: 'keyword_assist'
+    });
+    if (textRes) {
+      raw = textRes.text;
+      model = textRes.model;
+    }
   }
 
-  const model = 'Gemini Flash-Lite';
+  if (!raw && apiKey) {
+    try {
+      const ai = getAiClient(apiKey);
+      raw = await generateWithFallback(
+        ai,
+        {
+          contents: [{ role: 'user', parts: [{ text: promptText }] }],
+          config: {
+            systemInstruction: KEYWORD_SYSTEM_PROMPT,
+            responseMimeType: 'application/json',
+            responseSchema: req.mode === 'starter' ? STARTER_RESPONSE_SCHEMA : KEYWORD_RESPONSE_SCHEMA,
+            temperature: 0.2,
+            maxOutputTokens: 2048
+          }
+        },
+        KEYWORD_ASSIST_MODELS
+      );
+      model = 'Gemini Flash-Lite';
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
+      console.warn('[KeywordAssist:public_tender] Gemini call failed:', err?.message || String(err));
+    }
+  }
+
   if (req.mode === 'starter') {
     const parsed = parseStarterSuggestion(raw);
     if (!raw || (parsed.suggestions.length === 0 && parsed.ignoreSuggestions.length === 0 && !parsed.name)) {
       return result('unavailable', {
-        message: 'Gemini did not return suggestions just now. Try again in a minute.'
+        message: 'AI did not return suggestions just now. Try again in a minute.'
       });
     }
     const entry: CacheEntry = {
@@ -417,7 +448,7 @@ export async function suggestKeywords(req: KeywordSuggestRequest): Promise<Keywo
   const parsed = parseKeywordSuggestions(raw);
   if (!raw || parsed.length === 0) {
     return result('unavailable', {
-      message: 'Gemini did not return suggestions just now. Try again in a minute.'
+      message: 'AI did not return suggestions just now. Try again in a minute.'
     });
   }
 

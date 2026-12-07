@@ -7,6 +7,7 @@ import { asErrorLike } from '../../../shared/errors.js';
 interface KeywordAssistSettingsProps {
   budgets: StorageSummary['ingest_budgets'] | undefined;
   geminiConfigured: boolean;
+  textAiConfigured?: boolean;
   onMessage: (msg: string) => void;
   onReload: () => Promise<void>;
   onDirtyChange?: (dirty: boolean) => void;
@@ -14,12 +15,13 @@ interface KeywordAssistSettingsProps {
 
 /**
  * Settings → AI → Keyword suggestions: on/off switch, daily limit and today's usage for the
- * Keywords tab's Gemini suggestions. Values travel with the ingest budgets
+ * Keywords tab's AI suggestions (Text AI or Gemini). Values travel with the ingest budgets
  * (`GET /api/storage` → `ingest_budgets`, saved via `POST /api/system/ingest-budgets`).
  */
 export function KeywordAssistSettings({
   budgets,
   geminiConfigured,
+  textAiConfigured = false,
   onMessage,
   onReload,
   onDirtyChange
@@ -68,9 +70,9 @@ export function KeywordAssistSettings({
       <div className="text-sm font-semibold">Keyword suggestions</div>
       <p className="text-xs text-ink-muted">
         Adds "Suggest words", "Catch missed tenders", "Suggest ignore words" and "Start from a sentence" to the Keywords
-        tab, using the cheapest Gemini Flash-Lite models. One call per click; asking again with the same words reuses
-        the saved answer for 30 days. Only domain names, your words, an optional starter sentence and public tender
-        titles are sent. On Gemini's free tier, Google may use them to improve its products.
+        tab using your assigned Text AI model (or Gemini Flash-Lite fallback). One call per click; asking again with the
+        same words reuses the saved answer for 30 days. Only domain names, your words, an optional starter sentence and
+        public tender titles are sent.
       </p>
       {budgets?.keywordCallsPerDay !== undefined && (
         <div className="text-xs text-ink-muted">
@@ -90,7 +92,7 @@ export function KeywordAssistSettings({
               setForm(f => ({ ...f, enabled: e.target.checked }));
             }}
           />
-          Use Gemini for keyword suggestions
+          Use AI for keyword suggestions
         </label>
         <div className="w-48">
           <Field label="Suggestions per day">
@@ -112,8 +114,8 @@ export function KeywordAssistSettings({
           {saving ? 'Saving…' : 'Save keyword settings'}
         </Button>
       </div>
-      {!geminiConfigured && (
-        <p className="text-xs text-ink-muted">Add a Gemini API key above to turn suggestions on.</p>
+      {!geminiConfigured && !textAiConfigured && (
+        <p className="text-xs text-ink-muted">Add a Text AI or Gemini API key above to turn suggestions on.</p>
       )}
     </div>
   );

@@ -25,7 +25,9 @@ describe('Daily "worth a look" check (MATCH-10)', () => {
   const cleanup = () => {
     db.prepare('DELETE FROM filtered_tenders').run();
     db.prepare('DELETE FROM domain_tracks').run();
-    db.prepare(`DELETE FROM app_settings WHERE key IN ('${WORTH_A_LOOK_LAST_RUN_SETTING}', 'gemini_api_key')`).run();
+    db.prepare(
+      `DELETE FROM app_settings WHERE key IN ('${WORTH_A_LOOK_LAST_RUN_SETTING}', 'gemini_api_key', 'deepseek_api_key', 'text_ai_tool_models', 'text_ai_fallback_model')`
+    ).run();
   };
   beforeEach(() => {
     initDatabase();

@@ -1,9 +1,19 @@
 import React, { useEffect, useState } from 'react';
+import {
+  DEFAULT_OPENCODE_GO_BASE_URL,
+  DEEPSEEK_V4_DEFAULT_MODEL,
+  DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS,
+  type AiToolId,
+  type AiToolRouteConfig,
+  type AiToolRoutingMap
+} from '../../../shared/aiTools';
 import { Button, Chip, FIELD_INPUT_CLASS } from '../../ui';
 import { apiMutate } from '../../utils/apiClient';
 import { DataSection, Field, StorageSummary, SETTINGS_SECTIONS_CLASS } from './shared';
 import { asErrorLike } from '../../../shared/errors.js';
 import { KeywordAssistSettings } from './KeywordAssistSettings';
+import { ToolModelRoutingPanel } from './ToolModelRoutingPanel';
+import { IngestBudgetsSection } from './IngestBudgetsSection';
 
 interface AiSettingsPanelProps {
   storage: StorageSummary | null;
@@ -26,16 +36,12 @@ export function AiSettingsPanel({
   const [aiSaving, setAiSaving] = useState(false);
   const [textAiKeyInput, setTextAiKeyInput] = useState('');
   const [textAiBaseUrl, setTextAiBaseUrl] = useState('https://api.deepseek.com/v1');
-  const [textAiModel, setTextAiModel] = useState('deepseek-chat');
+  const [textAiModel, setTextAiModel] = useState(DEEPSEEK_V4_DEFAULT_MODEL);
+  const [textAiFallbackModel, setTextAiFallbackModel] = useState('');
+  const [toolModels, setToolModels] = useState<AiToolRoutingMap>({});
+  const [fetchedModels, setFetchedModels] = useState<string[]>([]);
+  const [fetchingModels, setFetchingModels] = useState(false);
   const [textAiSaving, setTextAiSaving] = useState(false);
-  const [budgetsForm, setBudgetsForm] = useState({
-    upfrontTimeBudgetSec: 300,
-    maxFileMb: 25,
-    visionCallsPerScan: 20,
-    visionCallsPerDay: 100,
-    aiTextCallsPerDay: 150
-  });
-  const [budgetsSaving, setBudgetsSaving] = useState(false);
   const [textAiDirty, setTextAiDirty] = useState(false);
   const [budgetsDirty, setBudgetsDirty] = useState(false);
   const [keywordDirty, setKeywordDirty] = useState(false);
@@ -50,17 +56,10 @@ export function AiSettingsPanel({
       // oxlint-disable-next-line react/set-state-in-effect -- re-seeds the editable form from server data only while it is clean
       if (storage.text_ai_base_url) setTextAiBaseUrl(storage.text_ai_base_url);
       if (storage.text_ai_model) setTextAiModel(storage.text_ai_model);
+      setTextAiFallbackModel(storage.text_ai_fallback_model ?? '');
+      setToolModels(storage.text_ai_tool_models ?? {});
     }
-    if (!budgetsDirty && storage.ingest_budgets) {
-      setBudgetsForm({
-        upfrontTimeBudgetSec: storage.ingest_budgets.upfrontTimeBudgetSec,
-        maxFileMb: storage.ingest_budgets.maxFileMb,
-        visionCallsPerScan: storage.ingest_budgets.visionCallsPerScan,
-        visionCallsPerDay: storage.ingest_budgets.visionCallsPerDay,
-        aiTextCallsPerDay: storage.ingest_budgets.aiTextCallsPerDay ?? 150
-      });
-    }
-  }, [storage, textAiDirty, budgetsDirty]);
+  }, [storage, textAiDirty]);
 
   const saveAiKey = async (keyToSave: string) => {
     setAiSaving(true);
@@ -83,14 +82,33 @@ export function AiSettingsPanel({
     }
   };
 
-  const saveTextAiConfig = async (opts: { clearKey?: boolean } = {}) => {
+  const saveTextAiConfig = async (
+    opts: {
+      clearKey?: boolean;
+      overrideModel?: string;
+      overrideToolModels?: AiToolRoutingMap;
+    } = {}
+  ) => {
     setTextAiSaving(true);
     try {
-      const payload: { apiKey?: string | null; baseUrl?: string; model?: string } = opts.clearKey
+      const nextModel = (opts.overrideModel ?? textAiModel).trim() || DEEPSEEK_V4_DEFAULT_MODEL;
+      const nextToolModels = opts.overrideToolModels ?? toolModels;
+      const hasPrevFallback = Boolean(storage?.text_ai_fallback_model);
+      const hasPrevTools = Boolean(storage?.text_ai_tool_models && Object.keys(storage.text_ai_tool_models).length > 0);
+      const trimmedFallback = textAiFallbackModel.trim();
+      const payload: {
+        apiKey?: string | null;
+        baseUrl?: string;
+        model?: string;
+        fallbackModel?: string | null;
+        toolModels?: AiToolRoutingMap;
+      } = opts.clearKey
         ? { apiKey: '' }
         : {
             baseUrl: textAiBaseUrl.trim() || 'https://api.deepseek.com/v1',
-            model: textAiModel.trim() || 'deepseek-chat',
+            model: nextModel,
+            ...(trimmedFallback || hasPrevFallback ? { fallbackModel: trimmedFallback || null } : {}),
+            ...(Object.keys(nextToolModels).length > 0 || hasPrevTools ? { toolModels: nextToolModels } : {}),
             ...(textAiKeyInput.trim() ? { apiKey: textAiKeyInput.trim() } : {})
           };
       const data = await apiMutate<{
@@ -98,6 +116,8 @@ export function AiSettingsPanel({
         maskedKey?: string | null;
         baseUrl?: string;
         model?: string;
+        fallbackModel?: string | null;
+        toolModels?: AiToolRoutingMap;
         message?: string;
       }>('/api/ai/text-config', 'POST', payload);
       onStorageChange(prev =>
@@ -107,7 +127,9 @@ export function AiSettingsPanel({
               text_ai_configured: Boolean(data.configured),
               text_ai_masked_key: data.maskedKey,
               text_ai_base_url: data.baseUrl,
-              text_ai_model: data.model
+              text_ai_model: data.model,
+              text_ai_fallback_model: data.fallbackModel ?? null,
+              text_ai_tool_models: data.toolModels ?? {}
             }
           : prev
       );
@@ -119,6 +141,56 @@ export function AiSettingsPanel({
       onMessage(err?.message || 'Could not save Text AI Engine settings.');
     } finally {
       setTextAiSaving(false);
+    }
+  };
+
+  const fetchGatewayModels = async () => {
+    setFetchingModels(true);
+    try {
+      const data = await apiMutate<{ models?: string[] }>('/api/ai/models', 'POST', {
+        baseUrl: textAiBaseUrl.trim() || undefined
+      });
+      const list = Array.isArray(data.models) ? data.models : [];
+      setFetchedModels(list);
+      onMessage(
+        list.length > 0 ? `Loaded ${list.length} model(s) from provider.` : 'Provider returned an empty model list.'
+      );
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
+      onMessage(err?.message || 'Could not fetch models from provider.');
+    } finally {
+      setFetchingModels(false);
+    }
+  };
+
+  const updateToolRoute = (toolId: AiToolId, patch: Partial<AiToolRouteConfig>) => {
+    setTextAiDirty(true);
+    setToolModels(prev => {
+      const merged: AiToolRouteConfig = { ...prev[toolId], ...patch };
+      const cleaned: AiToolRouteConfig = {};
+      if (merged.enabled === false) cleaned.enabled = false;
+      if (merged.model?.trim()) cleaned.model = merged.model;
+      if (merged.fallbackModel?.trim()) cleaned.fallbackModel = merged.fallbackModel;
+      if (merged.provider && merged.provider !== 'auto') cleaned.provider = merged.provider;
+      if (merged.protocol && merged.protocol !== 'auto') cleaned.protocol = merged.protocol;
+      const next = { ...prev };
+      if (Object.keys(cleaned).length > 0) next[toolId] = cleaned;
+      else delete next[toolId];
+      return next;
+    });
+  };
+
+  const applyDeepSeekSplit = () => {
+    setTextAiBaseUrl('https://api.deepseek.com/v1');
+    setTextAiModel(DEEPSEEK_V4_DEFAULT_MODEL);
+    setToolModels(DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS);
+    if (storage?.text_ai_configured) {
+      void saveTextAiConfig({
+        overrideModel: DEEPSEEK_V4_DEFAULT_MODEL,
+        overrideToolModels: DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS
+      });
+    } else {
+      setTextAiDirty(true);
     }
   };
 
@@ -145,9 +217,11 @@ export function AiSettingsPanel({
               value={
                 textAiBaseUrl.includes('anthropic.com')
                   ? 'anthropic'
-                  : textAiBaseUrl.includes('deepseek.com')
-                    ? 'deepseek'
-                    : 'custom'
+                  : textAiBaseUrl.includes('opencode.ai')
+                    ? 'opencode_go'
+                    : textAiBaseUrl.includes('deepseek.com')
+                      ? 'deepseek'
+                      : 'custom'
               }
               onChange={e => {
                 const preset = e.target.value;
@@ -155,12 +229,17 @@ export function AiSettingsPanel({
                 if (preset === 'anthropic') {
                   setTextAiBaseUrl('https://api.anthropic.com/v1');
                   setTextAiModel('claude-sonnet-4-20250514');
+                } else if (preset === 'opencode_go') {
+                  setTextAiBaseUrl(DEFAULT_OPENCODE_GO_BASE_URL);
+                  setTextAiModel('deepseek-v4.1-flash');
                 } else if (preset === 'deepseek') {
                   setTextAiBaseUrl('https://api.deepseek.com/v1');
-                  setTextAiModel('deepseek-chat');
+                  setTextAiModel(DEEPSEEK_V4_DEFAULT_MODEL);
                 } else if (
                   preset === 'custom' &&
-                  (textAiBaseUrl.includes('anthropic.com') || textAiBaseUrl.includes('deepseek.com'))
+                  (textAiBaseUrl.includes('anthropic.com') ||
+                    textAiBaseUrl.includes('deepseek.com') ||
+                    textAiBaseUrl.includes('opencode.ai'))
                 ) {
                   setTextAiBaseUrl('https://openrouter.ai/api/v1');
                   setTextAiModel('anthropic/claude-sonnet-4');
@@ -168,12 +247,23 @@ export function AiSettingsPanel({
               }}
               className={FIELD_INPUT_CLASS}
             >
-              <option value="deepseek">DeepSeek (deepseek-chat)</option>
+              <option value="deepseek">DeepSeek V4 (deepseek-flash)</option>
+              <option value="opencode_go">OpenCode Go (opencode.ai/zen/go/v1)</option>
               <option value="anthropic">Anthropic Claude (claude-sonnet-4-20250514)</option>
               <option value="custom">OpenRouter or custom OpenAI-compatible</option>
             </select>
           </Field>
-          <div className="grid gap-3 sm:grid-cols-2">
+          {textAiBaseUrl.includes('deepseek.com') && textAiModel === 'deepseek-chat' && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface-2 p-2.5 text-xs">
+              <span>
+                You are using the legacy <code className="font-mono">deepseek-chat</code> alias. Upgrade to DeepSeek V4
+                (<code className="font-mono">deepseek-flash</code> + <code className="font-mono">deepseek-v4-pro</code>)
+                for Vision OCR, keyword suggestions, and smarter proposals.
+              </span>
+              <Button onClick={applyDeepSeekSplit}>Switch to DeepSeek V4 split</Button>
+            </div>
+          )}
+          <div className="grid gap-3 sm:grid-cols-3">
             <Field label="Base URL">
               <input
                 type="url"
@@ -186,14 +276,27 @@ export function AiSettingsPanel({
                 className={`${FIELD_INPUT_CLASS} font-mono text-body-sm`}
               />
             </Field>
-            <Field label="Model">
+            <Field label="Default model">
               <input
+                list="text-ai-model-options"
                 value={textAiModel}
                 onChange={e => {
                   setTextAiDirty(true);
                   setTextAiModel(e.target.value);
                 }}
-                placeholder="deepseek-chat"
+                placeholder={DEEPSEEK_V4_DEFAULT_MODEL}
+                className={`${FIELD_INPUT_CLASS} font-mono text-body-sm`}
+              />
+            </Field>
+            <Field label="Fallback model (optional)">
+              <input
+                list="text-ai-model-options"
+                value={textAiFallbackModel}
+                onChange={e => {
+                  setTextAiDirty(true);
+                  setTextAiFallbackModel(e.target.value);
+                }}
+                placeholder="e.g. deepseek-flash"
                 className={`${FIELD_INPUT_CLASS} font-mono text-body-sm`}
               />
             </Field>
@@ -215,6 +318,9 @@ export function AiSettingsPanel({
                 />
               </Field>
             </div>
+            <Button disabled={fetchingModels || !storage?.text_ai_configured} onClick={() => void fetchGatewayModels()}>
+              {fetchingModels ? 'Fetching…' : 'Fetch models'}
+            </Button>
             <Button
               variant="primary"
               disabled={textAiSaving || (!textAiKeyInput.trim() && !storage?.text_ai_configured)}
@@ -230,6 +336,23 @@ export function AiSettingsPanel({
           </div>
         </div>
       </DataSection>
+
+      <ToolModelRoutingPanel
+        baseUrl={textAiBaseUrl}
+        defaultModel={textAiModel}
+        toolModels={toolModels}
+        fetchedModels={fetchedModels}
+        textAiConfigured={Boolean(storage?.text_ai_configured)}
+        saving={textAiSaving}
+        dirty={textAiDirty}
+        onChangeToolRoute={updateToolRoute}
+        onApplyDeepSeekSplit={applyDeepSeekSplit}
+        onResetAll={() => {
+          setTextAiDirty(true);
+          setToolModels({});
+        }}
+        onSave={() => saveTextAiConfig()}
+      />
 
       <DataSection
         title="Google Gemini (scanned documents and keyword suggestions)"
@@ -260,6 +383,18 @@ export function AiSettingsPanel({
               )
             ) : (
               <Chip>Off (set Text AI to Anthropic Claude to enable)</Chip>
+            )}
+          </div>
+          <div data-testid="openai-vision-status" className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-ink-muted">Text AI Vision OCR:</span>
+            {storage?.openai_vision?.configured ? (
+              storage.openai_vision.available ? (
+                <Chip tone="ok">Active ({storage.openai_vision.model || DEEPSEEK_V4_DEFAULT_MODEL})</Chip>
+              ) : (
+                <Chip tone="warn">Cooling down after a rate limit or server error</Chip>
+              )
+            ) : (
+              <Chip>Off (assign a vision model like deepseek-flash above to enable)</Chip>
             )}
           </div>
           <div className="flex flex-wrap items-end gap-2">
@@ -295,6 +430,7 @@ export function AiSettingsPanel({
           <KeywordAssistSettings
             budgets={storage?.ingest_budgets}
             geminiConfigured={Boolean(storage?.ai_configured)}
+            textAiConfigured={Boolean(storage?.text_ai_configured)}
             onMessage={onMessage}
             onReload={onReload}
             onDirtyChange={setKeywordDirty}
@@ -302,130 +438,12 @@ export function AiSettingsPanel({
         </div>
       </DataSection>
 
-      <DataSection
-        title="Document download and vision budgets"
-        description="Controls how long scans spend fetching documents upfront, maximum file size, and Gemini Vision OCR caps per scan and per day."
-      >
-        <div className="space-y-3">
-          {storage?.ingest_budgets && (
-            <div className="flex flex-wrap gap-4 text-xs text-ink-muted">
-              <div>
-                Daily Vision usage today:{' '}
-                <span className="font-mono font-semibold text-ink">
-                  {storage.ingest_budgets.dailyVisionUsed} / {storage.ingest_budgets.visionCallsPerDay}
-                </span>{' '}
-                calls
-              </div>
-              <div>
-                Daily AI-text usage today:{' '}
-                <span className="font-mono font-semibold text-ink">
-                  {storage.ingest_budgets.dailyAiTextUsed ?? 0} / {storage.ingest_budgets.aiTextCallsPerDay ?? 150}
-                </span>{' '}
-                calls
-              </div>
-            </div>
-          )}
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            <Field label="Upfront scan budget (sec)">
-              <input
-                type="number"
-                min={0}
-                max={3600}
-                value={budgetsForm.upfrontTimeBudgetSec}
-                onChange={e => {
-                  setBudgetsDirty(true);
-                  setBudgetsForm(f => ({ ...f, upfrontTimeBudgetSec: Number(e.target.value) }));
-                }}
-                className={FIELD_INPUT_CLASS}
-              />
-            </Field>
-            <Field label="Max file size (MB)">
-              <input
-                type="number"
-                min={1}
-                max={200}
-                value={budgetsForm.maxFileMb}
-                onChange={e => {
-                  setBudgetsDirty(true);
-                  setBudgetsForm(f => ({ ...f, maxFileMb: Number(e.target.value) }));
-                }}
-                className={FIELD_INPUT_CLASS}
-              />
-            </Field>
-            <Field label="Vision calls per scan">
-              <input
-                type="number"
-                min={0}
-                max={500}
-                value={budgetsForm.visionCallsPerScan}
-                onChange={e => {
-                  setBudgetsDirty(true);
-                  setBudgetsForm(f => ({ ...f, visionCallsPerScan: Number(e.target.value) }));
-                }}
-                className={FIELD_INPUT_CLASS}
-              />
-            </Field>
-            <Field label="Vision calls per day">
-              <input
-                type="number"
-                min={0}
-                max={5000}
-                value={budgetsForm.visionCallsPerDay}
-                onChange={e => {
-                  setBudgetsDirty(true);
-                  setBudgetsForm(f => ({ ...f, visionCallsPerDay: Number(e.target.value) }));
-                }}
-                className={FIELD_INPUT_CLASS}
-              />
-            </Field>
-            <Field label="AI-text calls per day">
-              <input
-                type="number"
-                min={0}
-                max={5000}
-                value={budgetsForm.aiTextCallsPerDay}
-                onChange={e => {
-                  setBudgetsDirty(true);
-                  setBudgetsForm(f => ({ ...f, aiTextCallsPerDay: Number(e.target.value) }));
-                }}
-                className={FIELD_INPUT_CLASS}
-              />
-            </Field>
-          </div>
-          <Button
-            variant="primary"
-            disabled={budgetsSaving}
-            onClick={async () => {
-              const vals = [
-                { n: budgetsForm.upfrontTimeBudgetSec, min: 0, max: 3600, label: 'Upfront scan budget' },
-                { n: budgetsForm.maxFileMb, min: 1, max: 200, label: 'Max file size' },
-                { n: budgetsForm.visionCallsPerScan, min: 0, max: 500, label: 'Vision calls per scan' },
-                { n: budgetsForm.visionCallsPerDay, min: 0, max: 5000, label: 'Vision calls per day' },
-                { n: budgetsForm.aiTextCallsPerDay, min: 0, max: 5000, label: 'AI-text calls per day' }
-              ];
-              const bad = vals.find(v => !Number.isFinite(v.n) || v.n < v.min || v.n > v.max);
-              if (bad) {
-                onMessage(`${bad.label} must be between ${bad.min} and ${bad.max}.`);
-                return;
-              }
-              setBudgetsSaving(true);
-              try {
-                await apiMutate('/api/system/ingest-budgets', 'POST', budgetsForm);
-                setBudgetsDirty(false);
-                onMessage('Document ingest budgets saved.');
-                void onReload();
-              } catch (errCaught) {
-                const err = asErrorLike(errCaught);
-                onMessage(err?.message || 'Could not save ingest budgets.');
-              } finally {
-                setBudgetsSaving(false);
-              }
-            }}
-          >
-            {budgetsSaving ? 'Saving…' : 'Save ingest budgets'}
-          </Button>
-        </div>
-      </DataSection>
+      <IngestBudgetsSection
+        budgets={storage?.ingest_budgets}
+        onMessage={onMessage}
+        onReload={onReload}
+        onDirtyChange={setBudgetsDirty}
+      />
     </div>
   );
 }

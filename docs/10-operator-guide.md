@@ -24,17 +24,23 @@ On Windows 11:
 
 ---
 
-### 2. Configuring Google AI Studio (Gemini)
+### 2. Configuring AI Providers (DeepSeek V4, OpenCode Go, Anthropic & Gemini)
 
-To enable automatic First-Look summaries, image/PDF OCR notice extraction, and Self-Healing AI DOM extraction:
+To enable AI summaries, Proposal Studio, Compliance Gap Analysis, Firm Vault card extraction, Keyword Suggestions, Worth-a-Look triage, Scraper Self-Healing, and Vision OCR on scanned notices:
 
 1. Navigate to **Settings & data > AI & quotas** in the left sidebar.
-2. Under **Google Gemini (scanned documents and keyword suggestions)**:
-   - Paste your Gemini API key.
-   - Click **"Save API key"**.
-3. Status will display as `Connected (••••) · Gemini Flash (Multi-Model Failover)`.
-4. The key is stored encrypted in your local `app_settings` SQLite table (sealed with a key only your Windows account can unlock, `SEC-8`; backups never contain it in plain text) and powers the 3-model failover chain (`gemini-flash-lite-latest` $\rightarrow$ `gemini-3.1-flash-lite` $\rightarrow$ `gemini-3.5-flash`).
-5. **Claude Vision fallback** (Upgrade 5.3): if your **Text AI** engine is set to **Anthropic Claude**, the Gemini card shows _Claude Vision fallback: Active_. Claude then reads scanned notices and newspaper clippings (PNG, JPEG, WebP or PDF) whenever no Gemini key is saved or every Gemini model is cooling down after a rate limit. Each Claude read counts against **Vision calls per day**. If Claude itself is rate-limited, the card shows _Cooling down_ and the app uses offline OCR (`local_ocr`) until it recovers.
+2. Under **Text AI (DeepSeek, Anthropic Claude or OpenAI-compatible)**:
+   - Choose a **Provider preset**: **DeepSeek V4 (`deepseek-flash`)**, **OpenCode Go (`opencode.ai/zen/go/v1`)**, **Anthropic Claude**, or **OpenRouter / custom**.
+   - Paste your API key, optionally set a **Fallback model**, and click **Save text AI** (all keys are DPAPI-sealed in SQLite, `SEC-8`).
+   - Click **Fetch models** to populate model autocomplete suggestions directly from your provider's `/models` endpoint.
+   - If you previously saved the legacy `deepseek-chat` model, click **Switch to DeepSeek V4 split** to move directly to `deepseek-flash` + `deepseek-v4-pro`.
+3. Under **Per-feature AI toggles & model assignment**:
+   - Every one of the 10 AI features (including **Auto-Brief Inbox Documents** and **Firm Vault Scan OCR**) has an **On / Off** checkbox plus its own model picker. Turn any feature off to save tokens or force deterministic local handling, and assign any model per feature as your provider lineup grows.
+   - Click **Apply DeepSeek V4 split** (recommended for DeepSeek API) to route **Proposal Studio** and **Compliance Gap Analyzer** to `deepseek-v4-pro`, **Auto-Brief Inbox Documents**, **Firm Vault Scan OCR**, and **Scanned Document Vision OCR** to `deepseek-flash`, and leave the rest on `deepseek-flash`.
+   - Or assign any custom model, tool-specific fallback, API protocol (`OpenAI` vs. `Anthropic`), or `Text AI / Gemini` preference per row and click **Test** to verify each tool.
+4. **Auto-Brief & Scanned Firm Vault OCR**: when **Auto-Brief Inbox Documents** is enabled, background document downloads for ready Inbox tenders automatically populate `BidBrief` and First-Look summaries using a 40k-char head/scope/tail digest (without overriding locally verified deadlines). When **Firm Vault Scan OCR** is enabled, uploading a scanned certificate PDF or image (PNG/JPEG/WebP) to Firm Vault automatically extracts its text and RAG chunks for card extraction and gap audits.
+5. Optionally, under **Google Gemini (scanned documents and keyword suggestions)**, save a `GEMINI_API_KEY` as a backup Vision/text failover pool (`gemini-flash-lite-latest` $\rightarrow$ `gemini-3.1-flash-lite` $\rightarrow$ `gemini-3.5-flash`).
+6. **Vision OCR Fallback Order**: when **Scanned Document Vision OCR** has a Vision-capable Text AI model assigned (such as `deepseek-flash`, which reads images and rasterized PDFs), it runs first, followed by Gemini Vision (if configured), Anthropic Claude Vision (Upgrade 5.3), and offline Tesseract OCR (`local_ocr`, `DOC-11`). Each Vision call counts against **Vision calls per day**.
 
 ---
 

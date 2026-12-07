@@ -6,6 +6,7 @@ import {
   DETAIL_DISCOVER_LABEL,
   IngestJob
 } from '../db/repositories/ingestJobsRepo.js';
+import { getDeepSeekApiKey, isAiToolEnabled } from '../db/index.js';
 import {
   getTenderById,
   updateTenderFields,
@@ -150,10 +151,17 @@ export async function processJob(
     }
 
     let visionDenied = false;
+    const shouldAutoBrief =
+      current.ingestion_status === 'ready' &&
+      !current.bid_brief &&
+      isAiToolEnabled('auto_brief') &&
+      Boolean(getDeepSeekApiKey());
     const result = await extractFromDocument(buf, doc.mimeType, doc.label || label, {
       title: current.title,
       organization: current.organization,
       allowAiCrossCheck: false,
+      autoBriefIfMissing: shouldAutoBrief,
+      summaryToolId: 'auto_brief',
       allowVisionCall: () => {
         const ok = tryConsumeDailyVision();
         if (!ok) visionDenied = true;

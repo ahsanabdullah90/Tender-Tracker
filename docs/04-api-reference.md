@@ -271,10 +271,10 @@ Downloads a CSV export formatted with UTF-8 BOM for Microsoft Excel, prefixing l
 
 ---
 
-## 2. Hybrid AI Engines (Gemini Vision & DeepSeek Text)
+## 2. Hybrid AI Engines (Text AI Multi-Model Router, Vision OCR & Gemini)
 
 ### `GET /api/ai/status`
-Returns the current Vision OCR (Gemini) and Text AI (DeepSeek / OpenAI-compatible) configuration states, masked API keys, and active models.
+Returns the current Gemini, Text AI (DeepSeek V4 / OpenCode Go / Anthropic / OpenAI-compatible, including `fallbackModel` and `toolModels`), and Vision OCR readiness states (`geminiConfigured`, `claudeConfigured`, `openaiConfigured`, `activeModel`).
 - **Response**: `200 OK`
   ```json
   {
@@ -286,7 +286,19 @@ Returns the current Vision OCR (Gemini) and Text AI (DeepSeek / OpenAI-compatibl
       "configured": true,
       "maskedKey": "sk-1••••abcd",
       "baseUrl": "https://api.deepseek.com/v1",
-      "model": "deepseek-chat"
+      "model": "deepseek-flash",
+      "fallbackModel": "deepseek-flash",
+      "toolModels": {
+        "proposal_studio": { "model": "deepseek-v4-pro", "fallbackModel": "deepseek-flash" }
+      }
+    },
+    "vision": {
+      "geminiConfigured": true,
+      "claudeConfigured": false,
+      "claudeAvailable": false,
+      "openaiConfigured": true,
+      "openaiAvailable": true,
+      "activeModel": "deepseek-flash"
     }
   }
   ```
@@ -297,12 +309,22 @@ Saves or clears the Google AI Studio API key in the `app_settings` SQLite table.
 - **Response**: `200 OK` (`{"success": true, "configured": true, "maskedKey": "..."}`).
 
 ### `POST /api/ai/text-config`
-Configures or clears the OpenAI-compatible Text AI Engine (`deepseek_api_key`, `deepseek_base_url`, `deepseek_model`) in `app_settings` (enforcing `SEC-5` external HTTP(S) validation on `baseUrl`).
-- **Request Body**: `{"apiKey": "sk-...", "baseUrl": "https://api.deepseek.com/v1", "model": "deepseek-chat"}`
-- **Response**: `200 OK` (`{"success": true, "configured": true, "maskedKey": "...", "baseUrl": "...", "model": "..."}`).
+Configures or clears the Text AI Engine (`deepseek_api_key`, `deepseek_base_url`, `deepseek_model`, `text_ai_fallback_model`, `text_ai_tool_models`) in `app_settings` (enforcing `SEC-5` external HTTP(S) validation on `baseUrl` and validating every `AiToolId` in `toolModels`).
+- **Request Body**: `{"apiKey": "sk-...", "baseUrl": "https://api.deepseek.com/v1", "model": "deepseek-flash", "fallbackModel": "deepseek-flash", "toolModels": {"proposal_studio": {"model": "deepseek-v4-pro"}, "auto_brief": {"enabled": true, "model": "deepseek-flash"}}}` (`enabled: false` disables a feature cleanly across both Text AI and Gemini fallbacks).
+- **Response**: `200 OK` (`{"success": true, "configured": true, "maskedKey": "...", "baseUrl": "...", "model": "...", "fallbackModel": ..., "toolModels": {...}}`).
+
+### `POST /api/ai/models`
+Fetches available model IDs from `<baseUrl>/models` on the server using the stored Text AI API key (with `SEC-5` SSRF validation on any overridden `baseUrl`).
+- **Request Body**: `{"baseUrl": "https://opencode.ai/zen/go/v1"}` (`baseUrl` optional; defaults to saved Text AI Base URL).
+- **Response**: `200 OK` (`{"success": true, "baseUrl": "...", "models": [...]}`) or `400 Bad Request`.
+
+### `POST /api/ai/test`
+Sends a lightweight text or vision probe to a configured model (`mode: 'text' | 'vision'`) to verify connectivity, protocol routing, and multimodal support.
+- **Request Body**: `{"model": "deepseek-flash", "baseUrl": "https://api.deepseek.com/v1", "protocol": "auto", "mode": "vision"}`
+- **Response**: `200 OK` (`{"success": true, "ok": true, "model": "...", "protocol": "openai", "latencyMs": 420, "message": "..."}`).
 
 ### `POST /api/ai/extract-file`
-Extracts structured tender fields (organization, title, reference number, closing date, scope summary, corrigendum flag) from an uploaded image or PDF document. Gemini Vision reads it; when no Gemini key is set or every Gemini model is cooling down, an Anthropic Claude Text AI engine reads it instead (Upgrade 5.3, one daily Vision unit per Claude call). Returns `400` only when neither engine is configured. The same fallback applies to `POST /api/tenders/:id/attachments` with `runAi`.
+Extracts structured tender fields (organization, title, reference number, closing date, scope summary, corrigendum flag) from an uploaded image or PDF document using any configured Vision engine (assigned OpenAI-compatible Vision model such as `deepseek-flash`, Gemini Vision, or Anthropic Claude Vision fallback, within the daily Vision budget). Returns `400` only when no Vision engine is configured. The same routing applies to `POST /api/tenders/:id/attachments` with `runAi`.
 - **Request Body**:
   ```json
   {

@@ -1,0 +1,310 @@
+import { getDeepSeekConfig, getGeminiApiKey, isAiToolEnabled, resolveTextAiConfigForTool } from '../db/index.js';
+import type { AiToolProtocolMode } from '../../shared/aiTools.js';
+import { asErrorLike } from '../../shared/errors.js';
+import { rasterizePdfDefault } from './localOcrService.js';
+import {
+  ANTHROPIC_API_VERSION,
+  buildAnthropicMessagesEndpoint,
+  buildOpenAiEndpoint,
+  detectTextAiProtocol,
+  getTextAiFetch,
+  isTextAiModelInCooldown,
+  markTextAiModelCooldown
+} from './textAiState.js';
+
+export interface VisionConfigOverride {
+  apiKey?: string;
+  baseUrl?: string;
+  model?: string;
+  protocol?: AiToolProtocolMode;
+}
+
+// ---------------------------------------------------------------------------
+// Anthropic Claude Vision
+// ---------------------------------------------------------------------------
+
+/** Media types Claude accepts as `image` (PNG/JPEG/WebP) or `document` (PDF) content blocks. */
+export const ANTHROPIC_VISION_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'] as const;
+export type AnthropicVisionMimeType = (typeof ANTHROPIC_VISION_MIME_TYPES)[number];
+
+/** Anthropic caps a request at 32 MB; leave headroom for the prompt and JSON envelope. */
+const ANTHROPIC_VISION_MAX_BASE64_CHARS = 30 * 1024 * 1024;
+
+export function normalizeAnthropicVisionMimeType(mimeType: string): AnthropicVisionMimeType | null {
+  const clean = (mimeType || '').split(';')[0].trim().toLowerCase();
+  const mapped = clean === 'image/jpg' || clean === 'image/pjpeg' ? 'image/jpeg' : clean;
+  return (ANTHROPIC_VISION_MIME_TYPES as readonly string[]).includes(mapped)
+    ? (mapped as AnthropicVisionMimeType)
+    : null;
+}
+
+export type VisionToolId = 'vision_ocr' | 'vault_ocr';
+
+/** True when the Vision tool or default Text AI engine is native Anthropic (`/v1/messages`) with a key. */
+export function isAnthropicVisionConfigured(toolId: VisionToolId = 'vision_ocr'): boolean {
+  const cfg = resolveTextAiConfigForTool(toolId);
+  if (!cfg.enabled || !cfg.apiKey?.trim() || cfg.provider === 'gemini') return false;
+  return detectTextAiProtocol(cfg.baseUrl, cfg.model, cfg.protocol) === 'anthropic';
+}
+
+/** Configured and at least one candidate model is not cooling down. */
+export function isAnthropicVisionAvailable(toolId: VisionToolId = 'vision_ocr'): boolean {
+  if (!isAnthropicVisionConfigured(toolId)) return false;
+  const cfg = resolveTextAiConfigForTool(toolId);
+  return cfg.candidateModels.some(m => !isTextAiModelInCooldown(m));
+}
+
+export interface AnthropicVisionParams {
+  toolId?: VisionToolId;
+  base64Data: string;
+  mimeType: string;
+  systemPrompt?: string;
+  userPrompt: string;
+  maxTokens?: number;
+  timeoutMs?: number;
+}
+
+/**
+ * Sends one scanned notice (image or PDF) to Claude over `/v1/messages` and returns the text
+ * reply (expected JSON). Shares per-model cooldowns: `429` cools down for 30 minutes and `5xx`
+ * for 60 seconds. Returns `null` on any failure; never logs the key or document content (SEC-4).
+ */
+export async function callAnthropicVisionExtraction(
+  params: AnthropicVisionParams,
+  configOverride?: VisionConfigOverride
+): Promise<string | null> {
+  const resolved = resolveTextAiConfigForTool(params.toolId ?? 'vision_ocr');
+  if (!resolved.enabled && !configOverride?.model) return null;
+  const apiKey = (configOverride?.apiKey ?? resolved.apiKey)?.trim();
+  const baseUrl = (configOverride?.baseUrl ?? resolved.baseUrl).trim().replace(/\/+$/, '');
+  const models = configOverride?.model?.trim() ? [configOverride.model.trim()] : resolved.candidateModels;
+  const protocolOverride = configOverride?.protocol ?? resolved.protocol;
+  if (!apiKey || models.length === 0) return null;
+
+  const mediaType = normalizeAnthropicVisionMimeType(params.mimeType);
+  if (!mediaType) {
+    console.warn(`[ClaudeVision] Unsupported media type ${params.mimeType || '(none)'}; skipping.`);
+    return null;
+  }
+  if (!params.base64Data || params.base64Data.length > ANTHROPIC_VISION_MAX_BASE64_CHARS) {
+    console.warn('[ClaudeVision] Document is empty or larger than the request limit; skipping.');
+    return null;
+  }
+
+  const doFetch = getTextAiFetch();
+  const source = { type: 'base64', media_type: mediaType, data: params.base64Data };
+  const fileBlock = mediaType === 'application/pdf' ? { type: 'document', source } : { type: 'image', source };
+
+  for (const model of models) {
+    if (detectTextAiProtocol(baseUrl, model, protocolOverride) !== 'anthropic') continue;
+    if (isTextAiModelInCooldown(model)) continue;
+
+    const body = {
+      model,
+      max_tokens: typeof params.maxTokens === 'number' && params.maxTokens > 0 ? params.maxTokens : 4096,
+      temperature: 0,
+      ...(params.systemPrompt?.trim() ? { system: params.systemPrompt.trim() } : {}),
+      messages: [
+        {
+          role: 'user',
+          content: [fileBlock, { type: 'text', text: `${params.userPrompt}\n\nRespond ONLY with valid JSON.` }]
+        }
+      ]
+    };
+
+    try {
+      const res = await doFetch(buildAnthropicMessagesEndpoint(baseUrl || 'https://api.anthropic.com'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version': ANTHROPIC_API_VERSION
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(params.timeoutMs ?? 90_000)
+      });
+
+      if (!res.ok) {
+        await res.body?.cancel?.().catch(() => {});
+        if (res.status === 429 || res.status >= 500) {
+          markTextAiModelCooldown(model, res.status);
+          console.warn(`[ClaudeVision] HTTP ${res.status} from ${model}; cooling down.`);
+        } else {
+          console.warn(`[ClaudeVision] Request rejected with HTTP ${res.status} by ${model}.`);
+        }
+        continue;
+      }
+
+      const payload = (await res.json()) as { content?: Array<{ type?: string; text?: string }> };
+      const text = (payload?.content || [])
+        .filter(block => block?.type === 'text' && typeof block.text === 'string')
+        .map(block => block.text!)
+        .join('\n')
+        .trim();
+      if (text) return text;
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
+      console.warn('[ClaudeVision] Request error:', err?.message || String(err));
+    }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// OpenAI-Compatible Vision (DeepSeek Flash, OpenCode Go MiMo, OpenAI, OpenRouter)
+// ---------------------------------------------------------------------------
+
+export const OPENAI_VISION_IMAGE_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const;
+export type OpenAiVisionImageMimeType = (typeof OPENAI_VISION_IMAGE_MIME_TYPES)[number];
+
+const OPENAI_VISION_MAX_BYTES = 20 * 1024 * 1024;
+const KNOWN_OPENAI_VISION_MODEL_RX = /^(?:deepseek-flash|deepseek-v4\.1-flash|gpt-4o|gpt-4\.1|gpt-5|mimo|.*vision)/i;
+
+export function normalizeOpenAiVisionImageMime(mimeType: string): OpenAiVisionImageMimeType | null {
+  const clean = (mimeType || '').split(';')[0].trim().toLowerCase();
+  const mapped = clean === 'image/jpg' || clean === 'image/pjpeg' ? 'image/jpeg' : clean;
+  return (OPENAI_VISION_IMAGE_MIME_TYPES as readonly string[]).includes(mapped)
+    ? (mapped as OpenAiVisionImageMimeType)
+    : null;
+}
+
+/**
+ * True when an OpenAI-compatible Vision model (e.g. `deepseek-flash` or an explicitly assigned
+ * multimodal model on `vision_ocr` / `vault_ocr`) can read scanned images and rasterized PDFs.
+ */
+export function isOpenAiVisionConfigured(toolId: VisionToolId = 'vision_ocr'): boolean {
+  const cfg = resolveTextAiConfigForTool(toolId);
+  if (!cfg.enabled || !cfg.apiKey?.trim() || cfg.provider === 'gemini' || !cfg.baseUrl) return false;
+  if (detectTextAiProtocol(cfg.baseUrl, cfg.model, cfg.protocol) !== 'openai') return false;
+  return cfg.hasExplicitModel || cfg.provider === 'text_ai' || KNOWN_OPENAI_VISION_MODEL_RX.test(cfg.model);
+}
+
+export function isOpenAiVisionAvailable(toolId: VisionToolId = 'vision_ocr'): boolean {
+  if (!isOpenAiVisionConfigured(toolId)) return false;
+  const cfg = resolveTextAiConfigForTool(toolId);
+  return cfg.candidateModels.some(m => !isTextAiModelInCooldown(m));
+}
+
+/** True when any Vision OCR engine (Gemini, Anthropic Claude, or OpenAI-compatible Vision) is ready. */
+export function hasAnyVisionEngineConfigured(): boolean {
+  const geminiReady = Boolean(getGeminiApiKey()) && isAiToolEnabled('vision_ocr');
+  return geminiReady || isAnthropicVisionConfigured('vision_ocr') || isOpenAiVisionConfigured('vision_ocr');
+}
+
+export interface OpenAiVisionParams {
+  toolId?: VisionToolId;
+  buffer: Buffer;
+  mimeType: string;
+  systemPrompt?: string;
+  userPrompt: string;
+  maxTokens?: number;
+  timeoutMs?: number;
+  maxPdfPages?: number;
+  rasterizePdf?: (buf: Buffer, maxPages?: number) => Promise<Buffer[]>;
+}
+
+/**
+ * Sends a notice image (or rasterized PDF pages) to an OpenAI-compatible `/chat/completions`
+ * multimodal model using `image_url` base64 data URIs. Never logs keys or document text (SEC-4).
+ */
+export async function callOpenAiVisionExtraction(
+  params: OpenAiVisionParams,
+  configOverride?: VisionConfigOverride
+): Promise<{ text: string; model: string } | null> {
+  const baseCfg = getDeepSeekConfig();
+  const resolved = resolveTextAiConfigForTool(params.toolId ?? 'vision_ocr');
+  if (!resolved.enabled && !configOverride?.model) return null;
+  const apiKey = (configOverride?.apiKey ?? resolved.apiKey ?? baseCfg.apiKey)?.trim();
+  const baseUrl = (configOverride?.baseUrl ?? resolved.baseUrl).trim().replace(/\/+$/, '');
+  const models = configOverride?.model?.trim() ? [configOverride.model.trim()] : resolved.candidateModels;
+  const protocolOverride = configOverride?.protocol ?? resolved.protocol;
+  if (!apiKey || !baseUrl || models.length === 0) return null;
+
+  if (!params.buffer || params.buffer.length === 0 || params.buffer.length > OPENAI_VISION_MAX_BYTES) {
+    return null;
+  }
+
+  const cleanMime = (params.mimeType || '').split(';')[0].trim().toLowerCase();
+  let pageImages: Array<{ mime: OpenAiVisionImageMimeType; base64: string }> = [];
+
+  if (cleanMime === 'application/pdf') {
+    try {
+      const rasterize = params.rasterizePdf ?? rasterizePdfDefault;
+      const pages = await rasterize(params.buffer, params.maxPdfPages ?? 3);
+      pageImages = pages.filter(p => p && p.length > 0).map(p => ({ mime: 'image/png', base64: p.toString('base64') }));
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
+      console.warn('[OpenAIVision] PDF rasterization failed:', err?.message || String(err));
+      return null;
+    }
+    if (pageImages.length === 0) return null;
+  } else {
+    const imgMime = normalizeOpenAiVisionImageMime(cleanMime);
+    if (!imgMime) return null;
+    pageImages = [{ mime: imgMime, base64: params.buffer.toString('base64') }];
+  }
+
+  const contentParts: Array<{ type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } }> = [
+    { type: 'text', text: `${params.userPrompt}\n\nRespond ONLY with valid JSON.` },
+    ...pageImages.map(img => ({
+      type: 'image_url' as const,
+      image_url: { url: `data:${img.mime};base64,${img.base64}` }
+    }))
+  ];
+
+  const messages: Array<{ role: 'system' | 'user'; content: string | typeof contentParts }> = [];
+  if (params.systemPrompt?.trim()) {
+    messages.push({ role: 'system', content: params.systemPrompt.trim() });
+  }
+  messages.push({ role: 'user', content: contentParts });
+
+  const endpoint = buildOpenAiEndpoint(baseUrl, '/chat/completions');
+  const doFetch = getTextAiFetch();
+
+  for (const model of models) {
+    if (detectTextAiProtocol(baseUrl, model, protocolOverride) !== 'openai') continue;
+    if (isTextAiModelInCooldown(model)) continue;
+
+    try {
+      const res = await doFetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`
+        },
+        body: JSON.stringify({
+          model,
+          messages,
+          temperature: 0,
+          response_format: { type: 'json_object' },
+          ...(typeof params.maxTokens === 'number' && params.maxTokens > 0 ? { max_tokens: params.maxTokens } : {})
+        }),
+        signal: AbortSignal.timeout(params.timeoutMs ?? 90_000)
+      });
+
+      if (!res.ok) {
+        await res.body?.cancel?.().catch(() => {});
+        if (res.status === 429 || res.status >= 500) {
+          markTextAiModelCooldown(model, res.status);
+          console.warn(`[OpenAIVision] HTTP ${res.status} from ${model}; cooling down.`);
+        } else {
+          console.warn(`[OpenAIVision] Request rejected with HTTP ${res.status} by ${model}.`);
+        }
+        continue;
+      }
+
+      const payload = (await res.json()) as {
+        choices?: Array<{ message?: { content?: string | null } }>;
+      };
+      const text = payload?.choices?.[0]?.message?.content;
+      if (typeof text === 'string' && text.trim()) {
+        return { text: text.trim(), model };
+      }
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
+      console.warn('[OpenAIVision] Request error:', err?.message || String(err));
+    }
+  }
+
+  return null;
+}

@@ -27,7 +27,7 @@ import {
 import { normalizeExtractedDate } from '../domain/dateParser.js';
 import { saveManualDossier } from '../services/dossierManager.js';
 import { extractTenderFromImage } from '../services/ocrService.js';
-import { isAnthropicVisionConfigured } from '../services/textAiClient.js';
+import { hasAnyVisionEngineConfigured } from '../services/textAiClient.js';
 
 const EXPIRED_MESSAGE = 'Deadline has passed: tender removed from the Inbox.';
 
@@ -192,7 +192,7 @@ export function registerTenderDocumentRoutes(router: Router, ctx: RuntimeContext
       let aiExtracted = false;
       if (
         runAi &&
-        (getGeminiApiKey() || isAnthropicVisionConfigured()) &&
+        hasAnyVisionEngineConfigured() &&
         (doc.mimeType.startsWith('image/') || doc.mimeType === 'application/pdf')
       ) {
         const aiRes = await extractTenderFromImage(buffer, doc.mimeType);

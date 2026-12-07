@@ -247,3 +247,32 @@ export function detectCancellation(text: string): boolean {
     text
   );
 }
+
+/**
+ * Builds a high-signal tender digest within `maxChars` by combining the cover/NIT head,
+ * scope/eligibility clauses (`findScopeText`), and submission/schedule tail when a document
+ * exceeds the budget.
+ */
+export function buildSmartTenderDigest(rawText: string, maxChars = 40_000): string {
+  const clean = (rawText || '')
+    // oxlint-disable-next-line no-control-regex -- stripping control characters is the intent
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
+    .trim();
+  if (clean.length <= maxChars) return clean;
+
+  const headLen = Math.min(14_000, Math.floor(maxChars * 0.35));
+  const tailLen = Math.min(8_000, Math.floor(maxChars * 0.2));
+  const head = clean.slice(0, headLen);
+  const tail = clean.slice(Math.max(headLen, clean.length - tailLen));
+
+  const middleBudget = Math.max(0, maxChars - head.length - tail.length - 100);
+  let middle = '';
+  if (middleBudget > 200) {
+    const scope = findScopeText(clean.slice(headLen, clean.length - tailLen), middleBudget);
+    if (scope && !head.includes(scope.slice(0, 120))) {
+      middle = `\n\n[... Scope & Eligibility Excerpts ...]\n${scope.slice(0, middleBudget)}`;
+    }
+  }
+
+  return `${head}${middle}\n\n[... Document Tail & Schedules ...]\n${tail}`.slice(0, maxChars);
+}

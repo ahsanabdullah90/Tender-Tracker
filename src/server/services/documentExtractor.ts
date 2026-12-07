@@ -2,9 +2,10 @@ import type { DocType } from '../../shared/types.js';
 import { inferDocType, isPdfBuffer, isDocxBuffer } from '../domain/fileUtils.js';
 import { extractTenderFromImage, summarizeTenderTextWithAI, hasTextAiEngine, OcrExtractedData } from './ocrService.js';
 import { extractTextWithLocalOcr, isLocalOcrEnabled } from './localOcrService.js';
-import { getDeepSeekApiKey } from '../db/repositories/systemRepo.js';
+import { getDeepSeekApiKey, isAiToolEnabled } from '../db/index.js';
 import { normalizeExtractedDate, formatClosingDate } from '../domain/dateParser.js';
 import {
+  buildSmartTenderDigest,
   findSubmissionDeadlines,
   inferDocTypeFromText,
   findScopeText,
@@ -27,7 +28,7 @@ import { asErrorLike } from '../../shared/errors.js';
 export const MIN_TEXT_CHARS = 200;
 
 export type ExtractionMethod =
-  'local_text_regex' | 'local_text_ai' | 'gemini_vision' | 'claude_vision' | 'local_ocr' | 'none';
+  'local_text_regex' | 'local_text_ai' | 'gemini_vision' | 'claude_vision' | 'openai_vision' | 'local_ocr' | 'none';
 export type ExtractionConfidence = 'high' | 'medium' | 'low';
 
 export interface DocumentExtractionResult extends OcrExtractedData {
@@ -58,6 +59,10 @@ export interface ExtractOptions {
   allowAiCrossCheck?: boolean;
   /** Called before each Gemini text call; defaults to the daily AI text budget. */
   allowAiTextCall?: () => boolean;
+  /** Auto-brief digital text documents when `bid_brief` is missing and `auto_brief` is enabled. */
+  autoBriefIfMissing?: boolean;
+  /** Tool routing ID used when summarizing plain text (`'tender_summary'` or `'auto_brief'`). */
+  summaryToolId?: 'tender_summary' | 'auto_brief';
 }
 
 export interface DocumentText {
@@ -210,38 +215,39 @@ async function extractFromPlainText(
   let summaryScope = scopeText.slice(0, 400);
   let bidBrief: DocumentExtractionResult['bidBrief'];
 
-  // Optional Gemini text cross-check, only when the local reading is ambiguous or empty.
-  // Every Gemini text call counts against the daily AI budget (docs/16 C3).
+  // Optional AI text cross-check (when local reading is ambiguous) or Auto-Brief (when enabled and
+  // structured BidBrief is missing). Every call counts against the daily AI text budget (docs/16 C3).
   const allowAiCall = opts.allowAiTextCall ?? tryConsumeDailyAiText;
-  if (
-    control.allowAiCrossCheck &&
-    confidence !== 'high' &&
-    opts.allowAiCrossCheck !== false &&
-    hasTextAiEngine() &&
-    allowAiCall()
-  ) {
+  const wantsCrossCheck = control.allowAiCrossCheck && confidence !== 'high' && opts.allowAiCrossCheck !== false;
+  const wantsAutoBrief = opts.autoBriefIfMissing === true && !bidBrief && isAiToolEnabled('auto_brief');
+  const targetToolId = wantsAutoBrief && !wantsCrossCheck ? 'auto_brief' : (opts.summaryToolId ?? 'tender_summary');
+  if ((wantsCrossCheck || wantsAutoBrief) && isAiToolEnabled(targetToolId) && hasTextAiEngine() && allowAiCall()) {
     try {
-      const digest = `${findScopeText(text, 2500)}\n\n${text.slice(0, 3500)}`.slice(0, 6000);
+      const digest = buildSmartTenderDigest(text, 40_000);
       const ai = await summarizeTenderTextWithAI({
         title: opts.title || label || 'Tender document',
         organization: opts.organization || '',
-        rawText: digest
+        rawText: digest,
+        toolId: targetToolId
       });
       if (ai) {
         if (method !== 'local_ocr') {
           method = 'local_text_ai';
         }
-        const aiDate = normalizeExtractedDate(ai.closingDateISO);
-        if (aiDate && anchored.some(d => sameInstant(d, aiDate, 24 * 3600000))) {
-          closing = anchored.find(d => sameInstant(d, aiDate, 24 * 3600000))!;
-          confidence = 'high';
-        } else if (aiDate && anchored.length === 0) {
-          closing = aiDate;
-          confidence = 'medium';
-        } else if (aiDate) {
-          // Disagreement: keep the later date, flag low.
-          closing = new Date(aiDate) > new Date(closing!) ? aiDate : closing;
-          confidence = 'low';
+        // Only let AI adjust closing date / confidence when the local regex reading was ambiguous (DOC-1/DL-7).
+        if (confidence !== 'high') {
+          const aiDate = normalizeExtractedDate(ai.closingDateISO);
+          if (aiDate && anchored.some(d => sameInstant(d, aiDate, 24 * 3600000))) {
+            closing = anchored.find(d => sameInstant(d, aiDate, 24 * 3600000))!;
+            confidence = 'high';
+          } else if (aiDate && anchored.length === 0) {
+            closing = aiDate;
+            confidence = 'medium';
+          } else if (aiDate) {
+            // Disagreement: keep the later date, flag low.
+            closing = new Date(aiDate) > new Date(closing!) ? aiDate : closing;
+            confidence = 'low';
+          }
         }
         referenceNo = referenceNo || ai.referenceNo;
         estimatedValue = estimatedValue || ai.estimatedValue;
@@ -330,7 +336,12 @@ export async function extractFromDocument(
         ...ocr,
         closingDateISO: closing,
         closingDateFormatted: closing ? ocr.closingDateFormatted || formatClosingDate(closing) : 'Not Available',
-        extractionMethod: ocr.visionEngine === 'claude' ? 'claude_vision' : 'gemini_vision',
+        extractionMethod:
+          ocr.visionEngine === 'claude'
+            ? 'claude_vision'
+            : ocr.visionEngine === 'openai'
+              ? 'openai_vision'
+              : 'gemini_vision',
         confidence: 'medium',
         docType,
         scopeText: (ocr.summaryScope || '').slice(0, 1500),

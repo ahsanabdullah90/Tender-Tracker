@@ -19,7 +19,7 @@ Tender Tracker supports the following environment variables (defined in `.env` o
 | `ANTHROPIC_API_KEY` | `string` | `""` | Optional native Anthropic Claude API key fallback when Text AI Base URL targets `https://api.anthropic.com/v1` (or when `DEEPSEEK_API_KEY` is unset). |
 | `DEEPSEEK_API_KEY` | `string` | `""` | Text AI key fallback when no key is saved in the UI (`deepseek_api_key`). |
 | `DEEPSEEK_BASE_URL` | `string` | `https://api.deepseek.com/v1` | Text AI base URL fallback (any OpenAI-compatible endpoint, or `https://api.anthropic.com/v1` for native Claude). |
-| `DEEPSEEK_MODEL` | `string` | `deepseek-chat` | Text AI model fallback. |
+| `DEEPSEEK_MODEL` | `string` | `deepseek-flash` | Text AI model fallback. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_TO` | `string` | *(empty)* | Fallbacks for the daily digest email channel when the matching `digest_smtp_*` setting is not saved in the UI. |
 | `TENDER_SHUTDOWN_TOKEN` | `string` | `""` | Optional per-session secret injected by the desktop tray host to authorize `POST /api/system/shutdown`. When unset, the shutdown endpoint stays disabled (`403`). |
 | `NODE_ENV` | `string` | `development` | Runtime mode (`development`, `production`, `test`). |
@@ -35,7 +35,8 @@ In addition to environment variables, system-level budgets and operational flags
 | Setting Key | Default | Description |
 |---|---|---|
 | `gemini_api_key` | `""` | Google AI Studio API key for multimodal document OCR and text cross-checks (stored sealed, `SEC-8`). |
-| `deepseek_api_key`, `deepseek_base_url`, `deepseek_model` | `""`, `https://api.deepseek.com/v1`, `deepseek-chat` | Text AI engine (DeepSeek, any OpenAI-compatible endpoint, or native Anthropic Claude). The key is stored sealed; each value falls back to its `DEEPSEEK_*` environment variable. |
+| `deepseek_api_key`, `deepseek_base_url`, `deepseek_model` | `""`, `https://api.deepseek.com/v1`, `deepseek-flash` | Text AI engine (DeepSeek, OpenCode Go, any OpenAI-compatible endpoint, or native Anthropic Claude). The key is stored sealed; each value falls back to its `DEEPSEEK_*` environment variable. |
+| `text_ai_fallback_model`, `text_ai_tool_models` | `""`, `{}` | Optional global fallback model ID (`text_ai_fallback_model`) and JSON map of per-feature `enabled` on/off toggles plus model, fallback, protocol, and provider overrides across all 10 AI features (`aiConfigRepo.ts`). |
 | `local_ocr_enabled` | `'true'` | Enables/disables offline `tesseract.js` + `@napi-rs/canvas` OCR fallback (`localOcrService.ts`) when Gemini Vision is unconfigured or over budget. |
 | `ingest_upfront_time_budget_sec` | `300` | Maximum seconds allowed for upfront document fetching during a portal crawl. |
 | `ingest_max_file_mb` | `25` | Maximum allowable document download size in megabytes. |

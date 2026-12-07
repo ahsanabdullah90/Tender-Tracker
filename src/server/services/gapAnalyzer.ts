@@ -2,15 +2,15 @@ import {
   getAppSetting,
   getCompanyById,
   getDeepSeekApiKey,
-  getDeepSeekConfig,
   getGeminiApiKey,
   getTenderBidTeam,
   getTenderById,
   getTenderExtractedText,
+  isAiToolEnabled,
   listKnowledgeCards,
   setTenderGapReport
 } from '../db/index.js';
-import { callTextAiCompletion } from './textAiClient.js';
+import { callTextAiCompletionDetailed } from './textAiClient.js';
 import { getAiClient, generateWithFallback, hasTextAiEngine } from './ocrService.js';
 import { tryConsumeDailyAiText } from './ingestBudget.js';
 import { retrieveTopChunks } from './ragService.js';
@@ -256,7 +256,7 @@ export async function analyzeTenderComplianceGaps(tenderId: string): Promise<Gap
   const allowGeminiPrivate = getAppSetting('allow_gemini_firm_private') === 'true';
   const hasDeepSeek = Boolean(getDeepSeekApiKey());
   const hasGemini = Boolean(getGeminiApiKey()) && allowGeminiPrivate;
-  if ((hasDeepSeek || hasGemini) && hasTextAiEngine() && tryConsumeDailyAiText()) {
+  if (isAiToolEnabled('gap_analysis') && (hasDeepSeek || hasGemini) && hasTextAiEngine() && tryConsumeDailyAiText()) {
     const teamContext = companies.map(c => ({
       legal_name: c.legal_name,
       ntn: c.ntn,
@@ -305,16 +305,16 @@ Return strictly valid JSON with keys:
   - "matched_evidence": string[] of matching Vault items if partially satisfied`;
 
     if (getDeepSeekApiKey()) {
-      const dsCfg = getDeepSeekConfig();
-      const raw = await callTextAiCompletion({
+      const res = await callTextAiCompletionDetailed({
         systemPrompt: 'Return strictly valid JSON matching the requested schema.',
         userPrompt: prompt,
         jsonMode: true,
         temperature: 0.1,
-        privacyClass: 'firm_private'
+        privacyClass: 'firm_private',
+        toolId: 'gap_analysis'
       });
-      if (raw) {
-        const parsed = parseGapReportJson(raw, dsCfg.model);
+      if (res) {
+        const parsed = parseGapReportJson(res.text, res.model);
         if (parsed) {
           setTenderGapReport(tenderId, parsed);
           return parsed;
