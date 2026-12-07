@@ -41,12 +41,9 @@ function toDosTimeDate(date: Date): { dosTime: number; dosDate: number } {
 }
 
 /**
- * Writes a standard PKZIP archive (Deflate method 8) using Node's built-in `zlib`.
+ * Builds a standard PKZIP archive buffer (Deflate method 8) using Node's built-in `zlib`.
  */
-export function createZipArchive(
-  entries: ZipEntryInput[],
-  destZipPath: string
-): { sizeBytes: number; entryCount: number } {
+export function buildZipBuffer(entries: ZipEntryInput[]): Buffer {
   const localParts: Buffer[] = [];
   const centralParts: Buffer[] = [];
   let offset = 0;
@@ -109,7 +106,17 @@ export function createZipArchive(
   eocd.writeUInt32LE(offset, 16);
   eocd.writeUInt16LE(0, 20);
 
-  const fullBuffer = Buffer.concat([...localParts, ...centralParts, eocd]);
+  return Buffer.concat([...localParts, ...centralParts, eocd]);
+}
+
+/**
+ * Writes a standard PKZIP archive (Deflate method 8) using Node's built-in `zlib`.
+ */
+export function createZipArchive(
+  entries: ZipEntryInput[],
+  destZipPath: string
+): { sizeBytes: number; entryCount: number } {
+  const fullBuffer = buildZipBuffer(entries);
   fs.mkdirSync(path.dirname(destZipPath), { recursive: true });
   fs.writeFileSync(destZipPath, fullBuffer);
   return { sizeBytes: fullBuffer.length, entryCount: entries.length };

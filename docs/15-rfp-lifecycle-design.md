@@ -239,6 +239,6 @@ Each phase shipped with automated tests mirroring the `src/` layout and synchron
 
 ## 14. Resolved Design Items (Implemented)
 
-1. **Letterhead-Based `.docx` & A4 `.xlsx` Generation**: Implemented cleanly in `src/server/services/proposalGenerator.ts` using `docx` and `exceljs` with safe `-WORKING.docx` copies that generated packs never overwrite.
+1. **Letterhead-Based `.docx` & A4 `.xlsx` Generation**: Implemented cleanly in `src/server/services/proposalGenerator.ts` using `docx` and the zero-dependency OOXML writer in `src/server/services/proposal/proposalXlsx.ts` with safe `-WORKING.docx` copies that generated packs never overwrite.
 2. **Financial Framework Cost Heads**: Implemented as structured summary, pricing schedule, and reimbursable sheets with guidance/formulas and empty operator rate cells.
 3. **Acceptance Fixtures & Verification**: Proven offline across `tests/unit/firm-vault-and-gaps.test.ts`, `tests/unit/proposal-studio.test.ts`, `tests/unit/vault-card-extractor.test.ts`, `tests/api/routes.test.ts`, and `tests/ui/vault-and-proposal-studio.test.tsx`.
