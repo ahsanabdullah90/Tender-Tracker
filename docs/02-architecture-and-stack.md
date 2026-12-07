@@ -1,5 +1,19 @@
 # 02. Architecture & Technology Stack
 
+**Contents**
+
+- [High-Level System Architecture](#high-level-system-architecture)
+- [How Application Segments Communicate With Each Other](#how-application-segments-communicate-with-each-other)
+  - [1. Frontend UI <-> Express REST & SSE Backend](#1-frontend-ui-leftrightarrow-express-rest--sse-backend-srcclientapptsx--srcclientcomponentsappshelltsx-leftrightarrow-srcserverroutesroutests)
+  - [2. Crawler Engine, Runtime Context & Scraper Submodules](#2-crawler-engine-runtime-context--scraper-submodules-srcserverscrapers--srcserverruntime)
+  - [3. Ingestion Decisions & Pipeline Ingestion](#3-ingestion-decisions--pipeline-ingestion-srcserverscrapersingestpipelinets)
+- [Technology Stack](#technology-stack)
+  - [Runtime & Core Frameworks](#runtime--core-frameworks)
+  - [Data & Persistence](#data--persistence)
+  - [Full Module Inventory (Client, Shared & Server)](#full-module-inventory-client-shared--server)
+  - [Scraping, Automation & AI](#scraping-automation--ai)
+- [Data Boundary & Security Isolation](#data-boundary--security-isolation)
+
 ## High-Level System Architecture
 
 Tender Tracker is architected as an integrated single-process Node.js application pairing an Express REST/SSE backend with a React 19 single-page application (SPA) bundled via Vite. The server orchestrates self-healing crawling routines, database transactions, background schedulers, document retrieval, multi-model AI extraction, and Playwright automation, while the client renders a responsive operational cockpit.

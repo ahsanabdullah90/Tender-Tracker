@@ -1,5 +1,17 @@
 # 05. Portals Catalog & Self-Healing Scraping Architecture
 
+**Contents**
+
+- [The 27 Pakistan Procurement Portals](#the-27-pakistan-procurement-portals)
+- [Self-Healing Scraping Pipeline](#self-healing-scraping-pipeline)
+  - [1. Deterministic Multi-Pattern DOM Extractors (`parsePortalHtml` in `src/server/scrapers/portalParsers.ts`)](#1-deterministic-multi-pattern-dom-extractors-parseportalhtml-in-srcserverscrapersportalparsersts)
+  - [2. Adaptive AI HTML Layout Extraction (Phase 2 Zero-Yield Recovery in `src/server/scrapers/portalScrape.ts`, re-exported by `crawlerEngine.ts`)](#2-adaptive-ai-html-layout-extraction-phase-2-zero-yield-recovery-in-srcserverscrapersportalscrapets-re-exported-by-crawlerenginets)
+  - [3. Five-Step Autonomous URL Discovery & The 7 Anti-Corruption Rules (`src/server/scrapers/healer.ts`)](#3-five-step-autonomous-url-discovery--the-7-anti-corruption-rules-srcserverscrapershealerts)
+- [Portal Contract Test Suite (`tests/scraper/portal-contracts.test.ts`)](#portal-contract-test-suite-testsscraperportal-contractstestts)
+- [Friction Resolution & Human-in-the-Loop (HITL)](#friction-resolution--human-in-the-loop-hitl)
+- [Portal Configuration & Pagination Schema (`src/server/domain/portalList.ts`)](#portal-configuration--pagination-schema-srcserverdomainportallistts)
+  - [Configuration & Parser Principles](#configuration--parser-principles)
+
 ## The 27 Pakistan Procurement Portals
 
 Tender Tracker catalogs 27 official and aggregator procurement portals across Pakistan, categorized into 5 operational sectors.
