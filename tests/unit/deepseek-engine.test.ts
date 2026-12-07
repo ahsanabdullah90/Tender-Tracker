@@ -28,7 +28,7 @@ describe('WS3: Hybrid DeepSeek Engine & Sentinel Paste-Link Extractor', () => {
     setAppSetting('deepseek_api_key', 'sk-test-deepseek-123');
     const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
       const body = JSON.parse(String(init.body));
-      expect(body.model).toBe('deepseek-chat');
+      expect(body.model).toBe('deepseek-flash');
       expect(body.temperature).toBe(0.1);
       expect(body.response_format).toEqual({ type: 'json_object' });
       expect((init.headers as Record<string, string>).Authorization).toBe('Bearer sk-test-deepseek-123');

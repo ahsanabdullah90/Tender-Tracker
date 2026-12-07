@@ -1,9 +1,11 @@
-import { getDeepSeekApiKey, getGeminiApiKey } from '../db/index.js';
+import { getDeepSeekApiKey, getGeminiApiKey, resolveTextAiConfigForTool } from '../db/index.js';
 import { extractMarkdownLinks, resolveAntiHallucinatedUrl } from '../domain/detailDiscovery.js';
 import {
   callAnthropicVisionExtraction,
+  callOpenAiVisionExtraction,
   callTextAiCompletion,
   isAnthropicVisionAvailable,
+  isOpenAiVisionAvailable,
   type AiPrivacyClass
 } from './textAiClient.js';
 import { tryConsumeDailyVision } from './ingestBudget.js';
@@ -35,24 +37,59 @@ export async function extractTenderFromImage(
     return null;
   }
 
+  const visionCfg = resolveTextAiConfigForTool('vision_ocr');
   const apiKey = getGeminiApiKey();
-  const geminiReady = Boolean(apiKey) && !allGeminiModelsCoolingDown();
+  const geminiReady = Boolean(apiKey) && !allGeminiModelsCoolingDown() && visionCfg.provider !== 'text_ai';
+  const preferTextAiVision = visionCfg.provider === 'text_ai' || visionCfg.hasExplicitModel;
+  const visionPrompt = `${TENDER_VISION_PROMPT}\n\nReturn one JSON object with these keys: ${JSON.stringify(TENDER_JSON_SCHEMA.properties)}`;
+
+  let budgetSpent = Boolean(opts.visionBudgetSpent);
+  const consumeVisionBudget = (): boolean => {
+    if (budgetSpent) return true;
+    const ok = tryConsumeDailyVision();
+    if (ok) budgetSpent = true;
+    return ok;
+  };
+
+  const tryOpenAiVision = async (): Promise<OcrExtractedData | null> => {
+    if (!isOpenAiVisionAvailable()) return null;
+    if (!consumeVisionBudget()) return null;
+    const res = await callOpenAiVisionExtraction({ buffer: imageBuffer, mimeType, userPrompt: visionPrompt });
+    const parsed = res ? parseAndRepairTenderJson(res.text) : null;
+    return parsed ? { ...parsed, visionEngine: 'openai' } : null;
+  };
+
+  const tryAnthropicVision = async (): Promise<OcrExtractedData | null> => {
+    if (!isAnthropicVisionAvailable()) return null;
+    if (!consumeVisionBudget()) return null;
+    const rawText = await callAnthropicVisionExtraction({
+      base64Data: imageBuffer.toString('base64'),
+      mimeType,
+      userPrompt: visionPrompt
+    });
+    const parsed = rawText ? parseAndRepairTenderJson(rawText) : null;
+    return parsed ? { ...parsed, visionEngine: 'claude' } : null;
+  };
+
+  if (preferTextAiVision && visionCfg.provider !== 'gemini') {
+    const viaOpenAi = await tryOpenAiVision();
+    if (viaOpenAi) return viaOpenAi;
+    const viaClaude = await tryAnthropicVision();
+    if (viaClaude) return viaClaude;
+  }
+
   const viaGemini = geminiReady ? await extractTenderWithGeminiVision(apiKey!, imageBuffer, mimeType) : null;
   if (viaGemini) return viaGemini;
 
-  // Upgrade 5.3: Claude Vision only when Gemini is unconfigured or cooling down (429/503), never as a
-  // second opinion. Each Claude call spends one daily Vision unit, unless the caller already spent
-  // one for this document and Gemini was never called with it.
   const geminiUnavailable = !apiKey || allGeminiModelsCoolingDown();
-  if (!geminiUnavailable || !isAnthropicVisionAvailable()) return null;
-  if (!(opts.visionBudgetSpent && !geminiReady) && !tryConsumeDailyVision()) return null;
-  const rawText = await callAnthropicVisionExtraction({
-    base64Data: imageBuffer.toString('base64'),
-    mimeType,
-    userPrompt: `${TENDER_VISION_PROMPT}\n\nReturn one JSON object with these keys: ${JSON.stringify(TENDER_JSON_SCHEMA.properties)}`
-  });
-  const parsed = rawText ? parseAndRepairTenderJson(rawText) : null;
-  return parsed ? { ...parsed, visionEngine: 'claude' } : null;
+  if (!preferTextAiVision && visionCfg.provider !== 'gemini' && geminiUnavailable) {
+    const viaOpenAi = await tryOpenAiVision();
+    if (viaOpenAi) return viaOpenAi;
+    const viaClaude = await tryAnthropicVision();
+    if (viaClaude) return viaClaude;
+  }
+
+  return null;
 }
 
 async function extractTenderWithGeminiVision(
@@ -156,13 +193,15 @@ Extract the official tender details into a valid JSON object with these exact ke
     organization: params.organization
   };
 
-  if (getDeepSeekApiKey() && params.preferProvider !== 'gemini') {
+  const summaryCfg = resolveTextAiConfigForTool('tender_summary');
+  if (getDeepSeekApiKey() && params.preferProvider !== 'gemini' && summaryCfg.provider !== 'gemini') {
     const deepSeekRaw = await callTextAiCompletion({
       systemPrompt: 'Return strictly valid JSON matching the requested schema. Do not include markdown fences.',
       userPrompt: prompt,
       jsonMode: true,
       temperature: 0.1,
-      privacyClass: params.privacyClass ?? 'public_tender'
+      privacyClass: params.privacyClass ?? 'public_tender',
+      toolId: 'tender_summary'
     });
     if (deepSeekRaw) {
       const parsed = parseAndRepairTenderJson(deepSeekRaw, fallbackMeta);
@@ -242,8 +281,10 @@ export async function extractTenderListFromHtmlWithAI(params: {
   baseUrl: string;
   tendersUrl: string;
 }): Promise<AiScrapedTenderItem[]> {
+  const healCfg = resolveTextAiConfigForTool('scraper_heal');
+  const hasTextAi = Boolean(healCfg.apiKey) && healCfg.provider !== 'gemini';
   const apiKey = getGeminiApiKey();
-  if (!apiKey || !params.compactedHtml || params.compactedHtml.trim().length < 40) {
+  if ((!hasTextAi && !apiKey) || !params.compactedHtml || params.compactedHtml.trim().length < 40) {
     return [];
   }
 
@@ -254,7 +295,6 @@ export async function extractTenderListFromHtmlWithAI(params: {
     .slice(0, 25000);
 
   try {
-    const ai = getAiClient(apiKey);
     const prompt = `You are a self-healing procurement web scraper for ${params.portalName} (${params.baseUrl}).
 Analyze the following compacted webpage content from ${params.tendersUrl} (where links appear as [Label](URL)) and extract all genuine tender, RFP, RFQ, NIT, or procurement notices into strict JSON matching the schema.
 
@@ -272,13 +312,27 @@ Rules:
 Page Content:
 ${cleanDigest}`;
 
-    const rawText = await generateWithFallback(ai, {
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: TENDER_LIST_JSON_SCHEMA
-      }
-    });
+    let rawText: string | null = null;
+    if (hasTextAi) {
+      rawText = await callTextAiCompletion({
+        systemPrompt: 'Return strictly valid JSON: {"items": [...]}. Do not include markdown fences.',
+        userPrompt: prompt,
+        jsonMode: true,
+        temperature: 0.1,
+        privacyClass: 'public_tender',
+        toolId: 'scraper_heal'
+      });
+    }
+    if (!rawText && apiKey) {
+      const ai = getAiClient(apiKey);
+      rawText = await generateWithFallback(ai, {
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: TENDER_LIST_JSON_SCHEMA
+        }
+      });
+    }
 
     if (!rawText) return [];
     const parsed = parseAiJsonObject<{ items?: Array<Record<string, unknown> | null> }>(rawText);
@@ -368,13 +422,14 @@ export async function discoverTenderLinkWithAI(params: {
   portalName: string;
   baseUrl: string;
 }): Promise<string[]> {
+  const healCfg = resolveTextAiConfigForTool('scraper_heal');
+  const hasTextAi = Boolean(healCfg.apiKey) && healCfg.provider !== 'gemini';
   const apiKey = getGeminiApiKey();
-  if (!apiKey || !params.links || params.links.length === 0) {
+  if ((!hasTextAi && !apiKey) || !params.links || params.links.length === 0) {
     return [];
   }
 
   try {
-    const ai = getAiClient(apiKey);
     const linkListText = params.links
       .slice(0, 80)
       .map((l, idx) => `${idx + 1}. "${l.text}" -> ${l.href}`)
@@ -387,22 +442,36 @@ Do NOT select login pages, rules/regulations, archive/awarded pages, or social m
 Links:
 ${linkListText}`;
 
-    const rawText = await generateWithFallback(ai, {
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: 'object',
-          properties: {
-            candidateUrls: {
-              type: 'array',
-              items: { type: 'string' }
-            }
-          },
-          required: ['candidateUrls']
+    let rawText: string | null = null;
+    if (hasTextAi) {
+      rawText = await callTextAiCompletion({
+        systemPrompt: 'Return strictly valid JSON: {"candidateUrls": ["https://..."]}. Do not include markdown fences.',
+        userPrompt: prompt,
+        jsonMode: true,
+        temperature: 0.1,
+        privacyClass: 'public_tender',
+        toolId: 'scraper_heal'
+      });
+    }
+    if (!rawText && apiKey) {
+      const ai = getAiClient(apiKey);
+      rawText = await generateWithFallback(ai, {
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'object',
+            properties: {
+              candidateUrls: {
+                type: 'array',
+                items: { type: 'string' }
+              }
+            },
+            required: ['candidateUrls']
+          }
         }
-      }
-    });
+      });
+    }
 
     if (!rawText) return [];
     const parsed = parseAiJsonObject<{ candidateUrls?: unknown[] }>(rawText);

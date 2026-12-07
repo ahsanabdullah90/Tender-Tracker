@@ -12,6 +12,7 @@ import {
   getGeminiApiKey,
   getMatchTracks,
   getUncheckedFilteredTitles,
+  resolveTextAiConfigForTool,
   saveWorthALookResults,
   setAppSetting,
   type WorthCandidate
@@ -21,6 +22,7 @@ import { prepareActiveTracks } from '../domain/trackMatcher.js';
 import { generateWithFallback, getAiClient } from './geminiClient.js';
 import { isKeywordAssistEnabled, tryConsumeDailyAiText } from './ingestBudget.js';
 import { KEYWORD_ASSIST_MODELS } from './keywordAssistant.js';
+import { callTextAiCompletion } from './textAiClient.js';
 
 /** Titles checked per day (one Gemini call), inside the free tier. */
 export const WORTH_A_LOOK_DAILY_LIMIT = 300;
@@ -45,15 +47,18 @@ const WORTH_RESPONSE_SCHEMA = {
 };
 
 /**
- * Asks Gemini which numbered titles fit the business. Sends the titles and group names only.
- * Returns 'unavailable' without a key, when switched off or over budget, and 'failed' when the call fails.
+ * Asks the assigned Text AI (or Gemini Flash-Lite fallback) which numbered titles fit the business.
+ * Sends titles and group names only. Returns 'unavailable' without a key, when switched off or
+ * over budget, and 'failed' when the call fails.
  */
-async function askGemini(
+async function askWorthAi(
   candidates: WorthCandidate[],
   groups: string[]
 ): Promise<Set<number> | 'unavailable' | 'failed'> {
+  const walCfg = resolveTextAiConfigForTool('worth_a_look');
+  const hasTextAi = Boolean(walCfg.apiKey) && walCfg.provider !== 'gemini';
   const apiKey = getGeminiApiKey();
-  if (!apiKey || !isKeywordAssistEnabled() || !tryConsumeDailyAiText()) return 'unavailable';
+  if ((!hasTextAi && !apiKey) || !isKeywordAssistEnabled() || !tryConsumeDailyAiText()) return 'unavailable';
   const prompt = [
     `A firm bids on Pakistani public tenders in these areas: ${groups.join('; ')}.`,
     'Below are tender titles its keyword filter left out. Return the numbers of the titles the firm would',
@@ -61,6 +66,37 @@ async function askGemini(
     '',
     ...candidates.map((c, i) => `${i + 1}. ${c.title}`)
   ].join('\n');
+
+  const parseFits = (raw: string | null): Set<number> | null => {
+    if (!raw) return null;
+    try {
+      const cleaned = raw
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim();
+      const parsed = JSON.parse(cleaned) as { fits?: unknown };
+      if (!Array.isArray(parsed.fits)) return null;
+      return new Set(parsed.fits.filter((n): n is number => Number.isInteger(n)).map(n => n - 1));
+    } catch {
+      return null;
+    }
+  };
+
+  if (hasTextAi) {
+    const raw = await callTextAiCompletion({
+      systemPrompt: 'Return strictly valid JSON: {"fits": [1, 2, ...]}. Do not include markdown fences.',
+      userPrompt: prompt,
+      jsonMode: true,
+      temperature: 0,
+      maxTokens: 1024,
+      privacyClass: 'public_tender',
+      toolId: 'worth_a_look'
+    });
+    const parsed = parseFits(raw);
+    if (parsed) return parsed;
+  }
+
+  if (!apiKey) return 'failed';
   try {
     const raw = await generateWithFallback(
       getAiClient(apiKey),
@@ -75,9 +111,7 @@ async function askGemini(
       },
       KEYWORD_ASSIST_MODELS
     );
-    const parsed = JSON.parse(raw || '') as { fits?: unknown };
-    if (!Array.isArray(parsed.fits)) return 'failed';
-    return new Set(parsed.fits.filter((n): n is number => Number.isInteger(n)).map(n => n - 1));
+    return parseFits(raw) ?? 'failed';
   } catch (errCaught) {
     console.warn('[WorthALook] Gemini check failed; retrying tomorrow:', asErrorLike(errCaught)?.message);
     return 'failed';
@@ -111,7 +145,7 @@ export async function runWorthALookCheck(options: { force?: boolean } = {}): Pro
     })
     .sort((a, b) => b.similarity - a.similarity);
   const batch = scored.slice(0, WORTH_A_LOOK_DAILY_LIMIT);
-  const fits = await askGemini(
+  const fits = await askWorthAi(
     batch,
     tracks.map(t => t.name)
   );

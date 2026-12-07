@@ -1,4 +1,5 @@
-import { v, type Schema } from './routeUtils.js';
+import { v, type ParseResult, type Schema } from './routeUtils.js';
+import { isValidAiToolId, type AiToolRouteConfig, type AiToolRoutingMap } from '../../shared/aiTools.js';
 import { isValidEmailAddress, parseEmailRecipients, validateSmtpHost } from '../services/smtpDigest.js';
 import {
   TOAST_MIN_MATCH_SCORE_MAX,
@@ -61,10 +62,54 @@ export const aiConfigSchema = v.object({
   apiKey: v.nullish(v.string())
 });
 
+const toolRouteEntrySchema = v.object({
+  model: v.optional(v.nullish(v.string({ trim: true, maxLength: 160 }))),
+  fallbackModel: v.optional(v.nullish(v.string({ trim: true, maxLength: 160 }))),
+  provider: v.optional(v.oneOf(['auto', 'text_ai', 'gemini'] as const)),
+  protocol: v.optional(v.oneOf(['auto', 'openai', 'anthropic'] as const))
+});
+
+const toolModelsMapSchema: Schema<AiToolRoutingMap> = (input, field = 'toolModels'): ParseResult<AiToolRoutingMap> => {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+    return { ok: false, issues: [{ field, message: 'toolModels must be an object keyed by tool ID' }] };
+  }
+  const out: AiToolRoutingMap = {};
+  for (const [key, rawVal] of Object.entries(input as Record<string, unknown>)) {
+    if (!isValidAiToolId(key)) {
+      return { ok: false, issues: [{ field: `${field}.${key}`, message: `Unknown AI tool ID: ${key}` }] };
+    }
+    if (rawVal === null || rawVal === undefined) continue;
+    const parsed = toolRouteEntrySchema(rawVal, `${field}.${key}`);
+    if (!parsed.ok) return parsed;
+    const clean: AiToolRouteConfig = {};
+    if (typeof parsed.value.model === 'string' && parsed.value.model) clean.model = parsed.value.model;
+    if (typeof parsed.value.fallbackModel === 'string' && parsed.value.fallbackModel) {
+      clean.fallbackModel = parsed.value.fallbackModel;
+    }
+    if (parsed.value.provider && parsed.value.provider !== 'auto') clean.provider = parsed.value.provider;
+    if (parsed.value.protocol && parsed.value.protocol !== 'auto') clean.protocol = parsed.value.protocol;
+    if (Object.keys(clean).length > 0) out[key] = clean;
+  }
+  return { ok: true, value: out };
+};
+
 export const textAiConfigSchema = v.object({
   apiKey: v.optional(v.nullish(v.string())),
   baseUrl: v.optional(v.externalHttpUrl({ requiredMessage: 'Base URL must be a valid external http(s) URL' })),
-  model: v.optional(v.nonEmptyString('Model name cannot be empty'))
+  model: v.optional(v.nonEmptyString('Model name cannot be empty')),
+  fallbackModel: v.optional(v.nullish(v.string({ trim: true, maxLength: 160 }))),
+  toolModels: v.optional(v.nullable(toolModelsMapSchema))
+});
+
+export const listAiModelsSchema = v.object({
+  baseUrl: v.optional(v.externalHttpUrl({ requiredMessage: 'Base URL must be a valid external http(s) URL' }))
+});
+
+export const testAiModelSchema = v.object({
+  model: v.optional(v.string({ trim: true, maxLength: 160 })),
+  baseUrl: v.optional(v.externalHttpUrl({ requiredMessage: 'Base URL must be a valid external http(s) URL' })),
+  protocol: v.optional(v.oneOf(['auto', 'openai', 'anthropic'] as const)),
+  mode: v.optional(v.oneOf(['text', 'vision'] as const))
 });
 
 export const extractFileSchema = v.object(

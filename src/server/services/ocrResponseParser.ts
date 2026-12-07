@@ -10,8 +10,8 @@ export interface OcrExtractedData {
   summaryScope: string;
   isCorrigendum: boolean;
   bidBrief?: BidBrief;
-  /** Set to 'claude' when Anthropic Claude Vision read the document instead of Gemini (Upgrade 5.3). */
-  visionEngine?: 'claude';
+  /** Set to 'claude' or 'openai' when Text AI Vision read the document instead of Gemini. */
+  visionEngine?: 'claude' | 'openai';
 }
 
 /**

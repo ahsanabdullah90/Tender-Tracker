@@ -375,7 +375,8 @@ export async function redraftProposalSection(params: {
       userPrompt,
       temperature: 0.25,
       maxTokens: 1600,
-      privacyClass: 'firm_private'
+      privacyClass: 'firm_private',
+      toolId: 'proposal_studio'
     });
     if (out && out.trim().length > 40) {
       markdown = out.trim();

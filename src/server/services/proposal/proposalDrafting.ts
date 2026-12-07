@@ -202,7 +202,8 @@ Write clean Markdown with #, ##, ### headings and bullet points.`;
         systemPrompt: 'Write concise, formal procurement proposal prose in English following strict Fact-Lock rules.',
         userPrompt: prompt,
         temperature: 0.2,
-        privacyClass: 'firm_private'
+        privacyClass: 'firm_private',
+        toolId: 'proposal_studio'
       });
       if (out) return out;
     }

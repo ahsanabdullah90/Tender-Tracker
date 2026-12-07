@@ -1,0 +1,111 @@
+/** Shared registry of AI tools, provider presets, and per-tool routing configuration. */
+
+export const AI_TOOL_IDS = [
+  'proposal_studio',
+  'gap_analysis',
+  'vault_extract',
+  'tender_summary',
+  'keyword_assist',
+  'worth_a_look',
+  'scraper_heal',
+  'vision_ocr'
+] as const;
+
+export type AiToolId = (typeof AI_TOOL_IDS)[number];
+
+export type AiToolProviderMode = 'auto' | 'text_ai' | 'gemini';
+export type AiToolProtocolMode = 'auto' | 'openai' | 'anthropic';
+
+export interface AiToolRouteConfig {
+  model?: string;
+  fallbackModel?: string;
+  provider?: AiToolProviderMode;
+  protocol?: AiToolProtocolMode;
+}
+
+export type AiToolRoutingMap = Partial<Record<AiToolId, AiToolRouteConfig>>;
+
+export interface AiToolDefinition {
+  id: AiToolId;
+  label: string;
+  description: string;
+  privacyClass: 'firm_private' | 'public_tender';
+  supportsGeminiOverride: boolean;
+  isVision?: boolean;
+}
+
+export const AI_TOOL_DEFINITIONS: readonly AiToolDefinition[] = [
+  {
+    id: 'proposal_studio',
+    label: 'Proposal Studio',
+    description: 'Drafts technical packs, custom outlines, and section redrafts.',
+    privacyClass: 'firm_private',
+    supportsGeminiOverride: false
+  },
+  {
+    id: 'gap_analysis',
+    label: 'Compliance Gap Analyzer',
+    description: 'Cross-checks RFP eligibility requirements against your Firm Vault.',
+    privacyClass: 'firm_private',
+    supportsGeminiOverride: false
+  },
+  {
+    id: 'vault_extract',
+    label: 'Firm Vault Card Extraction',
+    description: 'Extracts project credentials, CVs, and statutory cards from uploaded docs.',
+    privacyClass: 'firm_private',
+    supportsGeminiOverride: false
+  },
+  {
+    id: 'tender_summary',
+    label: 'Tender Summary & BidBrief',
+    description: 'Summarizes digital PDFs, DOCX, local OCR cleanup, and Paste-URL listings.',
+    privacyClass: 'public_tender',
+    supportsGeminiOverride: true
+  },
+  {
+    id: 'keyword_assist',
+    label: 'AI Keyword Suggestions',
+    description: 'Suggests positive words, ignore words, and starter groups in Keywords.',
+    privacyClass: 'public_tender',
+    supportsGeminiOverride: true
+  },
+  {
+    id: 'worth_a_look',
+    label: 'Daily Worth-a-Look Triage',
+    description: 'Flags promising filtered-out tender titles once per day.',
+    privacyClass: 'public_tender',
+    supportsGeminiOverride: true
+  },
+  {
+    id: 'scraper_heal',
+    label: 'Scraper Self-Healing',
+    description: 'Extracts tender lists and discovers tender links when a portal redesigns.',
+    privacyClass: 'public_tender',
+    supportsGeminiOverride: true
+  },
+  {
+    id: 'vision_ocr',
+    label: 'Scanned Document Vision OCR',
+    description: 'Reads scanned PDFs, newspaper clippings, and uploaded notice images.',
+    privacyClass: 'public_tender',
+    supportsGeminiOverride: true,
+    isVision: true
+  }
+] as const;
+
+export const DEEPSEEK_V4_DEFAULT_MODEL = 'deepseek-flash';
+export const DEEPSEEK_V4_PRO_MODEL = 'deepseek-v4-pro';
+export const DEFAULT_OPENCODE_GO_BASE_URL = 'https://opencode.ai/zen/go/v1';
+
+export const DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS: AiToolRoutingMap = {
+  proposal_studio: { model: DEEPSEEK_V4_PRO_MODEL, fallbackModel: DEEPSEEK_V4_DEFAULT_MODEL },
+  gap_analysis: { model: DEEPSEEK_V4_PRO_MODEL, fallbackModel: DEEPSEEK_V4_DEFAULT_MODEL },
+  vision_ocr: { model: DEEPSEEK_V4_DEFAULT_MODEL, provider: 'text_ai' }
+};
+
+const AI_TOOL_ID_SET = new Set<string>(AI_TOOL_IDS);
+
+export function isValidAiToolId(id: string): id is AiToolId {
+  return AI_TOOL_ID_SET.has(id);
+}

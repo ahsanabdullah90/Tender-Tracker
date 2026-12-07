@@ -1,7 +1,6 @@
 import { Request, Response, Router } from 'express';
 import {
   asyncHandler,
-  decodeBase64Payload,
   getValidatedBody,
   getValidatedQuery,
   maskApiKey,
@@ -21,6 +20,9 @@ import {
   getGeminiApiKey,
   getDeepSeekConfig,
   setAppSetting,
+  getTextAiFallbackModel,
+  getTextAiToolModels,
+  resolveTextAiConfigForTool,
   getAlertsDigest,
   getDigestSettings,
   listFailedDocumentJobs,
@@ -33,8 +35,12 @@ import {
   DOSSIERS_DIR
 } from '../db/index.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from '../runtime/context.js';
-import { CANDIDATE_MODELS, extractTenderFromImage } from '../services/ocrService.js';
-import { isAnthropicVisionAvailable, isAnthropicVisionConfigured } from '../services/textAiClient.js';
+import {
+  isAnthropicVisionAvailable,
+  isAnthropicVisionConfigured,
+  isOpenAiVisionAvailable,
+  isOpenAiVisionConfigured
+} from '../services/textAiClient.js';
 import { getEmbeddingEngineStatus } from '../domain/embeddingService.js';
 import { listSessionLogs, readSessionLog, getCurrentSessionFilename } from '../services/logger.js';
 import { getRetentionStatus, runRetentionCycle } from '../services/retention.js';
@@ -42,18 +48,16 @@ import { reconcileDossiers } from '../services/dossierStore.js';
 import { getIngestBudgetSettings, updateIngestBudgetSettings } from '../services/ingestBudget.js';
 import { reportIgnoredError } from '../../shared/errors.js';
 import {
-  aiConfigSchema,
   clearTendersSchema,
   dryRunBodySchema,
   dryRunQuerySchema,
-  extractFileSchema,
   ingestBudgetsSchema,
   logFileQuerySchema,
   retentionSettingsSchema,
   fxRateSchema,
-  toastAlertsSchema,
-  textAiConfigSchema
+  toastAlertsSchema
 } from './systemSchemas.js';
+import { registerAiRoutes } from './systemAiRoutes.js';
 import { registerExportRoutes } from './systemExportRoutes.js';
 import { registerBackupRoutes } from './systemBackupRoutes.js';
 import { registerDigestRoutes } from './systemDigestRoutes.js';
@@ -150,6 +154,7 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
     const key = getGeminiApiKey();
     const maskedKey = maskApiKey(key);
     const deepSeek = getDeepSeekConfig();
+    const visionCfg = resolveTextAiConfigForTool('vision_ocr');
     const digestSettings = getDigestSettings();
     res.json({
       ...getStorageStats(),
@@ -159,6 +164,8 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
       text_ai_masked_key: maskApiKey(deepSeek.apiKey),
       text_ai_base_url: deepSeek.baseUrl,
       text_ai_model: deepSeek.model,
+      text_ai_fallback_model: getTextAiFallbackModel(),
+      text_ai_tool_models: getTextAiToolModels(),
       session_logs: listSessionLogs(),
       failed_doc_jobs: listFailedDocumentJobs(50),
       retention: getRetentionStatus(),
@@ -167,6 +174,11 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
       toast_alerts: getToastAlertSettings(),
       // Upgrade 5.3: Claude Vision stands in when Gemini is unconfigured or cooling down
       claude_vision: { configured: isAnthropicVisionConfigured(), available: isAnthropicVisionAvailable() },
+      openai_vision: {
+        configured: isOpenAiVisionConfigured(),
+        available: isOpenAiVisionAvailable(),
+        model: visionCfg.model
+      },
       digest: {
         settings: digestSettings,
         summary: getAlertsDigest(digestSettings.withinHours)
@@ -237,87 +249,8 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
   router.get('/system/ingest-budgets', handleGetIngestBudgets);
   router.post('/system/ingest-budgets', validateBody(ingestBudgetsSchema), handleUpdateIngestBudgets);
 
-  // 4. Google AI Studio (Gemini API) & Text AI (DeepSeek) Configuration & Extraction Routes
-  router.get('/ai/status', (_req, res) => {
-    const key = getGeminiApiKey();
-    const maskedKey = maskApiKey(key);
-    const deepSeek = getDeepSeekConfig();
-    res.json({
-      configured: Boolean(key),
-      maskedKey,
-      model: 'Gemini Flash (Multi-Model Failover)',
-      candidateModels: CANDIDATE_MODELS,
-      textEngine: {
-        configured: Boolean(deepSeek.apiKey),
-        maskedKey: maskApiKey(deepSeek.apiKey),
-        baseUrl: deepSeek.baseUrl,
-        model: deepSeek.model
-      }
-    });
-  });
-
-  router.post('/ai/text-config', validateBody(textAiConfigSchema), (req, res) => {
-    const { apiKey, baseUrl, model } = getValidatedBody<InferSchema<typeof textAiConfigSchema>>(res, req);
-    if (apiKey !== undefined) {
-      setAppSetting('deepseek_api_key', typeof apiKey === 'string' ? apiKey : null);
-    }
-    if (baseUrl !== undefined) {
-      setAppSetting('deepseek_base_url', baseUrl);
-    }
-    if (model !== undefined) {
-      setAppSetting('deepseek_model', model);
-    }
-    const cfg = getDeepSeekConfig();
-    res.json({
-      success: true,
-      configured: Boolean(cfg.apiKey),
-      maskedKey: maskApiKey(cfg.apiKey),
-      baseUrl: cfg.baseUrl,
-      model: cfg.model,
-      message: cfg.apiKey ? `Text AI Engine (${cfg.model}) saved.` : 'Text AI Engine API key cleared.'
-    });
-  });
-
-  router.post('/ai/config', validateBody(aiConfigSchema), (req, res) => {
-    const { apiKey } = getValidatedBody<InferSchema<typeof aiConfigSchema>>(res, req);
-    setAppSetting('gemini_api_key', typeof apiKey === 'string' ? apiKey : null);
-    const key = getGeminiApiKey();
-    const maskedKey = maskApiKey(key);
-    res.json({
-      success: true,
-      configured: Boolean(key),
-      maskedKey,
-      message: key ? 'Google AI Studio API key saved.' : 'Google AI Studio API key cleared.'
-    });
-  });
-
-  router.post(
-    '/ai/extract-file',
-    validateBody(extractFileSchema),
-    asyncHandler(async (req, res) => {
-      const { base64Data, dataBase64, mimeType } = getValidatedBody<InferSchema<typeof extractFileSchema>>(res, req);
-      const rawBase64 = base64Data || dataBase64!;
-      if (!getGeminiApiKey() && !isAnthropicVisionConfigured()) {
-        return sendError(
-          res,
-          400,
-          'Google AI Studio API key is not configured (nor an Anthropic Claude Text AI engine for Vision). Add it in Sources & Keywords > Data.',
-          'BAD_REQUEST'
-        );
-      }
-      const buffer = decodeBase64Payload(rawBase64);
-      const extracted = await extractTenderFromImage(buffer, mimeType || 'image/jpeg');
-      if (!extracted) {
-        return sendError(
-          res,
-          422,
-          'Could not extract structured tender information from this file.',
-          'UNPROCESSABLE_ENTITY'
-        );
-      }
-      res.json({ success: true, extracted });
-    })
-  );
+  // 4. Google AI Studio (Gemini API) & Multi-Model Text/Vision AI Routes
+  registerAiRoutes(router);
 
   // 5. Local Hybrid Embedding Engine Status
   router.get('/system/embedding-status', (_req, res) => {

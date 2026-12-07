@@ -12,6 +12,7 @@ export * from './repositories/trackRulesRepo.js';
 export * from './repositories/worthALookRepo.js';
 export * from './repositories/keywordHealthRepo.js';
 export * from './repositories/systemRepo.js';
+export * from './repositories/aiConfigRepo.js';
 export * from './repositories/ingestJobsRepo.js';
 export * from './repositories/firmVaultRepo.js';
 export * from './repositories/vaultCardMergeRepo.js';

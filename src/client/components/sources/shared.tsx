@@ -1,4 +1,5 @@
 import React from 'react';
+import type { AiToolRoutingMap } from '../../../shared/aiTools';
 import type { DigestSummary, DomainTrack, PortalHealth, SessionLogMeta } from '../../../shared/types';
 import type { KeywordChangePreview, KeywordChangeRequest, KeywordGroupInput } from '../../../shared/keywordChangeTypes';
 import { Panel } from '../../ui';
@@ -41,12 +42,16 @@ export interface StorageSummary {
   toast_alerts?: { enabled: boolean; minMatchScore: number };
   /** Upgrade 5.3: Anthropic Text AI engine usable as Vision OCR fallback; `available` is false in cooldown. */
   claude_vision?: { configured: boolean; available: boolean };
+  /** OpenAI-compatible Vision OCR (e.g., DeepSeek Flash, MiMo) for images and rasterized PDFs. */
+  openai_vision?: { configured: boolean; available: boolean; model?: string };
   ai_configured?: boolean;
   ai_masked_key?: string | null;
   text_ai_configured?: boolean;
   text_ai_masked_key?: string | null;
   text_ai_base_url?: string;
   text_ai_model?: string;
+  text_ai_fallback_model?: string | null;
+  text_ai_tool_models?: AiToolRoutingMap;
   session_logs?: SessionLogMeta[];
   failed_doc_jobs?: FailedDocumentJobEntry[];
   retention?: {

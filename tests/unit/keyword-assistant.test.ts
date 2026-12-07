@@ -42,7 +42,7 @@ describe('keywordAssistant (AI keyword suggestions)', () => {
     initDatabase();
     db.prepare('DELETE FROM tenders').run();
     db.prepare(
-      "DELETE FROM app_settings WHERE key LIKE 'ai_keyword%' OR key LIKE 'ingest_ai_text_calls%' OR key = 'gemini_api_key'"
+      "DELETE FROM app_settings WHERE key LIKE 'ai_keyword%' OR key LIKE 'ingest_ai_text_calls%' OR key IN ('gemini_api_key', 'deepseek_api_key', 'text_ai_tool_models', 'text_ai_fallback_model')"
     ).run();
     setAppSetting('gemini_api_key', 'AIzaTestKeyForKeywordAssist');
     generateWithFallback.mockReset();

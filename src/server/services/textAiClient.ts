@@ -1,37 +1,55 @@
-import { getDeepSeekConfig } from '../db/index.js';
+import type { AiToolId, AiToolProtocolMode } from '../../shared/aiTools.js';
 import { asErrorLike } from '../../shared/errors.js';
+import { getDeepSeekConfig, resolveTextAiConfigForTool } from '../db/index.js';
+import { validateExternalHttpUrl } from './urlSafety.js';
+import {
+  ANTHROPIC_API_VERSION,
+  buildAnthropicMessagesEndpoint,
+  buildOpenAiEndpoint,
+  detectTextAiProtocol,
+  getTextAiFetch,
+  isTextAiInCooldown,
+  isTextAiModelInCooldown,
+  markTextAiModelCooldown,
+  resetTextAiCooldownForTests,
+  setTextAiFetchForTests,
+  type AiPrivacyClass,
+  type TextAiFetchFn,
+  type TextAiProtocol
+} from './textAiState.js';
+import { callAnthropicVisionExtraction, callOpenAiVisionExtraction } from './visionAiClient.js';
 
-export type AiPrivacyClass = 'public_tender' | 'firm_private';
-export type TextAiProtocol = 'openai' | 'anthropic';
+export type { AiPrivacyClass, TextAiProtocol, TextAiFetchFn };
+export {
+  detectTextAiProtocol,
+  setTextAiFetchForTests,
+  resetTextAiCooldownForTests,
+  isTextAiInCooldown,
+  isTextAiModelInCooldown
+};
+export {
+  ANTHROPIC_VISION_MIME_TYPES,
+  type AnthropicVisionMimeType,
+  type AnthropicVisionParams,
+  normalizeAnthropicVisionMimeType,
+  isAnthropicVisionConfigured,
+  isAnthropicVisionAvailable,
+  callAnthropicVisionExtraction,
+  OPENAI_VISION_IMAGE_MIME_TYPES,
+  type OpenAiVisionImageMimeType,
+  type OpenAiVisionParams,
+  normalizeOpenAiVisionImageMime,
+  isOpenAiVisionConfigured,
+  isOpenAiVisionAvailable,
+  hasAnyVisionEngineConfigured,
+  callOpenAiVisionExtraction
+} from './visionAiClient.js';
 
 export interface TextAiConfig {
   apiKey: string;
   baseUrl: string;
   model: string;
-}
-
-const ANTHROPIC_API_VERSION = '2023-06-01';
-
-/**
- * Detects whether a configured Text AI endpoint uses Anthropic's native `/v1/messages`
- * protocol or an OpenAI-compatible `/chat/completions` endpoint (DeepSeek, OpenRouter, LiteLLM).
- */
-export function detectTextAiProtocol(baseUrl: string, model?: string): TextAiProtocol {
-  const normalizedUrl = (baseUrl || '').trim().toLowerCase();
-  if (normalizedUrl.includes('anthropic.com')) {
-    return 'anthropic';
-  }
-  if (!normalizedUrl && (model || '').trim().toLowerCase().startsWith('claude-')) {
-    return 'anthropic';
-  }
-  return 'openai';
-}
-
-function buildAnthropicMessagesEndpoint(baseUrl: string): string {
-  const clean = baseUrl.trim().replace(/\/+$/, '');
-  if (clean.endsWith('/messages')) return clean;
-  if (clean.endsWith('/v1')) return `${clean}/messages`;
-  return `${clean}/v1/messages`;
+  protocol?: AiToolProtocolMode;
 }
 
 export interface TextAiCompletionParams {
@@ -41,259 +59,340 @@ export interface TextAiCompletionParams {
   temperature?: number;
   maxTokens?: number;
   timeoutMs?: number;
-  privacyClass: AiPrivacyClass;
+  privacyClass: 'public_tender' | 'firm_private';
+  toolId?: AiToolId;
+  protocolOverride?: AiToolProtocolMode;
 }
 
-export type TextAiFetchFn = (url: string, init: RequestInit) => Promise<Response>;
-
-const OVERLOAD_COOLDOWN_MS = 60 * 1000;
-const QUOTA_COOLDOWN_MS = 30 * 60 * 1000;
-let textAiCooldownUntil = 0;
-let customFetchFn: TextAiFetchFn | null = null;
-
-export function setTextAiFetchForTests(fn: TextAiFetchFn | null): void {
-  customFetchFn = fn;
+export interface TextAiCompletionResult {
+  text: string;
+  model: string;
+  protocol: TextAiProtocol;
+  usage?: {
+    promptTokens?: number;
+    cacheHitTokens?: number;
+    completionTokens?: number;
+  };
 }
 
-export function resetTextAiCooldownForTests(): void {
-  textAiCooldownUntil = 0;
-}
+/** Valid 16x16 white PNG used by `testAiModel` when probing Vision OCR endpoints. */
+const TEST_PROBE_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFElEQVR4nGP8//8/AymAiYpgVAAAjTgBAX3rP5EAAAAASUVORK5CYII=',
+  'base64'
+);
 
-export function isTextAiInCooldown(): boolean {
-  return Date.now() < textAiCooldownUntil;
+/**
+ * Multi-model, per-tool Text AI completion client supporting OpenAI-compatible (`/chat/completions`)
+ * and Anthropic native (`/v1/messages`) gateways with per-model cooldowns and automatic failover.
+ * Never logs API keys or firm-private prompt contents (SEC-4).
+ */
+export async function callTextAiCompletionDetailed(
+  params: TextAiCompletionParams,
+  configOverride?: Partial<TextAiConfig>
+): Promise<TextAiCompletionResult | null> {
+  const resolved = resolveTextAiConfigForTool(params.toolId);
+  const apiKey = (configOverride?.apiKey ?? resolved.apiKey)?.trim();
+  const baseUrl = (configOverride?.baseUrl ?? resolved.baseUrl).trim().replace(/\/+$/, '');
+  const models = configOverride?.model?.trim() ? [configOverride.model.trim()] : resolved.candidateModels;
+  const protocolOverride = configOverride?.protocol ?? params.protocolOverride ?? resolved.protocol;
+
+  if (!apiKey || !baseUrl || models.length === 0) {
+    return null;
+  }
+
+  const doFetch = getTextAiFetch();
+
+  for (const model of models) {
+    if (isTextAiModelInCooldown(model)) {
+      continue;
+    }
+
+    const protocol = detectTextAiProtocol(baseUrl, model, protocolOverride);
+    const endpoint =
+      protocol === 'anthropic'
+        ? buildAnthropicMessagesEndpoint(baseUrl)
+        : buildOpenAiEndpoint(baseUrl, '/chat/completions');
+
+    let headers: Record<string, string>;
+    let body: Record<string, unknown>;
+
+    if (protocol === 'anthropic') {
+      headers = {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': ANTHROPIC_API_VERSION
+      };
+      const userContent = params.jsonMode ? `${params.userPrompt}\n\nRespond ONLY with valid JSON.` : params.userPrompt;
+      body = {
+        model,
+        max_tokens: typeof params.maxTokens === 'number' && params.maxTokens > 0 ? params.maxTokens : 4096,
+        temperature: params.temperature ?? 0.1,
+        ...(params.systemPrompt && params.systemPrompt.trim() ? { system: params.systemPrompt.trim() } : {}),
+        messages: [{ role: 'user', content: userContent }]
+      };
+    } else {
+      headers = {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`
+      };
+      const messages: Array<{ role: 'system' | 'user'; content: string }> = [];
+      if (params.systemPrompt && params.systemPrompt.trim()) {
+        messages.push({ role: 'system', content: params.systemPrompt.trim() });
+      }
+      messages.push({ role: 'user', content: params.userPrompt });
+
+      body = {
+        model,
+        messages,
+        temperature: params.temperature ?? 0.1
+      };
+      if (params.jsonMode) {
+        body.response_format = { type: 'json_object' };
+      }
+      if (typeof params.maxTokens === 'number' && params.maxTokens > 0) {
+        body.max_tokens = params.maxTokens;
+      }
+    }
+
+    try {
+      const res = await doFetch(endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(params.timeoutMs ?? 45_000)
+      });
+
+      if (!res.ok) {
+        await res.body?.cancel?.().catch(() => {});
+        if (res.status === 429) {
+          markTextAiModelCooldown(model, res.status);
+          console.warn(`[TextAI:${params.privacyClass}] Rate limited (429) by ${model}; cooling down for 30m.`);
+        } else if (res.status >= 500) {
+          markTextAiModelCooldown(model, res.status);
+          console.warn(`[TextAI:${params.privacyClass}] Transient ${res.status} from ${model}; cooling down for 60s.`);
+        } else {
+          console.warn(`[TextAI:${params.privacyClass}] Request rejected with HTTP ${res.status} by ${model}.`);
+        }
+        continue;
+      }
+
+      if (protocol === 'anthropic') {
+        const payload = (await res.json()) as {
+          content?: Array<{ type?: string; text?: string }>;
+          usage?: { input_tokens?: number; output_tokens?: number };
+        };
+        const text = (payload?.content || [])
+          .filter(block => block?.type === 'text' && typeof block.text === 'string')
+          .map(block => block.text!)
+          .join('\n')
+          .trim();
+        if (text) {
+          return {
+            text,
+            model,
+            protocol,
+            ...(payload?.usage
+              ? {
+                  usage: {
+                    promptTokens: payload.usage.input_tokens,
+                    completionTokens: payload.usage.output_tokens
+                  }
+                }
+              : {})
+          };
+        }
+        continue;
+      }
+
+      const payload = (await res.json()) as {
+        choices?: Array<{ message?: { content?: string | null } }>;
+        usage?: {
+          prompt_tokens?: number;
+          prompt_cache_hit_tokens?: number;
+          completion_tokens?: number;
+        };
+      };
+      const content = payload?.choices?.[0]?.message?.content;
+      if (typeof content === 'string' && content.trim()) {
+        return {
+          text: content.trim(),
+          model,
+          protocol,
+          ...(payload?.usage
+            ? {
+                usage: {
+                  promptTokens: payload.usage.prompt_tokens,
+                  cacheHitTokens: payload.usage.prompt_cache_hit_tokens,
+                  completionTokens: payload.usage.completion_tokens
+                }
+              }
+            : {})
+        };
+      }
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
+      console.warn(`[TextAI:${params.privacyClass}] Completion error on ${model}:`, err?.message || String(err));
+    }
+  }
+
+  return null;
 }
 
 /**
- * Provider-agnostic OpenAI-compatible chat completions client (DeepSeek-V3 default).
- * Every call declares its `privacyClass` ('public_tender' | 'firm_private') so future
- * WS5 routing policies can isolate firm-private data without modifying callers.
- * Never logs API keys or firm-private prompt contents (SEC-4).
+ * Convenience wrapper returning only the completion text string (or `null`).
  */
 export async function callTextAiCompletion(
   params: TextAiCompletionParams,
   configOverride?: Partial<TextAiConfig>
 ): Promise<string | null> {
-  const dbCfg = getDeepSeekConfig();
-  const apiKey = (configOverride?.apiKey ?? dbCfg.apiKey)?.trim();
-  const baseUrl = (configOverride?.baseUrl ?? dbCfg.baseUrl).trim().replace(/\/+$/, '');
-  const model = (configOverride?.model ?? dbCfg.model).trim();
-
-  if (!apiKey || !baseUrl || !model) {
-    return null;
-  }
-
-  if (Date.now() < textAiCooldownUntil) {
-    return null;
-  }
-
-  const protocol = detectTextAiProtocol(baseUrl, model);
-  const endpoint = protocol === 'anthropic' ? buildAnthropicMessagesEndpoint(baseUrl) : `${baseUrl}/chat/completions`;
-
-  let headers: Record<string, string>;
-  let body: Record<string, unknown>;
-
-  if (protocol === 'anthropic') {
-    headers = {
-      'Content-Type': 'application/json',
-      'x-api-key': apiKey,
-      'anthropic-version': ANTHROPIC_API_VERSION
-    };
-    const userContent = params.jsonMode ? `${params.userPrompt}\n\nRespond ONLY with valid JSON.` : params.userPrompt;
-    body = {
-      model,
-      max_tokens: typeof params.maxTokens === 'number' && params.maxTokens > 0 ? params.maxTokens : 4096,
-      temperature: params.temperature ?? 0.1,
-      ...(params.systemPrompt && params.systemPrompt.trim() ? { system: params.systemPrompt.trim() } : {}),
-      messages: [{ role: 'user', content: userContent }]
-    };
-  } else {
-    headers = {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${apiKey}`
-    };
-    const messages: Array<{ role: 'system' | 'user'; content: string }> = [];
-    if (params.systemPrompt && params.systemPrompt.trim()) {
-      messages.push({ role: 'system', content: params.systemPrompt.trim() });
-    }
-    messages.push({ role: 'user', content: params.userPrompt });
-
-    body = {
-      model,
-      messages,
-      temperature: params.temperature ?? 0.1
-    };
-    if (params.jsonMode) {
-      body.response_format = { type: 'json_object' };
-    }
-    if (typeof params.maxTokens === 'number' && params.maxTokens > 0) {
-      body.max_tokens = params.maxTokens;
-    }
-  }
-
-  const doFetch = customFetchFn ?? fetch;
-  try {
-    const res = await doFetch(endpoint, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(params.timeoutMs ?? 45_000)
-    });
-
-    if (!res.ok) {
-      await res.body?.cancel?.().catch(() => {});
-      if (res.status === 429) {
-        textAiCooldownUntil = Date.now() + QUOTA_COOLDOWN_MS;
-        console.warn(`[TextAI:${params.privacyClass}] Rate limited (429) by ${model}; cooling down for 30m.`);
-      } else if (res.status >= 500) {
-        textAiCooldownUntil = Date.now() + OVERLOAD_COOLDOWN_MS;
-        console.warn(`[TextAI:${params.privacyClass}] Transient ${res.status} from ${model}; cooling down for 60s.`);
-      } else {
-        console.warn(`[TextAI:${params.privacyClass}] Request rejected with HTTP ${res.status} by ${model}.`);
-      }
-      return null;
-    }
-
-    if (protocol === 'anthropic') {
-      const payload = (await res.json()) as {
-        content?: Array<{ type?: string; text?: string }>;
-      };
-      const text = (payload?.content || [])
-        .filter(block => block?.type === 'text' && typeof block.text === 'string')
-        .map(block => block.text!)
-        .join('\n')
-        .trim();
-      return text || null;
-    }
-
-    const payload = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string | null } }>;
-    };
-    const content = payload?.choices?.[0]?.message?.content;
-    return typeof content === 'string' && content.trim() ? content.trim() : null;
-  } catch (errCaught) {
-    const err = asErrorLike(errCaught);
-    console.warn(`[TextAI:${params.privacyClass}] Completion error:`, err?.message || String(err));
-    return null;
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Anthropic Claude Vision (Upgrade 5.3)
-// ---------------------------------------------------------------------------
-
-/** Media types Claude accepts as `image` (PNG/JPEG/WebP) or `document` (PDF) content blocks. */
-export const ANTHROPIC_VISION_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'] as const;
-export type AnthropicVisionMimeType = (typeof ANTHROPIC_VISION_MIME_TYPES)[number];
-
-/** Anthropic caps a request at 32 MB; leave headroom for the prompt and JSON envelope. */
-const ANTHROPIC_VISION_MAX_BASE64_CHARS = 30 * 1024 * 1024;
-
-export function normalizeAnthropicVisionMimeType(mimeType: string): AnthropicVisionMimeType | null {
-  const clean = (mimeType || '').split(';')[0].trim().toLowerCase();
-  const mapped = clean === 'image/jpg' || clean === 'image/pjpeg' ? 'image/jpeg' : clean;
-  return (ANTHROPIC_VISION_MIME_TYPES as readonly string[]).includes(mapped)
-    ? (mapped as AnthropicVisionMimeType)
-    : null;
-}
-
-/** True when the configured Text AI engine is native Anthropic (`/v1/messages`) with a key. */
-export function isAnthropicVisionConfigured(): boolean {
-  const cfg = getDeepSeekConfig();
-  return Boolean(cfg.apiKey?.trim()) && detectTextAiProtocol(cfg.baseUrl, cfg.model) === 'anthropic';
-}
-
-/** Configured and not in the shared Text AI 429/5xx cooldown. */
-export function isAnthropicVisionAvailable(): boolean {
-  return isAnthropicVisionConfigured() && !isTextAiInCooldown();
-}
-
-export interface AnthropicVisionParams {
-  base64Data: string;
-  mimeType: string;
-  systemPrompt?: string;
-  userPrompt: string;
-  maxTokens?: number;
-  timeoutMs?: number;
+  const res = await callTextAiCompletionDetailed(params, configOverride);
+  return res?.text ?? null;
 }
 
 /**
- * Sends one scanned notice (image or PDF) to Claude over `/v1/messages` and returns the text
- * reply (expected JSON). Shares the Text AI cooldown: `429` cools down for 30 minutes and `5xx`
- * for 60 seconds. Returns `null` on any failure; never logs the key or document content (SEC-4).
+ * Lists available model IDs from the configured Text AI gateway (`GET <baseUrl>/models`).
+ * Uses the stored API key server-side and checks SSRF bounds on any overridden URL (SEC-5).
  */
-export async function callAnthropicVisionExtraction(
-  params: AnthropicVisionParams,
-  configOverride?: Partial<TextAiConfig>
-): Promise<string | null> {
-  const dbCfg = getDeepSeekConfig();
-  const apiKey = (configOverride?.apiKey ?? dbCfg.apiKey)?.trim();
-  const baseUrl = (configOverride?.baseUrl ?? dbCfg.baseUrl).trim().replace(/\/+$/, '');
-  const model = (configOverride?.model ?? dbCfg.model).trim();
-  if (!apiKey || !model || detectTextAiProtocol(baseUrl, model) !== 'anthropic') return null;
-  if (Date.now() < textAiCooldownUntil) return null;
-
-  const mediaType = normalizeAnthropicVisionMimeType(params.mimeType);
-  if (!mediaType) {
-    console.warn(`[ClaudeVision] Unsupported media type ${params.mimeType || '(none)'}; skipping.`);
-    return null;
-  }
-  if (!params.base64Data || params.base64Data.length > ANTHROPIC_VISION_MAX_BASE64_CHARS) {
-    console.warn('[ClaudeVision] Document is empty or larger than the request limit; skipping.');
-    return null;
+export async function listTextAiModels(
+  baseUrlOverride?: string
+): Promise<{ ok: true; models: string[]; baseUrl: string } | { ok: false; error: string }> {
+  const cfg = getDeepSeekConfig();
+  if (!cfg.apiKey) {
+    return { ok: false, error: 'Save a Text AI API key first before fetching models.' };
   }
 
-  const source = { type: 'base64', media_type: mediaType, data: params.base64Data };
-  const fileBlock = mediaType === 'application/pdf' ? { type: 'document', source } : { type: 'image', source };
-  const body = {
-    model,
-    max_tokens: typeof params.maxTokens === 'number' && params.maxTokens > 0 ? params.maxTokens : 4096,
-    temperature: 0,
-    ...(params.systemPrompt?.trim() ? { system: params.systemPrompt.trim() } : {}),
-    messages: [
-      {
-        role: 'user',
-        content: [fileBlock, { type: 'text', text: `${params.userPrompt}\n\nRespond ONLY with valid JSON.` }]
-      }
-    ]
-  };
+  const rawBaseUrl = (baseUrlOverride ?? cfg.baseUrl).trim().replace(/\/+$/, '');
+  const urlCheck = validateExternalHttpUrl(rawBaseUrl);
+  if (!urlCheck.valid) {
+    return { ok: false, error: urlCheck.reason };
+  }
 
-  const doFetch = customFetchFn ?? fetch;
+  const isAnthropic = rawBaseUrl.toLowerCase().includes('anthropic.com');
+  const endpoint = buildOpenAiEndpoint(rawBaseUrl, '/models');
+  const headers: Record<string, string> = isAnthropic
+    ? { 'x-api-key': cfg.apiKey, 'anthropic-version': ANTHROPIC_API_VERSION }
+    : { Authorization: `Bearer ${cfg.apiKey}` };
+
+  const doFetch = getTextAiFetch();
   try {
-    const res = await doFetch(buildAnthropicMessagesEndpoint(baseUrl || 'https://api.anthropic.com'), {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': apiKey,
-        'anthropic-version': ANTHROPIC_API_VERSION
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(params.timeoutMs ?? 90_000)
+    const res = await doFetch(endpoint, {
+      method: 'GET',
+      headers,
+      signal: AbortSignal.timeout(10_000)
     });
-
     if (!res.ok) {
       await res.body?.cancel?.().catch(() => {});
-      if (res.status === 429) {
-        textAiCooldownUntil = Date.now() + QUOTA_COOLDOWN_MS;
-        console.warn(`[ClaudeVision] Rate limited (429) by ${model}; cooling down for 30m.`);
-      } else if (res.status >= 500) {
-        textAiCooldownUntil = Date.now() + OVERLOAD_COOLDOWN_MS;
-        console.warn(`[ClaudeVision] Transient ${res.status} from ${model}; cooling down for 60s.`);
-      } else {
-        console.warn(`[ClaudeVision] Request rejected with HTTP ${res.status} by ${model}.`);
-      }
-      return null;
+      return { ok: false, error: `Provider returned HTTP ${res.status} for /models.` };
     }
 
-    const payload = (await res.json()) as { content?: Array<{ type?: string; text?: string }> };
-    const text = (payload?.content || [])
-      .filter(block => block?.type === 'text' && typeof block.text === 'string')
-      .map(block => block.text!)
-      .join('\n')
-      .trim();
-    return text || null;
+    const payload = (await res.json()) as {
+      data?: Array<{ id?: unknown }>;
+      models?: Array<{ id?: unknown; name?: unknown } | string>;
+    };
+
+    const ids = new Set<string>();
+    if (Array.isArray(payload?.data)) {
+      for (const item of payload.data) {
+        if (typeof item?.id === 'string' && item.id.trim()) ids.add(item.id.trim());
+      }
+    }
+    if (Array.isArray(payload?.models)) {
+      for (const item of payload.models) {
+        if (typeof item === 'string' && item.trim()) ids.add(item.trim());
+        else if (item && typeof item === 'object') {
+          const candidate = typeof item.id === 'string' ? item.id : typeof item.name === 'string' ? item.name : '';
+          if (candidate.trim()) ids.add(candidate.trim());
+        }
+      }
+    }
+
+    return { ok: true, models: [...ids].sort((a, b) => a.localeCompare(b)), baseUrl: rawBaseUrl };
   } catch (errCaught) {
     const err = asErrorLike(errCaught);
-    console.warn('[ClaudeVision] Request error:', err?.message || String(err));
-    return null;
+    return { ok: false, error: err?.message || 'Could not reach /models endpoint.' };
   }
+}
+
+/**
+ * Probes a Text AI or Vision model with a tiny request so operators can verify connectivity
+ * and multimodal support directly from Settings.
+ */
+export async function testAiModel(params: {
+  model?: string;
+  baseUrl?: string;
+  protocol?: AiToolProtocolMode;
+  mode?: 'text' | 'vision';
+}): Promise<{ ok: boolean; model: string; protocol: TextAiProtocol; latencyMs: number; message: string }> {
+  const cfg = getDeepSeekConfig();
+  const baseUrl = (params.baseUrl ?? cfg.baseUrl).trim().replace(/\/+$/, '');
+  const model = (params.model ?? cfg.model).trim();
+  const protocol = detectTextAiProtocol(baseUrl, model, params.protocol);
+
+  if (!cfg.apiKey) {
+    return { ok: false, model, protocol, latencyMs: 0, message: 'Save a Text AI API key first.' };
+  }
+  const urlCheck = validateExternalHttpUrl(baseUrl);
+  if (!urlCheck.valid) {
+    return { ok: false, model, protocol, latencyMs: 0, message: urlCheck.reason };
+  }
+  if (!model) {
+    return { ok: false, model, protocol, latencyMs: 0, message: 'Specify a model name to test.' };
+  }
+
+  const startedAt = Date.now();
+  if (params.mode === 'vision') {
+    if (protocol === 'anthropic') {
+      const out = await callAnthropicVisionExtraction(
+        {
+          base64Data: TEST_PROBE_PNG.toString('base64'),
+          mimeType: 'image/png',
+          userPrompt: 'Reply with JSON {"ok":true}.',
+          maxTokens: 32,
+          timeoutMs: 20_000
+        },
+        { apiKey: cfg.apiKey, baseUrl, model, protocol }
+      );
+      const latencyMs = Date.now() - startedAt;
+      return out
+        ? { ok: true, model, protocol, latencyMs, message: `Vision OK · ${latencyMs}ms` }
+        : { ok: false, model, protocol, latencyMs, message: `${model} failed the Anthropic vision check.` };
+    }
+
+    const out = await callOpenAiVisionExtraction(
+      {
+        buffer: TEST_PROBE_PNG,
+        mimeType: 'image/png',
+        userPrompt: 'Reply with JSON {"ok":true}.',
+        maxTokens: 32,
+        timeoutMs: 20_000
+      },
+      { apiKey: cfg.apiKey, baseUrl, model, protocol }
+    );
+    const latencyMs = Date.now() - startedAt;
+    return out
+      ? { ok: true, model: out.model, protocol, latencyMs, message: `Vision OK · ${latencyMs}ms` }
+      : {
+          ok: false,
+          model,
+          protocol,
+          latencyMs,
+          message: `${model} did not accept image_url vision input (or timed out).`
+        };
+  }
+
+  const out = await callTextAiCompletionDetailed(
+    {
+      userPrompt: 'Reply with OK.',
+      temperature: 0,
+      maxTokens: 16,
+      timeoutMs: 20_000,
+      privacyClass: 'public_tender',
+      protocolOverride: params.protocol
+    },
+    { apiKey: cfg.apiKey, baseUrl, model, protocol: params.protocol }
+  );
+  const latencyMs = Date.now() - startedAt;
+  return out
+    ? { ok: true, model: out.model, protocol: out.protocol, latencyMs, message: `OK · ${latencyMs}ms` }
+    : { ok: false, model, protocol, latencyMs, message: `${model} did not respond (check model ID, key, or quota).` };
 }

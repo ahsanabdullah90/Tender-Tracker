@@ -246,6 +246,48 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
     expect(screen.getByTestId('claude-vision-status')).toHaveTextContent('Cooling down');
   });
 
+  it('renders all 8 per-tool model assignment rows and applies DeepSeek V4 split preset', async () => {
+    const user = userEvent.setup();
+    render(
+      <AiSettingsPanel
+        storage={makeStorage({ text_ai_model: 'deepseek-chat' })}
+        onStorageChange={vi.fn()}
+        onMessage={vi.fn()}
+        onReload={vi.fn().mockResolvedValue(undefined)}
+      />
+    );
+
+    expect(screen.getByTestId('tool-route-proposal_studio')).toBeInTheDocument();
+    expect(screen.getByTestId('tool-route-gap_analysis')).toBeInTheDocument();
+    expect(screen.getByTestId('tool-route-vault_extract')).toBeInTheDocument();
+    expect(screen.getByTestId('tool-route-tender_summary')).toBeInTheDocument();
+    expect(screen.getByTestId('tool-route-keyword_assist')).toBeInTheDocument();
+    expect(screen.getByTestId('tool-route-worth_a_look')).toBeInTheDocument();
+    expect(screen.getByTestId('tool-route-scraper_heal')).toBeInTheDocument();
+    expect(screen.getByTestId('tool-route-vision_ocr')).toBeInTheDocument();
+
+    const fetchMock = vi.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        configured: true,
+        baseUrl: 'https://api.deepseek.com/v1',
+        model: 'deepseek-flash',
+        toolModels: {
+          proposal_studio: { model: 'deepseek-v4-pro', fallbackModel: 'deepseek-flash' },
+          gap_analysis: { model: 'deepseek-v4-pro', fallbackModel: 'deepseek-flash' },
+          vision_ocr: { model: 'deepseek-flash', provider: 'text_ai' }
+        }
+      })
+    } as Response);
+
+    await user.click(screen.getByRole('button', { name: 'Apply DeepSeek V4 split' }));
+    expect(screen.getByLabelText('Proposal Studio model')).toHaveValue('deepseek-v4-pro');
+    expect(screen.getByLabelText('Compliance Gap Analyzer model')).toHaveValue('deepseek-v4-pro');
+    expect(screen.getByLabelText('Scanned Document Vision OCR model')).toHaveValue('deepseek-flash');
+    expect(fetchMock).toHaveBeenCalledWith('/api/ai/text-config', expect.objectContaining({ method: 'POST' }));
+  });
+
   it('preserves dirty webhook edits in AlertsExportPanel when storage prop reloads', async () => {
     const user = userEvent.setup();
     const { rerender } = render(

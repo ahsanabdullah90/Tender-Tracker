@@ -89,6 +89,7 @@ export async function extractCardsFromVaultDocument(itemId: string): Promise<Vau
   if (getDeepSeekApiKey() && tryConsumeDailyAiText()) {
     const rawAi = await callTextAiCompletion({
       privacyClass: 'firm_private',
+      toolId: 'vault_extract',
       jsonMode: true,
       temperature: 0.1,
       systemPrompt:
