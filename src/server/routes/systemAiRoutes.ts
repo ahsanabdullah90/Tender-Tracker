@@ -13,6 +13,7 @@ import {
 } from './routeUtils.js';
 import {
   getAiDailySpendCapUsd,
+  getAiProcessingWindowConfig,
   getAiUsageSummary,
   getDeepSeekConfig,
   getGeminiApiKey,
@@ -26,6 +27,7 @@ import {
   setTextAiFallbackModel,
   setTextAiToolModels
 } from '../db/index.js';
+import { getNextAiWindowOpenLabel, isAiProcessingWindowOpen } from '../../shared/aiSchedule.js';
 import { CANDIDATE_MODELS, extractTenderFromImage } from '../services/ocrService.js';
 import {
   hasAnyVisionEngineConfigured,
@@ -123,12 +125,17 @@ export function registerAiRoutes(router: Router): void {
   router.get('/ai/usage', validateQuery(aiUsageQuerySchema), (_req, res) => {
     const { days } = getValidatedQuery<InferSchema<typeof aiUsageQuerySchema>>(res);
     const summary = getAiUsageSummary(days ?? 30);
+    const windowConfig = getAiProcessingWindowConfig();
     res.json({
       ...summary,
       dailySpendCapUsd: getAiDailySpendCapUsd(),
       offPeakBatchOnly: isAiOffPeakBatchOnly(),
       autoPrepareOnTrack: isAutoPrepareOnTrackEnabled(),
-      isOffPeakNow: isWithinDeepSeekOffPeakUtc()
+      isOffPeakNow: isWithinDeepSeekOffPeakUtc(),
+      processingWindowMode: windowConfig.mode,
+      processingWindows: windowConfig.windows,
+      isProcessingWindowOpen: isAiProcessingWindowOpen(windowConfig),
+      nextProcessingWindowLabel: getNextAiWindowOpenLabel(windowConfig)
     });
   });
 

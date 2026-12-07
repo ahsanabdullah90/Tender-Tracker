@@ -5,15 +5,15 @@
  * the ones that fit the business. Without a key, or over the AI budget, the similarity score decides.
  * Each title is checked once; nothing is ever removed or brought back automatically.
  */
+import { isAiProcessingWindowOpen } from '../../shared/aiSchedule.js';
 import { getPktDateKey } from '../../shared/pktDate.js';
 import { asErrorLike } from '../../shared/errors.js';
 import {
+  getAiProcessingWindowConfig,
   getAppSetting,
   getGeminiApiKey,
   getMatchTracks,
   getUncheckedFilteredTitles,
-  isAiOffPeakBatchOnly,
-  isWithinDeepSeekOffPeakUtc,
   resolveTextAiConfigForTool,
   saveWorthALookResults,
   setAppSetting,
@@ -132,7 +132,7 @@ export async function runWorthALookCheck(options: { force?: boolean; nowMs?: num
   if (!options.force && getAppSetting(WORTH_A_LOOK_LAST_RUN_SETTING) === today) {
     return { checked: 0, flagged: 0, usedAi: false, skipped: 'already_ran_today' };
   }
-  if (!options.force && isAiOffPeakBatchOnly() && !isWithinDeepSeekOffPeakUtc(options.nowMs)) {
+  if (!options.force && !isAiProcessingWindowOpen(getAiProcessingWindowConfig(), options.nowMs)) {
     return { checked: 0, flagged: 0, usedAi: false, skipped: 'waiting_for_offpeak' };
   }
   const candidates = getUncheckedFilteredTitles(WORTH_A_LOOK_SCAN_LIMIT);

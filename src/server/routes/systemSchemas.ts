@@ -1,4 +1,5 @@
 import { v, type ParseResult, type Schema } from './routeUtils.js';
+import { parsePktTimeMinutes, type AiProcessingWindow } from '../../shared/aiSchedule.js';
 import { isValidAiToolId, type AiToolRouteConfig, type AiToolRoutingMap } from '../../shared/aiTools.js';
 import { isValidEmailAddress, parseEmailRecipients, validateSmtpHost } from '../services/smtpDigest.js';
 import {
@@ -48,6 +49,50 @@ export const exportCsvQuerySchema = v.object({
   scope: v.optional(v.oneOf(['all', 'inbox', 'pipeline'] as const))
 });
 
+const processingWindowEntrySchema: Schema<AiProcessingWindow> = (input, field = 'processingWindows') => {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+    return { ok: false, issues: [{ field, message: `${field} entries must be objects` }] };
+  }
+  const obj = input as Record<string, unknown>;
+  const startPkt = typeof obj.startPkt === 'string' ? obj.startPkt.trim() : '';
+  const endPkt = typeof obj.endPkt === 'string' ? obj.endPkt.trim() : '';
+  const startMins = parsePktTimeMinutes(startPkt);
+  const endMins = parsePktTimeMinutes(endPkt);
+  if (startMins === null || startMins === 1440) {
+    return { ok: false, issues: [{ field: `${field}.startPkt`, message: 'startPkt must be HH:MM (00:00–23:59)' }] };
+  }
+  if (endMins === null) {
+    return { ok: false, issues: [{ field: `${field}.endPkt`, message: 'endPkt must be HH:MM (00:00–24:00)' }] };
+  }
+  if (!Array.isArray(obj.days) || obj.days.length === 0) {
+    return { ok: false, issues: [{ field: `${field}.days`, message: 'days must include at least one day (0–6)' }] };
+  }
+  const days: number[] = [];
+  for (const d of obj.days) {
+    if (typeof d !== 'number' || !Number.isInteger(d) || d < 0 || d > 6) {
+      return { ok: false, issues: [{ field: `${field}.days`, message: 'each day must be an integer 0–6' }] };
+    }
+    if (!days.includes(d)) days.push(d);
+  }
+  days.sort((a, b) => a - b);
+  const id = typeof obj.id === 'string' && obj.id.trim() ? obj.id.trim().slice(0, 48) : 'win-1';
+  const label = typeof obj.label === 'string' && obj.label.trim() ? obj.label.trim().slice(0, 80) : 'Custom window';
+  return { ok: true, value: { id, label, days, startPkt, endPkt } };
+};
+
+const processingWindowsArraySchema: Schema<AiProcessingWindow[]> = (input, field = 'processingWindows') => {
+  if (!Array.isArray(input) || input.length > 6) {
+    return { ok: false, issues: [{ field, message: 'processingWindows must be an array of at most 6 windows' }] };
+  }
+  const out: AiProcessingWindow[] = [];
+  for (let i = 0; i < input.length; i++) {
+    const res = processingWindowEntrySchema(input[i], `${field}[${i}]`);
+    if (!res.ok) return res;
+    out.push(res.value);
+  }
+  return { ok: true, value: out };
+};
+
 export const ingestBudgetsSchema = v.object({
   upfrontTimeBudgetSec: v.optional(v.number({ integer: true, min: 0, max: 3600 })),
   maxFileMb: v.optional(v.number({ integer: true, min: 1, max: 200 })),
@@ -58,7 +103,9 @@ export const ingestBudgetsSchema = v.object({
   keywordCallsPerDay: v.optional(v.number({ integer: true, min: 0, max: 500 })),
   dailySpendCapUsd: v.optional(v.number({ min: 0, max: 1000 })),
   offPeakBatchOnly: v.optional(v.boolean()),
-  autoPrepareOnTrack: v.optional(v.boolean())
+  autoPrepareOnTrack: v.optional(v.boolean()),
+  processingWindowMode: v.optional(v.oneOf(['always', 'deepseek_offpeak', 'custom'] as const)),
+  processingWindows: v.optional(processingWindowsArraySchema)
 });
 
 export const aiUsageQuerySchema = v.object({

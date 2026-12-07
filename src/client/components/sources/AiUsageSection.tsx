@@ -22,7 +22,6 @@ function formatUsd(amount: number | undefined): string {
 export function AiUsageSection({ usage, budgets, onMessage, onReload, onDirtyChange }: AiUsageSectionProps) {
   const [form, setForm] = useState({
     dailySpendCapUsd: 0,
-    offPeakBatchOnly: false,
     autoPrepareOnTrack: false
   });
   const [dirty, setDirty] = useState(false);
@@ -37,7 +36,6 @@ export function AiUsageSection({ usage, budgets, onMessage, onReload, onDirtyCha
     // oxlint-disable-next-line react/set-state-in-effect -- syncs clean form state from server settings
     setForm({
       dailySpendCapUsd: budgets.dailySpendCapUsd ?? 0,
-      offPeakBatchOnly: Boolean(budgets.offPeakBatchOnly),
       autoPrepareOnTrack: Boolean(budgets.autoPrepareOnTrack)
     });
   }, [budgets, dirty]);
@@ -51,7 +49,6 @@ export function AiUsageSection({ usage, budgets, onMessage, onReload, onDirtyCha
     try {
       await apiMutate('/api/system/ingest-budgets', 'POST', {
         dailySpendCapUsd: Number(form.dailySpendCapUsd.toFixed(2)),
-        offPeakBatchOnly: form.offPeakBatchOnly,
         autoPrepareOnTrack: form.autoPrepareOnTrack
       });
       setDirty(false);
@@ -74,7 +71,7 @@ export function AiUsageSection({ usage, budgets, onMessage, onReload, onDirtyCha
   return (
     <DataSection
       title="AI usage telemetry, prompt cache & automation"
-      description="Tracks tokens, DeepSeek prompt-cache hits, estimated USD spend, daily spend caps, off-peak scheduling (16:30–00:30 UTC / 21:30–05:30 PKT), and automatic bid preparation."
+      description="Tracks tokens, DeepSeek prompt-cache hits, estimated USD spend under V4 Peak/Off-Peak pricing, daily spend caps, and automatic bid preparation."
     >
       <div data-testid="ai-usage-section" className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-4">
@@ -111,13 +108,13 @@ export function AiUsageSection({ usage, budgets, onMessage, onReload, onDirtyCha
           </div>
 
           <div className="rounded-lg border border-line bg-surface p-3">
-            <div className="text-xs text-ink-muted">DeepSeek off-peak window</div>
+            <div className="text-xs text-ink-muted">DeepSeek V4 rate right now</div>
             <div className="mt-1">
               <Chip tone={budgets?.isOffPeakNow ? 'ok' : 'neutral'}>
                 {budgets?.isOffPeakNow ? 'Off-peak active (50% off)' : 'Peak hours'}
               </Chip>
             </div>
-            <div className="mt-1 text-xs text-ink-muted">21:30–05:30 PKT daily</div>
+            <div className="mt-1 text-xs text-ink-muted">Mon–Fri 09–11 &amp; 15–06 PKT · Sat–Sun 24h</div>
           </div>
         </div>
 
@@ -140,7 +137,7 @@ export function AiUsageSection({ usage, budgets, onMessage, onReload, onDirtyCha
           </div>
         )}
 
-        <div className="grid gap-3 border-t border-line pt-3 sm:grid-cols-3">
+        <div className="grid gap-3 border-t border-line pt-3 sm:grid-cols-2">
           <Field label="Daily spend cap (USD, 0 = unlimited)">
             <input
               type="number"
@@ -156,19 +153,6 @@ export function AiUsageSection({ usage, budgets, onMessage, onReload, onDirtyCha
               className={`${FIELD_INPUT_CLASS} font-mono text-body-sm`}
             />
           </Field>
-
-          <label className="flex cursor-pointer items-start gap-2 pt-5 text-xs text-ink">
-            <input
-              type="checkbox"
-              checked={form.offPeakBatchOnly}
-              onChange={e => {
-                setDirty(true);
-                setForm(f => ({ ...f, offPeakBatchOnly: e.target.checked }));
-              }}
-              className="mt-0.5"
-            />
-            <span>Defer batch AI (Worth-a-Look &amp; background Auto-Brief) to DeepSeek off-peak hours</span>
-          </label>
 
           <label className="flex cursor-pointer items-start gap-2 pt-5 text-xs text-ink">
             <input

@@ -1,4 +1,5 @@
 import React from 'react';
+import type { AiProcessingWindow, AiProcessingWindowMode } from '../../../shared/aiSchedule';
 import type { AiToolRoutingMap } from '../../../shared/aiTools';
 import type { AiUsageSummary } from '../../../shared/aiUsageTypes';
 import type { DigestSummary, DomainTrack, PortalHealth, SessionLogMeta } from '../../../shared/types';
@@ -83,6 +84,10 @@ export interface StorageSummary {
     offPeakBatchOnly?: boolean;
     isOffPeakNow?: boolean;
     autoPrepareOnTrack?: boolean;
+    processingWindowMode?: AiProcessingWindowMode;
+    processingWindows?: AiProcessingWindow[];
+    isProcessingWindowOpen?: boolean;
+    nextProcessingWindowLabel?: string | null;
   };
   ai_usage?: AiUsageSummary;
   digest?: {

@@ -1,4 +1,9 @@
 import {
+  isValidAiProcessingWindowMode,
+  sanitizeAiProcessingWindows,
+  type AiProcessingWindowConfig
+} from '../../../shared/aiSchedule.js';
+import {
   isValidAiToolId,
   type AiToolId,
   type AiToolProtocolMode,
@@ -13,6 +18,8 @@ export const TEXT_AI_FALLBACK_MODEL_KEY = 'text_ai_fallback_model';
 export const TEXT_AI_TOOL_MODELS_KEY = 'text_ai_tool_models';
 export const AI_DAILY_SPEND_CAP_USD_KEY = 'ai_daily_spend_cap_usd';
 export const AI_OFFPEAK_BATCH_ONLY_KEY = 'ai_offpeak_batch_only';
+export const AI_PROCESSING_WINDOW_MODE_KEY = 'ai_processing_window_mode';
+export const AI_PROCESSING_WINDOWS_KEY = 'ai_processing_windows';
 export const AI_AUTO_PREPARE_ON_TRACK_KEY = 'ai_auto_prepare_on_track';
 
 const VALID_PROVIDER_MODES = new Set<AiToolProviderMode>(['auto', 'text_ai', 'gemini']);
@@ -157,12 +164,44 @@ export function setAiDailySpendCapUsd(usd: number | null): number {
   return clamped;
 }
 
+export function getAiProcessingWindowConfig(): AiProcessingWindowConfig {
+  const rawMode = getAppSetting(AI_PROCESSING_WINDOW_MODE_KEY);
+  const mode = isValidAiProcessingWindowMode(rawMode)
+    ? rawMode
+    : getAppSetting(AI_OFFPEAK_BATCH_ONLY_KEY) === 'true'
+      ? 'deepseek_offpeak'
+      : 'always';
+  const rawWindows = getAppSetting(AI_PROCESSING_WINDOWS_KEY);
+  let windows = [] as AiProcessingWindowConfig['windows'];
+  if (rawWindows) {
+    try {
+      windows = sanitizeAiProcessingWindows(JSON.parse(rawWindows));
+    } catch {
+      /* malformed JSON setting: ignore and fall back to empty schedule list */
+      windows = [];
+    }
+  }
+  return { mode, windows };
+}
+
+export function setAiProcessingWindowConfig(input: Partial<AiProcessingWindowConfig>): AiProcessingWindowConfig {
+  const current = getAiProcessingWindowConfig();
+  const nextMode = input.mode && isValidAiProcessingWindowMode(input.mode) ? input.mode : current.mode;
+  const nextWindows = input.windows !== undefined ? sanitizeAiProcessingWindows(input.windows) : current.windows;
+
+  setAppSetting(AI_PROCESSING_WINDOW_MODE_KEY, nextMode === 'always' ? null : nextMode);
+  setAppSetting(AI_PROCESSING_WINDOWS_KEY, nextWindows.length > 0 ? JSON.stringify(nextWindows) : null);
+  setAppSetting(AI_OFFPEAK_BATCH_ONLY_KEY, nextMode !== 'always' ? 'true' : 'false');
+
+  return { mode: nextMode, windows: nextWindows };
+}
+
 export function isAiOffPeakBatchOnly(): boolean {
-  return getAppSetting(AI_OFFPEAK_BATCH_ONLY_KEY) === 'true';
+  return getAiProcessingWindowConfig().mode !== 'always';
 }
 
 export function setAiOffPeakBatchOnly(enabled: boolean): void {
-  setAppSetting(AI_OFFPEAK_BATCH_ONLY_KEY, enabled ? 'true' : 'false');
+  setAiProcessingWindowConfig({ mode: enabled ? 'deepseek_offpeak' : 'always' });
 }
 
 export function isAutoPrepareOnTrackEnabled(): boolean {

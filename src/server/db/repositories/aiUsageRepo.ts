@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { isWithinDeepSeekOffPeakUtc } from '../../../shared/aiSchedule.js';
 import type {
   AiUsageBucket,
   AiUsageModelBreakdown,
@@ -11,6 +12,8 @@ import { db } from '../connection.js';
 import type { AiSpendRow, AiUsageAggregateRow, AiUsageModelRow, AiUsageToolRow, CountRow } from '../rowTypes.js';
 import { getAiDailySpendCapUsd } from './aiConfigRepo.js';
 
+export { isWithinDeepSeekOffPeakUtc };
+
 interface ModelPricingPerMillion {
   cacheMissInputUsd: number;
   cacheHitInputUsd: number;
@@ -21,10 +24,10 @@ interface ModelPricingPerMillion {
 function getModelPricing(model: string): ModelPricingPerMillion {
   const m = (model || '').toLowerCase();
   if (m.includes('deepseek-v4-pro') || m.includes('deepseek-reasoner')) {
-    return { cacheMissInputUsd: 0.55, cacheHitInputUsd: 0.14, outputUsd: 2.19, supportsOffPeakHalfPrice: true };
+    return { cacheMissInputUsd: 1.32, cacheHitInputUsd: 0.044, outputUsd: 3.96, supportsOffPeakHalfPrice: true };
   }
   if (m.includes('deepseek')) {
-    return { cacheMissInputUsd: 0.14, cacheHitInputUsd: 0.014, outputUsd: 0.28, supportsOffPeakHalfPrice: true };
+    return { cacheMissInputUsd: 0.3, cacheHitInputUsd: 0.006, outputUsd: 1.2, supportsOffPeakHalfPrice: true };
   }
   if (m.includes('claude')) {
     return { cacheMissInputUsd: 3.0, cacheHitInputUsd: 0.3, outputUsd: 15.0, supportsOffPeakHalfPrice: false };
@@ -33,15 +36,6 @@ function getModelPricing(model: string): ModelPricingPerMillion {
     return { cacheMissInputUsd: 0.1, cacheHitInputUsd: 0.025, outputUsd: 0.4, supportsOffPeakHalfPrice: false };
   }
   return { cacheMissInputUsd: 0.25, cacheHitInputUsd: 0.05, outputUsd: 0.75, supportsOffPeakHalfPrice: false };
-}
-
-/**
- * Returns true during DeepSeek's off-peak 50%-discount window: 16:30–00:30 UTC (21:30–05:30 PKT).
- */
-export function isWithinDeepSeekOffPeakUtc(nowMs: number = Date.now()): boolean {
-  const d = new Date(nowMs);
-  const utcMins = d.getUTCHours() * 60 + d.getUTCMinutes();
-  return utcMins >= 990 || utcMins < 30;
 }
 
 /**

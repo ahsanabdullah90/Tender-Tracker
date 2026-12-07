@@ -24,6 +24,7 @@ interface ToolModelRoutingPanelProps {
   dirty: boolean;
   onChangeToolRoute: (toolId: AiToolId, patch: Partial<AiToolRouteConfig>) => void;
   onApplyDeepSeekSplit: () => void;
+  onApplyDeepSeekWithOffPeak?: () => void;
   onResetAll: () => void;
   onSave: () => Promise<void>;
 }
@@ -43,6 +44,7 @@ export function ToolModelRoutingPanel({
   dirty,
   onChangeToolRoute,
   onApplyDeepSeekSplit,
+  onApplyDeepSeekWithOffPeak,
   onResetAll,
   onSave
 }: ToolModelRoutingPanelProps) {
@@ -99,6 +101,9 @@ export function ToolModelRoutingPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap gap-2">
             <Button onClick={onApplyDeepSeekSplit}>Apply DeepSeek V4 split</Button>
+            {onApplyDeepSeekWithOffPeak && (
+              <Button onClick={onApplyDeepSeekWithOffPeak}>Apply DeepSeek V4 + 50% off-peak</Button>
+            )}
             <Button onClick={onResetAll}>Reset all to default</Button>
           </div>
           <Button variant="primary" disabled={saving || !dirty} onClick={() => void onSave()}>

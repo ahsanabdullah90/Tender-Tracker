@@ -315,7 +315,7 @@ Configures or clears the Text AI Engine (`deepseek_api_key`, `deepseek_base_url`
 - **Response**: `200 OK` (`{"success": true, "configured": true, "maskedKey": "...", "baseUrl": "...", "model": "...", "fallbackModel": ..., "toolModels": {...}}`).
 
 ### `GET /api/ai/usage`
-Returns aggregated Phase 4 AI token consumption, prefix-cache hit rates, and estimated USD spend from `ai_usage_logs` (`?days=30`, `1..365`), along with `dailySpendCapUsd`, `offPeakBatchOnly`, `autoPrepareOnTrack`, and `isOffPeakNow`.
+Returns aggregated Phase 4 AI token consumption, prefix-cache hit rates, and estimated USD spend from `ai_usage_logs` (`?days=30`, `1..365`), along with `dailySpendCapUsd`, `offPeakBatchOnly`, `autoPrepareOnTrack`, `isOffPeakNow`, `processingWindowMode`, `processingWindows`, `isProcessingWindowOpen`, and `nextProcessingWindowLabel`.
 
 ### `POST /api/ai/models`
 Fetches available model IDs from `<baseUrl>/models` on the server using the stored Text AI API key (with `SEC-5` SSRF validation on any overridden `baseUrl`).
@@ -561,7 +561,7 @@ Reads or sets the `usd_to_pkr_rate` `app_settings` value used by Pipeline Analyt
 - `DELETE /api/system/ingest-jobs/:jobId`: Dismisses/removes a failed job from the queue and refreshes `doc_fetch_status` (`404` if not found/not failed).
 
 ### `GET /api/system/ingest-budgets` & `POST /api/system/ingest-budgets`
-Reads or updates the document ingestion and Gemini Vision / text cost caps (`upfrontTimeBudgetSec`, `maxFileMb`, `visionCallsPerScan`, `visionCallsPerDay`, `aiTextCallsPerDay`) persisted in `app_settings`, the Keywords-tab AI suggestion switch and cap (`keywordAssistEnabled` boolean, `keywordCallsPerDay` integer `0..500`; `ai_keyword_assist_enabled`, `ai_keyword_calls_per_day`), plus Phase 3–4 automation & spend guardrails (`dailySpendCapUsd` float `0..1000`, `offPeakBatchOnly` boolean, `autoPrepareOnTrack` boolean; `ai_daily_spend_cap_usd`, `ai_offpeak_batch_only`, `ai_auto_prepare_on_track`). Responses also include today's usage counters (`dailyVisionUsed`, `dailyAiTextUsed`, `dailyKeywordUsed`, `dailySpendUsd`, `isOffPeakNow`). The same object is `ingest_budgets` in `GET /api/storage`.
+Reads or updates the document ingestion and Gemini Vision / text cost caps (`upfrontTimeBudgetSec`, `maxFileMb`, `visionCallsPerScan`, `visionCallsPerDay`, `aiTextCallsPerDay`) persisted in `app_settings`, the Keywords-tab AI suggestion switch and cap (`keywordAssistEnabled` boolean, `keywordCallsPerDay` integer `0..500`; `ai_keyword_assist_enabled`, `ai_keyword_calls_per_day`), plus automation, schedule & spend guardrails (`dailySpendCapUsd` float `0..1000`, `offPeakBatchOnly` boolean, `processingWindowMode` `'always' | 'deepseek_offpeak' | 'custom'`, `processingWindows` array of up to 6 PKT schedules, `autoPrepareOnTrack` boolean; `ai_daily_spend_cap_usd`, `ai_offpeak_batch_only`, `ai_processing_window_mode`, `ai_processing_windows`, `ai_auto_prepare_on_track`). Responses also include today's usage counters and live schedule state (`dailyVisionUsed`, `dailyAiTextUsed`, `dailyKeywordUsed`, `dailySpendUsd`, `isOffPeakNow`, `isProcessingWindowOpen`, `nextProcessingWindowLabel`). The same object is `ingest_budgets` in `GET /api/storage`.
 
 ### `GET /api/system/retention`, `POST /api/system/retention/run`, & `POST /api/system/retention/settings`
 Inspects retention status, triggers an immediate retention and cleanup sweep (`?dryRun=true` optional), or updates `autoClean`, `graceDays`, and `passedDays`.
