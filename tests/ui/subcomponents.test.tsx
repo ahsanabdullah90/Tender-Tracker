@@ -222,7 +222,7 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
   it('shows the Claude Vision fallback state in the Vision OCR card (Upgrade 5.3)', () => {
     const props = { onStorageChange: vi.fn(), onMessage: vi.fn(), onReload: vi.fn().mockResolvedValue(undefined) };
     const { rerender } = render(<AiSettingsPanel storage={makeStorage()} {...props} />);
-    expect(screen.getByTestId('claude-vision-status')).toHaveTextContent('Off (set Text AI to Anthropic Claude');
+    expect(screen.getByTestId('claude-vision-status')).toHaveTextContent('Off (add a key in the Anthropic Claude card');
 
     rerender(
       <AiSettingsPanel
@@ -244,6 +244,47 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
       <AiSettingsPanel storage={makeStorage({ claude_vision: { configured: true, available: false } })} {...props} />
     );
     expect(screen.getByTestId('claude-vision-status')).toHaveTextContent('Cooling down');
+  });
+
+  it('shows a separate Anthropic Claude key card and offers Claude as an engine for firm-private tools', async () => {
+    const user = userEvent.setup();
+    const fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => ({ configured: true, maskedKey: 'sk-ant…4321', model: 'claude-sonnet-5-5', keySource: 'own' })
+    } as Response);
+    const onStorageChange = vi.fn();
+    render(
+      <AiSettingsPanel
+        storage={makeStorage({ text_ai_configured: true })}
+        onStorageChange={onStorageChange}
+        onMessage={vi.fn()}
+        onReload={vi.fn().mockResolvedValue(undefined)}
+      />
+    );
+
+    expect(screen.getByText('Anthropic Claude')).toBeInTheDocument();
+    expect(screen.getByTestId('claude-key-status')).toHaveTextContent('Not configured');
+    const keyInput = screen.getByLabelText('Claude API key');
+    expect(keyInput).toHaveAttribute('type', 'password');
+    expect(screen.getByLabelText('Claude model')).toHaveValue('claude-sonnet-5-5');
+
+    await user.type(keyInput, 'sk-ant-new-key-4321');
+    await user.click(screen.getByRole('button', { name: 'Save Claude' }));
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/ai/anthropic-config',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ model: 'claude-sonnet-5-5', apiKey: 'sk-ant-new-key-4321' })
+      })
+    );
+    expect(onStorageChange).toHaveBeenCalled();
+
+    const proposalRow = screen.getByTestId('tool-route-proposal_studio');
+    await user.click(within(proposalRow).getByRole('button', { name: 'Advanced' }));
+    const engine = within(proposalRow).getByLabelText('Proposal Studio provider');
+    expect(within(engine).getByRole('option', { name: /Anthropic Claude/ })).toBeInTheDocument();
+    expect(within(engine).queryByRole('option', { name: 'Gemini only' })).toBeNull();
+    fetchSpy.mockRestore();
   });
 
   it('renders all 10 per-feature AI toggles & model assignment rows and persists disabled features', async () => {

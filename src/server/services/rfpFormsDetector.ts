@@ -1,5 +1,5 @@
 import {
-  getDeepSeekApiKey,
+  hasTextAiKeyForTool,
   getTenderById,
   getTenderExtractedText,
   isAiToolEnabled,
@@ -248,7 +248,7 @@ export async function detectRfpPrescribedFormsWithAi(
   if (
     extractedText.trim().length >= 200 &&
     isAiToolEnabled('proposal_studio') &&
-    getDeepSeekApiKey() &&
+    hasTextAiKeyForTool('proposal_studio') &&
     tryConsumeDailyAiText()
   ) {
     const digest = buildSmartTenderDigest(extractedText, 48_000);

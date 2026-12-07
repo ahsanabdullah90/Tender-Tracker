@@ -16,7 +16,7 @@ Tender Tracker supports the following environment variables (defined in `.env` o
 | `TT_ALLOWED_HOSTS` | `string` (comma list) | *(empty)* | Extra `Host` header names accepted by `localOriginGuard` (`SEC-6`) besides `localhost`, `127.0.0.1` and `[::1]`. Leave empty unless you deliberately expose the console under another name; requests addressed to any other host get `403 FORBIDDEN`. |
 | `TENDER_DATA_DIR` | `string` | `<repo>/data` | Directory where SQLite database, backups, dossiers, and sessions reside. Set to `data-sample` for demo data. |
 | `GEMINI_API_KEY` | `string` | `""` | Google Gemini API key fallback. Can also be set in the UI under **Settings & data → AI & quotas** (persisted sealed in SQLite `app_settings`). |
-| `ANTHROPIC_API_KEY` | `string` | `""` | Optional native Anthropic Claude API key fallback when Text AI Base URL targets `https://api.anthropic.com/v1` (or when `DEEPSEEK_API_KEY` is unset). |
+| `ANTHROPIC_API_KEY` | `string` | `""` | Fallback for the dedicated Claude key when none is saved in the UI (`anthropic_api_key`). It fills the Text AI engine key only when that engine's Base URL is `https://api.anthropic.com/v1`, so it is never sent to DeepSeek. |
 | `DEEPSEEK_API_KEY` | `string` | `""` | Text AI key fallback when no key is saved in the UI (`deepseek_api_key`). |
 | `DEEPSEEK_BASE_URL` | `string` | `https://api.deepseek.com/v1` | Text AI base URL fallback (any OpenAI-compatible endpoint, or `https://api.anthropic.com/v1` for native Claude). |
 | `DEEPSEEK_MODEL` | `string` | `deepseek-flash` | Text AI model fallback. |
@@ -36,6 +36,7 @@ In addition to environment variables, system-level budgets and operational flags
 |---|---|---|
 | `gemini_api_key` | `""` | Google AI Studio API key for multimodal document OCR and text cross-checks (stored sealed, `SEC-8`). |
 | `deepseek_api_key`, `deepseek_base_url`, `deepseek_model` | `""`, `https://api.deepseek.com/v1`, `deepseek-flash` | Text AI engine (DeepSeek, OpenCode Go, any OpenAI-compatible endpoint, or native Anthropic Claude). The key is stored sealed; each value falls back to its `DEEPSEEK_*` environment variable. |
+| `anthropic_api_key`, `anthropic_model` | `""`, `claude-sonnet-5-5` | Dedicated Anthropic Claude key (sealed) and model, used alongside the Text AI engine; the key falls back to `ANTHROPIC_API_KEY`. |
 | `text_ai_fallback_model`, `text_ai_tool_models` | `""`, `{}` | Optional global fallback model ID (`text_ai_fallback_model`) and JSON map of per-feature `enabled` on/off toggles plus model, fallback, protocol, and provider overrides across all 10 AI features (`aiConfigRepo.ts`). |
 | `local_ocr_enabled` | `'true'` | Enables/disables offline `tesseract.js` + `@napi-rs/canvas` OCR fallback (`localOcrService.ts`) when Gemini Vision is unconfigured or over budget. |
 | `ingest_upfront_time_budget_sec` | `300` | Maximum seconds allowed for upfront document fetching during a portal crawl. |

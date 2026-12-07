@@ -15,6 +15,7 @@ import {
   getAiDailySpendCapUsd,
   getAiProcessingWindowConfig,
   getAiUsageSummary,
+  getAnthropicConfig,
   getDeepSeekConfig,
   getGeminiApiKey,
   getTextAiFallbackModel,
@@ -23,6 +24,7 @@ import {
   isAutoPrepareOnTrackEnabled,
   isWithinDeepSeekOffPeakUtc,
   resolveTextAiConfigForTool,
+  setAnthropicConfig,
   setAppSetting,
   setTextAiFallbackModel,
   setTextAiToolModels
@@ -41,6 +43,7 @@ import {
 import {
   aiConfigSchema,
   aiUsageQuerySchema,
+  anthropicConfigSchema,
   extractFileSchema,
   listAiModelsSchema,
   testAiModelSchema,
@@ -53,6 +56,7 @@ export function registerAiRoutes(router: Router): void {
     const maskedKey = maskApiKey(key);
     const deepSeek = getDeepSeekConfig();
     const visionCfg = resolveTextAiConfigForTool('vision_ocr');
+    const claude = getAnthropicConfig();
     res.json({
       configured: Boolean(key),
       maskedKey,
@@ -65,6 +69,12 @@ export function registerAiRoutes(router: Router): void {
         model: deepSeek.model,
         fallbackModel: getTextAiFallbackModel(),
         toolModels: getTextAiToolModels()
+      },
+      anthropic: {
+        configured: Boolean(claude.apiKey),
+        maskedKey: maskApiKey(claude.apiKey),
+        model: claude.model,
+        keySource: claude.keySource
       },
       vision: {
         geminiConfigured: Boolean(key),
@@ -106,6 +116,24 @@ export function registerAiRoutes(router: Router): void {
       fallbackModel: getTextAiFallbackModel(),
       toolModels: getTextAiToolModels(),
       message: cfg.apiKey ? `Text AI Engine (${cfg.model}) saved.` : 'Text AI Engine API key cleared.'
+    });
+  });
+
+  router.post('/ai/anthropic-config', validateBody(anthropicConfigSchema), (req, res) => {
+    const { apiKey, model } = getValidatedBody<InferSchema<typeof anthropicConfigSchema>>(res, req);
+    const cfg = setAnthropicConfig({ apiKey, model });
+    res.json({
+      success: true,
+      configured: Boolean(cfg.apiKey),
+      maskedKey: maskApiKey(cfg.apiKey),
+      model: cfg.model,
+      keySource: cfg.keySource,
+      message:
+        apiKey === undefined
+          ? `Claude model set to ${cfg.model}.`
+          : apiKey
+            ? `Anthropic Claude key saved (${cfg.model}).`
+            : 'Anthropic Claude key removed.'
     });
   });
 

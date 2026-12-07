@@ -1,4 +1,5 @@
 import {
+  getAnthropicConfig,
   getDeepSeekConfig,
   getGeminiApiKey,
   isAiToolEnabled,
@@ -47,18 +48,38 @@ export function normalizeAnthropicVisionMimeType(mimeType: string): AnthropicVis
 
 export type VisionToolId = 'vision_ocr' | 'vault_ocr';
 
-/** True when the Vision tool or default Text AI engine is native Anthropic (`/v1/messages`) with a key. */
-export function isAnthropicVisionConfigured(toolId: VisionToolId = 'vision_ocr'): boolean {
+interface ClaudeVisionConfig {
+  apiKey: string;
+  baseUrl: string;
+  candidateModels: string[];
+  protocol: AiToolProtocolMode;
+}
+
+/**
+ * Claude Vision settings for a Vision tool: the tool's own route when it already resolves to Anthropic
+ * (Claude engine or an Anthropic Text AI engine), otherwise the dedicated Claude key and model, so the
+ * fallback works whatever the default Text AI engine is. `null` when off, Gemini-only, or keyless.
+ */
+function resolveClaudeVisionConfig(toolId: VisionToolId): ClaudeVisionConfig | null {
   const cfg = resolveTextAiConfigForTool(toolId);
-  if (!cfg.enabled || !cfg.apiKey?.trim() || cfg.provider === 'gemini') return false;
-  return detectTextAiProtocol(cfg.baseUrl, cfg.model, cfg.protocol) === 'anthropic';
+  if (!cfg.enabled || cfg.provider === 'gemini') return null;
+  if (cfg.apiKey?.trim() && detectTextAiProtocol(cfg.baseUrl, cfg.model, cfg.protocol) === 'anthropic') {
+    return { apiKey: cfg.apiKey, baseUrl: cfg.baseUrl, candidateModels: cfg.candidateModels, protocol: cfg.protocol };
+  }
+  const claude = getAnthropicConfig();
+  if (!claude.apiKey) return null;
+  return { apiKey: claude.apiKey, baseUrl: claude.baseUrl, candidateModels: [claude.model], protocol: 'anthropic' };
+}
+
+/** True when a Claude key can read scans for this Vision tool (`/v1/messages`). */
+export function isAnthropicVisionConfigured(toolId: VisionToolId = 'vision_ocr'): boolean {
+  return resolveClaudeVisionConfig(toolId) !== null;
 }
 
 /** Configured and at least one candidate model is not cooling down. */
 export function isAnthropicVisionAvailable(toolId: VisionToolId = 'vision_ocr'): boolean {
-  if (!isAnthropicVisionConfigured(toolId)) return false;
-  const cfg = resolveTextAiConfigForTool(toolId);
-  return cfg.candidateModels.some(m => !isTextAiModelInCooldown(m));
+  const cfg = resolveClaudeVisionConfig(toolId);
+  return Boolean(cfg?.candidateModels.some(m => !isTextAiModelInCooldown(m)));
 }
 
 export interface AnthropicVisionParams {
@@ -80,17 +101,17 @@ export async function callAnthropicVisionExtraction(
   params: AnthropicVisionParams,
   configOverride?: VisionConfigOverride
 ): Promise<string | null> {
-  const resolved = resolveTextAiConfigForTool(params.toolId ?? 'vision_ocr');
-  if (!resolved.enabled && !configOverride?.model) return null;
+  const resolved = resolveClaudeVisionConfig(params.toolId ?? 'vision_ocr');
+  if (!resolved && !configOverride?.model) return null;
   const isTestProbe = Boolean(configOverride?.model);
   if (!isTestProbe && isDailySpendCapReached()) {
     console.warn('[ClaudeVision] Daily AI spend cap reached; skipping.');
     return null;
   }
-  const apiKey = (configOverride?.apiKey ?? resolved.apiKey)?.trim();
-  const baseUrl = (configOverride?.baseUrl ?? resolved.baseUrl).trim().replace(/\/+$/, '');
-  const models = configOverride?.model?.trim() ? [configOverride.model.trim()] : resolved.candidateModels;
-  const protocolOverride = configOverride?.protocol ?? resolved.protocol;
+  const apiKey = (configOverride?.apiKey ?? resolved?.apiKey)?.trim();
+  const baseUrl = (configOverride?.baseUrl ?? resolved?.baseUrl ?? '').trim().replace(/\/+$/, '');
+  const models = configOverride?.model?.trim() ? [configOverride.model.trim()] : (resolved?.candidateModels ?? []);
+  const protocolOverride = configOverride?.protocol ?? resolved?.protocol;
   if (!apiKey || models.length === 0) return null;
 
   const mediaType = normalizeAnthropicVisionMimeType(params.mimeType);

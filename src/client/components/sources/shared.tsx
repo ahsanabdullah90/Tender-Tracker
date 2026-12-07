@@ -42,7 +42,7 @@ export interface StorageSummary {
   awaiting_scope_count?: number;
   usd_to_pkr_rate?: number;
   toast_alerts?: { enabled: boolean; minMatchScore: number };
-  /** Upgrade 5.3: Anthropic Text AI engine usable as Vision OCR fallback; `available` is false in cooldown. */
+  /** Claude Vision OCR fallback (dedicated Claude key); `available` is false in cooldown. */
   claude_vision?: { configured: boolean; available: boolean };
   /** OpenAI-compatible Vision OCR (e.g., DeepSeek Flash, MiMo) for images and rasterized PDFs. */
   openai_vision?: { configured: boolean; available: boolean; model?: string };
@@ -54,6 +54,11 @@ export interface StorageSummary {
   text_ai_model?: string;
   text_ai_fallback_model?: string | null;
   text_ai_tool_models?: AiToolRoutingMap;
+  /** Dedicated Anthropic Claude key; `anthropic_key_source` says whether it is its own, the Text AI engine's, or env. */
+  anthropic_configured?: boolean;
+  anthropic_masked_key?: string | null;
+  anthropic_model?: string;
+  anthropic_key_source?: 'own' | 'text_ai' | 'env' | null;
   session_logs?: SessionLogMeta[];
   failed_doc_jobs?: FailedDocumentJobEntry[];
   retention?: {

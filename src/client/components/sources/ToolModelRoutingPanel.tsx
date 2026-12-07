@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   AI_TOOL_DEFINITIONS,
+  CLAUDE_DEFAULT_MODEL,
   DEEPSEEK_V4_DEFAULT_MODEL,
   DEEPSEEK_V4_PRO_MODEL,
   type AiToolId,
@@ -13,6 +14,7 @@ import { asErrorLike } from '../../../shared/errors.js';
 import { Button, Chip, FIELD_INPUT_CLASS } from '../../ui';
 import { apiMutate } from '../../utils/apiClient';
 import { DataSection, Field } from './shared';
+import { CLAUDE_MODEL_DATALIST_ID } from './ClaudeSettingsSection';
 
 interface ToolModelRoutingPanelProps {
   baseUrl: string;
@@ -20,6 +22,9 @@ interface ToolModelRoutingPanelProps {
   toolModels: AiToolRoutingMap;
   fetchedModels: string[];
   textAiConfigured: boolean;
+  /** Dedicated Anthropic Claude key saved; Claude-routed features use it and claudeModel. */
+  claudeConfigured?: boolean;
+  claudeModel?: string;
   saving: boolean;
   dirty: boolean;
   onChangeToolRoute: (toolId: AiToolId, patch: Partial<AiToolRouteConfig>) => void;
@@ -40,6 +45,8 @@ export function ToolModelRoutingPanel({
   toolModels,
   fetchedModels,
   textAiConfigured,
+  claudeConfigured = false,
+  claudeModel = CLAUDE_DEFAULT_MODEL,
   saving,
   dirty,
   onChangeToolRoute,
@@ -60,15 +67,20 @@ export function ToolModelRoutingPanel({
     setExpandedTools(prev => ({ ...prev, [toolId]: !prev[toolId] }));
   };
 
+  // DeepSeek's own endpoint only speaks the OpenAI format, so the API format choice is for other gateways.
+  const showGatewayFormat = !baseUrl.toLowerCase().includes('deepseek.com');
+
   const runToolTest = async (toolId: AiToolId, isVision?: boolean) => {
     const route = toolModels[toolId];
-    const targetModel = route?.model?.trim() || defaultModel.trim();
+    const onClaude = route?.provider === 'claude';
+    const targetModel = route?.model?.trim() || (onClaude ? claudeModel : defaultModel.trim());
     setTestingTool(toolId);
     try {
       const res = await apiMutate<{ ok?: boolean; message?: string }>('/api/ai/test', 'POST', {
         model: targetModel || undefined,
-        baseUrl: baseUrl.trim() || undefined,
-        protocol: route?.protocol ?? 'auto',
+        ...(onClaude
+          ? { provider: 'claude' }
+          : { baseUrl: baseUrl.trim() || undefined, protocol: route?.protocol ?? 'auto' }),
         mode: isVision ? 'vision' : 'text'
       });
       setTestResults(prev => ({
@@ -118,6 +130,8 @@ export function ToolModelRoutingPanel({
             const isOpen = Boolean(expandedTools[tool.id]);
             const outcome = testResults[tool.id];
             const isTesting = testingTool === tool.id;
+            const onClaude = route.provider === 'claude';
+            const engineReady = onClaude ? claudeConfigured : textAiConfigured;
             return (
               <div
                 key={tool.id}
@@ -140,6 +154,9 @@ export function ToolModelRoutingPanel({
                       <Chip tone={tool.privacyClass === 'firm_private' ? 'warn' : 'neutral'}>
                         {tool.privacyClass === 'firm_private' ? 'Firm private' : 'Public'}
                       </Chip>
+                      {onClaude && (
+                        <Chip tone={claudeConfigured ? 'ok' : 'warn'}>Claude{claudeConfigured ? '' : ' (no key)'}</Chip>
+                      )}
                     </div>
                     <p className="mt-0.5 text-xs text-ink-muted">{tool.description}</p>
                   </div>
@@ -147,15 +164,15 @@ export function ToolModelRoutingPanel({
                   <div className="flex flex-wrap items-center gap-2">
                     <input
                       aria-label={`${tool.label} model`}
-                      list="text-ai-model-options"
+                      list={onClaude ? CLAUDE_MODEL_DATALIST_ID : 'text-ai-model-options'}
                       disabled={!isEnabled}
                       value={route.model ?? ''}
                       onChange={e => onChangeToolRoute(tool.id, { model: e.target.value })}
-                      placeholder={`Default (${defaultModel || DEEPSEEK_V4_DEFAULT_MODEL})`}
+                      placeholder={`Default (${onClaude ? claudeModel : defaultModel || DEEPSEEK_V4_DEFAULT_MODEL})`}
                       className={`${FIELD_INPUT_CLASS} w-56 font-mono text-body-sm`}
                     />
                     <Button
-                      disabled={!isEnabled || !textAiConfigured || isTesting}
+                      disabled={!isEnabled || !engineReady || isTesting}
                       onClick={() => void runToolTest(tool.id, tool.isVision)}
                     >
                       {isTesting ? 'Testing…' : 'Test'}
@@ -173,36 +190,39 @@ export function ToolModelRoutingPanel({
                     <Field label="Tool fallback model">
                       <input
                         aria-label={`${tool.label} fallback model`}
-                        list="text-ai-model-options"
+                        list={onClaude ? CLAUDE_MODEL_DATALIST_ID : 'text-ai-model-options'}
                         value={route.fallbackModel ?? ''}
                         onChange={e => onChangeToolRoute(tool.id, { fallbackModel: e.target.value })}
                         placeholder="Inherit global fallback"
                         className={`${FIELD_INPUT_CLASS} font-mono text-body-sm`}
                       />
                     </Field>
-                    <Field label="API protocol">
+                    <Field label="Engine">
                       <select
-                        aria-label={`${tool.label} protocol`}
-                        value={route.protocol ?? 'auto'}
-                        onChange={e => onChangeToolRoute(tool.id, { protocol: e.target.value as AiToolProtocolMode })}
+                        aria-label={`${tool.label} provider`}
+                        value={route.provider ?? 'auto'}
+                        onChange={e => onChangeToolRoute(tool.id, { provider: e.target.value as AiToolProviderMode })}
                         className={FIELD_INPUT_CLASS}
                       >
-                        <option value="auto">Auto-detect</option>
-                        <option value="openai">OpenAI (/chat/completions)</option>
-                        <option value="anthropic">Anthropic (/v1/messages)</option>
+                        <option value="auto">
+                          {tool.supportsGeminiOverride ? 'Auto (Text AI, Gemini fallback)' : 'Auto (Text AI engine)'}
+                        </option>
+                        <option value="text_ai">Text AI engine only</option>
+                        <option value="claude">Anthropic Claude{claudeConfigured ? '' : ' (add key first)'}</option>
+                        {tool.supportsGeminiOverride && <option value="gemini">Gemini only</option>}
                       </select>
                     </Field>
-                    {tool.supportsGeminiOverride && (
-                      <Field label="Engine preference">
+                    {showGatewayFormat && !onClaude && (
+                      <Field label="Gateway API format">
                         <select
-                          aria-label={`${tool.label} provider`}
-                          value={route.provider ?? 'auto'}
-                          onChange={e => onChangeToolRoute(tool.id, { provider: e.target.value as AiToolProviderMode })}
+                          aria-label={`${tool.label} protocol`}
+                          value={route.protocol ?? 'auto'}
+                          onChange={e => onChangeToolRoute(tool.id, { protocol: e.target.value as AiToolProtocolMode })}
                           className={FIELD_INPUT_CLASS}
                         >
-                          <option value="auto">Auto (Text AI, Gemini fallback)</option>
-                          <option value="text_ai">Text AI only / first</option>
-                          <option value="gemini">Gemini only</option>
+                          <option value="auto">Auto-detect</option>
+                          <option value="openai">OpenAI (/chat/completions)</option>
+                          <option value="anthropic">Anthropic (/v1/messages) on this gateway</option>
                         </select>
                       </Field>
                     )}

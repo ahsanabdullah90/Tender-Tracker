@@ -8,6 +8,7 @@
 import { isAiProcessingWindowOpen } from '../../shared/aiSchedule.js';
 import { getPktDateKey } from '../../shared/pktDate.js';
 import { asErrorLike } from '../../shared/errors.js';
+import { isNonGeminiProvider } from '../../shared/aiTools.js';
 import {
   getAiProcessingWindowConfig,
   getAppSetting,
@@ -60,7 +61,7 @@ async function askWorthAi(
   const walCfg = resolveTextAiConfigForTool('worth_a_look');
   if (!walCfg.enabled) return 'unavailable';
   const hasTextAi = Boolean(walCfg.apiKey) && walCfg.provider !== 'gemini';
-  const apiKey = walCfg.provider === 'text_ai' ? null : getGeminiApiKey();
+  const apiKey = isNonGeminiProvider(walCfg.provider) ? null : getGeminiApiKey();
   if ((!hasTextAi && !apiKey) || !isKeywordAssistEnabled() || !tryConsumeDailyAiText()) return 'unavailable';
   const prompt = [
     `A firm bids on Pakistani public tenders in these areas: ${groups.join('; ')}.`,

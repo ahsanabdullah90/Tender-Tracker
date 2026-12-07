@@ -7,7 +7,7 @@ import {
   IngestJob
 } from '../db/repositories/ingestJobsRepo.js';
 import { isAiProcessingWindowOpen } from '../../shared/aiSchedule.js';
-import { getAiProcessingWindowConfig, getDeepSeekApiKey, isAiToolEnabled } from '../db/index.js';
+import { getAiProcessingWindowConfig, hasTextAiKeyForTool, isAiToolEnabled } from '../db/index.js';
 import {
   getTenderById,
   updateTenderFields,
@@ -156,7 +156,7 @@ export async function processJob(
       current.ingestion_status === 'ready' &&
       !current.bid_brief &&
       isAiToolEnabled('auto_brief') &&
-      Boolean(getDeepSeekApiKey()) &&
+      hasTextAiKeyForTool('auto_brief') &&
       isAiProcessingWindowOpen(getAiProcessingWindowConfig());
     const result = await extractFromDocument(buf, doc.mimeType, doc.label || label, {
       title: current.title,

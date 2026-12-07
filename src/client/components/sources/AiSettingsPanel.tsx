@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  CLAUDE_DEFAULT_MODEL,
   DEFAULT_OPENCODE_GO_BASE_URL,
   DEEPSEEK_V4_DEFAULT_MODEL,
   DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS,
@@ -16,6 +17,7 @@ import { ToolModelRoutingPanel } from './ToolModelRoutingPanel';
 import { IngestBudgetsSection } from './IngestBudgetsSection';
 import { AiProcessingWindowsSection } from './AiProcessingWindowsSection';
 import { AiUsageSection } from './AiUsageSection';
+import { ClaudeSettingsSection } from './ClaudeSettingsSection';
 
 interface AiSettingsPanelProps {
   storage: StorageSummary | null;
@@ -49,8 +51,10 @@ export function AiSettingsPanel({
   const [windowsDirty, setWindowsDirty] = useState(false);
   const [usageDirty, setUsageDirty] = useState(false);
   const [keywordDirty, setKeywordDirty] = useState(false);
+  const [claudeDirty, setClaudeDirty] = useState(false);
   const dirty =
     textAiDirty ||
+    claudeDirty ||
     budgetsDirty ||
     windowsDirty ||
     usageDirty ||
@@ -216,7 +220,7 @@ export function AiSettingsPanel({
   return (
     <div className={SETTINGS_SECTIONS_CLASS}>
       <DataSection
-        title="Text AI (DeepSeek, Anthropic Claude or OpenAI-compatible)"
+        title="Text AI engine (DeepSeek, OpenCode Go, OpenRouter)"
         description="Structured text extraction for digital PDFs, DOCX, local OCR cleanup, Paste URL extraction, Firm Vault cards, and Proposal Studio."
       >
         <div className="space-y-3">
@@ -247,7 +251,7 @@ export function AiSettingsPanel({
                 setTextAiDirty(true);
                 if (preset === 'anthropic') {
                   setTextAiBaseUrl('https://api.anthropic.com/v1');
-                  setTextAiModel('claude-sonnet-4-20250514');
+                  setTextAiModel(CLAUDE_DEFAULT_MODEL);
                 } else if (preset === 'opencode_go') {
                   setTextAiBaseUrl(DEFAULT_OPENCODE_GO_BASE_URL);
                   setTextAiModel('deepseek-v4.1-flash');
@@ -268,7 +272,7 @@ export function AiSettingsPanel({
             >
               <option value="deepseek">DeepSeek V4 (deepseek-flash)</option>
               <option value="opencode_go">OpenCode Go (opencode.ai/zen/go/v1)</option>
-              <option value="anthropic">Anthropic Claude (claude-sonnet-4-20250514)</option>
+              <option value="anthropic">Anthropic Claude ({CLAUDE_DEFAULT_MODEL})</option>
               <option value="custom">OpenRouter or custom OpenAI-compatible</option>
             </select>
           </Field>
@@ -356,12 +360,21 @@ export function AiSettingsPanel({
         </div>
       </DataSection>
 
+      <ClaudeSettingsSection
+        storage={storage}
+        onStorageChange={onStorageChange}
+        onMessage={onMessage}
+        onDirtyChange={setClaudeDirty}
+      />
+
       <ToolModelRoutingPanel
         baseUrl={textAiBaseUrl}
         defaultModel={textAiModel}
         toolModels={toolModels}
         fetchedModels={fetchedModels}
         textAiConfigured={Boolean(storage?.text_ai_configured)}
+        claudeConfigured={Boolean(storage?.anthropic_configured)}
+        claudeModel={storage?.anthropic_model || CLAUDE_DEFAULT_MODEL}
         saving={textAiSaving}
         dirty={textAiDirty}
         onChangeToolRoute={updateToolRoute}
@@ -402,7 +415,7 @@ export function AiSettingsPanel({
                 <Chip tone="warn">Cooling down after a rate limit or server error</Chip>
               )
             ) : (
-              <Chip>Off (set Text AI to Anthropic Claude to enable)</Chip>
+              <Chip>Off (add a key in the Anthropic Claude card to enable)</Chip>
             )}
           </div>
           <div data-testid="openai-vision-status" className="flex flex-wrap items-center gap-2 text-sm">
