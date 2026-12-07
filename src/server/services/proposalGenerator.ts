@@ -9,6 +9,7 @@ import {
   getNextDraftVersion,
   getProposalDraftById,
   getTenderById,
+  isAiToolEnabled,
   listProposalDrafts,
   listRfpForms,
   updateProposalDraft
@@ -369,7 +370,7 @@ export async function redraftProposalSection(params: {
     .filter(Boolean)
     .join('\n\n');
 
-  if (getDeepSeekApiKey() && tryConsumeDailyAiText()) {
+  if (isAiToolEnabled('proposal_studio') && getDeepSeekApiKey() && tryConsumeDailyAiText()) {
     const out = await callTextAiCompletion({
       systemPrompt,
       userPrompt,
@@ -382,7 +383,7 @@ export async function redraftProposalSection(params: {
       markdown = out.trim();
       mode = 'ai';
     }
-  } else {
+  } else if (isAiToolEnabled('proposal_studio')) {
     const geminiKey = getGeminiApiKey();
     if (getAppSetting('allow_gemini_firm_private') === 'true' && geminiKey && tryConsumeDailyAiText()) {
       const client = getAiClient(geminiKey);

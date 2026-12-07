@@ -4,6 +4,8 @@ export const AI_TOOL_IDS = [
   'proposal_studio',
   'gap_analysis',
   'vault_extract',
+  'vault_ocr',
+  'auto_brief',
   'tender_summary',
   'keyword_assist',
   'worth_a_look',
@@ -17,6 +19,7 @@ export type AiToolProviderMode = 'auto' | 'text_ai' | 'gemini';
 export type AiToolProtocolMode = 'auto' | 'openai' | 'anthropic';
 
 export interface AiToolRouteConfig {
+  enabled?: boolean;
   model?: string;
   fallbackModel?: string;
   provider?: AiToolProviderMode;
@@ -55,6 +58,22 @@ export const AI_TOOL_DEFINITIONS: readonly AiToolDefinition[] = [
     description: 'Extracts project credentials, CVs, and statutory cards from uploaded docs.',
     privacyClass: 'firm_private',
     supportsGeminiOverride: false
+  },
+  {
+    id: 'vault_ocr',
+    label: 'Firm Vault Scan OCR',
+    description: 'Reads scanned PDFs and certificate images (PEC, SECP, NTN, completion certs) uploaded to Firm Vault.',
+    privacyClass: 'firm_private',
+    supportsGeminiOverride: false,
+    isVision: true
+  },
+  {
+    id: 'auto_brief',
+    label: 'Auto-Brief Inbox Documents',
+    description:
+      'Automatically extracts BidBrief and First-Look summary when Inbox documents download in the background.',
+    privacyClass: 'public_tender',
+    supportsGeminiOverride: true
   },
   {
     id: 'tender_summary',
@@ -101,6 +120,8 @@ export const DEFAULT_OPENCODE_GO_BASE_URL = 'https://opencode.ai/zen/go/v1';
 export const DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS: AiToolRoutingMap = {
   proposal_studio: { model: DEEPSEEK_V4_PRO_MODEL, fallbackModel: DEEPSEEK_V4_DEFAULT_MODEL },
   gap_analysis: { model: DEEPSEEK_V4_PRO_MODEL, fallbackModel: DEEPSEEK_V4_DEFAULT_MODEL },
+  auto_brief: { model: DEEPSEEK_V4_DEFAULT_MODEL, provider: 'text_ai' },
+  vault_ocr: { model: DEEPSEEK_V4_DEFAULT_MODEL, provider: 'text_ai' },
   vision_ocr: { model: DEEPSEEK_V4_DEFAULT_MODEL, provider: 'text_ai' }
 };
 

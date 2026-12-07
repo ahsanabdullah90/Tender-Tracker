@@ -310,7 +310,7 @@ Saves or clears the Google AI Studio API key in the `app_settings` SQLite table.
 
 ### `POST /api/ai/text-config`
 Configures or clears the Text AI Engine (`deepseek_api_key`, `deepseek_base_url`, `deepseek_model`, `text_ai_fallback_model`, `text_ai_tool_models`) in `app_settings` (enforcing `SEC-5` external HTTP(S) validation on `baseUrl` and validating every `AiToolId` in `toolModels`).
-- **Request Body**: `{"apiKey": "sk-...", "baseUrl": "https://api.deepseek.com/v1", "model": "deepseek-flash", "fallbackModel": "deepseek-flash", "toolModels": {"proposal_studio": {"model": "deepseek-v4-pro"}}}`
+- **Request Body**: `{"apiKey": "sk-...", "baseUrl": "https://api.deepseek.com/v1", "model": "deepseek-flash", "fallbackModel": "deepseek-flash", "toolModels": {"proposal_studio": {"model": "deepseek-v4-pro"}, "auto_brief": {"enabled": true, "model": "deepseek-flash"}}}` (`enabled: false` disables a feature cleanly across both Text AI and Gemini fallbacks).
 - **Response**: `200 OK` (`{"success": true, "configured": true, "maskedKey": "...", "baseUrl": "...", "model": "...", "fallbackModel": ..., "toolModels": {...}}`).
 
 ### `POST /api/ai/models`

@@ -80,7 +80,7 @@ export function UploadDocumentsDialog({
           <input
             type="file"
             multiple
-            accept=".pdf,.docx,.txt,.md"
+            accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp"
             className="sr-only"
             tabIndex={-1}
             disabled={uploading || !canUpload}

@@ -91,6 +91,9 @@ export async function callTextAiCompletionDetailed(
   configOverride?: Partial<TextAiConfig>
 ): Promise<TextAiCompletionResult | null> {
   const resolved = resolveTextAiConfigForTool(params.toolId);
+  if (params.toolId && !resolved.enabled && !configOverride?.model) {
+    return null;
+  }
   const apiKey = (configOverride?.apiKey ?? resolved.apiKey)?.trim();
   const baseUrl = (configOverride?.baseUrl ?? resolved.baseUrl).trim().replace(/\/+$/, '');
   const models = configOverride?.model?.trim() ? [configOverride.model.trim()] : resolved.candidateModels;

@@ -36,7 +36,7 @@ In addition to environment variables, system-level budgets and operational flags
 |---|---|---|
 | `gemini_api_key` | `""` | Google AI Studio API key for multimodal document OCR and text cross-checks (stored sealed, `SEC-8`). |
 | `deepseek_api_key`, `deepseek_base_url`, `deepseek_model` | `""`, `https://api.deepseek.com/v1`, `deepseek-flash` | Text AI engine (DeepSeek, OpenCode Go, any OpenAI-compatible endpoint, or native Anthropic Claude). The key is stored sealed; each value falls back to its `DEEPSEEK_*` environment variable. |
-| `text_ai_fallback_model`, `text_ai_tool_models` | `""`, `{}` | Optional global fallback model ID (`text_ai_fallback_model`) and JSON map of per-tool model, fallback, protocol, and provider overrides across all 8 AI tools (`aiConfigRepo.ts`). |
+| `text_ai_fallback_model`, `text_ai_tool_models` | `""`, `{}` | Optional global fallback model ID (`text_ai_fallback_model`) and JSON map of per-feature `enabled` on/off toggles plus model, fallback, protocol, and provider overrides across all 10 AI features (`aiConfigRepo.ts`). |
 | `local_ocr_enabled` | `'true'` | Enables/disables offline `tesseract.js` + `@napi-rs/canvas` OCR fallback (`localOcrService.ts`) when Gemini Vision is unconfigured or over budget. |
 | `ingest_upfront_time_budget_sec` | `300` | Maximum seconds allowed for upfront document fetching during a portal crawl. |
 | `ingest_max_file_mb` | `25` | Maximum allowable document download size in megabytes. |

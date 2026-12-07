@@ -63,6 +63,7 @@ export const aiConfigSchema = v.object({
 });
 
 const toolRouteEntrySchema = v.object({
+  enabled: v.optional(v.boolean()),
   model: v.optional(v.nullish(v.string({ trim: true, maxLength: 160 }))),
   fallbackModel: v.optional(v.nullish(v.string({ trim: true, maxLength: 160 }))),
   provider: v.optional(v.oneOf(['auto', 'text_ai', 'gemini'] as const)),
@@ -82,6 +83,7 @@ const toolModelsMapSchema: Schema<AiToolRoutingMap> = (input, field = 'toolModel
     const parsed = toolRouteEntrySchema(rawVal, `${field}.${key}`);
     if (!parsed.ok) return parsed;
     const clean: AiToolRouteConfig = {};
+    if (parsed.value.enabled === false) clean.enabled = false;
     if (typeof parsed.value.model === 'string' && parsed.value.model) clean.model = parsed.value.model;
     if (typeof parsed.value.fallbackModel === 'string' && parsed.value.fallbackModel) {
       clean.fallbackModel = parsed.value.fallbackModel;

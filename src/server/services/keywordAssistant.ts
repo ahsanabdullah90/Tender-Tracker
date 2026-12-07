@@ -323,12 +323,12 @@ function buildStarterResult(
 }
 
 export async function suggestKeywords(req: KeywordSuggestRequest): Promise<KeywordSuggestResult> {
-  if (!isKeywordAssistEnabled()) {
+  const kwCfg = resolveTextAiConfigForTool('keyword_assist');
+  if (!isKeywordAssistEnabled() || !kwCfg.enabled) {
     return result('disabled', { message: 'AI keyword suggestions are turned off in Settings → AI.' });
   }
-  const kwCfg = resolveTextAiConfigForTool('keyword_assist');
   const hasTextAi = Boolean(kwCfg.apiKey) && kwCfg.provider !== 'gemini';
-  const apiKey = getGeminiApiKey();
+  const apiKey = kwCfg.provider === 'text_ai' ? null : getGeminiApiKey();
   if (!hasTextAi && !apiKey) {
     return result('no_key', { message: 'Add a Text AI or Gemini API key in Settings → AI to get suggestions.' });
   }

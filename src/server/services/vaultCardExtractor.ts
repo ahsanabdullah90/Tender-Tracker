@@ -9,12 +9,14 @@ import {
   getProposalDraftById,
   getTenderBidTeam,
   getTenderById,
+  isAiToolEnabled,
   listCompanies,
   listKnowledgeCards,
   upsertKnowledgeCard
 } from '../db/index.js';
-import { extractDocumentText } from './documentExtractor.js';
+import { extractDocumentText, printableLength } from './documentExtractor.js';
 import { tryConsumeDailyAiText } from './ingestBudget.js';
+import { extractVaultScanText } from './ragService.js';
 import { callTextAiCompletion } from './textAiClient.js';
 import {
   cleanSnippet,
@@ -64,7 +66,12 @@ async function readVaultDocumentText(item: KnowledgeBaseItem): Promise<string> {
       return buf.toString('utf8');
     }
     const parsed = await extractDocumentText(buf, item.mime_type);
-    return parsed.text || '';
+    const text = parsed.text || '';
+    if (printableLength(text) < 120 && (item.mime_type === 'application/pdf' || item.mime_type?.startsWith('image/'))) {
+      const scanText = await extractVaultScanText(buf, item.mime_type);
+      if (scanText) return scanText;
+    }
+    return text;
   } catch {
     return '';
   }
@@ -86,21 +93,21 @@ export async function extractCardsFromVaultDocument(itemId: string): Promise<Vau
   let method: 'ai' | 'deterministic' = 'deterministic';
   let candidates: CandidateVaultCard[] = [];
 
-  if (getDeepSeekApiKey() && tryConsumeDailyAiText()) {
+  if (isAiToolEnabled('vault_extract') && getDeepSeekApiKey() && tryConsumeDailyAiText()) {
     const rawAi = await callTextAiCompletion({
       privacyClass: 'firm_private',
       toolId: 'vault_extract',
       jsonMode: true,
       temperature: 0.1,
       systemPrompt:
-        'You extract factual Firm Vault knowledge cards from company documents. Never invent facts, dates, values, or registrations not grounded in the source text. Return strict JSON: {"cards":[{"card_type":"project_credential|personnel_cv|statutory_proof|methodology_block|boilerplate_block","title":"...","valid_until":"YYYY-MM-DD or null","fields":{"summary":"..."}}]}. Maximum 6 cards.',
-      userPrompt: `Document title: ${item.title}\nDocument kind: ${item.doc_kind}\n\nSource text:\n${text.slice(0, 12_000)}`
+        'You extract factual Firm Vault knowledge cards from company documents. Never invent facts, dates, values, or registrations not grounded in the source text. Return strict JSON: {"cards":[{"card_type":"project_credential|personnel_cv|statutory_proof|methodology_block|boilerplate_block","title":"...","valid_until":"YYYY-MM-DD or null","fields":{"summary":"..."}}]}. Maximum 12 cards.',
+      userPrompt: `Document title: ${item.title}\nDocument kind: ${item.doc_kind}\n\nSource text:\n${text.slice(0, 48_000)}`
     });
 
     const parsed = parseJsonObjectSafe(rawAi);
     const rawCards = Array.isArray(parsed?.cards) ? parsed.cards : [];
     const aiCandidates: CandidateVaultCard[] = [];
-    for (const c of rawCards.slice(0, 6)) {
+    for (const c of rawCards.slice(0, 12)) {
       if (!c || typeof c !== 'object') continue;
       const cardType =
         typeof c.card_type === 'string' && VALID_CARD_TYPE_SET.has(c.card_type)

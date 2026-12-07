@@ -86,8 +86,8 @@ export function ToolModelRoutingPanel({
 
   return (
     <DataSection
-      title="Per-tool model assignment"
-      description="Assign a specialized model to each tool (e.g. deepseek-v4-pro for Proposal Studio & Gap Analysis, deepseek-flash for fast summaries, keywords, and Vision OCR). Blank inherits your default model."
+      title="Per-feature AI toggles & model assignment"
+      description="Turn individual AI features on or off and assign a specialized model to each tool (e.g. deepseek-v4-pro for Proposal Studio & Gap Analysis, deepseek-flash for Auto-Brief, Vault OCR, keywords, and Vision OCR). Blank inherits your default model."
     >
       <datalist id="text-ai-model-options">
         {suggestions.map(id => (
@@ -109,14 +109,28 @@ export function ToolModelRoutingPanel({
         <div className="divide-y divide-line rounded-lg border border-line bg-surface">
           {AI_TOOL_DEFINITIONS.map(tool => {
             const route = toolModels[tool.id] ?? {};
+            const isEnabled = route.enabled !== false;
             const isOpen = Boolean(expandedTools[tool.id]);
             const outcome = testResults[tool.id];
             const isTesting = testingTool === tool.id;
             return (
-              <div key={tool.id} data-testid={`tool-route-${tool.id}`} className="space-y-2 p-3">
+              <div
+                key={tool.id}
+                data-testid={`tool-route-${tool.id}`}
+                className={`space-y-2 p-3 ${isEnabled ? '' : 'opacity-70'}`}
+              >
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-ink">
+                        <input
+                          type="checkbox"
+                          checked={isEnabled}
+                          aria-label={`Enable ${tool.label}`}
+                          onChange={e => onChangeToolRoute(tool.id, { enabled: e.target.checked })}
+                        />
+                        <span>{isEnabled ? 'On' : 'Off'}</span>
+                      </label>
                       <span className="text-sm font-semibold text-ink">{tool.label}</span>
                       <Chip tone={tool.privacyClass === 'firm_private' ? 'warn' : 'neutral'}>
                         {tool.privacyClass === 'firm_private' ? 'Firm private' : 'Public'}
@@ -129,13 +143,14 @@ export function ToolModelRoutingPanel({
                     <input
                       aria-label={`${tool.label} model`}
                       list="text-ai-model-options"
+                      disabled={!isEnabled}
                       value={route.model ?? ''}
                       onChange={e => onChangeToolRoute(tool.id, { model: e.target.value })}
                       placeholder={`Default (${defaultModel || DEEPSEEK_V4_DEFAULT_MODEL})`}
                       className={`${FIELD_INPUT_CLASS} w-56 font-mono text-body-sm`}
                     />
                     <Button
-                      disabled={!textAiConfigured || isTesting}
+                      disabled={!isEnabled || !textAiConfigured || isTesting}
                       onClick={() => void runToolTest(tool.id, tool.isVision)}
                     >
                       {isTesting ? 'Testing…' : 'Test'}

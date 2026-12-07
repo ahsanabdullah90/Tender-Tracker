@@ -168,6 +168,7 @@ export function AiSettingsPanel({
     setToolModels(prev => {
       const merged: AiToolRouteConfig = { ...prev[toolId], ...patch };
       const cleaned: AiToolRouteConfig = {};
+      if (merged.enabled === false) cleaned.enabled = false;
       if (merged.model?.trim()) cleaned.model = merged.model;
       if (merged.fallbackModel?.trim()) cleaned.fallbackModel = merged.fallbackModel;
       if (merged.provider && merged.provider !== 'auto') cleaned.provider = merged.provider;

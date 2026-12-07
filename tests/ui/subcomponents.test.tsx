@@ -246,7 +246,7 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
     expect(screen.getByTestId('claude-vision-status')).toHaveTextContent('Cooling down');
   });
 
-  it('renders all 8 per-tool model assignment rows and applies DeepSeek V4 split preset', async () => {
+  it('renders all 10 per-feature AI toggles & model assignment rows and persists disabled features', async () => {
     const user = userEvent.setup();
     render(
       <AiSettingsPanel
@@ -260,6 +260,8 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
     expect(screen.getByTestId('tool-route-proposal_studio')).toBeInTheDocument();
     expect(screen.getByTestId('tool-route-gap_analysis')).toBeInTheDocument();
     expect(screen.getByTestId('tool-route-vault_extract')).toBeInTheDocument();
+    expect(screen.getByTestId('tool-route-vault_ocr')).toBeInTheDocument();
+    expect(screen.getByTestId('tool-route-auto_brief')).toBeInTheDocument();
     expect(screen.getByTestId('tool-route-tender_summary')).toBeInTheDocument();
     expect(screen.getByTestId('tool-route-keyword_assist')).toBeInTheDocument();
     expect(screen.getByTestId('tool-route-worth_a_look')).toBeInTheDocument();
@@ -276,6 +278,8 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
         toolModels: {
           proposal_studio: { model: 'deepseek-v4-pro', fallbackModel: 'deepseek-flash' },
           gap_analysis: { model: 'deepseek-v4-pro', fallbackModel: 'deepseek-flash' },
+          auto_brief: { model: 'deepseek-flash', provider: 'text_ai' },
+          vault_ocr: { model: 'deepseek-flash', provider: 'text_ai' },
           vision_ocr: { model: 'deepseek-flash', provider: 'text_ai' }
         }
       })
@@ -284,8 +288,20 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
     await user.click(screen.getByRole('button', { name: 'Apply DeepSeek V4 split' }));
     expect(screen.getByLabelText('Proposal Studio model')).toHaveValue('deepseek-v4-pro');
     expect(screen.getByLabelText('Compliance Gap Analyzer model')).toHaveValue('deepseek-v4-pro');
+    expect(screen.getByLabelText('Auto-Brief Inbox Documents model')).toHaveValue('deepseek-flash');
+    expect(screen.getByLabelText('Firm Vault Scan OCR model')).toHaveValue('deepseek-flash');
     expect(screen.getByLabelText('Scanned Document Vision OCR model')).toHaveValue('deepseek-flash');
     expect(fetchMock).toHaveBeenCalledWith('/api/ai/text-config', expect.objectContaining({ method: 'POST' }));
+
+    // Toggling a feature Off disables its model input and persists enabled: false on save
+    await user.click(screen.getByLabelText('Enable Auto-Brief Inbox Documents'));
+    expect(screen.getByLabelText('Auto-Brief Inbox Documents model')).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Save tool routing' }));
+    const lastCall = fetchMock.mock.calls.at(-1);
+    const savedBody = JSON.parse(String(lastCall?.[1]?.body)) as {
+      toolModels: Record<string, { enabled?: boolean }>;
+    };
+    expect(savedBody.toolModels.auto_brief.enabled).toBe(false);
   });
 
   it('preserves dirty webhook edits in AlertsExportPanel when storage prop reloads', async () => {

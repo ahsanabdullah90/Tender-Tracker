@@ -5,11 +5,21 @@ import {
   FIRM_VAULT_DIR,
   createKnowledgeItem,
   deleteKnowledgeItem,
+  isAiToolEnabled,
   listChunksForRetrieval,
   replaceItemChunks
 } from '../db/index.js';
-import { extractDocumentText } from './documentExtractor.js';
+import { extractDocumentText, printableLength } from './documentExtractor.js';
 import { detectExtensionAndMime } from './dossierManager.js';
+import { tryConsumeDailyVision } from './ingestBudget.js';
+import { extractTextWithLocalOcr, isLocalOcrEnabled } from './localOcrService.js';
+import { parseAiJsonObject } from './ocrResponseParser.js';
+import {
+  callAnthropicVisionExtraction,
+  callOpenAiVisionExtraction,
+  isAnthropicVisionAvailable,
+  isOpenAiVisionAvailable
+} from './textAiClient.js';
 import {
   computeFastSemanticEmbedding,
   cosineSimilarity,
@@ -68,6 +78,68 @@ function sanitizeFilename(name: string): string {
   return base || `doc-${Date.now()}.bin`;
 }
 
+const VAULT_SCAN_OCR_PROMPT =
+  'Transcribe all factual text, headings, certificate/registration numbers (PEC, NTN, SECP, STRN, PRA, SRB, KPRA), issue and expiry dates, project titles, client names, contract values, and personnel qualifications from this company document. Return strict JSON: {"text": "..."}.';
+
+function extractScanTextPayload(raw: string | null | undefined): string {
+  if (!raw || !raw.trim()) return '';
+  const parsed = parseAiJsonObject<{ text?: unknown }>(raw);
+  if (parsed && typeof parsed.text === 'string' && parsed.text.trim()) {
+    return parsed.text.trim();
+  }
+  return raw.trim();
+}
+
+/**
+ * Extracts readable text from a scanned Firm Vault PDF or certificate image using the
+ * assigned `vault_ocr` Vision model (never Gemini, preserving `firm_private` isolation),
+ * falling back to offline Tesseract OCR (`DOC-11`) when Vision is off, unconfigured, or fails.
+ */
+export async function extractVaultScanText(
+  buffer: Buffer,
+  mimeType: string,
+  opts: { rasterizePdf?: (buf: Buffer, maxPages?: number) => Promise<Buffer[]> } = {}
+): Promise<string> {
+  const cleanMime = (mimeType || '').split(';')[0].trim().toLowerCase();
+  const isPdfOrImage = cleanMime === 'application/pdf' || cleanMime.startsWith('image/');
+  if (!isPdfOrImage || !buffer || buffer.length === 0) return '';
+
+  if (isAiToolEnabled('vault_ocr')) {
+    if (isOpenAiVisionAvailable('vault_ocr') && tryConsumeDailyVision()) {
+      const res = await callOpenAiVisionExtraction({
+        toolId: 'vault_ocr',
+        buffer,
+        mimeType: cleanMime,
+        maxPdfPages: 5,
+        userPrompt: VAULT_SCAN_OCR_PROMPT,
+        ...(opts.rasterizePdf ? { rasterizePdf: opts.rasterizePdf } : {})
+      });
+      const text = extractScanTextPayload(res?.text);
+      if (text) return text;
+    } else if (isAnthropicVisionAvailable('vault_ocr') && tryConsumeDailyVision()) {
+      const raw = await callAnthropicVisionExtraction({
+        toolId: 'vault_ocr',
+        base64Data: buffer.toString('base64'),
+        mimeType: cleanMime,
+        userPrompt: VAULT_SCAN_OCR_PROMPT
+      });
+      const text = extractScanTextPayload(raw);
+      if (text) return text;
+    }
+  }
+
+  if (isLocalOcrEnabled()) {
+    try {
+      const local = await extractTextWithLocalOcr(buffer, cleanMime);
+      if (local?.text?.trim()) return local.text.trim();
+    } catch {
+      /* offline OCR fallback is best-effort */
+    }
+  }
+
+  return '';
+}
+
 export async function ingestKnowledgeDocument(params: {
   companyId: string;
   title: string;
@@ -112,6 +184,13 @@ export async function ingestKnowledgeDocument(params: {
       extractedText = doc.text || '';
     } catch {
       extractedText = '';
+    }
+    if (
+      printableLength(extractedText) < 120 &&
+      (effectiveMime === 'application/pdf' || effectiveMime.startsWith('image/'))
+    ) {
+      const scanText = await extractVaultScanText(params.buffer, effectiveMime);
+      if (scanText) extractedText = scanText;
     }
   }
 

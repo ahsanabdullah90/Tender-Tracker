@@ -56,8 +56,9 @@ async function askWorthAi(
   groups: string[]
 ): Promise<Set<number> | 'unavailable' | 'failed'> {
   const walCfg = resolveTextAiConfigForTool('worth_a_look');
+  if (!walCfg.enabled) return 'unavailable';
   const hasTextAi = Boolean(walCfg.apiKey) && walCfg.provider !== 'gemini';
-  const apiKey = getGeminiApiKey();
+  const apiKey = walCfg.provider === 'text_ai' ? null : getGeminiApiKey();
   if ((!hasTextAi && !apiKey) || !isKeywordAssistEnabled() || !tryConsumeDailyAiText()) return 'unavailable';
   const prompt = [
     `A firm bids on Pakistani public tenders in these areas: ${groups.join('; ')}.`,

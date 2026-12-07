@@ -1,4 +1,4 @@
-import { getDeepSeekConfig, getGeminiApiKey, resolveTextAiConfigForTool } from '../db/index.js';
+import { getDeepSeekConfig, getGeminiApiKey, isAiToolEnabled, resolveTextAiConfigForTool } from '../db/index.js';
 import type { AiToolProtocolMode } from '../../shared/aiTools.js';
 import { asErrorLike } from '../../shared/errors.js';
 import { rasterizePdfDefault } from './localOcrService.js';
@@ -38,21 +38,24 @@ export function normalizeAnthropicVisionMimeType(mimeType: string): AnthropicVis
     : null;
 }
 
+export type VisionToolId = 'vision_ocr' | 'vault_ocr';
+
 /** True when the Vision tool or default Text AI engine is native Anthropic (`/v1/messages`) with a key. */
-export function isAnthropicVisionConfigured(): boolean {
-  const cfg = resolveTextAiConfigForTool('vision_ocr');
-  if (!cfg.apiKey?.trim() || cfg.provider === 'gemini') return false;
+export function isAnthropicVisionConfigured(toolId: VisionToolId = 'vision_ocr'): boolean {
+  const cfg = resolveTextAiConfigForTool(toolId);
+  if (!cfg.enabled || !cfg.apiKey?.trim() || cfg.provider === 'gemini') return false;
   return detectTextAiProtocol(cfg.baseUrl, cfg.model, cfg.protocol) === 'anthropic';
 }
 
 /** Configured and at least one candidate model is not cooling down. */
-export function isAnthropicVisionAvailable(): boolean {
-  if (!isAnthropicVisionConfigured()) return false;
-  const cfg = resolveTextAiConfigForTool('vision_ocr');
+export function isAnthropicVisionAvailable(toolId: VisionToolId = 'vision_ocr'): boolean {
+  if (!isAnthropicVisionConfigured(toolId)) return false;
+  const cfg = resolveTextAiConfigForTool(toolId);
   return cfg.candidateModels.some(m => !isTextAiModelInCooldown(m));
 }
 
 export interface AnthropicVisionParams {
+  toolId?: VisionToolId;
   base64Data: string;
   mimeType: string;
   systemPrompt?: string;
@@ -70,7 +73,8 @@ export async function callAnthropicVisionExtraction(
   params: AnthropicVisionParams,
   configOverride?: VisionConfigOverride
 ): Promise<string | null> {
-  const resolved = resolveTextAiConfigForTool('vision_ocr');
+  const resolved = resolveTextAiConfigForTool(params.toolId ?? 'vision_ocr');
+  if (!resolved.enabled && !configOverride?.model) return null;
   const apiKey = (configOverride?.apiKey ?? resolved.apiKey)?.trim();
   const baseUrl = (configOverride?.baseUrl ?? resolved.baseUrl).trim().replace(/\/+$/, '');
   const models = configOverride?.model?.trim() ? [configOverride.model.trim()] : resolved.candidateModels;
@@ -166,27 +170,29 @@ export function normalizeOpenAiVisionImageMime(mimeType: string): OpenAiVisionIm
 
 /**
  * True when an OpenAI-compatible Vision model (e.g. `deepseek-flash` or an explicitly assigned
- * multimodal model on `vision_ocr`) can read scanned images and rasterized PDFs.
+ * multimodal model on `vision_ocr` / `vault_ocr`) can read scanned images and rasterized PDFs.
  */
-export function isOpenAiVisionConfigured(): boolean {
-  const cfg = resolveTextAiConfigForTool('vision_ocr');
-  if (!cfg.apiKey?.trim() || cfg.provider === 'gemini' || !cfg.baseUrl) return false;
+export function isOpenAiVisionConfigured(toolId: VisionToolId = 'vision_ocr'): boolean {
+  const cfg = resolveTextAiConfigForTool(toolId);
+  if (!cfg.enabled || !cfg.apiKey?.trim() || cfg.provider === 'gemini' || !cfg.baseUrl) return false;
   if (detectTextAiProtocol(cfg.baseUrl, cfg.model, cfg.protocol) !== 'openai') return false;
   return cfg.hasExplicitModel || cfg.provider === 'text_ai' || KNOWN_OPENAI_VISION_MODEL_RX.test(cfg.model);
 }
 
-export function isOpenAiVisionAvailable(): boolean {
-  if (!isOpenAiVisionConfigured()) return false;
-  const cfg = resolveTextAiConfigForTool('vision_ocr');
+export function isOpenAiVisionAvailable(toolId: VisionToolId = 'vision_ocr'): boolean {
+  if (!isOpenAiVisionConfigured(toolId)) return false;
+  const cfg = resolveTextAiConfigForTool(toolId);
   return cfg.candidateModels.some(m => !isTextAiModelInCooldown(m));
 }
 
 /** True when any Vision OCR engine (Gemini, Anthropic Claude, or OpenAI-compatible Vision) is ready. */
 export function hasAnyVisionEngineConfigured(): boolean {
-  return Boolean(getGeminiApiKey() || isAnthropicVisionConfigured() || isOpenAiVisionConfigured());
+  const geminiReady = Boolean(getGeminiApiKey()) && isAiToolEnabled('vision_ocr');
+  return geminiReady || isAnthropicVisionConfigured('vision_ocr') || isOpenAiVisionConfigured('vision_ocr');
 }
 
 export interface OpenAiVisionParams {
+  toolId?: VisionToolId;
   buffer: Buffer;
   mimeType: string;
   systemPrompt?: string;
@@ -206,7 +212,8 @@ export async function callOpenAiVisionExtraction(
   configOverride?: VisionConfigOverride
 ): Promise<{ text: string; model: string } | null> {
   const baseCfg = getDeepSeekConfig();
-  const resolved = resolveTextAiConfigForTool('vision_ocr');
+  const resolved = resolveTextAiConfigForTool(params.toolId ?? 'vision_ocr');
+  if (!resolved.enabled && !configOverride?.model) return null;
   const apiKey = (configOverride?.apiKey ?? resolved.apiKey ?? baseCfg.apiKey)?.trim();
   const baseUrl = (configOverride?.baseUrl ?? resolved.baseUrl).trim().replace(/\/+$/, '');
   const models = configOverride?.model?.trim() ? [configOverride.model.trim()] : resolved.candidateModels;

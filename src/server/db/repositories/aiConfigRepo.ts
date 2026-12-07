@@ -20,6 +20,9 @@ function sanitizeToolRouteConfig(raw: unknown): AiToolRouteConfig | null {
   const obj = raw as Record<string, unknown>;
   const clean: AiToolRouteConfig = {};
 
+  if (obj.enabled === false) {
+    clean.enabled = false;
+  }
   if (typeof obj.model === 'string' && obj.model.trim()) {
     clean.model = obj.model.trim().slice(0, 160);
   }
@@ -85,6 +88,7 @@ export function setTextAiToolModels(map: AiToolRoutingMap | null): AiToolRouting
 }
 
 export interface ResolvedToolAiConfig {
+  enabled: boolean;
   apiKey: string | null;
   baseUrl: string;
   model: string;
@@ -94,8 +98,12 @@ export interface ResolvedToolAiConfig {
   hasExplicitModel: boolean;
 }
 
+export function isAiToolEnabled(toolId: AiToolId): boolean {
+  return getTextAiToolModels()[toolId]?.enabled !== false;
+}
+
 /**
- * Resolves the effective Text AI provider, model chain, protocol, and override flags
+ * Resolves the effective Text AI enabled flag, provider, model chain, protocol, and override flags
  * for a given `toolId` (or the default engine when `toolId` is omitted).
  */
 export function resolveTextAiConfigForTool(toolId?: AiToolId): ResolvedToolAiConfig {
@@ -115,6 +123,7 @@ export function resolveTextAiConfigForTool(toolId?: AiToolId): ResolvedToolAiCon
   }
 
   return {
+    enabled: toolCfg?.enabled !== false,
     apiKey: baseCfg.apiKey,
     baseUrl: baseCfg.baseUrl,
     model: primaryModel,

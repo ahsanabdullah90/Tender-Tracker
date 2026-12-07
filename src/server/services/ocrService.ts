@@ -1,5 +1,6 @@
-import { getDeepSeekApiKey, getGeminiApiKey, resolveTextAiConfigForTool } from '../db/index.js';
+import { getDeepSeekApiKey, getGeminiApiKey, isAiToolEnabled, resolveTextAiConfigForTool } from '../db/index.js';
 import { extractMarkdownLinks, resolveAntiHallucinatedUrl } from '../domain/detailDiscovery.js';
+import { buildSmartTenderDigest } from './documentFieldExtractor.js';
 import {
   callAnthropicVisionExtraction,
   callOpenAiVisionExtraction,
@@ -38,6 +39,9 @@ export async function extractTenderFromImage(
   }
 
   const visionCfg = resolveTextAiConfigForTool('vision_ocr');
+  if (!visionCfg.enabled) {
+    return null;
+  }
   const apiKey = getGeminiApiKey();
   const geminiReady = Boolean(apiKey) && !allGeminiModelsCoolingDown() && visionCfg.provider !== 'text_ai';
   const preferTextAiVision = visionCfg.provider === 'text_ai' || visionCfg.hasExplicitModel;
@@ -145,17 +149,16 @@ export async function summarizeTenderTextWithAI(params: {
   rawText: string;
   privacyClass?: AiPrivacyClass;
   preferProvider?: 'deepseek' | 'gemini';
+  toolId?: 'tender_summary' | 'auto_brief';
 }): Promise<OcrExtractedData | null> {
-  if (!hasTextAiEngine() || !params.rawText || !params.rawText.trim()) {
+  const toolId = params.toolId ?? 'tender_summary';
+  const summaryCfg = resolveTextAiConfigForTool(toolId);
+  if (!summaryCfg.enabled || !hasTextAiEngine() || !params.rawText || !params.rawText.trim()) {
     return null;
   }
 
-  // Pre-process and sanitize raw portal text: strip unprintable control characters and limit length
-  const cleanText = params.rawText
-    // oxlint-disable-next-line no-control-regex -- stripping control characters is the intent
-    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
-    .trim()
-    .slice(0, 15000);
+  // Pre-process and sanitize raw portal text: preserve head, scope/eligibility, and tail up to 40k chars
+  const cleanText = buildSmartTenderDigest(params.rawText, 40_000);
 
   if (!cleanText) {
     return null;
@@ -193,7 +196,6 @@ Extract the official tender details into a valid JSON object with these exact ke
     organization: params.organization
   };
 
-  const summaryCfg = resolveTextAiConfigForTool('tender_summary');
   if (getDeepSeekApiKey() && params.preferProvider !== 'gemini' && summaryCfg.provider !== 'gemini') {
     const deepSeekRaw = await callTextAiCompletion({
       systemPrompt: 'Return strictly valid JSON matching the requested schema. Do not include markdown fences.',
@@ -201,7 +203,7 @@ Extract the official tender details into a valid JSON object with these exact ke
       jsonMode: true,
       temperature: 0.1,
       privacyClass: params.privacyClass ?? 'public_tender',
-      toolId: 'tender_summary'
+      toolId
     });
     if (deepSeekRaw) {
       const parsed = parseAndRepairTenderJson(deepSeekRaw, fallbackMeta);
@@ -209,6 +211,7 @@ Extract the official tender details into a valid JSON object with these exact ke
     }
   }
 
+  if (summaryCfg.provider === 'text_ai') return null;
   const geminiKey = getGeminiApiKey();
   if (!geminiKey) return null;
 
@@ -283,8 +286,8 @@ export async function extractTenderListFromHtmlWithAI(params: {
 }): Promise<AiScrapedTenderItem[]> {
   const healCfg = resolveTextAiConfigForTool('scraper_heal');
   const hasTextAi = Boolean(healCfg.apiKey) && healCfg.provider !== 'gemini';
-  const apiKey = getGeminiApiKey();
-  if ((!hasTextAi && !apiKey) || !params.compactedHtml || params.compactedHtml.trim().length < 40) {
+  const apiKey = healCfg.provider === 'text_ai' ? null : getGeminiApiKey();
+  if (!healCfg.enabled || (!hasTextAi && !apiKey) || !params.compactedHtml || params.compactedHtml.trim().length < 40) {
     return [];
   }
 
@@ -424,8 +427,8 @@ export async function discoverTenderLinkWithAI(params: {
 }): Promise<string[]> {
   const healCfg = resolveTextAiConfigForTool('scraper_heal');
   const hasTextAi = Boolean(healCfg.apiKey) && healCfg.provider !== 'gemini';
-  const apiKey = getGeminiApiKey();
-  if ((!hasTextAi && !apiKey) || !params.links || params.links.length === 0) {
+  const apiKey = healCfg.provider === 'text_ai' ? null : getGeminiApiKey();
+  if (!isAiToolEnabled('scraper_heal') || (!hasTextAi && !apiKey) || !params.links || params.links.length === 0) {
     return [];
   }
 

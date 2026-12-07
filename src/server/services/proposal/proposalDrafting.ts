@@ -1,4 +1,4 @@
-import { getAppSetting, getDeepSeekApiKey, getGeminiApiKey } from '../../db/index.js';
+import { getAppSetting, getDeepSeekApiKey, getGeminiApiKey, isAiToolEnabled } from '../../db/index.js';
 import { callTextAiCompletion } from '../textAiClient.js';
 import { getAiClient, generateWithFallback, hasTextAiEngine } from '../ocrService.js';
 import { tryConsumeDailyAiText } from '../ingestBudget.js';
@@ -169,7 +169,12 @@ export async function draftMarkdownWithAiOrFallback(params: {
   const allowGeminiPrivate = getAppSetting('allow_gemini_firm_private') === 'true';
   const hasDeepSeek = Boolean(getDeepSeekApiKey());
   const hasGemini = Boolean(getGeminiApiKey()) && allowGeminiPrivate;
-  if ((hasDeepSeek || hasGemini) && hasTextAiEngine() && tryConsumeDailyAiText()) {
+  if (
+    isAiToolEnabled('proposal_studio') &&
+    (hasDeepSeek || hasGemini) &&
+    hasTextAiEngine() &&
+    tryConsumeDailyAiText()
+  ) {
     const sanitizeCompanyForAi = (company: CompanyProfile | null | undefined) => {
       if (!company) return null;
       const {
