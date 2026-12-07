@@ -37,7 +37,7 @@ export function AiProcessingWindowsSection({
   onReload,
   onDirtyChange
 }: AiProcessingWindowsSectionProps) {
-  const [mode, setMode] = useState<AiProcessingWindowMode>('always');
+  const [mode, setMode] = useState<AiProcessingWindowMode>('deepseek_offpeak');
   const [windows, setWindows] = useState<AiProcessingWindow[]>([]);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -49,7 +49,7 @@ export function AiProcessingWindowsSection({
   useEffect(() => {
     if (dirty || !budgets) return;
     const serverMode: AiProcessingWindowMode =
-      budgets.processingWindowMode ?? (budgets.offPeakBatchOnly ? 'deepseek_offpeak' : 'always');
+      budgets.processingWindowMode ?? (budgets.offPeakBatchOnly === false ? 'always' : 'deepseek_offpeak');
     // oxlint-disable-next-line react/set-state-in-effect -- syncs clean schedule form from server settings
     setMode(serverMode);
     setWindows(cloneWindows(budgets.processingWindows ?? []));

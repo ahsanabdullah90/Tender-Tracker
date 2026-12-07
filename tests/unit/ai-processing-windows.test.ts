@@ -35,6 +35,17 @@ describe('AI Processing Windows, DeepSeek V4 Off-Peak Schedule & 10-Tool Split',
     setAppSetting(WORTH_A_LOOK_LAST_RUN_SETTING, null);
   });
 
+  it('defaults fresh installations to DeepSeek 50% off-peak mode and persists explicit 24/7 override', () => {
+    setAppSetting('ai_processing_window_mode', null);
+    setAppSetting('ai_processing_windows', null);
+    setAppSetting('ai_offpeak_batch_only', null);
+
+    expect(getAiProcessingWindowConfig()).toEqual({ mode: 'deepseek_offpeak', windows: [] });
+
+    setAiProcessingWindowConfig({ mode: 'always' });
+    expect(getAiProcessingWindowConfig()).toEqual({ mode: 'always', windows: [] });
+  });
+
   it('assigns all 10 AI tools practical DeepSeek V4 defaults (Pro on Studio/Gaps, Flash on 8 tools)', () => {
     for (const toolId of AI_TOOL_IDS) {
       expect(DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS[toolId]?.model).toBeTruthy();

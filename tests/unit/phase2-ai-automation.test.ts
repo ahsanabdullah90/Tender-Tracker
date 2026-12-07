@@ -7,6 +7,7 @@ import {
   initDatabase,
   isAiToolEnabled,
   listKnowledgeCards,
+  setAiProcessingWindowConfig,
   setAppSetting,
   setTextAiToolModels,
   upsertCompany
@@ -45,13 +46,14 @@ describe('Phase 2 AI automation: per-feature toggles, Auto-Brief, Vault Auto-OCR
     db.prepare('DELETE FROM domain_tracks').run();
     db.prepare('DELETE FROM companies').run();
     db.prepare(
-      `DELETE FROM app_settings WHERE key LIKE 'ai_keyword%' OR key LIKE 'ingest_ai_text_calls%' OR key IN ('deepseek_api_key', 'deepseek_base_url', 'deepseek_model', 'text_ai_fallback_model', 'text_ai_tool_models', 'gemini_api_key', 'local_ocr_enabled', 'ingest_vision_calls_per_day', '${WORTH_A_LOOK_LAST_RUN_SETTING}')`
+      `DELETE FROM app_settings WHERE key LIKE 'ai_keyword%' OR key LIKE 'ingest_ai_text_calls%' OR key IN ('deepseek_api_key', 'deepseek_base_url', 'deepseek_model', 'text_ai_fallback_model', 'text_ai_tool_models', 'gemini_api_key', 'local_ocr_enabled', 'ingest_vision_calls_per_day', 'ai_processing_window_mode', 'ai_processing_windows', 'ai_offpeak_batch_only', '${WORTH_A_LOOK_LAST_RUN_SETTING}')`
     ).run();
   };
 
   beforeEach(() => {
     initDatabase();
     cleanup();
+    setAiProcessingWindowConfig({ mode: 'always', windows: [] });
     resetTextAiCooldownForTests();
     resetModelCooldownsForTests();
     setTextAiFetchForTests(null);

@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { db, initDatabase, setAppSetting, setTextAiToolModels } from '../../src/server/db/index.js';
+import {
+  db,
+  initDatabase,
+  setAiProcessingWindowConfig,
+  setAppSetting,
+  setTextAiToolModels
+} from '../../src/server/db/index.js';
 import { saveDomainTrack } from '../../src/server/db/repositories/tracksRepo.js';
 import { recordFilteredTender } from '../../src/server/db/repositories/filteredTendersRepo.js';
 import { extractFromDocument } from '../../src/server/services/documentExtractor.js';
@@ -33,13 +39,14 @@ describe('OpenAI-compatible Vision OCR (DeepSeek Flash / MiMo) & DeepSeek public
     db.prepare('DELETE FROM filtered_tenders').run();
     db.prepare('DELETE FROM domain_tracks').run();
     db.prepare(
-      `DELETE FROM app_settings WHERE key LIKE 'ai_keyword%' OR key IN ('deepseek_api_key', 'deepseek_base_url', 'deepseek_model', 'text_ai_fallback_model', 'text_ai_tool_models', 'gemini_api_key', 'ingest_vision_calls_per_day', '${WORTH_A_LOOK_LAST_RUN_SETTING}')`
+      `DELETE FROM app_settings WHERE key LIKE 'ai_keyword%' OR key IN ('deepseek_api_key', 'deepseek_base_url', 'deepseek_model', 'text_ai_fallback_model', 'text_ai_tool_models', 'gemini_api_key', 'ingest_vision_calls_per_day', 'ai_processing_window_mode', 'ai_processing_windows', 'ai_offpeak_batch_only', '${WORTH_A_LOOK_LAST_RUN_SETTING}')`
     ).run();
   };
 
   beforeEach(() => {
     initDatabase();
     cleanup();
+    setAiProcessingWindowConfig({ mode: 'always', windows: [] });
     resetTextAiCooldownForTests();
     resetModelCooldownsForTests();
     setTextAiFetchForTests(null);

@@ -168,9 +168,9 @@ export function getAiProcessingWindowConfig(): AiProcessingWindowConfig {
   const rawMode = getAppSetting(AI_PROCESSING_WINDOW_MODE_KEY);
   const mode = isValidAiProcessingWindowMode(rawMode)
     ? rawMode
-    : getAppSetting(AI_OFFPEAK_BATCH_ONLY_KEY) === 'true'
-      ? 'deepseek_offpeak'
-      : 'always';
+    : getAppSetting(AI_OFFPEAK_BATCH_ONLY_KEY) === 'false'
+      ? 'always'
+      : 'deepseek_offpeak';
   const rawWindows = getAppSetting(AI_PROCESSING_WINDOWS_KEY);
   let windows = [] as AiProcessingWindowConfig['windows'];
   if (rawWindows) {
@@ -189,7 +189,7 @@ export function setAiProcessingWindowConfig(input: Partial<AiProcessingWindowCon
   const nextMode = input.mode && isValidAiProcessingWindowMode(input.mode) ? input.mode : current.mode;
   const nextWindows = input.windows !== undefined ? sanitizeAiProcessingWindows(input.windows) : current.windows;
 
-  setAppSetting(AI_PROCESSING_WINDOW_MODE_KEY, nextMode === 'always' ? null : nextMode);
+  setAppSetting(AI_PROCESSING_WINDOW_MODE_KEY, nextMode);
   setAppSetting(AI_PROCESSING_WINDOWS_KEY, nextWindows.length > 0 ? JSON.stringify(nextWindows) : null);
   setAppSetting(AI_OFFPEAK_BATCH_ONLY_KEY, nextMode !== 'always' ? 'true' : 'false');
 
