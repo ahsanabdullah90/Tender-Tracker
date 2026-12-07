@@ -31,3 +31,6 @@ data-sample/
 
 # Playwright resolution screenshots (npm run test:visual)
 tests/visual/screenshots/
+
+# Agent worktrees (see AGENTS.md section 0)
+.worktrees/

@@ -94,6 +94,13 @@ npm test
 # Run tests in watch mode during development
 npm run test:watch
 
+# Cheaper slices while working: one file, the tests that import a source file, or one layer
+npx vitest run tests/unit/docs-consistency.test.ts
+npx vitest related src/server/domain/trackMatcher.ts --run
+npm run test:server   # tests/unit, tests/db, tests/api
+npm run test:scraper  # tests/scraper
+npm run test:ui       # jsdom project (tests/ui)
+
 # Browser specs (Playwright, separate from Vitest): resolution, Settings/dark mode and axe a11y specs
 npm run test:visual
 # Only the axe accessibility spec

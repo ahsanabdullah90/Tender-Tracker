@@ -1,5 +1,16 @@
 # 04. API Reference
 
+**Contents**
+
+- [Error Responses & Runtime Validation](#error-responses--runtime-validation)
+- [1. Tenders & Pipeline Management](#1-tenders--pipeline-management)
+- [2. Hybrid AI Engines (Gemini Vision & DeepSeek Text)](#2-hybrid-ai-engines-gemini-vision--deepseek-text)
+- [3. Corrigenda & Amendments](#3-corrigenda--amendments)
+- [4. Portals, Health & Authentication](#4-portals-health--authentication)
+- [5. Crawling & Scanning](#5-crawling--scanning)
+- [6. Domain Tracks & Keywords](#6-domain-tracks--keywords)
+- [7. Storage, Dossiers & Backups](#7-storage-dossiers--backups)
+
 All backend routes are mounted under the `/api` prefix via `src/server/routes/index.ts` and organized into seven domain route controllers under `src/server/routes/` (mount points: `/tenders`, `/portals`, `/tracks`, `/kpis`, `/corrigenda`, `/scan`, `/vault`, `/proposals`, and the system routes at the API root):
 - `tenders.routes.ts` (the document and AI endpoints `POST /:id/analyze`, `POST /:id/refresh`, `POST /:id/fetch-documents`, `PATCH /:id/review`, `POST /:id/retry-documents` and `POST /:id/attachments` are registered from `tenderDocumentRoutes.ts`, in the same order)
 - `portals.routes.ts`

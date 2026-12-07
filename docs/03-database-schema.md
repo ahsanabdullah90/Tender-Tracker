@@ -1,5 +1,27 @@
 # 03. Database Schema
 
+**Contents**
+
+- [Storage Architecture](#storage-architecture)
+  - [Performance Pragmas](#performance-pragmas)
+  - [Versioned SQLite Migration Engine (`src/server/db/migrations.ts` & `src/server/db/schema.ts`)](#versioned-sqlite-migration-engine-srcserverdbmigrationsts--srcserverdbschemats)
+- [Entity-Relationship Diagram](#entity-relationship-diagram)
+- [Table Definitions](#table-definitions)
+  - [1. `tenders`](#1-tenders)
+  - [`document_ingest_jobs`](#document_ingest_jobs)
+  - [2. `corrigendum_logs`](#2-corrigendum_logs)
+  - [3. `pipeline_audit_logs`](#3-pipeline_audit_logs)
+  - [4. `domain_tracks`](#4-domain_tracks)
+  - [4b. `keyword_changes` (`v12`, keyword history)](#4b-keyword_changes-v12-keyword-history)
+  - [4c. `triage_decisions` (`v14`, Inbox decision log)](#4c-triage_decisions-v14-inbox-decision-log)
+  - [5. `portal_health`](#5-portal_health)
+  - [6. `app_settings`](#6-app_settings)
+  - [7. `deleted_portals`, `deleted_tenders` & `pending_file_purges`](#7-deleted_portals-deleted_tenders--pending_file_purges)
+  - [7b. `filtered_tenders` (`v11`, the Filtered out list)](#7b-filtered_tenders-v11-the-filtered-out-list)
+  - [8. `tenders_fts` (SQLite FTS5 Virtual Table)](#8-tenders_fts-sqlite-fts5-virtual-table)
+  - [9. Firm Vault & Bid Team Tables (`v9`, `src/server/db/repositories/firmVaultRepo.ts`)](#9-firm-vault--bid-team-tables-v9-srcserverdbrepositoriesfirmvaultrepots)
+  - [10. Proposal Studio Tables (`v10`, `src/server/db/repositories/proposalsRepo.ts`)](#10-proposal-studio-tables-v10-srcserverdbrepositoriesproposalsrepots)
+
 ## Storage Architecture
 
 Tender Tracker uses embedded **SQLite 3** managed via `better-sqlite3`. SQLite was selected for zero-configuration, atomic transactions, blazing read performance, and portable backup capability.
