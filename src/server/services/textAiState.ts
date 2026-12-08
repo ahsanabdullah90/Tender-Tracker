@@ -1,11 +1,35 @@
 import type { AiToolProtocolMode } from '../../shared/aiTools.js';
-import { getDeepSeekConfig } from '../db/index.js';
+import { getAnthropicWorkspaceId, getDeepSeekConfig } from '../db/index.js';
 
 export type AiPrivacyClass = 'public_tender' | 'firm_private';
 export type TextAiProtocol = 'openai' | 'anthropic';
 export type TextAiFetchFn = (url: string, init: RequestInit) => Promise<Response>;
 
 export const ANTHROPIC_API_VERSION = '2023-06-01';
+
+function isAnthropicHost(baseUrl: string): boolean {
+  try {
+    const host = new URL(baseUrl).hostname.toLowerCase();
+    return host === 'anthropic.com' || host.endsWith('.anthropic.com');
+  } catch {
+    /* not a URL: not Anthropic */
+    return false;
+  }
+}
+
+/**
+ * Auth headers for an Anthropic `/v1/messages` (or `/v1/models`) request. Adds the saved
+ * `anthropic-workspace-id` only when the request goes to anthropic.com, because keys that are not
+ * scoped to a workspace are rejected without it.
+ */
+export function anthropicAuthHeaders(apiKey: string, baseUrl: string): Record<string, string> {
+  const workspaceId = isAnthropicHost(baseUrl) ? getAnthropicWorkspaceId() : '';
+  return {
+    'x-api-key': apiKey,
+    'anthropic-version': ANTHROPIC_API_VERSION,
+    ...(workspaceId ? { 'anthropic-workspace-id': workspaceId } : {})
+  };
+}
 export const OVERLOAD_COOLDOWN_MS = 60 * 1000;
 export const QUOTA_COOLDOWN_MS = 30 * 60 * 1000;
 

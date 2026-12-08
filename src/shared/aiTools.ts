@@ -56,6 +56,8 @@ export interface AiConnectionSummary {
   model: string;
   /** Endpoint the key is sent to (fixed except for `openai_compat`). */
   baseUrl: string;
+  /** Claude only: saved Anthropic workspace ID ('' when none). */
+  workspaceId?: string;
   status: 'connected' | 'not_connected' | 'cooling_down';
 }
 

@@ -162,6 +162,15 @@ describe('Settings & data > AI Tools', () => {
     expect(within(claudeCard).getByText('Connected')).toBeInTheDocument();
     expect(within(claudeCard).getByLabelText(/API key/)).toHaveValue('');
     await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false));
+
+    await user.type(within(claudeCard).getByLabelText(/Workspace ID/), 'wrkspc_01Abc');
+    await user.click(within(claudeCard).getByRole('button', { name: 'Save' }));
+    expect(fetchSpy).toHaveBeenLastCalledWith(
+      '/api/ai/connection',
+      expect.objectContaining({
+        body: JSON.stringify({ provider: 'claude', model: 'claude-sonnet-5-5', workspaceId: 'wrkspc_01Abc' })
+      })
+    );
   });
 
   it('keeps an edited model when the saved settings reload', async () => {

@@ -27,6 +27,7 @@ const DEEPSEEK_KEY = 'sk-deepseek-key-1234';
 const AI_KEYS = [
   'anthropic_api_key',
   'anthropic_model',
+  'anthropic_workspace_id',
   'deepseek_api_key',
   'deepseek_model',
   'text_ai_tool_models',
@@ -183,6 +184,31 @@ describe('Anthropic Claude connection (anthropic_api_key)', () => {
     expect(deepRes?.protocol).toBe('openai');
     expect(calls[1].url).toBe('https://api.deepseek.com/v1/chat/completions');
     expect(calls[1].headers.Authorization).toBe(`Bearer ${DEEPSEEK_KEY}`);
+  });
+
+  it('saves the Anthropic workspace ID and sends it only to anthropic.com', async () => {
+    const bad = await request(app).post('/api/ai/connection').send({ provider: 'claude', workspaceId: 'nope' });
+    expect(bad.status).toBe(400);
+    const save = await request(app)
+      .post('/api/ai/connection')
+      .send({ provider: 'claude', apiKey: CLAUDE_KEY, workspaceId: 'wrkspc_01Test' });
+    expect(save.status).toBe(200);
+    expect(save.body.connection).toMatchObject({ provider: 'claude', workspaceId: 'wrkspc_01Test' });
+
+    const calls: SeenCall[] = [];
+    captureFetch(calls);
+    const probe = await testAiConnection({ provider: 'claude', model: 'claude-haiku-5-5' });
+    expect(probe.ok).toBe(true);
+    expect(calls[0].headers['anthropic-workspace-id']).toBe('wrkspc_01Test');
+
+    await callTextAiCompletionDetailed(
+      { userPrompt: 'Hi', privacyClass: 'public_tender' },
+      { apiKey: 'sk-gateway', baseUrl: 'https://gateway.example.com/v1', model: 'claude-x', protocol: 'anthropic' }
+    );
+    expect(calls[1].headers['anthropic-workspace-id']).toBeUndefined();
+
+    const cleared = await request(app).post('/api/ai/connection').send({ provider: 'claude', workspaceId: '' });
+    expect(cleared.body.connection.workspaceId).toBe('');
   });
 
   it('reports a Claude-routed tool as keyless until a Claude key exists', () => {

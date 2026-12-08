@@ -10,7 +10,7 @@ import type { AiToolProtocolMode } from '../../shared/aiTools.js';
 import { asErrorLike } from '../../shared/errors.js';
 import { rasterizePdfDefault } from './localOcrService.js';
 import {
-  ANTHROPIC_API_VERSION,
+  anthropicAuthHeaders,
   anthropicReplyText,
   anthropicRequestBase,
   buildAnthropicMessagesEndpoint,
@@ -156,8 +156,7 @@ export async function callAnthropicVisionExtraction(
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-api-key': apiKey,
-          'anthropic-version': ANTHROPIC_API_VERSION
+          ...anthropicAuthHeaders(apiKey, baseUrl || 'https://api.anthropic.com')
         },
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(params.timeoutMs ?? 90_000)

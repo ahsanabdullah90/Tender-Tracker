@@ -164,7 +164,9 @@ export const aiConnectionSchema = v.object({
   provider: v.oneOf(AI_PROVIDER_IDS),
   apiKey: v.optional(v.nullish(v.string({ trim: true, maxLength: 400 }))),
   model: v.optional(v.nullish(v.string({ trim: true, maxLength: 160 }))),
-  baseUrl: v.optional(v.externalHttpUrl({ requiredMessage: 'Base URL must be a valid external http(s) URL' }))
+  baseUrl: v.optional(v.externalHttpUrl({ requiredMessage: 'Base URL must be a valid external http(s) URL' })),
+  /** Claude only: Anthropic workspace ID (`wrkspc_…`); '' removes it. */
+  workspaceId: v.optional(v.nullish(v.string({ trim: true, maxLength: 100 })))
 });
 
 export const listAiModelsSchema = v.object({
