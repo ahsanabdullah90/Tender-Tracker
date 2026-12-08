@@ -14,7 +14,7 @@ import {
 } from './geminiClient.js';
 import { callTextAiCompletionDetailed } from './textAiClient.js';
 import {
-  ANTHROPIC_API_VERSION,
+  anthropicAuthHeaders,
   buildOpenAiEndpoint,
   describeProviderError,
   detectTextAiProtocol,
@@ -64,7 +64,7 @@ export async function listAiModels(
 
   const isAnthropic = rawBaseUrl.toLowerCase().includes('anthropic.com');
   const headers: Record<string, string> = isAnthropic
-    ? { 'x-api-key': cfg.apiKey, 'anthropic-version': ANTHROPIC_API_VERSION }
+    ? anthropicAuthHeaders(cfg.apiKey, rawBaseUrl)
     : { Authorization: `Bearer ${cfg.apiKey}` };
 
   try {

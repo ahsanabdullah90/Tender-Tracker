@@ -57,6 +57,7 @@ export function buildAiConnectionsSummary(): AiConnectionsMap {
         keySource: cfg.keySource,
         model: cfg.model,
         baseUrl: cfg.baseUrl,
+        ...(provider === 'claude' ? { workspaceId: cfg.workspaceId ?? '' } : {}),
         status: getAiConnectionStatus(provider)
       }
     ] as const;
@@ -93,11 +94,27 @@ export function registerAiRoutes(router: Router): void {
   });
 
   router.post('/ai/connection', validateBody(aiConnectionSchema), (req, res) => {
-    const { provider, apiKey, model, baseUrl } = getValidatedBody<InferSchema<typeof aiConnectionSchema>>(res, req);
+    const { provider, apiKey, model, baseUrl, workspaceId } = getValidatedBody<InferSchema<typeof aiConnectionSchema>>(
+      res,
+      req
+    );
     if (provider === 'openai_compat' && apiKey && !(baseUrl ?? getAiConnectionConfig(provider).baseUrl)) {
       return sendError(res, 400, 'Enter the base URL of the OpenAI-compatible service.', 'BAD_REQUEST');
     }
-    const cfg = setAiConnection(provider, { apiKey, model, ...(provider === 'openai_compat' ? { baseUrl } : {}) });
+    if (provider === 'claude' && workspaceId && !/^wrkspc_[A-Za-z0-9]+$/.test(workspaceId)) {
+      return sendError(
+        res,
+        400,
+        'A workspace ID looks like wrkspc_… (from Claude Console > Settings > Workspaces).',
+        'BAD_REQUEST'
+      );
+    }
+    const cfg = setAiConnection(provider, {
+      apiKey,
+      model,
+      ...(provider === 'openai_compat' ? { baseUrl } : {}),
+      ...(provider === 'claude' ? { workspaceId } : {})
+    });
     const connection = buildAiConnectionsSummary()[provider];
     res.json({
       success: true,

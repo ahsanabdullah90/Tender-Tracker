@@ -31,6 +31,8 @@ export interface AiConnectionConfig {
   baseUrl: string;
   /** '' means "no model chosen" (Gemini then tries its own list; OpenAI-compatible needs one). */
   model: string;
+  /** Claude only: Anthropic workspace ID, sent as `anthropic-workspace-id` (keys not scoped to a workspace need it). */
+  workspaceId?: string;
 }
 
 /** Keys and settings per connection. */
@@ -41,6 +43,12 @@ const SETTING_KEYS = {
   openai_compat: { key: 'openai_compat_api_key', model: 'openai_compat_model', env: undefined, envModel: undefined }
 } as const;
 export const OPENAI_COMPAT_BASE_URL_KEY = 'openai_compat_base_url';
+export const ANTHROPIC_WORKSPACE_ID_KEY = 'anthropic_workspace_id';
+
+/** Saved Anthropic workspace ID ('' when none). */
+export function getAnthropicWorkspaceId(): string {
+  return (getAppSetting(ANTHROPIC_WORKSPACE_ID_KEY) || '').trim();
+}
 
 const PLACEHOLDER_KEYS = new Set(['MY_DEEPSEEK_API_KEY', 'MY_ANTHROPIC_API_KEY', 'MY_GEMINI_API_KEY']);
 
@@ -80,7 +88,8 @@ export function getAnthropicConfig(): AiConnectionConfig {
     provider: 'claude',
     ...resolveKey('claude'),
     baseUrl: DEFAULT_ANTHROPIC_BASE_URL,
-    model: savedModel('claude') || DEFAULT_ANTHROPIC_MODEL
+    model: savedModel('claude') || DEFAULT_ANTHROPIC_MODEL,
+    workspaceId: getAnthropicWorkspaceId()
   };
 }
 
@@ -133,6 +142,8 @@ export interface AiConnectionInput {
   model?: string | null;
   /** OpenAI-compatible only. */
   baseUrl?: string | null;
+  /** Claude only: workspace ID; '' or null removes it. Omit to keep it. */
+  workspaceId?: string | null;
 }
 
 export function setAiConnection(provider: AiProviderId, input: AiConnectionInput): AiConnectionConfig {
@@ -141,6 +152,9 @@ export function setAiConnection(provider: AiProviderId, input: AiConnectionInput
   if (input.model !== undefined) setAppSetting(names.model, input.model?.trim().slice(0, 160) || null);
   if (provider === 'openai_compat' && input.baseUrl !== undefined) {
     setAppSetting(OPENAI_COMPAT_BASE_URL_KEY, input.baseUrl?.trim().replace(/\/+$/, '') || null);
+  }
+  if (provider === 'claude' && input.workspaceId !== undefined) {
+    setAppSetting(ANTHROPIC_WORKSPACE_ID_KEY, input.workspaceId?.trim() || null);
   }
   return getAiConnectionConfig(provider);
 }

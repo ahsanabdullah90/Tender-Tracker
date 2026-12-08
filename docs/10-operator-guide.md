@@ -31,7 +31,7 @@ To enable AI summaries, Proposal Studio, Compliance Gap Analysis, Firm Vault car
 1. Navigate to **Settings & data > AI Tools** in the left sidebar.
 2. Under **Connections**, each service has its own card (two per row on a 1080p screen, four on wider screens) with a status (**Connected**, **Not connected** or **Cooling down**), an **API key**, a **Model** and **Save**, **Test** and **Remove key** buttons. Keys are sealed in SQLite (`SEC-8`) and never shown again; the card shows only a masked key.
    - **DeepSeek** uses `api.deepseek.com` (`deepseek-flash` default, `deepseek-v4-pro` stronger).
-   - **Anthropic Claude** uses `api.anthropic.com` (`claude-sonnet-5-5` default, `claude-haiku-5-5` cheapest, `claude-opus-5-5` strongest).
+   - **Anthropic Claude** uses `api.anthropic.com` (`claude-sonnet-5-5` default, `claude-haiku-5-5` cheapest, `claude-opus-5-5` strongest). If Test says the key "is not scoped to a workspace", paste the workspace ID (`wrkspc_…`, from Claude Console > Settings > Workspaces) into **Workspace ID** and save.
    - **Google Gemini** uses a Google AI Studio key; leave **Model** blank to try the fastest model first (`gemini-flash-lite-latest` $\rightarrow$ `gemini-3.1-flash-lite` $\rightarrow$ `gemini-3.5-flash`).
    - **OpenRouter / other OpenAI-compatible** also has a **Base URL** (OpenRouter and OpenCode Go are suggested) and **Fetch models**, which fills the model suggestions from the service.
    - **Test** sends "Reply with OK." with the saved key and shows the service's own reason when it fails (for example `HTTP 401: invalid x-api-key`).

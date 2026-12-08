@@ -2,7 +2,7 @@ import type { AiToolId, AiToolProtocolMode } from '../../shared/aiTools.js';
 import { asErrorLike } from '../../shared/errors.js';
 import { isDailySpendCapReached, recordAiUsage, resolveTextAiConfigForTool } from '../db/index.js';
 import {
-  ANTHROPIC_API_VERSION,
+  anthropicAuthHeaders,
   anthropicReplyText,
   anthropicRequestBase,
   buildAnthropicMessagesEndpoint,
@@ -136,8 +136,7 @@ export async function callTextAiCompletionDetailed(
     if (protocol === 'anthropic') {
       headers = {
         'Content-Type': 'application/json',
-        'x-api-key': apiKey,
-        'anthropic-version': ANTHROPIC_API_VERSION
+        ...anthropicAuthHeaders(apiKey, baseUrl)
       };
       const userContent = params.jsonMode ? `${params.userPrompt}\n\nRespond ONLY with valid JSON.` : params.userPrompt;
       // No temperature: Claude 5-family models reject non-default sampling settings with HTTP 400.

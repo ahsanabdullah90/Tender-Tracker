@@ -293,9 +293,9 @@ Returns every AI connection (`connections`, the same map as `GET /api/storage` â
 - `status` is `connected`, `not_connected` or `cooling_down` (resting after a rate limit or server error); `keySource` is `own` (saved in the app) or `env`.
 
 ### `POST /api/ai/connection`
-Saves one connection's key, model and (OpenAI-compatible only) base URL.
-- **Request Body**: `{"provider": "deepseek" | "claude" | "gemini" | "openai_compat", "apiKey": "...", "model": "...", "baseUrl": "https://openrouter.ai/api/v1"}`. All but `provider` are optional; `apiKey: ""` removes the saved key, `model: ""` resets the default. `baseUrl` must pass `SEC-5` and is ignored for the fixed DeepSeek and Anthropic endpoints.
-- **Response**: `200 OK` (`{"success": true, "connection": {...}, "message": "Anthropic Claude connected."}`); the key itself is never returned. `400` on a malformed body, or an OpenAI-compatible key with no base URL.
+Saves one connection's key, model, (OpenAI-compatible only) base URL and (Claude only) workspace ID.
+- **Request Body**: `{"provider": "deepseek" | "claude" | "gemini" | "openai_compat", "apiKey": "...", "model": "...", "baseUrl": "https://openrouter.ai/api/v1", "workspaceId": "wrkspc_â€¦"}`. All but `provider` are optional; `workspaceId` (Claude only, `wrkspc_` plus letters and digits, `""` removes it) is sent as the `anthropic-workspace-id` header to anthropic.com; `apiKey: ""` removes the saved key, `model: ""` resets the default. `baseUrl` must pass `SEC-5` and is ignored for the fixed DeepSeek and Anthropic endpoints.
+- **Response**: `200 OK` (`{"success": true, "connection": {...}, "message": "Anthropic Claude connected."}`); the key itself is never returned. `400` on a malformed body, a malformed workspace ID, or an OpenAI-compatible key with no base URL.
 
 ### `POST /api/ai/tool-models`
 Saves "Which AI each feature uses" (`text_ai_tool_models`), validating every `AiToolId`.

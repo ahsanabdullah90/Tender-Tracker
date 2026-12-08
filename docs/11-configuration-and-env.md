@@ -37,7 +37,7 @@ In addition to environment variables, system-level budgets and operational flags
 | `gemini_api_key` | `""` | Google AI Studio API key for multimodal document OCR and text cross-checks (stored sealed, `SEC-8`). |
 | `gemini_model` | `""` | Preferred Gemini model; blank tries the fastest model first. |
 | `deepseek_api_key`, `deepseek_model` | `""`, `deepseek-flash` | DeepSeek connection (always `https://api.deepseek.com/v1`). The key is stored sealed and falls back to `DEEPSEEK_API_KEY`. |
-| `anthropic_api_key`, `anthropic_model` | `""`, `claude-sonnet-5-5` | Anthropic Claude connection (sealed key, always `https://api.anthropic.com/v1`); the key falls back to `ANTHROPIC_API_KEY`. |
+| `anthropic_api_key`, `anthropic_model`, `anthropic_workspace_id` | `""`, `claude-sonnet-5-5`, `""` | Anthropic Claude connection (sealed key, always `https://api.anthropic.com/v1`); the key falls back to `ANTHROPIC_API_KEY`. The optional workspace ID is sent as `anthropic-workspace-id`, which keys not scoped to a workspace need. |
 | `openai_compat_api_key`, `openai_compat_base_url`, `openai_compat_model` | `""`, `""`, `""` | OpenRouter / other OpenAI-compatible connection (sealed key); no key is used until a base URL is saved. |
 | `text_ai_tool_models` | `{}` | JSON map of per-feature `enabled` on/off toggles plus model, fallback, protocol and engine (`auto`, `deepseek`, `claude`, `gemini`, `openai_compat`) across all 10 AI features (`aiConfigRepo.ts`). The retired `deepseek_base_url` and `text_ai_fallback_model` are moved and deleted on startup (`docs/03`). |
 | `local_ocr_enabled` | `'true'` | Enables/disables offline `tesseract.js` + `@napi-rs/canvas` OCR fallback (`localOcrService.ts`) when Gemini Vision is unconfigured or over budget. |

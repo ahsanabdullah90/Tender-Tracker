@@ -127,8 +127,10 @@ export function AiConnectionCard({
 }: AiConnectionCardProps) {
   const label = AI_PROVIDER_LABELS[provider];
   const isCompat = provider === 'openai_compat';
+  const isClaude = provider === 'claude';
   const savedModel = summary?.model ?? '';
   const savedBaseUrl = summary?.baseUrl ?? '';
+  const savedWorkspaceId = summary?.workspaceId ?? '';
   const configured = Boolean(summary?.configured);
 
   // Drafts: '' / null mean "unchanged", so a freshly loaded card is never dirty.
@@ -137,6 +139,8 @@ export function AiConnectionCard({
   const [baseUrlDraft, setBaseUrlDraft] = useState<string | null>(null);
   const model = modelDraft ?? savedModel;
   const baseUrl = baseUrlDraft ?? savedBaseUrl;
+  const [workspaceDraft, setWorkspaceDraft] = useState<string | null>(null);
+  const workspaceId = workspaceDraft ?? savedWorkspaceId;
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [fetching, setFetching] = useState(false);
@@ -145,7 +149,8 @@ export function AiConnectionCard({
   const dirty =
     keyDraft.trim() !== '' ||
     model.trim() !== savedModel ||
-    (isCompat && normalizeBaseUrl(baseUrl) !== normalizeBaseUrl(savedBaseUrl));
+    (isCompat && normalizeBaseUrl(baseUrl) !== normalizeBaseUrl(savedBaseUrl)) ||
+    (isClaude && workspaceId.trim() !== savedWorkspaceId);
 
   useEffect(() => {
     onDirtyChange?.(provider, dirty);
@@ -160,7 +165,8 @@ export function AiConnectionCard({
             provider,
             model: model.trim(),
             ...(keyDraft.trim() ? { apiKey: keyDraft.trim() } : {}),
-            ...(isCompat && normalizeBaseUrl(baseUrl) ? { baseUrl: normalizeBaseUrl(baseUrl) } : {})
+            ...(isCompat && normalizeBaseUrl(baseUrl) ? { baseUrl: normalizeBaseUrl(baseUrl) } : {}),
+            ...(isClaude && workspaceId.trim() !== savedWorkspaceId ? { workspaceId: workspaceId.trim() } : {})
           };
       const data = await apiMutate<{ connection?: AiConnectionSummary; message?: string }>(
         '/api/ai/connection',
@@ -171,6 +177,7 @@ export function AiConnectionCard({
       setKeyDraft('');
       setModelDraft(null);
       setBaseUrlDraft(null);
+      setWorkspaceDraft(null);
       setResult(null);
       onMessage(data.message || `${label} saved.`);
     } catch (errCaught) {
@@ -263,6 +270,18 @@ export function AiConnectionCard({
             value={baseUrl}
             onChange={e => setBaseUrlDraft(e.target.value)}
             placeholder={OPENAI_COMPAT_BASE_URL_SUGGESTIONS[0]}
+            className={`${FIELD_INPUT_CLASS} font-mono text-body-sm`}
+          />
+        </Field>
+      )}
+
+      {isClaude && (
+        <Field label="Workspace ID" hint="Optional. Needed for keys not scoped to a workspace.">
+          <input
+            autoComplete="off"
+            value={workspaceId}
+            onChange={e => setWorkspaceDraft(e.target.value)}
+            placeholder="wrkspc_…"
             className={`${FIELD_INPUT_CLASS} font-mono text-body-sm`}
           />
         </Field>
