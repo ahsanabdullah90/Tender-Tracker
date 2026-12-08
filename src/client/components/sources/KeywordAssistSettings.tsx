@@ -6,42 +6,36 @@ import { asErrorLike } from '../../../shared/errors.js';
 
 interface KeywordAssistSettingsProps {
   budgets: StorageSummary['ingest_budgets'] | undefined;
-  geminiConfigured: boolean;
-  textAiConfigured?: boolean;
+  /** At least one AI connection that keyword suggestions can use is connected. */
+  aiConnected: boolean;
   onMessage: (msg: string) => void;
   onReload: () => Promise<void>;
   onDirtyChange?: (dirty: boolean) => void;
 }
 
 /**
- * Settings → AI → Keyword suggestions: on/off switch, daily limit and today's usage for the
- * Keywords tab's AI suggestions (Text AI or Gemini). Values travel with the ingest budgets
+ * Settings → AI Tools → Keyword suggestions: on/off switch, daily limit and today's usage for the
+ * Keywords tab's AI suggestions. Values travel with the ingest budgets
  * (`GET /api/storage` → `ingest_budgets`, saved via `POST /api/system/ingest-budgets`).
  */
 export function KeywordAssistSettings({
   budgets,
-  geminiConfigured,
-  textAiConfigured = false,
+  aiConnected,
   onMessage,
   onReload,
   onDirtyChange
 }: KeywordAssistSettingsProps) {
-  const [form, setForm] = useState({ enabled: true, callsPerDay: 30 });
-  const [dirty, setDirty] = useState(false);
+  const saved = { enabled: budgets?.keywordAssistEnabled ?? true, callsPerDay: budgets?.keywordCallsPerDay ?? 30 };
+  // `null` shows the saved values; an object is an unsaved edit.
+  const [draft, setDraft] = useState<typeof saved | null>(null);
+  const form = draft ?? saved;
+  const setForm = (update: (f: typeof saved) => typeof saved) => setDraft(update(form));
+  const dirty = draft !== null && (draft.enabled !== saved.enabled || draft.callsPerDay !== saved.callsPerDay);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
-
-  useEffect(() => {
-    if (dirty || !budgets) return;
-    // oxlint-disable-next-line react/set-state-in-effect -- re-seeds the editable form from server data only while it is clean
-    setForm({
-      enabled: budgets.keywordAssistEnabled ?? true,
-      callsPerDay: budgets.keywordCallsPerDay ?? 30
-    });
-  }, [budgets, dirty]);
 
   const save = async () => {
     if (!Number.isFinite(form.callsPerDay) || form.callsPerDay < 0 || form.callsPerDay > 500) {
@@ -54,9 +48,9 @@ export function KeywordAssistSettings({
         keywordAssistEnabled: form.enabled,
         keywordCallsPerDay: Math.round(form.callsPerDay)
       });
-      setDirty(false);
       onMessage('Keyword suggestion settings saved.');
-      void onReload();
+      await onReload();
+      setDraft(null);
     } catch (errCaught) {
       const err = asErrorLike(errCaught);
       onMessage(err?.message || 'Could not save keyword suggestion settings.');
@@ -66,13 +60,13 @@ export function KeywordAssistSettings({
   };
 
   return (
-    <div data-testid="keyword-assist-settings" className="space-y-2 border-t border-line pt-3">
+    <div data-testid="keyword-assist-settings" className="space-y-2">
       <div className="text-sm font-semibold">Keyword suggestions</div>
       <p className="text-xs text-ink-muted">
         Adds "Suggest words", "Catch missed tenders", "Suggest ignore words" and "Start from a sentence" to the Keywords
-        tab using your assigned Text AI model (or Gemini Flash-Lite fallback). One call per click; asking again with the
-        same words reuses the saved answer for 30 days. Only domain names, your words, an optional starter sentence and
-        public tender titles are sent.
+        tab, using the AI chosen for AI Keyword Suggestions. One call per click; asking again with the same words reuses
+        the saved answer for 30 days. Only domain names, your words, an optional starter sentence and public tender
+        titles are sent.
       </p>
       {budgets?.keywordCallsPerDay !== undefined && (
         <div className="text-xs text-ink-muted">
@@ -87,10 +81,7 @@ export function KeywordAssistSettings({
           <input
             type="checkbox"
             checked={form.enabled}
-            onChange={e => {
-              setDirty(true);
-              setForm(f => ({ ...f, enabled: e.target.checked }));
-            }}
+            onChange={e => setForm(f => ({ ...f, enabled: e.target.checked }))}
           />
           Use AI for keyword suggestions
         </label>
@@ -103,7 +94,6 @@ export function KeywordAssistSettings({
               value={form.callsPerDay}
               onChange={e => {
                 const parsed = e.target.value === '' ? 0 : parseInt(e.target.value, 10);
-                setDirty(true);
                 setForm(f => ({ ...f, callsPerDay: Number.isNaN(parsed) ? 0 : parsed }));
               }}
               className={FIELD_INPUT_CLASS}
@@ -114,8 +104,8 @@ export function KeywordAssistSettings({
           {saving ? 'Saving…' : 'Save keyword settings'}
         </Button>
       </div>
-      {!geminiConfigured && !textAiConfigured && (
-        <p className="text-xs text-ink-muted">Add a Text AI or Gemini API key above to turn suggestions on.</p>
+      {!aiConnected && (
+        <p className="text-xs text-ink-muted">Connect an AI in Connections above to turn suggestions on.</p>
       )}
     </div>
   );

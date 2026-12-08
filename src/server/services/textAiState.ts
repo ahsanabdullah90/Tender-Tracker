@@ -73,6 +73,72 @@ export function detectTextAiProtocol(baseUrl: string, model?: string, override?:
   return 'openai';
 }
 
+/**
+ * Claude 5-family models think before answering (thinking cannot be turned off) and reject non-default
+ * `temperature`/`top_p`/`top_k`, so Anthropic requests never send sampling settings, give the reply at
+ * least this many tokens, and set a low effort on those models to keep calls cheap.
+ */
+export const ANTHROPIC_MIN_MAX_TOKENS = 1024;
+const CLAUDE_EFFORT_MODEL_RX = /^claude-(?:opus|sonnet|haiku|fable|mythos)-5(?:[-.]|$)/i;
+
+export type AnthropicEffort = 'low' | 'medium' | 'high';
+
+/** Shared fields of every Anthropic `/v1/messages` body: model, max_tokens floor and effort (5-family only). */
+export function anthropicRequestBase(
+  model: string,
+  maxTokens: number | undefined,
+  effort: AnthropicEffort = 'low'
+): Record<string, unknown> {
+  const requested = typeof maxTokens === 'number' && maxTokens > 0 ? maxTokens : 4096;
+  return {
+    model,
+    max_tokens: Math.max(requested, ANTHROPIC_MIN_MAX_TOKENS),
+    ...(CLAUDE_EFFORT_MODEL_RX.test(model.trim()) ? { output_config: { effort } } : {})
+  };
+}
+
+/** Joins the `text` blocks of an Anthropic reply; `thinking` and other blocks are ignored. */
+export function anthropicReplyText(payload: { content?: Array<{ type?: string; text?: string }> } | null): string {
+  return (payload?.content || [])
+    .filter(block => block?.type === 'text' && typeof block.text === 'string')
+    .map(block => block.text!)
+    .join('\n')
+    .trim();
+}
+
+const KEY_LIKE_RX = /\b(?:sk-(?:ant-)?|AIza)[A-Za-z0-9_-]{6,}/g;
+
+/** Removes the API key (and anything that looks like one) from text shown to the operator. */
+export function redactSecrets(text: string, apiKey?: string | null): string {
+  let out = text;
+  if (apiKey && apiKey.length >= 6) out = out.split(apiKey).join('[key]');
+  return out.replace(KEY_LIKE_RX, '[key]');
+}
+
+/**
+ * Short reason for a rejected provider request: `HTTP <status>: <provider message>`. Reads the error body
+ * (`{"error":{"message":…}}` for Anthropic and OpenAI-style APIs), truncates it, and never includes the key.
+ */
+export async function describeProviderError(res: Response, apiKey?: string | null): Promise<string> {
+  let detail = '';
+  try {
+    const raw = (await res.text()).slice(0, 4000);
+    try {
+      const parsed = JSON.parse(raw) as { error?: { message?: unknown } | string; message?: unknown };
+      const err = parsed?.error;
+      const message = typeof err === 'string' ? err : (err?.message ?? parsed?.message);
+      detail = typeof message === 'string' ? message : '';
+    } catch {
+      /* not JSON: use the text body */
+      detail = raw;
+    }
+  } catch {
+    /* body unreadable: the status alone is the reason */
+  }
+  detail = redactSecrets(detail.replace(/\s+/g, ' ').trim(), apiKey).slice(0, 240);
+  return `HTTP ${res.status}${detail ? `: ${detail}` : ''}`;
+}
+
 export function buildAnthropicMessagesEndpoint(baseUrl: string): string {
   const clean = baseUrl.trim().replace(/\/+$/, '');
   if (clean.endsWith('/messages')) return clean;

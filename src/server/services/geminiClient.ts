@@ -1,5 +1,8 @@
 import { GoogleGenAI } from '@google/genai';
+import { GEMINI_CANDIDATE_MODELS } from '../../shared/aiTools.js';
 import { asErrorLike } from '../../shared/errors.js';
+import { getGeminiConfig } from '../db/index.js';
+import { redactSecrets } from './textAiState.js';
 
 /**
  * Validated production models ordered by latency, availability, and capability.
@@ -8,7 +11,18 @@ import { asErrorLike } from '../../shared/errors.js';
  * 2. gemini-3.1-flash-lite (fast secondary lite ~2.6s)
  * 3. gemini-3.5-flash (high quality multimodal ~3.9s)
  */
-export const CANDIDATE_MODELS = ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite', 'gemini-3.5-flash'];
+export const CANDIDATE_MODELS: string[] = [...GEMINI_CANDIDATE_MODELS];
+
+/** Models tried in order: the model chosen on the Gemini connection (`gemini_model`) first, then the list above. */
+export function getGeminiCandidateModels(): string[] {
+  const preferred = getGeminiConfig().model;
+  return preferred ? [preferred, ...CANDIDATE_MODELS.filter(m => m !== preferred)] : [...CANDIDATE_MODELS];
+}
+
+/** True when this Gemini model is resting after a 429 or 503. */
+export function isGeminiModelCoolingDown(model: string): boolean {
+  return (modelCooldownUntil.get(model) ?? 0) > Date.now();
+}
 
 const QUOTA_COOLDOWN_MS = 30 * 60 * 1000;
 const OVERLOAD_COOLDOWN_MS = 60 * 1000;
@@ -59,13 +73,15 @@ export function getAiClient(apiKey: string): GoogleGenAI {
 
 /**
  * Tries each model in order (skipping models in cooldown) and returns the first non-empty text.
- * `models` defaults to `CANDIDATE_MODELS`; callers that only need a cheap model (keyword
+ * `models` defaults to `getGeminiCandidateModels()`; callers that only need a cheap model (keyword
  * suggestions) pass a shorter Flash-Lite list so they never fall through to pricier models.
+ * `onError` receives a short, key-free reason for each failed model (connection Test button).
  */
 export async function generateWithFallback(
   ai: GoogleGenAI,
   params: Omit<Parameters<GoogleGenAI['models']['generateContent']>[0], 'model'>,
-  models: readonly string[] = CANDIDATE_MODELS
+  models: readonly string[] = getGeminiCandidateModels(),
+  onError?: (message: string) => void
 ): Promise<string | null> {
   const now = Date.now();
   const activeModels = models.filter(m => (modelCooldownUntil.get(m) ?? 0) <= now);
@@ -88,6 +104,11 @@ export async function generateWithFallback(
     } catch (errCaught) {
       const err = asErrorLike(errCaught);
       lastErr = err;
+      onError?.(
+        `${model}: ${redactSecrets(String(err?.message || err))
+          .replace(/\s+/g, ' ')
+          .slice(0, 240)}`
+      );
       if (isQuotaExhaustedError(err)) {
         modelCooldownUntil.set(model, Date.now() + QUOTA_COOLDOWN_MS);
         console.warn(`[Gemini] Model ${model} quota exhausted (429); cooling down for 30m:`, err?.message || err);
@@ -113,6 +134,5 @@ export async function generateWithFallback(
 }
 
 export function allGeminiModelsCoolingDown(): boolean {
-  const now = Date.now();
-  return CANDIDATE_MODELS.every(m => (modelCooldownUntil.get(m) ?? 0) > now);
+  return getGeminiCandidateModels().every(isGeminiModelCoolingDown);
 }

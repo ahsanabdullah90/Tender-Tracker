@@ -196,7 +196,8 @@ describe('docs-consistency (QA-4 Automated Documentation Consistency)', () => {
       '/api/dossiers/:tenderId/:filename',
       '/api/export/csv',
       '/api/ai/status',
-      '/api/ai/config',
+      '/api/ai/connection',
+      '/api/ai/tool-models',
       '/api/ai/extract-file',
       '/api/system/shutdown',
       '/api/system/network'

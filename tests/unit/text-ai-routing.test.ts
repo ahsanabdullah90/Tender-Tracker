@@ -3,29 +3,26 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../server.js';
 import {
   db,
-  getTextAiFallbackModel,
   getTextAiToolModels,
   initDatabase,
   resolveTextAiConfigForTool,
   setAppSetting,
-  setTextAiFallbackModel,
   setTextAiToolModels
 } from '../../src/server/db/index.js';
 import {
   callTextAiCompletionDetailed,
   isTextAiModelInCooldown,
-  listTextAiModels,
   resetTextAiCooldownForTests,
-  setTextAiFetchForTests,
-  testAiModel
+  setTextAiFetchForTests
 } from '../../src/server/services/textAiClient.js';
+import { listAiModels, testAiConnection } from '../../src/server/services/aiConnectionTest.js';
 
 describe('Per-tool Text AI routing, failover, cooldowns & endpoints', () => {
   const app = createApp();
 
   const clearAiSettings = () => {
     db.prepare(
-      "DELETE FROM app_settings WHERE key IN ('deepseek_api_key', 'deepseek_base_url', 'deepseek_model', 'text_ai_fallback_model', 'text_ai_tool_models', 'gemini_api_key')"
+      "DELETE FROM app_settings WHERE key IN ('deepseek_api_key', 'deepseek_model', 'openai_compat_api_key', 'openai_compat_base_url', 'openai_compat_model', 'text_ai_tool_models', 'gemini_api_key')"
     ).run();
   };
 
@@ -43,11 +40,9 @@ describe('Per-tool Text AI routing, failover, cooldowns & endpoints', () => {
     vi.restoreAllMocks();
   });
 
-  it('persists fallbackModel and sanitizes toolModels in aiConfigRepo', () => {
+  it('sanitizes toolModels in aiConfigRepo and builds per-feature candidate models', () => {
     setAppSetting('deepseek_api_key', 'sk-test-routing');
     setAppSetting('deepseek_model', 'deepseek-flash');
-    setTextAiFallbackModel('  deepseek-flash  ');
-    expect(getTextAiFallbackModel()).toBe('deepseek-flash');
 
     const saved = setTextAiToolModels({
       proposal_studio: { model: ' deepseek-v4-pro ', fallbackModel: 'deepseek-flash' },
@@ -123,11 +118,11 @@ describe('Per-tool Text AI routing, failover, cooldowns & endpoints', () => {
   });
 
   it('supports explicit Anthropic protocol override on mixed gateways like OpenCode Go', async () => {
-    setAppSetting('deepseek_api_key', 'sk-opencode-go');
-    setAppSetting('deepseek_base_url', 'https://opencode.ai/zen/go/v1');
-    setAppSetting('deepseek_model', 'deepseek-v4.1-flash');
+    setAppSetting('openai_compat_api_key', 'sk-opencode-go');
+    setAppSetting('openai_compat_base_url', 'https://opencode.ai/zen/go/v1');
+    setAppSetting('openai_compat_model', 'deepseek-v4.1-flash');
     setTextAiToolModels({
-      proposal_studio: { model: 'qwen-coder-anthropic', protocol: 'anthropic' }
+      proposal_studio: { provider: 'openai_compat', model: 'qwen-coder-anthropic', protocol: 'anthropic' }
     });
 
     let seenUrl = '';
@@ -154,12 +149,13 @@ describe('Per-tool Text AI routing, failover, cooldowns & endpoints', () => {
     expect(res?.protocol).toBe('anthropic');
   });
 
-  it('lists gateway models safely and rejects SSRF URLs in listTextAiModels', async () => {
-    const noKey = await listTextAiModels();
+  it('lists gateway models safely and rejects SSRF URLs in listAiModels', async () => {
+    const noKey = await listAiModels('openai_compat');
     expect(noKey.ok).toBe(false);
 
-    setAppSetting('deepseek_api_key', 'sk-models-key');
-    const ssrf = await listTextAiModels('http://127.0.0.1:9999/v1');
+    setAppSetting('openai_compat_api_key', 'sk-models-key');
+    setAppSetting('openai_compat_base_url', 'https://openrouter.ai/api/v1');
+    const ssrf = await listAiModels('openai_compat', 'http://127.0.0.1:9999/v1');
     expect(ssrf.ok).toBe(false);
 
     setTextAiFetchForTests(async url => {
@@ -170,7 +166,7 @@ describe('Per-tool Text AI routing, failover, cooldowns & endpoints', () => {
       );
     });
 
-    const listed = await listTextAiModels('https://opencode.ai/zen/go/v1');
+    const listed = await listAiModels('openai_compat', 'https://opencode.ai/zen/go/v1');
     expect(listed).toEqual({
       ok: true,
       baseUrl: 'https://opencode.ai/zen/go/v1',
@@ -178,7 +174,7 @@ describe('Per-tool Text AI routing, failover, cooldowns & endpoints', () => {
     });
   });
 
-  it('probes text and vision models via testAiModel and exposes /api/ai/* + /api/storage routes', async () => {
+  it('probes text and vision models via testAiConnection and exposes /api/ai/* + /api/storage routes', async () => {
     setTextAiFetchForTests(async (_url, init) => {
       const body = JSON.parse(String(init.body)) as { messages?: Array<{ content: unknown }> };
       const isVision = Array.isArray(body.messages?.[0]?.content);
@@ -191,47 +187,51 @@ describe('Per-tool Text AI routing, failover, cooldowns & endpoints', () => {
     });
 
     const saveRes = await request(app)
-      .post('/api/ai/text-config')
+      .post('/api/ai/connection')
+      .send({ provider: 'deepseek', apiKey: 'sk-route-test-1234', model: 'deepseek-flash' });
+    expect(saveRes.status).toBe(200);
+    expect(saveRes.body.connection).toMatchObject({ configured: true, model: 'deepseek-flash', status: 'connected' });
+
+    const routesRes = await request(app)
+      .post('/api/ai/tool-models')
       .send({
-        apiKey: 'sk-route-test-1234',
-        baseUrl: 'https://api.deepseek.com/v1',
-        model: 'deepseek-flash',
-        fallbackModel: 'deepseek-flash',
         toolModels: {
           proposal_studio: { model: 'deepseek-v4-pro', fallbackModel: 'deepseek-flash' },
-          vision_ocr: { model: 'deepseek-flash', provider: 'text_ai' }
+          vision_ocr: { model: 'deepseek-flash', provider: 'deepseek' }
         }
       });
-
-    expect(saveRes.status).toBe(200);
-    expect(saveRes.body.model).toBe('deepseek-flash');
-    expect(saveRes.body.toolModels.proposal_studio.model).toBe('deepseek-v4-pro');
+    expect(routesRes.status).toBe(200);
+    expect(routesRes.body.toolModels.proposal_studio.model).toBe('deepseek-v4-pro');
 
     const badToolRes = await request(app)
-      .post('/api/ai/text-config')
+      .post('/api/ai/tool-models')
       .send({ toolModels: { bogus_tool: { model: 'x' } } });
     expect(badToolRes.status).toBe(400);
 
     const statusRes = await request(app).get('/api/ai/status');
     expect(statusRes.status).toBe(200);
-    expect(statusRes.body.textEngine.toolModels.proposal_studio.model).toBe('deepseek-v4-pro');
-    expect(statusRes.body.vision.openaiConfigured).toBe(true);
+    expect(statusRes.body.toolModels.proposal_studio.model).toBe('deepseek-v4-pro');
+    expect(statusRes.body.openai_vision.configured).toBe(true);
 
     const storageRes = await request(app).get('/api/storage');
     expect(storageRes.status).toBe(200);
-    expect(storageRes.body.text_ai_model).toBe('deepseek-flash');
-    expect(storageRes.body.text_ai_tool_models.proposal_studio.model).toBe('deepseek-v4-pro');
+    expect(storageRes.body.ai_connections.deepseek.model).toBe('deepseek-flash');
+    expect(storageRes.body.ai_tool_models.proposal_studio.model).toBe('deepseek-v4-pro');
     expect(storageRes.body.openai_vision.configured).toBe(true);
 
-    const probeText = await request(app).post('/api/ai/test').send({ model: 'deepseek-v4-pro', mode: 'text' });
+    const probeText = await request(app)
+      .post('/api/ai/test')
+      .send({ provider: 'deepseek', model: 'deepseek-v4-pro', mode: 'text' });
     expect(probeText.status).toBe(200);
     expect(probeText.body.ok).toBe(true);
 
-    const probeVision = await request(app).post('/api/ai/test').send({ model: 'deepseek-flash', mode: 'vision' });
+    const probeVision = await request(app)
+      .post('/api/ai/test')
+      .send({ provider: 'deepseek', model: 'deepseek-flash', mode: 'vision' });
     expect(probeVision.status).toBe(200);
     expect(probeVision.body.ok).toBe(true);
 
-    const directProbe = await testAiModel({ model: 'deepseek-flash', mode: 'vision' });
+    const directProbe = await testAiConnection({ provider: 'deepseek', model: 'deepseek-flash', mode: 'vision' });
     expect(directProbe.ok).toBe(true);
   });
 });

@@ -68,7 +68,7 @@ export function registerTenderDocumentRoutes(router: Router, ctx: RuntimeContext
         return sendError(
           res,
           400,
-          'Google AI Studio API key is not configured. Add it in Sources & Keywords > Data.',
+          'Google Gemini is not connected. Add its key in Settings & data > AI Tools.',
           'BAD_REQUEST'
         );
       }

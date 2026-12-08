@@ -63,7 +63,6 @@ describe('Phases 3 & 4: Deep RFP Context, AI Studio Automation, Telemetry, Spend
     db.prepare('DELETE FROM filtered_tenders WHERE id LIKE ?').run('filt-p34-%');
 
     setAppSetting('deepseek_api_key', 'sk-test-phase34');
-    setAppSetting('deepseek_base_url', 'https://api.deepseek.com/v1');
     setAppSetting('deepseek_model', 'deepseek-flash');
     setAppSetting('text_ai_tool_models', null);
     setAiDailySpendCapUsd(null);
@@ -461,7 +460,9 @@ describe('Phases 3 & 4: Deep RFP Context, AI Studio Automation, Telemetry, Spend
     expect(fetchCount).toBe(callsBeforeBlocked);
 
     // Explicit model probe via /api/ai/test (configOverride.model) bypasses daily cap check so diagnostics still work
-    const testProbeRes = await request(app).post('/api/ai/test').send({ model: 'deepseek-flash', mode: 'text' });
+    const testProbeRes = await request(app)
+      .post('/api/ai/test')
+      .send({ provider: 'deepseek', model: 'deepseek-flash', mode: 'text' });
     expect(testProbeRes.status).toBe(200);
     expect(testProbeRes.body.ok).toBe(true);
     expect(getAiUsageSummary().today.calls).toBe(3); // Probe call did NOT increment telemetry

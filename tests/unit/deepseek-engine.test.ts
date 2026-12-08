@@ -14,14 +14,15 @@ describe('WS3: Hybrid DeepSeek Engine & Sentinel Paste-Link Extractor', () => {
     initDatabase();
     resetTextAiCooldownForTests();
     setAppSetting('deepseek_api_key', null);
-    setAppSetting('deepseek_base_url', null);
     setAppSetting('deepseek_model', null);
   });
 
   afterEach(() => {
     setTextAiFetchForTests(null);
     resetTextAiCooldownForTests();
-    setAppSetting('deepseek_api_key', null);
+    for (const key of ['deepseek_api_key', 'anthropic_api_key', 'anthropic_model', 'text_ai_tool_models']) {
+      setAppSetting(key, null);
+    }
   });
 
   it('sends OpenAI-compatible json_object request to DeepSeek and returns content', async () => {
@@ -182,9 +183,9 @@ describe('WS3: Hybrid DeepSeek Engine & Sentinel Paste-Link Extractor', () => {
     expect(detectTextAiProtocol('https://openrouter.ai/api/v1', 'anthropic/claude-sonnet-4')).toBe('openai');
     expect(detectTextAiProtocol('https://api.deepseek.com/v1', 'deepseek-chat')).toBe('openai');
 
-    setAppSetting('deepseek_api_key', 'sk-ant-api03-test');
-    setAppSetting('deepseek_base_url', 'https://api.anthropic.com/v1');
-    setAppSetting('deepseek_model', 'claude-sonnet-4-20250514');
+    setAppSetting('anthropic_api_key', 'sk-ant-api03-test');
+    setAppSetting('anthropic_model', 'claude-sonnet-4-20250514');
+    setAppSetting('text_ai_tool_models', JSON.stringify({ proposal_studio: { provider: 'claude' } }));
 
     const fetchMock = vi.fn(async (url: string, init: RequestInit) => {
       expect(url).toBe('https://api.anthropic.com/v1/messages');
@@ -216,7 +217,8 @@ describe('WS3: Hybrid DeepSeek Engine & Sentinel Paste-Link Extractor', () => {
       userPrompt: 'Draft methodology',
       jsonMode: true,
       maxTokens: 1024,
-      privacyClass: 'firm_private'
+      privacyClass: 'firm_private',
+      toolId: 'proposal_studio'
     });
 
     expect(out).toBe('{"section":"Methodology"}');

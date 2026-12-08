@@ -16,10 +16,10 @@ Tender Tracker supports the following environment variables (defined in `.env` o
 | `TT_ALLOWED_HOSTS` | `string` (comma list) | *(empty)* | Extra `Host` header names accepted by `localOriginGuard` (`SEC-6`) besides `localhost`, `127.0.0.1` and `[::1]`. Leave empty unless you deliberately expose the console under another name; requests addressed to any other host get `403 FORBIDDEN`. |
 | `TENDER_DATA_DIR` | `string` | `<repo>/data` | Directory where SQLite database, backups, dossiers, and sessions reside. Set to `data-sample` for demo data. |
 | `GEMINI_API_KEY` | `string` | `""` | Google Gemini API key fallback. Can also be set in the UI under **Settings & data → AI Tools** (persisted sealed in SQLite `app_settings`). |
-| `ANTHROPIC_API_KEY` | `string` | `""` | Fallback for the dedicated Claude key when none is saved in the UI (`anthropic_api_key`). It fills the Text AI engine key only when that engine's Base URL is `https://api.anthropic.com/v1`, so it is never sent to DeepSeek. |
-| `DEEPSEEK_API_KEY` | `string` | `""` | Text AI key fallback when no key is saved in the UI (`deepseek_api_key`). |
-| `DEEPSEEK_BASE_URL` | `string` | `https://api.deepseek.com/v1` | Text AI base URL fallback (any OpenAI-compatible endpoint, or `https://api.anthropic.com/v1` for native Claude). |
-| `DEEPSEEK_MODEL` | `string` | `deepseek-flash` | Text AI model fallback. |
+| `ANTHROPIC_API_KEY` | `string` | `""` | Fallback for the Anthropic Claude connection key when none is saved in the UI (`anthropic_api_key`). |
+| `DEEPSEEK_API_KEY` | `string` | `""` | Fallback for the DeepSeek connection key when none is saved in the UI (`deepseek_api_key`). |
+| `DEEPSEEK_BASE_URL` | `string` | *(unset)* | Retired: the DeepSeek connection always uses `https://api.deepseek.com/v1`. If it is still set to another address, `DEEPSEEK_API_KEY` is ignored so that key is never sent to DeepSeek; save it in the **OpenRouter / other OpenAI-compatible** card instead. |
+| `DEEPSEEK_MODEL` | `string` | `deepseek-flash` | DeepSeek connection model fallback. |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_TO` | `string` | *(empty)* | Fallbacks for the daily digest email channel when the matching `digest_smtp_*` setting is not saved in the UI. |
 | `TENDER_SHUTDOWN_TOKEN` | `string` | `""` | Optional per-session secret injected by the desktop tray host to authorize `POST /api/system/shutdown`. When unset, the shutdown endpoint stays disabled (`403`). |
 | `NODE_ENV` | `string` | `development` | Runtime mode (`development`, `production`, `test`). |
@@ -35,9 +35,11 @@ In addition to environment variables, system-level budgets and operational flags
 | Setting Key | Default | Description |
 |---|---|---|
 | `gemini_api_key` | `""` | Google AI Studio API key for multimodal document OCR and text cross-checks (stored sealed, `SEC-8`). |
-| `deepseek_api_key`, `deepseek_base_url`, `deepseek_model` | `""`, `https://api.deepseek.com/v1`, `deepseek-flash` | Text AI engine (DeepSeek, OpenCode Go, any OpenAI-compatible endpoint, or native Anthropic Claude). The key is stored sealed; each value falls back to its `DEEPSEEK_*` environment variable. |
-| `anthropic_api_key`, `anthropic_model` | `""`, `claude-sonnet-5-5` | Dedicated Anthropic Claude key (sealed) and model, used alongside the Text AI engine; the key falls back to `ANTHROPIC_API_KEY`. |
-| `text_ai_fallback_model`, `text_ai_tool_models` | `""`, `{}` | Optional global fallback model ID (`text_ai_fallback_model`) and JSON map of per-feature `enabled` on/off toggles plus model, fallback, protocol, and provider overrides across all 10 AI features (`aiConfigRepo.ts`). |
+| `gemini_model` | `""` | Preferred Gemini model; blank tries the fastest model first. |
+| `deepseek_api_key`, `deepseek_model` | `""`, `deepseek-flash` | DeepSeek connection (always `https://api.deepseek.com/v1`). The key is stored sealed and falls back to `DEEPSEEK_API_KEY`. |
+| `anthropic_api_key`, `anthropic_model` | `""`, `claude-sonnet-5-5` | Anthropic Claude connection (sealed key, always `https://api.anthropic.com/v1`); the key falls back to `ANTHROPIC_API_KEY`. |
+| `openai_compat_api_key`, `openai_compat_base_url`, `openai_compat_model` | `""`, `""`, `""` | OpenRouter / other OpenAI-compatible connection (sealed key); no key is used until a base URL is saved. |
+| `text_ai_tool_models` | `{}` | JSON map of per-feature `enabled` on/off toggles plus model, fallback, protocol and engine (`auto`, `deepseek`, `claude`, `gemini`, `openai_compat`) across all 10 AI features (`aiConfigRepo.ts`). The retired `deepseek_base_url` and `text_ai_fallback_model` are moved and deleted on startup (`docs/03`). |
 | `local_ocr_enabled` | `'true'` | Enables/disables offline `tesseract.js` + `@napi-rs/canvas` OCR fallback (`localOcrService.ts`) when Gemini Vision is unconfigured or over budget. |
 | `ingest_upfront_time_budget_sec` | `300` | Maximum seconds allowed for upfront document fetching during a portal crawl. |
 | `ingest_max_file_mb` | `25` | Maximum allowable document download size in megabytes. |
@@ -45,11 +47,11 @@ In addition to environment variables, system-level budgets and operational flags
 | `ingest_vision_calls_per_day` | `100` | Daily cap on Gemini Vision OCR calls across all scans and background workers. |
 | `ingest_ai_text_calls_per_day` | `150` | Daily cap on Gemini text cross-check calls (`C3`). |
 | `bid_folders_enabled`, `bid_folders_root`, `bid_folders_inbox_subfolder` | `false`, `%OneDrive%\DNK Work\Opportunities`, `To Be Decided` | OneDrive bid folders (**Settings & data → OneDrive folders**): a tracked bid gets a folder in the inbox subfolder of the root; Pass or back to Inbox sends it to the Recycle Bin. `bid_folders_pending` holds bids whose folder is still to be made. |
-| `ai_keyword_assist_enabled` | `'true'` | Shows AI **Suggest words** / **Suggest ignore words** in the Keywords tab (needs `gemini_api_key`). Settings → AI → Keyword suggestions. |
+| `ai_keyword_assist_enabled` | `'true'` | Shows AI **Suggest words** / **Suggest ignore words** in the Keywords tab (needs a connected AI). Settings & data → AI Tools → Keyword suggestions. |
 | `ai_keyword_calls_per_day` | `30` | Daily cap on keyword-suggestion calls (`0..500`); each call also counts against `ingest_ai_text_calls_per_day`. Cached replies (`ai_keyword_cache:<hash>`, 30 days) cost nothing. |
 | `ai_keyword_calls_YYYY-MM-DD` | `0` | Daily PKT counter for keyword-assistant calls; pruned after 7 days by `pruneOldDailyVisionCounters(7)`. |
 | `common_ignore_keywords` | `'[]'` | Shared ignore list for groups that tick **Also use the common ignore list**; edited from **Common ignore list** on the Keywords page (`trackRulesRepo.ts`). |
-| `worth_a_look_last_run` | `"` | PKT day (`YYYY-MM-DD`) the daily worth-a-look check last ran, so it runs once a day (`services/worthALook.ts`). The check also needs `gemini_api_key` and `ai_keyword_assist_enabled`, and counts against `ingest_ai_text_calls_per_day`. |
+| `worth_a_look_last_run` | `"` | PKT day (`YYYY-MM-DD`) the daily worth-a-look check last ran, so it runs once a day (`services/worthALook.ts`). The check also needs a connected AI and `ai_keyword_assist_enabled`, and counts against `ingest_ai_text_calls_per_day`. |
 | `domain_tracks_user_cleared` | `""` (`'1'` when cleared) | Set when all tracks are manually deleted so restarts do not re-seed defaults (`tracksRepo.ts`, `seeders.ts`). |
 | `last_retention_run` | `null` | ISO timestamp of the most recent automated retention sweep (`retention.ts`). |
 | `retention_auto_clean` | `'true'` | Enables/disables automated retention sweeps. |

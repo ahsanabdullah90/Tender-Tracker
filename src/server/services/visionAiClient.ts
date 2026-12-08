@@ -1,6 +1,5 @@
 import {
   getAnthropicConfig,
-  getDeepSeekConfig,
   getGeminiApiKey,
   isAiToolEnabled,
   isDailySpendCapReached,
@@ -12,12 +11,16 @@ import { asErrorLike } from '../../shared/errors.js';
 import { rasterizePdfDefault } from './localOcrService.js';
 import {
   ANTHROPIC_API_VERSION,
+  anthropicReplyText,
+  anthropicRequestBase,
   buildAnthropicMessagesEndpoint,
   buildOpenAiEndpoint,
+  describeProviderError,
   detectTextAiProtocol,
   getTextAiFetch,
   isTextAiModelInCooldown,
-  markTextAiModelCooldown
+  markTextAiModelCooldown,
+  redactSecrets
 } from './textAiState.js';
 
 export interface VisionConfigOverride {
@@ -25,6 +28,8 @@ export interface VisionConfigOverride {
   baseUrl?: string;
   model?: string;
   protocol?: AiToolProtocolMode;
+  /** Receives a short, key-free reason for each failed attempt (connection Test buttons). */
+  onError?: (message: string) => void;
 }
 
 // ---------------------------------------------------------------------------
@@ -57,13 +62,13 @@ interface ClaudeVisionConfig {
 
 /**
  * Claude Vision settings for a Vision tool: the tool's own route when it already resolves to Anthropic
- * (Engine set to Claude, or an Anthropic Text AI engine). Otherwise only public-tender `vision_ocr` on
- * Engine "Auto" borrows the dedicated Claude key, so the fallback works whatever the default Text AI
- * engine is; firm-private `vault_ocr` and "Text AI engine only" never go to Claude unless chosen.
+ * (Engine set to Claude, or an OpenAI-compatible gateway speaking the Anthropic format). Otherwise only
+ * public-tender `vision_ocr` on Engine "Auto" borrows the Claude connection, after Gemini; firm-private
+ * `vault_ocr` and features pinned to another connection never go to Claude unless chosen.
  */
 function resolveClaudeVisionConfig(toolId: VisionToolId): ClaudeVisionConfig | null {
   const cfg = resolveTextAiConfigForTool(toolId);
-  if (!cfg.enabled || cfg.provider === 'gemini') return null;
+  if (!cfg.enabled || cfg.connection === 'gemini') return null;
   if (cfg.apiKey?.trim() && detectTextAiProtocol(cfg.baseUrl, cfg.model, cfg.protocol) === 'anthropic') {
     return { apiKey: cfg.apiKey, baseUrl: cfg.baseUrl, candidateModels: cfg.candidateModels, protocol: cfg.protocol };
   }
@@ -134,10 +139,9 @@ export async function callAnthropicVisionExtraction(
     if (detectTextAiProtocol(baseUrl, model, protocolOverride) !== 'anthropic') continue;
     if (isTextAiModelInCooldown(model)) continue;
 
+    // No temperature: Claude 5-family models reject non-default sampling settings with HTTP 400.
     const body = {
-      model,
-      max_tokens: typeof params.maxTokens === 'number' && params.maxTokens > 0 ? params.maxTokens : 4096,
-      temperature: 0,
+      ...anthropicRequestBase(model, params.maxTokens),
       ...(params.systemPrompt?.trim() ? { system: params.systemPrompt.trim() } : {}),
       messages: [
         {
@@ -160,7 +164,7 @@ export async function callAnthropicVisionExtraction(
       });
 
       if (!res.ok) {
-        await res.body?.cancel?.().catch(() => {});
+        configOverride?.onError?.(`${model}: ${await describeProviderError(res, apiKey)}`);
         if (res.status === 429 || res.status >= 500) {
           markTextAiModelCooldown(model, res.status);
           console.warn(`[ClaudeVision] HTTP ${res.status} from ${model}; cooling down.`);
@@ -172,6 +176,7 @@ export async function callAnthropicVisionExtraction(
 
       const payload = (await res.json()) as {
         content?: Array<{ type?: string; text?: string }>;
+        stop_reason?: string;
         usage?: {
           input_tokens?: number;
           output_tokens?: number;
@@ -179,11 +184,12 @@ export async function callAnthropicVisionExtraction(
           cache_creation_input_tokens?: number;
         };
       };
-      const text = (payload?.content || [])
-        .filter(block => block?.type === 'text' && typeof block.text === 'string')
-        .map(block => block.text!)
-        .join('\n')
-        .trim();
+      const text = anthropicReplyText(payload);
+      if (!text) {
+        configOverride?.onError?.(
+          `${model}: the reply had no text (stop reason: ${payload?.stop_reason || 'unknown'}).`
+        );
+      }
       if (text) {
         if (!isTestProbe) {
           const cacheHitTokens = Math.max(0, payload?.usage?.cache_read_input_tokens ?? 0);
@@ -204,8 +210,9 @@ export async function callAnthropicVisionExtraction(
         return text;
       }
     } catch (errCaught) {
-      const err = asErrorLike(errCaught);
-      console.warn('[ClaudeVision] Request error:', err?.message || String(err));
+      const message = redactSecrets(asErrorLike(errCaught)?.message || String(errCaught), apiKey);
+      configOverride?.onError?.(`${model}: ${message}`);
+      console.warn('[ClaudeVision] Request error:', message);
     }
   }
   return null;
@@ -235,9 +242,10 @@ export function normalizeOpenAiVisionImageMime(mimeType: string): OpenAiVisionIm
  */
 export function isOpenAiVisionConfigured(toolId: VisionToolId = 'vision_ocr'): boolean {
   const cfg = resolveTextAiConfigForTool(toolId);
-  if (!cfg.enabled || !cfg.apiKey?.trim() || cfg.provider === 'gemini' || !cfg.baseUrl) return false;
+  if (!cfg.enabled || !cfg.apiKey?.trim() || cfg.connection === 'gemini' || !cfg.baseUrl) return false;
   if (detectTextAiProtocol(cfg.baseUrl, cfg.model, cfg.protocol) !== 'openai') return false;
-  return cfg.hasExplicitModel || cfg.provider === 'text_ai' || KNOWN_OPENAI_VISION_MODEL_RX.test(cfg.model);
+  const pinned = cfg.provider === 'deepseek' || cfg.provider === 'openai_compat';
+  return cfg.hasExplicitModel || pinned || KNOWN_OPENAI_VISION_MODEL_RX.test(cfg.model);
 }
 
 export function isOpenAiVisionAvailable(toolId: VisionToolId = 'vision_ocr'): boolean {
@@ -272,7 +280,6 @@ export async function callOpenAiVisionExtraction(
   params: OpenAiVisionParams,
   configOverride?: VisionConfigOverride
 ): Promise<{ text: string; model: string } | null> {
-  const baseCfg = getDeepSeekConfig();
   const resolved = resolveTextAiConfigForTool(params.toolId ?? 'vision_ocr');
   if (!resolved.enabled && !configOverride?.model) return null;
   const isTestProbe = Boolean(configOverride?.model);
@@ -280,7 +287,7 @@ export async function callOpenAiVisionExtraction(
     console.warn('[OpenAIVision] Daily AI spend cap reached; skipping.');
     return null;
   }
-  const apiKey = (configOverride?.apiKey ?? resolved.apiKey ?? baseCfg.apiKey)?.trim();
+  const apiKey = (configOverride?.apiKey ?? resolved.apiKey)?.trim();
   const baseUrl = (configOverride?.baseUrl ?? resolved.baseUrl).trim().replace(/\/+$/, '');
   const models = configOverride?.model?.trim() ? [configOverride.model.trim()] : resolved.candidateModels;
   const protocolOverride = configOverride?.protocol ?? resolved.protocol;
@@ -341,7 +348,7 @@ export async function callOpenAiVisionExtraction(
         body: JSON.stringify({
           model,
           messages,
-          temperature: 0,
+          ...(/claude/i.test(model) ? {} : { temperature: 0 }),
           response_format: { type: 'json_object' },
           ...(typeof params.maxTokens === 'number' && params.maxTokens > 0 ? { max_tokens: params.maxTokens } : {})
         }),
@@ -349,7 +356,7 @@ export async function callOpenAiVisionExtraction(
       });
 
       if (!res.ok) {
-        await res.body?.cancel?.().catch(() => {});
+        configOverride?.onError?.(`${model}: ${await describeProviderError(res, apiKey)}`);
         if (res.status === 429 || res.status >= 500) {
           markTextAiModelCooldown(model, res.status);
           console.warn(`[OpenAIVision] HTTP ${res.status} from ${model}; cooling down.`);
@@ -392,9 +399,11 @@ export async function callOpenAiVisionExtraction(
         }
         return { text: text.trim(), model };
       }
+      configOverride?.onError?.(`${model}: the reply had no text.`);
     } catch (errCaught) {
-      const err = asErrorLike(errCaught);
-      console.warn('[OpenAIVision] Request error:', err?.message || String(err));
+      const message = redactSecrets(asErrorLike(errCaught)?.message || String(errCaught), apiKey);
+      configOverride?.onError?.(`${model}: ${message}`);
+      console.warn('[OpenAIVision] Request error:', message);
     }
   }
 

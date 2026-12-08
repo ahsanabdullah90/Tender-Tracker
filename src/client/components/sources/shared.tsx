@@ -1,6 +1,6 @@
 import React from 'react';
 import type { AiProcessingWindow, AiProcessingWindowMode } from '../../../shared/aiSchedule';
-import type { AiToolRoutingMap } from '../../../shared/aiTools';
+import type { AiConnectionsMap, AiToolRoutingMap } from '../../../shared/aiTools';
 import type { AiUsageSummary } from '../../../shared/aiUsageTypes';
 import type { DigestSummary, DomainTrack, PortalHealth, SessionLogMeta } from '../../../shared/types';
 import type { KeywordChangePreview, KeywordChangeRequest, KeywordGroupInput } from '../../../shared/keywordChangeTypes';
@@ -42,23 +42,14 @@ export interface StorageSummary {
   awaiting_scope_count?: number;
   usd_to_pkr_rate?: number;
   toast_alerts?: { enabled: boolean; minMatchScore: number };
-  /** Claude Vision OCR fallback (dedicated Claude key); `available` is false in cooldown. */
+  /** Claude Vision OCR fallback (Claude connection); `available` is false in cooldown. */
   claude_vision?: { configured: boolean; available: boolean };
   /** OpenAI-compatible Vision OCR (e.g., DeepSeek Flash, MiMo) for images and rasterized PDFs. */
   openai_vision?: { configured: boolean; available: boolean; model?: string };
-  ai_configured?: boolean;
-  ai_masked_key?: string | null;
-  text_ai_configured?: boolean;
-  text_ai_masked_key?: string | null;
-  text_ai_base_url?: string;
-  text_ai_model?: string;
-  text_ai_fallback_model?: string | null;
-  text_ai_tool_models?: AiToolRoutingMap;
-  /** Dedicated Anthropic Claude key; `anthropic_key_source` says whether it is its own, the Text AI engine's, or env. */
-  anthropic_configured?: boolean;
-  anthropic_masked_key?: string | null;
-  anthropic_model?: string;
-  anthropic_key_source?: 'own' | 'text_ai' | 'env' | null;
+  /** One entry per AI connection (DeepSeek, Claude, Gemini, OpenAI-compatible), masked keys only. */
+  ai_connections?: AiConnectionsMap;
+  /** Per-feature engine and model choices ("Which AI each feature uses"). */
+  ai_tool_models?: AiToolRoutingMap;
   session_logs?: SessionLogMeta[];
   failed_doc_jobs?: FailedDocumentJobEntry[];
   retention?: {

@@ -12,146 +12,103 @@ import {
   type InferSchema
 } from './routeUtils.js';
 import {
+  getAiConnectionConfig,
   getAiDailySpendCapUsd,
   getAiProcessingWindowConfig,
   getAiUsageSummary,
-  getAnthropicConfig,
-  getDeepSeekConfig,
-  getGeminiApiKey,
-  getTextAiFallbackModel,
   getTextAiToolModels,
   isAiOffPeakBatchOnly,
   isAutoPrepareOnTrackEnabled,
   isWithinDeepSeekOffPeakUtc,
   resolveTextAiConfigForTool,
-  setAnthropicConfig,
-  setAppSetting,
-  setTextAiFallbackModel,
+  setAiConnection,
   setTextAiToolModels
 } from '../db/index.js';
 import { getNextAiWindowOpenLabel, isAiProcessingWindowOpen } from '../../shared/aiSchedule.js';
-import { CANDIDATE_MODELS, extractTenderFromImage } from '../services/ocrService.js';
+import { AI_PROVIDER_IDS, AI_PROVIDER_LABELS, type AiConnectionsMap, type AiProviderId } from '../../shared/aiTools.js';
+import { extractTenderFromImage } from '../services/ocrService.js';
 import {
   hasAnyVisionEngineConfigured,
   isAnthropicVisionAvailable,
   isAnthropicVisionConfigured,
   isOpenAiVisionAvailable,
-  isOpenAiVisionConfigured,
-  listTextAiModels,
-  testAiModel
+  isOpenAiVisionConfigured
 } from '../services/textAiClient.js';
+import { getAiConnectionStatus, listAiModels, testAiConnection } from '../services/aiConnectionTest.js';
 import {
-  aiConfigSchema,
+  aiConnectionSchema,
+  aiToolModelsSchema,
   aiUsageQuerySchema,
-  anthropicConfigSchema,
   extractFileSchema,
   listAiModelsSchema,
-  testAiModelSchema,
-  textAiConfigSchema
+  testAiModelSchema
 } from './systemSchemas.js';
+
+/** Status of every AI connection with masked keys only (`GET /api/storage` → `ai_connections`). */
+export function buildAiConnectionsSummary(): AiConnectionsMap {
+  const entries = AI_PROVIDER_IDS.map(provider => {
+    const cfg = getAiConnectionConfig(provider);
+    return [
+      provider,
+      {
+        provider,
+        configured: Boolean(cfg.apiKey),
+        maskedKey: maskApiKey(cfg.apiKey),
+        keySource: cfg.keySource,
+        model: cfg.model,
+        baseUrl: cfg.baseUrl,
+        status: getAiConnectionStatus(provider)
+      }
+    ] as const;
+  });
+  return Object.fromEntries(entries) as AiConnectionsMap;
+}
+
+/** Scanned-document OCR readiness per engine (`GET /api/storage` and `GET /api/ai/status`). */
+export function buildVisionStatus() {
+  return {
+    claude_vision: { configured: isAnthropicVisionConfigured(), available: isAnthropicVisionAvailable() },
+    openai_vision: {
+      configured: isOpenAiVisionConfigured(),
+      available: isOpenAiVisionAvailable(),
+      model: resolveTextAiConfigForTool('vision_ocr').model
+    }
+  };
+}
+
+function connectionSavedMessage(
+  provider: AiProviderId,
+  apiKey: string | null | undefined,
+  configured: boolean
+): string {
+  const label = AI_PROVIDER_LABELS[provider];
+  if (apiKey === undefined) return `${label} settings saved.`;
+  if (apiKey) return `${label} connected.`;
+  return configured ? `${label} key removed; the key from .env is still used.` : `${label} disconnected.`;
+}
 
 export function registerAiRoutes(router: Router): void {
   router.get('/ai/status', (_req, res) => {
-    const key = getGeminiApiKey();
-    const maskedKey = maskApiKey(key);
-    const deepSeek = getDeepSeekConfig();
-    const visionCfg = resolveTextAiConfigForTool('vision_ocr');
-    const claude = getAnthropicConfig();
+    res.json({ connections: buildAiConnectionsSummary(), toolModels: getTextAiToolModels(), ...buildVisionStatus() });
+  });
+
+  router.post('/ai/connection', validateBody(aiConnectionSchema), (req, res) => {
+    const { provider, apiKey, model, baseUrl } = getValidatedBody<InferSchema<typeof aiConnectionSchema>>(res, req);
+    if (provider === 'openai_compat' && apiKey && !(baseUrl ?? getAiConnectionConfig(provider).baseUrl)) {
+      return sendError(res, 400, 'Enter the base URL of the OpenAI-compatible service.', 'BAD_REQUEST');
+    }
+    const cfg = setAiConnection(provider, { apiKey, model, ...(provider === 'openai_compat' ? { baseUrl } : {}) });
+    const connection = buildAiConnectionsSummary()[provider];
     res.json({
-      configured: Boolean(key),
-      maskedKey,
-      model: 'Gemini Flash (Multi-Model Failover)',
-      candidateModels: CANDIDATE_MODELS,
-      textEngine: {
-        configured: Boolean(deepSeek.apiKey),
-        maskedKey: maskApiKey(deepSeek.apiKey),
-        baseUrl: deepSeek.baseUrl,
-        model: deepSeek.model,
-        fallbackModel: getTextAiFallbackModel(),
-        toolModels: getTextAiToolModels()
-      },
-      anthropic: {
-        configured: Boolean(claude.apiKey),
-        maskedKey: maskApiKey(claude.apiKey),
-        model: claude.model,
-        keySource: claude.keySource
-      },
-      vision: {
-        geminiConfigured: Boolean(key),
-        claudeConfigured: isAnthropicVisionConfigured(),
-        claudeAvailable: isAnthropicVisionAvailable(),
-        openaiConfigured: isOpenAiVisionConfigured(),
-        openaiAvailable: isOpenAiVisionAvailable(),
-        activeModel: visionCfg.model
-      }
+      success: true,
+      connection,
+      message: connectionSavedMessage(provider, apiKey, Boolean(cfg.apiKey))
     });
   });
 
-  router.post('/ai/text-config', validateBody(textAiConfigSchema), (req, res) => {
-    const { apiKey, baseUrl, model, fallbackModel, toolModels } = getValidatedBody<
-      InferSchema<typeof textAiConfigSchema>
-    >(res, req);
-    if (apiKey !== undefined) {
-      setAppSetting('deepseek_api_key', typeof apiKey === 'string' ? apiKey : null);
-    }
-    if (baseUrl !== undefined) {
-      setAppSetting('deepseek_base_url', baseUrl);
-    }
-    if (model !== undefined) {
-      setAppSetting('deepseek_model', model);
-    }
-    if (fallbackModel !== undefined) {
-      setTextAiFallbackModel(fallbackModel ?? null);
-    }
-    if (toolModels !== undefined) {
-      setTextAiToolModels(toolModels ?? null);
-    }
-    const cfg = getDeepSeekConfig();
-    res.json({
-      success: true,
-      configured: Boolean(cfg.apiKey),
-      maskedKey: maskApiKey(cfg.apiKey),
-      baseUrl: cfg.baseUrl,
-      model: cfg.model,
-      fallbackModel: getTextAiFallbackModel(),
-      toolModels: getTextAiToolModels(),
-      message: cfg.apiKey ? `Text AI Engine (${cfg.model}) saved.` : 'Text AI Engine API key cleared.'
-    });
-  });
-
-  router.post('/ai/anthropic-config', validateBody(anthropicConfigSchema), (req, res) => {
-    const { apiKey, model } = getValidatedBody<InferSchema<typeof anthropicConfigSchema>>(res, req);
-    const cfg = setAnthropicConfig({ apiKey, model });
-    res.json({
-      success: true,
-      configured: Boolean(cfg.apiKey),
-      maskedKey: maskApiKey(cfg.apiKey),
-      model: cfg.model,
-      keySource: cfg.keySource,
-      message:
-        apiKey === undefined
-          ? `Claude model set to ${cfg.model}.`
-          : apiKey
-            ? `Anthropic Claude key saved (${cfg.model}).`
-            : cfg.keySource === 'text_ai'
-              ? 'Anthropic Claude key removed; Claude still uses the Text AI engine key.'
-              : cfg.keySource === 'env'
-                ? 'Anthropic Claude key removed; Claude still uses ANTHROPIC_API_KEY from .env.'
-                : 'Anthropic Claude key removed.'
-    });
-  });
-
-  router.post('/ai/config', validateBody(aiConfigSchema), (req, res) => {
-    const { apiKey } = getValidatedBody<InferSchema<typeof aiConfigSchema>>(res, req);
-    setAppSetting('gemini_api_key', typeof apiKey === 'string' ? apiKey : null);
-    const key = getGeminiApiKey();
-    const maskedKey = maskApiKey(key);
-    res.json({
-      success: true,
-      configured: Boolean(key),
-      maskedKey,
-      message: key ? 'Google AI Studio API key saved.' : 'Google AI Studio API key cleared.'
-    });
+  router.post('/ai/tool-models', validateBody(aiToolModelsSchema), (req, res) => {
+    const { toolModels } = getValidatedBody<InferSchema<typeof aiToolModelsSchema>>(res, req);
+    res.json({ success: true, toolModels: setTextAiToolModels(toolModels ?? null), message: 'Feature choices saved.' });
   });
 
   router.get('/ai/usage', validateQuery(aiUsageQuerySchema), (_req, res) => {
@@ -175,8 +132,8 @@ export function registerAiRoutes(router: Router): void {
     '/ai/models',
     validateBody(listAiModelsSchema),
     asyncHandler(async (req, res) => {
-      const { baseUrl } = getValidatedBody<InferSchema<typeof listAiModelsSchema>>(res, req);
-      const result = await listTextAiModels(baseUrl);
+      const { provider, baseUrl } = getValidatedBody<InferSchema<typeof listAiModelsSchema>>(res, req);
+      const result = await listAiModels(provider ?? 'openai_compat', baseUrl);
       if (!result.ok) {
         return sendError(res, 400, result.error, 'BAD_REQUEST');
       }
@@ -189,7 +146,7 @@ export function registerAiRoutes(router: Router): void {
     validateBody(testAiModelSchema),
     asyncHandler(async (req, res) => {
       const body = getValidatedBody<InferSchema<typeof testAiModelSchema>>(res, req);
-      const result = await testAiModel(body);
+      const result = await testAiConnection(body);
       res.json({ success: result.ok, ...result });
     })
   );
@@ -204,7 +161,7 @@ export function registerAiRoutes(router: Router): void {
         return sendError(
           res,
           400,
-          'Google AI Studio API key is not configured (nor a Vision-capable Text AI engine). Add one in Settings & data > AI Tools.',
+          'No AI connection can read scanned files yet. Connect Google Gemini, Anthropic Claude or a vision model in Settings & data > AI Tools.',
           'BAD_REQUEST'
         );
       }
