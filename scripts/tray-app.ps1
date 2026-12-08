@@ -406,7 +406,7 @@ function Start-TenderServer {
   $script:ServerCrashWarned = $false
   Write-TrayLaunchLog "Spawned Node server (PID=$($proc.Id), exe=$($nodeCmd.Source))"
 
-  $deadline = [DateTime]::UtcNow.AddSeconds(45)
+  $deadline = [DateTime]::UtcNow.AddSeconds(120)
   while ([DateTime]::UtcNow -lt $deadline) {
     if ($proc.HasExited) {
       $code = $proc.ExitCode
@@ -426,8 +426,8 @@ function Start-TenderServer {
   } catch {}
   try { $proc.Dispose() } catch {}
   if ($script:ServerProcess -eq $proc) { $script:ServerProcess = $null }
-  Write-TrayLaunchLog "Timed out waiting for server at $script:BaseUrl after 45 seconds."
-  throw "Tender Tracker server did not respond on $script:BaseUrl within 45 seconds."
+  Write-TrayLaunchLog "Timed out waiting for server at $script:BaseUrl after 120 seconds."
+  throw "Tender Tracker server did not respond on $script:BaseUrl within 120 seconds."
 }
 
 function Stop-TenderServer {

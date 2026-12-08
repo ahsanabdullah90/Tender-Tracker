@@ -240,7 +240,7 @@ describe('System Governance, Security & Operational Invariants', () => {
       expect(tray).toContain('X-Shutdown-Token');
       expect(tray).toContain('dist-server\\server.mjs');
       expect(tray).toContain('--production');
-      expect(tray).toContain('AddSeconds(45)');
+      expect(tray).toContain('AddSeconds(120)');
       expect(tray).toContain('tray-launch.log');
 
       const proposalXlsx = fs.readFileSync(
