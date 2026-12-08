@@ -86,10 +86,22 @@ function normalizeBaseUrl(url: string): string {
   return url.trim().replace(/\/+$/, '');
 }
 
+const STATUS_CHIP_CLASS = 'shrink-0 whitespace-nowrap';
+
 export function connectionStatusChip(summary: AiConnectionSummary | undefined) {
-  if (summary?.status === 'connected') return <Chip tone="ok">Connected</Chip>;
-  if (summary?.status === 'cooling_down') return <Chip tone="warn">Cooling down</Chip>;
-  return <Chip>Not connected</Chip>;
+  if (summary?.status === 'connected')
+    return (
+      <Chip tone="ok" className={STATUS_CHIP_CLASS}>
+        Connected
+      </Chip>
+    );
+  if (summary?.status === 'cooling_down')
+    return (
+      <Chip tone="warn" className={STATUS_CHIP_CLASS}>
+        Cooling down
+      </Chip>
+    );
+  return <Chip className={STATUS_CHIP_CLASS}>Not connected</Chip>;
 }
 
 interface AiConnectionCardProps {
