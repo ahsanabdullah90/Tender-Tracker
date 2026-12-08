@@ -804,20 +804,20 @@ describe('Server API Routes', () => {
   });
 
   describe('AI Configuration, Manual Tenders & Attachments API', () => {
-    it('saves, masks, and clears Google AI Studio API key via /api/ai/config and /api/ai/status', async () => {
-      const saveRes = await request(app).post('/api/ai/config').send({ apiKey: 'AIzaSyTestKey1234567890' });
+    it('saves, masks, and clears the Google Gemini key via /api/ai/connection and /api/ai/status', async () => {
+      const saveRes = await request(app)
+        .post('/api/ai/connection')
+        .send({ provider: 'gemini', apiKey: 'AIzaSyTestKey1234567890' });
       expect(saveRes.status).toBe(200);
-      expect(saveRes.body.configured).toBe(true);
-      expect(saveRes.body.maskedKey).toBe('AIza••••7890');
+      expect(saveRes.body.connection).toMatchObject({ configured: true, maskedKey: 'AIza••••7890' });
 
       const statusRes = await request(app).get('/api/ai/status');
       expect(statusRes.status).toBe(200);
-      expect(statusRes.body.configured).toBe(true);
-      expect(statusRes.body.maskedKey).toBe('AIza••••7890');
+      expect(statusRes.body.connections.gemini).toMatchObject({ configured: true, maskedKey: 'AIza••••7890' });
 
-      const clearRes = await request(app).post('/api/ai/config').send({ apiKey: '' });
+      const clearRes = await request(app).post('/api/ai/connection').send({ provider: 'gemini', apiKey: '' });
       expect(clearRes.status).toBe(200);
-      expect(clearRes.body.configured).toBe(false);
+      expect(clearRes.body.connection.configured).toBe(false);
     });
 
     it('creates a manual tender via POST /api/tenders with automatic track matching and attachment', async () => {
@@ -911,12 +911,12 @@ describe('Server API Routes', () => {
     });
 
     it('returns helpful 400 when AI analyze or extract-file is called without API key configured', async () => {
-      await request(app).post('/api/ai/config').send({ apiKey: '' });
+      await request(app).post('/api/ai/connection').send({ provider: 'gemini', apiKey: '' });
       insertTestTender('t-ai-no-key', { title: 'Tender for AI check' });
 
       const analyzeRes = await request(app).post('/api/tenders/t-ai-no-key/analyze');
       expect(analyzeRes.status).toBe(400);
-      expect(analyzeRes.body.error).toContain('Google AI Studio API key is not configured');
+      expect(analyzeRes.body.error).toContain('Google Gemini is not connected');
 
       const extractRes = await request(app)
         .post('/api/ai/extract-file')
@@ -925,7 +925,7 @@ describe('Server API Routes', () => {
           mimeType: 'image/png'
         });
       expect(extractRes.status).toBe(400);
-      expect(extractRes.body.error).toContain('Google AI Studio API key is not configured');
+      expect(extractRes.body.error).toContain('No AI connection can read scanned files yet');
     });
   });
 
@@ -965,9 +965,9 @@ describe('Server API Routes', () => {
 
     it('refresh and analyze still return 404 for a tender that never existed', async () => {
       expect((await request(app).post('/api/tenders/no-such-tender/refresh')).status).toBe(404);
-      await request(app).post('/api/ai/config').send({ apiKey: 'test-key' });
+      await request(app).post('/api/ai/connection').send({ provider: 'gemini', apiKey: 'test-key' });
       expect((await request(app).post('/api/tenders/no-such-tender/analyze')).status).toBe(404);
-      await request(app).post('/api/ai/config').send({ apiKey: '' });
+      await request(app).post('/api/ai/connection').send({ provider: 'gemini', apiKey: '' });
     });
 
     it('excludeExpired ages undated tenders from created_at when there is no publish date', async () => {

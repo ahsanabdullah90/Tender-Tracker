@@ -4,6 +4,7 @@ import { type Migration, type MigrationRunResult, addColumnIfMissing, runMigrati
 import { sealLegacySecrets, sealLegacySessionFiles } from './secretCipher.js';
 import { SESSIONS_DIR } from '../domain/paths.js';
 import { backfillExistingTenderDocumentJobs } from './repositories/ingestJobsRepo.js';
+import { migrateLegacyTextAiSettings } from './repositories/aiConnectionsRepo.js';
 import { reportIgnoredError } from '../../shared/errors.js';
 import { runAuditCleanupOnce } from './auditCleanup.js';
 import { seedDefaultDomainTracks, seedPortalHealth } from './seeders.js';
@@ -371,6 +372,11 @@ export function initDatabase(database: Database.Database = db): MigrationRunResu
   seedDefaultDomainTracks(database);
   seedPortalHealth(database);
   sealLegacySecrets(database);
+  try {
+    migrateLegacyTextAiSettings(database);
+  } catch (err) {
+    reportIgnoredError('AI connections', err);
+  }
   try {
     sealLegacySessionFiles(SESSIONS_DIR);
   } catch (err) {

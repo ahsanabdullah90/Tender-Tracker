@@ -46,7 +46,7 @@ describe('Phase 2 AI automation: per-feature toggles, Auto-Brief, Vault Auto-OCR
     db.prepare('DELETE FROM domain_tracks').run();
     db.prepare('DELETE FROM companies').run();
     db.prepare(
-      `DELETE FROM app_settings WHERE key LIKE 'ai_keyword%' OR key LIKE 'ingest_ai_text_calls%' OR key IN ('deepseek_api_key', 'deepseek_base_url', 'deepseek_model', 'text_ai_fallback_model', 'text_ai_tool_models', 'gemini_api_key', 'local_ocr_enabled', 'ingest_vision_calls_per_day', 'ai_processing_window_mode', 'ai_processing_windows', 'ai_offpeak_batch_only', '${WORTH_A_LOOK_LAST_RUN_SETTING}')`
+      `DELETE FROM app_settings WHERE key LIKE 'ai_keyword%' OR key LIKE 'ingest_ai_text_calls%' OR key IN ('deepseek_api_key', 'deepseek_model', 'text_ai_tool_models', 'gemini_api_key', 'local_ocr_enabled', 'ingest_vision_calls_per_day', 'ai_processing_window_mode', 'ai_processing_windows', 'ai_offpeak_batch_only', '${WORTH_A_LOOK_LAST_RUN_SETTING}')`
     ).run();
   };
 
@@ -71,12 +71,14 @@ describe('Phase 2 AI automation: per-feature toggles, Auto-Brief, Vault Auto-OCR
     const fetchMock = vi.fn(async () => new Response('should not run', { status: 200 }));
     setTextAiFetchForTests(fetchMock);
 
+    const keyRes = await request(app)
+      .post('/api/ai/connection')
+      .send({ provider: 'deepseek', apiKey: 'sk-phase2-toggle-test', model: 'deepseek-flash' });
+    expect(keyRes.status).toBe(200);
+
     const saveRes = await request(app)
-      .post('/api/ai/text-config')
+      .post('/api/ai/tool-models')
       .send({
-        apiKey: 'sk-phase2-toggle-test',
-        baseUrl: 'https://api.deepseek.com/v1',
-        model: 'deepseek-flash',
         toolModels: {
           proposal_studio: { enabled: false },
           gap_analysis: { enabled: false },
@@ -98,7 +100,7 @@ describe('Phase 2 AI automation: per-feature toggles, Auto-Brief, Vault Auto-OCR
 
     const storageRes = await request(app).get('/api/storage');
     expect(storageRes.status).toBe(200);
-    expect(storageRes.body.text_ai_tool_models.proposal_studio).toEqual({ enabled: false });
+    expect(storageRes.body.ai_tool_models.proposal_studio).toEqual({ enabled: false });
 
     const comp = upsertCompany({ legal_name: 'Acme Engineering', short_name: 'Acme', ntn: '1234567-1' });
     db.prepare(
@@ -151,7 +153,7 @@ describe('Phase 2 AI automation: per-feature toggles, Auto-Brief, Vault Auto-OCR
     setAppSetting('deepseek_api_key', 'sk-autobrief-test');
     setAppSetting('deepseek_model', 'deepseek-flash');
     setTextAiToolModels({
-      auto_brief: { model: 'deepseek-v4-pro', provider: 'text_ai' }
+      auto_brief: { model: 'deepseek-v4-pro', provider: 'deepseek' }
     });
 
     const seenModels: string[] = [];
@@ -288,7 +290,7 @@ describe('Phase 2 AI automation: per-feature toggles, Auto-Brief, Vault Auto-OCR
   it('auto-OCRs scanned Firm Vault images via vault_ocr and extracts up to 12 cards across 48k chars', async () => {
     setAppSetting('deepseek_api_key', 'sk-vault-ocr-test');
     setTextAiToolModels({
-      vault_ocr: { model: 'deepseek-flash', provider: 'text_ai' },
+      vault_ocr: { model: 'deepseek-flash', provider: 'deepseek' },
       vault_extract: { model: 'deepseek-v4-pro' }
     });
 

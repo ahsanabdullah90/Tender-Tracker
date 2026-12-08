@@ -1288,8 +1288,36 @@ describe('SourcesScreen component', () => {
     });
   });
 
-  it('supports Anthropic Claude preset selection and saves native Anthropic endpoint in AI Tools', async () => {
+  it('connects Anthropic Claude from its own card without leaving a false "Unsaved changes" note in AI Tools', async () => {
     const user = userEvent.setup();
+    const notConnected = (provider: string, baseUrl = '', model = '') => ({
+      provider,
+      configured: false,
+      maskedKey: null,
+      keySource: null,
+      model,
+      baseUrl,
+      status: 'not_connected'
+    });
+    const storage = {
+      total_bytes: 1024,
+      passed_bytes: 0,
+      passed_tenders: 0,
+      tenders_with_documents: 1,
+      ai_connections: {
+        deepseek: {
+          ...notConnected('deepseek', 'https://api.deepseek.com/v1', 'deepseek-flash'),
+          configured: true,
+          maskedKey: 'sk-••••9999',
+          keySource: 'own',
+          status: 'connected'
+        },
+        claude: notConnected('claude', 'https://api.anthropic.com/v1', 'claude-sonnet-5-5'),
+        gemini: notConnected('gemini'),
+        openai_compat: notConnected('openai_compat')
+      },
+      ai_tool_models: { proposal_studio: { provider: 'deepseek' } }
+    };
     const fetchSpy = vi
       .spyOn(global, 'fetch')
       .mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -1298,29 +1326,22 @@ describe('SourcesScreen component', () => {
           return { ok: true, json: async () => [] } as any;
         }
         if (url === '/api/storage') {
-          return {
-            ok: true,
-            json: async () => ({
-              total_bytes: 1024,
-              passed_bytes: 0,
-              passed_tenders: 0,
-              tenders_with_documents: 1,
-              text_ai_configured: false,
-              text_ai_base_url: 'https://api.deepseek.com/v1',
-              text_ai_model: 'deepseek-chat'
-            })
-          } as any;
+          return { ok: true, json: async () => storage } as any;
         }
-        if (url === '/api/ai/text-config' && init?.method === 'POST') {
+        if (url === '/api/ai/connection' && init?.method === 'POST') {
+          storage.ai_connections.claude = {
+            ...storage.ai_connections.claude,
+            configured: true,
+            maskedKey: 'sk-a••••1234',
+            keySource: 'own',
+            status: 'connected'
+          } as any;
           return {
             ok: true,
             json: async () => ({
               success: true,
-              configured: true,
-              maskedKey: 'sk-ant…1234',
-              baseUrl: 'https://api.anthropic.com/v1',
-              model: 'claude-sonnet-5-5',
-              message: 'Text AI Engine (claude-sonnet-5-5) saved.'
+              connection: storage.ai_connections.claude,
+              message: 'Anthropic Claude connected.'
             })
           } as any;
         }
@@ -1344,28 +1365,23 @@ describe('SourcesScreen component', () => {
       />
     );
 
-    const presetSelect = await screen.findByLabelText('Text AI provider preset');
-    await user.selectOptions(presetSelect, 'anthropic');
+    const claudeCard = await screen.findByTestId('ai-connection-claude');
+    await waitFor(() => expect(screen.getByTestId('settings-save-state')).toHaveTextContent('All changes saved.'));
 
-    expect(screen.getByDisplayValue('https://api.anthropic.com/v1')).toBeInTheDocument();
-    expect(screen.getAllByDisplayValue('claude-sonnet-5-5').length).toBeGreaterThan(0);
-
-    await user.type(screen.getByLabelText('Text AI API key'), 'sk-ant-test-key-1234');
-    await user.click(screen.getByRole('button', { name: 'Save text AI' }));
+    await user.type(within(claudeCard).getByLabelText(/API key/), 'sk-ant-test-key-1234');
+    expect(screen.getByTestId('settings-save-state')).toHaveTextContent('Unsaved changes in');
+    await user.click(within(claudeCard).getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
       expect(fetchSpy).toHaveBeenCalledWith(
-        '/api/ai/text-config',
+        '/api/ai/connection',
         expect.objectContaining({
           method: 'POST',
-          body: JSON.stringify({
-            baseUrl: 'https://api.anthropic.com/v1',
-            model: 'claude-sonnet-5-5',
-            apiKey: 'sk-ant-test-key-1234'
-          })
+          body: JSON.stringify({ provider: 'claude', model: 'claude-sonnet-5-5', apiKey: 'sk-ant-test-key-1234' })
         })
       );
-      expect(screen.getByText(/Text AI Engine \(claude-sonnet-5-5\) saved\./i)).toBeInTheDocument();
+      expect(screen.getByText('Anthropic Claude connected.')).toBeInTheDocument();
+      expect(screen.getByTestId('settings-save-state')).toHaveTextContent('All changes saved.');
     });
   });
 

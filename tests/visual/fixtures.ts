@@ -121,8 +121,45 @@ export async function mockApi(page: Page) {
         passed_bytes: 1_048_576,
         passed_tenders: 3,
         tenders_with_documents: 12,
-        ai_configured: false,
-        text_ai_configured: false,
+        ai_connections: {
+          deepseek: {
+            provider: 'deepseek',
+            configured: true,
+            maskedKey: 'sk-••••9999',
+            keySource: 'own',
+            model: 'deepseek-flash',
+            baseUrl: 'https://api.deepseek.com/v1',
+            status: 'connected'
+          },
+          claude: {
+            provider: 'claude',
+            configured: false,
+            maskedKey: null,
+            keySource: null,
+            model: 'claude-sonnet-5-5',
+            baseUrl: 'https://api.anthropic.com/v1',
+            status: 'not_connected'
+          },
+          gemini: {
+            provider: 'gemini',
+            configured: true,
+            maskedKey: 'AIza••••1234',
+            keySource: 'own',
+            model: '',
+            baseUrl: '',
+            status: 'cooling_down'
+          },
+          openai_compat: {
+            provider: 'openai_compat',
+            configured: false,
+            maskedKey: null,
+            keySource: null,
+            model: '',
+            baseUrl: '',
+            status: 'not_connected'
+          }
+        },
+        ai_tool_models: {},
         session_logs: [],
         failed_doc_jobs: [],
         retention: {

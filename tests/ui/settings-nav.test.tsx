@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { DataTab } from '../../src/client/components/sources/DataTab.js';
 
@@ -46,7 +46,7 @@ describe('Settings & Data sub-nav (3.7)', () => {
     const user = userEvent.setup();
     render(<DataTab onClearInbox={vi.fn()} onEraseAll={vi.fn()} />);
     expect(screen.getByTestId('settings-save-state')).toHaveTextContent('All changes saved.');
-    await user.type(screen.getByLabelText('Gemini API key'), 'AIza-test');
+    await user.type(within(screen.getByTestId('ai-connection-gemini')).getByLabelText(/API key/), 'AIza-test');
     expect(screen.getByTestId('settings-save-state')).toHaveTextContent('Unsaved changes in AI Tools');
     expect(screen.getByRole('tab', { name: /AI Tools\s*\(unsaved changes\)/ })).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Storage & logs' }));

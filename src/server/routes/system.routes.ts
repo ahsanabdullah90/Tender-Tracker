@@ -3,7 +3,6 @@ import {
   asyncHandler,
   getValidatedBody,
   getValidatedQuery,
-  maskApiKey,
   sendError,
   validateBody,
   validateQuery,
@@ -18,13 +17,8 @@ import {
   getAiUsageSummary,
   getStorageStats,
   pruneDossiersForPassed,
-  getGeminiApiKey,
-  getDeepSeekConfig,
-  getAnthropicConfig,
   setAppSetting,
-  getTextAiFallbackModel,
   getTextAiToolModels,
-  resolveTextAiConfigForTool,
   getAlertsDigest,
   getDigestSettings,
   listFailedDocumentJobs,
@@ -37,12 +31,6 @@ import {
   DOSSIERS_DIR
 } from '../db/index.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from '../runtime/context.js';
-import {
-  isAnthropicVisionAvailable,
-  isAnthropicVisionConfigured,
-  isOpenAiVisionAvailable,
-  isOpenAiVisionConfigured
-} from '../services/textAiClient.js';
 import { getEmbeddingEngineStatus } from '../domain/embeddingService.js';
 import { listSessionLogs, readSessionLog, getCurrentSessionFilename } from '../services/logger.js';
 import { getRetentionStatus, runRetentionCycle } from '../services/retention.js';
@@ -59,7 +47,7 @@ import {
   fxRateSchema,
   toastAlertsSchema
 } from './systemSchemas.js';
-import { registerAiRoutes } from './systemAiRoutes.js';
+import { buildAiConnectionsSummary, buildVisionStatus, registerAiRoutes } from './systemAiRoutes.js';
 import { registerExportRoutes } from './systemExportRoutes.js';
 import { registerBackupRoutes } from './systemBackupRoutes.js';
 import { registerDigestRoutes } from './systemDigestRoutes.js';
@@ -153,26 +141,13 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
   registerBackupRoutes(router, ctx);
 
   router.get('/storage', (_req, res) => {
-    const key = getGeminiApiKey();
-    const maskedKey = maskApiKey(key);
-    const deepSeek = getDeepSeekConfig();
-    const claude = getAnthropicConfig();
-    const visionCfg = resolveTextAiConfigForTool('vision_ocr');
     const digestSettings = getDigestSettings();
     res.json({
       ...getStorageStats(),
-      ai_configured: Boolean(key),
-      ai_masked_key: maskedKey,
-      text_ai_configured: Boolean(deepSeek.apiKey),
-      text_ai_masked_key: maskApiKey(deepSeek.apiKey),
-      text_ai_base_url: deepSeek.baseUrl,
-      text_ai_model: deepSeek.model,
-      text_ai_fallback_model: getTextAiFallbackModel(),
-      text_ai_tool_models: getTextAiToolModels(),
-      anthropic_configured: Boolean(claude.apiKey),
-      anthropic_masked_key: maskApiKey(claude.apiKey),
-      anthropic_model: claude.model,
-      anthropic_key_source: claude.keySource,
+      // One entry per AI connection (masked keys only) and which connection each AI feature uses.
+      ai_connections: buildAiConnectionsSummary(),
+      ai_tool_models: getTextAiToolModels(),
+      ...buildVisionStatus(),
       session_logs: listSessionLogs(),
       failed_doc_jobs: listFailedDocumentJobs(50),
       retention: getRetentionStatus(),
@@ -180,13 +155,6 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
       ai_usage: getAiUsageSummary(30),
       usd_to_pkr_rate: getUsdToPkrRate(),
       toast_alerts: getToastAlertSettings(),
-      // Claude Vision (dedicated Claude key) stands in when Gemini is unconfigured or cooling down
-      claude_vision: { configured: isAnthropicVisionConfigured(), available: isAnthropicVisionAvailable() },
-      openai_vision: {
-        configured: isOpenAiVisionConfigured(),
-        available: isOpenAiVisionAvailable(),
-        model: visionCfg.model
-      },
       digest: {
         settings: digestSettings,
         summary: getAlertsDigest(digestSettings.withinHours)

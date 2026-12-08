@@ -49,9 +49,8 @@ function claudeReply(payload: unknown, status = 200): Response {
 }
 
 function configureClaude() {
-  setAppSetting('deepseek_api_key', ANTHROPIC_KEY);
-  setAppSetting('deepseek_base_url', 'https://api.anthropic.com/v1');
-  setAppSetting('deepseek_model', 'claude-sonnet-4-20250514');
+  setAppSetting('anthropic_api_key', ANTHROPIC_KEY);
+  setAppSetting('anthropic_model', 'claude-sonnet-4-20250514');
 }
 
 /** Forces every Gemini candidate model into the 30-minute quota cooldown without network calls. */
@@ -74,7 +73,8 @@ describe('Upgrade 5.3: Anthropic Claude Vision OCR fallback', () => {
     resetModelCooldownsForTests();
     setAppSetting('gemini_api_key', null);
     setAppSetting('deepseek_api_key', null);
-    setAppSetting('deepseek_base_url', null);
+    setAppSetting('anthropic_api_key', null);
+    setAppSetting('anthropic_model', null);
     setAppSetting('deepseek_model', null);
     setAppSetting('ingest_vision_calls_per_day', '100');
   });
@@ -84,7 +84,8 @@ describe('Upgrade 5.3: Anthropic Claude Vision OCR fallback', () => {
     resetTextAiCooldownForTests();
     resetModelCooldownsForTests();
     setAppSetting('deepseek_api_key', null);
-    setAppSetting('deepseek_base_url', null);
+    setAppSetting('anthropic_api_key', null);
+    setAppSetting('anthropic_model', null);
     setAppSetting('deepseek_model', null);
     setAppSetting('gemini_api_key', null);
     setAppSetting('ingest_vision_calls_per_day', null);
@@ -223,7 +224,7 @@ describe('Upgrade 5.3: Anthropic Claude Vision OCR fallback', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
       expect(res.extractionMethod).toBe('local_ocr');
       expect(res.referenceNo).toBe('SWD-ROADS-2026-12');
-      expect(isTextAiInCooldown()).toBe(true);
+      expect(isTextAiInCooldown('claude-sonnet-4-20250514')).toBe(true);
       expect(isAnthropicVisionAvailable()).toBe(false);
 
       // While cooling down, the next scan never calls Claude

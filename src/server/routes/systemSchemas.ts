@@ -1,6 +1,7 @@
 import { v, type ParseResult, type Schema } from './routeUtils.js';
 import { parsePktTimeMinutes, type AiProcessingWindow } from '../../shared/aiSchedule.js';
 import {
+  AI_PROVIDER_IDS,
   AI_TOOL_PROVIDER_MODES,
   isValidAiToolId,
   type AiToolRouteConfig,
@@ -117,10 +118,6 @@ export const aiUsageQuerySchema = v.object({
   days: v.optional(v.number({ coerce: true, integer: true, min: 1, max: 365 }))
 });
 
-export const aiConfigSchema = v.object({
-  apiKey: v.nullish(v.string())
-});
-
 const toolRouteEntrySchema = v.object({
   enabled: v.optional(v.boolean()),
   model: v.optional(v.nullish(v.string({ trim: true, maxLength: 160 }))),
@@ -154,30 +151,32 @@ const toolModelsMapSchema: Schema<AiToolRoutingMap> = (input, field = 'toolModel
   return { ok: true, value: out };
 };
 
-export const textAiConfigSchema = v.object({
-  apiKey: v.optional(v.nullish(v.string())),
-  baseUrl: v.optional(v.externalHttpUrl({ requiredMessage: 'Base URL must be a valid external http(s) URL' })),
-  model: v.optional(v.nonEmptyString('Model name cannot be empty')),
-  fallbackModel: v.optional(v.nullish(v.string({ trim: true, maxLength: 160 }))),
-  toolModels: v.optional(v.nullable(toolModelsMapSchema))
+/** Which connection each AI feature uses (`text_ai_tool_models`); `null` resets every feature to Auto. */
+export const aiToolModelsSchema = v.object({
+  toolModels: v.nullable(toolModelsMapSchema)
+});
+
+/**
+ * One connection's key, model and (OpenAI-compatible only) base URL. An empty `apiKey` removes the key,
+ * an empty `model` resets it to the provider default; omitted fields are kept.
+ */
+export const aiConnectionSchema = v.object({
+  provider: v.oneOf(AI_PROVIDER_IDS),
+  apiKey: v.optional(v.nullish(v.string({ trim: true, maxLength: 400 }))),
+  model: v.optional(v.nullish(v.string({ trim: true, maxLength: 160 }))),
+  baseUrl: v.optional(v.externalHttpUrl({ requiredMessage: 'Base URL must be a valid external http(s) URL' }))
 });
 
 export const listAiModelsSchema = v.object({
+  provider: v.optional(v.oneOf(['deepseek', 'openai_compat'] as const)),
   baseUrl: v.optional(v.externalHttpUrl({ requiredMessage: 'Base URL must be a valid external http(s) URL' }))
 });
 
 export const testAiModelSchema = v.object({
+  provider: v.oneOf(AI_PROVIDER_IDS),
   model: v.optional(v.string({ trim: true, maxLength: 160 })),
-  baseUrl: v.optional(v.externalHttpUrl({ requiredMessage: 'Base URL must be a valid external http(s) URL' })),
   protocol: v.optional(v.oneOf(['auto', 'openai', 'anthropic'] as const)),
-  mode: v.optional(v.oneOf(['text', 'vision'] as const)),
-  provider: v.optional(v.oneOf(AI_TOOL_PROVIDER_MODES))
-});
-
-/** Dedicated Anthropic Claude key and model; an empty `apiKey` removes the key, an empty `model` resets it. */
-export const anthropicConfigSchema = v.object({
-  apiKey: v.optional(v.nullish(v.string({ trim: true, maxLength: 400 }))),
-  model: v.optional(v.nullish(v.string({ trim: true, maxLength: 160 })))
+  mode: v.optional(v.oneOf(['text', 'vision'] as const))
 });
 
 export const extractFileSchema = v.object(

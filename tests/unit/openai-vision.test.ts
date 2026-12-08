@@ -39,7 +39,7 @@ describe('OpenAI-compatible Vision OCR (DeepSeek Flash / MiMo) & DeepSeek public
     db.prepare('DELETE FROM filtered_tenders').run();
     db.prepare('DELETE FROM domain_tracks').run();
     db.prepare(
-      `DELETE FROM app_settings WHERE key LIKE 'ai_keyword%' OR key IN ('deepseek_api_key', 'deepseek_base_url', 'deepseek_model', 'text_ai_fallback_model', 'text_ai_tool_models', 'gemini_api_key', 'ingest_vision_calls_per_day', 'ai_processing_window_mode', 'ai_processing_windows', 'ai_offpeak_batch_only', '${WORTH_A_LOOK_LAST_RUN_SETTING}')`
+      `DELETE FROM app_settings WHERE key LIKE 'ai_keyword%' OR key IN ('deepseek_api_key', 'deepseek_model', 'openai_compat_api_key', 'openai_compat_base_url', 'openai_compat_model', 'text_ai_tool_models', 'gemini_api_key', 'ingest_vision_calls_per_day', 'ai_processing_window_mode', 'ai_processing_windows', 'ai_offpeak_batch_only', '${WORTH_A_LOOK_LAST_RUN_SETTING}')`
     ).run();
   };
 
@@ -118,11 +118,11 @@ describe('OpenAI-compatible Vision OCR (DeepSeek Flash / MiMo) & DeepSeek public
   });
 
   it('handles HTTP 400 gateway modality rejection cleanly in extractTenderFromImage without poisoning other models', async () => {
-    setAppSetting('deepseek_api_key', 'sk-opencode-vision');
-    setAppSetting('deepseek_base_url', 'https://opencode.ai/zen/go/v1');
-    setAppSetting('deepseek_model', 'deepseek-v4.1-flash');
+    setAppSetting('openai_compat_api_key', 'sk-opencode-vision');
+    setAppSetting('openai_compat_base_url', 'https://opencode.ai/zen/go/v1');
+    setAppSetting('openai_compat_model', 'deepseek-v4.1-flash');
     setTextAiToolModels({
-      vision_ocr: { model: 'mimo-v2.6-flash', fallbackModel: 'deepseek-v4.1-flash', provider: 'text_ai' }
+      vision_ocr: { model: 'mimo-v2.6-flash', fallbackModel: 'deepseek-v4.1-flash', provider: 'openai_compat' }
     });
 
     const modelsTried: string[] = [];
