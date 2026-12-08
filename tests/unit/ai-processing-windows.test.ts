@@ -2,7 +2,6 @@ import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../server.js';
 import {
-  db,
   estimateAiCallCostUsd,
   getAiProcessingWindowConfig,
   initDatabase,
@@ -17,22 +16,17 @@ import {
   parsePktTimeMinutes
 } from '../../src/shared/aiSchedule.js';
 import { AI_TOOL_IDS, DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS } from '../../src/shared/aiTools.js';
-import { runWorthALookCheck, WORTH_A_LOOK_LAST_RUN_SETTING } from '../../src/server/services/worthALook.js';
 
 describe('AI Processing Windows, DeepSeek V4 Off-Peak Schedule & 10-Tool Split', () => {
   beforeEach(() => {
     initDatabase();
-    db.prepare('DELETE FROM filtered_tenders WHERE id LIKE ?').run('filt-win-%');
     setAiProcessingWindowConfig({ mode: 'always', windows: [] });
-    setAppSetting(WORTH_A_LOOK_LAST_RUN_SETTING, null);
     setAppSetting('deepseek_api_key', null);
     setAppSetting('gemini_api_key', null);
   });
 
   afterEach(() => {
-    db.prepare('DELETE FROM filtered_tenders WHERE id LIKE ?').run('filt-win-%');
     setAiProcessingWindowConfig({ mode: 'always', windows: [] });
-    setAppSetting(WORTH_A_LOOK_LAST_RUN_SETTING, null);
   });
 
   it('defaults fresh installations to DeepSeek 50% off-peak mode and persists explicit 24/7 override', () => {
@@ -58,7 +52,7 @@ describe('AI Processing Windows, DeepSeek V4 Off-Peak Schedule & 10-Tool Split',
     expect(DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS.auto_brief?.model).toBe('deepseek-flash');
     expect(DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS.tender_summary?.model).toBe('deepseek-flash');
     expect(DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS.keyword_assist?.model).toBe('deepseek-flash');
-    expect(DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS.worth_a_look?.model).toBe('deepseek-flash');
+    expect(DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS.tender_fit?.model).toBe('deepseek-flash');
     expect(DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS.scraper_heal?.model).toBe('deepseek-flash');
   });
 
@@ -144,7 +138,7 @@ describe('AI Processing Windows, DeepSeek V4 Off-Peak Schedule & 10-Tool Split',
     expect(proOffPeak).toBeCloseTo(2.662, 6);
   });
 
-  it('persists custom AI processing windows via API and gates Worth-a-Look outside the window', async () => {
+  it('persists custom AI processing windows via API and gates background AI outside the window', async () => {
     const app = createApp();
     const saveRes = await request(app)
       .post('/api/system/ingest-budgets')
@@ -173,19 +167,9 @@ describe('AI Processing Windows, DeepSeek V4 Off-Peak Schedule & 10-Tool Split',
       });
     expect(badRes.status).toBe(400);
 
-    db.prepare(
-      `INSERT INTO filtered_tenders (id, canonical_id, title, portal_id, portal_name, direct_url, reason)
-       VALUES ('filt-win-1', 'filt-win-1', 'Solar Inverter Supply', 'epms_ppra', 'Federal PPRA', 'https://example.com/fw1', 'no_keyword')`
-    ).run();
-
-    // Monday 14:00 PKT (09:00 UTC) is outside 18:00–23:00 PKT -> deferred
-    const outsideRes = await runWorthALookCheck({ nowMs: Date.parse('2026-12-07T09:00:00Z') });
-    expect(outsideRes.skipped).toBe('waiting_for_offpeak');
-    expect(isAiProcessingWindowOpen(getAiProcessingWindowConfig(), Date.parse('2026-12-07T09:00:00Z'))).toBe(false);
-
-    // Monday 19:30 PKT (14:30 UTC) is inside 18:00–23:00 PKT -> runs
-    const insideRes = await runWorthALookCheck({ nowMs: Date.parse('2026-12-07T14:30:00Z') });
-    expect(insideRes.skipped).toBeUndefined();
-    expect(insideRes.checked).toBe(1);
+    // The saved window gates background AI: Monday 14:00 PKT is outside it, 19:30 PKT inside.
+    const config = getAiProcessingWindowConfig();
+    expect(isAiProcessingWindowOpen(config, Date.parse('2026-12-07T09:00:00Z'))).toBe(false);
+    expect(isAiProcessingWindowOpen(config, Date.parse('2026-12-07T14:30:00Z'))).toBe(true);
   });
 });

@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { db, generateRecordId, safeJsonParse, DOSSIERS_DIR, PROPOSALS_DIR } from '../connection.js';
 import { purgeTenderDirsOnDisk, resolveSafeSubdir } from '../../domain/fileUtils.js';
-import { appendRemovalLog, OPERATOR_ENGAGED_SQL, RemovedTenderRow } from '../../domain/tenderRemoval.js';
+import { appendRemovalLog, KEEP_VISIBLE_SQL, RemovedTenderRow } from '../../domain/tenderRemoval.js';
 import { reportIgnoredError } from '../../../shared/errors.js';
 import { recordFilteredTender, removeFilteredTender } from './filteredTendersRepo.js';
 import { recordTenderSuppression } from './tenderSuppressionRepo.js';
@@ -29,6 +29,9 @@ interface RemovedTenderDetailRow extends RemovedTenderRow {
  * visible to duplicate detection and suppression checks, which query `tenders` directly.
  */
 export const NOT_STAGING_SQL = "COALESCE(ingestion_status, 'ready') NOT IN ('staging', 'awaiting_scope')";
+
+/** Excludes the Inbox's Review list (low AI fit, not yet decided) from Inbox counts and alerts. */
+export const NOT_FIT_REVIEW_SQL = "NOT (COALESCE(fit_review, 0) = 1 AND pipeline_status = 'New Opportunity')";
 
 /**
  * 'awaiting_scope': the listing matched no track, so the tender is hidden until the worker has
@@ -75,7 +78,7 @@ export function releaseStaleStagingTenders(olderThanMinutes: number = 60): numbe
 /**
  * Controlled deletion of tenders and their physical dossier files. Every removed tender is written
  * with its title to the removal log (domain/tenderRemoval.ts). For 'no-track-match' an engaged tender
- * (OPERATOR_ENGAGED_SQL, MATCH-6) is not deleted: it is made visible ('ready') and returned in `keptIds`.
+ * or AI-rescued tender (KEEP_VISIBLE_SQL, MATCH-6/10) is not deleted: it is made visible ('ready') and returned in `keptIds`.
  * Every other 'no-track-match' removal is kept on the Filtered out list with `filteredReason` (MATCH-7).
  */
 export function deleteTenders(
@@ -96,7 +99,7 @@ export function deleteTenders(
       let chunk = tenderIds.slice(i, i + CHUNK_SIZE);
       if (reason === 'no-track-match') {
         const engaged = db
-          .prepare(`SELECT id FROM tenders WHERE id IN (${chunk.map(() => '?').join(',')}) AND ${OPERATOR_ENGAGED_SQL}`)
+          .prepare(`SELECT id FROM tenders WHERE id IN (${chunk.map(() => '?').join(',')}) AND ${KEEP_VISIBLE_SQL}`)
           .all(...chunk) as { id: string }[];
         if (engaged.length > 0) {
           const keep = new Set(engaged.map(r => r.id));

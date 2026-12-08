@@ -61,13 +61,14 @@ Database initialization runs through `initDatabase(database = db)` in `src/serve
   10. `v10` (`proposal_studio_forms_drafts_and_snapshots`): Creates `rfp_forms`, `proposal_drafts`, and `proposal_snapshots` (`src/server/db/repositories/proposalsRepo.ts`).
   11. `v11` (`filtered_out_tenders_list`): Creates `filtered_tenders` with `idx_filtered_tenders_order` and `idx_filtered_tenders_closing`, adds `tenders.restored_at`, and copies tenders already held as `awaiting_scope` onto the list (`src/server/db/repositories/filteredTendersRepo.ts`).
   12. `v12` (`keyword_change_history`): Creates `keyword_changes` with `idx_keyword_changes_time` (`src/server/db/repositories/trackChangesRepo.ts`).
-  13. `v13` (`keyword_group_rules_and_worth_a_look`): Adds `buyer_keywords`, `required_keywords`, `always_keep_keywords` and `use_common_ignore` on `domain_tracks`, and `similarity`, `worth_a_look` and `worth_checked_at` on `filtered_tenders`. Migrations `v11`-`v13` live in `src/server/db/schemaKeywordMigrations.ts`.
+  13. `v13` (`keyword_group_rules_and_worth_a_look`): Adds `buyer_keywords`, `required_keywords`, `always_keep_keywords` and `use_common_ignore` on `domain_tracks`, and `similarity`, `worth_a_look` and `worth_checked_at` on `filtered_tenders` (unused since `v16`). Migrations `v11`-`v13` live in `src/server/db/schemaKeywordMigrations.ts`.
   14. `v14` (`triage_decision_log`): Creates `triage_decisions` with `idx_triage_decisions_time` and `idx_triage_decisions_tender` (`src/server/db/schemaTriageMigrations.ts`, `src/server/db/repositories/triageDecisionsRepo.ts`).
   15. `v15` (`ai_usage_telemetry_log`): Creates `ai_usage_logs` with `idx_ai_usage_logs_pkt_date` and `idx_ai_usage_logs_created_at` (`src/server/db/schemaAiUsageMigrations.ts`, `src/server/db/repositories/aiUsageRepo.ts`).
+  16. `v16` (`tender_fit_check`): Adds `fit_score`, `fit_reason`, `fit_sector`, `fit_work_type` and `fit_checked_at` on `tenders` and `filtered_tenders`, plus `fit_review` and `fit_rescued` on `tenders` (`src/server/db/schemaFitMigrations.ts`, `src/server/db/repositories/tenderFitRepo.ts`).
 - **Safety & Startup Guarantees**:
-  - **Safe Legacy `user_version = 0` Upgrade Path**: Pre-versioned production databases and legacy backups start with `PRAGMA user_version = 0`. Every `v1`–`v15` migration uses `IF NOT EXISTS`, `addColumnIfMissing`, conditional backfills (never overwriting existing `deadline_source` or `doc_fetch_status` values), and `app_settings` sentinel keys to upgrade cleanly to `LATEST_SCHEMA_VERSION` (`15`).
+  - **Safe Legacy `user_version = 0` Upgrade Path**: Pre-versioned production databases and legacy backups start with `PRAGMA user_version = 0`. Every `v1`–`v16` migration uses `IF NOT EXISTS`, `addColumnIfMissing`, conditional backfills (never overwriting existing `deadline_source` or `doc_fetch_status` values), and `app_settings` sentinel keys to upgrade cleanly to `LATEST_SCHEMA_VERSION` (`16`).
   - **Forward-Version Guard**: If `PRAGMA user_version > LATEST_SCHEMA_VERSION`, `runMigrations` refuses to start and throws immediately to prevent older application code from corrupting a newer database schema.
-  - **Steady-State Fast Path**: When `PRAGMA user_version === LATEST_SCHEMA_VERSION`, `runMigrations` skips all DDL and returns `{ fromVersion: 15, toVersion: 15, applied: [], skipped: true }`.
+  - **Steady-State Fast Path**: When `PRAGMA user_version === LATEST_SCHEMA_VERSION`, `runMigrations` skips all DDL and returns `{ fromVersion: 16, toVersion: 16, applied: [], skipped: true }`.
   - **Always-Run Idempotent Catalog & Portal Syncs**: After migrations complete, `initDatabase()` always executes `seedDefaultDomainTracks(database)` (seeds default tracks only when `domain_tracks` is empty) and `seedPortalHealth(database)` (runs `INSERT OR IGNORE` respecting `deleted_portals`, repairs TLS-legacy `offline_broken` flags, enforces clean `base_url` origins, and upgrades known dead portal domains to `PORTAL_DEFINITIONS` defaults).
 
 ---
@@ -124,6 +125,13 @@ erDiagram
         integer needs_review
         text review_reason
         text restored_at
+        integer fit_score
+        text fit_reason
+        text fit_sector
+        text fit_work_type
+        text fit_checked_at
+        integer fit_review
+        integer fit_rescued
         text created_at
         text updated_at
     }
@@ -224,6 +232,11 @@ erDiagram
         integer had_wanted_word
         real similarity
         integer worth_a_look
+        integer fit_score
+        text fit_reason
+        text fit_sector
+        text fit_work_type
+        text fit_checked_at
         text filtered_at
         text last_seen_at
     }
@@ -305,6 +318,10 @@ The primary entity representing scraped, matched, and tracked procurement opport
 | `needs_review`           | `INTEGER` | `DEFAULT 0`                 | `1` when the operator must confirm something, e.g. a corrigendum or re-scan moved the deadline earlier, or a notice was cancelled.                                                                                                                                                                             |
 | `review_reason`          | `TEXT`    | `NULL`                      | Machine/human-readable reason (`deadline_moved_earlier: ...`, `corrigendum_cancelled`, `uncertain_past_deadline: ...`; older rows may still hold `excluded_terms_in_documents: ...`, no longer written since ignore words became title-only).                                                                  |
 | `restored_at`            | `TEXT`    | `NULL`                      | Set when the operator brings the tender back from the Filtered out list. Such a tender counts as engaged (`MATCH-6`) and is never filtered out again.                                                                                                                                                          |
+| `fit_score`, `fit_reason`, `fit_sector`, `fit_work_type` | `INTEGER`/`TEXT` | `NULL` | AI fit check (`MATCH-10`): score `0`-`100` against the operator's line of work, a one-line reason, and the sector and kind of work. |
+| `fit_checked_at` | `TEXT` | `NULL` | When the score was saved. `NULL` means the tender is still waiting; **Re-check open tenders** clears it. |
+| `fit_review` | `INTEGER` | `NOT NULL DEFAULT 0` | `1` while a `New Opportunity` tender sits in the Inbox's Review list instead of the Inbox. |
+| `fit_rescued` | `INTEGER` | `NOT NULL DEFAULT 0` | `1` when the fit check brought the tender back from Filtered out; keyword rules then do not remove it again. |
 
 ### `document_ingest_jobs`
 
@@ -390,7 +407,7 @@ One row per keyword change (save, delete, undo or import), written by `trackChan
 
 ### 4c. `triage_decisions` (`v14`, Inbox decision log)
 
-One row per Inbox Track, Pass, Watch or restore, written by `triageDecisionsRepo.ts` from `PATCH /api/tenders/:id/status` as learning data for the Inbox priority score: `id`, `tender_id` (no foreign key, so rows outlive retention deletes), `decision` (`track`/`pass`/`watch`/`restore`), `previous_status`, `new_status`, `decided_at`, `source` (`inbox`/`dashboard`/`top_picks`/`bulk`), and a snapshot taken before the change: `title`, `match_score`, `priority_score` (from the client), `domain_tracks` and `matched_keywords` (JSON), `portal_id`, `organization`, `days_to_deadline`, `estimated_value` and `was_top_pick` (0/1). Rows are kept indefinitely (they are small), are untouched by retention and tender clean-up, and travel in every database backup.
+One row per Inbox Track, Pass, Watch or restore, written by `triageDecisionsRepo.ts` from `PATCH /api/tenders/:id/status` (and `keep` for **Move to Inbox** on a Review tender, from `POST /api/tenders/:id/fit-keep`) as learning data for the Inbox priority score: `id`, `tender_id` (no foreign key, so rows outlive retention deletes), `decision` (`track`/`pass`/`watch`/`restore`/`keep`), `previous_status`, `new_status`, `decided_at`, `source` (`inbox`/`dashboard`/`top_picks`/`bulk`), and a snapshot taken before the change: `title`, `match_score`, `priority_score` (from the client), `domain_tracks` and `matched_keywords` (JSON), `portal_id`, `organization`, `days_to_deadline`, `estimated_value` and `was_top_pick` (0/1). Rows are kept indefinitely (they are small), are untouched by retention and tender clean-up, and travel in every database backup.
 
 ### 4d. `ai_usage_logs` (`v15`, AI token & spend telemetry)
 
@@ -465,7 +482,7 @@ Key-value storage for application configuration managed directly via the UI:
 - `last_deep_scan_at`: Timestamp when the last `deep` pagination crawl completed (`scheduler.ts`).
 - `ai_keyword_assist_enabled` (`true`/`false`, default on), `ai_keyword_calls_per_day` (default `30`, range `0..500`), `ai_keyword_calls_YYYY-MM-DD` (PKT daily counter, pruned after 7 days by `pruneOldDailyVisionCounters(7)`) and `ai_keyword_cache:<hash>` (JSON `{createdAt, model, suggestedName?, suggestions, ignoreSuggestions?}`, kept 30 days, at most 200 rows, pruned on write): AI keyword suggestions for the Keywords tab (`keywordAssistant.ts`). No schema change; each call also counts against `ingest_ai_text_calls_per_day`.
 - `allow_gemini_firm_private` (`true`/`false`, default `false`): Explicit opt-in required before `firm_private` AI prompts (Compliance Gap Analyzer / Proposal Studio) may fall back to Gemini when DeepSeek is unavailable.
-- `common_ignore_keywords` (JSON array): the shared ignore list used by groups with `use_common_ignore = 1` (`trackRulesRepo.ts`). `worth_a_look_last_run` (PKT `YYYY-MM-DD`): the day the daily worth-a-look check last ran (`services/worthALook.ts`).
+- `common_ignore_keywords` (JSON array): the shared ignore list used by groups with `use_common_ignore = 1` (`trackRulesRepo.ts`). AI tender fit check (`tenderFitRepo.ts`): `ai_fit_profile` (the line-of-work text sent to the AI; unset uses the built-in text), `ai_fit_monthly_cap_usd` (default `3`, range `0..100`) and `ai_fit_last_run` (JSON `{at, checked, movedToReview, broughtBack, error}`).
 - `domain_tracks_user_cleared` (`'1'` when set): Set if the operator explicitly deletes every domain track via `deleteDomainTrack()`, preventing `seedDefaultDomainTracks()` from re-seeding defaults on restart (cleared when a track is saved or on factory wipe).
 
 | Column  | Type   | Constraints   | Description                                                                         |
@@ -487,7 +504,7 @@ Key-value storage for application configuration managed directly via the UI:
 
 ### 7b. `filtered_tenders` (`v11`, the Filtered out list)
 
-One lean row for every scanned listing the keyword rules keep out of the Inbox (`MATCH-7`), so nothing is discarded without a record. All access goes through `src/server/db/repositories/filteredTendersRepo.ts` and `filteredRestoreRepo.ts`. A row is removed when its tender becomes visible, when the operator brings it back or deletes the tender, 7 days after `closing_date`, or 90 days after `filtered_at` when undated and no longer listed.
+One lean row for every scanned listing the keyword rules keep out of the Inbox (`MATCH-7`), so nothing is discarded without a record. All access goes through `src/server/db/repositories/filteredTendersRepo.ts` and `filteredRestoreRepo.ts`. A row is removed when its tender becomes visible, when the operator brings it back or deletes the tender, 7 days after `closing_date`, or 90 days after `filtered_at` when undated and no longer listed. The AI fit check can also bring a row back (`MATCH-10`).
 
 | Column                                                                                           | Type                    | Notes                                                                                                                                                          |
 | ------------------------------------------------------------------------------------------------ | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -499,7 +516,8 @@ One lean row for every scanned listing the keyword rules keep out of the Inbox (
 | `reason`                                                                                         | `TEXT`                  | `NOT NULL`: `no_keyword`, `ignore_word`, `documents_no_match`, `documents_unread` or `keywords_changed` (`FILTERED_REASONS` in `src/shared/filteredTypes.ts`). |
 | `reason_detail`                                                                                  | `TEXT`                  | Plain-language detail, e.g. which ignore word stopped which group.                                                                                             |
 | `had_wanted_word`                                                                                | `INTEGER`               | `NOT NULL DEFAULT 0`; `1` when a wanted word matched but an ignore word stopped it. These rows are listed first.                                               |
-| `similarity`, `worth_a_look`, `worth_checked_at`                                                 | `REAL`/`INTEGER`/`TEXT` | `v13`: closeness to the keyword groups, `1` when the daily check (`MATCH-10`) flags the title as worth a look (listed first), and when it was checked.         |
+| `similarity`, `worth_a_look`, `worth_checked_at` | `REAL`/`INTEGER`/`TEXT` | `v13`: left from the retired daily title check; no longer read or written. |
+| `fit_score`, `fit_reason`, `fit_sector`, `fit_work_type`, `fit_checked_at` | `INTEGER`/`TEXT` | `v16`: the AI fit check's verdict on a listing the keywords left out (`MATCH-10`); `NULL` until scored. |
 | `filtered_at`, `last_seen_at`                                                                    | `TEXT`                  | `DEFAULT CURRENT_TIMESTAMP`; first time filtered, and last scan that still listed it.                                                                          |
 
 ---

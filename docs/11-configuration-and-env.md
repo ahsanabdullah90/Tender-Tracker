@@ -51,7 +51,9 @@ In addition to environment variables, system-level budgets and operational flags
 | `ai_keyword_calls_per_day` | `30` | Daily cap on keyword-suggestion calls (`0..500`); each call also counts against `ingest_ai_text_calls_per_day`. Cached replies (`ai_keyword_cache:<hash>`, 30 days) cost nothing. |
 | `ai_keyword_calls_YYYY-MM-DD` | `0` | Daily PKT counter for keyword-assistant calls; pruned after 7 days by `pruneOldDailyVisionCounters(7)`. |
 | `common_ignore_keywords` | `'[]'` | Shared ignore list for groups that tick **Also use the common ignore list**; edited from **Common ignore list** on the Keywords page (`trackRulesRepo.ts`). |
-| `worth_a_look_last_run` | `"` | PKT day (`YYYY-MM-DD`) the daily worth-a-look check last ran, so it runs once a day (`services/worthALook.ts`). The check also needs a connected AI and `ai_keyword_assist_enabled`, and counts against `ingest_ai_text_calls_per_day`. |
+| `ai_fit_profile` | built-in text | The firm's line of work, sent to the AI by the tender fit check (`MATCH-10`); edited on the **Tender fit check** card. Clearing it restores the built-in text. Never put private details in it. |
+| `ai_fit_monthly_cap_usd` | `3` | Monthly budget of the fit check (`0`-`100` US dollars), separate from the daily AI text call limit; `0` pauses it. |
+| `ai_fit_last_run` | unset | JSON summary of the last run, shown on the card. |
 | `domain_tracks_user_cleared` | `""` (`'1'` when cleared) | Set when all tracks are manually deleted so restarts do not re-seed defaults (`tracksRepo.ts`, `seeders.ts`). |
 | `last_retention_run` | `null` | ISO timestamp of the most recent automated retention sweep (`retention.ts`). |
 | `retention_auto_clean` | `'true'` | Enables/disables automated retention sweeps. |

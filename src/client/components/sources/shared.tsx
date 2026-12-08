@@ -2,6 +2,7 @@ import React from 'react';
 import type { AiProcessingWindow, AiProcessingWindowMode } from '../../../shared/aiSchedule';
 import type { AiConnectionsMap, AiToolRoutingMap } from '../../../shared/aiTools';
 import type { AiUsageSummary } from '../../../shared/aiUsageTypes';
+import type { TenderFitStatus } from '../../../shared/tenderFit';
 import type { DigestSummary, DomainTrack, PortalHealth, SessionLogMeta } from '../../../shared/types';
 import type { KeywordChangePreview, KeywordChangeRequest, KeywordGroupInput } from '../../../shared/keywordChangeTypes';
 import { Panel } from '../../ui';
@@ -48,6 +49,8 @@ export interface StorageSummary {
   openai_vision?: { configured: boolean; available: boolean; model?: string };
   /** One entry per AI connection (DeepSeek, Claude, Gemini, OpenAI-compatible), masked keys only. */
   ai_connections?: AiConnectionsMap;
+  /** The AI tender fit check: line-of-work text, budget and status. */
+  ai_fit?: TenderFitStatus;
   /** Per-feature engine and model choices ("Which AI each feature uses"). */
   ai_tool_models?: AiToolRoutingMap;
   session_logs?: SessionLogMeta[];

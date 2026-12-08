@@ -5,7 +5,7 @@
  */
 import { db, safeJsonParse } from '../connection.js';
 import type { Tender, BidBrief } from '../../../shared/types.js';
-import { ACTIVE_UNEXPIRED_SQL, NOT_STAGING_SQL } from './tenderLifecycleRepo.js';
+import { ACTIVE_UNEXPIRED_SQL, NOT_FIT_REVIEW_SQL, NOT_STAGING_SQL } from './tenderLifecycleRepo.js';
 import { computeTextSemanticSimilarity } from '../../domain/embeddingService.js';
 import type { TenderRow, SqlValue } from '../rowTypes.js';
 
@@ -77,6 +77,14 @@ const TENDER_LIST_COLUMNS = [
   'review_reason',
   'bid_brief',
   'gap_report',
+  'restored_at',
+  'fit_score',
+  'fit_reason',
+  'fit_sector',
+  'fit_work_type',
+  'fit_checked_at',
+  'fit_review',
+  'fit_rescued',
   'created_at',
   'updated_at'
 ].join(', ');
@@ -267,6 +275,7 @@ export function getPortalTenderSummary(): {
       WHERE pipeline_status IN ('New Opportunity', 'Watching')
         AND ${NOT_STAGING_SQL}
         AND ${ACTIVE_UNEXPIRED_SQL}
+        AND ${NOT_FIT_REVIEW_SQL}
     )
     SELECT 
       t.portal_id as portal_id,

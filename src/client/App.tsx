@@ -8,6 +8,7 @@ import { PipelineScreen } from './components/PipelineScreen';
 import { SourcesScreen } from './components/SourcesScreen';
 import { TodayScreen } from './components/TodayScreen';
 import { Tender, isInboxTenderStatus } from '../shared/types';
+import { isReviewTender } from '../shared/tenderFit';
 import { apiJson } from './utils/apiClient';
 import { isPortalOffline } from './utils/format';
 import { ToastProvider, useToast, errorMessageOf } from './ui';
@@ -108,7 +109,9 @@ function AppContent() {
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
   }, [hitlPending, fetchPortals]);
-  const localInboxUnread = tenders.filter(t => isInboxTenderStatus(t.pipeline_status) && !t.viewed).length;
+  const localInboxUnread = tenders.filter(
+    t => isInboxTenderStatus(t.pipeline_status) && !isReviewTender(t) && !t.viewed
+  ).length;
   const inboxUnreadCount = typeof kpiStats.unreadInbox === 'number' ? kpiStats.unreadInbox : localInboxUnread;
 
   const notificationBell = (
@@ -231,6 +234,7 @@ function AppContent() {
           onManageKeywords={() => handleNavigate('keywords')}
           onOpenVault={() => handleNavigate('vault')}
           filteredOut={kpiStats.filteredOut}
+          fitCheck={kpiStats.fitCheck}
           onTenderUpdated={actions.tenderUpdated}
           onTenderDeleted={actions.tenderDeleted}
           onOpenTender={setStandaloneTenderId}

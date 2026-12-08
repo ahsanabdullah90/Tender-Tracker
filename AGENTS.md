@@ -30,6 +30,7 @@ Client paths are under `src/client/components/`, server paths under `src/server/
 | Inbox, Top picks, Track/Pass log | `InboxScreen.tsx`, `inbox/` (`InboxDashboard.tsx`, `priority.ts`, `useInboxTriage.ts`), `db/repositories/triageDecisionsRepo.ts`, `routes/tenders.routes.ts` | `ui/inbox-*`, `db/triage-decisions*`, `api/triage-log-routes*` |
 | Pipeline | `PipelineScreen.tsx`, `pipeline/` | `ui/pipeline-screen*` |
 | Sources, portals, scraping, healer | `SourcesScreen.tsx`, `sources/PortalsTab.tsx`, `scrapers/` (`adapters/`, `crawlerEngine.ts`, `healer.ts`), `domain/portalList.ts`, `routes/portals.routes.ts`, `routes/scan.routes.ts` | `scraper/` |
+| AI tender fit check, Review list | `services/tenderFit.ts`, `domain/tenderFit.ts`, `db/repositories/tenderFitRepo.ts`, `routes/tenderFitRoutes.ts`, `inbox/useReviewView.ts`, `sources/TenderFitSection.tsx` | `unit/tender-fit-*`, `db/tender-fit*`, `api/tender-fit-*`, `ui/tender-fit*` |
 | Keywords and groups (tracks) | `sources/KeywordsTab.tsx`, `domain/trackMatcher.ts`, `domain/keywordRules.ts`, `db/repositories/tracksRepo.ts`, `routes/tracks.routes.ts`, `services/keywordAssistant.ts` | `unit/trackMatcher*`, `db/keyword-*`, `api/keyword-*` |
 | Firm Vault | `sources/VaultTab.tsx`, `db/repositories/firmVaultRepo.ts`, `services/vaultCardExtractor.ts`, `routes/firmVault.routes.ts` | `ui/vault-tab*`, `unit/firm-vault-and-gaps*` |
 | Proposals / RFP studio | `inbox/ProposalStudioSection.tsx`, `services/proposalGenerator.ts`, `services/proposal/`, `routes/proposals.routes.ts` | `unit/proposal-studio*` |

@@ -56,8 +56,7 @@ describe('Filtered out routes', () => {
     // The Inbox button reads its counts from the KPI payload, not from a request of its own.
     expect((await request(app).get('/api/kpis')).body.filteredOut).toMatchObject({
       total: 2,
-      hadWantedWord: 1,
-      worthALook: 0
+      hadWantedWord: 1
     });
   });
 

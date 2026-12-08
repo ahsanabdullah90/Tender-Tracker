@@ -9,7 +9,7 @@ export * from './repositories/portalsRepo.js';
 export * from './repositories/tracksRepo.js';
 export * from './repositories/trackChangesRepo.js';
 export * from './repositories/trackRulesRepo.js';
-export * from './repositories/worthALookRepo.js';
+export * from './repositories/tenderFitRepo.js';
 export * from './repositories/keywordHealthRepo.js';
 export * from './repositories/systemRepo.js';
 export * from './repositories/aiConnectionsRepo.js';

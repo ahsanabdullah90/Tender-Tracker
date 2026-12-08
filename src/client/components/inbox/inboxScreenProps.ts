@@ -42,6 +42,8 @@ export interface InboxScreenProps {
   onManageKeywords?: () => void;
   onOpenVault?: () => void;
   filteredOut?: KpiStats['filteredOut'];
+  /** AI fit check state: whether unscored tenders are marked as waiting. */
+  fitCheck?: KpiStats['fitCheck'];
   portals?: PortalHealth[];
   docQueue?: DocumentQueueStatus;
   /** Header-right controls supplied by App (notification bell). */

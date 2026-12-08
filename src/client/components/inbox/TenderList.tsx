@@ -20,6 +20,7 @@ interface TenderListProps {
   selectedId: string | null;
   viewedIds: ReadonlySet<string>;
   docQueue?: DocumentQueueStatus;
+  fitActive?: boolean;
   /** Must be stable (same function between renders) so unchanged rows skip re-rendering. */
   onSelect: (id: string) => void;
 }
@@ -44,7 +45,8 @@ const nextFrame = (cb: () => void): (() => void) => {
   (keyboard j/k or arrows), the pane scrolls to it first. Without layout (tests, hidden pane)
   every row is rendered.
 */
-export function TenderList({ tenders, firstNoDeadlineId, selectedId, viewedIds, docQueue, onSelect }: TenderListProps) {
+export function TenderList(props: TenderListProps) {
+  const { tenders, firstNoDeadlineId, selectedId, viewedIds, docQueue, fitActive, onSelect } = props;
   const count = tenders.length;
   const windowed = count > WINDOW_THRESHOLD;
   const listRef = useRef<HTMLUListElement | null>(null);
@@ -165,6 +167,7 @@ export function TenderList({ tenders, firstNoDeadlineId, selectedId, viewedIds, 
           docQueue={docQueue}
           selected={t.id === selectedId}
           unread={!isTenderViewed(t, viewedIds)}
+          fitActive={fitActive}
           onSelect={onSelect}
         />
       </li>

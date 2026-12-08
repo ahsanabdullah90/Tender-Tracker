@@ -223,8 +223,7 @@ describe('Keyword health warnings (MATCH-11)', () => {
           quietGroups: ['Solar'],
           dominantWords: [{ word: 'maintenance', count: 143 }],
           unreviewedInbox: 200,
-          filteredHadWantedWord: 3,
-          worthALook: 0
+          filteredHadWantedWord: 3
         })
       })
     );

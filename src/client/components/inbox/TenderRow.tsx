@@ -4,12 +4,15 @@ import { Tender, DocumentQueueStatus } from '../../../shared/types';
 import { Chip, DeadlineChip, DocStatusChip, ScoreMeter } from '../../ui';
 import { asList, isSemanticKeyword } from '../../utils/format';
 import { getTenderDocProcessingState } from './Detail';
+import { FitRowChips } from './FitInfo';
 
 interface TenderRowProps {
   tender: Tender;
   docQueue?: DocumentQueueStatus;
   selected: boolean;
   unread: boolean;
+  /** The AI fit check can run, so unscored tenders are marked as waiting for it. */
+  fitActive?: boolean;
   /** Called with the row's tender id, so one stable handler can serve every row. */
   onSelect: (id: string) => void;
 }
@@ -24,7 +27,8 @@ interface TenderRowProps {
   Memoised: a row re-renders only when its own props change, so selecting another row or a
   list-level state change does not repaint the whole list.
 */
-export const TenderRow = memo(function TenderRow({ tender, docQueue, selected, unread, onSelect }: TenderRowProps) {
+export const TenderRow = memo(function TenderRow(props: TenderRowProps) {
+  const { tender, docQueue, selected, unread, fitActive = false, onSelect } = props;
   const tracks = asList<string>(tender.domain_tracks);
   const keywords = asList<string>(tender.matched_keywords);
   const files = asList<{ label?: string; localPath: string }>(tender.cached_dossiers);
@@ -69,6 +73,7 @@ export const TenderRow = memo(function TenderRow({ tender, docQueue, selected, u
             Semantic
           </span>
         )}
+        <FitRowChips tender={tender} active={fitActive} />
         {tender.match_score > 0 && <ScoreMeter score={tender.match_score} />}
         {tender.estimated_value && (
           <span className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 font-mono text-2xs font-medium text-ink compact:hidden">

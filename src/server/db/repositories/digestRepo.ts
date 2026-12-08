@@ -1,5 +1,5 @@
 import { db } from '../connection.js';
-import { NOT_STAGING_SQL } from './tenderLifecycleRepo.js';
+import { NOT_FIT_REVIEW_SQL, NOT_STAGING_SQL } from './tenderLifecycleRepo.js';
 import { DigestAlertItem, DigestSummary } from '../../../shared/types.js';
 import type { CountRow } from '../rowTypes.js';
 import type { Tender } from '../../../shared/types.js';
@@ -41,6 +41,7 @@ export function getAlertsDigest(withinHours: number = 48): DigestSummary {
       AND julianday(closing_date) > julianday('now')
       AND julianday(closing_date) <= julianday('now', ?)
       AND pipeline_status NOT IN ('Won', 'Lost', 'Passed')
+      AND ${NOT_FIT_REVIEW_SQL}
     ORDER BY julianday(closing_date) ASC
     LIMIT 50
   `
@@ -85,6 +86,7 @@ export function getAlertsDigest(withinHours: number = 48): DigestSummary {
     SELECT COUNT(*) as c FROM tenders
     WHERE ${NOT_STAGING_SQL}
       AND julianday(created_at) >= julianday('now', '-24 hours')
+      AND ${NOT_FIT_REVIEW_SQL}
   `
         )
         .get() as CountRow

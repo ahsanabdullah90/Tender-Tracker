@@ -1,3 +1,5 @@
+import type { TenderFitFields } from './tenderFit.js';
+
 export const TENDER_STATUSES = [
   'New Opportunity',
   'Watching',
@@ -72,8 +74,10 @@ export interface KpiStats {
   hitlRequiredCount: number;
   /** Operator FX rate used to value USD bids in Pipeline Analytics (Upgrade 4.2). */
   usdToPkrRate?: number;
-  /** The Filtered out list: all rows, those that had a wanted word (MATCH-7), worth a look (MATCH-10), added today. */
-  filteredOut?: { total: number; hadWantedWord: number; worthALook?: number; today?: number };
+  /** The Filtered out list: all rows, those that had a wanted word (MATCH-7), added today. */
+  filteredOut?: { total: number; hadWantedWord: number; today?: number };
+  /** AI fit check (MATCH-10): whether it can run, and how many tenders are in the Inbox's Review list. */
+  fitCheck?: { active: boolean; review: number };
 }
 
 export interface DigestAlertItem {
@@ -100,7 +104,7 @@ export interface DigestSummary {
   newMatchesLast24hCount: number;
 }
 
-export interface Tender {
+export interface Tender extends TenderFitFields {
   id: string;
   canonical_id: string;
   reference_no: string | null;
@@ -148,7 +152,7 @@ export interface Tender {
   attachment_urls?: string[];
   bid_brief?: BidBrief | null;
   gap_report?: GapReport | null;
-  /** Set when the operator brought the tender back from the Filtered out list. */
+  /** Set when the operator brought the tender back from the Filtered out list, or moved it out of Review. */
   restored_at?: string | null;
 }
 

@@ -14,6 +14,12 @@ import { reportIgnoredError } from '../../shared/errors.js';
 export const OPERATOR_ENGAGED_SQL =
   "(COALESCE(viewed, 0) = 1 OR COALESCE(is_bookmarked, 0) = 1 OR COALESCE(pipeline_status, 'New Opportunity') != 'New Opportunity' OR TRIM(COALESCE(status_notes, '')) != '' OR portal_id = 'manual' OR restored_at IS NOT NULL)";
 
+/**
+ * What the relevance cleanup keeps: engaged tenders, and tenders the AI fit check brought back from
+ * the Filtered out list (MATCH-10), which have no keyword match by definition.
+ */
+export const KEEP_VISIBLE_SQL = `(${OPERATOR_ENGAGED_SQL} OR COALESCE(fit_rescued, 0) = 1)`;
+
 export function isOperatorEngaged(t: {
   viewed?: number | boolean | null;
   is_bookmarked?: number | boolean | null;

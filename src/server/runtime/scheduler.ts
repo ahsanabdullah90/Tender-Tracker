@@ -6,7 +6,7 @@ import { startCrawlerScan, getActivePortalsList, scanState, type ScanStateStore 
 import { reclassifyExistingDossiersFromText } from '../services/dossierStore.js';
 import { runRetentionCycle } from '../services/retention.js';
 import { backfillModelEmbeddings } from '../services/embeddingBackfill.js';
-import { runWorthALookCheck } from '../services/worthALook.js';
+import { runTenderFitCheck } from '../services/tenderFit.js';
 import { drainDocumentQueue, recoverFailedSppraDocumentJobs, type WorkerReport } from './ingestWorker.js';
 import { defaultNetworkMonitor, type NetworkMonitor } from '../services/networkMonitor.js';
 import { sendDigestEmail as sendSmtpDigestEmail, type SmtpDeliveryConfig } from '../services/smtpDigest.js';
@@ -34,8 +34,8 @@ export interface SchedulerPorts {
   reclassifyExistingDossiersFromText: () => Promise<unknown>;
   sendDigestWebhook: (webhookUrl: string, payload: DigestSummary) => Promise<void>;
   sendDigestEmail: (config: SmtpDeliveryConfig, payload: DigestSummary) => Promise<void>;
-  /** The daily "worth a look" check over the Filtered out list (runs once per PKT day). */
-  runWorthALookCheck: () => Promise<unknown>;
+  /** The AI tender fit check (does nothing outside DeepSeek's off-peak hours). */
+  runTenderFitCheck: () => Promise<unknown>;
 }
 
 export interface SchedulerControllerOptions {
@@ -59,7 +59,7 @@ function filterDefinedSchedulerPorts(overrides?: Partial<SchedulerPorts>): Parti
       : {}),
     ...(overrides.sendDigestWebhook !== undefined ? { sendDigestWebhook: overrides.sendDigestWebhook } : {}),
     ...(overrides.sendDigestEmail !== undefined ? { sendDigestEmail: overrides.sendDigestEmail } : {}),
-    ...(overrides.runWorthALookCheck !== undefined ? { runWorthALookCheck: overrides.runWorthALookCheck } : {})
+    ...(overrides.runTenderFitCheck !== undefined ? { runTenderFitCheck: overrides.runTenderFitCheck } : {})
   };
 }
 
@@ -105,7 +105,7 @@ export class SchedulerController {
       backupDatabase: () => backupDatabase(),
       runRetentionCycle: opts => runRetentionCycle(opts),
       backfillModelEmbeddings: (limit?: number) => backfillModelEmbeddings(limit),
-      runWorthALookCheck: () => runWorthALookCheck(),
+      runTenderFitCheck: () => runTenderFitCheck(),
       drainDocumentQueue: (opts?: { maxBatches?: number; batchSize?: number; concurrency?: number }) =>
         drainDocumentQueue(opts, {
           scanState: this.scanState,
@@ -177,6 +177,7 @@ export class SchedulerController {
       void this.ports
         .drainDocumentQueue()
         .catch(err => console.warn('[Tender Tracker Scheduler] Post-scan document drain error:', err));
+      this.checkTenderFit();
     });
 
     // 1. Run database backup on startup if needed
@@ -237,6 +238,7 @@ export class SchedulerController {
     if (this.startupDocDrainTimer) clearTimeout(this.startupDocDrainTimer);
     this.startupDocDrainTimer = setTimeout(async () => {
       this.startupDocDrainTimer = null;
+      this.checkTenderFit();
       try {
         await this.ports.reclassifyExistingDossiersFromText();
         if (this.scanState.isScanning()) return;
@@ -294,9 +296,7 @@ export class SchedulerController {
         this.maybeDispatchDailyDigest().catch(err =>
           console.warn('[Tender Tracker Scheduler] Digest dispatch note:', err)
         );
-        this.ports
-          .runWorthALookCheck()
-          .catch(err => console.warn('[Tender Tracker Scheduler] Worth-a-look check error:', err));
+        this.checkTenderFit();
 
         // Check broken/offline links once every 24 hours
         if (Date.now() - this.lastDailyHealthCheck > 24 * 60 * 60 * 1000) {
@@ -329,6 +329,12 @@ export class SchedulerController {
       this.documentQueueInterval = null;
     }
     this.lastDailyHealthCheck = 0;
+  }
+
+  private checkTenderFit(): void {
+    this.ports
+      .runTenderFitCheck()
+      .catch(err => console.warn('[Tender Tracker Scheduler] Tender fit check error:', err));
   }
 
   private checkAndTriggerCatchUpScan(): Promise<unknown> | void {

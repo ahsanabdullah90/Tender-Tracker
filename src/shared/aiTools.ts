@@ -8,7 +8,7 @@ export const AI_TOOL_IDS = [
   'auto_brief',
   'tender_summary',
   'keyword_assist',
-  'worth_a_look',
+  'tender_fit',
   'scraper_heal',
   'vision_ocr'
 ] as const;
@@ -135,11 +135,11 @@ export const AI_TOOL_DEFINITIONS: readonly AiToolDefinition[] = [
     supportsGeminiOverride: true
   },
   {
-    id: 'worth_a_look',
-    label: 'Daily Worth-a-Look Triage',
-    description: 'Flags promising filtered-out tender titles once per day.',
+    id: 'tender_fit',
+    label: 'Tender Fit Check',
+    description: 'Scores open and filtered-out tenders against your line of work, in DeepSeek off-peak hours.',
     privacyClass: 'public_tender',
-    supportsGeminiOverride: true
+    supportsGeminiOverride: false
   },
   {
     id: 'scraper_heal',
@@ -193,7 +193,7 @@ export const DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS: AiToolRoutingMap = {
   auto_brief: { model: DEEPSEEK_V4_DEFAULT_MODEL, provider: 'deepseek' },
   tender_summary: { model: DEEPSEEK_V4_DEFAULT_MODEL, provider: 'deepseek' },
   keyword_assist: { model: DEEPSEEK_V4_DEFAULT_MODEL, provider: 'deepseek' },
-  worth_a_look: { model: DEEPSEEK_V4_DEFAULT_MODEL, provider: 'deepseek' },
+  tender_fit: { model: DEEPSEEK_V4_DEFAULT_MODEL, provider: 'deepseek' },
   scraper_heal: { model: DEEPSEEK_V4_DEFAULT_MODEL, provider: 'deepseek' },
   vision_ocr: { model: DEEPSEEK_V4_DEFAULT_MODEL, provider: 'deepseek' }
 };

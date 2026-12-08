@@ -7,7 +7,6 @@ import {
   setTextAiToolModels
 } from '../../src/server/db/index.js';
 import { saveDomainTrack } from '../../src/server/db/repositories/tracksRepo.js';
-import { recordFilteredTender } from '../../src/server/db/repositories/filteredTendersRepo.js';
 import { extractFromDocument } from '../../src/server/services/documentExtractor.js';
 import { suggestKeywords } from '../../src/server/services/keywordAssistant.js';
 import { extractTenderFromImage, resetModelCooldownsForTests } from '../../src/server/services/ocrService.js';
@@ -18,7 +17,6 @@ import {
   resetTextAiCooldownForTests,
   setTextAiFetchForTests
 } from '../../src/server/services/textAiClient.js';
-import { runWorthALookCheck, WORTH_A_LOOK_LAST_RUN_SETTING } from '../../src/server/services/worthALook.js';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 
@@ -39,7 +37,7 @@ describe('OpenAI-compatible Vision OCR (DeepSeek Flash / MiMo) & DeepSeek public
     db.prepare('DELETE FROM filtered_tenders').run();
     db.prepare('DELETE FROM domain_tracks').run();
     db.prepare(
-      `DELETE FROM app_settings WHERE key LIKE 'ai_keyword%' OR key IN ('deepseek_api_key', 'deepseek_model', 'openai_compat_api_key', 'openai_compat_base_url', 'openai_compat_model', 'text_ai_tool_models', 'gemini_api_key', 'ingest_vision_calls_per_day', 'ai_processing_window_mode', 'ai_processing_windows', 'ai_offpeak_batch_only', '${WORTH_A_LOOK_LAST_RUN_SETTING}')`
+      `DELETE FROM app_settings WHERE key LIKE 'ai_keyword%' OR key IN ('deepseek_api_key', 'deepseek_model', 'openai_compat_api_key', 'openai_compat_base_url', 'openai_compat_model', 'text_ai_tool_models', 'gemini_api_key', 'ingest_vision_calls_per_day', 'ai_processing_window_mode', 'ai_processing_windows', 'ai_offpeak_batch_only')`
     ).run();
   };
 
@@ -144,41 +142,26 @@ describe('OpenAI-compatible Vision OCR (DeepSeek Flash / MiMo) & DeepSeek public
     expect(res?.referenceNo).toBe('DS-VIS-2026-01');
   });
 
-  it('runs AI Keyword Suggestions and Worth-a-Look using DeepSeek without a Gemini key', async () => {
+  it('runs AI Keyword Suggestions using DeepSeek without a Gemini key', async () => {
     setAppSetting('deepseek_api_key', 'sk-ds-only');
     setAppSetting('deepseek_model', 'deepseek-flash');
     saveDomainTrack({ name: 'Solar', positive_keywords: ['solar'], negative_keywords: [] }, { rescore: false });
-    recordFilteredTender({
-      id: 'wal-ds-1',
-      title: 'Solarization of Rural Health Units',
-      portal_id: 'punjab_eproc',
-      closing_date: '2099-01-15T09:00:00.000Z',
-      reason: 'no_keyword'
-    });
 
-    setTextAiFetchForTests(async (_url, init) => {
-      const body = JSON.parse(String(init.body)) as { messages: Array<{ content: string }> };
-      const text = body.messages.map(m => m.content).join('\n');
-      if (text.includes('keyword filter left out')) {
-        return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ fits: [1] }) } }] }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' }
-        });
-      }
-      return new Response(
-        JSON.stringify({
-          choices: [{ message: { content: JSON.stringify({ suggestions: [{ word: 'photovoltaic', reason: 'PV' }] }) } }]
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } }
-      );
-    });
+    setTextAiFetchForTests(
+      async () =>
+        new Response(
+          JSON.stringify({
+            choices: [
+              { message: { content: JSON.stringify({ suggestions: [{ word: 'photovoltaic', reason: 'PV' }] }) } }
+            ]
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+    );
 
     const kw = await suggestKeywords({ mode: 'words', name: 'Solar', positive: ['solar'], negative: [] });
     expect(kw.status).toBe('ok');
     expect(kw.model).toBe('deepseek-flash');
     expect(kw.suggestions.map(s => s.word)).toEqual(['photovoltaic']);
-
-    const wal = await runWorthALookCheck();
-    expect(wal).toEqual({ checked: 1, flagged: 1, usedAi: true });
   });
 });

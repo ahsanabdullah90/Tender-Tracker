@@ -70,7 +70,6 @@ export function getKeywordHealth(now = Date.now()): KeywordHealth {
     quietGroups,
     dominantWords,
     unreviewedInbox: inbox.length,
-    filteredHadWantedWord: filtered.hadWantedWord,
-    worthALook: filtered.worthALook
+    filteredHadWantedWord: filtered.hadWantedWord
   };
 }

@@ -72,7 +72,7 @@ Returns a list of all active opportunities.
   - `corrigendumOnly` *(optional, `true`\|`false`)*: Filter tenders with active unacknowledged amendments.
   - `unreadOnly` *(optional, `true`\|`false`)*: Filter unviewed opportunities.
   - `excludeExpired` *(optional, `true`\|`false`)*: Exclude tenders whose closing deadline is already in the past. *(Note: Inbox's `Closing <=48h` filter evaluates `closing_date` client-side alongside `GET /api/system/digest?hours=48`.)*
-- **Response**: `200 OK` array of tender objects (including parsed `bid_brief` when structured Go/No-Go brief fields are available, plus live per-tender queue job counts `doc_jobs_pending`, `doc_jobs_processing`, `doc_jobs_done`, `doc_jobs_failed`).
+- **Response**: `200 OK` array of tender objects (including parsed `bid_brief` when structured Go/No-Go brief fields are available, plus live per-tender queue job counts `doc_jobs_pending`, `doc_jobs_processing`, `doc_jobs_done`, `doc_jobs_failed`). Each carries the AI fit fields `fit_score`, `fit_reason`, `fit_sector`, `fit_work_type`, `fit_checked_at`, `fit_review` and `fit_rescued` (`MATCH-10`); Review tenders are included, and the Inbox splits them into its own tab.
 
 ### `GET /api/tenders/portal-summary`
 Returns grouped non-expired active tender counts per portal (`getPortalTenderSummary()`).
@@ -166,8 +166,11 @@ Per-bid folder: `GET` returns `{tenderId, state: 'none'|'ok'|'pending'|'error'|'
 
 ### Filtered out list: `GET /api/tenders/filtered`, `POST /api/tenders/filtered/restore`
 Scanned listings the keyword rules kept out of the Inbox (`MATCH-7`, table `filtered_tenders`).
-- `GET` query: `search` (title, buyer or reference), `portal` (portal id), `reason` (`no_keyword` | `ignore_word` | `documents_no_match` | `documents_unread` | `keywords_changed`, else `400`), `wantedOnly=true`, `worthOnly=true` (only rows the daily check flagged, `MATCH-10`), `limit` (default 50, at most 200), `offset`. Returns `{items: [FilteredTender], total, summary: {total, hadWantedWord, worthALook, portals: [{portal_id, portal_name, count}]}}`, rows flagged worth a look first, then rows that had a wanted word, then newest. Each row carries `worth_a_look` and `similarity`. `total` follows the filters; `summary` is the whole list.
+- `GET` query: `search` (title, buyer or reference), `portal` (portal id), `reason` (`no_keyword` | `ignore_word` | `documents_no_match` | `documents_unread` | `keywords_changed`, else `400`), `wantedOnly=true`, `limit` (default 50, at most 200), `offset`. Returns `{items: [FilteredTender], total, summary: {total, hadWantedWord, portals: [{portal_id, portal_name, count}]}}`, rows that had a wanted word first, then by AI fit score, then newest. Each row carries `fit_score`, `fit_reason`, `fit_sector` and `fit_work_type`. `total` follows the filters; `summary` is the whole list.
 - `POST …/restore` body `{ids: string[]}` (at most 200; ids not on the list are skipped) brings each listing back as a `New Opportunity`, queues its documents, lifts a `no-track-match` suppression and sets `tenders.restored_at`, so it is never filtered out again (`MATCH-6`). Returns `{success: true, restored: [Tender]}`.
+
+### `POST /api/tenders/:id/fit-keep`
+**Move to Inbox** on a Review tender (`MATCH-10`): clears `fit_review`, sets `restored_at` so it is not moved or filtered out again, and logs a `keep` decision. A tender that is not in Review is left as it is. Returns `{success: true, tender}`; `404` for an unknown id.
 
 ### `PATCH /api/tenders/:id/notes`
 Saves operator notes on a specific tender.
@@ -268,6 +271,7 @@ Downloads a CSV export formatted with UTF-8 BOM for Microsoft Excel, prefixing l
 - **Query Parameters**:
   - `scope` *(optional)*: `'inbox'` (`New Opportunity` & `Watching`), `'pipeline'` (active bids in work), or omit/`'all'` for all.
   - `track`, `status`, `search`, `bookmarkedOnly`, `corrigendumOnly`, `unreadOnly`, `watchingOnly`.
+- The Inbox scope of the CSV and calendar exports leaves out tenders in Review.
 - **Response**: `200 OK` with `Content-Type: text/csv; charset=utf-8`.
 
 ---
@@ -302,6 +306,9 @@ Saves "Which AI each feature uses" (`text_ai_tool_models`), validating every `Ai
 - **Request Body**: `{"toolModels": {"proposal_studio": {"provider": "claude"}, "auto_brief": {"enabled": false}}}` (`null` resets all to Auto). Each entry is `{enabled, model, fallbackModel, provider: auto|deepseek|claude|gemini|openai_compat, protocol: auto|openai|anthropic}`; `protocol` applies to the OpenAI-compatible connection only.
 - **Response**: `200 OK` (`{"success": true, "toolModels": {...}, "message": "Feature choices saved."}`).
 - Auto sends text to DeepSeek, else the OpenAI-compatible connection, then Gemini where the feature allows it; Claude runs only where chosen, so firm-private features on Auto never reach Claude or Gemini. A model ID is used only on the connection it fits (`claude-*` on Claude, `deepseek*` on DeepSeek).
+
+### `PUT /api/ai/fit` & `POST /api/ai/fit/recheck`
+The AI tender fit check (`MATCH-10`). `PUT` body `{profile?, monthlyCapUsd?}`: the line-of-work text (at most 3000 characters; blank restores the built-in text) and the monthly budget (`0`-`100` US dollars). `recheck` marks every open tender and filtered-out listing for a fresh score and starts a run, which still waits for DeepSeek's off-peak hours. Both return the `ai_fit` object of `GET /api/storage`.
 
 ### `GET /api/ai/usage`
 Returns aggregated Phase 4 AI token consumption, prefix-cache hit rates, and estimated USD spend from `ai_usage_logs` (`?days=30`, `1..365`), along with `dailySpendCapUsd`, `offPeakBatchOnly`, `autoPrepareOnTrack`, `isOffPeakNow`, `processingWindowMode`, `processingWindows`, `isProcessingWindowOpen`, and `nextProcessingWindowLabel`.
@@ -508,7 +515,7 @@ Registered from `trackChangeRoutes.ts`; data access in `trackChangesRepo.ts` (`M
 
 ### `GET /api/tracks/common-ignore` & `GET /api/tracks/health`
 - `common-ignore` returns `{words: string[]}`, the shared list stored in `common_ignore_keywords`. Change it with `preview`/`apply` and `{type: "common_ignore", words}`.
-- `health` returns `{quietGroups, dominantWords: [{word, count}], unreviewedInbox, filteredHadWantedWord, worthALook}` for the Keywords page warnings (`MATCH-11`, `keywordHealthRepo.ts`): active groups with no new match in 14 days (groups created in that time are skipped), words matching more than half of an unreviewed Inbox of at least 20 tenders, and Filtered out counts.
+- `health` returns `{quietGroups, dominantWords: [{word, count}], unreviewedInbox, filteredHadWantedWord}` for the Keywords page warnings (`MATCH-11`, `keywordHealthRepo.ts`): active groups with no new match in 14 days (groups created in that time are skipped), words matching more than half of an unreviewed Inbox of at least 20 tenders, and Filtered out counts.
 ### `POST /api/tracks/suggest`
 AI keyword suggestions for the domain dialog (`keywordAssistant.ts`, Gemini Flash-Lite only: `gemini-3.1-flash-lite`, then `gemini-2.5-flash-lite`). The AI only suggests; nothing is saved. Sends the domain name, its words, an optional starter sentence (`description`), and public tender titles (`public_tender`), never Firm Vault or document content. One call per request, cached for 30 days by a hash of the prompt inputs, capped by `ai_keyword_calls_per_day` and `ingest_ai_text_calls_per_day`.
 - **Request Body**: `{"mode": "words" | "ignore" | "missed" | "starter", "name"?: "Solar", "description"?: "...", "positive_keywords": ["solar"], "negative_keywords": [], "track_id": "track-solar"}` (`name` required 1..120 chars for `words`/`ignore`/`missed`; `description` required 5..400 chars for `starter`; `track_id` optional; each list at most 500 words).
@@ -519,7 +526,7 @@ AI keyword suggestions for the domain dialog (`keywordAssistant.ts`, Gemini Flas
 - **Response**: always `200 OK` (`400` only for validation): `{"success": true, "status": "ok" | "no_key" | "disabled" | "limit_reached" | "unavailable" | "no_passed" | "no_missed", "message"?: "...", "suggestedName"?: "School Solar", "suggestions": [{"word": "photovoltaic", "reason": "...", "matches": 4, "keptHidden"?: 0}], "ignoreSuggestions"?: [{"word": "streetlight", "reason": "...", "matches": 2}], "cached": false, "model": "Gemini Flash-Lite", "usage": {"used": 1, "limit": 30}}`. `matches` is counted locally with `containsKeyword` (words/starter: tenders whose listing contains the word; missed: semantic-only tenders caught; ignore: Passed tenders it covers). `keptHidden` (ignore only) is the number of other tenders in the domain the word would also hide. Words already in either list (including plurals) are dropped.
 
 ### `GET /api/kpis`
-Returns live operational KPI summary counts (`totalTracked`, `closingSoon`, `inPipeline`, `unreadInbox`, `unackCorrigenda`, `totalPortals`, `onlinePortals`, `hitlRequiredCount`) via `getKpiStats()`, plus `usdToPkrRate` (Upgrade 4.2) so Pipeline Analytics can value USD bids, and `filteredOut: {total, hadWantedWord, worthALook, today}` for the Inbox **Filtered out** button and the Today screen line (`today` counts rows filtered since PKT midnight).
+Returns live operational KPI summary counts (`totalTracked`, `closingSoon`, `inPipeline`, `unreadInbox`, `unackCorrigenda`, `totalPortals`, `onlinePortals`, `hitlRequiredCount`) via `getKpiStats()`, plus `usdToPkrRate` (Upgrade 4.2) so Pipeline Analytics can value USD bids, `filteredOut: {total, hadWantedWord, today}` for the Inbox **Filtered out** button and the Today screen line (`today` counts rows filtered since PKT midnight), and `fitCheck: {active, review}` (whether the AI fit check can run, and how many tenders wait in Review). Review tenders are left out of `unreadInbox` and `closingSoon`.
 
 ### `DELETE /api/tracks/:id`
 Deletes a keyword group through the change engine (recorded and undoable). Returns `{success: true, changeId, ids, hidden, returned}`.
@@ -536,7 +543,7 @@ Deletes a keyword group through the change engine (recorded and undoable). Retur
 - `POST /api/backups/restore-upload` (Upgrade 4.1): Same restore from a JSON body `{ base64Data }` (decoded size capped at 10 MB by `RESTORE_UPLOAD_MAX_BYTES`); the upload is kept in `data/backups/` as `tender_tracker_upload_<ms>_bundle.zip`. `400` on empty, oversized or invalid bundles.
 
 ### `GET /api/storage`
-Reports disk usage for dossiers, databases, passed tenders, every AI connection with masked keys (`ai_connections`, as in `GET /api/ai/status`), the per-feature AI choices (`ai_tool_models`), `session_logs`, `failed_doc_jobs` (up to 50 failed document ingest jobs), automated retention status, current document ingest budgets (`ingest_budgets`), 30-day token/cache/spend telemetry (`ai_usage`), the bid-value FX rate `usd_to_pkr_rate` (Upgrade 4.2), `toast_alerts`, `digest: { settings, summary }` (the same data as `GET /api/system/digest`), `claude_vision: { configured, available }` (the Vision tool's Engine is Claude, or a Claude key is saved and Engine is Auto, and it is not in its 429/5xx cooldown, so Claude can read scanned documents when Gemini Vision is unconfigured or cooling down) and `openai_vision: { configured, available, model }`.
+Reports disk usage for dossiers, databases, passed tenders, every AI connection with masked keys (`ai_connections`, as in `GET /api/ai/status`), the per-feature AI choices (`ai_tool_models`), `session_logs`, `failed_doc_jobs` (up to 50 failed document ingest jobs), automated retention status, current document ingest budgets (`ingest_budgets`), 30-day token/cache/spend telemetry (`ai_usage`), the bid-value FX rate `usd_to_pkr_rate` (Upgrade 4.2), `toast_alerts`, `digest: { settings, summary }` (the same data as `GET /api/system/digest`), `claude_vision: { configured, available }` (the Vision tool's Engine is Claude, or a Claude key is saved and Engine is Auto, and it is not in its 429/5xx cooldown, so Claude can read scanned documents when Gemini Vision is unconfigured or cooling down) `openai_vision: { configured, available, model }`, and `ai_fit: { state: ok|off|not_connected, model, profile, monthlyCapUsd, monthSpendUsd, pending, reviewCount, offPeakNow, nextOffPeakLabel, lastRun }` for the **Tender fit check** card.
 
 ### `GET /api/system/toast-alerts` & `POST /api/system/toast-alerts` (Upgrade 4.3)
 Reads or updates the Windows tray toast settings `{ enabled, minMatchScore }` (`toast_alerts_enabled`, `toast_min_match_score`; also returned as `toast_alerts` in `GET /api/storage`). `minMatchScore` must be an integer `50..100` and `enabled` a boolean, otherwise `400 VALIDATION_ERROR`. Returns `{ success, settings }`.

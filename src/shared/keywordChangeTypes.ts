@@ -95,6 +95,4 @@ export interface KeywordHealth {
   unreviewedInbox: number;
   /** Rows on the Filtered out list where a wanted word was stopped by an ignore word. */
   filteredHadWantedWord: number;
-  /** Rows the daily check flagged as worth a look. */
-  worthALook: number;
 }
