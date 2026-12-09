@@ -123,6 +123,7 @@ const toolRouteEntrySchema = v.object({
   model: v.optional(v.nullish(v.string({ trim: true, maxLength: 160 }))),
   fallbackModel: v.optional(v.nullish(v.string({ trim: true, maxLength: 160 }))),
   provider: v.optional(v.oneOf(AI_TOOL_PROVIDER_MODES)),
+  fallbackProvider: v.optional(v.nullish(v.oneOf(AI_PROVIDER_IDS))),
   protocol: v.optional(v.oneOf(['auto', 'openai', 'anthropic'] as const))
 });
 
@@ -144,14 +145,15 @@ const toolModelsMapSchema: Schema<AiToolRoutingMap> = (input, field = 'toolModel
     if (typeof parsed.value.fallbackModel === 'string' && parsed.value.fallbackModel) {
       clean.fallbackModel = parsed.value.fallbackModel;
     }
-    if (parsed.value.provider && parsed.value.provider !== 'auto') clean.provider = parsed.value.provider;
+    if (parsed.value.provider) clean.provider = parsed.value.provider;
+    if (parsed.value.fallbackProvider) clean.fallbackProvider = parsed.value.fallbackProvider;
     if (parsed.value.protocol && parsed.value.protocol !== 'auto') clean.protocol = parsed.value.protocol;
     if (Object.keys(clean).length > 0) out[key] = clean;
   }
   return { ok: true, value: out };
 };
 
-/** Which connection each AI feature uses (`text_ai_tool_models`); `null` resets every feature to Auto. */
+/** Which connection each AI feature uses (`text_ai_tool_models`); `null` clears saved choices (recommended routing applies). */
 export const aiToolModelsSchema = v.object({
   toolModels: v.nullable(toolModelsMapSchema)
 });

@@ -11,7 +11,6 @@ import {
 } from '../db/index.js';
 import { containsKeyword } from '../domain/trackMatcher.js';
 import { asErrorLike } from '../../shared/errors.js';
-import { isNonGeminiProvider } from '../../shared/aiTools.js';
 import { keywordRoot } from '../../shared/keywordUtils.js';
 import { generateWithFallback, getAiClient } from './geminiClient.js';
 import { callTextAiCompletionDetailed } from './textAiClient.js';
@@ -328,8 +327,8 @@ export async function suggestKeywords(req: KeywordSuggestRequest): Promise<Keywo
   if (!isKeywordAssistEnabled() || !kwCfg.enabled) {
     return result('disabled', { message: 'AI keyword suggestions are turned off in Settings → AI.' });
   }
-  const hasTextAi = Boolean(kwCfg.apiKey) && kwCfg.provider !== 'gemini';
-  const apiKey = isNonGeminiProvider(kwCfg.provider) ? null : getGeminiApiKey();
+  const hasTextAi = kwCfg.hasTextRoute && kwCfg.provider !== 'gemini';
+  const apiKey = kwCfg.geminiAllowed ? getGeminiApiKey() : null;
   if (!hasTextAi && !apiKey) {
     const message =
       kwCfg.provider === 'claude'

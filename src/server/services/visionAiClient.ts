@@ -64,14 +64,22 @@ interface ClaudeVisionConfig {
  * Claude Vision settings for a Vision tool: the tool's own route when it already resolves to Anthropic
  * (Engine set to Claude, or an OpenAI-compatible gateway speaking the Anthropic format). Otherwise only
  * public-tender `vision_ocr` on Engine "Auto" borrows the Claude connection, after Gemini; firm-private
- * `vault_ocr` and features pinned to another connection never go to Claude unless chosen.
+ * `vault_ocr` and features pinned to another connection never go to Claude unless chosen. A Claude
+ * backup (`fallbackProvider: 'claude'`) is used when the main engine is not Claude.
  */
 function resolveClaudeVisionConfig(toolId: VisionToolId): ClaudeVisionConfig | null {
   const cfg = resolveTextAiConfigForTool(toolId);
-  if (!cfg.enabled || cfg.connection === 'gemini') return null;
+  if (!cfg.enabled) return null;
+  const fb = cfg.fallback;
+  const claudeBackup: ClaudeVisionConfig | null =
+    fb?.connection === 'claude' && fb.apiKey?.trim()
+      ? { apiKey: fb.apiKey, baseUrl: fb.baseUrl, candidateModels: fb.candidateModels, protocol: 'anthropic' }
+      : null;
+  if (cfg.connection === 'gemini') return claudeBackup;
   if (cfg.apiKey?.trim() && detectTextAiProtocol(cfg.baseUrl, cfg.model, cfg.protocol) === 'anthropic') {
     return { apiKey: cfg.apiKey, baseUrl: cfg.baseUrl, candidateModels: cfg.candidateModels, protocol: cfg.protocol };
   }
+  if (claudeBackup) return claudeBackup;
   if (toolId !== 'vision_ocr' || cfg.provider !== 'auto') return null;
   const claude = getAnthropicConfig();
   if (!claude.apiKey) return null;

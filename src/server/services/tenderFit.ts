@@ -1,5 +1,5 @@
 /**
- * The AI tender fit check (docs/13 MATCH-10). In DeepSeek's off-peak hours it scores every new open
+ * The AI tender fit check (docs/13 MATCH-10). On its chosen AI (calls to DeepSeek wait for off-peak hours) it scores every new open
  * tender and filtered-out listing 0-100 against the operator's line of work, then moves low scorers to
  * the Inbox's Review list and brings good filtered-out ones back. It stops at its own monthly budget,
  * and a failed or unreadable reply moves nothing: those tenders are asked about again later.
@@ -8,6 +8,8 @@ import { isWithinDeepSeekOffPeakUtc } from '../../shared/aiSchedule.js';
 import type { FitRunSummary } from '../../shared/tenderFit.js';
 import {
   getFitEngine,
+  planFitCall,
+  type FitCallPlan,
   getFitExamples,
   getFitMonthlyCapUsd,
   getFitMonthSpendUsd,
@@ -60,19 +62,26 @@ interface BatchOutcome {
   error: string | null;
 }
 
-async function scoreBatch(context: FitContext, items: FitListing[], model: string): Promise<BatchOutcome> {
+async function scoreBatch(
+  context: FitContext,
+  items: FitListing[],
+  model: string,
+  plan: FitCallPlan
+): Promise<BatchOutcome> {
   const prompt = buildFitPrompt(context, items);
   let error: string | null = null;
   const raw = await callTextAiCompletion({
     systemPrompt: prompt.system,
     userPrompt: prompt.user,
     jsonMode: true,
-    temperature: 0,
+    temperature: 0, // not sent to Claude
     maxTokens: 100 * items.length + 200,
     timeoutMs: 90_000,
     privacyClass: 'public_tender',
     toolId: 'tender_fit',
-    models: [model],
+    // The main AI is skipped when DeepSeek's peak hours hold it back; only the backup is tried then.
+    models: plan.useMain ? [model] : [],
+    noFallback: !plan.useBackup,
     disableThinking: true,
     onError: message => (error = message)
   });
@@ -120,7 +129,9 @@ export async function runTenderFitCheck(options: { force?: boolean; nowMs?: numb
   const report: TenderFitReport = { checked: 0, movedToReview: 0, broughtBack: 0, error: null };
   const engine = getFitEngine();
   if (engine.state !== 'ok') return { ...report, skipped: engine.state };
-  if (!options.force && !isWithinDeepSeekOffPeakUtc(nowMs)) return { ...report, skipped: 'waiting_for_offpeak' };
+  // Only calls that go to DeepSeek wait for its off-peak hours; Claude (or another AI) runs any time.
+  const planFor = (ms: number) => planFitCall(engine, options.force === true || isWithinDeepSeekOffPeakUtc(ms));
+  if (!planFor(nowMs).allowed) return { ...report, skipped: 'waiting_for_offpeak' };
   if (!options.force && nowMs < retryAfterMs) return { ...report, skipped: 'backing_off' };
   if (running) return { ...report, skipped: 'busy' };
   running = true;
@@ -142,12 +153,14 @@ export async function runTenderFitCheck(options: { force?: boolean; nowMs?: numb
         break;
       }
       // A long first run must not carry on into DeepSeek's full-price hours.
-      if (!options.force && batch > 0 && !isWithinDeepSeekOffPeakUtc(Date.now())) break;
+      const plan = batch === 0 ? planFor(nowMs) : planFor(Date.now());
+      if (!plan.allowed) break;
       const tenders = nextBatch(getTendersAwaitingFit);
       const listings = tenders.length ? [] : nextBatch(getListingsAwaitingFit);
       const items: (FitListing & { id: string })[] = tenders.length ? tenders : listings;
       if (items.length === 0) break;
-      const { verdicts, error } = await scoreBatch(context, items, engine.model);
+      // A failed Claude batch during DeepSeek's peak hours is left for an off-peak run (backup off).
+      const { verdicts, error } = await scoreBatch(context, items, engine.model, plan);
       if (error) {
         report.error = error;
         retryAfterMs = nowMs + FIT_FAILURE_BACKOFF_MS;

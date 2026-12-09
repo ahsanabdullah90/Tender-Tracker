@@ -11,7 +11,7 @@ import {
   type FitEngineState,
   type FitRunSummary
 } from '../../../shared/tenderFit.js';
-import { DEEPSEEK_V4_DEFAULT_MODEL, type AiProviderId } from '../../../shared/aiTools.js';
+import { DEEPSEEK_V4_DEFAULT_MODEL, describeAiModel, type AiProviderId } from '../../../shared/aiTools.js';
 import { getPktDateKey } from '../../../shared/pktDate.js';
 import type { FitListing, FitVerdict } from '../../domain/tenderFit.js';
 import { OPERATOR_ENGAGED_SQL } from '../../domain/tenderRemoval.js';
@@ -207,13 +207,44 @@ export function setFitLastRun(summary: FitRunSummary): void {
   setAppSetting(FIT_LAST_RUN_SETTING, JSON.stringify(summary));
 }
 
+export interface FitEngine {
+  state: FitEngineState;
+  /** Main connection and model; `mainReady` is false when it has no key (the backup then does the work). */
+  connection: AiProviderId;
+  model: string;
+  mainReady: boolean;
+  /** Backup connection with a key, or null. */
+  backup: { connection: AiProviderId; model: string } | null;
+}
+
 /**
- * Whether the check can run, and with which model. On DeepSeek it uses the cheap Flash model unless a
+ * Whether the check can run, and with which AI. On DeepSeek it uses the cheap Flash model unless a
  * model is set for the feature, whatever model the connection itself uses.
  */
-export function getFitEngine(): { state: FitEngineState; connection: AiProviderId; model: string } {
+export function getFitEngine(): FitEngine {
   const cfg = resolveTextAiConfigForTool('tender_fit');
   const model = !cfg.hasExplicitModel && cfg.connection === 'deepseek' ? DEEPSEEK_V4_DEFAULT_MODEL : cfg.model;
-  const state: FitEngineState = !cfg.enabled ? 'off' : cfg.apiKey ? 'ok' : 'not_connected';
-  return { state, connection: cfg.connection, model };
+  const fb = cfg.fallback;
+  const backup = fb?.apiKey ? { connection: fb.connection, model: fb.candidateModels[0] ?? '' } : null;
+  const state: FitEngineState = !cfg.enabled ? 'off' : cfg.hasTextRoute ? 'ok' : 'not_connected';
+  return { state, connection: cfg.connection, model, mainReady: Boolean(cfg.apiKey), backup };
+}
+
+/** DeepSeek is billed at full price outside its off-peak hours, so calls that go to DeepSeek wait for them. */
+export interface FitCallPlan {
+  allowed: boolean;
+  useMain: boolean;
+  useBackup: boolean;
+}
+
+export function planFitCall(engine: FitEngine, offPeakNow: boolean): FitCallPlan {
+  const mainOk = engine.mainReady && (engine.connection !== 'deepseek' || offPeakNow);
+  const backupOk = Boolean(engine.backup) && (engine.backup!.connection !== 'deepseek' || offPeakNow);
+  return { allowed: mainOk || backupOk, useMain: mainOk, useBackup: backupOk };
+}
+
+/** "Claude Haiku (backup: DeepSeek Flash)": the AI the check uses, for the Settings card. */
+export function describeFitEngine(engine: FitEngine): string {
+  const main = describeAiModel(engine.connection, engine.model);
+  return engine.backup ? `${main} (backup: ${describeAiModel(engine.backup.connection, engine.backup.model)})` : main;
 }

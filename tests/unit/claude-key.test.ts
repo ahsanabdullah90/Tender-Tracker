@@ -148,7 +148,8 @@ describe('Anthropic Claude connection (anthropic_api_key)', () => {
     setAppSetting('anthropic_api_key', CLAUDE_KEY);
     setTextAiToolModels({
       proposal_studio: { provider: 'claude' },
-      gap_analysis: { provider: 'claude', model: 'claude-opus-5-5' }
+      gap_analysis: { provider: 'claude', model: 'claude-opus-5-5' },
+      tender_summary: { provider: 'auto' }
     });
 
     const proposalCfg = resolveTextAiConfigForTool('proposal_studio');
@@ -222,7 +223,11 @@ describe('Anthropic Claude connection (anthropic_api_key)', () => {
 
   it('keeps firm-private features on Auto off Claude even when Claude is the only connection', () => {
     setAppSetting('anthropic_api_key', CLAUDE_KEY);
-    for (const toolId of ['proposal_studio', 'gap_analysis', 'vault_extract', 'vault_ocr'] as const) {
+    const firmPrivate = ['proposal_studio', 'gap_analysis', 'vault_extract', 'vault_ocr'] as const;
+    // Unsaved, they take the recommended Claude routing; set to Auto by hand, Auto never picks Claude.
+    for (const toolId of firmPrivate) expect(resolveTextAiConfigForTool(toolId).connection).toBe('claude');
+    setTextAiToolModels(Object.fromEntries(firmPrivate.map(id => [id, { provider: 'auto' as const }])));
+    for (const toolId of firmPrivate) {
       const cfg = resolveTextAiConfigForTool(toolId);
       expect(cfg.connection).toBe('deepseek');
       expect(cfg.apiKey).toBeNull();
@@ -253,6 +258,7 @@ describe('Anthropic Claude connection (anthropic_api_key)', () => {
     setAppSetting('ingest_vision_calls_per_day', '100');
     expect(isAnthropicVisionConfigured()).toBe(true);
     // Firm-private Vault scans go to Claude only when that tool's Engine is set to Claude.
+    setTextAiToolModels({ vault_ocr: { provider: 'auto' } });
     expect(isAnthropicVisionConfigured('vault_ocr')).toBe(false);
 
     const calls: SeenCall[] = [];
@@ -289,13 +295,14 @@ describe('Anthropic Claude connection (anthropic_api_key)', () => {
 
   it('spends the AI text budget only when the tool can reach an engine', () => {
     setAppSetting('anthropic_api_key', CLAUDE_KEY);
+    setTextAiToolModels({ tender_summary: { provider: 'auto' } });
     expect(hasTextAiEngine('tender_summary')).toBe(false);
     setTextAiToolModels({ tender_summary: { provider: 'claude' } });
     expect(hasTextAiEngine('tender_summary')).toBe(true);
     setAppSetting('gemini_api_key', 'AIza-test');
     setTextAiToolModels({ tender_summary: { provider: 'deepseek' } });
     expect(hasTextAiEngine('tender_summary')).toBe(false);
-    setTextAiToolModels({});
+    setTextAiToolModels({ tender_summary: { provider: 'auto' } });
     expect(hasTextAiEngine('tender_summary')).toBe(true);
   });
 

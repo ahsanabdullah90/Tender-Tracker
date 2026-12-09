@@ -35,7 +35,7 @@ export function FitRowChips({ tender, active }: { tender: Tender; active: boolea
       )}
       <FitScoreChip item={tender} />
       {waiting && (
-        <Chip className="shrink-0" title="The AI fit check runs in DeepSeek's off-peak hours">
+        <Chip className="shrink-0" title="The AI fit check has not scored this tender yet">
           AI check pending
         </Chip>
       )}
