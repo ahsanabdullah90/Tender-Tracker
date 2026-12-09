@@ -4,6 +4,7 @@ import { getValidatedBody, sendError, v, validateBody, type InferSchema } from '
 import {
   countAwaitingFit,
   countReviewTenders,
+  describeFitEngine,
   getFitEngine,
   getFitLastRun,
   getFitMonthlyCapUsd,
@@ -11,6 +12,7 @@ import {
   getFitProfile,
   getTenderById,
   moveReviewTenderToInbox,
+  planFitCall,
   recordReviewKeep,
   resetFitChecks,
   setFitMonthlyCapUsd,
@@ -32,6 +34,8 @@ export function buildFitStatus(): TenderFitStatus {
   return {
     state: engine.state,
     model: engine.model,
+    engineLabel: describeFitEngine(engine),
+    runsNow: planFitCall(engine, offPeakNow).allowed,
     profile: getFitProfile(),
     monthlyCapUsd: getFitMonthlyCapUsd(),
     monthSpendUsd: getFitMonthSpendUsd(),

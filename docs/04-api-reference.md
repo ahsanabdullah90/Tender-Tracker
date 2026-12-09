@@ -303,7 +303,7 @@ Saves one connection's key, model, (OpenAI-compatible only) base URL and (Claude
 
 ### `POST /api/ai/tool-models`
 Saves "Which AI each feature uses" (`text_ai_tool_models`), validating every `AiToolId`.
-- **Request Body**: `{"toolModels": {"proposal_studio": {"provider": "claude"}, "auto_brief": {"enabled": false}}}` (`null` resets all to Auto). Each entry is `{enabled, model, fallbackModel, provider: auto|deepseek|claude|gemini|openai_compat, protocol: auto|openai|anthropic}`; `protocol` applies to the OpenAI-compatible connection only.
+- **Request Body**: `{"toolModels": {"proposal_studio": {"provider": "claude"}, "auto_brief": {"enabled": false}}}` (`null` clears saved choices, so the recommended routing applies). Each entry is `{enabled, model, fallbackModel, fallbackProvider: deepseek|claude|gemini|openai_compat, provider: auto|deepseek|claude|gemini|openai_compat, protocol: auto|openai|anthropic}`; an explicit `provider: "auto"` is kept, `fallbackProvider` names a backup connection (firm-private features keep only `claude`), and `protocol` applies to the OpenAI-compatible connection only. The reply's `toolModels` is the routing in effect: saved choices plus `RECOMMENDED_TOOL_ROUTING` for unsaved features whose main connection has a key.
 - **Response**: `200 OK` (`{"success": true, "toolModels": {...}, "message": "Feature choices saved."}`).
 - Auto sends text to DeepSeek, else the OpenAI-compatible connection, then Gemini where the feature allows it; Claude runs only where chosen, so firm-private features on Auto never reach Claude or Gemini. A model ID is used only on the connection it fits (`claude-*` on Claude, `deepseek*` on DeepSeek).
 

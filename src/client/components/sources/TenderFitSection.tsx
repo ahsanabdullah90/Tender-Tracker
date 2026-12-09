@@ -16,11 +16,11 @@ interface TenderFitSectionProps {
 /** One line saying whether the check can run now, and why not. */
 function stateLine(status: TenderFitStatus): string {
   if (status.state === 'off') return 'Switched off. Turn on "Tender Fit Check" in the feature list above.';
-  if (status.state === 'not_connected') return 'Not running: connect DeepSeek in Connections above.';
+  if (status.state === 'not_connected') return 'Not running: connect its AI in Connections above.';
   if (status.monthSpendUsd >= status.monthlyCapUsd) return 'Paused: this month’s budget is used.';
   if (!status.pending) return 'Up to date.';
-  const when = status.offPeakNow ? 'now' : `from ${status.nextOffPeakLabel ?? 'the next off-peak hour'}`;
-  return `${status.pending} waiting; they are checked ${when}, in DeepSeek's off-peak hours.`;
+  if (status.runsNow) return `${status.pending} waiting; they are checked now.`;
+  return `${status.pending} waiting; they are checked from ${status.nextOffPeakLabel ?? 'the next off-peak hour'}, when DeepSeek is cheaper.`;
 }
 
 function lastRunLine(status: TenderFitStatus): string | null {
@@ -84,13 +84,13 @@ export function TenderFitSection({ status, onChange, onMessage, onDirtyChange, c
   return (
     <DataSection
       title="Tender fit check"
-      description="DeepSeek scores each open and filtered-out tender against your line of work. Low scores go to the Inbox's Review tab; good filtered-out ones come back."
+      description={`AI scores each open and filtered-out tender against your line of work. Low scores go to the Inbox's Review tab; good filtered-out ones come back.${status ? ` Uses: ${status.engineLabel}.` : ''}`}
       className={className}
     >
       <div className="space-y-3" data-testid="tender-fit-section">
         <Field
           label="Our line of work"
-          hint="This text is sent to DeepSeek with public tender details. Leave out anything private. Clear it and save to restore the starting text."
+          hint="This text is sent to the chosen AI with public tender details. Leave out anything private. Clear it and save to restore the starting text."
         >
           <textarea
             rows={7}

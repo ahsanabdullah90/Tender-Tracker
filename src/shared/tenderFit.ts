@@ -82,6 +82,10 @@ export interface FitRunSummary {
 export interface TenderFitStatus {
   state: FitEngineState;
   model: string;
+  /** The AI in plain words, e.g. "Claude Haiku (backup: DeepSeek Flash)". */
+  engineLabel: string;
+  /** True when the check may run now (DeepSeek calls wait for its off-peak hours; other AIs run any time). */
+  runsNow: boolean;
   profile: string;
   monthlyCapUsd: number;
   monthSpendUsd: number;

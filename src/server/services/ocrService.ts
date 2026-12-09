@@ -23,8 +23,8 @@ export { CANDIDATE_MODELS, generateWithFallback, getAiClient, resetModelCooldown
  */
 export function hasTextAiEngine(toolId: AiToolId = 'tender_summary'): boolean {
   const cfg = resolveTextAiConfigForTool(toolId);
-  const ownEngine = Boolean(cfg.apiKey) && cfg.provider !== 'gemini';
-  return ownEngine || (Boolean(getGeminiApiKey()) && !isNonGeminiProvider(cfg.provider));
+  const ownEngine = cfg.hasTextRoute && cfg.provider !== 'gemini';
+  return ownEngine || (Boolean(getGeminiApiKey()) && cfg.geminiAllowed);
 }
 
 /**
@@ -100,7 +100,9 @@ export async function extractTenderFromImage(
     if (viaClaude) return viaClaude;
   }
 
-  return null;
+  // Engine Gemini with a Claude backup: Claude reads the scan when Gemini fails, cools down or has no key.
+  const claudeBackup = visionCfg.provider === 'gemini' && visionCfg.fallback?.connection === 'claude';
+  return claudeBackup ? tryAnthropicVision() : null;
 }
 
 async function extractTenderWithGeminiVision(
@@ -203,7 +205,7 @@ Extract the official tender details into a valid JSON object with these exact ke
     organization: params.organization
   };
 
-  if (summaryCfg.apiKey && params.preferProvider !== 'gemini' && summaryCfg.provider !== 'gemini') {
+  if (summaryCfg.hasTextRoute && params.preferProvider !== 'gemini' && summaryCfg.provider !== 'gemini') {
     const deepSeekRaw = await callTextAiCompletion({
       systemPrompt: 'Return strictly valid JSON matching the requested schema. Do not include markdown fences.',
       userPrompt: prompt,
@@ -218,7 +220,7 @@ Extract the official tender details into a valid JSON object with these exact ke
     }
   }
 
-  if (isNonGeminiProvider(summaryCfg.provider)) return null;
+  if (!summaryCfg.geminiAllowed) return null;
   const geminiKey = getGeminiApiKey();
   if (!geminiKey) return null;
 
@@ -292,8 +294,8 @@ export async function extractTenderListFromHtmlWithAI(params: {
   tendersUrl: string;
 }): Promise<AiScrapedTenderItem[]> {
   const healCfg = resolveTextAiConfigForTool('scraper_heal');
-  const hasTextAi = Boolean(healCfg.apiKey) && healCfg.provider !== 'gemini';
-  const apiKey = isNonGeminiProvider(healCfg.provider) ? null : getGeminiApiKey();
+  const hasTextAi = healCfg.hasTextRoute && healCfg.provider !== 'gemini';
+  const apiKey = healCfg.geminiAllowed ? getGeminiApiKey() : null;
   if (!healCfg.enabled || (!hasTextAi && !apiKey) || !params.compactedHtml || params.compactedHtml.trim().length < 40) {
     return [];
   }
@@ -433,8 +435,8 @@ export async function discoverTenderLinkWithAI(params: {
   baseUrl: string;
 }): Promise<string[]> {
   const healCfg = resolveTextAiConfigForTool('scraper_heal');
-  const hasTextAi = Boolean(healCfg.apiKey) && healCfg.provider !== 'gemini';
-  const apiKey = isNonGeminiProvider(healCfg.provider) ? null : getGeminiApiKey();
+  const hasTextAi = healCfg.hasTextRoute && healCfg.provider !== 'gemini';
+  const apiKey = healCfg.geminiAllowed ? getGeminiApiKey() : null;
   if (!isAiToolEnabled('scraper_heal') || (!hasTextAi && !apiKey) || !params.links || params.links.length === 0) {
     return [];
   }

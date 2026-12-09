@@ -5,7 +5,8 @@ import {
   AI_TOOL_IDS,
   CLAUDE_DEFAULT_MODEL,
   DEEPSEEK_V4_DEFAULT_MODEL,
-  DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS,
+  RECOMMENDED_TOOL_ROUTING,
+  describeAiModel,
   type AiConnectionsMap,
   type AiProviderId,
   type AiToolDefinition,
@@ -57,9 +58,27 @@ function cleanRoute(route: AiToolRouteConfig | undefined): AiToolRouteConfig {
   if (route.enabled === false) cleaned.enabled = false;
   if (route.model?.trim()) cleaned.model = route.model.trim();
   if (route.fallbackModel?.trim()) cleaned.fallbackModel = route.fallbackModel.trim();
-  if (route.provider && route.provider !== 'auto') cleaned.provider = route.provider;
+  // An explicit Auto is kept: it stops the recommended routing from filling the feature in.
+  if (route.provider) cleaned.provider = route.provider;
+  if (route.fallbackProvider) cleaned.fallbackProvider = route.fallbackProvider;
   if (route.protocol && route.protocol !== 'auto') cleaned.protocol = route.protocol;
   return cleaned;
+}
+
+/** Plain-words backup, e.g. "Backup: DeepSeek Flash"; null when the feature has none. */
+export function describeBackup(route: AiToolRouteConfig): string | null {
+  const model = route.fallbackModel?.trim();
+  if (route.fallbackProvider) return `Backup: ${describeAiModel(route.fallbackProvider, model)}`;
+  return model ? `Backup: ${model}` : null;
+}
+
+/** Backup AIs a feature may use: firm-private ones only Claude, Vision ones only Claude; never its own engine. */
+function backupChoices(tool: AiToolDefinition, connection: AiProviderId | null): AiProviderId[] {
+  const allowed: readonly AiProviderId[] =
+    tool.privacyClass === 'firm_private' || tool.isVision
+      ? ['claude']
+      : ENGINE_ORDER.filter(p => p !== 'gemini' || tool.supportsGeminiOverride);
+  return allowed.filter(p => p !== connection);
 }
 
 function routesEqual(a: AiToolRoutingMap, b: AiToolRoutingMap): boolean {
@@ -121,9 +140,14 @@ export function ToolModelRoutingPanel({
   const changeEngine = (tool: AiToolDefinition, route: AiToolRouteConfig, next: AiToolProviderMode) => {
     const before = resolveConnection(tool, route.provider, isConnected);
     const after = resolveConnection(tool, next, isConnected);
+    const backupClash = route.fallbackProvider && route.fallbackProvider === after;
     updateRoute(tool.id, {
       provider: next,
-      ...(before !== after ? { model: '', fallbackModel: '', protocol: 'auto' } : {})
+      ...(before !== after ? { model: '', protocol: 'auto' } : {}),
+      // A backup model on the old engine (no backup AI) or a backup equal to the new engine is dropped.
+      ...((before !== after && !route.fallbackProvider) || backupClash
+        ? { fallbackModel: '', fallbackProvider: undefined }
+        : {})
     });
   };
 
@@ -171,18 +195,20 @@ export function ToolModelRoutingPanel({
   return (
     <DataSection
       title="Which AI each feature uses"
-      description="Turn each feature on or off and pick its AI. Auto uses DeepSeek, then OpenRouter / other OpenAI-compatible (Gemini too where a feature allows it); Claude runs only where you pick it. A blank model uses the connection's own model."
+      description="Turn each feature on or off and pick its AI. Features you have not set use the recommended AI once its key is added. Auto uses DeepSeek, then OpenRouter / other OpenAI-compatible (Gemini too where a feature allows it); Claude runs only where it is picked. A backup AI takes over when the main one fails; firm-private features only ever back up to Claude."
       className={className}
     >
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap gap-2">
-            {isConnected('deepseek') && (
-              <Button onClick={() => setDraft(DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS)}>
-                Use recommended DeepSeek models
-              </Button>
-            )}
-            <Button onClick={() => setDraft({})}>Reset all to Auto</Button>
+            <Button onClick={() => setDraft(RECOMMENDED_TOOL_ROUTING)}>Use recommended</Button>
+            <Button
+              onClick={() =>
+                setDraft(Object.fromEntries(AI_TOOL_IDS.map(id => [id, { provider: 'auto' }])) as AiToolRoutingMap)
+              }
+            >
+              Reset all to Auto
+            </Button>
           </div>
           <Button variant="primary" disabled={saving || !dirty} onClick={() => void save()}>
             {saving ? 'Saving…' : 'Save feature choices'}
@@ -221,6 +247,9 @@ export function ToolModelRoutingPanel({
               ? connections?.[connection]?.model || FALLBACK_DEFAULT_MODELS[connection]
               : '';
             const pinnedButOff = route.provider && route.provider !== 'auto' && !engineReady;
+            const backupText = describeBackup(route);
+            const backups = backupChoices(tool, connection);
+            const backupConnection = route.fallbackProvider ?? connection;
             return (
               <div
                 key={tool.id}
@@ -246,6 +275,11 @@ export function ToolModelRoutingPanel({
                       {pinnedButOff && <Chip tone="warn">Not connected</Chip>}
                     </div>
                     <p className="mt-0.5 text-xs text-ink-muted">{tool.description}</p>
+                    {backupText && (
+                      <p data-testid={`tool-backup-${tool.id}`} className="mt-0.5 text-xs text-ink-muted">
+                        {backupText}
+                      </p>
+                    )}
                   </div>
 
                   <select
@@ -309,11 +343,33 @@ export function ToolModelRoutingPanel({
 
                 {isOpen && (
                   <div className="grid gap-3 border-t border-line pt-2 sm:grid-cols-2">
-                    <Field label="Backup model if the first one fails">
+                    <Field label="Backup AI if the main one fails">
+                      <select
+                        aria-label={`${tool.label} backup AI`}
+                        value={route.fallbackProvider ?? ''}
+                        onChange={e =>
+                          updateRoute(tool.id, {
+                            fallbackProvider: (e.target.value || undefined) as AiProviderId | undefined,
+                            fallbackModel: ''
+                          })
+                        }
+                        className={FIELD_INPUT_CLASS}
+                      >
+                        <option value="">Same AI (backup model only)</option>
+                        {backups.map(p => (
+                          <option key={p} value={p}>
+                            {AI_PROVIDER_LABELS[p]}
+                            {isConnected(p) ? '' : ' (not connected)'}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <Field label="Backup model">
                       <input
                         aria-label={`${tool.label} fallback model`}
                         autoComplete="off"
-                        list={connection ? aiModelListId(connection) : undefined}
+                        disabled={backupConnection === 'gemini'}
+                        list={backupConnection ? aiModelListId(backupConnection) : undefined}
                         value={route.fallbackModel ?? ''}
                         onChange={e => updateRoute(tool.id, { fallbackModel: e.target.value })}
                         placeholder="None"

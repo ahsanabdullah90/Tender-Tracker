@@ -4,9 +4,14 @@ import {
   type AiProcessingWindowConfig
 } from '../../../shared/aiSchedule.js';
 import {
+  AI_TOOL_IDS,
   AI_TOOL_PROVIDER_MODES,
   AUTO_TEXT_PROVIDERS,
+  RECOMMENDED_TOOL_ROUTING,
+  isAiProviderId,
   isClaudeModelId,
+  isFallbackAllowed,
+  isNonGeminiProvider,
   isValidAiToolId,
   LEGACY_TEXT_AI_PROVIDER,
   type AiProviderId,
@@ -47,8 +52,11 @@ function sanitizeToolRouteConfig(raw: unknown): AiToolRouteConfig | null {
   // already moved it to the engine's new connection where that was not DeepSeek).
   const rawProvider = obj.provider === LEGACY_TEXT_AI_PROVIDER ? 'deepseek' : obj.provider;
   if (typeof rawProvider === 'string' && VALID_PROVIDER_MODES.has(rawProvider as AiToolProviderMode)) {
-    const provider = rawProvider as AiToolProviderMode;
-    if (provider !== 'auto') clean.provider = provider;
+    // An explicit "auto" is kept: it marks the feature as set by hand (RECOMMENDED_TOOL_ROUTING skips it).
+    clean.provider = rawProvider as AiToolProviderMode;
+  }
+  if (isAiProviderId(obj.fallbackProvider)) {
+    clean.fallbackProvider = obj.fallbackProvider;
   }
   if (typeof obj.protocol === 'string' && VALID_PROTOCOL_MODES.has(obj.protocol as AiToolProtocolMode)) {
     const protocol = obj.protocol as AiToolProtocolMode;
@@ -69,7 +77,8 @@ export function normalizeToolModelsMap(raw: unknown): AiToolRoutingMap {
   return out;
 }
 
-export function getTextAiToolModels(): AiToolRoutingMap {
+/** Feature choices exactly as saved by the operator. */
+export function getSavedTextAiToolModels(): AiToolRoutingMap {
   const raw = getAppSetting(TEXT_AI_TOOL_MODELS_KEY);
   if (!raw) return {};
   try {
@@ -78,6 +87,20 @@ export function getTextAiToolModels(): AiToolRoutingMap {
     /* malformed JSON setting: ignore and fall back to empty map */
     return {};
   }
+}
+
+/**
+ * Feature choices in effect: the saved choice for each feature, else `RECOMMENDED_TOOL_ROUTING` when
+ * that preset's main connection has a key (so a missing Claude key leaves the feature on Auto as before).
+ */
+export function getTextAiToolModels(): AiToolRoutingMap {
+  const out: AiToolRoutingMap = { ...getSavedTextAiToolModels() };
+  for (const toolId of AI_TOOL_IDS) {
+    const recommended = RECOMMENDED_TOOL_ROUTING[toolId];
+    if (out[toolId] || !recommended?.provider || recommended.provider === 'auto') continue;
+    if (isAiConnectionConfigured(recommended.provider)) out[toolId] = { ...recommended };
+  }
+  return out;
 }
 
 export function setTextAiToolModels(map: AiToolRoutingMap | null): AiToolRoutingMap {
@@ -106,6 +129,28 @@ export interface ResolvedToolAiConfig {
   connection: AiProviderId;
   protocol: AiToolProtocolMode;
   hasExplicitModel: boolean;
+  /** Backup on another connection (`fallbackProvider`), or null. Gemini backups carry no text key. */
+  fallback: ResolvedFallbackRoute | null;
+  /** A text connection with a key is reachable: the main one or the backup. */
+  hasTextRoute: boolean;
+  /** Gemini may be used: the Engine allows it (Auto/Gemini) or Gemini is the backup. */
+  geminiAllowed: boolean;
+}
+
+export interface ResolvedFallbackRoute {
+  connection: AiProviderId;
+  apiKey: string | null;
+  baseUrl: string;
+  candidateModels: string[];
+  protocol: AiToolProtocolMode;
+}
+
+function connectionProtocol(connection: AiProviderId, toolCfg: AiToolRouteConfig | undefined): AiToolProtocolMode {
+  // DeepSeek's /v1 only speaks the OpenAI format and api.anthropic.com only its own; the API format
+  // choice applies to OpenAI-compatible gateways.
+  if (connection === 'claude') return 'anthropic';
+  if (connection === 'openai_compat') return toolCfg?.protocol ?? 'auto';
+  return connection === 'deepseek' ? 'openai' : 'auto';
 }
 
 /** True when a connection has a usable key (the OpenAI-compatible one also needs its base URL). */
@@ -148,42 +193,57 @@ function dedupeModels(models: Array<string | null | undefined>): string[] {
  * to DeepSeek, else the OpenAI-compatible connection (never Claude or Gemini, so firm-private features
  * reach those only when chosen). A feature on Gemini gets no text key: its callers use the Gemini key.
  * A model set for another connection (e.g. `deepseek-v4-pro` on a Claude feature) is skipped.
+ * A `fallbackProvider` on another connection becomes `fallback`; firm-private features keep only a
+ * Claude backup (`isFallbackAllowed`), so their work never leaves Claude through a backup.
  */
 export function resolveTextAiConfigForTool(toolId?: AiToolId): ResolvedToolAiConfig {
   const toolCfg = toolId ? getTextAiToolModels()[toolId] : undefined;
   const provider = toolCfg?.provider ?? 'auto';
   const connection: AiProviderId = provider === 'auto' ? resolveAutoTextConnection() : provider;
   const cfg: AiConnectionConfig = getAiConnectionConfig(connection);
+  const fbProvider = toolCfg?.fallbackProvider;
+  const crossFallback =
+    fbProvider && fbProvider !== connection && isFallbackAllowed(toolId, fbProvider) ? fbProvider : null;
   const explicitModel = modelFitsConnection(connection, toolCfg?.model) ? toolCfg!.model!.trim() : '';
-  const fallbackModel = modelFitsConnection(connection, toolCfg?.fallbackModel) ? toolCfg!.fallbackModel : undefined;
+  const sameConnFallback =
+    (!fbProvider || fbProvider === connection) && modelFitsConnection(connection, toolCfg?.fallbackModel)
+      ? toolCfg!.fallbackModel
+      : undefined;
   const primaryModel = explicitModel || cfg.model;
-  // DeepSeek's /v1 only speaks the OpenAI format and api.anthropic.com only its own; the API format
-  // choice applies to OpenAI-compatible gateways.
-  const protocol: AiToolProtocolMode =
-    connection === 'claude'
-      ? 'anthropic'
-      : connection === 'openai_compat'
-        ? (toolCfg?.protocol ?? 'auto')
-        : connection === 'deepseek'
-          ? 'openai'
-          : 'auto';
+  const apiKey = connection === 'gemini' ? null : cfg.apiKey;
+
+  let fallback: ResolvedFallbackRoute | null = null;
+  if (crossFallback) {
+    const fbCfg = getAiConnectionConfig(crossFallback);
+    const fbModel = modelFitsConnection(crossFallback, toolCfg?.fallbackModel) ? toolCfg!.fallbackModel : undefined;
+    fallback = {
+      connection: crossFallback,
+      apiKey: crossFallback === 'gemini' ? null : fbCfg.apiKey,
+      baseUrl: fbCfg.baseUrl,
+      candidateModels: crossFallback === 'gemini' ? [] : dedupeModels([fbModel, fbCfg.model]),
+      protocol: connectionProtocol(crossFallback, toolCfg)
+    };
+  }
 
   return {
     enabled: toolCfg?.enabled !== false,
-    apiKey: connection === 'gemini' ? null : cfg.apiKey,
+    apiKey,
     baseUrl: cfg.baseUrl,
     model: primaryModel,
-    candidateModels: connection === 'gemini' ? [] : dedupeModels([primaryModel, fallbackModel, cfg.model]),
+    candidateModels: connection === 'gemini' ? [] : dedupeModels([primaryModel, sameConnFallback, cfg.model]),
     provider,
     connection,
-    protocol,
-    hasExplicitModel: Boolean(explicitModel)
+    protocol: connectionProtocol(connection, toolCfg),
+    hasExplicitModel: Boolean(explicitModel),
+    fallback,
+    hasTextRoute: Boolean(apiKey) || Boolean(fallback?.apiKey),
+    geminiAllowed: !isNonGeminiProvider(provider) || fallback?.connection === 'gemini'
   };
 }
 
-/** True when `toolId` resolves to a text connection with a key (DeepSeek, OpenAI-compatible or Claude). */
+/** True when `toolId` reaches a text connection with a key (DeepSeek, OpenAI-compatible or Claude), main or backup. */
 export function hasTextAiKeyForTool(toolId?: AiToolId): boolean {
-  return Boolean(resolveTextAiConfigForTool(toolId).apiKey);
+  return resolveTextAiConfigForTool(toolId).hasTextRoute;
 }
 
 export function getAiDailySpendCapUsd(): number {

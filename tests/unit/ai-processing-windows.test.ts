@@ -15,7 +15,7 @@ import {
   isWithinDeepSeekOffPeakUtc,
   parsePktTimeMinutes
 } from '../../src/shared/aiSchedule.js';
-import { AI_TOOL_IDS, DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS } from '../../src/shared/aiTools.js';
+import { AI_TOOL_IDS, RECOMMENDED_TOOL_ROUTING } from '../../src/shared/aiTools.js';
 
 describe('AI Processing Windows, DeepSeek V4 Off-Peak Schedule & 10-Tool Split', () => {
   beforeEach(() => {
@@ -40,20 +40,29 @@ describe('AI Processing Windows, DeepSeek V4 Off-Peak Schedule & 10-Tool Split',
     expect(getAiProcessingWindowConfig()).toEqual({ mode: 'always', windows: [] });
   });
 
-  it('assigns all 10 AI tools practical DeepSeek V4 defaults (Pro on Studio/Gaps, Flash on 8 tools)', () => {
+  it('recommends the approved AI per feature (Claude Haiku/Sonnet, DeepSeek Flash, Gemini) with backups', () => {
     for (const toolId of AI_TOOL_IDS) {
-      expect(DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS[toolId]?.model).toBeTruthy();
+      expect(RECOMMENDED_TOOL_ROUTING[toolId]?.provider).toBeTruthy();
     }
-    expect(DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS.proposal_studio?.model).toBe('deepseek-v4-pro');
-    expect(DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS.gap_analysis?.model).toBe('deepseek-v4-pro');
-    expect(DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS.vault_extract?.model).toBe('deepseek-flash');
-    expect(DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS.vault_ocr?.model).toBe('deepseek-flash');
-    expect(DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS.vision_ocr?.model).toBe('deepseek-flash');
-    expect(DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS.auto_brief?.model).toBe('deepseek-flash');
-    expect(DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS.tender_summary?.model).toBe('deepseek-flash');
-    expect(DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS.keyword_assist?.model).toBe('deepseek-flash');
-    expect(DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS.tender_fit?.model).toBe('deepseek-flash');
-    expect(DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS.scraper_heal?.model).toBe('deepseek-flash');
+    expect(RECOMMENDED_TOOL_ROUTING.proposal_studio).toMatchObject({
+      provider: 'claude',
+      model: 'claude-sonnet-5-5',
+      fallbackModel: 'claude-haiku-5-5'
+    });
+    expect(RECOMMENDED_TOOL_ROUTING.gap_analysis).toMatchObject({ provider: 'claude', model: 'claude-sonnet-5-5' });
+    expect(RECOMMENDED_TOOL_ROUTING.vault_extract).toEqual({ provider: 'claude', model: 'claude-haiku-5-5' });
+    expect(RECOMMENDED_TOOL_ROUTING.vault_ocr).toEqual({ provider: 'claude', model: 'claude-haiku-5-5' });
+    expect(RECOMMENDED_TOOL_ROUTING.tender_summary).toMatchObject({ provider: 'claude', fallbackProvider: 'deepseek' });
+    expect(RECOMMENDED_TOOL_ROUTING.keyword_assist).toMatchObject({ provider: 'claude', fallbackProvider: 'gemini' });
+    expect(RECOMMENDED_TOOL_ROUTING.tender_fit).toMatchObject({
+      provider: 'claude',
+      model: 'claude-haiku-5-5',
+      fallbackProvider: 'deepseek',
+      fallbackModel: 'deepseek-flash'
+    });
+    expect(RECOMMENDED_TOOL_ROUTING.auto_brief).toMatchObject({ provider: 'deepseek', fallbackProvider: 'claude' });
+    expect(RECOMMENDED_TOOL_ROUTING.scraper_heal).toMatchObject({ provider: 'deepseek', fallbackProvider: 'claude' });
+    expect(RECOMMENDED_TOOL_ROUTING.vision_ocr).toMatchObject({ provider: 'gemini', fallbackProvider: 'claude' });
   });
 
   it('evaluates official DeepSeek V4 Peak vs 50%-Off-Peak UTC schedule accurately', () => {

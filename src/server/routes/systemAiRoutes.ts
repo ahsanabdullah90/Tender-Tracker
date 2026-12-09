@@ -125,7 +125,8 @@ export function registerAiRoutes(router: Router): void {
 
   router.post('/ai/tool-models', validateBody(aiToolModelsSchema), (req, res) => {
     const { toolModels } = getValidatedBody<InferSchema<typeof aiToolModelsSchema>>(res, req);
-    res.json({ success: true, toolModels: setTextAiToolModels(toolModels ?? null), message: 'Feature choices saved.' });
+    setTextAiToolModels(toolModels ?? null);
+    res.json({ success: true, toolModels: getTextAiToolModels(), message: 'Feature choices saved.' });
   });
 
   router.get('/ai/usage', validateQuery(aiUsageQuerySchema), (_req, res) => {

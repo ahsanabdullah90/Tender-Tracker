@@ -280,7 +280,7 @@ describe('Settings & data > AI Tools', () => {
     expect(screen.getByTestId('openai-vision-status')).toHaveTextContent('Ready (deepseek-flash)');
   });
 
-  it('renders all 10 feature rows, applies the recommended DeepSeek models and saves disabled features', async () => {
+  it('renders all 10 feature rows, applies the recommended routing with backups and saves disabled features', async () => {
     const user = userEvent.setup();
     render(<AiSettingsPanel storage={makeStorage()} {...props()} />);
     for (const id of [
@@ -304,9 +304,10 @@ describe('Settings & data > AI Tools', () => {
         jsonResponse({ success: true, toolModels: JSON.parse(String(init?.body)).toolModels })
       );
     expect(screen.getByRole('button', { name: 'Save feature choices' })).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: 'Use recommended DeepSeek models' }));
-    expect(screen.getByLabelText('Proposal Studio model')).toHaveValue('deepseek-v4-pro');
-    expect(screen.getByLabelText('Scanned Document Vision OCR model')).toHaveValue('deepseek-flash');
+    await user.click(screen.getByRole('button', { name: 'Use recommended' }));
+    expect(screen.getByLabelText('Proposal Studio model')).toHaveValue('claude-sonnet-5-5');
+    expect(screen.getByTestId('tool-backup-tender_summary')).toHaveTextContent('Backup: DeepSeek Flash');
+    expect(screen.getByTestId('tool-backup-vision_ocr')).toHaveTextContent('Backup: Claude Haiku');
 
     await user.click(screen.getByLabelText('Enable Auto-Brief Inbox Documents'));
     expect(screen.getByLabelText('Auto-Brief Inbox Documents model')).toBeDisabled();
@@ -317,7 +318,7 @@ describe('Settings & data > AI Tools', () => {
       toolModels: Record<string, { enabled?: boolean; provider?: string }>;
     };
     expect(body.toolModels.auto_brief.enabled).toBe(false);
-    expect(body.toolModels.vision_ocr.provider).toBe('deepseek');
+    expect(body.toolModels.vision_ocr.provider).toBe('gemini');
   });
 
   it('saves the OpenAI-compatible base URL with its key', async () => {

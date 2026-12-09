@@ -120,6 +120,8 @@ describe('Tender fit settings card', () => {
   const status: TenderFitStatus = {
     state: 'ok',
     model: 'deepseek-flash',
+    engineLabel: 'DeepSeek Flash',
+    runsNow: false,
     profile: 'We train teachers.',
     monthlyCapUsd: 3,
     monthSpendUsd: 0.04,
@@ -144,6 +146,7 @@ describe('Tender fit settings card', () => {
 
     const box = screen.getByDisplayValue('We train teachers.');
     expect(screen.getByText(/12 waiting; they are checked from 15:00 PKT/)).toBeInTheDocument();
+    expect(screen.getByText(/Uses: DeepSeek Flash\./)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save fit check' })).toBeDisabled();
 
     await user.clear(box);

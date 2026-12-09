@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../server.js';
 import {
   db,
+  getSavedTextAiToolModels,
   getTextAiToolModels,
   initDatabase,
   resolveTextAiConfigForTool,
@@ -16,6 +17,7 @@ import {
   setTextAiFetchForTests
 } from '../../src/server/services/textAiClient.js';
 import { listAiModels, testAiConnection } from '../../src/server/services/aiConnectionTest.js';
+import { RECOMMENDED_TOOL_ROUTING } from '../../src/shared/aiTools.js';
 
 describe('Per-tool Text AI routing, failover, cooldowns & endpoints', () => {
   const app = createApp();
@@ -53,9 +55,15 @@ describe('Per-tool Text AI routing, failover, cooldowns & endpoints', () => {
 
     expect(saved).toEqual({
       proposal_studio: { model: 'deepseek-v4-pro', fallbackModel: 'deepseek-flash' },
-      gap_analysis: { model: 'deepseek-v4-pro', protocol: 'anthropic' }
+      gap_analysis: { model: 'deepseek-v4-pro', provider: 'auto', protocol: 'anthropic' }
     });
-    expect(getTextAiToolModels()).toEqual(saved);
+    expect(getSavedTextAiToolModels()).toEqual(saved);
+    // Unsaved features whose recommended AI is connected (DeepSeek here) take the recommended routing.
+    expect(getTextAiToolModels()).toEqual({
+      ...saved,
+      auto_brief: RECOMMENDED_TOOL_ROUTING.auto_brief,
+      scraper_heal: RECOMMENDED_TOOL_ROUTING.scraper_heal
+    });
 
     const proposalCfg = resolveTextAiConfigForTool('proposal_studio');
     expect(proposalCfg.model).toBe('deepseek-v4-pro');

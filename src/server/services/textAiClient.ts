@@ -67,6 +67,8 @@ export interface TextAiCompletionParams {
   protocolOverride?: AiToolProtocolMode;
   /** Models to use instead of the feature's resolved ones; usage is still recorded. */
   models?: string[];
+  /** Skips the feature's backup connection (e.g. the fit check outside DeepSeek's off-peak hours). */
+  noFallback?: boolean;
   /** Turns off DeepSeek's thinking mode (on by default and billed as output) for simple scoring. */
   disableThinking?: boolean;
   /** Claude 5-family thinking effort; defaults to low (medium for Proposal Studio and Gap Analysis). */
@@ -105,23 +107,56 @@ export async function callTextAiCompletionDetailed(
   if (params.toolId && !resolved.enabled && !configOverride?.model) {
     return null;
   }
-  const reportError = (message: string) => params.onError?.(message);
   const isTestProbe = Boolean(configOverride?.model);
   if (!isTestProbe && isDailySpendCapReached()) {
     console.warn(`[TextAI:${params.privacyClass}] Daily AI spend cap reached; skipping call.`);
     return null;
   }
-  const apiKey = (configOverride?.apiKey ?? resolved.apiKey)?.trim();
-  const baseUrl = (configOverride?.baseUrl ?? resolved.baseUrl).trim().replace(/\/+$/, '');
-  const models = configOverride?.model?.trim()
-    ? [configOverride.model.trim()]
-    : (params.models ?? resolved.candidateModels);
-  const protocolOverride = configOverride?.protocol ?? params.protocolOverride ?? resolved.protocol;
-
-  if (!apiKey || !baseUrl || models.length === 0) {
-    return null;
+  const routes: AttemptRoute[] = [
+    {
+      apiKey: (configOverride?.apiKey ?? resolved.apiKey)?.trim(),
+      baseUrl: (configOverride?.baseUrl ?? resolved.baseUrl).trim().replace(/\/+$/, ''),
+      models: configOverride?.model?.trim()
+        ? [configOverride.model.trim()]
+        : (params.models ?? resolved.candidateModels),
+      protocolOverride: configOverride?.protocol ?? params.protocolOverride ?? resolved.protocol
+    }
+  ];
+  // Backup on another connection (e.g. Claude -> DeepSeek) when the main one fails, cools down or has no key.
+  const fb = resolved.fallback;
+  if (!isTestProbe && !params.noFallback && fb && fb.connection !== 'gemini' && fb.apiKey) {
+    routes.push({
+      apiKey: fb.apiKey.trim(),
+      baseUrl: fb.baseUrl.trim().replace(/\/+$/, ''),
+      models: fb.candidateModels,
+      protocolOverride: fb.protocol
+    });
   }
 
+  for (const route of routes) {
+    if (!route.apiKey || !route.baseUrl || route.models.length === 0) continue;
+    const res = await attemptModels(params, route, isTestProbe);
+    if (res) return res;
+  }
+  return null;
+}
+
+interface AttemptRoute {
+  apiKey: string | undefined;
+  baseUrl: string;
+  models: string[];
+  protocolOverride: AiToolProtocolMode;
+}
+
+/** Tries each model of one connection in order; `null` when all fail or cool down. */
+async function attemptModels(
+  params: TextAiCompletionParams,
+  route: AttemptRoute,
+  isTestProbe: boolean
+): Promise<TextAiCompletionResult | null> {
+  const { baseUrl, models, protocolOverride } = route;
+  const apiKey = route.apiKey ?? '';
+  const reportError = (message: string) => params.onError?.(message);
   const doFetch = getTextAiFetch();
 
   for (const model of models) {

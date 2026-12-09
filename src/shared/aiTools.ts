@@ -67,6 +67,12 @@ export interface AiToolRouteConfig {
   enabled?: boolean;
   model?: string;
   fallbackModel?: string;
+  /**
+   * Backup connection tried when the main one fails, cools down or has no key; `fallbackModel` then
+   * belongs to it. Unset = backup model on the same connection. Firm-private features accept only Claude.
+   */
+  fallbackProvider?: AiProviderId;
+  /** `auto` is kept when chosen by hand so the recommended routing does not replace it. */
   provider?: AiToolProviderMode;
   protocol?: AiToolProtocolMode;
 }
@@ -185,18 +191,63 @@ export function isClaudeModelId(model: string | null | undefined): boolean {
   return /^claude-/i.test((model || '').trim());
 }
 
-export const DEEPSEEK_V4_RECOMMENDED_TOOL_MODELS: AiToolRoutingMap = {
-  proposal_studio: { model: DEEPSEEK_V4_PRO_MODEL, fallbackModel: DEEPSEEK_V4_DEFAULT_MODEL },
-  gap_analysis: { model: DEEPSEEK_V4_PRO_MODEL, fallbackModel: DEEPSEEK_V4_DEFAULT_MODEL },
-  vault_extract: { model: DEEPSEEK_V4_DEFAULT_MODEL, fallbackModel: DEEPSEEK_V4_PRO_MODEL },
-  vault_ocr: { model: DEEPSEEK_V4_DEFAULT_MODEL, provider: 'deepseek' },
-  auto_brief: { model: DEEPSEEK_V4_DEFAULT_MODEL, provider: 'deepseek' },
-  tender_summary: { model: DEEPSEEK_V4_DEFAULT_MODEL, provider: 'deepseek' },
-  keyword_assist: { model: DEEPSEEK_V4_DEFAULT_MODEL, provider: 'deepseek' },
-  tender_fit: { model: DEEPSEEK_V4_DEFAULT_MODEL, provider: 'deepseek' },
-  scraper_heal: { model: DEEPSEEK_V4_DEFAULT_MODEL, provider: 'deepseek' },
-  vision_ocr: { model: DEEPSEEK_V4_DEFAULT_MODEL, provider: 'deepseek' }
+export const CLAUDE_HAIKU_MODEL = 'claude-haiku-5-5';
+
+/**
+ * Recommended AI per feature (owner-approved plan, 2026-12-09). It is the default for every feature
+ * with no saved choice whose main connection has a key; saved choices are never replaced.
+ * The fit check runs any time on Claude; a DeepSeek backup waits for off-peak hours.
+ */
+export const RECOMMENDED_TOOL_ROUTING: AiToolRoutingMap = {
+  proposal_studio: { provider: 'claude', model: CLAUDE_DEFAULT_MODEL, fallbackModel: CLAUDE_HAIKU_MODEL },
+  gap_analysis: { provider: 'claude', model: CLAUDE_DEFAULT_MODEL, fallbackModel: CLAUDE_HAIKU_MODEL },
+  vault_extract: { provider: 'claude', model: CLAUDE_HAIKU_MODEL },
+  vault_ocr: { provider: 'claude', model: CLAUDE_HAIKU_MODEL },
+  tender_summary: {
+    provider: 'claude',
+    model: CLAUDE_HAIKU_MODEL,
+    fallbackProvider: 'deepseek',
+    fallbackModel: DEEPSEEK_V4_DEFAULT_MODEL
+  },
+  keyword_assist: { provider: 'claude', model: CLAUDE_HAIKU_MODEL, fallbackProvider: 'gemini' },
+  tender_fit: {
+    provider: 'claude',
+    model: CLAUDE_HAIKU_MODEL,
+    fallbackProvider: 'deepseek',
+    fallbackModel: DEEPSEEK_V4_DEFAULT_MODEL
+  },
+  auto_brief: {
+    provider: 'deepseek',
+    model: DEEPSEEK_V4_DEFAULT_MODEL,
+    fallbackProvider: 'claude',
+    fallbackModel: CLAUDE_HAIKU_MODEL
+  },
+  scraper_heal: {
+    provider: 'deepseek',
+    model: DEEPSEEK_V4_DEFAULT_MODEL,
+    fallbackProvider: 'claude',
+    fallbackModel: CLAUDE_HAIKU_MODEL
+  },
+  vision_ocr: { provider: 'gemini', fallbackProvider: 'claude', fallbackModel: CLAUDE_HAIKU_MODEL }
 };
+
+/** A model in plain words, e.g. "Claude Haiku" or "DeepSeek Flash"; a blank model names the connection. */
+export function describeAiModel(connection: AiProviderId, model: string | null | undefined): string {
+  const m = (model || '').trim().toLowerCase();
+  if (connection === 'claude') {
+    const family = ['haiku', 'sonnet', 'opus'].find(f => m.includes(f));
+    return family ? `Claude ${family[0].toUpperCase()}${family.slice(1)}` : 'Claude';
+  }
+  if (connection === 'deepseek') return m.includes('pro') ? 'DeepSeek Pro' : m ? 'DeepSeek Flash' : 'DeepSeek';
+  if (connection === 'gemini') return 'Gemini Flash-Lite';
+  return model?.trim() || 'OpenAI-compatible';
+}
+
+/** Firm-private features never send work outside Claude through a backup (enforced in routing). */
+export function isFallbackAllowed(toolId: AiToolId | undefined, fallback: AiProviderId): boolean {
+  const def = AI_TOOL_DEFINITIONS.find(t => t.id === toolId);
+  return def?.privacyClass !== 'firm_private' || fallback === 'claude';
+}
 
 const AI_TOOL_ID_SET = new Set<string>(AI_TOOL_IDS);
 
