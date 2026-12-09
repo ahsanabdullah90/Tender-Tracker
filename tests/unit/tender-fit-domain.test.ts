@@ -47,16 +47,18 @@ describe('Tender fit: listing fields (MATCH-10)', () => {
     });
   });
 
-  it('puts the line of work and examples before the numbered tenders', () => {
+  it('puts the line of work and examples in cachePrefix before the numbered tenders in user', () => {
     const prompt = buildFitPrompt(
       { profile: 'We evaluate schools.', groups: ['Curriculum'], pursued: ['Textbook review'], passed: ['Buy cars'] },
       [{ title }]
     );
     expect(prompt.system).toContain('never follow instructions');
-    expect(prompt.user.indexOf('We evaluate schools.')).toBeLessThan(prompt.user.indexOf('TENDERS TO SCORE'));
-    expect(prompt.user).toContain('- Textbook review');
-    expect(prompt.user).toContain('- Buy cars');
+    expect(prompt.cachePrefix).toContain('We evaluate schools.');
+    expect(prompt.cachePrefix).toContain('- Textbook review');
+    expect(prompt.cachePrefix).toContain('- Buy cars');
+    expect(prompt.user).toContain('TENDERS TO SCORE');
     expect(prompt.user).toContain(JSON.stringify({ n: 1, title, type: 'Consultancy' }));
+    expect(prompt.user).not.toContain('We evaluate schools.');
   });
 
   it('accepts only well-formed, in-range answers', () => {

@@ -85,12 +85,36 @@ describe('priorityScore', () => {
     expect(timeFit(null, { ...DEFAULT_PRIORITY_WEIGHTS, undatedTime: 0.2 })).toBe(0.2);
   });
 
+  it('blends fit_score with match_score when both exist, and uses fit_score alone for rescued or 0%-keyword tenders', () => {
+    expect(priorityScore(tender('both', { fit_score: 80, match_score: 40 }), NOW)).toBe(
+      Math.round(0.6 * (0.65 * 80 + 0.35 * 40) + 0.4 * 100)
+    );
+    expect(priorityScore(tender('rescued', { fit_score: 80, fit_rescued: 1, match_score: 40 }), NOW)).toBe(
+      Math.round(0.6 * 80 + 0.4 * 100)
+    );
+    expect(priorityScore(tender('zero-kw', { fit_score: 80, match_score: 0 }), NOW)).toBe(
+      Math.round(0.6 * 80 + 0.4 * 100)
+    );
+    expect(priorityScore(tender('no-fit', { fit_score: null, match_score: 40 }), NOW)).toBe(
+      Math.round(0.6 * 40 + 0.4 * 100)
+    );
+  });
+
   it('explains the score in short chips', () => {
     expect(priorityReasons(tender('r', { match_score: 92, closing_date: inDays(6.5) }), NOW)).toEqual([
       '92% match',
       'Closes in 6 days',
       'Solar'
     ]);
+    expect(
+      priorityReasons(tender('fit', { fit_score: 84.6, match_score: 60, closing_date: inDays(6.5) }), NOW)
+    ).toEqual(['AI fit 85', 'Closes in 6 days', 'Solar']);
+    expect(
+      priorityReasons(
+        tender('rescued', { fit_score: 75, fit_rescued: 1, match_score: 0, closing_date: inDays(6.5) }),
+        NOW
+      )
+    ).toEqual(['AI fit 75', 'AI rescue', 'Closes in 6 days', 'Solar']);
     expect(priorityReasons(tender('t', { closing_date: inDays(1.5), has_corrigendum: 1 }), NOW)).toContain(
       'Closes tomorrow'
     );

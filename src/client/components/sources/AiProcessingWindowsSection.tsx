@@ -30,6 +30,21 @@ function cloneWindows(list: readonly AiProcessingWindow[]): AiProcessingWindow[]
   return list.map(w => ({ ...w, days: [...w.days] }));
 }
 
+function sameWindows(a: readonly AiProcessingWindow[], b: readonly AiProcessingWindow[]): boolean {
+  if (a.length !== b.length) return false;
+  return a.every((w, i) => {
+    const o = b[i];
+    return (
+      w.id === o.id &&
+      w.label === o.label &&
+      w.startPkt === o.startPkt &&
+      w.endPkt === o.endPkt &&
+      w.days.length === o.days.length &&
+      w.days.every((d, j) => d === o.days[j])
+    );
+  });
+}
+
 /** Settings → AI → Scheduled processing windows (24/7, DeepSeek 50% off-peak, or custom PKT schedule). */
 export function AiProcessingWindowsSection({
   budgets,
@@ -37,65 +52,80 @@ export function AiProcessingWindowsSection({
   onReload,
   onDirtyChange
 }: AiProcessingWindowsSectionProps) {
-  const [mode, setMode] = useState<AiProcessingWindowMode>('deepseek_offpeak');
-  const [windows, setWindows] = useState<AiProcessingWindow[]>([]);
-  const [dirty, setDirty] = useState(false);
+  const savedMode: AiProcessingWindowMode =
+    budgets?.processingWindowMode ?? (budgets?.offPeakBatchOnly === false ? 'always' : 'deepseek_offpeak');
+  const savedWindows = budgets?.processingWindows ?? [];
+  // `null` shows the saved values; an object is an unsaved edit.
+  const [draft, setDraft] = useState<{ mode: AiProcessingWindowMode; windows: AiProcessingWindow[] } | null>(null);
+  const mode = draft?.mode ?? savedMode;
+  const windows = draft?.windows ?? savedWindows;
+  const dirty =
+    Boolean(budgets) &&
+    draft !== null &&
+    (mode !== savedMode || (mode === 'custom' && !sameWindows(windows, savedWindows)));
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
 
-  useEffect(() => {
-    if (dirty || !budgets) return;
-    const serverMode: AiProcessingWindowMode =
-      budgets.processingWindowMode ?? (budgets.offPeakBatchOnly === false ? 'always' : 'deepseek_offpeak');
-    // oxlint-disable-next-line react/set-state-in-effect -- syncs clean schedule form from server settings
-    setMode(serverMode);
-    setWindows(cloneWindows(budgets.processingWindows ?? []));
-  }, [budgets, dirty]);
+  const setDraftForm = (
+    update: (cur: { mode: AiProcessingWindowMode; windows: AiProcessingWindow[] }) => {
+      mode: AiProcessingWindowMode;
+      windows: AiProcessingWindow[];
+    }
+  ) => {
+    setDraft(update({ mode, windows: cloneWindows(windows) }));
+  };
 
   const updateWindow = (idx: number, patch: Partial<AiProcessingWindow>) => {
-    setDirty(true);
-    setWindows(prev => prev.map((w, i) => (i === idx ? { ...w, ...patch } : w)));
+    setDraftForm(cur => ({
+      ...cur,
+      windows: cur.windows.map((w, i) => (i === idx ? { ...w, ...patch } : w))
+    }));
   };
 
   const toggleDay = (idx: number, day: number) => {
-    setDirty(true);
-    setWindows(prev =>
-      prev.map((w, i) => {
+    setDraftForm(cur => ({
+      ...cur,
+      windows: cur.windows.map((w, i) => {
         if (i !== idx) return w;
         const exists = w.days.includes(day);
         const nextDays = exists ? w.days.filter(d => d !== day) : [...w.days, day].sort((a, b) => a - b);
         return { ...w, days: nextDays.length > 0 ? nextDays : w.days };
       })
-    );
+    }));
   };
 
   const addWindow = () => {
     if (windows.length >= 6) return;
-    setDirty(true);
-    setWindows(prev => [
-      ...prev,
-      {
-        id: `win-${Date.now().toString(36)}`,
-        label: `Window ${prev.length + 1}`,
-        days: [1, 2, 3, 4, 5],
-        startPkt: '15:00',
-        endPkt: '06:00'
-      }
-    ]);
+    setDraftForm(cur => ({
+      ...cur,
+      windows: [
+        ...cur.windows,
+        {
+          id: `win-${Date.now().toString(36)}`,
+          label: `Window ${cur.windows.length + 1}`,
+          days: [1, 2, 3, 4, 5],
+          startPkt: '15:00',
+          endPkt: '06:00'
+        }
+      ]
+    }));
   };
 
   const removeWindow = (idx: number) => {
-    setDirty(true);
-    setWindows(prev => prev.filter((_, i) => i !== idx));
+    setDraftForm(cur => ({
+      ...cur,
+      windows: cur.windows.filter((_, i) => i !== idx)
+    }));
   };
 
   const loadOffPeakTemplate = () => {
-    setDirty(true);
-    setMode('custom');
-    setWindows(cloneWindows(DEEPSEEK_V4_OFFPEAK_WINDOWS_PKT));
+    setDraft({
+      mode: 'custom',
+      windows: cloneWindows(DEEPSEEK_V4_OFFPEAK_WINDOWS_PKT)
+    });
   };
 
   const saveSchedule = async () => {
@@ -109,9 +139,9 @@ export function AiProcessingWindowsSection({
         processingWindowMode: mode,
         processingWindows: windows
       });
-      setDirty(false);
       onMessage('AI processing schedule saved.');
-      void onReload();
+      await onReload();
+      setDraft(null);
     } catch (errCaught) {
       const err = asErrorLike(errCaught);
       onMessage(err?.message || 'Could not save AI processing windows.');
@@ -127,7 +157,7 @@ export function AiProcessingWindowsSection({
   return (
     <DataSection
       title="AI processing windows (off-peak & custom schedule)"
-      description="Controls when Auto-Brief runs on downloaded documents. The tender fit check runs any time on Claude; only its DeepSeek calls wait for off-peak hours. Manual clicks (Prepare bid, Generate pack, Analyze) always run immediately."
+      description="Controls when Auto-Brief runs (and when Tender Fit Check runs if you choose Custom PKT schedule or Run anytime). Under DeepSeek 50% off-peak, the fit check runs any time on Claude and only its DeepSeek calls wait for off-peak hours. Manual clicks always run immediately."
     >
       <div data-testid="ai-processing-windows" className="space-y-4">
         <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -150,10 +180,7 @@ export function AiProcessingWindowsSection({
                 name="ai-processing-mode"
                 value="always"
                 checked={mode === 'always'}
-                onChange={() => {
-                  setDirty(true);
-                  setMode('always');
-                }}
+                onChange={() => setDraftForm(cur => ({ ...cur, mode: 'always' }))}
                 className="mt-0.5"
               />
               <div>
@@ -170,10 +197,7 @@ export function AiProcessingWindowsSection({
                 name="ai-processing-mode"
                 value="deepseek_offpeak"
                 checked={mode === 'deepseek_offpeak'}
-                onChange={() => {
-                  setDirty(true);
-                  setMode('deepseek_offpeak');
-                }}
+                onChange={() => setDraftForm(cur => ({ ...cur, mode: 'deepseek_offpeak' }))}
                 className="mt-0.5"
               />
               <div>
@@ -191,11 +215,12 @@ export function AiProcessingWindowsSection({
                 name="ai-processing-mode"
                 value="custom"
                 checked={mode === 'custom'}
-                onChange={() => {
-                  setDirty(true);
-                  setMode('custom');
-                  if (windows.length === 0) setWindows(cloneWindows(DEEPSEEK_V4_OFFPEAK_WINDOWS_PKT));
-                }}
+                onChange={() =>
+                  setDraftForm(cur => ({
+                    mode: 'custom',
+                    windows: cur.windows.length === 0 ? cloneWindows(DEEPSEEK_V4_OFFPEAK_WINDOWS_PKT) : cur.windows
+                  }))
+                }
                 className="mt-0.5"
               />
               <div>

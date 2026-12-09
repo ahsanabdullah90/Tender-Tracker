@@ -1,5 +1,6 @@
 import type { CompanyProfile, KnowledgeCard, ProposalOutlineSection, Tender } from '../../../shared/types.js';
 import { buildSmartTenderDigest } from '../documentFieldExtractor.js';
+import { parseAiJsonValue } from '../ocrResponseParser.js';
 import { callTextAiCompletion } from '../textAiClient.js';
 
 /** Stable system prompt shared across Proposal Studio & Gap Analysis for DeepSeek prompt-cache hits. */
@@ -90,35 +91,19 @@ export function buildSharedBidContextPrefix(params: {
 }
 
 function parseOutlineJson(rawText: string | null): ProposalOutlineSection[] | null {
-  if (!rawText) return null;
-  try {
-    const cleaned = rawText
-      .replace(/^```(?:json)?\s*/i, '')
-      .replace(/\s*```$/i, '')
-      .trim();
-    const objStart = cleaned.indexOf('{');
-    const arrStart = cleaned.indexOf('[');
-    const start = arrStart !== -1 && (objStart === -1 || arrStart < objStart) ? arrStart : objStart;
-    if (start === -1) return null;
-    const isArr = start === arrStart;
-    const end = isArr ? cleaned.lastIndexOf(']') : cleaned.lastIndexOf('}');
-    if (end <= start) return null;
-    const repaired = cleaned.slice(start, end + 1).replace(/,\s*([}\]])/g, '$1');
-    const parsed = JSON.parse(repaired) as { sections?: unknown } | unknown[];
-    const items = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.sections) ? parsed.sections : [];
-    const sections: ProposalOutlineSection[] = [];
-    for (const item of items.slice(0, 10)) {
-      if (!item || typeof item !== 'object') continue;
-      const rec = item as Record<string, unknown>;
-      const heading = typeof rec.heading === 'string' ? rec.heading.trim() : '';
-      const notes = typeof rec.notes === 'string' ? rec.notes.trim() : '';
-      if (!heading) continue;
-      sections.push({ heading: heading.slice(0, 160), notes: notes.slice(0, 500) });
-    }
-    return sections.length >= 2 ? sections : null;
-  } catch {
-    return null;
+  const parsed = parseAiJsonValue<{ sections?: unknown } | unknown[]>(rawText);
+  if (!parsed || typeof parsed !== 'object') return null;
+  const items = Array.isArray(parsed) ? parsed : Array.isArray(parsed.sections) ? parsed.sections : [];
+  const sections: ProposalOutlineSection[] = [];
+  for (const item of items.slice(0, 10)) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const heading = typeof rec.heading === 'string' ? rec.heading.trim() : '';
+    const notes = typeof rec.notes === 'string' ? rec.notes.trim() : '';
+    if (!heading) continue;
+    sections.push({ heading: heading.slice(0, 160), notes: notes.slice(0, 500) });
   }
+  return sections.length >= 2 ? sections : null;
 }
 
 /**
@@ -140,9 +125,7 @@ export async function generateAiCustomOutline(params: {
     verifiedCards: params.verifiedCards
   });
 
-  const userPrompt = `${sharedPrefix}
-
-=== TASK: TAILORED DOCUMENT OUTLINE ===
+  const userPrompt = `=== TASK: TAILORED DOCUMENT OUTLINE ===
 Design a concise, numbered, high-scoring outline (4 to 8 sections) for a custom bid submission document tailored specifically to this RFP and Firm Vault context.
 Document Title: ${params.title}
 Operator Topic / Focus: ${params.topic}
@@ -152,6 +135,7 @@ Return strictly valid JSON:
 
   const raw = await callTextAiCompletion({
     systemPrompt: FIRM_BID_SYSTEM_PROMPT,
+    cachePrefix: sharedPrefix,
     userPrompt,
     jsonMode: true,
     temperature: 0.2,

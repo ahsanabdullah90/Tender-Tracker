@@ -2,8 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const generateWithFallback = vi.fn();
 vi.mock('../../src/server/services/geminiClient.js', () => ({
+  CANDIDATE_MODELS: ['gemini-flash-lite-latest', 'gemini-3.1-flash-lite', 'gemini-3.5-flash'],
   getAiClient: vi.fn(() => ({})),
-  generateWithFallback: (...args: unknown[]) => generateWithFallback(...args)
+  generateWithFallback: (...args: unknown[]) => generateWithFallback(...args),
+  allGeminiModelsCoolingDown: vi.fn(() => false),
+  resetModelCooldownsForTests: vi.fn()
 }));
 
 import { db, initDatabase, setAppSetting } from '../../src/server/db/index.js';

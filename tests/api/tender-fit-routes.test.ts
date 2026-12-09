@@ -1,7 +1,9 @@
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../server.js';
-import { db, initDatabase } from '../../src/server/db/index.js';
+import { db, initDatabase, setAppSetting } from '../../src/server/db/index.js';
+import { setTextAiFetchForTests } from '../../src/server/services/textAiClient.js';
+import { resetTenderFitStateForTests } from '../../src/server/services/tenderFit.js';
 import { DEFAULT_FIT_PROFILE } from '../../src/shared/tenderFit.js';
 
 const ID = 't-fitroute-1';
@@ -11,7 +13,11 @@ describe('Tender fit routes', () => {
   const cleanup = () => {
     db.prepare('DELETE FROM tenders WHERE id = ?').run(ID);
     db.prepare('DELETE FROM triage_decisions WHERE tender_id = ?').run(ID);
-    db.prepare(`DELETE FROM app_settings WHERE key LIKE 'ai_fit_%'`).run();
+    db.prepare(
+      `DELETE FROM app_settings WHERE key LIKE 'ai_fit_%' OR key IN ('anthropic_api_key', 'deepseek_api_key')`
+    ).run();
+    setTextAiFetchForTests(null);
+    resetTenderFitStateForTests();
   };
   beforeEach(() => {
     initDatabase();
@@ -55,8 +61,24 @@ describe('Tender fit routes', () => {
     expect((await request(app).post('/api/tenders/nope/fit-keep').send({})).status).toBe(404);
   });
 
-  it('marks open tenders for a fresh check', async () => {
+  it('marks open tenders for a fresh check only when an AI engine is connected', async () => {
     db.prepare('UPDATE tenders SET fit_checked_at = CURRENT_TIMESTAMP WHERE id = ?').run(ID);
+    const unconfigured = await request(app).post('/api/ai/fit/recheck').send({});
+    expect(unconfigured.status).toBe(200);
+    expect(unconfigured.body.state).toBe('not_connected');
+    expect(
+      (db.prepare('SELECT fit_checked_at FROM tenders WHERE id = ?').get(ID) as { fit_checked_at: string | null })
+        .fit_checked_at
+    ).toBeTruthy();
+
+    setAppSetting('anthropic_api_key', 'sk-ant-recheck-test');
+    setTextAiFetchForTests(
+      async () =>
+        new Response(JSON.stringify({ content: [{ type: 'text', text: '{"results":[]}' }] }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' }
+        })
+    );
     const res = await request(app).post('/api/ai/fit/recheck').send({});
     expect(res.status).toBe(200);
     expect(res.body.pending).toBeGreaterThanOrEqual(1);

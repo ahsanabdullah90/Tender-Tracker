@@ -393,7 +393,6 @@ export async function redraftProposalSection(params: {
   });
   const systemPrompt = `${FIRM_BID_SYSTEM_PROMPT} Redraft ONE standalone proposal section in formal English Markdown.`;
   const userPrompt = [
-    sharedPrefix,
     ragExcerpts ? `RAG Excerpts:\n${ragExcerpts}` : '',
     `=== TASK: REDRAFT SECTION ===`,
     `Section Heading: ${heading}`,
@@ -406,6 +405,7 @@ export async function redraftProposalSection(params: {
   if (isAiToolEnabled('proposal_studio') && hasTextAiKeyForTool('proposal_studio') && tryConsumeDailyAiText()) {
     const out = await callTextAiCompletion({
       systemPrompt,
+      cachePrefix: sharedPrefix,
       userPrompt,
       temperature: 0.25,
       maxTokens: 1600,
@@ -421,9 +421,15 @@ export async function redraftProposalSection(params: {
     if (getAppSetting('allow_gemini_firm_private') === 'true' && geminiKey && tryConsumeDailyAiText()) {
       const client = getAiClient(geminiKey);
       try {
-        const out = await generateWithFallback(client, {
-          contents: [{ role: 'user', parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }] }]
-        });
+        const out = await generateWithFallback(
+          client,
+          {
+            contents: [{ role: 'user', parts: [{ text: `${systemPrompt}\n\n${sharedPrefix}\n\n${userPrompt}` }] }]
+          },
+          undefined,
+          undefined,
+          { toolId: 'proposal_studio' }
+        );
         if (out && out.trim().length > 40) {
           markdown = out.trim();
           mode = 'ai';

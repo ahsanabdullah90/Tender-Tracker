@@ -11,34 +11,40 @@ interface IngestBudgetsSectionProps {
   onDirtyChange?: (dirty: boolean) => void;
 }
 
+interface BudgetsForm {
+  upfrontTimeBudgetSec: number;
+  maxFileMb: number;
+  visionCallsPerScan: number;
+  visionCallsPerDay: number;
+  aiTextCallsPerDay: number;
+}
+
 /** Settings → AI → Document download and vision budgets form and live daily counters. */
 export function IngestBudgetsSection({ budgets, onMessage, onReload, onDirtyChange }: IngestBudgetsSectionProps) {
-  const [budgetsForm, setBudgetsForm] = useState({
-    upfrontTimeBudgetSec: 300,
-    maxFileMb: 25,
-    visionCallsPerScan: 20,
-    visionCallsPerDay: 100,
-    aiTextCallsPerDay: 150
-  });
+  const saved: BudgetsForm = {
+    upfrontTimeBudgetSec: budgets?.upfrontTimeBudgetSec ?? 300,
+    maxFileMb: budgets?.maxFileMb ?? 25,
+    visionCallsPerScan: budgets?.visionCallsPerScan ?? 20,
+    visionCallsPerDay: budgets?.visionCallsPerDay ?? 100,
+    aiTextCallsPerDay: budgets?.aiTextCallsPerDay ?? 150
+  };
+  // `null` shows the saved values; an object is an unsaved edit.
+  const [draft, setDraft] = useState<BudgetsForm | null>(null);
+  const budgetsForm = draft ?? saved;
+  const setBudgetsForm = (update: (f: BudgetsForm) => BudgetsForm) => setDraft(update(budgetsForm));
+  const dirty =
+    Boolean(budgets) &&
+    draft !== null &&
+    (draft.upfrontTimeBudgetSec !== saved.upfrontTimeBudgetSec ||
+      draft.maxFileMb !== saved.maxFileMb ||
+      draft.visionCallsPerScan !== saved.visionCallsPerScan ||
+      draft.visionCallsPerDay !== saved.visionCallsPerDay ||
+      draft.aiTextCallsPerDay !== saved.aiTextCallsPerDay);
   const [budgetsSaving, setBudgetsSaving] = useState(false);
-  const [budgetsDirty, setBudgetsDirty] = useState(false);
 
   useEffect(() => {
-    onDirtyChange?.(budgetsDirty);
-  }, [budgetsDirty, onDirtyChange]);
-
-  useEffect(() => {
-    if (!budgetsDirty && budgets) {
-      // oxlint-disable-next-line react/set-state-in-effect -- re-seeds the editable form from server data only while it is clean
-      setBudgetsForm({
-        upfrontTimeBudgetSec: budgets.upfrontTimeBudgetSec,
-        maxFileMb: budgets.maxFileMb,
-        visionCallsPerScan: budgets.visionCallsPerScan,
-        visionCallsPerDay: budgets.visionCallsPerDay,
-        aiTextCallsPerDay: budgets.aiTextCallsPerDay ?? 150
-      });
-    }
-  }, [budgets, budgetsDirty]);
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   const saveBudgets = async () => {
     const vals = [
@@ -56,9 +62,9 @@ export function IngestBudgetsSection({ budgets, onMessage, onReload, onDirtyChan
     setBudgetsSaving(true);
     try {
       await apiMutate('/api/system/ingest-budgets', 'POST', budgetsForm);
-      setBudgetsDirty(false);
       onMessage('Document ingest budgets saved.');
-      void onReload();
+      await onReload();
+      setDraft(null);
     } catch (errCaught) {
       const err = asErrorLike(errCaught);
       onMessage(err?.message || 'Could not save ingest budgets.');
@@ -98,10 +104,8 @@ export function IngestBudgetsSection({ budgets, onMessage, onReload, onDirtyChan
               min={0}
               max={3600}
               value={budgetsForm.upfrontTimeBudgetSec}
-              onChange={e => {
-                setBudgetsDirty(true);
-                setBudgetsForm(f => ({ ...f, upfrontTimeBudgetSec: Number(e.target.value) }));
-              }}
+              onChange={e => setBudgetsForm(f => ({ ...f, upfrontTimeBudgetSec: Number(e.target.value) }))}
+              disabled={!budgets}
               className={FIELD_INPUT_CLASS}
             />
           </Field>
@@ -111,10 +115,8 @@ export function IngestBudgetsSection({ budgets, onMessage, onReload, onDirtyChan
               min={1}
               max={200}
               value={budgetsForm.maxFileMb}
-              onChange={e => {
-                setBudgetsDirty(true);
-                setBudgetsForm(f => ({ ...f, maxFileMb: Number(e.target.value) }));
-              }}
+              onChange={e => setBudgetsForm(f => ({ ...f, maxFileMb: Number(e.target.value) }))}
+              disabled={!budgets}
               className={FIELD_INPUT_CLASS}
             />
           </Field>
@@ -124,10 +126,8 @@ export function IngestBudgetsSection({ budgets, onMessage, onReload, onDirtyChan
               min={0}
               max={500}
               value={budgetsForm.visionCallsPerScan}
-              onChange={e => {
-                setBudgetsDirty(true);
-                setBudgetsForm(f => ({ ...f, visionCallsPerScan: Number(e.target.value) }));
-              }}
+              onChange={e => setBudgetsForm(f => ({ ...f, visionCallsPerScan: Number(e.target.value) }))}
+              disabled={!budgets}
               className={FIELD_INPUT_CLASS}
             />
           </Field>
@@ -137,10 +137,8 @@ export function IngestBudgetsSection({ budgets, onMessage, onReload, onDirtyChan
               min={0}
               max={5000}
               value={budgetsForm.visionCallsPerDay}
-              onChange={e => {
-                setBudgetsDirty(true);
-                setBudgetsForm(f => ({ ...f, visionCallsPerDay: Number(e.target.value) }));
-              }}
+              onChange={e => setBudgetsForm(f => ({ ...f, visionCallsPerDay: Number(e.target.value) }))}
+              disabled={!budgets}
               className={FIELD_INPUT_CLASS}
             />
           </Field>
@@ -150,15 +148,13 @@ export function IngestBudgetsSection({ budgets, onMessage, onReload, onDirtyChan
               min={0}
               max={5000}
               value={budgetsForm.aiTextCallsPerDay}
-              onChange={e => {
-                setBudgetsDirty(true);
-                setBudgetsForm(f => ({ ...f, aiTextCallsPerDay: Number(e.target.value) }));
-              }}
+              onChange={e => setBudgetsForm(f => ({ ...f, aiTextCallsPerDay: Number(e.target.value) }))}
+              disabled={!budgets}
               className={FIELD_INPUT_CLASS}
             />
           </Field>
         </div>
-        <Button variant="primary" disabled={budgetsSaving} onClick={() => void saveBudgets()}>
+        <Button variant="primary" disabled={budgetsSaving || !budgets || !dirty} onClick={() => void saveBudgets()}>
           {budgetsSaving ? 'Saving…' : 'Save budgets'}
         </Button>
       </div>

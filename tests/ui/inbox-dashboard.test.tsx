@@ -129,4 +129,16 @@ describe('Inbox home (Top picks + categories)', () => {
     renderInbox();
     expect(screen.queryByTestId('inbox-dashboard')).not.toBeInTheDocument();
   });
+
+  it('renders AI fit and AI rescue chips with accent styling on Top pick cards', () => {
+    renderInbox({
+      tenders: [tender('rescued', { fit_score: 82, fit_rescued: 1, match_score: 0, closing_date: inDays(10) })]
+    });
+    const picks = screen.getByRole('region', { name: 'Top picks' });
+    const card = within(picks).getByRole('button', { name: /Tender rescued/ });
+    const fitChip = within(card).getByText('AI fit 82');
+    const rescueChip = within(card).getByText('AI rescue');
+    expect(fitChip).toHaveClass('bg-accent-soft', 'text-accent');
+    expect(rescueChip).toHaveClass('bg-accent-soft', 'text-accent');
+  });
 });

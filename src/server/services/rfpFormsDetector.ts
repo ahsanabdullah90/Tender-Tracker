@@ -13,6 +13,7 @@ import {
 } from '../../shared/types.js';
 import { buildSmartTenderDigest } from './documentFieldExtractor.js';
 import { tryConsumeDailyAiText } from './ingestBudget.js';
+import { parseAiJsonValue } from './ocrResponseParser.js';
 import { callTextAiCompletion } from './textAiClient.js';
 
 const FORM_HEADING_RX =
@@ -183,53 +184,37 @@ function parseAiDetectedForms(
   rawText: string | null,
   defaults: { sourceDoc: string; fidelity: RfpFormFidelity }
 ): ScannedRfpFormCandidate[] {
-  if (!rawText) return [];
-  try {
-    const cleaned = rawText
-      .replace(/^```(?:json)?\s*/i, '')
-      .replace(/\s*```$/i, '')
-      .trim();
-    const start = cleaned.indexOf('{');
-    const arrStart = cleaned.indexOf('[');
-    const rootIdx = arrStart !== -1 && (start === -1 || arrStart < start) ? arrStart : start;
-    if (rootIdx === -1) return [];
-    const endIdx = rootIdx === arrStart ? cleaned.lastIndexOf(']') : cleaned.lastIndexOf('}');
-    if (endIdx <= rootIdx) return [];
-    const parsed = JSON.parse(cleaned.slice(rootIdx, endIdx + 1).replace(/,\s*([}\]])/g, '$1')) as {
-      forms?: unknown;
-    };
-    const items = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.forms) ? parsed.forms : [];
-    const validPacks = new Set<string>(PROPOSAL_PACK_TYPES);
-    const out: ScannedRfpFormCandidate[] = [];
-    for (const item of items.slice(0, 20)) {
-      if (!item || typeof item !== 'object') continue;
-      const rec = item as Record<string, unknown>;
-      const rawCode = typeof rec.form_code === 'string' ? rec.form_code.trim() : '';
-      const rawTitle = typeof rec.title === 'string' ? rec.title.trim() : '';
-      if (!rawCode && !rawTitle) continue;
-      const code = (rawCode || rawTitle.slice(0, 24)).toUpperCase().replace(/\s+/g, '-').slice(0, 24);
-      const title = (rawTitle || rawCode).slice(0, 160);
-      const rawPack = typeof rec.target_pack === 'string' ? rec.target_pack.trim() : '';
-      const targetPack: ProposalPackType = validPacks.has(rawPack)
-        ? (rawPack as ProposalPackType)
-        : classifyTargetPack(`${code} ${title}`);
-      const pageRange =
-        typeof rec.page_range === 'string' && rec.page_range.trim() ? rec.page_range.trim().slice(0, 32) : 'RFP';
-      const excerpt = typeof rec.raw_excerpt === 'string' ? rec.raw_excerpt.trim().slice(0, 400) : null;
-      out.push({
-        form_code: code,
-        title,
-        source_doc: defaults.sourceDoc,
-        page_range: pageRange,
-        target_pack: targetPack,
-        fidelity: defaults.fidelity,
-        raw_excerpt: excerpt
-      });
-    }
-    return out;
-  } catch {
-    return [];
+  const parsed = parseAiJsonValue<{ forms?: unknown } | unknown[]>(rawText);
+  if (!parsed || typeof parsed !== 'object') return [];
+  const items = Array.isArray(parsed) ? parsed : Array.isArray(parsed.forms) ? parsed.forms : [];
+  const validPacks = new Set<string>(PROPOSAL_PACK_TYPES);
+  const out: ScannedRfpFormCandidate[] = [];
+  for (const item of items.slice(0, 20)) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const rawCode = typeof rec.form_code === 'string' ? rec.form_code.trim() : '';
+    const rawTitle = typeof rec.title === 'string' ? rec.title.trim() : '';
+    if (!rawCode && !rawTitle) continue;
+    const code = (rawCode || rawTitle.slice(0, 24)).toUpperCase().replace(/\s+/g, '-').slice(0, 24);
+    const title = (rawTitle || rawCode).slice(0, 160);
+    const rawPack = typeof rec.target_pack === 'string' ? rec.target_pack.trim() : '';
+    const targetPack: ProposalPackType = validPacks.has(rawPack)
+      ? (rawPack as ProposalPackType)
+      : classifyTargetPack(`${code} ${title}`);
+    const pageRange =
+      typeof rec.page_range === 'string' && rec.page_range.trim() ? rec.page_range.trim().slice(0, 32) : 'RFP';
+    const excerpt = typeof rec.raw_excerpt === 'string' ? rec.raw_excerpt.trim().slice(0, 400) : null;
+    out.push({
+      form_code: code,
+      title,
+      source_doc: defaults.sourceDoc,
+      page_range: pageRange,
+      target_pack: targetPack,
+      fidelity: defaults.fidelity,
+      raw_excerpt: excerpt
+    });
   }
+  return out;
 }
 
 /**

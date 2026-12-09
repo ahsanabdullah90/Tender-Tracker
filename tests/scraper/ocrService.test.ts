@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { db, initDatabase, setAppSetting } from '../../src/server/db/index.js';
 import {
   extractTenderFromImage,
   summarizeTenderTextWithAI,
@@ -41,6 +42,11 @@ describe('ocrService', () => {
   const originalEnv = process.env.GEMINI_API_KEY;
 
   beforeEach(() => {
+    initDatabase();
+    db.prepare('DELETE FROM ai_usage_logs').run();
+    db.prepare(
+      "DELETE FROM app_settings WHERE key LIKE 'ingest_vision_calls_%' OR key IN ('gemini_api_key', 'ai_daily_spend_cap_usd', 'text_ai_tool_models')"
+    ).run();
     delete process.env.GEMINI_API_KEY;
     mockGenerateContent.mockReset();
     resetModelCooldownsForTests();
@@ -48,6 +54,7 @@ describe('ocrService', () => {
 
   afterEach(() => {
     process.env.GEMINI_API_KEY = originalEnv;
+    setAppSetting('gemini_api_key', null);
     vi.restoreAllMocks();
   });
 

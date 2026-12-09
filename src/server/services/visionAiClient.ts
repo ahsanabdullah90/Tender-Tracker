@@ -3,7 +3,6 @@ import {
   getGeminiApiKey,
   isAiToolEnabled,
   isDailySpendCapReached,
-  recordAiUsage,
   resolveTextAiConfigForTool
 } from '../db/index.js';
 import type { AiToolProtocolMode } from '../../shared/aiTools.js';
@@ -17,10 +16,14 @@ import {
   buildOpenAiEndpoint,
   describeProviderError,
   detectTextAiProtocol,
+  extractAndRecordAnthropicUsage,
+  extractAndRecordOpenAiUsage,
   getTextAiFetch,
   isTextAiModelInCooldown,
   markTextAiModelCooldown,
-  redactSecrets
+  redactSecrets,
+  type AnthropicUsagePayload,
+  type OpenAiUsagePayload
 } from './textAiState.js';
 
 export interface VisionConfigOverride {
@@ -184,12 +187,7 @@ export async function callAnthropicVisionExtraction(
       const payload = (await res.json()) as {
         content?: Array<{ type?: string; text?: string }>;
         stop_reason?: string;
-        usage?: {
-          input_tokens?: number;
-          output_tokens?: number;
-          cache_read_input_tokens?: number;
-          cache_creation_input_tokens?: number;
-        };
+        usage?: AnthropicUsagePayload;
       };
       const text = anthropicReplyText(payload);
       if (!text) {
@@ -198,22 +196,7 @@ export async function callAnthropicVisionExtraction(
         );
       }
       if (text) {
-        if (!isTestProbe) {
-          const cacheHitTokens = Math.max(0, payload?.usage?.cache_read_input_tokens ?? 0);
-          const uncachedInput = Math.max(
-            0,
-            (payload?.usage?.input_tokens ?? 0) + (payload?.usage?.cache_creation_input_tokens ?? 0)
-          );
-          recordAiUsage({
-            toolId: params.toolId ?? 'vision_ocr',
-            provider: 'anthropic',
-            model,
-            promptTokens: uncachedInput + cacheHitTokens,
-            cacheHitTokens,
-            cacheMissTokens: uncachedInput,
-            completionTokens: Math.max(0, payload?.usage?.output_tokens ?? 0)
-          });
-        }
+        extractAndRecordAnthropicUsage(params.toolId ?? 'vision_ocr', model, payload?.usage, isTestProbe);
         return text;
       }
     } catch (errCaught) {
@@ -243,22 +226,64 @@ export function normalizeOpenAiVisionImageMime(mimeType: string): OpenAiVisionIm
     : null;
 }
 
+interface OpenAiVisionConfig {
+  apiKey: string;
+  baseUrl: string;
+  candidateModels: string[];
+  protocol: AiToolProtocolMode;
+}
+
+function resolveOpenAiVisionConfig(toolId: VisionToolId): OpenAiVisionConfig | null {
+  const cfg = resolveTextAiConfigForTool(toolId);
+  if (!cfg.enabled) return null;
+  if (
+    cfg.connection !== 'gemini' &&
+    cfg.apiKey?.trim() &&
+    cfg.baseUrl &&
+    detectTextAiProtocol(cfg.baseUrl, cfg.model, cfg.protocol) === 'openai'
+  ) {
+    const pinned = cfg.provider === 'deepseek' || cfg.provider === 'openai_compat';
+    if (cfg.hasExplicitModel || pinned || KNOWN_OPENAI_VISION_MODEL_RX.test(cfg.model)) {
+      return {
+        apiKey: cfg.apiKey,
+        baseUrl: cfg.baseUrl,
+        candidateModels: cfg.candidateModels,
+        protocol: cfg.protocol
+      };
+    }
+  }
+  const fb = cfg.fallback;
+  if (
+    (cfg.connection === 'gemini' || cfg.connection === 'claude') &&
+    fb &&
+    (fb.connection === 'deepseek' || fb.connection === 'openai_compat') &&
+    fb.apiKey?.trim() &&
+    fb.baseUrl &&
+    fb.candidateModels.length > 0 &&
+    detectTextAiProtocol(fb.baseUrl, fb.candidateModels[0], fb.protocol) === 'openai'
+  ) {
+    return {
+      apiKey: fb.apiKey,
+      baseUrl: fb.baseUrl,
+      candidateModels: fb.candidateModels,
+      protocol: fb.protocol
+    };
+  }
+  return null;
+}
+
 /**
  * True when an OpenAI-compatible Vision model (e.g. `deepseek-flash` or an explicitly assigned
- * multimodal model on `vision_ocr` / `vault_ocr`) can read scanned images and rasterized PDFs.
+ * multimodal model on `vision_ocr` / `vault_ocr`, including as a backup) can read scanned images
+ * and rasterized PDFs.
  */
 export function isOpenAiVisionConfigured(toolId: VisionToolId = 'vision_ocr'): boolean {
-  const cfg = resolveTextAiConfigForTool(toolId);
-  if (!cfg.enabled || !cfg.apiKey?.trim() || cfg.connection === 'gemini' || !cfg.baseUrl) return false;
-  if (detectTextAiProtocol(cfg.baseUrl, cfg.model, cfg.protocol) !== 'openai') return false;
-  const pinned = cfg.provider === 'deepseek' || cfg.provider === 'openai_compat';
-  return cfg.hasExplicitModel || pinned || KNOWN_OPENAI_VISION_MODEL_RX.test(cfg.model);
+  return resolveOpenAiVisionConfig(toolId) !== null;
 }
 
 export function isOpenAiVisionAvailable(toolId: VisionToolId = 'vision_ocr'): boolean {
-  if (!isOpenAiVisionConfigured(toolId)) return false;
-  const cfg = resolveTextAiConfigForTool(toolId);
-  return cfg.candidateModels.some(m => !isTextAiModelInCooldown(m));
+  const cfg = resolveOpenAiVisionConfig(toolId);
+  return Boolean(cfg?.candidateModels.some(m => !isTextAiModelInCooldown(m)));
 }
 
 /** True when any Vision OCR engine (Gemini, Anthropic Claude, or OpenAI-compatible Vision) is ready. */
@@ -287,17 +312,17 @@ export async function callOpenAiVisionExtraction(
   params: OpenAiVisionParams,
   configOverride?: VisionConfigOverride
 ): Promise<{ text: string; model: string } | null> {
-  const resolved = resolveTextAiConfigForTool(params.toolId ?? 'vision_ocr');
-  if (!resolved.enabled && !configOverride?.model) return null;
+  const resolved = resolveOpenAiVisionConfig(params.toolId ?? 'vision_ocr');
+  if (!resolved && !configOverride?.model) return null;
   const isTestProbe = Boolean(configOverride?.model);
   if (!isTestProbe && isDailySpendCapReached()) {
     console.warn('[OpenAIVision] Daily AI spend cap reached; skipping.');
     return null;
   }
-  const apiKey = (configOverride?.apiKey ?? resolved.apiKey)?.trim();
-  const baseUrl = (configOverride?.baseUrl ?? resolved.baseUrl).trim().replace(/\/+$/, '');
-  const models = configOverride?.model?.trim() ? [configOverride.model.trim()] : resolved.candidateModels;
-  const protocolOverride = configOverride?.protocol ?? resolved.protocol;
+  const apiKey = (configOverride?.apiKey ?? resolved?.apiKey)?.trim();
+  const baseUrl = (configOverride?.baseUrl ?? resolved?.baseUrl ?? '').trim().replace(/\/+$/, '');
+  const models = configOverride?.model?.trim() ? [configOverride.model.trim()] : (resolved?.candidateModels ?? []);
+  const protocolOverride = configOverride?.protocol ?? resolved?.protocol;
   if (!apiKey || !baseUrl || models.length === 0) return null;
 
   if (!params.buffer || params.buffer.length === 0 || params.buffer.length > OPENAI_VISION_MAX_BYTES) {
@@ -375,35 +400,11 @@ export async function callOpenAiVisionExtraction(
 
       const payload = (await res.json()) as {
         choices?: Array<{ message?: { content?: string | null } }>;
-        usage?: {
-          prompt_tokens?: number;
-          prompt_cache_hit_tokens?: number;
-          prompt_cache_miss_tokens?: number;
-          prompt_tokens_details?: { cached_tokens?: number };
-          completion_tokens?: number;
-        };
+        usage?: OpenAiUsagePayload;
       };
       const text = payload?.choices?.[0]?.message?.content;
       if (typeof text === 'string' && text.trim()) {
-        if (!isTestProbe) {
-          const promptTokens = Math.max(0, payload?.usage?.prompt_tokens ?? 0);
-          const rawCacheHit =
-            payload?.usage?.prompt_cache_hit_tokens ?? payload?.usage?.prompt_tokens_details?.cached_tokens ?? 0;
-          const cacheHitTokens = Math.min(promptTokens, Math.max(0, rawCacheHit));
-          const cacheMissTokens =
-            payload?.usage?.prompt_cache_miss_tokens !== undefined
-              ? Math.max(0, payload.usage.prompt_cache_miss_tokens)
-              : Math.max(0, promptTokens - cacheHitTokens);
-          recordAiUsage({
-            toolId: params.toolId ?? 'vision_ocr',
-            provider: 'openai',
-            model,
-            promptTokens,
-            cacheHitTokens,
-            cacheMissTokens,
-            completionTokens: Math.max(0, payload?.usage?.completion_tokens ?? 0)
-          });
-        }
+        extractAndRecordOpenAiUsage(params.toolId ?? 'vision_ocr', model, payload?.usage, isTestProbe);
         return { text: text.trim(), model };
       }
       configOverride?.onError?.(`${model}: the reply had no text.`);

@@ -342,4 +342,46 @@ describe('Settings & data > AI Tools', () => {
       baseUrl: 'https://openrouter.ai/api/v1'
     });
   });
+
+  it('removes the duplicate Keyword Assist toggle, keeps the daily limit, and clears dirty state on revert', async () => {
+    const user = userEvent.setup();
+    const onDirtyChange = vi.fn();
+    const fetchSpy = vi
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(jsonResponse({ success: true, budgets: makeStorage().ingest_budgets }));
+
+    render(<AiSettingsPanel storage={makeStorage()} {...props()} onDirtyChange={onDirtyChange} />);
+    const kw = screen.getByTestId('keyword-assist-settings');
+    expect(within(kw).queryByRole('checkbox')).toBeNull();
+    expect(
+      within(kw).getByText(/Turn this feature on or off in Which AI each feature uses above/i)
+    ).toBeInTheDocument();
+    expect(within(kw).getByText('0 / 30')).toBeInTheDocument();
+
+    const saveBtn = within(kw).getByRole('button', { name: 'Save keyword settings' });
+    expect(saveBtn).toBeDisabled();
+
+    const limitInput = within(kw).getByLabelText('Suggestions per day');
+    await user.clear(limitInput);
+    await user.type(limitInput, '45');
+    expect(saveBtn).toBeEnabled();
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+
+    // Reverting back to the saved value clears dirty immediately.
+    await user.clear(limitInput);
+    await user.type(limitInput, '30');
+    expect(saveBtn).toBeDisabled();
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+
+    await user.clear(limitInput);
+    await user.type(limitInput, '45');
+    await user.click(saveBtn);
+    expect(fetchSpy).toHaveBeenCalledWith(
+      '/api/system/ingest-budgets',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ keywordCallsPerDay: 45 })
+      })
+    );
+  });
 });

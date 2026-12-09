@@ -118,10 +118,16 @@ function TopPickCard({
         {tender.organization || tender.portal_name}
       </span>
       <span className="mt-auto flex flex-wrap gap-1">
-        {reasons.map((r, i) => (
+        {reasons.map(r => (
           <Chip
             key={r}
-            tone={i === 0 && r.endsWith('% match') ? 'accent' : r.startsWith('Closes') && soon ? 'warn' : 'neutral'}
+            tone={
+              r.endsWith('% match') || r.startsWith('AI fit ') || r === 'AI rescue'
+                ? 'accent'
+                : r.startsWith('Closes') && soon
+                  ? 'warn'
+                  : 'neutral'
+            }
           >
             {r}
           </Chip>

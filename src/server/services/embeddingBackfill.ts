@@ -33,6 +33,8 @@ export function backfillModelEmbeddings(tenderLimit: number = 100): Promise<Embe
   return inFlight;
 }
 
+const yieldToEventLoop = () => new Promise<void>(resolve => setImmediate(resolve));
+
 async function runBackfill(tenderLimit: number): Promise<EmbeddingBackfillReport> {
   const report: EmbeddingBackfillReport = { skipped: false, tendersUpdated: 0, tracksUpdated: 0 };
   if (!isModelEmbeddingAvailable()) {
@@ -49,11 +51,17 @@ async function runBackfill(tenderLimit: number): Promise<EmbeddingBackfillReport
     const blob = vec ? serializeEmbedding(vec, 'minilm') : null;
     if (blob && setTrackEmbeddingIfUnchanged(track, blob)) report.tracksUpdated++;
   }
+  await yieldToEventLoop();
 
-  for (const tender of getTendersNeedingModelEmbedding(tenderLimit)) {
+  const tenders = getTendersNeedingModelEmbedding(tenderLimit);
+  for (let i = 0; i < tenders.length; i++) {
+    const tender = tenders[i];
     const vec = await embedWithModelAsync(buildTenderEmbeddingText(tender));
     const blob = vec ? serializeEmbedding(vec, 'minilm') : null;
     if (blob && setTenderEmbeddingIfUnchanged(tender, blob)) report.tendersUpdated++;
+    if ((i + 1) % 10 === 0) {
+      await yieldToEventLoop();
+    }
   }
 
   if (report.tendersUpdated || report.tracksUpdated) {

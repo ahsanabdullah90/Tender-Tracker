@@ -186,21 +186,21 @@ export async function draftMarkdownWithAiOrFallback(params: {
       maxRfpChars: 48_000
     });
 
-    const prompt = `${sharedPrefix}
-
-${gapReport ? `Compliance Gap Report:\n${JSON.stringify(gapReport)}` : ''}
-Included RFP Prescribed Forms: ${JSON.stringify(relevantForms)}
-${outline ? `Approved Outline: ${JSON.stringify(outline)}` : ''}
-Reference Excerpts:
-${ragExcerpts.slice(0, 6000) || 'None'}
-
-=== TASK: DRAFT ${PACK_TITLES[packType]} ===
-Write clean, thorough Markdown with #, ##, ### headings and bullet points tailored to the full RFP requirements above. Use ONLY verified facts from Firm Vault data and RFP details; insert "[ACTION REQUIRED: <what is needed>]" wherever evidence is missing.`;
+    const userPrompt = [
+      gapReport ? `Compliance Gap Report:\n${JSON.stringify(gapReport)}` : '',
+      `Included RFP Prescribed Forms: ${JSON.stringify(relevantForms)}`,
+      outline ? `Approved Outline: ${JSON.stringify(outline)}` : '',
+      `Reference Excerpts:\n${ragExcerpts.slice(0, 6000) || 'None'}`,
+      `=== TASK: DRAFT ${PACK_TITLES[packType]} ===\nWrite clean, thorough Markdown with #, ##, ### headings and bullet points tailored to the full RFP requirements above. Use ONLY verified facts from Firm Vault data and RFP details; insert "[ACTION REQUIRED: <what is needed>]" wherever evidence is missing.`
+    ]
+      .filter(Boolean)
+      .join('\n\n');
 
     if (hasDeepSeek) {
       const out = await callTextAiCompletion({
         systemPrompt: FIRM_BID_SYSTEM_PROMPT,
-        userPrompt: prompt,
+        cachePrefix: sharedPrefix,
+        userPrompt,
         temperature: 0.2,
         maxTokens: 4096,
         privacyClass: 'firm_private',
@@ -213,9 +213,15 @@ Write clean, thorough Markdown with #, ##, ### headings and bullet points tailor
     if (geminiKey && getAppSetting('allow_gemini_firm_private') === 'true') {
       try {
         const ai = getAiClient(geminiKey);
-        const out = await generateWithFallback(ai, {
-          contents: [{ role: 'user', parts: [{ text: prompt }] }]
-        });
+        const out = await generateWithFallback(
+          ai,
+          {
+            contents: [{ role: 'user', parts: [{ text: `${sharedPrefix}\n\n${userPrompt}` }] }]
+          },
+          undefined,
+          undefined,
+          { toolId: 'proposal_studio' }
+        );
         if (out) return out;
       } catch {
         // Fallback to deterministic build

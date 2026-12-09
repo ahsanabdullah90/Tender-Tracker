@@ -5,6 +5,7 @@ import {
   countAwaitingFit,
   countReviewTenders,
   describeFitEngine,
+  getAiProcessingWindowConfig,
   getFitEngine,
   getFitLastRun,
   getFitMonthlyCapUsd,
@@ -20,7 +21,7 @@ import {
 } from '../db/index.js';
 import { getNextAiWindowOpenLabel, isWithinDeepSeekOffPeakUtc } from '../../shared/aiSchedule.js';
 import { FIT_MAX_MONTHLY_CAP_USD, FIT_PROFILE_MAX_CHARS, type TenderFitStatus } from '../../shared/tenderFit.js';
-import { runTenderFitCheck } from '../services/tenderFit.js';
+import { clearTenderFitBackoff, runTenderFitCheck } from '../services/tenderFit.js';
 
 const settingsSchema = v.object({
   profile: v.optional(v.string({ trim: true, maxLength: FIT_PROFILE_MAX_CHARS })),
@@ -31,18 +32,24 @@ const settingsSchema = v.object({
 export function buildFitStatus(): TenderFitStatus {
   const engine = getFitEngine();
   const offPeakNow = isWithinDeepSeekOffPeakUtc();
+  const windowConfig = getAiProcessingWindowConfig();
+  const runsNow = planFitCall(engine, offPeakNow, windowConfig).allowed;
   return {
     state: engine.state,
     model: engine.model,
     engineLabel: describeFitEngine(engine),
-    runsNow: planFitCall(engine, offPeakNow).allowed,
+    runsNow,
     profile: getFitProfile(),
     monthlyCapUsd: getFitMonthlyCapUsd(),
     monthSpendUsd: getFitMonthSpendUsd(),
     pending: countAwaitingFit(),
     reviewCount: countReviewTenders(),
     offPeakNow,
-    nextOffPeakLabel: offPeakNow ? null : getNextAiWindowOpenLabel({ mode: 'deepseek_offpeak', windows: [] }),
+    nextOffPeakLabel: runsNow
+      ? null
+      : windowConfig.mode === 'custom'
+        ? getNextAiWindowOpenLabel(windowConfig)
+        : getNextAiWindowOpenLabel({ mode: 'deepseek_offpeak', windows: [] }),
     lastRun: getFitLastRun()
   };
 }
@@ -62,6 +69,10 @@ export function registerFitSettingsRoutes(router: Router): void {
 
   // "Re-check open tenders": after editing the line-of-work text.
   router.post('/ai/fit/recheck', (_req, res) => {
+    if (getFitEngine().state !== 'ok') {
+      return res.json(buildFitStatus());
+    }
+    clearTenderFitBackoff();
     resetFitChecks();
     const status = buildFitStatus();
     startFitCheck();

@@ -14,9 +14,9 @@ interface KeywordAssistSettingsProps {
 }
 
 /**
- * Settings → AI Tools → Keyword suggestions: on/off switch, daily limit and today's usage for the
- * Keywords tab's AI suggestions. Values travel with the ingest budgets
- * (`GET /api/storage` → `ingest_budgets`, saved via `POST /api/system/ingest-budgets`).
+ * Settings → AI Tools → Keyword suggestions: daily limit and today's usage for the Keywords tab's
+ * AI suggestions. Values travel with the ingest budgets (`GET /api/storage` → `ingest_budgets`,
+ * saved via `POST /api/system/ingest-budgets`).
  */
 export function KeywordAssistSettings({
   budgets,
@@ -25,12 +25,12 @@ export function KeywordAssistSettings({
   onReload,
   onDirtyChange
 }: KeywordAssistSettingsProps) {
-  const saved = { enabled: budgets?.keywordAssistEnabled ?? true, callsPerDay: budgets?.keywordCallsPerDay ?? 30 };
+  const saved = { callsPerDay: budgets?.keywordCallsPerDay ?? 30 };
   // `null` shows the saved values; an object is an unsaved edit.
   const [draft, setDraft] = useState<typeof saved | null>(null);
   const form = draft ?? saved;
   const setForm = (update: (f: typeof saved) => typeof saved) => setDraft(update(form));
-  const dirty = draft !== null && (draft.enabled !== saved.enabled || draft.callsPerDay !== saved.callsPerDay);
+  const dirty = draft !== null && draft.callsPerDay !== saved.callsPerDay;
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -45,7 +45,6 @@ export function KeywordAssistSettings({
     setSaving(true);
     try {
       await apiMutate('/api/system/ingest-budgets', 'POST', {
-        keywordAssistEnabled: form.enabled,
         keywordCallsPerDay: Math.round(form.callsPerDay)
       });
       onMessage('Keyword suggestion settings saved.');
@@ -66,7 +65,7 @@ export function KeywordAssistSettings({
         Adds "Suggest words", "Catch missed tenders", "Suggest ignore words" and "Start from a sentence" to the Keywords
         tab, using the AI chosen for AI Keyword Suggestions. One call per click; asking again with the same words reuses
         the saved answer for 30 days. Only domain names, your words, an optional starter sentence and public tender
-        titles are sent.
+        titles are sent. Turn this feature on or off in Which AI each feature uses above.
       </p>
       {budgets?.keywordCallsPerDay !== undefined && (
         <div className="text-xs text-ink-muted">
@@ -77,14 +76,6 @@ export function KeywordAssistSettings({
         </div>
       )}
       <div className="flex flex-wrap items-end gap-3">
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={form.enabled}
-            onChange={e => setForm(f => ({ ...f, enabled: e.target.checked }))}
-          />
-          Use AI for keyword suggestions
-        </label>
         <div className="w-48">
           <Field label="Suggestions per day">
             <input

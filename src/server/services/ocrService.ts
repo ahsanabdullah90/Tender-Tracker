@@ -1,11 +1,12 @@
-import { getGeminiApiKey, isAiToolEnabled, resolveTextAiConfigForTool } from '../db/index.js';
+import { getGeminiApiKey, resolveTextAiConfigForTool } from '../db/index.js';
 import { isNonGeminiProvider, type AiToolId } from '../../shared/aiTools.js';
+import { asErrorLike } from '../../shared/errors.js';
 import { extractMarkdownLinks, resolveAntiHallucinatedUrl } from '../domain/detailDiscovery.js';
 import { buildSmartTenderDigest } from './documentFieldExtractor.js';
 import {
   callAnthropicVisionExtraction,
   callOpenAiVisionExtraction,
-  callTextAiCompletion,
+  callTextAiCompletionDetailed,
   isAnthropicVisionAvailable,
   isOpenAiVisionAvailable,
   type AiPrivacyClass
@@ -18,13 +19,84 @@ import { allGeminiModelsCoolingDown, generateWithFallback, getAiClient } from '.
 export { parseAndRepairTenderJson, type OcrExtractedData } from './ocrResponseParser.js';
 export { CANDIDATE_MODELS, generateWithFallback, getAiClient, resetModelCooldownsForTests } from './geminiClient.js';
 /**
- * True when `toolId` can reach an AI engine: its own key (Text AI, or Claude when routed there) or, unless
- * it is pinned to a non-Gemini engine, Gemini. Callers check this before spending the daily AI text budget.
+ * True when `toolId` can reach an AI engine: a text route (main or backup) or Gemini when allowed.
+ * Callers check this before spending the daily AI text budget.
  */
 export function hasTextAiEngine(toolId: AiToolId = 'tender_summary'): boolean {
   const cfg = resolveTextAiConfigForTool(toolId);
-  const ownEngine = cfg.hasTextRoute && cfg.provider !== 'gemini';
-  return ownEngine || (Boolean(getGeminiApiKey()) && cfg.geminiAllowed);
+  return cfg.hasTextRoute || (Boolean(getGeminiApiKey()) && cfg.geminiAllowed);
+}
+
+export interface PublicAiTextParams {
+  toolId: AiToolId;
+  privacyClass?: AiPrivacyClass;
+  preferGemini?: boolean;
+  systemPrompt: string;
+  userPrompt: string;
+  temperature?: number;
+  maxTokens?: number;
+  geminiSystemInstruction?: string;
+  geminiResponseSchema?: Record<string, unknown>;
+  geminiModels?: readonly string[];
+  geminiDefaultModelLabel?: string;
+}
+
+/**
+ * Symmetric dispatcher for public-tender AI text tools (`tender_summary`, `auto_brief`,
+ * `scraper_heal`, `keyword_assist`). Tries Gemini first when the tool is routed to Gemini (or
+ * `preferGemini` is set) and falls back to `callTextAiCompletionDetailed` (including backups);
+ * otherwise tries `callTextAiCompletionDetailed` first and falls back to Gemini when allowed.
+ */
+export async function callPublicAiText(params: PublicAiTextParams): Promise<{ text: string; model: string } | null> {
+  const cfg = resolveTextAiConfigForTool(params.toolId);
+  if (!cfg.enabled) return null;
+
+  const tryText = async (): Promise<{ text: string; model: string } | null> => {
+    if (!cfg.hasTextRoute) return null;
+    const res = await callTextAiCompletionDetailed({
+      systemPrompt: params.systemPrompt,
+      userPrompt: params.userPrompt,
+      jsonMode: true,
+      temperature: params.temperature ?? 0.1,
+      ...(params.maxTokens ? { maxTokens: params.maxTokens } : {}),
+      privacyClass: params.privacyClass ?? 'public_tender',
+      toolId: params.toolId
+    });
+    return res ? { text: res.text, model: res.model } : null;
+  };
+
+  const tryGemini = async (): Promise<{ text: string; model: string } | null> => {
+    const apiKey = cfg.geminiAllowed ? getGeminiApiKey() : null;
+    if (!apiKey) return null;
+    try {
+      const raw = await generateWithFallback(
+        getAiClient(apiKey),
+        {
+          contents: [{ role: 'user', parts: [{ text: params.userPrompt }] }],
+          config: {
+            ...(params.geminiSystemInstruction ? { systemInstruction: params.geminiSystemInstruction } : {}),
+            responseMimeType: 'application/json',
+            ...(params.geminiResponseSchema ? { responseSchema: params.geminiResponseSchema } : {}),
+            ...(params.temperature !== undefined ? { temperature: params.temperature } : {}),
+            ...(params.maxTokens ? { maxOutputTokens: params.maxTokens } : {})
+          }
+        },
+        params.geminiModels,
+        undefined,
+        { toolId: params.toolId }
+      );
+      return raw ? { text: raw, model: params.geminiDefaultModelLabel ?? 'gemini' } : null;
+    } catch (errCaught) {
+      console.warn(
+        `[PublicAI:${params.toolId}] Gemini call failed:`,
+        asErrorLike(errCaught)?.message || String(errCaught)
+      );
+      return null;
+    }
+  };
+
+  const geminiFirst = cfg.connection === 'gemini' || Boolean(params.preferGemini);
+  return geminiFirst ? ((await tryGemini()) ?? (await tryText())) : ((await tryText()) ?? (await tryGemini()));
 }
 
 /**
@@ -35,20 +107,15 @@ export async function extractTenderFromImage(
   mimeType: string = 'image/jpeg',
   opts: { visionBudgetSpent?: boolean } = {}
 ): Promise<OcrExtractedData | null> {
-  if (!imageBuffer || imageBuffer.length === 0) {
-    return null;
-  }
-
-  // Pre-flight payload size safety (20MB limit)
+  if (!imageBuffer || imageBuffer.length === 0) return null;
   if (imageBuffer.length > 20 * 1024 * 1024) {
     console.warn('[Gemini] Document buffer exceeds 20MB limit for OCR parsing');
     return null;
   }
 
   const visionCfg = resolveTextAiConfigForTool('vision_ocr');
-  if (!visionCfg.enabled) {
-    return null;
-  }
+  if (!visionCfg.enabled) return null;
+
   const apiKey = getGeminiApiKey();
   const geminiReady = Boolean(apiKey) && !allGeminiModelsCoolingDown() && !isNonGeminiProvider(visionCfg.provider);
   const preferTextAiVision = isNonGeminiProvider(visionCfg.provider) || visionCfg.hasExplicitModel;
@@ -63,16 +130,14 @@ export async function extractTenderFromImage(
   };
 
   const tryOpenAiVision = async (): Promise<OcrExtractedData | null> => {
-    if (!isOpenAiVisionAvailable()) return null;
-    if (!consumeVisionBudget()) return null;
+    if (!isOpenAiVisionAvailable() || !consumeVisionBudget()) return null;
     const res = await callOpenAiVisionExtraction({ buffer: imageBuffer, mimeType, userPrompt: visionPrompt });
     const parsed = res ? parseAndRepairTenderJson(res.text) : null;
     return parsed ? { ...parsed, visionEngine: 'openai' } : null;
   };
 
   const tryAnthropicVision = async (): Promise<OcrExtractedData | null> => {
-    if (!isAnthropicVisionAvailable()) return null;
-    if (!consumeVisionBudget()) return null;
+    if (!isAnthropicVisionAvailable() || !consumeVisionBudget()) return null;
     const rawText = await callAnthropicVisionExtraction({
       base64Data: imageBuffer.toString('base64'),
       mimeType,
@@ -82,27 +147,35 @@ export async function extractTenderFromImage(
     return parsed ? { ...parsed, visionEngine: 'claude' } : null;
   };
 
+  const tryTextAiVision = async (): Promise<OcrExtractedData | null> =>
+    (await tryOpenAiVision()) ?? (await tryAnthropicVision());
+
   if (preferTextAiVision && visionCfg.provider !== 'gemini') {
-    const viaOpenAi = await tryOpenAiVision();
-    if (viaOpenAi) return viaOpenAi;
-    const viaClaude = await tryAnthropicVision();
-    if (viaClaude) return viaClaude;
+    const viaText = await tryTextAiVision();
+    if (viaText) return viaText;
   }
 
-  const viaGemini = geminiReady ? await extractTenderWithGeminiVision(apiKey!, imageBuffer, mimeType) : null;
+  const viaGemini =
+    geminiReady && consumeVisionBudget() ? await extractTenderWithGeminiVision(apiKey!, imageBuffer, mimeType) : null;
   if (viaGemini) return viaGemini;
 
   const geminiUnavailable = !apiKey || allGeminiModelsCoolingDown();
   if (!preferTextAiVision && visionCfg.provider !== 'gemini' && geminiUnavailable) {
-    const viaOpenAi = await tryOpenAiVision();
-    if (viaOpenAi) return viaOpenAi;
-    const viaClaude = await tryAnthropicVision();
-    if (viaClaude) return viaClaude;
+    const viaText = await tryTextAiVision();
+    if (viaText) return viaText;
   }
 
-  // Engine Gemini with a Claude backup: Claude reads the scan when Gemini fails, cools down or has no key.
-  const claudeBackup = visionCfg.provider === 'gemini' && visionCfg.fallback?.connection === 'claude';
-  return claudeBackup ? tryAnthropicVision() : null;
+  if (visionCfg.provider === 'gemini') {
+    if (visionCfg.fallback?.connection === 'claude') {
+      const viaClaude = await tryAnthropicVision();
+      if (viaClaude) return viaClaude;
+    }
+    if (visionCfg.fallback?.connection === 'deepseek' || visionCfg.fallback?.connection === 'openai_compat') {
+      const viaOpenAi = await tryOpenAiVision();
+      if (viaOpenAi) return viaOpenAi;
+    }
+  }
+  return null;
 }
 
 async function extractTenderWithGeminiVision(
@@ -111,33 +184,22 @@ async function extractTenderWithGeminiVision(
   mimeType: string
 ): Promise<OcrExtractedData | null> {
   try {
-    const ai = getAiClient(apiKey);
-    const base64Data = imageBuffer.toString('base64');
-    const prompt = TENDER_VISION_PROMPT;
-
-    const rawText = await generateWithFallback(ai, {
-      contents: [
-        {
-          role: 'user',
-          parts: [
-            { text: prompt },
-            {
-              inlineData: {
-                data: base64Data,
-                mimeType
-              }
-            }
-          ]
-        }
-      ],
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: TENDER_JSON_SCHEMA
-      }
-    });
-
-    if (!rawText) return null;
-    return parseAndRepairTenderJson(rawText);
+    const rawText = await generateWithFallback(
+      getAiClient(apiKey),
+      {
+        contents: [
+          {
+            role: 'user',
+            parts: [{ text: TENDER_VISION_PROMPT }, { inlineData: { data: imageBuffer.toString('base64'), mimeType } }]
+          }
+        ],
+        config: { responseMimeType: 'application/json', responseSchema: TENDER_JSON_SCHEMA }
+      },
+      undefined,
+      undefined,
+      { toolId: 'vision_ocr' }
+    );
+    return rawText ? parseAndRepairTenderJson(rawText) : null;
   } catch (err) {
     console.warn(
       'Gemini Vision/Document extraction encountered an error:',
@@ -200,46 +262,16 @@ Extract the official tender details into a valid JSON object with these exact ke
   - "deliverablesSummary": string[] (3-5 short items)
   - "bidMethod": string or null`;
 
-  const fallbackMeta = {
-    title: params.title,
-    organization: params.organization
-  };
-
-  if (summaryCfg.hasTextRoute && params.preferProvider !== 'gemini' && summaryCfg.provider !== 'gemini') {
-    const deepSeekRaw = await callTextAiCompletion({
-      systemPrompt: 'Return strictly valid JSON matching the requested schema. Do not include markdown fences.',
-      userPrompt: prompt,
-      jsonMode: true,
-      temperature: 0.1,
-      privacyClass: params.privacyClass ?? 'public_tender',
-      toolId
-    });
-    if (deepSeekRaw) {
-      const parsed = parseAndRepairTenderJson(deepSeekRaw, fallbackMeta);
-      if (parsed) return parsed;
-    }
-  }
-
-  if (!summaryCfg.geminiAllowed) return null;
-  const geminiKey = getGeminiApiKey();
-  if (!geminiKey) return null;
-
-  try {
-    const ai = getAiClient(geminiKey);
-    const rawText = await generateWithFallback(ai, {
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: TENDER_JSON_SCHEMA
-      }
-    });
-
-    if (!rawText) return null;
-    return parseAndRepairTenderJson(rawText, fallbackMeta);
-  } catch (err) {
-    console.warn('Gemini text summarization encountered an error:', err instanceof Error ? err.message : String(err));
-    return null;
-  }
+  const out = await callPublicAiText({
+    toolId,
+    privacyClass: params.privacyClass ?? 'public_tender',
+    preferGemini: params.preferProvider === 'gemini',
+    systemPrompt: 'Return strictly valid JSON matching the requested schema. Do not include markdown fences.',
+    userPrompt: prompt,
+    temperature: 0.1,
+    geminiResponseSchema: TENDER_JSON_SCHEMA
+  });
+  return out ? parseAndRepairTenderJson(out.text, { title: params.title, organization: params.organization }) : null;
 }
 
 export interface AiScrapedTenderItem {
@@ -270,10 +302,7 @@ const TENDER_LIST_JSON_SCHEMA = {
           closingDate: { type: 'string', nullable: true },
           estimatedValue: { type: 'string', nullable: true },
           description: { type: 'string', nullable: true },
-          attachmentUrls: {
-            type: 'array',
-            items: { type: 'string' }
-          }
+          attachmentUrls: { type: 'array', items: { type: 'string' } }
         },
         required: ['title']
       }
@@ -281,6 +310,16 @@ const TENDER_LIST_JSON_SCHEMA = {
   },
   required: ['items']
 };
+
+function resolveCandidateUrl(u: unknown, baseUrl: string, fallback: string): string {
+  if (!u || typeof u !== 'string') return fallback;
+  try {
+    return u.startsWith('http') ? u : new URL(u, baseUrl).toString();
+  } catch {
+    /* malformed candidate URL: fall back to listing URL */
+    return fallback;
+  }
+}
 
 /**
  * Self-Healing Phase 2: Adaptive AI HTML Layout Extractor.
@@ -293,10 +332,7 @@ export async function extractTenderListFromHtmlWithAI(params: {
   baseUrl: string;
   tendersUrl: string;
 }): Promise<AiScrapedTenderItem[]> {
-  const healCfg = resolveTextAiConfigForTool('scraper_heal');
-  const hasTextAi = healCfg.hasTextRoute && healCfg.provider !== 'gemini';
-  const apiKey = healCfg.geminiAllowed ? getGeminiApiKey() : null;
-  if (!healCfg.enabled || (!hasTextAi && !apiKey) || !params.compactedHtml || params.compactedHtml.trim().length < 40) {
+  if (!hasTextAiEngine('scraper_heal') || !params.compactedHtml || params.compactedHtml.trim().length < 40) {
     return [];
   }
 
@@ -324,30 +360,16 @@ Rules:
 Page Content:
 ${cleanDigest}`;
 
-    let rawText: string | null = null;
-    if (hasTextAi) {
-      rawText = await callTextAiCompletion({
-        systemPrompt: 'Return strictly valid JSON: {"items": [...]}. Do not include markdown fences.',
-        userPrompt: prompt,
-        jsonMode: true,
-        temperature: 0.1,
-        privacyClass: 'public_tender',
-        toolId: 'scraper_heal'
-      });
-    }
-    if (!rawText && apiKey) {
-      const ai = getAiClient(apiKey);
-      rawText = await generateWithFallback(ai, {
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: TENDER_LIST_JSON_SCHEMA
-        }
-      });
-    }
+    const out = await callPublicAiText({
+      toolId: 'scraper_heal',
+      systemPrompt: 'Return strictly valid JSON: {"items": [...]}. Do not include markdown fences.',
+      userPrompt: prompt,
+      temperature: 0.1,
+      geminiResponseSchema: TENDER_LIST_JSON_SCHEMA
+    });
 
-    if (!rawText) return [];
-    const parsed = parseAiJsonObject<{ items?: Array<Record<string, unknown> | null> }>(rawText);
+    if (!out) return [];
+    const parsed = parseAiJsonObject<{ items?: Array<Record<string, unknown> | null> }>(out.text);
     if (!parsed || !Array.isArray(parsed.items)) return [];
 
     const candidateLinks = extractMarkdownLinks(params.compactedHtml);
@@ -359,23 +381,17 @@ ${cleanDigest}`;
         continue;
       }
 
-      const resolveUrl = (u: unknown, fallback: string): string => {
-        if (!u || typeof u !== 'string') return fallback;
-        try {
-          return u.startsWith('http') ? u : new URL(u, params.baseUrl).toString();
-        } catch {
-          return fallback;
-        }
-      };
-
-      let directUrl = resolveUrl(rawItem.directUrl, params.tendersUrl);
-      // Sentinel Feature E: Anti-Hallucination URL Resolver
-      directUrl = resolveAntiHallucinatedUrl(title, directUrl, candidateLinks, 0.3);
+      let directUrl = resolveAntiHallucinatedUrl(
+        title,
+        resolveCandidateUrl(rawItem.directUrl, params.baseUrl, params.tendersUrl),
+        candidateLinks,
+        0.3
+      );
 
       const attachmentUrls = Array.isArray(rawItem.attachmentUrls)
         ? rawItem.attachmentUrls
             .filter((u: unknown): u is string => typeof u === 'string' && u.trim().length > 0)
-            .map(u => resolveUrl(u, ''))
+            .map(u => resolveCandidateUrl(u, params.baseUrl, ''))
             .filter(Boolean)
         : [];
 
@@ -434,10 +450,7 @@ export async function discoverTenderLinkWithAI(params: {
   portalName: string;
   baseUrl: string;
 }): Promise<string[]> {
-  const healCfg = resolveTextAiConfigForTool('scraper_heal');
-  const hasTextAi = healCfg.hasTextRoute && healCfg.provider !== 'gemini';
-  const apiKey = healCfg.geminiAllowed ? getGeminiApiKey() : null;
-  if (!isAiToolEnabled('scraper_heal') || (!hasTextAi && !apiKey) || !params.links || params.links.length === 0) {
+  if (!hasTextAiEngine('scraper_heal') || !params.links || params.links.length === 0) {
     return [];
   }
 
@@ -454,45 +467,27 @@ Do NOT select login pages, rules/regulations, archive/awarded pages, or social m
 Links:
 ${linkListText}`;
 
-    let rawText: string | null = null;
-    if (hasTextAi) {
-      rawText = await callTextAiCompletion({
-        systemPrompt: 'Return strictly valid JSON: {"candidateUrls": ["https://..."]}. Do not include markdown fences.',
-        userPrompt: prompt,
-        jsonMode: true,
-        temperature: 0.1,
-        privacyClass: 'public_tender',
-        toolId: 'scraper_heal'
-      });
-    }
-    if (!rawText && apiKey) {
-      const ai = getAiClient(apiKey);
-      rawText = await generateWithFallback(ai, {
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: 'object',
-            properties: {
-              candidateUrls: {
-                type: 'array',
-                items: { type: 'string' }
-              }
-            },
-            required: ['candidateUrls']
-          }
-        }
-      });
-    }
+    const out = await callPublicAiText({
+      toolId: 'scraper_heal',
+      systemPrompt: 'Return strictly valid JSON: {"candidateUrls": ["https://..."]}. Do not include markdown fences.',
+      userPrompt: prompt,
+      temperature: 0.1,
+      geminiResponseSchema: {
+        type: 'object',
+        properties: { candidateUrls: { type: 'array', items: { type: 'string' } } },
+        required: ['candidateUrls']
+      }
+    });
 
-    if (!rawText) return [];
-    const parsed = parseAiJsonObject<{ candidateUrls?: unknown[] }>(rawText);
+    if (!out) return [];
+    const parsed = parseAiJsonObject<{ candidateUrls?: unknown[] }>(out.text);
     if (!parsed || !Array.isArray(parsed.candidateUrls)) return [];
 
     return parsed.candidateUrls
       .filter((u: unknown): u is string => typeof u === 'string' && u.trim().length > 0)
       .slice(0, 2);
   } catch {
+    /* link discovery is best-effort */
     return [];
   }
 }
