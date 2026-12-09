@@ -468,6 +468,7 @@ describe('Phases 3 & 4: Deep RFP Context, AI Studio Automation, Telemetry, Spend
   });
 
   it('defers the tender fit check to the DeepSeek off-peak UTC window', async () => {
+    setAiOffPeakBatchOnly(true);
     expect(isWithinDeepSeekOffPeakUtc(Date.parse('2026-12-07T03:00:00Z'))).toBe(false); // Mon morning peak (08:00 PKT)
     expect(isWithinDeepSeekOffPeakUtc(Date.parse('2026-12-07T07:00:00Z'))).toBe(false); // Mon afternoon peak (12:00 PKT)
     expect(isWithinDeepSeekOffPeakUtc(Date.parse('2026-12-07T10:00:00Z'))).toBe(true); // Mon off-peak (15:00 PKT)
