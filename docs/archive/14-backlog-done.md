@@ -1,6 +1,14 @@
 # 14. Backlog archive: finished work
 
-Moved verbatim from [`docs/14`](../14-active-backlog.md) on 2026-12-07. Open work stays in `docs/14` section 0.
+Moved from [`docs/14`](../14-active-backlog.md) on 2026-12-07 and 2026-12-09. Open work stays in `docs/14` section 0.
+
+**AI follow-ups merged 2026-12-07 to 2026-12-09 (moved from `docs/14` on 2026-12-09).** Their remaining operator checks are now one item in `docs/14` section 0; details are in `docs/12`.
+
+- **AI architecture overhaul — Phases 1–4 & AI Processing Windows (merged into `main` 2026-12-07):** per-feature toggles and model routing across all 10 tools, DeepSeek V4 / OpenAI Vision OCR, background Auto-Brief and scanned Vault OCR, `[Firm Vault -> 48k RFP Digest]` prompt-cache prefix ordering, hybrid AI RFP form detection, AI-tailored custom outlines, one-click Prepare Bid, `v15` `ai_usage_logs` telemetry, daily USD spend cap, DeepSeek V4 Peak/Off-Peak pricing, and **AI processing windows** (`always | deepseek_offpeak | custom`). The old "Recommended + 50% off-peak hours" follow-up was replaced by the recommended AI per feature.
+- **AI connections (merged into `main` 2026-12-08):** one card per AI service (DeepSeek, Anthropic Claude, Google Gemini, OpenRouter / other OpenAI-compatible) with its own sealed key; existing keys moved automatically; fixed the Claude **Test** failure and the false "Unsaved changes" note.
+- **Claude workspace ID (merged into `main` 2026-12-08):** optional **Workspace ID** on the Claude card, sent as `anthropic-workspace-id` to anthropic.com only.
+- **AI tender fit check (merged into `main` 2026-12-09):** AI scores tenders against the line of work, with a **Review** tab (`MATCH-10`); replaced the daily title check.
+- **Recommended AI per feature (merged into `main` 2026-12-09):** Claude/DeepSeek/Gemini defaults per feature with cross-connection backups; the fit check runs on Claude Haiku any time with a DeepSeek Flash backup off-peak.
 
 **Completed follow-ups (2026-12-02 to 2026-12-06, all merged into `main`).** Each was one commit with its tests and docs; details are in `docs/12`.
 
