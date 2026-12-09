@@ -143,7 +143,7 @@ export const AI_TOOL_DEFINITIONS: readonly AiToolDefinition[] = [
   {
     id: 'tender_fit',
     label: 'Tender Fit Check',
-    description: 'Scores open and filtered-out tenders against your line of work, in DeepSeek off-peak hours.',
+    description: 'Scores open and filtered-out tenders against your line of work; DeepSeek calls wait for off-peak hours.',
     privacyClass: 'public_tender',
     supportsGeminiOverride: false
   },

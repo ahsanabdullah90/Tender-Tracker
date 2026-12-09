@@ -127,7 +127,7 @@ export function AiProcessingWindowsSection({
   return (
     <DataSection
       title="AI processing windows (off-peak & custom schedule)"
-      description="Controls when Auto-Brief runs on downloaded documents. The tender fit check always runs in DeepSeek's off-peak hours. Manual clicks (Prepare bid, Generate pack, Analyze) always run immediately."
+      description="Controls when Auto-Brief runs on downloaded documents. The tender fit check runs any time on Claude; only its DeepSeek calls wait for off-peak hours. Manual clicks (Prepare bid, Generate pack, Analyze) always run immediately."
     >
       <div data-testid="ai-processing-windows" className="space-y-4">
         <div className="flex flex-wrap items-center gap-2 text-xs">
