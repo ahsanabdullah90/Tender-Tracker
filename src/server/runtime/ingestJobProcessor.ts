@@ -7,7 +7,7 @@ import {
   IngestJob
 } from '../db/repositories/ingestJobsRepo.js';
 import { isAiProcessingWindowOpen } from '../../shared/aiSchedule.js';
-import { getAiProcessingWindowConfig, hasTextAiKeyForTool, isAiToolEnabled } from '../db/index.js';
+import { getAiProcessingWindowConfig, isAiToolEnabled } from '../db/index.js';
 import {
   getTenderById,
   updateTenderFields,
@@ -17,8 +17,9 @@ import {
 import { deriveDossierLabel } from '../services/dossierManager.js';
 import { isSppraDownloadUrl } from '../services/sppraClient.js';
 import { readCachedDossier, upgradeDossierDocTypeIfNeeded } from '../services/dossierStore.js';
-import { extractFromDocument } from '../services/documentExtractor.js';
+import { extractFromDocument, MIN_TEXT_CHARS } from '../services/documentExtractor.js';
 import { maxFileBytes, tryConsumeDailyVision } from '../services/ingestBudget.js';
+import { hasTextAiEngine } from '../services/ocrService.js';
 import { fetchDocumentsForTender, type CrawlerPorts, type ScanStateStore } from '../scrapers/crawlerEngine.js';
 import { applyDocumentResultToTender, reconcilePostDocumentDuplicate } from '../services/documentApply.js';
 import { isTransientNetworkError, type NetworkMonitor } from '../services/networkMonitor.js';
@@ -81,6 +82,7 @@ export async function processJob(
     const alreadyCached = existingDossiers.find(d => d.originalUrl === job.url);
     const cachedBuf = alreadyCached ? readCachedDossier(tender.id, alreadyCached) : null;
     const isVisionDeferred = Boolean(job.last_error && /vision/i.test(job.last_error));
+    const isAutoBriefDeferred = Boolean(job.last_error && /auto-brief/i.test(job.last_error));
 
     if (
       alreadyCached &&
@@ -88,7 +90,8 @@ export async function processJob(
       tender.ingestion_status === 'ready' &&
       Boolean(tender.closing_date) &&
       hasTenderExtractedText(tender.id) &&
-      !isVisionDeferred
+      !isVisionDeferred &&
+      !(isAutoBriefDeferred && !tender.bid_brief)
     ) {
       completeJob(job.id);
       refreshTenderDocFetchStatus(tender.id);
@@ -152,17 +155,17 @@ export async function processJob(
     }
 
     let visionDenied = false;
-    const shouldAutoBrief =
+    const windowOpen = isAiProcessingWindowOpen(getAiProcessingWindowConfig());
+    const autoBriefWanted =
       current.ingestion_status === 'ready' &&
       !current.bid_brief &&
       isAiToolEnabled('auto_brief') &&
-      hasTextAiKeyForTool('auto_brief') &&
-      isAiProcessingWindowOpen(getAiProcessingWindowConfig());
+      hasTextAiEngine('auto_brief');
     const result = await extractFromDocument(buf, doc.mimeType, doc.label || label, {
       title: current.title,
       organization: current.organization,
       allowAiCrossCheck: false,
-      autoBriefIfMissing: shouldAutoBrief,
+      autoBriefIfMissing: autoBriefWanted && windowOpen,
       summaryToolId: 'auto_brief',
       allowVisionCall: () => {
         const ok = tryConsumeDailyVision();
@@ -205,6 +208,12 @@ export async function processJob(
 
     const applied = applyDocumentResultToTender(getTenderById(current.id) || current, result);
     if (applied === 'expired') return { outcome: 'expired', visibleChange: true }; // tender (and its jobs) deleted
+
+    if (autoBriefWanted && !windowOpen && result.textChars >= MIN_TEXT_CHARS && !getTenderById(current.id)?.bid_brief) {
+      deferJob(job.id, 30, 'Waiting for AI processing window (Auto-Brief)');
+      refreshTenderDocFetchStatus(current.id);
+      return { outcome: 'deferred', visibleChange: becameVisible };
+    }
 
     completeJob(job.id);
     refreshTenderDocFetchStatus(current.id);

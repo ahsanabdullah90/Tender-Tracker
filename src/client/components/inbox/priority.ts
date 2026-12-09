@@ -59,14 +59,18 @@ export function timeFit(days: number | null, w: PriorityWeights = DEFAULT_PRIORI
 }
 
 export function priorityScore(
-  t: Pick<Tender, 'closing_date' | 'match_score' | 'is_bookmarked' | 'has_corrigendum'>,
+  t: Pick<Tender, 'closing_date' | 'match_score' | 'is_bookmarked' | 'has_corrigendum' | 'fit_score' | 'fit_rescued'>,
   now: number,
   w: PriorityWeights = DEFAULT_PRIORITY_WEIGHTS
 ): number {
   const days = daysToDeadline(t, now);
   if (days !== null && days < 0) return 0;
-  const match = Math.max(0, Math.min(100, Number(t.match_score) || 0));
-  let score = w.match * match + w.time * timeFit(days, w) * 100;
+  const kwMatch = Math.max(0, Math.min(100, Number(t.match_score) || 0));
+  const rawFit = t.fit_score;
+  const hasFit = typeof rawFit === 'number' && Number.isFinite(rawFit);
+  const fit = hasFit ? Math.max(0, Math.min(100, rawFit)) : 0;
+  const effectiveMatch = hasFit ? (t.fit_rescued || kwMatch === 0 ? fit : 0.65 * fit + 0.35 * kwMatch) : kwMatch;
+  let score = w.match * effectiveMatch + w.time * timeFit(days, w) * 100;
   if (t.is_bookmarked) score += w.bookmarkBonus;
   if (t.has_corrigendum) score += w.corrigendumBonus;
   return Math.round(Math.max(0, Math.min(100, score)));
@@ -74,12 +78,21 @@ export function priorityScore(
 
 /** Short reasons shown as chips on Top pick cards, most telling first. */
 export function priorityReasons(
-  t: Pick<Tender, 'closing_date' | 'match_score' | 'domain_tracks' | 'has_corrigendum' | 'is_bookmarked'>,
+  t: Pick<
+    Tender,
+    'closing_date' | 'match_score' | 'domain_tracks' | 'has_corrigendum' | 'is_bookmarked' | 'fit_score' | 'fit_rescued'
+  >,
   now: number
 ): string[] {
   const reasons: string[] = [];
-  const match = Math.round(Number(t.match_score) || 0);
-  if (match > 0) reasons.push(`${match}% match`);
+  const rawFit = t.fit_score;
+  if (typeof rawFit === 'number' && Number.isFinite(rawFit)) {
+    reasons.push(`AI fit ${Math.round(rawFit)}`);
+    if (t.fit_rescued) reasons.push('AI rescue');
+  } else {
+    const match = Math.round(Number(t.match_score) || 0);
+    if (match > 0) reasons.push(`${match}% match`);
+  }
   const days = daysToDeadline(t, now);
   if (days === null) reasons.push('No deadline');
   else if (days < 0) reasons.push('Closed');

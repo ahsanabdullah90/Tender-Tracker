@@ -14,6 +14,9 @@ import {
   countRunwayTenders
 } from '../../src/client/components/inbox/DeadlineRunway.js';
 import { AiSettingsPanel } from '../../src/client/components/sources/AiSettingsPanel.js';
+import { AiProcessingWindowsSection } from '../../src/client/components/sources/AiProcessingWindowsSection.js';
+import { AiUsageSection } from '../../src/client/components/sources/AiUsageSection.js';
+import { IngestBudgetsSection } from '../../src/client/components/sources/IngestBudgetsSection.js';
 import { AlertsExportPanel } from '../../src/client/components/sources/AlertsExportPanel.js';
 import type { StorageSummary } from '../../src/client/components/sources/shared.js';
 
@@ -319,5 +322,109 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
     );
 
     expect(webhookInput).toHaveValue('https://hooks.slack.com/services/EDITED');
+  });
+
+  it('clears dirty state when reverting IngestBudgetsSection, AiProcessingWindowsSection, and AiUsageSection edits', async () => {
+    const user = userEvent.setup();
+    const budgetsDirty = vi.fn();
+    const { rerender: rerenderBudgets } = render(
+      <IngestBudgetsSection
+        budgets={undefined}
+        onMessage={vi.fn()}
+        onReload={vi.fn().mockResolvedValue(undefined)}
+        onDirtyChange={budgetsDirty}
+      />
+    );
+    expect(screen.getByRole('button', { name: 'Save budgets' })).toBeDisabled();
+    expect(budgetsDirty).not.toHaveBeenCalledWith(true);
+
+    const baseBudgets = makeStorage({
+      ingest_budgets: {
+        upfrontTimeBudgetSec: 300,
+        maxFileMb: 25,
+        visionCallsPerScan: 20,
+        visionCallsPerDay: 100,
+        dailyVisionUsed: 2,
+        aiTextCallsPerDay: 150,
+        dailyAiTextUsed: 5,
+        dailySpendCapUsd: 2.5,
+        dailySpendUsd: 0.1,
+        offPeakBatchOnly: false,
+        isOffPeakNow: false,
+        autoPrepareOnTrack: false,
+        processingWindowMode: 'always',
+        processingWindows: [],
+        isProcessingWindowOpen: true,
+        nextProcessingWindowLabel: null
+      }
+    }).ingest_budgets!;
+
+    rerenderBudgets(
+      <IngestBudgetsSection
+        budgets={baseBudgets}
+        onMessage={vi.fn()}
+        onReload={vi.fn().mockResolvedValue(undefined)}
+        onDirtyChange={budgetsDirty}
+      />
+    );
+    const saveBudgetsBtn = screen.getByRole('button', { name: 'Save budgets' });
+    expect(saveBudgetsBtn).toBeDisabled();
+    const maxFileInput = screen.getByLabelText('Max file size (MB)');
+    await user.clear(maxFileInput);
+    await user.type(maxFileInput, '40');
+    expect(saveBudgetsBtn).toBeEnabled();
+    expect(budgetsDirty).toHaveBeenLastCalledWith(true);
+
+    await user.clear(maxFileInput);
+    await user.type(maxFileInput, '25');
+    expect(saveBudgetsBtn).toBeDisabled();
+    expect(budgetsDirty).toHaveBeenLastCalledWith(false);
+
+    const windowsDirty = vi.fn();
+    render(
+      <AiProcessingWindowsSection
+        budgets={baseBudgets}
+        onMessage={vi.fn()}
+        onReload={vi.fn().mockResolvedValue(undefined)}
+        onDirtyChange={windowsDirty}
+      />
+    );
+    expect(
+      screen.getByText(
+        /Under DeepSeek 50% off-peak, the fit check runs any time on Claude and only its DeepSeek calls wait for off-peak hours/i
+      )
+    ).toBeInTheDocument();
+    const saveWindowsBtn = screen.getByRole('button', { name: 'Save processing windows' });
+    expect(saveWindowsBtn).toBeDisabled();
+
+    await user.click(screen.getByLabelText(/Custom PKT schedule/i));
+    expect(saveWindowsBtn).toBeEnabled();
+    expect(windowsDirty).toHaveBeenLastCalledWith(true);
+
+    await user.click(screen.getByLabelText(/Run anytime \(24\/7\)/i));
+    expect(saveWindowsBtn).toBeDisabled();
+    expect(windowsDirty).toHaveBeenLastCalledWith(false);
+
+    const usageDirty = vi.fn();
+    render(
+      <AiUsageSection
+        usage={undefined}
+        budgets={baseBudgets}
+        onMessage={vi.fn()}
+        onReload={vi.fn().mockResolvedValue(undefined)}
+        onDirtyChange={usageDirty}
+      />
+    );
+    const saveUsageBtn = screen.getByRole('button', { name: 'Save spend & automation' });
+    expect(saveUsageBtn).toBeDisabled();
+
+    const autoPrepareCheckbox = screen.getByLabelText(/Auto-prepare bid workspace/i);
+    await user.click(autoPrepareCheckbox);
+    expect(saveUsageBtn).toBeEnabled();
+    expect(usageDirty).toHaveBeenLastCalledWith(true);
+
+    await user.click(autoPrepareCheckbox);
+    expect(saveUsageBtn).toBeDisabled();
+    expect(usageDirty).toHaveBeenLastCalledWith(false);
   });
 });

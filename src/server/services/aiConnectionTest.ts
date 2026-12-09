@@ -160,7 +160,8 @@ export async function testAiConnection(params: {
         getAiClient(cfg.apiKey),
         { contents: [{ role: 'user', parts: [{ text: 'Reply with OK.' }] }] },
         [model],
-        onError
+        onError,
+        { isTestProbe: true }
       );
       return text ? result(true, elapsed(), `OK · ${elapsed()}ms`) : failed(elapsed(), `${model} did not respond.`);
     } catch (errCaught) {

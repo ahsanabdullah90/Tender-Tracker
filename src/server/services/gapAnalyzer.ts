@@ -12,6 +12,7 @@ import {
 } from '../db/index.js';
 import { callTextAiCompletionDetailed } from './textAiClient.js';
 import { getAiClient, generateWithFallback, hasTextAiEngine } from './ocrService.js';
+import { parseAiJsonValue } from './ocrResponseParser.js';
 import { tryConsumeDailyAiText } from './ingestBudget.js';
 import { retrieveTopChunks } from './ragService.js';
 import { buildSharedBidContextPrefix, FIRM_BID_SYSTEM_PROMPT } from './proposal/proposalPromptContext.js';
@@ -50,54 +51,41 @@ function normalizeGapItem(input: unknown): ComplianceGapItem | null {
 }
 
 function parseGapReportJson(rawText: string, modelLabel: string): GapReport | null {
-  try {
-    const cleaned = rawText
-      .replace(/^```json\s*/i, '')
-      .replace(/```\s*$/i, '')
-      .trim();
-    const objStart = cleaned.indexOf('{');
-    const arrStart = cleaned.indexOf('[');
-    const start = arrStart !== -1 && (objStart === -1 || arrStart < objStart) ? arrStart : objStart;
-    if (start === -1) return null;
-    const isArrayRoot = start === arrStart;
-    const end = isArrayRoot ? cleaned.lastIndexOf(']') : cleaned.lastIndexOf('}');
-    if (end <= start) return null;
-    const repairedJson = cleaned.slice(start, end + 1).replace(/,\s*([}\]])/g, '$1');
-    const parsed = JSON.parse(repairedJson);
+  const parsed = parseAiJsonValue<{ gaps?: unknown; overall_readiness?: unknown; summary?: unknown } | unknown[]>(
+    rawText
+  );
+  if (!parsed || typeof parsed !== 'object') return null;
 
-    const rawGaps = Array.isArray(parsed?.gaps) ? parsed.gaps : Array.isArray(parsed) ? parsed : [];
-    const gaps = rawGaps
-      .map(normalizeGapItem)
-      .filter((g: ComplianceGapItem | null): g is ComplianceGapItem => Boolean(g));
-    const hasHigh = gaps.some((g: ComplianceGapItem) => g.risk_level === 'high');
-    const readinessRaw = String(parsed?.overall_readiness || '').toLowerCase();
-    let overall_readiness: GapReport['overall_readiness'] =
-      readinessRaw === 'ready' || readinessRaw === 'gaps_found' || readinessRaw === 'critical_gaps'
-        ? (readinessRaw as GapReport['overall_readiness'])
-        : gaps.length === 0
-          ? 'ready'
-          : hasHigh
-            ? 'critical_gaps'
-            : 'gaps_found';
-    if (hasHigh) overall_readiness = 'critical_gaps';
+  const rawGaps = Array.isArray(parsed) ? parsed : Array.isArray(parsed.gaps) ? parsed.gaps : [];
+  const gaps = rawGaps
+    .map(normalizeGapItem)
+    .filter((g: ComplianceGapItem | null): g is ComplianceGapItem => Boolean(g));
+  const hasHigh = gaps.some((g: ComplianceGapItem) => g.risk_level === 'high');
+  const readinessRaw = Array.isArray(parsed) ? '' : String(parsed.overall_readiness || '').toLowerCase();
+  let overall_readiness: GapReport['overall_readiness'] =
+    readinessRaw === 'ready' || readinessRaw === 'gaps_found' || readinessRaw === 'critical_gaps'
+      ? (readinessRaw as GapReport['overall_readiness'])
+      : gaps.length === 0
+        ? 'ready'
+        : hasHigh
+          ? 'critical_gaps'
+          : 'gaps_found';
+  if (hasHigh) overall_readiness = 'critical_gaps';
 
-    const summary =
-      typeof parsed?.summary === 'string' && parsed.summary.trim()
-        ? parsed.summary.trim()
-        : gaps.length === 0
-          ? 'No compliance gaps detected against verified Firm Vault records.'
-          : `Identified ${gaps.length} compliance gap(s) requiring attention before submission.`;
+  const summary =
+    !Array.isArray(parsed) && typeof parsed.summary === 'string' && parsed.summary.trim()
+      ? parsed.summary.trim()
+      : gaps.length === 0
+        ? 'No compliance gaps detected against verified Firm Vault records.'
+        : `Identified ${gaps.length} compliance gap(s) requiring attention before submission.`;
 
-    return {
-      generated_at: new Date().toISOString(),
-      model: modelLabel,
-      summary,
-      overall_readiness,
-      gaps
-    };
-  } catch {
-    return null;
-  }
+  return {
+    generated_at: new Date().toISOString(),
+    model: modelLabel,
+    summary,
+    overall_readiness,
+    gaps
+  };
 }
 
 /**
@@ -265,9 +253,7 @@ export async function analyzeTenderComplianceGaps(tenderId: string): Promise<Gap
       .map(h => `[${h.itemTitle} | score=${h.score.toFixed(2)}]: ${h.content.slice(0, 1_000)}`)
       .join('\n\n');
 
-    const prompt = `${sharedPrefix}
-
-Relevant Reference Document Excerpts:
+    const userPrompt = `Relevant Reference Document Excerpts:
 ${ragContext || 'None uploaded'}
 
 === TASK: COMPLIANCE GAP AUDIT ===
@@ -288,7 +274,8 @@ Return strictly valid JSON with keys:
     if (hasDeepSeek) {
       const res = await callTextAiCompletionDetailed({
         systemPrompt: `${FIRM_BID_SYSTEM_PROMPT}\nReturn strictly valid JSON matching the requested schema.`,
-        userPrompt: prompt,
+        cachePrefix: sharedPrefix,
+        userPrompt,
         jsonMode: true,
         temperature: 0.1,
         privacyClass: 'firm_private',
@@ -307,10 +294,16 @@ Return strictly valid JSON with keys:
     if (geminiKey && getAppSetting('allow_gemini_firm_private') === 'true') {
       try {
         const ai = getAiClient(geminiKey);
-        const raw = await generateWithFallback(ai, {
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          config: { responseMimeType: 'application/json' }
-        });
+        const raw = await generateWithFallback(
+          ai,
+          {
+            contents: [{ role: 'user', parts: [{ text: `${sharedPrefix}\n\n${userPrompt}` }] }],
+            config: { responseMimeType: 'application/json' }
+          },
+          undefined,
+          undefined,
+          { toolId: 'gap_analysis' }
+        );
         if (raw) {
           const parsed = parseGapReportJson(raw, 'gemini-flash');
           if (parsed) {

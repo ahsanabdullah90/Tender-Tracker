@@ -7,6 +7,7 @@ export * from './repositories/filteredTendersRepo.js';
 export * from './repositories/filteredRestoreRepo.js';
 export * from './repositories/portalsRepo.js';
 export * from './repositories/tracksRepo.js';
+export { reScoreTendersAgainstTracksAsync } from './repositories/trackRescoreRepo.js';
 export * from './repositories/trackChangesRepo.js';
 export * from './repositories/trackRulesRepo.js';
 export * from './repositories/tenderFitRepo.js';

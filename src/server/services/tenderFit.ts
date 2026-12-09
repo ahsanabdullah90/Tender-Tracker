@@ -7,6 +7,7 @@
 import { isWithinDeepSeekOffPeakUtc } from '../../shared/aiSchedule.js';
 import type { FitRunSummary } from '../../shared/tenderFit.js';
 import {
+  getAiProcessingWindowConfig,
   getFitEngine,
   planFitCall,
   type FitCallPlan,
@@ -34,9 +35,10 @@ import {
   type FitListing,
   type FitVerdict
 } from '../domain/tenderFit.js';
+import { defaultNetworkMonitor, type NetworkMonitor } from './networkMonitor.js';
 import { callTextAiCompletion } from './textAiClient.js';
 
-export const FIT_BATCH_SIZE = 40;
+export const FIT_BATCH_SIZE = 25;
 /** Upper bound per run; the rest waits for the next scheduler tick. */
 export const FIT_MAX_BATCHES_PER_RUN = 100;
 const FIT_FAILURE_BACKOFF_MS = 2 * 60 * 60 * 1000;
@@ -46,11 +48,15 @@ export interface TenderFitReport {
   movedToReview: number;
   broughtBack: number;
   error: string | null;
-  skipped?: 'off' | 'not_connected' | 'waiting_for_offpeak' | 'budget_used' | 'busy' | 'backing_off';
+  skipped?: 'off' | 'not_connected' | 'waiting_for_offpeak' | 'budget_used' | 'busy' | 'backing_off' | 'offline';
 }
 
 let running = false;
 let retryAfterMs = 0;
+
+export function clearTenderFitBackoff(): void {
+  retryAfterMs = 0;
+}
 
 export function resetTenderFitStateForTests(): void {
   running = false;
@@ -72,10 +78,11 @@ async function scoreBatch(
   let error: string | null = null;
   const raw = await callTextAiCompletion({
     systemPrompt: prompt.system,
+    cachePrefix: prompt.cachePrefix,
     userPrompt: prompt.user,
     jsonMode: true,
     temperature: 0, // not sent to Claude
-    maxTokens: 100 * items.length + 200,
+    maxTokens: Math.max(4096, 140 * items.length + 1024),
     timeoutMs: 90_000,
     privacyClass: 'public_tender',
     toolId: 'tender_fit',
@@ -124,15 +131,27 @@ function applyListingVerdicts(
  * Scores what is waiting, open tenders first. `force` (tests, and the sample-data walk-through) skips
  * the off-peak and back-off checks; the switch, the connection and the budget always apply.
  */
-export async function runTenderFitCheck(options: { force?: boolean; nowMs?: number } = {}): Promise<TenderFitReport> {
+export async function runTenderFitCheck(
+  options: { force?: boolean; nowMs?: number; networkMonitor?: NetworkMonitor } = {}
+): Promise<TenderFitReport> {
   const nowMs = options.nowMs ?? Date.now();
   const report: TenderFitReport = { checked: 0, movedToReview: 0, broughtBack: 0, error: null };
   const engine = getFitEngine();
   if (engine.state !== 'ok') return { ...report, skipped: engine.state };
-  // Only calls that go to DeepSeek wait for its off-peak hours; Claude (or another AI) runs any time.
-  const planFor = (ms: number) => planFitCall(engine, options.force === true || isWithinDeepSeekOffPeakUtc(ms));
+  const windowConfig = getAiProcessingWindowConfig();
+  // Only calls that go to DeepSeek wait for its off-peak hours (unless processing window is `always` or `custom`).
+  const planFor = (ms: number) =>
+    options.force === true
+      ? planFitCall(engine, true)
+      : planFitCall(engine, isWithinDeepSeekOffPeakUtc(ms), windowConfig, ms);
   if (!planFor(nowMs).allowed) return { ...report, skipped: 'waiting_for_offpeak' };
   if (!options.force && nowMs < retryAfterMs) return { ...report, skipped: 'backing_off' };
+  if (running) return { ...report, skipped: 'busy' };
+  if (!options.force && (options.networkMonitor || !process.env.VITEST)) {
+    const monitor = options.networkMonitor ?? defaultNetworkMonitor;
+    const net = await monitor.checkHealth();
+    if (!monitor.canRunLightTask(net)) return { ...report, skipped: 'offline' };
+  }
   if (running) return { ...report, skipped: 'busy' };
   running = true;
   try {
@@ -163,7 +182,7 @@ export async function runTenderFitCheck(options: { force?: boolean; nowMs?: numb
       const { verdicts, error } = await scoreBatch(context, items, engine.model, plan);
       if (error) {
         report.error = error;
-        retryAfterMs = nowMs + FIT_FAILURE_BACKOFF_MS;
+        retryAfterMs = Math.max(nowMs, Date.now()) + FIT_FAILURE_BACKOFF_MS;
         break;
       }
       items.forEach((item, i) => {

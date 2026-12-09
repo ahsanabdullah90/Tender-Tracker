@@ -4,7 +4,8 @@ import {
   applyDocumentScopeToTracks,
   prepareActiveTracks,
   explainTrackMiss,
-  describeTrackMiss
+  describeTrackMiss,
+  type ActiveTrackInput
 } from '../../domain/trackMatcher.js';
 import {
   buildTenderEmbeddingText,
@@ -70,27 +71,21 @@ const toMove = (t: RescoreTenderRow): KeywordChangeTender => ({
   closing_date: t.closing_date ?? null
 });
 
-/**
- * Re-evaluates every stored tender against the active tracks. A visible tender that no longer
- * matches is hidden and put on the Filtered out list (engaged tenders stay, MATCH-6); a hidden
- * one that matches is released; and open listings on the Filtered out list that now match by
- * keyword return to the Inbox (MATCH-7). Returns which tenders moved each way.
- */
-export function reScoreTendersAgainstTracks(): RescoreResult {
-  const tracks = prepareActiveTracks(getMatchTracks());
+const RESCORE_SELECT_COLUMNS = `
+  id, title, description, organization, reference_no, extracted_text, embedding,
+  portal_id, pipeline_status, is_bookmarked, viewed, status_notes, restored_at, fit_rescued, ingestion_status,
+  domain_tracks, matched_keywords, match_score, semantic_score, canonical_id, portal_name,
+  direct_url, publish_date, closing_date, estimated_value, location, attachment_urls
+`;
 
-  const tenders = db
-    .prepare(
-      `SELECT id, title, description, organization, reference_no, extracted_text, embedding,
-              portal_id, pipeline_status, is_bookmarked, viewed, status_notes, restored_at, fit_rescued, ingestion_status,
-              domain_tracks, matched_keywords, match_score, semantic_score, canonical_id, portal_name,
-              direct_url, publish_date, closing_date, estimated_value, location, attachment_urls
-       FROM tenders
-       WHERE COALESCE(ingestion_status, 'ready') != 'staging'`
-    )
-    .all() as RescoreTenderRow[];
+interface RescoreAccumulator {
+  leaving: KeywordChangeTender[];
+  returning: KeywordChangeTender[];
+  keptEngaged: number;
+}
 
-  const updateStmt = db.prepare(`
+function prepareRescoreUpdateStmt() {
+  return db.prepare(`
     UPDATE tenders
     SET domain_tracks = ?,
         matched_keywords = ?,
@@ -105,101 +100,186 @@ export function reScoreTendersAgainstTracks(): RescoreResult {
         END
     WHERE id = ?
   `);
+}
 
-  const leaving: KeywordChangeTender[] = [];
-  const returning: KeywordChangeTender[] = [];
-  let keptEngaged = 0;
-  const updateTx = db.transaction(() => {
-    for (const tender of tenders) {
-      const tenderSemanticText = buildTenderEmbeddingText(tender);
-      const tenderEmbedBuf = tender.embedding || serializeEmbedding(computeFastSemanticEmbedding(tenderSemanticText));
-      const preparedTenderVector = prepareSemanticVector(tenderSemanticText, tenderEmbedBuf);
-      const listing = {
-        title: tender.title,
-        organization: tender.organization,
-        description: tender.description || '',
-        referenceNo: tender.reference_no || ''
-      };
+function rescoreSingleTender(
+  tender: RescoreTenderRow,
+  tracks: ActiveTrackInput[],
+  updateStmt: ReturnType<typeof prepareRescoreUpdateStmt>,
+  acc: RescoreAccumulator
+): void {
+  const tenderSemanticText = buildTenderEmbeddingText(tender);
+  const tenderEmbedBuf = tender.embedding || serializeEmbedding(computeFastSemanticEmbedding(tenderSemanticText));
+  const preparedTenderVector = prepareSemanticVector(tenderSemanticText, tenderEmbedBuf);
+  const listing = {
+    title: tender.title,
+    organization: tender.organization,
+    description: tender.description || '',
+    referenceNo: tender.reference_no || ''
+  };
 
-      const baseMatch = matchTracks(listing, tracks, { tenderEmbedding: tenderEmbedBuf, preparedTenderVector });
-      const matchedTracks = [...baseMatch.matchedTracks];
-      let allMatchedKeywords = Array.from(new Set(baseMatch.matchedKeywords));
-      let matchScore = baseMatch.matchScore;
+  const baseMatch = matchTracks(listing, tracks, { tenderEmbedding: tenderEmbedBuf, preparedTenderVector });
+  const matchedTracks = [...baseMatch.matchedTracks];
+  let allMatchedKeywords = Array.from(new Set(baseMatch.matchedKeywords));
+  let matchScore = baseMatch.matchScore;
 
-      if (tender.extracted_text && tender.extracted_text.trim()) {
-        const rescored = applyDocumentScopeToTracks(
-          { matchedTracks, matchedKeywords: allMatchedKeywords },
-          listing,
-          tender.extracted_text,
-          tracks
-        );
-        if (rescored.changed || rescored.tracks.length > 0) {
-          matchedTracks.splice(0, matchedTracks.length, ...rescored.tracks);
-          allMatchedKeywords = rescored.keywords;
-          if (matchedTracks.length === 0) {
-            matchScore = 0;
-          } else {
-            const exactCount = allMatchedKeywords.filter(k => !k.startsWith('✨ Semantic')).length;
-            const scopeScore = exactCount > 0 ? Math.min(100, Math.max(30, exactCount * 20)) : 30;
-            if (matchScore < scopeScore) matchScore = scopeScore;
-          }
-        }
-      }
-
-      const visible = (tender.ingestion_status ?? 'ready') === 'ready';
-      let nextIngestionStatus = tender.ingestion_status;
-      if (tender.ingestion_status === 'awaiting_scope' && matchedTracks.length > 0) {
-        nextIngestionStatus = 'ready';
-      } else if (visible && matchedTracks.length === 0) {
-        // A tender the operator opened, bookmarked, noted or tracked stays visible (MATCH-6), as does
-        // one the AI fit check brought back (MATCH-10).
-        if (!isOperatorEngaged(tender) && !tender.fit_rescued) nextIngestionStatus = 'awaiting_scope';
-        else if (safeJsonParse<string[]>(tender.domain_tracks, []).length > 0) keptEngaged++;
-      }
-
-      const nextTracksJson = JSON.stringify(matchedTracks);
-      const nextKeywordsJson = JSON.stringify(allMatchedKeywords);
-      const nextSemanticScore = baseMatch.semanticScore ?? 0;
-
-      const unchanged =
-        tender.embedding !== null &&
-        tender.domain_tracks === nextTracksJson &&
-        tender.matched_keywords === nextKeywordsJson &&
-        (tender.match_score ?? 0) === matchScore &&
-        (tender.semantic_score ?? 0) === nextSemanticScore &&
-        tender.ingestion_status === nextIngestionStatus;
-      if (unchanged) continue;
-
-      updateStmt.run(
-        nextTracksJson,
-        nextKeywordsJson,
-        matchScore,
-        nextSemanticScore,
-        tenderEmbedBuf,
-        nextIngestionStatus,
-        nextIngestionStatus,
-        tender.id
-      );
-
-      const wasHidden = tender.ingestion_status === 'awaiting_scope';
-      if (!wasHidden && nextIngestionStatus === 'awaiting_scope') {
-        leaving.push(toMove(tender));
-        const miss = describeTrackMiss(explainTrackMiss(listing, tracks));
-        recordFilteredTender({
-          ...tender,
-          attachment_urls: safeJsonParse<string[]>(tender.attachment_urls, []),
-          reason: 'keywords_changed',
-          reason_detail: miss.detail,
-          had_wanted_word: miss.hadWantedWord
-        });
-      } else if (wasHidden && nextIngestionStatus === 'ready') {
-        returning.push(toMove(tender));
-        removeFilteredTender(tender.id);
+  if (tender.extracted_text && tender.extracted_text.trim()) {
+    const rescored = applyDocumentScopeToTracks(
+      { matchedTracks, matchedKeywords: allMatchedKeywords },
+      listing,
+      tender.extracted_text,
+      tracks
+    );
+    if (rescored.changed || rescored.tracks.length > 0) {
+      matchedTracks.splice(0, matchedTracks.length, ...rescored.tracks);
+      allMatchedKeywords = rescored.keywords;
+      if (matchedTracks.length === 0) {
+        matchScore = 0;
+      } else {
+        const exactCount = allMatchedKeywords.filter(k => !k.startsWith('✨ Semantic')).length;
+        const scopeScore = exactCount > 0 ? Math.min(100, Math.max(30, exactCount * 20)) : 30;
+        if (matchScore < scopeScore) matchScore = scopeScore;
       }
     }
-    returning.push(...returnMatchingFilteredTenders(tracks));
+  }
+
+  const visible = (tender.ingestion_status ?? 'ready') === 'ready';
+  let nextIngestionStatus = tender.ingestion_status;
+  if (tender.ingestion_status === 'awaiting_scope' && matchedTracks.length > 0) {
+    nextIngestionStatus = 'ready';
+  } else if (visible && matchedTracks.length === 0) {
+    // A tender the operator opened, bookmarked, noted or tracked stays visible (MATCH-6), as does
+    // one the AI fit check brought back (MATCH-10).
+    if (!isOperatorEngaged(tender) && !tender.fit_rescued) nextIngestionStatus = 'awaiting_scope';
+    else if (safeJsonParse<string[]>(tender.domain_tracks, []).length > 0) acc.keptEngaged++;
+  }
+
+  const nextTracksJson = JSON.stringify(matchedTracks);
+  const nextKeywordsJson = JSON.stringify(allMatchedKeywords);
+  const nextSemanticScore = baseMatch.semanticScore ?? 0;
+
+  const unchanged =
+    tender.embedding !== null &&
+    tender.domain_tracks === nextTracksJson &&
+    tender.matched_keywords === nextKeywordsJson &&
+    (tender.match_score ?? 0) === matchScore &&
+    (tender.semantic_score ?? 0) === nextSemanticScore &&
+    tender.ingestion_status === nextIngestionStatus;
+  if (unchanged) return;
+
+  updateStmt.run(
+    nextTracksJson,
+    nextKeywordsJson,
+    matchScore,
+    nextSemanticScore,
+    tenderEmbedBuf,
+    nextIngestionStatus,
+    nextIngestionStatus,
+    tender.id
+  );
+
+  const wasHidden = tender.ingestion_status === 'awaiting_scope';
+  if (!wasHidden && nextIngestionStatus === 'awaiting_scope') {
+    acc.leaving.push(toMove(tender));
+    const miss = describeTrackMiss(explainTrackMiss(listing, tracks));
+    recordFilteredTender({
+      ...tender,
+      attachment_urls: safeJsonParse<string[]>(tender.attachment_urls, []),
+      reason: 'keywords_changed',
+      reason_detail: miss.detail,
+      had_wanted_word: miss.hadWantedWord
+    });
+  } else if (wasHidden && nextIngestionStatus === 'ready') {
+    acc.returning.push(toMove(tender));
+    removeFilteredTender(tender.id);
+  }
+}
+
+/**
+ * Re-evaluates every stored tender against the active tracks. A visible tender that no longer
+ * matches is hidden and put on the Filtered out list (engaged tenders stay, MATCH-6); a hidden
+ * one that matches is released; and open listings on the Filtered out list that now match by
+ * keyword return to the Inbox (MATCH-7). Returns which tenders moved each way.
+ */
+export function reScoreTendersAgainstTracks(): RescoreResult {
+  const tracks = prepareActiveTracks(getMatchTracks());
+
+  const tenders = db
+    .prepare(
+      `SELECT ${RESCORE_SELECT_COLUMNS}
+       FROM tenders
+       WHERE COALESCE(ingestion_status, 'ready') != 'staging'
+       ORDER BY rowid ASC`
+    )
+    .all() as RescoreTenderRow[];
+
+  const updateStmt = prepareRescoreUpdateStmt();
+  const acc: RescoreAccumulator = { leaving: [], returning: [], keptEngaged: 0 };
+  const updateTx = db.transaction(() => {
+    for (const tender of tenders) {
+      rescoreSingleTender(tender, tracks, updateStmt, acc);
+    }
+    acc.returning.push(...returnMatchingFilteredTenders(tracks));
   });
 
   updateTx();
-  return { hidden: leaving.length, returned: returning.length, leaving, returning, keptEngaged };
+  return {
+    hidden: acc.leaving.length,
+    returned: acc.returning.length,
+    leaving: acc.leaving,
+    returning: acc.returning,
+    keptEngaged: acc.keptEngaged
+  };
+}
+
+/**
+ * Chunked async variant of {@link reScoreTendersAgainstTracks} for startup/background rescoring.
+ * Processes non-staging tenders in batches inside transactions and yields to the event loop
+ * between chunks so incoming HTTP requests remain responsive.
+ */
+export async function reScoreTendersAgainstTracksAsync(batchSize: number = 100): Promise<RescoreResult> {
+  const safeBatchSize = Math.max(1, Math.floor(batchSize));
+  const tracks = prepareActiveTracks(getMatchTracks());
+  const ids = (
+    db
+      .prepare("SELECT id FROM tenders WHERE COALESCE(ingestion_status, 'ready') != 'staging' ORDER BY rowid ASC")
+      .all() as { id: string }[]
+  ).map(r => r.id);
+
+  const updateStmt = prepareRescoreUpdateStmt();
+  const acc: RescoreAccumulator = { leaving: [], returning: [], keptEngaged: 0 };
+
+  for (let i = 0; i < ids.length; i += safeBatchSize) {
+    const chunkIds = ids.slice(i, i + safeBatchSize);
+    const placeholders = chunkIds.map(() => '?').join(', ');
+    const selectChunkStmt = db.prepare(
+      `SELECT ${RESCORE_SELECT_COLUMNS}
+       FROM tenders
+       WHERE id IN (${placeholders}) AND COALESCE(ingestion_status, 'ready') != 'staging'
+       ORDER BY rowid ASC`
+    );
+    const chunkTx = db.transaction((batchIds: string[]) => {
+      const tenders = selectChunkStmt.all(...batchIds) as RescoreTenderRow[];
+      for (const tender of tenders) {
+        rescoreSingleTender(tender, tracks, updateStmt, acc);
+      }
+    });
+    chunkTx(chunkIds);
+    if (i + safeBatchSize < ids.length) {
+      await new Promise<void>(resolve => setImmediate(resolve));
+    }
+  }
+
+  const restoreTx = db.transaction(() => {
+    acc.returning.push(...returnMatchingFilteredTenders(tracks));
+  });
+  restoreTx();
+
+  return {
+    hidden: acc.leaving.length,
+    returned: acc.returning.length,
+    leaving: acc.leaving,
+    returning: acc.returning,
+    keptEngaged: acc.keptEngaged
+  };
 }

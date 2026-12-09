@@ -2,11 +2,11 @@ import 'dotenv/config';
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { initDatabase, reScoreTendersAgainstTracks, closeDatabase } from './src/server/db/index.js';
+import { initDatabase, reScoreTendersAgainstTracksAsync, closeDatabase } from './src/server/db/index.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from './src/server/runtime/context.js';
 import { startBidFolderWorker, stopBidFolderWorker } from './src/server/runtime/bidFolderWorker.js';
 import { initEmbeddingModel } from './src/server/domain/embeddingService.js';
-import { backfillModelEmbeddings } from './src/server/services/embeddingBackfill.js';
+import { backfillModelEmbeddings, type EmbeddingBackfillReport } from './src/server/services/embeddingBackfill.js';
 import { createApiRouter } from './src/server/routes/index.js';
 import { errorHandler } from './src/server/routes/httpErrors.js';
 import { localOriginGuard } from './src/server/routes/localOriginGuard.js';
@@ -49,16 +49,18 @@ export async function startServer(ctx: RuntimeContext = getDefaultRuntimeContext
     if (isShuttingDown) return;
     // Upgrade legacy/fast vectors to MiniLM before re-scoring, so track matching compares
     // like with like.
+    let report: EmbeddingBackfillReport | null = null;
     try {
-      await backfillModelEmbeddings(1000);
+      report = await backfillModelEmbeddings(1000);
     } catch (err) {
       console.warn('[Embedding Engine] Backfill failed:', err);
     }
-    if (isShuttingDown) return;
-    try {
-      reScoreTendersAgainstTracks();
-    } catch (err) {
-      reportIgnoredError('Startup', err);
+    if (!isShuttingDown && report && (report.tendersUpdated > 0 || report.tracksUpdated > 0)) {
+      try {
+        await reScoreTendersAgainstTracksAsync(100);
+      } catch (err) {
+        reportIgnoredError('Startup', err);
+      }
     }
   });
 

@@ -1,6 +1,6 @@
 import type { AiToolId, AiToolProtocolMode } from '../../shared/aiTools.js';
 import { asErrorLike } from '../../shared/errors.js';
-import { isDailySpendCapReached, recordAiUsage, resolveTextAiConfigForTool } from '../db/index.js';
+import { isDailySpendCapReached, resolveTextAiConfigForTool } from '../db/index.js';
 import {
   anthropicAuthHeaders,
   anthropicReplyText,
@@ -9,6 +9,8 @@ import {
   buildOpenAiEndpoint,
   describeProviderError,
   detectTextAiProtocol,
+  extractAndRecordAnthropicUsage,
+  extractAndRecordOpenAiUsage,
   getTextAiFetch,
   isTextAiInCooldown,
   isTextAiModelInCooldown,
@@ -18,6 +20,8 @@ import {
   setTextAiFetchForTests,
   type AiPrivacyClass,
   type AnthropicEffort,
+  type AnthropicUsagePayload,
+  type OpenAiUsagePayload,
   type TextAiFetchFn,
   type TextAiProtocol
 } from './textAiState.js';
@@ -57,6 +61,8 @@ export interface TextAiConfig {
 
 export interface TextAiCompletionParams {
   systemPrompt?: string;
+  /** Stable prefix cached with `ephemeral` cache_control on Anthropic and prepended to the user message on OpenAI. */
+  cachePrefix?: string;
   userPrompt: string;
   jsonMode?: boolean;
   temperature?: number;
@@ -180,11 +186,24 @@ async function attemptModels(
         ...anthropicAuthHeaders(apiKey, baseUrl)
       };
       const userContent = params.jsonMode ? `${params.userPrompt}\n\nRespond ONLY with valid JSON.` : params.userPrompt;
+      const cachePrefix = params.cachePrefix?.trim();
+      const messageContent = cachePrefix
+        ? [
+            { type: 'text', text: cachePrefix, cache_control: { type: 'ephemeral' } },
+            { type: 'text', text: userContent }
+          ]
+        : userContent;
       // No temperature: Claude 5-family models reject non-default sampling settings with HTTP 400.
       body = {
         ...anthropicRequestBase(model, params.maxTokens, params.effort ?? anthropicEffortFor(params.toolId)),
-        ...(params.systemPrompt && params.systemPrompt.trim() ? { system: params.systemPrompt.trim() } : {}),
-        messages: [{ role: 'user', content: userContent }]
+        ...(params.systemPrompt && params.systemPrompt.trim()
+          ? {
+              system: cachePrefix
+                ? [{ type: 'text', text: params.systemPrompt.trim(), cache_control: { type: 'ephemeral' } }]
+                : params.systemPrompt.trim()
+            }
+          : {}),
+        messages: [{ role: 'user', content: messageContent }]
       };
     } else {
       headers = {
@@ -195,7 +214,11 @@ async function attemptModels(
       if (params.systemPrompt && params.systemPrompt.trim()) {
         messages.push({ role: 'system', content: params.systemPrompt.trim() });
       }
-      messages.push({ role: 'user', content: params.userPrompt });
+      const cachePrefix = params.cachePrefix?.trim();
+      messages.push({
+        role: 'user',
+        content: cachePrefix ? `${cachePrefix}\n\n${params.userPrompt}` : params.userPrompt
+      });
 
       body = {
         model,
@@ -241,47 +264,17 @@ async function attemptModels(
         const payload = (await res.json()) as {
           content?: Array<{ type?: string; text?: string }>;
           stop_reason?: string;
-          usage?: {
-            input_tokens?: number;
-            output_tokens?: number;
-            cache_read_input_tokens?: number;
-            cache_creation_input_tokens?: number;
-          };
+          usage?: AnthropicUsagePayload;
         };
         const text = anthropicReplyText(payload);
         if (!text) reportError(`${model}: the reply had no text (stop reason: ${payload?.stop_reason || 'unknown'}).`);
         if (text) {
-          const cacheHitTokens = Math.max(0, payload?.usage?.cache_read_input_tokens ?? 0);
-          const uncachedInput = Math.max(
-            0,
-            (payload?.usage?.input_tokens ?? 0) + (payload?.usage?.cache_creation_input_tokens ?? 0)
-          );
-          const promptTokens = uncachedInput + cacheHitTokens;
-          const completionTokens = Math.max(0, payload?.usage?.output_tokens ?? 0);
-          if (!isTestProbe) {
-            recordAiUsage({
-              toolId: params.toolId ?? 'text_ai',
-              provider: protocol,
-              model,
-              promptTokens,
-              cacheHitTokens,
-              cacheMissTokens: uncachedInput,
-              completionTokens
-            });
-          }
+          const usage = extractAndRecordAnthropicUsage(params.toolId ?? 'text_ai', model, payload?.usage, isTestProbe);
           return {
             text,
             model,
             protocol,
-            ...(payload?.usage
-              ? {
-                  usage: {
-                    promptTokens,
-                    cacheHitTokens,
-                    completionTokens
-                  }
-                }
-              : {})
+            ...(usage ? { usage } : {})
           };
         }
         continue;
@@ -289,49 +282,16 @@ async function attemptModels(
 
       const payload = (await res.json()) as {
         choices?: Array<{ message?: { content?: string | null } }>;
-        usage?: {
-          prompt_tokens?: number;
-          prompt_cache_hit_tokens?: number;
-          prompt_cache_miss_tokens?: number;
-          prompt_tokens_details?: { cached_tokens?: number };
-          completion_tokens?: number;
-        };
+        usage?: OpenAiUsagePayload;
       };
       const content = payload?.choices?.[0]?.message?.content;
       if (typeof content === 'string' && content.trim()) {
-        const promptTokens = Math.max(0, payload?.usage?.prompt_tokens ?? 0);
-        const rawCacheHit =
-          payload?.usage?.prompt_cache_hit_tokens ?? payload?.usage?.prompt_tokens_details?.cached_tokens ?? 0;
-        const cacheHitTokens = Math.min(promptTokens, Math.max(0, rawCacheHit));
-        const cacheMissTokens =
-          payload?.usage?.prompt_cache_miss_tokens !== undefined
-            ? Math.max(0, payload.usage.prompt_cache_miss_tokens)
-            : Math.max(0, promptTokens - cacheHitTokens);
-        const completionTokens = Math.max(0, payload?.usage?.completion_tokens ?? 0);
-        if (!isTestProbe) {
-          recordAiUsage({
-            toolId: params.toolId ?? 'text_ai',
-            provider: protocol,
-            model,
-            promptTokens,
-            cacheHitTokens,
-            cacheMissTokens,
-            completionTokens
-          });
-        }
+        const usage = extractAndRecordOpenAiUsage(params.toolId ?? 'text_ai', model, payload?.usage, isTestProbe);
         return {
           text: content.trim(),
           model,
           protocol,
-          ...(payload?.usage
-            ? {
-                usage: {
-                  promptTokens,
-                  cacheHitTokens,
-                  completionTokens
-                }
-              }
-            : {})
+          ...(usage ? { usage } : {})
         };
       }
       reportError(`${model}: the reply had no text.`);

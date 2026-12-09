@@ -9,6 +9,7 @@ Moved from [`docs/14`](../14-active-backlog.md) on 2026-12-07 and 2026-12-09. Op
 - **Claude workspace ID (merged into `main` 2026-12-08):** optional **Workspace ID** on the Claude card, sent as `anthropic-workspace-id` to anthropic.com only.
 - **AI tender fit check (merged into `main` 2026-12-09):** AI scores tenders against the line of work, with a **Review** tab (`MATCH-10`); replaced the daily title check.
 - **Recommended AI per feature (merged into `main` 2026-12-09):** Claude/DeepSeek/Gemini defaults per feature with cross-connection backups; the fit check runs on Claude Haiku any time with a DeepSeek Flash backup off-peak.
+- **Slow server start-up (done, 2026-12-09, branch `fix/ai-audit`, merged into `main`):** `server.ts` skips startup rescoring when `backfillModelEmbeddings` updates 0 tenders and 0 tracks, and uses chunked `reScoreTendersAgainstTracksAsync(100)` with `setImmediate` yields when vectors are upgraded (`trackRescoreRepo.ts`, `embeddingBackfill.ts`).
 
 **Completed follow-ups (2026-12-02 to 2026-12-06, all merged into `main`).** Each was one commit with its tests and docs; details are in `docs/12`.
 

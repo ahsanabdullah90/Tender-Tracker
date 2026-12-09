@@ -1,5 +1,6 @@
 import { parseDateString } from '../domain/dateParser.js';
 import type { KnowledgeBaseItem, KnowledgeCardType } from '../../shared/types.js';
+import { parseAiJsonObject } from './ocrResponseParser.js';
 
 export interface CandidateVaultCard {
   card_type: KnowledgeCardType;
@@ -32,21 +33,7 @@ export function parseValidUntilDate(raw?: string | null): string | null {
 }
 
 export function parseJsonObjectSafe(raw: string | null | undefined): Record<string, unknown> | null {
-  if (!raw || typeof raw !== 'string') return null;
-  let cleaned = raw.trim();
-  cleaned = cleaned
-    .replace(/^```(?:json)?\s*/i, '')
-    .replace(/\s*```$/i, '')
-    .trim();
-  const start = cleaned.indexOf('{');
-  const end = cleaned.lastIndexOf('}');
-  if (start === -1 || end <= start) return null;
-  try {
-    const parsed = JSON.parse(cleaned.slice(start, end + 1));
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
-  } catch {
-    return null;
-  }
+  return parseAiJsonObject<Record<string, unknown>>(raw);
 }
 
 export function cleanSnippet(text: string, maxLen: number = 350): string {

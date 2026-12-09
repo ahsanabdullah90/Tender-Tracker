@@ -61,29 +61,45 @@ function normalizeBidBrief(input: unknown): BidBrief | undefined {
   };
 }
 
-export function parseAiJsonObject<T = Record<string, unknown>>(raw: string | null | undefined): T | null {
+/**
+ * Parses a JSON object or array from an AI model response:
+ * - Strips markdown code fences (```json ... ```)
+ * - Extracts the outermost `{ ... }` or `[ ... ]` block
+ * - Repairs trailing commas before `}` or `]`
+ */
+export function parseAiJsonValue<T = unknown>(raw: string | null | undefined): T | null {
   if (!raw || typeof raw !== 'string') return null;
 
-  let cleaned = raw
-    .replace(/^```(?:json)?\s*/i, '')
-    .replace(/\s*```$/i, '')
+  const cleaned = raw
+    .replace(/^\s*```(?:json)?\s*/i, '')
+    .replace(/\s*```\s*$/i, '')
     .trim();
-  const firstBrace = cleaned.indexOf('{');
-  const lastBrace = cleaned.lastIndexOf('}');
-  if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
-    cleaned = cleaned.slice(firstBrace, lastBrace + 1);
-  }
+  const objStart = cleaned.indexOf('{');
+  const arrStart = cleaned.indexOf('[');
+  const start = arrStart !== -1 && (objStart === -1 || arrStart < objStart) ? arrStart : objStart;
+  if (start === -1) return null;
+  const end = start === arrStart ? cleaned.lastIndexOf(']') : cleaned.lastIndexOf('}');
+  if (end <= start) return null;
 
+  const slice = cleaned.slice(start, end + 1);
   try {
-    return JSON.parse(cleaned) as T;
+    return JSON.parse(slice) as T;
   } catch {
+    /* try trailing-comma repair before giving up */
     try {
-      const repaired = cleaned.replace(/,\s*([}\]])/g, '$1');
+      const repaired = slice.replace(/,\s*([}\]])/g, '$1');
       return JSON.parse(repaired) as T;
     } catch {
+      /* unparseable AI JSON response */
       return null;
     }
   }
+}
+
+export function parseAiJsonObject<T = Record<string, unknown>>(raw: string | null | undefined): T | null {
+  const parsed = parseAiJsonValue<unknown>(raw);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  return parsed as T;
 }
 
 export function parseAndRepairTenderJson(

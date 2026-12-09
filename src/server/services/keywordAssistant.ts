@@ -2,7 +2,7 @@ import { createHash } from 'crypto';
 import {
   getAllDomainTracks,
   getAppSetting,
-  getGeminiApiKey,
+  getGeminiConfig,
   getTendersForKeywordStats,
   listAppSettingsWithPrefix,
   resolveTextAiConfigForTool,
@@ -10,10 +10,8 @@ import {
   type KeywordStatsTenderRow
 } from '../db/index.js';
 import { containsKeyword } from '../domain/trackMatcher.js';
-import { asErrorLike } from '../../shared/errors.js';
 import { keywordRoot } from '../../shared/keywordUtils.js';
-import { generateWithFallback, getAiClient } from './geminiClient.js';
-import { callTextAiCompletionDetailed } from './textAiClient.js';
+import { callPublicAiText, hasTextAiEngine } from './ocrService.js';
 import { getDailyKeywordUsage, isKeywordAssistEnabled, tryConsumeDailyKeywordCall } from './ingestBudget.js';
 import {
   KEYWORD_RESPONSE_SCHEMA,
@@ -325,15 +323,13 @@ function buildStarterResult(
 export async function suggestKeywords(req: KeywordSuggestRequest): Promise<KeywordSuggestResult> {
   const kwCfg = resolveTextAiConfigForTool('keyword_assist');
   if (!isKeywordAssistEnabled() || !kwCfg.enabled) {
-    return result('disabled', { message: 'AI keyword suggestions are turned off in Settings → AI.' });
+    return result('disabled', { message: 'AI keyword suggestions are turned off in Settings & data → AI Tools.' });
   }
-  const hasTextAi = kwCfg.hasTextRoute && kwCfg.provider !== 'gemini';
-  const apiKey = kwCfg.geminiAllowed ? getGeminiApiKey() : null;
-  if (!hasTextAi && !apiKey) {
+  if (!hasTextAiEngine('keyword_assist')) {
     const message =
       kwCfg.provider === 'claude'
-        ? 'Keyword suggestions run on Claude: add a Claude API key in Settings → AI → Anthropic Claude.'
-        : 'Add a Text AI or Gemini API key in Settings → AI to get suggestions.';
+        ? 'Keyword suggestions run on Claude: add a Claude API key in Settings & data → AI Tools → Anthropic Claude.'
+        : 'Add a Text AI or Gemini API key in Settings & data → AI Tools to get suggestions.';
     return result('no_key', { message });
   }
 
@@ -366,7 +362,8 @@ export async function suggestKeywords(req: KeywordSuggestRequest): Promise<Keywo
     missed: req.mode === 'missed' ? uniqueTitles(sample.missed, KEYWORD_ASSIST_DEFAULTS.maxMissedTitles) : []
   };
 
-  const cacheProviderTag = hasTextAi ? `text_ai:${kwCfg.model}` : undefined;
+  const hasPrimaryTextAi = kwCfg.hasTextRoute && kwCfg.connection !== 'gemini';
+  const cacheProviderTag = hasPrimaryTextAi ? `text_ai:${kwCfg.model}` : undefined;
   const cacheKey = buildKeywordCacheKey(req, titles, cacheProviderTag);
   const hit = readCache(cacheKey);
   if (hit) {
@@ -383,53 +380,30 @@ export async function suggestKeywords(req: KeywordSuggestRequest): Promise<Keywo
   if (!tryConsumeDailyKeywordCall()) {
     return result('limit_reached', {
       message:
-        "Today's AI suggestion limit is used up. It resets at midnight (Pakistan time), or raise it in Settings → AI."
+        "Today's AI suggestion limit is used up. It resets at midnight (Pakistan time), or raise it in Settings & data → AI Tools."
     });
   }
 
-  let raw: string | null = null;
-  let model = 'Gemini Flash-Lite';
   const promptText = buildKeywordPrompt(req, titles);
+  const savedGeminiModel = getGeminiConfig().model;
+  const geminiModels = savedGeminiModel
+    ? [savedGeminiModel, ...KEYWORD_ASSIST_MODELS.filter(m => m !== savedGeminiModel)]
+    : KEYWORD_ASSIST_MODELS;
 
-  if (hasTextAi) {
-    const textRes = await callTextAiCompletionDetailed({
-      systemPrompt: `${KEYWORD_SYSTEM_PROMPT} Return strictly valid JSON only.`,
-      userPrompt: promptText,
-      jsonMode: true,
-      temperature: 0.2,
-      maxTokens: 2048,
-      privacyClass: 'public_tender',
-      toolId: 'keyword_assist'
-    });
-    if (textRes) {
-      raw = textRes.text;
-      model = textRes.model;
-    }
-  }
-
-  if (!raw && apiKey) {
-    try {
-      const ai = getAiClient(apiKey);
-      raw = await generateWithFallback(
-        ai,
-        {
-          contents: [{ role: 'user', parts: [{ text: promptText }] }],
-          config: {
-            systemInstruction: KEYWORD_SYSTEM_PROMPT,
-            responseMimeType: 'application/json',
-            responseSchema: req.mode === 'starter' ? STARTER_RESPONSE_SCHEMA : KEYWORD_RESPONSE_SCHEMA,
-            temperature: 0.2,
-            maxOutputTokens: 2048
-          }
-        },
-        KEYWORD_ASSIST_MODELS
-      );
-      model = 'Gemini Flash-Lite';
-    } catch (errCaught) {
-      const err = asErrorLike(errCaught);
-      console.warn('[KeywordAssist:public_tender] Gemini call failed:', err?.message || String(err));
-    }
-  }
+  const aiOut = await callPublicAiText({
+    toolId: 'keyword_assist',
+    privacyClass: 'public_tender',
+    systemPrompt: `${KEYWORD_SYSTEM_PROMPT} Return strictly valid JSON only.`,
+    userPrompt: promptText,
+    temperature: 0.2,
+    maxTokens: 2048,
+    geminiSystemInstruction: KEYWORD_SYSTEM_PROMPT,
+    geminiResponseSchema: req.mode === 'starter' ? STARTER_RESPONSE_SCHEMA : KEYWORD_RESPONSE_SCHEMA,
+    geminiModels,
+    geminiDefaultModelLabel: 'Gemini Flash-Lite'
+  });
+  const raw = aiOut?.text ?? null;
+  const model = aiOut?.model ?? 'Gemini Flash-Lite';
 
   if (req.mode === 'starter') {
     const parsed = parseStarterSuggestion(raw);

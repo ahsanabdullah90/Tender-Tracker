@@ -17,6 +17,7 @@ export { isWithinDeepSeekOffPeakUtc };
 interface ModelPricingPerMillion {
   cacheMissInputUsd: number;
   cacheHitInputUsd: number;
+  cacheCreationInputUsd?: number;
   outputUsd: number;
   supportsOffPeakHalfPrice: boolean;
 }
@@ -29,8 +30,32 @@ function getModelPricing(model: string): ModelPricingPerMillion {
   if (m.includes('deepseek')) {
     return { cacheMissInputUsd: 0.3, cacheHitInputUsd: 0.006, outputUsd: 1.2, supportsOffPeakHalfPrice: true };
   }
+  if (m.includes('claude') && m.includes('haiku')) {
+    return {
+      cacheMissInputUsd: 0.8,
+      cacheHitInputUsd: 0.08,
+      cacheCreationInputUsd: 1.0,
+      outputUsd: 4.0,
+      supportsOffPeakHalfPrice: false
+    };
+  }
+  if (m.includes('claude') && m.includes('opus')) {
+    return {
+      cacheMissInputUsd: 15.0,
+      cacheHitInputUsd: 1.5,
+      cacheCreationInputUsd: 18.75,
+      outputUsd: 75.0,
+      supportsOffPeakHalfPrice: false
+    };
+  }
   if (m.includes('claude')) {
-    return { cacheMissInputUsd: 3.0, cacheHitInputUsd: 0.3, outputUsd: 15.0, supportsOffPeakHalfPrice: false };
+    return {
+      cacheMissInputUsd: 3.0,
+      cacheHitInputUsd: 0.3,
+      cacheCreationInputUsd: 3.75,
+      outputUsd: 15.0,
+      supportsOffPeakHalfPrice: false
+    };
   }
   if (m.includes('gemini')) {
     return { cacheMissInputUsd: 0.1, cacheHitInputUsd: 0.025, outputUsd: 0.4, supportsOffPeakHalfPrice: false };
@@ -46,6 +71,7 @@ export function estimateAiCallCostUsd(params: {
   model: string;
   promptTokens: number;
   cacheHitTokens: number;
+  cacheCreationTokens?: number;
   completionTokens: number;
   isOffPeakUtc?: boolean;
 }): number {
@@ -56,10 +82,15 @@ export function estimateAiCallCostUsd(params: {
     Math.max(0, Number.isFinite(params.cacheHitTokens) ? params.cacheHitTokens : 0)
   );
   const cacheMiss = Math.max(0, promptTokens - cacheHit);
+  const cacheCreate = Math.min(
+    cacheMiss,
+    Math.max(0, Number.isFinite(params.cacheCreationTokens) ? params.cacheCreationTokens! : 0)
+  );
   const completionTokens = Math.max(0, Number.isFinite(params.completionTokens) ? params.completionTokens : 0);
 
   const rawUsd =
-    (cacheMiss * pricing.cacheMissInputUsd +
+    ((cacheMiss - cacheCreate) * pricing.cacheMissInputUsd +
+      cacheCreate * (pricing.cacheCreationInputUsd ?? pricing.cacheMissInputUsd) +
       cacheHit * pricing.cacheHitInputUsd +
       completionTokens * pricing.outputUsd) /
     1_000_000;
@@ -74,6 +105,7 @@ export interface RecordAiUsageInput {
   promptTokens?: number;
   cacheHitTokens?: number;
   cacheMissTokens?: number;
+  cacheCreationTokens?: number;
   completionTokens?: number;
   pktDate?: string;
   nowMs?: number;
@@ -98,6 +130,7 @@ export function recordAiUsage(entry: RecordAiUsageInput): void {
       model: entry.model,
       promptTokens,
       cacheHitTokens,
+      cacheCreationTokens: entry.cacheCreationTokens,
       completionTokens,
       isOffPeakUtc: isWithinDeepSeekOffPeakUtc(nowMs)
     });

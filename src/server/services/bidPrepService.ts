@@ -20,14 +20,33 @@ export interface PrepareBidWorkspaceResult {
   steps: BidPrepStepsSummary;
 }
 
+const inFlightPrep = new Map<string, Promise<PrepareBidWorkspaceResult | null>>();
+
 /**
  * One-click Bid Preparation workflow for tracked tenders:
  * 1. Assigns first Firm Vault company as Lead Bidder if Bid Team is empty
  * 2. Runs Compliance Gap Analysis (if missing or `force`)
  * 3. Runs Hybrid AI RFP Prescribed Forms Detection (if none or `force`)
  * 4. Generates Pack 1 Go/No-Go dossier (and optionally Pack 3 Technical Proposal)
+ *
+ * Concurrent calls for the same `tenderId` share the in-flight promise.
  */
 export async function prepareBidWorkspace(
+  tenderId: string,
+  opts?: { force?: boolean; includeTechnicalPack?: boolean }
+): Promise<PrepareBidWorkspaceResult | null> {
+  const existing = inFlightPrep.get(tenderId);
+  if (existing) return existing;
+  const promise = runPrepareBidWorkspace(tenderId, opts).finally(() => {
+    if (inFlightPrep.get(tenderId) === promise) {
+      inFlightPrep.delete(tenderId);
+    }
+  });
+  inFlightPrep.set(tenderId, promise);
+  return promise;
+}
+
+async function runPrepareBidWorkspace(
   tenderId: string,
   opts?: { force?: boolean; includeTechnicalPack?: boolean }
 ): Promise<PrepareBidWorkspaceResult | null> {

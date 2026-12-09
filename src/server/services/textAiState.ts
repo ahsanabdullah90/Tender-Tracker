@@ -1,5 +1,5 @@
 import type { AiToolProtocolMode } from '../../shared/aiTools.js';
-import { getAnthropicWorkspaceId, getDeepSeekConfig } from '../db/index.js';
+import { getAnthropicWorkspaceId, getDeepSeekConfig, recordAiUsage } from '../db/index.js';
 
 export type AiPrivacyClass = 'public_tender' | 'firm_private';
 export type TextAiProtocol = 'openai' | 'anthropic';
@@ -174,4 +174,81 @@ export function buildOpenAiEndpoint(baseUrl: string, suffix: '/chat/completions'
   const clean = baseUrl.trim().replace(/\/+$/, '');
   if (clean.endsWith(suffix)) return clean;
   return `${clean}${suffix}`;
+}
+
+export interface AnthropicUsagePayload {
+  input_tokens?: number;
+  output_tokens?: number;
+  cache_read_input_tokens?: number;
+  cache_creation_input_tokens?: number;
+}
+
+export interface OpenAiUsagePayload {
+  prompt_tokens?: number;
+  prompt_cache_hit_tokens?: number;
+  prompt_cache_miss_tokens?: number;
+  prompt_tokens_details?: { cached_tokens?: number };
+  completion_tokens?: number;
+}
+
+export interface ExtractedAiUsage {
+  promptTokens: number;
+  cacheHitTokens: number;
+  completionTokens: number;
+}
+
+/** Normalizes Anthropic token usage and records telemetry unless `skipRecord` is true. */
+export function extractAndRecordAnthropicUsage(
+  toolId: string,
+  model: string,
+  usage: AnthropicUsagePayload | undefined,
+  skipRecord: boolean
+): ExtractedAiUsage | undefined {
+  const cacheHitTokens = Math.max(0, usage?.cache_read_input_tokens ?? 0);
+  const cacheCreationTokens = Math.max(0, usage?.cache_creation_input_tokens ?? 0);
+  const uncachedInput = Math.max(0, (usage?.input_tokens ?? 0) + cacheCreationTokens);
+  const promptTokens = uncachedInput + cacheHitTokens;
+  const completionTokens = Math.max(0, usage?.output_tokens ?? 0);
+  if (!skipRecord) {
+    recordAiUsage({
+      toolId,
+      provider: 'anthropic',
+      model,
+      promptTokens,
+      cacheHitTokens,
+      cacheMissTokens: uncachedInput,
+      cacheCreationTokens,
+      completionTokens
+    });
+  }
+  return usage ? { promptTokens, cacheHitTokens, completionTokens } : undefined;
+}
+
+/** Normalizes OpenAI-compatible token usage and records telemetry unless `skipRecord` is true. */
+export function extractAndRecordOpenAiUsage(
+  toolId: string,
+  model: string,
+  usage: OpenAiUsagePayload | undefined,
+  skipRecord: boolean
+): ExtractedAiUsage | undefined {
+  const promptTokens = Math.max(0, usage?.prompt_tokens ?? 0);
+  const rawCacheHit = usage?.prompt_cache_hit_tokens ?? usage?.prompt_tokens_details?.cached_tokens ?? 0;
+  const cacheHitTokens = Math.min(promptTokens, Math.max(0, rawCacheHit));
+  const cacheMissTokens =
+    usage?.prompt_cache_miss_tokens !== undefined
+      ? Math.max(0, usage.prompt_cache_miss_tokens)
+      : Math.max(0, promptTokens - cacheHitTokens);
+  const completionTokens = Math.max(0, usage?.completion_tokens ?? 0);
+  if (!skipRecord) {
+    recordAiUsage({
+      toolId,
+      provider: 'openai',
+      model,
+      promptTokens,
+      cacheHitTokens,
+      cacheMissTokens,
+      completionTokens
+    });
+  }
+  return usage ? { promptTokens, cacheHitTokens, completionTokens } : undefined;
 }

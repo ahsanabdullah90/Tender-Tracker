@@ -11,6 +11,7 @@ import {
   type FitEngineState,
   type FitRunSummary
 } from '../../../shared/tenderFit.js';
+import { isAiProcessingWindowOpen, type AiProcessingWindowConfig } from '../../../shared/aiSchedule.js';
 import { DEEPSEEK_V4_DEFAULT_MODEL, describeAiModel, type AiProviderId } from '../../../shared/aiTools.js';
 import { getPktDateKey } from '../../../shared/pktDate.js';
 import type { FitListing, FitVerdict } from '../../domain/tenderFit.js';
@@ -237,9 +238,25 @@ export interface FitCallPlan {
   useBackup: boolean;
 }
 
-export function planFitCall(engine: FitEngine, offPeakNow: boolean): FitCallPlan {
-  const mainOk = engine.mainReady && (engine.connection !== 'deepseek' || offPeakNow);
-  const backupOk = Boolean(engine.backup) && (engine.backup!.connection !== 'deepseek' || offPeakNow);
+export function planFitCall(
+  engine: FitEngine,
+  offPeakNow: boolean,
+  windowConfig?: AiProcessingWindowConfig,
+  nowMs?: number
+): FitCallPlan {
+  if (windowConfig?.mode === 'custom') {
+    if (!isAiProcessingWindowOpen(windowConfig, nowMs)) {
+      return { allowed: false, useMain: false, useBackup: false };
+    }
+    return {
+      allowed: engine.mainReady || Boolean(engine.backup),
+      useMain: engine.mainReady,
+      useBackup: Boolean(engine.backup)
+    };
+  }
+  const allowDeepSeek = windowConfig?.mode === 'always' ? true : offPeakNow;
+  const mainOk = engine.mainReady && (engine.connection !== 'deepseek' || allowDeepSeek);
+  const backupOk = Boolean(engine.backup) && (engine.backup!.connection !== 'deepseek' || allowDeepSeek);
   return { allowed: mainOk || backupOk, useMain: mainOk, useBackup: backupOk };
 }
 

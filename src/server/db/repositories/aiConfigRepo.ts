@@ -109,6 +109,9 @@ export function setTextAiToolModels(map: AiToolRoutingMap | null): AiToolRouting
     return {};
   }
   const normalized = normalizeToolModelsMap(map);
+  if (normalized.keyword_assist?.enabled !== false && getAppSetting('ai_keyword_assist_enabled') === 'false') {
+    setAppSetting('ai_keyword_assist_enabled', null);
+  }
   if (Object.keys(normalized).length === 0) {
     setAppSetting(TEXT_AI_TOOL_MODELS_KEY, null);
     return {};

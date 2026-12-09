@@ -20,7 +20,7 @@ function stateLine(status: TenderFitStatus): string {
   if (status.monthSpendUsd >= status.monthlyCapUsd) return 'Paused: this month’s budget is used.';
   if (!status.pending) return 'Up to date.';
   if (status.runsNow) return `${status.pending} waiting; they are checked now.`;
-  return `${status.pending} waiting; they are checked from ${status.nextOffPeakLabel ?? 'the next off-peak hour'}, when DeepSeek is cheaper.`;
+  return `${status.pending} waiting; they are checked from ${status.nextOffPeakLabel ?? 'the next scheduled window'}.`;
 }
 
 function lastRunLine(status: TenderFitStatus): string | null {

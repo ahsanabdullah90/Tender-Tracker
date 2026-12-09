@@ -116,7 +116,8 @@ export async function extractVaultScanText(
       });
       const text = extractScanTextPayload(res?.text);
       if (text) return text;
-    } else if (isAnthropicVisionAvailable('vault_ocr') && tryConsumeDailyVision()) {
+    }
+    if (isAnthropicVisionAvailable('vault_ocr') && tryConsumeDailyVision()) {
       const raw = await callAnthropicVisionExtraction({
         toolId: 'vault_ocr',
         base64Data: buffer.toString('base64'),

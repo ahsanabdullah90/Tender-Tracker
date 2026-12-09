@@ -1,7 +1,7 @@
 import { GoogleGenAI } from '@google/genai';
 import { GEMINI_CANDIDATE_MODELS } from '../../shared/aiTools.js';
 import { asErrorLike } from '../../shared/errors.js';
-import { getGeminiConfig } from '../db/index.js';
+import { getGeminiConfig, isDailySpendCapReached, recordAiUsage } from '../db/index.js';
 import { redactSecrets } from './textAiState.js';
 
 /**
@@ -81,8 +81,13 @@ export async function generateWithFallback(
   ai: GoogleGenAI,
   params: Omit<Parameters<GoogleGenAI['models']['generateContent']>[0], 'model'>,
   models: readonly string[] = getGeminiCandidateModels(),
-  onError?: (message: string) => void
+  onError?: (message: string) => void,
+  opts?: { toolId?: string; isTestProbe?: boolean }
 ): Promise<string | null> {
+  if (!opts?.isTestProbe && isDailySpendCapReached()) {
+    console.warn('[Gemini] Daily AI spend cap reached; skipping call.');
+    return null;
+  }
   const now = Date.now();
   const activeModels = models.filter(m => (modelCooldownUntil.get(m) ?? 0) <= now);
   if (activeModels.length === 0) {
@@ -99,6 +104,20 @@ export async function generateWithFallback(
         model
       });
       if (response?.text && response.text.trim()) {
+        if (!opts?.isTestProbe) {
+          const meta = response.usageMetadata;
+          const promptTokens = Math.max(0, meta?.promptTokenCount ?? 0);
+          const cacheHitTokens = Math.min(promptTokens, Math.max(0, meta?.cachedContentTokenCount ?? 0));
+          const completionTokens = Math.max(0, meta?.candidatesTokenCount ?? 0);
+          recordAiUsage({
+            toolId: opts?.toolId ?? 'gemini',
+            provider: 'gemini',
+            model,
+            promptTokens,
+            cacheHitTokens,
+            completionTokens
+          });
+        }
         return response.text;
       }
     } catch (errCaught) {

@@ -20,25 +20,23 @@ function formatUsd(amount: number | undefined): string {
 
 /** Settings → AI → Token Usage, Prompt Cache & Automation Guardrails (Phases 3–4). */
 export function AiUsageSection({ usage, budgets, onMessage, onReload, onDirtyChange }: AiUsageSectionProps) {
-  const [form, setForm] = useState({
-    dailySpendCapUsd: 0,
-    autoPrepareOnTrack: false
-  });
-  const [dirty, setDirty] = useState(false);
+  const saved = {
+    dailySpendCapUsd: budgets?.dailySpendCapUsd ?? 0,
+    autoPrepareOnTrack: Boolean(budgets?.autoPrepareOnTrack)
+  };
+  // `null` shows the saved values; an object is an unsaved edit.
+  const [draft, setDraft] = useState<typeof saved | null>(null);
+  const form = draft ?? saved;
+  const setForm = (update: (f: typeof saved) => typeof saved) => setDraft(update(form));
+  const dirty =
+    Boolean(budgets) &&
+    draft !== null &&
+    (draft.dailySpendCapUsd !== saved.dailySpendCapUsd || draft.autoPrepareOnTrack !== saved.autoPrepareOnTrack);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
-
-  useEffect(() => {
-    if (dirty || !budgets) return;
-    // oxlint-disable-next-line react/set-state-in-effect -- syncs clean form state from server settings
-    setForm({
-      dailySpendCapUsd: budgets.dailySpendCapUsd ?? 0,
-      autoPrepareOnTrack: Boolean(budgets.autoPrepareOnTrack)
-    });
-  }, [budgets, dirty]);
 
   const saveGuardrails = async () => {
     if (!Number.isFinite(form.dailySpendCapUsd) || form.dailySpendCapUsd < 0 || form.dailySpendCapUsd > 1000) {
@@ -51,9 +49,9 @@ export function AiUsageSection({ usage, budgets, onMessage, onReload, onDirtyCha
         dailySpendCapUsd: Number(form.dailySpendCapUsd.toFixed(2)),
         autoPrepareOnTrack: form.autoPrepareOnTrack
       });
-      setDirty(false);
       onMessage('AI spend cap and automation settings saved.');
-      void onReload();
+      await onReload();
+      setDraft(null);
     } catch (errCaught) {
       const err = asErrorLike(errCaught);
       onMessage(err?.message || 'Could not save AI spend & automation settings.');
@@ -147,7 +145,6 @@ export function AiUsageSection({ usage, budgets, onMessage, onReload, onDirtyCha
               value={form.dailySpendCapUsd}
               onChange={e => {
                 const parsed = parseFloat(e.target.value);
-                setDirty(true);
                 setForm(f => ({ ...f, dailySpendCapUsd: Number.isNaN(parsed) ? 0 : parsed }));
               }}
               className={`${FIELD_INPUT_CLASS} font-mono text-body-sm`}
@@ -158,10 +155,7 @@ export function AiUsageSection({ usage, budgets, onMessage, onReload, onDirtyCha
             <input
               type="checkbox"
               checked={form.autoPrepareOnTrack}
-              onChange={e => {
-                setDirty(true);
-                setForm(f => ({ ...f, autoPrepareOnTrack: e.target.checked }));
-              }}
+              onChange={e => setForm(f => ({ ...f, autoPrepareOnTrack: e.target.checked }))}
               className="mt-0.5"
             />
             <span>Auto-prepare bid workspace (gaps, forms &amp; Pack 1) when tracking a tender</span>

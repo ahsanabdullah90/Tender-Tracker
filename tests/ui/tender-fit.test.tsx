@@ -145,7 +145,8 @@ describe('Tender fit settings card', () => {
     render(<Card />);
 
     const box = screen.getByDisplayValue('We train teachers.');
-    expect(screen.getByText(/12 waiting; they are checked from 15:00 PKT/)).toBeInTheDocument();
+    expect(screen.getByText('12 waiting; they are checked from 15:00 PKT.')).toBeInTheDocument();
+    expect(screen.queryByText(/when DeepSeek is cheaper/)).toBeNull();
     expect(screen.getByText(/Uses: DeepSeek Flash\./)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save fit check' })).toBeDisabled();
 

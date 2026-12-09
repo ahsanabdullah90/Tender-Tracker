@@ -14,6 +14,7 @@ import {
   detectCancellation
 } from './documentFieldExtractor.js';
 import { tryConsumeDailyAiText, tryConsumeDailyVision } from './ingestBudget.js';
+import { hasAnyVisionEngineConfigured } from './textAiClient.js';
 import { asErrorLike } from '../../shared/errors.js';
 
 /**
@@ -320,13 +321,15 @@ export async function extractFromDocument(
     const result = emptyResult(labelType, 'none', chars);
     if (!visual) return result;
 
-    // Callers without their own budget (on-demand Fetch/Analyze) spend the daily Vision budget.
-    const canCall = opts.allowVisionCall ? opts.allowVisionCall() : tryConsumeDailyVision();
+    // Callers without their own budget (on-demand Fetch/Analyze) spend the daily Vision budget
+    // only when a Vision engine is configured (still allowing test spies on extractTenderFromImage).
+    const engineReady = hasAnyVisionEngineConfigured();
+    const canCall = engineReady ? (opts.allowVisionCall ? opts.allowVisionCall() : tryConsumeDailyVision()) : true;
     let ocr: OcrExtractedData | null = null;
     if (canCall) {
       try {
         ocr = await extractTenderFromImage(buf, mimeType.startsWith('image/') ? mimeType : 'application/pdf', {
-          visionBudgetSpent: true
+          visionBudgetSpent: engineReady
         });
       } catch (errCaught) {
         const err = asErrorLike(errCaught);
@@ -383,7 +386,7 @@ export async function extractFromDocument(
 
     return {
       ...result,
-      extractionMethod: canCall ? 'gemini_vision' : 'none',
+      extractionMethod: engineReady && canCall ? 'gemini_vision' : 'none',
       needsVision: true
     };
   }
