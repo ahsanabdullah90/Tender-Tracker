@@ -217,7 +217,8 @@ export function TodayScreen(props: TodayScreenProps) {
 
       {stats.filteredOut && (
         <p className="text-sm text-ink-muted" data-testid="filtered-today">
-          Filtered out today: {stats.filteredOut.today ?? 0}, worth a look: {stats.filteredOut.worthALook ?? 0}
+          Filtered out today: {stats.filteredOut.today ?? 0}
+          {stats.fitCheck?.review ? `. In Review: ${stats.fitCheck.review}` : ''}
         </p>
       )}
 

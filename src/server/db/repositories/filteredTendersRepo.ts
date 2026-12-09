@@ -144,13 +144,11 @@ export interface FilteredTenderQuery {
   portalId?: string;
   reason?: FilteredReason;
   wantedOnly?: boolean;
-  /** Only rows the daily check flagged as worth a look (MATCH-10). */
-  worthOnly?: boolean;
   limit?: number;
   offset?: number;
 }
 
-/** One page of the Filtered out list: rows worth a look first, then those that had a wanted word, then the newest. */
+/** One page of the Filtered out list: rows that had a wanted word first, then the best AI fit, then the newest. */
 export function listFilteredTenders(query: FilteredTenderQuery = {}): FilteredTenderPage {
   const where: string[] = [STILL_FILTERED_SQL];
   const params: SqlValue[] = [];
@@ -171,7 +169,6 @@ export function listFilteredTenders(query: FilteredTenderQuery = {}): FilteredTe
     params.push(query.reason);
   }
   if (query.wantedOnly) where.push('f.had_wanted_word = 1');
-  if (query.worthOnly) where.push('f.worth_a_look = 1');
   const whereSql = where.join(' AND ');
   const limit = Math.min(200, Math.max(1, Math.floor(query.limit ?? 50)));
   const offset = Math.max(0, Math.floor(query.offset ?? 0));
@@ -179,7 +176,7 @@ export function listFilteredTenders(query: FilteredTenderQuery = {}): FilteredTe
   const rows = db
     .prepare(
       `SELECT f.* FROM filtered_tenders f WHERE ${whereSql}
-       ORDER BY f.worth_a_look DESC, f.had_wanted_word DESC, f.filtered_at DESC, f.id ASC LIMIT ? OFFSET ?`
+       ORDER BY f.had_wanted_word DESC, COALESCE(f.fit_score, -1) DESC, f.filtered_at DESC, f.id ASC LIMIT ? OFFSET ?`
     )
     .all(...params, limit, offset) as FilteredTenderRow[];
   const total = (
@@ -188,10 +185,10 @@ export function listFilteredTenders(query: FilteredTenderQuery = {}): FilteredTe
 
   const counts = db
     .prepare(
-      `SELECT COUNT(*) AS total, COALESCE(SUM(f.had_wanted_word), 0) AS wanted, COALESCE(SUM(f.worth_a_look), 0) AS worth
+      `SELECT COUNT(*) AS total, COALESCE(SUM(f.had_wanted_word), 0) AS wanted
        FROM filtered_tenders f WHERE ${STILL_FILTERED_SQL}`
     )
-    .get() as { total: number; wanted: number; worth: number };
+    .get() as { total: number; wanted: number };
   const portals = db
     .prepare(
       `SELECT f.portal_id, COALESCE(MAX(f.portal_name), f.portal_id) AS portal_name, COUNT(*) AS count
@@ -203,7 +200,7 @@ export function listFilteredTenders(query: FilteredTenderQuery = {}): FilteredTe
   return {
     items: rows.map(toFilteredTender),
     total,
-    summary: { total: counts.total, hadWantedWord: counts.wanted, worthALook: counts.worth, portals }
+    summary: { total: counts.total, hadWantedWord: counts.wanted, portals }
   };
 }
 
@@ -214,15 +211,15 @@ function pktMidnightIso(now = Date.now()): string {
 }
 
 /** Rows on the Filtered out list (tenders that are visible again are not counted), and those added today (PKT). */
-export function countFilteredTenders(): { total: number; hadWantedWord: number; worthALook: number; today: number } {
+export function countFilteredTenders(): { total: number; hadWantedWord: number; today: number } {
   const row = db
     .prepare(
-      `SELECT COUNT(*) AS total, COALESCE(SUM(f.had_wanted_word), 0) AS wanted, COALESCE(SUM(f.worth_a_look), 0) AS worth,
+      `SELECT COUNT(*) AS total, COALESCE(SUM(f.had_wanted_word), 0) AS wanted,
               COALESCE(SUM(CASE WHEN datetime(f.filtered_at) >= datetime(?) THEN 1 ELSE 0 END), 0) AS today
        FROM filtered_tenders f WHERE ${STILL_FILTERED_SQL}`
     )
-    .get(pktMidnightIso()) as { total: number; wanted: number; worth: number; today: number };
-  return { total: row.total, hadWantedWord: row.wanted, worthALook: row.worth, today: row.today };
+    .get(pktMidnightIso()) as { total: number; wanted: number; today: number };
+  return { total: row.total, hadWantedWord: row.wanted, today: row.today };
 }
 
 /**

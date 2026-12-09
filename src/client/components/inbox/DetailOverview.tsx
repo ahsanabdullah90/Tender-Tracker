@@ -9,6 +9,7 @@ import type { AiStatusMessage } from './tenderActions';
 import { DetailSummarySection } from './DetailSummarySection';
 import { DossierSection, type DossierFileEntry } from './DossierSection';
 import { AgencyHistoryCard } from './AgencyHistoryCard';
+import { FitSummary } from './FitInfo';
 
 export type NoteSaveState = 'idle' | 'saving' | 'saved' | 'failed';
 
@@ -88,6 +89,8 @@ export function DetailOverview({
           />
           <Fact label="Match" value={`${currentTender.match_score || 0}%`} mono />
         </div>
+
+        <FitSummary tender={currentTender} />
 
         <div className="order-2">
           <SectionTitle>Why it matched</SectionTitle>

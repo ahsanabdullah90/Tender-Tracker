@@ -4,6 +4,7 @@ import { getValidatedQuery, sendError, validateQuery, type InferSchema } from '.
 import { getAllTenders, getTenderById } from '../db/index.js';
 import { generateTenderIcs } from '../services/calendarExport.js';
 import { isInboxTenderStatus } from '../../shared/types.js';
+import { isReviewTender } from '../../shared/tenderFit.js';
 import { exportCsvQuerySchema, exportIcsQuerySchema } from './systemSchemas.js';
 
 export function registerExportRoutes(router: Router): void {
@@ -19,7 +20,7 @@ export function registerExportRoutes(router: Router): void {
       corrigendumOnly: query.corrigendumOnly
     });
     if (query.scope === 'inbox') {
-      tenders = tenders.filter(t => isInboxTenderStatus(t.pipeline_status));
+      tenders = tenders.filter(t => isInboxTenderStatus(t.pipeline_status) && !isReviewTender(t));
       if (query.watchingOnly) {
         tenders = tenders.filter(t => t.pipeline_status === 'Watching');
       } else {
@@ -111,7 +112,7 @@ export function registerExportRoutes(router: Router): void {
     if (scope === 'pipeline') {
       tenders = tenders.filter(t => t.pipeline_status !== 'New Opportunity' && t.pipeline_status !== 'Passed');
     } else if (scope === 'inbox') {
-      tenders = tenders.filter(t => isInboxTenderStatus(t.pipeline_status));
+      tenders = tenders.filter(t => isInboxTenderStatus(t.pipeline_status) && !isReviewTender(t));
     }
     const ics = generateTenderIcs(tenders, `Tender Tracker (${scope})`);
     res.setHeader('Content-Type', 'text/calendar; charset=utf-8');

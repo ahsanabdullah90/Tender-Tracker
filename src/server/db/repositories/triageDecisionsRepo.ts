@@ -9,7 +9,7 @@ import { reportIgnoredError } from '../../../shared/errors.js';
  * Logging is best effort and never blocks or fails the status change it describes.
  */
 
-export type TriageDecisionKind = 'track' | 'pass' | 'watch' | 'restore';
+export type TriageDecisionKind = 'track' | 'pass' | 'watch' | 'restore' | 'keep';
 
 export interface TriageDecision {
   id: string;
@@ -68,7 +68,21 @@ export function recordTriageDecision(
   now: number = Date.now()
 ): string | null {
   const decision = deriveTriageDecision(before.pipeline_status, newStatus);
-  if (!decision) return null;
+  return decision ? insertTriageDecision(before, decision, newStatus, context, now) : null;
+}
+
+/** "Move to Inbox" on a Review tender: a sign the operator wants this kind of work (MATCH-10). */
+export function recordReviewKeep(before: Tender): string | null {
+  return insertTriageDecision(before, 'keep', before.pipeline_status, {}, Date.now());
+}
+
+function insertTriageDecision(
+  before: Tender,
+  decision: TriageDecisionKind,
+  newStatus: string,
+  context: TriageContext,
+  now: number
+): string | null {
   try {
     const id = generateRecordId('triage');
     db.prepare(

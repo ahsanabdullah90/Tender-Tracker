@@ -4,6 +4,7 @@ import type { Tender } from '../../../shared/types';
 import type { FilteredReason, FilteredTender, FilteredTenderPage } from '../../../shared/filteredTypes';
 import { Button, Chip, EmptyState, FIELD_INPUT_CLASS, SlideOver, errorMessageOf, useToast } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
+import { FitScoreChip } from './FitInfo';
 
 const PAGE_SIZE = 50;
 const NO_SUMMARY = { total: 0, hadWantedWord: 0 };
@@ -30,19 +31,11 @@ function formatClosing(iso: string | null): string {
   return ms < Date.now() ? `Closed ${day}` : `Closes ${day}`;
 }
 
-function buildListUrl(q: {
-  search: string;
-  portal: string;
-  wantedOnly: boolean;
-  worthOnly: boolean;
-  offset: number;
-  limit: number;
-}) {
+function buildListUrl(q: { search: string; portal: string; wantedOnly: boolean; offset: number; limit: number }) {
   const params = new URLSearchParams({ limit: String(q.limit), offset: String(q.offset) });
   if (q.search.trim()) params.set('search', q.search.trim());
   if (q.portal) params.set('portal', q.portal);
   if (q.wantedOnly) params.set('wantedOnly', 'true');
-  if (q.worthOnly) params.set('worthOnly', 'true');
   return `/api/tenders/filtered?${params.toString()}`;
 }
 
@@ -66,11 +59,12 @@ function FilteredRow({
               .join(' · ')}
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-            {item.worth_a_look ? <Chip tone="accent">Worth a look</Chip> : null}
+            <FitScoreChip item={item} />
             {item.had_wanted_word ? <Chip tone="warn">Had a wanted word</Chip> : null}
             <span className="text-ink-muted">{FILTERED_REASON_LABELS[item.reason] ?? item.reason}</span>
           </div>
           {item.reason_detail ? <div className="mt-1 text-xs text-ink-muted">{item.reason_detail}</div> : null}
+          {item.fit_reason ? <div className="mt-1 text-xs text-ink-muted">AI: {item.fit_reason}</div> : null}
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2">
           <Button size="sm" variant="primary" disabled={busy} onClick={() => onRestore(item)}>
@@ -113,7 +107,6 @@ export function FilteredOutPanel({
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [portal, setPortal] = useState('');
   const [wantedOnly, setWantedOnly] = useState(false);
-  const [worthOnly, setWorthOnly] = useState(false);
   const [items, setItems] = useState<FilteredTender[]>([]);
   const [page, setPage] = useState<FilteredTenderPage | null>(null);
   const [loadedKey, setLoadedKey] = useState('');
@@ -127,12 +120,12 @@ export function FilteredOutPanel({
     return () => clearTimeout(timer);
   }, [search]);
 
-  const requestKey = `${open ? 1 : 0}|${debouncedSearch}|${portal}|${wantedOnly ? 1 : 0}|${worthOnly ? 1 : 0}|${reloadToken}`;
+  const requestKey = `${open ? 1 : 0}|${debouncedSearch}|${portal}|${wantedOnly ? 1 : 0}|${reloadToken}`;
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
     apiJson<FilteredTenderPage>(
-      buildListUrl({ search: debouncedSearch, portal, wantedOnly, worthOnly, offset: 0, limit: PAGE_SIZE })
+      buildListUrl({ search: debouncedSearch, portal, wantedOnly, offset: 0, limit: PAGE_SIZE })
     )
       .then(result => {
         if (cancelled) return;
@@ -149,14 +142,14 @@ export function FilteredOutPanel({
     return () => {
       cancelled = true;
     };
-  }, [open, debouncedSearch, portal, wantedOnly, worthOnly, requestKey]);
+  }, [open, debouncedSearch, portal, wantedOnly, requestKey]);
 
   const loading = open && loadedKey !== requestKey;
 
   const loadMore = useCallback(() => {
     setLoadingMore(true);
     apiJson<FilteredTenderPage>(
-      buildListUrl({ search: debouncedSearch, portal, wantedOnly, worthOnly, offset: items.length, limit: PAGE_SIZE })
+      buildListUrl({ search: debouncedSearch, portal, wantedOnly, offset: items.length, limit: PAGE_SIZE })
     )
       .then(result => {
         setPage(result);
@@ -167,7 +160,7 @@ export function FilteredOutPanel({
       })
       .catch(err => toast.error("Couldn't load more filtered tenders", errorMessageOf(err)))
       .finally(() => setLoadingMore(false));
-  }, [debouncedSearch, portal, wantedOnly, worthOnly, items.length, toast]);
+  }, [debouncedSearch, portal, wantedOnly, items.length, toast]);
 
   const restore = (item: FilteredTender) => {
     setBusyId(item.id);
@@ -187,7 +180,7 @@ export function FilteredOutPanel({
   };
 
   const summary = page?.summary;
-  const filtering = debouncedSearch.trim() !== '' || portal !== '' || wantedOnly || worthOnly;
+  const filtering = debouncedSearch.trim() !== '' || portal !== '' || wantedOnly;
 
   return (
     <SlideOver open={open} onClose={onClose} title="Filtered out">
@@ -223,18 +216,6 @@ export function FilteredOutPanel({
       </div>
 
       <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-        <button
-          type="button"
-          aria-pressed={worthOnly}
-          onClick={() => setWorthOnly(v => !v)}
-          className={`cursor-pointer rounded-full border px-3 py-1 font-semibold transition ${
-            worthOnly
-              ? 'border-accent bg-accent-soft text-accent'
-              : 'border-line bg-surface text-ink-muted hover:text-ink'
-          }`}
-        >
-          Worth a look{summary ? ` (${summary.worthALook ?? 0})` : ''}
-        </button>
         <button
           type="button"
           aria-pressed={wantedOnly}

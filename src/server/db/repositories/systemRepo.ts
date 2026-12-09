@@ -4,9 +4,10 @@ import { getPktDateKey } from '../../../shared/pktDate.js';
 import { DEFAULT_USD_TO_PKR_RATE } from '../../../shared/currency.js';
 import { getPathSizeBytes, resolveSafeSubdir } from '../../domain/fileUtils.js';
 import { db, DOSSIERS_DIR } from '../connection.js';
-import { deleteTenders, NOT_STAGING_SQL } from './tenderLifecycleRepo.js';
+import { deleteTenders, NOT_FIT_REVIEW_SQL, NOT_STAGING_SQL } from './tenderLifecycleRepo.js';
 import { getAppSetting, setAppSetting } from './appSettingsRepo.js';
 import { countFilteredTenders } from './filteredTendersRepo.js';
+import { countReviewTenders, getFitEngine } from './tenderFitRepo.js';
 import type { DesktopAlertSummary } from '../../../shared/types.js';
 import type { CountRow } from '../rowTypes.js';
 export { getAppSetting, setAppSetting, listAppSettingsWithPrefix } from './appSettingsRepo.js';
@@ -85,6 +86,7 @@ export function getDesktopAlertSummary(): DesktopAlertSummary {
       `SELECT id, title, match_score FROM tenders
        WHERE ${NOT_STAGING_SQL}
          AND pipeline_status = 'New Opportunity'
+         AND COALESCE(fit_review, 0) = 0
          AND COALESCE(viewed, 0) = 0
          AND COALESCE(match_score, 0) >= ?
          AND julianday(created_at) >= julianday('now', '-24 hours')
@@ -98,6 +100,7 @@ export function getDesktopAlertSummary(): DesktopAlertSummary {
         `SELECT COUNT(*) AS c FROM tenders
          WHERE ${NOT_STAGING_SQL}
            AND pipeline_status = 'New Opportunity'
+           AND COALESCE(fit_review, 0) = 0
            AND COALESCE(viewed, 0) = 0
            AND COALESCE(match_score, 0) >= ?
            AND julianday(created_at) >= julianday('now', '-24 hours')`
@@ -157,6 +160,7 @@ export function getKpiStats() {
     AND julianday(closing_date) > julianday('now')
     AND julianday(closing_date) <= julianday('now', '+3 days')
     AND pipeline_status NOT IN ('Won', 'Lost', 'Passed')
+    AND ${NOT_FIT_REVIEW_SQL}
   `
       )
       .get() as CountRow
@@ -183,6 +187,7 @@ export function getKpiStats() {
     WHERE ${NOT_STAGING_SQL}
     AND pipeline_status IN ('New Opportunity', 'Watching')
     AND COALESCE(viewed, 0) = 0
+    AND ${NOT_FIT_REVIEW_SQL}
   `
       )
       .get() as CountRow
@@ -219,7 +224,8 @@ export function getKpiStats() {
     onlinePortals,
     hitlRequiredCount,
     usdToPkrRate: getUsdToPkrRate(),
-    filteredOut: countFilteredTenders()
+    filteredOut: countFilteredTenders(),
+    fitCheck: { active: getFitEngine().state === 'ok', review: countReviewTenders() }
   };
 }
 

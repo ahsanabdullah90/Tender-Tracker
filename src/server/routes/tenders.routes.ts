@@ -42,6 +42,7 @@ import { asErrorLike, reportIgnoredError } from '../../shared/errors.js';
 import { registerTenderDocumentRoutes } from './tenderDocumentRoutes.js';
 import { registerBidFolderRoutes } from './tenderBidFolderRoutes.js';
 import { registerFilteredTenderRoutes } from './tenderFilteredRoutes.js';
+import { registerFitTenderRoutes } from './tenderFitRoutes.js';
 import { defaultBidFolderSync } from '../services/bidFolderSync.js';
 import { prepareBidWorkspace } from '../services/bidPrepService.js';
 
@@ -197,6 +198,7 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
 
   registerBidFolderRoutes(router);
   registerFilteredTenderRoutes(router);
+  registerFitTenderRoutes(router);
 
   router.get('/:id', (req, res) => {
     const tender = getTenderById(req.params.id);

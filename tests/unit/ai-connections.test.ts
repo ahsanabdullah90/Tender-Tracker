@@ -129,7 +129,7 @@ describe('AI connections: separate keys per provider', () => {
       setAppSetting('deepseek_api_key', 'sk-ant-legacy');
       setAppSetting('deepseek_base_url', 'https://api.anthropic.com/v1');
       setAppSetting('deepseek_model', 'claude-haiku-5-5');
-      setAppSetting('text_ai_tool_models', JSON.stringify({ worth_a_look: { provider: 'gemini' } }));
+      setAppSetting('text_ai_tool_models', JSON.stringify({ scraper_heal: { provider: 'gemini' } }));
 
       expect(migrateLegacyTextAiSettings()).toBe('claude');
       expect(getAiConnectionConfig('claude')).toMatchObject({ apiKey: 'sk-ant-legacy', model: 'claude-haiku-5-5' });
@@ -137,7 +137,7 @@ describe('AI connections: separate keys per provider', () => {
       const routes = getTextAiToolModels();
       expect(routes.proposal_studio?.provider).toBe('claude');
       expect(routes.vault_extract?.provider).toBe('claude');
-      expect(routes.worth_a_look?.provider).toBe('gemini');
+      expect(routes.scraper_heal?.provider).toBe('gemini');
       expect(routes.vision_ocr).toBeUndefined();
       expect(resolveTextAiConfigForTool('proposal_studio')).toMatchObject({
         connection: 'claude',

@@ -30,7 +30,8 @@ export function InboxToolbar({
   archivingExpired: boolean;
   bulkBusy: boolean;
   onArchiveExpired: () => void;
-  exportCsvUrl: string;
+  /** Null hides Export CSV (the Review list is not part of the Inbox export). */
+  exportCsvUrl: string | null;
   onAddTender: () => void;
   onOpenShortcuts: () => void;
   /** Whole-list figures for the Filtered out button (from the KPI payload). */
@@ -93,10 +94,12 @@ export function InboxToolbar({
         }}
       />
 
-      <LinkButton href={exportCsvUrl} download title="Export filtered Inbox tenders to CSV">
-        <Download aria-hidden="true" className="h-4 w-4" />
-        Export CSV
-      </LinkButton>
+      {exportCsvUrl && (
+        <LinkButton href={exportCsvUrl} download title="Export filtered Inbox tenders to CSV">
+          <Download aria-hidden="true" className="h-4 w-4" />
+          Export CSV
+        </LinkButton>
+      )}
 
       <Button onClick={onAddTender}>
         <Plus className="h-4 w-4" />

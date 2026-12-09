@@ -31,7 +31,7 @@ import { generateProposalPack } from '../../src/server/services/proposalGenerato
 import { extractVaultScanText, ingestKnowledgeDocument } from '../../src/server/services/ragService.js';
 import { resetTextAiCooldownForTests, setTextAiFetchForTests } from '../../src/server/services/textAiClient.js';
 import { extractCardsFromVaultDocument } from '../../src/server/services/vaultCardExtractor.js';
-import { runWorthALookCheck, WORTH_A_LOOK_LAST_RUN_SETTING } from '../../src/server/services/worthALook.js';
+import { runTenderFitCheck } from '../../src/server/services/tenderFit.js';
 import { defaultNetworkMonitor } from '../../src/server/services/networkMonitor.js';
 import type { CrawlerPorts, ScanStateStore } from '../../src/server/scrapers/crawlerEngine.js';
 
@@ -46,7 +46,7 @@ describe('Phase 2 AI automation: per-feature toggles, Auto-Brief, Vault Auto-OCR
     db.prepare('DELETE FROM domain_tracks').run();
     db.prepare('DELETE FROM companies').run();
     db.prepare(
-      `DELETE FROM app_settings WHERE key LIKE 'ai_keyword%' OR key LIKE 'ingest_ai_text_calls%' OR key IN ('deepseek_api_key', 'deepseek_model', 'text_ai_tool_models', 'gemini_api_key', 'local_ocr_enabled', 'ingest_vision_calls_per_day', 'ai_processing_window_mode', 'ai_processing_windows', 'ai_offpeak_batch_only', '${WORTH_A_LOOK_LAST_RUN_SETTING}')`
+      `DELETE FROM app_settings WHERE key LIKE 'ai_keyword%' OR key LIKE 'ingest_ai_text_calls%' OR key IN ('deepseek_api_key', 'deepseek_model', 'text_ai_tool_models', 'gemini_api_key', 'local_ocr_enabled', 'ingest_vision_calls_per_day', 'ai_processing_window_mode', 'ai_processing_windows', 'ai_offpeak_batch_only')`
     ).run();
   };
 
@@ -87,7 +87,7 @@ describe('Phase 2 AI automation: per-feature toggles, Auto-Brief, Vault Auto-OCR
           auto_brief: { enabled: false },
           tender_summary: { enabled: false },
           keyword_assist: { enabled: false },
-          worth_a_look: { enabled: false },
+          tender_fit: { enabled: false },
           scraper_heal: { enabled: false },
           vision_ocr: { enabled: false }
         }
@@ -134,8 +134,8 @@ describe('Phase 2 AI automation: per-feature toggles, Auto-Brief, Vault Auto-OCR
       'disabled'
     );
     saveDomainTrack({ name: 'Solar', positive_keywords: ['solar'], negative_keywords: [] }, { rescore: false });
-    recordFilteredTender({ id: 'wal-off-1', title: 'Solar lights', portal_id: 'epms_ppra', reason: 'no_keyword' });
-    expect((await runWorthALookCheck()).usedAi).toBe(false);
+    recordFilteredTender({ id: 'fit-off-1', title: 'Solar lights', portal_id: 'epms_ppra', reason: 'no_keyword' });
+    expect((await runTenderFitCheck({ force: true })).skipped).toBe('off');
     expect(
       await extractTenderListFromHtmlWithAI({
         compactedHtml: '<html><body>Active tenders list with procurement notices</body></html>',

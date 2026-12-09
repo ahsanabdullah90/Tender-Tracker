@@ -1,0 +1,228 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  countAwaitingFit,
+  db,
+  deleteTenders,
+  getFitLastRun,
+  getFitMonthSpendUsd,
+  getTenderById,
+  initDatabase,
+  recordAiUsage,
+  resetFitChecks,
+  saveDomainTrack,
+  setAppSetting,
+  setFitMonthlyCapUsd,
+  setFitProfile
+} from '../../src/server/db/index.js';
+import { recordFilteredTender } from '../../src/server/db/repositories/filteredTendersRepo.js';
+import { resetTenderFitStateForTests, runTenderFitCheck } from '../../src/server/services/tenderFit.js';
+import { resetTextAiCooldownForTests, setTextAiFetchForTests } from '../../src/server/services/textAiClient.js';
+
+/** Peak and off-peak instants on Monday 7 December 2026. */
+const PEAK = Date.parse('2026-12-07T07:00:00Z');
+
+interface SentBody {
+  model: string;
+  thinking?: { type: string };
+  messages: { content: string }[];
+}
+
+const sent: SentBody[] = [];
+
+/** Fake DeepSeek: the score is the number written after "score" in each title. */
+function answerByTitle(reply?: (n: number, title: string) => Record<string, unknown> | null) {
+  setTextAiFetchForTests(async (_url, init) => {
+    const body = JSON.parse(String(init.body)) as SentBody;
+    sent.push(body);
+    const results = body.messages[body.messages.length - 1].content
+      .split('\n')
+      .filter(line => line.startsWith('{"n":'))
+      .map(line => JSON.parse(line) as { n: number; title: string })
+      .map(({ n, title }) =>
+        reply
+          ? reply(n, title)
+          : { n, fit: Number(/score (\d+)/.exec(title)?.[1] ?? 0), why: 'test', sector: 'Education', work: 'Training' }
+      )
+      .filter(Boolean);
+    return new Response(
+      JSON.stringify({
+        choices: [{ message: { content: JSON.stringify({ results }) } }],
+        usage: { prompt_tokens: 1000, completion_tokens: 100 }
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  });
+}
+
+function addTender(id: string, title: string, extra: Record<string, string | number> = {}) {
+  const row: Record<string, string | number> = {
+    id,
+    canonical_id: id,
+    title,
+    organization: 'Works Department',
+    portal_id: 'sppra',
+    portal_name: 'SPPRA',
+    direct_url: `https://example.com/${id}`,
+    domain_tracks: '["Training"]',
+    matched_keywords: '["training"]',
+    closing_date: '2099-01-15T09:00:00.000Z',
+    pipeline_status: 'New Opportunity',
+    ingestion_status: 'ready',
+    ...extra
+  };
+  const cols = Object.keys(row);
+  db.prepare(`INSERT INTO tenders (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(
+    ...Object.values(row)
+  );
+}
+
+function addListing(id: string, title: string, closing = '2099-01-15T09:00:00.000Z') {
+  recordFilteredTender({
+    id,
+    title,
+    organization: 'Works Department',
+    portal_id: 'sppra',
+    portal_name: 'SPPRA',
+    direct_url: `https://example.com/${id}`,
+    closing_date: closing,
+    reason: 'no_keyword'
+  });
+}
+
+const tenderRow = (id: string) => getTenderById(id)!;
+
+describe('AI tender fit check (MATCH-10)', () => {
+  const cleanup = () => {
+    for (const table of ['tenders', 'filtered_tenders', 'deleted_tenders', 'ai_usage_logs', 'triage_decisions']) {
+      db.prepare(`DELETE FROM ${table}`).run();
+    }
+    db.prepare(`DELETE FROM app_settings WHERE key LIKE 'ai_fit_%' OR key IN ('deepseek_api_key')`).run();
+    setTextAiFetchForTests(null);
+    resetTextAiCooldownForTests();
+    resetTenderFitStateForTests();
+    sent.length = 0;
+  };
+  beforeEach(() => {
+    initDatabase();
+    cleanup();
+    setAppSetting('deepseek_api_key', 'sk-fit-test');
+    answerByTitle();
+  });
+  afterEach(cleanup);
+
+  it('does nothing without a key, and waits for off-peak hours', async () => {
+    addTender('fit-a', 'Teacher training score 10');
+    expect((await runTenderFitCheck({ nowMs: PEAK })).skipped).toBe('waiting_for_offpeak');
+    setAppSetting('deepseek_api_key', null);
+    expect((await runTenderFitCheck({ force: true })).skipped).toBe('not_connected');
+    expect(sent).toHaveLength(0);
+  });
+
+  it('sends public fields with the line of work, on DeepSeek Flash with thinking off', async () => {
+    setFitProfile('We train teachers.');
+    addTender('fit-a', 'Teacher training score 80');
+    await runTenderFitCheck({ force: true });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].model).toBe('deepseek-flash');
+    expect(sent[0].thinking).toEqual({ type: 'disabled' });
+    expect(sent[0].messages[1].content).toContain('We train teachers.');
+    expect(sent[0].messages[1].content).toContain('"organisation":"Works Department"');
+    expect(getFitMonthSpendUsd()).toBeGreaterThan(0);
+  });
+
+  it('moves low scorers to Review, but never a tender the operator has acted on', async () => {
+    addTender('fit-good', 'Teacher training score 50');
+    addTender('fit-low', 'Teacher training score 49');
+    addTender('fit-seen', 'Teacher training score 5', { viewed: 1 });
+    addTender('fit-noted', 'Teacher training score 5', { status_notes: 'call them' });
+    addTender('fit-tracked', 'Teacher training score 5', { pipeline_status: 'Under Review' });
+    addTender('fit-manual', 'Teacher training score 5', { portal_id: 'manual' });
+
+    const report = await runTenderFitCheck({ force: true });
+    expect(report).toMatchObject({ checked: 4, movedToReview: 1, broughtBack: 0, error: null });
+    expect(tenderRow('fit-low')).toMatchObject({ fit_review: 1, fit_score: 49, fit_sector: 'Education' });
+    expect(tenderRow('fit-good').fit_review).toBe(0);
+    expect(tenderRow('fit-seen')).toMatchObject({ fit_review: 0, fit_score: 5 });
+    expect(tenderRow('fit-noted').fit_review).toBe(0);
+    expect(tenderRow('fit-tracked').fit_score).toBeNull();
+    expect(tenderRow('fit-manual').fit_score).toBeNull();
+    expect(getFitLastRun()).toMatchObject({ checked: 4, movedToReview: 1 });
+
+    // Scores are kept: nothing is asked twice until a re-check.
+    await runTenderFitCheck({ force: true });
+    expect(sent).toHaveLength(1);
+    expect(resetFitChecks()).toBe(4);
+  });
+
+  it('keeps a tender from a buyer-only group in the Inbox whatever the score', async () => {
+    saveDomainTrack(
+      { name: 'Priority organisations', positive_keywords: [], negative_keywords: [], buyer_keywords: ['PEF'] },
+      { rescore: false }
+    );
+    addTender('fit-buyer', 'Office chairs score 0', { domain_tracks: '["Priority organisations"]' });
+    await runTenderFitCheck({ force: true });
+    expect(tenderRow('fit-buyer')).toMatchObject({ fit_review: 0, fit_score: 0 });
+  });
+
+  it('brings good filtered-out listings back and protects them from the keyword cleanup', async () => {
+    addListing('fit-f-inbox', 'Student assessment score 85');
+    addListing('fit-f-review', 'Student assessment score 55');
+    addListing('fit-f-out', 'Buy vehicles score 10');
+    addListing('fit-f-closed', 'Student assessment score 90', '2020-01-01T09:00:00.000Z');
+    addListing('fit-f-deleted', 'Student assessment score 90');
+    db.prepare("INSERT INTO deleted_tenders (id, canonical_id, reason) VALUES (?, ?, 'user')").run(
+      'fit-f-deleted',
+      'fit-f-deleted'
+    );
+
+    const report = await runTenderFitCheck({ force: true });
+    expect(report).toMatchObject({ checked: 3, broughtBack: 2 });
+    expect(tenderRow('fit-f-inbox')).toMatchObject({ fit_review: 0, fit_rescued: 1, ingestion_status: 'ready' });
+    expect(tenderRow('fit-f-review')).toMatchObject({ fit_review: 1, fit_rescued: 1 });
+    expect(getTenderById('fit-f-out')).toBeNull();
+    expect(getTenderById('fit-f-closed')).toBeNull();
+    expect(getTenderById('fit-f-deleted')).toBeNull();
+    expect(db.prepare('SELECT fit_score FROM filtered_tenders WHERE id = ?').get('fit-f-out')).toEqual({
+      fit_score: 10
+    });
+
+    expect(deleteTenders(['fit-f-inbox'], 'no-track-match').keptIds).toEqual(['fit-f-inbox']);
+    expect(getTenderById('fit-f-inbox')).not.toBeNull();
+  });
+
+  it('moves nothing when the reply is unreadable, and backs off before asking again', async () => {
+    addTender('fit-a', 'Teacher training score 5');
+    setTextAiFetchForTests(async () => new Response('{"choices":[{"message":{"content":"sorry"}}]}', { status: 200 }));
+    const offPeak = Date.parse('2026-12-07T14:00:00Z');
+    const report = await runTenderFitCheck({ nowMs: offPeak });
+    expect(report.error).toBe('The AI reply could not be read.');
+    expect(tenderRow('fit-a')).toMatchObject({ fit_review: 0, fit_score: null });
+    expect((await runTenderFitCheck({ nowMs: offPeak + 60_000 })).skipped).toBe('backing_off');
+    expect(countAwaitingFit()).toBe(1);
+  });
+
+  it('asks about an unanswered tender again only on a later run', async () => {
+    addTender('fit-a', 'Teacher training score 5');
+    addTender('fit-b', 'Skipped tender');
+    answerByTitle((n, title) => (title.startsWith('Skipped') ? null : { n, fit: 90 }));
+    expect((await runTenderFitCheck({ force: true })).checked).toBe(1);
+    expect(sent).toHaveLength(1);
+    expect(countAwaitingFit()).toBe(1);
+  });
+
+  it('stops at its own monthly budget', async () => {
+    addTender('fit-a', 'Teacher training score 5');
+    setFitMonthlyCapUsd(0.0001);
+    recordAiUsage({
+      toolId: 'tender_fit',
+      provider: 'openai',
+      model: 'deepseek-flash',
+      promptTokens: 1_000_000,
+      cacheHitTokens: 0,
+      cacheMissTokens: 1_000_000,
+      completionTokens: 0
+    });
+    expect((await runTenderFitCheck({ force: true })).skipped).toBe('budget_used');
+    expect(sent).toHaveLength(0);
+  });
+});

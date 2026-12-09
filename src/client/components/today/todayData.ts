@@ -1,5 +1,6 @@
 import type { KnowledgeCard, PortalHealth, Tender, OpportunityStatus } from '../../../shared/types';
 import { isInboxTenderStatus } from '../../../shared/types';
+import { isReviewTender } from '../../../shared/tenderFit';
 import { isPortalOffline } from '../../utils/format';
 
 /*
@@ -45,7 +46,7 @@ export function closingWithinDays(tenders: Tender[], days: number, now: number):
 export function newMatchesSince(tenders: Tender[], hours: number, now: number): Tender[] {
   const start = now - hours * HOUR;
   return tenders
-    .filter(t => isInboxTenderStatus(t.pipeline_status))
+    .filter(t => isInboxTenderStatus(t.pipeline_status) && !isReviewTender(t))
     .filter(t => {
       const ms = timeOf(t.created_at);
       return Number.isFinite(ms) && ms >= start && ms <= now + HOUR;

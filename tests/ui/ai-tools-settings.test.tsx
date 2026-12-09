@@ -291,7 +291,7 @@ describe('Settings & data > AI Tools', () => {
       'auto_brief',
       'tender_summary',
       'keyword_assist',
-      'worth_a_look',
+      'tender_fit',
       'scraper_heal',
       'vision_ocr'
     ]) {

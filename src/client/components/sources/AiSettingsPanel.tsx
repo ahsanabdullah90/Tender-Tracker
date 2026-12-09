@@ -12,6 +12,7 @@ import { AiScanKeywordSection } from './AiScanKeywordSection';
 import { IngestBudgetsSection } from './IngestBudgetsSection';
 import { AiProcessingWindowsSection } from './AiProcessingWindowsSection';
 import { AiUsageSection } from './AiUsageSection';
+import { TenderFitSection } from './TenderFitSection';
 
 interface AiSettingsPanelProps {
   storage: StorageSummary | null;
@@ -22,7 +23,7 @@ interface AiSettingsPanelProps {
   onDirtyChange?: (dirty: boolean) => void;
 }
 
-type SectionId = 'connections' | 'routing' | 'keywords' | 'budgets' | 'windows' | 'usage';
+type SectionId = 'connections' | 'routing' | 'fit' | 'keywords' | 'budgets' | 'windows' | 'usage';
 
 /** Settings & data > AI Tools: one card per AI connection, then which AI each feature uses, then limits. */
 export function AiSettingsPanel({
@@ -49,6 +50,7 @@ export function AiSettingsPanel({
       setSectionDirty(prev => (Boolean(prev[id]) === value ? prev : { ...prev, [id]: value }));
     return {
       routing: make('routing'),
+      fit: make('fit'),
       keywords: make('keywords'),
       budgets: make('budgets'),
       windows: make('windows'),
@@ -102,6 +104,14 @@ export function AiSettingsPanel({
         onSaved={onToolModelsSaved}
         onMessage={onMessage}
         onDirtyChange={sectionReporters.routing}
+        className={SETTINGS_WIDE_SECTION_CLASS}
+      />
+
+      <TenderFitSection
+        status={storage?.ai_fit}
+        onChange={ai_fit => onStorageChange(prev => (prev ? { ...prev, ai_fit } : prev))}
+        onMessage={onMessage}
+        onDirtyChange={sectionReporters.fit}
         className={SETTINGS_WIDE_SECTION_CLASS}
       />
 

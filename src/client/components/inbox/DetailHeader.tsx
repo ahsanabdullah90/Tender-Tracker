@@ -13,6 +13,7 @@ import {
   TriangleAlert
 } from 'lucide-react';
 import type { Tender } from '../../../shared/types';
+import { isReviewTender } from '../../../shared/tenderFit';
 import { isSafeHttpUrl } from '../../../shared/documentUtils';
 import { Button, Chip, MenuButton } from '../../ui';
 import { BidFolderButton } from './BidFolderButton';
@@ -50,6 +51,8 @@ interface DetailHeaderProps {
   onTrack?: () => void;
   onWatch?: () => void;
   onPass?: () => void;
+  /** Offered on a tender in the Review list (AI fit check). */
+  onKeepInInbox?: () => void;
   onSetResultDate?: (date: string | null) => void;
   onConfirmReview: () => void;
   onToggleBookmark: () => void;
@@ -74,6 +77,7 @@ export function DetailHeader({
   onTrack,
   onWatch,
   onPass,
+  onKeepInInbox,
   onSetResultDate,
   onConfirmReview,
   onToggleBookmark,
@@ -113,6 +117,17 @@ export function DetailHeader({
               </Button>
             )}
           </span>
+        </div>
+      )}
+      {onKeepInInbox && isReviewTender(tender) && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">
+          <span className="font-semibold">
+            In Review: AI fit {tender.fit_score ?? 'not scored'}
+            {tender.fit_reason ? `. ${tender.fit_reason}` : ''}
+          </span>
+          <Button variant="secondary" size="sm" onClick={onKeepInInbox}>
+            Move to Inbox
+          </Button>
         </div>
       )}
       <div className="text-body-sm text-ink-muted">

@@ -46,6 +46,7 @@ const SORT_LABELS: Record<InboxSortBy, string> = {
   urgency: 'Closing soonest',
   priority: 'Priority',
   score: 'Best match',
+  fit: 'AI fit',
   newest: 'Newest'
 };
 
@@ -355,6 +356,7 @@ export function InboxFilterBar(props: InboxFilterBarProps) {
                   <option value="urgency">{SORT_LABELS.urgency}</option>
                   <option value="priority">{SORT_LABELS.priority}</option>
                   <option value="score">{SORT_LABELS.score}</option>
+                  <option value="fit">{SORT_LABELS.fit}</option>
                   <option value="newest">{SORT_LABELS.newest}</option>
                 </select>
               </label>

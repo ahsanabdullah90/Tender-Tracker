@@ -103,8 +103,11 @@ export function InboxEmpty({
   filtering,
   hiddenClosedCount,
   showClosedTenders,
-  onShowClosed
+  onShowClosed,
+  review = false
 }: {
+  /** The Review list of the AI fit check is open. */
+  review?: boolean;
   filtering: boolean;
   hiddenClosedCount: number;
   showClosedTenders: boolean;
@@ -115,13 +118,15 @@ export function InboxEmpty({
     <Panel className="flex-1">
       <EmptyState
         icon={<Inbox className="h-8 w-8" />}
-        title={filtering ? 'Nothing matches these filters' : 'Your Inbox is clear'}
+        title={filtering ? 'Nothing matches these filters' : review ? 'Nothing in Review' : 'Your Inbox is clear'}
         body={
           closedHidden
             ? `${hiddenClosedCount} closed tender(s) are hidden because their deadline has passed.`
             : filtering
               ? 'Try removing a filter or clearing the search.'
-              : 'New tenders from your portals will appear here after the next scan.'
+              : review
+                ? 'Tenders the AI fit check is unsure about appear here.'
+                : 'New tenders from your portals will appear here after the next scan.'
         }
         action={
           closedHidden ? (

@@ -39,7 +39,7 @@ import {
   resetTextAiCooldownForTests,
   setTextAiFetchForTests
 } from '../../src/server/services/textAiClient.js';
-import { runWorthALookCheck, WORTH_A_LOOK_LAST_RUN_SETTING } from '../../src/server/services/worthALook.js';
+import { runTenderFitCheck } from '../../src/server/services/tenderFit.js';
 
 function makeJsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -68,7 +68,6 @@ describe('Phases 3 & 4: Deep RFP Context, AI Studio Automation, Telemetry, Spend
     setAiDailySpendCapUsd(null);
     setAiOffPeakBatchOnly(false);
     setAutoPrepareOnTrackEnabled(false);
-    setAppSetting(WORTH_A_LOOK_LAST_RUN_SETTING, null);
     setAppSetting('gemini_api_key', null);
   });
 
@@ -370,7 +369,7 @@ describe('Phases 3 & 4: Deep RFP Context, AI Studio Automation, Telemetry, Spend
   });
 
   it('tracks tokens, cache hits & cost in ai_usage_logs, exposes GET /api/ai/usage & /api/storage, and enforces dailySpendCapUsd', async () => {
-    expect(getSchemaVersion(db)).toBe(15);
+    expect(getSchemaVersion(db)).toBe(16);
 
     let fetchCount = 0;
     setTextAiFetchForTests(async () => {
@@ -468,7 +467,7 @@ describe('Phases 3 & 4: Deep RFP Context, AI Studio Automation, Telemetry, Spend
     expect(getAiUsageSummary().today.calls).toBe(3); // Probe call did NOT increment telemetry
   });
 
-  it('defers Worth-a-Look check to DeepSeek off-peak UTC window when offPeakBatchOnly is enabled', async () => {
+  it('defers the tender fit check to the DeepSeek off-peak UTC window', async () => {
     expect(isWithinDeepSeekOffPeakUtc(Date.parse('2026-12-07T03:00:00Z'))).toBe(false); // Mon morning peak (08:00 PKT)
     expect(isWithinDeepSeekOffPeakUtc(Date.parse('2026-12-07T07:00:00Z'))).toBe(false); // Mon afternoon peak (12:00 PKT)
     expect(isWithinDeepSeekOffPeakUtc(Date.parse('2026-12-07T10:00:00Z'))).toBe(true); // Mon off-peak (15:00 PKT)
@@ -479,28 +478,26 @@ describe('Phases 3 & 4: Deep RFP Context, AI Studio Automation, Telemetry, Spend
        VALUES ('filt-p34-1', 'filt-p34-1', 'Solar Inverter Supply', 'epms_ppra', 'Federal PPRA', 'https://example.com/f1', 'no_keyword')`
     ).run();
 
-    setAiOffPeakBatchOnly(true);
     let aiCalls = 0;
     setTextAiFetchForTests(async () => {
       aiCalls++;
       return makeJsonResponse({
-        choices: [{ message: { content: JSON.stringify({ fits: [1] }) } }],
+        choices: [{ message: { content: JSON.stringify({ results: [{ n: 1, fit: 20, why: 'goods only' }] }) } }],
         usage: { prompt_tokens: 120, prompt_cache_hit_tokens: 0, completion_tokens: 10 }
       });
     });
 
-    // Peak UTC time (07:00 UTC = 12:00 PKT Mon) -> defers without calling AI or stamping worth_a_look_last_run
-    const peakReport = await runWorthALookCheck({ nowMs: Date.parse('2026-12-07T07:00:00Z') });
+    // Peak UTC time (07:00 UTC = 12:00 PKT Mon) -> defers without calling the AI
+    const peakReport = await runTenderFitCheck({ nowMs: Date.parse('2026-12-07T07:00:00Z') });
     expect(peakReport.skipped).toBe('waiting_for_offpeak');
-    expect(peakReport.checked).toBe(0);
     expect(aiCalls).toBe(0);
 
-    // Off-peak UTC time (10:30 UTC = 15:30 PKT Mon) -> proceeds normally and flags tender #1
-    const offPeakReport = await runWorthALookCheck({ nowMs: Date.parse('2026-12-07T10:30:00Z') });
+    // Off-peak UTC time (10:30 UTC = 15:30 PKT Mon) -> scores the filtered-out listing
+    vi.useFakeTimers({ now: Date.parse('2026-12-07T10:30:00Z'), toFake: ['Date'] });
+    const offPeakReport = await runTenderFitCheck();
+    vi.useRealTimers();
     expect(offPeakReport.skipped).toBeUndefined();
     expect(offPeakReport.checked).toBe(1);
-    expect(offPeakReport.flagged).toBe(1);
-    expect(offPeakReport.usedAi).toBe(true);
     expect(aiCalls).toBe(1);
   });
 

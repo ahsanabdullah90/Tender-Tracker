@@ -1,0 +1,76 @@
+/** AI tender fit check endpoints (docs/13 MATCH-10): the Settings card, and "Move to Inbox" on a Review tender. */
+import { Router } from 'express';
+import { getValidatedBody, sendError, v, validateBody, type InferSchema } from './routeUtils.js';
+import {
+  countAwaitingFit,
+  countReviewTenders,
+  getFitEngine,
+  getFitLastRun,
+  getFitMonthlyCapUsd,
+  getFitMonthSpendUsd,
+  getFitProfile,
+  getTenderById,
+  moveReviewTenderToInbox,
+  recordReviewKeep,
+  resetFitChecks,
+  setFitMonthlyCapUsd,
+  setFitProfile
+} from '../db/index.js';
+import { getNextAiWindowOpenLabel, isWithinDeepSeekOffPeakUtc } from '../../shared/aiSchedule.js';
+import { FIT_MAX_MONTHLY_CAP_USD, FIT_PROFILE_MAX_CHARS, type TenderFitStatus } from '../../shared/tenderFit.js';
+import { runTenderFitCheck } from '../services/tenderFit.js';
+
+const settingsSchema = v.object({
+  profile: v.optional(v.string({ trim: true, maxLength: FIT_PROFILE_MAX_CHARS })),
+  monthlyCapUsd: v.optional(v.number({ min: 0, max: FIT_MAX_MONTHLY_CAP_USD }))
+});
+
+/** The Settings card (`GET /api/storage` -> `ai_fit`). */
+export function buildFitStatus(): TenderFitStatus {
+  const engine = getFitEngine();
+  const offPeakNow = isWithinDeepSeekOffPeakUtc();
+  return {
+    state: engine.state,
+    model: engine.model,
+    profile: getFitProfile(),
+    monthlyCapUsd: getFitMonthlyCapUsd(),
+    monthSpendUsd: getFitMonthSpendUsd(),
+    pending: countAwaitingFit(),
+    reviewCount: countReviewTenders(),
+    offPeakNow,
+    nextOffPeakLabel: offPeakNow ? null : getNextAiWindowOpenLabel({ mode: 'deepseek_offpeak', windows: [] }),
+    lastRun: getFitLastRun()
+  };
+}
+
+/** Starts a run without making the request wait for it; the run itself waits for off-peak hours. */
+function startFitCheck(): void {
+  void runTenderFitCheck().catch(err => console.warn('[TenderFit] Check failed:', err));
+}
+
+export function registerFitSettingsRoutes(router: Router): void {
+  router.put('/ai/fit', validateBody(settingsSchema), (req, res) => {
+    const body = getValidatedBody<InferSchema<typeof settingsSchema>>(res, req);
+    if (body.profile !== undefined) setFitProfile(body.profile);
+    if (body.monthlyCapUsd !== undefined) setFitMonthlyCapUsd(body.monthlyCapUsd);
+    res.json(buildFitStatus());
+  });
+
+  // "Re-check open tenders": after editing the line-of-work text.
+  router.post('/ai/fit/recheck', (_req, res) => {
+    resetFitChecks();
+    const status = buildFitStatus();
+    startFitCheck();
+    res.json(status);
+  });
+}
+
+/** Registers `/:id/fit-keep` on the tenders router. */
+export function registerFitTenderRoutes(router: Router): void {
+  router.post('/:id/fit-keep', (req, res) => {
+    const before = getTenderById(req.params.id);
+    if (!before) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+    if (moveReviewTenderToInbox(before.id)) recordReviewKeep(before);
+    res.json({ success: true, tender: getTenderById(before.id) });
+  });
+}

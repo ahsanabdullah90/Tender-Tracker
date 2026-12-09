@@ -65,6 +65,10 @@ export interface TextAiCompletionParams {
   privacyClass: 'public_tender' | 'firm_private';
   toolId?: AiToolId;
   protocolOverride?: AiToolProtocolMode;
+  /** Models to use instead of the feature's resolved ones; usage is still recorded. */
+  models?: string[];
+  /** Turns off DeepSeek's thinking mode (on by default and billed as output) for simple scoring. */
+  disableThinking?: boolean;
   /** Claude 5-family thinking effort; defaults to low (medium for Proposal Studio and Gap Analysis). */
   effort?: AnthropicEffort;
   /** Receives a short, key-free reason for each failed attempt (used by the connection Test buttons). */
@@ -109,7 +113,9 @@ export async function callTextAiCompletionDetailed(
   }
   const apiKey = (configOverride?.apiKey ?? resolved.apiKey)?.trim();
   const baseUrl = (configOverride?.baseUrl ?? resolved.baseUrl).trim().replace(/\/+$/, '');
-  const models = configOverride?.model?.trim() ? [configOverride.model.trim()] : resolved.candidateModels;
+  const models = configOverride?.model?.trim()
+    ? [configOverride.model.trim()]
+    : (params.models ?? resolved.candidateModels);
   const protocolOverride = configOverride?.protocol ?? params.protocolOverride ?? resolved.protocol;
 
   if (!apiKey || !baseUrl || models.length === 0) {
@@ -167,6 +173,10 @@ export async function callTextAiCompletionDetailed(
       }
       if (typeof params.maxTokens === 'number' && params.maxTokens > 0) {
         body.max_tokens = params.maxTokens;
+      }
+      // Only DeepSeek's own API is sent the field; other gateways may reject unknown ones.
+      if (params.disableThinking && /deepseek\.com/i.test(baseUrl)) {
+        body.thinking = { type: 'disabled' };
       }
     }
 

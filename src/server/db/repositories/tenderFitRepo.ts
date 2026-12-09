@@ -1,0 +1,219 @@
+/**
+ * Storage of the AI tender fit check (docs/13 MATCH-10): which tenders and filtered-out listings still
+ * need a score, saving verdicts, the Review list, and the check's own settings and monthly spend.
+ */
+import { db, safeJsonParse } from '../connection.js';
+import {
+  DEFAULT_FIT_PROFILE,
+  FIT_DEFAULT_MONTHLY_CAP_USD,
+  FIT_MAX_MONTHLY_CAP_USD,
+  FIT_PROFILE_MAX_CHARS,
+  type FitEngineState,
+  type FitRunSummary
+} from '../../../shared/tenderFit.js';
+import { DEEPSEEK_V4_DEFAULT_MODEL, type AiProviderId } from '../../../shared/aiTools.js';
+import { getPktDateKey } from '../../../shared/pktDate.js';
+import type { FitListing, FitVerdict } from '../../domain/tenderFit.js';
+import { OPERATOR_ENGAGED_SQL } from '../../domain/tenderRemoval.js';
+import type { CountRow } from '../rowTypes.js';
+import { getAppSetting, setAppSetting } from './appSettingsRepo.js';
+import { resolveTextAiConfigForTool } from './aiConfigRepo.js';
+import { restoreFilteredTender } from './filteredRestoreRepo.js';
+
+export const FIT_PROFILE_SETTING = 'ai_fit_profile';
+export const FIT_MONTHLY_CAP_SETTING = 'ai_fit_monthly_cap_usd';
+export const FIT_LAST_RUN_SETTING = 'ai_fit_last_run';
+
+/** An undated filtered-out listing is only worth scoring while a portal still shows it. */
+const UNDATED_LISTING_SEEN_DAYS = 14;
+
+const OPEN_SQL = `(closing_date IS NULL OR julianday(closing_date) IS NULL OR julianday(closing_date) >= julianday('now'))`;
+
+const AWAITING_TENDERS_SQL = `FROM tenders
+  WHERE COALESCE(ingestion_status, 'ready') = 'ready' AND pipeline_status = 'New Opportunity'
+    AND fit_checked_at IS NULL AND portal_id != 'manual' AND slimmed_at IS NULL AND ${OPEN_SQL}`;
+
+/** Listings the operator deleted are never scored, and so never brought back. */
+const AWAITING_LISTINGS_SQL = `FROM filtered_tenders f
+  WHERE f.fit_checked_at IS NULL AND ${OPEN_SQL.replace(/closing_date/g, 'f.closing_date')}
+    AND (f.closing_date IS NOT NULL OR julianday('now') - julianday(f.last_seen_at) <= ${UNDATED_LISTING_SEEN_DAYS})
+    AND NOT EXISTS (SELECT 1 FROM tenders t WHERE t.id = f.id AND COALESCE(t.ingestion_status, 'ready') != 'awaiting_scope')
+    AND NOT EXISTS (SELECT 1 FROM deleted_tenders d
+                    WHERE (d.id = f.id OR d.canonical_id = f.canonical_id) AND d.reason = 'user')`;
+
+export interface FitTenderCandidate extends FitListing {
+  id: string;
+  domain_tracks: string[];
+  matched_keywords: string[];
+  fit_rescued: number;
+}
+
+export type FitListingCandidate = FitListing & { id: string };
+
+export function getTendersAwaitingFit(limit: number): FitTenderCandidate[] {
+  const rows = db
+    .prepare(
+      `SELECT id, title, organization, description, location, estimated_value, domain_tracks, matched_keywords, fit_rescued
+       ${AWAITING_TENDERS_SQL} ORDER BY created_at DESC, id ASC LIMIT ?`
+    )
+    .all(limit) as (Omit<FitTenderCandidate, 'domain_tracks' | 'matched_keywords'> & {
+    domain_tracks: string | null;
+    matched_keywords: string | null;
+  })[];
+  return rows.map(r => ({
+    ...r,
+    domain_tracks: safeJsonParse<string[]>(r.domain_tracks, []),
+    matched_keywords: safeJsonParse<string[]>(r.matched_keywords, [])
+  }));
+}
+
+export function getListingsAwaitingFit(limit: number): FitListingCandidate[] {
+  return db
+    .prepare(
+      `SELECT f.id, f.title, f.organization, f.description, f.location, f.estimated_value
+       ${AWAITING_LISTINGS_SQL} ORDER BY f.had_wanted_word DESC, f.filtered_at DESC, f.id ASC LIMIT ?`
+    )
+    .all(limit) as FitListingCandidate[];
+}
+
+export function countAwaitingFit(): number {
+  const count = (from: string) => (db.prepare(`SELECT COUNT(*) AS c ${from}`).get() as CountRow).c;
+  return count(AWAITING_TENDERS_SQL) + count(AWAITING_LISTINGS_SQL);
+}
+
+const verdictValues = (v: FitVerdict) => [v.score, v.reason, v.sector, v.workType] as const;
+const SET_VERDICT_SQL =
+  'fit_score = ?, fit_reason = ?, fit_sector = ?, fit_work_type = ?, fit_checked_at = CURRENT_TIMESTAMP';
+
+/**
+ * Saves a tender's score and places it. The Review flag is left as it is for a tender the operator
+ * has acted on, checked in the same statement so an action taken during the AI call still wins.
+ * Returns true when the tender moved into Review.
+ */
+export function saveTenderFit(id: string, verdict: FitVerdict, review: boolean): boolean {
+  const isInReview = () =>
+    (db.prepare('SELECT fit_review FROM tenders WHERE id = ?').get(id) as { fit_review: number } | undefined)
+      ?.fit_review === 1;
+  const wasInReview = isInReview();
+  db.prepare(
+    `UPDATE tenders SET ${SET_VERDICT_SQL},
+       fit_review = CASE WHEN ${OPERATOR_ENGAGED_SQL} THEN fit_review ELSE ? END
+     WHERE id = ?`
+  ).run(...verdictValues(verdict), review ? 1 : 0, id);
+  return !wasInReview && isInReview();
+}
+
+export function saveListingFit(id: string, verdict: FitVerdict): void {
+  db.prepare(`UPDATE filtered_tenders SET ${SET_VERDICT_SQL} WHERE id = ?`).run(...verdictValues(verdict), id);
+}
+
+/**
+ * Brings a filtered-out listing back because it fits: into the Inbox, or into Review. The keyword
+ * rules do not remove it again (`fit_rescued`). Returns false when it is no longer on the list.
+ */
+export function rescueFilteredListing(id: string, verdict: FitVerdict, review: boolean): boolean {
+  return db.transaction(() => {
+    if (!restoreFilteredTender(id, { byOperator: false })) return false;
+    db.prepare(`UPDATE tenders SET ${SET_VERDICT_SQL}, fit_review = ?, fit_rescued = 1 WHERE id = ?`).run(
+      ...verdictValues(verdict),
+      review ? 1 : 0,
+      id
+    );
+    return true;
+  })();
+}
+
+/** "Move to Inbox" on a Review tender: it stays in the Inbox for good (`restored_at`). */
+export function moveReviewTenderToInbox(id: string): boolean {
+  return (
+    db
+      .prepare('UPDATE tenders SET fit_review = 0, restored_at = CURRENT_TIMESTAMP WHERE id = ? AND fit_review = 1')
+      .run(id).changes > 0
+  );
+}
+
+export function countReviewTenders(): number {
+  return (
+    db
+      .prepare(
+        `SELECT COUNT(*) AS c FROM tenders WHERE fit_review = 1 AND pipeline_status = 'New Opportunity'
+         AND COALESCE(ingestion_status, 'ready') = 'ready' AND ${OPEN_SQL}`
+      )
+      .get() as CountRow
+  ).c;
+}
+
+/** Marks every open tender and filtered-out listing for a fresh score; old scores show until replaced. */
+export function resetFitChecks(): number {
+  db.transaction(() => {
+    db.prepare(`UPDATE tenders SET fit_checked_at = NULL WHERE pipeline_status = 'New Opportunity'`).run();
+    db.prepare('UPDATE filtered_tenders SET fit_checked_at = NULL').run();
+  })();
+  return countAwaitingFit();
+}
+
+/** Titles of recent Inbox decisions, newest first: what the operator pursued and passed on. Bulk clean-ups say nothing. */
+export function getFitExamples(limit = 10): { pursued: string[]; passed: string[] } {
+  const titles = (decisions: string) =>
+    (
+      db
+        .prepare(
+          `SELECT title FROM triage_decisions
+           WHERE decision IN (${decisions}) AND source != 'bulk' AND TRIM(COALESCE(title, '')) != ''
+           GROUP BY title ORDER BY MAX(decided_at) DESC, MAX(rowid) DESC LIMIT ?`
+        )
+        .all(limit) as { title: string }[]
+    ).map(r => r.title);
+  return { pursued: titles("'track', 'keep'"), passed: titles("'pass'") };
+}
+
+export function getFitProfile(): string {
+  return getAppSetting(FIT_PROFILE_SETTING)?.trim() || DEFAULT_FIT_PROFILE;
+}
+
+/** A blank text restores the default. */
+export function setFitProfile(text: string): string {
+  setAppSetting(FIT_PROFILE_SETTING, text.trim().slice(0, FIT_PROFILE_MAX_CHARS) || null);
+  return getFitProfile();
+}
+
+export function getFitMonthlyCapUsd(): number {
+  const value = parseFloat(getAppSetting(FIT_MONTHLY_CAP_SETTING) || '');
+  return Number.isFinite(value) && value >= 0 ? value : FIT_DEFAULT_MONTHLY_CAP_USD;
+}
+
+/** 0 stops the check from spending anything. */
+export function setFitMonthlyCapUsd(usd: number): number {
+  const clamped = Math.min(FIT_MAX_MONTHLY_CAP_USD, Math.max(0, Math.round(usd * 100) / 100));
+  setAppSetting(FIT_MONTHLY_CAP_SETTING, String(clamped));
+  return clamped;
+}
+
+export function getFitMonthSpendUsd(pktDate: string = getPktDateKey()): number {
+  const row = db
+    .prepare(
+      `SELECT COALESCE(SUM(estimated_cost_usd), 0) AS spend FROM ai_usage_logs
+       WHERE tool_id = 'tender_fit' AND pkt_date LIKE ?`
+    )
+    .get(`${pktDate.slice(0, 7)}%`) as { spend: number };
+  return Number(row.spend.toFixed(6));
+}
+
+export function getFitLastRun(): FitRunSummary | null {
+  return safeJsonParse<FitRunSummary | null>(getAppSetting(FIT_LAST_RUN_SETTING), null);
+}
+
+export function setFitLastRun(summary: FitRunSummary): void {
+  setAppSetting(FIT_LAST_RUN_SETTING, JSON.stringify(summary));
+}
+
+/**
+ * Whether the check can run, and with which model. On DeepSeek it uses the cheap Flash model unless a
+ * model is set for the feature, whatever model the connection itself uses.
+ */
+export function getFitEngine(): { state: FitEngineState; connection: AiProviderId; model: string } {
+  const cfg = resolveTextAiConfigForTool('tender_fit');
+  const model = !cfg.hasExplicitModel && cfg.connection === 'deepseek' ? DEEPSEEK_V4_DEFAULT_MODEL : cfg.model;
+  const state: FitEngineState = !cfg.enabled ? 'off' : cfg.apiKey ? 'ok' : 'not_connected';
+  return { state, connection: cfg.connection, model };
+}

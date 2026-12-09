@@ -48,6 +48,7 @@ import {
   toastAlertsSchema
 } from './systemSchemas.js';
 import { buildAiConnectionsSummary, buildVisionStatus, registerAiRoutes } from './systemAiRoutes.js';
+import { buildFitStatus, registerFitSettingsRoutes } from './tenderFitRoutes.js';
 import { registerExportRoutes } from './systemExportRoutes.js';
 import { registerBackupRoutes } from './systemBackupRoutes.js';
 import { registerDigestRoutes } from './systemDigestRoutes.js';
@@ -147,6 +148,7 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
       // One entry per AI connection (masked keys only) and which connection each AI feature uses.
       ai_connections: buildAiConnectionsSummary(),
       ai_tool_models: getTextAiToolModels(),
+      ai_fit: buildFitStatus(),
       ...buildVisionStatus(),
       session_logs: listSessionLogs(),
       failed_doc_jobs: listFailedDocumentJobs(50),
@@ -227,6 +229,7 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
 
   // 4. Google AI Studio (Gemini API) & Multi-Model Text/Vision AI Routes
   registerAiRoutes(router);
+  registerFitSettingsRoutes(router);
 
   // 5. Local Hybrid Embedding Engine Status
   router.get('/system/embedding-status', (_req, res) => {

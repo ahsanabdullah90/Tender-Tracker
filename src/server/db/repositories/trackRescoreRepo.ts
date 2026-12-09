@@ -46,6 +46,7 @@ type RescoreTenderRow = Pick<
   | 'viewed'
   | 'status_notes'
   | 'restored_at'
+  | 'fit_rescued'
   | 'ingestion_status'
   | 'domain_tracks'
   | 'matched_keywords'
@@ -81,7 +82,7 @@ export function reScoreTendersAgainstTracks(): RescoreResult {
   const tenders = db
     .prepare(
       `SELECT id, title, description, organization, reference_no, extracted_text, embedding,
-              portal_id, pipeline_status, is_bookmarked, viewed, status_notes, restored_at, ingestion_status,
+              portal_id, pipeline_status, is_bookmarked, viewed, status_notes, restored_at, fit_rescued, ingestion_status,
               domain_tracks, matched_keywords, match_score, semantic_score, canonical_id, portal_name,
               direct_url, publish_date, closing_date, estimated_value, location, attachment_urls
        FROM tenders
@@ -150,8 +151,9 @@ export function reScoreTendersAgainstTracks(): RescoreResult {
       if (tender.ingestion_status === 'awaiting_scope' && matchedTracks.length > 0) {
         nextIngestionStatus = 'ready';
       } else if (visible && matchedTracks.length === 0) {
-        // A tender the operator opened, bookmarked, noted or tracked stays visible (MATCH-6).
-        if (!isOperatorEngaged(tender)) nextIngestionStatus = 'awaiting_scope';
+        // A tender the operator opened, bookmarked, noted or tracked stays visible (MATCH-6), as does
+        // one the AI fit check brought back (MATCH-10).
+        if (!isOperatorEngaged(tender) && !tender.fit_rescued) nextIngestionStatus = 'awaiting_scope';
         else if (safeJsonParse<string[]>(tender.domain_tracks, []).length > 0) keptEngaged++;
       }
 

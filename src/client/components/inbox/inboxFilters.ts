@@ -15,7 +15,7 @@ export interface PortalSummaryItem {
  * Kept free of React so it can be unit-tested and memoised with complete dependencies.
  */
 
-export type InboxSortBy = 'urgency' | 'priority' | 'score' | 'newest';
+export type InboxSortBy = 'urgency' | 'priority' | 'score' | 'fit' | 'newest';
 
 const DAY_MS = 86_400_000;
 const URGENT_WINDOW_MS = 48 * 3_600_000;
@@ -121,7 +121,7 @@ export function filterInboxTenders(tenders: Tender[], f: InboxListFilters): Tend
   });
 }
 
-/** Sorts by priority, best match, newest, or urgency (soonest open deadline, then closed, then undated). */
+/** Sorts by priority, best match, AI fit, newest, or urgency (soonest open deadline, then closed, then undated). */
 export function sortInboxTenders(tenders: Tender[], sortBy: InboxSortBy, now: number): Tender[] {
   const list = [...tenders];
   if (sortBy === 'priority') {
@@ -129,6 +129,7 @@ export function sortInboxTenders(tenders: Tender[], sortBy: InboxSortBy, now: nu
     return list.sort((a, b) => (scores.get(b.id) ?? 0) - (scores.get(a.id) ?? 0));
   }
   if (sortBy === 'score') return list.sort((a, b) => (b.match_score || 0) - (a.match_score || 0));
+  if (sortBy === 'fit') return list.sort((a, b) => (b.fit_score ?? -1) - (a.fit_score ?? -1));
   if (sortBy === 'newest') {
     const time = (t: Tender) => {
       const at = t.publish_date || t.created_at;

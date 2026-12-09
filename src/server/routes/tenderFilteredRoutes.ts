@@ -16,7 +16,6 @@ const listSchema = v.object({
   portal: v.optional(v.string({ trim: true, maxLength: 80 })),
   reason: v.optional(v.oneOf(FILTERED_REASONS)),
   wantedOnly: v.optional(v.queryBoolean()),
-  worthOnly: v.optional(v.queryBoolean()),
   limit: v.optional(v.string({ trim: true, maxLength: 6 })),
   offset: v.optional(v.string({ trim: true, maxLength: 9 }))
 });
@@ -40,7 +39,6 @@ export function registerFilteredTenderRoutes(router: Router): void {
         portalId: query.portal || undefined,
         reason: query.reason,
         wantedOnly: query.wantedOnly,
-        worthOnly: query.worthOnly,
         limit: toInt(query.limit, 50),
         offset: toInt(query.offset, 0)
       })

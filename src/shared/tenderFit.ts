@@ -1,0 +1,100 @@
+/**
+ * AI tender fit check (docs/13 MATCH-10): a cheap AI model scores each open tender 0-100 against the
+ * operator's line of work. The thresholds and defaults here are shared by the server and the client.
+ */
+
+/** A keyword-matched tender scoring below this moves from the Inbox to Review. */
+export const FIT_KEEP_MIN = 50;
+/** A tender the keywords left out is brought back to Review from this score... */
+export const FIT_RESCUE_REVIEW_MIN = 50;
+/** ...and straight to the Inbox from this score. */
+export const FIT_RESCUE_INBOX_MIN = 70;
+
+export const FIT_DEFAULT_MONTHLY_CAP_USD = 3;
+export const FIT_MAX_MONTHLY_CAP_USD = 100;
+export const FIT_PROFILE_MAX_CHARS = 3000;
+
+/** The operator-approved starting text; editable in Settings & data > AI Tools. */
+export const DEFAULT_FIT_PROFILE =
+  'We are a Pakistan-based education and development firm. We bid on: education-sector consultancy ' +
+  '(third-party validation and monitoring, evaluations, baseline and endline surveys, feasibility studies, ' +
+  'technical assistance); curriculum, textbook, teacher-training and student-assessment work; learning ' +
+  'platforms, LMS and EdTech; running or managing public schools under PPP, and non-formal or accelerated ' +
+  'learning programmes; construction, repair and upgrading of school, college and university buildings; ' +
+  'technical and vocational (TVET) training as a training service provider; solar and clean-energy ' +
+  'installations; and software, digitisation and IT systems for government. We do not bid on medical, ' +
+  'hospital, legal or audit work, on goods-only purchases such as vehicles, furniture or general equipment, ' +
+  'or on construction that is not for education buildings.';
+
+export const FIT_SECTORS = [
+  'Education',
+  'Skills & TVET',
+  'EdTech & IT',
+  'Solar & Energy',
+  'Buildings & Civil',
+  'Roads & Transport',
+  'Water & Sanitation',
+  'Health',
+  'Goods & Equipment',
+  'Other'
+] as const;
+
+export const FIT_WORK_TYPES = [
+  'Consultancy',
+  'Feasibility',
+  'Supervision',
+  'Training',
+  'Operations',
+  'Design',
+  'Construction',
+  'Repair',
+  'Supply',
+  'Software',
+  'Other'
+] as const;
+
+/** The fit fields on a tender: the score 0-100 against the line of work, and what the check said. */
+export interface TenderFitFields {
+  fit_score?: number | null;
+  fit_reason?: string | null;
+  fit_sector?: string | null;
+  fit_work_type?: string | null;
+  fit_checked_at?: string | null;
+  /** 1 while the tender is in the Inbox's Review list. */
+  fit_review?: number;
+  /** 1 when the check brought it back from the Filtered out list. */
+  fit_rescued?: number;
+}
+
+/** Why the check is not running; `ok` when it is. */
+export type FitEngineState = 'ok' | 'off' | 'not_connected';
+
+/** What the last run that did something reported. */
+export interface FitRunSummary {
+  at: string;
+  checked: number;
+  movedToReview: number;
+  broughtBack: number;
+  error: string | null;
+}
+
+/** `GET /api/storage` -> `ai_fit`: the Settings card. */
+export interface TenderFitStatus {
+  state: FitEngineState;
+  model: string;
+  profile: string;
+  monthlyCapUsd: number;
+  monthSpendUsd: number;
+  /** Open tenders and filtered-out listings still waiting for a score. */
+  pending: number;
+  reviewCount: number;
+  offPeakNow: boolean;
+  /** When the next off-peak period starts (PKT); null while it is off-peak. */
+  nextOffPeakLabel: string | null;
+  lastRun: FitRunSummary | null;
+}
+
+/** True for a tender shown in the Inbox's Review list: scored low (or only a possible fit) and not yet decided. */
+export function isReviewTender(t: { pipeline_status?: string | null; fit_review?: number | null }): boolean {
+  return t.pipeline_status === 'New Opportunity' && t.fit_review === 1;
+}

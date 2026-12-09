@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isInboxTenderStatus } from '../../shared/types';
+import { isReviewTender } from '../../shared/tenderFit';
 import type { InboxScreenProps } from './inbox/inboxScreenProps';
 import { Panel, errorMessageOf, useToast, type LoadState } from '../ui';
 import { DeadlineRunway, Detail, AddTenderModal } from './inbox';
@@ -41,6 +42,8 @@ import { useInboxTriage } from './inbox/useInboxTriage';
 import { priorityScore } from './inbox/priority';
 import { isOtherCategoryTender, passSeenTargets } from './inbox/inboxDashboardModel';
 import { useInboxHome } from './inbox/useInboxHome';
+import { useReviewView } from './inbox/useReviewView';
+import { InboxViewTabs } from './inbox/InboxViewTabs';
 
 export { Detail, getTenderDocProcessingState, deadlineProvenance, humanReviewReason, asList, useTick } from './inbox';
 
@@ -98,9 +101,12 @@ export function InboxScreen(props: InboxScreenProps) {
   );
 
   // Base list of live Inbox tenders excluding manually deleted and pipeline-stage items
-  const inboxTenders = useMemo(() => {
+  const liveTenders = useMemo(() => {
     return tenders.filter(t => !deletedIds.has(t.id) && isInboxTenderStatus(t.pipeline_status));
   }, [tenders, deletedIds]);
+  const review = useReviewView(liveTenders, props.onTenderUpdated);
+  const { view, setView, showListOf, inboxTenders } = review;
+  const inReview = view === 'review';
   const home = useInboxHome({
     startOnDashboard: Boolean(props.startOnDashboard),
     inboxTenders,
@@ -115,7 +121,8 @@ export function InboxScreen(props: InboxScreenProps) {
     onSearchChange: props.onSearchChange,
     setSortBy
   });
-  const { otherOnly, setOtherOnly, showDashboard, shownTopPicks, setHomeView } = home;
+  const { otherOnly, setOtherOnly, shownTopPicks, setHomeView } = home;
+  const showDashboard = home.showDashboard && !inReview;
 
   // A focus request (from the command palette or Today) is an event from the parent: apply it, then
   // tell the parent it was consumed, which must happen after render.
@@ -126,16 +133,18 @@ export function InboxScreen(props: InboxScreenProps) {
       if (target) {
         // oxlint-disable-next-line react/set-state-in-effect -- applies a one-shot focus event, then acknowledges it
         setWatchingOnly(target.pipeline_status === 'Watching');
+        setView(isReviewTender(target) ? 'review' : 'inbox');
       }
       setHomeView('list');
       setSelectedId(focusId);
       onFocusConsumed?.();
     }
-  }, [focusId, tenders, onFocusConsumed, setHomeView]);
+  }, [focusId, tenders, onFocusConsumed, setHomeView, setView]);
 
+  const listTenders = inReview ? review.reviewTenders : inboxTenders;
   const activeTenders = useMemo(
-    () => (otherOnly ? inboxTenders.filter(t => isOtherCategoryTender(t, tracks)) : inboxTenders),
-    [inboxTenders, otherOnly, tracks]
+    () => (otherOnly ? listTenders.filter(t => isOtherCategoryTender(t, tracks)) : listTenders),
+    [listTenders, otherOnly, tracks]
   );
   const runwayCount = useMemo(() => countRunwayTenders(activeTenders), [activeTenders]);
 
@@ -214,6 +223,7 @@ export function InboxScreen(props: InboxScreenProps) {
       was_top_pick: shownTopPicks.current.has(t.id)
     }),
     onUndone: t => {
+      showListOf(t);
       setWatchingOnly(t.pipeline_status === 'Watching');
       setSelectedId(t.id);
     }
@@ -295,7 +305,7 @@ export function InboxScreen(props: InboxScreenProps) {
         archivingExpired={bulk.archivingExpired}
         bulkBusy={bulk.bulkBusy}
         onArchiveExpired={() => bulk.requestBulk('archive', expiredTenders)}
-        exportCsvUrl={exportCsvUrl}
+        exportCsvUrl={inReview ? null : exportCsvUrl}
         onAddTender={() => setAddingManual(true)}
         onOpenShortcuts={() => setShortcutsOpen(true)}
         filteredOut={props.filteredOut}
@@ -304,7 +314,17 @@ export function InboxScreen(props: InboxScreenProps) {
         headerActions={props.headerActions}
       />
 
-      {props.startOnDashboard && !showDashboard && (
+      <InboxViewTabs
+        view={view}
+        inboxCount={inboxTenders.length}
+        reviewCount={review.reviewTenders.length}
+        onChange={next => {
+          setView(next);
+          setWatchingOnly(false);
+        }}
+      />
+
+      {props.startOnDashboard && !showDashboard && !inReview && (
         <CategoryBackBar
           title={otherOnly ? 'Other' : selectedTrack !== 'All' ? selectedTrack : 'All tenders'}
           onBack={() => home.goHome('dashboard')}
@@ -386,6 +406,7 @@ export function InboxScreen(props: InboxScreenProps) {
         />
       ) : ordered.length === 0 ? (
         <InboxEmpty
+          review={inReview}
           filtering={filtering}
           hiddenClosedCount={hiddenClosedTenders.length}
           showClosedTenders={showClosedTenders}
@@ -410,6 +431,7 @@ export function InboxScreen(props: InboxScreenProps) {
               selectedId={selected?.id ?? null}
               viewedIds={viewedIds}
               docQueue={props.docQueue}
+              fitActive={props.fitCheck?.active}
               onSelect={selectRow}
             />
           </Panel>
@@ -423,6 +445,7 @@ export function InboxScreen(props: InboxScreenProps) {
                 onTrack={() => act(selected, 'Under Review')}
                 onWatch={() => act(selected, selected.pipeline_status === 'Watching' ? 'New Opportunity' : 'Watching')}
                 onPass={() => act(selected, 'Passed')}
+                onKeepInInbox={() => void review.keepInInbox(selected)}
                 onSetResultDate={date => {
                   if (props.onSetResultDate) {
                     void props.onSetResultDate(selected.id, date);

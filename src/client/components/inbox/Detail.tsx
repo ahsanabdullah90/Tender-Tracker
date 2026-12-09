@@ -30,6 +30,7 @@ interface DetailProps {
   onPass?: () => void;
   onWatch?: () => void;
   stageActions?: React.ReactNode;
+  onKeepInInbox?: () => void;
   onSetResultDate?: (date: string | null) => void;
   onAcknowledgeCorrigendum: (logId: string) => Promise<void>;
   onSaveNotes: (tenderId: string, notes: string) => Promise<void>;
@@ -50,6 +51,7 @@ export function Detail({
   onPass,
   onWatch,
   stageActions,
+  onKeepInInbox,
   onSetResultDate,
   onAcknowledgeCorrigendum,
   onSaveNotes,
@@ -329,6 +331,7 @@ export function Detail({
         onTrack={handleTrackClick}
         onWatch={onWatch}
         onPass={onPass ? handlePassClick : undefined}
+        onKeepInInbox={onKeepInInbox}
         onSetResultDate={onSetResultDate}
         onConfirmReview={() => void handleConfirmReview()}
         onToggleBookmark={onToggleBookmark}
