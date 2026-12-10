@@ -7,8 +7,10 @@ import { apiJson } from '../../utils/apiClient';
 const OUTCOME_LABELS: Array<{ status: OpportunityStatus; label: string }> = [
   { status: 'Won', label: 'Won' },
   { status: 'Lost', label: 'Lost' },
-  { status: 'Submitted', label: 'Submitted' },
-  { status: 'Under Review', label: 'Under review' },
+  { status: 'Submitted', label: 'Applied' },
+  { status: 'Preparing Bid', label: 'In progress' },
+  { status: 'Planned', label: 'Planned' },
+  { status: 'Under Review', label: 'To be decided' },
   { status: 'Passed', label: 'Passed' }
 ];
 

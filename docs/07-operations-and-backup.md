@@ -9,20 +9,23 @@ The production operational environment contains Ahsan Abdullah's private bids, h
 2. **Atomic Write-Ahead Logging (WAL)**:
    SQLite WAL ensures database integrity even during power outages or unexpected process terminations.
 3. **No Irreversible Deletions Without Safe Confirmation**:
-   **Clear Inbox** (Settings & data → Danger zone) deletes only `New Opportunity` and `Passed` tenders that are not bookmarked; `Watching`, active pipeline stages (`Under Review`, `Preparing Bid`, `Submitted`, `Won`, `Lost`) and starred bookmarks are strictly retained. The separate erase-everything action removes all tenders and the suppression list.
+   **Clear Inbox** (Settings & data → Danger zone) deletes only `New Opportunity` and `Passed` tenders that are not bookmarked; `Watching`, active pipeline stages (`Under Review`, `Planned`, `Preparing Bid`, `Submitted`, `Won`, `Lost`) and starred bookmarks are strictly retained. The separate erase-everything action removes all tenders and the suppression list.
 
 ---
 
 ## Automated & Manual Database Backups
 
 ### Backup Creation
+
 - **Automated**: The scheduler creates daily rolling backups (`tender_tracker_YYYYMMDD.db`) and automatically prunes backups older than 15 days.
 - **Manual**: Triggered on-demand via **Settings & data → Storage & logs → Back up now** (`POST /api/backups`), creating snapshots named `tender_tracker_<timestamp>_manual.db`.
 - **Location**: Backups reside safely in `./data/backups/`.
 - **Mechanism**: Uses the SQLite online backup API through `better-sqlite3` (`db.backup()` in `backupDatabase`, `src/server/db/repositories/backupRepo.ts`). It copies the database while the app keeps running and produces a consistent copy.
 
 ### One-Click Restore from a `*_bundle.zip` (Upgrade 4.1)
+
 Every daily or manual backup also writes a companion `*_bundle.zip` holding the database, `data/firm-vault/`, `data/proposals/` and a SHA-256 `manifest.json`. To restore one without stopping the app:
+
 1. Open **Settings → Storage & logs → Backups** and click **Restore** on a `_bundle.zip` row (plain `.db` rows have no Restore button).
 2. Type `RESTORE` in the confirmation dialog and confirm. The server (`restoreBackupBundle` in `src/server/db/repositories/backupRepo.ts`, `POST /api/backups/:filename/restore`):
    - verifies the archive with `verifyBackupBundle` (`src/server/domain/zipArchive.ts`): CRC-32 per entry, every entry listed in `manifest.json` with a matching SHA-256 digest and size, only `database/`, `firm-vault/` and `proposals/` roots, exactly one SQLite file, and Zip-Slip rejection (`..`, absolute paths, drive letters, backslashes);
@@ -34,7 +37,9 @@ Every daily or manual backup also writes a companion `*_bundle.zip` holding the 
 A tampered, corrupted or unsafe bundle returns `400` and live data is not touched. Bundles kept outside `data/backups/` can be restored with `POST /api/backups/restore-upload` (`base64Data`, up to 10 MB decoded because of the 15 MB JSON body limit); larger bundles should be copied into `data/backups/` and restored from the list.
 
 ### Manual Backup Restoration (`.db` only)
+
 To restore a plain `.db` backup by hand:
+
 1. Stop the application cleanly so SQLite WAL checkpoints and closes:
    - **Desktop Tray Host:** Right-click the Tender Tracker tray icon and select **Quit Tender Tracker** (triggers graceful `/api/system/shutdown`).
    - **Console Fallback:** Press `Ctrl+C` in the terminal or terminate Node:
@@ -60,7 +65,9 @@ To restore a plain `.db` backup by hand:
 Bidding dossiers (PDFs, Word documents, scanned notices) are cached in `data/dossiers/<tenderId>/`.
 
 ### Storage Pruning, Automated Retention & Dossier Reconciliation
+
 Over months of operation, passed and expired tenders can accumulate cached files.
+
 - **Automated Retention Cycle (`src/server/services/retention.ts`)**: Runs every 5 minutes in the background (when enabled in **Settings & data → Storage & logs**):
   1. **Passed Tender Slimming**: Purges cached dossier files from disk 2 minutes after a tender is marked `Passed`, while retaining the SQLite record for 10 days post-closing so Undo and historical notes keep working.
   2. **Expired Unreviewed Cleanup**: Auto-expires unreviewed, unbookmarked, unflagged `New Opportunity` rows after the configurable grace period (default 2 days past closing) and records them in `deleted_tenders`.
@@ -74,6 +81,7 @@ Over months of operation, passed and expired tenders can accumulate cached files
 ## Daily Operational Health Checklist
 
 At the beginning of each business day:
+
 1. **Launch Tender Tracker**: Double-click **`Launch Tender Tracker.lnk`** (or **`start-tender-tracker.bat`** / **`npm run desktop`**) for the standalone window and system tray host, or run `npm run dev` during development.
 2. **Check Network Status (Sidebar Footer)**:
    - Confirm the indicator shows **`Healthy`** (`Slow` pauses deep scans and background document queues while keeping quick scans available; `Offline` pauses all network tasks cleanly). Click **Recheck** if you just switched connections.

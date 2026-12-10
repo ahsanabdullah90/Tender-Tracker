@@ -8,6 +8,7 @@ const outcomes = {
   'New Opportunity': 0,
   Watching: 0,
   'Under Review': 1,
+  Planned: 0,
   'Preparing Bid': 0,
   Submitted: 2,
   Won: 1,

@@ -87,10 +87,11 @@ export function isPortalOffline(p: PortalHealth): boolean {
   return p.status === 'selector_broken' || p.status === 'error' || p.access_mode === 'offline_broken';
 }
 
-/** Pipeline status as the board names it (Under Review reads *Reviewing*), for chips outside the board. */
+/** Pipeline status as the board names it (the OneDrive stage folder names), for chips outside the board. */
 export function pipelineStatusLabel(status: OpportunityStatus): string {
-  if (status === 'Under Review') return 'Reviewing';
-  if (status === 'Preparing Bid') return 'Preparing bid';
+  if (status === 'Under Review') return 'To Be Decided';
+  if (status === 'Preparing Bid') return 'In Progress';
+  if (status === 'Submitted') return 'Applied';
   if (status === 'New Opportunity') return 'New';
   return status;
 }

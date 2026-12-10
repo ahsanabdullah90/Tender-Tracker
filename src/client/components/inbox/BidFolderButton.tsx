@@ -6,7 +6,7 @@ import { Button } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { asErrorLike } from '../../../shared/errors.js';
 
-const TRACKED_OR_DONE = ['Under Review', 'Preparing Bid', 'Submitted', 'Won', 'Lost'];
+const TRACKED_OR_DONE = ['Under Review', 'Planned', 'Preparing Bid', 'Submitted', 'Won', 'Lost'];
 
 /** "Open folder" for a tracked bid's OneDrive folder, or "Make folder" for bids tracked before the feature. */
 export function BidFolderButton({ tender }: { tender: Tender }) {

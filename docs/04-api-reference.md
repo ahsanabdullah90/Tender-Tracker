@@ -65,7 +65,7 @@ The server responds with `application/json` unless streaming files or Server-Sen
 Returns a list of all active opportunities.
 
 - **Query Parameters**:
-  - `status` _(optional)_: Filter by pipeline status (`New Opportunity`, `Watching`, `Under Review`, `Preparing Bid`, `Submitted`, `Won`, `Lost`, `Passed`, or comma-separated list e.g. `New Opportunity,Watching`).
+  - `status` _(optional)_: Filter by pipeline status (`New Opportunity`, `Watching`, `Under Review`, `Planned`, `Preparing Bid`, `Submitted`, `Won`, `Lost`, `Passed`, or comma-separated list e.g. `New Opportunity,Watching`).
   - `track` _(optional)_: Filter by matched domain track.
   - `portal` / `portalId` _(optional)_: Filter by originating portal identifier (`epms_ppra`, `punjab_eproc`, etc.).
   - `search` _(optional)_: matched in SQL by FTS5 prefix (title, organization, reference number, portal, description and extracted PDF/DOCX text) or a substring of the short fields; when that finds fewer than 5 tenders, a semantic check on title and organization adds close matches.
@@ -99,7 +99,7 @@ Upgrade 5.2 agency intelligence from `getAgencyHistorySummary(organization, excl
 
 Deletes a single tender record and adds it to `deleted_tenders` with `reason = 'user'` so future crawls do not re-import it.
 
-- **Request Body** _(optional for `New Opportunity` / `Watching` / `Under Review` / `Preparing Bid` / `Passed`; **required** for `Submitted`, `Won`, and `Lost`)_:
+- **Request Body** _(optional for `New Opportunity` / `Watching` / `Under Review` / `Planned` / `Preparing Bid` / `Passed`; **required** for `Submitted`, `Won`, and `Lost`)_:
   ```json
   {
     "reason": "Duplicate record"
@@ -168,14 +168,15 @@ Updates the pipeline status of a tender.
     "notes": "Reviewed specifications; viable commercial opportunity."
   }
   ```
-- **Validation**: Must be one of the eight valid `TENDER_STATUSES`:
+- **Validation**: Must be one of the nine valid `TENDER_STATUSES` (board names in brackets, matching the OneDrive stage folders):
   - `New Opportunity`
   - `Watching`
-  - `Under Review`
-  - `Preparing Bid`
-  - `Submitted`
-  - `Won`
-  - `Lost` (submitted, not awarded; counts towards win rate)
+  - `Under Review` (To Be Decided)
+  - `Planned`
+  - `Preparing Bid` (In Progress)
+  - `Submitted` (Applied)
+  - `Won` (Closed)
+  - `Lost` (Closed; submitted, not awarded; counts towards win rate)
   - `Passed` (chose not to bid)
 - **Response**: `200 OK` or `400 Bad Request` (`Submitted`, `Won`, and `Lost` bids cannot be moved to `Passed` and return `400 BAD_REQUEST`; use `DELETE /api/tenders/:id` with a `reason` instead).
 - **Optional Inbox context** (for the decision log): `source` (`inbox`, `dashboard`, `top_picks` or `bulk`; default `inbox`), `priority_score` (0-100) and `was_top_pick` (boolean). An invalid value is a `400`.
@@ -183,7 +184,7 @@ Updates the pipeline status of a tender.
 
 ### OneDrive bid folders: `GET /api/tenders/bid-folders`, `PUT /api/tenders/bid-folders/settings`, `POST /api/tenders/bid-folders/sync`
 
-Tracked bids (Under Review, Preparing Bid, Submitted) get a folder in the root's `To Be Decided` stage folder with documents in `01 Tender Documents`; only an explicit Pass (`PATCH /:id/status` to `Passed`) or `DELETE /:id` sends it to the Recycle Bin; Won, Lost, Watching and New Opportunity leave it alone (`services/bidFolderSync.ts`, rules in `docs/05`).
+Tracked bids (Under Review, Planned, Preparing Bid, Submitted) get a folder in the matching stage folder (To Be Decided, Planned, In Progress, Applied; Won and Lost map to Closed, New Opportunity and Watching to To Be Decided) with documents in `01 Tender Documents`. A stage change through `PATCH /:id/status` moves the folder; a sweep that finds a folder moved on OneDrive sets the bid's stage to match (audit note `Moved on OneDrive`; Closed is never guessed and a folder is never moved out of Closed). Only an explicit Pass (`PATCH /:id/status` to `Passed`) or `DELETE /:id` sends a folder to the Recycle Bin (`services/bidFolderSync.ts`, `services/bidFolderStageSync.ts`, rules in `docs/10`).
 
 - `GET` returns `{settings: {enabled, root, rootExists}, folders, pending, errors: [BidFolderStatus]}` (`errors` holds `error` and `mismatch` statuses).
 - `PUT …/settings` body `{enabled?, root?}`; returns the same summary and starts a sweep when enabled.
@@ -322,7 +323,7 @@ Clears unreviewed opportunities or performs a full wipe (`clearAllTenders` in `s
     "unreviewedOnly": true
   }
   ```
-  - When `unreviewedOnly: true`: Deletes every `New Opportunity` and `Passed` tender that is not bookmarked, with its saved documents, and records each as a `user` suppression so a re-scan does not bring it back. `Watching`, `Under Review`, `Preparing Bid`, `Submitted`, `Won`, `Lost` and all bookmarked tenders are kept.
+  - When `unreviewedOnly: true`: Deletes every `New Opportunity` and `Passed` tender that is not bookmarked, with its saved documents, and records each as a `user` suppression so a re-scan does not bring it back. `Watching`, `Under Review`, `Planned`, `Preparing Bid`, `Submitted`, `Won`, `Lost` and all bookmarked tenders are kept.
   - When `unreviewedOnly: false` (or omitted): Deletes all tenders and empties the `deleted_tenders` suppression list, so the next scan starts from a clean slate.
 - **Response**: `200 OK` with confirmation message.
 

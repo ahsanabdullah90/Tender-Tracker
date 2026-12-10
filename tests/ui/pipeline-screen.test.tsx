@@ -163,11 +163,10 @@ describe('PipelineScreen component', () => {
       />
     );
 
-    expect(screen.getByText('Reviewing')).toBeInTheDocument();
-    expect(screen.getByText('Preparing bid')).toBeInTheDocument();
-    expect(screen.getByText('Submitted')).toBeInTheDocument();
-    // Won and Lost share one Outcome column (3.1).
-    expect(screen.getByRole('heading', { name: 'Outcome' })).toBeInTheDocument();
+    // One column per OneDrive stage folder; Won and Lost share Closed.
+    for (const name of ['To Be Decided', 'Planned', 'In Progress', 'Applied', 'Closed']) {
+      expect(screen.getByRole('heading', { name })).toBeInTheDocument();
+    }
 
     expect(screen.getByText('National Data Center Storage Array Expansion')).toBeInTheDocument();
     expect(screen.getByText('School IT Lab Setup')).toBeInTheDocument();
@@ -251,8 +250,8 @@ describe('PipelineScreen component', () => {
     // Detail slideover should already be open via focusId
     expect(screen.getByRole('dialog', { name: 'National Data Center Storage Array Expansion' })).toBeInTheDocument();
 
-    // Click "Submitted" stage button
-    const submittedBtn = screen.getByRole('button', { name: 'Submitted' });
+    // Click the "Applied" (Submitted) stage button
+    const submittedBtn = screen.getByRole('button', { name: 'Applied' });
     await user.click(submittedBtn);
     expect(handleStatusChange).toHaveBeenCalledWith('tender-p1', 'Submitted');
 
@@ -579,7 +578,7 @@ describe('PipelineScreen component', () => {
     expect(winRate([s('Submitted'), s('Passed')]).percent).toBeNull();
   });
 
-  it('shows Lost tenders in the Outcome column with a Lost chip', () => {
+  it('shows Lost tenders in the Closed column with a Lost chip', () => {
     render(
       <PipelineScreen
         tenders={[{ ...samplePipelineTenders[0], id: 'p-lost-1', title: 'Lost Bid Tender', pipeline_status: 'Lost' }]}
@@ -659,7 +658,7 @@ describe('PipelineScreen component', () => {
       const onStatusChange = renderBoard();
       drag('Drag Me Tender', screen.getByTestId('drop-Submitted'));
       await waitFor(() => expect(onStatusChange).toHaveBeenCalledWith('dnd-1', 'Submitted'));
-      const toast = await screen.findByText('Moved to Submitted');
+      const toast = await screen.findByText('Moved to Applied');
       const undo = within(toast.closest('[data-testid="toast"]') as HTMLElement).getByRole('button', { name: 'Undo' });
       fireEvent.click(undo);
       await waitFor(() => expect(onStatusChange).toHaveBeenLastCalledWith('dnd-1', 'Under Review'));
@@ -682,9 +681,9 @@ describe('PipelineScreen component', () => {
       const onStatusChange = renderBoard();
       await user.click(screen.getByRole('button', { name: 'Move Drag Me Tender to…' }));
       const menu = screen.getByRole('menu');
-      expect(within(menu).queryByRole('menuitem', { name: 'Reviewing' })).toBeNull();
+      expect(within(menu).queryByRole('menuitem', { name: 'To Be Decided' })).toBeNull();
       await user.keyboard('{Enter}');
-      expect(onStatusChange).toHaveBeenCalledWith('dnd-1', 'Preparing Bid');
+      expect(onStatusChange).toHaveBeenCalledWith('dnd-1', 'Planned');
     });
 
     it('moves a focused card to the next or previous stage with Alt+Arrow', async () => {
@@ -695,7 +694,7 @@ describe('PipelineScreen component', () => {
       fireEvent.keyDown(btn, { key: 'ArrowRight', altKey: true });
       await waitFor(() => expect(onStatusChange).toHaveBeenCalledWith('dnd-2', 'Submitted'));
       fireEvent.keyDown(btn, { key: 'ArrowLeft', altKey: true });
-      await waitFor(() => expect(onStatusChange).toHaveBeenCalledWith('dnd-2', 'Under Review'));
+      await waitFor(() => expect(onStatusChange).toHaveBeenCalledWith('dnd-2', 'Planned'));
     });
   });
 

@@ -70,7 +70,7 @@ export function BidFoldersPanel({
   return (
     <DataSection
       title="OneDrive bid folders"
-      description="When you track a bid, the app makes a folder for it in To Be Decided and copies its documents into 01 Tender Documents. You can move or rename the folder; the app still finds it. Only your own Pass or Delete sends a folder to the Recycle Bin; sending a bid back to the Inbox leaves its folder alone, and the background check never removes anything. Won and Lost bids are left alone."
+      description="When you track a bid, the app makes a folder for it in the stage folder that matches its stage and copies its documents into 01 Tender Documents. Stages and folders stay in step both ways: change the stage here and the folder moves (To Be Decided, Planned, In Progress, Applied, Closed for Won and Lost); move the folder in OneDrive and the bid's stage follows (a folder moved to Closed asks you to set the result). Only your own Pass or Delete sends a folder to the Recycle Bin; the background check never removes anything, and nothing is ever moved out of Closed."
     >
       <div className="space-y-4">
         <label className="flex items-center gap-3 text-sm font-semibold">

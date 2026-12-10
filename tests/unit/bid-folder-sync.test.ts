@@ -4,6 +4,7 @@ import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CachedDossier, OpportunityStatus, Tender } from '../../src/shared/types.js';
 import { db, initDatabase } from '../../src/server/db/index.js';
+import { STAGE_FOLDERS } from '../../src/server/domain/bidFolderStages.js';
 import {
   BID_DOCS_SUBFOLDER,
   BID_FOLDER_LOG,
@@ -44,22 +45,30 @@ describe('OneDrive bid folder sync', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
   let sync: BidFolderSync;
+  const adopt = vi.fn((id: string, status: OpportunityStatus, _note: string) => {
+    const t = tenders.get(id);
+    if (!t) return null;
+    const updated = { ...t, pipeline_status: status } as Tender;
+    tenders.set(id, updated);
+    return updated;
+  });
 
   beforeEach(() => {
     initDatabase();
     db.prepare("DELETE FROM app_settings WHERE key LIKE 'bid_folders_%'").run();
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-bid-root-'));
-    fs.mkdirSync(path.join(root, 'To Be Decided'));
-    fs.mkdirSync(path.join(root, 'Planned'));
+    for (const stage of STAGE_FOLDERS) fs.mkdirSync(path.join(root, stage));
     saveBidFolderSettings({ enabled: true, root });
     tenders.clear();
     files.clear();
     recycle.mockClear();
+    adopt.mockClear();
     sync = new BidFolderSync({
       getTender: id => tenders.get(id) ?? null,
       readDossier: (_id, d) => files.get(d.sha256) ?? null,
       recycle,
       openInExplorer: () => {},
+      adoptStatus: adopt,
       now: () => new Date('2026-12-04T12:00:00Z')
     });
   });
@@ -114,7 +123,7 @@ describe('OneDrive bid folder sync', () => {
 
     tenders.set('t1', makeTender('t1', 'Won'));
     await sync.onStatusChanged('t1');
-    expect(fs.existsSync(moved)).toBe(true);
+    expect(folderOf('t1')).toBe(path.join(root, 'Closed', 'DNK-26-011 IT Equipment'));
     expect(recycle).not.toHaveBeenCalled();
   });
 

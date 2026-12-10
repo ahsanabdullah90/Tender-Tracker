@@ -1,8 +1,8 @@
 /**
- * OneDrive bid folders: when a bid is tracked, make `<root>\To Be Decided\<Title (Ref)>` with the tender documents in
- * `01 Tender Documents`. Only the operator's own Pass or Delete sends a folder to the Windows Recycle Bin; the
- * background sweep never removes anything, it only copies new documents and reports folders that disagree with
- * their bid. A hidden marker file (`.tender-tracker.json`) ties each folder to its tender, so the operator can move
+ * OneDrive bid folders: when a bid is tracked, make `<root>\<stage folder>\<Title (Ref)>` with the tender documents
+ * in `01 Tender Documents`. The folder follows the bid's stage both ways (`bidFolderStageSync.ts`). Only the
+ * operator's own Pass or Delete sends a folder to the Windows Recycle Bin; the background sweep never removes
+ * anything. A hidden marker file (`.tender-tracker.json`) ties each folder to its tender, so the operator can move
  * or rename folders anywhere under the root. Removals are appended to `<root>\.tender-tracker-log.txt` for the
  * operator's daily sync. Rules: `%OneDrive%\DNK Work\Opportunities\Folder Tracking Rules for Tender Tracker App.md`.
  */
@@ -12,7 +12,9 @@ import type { CachedDossier, OpportunityStatus, Tender } from '../../shared/type
 import type { BidFolderState, BidFolderStatus, BidFolderSummary } from '../../shared/bidFolderTypes.js';
 import { asErrorLike, reportIgnoredError } from '../../shared/errors.js';
 import { getTenderById } from '../db/repositories/tenderQueriesRepo.js';
-import { NEW_FOLDER_STAGE } from '../domain/bidFolderStages.js';
+import { updateTenderStatus } from '../db/repositories/tendersRepo.js';
+import { NEW_FOLDER_STAGE, stageForStatus, stageOfFolder } from '../domain/bidFolderStages.js';
+import { followStage, observeStage, type AdoptStatus, type StageResult } from './bidFolderStageSync.js';
 import {
   BID_FOLDER_MARKER,
   countOwnFiles,
@@ -30,6 +32,7 @@ import {
   getBidFolderSettings,
   getPending,
   getPendingRemovals,
+  rememberStage,
   saveBidFolderSettings,
   setPending,
   setPendingRemovals,
@@ -43,20 +46,26 @@ export { findMarkedFolders, readMarker, recycleDirectory, type BidFolderMarker }
 export { getBidFolderSettings, saveBidFolderSettings };
 export { BID_FOLDER_SETTING_KEYS, defaultBidFolderRoot } from './bidFolderSettings.js';
 
-const TRACKED: readonly OpportunityStatus[] = ['Under Review', 'Preparing Bid', 'Submitted'];
+const TRACKED: readonly OpportunityStatus[] = ['Under Review', 'Planned', 'Preparing Bid', 'Submitted'];
 /** Bids whose folder an explicit Delete leaves alone (the bid was sent, so the folder is a record). */
 const PROTECTED_ARCHIVE: readonly OpportunityStatus[] = ['Submitted', 'Won', 'Lost'];
-const FROZEN: readonly OpportunityStatus[] = ['Won', 'Lost'];
 
 export interface BidFolderPorts {
   getTender: (id: string) => Tender | null;
   readDossier: (tenderId: string, dossier: CachedDossier) => Buffer | null;
   recycle: (dirPath: string) => Promise<void>;
   openInExplorer: (dirPath: string) => void;
+  /** Sets a bid's stage after its folder was moved on OneDrive (audit note only, notes untouched). */
+  adoptStatus: AdoptStatus;
   now: () => Date;
 }
 
-type Mode = 'event' | 'sweep';
+/** `event`: the operator changed the stage in the app. `sweep`: background check. `docs`: new documents only. */
+type Mode = 'event' | 'sweep' | 'docs';
+
+function adoptStatusInDb(tenderId: string, status: OpportunityStatus, note: string): Tender | null {
+  return updateTenderStatus(tenderId, status, undefined, note) ? getTenderById(tenderId) : null;
+}
 
 const lockedMessage = (err: { code?: string; message?: string }, action: string) =>
   err.code === 'EBUSY' || err.code === 'EPERM' || err.code === 'EACCES'
@@ -75,6 +84,7 @@ export class BidFolderSync {
       readDossier: readCachedDossier,
       recycle: recycleDirectory,
       openInExplorer,
+      adoptStatus: adoptStatusInDb,
       now: () => new Date(),
       ...ports
     };
@@ -124,7 +134,7 @@ export class BidFolderSync {
     const tender = this.ports.getTender(tenderId);
     if (!tender || !TRACKED.includes(tender.pipeline_status)) return Promise.resolve(null);
     return this.serialize(() =>
-      this.reconcile(tenderId, findMarkedFolders(settings.root).get(tenderId) ?? null, 'sweep')
+      this.reconcile(tenderId, findMarkedFolders(settings.root).get(tenderId) ?? null, 'docs')
     );
   }
 
@@ -147,7 +157,11 @@ export class BidFolderSync {
       const settings = getBidFolderSettings();
       if (!settings.enabled || !settings.rootExists) return { checked: 0, errors: 0 };
       if (this.skipNext) {
+        // Changes nothing; only re-learns where each folder is, so the restored stages are not overwritten.
         this.skipNext = false;
+        for (const [id, folder] of findMarkedFolders(settings.root)) {
+          rememberStage(id, { seen: stageOfFolder(settings.root, folder) });
+        }
         return { checked: 0, errors: 0 };
       }
       flushRemovalLog(settings.root);
@@ -218,9 +232,10 @@ export class BidFolderSync {
     }
   }
 
-  private async reconcile(tenderId: string, folder: string | null, mode: Mode): Promise<BidFolderStatus | null> {
+  private async reconcile(tenderId: string, found: string | null, mode: Mode): Promise<BidFolderStatus | null> {
     const settings = getBidFolderSettings();
-    const tender = this.ports.getTender(tenderId);
+    let folder = found;
+    let tender = this.ports.getTender(tenderId);
     if (!tender) {
       // Deleted tender (full reset): leave any folder exactly as it is.
       setPending(getPending().filter(id => id !== tenderId));
@@ -229,35 +244,49 @@ export class BidFolderSync {
     if (!settings.rootExists) {
       return this.setStatus(tenderId, 'error', folder, `The bid folder location is missing: ${settings.root}`);
     }
+    const root = settings.root;
     try {
+      // A sweep first adopts a stage change made by moving the folder on OneDrive.
+      let stage: StageResult | null = null;
+      if (folder && mode === 'sweep' && tender.pipeline_status !== 'Passed') {
+        const seen = observeStage(root, tender, folder, this.ports.adoptStatus);
+        tender = seen.tender;
+        stage = seen.result;
+        folder = stage.folder;
+      }
       if (TRACKED.includes(tender.pipeline_status)) {
         let target = folder;
         if (!target) {
           if (!getPending().includes(tenderId)) return this.setStatus(tenderId, 'none', null);
-          target = createBidFolder(settings.root, NEW_FOLDER_STAGE, tender, this.ports.now());
+          const where = stageForStatus(tender.pipeline_status) ?? NEW_FOLDER_STAGE;
+          target = createBidFolder(root, where, tender, this.ports.now());
+          rememberStage(tenderId, { seen: where });
+        } else if (mode === 'event') {
+          stage = followStage(root, tender, target);
+          target = stage.folder;
         }
         copyBidDocuments(tender, target, this.ports.readDossier, this.ports.now());
         setPending(getPending().filter(id => id !== tenderId));
-        return this.setStatus(tenderId, 'ok', target);
+        return this.setStatus(tenderId, stage?.state ?? 'ok', target, stage?.message ?? null);
       }
       setPending(getPending().filter(id => id !== tenderId));
       if (!folder) return this.setStatus(tenderId, 'none', null);
-      if (FROZEN.includes(tender.pipeline_status)) return this.setStatus(tenderId, 'ok', folder);
-      if (tender.pipeline_status === 'Passed') {
-        // Only the operator's own Pass removes a folder; the sweep just says so.
-        if (mode === 'event') return this.removeExplicitly(this.removalOf(tender, 'Passed'), folder, settings.root);
-        const waiting = getPendingRemovals().some(r => r.tenderId === tenderId);
-        return this.setStatus(
-          tenderId,
-          'mismatch',
-          folder,
-          waiting
-            ? 'This bid was passed; its folder goes to the Recycle Bin once no file in it is open.'
-            : 'This bid is passed, but its OneDrive folder is still there. The app left it alone.'
-        );
+      if (tender.pipeline_status !== 'Passed') {
+        // Won/Lost go to Closed; back in the Inbox or Watching goes to To Be Decided.
+        if (mode === 'event') stage = followStage(root, tender, folder);
+        return this.setStatus(tenderId, stage?.state ?? 'ok', stage?.folder ?? folder, stage?.message ?? null);
       }
-      // Back in the Inbox or Watching: the folder stays where it is.
-      return this.setStatus(tenderId, 'ok', folder);
+      // Passed: only the operator's own Pass removes a folder; the sweep just says so.
+      if (mode === 'event') return this.removeExplicitly(this.removalOf(tender, 'Passed'), folder, root);
+      const waiting = getPendingRemovals().some(r => r.tenderId === tenderId);
+      return this.setStatus(
+        tenderId,
+        'mismatch',
+        folder,
+        waiting
+          ? 'This bid was passed; its folder goes to the Recycle Bin once no file in it is open.'
+          : 'This bid is passed, but its OneDrive folder is still there. The app left it alone.'
+      );
     } catch (errCaught) {
       return this.setStatus(tenderId, 'error', folder, lockedMessage(asErrorLike(errCaught), 'update the folder'));
     }
@@ -289,6 +318,7 @@ export class BidFolderSync {
       reason: removal.reason,
       folderName: path.basename(folder)
     });
+    rememberStage(removal.tenderId, null);
   }
 
   /** Makes the folder now for a bid tracked before this feature existed. */
@@ -315,6 +345,8 @@ export class BidFolderSync {
       if (!tender) throw new Error('Tender not found');
       const settings = getBidFolderSettings();
       const folder = linkBidFolder(tender, folderPath, settings.root, this.ports.now(), options);
+      // Linking never moves the folder; its current stage folder is the starting point for two-way sync.
+      rememberStage(tenderId, { seen: stageOfFolder(settings.root, folder) });
       setPending(getPending().filter(id => id !== tenderId));
       if (TRACKED.includes(tender.pipeline_status)) {
         copyBidDocuments(tender, folder, this.ports.readDossier, this.ports.now());

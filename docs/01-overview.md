@@ -24,7 +24,7 @@ Public procurement in Pakistan is fragmented across dozens of independent federa
    - **Durable Background Worker (`ingestWorker.ts` & `document_ingest_jobs`)**: Queues remaining attachments and failed/timed-out downloads with lease-based crash recovery and exponential backoff (2 $\rightarrow$ 10 $\rightarrow$ 30 minutes).
 
 4. **Hybrid Keyword + 384-D Semantic Track Matching**:
-   Evaluates scraped listings and extracted document scope against customizable business domain tracks (*Solar & Clean Energy*, *Construction & Civil Works*, *Vocational Training (TVET)*, *Media & Documentaries*, etc.) using positive/negative keywords paired with local 384-dimensional `all-MiniLM-L6-v2` semantic embeddings (`embeddingService.ts`).
+   Evaluates scraped listings and extracted document scope against customizable business domain tracks (_Solar & Clean Energy_, _Construction & Civil Works_, _Vocational Training (TVET)_, _Media & Documentaries_, etc.) using positive/negative keywords paired with local 384-dimensional `all-MiniLM-L6-v2` semantic embeddings (`embeddingService.ts`).
 
 5. **3-Tier Canonical Deduplication**:
    Cross-references incoming notices using normalized reference numbers (Tier 1), bigram Dice-coefficient string similarity on titles (Tier 2), and same-space cosine vector similarity (Tier 3). Consolidates multi-source listings under a single canonical tender with secondary source citations.
@@ -36,16 +36,16 @@ Public procurement in Pakistan is fragmented across dozens of independent federa
    Gracefully navigates Cloudflare Turnstile challenges and portal authentication barriers by launching dedicated interactive browser sessions while isolating session cookies for subsequent headless passes.
 
 8. **Full-Lifecycle Bid Pipeline & Automated Retention**:
-   Tracks bids through the eight `TENDER_STATUSES`: `New Opportunity` (or `Watching` when waiting for a date extension) $\rightarrow$ `Under Review` $\rightarrow$ `Preparing Bid` $\rightarrow$ `Submitted` $\rightarrow$ `Won` / `Lost` (or `Passed` when not bidding), supported by an interactive Kanban Board, a Gantt timeline (5, 8 or 12 weeks), Pipeline Analytics, and automated dossier slimming/reconciliation (`retention.ts`).
+   Tracks bids through the nine `TENDER_STATUSES`: `New Opportunity` (or `Watching` when waiting for a date extension) $\rightarrow$ `Under Review` $\rightarrow$ `Planned` $\rightarrow$ `Preparing Bid` $\rightarrow$ `Submitted` $\rightarrow$ `Won` / `Lost` (or `Passed` when not bidding), supported by an interactive Kanban Board, a Gantt timeline (5, 8 or 12 weeks), Pipeline Analytics, and automated dossier slimming/reconciliation (`retention.ts`).
 
 9. **Firm Vault, Compliance Gap Analysis & Proposal Studio**:
    Keeps company profiles, reference documents and operator-verified fact cards for one or more bidding companies (`firmVaultRepo.ts`), checks an RFP against them (`gapAnalyzer.ts`), and drafts Word proposal packs and an Excel financial framework for tracked bids (`proposalGenerator.ts`). The operator revises in Word and enters all prices. Design reference: [`15-rfp-lifecycle-design.md`](./15-rfp-lifecycle-design.md).
 
 10. **Hybrid AI Engines with Privacy Classes**:
-   Each AI service (DeepSeek, Anthropic Claude, Google Gemini, OpenRouter / other OpenAI-compatible) has its own sealed key, and **Settings & data → AI Tools → Which AI each feature uses** picks the main and backup AI per feature. Unset features use the recommended AI: Claude for the firm-private features, summaries, keyword suggestions and the fit check, DeepSeek Flash for Auto-Brief and self-healing, Gemini for scanned notices. Firm-private features only ever use Claude, with Claude-only backups, and never fall back to Gemini. In the Keywords tab, the keyword-suggestion AI can suggest words, catch missed semantic-only tenders, suggest ignore words from Passed tenders, or draft a new domain from a plain-English sentence, with the operator approving every item (`keywordAssistant.ts`); matching itself stays local.
+    Each AI service (DeepSeek, Anthropic Claude, Google Gemini, OpenRouter / other OpenAI-compatible) has its own sealed key, and **Settings & data → AI Tools → Which AI each feature uses** picks the main and backup AI per feature. Unset features use the recommended AI: Claude for the firm-private features, summaries, keyword suggestions and the fit check, DeepSeek Flash for Auto-Brief and self-healing, Gemini for scanned notices. Firm-private features only ever use Claude, with Claude-only backups, and never fall back to Gemini. In the Keywords tab, the keyword-suggestion AI can suggest words, catch missed semantic-only tenders, suggest ignore words from Passed tenders, or draft a new domain from a plain-English sentence, with the operator approving every item (`keywordAssistant.ts`); matching itself stays local.
 
 11. **Daily Cockpit & Data Safety**:
-   A **Today** page shows what needs attention, a notification bell collects portal and deadline alerts, optional Windows toasts and a daily digest (webhook or email) warn about closing bids, and daily backups with one-click verified restore protect the database, Firm Vault and proposals.
+    A **Today** page shows what needs attention, a notification bell collects portal and deadline alerts, optional Windows toasts and a daily digest (webhook or email) warn about closing bids, and daily backups with one-click verified restore protect the database, Firm Vault and proposals.
 
 ---
 

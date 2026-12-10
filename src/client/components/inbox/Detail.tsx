@@ -1,5 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Tender, CorrigendumLog, DocumentQueueStatus } from '../../../shared/types';
+import {
+  Tender,
+  CorrigendumLog,
+  DocumentQueueStatus,
+  isPostSubmissionStatus,
+  isPreSubmissionStatus
+} from '../../../shared/types';
 import { Tabs } from '../../ui';
 import { apiMutate } from '../../utils/apiClient';
 import { useLatestRef } from '../../utils/hooks';
@@ -312,6 +318,8 @@ export function Detail({
   const handleConfirmReview = () => actions.handleConfirmReview(setReviewBusy);
   const handleRetryDocuments = () => actions.handleRetryDocuments(setRetryingDocs);
 
+  const inPipeline =
+    isPreSubmissionStatus(currentTender.pipeline_status) || isPostSubmissionStatus(currentTender.pipeline_status);
   const provenance = deadlineProvenance(currentTender);
   const docState = getTenderDocProcessingState(currentTender, docQueue, fetchingDocs);
 
@@ -374,12 +382,7 @@ export function Detail({
           />
         )}
 
-        {(currentTender.pipeline_status === 'Under Review' ||
-          currentTender.pipeline_status === 'Preparing Bid' ||
-          currentTender.pipeline_status === 'Submitted' ||
-          currentTender.pipeline_status === 'Won' ||
-          currentTender.pipeline_status === 'Lost' ||
-          Boolean(currentTender.gap_report)) && (
+        {(inPipeline || Boolean(currentTender.gap_report)) && (
           <Tabs
             label="Tender workspace sections"
             value={detailTab}
@@ -387,13 +390,7 @@ export function Detail({
             items={[
               { id: 'overview', label: 'Overview' },
               { id: 'gaps', label: 'Gaps & team' },
-              ...(currentTender.pipeline_status === 'Under Review' ||
-              currentTender.pipeline_status === 'Preparing Bid' ||
-              currentTender.pipeline_status === 'Submitted' ||
-              currentTender.pipeline_status === 'Won' ||
-              currentTender.pipeline_status === 'Lost'
-                ? [{ id: 'studio' as const, label: 'Proposal Studio' }]
-                : [])
+              ...(inPipeline ? [{ id: 'studio' as const, label: 'Proposal Studio' }] : [])
             ]}
           />
         )}

@@ -17,6 +17,7 @@ export const DEADLINE_STATUSES: readonly OpportunityStatus[] = [
   'New Opportunity',
   'Watching',
   'Under Review',
+  'Planned',
   'Preparing Bid'
 ];
 

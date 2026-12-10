@@ -280,6 +280,16 @@ describe('Database and Repository Layer', () => {
       expect(auditLogs[0].notes).toBe('Reviewing RFP terms');
     });
 
+    it('labels a stage adopted from OneDrive in the audit log only, keeping the operator notes', () => {
+      insertSampleTender('t-1', { pipeline_status: 'Under Review', status_notes: 'Call the client' });
+      expect(updateTenderStatus('t-1', 'Planned', undefined, 'Moved on OneDrive')).toBe(true);
+      expect(getTenderById('t-1')).toMatchObject({ pipeline_status: 'Planned', status_notes: 'Call the client' });
+      const log = db.prepare('SELECT notes FROM pipeline_audit_logs WHERE tender_id = ?').get('t-1') as {
+        notes: string;
+      };
+      expect(log.notes).toBe('Moved on OneDrive');
+    });
+
     it('records a Lost outcome without touching passed_at or other tenders (3.1)', () => {
       insertSampleTender('t-1', { pipeline_status: 'Submitted' });
       insertSampleTender('t-2', { pipeline_status: 'Won' });

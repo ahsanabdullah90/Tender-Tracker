@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { AlertTriangle, ShieldCheck, Trash2 } from 'lucide-react';
-import { Tender, CachedDossier, isPostSubmissionStatus } from '../../../shared/types';
+import { Tender, CachedDossier, isPostSubmissionStatus, isPreSubmissionStatus } from '../../../shared/types';
 import { Button, Dialog, FIELD_INPUT_CLASS } from '../../ui';
 import { asList, formatMegabytes } from '../../utils/format';
 import { useResetOnChange } from '../../utils/hooks';
@@ -34,8 +34,7 @@ export function DeleteTenderModal({ tender, isOpen, onClose, onConfirmDelete }: 
   const totalSizeBytes = dossiers.reduce((acc, d) => acc + (d.sizeBytes || 0), 0);
   const totalSizeMB = formatMegabytes(totalSizeBytes);
   const isProtectedStage = isPostSubmissionStatus(tender.pipeline_status);
-  const isPreSubmissionTracked =
-    tender.pipeline_status === 'Under Review' || tender.pipeline_status === 'Preparing Bid';
+  const isPreSubmissionTracked = isPreSubmissionStatus(tender.pipeline_status);
   const trimmedReason = deleteReason.trim();
   const confirmReady = !isProtectedStage || (trimmedReason.length > 0 && confirmText.trim() === 'DELETE');
 

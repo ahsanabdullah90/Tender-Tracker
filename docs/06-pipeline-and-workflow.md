@@ -58,13 +58,14 @@ stateDiagram-v2
 ```
 
 ### Ingestion Status Rules & Invariants
+
 1. **`staging`**:
    - Temporary holding status during upfront document downloading and deadline verification (max 20-second budget per tender).
    - Rows in `staging` are strictly hidden from the Inbox, Pipeline, and KPIs.
    - If upfront verification completes or times out, the row transitions to `ready` (with remaining documents deferred to `document_ingest_jobs`).
    - If the server process terminates mid-fetch, the retention daemon (`retention.ts`) automatically auto-releases any `staging` row older than 60 minutes to `ready` (`RET-8`).
 2. **`awaiting_scope`**:
-   - Used for notices with generic non-informative titles (e.g., *"Tender Notice"*, *"Corrigendum"*, *"Notice Inviting Tender"*) whose listing text matches no active domain track, but which contain attached PDF/Word documents.
+   - Used for notices with generic non-informative titles (e.g., _"Tender Notice"_, _"Corrigendum"_, _"Notice Inviting Tender"_) whose listing text matches no active domain track, but which contain attached PDF/Word documents.
    - Held invisibly while the background queue worker reads up to 2 documents via `applyDocumentScopeToTracks` (`MATCH-2`).
    - If document text matches a track, the row transitions to `ready` and surfaces in the Inbox.
    - If document text confirms no track match, the row is deleted with `reason = 'no-track-match'` and suppressed, unless the operator has opened, bookmarked, noted or tracked it; then it stays in the Inbox (`MATCH-6`). The removed listing keeps its title and reason on the **Filtered out** list (`MATCH-7`).
@@ -84,15 +85,17 @@ stateDiagram-v2
    Tenders with tight submission deadlines (e.g., $\le 5$ days) held in an Inbox sub-lane while monitoring for deadline extension notices or newspaper corrigenda. Retained for 7 days post-closing. If an extension arrives, marked amended (`has_corrigendum = 1, viewed = 0`) and surfaced in the notification bell and on Today; if no extension is issued within 7 days post-deadline, retired to `Passed` with reason `"No extension issued"`.
 3. **`Under Review` (Pipeline)**:
    The operator has flagged the tender as commercially viable. The technical specifications, eligibility criteria, and delivery dates are undergoing evaluation.
-4. **`Preparing Bid` (Pipeline)**:
+4. **`Planned` (Pipeline)**:
+   Decided to bid and scheduled, but proposal work has not started. Matches the `Planned` OneDrive stage folder.
+5. **`Preparing Bid` (Pipeline)**:
    Active proposal drafting stage: procuring bid bonds, preparing technical envelopes, costing bill of quantities (BOQ), and completing compliance sheets.
-5. **`Submitted` (Pipeline)**:
+6. **`Submitted` (Pipeline)**:
    The bid has been formally delivered (physically by courier or electronically via e-Procurement / EPMS). The tender awaits opening and technical evaluation.
-6. **`Won` (Pipeline)**:
+7. **`Won` (Pipeline)**:
    Contract awarded to Ahsan Abdullah / operating entity. Successfully closed opportunity.
-7. **`Lost` (Pipeline outcome)**:
-   The bid was submitted but awarded to someone else. Shown with `Won` in the board's **Outcome** column and kept as history like `Won` (never slimmed or purged by retention). Win rate is `Won / (Won + Lost)`; it shows a dash until at least one bid is decided.
-8. **`Passed` (Archive)**:
+8. **`Lost` (Pipeline outcome)**:
+   The bid was submitted but awarded to someone else. Shown with `Won` in the board's **Closed** column and kept as history like `Won` (never slimmed or purged by retention). Win rate is `Won / (Won + Lost)`; it shows a dash until at least one bid is decided.
+9. **`Passed` (Archive)**:
    Tenders we chose not to bid on: disqualified, unviable, or cancelled by the procuring authority. Passed tenders are not bids, so they do not count towards win rate. Passed records are excluded from active board views but preserved with notes for historical intelligence.
 
 ---
@@ -102,14 +105,18 @@ stateDiagram-v2
 The **Pipeline** screen offers two complementary perspectives:
 
 ### 1. Board View (Kanban)
+
 Displays active bids organized into columns by stage:
+
 - **Elapsed Progress Bar**: Shows visual indicator of time elapsed between notice publication and closing deadline. Changes to a red danger bar when deadline is within 24 hours.
 - **Corrigendum Badge**: Highlights tenders that have active unacknowledged amendments.
 - **Instant Actions**: One-click slideover opening, stage progression, bookmarking, and notes entry.
 - **Moving Cards**: Drag and drop between columns (Won and Lost are separate drop areas inside **Outcome**; dropping on **Passed and archived** passes), a **Move to…** menu on each card, and Alt+Left/Right on a focused card. Every move offers **Undo**; Lost and Pass confirm first.
 
 ### 2. Gantt Timeline View
+
 Plots tenders along a 5-, 8- or 12-week horizon (switcher in the header, remembered in `localStorage` `tt_gantt_weeks`) starting from the current Monday in PKT:
+
 - **Closing Date Diamond**: Plots closing deadline directly against the time axis.
 - **Result Expected Interval**: Displays projected milestone bar from notice discovery to anticipated award date (`result_expected_date`). A calendar icon at the end of each open row sets or changes that date inline; decided bids (Won, Lost) have none.
 - **Vertical "Today" Line**: Real-time current day marker in Pakistan Standard Time.
@@ -119,6 +126,7 @@ Plots tenders along a 5-, 8- or 12-week horizon (switcher in the header, remembe
 ## Corrigenda Detection, Provenance Badges & Operator Review Flags
 
 When government agencies issue amendments or when documents are read during ingestion:
+
 1. **Deadline Provenance Badges (`deadlineProvenance` in `src/client/components/inbox/detailHelpers.ts`)**:
    - Every tender card and detail panel in both the **Inbox** and **Pipeline** surfaces where its closing deadline came from:
      - `Verified from corrigendum` (`corrigendum_doc`)
@@ -137,10 +145,12 @@ When government agencies issue amendments or when documents are read during inge
 ## Ingestion Order, Deduplication & Pipeline Safety Invariants
 
 ### 1. Re-scan Identity Path & Two-Phase Statutory Priority (`src/server/scrapers/crawlerEngine.ts`, `ingestPipeline.ts`, `ingest/ingestRescan.ts`)
+
 Multi-portal scans enforce **Two-Phase Scan Execution** (`isStatutoryPortal`): Phase 1 completes all 7 Federal & Provincial statutory boards (`epms_ppra`, `punjab_eproc`, `sppra`, `bppra`, `kppra`, `gilgit`, `ajk_ppra`) before Phase 2 scans individual agency portals, ensuring canonical statutory cards are indexed first. Whenever a crawler visits a portal:
+
 1. It calculates the deterministic `tenderId`.
 2. It checks if the tender already exists in SQLite:
-   - If it exists: It takes the **Re-scan Path**. It NEVER switches the row to `staging`, NEVER deletes the row, and NEVER overwrites pipeline statuses (`Watching`, `Under Review`, `Preparing Bid`, `Submitted`, `Won`, `Lost`, `Passed`) or operator `status_notes`.
+   - If it exists: It takes the **Re-scan Path**. It NEVER switches the row to `staging`, NEVER deletes the row, and NEVER overwrites pipeline statuses (`Watching`, `Under Review`, `Planned`, `Preparing Bid`, `Submitted`, `Won`, `Lost`, `Passed`) or operator `status_notes`.
    - Deadline updates are evaluated exclusively by `applyRescannedDeadline` (`src/server/scrapers/ingest/ingestRescan.ts`, re-exported by `ingestPipeline.ts`):
      - Extended deadline (later PKT day) → updates `closing_date`, sets `has_corrigendum = 1`, and logs a `deadline_extension` corrigendum.
      - Earlier deadline (earlier PKT day) → preserves current deadline, sets `needs_review = 1` with reason `deadline_moved_earlier`.
@@ -148,6 +158,7 @@ Multi-portal scans enforce **Two-Phase Scan Execution** (`isStatutoryPortal`): P
    - Newly discovered document links (excluding URLs already cached in `cached_dossiers`) are appended to `attachment_urls` and queued for download; dedicated detail pages (`epms_ppra` and `fde`) with no cached documents queue a `DETAIL_DISCOVER_LABEL` discovery job.
 
 ### 2. Automatic Document Fetching & Queue Priority Tiers (`src/server/db/repositories/ingestJobsRepo.ts` & `src/server/runtime/ingestWorker.ts`)
+
 - **Non-Blocking Scan Intake**: Only undated matched notices (`!closingDate`) block during the crawl (`staging`) to verify Rule `B6`. Dated tenders insert immediately as `ready` with their documents queued so scans never stall on large PDF batches.
 - **Strict Priority Order (`claimDueJobs`)**:
   1. **Tier 0**: Bookmarked or actively tracked `ready` tenders (`Pipeline` stages or `is_bookmarked = 1`).
@@ -158,7 +169,8 @@ Multi-portal scans enforce **Two-Phase Scan Execution** (`isStatutoryPortal`): P
 - **Unified Canonical Naming & Heading Reclassification (`dossierStore.ts` & `documentExtractor.ts`)**: Every portal download, background fetch, and manual upload uses the hash-free naming rule `{PORTAL}_{Ref_or_Title}_{DocType}-{N}{-vK}.{ext}` (`saveTenderDocument`, `generateCanonicalFilename`), infers initial document type from URL segments (`/BiddingDocuments/`, `/BOQManual/`, `/Tenders/`), upgrades `docType` and renames the file on disk via `renameDossierToCanonical` when PDF heading text identifies a `corrigendum`, `boq`, `rfp`, `tor`, or `bidding-document`, and supports startup migration (`migrateDossierFilenames`, `reclassifyExistingDossiersFromText`) plus `recheckEarlierDeadlineReviewTenders`.
 
 ### 3. "Hold for Scope" (`awaiting_scope` in `src/server/scrapers/ingest/ingestScope.ts`, called from `ingestPipeline.ts`)
-- Listings whose listing title/text matches no active domain track, but which contain document candidates and have a generic title (`isGenericListing`, e.g. *"Tender Notice"* or *"Corrigendum"* with attached PDFs), are inserted as `ingestion_status = 'awaiting_scope'` (hidden from Inbox, Pipeline, and KPIs). An unmatched listing with a specific title only goes on the **Filtered out** list: its documents could never add a track, so nothing is held or downloaded, and a re-scan queues no new documents for one already held.
+
+- Listings whose listing title/text matches no active domain track, but which contain document candidates and have a generic title (`isGenericListing`, e.g. _"Tender Notice"_ or _"Corrigendum"_ with attached PDFs), are inserted as `ingestion_status = 'awaiting_scope'` (hidden from Inbox, Pipeline, and KPIs). An unmatched listing with a specific title only goes on the **Filtered out** list: its documents could never add a track, so nothing is held or downloaded, and a re-scan queues no new documents for one already held.
 - The background worker reads up to 2 documents using `applyDocumentScopeToTracks`.
 - If the document text matches a track and the listing names no line of work (`isGenericListing` in `trackMatcher.ts`: fewer than three words beyond tender boilerplate such as "Tender Notice", "General Works" or a code), the status is promoted to `'ready'` (appearing in the Inbox). A listing that does name its work never gains a track from its documents, whose boilerplate and BOQs mention incidental items ("solar" street lights, "curriculum" vitae).
 - If no track matches, the tender is deleted with `reason = 'no-track-match'` and suppressed (never one the operator opened, bookmarked, noted or tracked: `MATCH-6`). Every removal is logged with its title in `data/logs/removed-tenders.log`. Unresolved `awaiting_scope` rows older than 3 days are cleaned up by retention.
@@ -168,11 +180,13 @@ Multi-portal scans enforce **Two-Phase Scan Execution** (`isStatutoryPortal`): P
 - **AI fit check (`MATCH-10`)**: `runTenderFitCheck` (after each scan, shortly after start-up and from the 30-minute scheduler tick) scores every unscored open `New Opportunity`, then every unscored open Filtered out listing, 0-100 on the `tender_fit` AI (recommended Claude Haiku, backup DeepSeek Flash), 40 per call. Calls that would go to DeepSeek wait for its off-peak hours (`planFitCall`); a failed Claude batch in DeepSeek's peak hours waits for an off-peak run. Each is sent as labelled fields (title, organisation, detected type, location, value, one cleaned scope sentence) with the operator's line-of-work text, group names and recent Track and Pass titles. A keyword-matched tender below 50 moves to the Inbox's **Review** list; a Filtered out listing comes back to the Inbox from 70 and to Review from 50, and keyword changes do not remove it again. Tenders the operator has acted on are never moved, and groups built only on buyer names and always-keep words stay in the Inbox. Until scored, a tender shows in the Inbox as **AI check pending**. The check has its own monthly budget, and a failed or unreadable reply moves nothing.
 
 ### 4. Deduplication & Provenance Rules (`src/server/services/deduplicator.ts`)
+
 - **Tier 1 (Strict Reference)**: Match on `reference_norm`. Requires corroborating signals (organization similarity $\ge 0.5$, title similarity $\ge 0.5$, or closing dates within 1.5 days) unless the reference is long and structured ($\ge 12$ chars with $\ge 2$ segments).
 - **Tier 2 (Title Dice Similarity & Undated-vs-Dated Matching)**: Evaluated only against different portals (own portal is strictly excluded from duplicate candidate search). Same-date-status matches require Dice $\ge 0.85$ within 1.5 days (or undated recent). Mixed undated-vs-dated cross-portal candidates (`findDedupCandidates` in `tendersRepo.ts`) match strictly when `Dice >= 0.90` with `orgSim >= 0.50`, or `Dice >= 0.94` regardless of `orgSim`, provided `!titlesAreDistinguishable`. Both matched and pre-hold (`awaiting_scope`) paths run duplicate detection before creating new rows so agency listings merge cleanly under `secondary_sources`. The `titlesAreDistinguishable` check prevents merging distinct procurement packages that differ by 1–2 key nouns (e.g., "Laptops" vs "Printers" or distinct lots).
 - **Secondary Sources**: The tender's own originating portal is never recorded under `secondary_sources`. Secondary source entries are unique by `direct_url`.
 
 ### 5. Slimming, Suppression & Ageing Invariants (`src/server/services/retention.ts`)
+
 - **Slimming Passed Tenders**: Dossiers are purged from disk 2 minutes after a tender enters `Passed`. Tenders passed directly from Inbox have descriptions cleared while retaining `status_notes`. Tenders that have ever been in the Pipeline (`pipeline_audit_logs`) preserve their description, full history, and corrigenda permanently.
 - **Suppression Expiry**: Undated suppressions expire after 120 days. Auto-expired suppressions are automatically lifted if a subsequent scan finds a new future closing date. User suppressions (`reason = 'user'`) are permanent.
 - **Undated Ageing Limit**: Standardized to **90 days** (`UNDATED_MAX_AGE_DAYS = 90`) across ingest, retention, and Inbox UI. Publication dates inferred from upload folder paths (`publish_date_source = 'upload_folder'`) are not used to age a stored tender (discovery timestamp `created_at` is used instead); only an unmatched listing about to be held for its documents is skipped when that folder date is more than twice the limit (`UPLOAD_FOLDER_HOLD_MAX_AGE_DAYS`, 180 days), since none of its documents has been read yet. A failed hold is recorded on the Filtered out list instead of stopping the scan.

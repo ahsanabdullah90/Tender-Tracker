@@ -64,6 +64,31 @@ export function setPending(ids: string[]): void {
   writeJsonSetting(BID_FOLDER_SETTING_KEYS.pending, unique, unique.length === 0);
 }
 
+/**
+ * Where the app last saw (or put) a bid's folder: `seen` is the stage folder it sat in, `want` the stage the app
+ * is still trying to move it to after a move failed on an open file. A folder whose stage differs from `seen` was
+ * moved on OneDrive, so the app adopts that stage instead of moving it back.
+ */
+export interface StageMemory {
+  seen: string | null;
+  want?: string;
+}
+
+export function getStageMemory(): Record<string, StageMemory> {
+  return readJsonSetting<Record<string, StageMemory>>(
+    BID_FOLDER_SETTING_KEYS.stages,
+    {},
+    v => typeof v === 'object' && !Array.isArray(v)
+  );
+}
+
+export function rememberStage(tenderId: string, entry: StageMemory | null): void {
+  const all = getStageMemory();
+  if (entry) all[tenderId] = entry;
+  else delete all[tenderId];
+  writeJsonSetting(BID_FOLDER_SETTING_KEYS.stages, all, Object.keys(all).length === 0);
+}
+
 /** An explicit Pass or Delete whose folder could not go to the Recycle Bin yet (a file was open). */
 export interface PendingRemoval {
   tenderId: string;

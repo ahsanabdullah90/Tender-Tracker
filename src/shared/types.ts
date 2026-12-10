@@ -1,27 +1,8 @@
 import type { TenderFitFields } from './tenderFit.js';
+import type { OpportunityStatus } from './tenderStatus.js';
 
-export const TENDER_STATUSES = [
-  'New Opportunity',
-  'Watching',
-  'Under Review',
-  'Preparing Bid',
-  'Submitted',
-  'Won',
-  'Lost',
-  'Passed'
-] as const;
+export * from './tenderStatus.js';
 
-/** Decided outcomes of a submitted bid. Lost means submitted but not awarded; Passed means we chose not to bid. */
-export const OUTCOME_STATUSES = ['Won', 'Lost'] as const;
-
-export type OpportunityStatus = (typeof TENDER_STATUSES)[number];
-
-export function isInboxTenderStatus(status?: string | null): boolean {
-  return status === 'New Opportunity' || status === 'Watching';
-}
-export function isPostSubmissionStatus(status?: string | null): boolean {
-  return status === 'Submitted' || status === 'Won' || status === 'Lost';
-}
 export type DocType =
   'notice' | 'bidding-document' | 'rfp' | 'boq' | 'tor' | 'drawings' | 'corrigendum' | 'clarification' | 'other';
 
