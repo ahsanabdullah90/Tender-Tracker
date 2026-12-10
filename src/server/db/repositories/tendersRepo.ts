@@ -126,7 +126,11 @@ export function hasTenderExtractedText(id: string): boolean {
   return Boolean(row && row.len > 0);
 }
 
-export function updateTenderStatus(id: string, newStatus: string, notes?: string) {
+/**
+ * Moves a tender to a new stage and writes the pipeline audit log. `notes` replaces the tender's status notes;
+ * `auditNote` only labels the audit log row (e.g. "Moved on OneDrive") and leaves the operator's notes alone.
+ */
+export function updateTenderStatus(id: string, newStatus: string, notes?: string, auditNote?: string) {
   const tender = getTenderById(id);
   if (!tender) return false;
   if (isPostSubmissionStatus(tender.pipeline_status) && newStatus === 'Passed') {
@@ -156,7 +160,7 @@ export function updateTenderStatus(id: string, newStatus: string, notes?: string
       INSERT INTO pipeline_audit_logs (id, tender_id, previous_status, new_status, notes)
       VALUES (?, ?, ?, ?, ?)
     `
-    ).run(generateRecordId('log'), id, previousStatus, newStatus, notes || null);
+    ).run(generateRecordId('log'), id, previousStatus, newStatus, auditNote || notes || null);
   });
 
   updateTx();

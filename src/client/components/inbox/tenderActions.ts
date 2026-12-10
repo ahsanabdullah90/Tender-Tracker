@@ -75,7 +75,7 @@ export function useTenderActions(ctx: TenderActionContext) {
     }
   };
 
-  const handleFileUpload = async (file: File, setUploadingFile: (busy: boolean) => void) => {
+  const handleFileUpload = async (file: File, setUploadingFile: (busy: boolean) => void, clientDocument = true) => {
     setUploadingFile(true);
     setAiStatusMessage(null);
     try {
@@ -85,7 +85,8 @@ export function useTenderActions(ctx: TenderActionContext) {
         mimeType: file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg'),
         dataBase64,
         label: file.name,
-        runAi: true
+        runAi: true,
+        clientDocument
       });
       if (data.tender) {
         if (prevTenderIdRef.current === targetId) {

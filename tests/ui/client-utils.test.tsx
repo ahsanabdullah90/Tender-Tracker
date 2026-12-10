@@ -84,8 +84,10 @@ describe('Client Utilities & Shared Modal Accessibility', () => {
   });
 
   it('pipelineStatusLabel uses the board stage names', () => {
-    expect(pipelineStatusLabel('Under Review')).toBe('Reviewing');
-    expect(pipelineStatusLabel('Preparing Bid')).toBe('Preparing bid');
+    expect(pipelineStatusLabel('Under Review')).toBe('To Be Decided');
+    expect(pipelineStatusLabel('Planned')).toBe('Planned');
+    expect(pipelineStatusLabel('Preparing Bid')).toBe('In Progress');
+    expect(pipelineStatusLabel('Submitted')).toBe('Applied');
     expect(pipelineStatusLabel('Won')).toBe('Won');
   });
 

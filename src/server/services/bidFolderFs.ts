@@ -12,15 +12,40 @@ export const BID_FOLDER_MARKER = '.tender-tracker.json';
 /** How deep below the root a marker is searched for (root\stage\folder = 2). */
 const MAX_SCAN_DEPTH = 3;
 
+/** One portal listing of the opportunity a folder holds (marker v2). */
+export interface BidFolderListing {
+  tenderId: string;
+  portal: string | null;
+  title: string;
+  reference: string | null;
+  addedAt: string;
+}
+
+/** v1 has one tender; v2 adds `listings` (one per portal listing). `tenderId`/`title`/`reference` stay the first. */
 export interface BidFolderMarker {
   app: 'tender-tracker';
-  version: 1;
+  version: 1 | 2;
   tenderId: string;
   title: string;
   reference: string | null;
   createdAt: string;
   shortcutWritten?: boolean;
   copied: { sha256: string; name: string }[];
+  listings?: BidFolderListing[];
+}
+
+/** The listings of a marker; a v1 marker reads as one listing. */
+export function markerListings(marker: BidFolderMarker): BidFolderListing[] {
+  if (Array.isArray(marker.listings) && marker.listings.length > 0) return marker.listings;
+  return [
+    {
+      tenderId: marker.tenderId,
+      portal: null,
+      title: marker.title,
+      reference: marker.reference,
+      addedAt: marker.createdAt
+    }
+  ];
 }
 
 export function isDirectory(p: string): boolean {
@@ -36,6 +61,12 @@ export function isInside(root: string, target: string): boolean {
   const rel = path.relative(path.resolve(root), path.resolve(target));
   return Boolean(rel) && !rel.startsWith('..') && !path.isAbsolute(rel);
 }
+
+/** Plain-language error for a folder operation; an open (locked) file gets a "close it and we retry" message. */
+export const lockedMessage = (err: { code?: string; message?: string }, action: string) =>
+  err.code === 'EBUSY' || err.code === 'EPERM' || err.code === 'EACCES'
+    ? `Couldn't ${action}, a file is open. Close it and the app will retry.`
+    : err.message || String(err);
 
 export function sha256(buf: Buffer): string {
   return crypto.createHash('sha256').update(buf).digest('hex');
@@ -98,20 +129,29 @@ export function writeInPlace(filePath: string, content: string): void {
 export function readMarker(folder: string): BidFolderMarker | null {
   try {
     const parsed = JSON.parse(fs.readFileSync(path.join(folder, BID_FOLDER_MARKER), 'utf8')) as BidFolderMarker;
-    return parsed && parsed.app === 'tender-tracker' && typeof parsed.tenderId === 'string' ? parsed : null;
+    if (!parsed || parsed.app !== 'tender-tracker' || typeof parsed.tenderId !== 'string') return null;
+    if (!Array.isArray(parsed.copied)) parsed.copied = [];
+    return parsed;
   } catch {
     /* no marker, or one the operator edited by hand */
     return null;
   }
 }
 
+/** Writes the marker as version 2 (a v1 marker gains its one listing). */
 export function writeMarker(folder: string, marker: BidFolderMarker): void {
-  writeInPlace(path.join(folder, BID_FOLDER_MARKER), `${JSON.stringify(marker, null, 2)}\n`);
+  const v2: BidFolderMarker = { ...marker, version: 2, listings: markerListings(marker) };
+  writeInPlace(path.join(folder, BID_FOLDER_MARKER), `${JSON.stringify(v2, null, 2)}\n`);
 }
 
-/** Finds every folder under `root` (up to three levels) that carries a Tender Tracker marker. */
-export function findMarkedFolders(root: string): Map<string, string> {
-  const found = new Map<string, string>();
+export interface MarkedFolder {
+  dir: string;
+  marker: BidFolderMarker;
+}
+
+/** Every folder under `root` (up to three levels) that carries a Tender Tracker marker, duplicates included. */
+export function scanMarkedFolders(root: string): MarkedFolder[] {
+  const found: MarkedFolder[] = [];
   const walk = (dir: string, depth: number) => {
     let entries: fs.Dirent[];
     try {
@@ -122,7 +162,7 @@ export function findMarkedFolders(root: string): Map<string, string> {
     }
     if (depth > 0 && entries.some(e => e.isFile() && e.name === BID_FOLDER_MARKER)) {
       const marker = readMarker(dir);
-      if (marker && !found.has(marker.tenderId)) found.set(marker.tenderId, dir);
+      if (marker) found.push({ dir, marker });
       return;
     }
     if (depth >= MAX_SCAN_DEPTH) return;
@@ -132,4 +172,37 @@ export function findMarkedFolders(root: string): Map<string, string> {
   };
   if (root && isDirectory(root)) walk(root, 0);
   return found;
+}
+
+/** Tender id -> its folder, for every listing of every folder (the first one found when two folders carry an id). */
+export function findMarkedFolders(root: string): Map<string, string> {
+  const found = new Map<string, string>();
+  for (const { dir, marker } of scanMarkedFolders(root)) {
+    for (const listing of markerListings(marker)) {
+      if (!found.has(listing.tenderId)) found.set(listing.tenderId, dir);
+    }
+  }
+  return found;
+}
+
+/** Counts files in a bid folder outside `docsSubfolder`, the marker and the portal shortcut (the operator's work). */
+export function countOwnFiles(folder: string, docsSubfolder: string, shortcut: string): number {
+  let count = 0;
+  const walk = (dir: string, top: boolean) => {
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      /* unreadable folder; nothing to count */
+      return;
+    }
+    for (const entry of entries) {
+      if (top && (entry.name === docsSubfolder || entry.name === BID_FOLDER_MARKER || entry.name === shortcut))
+        continue;
+      if (entry.isDirectory()) walk(path.join(dir, entry.name), false);
+      else if (entry.isFile()) count++;
+    }
+  };
+  walk(folder, true);
+  return count;
 }

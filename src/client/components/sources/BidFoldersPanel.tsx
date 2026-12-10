@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FolderSync, RotateCw } from 'lucide-react';
-import type { BidFolderSummary } from '../../../shared/bidFolderTypes';
+import type { BidFolderProblem, BidFolderSummary } from '../../../shared/bidFolderTypes';
 import { Button, Chip, FIELD_INPUT_CLASS } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { asErrorLike } from '../../../shared/errors.js';
@@ -17,14 +17,12 @@ export function BidFoldersPanel({
 }) {
   const [summary, setSummary] = useState<BidFolderSummary | null>(null);
   const [root, setRoot] = useState('');
-  const [inbox, setInbox] = useState('');
   const [busy, setBusy] = useState(false);
 
   const apply = useCallback((data: BidFolderSummary) => {
     if (!data?.settings) return;
     setSummary(data);
     setRoot(data.settings.root);
-    setInbox(data.settings.inboxSubfolder);
   }, []);
 
   const load = useCallback(async () => {
@@ -41,7 +39,7 @@ export function BidFoldersPanel({
     void load();
   }, [active, load]);
 
-  const save = async (update: { enabled?: boolean; root?: string; inboxSubfolder?: string }, done: string) => {
+  const save = async (update: { enabled?: boolean; root?: string }, done: string) => {
     setBusy(true);
     try {
       apply(await apiMutate<BidFolderSummary>('/api/tenders/bid-folders/settings', 'PUT', update));
@@ -67,12 +65,12 @@ export function BidFoldersPanel({
 
   if (!summary) return null;
   const { settings } = summary;
-  const dirty = root !== settings.root || inbox !== settings.inboxSubfolder;
+  const dirty = root !== settings.root;
 
   return (
     <DataSection
       title="OneDrive bid folders"
-      description="When you track a bid, the app makes a folder for it in OneDrive and copies its documents into 01 Tender Documents. You can move the folder to any subfolder; the app still finds it. Passing a bid or sending it back to the Inbox moves its whole folder to the Recycle Bin. Won and Lost bids are left alone."
+      description="When you track a bid, the app makes a folder for it in the stage folder that matches its stage and copies its documents into 01 Tender Documents. Stages and folders stay in step both ways: change the stage here and the folder moves (To Be Decided, Planned, In Progress, Applied, Closed for Won and Lost); move the folder in OneDrive and the bid's stage follows (a folder moved to Closed asks you to set the result). Only your own Pass or Delete sends a folder to the Recycle Bin; the background check never removes anything, and nothing is ever moved out of Closed."
     >
       <div className="space-y-4">
         <label className="flex items-center gap-3 text-sm font-semibold">
@@ -91,26 +89,24 @@ export function BidFoldersPanel({
           Make a OneDrive folder for every tracked bid
         </label>
 
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_14rem]">
-          <Field label="Opportunities folder" hint="Bid folders are found anywhere inside this folder.">
-            <input
-              value={root}
-              onChange={e => setRoot(e.target.value)}
-              spellCheck={false}
-              className={`${FIELD_INPUT_CLASS} font-mono`}
-            />
-          </Field>
-          <Field label="New folders go in" hint="A subfolder of the Opportunities folder.">
-            <input value={inbox} onChange={e => setInbox(e.target.value)} className={FIELD_INPUT_CLASS} />
-          </Field>
-        </div>
+        <Field
+          label="Opportunities folder"
+          hint="Holds the stage folders To Be Decided, Planned, In Progress, Applied and Closed. The app never creates them."
+        >
+          <input
+            value={root}
+            onChange={e => setRoot(e.target.value)}
+            spellCheck={false}
+            className={`${FIELD_INPUT_CLASS} font-mono`}
+          />
+        </Field>
 
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="primary"
             size="sm"
             disabled={busy || !dirty}
-            onClick={() => void save({ root, inboxSubfolder: inbox }, 'Folder location saved.')}
+            onClick={() => void save({ root }, 'Folder location saved.')}
           >
             Save location
           </Button>
@@ -142,7 +138,37 @@ export function BidFoldersPanel({
             ))}
           </ul>
         )}
+        <ProblemList
+          testId="bid-folders-misplaced"
+          title="Not directly inside a stage folder (the app cannot keep their stage in step)"
+          items={summary.misplaced ?? []}
+        />
+        <ProblemList
+          testId="bid-folders-duplicates"
+          title="Two folders carry the same bid (move your files into one of them; the app uses the first it finds)"
+          items={summary.duplicates ?? []}
+        />
       </div>
     </DataSection>
+  );
+}
+
+function ProblemList({ title, items, testId }: { title: string; items: BidFolderProblem[]; testId: string }) {
+  if (items.length === 0) return null;
+  return (
+    <div data-testid={testId} className="text-sm">
+      <p className="font-semibold text-warn">{title}</p>
+      <ul className="mt-1 space-y-0.5">
+        {items.map(item => (
+          <li
+            key={`${item.tenderId}:${item.path}`}
+            className="font-mono text-xs [overflow-wrap:anywhere]"
+            title={item.path}
+          >
+            {item.path}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

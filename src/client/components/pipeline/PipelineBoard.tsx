@@ -1,6 +1,12 @@
 import { memo, useState } from 'react';
 import { MoveRight, Paperclip, Trash2, TriangleAlert } from 'lucide-react';
-import { Tender, OpportunityStatus, DocumentQueueStatus, isPostSubmissionStatus } from '../../../shared/types';
+import {
+  Tender,
+  OpportunityStatus,
+  DocumentQueueStatus,
+  isPostSubmissionStatus,
+  isPreSubmissionStatus
+} from '../../../shared/types';
 import { Chip, DeadlineChip, DocStatusChip, LoadingRegion, MenuButton, Skeleton } from '../../ui';
 import { deadlineProvenance, getTenderDocProcessingState, useTick } from '../inbox';
 import { BOARD_COLUMNS, DAY, MOVE_TARGETS, adjacentStatus, elapsedShare, stageOf } from './pipelineModel';
@@ -45,7 +51,7 @@ export const Card = memo(function Card({
   onDragChange,
   dragging
 }: CardProps) {
-  const open = tender.pipeline_status === 'Under Review' || tender.pipeline_status === 'Preparing Bid';
+  const open = isPreSubmissionStatus(tender.pipeline_status);
   const postSubmission = isPostSubmissionStatus(tender.pipeline_status);
   const provenance = deadlineProvenance(tender);
   const docState = getTenderDocProcessingState(tender, inActiveQueue);
@@ -170,7 +176,7 @@ export interface BoardProps {
   setDragId: (id: string | null) => void;
 }
 
-/** One drop target: a stage column, or the Won / Lost halves of the Outcome column. */
+/** One drop target: a stage column, or the Won / Lost halves of the Closed column. */
 export function DropZone({
   status,
   label,
@@ -236,7 +242,7 @@ export function DropZone({
 
 export function Board(props: BoardProps) {
   return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[repeat(4,minmax(0,420px))]">
+    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[repeat(5,minmax(0,360px))]">
       {BOARD_COLUMNS.map(stage => {
         const count = props.tenders.filter(t => stage.statuses.includes(t.pipeline_status)).length;
         const zone = (status: OpportunityStatus) => sortCards(props.tenders.filter(t => t.pipeline_status === status));
@@ -273,7 +279,7 @@ export function PipelineSkeleton() {
   return (
     <LoadingRegion
       label="Loading pipeline…"
-      className="grid gap-4 md:grid-cols-2 xl:grid-cols-[repeat(4,minmax(0,420px))]"
+      className="grid gap-4 md:grid-cols-2 xl:grid-cols-[repeat(5,minmax(0,360px))]"
     >
       {BOARD_COLUMNS.map(stage => (
         <div key={stage.id} className="flex flex-col gap-3 rounded-xl bg-surface-2 p-3">

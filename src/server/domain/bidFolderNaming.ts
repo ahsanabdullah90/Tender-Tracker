@@ -76,6 +76,30 @@ export function uniqueName(base: string, exists: (candidate: string) => boolean)
   return `${stem} (${Date.now()})${suffixExt}`;
 }
 
+const GENERIC_FILE_STEMS =
+  /^(download|file|files|document|documents|attachment|attachments|getfile|viewfile|view|index|doc|tender)$/i;
+/** The app's own stored names (`PPRA_107122026-1_Bidding-Document-1.pdf`), which read as codes, not words. */
+const STORE_NAME = /^[A-Z0-9]{2,8}_.+_[A-Za-z-]+-\d+(?:-v\d+)?\.[a-z0-9]{2,5}$/;
+
+/**
+ * True when a file name reads like words a person chose (`SBD for Works.pdf`), false for numeric strings, hex or
+ * UUID names, the app's own stored names, generic stems like `download.php`, or names with fewer than 3 letters.
+ */
+export function readsLikeWords(fileName: string | null | undefined): boolean {
+  const name = (fileName || '').trim();
+  if (!name || STORE_NAME.test(name)) return false;
+  const ext = path.extname(name);
+  const stem = (ext && ext.length <= 6 ? name.slice(0, -ext.length) : name).trim();
+  if (!stem || GENERIC_FILE_STEMS.test(stem)) return false;
+  const compact = stem.replace(/[\s_.-]+/g, '');
+  if (/^[0-9a-f]{8,}$/i.test(compact)) return false; // hex hashes and UUIDs
+  const letters = (stem.match(/\p{L}/gu) || []).length;
+  const digits = (stem.match(/\d/g) || []).length;
+  if (letters < 3 || digits > letters) return false;
+  // At least one real word: three letters in a row.
+  return /\p{L}{3,}/u.test(stem);
+}
+
 /** Shortens a file name (keeping its extension) so `dir\name` stays within `BID_PATH_MAX`. */
 export function fitFileName(dir: string, fileName: string): string {
   const clean = cleanPathSegment(fileName) || 'document';

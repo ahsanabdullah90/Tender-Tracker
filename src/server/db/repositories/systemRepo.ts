@@ -113,7 +113,7 @@ export function getDesktopAlertSummary(): DesktopAlertSummary {
          AND closing_date IS NOT NULL
          AND julianday(closing_date) > julianday('now')
          AND julianday(closing_date) <= julianday('now', '+24 hours')
-         AND pipeline_status IN ('Under Review', 'Preparing Bid', 'Watching')
+         AND pipeline_status IN ('Under Review', 'Planned', 'Preparing Bid', 'Watching')
        ORDER BY julianday(closing_date) ASC
        LIMIT 10`
     )
@@ -126,7 +126,7 @@ export function getDesktopAlertSummary(): DesktopAlertSummary {
            AND closing_date IS NOT NULL
            AND julianday(closing_date) > julianday('now')
            AND julianday(closing_date) <= julianday('now', '+24 hours')
-           AND pipeline_status IN ('Under Review', 'Preparing Bid', 'Watching')`
+           AND pipeline_status IN ('Under Review', 'Planned', 'Preparing Bid', 'Watching')`
       )
       .get() as CountRow
   ).c;
@@ -171,7 +171,7 @@ export function getKpiStats() {
       .prepare(
         `
     SELECT COUNT(*) as c FROM tenders 
-    WHERE pipeline_status IN ('Under Review', 'Preparing Bid', 'Submitted')
+    WHERE pipeline_status IN ('Under Review', 'Planned', 'Preparing Bid', 'Submitted')
   `
       )
       .get() as CountRow
@@ -293,7 +293,7 @@ export function pruneDossiersForPassed(): { freed_bytes: number; tenders: number
 
 /**
  * Clear Tenders:
- * - unreviewedOnly = true: Preserves user-curated opportunities (Under Review, Preparing Bid, Submitted, Won) and bookmarks.
+ * - unreviewedOnly = true: Preserves user-curated opportunities (Under Review, Planned, Preparing Bid, Submitted, Won) and bookmarks.
  * - unreviewedOnly = false: Complete factory wipe of all tenders.
  */
 export function clearAllTenders(unreviewedOnly: boolean = false) {

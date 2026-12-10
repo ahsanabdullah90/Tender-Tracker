@@ -1,6 +1,7 @@
 # Tender-Search Project Rules & Codebase Governance
 
 ## 0. Working in this repository (every agent)
+
 - **Machine**: Windows 11, PowerShell, Node 22. The app serves `http://127.0.0.1:3000` (`PORT`).
 - **Branches**: work in a git worktree under `.worktrees\<branch>` on a new branch off `main`, never in the main checkout while other sessions are active. Merge to `main` only after the owner approves.
 - **Commands**: `npm run dev` (server + Vite), `npm run verify` (full gate: type checks, oxlint, Prettier, builds, Vitest), `npm run format`. Cheap tests: `npx vitest run <file>`, `npx vitest related <src file> --run` (tests that import it), `npm run test:server` (unit, db, api), `npm run test:scraper`, `npm run test:ui` (jsdom). UI changes: `npm run test:visual`, `npm run test:a11y`.
@@ -12,6 +13,7 @@
 - **Folder guides**: `src/client/`, `src/server/scrapers/` and `tests/` each have an `AGENTS.md` with extra rules.
 
 ## 1. File Placement & Root Hygiene Rules
+
 - **Root Directory**: only build and tooling configs, `index.html`, the guides (`README.md`, `AGENTS.md`, `CLAUDE.md`, `.env.example`), the thin launcher `server.ts`, and the Windows launchers (`start-tender-tracker.bat`, `Launch Tender Tracker.lnk`). No images, dumps or scratch files.
 - **Brand Assets**: logos live in `public/brand/`, favicons in `public/`.
 - **Layers**: server imports run one way, `shared -> domain -> db -> services -> scrapers -> runtime -> routes` (`GOV-9`). [`docs/02-architecture-and-stack.md`](docs/02-architecture-and-stack.md) is the full module inventory.
@@ -22,30 +24,33 @@
 - **Tests**: every new endpoint, repository function or parser gets a test under `tests/` (see `tests/AGENTS.md`).
 
 ### Feature map
+
 Client paths are under `src/client/components/`, server paths under `src/server/`.
 
-| Feature | Main code | Tests (`tests/`) |
-|---|---|---|
-| Today | `TodayScreen.tsx`, `today/` | `ui/today-screen*` |
-| Inbox, Top picks, Track/Pass log | `InboxScreen.tsx`, `inbox/` (`InboxDashboard.tsx`, `priority.ts`, `useInboxTriage.ts`), `db/repositories/triageDecisionsRepo.ts`, `routes/tenders.routes.ts` | `ui/inbox-*`, `db/triage-decisions*`, `api/triage-log-routes*` |
-| Pipeline | `PipelineScreen.tsx`, `pipeline/` | `ui/pipeline-screen*` |
-| Sources, portals, scraping, healer | `SourcesScreen.tsx`, `sources/PortalsTab.tsx`, `scrapers/` (`adapters/`, `crawlerEngine.ts`, `healer.ts`), `domain/portalList.ts`, `routes/portals.routes.ts`, `routes/scan.routes.ts` | `scraper/` |
-| AI Tools: connections, which AI each feature uses, backups | `sources/AiSettingsPanel.tsx`, `sources/AiConnectionCard.tsx`, `sources/ToolModelRoutingPanel.tsx`, `src/shared/aiTools.ts` (`RECOMMENDED_TOOL_ROUTING`), `db/repositories/aiConnectionsRepo.ts`, `db/repositories/aiConfigRepo.ts`, `services/textAiClient.ts`, `routes/systemAiRoutes.ts` | `unit/ai-connections*`, `unit/ai-recommended-routing*`, `unit/text-ai-routing*`, `unit/claude-key*`, `ui/ai-tools-settings*` |
-| AI tender fit check, Review list | `services/tenderFit.ts`, `domain/tenderFit.ts`, `db/repositories/tenderFitRepo.ts`, `routes/tenderFitRoutes.ts`, `inbox/useReviewView.ts`, `sources/TenderFitSection.tsx` | `unit/tender-fit-*`, `db/tender-fit*`, `api/tender-fit-*`, `ui/tender-fit*` |
-| Keywords and groups (tracks) | `sources/KeywordsTab.tsx`, `domain/trackMatcher.ts`, `domain/keywordRules.ts`, `db/repositories/tracksRepo.ts`, `routes/tracks.routes.ts`, `services/keywordAssistant.ts` | `unit/trackMatcher*`, `db/keyword-*`, `api/keyword-*` |
-| Firm Vault | `sources/VaultTab.tsx`, `db/repositories/firmVaultRepo.ts`, `services/vaultCardExtractor.ts`, `routes/firmVault.routes.ts` | `ui/vault-tab*`, `unit/firm-vault-and-gaps*` |
-| Proposals / RFP studio | `inbox/ProposalStudioSection.tsx`, `services/proposalGenerator.ts`, `services/proposal/`, `routes/proposals.routes.ts` | `unit/proposal-studio*` |
-| Documents, ingest, OCR | `services/documentExtractor.ts`, `services/ocrService.ts`, `runtime/ingestWorker.ts`, `routes/tenderDocumentRoutes.ts` | `scraper/ingest-queue*`, `scraper/ocrService*` |
-| Backups, settings, system | `sources/DataTab.tsx`, `db/repositories/backupRepo.ts`, `db/repositories/appSettingsRepo.ts`, `routes/system.routes.ts`, `routes/systemBackupRoutes.ts` | `api/backup-restore*` |
-| Digest, export | `services/smtpDigest.ts`, `routes/systemDigestRoutes.ts`, `routes/systemExportRoutes.ts` | `unit/smtp-digest*` |
-| Scheduler, bid folders | `runtime/scheduler.ts`, `runtime/schedulerTasks.ts`, `services/bidFolderSync.ts` | `scraper/scheduler*`, `unit/bid-folder-sync*` |
-| Tray launcher | `scripts/tray-app.ps1`, `scripts/launch.cmd` | `unit/tray-toast*`, `unit/system-governance*` |
+| Feature                                                                                                                                                          | Main code                                                                                                                                                                                                                                                                                   | Tests (`tests/`)                                                                                                             |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Today                                                                                                                                                            | `TodayScreen.tsx`, `today/`                                                                                                                                                                                                                                                                 | `ui/today-screen*`                                                                                                           |
+| Inbox, Top picks, Track/Pass log                                                                                                                                 | `InboxScreen.tsx`, `inbox/` (`InboxDashboard.tsx`, `priority.ts`, `useInboxTriage.ts`), `db/repositories/triageDecisionsRepo.ts`, `routes/tenders.routes.ts`                                                                                                                                | `ui/inbox-*`, `db/triage-decisions*`, `api/triage-log-routes*`                                                               |
+| Pipeline                                                                                                                                                         | `PipelineScreen.tsx`, `pipeline/`                                                                                                                                                                                                                                                           | `ui/pipeline-screen*`                                                                                                        |
+| Sources, portals, scraping, healer                                                                                                                               | `SourcesScreen.tsx`, `sources/PortalsTab.tsx`, `scrapers/` (`adapters/`, `crawlerEngine.ts`, `healer.ts`), `domain/portalList.ts`, `routes/portals.routes.ts`, `routes/scan.routes.ts`                                                                                                      | `scraper/`                                                                                                                   |
+| AI Tools: connections, which AI each feature uses, backups                                                                                                       | `sources/AiSettingsPanel.tsx`, `sources/AiConnectionCard.tsx`, `sources/ToolModelRoutingPanel.tsx`, `src/shared/aiTools.ts` (`RECOMMENDED_TOOL_ROUTING`), `db/repositories/aiConnectionsRepo.ts`, `db/repositories/aiConfigRepo.ts`, `services/textAiClient.ts`, `routes/systemAiRoutes.ts` | `unit/ai-connections*`, `unit/ai-recommended-routing*`, `unit/text-ai-routing*`, `unit/claude-key*`, `ui/ai-tools-settings*` |
+| AI tender fit check, Review list                                                                                                                                 | `services/tenderFit.ts`, `domain/tenderFit.ts`, `db/repositories/tenderFitRepo.ts`, `routes/tenderFitRoutes.ts`, `inbox/useReviewView.ts`, `sources/TenderFitSection.tsx`                                                                                                                   | `unit/tender-fit-*`, `db/tender-fit*`, `api/tender-fit-*`, `ui/tender-fit*`                                                  |
+| Keywords and groups (tracks)                                                                                                                                     | `sources/KeywordsTab.tsx`, `domain/trackMatcher.ts`, `domain/keywordRules.ts`, `db/repositories/tracksRepo.ts`, `routes/tracks.routes.ts`, `services/keywordAssistant.ts`                                                                                                                   | `unit/trackMatcher*`, `db/keyword-*`, `api/keyword-*`                                                                        |
+| Firm Vault                                                                                                                                                       | `sources/VaultTab.tsx`, `db/repositories/firmVaultRepo.ts`, `services/vaultCardExtractor.ts`, `routes/firmVault.routes.ts`                                                                                                                                                                  | `ui/vault-tab*`, `unit/firm-vault-and-gaps*`                                                                                 |
+| Proposals / RFP studio                                                                                                                                           | `inbox/ProposalStudioSection.tsx`, `services/proposalGenerator.ts`, `services/proposal/`, `routes/proposals.routes.ts`                                                                                                                                                                      | `unit/proposal-studio*`                                                                                                      |
+| Documents, ingest, OCR                                                                                                                                           | `services/documentExtractor.ts`, `services/ocrService.ts`, `runtime/ingestWorker.ts`, `routes/tenderDocumentRoutes.ts`                                                                                                                                                                      | `scraper/ingest-queue*`, `scraper/ocrService*`                                                                               |
+| Backups, settings, system                                                                                                                                        | `sources/DataTab.tsx`, `db/repositories/backupRepo.ts`, `db/repositories/appSettingsRepo.ts`, `routes/system.routes.ts`, `routes/systemBackupRoutes.ts`                                                                                                                                     | `api/backup-restore*`                                                                                                        |
+| Digest, export                                                                                                                                                   | `services/smtpDigest.ts`, `routes/systemDigestRoutes.ts`, `routes/systemExportRoutes.ts`                                                                                                                                                                                                    | `unit/smtp-digest*`                                                                                                          |
+| Scheduler, OneDrive bid folders (rules: operator's `%OneDrive%\DNK Work\Opportunities\Folder Tracking Rules for Tender Tracker App.md`, summarised in `docs/10`) | `runtime/scheduler.ts`, `runtime/schedulerTasks.ts`, `services/bidFolderSync.ts` (`bidFolderStageSync.ts`, `bidFolderListings.ts`), `inbox/BidFolderButton.tsx`, `sources/BidFoldersPanel.tsx`                                                                                              | `scraper/scheduler*`, `unit/bid-folder-*`, `api/bid-folder-routes*`, `ui/bid-folders*`                                       |
+| Tray launcher                                                                                                                                                    | `scripts/tray-app.ps1`, `scripts/launch.cmd`                                                                                                                                                                                                                                                | `unit/tray-toast*`, `unit/system-governance*`                                                                                |
 
 - **Code Quality Gates**: `npm run lint` (type check + oxlint, `.oxlintrc.json`) and `npm run format:check` (Prettier) must pass; `lint:code` uses a `--max-warnings` ratchet that may only go down. Never write an empty `catch {}`: give expected failures a one-line `catch { /* reason */ }` and report unexpected ones with `reportIgnoredError` from `src/shared/errors.ts`; narrow caught values with `asErrorLike` instead of `catch (err: any)`. Type raw SQLite rows with `src/server/db/rowTypes.ts` instead of `as any`.
 - **Secrets**: Store operator secrets only through `getAppSetting`/`setAppSetting` (keys in `SECRET_SETTING_KEYS`) or the portal credential repository, which seal them with `secretCipher.ts`. Never log or return them, and never commit `data/secret.key`.
 
 ## 2. Self-Healing Scraper Governance (The 7 Anti-Corruption Rules)
+
 When modifying or interacting with scrapers, strictly adhere to the 7 Anti-Corruption Rules:
+
 1. **Strict Trigger Gating**: Never trigger Auto-Heal on 200 OK 0-item scans, TLS resets, or network timeouts. Only trigger on dead-link HTTP 404/410/500 errors or manual operator request.
 2. **Non-Destructive Redirects**: Only update in-memory URLs if verified with tender yield.
 3. **Registrable Domain Boundary**: Candidates must share portal hostname or official parent domain.
@@ -55,6 +60,7 @@ When modifying or interacting with scrapers, strictly adhere to the 7 Anti-Corru
 7. **Canonical Baseline Immutability**: Always retain canonical defaults from `PORTAL_DEFINITIONS`.
 
 ## 3. Mandatory Skill Activation & North-Star Quality Standard
+
 For comprehensive instructions, decision trees, and checklists, consult the workspace skill:
 [`.agents/skills/file-creation-and-management/SKILL.md`](.agents/skills/file-creation-and-management/SKILL.md)
 
@@ -64,18 +70,19 @@ For the numbered requirements register (the immutable single source of rules the
 That register is an absolute reference—do not modify its rules or thresholds for routine runs; update §3/§6 only when a requirement or operator decision itself changes. Operational status, runtime telemetry, and open work are tracked in [`docs/14-active-backlog.md`](docs/14-active-backlog.md).
 
 ## 4. Code-to-Documentation Synchronization Matrix
+
 Every code revision must update its matching documentation in the **same commit** (enforced automatically by `QA-4` in `tests/unit/docs-consistency.test.ts` on every `npm test` and `npm run verify`):
 
-| Code Change Scope | Required Documentation Updates |
-|---|---|
-| `src/server/db/schema.ts` (tables, columns, FTS5, migrations) | [`docs/03-database-schema.md`](docs/03-database-schema.md) |
-| `src/server/routes/*.routes.ts` (endpoints, params, validation, payloads) | [`docs/04-api-reference.md`](docs/04-api-reference.md) |
-| `src/server/scrapers/` (`portalList.ts`, parsers, healer, crawler) | [`docs/05-portals-and-scraping.md`](docs/05-portals-and-scraping.md) (& `docs/13` if rules change) |
-| New modules or structural changes under `src/server/` | [`docs/02-architecture-and-stack.md`](docs/02-architecture-and-stack.md) |
-| `app_settings` keys, `.env` vars, directory layout, or startup scripts | [`docs/11-configuration-and-env.md`](docs/11-configuration-and-env.md) & [`docs/03-database-schema.md`](docs/03-database-schema.md) |
-| Operator-facing UI screens, filters, or workflows (`src/client/`) | [`docs/10-operator-guide.md`](docs/10-operator-guide.md) |
-| Test infrastructure or new unit/integration suites (`tests/`) | [`docs/08-testing-and-coverage.md`](docs/08-testing-and-coverage.md) (never hardcode brittle test/suite counts) |
-| Version bump, new feature rollout, or resolved backlog work | [`docs/12-decisions-and-changelog.md`](docs/12-decisions-and-changelog.md), [`docs/14-active-backlog.md`](docs/14-active-backlog.md), and [`README.md`](README.md) |
+| Code Change Scope                                                         | Required Documentation Updates                                                                                                                                     |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/server/db/schema.ts` (tables, columns, FTS5, migrations)             | [`docs/03-database-schema.md`](docs/03-database-schema.md)                                                                                                         |
+| `src/server/routes/*.routes.ts` (endpoints, params, validation, payloads) | [`docs/04-api-reference.md`](docs/04-api-reference.md)                                                                                                             |
+| `src/server/scrapers/` (`portalList.ts`, parsers, healer, crawler)        | [`docs/05-portals-and-scraping.md`](docs/05-portals-and-scraping.md) (& `docs/13` if rules change)                                                                 |
+| New modules or structural changes under `src/server/`                     | [`docs/02-architecture-and-stack.md`](docs/02-architecture-and-stack.md)                                                                                           |
+| `app_settings` keys, `.env` vars, directory layout, or startup scripts    | [`docs/11-configuration-and-env.md`](docs/11-configuration-and-env.md) & [`docs/03-database-schema.md`](docs/03-database-schema.md)                                |
+| Operator-facing UI screens, filters, or workflows (`src/client/`)         | [`docs/10-operator-guide.md`](docs/10-operator-guide.md)                                                                                                           |
+| Test infrastructure or new unit/integration suites (`tests/`)             | [`docs/08-testing-and-coverage.md`](docs/08-testing-and-coverage.md) (never hardcode brittle test/suite counts)                                                    |
+| Version bump, new feature rollout, or resolved backlog work               | [`docs/12-decisions-and-changelog.md`](docs/12-decisions-and-changelog.md), [`docs/14-active-backlog.md`](docs/14-active-backlog.md), and [`README.md`](README.md) |
 
 ### Keeping the docs current (every edit, commit and merge)
 

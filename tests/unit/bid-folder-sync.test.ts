@@ -4,6 +4,7 @@ import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CachedDossier, OpportunityStatus, Tender } from '../../src/shared/types.js';
 import { db, initDatabase } from '../../src/server/db/index.js';
+import { STAGE_FOLDERS } from '../../src/server/domain/bidFolderStages.js';
 import {
   BID_DOCS_SUBFOLDER,
   BID_FOLDER_LOG,
@@ -44,22 +45,30 @@ describe('OneDrive bid folder sync', () => {
     fs.rmSync(dir, { recursive: true, force: true });
   });
   let sync: BidFolderSync;
+  const adopt = vi.fn((id: string, status: OpportunityStatus, _note: string) => {
+    const t = tenders.get(id);
+    if (!t) return null;
+    const updated = { ...t, pipeline_status: status } as Tender;
+    tenders.set(id, updated);
+    return updated;
+  });
 
   beforeEach(() => {
     initDatabase();
     db.prepare("DELETE FROM app_settings WHERE key LIKE 'bid_folders_%'").run();
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-bid-root-'));
-    fs.mkdirSync(path.join(root, 'To Be Decided'));
-    fs.mkdirSync(path.join(root, 'Planned'));
+    for (const stage of STAGE_FOLDERS) fs.mkdirSync(path.join(root, stage));
     saveBidFolderSettings({ enabled: true, root });
     tenders.clear();
     files.clear();
     recycle.mockClear();
+    adopt.mockClear();
     sync = new BidFolderSync({
       getTender: id => tenders.get(id) ?? null,
       readDossier: (_id, d) => files.get(d.sha256) ?? null,
       recycle,
       openInExplorer: () => {},
+      adoptStatus: adopt,
       now: () => new Date('2026-12-04T12:00:00Z')
     });
   });
@@ -114,7 +123,7 @@ describe('OneDrive bid folder sync', () => {
 
     tenders.set('t1', makeTender('t1', 'Won'));
     await sync.onStatusChanged('t1');
-    expect(fs.existsSync(moved)).toBe(true);
+    expect(folderOf('t1')).toBe(path.join(root, 'Closed', 'DNK-26-011 IT Equipment'));
     expect(recycle).not.toHaveBeenCalled();
   });
 
@@ -132,15 +141,92 @@ describe('OneDrive bid folder sync', () => {
     expect(log).toContain('\tremoved\tt1\tKPITB-123\tSupply of IT Equipment\tPassed\t');
   });
 
-  it('treats back to Inbox like Pass, and makes a fresh folder when tracked again', async () => {
+  it('leaves the folder alone when a bid goes back to the Inbox or Watching, and reuses it when tracked again', async () => {
     tenders.set('t1', makeTender('t1', 'Under Review'));
     await sync.onStatusChanged('t1');
-    tenders.set('t1', makeTender('t1', 'New Opportunity'));
+    const folder = folderOf('t1');
+    for (const status of ['New Opportunity', 'Watching'] as const) {
+      tenders.set('t1', makeTender('t1', status));
+      await sync.onStatusChanged('t1');
+      await sync.sweep();
+      expect(folderOf('t1')).toBe(folder);
+    }
+    tenders.set('t1', makeTender('t1', 'Under Review'));
+    await sync.onStatusChanged('t1');
+    expect(folderOf('t1')).toBe(folder);
+    expect(recycle).not.toHaveBeenCalled();
+  });
+
+  it('never recycles from the sweep: a bid passed elsewhere only reports a mismatch', async () => {
+    tenders.set('t1', makeTender('t1', 'Under Review'));
+    await sync.onStatusChanged('t1');
+    const folder = folderOf('t1')!;
+    tenders.set('t1', makeTender('t1', 'Passed')); // e.g. a restore or an automatic change, not the operator's Pass
+    await sync.sweep();
+    expect(fs.existsSync(folder)).toBe(true);
+    expect(recycle).not.toHaveBeenCalled();
+    expect(sync.getStatus('t1')).toMatchObject({ state: 'mismatch', path: folder });
+    expect(sync.summary().errors).toHaveLength(1);
+  });
+
+  it('skips the first sweep after a backup restore', async () => {
+    tenders.set('t1', makeTender('t1', 'Under Review'));
+    await sync.onStatusChanged('t1');
+    tenders.set('t2', makeTender('t2', 'Under Review'));
+    (await import('../../src/server/services/bidFolderSettings.js')).setPending(['t2']);
+    sync.skipNextSweep();
+    expect(await sync.sweep()).toEqual({ checked: 0, errors: 0 });
+    expect(folderOf('t2')).toBeUndefined();
+    await sync.sweep();
+    expect(folderOf('t2')).toBeDefined();
+  });
+
+  it('reports a missing stage folder instead of creating it', async () => {
+    fs.rmdirSync(path.join(root, 'To Be Decided'));
+    tenders.set('t1', makeTender('t1', 'Under Review'));
+    const status = await sync.onStatusChanged('t1');
+    expect(status).toMatchObject({ state: 'error' });
+    expect(status?.message).toContain('"To Be Decided" is missing');
+    expect(fs.existsSync(path.join(root, 'To Be Decided'))).toBe(false);
+  });
+
+  it('cleans tabs and line breaks from every log field, and queues a line it cannot write yet', async () => {
+    const t = {
+      ...makeTender('t1', 'Under Review'),
+      reference_no: 'KP\tITB\n9',
+      title: 'Line one\r\nline\ttwo'
+    } as Tender;
+    tenders.set('t1', t);
+    await sync.onStatusChanged('t1');
+    const logPath = path.join(root, BID_FOLDER_LOG);
+    fs.mkdirSync(logPath); // a folder in the log's place makes the append fail
+    tenders.set('t1', { ...t, pipeline_status: 'Passed' } as Tender);
     await sync.onStatusChanged('t1');
     expect(folderOf('t1')).toBeUndefined();
+    fs.rmdirSync(logPath);
+    await sync.sweep();
+    const cols = fs.readFileSync(logPath, 'utf8').trimEnd().split('\t');
+    expect(cols).toHaveLength(7);
+    expect(cols.slice(0, 6)).toEqual([
+      '2026-12-04T12:00:00.000Z',
+      'removed',
+      't1',
+      'KP ITB 9',
+      'Line one line two',
+      'Passed'
+    ]);
+    await sync.sweep();
+    expect(fs.readFileSync(logPath, 'utf8').trimEnd().split('\n')).toHaveLength(1);
+  });
+
+  it('renames a folder left as “.removing” back to its name', async () => {
     tenders.set('t1', makeTender('t1', 'Under Review'));
     await sync.onStatusChanged('t1');
-    expect(folderOf('t1')).toBe(path.join(root, 'To Be Decided', 'Supply of IT Equipment (KPITB-123)'));
+    const folder = folderOf('t1')!;
+    fs.renameSync(folder, `${folder}.removing`);
+    await sync.sweep();
+    expect(folderOf('t1')).toBe(folder);
+    expect(sync.getStatus('t1').message).toContain('interrupted removal');
   });
 
   it('keeps the folder and reports an error when a file is locked, then retries on the next sweep', async () => {
@@ -170,12 +256,13 @@ describe('OneDrive bid folder sync', () => {
     expect(recycle).not.toHaveBeenCalled();
   });
 
-  it('gives two bids with the same name separate folders', async () => {
+  it('gives two listings with the same title and reference one folder (one opportunity)', async () => {
     tenders.set('t1', makeTender('t1', 'Under Review'));
     tenders.set('t2', makeTender('t2', 'Under Review'));
     await sync.onStatusChanged('t1');
     await sync.onStatusChanged('t2');
-    expect(path.basename(folderOf('t2')!)).toBe('Supply of IT Equipment (KPITB-123) (2)');
+    expect(folderOf('t2')).toBe(folderOf('t1'));
+    expect(fs.readdirSync(path.join(root, 'To Be Decided'))).toEqual(['Supply of IT Equipment (KPITB-123)']);
   });
 
   it('links an existing hand-made folder without duplicating documents already in it', async () => {
@@ -192,6 +279,35 @@ describe('OneDrive bid folder sync', () => {
     expect(fs.readdirSync(path.join(existing, BID_DOCS_SUBFOLDER)).sort()).toEqual(['BOQ.pdf', 'Bidding_Document.pdf']);
     expect(fs.existsSync(path.join(existing, BID_FOLDER_MARKER))).toBe(true);
     await expect(sync.linkExistingFolder('t1', os.tmpdir())).rejects.toThrow(/inside the bid folder location/);
+  });
+
+  it('reads only 01 Tender Documents when linking, and cleans old copied lists once', async () => {
+    const existing = path.join(root, 'To Be Decided', 'DNK-26-007 Hand made');
+    fs.mkdirSync(path.join(existing, BID_DOCS_SUBFOLDER), { recursive: true });
+    fs.writeFileSync(path.join(existing, 'tender.md'), 'operator notes');
+    fs.writeFileSync(path.join(existing, BID_DOCS_SUBFOLDER, 'RFP.pdf'), 'rfp');
+    tenders.set('t1', makeTender('t1', 'Won'));
+    await sync.linkExistingFolder('t1', existing);
+    expect(readMarker(existing)?.copied.map(c => c.name)).toEqual([path.join(BID_DOCS_SUBFOLDER, 'RFP.pdf')]);
+
+    // A marker written by the old linking, which hashed the whole folder.
+    const { writeMarker } = await import('../../src/server/services/bidFolderFs.js');
+    const marker = readMarker(existing)!;
+    const legacy = [
+      ...marker.copied,
+      { sha256: 'x1', name: 'tender.md' },
+      { sha256: 'x2', name: 'DNK-26-007 Executive Summary.pdf' },
+      { sha256: 'x3', name: BID_PORTAL_SHORTCUT },
+      { sha256: 'x4', name: path.join('02 Working', 'draft.docx') },
+      { sha256: 'x5', name: 'Notice.pdf' }
+    ];
+    writeMarker(existing, { ...marker, copied: legacy });
+    await sync.sweep();
+    expect(readMarker(existing)?.copied.map(c => c.sha256)).toEqual([marker.copied[0].sha256, 'x5']);
+    writeMarker(existing, { ...marker, copied: legacy });
+    await sync.sweep(); // one time only
+    expect(readMarker(existing)?.copied).toHaveLength(legacy.length);
+    expect(fs.readFileSync(path.join(existing, 'tender.md'), 'utf8')).toBe('operator notes');
   });
 
   it('links a folder without copying today’s documents, but copies later ones', async () => {

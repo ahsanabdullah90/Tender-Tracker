@@ -97,6 +97,31 @@ describe('DossierSection saved documents rows', () => {
   });
 });
 
+describe('DossierSection upload', () => {
+  it("sends the Client's document tick (on by default) with each upload", async () => {
+    const user = userEvent.setup();
+    const onUploadFile = vi.fn();
+    render(
+      <DossierSection
+        tenderId="t-1"
+        files={[]}
+        docState={docState}
+        fetchingDocs={false}
+        uploadingFile={false}
+        onUploadFile={onUploadFile}
+      />
+    );
+    const tick = screen.getByRole('checkbox', { name: "Client's document" });
+    expect(tick).toBeChecked();
+    const input = screen.getByLabelText('Upload tender notice image or PDF');
+    await user.upload(input, new File(['a'], 'notice.pdf', { type: 'application/pdf' }));
+    expect(onUploadFile).toHaveBeenLastCalledWith(expect.any(File), true);
+    await user.click(tick);
+    await user.upload(input, new File(['b'], 'our costing.pdf', { type: 'application/pdf' }));
+    expect(onUploadFile).toHaveBeenLastCalledWith(expect.any(File), false);
+  });
+});
+
 describe('DossierSection document viewer', () => {
   const files = [
     { label: 'Notice', localPath: 'notice.pdf', mimeType: 'application/pdf' },

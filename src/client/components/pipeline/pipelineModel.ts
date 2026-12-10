@@ -3,20 +3,23 @@ import { DEFAULT_USD_TO_PKR_RATE, parseEstimatedValue } from '../../utils/format
 
 /** Pipeline stages, board columns, win rate and status-move rules shared by the board and Gantt views. */
 
+/** Stage names match the OneDrive stage folders: To Be Decided, Planned, In Progress, Applied, Closed. */
 export const STAGES: { status: OpportunityStatus; label: string; bar: string }[] = [
-  { status: 'Under Review', label: 'Reviewing', bar: 'bg-ink-muted' },
-  { status: 'Preparing Bid', label: 'Preparing bid', bar: 'bg-accent' },
-  { status: 'Submitted', label: 'Submitted', bar: 'bg-warn' },
+  { status: 'Under Review', label: 'To Be Decided', bar: 'bg-ink-muted' },
+  { status: 'Planned', label: 'Planned', bar: 'bg-accent/50' },
+  { status: 'Preparing Bid', label: 'In Progress', bar: 'bg-accent' },
+  { status: 'Submitted', label: 'Applied', bar: 'bg-warn' },
   { status: 'Won', label: 'Won', bar: 'bg-ok' },
   { status: 'Lost', label: 'Lost', bar: 'bg-danger' }
 ];
 
-/** Board columns. Won and Lost share one Outcome column so the board stays four columns wide. */
+/** Board columns, one per OneDrive stage folder. Won and Lost share the Closed column. */
 export const BOARD_COLUMNS: { id: string; label: string; statuses: OpportunityStatus[]; bar: string }[] = [
-  { id: 'Under Review', label: 'Reviewing', statuses: ['Under Review'], bar: 'bg-ink-muted' },
-  { id: 'Preparing Bid', label: 'Preparing bid', statuses: ['Preparing Bid'], bar: 'bg-accent' },
-  { id: 'Submitted', label: 'Submitted', statuses: ['Submitted'], bar: 'bg-warn' },
-  { id: 'Outcome', label: 'Outcome', statuses: ['Won', 'Lost'], bar: 'bg-ok' }
+  { id: 'Under Review', label: 'To Be Decided', statuses: ['Under Review'], bar: 'bg-ink-muted' },
+  { id: 'Planned', label: 'Planned', statuses: ['Planned'], bar: 'bg-accent/50' },
+  { id: 'Preparing Bid', label: 'In Progress', statuses: ['Preparing Bid'], bar: 'bg-accent' },
+  { id: 'Submitted', label: 'Applied', statuses: ['Submitted'], bar: 'bg-warn' },
+  { id: 'Outcome', label: 'Closed', statuses: ['Won', 'Lost'], bar: 'bg-ok' }
 ];
 
 export const DAY = 86_400_000;
@@ -41,7 +44,7 @@ export function elapsedShare(t: Tender) {
 }
 
 /** Forward order for Alt+Arrow moves on a card. Lost sits after Submitted, like Won. */
-export const KEY_ORDER: OpportunityStatus[] = ['Under Review', 'Preparing Bid', 'Submitted', 'Won'];
+export const KEY_ORDER: OpportunityStatus[] = ['Under Review', 'Planned', 'Preparing Bid', 'Submitted', 'Won'];
 
 export function adjacentStatus(current: OpportunityStatus, dir: 1 | -1): OpportunityStatus | null {
   const from = current === 'Lost' ? KEY_ORDER.indexOf('Won') : KEY_ORDER.indexOf(current);
@@ -55,7 +58,7 @@ export const MOVE_TARGETS: { status: OpportunityStatus; label: string }[] = [
   { status: 'Passed', label: 'Pass (not bidding)' }
 ];
 
-const ACTIVE_VALUE_STATUSES: readonly OpportunityStatus[] = ['Under Review', 'Preparing Bid', 'Submitted'];
+const ACTIVE_VALUE_STATUSES: readonly OpportunityStatus[] = ['Under Review', 'Planned', 'Preparing Bid', 'Submitted'];
 
 /** Sums parsed PKR values per stage group for the Pipeline Analytics value cards (Upgrade 4.2). */
 export function bidValueSummary(tenders: Tender[], usdToPkrRate: number = DEFAULT_USD_TO_PKR_RATE) {

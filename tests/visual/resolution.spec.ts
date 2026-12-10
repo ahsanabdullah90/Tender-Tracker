@@ -143,13 +143,13 @@ for (const vp of VIEWPORTS) {
     const m = await measure(page);
     await page.screenshot({ path: path.join(SHOT_DIR, `pipeline-${label}.png`) });
     const columnWidths = await page.evaluate(() =>
-      ['Reviewing', 'Preparing bid', 'Submitted', 'Outcome'].map(name => {
+      ['To Be Decided', 'Planned', 'In Progress', 'Applied', 'Closed'].map(name => {
         const h = [...document.querySelectorAll('h2')].find(el => el.textContent?.trim() === name);
         return h?.parentElement?.parentElement?.getBoundingClientRect().width ?? 0;
       })
     );
     summary[`pipeline ${label}`] = { ...m, columnWidths };
-    for (const w of columnWidths) expect(w, 'Pipeline columns stay at most ~420px').toBeLessThanOrEqual(421);
+    for (const w of columnWidths) expect(w, 'Pipeline columns stay at most ~360px').toBeLessThanOrEqual(361);
 
     expect(errors).toEqual([]);
     expect(m.docScrollWidth, 'no horizontal page scroll').toBeLessThanOrEqual(m.innerWidth);

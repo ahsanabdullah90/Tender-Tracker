@@ -32,7 +32,7 @@ import {
   isAutoPrepareOnTrackEnabled
 } from '../db/index.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from '../runtime/context.js';
-import { isPostSubmissionStatus, TENDER_STATUSES } from '../../shared/types.js';
+import { isPostSubmissionStatus, isPreSubmissionStatus, TENDER_STATUSES } from '../../shared/types.js';
 import { TRIAGE_SOURCES } from '../../shared/triageTypes.js';
 import { matchTracks, formatClosingDate } from '../scrapers/crawlerEngine.js';
 import { normalizeExtractedDate } from '../domain/dateParser.js';
@@ -267,9 +267,9 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
     });
     // OneDrive bid folder follows the stage in the background; a folder problem never blocks tracking.
     void defaultBidFolderSync.onStatusChanged(req.params.id).catch(err => reportIgnoredError('BidFolders', err));
-    // Opt-in one-click bid prep when transitioning into Under Review / Preparing Bid from outside the pipeline.
-    const isTrackedStage = status === 'Under Review' || status === 'Preparing Bid';
-    const wasTrackedStage = before.pipeline_status === 'Under Review' || before.pipeline_status === 'Preparing Bid';
+    // Opt-in one-click bid prep when moving into a pre-submission stage from outside the pipeline.
+    const isTrackedStage = isPreSubmissionStatus(status);
+    const wasTrackedStage = isPreSubmissionStatus(before.pipeline_status);
     if (isTrackedStage && !wasTrackedStage && isAutoPrepareOnTrackEnabled()) {
       void prepareBidWorkspace(req.params.id).catch(err => reportIgnoredError('BidPrep', err));
     }
