@@ -76,7 +76,7 @@ In addition to environment variables, system-level budgets and operational flags
 | `toast_min_match_score` | `80` | Minimum `match_score` (`50..100`) for a new tender to trigger a tray toast (Upgrade 4.3). |
 | `last_full_scan_at` | `null` | ISO timestamp of the last complete scan across all portals (`F5`). |
 | `last_deep_scan_at` | `null` | ISO timestamp of the last completed `deep` multi-page scan (`scheduler.ts`). |
-| `allow_gemini_firm_private` | `false` | Opt-in flag required before `firm_private` AI prompts (Compliance Gap Analyzer / Proposal Studio) may fall back to Gemini when DeepSeek is unavailable. |
+| `gemini_paid_tier` | `false` | `true` prices Gemini calls at paid Flash-Lite rates in AI usage costs; otherwise Gemini counts as free tier ($0). No UI control yet. |
 
 ---
 

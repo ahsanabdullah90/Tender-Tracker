@@ -1,6 +1,6 @@
-import { getAppSetting, getGeminiApiKey, hasTextAiKeyForTool, isAiToolEnabled } from '../../db/index.js';
+import { hasTextAiKeyForTool, isAiToolEnabled } from '../../db/index.js';
 import { callTextAiCompletion } from '../textAiClient.js';
-import { getAiClient, generateWithFallback, hasTextAiEngine } from '../ocrService.js';
+import { hasTextAiEngine } from '../ocrService.js';
 import { tryConsumeDailyAiText } from '../ingestBudget.js';
 import type {
   CompanyProfile,
@@ -168,12 +168,10 @@ export async function draftMarkdownWithAiOrFallback(params: {
     return sections.join('\n');
   };
 
-  const allowGeminiPrivate = getAppSetting('allow_gemini_firm_private') === 'true';
-  const hasDeepSeek = hasTextAiKeyForTool('proposal_studio');
-  const hasGemini = Boolean(getGeminiApiKey()) && allowGeminiPrivate;
+  // Firm-private work only goes through the routing table (Claude, Claude-only backups). No Gemini path.
   if (
     isAiToolEnabled('proposal_studio') &&
-    (hasDeepSeek || hasGemini) &&
+    hasTextAiKeyForTool('proposal_studio') &&
     hasTextAiEngine('proposal_studio') &&
     tryConsumeDailyAiText()
   ) {
@@ -196,37 +194,16 @@ export async function draftMarkdownWithAiOrFallback(params: {
       .filter(Boolean)
       .join('\n\n');
 
-    if (hasDeepSeek) {
-      const out = await callTextAiCompletion({
-        systemPrompt: FIRM_BID_SYSTEM_PROMPT,
-        cachePrefix: sharedPrefix,
-        userPrompt,
-        temperature: 0.2,
-        maxTokens: 4096,
-        privacyClass: 'firm_private',
-        toolId: 'proposal_studio'
-      });
-      if (out) return out;
-    }
-
-    const geminiKey = getGeminiApiKey();
-    if (geminiKey && getAppSetting('allow_gemini_firm_private') === 'true') {
-      try {
-        const ai = getAiClient(geminiKey);
-        const out = await generateWithFallback(
-          ai,
-          {
-            contents: [{ role: 'user', parts: [{ text: `${sharedPrefix}\n\n${userPrompt}` }] }]
-          },
-          undefined,
-          undefined,
-          { toolId: 'proposal_studio' }
-        );
-        if (out) return out;
-      } catch {
-        // Fallback to deterministic build
-      }
-    }
+    const out = await callTextAiCompletion({
+      systemPrompt: FIRM_BID_SYSTEM_PROMPT,
+      cachePrefix: sharedPrefix,
+      userPrompt,
+      temperature: 0.2,
+      maxTokens: 4096,
+      privacyClass: 'firm_private',
+      toolId: 'proposal_studio'
+    });
+    if (out) return out;
   }
 
   return deterministicBuild();

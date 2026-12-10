@@ -11,61 +11,15 @@ import { getPktDateKey, PKT_OFFSET_MS } from '../../../shared/pktDate.js';
 import { db } from '../connection.js';
 import type { AiSpendRow, AiUsageAggregateRow, AiUsageModelRow, AiUsageToolRow, CountRow } from '../rowTypes.js';
 import { getAiDailySpendCapUsd } from './aiConfigRepo.js';
+import { getAppSetting } from './appSettingsRepo.js';
+import { getModelPricing } from '../../../shared/aiTools.js';
 
 export { isWithinDeepSeekOffPeakUtc };
 
-interface ModelPricingPerMillion {
-  cacheMissInputUsd: number;
-  cacheHitInputUsd: number;
-  cacheCreationInputUsd?: number;
-  outputUsd: number;
-  supportsOffPeakHalfPrice: boolean;
-}
-
-function getModelPricing(model: string): ModelPricingPerMillion {
-  const m = (model || '').toLowerCase();
-  if (m.includes('deepseek-v4-pro') || m.includes('deepseek-reasoner')) {
-    return { cacheMissInputUsd: 1.32, cacheHitInputUsd: 0.044, outputUsd: 3.96, supportsOffPeakHalfPrice: true };
-  }
-  if (m.includes('deepseek')) {
-    return { cacheMissInputUsd: 0.3, cacheHitInputUsd: 0.006, outputUsd: 1.2, supportsOffPeakHalfPrice: true };
-  }
-  if (m.includes('claude') && m.includes('haiku')) {
-    return {
-      cacheMissInputUsd: 0.8,
-      cacheHitInputUsd: 0.08,
-      cacheCreationInputUsd: 1.0,
-      outputUsd: 4.0,
-      supportsOffPeakHalfPrice: false
-    };
-  }
-  if (m.includes('claude') && m.includes('opus')) {
-    return {
-      cacheMissInputUsd: 15.0,
-      cacheHitInputUsd: 1.5,
-      cacheCreationInputUsd: 18.75,
-      outputUsd: 75.0,
-      supportsOffPeakHalfPrice: false
-    };
-  }
-  if (m.includes('claude')) {
-    return {
-      cacheMissInputUsd: 3.0,
-      cacheHitInputUsd: 0.3,
-      cacheCreationInputUsd: 3.75,
-      outputUsd: 15.0,
-      supportsOffPeakHalfPrice: false
-    };
-  }
-  if (m.includes('gemini')) {
-    return { cacheMissInputUsd: 0.1, cacheHitInputUsd: 0.025, outputUsd: 0.4, supportsOffPeakHalfPrice: false };
-  }
-  return { cacheMissInputUsd: 0.25, cacheHitInputUsd: 0.05, outputUsd: 0.75, supportsOffPeakHalfPrice: false };
-}
-
 /**
  * Estimates the USD cost of a single LLM call from input/cache-hit/output token counts
- * and optional DeepSeek off-peak 50% discount.
+ * (`promptTokens` is all input, incl. cache reads and writes), the price table in
+ * `shared/aiTools.ts`, Claude Haiku's long-prompt step and DeepSeek's off-peak 50% discount.
  */
 export function estimateAiCallCostUsd(params: {
   model: string;
@@ -74,8 +28,9 @@ export function estimateAiCallCostUsd(params: {
   cacheCreationTokens?: number;
   completionTokens: number;
   isOffPeakUtc?: boolean;
+  geminiPaidTier?: boolean;
 }): number {
-  const pricing = getModelPricing(params.model);
+  const base = getModelPricing(params.model, { geminiPaidTier: params.geminiPaidTier });
   const promptTokens = Math.max(0, Number.isFinite(params.promptTokens) ? params.promptTokens : 0);
   const cacheHit = Math.min(
     promptTokens,
@@ -87,14 +42,15 @@ export function estimateAiCallCostUsd(params: {
     Math.max(0, Number.isFinite(params.cacheCreationTokens) ? params.cacheCreationTokens! : 0)
   );
   const completionTokens = Math.max(0, Number.isFinite(params.completionTokens) ? params.completionTokens : 0);
+  const pricing = base.longContext && promptTokens > base.longContext.minInputTokens ? base.longContext : base;
 
   const rawUsd =
-    ((cacheMiss - cacheCreate) * pricing.cacheMissInputUsd +
-      cacheCreate * (pricing.cacheCreationInputUsd ?? pricing.cacheMissInputUsd) +
-      cacheHit * pricing.cacheHitInputUsd +
+    ((cacheMiss - cacheCreate) * pricing.inputUsd +
+      cacheCreate * (pricing.cacheWriteUsd ?? pricing.inputUsd) +
+      cacheHit * pricing.cacheHitUsd +
       completionTokens * pricing.outputUsd) /
     1_000_000;
-  const multiplier = pricing.supportsOffPeakHalfPrice && params.isOffPeakUtc ? 0.5 : 1;
+  const multiplier = base.offPeakHalfPrice && params.isOffPeakUtc ? 0.5 : 1;
   return Number((rawUsd * multiplier).toFixed(6));
 }
 
@@ -132,7 +88,8 @@ export function recordAiUsage(entry: RecordAiUsageInput): void {
       cacheHitTokens,
       cacheCreationTokens: entry.cacheCreationTokens,
       completionTokens,
-      isOffPeakUtc: isWithinDeepSeekOffPeakUtc(nowMs)
+      isOffPeakUtc: isWithinDeepSeekOffPeakUtc(nowMs),
+      geminiPaidTier: getAppSetting('gemini_paid_tier') === 'true'
     });
 
     db.prepare(

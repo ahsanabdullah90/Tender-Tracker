@@ -224,20 +224,32 @@ describe('Phase 4: Firm Vault (WS5a), Hybrid SQLite RAG (Feature C) & Compliance
     expect((persisted?.gap_report as any)?.overall_readiness).toBe('critical_gaps');
   });
 
-  it('does not invoke Gemini fallback for firm_private gap analysis unless allow_gemini_firm_private is enabled', async () => {
+  it('never sends firm_private gap analysis to Gemini, even when Claude fails and the old opt-in is set (AI-3)', async () => {
+    setAppSetting('anthropic_api_key', 'sk-ant-firm-private-guard');
     setAppSetting('gemini_api_key', 'AIzaSyTestFirmPrivateGuard1234567890');
-    setAppSetting('allow_gemini_firm_private', null);
+    // Legacy opt-in left over in an old database must have no effect.
+    setAppSetting('allow_gemini_firm_private', 'true');
     setTenderBidTeam(createdTenderId, [{ company_id: companyAId, role: 'lead' }]);
 
     const ocrSvc = await import('../../src/server/services/ocrService.js');
     const spy = vi.spyOn(ocrSvc, 'generateWithFallback');
+    const clientSpy = vi.spyOn(ocrSvc, 'getAiClient');
+    const fetchMock = vi.fn(async (_url: string) => new Response('upstream error', { status: 500 }));
+    setTextAiFetchForTests(fetchMock as unknown as typeof fetch);
 
     try {
       const report = await analyzeTenderComplianceGaps(createdTenderId);
       expect(report?.model).toBe('deterministic-rules');
       expect(spy).not.toHaveBeenCalled();
+      expect(clientSpy).not.toHaveBeenCalled();
+      expect(fetchMock).toHaveBeenCalled();
+      for (const call of fetchMock.mock.calls) {
+        expect(String(call[0])).not.toMatch(/googleapis|generativelanguage/);
+      }
     } finally {
       spy.mockRestore();
+      clientSpy.mockRestore();
+      setAppSetting('anthropic_api_key', null);
       setAppSetting('gemini_api_key', null);
       setAppSetting('allow_gemini_firm_private', null);
     }

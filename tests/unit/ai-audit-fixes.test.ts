@@ -113,7 +113,7 @@ describe('AI Audit Fixes', () => {
         cacheCreationTokens: 500_000,
         completionTokens: 250_000
       })
-    ).toBeCloseTo(0.4 + 0.5 + 0.08 + 1.0, 6);
+    ).toBeCloseTo(0.25 + 0.3125 + 0.05 + 0.625, 6);
 
     // Opus: miss $15/M, hit $1.5/M, create $18.75/M, out $75/M
     expect(
@@ -126,7 +126,7 @@ describe('AI Audit Fixes', () => {
       })
     ).toBeCloseTo(18.75, 6);
 
-    // Sonnet: miss $3/M, hit $0.3/M, create $3.75/M, out $15/M
+    // Sonnet: in $2/M, hit $0.1/M, write $2.5/M, out $10/M
     expect(
       estimateAiCallCostUsd({
         model: 'claude-sonnet-5-5',
@@ -135,7 +135,7 @@ describe('AI Audit Fixes', () => {
         cacheCreationTokens: 1_000_000,
         completionTokens: 0
       })
-    ).toBeCloseTo(3.75, 6);
+    ).toBeCloseTo(2.5, 6);
 
     const skipped = extractAndRecordAnthropicUsage(
       'proposal_studio',
@@ -158,9 +158,41 @@ describe('AI Audit Fixes', () => {
       false
     );
     expect(getAiUsageSummary().today.calls).toBe(1);
-    expect(getAiUsageSummary().today.estimatedCostUsd).toBeCloseTo(0.4 + 0.5 + 0.08, 6);
+    expect(getAiUsageSummary().today.estimatedCostUsd).toBeCloseTo(0.25 + 0.3125 + 0.05, 6);
 
     expect(extractAndRecordOpenAiUsage('tender_summary', 'deepseek-flash', undefined, true)).toBeUndefined();
+  });
+
+  it('prices Haiku per its 100K input step, Gemini free vs paid tier and DeepSeek off-peak (AI-1)', () => {
+    const haiku = (promptTokens: number, cacheHitTokens = 0, cacheCreationTokens = 0, completionTokens = 0) =>
+      estimateAiCallCostUsd({
+        model: 'claude-haiku-5-5',
+        promptTokens,
+        cacheHitTokens,
+        cacheCreationTokens,
+        completionTokens
+      });
+    // At exactly 100K input the short tier applies: $0.10/M in, $0.50/M out.
+    expect(haiku(100_000, 0, 0, 10_000)).toBeCloseTo(0.01 + 0.005, 6);
+    // Cache reads count toward the threshold and the long tier prices the whole request.
+    expect(haiku(100_001, 90_000, 0, 10_000)).toBeCloseTo((10_001 * 0.5 + 90_000 * 0.05 + 10_000 * 2.5) / 1_000_000, 6);
+    // Short-tier cache write and read prices.
+    expect(haiku(60_000, 20_000, 40_000, 0)).toBeCloseTo((40_000 * 0.125 + 20_000 * 0.01) / 1_000_000, 6);
+
+    const gemini = {
+      model: 'gemini-3.5-flash-lite',
+      promptTokens: 1_000_000,
+      cacheHitTokens: 0,
+      completionTokens: 1_000_000
+    };
+    expect(estimateAiCallCostUsd(gemini)).toBe(0);
+    expect(estimateAiCallCostUsd({ ...gemini, geminiPaidTier: true })).toBeCloseTo(0.3 + 2.5, 6);
+
+    const flash = { model: 'deepseek-flash', promptTokens: 1_000_000, cacheHitTokens: 0, completionTokens: 1_000_000 };
+    expect(estimateAiCallCostUsd({ ...flash, isOffPeakUtc: false })).toBeCloseTo(0.3 + 1.2, 6);
+    expect(estimateAiCallCostUsd({ ...flash, isOffPeakUtc: true })).toBeCloseTo(0.15 + 0.6, 6);
+    const pro = { ...flash, model: 'deepseek-v4-pro', isOffPeakUtc: true };
+    expect(estimateAiCallCostUsd(pro)).toBeCloseTo(0.66 + 1.98, 6);
   });
 
   it('sends Anthropic ephemeral cache_control blocks for system + cachePrefix across callers', async () => {

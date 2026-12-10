@@ -232,6 +232,53 @@ export const RECOMMENDED_TOOL_ROUTING: AiToolRoutingMap = {
   vision_ocr: { provider: 'gemini', fallbackProvider: 'claude', fallbackModel: CLAUDE_HAIKU_MODEL }
 };
 
+/** USD per 1M tokens. `cacheWriteUsd` is the 5-minute prompt-cache write price (Claude only). */
+export interface ModelPricingPerMillion {
+  inputUsd: number;
+  cacheHitUsd: number;
+  cacheWriteUsd?: number;
+  outputUsd: number;
+  /** DeepSeek: prices above are peak; off-peak (see `isWithinDeepSeekOffPeakUtc`) is half. */
+  offPeakHalfPrice?: boolean;
+  /** Price used for the whole request once all input tokens (incl. cache reads/writes) exceed `minInputTokens`. */
+  longContext?: { minInputTokens: number } & Omit<ModelPricingPerMillion, 'longContext' | 'offPeakHalfPrice'>;
+}
+
+/**
+ * Official list prices, checked 2026-12-10 (Claude, DeepSeek and Gemini pricing pages).
+ * Gemini is $0 on the free tier; `geminiPaid` applies only when the `gemini_paid_tier` setting is `true`.
+ * Opus keeps the last known price until it is checked again.
+ */
+export const AI_MODEL_PRICING = {
+  claudeHaiku: {
+    inputUsd: 0.1,
+    cacheWriteUsd: 0.125,
+    cacheHitUsd: 0.01,
+    outputUsd: 0.5,
+    longContext: { minInputTokens: 100_000, inputUsd: 0.5, cacheWriteUsd: 0.625, cacheHitUsd: 0.05, outputUsd: 2.5 }
+  },
+  claudeSonnet: { inputUsd: 2.0, cacheWriteUsd: 2.5, cacheHitUsd: 0.1, outputUsd: 10.0 },
+  claudeOpus: { inputUsd: 15.0, cacheWriteUsd: 18.75, cacheHitUsd: 1.5, outputUsd: 75.0 },
+  deepseekPro: { inputUsd: 1.32, cacheHitUsd: 0.044, outputUsd: 3.96, offPeakHalfPrice: true },
+  deepseekFlash: { inputUsd: 0.3, cacheHitUsd: 0.006, outputUsd: 1.2, offPeakHalfPrice: true },
+  geminiFree: { inputUsd: 0, cacheHitUsd: 0, outputUsd: 0 },
+  // Paid Flash-Lite; cache reads priced as plain input (conservative, no checked cache price).
+  geminiPaid: { inputUsd: 0.3, cacheHitUsd: 0.3, outputUsd: 2.5 },
+  other: { inputUsd: 0.25, cacheHitUsd: 0.05, outputUsd: 0.75 }
+} satisfies Record<string, ModelPricingPerMillion>;
+
+/** Picks the price list for a model id; unknown `claude-*` ids are priced as Sonnet. */
+export function getModelPricing(model: string, opts: { geminiPaidTier?: boolean } = {}): ModelPricingPerMillion {
+  const m = (model || '').toLowerCase();
+  if (m.includes('deepseek-v4-pro') || m.includes('deepseek-reasoner')) return AI_MODEL_PRICING.deepseekPro;
+  if (m.includes('deepseek')) return AI_MODEL_PRICING.deepseekFlash;
+  if (m.includes('claude') && m.includes('haiku')) return AI_MODEL_PRICING.claudeHaiku;
+  if (m.includes('claude') && m.includes('opus')) return AI_MODEL_PRICING.claudeOpus;
+  if (m.includes('claude')) return AI_MODEL_PRICING.claudeSonnet;
+  if (m.includes('gemini')) return opts.geminiPaidTier ? AI_MODEL_PRICING.geminiPaid : AI_MODEL_PRICING.geminiFree;
+  return AI_MODEL_PRICING.other;
+}
+
 /** A model in plain words, e.g. "Claude Haiku" or "DeepSeek Flash"; a blank model names the connection. */
 export function describeAiModel(connection: AiProviderId, model: string | null | undefined): string {
   const m = (model || '').trim().toLowerCase();
