@@ -105,6 +105,9 @@ When a portal redesigns its HTML template (e.g., switches from `<table>` to cust
 1. **Signal Verification (`hasProcurementSignals` in `parserHelpers.ts`)**: Confirms the page contains genuine procurement vocabulary (`tender`, `procurement`, `rfp`, `bid`, `nit`, `deadline`) and is not an explicit empty state (`"No active tenders"`).
 2. **Link-Preserving DOM Compaction (`compactHtmlForAiExtraction`)**: Strips `<script>`, `<style>`, `<svg>`, `<nav>`, `<footer>`, and `<header>`, converts `<a href="...">Label</a>` into inline `[Label](resolvedUrl)` markdown so download and detail links are retained, and compacts whitespace to $\le 25,000$ characters.
 3. **Structured Gemini Extraction (`extractTenderListFromHtmlWithAI`)**: Sends the compacted digest to the 3-model Gemini failover chain (`gemini-flash-lite-latest` $\rightarrow$ `gemini-3.1-flash-lite` $\rightarrow$ `gemini-3.5-flash`) and validates each returned tender item.
+4. **Cost guard and health (`aiListFallback.ts`)**: the result is cached per portal. An unchanged page (same SHA-256) reuses it, and a changed page calls the AI at most once per portal every 6 hours (`AI_LIST_FALLBACK_COOLDOWN_MS`). A scan that only the AI rescued still counts as a selector miss, so portal health shows that the parser needs fixing.
+
+Other scan limits: a listing that timed out is retried after 3 s, then 10 s. Undated items get their detail page read for dates and links (`enrichUndatedItemsFromDetailPages`): at most 20 per page, two at a time, with a 150-450 ms pause between requests. An on-demand document fetch downloads three files at a time and keeps the candidate order, and a second request for the same tender joins the one already running.
 
 ### 3. Five-Step Autonomous URL Discovery & The 7 Anti-Corruption Rules (`src/server/scrapers/healer.ts`)
 

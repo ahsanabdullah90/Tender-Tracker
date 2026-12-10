@@ -222,19 +222,22 @@ export function releaseExpiredLeases(): number {
  * Puts a claimed job back in the queue without using up an attempt, e.g. when the daily Gemini
  * Vision budget is spent and a scanned document must wait.
  */
-export function deferJob(jobId: string, minutes: number, reason: string): boolean {
+/** Why a job waits: the Vision budget, the Auto-Brief AI window, or (null) the network (SCR-16). */
+export type JobDeferReason = 'vision' | 'auto_brief' | null;
+
+export function deferJob(jobId: string, minutes: number, message: string, deferReason: JobDeferReason = null): boolean {
   return (
     db
       .prepare(
         `
     UPDATE document_ingest_jobs
-    SET status = 'pending', lease_until = NULL, last_error = ?,
+    SET status = 'pending', lease_until = NULL, last_error = ?, defer_reason = ?,
         attempts = MAX(attempts - 1, 0),
         next_retry_at = datetime('now', '+' || ? || ' minutes')
     WHERE id = ?
   `
       )
-      .run(reason, minutes, jobId).changes > 0
+      .run(message, deferReason, minutes, jobId).changes > 0
   );
 }
 
@@ -317,11 +320,16 @@ function collectRowDocumentUrls(directUrl?: string | null, attachmentUrlsRaw?: s
 }
 
 /**
- * One-time / idempotent backfill (docs/14 P1-1): queues document jobs for existing New Opportunity
- * tenders that have a direct document URL, stored attachment_urls, or a supported dedicated detail
- * page URL, no cached dossiers yet, and doc_fetch_status = 'none'. Returns how many tenders had jobs queued.
+ * Idempotent startup repair (docs/14 P1-1): queues document jobs for New Opportunity tenders that
+ * have a direct document URL, stored attachment_urls, or a supported dedicated detail page URL, no
+ * cached dossiers yet, and doc_fetch_status = 'none' (including rows the status reconcile just reset).
+ * Runs in one transaction (DA-10). Returns how many tenders had jobs queued.
  */
 export function backfillExistingTenderDocumentJobs(database: Database.Database = db): number {
+  return database.transaction(() => backfillTenderDocumentJobsInTx(database))();
+}
+
+function backfillTenderDocumentJobsInTx(database: Database.Database): number {
   const rows = database
     .prepare(
       `

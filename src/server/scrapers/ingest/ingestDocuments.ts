@@ -110,14 +110,19 @@ export async function fetchAndReadDocumentsUpfront(
           extractFailedUrls.push(url);
           return;
         }
+        // Aborted when the budget runs out, so no Vision call starts after the worker has been
+        // handed this document (SCR-3).
+        const extractController = new AbortController();
         const result = await withTimeout(
           extractFromDocument(buf, doc.mimeType, doc.label || label, {
             title: item.title,
             organization: item.organization,
-            allowVisionCall: tryConsumeScanVision
+            allowVisionCall: tryConsumeScanVision,
+            signal: extractController.signal
           }),
           budgetEnd - Date.now(),
-          'extract'
+          'extract',
+          () => extractController.abort()
         );
         let finalDoc = doc;
         if (shouldUpgradeDocType(doc.docType, result.docType)) {

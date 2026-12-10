@@ -6,8 +6,7 @@ import {
   DETAIL_DISCOVER_LABEL,
   IngestJob
 } from '../db/repositories/ingestJobsRepo.js';
-import { isAiProcessingWindowOpen } from '../../shared/aiSchedule.js';
-import { getAiProcessingWindowConfig, isAiToolEnabled } from '../db/index.js';
+import { isAiToolCallAllowedNow, isAiToolEnabled } from '../db/index.js';
 import {
   getTenderById,
   updateTenderFields,
@@ -16,7 +15,7 @@ import {
 } from '../db/repositories/tendersRepo.js';
 import { deriveDossierLabel } from '../services/dossierManager.js';
 import { isSppraDownloadUrl } from '../services/sppraClient.js';
-import { readCachedDossier, upgradeDossierDocTypeIfNeeded } from '../services/dossierStore.js';
+import { cachedDossierExists, readCachedDossier, upgradeDossierDocTypeIfNeeded } from '../services/dossierStore.js';
 import { extractFromDocument, MIN_TEXT_CHARS } from '../services/documentExtractor.js';
 import { maxFileBytes, tryConsumeDailyVision } from '../services/ingestBudget.js';
 import { hasTextAiEngine } from '../services/ocrService.js';
@@ -80,13 +79,15 @@ export async function processJob(
     const label = isLegacyOrEmptyJobLabel(job.label) ? deriveDossierLabel(job.url) : job.label!;
     const existingDossiers = Array.isArray(tender.cached_dossiers) ? tender.cached_dossiers : [];
     const alreadyCached = existingDossiers.find(d => d.originalUrl === job.url);
-    const cachedBuf = alreadyCached ? readCachedDossier(tender.id, alreadyCached) : null;
-    const isVisionDeferred = Boolean(job.last_error && /vision/i.test(job.last_error));
-    const isAutoBriefDeferred = Boolean(job.last_error && /auto-brief/i.test(job.last_error));
+    // Only an existence check here: the file is read below, only when extraction runs (SCR-14).
+    const cachedOnDisk = Boolean(alreadyCached && cachedDossierExists(tender.id, alreadyCached));
+    // The defer reason is a stored code, not a message match (SCR-16).
+    const isVisionDeferred = job.defer_reason === 'vision';
+    const isAutoBriefDeferred = job.defer_reason === 'auto_brief';
 
     if (
       alreadyCached &&
-      cachedBuf &&
+      cachedOnDisk &&
       tender.ingestion_status === 'ready' &&
       Boolean(tender.closing_date) &&
       hasTenderExtractedText(tender.id) &&
@@ -98,7 +99,7 @@ export async function processJob(
       return { outcome: 'completed', visibleChange: true };
     }
 
-    let doc = alreadyCached && cachedBuf ? alreadyCached : null;
+    let doc = alreadyCached && cachedOnDisk ? alreadyCached : null;
     if (!doc) {
       let downloadErr: Error | null = null;
       let downloadTransient = false;
@@ -144,7 +145,7 @@ export async function processJob(
       updateTenderFields(current.id, { cached_dossiers: dossiers });
     }
 
-    const buf = (doc.sizeBytes || 0) <= maxFileBytes() ? (cachedBuf ?? readCachedDossier(current.id, doc)) : null;
+    const buf = (doc.sizeBytes || 0) <= maxFileBytes() ? readCachedDossier(current.id, doc) : null;
     if (!buf) {
       failJob(job.id, 'Document exceeds max file size limit for text reading', { permanent: true });
       refreshTenderDocFetchStatus(current.id);
@@ -155,7 +156,8 @@ export async function processJob(
     }
 
     let visionDenied = false;
-    const windowOpen = isAiProcessingWindowOpen(getAiProcessingWindowConfig());
+    // Held only when the AI Auto-Brief calls first is outside its window (AI-13).
+    const windowOpen = isAiToolCallAllowedNow('auto_brief');
     const autoBriefWanted =
       current.ingestion_status === 'ready' &&
       !current.bid_brief &&
@@ -176,7 +178,7 @@ export async function processJob(
 
     if (result.needsVision && visionDenied) {
       // Daily Vision budget spent: try again in an hour without using up an attempt.
-      deferJob(job.id, 60, 'Waiting for daily Gemini Vision budget');
+      deferJob(job.id, 60, 'Waiting for the daily Vision budget', 'vision');
       refreshTenderDocFetchStatus(current.id);
       return { outcome: 'deferred', visibleChange: false };
     }
@@ -210,7 +212,7 @@ export async function processJob(
     if (applied === 'expired') return { outcome: 'expired', visibleChange: true }; // tender (and its jobs) deleted
 
     if (autoBriefWanted && !windowOpen && result.textChars >= MIN_TEXT_CHARS && !getTenderById(current.id)?.bid_brief) {
-      deferJob(job.id, 30, 'Waiting for AI processing window (Auto-Brief)');
+      deferJob(job.id, 30, 'Waiting for AI processing window (Auto-Brief)', 'auto_brief');
       refreshTenderDocFetchStatus(current.id);
       return { outcome: 'deferred', visibleChange: becameVisible };
     }

@@ -4,6 +4,7 @@ import { safeDecodeURIComponent, isImageUrl } from '../../shared/documentUtils.j
 import { PortalDefinition } from '../domain/portalList.js';
 import { isValidReferenceNo } from '../services/deduplicator.js';
 import { DATE_CANDIDATE_PATTERN, extractDatesFromText } from '../domain/dateParser.js';
+import { runWithConcurrency } from './concurrency.js';
 export type { CandidateLink } from '../domain/detailDiscovery.js';
 export { extractMarkdownLinks, tokenizeWords, resolveAntiHallucinatedUrl } from '../domain/detailDiscovery.js';
 export * from './locationPatterns.js';
@@ -33,6 +34,8 @@ export interface ScrapeResult {
   wafBlocked?: boolean;
   isLoginRequired?: boolean;
   pagesScanned?: number;
+  /** The items came from the AI list fallback because the selectors found none (SCR-4). */
+  usedAiFallback?: boolean;
 }
 
 export const GENERIC_LINK_LABELS =
@@ -382,72 +385,78 @@ export function buildAspNetPostBackBody(html: string, targetPage: number): strin
   return params.toString();
 }
 
+/** At most this many undated items per page get their detail page read (SCR-7). */
+export const DETAIL_ENRICH_MAX_ITEMS = 20;
+const DETAIL_ENRICH_CONCURRENCY = 2;
+
 /**
- * Enriches undated scraped items (max 20) by fetching their detail pages to extract
+ * Enriches the first 20 undated scraped items by fetching their detail pages to extract
  * Creation/Closing dates and WPDM/PDF download links (preserving A10 Creation vs Closing semantics).
+ * Pages are read two at a time with a short random pause between requests, so one host never
+ * gets a burst (SCR-7).
  */
 export async function enrichUndatedItemsFromDetailPages(
   items: RawScrapedItem[],
   portal: PortalDefinition,
-  fetchHtml: (url: string) => Promise<string>
+  fetchHtml: (url: string) => Promise<string>,
+  pause: () => Promise<void> = () => new Promise(resolve => setTimeout(resolve, 150 + Math.random() * 300))
 ): Promise<void> {
-  const undatedItems = items.filter(
-    it => !it.closingDate && !it.publishDate && it.directUrl && !isGenericListingUrl(it.directUrl, portal)
-  );
-  if (undatedItems.length === 0 || undatedItems.length > 20) return;
+  const undatedItems = items
+    .filter(it => !it.closingDate && !it.publishDate && it.directUrl && !isGenericListingUrl(it.directUrl, portal))
+    .slice(0, DETAIL_ENRICH_MAX_ITEMS);
+  if (undatedItems.length === 0) return;
 
-  await Promise.allSettled(
-    undatedItems.map(async it => {
-      try {
-        const detailHtml = await fetchHtml(it.directUrl);
-        const detail$ = cheerio.load(detailHtml);
-        detail$('script, style, nav, header, footer, aside, noscript').remove();
+  let started = 0;
+  await runWithConcurrency(undatedItems, DETAIL_ENRICH_CONCURRENCY, async it => {
+    if (started++ >= DETAIL_ENRICH_CONCURRENCY) await pause();
+    try {
+      const detailHtml = await fetchHtml(it.directUrl);
+      const detail$ = cheerio.load(detailHtml);
+      detail$('script, style, nav, header, footer, aside, noscript').remove();
 
-        // 1. Creation / Publish Date: select deepest element carrying Create Date / Creation Date (A10)
-        const createEl = detail$('*').filter((_, e) => {
-          return detail$(e).children().length === 0 && /(?:create|creation)\s*date/i.test(detail$(e).text());
-        });
-        if (createEl.length > 0) {
-          const parentText = detail$(createEl[0]).parent().text().replace(/\s+/g, ' ');
-          const elText = detail$(createEl[0]).text().replace(/\s+/g, ' ');
-          const textToParse = parentText.length < 150 ? parentText : elText;
-          const parsed = extractDatesFromText(textToParse);
-          if (parsed.publishDate && !it.publishDate) {
-            it.publishDate = parsed.publishDate;
-          }
-          // Never assign a closing date from a creation date (docs/16 A10)
+      // 1. Creation / Publish Date: select deepest element carrying Create Date / Creation Date (A10)
+      const createEl = detail$('*').filter((_, e) => {
+        return detail$(e).children().length === 0 && /(?:create|creation)\s*date/i.test(detail$(e).text());
+      });
+      if (createEl.length > 0) {
+        const parentText = detail$(createEl[0]).parent().text().replace(/\s+/g, ' ');
+        const elText = detail$(createEl[0]).text().replace(/\s+/g, ' ');
+        const textToParse = parentText.length < 150 ? parentText : elText;
+        const parsed = extractDatesFromText(textToParse);
+        if (parsed.publishDate && !it.publishDate) {
+          it.publishDate = parsed.publishDate;
         }
-
-        // 2. Closing Date: only from explicit closing-type labels inside main content (main, article, .wpdm-*, body)
-        const mainContainer = detail$('main, article, [class*="wpdm"], .content, #content, body');
-        const closingEl = mainContainer.find('*').filter((_, e) => {
-          return (
-            detail$(e).children().length === 0 &&
-            /\b(closing|submission|dead\s*line|due|last)\b/i.test(detail$(e).text())
-          );
-        });
-        if (closingEl.length > 0) {
-          const parentText = detail$(closingEl[0]).parent().text().replace(/\s+/g, ' ');
-          const elText = detail$(closingEl[0]).text().replace(/\s+/g, ' ');
-          const textToParse = parentText.length < 150 ? parentText : elText;
-          const parsed = extractDatesFromText(textToParse);
-          if (parsed.closingDate && !it.closingDate) {
-            it.closingDate = parsed.closingDate;
-          }
-        }
-
-        // Collect download links from detail page if attachments not yet populated (e.g. FDE WPDM packages)
-        detail$('a[href*="wpdmdl="], a.wpdm-download-link, a[href$=".pdf"]').each((_, aEl) => {
-          const href = detail$(aEl).attr('href');
-          if (href && !href.startsWith('#') && !href.startsWith('javascript:')) {
-            const absUrl = resolvePortalUrl(href, portal);
-            if (!it.attachmentUrls) it.attachmentUrls = [];
-            if (!it.attachmentUrls.includes(absUrl)) it.attachmentUrls.push(absUrl);
-          }
-        });
-      } catch {
-        /* attachment scan is best-effort on malformed markup */
+        // Never assign a closing date from a creation date (docs/16 A10)
       }
-    })
-  );
+
+      // 2. Closing Date: only from explicit closing-type labels inside main content (main, article, .wpdm-*, body)
+      const mainContainer = detail$('main, article, [class*="wpdm"], .content, #content, body');
+      const closingEl = mainContainer.find('*').filter((_, e) => {
+        return (
+          detail$(e).children().length === 0 && /\b(closing|submission|dead\s*line|due|last)\b/i.test(detail$(e).text())
+        );
+      });
+      if (closingEl.length > 0) {
+        const parentText = detail$(closingEl[0]).parent().text().replace(/\s+/g, ' ');
+        const elText = detail$(closingEl[0]).text().replace(/\s+/g, ' ');
+        const textToParse = parentText.length < 150 ? parentText : elText;
+        const parsed = extractDatesFromText(textToParse);
+        if (parsed.closingDate && !it.closingDate) {
+          it.closingDate = parsed.closingDate;
+        }
+      }
+
+      // Collect download links from detail page if attachments not yet populated (e.g. FDE WPDM packages)
+      detail$('a[href*="wpdmdl="], a.wpdm-download-link, a[href$=".pdf"]').each((_, aEl) => {
+        const href = detail$(aEl).attr('href');
+        if (href && !href.startsWith('#') && !href.startsWith('javascript:')) {
+          const absUrl = resolvePortalUrl(href, portal);
+          if (!it.attachmentUrls) it.attachmentUrls = [];
+          if (!it.attachmentUrls.includes(absUrl)) it.attachmentUrls.push(absUrl);
+        }
+      });
+    } catch {
+      /* attachment scan is best-effort on malformed markup */
+    }
+  });
 }

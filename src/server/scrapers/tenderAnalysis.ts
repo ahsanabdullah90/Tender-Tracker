@@ -16,6 +16,8 @@ import { normalizeExtractedDate, formatClosingDate } from '../domain/dateParser.
 import { cleanRowSummary } from './parserHelpers.js';
 import { orderDocumentCandidates } from './ingestPipeline.js';
 import { getCrawlerPorts, type CrawlerPorts } from './crawlerDeps.js';
+import { runWithConcurrency } from './concurrency.js';
+import { MAX_DOCUMENTS_PER_TENDER } from './ingest/ingestShared.js';
 import { scanState, type ScanStateStore } from './scanState.js';
 import {
   resolvePortalDefForTender,
@@ -34,21 +36,8 @@ export interface FetchDocumentsResult {
   expired: boolean;
 }
 
-const inFlightDocFetchesByStore = new WeakMap<ScanStateStore, Map<string, Promise<FetchDocumentsResult>>>();
-
-function getInFlightDocFetches(store: ScanStateStore): Map<string, Promise<FetchDocumentsResult>> {
-  let map = inFlightDocFetchesByStore.get(store);
-  if (!map) {
-    map = new Map<string, Promise<FetchDocumentsResult>>();
-    inFlightDocFetchesByStore.set(store, map);
-  }
-  return map;
-}
-
-/** Returns tender IDs currently undergoing an active on-demand/detail document fetch. */
-export function getInFlightDocFetchTenderIds(): string[] {
-  return scanState.getInFlightDocFetchTenderIds();
-}
+/** The operator is waiting on an on-demand fetch, so its downloads run a few at a time (SCR-6). */
+const ON_DEMAND_DOWNLOAD_CONCURRENCY = 3;
 
 /**
  * On-demand (and background detail-discovery) document scraper:
@@ -67,20 +56,18 @@ export async function fetchDocumentsForTender(
     ports?: CrawlerPorts;
   } = {}
 ): Promise<FetchDocumentsResult> {
-  if (!options.forceRefresh && !options.throwOnDetailError && !options.ports) {
-    const targetStore = options.scanState ?? scanState;
-    const inFlightMap = getInFlightDocFetches(targetStore);
-    const existingFlight = inFlightMap.get(tenderId);
-    if (existingFlight) return existingFlight;
-    const runPromise = runFetchDocumentsForTender(tenderId, options).finally(() => {
-      if (inFlightMap.get(tenderId) === runPromise) {
-        inFlightMap.delete(tenderId);
-      }
-    });
-    inFlightMap.set(tenderId, runPromise);
-    return runPromise;
+  // One fetch per tender at a time, whoever asks (the worker passes ports, a click does not), so a
+  // click and the worker never download the same tender together (SCR-13). A forced refresh or a
+  // strict detail check still waits for the running fetch, then runs its own.
+  const store = options.scanState ?? scanState;
+  const running = store.getDocFetchPromise(tenderId);
+  if (running) {
+    if (!options.forceRefresh && !options.throwOnDetailError) return running as Promise<FetchDocumentsResult>;
+    await running.catch(() => undefined);
   }
-  return runFetchDocumentsForTender(tenderId, options);
+  const runPromise = runFetchDocumentsForTender(tenderId, options);
+  store.setDocFetchPromise(tenderId, runPromise);
+  return runPromise.finally(() => store.clearDocFetchPromise(tenderId, runPromise));
 }
 
 async function runFetchDocumentsForTender(
@@ -128,7 +115,7 @@ async function runFetchDocumentsForTender(
     const downloadAndAttachUrl = async (u: string, idx: number): Promise<boolean> => {
       const added = await downloadAndAttachCandidateUrl(tender, portalCode, u, idx, dossiers, cachedUrls, {
         defaultLabel: isDirectFile && u === tender.direct_url ? 'Tender Document' : 'Bidding Document',
-        maxDossiers: 5,
+        maxDossiers: MAX_DOCUMENTS_PER_TENDER,
         checkCachedUrls: true,
         warnPrefix: 'FetchDocs',
         ports: activePorts
@@ -142,10 +129,31 @@ async function runFetchDocumentsForTender(
       directUrl: tender.direct_url,
       attachmentUrls: tender.attachment_urls
     });
-    for (let idx = 0; idx < knownUrls.length; idx++) {
-      if (dossiers.length >= 5) break;
-      await downloadAndAttachUrl(knownUrls[idx], idx);
+    // Downloaded a few at a time (the operator is waiting), then kept in candidate order (SCR-6).
+    // A failed download frees its slot for the next candidate in the following round.
+    const firstNew = dossiers.length;
+    let nextCandidate = 0;
+    while (dossiers.length < MAX_DOCUMENTS_PER_TENDER && nextCandidate < knownUrls.length) {
+      const room = MAX_DOCUMENTS_PER_TENDER - dossiers.length;
+      const round: number[] = [];
+      while (round.length < room && nextCandidate < knownUrls.length) {
+        if (!cachedUrls.has(knownUrls[nextCandidate])) round.push(nextCandidate);
+        nextCandidate++;
+      }
+      if (round.length === 0) break;
+      await runWithConcurrency(round, ON_DEMAND_DOWNLOAD_CONCURRENCY, async idx => {
+        await downloadAndAttachUrl(knownUrls[idx], idx);
+      });
     }
+    const candidateRank = (d: CachedDossier) => {
+      const i = knownUrls.indexOf(d.originalUrl || '');
+      return i < 0 ? knownUrls.length : i;
+    };
+    dossiers.splice(
+      firstNew,
+      dossiers.length - firstNew,
+      ...dossiers.slice(firstNew).sort((a, b) => candidateRank(a) - candidateRank(b))
+    );
 
     // Step B: Inspect detail source (adapter enrichment or HTML detail page) when needed.
     const portalDef = resolvePortalDefForTender(tender);
@@ -163,8 +171,8 @@ async function runFetchDocumentsForTender(
         (dossiers.length === 0 || Boolean(options.forceRefresh))
       ),
       mergeAttachments: true,
-      maxDiscoveredToDownload: 5,
-      maxDossiers: 5,
+      maxDiscoveredToDownload: MAX_DOCUMENTS_PER_TENDER,
+      maxDossiers: MAX_DOCUMENTS_PER_TENDER,
       checkCachedUrls: true,
       indexFromDossiersLen: true,
       warnPrefix: 'FetchDocs',

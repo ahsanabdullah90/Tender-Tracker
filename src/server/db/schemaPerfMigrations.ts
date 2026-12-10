@@ -24,6 +24,13 @@ export const PERF_MIGRATIONS: readonly Migration[] = [
       `);
       // Why a document job was deferred: 'vision' (Vision budget spent), 'auto_brief' (AI window closed).
       addColumnIfMissing(database, 'document_ingest_jobs', 'defer_reason', 'TEXT DEFAULT NULL');
+      // Jobs deferred before the column existed carry the reason only in their message.
+      database.exec(`
+        UPDATE document_ingest_jobs SET defer_reason = 'vision'
+          WHERE status = 'pending' AND defer_reason IS NULL AND last_error LIKE '%Vision budget%';
+        UPDATE document_ingest_jobs SET defer_reason = 'auto_brief'
+          WHERE status = 'pending' AND defer_reason IS NULL AND last_error LIKE '%(Auto-Brief)%';
+      `);
     }
   }
 ];

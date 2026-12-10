@@ -42,9 +42,16 @@ if (!fs.existsSync(TRASH_DIR)) {
  * Idempotently migrates existing cached dossier filenames on disk (e.g. legacy `*_Doc.pdf` or
  * `PORTAL__REF__type-1__hash8.pdf`) to the unified `{PORTAL}_{Slug}_{DocType}-{N}.{ext}` rule.
  */
-export function migrateDossierFilenames(): { tendersUpdated: number; filesRenamed: number } {
+export function migrateDossierFilenames(options: { force?: boolean } = {}): {
+  tendersUpdated: number;
+  filesRenamed: number;
+} {
   let tendersUpdated = 0;
   let filesRenamed = 0;
+  // New files are already saved under the unified name, so the sweep runs once per install (DA-10).
+  if (!options.force && getAppSetting('migration_dossier_filenames_v1_2026_12') === 'done') {
+    return { tendersUpdated, filesRenamed };
+  }
   if (!fs.existsSync(DOSSIERS_DIR)) return { tendersUpdated, filesRenamed };
 
   const rows = getAllTendersWithDossiers();
@@ -150,6 +157,7 @@ export function migrateDossierFilenames(): { tendersUpdated: number; filesRename
     }
   }
 
+  setAppSetting('migration_dossier_filenames_v1_2026_12', 'done');
   return { tendersUpdated, filesRenamed };
 }
 
@@ -221,12 +229,23 @@ export async function reclassifyExistingDossiersFromText(options?: {
 }
 
 /** Reads a cached dossier's bytes from disk, or null if it is missing. */
-export function readCachedDossier(tenderId: string, dossier: CachedDossier): Buffer | null {
+/** The saved file's path inside the tender's folder, or null when it is missing or unsafe. */
+function cachedDossierPath(tenderId: string, dossier: CachedDossier): string | null {
   const filename = safeDecodeURIComponent(path.basename(dossier.localPath || ''));
   if (!filename) return null;
   const diskPath = path.resolve(DOSSIERS_DIR, tenderId, filename);
   if (!diskPath.startsWith(path.resolve(DOSSIERS_DIR) + path.sep) || !fs.existsSync(diskPath)) return null;
-  return fs.readFileSync(diskPath);
+  return diskPath;
+}
+
+export function readCachedDossier(tenderId: string, dossier: CachedDossier): Buffer | null {
+  const diskPath = cachedDossierPath(tenderId, dossier);
+  return diskPath ? fs.readFileSync(diskPath) : null;
+}
+
+/** Whether the saved file exists, without reading it (SCR-14). */
+export function cachedDossierExists(tenderId: string, dossier: CachedDossier): boolean {
+  return cachedDossierPath(tenderId, dossier) !== null;
 }
 
 /**

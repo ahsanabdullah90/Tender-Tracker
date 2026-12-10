@@ -66,27 +66,33 @@ export { isDirectDocumentUrl, isDownloadableCandidateUrl };
 export { UPFRONT_MAX_DOCS };
 
 export async function processAndSaveTender(
-  item: RawScrapedItem,
+  rawItem: RawScrapedItem,
   portal: PortalDefinition,
   activeTracks: ActiveTrackInput[],
   options?: { ports?: CrawlerPorts; networkMonitor?: NetworkMonitor }
 ): Promise<ProcessTenderResult> {
-  // Hybrid Keyword + Semantic Matching across tracks
-  const { matchedTracks, matchedKeywords, matchScore, semanticScore } = matchTracks(item, activeTracks);
+  // Work on a copy: the dates and fields filled in below must not leak back into the caller's list (SCR-17).
+  const item: RawScrapedItem = { ...rawItem };
   const candidates = orderDocumentCandidates(item);
   const tenderId = computeTenderId(portal.id, item);
 
   // 1. The same listing seen again (same portal, reference, title and link): update in place.
   // Checked before anything else so an existing row is never re-staged or deleted (docs/16 A1).
+  // Most of a scan is known listings, so the match runs only for a row held for its documents,
+  // the one case that uses it (SCR-8).
   const existingById = getTenderById(tenderId);
   if (existingById) {
+    const heldMatch = existingById.ingestion_status === 'awaiting_scope' ? matchTracks(item, activeTracks) : null;
     return applyRescanToExistingTender(existingById, item, portal, candidates, {
       trustListingDeadline: true,
-      matchedTracks,
-      matchedKeywords,
-      matchScore
+      matchedTracks: heldMatch?.matchedTracks,
+      matchedKeywords: heldMatch?.matchedKeywords,
+      matchScore: heldMatch?.matchScore
     });
   }
+
+  // Hybrid Keyword + Semantic Matching across tracks
+  const { matchedTracks, matchedKeywords, matchScore, semanticScore } = matchTracks(item, activeTracks);
 
   // 2. No track matched from the listing text: check cross-portal canonical match first so
   //    agency listings matching a statutory (ready or awaiting_scope) tender merge instead of

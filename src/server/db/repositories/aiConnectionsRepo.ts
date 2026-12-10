@@ -5,6 +5,7 @@
  */
 import type Database from 'better-sqlite3';
 import {
+  AI_PROVIDER_IDS,
   AI_TOOL_IDS,
   ANTHROPIC_BASE_URL,
   CLAUDE_DEFAULT_MODEL,
@@ -14,7 +15,7 @@ import {
   type AiProviderId
 } from '../../../shared/aiTools.js';
 import { db } from '../connection.js';
-import { getAppSetting, setAppSetting } from './appSettingsRepo.js';
+import { getAppSetting, memoizeUntilWrite, setAppSetting } from './appSettingsRepo.js';
 
 export const DEFAULT_DEEPSEEK_BASE_URL = DEEPSEEK_BASE_URL;
 export const DEFAULT_DEEPSEEK_MODEL = DEEPSEEK_V4_DEFAULT_MODEL;
@@ -122,7 +123,7 @@ export function getDeepSeekApiKey(): string | null {
   return resolveKey('deepseek').apiKey;
 }
 
-export function getAiConnectionConfig(provider: AiProviderId): AiConnectionConfig {
+function readAiConnectionConfig(provider: AiProviderId): AiConnectionConfig {
   switch (provider) {
     case 'deepseek':
       return getDeepSeekConfig();
@@ -133,6 +134,27 @@ export function getAiConnectionConfig(provider: AiProviderId): AiConnectionConfi
     case 'openai_compat':
       return getOpenAiCompatConfig();
   }
+}
+
+const CONNECTION_ENV_NAMES = [
+  'DEEPSEEK_BASE_URL',
+  'DEEPSEEK_API_KEY',
+  'DEEPSEEK_MODEL',
+  'ANTHROPIC_API_KEY',
+  'GEMINI_API_KEY'
+];
+const memoizedConnectionConfigs = memoizeUntilWrite(
+  () => new Map(AI_PROVIDER_IDS.map(p => [p, readAiConnectionConfig(p)] as const)),
+  CONNECTION_ENV_NAMES
+);
+
+/**
+ * A connection's key, model and base URL. Every AI call resolves this several times, so the four
+ * configs (each a sealed-key open) are read once and reused until the database is written (AI-14).
+ */
+export function getAiConnectionConfig(provider: AiProviderId): AiConnectionConfig {
+  const cfg = memoizedConnectionConfigs().get(provider);
+  return cfg ? { ...cfg } : readAiConnectionConfig(provider);
 }
 
 export interface AiConnectionInput {

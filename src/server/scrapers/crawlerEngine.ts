@@ -1,3 +1,5 @@
+import { runWithConcurrency } from './concurrency.js';
+import { prepareActiveTracks } from '../domain/trackMatcher.js';
 import {
   getMatchTracks,
   getPortalById,
@@ -56,6 +58,7 @@ export {
 export { matchTracks } from '../domain/trackMatcher.js';
 
 export { readCachedDossier, fetchDocumentsForTender, analyzeTenderById } from './tenderAnalysis.js';
+export { runWithConcurrency };
 
 export { orderDocumentCandidates, processAndSaveTender } from './ingestPipeline.js';
 
@@ -188,30 +191,6 @@ export function classifyScraperError(caught: unknown): ScraperErrorCode {
   return 'NETWORK_UNREACHABLE';
 }
 
-/**
- * Runs work across `items` with a bounded pool of `concurrency` async workers.
- * Each item runs inside its own worker invocation so failures should be handled per item.
- */
-export async function runWithConcurrency<T>(
-  items: T[],
-  concurrency: number,
-  worker: (item: T) => Promise<void>
-): Promise<void> {
-  if (items.length === 0) return;
-  const limit = Math.max(1, Math.min(concurrency, items.length));
-  let nextIdx = 0;
-
-  const runners = Array.from({ length: limit }, async () => {
-    while (true) {
-      const idx = nextIdx++;
-      if (idx >= items.length) break;
-      await worker(items[idx]);
-    }
-  });
-
-  await Promise.all(runners);
-}
-
 async function scanSinglePortal(
   portal: PortalDefinition,
   activeTracks: DomainTrack[],
@@ -282,7 +261,10 @@ async function scanSinglePortal(
       // Consecutive zero yields tracks raw items count (website structure/selector failure), not keyword match rate
       const health = getPortalById(portal.id);
       const currentZeros = health?.consecutive_zero_yields || 0;
-      const newZeros = rawItems.length === 0 ? currentZeros + 1 : 0;
+      // Items rescued by the AI list fallback still count as a selector miss, so a changed layout
+      // reaches selector_broken instead of costing an AI call per scan unnoticed (SCR-4).
+      const selectorMiss = rawItems.length === 0 || Boolean(scrapeResult.usedAiFallback);
+      const newZeros = selectorMiss ? currentZeros + 1 : 0;
       const nextStatus = newZeros >= 3 ? 'selector_broken' : 'online';
 
       const nowIso = new Date().toISOString();
@@ -293,11 +275,13 @@ async function scanSinglePortal(
         last_items_found: itemsMatched,
         consecutive_zero_yields: newZeros,
         pages_scanned: scrapeResult.pagesScanned || 1,
-        last_error_code: rawItems.length === 0 ? 'PARSE_EMPTY' : null,
+        last_error_code: selectorMiss ? 'PARSE_EMPTY' : null,
         last_error_message:
-          rawItems.length === 0
-            ? '0 tenders found on page — check website URL manually if active tenders are expected'
-            : null
+          scrapeResult.usedAiFallback && rawItems.length > 0
+            ? 'Page layout not recognised: tenders were read by the AI fallback; check the portal selectors'
+            : rawItems.length === 0
+              ? '0 tenders found on page — check website URL manually if active tenders are expected'
+              : null
       });
     }
     return 'ok';
@@ -390,7 +374,8 @@ export async function startCrawlerScan(
     let networkFailedPortals = 0;
     let finalStatus: ScanStatus;
     try {
-      const activeTracks = getMatchTracks();
+      // Track vectors are prepared once per scan, not once per listing (SCR-8).
+      const activeTracks = prepareActiveTracks(getMatchTracks());
       const total = portalsToScan.length;
 
       if (portalsToScan.length <= 1) {

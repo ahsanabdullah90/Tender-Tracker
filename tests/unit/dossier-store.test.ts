@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
-import { db, initDatabase, DOSSIERS_DIR, setAppSetting } from '../../src/server/db/index.js';
+import { db, initDatabase, DOSSIERS_DIR, getAppSetting, setAppSetting } from '../../src/server/db/index.js';
 import {
   inferDocType,
   deriveRefSlug,
@@ -273,12 +273,15 @@ describe('dossierStore', () => {
       `
       ).run(testTenderId, testTenderId, JSON.stringify(legacyDossiers));
 
+      setAppSetting('migration_dossier_filenames_v1_2026_12', '');
       const first = migrateDossierFilenames();
       expect(first.tendersUpdated).toBe(1);
       expect(first.filesRenamed).toBe(2);
+      // DA-10: the sweep records it ran, so later startups skip it.
+      expect(getAppSetting('migration_dossier_filenames_v1_2026_12')).toBe('done');
 
-      // Idempotent on second run
-      const second = migrateDossierFilenames();
+      // Idempotent on a forced second run
+      const second = migrateDossierFilenames({ force: true });
       expect(second.tendersUpdated).toBe(0);
       expect(second.filesRenamed).toBe(0);
 
