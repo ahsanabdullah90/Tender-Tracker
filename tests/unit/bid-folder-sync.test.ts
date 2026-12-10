@@ -225,4 +225,55 @@ describe('OneDrive bid folder sync', () => {
     await sync.sweep();
     expect(folderOf('t1')).toBeDefined();
   });
+
+  it('copies newly attached corrigenda immediately via onDocumentsUpdated', async () => {
+    files.set('a', Buffer.from('notice'));
+    tenders.set('t1', makeTender('t1', 'Under Review', [doc('Notice.pdf', 'a')]));
+    await sync.onStatusChanged('t1');
+
+    files.set('b', Buffer.from('corrigendum-1'));
+    tenders.set('t1', makeTender('t1', 'Under Review', [doc('Notice.pdf', 'a'), doc('Corrigendum-1.pdf', 'b')]));
+    await sync.onDocumentsUpdated('t1');
+
+    const docsDir = path.join(folderOf('t1')!, BID_DOCS_SUBFOLDER);
+    expect(fs.readFileSync(path.join(docsDir, 'Corrigendum-1.pdf'), 'utf8')).toBe('corrigendum-1');
+  });
+
+  it('recycles pre-submission folders on explicit delete, but keeps Submitted, Won, and Lost folders untouched', async () => {
+    const pre = makeTender('t-pre', 'Preparing Bid');
+    tenders.set('t-pre', pre);
+    await sync.onStatusChanged('t-pre');
+    expect(folderOf('t-pre')).toBeDefined();
+
+    await sync.onTenderDeleted(pre);
+    expect(folderOf('t-pre')).toBeUndefined();
+    expect(recycle).toHaveBeenCalledTimes(1);
+    expect(fs.readFileSync(path.join(root, BID_FOLDER_LOG), 'utf8')).toContain('\tdeleted\t');
+
+    recycle.mockClear();
+    for (const [id, status] of [
+      ['t-sub', 'Submitted'],
+      ['t-won', 'Won'],
+      ['t-lost', 'Lost']
+    ] as const) {
+      const folder = path.join(root, 'Planned', `Bid-${id}`);
+      fs.mkdirSync(folder, { recursive: true });
+      const t = makeTender(id, status);
+      tenders.set(id, t);
+      const { writeMarker } = await import('../../src/server/services/bidFolderFs.js');
+      writeMarker(folder, {
+        app: 'tender-tracker',
+        version: 1,
+        tenderId: id,
+        title: t.title,
+        reference: t.reference_no,
+        createdAt: '2026-12-04T12:00:00Z',
+        copied: []
+      });
+
+      await sync.onTenderDeleted(t);
+      expect(fs.existsSync(folder)).toBe(true);
+    }
+    expect(recycle).not.toHaveBeenCalled();
+  });
 });

@@ -1,7 +1,14 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
-import { db, initDatabase, DOSSIERS_DIR, getAppSetting, setAppSetting } from '../../src/server/db/index.js';
+import {
+  db,
+  initDatabase,
+  DOSSIERS_DIR,
+  PROPOSALS_DIR,
+  getAppSetting,
+  setAppSetting
+} from '../../src/server/db/index.js';
 import {
   inferDocType,
   deriveRefSlug,
@@ -214,10 +221,18 @@ describe('dossierStore', () => {
       db.prepare('DELETE FROM tenders WHERE id = ?').run(orphanId);
 
       // Reconcile with graceMinutes = 0 so it detects it immediately
+      const orphanPropId = 'orphan-proposal-directory-99';
+      const orphanPropDir = path.resolve(PROPOSALS_DIR, orphanPropId);
+      fs.mkdirSync(orphanPropDir, { recursive: true });
+      fs.writeFileSync(path.resolve(orphanPropDir, 'draft.docx'), 'orphan draft');
+      db.prepare('DELETE FROM tenders WHERE id = ?').run(orphanPropId);
+
       const result = reconcileDossiers({ dryRun: false, graceMinutes: 0 });
-      expect(result.orphanFoldersCount).toBeGreaterThanOrEqual(1);
+      expect(result.orphanFoldersCount).toBeGreaterThanOrEqual(2);
       expect(result.orphanFolders.some(f => f.id === orphanId)).toBe(true);
+      expect(result.orphanFolders.some(f => f.id === orphanPropId)).toBe(true);
       expect(fs.existsSync(orphanDir)).toBe(false);
+      expect(fs.existsSync(orphanPropDir)).toBe(false);
     });
 
     it('retries pending file purges from queue table', () => {

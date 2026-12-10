@@ -6,7 +6,13 @@ import {
   mergeTenderAttachmentUrls,
   appendTenderExtractedText
 } from '../db/index.js';
-import { sanitizeOriginUrl, isImageUrl } from '../../shared/documentUtils.js';
+import {
+  sanitizeOriginUrl,
+  isImageUrl,
+  isCorrigendumUrlOrLabel,
+  capDocumentUrlsWithCorrigenda,
+  MAX_DOCUMENTS_PER_TENDER
+} from '../../shared/documentUtils.js';
 import { Tender, CachedDossier } from '../../shared/types.js';
 import { PORTAL_DEFINITIONS, PortalDefinition } from '../domain/portalList.js';
 import { deriveDossierLabel, isHtmlContent, detectExtensionAndMime } from '../services/dossierManager.js';
@@ -76,8 +82,10 @@ export async function downloadAndAttachCandidateUrl(
     ports?: CrawlerPorts;
   } = {}
 ): Promise<boolean> {
-  const maxDossiers = options.maxDossiers ?? 5;
-  if (!url || dossiers.length >= maxDossiers) return false;
+  const maxDossiers = options.maxDossiers ?? MAX_DOCUMENTS_PER_TENDER;
+  if (!url) return false;
+  const isCorr = isCorrigendumUrlOrLabel(url) || isCorrigendumUrlOrLabel(options.defaultLabel);
+  if (!isCorr && dossiers.length >= maxDossiers) return false;
   if (options.checkCachedUrls && cachedUrls.has(url)) return false;
   const tag = options.warnPrefix || 'FetchDocs';
   const activePorts = options.ports ?? getCrawlerPorts();
@@ -185,12 +193,14 @@ export async function inspectDetailSourceAndDownload(params: {
   let detailText = '';
 
   const downloadDiscovered = async (urls: string[]) => {
-    for (let idx = 0; idx < urls.slice(0, maxDiscoveredToDownload).length; idx++) {
-      if (dossiers.length >= maxDossiers) break;
+    const capped = capDocumentUrlsWithCorrigenda(urls, maxDiscoveredToDownload);
+    for (let idx = 0; idx < capped.length; idx++) {
+      const url = capped[idx];
+      if (dossiers.length >= maxDossiers && !isCorrigendumUrlOrLabel(url)) continue;
       const added = await downloadAndAttachCandidateUrl(
         tender,
         portalCode,
-        urls[idx],
+        url,
         indexFromDossiersLen ? dossiers.length + idx : idx,
         dossiers,
         cachedUrls,

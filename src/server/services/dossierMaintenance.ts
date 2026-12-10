@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { DOSSIERS_DIR, safeJsonParse } from '../db/connection.js';
+import { DOSSIERS_DIR, PROPOSALS_DIR, safeJsonParse } from '../db/connection.js';
 import { safeDecodeURIComponent } from '../../shared/documentUtils.js';
 import { getMimeTypeFromExt, getPathSizeBytes, inferDocType, purgeTenderDirsOnDisk } from '../domain/fileUtils.js';
 import { getAppSetting, setAppSetting } from '../db/repositories/systemRepo.js';
@@ -292,13 +292,68 @@ export interface ReconcileResult {
   trashCleanedBytes: number;
 }
 
+function reconcileOrphanRootDirs(
+  rootDir: string,
+  trashDir: string,
+  existingIdSet: ReadonlySet<string>,
+  graceMs: number,
+  now: number,
+  dryRun: boolean,
+  purgeKeyPrefix: string,
+  result: ReconcileResult
+): void {
+  if (!fs.existsSync(rootDir)) return;
+  for (const entry of fs.readdirSync(rootDir)) {
+    if (entry === '.trash' || entry.startsWith('.')) continue;
+    const fullPath = path.resolve(rootDir, entry);
+    try {
+      const stat = fs.statSync(fullPath);
+      if (!stat.isDirectory() || existingIdSet.has(entry)) continue;
+      if (graceMs > 0 && now - stat.mtimeMs < graceMs) continue;
+      const size = getPathSizeBytes(fullPath);
+      result.orphanFoldersCount++;
+      result.orphanFolders.push({ id: entry, sizeBytes: size });
+      if (!dryRun) {
+        purgeTenderDirsOnDisk(rootDir, trashDir, [entry], (id, folderPath, message) =>
+          enqueuePendingFilePurge(`${purgeKeyPrefix}-${id}-${Date.now()}`, folderPath, message)
+        );
+      }
+    } catch (err) {
+      reportIgnoredError('DossierMaintenance', err);
+    }
+  }
+}
+
+function cleanExpiredTrashDir(trashDir: string, now: number, dryRun: boolean): number {
+  let cleanedBytes = 0;
+  if (!fs.existsSync(trashDir)) return 0;
+  try {
+    for (const item of fs.readdirSync(trashDir)) {
+      const itemPath = path.resolve(trashDir, item);
+      try {
+        const stat = fs.statSync(itemPath);
+        if (now - stat.mtimeMs > 24 * 60 * 60 * 1000) {
+          cleanedBytes += getPathSizeBytes(itemPath);
+          if (!dryRun) fs.rmSync(itemPath, { recursive: true, force: true });
+        }
+      } catch (err) {
+        reportIgnoredError('DossierMaintenance', err);
+      }
+    }
+  } catch (err) {
+    reportIgnoredError('DossierMaintenance', err);
+  }
+  return cleanedBytes;
+}
+
 /**
- * Reconciles dossiers on disk with SQLite database
+ * Reconciles dossiers and proposals on disk with SQLite database
  */
 export function reconcileDossiers(options: { dryRun?: boolean; graceMinutes?: number } = {}): ReconcileResult {
   const graceMinutes = options.graceMinutes ?? 60;
   const now = Date.now();
   const graceMs = graceMinutes * 60 * 1000;
+  const dryRun = Boolean(options.dryRun);
 
   const result: ReconcileResult = {
     orphanFoldersCount: 0,
@@ -307,42 +362,17 @@ export function reconcileDossiers(options: { dryRun?: boolean; graceMinutes?: nu
     trashCleanedBytes: 0
   };
 
-  if (!fs.existsSync(DOSSIERS_DIR)) return result;
-
   // 1. Find all active and passed tender IDs in SQLite
   const existingRows = getAllTenderDossierRows();
   const existingIdSet = new Set(existingRows.map(r => r.id));
 
-  // 2. Scan dossiers folder on disk for orphan folders
-  const entries = fs.readdirSync(DOSSIERS_DIR);
-  for (const entry of entries) {
-    if (entry === '.trash' || entry.startsWith('.')) continue;
-
-    const fullPath = path.resolve(DOSSIERS_DIR, entry);
-    try {
-      const stat = fs.statSync(fullPath);
-      if (stat.isDirectory()) {
-        if (!existingIdSet.has(entry)) {
-          // Check grace period (bypassed if graceMs <= 0)
-          if (graceMs <= 0 || now - stat.mtimeMs >= graceMs) {
-            const size = getPathSizeBytes(fullPath);
-
-            result.orphanFoldersCount++;
-            result.orphanFolders.push({ id: entry, sizeBytes: size });
-
-            if (!options.dryRun) {
-              purgeTenderFiles([entry]);
-            }
-          }
-        }
-      }
-    } catch (err) {
-      reportIgnoredError('DossierMaintenance', err);
-    }
-  }
+  // 2. Scan dossiers and proposals folders on disk for orphan directories
+  reconcileOrphanRootDirs(DOSSIERS_DIR, TRASH_DIR, existingIdSet, graceMs, now, dryRun, 'purge', result);
+  const proposalsTrashDir = path.resolve(PROPOSALS_DIR, '.trash');
+  reconcileOrphanRootDirs(PROPOSALS_DIR, proposalsTrashDir, existingIdSet, graceMs, now, dryRun, 'purge-prop', result);
 
   // 3. Drop cached_dossiers entries pointing to missing files on disk
-  if (!options.dryRun) {
+  if (!dryRun && fs.existsSync(DOSSIERS_DIR)) {
     for (const row of existingRows) {
       const dossiers = safeJsonParse<CachedDossier[]>(row.cached_dossiers, []);
       if (!Array.isArray(dossiers) || dossiers.length === 0) continue;
@@ -368,28 +398,9 @@ export function reconcileDossiers(options: { dryRun?: boolean; graceMinutes?: nu
     }
   }
 
-  // 4. Age out .trash/ contents older than 24 hours
-  if (fs.existsSync(TRASH_DIR)) {
-    try {
-      const trashItems = fs.readdirSync(TRASH_DIR);
-      for (const item of trashItems) {
-        const itemPath = path.resolve(TRASH_DIR, item);
-        try {
-          const stat = fs.statSync(itemPath);
-          if (now - stat.mtimeMs > 24 * 60 * 60 * 1000) {
-            result.trashCleanedBytes += getPathSizeBytes(itemPath);
-            if (!options.dryRun) {
-              fs.rmSync(itemPath, { recursive: true, force: true });
-            }
-          }
-        } catch (err) {
-          reportIgnoredError('DossierMaintenance', err);
-        }
-      }
-    } catch (err) {
-      reportIgnoredError('DossierMaintenance', err);
-    }
-  }
+  // 4. Age out .trash/ contents older than 24 hours in both dossiers and proposals
+  result.trashCleanedBytes += cleanExpiredTrashDir(TRASH_DIR, now, dryRun);
+  result.trashCleanedBytes += cleanExpiredTrashDir(proposalsTrashDir, now, dryRun);
 
   return result;
 }

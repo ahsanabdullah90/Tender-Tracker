@@ -41,6 +41,18 @@ export function syncAgencyNames(): number {
   return missing.length;
 }
 
+/** Removes normalized agency rows whose organization no longer exists on any stored tender. */
+export function pruneOrphanAgencyNames(): number {
+  return db
+    .prepare(
+      `DELETE FROM agency_names
+       WHERE organization NOT IN (
+         SELECT DISTINCT organization FROM tenders WHERE organization IS NOT NULL AND organization != ''
+       )`
+    )
+    .run().changes;
+}
+
 export type AgencyHistoryRow = Pick<
   Tender,
   | 'id'

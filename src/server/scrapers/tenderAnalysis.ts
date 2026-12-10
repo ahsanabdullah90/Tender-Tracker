@@ -5,11 +5,12 @@ import {
   markDocumentJobsDoneForUrls,
   refreshTenderDocFetchStatus
 } from '../db/index.js';
-import { isDirectDocumentUrl, isImageUrl } from '../../shared/documentUtils.js';
+import { isDirectDocumentUrl, isImageUrl, isCorrigendumUrlOrLabel } from '../../shared/documentUtils.js';
 import { Tender, CachedDossier } from '../../shared/types.js';
 import { readCachedDossier, getPortalFileCode } from '../services/dossierStore.js';
 import { DocumentExtractionResult } from '../services/documentExtractor.js';
 import { applyDocumentResultToTender } from '../services/documentApply.js';
+import { defaultBidFolderSync } from '../services/bidFolderSync.js';
 import { summarizeTenderTextWithAI, hasTextAiEngine } from '../services/ocrService.js';
 import { tryConsumeDailyAiText } from '../services/ingestBudget.js';
 import { normalizeExtractedDate, formatClosingDate } from '../domain/dateParser.js';
@@ -19,6 +20,7 @@ import { getCrawlerPorts, type CrawlerPorts } from './crawlerDeps.js';
 import { runWithConcurrency } from './concurrency.js';
 import { MAX_DOCUMENTS_PER_TENDER } from './ingest/ingestShared.js';
 import { scanState, type ScanStateStore } from './scanState.js';
+import { reportIgnoredError } from '../../shared/errors.js';
 import {
   resolvePortalDefForTender,
   downloadAndAttachCandidateUrl,
@@ -131,16 +133,24 @@ async function runFetchDocumentsForTender(
     });
     // Downloaded a few at a time (the operator is waiting), then kept in candidate order (SCR-6).
     // A failed download frees its slot for the next candidate in the following round.
+    // Corrigenda/addenda bypass MAX_DOCUMENTS_PER_TENDER so late amendments always download.
     const firstNew = dossiers.length;
     let nextCandidate = 0;
-    while (dossiers.length < MAX_DOCUMENTS_PER_TENDER && nextCandidate < knownUrls.length) {
-      const room = MAX_DOCUMENTS_PER_TENDER - dossiers.length;
+    while (nextCandidate < knownUrls.length) {
+      const room = Math.max(0, MAX_DOCUMENTS_PER_TENDER - dossiers.length);
       const round: number[] = [];
-      while (round.length < room && nextCandidate < knownUrls.length) {
-        if (!cachedUrls.has(knownUrls[nextCandidate])) round.push(nextCandidate);
+      let nonCorrInRound = 0;
+      while (nextCandidate < knownUrls.length) {
+        const u = knownUrls[nextCandidate];
+        const isCorr = isCorrigendumUrlOrLabel(u);
+        if (!cachedUrls.has(u) && (isCorr || nonCorrInRound < room)) {
+          round.push(nextCandidate);
+          if (!isCorr) nonCorrInRound++;
+        }
         nextCandidate++;
+        if (round.length >= ON_DEMAND_DOWNLOAD_CONCURRENCY) break;
       }
-      if (round.length === 0) break;
+      if (round.length === 0) continue;
       await runWithConcurrency(round, ON_DEMAND_DOWNLOAD_CONCURRENCY, async idx => {
         await downloadAndAttachUrl(knownUrls[idx], idx);
       });
@@ -185,6 +195,9 @@ async function runFetchDocumentsForTender(
 
     // Save the document list first, reconcile queue jobs, then read documents through the shared rules (B3).
     updateTenderFields(tender.id, { cached_dossiers: dossiers });
+    if (newlyFetched > 0) {
+      void defaultBidFolderSync.onDocumentsUpdated(tender.id).catch(err => reportIgnoredError('BidFolders', err));
+    }
     markDocumentJobsDoneForUrls(tender.id, Array.from(cachedUrls), {
       includeDetailDiscover: dossiers.length > 0 || detailPageChecked
     });

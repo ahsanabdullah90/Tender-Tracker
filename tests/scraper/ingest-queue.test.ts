@@ -15,7 +15,8 @@ import {
   backfillExistingTenderDocumentJobs,
   requeueFailedJobs,
   pruneOldDailyVisionCounters,
-  DETAIL_DISCOVER_LABEL
+  DETAIL_DISCOVER_LABEL,
+  DETAIL_REFRESH_LABEL
 } from '../../src/server/db/index.js';
 import {
   processAndSaveTender,
@@ -113,7 +114,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
     vi.restoreAllMocks();
   });
 
-  it('orders documents: corrigendum first, then primary documents, capped at 5', () => {
+  it('orders documents: corrigendum first, then primary documents, capped at 10 regular files while keeping corrigenda', () => {
     const urls = orderDocumentCandidates({
       directUrl: 'https://x.pk/listing',
       attachmentUrls: [
@@ -123,12 +124,24 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
         'https://x.pk/a.pdf',
         'https://x.pk/b.pdf',
         'https://x.pk/c.pdf',
+        'https://x.pk/d.pdf',
+        'https://x.pk/e.pdf',
+        'https://x.pk/f.pdf',
+        'https://x.pk/g.pdf',
+        'https://x.pk/h.pdf',
+        'https://x.pk/i.pdf',
+        'https://x.pk/Addendum-2.pdf',
         'https://x.pk/RFP.pdf'
       ]
     });
     expect(urls[0]).toBe('https://x.pk/Corrigendum-1.pdf');
-    expect(urls[1]).toBe('https://x.pk/RFP.pdf');
-    expect(urls).toHaveLength(5);
+    expect(urls[1]).toBe('https://x.pk/Addendum-2.pdf');
+    expect(urls[2]).toBe('https://x.pk/RFP.pdf');
+    // 10 total non-corrigendum slots (RFP + 9 others) plus both corrigenda/addenda = 12, or at least both corrigenda retained
+    expect(urls).toContain('https://x.pk/Corrigendum-1.pdf');
+    expect(urls).toContain('https://x.pk/Addendum-2.pdf');
+    expect(urls.length).toBeLessThanOrEqual(12);
+    expect(urls.filter(u => !/corrigendum|addendum/i.test(u)).length).toBeLessThanOrEqual(10);
   });
 
   it('filters non-downloadable .html/.aspx links out of document candidates while retaining /pdf?file= and ?wpdmdl=', () => {
@@ -1349,6 +1362,132 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
       } finally {
         global.fetch = origFetch;
       }
+    });
+
+    it('re-checks detail page on corrigendum rescan even when dossiers exist, and downloads only new corrigendum', async () => {
+      const epmsPortal = PORTAL_DEFINITIONS.find(p => p.id === 'epms_ppra')!;
+      const detailUrl = 'https://epms.ppra.gov.pk/public/tenders/tender-details/99100';
+      const origPdfUrl = 'https://epms.ppra.gov.pk/pdf?file=b3JpZy5wZGY=';
+      const corrPdfUrl = 'https://epms.ppra.gov.pk/pdf?file=Y29ycmlnZW5kdW0ucGRm';
+
+      await processAndSaveTender(
+        {
+          title: 'Supply of Rack Servers for Data Center',
+          organization: 'Federal Ministry',
+          directUrl: detailUrl,
+          closingDate: new Date(Date.now() + 8 * DAY).toISOString()
+        },
+        epmsPortal,
+        tracks
+      );
+      const saved = getAllTenders()[0];
+
+      const htmlSpy = vi
+        .fn()
+        .mockResolvedValueOnce(`<html><body><a href="/pdf?file=b3JpZy5wZGY=">Notice</a></body></html>`)
+        .mockResolvedValueOnce(
+          `<html><body><a href="/pdf?file=b3JpZy5wZGY=">Notice</a><a href="/pdf?file=Y29ycmlnZW5kdW0ucGRm">Corrigendum Notice</a></body></html>`
+        );
+      const bufSpy = vi
+        .fn()
+        .mockResolvedValueOnce(noticePdf(8, ['Original NIT']))
+        .mockResolvedValueOnce(noticePdf(18, ['Corrigendum Extension Notice']));
+
+      const restorePorts = configureCrawlerPorts({ fetchHtml: htmlSpy, fetchFileBuffer: bufSpy });
+      try {
+        // Initial detail discovery fetches original PDF
+        const first = await processDocumentQueue(5);
+        expect(first.completed).toBe(1);
+        const afterFirst = getTenderById(saved.id)!;
+        expect(afterFirst.cached_dossiers).toHaveLength(1);
+        expect(getJobsForTender(saved.id)[0].status).toBe('done');
+
+        // Re-scan sees a corrigendum/extension: resets detail job to __detail_refresh__
+        const rescan = applyRescanToExistingTender(
+          afterFirst,
+          {
+            title: afterFirst.title,
+            organization: afterFirst.organization,
+            directUrl: detailUrl,
+            closingDate: new Date(Date.now() + 18 * DAY).toISOString(),
+            isCorrigendum: true
+          },
+          epmsPortal,
+          [],
+          { trustListingDeadline: true }
+        );
+        expect(rescan.hasCorrigendum).toBe(true);
+        const queuedAfter = getJobsForTender(saved.id);
+        expect(queuedAfter.some(j => j.label === DETAIL_REFRESH_LABEL && j.status === 'pending')).toBe(true);
+
+        // Worker runs forceRefresh and downloads ONLY the newly added corrigendum PDF
+        const second = await processDocumentQueue(5);
+        expect(second.completed).toBe(1);
+        const afterSecond = getTenderById(saved.id)!;
+        expect(afterSecond.cached_dossiers).toHaveLength(2);
+        expect(afterSecond.cached_dossiers.map(d => d.originalUrl)).toEqual([origPdfUrl, corrPdfUrl]);
+        expect(bufSpy).toHaveBeenCalledTimes(2);
+        expect(bufSpy).toHaveBeenLastCalledWith(corrPdfUrl);
+      } finally {
+        restorePorts();
+      }
+    });
+
+    it('re-checks detail page for tracked/Watching tenders only after the 24h cooldown', async () => {
+      const epmsPortal = PORTAL_DEFINITIONS.find(p => p.id === 'epms_ppra')!;
+      const detailUrl = 'https://epms.ppra.gov.pk/public/tenders/tender-details/99200';
+      await processAndSaveTender(
+        {
+          title: 'Supply of Rack Servers Phase 2',
+          organization: 'Federal Ministry',
+          directUrl: detailUrl,
+          closingDate: new Date(Date.now() + 12 * DAY).toISOString()
+        },
+        epmsPortal,
+        tracks
+      );
+      const saved = getAllTenders()[0];
+      db.prepare(`UPDATE tenders SET pipeline_status = 'Under Review' WHERE id = ?`).run(saved.id);
+      // Mark initial detail job as done right now
+      db.prepare(
+        `UPDATE document_ingest_jobs SET status = 'done', next_retry_at = CURRENT_TIMESTAMP WHERE tender_id = ?`
+      ).run(saved.id);
+
+      // Re-scan immediately (within 24h): should NOT re-queue detail refresh
+      const fresh = getTenderById(saved.id)!;
+      applyRescanToExistingTender(
+        fresh,
+        {
+          title: fresh.title,
+          organization: fresh.organization,
+          directUrl: detailUrl,
+          closingDate: fresh.closing_date
+        },
+        epmsPortal,
+        [],
+        { trustListingDeadline: true }
+      );
+      expect(getJobsForTender(saved.id)[0].status).toBe('done');
+
+      // Backdate job completion past 24h and re-scan: should queue __detail_refresh__
+      db.prepare(
+        `UPDATE document_ingest_jobs SET next_retry_at = datetime('now', '-25 hours') WHERE tender_id = ?`
+      ).run(saved.id);
+      applyRescanToExistingTender(
+        getTenderById(saved.id)!,
+        {
+          title: fresh.title,
+          organization: fresh.organization,
+          directUrl: detailUrl,
+          closingDate: fresh.closing_date
+        },
+        epmsPortal,
+        [],
+        { trustListingDeadline: true }
+      );
+      const refreshed = getJobsForTender(saved.id)[0];
+      expect(refreshed.status).toBe('pending');
+      expect(refreshed.label).toBe(DETAIL_REFRESH_LABEL);
     });
   });
 });

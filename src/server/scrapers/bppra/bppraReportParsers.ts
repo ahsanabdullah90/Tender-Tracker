@@ -68,6 +68,51 @@ export function resolveBoqPdfUrl(attachDoc: string): string | null {
         .join('/')}`;
 }
 
+function resolveBppraAttachmentUrl(raw: string): string | null {
+  const trimmed = cleanText(raw);
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) return normalizeBppraUrl(trimmed);
+  if (!/\.(pdf|docx?|xlsx?|jpe?g|png|webp)(\?|$)/i.test(trimmed)) return null;
+  const rel = trimmed.replace(/^\/+/, '');
+  const prefix = /^(?:Images|Upload|Uploads|Documents|Reports)\//i.test(rel) ? '' : 'Images/BOQManual/';
+  return `${BPPRA_REPORT_API_BASE}/${prefix}${rel
+    .split('/')
+    .map(s => encodeURIComponent(s))
+    .join('/')}`;
+}
+
+const CORRIGENDUM_DOC_KEYS = [
+  'AttachDocument',
+  'CorrigendumDocument',
+  'CorrigendumFile',
+  'FilePath',
+  'DocumentPath',
+  'Attachment',
+  'FileName',
+  'DocumentUrl'
+] as const;
+
+export function extractBppraCorrigendumUrls(corrigenda: BppraJsonRow[]): string[] {
+  const urls: string[] = [];
+  for (const row of corrigenda) {
+    if (!row || typeof row !== 'object') continue;
+    for (const key of CORRIGENDUM_DOC_KEYS) {
+      const resolved = resolveBppraAttachmentUrl(cleanText(row[key]));
+      if (resolved && !urls.includes(resolved)) urls.push(resolved);
+    }
+  }
+  return urls;
+}
+
+function combineAttachmentUrls(boqPdfUrl: string | null, extraUrls: string[]): string[] {
+  const out: string[] = [];
+  if (boqPdfUrl) out.push(boqPdfUrl);
+  for (const u of extraUrls) {
+    if (u && !out.includes(u)) out.push(u);
+  }
+  return out;
+}
+
 export function extractBppraEligibility(eligibility: BppraJsonRow[]): {
   requiredRegistrations: string[];
   requiredExperience: string | null;
@@ -219,6 +264,8 @@ export function parseBppraNitApiResponse(payload: unknown): BppraDetailMeta | nu
   if (eligibilityTextLines.length > 0) textSections.push(`Eligibility: ${eligibilityTextLines.join(' ; ')}`);
   if (itemTextLines.length > 0) textSections.push(`Items: ${itemTextLines.slice(0, 40).join(' ; ')}`);
 
+  const attachmentUrls = combineAttachmentUrls(boqPdfUrl, extractBppraCorrigendumUrls(corrigenda));
+
   return {
     bidId,
     bidBrief: {
@@ -231,6 +278,7 @@ export function parseBppraNitApiResponse(payload: unknown): BppraDetailMeta | nu
     },
     extractedText: textSections.join('\n').trim(),
     boqPdfUrl,
+    attachmentUrls: attachmentUrls.length > 0 ? attachmentUrls : undefined,
     isCorrigendum: Boolean(bd.IsCorrigendum || corrigenda.length > 0)
   };
 }
@@ -304,6 +352,9 @@ export function parseBppraRfpApiResponse(payload: unknown): BppraDetailMeta | nu
   if (headerFields.length > 0) textSections.push(headerFields.join(' | '));
   if (eligibilityTextLines.length > 0) textSections.push(`Eligibility: ${eligibilityTextLines.join(' ; ')}`);
 
+  const corrUrls = extractBppraCorrigendumUrls(parseJsonArrayField(raw.CorrigendumData));
+  const attachmentUrls = combineAttachmentUrls(boqPdfUrl, corrUrls);
+
   return {
     bidId,
     bidBrief: {
@@ -316,6 +367,7 @@ export function parseBppraRfpApiResponse(payload: unknown): BppraDetailMeta | nu
     },
     extractedText: textSections.join('\n').trim(),
     boqPdfUrl,
+    attachmentUrls: attachmentUrls.length > 0 ? attachmentUrls : undefined,
     isCorrigendum: Boolean(doc.IsCorrigendum || doc.InstructionIsChanged)
   };
 }
@@ -382,6 +434,9 @@ export function parseBppraPqnApiResponse(payload: unknown): BppraDetailMeta | nu
   if (headerFields.length > 0) textSections.push(headerFields.join(' | '));
   if (eligibilityTextLines.length > 0) textSections.push(`Eligibility: ${eligibilityTextLines.join(' ; ')}`);
 
+  const corrUrls = extractBppraCorrigendumUrls(parseJsonArrayField(raw.CorrigendumData));
+  const attachmentUrls = combineAttachmentUrls(boqPdfUrl, corrUrls);
+
   return {
     bidId,
     bidBrief: {
@@ -394,6 +449,7 @@ export function parseBppraPqnApiResponse(payload: unknown): BppraDetailMeta | nu
     },
     extractedText: textSections.join('\n').trim(),
     boqPdfUrl,
+    attachmentUrls: attachmentUrls.length > 0 ? attachmentUrls : undefined,
     isCorrigendum: Boolean(doc.IsCorrigendum)
   };
 }

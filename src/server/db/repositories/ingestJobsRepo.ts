@@ -5,7 +5,9 @@ import {
   safeDecodeURIComponent,
   isDirectDocumentUrl,
   isDownloadableCandidateUrl,
-  isCorrigendumLabel
+  isCorrigendumLabel,
+  MAX_DOCUMENTS_PER_TENDER,
+  capDocumentUrlsWithCorrigenda
 } from '../../../shared/documentUtils.js';
 import { isDetailPageDiscoveryUrl } from '../../domain/detailDiscovery.js';
 import { reportIgnoredError } from '../../../shared/errors.js';
@@ -18,7 +20,12 @@ export { isDetailPageDiscoveryUrl };
  * their tender is deleted. Every status change goes through this repository.
  */
 
-import { refreshTenderDocFetchStatus, type IngestJob, type IngestJobStatus } from './ingestJobStatusRepo.js';
+import {
+  refreshTenderDocFetchStatus,
+  DETAIL_REFRESH_LABEL,
+  type IngestJob,
+  type IngestJobStatus
+} from './ingestJobStatusRepo.js';
 
 export * from './ingestJobStatusRepo.js';
 
@@ -70,7 +77,9 @@ export function enqueueDocumentJobs(
         job.priority ??
         (job.label === DETAIL_DISCOVER_LABEL
           ? JOB_PRIORITY.primary
-          : documentJobPriority(`${job.label || ''} ${job.url}`));
+          : job.label === DETAIL_REFRESH_LABEL
+            ? JOB_PRIORITY.corrigendum
+            : documentJobPriority(`${job.label || ''} ${job.url}`));
       const res = insert.run(
         `job-${crypto.randomUUID()}`,
         tenderId,
@@ -138,7 +147,7 @@ export function completeJob(jobId: string): boolean {
     db
       .prepare(
         `
-    UPDATE document_ingest_jobs SET status = 'done', lease_until = NULL, last_error = NULL WHERE id = ?
+    UPDATE document_ingest_jobs SET status = 'done', lease_until = NULL, last_error = NULL, next_retry_at = CURRENT_TIMESTAMP WHERE id = ?
   `
       )
       .run(jobId).changes > 0
@@ -316,7 +325,7 @@ function collectRowDocumentUrls(directUrl?: string | null, attachmentUrlsRaw?: s
   for (const u of safeJsonParse<string[]>(attachmentUrlsRaw || '[]', [])) {
     if (u && isDownloadableCandidateUrl(u) && !urls.includes(u)) urls.push(u);
   }
-  return urls.slice(0, 5);
+  return capDocumentUrlsWithCorrigenda(urls, MAX_DOCUMENTS_PER_TENDER);
 }
 
 /**
@@ -373,20 +382,20 @@ export function markDocumentJobsDoneForUrls(
   let updated = 0;
   const markUrl = db.prepare(`
     UPDATE document_ingest_jobs
-    SET status = 'done', lease_until = NULL, last_error = NULL
+    SET status = 'done', lease_until = NULL, last_error = NULL, next_retry_at = CURRENT_TIMESTAMP
     WHERE tender_id = ? AND url = ? AND status != 'done'
   `);
   const markDiscover = db.prepare(`
     UPDATE document_ingest_jobs
-    SET status = 'done', lease_until = NULL, last_error = NULL
-    WHERE tender_id = ? AND label = ? AND status != 'done'
+    SET status = 'done', lease_until = NULL, last_error = NULL, next_retry_at = CURRENT_TIMESTAMP
+    WHERE tender_id = ? AND label IN (?, ?) AND status != 'done'
   `);
   const tx = db.transaction(() => {
     for (const url of cleanUrls) {
       updated += markUrl.run(tenderId, url).changes;
     }
     if (options?.includeDetailDiscover) {
-      updated += markDiscover.run(tenderId, DETAIL_DISCOVER_LABEL).changes;
+      updated += markDiscover.run(tenderId, DETAIL_DISCOVER_LABEL, DETAIL_REFRESH_LABEL).changes;
     }
   });
   tx();

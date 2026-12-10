@@ -54,12 +54,16 @@ export interface RemovedTenderRow {
   organization: string | null;
   portal_name: string | null;
   closing_date: string | null;
+  reference_no?: string | null;
+  pipeline_status?: string | null;
+  doc_count?: number;
+  direct_url?: string | null;
 }
 
 const clean = (v: string | null | undefined) => (v || '').replace(/[\t\r\n]+/g, ' ').trim();
 
 export function formatRemovalLine(row: RemovedTenderRow, reason: string, at: Date = new Date()): string {
-  return [
+  const cols = [
     at.toISOString(),
     reason,
     clean(row.portal_name) || '-',
@@ -67,7 +71,21 @@ export function formatRemovalLine(row: RemovedTenderRow, reason: string, at: Dat
     clean(row.title) || '(untitled)',
     clean(row.organization) || '-',
     row.id
-  ].join('\t');
+  ];
+  if (
+    row.reference_no !== undefined ||
+    row.pipeline_status !== undefined ||
+    row.doc_count !== undefined ||
+    row.direct_url !== undefined
+  ) {
+    cols.push(
+      clean(row.reference_no) || '-',
+      clean(row.pipeline_status) || '-',
+      typeof row.doc_count === 'number' ? String(row.doc_count) : '0',
+      clean(row.direct_url) || '-'
+    );
+  }
+  return cols.join('\t');
 }
 
 /** Appends removals to the log. A write failure is reported, never thrown: removal must not fail on it. */

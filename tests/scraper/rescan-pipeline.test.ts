@@ -133,7 +133,7 @@ describe('rescan-pipeline (Re-scan Lifecycle, Deadline Enforcement & Scope Holds
       expect(isDirectDocumentUrl(null)).toBe(false);
     });
 
-    it('prioritizes direct RFP and corrigendum links, caps candidates at 5', () => {
+    it('prioritizes direct RFP and corrigendum links, caps regular candidates at 10 while preserving corrigenda', () => {
       const item = {
         directUrl: 'https://example.gov.pk/tender/view/100',
         attachmentUrls: [
@@ -142,12 +142,21 @@ describe('rescan-pipeline (Re-scan Lifecycle, Deadline Enforcement & Scope Holds
           'https://example.gov.pk/boq.xlsx',
           'https://example.gov.pk/nit-notice.pdf',
           'https://example.gov.pk/drawing.pdf',
-          'https://example.gov.pk/terms.pdf'
+          'https://example.gov.pk/terms.pdf',
+          'https://example.gov.pk/annex-1.pdf',
+          'https://example.gov.pk/annex-2.pdf',
+          'https://example.gov.pk/annex-3.pdf',
+          'https://example.gov.pk/annex-4.pdf',
+          'https://example.gov.pk/annex-5.pdf',
+          'https://example.gov.pk/annex-6.pdf',
+          'https://example.gov.pk/addendum-final.pdf'
         ]
       };
 
       const ordered = orderDocumentCandidates(item);
-      expect(ordered.length).toBeLessThanOrEqual(5);
+      expect(ordered.filter(u => !/corrigendum|addendum/i.test(u)).length).toBeLessThanOrEqual(10);
+      expect(ordered).toContain('https://example.gov.pk/corrigendum-extension.pdf');
+      expect(ordered).toContain('https://example.gov.pk/addendum-final.pdf');
       // Corrigendum must be prioritized first
       expect(ordered[0]).toContain('corrigendum-extension.pdf');
     });

@@ -17,6 +17,8 @@ import {
 } from '../../db/index.js';
 import {
   enqueueDocumentJobs,
+  requeueDetailDiscovery,
+  wasDetailJobCheckedRecently,
   refreshTenderDocFetchStatus,
   DETAIL_DISCOVER_LABEL,
   isDetailPageDiscoveryUrl,
@@ -197,6 +199,27 @@ export function applyRescanToExistingTender(
   if (item.isCorrigendum && !existing.has_corrigendum) {
     recordScopeCorrigendum(existing.id, item.title || 'Corrigendum / Addendum detected');
     corrigendumDetected = true;
+  }
+
+  if (existing.pipeline_status !== 'Passed' && isDetailPageDiscoveryUrl(item.directUrl, portal.id)) {
+    const isTrackedOrWatched = existing.pipeline_status !== 'New Opportunity' || Boolean(existing.is_bookmarked);
+    const shouldRefreshDetail =
+      corrigendumDetected ||
+      ((isTrackedOrWatched || Boolean(item.isCorrigendum)) &&
+        !wasDetailJobCheckedRecently(existing.id, item.directUrl, 24));
+    if (shouldRefreshDetail) {
+      try {
+        const queued = requeueDetailDiscovery(
+          existing.id,
+          item.directUrl,
+          corrigendumDetected || item.isCorrigendum ? JOB_PRIORITY.corrigendum : JOB_PRIORITY.primary
+        );
+        if (queued > 0) refreshTenderDocFetchStatus(existing.id);
+      } catch (errCaught) {
+        const err = asErrorLike(errCaught);
+        console.warn(`[CrawlIngest] Could not queue detail refresh for ${existing.id}:`, err.message);
+      }
+    }
   }
   return { isNew: releasedFromScope, hasCorrigendum: corrigendumDetected, matched: true };
 }

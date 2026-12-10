@@ -565,4 +565,33 @@ describe('Balochistan BPPRA upgraded scraper & :9446 API integration', () => {
       httpsGetSpy.mockRestore();
     }
   });
+
+  it('extracts corrigendum attachment URLs from BPPRA CorrigendumData alongside boqPdfUrl', () => {
+    const meta = parseBppraNitApiResponse({
+      BiddingData: JSON.stringify([
+        {
+          Bidding_ID: 2020,
+          TSENumber: 'TSE-CORR-2020',
+          ProcurementTitle: 'Solar Microgrid Works',
+          AttachDocument: 'boq-2020.pdf',
+          IsCorrigendum: 1
+        }
+      ]),
+      CorrigendumData: JSON.stringify([
+        {
+          CorrigendumDocument: 'corrigendum-2020.pdf',
+          AttachDocument: 'https://bpptwo.vdc.services:9446/Images/BOQManual/addendum-2020.pdf'
+        }
+      ])
+    });
+
+    expect(meta).not.toBeNull();
+    expect(meta!.isCorrigendum).toBe(true);
+    expect(meta!.boqPdfUrl).toBe('https://bpptwo.vdc.services:9446/Images/BOQManual/boq-2020.pdf');
+    expect(meta!.attachmentUrls).toEqual([
+      'https://bpptwo.vdc.services:9446/Images/BOQManual/boq-2020.pdf',
+      'https://bpptwo.vdc.services:9446/Images/BOQManual/addendum-2020.pdf',
+      'https://bpptwo.vdc.services:9446/Images/BOQManual/corrigendum-2020.pdf'
+    ]);
+  });
 });

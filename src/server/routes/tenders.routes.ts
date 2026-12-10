@@ -219,8 +219,12 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
   });
 
   router.delete('/:id', (req, res) => {
-    if (!tenderExists(req.params.id)) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+    const before = getTenderById(req.params.id);
+    if (!before) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
     const result = deleteTenders([req.params.id], 'user');
+    if (result.deletedCount > 0) {
+      void defaultBidFolderSync.onTenderDeleted(before).catch(err => reportIgnoredError('BidFolders', err));
+    }
     res.json({ success: true, deleted: result.deletedCount, id: req.params.id });
   });
 

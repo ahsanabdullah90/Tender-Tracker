@@ -11,6 +11,7 @@ export interface BppraDetailMeta {
   bidBrief: BidBrief;
   extractedText: string;
   boqPdfUrl: string | null;
+  attachmentUrls?: string[];
   isCorrigendum: boolean;
 }
 

@@ -2,8 +2,9 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { db, initDatabase } from '../../src/server/db/index.js';
-import { deleteTenders } from '../../src/server/db/repositories/tenderLifecycleRepo.js';
+import { db, initDatabase, DOSSIERS_DIR, PROPOSALS_DIR, pruneOrphanAgencyNames } from '../../src/server/db/index.js';
+import { deleteTenders, slimPassedTenders } from '../../src/server/db/repositories/tenderLifecycleRepo.js';
+import { syncAgencyNames } from '../../src/server/db/repositories/agencyHistoryRepo.js';
 import { LOGS_DIR } from '../../src/server/domain/paths.js';
 import {
   appendRemovalLog,
@@ -13,7 +14,17 @@ import {
   isOperatorEngaged
 } from '../../src/server/domain/tenderRemoval.js';
 
-const IDS = ['t-guard-viewed', 't-guard-plain', 't-guard-user'];
+const IDS = [
+  't-guard-viewed',
+  't-guard-plain',
+  't-guard-user',
+  't-guard-sub',
+  't-guard-won',
+  't-guard-lost',
+  't-guard-snap',
+  't-slim-sub',
+  't-slim-inbox'
+];
 
 function insert(id: string, viewed: 0 | 1, title: string) {
   db.prepare(
@@ -29,7 +40,10 @@ describe('Automatic removal guard and removal log (MATCH-6)', () => {
     for (const id of IDS) {
       db.prepare('DELETE FROM tenders WHERE id = ?').run(id);
       db.prepare('DELETE FROM deleted_tenders WHERE id = ?').run(id);
+      fs.rmSync(path.join(DOSSIERS_DIR, id), { recursive: true, force: true });
+      fs.rmSync(path.join(PROPOSALS_DIR, id), { recursive: true, force: true });
     }
+    db.prepare("DELETE FROM agency_names WHERE organization LIKE 'Orphan Agency %'").run();
     fs.rmSync(logPath, { force: true });
   };
   beforeEach(() => {
@@ -93,5 +107,109 @@ describe('Automatic removal guard and removal log (MATCH-6)', () => {
     expect(isOperatorEngaged({ pipeline_status: 'Watching' })).toBe(true);
     expect(isOperatorEngaged({ portal_id: 'manual' })).toBe(true);
     expect(isOperatorEngaged({ viewed: 0, pipeline_status: 'New Opportunity', status_notes: '' })).toBe(false);
+  });
+
+  it('blocks automated deletion of Submitted, Won, Lost, and snapshot-bearing tenders while logging extra context on deletion', () => {
+    for (const [id, status] of [
+      ['t-guard-sub', 'Submitted'],
+      ['t-guard-won', 'Won'],
+      ['t-guard-lost', 'Lost']
+    ] as const) {
+      db.prepare(
+        `INSERT INTO tenders (id, canonical_id, portal_id, portal_name, reference_no, title, organization, direct_url, pipeline_status, ingestion_status)
+         VALUES (?, ?, 'pseb', 'PSEB', 'REF-PROT', 'Protected Bid', 'Ministry', 'https://example.com/prot', ?, 'ready')`
+      ).run(id, id, status);
+    }
+    db.prepare(
+      `INSERT INTO tenders (id, canonical_id, portal_id, portal_name, reference_no, title, organization, direct_url, pipeline_status, ingestion_status)
+       VALUES ('t-guard-snap', 't-guard-snap', 'pseb', 'PSEB', 'REF-SNAP', 'Snapshot Bid', 'Ministry', 'https://example.com/snap', 'Preparing Bid', 'ready')`
+    ).run();
+    db.prepare(
+      `INSERT INTO proposal_snapshots (id, tender_id, files_json) VALUES ('snap-1', 't-guard-snap', '[]')`
+    ).run();
+
+    const autoRes = deleteTenders(['t-guard-sub', 't-guard-won', 't-guard-lost', 't-guard-snap'], 'auto-expired');
+    expect(autoRes.deletedCount).toBe(0);
+    expect(autoRes.keptIds).toHaveLength(4);
+    expect(autoRes.keptIds).toEqual(
+      expect.arrayContaining(['t-guard-sub', 't-guard-won', 't-guard-lost', 't-guard-snap'])
+    );
+    for (const id of ['t-guard-sub', 't-guard-won', 't-guard-lost', 't-guard-snap']) {
+      expect(db.prepare('SELECT 1 FROM tenders WHERE id = ?').get(id)).toBeDefined();
+    }
+
+    // Manual deletion still logs ref, stage, doc count, and direct_url
+    db.prepare(
+      `INSERT INTO tenders (id, canonical_id, portal_id, portal_name, reference_no, title, organization, direct_url, pipeline_status, ingestion_status, cached_dossiers)
+       VALUES ('t-guard-user', 't-guard-user', 'pseb', 'PSEB', 'REF-77', 'Manual Delete Tender', 'Org', 'https://example.com/77', 'Under Review', 'ready', '[{"label":"Notice"}]')`
+    ).run();
+    const userRes = deleteTenders(['t-guard-user'], 'user');
+    expect(userRes.deletedCount).toBe(1);
+    const log = fs.readFileSync(logPath, 'utf8');
+    expect(log).toContain('\tREF-77\tUnder Review\t1\thttps://example.com/77');
+  });
+
+  it('preserves Submitted/Won files and snapshots during slimPassedTenders while clearing Inbox-only Passed tenders and pruning orphan agency_names', () => {
+    // 1. Ever-Submitted bid moved to Passed
+    db.prepare(
+      `INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url, pipeline_status, cached_dossiers, extracted_text, passed_at)
+       VALUES ('t-slim-sub', 't-slim-sub', 'pseb', 'PSEB', 'Submitted Bid', 'Orphan Agency Active', 'https://example.com/sub', 'Passed', '[{"label":"RFP"}]', 'Full RFP text', datetime('now', '-1 day'))`
+    ).run();
+    db.prepare(
+      `INSERT INTO pipeline_audit_logs (id, tender_id, previous_status, new_status) VALUES ('log-sub', 't-slim-sub', 'Preparing Bid', 'Submitted')`
+    ).run();
+    fs.mkdirSync(path.join(DOSSIERS_DIR, 't-slim-sub'), { recursive: true });
+    fs.writeFileSync(path.join(DOSSIERS_DIR, 't-slim-sub', 'RFP.pdf'), 'keep');
+    fs.mkdirSync(path.join(PROPOSALS_DIR, 't-slim-sub'), { recursive: true });
+    fs.writeFileSync(path.join(PROPOSALS_DIR, 't-slim-sub', 'pack.docx'), 'keep');
+
+    // 2. Inbox-only Passed tender
+    db.prepare(
+      `INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url, pipeline_status, cached_dossiers, bid_brief, gap_report, attachment_urls, extracted_text, passed_at)
+       VALUES ('t-slim-inbox', 't-slim-inbox', 'pseb', 'PSEB', 'Inbox Bid', 'Orphan Agency Gone', 'https://example.com/inbox', 'Passed', '[{"label":"Notice"}]', '{"bidMethod":"QCBS"}', '{"score":80}', '["https://x/a.pdf"]', 'temp text', datetime('now', '-1 day'))`
+    ).run();
+    fs.mkdirSync(path.join(DOSSIERS_DIR, 't-slim-inbox'), { recursive: true });
+    fs.writeFileSync(path.join(DOSSIERS_DIR, 't-slim-inbox', 'Notice.pdf'), 'purge');
+    fs.mkdirSync(path.join(PROPOSALS_DIR, 't-slim-inbox'), { recursive: true });
+    fs.writeFileSync(path.join(PROPOSALS_DIR, 't-slim-inbox', 'draft.docx'), 'purge');
+
+    syncAgencyNames();
+    slimPassedTenders(['t-slim-sub', 't-slim-inbox']);
+
+    // Submitted bid kept intact
+    const subRow = db.prepare('SELECT cached_dossiers, extracted_text FROM tenders WHERE id = ?').get('t-slim-sub') as {
+      cached_dossiers: string;
+      extracted_text: string;
+    };
+    expect(JSON.parse(subRow.cached_dossiers)).toHaveLength(1);
+    expect(subRow.extracted_text).toBe('Full RFP text');
+    expect(fs.existsSync(path.join(DOSSIERS_DIR, 't-slim-sub', 'RFP.pdf'))).toBe(true);
+    expect(fs.existsSync(path.join(PROPOSALS_DIR, 't-slim-sub', 'pack.docx'))).toBe(true);
+
+    // Inbox-only Passed tender thoroughly cleaned
+    const inboxRow = db
+      .prepare(
+        'SELECT cached_dossiers, extracted_text, bid_brief, gap_report, attachment_urls FROM tenders WHERE id = ?'
+      )
+      .get('t-slim-inbox') as {
+      cached_dossiers: string;
+      extracted_text: string;
+      bid_brief: string | null;
+      gap_report: string | null;
+      attachment_urls: string;
+    };
+    expect(inboxRow.cached_dossiers).toBe('[]');
+    expect(inboxRow.extracted_text).toBe('');
+    expect(inboxRow.bid_brief).toBeNull();
+    expect(inboxRow.gap_report).toBeNull();
+    expect(inboxRow.attachment_urls).toBe('[]');
+    expect(fs.existsSync(path.join(DOSSIERS_DIR, 't-slim-inbox'))).toBe(false);
+    expect(fs.existsSync(path.join(PROPOSALS_DIR, 't-slim-inbox'))).toBe(false);
+
+    // After deleting t-slim-inbox, pruneOrphanAgencyNames removes 'Orphan Agency Gone' but keeps 'Orphan Agency Active'
+    deleteTenders(['t-slim-inbox'], 'user');
+    expect(pruneOrphanAgencyNames()).toBeGreaterThanOrEqual(1);
+    expect(db.prepare("SELECT 1 FROM agency_names WHERE organization = 'Orphan Agency Gone'").get()).toBeUndefined();
+    expect(db.prepare("SELECT 1 FROM agency_names WHERE organization = 'Orphan Agency Active'").get()).toBeDefined();
   });
 });

@@ -366,7 +366,12 @@ export function Detail({
         )}
 
         {amendments.length > 0 && (
-          <AmendmentsBanner amendments={amendments} onAcknowledgeCorrigendum={onAcknowledgeCorrigendum} />
+          <AmendmentsBanner
+            amendments={amendments}
+            tenderId={currentTender.id}
+            dossiers={asList(currentTender.cached_dossiers)}
+            onAcknowledgeCorrigendum={onAcknowledgeCorrigendum}
+          />
         )}
 
         {(currentTender.pipeline_status === 'Under Review' ||
