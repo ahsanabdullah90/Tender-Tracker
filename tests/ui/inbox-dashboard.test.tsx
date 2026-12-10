@@ -96,7 +96,7 @@ describe('Inbox home (Top picks + categories)', () => {
     const user = userEvent.setup();
     const { props } = renderInbox();
     const picks = screen.getByRole('region', { name: 'Top picks' });
-    await user.click(within(picks).getByRole('button', { name: /Tender a/ }));
+    await user.click(within(picks).getByRole('button', { name: /^Tender a/ }));
     expect(screen.getByTestId('tender-list-pane')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^Track/ }));
     expect(props.onStatusChange).toHaveBeenCalledWith(
@@ -135,10 +135,55 @@ describe('Inbox home (Top picks + categories)', () => {
       tenders: [tender('rescued', { fit_score: 82, fit_rescued: 1, match_score: 0, closing_date: inDays(10) })]
     });
     const picks = screen.getByRole('region', { name: 'Top picks' });
-    const card = within(picks).getByRole('button', { name: /Tender rescued/ });
+    const card = within(picks).getByRole('button', { name: /^Tender rescued/ });
     const fitChip = within(card).getByText('AI fit 82');
     const rescueChip = within(card).getByText('AI rescue');
     expect(fitChip).toHaveClass('bg-accent-soft', 'text-accent');
     expect(rescueChip).toHaveClass('bg-accent-soft', 'text-accent');
+  });
+
+  it('dismisses a top pick as read so the next pick takes its place while keeping it in Inbox', async () => {
+    const user = userEvent.setup();
+    const nineTenders = Array.from({ length: 9 }, (_, i) =>
+      tender(`t${i + 1}`, { match_score: 99 - i, closing_date: inDays(10) })
+    );
+    const onMarkViewed = vi.fn();
+    const { props } = renderInbox({ tenders: nineTenders, onMarkViewed });
+
+    const picks = screen.getByRole('region', { name: 'Top picks' });
+    expect(within(picks).getByRole('button', { name: /^Tender t1(?!\d)/ })).toBeInTheDocument();
+    expect(within(picks).queryByRole('button', { name: /^Tender t9(?!\d)/ })).not.toBeInTheDocument();
+
+    await user.click(within(picks).getByRole('button', { name: 'Dismiss Tender t1 from Top picks' }));
+
+    expect(onMarkViewed).toHaveBeenCalledWith('t1');
+    expect(props.onStatusChange).not.toHaveBeenCalled();
+    expect(screen.getByTestId('inbox-dashboard')).toBeInTheDocument();
+    expect(screen.queryByTestId('tender-list-pane')).not.toBeInTheDocument();
+    expect(within(picks).queryByRole('button', { name: /^Tender t1(?!\d)/ })).not.toBeInTheDocument();
+    expect(within(picks).getByRole('button', { name: /^Tender t9(?!\d)/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Solar: 8 unread, 0 closing this week, 9 open' })).toBeInTheDocument();
+  });
+
+  it('moves focus to the replacement top pick and then the heading on keyboard dismissal', async () => {
+    const user = userEvent.setup();
+    renderInbox({
+      tenders: [
+        tender('t1', { match_score: 95, closing_date: inDays(10) }),
+        tender('t2', { match_score: 90, closing_date: inDays(10) })
+      ]
+    });
+
+    const picks = screen.getByRole('region', { name: 'Top picks' });
+    const firstDismiss = within(picks).getByRole('button', { name: 'Dismiss Tender t1 from Top picks' });
+    firstDismiss.focus();
+    await user.keyboard('{Enter}');
+
+    expect(within(picks).queryByRole('button', { name: /^Tender t1(?!\d)/ })).not.toBeInTheDocument();
+    expect(within(picks).getByRole('button', { name: 'Dismiss Tender t2 from Top picks' })).toHaveFocus();
+
+    await user.keyboard('{Enter}');
+    expect(screen.getByText(/Nothing unread right now\./)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Top picks' })).toHaveFocus();
   });
 });

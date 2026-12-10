@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowRight, Sparkles, X } from 'lucide-react';
 import type { Tender } from '../../../shared/types';
 import { Button, Chip, Panel } from '../../ui';
 import { type CategorySummary, categoryBubbleLabel } from './inboxDashboardModel';
@@ -10,24 +10,52 @@ export interface InboxDashboardProps {
   categories: CategorySummary[];
   now: number;
   onOpenTender: (id: string) => void;
+  onDismissTopPick: (id: string) => void;
   onOpenCategory: (key: string) => void;
   onShowAllTenders: () => void;
 }
 
 /*
-  Inbox home: a "Top picks" strip of the highest-priority unread tenders, then one tile per
-  keyword group with bubbles for unread (accent) and closing within 7 days (warning). Groups with
-  no open tenders sit behind a "Show empty" toggle. Everything is a button, so Tab and Enter work.
+  Inbox home: a "Top picks" strip of the highest-priority unread tenders (each with a dismiss ×
+  button that marks the tender read so the next pick takes its place), then one tile per keyword
+  group with bubbles for unread (accent) and closing within 7 days (warning). Groups with no
+  open tenders sit behind a "Show empty" toggle. Everything is a button, so Tab and Enter work.
 */
 export function InboxDashboard({
   topPicks,
   categories,
   now,
   onOpenTender,
+  onDismissTopPick,
   onOpenCategory,
   onShowAllTenders
 }: InboxDashboardProps) {
   const [showEmpty, setShowEmpty] = useState(false);
+  const topPicksHeadingRef = useRef<HTMLHeadingElement | null>(null);
+  const topPicksListRef = useRef<HTMLUListElement | null>(null);
+  const pendingFocusIndexRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const idx = pendingFocusIndexRef.current;
+    if (idx === null) return;
+    pendingFocusIndexRef.current = null;
+    if (topPicks.length === 0) {
+      topPicksHeadingRef.current?.focus();
+      return;
+    }
+    const items = topPicksListRef.current?.children;
+    const targetItem = items?.[Math.min(idx, topPicks.length - 1)] as HTMLElement | undefined;
+    const targetBtn =
+      targetItem?.querySelector<HTMLButtonElement>('[data-testid="dismiss-top-pick"]') ??
+      targetItem?.querySelector<HTMLButtonElement>('button');
+    targetBtn?.focus();
+  }, [topPicks]);
+
+  const handleDismissTopPick = (id: string, index: number, viaKeyboard: boolean) => {
+    if (viaKeyboard) pendingFocusIndexRef.current = index;
+    onDismissTopPick(id);
+  };
+
   const emptyCount = categories.filter(c => c.open === 0).length;
   const shown = showEmpty ? categories : categories.filter(c => c.open > 0);
 
@@ -35,7 +63,12 @@ export function InboxDashboard({
     <div data-testid="inbox-dashboard" className="space-y-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
       <section aria-labelledby="top-picks-heading">
         <div className="mb-2 flex items-baseline gap-3">
-          <h2 id="top-picks-heading" className="flex items-center gap-1.5 text-base font-semibold text-ink">
+          <h2
+            ref={topPicksHeadingRef}
+            tabIndex={-1}
+            id="top-picks-heading"
+            className="flex items-center gap-1.5 text-base font-semibold text-ink"
+          >
             <Sparkles aria-hidden="true" className="h-4 w-4 text-accent" />
             Top picks
           </h2>
@@ -46,10 +79,16 @@ export function InboxDashboard({
             Nothing unread right now. New matches appear here after the next scan.
           </Panel>
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {topPicks.map(({ tender, score }) => (
+          <ul ref={topPicksListRef} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {topPicks.map(({ tender, score }, index) => (
               <li key={tender.id} className="min-w-0">
-                <TopPickCard tender={tender} score={score} now={now} onOpen={onOpenTender} />
+                <TopPickCard
+                  tender={tender}
+                  score={score}
+                  now={now}
+                  onOpen={onOpenTender}
+                  onDismiss={(id, viaKeyboard) => handleDismissTopPick(id, index, viaKeyboard)}
+                />
               </li>
             ))}
           </ul>
@@ -87,53 +126,71 @@ function TopPickCard({
   tender,
   score,
   now,
-  onOpen
+  onOpen,
+  onDismiss
 }: {
   tender: Tender;
   score: number;
   now: number;
   onOpen: (id: string) => void;
+  onDismiss: (id: string, viaKeyboard: boolean) => void;
 }) {
   const reasons = priorityReasons(tender, now);
   const days = daysToDeadline(tender, now);
   const soon = days !== null && days >= 0 && days < 7;
   return (
-    <button
-      type="button"
+    <div
       data-tender-id={tender.id}
-      onClick={() => onOpen(tender.id)}
-      className="flex h-full w-full cursor-pointer flex-col gap-1.5 rounded-xl border border-line bg-surface p-3 text-left transition-colors hover:border-accent hover:bg-surface-2"
+      className="relative flex h-full w-full rounded-xl border border-line bg-surface transition-colors hover:border-accent hover:bg-surface-2"
     >
-      <span className="flex items-start gap-2">
-        <span className="line-clamp-2 min-w-0 flex-1 text-sm font-semibold leading-snug text-ink">{tender.title}</span>
-        <span
-          className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 font-mono text-2xs font-semibold text-accent"
-          title="Priority score (0-100)"
-        >
-          <span className="sr-only">Priority </span>
-          {score}
-        </span>
-      </span>
-      <span className="truncate text-xs text-ink-muted" title={tender.organization || undefined}>
-        {tender.organization || tender.portal_name}
-      </span>
-      <span className="mt-auto flex flex-wrap gap-1">
-        {reasons.map(r => (
-          <Chip
-            key={r}
-            tone={
-              r.endsWith('% match') || r.startsWith('AI fit ') || r === 'AI rescue'
-                ? 'accent'
-                : r.startsWith('Closes') && soon
-                  ? 'warn'
-                  : 'neutral'
-            }
+      <button
+        type="button"
+        onClick={() => onOpen(tender.id)}
+        className="flex h-full w-full cursor-pointer flex-col gap-1.5 rounded-xl p-3 text-left"
+      >
+        <span className="flex items-start gap-2 pr-7">
+          <span className="line-clamp-2 min-w-0 flex-1 text-sm font-semibold leading-snug text-ink">
+            {tender.title}
+          </span>
+          <span
+            className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 font-mono text-2xs font-semibold text-accent"
+            title="Priority score (0-100)"
           >
-            {r}
-          </Chip>
-        ))}
-      </span>
-    </button>
+            <span className="sr-only">Priority </span>
+            {score}
+          </span>
+        </span>
+        <span className="truncate text-xs text-ink-muted" title={tender.organization || undefined}>
+          {tender.organization || tender.portal_name}
+        </span>
+        <span className="mt-auto flex flex-wrap gap-1">
+          {reasons.map(r => (
+            <Chip
+              key={r}
+              tone={
+                r.endsWith('% match') || r.startsWith('AI fit ') || r === 'AI rescue'
+                  ? 'accent'
+                  : r.startsWith('Closes') && soon
+                    ? 'warn'
+                    : 'neutral'
+              }
+            >
+              {r}
+            </Chip>
+          ))}
+        </span>
+      </button>
+      <button
+        type="button"
+        data-testid="dismiss-top-pick"
+        onClick={e => onDismiss(tender.id, e.detail === 0)}
+        aria-label={`Dismiss ${tender.title} from Top picks`}
+        title="Remove from Top picks (keeps tender in Inbox)"
+        className="absolute right-2 top-2.5 inline-flex h-6 w-6 min-h-[24px] min-w-[24px] cursor-pointer items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-line hover:text-ink"
+      >
+        <X aria-hidden="true" className="h-3.5 w-3.5" />
+      </button>
+    </div>
   );
 }
 

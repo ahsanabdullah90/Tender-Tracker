@@ -128,8 +128,9 @@
 
 ## Changelog
 
-### Version 1.9.0 (November 13 – December 9, 2026)
+### Version 1.9.0 (November 13 – December 10, 2026)
 
+- **Top picks dismiss button (December 10, 2026, branch `feat/top-picks-dismiss`, awaiting merge)**: each Top pick card in `InboxDashboard.tsx` now has a **×** button that marks the tender read (`markViewed` / `PATCH /api/tenders/:id/viewed`) so it leaves Top picks and the next highest-priority unread tender takes its place while keeping the tender in its Inbox category; keyboard dismissal shifts focus cleanly to the replacement card or section heading. Tests: `tests/ui/inbox-dashboard.test.tsx`.
 - **December audit, batch 1 (December 10, 2026, branch `fix/audit-batch1`, merged into `main` 2026-12-10)**:
   - **AI-3 firm-private privacy (`gapAnalyzer.ts`, `proposal/proposalDrafting.ts`, `proposalGenerator.ts`)**: removed the direct Gemini fallback that sent the Firm Vault prefix and RFP to Gemini when Claude returned nothing and `allow_gemini_firm_private` was `true`. Gap analysis and Proposal Studio now use only the routing table (Claude, Claude-only backups) and otherwise the rule-based fallback. The setting had no UI control; the key is now ignored.
   - **AI-1 prices (`aiUsageRepo.ts`, `src/shared/aiTools.ts`)**: the price table moved to `AI_MODEL_PRICING` next to `RECOMMENDED_TOOL_ROUTING` with the checked 2026-12-10 prices: Claude Haiku 5.5 `$0.10 / $0.50` (`$0.125` write, `$0.01` read) and, above 100K input tokens including cache reads and writes, `$0.50 / $2.50` (`$0.625`, `$0.05`) for the whole request; Sonnet 5.5 `$2.00 / $10.00` (`$2.50`, `$0.10`); DeepSeek Flash `$0.30 / $1.20` peak, half off-peak; DeepSeek V4 Pro `$0.66 / $1.98` off-peak; Gemini `$0` on the free tier, or `$0.30 / $2.50` with the new `gemini_paid_tier` setting. Opus keeps its last known price.

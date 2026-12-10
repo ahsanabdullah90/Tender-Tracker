@@ -401,6 +401,7 @@ export function InboxScreen(props: InboxScreenProps) {
             setSortBy('priority');
             selectRow(id);
           }}
+          onDismissTopPick={markViewed}
           onOpenCategory={home.openCategory}
           onShowAllTenders={() => home.goHome('list')}
         />
