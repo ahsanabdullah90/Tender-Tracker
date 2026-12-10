@@ -204,6 +204,60 @@ async function resolveAnonymousFedAuthCookie(
 }
 
 /**
+ * Works out which SharePoint list and negotiation number to query. The notice's own "Negotiation
+ * Document(s)" link wins over the parsed reference, because only it carries the amendment
+ * suffix (`UNDP-PAK-01762,1`) under which the amended files are filed.
+ */
+export function resolveUndpSharepointQuery(params: {
+  allItemsUrl?: string | null;
+  negotiationNumber?: string | null;
+}): { negotiationNumber: string; filterField: string; listDecodedPath: string } {
+  let negotiationNumber = params.negotiationNumber?.trim() || '';
+  let listDecodedPath = '/sites/Docs-Public/Procurement';
+  let filterField = 'NegotiationNumber';
+
+  if (params.allItemsUrl) {
+    try {
+      const parsed = new URL(params.allItemsUrl);
+      const fv = parsed.searchParams.get('FilterValue1')?.trim();
+      const ff = parsed.searchParams.get('FilterField1')?.trim();
+      if (fv) negotiationNumber = fv;
+      if (ff) filterField = ff;
+      const formsIdx = parsed.pathname.toLowerCase().indexOf('/forms/');
+      if (formsIdx > 0) {
+        listDecodedPath = parsed.pathname.slice(0, formsIdx);
+      }
+    } catch {
+      /* invalid URL keeps the default list path */
+    }
+  }
+  return { negotiationNumber, filterField, listDecodedPath };
+}
+
+/**
+ * Reads the file paths out of a `RenderListDataAsStream` reply. With `RenderOptions: 2`
+ * SharePoint returns `{ Row: [...] }` at the top level; the older wrapped shapes are kept as
+ * fallbacks. Folders and non-document files are skipped.
+ */
+export function extractUndpSharepointFileRefs(json: unknown): string[] {
+  const body = json as {
+    Row?: unknown;
+    ListData?: { Row?: unknown };
+    d?: { RenderListDataAsStream?: { Row?: unknown } };
+  } | null;
+  const candidates = [body?.Row, body?.ListData?.Row, body?.d?.RenderListDataAsStream?.Row];
+  const rows = (candidates.find(Array.isArray) as Array<Record<string, unknown>> | undefined) || [];
+  const refs: string[] = [];
+  for (const row of rows) {
+    if (String(row?.FSObjType ?? '') === '1') continue;
+    const fileRef = typeof row?.FileRef === 'string' ? row.FileRef.trim() : '';
+    if (!fileRef || !DOC_EXTENSION_RE.test(fileRef) || refs.includes(fileRef)) continue;
+    refs.push(fileRef);
+  }
+  return refs;
+}
+
+/**
  * Discovers publicly exposed tender documents on `undp.sharepoint.com/sites/Docs-Public`
  * using the notice's anonymous folder sharing link and SharePoint's `RenderListDataAsStream` API.
  * Returns `[]` cleanly when the folder contains no public files or when SharePoint is unreachable.
@@ -215,26 +269,7 @@ export async function discoverUndpSharepointFiles(params: {
   timeoutMs?: number;
 }): Promise<string[]> {
   try {
-    let negotiationNumber = params.negotiationNumber?.trim() || '';
-    let listDecodedPath = '/sites/Docs-Public/Procurement';
-    let filterField = 'NegotiationNumber';
-
-    if (params.allItemsUrl) {
-      try {
-        const parsed = new URL(params.allItemsUrl);
-        const fv = parsed.searchParams.get('FilterValue1')?.trim();
-        const ff = parsed.searchParams.get('FilterField1')?.trim();
-        if (fv && !negotiationNumber) negotiationNumber = fv;
-        if (ff) filterField = ff;
-        const formsIdx = parsed.pathname.toLowerCase().indexOf('/forms/');
-        if (formsIdx > 0) {
-          listDecodedPath = parsed.pathname.slice(0, formsIdx);
-        }
-      } catch {
-        /* invalid URL keeps the default list path */
-      }
-    }
-
+    const { negotiationNumber, filterField, listDecodedPath } = resolveUndpSharepointQuery(params);
     if (!negotiationNumber) return [];
 
     const shareUrl = params.shareBootstrapUrl?.trim() || UNDP_DEFAULT_SHARE_URL;
@@ -269,27 +304,8 @@ export async function discoverUndpSharepointFiles(params: {
     });
 
     if (res.status !== 200) return [];
-    const json = JSON.parse(res.body.toString('utf8'));
-    const rows: Array<Record<string, unknown>> =
-      (json?.ListData && Array.isArray(json.ListData.Row) && json.ListData.Row) ||
-      (json?.d?.RenderListDataAsStream &&
-        Array.isArray(json.d.RenderListDataAsStream.Row) &&
-        json.d.RenderListDataAsStream.Row) ||
-      [];
-
-    const urls: string[] = [];
-    const seen = new Set<string>();
-    for (const row of rows) {
-      if (String(row?.FSObjType ?? '') === '1') continue;
-      const fileRef = typeof row?.FileRef === 'string' ? row.FileRef.trim() : '';
-      if (!fileRef || !DOC_EXTENSION_RE.test(fileRef)) continue;
-      const dlUrl = buildUndpSharepointDownloadUrl(fileRef, shareUrl);
-      if (!seen.has(dlUrl)) {
-        seen.add(dlUrl);
-        urls.push(dlUrl);
-      }
-    }
-    return urls;
+    const json: unknown = JSON.parse(res.body.toString('utf8'));
+    return extractUndpSharepointFileRefs(json).map(fileRef => buildUndpSharepointDownloadUrl(fileRef, shareUrl));
   } catch {
     return [];
   }
