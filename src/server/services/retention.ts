@@ -16,6 +16,7 @@ import {
 import { releaseExpiredLeases } from '../db/repositories/ingestJobsRepo.js';
 import { cleanExpiredFilteredTenders } from '../db/repositories/filteredTendersRepo.js';
 import { pruneOldAiUsageLogs } from '../db/repositories/aiUsageRepo.js';
+import { pruneOrphanAgencyNames } from '../db/repositories/agencyHistoryRepo.js';
 import { retryPendingFilePurges, reconcileDossiers, ReconcileResult } from './dossierStore.js';
 import { canRunHeavyNetworkTask } from './networkMonitor.js';
 import { reportIgnoredError } from '../../shared/errors.js';
@@ -174,6 +175,7 @@ export function runRetentionCycle(
     cleanExpiredFilteredTenders();
     pruneOldDailyVisionCounters(7);
     pruneOldAiUsageLogs(AI_USAGE_LOG_RETENTION_DAYS);
+    pruneOrphanAgencyNames();
   }
 
   // 5. Retry pending locked-file purges

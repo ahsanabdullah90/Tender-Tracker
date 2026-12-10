@@ -1,5 +1,8 @@
+import crypto from 'crypto';
 import type Database from 'better-sqlite3';
 import { db, safeJsonParse } from '../connection.js';
+
+export const DETAIL_REFRESH_LABEL = '__detail_refresh__';
 
 /**
  * Job status types, per-tender job summaries / doc_fetch_status derivation, queue counts and failed-job
@@ -249,4 +252,65 @@ export function getFailedSppraTendersNeedingPublishedDocDiscovery(
   `
     )
     .all(limit) as { id: string; direct_url: string }[];
+}
+
+/**
+ * Queues or resets a detail-page refresh job (`__detail_refresh__`) for `(tenderId, url)`.
+ * Leaves an actively processing job untouched. Returns 1 if inserted/updated, else 0.
+ */
+export function requeueDetailDiscovery(
+  tenderId: string,
+  url: string,
+  priority: number = 10,
+  database: Database.Database = db
+): number {
+  if (!url) return 0;
+  return database
+    .prepare(
+      `
+    INSERT INTO document_ingest_jobs (
+      id, tender_id, url, label, priority, max_attempts, status, attempts, next_retry_at, lease_until, last_error, defer_reason
+    )
+    VALUES (?, ?, ?, ?, ?, 3, 'pending', 0, CURRENT_TIMESTAMP, NULL, NULL, NULL)
+    ON CONFLICT(tender_id, url) DO UPDATE SET
+      label = excluded.label,
+      priority = MIN(document_ingest_jobs.priority, excluded.priority),
+      status = 'pending',
+      attempts = 0,
+      next_retry_at = CURRENT_TIMESTAMP,
+      lease_until = NULL,
+      last_error = NULL,
+      defer_reason = NULL
+    WHERE document_ingest_jobs.status != 'processing'
+  `
+    )
+    .run(`job-${crypto.randomUUID()}`, tenderId, url, DETAIL_REFRESH_LABEL, priority).changes;
+}
+
+/**
+ * True when `(tenderId, url)` is already queued/processing or finished within `withinHours` hours.
+ */
+export function wasDetailJobCheckedRecently(
+  tenderId: string,
+  url: string,
+  withinHours: number = 24,
+  database: Database.Database = db
+): boolean {
+  if (!url) return false;
+  const row = database
+    .prepare(
+      `
+    SELECT status, COALESCE(next_retry_at, created_at) AS checked_at
+    FROM document_ingest_jobs
+    WHERE tender_id = ? AND url = ?
+  `
+    )
+    .get(tenderId, url) as { status: IngestJobStatus; checked_at: string | null } | undefined;
+  if (!row) return false;
+  if (row.status === 'pending' || row.status === 'processing') return true;
+  if (row.status !== 'done' || !row.checked_at) return false;
+  const recent = database
+    .prepare(`SELECT (julianday('now') - julianday(?)) < (? / 24.0) AS is_recent`)
+    .get(row.checked_at, withinHours) as { is_recent: number } | undefined;
+  return Boolean(recent?.is_recent);
 }

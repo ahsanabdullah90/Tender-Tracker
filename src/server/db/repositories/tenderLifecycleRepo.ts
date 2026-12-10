@@ -1,9 +1,7 @@
-import fs from 'fs';
 import path from 'path';
 import { db, generateRecordId, safeJsonParse, DOSSIERS_DIR, PROPOSALS_DIR } from '../connection.js';
-import { purgeTenderDirsOnDisk, resolveSafeSubdir } from '../../domain/fileUtils.js';
+import { purgeTenderDirsOnDisk } from '../../domain/fileUtils.js';
 import { appendRemovalLog, KEEP_VISIBLE_SQL, RemovedTenderRow } from '../../domain/tenderRemoval.js';
-import { reportIgnoredError } from '../../../shared/errors.js';
 import { recordFilteredTender, removeFilteredTender } from './filteredTendersRepo.js';
 import { recordTenderSuppression } from './tenderSuppressionRepo.js';
 
@@ -21,6 +19,8 @@ interface RemovedTenderDetailRow extends RemovedTenderRow {
   estimated_value: string | null;
   location: string | null;
   attachment_urls: string | null;
+  pipeline_status: string | null;
+  cached_dossiers: string | null;
 }
 
 /**
@@ -48,6 +48,9 @@ export const TENDER_SERVICES_UNDATED_MAX_AGE_DAYS = 21;
 
 /** Pipeline stages after triage; a tender that reached any of them is history worth keeping. */
 const PIPELINE_STAGES_SQL = "'Under Review', 'Preparing Bid', 'Submitted', 'Won', 'Lost'";
+const PROTECTED_STAGE_SQL = "pipeline_status IN ('Submitted', 'Won', 'Lost')";
+const EVER_SUBMITTED_OR_WON_SQL =
+  "(pipeline_status IN ('Submitted', 'Won') OR EXISTS (SELECT 1 FROM pipeline_audit_logs l WHERE l.tender_id = tenders.id AND l.new_status IN ('Submitted', 'Won')) OR EXISTS (SELECT 1 FROM proposal_snapshots s WHERE s.tender_id = tenders.id))";
 
 /**
  * The date an undated tender is aged from: its publish date when the portal stated one, otherwise
@@ -84,7 +87,7 @@ export function releaseStaleStagingTenders(olderThanMinutes: number = 60): numbe
 export function deleteTenders(
   tenderIds: string[],
   reason: 'user' | 'auto-expired' | 'passed-aged-out' | 'no-track-match' = 'user',
-  options: { filteredReason?: 'documents_no_match' | 'documents_unread' } = {}
+  options: { filteredReason?: 'documents_no_match' | 'documents_unread'; userNote?: string } = {}
 ): { deletedCount: number; purgedFiles: string[]; keptIds: string[] } {
   if (!tenderIds || tenderIds.length === 0) {
     return { deletedCount: 0, purgedFiles: [], keptIds: [] };
@@ -97,6 +100,20 @@ export function deleteTenders(
   const deleteTx = db.transaction(() => {
     for (let i = 0; i < tenderIds.length; i += CHUNK_SIZE) {
       let chunk = tenderIds.slice(i, i + CHUNK_SIZE);
+      if (reason !== 'user') {
+        const protectedRows = db
+          .prepare(
+            `SELECT id FROM tenders WHERE id IN (${chunk.map(() => '?').join(',')})
+             AND (${PROTECTED_STAGE_SQL} OR EXISTS (SELECT 1 FROM proposal_snapshots s WHERE s.tender_id = tenders.id))`
+          )
+          .all(...chunk) as { id: string }[];
+        if (protectedRows.length > 0) {
+          const keep = new Set(protectedRows.map(r => r.id));
+          keptIds.push(...keep);
+          chunk = chunk.filter(id => !keep.has(id));
+          if (chunk.length === 0) continue;
+        }
+      }
       if (reason === 'no-track-match') {
         const engaged = db
           .prepare(`SELECT id FROM tenders WHERE id IN (${chunk.map(() => '?').join(',')}) AND ${KEEP_VISIBLE_SQL}`)
@@ -120,12 +137,16 @@ export function deleteTenders(
       const rows = db
         .prepare(
           `SELECT id, canonical_id, reference_no, title, organization, portal_id, portal_name, direct_url, description,
-                  publish_date, closing_date, estimated_value, location, attachment_urls
+                  publish_date, closing_date, estimated_value, location, attachment_urls, pipeline_status, cached_dossiers
            FROM tenders WHERE id IN (${placeholders})`
         )
         .all(...chunk) as RemovedTenderDetailRow[];
       for (const t of rows) {
-        removed.push(t);
+        removed.push({
+          ...t,
+          doc_count: safeJsonParse<unknown[]>(t.cached_dossiers, []).length,
+          ...(options.userNote?.trim() ? { delete_reason: options.userNote.trim() } : {})
+        });
         if (reason !== 'passed-aged-out') {
           recordTenderSuppression(t.id, t.canonical_id || t.id, t.closing_date, reason);
         }
@@ -162,28 +183,54 @@ export function slimPassedTenders(tenderIds: string[]): { slimmedCount: number; 
   }
 
   const placeholders = tenderIds.map(() => '?').join(',');
-  const fromPipeline = new Set(
+  // Submitted/Won bids and tenders with frozen submission snapshots never lose their files or drafts.
+  const protectedIds = new Set(
     (
       db
-        .prepare(
-          `
-      SELECT DISTINCT tender_id FROM pipeline_audit_logs
-      WHERE tender_id IN (${placeholders}) AND new_status IN (${PIPELINE_STAGES_SQL})
-    `
-        )
-        .all(...tenderIds) as { tender_id: string }[]
-    ).map(r => r.tender_id)
+        .prepare(`SELECT id FROM tenders WHERE id IN (${placeholders}) AND ${EVER_SUBMITTED_OR_WON_SQL}`)
+        .all(...tenderIds) as { id: string }[]
+    ).map(r => r.id)
   );
-  const inboxOnly = tenderIds.filter(id => !fromPipeline.has(id));
-  const pipelineIds = tenderIds.filter(id => fromPipeline.has(id));
+  const purgeableIds = tenderIds.filter(id => !protectedIds.has(id));
+  const fromPipeline = new Set(
+    purgeableIds.length > 0
+      ? (
+          db
+            .prepare(
+              `
+      SELECT DISTINCT tender_id FROM pipeline_audit_logs
+      WHERE tender_id IN (${purgeableIds.map(() => '?').join(',')}) AND new_status IN (${PIPELINE_STAGES_SQL})
+    `
+            )
+            .all(...purgeableIds) as { tender_id: string }[]
+        ).map(r => r.tender_id)
+      : []
+  );
+  const inboxOnly = purgeableIds.filter(id => !fromPipeline.has(id));
+  const pipelineIds = purgeableIds.filter(id => fromPipeline.has(id));
 
-  // Operator notes are never erased. A tender passed straight from the Inbox keeps a slim record
-  // (for dedup and undo); one that was ever in the Pipeline keeps its notes, description, history
-  // and corrigenda, and only its downloaded files are removed (docs/16 B2).
+  // Operator notes are never erased. A tender passed straight from the Inbox keeps a minimal slim
+  // record (for dedup and undo); one that was in pre-submission Pipeline keeps its notes,
+  // description, history and corrigenda, and drops files/extracted text; Submitted/Won bids keep everything.
   const slimTx = db.transaction(() => {
+    if (protectedIds.size > 0) {
+      const protectedList = Array.from(protectedIds);
+      const ph = protectedList.map(() => '?').join(',');
+      db.prepare(
+        `UPDATE tenders SET slimmed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id IN (${ph})`
+      ).run(...protectedList);
+    }
     if (inboxOnly.length) {
       const ph = inboxOnly.map(() => '?').join(',');
-      db.prepare(`DELETE FROM corrigendum_logs WHERE tender_id IN (${ph})`).run(...inboxOnly);
+      for (const tbl of [
+        'corrigendum_logs',
+        'document_ingest_jobs',
+        'rfp_forms',
+        'proposal_drafts',
+        'proposal_snapshots'
+      ]) {
+        db.prepare(`DELETE FROM ${tbl} WHERE tender_id IN (${ph})`).run(...inboxOnly);
+      }
       db.prepare(
         `
         UPDATE tenders
@@ -193,6 +240,12 @@ export function slimPassedTenders(tenderIds: string[]): { slimmedCount: number; 
             matched_keywords = '[]',
             estimated_value = NULL,
             location = NULL,
+            bid_brief = NULL,
+            gap_report = NULL,
+            embedding = NULL,
+            attachment_urls = '[]',
+            secondary_sources = '[]',
+            fit_reason = NULL,
             slimmed_at = CURRENT_TIMESTAMP,
             updated_at = CURRENT_TIMESTAMP
         WHERE id IN (${ph})
@@ -201,9 +254,12 @@ export function slimPassedTenders(tenderIds: string[]): { slimmedCount: number; 
     }
     if (pipelineIds.length) {
       const ph = pipelineIds.map(() => '?').join(',');
+      db.prepare(`DELETE FROM document_ingest_jobs WHERE tender_id IN (${ph})`).run(...pipelineIds);
       db.prepare(
         `
-        UPDATE tenders SET cached_dossiers = '[]', slimmed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+        UPDATE tenders
+        SET cached_dossiers = '[]', extracted_text = '', embedding = NULL,
+            slimmed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
         WHERE id IN (${ph})
       `
       ).run(...pipelineIds);
@@ -212,7 +268,7 @@ export function slimPassedTenders(tenderIds: string[]): { slimmedCount: number; 
 
   slimTx();
 
-  const { purged } = purgeTenderDirectories(tenderIds);
+  const { purged } = purgeTenderDirectories(purgeableIds);
   return { slimmedCount: tenderIds.length, purgedFiles: purged };
 }
 
@@ -407,16 +463,10 @@ export function countPendingFilePurges(maxAttempts: number = 10): number {
 }
 
 function purgeTenderDirectories(tenderIds: string[]): { purged: string[]; queued: string[] } {
-  for (const id of tenderIds) {
-    const proposalDir = resolveSafeSubdir(PROPOSALS_DIR, id);
-    if (proposalDir && fs.existsSync(proposalDir)) {
-      try {
-        fs.rmSync(proposalDir, { recursive: true, force: true });
-      } catch (err) {
-        reportIgnoredError('TenderDelete', err);
-      }
-    }
-  }
+  if (tenderIds.length === 0) return { purged: [], queued: [] };
+  purgeTenderDirsOnDisk(PROPOSALS_DIR, path.resolve(PROPOSALS_DIR, '.trash'), tenderIds, (id, folderPath, message) =>
+    enqueuePendingFilePurge(`purge-prop-${id}-${Date.now()}`, folderPath, message)
+  );
   return purgeTenderDirsOnDisk(
     DOSSIERS_DIR,
     path.resolve(DOSSIERS_DIR, '.trash'),

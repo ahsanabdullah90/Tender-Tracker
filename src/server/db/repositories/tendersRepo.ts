@@ -1,5 +1,5 @@
 import { db, generateRecordId } from '../connection.js';
-import type { Tender, BidBrief, CachedDossier } from '../../../shared/types.js';
+import { isPostSubmissionStatus, type Tender, type BidBrief, type CachedDossier } from '../../../shared/types.js';
 import {
   buildTenderEmbeddingText,
   computeFastSemanticEmbedding,
@@ -129,6 +129,9 @@ export function hasTenderExtractedText(id: string): boolean {
 export function updateTenderStatus(id: string, newStatus: string, notes?: string) {
   const tender = getTenderById(id);
   if (!tender) return false;
+  if (isPostSubmissionStatus(tender.pipeline_status) && newStatus === 'Passed') {
+    return false;
+  }
 
   const previousStatus = tender.pipeline_status;
 

@@ -4,6 +4,7 @@ import {
   deferJob,
   refreshTenderDocFetchStatus,
   DETAIL_DISCOVER_LABEL,
+  DETAIL_REFRESH_LABEL,
   IngestJob
 } from '../db/repositories/ingestJobsRepo.js';
 import { isAiToolCallAllowedNow, isAiToolEnabled } from '../db/index.js';
@@ -22,7 +23,8 @@ import { hasTextAiEngine } from '../services/ocrService.js';
 import { fetchDocumentsForTender, type CrawlerPorts, type ScanStateStore } from '../scrapers/crawlerEngine.js';
 import { applyDocumentResultToTender, reconcilePostDocumentDuplicate } from '../services/documentApply.js';
 import { isTransientNetworkError, type NetworkMonitor } from '../services/networkMonitor.js';
-import { type ErrorLike, asErrorLike } from '../../shared/errors.js';
+import { defaultBidFolderSync } from '../services/bidFolderSync.js';
+import { type ErrorLike, asErrorLike, reportIgnoredError } from '../../shared/errors.js';
 import {
   decideAwaitingScope,
   discoverSppraPublishedDocsForTender,
@@ -60,9 +62,10 @@ export async function processJob(
   }
 
   try {
-    if (job.label === DETAIL_DISCOVER_LABEL) {
+    if (job.label === DETAIL_DISCOVER_LABEL || job.label === DETAIL_REFRESH_LABEL) {
+      const hasExistingDocs = Array.isArray(tender.cached_dossiers) && tender.cached_dossiers.length > 0;
       const res = await fetchDocumentsForTender(tender.id, {
-        forceRefresh: false,
+        forceRefresh: job.label === DETAIL_REFRESH_LABEL || hasExistingDocs,
         throwOnDetailError: true,
         scanState: activeScanState,
         ports: activeCrawlerPorts
@@ -143,6 +146,7 @@ export async function processJob(
     if (!dossiers.some(d => d.sha256 === doc.sha256 || d.localPath === doc.localPath)) {
       dossiers.push(doc);
       updateTenderFields(current.id, { cached_dossiers: dossiers });
+      void defaultBidFolderSync.onDocumentsUpdated(current.id).catch(err => reportIgnoredError('BidFolders', err));
     }
 
     const buf = (doc.sizeBytes || 0) <= maxFileBytes() ? readCachedDossier(current.id, doc) : null;

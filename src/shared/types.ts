@@ -19,7 +19,9 @@ export type OpportunityStatus = (typeof TENDER_STATUSES)[number];
 export function isInboxTenderStatus(status?: string | null): boolean {
   return status === 'New Opportunity' || status === 'Watching';
 }
-
+export function isPostSubmissionStatus(status?: string | null): boolean {
+  return status === 'Submitted' || status === 'Won' || status === 'Lost';
+}
 export type DocType =
   'notice' | 'bidding-document' | 'rfp' | 'boq' | 'tor' | 'drawings' | 'corrigendum' | 'clarification' | 'other';
 

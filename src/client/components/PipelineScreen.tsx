@@ -1,8 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, Calendar, ExternalLink, RotateCw, TriangleAlert, Undo2 } from 'lucide-react';
-import { Tender, CorrigendumLog, OpportunityStatus, DocumentQueueStatus } from '../../shared/types';
-import { isSafeHttpUrl } from '../../shared/documentUtils';
+import { Archive, Calendar, RotateCw, Trash2, TriangleAlert, Undo2 } from 'lucide-react';
+import {
+  Tender,
+  CorrigendumLog,
+  OpportunityStatus,
+  DocumentQueueStatus,
+  isPostSubmissionStatus
+} from '../../shared/types';
 import { DEFAULT_USD_TO_PKR_RATE, formatPkrCompact } from '../utils/format';
+import { apiMutate } from '../utils/apiClient';
 import {
   Button,
   EmptyState,
@@ -15,10 +21,13 @@ import {
   type LoadState
 } from '../ui';
 import { Detail, useTick } from './inbox';
+import { DeleteTenderModal } from './inbox/DeleteTenderModal';
+import { readMutationError } from './inbox/tenderActions';
 import { PassConfirmModal } from './pipeline/PassConfirmModal';
 import { useLatestRef, useResetOnChange } from '../utils/hooks';
 import { LostConfirmModal } from './pipeline/LostConfirmModal';
-import { DAY, STAGES, bidValueSummary, isOutcome, stageOf, winRate } from './pipeline/pipelineModel';
+import { PipelineArchivePanel } from './pipeline/PipelineArchivePanel';
+import { STAGES, computePipelineAnalytics, stageOf } from './pipeline/pipelineModel';
 import { Board, PipelineSkeleton } from './pipeline/PipelineBoard';
 import { Gantt } from './pipeline/PipelineGantt';
 export { BOARD_COLUMNS, bidValueSummary, winRate } from './pipeline/pipelineModel';
@@ -59,6 +68,7 @@ export function PipelineScreen(props: PipelineScreenProps) {
   const [showArchive, setShowArchive] = useState(false);
   const [passTarget, setPassTarget] = useState<Tender | null>(null);
   const [lostTarget, setLostTarget] = useState<Tender | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Tender | null>(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [lastPassed, setLastPassed] = useState<{ tender: Tender; previousStatus: OpportunityStatus } | null>(null);
   const passUndoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -105,6 +115,13 @@ export function PipelineScreen(props: PipelineScreenProps) {
   /** Every board move (drag, Move to… menu, Alt+Arrow): Pass and Lost ask first. */
   const moveTender = (tender: Tender, status: OpportunityStatus) => {
     if (status === tender.pipeline_status) return;
+    if (status === 'Passed' && isPostSubmissionStatus(tender.pipeline_status)) {
+      toast.info(
+        "Submitted, Won, and Lost bids can't be moved to Passed",
+        'Use Delete if you need to permanently remove this bid.'
+      );
+      return;
+    }
     if (status === 'Passed') setPassTarget(tender);
     else if (status === 'Lost') setLostTarget(tender);
     else void handleStatusChange(tender.id, status);
@@ -117,6 +134,7 @@ export function PipelineScreen(props: PipelineScreenProps) {
     [moveTenderRef]
   );
   const openCard = useCallback((tender: Tender) => setOpenId(tender.id), []);
+  const requestDeleteCard = useCallback((tender: Tender) => setDeleteTarget(tender), []);
 
   useEffect(() => {
     return () => {
@@ -134,34 +152,14 @@ export function PipelineScreen(props: PipelineScreenProps) {
   const passed = useMemo(() => tenders.filter(t => t.pipeline_status === 'Passed'), [tenders]);
   const open = tenders.find(t => t.id === openId) ?? null;
 
-  const analytics = useMemo(() => {
-    const activeBids = working.filter(t => !isOutcome(t.pipeline_status));
-    const submittedCount = working.filter(t => t.pipeline_status === 'Submitted').length;
-    const rate = winRate(working);
-    const nowMs = analyticsNow;
-    const closing7dCount = activeBids.filter(t => {
-      if (!t.closing_date) return false;
-      const ms = new Date(t.closing_date).getTime();
-      return Number.isFinite(ms) && ms >= nowMs && ms <= nowMs + 7 * DAY;
-    }).length;
-    const domainCounts = new Map<string, number>();
-    for (const t of working) {
-      for (const d of t.domain_tracks || []) {
-        domainCounts.set(d, (domainCounts.get(d) || 0) + 1);
-      }
-    }
-    const topDomain = [...domainCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'None';
-    return {
-      activeCount: activeBids.length,
-      submittedCount,
-      wonCount: rate.won,
-      lostCount: rate.lost,
-      winRatePercent: rate.percent,
-      closing7dCount,
-      topDomain,
-      value: bidValueSummary(working, props.usdToPkrRate ?? DEFAULT_USD_TO_PKR_RATE)
-    };
-  }, [working, analyticsNow, props.usdToPkrRate]);
+  const analytics = useMemo(
+    () => computePipelineAnalytics(working, analyticsNow, props.usdToPkrRate ?? DEFAULT_USD_TO_PKR_RATE),
+    [working, analyticsNow, props.usdToPkrRate]
+  );
+
+  const openIsPostSubmission = open ? isPostSubmissionStatus(open.pipeline_status) : false;
+  const draggedTender = dragId ? tenders.find(t => t.id === dragId) : null;
+  const canDropToPassed = Boolean(draggedTender && !isPostSubmissionStatus(draggedTender.pipeline_status));
 
   const stageButtons = open && (
     <>
@@ -181,9 +179,15 @@ export function PipelineScreen(props: PipelineScreenProps) {
           {s.label}
         </Button>
       ))}
-      <Button size="sm" variant="danger" disabled={updatingStatus} onClick={() => setPassTarget(open)}>
-        Pass
-      </Button>
+      {openIsPostSubmission ? (
+        <Button size="sm" variant="danger" disabled={updatingStatus} onClick={() => setDeleteTarget(open)}>
+          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Delete
+        </Button>
+      ) : (
+        <Button size="sm" variant="danger" disabled={updatingStatus} onClick={() => setPassTarget(open)}>
+          Pass
+        </Button>
+      )}
     </>
   );
 
@@ -206,7 +210,7 @@ export function PipelineScreen(props: PipelineScreenProps) {
             onClick={() => setShowArchive(s => !s)}
             data-testid="drop-Passed"
             onDragOver={e => {
-              if (!dragId) return;
+              if (!canDropToPassed) return;
               e.preventDefault();
               e.dataTransfer.dropEffect = 'move';
               if (!archiveDropOver) setArchiveDropOver(true);
@@ -220,10 +224,11 @@ export function PipelineScreen(props: PipelineScreenProps) {
               if (dragged) moveTender(dragged, 'Passed');
             }}
             className={`inline-flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-accent hover:bg-accent-soft ${
-              dragId ? 'outline-2 outline-dashed outline-accent' : ''
+              canDropToPassed ? 'outline-2 outline-dashed outline-accent' : ''
             } ${archiveDropOver ? 'bg-accent-soft' : ''}`}
           >
-            <Archive className="h-4 w-4" /> {dragId ? 'Drop here to pass' : `Passed and archived (${passed.length})`}
+            <Archive className="h-4 w-4" />{' '}
+            {canDropToPassed ? 'Drop here to pass' : `Passed and archived (${passed.length})`}
           </button>
           {props.headerActions}
         </div>
@@ -376,6 +381,7 @@ export function PipelineScreen(props: PipelineScreenProps) {
           docQueue={props.docQueue}
           onOpen={openCard}
           onMove={moveCard}
+          onDelete={requestDeleteCard}
           dragId={dragId}
           setDragId={setDragId}
         />
@@ -384,52 +390,11 @@ export function PipelineScreen(props: PipelineScreenProps) {
       )}
 
       {showArchive && (
-        <Panel>
-          {passed.length === 0 ? (
-            <EmptyState title="Nothing archived" />
-          ) : (
-            passed.map(t => (
-              <div
-                key={t.id}
-                className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 last:border-b-0"
-              >
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-semibold">{t.title}</div>
-                  <div className="flex items-center gap-2 truncate text-body-sm text-ink-muted">
-                    <span>{t.organization}</span>
-                    <span>•</span>
-                    <span>{t.portal_name}</span>
-                    {t.reference_no && (
-                      <>
-                        <span>•</span>
-                        <span className="font-mono">{t.reference_no}</span>
-                      </>
-                    )}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {isSafeHttpUrl(t.direct_url) && (
-                    <a
-                      href={t.direct_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold text-accent hover:bg-accent-soft"
-                    >
-                      Open <ExternalLink className="h-3 w-3" />
-                    </a>
-                  )}
-                  <Button
-                    size="sm"
-                    disabled={updatingStatus}
-                    onClick={() => void handleStatusChange(t.id, 'New Opportunity')}
-                  >
-                    Reopen
-                  </Button>
-                </div>
-              </div>
-            ))
-          )}
-        </Panel>
+        <PipelineArchivePanel
+          passed={passed}
+          disabled={updatingStatus}
+          onReopen={tenderId => void handleStatusChange(tenderId, 'New Opportunity')}
+        />
       )}
 
       <SlideOver open={Boolean(open)} onClose={() => setOpenId(null)} title={open?.title ?? ''}>
@@ -440,7 +405,7 @@ export function PipelineScreen(props: PipelineScreenProps) {
               corrigenda={corrigenda}
               docQueue={props.docQueue}
               stageActions={stageButtons}
-              onPass={() => setPassTarget(open)}
+              onPass={openIsPostSubmission ? undefined : () => setPassTarget(open)}
               onSetResultDate={date => props.onSetResultDate(open.id, date)}
               onAcknowledgeCorrigendum={props.onAcknowledgeCorrigendum}
               onSaveNotes={props.onSaveNotes}
@@ -488,6 +453,30 @@ export function PipelineScreen(props: PipelineScreenProps) {
             await props.onStatusChange(tenderId, 'Lost');
             setLostTarget(null);
             announceMove(target, target.pipeline_status, 'Lost');
+          }}
+        />
+      )}
+
+      {deleteTarget && (
+        <DeleteTenderModal
+          tender={deleteTarget}
+          isOpen={Boolean(deleteTarget)}
+          onClose={() => setDeleteTarget(null)}
+          onConfirmDelete={async (tenderId, deleteReason) => {
+            const target = deleteTarget;
+            try {
+              await apiMutate(
+                `/api/tenders/${tenderId}`,
+                'DELETE',
+                deleteReason ? { reason: deleteReason } : undefined
+              );
+            } catch (err) {
+              throw new Error(readMutationError(err, 'Failed to delete tender'), { cause: err });
+            }
+            if (openId === tenderId) setOpenId(null);
+            setDeleteTarget(null);
+            props.onTenderDeleted?.(tenderId);
+            toast.info('Bid deleted', target.title);
           }}
         />
       )}

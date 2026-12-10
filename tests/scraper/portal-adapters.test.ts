@@ -86,7 +86,7 @@ describe('PortalAdapter Registry & Specialized Connector Dispatch', () => {
     expect(result).toBeNull();
   });
 
-  it('classifies detail-page discovery URLs accurately for epms_ppra, fde, and bppra', () => {
+  it('classifies detail-page discovery URLs accurately for epms_ppra, fde, bppra, sppra, and gilgit', () => {
     expect(isDetailPageDiscoveryUrl('https://epms.ppra.gov.pk/public/tenders/tender-details/12345', 'epms_ppra')).toBe(
       true
     );
@@ -95,6 +95,10 @@ describe('PortalAdapter Registry & Specialized Connector Dispatch', () => {
     expect(isDetailPageDiscoveryUrl('https://bpptwo.vdc.services:9446/Reports/ViewTender.aspx?id=7788', 'bppra')).toBe(
       true
     );
+    expect(
+      isDetailPageDiscoveryUrl('https://portalsindh.eprocure.gov.pk/#/?tender=EPADS-S-123&pdid=717150', 'sppra')
+    ).toBe(true);
+    expect(isDetailPageDiscoveryUrl('https://gbppra.gov.pk/procurementdetails/4512', 'gilgit')).toBe(true);
     expect(isDetailPageDiscoveryUrl('https://example.gov.pk/notice.pdf', 'epms_ppra')).toBe(false);
   });
 });

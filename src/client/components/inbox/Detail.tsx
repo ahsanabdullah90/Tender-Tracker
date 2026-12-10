@@ -315,9 +315,9 @@ export function Detail({
   const provenance = deadlineProvenance(currentTender);
   const docState = getTenderDocProcessingState(currentTender, docQueue, fetchingDocs);
 
-  const confirmDeleteTender = async (tenderId: string) => {
+  const confirmDeleteTender = async (tenderId: string, deleteReason?: string) => {
     try {
-      await apiMutate(`/api/tenders/${tenderId}`, 'DELETE');
+      await apiMutate(`/api/tenders/${tenderId}`, 'DELETE', deleteReason ? { reason: deleteReason } : undefined);
     } catch (err) {
       throw new Error(readMutationError(err, 'Failed to delete tender'), { cause: err });
     }
@@ -366,7 +366,12 @@ export function Detail({
         )}
 
         {amendments.length > 0 && (
-          <AmendmentsBanner amendments={amendments} onAcknowledgeCorrigendum={onAcknowledgeCorrigendum} />
+          <AmendmentsBanner
+            amendments={amendments}
+            tenderId={currentTender.id}
+            dossiers={asList(currentTender.cached_dossiers)}
+            onAcknowledgeCorrigendum={onAcknowledgeCorrigendum}
+          />
         )}
 
         {(currentTender.pipeline_status === 'Under Review' ||

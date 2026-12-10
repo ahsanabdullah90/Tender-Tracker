@@ -48,6 +48,8 @@ export const BID_PORTAL_SHORTCUT = 'Portal page.url';
 export const DEFAULT_INBOX_SUBFOLDER = 'To Be Decided';
 
 const TRACKED: readonly OpportunityStatus[] = ['Under Review', 'Preparing Bid', 'Submitted'];
+const PRE_SUBMISSION_TRACKED: readonly OpportunityStatus[] = ['Under Review', 'Preparing Bid'];
+const PROTECTED_ARCHIVE: readonly OpportunityStatus[] = ['Submitted', 'Won', 'Lost'];
 const FROZEN: readonly OpportunityStatus[] = ['Won', 'Lost'];
 
 export interface BidFolderPorts {
@@ -146,6 +148,38 @@ export class BidFolderSync {
     if (TRACKED.includes(tender.pipeline_status)) this.setPending([...this.getPending(), tenderId]);
     else this.setPending(this.getPending().filter(id => id !== tenderId));
     return this.serialize(() => this.reconcile(tenderId, findMarkedFolders(settings.root).get(tenderId) ?? null));
+  }
+
+  /** Copies newly downloaded documents (e.g. corrigenda) immediately into a tracked bid's folder. */
+  onDocumentsUpdated(tenderId: string): Promise<BidFolderStatus | null> {
+    const settings = getBidFolderSettings();
+    if (!settings.enabled || !settings.rootExists) return Promise.resolve(null);
+    const tender = this.ports.getTender(tenderId);
+    if (!tender || !TRACKED.includes(tender.pipeline_status)) return Promise.resolve(null);
+    return this.serialize(() => this.reconcile(tenderId, findMarkedFolders(settings.root).get(tenderId) ?? null));
+  }
+
+  /**
+   * Recycles the OneDrive folder when a pre-submission bid (`Under Review` / `Preparing Bid`) is
+   * explicitly deleted by the operator. `Submitted`, `Won` and `Lost` folders are always kept.
+   */
+  onTenderDeleted(tender: Tender): Promise<BidFolderStatus | null> {
+    this.setPending(this.getPending().filter(id => id !== tender.id));
+    const settings = getBidFolderSettings();
+    if (!settings.enabled || !settings.rootExists) return Promise.resolve(null);
+    if (PROTECTED_ARCHIVE.includes(tender.pipeline_status)) return Promise.resolve(null);
+    if (!PRE_SUBMISSION_TRACKED.includes(tender.pipeline_status)) return Promise.resolve(null);
+    return this.serialize(async () => {
+      const folder = findMarkedFolders(settings.root).get(tender.id) ?? null;
+      if (!folder) return this.setStatus(tender.id, 'none', null);
+      try {
+        await this.removeFolder(tender, folder, settings, 'deleted');
+        return this.setStatus(tender.id, 'none', null);
+      } catch (errCaught) {
+        const err = asErrorLike(errCaught);
+        return this.setStatus(tender.id, 'error', folder, err.message || String(err));
+      }
+    });
   }
 
   /** Brings every marked folder and every pending creation in line with its bid's stage. */
@@ -266,7 +300,12 @@ export class BidFolderSync {
     if (changed) writeMarker(folder, marker);
   }
 
-  private async removeFolder(tender: Tender, folder: string, settings: BidFolderSettings): Promise<void> {
+  private async removeFolder(
+    tender: Tender,
+    folder: string,
+    settings: BidFolderSettings,
+    reasonLabel: string = tender.pipeline_status
+  ): Promise<void> {
     const marker = readMarker(folder);
     if (!marker || marker.tenderId !== tender.id || !isInside(settings.root, folder)) {
       throw new Error('Refused to remove a folder that is not this bid’s Tender Tracker folder.');
@@ -290,7 +329,7 @@ export class BidFolderSync {
       tender.id,
       tender.reference_no || '',
       tender.title.replace(/\s+/g, ' '),
-      tender.pipeline_status,
+      reasonLabel,
       path.basename(folder)
     ].join('\t');
     fs.appendFileSync(path.join(settings.root, BID_FOLDER_LOG), `${line}\r\n`, 'utf8');

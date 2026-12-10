@@ -376,7 +376,8 @@ export async function processAndSaveTender(
   const deadlineConfidence = item.closingDate
     ? resolved.confidence || (deadlineSource === 'html_row' ? null : 'medium')
     : null;
-  const shouldQueueDetailDiscover = candidates.length === 0 && isDetailPageDiscoveryUrl(item.directUrl, portal.id);
+  const shouldQueueDetailDiscover =
+    isDetailPageDiscoveryUrl(item.directUrl, portal.id) && !toQueue.includes(item.directUrl);
   const docFetchStatus =
     toQueue.length > 0 || shouldQueueDetailDiscover
       ? 'pending'
@@ -431,7 +432,7 @@ export async function processAndSaveTender(
   }
 
   // Everything not read upfront (dated tenders, remaining attachments, timeouts, scanned files
-  // waiting for Vision budget) or dedicated detail pages goes to the durable queue for the worker.
+  // waiting for Vision budget) and dedicated detail pages go to the durable queue for the worker.
   if (toQueue.length > 0) {
     try {
       enqueueDocumentJobs(
@@ -443,7 +444,8 @@ export async function processAndSaveTender(
       const err = asErrorLike(errCaught);
       console.warn(`[CrawlIngest] Could not queue documents for ${tenderId}:`, err.message);
     }
-  } else if (shouldQueueDetailDiscover) {
+  }
+  if (shouldQueueDetailDiscover) {
     try {
       enqueueDocumentJobs(tenderId, [
         { url: item.directUrl, label: DETAIL_DISCOVER_LABEL, priority: JOB_PRIORITY.primary }

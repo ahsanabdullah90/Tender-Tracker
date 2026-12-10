@@ -1,4 +1,8 @@
-import { isDirectDocumentUrl, isDownloadableCandidateUrl } from '../../../shared/documentUtils.js';
+import {
+  capDocumentUrlsWithCorrigenda,
+  isDirectDocumentUrl,
+  isDownloadableCandidateUrl
+} from '../../../shared/documentUtils.js';
 import { CachedDossier } from '../../../shared/types.js';
 import { RawScrapedItem } from '../portalParsers.js';
 import { documentJobPriority } from '../../db/repositories/ingestJobsRepo.js';
@@ -20,7 +24,7 @@ import { MAX_DOCUMENTS_PER_TENDER, UpfrontExtraction } from './ingestShared.js';
 /**
  * Deduplicates a tender's document links (direct document first), filters out non-downloadable
  * HTML/server-page links, sorts them so corrigenda are read before primary documents and those
- * before everything else, and caps them at 5.
+ * before everything else, and caps regular files at 10 while keeping all corrigenda/addenda.
  */
 export function orderDocumentCandidates(item: Pick<RawScrapedItem, 'directUrl' | 'attachmentUrls'>): string[] {
   const urls: string[] = [];
@@ -28,11 +32,11 @@ export function orderDocumentCandidates(item: Pick<RawScrapedItem, 'directUrl' |
   for (const u of item.attachmentUrls || []) {
     if (u && isDownloadableCandidateUrl(u) && !urls.includes(u)) urls.push(u);
   }
-  return urls
+  const sorted = urls
     .map((u, i) => ({ u, i, p: documentJobPriority(u) }))
     .sort((a, b) => a.p - b.p || a.i - b.i)
-    .slice(0, MAX_DOCUMENTS_PER_TENDER)
     .map(x => x.u);
+  return capDocumentUrlsWithCorrigenda(sorted, MAX_DOCUMENTS_PER_TENDER);
 }
 
 export function withTimeout<T>(promise: Promise<T>, ms: number, label: string, onTimeout?: () => void): Promise<T> {

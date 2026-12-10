@@ -20,6 +20,8 @@ import {
   setAppSetting,
   DOSSIERS_DIR
 } from '../../src/server/db/index.js';
+import { LOGS_DIR } from '../../src/server/domain/paths.js';
+import { REMOVAL_LOG_FILE } from '../../src/server/domain/tenderRemoval.js';
 import { setTextAiFetchForTests } from '../../src/server/services/textAiClient.js';
 
 describe('Server API Routes', () => {
@@ -191,6 +193,21 @@ describe('Server API Routes', () => {
       expect(csv.status).toBe(200);
       expect(csv.text).toContain('Lost Bid Export');
       expect(csv.text).toContain('Lost');
+    });
+
+    it('rejects moving Submitted, Won, or Lost bids to Passed with 400 BAD_REQUEST', async () => {
+      for (const [id, status] of [
+        ['t-no-pass-sub', 'Submitted'],
+        ['t-no-pass-won', 'Won'],
+        ['t-no-pass-lost', 'Lost']
+      ] as const) {
+        insertTestTender(id, { pipeline_status: status });
+        const res = await request(app).patch(`/api/tenders/${id}/status`).send({ status: 'Passed' });
+        expect(res.status).toBe(400);
+        expect(res.body.code).toBe('BAD_REQUEST');
+        expect(res.body.error).toContain(`Cannot move a ${status} bid to Passed`);
+        expect(getTenderById(id)?.pipeline_status).toBe(status);
+      }
     });
   });
 
@@ -2126,6 +2143,48 @@ describe('Server API Routes', () => {
       const missing = await request(app).get('/api/tenders/does-not-exist/agency-history');
       expect(missing.status).toBe(404);
       expect(missing.body.code).toBe('NOT_FOUND');
+    });
+  });
+
+  describe('DELETE /api/tenders/:id post-submission protection', () => {
+    it('requires a deletion reason for Submitted, Won, and Lost bids, logs it, and still deletes other stages without a body', async () => {
+      const logPath = path.join(LOGS_DIR, REMOVAL_LOG_FILE);
+      fs.rmSync(logPath, { force: true });
+
+      for (const [id, status] of [
+        ['t-del-sub', 'Submitted'],
+        ['t-del-won', 'Won'],
+        ['t-del-lost', 'Lost']
+      ] as const) {
+        insertTestTender(id, { pipeline_status: status });
+
+        const missingReason = await request(app).delete(`/api/tenders/${id}`);
+        expect(missingReason.status).toBe(400);
+        expect(missingReason.body.code).toBe('VALIDATION_ERROR');
+        expect(missingReason.body.details?.[0]?.field).toBe('reason');
+        expect(getTenderById(id)).toBeTruthy();
+
+        const blankReason = await request(app).delete(`/api/tenders/${id}`).send({ reason: '   ' });
+        expect(blankReason.status).toBe(400);
+        expect(blankReason.body.code).toBe('VALIDATION_ERROR');
+        expect(getTenderById(id)).toBeTruthy();
+      }
+
+      const validDelete = await request(app)
+        .delete('/api/tenders/t-del-won')
+        .send({ reason: 'Duplicate entry from legacy sheet' });
+      expect(validDelete.status).toBe(200);
+      expect(validDelete.body).toEqual({ success: true, deleted: 1, id: 't-del-won' });
+      expect(getTenderById('t-del-won')).toBeNull();
+
+      const logContent = fs.readFileSync(logPath, 'utf8');
+      expect(logContent).toContain('\tDuplicate entry from legacy sheet');
+
+      insertTestTender('t-del-inbox', { pipeline_status: 'New Opportunity' });
+      const inboxDelete = await request(app).delete('/api/tenders/t-del-inbox');
+      expect(inboxDelete.status).toBe(200);
+      expect(inboxDelete.body).toEqual({ success: true, deleted: 1, id: 't-del-inbox' });
+      expect(getTenderById('t-del-inbox')).toBeNull();
     });
   });
 });

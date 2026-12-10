@@ -8,6 +8,38 @@ export const CORRIGENDUM_TEXT_RE =
   /(corrigend(?:um|a)?|amendment|addend(?:um|a)|errat(?:um|a)?|date[\s_-]*extension|(?:^|[^a-z0-9])corr\.?(?:[^a-z0-9]|$)|corri\d+)/i;
 export const GENERIC_DOSSIER_LABEL_RE =
   /^(?:bidding document|tender document|document|notice|tender notice|tender notice image)(?:\s+\d+)?$/i;
+export const MAX_DOCUMENTS_PER_TENDER = 10;
+
+export function isCorrigendumUrlOrLabel(textOrUrl?: string | null): boolean {
+  if (!textOrUrl) return false;
+  const decoded = safeDecodeURIComponent(textOrUrl);
+  return CORRIGENDUM_TEXT_RE.test(decoded) || /\bextension\b/i.test(decoded);
+}
+
+/**
+ * Deduplicates document URLs and caps non-corrigendum items at `maxDocs` while exempting
+ * corrigendum/addendum/extension URLs so amendments are never dropped on document-heavy tenders.
+ */
+export function capDocumentUrlsWithCorrigenda(
+  urls: readonly string[],
+  maxDocs: number = MAX_DOCUMENTS_PER_TENDER
+): string[] {
+  const unique: string[] = [];
+  for (const u of urls) {
+    if (u && !unique.includes(u)) unique.push(u);
+  }
+  const result: string[] = [];
+  let nonCorrCount = 0;
+  for (const u of unique) {
+    if (isCorrigendumUrlOrLabel(u)) {
+      result.push(u);
+    } else if (result.length < maxDocs && nonCorrCount < maxDocs) {
+      result.push(u);
+      nonCorrCount++;
+    }
+  }
+  return result;
+}
 
 export function safeDecodeURIComponent(value: string): string {
   try {

@@ -4,9 +4,11 @@ import { RawScrapedItem } from '../portalParsers.js';
 import { normalizeText } from '../../services/deduplicator.js';
 import { DocumentExtractionResult } from '../../services/documentExtractor.js';
 
+import { MAX_DOCUMENTS_PER_TENDER } from '../../../shared/documentUtils.js';
+
 /** Shared ingest contracts: result shapes, document caps, deterministic ids and the prior-year rule. */
 
-export const MAX_DOCUMENTS_PER_TENDER = 5;
+export { MAX_DOCUMENTS_PER_TENDER };
 
 export interface ProcessTenderResult {
   isNew: boolean;

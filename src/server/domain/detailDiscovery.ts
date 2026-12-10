@@ -56,6 +56,16 @@ export function isAdbDetailDiscoveryUrl(url: string, portalId?: string | null): 
   return (/adb\.org/i.test(url) || portalId === 'adb') && /\/projects\/tenders\/[^/?#]+/i.test(url);
 }
 
+export function isSppraDetailDiscoveryUrl(url: string, portalId?: string | null): boolean {
+  if (!isHttpUrl(url) || isDirectDocumentUrl(url)) return false;
+  return (portalId === 'sppra' || /eprocure\.gov\.pk/i.test(url)) && /[?&]pdid=\d+/i.test(url);
+}
+
+export function isGbppraDetailDiscoveryUrl(url: string, portalId?: string | null): boolean {
+  if (!isHttpUrl(url) || isDirectDocumentUrl(url)) return false;
+  return (portalId === 'gilgit' || /gbppra\.gov\.pk/i.test(url)) && /\/procurementdetails\//i.test(url);
+}
+
 export function isKpTevtaDetailDiscoveryUrl(url: string, portalId?: string | null): boolean {
   if (!isHttpUrl(url) || isDirectDocumentUrl(url)) return false;
   try {
@@ -92,6 +102,8 @@ export function isDetailPageDiscoveryUrl(url?: string | null, portalId?: string 
   if (isUndpDetailDiscoveryUrl(url, portalId)) return true;
   if (isWorldBankDetailDiscoveryUrl(url, portalId)) return true;
   if (isAdbDetailDiscoveryUrl(url, portalId)) return true;
+  if (isSppraDetailDiscoveryUrl(url, portalId)) return true;
+  if (isGbppraDetailDiscoveryUrl(url, portalId)) return true;
   if (isKpTevtaDetailDiscoveryUrl(url, portalId)) return true;
   return false;
 }

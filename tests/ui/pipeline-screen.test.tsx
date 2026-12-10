@@ -752,4 +752,113 @@ describe('PipelineScreen component', () => {
       expect(screen.queryByLabelText('Expected result date for Gantt Row Tender')).toBeNull();
     });
   });
+
+  describe('Submitted / Won / Lost no-Pass rule and guarded Delete', () => {
+    it('replaces Pass with Delete in the Move to… menu and slideover, and requires a warning reason + DELETE', async () => {
+      const user = userEvent.setup();
+      const onTenderDeleted = vi.fn();
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValue(new Response(JSON.stringify({ success: true, deleted: 1, id: 'p-won-1' }), { status: 200 }));
+
+      try {
+        render(
+          <ToastProvider>
+            <PipelineScreen
+              tenders={[
+                {
+                  ...samplePipelineTenders[0],
+                  id: 'p-sub-1',
+                  title: 'Submitted Bid One',
+                  pipeline_status: 'Submitted'
+                },
+                { ...samplePipelineTenders[0], id: 'p-won-1', title: 'Won Bid One', pipeline_status: 'Won' },
+                { ...samplePipelineTenders[0], id: 'p-lost-1', title: 'Lost Bid One', pipeline_status: 'Lost' }
+              ]}
+              corrigenda={[]}
+              onStatusChange={vi.fn().mockResolvedValue(undefined)}
+              onAcknowledgeCorrigendum={vi.fn()}
+              onSaveNotes={vi.fn()}
+              onToggleBookmark={vi.fn()}
+              onSetResultDate={vi.fn()}
+              onTenderDeleted={onTenderDeleted}
+            />
+          </ToastProvider>
+        );
+
+        // Card Move to… menu for Submitted / Won / Lost hides Pass and offers Delete bid…
+        for (const label of ['Move Submitted Bid One to…', 'Move Won Bid One to…', 'Move Lost Bid One to…']) {
+          await user.click(screen.getByRole('button', { name: label }));
+          const menu = screen.getByRole('menu');
+          expect(within(menu).queryByRole('menuitem', { name: /Pass/ })).toBeNull();
+          expect(within(menu).getByRole('menuitem', { name: /Delete bid/ })).toBeInTheDocument();
+          await user.keyboard('{Escape}');
+        }
+
+        // Clicking Delete bid… from card menu opens the guarded modal
+        await user.click(screen.getByRole('button', { name: 'Move Lost Bid One to…' }));
+        await user.click(screen.getByRole('menuitem', { name: /Delete bid/ }));
+        expect(screen.getByRole('dialog', { name: /Delete this tender permanently/ })).toBeInTheDocument();
+        expect(screen.getByTestId('protected-bid-delete-guard')).toHaveTextContent(/cannot be moved to Passed/i);
+        await user.click(screen.getByRole('button', { name: 'Cancel' }));
+
+        // Opening Won card in slideover shows Delete instead of Pass and sends the reason on DELETE
+        await user.click(screen.getByRole('button', { name: /^Won Bid One/ }));
+        const dialog = screen.getByRole('dialog', { name: 'Won Bid One' });
+        expect(within(dialog).queryByRole('button', { name: /^Pass$/ })).toBeNull();
+        await user.click(within(dialog).getByRole('button', { name: 'Delete' }));
+
+        const deleteDialog = screen.getByRole('dialog', { name: /Delete this tender permanently/ });
+        await user.type(within(deleteDialog).getByLabelText(/Reason for deleting/i), 'Duplicate entry');
+        await user.type(within(deleteDialog).getByLabelText(/Type DELETE to confirm/i), 'DELETE');
+        await user.click(within(deleteDialog).getByRole('button', { name: /Delete permanently/i }));
+
+        await waitFor(() => expect(onTenderDeleted).toHaveBeenCalledWith('p-won-1'));
+        expect(fetchSpy).toHaveBeenCalledWith(
+          '/api/tenders/p-won-1',
+          expect.objectContaining({
+            method: 'DELETE',
+            body: JSON.stringify({ reason: 'Duplicate entry' })
+          })
+        );
+      } finally {
+        fetchSpy.mockRestore();
+      }
+    });
+
+    it('blocks dropping Submitted, Won, or Lost cards onto Passed and archived', async () => {
+      const onStatusChange = vi.fn().mockResolvedValue(undefined);
+      render(
+        <ToastProvider>
+          <PipelineScreen
+            tenders={[
+              {
+                ...samplePipelineTenders[0],
+                id: 'p-sub-drop',
+                title: 'Submitted Drop Bid',
+                pipeline_status: 'Submitted'
+              }
+            ]}
+            corrigenda={[]}
+            onStatusChange={onStatusChange}
+            onAcknowledgeCorrigendum={vi.fn()}
+            onSaveNotes={vi.fn()}
+            onToggleBookmark={vi.fn()}
+            onSetResultDate={vi.fn()}
+          />
+        </ToastProvider>
+      );
+
+      const cardEl = screen.getByTestId('pipeline-card');
+      const dropPassed = screen.getByTestId('drop-Passed');
+      const dataTransfer = { setData: vi.fn(), effectAllowed: '', dropEffect: '' };
+      fireEvent.dragStart(cardEl, { dataTransfer });
+      fireEvent.dragOver(dropPassed, { dataTransfer });
+      fireEvent.drop(dropPassed, { dataTransfer });
+
+      expect(onStatusChange).not.toHaveBeenCalled();
+      expect(screen.queryByRole('dialog', { name: /Pass this active bid/ })).toBeNull();
+      expect(await screen.findByText("Submitted, Won, and Lost bids can't be moved to Passed")).toBeInTheDocument();
+    });
+  });
 });

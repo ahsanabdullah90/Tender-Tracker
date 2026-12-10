@@ -50,12 +50,19 @@ export const bppraAdapter: PortalAdapter = {
       fieldUpdates.has_corrigendum = 1;
     }
 
+    const discoveredUrls =
+      meta.attachmentUrls && meta.attachmentUrls.length > 0
+        ? meta.attachmentUrls
+        : meta.boqPdfUrl
+          ? [meta.boqPdfUrl]
+          : [];
+
     return {
       handled: true,
       checked: true,
       fieldUpdates: Object.keys(fieldUpdates).length > 0 ? fieldUpdates : undefined,
       extractedText: meta.extractedText || undefined,
-      discoveredUrls: meta.boqPdfUrl ? [meta.boqPdfUrl] : [],
+      discoveredUrls,
       detailText: meta.extractedText || undefined
     };
   }

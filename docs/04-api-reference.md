@@ -99,7 +99,14 @@ Upgrade 5.2 agency intelligence from `getAgencyHistorySummary(organization, excl
 
 Deletes a single tender record and adds it to `deleted_tenders` with `reason = 'user'` so future crawls do not re-import it.
 
-- **Response**: `200 OK` (`{"success": true, "deleted": 1, "id": "..."}`) or `404 Not Found`.
+- **Request Body** _(optional for `New Opportunity` / `Watching` / `Under Review` / `Preparing Bid` / `Passed`; **required** for `Submitted`, `Won`, and `Lost`)_:
+  ```json
+  {
+    "reason": "Duplicate record"
+  }
+  ```
+  - `reason` _(string, trimmed, max 500 chars)_: recorded as the trailing column in `data/logs/removed-tenders.log`. Omitting or sending an empty `reason` for a `Submitted`, `Won`, or `Lost` bid returns `400 VALIDATION_ERROR`.
+- **Response**: `200 OK` (`{"success": true, "deleted": 1, "id": "..."}`), `400 Bad Request`, or `404 Not Found`.
 
 ### `POST /api/tenders/extract-url`
 
@@ -170,7 +177,7 @@ Updates the pipeline status of a tender.
   - `Won`
   - `Lost` (submitted, not awarded; counts towards win rate)
   - `Passed` (chose not to bid)
-- **Response**: `200 OK` or `400 Bad Request`.
+- **Response**: `200 OK` or `400 Bad Request` (`Submitted`, `Won`, and `Lost` bids cannot be moved to `Passed` and return `400 BAD_REQUEST`; use `DELETE /api/tenders/:id` with a `reason` instead).
 - **Optional Inbox context** (for the decision log): `source` (`inbox`, `dashboard`, `top_picks` or `bulk`; default `inbox`), `priority_score` (0-100) and `was_top_pick` (boolean). An invalid value is a `400`.
 - **Side effects**: when OneDrive bid folders are on, the bid's folder follows the new stage in the background (see the bid folder endpoints below); a folder problem never fails this request. An Inbox Track, Pass, Watch or restore is also written to `triage_decisions` (`triageDecisionsRepo.ts`) with a snapshot of the tender; a logging failure is reported and never fails the request.
 

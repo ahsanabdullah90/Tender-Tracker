@@ -80,3 +80,35 @@ export function bidValueSummary(tenders: Tender[], usdToPkrRate: number = DEFAUL
   }
   return { activeValue, submittedValue, wonValue, valued, considered, approx };
 }
+
+export function computePipelineAnalytics(
+  working: Tender[],
+  nowMs: number,
+  usdToPkrRate: number = DEFAULT_USD_TO_PKR_RATE
+) {
+  const activeBids = working.filter(t => !isOutcome(t.pipeline_status));
+  const submittedCount = working.filter(t => t.pipeline_status === 'Submitted').length;
+  const rate = winRate(working);
+  const closing7dCount = activeBids.filter(t => {
+    if (!t.closing_date) return false;
+    const ms = new Date(t.closing_date).getTime();
+    return Number.isFinite(ms) && ms >= nowMs && ms <= nowMs + 7 * DAY;
+  }).length;
+  const domainCounts = new Map<string, number>();
+  for (const t of working) {
+    for (const d of t.domain_tracks || []) {
+      domainCounts.set(d, (domainCounts.get(d) || 0) + 1);
+    }
+  }
+  const topDomain = [...domainCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'None';
+  return {
+    activeCount: activeBids.length,
+    submittedCount,
+    wonCount: rate.won,
+    lostCount: rate.lost,
+    winRatePercent: rate.percent,
+    closing7dCount,
+    topDomain,
+    value: bidValueSummary(working, usdToPkrRate)
+  };
+}

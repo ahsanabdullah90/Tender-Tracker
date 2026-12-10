@@ -1,19 +1,39 @@
-import { TriangleAlert } from 'lucide-react';
-import { CorrigendumLog } from '../../../shared/types';
+import { useState } from 'react';
+import { Download, Eye, FileText, TriangleAlert } from 'lucide-react';
+import type { CachedDossier, CorrigendumLog } from '../../../shared/types';
+import { isCorrigendumUrlOrLabel } from '../../../shared/documentUtils';
 import { Button } from '../../ui';
 import { humanizeCode } from '../../utils/format';
+import { DocumentViewer } from './DocumentViewer';
+import { toViewerDocument } from './documentViewerModel';
 
 interface AmendmentsBannerProps {
   amendments: CorrigendumLog[];
+  tenderId?: string;
+  dossiers?: CachedDossier[];
   onAcknowledgeCorrigendum: (logId: string) => Promise<void>;
 }
 
-/** Corrigendum banner of the Detail pane: lists each amendment with a "Got it" acknowledge button. */
-export function AmendmentsBanner({ amendments, onAcknowledgeCorrigendum }: AmendmentsBannerProps) {
+/** Corrigendum banner of the Detail pane: lists each amendment with attached corrigenda and a "Got it" button. */
+export function AmendmentsBanner({
+  amendments,
+  tenderId,
+  dossiers = [],
+  onAcknowledgeCorrigendum
+}: AmendmentsBannerProps) {
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const corrDossiers = tenderId
+    ? dossiers.filter(
+        d => d.docType === 'corrigendum' || isCorrigendumUrlOrLabel(d.label) || isCorrigendumUrlOrLabel(d.originalName)
+      )
+    : [];
+  const corrDocs = tenderId ? corrDossiers.map((file, i) => toViewerDocument(tenderId, file, i)) : [];
+  const previewable = corrDocs.filter(d => d.kind !== 'other');
+
   return (
     <div className="rounded-xl bg-warn-soft p-4">
       <div className="mb-2 flex items-center gap-2 text-sm font-bold text-warn">
-        <TriangleAlert className="h-4 w-4" /> This tender was amended
+        <TriangleAlert aria-hidden="true" className="h-4 w-4" /> This tender was amended
       </div>
       <div className="space-y-2">
         {amendments.map(log => (
@@ -32,7 +52,62 @@ export function AmendmentsBanner({ amendments, onAcknowledgeCorrigendum }: Amend
             )}
           </div>
         ))}
+        {corrDocs.length > 0 && (
+          <div
+            data-testid="amendment-attachments"
+            className="space-y-1.5 rounded-lg border border-warn/25 bg-surface px-3 py-2 text-body-sm"
+          >
+            <div className="text-2xs font-bold uppercase tracking-wider text-ink-muted">
+              Attached corrigendum notice{corrDocs.length === 1 ? '' : 's'}
+            </div>
+            <ul className="space-y-1.5">
+              {corrDocs.map(doc => {
+                const previewIdx = previewable.indexOf(doc);
+                return (
+                  <li key={doc.url} className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="flex min-w-0 flex-1 items-center gap-1.5 font-medium text-ink">
+                      <FileText aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-warn" />
+                      <span className="truncate" title={doc.name}>
+                        {doc.name}
+                      </span>
+                    </span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      {previewIdx >= 0 && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setViewerIndex(previewIdx)}
+                          aria-label={`Preview ${doc.name}`}
+                        >
+                          <Eye aria-hidden="true" className="h-3.5 w-3.5" />
+                          Preview
+                        </Button>
+                      )}
+                      <a
+                        href={doc.downloadUrl}
+                        download
+                        aria-label={`Download ${doc.name}`}
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-line bg-surface px-2.5 text-xs font-semibold text-ink hover:bg-surface-2"
+                      >
+                        <Download aria-hidden="true" className="h-3 w-3" />
+                        Download
+                      </a>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
       </div>
+      {viewerIndex !== null && previewable.length > 0 && (
+        <DocumentViewer
+          docs={previewable}
+          index={Math.min(viewerIndex, previewable.length - 1)}
+          onIndexChange={setViewerIndex}
+          onClose={() => setViewerIndex(null)}
+        />
+      )}
     </div>
   );
 }
