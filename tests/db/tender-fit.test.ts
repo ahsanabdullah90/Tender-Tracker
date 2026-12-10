@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   countAwaitingFit,
   db,
@@ -152,6 +152,22 @@ describe('AI tender fit check (MATCH-10)', () => {
     await runTenderFitCheck({ force: true });
     expect(sent).toHaveLength(1);
     expect(resetFitChecks()).toBe(4);
+  });
+
+  it('tells open screens to reload only when tenders moved (AI-4)', async () => {
+    const scanState = { refreshLiveDocQueueStatus: vi.fn() };
+    addTender('fit-stays', 'Teacher training score 90');
+    await runTenderFitCheck({ force: true, scanState });
+    expect(scanState.refreshLiveDocQueueStatus).not.toHaveBeenCalled();
+
+    addTender('fit-moves', 'Teacher training score 10');
+    expect((await runTenderFitCheck({ force: true, scanState })).movedToReview).toBe(1);
+    expect(scanState.refreshLiveDocQueueStatus).toHaveBeenCalledTimes(1);
+    expect(scanState.refreshLiveDocQueueStatus).toHaveBeenCalledWith({ documentsUpdated: true });
+
+    addListing('fit-f-back', 'Student assessment score 85');
+    expect((await runTenderFitCheck({ force: true, scanState })).broughtBack).toBe(1);
+    expect(scanState.refreshLiveDocQueueStatus).toHaveBeenCalledTimes(2);
   });
 
   it('keeps a tender from a buyer-only group in the Inbox whatever the score', async () => {

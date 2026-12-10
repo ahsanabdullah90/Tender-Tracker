@@ -105,7 +105,7 @@ export class SchedulerController {
       backupDatabase: () => backupDatabase(),
       runRetentionCycle: opts => runRetentionCycle(opts),
       backfillModelEmbeddings: (limit?: number) => backfillModelEmbeddings(limit),
-      runTenderFitCheck: () => runTenderFitCheck(),
+      runTenderFitCheck: () => runTenderFitCheck({ scanState: this.scanState }),
       drainDocumentQueue: (opts?: { maxBatches?: number; batchSize?: number; concurrency?: number }) =>
         drainDocumentQueue(opts, {
           scanState: this.scanState,

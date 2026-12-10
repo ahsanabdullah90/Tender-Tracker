@@ -229,7 +229,7 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
 
   // 4. Google AI Studio (Gemini API) & Multi-Model Text/Vision AI Routes
   registerAiRoutes(router);
-  registerFitSettingsRoutes(router);
+  registerFitSettingsRoutes(router, ctx.scanState);
 
   // 5. Local Hybrid Embedding Engine Status
   router.get('/system/embedding-status', (_req, res) => {

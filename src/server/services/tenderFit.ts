@@ -127,12 +127,18 @@ function applyListingVerdicts(
   }
 }
 
+/** The live-update channel (the scan state's SSE stream); injected so this layer does not import scrapers. */
+export interface FitChangeNotifier {
+  refreshLiveDocQueueStatus(options?: { documentsUpdated?: boolean }): void;
+}
+
 /**
  * Scores what is waiting, open tenders first. `force` (tests, and the sample-data walk-through) skips
  * the off-peak and back-off checks; the switch, the connection and the budget always apply.
+ * When tenders moved, `scanState` is told so open screens reload their lists (AI-4).
  */
 export async function runTenderFitCheck(
-  options: { force?: boolean; nowMs?: number; networkMonitor?: NetworkMonitor } = {}
+  options: { force?: boolean; nowMs?: number; networkMonitor?: NetworkMonitor; scanState?: FitChangeNotifier } = {}
 ): Promise<TenderFitReport> {
   const nowMs = options.nowMs ?? Date.now();
   const report: TenderFitReport = { checked: 0, movedToReview: 0, broughtBack: 0, error: null };
@@ -202,6 +208,9 @@ export async function runTenderFitCheck(
         error: report.error
       };
       setFitLastRun(summary);
+    }
+    if (report.movedToReview + report.broughtBack > 0) {
+      options.scanState?.refreshLiveDocQueueStatus({ documentsUpdated: true });
     }
   }
   return report;
