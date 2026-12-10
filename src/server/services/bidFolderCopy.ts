@@ -7,7 +7,14 @@ import fs from 'fs';
 import path from 'path';
 import type { CachedDossier, Tender } from '../../shared/types.js';
 import { buildBidFolderName, fitFileName, uniqueName } from '../domain/bidFolderNaming.js';
-import { isDirectory, readMarker, sha256, writeMarker, type BidFolderMarker } from './bidFolderFs.js';
+import {
+  isDirectory,
+  readMarker,
+  sha256,
+  writeMarker,
+  type BidFolderListing,
+  type BidFolderMarker
+} from './bidFolderFs.js';
 import { bidDocumentFileName, docTypeIndexes } from './bidDocumentNaming.js';
 
 export const BID_DOCS_SUBFOLDER = '01 Tender Documents';
@@ -15,15 +22,26 @@ export const BID_PORTAL_SHORTCUT = 'Portal page.url';
 
 export type ReadDossier = (tenderId: string, dossier: CachedDossier) => Buffer | null;
 
+export function listingOf(tender: Tender, now: Date): BidFolderListing {
+  return {
+    tenderId: tender.id,
+    portal: tender.portal_name || tender.portal_id || null,
+    title: tender.title,
+    reference: tender.reference_no,
+    addedAt: now.toISOString()
+  };
+}
+
 export function newMarker(tender: Tender, now: Date): BidFolderMarker {
   return {
     app: 'tender-tracker',
-    version: 1,
+    version: 2,
     tenderId: tender.id,
     title: tender.title,
     reference: tender.reference_no,
     createdAt: now.toISOString(),
-    copied: []
+    copied: [],
+    listings: [listingOf(tender, now)]
   };
 }
 
@@ -42,9 +60,9 @@ export function createBidFolder(root: string, stage: string, tender: Tender, now
   return folder;
 }
 
-/** Documents that belong in 01. */
+/** Documents that belong in 01: everything except uploads the operator marked as not the client's document. */
 export function clientDossiers(tender: Tender): CachedDossier[] {
-  return tender.cached_dossiers || [];
+  return (tender.cached_dossiers || []).filter(d => d.clientDocument !== false);
 }
 
 /** Copies documents not yet copied. Never overwrites, and never re-copies a file the operator deleted. */

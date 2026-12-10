@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FolderSync, RotateCw } from 'lucide-react';
-import type { BidFolderSummary } from '../../../shared/bidFolderTypes';
+import type { BidFolderProblem, BidFolderSummary } from '../../../shared/bidFolderTypes';
 import { Button, Chip, FIELD_INPUT_CLASS } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { asErrorLike } from '../../../shared/errors.js';
@@ -138,7 +138,37 @@ export function BidFoldersPanel({
             ))}
           </ul>
         )}
+        <ProblemList
+          testId="bid-folders-misplaced"
+          title="Not directly inside a stage folder (the app cannot keep their stage in step)"
+          items={summary.misplaced ?? []}
+        />
+        <ProblemList
+          testId="bid-folders-duplicates"
+          title="Two folders carry the same bid (move your files into one of them; the app uses the first it finds)"
+          items={summary.duplicates ?? []}
+        />
       </div>
     </DataSection>
+  );
+}
+
+function ProblemList({ title, items, testId }: { title: string; items: BidFolderProblem[]; testId: string }) {
+  if (items.length === 0) return null;
+  return (
+    <div data-testid={testId} className="text-sm">
+      <p className="font-semibold text-warn">{title}</p>
+      <ul className="mt-1 space-y-0.5">
+        {items.map(item => (
+          <li
+            key={`${item.tenderId}:${item.path}`}
+            className="font-mono text-xs [overflow-wrap:anywhere]"
+            title={item.path}
+          >
+            {item.path}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

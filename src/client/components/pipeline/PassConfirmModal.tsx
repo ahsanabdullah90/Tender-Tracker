@@ -100,7 +100,15 @@ export function PassConfirmModal({ tender, isOpen, onClose, onConfirmPass }: Pas
           Passing will archive this tender into the Passed list, slim its record, and delete its cached files after 2
           minutes. Operator notes and metadata are preserved.
         </p>
-        {folder?.path && (
+        {folder?.path && folder.sharedWith ? (
+          <p data-testid="pass-onedrive-note">
+            This listing is taken out of the OneDrive folder{' '}
+            <strong className="font-semibold text-ink">{folderName(folder.path)}</strong>. The folder stays, because{' '}
+            {folder.sharedWith === 1 ? '1 other listing' : `${folder.sharedWith} other listings`} of the same
+            opportunity {folder.sharedWith === 1 ? 'uses' : 'use'} it.
+          </p>
+        ) : null}
+        {folder?.path && !folder.sharedWith && (
           <p data-testid="pass-onedrive-note">
             Its OneDrive folder <strong className="font-semibold text-ink">{folderName(folder.path)}</strong>
             {folder.ownFiles

@@ -256,12 +256,13 @@ describe('OneDrive bid folder sync', () => {
     expect(recycle).not.toHaveBeenCalled();
   });
 
-  it('gives two bids with the same name separate folders', async () => {
+  it('gives two listings with the same title and reference one folder (one opportunity)', async () => {
     tenders.set('t1', makeTender('t1', 'Under Review'));
     tenders.set('t2', makeTender('t2', 'Under Review'));
     await sync.onStatusChanged('t1');
     await sync.onStatusChanged('t2');
-    expect(path.basename(folderOf('t2')!)).toBe('Supply of IT Equipment (KPITB-123) (2)');
+    expect(folderOf('t2')).toBe(folderOf('t1'));
+    expect(fs.readdirSync(path.join(root, 'To Be Decided'))).toEqual(['Supply of IT Equipment (KPITB-123)']);
   });
 
   it('links an existing hand-made folder without duplicating documents already in it', async () => {

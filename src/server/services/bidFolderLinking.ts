@@ -1,13 +1,22 @@
 /**
- * Linking a folder the operator already made to a bid (`bidFolderSync.ts`): writes the marker and records the
+ * Linking a folder the operator already made, or another bid's folder of the same opportunity (the bid joins it as
+ * a listing), to a bid (`bidFolderSync.ts`): writes the marker and records the
  * documents already in its `01 Tender Documents`, so linking never copies a duplicate. Only files inside 01 are
  * read; the operator's `tender.md`, Executive Summary and other work files are never opened.
  */
 import fs from 'fs';
 import path from 'path';
 import type { Tender } from '../../shared/types.js';
-import { isDirectory, isInside, readMarker, sha256, writeMarker, findMarkedFolders } from './bidFolderFs.js';
-import { BID_DOCS_SUBFOLDER, clientDossiers, newMarker } from './bidFolderCopy.js';
+import {
+  findMarkedFolders,
+  isDirectory,
+  isInside,
+  markerListings,
+  readMarker,
+  sha256,
+  writeMarker
+} from './bidFolderFs.js';
+import { BID_DOCS_SUBFOLDER, clientDossiers, listingOf, newMarker } from './bidFolderCopy.js';
 import { bidDocumentFileName, docTypeIndexes } from './bidDocumentNaming.js';
 
 /** Hashes every file inside `<folder>\01 Tender Documents` (names relative to the folder). */
@@ -43,11 +52,13 @@ export function linkBidFolder(
   if (!isInside(root, folder) || !isDirectory(folder)) {
     throw new Error('The folder must be an existing folder inside the bid folder location.');
   }
-  const existing = readMarker(folder);
-  if (existing && existing.tenderId !== tender.id) throw new Error('That folder already belongs to another bid.');
   const other = findMarkedFolders(root).get(tender.id);
   if (other && path.resolve(other) !== folder) throw new Error(`This bid is already linked to ${other}.`);
+  const existing = readMarker(folder);
   const marker = existing ?? newMarker(tender, now);
+  // Another bid's folder: this listing joins it (one folder per opportunity).
+  const listings = markerListings(marker);
+  if (!listings.some(l => l.tenderId === tender.id)) marker.listings = [...listings, listingOf(tender, now)];
   marker.shortcutWritten = true;
   // Count documents already in 01 as copied, so linking never duplicates them.
   const known = new Set(marker.copied.map(c => c.sha256));

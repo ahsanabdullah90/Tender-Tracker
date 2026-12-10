@@ -13,7 +13,8 @@ interface DossierSectionProps {
   docState: TenderDocProcessingState;
   fetchingDocs: boolean;
   uploadingFile: boolean;
-  onUploadFile: (file: File) => void | Promise<void>;
+  /** `clientDocument` false: kept in the app, never copied into the OneDrive `01 Tender Documents` folder. */
+  onUploadFile: (file: File, clientDocument: boolean) => void | Promise<void>;
 }
 
 export function DossierSection({
@@ -27,6 +28,7 @@ export function DossierSection({
   // Index into `previewable` of the document open in the viewer, or null when it is closed.
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [clientDocument, setClientDocument] = useState(true);
 
   // Viewer state is per tender: Detail remounts this section with key={tenderId}.
   const docs = files.map((file, i) => toViewerDocument(tenderId, file, i));
@@ -42,7 +44,7 @@ export function DossierSection({
             const f = items[i].getAsFile();
             if (f) {
               e.preventDefault();
-              void onUploadFile(f);
+              void onUploadFile(f, clientDocument);
               break;
             }
           }
@@ -51,7 +53,19 @@ export function DossierSection({
     >
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Saved documents ({files.length})</h3>
-        <div>
+        <div className="flex flex-wrap items-center gap-3">
+          <label
+            className="flex items-center gap-1.5 text-xs text-ink-muted"
+            title="Ticked uploads are copied into the bid's OneDrive 01 Tender Documents folder"
+          >
+            <input
+              type="checkbox"
+              checked={clientDocument}
+              onChange={e => setClientDocument(e.target.checked)}
+              className="h-3.5 w-3.5 cursor-pointer accent-[var(--color-accent)]"
+            />
+            Client's document
+          </label>
           <input
             ref={fileInputRef}
             type="file"
@@ -60,7 +74,7 @@ export function DossierSection({
             className="hidden"
             onChange={e => {
               const f = e.target.files?.[0];
-              if (f) void onUploadFile(f);
+              if (f) void onUploadFile(f, clientDocument);
               e.target.value = '';
             }}
           />

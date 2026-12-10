@@ -49,7 +49,8 @@ const addAttachmentSchema = v.object(
     base64Data: v.optional(v.nonEmptyString()),
     dataBase64: v.optional(v.nonEmptyString()),
     label: v.optional(v.string({ trim: true })),
-    runAi: v.optional(v.boolean())
+    runAi: v.optional(v.boolean()),
+    clientDocument: v.optional(v.boolean())
   },
   {
     refine: val =>
@@ -171,7 +172,8 @@ export function registerTenderDocumentRoutes(router: Router, ctx: RuntimeContext
         base64Data,
         dataBase64,
         label,
-        runAi = true
+        runAi = true,
+        clientDocument = true
       } = getValidatedBody<InferSchema<typeof addAttachmentSchema>>(res, req);
       const rawBase64 = base64Data || dataBase64!;
 
@@ -183,6 +185,8 @@ export function registerTenderDocumentRoutes(router: Router, ctx: RuntimeContext
         label || undefined,
         mimeType || undefined
       );
+      // Unticked "Client's document": kept in the app, never copied into the OneDrive 01 folder.
+      if (!clientDocument) doc.clientDocument = false;
       const updatedDossiers = [...(Array.isArray(existing.cached_dossiers) ? existing.cached_dossiers : []), doc];
 
       const fieldUpdates: Parameters<typeof updateTenderFields>[1] = {

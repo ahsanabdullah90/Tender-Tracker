@@ -71,4 +71,63 @@ describe('OneDrive bid folders UI', () => {
     render(<BidFolderButton tender={tender('New Opportunity')} />);
     expect(screen.queryByRole('button', { name: /folder/i })).not.toBeInTheDocument();
   });
+
+  it('lists folders outside a stage folder and duplicates in Settings', async () => {
+    mockFetch(() =>
+      summary(true, {
+        misplaced: [{ tenderId: 't1', path: 'C:\\O\\Archive\\Bid A', name: 'Bid A' }],
+        duplicates: [
+          { tenderId: 't2', path: 'C:\\O\\Applied\\Bid B', name: 'Bid B' },
+          { tenderId: 't2', path: 'C:\\O\\Planned\\Bid B copy', name: 'Bid B copy' }
+        ]
+      })
+    );
+    render(<BidFoldersPanel onMessage={vi.fn()} />);
+    expect(await screen.findByTestId('bid-folders-misplaced')).toHaveTextContent('C:\\O\\Archive\\Bid A');
+    expect(screen.getByTestId('bid-folders-duplicates')).toHaveTextContent('Bid B copy');
+  });
+
+  it('offers an existing opportunity folder, suggested EOI round first, and links to it', async () => {
+    const fetchSpy = mockFetch((url, init) => {
+      if (url.endsWith('/candidates')) {
+        return {
+          folders: [
+            {
+              path: 'C:\\O\\Applied\\Solar (EOI)',
+              name: 'Solar (EOI)',
+              stage: 'Applied',
+              listings: [],
+              suggested: true
+            }
+          ]
+        };
+      }
+      if (url.endsWith('/link'))
+        return { tenderId: 't1', state: 'ok', path: 'C:\\O\\Applied\\Solar (EOI)', message: null };
+      return init?.method ? {} : { tenderId: 't1', state: 'none', path: null, message: null };
+    });
+    const user = userEvent.setup();
+    render(<BidFolderButton tender={tender('Under Review')} />);
+    expect(await screen.findByTestId('bid-folder-suggested')).toHaveTextContent('Solar (EOI)');
+    await user.click(screen.getByRole('button', { name: /Use existing folder/ }));
+    await user.click(screen.getByRole('button', { name: 'Use Solar (EOI)' }));
+    const link = fetchSpy.mock.calls.find(([url]) => String(url).endsWith('/link'));
+    expect(JSON.parse(String(link?.[1]?.body))).toEqual({ path: 'C:\\O\\Applied\\Solar (EOI)', replaceCurrent: true });
+    expect(await screen.findByRole('button', { name: /Open folder/ })).toBeInTheDocument();
+  });
+
+  it('suggests the folder that already holds this bid’s document', async () => {
+    mockFetch(() => ({
+      tenderId: 't1',
+      state: 'ok',
+      path: 'C:\\O\\To Be Decided\\RFP',
+      message: null,
+      suggestion: { path: 'C:\\O\\Applied\\Solar (EOI)', name: 'Solar (EOI)' }
+    }));
+    render(<BidFolderButton tender={tender('Under Review')} />);
+    expect(await screen.findByTestId('bid-folder-suggestion')).toHaveTextContent(
+      'Looks like the same opportunity as Solar (EOI)'
+    );
+    expect(screen.getByRole('button', { name: 'Use that folder' })).toBeInTheDocument();
+  });
 });

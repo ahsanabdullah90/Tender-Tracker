@@ -900,6 +900,19 @@ describe('Server API Routes', () => {
       expect(res.body.success).toBe(true);
       expect(res.body.tender.cached_dossiers.length).toBe(1);
       expect(res.body.tender.cached_dossiers[0].label).toBe('Scanned Newspaper Notice');
+      expect(res.body.tender.cached_dossiers[0].clientDocument).toBeUndefined();
+
+      // An unticked "Client's document" upload is marked so it is never copied into the OneDrive 01 folder.
+      const own = await request(app)
+        .post('/api/tenders/t-attach-1/attachments')
+        .send({
+          filename: 'our_costing.pdf',
+          mimeType: 'application/pdf',
+          dataBase64: Buffer.from('%PDF-1.4 costing').toString('base64'),
+          runAi: false,
+          clientDocument: false
+        });
+      expect(own.body.tender.cached_dossiers[1].clientDocument).toBe(false);
     });
 
     it('refreshes tender information via POST /api/tenders/:id/refresh', async () => {

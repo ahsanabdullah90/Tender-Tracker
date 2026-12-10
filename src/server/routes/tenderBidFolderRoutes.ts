@@ -1,4 +1,4 @@
-/** OneDrive bid folder endpoints of the tenders router (settings, sync now, per-bid status, make, link, open). */
+/** OneDrive bid folder endpoints of the tenders router (settings, sync now, per-bid status, make, link, candidates, open). */
 import { Router } from 'express';
 import { asyncHandler, getValidatedBody, sendError, v, validateBody, type InferSchema } from './routeUtils.js';
 import { tenderExists } from '../db/index.js';
@@ -12,7 +12,8 @@ const settingsSchema = v.object({
 
 const linkSchema = v.object({
   path: v.nonEmptyString('path is required'),
-  copyDocuments: v.optional(v.boolean())
+  copyDocuments: v.optional(v.boolean()),
+  replaceCurrent: v.optional(v.boolean())
 });
 
 /** Registers the bid-folder routes. Call before the router's `/:id` routes so `/bid-folders` is not read as an id. */
@@ -58,14 +59,19 @@ export function registerBidFolderRoutes(router: Router, sync: BidFolderSync = de
     validateBody(linkSchema),
     asyncHandler(async (req, res) => {
       if (!tenderExists(req.params.id)) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
-      const { path, copyDocuments } = getValidatedBody<InferSchema<typeof linkSchema>>(res, req);
+      const { path, copyDocuments, replaceCurrent } = getValidatedBody<InferSchema<typeof linkSchema>>(res, req);
       try {
-        res.json(await sync.linkExistingFolder(req.params.id, path, { copyDocuments }));
+        res.json(await sync.linkExistingFolder(req.params.id, path, { copyDocuments, replaceCurrent }));
       } catch (errCaught) {
         return sendError(res, 400, asErrorLike(errCaught).message, 'VALIDATION_ERROR');
       }
     })
   );
+
+  router.get('/:id/bid-folder/candidates', (req, res) => {
+    if (!tenderExists(req.params.id)) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+    res.json({ folders: sync.candidateFolders(req.params.id) });
+  });
 
   router.post('/:id/bid-folder/open', (req, res) => {
     if (!tenderExists(req.params.id)) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');

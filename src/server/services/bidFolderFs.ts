@@ -12,15 +12,40 @@ export const BID_FOLDER_MARKER = '.tender-tracker.json';
 /** How deep below the root a marker is searched for (root\stage\folder = 2). */
 const MAX_SCAN_DEPTH = 3;
 
+/** One portal listing of the opportunity a folder holds (marker v2). */
+export interface BidFolderListing {
+  tenderId: string;
+  portal: string | null;
+  title: string;
+  reference: string | null;
+  addedAt: string;
+}
+
+/** v1 has one tender; v2 adds `listings` (one per portal listing). `tenderId`/`title`/`reference` stay the first. */
 export interface BidFolderMarker {
   app: 'tender-tracker';
-  version: 1;
+  version: 1 | 2;
   tenderId: string;
   title: string;
   reference: string | null;
   createdAt: string;
   shortcutWritten?: boolean;
   copied: { sha256: string; name: string }[];
+  listings?: BidFolderListing[];
+}
+
+/** The listings of a marker; a v1 marker reads as one listing. */
+export function markerListings(marker: BidFolderMarker): BidFolderListing[] {
+  if (Array.isArray(marker.listings) && marker.listings.length > 0) return marker.listings;
+  return [
+    {
+      tenderId: marker.tenderId,
+      portal: null,
+      title: marker.title,
+      reference: marker.reference,
+      addedAt: marker.createdAt
+    }
+  ];
 }
 
 export function isDirectory(p: string): boolean {
@@ -36,6 +61,12 @@ export function isInside(root: string, target: string): boolean {
   const rel = path.relative(path.resolve(root), path.resolve(target));
   return Boolean(rel) && !rel.startsWith('..') && !path.isAbsolute(rel);
 }
+
+/** Plain-language error for a folder operation; an open (locked) file gets a "close it and we retry" message. */
+export const lockedMessage = (err: { code?: string; message?: string }, action: string) =>
+  err.code === 'EBUSY' || err.code === 'EPERM' || err.code === 'EACCES'
+    ? `Couldn't ${action}, a file is open. Close it and the app will retry.`
+    : err.message || String(err);
 
 export function sha256(buf: Buffer): string {
   return crypto.createHash('sha256').update(buf).digest('hex');
@@ -98,15 +129,19 @@ export function writeInPlace(filePath: string, content: string): void {
 export function readMarker(folder: string): BidFolderMarker | null {
   try {
     const parsed = JSON.parse(fs.readFileSync(path.join(folder, BID_FOLDER_MARKER), 'utf8')) as BidFolderMarker;
-    return parsed && parsed.app === 'tender-tracker' && typeof parsed.tenderId === 'string' ? parsed : null;
+    if (!parsed || parsed.app !== 'tender-tracker' || typeof parsed.tenderId !== 'string') return null;
+    if (!Array.isArray(parsed.copied)) parsed.copied = [];
+    return parsed;
   } catch {
     /* no marker, or one the operator edited by hand */
     return null;
   }
 }
 
+/** Writes the marker as version 2 (a v1 marker gains its one listing). */
 export function writeMarker(folder: string, marker: BidFolderMarker): void {
-  writeInPlace(path.join(folder, BID_FOLDER_MARKER), `${JSON.stringify(marker, null, 2)}\n`);
+  const v2: BidFolderMarker = { ...marker, version: 2, listings: markerListings(marker) };
+  writeInPlace(path.join(folder, BID_FOLDER_MARKER), `${JSON.stringify(v2, null, 2)}\n`);
 }
 
 export interface MarkedFolder {
@@ -139,11 +174,13 @@ export function scanMarkedFolders(root: string): MarkedFolder[] {
   return found;
 }
 
-/** Tender id -> its folder (the first one found when two folders carry the same id). */
+/** Tender id -> its folder, for every listing of every folder (the first one found when two folders carry an id). */
 export function findMarkedFolders(root: string): Map<string, string> {
   const found = new Map<string, string>();
   for (const { dir, marker } of scanMarkedFolders(root)) {
-    if (!found.has(marker.tenderId)) found.set(marker.tenderId, dir);
+    for (const listing of markerListings(marker)) {
+      if (!found.has(listing.tenderId)) found.set(listing.tenderId, dir);
+    }
   }
   return found;
 }

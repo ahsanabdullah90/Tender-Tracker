@@ -314,7 +314,8 @@ export function Detail({
       'Failed to refresh tender from portal.'
     );
 
-  const handleFileUpload = (file: File) => actions.handleFileUpload(file, setUploadingFile);
+  const handleFileUpload = (file: File, clientDocument = true) =>
+    actions.handleFileUpload(file, setUploadingFile, clientDocument);
   const handleConfirmReview = () => actions.handleConfirmReview(setReviewBusy);
   const handleRetryDocuments = () => actions.handleRetryDocuments(setRetryingDocs);
 

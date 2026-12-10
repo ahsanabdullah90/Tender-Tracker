@@ -186,13 +186,15 @@ Updates the pipeline status of a tender.
 
 Tracked bids (Under Review, Planned, Preparing Bid, Submitted) get a folder in the matching stage folder (To Be Decided, Planned, In Progress, Applied; Won and Lost map to Closed, New Opportunity and Watching to To Be Decided) with documents in `01 Tender Documents`. A stage change through `PATCH /:id/status` moves the folder; a sweep that finds a folder moved on OneDrive sets the bid's stage to match (audit note `Moved on OneDrive`; Closed is never guessed and a folder is never moved out of Closed). Only an explicit Pass (`PATCH /:id/status` to `Passed`) or `DELETE /:id` sends a folder to the Recycle Bin (`services/bidFolderSync.ts`, `services/bidFolderStageSync.ts`, rules in `docs/10`).
 
-- `GET` returns `{settings: {enabled, root, rootExists}, folders, pending, errors: [BidFolderStatus]}` (`errors` holds `error` and `mismatch` statuses).
+- `GET` returns `{settings: {enabled, root, rootExists}, folders, pending, errors: [BidFolderStatus], misplaced, duplicates}` (`errors` holds `error` and `mismatch` statuses; `misplaced` lists app folders not directly inside a stage folder and `duplicates` folders carrying a tender id another folder also carries, each `{path, name, tenderId}`).
 - `PUT …/settings` body `{enabled?, root?}`; returns the same summary and starts a sweep when enabled.
 - `POST …/sync` runs a sweep now and returns `{checked, errors, ...summary}`. A sweep never removes a folder.
 
-### `GET /api/tenders/:id/bid-folder`, `POST /api/tenders/:id/bid-folder`, `POST /api/tenders/:id/bid-folder/link`, `POST /api/tenders/:id/bid-folder/open`
+### `GET /api/tenders/:id/bid-folder`, `POST /api/tenders/:id/bid-folder`, `POST /api/tenders/:id/bid-folder/link`, `GET /api/tenders/:id/bid-folder/candidates`, `POST /api/tenders/:id/bid-folder/open`
 
-Per-bid folder: `GET` returns `{tenderId, state: 'none'|'ok'|'pending'|'error'|'mismatch'|'disabled', path, message, updatedAt, ownFiles?}` (`ownFiles`: files outside `01 Tender Documents`, shown in the Pass dialog); `POST` makes the folder now (bids tracked before the feature); `/link` body `{path, copyDocuments?}` adopts an existing folder inside the root (writes the marker, counts files already in its `01 Tender Documents` as copied; `copyDocuments: false` also counts today's documents as handled, so only later ones are copied; `400` outside the root or for a folder of another bid); `/open` opens it in File Explorer (`404` without a folder). Unknown tenders return `404`.
+One folder holds one opportunity: its marker lists every portal listing (`listings`, marker version 2; version 1 markers read as one listing). Before making a folder, a listing with the same normalised reference (a short reference only from the same organisation), or one of whose documents is already copied into a folder, joins that folder instead (`services/bidFolderListings.ts`; a document copied into two folders is a standard form and proves nothing). Pass or Delete of one listing of a shared folder only removes its listing; the folder goes to the Recycle Bin with the last listing.
+
+Per-bid folder: `GET` returns `{tenderId, state: 'none'|'ok'|'pending'|'error'|'mismatch'|'disabled', path, message, updatedAt, ownFiles?, sharedWith?, suggestion?}` (`ownFiles`: files outside `01 Tender Documents`, shown in the Pass dialog; `sharedWith`: other listings in the folder; `suggestion`: `{path, name}` of another folder already holding one of this bid's documents); `POST` makes the folder now (bids tracked before the feature); `/link` body `{path, copyDocuments?, replaceCurrent?}` links a folder inside the root: a hand-made folder gets the marker, another bid's folder gets this listing added; files already in its `01 Tender Documents` count as copied, and `copyDocuments: false` also counts today's documents as handled, so only later ones are copied. With `replaceCurrent: true` (**Use that folder**, **Use existing folder**) the bid first leaves its current folder: detached when shared, otherwise sent to the Recycle Bin, or refused when it holds the operator's own files. `400` for a folder outside the root, a bid already linked elsewhere (without `replaceCurrent`) or a refused move. `/candidates` returns `{folders: [{path, name, stage, listings: [{title, reference, portal}], suggested}]}`, suggested first (`suggested`: same organisation and the folder name ends in `(EOI)` or `(PQ)`). `/open` opens it in File Explorer (`404` without a folder). Unknown tenders return `404`.
 
 ### Filtered out list: `GET /api/tenders/filtered`, `POST /api/tenders/filtered/restore`
 
@@ -276,9 +278,11 @@ Uploads a manual file attachment (PDF, image, document) to an existing tender an
     "mimeType": "image/png",
     "base64Data": "data:image/png;base64,...",
     "label": "Tender Notice Clipping",
-    "runAi": true
+    "runAi": true,
+    "clientDocument": true
   }
   ```
+- `clientDocument` _(boolean, default `true`)_: `false` stores the file with `clientDocument: false` in `cached_dossiers`, so it is never copied into the OneDrive `01 Tender Documents` folder (the **Client's document** tick).
 - **Response**: `200 OK` (`{"success": true, "tender": {...}, "attachment": {...}, "aiExtracted": true}`).
 
 ### `POST /api/tenders/:id/gaps`

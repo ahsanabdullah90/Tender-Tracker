@@ -64,9 +64,14 @@ describe('OneDrive bid folder routes', () => {
 
     const other = newTender();
     expect((await request(app).post(`/api/tenders/${other.id}/bid-folder/open`)).status).toBe(404);
-    expect((await request(app).post(`/api/tenders/${other.id}/bid-folder/link`).send({ path: folder })).status).toBe(
-      400
-    );
+    const candidates = await request(app).get(`/api/tenders/${other.id}/bid-folder/candidates`);
+    expect(candidates.body.folders).toEqual([expect.objectContaining({ path: folder, stage: 'To Be Decided' })]);
+    // Another listing of the same opportunity joins the existing folder.
+    const joined = await request(app).post(`/api/tenders/${other.id}/bid-folder/link`).send({ path: folder });
+    expect(joined.body).toMatchObject({ state: 'ok', path: folder });
+    expect(findMarkedFolders(root).get(other.id)).toBe(folder);
+    const outside = await request(app).post(`/api/tenders/${other.id}/bid-folder/link`).send({ path: os.tmpdir() });
+    expect(outside.status).toBe(400);
     expect((await request(app).post(`/api/tenders/${other.id}/bid-folder/link`).send({})).status).toBe(400);
   });
 

@@ -17,6 +17,8 @@ export interface CachedDossier {
   originalName?: string;
   addedAt?: string;
   source?: 'portal_scrape' | 'manual_upload';
+  /** `false` for an upload that is not the client's document: never copied into the OneDrive `01` folder. */
+  clientDocument?: boolean;
 }
 
 export interface SecondarySource {

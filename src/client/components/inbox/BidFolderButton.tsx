@@ -5,6 +5,7 @@ import type { Tender } from '../../../shared/types';
 import { Button } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { asErrorLike } from '../../../shared/errors.js';
+import { BidFolderPicker, linkToFolder } from './BidFolderPicker';
 
 const TRACKED_OR_DONE = ['Under Review', 'Planned', 'Preparing Bid', 'Submitted', 'Won', 'Lost'];
 
@@ -48,6 +49,18 @@ export function BidFolderButton({ tender }: { tender: Tender }) {
     }
   };
   const base = `/api/tenders/${encodeURIComponent(tender.id)}/bid-folder`;
+  const takeSuggested = async (folderPath: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      setStatus(await linkToFolder(tender.id, folderPath));
+    } catch (errCaught) {
+      setError(asErrorLike(errCaught).message || 'Could not use that folder.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const picker = <BidFolderPicker tenderId={tender.id} onLinked={setStatus} />;
 
   if ((status.state === 'ok' || status.state === 'mismatch') && status.path) {
     return (
@@ -59,6 +72,24 @@ export function BidFolderButton({ tender }: { tender: Tender }) {
           <span className={`text-xs font-medium ${status.state === 'mismatch' ? 'text-warn' : 'text-ink-muted'}`}>
             {status.message}
           </span>
+        )}
+        {status.suggestion ? (
+          <span
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-accent"
+            data-testid="bid-folder-suggestion"
+          >
+            Looks like the same opportunity as {status.suggestion.name}
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => void takeSuggested(status.suggestion!.path)}
+              disabled={busy}
+            >
+              Use that folder
+            </Button>
+          </span>
+        ) : (
+          picker
         )}
         {error && <span className="text-xs font-medium text-danger">{error}</span>}
       </>
@@ -85,6 +116,7 @@ export function BidFolderButton({ tender }: { tender: Tender }) {
       >
         <FolderPlus aria-hidden="true" className="h-4 w-4" /> Make folder
       </Button>
+      {picker}
       {error && <span className="text-xs font-medium text-danger">{error}</span>}
     </>
   );
