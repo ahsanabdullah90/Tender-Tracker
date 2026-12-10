@@ -1,6 +1,6 @@
 import { memo, useState } from 'react';
-import { MoveRight, Paperclip, TriangleAlert } from 'lucide-react';
-import { Tender, OpportunityStatus, DocumentQueueStatus } from '../../../shared/types';
+import { MoveRight, Paperclip, Trash2, TriangleAlert } from 'lucide-react';
+import { Tender, OpportunityStatus, DocumentQueueStatus, isPostSubmissionStatus } from '../../../shared/types';
 import { Chip, DeadlineChip, DocStatusChip, LoadingRegion, MenuButton, Skeleton } from '../../ui';
 import { deadlineProvenance, getTenderDocProcessingState, useTick } from '../inbox';
 import { BOARD_COLUMNS, DAY, MOVE_TARGETS, adjacentStatus, elapsedShare, stageOf } from './pipelineModel';
@@ -27,9 +27,10 @@ export interface CardProps {
   tender: Tender;
   /** Whether the document queue is working on this tender (a boolean, so SSE updates skip unchanged cards). */
   inActiveQueue?: boolean;
-  /** These three take the tender (or its id), so one stable function serves every card. */
+  /** These four take the tender (or its id), so one stable function serves every card. */
   onOpen: (t: Tender) => void;
   onMove: (t: Tender, status: OpportunityStatus) => void;
+  onDelete?: (t: Tender) => void;
   onDragChange: (id: string | null) => void;
   dragging: boolean;
 }
@@ -40,10 +41,12 @@ export const Card = memo(function Card({
   inActiveQueue = false,
   onOpen,
   onMove,
+  onDelete,
   onDragChange,
   dragging
 }: CardProps) {
   const open = tender.pipeline_status === 'Under Review' || tender.pipeline_status === 'Preparing Bid';
+  const postSubmission = isPostSubmissionStatus(tender.pipeline_status);
   const provenance = deadlineProvenance(tender);
   const docState = getTenderDocProcessingState(tender, inActiveQueue);
   return (
@@ -118,12 +121,27 @@ export const Card = memo(function Card({
           triggerContent={<MoveRight aria-hidden="true" className="h-4 w-4" />}
           triggerClassName="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-surface-2 hover:text-ink"
           menuClassName="min-w-48"
-          items={MOVE_TARGETS.filter(m => m.status !== tender.pipeline_status).map(m => ({
-            id: m.status,
-            label: m.label,
-            tone: m.status === 'Passed' || m.status === 'Lost' ? ('danger' as const) : undefined,
-            onSelect: () => onMove(tender, m.status)
-          }))}
+          items={[
+            ...MOVE_TARGETS.filter(
+              m => m.status !== tender.pipeline_status && !(postSubmission && m.status === 'Passed')
+            ).map(m => ({
+              id: m.status,
+              label: m.label,
+              tone: m.status === 'Passed' || m.status === 'Lost' ? ('danger' as const) : undefined,
+              onSelect: () => onMove(tender, m.status)
+            })),
+            ...(postSubmission && onDelete
+              ? [
+                  {
+                    id: 'delete',
+                    label: 'Delete bid…',
+                    icon: <Trash2 className="h-4 w-4" />,
+                    tone: 'danger' as const,
+                    onSelect: () => onDelete(tender)
+                  }
+                ]
+              : [])
+          ]}
         />
       </div>
     </div>
@@ -147,6 +165,7 @@ export interface BoardProps {
   docQueue?: DocumentQueueStatus;
   onOpen: (t: Tender) => void;
   onMove: (t: Tender, status: OpportunityStatus) => void;
+  onDelete?: (t: Tender) => void;
   dragId: string | null;
   setDragId: (id: string | null) => void;
 }
@@ -205,6 +224,7 @@ export function DropZone({
             inActiveQueue={props.docQueue?.activeTenderIds?.includes(t.id) ?? false}
             onOpen={props.onOpen}
             onMove={props.onMove}
+            onDelete={props.onDelete}
             onDragChange={props.setDragId}
             dragging={props.dragId === t.id}
           />

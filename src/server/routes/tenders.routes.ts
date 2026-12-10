@@ -32,7 +32,7 @@ import {
   isAutoPrepareOnTrackEnabled
 } from '../db/index.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from '../runtime/context.js';
-import { TENDER_STATUSES } from '../../shared/types.js';
+import { isPostSubmissionStatus, TENDER_STATUSES } from '../../shared/types.js';
 import { TRIAGE_SOURCES } from '../../shared/triageTypes.js';
 import { matchTracks, formatClosingDate } from '../scrapers/crawlerEngine.js';
 import { normalizeExtractedDate } from '../domain/dateParser.js';
@@ -59,6 +59,10 @@ const listTendersQuerySchema = v.object({
   excludeExpired: v.optional(v.queryBoolean()),
   limit: v.optional(v.number({ coerce: true, integer: true, min: 1, max: 1000 })),
   fields: v.optional(v.oneOf(['full', 'summary'] as const))
+});
+
+const deleteTenderSchema = v.object({
+  reason: v.nullish(v.string({ trim: true, maxLength: 500 }))
 });
 
 const updateStatusSchema = v.object({
@@ -218,10 +222,21 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
     res.json(getAgencyHistorySummary(tender.organization, tender.id));
   });
 
-  router.delete('/:id', (req, res) => {
+  router.delete('/:id', validateBody(deleteTenderSchema), (req, res) => {
     const before = getTenderById(req.params.id);
     if (!before) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
-    const result = deleteTenders([req.params.id], 'user');
+    const body = getValidatedBody<InferSchema<typeof deleteTenderSchema>>(res, req);
+    const deleteReason = body.reason?.trim() || undefined;
+    if (isPostSubmissionStatus(before.pipeline_status) && !deleteReason) {
+      return sendError(
+        res,
+        400,
+        `A reason is required to delete a ${before.pipeline_status} bid.`,
+        'VALIDATION_ERROR',
+        [{ field: 'reason', message: `A reason is required to delete a ${before.pipeline_status} bid.` }]
+      );
+    }
+    const result = deleteTenders([req.params.id], 'user', { userNote: deleteReason });
     if (result.deletedCount > 0) {
       void defaultBidFolderSync.onTenderDeleted(before).catch(err => reportIgnoredError('BidFolders', err));
     }
@@ -233,8 +248,17 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
     const body = getValidatedBody<InferSchema<typeof updateStatusSchema>>(res, req);
     const { status, notes } = body;
     const before = getTenderById(req.params.id);
+    if (!before) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+    if (isPostSubmissionStatus(before.pipeline_status) && status === 'Passed') {
+      return sendError(
+        res,
+        400,
+        `Cannot move a ${before.pipeline_status} bid to Passed. Delete it permanently instead if it needs to be removed.`,
+        'BAD_REQUEST'
+      );
+    }
     const success = updateTenderStatus(req.params.id, status, notes ?? undefined);
-    if (!success || !before) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+    if (!success) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
     // Best-effort learning log (Track / Pass / Watch / restore); a logging failure never fails the move.
     recordTriageDecision(before, status, {
       source: body.source,

@@ -87,7 +87,7 @@ export function releaseStaleStagingTenders(olderThanMinutes: number = 60): numbe
 export function deleteTenders(
   tenderIds: string[],
   reason: 'user' | 'auto-expired' | 'passed-aged-out' | 'no-track-match' = 'user',
-  options: { filteredReason?: 'documents_no_match' | 'documents_unread' } = {}
+  options: { filteredReason?: 'documents_no_match' | 'documents_unread'; userNote?: string } = {}
 ): { deletedCount: number; purgedFiles: string[]; keptIds: string[] } {
   if (!tenderIds || tenderIds.length === 0) {
     return { deletedCount: 0, purgedFiles: [], keptIds: [] };
@@ -142,7 +142,11 @@ export function deleteTenders(
         )
         .all(...chunk) as RemovedTenderDetailRow[];
       for (const t of rows) {
-        removed.push({ ...t, doc_count: safeJsonParse<unknown[]>(t.cached_dossiers, []).length });
+        removed.push({
+          ...t,
+          doc_count: safeJsonParse<unknown[]>(t.cached_dossiers, []).length,
+          ...(options.userNote?.trim() ? { delete_reason: options.userNote.trim() } : {})
+        });
         if (reason !== 'passed-aged-out') {
           recordTenderSuppression(t.id, t.canonical_id || t.id, t.closing_date, reason);
         }

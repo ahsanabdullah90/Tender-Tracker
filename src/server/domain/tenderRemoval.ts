@@ -58,6 +58,7 @@ export interface RemovedTenderRow {
   pipeline_status?: string | null;
   doc_count?: number;
   direct_url?: string | null;
+  delete_reason?: string | null;
 }
 
 const clean = (v: string | null | undefined) => (v || '').replace(/[\t\r\n]+/g, ' ').trim();
@@ -76,7 +77,8 @@ export function formatRemovalLine(row: RemovedTenderRow, reason: string, at: Dat
     row.reference_no !== undefined ||
     row.pipeline_status !== undefined ||
     row.doc_count !== undefined ||
-    row.direct_url !== undefined
+    row.direct_url !== undefined ||
+    row.delete_reason !== undefined
   ) {
     cols.push(
       clean(row.reference_no) || '-',
@@ -84,6 +86,10 @@ export function formatRemovalLine(row: RemovedTenderRow, reason: string, at: Dat
       typeof row.doc_count === 'number' ? String(row.doc_count) : '0',
       clean(row.direct_url) || '-'
     );
+    const cleanedReason = clean(row.delete_reason);
+    if (row.delete_reason !== undefined && cleanedReason) {
+      cols.push(cleanedReason);
+    }
   }
   return cols.join('\t');
 }

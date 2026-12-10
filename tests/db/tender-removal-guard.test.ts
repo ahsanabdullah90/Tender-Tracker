@@ -2,7 +2,14 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { db, initDatabase, DOSSIERS_DIR, PROPOSALS_DIR, pruneOrphanAgencyNames } from '../../src/server/db/index.js';
+import {
+  db,
+  initDatabase,
+  DOSSIERS_DIR,
+  PROPOSALS_DIR,
+  pruneOrphanAgencyNames,
+  updateTenderStatus
+} from '../../src/server/db/index.js';
 import { deleteTenders, slimPassedTenders } from '../../src/server/db/repositories/tenderLifecycleRepo.js';
 import { syncAgencyNames } from '../../src/server/db/repositories/agencyHistoryRepo.js';
 import { LOGS_DIR } from '../../src/server/domain/paths.js';
@@ -211,5 +218,26 @@ describe('Automatic removal guard and removal log (MATCH-6)', () => {
     expect(pruneOrphanAgencyNames()).toBeGreaterThanOrEqual(1);
     expect(db.prepare("SELECT 1 FROM agency_names WHERE organization = 'Orphan Agency Gone'").get()).toBeUndefined();
     expect(db.prepare("SELECT 1 FROM agency_names WHERE organization = 'Orphan Agency Active'").get()).toBeDefined();
+  });
+
+  it('logs sanitized deletion reasons in removed-tenders.log and blocks moving Submitted/Won/Lost to Passed', () => {
+    for (const [id, status] of [
+      ['t-guard-sub', 'Submitted'],
+      ['t-guard-won', 'Won'],
+      ['t-guard-lost', 'Lost']
+    ] as const) {
+      db.prepare(
+        `INSERT INTO tenders (id, canonical_id, portal_id, portal_name, reference_no, title, organization, direct_url, pipeline_status, ingestion_status)
+         VALUES (?, ?, 'pseb', 'PSEB', 'REF-NP', 'Post-Submission Bid', 'Ministry', 'https://example.com/np', ?, 'ready')`
+      ).run(id, id, status);
+      expect(updateTenderStatus(id, 'Passed')).toBe(false);
+      const row = db.prepare('SELECT pipeline_status FROM tenders WHERE id = ?').get(id) as { pipeline_status: string };
+      expect(row.pipeline_status).toBe(status);
+    }
+
+    const delRes = deleteTenders(['t-guard-sub'], 'user', { userNote: 'Entered\tby\nmistake' });
+    expect(delRes.deletedCount).toBe(1);
+    const log = fs.readFileSync(logPath, 'utf8');
+    expect(log).toContain('\tREF-NP\tSubmitted\t0\thttps://example.com/np\tEntered by mistake');
   });
 });

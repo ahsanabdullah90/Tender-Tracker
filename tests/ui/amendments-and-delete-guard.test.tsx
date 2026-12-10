@@ -103,8 +103,8 @@ describe('AmendmentsBanner corrigendum attachments', () => {
   });
 });
 
-describe('DeleteTenderModal Submitted/Won protection', () => {
-  it('requires typing DELETE before permanently deleting a Submitted or Won bid', async () => {
+describe('DeleteTenderModal Submitted/Won/Lost protection', () => {
+  it('requires a reason and typing DELETE before permanently deleting Submitted, Won, or Lost bids', async () => {
     const user = userEvent.setup();
     const onConfirmDelete = vi.fn().mockResolvedValue(undefined);
     const { rerender } = render(
@@ -116,15 +116,48 @@ describe('DeleteTenderModal Submitted/Won protection', () => {
       />
     );
 
-    expect(screen.getByTestId('protected-bid-delete-guard')).toHaveTextContent(/OneDrive folder stays untouched/);
+    const guard = screen.getByTestId('protected-bid-delete-guard');
+    expect(guard).toHaveTextContent(/cannot be moved to Passed/i);
+    expect(guard).toHaveTextContent(/OneDrive folder stays untouched/);
     const confirmBtn = screen.getByRole('button', { name: /Delete permanently/i });
     expect(confirmBtn).toBeDisabled();
 
+    // Only typing DELETE without a reason leaves confirm disabled
+    await user.type(screen.getByLabelText(/Type DELETE to confirm/i), 'DELETE');
+    expect(confirmBtn).toBeDisabled();
+
+    // Clearing DELETE and entering only a reason still leaves confirm disabled
+    await user.clear(screen.getByLabelText(/Type DELETE to confirm/i));
+    await user.click(screen.getByRole('button', { name: 'Duplicate record' }));
+    expect(screen.getByLabelText(/Reason for deleting/i)).toHaveValue('Duplicate record');
+    expect(confirmBtn).toBeDisabled();
+
+    // Entering both reason and DELETE enables permanent deletion and passes the trimmed reason
     await user.type(screen.getByLabelText(/Type DELETE to confirm/i), 'DELETE');
     expect(confirmBtn).toBeEnabled();
     await user.click(confirmBtn);
-    expect(onConfirmDelete).toHaveBeenCalledWith('t-ui-1');
+    expect(onConfirmDelete).toHaveBeenCalledWith('t-ui-1', 'Duplicate record');
 
+    for (const stage of ['Won', 'Lost'] as const) {
+      onConfirmDelete.mockClear();
+      rerender(
+        <DeleteTenderModal
+          tender={makeTender({ id: `t-ui-${stage}`, pipeline_status: stage })}
+          isOpen={true}
+          onClose={vi.fn()}
+          onConfirmDelete={onConfirmDelete}
+        />
+      );
+      expect(screen.getByTestId('protected-bid-delete-guard')).toHaveTextContent(new RegExp(stage));
+      const stageConfirmBtn = screen.getByRole('button', { name: /Delete permanently/i });
+      expect(stageConfirmBtn).toBeDisabled();
+      await user.type(screen.getByLabelText(/Reason for deleting/i), `Marked ${stage} by mistake`);
+      await user.type(screen.getByLabelText(/Type DELETE to confirm/i), 'DELETE');
+      await user.click(stageConfirmBtn);
+      expect(onConfirmDelete).toHaveBeenCalledWith(`t-ui-${stage}`, `Marked ${stage} by mistake`);
+    }
+
+    onConfirmDelete.mockClear();
     rerender(
       <DeleteTenderModal
         tender={makeTender({ id: 't-ui-2', pipeline_status: 'New Opportunity' })}
@@ -134,6 +167,9 @@ describe('DeleteTenderModal Submitted/Won protection', () => {
       />
     );
     expect(screen.queryByTestId('protected-bid-delete-guard')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Delete permanently/i })).toBeEnabled();
+    const inboxConfirmBtn = screen.getByRole('button', { name: /Delete permanently/i });
+    expect(inboxConfirmBtn).toBeEnabled();
+    await user.click(inboxConfirmBtn);
+    expect(onConfirmDelete).toHaveBeenCalledWith('t-ui-2');
   });
 });
