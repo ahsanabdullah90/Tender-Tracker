@@ -14,7 +14,7 @@ import {
 import {
   PROPOSALS_DIR,
   getProposalDraftById,
-  getTenderById,
+  tenderExists,
   listProposalDrafts,
   listProposalSnapshots,
   listRfpForms,
@@ -82,8 +82,7 @@ export function createProposalsRouter(): Router {
   const router = Router();
 
   router.get('/:tenderId', (req: Request, res: Response) => {
-    const tender = getTenderById(req.params.tenderId);
-    if (!tender) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+    if (!tenderExists(req.params.tenderId)) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
     res.json({
       forms: listRfpForms(req.params.tenderId),
       drafts: listProposalDrafts(req.params.tenderId),
@@ -94,8 +93,7 @@ export function createProposalsRouter(): Router {
   router.post(
     '/:tenderId/forms/detect',
     asyncHandler(async (req: Request, res: Response) => {
-      const tender = getTenderById(req.params.tenderId);
-      if (!tender) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+      if (!tenderExists(req.params.tenderId)) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
       const result = await detectRfpPrescribedFormsWithAi(req.params.tenderId);
       res.json({ success: true, forms: result.forms, mode: result.mode });
     })
@@ -255,7 +253,7 @@ export function createProposalsRouter(): Router {
   });
 
   router.post('/:tenderId/snapshot', (req: Request, res: Response) => {
-    if (!getTenderById(req.params.tenderId)) {
+    if (!tenderExists(req.params.tenderId)) {
       return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
     }
     const snapshot = freezeSubmittedSnapshot(req.params.tenderId);

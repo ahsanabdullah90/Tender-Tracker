@@ -12,6 +12,7 @@
 - [7. Storage, Dossiers & Backups](#7-storage-dossiers--backups)
 
 All backend routes are mounted under the `/api` prefix via `src/server/routes/index.ts` and organized into seven domain route controllers under `src/server/routes/` (mount points: `/tenders`, `/portals`, `/tracks`, `/kpis`, `/corrigenda`, `/scan`, `/vault`, `/proposals`, and the system routes at the API root):
+
 - `tenders.routes.ts` (the document and AI endpoints `POST /:id/analyze`, `POST /:id/refresh`, `POST /:id/fetch-documents`, `PATCH /:id/review`, `POST /:id/retry-documents` and `POST /:id/attachments` are registered from `tenderDocumentRoutes.ts`, in the same order)
 - `portals.routes.ts`
 - `tracks.routes.ts` (also exports the small `/kpis` and `/corrigenda` routers)
@@ -36,9 +37,7 @@ The server responds with `application/json` unless streaming files or Server-Sen
     "error": "Status is required",
     "message": "Status is required",
     "code": "VALIDATION_ERROR",
-    "details": [
-      { "field": "status", "message": "Status is required" }
-    ]
+    "details": [{ "field": "status", "message": "Status is required" }]
   }
   ```
   - `details` (`FieldValidationIssue[]`) is included when field-level validation issues exist and omitted otherwise.
@@ -62,41 +61,57 @@ The server responds with `application/json` unless streaming files or Server-Sen
 ## 1. Tenders & Pipeline Management
 
 ### `GET /api/tenders`
+
 Returns a list of all active opportunities.
+
 - **Query Parameters**:
-  - `status` *(optional)*: Filter by pipeline status (`New Opportunity`, `Watching`, `Under Review`, `Preparing Bid`, `Submitted`, `Won`, `Lost`, `Passed`, or comma-separated list e.g. `New Opportunity,Watching`).
-  - `track` *(optional)*: Filter by matched domain track.
-  - `portal` / `portalId` *(optional)*: Filter by originating portal identifier (`epms_ppra`, `punjab_eproc`, etc.).
-  - `search` *(optional)*: FTS5 prefix + semantic fallback text query matched against title, organization, reference number, description, and extracted PDF/DOCX text (`extracted_text`).
-  - `bookmarkedOnly` *(optional, `true`\|`false`)*: Filter starred items.
-  - `corrigendumOnly` *(optional, `true`\|`false`)*: Filter tenders with active unacknowledged amendments.
-  - `unreadOnly` *(optional, `true`\|`false`)*: Filter unviewed opportunities.
-  - `excludeExpired` *(optional, `true`\|`false`)*: Exclude tenders whose closing deadline is already in the past. *(Note: Inbox's `Closing <=48h` filter evaluates `closing_date` client-side alongside `GET /api/system/digest?hours=48`.)*
+  - `status` _(optional)_: Filter by pipeline status (`New Opportunity`, `Watching`, `Under Review`, `Preparing Bid`, `Submitted`, `Won`, `Lost`, `Passed`, or comma-separated list e.g. `New Opportunity,Watching`).
+  - `track` _(optional)_: Filter by matched domain track.
+  - `portal` / `portalId` _(optional)_: Filter by originating portal identifier (`epms_ppra`, `punjab_eproc`, etc.).
+  - `search` _(optional)_: matched in SQL by FTS5 prefix (title, organization, reference number, portal, description and extracted PDF/DOCX text) or a substring of the short fields; when that finds fewer than 5 tenders, a semantic check on title and organization adds close matches.
+  - `bookmarkedOnly` _(optional, `true`\|`false`)_: Filter starred items.
+  - `corrigendumOnly` _(optional, `true`\|`false`)_: Filter tenders with active unacknowledged amendments.
+  - `unreadOnly` _(optional, `true`\|`false`)_: Filter unviewed opportunities.
+  - `excludeExpired` _(optional, `true`\|`false`)_: Exclude tenders whose closing deadline is already in the past. _(Note: Inbox's `Closing <=48h` filter evaluates `closing_date` client-side alongside `GET /api/system/digest?hours=48`.)_
+  - `limit` _(optional, 1-1000)_: Return at most this many tenders (the command palette sends `5`).
+  - `fields` _(optional, `full`\|`summary`)_: `summary` leaves out `bid_brief` and `gap_report` (`null`); `GET /api/tenders/:id` returns them.
 - **Response**: `200 OK` array of tender objects (including parsed `bid_brief` when structured Go/No-Go brief fields are available, plus live per-tender queue job counts `doc_jobs_pending`, `doc_jobs_processing`, `doc_jobs_done`, `doc_jobs_failed`). Each carries the AI fit fields `fit_score`, `fit_reason`, `fit_sector`, `fit_work_type`, `fit_checked_at`, `fit_review` and `fit_rescued` (`MATCH-10`); Review tenders are included, and the Inbox splits them into its own tab.
 
 ### `GET /api/tenders/portal-summary`
+
 Returns grouped non-expired active tender counts per portal (`getPortalTenderSummary()`).
+
 - **Response**: `200 OK` array of `{ portal_id, portal_name, count }`.
 
 ### `GET /api/tenders/:id`
+
 Retrieves a single tender by its unique identifier, whatever its pipeline stage or ingestion status (the client's stand-alone tender panel uses it for Agency History links and command palette results).
+
 - **Response**: `200 OK` or `404 Not Found`.
 
 ### `GET /api/tenders/:id/agency-history`
-Upgrade 5.2 agency intelligence from `getAgencyHistorySummary(organization, excludeTenderId)`. Prior tenders are grouped by `normalizeAgencyName` (case, punctuation, `&`/`and`, a leading "The" and parenthesised acronyms ignored, so "Higher Education Commission (HEC)" matches "The Higher Education Commission"); staging / awaiting-scope rows and the tender itself are excluded.
+
+Upgrade 5.2 agency intelligence from `getAgencyHistorySummary(organization, excludeTenderId)`. Prior tenders are grouped by `normalizeAgencyName`, looked up through the `agency_names` table (case, punctuation, `&`/`and`, a leading "The" and parenthesised acronyms ignored, so "Higher Education Commission (HEC)" matches "The Higher Education Commission"); staging / awaiting-scope rows and the tender itself are excluded.
+
 - **Response**: `200 OK` with `{ organization, normalizedName, totalTenders, corrigendumCount, corrigendumRate (0..1), avgLeadTimeDays (publication — or first-seen when the publish date is missing or only an upload-folder bound — to closing, 1 decimal; null when no tender has both dates), outcomes: { "<pipeline status>": count, ... }, recent: [{ id, title, reference_no, pipeline_status, closing_date, has_corrigendum }] }` (`recent` is newest first by closing date or first-seen time, capped at 10), or `404 Not Found` (`code: "NOT_FOUND"`).
 
 ### `DELETE /api/tenders/:id`
+
 Deletes a single tender record and adds it to `deleted_tenders` with `reason = 'user'` so future crawls do not re-import it.
+
 - **Response**: `200 OK` (`{"success": true, "deleted": 1, "id": "..."}`) or `404 Not Found`.
 
 ### `POST /api/tenders/extract-url`
+
 SSRF-guarded single-opportunity extraction ("Paste Link"). Validates an external HTTP(S) URL (`SEC-5` via `validateExternalHttpUrl`), fetches the page HTML, rejects 404/removed pages, strips boilerplate tags, and extracts structured opportunity fields (`title`, `organization`, `referenceNo`, `closingDate`, `estimatedValue`, `summaryScope`, `bidBrief`, `attachmentUrls`) via the AI chosen for Tender Summary (Auto: DeepSeek, then OpenAI-compatible, then Gemini) and deterministic regex patterns.
+
 - **Request Body**: `{"url": "https://example.org/tenders/rfp-notice"}`
 - **Response**: `200 OK` (`{"success": true, "extracted": {...}}`), `400 Bad Request` (invalid/private URL), or `422 Unprocessable Entity` (404/unreadable page).
 
 ### `POST /api/tenders`
+
 Creates a manual tender entry with automatic domain track matching and optional file attachment. Enforces `SEC-5` external HTTP(S) (or `'#'`) validation on `direct_url` and requires any non-empty `closing_date` to parse to a valid PKT deadline (`400 VALIDATION_ERROR` if unparseable).
+
 - **Request Body**:
   ```json
   {
@@ -118,7 +133,9 @@ Creates a manual tender entry with automatic domain track matching and optional 
 - **Response**: `201 Created` (`{"success": true, "tender": {...}}`).
 
 ### `PATCH /api/tenders/:id`
+
 Updates editable fields on a tender record. Validates `direct_url` (`SEC-5` external HTTP(S) or `'#'`) and requires any non-empty `closing_date` to parse to a valid PKT deadline (`400 VALIDATION_ERROR` if unparseable).
+
 - **Request Body**:
   ```json
   {
@@ -134,7 +151,9 @@ Updates editable fields on a tender record. Validates `direct_url` (`SEC-5` exte
 - **Response**: `200 OK` (`{"success": true, "tender": {...}}`).
 
 ### `PATCH /api/tenders/:id/status`
+
 Updates the pipeline status of a tender.
+
 - **Request Body**:
   ```json
   {
@@ -156,66 +175,92 @@ Updates the pipeline status of a tender.
 - **Side effects**: when OneDrive bid folders are on, the bid's folder follows the new stage in the background (see the bid folder endpoints below); a folder problem never fails this request. An Inbox Track, Pass, Watch or restore is also written to `triage_decisions` (`triageDecisionsRepo.ts`) with a snapshot of the tender; a logging failure is reported and never fails the request.
 
 ### OneDrive bid folders: `GET /api/tenders/bid-folders`, `PUT /api/tenders/bid-folders/settings`, `POST /api/tenders/bid-folders/sync`
+
 Tracked bids (Under Review, Preparing Bid, Submitted) get a folder under the configured root, in the inbox subfolder, with documents in `01 Tender Documents`; Passed, Watching and New Opportunity send it to the Recycle Bin; Won and Lost leave it alone (`services/bidFolderSync.ts`).
+
 - `GET` returns `{settings: {enabled, root, inboxSubfolder, rootExists}, folders, pending, errors: [BidFolderStatus]}`.
 - `PUT …/settings` body `{enabled?, root?, inboxSubfolder?}` (`inboxSubfolder` must be one folder name, else `400`); returns the same summary and starts a sweep when enabled.
 - `POST …/sync` runs a sweep now and returns `{checked, errors, ...summary}`.
 
 ### `GET /api/tenders/:id/bid-folder`, `POST /api/tenders/:id/bid-folder`, `POST /api/tenders/:id/bid-folder/link`, `POST /api/tenders/:id/bid-folder/open`
+
 Per-bid folder: `GET` returns `{tenderId, state: 'none'|'ok'|'pending'|'error'|'disabled', path, message, updatedAt}`; `POST` makes the folder now (bids tracked before the feature); `/link` body `{path, copyDocuments?}` adopts an existing folder inside the root (writes the marker, counts files already there as copied; `copyDocuments: false` also counts today's documents as handled, so only later ones are copied; `400` outside the root or for a folder of another bid); `/open` opens it in File Explorer (`404` without a folder). Unknown tenders return `404`.
 
 ### Filtered out list: `GET /api/tenders/filtered`, `POST /api/tenders/filtered/restore`
+
 Scanned listings the keyword rules kept out of the Inbox (`MATCH-7`, table `filtered_tenders`).
+
 - `GET` query: `search` (title, buyer or reference), `portal` (portal id), `reason` (`no_keyword` | `ignore_word` | `documents_no_match` | `documents_unread` | `keywords_changed`, else `400`), `wantedOnly=true`, `limit` (default 50, at most 200), `offset`. Returns `{items: [FilteredTender], total, summary: {total, hadWantedWord, portals: [{portal_id, portal_name, count}]}}`, rows that had a wanted word first, then by AI fit score, then newest. Each row carries `fit_score`, `fit_reason`, `fit_sector` and `fit_work_type`. `total` follows the filters; `summary` is the whole list.
 - `POST …/restore` body `{ids: string[]}` (at most 200; ids not on the list are skipped) brings each listing back as a `New Opportunity`, queues its documents, lifts a `no-track-match` suppression and sets `tenders.restored_at`, so it is never filtered out again (`MATCH-6`). Returns `{success: true, restored: [Tender]}`.
 
 ### `POST /api/tenders/:id/fit-keep`
+
 **Move to Inbox** on a Review tender (`MATCH-10`): clears `fit_review`, sets `restored_at` so it is not moved or filtered out again, and logs a `keep` decision. A tender that is not in Review is left as it is. Returns `{success: true, tender}`; `404` for an unknown id.
 
 ### `PATCH /api/tenders/:id/notes`
+
 Saves operator notes on a specific tender.
+
 - **Request Body**: `{"notes": "Follow up with procurement officer."}`
 - **Response**: `200 OK`.
 - `POST /api/tenders/:id/notes` is an alias with the same body and response.
 
 ### `PATCH /api/tenders/:id/result-date`
+
 Sets or clears the expected award announcement date.
+
 - **Request Body**: `{"date": "2026-06-30"}` (or `null` to clear).
 - **Response**: `200 OK`.
 
 ### `PATCH /api/tenders/:id/bookmark`
+
 Toggles the starred/bookmarked state.
+
 - **Response**: `200 OK` with updated status.
 
 ### `PATCH /api/tenders/:id/viewed`
+
 Marks the tender as viewed/read.
+
 - **Response**: `200 OK`.
 
 ### `POST /api/tenders/:id/refresh`
+
 Re-fetches the live portal page in real-time, extracts updated text, detects new attachments, and runs AI re-summarization if the tender-summary AI (`tender_summary`, Claude Haiku by default) is connected.
+
 - **Response**: `200 OK` (`{"success": true, "tender": {...}, "message": "..."}`). If the documents show the deadline has passed and the tender was auto-expired: `200 OK` (`{"success": true, "expired": true, "id": "...", "message": "..."}`); the Inbox removes the row. `404` only for an unknown tender.
 
 ### `POST /api/tenders/:id/analyze`
+
 Triggers on-demand analysis of the tender's cached documents (read locally first; Vision AI only for scans and images) or text.
+
 - **Response**: `200 OK` (`{"success": true, "tender": {...}, "message": "Tender summarized with AI."}`), the same `expired: true` response as `/refresh`, or `400 Bad Request` if no AI is connected for `tender_summary`.
 
 ### `POST /api/tenders/:id/fetch-documents`
+
 Downloads the tender's documents from known `attachment_urls` and/or its portal detail page, reconciles matching `document_ingest_jobs` (`status = 'done'`) and `doc_fetch_status`, and reads the downloaded files.
-- **Request Body** *(optional)*:
-  - `forceRefresh` *(boolean, default `true`)*: When `false`, short-circuits immediately if `cached_dossiers` is already non-empty (reconciling pending queue jobs) and deduplicates concurrent in-flight requests for the same tender (`Detail.tsx` auto-fetch on view uses `forceRefresh: false`; clicking **Fetch Documents** forces a fresh portal check).
+
+- **Request Body** _(optional)_:
+  - `forceRefresh` _(boolean, default `true`)_: When `false`, short-circuits immediately if `cached_dossiers` is already non-empty (reconciling pending queue jobs) and deduplicates concurrent in-flight requests for the same tender (`Detail.tsx` auto-fetch on view uses `forceRefresh: false`; clicking **Fetch Documents** forces a fresh portal check).
 - **Response**: `200 OK` (`{"success": true, "tender": {...}, "dossiers": [...], "newlyFetched": n}`) or `{"success": true, "expired": true, "id": "..."}` when the documents show the deadline has passed.
 
 ### `PATCH /api/tenders/:id/review`
+
 Confirms a tender flagged for review (`needs_review = 1`, e.g. a corrigendum moved the deadline earlier). Clears the flag.
+
 - **Body**: `{"action": "confirm"}`.
 - **Response**: `200 OK` (`{"success": true, "tender": {...}}`), `400` for any other action, `404` for an unknown tender.
 
 ### `POST /api/tenders/:id/retry-documents`
+
 Re-queues the tender's failed document downloads (fresh attempts) and runs the background worker.
+
 - **Response**: `200 OK` (`{"success": true, "requeued": n, "tender": {...}, "message": "..."}`).
 
 ### `POST /api/tenders/:id/attachments`
+
 Uploads a manual file attachment (PDF, image, document) to an existing tender and optionally runs AI OCR extraction.
+
 - **Request Body**:
   ```json
   {
@@ -229,13 +274,17 @@ Uploads a manual file attachment (PDF, image, document) to an existing tender an
 - **Response**: `200 OK` (`{"success": true, "tender": {...}, "attachment": {...}, "aiExtracted": true}`).
 
 ### `POST /api/tenders/:id/gaps`
+
 Runs the Sentinel Compliance Gap Analyzer (`src/server/services/gapAnalyzer.ts`) against the tender's RFP text, BidBrief, assigned Bid Team (`tender_bid_teams`), verified Knowledge Cards, and Hybrid SQLite RAG chunks, persisting `tenders.gap_report`.
 
 ### `GET /api/tenders/:id/bid-team` & `PUT /api/tenders/:id/bid-team`
+
 Reads or assigns the Lead Bidder and JV Partner companies (`{ members: [{ company_id, role: 'lead' | 'jv_partner' }] }`) for a tender.
 
 ### `GET/POST/DELETE /api/vault/*`
+
 Firm Vault endpoints (`src/server/routes/firmVault.routes.ts`):
+
 - `GET /api/vault/companies`, `POST /api/vault/companies`, `DELETE /api/vault/companies/:id`
 - `GET /api/vault/documents`, `POST /api/vault/documents`, `POST /api/vault/documents/:id/extract-cards` (`firm_private` AI / deterministic unverified Knowledge Card extraction), `DELETE /api/vault/documents/:id`
 - `GET /api/vault/cards`, `POST /api/vault/cards`, `PATCH /api/vault/cards/:id/verify`, `DELETE /api/vault/cards/:id`
@@ -244,7 +293,9 @@ Firm Vault endpoints (`src/server/routes/firmVault.routes.ts`):
 - `GET /api/vault/warnings` (30-day statutory certificate expiry alerts) & `POST /api/vault/search` (384-D RAG semantic chunk retrieval)
 
 ### `GET/POST/PATCH /api/proposals/*`
+
 Proposal Studio endpoints (`src/server/routes/proposals.routes.ts`):
+
 - `GET /api/proposals/:tenderId` (forms inventory, draft versions, submitted snapshots)
 - `POST /api/proposals/:tenderId/prepare-bid` (Phase 3 one-click workspace setup: `{ force?, includeTechnicalPack? }` assigns first Vault Lead if empty, runs `analyzeTenderComplianceGaps`, runs hybrid AI `detectRfpPrescribedFormsWithAi`, and generates Pack 1 Go/No-Go dossier; returns `{ success, tender, forms, drafts, gapReport, steps }`)
 - `POST /api/proposals/:tenderId/forms/detect` (runs deterministic + `proposal_studio` hybrid AI prescribed form detection across up to 48k RFP chars, returning `{ success, forms, mode }`) & `PATCH /api/proposals/forms/:formId` (`include` | `skip` | `manual`)
@@ -255,7 +306,9 @@ Proposal Studio endpoints (`src/server/routes/proposals.routes.ts`):
 - `GET /api/proposals/drafts/:draftId/download?kind=docx|working|xlsx` & `POST /api/proposals/:tenderId/snapshot` (rejects empty packs with `400 Bad Request`; `submitted` drafts are immutable)
 
 ### `POST /api/tenders/clear`
+
 Clears unreviewed opportunities or performs a full wipe (`clearAllTenders` in `systemRepo.ts`).
+
 - **Request Body**:
   ```json
   {
@@ -267,9 +320,11 @@ Clears unreviewed opportunities or performs a full wipe (`clearAllTenders` in `s
 - **Response**: `200 OK` with confirmation message.
 
 ### `GET /api/export/csv`
+
 Downloads a CSV export formatted with UTF-8 BOM for Microsoft Excel, prefixing leading formula characters (`=`, `+`, `-`, `@`, `\t`, `\r`) with `'` to neutralize spreadsheet formula injection.
+
 - **Query Parameters**:
-  - `scope` *(optional)*: `'inbox'` (`New Opportunity` & `Watching`), `'pipeline'` (active bids in work), or omit/`'all'` for all.
+  - `scope` _(optional)_: `'inbox'` (`New Opportunity` & `Watching`), `'pipeline'` (active bids in work), or omit/`'all'` for all.
   - `track`, `status`, `search`, `bookmarkedOnly`, `corrigendumOnly`, `unreadOnly`, `watchingOnly`.
 - The Inbox scope of the CSV and calendar exports leaves out tenders in Review.
 - **Response**: `200 OK` with `Content-Type: text/csv; charset=utf-8`.
@@ -279,15 +334,49 @@ Downloads a CSV export formatted with UTF-8 BOM for Microsoft Excel, prefixing l
 ## 2. AI connections, feature routing and Vision OCR
 
 ### `GET /api/ai/status`
+
 Returns every AI connection (`connections`, the same map as `GET /api/storage` → `ai_connections`), the per-feature choices (`toolModels`) and scanned-document readiness (`claude_vision`, `openai_vision`). Keys are only ever masked.
+
 - **Response**: `200 OK`
   ```json
   {
     "connections": {
-      "deepseek": { "provider": "deepseek", "configured": true, "maskedKey": "sk-1••••abcd", "keySource": "own", "model": "deepseek-flash", "baseUrl": "https://api.deepseek.com/v1", "status": "connected" },
-      "claude": { "provider": "claude", "configured": true, "maskedKey": "sk-a••••4321", "keySource": "own", "model": "claude-sonnet-5-5", "baseUrl": "https://api.anthropic.com/v1", "status": "connected" },
-      "gemini": { "provider": "gemini", "configured": false, "maskedKey": null, "keySource": null, "model": "", "baseUrl": "", "status": "not_connected" },
-      "openai_compat": { "provider": "openai_compat", "configured": false, "maskedKey": null, "keySource": null, "model": "", "baseUrl": "", "status": "not_connected" }
+      "deepseek": {
+        "provider": "deepseek",
+        "configured": true,
+        "maskedKey": "sk-1••••abcd",
+        "keySource": "own",
+        "model": "deepseek-flash",
+        "baseUrl": "https://api.deepseek.com/v1",
+        "status": "connected"
+      },
+      "claude": {
+        "provider": "claude",
+        "configured": true,
+        "maskedKey": "sk-a••••4321",
+        "keySource": "own",
+        "model": "claude-sonnet-5-5",
+        "baseUrl": "https://api.anthropic.com/v1",
+        "status": "connected"
+      },
+      "gemini": {
+        "provider": "gemini",
+        "configured": false,
+        "maskedKey": null,
+        "keySource": null,
+        "model": "",
+        "baseUrl": "",
+        "status": "not_connected"
+      },
+      "openai_compat": {
+        "provider": "openai_compat",
+        "configured": false,
+        "maskedKey": null,
+        "keySource": null,
+        "model": "",
+        "baseUrl": "",
+        "status": "not_connected"
+      }
     },
     "toolModels": { "proposal_studio": { "provider": "claude" } },
     "claude_vision": { "configured": true, "available": true },
@@ -297,34 +386,46 @@ Returns every AI connection (`connections`, the same map as `GET /api/storage` �
 - `status` is `connected`, `not_connected` or `cooling_down` (resting after a rate limit or server error); `keySource` is `own` (saved in the app) or `env`.
 
 ### `POST /api/ai/connection`
+
 Saves one connection's key, model, (OpenAI-compatible only) base URL and (Claude only) workspace ID.
+
 - **Request Body**: `{"provider": "deepseek" | "claude" | "gemini" | "openai_compat", "apiKey": "...", "model": "...", "baseUrl": "https://openrouter.ai/api/v1", "workspaceId": "wrkspc_…"}`. All but `provider` are optional; `workspaceId` (Claude only, `wrkspc_` plus letters and digits, `""` removes it) is sent as the `anthropic-workspace-id` header to anthropic.com; `apiKey: ""` removes the saved key, `model: ""` resets the default. `baseUrl` must pass `SEC-5` and is ignored for the fixed DeepSeek and Anthropic endpoints.
 - **Response**: `200 OK` (`{"success": true, "connection": {...}, "message": "Anthropic Claude connected."}`); the key itself is never returned. `400` on a malformed body, a malformed workspace ID, or an OpenAI-compatible key with no base URL.
 
 ### `POST /api/ai/tool-models`
+
 Saves "Which AI each feature uses" (`text_ai_tool_models`), validating every `AiToolId`.
+
 - **Request Body**: `{"toolModels": {"proposal_studio": {"provider": "claude"}, "auto_brief": {"enabled": false}}}` (`null` clears saved choices, so the recommended routing applies). Each entry is `{enabled, model, fallbackModel, fallbackProvider: deepseek|claude|gemini|openai_compat, provider: auto|deepseek|claude|gemini|openai_compat, protocol: auto|openai|anthropic}`; an explicit `provider: "auto"` is kept, `fallbackProvider` names a backup connection (firm-private features keep only `claude`), and `protocol` applies to the OpenAI-compatible connection only. The reply's `toolModels` is the routing in effect: saved choices plus `RECOMMENDED_TOOL_ROUTING` for unsaved features whose main connection has a key.
 - **Response**: `200 OK` (`{"success": true, "toolModels": {...}, "message": "Feature choices saved."}`).
 - Auto sends text to DeepSeek, else the OpenAI-compatible connection, then Gemini where the feature allows it; Claude runs only where chosen, so firm-private features on Auto never reach Claude or Gemini. A model ID is used only on the connection it fits (`claude-*` on Claude, `deepseek*` on DeepSeek).
 
 ### `PUT /api/ai/fit` & `POST /api/ai/fit/recheck`
+
 The AI tender fit check (`MATCH-10`). `PUT` body `{profile?, monthlyCapUsd?}`: the line-of-work text (at most 3000 characters; blank restores the built-in text) and the monthly budget (`0`-`100` US dollars). `recheck` clears any failure backoff, marks every open tender and filtered-out listing for a fresh score (when `state === 'ok'`), and starts a run respecting **AI processing windows** (`always` runs immediately, `custom` runs in the chosen PKT windows, and `deepseek_offpeak` runs Claude any time while DeepSeek waits for off-peak hours). Both return the `ai_fit` object of `GET /api/storage`.
 
 ### `GET /api/ai/usage`
+
 Returns aggregated Phase 4 AI token consumption, prefix-cache hit rates, and estimated USD spend from `ai_usage_logs` (`?days=30`, `1..365`), along with `dailySpendCapUsd`, `offPeakBatchOnly`, `autoPrepareOnTrack`, `isOffPeakNow`, `processingWindowMode`, `processingWindows`, `isProcessingWindowOpen`, and `nextProcessingWindowLabel`.
 
 ### `POST /api/ai/models`
+
 Lists model IDs from `<baseUrl>/models` with the connection's saved key (`SEC-5` SSRF check on an overridden `baseUrl`).
+
 - **Request Body**: `{"provider": "openai_compat", "baseUrl": "https://opencode.ai/zen/go/v1"}` (`provider` is `deepseek` or `openai_compat`, default `openai_compat`; `baseUrl` optional and OpenAI-compatible only).
 - **Response**: `200 OK` (`{"success": true, "baseUrl": "...", "models": [...]}`) or `400 Bad Request` with the provider's reason.
 
 ### `POST /api/ai/test`
+
 Sends a tiny text probe ("Reply with OK.") or, with `mode: "vision"`, a 16x16 image to one connection with its saved key. Anthropic probes never send `temperature`, allow `max_tokens` 1024 (Claude 5-family models think first) with `output_config.effort: "low"`, and read only `text` blocks.
+
 - **Request Body**: `{"provider": "claude", "model": "claude-sonnet-5-5", "mode": "text", "protocol": "auto"}` (`model` defaults to the connection's model; `protocol` is for the OpenAI-compatible connection).
 - **Response**: `200 OK` (`{"success": true, "ok": true, "provider": "claude", "model": "...", "protocol": "anthropic", "latencyMs": 420, "message": "OK · 420ms"}`). On failure `ok` is `false` and `message` carries the provider's own reason, e.g. `Test failed: claude-sonnet-5-5: HTTP 401: invalid x-api-key` (keys are redacted, `SEC-4`).
 
 ### `POST /api/ai/extract-file`
+
 Extracts structured tender fields (organization, title, reference number, closing date, scope summary, corrigendum flag) from an uploaded image or PDF document using any configured Vision engine (assigned OpenAI-compatible Vision model such as `deepseek-flash`, Gemini Vision, or Anthropic Claude Vision fallback, within the daily Vision budget). Returns `400` only when no Vision engine is configured. The same routing applies to `POST /api/tenders/:id/attachments` with `runAi`.
+
 - **Request Body**:
   ```json
   {
@@ -339,11 +440,15 @@ Extracts structured tender fields (organization, title, reference number, closin
 ## 3. Corrigenda & Amendments
 
 ### `GET /api/corrigenda`
+
 Returns all unacknowledged amendments and scope revisions (`is_acknowledged = 0`).
+
 - **Response**: `200 OK` array of `CorrigendumLog` records.
 
 ### `POST /api/corrigenda/:id/acknowledge`
+
 Acknowledges and clears an amendment alert.
+
 - **Response**: `200 OK` (`{"success": true}`) or `404 Not Found`.
 
 ---
@@ -351,11 +456,15 @@ Acknowledges and clears an amendment alert.
 ## 4. Portals, Health & Authentication
 
 ### `GET /api/portals`
+
 Returns health metrics, access modes, and configuration for all active procurement portals, including `is_builtin` (`true` when `portal_id` belongs to the canonical `PORTAL_DEFINITIONS` catalog, `false` for user-added custom portals). Sensitive credential fields (`session_cookies`, `auth_password`) are omitted from the response. All `:portalId` path parameters must match `/^[a-zA-Z0-9_-]+$/`.
+
 - **Response**: `200 OK` array of `PortalHealth` records.
 
 ### `POST /api/portals`
+
 Adds a new custom procurement portal to SQLite. URLs are validated by `validateExternalHttpUrl` (`urlSafety.ts`, `SEC-5`), rejecting non-`http:`/`https:` schemes, embedded credentials, loopback (`localhost`, `127.0.0.1`), RFC1918 private IPs, and link-local/metadata ranges (`400 Bad Request`).
+
 - **Request Body**:
   ```json
   {
@@ -370,8 +479,10 @@ Adds a new custom procurement portal to SQLite. URLs are validated by `validateE
 - **Response**: `201 Created` (`{"success": true, "portal": {...}}`) or `400 Bad Request`.
 
 ### `DELETE /api/portals/:portalId`
+
 Deletes a procurement portal from active monitoring, records it in `deleted_portals` so it is not re-seeded, cancels any pending/processing `document_ingest_jobs` for that portal's tenders, and optionally removes unreviewed `New Opportunity` inbox tenders (`removeUnreviewedTenders: true`) while always preserving bookmarked tenders and active pipeline stages.
-- **Request Body** *(optional)*:
+
+- **Request Body** _(optional)_:
   ```json
   {
     "removeUnreviewedTenders": true
@@ -380,7 +491,9 @@ Deletes a procurement portal from active monitoring, records it in `deleted_port
 - **Response**: `200 OK` (`{"success": true, "portal_id": "...", "removedTenders": n, "cancelledJobs": m, "message": "..."}`) or `404 Not Found`.
 
 ### `PUT /api/portals/:portalId`
+
 Updates portal settings (name, website URL, base URL, tier, access mode). Enforces strict origin normalization on `base_url` and `SEC-5` external URL safety (`validateExternalHttpUrl`). When `portal_name` changes, propagates the updated display name across all existing `tenders.portal_name` rows for that `portal_id`.
+
 - **Request Body**:
   ```json
   {
@@ -392,19 +505,27 @@ Updates portal settings (name, website URL, base URL, tier, access mode). Enforc
 - **Response**: `200 OK` (`{"success": true, "message": "Portal updated successfully"}`), `400 Bad Request`, or `404 Not Found`.
 
 ### `POST /api/portals/:portalId/reset-default`
+
 Resets a modified portal's URL, access mode, and tier back to canonical baseline values in `PORTAL_DEFINITIONS`.
+
 - **Response**: `200 OK` (`{"success": true, "message": "Reset ... to official default URL"}`).
 
 ### `POST /api/portals/:portalId/heal`
+
 Triggers operator-requested autonomous URL healing (`healPortalConnection`) on a portal to rediscover its tenders page.
+
 - **Response**: `200 OK` (`{"success": true, "baseUrl": "...", "tendersUrl": "...", "itemsFound": n}`).
 
 ### `GET /api/portals/:portalId/credentials`
+
 Retrieves saved credentials metadata for a portal (e.g., `tender_services`).
+
 - **Response**: `200 OK` (`{"username": "...", "loginUrl": "...", "hasPassword": true}`).
 
 ### `POST /api/portals/:portalId/credentials`
+
 Submits credentials and attempts immediate portal authentication. Session cookies are persisted internally and never returned in the API response.
+
 - **Request Body**:
   ```json
   {
@@ -416,11 +537,15 @@ Submits credentials and attempts immediate portal authentication. Session cookie
 - **Response**: `200 OK`. A login the portal rejects is still `200 OK` with `{"success": false, "message": "..."}`; `404` for an unknown portal.
 
 ### `POST /api/portals/:portalId/hitl-launch`
+
 Launches an interactive, headed Playwright browser window allowing the operator to solve Cloudflare Turnstile or portal bot checks.
+
 - **Response**: `200 OK` (`{"success": true, "message": "Browser session launched"}`).
 
 ### `POST /api/portals/:portalId/hitl-verify`
+
 Validates whether active session cookies exist in `data/sessions/` after HITL completion and marks the portal online.
+
 - **Response**: `200 OK` (`{"success": true}`).
 
 ---
@@ -428,14 +553,18 @@ Validates whether active session cookies exist in `data/sessions/` after HITL co
 ## 5. Crawling & Scanning
 
 ### `POST /api/scan/start`
+
 Initiates a crawl across all portals or a targeted portal. Multi-portal scans follow Two-Phase Scan Execution: Phase 1 crawls the 7-board statutory regulatory backbone to completion before Phase 2 crawls individual procurement agencies (within each phase, HTTP portals run concurrently with pool of 3 and Playwright portals sequentially with pool of 1).
+
 - **Request Body**:
-  - `portalId` *(optional)*: Scan a single portal rather than all active portals.
-  - `depth` *(optional, `'quick' | 'deep'`, default `'quick'`)*: Controls pagination budgets (`quickMaxPages` with DB early-stop vs `deepMaxPages`).
+  - `portalId` _(optional)_: Scan a single portal rather than all active portals.
+  - `depth` _(optional, `'quick' | 'deep'`, default `'quick'`)_: Controls pagination budgets (`quickMaxPages` with DB early-stop vs `deepMaxPages`).
 - **Response**: `200 OK` snapshot of initial scan status (`activePortals`, `scanDepth`, `currentPortal`, etc.).
 
 ### `GET /api/scan/status`
+
 Returns immediate snapshot of crawler status.
+
 - **Response**: `200 OK`
   ```json
   {
@@ -467,12 +596,14 @@ Returns immediate snapshot of crawler status.
     }
   }
   ```
-  - `pausedReason` *(optional `string | null`)*: Explains why a requested scan was paused or deferred (for example, offline or slow network connectivity).
-  - `docQueue` *(optional `DocumentQueueStatus`)*: Live background document queue telemetry (`isFetching`, `readyPending` / `readyTenders`, `awaitingScopePending` / `awaitingScopeTenders`, `totalPending`, active `processing` / `processingTenders`, `activeTenderIds`, `completedInRun`, and `lastUpdatedAt`).
-  - `alerts` *(optional `DesktopAlertSummary`, Upgrade 4.3)*: Tray toast summary from `getDesktopAlertSummary()`: `{ enabled, minMatchScore, highMatchNewCount, urgent24hCount, unacknowledgedCorrigendaCount, highMatch: [{ id, title, matchScore }], urgent24h: [{ id, title, closingDate }] }`. `highMatchNewCount` counts unread `New Opportunity` tenders created in the last 24h with `match_score >= toast_min_match_score`; `urgent24hCount` counts `Under Review` / `Preparing Bid` / `Watching` tenders closing within 24h. Item lists are capped at 10 so `scripts/tray-app.ps1` can dedupe toasts per tender ID.
+  - `pausedReason` _(optional `string | null`)_: Explains why a requested scan was paused or deferred (for example, offline or slow network connectivity).
+  - `docQueue` _(optional `DocumentQueueStatus`)_: Live background document queue telemetry (`isFetching`, `readyPending` / `readyTenders`, `awaitingScopePending` / `awaitingScopeTenders`, `totalPending`, active `processing` / `processingTenders`, `activeTenderIds`, `completedInRun`, and `lastUpdatedAt`).
+  - `alerts` _(optional `DesktopAlertSummary`, Upgrade 4.3)_: Tray toast summary from `getDesktopAlertSummary()`: `{ enabled, minMatchScore, highMatchNewCount, urgent24hCount, unacknowledgedCorrigendaCount, highMatch: [{ id, title, matchScore }], urgent24h: [{ id, title, closingDate }] }`. `highMatchNewCount` counts unread `New Opportunity` tenders created in the last 24h with `match_score >= toast_min_match_score`; `urgent24hCount` counts `Under Review` / `Preparing Bid` / `Watching` tenders closing within 24h. Item lists are capped at 10 so `scripts/tray-app.ps1` can dedupe toasts per tender ID.
 
 ### `GET /api/scan/progress` & `GET /api/scan/stream`
+
 Server-Sent Events (SSE) connection streaming real-time scan and background document queue telemetry to connected clients.
+
 - Event envelope: `data: {"type": "<eventType>", "status": {...}}` where `<eventType>` is:
   - `"scan_progress"`: Crawler scan progress updates and scan start/completion transitions; the `status` also carries the `alerts` toast summary (Upgrade 4.3).
   - `"doc_queue_progress"`: Live `docQueue` counter updates while `drainDocumentQueue()` is running.
@@ -484,10 +615,13 @@ Server-Sent Events (SSE) connection streaming real-time scan and background docu
 ## 6. Domain Tracks & Keywords
 
 ### `GET /api/tracks`
+
 Returns all business domain tracking rules.
 
 ### `POST /api/tracks`
+
 Creates or updates one keyword group through the change engine, so it is recorded in the history and can be undone (`MATCH-8`).
+
 - **Request Body**:
   ```json
   {
@@ -506,7 +640,9 @@ Creates or updates one keyword group through the change engine, so it is recorde
 - **Response**: `200 OK` with `{success: true, id, changeId, ids, hidden, returned}`, where `hidden` and `returned` count Inbox tenders the change moved; `409 Conflict` (`VALIDATION_ERROR`) if another group has the same name (case-insensitive).
 
 ### Keyword changes: `POST /api/tracks/preview`, `POST /api/tracks/apply`, `GET /api/tracks/history`, `POST /api/tracks/history/:id/undo`
+
 Registered from `trackChangeRoutes.ts`; data access in `trackChangesRepo.ts` (`MATCH-8`).
+
 - `preview` and `apply` take `{changes: [{type: "save", track: {...group fields above}} | {type: "delete", id} | {type: "common_ignore", words: string[]}]}` (at most 50 changes; `400` when a change lacks its group, id or words).
 - `preview` runs the changes in a transaction that is always rolled back and returns `{leaving: {count, items}, returning: {count, items}, keptEngaged}`: Inbox tenders that would be hidden or brought back (up to a sample of items each), and how many engaged tenders stay regardless (`MATCH-6`).
 - `apply` saves the changes together, re-scores once and records one history entry (`source` `import` when more than one change). Returns `{success: true, changeId, ids, hidden, returned}`.
@@ -514,10 +650,14 @@ Registered from `trackChangeRoutes.ts`; data access in `trackChangesRepo.ts` (`M
 - `POST /history/:id/undo` restores every group (and the common ignore list) to its state before that change and records the undo as a new entry. `404` for an unknown id; `409` when it was already undone or a later change touched the same groups.
 
 ### `GET /api/tracks/common-ignore` & `GET /api/tracks/health`
+
 - `common-ignore` returns `{words: string[]}`, the shared list stored in `common_ignore_keywords`. Change it with `preview`/`apply` and `{type: "common_ignore", words}`.
 - `health` returns `{quietGroups, dominantWords: [{word, count}], unreviewedInbox, filteredHadWantedWord}` for the Keywords page warnings (`MATCH-11`, `keywordHealthRepo.ts`): active groups with no new match in 14 days (groups created in that time are skipped), words matching more than half of an unreviewed Inbox of at least 20 tenders, and Filtered out counts.
+
 ### `POST /api/tracks/suggest`
+
 AI keyword suggestions for the domain dialog (`keywordAssistant.ts`) on the `keyword_assist` AI (recommended Claude Haiku with a Gemini backup); on Gemini it uses Flash-Lite only: `gemini-3.1-flash-lite`, then `gemini-2.5-flash-lite`. The AI only suggests; nothing is saved. Sends the domain name, its words, an optional starter sentence (`description`), and public tender titles (`public_tender`), never Firm Vault or document content. One call per request, cached for 30 days by a hash of the prompt inputs, capped by `ai_keyword_calls_per_day` and `ingest_ai_text_calls_per_day`.
+
 - **Request Body**: `{"mode": "words" | "ignore" | "missed" | "starter", "name"?: "Solar", "description"?: "...", "positive_keywords": ["solar"], "negative_keywords": [], "track_id": "track-solar"}` (`name` required 1..120 chars for `words`/`ignore`/`missed`; `description` required 5..400 chars for `starter`; `track_id` optional; each list at most 500 words).
   - `words`: new synonyms, abbreviations, spellings and tender phrasing, using up to 20 titles already tagged with the domain.
   - `missed`: up to 12 exact keywords/phrases drawn from up to 25 non-Passed tenders in the domain that were caught only by semantic similarity (`✨ Semantic`), so deterministic keyword matching catches similar tenders directly.
@@ -526,9 +666,11 @@ AI keyword suggestions for the domain dialog (`keywordAssistant.ts`) on the `key
 - **Response**: always `200 OK` (`400` only for validation): `{"success": true, "status": "ok" | "no_key" | "disabled" | "limit_reached" | "unavailable" | "no_passed" | "no_missed", "message"?: "...", "suggestedName"?: "School Solar", "suggestions": [{"word": "photovoltaic", "reason": "...", "matches": 4, "keptHidden"?: 0}], "ignoreSuggestions"?: [{"word": "streetlight", "reason": "...", "matches": 2}], "cached": false, "model": "Gemini Flash-Lite", "usage": {"used": 1, "limit": 30}}`. `model` names the model that answered (its model ID on a text connection). `matches` is counted locally with `containsKeyword` (words/starter: tenders whose listing contains the word; missed: semantic-only tenders caught; ignore: Passed tenders it covers). `keptHidden` (ignore only) is the number of other tenders in the domain the word would also hide. Words already in either list (including plurals) are dropped.
 
 ### `GET /api/kpis`
+
 Returns live operational KPI summary counts (`totalTracked`, `closingSoon`, `inPipeline`, `unreadInbox`, `unackCorrigenda`, `totalPortals`, `onlinePortals`, `hitlRequiredCount`) via `getKpiStats()`, plus `usdToPkrRate` (Upgrade 4.2) so Pipeline Analytics can value USD bids, `filteredOut: {total, hadWantedWord, today}` for the Inbox **Filtered out** button and the Today screen line (`today` counts rows filtered since PKT midnight), and `fitCheck: {active, review}` (whether the AI fit check can run, and how many tenders wait in Review). Review tenders are left out of `unreadInbox` and `closingSoon`.
 
 ### `DELETE /api/tracks/:id`
+
 Deletes a keyword group through the change engine (recorded and undoable). Returns `{success: true, changeId, ids, hidden, returned}`.
 
 ---
@@ -543,44 +685,57 @@ Deletes a keyword group through the change engine (recorded and undoable). Retur
 - `POST /api/backups/restore-upload` (Upgrade 4.1): Same restore from a JSON body `{ base64Data }` (decoded size capped at 10 MB by `RESTORE_UPLOAD_MAX_BYTES`); the upload is kept in `data/backups/` as `tender_tracker_upload_<ms>_bundle.zip`. `400` on empty, oversized or invalid bundles.
 
 ### `GET /api/storage`
+
 Reports disk usage for dossiers, databases, passed tenders, every AI connection with masked keys (`ai_connections`, as in `GET /api/ai/status`), the per-feature AI choices (`ai_tool_models`), `session_logs`, `failed_doc_jobs` (up to 50 failed document ingest jobs), automated retention status, current document ingest budgets (`ingest_budgets`), 30-day token/cache/spend telemetry (`ai_usage`), the bid-value FX rate `usd_to_pkr_rate` (Upgrade 4.2), `toast_alerts`, `digest: { settings, summary }` (the same data as `GET /api/system/digest`), `claude_vision: { configured, available }` (the Vision tool's Engine is Claude, or a Claude key is saved and Engine is Auto, and it is not in its 429/5xx cooldown, so Claude can read scanned documents when Gemini Vision is unconfigured or cooling down) `openai_vision: { configured, available, model }`, and `ai_fit: { state: ok|off|not_connected, model, profile, monthlyCapUsd, monthSpendUsd, pending, reviewCount, offPeakNow, nextOffPeakLabel, lastRun }` for the **Tender fit check** card.
 
 ### `GET /api/system/toast-alerts` & `POST /api/system/toast-alerts` (Upgrade 4.3)
+
 Reads or updates the Windows tray toast settings `{ enabled, minMatchScore }` (`toast_alerts_enabled`, `toast_min_match_score`; also returned as `toast_alerts` in `GET /api/storage`). `minMatchScore` must be an integer `50..100` and `enabled` a boolean, otherwise `400 VALIDATION_ERROR`. Returns `{ success, settings }`.
 
 ### `GET /api/system/fx-rate` & `POST /api/system/fx-rate` (Upgrade 4.2)
+
 Reads or sets the `usd_to_pkr_rate` `app_settings` value used by Pipeline Analytics to convert USD estimates (`undp`, `worldbank`, `adb`) to approximate PKR. Body `{ usdToPkrRate: number | null }` (`1..10000`; `null` resets to the default `278`). Returns `{ success, usdToPkrRate }`; `400 VALIDATION_ERROR` when out of range or not a number.
 
 ### `GET /api/system/ingest-jobs/failed`, `POST /api/system/ingest-jobs/:jobId/retry` & `DELETE /api/system/ingest-jobs/:jobId`
+
 - `GET /api/system/ingest-jobs/failed`: Lists failed `document_ingest_jobs` joined with tender title/portal metadata and error diagnostics (`{ jobs, totalFailed }`).
 - `POST /api/system/ingest-jobs/:jobId/retry`: Re-queues a failed document job (`status = 'pending'`, `attempts = 0`), refreshes `doc_fetch_status`, and kicks off a background worker pass (`404` if not found/not failed).
 - `DELETE /api/system/ingest-jobs/:jobId`: Dismisses/removes a failed job from the queue and refreshes `doc_fetch_status` (`404` if not found/not failed).
 
 ### `GET /api/system/ingest-budgets` & `POST /api/system/ingest-budgets`
+
 Reads or updates the document ingestion and Gemini Vision / text cost caps (`upfrontTimeBudgetSec`, `maxFileMb`, `visionCallsPerScan`, `visionCallsPerDay`, `aiTextCallsPerDay`) persisted in `app_settings`, the Keywords-tab AI suggestion switch and cap (`keywordAssistEnabled` boolean, `keywordCallsPerDay` integer `0..500`; `ai_keyword_assist_enabled`, `ai_keyword_calls_per_day`), plus automation, schedule & spend guardrails (`dailySpendCapUsd` float `0..1000`, `offPeakBatchOnly` boolean, `processingWindowMode` `'always' | 'deepseek_offpeak' | 'custom'`, `processingWindows` array of up to 6 PKT schedules, `autoPrepareOnTrack` boolean; `ai_daily_spend_cap_usd`, `ai_offpeak_batch_only`, `ai_processing_window_mode`, `ai_processing_windows`, `ai_auto_prepare_on_track`). Responses also include today's usage counters and live schedule state (`dailyVisionUsed`, `dailyAiTextUsed`, `dailyKeywordUsed`, `dailySpendUsd`, `isOffPeakNow`, `isProcessingWindowOpen`, `nextProcessingWindowLabel`). The same object is `ingest_budgets` in `GET /api/storage`.
 
 ### `GET /api/system/retention`, `POST /api/system/retention/run`, & `POST /api/system/retention/settings`
+
 Inspects retention status, triggers an immediate retention and cleanup sweep (`?dryRun=true` optional), or updates `autoClean`, `graceDays`, and `passedDays`.
 
 ### `POST /api/dossiers/prune-passed` & `POST /api/system/dossiers/reconcile`
+
 `prune-passed` deletes downloaded documents for tenders marked `Passed`. `reconcile` audits `data/dossiers/` against `cached_dossiers` in SQLite, removing orphan folders and pruning missing file references.
 
 ### `GET /api/dossiers/:tenderId/:filename`
+
 Serves a cached local bidding document from `src/server/routes/system.routes.ts` with strict path-traversal protection (`!filePath.startsWith(resolvedRoot + path.sep)`). Pass `?download=true` to force an attachment download. Every response carries `X-Content-Type-Options: nosniff`, and only `.pdf`, `.png`, `.jpg`/`.jpeg`, `.gif`, `.webp` and `.txt` render inline; any other type (for example `.html`, `.svg`, `.xml`, `.docx`) is always sent as an attachment (`SEC-9`).
 
 ### `GET /api/system/embedding-status`
+
 Returns the local `all-MiniLM-L6-v2` semantic embedding engine status and counts of total, indexed, and model-space-indexed tenders.
 
 ### `GET /api/system/logs` & `GET /api/system/logs/:filename`
+
 Lists the last 3 retained session execution logs or retrieves/downloads (`?download=true`) a specific log file.
 
 ### `GET /api/system/digest`, `POST /api/system/digest/settings` & `POST /api/system/digest/test`
-- `GET /api/system/digest` *(optional `?hours=48`)*: Returns the proactive alert summary (`closingSoon`, `closingSoonCount`, `unacknowledgedCorrigendaCount`, `newMatchesLast24hCount`) plus current `settings` (`enabled`, `webhookUrl`, `withinHours`, `lastSentDatePkt`, and masked `smtp: { enabled, host, port, secure, user, hasPassword, from, to }` without ever exposing raw passwords).
+
+- `GET /api/system/digest` _(optional `?hours=48`)_: Returns the proactive alert summary (`closingSoon`, `closingSoonCount`, `unacknowledgedCorrigendaCount`, `newMatchesLast24hCount`) plus current `settings` (`enabled`, `webhookUrl`, `withinHours`, `lastSentDatePkt`, and masked `smtp: { enabled, host, port, secure, user, hasPassword, from, to }` without ever exposing raw passwords).
 - `POST /api/system/digest/settings`: Updates opt-in daily digest configuration (`enabled`, `webhookUrl`, `withinHours`, and optional `smtp` object `{ enabled, host, port, secure, user, pass, clearPassword, from, to }`) in `app_settings`. Non-empty `webhookUrl` and `smtp.host` values must pass `urlSafety.ts` (`SEC-5`) and email format checks, returning `400 VALIDATION_ERROR` on invalid or private/loopback targets. Passing omitted/blank `smtp.pass` preserves an existing password; `smtp.clearPassword: true` deletes it.
 - `POST /api/system/digest/test`: Triggers an immediate on-demand test digest over `channel` (`'webhook' | 'email' | 'all'`, default `'all'`) without modifying `last_digest_sent_at`; returns `400` if the selected channel is unconfigured, `200 { success: true, sentChannels, summary }`, or `502 SERVICE_UNAVAILABLE` if delivery fails.
 
 ### `POST /api/system/shutdown`
+
 Token-guarded graceful shutdown endpoint used by the standalone Windows system tray host (`TENDER_SHUTDOWN_TOKEN`).
+
 - **Headers**: `X-Shutdown-Token: <token>` (compared in constant time via `crypto.timingSafeEqual`).
 - **Responses**:
   - `200 OK`: Flushes HTTP response (`Connection: close`), stops the scheduler, terminates local OCR worker, truncates/checkpoints SQLite WAL, closes the database cleanly, and exits.
@@ -588,6 +743,8 @@ Token-guarded graceful shutdown endpoint used by the standalone Windows system t
   - `503 Service Unavailable`: Returned if no shutdown handler is registered.
 
 ### `GET /api/system/network` & `POST /api/system/network/check`
+
 Reports current network connectivity health (`online`, `degraded`, `offline`), measured probe latency, whether heavy network tasks are paused (`heavyTasksPaused`), and deferred queue/scan counts (`deferredHeavyTasks`).
+
 - `GET /api/system/network`: Returns cached status (refreshed automatically every 45s).
 - `POST /api/system/network/check`: Forces an immediate re-probe across lightweight connectivity endpoints.

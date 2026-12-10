@@ -105,7 +105,8 @@ function prepareRescoreUpdateStmt() {
 function rescoreSingleTender(
   tender: RescoreTenderRow,
   tracks: ActiveTrackInput[],
-  updateStmt: ReturnType<typeof prepareRescoreUpdateStmt>,
+  /** Null for a dry run (keyword preview): nothing is written. */
+  updateStmt: ReturnType<typeof prepareRescoreUpdateStmt> | null,
   acc: RescoreAccumulator
 ): void {
   const tenderSemanticText = buildTenderEmbeddingText(tender);
@@ -167,6 +168,13 @@ function rescoreSingleTender(
     tender.ingestion_status === nextIngestionStatus;
   if (unchanged) return;
 
+  const wasHidden = tender.ingestion_status === 'awaiting_scope';
+  if (!updateStmt) {
+    if (!wasHidden && nextIngestionStatus === 'awaiting_scope') acc.leaving.push(toMove(tender));
+    else if (wasHidden && nextIngestionStatus === 'ready') acc.returning.push(toMove(tender));
+    return;
+  }
+
   updateStmt.run(
     nextTracksJson,
     nextKeywordsJson,
@@ -178,7 +186,6 @@ function rescoreSingleTender(
     tender.id
   );
 
-  const wasHidden = tender.ingestion_status === 'awaiting_scope';
   if (!wasHidden && nextIngestionStatus === 'awaiting_scope') {
     acc.leaving.push(toMove(tender));
     const miss = describeTrackMiss(explainTrackMiss(listing, tracks));
@@ -238,15 +245,30 @@ export function reScoreTendersAgainstTracks(): RescoreResult {
  * between chunks so incoming HTTP requests remain responsive.
  */
 export async function reScoreTendersAgainstTracksAsync(batchSize: number = 100): Promise<RescoreResult> {
+  return runChunkedRescore(prepareActiveTracks(getMatchTracks()), batchSize, false);
+}
+
+/**
+ * Read-only re-score for the keyword-change preview (DA-2): what a save with these tracks would
+ * move, computed in chunks that yield to the event loop, writing nothing.
+ */
+export function previewRescoreAsync(tracks: ActiveTrackInput[], batchSize: number = 100): Promise<RescoreResult> {
+  return runChunkedRescore(tracks, batchSize, true);
+}
+
+async function runChunkedRescore(
+  tracks: ActiveTrackInput[],
+  batchSize: number,
+  dryRun: boolean
+): Promise<RescoreResult> {
   const safeBatchSize = Math.max(1, Math.floor(batchSize));
-  const tracks = prepareActiveTracks(getMatchTracks());
   const ids = (
     db
       .prepare("SELECT id FROM tenders WHERE COALESCE(ingestion_status, 'ready') != 'staging' ORDER BY rowid ASC")
       .all() as { id: string }[]
   ).map(r => r.id);
 
-  const updateStmt = prepareRescoreUpdateStmt();
+  const updateStmt = dryRun ? null : prepareRescoreUpdateStmt();
   const acc: RescoreAccumulator = { leaving: [], returning: [], keptEngaged: 0 };
 
   for (let i = 0; i < ids.length; i += safeBatchSize) {
@@ -271,7 +293,7 @@ export async function reScoreTendersAgainstTracksAsync(batchSize: number = 100):
   }
 
   const restoreTx = db.transaction(() => {
-    acc.returning.push(...returnMatchingFilteredTenders(tracks));
+    acc.returning.push(...returnMatchingFilteredTenders(tracks, { dryRun }));
   });
   restoreTx();
 

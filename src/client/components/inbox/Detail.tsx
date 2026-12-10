@@ -22,6 +22,9 @@ import { useTenderActions, readMutationError } from './tenderActions';
 export { asList };
 export { useTick, deadlineProvenance, humanReviewReason, getTenderDocProcessingState };
 
+/** How long a tender must stay selected before its documents are fetched automatically (CL-6). */
+export const AUTO_FETCH_DWELL_MS = 700;
+
 interface DetailProps {
   tender: Tender;
   corrigenda: CorrigendumLog[];
@@ -127,42 +130,47 @@ export function Detail({
       return;
     }
     let completed = false;
-    autoFetchedIds.add(tenderId);
     const controller = new AbortController();
     const targetTenderId = tenderId;
-    setFetchingDocs(true);
+    // Wait until the row has stayed selected for a moment, so holding j/k through the list does not
+    // start a server-side download for every row passed over (CL-6).
+    const dwell = setTimeout(() => {
+      autoFetchedIds.add(targetTenderId);
+      setFetchingDocs(true);
 
-    void apiMutate<{ expired?: boolean; message?: string; tender?: Tender }>(
-      `/api/tenders/${targetTenderId}/fetch-documents`,
-      'POST',
-      { forceRefresh: false },
-      { signal: controller.signal }
-    )
-      .then(data => {
-        if (controller.signal.aborted) return;
-        completed = true;
-        if (data.expired) {
-          if (prevTenderIdRef.current === targetTenderId) {
-            setAiStatusMessage({ text: data.message || 'Deadline has passed: tender removed from the Inbox.' });
+      void apiMutate<{ expired?: boolean; message?: string; tender?: Tender }>(
+        `/api/tenders/${targetTenderId}/fetch-documents`,
+        'POST',
+        { forceRefresh: false },
+        { signal: controller.signal }
+      )
+        .then(data => {
+          if (controller.signal.aborted) return;
+          completed = true;
+          if (data.expired) {
+            if (prevTenderIdRef.current === targetTenderId) {
+              setAiStatusMessage({ text: data.message || 'Deadline has passed: tender removed from the Inbox.' });
+            }
+            onTenderDeletedRef.current?.(targetTenderId);
+          } else if (data.tender) {
+            if (prevTenderIdRef.current === targetTenderId) {
+              setCurrentTender(data.tender);
+            }
+            onTenderUpdatedRef.current?.(data.tender);
           }
-          onTenderDeletedRef.current?.(targetTenderId);
-        } else if (data.tender) {
-          if (prevTenderIdRef.current === targetTenderId) {
-            setCurrentTender(data.tender);
+        })
+        .catch(() => {
+          autoFetchedIds.delete(targetTenderId);
+        })
+        .finally(() => {
+          if (!controller.signal.aborted && prevTenderIdRef.current === targetTenderId) {
+            setFetchingDocs(false);
           }
-          onTenderUpdatedRef.current?.(data.tender);
-        }
-      })
-      .catch(() => {
-        autoFetchedIds.delete(targetTenderId);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted && prevTenderIdRef.current === targetTenderId) {
-          setFetchingDocs(false);
-        }
-      });
+        });
+    }, AUTO_FETCH_DWELL_MS);
 
     return () => {
+      clearTimeout(dwell);
       controller.abort();
       if (!completed) {
         autoFetchedIds.delete(targetTenderId);

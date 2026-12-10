@@ -3,7 +3,7 @@ import { MoveRight, Paperclip, TriangleAlert } from 'lucide-react';
 import { Tender, OpportunityStatus, DocumentQueueStatus } from '../../../shared/types';
 import { Chip, DeadlineChip, DocStatusChip, LoadingRegion, MenuButton, Skeleton } from '../../ui';
 import { deadlineProvenance, getTenderDocProcessingState, useTick } from '../inbox';
-import { BOARD_COLUMNS, DAY, MOVE_TARGETS, adjacentStatus, elapsedShare, stageOf } from './pipelineModel.js';
+import { BOARD_COLUMNS, DAY, MOVE_TARGETS, adjacentStatus, elapsedShare, stageOf } from './pipelineModel';
 
 /** Kanban board view of the pipeline: cards, drop zones and the loading skeleton. */
 
@@ -25,7 +25,8 @@ export function ElapsedBar({ tender }: { tender: Tender }) {
 
 export interface CardProps {
   tender: Tender;
-  docQueue?: DocumentQueueStatus;
+  /** Whether the document queue is working on this tender (a boolean, so SSE updates skip unchanged cards). */
+  inActiveQueue?: boolean;
   /** These three take the tender (or its id), so one stable function serves every card. */
   onOpen: (t: Tender) => void;
   onMove: (t: Tender, status: OpportunityStatus) => void;
@@ -34,10 +35,17 @@ export interface CardProps {
 }
 
 /** Memoised: a card re-renders only when its own tender, queue state or drag state changes. */
-export const Card = memo(function Card({ tender, docQueue, onOpen, onMove, onDragChange, dragging }: CardProps) {
+export const Card = memo(function Card({
+  tender,
+  inActiveQueue = false,
+  onOpen,
+  onMove,
+  onDragChange,
+  dragging
+}: CardProps) {
   const open = tender.pipeline_status === 'Under Review' || tender.pipeline_status === 'Preparing Bid';
   const provenance = deadlineProvenance(tender);
-  const docState = getTenderDocProcessingState(tender, docQueue);
+  const docState = getTenderDocProcessingState(tender, inActiveQueue);
   return (
     <div
       draggable
@@ -194,7 +202,7 @@ export function DropZone({
           <Card
             key={t.id}
             tender={t}
-            docQueue={props.docQueue}
+            inActiveQueue={props.docQueue?.activeTenderIds?.includes(t.id) ?? false}
             onOpen={props.onOpen}
             onMove={props.onMove}
             onDragChange={props.setDragId}

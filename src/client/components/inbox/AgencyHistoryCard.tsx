@@ -14,6 +14,10 @@ const OUTCOME_LABELS: Array<{ status: OpportunityStatus; label: string }> = [
 
 type LoadResult = { tenderId: string; summary: AgencyHistorySummary | null; failed: boolean };
 
+/** Summaries already loaded this session, so revisiting a tender does not fetch again (CL-6). */
+const historyCache = new Map<string, AgencyHistorySummary>();
+const HISTORY_CACHE_MAX = 200;
+
 function isSummary(value: unknown): value is AgencyHistorySummary {
   return (
     typeof value === 'object' &&
@@ -49,9 +53,14 @@ export function AgencyHistoryCard({
 
   useEffect(() => {
     if (!expanded) return;
+    if (historyCache.has(tenderId)) return;
     let cancelled = false;
     apiJson<unknown>(`/api/tenders/${encodeURIComponent(tenderId)}/agency-history`)
       .then(data => {
+        if (isSummary(data)) {
+          historyCache.set(tenderId, data);
+          if (historyCache.size > HISTORY_CACHE_MAX) historyCache.delete(historyCache.keys().next().value as string);
+        }
         if (!cancelled) setResult({ tenderId, summary: isSummary(data) ? data : null, failed: !isSummary(data) });
       })
       .catch(() => {
@@ -62,7 +71,9 @@ export function AgencyHistoryCard({
     };
   }, [tenderId, expanded]);
 
-  const current = result?.tenderId === tenderId ? result : null;
+  const cachedSummary = historyCache.get(tenderId);
+  const current =
+    result?.tenderId === tenderId ? result : cachedSummary ? { tenderId, summary: cachedSummary, failed: false } : null;
   const summary = current?.summary ?? null;
   const bodyId = `agency-history-${tenderId}`;
 

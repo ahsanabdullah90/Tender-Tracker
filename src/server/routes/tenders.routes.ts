@@ -14,6 +14,7 @@ import type { Schema } from './validation.js';
 import {
   getAllTenders,
   getTenderById,
+  tenderExists,
   updateTenderStatus,
   recordTriageDecision,
   updateTenderNotes,
@@ -55,7 +56,9 @@ const listTendersQuerySchema = v.object({
   bookmarkedOnly: v.optional(v.queryBoolean()),
   corrigendumOnly: v.optional(v.queryBoolean()),
   unreadOnly: v.optional(v.queryBoolean()),
-  excludeExpired: v.optional(v.queryBoolean())
+  excludeExpired: v.optional(v.queryBoolean()),
+  limit: v.optional(v.number({ coerce: true, integer: true, min: 1, max: 1000 })),
+  fields: v.optional(v.oneOf(['full', 'summary'] as const))
 });
 
 const updateStatusSchema = v.object({
@@ -164,7 +167,9 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
         bookmarkedOnly: query.bookmarkedOnly,
         corrigendumOnly: query.corrigendumOnly,
         unreadOnly: query.unreadOnly,
-        excludeExpired: query.excludeExpired
+        excludeExpired: query.excludeExpired,
+        limit: query.limit,
+        fields: query.fields
       });
       res.json(tenders);
     })
@@ -214,8 +219,7 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
   });
 
   router.delete('/:id', (req, res) => {
-    const tender = getTenderById(req.params.id);
-    if (!tender) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+    if (!tenderExists(req.params.id)) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
     const result = deleteTenders([req.params.id], 'user');
     res.json({ success: true, deleted: result.deletedCount, id: req.params.id });
   });
@@ -373,14 +377,12 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
 
   // Phase 4: Bid Team (Lead + JV) & Compliance Gap Analysis
   router.get('/:id/bid-team', (req: Request, res: Response) => {
-    const tender = getTenderById(req.params.id);
-    if (!tender) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+    if (!tenderExists(req.params.id)) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
     res.json({ members: getTenderBidTeam(req.params.id) });
   });
 
   router.put('/:id/bid-team', validateBody(updateBidTeamSchema), (req: Request, res: Response) => {
-    const tender = getTenderById(req.params.id);
-    if (!tender) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+    if (!tenderExists(req.params.id)) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
     const { members } = getValidatedBody<InferSchema<typeof updateBidTeamSchema>>(res, req);
     try {
       const updated = setTenderBidTeam(req.params.id, members);
@@ -397,8 +399,7 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
   router.post(
     '/:id/gaps',
     asyncHandler(async (req: Request, res: Response) => {
-      const tender = getTenderById(req.params.id);
-      if (!tender) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+      if (!tenderExists(req.params.id)) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
       const report = await analyzeTenderComplianceGaps(req.params.id);
       if (!report) return sendError(res, 500, 'Could not generate compliance gap report', 'INTERNAL_ERROR');
       res.json({ success: true, gap_report: report, tender: getTenderById(req.params.id) });

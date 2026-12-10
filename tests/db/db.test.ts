@@ -726,15 +726,15 @@ describe('Database and Repository Layer', () => {
       expect(backups.map(b => b.name)).toContain(result?.name);
     });
 
-    it('returns storage stats including total bytes and passed tender counts', () => {
-      const stats = getStorageStats();
+    it('returns storage stats including total bytes and passed tender counts', async () => {
+      const stats = await getStorageStats();
       expect(typeof stats.total_bytes).toBe('number');
       expect(typeof stats.passed_bytes).toBe('number');
       expect(typeof stats.passed_tenders).toBe('number');
       expect(typeof stats.tenders_with_documents).toBe('number');
     });
 
-    it('prunes dossiers for passed tenders', () => {
+    it('prunes dossiers for passed tenders', async () => {
       // Create a test dossier directory and dummy file for a passed tender
       const passedId = 't-passed-1';
       const tenderDossierDir = path.join(DOSSIERS_DIR, passedId);
@@ -766,7 +766,7 @@ describe('Database and Repository Layer', () => {
       `
       ).run();
 
-      const stats = getStorageStats();
+      const stats = await getStorageStats();
       expect(stats.passed_bytes).toBeGreaterThan(0);
 
       const result2 = pruneDossiersForPassed();

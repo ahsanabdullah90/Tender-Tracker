@@ -113,7 +113,10 @@ export function restoreFilteredTender(id: string, options: RestoreFilteredOption
  * by keyword returns to the Inbox without waiting for a scan (docs/13 MATCH-7). Rows whose
  * tender row still exists are left to the tender re-score. Returns the listings brought back.
  */
-export function returnMatchingFilteredTenders(activeTracks: ActiveTrackInput[]): KeywordChangeTender[] {
+export function returnMatchingFilteredTenders(
+  activeTracks: ActiveTrackInput[],
+  options: { dryRun?: boolean } = {}
+): KeywordChangeTender[] {
   if (activeTracks.length === 0) return [];
   const rows = db
     .prepare(
@@ -148,12 +151,15 @@ export function returnMatchingFilteredTenders(activeTracks: ActiveTrackInput[]):
       { preparedTenderVector: null }
     );
     if (match.matchedTracks.length === 0) continue;
-    const restored = restoreFilteredTender(row.id, {
-      byOperator: false,
-      tracks: match.matchedTracks,
-      keywords: match.matchedKeywords,
-      matchScore: match.matchScore
-    });
+    // A dry run (keyword preview) reports the listing without restoring it.
+    const restored = options.dryRun
+      ? row.id
+      : restoreFilteredTender(row.id, {
+          byOperator: false,
+          tracks: match.matchedTracks,
+          keywords: match.matchedKeywords,
+          matchScore: match.matchScore
+        });
     if (restored) {
       returned.push({
         id: restored,

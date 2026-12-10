@@ -1,9 +1,13 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { OpportunityStatus, Tender } from '../../../shared/types';
 import type { TriageContext } from '../../../shared/triageTypes';
 import { apiMutate } from '../../utils/apiClient';
 import { errorMessageOf, type ToastApi } from '../../ui';
+import { createCoalescer } from '../../utils/coalesce';
+
+/** KPI refreshes after quick triage actions are merged into one request per window (CL-5). */
+const KPI_REFRESH_COALESCE_MS = 2000;
 
 export interface TenderActionDeps {
   setTenders: Dispatch<SetStateAction<Tender[]>>;
@@ -15,6 +19,9 @@ export interface TenderActionDeps {
 
 /** Tender actions shared by Today, Inbox, Pipeline and the stand-alone tender panel. */
 export function useTenderActions({ setTenders, fetchTenders, fetchKpis, fetchCorrigenda, toast }: TenderActionDeps) {
+  const kpiRefresh = useMemo(() => createCoalescer(() => void fetchKpis(), KPI_REFRESH_COALESCE_MS), [fetchKpis]);
+  useEffect(() => () => kpiRefresh.cancel(), [kpiRefresh]);
+
   const patchTender = (tenderId: string, changes: Partial<Tender>) =>
     setTenders(prev => prev.map(t => (t.id === tenderId ? { ...t, ...changes } : t)));
 
@@ -22,10 +29,10 @@ export function useTenderActions({ setTenders, fetchTenders, fetchKpis, fetchCor
   const updateStatus = async (tenderId: string, newStatus: OpportunityStatus, context?: TriageContext) => {
     try {
       await apiMutate(`/api/tenders/${tenderId}/status`, 'PATCH', { status: newStatus, ...context });
+      // The local patch is enough: each screen filters by stage on the client, so a tender that
+      // changed stage leaves the list without a full refetch (CL-5).
       patchTender(tenderId, { pipeline_status: newStatus });
-      void fetchKpis();
-      // Re-query so a tender that changed stage leaves the list it no longer belongs to.
-      void fetchTenders();
+      kpiRefresh.call();
     } catch (err) {
       console.error('Failed to update status:', err);
       throw err;

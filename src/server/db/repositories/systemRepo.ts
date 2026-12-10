@@ -1,8 +1,7 @@
 import fs from 'fs';
-import path from 'path';
 import { getPktDateKey } from '../../../shared/pktDate.js';
 import { DEFAULT_USD_TO_PKR_RATE } from '../../../shared/currency.js';
-import { getPathSizeBytes, resolveSafeSubdir } from '../../domain/fileUtils.js';
+import { getChildSizesAsync, getPathSizeBytes, resolveSafeSubdir } from '../../domain/fileUtils.js';
 import { db, DOSSIERS_DIR } from '../connection.js';
 import { deleteTenders, NOT_FIT_REVIEW_SQL, NOT_STAGING_SQL } from './tenderLifecycleRepo.js';
 import { getAppSetting, setAppSetting } from './appSettingsRepo.js';
@@ -229,9 +228,35 @@ export function getKpiStats() {
   };
 }
 
-export function getStorageStats() {
+/** Folder sizes under DOSSIERS_DIR, walked asynchronously and reused for a few minutes (DA-8). */
+let storageSizeCache: { at: number; sizes: Map<string, number> } | null = null;
+let storageSizeRefresh: Promise<void> | null = null;
+const STORAGE_SIZE_TTL_MS = 5 * 60_000;
+
+/** Re-walks the document folder once (concurrent callers share the walk). */
+export function refreshStorageSizes(): Promise<void> {
+  storageSizeRefresh ??= getChildSizesAsync(DOSSIERS_DIR)
+    .then(sizes => {
+      storageSizeCache = { at: Date.now(), sizes };
+    })
+    .finally(() => {
+      storageSizeRefresh = null;
+    });
+  return storageSizeRefresh;
+}
+
+/** Drops the cached folder sizes so the next read walks the folder again. */
+export function invalidateStorageSizes(): void {
+  storageSizeCache = null;
+}
+
+export async function getStorageStats() {
+  // The first read waits for the walk; later reads use the cached sizes and refresh in the background.
+  if (!storageSizeCache) await refreshStorageSizes();
+  else if (Date.now() - storageSizeCache.at > STORAGE_SIZE_TTL_MS) void refreshStorageSizes();
+  const sizes = storageSizeCache?.sizes ?? new Map<string, number>();
   const passed = db.prepare(`SELECT id FROM tenders WHERE pipeline_status = 'Passed'`).all() as { id: string }[];
-  const passedBytes = passed.reduce((sum, t) => sum + getPathSizeBytes(path.resolve(DOSSIERS_DIR, t.id)), 0);
+  const passedBytes = passed.reduce((sum, t) => sum + (sizes.get(t.id) ?? 0), 0);
   const withDocs = db
     .prepare(`SELECT COUNT(*) AS n FROM tenders WHERE cached_dossiers IS NOT NULL AND cached_dossiers != '[]'`)
     .get() as { n: number };
@@ -239,7 +264,7 @@ export function getStorageStats() {
     .prepare(`SELECT COUNT(*) AS n FROM tenders WHERE ingestion_status = 'awaiting_scope'`)
     .get() as { n: number };
   return {
-    total_bytes: getPathSizeBytes(DOSSIERS_DIR),
+    total_bytes: [...sizes.values()].reduce((sum, n) => sum + n, 0),
     passed_bytes: passedBytes,
     passed_tenders: passed.length,
     tenders_with_documents: withDocs.n,
@@ -262,6 +287,7 @@ export function pruneDossiersForPassed(): { freed_bytes: number; tenders: number
     ).run(id);
     count++;
   }
+  if (count > 0) invalidateStorageSizes();
   return { freed_bytes: freed, tenders: count };
 }
 

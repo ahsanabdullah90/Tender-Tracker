@@ -33,6 +33,36 @@ export function getPathSizeBytes(targetPath: string): number {
   }
 }
 
+async function getPathSizeBytesAsync(targetPath: string): Promise<number> {
+  try {
+    const st = await fs.promises.stat(targetPath);
+    if (!st.isDirectory()) return st.size || 0;
+    let total = 0;
+    for (const child of await fs.promises.readdir(targetPath)) {
+      total += await getPathSizeBytesAsync(path.resolve(targetPath, child));
+    }
+    return total;
+  } catch {
+    return 0; // Missing or unreadable entries count as empty.
+  }
+}
+
+/**
+ * Size of each direct child of `dir` (folders summed recursively), read with async fs calls so a
+ * large document store never blocks the event loop (DA-8). Returns an empty map when `dir` is missing.
+ */
+export async function getChildSizesAsync(dir: string): Promise<Map<string, number>> {
+  const sizes = new Map<string, number>();
+  let children: string[];
+  try {
+    children = await fs.promises.readdir(dir);
+  } catch {
+    return sizes; // No document folder yet.
+  }
+  for (const child of children) sizes.set(child, await getPathSizeBytesAsync(path.resolve(dir, child)));
+  return sizes;
+}
+
 export function getMimeTypeFromExt(filenameOrExt: string): string {
   const clean = (filenameOrExt || '').trim();
   const ext = (

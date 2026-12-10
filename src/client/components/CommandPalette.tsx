@@ -161,7 +161,10 @@ export function CommandPalette(props: CommandPaletteProps) {
     const controller = new AbortController();
     const timer = setTimeout(() => {
       setSearching(true);
-      apiJson<Tender[]>(`/api/tenders?search=${encodeURIComponent(tenderQuery)}`, { signal: controller.signal })
+      apiJson<Tender[]>(
+        `/api/tenders?search=${encodeURIComponent(tenderQuery)}&limit=${TENDER_RESULT_LIMIT}&fields=summary`,
+        { signal: controller.signal }
+      )
         .then(rows => setTenders(Array.isArray(rows) ? rows.slice(0, TENDER_RESULT_LIMIT) : []))
         .catch(() => {
           /* aborted or offline: the commands still work */

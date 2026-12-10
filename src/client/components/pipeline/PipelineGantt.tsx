@@ -3,7 +3,7 @@ import { CalendarPlus } from 'lucide-react';
 import { Tender } from '../../../shared/types';
 import { EmptyState, Panel } from '../../ui';
 import { useTick } from '../inbox';
-import { DAY, isOutcome, stageOf } from './pipelineModel.js';
+import { DAY, isOutcome, stageOf } from './pipelineModel';
 
 /** Gantt view of the pipeline: per-tender timeline rows on a 5, 8 or 12 week axis. */
 

@@ -10,8 +10,9 @@ import {
   type KeywordGroupSnapshot
 } from '../../../shared/keywordChangeTypes.js';
 import { deleteDomainTrack, getAllDomainTracks, saveDomainTrack } from './tracksRepo.js';
-import { getCommonIgnoreWords, setCommonIgnoreWords } from './trackRulesRepo.js';
-import { reScoreTendersAgainstTracks, type RescoreResult } from './trackRescoreRepo.js';
+import { getCommonIgnoreWords, getMatchTracks, setCommonIgnoreWords } from './trackRulesRepo.js';
+import { previewRescoreAsync, reScoreTendersAgainstTracks } from './trackRescoreRepo.js';
+import { prepareActiveTracks, type ActiveTrackInput } from '../../domain/trackMatcher.js';
 
 /**
  * Keyword changes with a preview, a history and an undo (docs/13 MATCH-8). Every save or delete
@@ -177,25 +178,27 @@ const previewSide = (moved: KeywordChangeTender[]) => ({
 });
 
 /**
- * Works out what the changes would do without saving them: the changes and the re-score run
- * inside a transaction that is always rolled back, so the preview is exactly what a save does.
+ * Works out what the changes would do without saving them. The changes are written inside a
+ * transaction that is always rolled back, just long enough to read the resulting groups; the
+ * re-score then runs read-only, in chunks that yield to the event loop (DA-2), with the same
+ * rules a save applies.
  */
-export function previewKeywordChanges(changes: KeywordChangeRequest[]): KeywordChangePreview {
-  let result: RescoreResult | null = null;
+export async function previewKeywordChanges(changes: KeywordChangeRequest[]): Promise<KeywordChangePreview> {
+  let tracks: ActiveTrackInput[] = [];
   try {
     db.transaction(() => {
       writeGroupChanges(changes);
-      result = reScoreTendersAgainstTracks();
+      tracks = prepareActiveTracks(getMatchTracks());
       throw new PreviewRollback();
     })();
   } catch (err) {
     if (!(err instanceof PreviewRollback)) throw err;
   }
-  const done = result as RescoreResult | null;
+  const done = await previewRescoreAsync(tracks);
   return {
-    leaving: previewSide(done?.leaving ?? []),
-    returning: previewSide(done?.returning ?? []),
-    keptEngaged: done?.keptEngaged ?? 0
+    leaving: previewSide(done.leaving),
+    returning: previewSide(done.returning),
+    keptEngaged: done.keptEngaged
   };
 }
 
