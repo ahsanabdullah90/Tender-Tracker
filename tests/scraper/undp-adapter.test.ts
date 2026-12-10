@@ -8,7 +8,11 @@ import { formatClosingDate, parseUndpDateString, parseUndpPublishDate } from '..
 import { isDetailPageDiscoveryUrl, isUndpDetailDiscoveryUrl } from '../../src/server/domain/detailDiscovery.js';
 import { isDownloadableCandidateUrl, isUndpSharepointDownloadUrl } from '../../src/shared/documentUtils.js';
 import { deriveDossierLabel } from '../../src/server/services/dossierManager.js';
-import { buildUndpSharepointDownloadUrl } from '../../src/server/services/undpSharepointClient.js';
+import {
+  buildUndpSharepointDownloadUrl,
+  extractUndpSharepointFileRefs,
+  resolveUndpSharepointQuery
+} from '../../src/server/services/undpSharepointClient.js';
 import {
   configureCrawlerPorts,
   parsePortalHtml,
@@ -325,5 +329,41 @@ describe('UNDP Procurement Notices Adapter & Timezone Conversion', () => {
     expect(isUndpSharepointDownloadUrl(dlUrl)).toBe(true);
     expect(isDownloadableCandidateUrl(dlUrl)).toBe(true);
     expect(deriveDossierLabel(dlUrl)).toBe('UNDP RFP 2026 265 Annex1');
+  });
+
+  it('reads SharePoint file rows from the top-level Row array that RenderListDataAsStream returns', () => {
+    // Shape captured from the live Docs-Public list on 2026-12-10 (fields trimmed).
+    const live = {
+      Row: [
+        { FSObjType: '1', FileRef: '/sites/Docs-Public/Procurement/Sourcing/UNDP-PAK-01719' },
+        { FSObjType: '0', FileRef: '/sites/Docs-Public/Procurement/Sourcing/207689135_General Instructions.pdf' },
+        { FSObjType: '0', FileRef: '/sites/Docs-Public/Procurement/Sourcing/207705576_RFP.docx' },
+        { FSObjType: '0', FileRef: '/sites/Docs-Public/Procurement/Sourcing/TokenAcquired.txt' },
+        { FSObjType: '0', FileRef: '/sites/Docs-Public/Procurement/Sourcing/207705576_RFP.docx' }
+      ],
+      FirstRow: 1,
+      LastRow: 5
+    };
+    expect(extractUndpSharepointFileRefs(live)).toEqual([
+      '/sites/Docs-Public/Procurement/Sourcing/207689135_General Instructions.pdf',
+      '/sites/Docs-Public/Procurement/Sourcing/207705576_RFP.docx'
+    ]);
+    const wrapped = { ListData: { Row: [{ FSObjType: '0', FileRef: '/x/a.pdf' }] } };
+    expect(extractUndpSharepointFileRefs(wrapped)).toEqual(['/x/a.pdf']);
+    expect(extractUndpSharepointFileRefs({ d: { RenderListDataAsStream: { Row: [] } } })).toEqual([]);
+    expect(extractUndpSharepointFileRefs(null)).toEqual([]);
+  });
+
+  it('queries an amended notice under its suffixed negotiation number from the notice link', () => {
+    const allItemsUrl =
+      'https://undp.sharepoint.com/sites/Docs-Public/Procurement/Forms/AllItems.aspx?FilterField1=NegotiationNumber&FilterValue1=UNDP-PAK-01762,1';
+    expect(resolveUndpSharepointQuery({ allItemsUrl, negotiationNumber: 'UNDP-PAK-01762' })).toEqual({
+      negotiationNumber: 'UNDP-PAK-01762,1',
+      filterField: 'NegotiationNumber',
+      listDecodedPath: '/sites/Docs-Public/Procurement'
+    });
+    expect(resolveUndpSharepointQuery({ negotiationNumber: 'UNDP-PAK-01759' }).negotiationNumber).toBe(
+      'UNDP-PAK-01759'
+    );
   });
 });
