@@ -10,7 +10,7 @@ import { resolveSafeSubdir } from '../domain/fileUtils.js';
 import { readSealedBrowserState } from './hitlSessionStore.js';
 import { getHumanJitterDelay, HUMAN_CHROME_HEADERS } from './baseScraper.js';
 import type { ScanDepth } from '../../shared/types.js';
-import { extractTenderListFromHtmlWithAI } from '../services/ocrService.js';
+import { extractListWithAiFallback } from './aiListFallback.js';
 import {
   getCrawlerPorts,
   isUsingRealFetchTransport,
@@ -124,7 +124,8 @@ export async function scrapePortal(
         const errInfo = `${err?.message || ''} ${err?.code || ''}`;
         const isTimeout = /timeout|timed out|ETIMEDOUT|ESOCKETTIMEDOUT/i.test(errInfo);
         if (isTimeout && attempt < maxRetries) {
-          const backoffMs = attempt === 0 ? 30000 : 120000;
+          // Short waits: real outages are handled by the network monitor, not by holding a scan slot (SCR-5).
+          const backoffMs = attempt === 0 ? 3000 : 10000;
           console.log(
             `[Crawler] Timed out fetching ${portal.id}, retrying attempt ${attempt + 1}/${maxRetries} after backoff...`
           );
@@ -178,14 +179,21 @@ export async function scrapePortal(
   if (result.items.length === 0 && !result.hitlRequired && !hasEmptyTenderTableState(html)) {
     if (hasProcurementSignals(html)) {
       const compacted = compactHtmlForAiExtraction(html, portal.baseUrl);
-      const aiItems = await extractTenderListFromHtmlWithAI({
+      const aiItems = await extractListWithAiFallback({
+        portalId: portal.id,
         compactedHtml: compacted,
         portalName: portal.name,
         baseUrl: portal.baseUrl,
         tendersUrl: portal.tendersUrl
       });
       if (aiItems.length > 0) {
-        return { items: sanitizeScrapedItems(aiItems, portal), hitlRequired: false, pagesScanned: 1 };
+        // Flagged so portal health still counts a zero-selector yield (SCR-4).
+        return {
+          items: sanitizeScrapedItems(aiItems, portal),
+          hitlRequired: false,
+          pagesScanned: 1,
+          usedAiFallback: true
+        };
       }
     }
   }

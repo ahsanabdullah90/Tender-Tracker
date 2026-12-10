@@ -37,3 +37,22 @@ export function setAppSetting(key: string, value: string | null): void {
     ).run(key, SECRET_SETTING_KEYS.has(key) ? sealSecret(value.trim()) : value.trim());
   }
 }
+
+/**
+ * Memoizes a settings read until the database is next written (AI-14). The stamp is SQLite's
+ * `total_changes()` for this connection, so any write (a saved setting, a restore, raw SQL in a
+ * test) recomputes on the next call; `envNames` are environment variables the value also depends on.
+ */
+export function memoizeUntilWrite<T>(compute: () => T, envNames: readonly string[] = []): () => T {
+  let cached: { stamp: number; env: string; value: T } | null = null;
+  return () => {
+    const stamp = (totalChangesStmt.get() as { n: number }).n;
+    const env = envNames.map(name => process.env[name] ?? '').join('\u0000');
+    if (cached && cached.stamp === stamp && cached.env === env) return cached.value;
+    const value = compute();
+    cached = { stamp, env, value };
+    return value;
+  };
+}
+
+const totalChangesStmt = db.prepare('SELECT total_changes() AS n');

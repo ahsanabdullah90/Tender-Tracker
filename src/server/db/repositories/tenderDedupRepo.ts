@@ -1,4 +1,4 @@
-﻿import fs from 'fs';
+import fs from 'fs';
 import path from 'path';
 import type Database from 'better-sqlite3';
 import { db, safeJsonParse } from '../connection.js';
@@ -45,6 +45,9 @@ export function backfillReferenceNorms(database: Database.Database = db): { norm
   return { normalized, cleared };
 }
 
+const DEDUP_COLUMNS = `id, canonical_id, reference_no, title, organization, closing_date, embedding, portal_id,
+  description, cached_dossiers, pipeline_status, is_bookmarked`;
+
 export interface DedupCandidateRow {
   id: string;
   canonical_id: string;
@@ -69,13 +72,16 @@ export function findTendersByReferenceNorm(referenceNorm: string): DedupCandidat
   return db
     .prepare(
       `
-    SELECT id, canonical_id, reference_no, title, organization, closing_date, embedding, portal_id,
-           description, cached_dossiers, pipeline_status, is_bookmarked
+    SELECT ${DEDUP_COLUMNS}
     FROM tenders
-    WHERE (reference_norm = ?
-        -- Rows written before reference_norm existed (or by direct SQL) are matched on the fly.
-        OR (reference_norm IS NULL AND reference_no IS NOT NULL
-            AND LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(reference_no, '-', ''), '/', ''), ' ', ''), '_', ''), '.', ''), char(9), ''), '(', ''), ')', ''), '&', ''), ',', '')) = ?))
+    WHERE reference_norm = ? AND COALESCE(ingestion_status, 'ready') != 'awaiting_scope'
+    UNION ALL
+    -- Rows written before reference_norm existed (or by direct SQL) are matched on the fly. Two
+    -- branches, so both use idx_tenders_reference_norm instead of scanning the table (DA-6).
+    SELECT ${DEDUP_COLUMNS}
+    FROM tenders
+    WHERE reference_norm IS NULL AND reference_no IS NOT NULL
+      AND LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(reference_no, '-', ''), '/', ''), ' ', ''), '_', ''), '.', ''), char(9), ''), '(', ''), ')', ''), '&', ''), ',', '')) = ?
       AND COALESCE(ingestion_status, 'ready') != 'awaiting_scope'
   `
     )
@@ -103,24 +109,24 @@ export function findDedupCandidates(
     return db
       .prepare(
         `
-      SELECT id, canonical_id, reference_no, title, organization, closing_date, embedding, portal_id,
-             description, cached_dossiers, pipeline_status, is_bookmarked
+      SELECT ${DEDUP_COLUMNS}
       FROM tenders
       WHERE (
-        (closing_date IS NOT NULL AND ABS(julianday(closing_date) - julianday(?)) <= 1.5)
+        -- The date-prefix range lets idx_tenders_closing narrow the rows; the julianday test is exact (DA-6).
+        (closing_date >= date(?, '-2 days') AND closing_date < date(?, '+3 days')
+          AND ABS(julianday(closing_date) - julianday(?)) <= 1.5)
         OR (closing_date IS NULL AND created_at >= datetime('now', '-30 days'))
       )
       ${scopeClause}
       ${portalClause}
     `
       )
-      .all(closingDate, ...portalParams) as DedupCandidateRow[];
+      .all(closingDate, closingDate, closingDate, ...portalParams) as DedupCandidateRow[];
   }
   return db
     .prepare(
       `
-    SELECT id, canonical_id, reference_no, title, organization, closing_date, embedding, portal_id,
-           description, cached_dossiers, pipeline_status, is_bookmarked
+    SELECT ${DEDUP_COLUMNS}
     FROM tenders
     WHERE (
       (closing_date IS NULL AND created_at >= datetime('now', '-14 days'))

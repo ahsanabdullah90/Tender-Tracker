@@ -141,28 +141,31 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
   // 3. Backups & Storage
   registerBackupRoutes(router, ctx);
 
-  router.get('/storage', (_req, res) => {
-    const digestSettings = getDigestSettings();
-    res.json({
-      ...getStorageStats(),
-      // One entry per AI connection (masked keys only) and which connection each AI feature uses.
-      ai_connections: buildAiConnectionsSummary(),
-      ai_tool_models: getTextAiToolModels(),
-      ai_fit: buildFitStatus(),
-      ...buildVisionStatus(),
-      session_logs: listSessionLogs(),
-      failed_doc_jobs: listFailedDocumentJobs(50),
-      retention: getRetentionStatus(),
-      ingest_budgets: getIngestBudgetSettings(),
-      ai_usage: getAiUsageSummary(30),
-      usd_to_pkr_rate: getUsdToPkrRate(),
-      toast_alerts: getToastAlertSettings(),
-      digest: {
-        settings: digestSettings,
-        summary: getAlertsDigest(digestSettings.withinHours)
-      }
-    });
-  });
+  router.get(
+    '/storage',
+    asyncHandler(async (_req, res) => {
+      const digestSettings = getDigestSettings();
+      res.json({
+        ...(await getStorageStats()),
+        // One entry per AI connection (masked keys only) and which connection each AI feature uses.
+        ai_connections: buildAiConnectionsSummary(),
+        ai_tool_models: getTextAiToolModels(),
+        ai_fit: buildFitStatus(),
+        ...buildVisionStatus(),
+        session_logs: listSessionLogs(),
+        failed_doc_jobs: listFailedDocumentJobs(50),
+        retention: getRetentionStatus(),
+        ingest_budgets: getIngestBudgetSettings(),
+        ai_usage: getAiUsageSummary(30),
+        usd_to_pkr_rate: getUsdToPkrRate(),
+        toast_alerts: getToastAlertSettings(),
+        digest: {
+          settings: digestSettings,
+          summary: getAlertsDigest(digestSettings.withinHours)
+        }
+      });
+    })
+  );
 
   router.post('/dossiers/prune-passed', (_req, res) => res.json(pruneDossiersForPassed()));
 

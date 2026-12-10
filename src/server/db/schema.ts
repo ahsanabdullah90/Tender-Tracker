@@ -13,6 +13,7 @@ import { KEYWORD_MIGRATIONS } from './schemaKeywordMigrations.js';
 import { TRIAGE_MIGRATIONS } from './schemaTriageMigrations.js';
 import { AI_USAGE_MIGRATIONS } from './schemaAiUsageMigrations.js';
 import { FIT_MIGRATIONS } from './schemaFitMigrations.js';
+import { PERF_MIGRATIONS } from './schemaPerfMigrations.js';
 export { runAuditCleanupOnce, runAuditCleanup } from './auditCleanup.js';
 export { seedDefaultDomainTracks, seedPortalHealth } from './seeders.js';
 
@@ -363,7 +364,8 @@ export const SCHEMA_MIGRATIONS: readonly Migration[] = [
   ...KEYWORD_MIGRATIONS,
   ...TRIAGE_MIGRATIONS,
   ...AI_USAGE_MIGRATIONS,
-  ...FIT_MIGRATIONS
+  ...FIT_MIGRATIONS,
+  ...PERF_MIGRATIONS
 ];
 
 export const LATEST_SCHEMA_VERSION = SCHEMA_MIGRATIONS.length;

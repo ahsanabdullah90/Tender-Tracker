@@ -17,6 +17,7 @@ export {
   buildFts5PrefixQuery,
   getAllTenders,
   getTenderById,
+  tenderExists,
   getTenderExtractedText,
   getPortalTenderSummary
 } from './tenderQueriesRepo.js';
@@ -209,25 +210,31 @@ export function updateTenderResultDate(id: string, date: string | null): boolean
   return res.changes > 0;
 }
 
-export function updateTenderFields(
-  id: string,
-  fields: Partial<{
-    title: string;
-    organization: string;
-    reference_no: string | null;
-    closing_date: string | null;
-    closing_date_formatted: string;
-    estimated_value: string | null;
-    description: string;
-    direct_url: string;
-    location: string | null;
-    cached_dossiers: CachedDossier[];
-    has_corrigendum: number;
-    deadline_source?: string | null;
-    deadline_confidence?: string | null;
-    bid_brief?: BidBrief | null;
-  }>
-): Tender | null {
+export type TenderFieldUpdates = Partial<{
+  title: string;
+  organization: string;
+  reference_no: string | null;
+  closing_date: string | null;
+  closing_date_formatted: string;
+  estimated_value: string | null;
+  description: string;
+  direct_url: string;
+  location: string | null;
+  cached_dossiers: CachedDossier[];
+  has_corrigendum: number;
+  deadline_source?: string | null;
+  deadline_confidence?: string | null;
+  bid_brief?: BidBrief | null;
+}>;
+
+/** Edits a tender's fields in one transaction, so 
+eference_norm never drifts from 
+eference_no (DA-5). */
+export function updateTenderFields(id: string, fields: TenderFieldUpdates): Tender | null {
+  return db.transaction(() => updateTenderFieldsInTx(id, fields))();
+}
+
+function updateTenderFieldsInTx(id: string, fields: TenderFieldUpdates): Tender | null {
   const existing = getTenderById(id);
   if (!existing) return null;
 

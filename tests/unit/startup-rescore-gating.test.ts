@@ -97,7 +97,12 @@ describe('startServer startup rescoring gating', () => {
   }
 
   it('skips reScoreTendersAgainstTracksAsync when backfill updates 0 tenders and 0 tracks', async () => {
-    mockBackfillModelEmbeddings.mockResolvedValue({ skipped: false, tendersUpdated: 0, tracksUpdated: 0 });
+    mockBackfillModelEmbeddings.mockResolvedValue({
+      skipped: false,
+      tendersUpdated: 0,
+      tracksUpdated: 0,
+      chunksUpdated: 0
+    });
     await launchWithMockCtx();
 
     expect(mockBackfillModelEmbeddings).toHaveBeenCalledWith(1000);
@@ -105,7 +110,12 @@ describe('startServer startup rescoring gating', () => {
   });
 
   it('skips reScoreTendersAgainstTracksAsync when backfill is skipped', async () => {
-    mockBackfillModelEmbeddings.mockResolvedValue({ skipped: true, tendersUpdated: 0, tracksUpdated: 0 });
+    mockBackfillModelEmbeddings.mockResolvedValue({
+      skipped: true,
+      tendersUpdated: 0,
+      tracksUpdated: 0,
+      chunksUpdated: 0
+    });
     await launchWithMockCtx();
 
     expect(mockBackfillModelEmbeddings).toHaveBeenCalledWith(1000);
@@ -113,7 +123,12 @@ describe('startServer startup rescoring gating', () => {
   });
 
   it('runs reScoreTendersAgainstTracksAsync(100) when backfill updates tenders', async () => {
-    mockBackfillModelEmbeddings.mockResolvedValue({ skipped: false, tendersUpdated: 3, tracksUpdated: 0 });
+    mockBackfillModelEmbeddings.mockResolvedValue({
+      skipped: false,
+      tendersUpdated: 3,
+      tracksUpdated: 0,
+      chunksUpdated: 0
+    });
     await launchWithMockCtx();
 
     expect(mockBackfillModelEmbeddings).toHaveBeenCalledWith(1000);
@@ -121,7 +136,12 @@ describe('startServer startup rescoring gating', () => {
   });
 
   it('runs reScoreTendersAgainstTracksAsync(100) when backfill updates tracks', async () => {
-    mockBackfillModelEmbeddings.mockResolvedValue({ skipped: false, tendersUpdated: 0, tracksUpdated: 1 });
+    mockBackfillModelEmbeddings.mockResolvedValue({
+      skipped: false,
+      tendersUpdated: 0,
+      tracksUpdated: 1,
+      chunksUpdated: 0
+    });
     await launchWithMockCtx();
 
     expect(mockBackfillModelEmbeddings).toHaveBeenCalledWith(1000);

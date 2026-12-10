@@ -56,6 +56,7 @@ import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
 import { parseEpmsDetailHtml } from '../../src/server/scrapers/portalParsers.js';
 import { deriveDossierLabel } from '../../src/server/services/dossierManager.js';
 import type { RawScrapedItem } from '../../src/server/scrapers/crawlerEngine.js';
+import { clearAiListFallbackCache } from '../../src/server/scrapers/aiListFallback.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -66,6 +67,7 @@ describe('Crawler Engine & Scraper Pipeline', () => {
     initDatabase();
     scanState.reset();
     resetCrawlerPorts();
+    clearAiListFallbackCache();
     db.prepare('DELETE FROM corrigendum_logs').run();
     db.prepare('DELETE FROM pipeline_audit_logs').run();
     db.prepare('DELETE FROM tenders').run();

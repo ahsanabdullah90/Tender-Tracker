@@ -1,4 +1,5 @@
 import {
+  isAiConnectionAllowedNow,
   isValidAiProcessingWindowMode,
   sanitizeAiProcessingWindows,
   type AiProcessingWindowConfig
@@ -21,7 +22,7 @@ import {
   type AiToolRouteConfig,
   type AiToolRoutingMap
 } from '../../../shared/aiTools.js';
-import { getAppSetting, setAppSetting } from './appSettingsRepo.js';
+import { getAppSetting, memoizeUntilWrite, setAppSetting } from './appSettingsRepo.js';
 import { getAiConnectionConfig, type AiConnectionConfig } from './aiConnectionsRepo.js';
 
 export const TEXT_AI_TOOL_MODELS_KEY = 'text_ai_tool_models';
@@ -94,6 +95,13 @@ export function getSavedTextAiToolModels(): AiToolRoutingMap {
  * that preset's main connection has a key (so a missing Claude key leaves the feature on Auto as before).
  */
 export function getTextAiToolModels(): AiToolRoutingMap {
+  // A copy of the memoized map, so a caller that edits it never changes the cached one (AI-14).
+  return Object.fromEntries(
+    Object.entries(memoizedToolModels()).map(([toolId, route]) => [toolId, { ...route }])
+  ) as AiToolRoutingMap;
+}
+
+const memoizedToolModels = memoizeUntilWrite(() => {
   const out: AiToolRoutingMap = { ...getSavedTextAiToolModels() };
   for (const toolId of AI_TOOL_IDS) {
     const recommended = RECOMMENDED_TOOL_ROUTING[toolId];
@@ -101,7 +109,7 @@ export function getTextAiToolModels(): AiToolRoutingMap {
     if (isAiConnectionConfigured(recommended.provider)) out[toolId] = { ...recommended };
   }
   return out;
-}
+}, ['DEEPSEEK_BASE_URL', 'DEEPSEEK_API_KEY', 'ANTHROPIC_API_KEY', 'GEMINI_API_KEY']);
 
 export function setTextAiToolModels(map: AiToolRoutingMap | null): AiToolRoutingMap {
   if (!map) {
@@ -299,6 +307,17 @@ export function setAiProcessingWindowConfig(input: Partial<AiProcessingWindowCon
   setAppSetting(AI_OFFPEAK_BATCH_ONLY_KEY, nextMode !== 'always' ? 'true' : 'false');
 
   return { mode: nextMode, windows: nextWindows };
+}
+
+/**
+ * Whether a background AI call for `toolId` may run now (AI-13): judged on the connection the call
+ * goes to first (the main one, or the backup when the main has no key), with the same rule as the
+ * fit check, so Auto-Brief on Claude is never held for DeepSeek's peak hours.
+ */
+export function isAiToolCallAllowedNow(toolId: AiToolId, nowMs: number = Date.now()): boolean {
+  const route = resolveTextAiConfigForTool(toolId);
+  const firstConnection = route.apiKey || !route.fallback ? route.connection : route.fallback.connection;
+  return isAiConnectionAllowedNow(firstConnection, getAiProcessingWindowConfig(), nowMs);
 }
 
 export function isAiOffPeakBatchOnly(): boolean {

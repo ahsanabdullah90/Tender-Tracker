@@ -50,14 +50,14 @@ describe('Keyword change preview, history and undo (MATCH-8)', () => {
   });
   afterEach(cleanup);
 
-  it('previews exactly what a save would do and changes nothing', () => {
+  it('previews exactly what a save would do and changes nothing', async () => {
     const id = saveDomainTrack({ name: 'Solar', positive_keywords: ['solar'], negative_keywords: [] });
     insertTender(`${PREFIX}later`, 'Solar system for the medical complex', { closing: '2099-03-01T09:00:00.000Z' });
     insertTender(`${PREFIX}sooner`, 'Solar plant for the medical ward', { closing: '2099-02-01T09:00:00.000Z' });
     insertTender(`${PREFIX}opened`, 'Solar lights for the medical college', { viewed: 1, tracks: '["Solar"]' });
     insertTender(`${PREFIX}school`, 'Solar panels for government schools');
 
-    const preview = previewKeywordChanges([solar(id, ['medical'])]);
+    const preview = await previewKeywordChanges([solar(id, ['medical'])]);
 
     expect(preview.leaving.count).toBe(2);
     expect(preview.leaving.items.map(i => i.id)).toEqual([`${PREFIX}sooner`, `${PREFIX}later`]);
@@ -81,7 +81,7 @@ describe('Keyword change preview, history and undo (MATCH-8)', () => {
     expect(status(`${PREFIX}opened`)).toBe('ready');
   });
 
-  it('previews tenders that would come back, from held tenders and from the Filtered out list', () => {
+  it('previews tenders that would come back, from held tenders and from the Filtered out list', async () => {
     saveDomainTrack({ name: 'Solar', positive_keywords: ['solar'], negative_keywords: [] });
     insertTender(`${PREFIX}lms`, 'Learning management system for colleges');
     db.prepare(`UPDATE tenders SET ingestion_status = 'awaiting_scope' WHERE id = ?`).run(`${PREFIX}lms`);
@@ -98,7 +98,7 @@ describe('Keyword change preview, history and undo (MATCH-8)', () => {
       track: { name: 'EdTech', positive_keywords: ['learning management system', 'lms'], negative_keywords: [] }
     };
 
-    const preview = previewKeywordChanges([change]);
+    const preview = await previewKeywordChanges([change]);
 
     expect(preview.returning.count).toBe(2);
     expect(preview.returning.items.map(i => i.id).sort()).toEqual([`${PREFIX}listed`, `${PREFIX}lms`]);
@@ -109,17 +109,17 @@ describe('Keyword change preview, history and undo (MATCH-8)', () => {
     expect(status(`${PREFIX}listed`)).toBe('ready');
   });
 
-  it('caps the listed tenders but keeps the full count', () => {
+  it('caps the listed tenders but keeps the full count', async () => {
     const id = saveDomainTrack({ name: 'Solar', positive_keywords: ['solar'], negative_keywords: [] });
     for (let i = 0; i < KEYWORD_PREVIEW_LIMIT + 5; i++) insertTender(`${PREFIX}many-${i}`, `Solar pump ${i}`);
 
-    const preview = previewKeywordChanges([{ type: 'delete', id }]);
+    const preview = await previewKeywordChanges([{ type: 'delete', id }]);
 
     expect(preview.leaving.count).toBe(KEYWORD_PREVIEW_LIMIT + 5);
     expect(preview.leaving.items).toHaveLength(KEYWORD_PREVIEW_LIMIT);
   });
 
-  it('records each change with the group before and after, and skips a save that changes nothing', () => {
+  it('records each change with the group before and after, and skips a save that changes nothing', async () => {
     const created = applyKeywordChanges([solar(undefined)]);
     const id = created.ids[0];
     insertTender(`${PREFIX}med`, 'Solar system for the medical complex');
@@ -143,7 +143,7 @@ describe('Keyword change preview, history and undo (MATCH-8)', () => {
     expect(history.map(h => h.canUndo)).toEqual([true, false]);
   });
 
-  it('describes renames, switches and word changes in plain language', () => {
+  it('describes renames, switches and word changes in plain language', async () => {
     const before = { id: 'g', name: 'Solar', positive_keywords: ['solar', 'pv'], negative_keywords: [], is_active: 1 };
     expect(
       describeKeywordChange({
@@ -161,7 +161,7 @@ describe('Keyword change preview, history and undo (MATCH-8)', () => {
     );
   });
 
-  it('undoes a change: the group returns to how it was and its tenders come back', () => {
+  it('undoes a change: the group returns to how it was and its tenders come back', async () => {
     const id = applyKeywordChanges([solar(undefined)]).ids[0];
     insertTender(`${PREFIX}med`, 'Solar system for the medical complex');
     const change = applyKeywordChanges([solar(id, ['medical'])]);
@@ -183,7 +183,7 @@ describe('Keyword change preview, history and undo (MATCH-8)', () => {
     expect(() => undoKeywordChange('nope')).toThrow('no longer in the history');
   });
 
-  it('undoes a delete by restoring the group with the same id and words', () => {
+  it('undoes a delete by restoring the group with the same id and words', async () => {
     const id = applyKeywordChanges([solar(undefined, ['geyser'])]).ids[0];
     insertTender(`${PREFIX}pump`, 'Solar pump for the canal');
     const deleted = applyKeywordChanges([{ type: 'delete', id }]);
@@ -201,7 +201,7 @@ describe('Keyword change preview, history and undo (MATCH-8)', () => {
     expect(status(`${PREFIX}pump`)).toBe('ready');
   });
 
-  it('applies several changes as one entry and undoes them together', () => {
+  it('applies several changes as one entry and undoes them together', async () => {
     const solarId = applyKeywordChanges([solar(undefined)]).ids[0];
     insertTender(`${PREFIX}pump`, 'Solar pump for the canal');
     insertTender(`${PREFIX}lms`, 'Learning management system for colleges', { viewed: 1 });
@@ -227,7 +227,7 @@ describe('Keyword change preview, history and undo (MATCH-8)', () => {
     expect(status(`${PREFIX}pump`)).toBe('ready');
   });
 
-  it('refuses a name another group already has, and saves nothing', () => {
+  it('refuses a name another group already has, and saves nothing', async () => {
     applyKeywordChanges([solar(undefined)]);
     const clash: KeywordChangeRequest = {
       type: 'save',
@@ -235,11 +235,11 @@ describe('Keyword change preview, history and undo (MATCH-8)', () => {
     };
 
     expect(() => applyKeywordChanges([clash])).toThrow('A domain named "Solar" already exists.');
-    expect(() => previewKeywordChanges([clash])).toThrow(KeywordChangeError);
+    await expect(previewKeywordChanges([clash])).rejects.toThrow(KeywordChangeError);
     expect(getAllDomainTracks()).toHaveLength(1);
     expect(listKeywordChanges()).toHaveLength(1);
   });
-  it('keeps a switched-off group off and its rule lists when only the words are saved (MATCH-9)', () => {
+  it('keeps a switched-off group off and its rule lists when only the words are saved (MATCH-9)', async () => {
     const id = saveDomainTrack({
       name: 'Works',
       positive_keywords: ['construction'],
@@ -264,7 +264,7 @@ describe('Keyword change preview, history and undo (MATCH-8)', () => {
     expect(saved.use_common_ignore).toBe(1);
   });
 
-  it('changes the common ignore list through preview, history and undo', () => {
+  it('changes the common ignore list through preview, history and undo', async () => {
     applyKeywordChanges([
       {
         type: 'save',
@@ -275,7 +275,7 @@ describe('Keyword change preview, history and undo (MATCH-8)', () => {
     insertTender(`${PREFIX}school`, 'Solar panels for government schools');
     const change: KeywordChangeRequest = { type: 'common_ignore', words: ['geyser'] };
 
-    expect(previewKeywordChanges([change]).leaving.count).toBe(1);
+    expect((await previewKeywordChanges([change])).leaving.count).toBe(1);
     expect(getCommonIgnoreWords()).toEqual([]);
 
     const result = applyKeywordChanges([change]);

@@ -97,13 +97,14 @@ export function respondWithKeywordChange(res: Response, run: () => KeywordChange
 /** Registers the keyword change routes. `onApplied` runs after every saved change (embedding refresh). */
 export function registerTrackChangeRoutes(router: Router, onApplied: () => void): void {
   // What the changes would do to the Inbox, without saving anything.
-  router.post('/preview', validateBody(changesSchema), (req, res) => {
+  // Async and chunked, so a preview over a large database never stalls the server (DA-2).
+  router.post('/preview', validateBody(changesSchema), async (req, res, next) => {
     const requests = toRequests(getValidatedBody<InferSchema<typeof changesSchema>>(res, req).changes);
     if (!requests) return sendError(res, 400, 'Each change needs its domain, id or words.', 'VALIDATION_ERROR');
     try {
-      res.json(previewKeywordChanges(requests));
+      res.json(await previewKeywordChanges(requests));
     } catch (err) {
-      if (!(err instanceof KeywordChangeError)) throw err;
+      if (!(err instanceof KeywordChangeError)) return next(err);
       sendError(res, err.statusCode, err.message, 'VALIDATION_ERROR');
     }
   });

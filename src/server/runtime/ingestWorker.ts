@@ -57,7 +57,9 @@ export class IngestWorker {
   async processDocumentQueue(
     limit: number = 5,
     concurrency: number = DEFAULT_DOC_WORKER_CONCURRENCY,
-    ctx?: IngestWorkerContext
+    ctx?: IngestWorkerContext,
+    /** Set by the drain loop, which has just checked the network and publishes the queue counts itself (SCR-15). */
+    fromDrain: boolean = false
   ): Promise<WorkerReport> {
     const activeScanState = ctx?.scanState ?? scanState;
     const activeNetworkMonitor = ctx?.networkMonitor ?? defaultNetworkMonitor;
@@ -73,16 +75,18 @@ export class IngestWorker {
     let batchVisibleChange = false;
     try {
       // Hold heavy background PDF downloads until network connectivity is healthy (online).
-      const network = await activeNetworkMonitor.checkHealth();
-      if (!activeNetworkMonitor.canRunHeavyTask(network)) {
-        return { ...report, skipped: 'network_unhealthy' };
+      if (!fromDrain) {
+        const network = await activeNetworkMonitor.checkHealth();
+        if (!activeNetworkMonitor.canRunHeavyTask(network)) {
+          return { ...report, skipped: 'network_unhealthy' };
+        }
       }
 
       releaseExpiredLeases();
       const jobs = claimDueJobs(limit, 10);
       report.claimed = jobs.length;
 
-      if (jobs.length > 0) {
+      if (jobs.length > 0 && !fromDrain) {
         try {
           const liveCounts = getDocumentQueueCounts();
           const prevDocQueue = activeScanState.getDocQueue();
@@ -127,7 +131,7 @@ export class IngestWorker {
       );
       this.lastBatchVisibleChange = batchVisibleChange;
 
-      if (!this.draining && jobs.length > 0) {
+      if (!fromDrain && !this.draining && jobs.length > 0) {
         try {
           const afterCounts = getDocumentQueueCounts();
           const prevDocQueue = activeScanState.getDocQueue();
@@ -200,7 +204,7 @@ export class IngestWorker {
           lastUpdatedAt
         });
 
-        const batch = await this.processDocumentQueue(batchSize, concurrency, ctx);
+        const batch = await this.processDocumentQueue(batchSize, concurrency, ctx, true);
         totalReport.claimed += batch.claimed;
         totalReport.completed += batch.completed;
         totalReport.failed += batch.failed;
@@ -225,9 +229,7 @@ export class IngestWorker {
         );
 
         if (countsAfter.readyPending === 0) break;
-        if (!process.env.VITEST) {
-          await activeCrawlerPorts.sleep(200);
-        }
+        await activeCrawlerPorts.sleep(200);
       }
     } finally {
       this.draining = false;

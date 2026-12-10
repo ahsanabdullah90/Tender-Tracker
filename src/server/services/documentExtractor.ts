@@ -64,6 +64,11 @@ export interface ExtractOptions {
   autoBriefIfMissing?: boolean;
   /** Tool routing ID used when summarizing plain text (`'tender_summary'` or `'auto_brief'`). */
   summaryToolId?: 'tender_summary' | 'auto_brief';
+  /**
+   * Aborted when the caller has given up (for example the upfront scan budget ran out): no Vision
+   * call starts after that, so a timed-out scan never pays for a read the worker repeats (SCR-3).
+   */
+  signal?: AbortSignal;
 }
 
 export interface DocumentText {
@@ -313,6 +318,7 @@ export async function extractFromDocument(
 
   // ---- Stage 2: no usable text layer → Gemini Vision, with offline Tesseract OCR fallback ----
   if (chars < MIN_TEXT_CHARS) {
+    if (opts.signal?.aborted) return { ...emptyResult(labelType, 'none', chars), needsVision: true };
     const visual =
       docText.kind === 'image' ||
       docText.kind === 'pdf' ||
@@ -324,7 +330,13 @@ export async function extractFromDocument(
     // Callers without their own budget (on-demand Fetch/Analyze) spend the daily Vision budget
     // only when a Vision engine is configured (still allowing test spies on extractTenderFromImage).
     const engineReady = hasAnyVisionEngineConfigured();
-    const canCall = engineReady ? (opts.allowVisionCall ? opts.allowVisionCall() : tryConsumeDailyVision()) : true;
+    const canCall = opts.signal?.aborted
+      ? false
+      : engineReady
+        ? opts.allowVisionCall
+          ? opts.allowVisionCall()
+          : tryConsumeDailyVision()
+        : true;
     let ocr: OcrExtractedData | null = null;
     if (canCall) {
       try {

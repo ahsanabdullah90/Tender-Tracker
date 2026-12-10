@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { DocumentQueueStatus, Tender } from '../../../shared/types';
 import { TenderRow } from './TenderRow';
 import { isTenderViewed } from './inboxFilters';
@@ -47,6 +47,9 @@ const nextFrame = (cb: () => void): (() => void) => {
 */
 export function TenderList(props: TenderListProps) {
   const { tenders, firstNoDeadlineId, selectedId, viewedIds, docQueue, fitActive, onSelect } = props;
+  // One set per queue change (keyed by its ids), so each row gets a stable boolean (CL-2).
+  const activeKey = (docQueue?.activeTenderIds ?? []).join('|');
+  const activeIds = useMemo(() => new Set(activeKey ? activeKey.split('|') : []), [activeKey]);
   const count = tenders.length;
   const windowed = count > WINDOW_THRESHOLD;
   const listRef = useRef<HTMLUListElement | null>(null);
@@ -164,7 +167,7 @@ export function TenderList(props: TenderListProps) {
         )}
         <TenderRow
           tender={t}
-          docQueue={docQueue}
+          inActiveQueue={activeIds.has(t.id)}
           selected={t.id === selectedId}
           unread={!isTenderViewed(t, viewedIds)}
           fitActive={fitActive}

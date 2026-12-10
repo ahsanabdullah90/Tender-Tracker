@@ -12,7 +12,8 @@ import {
   type AiPrivacyClass
 } from './textAiClient.js';
 import { tryConsumeDailyVision } from './ingestBudget.js';
-import { TENDER_JSON_SCHEMA, TENDER_VISION_PROMPT } from './ocrPrompts.js';
+import { prepareVisionParts, type VisionFilePart } from './visionPdfPages.js';
+import { TENDER_JSON_SCHEMA, TENDER_SUMMARY_SYSTEM_PROMPT, TENDER_VISION_PROMPT } from './ocrPrompts.js';
 import { parseAiJsonObject, parseAndRepairTenderJson, type OcrExtractedData } from './ocrResponseParser.js';
 import { allGeminiModelsCoolingDown, generateWithFallback, getAiClient } from './geminiClient.js';
 
@@ -121,6 +122,10 @@ export async function extractTenderFromImage(
   const preferTextAiVision = isNonGeminiProvider(visionCfg.provider) || visionCfg.hasExplicitModel;
   const visionPrompt = `${TENDER_VISION_PROMPT}\n\nReturn one JSON object with these keys: ${JSON.stringify(TENDER_JSON_SCHEMA.properties)}`;
 
+  // Long PDFs go to Claude and Gemini as their first pages only (AI-10); computed once, when first needed.
+  let partsPromise: Promise<VisionFilePart[]> | null = null;
+  const getParts = () => (partsPromise ??= prepareVisionParts(imageBuffer, mimeType));
+
   let budgetSpent = Boolean(opts.visionBudgetSpent);
   const consumeVisionBudget = (): boolean => {
     if (budgetSpent) return true;
@@ -139,16 +144,20 @@ export async function extractTenderFromImage(
   const tryAnthropicVision = async (): Promise<OcrExtractedData | null> => {
     if (!isAnthropicVisionAvailable() || !consumeVisionBudget()) return null;
     const rawText = await callAnthropicVisionExtraction({
-      base64Data: imageBuffer.toString('base64'),
+      base64Data: '',
       mimeType,
+      parts: await getParts(),
       userPrompt: visionPrompt
     });
     const parsed = rawText ? parseAndRepairTenderJson(rawText) : null;
     return parsed ? { ...parsed, visionEngine: 'claude' } : null;
   };
 
+  // The main engine first, then its backup (AI-11).
   const tryTextAiVision = async (): Promise<OcrExtractedData | null> =>
-    (await tryOpenAiVision()) ?? (await tryAnthropicVision());
+    visionCfg.connection === 'claude'
+      ? ((await tryAnthropicVision()) ?? (await tryOpenAiVision()))
+      : ((await tryOpenAiVision()) ?? (await tryAnthropicVision()));
 
   if (preferTextAiVision && visionCfg.provider !== 'gemini') {
     const viaText = await tryTextAiVision();
@@ -156,7 +165,7 @@ export async function extractTenderFromImage(
   }
 
   const viaGemini =
-    geminiReady && consumeVisionBudget() ? await extractTenderWithGeminiVision(apiKey!, imageBuffer, mimeType) : null;
+    geminiReady && consumeVisionBudget() ? await extractTenderWithGeminiVision(apiKey!, await getParts()) : null;
   if (viaGemini) return viaGemini;
 
   const geminiUnavailable = !apiKey || allGeminiModelsCoolingDown();
@@ -180,8 +189,7 @@ export async function extractTenderFromImage(
 
 async function extractTenderWithGeminiVision(
   apiKey: string,
-  imageBuffer: Buffer,
-  mimeType: string
+  parts: VisionFilePart[]
 ): Promise<OcrExtractedData | null> {
   try {
     const rawText = await generateWithFallback(
@@ -190,7 +198,10 @@ async function extractTenderWithGeminiVision(
         contents: [
           {
             role: 'user',
-            parts: [{ text: TENDER_VISION_PROMPT }, { inlineData: { data: imageBuffer.toString('base64'), mimeType } }]
+            parts: [
+              { text: TENDER_VISION_PROMPT },
+              ...parts.map(p => ({ inlineData: { data: p.base64Data, mimeType: p.mimeType } }))
+            ]
           }
         ],
         config: { responseMimeType: 'application/json', responseSchema: TENDER_JSON_SCHEMA }
@@ -235,40 +246,20 @@ export async function summarizeTenderTextWithAI(params: {
     return null;
   }
 
-  const prompt = `You are a procurement specialist analyzing a tender listing from Pakistan.
-Title: ${params.title}
+  // Fixed instructions first (system prompt, cacheable), the tender's own text last (AI-17).
+  const prompt = `Title: ${params.title}
 Organization: ${params.organization}
 Raw Page / Notice Text:
-${cleanText}
-
-Extract the official tender details into a valid JSON object with these exact keys:
-- "referenceNo": string or null
-- "organization": string
-- "title": string
-- "closingDateISO": ISO 8601 date string with +05:00 PKT offset if stated, or null
-- "closingDateFormatted": human-readable closing date or "Not Available"
-- "estimatedValue": string or null
-- "isCorrigendum": boolean (true if Extension Notice, Corrigendum, Addendum, or Amendment)
-- "summaryScope": clean, high-signal "First Look" summary (4 to 6 bullet points using "• ") explaining:
-  • What is being procured (core scope, quantities, or objectives)
-  • Eligibility / qualification requirements (if mentioned)
-  • Bid security / earnest money / tender fee / submission instructions (if mentioned)
-  Do NOT repeat raw table headers or navigation menu text. If the raw text only contains a title and dates with no detailed scope, state: "• Detailed scope and eligibility criteria are not stated in the portal listing text; please refer to the attached bidding document or portal page."
-- "bidBrief": object (or null if no structured terms present) with keys:
-  - "bidSecurityAmount": string or null
-  - "tenderFee": string or null
-  - "requiredRegistrations": string[] (e.g. ["PEC C5", "NTN", "GST"])
-  - "requiredExperience": string or null
-  - "deliverablesSummary": string[] (3-5 short items)
-  - "bidMethod": string or null`;
+${cleanText}`;
 
   const out = await callPublicAiText({
     toolId,
     privacyClass: params.privacyClass ?? 'public_tender',
     preferGemini: params.preferProvider === 'gemini',
-    systemPrompt: 'Return strictly valid JSON matching the requested schema. Do not include markdown fences.',
+    systemPrompt: TENDER_SUMMARY_SYSTEM_PROMPT,
     userPrompt: prompt,
     temperature: 0.1,
+    geminiSystemInstruction: TENDER_SUMMARY_SYSTEM_PROMPT,
     geminiResponseSchema: TENDER_JSON_SCHEMA
   });
   return out ? parseAndRepairTenderJson(out.text, { title: params.title, organization: params.organization }) : null;

@@ -2,7 +2,7 @@ import { GoogleGenAI } from '@google/genai';
 import { GEMINI_CANDIDATE_MODELS } from '../../shared/aiTools.js';
 import { asErrorLike } from '../../shared/errors.js';
 import { getGeminiConfig, isDailySpendCapReached, recordAiUsage } from '../db/index.js';
-import { redactSecrets } from './textAiState.js';
+import { QUOTA_COOLDOWN_MS, rateLimitCooldownMs, redactSecrets } from './textAiState.js';
 
 /**
  * Validated production models ordered by latency, availability, and capability.
@@ -24,8 +24,16 @@ export function isGeminiModelCoolingDown(model: string): boolean {
   return (modelCooldownUntil.get(model) ?? 0) > Date.now();
 }
 
-const QUOTA_COOLDOWN_MS = 30 * 60 * 1000;
 const OVERLOAD_COOLDOWN_MS = 60 * 1000;
+
+/**
+ * Gemini puts its wait in the error body ("retryDelay": "37s"). A per-minute limit rests the model for
+ * that wait (30 s to 30 min); a daily quota, or a 429 that names no wait, rests it for 30 minutes (AI-12).
+ */
+export function geminiRateLimitCooldownMs(message: string): number {
+  const delay = /retryDelay"?\s*[:=]\s*"?(\d+(?:\.\d+)?)s/i.exec(message);
+  return rateLimitCooldownMs(delay ? Number(delay[1]) * 1000 : QUOTA_COOLDOWN_MS, message);
+}
 const modelCooldownUntil = new Map<string, number>();
 
 export function resetModelCooldownsForTests(): void {
@@ -129,8 +137,12 @@ export async function generateWithFallback(
           .slice(0, 240)}`
       );
       if (isQuotaExhaustedError(err)) {
-        modelCooldownUntil.set(model, Date.now() + QUOTA_COOLDOWN_MS);
-        console.warn(`[Gemini] Model ${model} quota exhausted (429); cooling down for 30m:`, err?.message || err);
+        const ms = geminiRateLimitCooldownMs(String(err?.message || err));
+        modelCooldownUntil.set(model, Date.now() + ms);
+        console.warn(
+          `[Gemini] Model ${model} rate limited (429); cooling down for ${Math.round(ms / 1000)}s:`,
+          err?.message || err
+        );
       } else if (isTransientOverloadError(err)) {
         modelCooldownUntil.set(model, Date.now() + OVERLOAD_COOLDOWN_MS);
         console.warn(`[Gemini] Model ${model} overloaded (503/504); cooling down for 60s:`, err?.message || err);

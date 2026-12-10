@@ -11,6 +11,7 @@ import {
 } from '../db/index.js';
 import { containsKeyword } from '../domain/trackMatcher.js';
 import { keywordRoot } from '../../shared/keywordUtils.js';
+import { GEMINI_CANDIDATE_MODELS } from '../../shared/aiTools.js';
 import { callPublicAiText, hasTextAiEngine } from './ocrService.js';
 import { getDailyKeywordUsage, isKeywordAssistEnabled, tryConsumeDailyKeywordCall } from './ingestBudget.js';
 import {
@@ -38,17 +39,18 @@ export {
 };
 
 /**
- * AI keyword suggestions for the Keywords tab (Gemini Flash-Lite).
+ * AI keyword suggestions for the Keywords tab (recommended: Claude Haiku with a DeepSeek Flash backup;
+ * Gemini uses only its Flash-Lite models).
  *
  * The AI only SUGGESTS words; the operator approves each one, and tender matching stays local
- * and deterministic (`trackMatcher.ts`). One Gemini call per button press, cached for 30 days,
+ * and deterministic (`trackMatcher.ts`). One AI call per button press, cached for 30 days,
  * capped per day. Only domain names, keywords, optional starter sentence and public tender titles
  * are sent (privacy class `public_tender`); nothing from the Firm Vault, proposals or documents.
  * How many tenders each suggestion would match is counted locally with `containsKeyword`.
  */
 
-/** Cheapest Gemini models only; the call never falls through to pricier Flash models. */
-export const KEYWORD_ASSIST_MODELS = ['gemini-3.1-flash-lite', 'gemini-2.5-flash-lite'] as const;
+/** Cheapest Gemini models only (the Flash-Lite entries of the shared list); never a pricier Flash model. */
+export const KEYWORD_ASSIST_MODELS: readonly string[] = GEMINI_CANDIDATE_MODELS.filter(m => m.includes('flash-lite'));
 export const KEYWORD_ASSIST_PROMPT_VERSION = 1;
 export const KEYWORD_ASSIST_DEFAULTS = {
   cacheDays: 30,

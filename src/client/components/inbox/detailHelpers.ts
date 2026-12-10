@@ -133,14 +133,15 @@ export interface TenderDocProcessingState {
 
 export function getTenderDocProcessingState(
   t: Tender,
-  docQueue?: DocumentQueueStatus,
+  /** The live queue, or (from list rows) just whether this tender is in it. */
+  docQueue?: DocumentQueueStatus | boolean,
   isFetchingLocal: boolean = false
 ): TenderDocProcessingState {
   const savedCount = asList(t.cached_dossiers).length;
   const processingCount = t.doc_jobs_processing ?? 0;
   const pendingCount = t.doc_jobs_pending ?? 0;
   const failedCount = t.doc_jobs_failed ?? 0;
-  const inActiveQueue = Boolean(docQueue?.activeTenderIds?.includes(t.id));
+  const inActiveQueue = typeof docQueue === 'boolean' ? docQueue : Boolean(docQueue?.activeTenderIds?.includes(t.id));
   const isProcessing = Boolean(isFetchingLocal || processingCount > 0 || inActiveQueue);
 
   if (isProcessing) {

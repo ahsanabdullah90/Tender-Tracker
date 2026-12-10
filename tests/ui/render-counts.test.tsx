@@ -134,6 +134,44 @@ describe('Render counts (4.7)', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(1);
   });
 
+  it('a document-queue SSE update with the same active tenders re-renders no Inbox rows (CL-2)', () => {
+    const tenders = Array.from({ length: 150 }, (_, i) => makeTender(i));
+    const queue = (completedInRun: number) =>
+      ({
+        isFetching: true,
+        readyPending: 3,
+        readyTenders: 1,
+        awaitingScopePending: 0,
+        totalPending: 3,
+        processing: 1,
+        processingTenders: 1,
+        activeTenderIds: ['t-in-3'],
+        completedInRun
+      }) as unknown as import('../../src/shared/types.js').DocumentQueueStatus;
+    const props = {
+      tenders,
+      tracks: [],
+      corrigenda: [],
+      selectedTrack: 'All',
+      onSelectTrack: vi.fn(),
+      searchQuery: '',
+      onSearchChange: vi.fn(),
+      bookmarkedOnly: false,
+      onToggleBookmarked: vi.fn(),
+      corrigendumOnly: false,
+      onToggleCorrigendum: vi.fn(),
+      onStatusChange: vi.fn(),
+      onAcknowledgeCorrigendum: vi.fn(),
+      onSaveNotes: vi.fn(),
+      onToggleBookmark: vi.fn()
+    };
+    const { rerender } = render(<InboxScreen {...props} docQueue={queue(1)} />);
+    counter.calls = 0;
+    rerender(<InboxScreen {...props} docQueue={queue(2)} />);
+    // Before CL-2: 150 (a new docQueue object re-rendered every memoised row). Only the detail pane may repaint.
+    expect(counter.calls).toBeLessThanOrEqual(2);
+  });
+
   it('a 60-second tick re-renders no Pipeline cards', () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'Date'] });
     const statuses: Tender['pipeline_status'][] = ['Under Review', 'Preparing Bid', 'Submitted', 'Won'];

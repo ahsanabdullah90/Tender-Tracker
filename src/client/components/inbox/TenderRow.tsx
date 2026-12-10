@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { Paperclip, TriangleAlert, Bookmark, Sparkles } from 'lucide-react';
-import { Tender, DocumentQueueStatus } from '../../../shared/types';
+import { Tender } from '../../../shared/types';
 import { Chip, DeadlineChip, DocStatusChip, ScoreMeter } from '../../ui';
 import { asList, isSemanticKeyword } from '../../utils/format';
 import { getTenderDocProcessingState } from './Detail';
@@ -8,7 +8,8 @@ import { FitRowChips } from './FitInfo';
 
 interface TenderRowProps {
   tender: Tender;
-  docQueue?: DocumentQueueStatus;
+  /** Whether the document queue is working on this tender (a boolean, so SSE updates skip unchanged rows). */
+  inActiveQueue?: boolean;
   selected: boolean;
   unread: boolean;
   /** The AI fit check can run, so unscored tenders are marked as waiting for it. */
@@ -28,11 +29,11 @@ interface TenderRowProps {
   list-level state change does not repaint the whole list.
 */
 export const TenderRow = memo(function TenderRow(props: TenderRowProps) {
-  const { tender, docQueue, selected, unread, fitActive = false, onSelect } = props;
+  const { tender, inActiveQueue = false, selected, unread, fitActive = false, onSelect } = props;
   const tracks = asList<string>(tender.domain_tracks);
   const keywords = asList<string>(tender.matched_keywords);
   const files = asList<{ label?: string; localPath: string }>(tender.cached_dossiers);
-  const docState = getTenderDocProcessingState(tender, docQueue);
+  const docState = getTenderDocProcessingState(tender, inActiveQueue);
   const isSemanticMatch = keywords.some(isSemanticKeyword);
   const meta = [tender.organization, tender.portal_name, ...tracks].filter(Boolean).join(' · ');
 

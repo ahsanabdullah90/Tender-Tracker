@@ -34,17 +34,17 @@ afterEach(() => {
 });
 
 describe('Versioned SQLite Migrations (PRAGMA user_version)', () => {
-  it('migrates a fresh user_version=0 DB cleanly through v1..v16, creates tables/FTS5/indexes, and stamps sentinels', () => {
+  it('migrates a fresh user_version=0 DB cleanly through v1..v17, creates tables/FTS5/indexes, and stamps sentinels', () => {
     const memDb = createMemoryDb();
     expect(getSchemaVersion(memDb)).toBe(0);
 
     const result = initDatabase(memDb);
 
-    expect(LATEST_SCHEMA_VERSION).toBe(16);
+    expect(LATEST_SCHEMA_VERSION).toBe(17);
     expect(result.fromVersion).toBe(0);
     expect(result.toVersion).toBe(LATEST_SCHEMA_VERSION);
     expect(result.skipped).toBe(false);
-    expect(result.applied.map(a => a.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+    expect(result.applied.map(a => a.version)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]);
     expect(getSchemaVersion(memDb)).toBe(LATEST_SCHEMA_VERSION);
 
     const expectedTables = [
@@ -67,7 +67,8 @@ describe('Versioned SQLite Migrations (PRAGMA user_version)', () => {
       'rfp_forms',
       'proposal_drafts',
       'proposal_snapshots',
-      'ai_usage_logs'
+      'ai_usage_logs',
+      'agency_names'
     ];
     for (const table of expectedTables) {
       expect(hasTable(memDb, table), table).toBe(true);
@@ -85,7 +86,10 @@ describe('Versioned SQLite Migrations (PRAGMA user_version)', () => {
         'idx_ingest_jobs_due',
         'idx_ingest_jobs_tender',
         'idx_tenders_ingestion',
-        'idx_tenders_reference_norm'
+        'idx_tenders_reference_norm',
+        'idx_pipeline_audit_logs_tender',
+        'idx_corrigendum_logs_tender',
+        'idx_tenders_portal'
       ])
     );
 
@@ -419,7 +423,7 @@ describe('Versioned SQLite Migrations (PRAGMA user_version)', () => {
     const result = initDatabase(memDb);
     expect(result.fromVersion).toBe(6);
     expect(result.toVersion).toBe(LATEST_SCHEMA_VERSION);
-    expect(result.applied.map(a => a.version)).toEqual([7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+    expect(result.applied.map(a => a.version)).toEqual([7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]);
     expect(hasColumn(memDb, 'tenders', 'gap_report')).toBe(true);
     expect(hasTable(memDb, 'companies')).toBe(true);
     expect(hasTable(memDb, 'knowledge_base_items')).toBe(true);

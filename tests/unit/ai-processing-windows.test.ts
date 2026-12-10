@@ -53,7 +53,11 @@ describe('AI Processing Windows, DeepSeek V4 Off-Peak Schedule & 10-Tool Split',
     expect(RECOMMENDED_TOOL_ROUTING.vault_extract).toEqual({ provider: 'claude', model: 'claude-haiku-5-5' });
     expect(RECOMMENDED_TOOL_ROUTING.vault_ocr).toEqual({ provider: 'claude', model: 'claude-haiku-5-5' });
     expect(RECOMMENDED_TOOL_ROUTING.tender_summary).toMatchObject({ provider: 'claude', fallbackProvider: 'deepseek' });
-    expect(RECOMMENDED_TOOL_ROUTING.keyword_assist).toMatchObject({ provider: 'claude', fallbackProvider: 'gemini' });
+    expect(RECOMMENDED_TOOL_ROUTING.keyword_assist).toMatchObject({
+      provider: 'claude',
+      fallbackProvider: 'deepseek',
+      fallbackModel: 'deepseek-flash'
+    });
     expect(RECOMMENDED_TOOL_ROUTING.tender_fit).toMatchObject({
       provider: 'claude',
       model: 'claude-haiku-5-5',

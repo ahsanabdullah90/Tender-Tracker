@@ -146,6 +146,22 @@ export function isWithinCustomPktWindows(windows: readonly AiProcessingWindow[],
   return false;
 }
 
+/**
+ * Whether a call to `connection` may run now under the AI processing window (AI-13). The default
+ * `deepseek_offpeak` mode holds only DeepSeek calls during DeepSeek's peak hours; `custom` holds every
+ * call outside the operator's windows; `always` holds nothing. The fit check (`planFitCall`) and
+ * Auto-Brief use this one rule.
+ */
+export function isAiConnectionAllowedNow(
+  connection: string,
+  config: AiProcessingWindowConfig,
+  nowMs: number = Date.now()
+): boolean {
+  if (config.mode === 'custom') return isAiProcessingWindowOpen(config, nowMs);
+  if (config.mode === 'always' || connection !== 'deepseek') return true;
+  return isWithinDeepSeekOffPeakUtc(nowMs);
+}
+
 /** Evaluates whether background AI processing may run now under the given schedule config. */
 export function isAiProcessingWindowOpen(config: AiProcessingWindowConfig, nowMs: number = Date.now()): boolean {
   if (config.mode === 'always') return true;

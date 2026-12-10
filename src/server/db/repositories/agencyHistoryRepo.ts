@@ -20,6 +20,27 @@ export function normalizeAgencyName(name: string | null | undefined): string {
     .replace(/^the /, '');
 }
 
+/**
+ * Adds the normalised key for any organization string not yet in `agency_names` (DA-9), so the
+ * history lookup is an indexed equality instead of normalising every tender per detail view.
+ * Usually a no-op: only names first seen since the last call are normalised.
+ */
+export function syncAgencyNames(): number {
+  const missing = db
+    .prepare(
+      `SELECT DISTINCT organization FROM tenders
+       WHERE organization IS NOT NULL AND organization != ''
+         AND organization NOT IN (SELECT organization FROM agency_names)`
+    )
+    .all() as { organization: string }[];
+  if (missing.length === 0) return 0;
+  const insert = db.prepare('INSERT OR IGNORE INTO agency_names (organization, norm) VALUES (?, ?)');
+  db.transaction(() => {
+    for (const { organization } of missing) insert.run(organization, normalizeAgencyName(organization));
+  })();
+  return missing.length;
+}
+
 export type AgencyHistoryRow = Pick<
   Tender,
   | 'id'
@@ -52,16 +73,16 @@ export function getAgencyHistorySummary(organization: string, excludeTenderId: s
   };
   if (!key) return empty;
 
-  const rows = (
-    db
-      .prepare(
-        `SELECT id, title, organization, reference_no, pipeline_status, closing_date, publish_date,
-                publish_date_source, has_corrigendum, created_at
-         FROM tenders
-         WHERE id != ? AND organization IS NOT NULL AND organization != '' AND ${NOT_STAGING_SQL}`
-      )
-      .all(excludeTenderId) as AgencyHistoryRow[]
-  ).filter(r => normalizeAgencyName(r.organization) === key);
+  syncAgencyNames();
+  const rows = db
+    .prepare(
+      `SELECT id, title, organization, reference_no, pipeline_status, closing_date, publish_date,
+              publish_date_source, has_corrigendum, created_at
+       FROM tenders
+       WHERE organization IN (SELECT organization FROM agency_names WHERE norm = ?)
+         AND id != ? AND ${NOT_STAGING_SQL}`
+    )
+    .all(key, excludeTenderId) as AgencyHistoryRow[];
   if (rows.length === 0) return empty;
 
   let corrigendumCount = 0;

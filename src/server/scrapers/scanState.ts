@@ -36,6 +36,8 @@ export class ScanStateStore {
   private listeners: Set<ProgressListener> = new Set();
   private scanFinishedListeners: Set<() => void> = new Set();
   private activeDocFetchCounts: Map<string, number> = new Map();
+  /** The running document fetch per tender, shared by the worker and on-demand clicks (SCR-13). */
+  private docFetchPromises: Map<string, Promise<unknown>> = new Map();
 
   private cloneDocQueue(docQueue?: DocumentQueueStatus): DocumentQueueStatus | undefined {
     if (!docQueue) return undefined;
@@ -242,6 +244,18 @@ export class ScanStateStore {
     }
   }
 
+  getDocFetchPromise(tenderId: string): Promise<unknown> | undefined {
+    return this.docFetchPromises.get(tenderId);
+  }
+
+  setDocFetchPromise(tenderId: string, promise: Promise<unknown>): void {
+    this.docFetchPromises.set(tenderId, promise);
+  }
+
+  clearDocFetchPromise(tenderId: string, promise: Promise<unknown>): void {
+    if (this.docFetchPromises.get(tenderId) === promise) this.docFetchPromises.delete(tenderId);
+  }
+
   beginDocFetch(tenderId: string): void {
     this.activeDocFetchCounts.set(tenderId, (this.activeDocFetchCounts.get(tenderId) || 0) + 1);
     this.refreshLiveDocQueueStatus();
@@ -283,6 +297,7 @@ export class ScanStateStore {
     this.state = createInitialScanStatus();
     this.scanStarting = false;
     this.activeDocFetchCounts.clear();
+    this.docFetchPromises.clear();
     if (options?.clearListeners) {
       this.listeners.clear();
       this.scanFinishedListeners.clear();

@@ -388,10 +388,11 @@ export async function redraftProposalSection(params: {
     verifiedCards,
     maxRfpChars: 48_000
   });
-  const systemPrompt = `${FIRM_BID_SYSTEM_PROMPT} Redraft ONE standalone proposal section in formal English Markdown.`;
+  // The exact shared system prompt keeps the cached bid-context prefix reusable; the task goes in the user turn (AI-5).
+  const systemPrompt = FIRM_BID_SYSTEM_PROMPT;
   const userPrompt = [
     ragExcerpts ? `RAG Excerpts:\n${ragExcerpts}` : '',
-    `=== TASK: REDRAFT SECTION ===`,
+    `=== TASK: REDRAFT SECTION ===\nRedraft ONE standalone proposal section in formal English Markdown.`,
     `Section Heading: ${heading}`,
     `Operator Instructions: ${instructions}`,
     params.currentText?.trim() ? `Existing Section Text:\n${params.currentText.trim().slice(0, 2500)}` : ''
@@ -405,7 +406,8 @@ export async function redraftProposalSection(params: {
       cachePrefix: sharedPrefix,
       userPrompt,
       temperature: 0.25,
-      maxTokens: 1600,
+      // Claude 5 thinking counts against max_tokens; a small budget can end with no text (AI-7).
+      maxTokens: 4096,
       privacyClass: 'firm_private',
       toolId: 'proposal_studio'
     });

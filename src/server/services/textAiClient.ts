@@ -247,10 +247,16 @@ async function attemptModels(
       });
 
       if (!res.ok) {
-        reportError(`${model}: ${await describeProviderError(res, apiKey)}`);
+        const errorText = await describeProviderError(res, apiKey);
+        reportError(`${model}: ${errorText}`);
         if (res.status === 429) {
-          markTextAiModelCooldown(model, res.status);
-          console.warn(`[TextAI:${params.privacyClass}] Rate limited (429) by ${model}; cooling down for 30m.`);
+          const ms = markTextAiModelCooldown(model, res.status, {
+            retryAfter: res.headers?.get?.('retry-after'),
+            errorText
+          });
+          console.warn(
+            `[TextAI:${params.privacyClass}] Rate limited (429) by ${model}; cooling down for ${Math.round(ms / 1000)}s.`
+          );
         } else if (res.status >= 500) {
           markTextAiModelCooldown(model, res.status);
           console.warn(`[TextAI:${params.privacyClass}] Transient ${res.status} from ${model}; cooling down for 60s.`);

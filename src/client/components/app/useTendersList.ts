@@ -17,8 +17,12 @@ export interface TenderFilters {
  *
  * The Inbox and Pipeline show skeletons until their own first load succeeds, and an error state
  * (with Retry) if it fails. Later refreshes (filters, SSE events) keep showing the current list
- * and report failures with a toast instead.
+ * and report failures with a toast instead. Responses are cached per request URL for the session,
+ * so returning to a screen (or Today and Pipeline, which send the same request) shows the last rows
+ * at once and refreshes them in the background instead of flashing skeletons (CL-4).
  */
+const MAX_CACHED_LISTS = 6;
+
 export function useTendersList(view: TendersView, filters: TenderFilters, toast: ToastApi) {
   const [tenders, setTenders] = useState<Tender[]>([]);
   const [debouncedSearch, setDebouncedSearch] = useState<string>('');
@@ -42,9 +46,10 @@ export function useTendersList(view: TendersView, filters: TenderFilters, toast:
   const [loadedView, setLoadedView] = useState<TendersView | null>(null);
   const loadedViewRef = useRef<TendersView | null>(null);
   const [failedLoad, setFailedLoad] = useState<{ view: TendersView; message: string } | null>(null);
+  const listCacheRef = useRef(new Map<string, Tender[]>());
 
   const fetchTenders = useCallback(async () => {
-    const firstLoadForView = loadedViewRef.current !== view;
+    let firstLoadForView = loadedViewRef.current !== view;
     if (firstLoadForView) setFailedLoad(prev => (prev?.view === view ? null : prev));
     try {
       if (abortControllerRef.current) {
@@ -62,9 +67,20 @@ export function useTendersList(view: TendersView, filters: TenderFilters, toast:
         if (corrigendumOnly) params.append('corrigendumOnly', 'true');
       }
 
-      const data = await apiJson<Tender[]>(`/api/tenders?${params.toString()}`, {
-        signal: abortControllerRef.current.signal
-      });
+      const url = `/api/tenders?${params.toString()}`;
+      const cache = listCacheRef.current;
+      const cached = firstLoadForView ? cache.get(url) : undefined;
+      if (cached) {
+        // Show the last rows for this request now; the fetch below refreshes them.
+        setTenders(cached);
+        loadedViewRef.current = view;
+        setLoadedView(view);
+        firstLoadForView = false;
+      }
+      const data = await apiJson<Tender[]>(url, { signal: abortControllerRef.current.signal });
+      cache.delete(url);
+      cache.set(url, data);
+      if (cache.size > MAX_CACHED_LISTS) cache.delete(cache.keys().next().value as string);
       setTenders(data);
       loadedViewRef.current = view;
       setLoadedView(view);

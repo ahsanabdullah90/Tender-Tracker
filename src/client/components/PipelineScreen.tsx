@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Archive, Calendar, ExternalLink, RotateCw, TriangleAlert, Undo2 } from 'lucide-react';
 import { Tender, CorrigendumLog, OpportunityStatus, DocumentQueueStatus } from '../../shared/types';
 import { isSafeHttpUrl } from '../../shared/documentUtils';
@@ -16,13 +16,13 @@ import {
 } from '../ui';
 import { Detail, useTick } from './inbox';
 import { PassConfirmModal } from './pipeline/PassConfirmModal';
-import { useResetOnChange } from '../utils/hooks';
+import { useLatestRef, useResetOnChange } from '../utils/hooks';
 import { LostConfirmModal } from './pipeline/LostConfirmModal';
-import { DAY, STAGES, bidValueSummary, isOutcome, stageOf, winRate } from './pipeline/pipelineModel.js';
-import { Board, PipelineSkeleton } from './pipeline/PipelineBoard.js';
-import { Gantt } from './pipeline/PipelineGantt.js';
-export { BOARD_COLUMNS, bidValueSummary, winRate } from './pipeline/pipelineModel.js';
-export { GANTT_RANGES } from './pipeline/PipelineGantt.js';
+import { DAY, STAGES, bidValueSummary, isOutcome, stageOf, winRate } from './pipeline/pipelineModel';
+import { Board, PipelineSkeleton } from './pipeline/PipelineBoard';
+import { Gantt } from './pipeline/PipelineGantt';
+export { BOARD_COLUMNS, bidValueSummary, winRate } from './pipeline/pipelineModel';
+export { GANTT_RANGES } from './pipeline/PipelineGantt';
 
 type View = 'board' | 'gantt';
 
@@ -111,13 +111,10 @@ export function PipelineScreen(props: PipelineScreenProps) {
   };
 
   // Stable handlers for the memoised cards, always calling the latest moveTender.
-  const moveTenderRef = useRef(moveTender);
-  useLayoutEffect(() => {
-    moveTenderRef.current = moveTender;
-  });
+  const moveTenderRef = useLatestRef(moveTender);
   const moveCard = useCallback(
     (tender: Tender, status: OpportunityStatus) => moveTenderRef.current(tender, status),
-    []
+    [moveTenderRef]
   );
   const openCard = useCallback((tender: Tender) => setOpenId(tender.id), []);
 
@@ -133,8 +130,8 @@ export function PipelineScreen(props: PipelineScreenProps) {
   });
   const analyticsNow = useTick(5 * 60_000);
 
-  const working = tenders.filter(t => stageOf(t.pipeline_status));
-  const passed = tenders.filter(t => t.pipeline_status === 'Passed');
+  const working = useMemo(() => tenders.filter(t => stageOf(t.pipeline_status)), [tenders]);
+  const passed = useMemo(() => tenders.filter(t => t.pipeline_status === 'Passed'), [tenders]);
   const open = tenders.find(t => t.id === openId) ?? null;
 
   const analytics = useMemo(() => {

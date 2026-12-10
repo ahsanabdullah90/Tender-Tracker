@@ -113,10 +113,34 @@ async function defaultRecognizeImage(buf: Buffer): Promise<string> {
   if (process.env.VITEST && !hasCachedTrainedData()) return '';
 
   return withOcrMutex(async () => {
-    const worker = await getOrCreateTesseractWorker();
-    const res = await worker.recognize(buf);
-    return String(res?.data?.text || '').trim();
+    clearIdleTimer();
+    try {
+      const worker = await getOrCreateTesseractWorker();
+      const res = await worker.recognize(buf);
+      return String(res?.data?.text || '').trim();
+    } finally {
+      scheduleIdleShutdown();
+    }
   });
+}
+
+/** The Tesseract worker holds ~100 MB; it is released after this long with no OCR work (AI-19). */
+export const TESSERACT_IDLE_SHUTDOWN_MS = 10 * 60 * 1000;
+let idleTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearIdleTimer(): void {
+  if (idleTimer) clearTimeout(idleTimer);
+  idleTimer = null;
+}
+
+function scheduleIdleShutdown(): void {
+  clearIdleTimer();
+  idleTimer = setTimeout(() => {
+    idleTimer = null;
+    // Queue behind any OCR still running, so a busy worker is never terminated mid-page.
+    void withOcrMutex(() => terminateLocalOcrWorker());
+  }, TESSERACT_IDLE_SHUTDOWN_MS);
+  idleTimer.unref?.();
 }
 
 export async function rasterizePdfDefault(
@@ -221,6 +245,19 @@ export async function rasterizePdfDefault(
   return pngPages;
 }
 
+/** Page count of a PDF, or null when pdfjs cannot open it. Reads no page content. */
+export async function countPdfPages(buf: Buffer): Promise<number | null> {
+  try {
+    const pdfjs = (await import('pdfjs-dist/legacy/build/pdf.mjs')) as unknown as PdfjsLike;
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(buf), isEvalSupported: false, verbosity: 0 }).promise;
+    const pages = doc.numPages;
+    await doc.destroy().catch(() => {});
+    return pages;
+  } catch {
+    return null; // not a readable PDF: the caller sends the file as it is
+  }
+}
+
 const defaultLocalOcrPorts: LocalOcrPorts = {
   recognizeImage: defaultRecognizeImage,
   rasterizePdf: rasterizePdfDefault
@@ -304,6 +341,7 @@ export async function extractTextWithLocalOcr(
 
 /** Terminates the reusable Tesseract worker cleanly on server shutdown. */
 export async function terminateLocalOcrWorker(): Promise<void> {
+  clearIdleTimer();
   const pending = tesseractWorkerPromise;
   tesseractWorkerPromise = null;
   if (!pending) return;

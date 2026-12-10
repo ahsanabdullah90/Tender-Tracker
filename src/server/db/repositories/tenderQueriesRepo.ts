@@ -89,7 +89,19 @@ const TENDER_LIST_COLUMNS = [
   'updated_at'
 ].join(', ');
 
-export function getAllTenders(filters?: {
+/** Summary projection: the list columns without the heavy brief and gap-report JSON. */
+const TENDER_SUMMARY_COLUMNS = TENDER_LIST_COLUMNS.split(', ')
+  .filter(col => col !== 'bid_brief' && col !== 'gap_report')
+  .join(', ');
+
+/** Below this many SQL matches, a natural-language search also tries semantic similarity. */
+const SEMANTIC_FALLBACK_BELOW = 5;
+
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, ch => `\\${ch}`);
+}
+
+export interface TenderListFilters {
   track?: string;
   portalId?: string;
   status?: string;
@@ -98,10 +110,81 @@ export function getAllTenders(filters?: {
   corrigendumOnly?: boolean;
   unreadOnly?: boolean;
   excludeExpired?: boolean;
-}): Tender[] {
-  const hasSearch = Boolean(filters?.search && filters.search.trim());
-  const selectCols = hasSearch ? 'rowid, *' : TENDER_LIST_COLUMNS;
-  let query = `SELECT ${selectCols} FROM tenders WHERE ${NOT_STAGING_SQL}`;
+  /** Return at most this many tenders (after search). */
+  limit?: number;
+  /** `summary` leaves out `bid_brief` and `gap_report` (the detail call returns them). */
+  fields?: 'full' | 'summary';
+}
+
+export function getAllTenders(filters?: TenderListFilters): Tender[] {
+  const { whereSql, params } = buildTenderListWhere(filters);
+  const selectCols = filters?.fields === 'summary' ? TENDER_SUMMARY_COLUMNS : TENDER_LIST_COLUMNS;
+  const orderSql = ' ORDER BY CASE WHEN closing_date IS NULL THEN 1 ELSE 0 END, closing_date ASC, updated_at DESC';
+  const limit = filters?.limit && filters.limit > 0 ? Math.floor(filters.limit) : null;
+  const limitSql = limit ? ` LIMIT ${limit}` : '';
+  const rawSearch = filters?.search?.trim() || '';
+
+  if (!rawSearch) {
+    const rows = db.prepare(`SELECT ${selectCols} FROM tenders WHERE ${whereSql}${orderSql}${limitSql}`).all(...params);
+    return attachDocJobCounts((rows as TenderRow[]).map(mapTenderRow));
+  }
+
+  // The match runs in SQL: FTS5 (which covers the document text) or a substring of the short fields.
+  const like = `%${escapeLike(rawSearch)}%`;
+  const likeSql = ['title', 'organization', 'reference_no', 'portal_name', 'description']
+    .map(col => `${col} LIKE ? ESCAPE '\\'`)
+    .join(' OR ');
+  const likeParams = [like, like, like, like, like];
+  const ftsQuery = buildFts5PrefixQuery(rawSearch);
+  const runMatch = (withFts: boolean) => {
+    const matchSql = withFts
+      ? `(rowid IN (SELECT rowid FROM tenders_fts WHERE tenders_fts MATCH ?) OR ${likeSql})`
+      : `(${likeSql})`;
+    const matchParams = withFts ? [ftsQuery as string, ...likeParams] : likeParams;
+    return {
+      matchSql,
+      matchParams,
+      rows: db
+        .prepare(`SELECT ${selectCols} FROM tenders WHERE ${whereSql} AND ${matchSql}${orderSql}${limitSql}`)
+        .all(...params, ...matchParams) as TenderRow[]
+    };
+  };
+  let result: ReturnType<typeof runMatch>;
+  try {
+    result = ftsQuery ? runMatch(true) : runMatch(false);
+  } catch {
+    // Exotic input FTS5 still rejects: fall back to the substring match alone.
+    result = runMatch(false);
+  }
+  let rows = result.rows;
+
+  // Hybrid semantic fallback for natural-language queries, only when SQL found little.
+  if (rawSearch.length >= 4 && rows.length < SEMANTIC_FALLBACK_BELOW && (!limit || rows.length < limit)) {
+    const lowerSearch = rawSearch.toLowerCase();
+    const candidates = db
+      .prepare(`SELECT id, title, organization, embedding FROM tenders WHERE ${whereSql} AND NOT ${result.matchSql}`)
+      .all(...params, ...result.matchParams) as Pick<TenderRow, 'id' | 'title' | 'organization' | 'embedding'>[];
+    const semanticIds = candidates
+      .filter(
+        c =>
+          computeTextSemanticSimilarity(lowerSearch, `${c.title || ''} ${c.organization || ''}`, null, c.embedding) >=
+          0.58
+      )
+      .map(c => c.id)
+      .slice(0, limit ? limit - rows.length : undefined);
+    if (semanticIds.length > 0) {
+      const extra = db
+        .prepare(`SELECT ${selectCols} FROM tenders WHERE id IN (${semanticIds.map(() => '?').join(', ')})${orderSql}`)
+        .all(...semanticIds) as TenderRow[];
+      rows = [...rows, ...extra];
+    }
+  }
+
+  return attachDocJobCounts(rows.map(mapTenderRow));
+}
+
+function buildTenderListWhere(filters?: TenderListFilters): { whereSql: string; params: SqlValue[] } {
+  let query = NOT_STAGING_SQL;
   const params: SqlValue[] = [];
 
   if (filters?.status && filters.status !== 'All') {
@@ -147,63 +230,18 @@ export function getAllTenders(filters?: {
     params.push(filters.track);
   }
 
-  query += ' ORDER BY CASE WHEN closing_date IS NULL THEN 1 ELSE 0 END, closing_date ASC, updated_at DESC';
-
-  let rows = db.prepare(query).all(...params) as TenderRow[];
-
-  if (filters?.search && filters.search.trim()) {
-    const rawSearch = filters.search.trim();
-    const lowerSearch = rawSearch.toLowerCase();
-
-    const ftsQuery = buildFts5PrefixQuery(rawSearch);
-    const ftsMatchedRowIds = new Set<number>();
-    if (ftsQuery) {
-      try {
-        const hits = db.prepare('SELECT rowid FROM tenders_fts WHERE tenders_fts MATCH ?').all(ftsQuery) as {
-          rowid: number;
-        }[];
-        for (const h of hits) ftsMatchedRowIds.add(h.rowid);
-      } catch {
-        // Safe fallback to substring/semantic filters on exotic inputs
-      }
-    }
-
-    rows = rows.filter(row => {
-      if (typeof row.rowid === 'number' && ftsMatchedRowIds.has(row.rowid)) {
-        return true;
-      }
-
-      const titleMatch = (row.title || '').toLowerCase().includes(lowerSearch);
-      const orgMatch = (row.organization || '').toLowerCase().includes(lowerSearch);
-      const refMatch = (row.reference_no || '').toLowerCase().includes(lowerSearch);
-      const portalMatch = (row.portal_name || '').toLowerCase().includes(lowerSearch);
-      const descMatch = (row.description || '').toLowerCase().includes(lowerSearch);
-      const docMatch = (row.extracted_text || '').toLowerCase().includes(lowerSearch);
-
-      if (titleMatch || orgMatch || refMatch || portalMatch || descMatch || docMatch) {
-        return true;
-      }
-
-      // Hybrid Semantic Search fallback for natural-language queries (>= 4 chars)
-      if (lowerSearch.length >= 4) {
-        const candidateText = `${row.title || ''} ${row.organization || ''}`;
-        const sim = computeTextSemanticSimilarity(lowerSearch, candidateText, null, row.embedding);
-        if (sim >= 0.58) {
-          return true;
-        }
-      }
-
-      return false;
-    });
-  }
-
-  return attachDocJobCounts(rows.map(mapTenderRow));
+  return { whereSql: query, params };
 }
 
 export function getTenderById(id: string): Tender | null {
-  const row = db.prepare('SELECT * FROM tenders WHERE id = ?').get(id) as TenderRow | undefined;
+  const row = db.prepare(`SELECT ${TENDER_LIST_COLUMNS} FROM tenders WHERE id = ?`).get(id) as TenderRow | undefined;
   if (!row) return null;
   return attachDocJobCounts([mapTenderRow(row)])[0];
+}
+
+/** Cheap existence check for routes that only need a 404 (DA-5). */
+export function tenderExists(id: string): boolean {
+  return db.prepare('SELECT 1 FROM tenders WHERE id = ?').get(id) !== undefined;
 }
 
 export function getTenderExtractedText(id: string): string {

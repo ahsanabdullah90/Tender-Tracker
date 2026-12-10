@@ -21,6 +21,8 @@ export interface IngestJob {
   status: IngestJobStatus;
   lease_until: string | null;
   last_error: string | null;
+  /** Set by `deferJob`: why the job is waiting (SCR-16). */
+  defer_reason?: 'vision' | 'auto_brief' | null;
   next_retry_at: string;
   created_at: string;
 }

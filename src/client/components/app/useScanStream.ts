@@ -62,7 +62,8 @@ export function useScanStream(refreshers: ScanStreamRefreshers, toast: ToastApi)
         }
         const statusData: ScanStatus = payload.status || payload;
 
-        setScanStatus(statusData);
+        // Keep the old object when nothing changed, so an idle progress tick re-renders nothing (CL-2).
+        setScanStatus(prev => (JSON.stringify(prev) === JSON.stringify(statusData) ? prev : statusData));
 
         const wasScanning = wasScanningRef.current;
         wasScanningRef.current = Boolean(statusData.isScanning);

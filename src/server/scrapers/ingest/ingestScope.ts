@@ -18,6 +18,14 @@ import { UPFRONT_MAX_DOCS } from '../../services/ingestBudget.js';
 import { asErrorLike, reportIgnoredError } from '../../../shared/errors.js';
 import { NOT_MATCHED, ProcessTenderResult, referencesOnlyPriorYears } from './ingestShared.js';
 
+/**
+ * An unmatched, undated listing whose only date is an upload-folder guess is held for its documents
+ * up to twice the usual undated age: the folder date is an upper bound on when it was published, and
+ * nothing has been read yet. A matched listing is dropped at 1x only once its documents were read and
+ * gave nothing (`ingestPipeline.ts`). Both rules are in docs/05 (SCR-17).
+ */
+export const UPLOAD_FOLDER_HOLD_MAX_AGE_DAYS = 2 * UNDATED_MAX_AGE_DAYS;
+
 /** Building the persisted tender payload and holding unmatched listings for document-scope review (docs/15 F2). */
 
 export function buildScrapedTenderPayload(
@@ -147,7 +155,10 @@ export function holdForDocumentScope(
     if (!isNaN(publishMs) && Date.now() - publishMs > UNDATED_MAX_AGE_DAYS * 86400000) return NOT_MATCHED;
     const inferred =
       inferPublishDateFromUrl(item.directUrl) || candidates.map(inferPublishDateFromUrl).find(Boolean) || null;
-    if (inferred && Date.now() - new Date(`${inferred}T23:59:59+05:00`).getTime() > 2 * UNDATED_MAX_AGE_DAYS * 86400000)
+    if (
+      inferred &&
+      Date.now() - new Date(`${inferred}T23:59:59+05:00`).getTime() > UPLOAD_FOLDER_HOLD_MAX_AGE_DAYS * 86400000
+    )
       return NOT_MATCHED;
   }
   try {
@@ -175,26 +186,33 @@ export function holdForDocumentScope(
   const inferredPublish = item.publishDate
     ? null
     : inferPublishDateFromUrl(item.directUrl) || candidates.map(inferPublishDateFromUrl).find(Boolean) || null;
-  upsertScrapedTender(
-    buildScrapedTenderPayload(
-      {
-        tenderId,
-        item,
-        portal,
-        candidates,
-        publishDate: item.publishDate || inferredPublish || null,
-        publishDateSource: item.publishDate ? 'listing' : inferredPublish ? 'upload_folder' : null
-      },
-      {
-        closing_date: normalizedClosing,
-        closing_date_formatted: formatClosingDate(normalizedClosing),
-        has_corrigendum: item.isCorrigendum ? 1 : 0,
-        ingestion_status: 'awaiting_scope',
-        deadline_source: normalizedClosing ? 'html_row' : null,
-        doc_fetch_status: 'pending'
-      }
-    )
-  );
+  try {
+    upsertScrapedTender(
+      buildScrapedTenderPayload(
+        {
+          tenderId,
+          item,
+          portal,
+          candidates,
+          publishDate: item.publishDate || inferredPublish || null,
+          publishDateSource: item.publishDate ? 'listing' : inferredPublish ? 'upload_folder' : null
+        },
+        {
+          closing_date: normalizedClosing,
+          closing_date_formatted: formatClosingDate(normalizedClosing),
+          has_corrigendum: item.isCorrigendum ? 1 : 0,
+          ingestion_status: 'awaiting_scope',
+          deadline_source: normalizedClosing ? 'html_row' : null,
+          doc_fetch_status: 'pending'
+        }
+      )
+    );
+  } catch (err) {
+    // Like the other writes here: a failed hold still lists the tender, it just downloads nothing (SCR-17).
+    reportIgnoredError('Ingest', err);
+    recordFilteredListing(tenderId, item, portal, candidates, normalizedClosing, miss);
+    return NOT_MATCHED;
+  }
   recordFilteredListing(
     tenderId,
     item,

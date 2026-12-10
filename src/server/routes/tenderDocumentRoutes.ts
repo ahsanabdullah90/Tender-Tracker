@@ -11,6 +11,7 @@ import {
 } from './routeUtils.js';
 import {
   getTenderById,
+  tenderExists,
   updateTenderFields,
   clearTenderReviewFlag,
   requeueFailedJobs,
@@ -71,7 +72,7 @@ export function registerTenderDocumentRoutes(router: Router, ctx: RuntimeContext
           'BAD_REQUEST'
         );
       }
-      if (!getTenderById(req.params.id)) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+      if (!tenderExists(req.params.id)) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
       const tender = await analyzeTenderById(req.params.id);
       if (!tender) return res.json({ success: true, expired: true, id: req.params.id, message: EXPIRED_MESSAGE });
       res.json({ success: true, tender, message: 'Tender summarized with AI.' });
@@ -81,7 +82,7 @@ export function registerTenderDocumentRoutes(router: Router, ctx: RuntimeContext
   router.post(
     '/:id/refresh',
     asyncHandler(async (req, res) => {
-      if (!getTenderById(req.params.id)) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+      if (!tenderExists(req.params.id)) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
       const tender = await analyzeTenderById(req.params.id, { forceRefresh: true });
       if (!tender) return res.json({ success: true, expired: true, id: req.params.id, message: EXPIRED_MESSAGE });
       res.json({
