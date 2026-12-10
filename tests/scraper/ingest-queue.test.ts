@@ -330,6 +330,32 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
         ).isNew
       ).toBe(true);
     });
+
+    it('B6b: a scanned old upload is kept when only Claude Vision can read it, and rejected when Gemini Vision is switched off (SCR-2)', async () => {
+      const scanned = 'https://x.pk/wp-content/uploads/2025/01/Old-Servers.jpg';
+      const ingestScanned = async (title: string) => {
+        serveDocuments({ [scanned]: Buffer.from('jpeg') });
+        return (await processAndSaveTender({ title, organization: 'PSEB', directUrl: scanned }, portal(), tracks))
+          .isNew;
+      };
+      vi.spyOn(ocrSvc, 'extractTenderFromImage').mockResolvedValue(null);
+      setAppSetting('ingest_vision_calls_per_scan', '0');
+      beginScanBudget();
+      try {
+        setAppSetting('anthropic_api_key', 'sk-ant-vision-only');
+        expect(await ingestScanned('Supply of Rack Servers 2026')).toBe(true);
+
+        db.prepare('DELETE FROM tenders').run();
+        db.prepare('DELETE FROM deleted_tenders').run();
+        setAppSetting('anthropic_api_key', null);
+        setAppSetting('gemini_api_key', 'test-key');
+        setAppSetting('text_ai_tool_models', JSON.stringify({ vision_ocr: { enabled: false } }));
+        expect(await ingestScanned('Supply of Rack Servers 2027')).toBe(false);
+      } finally {
+        setAppSetting('anthropic_api_key', null);
+        setAppSetting('text_ai_tool_models', null);
+      }
+    });
   });
 
   describe('worker', () => {

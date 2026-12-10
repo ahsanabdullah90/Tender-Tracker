@@ -17,8 +17,10 @@ import {
   getAllTenders,
   getTenderById,
   getAllDomainTracks,
+  setAppSetting,
   DOSSIERS_DIR
 } from '../../src/server/db/index.js';
+import { setTextAiFetchForTests } from '../../src/server/services/textAiClient.js';
 
 describe('Server API Routes', () => {
   const app = createApp();
@@ -916,7 +918,7 @@ describe('Server API Routes', () => {
 
       const analyzeRes = await request(app).post('/api/tenders/t-ai-no-key/analyze');
       expect(analyzeRes.status).toBe(400);
-      expect(analyzeRes.body.error).toContain('Google Gemini is not connected');
+      expect(analyzeRes.body.error).toContain('No AI is connected for tender summaries');
 
       const extractRes = await request(app)
         .post('/api/ai/extract-file')
@@ -926,6 +928,26 @@ describe('Server API Routes', () => {
         });
       expect(extractRes.status).toBe(400);
       expect(extractRes.body.error).toContain('No AI connection can read scanned files yet');
+    });
+
+    it('analyze runs with only a Claude key, since tender summaries default to Claude Haiku (AI-2)', async () => {
+      await request(app).post('/api/ai/connection').send({ provider: 'gemini', apiKey: '' });
+      setAppSetting('anthropic_api_key', 'sk-ant-summary-only');
+      const restorePorts = configureCrawlerPorts({
+        fetchHtml: vi.fn().mockResolvedValue('<html><body></body></html>')
+      });
+      // Never call the real API from a test.
+      setTextAiFetchForTests((async () => new Response('offline', { status: 503 })) as unknown as typeof fetch);
+      try {
+        insertTestTender('t-ai-claude-only', { title: 'Tender for Claude summary', direct_url: '' });
+        const res = await request(app).post('/api/tenders/t-ai-claude-only/analyze');
+        expect(res.status).toBe(200);
+        expect(res.body.message).toBe('Tender summarized with AI.');
+      } finally {
+        restorePorts();
+        setTextAiFetchForTests(null);
+        setAppSetting('anthropic_api_key', null);
+      }
     });
   });
 
