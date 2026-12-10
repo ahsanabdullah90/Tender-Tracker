@@ -32,6 +32,7 @@ import {
   recoverFailedSppraDocumentJobs
 } from '../../src/server/runtime/ingestWorker.js';
 import { buildSppraDownloadUrl } from '../../src/server/services/sppraClient.js';
+import { applyRescanToExistingTender } from '../../src/server/scrapers/ingest/ingestRescan.js';
 import {
   defaultNetworkMonitor,
   resetNetworkMonitorForTests,
@@ -833,6 +834,55 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
         .prepare(`SELECT reason FROM deleted_tenders WHERE reason = 'no-track-match'`)
         .all() as any[];
       expect(deletedRecord.length).toBeGreaterThan(0);
+    });
+
+    it('SCR-1: an unmatched listing with a specific title is filtered out without being held or downloaded', async () => {
+      const docUrl = 'https://x.pk/uploads/2026/11/RFP-Fodder.pdf';
+      const download = vi.fn();
+      configureCrawlerPorts({ downloadAndCacheDossier: download });
+      const item = {
+        title: 'Supply of Agricultural Livestock Feed and Cattle Fodder',
+        organization: 'PSEB',
+        directUrl: 'https://x.pk/tenders/fodder-201',
+        attachmentUrls: [docUrl]
+      };
+
+      const res = await processAndSaveTender(item, portal(), tracks);
+      expect(res.matched).toBe(false);
+      expect(res.awaitingScope).toBeFalsy();
+      expect(download).not.toHaveBeenCalled();
+      expect(db.prepare(`SELECT COUNT(*) AS c FROM tenders`).get()).toEqual({ c: 0 });
+      expect(db.prepare(`SELECT COUNT(*) AS c FROM document_ingest_jobs`).get()).toEqual({ c: 0 });
+      // Still visible on the Filtered out list.
+      expect(db.prepare(`SELECT COUNT(*) AS c FROM filtered_tenders WHERE title = ?`).get(item.title)).toEqual({
+        c: 1
+      });
+
+      // A re-scan of the same listing queues nothing either.
+      const again = await processAndSaveTender(item, portal(), tracks);
+      expect(again.awaitingScope).toBeFalsy();
+      expect(db.prepare(`SELECT COUNT(*) AS c FROM document_ingest_jobs`).get()).toEqual({ c: 0 });
+    });
+
+    it('SCR-1: a held tender with a specific title queues no new documents on re-scan', async () => {
+      db.prepare(
+        `INSERT INTO tenders (id, canonical_id, title, organization, portal_id, portal_name, direct_url, ingestion_status, doc_fetch_status)
+         VALUES ('held-specific', 'held-specific', 'Supply of Agricultural Livestock Feed and Cattle Fodder', 'PSEB', 'pseb', 'PSEB', 'https://x.pk/tenders/held', 'awaiting_scope', 'pending')`
+      ).run();
+      const res = applyRescanToExistingTender(
+        getTenderById('held-specific')!,
+        {
+          title: 'Supply of Agricultural Livestock Feed and Cattle Fodder',
+          organization: 'PSEB',
+          directUrl: 'https://x.pk/tenders/held',
+          attachmentUrls: ['https://x.pk/uploads/2026/11/New-Fodder.pdf']
+        },
+        portal(),
+        ['https://x.pk/uploads/2026/11/New-Fodder.pdf'],
+        { trustListingDeadline: true }
+      );
+      expect(res.awaitingScope).toBe(false);
+      expect(getJobsForTender('held-specific')).toHaveLength(0);
     });
 
     it('DOC-9 / B8: timed-out download on old folder does not suppress', async () => {
