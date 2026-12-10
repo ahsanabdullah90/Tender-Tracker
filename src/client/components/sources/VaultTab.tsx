@@ -8,6 +8,7 @@ import type {
 } from '../../../shared/types';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { fileToBase64 } from '../../utils/format';
+import { useLatestRef } from '../../utils/hooks';
 import { DuplicateCardsReview } from './vault/DuplicateCardsReview';
 import { VerifiedFactsPanel } from './vault/VerifiedFactsPanel';
 
@@ -68,6 +69,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
   const [busyDeleteId, setBusyDeleteId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<VaultDeleteTarget | null>(null);
 
+  const onWarningsChangeRef = useLatestRef(onWarningsChange);
   const loadAll = useCallback(async () => {
     try {
       const [comps, docs, allCards, warnRes, dupRes] = await Promise.all([
@@ -84,14 +86,15 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
       setDuplicatePairs(Array.isArray(dupRes?.pairs) ? dupRes.pairs : []);
       const nextWarnings = warnRes.expiringStatutoryCards || [];
       setWarnings(nextWarnings);
-      onWarningsChange?.(nextWarnings.length);
+      onWarningsChangeRef.current?.(nextWarnings.length);
       if (comps.length > 0) {
         setSelectedCompanyId(prev => prev || comps[0].id);
       }
     } catch {
       setMessage('Could not load Firm Vault data.');
     }
-  }, [onWarningsChange]);
+    // The callback is read through a ref so a new parent function never re-runs this load (CL-1).
+  }, [onWarningsChangeRef]);
 
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- async fetch syncs with the API; state is set after await

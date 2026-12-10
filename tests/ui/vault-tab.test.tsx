@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { VaultTab, expiryStatus } from '../../src/client/components/sources/VaultTab.js';
 
 type Routes = Record<string, unknown>;
@@ -92,6 +93,34 @@ describe('Firm Vault (3.6)', () => {
       expect(fetchMock).toHaveBeenCalledWith('/api/vault/cards', expect.objectContaining({ method: 'POST' }))
     );
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add card' })).toBeNull());
+  });
+
+  it('loads once even when the parent passes a new warnings callback on every render (CL-1)', async () => {
+    const fetchMock = mockVault({
+      '/api/vault/companies': [],
+      '/api/vault/documents': [],
+      '/api/vault/cards': [],
+      '/api/vault/warnings': { expiringStatutoryCards: [{ id: 'w1', title: 'NTN', is_expired: true }] }
+    });
+    const seen: number[] = [];
+    // Like the old App wiring: a new arrow each render that also makes the parent re-render.
+    function Parent() {
+      const [, setCount] = useState(0);
+      return (
+        <VaultTab
+          onWarningsChange={count => {
+            seen.push(count);
+            setCount(c => c + 1);
+          }}
+        />
+      );
+    }
+    render(<Parent />);
+    await screen.findByRole('heading', { name: 'Start by adding your company' });
+    await new Promise(r => setTimeout(r, 50));
+    const warningCalls = fetchMock.mock.calls.filter(([url]) => String(url) === '/api/vault/warnings');
+    expect(warningCalls).toHaveLength(1);
+    expect(seen).toEqual([1]);
   });
 
   it('expiryStatus labels expired, soon and later dates', () => {
