@@ -9,7 +9,7 @@ import type {
 import { reportIgnoredError } from '../../../shared/errors.js';
 import { getPktDateKey, PKT_OFFSET_MS } from '../../../shared/pktDate.js';
 import { db } from '../connection.js';
-import type { AiSpendRow, AiUsageAggregateRow, AiUsageModelRow, AiUsageToolRow, CountRow } from '../rowTypes.js';
+import type { AiSpendRow, AiUsageAggregateRow, AiUsageModelRow, AiUsageToolRow } from '../rowTypes.js';
 import { getAiDailySpendCapUsd } from './aiConfigRepo.js';
 import { getAppSetting } from './appSettingsRepo.js';
 import { getModelPricing } from '../../../shared/aiTools.js';
@@ -258,11 +258,5 @@ export function getAiUsageSummary(days: number = 30, pktDate: string = getPktDat
 export function pruneOldAiUsageLogs(retentionDays: number = 90): number {
   const cleanDays = Math.max(1, Math.round(retentionDays));
   const cutoffDate = shiftPktDate(getPktDateKey(), -cleanDays);
-  const countRow = db.prepare('SELECT COUNT(*) AS c FROM ai_usage_logs WHERE pkt_date < ?').get(cutoffDate) as
-    CountRow | undefined;
-  const toDelete = countRow?.c ?? 0;
-  if (toDelete > 0) {
-    db.prepare('DELETE FROM ai_usage_logs WHERE pkt_date < ?').run(cutoffDate);
-  }
-  return toDelete;
+  return db.prepare('DELETE FROM ai_usage_logs WHERE pkt_date < ?').run(cutoffDate).changes;
 }

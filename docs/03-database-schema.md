@@ -411,7 +411,7 @@ One row per Inbox Track, Pass, Watch or restore, written by `triageDecisionsRepo
 
 ### 4d. `ai_usage_logs` (`v15`, AI token & spend telemetry)
 
-Tracks token consumption, prompt-cache hit ratios, and estimated USD spend across Text AI and Vision OCR calls via `aiUsageRepo.ts` (pruned after 90 days by `pruneOldAiUsageLogs`):
+Tracks token consumption, prompt-cache hit ratios, and estimated USD spend across Text AI and Vision OCR calls via `aiUsageRepo.ts` (pruned after 90 days by `pruneOldAiUsageLogs`, called from step 4 of the retention cycle in `retention.ts`):
 
 | Column | Type | Constraints | Description |
 | --- | --- | --- | --- |
@@ -464,7 +464,7 @@ Key-value storage for application configuration managed directly via the UI:
 
 - `gemini_api_key`: Google AI Studio API key. `gemini_api_key`, `deepseek_api_key`, `anthropic_api_key`, `openai_compat_api_key` and `digest_smtp_pass` (the keys in `SECRET_SETTING_KEYS`) are stored sealed (`enc:v1:` AES-256-GCM, `SEC-8`); `getAppSetting`/`setAppSetting` open and seal them transparently, and `initDatabase` seals any legacy plaintext values once.
 - `local_ocr_enabled` (`true`/`false`, default `true`): Enables/disables offline `tesseract.js` fallback (`DOC-11`).
-- `retention_auto_clean` (`true`/`false`), `retention_grace_days` (default `2`), `retention_passed_days` (default `10`).
+- `retention_auto_clean` (`true`/`false`), `retention_grace_days` (default `2`), `retention_passed_days` (default `10`); both days are `1..365`, read through `resolveRetentionSettings()`.
 - `ingest_upfront_time_budget_sec` (default `300`), `ingest_max_file_mb` (default `25`), `ingest_vision_calls_per_scan` (default `20`), `ingest_vision_calls_per_day` (default `100`).
 - `ingest_ai_text_calls_per_day` (default `150`): Daily budget cap for Gemini text cross-checks (`C3`).
 - `ingest_vision_calls_YYYY-MM-DD`, `ingest_ai_text_calls_YYYY-MM-DD`, and `ai_keyword_calls_YYYY-MM-DD`: Daily Vision, AI text, and keyword-assistant counters (PKT day). Counters older than 7 days are pruned by `pruneOldDailyVisionCounters(7)` during the retention cycle.

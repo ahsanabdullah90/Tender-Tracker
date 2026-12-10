@@ -15,6 +15,7 @@ import {
 } from '../db/repositories/tenderLifecycleRepo.js';
 import { releaseExpiredLeases } from '../db/repositories/ingestJobsRepo.js';
 import { cleanExpiredFilteredTenders } from '../db/repositories/filteredTendersRepo.js';
+import { pruneOldAiUsageLogs } from '../db/repositories/aiUsageRepo.js';
 import { retryPendingFilePurges, reconcileDossiers, ReconcileResult } from './dossierStore.js';
 import { canRunHeavyNetworkTask } from './networkMonitor.js';
 import { reportIgnoredError } from '../../shared/errors.js';
@@ -43,6 +44,27 @@ export interface RetentionStatus {
   pendingPurgesCount: number;
   awaitingScopeCount?: number;
   lastRun: RetentionReport | null;
+}
+
+/** Bounds for both retention day settings; the same as `retentionSettingsSchema` (`systemSchemas.ts`). */
+export const RETENTION_DAYS_MIN = 1;
+export const RETENTION_DAYS_MAX = 365;
+/** `ai_usage_logs` rows older than this many days are pruned by the retention cycle. */
+export const AI_USAGE_LOG_RETENTION_DAYS = 90;
+
+function clampRetentionDays(raw: number, fallback: number): number {
+  if (!Number.isFinite(raw)) return fallback;
+  return Math.min(RETENTION_DAYS_MAX, Math.max(RETENTION_DAYS_MIN, Math.round(raw)));
+}
+
+/** The grace and Passed retention days, read and clamped one way for the cycle and the status card. */
+export function resolveRetentionSettings(overrideGraceDays?: number): {
+  graceDays: number;
+  passedRetentionDays: number;
+} {
+  const rawGrace = overrideGraceDays ?? parseInt(getAppSetting('retention_grace_days') || '2', 10);
+  const rawPassed = parseInt(getAppSetting('retention_passed_days') || '10', 10);
+  return { graceDays: clampRetentionDays(rawGrace, 2), passedRetentionDays: clampRetentionDays(rawPassed, 10) };
 }
 
 /**
@@ -74,11 +96,7 @@ export function runRetentionCycle(
     return report;
   }
 
-  const configuredGrace = parseInt(getAppSetting('retention_grace_days') || '2', 10);
-  const rawGrace = options.graceDays !== undefined ? options.graceDays : configuredGrace;
-  const graceDays = Number.isFinite(rawGrace) ? Math.min(90, Math.max(0, rawGrace)) : 2;
-  const configuredPassed = parseInt(getAppSetting('retention_passed_days') || '10', 10);
-  const passedRetentionDays = Number.isFinite(configuredPassed) ? Math.max(1, configuredPassed) : 10;
+  const { graceDays, passedRetentionDays } = resolveRetentionSettings(options.graceDays);
   const batchCap = 200;
 
   // 0. Release tenders stuck in 'staging' (e.g. the process died mid-ingest) so they become
@@ -149,11 +167,13 @@ export function runRetentionCycle(
     }
   }
 
-  // 4. Clean expired suppression records, Filtered out rows past their keep time & old daily Vision counters
+  // 4. Clean expired suppression records, Filtered out rows past their keep time, old daily Vision
+  // counters and AI usage logs older than 90 days
   if (!isDryRun) {
     cleanExpiredDeletedTenderRecords();
     cleanExpiredFilteredTenders();
     pruneOldDailyVisionCounters(7);
+    pruneOldAiUsageLogs(AI_USAGE_LOG_RETENTION_DAYS);
   }
 
   // 5. Retry pending locked-file purges
@@ -185,10 +205,7 @@ export function runRetentionCycle(
  */
 export function getRetentionStatus(): RetentionStatus {
   const enabled = getAppSetting('retention_auto_clean') !== 'false';
-  const rawGrace = parseInt(getAppSetting('retention_grace_days') || '2', 10);
-  const graceDays = Number.isFinite(rawGrace) ? Math.max(1, rawGrace) : 2;
-  const rawPassed = parseInt(getAppSetting('retention_passed_days') || '10', 10);
-  const passedRetentionDays = Number.isFinite(rawPassed) ? Math.max(1, rawPassed) : 10;
+  const { graceDays, passedRetentionDays } = resolveRetentionSettings();
 
   const pendingSlim = getPassedTendersPendingSlim(2, 500);
   const expiredUnreviewed = getExpiredUnreviewedTenderIds(graceDays, 500);

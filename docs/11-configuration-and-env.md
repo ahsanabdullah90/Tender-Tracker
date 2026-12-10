@@ -57,8 +57,8 @@ In addition to environment variables, system-level budgets and operational flags
 | `domain_tracks_user_cleared` | `""` (`'1'` when cleared) | Set when all tracks are manually deleted so restarts do not re-seed defaults (`tracksRepo.ts`, `seeders.ts`). |
 | `last_retention_run` | `null` | ISO timestamp of the most recent automated retention sweep (`retention.ts`). |
 | `retention_auto_clean` | `'true'` | Enables/disables automated retention sweeps. |
-| `retention_grace_days` | `2` | Days after closing date before unreviewed New Opportunities are auto-expired. |
-| `retention_passed_days` | `10` | Days after being marked Passed before non-pipeline tenders are auto-retired. |
+| `retention_grace_days` | `2` | Days (`1..365`) after closing date before unreviewed New Opportunities are auto-expired. |
+| `retention_passed_days` | `10` | Days (`1..365`) after being marked Passed before non-pipeline tenders are auto-retired. |
 | `digest_enabled` | `'false'` | Enables/disables opt-in daily closing digest webhook delivery (`maybeDispatchDailyDigest`). |
 | `digest_webhook_url` | `""` | Webhook endpoint URL for the daily digest (validated via `urlSafety.ts`, `SEC-5`). |
 | `digest_within_hours` | `48` | Lookahead window in hours for urgent closing alerts (`getAlertsDigest`). |
