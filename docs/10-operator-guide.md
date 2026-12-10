@@ -51,7 +51,7 @@ To enable AI summaries, Proposal Studio, Compliance Gap Analysis, Firm Vault car
 When you open Tender Tracker for the first time it starts on **Today** (first item in the sidebar). Afterwards it reopens the screen you last used; click **Today** at any time for the morning overview:
 
 - **Key figures**: Total monitored, Closing in 72 hours, In pipeline, Amendments to review and Portals online (click it to open **Portals**). These cards are shown only on Today, not on the Inbox or Pipeline.
-- **Closing in the next 7 days**: open tenders (Inbox and pipeline stages before submission), soonest first. Click one to open it in the Inbox or Pipeline.
+- **Closing in the next 7 days**: open tenders (Inbox and pipeline stages before submission, but not those on the Inbox's Review tab), soonest first. Click one to open it in the Inbox or Pipeline.
 - **New matches (last 24 hours)**: Inbox tenders first seen in the last day.
 - **Amendments to acknowledge**: click the tender name to open it, or **Acknowledge** to clear the amendment.
 - **Portals needing attention**: portals that need human verification (**Launch browser**) or are not responding, with **Open Portals →**.

@@ -30,11 +30,12 @@ function timeOf(iso: string | null | undefined): number {
   return new Date(iso).getTime();
 }
 
-/** Open tenders whose deadline falls between now and `days` from now, soonest first. */
+/** Open tenders whose deadline falls between now and `days` from now, soonest first (not Review-tab ones). */
 export function closingWithinDays(tenders: Tender[], days: number, now: number): Tender[] {
   const end = now + days * DAY;
   return tenders
     .filter(t => DEADLINE_STATUSES.includes(t.pipeline_status))
+    .filter(t => !(isInboxTenderStatus(t.pipeline_status) && isReviewTender(t)))
     .filter(t => {
       const ms = timeOf(t.closing_date);
       return Number.isFinite(ms) && ms > now && ms <= end;
