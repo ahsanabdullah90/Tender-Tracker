@@ -8,6 +8,7 @@ import {
 import type { AiToolProtocolMode } from '../../shared/aiTools.js';
 import { asErrorLike } from '../../shared/errors.js';
 import { rasterizePdfDefault } from './localOcrService.js';
+import { VISION_MAX_PDF_PAGES } from './visionPdfPages.js';
 import {
   anthropicAuthHeaders,
   anthropicReplyText,
@@ -104,6 +105,8 @@ export interface AnthropicVisionParams {
   toolId?: VisionToolId;
   base64Data: string;
   mimeType: string;
+  /** Several files to send instead of ase64Data (the first pages of a long PDF, AI-10). */
+  parts?: { base64Data: string; mimeType: string }[];
   systemPrompt?: string;
   userPrompt: string;
   maxTokens?: number;
@@ -112,7 +115,7 @@ export interface AnthropicVisionParams {
 
 /**
  * Sends one scanned notice (image or PDF) to Claude over `/v1/messages` and returns the text
- * reply (expected JSON). Shares per-model cooldowns: `429` cools down for 30 minutes and `5xx`
+ * reply (expected JSON). Shares per-model cooldowns: `429` rests the model for its `retry-after` wait (`rateLimitCooldownMs`) and `5xx`
  * for 60 seconds. Returns `null` on any failure; never logs the key or document content (SEC-4).
  */
 export async function callAnthropicVisionExtraction(
@@ -132,19 +135,24 @@ export async function callAnthropicVisionExtraction(
   const protocolOverride = configOverride?.protocol ?? resolved?.protocol;
   if (!apiKey || models.length === 0) return null;
 
-  const mediaType = normalizeAnthropicVisionMimeType(params.mimeType);
-  if (!mediaType) {
-    console.warn(`[ClaudeVision] Unsupported media type ${params.mimeType || '(none)'}; skipping.`);
-    return null;
+  const files = params.parts?.length ? params.parts : [{ base64Data: params.base64Data, mimeType: params.mimeType }];
+  const fileBlocks: Record<string, unknown>[] = [];
+  for (const file of files) {
+    const mediaType = normalizeAnthropicVisionMimeType(file.mimeType);
+    if (!mediaType) {
+      console.warn(`[ClaudeVision] Unsupported media type ${file.mimeType || '(none)'}; skipping.`);
+      return null;
+    }
+    const source = { type: 'base64', media_type: mediaType, data: file.base64Data };
+    fileBlocks.push(mediaType === 'application/pdf' ? { type: 'document', source } : { type: 'image', source });
   }
-  if (!params.base64Data || params.base64Data.length > ANTHROPIC_VISION_MAX_BASE64_CHARS) {
+  const totalChars = files.reduce((sum, f) => sum + (f.base64Data?.length ?? 0), 0);
+  if (files.some(f => !f.base64Data) || totalChars > ANTHROPIC_VISION_MAX_BASE64_CHARS) {
     console.warn('[ClaudeVision] Document is empty or larger than the request limit; skipping.');
     return null;
   }
 
   const doFetch = getTextAiFetch();
-  const source = { type: 'base64', media_type: mediaType, data: params.base64Data };
-  const fileBlock = mediaType === 'application/pdf' ? { type: 'document', source } : { type: 'image', source };
 
   for (const model of models) {
     if (detectTextAiProtocol(baseUrl, model, protocolOverride) !== 'anthropic') continue;
@@ -157,7 +165,7 @@ export async function callAnthropicVisionExtraction(
       messages: [
         {
           role: 'user',
-          content: [fileBlock, { type: 'text', text: `${params.userPrompt}\n\nRespond ONLY with valid JSON.` }]
+          content: [...fileBlocks, { type: 'text', text: `${params.userPrompt}\n\nRespond ONLY with valid JSON.` }]
         }
       ]
     };
@@ -174,9 +182,10 @@ export async function callAnthropicVisionExtraction(
       });
 
       if (!res.ok) {
-        configOverride?.onError?.(`${model}: ${await describeProviderError(res, apiKey)}`);
+        const errorText = await describeProviderError(res, apiKey);
+        configOverride?.onError?.(`${model}: ${errorText}`);
         if (res.status === 429 || res.status >= 500) {
-          markTextAiModelCooldown(model, res.status);
+          markTextAiModelCooldown(model, res.status, { retryAfter: res.headers?.get?.('retry-after'), errorText });
           console.warn(`[ClaudeVision] HTTP ${res.status} from ${model}; cooling down.`);
         } else {
           console.warn(`[ClaudeVision] Request rejected with HTTP ${res.status} by ${model}.`);
@@ -335,7 +344,7 @@ export async function callOpenAiVisionExtraction(
   if (cleanMime === 'application/pdf') {
     try {
       const rasterize = params.rasterizePdf ?? rasterizePdfDefault;
-      const pages = await rasterize(params.buffer, params.maxPdfPages ?? 3);
+      const pages = await rasterize(params.buffer, params.maxPdfPages ?? VISION_MAX_PDF_PAGES);
       pageImages = pages.filter(p => p && p.length > 0).map(p => ({ mime: 'image/png', base64: p.toString('base64') }));
     } catch (errCaught) {
       const err = asErrorLike(errCaught);
@@ -388,9 +397,10 @@ export async function callOpenAiVisionExtraction(
       });
 
       if (!res.ok) {
-        configOverride?.onError?.(`${model}: ${await describeProviderError(res, apiKey)}`);
+        const errorText = await describeProviderError(res, apiKey);
+        configOverride?.onError?.(`${model}: ${errorText}`);
         if (res.status === 429 || res.status >= 500) {
-          markTextAiModelCooldown(model, res.status);
+          markTextAiModelCooldown(model, res.status, { retryAfter: res.headers?.get?.('retry-after'), errorText });
           console.warn(`[OpenAIVision] HTTP ${res.status} from ${model}; cooling down.`);
         } else {
           console.warn(`[OpenAIVision] Request rejected with HTTP ${res.status} by ${model}.`);

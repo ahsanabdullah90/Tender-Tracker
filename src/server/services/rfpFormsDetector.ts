@@ -217,9 +217,13 @@ function parseAiDetectedForms(
   return out;
 }
 
+/** Form detection is extraction from public tender text, so it uses the summary engine (AI-6). */
+const FORM_DETECTION_TOOL = 'tender_summary' as const;
+
 /**
  * Hybrid deterministic + Text AI prescribed RFP form detector: scans regex headings first, then
- * asks `proposal_studio` AI to catch non-standard proformas/schedules/undertakings across the digest.
+ * asks the summary engine to catch non-standard proformas/schedules/undertakings across the digest.
+ * Runs only while Proposal Studio is switched on.
  */
 export async function detectRfpPrescribedFormsWithAi(
   tenderId: string
@@ -233,9 +237,11 @@ export async function detectRfpPrescribedFormsWithAi(
   if (
     extractedText.trim().length >= 200 &&
     isAiToolEnabled('proposal_studio') &&
-    hasTextAiKeyForTool('proposal_studio') &&
+    hasTextAiKeyForTool(FORM_DETECTION_TOOL) &&
     tryConsumeDailyAiText()
   ) {
+    // Public tender text only (no Vault), so no shared bid-context prefix; extraction runs on the
+    // summary engine (Haiku by default) instead of Proposal Studio's drafting model (AI-6).
     const digest = buildSmartTenderDigest(extractedText, 48_000);
     const raw = await callTextAiCompletion({
       systemPrompt:
@@ -243,9 +249,9 @@ export async function detectRfpPrescribedFormsWithAi(
       userPrompt: `Tender: ${tender.title}\nAlready detected codes: ${found.map(f => f.form_code).join(', ') || 'None'}\n\nRFP Digest:\n${digest}\n\nList ALL prescribed forms, schedules, proformas, CVs, BOQs, affidavits, or declarations required for submission that may not be listed above. Return JSON: {"forms":[{"form_code":"FORM-A","title":"Short descriptive title","target_pack":"pack3_technical|pack4_declarations|financial_framework","page_range":"p. 12","raw_excerpt":"..."}]}.`,
       jsonMode: true,
       temperature: 0.1,
-      maxTokens: 1500,
+      maxTokens: 4096, // thinking counts against max_tokens (AI-7)
       privacyClass: 'public_tender',
-      toolId: 'proposal_studio'
+      toolId: FORM_DETECTION_TOOL
     });
 
     const aiForms = parseAiDetectedForms(raw, { sourceDoc, fidelity });

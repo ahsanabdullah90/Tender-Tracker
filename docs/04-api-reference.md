@@ -656,7 +656,7 @@ Registered from `trackChangeRoutes.ts`; data access in `trackChangesRepo.ts` (`M
 
 ### `POST /api/tracks/suggest`
 
-AI keyword suggestions for the domain dialog (`keywordAssistant.ts`) on the `keyword_assist` AI (recommended Claude Haiku with a Gemini backup); on Gemini it uses Flash-Lite only: `gemini-3.1-flash-lite`, then `gemini-2.5-flash-lite`. The AI only suggests; nothing is saved. Sends the domain name, its words, an optional starter sentence (`description`), and public tender titles (`public_tender`), never Firm Vault or document content. One call per request, cached for 30 days by a hash of the prompt inputs, capped by `ai_keyword_calls_per_day` and `ingest_ai_text_calls_per_day`.
+AI keyword suggestions for the domain dialog (`keywordAssistant.ts`) on the `keyword_assist` AI (recommended Claude Haiku with a DeepSeek Flash backup); on Gemini it uses only the Flash-Lite entries of `GEMINI_CANDIDATE_MODELS`. The AI only suggests; nothing is saved. Sends the domain name, its words, an optional starter sentence (`description`), and public tender titles (`public_tender`), never Firm Vault or document content. One call per request, cached for 30 days by a hash of the prompt inputs, capped by `ai_keyword_calls_per_day` and `ingest_ai_text_calls_per_day`.
 
 - **Request Body**: `{"mode": "words" | "ignore" | "missed" | "starter", "name"?: "Solar", "description"?: "...", "positive_keywords": ["solar"], "negative_keywords": [], "track_id": "track-solar"}` (`name` required 1..120 chars for `words`/`ignore`/`missed`; `description` required 5..400 chars for `starter`; `track_id` optional; each list at most 500 words).
   - `words`: new synonyms, abbreviations, spellings and tender phrasing, using up to 20 titles already tagged with the domain.

@@ -255,7 +255,7 @@ ${ragContext || 'None uploaded'}
 Compare the full RFP requirements above against the Firm Vault evidence (Bid Team profiles, verified Knowledge Cards, and reference excerpts).
 Identify concrete eligibility gaps, missing statutory documents, experience shortfalls, or risks. Do NOT invent credentials not present in the Firm Vault.
 
-Return strictly valid JSON with keys:
+Return strictly valid JSON matching this schema, with keys:
 - "summary": 1-2 sentence readiness overview
 - "overall_readiness": "ready" | "gaps_found" | "critical_gaps"
 - "gaps": array of objects with:
@@ -267,7 +267,8 @@ Return strictly valid JSON with keys:
   - "matched_evidence": string[] of matching Vault items if partially satisfied`;
 
     const res = await callTextAiCompletionDetailed({
-      systemPrompt: `${FIRM_BID_SYSTEM_PROMPT}\nReturn strictly valid JSON matching the requested schema.`,
+      // The exact shared system prompt, so the cached bid-context prefix is reused across Studio calls (AI-5).
+      systemPrompt: FIRM_BID_SYSTEM_PROMPT,
       cachePrefix: sharedPrefix,
       userPrompt,
       jsonMode: true,

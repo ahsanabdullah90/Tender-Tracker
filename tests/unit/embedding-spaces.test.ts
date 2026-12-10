@@ -11,6 +11,7 @@ import {
   __setExtractorPipelineForTests
 } from '../../src/server/domain/embeddingService.js';
 import { backfillModelEmbeddings } from '../../src/server/services/embeddingBackfill.js';
+import { retrieveTopChunks } from '../../src/server/services/ragService.js';
 import {
   db,
   initDatabase,
@@ -131,6 +132,53 @@ describe('Embedding vector spaces are never mixed', () => {
 
     expect(getTendersNeedingModelEmbedding()).toHaveLength(0);
     expect(countTenderEmbeddingsBySpace()).toEqual({ totalTenders: 2, indexedTenders: 2, modelIndexedTenders: 2 });
+  });
+
+  it('backfills Vault chunks to MiniLM and ranks MiniLM hits ahead of fast-hash ones (AI-16)', async () => {
+    db.prepare('DELETE FROM knowledge_base_chunks').run();
+    db.prepare(
+      `INSERT OR IGNORE INTO companies (id, legal_name, short_name) VALUES ('co-ai16', 'AI16 Ltd', 'AI16')`
+    ).run();
+    db.prepare(
+      `INSERT OR IGNORE INTO knowledge_base_items (id, company_id, title, filename, local_path)
+       VALUES ('kb-ai16', 'co-ai16', 'Profile', 'p.pdf', '/p.pdf')`
+    ).run();
+    const addChunk = (id: string, content: string, blob: Buffer, model: string) =>
+      db
+        .prepare(
+          `INSERT INTO knowledge_base_chunks (id, item_id, company_id, chunk_index, content, embedding, embedding_model)
+           VALUES (?, 'kb-ai16', 'co-ai16', 0, ?, ?, ?)`
+        )
+        .run(id, content, blob, model);
+    addChunk(
+      'c-fast',
+      'solar plant commissioning',
+      serializeEmbedding(computeFastSemanticEmbedding('solar plant commissioning'), 'fast')!,
+      'fast-hash-384'
+    );
+    addChunk('c-model', 'rack server supply', serializeEmbedding(unitVector(5), 'minilm')!, 'all-MiniLM-L6-v2');
+
+    __setExtractorPipelineForTests(fakeMiniLm);
+    const report = await backfillModelEmbeddings();
+    expect(report.chunksUpdated).toBe(1);
+    const fastRow = db
+      .prepare("SELECT embedding, embedding_model FROM knowledge_base_chunks WHERE id = 'c-fast'")
+      .get() as {
+      embedding: Buffer;
+      embedding_model: string;
+    };
+    expect(fastRow.embedding_model).toBe('all-MiniLM-L6-v2');
+    expect(getEmbeddingSpace(fastRow.embedding)).toBe('minilm');
+    expect((await backfillModelEmbeddings()).chunksUpdated).toBe(0);
+
+    // A fast-hash chunk scores 1.0 against its own text, but scores from the two spaces are not
+    // comparable, so the MiniLM chunk still ranks first.
+    const query = 'diesel generator maintenance';
+    addChunk('c-fast2', query, serializeEmbedding(computeFastSemanticEmbedding(query), 'fast')!, 'fast-hash-384');
+    addChunk('c-model2', `${query} contract`, (await embedTextToBlobAsync(`${query} contract`))!, 'all-MiniLM-L6-v2');
+    const hits = await retrieveTopChunks(query, { topK: 4 });
+    expect(hits[0].chunkId).toBe('c-model2');
+    expect(hits.findIndex(h => h.chunkId === 'c-fast2')).toBeGreaterThan(0);
   });
 
   it('never overwrites a concurrent edit with a vector of the old text', () => {

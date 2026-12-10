@@ -6,6 +6,7 @@ import {
   createKnowledgeItem,
   deleteKnowledgeItem,
   isAiToolEnabled,
+  KB_CHUNK_MODEL_TAG,
   listChunksForRetrieval,
   replaceItemChunks
 } from '../db/index.js';
@@ -223,7 +224,7 @@ export async function ingestKnowledgeDocument(params: {
         chunkIndex: i,
         content: chunks[i],
         embedding: buf,
-        embeddingModel: space === 'minilm' ? 'all-MiniLM-L6-v2' : 'fast-hash-384'
+        embeddingModel: space === 'minilm' ? KB_CHUNK_MODEL_TAG : 'fast-hash-384'
       });
     }
     replaceItemChunks(item.id, params.companyId, embeddedChunks);
@@ -274,7 +275,9 @@ export async function retrieveTopChunks(
   const candidates = listChunksForRetrieval(opts.companyIds);
   if (candidates.length === 0) return [];
 
-  const scored: RagChunkHit[] = [];
+  // Scores from the MiniLM and fast-hash spaces have different ranges, so each space is ranked on
+  // its own and MiniLM hits come first; fast-hash hits only fill the remaining places (AI-16).
+  const scored: Array<{ hit: RagChunkHit; modelSpace: boolean }> = [];
   for (const row of candidates) {
     const decoded = readEmbeddingBlob(row.embedding);
     if (!decoded) continue;
@@ -289,18 +292,21 @@ export async function retrieveTopChunks(
     const score = cosineSimilarity(activeQueryVec, decoded.vec);
     if (score >= minScore) {
       scored.push({
-        chunkId: row.id,
-        itemId: row.item_id,
-        companyId: row.company_id,
-        itemTitle: row.item_title || 'Reference Document',
-        docKind: row.doc_kind || 'other',
-        chunkIndex: row.chunk_index,
-        content: row.content,
-        score
+        hit: {
+          chunkId: row.id,
+          itemId: row.item_id,
+          companyId: row.company_id,
+          itemTitle: row.item_title || 'Reference Document',
+          docKind: row.doc_kind || 'other',
+          chunkIndex: row.chunk_index,
+          content: row.content,
+          score
+        },
+        modelSpace: decoded.space === 'minilm'
       });
     }
   }
 
-  scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, topK);
+  scored.sort((a, b) => Number(b.modelSpace) - Number(a.modelSpace) || b.hit.score - a.hit.score);
+  return scored.slice(0, topK).map(s => s.hit);
 }

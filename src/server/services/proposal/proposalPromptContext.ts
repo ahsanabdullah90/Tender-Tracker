@@ -3,7 +3,10 @@ import { buildSmartTenderDigest } from '../documentFieldExtractor.js';
 import { parseAiJsonValue } from '../ocrResponseParser.js';
 import { callTextAiCompletion } from '../textAiClient.js';
 
-/** Stable system prompt shared across Proposal Studio & Gap Analysis for DeepSeek prompt-cache hits. */
+/**
+ * The one system prompt for every Proposal Studio and Gap Analysis call. Claude caches system first,
+ * then the shared bid-context prefix, so any task-specific line belongs in the user prompt (AI-5).
+ */
 export const FIRM_BID_SYSTEM_PROMPT =
   'You are a senior Pakistani public-procurement specialist (PPRA, EPMS, World Bank, ADB). ' +
   'STRICT FACT-LOCK RULE: Ground every claim strictly in the verified Firm Vault evidence and RFP text provided below. ' +
@@ -139,7 +142,7 @@ Return strictly valid JSON:
     userPrompt,
     jsonMode: true,
     temperature: 0.2,
-    maxTokens: 1500,
+    maxTokens: 4096, // thinking counts against max_tokens (AI-7)
     privacyClass: 'firm_private',
     toolId: 'proposal_studio'
   });

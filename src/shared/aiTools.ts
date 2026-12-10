@@ -210,7 +210,12 @@ export const RECOMMENDED_TOOL_ROUTING: AiToolRoutingMap = {
     fallbackProvider: 'deepseek',
     fallbackModel: DEEPSEEK_V4_DEFAULT_MODEL
   },
-  keyword_assist: { provider: 'claude', model: CLAUDE_HAIKU_MODEL, fallbackProvider: 'gemini' },
+  keyword_assist: {
+    provider: 'claude',
+    model: CLAUDE_HAIKU_MODEL,
+    fallbackProvider: 'deepseek',
+    fallbackModel: DEEPSEEK_V4_DEFAULT_MODEL
+  },
   tender_fit: {
     provider: 'claude',
     model: CLAUDE_HAIKU_MODEL,

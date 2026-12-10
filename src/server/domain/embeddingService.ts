@@ -26,6 +26,25 @@ const onnxEmbeddingCache = new Map<string, Float32Array>();
 // In-memory LRU cache for Fast Concept & Subword embeddings
 const fastEmbeddingCache = new Map<string, Float32Array>();
 
+/** Reads an LRU entry and marks it most recently used (a Map keeps insertion order) (AI-19). */
+function lruGet(cache: Map<string, Float32Array>, key: string): Float32Array | undefined {
+  const hit = cache.get(key);
+  if (hit) {
+    cache.delete(key);
+    cache.set(key, hit);
+  }
+  return hit;
+}
+
+/** Stores an LRU entry, evicting the least recently used one when full. */
+function lruSet(cache: Map<string, Float32Array>, key: string, value: Float32Array): void {
+  if (!cache.has(key) && cache.size >= MAX_CACHE_ENTRIES) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(key, value);
+}
+
 /**
  * Normalizes text for embedding and token extraction.
  */
@@ -198,7 +217,7 @@ export function computeFastSemanticEmbedding(rawText: string): Float32Array {
   const norm = normalizeEmbeddingText(rawText);
   if (!norm) return new Float32Array(EMBEDDING_DIM);
 
-  const cached = fastEmbeddingCache.get(norm);
+  const cached = lruGet(fastEmbeddingCache, norm);
   if (cached) return cached;
 
   const vec = new Float32Array(EMBEDDING_DIM);
@@ -263,11 +282,7 @@ export function computeFastSemanticEmbedding(rawText: string): Float32Array {
 
   normalizeVectorL2(vec);
 
-  if (fastEmbeddingCache.size >= MAX_CACHE_ENTRIES) {
-    const oldestKey = fastEmbeddingCache.keys().next().value;
-    if (oldestKey !== undefined) fastEmbeddingCache.delete(oldestKey);
-  }
-  fastEmbeddingCache.set(norm, vec);
+  lruSet(fastEmbeddingCache, norm, vec);
 
   return vec;
 }
@@ -350,7 +365,7 @@ export async function embedWithModelAsync(rawText: string): Promise<Float32Array
   const norm = normalizeEmbeddingText(rawText);
   if (!norm) return null;
 
-  const cachedOnnx = onnxEmbeddingCache.get(norm);
+  const cachedOnnx = lruGet(onnxEmbeddingCache, norm);
   if (cachedOnnx) return cachedOnnx;
   if (!extractorPipeline) return null;
 
@@ -359,11 +374,7 @@ export async function embedWithModelAsync(rawText: string): Promise<Float32Array
     if (output && output.data && output.data.length === EMBEDDING_DIM) {
       const vec = new Float32Array(output.data);
       normalizeVectorL2(vec);
-      if (onnxEmbeddingCache.size >= MAX_CACHE_ENTRIES) {
-        const oldest = onnxEmbeddingCache.keys().next().value;
-        if (oldest !== undefined) onnxEmbeddingCache.delete(oldest);
-      }
-      onnxEmbeddingCache.set(norm, vec);
+      lruSet(onnxEmbeddingCache, norm, vec);
       return vec;
     }
   } catch (errCaught) {
@@ -445,7 +456,7 @@ export function computeTextSemanticSimilarity(
 function minilmVectorFor(norm: string, blob?: Buffer | Uint8Array | null): Float32Array | null {
   const stored = readEmbeddingBlob(blob);
   if (stored && stored.space === 'minilm') return stored.vec;
-  return onnxEmbeddingCache.get(norm) || null;
+  return lruGet(onnxEmbeddingCache, norm) || null;
 }
 
 /**

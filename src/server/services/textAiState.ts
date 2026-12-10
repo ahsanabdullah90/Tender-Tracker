@@ -52,11 +52,48 @@ export function resetTextAiCooldownForTests(): void {
   modelCooldowns.clear();
 }
 
-export function markTextAiModelCooldown(model: string, status: number): void {
+export const MIN_RATE_LIMIT_COOLDOWN_MS = 30 * 1000;
+/** A 429 that names no wait and no exhausted quota rests the model this long. */
+export const DEFAULT_RATE_LIMIT_COOLDOWN_MS = 2 * 60 * 1000;
+const QUOTA_EXHAUSTED_PATTERN =
+  /insufficient[\s_]+balance|credit balance|billing|exceeded your current quota|per\s*day|PerDay|daily limit/i;
+
+/** Seconds (`"20"`) or an HTTP date from a `retry-after` header, as milliseconds; null when absent or invalid. */
+export function parseRetryAfterMs(header: string | null | undefined, nowMs: number = Date.now()): number | null {
+  const value = header?.trim();
+  if (!value) return null;
+  if (/^\d+(\.\d+)?$/.test(value)) return Number(value) * 1000;
+  const at = Date.parse(value);
+  return Number.isFinite(at) ? Math.max(0, at - nowMs) : null;
+}
+
+/**
+ * How long a rate-limited model rests (AI-12): 30 minutes only when the provider says the quota or
+ * balance is used up; otherwise the provider's own wait (`retry-after`), kept between 30 seconds and
+ * 30 minutes, or 2 minutes when it names none. A short burst in one feature no longer parks the model
+ * for every feature for half an hour.
+ */
+export function rateLimitCooldownMs(retryAfterMs: number | null, errorText = ''): number {
+  if (QUOTA_EXHAUSTED_PATTERN.test(errorText)) return QUOTA_COOLDOWN_MS;
+  if (retryAfterMs === null) return DEFAULT_RATE_LIMIT_COOLDOWN_MS;
+  return Math.min(QUOTA_COOLDOWN_MS, Math.max(MIN_RATE_LIMIT_COOLDOWN_MS, retryAfterMs));
+}
+
+/**
+ * Rests `model` after an HTTP error: 429 by `rateLimitCooldownMs` (pass the response's `retry-after`
+ * header and error text), 5xx for 60 seconds. Returns the cooldown in milliseconds.
+ */
+export function markTextAiModelCooldown(
+  model: string,
+  status: number,
+  detail: { retryAfter?: string | null; errorText?: string } = {}
+): number {
   const key = cooldownKey(model);
-  if (!key) return;
-  const duration = status === 429 ? QUOTA_COOLDOWN_MS : OVERLOAD_COOLDOWN_MS;
+  if (!key) return 0;
+  const duration =
+    status === 429 ? rateLimitCooldownMs(parseRetryAfterMs(detail.retryAfter), detail.errorText) : OVERLOAD_COOLDOWN_MS;
   modelCooldowns.set(key, Date.now() + duration);
+  return duration;
 }
 
 export function isTextAiModelInCooldown(model: string): boolean {

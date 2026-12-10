@@ -8,17 +8,22 @@ import {
 import { getTendersNeedingModelEmbedding, setTenderEmbeddingIfUnchanged } from '../db/repositories/tendersRepo.js';
 import { getTracksNeedingModelEmbedding, setTrackEmbeddingIfUnchanged } from '../db/repositories/tracksRepo.js';
 import { safeJsonParse } from '../db/connection.js';
+import {
+  getKnowledgeChunksNeedingModelEmbedding,
+  setKnowledgeChunkModelEmbedding
+} from '../db/repositories/firmVaultRepo.js';
 
 export interface EmbeddingBackfillReport {
   skipped: boolean;
   tendersUpdated: number;
   tracksUpdated: number;
+  chunksUpdated: number;
 }
 
 let inFlight: Promise<EmbeddingBackfillReport> | null = null;
 
 /**
- * Upgrades stored embeddings to the MiniLM space: tenders and tracks whose vector is missing,
+ * Upgrades stored embeddings to the MiniLM space: tenders, tracks and Firm Vault chunks (AI-16) whose vector is missing,
  * legacy-untagged (written before vectors were tagged) or fast-space (written while the model
  * was not loaded, or after an edit). Runs only when the model is loaded; otherwise it is a no-op,
  * and similarity keeps using the fast space for those rows, which is always safe.
@@ -36,7 +41,7 @@ export function backfillModelEmbeddings(tenderLimit: number = 100): Promise<Embe
 const yieldToEventLoop = () => new Promise<void>(resolve => setImmediate(resolve));
 
 async function runBackfill(tenderLimit: number): Promise<EmbeddingBackfillReport> {
-  const report: EmbeddingBackfillReport = { skipped: false, tendersUpdated: 0, tracksUpdated: 0 };
+  const report: EmbeddingBackfillReport = { skipped: false, tendersUpdated: 0, tracksUpdated: 0, chunksUpdated: 0 };
   if (!isModelEmbeddingAvailable()) {
     report.skipped = true;
     return report;
@@ -64,9 +69,17 @@ async function runBackfill(tenderLimit: number): Promise<EmbeddingBackfillReport
     }
   }
 
-  if (report.tendersUpdated || report.tracksUpdated) {
+  const chunks = getKnowledgeChunksNeedingModelEmbedding(tenderLimit);
+  for (let i = 0; i < chunks.length; i++) {
+    const vec = await embedWithModelAsync(chunks[i].content);
+    const blob = vec ? serializeEmbedding(vec, 'minilm') : null;
+    if (blob && setKnowledgeChunkModelEmbedding(chunks[i], blob)) report.chunksUpdated++;
+    if ((i + 1) % 10 === 0) await yieldToEventLoop();
+  }
+
+  if (report.tendersUpdated || report.tracksUpdated || report.chunksUpdated) {
     console.log(
-      `[Embedding Engine] Backfilled MiniLM vectors: ${report.tendersUpdated} tenders, ${report.tracksUpdated} tracks.`
+      `[Embedding Engine] Backfilled MiniLM vectors: ${report.tendersUpdated} tenders, ${report.tracksUpdated} tracks, ${report.chunksUpdated} Vault chunks.`
     );
   }
   return report;

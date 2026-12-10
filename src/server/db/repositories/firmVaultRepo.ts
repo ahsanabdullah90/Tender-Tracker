@@ -194,6 +194,28 @@ export function replaceItemChunks(
   tx();
 }
 
+/** The MiniLM tag `ragService.ts` writes on chunk vectors; anything else is the fast-hash space. */
+export const KB_CHUNK_MODEL_TAG = 'all-MiniLM-L6-v2';
+
+/** Vault chunks embedded without the model (fast-hash or none), oldest first, for the MiniLM backfill (AI-16). */
+export function getKnowledgeChunksNeedingModelEmbedding(limit: number): { id: string; content: string }[] {
+  return db
+    .prepare(
+      `SELECT id, content FROM knowledge_base_chunks
+       WHERE COALESCE(embedding_model, '') != ? ORDER BY rowid LIMIT ?`
+    )
+    .all(KB_CHUNK_MODEL_TAG, limit) as { id: string; content: string }[];
+}
+
+/** Stores a MiniLM vector for a chunk whose text has not changed since it was read. */
+export function setKnowledgeChunkModelEmbedding(chunk: { id: string; content: string }, embedding: Buffer): boolean {
+  return (
+    db
+      .prepare('UPDATE knowledge_base_chunks SET embedding = ?, embedding_model = ? WHERE id = ? AND content = ?')
+      .run(embedding, KB_CHUNK_MODEL_TAG, chunk.id, chunk.content).changes > 0
+  );
+}
+
 export function listChunksForRetrieval(companyIds?: string[]): StoredKbChunk[] {
   if (companyIds && companyIds.length > 0) {
     const placeholders = companyIds.map(() => '?').join(', ');
