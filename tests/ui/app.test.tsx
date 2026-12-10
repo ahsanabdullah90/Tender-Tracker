@@ -481,18 +481,8 @@ describe('App root component', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    // 1. Status change (Track this bid)
-    const trackBidBtn = await screen.findByRole('button', { name: /Track this bid/i });
-    await user.click(trackBidBtn);
-    await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith(
-        '/api/tenders/t-1/status',
-        expect.objectContaining({ method: 'PATCH' })
-      );
-    });
-
-    // 2. Bookmark toggle
-    const bookmarkBtn = screen.getByRole('button', { name: /^(Bookmark|Remove bookmark)$/ });
+    // 1. Bookmark toggle
+    const bookmarkBtn = await screen.findByRole('button', { name: /^(Bookmark|Remove bookmark)$/ });
     await user.click(bookmarkBtn);
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(
@@ -501,13 +491,23 @@ describe('App root component', () => {
       );
     });
 
-    // 3. Notes editing and saving
+    // 2. Notes editing and saving
     const notesArea = screen.getByPlaceholderText(/Bank guarantee/i);
     await user.clear(notesArea);
     await user.type(notesArea, 'Urgent follow-up needed');
     await user.tab(); // trigger blur
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith('/api/tenders/t-1/notes', expect.objectContaining({ method: 'PATCH' }));
+    });
+
+    // 3. Status change (Track this bid), last: a tracked tender leaves the Inbox list (local patch, CL-5)
+    const trackBidBtn = screen.getByRole('button', { name: /Track this bid/i });
+    await user.click(trackBidBtn);
+    await waitFor(() => {
+      expect(global.fetch).toHaveBeenCalledWith(
+        '/api/tenders/t-1/status',
+        expect.objectContaining({ method: 'PATCH' })
+      );
     });
   });
 
