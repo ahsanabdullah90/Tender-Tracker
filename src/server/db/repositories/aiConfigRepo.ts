@@ -320,6 +320,15 @@ export function isAiToolCallAllowedNow(toolId: AiToolId, nowMs: number = Date.no
   return isAiConnectionAllowedNow(firstConnection, getAiProcessingWindowConfig(), nowMs);
 }
 
+/**
+ * Whether a background call for `toolId` may use its backup connection now: a DeepSeek backup behind
+ * Claude stays inside the AI window (off-peak by default) even though Claude itself runs any hour.
+ */
+export function isAiToolFallbackAllowedNow(toolId: AiToolId, nowMs: number = Date.now()): boolean {
+  const fallback = resolveTextAiConfigForTool(toolId).fallback;
+  return !fallback || isAiConnectionAllowedNow(fallback.connection, getAiProcessingWindowConfig(), nowMs);
+}
+
 export function isAiOffPeakBatchOnly(): boolean {
   return getAiProcessingWindowConfig().mode !== 'always';
 }

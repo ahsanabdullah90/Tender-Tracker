@@ -1,4 +1,4 @@
-import { getGeminiApiKey, resolveTextAiConfigForTool } from '../db/index.js';
+import { getGeminiApiKey, isAiToolFallbackAllowedNow, resolveTextAiConfigForTool } from '../db/index.js';
 import { isNonGeminiProvider, type AiToolId } from '../../shared/aiTools.js';
 import { asErrorLike } from '../../shared/errors.js';
 import { extractMarkdownLinks, resolveAntiHallucinatedUrl } from '../domain/detailDiscovery.js';
@@ -61,7 +61,9 @@ export async function callPublicAiText(params: PublicAiTextParams): Promise<{ te
       temperature: params.temperature ?? 0.1,
       ...(params.maxTokens ? { maxTokens: params.maxTokens } : {}),
       privacyClass: params.privacyClass ?? 'public_tender',
-      toolId: params.toolId
+      toolId: params.toolId,
+      // Auto-Brief runs in the background: its DeepSeek backup keeps to the AI window (off-peak).
+      noFallback: params.toolId === 'auto_brief' && !isAiToolFallbackAllowedNow('auto_brief')
     });
     return res ? { text: res.text, model: res.model } : null;
   };

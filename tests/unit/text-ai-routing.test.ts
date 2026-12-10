@@ -17,7 +17,6 @@ import {
   setTextAiFetchForTests
 } from '../../src/server/services/textAiClient.js';
 import { listAiModels, testAiConnection } from '../../src/server/services/aiConnectionTest.js';
-import { RECOMMENDED_TOOL_ROUTING } from '../../src/shared/aiTools.js';
 
 describe('Per-tool Text AI routing, failover, cooldowns & endpoints', () => {
   const app = createApp();
@@ -58,12 +57,9 @@ describe('Per-tool Text AI routing, failover, cooldowns & endpoints', () => {
       gap_analysis: { model: 'deepseek-v4-pro', provider: 'auto', protocol: 'anthropic' }
     });
     expect(getSavedTextAiToolModels()).toEqual(saved);
-    // Unsaved features whose recommended AI is connected (DeepSeek here) take the recommended routing.
-    expect(getTextAiToolModels()).toEqual({
-      ...saved,
-      auto_brief: RECOMMENDED_TOOL_ROUTING.auto_brief,
-      scraper_heal: RECOMMENDED_TOOL_ROUTING.scraper_heal
-    });
+    // Every recommended text routing starts on Claude, so with only DeepSeek connected the unsaved
+    // features stay on Auto (which reaches DeepSeek).
+    expect(getTextAiToolModels()).toEqual(saved);
 
     const proposalCfg = resolveTextAiConfigForTool('proposal_studio');
     expect(proposalCfg.model).toBe('deepseek-v4-pro');

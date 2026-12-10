@@ -227,7 +227,10 @@ export function slimPassedTenders(tenderIds: string[]): { slimmedCount: number; 
         'document_ingest_jobs',
         'rfp_forms',
         'proposal_drafts',
-        'proposal_snapshots'
+        'proposal_snapshots',
+        'tender_chat_messages',
+        'tender_chat_chunks',
+        'tender_chat_corpus'
       ]) {
         db.prepare(`DELETE FROM ${tbl} WHERE tender_id IN (${ph})`).run(...inboxOnly);
       }
@@ -255,6 +258,10 @@ export function slimPassedTenders(tenderIds: string[]): { slimmedCount: number; 
     if (pipelineIds.length) {
       const ph = pipelineIds.map(() => '?').join(',');
       db.prepare(`DELETE FROM document_ingest_jobs WHERE tender_id IN (${ph})`).run(...pipelineIds);
+      // The chat corpus is built from the files being dropped; saved questions stay.
+      for (const tbl of ['tender_chat_chunks', 'tender_chat_corpus']) {
+        db.prepare(`DELETE FROM ${tbl} WHERE tender_id IN (${ph})`).run(...pipelineIds);
+      }
       db.prepare(
         `
         UPDATE tenders

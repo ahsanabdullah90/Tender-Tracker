@@ -10,7 +10,8 @@ export const AI_TOOL_IDS = [
   'keyword_assist',
   'tender_fit',
   'scraper_heal',
-  'vision_ocr'
+  'vision_ocr',
+  'tender_chat'
 ] as const;
 
 export type AiToolId = (typeof AI_TOOL_IDS)[number];
@@ -162,6 +163,13 @@ export const AI_TOOL_DEFINITIONS: readonly AiToolDefinition[] = [
     privacyClass: 'public_tender',
     supportsGeminiOverride: true,
     isVision: true
+  },
+  {
+    id: 'tender_chat',
+    label: 'Tender Document Chat',
+    description: "Answers your questions from one tender's documents, citing file and page.",
+    privacyClass: 'public_tender',
+    supportsGeminiOverride: false
   }
 ] as const;
 
@@ -194,34 +202,40 @@ export function isClaudeModelId(model: string | null | undefined): boolean {
 
 export const CLAUDE_HAIKU_MODEL = 'claude-haiku-5-5';
 
+/** Claude Haiku first, DeepSeek Flash as the backup (every public-tender text feature, 2026-12-10). */
+const HAIKU_WITH_DEEPSEEK_BACKUP: AiToolRouteConfig = {
+  provider: 'claude',
+  model: CLAUDE_HAIKU_MODEL,
+  fallbackProvider: 'deepseek',
+  fallbackModel: DEEPSEEK_V4_DEFAULT_MODEL
+};
+
 /**
- * Recommended AI per feature (owner-approved plan, 2026-12-09). It is the default for every feature
- * with no saved choice whose main connection has a key; saved choices are never replaced.
- * The fit check runs any time on Claude; a DeepSeek backup waits for off-peak hours.
+ * Recommended AI per feature (owner-approved plans, 2026-12-09 and 2026-12-10: Haiku replaces DeepSeek
+ * Flash as the main AI everywhere, DeepSeek stays as backup). It is the default for every feature with
+ * no saved choice whose main connection has a key; saved choices are never replaced.
+ * Claude runs any hour; a DeepSeek backup on a background feature waits for off-peak hours.
  */
 export const RECOMMENDED_TOOL_ROUTING: AiToolRoutingMap = {
   proposal_studio: { provider: 'claude', model: CLAUDE_DEFAULT_MODEL, fallbackModel: CLAUDE_HAIKU_MODEL },
   gap_analysis: { provider: 'claude', model: CLAUDE_DEFAULT_MODEL, fallbackModel: CLAUDE_HAIKU_MODEL },
   vault_extract: { provider: 'claude', model: CLAUDE_HAIKU_MODEL },
   vault_ocr: { provider: 'claude', model: CLAUDE_HAIKU_MODEL },
-  tender_summary: {
-    provider: 'claude',
-    model: CLAUDE_HAIKU_MODEL,
-    fallbackProvider: 'deepseek',
-    fallbackModel: DEEPSEEK_V4_DEFAULT_MODEL
-  },
-  keyword_assist: {
-    provider: 'claude',
-    model: CLAUDE_HAIKU_MODEL,
-    fallbackProvider: 'deepseek',
-    fallbackModel: DEEPSEEK_V4_DEFAULT_MODEL
-  },
-  tender_fit: {
-    provider: 'claude',
-    model: CLAUDE_HAIKU_MODEL,
-    fallbackProvider: 'deepseek',
-    fallbackModel: DEEPSEEK_V4_DEFAULT_MODEL
-  },
+  tender_summary: HAIKU_WITH_DEEPSEEK_BACKUP,
+  keyword_assist: HAIKU_WITH_DEEPSEEK_BACKUP,
+  tender_fit: HAIKU_WITH_DEEPSEEK_BACKUP,
+  auto_brief: HAIKU_WITH_DEEPSEEK_BACKUP,
+  scraper_heal: HAIKU_WITH_DEEPSEEK_BACKUP,
+  tender_chat: HAIKU_WITH_DEEPSEEK_BACKUP,
+  vision_ocr: { provider: 'gemini', fallbackProvider: 'claude', fallbackModel: CLAUDE_HAIKU_MODEL }
+};
+
+/**
+ * Recommended routing before 2026-12-10, when Auto-Brief and Scraper Self-Healing ran on DeepSeek Flash
+ * first. A saved choice equal to one of these is moved to the new recommendation once (schema v18);
+ * a choice the operator changed by hand is kept.
+ */
+export const PREVIOUS_RECOMMENDED_ROUTING: AiToolRoutingMap = {
   auto_brief: {
     provider: 'deepseek',
     model: DEEPSEEK_V4_DEFAULT_MODEL,
@@ -233,8 +247,7 @@ export const RECOMMENDED_TOOL_ROUTING: AiToolRoutingMap = {
     model: DEEPSEEK_V4_DEFAULT_MODEL,
     fallbackProvider: 'claude',
     fallbackModel: CLAUDE_HAIKU_MODEL
-  },
-  vision_ocr: { provider: 'gemini', fallbackProvider: 'claude', fallbackModel: CLAUDE_HAIKU_MODEL }
+  }
 };
 
 /** USD per 1M tokens. `cacheWriteUsd` is the 5-minute prompt-cache write price (Claude only). */

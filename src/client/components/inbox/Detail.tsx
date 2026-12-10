@@ -21,10 +21,12 @@ import {
 import { DetailHeader } from './DetailHeader';
 import { ComplianceGapSection } from './ComplianceGapSection';
 import { ProposalStudioSection } from './ProposalStudioSection';
+import { TenderChatSection } from './TenderChatSection';
 import { AmendmentsBanner } from './AmendmentsBanner';
 import { DetailOverview, type NoteSaveState } from './DetailOverview';
 import { useTenderActions, readMutationError } from './tenderActions';
 
+/** Stages where the Gaps & team and Proposal Studio tabs apply. */
 export { asList };
 export { useTick, deadlineProvenance, humanReviewReason, getTenderDocProcessingState };
 
@@ -90,7 +92,11 @@ export function Detail({
   const [aiStatusMessage, setAiStatusMessage] = useState<{ text: string; isError?: boolean } | null>(null);
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
-  const [detailTab, setDetailTab] = useState<'overview' | 'gaps' | 'studio'>('overview');
+  const [detailTab, setDetailTab] = useState<'overview' | 'gaps' | 'studio' | 'chat'>('overview');
+  const inBidStage =
+    isPreSubmissionStatus(currentTender.pipeline_status) || isPostSubmissionStatus(currentTender.pipeline_status);
+  const showGaps = inBidStage || Boolean(currentTender.gap_report);
+  const hasChatDocs = (currentTender.cached_dossiers || []).length > 0;
   const [reviewBusy, setReviewBusy] = useState(false);
   const [retryingDocs, setRetryingDocs] = useState(false);
 
@@ -319,8 +325,6 @@ export function Detail({
   const handleConfirmReview = () => actions.handleConfirmReview(setReviewBusy);
   const handleRetryDocuments = () => actions.handleRetryDocuments(setRetryingDocs);
 
-  const inPipeline =
-    isPreSubmissionStatus(currentTender.pipeline_status) || isPostSubmissionStatus(currentTender.pipeline_status);
   const provenance = deadlineProvenance(currentTender);
   const docState = getTenderDocProcessingState(currentTender, docQueue, fetchingDocs);
 
@@ -383,18 +387,21 @@ export function Detail({
           />
         )}
 
-        {(inPipeline || Boolean(currentTender.gap_report)) && (
+        {(showGaps || hasChatDocs) && (
           <Tabs
             label="Tender workspace sections"
             value={detailTab}
             onChange={setDetailTab}
             items={[
               { id: 'overview', label: 'Overview' },
-              { id: 'gaps', label: 'Gaps & team' },
-              ...(inPipeline ? [{ id: 'studio' as const, label: 'Proposal Studio' }] : [])
+              ...(showGaps ? [{ id: 'gaps' as const, label: 'Gaps & team' }] : []),
+              ...(inBidStage ? [{ id: 'studio' as const, label: 'Proposal Studio' }] : []),
+              ...(hasChatDocs ? [{ id: 'chat' as const, label: 'Chat' }] : [])
             ]}
           />
         )}
+
+        {detailTab === 'chat' && <TenderChatSection key={currentTender.id} tender={currentTender} />}
 
         {detailTab === 'gaps' && (
           <ComplianceGapSection

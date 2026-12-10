@@ -75,6 +75,8 @@ export interface DocumentText {
   text: string;
   pages: number;
   kind: 'pdf' | 'docx' | 'image' | 'other';
+  /** PDF only: the text of each page, in order (the tender chat tags each with its page number). */
+  pageTexts?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -137,7 +139,7 @@ export async function extractDocumentText(buf: Buffer, mimeType: string = ''): P
         const content = await (await doc.getPage(p)).getTextContent();
         pages.push(joinPdfTextItems(content.items as PdfTextItemLike[]));
       }
-      return { text: pages.join('\n\n'), pages: doc.numPages, kind: 'pdf' };
+      return { text: pages.join('\n\n'), pages: doc.numPages, kind: 'pdf', pageTexts: pages };
     } finally {
       await doc.destroy().catch(() => {});
     }
