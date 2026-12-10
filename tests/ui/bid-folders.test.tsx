@@ -9,7 +9,6 @@ const summary = (enabled: boolean, extra = {}) => ({
   settings: {
     enabled,
     root: 'C:\\OneDrive\\DNK Work\\Opportunities',
-    inboxSubfolder: 'To Be Decided',
     rootExists: true
   },
   folders: 3,

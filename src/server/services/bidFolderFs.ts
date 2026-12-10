@@ -109,9 +109,14 @@ export function writeMarker(folder: string, marker: BidFolderMarker): void {
   writeInPlace(path.join(folder, BID_FOLDER_MARKER), `${JSON.stringify(marker, null, 2)}\n`);
 }
 
-/** Finds every folder under `root` (up to three levels) that carries a Tender Tracker marker. */
-export function findMarkedFolders(root: string): Map<string, string> {
-  const found = new Map<string, string>();
+export interface MarkedFolder {
+  dir: string;
+  marker: BidFolderMarker;
+}
+
+/** Every folder under `root` (up to three levels) that carries a Tender Tracker marker, duplicates included. */
+export function scanMarkedFolders(root: string): MarkedFolder[] {
+  const found: MarkedFolder[] = [];
   const walk = (dir: string, depth: number) => {
     let entries: fs.Dirent[];
     try {
@@ -122,7 +127,7 @@ export function findMarkedFolders(root: string): Map<string, string> {
     }
     if (depth > 0 && entries.some(e => e.isFile() && e.name === BID_FOLDER_MARKER)) {
       const marker = readMarker(dir);
-      if (marker && !found.has(marker.tenderId)) found.set(marker.tenderId, dir);
+      if (marker) found.push({ dir, marker });
       return;
     }
     if (depth >= MAX_SCAN_DEPTH) return;
@@ -132,4 +137,35 @@ export function findMarkedFolders(root: string): Map<string, string> {
   };
   if (root && isDirectory(root)) walk(root, 0);
   return found;
+}
+
+/** Tender id -> its folder (the first one found when two folders carry the same id). */
+export function findMarkedFolders(root: string): Map<string, string> {
+  const found = new Map<string, string>();
+  for (const { dir, marker } of scanMarkedFolders(root)) {
+    if (!found.has(marker.tenderId)) found.set(marker.tenderId, dir);
+  }
+  return found;
+}
+
+/** Counts files in a bid folder outside `docsSubfolder`, the marker and the portal shortcut (the operator's work). */
+export function countOwnFiles(folder: string, docsSubfolder: string, shortcut: string): number {
+  let count = 0;
+  const walk = (dir: string, top: boolean) => {
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      /* unreadable folder; nothing to count */
+      return;
+    }
+    for (const entry of entries) {
+      if (top && (entry.name === docsSubfolder || entry.name === BID_FOLDER_MARKER || entry.name === shortcut))
+        continue;
+      if (entry.isDirectory()) walk(path.join(dir, entry.name), false);
+      else if (entry.isFile()) count++;
+    }
+  };
+  walk(folder, true);
+  return count;
 }

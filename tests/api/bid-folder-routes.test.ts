@@ -15,6 +15,9 @@ describe('OneDrive bid folder routes', () => {
     initDatabase();
     db.prepare("DELETE FROM app_settings WHERE key LIKE 'bid_folders_%'").run();
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-bid-api-'));
+    for (const stage of ['To Be Decided', 'Planned', 'In Progress', 'Applied', 'Closed']) {
+      fs.mkdirSync(path.join(root, stage));
+    }
   });
 
   afterEach(() => {
@@ -27,7 +30,8 @@ describe('OneDrive bid folder routes', () => {
   it('is off by default and reports the per-bid status as disabled', async () => {
     const summary = await request(app).get('/api/tenders/bid-folders');
     expect(summary.status).toBe(200);
-    expect(summary.body).toMatchObject({ settings: { enabled: false, inboxSubfolder: 'To Be Decided' }, folders: 0 });
+    expect(summary.body).toMatchObject({ settings: { enabled: false }, folders: 0 });
+    expect(summary.body.settings).not.toHaveProperty('inboxSubfolder');
     const tender = newTender();
     expect((await request(app).get(`/api/tenders/${tender.id}/bid-folder`)).body).toMatchObject({
       state: 'disabled'
@@ -37,9 +41,6 @@ describe('OneDrive bid folder routes', () => {
 
   it('validates and saves settings', async () => {
     expect((await request(app).put('/api/tenders/bid-folders/settings').send({ enabled: 'yes' })).status).toBe(400);
-    expect(
-      (await request(app).put('/api/tenders/bid-folders/settings').send({ inboxSubfolder: '..\\outside' })).status
-    ).toBe(400);
     const saved = await request(app).put('/api/tenders/bid-folders/settings').send({ enabled: true, root });
     expect(saved.status).toBe(200);
     expect(saved.body.settings).toMatchObject({ enabled: true, root, rootExists: true });

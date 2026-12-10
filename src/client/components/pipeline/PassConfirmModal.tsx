@@ -1,10 +1,30 @@
 import React from 'react';
 import { AlertCircle } from 'lucide-react';
 import { Tender, CachedDossier } from '../../../shared/types';
+import type { BidFolderStatus } from '../../../shared/bidFolderTypes';
+import { apiJson } from '../../utils/apiClient';
 import { Button, Dialog } from '../../ui';
 import { asList } from '../../utils/format';
 import { useResetOnChange } from '../../utils/hooks';
 import { asErrorLike } from '../../../shared/errors.js';
+
+const folderName = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() || p;
+
+/** The bid's OneDrive folder status while the dialog is open (null when there is none or the feature is off). */
+function useBidFolderStatus(tenderId: string, active: boolean): BidFolderStatus | null {
+  const [status, setStatus] = React.useState<BidFolderStatus | null>(null);
+  React.useEffect(() => {
+    if (!active) return;
+    let live = true;
+    apiJson<BidFolderStatus>(`/api/tenders/${encodeURIComponent(tenderId)}/bid-folder`)
+      .then(s => live && setStatus(s?.path ? s : null))
+      .catch(() => live && setStatus(null));
+    return () => {
+      live = false;
+    };
+  }, [tenderId, active]);
+  return active ? status : null;
+}
 
 interface PassConfirmModalProps {
   tender: Tender;
@@ -18,6 +38,7 @@ export function PassConfirmModal({ tender, isOpen, onClose, onConfirmPass }: Pas
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
 
   useResetOnChange(`${isOpen}|${tender.id}`, () => setErrorMsg(null));
+  const folder = useBidFolderStatus(tender.id, isOpen);
 
   const dossiers = asList<CachedDossier>(tender.cached_dossiers);
   const hasNotes = Boolean(tender.status_notes && tender.status_notes.trim());
@@ -79,10 +100,15 @@ export function PassConfirmModal({ tender, isOpen, onClose, onConfirmPass }: Pas
           Passing will archive this tender into the Passed list, slim its record, and delete its cached files after 2
           minutes. Operator notes and metadata are preserved.
         </p>
-        <p data-testid="pass-onedrive-note">
-          If this bid has a OneDrive folder, the whole folder, including files you added, moves to the Recycle Bin.
-          Anyone you shared it with loses it too.
-        </p>
+        {folder?.path && (
+          <p data-testid="pass-onedrive-note">
+            Its OneDrive folder <strong className="font-semibold text-ink">{folderName(folder.path)}</strong>
+            {folder.ownFiles
+              ? `, including ${folder.ownFiles} file${folder.ownFiles === 1 ? '' : 's'} you added outside 01 Tender Documents,`
+              : ''}{' '}
+            moves to the Recycle Bin. Anyone you shared it with loses it too.
+          </p>
+        )}
         {errorMsg && (
           <div role="alert" className="rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-danger">
             {errorMsg}

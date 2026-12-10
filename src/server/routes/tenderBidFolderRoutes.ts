@@ -7,8 +7,7 @@ import { BidFolderSync, defaultBidFolderSync, saveBidFolderSettings } from '../s
 
 const settingsSchema = v.object({
   enabled: v.optional(v.boolean()),
-  root: v.optional(v.string({ trim: true })),
-  inboxSubfolder: v.optional(v.string({ trim: true }))
+  root: v.optional(v.string({ trim: true }))
 });
 
 const linkSchema = v.object({
@@ -26,11 +25,7 @@ export function registerBidFolderRoutes(router: Router, sync: BidFolderSync = de
     '/bid-folders/settings',
     validateBody(settingsSchema),
     asyncHandler(async (req, res) => {
-      const body = getValidatedBody<InferSchema<typeof settingsSchema>>(res, req);
-      if (body.inboxSubfolder !== undefined && /[\\/:*?"<>|]|^\.\.?$/.test(body.inboxSubfolder)) {
-        return sendError(res, 400, 'inboxSubfolder must be a single folder name', 'VALIDATION_ERROR');
-      }
-      saveBidFolderSettings(body);
+      saveBidFolderSettings(getValidatedBody<InferSchema<typeof settingsSchema>>(res, req));
       const summary = sync.summary();
       if (summary.settings.enabled) void sync.sweep();
       res.json(summary);

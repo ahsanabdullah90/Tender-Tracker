@@ -49,12 +49,17 @@ export function BidFolderButton({ tender }: { tender: Tender }) {
   };
   const base = `/api/tenders/${encodeURIComponent(tender.id)}/bid-folder`;
 
-  if (status.state === 'ok' && status.path) {
+  if ((status.state === 'ok' || status.state === 'mismatch') && status.path) {
     return (
       <>
         <Button variant="ghost" onClick={() => void run(`${base}/open`)} disabled={busy} title={status.path}>
           <FolderOpen aria-hidden="true" className="h-4 w-4" /> Open folder
         </Button>
+        {status.message && (
+          <span className={`text-xs font-medium ${status.state === 'mismatch' ? 'text-warn' : 'text-ink-muted'}`}>
+            {status.message}
+          </span>
+        )}
         {error && <span className="text-xs font-medium text-danger">{error}</span>}
       </>
     );

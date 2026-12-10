@@ -179,19 +179,19 @@ Updates the pipeline status of a tender.
   - `Passed` (chose not to bid)
 - **Response**: `200 OK` or `400 Bad Request` (`Submitted`, `Won`, and `Lost` bids cannot be moved to `Passed` and return `400 BAD_REQUEST`; use `DELETE /api/tenders/:id` with a `reason` instead).
 - **Optional Inbox context** (for the decision log): `source` (`inbox`, `dashboard`, `top_picks` or `bulk`; default `inbox`), `priority_score` (0-100) and `was_top_pick` (boolean). An invalid value is a `400`.
-- **Side effects**: when OneDrive bid folders are on, the bid's folder follows the new stage in the background (see the bid folder endpoints below); a folder problem never fails this request. An Inbox Track, Pass, Watch or restore is also written to `triage_decisions` (`triageDecisionsRepo.ts`) with a snapshot of the tender; a logging failure is reported and never fails the request.
+- **Side effects**: when OneDrive bid folders are on, the bid's folder follows the new stage in the background (a `Passed` status here is the operator's explicit Pass and sends the folder to the Recycle Bin) (see the bid folder endpoints below); a folder problem never fails this request. An Inbox Track, Pass, Watch or restore is also written to `triage_decisions` (`triageDecisionsRepo.ts`) with a snapshot of the tender; a logging failure is reported and never fails the request.
 
 ### OneDrive bid folders: `GET /api/tenders/bid-folders`, `PUT /api/tenders/bid-folders/settings`, `POST /api/tenders/bid-folders/sync`
 
-Tracked bids (Under Review, Preparing Bid, Submitted) get a folder under the configured root, in the inbox subfolder, with documents in `01 Tender Documents`; Passed, Watching and New Opportunity send it to the Recycle Bin; Won and Lost leave it alone (`services/bidFolderSync.ts`).
+Tracked bids (Under Review, Preparing Bid, Submitted) get a folder in the root's `To Be Decided` stage folder with documents in `01 Tender Documents`; only an explicit Pass (`PATCH /:id/status` to `Passed`) or `DELETE /:id` sends it to the Recycle Bin; Won, Lost, Watching and New Opportunity leave it alone (`services/bidFolderSync.ts`, rules in `docs/05`).
 
-- `GET` returns `{settings: {enabled, root, inboxSubfolder, rootExists}, folders, pending, errors: [BidFolderStatus]}`.
-- `PUT …/settings` body `{enabled?, root?, inboxSubfolder?}` (`inboxSubfolder` must be one folder name, else `400`); returns the same summary and starts a sweep when enabled.
-- `POST …/sync` runs a sweep now and returns `{checked, errors, ...summary}`.
+- `GET` returns `{settings: {enabled, root, rootExists}, folders, pending, errors: [BidFolderStatus]}` (`errors` holds `error` and `mismatch` statuses).
+- `PUT …/settings` body `{enabled?, root?}`; returns the same summary and starts a sweep when enabled.
+- `POST …/sync` runs a sweep now and returns `{checked, errors, ...summary}`. A sweep never removes a folder.
 
 ### `GET /api/tenders/:id/bid-folder`, `POST /api/tenders/:id/bid-folder`, `POST /api/tenders/:id/bid-folder/link`, `POST /api/tenders/:id/bid-folder/open`
 
-Per-bid folder: `GET` returns `{tenderId, state: 'none'|'ok'|'pending'|'error'|'disabled', path, message, updatedAt}`; `POST` makes the folder now (bids tracked before the feature); `/link` body `{path, copyDocuments?}` adopts an existing folder inside the root (writes the marker, counts files already there as copied; `copyDocuments: false` also counts today's documents as handled, so only later ones are copied; `400` outside the root or for a folder of another bid); `/open` opens it in File Explorer (`404` without a folder). Unknown tenders return `404`.
+Per-bid folder: `GET` returns `{tenderId, state: 'none'|'ok'|'pending'|'error'|'mismatch'|'disabled', path, message, updatedAt, ownFiles?}` (`ownFiles`: files outside `01 Tender Documents`, shown in the Pass dialog); `POST` makes the folder now (bids tracked before the feature); `/link` body `{path, copyDocuments?}` adopts an existing folder inside the root (writes the marker, counts files already in its `01 Tender Documents` as copied; `copyDocuments: false` also counts today's documents as handled, so only later ones are copied; `400` outside the root or for a folder of another bid); `/open` opens it in File Explorer (`404` without a folder). Unknown tenders return `404`.
 
 ### Filtered out list: `GET /api/tenders/filtered`, `POST /api/tenders/filtered/restore`
 
@@ -688,7 +688,7 @@ Deletes a keyword group through the change engine (recorded and undoable). Retur
 - `GET /api/backups`: Lists `.db` and full Vault/Proposal `_bundle.zip` backup archives in `data/backups/`.
 - `GET /api/backups/:filename/download`: Downloads a validated `.db` or `.zip` backup file from `data/backups/` (`400` on traversal/invalid filename, `404` if missing).
 - `POST /api/backups`: Creates an immediate manual SQLite backup plus companion `_manual_bundle.zip` archive (`tender_tracker_YYYYMMDD_HHMMSS_manual.db`).
-- `POST /api/backups/:filename/restore` (Upgrade 4.1): Restores the database, `data/firm-vault/` and `data/proposals/` from a `*_bundle.zip` inside `data/backups/`. The bundle is verified first (CRC-32, `manifest.json` SHA-256 digests, Zip-Slip rejection, SQLite `integrity_check`) and a `tender_tracker_<stamp>_pre_restore.db` + `_pre_restore_bundle.zip` safety copy is written before live data changes; any failure rolls back. Returns `200 { success, restoredFrom, safetyBackup, safetyBundle, vaultFiles, proposalFiles, manifestCreatedAt }`, `400 BAD_REQUEST` for non-`.zip`/traversal names or a corrupted/tampered bundle, and `404` when the file is missing. A successful restore also sends the SSE `data_restored` event to every connected client.
+- `POST /api/backups/:filename/restore` (Upgrade 4.1): Restores the database, `data/firm-vault/` and `data/proposals/` from a `*_bundle.zip` inside `data/backups/`. The bundle is verified first (CRC-32, `manifest.json` SHA-256 digests, Zip-Slip rejection, SQLite `integrity_check`) and a `tender_tracker_<stamp>_pre_restore.db` + `_pre_restore_bundle.zip` safety copy is written before live data changes; any failure rolls back. Returns `200 { success, restoredFrom, safetyBackup, safetyBundle, vaultFiles, proposalFiles, manifestCreatedAt }`, `400 BAD_REQUEST` for non-`.zip`/traversal names or a corrupted/tampered bundle, and `404` when the file is missing. A successful restore makes the next OneDrive bid folder sweep change nothing, and also sends the SSE `data_restored` event to every connected client.
 - `POST /api/backups/restore-upload` (Upgrade 4.1): Same restore from a JSON body `{ base64Data }` (decoded size capped at 10 MB by `RESTORE_UPLOAD_MAX_BYTES`); the upload is kept in `data/backups/` as `tender_tracker_upload_<ms>_bundle.zip`. `400` on empty, oversized or invalid bundles.
 
 ### `GET /api/storage`

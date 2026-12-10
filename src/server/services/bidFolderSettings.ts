@@ -1,0 +1,84 @@
+/**
+ * OneDrive bid folder settings and the small bits of state the sync keeps in `app_settings`: the on/off switch,
+ * the Opportunities folder, bids whose folder is still to be made, explicit removals still to retry, removal log
+ * lines still to write, and the stage folder each bid's folder was last seen in. Used by `bidFolderSync.ts`.
+ */
+import path from 'path';
+import type { BidFolderSettings } from '../../shared/bidFolderTypes.js';
+import { getAppSetting, setAppSetting } from '../db/repositories/appSettingsRepo.js';
+import { isDirectory } from './bidFolderFs.js';
+
+export const BID_FOLDER_SETTING_KEYS = {
+  enabled: 'bid_folders_enabled',
+  root: 'bid_folders_root',
+  pending: 'bid_folders_pending',
+  removals: 'bid_folders_removals',
+  logQueue: 'bid_folders_log_queue',
+  stages: 'bid_folders_stages',
+  markersCleaned: 'bid_folders_markers_cleaned'
+} as const;
+
+/** `%OneDrive%\DNK Work\Opportunities` when OneDrive is installed, else empty (operator sets it). */
+export function defaultBidFolderRoot(): string {
+  const oneDrive = process.env.OneDrive || process.env.OneDriveConsumer || process.env.OneDriveCommercial;
+  return oneDrive ? path.join(oneDrive, 'DNK Work', 'Opportunities') : '';
+}
+
+export function getBidFolderSettings(): BidFolderSettings {
+  const root = getAppSetting(BID_FOLDER_SETTING_KEYS.root) || defaultBidFolderRoot();
+  return {
+    enabled: getAppSetting(BID_FOLDER_SETTING_KEYS.enabled) === 'true',
+    root,
+    rootExists: Boolean(root) && isDirectory(root)
+  };
+}
+
+export function saveBidFolderSettings(update: { enabled?: boolean; root?: string }): void {
+  if (update.enabled !== undefined) setAppSetting(BID_FOLDER_SETTING_KEYS.enabled, update.enabled ? 'true' : 'false');
+  if (update.root !== undefined) setAppSetting(BID_FOLDER_SETTING_KEYS.root, update.root.trim() || null);
+}
+
+/** Reads a JSON app setting, falling back when it is missing or was edited into something unreadable. */
+export function readJsonSetting<T>(key: string, fallback: T, valid: (value: unknown) => boolean): T {
+  try {
+    const parsed = JSON.parse(getAppSetting(key) || 'null') as unknown;
+    return parsed !== null && valid(parsed) ? (parsed as T) : fallback;
+  } catch {
+    /* corrupt setting; start over */
+    return fallback;
+  }
+}
+
+export function writeJsonSetting(key: string, value: unknown, empty: boolean): void {
+  setAppSetting(key, empty ? null : JSON.stringify(value));
+}
+
+const isStringList = (v: unknown) => Array.isArray(v) && v.every(x => typeof x === 'string');
+
+export function getPending(): string[] {
+  return readJsonSetting<string[]>(BID_FOLDER_SETTING_KEYS.pending, [], isStringList);
+}
+
+export function setPending(ids: string[]): void {
+  const unique = Array.from(new Set(ids));
+  writeJsonSetting(BID_FOLDER_SETTING_KEYS.pending, unique, unique.length === 0);
+}
+
+/** An explicit Pass or Delete whose folder could not go to the Recycle Bin yet (a file was open). */
+export interface PendingRemoval {
+  tenderId: string;
+  reason: string;
+  title: string;
+  reference: string | null;
+}
+
+export function getPendingRemovals(): PendingRemoval[] {
+  return readJsonSetting<PendingRemoval[]>(BID_FOLDER_SETTING_KEYS.removals, [], Array.isArray).filter(
+    r => r && typeof r.tenderId === 'string' && typeof r.reason === 'string'
+  );
+}
+
+export function setPendingRemovals(list: PendingRemoval[]): void {
+  const byId = new Map(list.map(r => [r.tenderId, r]));
+  writeJsonSetting(BID_FOLDER_SETTING_KEYS.removals, [...byId.values()], byId.size === 0);
+}

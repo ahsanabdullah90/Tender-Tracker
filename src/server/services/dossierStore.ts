@@ -4,6 +4,7 @@ import crypto from 'crypto';
 import { DOSSIERS_DIR } from '../db/connection.js';
 import { safeDecodeURIComponent } from '../../shared/documentUtils.js';
 import { getMimeTypeFromExt, inferDocType, resolveSafeSubdir } from '../domain/fileUtils.js';
+import { readsLikeWords } from '../domain/bidFolderNaming.js';
 import { getTenderById } from '../db/repositories/tendersRepo.js';
 import { CachedDossier, DocType } from '../../shared/types.js';
 import {
@@ -72,7 +73,11 @@ export function saveTenderDocument(
   const titleForSlug = meta.title || tender?.title || fallbackTitleFromLabel(meta.label, meta.originalName) || tenderId;
 
   const cdFilename = parseContentDispositionFilename(meta.contentDisposition);
-  const originalName = meta.originalName || cdFilename || undefined;
+  // A noisy address name (`1702345678.pdf`, `download`) loses to a readable Content-Disposition name.
+  const originalName =
+    (!readsLikeWords(meta.originalName) && readsLikeWords(cdFilename) ? cdFilename : meta.originalName) ||
+    cdFilename ||
+    undefined;
   const combinedHint = [originalName, meta.label, cdFilename].filter(Boolean).join(' ');
   const effectiveDocType = meta.docType || inferDocType(combinedHint, meta.originalUrl);
 

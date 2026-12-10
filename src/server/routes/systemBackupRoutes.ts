@@ -20,6 +20,7 @@ import {
 } from '../db/index.js';
 import { RESTORE_UPLOAD_MAX_BYTES, restoreUploadSchema } from './systemSchemas.js';
 import type { RuntimeContext } from '../runtime/context.js';
+import { defaultBidFolderSync } from '../services/bidFolderSync.js';
 
 export function registerBackupRoutes(router: Router, ctx: RuntimeContext): void {
   // 3. Backups & Storage
@@ -63,6 +64,8 @@ export function registerBackupRoutes(router: Router, ctx: RuntimeContext): void 
           initDatabase();
         }
       });
+      // The restored bids may be older than the OneDrive folders: the next folder sweep changes nothing.
+      defaultBidFolderSync.skipNextSweep();
       // Other open tabs (and the desktop window) still show the old data: tell them to reload.
       ctx.scanState.announceDataRestored();
       res.json({ success: true, ...result });

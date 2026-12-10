@@ -17,14 +17,12 @@ export function BidFoldersPanel({
 }) {
   const [summary, setSummary] = useState<BidFolderSummary | null>(null);
   const [root, setRoot] = useState('');
-  const [inbox, setInbox] = useState('');
   const [busy, setBusy] = useState(false);
 
   const apply = useCallback((data: BidFolderSummary) => {
     if (!data?.settings) return;
     setSummary(data);
     setRoot(data.settings.root);
-    setInbox(data.settings.inboxSubfolder);
   }, []);
 
   const load = useCallback(async () => {
@@ -41,7 +39,7 @@ export function BidFoldersPanel({
     void load();
   }, [active, load]);
 
-  const save = async (update: { enabled?: boolean; root?: string; inboxSubfolder?: string }, done: string) => {
+  const save = async (update: { enabled?: boolean; root?: string }, done: string) => {
     setBusy(true);
     try {
       apply(await apiMutate<BidFolderSummary>('/api/tenders/bid-folders/settings', 'PUT', update));
@@ -67,12 +65,12 @@ export function BidFoldersPanel({
 
   if (!summary) return null;
   const { settings } = summary;
-  const dirty = root !== settings.root || inbox !== settings.inboxSubfolder;
+  const dirty = root !== settings.root;
 
   return (
     <DataSection
       title="OneDrive bid folders"
-      description="When you track a bid, the app makes a folder for it in OneDrive and copies its documents into 01 Tender Documents. You can move the folder to any subfolder; the app still finds it. Passing a bid or sending it back to the Inbox moves its whole folder to the Recycle Bin. Won and Lost bids are left alone."
+      description="When you track a bid, the app makes a folder for it in To Be Decided and copies its documents into 01 Tender Documents. You can move or rename the folder; the app still finds it. Only your own Pass or Delete sends a folder to the Recycle Bin; sending a bid back to the Inbox leaves its folder alone, and the background check never removes anything. Won and Lost bids are left alone."
     >
       <div className="space-y-4">
         <label className="flex items-center gap-3 text-sm font-semibold">
@@ -91,26 +89,24 @@ export function BidFoldersPanel({
           Make a OneDrive folder for every tracked bid
         </label>
 
-        <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_14rem]">
-          <Field label="Opportunities folder" hint="Bid folders are found anywhere inside this folder.">
-            <input
-              value={root}
-              onChange={e => setRoot(e.target.value)}
-              spellCheck={false}
-              className={`${FIELD_INPUT_CLASS} font-mono`}
-            />
-          </Field>
-          <Field label="New folders go in" hint="A subfolder of the Opportunities folder.">
-            <input value={inbox} onChange={e => setInbox(e.target.value)} className={FIELD_INPUT_CLASS} />
-          </Field>
-        </div>
+        <Field
+          label="Opportunities folder"
+          hint="Holds the stage folders To Be Decided, Planned, In Progress, Applied and Closed. The app never creates them."
+        >
+          <input
+            value={root}
+            onChange={e => setRoot(e.target.value)}
+            spellCheck={false}
+            className={`${FIELD_INPUT_CLASS} font-mono`}
+          />
+        </Field>
 
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="primary"
             size="sm"
             disabled={busy || !dirty}
-            onClick={() => void save({ root, inboxSubfolder: inbox }, 'Folder location saved.')}
+            onClick={() => void save({ root }, 'Folder location saved.')}
           >
             Save location
           </Button>
