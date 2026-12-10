@@ -204,6 +204,12 @@ Scanned listings the keyword rules kept out of the Inbox (`MATCH-7`, table `filt
 
 **Move to Inbox** on a Review tender (`MATCH-10`): clears `fit_review`, sets `restored_at` so it is not moved or filtered out again, and logs a `keep` decision. A tender that is not in Review is left as it is. Returns `{success: true, tender}`; `404` for an unknown id.
 
+### Tender document chat: `GET /api/tenders/:id/chat`, `POST /api/tenders/:id/chat`, `DELETE /api/tenders/:id/chat`
+
+- `GET` returns `{messages: TenderChatMessage[], hasDocuments}`, oldest first. Each message is `{id, tender_id, question, answer, citations: [{file, page}], model, prompt_tokens, cache_hit_tokens, completion_tokens, mode: 'full'|'retrieval', created_at}`.
+- `POST` body `{question}` (1–2,000 characters after trimming) answers from the tender's documents on the `tender_chat` AI, saves and returns `{message}`. Each question is sent alone (no earlier chat) with the documents as the cached prompt prefix; packs above about 90,000 tokens send only the 20 most relevant pages. It spends one call from the daily AI text budget. Errors: `400` invalid question, `404` unknown tender, `409` no readable documents, feature off or no Claude/DeepSeek key, `429` daily AI budget used up, `502` the AI gave no answer.
+- `DELETE` clears the saved chat and returns `{success: true, deleted}`; the documents and corpus stay.
+
 ### `PATCH /api/tenders/:id/notes`
 
 Saves operator notes on a specific tender.

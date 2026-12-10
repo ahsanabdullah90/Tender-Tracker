@@ -22,3 +22,4 @@ export * from './repositories/vaultCardMergeRepo.js';
 export * from './repositories/proposalsRepo.js';
 export * from './repositories/triageDecisionsRepo.js';
 export { pruneOrphanAgencyNames } from './repositories/agencyHistoryRepo.js';
+export * from './repositories/tenderChatRepo.js';

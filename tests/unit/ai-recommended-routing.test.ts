@@ -7,6 +7,8 @@ import {
   getTextAiToolModels,
   hasTextAiKeyForTool,
   initDatabase,
+  isAiToolCallAllowedNow,
+  isAiToolFallbackAllowedNow,
   planFitCall,
   resolveTextAiConfigForTool,
   setAppSetting,
@@ -17,7 +19,15 @@ import {
   resetTextAiCooldownForTests,
   setTextAiFetchForTests
 } from '../../src/server/services/textAiClient.js';
-import { RECOMMENDED_TOOL_ROUTING, describeAiModel } from '../../src/shared/aiTools.js';
+import { migrateSavedRoutingToHaikuFirst } from '../../src/server/db/schemaChatMigrations.js';
+import {
+  AI_TOOL_DEFINITIONS,
+  CLAUDE_HAIKU_MODEL,
+  DEEPSEEK_V4_DEFAULT_MODEL,
+  PREVIOUS_RECOMMENDED_ROUTING,
+  RECOMMENDED_TOOL_ROUTING,
+  describeAiModel
+} from '../../src/shared/aiTools.js';
 
 const CLAUDE_KEY = 'sk-ant-routing-key';
 const DEEPSEEK_KEY = 'sk-deepseek-routing-key';
@@ -65,14 +75,16 @@ describe('Recommended AI routing and backups across connections', () => {
   it('fills in only features with no saved choice, and only once their main AI has a key', () => {
     setAppSetting('deepseek_api_key', DEEPSEEK_KEY);
     setTextAiToolModels({ scraper_heal: { provider: 'auto' }, tender_summary: { provider: 'deepseek' } });
-    // Claude has no key yet: Claude-led features stay on Auto; DeepSeek-led unsaved ones take the preset.
+    // Claude has no key yet: every recommended text routing is Claude-led, so unsaved features stay on Auto.
     expect(getTextAiToolModels().proposal_studio).toBeUndefined();
-    expect(getTextAiToolModels().auto_brief).toEqual(RECOMMENDED_TOOL_ROUTING.auto_brief);
+    expect(getTextAiToolModels().auto_brief).toBeUndefined();
 
     setAppSetting('anthropic_api_key', CLAUDE_KEY);
     const effective = getTextAiToolModels();
     expect(effective.proposal_studio).toEqual(RECOMMENDED_TOOL_ROUTING.proposal_studio);
     expect(effective.tender_fit).toEqual(RECOMMENDED_TOOL_ROUTING.tender_fit);
+    expect(effective.auto_brief).toEqual(RECOMMENDED_TOOL_ROUTING.auto_brief);
+    expect(effective.tender_chat).toEqual(RECOMMENDED_TOOL_ROUTING.tender_chat);
     // Saved choices, an explicit Auto included, are never replaced, and nothing new is written.
     expect(effective.scraper_heal).toEqual({ provider: 'auto' });
     expect(effective.tender_summary).toEqual({ provider: 'deepseek' });
@@ -144,5 +156,44 @@ describe('Recommended AI routing and backups across connections', () => {
     expect(planFitCall(onDeepSeek, false).allowed).toBe(false);
     expect(planFitCall(onDeepSeek, true)).toEqual({ allowed: true, useMain: true, useBackup: false });
     expect(describeAiModel('deepseek', 'deepseek-v4-pro')).toBe('DeepSeek Pro');
+  });
+
+  it('puts Claude Haiku first with a DeepSeek Flash backup wherever DeepSeek Flash used to lead', () => {
+    const textFeatures = AI_TOOL_DEFINITIONS.filter(t => t.privacyClass === 'public_tender' && !t.isVision);
+    for (const tool of textFeatures) {
+      expect(RECOMMENDED_TOOL_ROUTING[tool.id], tool.id).toEqual({
+        provider: 'claude',
+        model: CLAUDE_HAIKU_MODEL,
+        fallbackProvider: 'deepseek',
+        fallbackModel: DEEPSEEK_V4_DEFAULT_MODEL
+      });
+    }
+    // Firm-private features never get a DeepSeek backup.
+    for (const tool of AI_TOOL_DEFINITIONS.filter(t => t.privacyClass === 'firm_private')) {
+      expect(RECOMMENDED_TOOL_ROUTING[tool.id]?.fallbackProvider ?? 'claude', tool.id).toBe('claude');
+    }
+  });
+
+  it('moves a saved old DeepSeek-first default to Haiku-first, and keeps hand-made choices', () => {
+    setTextAiToolModels({
+      auto_brief: PREVIOUS_RECOMMENDED_ROUTING.auto_brief!,
+      scraper_heal: { provider: 'deepseek', model: 'deepseek-v4-pro' }
+    });
+    expect(migrateSavedRoutingToHaikuFirst(db)).toBe(1);
+    expect(getSavedTextAiToolModels()).toEqual({
+      auto_brief: RECOMMENDED_TOOL_ROUTING.auto_brief,
+      scraper_heal: { provider: 'deepseek', model: 'deepseek-v4-pro' }
+    });
+    expect(migrateSavedRoutingToHaikuFirst(db)).toBe(0);
+  });
+
+  it('keeps an Auto-Brief DeepSeek backup inside off-peak hours while Claude runs any hour', () => {
+    setAppSetting('deepseek_api_key', DEEPSEEK_KEY);
+    setAppSetting('anthropic_api_key', CLAUDE_KEY);
+    const peak = Date.UTC(2026, 11, 10, 6, 0); // 11:00 PKT
+    const offPeak = Date.UTC(2026, 11, 10, 20, 0);
+    expect(isAiToolCallAllowedNow('auto_brief', peak)).toBe(true);
+    expect(isAiToolFallbackAllowedNow('auto_brief', peak)).toBe(false);
+    expect(isAiToolFallbackAllowedNow('auto_brief', offPeak)).toBe(true);
   });
 });
