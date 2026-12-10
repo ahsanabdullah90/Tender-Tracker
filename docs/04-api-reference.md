@@ -192,12 +192,12 @@ Marks the tender as viewed/read.
 - **Response**: `200 OK`.
 
 ### `POST /api/tenders/:id/refresh`
-Re-fetches the live portal page in real-time, extracts updated text, detects new attachments, and runs AI re-summarization if Gemini is configured.
+Re-fetches the live portal page in real-time, extracts updated text, detects new attachments, and runs AI re-summarization if the tender-summary AI (`tender_summary`, Claude Haiku by default) is connected.
 - **Response**: `200 OK` (`{"success": true, "tender": {...}, "message": "..."}`). If the documents show the deadline has passed and the tender was auto-expired: `200 OK` (`{"success": true, "expired": true, "id": "...", "message": "..."}`); the Inbox removes the row. `404` only for an unknown tender.
 
 ### `POST /api/tenders/:id/analyze`
-Triggers on-demand analysis of the tender's cached documents (read locally first; Gemini Vision only for scans and images) or text.
-- **Response**: `200 OK` (`{"success": true, "tender": {...}}`), the same `expired: true` response as `/refresh`, or `400 Bad Request` if Google Gemini is not connected.
+Triggers on-demand analysis of the tender's cached documents (read locally first; Vision AI only for scans and images) or text.
+- **Response**: `200 OK` (`{"success": true, "tender": {...}, "message": "Tender summarized with AI."}`), the same `expired: true` response as `/refresh`, or `400 Bad Request` if no AI is connected for `tender_summary`.
 
 ### `POST /api/tenders/:id/fetch-documents`
 Downloads the tender's documents from known `attachment_urls` and/or its portal detail page, reconciles matching `document_ingest_jobs` (`status = 'done'`) and `doc_fetch_status`, and reads the downloaded files.

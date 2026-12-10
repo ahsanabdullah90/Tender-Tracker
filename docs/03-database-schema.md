@@ -411,7 +411,7 @@ One row per Inbox Track, Pass, Watch or restore, written by `triageDecisionsRepo
 
 ### 4d. `ai_usage_logs` (`v15`, AI token & spend telemetry)
 
-Tracks token consumption, prompt-cache hit ratios, and estimated USD spend across Text AI and Vision OCR calls via `aiUsageRepo.ts` (pruned after 90 days by `pruneOldAiUsageLogs`):
+Tracks token consumption, prompt-cache hit ratios, and estimated USD spend across Text AI and Vision OCR calls via `aiUsageRepo.ts` (pruned after 90 days by `pruneOldAiUsageLogs`, called from step 4 of the retention cycle in `retention.ts`):
 
 | Column | Type | Constraints | Description |
 | --- | --- | --- | --- |
@@ -464,7 +464,7 @@ Key-value storage for application configuration managed directly via the UI:
 
 - `gemini_api_key`: Google AI Studio API key. `gemini_api_key`, `deepseek_api_key`, `anthropic_api_key`, `openai_compat_api_key` and `digest_smtp_pass` (the keys in `SECRET_SETTING_KEYS`) are stored sealed (`enc:v1:` AES-256-GCM, `SEC-8`); `getAppSetting`/`setAppSetting` open and seal them transparently, and `initDatabase` seals any legacy plaintext values once.
 - `local_ocr_enabled` (`true`/`false`, default `true`): Enables/disables offline `tesseract.js` fallback (`DOC-11`).
-- `retention_auto_clean` (`true`/`false`), `retention_grace_days` (default `2`), `retention_passed_days` (default `10`).
+- `retention_auto_clean` (`true`/`false`), `retention_grace_days` (default `2`), `retention_passed_days` (default `10`); both days are `1..365`, read through `resolveRetentionSettings()`.
 - `ingest_upfront_time_budget_sec` (default `300`), `ingest_max_file_mb` (default `25`), `ingest_vision_calls_per_scan` (default `20`), `ingest_vision_calls_per_day` (default `100`).
 - `ingest_ai_text_calls_per_day` (default `150`): Daily budget cap for Gemini text cross-checks (`C3`).
 - `ingest_vision_calls_YYYY-MM-DD`, `ingest_ai_text_calls_YYYY-MM-DD`, and `ai_keyword_calls_YYYY-MM-DD`: Daily Vision, AI text, and keyword-assistant counters (PKT day). Counters older than 7 days are pruned by `pruneOldDailyVisionCounters(7)` during the retention cycle.
@@ -481,7 +481,7 @@ Key-value storage for application configuration managed directly via the UI:
 - `last_full_scan_at`: Timestamp when the last full multi-portal scan completed (`F5`).
 - `last_deep_scan_at`: Timestamp when the last `deep` pagination crawl completed (`scheduler.ts`).
 - `ai_keyword_assist_enabled` (`true`/`false`, default on), `ai_keyword_calls_per_day` (default `30`, range `0..500`), `ai_keyword_calls_YYYY-MM-DD` (PKT daily counter, pruned after 7 days by `pruneOldDailyVisionCounters(7)`) and `ai_keyword_cache:<hash>` (JSON `{createdAt, model, suggestedName?, suggestions, ignoreSuggestions?}`, kept 30 days, at most 200 rows, pruned on write): AI keyword suggestions for the Keywords tab (`keywordAssistant.ts`). No schema change; each call also counts against `ingest_ai_text_calls_per_day`.
-- `allow_gemini_firm_private` (`true`/`false`, default `false`): Explicit opt-in required before `firm_private` AI prompts (Compliance Gap Analyzer / Proposal Studio) may fall back to Gemini when DeepSeek is unavailable.
+- `gemini_paid_tier` (`true`/`false`, default `false`): prices Gemini calls in `ai_usage_logs` at paid Flash-Lite rates; otherwise Gemini is free tier ($0). Prices live in `AI_MODEL_PRICING` (`src/shared/aiTools.ts`). The retired `allow_gemini_firm_private` key is ignored: firm-private work never goes to Gemini.
 - `common_ignore_keywords` (JSON array): the shared ignore list used by groups with `use_common_ignore = 1` (`trackRulesRepo.ts`). AI tender fit check (`tenderFitRepo.ts`): `ai_fit_profile` (the line-of-work text sent to the AI; unset uses the built-in text), `ai_fit_monthly_cap_usd` (default `3`, range `0..100`) and `ai_fit_last_run` (JSON `{at, checked, movedToReview, broughtBack, error}`).
 - `domain_tracks_user_cleared` (`'1'` when set): Set if the operator explicitly deletes every domain track via `deleteDomainTrack()`, preventing `seedDefaultDomainTracks()` from re-seeding defaults on restart (cleared when a track is saved or on factory wipe).
 

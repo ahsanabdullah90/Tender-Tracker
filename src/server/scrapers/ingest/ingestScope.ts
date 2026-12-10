@@ -2,6 +2,7 @@ import { CachedDossier } from '../../../shared/types.js';
 import type { FilteredReason } from '../../../shared/filteredTypes.js';
 import { RawScrapedItem } from '../portalParsers.js';
 import { PortalDefinition } from '../../domain/portalList.js';
+import { isGenericListing } from '../../domain/trackMatcher.js';
 import { formatClosingDate, normalizeExtractedDate, inferPublishDateFromUrl } from '../../domain/dateParser.js';
 import {
   isTenderSuppressed,
@@ -125,8 +126,8 @@ function recordFilteredListing(
 }
 
 /**
- * A listing that matched no track goes on the Filtered out list (MATCH-7). If it has documents it
- * is also held as 'awaiting_scope' (hidden from every view) with its first documents queued; the
+ * A listing that matched no track goes on the Filtered out list (MATCH-7). If it has documents and
+ * a generic title (`isGenericListing`) it is also held as 'awaiting_scope' (hidden from every view) with its first documents queued; the
  * worker releases it if the document text matches a track and removes it otherwise (docs/15 F2).
  * Listings that are plainly over or old are skipped without a record or a download.
  */
@@ -164,7 +165,9 @@ export function holdForDocumentScope(
   } catch (err) {
     reportIgnoredError('Ingest', err);
   }
-  if (candidates.length === 0) {
+  // Documents can only add a track to a generic listing (`rescoreTracksWithDocumentScope`), so a
+  // specific title that matched nothing can never be released: list it, but download nothing (SCR-1).
+  if (candidates.length === 0 || !isGenericListing(item)) {
     recordFilteredListing(tenderId, item, portal, candidates, normalizedClosing, miss);
     return NOT_MATCHED;
   }

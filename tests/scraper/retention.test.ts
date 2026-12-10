@@ -1,8 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
-import { db, initDatabase, DOSSIERS_DIR } from '../../src/server/db/index.js';
-import { runRetentionCycle, getRetentionStatus } from '../../src/server/services/retention.js';
+import { db, initDatabase, DOSSIERS_DIR, recordAiUsage } from '../../src/server/db/index.js';
+import {
+  runRetentionCycle,
+  getRetentionStatus,
+  resolveRetentionSettings
+} from '../../src/server/services/retention.js';
 import { setAppSetting } from '../../src/server/db/repositories/systemRepo.js';
 import { saveTenderDocument } from '../../src/server/services/dossierStore.js';
 import { getTenderById } from '../../src/server/db/repositories/tendersRepo.js';
@@ -502,5 +506,38 @@ describe('Retention Lifecycle Daemon', () => {
     } finally {
       db.prepare('DELETE FROM tenders WHERE id IN (?, ?)').run(watchingRecentId, watchingExpiredId);
     }
+  });
+
+  it('DA-7: prunes AI usage logs older than 90 days during the cycle, but not on a dry run', () => {
+    db.prepare('DELETE FROM ai_usage_logs').run();
+    const usage = (pktDate: string) =>
+      recordAiUsage({
+        toolId: 'tender_summary',
+        provider: 'claude',
+        model: 'claude-haiku-5-5',
+        promptTokens: 10,
+        pktDate
+      });
+    const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000 + 5 * 3_600_000).toISOString().slice(0, 10);
+    usage(daysAgo(200));
+    usage(daysAgo(95));
+    usage(daysAgo(10));
+    const count = () => (db.prepare('SELECT COUNT(*) AS c FROM ai_usage_logs').get() as { c: number }).c;
+
+    runRetentionCycle({ dryRun: true });
+    expect(count()).toBe(3);
+    runRetentionCycle();
+    expect(count()).toBe(1);
+  });
+
+  it('DA-7: clamps both retention day settings to 1..365, the same for the cycle and the status', () => {
+    setAppSetting('retention_grace_days', '0');
+    setAppSetting('retention_passed_days', '9999');
+    expect(resolveRetentionSettings()).toEqual({ graceDays: 1, passedRetentionDays: 365 });
+    expect(getRetentionStatus()).toMatchObject({ graceDays: 1, passedRetentionDays: 365 });
+    setAppSetting('retention_grace_days', '400');
+    setAppSetting('retention_passed_days', 'abc');
+    expect(resolveRetentionSettings()).toEqual({ graceDays: 365, passedRetentionDays: 10 });
+    expect(resolveRetentionSettings(-5).graceDays).toBe(1);
   });
 });

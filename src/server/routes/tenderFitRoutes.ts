@@ -21,7 +21,7 @@ import {
 } from '../db/index.js';
 import { getNextAiWindowOpenLabel, isWithinDeepSeekOffPeakUtc } from '../../shared/aiSchedule.js';
 import { FIT_MAX_MONTHLY_CAP_USD, FIT_PROFILE_MAX_CHARS, type TenderFitStatus } from '../../shared/tenderFit.js';
-import { clearTenderFitBackoff, runTenderFitCheck } from '../services/tenderFit.js';
+import { clearTenderFitBackoff, runTenderFitCheck, type FitChangeNotifier } from '../services/tenderFit.js';
 
 const settingsSchema = v.object({
   profile: v.optional(v.string({ trim: true, maxLength: FIT_PROFILE_MAX_CHARS })),
@@ -55,11 +55,11 @@ export function buildFitStatus(): TenderFitStatus {
 }
 
 /** Starts a run without making the request wait for it; the run itself waits for off-peak hours. */
-function startFitCheck(): void {
-  void runTenderFitCheck().catch(err => console.warn('[TenderFit] Check failed:', err));
+function startFitCheck(scanState?: FitChangeNotifier): void {
+  void runTenderFitCheck({ scanState }).catch(err => console.warn('[TenderFit] Check failed:', err));
 }
 
-export function registerFitSettingsRoutes(router: Router): void {
+export function registerFitSettingsRoutes(router: Router, scanState?: FitChangeNotifier): void {
   router.put('/ai/fit', validateBody(settingsSchema), (req, res) => {
     const body = getValidatedBody<InferSchema<typeof settingsSchema>>(res, req);
     if (body.profile !== undefined) setFitProfile(body.profile);
@@ -75,7 +75,7 @@ export function registerFitSettingsRoutes(router: Router): void {
     clearTenderFitBackoff();
     resetFitChecks();
     const status = buildFitStatus();
-    startFitCheck();
+    startFitCheck(scanState);
     res.json(status);
   });
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { HitlBanner, NotificationCentre } from './components/NotificationCentre';
 import { AppShell, Section } from './components/AppShell';
 import { CommandPalette } from './components/CommandPalette';
@@ -66,6 +66,16 @@ function AppContent() {
   const { tenders, setTenders, fetchTenders } = list;
   const meta = useAppMetadata(toast);
   const { tracks, portals, corrigenda, kpiStats, fetchPortals, fetchKpis, fetchCorrigenda } = meta;
+  const { setVaultWarningCount, fetchVaultWarnings } = meta;
+  // Stable, so the Firm Vault page never reloads because App re-rendered (CL-1). The list refresh
+  // keeps the Today page's certificate warnings in step after a Vault change.
+  const handleVaultWarningsChange = useCallback(
+    (count: number) => {
+      setVaultWarningCount(count);
+      void fetchVaultWarnings();
+    },
+    [setVaultWarningCount, fetchVaultWarnings]
+  );
   const network = useNetworkMonitor(() => {
     void fetchTenders();
     void fetchPortals();
@@ -269,10 +279,7 @@ function AppContent() {
           <SourcesScreen
             headerActions={notificationBell}
             initialTab={section}
-            onVaultWarningsChange={count => {
-              meta.setVaultWarningCount(count);
-              void meta.fetchVaultWarnings();
-            }}
+            onVaultWarningsChange={handleVaultWarningsChange}
             tracks={tracks}
             portals={portals}
             onSaveTrack={sources.saveTrack}

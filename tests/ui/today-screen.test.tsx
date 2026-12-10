@@ -113,6 +113,20 @@ describe('Today selectors (todayData)', () => {
     expect(list.map(t => t.id)).toEqual(['soon', 'pipeline', 'later']);
   });
 
+  it('leaves Review-tab tenders out of the closing-soon list (CL-3)', () => {
+    const soon = new Date(NOW + DAY).toISOString();
+    const list = closingWithinDays(
+      [
+        tender('review', { closing_date: soon, fit_review: 1 }),
+        tender('inbox', { closing_date: soon, fit_review: 0 }),
+        tender('tracked-low-fit', { closing_date: soon, fit_review: 1, pipeline_status: 'Preparing Bid' })
+      ],
+      7,
+      NOW
+    );
+    expect(list.map(t => t.id)).toEqual(['inbox', 'tracked-low-fit']);
+  });
+
   it('lists Inbox tenders first seen in the last 24 hours, newest first', () => {
     const list = newMatchesSince(
       [

@@ -18,9 +18,9 @@ import {
   upsertScrapedTender,
   deleteStagedTender,
   recordTenderSuppression,
-  getGeminiApiKey,
   UNDATED_MAX_AGE_DAYS
 } from '../db/index.js';
+import { hasAnyVisionEngineConfigured } from '../services/visionAiClient.js';
 import {
   enqueueDocumentJobs,
   refreshTenderDocFetchStatus,
@@ -323,8 +323,9 @@ export async function processAndSaveTender(
       ? Date.now() - new Date(`${inferredPublishDate}T23:59:59+05:00`).getTime()
       : NaN;
     // A scanned document waiting for the Vision budget is not "without content" (the worker will
-    // read it); with no Gemini key configured it can never be read, so it counts as unreadable.
-    const visionPossible = Boolean(getGeminiApiKey());
+    // read it); with no Vision AI configured (Gemini, Claude or OpenAI-compatible) it can never be
+    // read, so it counts as unreadable.
+    const visionPossible = hasAnyVisionEngineConfigured();
     const documentsReadWithoutContent =
       upfront.extractions.length > 0 &&
       upfront.extractions.every(

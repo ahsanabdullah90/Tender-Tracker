@@ -1,8 +1,6 @@
 import {
-  getAppSetting,
   getCompanyById,
   hasTextAiKeyForTool,
-  getGeminiApiKey,
   getTenderBidTeam,
   getTenderById,
   getTenderExtractedText,
@@ -11,13 +9,12 @@ import {
   setTenderGapReport
 } from '../db/index.js';
 import { callTextAiCompletionDetailed } from './textAiClient.js';
-import { getAiClient, generateWithFallback, hasTextAiEngine } from './ocrService.js';
+import { hasTextAiEngine } from './ocrService.js';
 import { parseAiJsonValue } from './ocrResponseParser.js';
 import { tryConsumeDailyAiText } from './ingestBudget.js';
 import { retrieveTopChunks } from './ragService.js';
 import { buildSharedBidContextPrefix, FIRM_BID_SYSTEM_PROMPT } from './proposal/proposalPromptContext.js';
 import type { CompanyProfile, ComplianceGapItem, GapReport, KnowledgeCard, Tender } from '../../shared/types.js';
-import { asErrorLike } from '../../shared/errors.js';
 
 function normalizeGapItem(input: unknown): ComplianceGapItem | null {
   if (!input || typeof input !== 'object') return null;
@@ -232,12 +229,10 @@ export async function analyzeTenderComplianceGaps(tenderId: string): Promise<Gap
     topK: 8
   });
 
-  const allowGeminiPrivate = getAppSetting('allow_gemini_firm_private') === 'true';
-  const hasDeepSeek = hasTextAiKeyForTool('gap_analysis');
-  const hasGemini = Boolean(getGeminiApiKey()) && allowGeminiPrivate;
+  // Firm-private work only goes through the routing table (Claude, Claude-only backups). No Gemini path.
   if (
     isAiToolEnabled('gap_analysis') &&
-    (hasDeepSeek || hasGemini) &&
+    hasTextAiKeyForTool('gap_analysis') &&
     hasTextAiEngine('gap_analysis') &&
     tryConsumeDailyAiText()
   ) {
@@ -271,49 +266,20 @@ Return strictly valid JSON with keys:
   - "recommendation": actionable next step
   - "matched_evidence": string[] of matching Vault items if partially satisfied`;
 
-    if (hasDeepSeek) {
-      const res = await callTextAiCompletionDetailed({
-        systemPrompt: `${FIRM_BID_SYSTEM_PROMPT}\nReturn strictly valid JSON matching the requested schema.`,
-        cachePrefix: sharedPrefix,
-        userPrompt,
-        jsonMode: true,
-        temperature: 0.1,
-        privacyClass: 'firm_private',
-        toolId: 'gap_analysis'
-      });
-      if (res) {
-        const parsed = parseGapReportJson(res.text, res.model);
-        if (parsed) {
-          setTenderGapReport(tenderId, parsed);
-          return parsed;
-        }
-      }
-    }
-
-    const geminiKey = getGeminiApiKey();
-    if (geminiKey && getAppSetting('allow_gemini_firm_private') === 'true') {
-      try {
-        const ai = getAiClient(geminiKey);
-        const raw = await generateWithFallback(
-          ai,
-          {
-            contents: [{ role: 'user', parts: [{ text: `${sharedPrefix}\n\n${userPrompt}` }] }],
-            config: { responseMimeType: 'application/json' }
-          },
-          undefined,
-          undefined,
-          { toolId: 'gap_analysis' }
-        );
-        if (raw) {
-          const parsed = parseGapReportJson(raw, 'gemini-flash');
-          if (parsed) {
-            setTenderGapReport(tenderId, parsed);
-            return parsed;
-          }
-        }
-      } catch (errCaught) {
-        const err = asErrorLike(errCaught);
-        console.warn('[GapAnalyzer] Gemini fallback failed:', err instanceof Error ? err.message : String(err));
+    const res = await callTextAiCompletionDetailed({
+      systemPrompt: `${FIRM_BID_SYSTEM_PROMPT}\nReturn strictly valid JSON matching the requested schema.`,
+      cachePrefix: sharedPrefix,
+      userPrompt,
+      jsonMode: true,
+      temperature: 0.1,
+      privacyClass: 'firm_private',
+      toolId: 'gap_analysis'
+    });
+    if (res) {
+      const parsed = parseGapReportJson(res.text, res.model);
+      if (parsed) {
+        setTenderGapReport(tenderId, parsed);
+        return parsed;
       }
     }
   }

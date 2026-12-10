@@ -3,9 +3,7 @@ import path from 'path';
 import {
   createProposalDraft,
   createProposalSnapshot,
-  getAppSetting,
   hasTextAiKeyForTool,
-  getGeminiApiKey,
   getNextDraftVersion,
   getProposalDraftById,
   getTenderById,
@@ -16,7 +14,6 @@ import {
   updateProposalDraft
 } from '../db/index.js';
 import { callTextAiCompletion } from './textAiClient.js';
-import { getAiClient, generateWithFallback } from './ocrService.js';
 import { tryConsumeDailyAiText } from './ingestBudget.js';
 import { retrieveTopChunks } from './ragService.js';
 import type { ProposalDraft, ProposalOutlineSection, ProposalPackType, ProposalSnapshot } from '../../shared/types.js';
@@ -415,28 +412,6 @@ export async function redraftProposalSection(params: {
     if (out && out.trim().length > 40) {
       markdown = out.trim();
       mode = 'ai';
-    }
-  } else if (isAiToolEnabled('proposal_studio')) {
-    const geminiKey = getGeminiApiKey();
-    if (getAppSetting('allow_gemini_firm_private') === 'true' && geminiKey && tryConsumeDailyAiText()) {
-      const client = getAiClient(geminiKey);
-      try {
-        const out = await generateWithFallback(
-          client,
-          {
-            contents: [{ role: 'user', parts: [{ text: `${systemPrompt}\n\n${sharedPrefix}\n\n${userPrompt}` }] }]
-          },
-          undefined,
-          undefined,
-          { toolId: 'proposal_studio' }
-        );
-        if (out && out.trim().length > 40) {
-          markdown = out.trim();
-          mode = 'ai';
-        }
-      } catch {
-        // Fallback to deterministic snippet below
-      }
     }
   }
 

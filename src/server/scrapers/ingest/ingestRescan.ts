@@ -3,6 +3,7 @@ import { Tender } from '../../../shared/types.js';
 import { RawScrapedItem } from '../portalParsers.js';
 import { PortalDefinition, isStatutoryPortalId } from '../../domain/portalList.js';
 import { formatClosingDate, normalizeExtractedDate } from '../../domain/dateParser.js';
+import { isGenericListing } from '../../domain/trackMatcher.js';
 import {
   setTenderDeadline,
   applyDuplicateDeadlineExtension,
@@ -118,7 +119,8 @@ export function applyRescanToExistingTender(
         });
       }
       let queuedNewScopeDocs = false;
-      if (candidates.length > 0) {
+      // Only a generic listing can gain a track from its documents, so only it gets more downloads (SCR-1).
+      if (candidates.length > 0 && isGenericListing(existing)) {
         const cachedUrls = new Set(
           (Array.isArray(existing.cached_dossiers) ? existing.cached_dossiers : [])
             .map(d => d.originalUrl)

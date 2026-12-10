@@ -14,8 +14,7 @@ import {
   updateTenderFields,
   clearTenderReviewFlag,
   requeueFailedJobs,
-  refreshTenderDocFetchStatus,
-  getGeminiApiKey
+  refreshTenderDocFetchStatus
 } from '../db/index.js';
 import type { RuntimeContext } from '../runtime/context.js';
 import {
@@ -26,7 +25,7 @@ import {
 } from '../scrapers/crawlerEngine.js';
 import { normalizeExtractedDate } from '../domain/dateParser.js';
 import { saveManualDossier } from '../services/dossierManager.js';
-import { extractTenderFromImage } from '../services/ocrService.js';
+import { extractTenderFromImage, hasTextAiEngine } from '../services/ocrService.js';
 import { hasAnyVisionEngineConfigured } from '../services/textAiClient.js';
 
 const EXPIRED_MESSAGE = 'Deadline has passed: tender removed from the Inbox.';
@@ -64,18 +63,18 @@ export function registerTenderDocumentRoutes(router: Router, ctx: RuntimeContext
   router.post(
     '/:id/analyze',
     asyncHandler(async (req, res) => {
-      if (!getGeminiApiKey()) {
+      if (!hasTextAiEngine('tender_summary')) {
         return sendError(
           res,
           400,
-          'Google Gemini is not connected. Add its key in Settings & data > AI Tools.',
+          'No AI is connected for tender summaries. Add a key in Settings & data > AI Tools.',
           'BAD_REQUEST'
         );
       }
       if (!getTenderById(req.params.id)) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
       const tender = await analyzeTenderById(req.params.id);
       if (!tender) return res.json({ success: true, expired: true, id: req.params.id, message: EXPIRED_MESSAGE });
-      res.json({ success: true, tender, message: 'Tender analyzed with Google AI.' });
+      res.json({ success: true, tender, message: 'Tender summarized with AI.' });
     })
   );
 
@@ -88,7 +87,7 @@ export function registerTenderDocumentRoutes(router: Router, ctx: RuntimeContext
       res.json({
         success: true,
         tender,
-        message: getGeminiApiKey()
+        message: hasTextAiEngine('tender_summary')
           ? 'Tender information refreshed from portal and summarized with AI.'
           : 'Tender information refreshed from portal.'
       });

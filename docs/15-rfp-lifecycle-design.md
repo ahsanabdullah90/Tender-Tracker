@@ -207,7 +207,7 @@ Keep the latest 3 generated versions per document type; working copies and submi
 `companies`, `knowledge_base_items`, `knowledge_base_chunks`, `knowledge_cards`, `tender_bid_teams`, `rfp_forms`, `proposal_drafts`, `proposal_snapshots`, and `tenders.gap_report`.
 
 **Privacy:**
-- Every AI call is tagged `public_tender` or `firm_private`; settings allow a separate provider for `firm_private` (explicit `allow_gemini_firm_private` opt-in required for Gemini fallback).
+- Every AI call is tagged `public_tender` or `firm_private`; `firm_private` work runs only on Claude, with Claude-only backups, and never falls back to Gemini.
 - Firm content is never written to logs (`SEC-4`); only IDs, counts, and durations are logged.
 - `data/firm-vault/` and `data/proposals/` are git-ignored.
 
