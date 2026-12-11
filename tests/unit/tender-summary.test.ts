@@ -106,6 +106,13 @@ describe('structured tender Summary (SUM-1)', () => {
     expect(needsSummaryRefresh({ source: 'listing' }, 0, 5000)).toBe(true);
     expect(needsSummaryRefresh({ source: 'documents' }, 5000, 5500)).toBe(false);
     expect(needsSummaryRefresh({ source: 'documents' }, 5000, 9000)).toBe(true);
+    // Built from the listing because the files are not tender documents: waits for new files.
+    const noted = {
+      source: 'listing' as const,
+      sourceNote: 'The attached files are not tender documents (pay order).'
+    };
+    expect(needsSummaryRefresh(noted, 5000, 5100)).toBe(false);
+    expect(needsSummaryRefresh(noted, 5000, 9000)).toBe(true);
   });
 
   it('never treats a website home page as a document', () => {

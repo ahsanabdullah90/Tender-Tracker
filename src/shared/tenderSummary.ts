@@ -19,5 +19,7 @@ export interface TenderSummary {
   documents: string[];
   /** 'documents' (read from its files), 'notice' (the portal's full notice text) or 'listing' (listing fields only). */
   source: 'documents' | 'notice' | 'listing';
+  /** Which attached files were left out as not tender documents (a pay order, a receipt), if any. */
+  sourceNote?: string | null;
   generatedAt: string;
 }

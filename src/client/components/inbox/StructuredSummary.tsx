@@ -41,7 +41,12 @@ export function StructuredSummary({ summary }: { summary: TenderSummary }) {
         <Row label="How to bid" items={summary.howToBid} />
         <Row label="Documents" items={summary.documents} />
       </dl>
-      <p className="text-2xs text-ink-muted">{SOURCE_LABEL[summary.source]}</p>
+      <p className="text-2xs text-ink-muted">
+        {summary.sourceNote && summary.source === 'listing'
+          ? 'From the portal listing only'
+          : SOURCE_LABEL[summary.source]}
+        {summary.sourceNote ? `. ${summary.sourceNote}` : ''}
+      </p>
     </div>
   );
 }
