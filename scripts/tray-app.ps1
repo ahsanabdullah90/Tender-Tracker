@@ -162,7 +162,8 @@ function Get-DigestAlertInfo {
 
 # Upgrade 4.3: builds desktop toasts from the `alerts` block of GET /api/scan/status.
 # $SeenIds is a HashSet[string] owned by the caller; every tender ID is toasted at most once per
-# tray session, and corrigenda only toast when the unacknowledged count goes up.
+# tray session, and corrigenda only toast when the unacknowledged count goes up. A corrigenda toast
+# carries Target = 'alerts', so clicking it opens the Alerts screen.
 function Get-ToastAlertInfo {
   param(
     $Alerts,
@@ -203,9 +204,11 @@ function Get-ToastAlertInfo {
     }
   }
 
+  $target = $null
   $corrCount = if ($null -ne $Alerts.unacknowledgedCorrigendaCount) { [int]$Alerts.unacknowledgedCorrigendaCount } else { 0 }
   if ($LastCorrigendaCount -ge 0 -and $corrCount -gt $LastCorrigendaCount) {
-    $parts += "$($corrCount - $LastCorrigendaCount) new corrigenda to review"
+    $parts += "$($corrCount - $LastCorrigendaCount) new corrigenda waiting in Alerts"
+    $target = 'alerts'
   }
 
   # Portal watch: one toast per portal that turned Blocked or Quiet.
@@ -218,6 +221,8 @@ function Get-ToastAlertInfo {
   } elseif ($newPortal.Count -gt 1) {
     $parts += "$($newPortal.Count) portals need attention"
   }
+  # A portal notice opens Portals, unless the same toast also announces corrigenda (Alerts wins).
+  if ($newPortal.Count -gt 0 -and $null -eq $target) { $target = 'portals' }
 
   foreach ($item in $newHigh) { [void]$SeenIds.Add("high:$($item.id)") }
   foreach ($item in $newUrgent) { [void]$SeenIds.Add("urgent:$($item.id)") }
@@ -228,6 +233,7 @@ function Get-ToastAlertInfo {
   }
   return @{
     CorrigendaCount = $corrCount
+    Target = $target
     Title = 'Tender Tracker'
     Body = ($parts -join ' | ')
   }
@@ -251,13 +257,15 @@ function Format-TrayNetworkSummary {
 }
 
 function Open-StandaloneWindow {
+  param([string]$Section)
+  $url = if ($Section) { "$script:BaseUrl/?section=$Section" } else { $script:BaseUrl }
   $browser = Resolve-StandaloneBrowser
   if ($browser.Path) {
     if (-not (Test-Path -LiteralPath $script:ProfileDir)) {
       New-Item -ItemType Directory -Path $script:ProfileDir -Force | Out-Null
     }
     $args = @(
-      "--app=$script:BaseUrl",
+      "--app=$url",
       "--user-data-dir=`"$script:ProfileDir`"",
       '--no-first-run',
       '--no-default-browser-check',
@@ -265,7 +273,7 @@ function Open-StandaloneWindow {
     )
     Start-Process -FilePath $browser.Path -ArgumentList $args | Out-Null
   } else {
-    Start-Process $script:BaseUrl | Out-Null
+    Start-Process $url | Out-Null
   }
 }
 
@@ -303,6 +311,7 @@ $script:LastNetworkState = 'online'
 $script:LastNetworkPollUtc = [DateTime]::MinValue
 $script:ToastSeenIds = New-Object 'System.Collections.Generic.HashSet[string]'
 $script:LastToastCorrigendaCount = -1
+$script:LastBalloonSection = $null
 
 function Open-DefaultBrowser {
   Start-Process $script:BaseUrl | Out-Null
@@ -473,8 +482,12 @@ function Show-TrayBalloon {
   param(
     [string]$Title,
     [string]$Message,
-    [System.Windows.Forms.ToolTipIcon]$Icon = [System.Windows.Forms.ToolTipIcon]::Info
+    [System.Windows.Forms.ToolTipIcon]$Icon = [System.Windows.Forms.ToolTipIcon]::Info,
+    # The app screen a click on this balloon opens ('alerts' or 'portals'), or none for the start page.
+    [string]$Section = $null
   )
+
+  $script:LastBalloonSection = $Section
 
   if ($null -ne $script:NotifyIcon -and -not [string]::IsNullOrWhiteSpace($Message)) {
     $script:NotifyIcon.ShowBalloonTip(5000, $Title, $Message, $Icon)
@@ -712,7 +725,7 @@ $quitItem.Add_Click({
 
 $notifyIcon.ContextMenuStrip = $menu
 $notifyIcon.Add_DoubleClick({ Open-StandaloneWindow })
-$notifyIcon.Add_BalloonTipClicked({ Open-StandaloneWindow })
+$notifyIcon.Add_BalloonTipClicked({ Open-StandaloneWindow -Section $script:LastBalloonSection })
 
 $sessionEndingHandler = [Microsoft.Win32.SessionEndingEventHandler]{
   param($sender, $e)
@@ -787,7 +800,7 @@ $statusTimer.Add_Tick({
       if ($null -ne $toast) {
         $script:LastToastCorrigendaCount = [int]$toast.CorrigendaCount
         if ($toast.Body) {
-          Show-TrayBalloon -Title $toast.Title -Message $toast.Body
+          Show-TrayBalloon -Title $toast.Title -Message $toast.Body -Section $toast.Target
         }
       }
     }

@@ -1,3 +1,4 @@
+import { AlertsNavProvider } from '../../src/client/components/alerts/AlertsContext.js';
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -156,7 +157,6 @@ describe('PipelineScreen component', () => {
         tenders={samplePipelineTenders}
         corrigenda={[]}
         onStatusChange={vi.fn()}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
         onSetResultDate={vi.fn()}
@@ -180,7 +180,6 @@ describe('PipelineScreen component', () => {
         tenders={samplePipelineTenders}
         corrigenda={[]}
         onStatusChange={vi.fn()}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
         onSetResultDate={vi.fn()}
@@ -200,7 +199,6 @@ describe('PipelineScreen component', () => {
         tenders={samplePipelineTenders}
         corrigenda={[]}
         onStatusChange={vi.fn()}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
         onSetResultDate={vi.fn()}
@@ -220,7 +218,6 @@ describe('PipelineScreen component', () => {
         tenders={[]}
         corrigenda={[]}
         onStatusChange={vi.fn()}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
         onSetResultDate={vi.fn()}
@@ -239,7 +236,6 @@ describe('PipelineScreen component', () => {
         tenders={samplePipelineTenders}
         corrigenda={[]}
         onStatusChange={handleStatusChange}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
         onSetResultDate={vi.fn()}
@@ -283,7 +279,6 @@ describe('PipelineScreen component', () => {
         tenders={tendersWithPassed}
         corrigenda={[]}
         onStatusChange={handleStatusChange}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
         onSetResultDate={vi.fn()}
@@ -307,7 +302,6 @@ describe('PipelineScreen component', () => {
         tenders={samplePipelineTenders}
         corrigenda={[]}
         onStatusChange={handleStatusChange}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
         onSetResultDate={vi.fn()}
@@ -339,7 +333,6 @@ describe('PipelineScreen component', () => {
         tenders={mixedTenders}
         corrigenda={[]}
         onStatusChange={vi.fn()}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
         onSetResultDate={vi.fn()}
@@ -358,7 +351,6 @@ describe('PipelineScreen component', () => {
         tenders={[]}
         corrigenda={[]}
         onStatusChange={vi.fn()}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
         onSetResultDate={vi.fn()}
@@ -373,7 +365,7 @@ describe('PipelineScreen component', () => {
     const handleSetResultDate = vi.fn();
     const handleSaveNotes = vi.fn();
     const handleToggleBookmark = vi.fn();
-    const handleAck = vi.fn();
+    const openAlerts = vi.fn();
     const handleStatusChange = vi.fn();
 
     const corrLog = {
@@ -390,15 +382,16 @@ describe('PipelineScreen component', () => {
     };
 
     render(
-      <PipelineScreen
-        tenders={[samplePipelineTenders[0]]}
-        corrigenda={[corrLog]}
-        onStatusChange={handleStatusChange}
-        onAcknowledgeCorrigendum={handleAck}
-        onSaveNotes={handleSaveNotes}
-        onToggleBookmark={handleToggleBookmark}
-        onSetResultDate={handleSetResultDate}
-      />
+      <AlertsNavProvider pending={[corrLog]} openAlerts={openAlerts}>
+        <PipelineScreen
+          tenders={[samplePipelineTenders[0]]}
+          corrigenda={[corrLog]}
+          onStatusChange={handleStatusChange}
+          onSaveNotes={handleSaveNotes}
+          onToggleBookmark={handleToggleBookmark}
+          onSetResultDate={handleSetResultDate}
+        />
+      </AlertsNavProvider>
     );
 
     // Switch to Gantt
@@ -415,10 +408,9 @@ describe('PipelineScreen component', () => {
     await user.type(dateInput, '2026-09-01');
     expect(handleSetResultDate).toHaveBeenCalled();
 
-    // Test acknowledge corrigendum
-    const gotItBtn = screen.getByRole('button', { name: 'Got it' });
-    await user.click(gotItBtn);
-    expect(handleAck).toHaveBeenCalledWith('corr-slide-1');
+    // The corrigendum is decided in Alerts
+    await user.click(screen.getByRole('button', { name: 'Review in Alerts' }));
+    expect(openAlerts).toHaveBeenCalledWith('tender-p1');
 
     // Test toggle bookmark
     const bookmarkBtn = screen.getByRole('button', { name: 'Remove bookmark' });
@@ -465,7 +457,6 @@ describe('PipelineScreen component', () => {
         tenders={[earlierUnflagged, flaggedCancelled]}
         corrigenda={[]}
         onStatusChange={handleStatusChange}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
         onSetResultDate={vi.fn()}
@@ -498,7 +489,6 @@ describe('PipelineScreen component', () => {
         tenders={analyticsTenders}
         corrigenda={[]}
         onStatusChange={vi.fn()}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
         onSetResultDate={vi.fn()}
@@ -525,7 +515,6 @@ describe('PipelineScreen component', () => {
         ]}
         corrigenda={[]}
         onStatusChange={vi.fn()}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
         onSetResultDate={vi.fn()}
@@ -552,7 +541,6 @@ describe('PipelineScreen component', () => {
         usdToPkrRate={280}
         corrigenda={[]}
         onStatusChange={vi.fn()}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
         onSetResultDate={vi.fn()}
@@ -584,7 +572,6 @@ describe('PipelineScreen component', () => {
         tenders={[{ ...samplePipelineTenders[0], id: 'p-lost-1', title: 'Lost Bid Tender', pipeline_status: 'Lost' }]}
         corrigenda={[]}
         onStatusChange={vi.fn()}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
         onSetResultDate={vi.fn()}
@@ -602,7 +589,6 @@ describe('PipelineScreen component', () => {
         tenders={[{ ...samplePipelineTenders[0], id: 'p-sub-9', title: 'Submitted Bid', pipeline_status: 'Submitted' }]}
         corrigenda={[]}
         onStatusChange={onStatusChange}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
         onSetResultDate={vi.fn()}
@@ -630,7 +616,6 @@ describe('PipelineScreen component', () => {
             tenders={tenders ?? [base('dnd-1', 'Drag Me Tender', 'Under Review')]}
             corrigenda={[]}
             onStatusChange={onStatusChange}
-            onAcknowledgeCorrigendum={vi.fn()}
             onSaveNotes={vi.fn()}
             onToggleBookmark={vi.fn()}
             onSetResultDate={vi.fn()}
@@ -715,7 +700,6 @@ describe('PipelineScreen component', () => {
           ]}
           corrigenda={[]}
           onStatusChange={vi.fn()}
-          onAcknowledgeCorrigendum={vi.fn()}
           onSaveNotes={vi.fn()}
           onToggleBookmark={vi.fn()}
           onSetResultDate={onSetResultDate}
@@ -776,7 +760,6 @@ describe('PipelineScreen component', () => {
               ]}
               corrigenda={[]}
               onStatusChange={vi.fn().mockResolvedValue(undefined)}
-              onAcknowledgeCorrigendum={vi.fn()}
               onSaveNotes={vi.fn()}
               onToggleBookmark={vi.fn()}
               onSetResultDate={vi.fn()}
@@ -840,7 +823,6 @@ describe('PipelineScreen component', () => {
             ]}
             corrigenda={[]}
             onStatusChange={onStatusChange}
-            onAcknowledgeCorrigendum={vi.fn()}
             onSaveNotes={vi.fn()}
             onToggleBookmark={vi.fn()}
             onSetResultDate={vi.fn()}

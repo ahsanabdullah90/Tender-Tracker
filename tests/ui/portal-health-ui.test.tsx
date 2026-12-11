@@ -189,7 +189,6 @@ describe('Today Portal watch', () => {
         vaultWarnings={[]}
         vaultWarningCount={0}
         onOpenTender={vi.fn()}
-        onAcknowledgeCorrigendum={vi.fn()}
         onLaunchHitl={vi.fn()}
         onOpenPortals={onOpenPortals}
         onOpenInbox={vi.fn()}

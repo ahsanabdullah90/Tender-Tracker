@@ -38,7 +38,7 @@ describe('Upgrade 4.3: tray toast dispatcher (scripts/tray-app.ps1)', () => {
       $r3 = Get-ToastAlertInfo -Alerts $a -SeenIds $seen -LastCorrigendaCount $r2.CorrigendaCount
       $a.enabled = $false
       $r4 = Get-ToastAlertInfo -Alerts $a -SeenIds $seen
-      @{ first = $r1.Body; second = $r2.Body; third = $r3.Body; disabled = ($null -eq $r4) } | ConvertTo-Json -Compress
+      @{ first = $r1.Body; second = $r2.Body; third = $r3.Body; thirdTarget = $r3.Target; firstTarget = $r1.Target; disabled = ($null -eq $r4) } | ConvertTo-Json -Compress
     `;
     const out = execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script], {
       env: { ...process.env, TT_ALERTS: JSON.stringify(alerts) },
@@ -48,7 +48,38 @@ describe('Upgrade 4.3: tray toast dispatcher (scripts/tray-app.ps1)', () => {
     const result = JSON.parse(out.trim().split(/\r?\n/).pop() as string);
     expect(result.first).toBe('2 new matches scoring 80%+ | Closing within 24h: Bridge Repair');
     expect(result.second).toBeNull();
-    expect(result.third).toBe('2 new corrigenda to review');
+    expect(result.third).toBe('2 new corrigenda waiting in Alerts');
+    expect(result.thirdTarget).toBe('alerts');
+    expect(result.firstTarget).toBeNull();
     expect(result.disabled).toBe(true);
+  });
+
+  it.runIf(process.platform === 'win32')('toasts a portal turning Blocked or Quiet once, and opens Portals', () => {
+    const alerts = {
+      enabled: true,
+      minMatchScore: 80,
+      unacknowledgedCorrigendaCount: 0,
+      highMatch: [],
+      urgent24h: [],
+      portalWatch: [{ id: 'kppra:blocked:1', portalName: 'KP PPRA', line: 'Blocked since 3 Dec' }]
+    };
+    const script = `
+      $ErrorActionPreference = 'Stop'
+      . '${trayPath.replace(/'/g, "''")}' -NoRun
+      $seen = New-Object 'System.Collections.Generic.HashSet[string]'
+      $a = $env:TT_ALERTS | ConvertFrom-Json
+      $r1 = Get-ToastAlertInfo -Alerts $a -SeenIds $seen -LastCorrigendaCount 0
+      $r2 = Get-ToastAlertInfo -Alerts $a -SeenIds $seen -LastCorrigendaCount 0
+      @{ first = $r1.Body; target = $r1.Target; second = $r2.Body } | ConvertTo-Json -Compress
+    `;
+    const out = execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script], {
+      env: { ...process.env, TT_ALERTS: JSON.stringify(alerts) },
+      encoding: 'utf8',
+      timeout: 60000
+    });
+    const result = JSON.parse(out.trim().split(/\r?\n/).pop() as string);
+    expect(result.first).toBe('KP PPRA: Blocked since 3 Dec');
+    expect(result.target).toBe('portals');
+    expect(result.second).toBeNull();
   });
 });

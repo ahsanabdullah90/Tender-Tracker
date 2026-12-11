@@ -1,3 +1,5 @@
+import { describeAlertChange } from '../../shared/alerts';
+import { useAlertsNav } from './alerts/AlertsContext';
 import React from 'react';
 import {
   AlertOctagon,
@@ -34,7 +36,6 @@ export interface TodayScreenProps {
   vaultWarnings: VaultWarning[];
   vaultWarningCount: number;
   onOpenTender: (tenderId: string) => void;
-  onAcknowledgeCorrigendum: (logId: string) => void;
   onLaunchHitl: (portalId: string) => void;
   onOpenPortals: () => void;
   onOpenInbox: () => void;
@@ -172,6 +173,7 @@ function TodaySkeleton() {
 /** Start page: what needs attention today, gathered from data the app already loads. */
 export function TodayScreen(props: TodayScreenProps) {
   const { stats, tenders, corrigenda, portals } = props;
+  const { openAlerts } = useAlertsNav();
   const loadState: LoadState = props.loadState ?? 'loaded';
   const now = useTick(60_000);
 
@@ -207,7 +209,7 @@ export function TodayScreen(props: TodayScreenProps) {
         />
         <KpiCard label="In pipeline" value={stats.inPipeline} />
         <KpiCard
-          label="Amendments to review"
+          label="Changes waiting in Alerts"
           value={stats.unackCorrigenda}
           tone={stats.unackCorrigenda > 0 ? 'warn' : undefined}
         />
@@ -293,12 +295,12 @@ export function TodayScreen(props: TodayScreenProps) {
 
           <TodayCard
             testId="today-amendments"
-            title="Amendments to acknowledge"
+            title="Changes waiting in Alerts"
             icon={<TriangleAlert className="h-4 w-4" />}
             count={corrigenda.length}
           >
             {corrigenda.length === 0 ? (
-              <CardEmpty>No unacknowledged amendments.</CardEmpty>
+              <CardEmpty>No corrigenda or addenda waiting.</CardEmpty>
             ) : (
               <ul>
                 {corrigenda.slice(0, LIST_LIMIT).map(c => (
@@ -315,16 +317,12 @@ export function TodayScreen(props: TodayScreenProps) {
                         {c.tender_title || 'Untitled tender'}
                       </button>
                       <span className="block truncate text-body-sm text-ink-muted">
-                        {c.change_type === 'deadline_extension'
-                          ? 'Deadline changed'
-                          : c.change_type === 'scope_revision'
-                            ? 'Scope revised'
-                            : 'Documents updated'}
+                        {describeAlertChange(c.change_type)}
                         {c.previous_value && c.new_value ? ` · ${c.previous_value} → ${c.new_value}` : ''}
                       </span>
                     </span>
-                    <Button size="sm" onClick={() => props.onAcknowledgeCorrigendum(c.id)}>
-                      Acknowledge
+                    <Button size="sm" onClick={() => openAlerts(c.tender_id)}>
+                      Review
                     </Button>
                   </li>
                 ))}

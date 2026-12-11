@@ -12,7 +12,7 @@ export type TendersView = 'today' | 'inbox' | 'pipeline' | 'other';
 
 export const SECTION_KEY = 'tt_section';
 const OLD_KEYS = ['tender_tracker_currentView', 'tender_tracker_sortBy', 'tender_tracker_isDark'];
-const VALID_SECTIONS: Section[] = ['today', 'inbox', 'pipeline', 'vault', 'portals', 'keywords', 'settings'];
+const VALID_SECTIONS: Section[] = ['today', 'alerts', 'inbox', 'pipeline', 'vault', 'portals', 'keywords', 'settings'];
 
 /**
  * Reads the saved section. New users start on Today; a saved section (or an older version's view key) is kept.
@@ -20,6 +20,12 @@ const VALID_SECTIONS: Section[] = ['today', 'inbox', 'pipeline', 'vault', 'porta
  */
 export function readSection(): Section {
   try {
+    // The tray's amendment toast opens the app at ?section=alerts: honour it once, then tidy the address.
+    const requested = new URLSearchParams(window.location.search).get('section');
+    if (requested && VALID_SECTIONS.includes(requested as Section)) {
+      localStorage.setItem(SECTION_KEY, requested);
+      window.history.replaceState(null, '', window.location.pathname + window.location.hash);
+    }
     let saved = localStorage.getItem(SECTION_KEY);
     if (!saved) {
       const legacyView = localStorage.getItem('tender_tracker_currentView');

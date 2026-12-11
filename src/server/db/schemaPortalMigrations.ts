@@ -12,7 +12,7 @@ export const PORTAL_MIGRATIONS: readonly Migration[] = [
     }
   },
   {
-    version: 20,
+    version: 21,
     name: 'portal_scan_runs',
     up: database => {
       // One row per portal scan, kept 90 days (runRetentionCycle), for the portal health view.

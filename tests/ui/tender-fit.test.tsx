@@ -59,7 +59,6 @@ const inboxProps = {
   corrigendumOnly: false,
   onToggleCorrigendum: noop,
   onStatusChange: vi.fn(async () => undefined),
-  onAcknowledgeCorrigendum: vi.fn(async () => undefined),
   onSaveNotes: vi.fn(async () => undefined),
   onToggleBookmark: noop
 };

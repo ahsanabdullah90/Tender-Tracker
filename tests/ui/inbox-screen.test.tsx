@@ -1,3 +1,4 @@
+import { AlertsNavProvider } from '../../src/client/components/alerts/AlertsContext.js';
 import { describe, it, expect, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -75,7 +76,6 @@ describe('InboxScreen component', () => {
         corrigendumOnly={false}
         onToggleCorrigendum={vi.fn()}
         onStatusChange={vi.fn()}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
       />
@@ -104,7 +104,6 @@ describe('InboxScreen component', () => {
         corrigendumOnly={false}
         onToggleCorrigendum={vi.fn()}
         onStatusChange={vi.fn()}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
       />
@@ -133,7 +132,6 @@ describe('InboxScreen component', () => {
         corrigendumOnly={false}
         onToggleCorrigendum={vi.fn()}
         onStatusChange={handleStatusChange}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
       />
@@ -166,7 +164,6 @@ describe('InboxScreen component', () => {
         corrigendumOnly={false}
         onToggleCorrigendum={vi.fn()}
         onStatusChange={handleStatusChange}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
       />
@@ -196,7 +193,6 @@ describe('InboxScreen component', () => {
         corrigendumOnly={false}
         onToggleCorrigendum={vi.fn()}
         onStatusChange={vi.fn()}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
       />
@@ -225,7 +221,6 @@ describe('InboxScreen component', () => {
         corrigendumOnly={false}
         onToggleCorrigendum={handleToggleCorrigendum}
         onStatusChange={vi.fn()}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
       />
@@ -279,7 +274,6 @@ describe('InboxScreen component', () => {
         corrigendumOnly={false}
         onToggleCorrigendum={vi.fn()}
         onStatusChange={vi.fn()}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
       />
@@ -302,7 +296,6 @@ describe('InboxScreen component', () => {
         corrigendumOnly={false}
         onToggleCorrigendum={vi.fn()}
         onStatusChange={vi.fn()}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
       />
@@ -315,7 +308,7 @@ describe('InboxScreen component', () => {
     const user = userEvent.setup();
     const handleSaveNotes = vi.fn().mockResolvedValue(undefined);
     const handleToggleBookmark = vi.fn();
-    const handleAckCorrigendum = vi.fn();
+    const openAlerts = vi.fn();
 
     const tenderWithExtra: Tender = {
       ...sampleTenders[0],
@@ -351,33 +344,33 @@ describe('InboxScreen component', () => {
     ];
 
     render(
-      <InboxScreen
-        tenders={[tenderWithExtra]}
-        tracks={sampleTracks}
-        corrigenda={corrigenda}
-        selectedTrack="All"
-        onSelectTrack={vi.fn()}
-        searchQuery=""
-        onSearchChange={vi.fn()}
-        bookmarkedOnly={false}
-        onToggleBookmarked={vi.fn()}
-        corrigendumOnly={false}
-        onToggleCorrigendum={vi.fn()}
-        onStatusChange={vi.fn()}
-        onAcknowledgeCorrigendum={handleAckCorrigendum}
-        onSaveNotes={handleSaveNotes}
-        onToggleBookmark={handleToggleBookmark}
-      />
+      <AlertsNavProvider pending={corrigenda} openAlerts={openAlerts}>
+        <InboxScreen
+          tenders={[tenderWithExtra]}
+          tracks={sampleTracks}
+          corrigenda={corrigenda}
+          selectedTrack="All"
+          onSelectTrack={vi.fn()}
+          searchQuery=""
+          onSearchChange={vi.fn()}
+          bookmarkedOnly={false}
+          onToggleBookmarked={vi.fn()}
+          corrigendumOnly={false}
+          onToggleCorrigendum={vi.fn()}
+          onStatusChange={vi.fn()}
+          onSaveNotes={handleSaveNotes}
+          onToggleBookmark={handleToggleBookmark}
+        />
+      </AlertsNavProvider>
     );
 
-    expect(screen.getByText('This tender was amended')).toBeInTheDocument();
+    expect(screen.getByText('Change waiting in Alerts')).toBeInTheDocument();
     expect(screen.getByText('Tender RFP')).toBeInTheDocument();
     expect(screen.getByText('Federal PPRA')).toBeInTheDocument();
 
-    // Acknowledge amendment
-    const ackBtn = screen.getByRole('button', { name: 'Got it' });
-    await user.click(ackBtn);
-    expect(handleAckCorrigendum).toHaveBeenCalledWith('corr-1');
+    // The amendment is decided in Alerts
+    await user.click(screen.getByRole('button', { name: 'Review in Alerts' }));
+    expect(openAlerts).toHaveBeenCalledWith(tenderWithExtra.id);
 
     // Toggle bookmark
     const starBtn = screen.getByRole('button', { name: 'Remove bookmark' });
@@ -409,7 +402,6 @@ describe('InboxScreen component', () => {
         corrigendumOnly={false}
         onToggleCorrigendum={vi.fn()}
         onStatusChange={vi.fn()}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={handleSaveNotesReject}
         onToggleBookmark={vi.fn()}
       />
@@ -443,7 +435,6 @@ describe('InboxScreen component', () => {
         corrigendumOnly={false}
         onToggleCorrigendum={vi.fn()}
         onStatusChange={vi.fn()}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
       />
@@ -509,7 +500,6 @@ describe('InboxScreen component', () => {
         corrigendumOnly={true}
         onToggleCorrigendum={vi.fn()}
         onStatusChange={handleStatusChange}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
       />
@@ -535,7 +525,6 @@ describe('InboxScreen component', () => {
         corrigendumOnly={false}
         onToggleCorrigendum={vi.fn()}
         onStatusChange={handleStatusChange}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
       />
@@ -631,7 +620,6 @@ describe('InboxScreen component', () => {
         corrigendumOnly={false}
         onToggleCorrigendum={vi.fn()}
         onStatusChange={vi.fn()}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
         onTenderUpdated={onTenderUpdated}
@@ -702,7 +690,6 @@ describe('InboxScreen component', () => {
         corrigendumOnly={false}
         onToggleCorrigendum={vi.fn()}
         onStatusChange={handleStatusChange}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={handleToggleBookmark}
       />
@@ -751,7 +738,6 @@ describe('InboxScreen component', () => {
         corrigendumOnly={false}
         onToggleCorrigendum={vi.fn()}
         onStatusChange={handleStatusChange}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
       />
@@ -803,7 +789,6 @@ describe('InboxScreen component', () => {
         corrigendumOnly={false}
         onToggleCorrigendum={vi.fn()}
         onStatusChange={vi.fn()}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
       />
@@ -857,7 +842,6 @@ describe('InboxScreen component', () => {
         corrigendumOnly={false}
         onToggleCorrigendum={vi.fn()}
         onStatusChange={handleStatusChange}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
       />
@@ -910,7 +894,6 @@ describe('InboxScreen component', () => {
         corrigendumOnly={false}
         onToggleCorrigendum={vi.fn()}
         onStatusChange={vi.fn()}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
       />
@@ -950,7 +933,6 @@ describe('InboxScreen component', () => {
         corrigendumOnly={false}
         onToggleCorrigendum={vi.fn()}
         onStatusChange={vi.fn()}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
         onTenderDeleted={onTenderDeleted}
@@ -980,7 +962,6 @@ describe('InboxScreen component', () => {
       corrigendumOnly: false,
       onToggleCorrigendum: vi.fn(),
       onStatusChange: vi.fn(),
-      onAcknowledgeCorrigendum: vi.fn(),
       onSaveNotes: vi.fn(),
       onToggleBookmark: vi.fn()
     };

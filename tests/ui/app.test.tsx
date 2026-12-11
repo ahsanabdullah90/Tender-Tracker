@@ -459,17 +459,30 @@ describe('App root component', () => {
   });
 
   // Amendments and outages now live in the notification centre (bell) instead of permanent banners.
+  // Today's "Changes waiting in Alerts" card opens an amended tender by its title.
+  const openAmendedTender = async (user: ReturnType<typeof userEvent.setup>, name: RegExp) => {
+    const nav = screen.getByRole('navigation', { name: 'Main' });
+    await user.click(within(nav).getByRole('button', { name: /^Today/ }));
+    const card = await screen.findByTestId('today-amendments');
+    await user.click(await within(card).findByRole('button', { name }));
+    return card;
+  };
+
   const openNotifications = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.click(await screen.findByRole('button', { name: /^Notifications, [1-9]/ }));
     return screen.getByRole('dialog', { name: 'Notifications' });
   };
 
-  it('navigates and focuses tender when selected from the notification centre', async () => {
+  it('opens Alerts from the notification centre, and an amended tender from Today', async () => {
     render(<App />);
 
     const user = userEvent.setup();
     const panel = await openNotifications(user);
-    await user.click(within(panel).getByRole('button', { name: /IT Hardware Procurement/i }));
+    await user.click(within(panel).getByRole('button', { name: /Open Alerts/ }));
+    expect(await screen.findByRole('heading', { name: 'Alerts' })).toBeInTheDocument();
+    expect(localStorage.getItem('tt_section')).toBe('alerts');
+
+    await openAmendedTender(user, /IT Hardware Procurement/i);
 
     // Should fetch tender details and open Pipeline section
     await waitFor(() => {
@@ -670,8 +683,7 @@ describe('App root component', () => {
     render(<App />);
 
     const user = userEvent.setup();
-    const panel = await openNotifications(user);
-    await user.click(within(panel).getByRole('button', { name: /New Opp Tender/i }));
+    await openAmendedTender(user, /New Opp Tender/i);
 
     await waitFor(() => {
       expect(localStorage.getItem('tt_section')).toBe('inbox');
@@ -783,44 +795,37 @@ describe('App root component', () => {
     await waitFor(() => {
       expect(consoleSpy).toHaveBeenCalledWith('Failed to clear database:', expect.any(Error));
     });
+  });
 
-    // Test banner tender fetch returning 404
-    vi.spyOn(global, 'fetch').mockResolvedValueOnce({
-      ok: false,
-      status: 404
-    } as any);
+  it('reports a tender that cannot be opened from Today, and opens a New Opportunity in the Inbox', async () => {
+    const user = userEvent.setup();
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    localStorage.setItem('tt_section', 'today');
+    render(<App />);
+    const card = await screen.findByTestId('today-amendments');
+    const amended = await within(card).findByRole('button', { name: /IT Hardware Procurement/i });
 
-    // Click the amendment in the notification centre (it closes after each choice)
-    const clickAmendment = async () => {
-      const panel = await openNotifications(user);
-      await user.click(within(panel).getByRole('button', { name: /IT Hardware Procurement/i }));
-    };
-    await clickAmendment();
+    // Tender fetch returning 404
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce({ ok: false, status: 404 } as any);
+    await user.click(amended);
 
-    // Test banner tender fetch rejecting
+    // Tender fetch rejecting
     vi.spyOn(global, 'fetch').mockRejectedValueOnce(new Error('Network error'));
-    await clickAmendment();
-
+    await user.click(amended);
     await waitFor(() => {
       expect(consoleSpy).toHaveBeenCalledWith('Failed to open tender:', expect.any(Error));
     });
 
-    // Test banner tender fetch returning New Opportunity (navigates to inbox)
+    // Tender fetch returning New Opportunity (navigates to inbox)
     vi.spyOn(global, 'fetch').mockResolvedValueOnce({
       ok: true,
-      json: async () => ({
-        id: 't-1',
-        title: 'New Opportunity Tender',
-        pipeline_status: 'New Opportunity'
-      })
+      json: async () => ({ id: 't-1', title: 'New Opportunity Tender', pipeline_status: 'New Opportunity' })
     } as any);
-
-    await clickAmendment();
+    await user.click(amended);
     await waitFor(() => {
       expect(localStorage.getItem('tt_section')).toBe('inbox');
     });
   });
-
   it('fetches network status on mount and triggers manual network recheck', async () => {
     const user = userEvent.setup();
     render(<App />);
@@ -1042,13 +1047,13 @@ describe('App root component', () => {
       expect(within(nav).getByRole('button', { name: /Inbox/i })).toHaveTextContent('1');
     });
 
-    // Switch to Pipeline first, then open the amendment for the Watching tender from the notification centre
+    // Switch to Pipeline first, then open the amended Watching tender from Today's waiting changes
     await user.click(within(nav).getByRole('button', { name: /Pipeline/i }));
     await screen.findByRole('heading', { name: 'Pipeline' });
-    const panel = await openNotifications(user);
-    expect(within(panel).getByText(/Submission deadline extended/i)).toBeInTheDocument();
-
-    await user.click(within(panel).getByRole('button', { name: /Amended Watching Solar Tender/i }));
+    await user.click(within(nav).getByRole('button', { name: /^Today/ }));
+    const card = await screen.findByTestId('today-amendments');
+    expect(await within(card).findByText(/Deadline extended/i)).toBeInTheDocument();
+    await user.click(await within(card).findByRole('button', { name: /Amended Watching Solar Tender/i }));
 
     await waitFor(() => {
       expect(within(nav).getByRole('button', { name: /Inbox/i })).toHaveAttribute('aria-current', 'page');

@@ -104,7 +104,7 @@ for (const vp of VIEWPORTS) {
       await mockApi(page);
       await page.goto('/');
       await expect(page.locator('[data-tender-id]').first()).toBeVisible();
-      await expect(page.getByRole('button', { name: /^Notifications, 2 need attention/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: /^Notifications, 1 need attention/ })).toBeVisible();
 
       const m = await measure(page);
       const shotName = size === 'default' ? `inbox-${label}.png` : `inbox-${label}-compact.png`;

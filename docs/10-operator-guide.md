@@ -15,7 +15,7 @@ On Windows 11:
   - Closing the app window leaves background scans and document ingestion running in the **Windows System Tray** icon:
     - **Double-click tray icon:** Re-open / focus the standalone Tender Tracker window.
     - **Right-click menu:** _Open Tender Tracker_, _Open in Default Browser_, _Run Quick Scan_, _Run Deep Scan_, _Recheck Network_, live status & network health summary, _Open Data Folder_, _Open Latest Log_, _Restart Server_, and _Quit Tender Tracker_ (triggers token-guarded graceful shutdown with SQLite WAL flush).
-    - **Desktop alerts:** Shows deduplicated Windows balloon notifications when tenders are closing within `<=48h`, have unacknowledged corrigenda, or when scans are paused/held due to offline or slow connectivity. Since Upgrade 4.3 it also announces new unread tenders scoring at or above your threshold, tracked bids (Under Review, Planned, Preparing Bid, Watching) closing within 24 hours, and increases in unacknowledged corrigenda, each tender once per tray session. Turn these off or change the threshold (50–100, default 80) in **Settings → Alerts & export → Desktop tray notifications**.
+    - **Desktop alerts:** Shows deduplicated Windows balloon notifications when tenders are closing within `<=48h`, have corrigenda waiting in **Alerts** (clicking that toast opens **Alerts**), or when scans are paused/held due to offline or slow connectivity. Since Upgrade 4.3 it also announces new unread tenders scoring at or above your threshold, tracked bids (Under Review, Planned, Preparing Bid, Watching) closing within 24 hours, and new corrigenda waiting in Alerts, each tender once per tray session. Turn these off or change the threshold (50–100, default 80) in **Settings → Alerts & export → Desktop tray notifications**.
 - **Foreground Console Fallback:** Run `start-tender-tracker.bat --console`, `scripts/launch.cmd --console`, or `npm start` to run the production server in a visible terminal window.
 - **Optional Logon Auto-Start:** Run `scripts/install-startup-task.ps1` to launch quietly in the system tray (`--minimized`) at Windows logon without opening a window.
 - **Development Mode (Hot Reload):** Run **`npm run dev`** in PowerShell.
@@ -50,10 +50,10 @@ To enable AI summaries, Proposal Studio, Compliance Gap Analysis, Firm Vault car
 
 When you open Tender Tracker for the first time it starts on **Today** (first item in the sidebar). Afterwards it reopens the screen you last used; click **Today** at any time for the morning overview:
 
-- **Key figures**: Total monitored, Closing in 72 hours, In pipeline, Amendments to review and Portals online (portals that have been scanned and work; click it to open **Portals**). A **Portal watch** line below lists only portals that need attention (for example _KP PPRA – Blocked since 3 Dec_); click one to open **Portals**. When a portal turns Blocked or Quiet you also get one tray notice and one line in the daily email digest. These cards are shown only on Today, not on the Inbox or Pipeline.
+- **Key figures**: Total monitored, Closing in 72 hours, In pipeline, Changes waiting in Alerts and Portals online (portals that have been scanned and work; click it to open **Portals**). A **Portal watch** line below lists only portals that need attention (for example _KP PPRA – Blocked since 3 Dec_); click one to open **Portals**. When a portal turns Blocked or Quiet you also get one tray notice (click it to open **Portals**) and one line in the daily email digest. These cards are shown only on Today, not on the Inbox or Pipeline.
 - **Closing in the next 7 days**: open tenders (Inbox and pipeline stages before submission, but not those on the Inbox's Review tab), soonest first. Click one to open it in the Inbox or Pipeline.
 - **New matches (last 24 hours)**: Inbox tenders first seen in the last day.
-- **Amendments to acknowledge**: click the tender name to open it, or **Acknowledge** to clear the amendment.
+- **Changes waiting in Alerts**: click the tender name to open it, or **Review** to check the change in **Alerts**.
 - **Portals needing attention**: portals that need human verification (**Launch browser**) or are not responding, with **Open Portals →**.
 - **Firm Vault certificates**: statutory certificates expired or expiring within 30 days, with **Open Firm Vault →**.
 
@@ -68,11 +68,17 @@ Each card says plainly when there is nothing to do. The alerts below also appear
    - If the portal shows a page saying you are blocked (rather than a check to complete), the site's firewall is refusing the connection. Verifying cannot pass that. The portal is then listed under **Portals → Needs attention** as _The website's firewall blocked automated access_ (`WAF_BLOCKED`) instead of in this banner, and a blocked page is never saved as a login. Wait a few hours before trying again, or read the portal in your normal browser.
    - Click **×** to hide the banner for the rest of this browser session; it comes back if a different portal needs verification. The same portals stay listed in the notification bell.
 2. **Notification bell (every page header)**:
-   - The bell shows how many items need attention. Click it (or press Enter on it) to open the list; press **Escape** to close it and return to the bell.
-   - **Amendments**: deadline extensions, scope revisions and document updates on your tenders. Click the tender name to open it, or **Acknowledge** to clear the amendment.
+   - The bell counts portal problems only. Click it (or press Enter on it) to open the list; press **Escape** to close it and return to the bell.
+   - **Alerts**: how many corrigenda or addenda are waiting, with **Open Alerts**.
    - **Human verification**: portals waiting for you, each with **Launch browser**.
    - **Portals not responding**: the affected portals, with **Review portals →**.
-   - The same amendment count appears on the **Amendments to review** card on **Today**; in the Inbox, the **Amended** filter shows only amended tenders.
+   - The same count is the badge on **Alerts** in the sidebar and the **Changes waiting in Alerts** card on **Today**; in the Inbox, the **Amended** filter shows only amended tenders.
+4. **Alerts (sidebar, above Inbox)**:
+   - Every corrigendum or addendum a portal publishes for one of your tenders waits here. **Waiting** lists them on the left; the right side shows each change as old → new beside a picture of the notice (click it for full size). With no picture yet, it says so and offers **Open on portal**.
+   - **Accept** writes the change into the tender (deadline, reference number or estimated value), so the Pipeline, Today and reminders follow. **Edit** lets you correct the new value first (**Save and accept**); with several changes, untick the ones to leave out. **Reject** leaves the tender as it is.
+   - A later deadline found by a scan is already in the tender: **Accept** confirms it and **Reject** puts the previous date back (a later scan will not re-apply a rejected date). An earlier deadline is only proposed until you accept it.
+   - Accepting an addendum adds the notice to the documents and refreshes the summary, fit score, compliance gaps and RFP forms in the background; proposal drafts are marked out of date.
+   - **Done** keeps accepted and rejected alerts. Each tender page has a **Change history** section with its decided alerts. Tenders with a waiting change show **Change waiting in Alerts** in the Inbox list, on the tender page, on Pipeline cards and on Today.
 3. **Activity status line & network status (Sidebar Footer)**:
    - The footer shows one status line (for example **Synced 10:40**, **Scanning KP PPRA (40%)** or **Offline · scans paused**) above **Scan now**, **Deep** and the theme switch. Small icons on the line flag documents being processed, network trouble, a full scan older than 24 hours or a paused scan.
    - Click the status line to open **Activity**: network health with **Recheck**, last sync and full-scan age, scan workers, deferred documents, the document queue (**Active now**, **Inbox queue**, **Scope queue**) and any pause reason. Escape or a click elsewhere closes it.

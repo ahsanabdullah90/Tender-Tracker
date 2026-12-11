@@ -165,7 +165,6 @@ describe('Inbox keyboard shortcuts dialog', () => {
         corrigendumOnly={false}
         onToggleCorrigendum={vi.fn()}
         onStatusChange={vi.fn()}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
       />
