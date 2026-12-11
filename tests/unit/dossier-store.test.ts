@@ -85,7 +85,7 @@ describe('dossierStore', () => {
       expect(getPortalFileCode('kppra')).toBe('KPPRA');
       expect(getPortalFileCode('bppra')).toBe('BPPRA');
       expect(getPortalFileCode('gilgit')).toBe('GBPPRA');
-      expect(getPortalFileCode('ndma')).toBe('NDMA');
+      expect(getPortalFileCode('fde')).toBe('FDE');
       expect(getPortalFileCode('ungm')).toBe('UNGM');
       expect(getPortalFileCode('giz')).toBe('GIZ');
       expect(getPortalFileCode('custom_portal')).toBe('CUSTOM');

@@ -11,13 +11,10 @@ Sanitizing removes scripts, styles, hidden form state, emails, phone numbers, CN
 | Portal | Captured | Listings | With deadline | With documents | Notes |
 |---|---|---|---|---|---|
 | `bppra` | 2026-11-10 | 9 | 8 | 9 | |
-| `ndma` | 2026-11-10 | 4 | 4 | 4 | |
 | `fde` | 2026-11-10 | 12 | 1 | 0 | Download-Manager documents sit on detail pages |
 | `mofept` | 2026-11-10 | 16 | 16 | 16 | |
 | `pseb` | 2026-11-10 | 10 | 0 | 10 | Direct-PDF listings: deadlines come from the documents |
-| `ignite` | 2026-11-10 | 18 | 18 | 18 | |
 | `psdf` | 2026-11-10 | 19 (of 41) | 0 | 19 | 15 KB: trimmed to active listings |
-| `peef` | 2026-11-10 | 25 | 25 | 25 | |
 | `psda` | 2026-11-10 | 0 | – | – | **Parser gap:** live page yields no tenders over HTTP |
 | `giz` | 2026-11-10 | 0 | – | – | **Parser gap:** live page yields no tenders over HTTP |
 | `pid` | 2026-11-10 | 0 | – | – | **Parser gap:** live page yields no tenders over HTTP |

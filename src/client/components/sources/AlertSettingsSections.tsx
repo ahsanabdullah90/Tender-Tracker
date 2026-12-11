@@ -100,7 +100,7 @@ export function FxRateSection({ storage, onMessage, onReload }: SettingsSectionP
   return (
     <DataSection
       title="Bid value currency"
-      description="Pipeline Analytics converts USD estimates (UNDP, World Bank, ADB) to approximate PKR at this rate."
+      description="Pipeline Analytics converts USD estimates (UNDP, World Bank) to approximate PKR at this rate."
     >
       <div className="flex flex-wrap items-end gap-3">
         <Field label="USD → PKR rate">

@@ -1,8 +1,8 @@
 import * as cheerio from 'cheerio';
 import { ScrapeResult, sanitizeScrapedItems } from '../parserHelpers.js';
 import { detectHtmlAccessBlock } from './guards.js';
-import { ndmaAdapter, fdeAdapter, psdfAdapter, ungmAdapter } from './agencyAdapters.js';
-import { kpitbAdapter, kptevtaAdapter, stevtaAdapter, sefAdapter } from './sindhKpEducationAdapters.js';
+import { fdeAdapter, psdfAdapter, ungmAdapter } from './agencyAdapters.js';
+import { kptevtaAdapter } from './kptevtaAdapter.js';
 import { bppraAdapter } from './bppraAdapter.js';
 import { gbppraAdapter } from './gbppraAdapter.js';
 import { sppraAdapter } from './sppraAdapter.js';
@@ -14,7 +14,6 @@ import { brightspyreAdapter } from './brightspyreAdapter.js';
 import { tenderServicesAdapter } from './tenderServicesAdapter.js';
 import { undpAdapter } from './undpAdapter.js';
 import { worldbankAdapter } from './worldbankAdapter.js';
-import { adbAdapter } from './adbAdapter.js';
 import { genericAdapter } from './genericAdapter.js';
 import type { AdapterDetailContext, DetailEnrichmentResult, PortalAdapter, PortalWithSession } from './types.js';
 
@@ -24,19 +23,14 @@ export { genericAdapter };
  * Specialized portal adapters ordered by deterministic Section 1..3g HTML selector precedence.
  */
 export const PORTAL_ADAPTERS: readonly PortalAdapter[] = [
-  ndmaAdapter,
   fdeAdapter,
   psdfAdapter,
-  kpitbAdapter,
   kptevtaAdapter,
-  stevtaAdapter,
-  sefAdapter,
   bppraAdapter,
   gbppraAdapter,
   sppraAdapter,
   undpAdapter,
   worldbankAdapter,
-  adbAdapter,
   ungmAdapter,
   punjabEprocAdapter,
   epmsPpraAdapter,

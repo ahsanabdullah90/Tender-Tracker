@@ -53,10 +53,10 @@ const synthetic = ['punjab_eproc', 'sppra', 'gilgit', 'ajk_ppra', 'tender_servic
 
 /** Portals with no fixture, and why. */
 const NOT_COVERED: Record<string, string> = {
-  kppra: 'JSON API-backed (kpApi.ts): tested in tests/scraper/kp-api.test.ts',
+  kppra:
+    'JSON API-backed (EPADS via sppraApi.ts, plus kpApi.ts): tested in tests/unit/sppra-api.test.ts and tests/scraper/kp-api.test.ts',
   ungm: 'JavaScript-rendered: needs the Playwright tier, not plain HTTP',
-  worldbank: 'JSON API-backed (worldbankAdapter.ts): tested in tests/scraper/worldbank-adapter.test.ts',
-  adb: 'Cloudflare Playwright-rendered (adbAdapter.ts): tested in tests/scraper/adb-adapter.test.ts'
+  worldbank: 'JSON API-backed (worldbankAdapter.ts): tested in tests/scraper/worldbank-adapter.test.ts'
 };
 
 describe('Portal contract tests', () => {
@@ -78,7 +78,7 @@ describe('Portal contract tests', () => {
     const covered = new Set([...captured.map(c => c.dir), ...synthetic, ...Object.keys(NOT_COVERED)]);
     const missing = PORTAL_DEFINITIONS.map(p => p.id).filter(id => !covered.has(id));
     expect(missing).toEqual([]);
-    expect(PORTAL_DEFINITIONS).toHaveLength(27);
+    expect(PORTAL_DEFINITIONS).toHaveLength(20);
   });
 
   for (const { dir, html, expected } of captured) {

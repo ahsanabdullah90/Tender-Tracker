@@ -1,6 +1,6 @@
 import { safeDecodeURIComponent, isImageUrl } from '../../../shared/documentUtils.js';
 import { isFdeDetailDiscoveryUrl } from '../../domain/detailDiscovery.js';
-import { parseDateString, extractDatesFromText } from '../../domain/dateParser.js';
+import { extractDatesFromText } from '../../domain/dateParser.js';
 import {
   RawScrapedItem,
   GENERIC_LINK_LABELS,
@@ -13,53 +13,6 @@ import {
 } from '../parserHelpers.js';
 import { CLOSED_STATUS_RE } from '../scraperUtils.js';
 import type { PortalAdapter } from './types.js';
-
-export const ndmaAdapter: PortalAdapter = {
-  portalIds: ['ndma'],
-  parseHtml($, portal) {
-    // 1. Structured NDMA tender cards (.tender-card)
-    if ($('.tender-card').length === 0) {
-      return { matched: false, items: [] };
-    }
-
-    const items: RawScrapedItem[] = [];
-    $('.tender-card').each((_, el) => {
-      const titleLink = $(el).find('.tender-card__title a').first();
-      const title = (titleLink.text() || $(el).find('.tender-card__title').text()).replace(/\s+/g, ' ').trim();
-      if (title.length <= 5) return;
-
-      const href = titleLink.attr('href');
-      const fullUrl = resolvePortalUrl(href, portal);
-      if (isNonBidEvaluationOrPlanTitle(title, fullUrl)) return;
-
-      const subText = $(el).find('[data-label*="Submission"], [data-label*="Closing"]').text().trim();
-      const openText = $(el).find('[data-label*="Opening"], [data-label*="Publish"]').text().trim();
-      const rowText = $(el).text().replace(/\s+/g, ' ').trim();
-
-      const fallbackDates = extractDatesFromText(rowText);
-      const closingDate = parseDateString(subText) || fallbackDates.closingDate;
-      const publishDate = parseDateString(openText) || fallbackDates.publishDate;
-
-      const attachmentUrls = collectRowAttachments($, el, portal);
-      if (href && /\.(pdf|docx?|xlsx?|jpe?g|png|webp)(\?|$)/i.test(href) && !attachmentUrls.includes(fullUrl)) {
-        attachmentUrls.unshift(fullUrl);
-      }
-
-      items.push({
-        referenceNo: extractRefFromText(rowText),
-        title,
-        organization: portal.name,
-        directUrl: fullUrl,
-        publishDate: publishDate || undefined,
-        closingDate,
-        description: cleanRowSummary(rowText, title, $(el)),
-        attachmentUrls
-      });
-    });
-
-    return { matched: true, items, stopOnEmpty: true, sanitize: false };
-  }
-};
 
 export const fdeAdapter: PortalAdapter = {
   portalIds: ['fde'],

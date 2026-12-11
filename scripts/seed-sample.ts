@@ -176,7 +176,7 @@ const SAMPLES: S[] = [
     { value: 'EUR 350,000', location: 'Islamabad' }
   ],
   [
-    'ndma',
+    'epms_ppra',
     'NDMA-REL-2026-077',
     'Construction of Prefabricated Flood-Resilient Community Warehouses',
     'National Disaster Management Authority',
@@ -238,7 +238,7 @@ const SAMPLES: S[] = [
     { amended: true, value: 'PKR 110,000,000', location: 'Islamabad' }
   ],
   [
-    'peef',
+    'punjab_eproc',
     'PEEF-SCH-2026-01',
     'Annual Printing & Distribution of 50,000 Scholarship Packs',
     'Punjab Educational Endowment Fund',
@@ -258,7 +258,7 @@ const SAMPLES: S[] = [
     { value: 'PKR 38,000,000', location: 'Lahore' }
   ],
   [
-    'ignite',
+    'pseb',
     'IGNITE-INC-2026-05',
     'Audio Visual & Animation Series for National Tech Incubation',
     'Ignite National Technology Fund',

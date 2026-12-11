@@ -119,8 +119,6 @@ export function isTlsFallbackError(err: unknown): boolean {
 export const PERMANENT_LEGACY_TLS_HOSTS = new Set<string>([
   'eproc.punjab.gov.pk',
   'epms.ppra.gov.pk',
-  'peef.org.pk',
-  'ndma.gov.pk',
   'psda.punjab.gov.pk'
 ]);
 

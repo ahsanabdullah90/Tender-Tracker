@@ -11,7 +11,7 @@ import type { RawScrapedItem } from '../../src/server/scrapers/crawlerEngine.js'
 
 describe('healer-rules (The 7 Self-Healing Anti-Corruption Rules)', () => {
   const punjabPortal: PortalDefinition = PORTAL_DEFINITIONS.find(p => p.id === 'punjab_eproc')!;
-  const ndmaPortal: PortalDefinition = PORTAL_DEFINITIONS.find(p => p.id === 'ndma')!;
+  const psdaPortal: PortalDefinition = PORTAL_DEFINITIONS.find(p => p.id === 'psda')!;
 
   describe('Rule 1: Strict Trigger Gating (shouldTriggerAutoHeal)', () => {
     it('never triggers Auto-Heal on null, undefined, or successful 0-item scans', () => {
@@ -49,7 +49,7 @@ describe('healer-rules (The 7 Self-Healing Anti-Corruption Rules)', () => {
     it('allows candidates sharing the exact portal hostname or subdomains', () => {
       expect(isAllowedPortalDomain('http://eproc.punjab.gov.pk/NewTenders.aspx', punjabPortal)).toBe(true);
       expect(isAllowedPortalDomain('https://punjab.gov.pk/procurement', punjabPortal)).toBe(true);
-      expect(isAllowedPortalDomain('https://ndma.gov.pk/procurement/active', ndmaPortal)).toBe(true);
+      expect(isAllowedPortalDomain('https://psda.punjab.gov.pk/procurement/active', psdaPortal)).toBe(true);
     });
 
     it('allows redirected official roots (e.g., Balochistan BPPRA redirect)', () => {
@@ -66,7 +66,7 @@ describe('healer-rules (The 7 Self-Healing Anti-Corruption Rules)', () => {
 
     it('strictly rejects third-party external domains and social/ad networks', () => {
       expect(isAllowedPortalDomain('https://www.facebook.com/punjab.ppra', punjabPortal)).toBe(false);
-      expect(isAllowedPortalDomain('https://twitter.com/ndmapk', ndmaPortal)).toBe(false);
+      expect(isAllowedPortalDomain('https://twitter.com/psdapk', psdaPortal)).toBe(false);
       expect(isAllowedPortalDomain('https://google.com/search?q=tenders', punjabPortal)).toBe(false);
       expect(isAllowedPortalDomain('https://malicious-procurement-phishing.com/tenders', punjabPortal)).toBe(false);
     });
@@ -96,7 +96,7 @@ describe('healer-rules (The 7 Self-Healing Anti-Corruption Rules)', () => {
 
     it('accepts valid specific tender listing paths', () => {
       expect(isValidHealedTendersUrl('http://eproc.punjab.gov.pk/LiveTenders.aspx', punjabPortal)).toBe(true);
-      expect(isValidHealedTendersUrl('https://ndma.gov.pk/procurement-notices', ndmaPortal)).toBe(true);
+      expect(isValidHealedTendersUrl('https://psda.punjab.gov.pk/procurement-notices', psdaPortal)).toBe(true);
     });
   });
 
@@ -147,7 +147,9 @@ describe('healer-rules (The 7 Self-Healing Anti-Corruption Rules)', () => {
 
   describe('Rule 6: Strict base_url Normalization (sanitizeBaseOrigin)', () => {
     it('extracts clean origin and strips paths, query strings, and hashes', () => {
-      expect(sanitizeBaseOrigin('https://ndma.gov.pk/tenders/active?page=1#top')).toBe('https://ndma.gov.pk');
+      expect(sanitizeBaseOrigin('https://psda.punjab.gov.pk/tenders/active?page=1#top')).toBe(
+        'https://psda.punjab.gov.pk'
+      );
       expect(sanitizeBaseOrigin('http://eproc.punjab.gov.pk:8080/ActiveTenders.aspx')).toBe(
         'http://eproc.punjab.gov.pk:8080'
       );
@@ -162,7 +164,7 @@ describe('healer-rules (The 7 Self-Healing Anti-Corruption Rules)', () => {
 
   describe('Rule 7: Canonical Baseline Immutability', () => {
     it('PORTAL_DEFINITIONS contains all 27 immutable canonical portals', () => {
-      expect(PORTAL_DEFINITIONS).toHaveLength(27);
+      expect(PORTAL_DEFINITIONS).toHaveLength(20);
       const punjab = PORTAL_DEFINITIONS.find(p => p.id === 'punjab_eproc')!;
       expect(punjab.tendersUrl).toBe('https://eproc.punjab.gov.pk/ActiveTenders.aspx');
       expect(punjab.baseUrl).toBe('https://eproc.punjab.gov.pk');
