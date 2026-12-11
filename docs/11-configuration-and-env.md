@@ -90,7 +90,7 @@ C:\Tender_Tracker/
     tender_tracker.db-wal   # Write-Ahead Log buffer
     tender_tracker.db-shm   # Shared memory index
     backups/                # Automated (15-day rolling) and manual SQLite snapshots plus *_bundle.zip archives
-    dossiers/               # Cached bidding documents (PDFs, images, docs)
+    dossiers/               # Cached bidding documents (PDFs, images, docs); <tenderId>/alert-screenshots/<alertId>.png holds Alerts portal screenshots
     firm-vault/             # Firm Vault reference documents, letterheads and logos per company
     proposals/              # Generated proposal packs, working copies and submitted snapshots
     secret.key              # DPAPI-wrapped master key for sealed secrets (SEC-8; never commit)

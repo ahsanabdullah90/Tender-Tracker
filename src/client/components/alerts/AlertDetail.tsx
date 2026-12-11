@@ -161,7 +161,12 @@ export function AlertDetail({ alert, busy, onAccept, onReject, onOpenTender }: A
         </section>
 
         <section aria-label="Notice">
-          <NoticePicture tenderId={alert.tender_id} files={alert.notice_files} portalUrl={alert.direct_url} />
+          <NoticePicture
+            tenderId={alert.tender_id}
+            files={alert.notice_files}
+            portalUrl={alert.direct_url}
+            screenshotUrl={alert.screenshot_url}
+          />
         </section>
       </div>
     </article>

@@ -4,11 +4,14 @@
  * ones; accepting and rejecting live in alertDecisionsRepo.ts. Raw SQL only, so the ingest
  * repositories can import it without a cycle.
  */
+import fs from 'fs';
 import { db, generateRecordId, safeJsonParse } from '../connection.js';
 import type { AlertChangeType, AlertFieldChange, AlertStatus, TenderAlert } from '../../../shared/alerts.js';
 import type { CachedDossier } from '../../../shared/types.js';
 import { isCorrigendumUrlOrLabel } from '../../../shared/documentUtils.js';
 import { buildDeadlineChange, parseEarlierDeadlineReason, sameDeadlineDay } from '../../domain/alertChanges.js';
+import { alertScreenshotPath } from '../../domain/paths.js';
+import { reportIgnoredError } from '../../../shared/errors.js';
 import type { CountRow } from '../rowTypes.js';
 
 interface AlertRow {
@@ -48,7 +51,14 @@ export function noticeFilesOf(dossiers: CachedDossier[]): CachedDossier[] {
   return dossiers.filter(d => d && d.localPath && isNoticeFile(d)).reverse();
 }
 
+/** The portal screenshot shown when the alert has no notice file (served by GET /api/alerts/:id/screenshot). */
+function screenshotUrlOf(tenderId: string, alertId: string): string | null {
+  const file = alertScreenshotPath(tenderId, alertId);
+  return file && fs.existsSync(file) ? `/api/alerts/${encodeURIComponent(alertId)}/screenshot` : null;
+}
+
 function toAlert(row: AlertRow): TenderAlert {
+  const noticeFiles = noticeFilesOf(safeJsonParse<CachedDossier[]>(row.cached_dossiers, []));
   const status: AlertStatus = row.status === 'accepted' || row.status === 'rejected' ? row.status : 'pending';
   return {
     id: row.id,
@@ -67,7 +77,8 @@ function toAlert(row: AlertRow): TenderAlert {
     decision_note: row.decision_note,
     applied_at_detection: row.applied_at_detection === 1,
     changes: safeJsonParse<AlertFieldChange[]>(row.proposed_changes, []),
-    notice_files: noticeFilesOf(safeJsonParse<CachedDossier[]>(row.cached_dossiers, []))
+    notice_files: noticeFiles,
+    screenshot_url: noticeFiles.length ? null : screenshotUrlOf(row.tender_id, row.id)
   };
 }
 
@@ -110,6 +121,31 @@ export interface NewAlertInput {
   appliedAtDetection: boolean;
 }
 
+type NewAlertListener = (alert: { id: string; tenderId: string }) => void;
+const newAlertListeners = new Set<NewAlertListener>();
+
+/**
+ * Calls the listener for each new pending alert, after the writing transaction has finished (the
+ * portal screenshot worker listens here). Returns a function that removes it.
+ */
+export function onNewPendingAlert(listener: NewAlertListener): () => void {
+  newAlertListeners.add(listener);
+  return () => newAlertListeners.delete(listener);
+}
+
+function announceNewAlert(id: string, tenderId: string): void {
+  if (newAlertListeners.size === 0) return;
+  setImmediate(() => {
+    for (const listener of newAlertListeners) {
+      try {
+        listener({ id, tenderId });
+      } catch (err) {
+        reportIgnoredError('Alerts: new alert listener', err);
+      }
+    }
+  });
+}
+
 /** Writes a pending alert and marks the tender amended and unread. Call inside the caller's transaction. */
 export function insertPendingAlert(input: NewAlertInput): string {
   const id = generateRecordId('corr');
@@ -127,6 +163,7 @@ export function insertPendingAlert(input: NewAlertInput): string {
     input.appliedAtDetection ? 1 : 0
   );
   db.prepare('UPDATE tenders SET has_corrigendum = 1, viewed = 0 WHERE id = ?').run(input.tenderId);
+  announceNewAlert(id, input.tenderId);
   return id;
 }
 

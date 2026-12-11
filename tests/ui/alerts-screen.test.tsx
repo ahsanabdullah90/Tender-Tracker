@@ -126,6 +126,38 @@ describe('Alerts screen', () => {
     expect(await screen.findByText('No changes waiting')).toBeInTheDocument();
   });
 
+  it('shows the portal screenshot when there is no notice file, and a tick box per corrigendum line', async () => {
+    const user = userEvent.setup();
+    const calls = mockAlerts({
+      pending: [
+        alertOf({
+          applied_at_detection: false,
+          screenshot_url: '/api/alerts/a1/screenshot',
+          changes: [
+            ...alertOf().changes,
+            { field: 'pre_bid_meeting', label: 'Pre-bid meeting', old_value: null, new_value: '15 Dec 2026' },
+            { field: 'bid_security', label: 'Bid security', old_value: 'PKR 500,000', new_value: 'PKR 350,000' }
+          ]
+        })
+      ]
+    });
+    renderAlerts();
+
+    const detail = await screen.findByTestId('alert-detail');
+    const shot = within(detail).getByTestId('notice-screenshot');
+    expect(within(shot).getByRole('img', { name: /portal page/ })).toHaveAttribute('src', '/api/alerts/a1/screenshot');
+    expect(within(detail).queryByTestId('notice-picture-missing')).toBeNull();
+    expect(within(detail).getByText(/kept in its change history/)).toBeInTheDocument();
+
+    await user.click(within(detail).getByRole('checkbox', { name: 'Apply Bid security' }));
+    await user.click(within(detail).getByRole('button', { name: 'Accept' }));
+    await waitFor(() =>
+      expect(calls.find(c => c.key === 'POST /api/alerts/a1/accept')?.body).toEqual({
+        changes: [{ field: 'bid_security', apply: false }]
+      })
+    );
+  });
+
   it('opens on the focused tender and lists decided alerts under Done', async () => {
     const user = userEvent.setup();
     mockAlerts({

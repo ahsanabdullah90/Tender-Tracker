@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
 import { initDatabase, reScoreTendersAgainstTracksAsync, closeDatabase } from './src/server/db/index.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from './src/server/runtime/context.js';
 import { startBidFolderWorker, stopBidFolderWorker } from './src/server/runtime/bidFolderWorker.js';
+import { startAlertScreenshots, stopAlertScreenshots } from './src/server/runtime/alertScreenshots.js';
 import { initEmbeddingModel } from './src/server/domain/embeddingService.js';
 import { backfillModelEmbeddings, type EmbeddingBackfillReport } from './src/server/services/embeddingBackfill.js';
 import { createApiRouter } from './src/server/routes/index.js';
@@ -41,6 +42,7 @@ export async function startServer(ctx: RuntimeContext = getDefaultRuntimeContext
   initDatabase();
   ctx.scheduler.start();
   startBidFolderWorker();
+  startAlertScreenshots();
   // SEC-10: seal and remove any persistent Chromium profile left by an earlier version.
   void ctx.playwright.migrateLegacyHitlProfiles().catch(err => reportIgnoredError('Startup', err));
 
@@ -100,6 +102,7 @@ export async function startServer(ctx: RuntimeContext = getDefaultRuntimeContext
     console.log('\n[Tender Tracker] Shutting down cleanly...');
     ctx.scheduler.stop();
     stopBidFolderWorker();
+    stopAlertScreenshots();
 
     const shutdownOcr = Promise.resolve(terminateLocalOcrWorker()).catch(() => {});
     const shutdownHitl = Promise.resolve(ctx.playwright.closeAllHitlSessions()).catch(() => {});
