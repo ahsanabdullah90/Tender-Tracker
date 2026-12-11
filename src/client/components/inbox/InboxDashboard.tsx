@@ -2,12 +2,24 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Sparkles, X } from 'lucide-react';
 import type { Tender } from '../../../shared/types';
 import { Button, Chip, Panel } from '../../ui';
-import { type CategorySummary, categoryBubbleLabel } from './inboxDashboardModel';
+import type { CategorySummary } from './inboxDashboardModel';
 import { daysToDeadline, priorityReasons } from './priority';
+import { CategoryTile, GroupBySwitch, PortalTile } from './CategoryTile';
+import { isAlwaysShownPortalTile, type InboxGroupBy, type PortalTileSummary } from './portalTilesModel';
+
+/** The "By portal" half of the Categories section (state from useInboxHome). */
+export interface PortalGrouping {
+  groupBy: InboxGroupBy;
+  setGroupBy: (next: InboxGroupBy) => void;
+  portalTiles: PortalTileSummary[];
+  portalTilesLoading: boolean;
+  openPortal: (key: string) => void;
+}
 
 export interface InboxDashboardProps {
   topPicks: { tender: Tender; score: number }[];
   categories: CategorySummary[];
+  byPortal?: PortalGrouping;
   now: number;
   onOpenTender: (id: string) => void;
   onDismissTopPick: (id: string) => void;
@@ -19,11 +31,13 @@ export interface InboxDashboardProps {
   Inbox home: a "Top picks" strip of the highest-priority unread tenders (each with a dismiss ×
   button that marks the tender read so the next pick takes its place), then one tile per keyword
   group with bubbles for unread (accent) and closing within 7 days (warning). Groups with no
-  open tenders sit behind a "Show empty" toggle. Everything is a button, so Tab and Enter work.
+  open tenders sit behind a "Show empty" toggle. "By portal" swaps the group tiles for one tile
+  per portal with a health dot and status line. Everything is a button, so Tab and Enter work.
 */
 export function InboxDashboard({
   topPicks,
   categories,
+  byPortal,
   now,
   onOpenTender,
   onDismissTopPick,
@@ -56,8 +70,13 @@ export function InboxDashboard({
     onDismissTopPick(id);
   };
 
-  const emptyCount = categories.filter(c => c.open === 0).length;
+  const portalMode = byPortal?.groupBy === 'portal';
+  const portalTiles = byPortal?.portalTiles ?? [];
+  const emptyCount = portalMode
+    ? portalTiles.filter(t => !isAlwaysShownPortalTile(t)).length
+    : categories.filter(c => c.open === 0).length;
   const shown = showEmpty ? categories : categories.filter(c => c.open > 0);
+  const shownPortals = showEmpty ? portalTiles : portalTiles.filter(isAlwaysShownPortalTile);
 
   return (
     <div data-testid="inbox-dashboard" className="space-y-6 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
@@ -100,6 +119,7 @@ export function InboxDashboard({
           <h2 id="categories-heading" className="text-base font-semibold text-ink">
             Categories
           </h2>
+          {byPortal && <GroupBySwitch value={byPortal.groupBy} onChange={byPortal.setGroupBy} />}
           {emptyCount > 0 && (
             <Button size="sm" variant="ghost" aria-pressed={showEmpty} onClick={() => setShowEmpty(v => !v)}>
               {showEmpty ? 'Hide empty' : `Show empty (${emptyCount})`}
@@ -110,13 +130,23 @@ export function InboxDashboard({
             <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
           </Button>
         </div>
-        <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4 min-[120rem]:grid-cols-6">
-          {shown.map(c => (
-            <li key={c.key} className="min-w-0">
-              <CategoryTile summary={c} onOpen={onOpenCategory} />
-            </li>
-          ))}
-        </ul>
+        {portalMode && byPortal?.portalTilesLoading ? (
+          <Panel className="px-4 py-6 text-center text-sm text-ink-muted">Loading portals…</Panel>
+        ) : (
+          <ul className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4 min-[120rem]:grid-cols-6">
+            {portalMode
+              ? shownPortals.map(t => (
+                  <li key={t.key} className="min-w-0">
+                    <PortalTile tile={t} onOpen={key => byPortal?.openPortal(key)} />
+                  </li>
+                ))
+              : shown.map(c => (
+                  <li key={c.key} className="min-w-0">
+                    <CategoryTile summary={c} onOpen={onOpenCategory} />
+                  </li>
+                ))}
+          </ul>
+        )}
       </section>
     </div>
   );
@@ -191,43 +221,5 @@ function TopPickCard({
         <X aria-hidden="true" className="h-3.5 w-3.5" />
       </button>
     </div>
-  );
-}
-
-function CategoryTile({ summary, onOpen }: { summary: CategorySummary; onOpen: (key: string) => void }) {
-  const empty = summary.open === 0;
-  return (
-    <button
-      type="button"
-      onClick={() => onOpen(summary.key)}
-      data-testid="category-tile"
-      className={`flex h-full w-full cursor-pointer flex-col gap-2 rounded-xl border border-line bg-surface p-3 text-left transition-colors hover:border-accent hover:bg-surface-2 ${
-        empty ? 'opacity-70' : ''
-      }`}
-    >
-      <span className="line-clamp-2 text-sm font-semibold leading-snug text-ink">
-        {summary.label}
-        <span className="sr-only">: {categoryBubbleLabel(summary)}</span>
-      </span>
-      <span aria-hidden="true" className="mt-auto flex flex-wrap items-center gap-1.5 text-xs">
-        <span
-          className={`inline-flex min-w-7 items-center justify-center rounded-full px-2 py-0.5 font-semibold ${
-            summary.unread > 0 ? 'bg-accent text-accent-ink' : 'bg-surface-2 text-ink-muted'
-          }`}
-          title="Unread"
-        >
-          {summary.unread}
-        </span>
-        {summary.closingSoon > 0 && (
-          <span
-            className="inline-flex items-center rounded-full bg-warn px-2 py-0.5 font-semibold text-warn-ink"
-            title="Closing within 7 days"
-          >
-            {summary.closingSoon} this week
-          </span>
-        )}
-        <span className="ml-auto text-ink-muted">{summary.open} open</span>
-      </span>
-    </button>
   );
 }

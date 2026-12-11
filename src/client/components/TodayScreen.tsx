@@ -12,7 +12,8 @@ import {
 import type { CorrigendumLog, KpiStats, PortalHealth, Tender } from '../../shared/types';
 import { Button, Chip, DeadlineChip, EmptyState, LoadingRegion, Panel, Skeleton, type LoadState } from '../ui';
 import { useTick } from './inbox';
-import { pipelineStatusLabel } from '../utils/format';
+import { isPortalWorking, pipelineStatusLabel } from '../utils/format';
+import { PortalWatchLine } from './today/PortalWatchLine';
 import {
   closingWithinDays,
   describeVaultWarning,
@@ -178,6 +179,8 @@ export function TodayScreen(props: TodayScreenProps) {
   const fresh = newMatchesSince(tenders, 24, now);
   const { hitl, offline } = portalsNeedingAttention(portals);
   const portalIssues = hitl.length + offline.length;
+  // Never-checked portals are not "online" (UI-3); fall back to the server count until portals load.
+  const workingPortals = portals.length ? portals.filter(isPortalWorking).length : stats.onlinePortals;
   const vaultCount = Math.max(props.vaultWarnings.length, props.vaultWarningCount);
 
   const dateLabel = new Date(now).toLocaleDateString('en-GB', {
@@ -210,7 +213,7 @@ export function TodayScreen(props: TodayScreenProps) {
         />
         <KpiCard
           label="Portals online"
-          value={`${stats.onlinePortals}/${stats.totalPortals}`}
+          value={`${workingPortals}/${portals.length || stats.totalPortals}`}
           onClick={props.onOpenPortals}
         />
       </div>
@@ -221,6 +224,8 @@ export function TodayScreen(props: TodayScreenProps) {
           {stats.fitCheck?.review ? `. In Review: ${stats.fitCheck.review}` : ''}
         </p>
       )}
+
+      <PortalWatchLine portals={portals} onOpenPortals={props.onOpenPortals} />
 
       {loadState === 'loading' || loadState === 'idle' ? (
         <TodaySkeleton />

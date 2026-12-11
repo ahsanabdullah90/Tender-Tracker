@@ -1,0 +1,120 @@
+import request from 'supertest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from '../../server.js';
+import {
+  db,
+  initDatabase,
+  getPortalListingStats,
+  listPortalScanRuns,
+  getLatestPortalScanRuns,
+  pruneOldPortalScanRuns,
+  recordPortalScanRun,
+  updatePortalHealth
+} from '../../src/server/db/index.js';
+import { getPortalWatchEvents, recordPortalWatchChanges } from '../../src/server/services/portalWatch.js';
+import type { PortalScanRun } from '../../src/shared/portalHealth.js';
+
+const PREFIX = 't-portal-activity-';
+const NOW = '2026-12-11T06:00:00.000Z';
+
+function run(over: Partial<PortalScanRun> = {}): PortalScanRun {
+  return {
+    portal_id: 'mofept',
+    started_at: '2026-12-11T05:00:00.000Z',
+    finished_at: '2026-12-11T05:00:05.000Z',
+    outcome: 'ok',
+    error_code: null,
+    listed_count: 12,
+    new_count: 2,
+    relevant_count: 1,
+    filtered_count: 11,
+    pages_read: 1,
+    pages_available: 1,
+    duration_ms: 5000,
+    used_ai_fallback: false,
+    ...over
+  };
+}
+
+function insertTender(id: string, createdAt: string, over: { dossiers?: string; status?: string } = {}) {
+  db.prepare(
+    `INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url, closing_date,
+       pipeline_status, ingestion_status, cached_dossiers, doc_fetch_status, created_at)
+     VALUES (?, ?, 'worldbank', 'World Bank', 'Consulting services', 'Ministry', 'https://example.com/t',
+       '2099-01-15T09:00:00.000Z', ?, 'ready', ?, 'none', ?)`
+  ).run(id, id, over.status ?? 'New Opportunity', over.dossiers ?? '[]', createdAt);
+}
+
+describe('portal scan history and activity', () => {
+  const cleanup = () => {
+    db.prepare('DELETE FROM portal_scan_runs').run();
+    db.prepare(`DELETE FROM tenders WHERE id LIKE '${PREFIX}%'`).run();
+    db.prepare(`DELETE FROM app_settings WHERE key IN ('portal_watch_states', 'portal_watch_events')`).run();
+  };
+  beforeEach(() => {
+    initDatabase();
+    cleanup();
+  });
+  afterEach(cleanup);
+
+  it('records scan runs, returns the latest and last good one per portal, and prunes after 90 days', () => {
+    recordPortalScanRun(run({ started_at: '2026-12-10T05:00:00.000Z', finished_at: '2026-12-10T05:00:05.000Z' }));
+    recordPortalScanRun(run({ outcome: 'error', error_code: 'TIMEOUT', listed_count: 0, used_ai_fallback: true }));
+    recordPortalScanRun(run({ started_at: '2026-01-01T00:00:00.000Z', finished_at: '2026-01-01T00:00:01.000Z' }));
+
+    const latest = getLatestPortalScanRuns().get('mofept');
+    expect(latest?.latest).toMatchObject({ outcome: 'error', error_code: 'TIMEOUT', used_ai_fallback: true });
+    expect(latest?.lastGoodAt).toBe('2026-12-10T05:00:05.000Z');
+    expect(listPortalScanRuns('2026-12-01T00:00:00.000Z', 'mofept')).toHaveLength(2);
+
+    expect(pruneOldPortalScanRuns(90)).toBe(1);
+    expect(listPortalScanRuns('2000-01-01T00:00:00.000Z')).toHaveLength(2);
+  });
+
+  it('counts relevant open tenders, files, missing documents, new this week and active days', () => {
+    insertTender(`${PREFIX}1`, '2026-12-10 04:00:00', { dossiers: '[{"filename":"a.pdf","sizeBytes":2048}]' });
+    insertTender(`${PREFIX}2`, '2026-12-09 04:00:00');
+    insertTender(`${PREFIX}3`, '2026-12-08 20:00:00');
+    insertTender(`${PREFIX}4`, '2026-10-01 04:00:00', { status: 'Passed' });
+
+    const wb = getPortalListingStats(NOW).get('worldbank')!;
+    expect(wb).toMatchObject({
+      relevantOpen: 3,
+      relevantWithDocuments: 1,
+      recentRelevantOpen: 3,
+      recentMissingDocuments: 2,
+      newThisWeek: 3,
+      lastNewListingAt: '2026-12-10 04:00:00'
+    });
+    // 2026-12-08 20:00 UTC is 9 Dec in Pakistan.
+    expect(wb.activeDays).toEqual(['2026-12-09', '2026-12-10']);
+  });
+
+  it('serves GET /api/portals/activity and the 14-day run list', async () => {
+    insertTender(`${PREFIX}1`, new Date().toISOString());
+    recordPortalScanRun(run({ portal_id: 'worldbank', started_at: new Date().toISOString() }));
+    const app = createApp();
+
+    const res = await request(app).get('/api/portals/activity');
+    expect(res.status).toBe(200);
+    const wb = res.body.portals.find((p: { portal_id: string }) => p.portal_id === 'worldbank');
+    expect(wb).toMatchObject({ listedLastScan: 12, relevantOpen: 1 });
+    expect(wb.health.state).toBeTypeOf('string');
+
+    const runs = await request(app).get('/api/portals/worldbank/runs?days=14');
+    expect(runs.status).toBe(200);
+    expect(runs.body.runs).toHaveLength(1);
+  });
+
+  it('logs one watch event when a portal turns Blocked, and none while it stays Blocked', () => {
+    updatePortalHealth('mofept', {
+      status: 'error',
+      last_scan_at: new Date().toISOString(),
+      last_success_at: '2026-12-03T04:00:00.000Z'
+    });
+    const first = recordPortalWatchChanges();
+    expect(first.filter(e => e.portal_id === 'mofept')).toHaveLength(1);
+    expect(recordPortalWatchChanges().filter(e => e.portal_id === 'mofept')).toHaveLength(0);
+    expect(getPortalWatchEvents().find(e => e.portal_id === 'mofept')).toMatchObject({ state: 'blocked' });
+  });
+});

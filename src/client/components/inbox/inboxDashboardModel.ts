@@ -32,7 +32,7 @@ export function tenderCategories(t: Tender, groupNames: ReadonlySet<string>): st
   return (t.domain_tracks || []).filter(name => groupNames.has(name));
 }
 
-function closesWithinWeek(t: Tender, now: number): boolean {
+export function closesWithinWeek(t: Tender, now: number): boolean {
   if (!t.closing_date) return false;
   const ms = new Date(t.closing_date).getTime();
   return Number.isFinite(ms) && ms > now && ms <= now + CLOSING_SOON_MS;

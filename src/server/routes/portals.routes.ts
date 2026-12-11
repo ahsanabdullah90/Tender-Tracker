@@ -19,9 +19,11 @@ import {
   updatePortalHealth,
   type PortalHealthUpdate,
   savePortalCredentials,
-  getPortalAuthCredentials
+  getPortalAuthCredentials,
+  listPortalScanRuns
 } from '../db/index.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from '../runtime/context.js';
+import { buildPortalActivity } from '../services/portalWatch.js';
 import { PORTAL_DEFINITIONS } from '../domain/portalList.js';
 import { authenticatePortal } from '../scrapers/portalAuth.js';
 import { healPortalConnection, getActivePortalsList } from '../scrapers/crawlerEngine.js';
@@ -81,7 +83,12 @@ const updatePortalSchema = v.object({
   access_mode: v.optional(v.string({ trim: true })),
   verified_status: v.optional(v.string({ trim: true })),
   status: v.optional(v.oneOf(['online', 'scanning', 'hitl_required', 'selector_broken', 'error'] as const)),
-  last_error_message: v.nullish(v.string())
+  last_error_message: v.nullish(v.string()),
+  quiet_after_days: v.nullish(v.number({ min: 1, max: 90, integer: true }))
+});
+
+const scanRunsQuerySchema = v.object({
+  days: v.optional(v.number({ min: 1, max: 90, integer: true, coerce: true }))
 });
 
 const deletePortalBodySchema = v.object({
@@ -108,6 +115,18 @@ export function createPortalsRouter(ctx: RuntimeContext = getDefaultRuntimeConte
   router.get('/', (_req, res) => {
     const portals = getPortalHealthList();
     res.json(portals);
+  });
+
+  // Portal health view: listing activity and one health state per portal.
+  router.get('/activity', (_req, res) => {
+    res.json({ generatedAt: new Date().toISOString(), portals: buildPortalActivity() });
+  });
+
+  // Scan history for one portal (the 14-day strip on the Portals page).
+  router.get('/:portalId/runs', validateQuery(scanRunsQuerySchema), (req, res) => {
+    const query = getValidatedQuery<InferSchema<typeof scanRunsQuerySchema>>(res);
+    const since = new Date(Date.now() - (query?.days ?? 14) * 86_400_000).toISOString();
+    res.json({ runs: listPortalScanRuns(since, req.params.portalId) });
   });
 
   router.post(
@@ -188,7 +207,8 @@ export function createPortalsRouter(ctx: RuntimeContext = getDefaultRuntimeConte
       ...(body.access_mode !== undefined ? { access_mode: body.access_mode } : {}),
       ...(body.verified_status !== undefined ? { verified_status: body.verified_status } : {}),
       ...(body.status !== undefined ? { status: body.status } : {}),
-      ...(body.last_error_message !== undefined ? { last_error_message: body.last_error_message } : {})
+      ...(body.last_error_message !== undefined ? { last_error_message: body.last_error_message } : {}),
+      ...(body.quiet_after_days !== undefined ? { quiet_after_days: body.quiet_after_days ?? null } : {})
     };
 
     // If operator updated tenders_url, derive clean base_url origin and clear stale offline/error states

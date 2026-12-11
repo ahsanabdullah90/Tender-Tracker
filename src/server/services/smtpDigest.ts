@@ -99,12 +99,14 @@ export function formatDigestEmail(summary: DigestSummary, from: string, recipien
     `[Tender Tracker] Daily Digest: ${summary.closingSoonCount} closing within ${summary.withinHours}h, ${summary.unacknowledgedCorrigendaCount} unread corrigenda`
   );
 
+  const watch = (summary.portalWatch ?? []).map(p => `${p.portal_name}: ${p.line}`).join('; ');
   const textLines: string[] = [
     `Tender Tracker Daily Procurement Digest (${summary.generatedAt})`,
     `Window: Next ${summary.withinHours} hours`,
     `- Closing soon: ${summary.closingSoonCount}`,
     `- Unread corrigenda: ${summary.unacknowledgedCorrigendaCount}`,
     `- New matches (24h): ${summary.newMatchesLast24hCount}`,
+    ...(watch ? [`- Portal watch: ${watch}`] : []),
     ''
   ];
 
@@ -167,6 +169,7 @@ export function formatDigestEmail(summary: DigestSummary, from: string, recipien
     <strong>Unread corrigenda:</strong> ${summary.unacknowledgedCorrigendaCount} &nbsp;|&nbsp;
     <strong>New in 24h:</strong> ${summary.newMatchesLast24hCount}
   </p>
+  ${watch ? `<p style="font-size:14px;"><strong>Portal watch:</strong> ${escapeHtml(watch)}</p>` : ''}
   ${tableSection}
 </body>
 </html>`;

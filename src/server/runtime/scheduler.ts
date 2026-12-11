@@ -7,6 +7,7 @@ import { reclassifyExistingDossiersFromText } from '../services/dossierStore.js'
 import { runRetentionCycle } from '../services/retention.js';
 import { backfillModelEmbeddings } from '../services/embeddingBackfill.js';
 import { runTenderFitCheck } from '../services/tenderFit.js';
+import { recordPortalWatchChanges } from '../services/portalWatch.js';
 import { drainDocumentQueue, recoverFailedSppraDocumentJobs, type WorkerReport } from './ingestWorker.js';
 import { defaultNetworkMonitor, type NetworkMonitor } from '../services/networkMonitor.js';
 import { sendDigestEmail as sendSmtpDigestEmail, type SmtpDeliveryConfig } from '../services/smtpDigest.js';
@@ -178,6 +179,11 @@ export class SchedulerController {
         .drainDocumentQueue()
         .catch(err => console.warn('[Tender Tracker Scheduler] Post-scan document drain error:', err));
       this.checkTenderFit();
+      try {
+        recordPortalWatchChanges();
+      } catch (err) {
+        console.warn('[Tender Tracker Scheduler] Portal watch check error:', err);
+      }
     });
 
     // 1. Run database backup on startup if needed

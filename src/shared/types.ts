@@ -87,6 +87,8 @@ export interface DigestSummary {
   closingSoon: DigestAlertItem[];
   unacknowledgedCorrigendaCount: number;
   newMatchesLast24hCount: number;
+  /** Portals that turned Blocked or Quiet in the last 24 hours. */
+  portalWatch?: { portal_name: string; line: string }[];
 }
 
 export interface Tender extends TenderFitFields {
@@ -191,6 +193,8 @@ export interface PortalHealth {
   pages_scanned?: number;
   /** Listing pages holding open tenders, when the portal shows it; more than pages_scanned = incomplete scan. */
   pages_available?: number | null;
+  /** Operator override: warn Quiet after this many days without a new listing (null = learned). */
+  quiet_after_days?: number | null;
   is_builtin?: boolean;
 }
 
@@ -243,6 +247,8 @@ export interface DesktopAlertSummary {
   unacknowledgedCorrigendaCount: number;
   highMatch: { id: string; title: string; matchScore: number }[];
   urgent24h: { id: string; title: string; closingDate: string }[];
+  /** Portals that turned Blocked or Quiet in the last 6 hours (one toast each). */
+  portalWatch?: { id: string; portalName: string; line: string }[];
 }
 
 export interface SessionLogMeta {

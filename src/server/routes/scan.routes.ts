@@ -13,6 +13,7 @@ import { getDefaultRuntimeContext, type RuntimeContext } from '../runtime/contex
 import { ScanStatus } from '../../shared/types.js';
 import { ScanProgressEventType } from '../scrapers/crawlerEngine.js';
 import { reportIgnoredError } from '../../shared/errors.js';
+import { getPortalWatchEvents } from '../services/portalWatch.js';
 
 const startScanBodySchema = v.object({
   portalId: v.nullish(v.string({ trim: true })),
@@ -78,7 +79,12 @@ export function createScanRouter(ctx: RuntimeContext = getDefaultRuntimeContext(
   /** Attaches the tray toast summary (Upgrade 4.3); a DB hiccup never breaks the status payload. */
   function withAlerts(status: ScanStatus): ScanStatus {
     try {
-      return { ...status, alerts: getDesktopAlertSummary() };
+      const portalWatch = getPortalWatchEvents(Date.now() - 6 * 3_600_000).map(e => ({
+        id: e.id,
+        portalName: e.portal_name,
+        line: e.line
+      }));
+      return { ...status, alerts: { ...getDesktopAlertSummary(), portalWatch } };
     } catch (err) {
       reportIgnoredError('ScanRoutes', err);
       return status;

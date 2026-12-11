@@ -5,10 +5,15 @@ import { isSafeHttpUrl } from '../../../../shared/documentUtils';
 import { Button, Chip } from '../../../ui';
 import { formatRelativeAge } from '../../../utils/format';
 import { friendlyPortalError, portalErrorDetail } from '../../../utils/portalErrors';
+import type { PortalActivity } from '../../../../shared/portalHealth';
 import { portalState } from './portalHelpers';
+import { PortalActivityLine, PortalHealthChip } from './PortalActivityLine';
+import { PortalRunStrip } from './PortalRunStrip';
 
 export interface PortalRowProps {
   portal: PortalHealth;
+  /** Activity numbers and health from GET /api/portals/activity, once loaded. */
+  activity?: PortalActivity;
   verifying: boolean;
   onLaunchHitl: (portalId: string) => void;
   onVerifyHitl: (portalId: string) => void;
@@ -19,6 +24,7 @@ export interface PortalRowProps {
 
 export function PortalRow({
   portal: p,
+  activity,
   verifying,
   onLaunchHitl,
   onVerifyHitl,
@@ -37,6 +43,7 @@ export function PortalRow({
           <span className="truncate font-semibold">{p.portal_name}</span>
           {isAutoHealed && <Chip tone="accent">Auto-healed</Chip>}
           {p.consecutive_zero_yields > 0 && p.status === 'online' && <Chip tone="warn">0 tenders — check URL</Chip>}
+          {state === 'working' && <PortalHealthChip activity={activity} />}
         </div>
         <div className="mt-0.5 flex flex-wrap items-center gap-2 text-body-sm">
           {isSafeHttpUrl(website) ? (
@@ -76,6 +83,8 @@ export function PortalRow({
             {p.last_error_code && <span className="sr-only">(error code {p.last_error_code})</span>}
           </div>
         )}
+        <PortalActivityLine activity={activity} />
+        {p.last_scan_at && <PortalRunStrip portalId={p.portal_id} portalName={p.portal_name} />}
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {p.status === 'scanning' ? (
@@ -85,6 +94,7 @@ export function PortalRow({
             {state === 'working' && <Chip tone="ok">Working</Chip>}
             {state === 'verify' && <Chip tone="warn">Needs verification</Chip>}
             {state === 'offline' && <Chip tone="danger">Offline</Chip>}
+            {state === 'unchecked' && <Chip tone="neutral">Not checked yet</Chip>}
           </>
         )}
 
@@ -103,7 +113,7 @@ export function PortalRow({
             Retry
           </Button>
         )}
-        {state === 'working' && p.status !== 'scanning' && (
+        {(state === 'working' || state === 'unchecked') && p.status !== 'scanning' && (
           <Button size="sm" variant="ghost" onClick={() => onScan(p.portal_id)}>
             Scan
           </Button>

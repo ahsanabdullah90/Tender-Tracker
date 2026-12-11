@@ -21,6 +21,7 @@ import { formatClosingDate } from '../domain/dateParser.js';
 import { findSubmissionDeadlines } from '../services/documentExtractor.js';
 import { migrateDossierFilenames, purgeSppraTemplateNoticeLinks } from '../services/dossierStore.js';
 import type { NetworkMonitor } from '../services/networkMonitor.js';
+import { getPortalWatchEvents } from '../services/portalWatch.js';
 import type { SmtpDeliveryConfig } from '../services/smtpDigest.js';
 import { asErrorLike } from '../../shared/errors.js';
 
@@ -137,7 +138,15 @@ export async function dispatchDailyDigest(
   }
 
   const summary = getAlertsDigest(settings.withinHours);
-  if (summary.closingSoonCount === 0 && summary.unacknowledgedCorrigendaCount === 0) {
+  summary.portalWatch = getPortalWatchEvents(nowMs - 86_400_000).map(e => ({
+    portal_name: e.portal_name,
+    line: e.line
+  }));
+  if (
+    summary.closingSoonCount === 0 &&
+    summary.unacknowledgedCorrigendaCount === 0 &&
+    summary.portalWatch.length === 0
+  ) {
     return { sent: false, reason: 'no_urgent_alerts' };
   }
 

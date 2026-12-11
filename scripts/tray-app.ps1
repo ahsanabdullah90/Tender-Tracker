@@ -208,8 +208,20 @@ function Get-ToastAlertInfo {
     $parts += "$($corrCount - $LastCorrigendaCount) new corrigenda to review"
   }
 
+  # Portal watch: one toast per portal that turned Blocked or Quiet.
+  $newPortal = @()
+  if ($null -ne $Alerts.portalWatch) {
+    $newPortal = @($Alerts.portalWatch | Where-Object { $_ -and $_.id -and -not $SeenIds.Contains("portal:$($_.id)") })
+  }
+  if ($newPortal.Count -eq 1) {
+    $parts += "$([string]$newPortal[0].portalName): $([string]$newPortal[0].line)"
+  } elseif ($newPortal.Count -gt 1) {
+    $parts += "$($newPortal.Count) portals need attention"
+  }
+
   foreach ($item in $newHigh) { [void]$SeenIds.Add("high:$($item.id)") }
   foreach ($item in $newUrgent) { [void]$SeenIds.Add("urgent:$($item.id)") }
+  foreach ($item in $newPortal) { [void]$SeenIds.Add("portal:$($item.id)") }
 
   if ($parts.Count -eq 0) {
     return @{ CorrigendaCount = $corrCount; Body = $null }

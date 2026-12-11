@@ -32,6 +32,7 @@ function mapPortalHealthRow(r: PortalHealthRow): PortalHealth {
     last_success_at: r.last_success_at ?? null,
     pages_scanned: r.pages_scanned ?? 0,
     pages_available: r.pages_available ?? null,
+    quiet_after_days: r.quiet_after_days ?? null,
     is_builtin: BUILTIN_PORTAL_IDS.has(r.portal_id)
   };
 }
@@ -71,7 +72,8 @@ export function updatePortalHealth(portalId: string, updates: PortalHealthUpdate
     'verified_status',
     'last_success_at',
     'pages_scanned',
-    'pages_available'
+    'pages_available',
+    'quiet_after_days'
   ]);
 
   const fields: string[] = [];

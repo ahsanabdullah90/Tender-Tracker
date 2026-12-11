@@ -9,6 +9,17 @@ import { normalizeUrlInput } from './portalHelpers';
 export interface PortalEditForm {
   portal_name: string;
   website_url: string;
+  /** "Warn if quiet for more than N days" as typed; blank = learned automatically. */
+  quiet_after_days: string;
+}
+
+/** Blank → null (learned), a whole number 1..90 → that number, anything else → undefined (invalid). */
+export function parseQuietAfterDays(raw: string): number | null | undefined {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (!/^\d+$/.test(trimmed)) return undefined;
+  const n = Number(trimmed);
+  return n >= 1 && n <= 90 ? n : undefined;
 }
 
 export function usePortalEditor(
@@ -16,7 +27,11 @@ export function usePortalEditor(
   onPortalsChanged: SourcesScreenProps['onPortalsChanged']
 ) {
   const [editing, setEditing] = useState<PortalHealth | null>(null);
-  const [form, setForm] = useState<PortalEditForm>({ portal_name: '', website_url: '' });
+  const [form, setForm] = useState<PortalEditForm>({
+    portal_name: '',
+    website_url: '',
+    quiet_after_days: ''
+  });
   const [savingEdit, setSavingEdit] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const [healing, setHealing] = useState(false);
@@ -29,7 +44,8 @@ export function usePortalEditor(
     setEditError(null);
     setForm({
       portal_name: p.portal_name,
-      website_url: p.tenders_url || p.base_url || ''
+      website_url: p.tenders_url || p.base_url || '',
+      quiet_after_days: p.quiet_after_days ? String(p.quiet_after_days) : ''
     });
   };
 
@@ -84,6 +100,7 @@ export function usePortalEditor(
         message?: string;
       }>(`/api/portals/${editing.portal_id}/reset-default`, 'POST');
       setForm({
+        ...form,
         portal_name: data.portal_name || form.portal_name,
         website_url: data.tenders_url || form.website_url
       });
@@ -103,6 +120,11 @@ export function usePortalEditor(
 
   const saveEdit = async () => {
     if (!editing || savingEdit) return;
+    const quietAfterDays = parseQuietAfterDays(form.quiet_after_days);
+    if (quietAfterDays === undefined) {
+      setEditError('Quiet warning must be a whole number of days from 1 to 90, or blank.');
+      return;
+    }
     setSavingEdit(true);
     setEditError(null);
     const url = normalizeUrlInput(form.website_url);
@@ -110,6 +132,8 @@ export function usePortalEditor(
       const payload: Partial<PortalHealth> = {
         portal_name: form.portal_name.trim()
       };
+      // Sent only when changed, so a plain rename does not touch the quiet setting.
+      if (quietAfterDays !== (editing.quiet_after_days ?? null)) payload.quiet_after_days = quietAfterDays;
       if (url) {
         payload.tenders_url = url;
         payload.base_url = url;

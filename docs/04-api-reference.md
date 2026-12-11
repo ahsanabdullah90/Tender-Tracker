@@ -479,6 +479,18 @@ Returns health metrics, access modes, and configuration for all active procureme
 
 - **Response**: `200 OK` array of `PortalHealth` records.
 
+### `GET /api/portals/activity`
+
+Portal health view: per portal, the listing activity and one health state (`buildPortalActivity` in `services/portalWatch.ts`, rules in `src/shared/portalHealth.ts`).
+
+- **Response**: `200 OK` `{ generatedAt, portals: PortalActivity[] }`. Each entry has the `portal_health` scan fields plus `listedLastScan`, `lastGoodScanAt`, `newThisWeek` (first seen in 7 days, kept or filtered out), `relevantOpen` (open New Opportunity tenders in the Inbox), `relevantWithDocuments`, `recentRelevantOpen` / `recentMissingDocuments` (last 14 days), `lastNewListingAt`, `activeDays` (PKT days with a first-seen listing, last 60 days) and `health` (`{ state, tone, label, line, quietAfterDays, usualGapDays }`; states `not_checked`, `blocked`, `page_empty`, `incomplete`, `documents_failing`, `quiet`, `healthy`, worst wins).
+
+### `GET /api/portals/:portalId/runs`
+
+Scan history from `portal_scan_runs`, oldest first. Query `days` (`1..90`, default `14`).
+
+- **Response**: `200 OK` `{ runs: PortalScanRun[] }`.
+
 ### `POST /api/portals`
 
 Adds a new custom procurement portal to SQLite. URLs are validated by `validateExternalHttpUrl` (`urlSafety.ts`, `SEC-5`), rejecting non-`http:`/`https:` schemes, embedded credentials, loopback (`localhost`, `127.0.0.1`), RFC1918 private IPs, and link-local/metadata ranges (`400 Bad Request`).
@@ -510,7 +522,7 @@ Deletes a procurement portal from active monitoring, records it in `deleted_port
 
 ### `PUT /api/portals/:portalId`
 
-Updates portal settings (name, website URL, base URL, tier, access mode). Enforces strict origin normalization on `base_url` and `SEC-5` external URL safety (`validateExternalHttpUrl`). When `portal_name` changes, propagates the updated display name across all existing `tenders.portal_name` rows for that `portal_id`.
+Updates portal settings (name, website URL, base URL, tier, access mode, and `quiet_after_days`: `1..90` days without a new listing before the portal shows Quiet, or `null` to learn it from history). Enforces strict origin normalization on `base_url` and `SEC-5` external URL safety (`validateExternalHttpUrl`). When `portal_name` changes, propagates the updated display name across all existing `tenders.portal_name` rows for that `portal_id`.
 
 - **Request Body**:
   ```json
@@ -581,7 +593,7 @@ Initiates a crawl across all portals or a targeted portal. Multi-portal scans fo
 
 ### `GET /api/scan/status`
 
-Returns immediate snapshot of crawler status.
+Returns immediate snapshot of crawler status. Its `alerts` block (tray toasts) also carries `portalWatch`: portals that turned Blocked or Quiet in the last 6 hours (`{ id, portalName, line }`, one toast per `id`); the daily digest summary carries the last 24 hours of them as `portalWatch`.
 
 - **Response**: `200 OK`
   ```json

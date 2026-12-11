@@ -8,6 +8,7 @@ import {
   getPortalAuthCredentials,
   setAppSetting
 } from '../db/index.js';
+import { ScanRunLog } from './scanRunLog.js';
 import { PORTAL_DEFINITIONS, PortalDefinition } from '../domain/portalList.js';
 import { getHumanJitterDelay } from './baseScraper.js';
 import { ScanStatus, ScraperErrorCode, ScanDepth, DomainTrack, DocumentQueueStatus } from '../../shared/types.js';
@@ -209,6 +210,7 @@ async function scanSinglePortal(
   activeSet.add(portal.name);
   activeScanState.setActivePortals(Array.from(activeSet));
   updatePortalHealth(portal.id, { status: 'scanning' });
+  const runLog = new ScanRunLog(portal.id);
 
   try {
     const scrapeResult = await scrapePortal(portal, {
@@ -219,6 +221,7 @@ async function scanSinglePortal(
     });
 
     if (scrapeResult.hitlRequired) {
+      runLog.setOutcome('hitl', scrapeResult.isLoginRequired ? 'LOGIN_REQUIRED' : 'CLOUDFLARE_HITL');
       updatePortalHealth(portal.id, {
         status: 'hitl_required',
         last_scan_at: new Date().toISOString(),
@@ -228,6 +231,7 @@ async function scanSinglePortal(
           : 'Verification challenge detected (Cloudflare Turnstile or CAPTCHA)'
       });
     } else if (scrapeResult.wafBlocked) {
+      runLog.setOutcome('blocked', 'WAF_BLOCKED');
       updatePortalHealth(portal.id, {
         status: 'error',
         last_scan_at: new Date().toISOString(),
@@ -251,6 +255,7 @@ async function scanSinglePortal(
             networkMonitor: options.networkMonitor
           });
           activeScanState.recordTenderResult(result);
+          runLog.countTender(result);
           if (result.matched) itemsMatched++;
         } catch (itemErrCaught) {
           const itemErr = asErrorLike(itemErrCaught);
@@ -265,6 +270,7 @@ async function scanSinglePortal(
       // reaches selector_broken instead of costing an AI call per scan unnoticed (SCR-4).
       const selectorMiss = rawItems.length === 0 || Boolean(scrapeResult.usedAiFallback);
       const newZeros = selectorMiss ? currentZeros + 1 : 0;
+      runLog.finishScrape(scrapeResult, selectorMiss);
       const nextStatus = newZeros >= 3 ? 'selector_broken' : 'online';
 
       const nowIso = new Date().toISOString();
@@ -290,6 +296,7 @@ async function scanSinglePortal(
     const err = asErrorLike(errCaught);
     console.error(`[Crawler] Error scanning portal ${portal.id}:`, err.message || err);
     const errorCode = classifyScraperError(err);
+    runLog.setOutcome('error', errorCode);
     updatePortalHealth(portal.id, {
       status: 'error',
       last_scan_at: new Date().toISOString(),
@@ -299,6 +306,7 @@ async function scanSinglePortal(
     });
     return errorCode === 'TIMEOUT' || errorCode === 'NETWORK_UNREACHABLE' ? 'network_error' : 'other_error';
   } finally {
+    runLog.save();
     activeSet.delete(portal.name);
     activeScanState.completePortal(totalPortals, Array.from(activeSet));
   }

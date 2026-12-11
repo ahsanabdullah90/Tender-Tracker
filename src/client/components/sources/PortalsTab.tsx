@@ -3,6 +3,7 @@ import { Plus, Search } from 'lucide-react';
 import type { PortalHealth } from '../../../shared/types';
 import { Button, EmptyState, FIELD_INPUT_CLASS, Panel, Tabs } from '../../ui';
 import { formatRelativeAge } from '../../utils/format';
+import { usePortalActivity } from '../../utils/usePortalActivity';
 import { PortalCredentialsModal } from '../PortalCredentialsModal';
 import { SourcesScreenProps } from './shared';
 import { PORTAL_STATE_ORDER, portalState } from './portals/portalHelpers';
@@ -34,7 +35,12 @@ export function PortalsTab(
   const [view, setView] = useState<'all' | 'attention' | 'working'>('all');
   const [query, setQuery] = useState('');
 
+  // Refetch the activity numbers when a scan finishes (a portal's last check time changes).
+  const activity = usePortalActivity(true, portals.map(p => `${p.portal_id}:${p.last_scan_at ?? ''}`).join('|'));
+  const activityById = new Map((activity ?? []).map(a => [a.portal_id, a]));
+
   const working = portals.filter(p => portalState(p) === 'working').length;
+  const unchecked = portals.filter(p => portalState(p) === 'unchecked').length;
   const attentionCount = portals.filter(p => portalState(p) !== 'working').length;
   const latestSuccess = portals
     .map(p => p.last_success_at)
@@ -63,6 +69,7 @@ export function PortalsTab(
     <PortalRow
       key={p.portal_id}
       portal={p}
+      activity={activityById.get(p.portal_id)}
       verifying={verifyingIds.has(p.portal_id)}
       onLaunchHitl={id => {
         props.onLaunchHitl(id);
@@ -96,6 +103,7 @@ export function PortalsTab(
             <span className="font-semibold text-ink">
               {working} of {portals.length} portals are working.
             </span>
+            {unchecked > 0 && <> {unchecked} not checked yet.</>}
             {latestSuccess && <> {formatRelativeAge(latestSuccess, { prefix: 'Last success' })}.</>} Add or remove
             provincial and federal portals at any time.
           </p>

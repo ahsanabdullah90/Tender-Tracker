@@ -16,6 +16,7 @@ import {
 import { releaseExpiredLeases } from '../db/repositories/ingestJobsRepo.js';
 import { cleanExpiredFilteredTenders } from '../db/repositories/filteredTendersRepo.js';
 import { pruneOldAiUsageLogs } from '../db/repositories/aiUsageRepo.js';
+import { pruneOldPortalScanRuns } from '../db/repositories/portalScanRunsRepo.js';
 import { pruneOrphanAgencyNames } from '../db/repositories/agencyHistoryRepo.js';
 import { retryPendingFilePurges, reconcileDossiers, ReconcileResult } from './dossierStore.js';
 import { canRunHeavyNetworkTask } from './networkMonitor.js';
@@ -175,6 +176,7 @@ export function runRetentionCycle(
     cleanExpiredFilteredTenders();
     pruneOldDailyVisionCounters(7);
     pruneOldAiUsageLogs(AI_USAGE_LOG_RETENTION_DAYS);
+    pruneOldPortalScanRuns(90);
     pruneOrphanAgencyNames();
   }
 

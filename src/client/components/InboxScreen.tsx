@@ -40,7 +40,7 @@ import { InboxDashboard } from './inbox/InboxDashboard';
 import { CategoryBackBar } from './inbox/CategoryBackBar';
 import { useInboxTriage } from './inbox/useInboxTriage';
 import { priorityScore } from './inbox/priority';
-import { isOtherCategoryTender, passSeenTargets } from './inbox/inboxDashboardModel';
+import { passSeenTargets } from './inbox/inboxDashboardModel';
 import { useInboxHome } from './inbox/useInboxHome';
 import { useReviewView } from './inbox/useReviewView';
 import { InboxViewTabs } from './inbox/InboxViewTabs';
@@ -57,7 +57,6 @@ export function InboxScreen(props: InboxScreenProps) {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [runwayOpen, toggleRunway] = useDeadlineStripOpen();
   const [selectedId, setSelectedId] = useState<string | null>(props.focusId ?? null);
-  const [selectedPortalId, setSelectedPortalId] = useState<string>('All');
   const [selectedRunwayDate, setSelectedRunwayDate] = useState<string | null>(null);
   const [showClosedTenders, setShowClosedTenders] = useState(false);
   const [unreadOnly, setUnreadOnly] = useState(false);
@@ -121,7 +120,7 @@ export function InboxScreen(props: InboxScreenProps) {
     onSearchChange: props.onSearchChange,
     setSortBy
   });
-  const { otherOnly, setOtherOnly, shownTopPicks, setHomeView } = home;
+  const { otherOnly, setOtherOnly, shownTopPicks, setHomeView, selectedPortalId, setSelectedPortalId } = home;
   const showDashboard = home.showDashboard && !inReview;
 
   // A focus request (from the command palette or Today) is an event from the parent: apply it, then
@@ -142,10 +141,8 @@ export function InboxScreen(props: InboxScreenProps) {
   }, [focusId, tenders, onFocusConsumed, setHomeView, setView]);
 
   const listTenders = inReview ? review.reviewTenders : inboxTenders;
-  const activeTenders = useMemo(
-    () => (otherOnly ? listTenders.filter(t => isOtherCategoryTender(t, tracks)) : listTenders),
-    [listTenders, otherOnly, tracks]
-  );
+  const { scopeTenders } = home;
+  const activeTenders = useMemo(() => scopeTenders(listTenders), [listTenders, scopeTenders]);
   const runwayCount = useMemo(() => countRunwayTenders(activeTenders), [activeTenders]);
 
   const portalNameById = useMemo(() => buildPortalNameMap(props.portals), [props.portals]);
@@ -239,7 +236,7 @@ export function InboxScreen(props: InboxScreenProps) {
 
   const activeFilters =
     (selectedTrack !== 'All' ? 1 : 0) +
-    (otherOnly ? 1 : 0) +
+    (otherOnly || home.removedPortalsOnly ? 1 : 0) +
     (selectedPortalId !== 'All' ? 1 : 0) +
     (selectedRunwayDate !== null ? 1 : 0) +
     (bookmarkedOnly ? 1 : 0) +
@@ -283,6 +280,7 @@ export function InboxScreen(props: InboxScreenProps) {
     setSelectedRunwayDate(null);
     if (selectedTrack !== 'All') props.onSelectTrack('All');
     setOtherOnly(false);
+    home.setRemovedPortalsOnly(false);
     if (bookmarkedOnly) props.onToggleBookmarked();
     if (corrigendumOnly) props.onToggleCorrigendum();
     if (unreadOnly) setUnreadOnly(false);
@@ -326,7 +324,7 @@ export function InboxScreen(props: InboxScreenProps) {
 
       {props.startOnDashboard && !showDashboard && !inReview && (
         <CategoryBackBar
-          title={otherOnly ? 'Other' : selectedTrack !== 'All' ? selectedTrack : 'All tenders'}
+          title={home.listTitle(id => portalNameById.get(id) ?? id)}
           onBack={() => home.goHome('dashboard')}
           seenCount={seenToPass.length}
           onPassSeen={() => bulk.requestBulk('passSeen', seenToPass)}
@@ -395,6 +393,7 @@ export function InboxScreen(props: InboxScreenProps) {
         <InboxDashboard
           topPicks={home.topPicks}
           categories={home.categories}
+          byPortal={home}
           now={now}
           onOpenTender={id => {
             setHomeView('list');

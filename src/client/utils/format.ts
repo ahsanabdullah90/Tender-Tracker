@@ -87,6 +87,11 @@ export function isPortalOffline(p: PortalHealth): boolean {
   return p.status === 'selector_broken' || p.status === 'error' || p.access_mode === 'offline_broken';
 }
 
+/** Working = scanned at least once and not blocked; a never-checked portal is "Not checked yet" (UI-3). */
+export function isPortalWorking(p: PortalHealth): boolean {
+  return Boolean(p.last_scan_at) && p.status !== 'hitl_required' && !isPortalOffline(p);
+}
+
 /** Pipeline status as the board names it (the OneDrive stage folder names), for chips outside the board. */
 export function pipelineStatusLabel(status: OpportunityStatus): string {
   if (status === 'Under Review') return 'To Be Decided';

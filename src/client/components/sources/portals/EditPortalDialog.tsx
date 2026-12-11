@@ -66,6 +66,22 @@ export function EditPortalDialog({ editor, onRequestDelete, onOpenCredentials }:
             placeholder="https://..."
           />
         </Field>
+        <Field
+          label="Warn if quiet for more than N days"
+          hint="1 to 90 days. Leave blank to learn it from how often this portal posts."
+        >
+          <input
+            type="number"
+            min={1}
+            max={90}
+            step={1}
+            inputMode="numeric"
+            value={form.quiet_after_days}
+            onChange={e => setForm({ ...form, quiet_after_days: e.target.value })}
+            className={`${FIELD_INPUT_CLASS} w-32`}
+            placeholder="Learned"
+          />
+        </Field>
         {healMessage && <div className="rounded-lg bg-surface-2 px-3 py-2 text-xs text-ink-muted">{healMessage}</div>}
         {editError && <div className="rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger">{editError}</div>}
         <div className="flex flex-wrap items-center gap-2">
