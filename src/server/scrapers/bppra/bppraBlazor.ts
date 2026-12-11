@@ -2,7 +2,7 @@ import { PortalDefinition } from '../../domain/portalList.js';
 import { HUMAN_CHROME_HEADERS } from '../baseScraper.js';
 import { launchHeadlessChromium } from '../playwrightEngine.js';
 import type { Browser, Page, Response as PwResponse, Route } from 'playwright';
-import { shouldEarlyStopKnownPage, KnownTenderStopEntry } from '../scraperUtils.js';
+import { pagesFromShowingText, shouldEarlyStopKnownPage, KnownTenderStopEntry } from '../scraperUtils.js';
 import { RawScrapedItem } from '../parserHelpers.js';
 import { asErrorLike } from '../../../shared/errors.js';
 import { mergeParsedItems, parseBppraPageHtml } from './bppraListing.js';
@@ -32,7 +32,13 @@ export async function fetchBppraBlazorPages(
   maxPages: number,
   knownMap: Map<string, KnownTenderStopEntry> | null | undefined,
   timeoutMs: number
-): Promise<{ items: RawScrapedItem[]; pagesScanned: number; hitlRequired?: boolean; isLoginRequired?: boolean }> {
+): Promise<{
+  items: RawScrapedItem[];
+  pagesScanned: number;
+  pagesAvailable?: number;
+  hitlRequired?: boolean;
+  isLoginRequired?: boolean;
+}> {
   let browser: Browser | null = null;
   try {
     browser = await launchHeadlessChromium();
@@ -167,6 +173,7 @@ export async function fetchBppraBlazorPages(
 
     // Page 1
     const page1Html = await page.content();
+    const pagesAvailable = pagesFromShowingText(await readShowingText(page));
     const page1Parsed = parseBppraPageHtml(page1Html, portal);
     pagesScanned++;
     if (page1Parsed.hitlRequired || page1Parsed.isLoginRequired) {
@@ -209,7 +216,7 @@ export async function fetchBppraBlazorPages(
       }
     }
 
-    return { items: collected, pagesScanned };
+    return { items: collected, pagesScanned, pagesAvailable };
   } finally {
     if (browser) {
       await browser.close().catch(() => {});

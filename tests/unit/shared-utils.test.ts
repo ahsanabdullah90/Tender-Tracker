@@ -6,7 +6,13 @@ import { saveManualDossier } from '../../src/server/services/dossierManager.js';
 import { inferDocType } from '../../src/server/services/dossierStore.js';
 import { documentJobPriority, JOB_PRIORITY } from '../../src/server/db/repositories/ingestJobsRepo.js';
 import { initDatabase } from '../../src/server/db/index.js';
-import { isAuctionOrDisposalTender, shouldEarlyStopKnownPage } from '../../src/server/scrapers/scraperUtils.js';
+import {
+  detectListingPageCount,
+  isAuctionOrDisposalTender,
+  isClosedItem,
+  pagesFromShowingText,
+  shouldEarlyStopKnownPage
+} from '../../src/server/scrapers/scraperUtils.js';
 import { maskApiKey, decodeBase64Payload } from '../../src/server/routes/routeUtils.js';
 
 describe('Phase 3A consolidated shared utilities', () => {
@@ -103,5 +109,29 @@ describe('Phase 3A consolidated shared utilities', () => {
     expect(sanitizeOriginUrl('javascript:alert(1)')).toBe('');
     expect(sanitizeOriginUrl('ftp://files.example.org/a.pdf', 'https://fallback.test')).toBe('https://fallback.test');
     expect(sanitizeOriginUrl('/relative/path', 'https://fallback.test')).toBe('https://fallback.test');
+  });
+});
+
+describe('listing page counts and closed items', () => {
+  it('reads the page count from query links, ASP.NET pagers and "Showing a to b of N" text', () => {
+    const query = { kind: 'query' as const, param: 'page', maxPages: 5 };
+    expect(detectListingPageCount('<a href="/viewall?page=2">2</a><a href="/viewall?page=319">Last</a>', query)).toBe(
+      319
+    );
+    expect(
+      detectListingPageCount(`<a href="javascript:__doPostBack('gv','Page$7')">7</a>`, {
+        kind: 'postback',
+        maxPages: 5
+      })
+    ).toBe(7);
+    expect(pagesFromShowingText('Showing 1 to 100 of 412 entries')).toBe(5);
+    expect(detectListingPageCount('<p>no pager here</p>', query)).toBeUndefined();
+  });
+
+  it('treats a tender as closed only after its closing day ends in Pakistan time', () => {
+    const nowMs = Date.parse('2026-12-11T10:00:00Z');
+    expect(isClosedItem({ closingDate: '2026-12-11' }, nowMs)).toBe(false);
+    expect(isClosedItem({ closingDate: '2026-12-10' }, nowMs)).toBe(true);
+    expect(isClosedItem({ closingDate: null }, nowMs)).toBe(false);
   });
 });

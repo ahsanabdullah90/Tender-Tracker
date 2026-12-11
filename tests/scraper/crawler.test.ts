@@ -318,26 +318,8 @@ describe('Crawler Engine & Scraper Pipeline', () => {
       expect(result.items.length).toBe(0);
     });
 
-    it('parses NDMA .tender-card, FDE h3.package-title, PSDF .inner-advertisement-listing-box, and PSEB PDF links', () => {
-      // 1. NDMA .tender-card
-      const ndmaPortal = PORTAL_DEFINITIONS.find(p => p.id === 'ndma')!;
-      const ndmaHtml = `
-        <div class="tender-card">
-          <div class="tender-card__title">
-            <a href="/storage/tenders/Solar_System_RFP.pdf">Provision and Installation of Solar System</a>
-          </div>
-          <div class="tender-card__meta" data-label="Opening Date">15 Oct, 2026</div>
-          <div class="tender-card__meta" data-label="Submission Date">30 Oct, 2026</div>
-        </div>
-      `;
-      const ndmaRes = parsePortalHtml(ndmaHtml, ndmaPortal);
-      expect(ndmaRes.items.length).toBe(1);
-      expect(ndmaRes.items[0].title).toBe('Provision and Installation of Solar System');
-      expect(ndmaRes.items[0].closingDate).toContain('2026-10-30');
-      expect(ndmaRes.items[0].publishDate).toContain('2026-10-15');
-      expect(ndmaRes.items[0].attachmentUrls).toContain('https://ndma.gov.pk/storage/tenders/Solar_System_RFP.pdf');
-
-      // 2. FDE h3.package-title
+    it('parses FDE h3.package-title, PSDF .inner-advertisement-listing-box, and PSEB PDF links', () => {
+      // 1. FDE h3.package-title
       const fdePortal = PORTAL_DEFINITIONS.find(p => p.id === 'fde')!;
       const fdeHtml = `
         <div class="card">
@@ -353,7 +335,7 @@ describe('Crawler Engine & Scraper Pipeline', () => {
       expect(fdeRes.items[0].closingDate).toBeNull();
       expect(fdeRes.items[0].publishDate).toContain('2026-08-22');
 
-      // 3. PSDF .inner-advertisement-listing-box
+      // 2. PSDF .inner-advertisement-listing-box
       const psdfPortal = PORTAL_DEFINITIONS.find(p => p.id === 'psdf')!;
       const psdfHtml = `
         <div class="inner-advertisement-listing-box">
@@ -370,7 +352,7 @@ describe('Crawler Engine & Scraper Pipeline', () => {
       expect(psdfRes.items[0].title).toBe('Hiring of Training Service Providers for Youth Skills');
       expect(psdfRes.items[0].attachmentUrls?.[0]).toContain('Notice.png');
 
-      // 4. PSEB Elementor PDF links with generic "Click to view" label
+      // 3. PSEB Elementor PDF links with generic "Click to view" label
       const psebPortal = PORTAL_DEFINITIONS.find(p => p.id === 'pseb')!;
       const psebHtml = `
         <div class="e-con">
@@ -384,27 +366,7 @@ describe('Crawler Engine & Scraper Pipeline', () => {
       expect(psebRes.items[0].title).toBe('RFP for Purchase of Stationery Items');
       expect(psebRes.items[0].closingDate).toContain('2026-09-25');
 
-      // 5. Ignite / PEEF table rows where first link is "Download" and dates use ordinals/Month DD, YYYY
-      const ignitePortal = PORTAL_DEFINITIONS.find(p => p.id === 'ignite')!;
-      const igniteHtml = `
-        <table>
-          <tbody>
-            <tr>
-              <td>Tender Notice - Provision of Solar Inverters</td>
-              <td>Jun 30th 2026</td>
-              <td>Jul 16th 2026</td>
-              <td><a href="/wp-content/uploads/solar_rfp.pdf">Download</a></td>
-            </tr>
-          </tbody>
-        </table>
-      `;
-      const igniteRes = parsePortalHtml(igniteHtml, ignitePortal);
-      expect(igniteRes.items.length).toBe(1);
-      expect(igniteRes.items[0].title).toBe('Tender Notice - Provision of Solar Inverters');
-      expect(igniteRes.items[0].publishDate).toContain('2026-06-30');
-      expect(igniteRes.items[0].closingDate).toContain('2026-07-16');
-
-      // 6. Unauthenticated login_required portal with login.php link
+      // 4. Unauthenticated login_required portal with login.php link
       const tsPortal = {
         ...PORTAL_DEFINITIONS.find(p => p.id === 'tender_services')!,
         accessMode: 'login_required' as const
@@ -1309,41 +1271,13 @@ describe('Crawler Engine & Scraper Pipeline', () => {
       const fetchSpy = vi.fn().mockResolvedValue(emptyPageHtml);
       configureCrawlerPorts({ fetchHtml: fetchSpy });
 
-      await startCrawlerScan('peef', true);
+      await startCrawlerScan('psda', true);
 
       // Should only fetch the primary tendersUrl once, never crawling homepage/candidates on 0-item scan
       expect(fetchSpy).toHaveBeenCalledTimes(1);
-      const peefHealth = getPortalHealthList().find(p => p.portal_id === 'peef');
-      expect(peefHealth?.tenders_url).toBe('https://peef.org.pk/tenders');
-      expect(peefHealth?.last_error_message).toContain('0 tenders found on page — check website URL manually');
-    });
-
-    it('parses Ignite table rows without creating a fake <article> wrapper mega-row', () => {
-      const igniteHtml = `
-        <article class="post-page">
-          <h2>Tender Notice</h2>
-          <table>
-            <tbody>
-              <tr>
-                <td>1</td>
-                <td><a href="https://ignite.org.pk/wp-content/uploads/rfp-cloud.pdf">RFP for National Cloud Infrastructure</a></td>
-                <td>15-11-2026</td>
-                <td>30-11-2026</td>
-              </tr>
-              <tr>
-                <td>2</td>
-                <td><a href="https://ignite.org.pk/wp-content/uploads/rfp-cyber.pdf">Hiring of Cybersecurity Audit Firm</a></td>
-                <td>16-11-2026</td>
-                <td>05-12-2026</td>
-              </tr>
-            </tbody>
-          </table>
-        </article>
-      `;
-      const ignitePortal = PORTAL_DEFINITIONS.find(p => p.id === 'ignite')!;
-      const res = parsePortalHtml(igniteHtml, ignitePortal);
-      expect(res.items.length).toBe(2);
-      expect(res.items.some(i => i.title === 'Tender Notice')).toBe(false);
+      const psdaHealth = getPortalHealthList().find(p => p.portal_id === 'psda');
+      expect(psdaHealth?.tenders_url).toBe('https://psda.punjab.gov.pk/tenders');
+      expect(psdaHealth?.last_error_message).toContain('0 tenders found on page — check website URL manually');
     });
 
     it('parses PSDF dropdown PDFs and lazy-loaded images while skipping evaluation reports and old archives', () => {
@@ -1384,24 +1318,8 @@ describe('Crawler Engine & Scraper Pipeline', () => {
       expect(res.items[1].attachmentUrls).toEqual(['https://psdf.org.pk/wp-content/uploads/2026/10/umeed-ad.jpg']);
     });
 
-    it('filters NDMA evaluation reports, normalizes double slashes, and supports FDE WPDM & UNGM rows', () => {
-      // 1. NDMA
-      const ndmaHtml = `
-        <div class="tender-card">
-          <div class="tender-card__title"><a href="https://www.ndma.gov.pk//storage/tender/eval-1.pdf">Technical Evaluation Report for Relief Tents</a></div>
-        </div>
-        <div class="tender-card">
-          <div class="tender-card__title"><a href="https://www.ndma.gov.pk//storage/tender/nit-solar.pdf">Procurement of Emergency Solar Generators</a></div>
-          <div data-label="Closing">25-11-2026</div>
-        </div>
-      `;
-      const ndmaPortal = PORTAL_DEFINITIONS.find(p => p.id === 'ndma')!;
-      const ndmaRes = parsePortalHtml(ndmaHtml, ndmaPortal);
-      expect(ndmaRes.items.length).toBe(1);
-      expect(ndmaRes.items[0].title).toBe('Procurement of Emergency Solar Generators');
-      expect(ndmaRes.items[0].directUrl).toBe('https://www.ndma.gov.pk/storage/tender/nit-solar.pdf');
-
-      // 2. FDE WPDM
+    it('supports FDE WPDM & UNGM rows', () => {
+      // 1. FDE WPDM
       const fdeHtml = `
         <div class="card">
           <h3 class="package-title"><a href="https://fde.gov.pk/download/supply-of-science-kits/">20-11-2026, Supply of Science Kits for Model Colleges</a></h3>
@@ -1415,7 +1333,7 @@ describe('Crawler Engine & Scraper Pipeline', () => {
         'https://fde.gov.pk/download/supply-of-science-kits/?wpdmdl=4512'
       );
 
-      // 3. UNGM
+      // 2. UNGM
       const futureDeadline = new Date(Date.now() + 14 * 86400000);
       const ungmMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
       const futureUngmDeadline = `${String(futureDeadline.getUTCDate()).padStart(2, '0')}-${ungmMonths[futureDeadline.getUTCMonth()]}-${futureDeadline.getUTCFullYear()}`;
@@ -2502,6 +2420,41 @@ describe('Crawler Engine & Scraper Pipeline', () => {
       expect(fetched).toHaveLength(4);
       expect(deepRes.pagesScanned).toBe(4);
       expect(deepRes.items).toHaveLength(8);
+    });
+
+    it('closed-page stop: GB board reads past closed pages until two closed pages in a row, and reports pages', async () => {
+      const def = {
+        ...PORTAL_DEFINITIONS.find(p => p.id === 'gilgit')!,
+        pagination: { kind: 'query' as const, param: 'page', maxPages: 9, quickMaxPages: 9, stopAfterClosedPages: 2 }
+      };
+      const card = (n: number, close: string) =>
+        `<div class="job-post-item"><div class="job-post-item-header"><h3>Construction of School Block ${n}</h3></div>` +
+        `<a class="btn-primary" href="https://gbppra.gov.pk/procurementdetails/${n}">View</a>` +
+        `<span class="text-success">01-11-2026</span><span class="text-danger">${close}</span></div>`;
+      const makePage = (nums: number[], close: string) =>
+        nums.map(n => card(n, close)).join('') + '<a href="?page=2">2</a><a href="?page=319">319</a>';
+      const pages: Record<number, string> = {
+        1: makePage([1, 2], '20-12-2099'),
+        2: makePage([3, 4], '20-12-2020'),
+        3: makePage([5, 6], '20-12-2099'),
+        4: makePage([7, 8], '20-12-2020'),
+        5: makePage([9, 10], '20-12-2020'),
+        6: makePage([11, 12], '20-12-2099')
+      };
+      const listingFetches: number[] = [];
+      configureCrawlerPorts({
+        fetchHtml: vi.fn().mockImplementation(async (url: string) => {
+          if (url.includes('/procurementdetails/')) return '<html></html>';
+          const page = Number(url.match(/page=(\d+)/)?.[1] ?? 1);
+          listingFetches.push(page);
+          return pages[page] ?? '';
+        })
+      });
+
+      const res = await scrapePortal(def, { depth: 'quick' });
+      expect(listingFetches).toEqual([1, 2, 3, 4, 5]);
+      expect(res.pagesScanned).toBe(5);
+      expect(res.pagesAvailable).toBe(5);
     });
 
     it('Plan D: classifies scraper error codes deterministically and bounds concurrent worker pool', async () => {

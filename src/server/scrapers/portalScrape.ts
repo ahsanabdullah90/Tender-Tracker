@@ -31,7 +31,12 @@ import {
 import { shouldTriggerAutoHeal, healPortalConnection, isValidHealedTendersUrl, sanitizeBaseOrigin } from './healer.js';
 import { launchHeadlessChromium, type PlaywrightManager } from './playwrightEngine.js';
 import type { Browser } from 'playwright';
-import { resolvePaginationMaxPages, shouldEarlyStopKnownPage } from './scraperUtils.js';
+import {
+  detectListingPageCount,
+  isClosedItem,
+  resolvePaginationMaxPages,
+  shouldEarlyStopKnownPage
+} from './scraperUtils.js';
 import { asErrorLike, type ErrorLike } from '../../shared/errors.js';
 
 /**
@@ -83,12 +88,9 @@ export async function scrapePortal(
       const page = await context.newPage();
       await page.goto(portal.tendersUrl, { waitUntil: 'domcontentloaded', timeout: 25000 });
       await page
-        .waitForSelector(
-          'table, .job-post-item, .notice-table, .tableRow.dataRow, .tender-card, .searchstax-tender-result, .searchstax-search-result, a[href*=".pdf"]',
-          {
-            timeout: portal.id === 'adb' ? 10000 : 6000
-          }
-        )
+        .waitForSelector('table, .job-post-item, .notice-table, .tableRow.dataRow, .tender-card, a[href*=".pdf"]', {
+          timeout: 6000
+        })
         .catch(() => {});
       html = await page.content();
       await browser.close();
@@ -202,9 +204,16 @@ export async function scrapePortal(
   const depth: ScanDepth = options?.depth === 'deep' ? 'deep' : 'quick';
   const maxPages = resolvePaginationMaxPages(portal, depth, 1);
   let pagesScanned = 1;
+  // Pages holding open tenders: a closed-page stop or the last page proves it, otherwise the pager's count.
+  const shownPages = detectListingPageCount(html, portal.pagination);
+  const stopAfterClosed = portal.pagination?.stopAfterClosedPages ?? 0;
+  let closedRun = stopAfterClosed > 0 && result.items.every(it => isClosedItem(it)) ? 1 : 0;
+  let readAllOpenPages = !shownPages || shownPages <= 1;
   if (portal.pagination && maxPages > 1 && !result.hitlRequired && result.items.length > 0) {
+    readAllOpenPages = false;
     const seenUrls = new Set(result.items.map(it => (it.directUrl || it.title).toLowerCase()));
-    const knownMap = depth === 'quick' ? getKnownTenderMapForPortal(portal.id) : null;
+    // A closed-page stop must reach past already-known pages, so it skips the known-page early stop.
+    const knownMap = depth === 'quick' && !stopAfterClosed ? getKnownTenderMapForPortal(portal.id) : null;
     let currentPageHtml = html;
     let currentCookies = responseCookies;
 
@@ -246,6 +255,7 @@ export async function scrapePortal(
         const cleanPageItems = sanitizeScrapedItems(pageParsed.items, portal);
         if (cleanPageItems.length === 0) {
           // Stop on empty page (Rule 1: empty later page never triggers Auto-Heal or counts towards zero yields)
+          readAllOpenPages = true;
           break;
         }
 
@@ -260,9 +270,21 @@ export async function scrapePortal(
         }
 
         if (newOnThisPage === 0) {
+          readAllOpenPages = true;
           break; // Stop when page yields only items already seen
         }
         pagesScanned++;
+        if (stopAfterClosed > 0) {
+          closedRun = cleanPageItems.every(it => isClosedItem(it)) ? closedRun + 1 : 0;
+          if (closedRun >= stopAfterClosed) {
+            readAllOpenPages = true;
+            break;
+          }
+        }
+        if (shownPages && page >= shownPages) {
+          readAllOpenPages = true;
+          break;
+        }
         if (shouldEarlyStopKnownPage(cleanPageItems, knownMap, { threshold: 1, keyMode: 'urlOrTitle' })) {
           // Quick scan caught up to already-indexed unchanged pages in SQLite
           break;
@@ -274,6 +296,8 @@ export async function scrapePortal(
     }
   }
   result.pagesScanned = pagesScanned;
+  // At least one more page when a closed-page board hit its page cap while still finding open tenders.
+  result.pagesAvailable = readAllOpenPages ? pagesScanned : stopAfterClosed > 0 ? pagesScanned + 1 : shownPages;
 
   // Enrich dates for undated items from detail pages (e.g. WPDM / FDE cards where dates exist on detail page)
   await enrichUndatedItemsFromDetailPages(result.items, portal, url => activePorts.fetchHtml(url));

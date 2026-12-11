@@ -67,7 +67,7 @@ describe('Retention Lifecycle Daemon', () => {
         domain_tracks, matched_keywords, match_score, publish_date, closing_date,
         description, status_notes, pipeline_status, passed_at
       ) VALUES (?, ?, 'Passed Old Tender', 'Org 1', 'epads', 'Federal PPRA', 'https://example.com/1',
-        '[]', '["keyword1"]', 85, '2026-10-01', '2026-12-01',
+        '[]', '["keyword1"]', 85, '2026-10-01', '2099-12-01',
         'Detailed tender description', 'Interesting notes', 'Passed', datetime('now', '-5 minutes'))
     `
     ).run(tenderPassedOld, tenderPassedOld);
@@ -88,7 +88,7 @@ describe('Retention Lifecycle Daemon', () => {
         domain_tracks, matched_keywords, match_score, publish_date, closing_date,
         description, status_notes, pipeline_status, passed_at
       ) VALUES (?, ?, 'Passed Fresh Tender', 'Org 2', 'epads', 'Federal PPRA', 'https://example.com/2',
-        '[]', '["keyword2"]', 85, '2026-10-01', '2026-12-01',
+        '[]', '["keyword2"]', 85, '2026-10-01', '2099-12-01',
         'Fresh tender description', 'Fresh notes', 'Passed', datetime('now', '-30 seconds'))
     `
     ).run(tenderPassedFresh, tenderPassedFresh);

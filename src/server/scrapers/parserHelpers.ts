@@ -34,6 +34,8 @@ export interface ScrapeResult {
   wafBlocked?: boolean;
   isLoginRequired?: boolean;
   pagesScanned?: number;
+  /** Listing pages that hold open tenders, when the portal shows it (undefined = unknown). */
+  pagesAvailable?: number;
   /** The items came from the AI list fallback because the selectors found none (SCR-4). */
   usedAiFallback?: boolean;
 }

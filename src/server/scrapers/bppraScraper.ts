@@ -145,6 +145,7 @@ export async function scrapeBppraPortal(
   const items: RawScrapedItem[] = [];
   const seen = new Set<string>();
   let pagesScanned = 0;
+  let pagesAvailable: number | undefined;
   let hitlRequired = false;
   let isLoginRequired = false;
 
@@ -157,6 +158,7 @@ export async function scrapeBppraPortal(
       timeoutMs
     );
     pagesScanned += blazorRes.pagesScanned;
+    pagesAvailable = blazorRes.pagesAvailable;
     if (blazorRes.hitlRequired) hitlRequired = true;
     if (blazorRes.isLoginRequired) isLoginRequired = true;
     mergeParsedItems(items, seen, blazorRes.items);
@@ -196,6 +198,7 @@ export async function scrapeBppraPortal(
     items,
     hitlRequired: items.length === 0 ? hitlRequired : false,
     isLoginRequired: items.length === 0 ? isLoginRequired : false,
-    pagesScanned: Math.max(1, pagesScanned)
+    pagesScanned: Math.max(1, pagesScanned),
+    pagesAvailable
   };
 }
