@@ -1,6 +1,6 @@
 # 13. Quality Standard & Requirements Register
 
-**Last updated:** 2026-12-09 · **Applies to:** v1.9.0 · **Register re-checked:** 2026-12-04 (every enforcing file and test named below exists in the code, and each named function was confirmed in the file cited; `MATCH-10` was replaced by the AI tender fit check on 2026-12-08 by operator decision; status changes since 2026-11-13 are recorded in [`12-decisions-and-changelog.md`](./12-decisions-and-changelog.md))
+**Last updated:** 2026-12-11 · **Applies to:** v1.9.0 · **Register re-checked:** 2026-12-04 (every enforcing file and test named below exists in the code, and each named function was confirmed in the file cited; `MATCH-10` was replaced by the AI tender fit check on 2026-12-08 by operator decision; status changes since 2026-11-13 are recorded in [`12-decisions-and-changelog.md`](./12-decisions-and-changelog.md))
 
 ## 1. Purpose and authority
 
