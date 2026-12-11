@@ -64,7 +64,8 @@ function truncateBeforeNonSubmissionContext(after: string): string {
   return nonSubMatch ? sameLine.slice(0, nonSubMatch.index) : sameLine;
 }
 
-function combineDateAndTime(dateStr: string, after: string, before: string = ''): string | null {
+/** Reads a date string, adding the time of day written just after (or before) it. */
+export function combineDateAndTime(dateStr: string, after: string, before: string = ''): string | null {
   const iso = parseDateString(dateStr);
   if (!iso) return null;
   // If the date already carried a time, keep it.

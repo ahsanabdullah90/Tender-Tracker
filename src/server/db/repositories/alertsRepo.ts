@@ -186,6 +186,71 @@ export function recordEarlierDeadlineAlert(
   return 'added';
 }
 
+interface TenderAlertRow {
+  id: string;
+  status: string;
+  applied_at_detection: number | null;
+  proposed_changes: string | null;
+}
+
+function sameProposal(a: AlertFieldChange, b: AlertFieldChange): boolean {
+  if (a.field !== b.field) return false;
+  if (a.field === 'closing_date') return sameDeadlineDay(a.new_iso, b.new_iso);
+  const norm = (v: string | null | undefined) => (v ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+  return norm(a.new_value) === norm(b.new_value);
+}
+
+/**
+ * Records the changes read from a corrigendum file as alert lines (docs/10 "Alerts"). A line the
+ * operator already decided, or one already waiting, is dropped. The rest join the newest pending
+ * alert that has not been applied (for example the one a re-scan opened for the same notice), or
+ * else become a new pending alert. Nothing is written into the tender.
+ */
+export function recordCorrigendumFieldAlert(
+  tenderId: string,
+  changes: AlertFieldChange[]
+): 'added' | 'merged' | 'skipped' {
+  return db.transaction(() => writeCorrigendumFieldAlert(tenderId, changes))();
+}
+
+function writeCorrigendumFieldAlert(tenderId: string, changes: AlertFieldChange[]): 'added' | 'merged' | 'skipped' {
+  const rows = db
+    .prepare(
+      `SELECT id, status, applied_at_detection, proposed_changes FROM corrigendum_logs
+        WHERE tender_id = ? ORDER BY detected_at DESC, id DESC`
+    )
+    .all(tenderId) as TenderAlertRow[];
+  const known = rows.map(r => ({ row: r, changes: safeJsonParse<AlertFieldChange[]>(r.proposed_changes, []) }));
+  const fresh = changes.filter(c => !known.some(k => k.changes.some(existing => sameProposal(existing, c))));
+  if (fresh.length === 0) return 'skipped';
+
+  const target = known.find(k => k.row.status === 'pending' && k.row.applied_at_detection !== 1);
+  if (target) {
+    // A newer reading of the same field replaces the waiting line; operator decisions match by field.
+    const merged = [...target.changes.filter(c => !fresh.some(f => f.field === c.field)), ...fresh];
+    db.prepare('UPDATE corrigendum_logs SET proposed_changes = ? WHERE id = ?').run(
+      JSON.stringify(merged),
+      target.row.id
+    );
+    db.prepare('UPDATE tenders SET has_corrigendum = 1, viewed = 0 WHERE id = ?').run(tenderId);
+    return 'merged';
+  }
+
+  const deadline = fresh.find(c => c.field === 'closing_date');
+  const later =
+    Boolean(deadline?.old_iso && deadline.new_iso) &&
+    new Date(deadline!.new_iso!).getTime() > new Date(deadline!.old_iso!).getTime();
+  insertPendingAlert({
+    tenderId,
+    changeType: deadline ? (later ? 'deadline_extension' : 'deadline_moved_earlier') : 'scope_revision',
+    previousValue: deadline ? deadline.old_value : null,
+    newValue: deadline ? deadline.new_value : fresh.map(c => `${c.label}: ${c.new_value}`).join('; '),
+    changes: fresh,
+    appliedAtDetection: false
+  });
+  return 'added';
+}
+
 /** A scope corrigendum with the same text was already decided: a re-scan seeing it again is not news. */
 export function hasDecidedScopeAlert(tenderId: string, description: string): boolean {
   return Boolean(

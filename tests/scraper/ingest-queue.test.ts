@@ -200,7 +200,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
       expect((db.prepare('SELECT COUNT(*) c FROM deleted_tenders').get() as any).c).toBe(1);
     });
 
-    it('a corrigendum that moves the deadline earlier is applied and flagged, not deleted, and survives retention', async () => {
+    it('a corrigendum that moves the deadline earlier waits in Alerts, is flagged, not deleted, and survives retention', async () => {
       const rfp = 'https://x.pk/uploads/RFP-Servers.pdf';
       const corr = 'https://x.pk/uploads/Corrigendum-Servers.pdf';
       serveDocuments({
@@ -232,8 +232,11 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
       expect(t).not.toBeNull();
       expect(t.needs_review).toBe(1);
       expect(t.review_reason).toMatch(/^deadline_moved_earlier/);
-      expect(t.deadline_source).toBe('corrigendum_doc');
-      expect(new Date(t.closing_date!).getTime()).toBeLessThan(Date.now());
+      // The earlier date waits in Alerts (one alert, its deadline line) until accepted.
+      expect(new Date(t.closing_date!).getTime()).toBeGreaterThan(Date.now());
+      const alerts = listAlerts({ status: 'pending', tenderId: id });
+      expect(alerts).toHaveLength(1);
+      expect(alerts[0].changes.find(c => c.field === 'closing_date')?.new_iso).toBeTruthy();
       expect(getExpiredUnreviewedTenderIds(0, 100)).not.toContain(id);
     });
 

@@ -10,6 +10,7 @@ import {
 } from '../db/repositories/tendersRepo.js';
 import { isRejectedDeadline } from '../db/repositories/alertsRepo.js';
 import { findCanonicalMatch } from './deduplicator.js';
+import { proposeCorrigendumChanges } from './corrigendumAlerts.js';
 import { deleteTenders } from '../db/repositories/tenderLifecycleRepo.js';
 import { getMatchTracks } from '../db/repositories/trackRulesRepo.js';
 import { DocumentExtractionResult } from './documentExtractor.js';
@@ -26,7 +27,8 @@ import { Tender } from '../../shared/types.js';
  * The one place a document reading is applied to a stored tender (docs/16 B3). Used by the
  * background worker, the "Fetch documents" action and the "Analyze"/"Refresh" actions, so all
  * of them follow the same rules:
- *  - later deadline wins; a corrigendum may move it earlier but the tender is then flagged;
+ *  - later deadline wins; a corrigendum's new deadline, bid opening, pre-bid meeting, bid security
+ *    and other changes wait in Alerts until accepted (an earlier one also flags the tender);
  *  - only a trustworthy document date auto-expires a tender, never on the deadline day itself,
  *    and never a bookmarked, flagged or triaged tender;
  *  - deadline provenance (source, confidence) is updated with every deadline change;
@@ -85,6 +87,14 @@ export function applyDocumentResultToTender(
   let needsReview = resolved.needsReview;
   let reviewReason = resolved.reviewReason;
   let deadlineChanged = false;
+  // A corrigendum's new deadline waits in Alerts with its other changes until accepted (docs/10).
+  const isCorrigendum = source === 'corrigendum_doc';
+  const holdDeadline =
+    isCorrigendum &&
+    Boolean(tender.closing_date) &&
+    Boolean(resolved.closingDate) &&
+    resolved.closingDate !== tender.closing_date;
+  if (isCorrigendum) proposeCorrigendumChanges(tender, result);
 
   if (resolved.closingDate && resolved.closingDate !== tender.closing_date) {
     // A date read from page text (not a document) may fill in or extend a deadline, but never
@@ -95,7 +105,7 @@ export function applyDocumentResultToTender(
       needsReview = false;
       reviewReason = null;
     }
-    const acceptable = !rejected && (fromDocument || !resolved.isExpired);
+    const acceptable = !rejected && !holdDeadline && (fromDocument || !resolved.isExpired);
     if (acceptable) {
       const formatted =
         result.closingDateISO === resolved.closingDate &&
@@ -157,7 +167,7 @@ export function applyDocumentResultToTender(
 
   const provenance: Parameters<typeof setTenderProvenance>[1] = {};
   const effectiveClosingDate = updates.closing_date ?? tender.closing_date;
-  if (deadlineChanged || (!tender.deadline_source && effectiveClosingDate && resolved.closingDate)) {
+  if (deadlineChanged || (!holdDeadline && !tender.deadline_source && effectiveClosingDate && resolved.closingDate)) {
     provenance.deadline_source = resolved.source;
     provenance.deadline_confidence = resolved.confidence;
   }

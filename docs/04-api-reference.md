@@ -462,7 +462,7 @@ Each detected corrigendum or addendum is an alert (`corrigendum_logs`, see `docs
 ### `GET /api/alerts`
 
 - **Query**: `status` = `pending` (default), `done` (accepted and rejected) or `all`; optional `tenderId`.
-- **Response**: `200 OK` `{ alerts: TenderAlert[], pendingCount }`. A `TenderAlert` (`src/shared/alerts.ts`) carries the tender's title, portal, link and deadline, the `changes` (each `field`, `label`, `old_value`, `new_value`), `status`, `decided_at`, `decision_note`, `applied_at_detection`, and `notice_files` (the tender's corrigendum documents, newest first). Newest first; at most 500.
+- **Response**: `200 OK` `{ alerts: TenderAlert[], pendingCount }`. A `TenderAlert` (`src/shared/alerts.ts`) carries the tender's title, portal, link and deadline, the `changes` (each `field`, `label`, `old_value`, `new_value`; `field` is `closing_date`, `estimated_value`, `reference_no`, or a history-only `bid_opening`, `pre_bid_meeting`, `bid_security`, `other_changes` read from a corrigendum file), `status`, `decided_at`, `decision_note`, `applied_at_detection`, and `notice_files` (the tender's corrigendum documents, newest first). Newest first; at most 500.
 
 ### `GET /api/alerts/:id`
 

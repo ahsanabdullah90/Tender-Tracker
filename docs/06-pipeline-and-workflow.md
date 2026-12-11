@@ -135,7 +135,7 @@ When government agencies issue amendments or when documents are read during inge
      - `No deadline · Portal HTML only` (undated listing with no documents)
      - `Fetching documents in the background…` (`doc_fetch_status = 'pending'`)
 2. **Corrigenda Extension Logging**:
-   - When a later deadline is discovered on a re-scan or in a corrigendum document, a new entry is written to `corrigendum_logs` and `has_corrigendum` is set to `1`.
+   - When a later deadline is discovered on a re-scan or in a corrigendum document, a pending alert is written to `corrigendum_logs` and `has_corrigendum` is set to `1`; the deadline changes only when the operator accepts it in Alerts. A corrigendum document's other changes (bid opening, pre-bid meeting, bid security, other revisions) join the same alert (`services/corrigendumAlerts.ts`). A primary document's later date is still applied at once and logged as an alert to confirm.
 3. **Operator Review Flags (`needs_review = 1`)**:
    - When a corrigendum or re-scan moves a deadline to an earlier calendar day (`deadline_moved_earlier`), cancels a tender (`corrigendum_cancelled`) or suggests an uncertain past deadline (`uncertain_past_deadline`), the tender is flagged with `needs_review = 1`.
    - Flagged tenders sort to the top of both the **Inbox** and their **Pipeline** stage column, display a red `Review` chip, and are protected from automatic retention expiry until the operator clicks **Confirm** (`PATCH /api/tenders/:id/review`) or **Pass** / **Pass as cancelled**.
