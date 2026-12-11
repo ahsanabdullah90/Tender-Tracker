@@ -10,7 +10,7 @@ This document tracks **open work and active operational monitoring**. All histor
 
 **Open now:**
 
-- **M&R and PKR 25M exclusions, structured summaries (on branch `feat/tender-filters-summaries`, awaiting merge):** exclusions built (`MATCH-12`, details in `docs/12`). Next on the same branch: one structured Summary of at most 500 words per tender, and World Bank notices keeping their full text.
+- **M&R and PKR 25M exclusions, structured summaries (on branch `feat/tender-filters-summaries`, awaiting merge):** exclusions (`MATCH-12`) and the structured Summary (`SUM-1`) built, details in `docs/12`. Waiting for the operator to look at real examples before merging.
 
 - **Provincial portals first, Phase A (merged into `main` 2026-12-11):** 7 portals removed, SPPRA template-document links fixed and cleaned on startup, 60 MB file limit, KP read from EPADS, GB read past closed pages, and `pages_available` stored per portal (details in `docs/12`). Remaining: restart the app (migration `v19` and the SPPRA cleanup run once).
 

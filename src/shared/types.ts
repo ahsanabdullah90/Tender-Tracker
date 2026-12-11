@@ -1,7 +1,9 @@
 import type { TenderFitFields } from './tenderFit.js';
 import type { OpportunityStatus } from './tenderStatus.js';
+import type { TenderSummary } from './tenderSummary.js';
 
 export * from './tenderStatus.js';
+export type { TenderSummary } from './tenderSummary.js';
 
 export type DocType =
   'notice' | 'bidding-document' | 'rfp' | 'boq' | 'tor' | 'drawings' | 'corrigendum' | 'clarification' | 'other';
@@ -138,6 +140,7 @@ export interface Tender extends TenderFitFields {
   review_reason?: string | null;
   attachment_urls?: string[];
   bid_brief?: BidBrief | null;
+  structured_summary?: TenderSummary | null; // SUM-1; not in list summaries
   gap_report?: GapReport | null;
   /** Set when the operator brought the tender back from the Filtered out list, or moved it out of Review. */
   restored_at?: string | null;

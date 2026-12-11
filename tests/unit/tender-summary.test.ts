@@ -1,0 +1,117 @@
+import { describe, it, expect } from 'vitest';
+import {
+  SUMMARY_WORD_CAP,
+  buildListingSummary,
+  cleanTenderText,
+  countSummaryWords,
+  needsSummaryRefresh,
+  normalizeTenderSummary,
+  parseSummaryReply
+} from '../../src/server/domain/tenderSummary.js';
+import { isDownloadableCandidateUrl, isSiteHomeUrl } from '../../src/shared/documentUtils.js';
+import { cleanWorldBankNoticeText } from '../../src/server/scrapers/adapters/worldbankParsing.js';
+
+describe('structured tender Summary (SUM-1)', () => {
+  it('cleans HTML entities and portal chrome', () => {
+    expect(cleanTenderText('Works &ndash; Phase&nbsp;II &amp; roads')).toBe('Works – Phase II & roads');
+    expect(cleanTenderText('Please Click Here to download Adveritsement')).toBe('');
+    expect(cleanWorldBankNoticeText('<p>PULSE &ndash; Punjab&#39;s land</p>')).toBe("PULSE – Punjab's land");
+  });
+
+  it('reads a fenced AI reply, drops empty values and repeats', () => {
+    const reply =
+      '```json\n{"scope":"Design and supervision of 3 bridges in Swat.","buyer":"C&W Department","location":"N/A",' +
+      '"keyDates":["Closing: 25 Dec 2026, 11:00 AM","Closing: 25 Dec 2026, 11:00 AM"],"whoCanBid":["PEC C-3","Not stated"],' +
+      '"money":[],"howToBid":"Single Stage Two Envelope","documents":["RFP","TORs"]}\n```';
+    const s = parseSummaryReply(reply, 'documents', '2026-12-11T00:00:00.000Z');
+    expect(s).toMatchObject({
+      scope: 'Design and supervision of 3 bridges in Swat.',
+      buyer: 'C&W Department',
+      location: null,
+      keyDates: ['Closing: 25 Dec 2026, 11:00 AM'],
+      whoCanBid: ['PEC C-3'],
+      money: [],
+      howToBid: ['Single Stage Two Envelope'],
+      documents: ['RFP', 'TORs'],
+      source: 'documents'
+    });
+    expect(parseSummaryReply('not json', 'notice')).toBeNull();
+    expect(parseSummaryReply('{"scope":""}', 'notice')).toBeNull();
+  });
+
+  it('never goes over 500 words', () => {
+    const long = Array.from({ length: 8 }, (_, i) => `${'word '.repeat(30)}${i}`);
+    const s = normalizeTenderSummary(
+      { scope: 'word '.repeat(200), keyDates: long, whoCanBid: long, money: long, howToBid: long, documents: long },
+      'documents'
+    );
+    expect(s).not.toBeNull();
+    expect(countSummaryWords(s!)).toBeLessThanOrEqual(SUMMARY_WORD_CAP);
+  });
+
+  it('builds a Summary from the listing fields without AI', () => {
+    const s = buildListingSummary({
+      title: 'Solarization of BHUs',
+      organization: 'Health Department',
+      location: 'Not Specified',
+      description: 'Tender Notice | Work',
+      estimated_value: 'PKR 40 million',
+      closing_date_formatted: '25 Dec 2026',
+      bid_brief: {
+        bidSecurityAmount: '2%',
+        tenderFee: null,
+        requiredRegistrations: ['PEC C-4'],
+        requiredExperience: null,
+        deliverablesSummary: [],
+        bidMethod: 'Single Stage One Envelope'
+      },
+      documentLabels: ['Bidding Document']
+    });
+    expect(s).toMatchObject({
+      scope: 'Solarization of BHUs.',
+      buyer: 'Health Department',
+      location: null,
+      keyDates: ['Closing: 25 Dec 2026'],
+      whoCanBid: ['PEC C-4'],
+      money: ['Estimated cost: PKR 40 million', 'Bid security: 2%'],
+      howToBid: ['Single Stage One Envelope'],
+      documents: ['Bidding Document'],
+      source: 'listing'
+    });
+  });
+
+  it('splits a portal listing line into the right headings', () => {
+    const title = 'Providing LED lights in UC-13, TMC Baldia Town';
+    const s = buildListingSummary({
+      title,
+      organization: 'TMC Baldia',
+      location: null,
+      description: `${title}. ${title} | Ref: EPADS-S-1 • Department: TMC Baldia • Estimated Cost: PKR 3M (2,998,879) • Closing: 21 Dec 2026`,
+      estimated_value: null,
+      closing_date_formatted: null,
+      bid_brief: null,
+      documentLabels: []
+    });
+    expect(s?.scope).toBe('Providing LED lights in UC-13, TMC Baldia Town.');
+    expect(s?.money).toEqual(['Estimated Cost: PKR 3M (2,998,879)']);
+    expect(s?.keyDates).toEqual(['Closing: 21 Dec 2026']);
+    expect(normalizeTenderSummary({ scope: 'Works', keyDates: ['Closing: as per NIT'] }, 'notice')?.keyDates).toEqual(
+      []
+    );
+  });
+
+  it('rebuilds when real text arrives or grows', () => {
+    expect(needsSummaryRefresh(null, null, 0)).toBe(true);
+    expect(needsSummaryRefresh({ source: 'listing' }, 0, 100)).toBe(false);
+    expect(needsSummaryRefresh({ source: 'listing' }, 0, 5000)).toBe(true);
+    expect(needsSummaryRefresh({ source: 'documents' }, 5000, 5500)).toBe(false);
+    expect(needsSummaryRefresh({ source: 'documents' }, 5000, 9000)).toBe(true);
+  });
+
+  it('never treats a website home page as a document', () => {
+    expect(isSiteHomeUrl('https://pulse.gop.pk/')).toBe(true);
+    expect(isDownloadableCandidateUrl('https://www.punjab-zameen.gov.pk')).toBe(false);
+    expect(isDownloadableCandidateUrl('https://example.gov.pk/files/rfp.pdf')).toBe(true);
+    expect(isDownloadableCandidateUrl('https://example.gov.pk/?download=12')).toBe(true);
+  });
+});

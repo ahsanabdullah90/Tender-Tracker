@@ -64,9 +64,15 @@ export function isUndpSharepointDownloadUrl(url?: string | null): boolean {
   );
 }
 
+/** A website's home page (no path, no query), e.g. a buyer's site named in a notice: never a document. */
+export function isSiteHomeUrl(url: string): boolean {
+  return /^https?:\/\/[^/?#]+\/?(?:#.*)?$/i.test(url.trim());
+}
+
 export function isDownloadableCandidateUrl(url?: string | null): boolean {
   return Boolean(
     url &&
+    !isSiteHomeUrl(url) &&
     (!/\.(html?|aspx?|php|jsp)(\?|$)/i.test(url) ||
       /[?&]wpdmdl=\d+/i.test(url) ||
       /\/pdf\?file=/i.test(url) ||

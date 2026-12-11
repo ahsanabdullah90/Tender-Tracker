@@ -5,6 +5,7 @@ import { Button, Chip, FIELD_INPUT_CLASS } from '../../ui';
 import { apiMutate } from '../../utils/apiClient';
 import { buildEditForm, getTenderDocProcessingState } from './detailHelpers';
 import { HighlightedDescription } from './HighlightedDescription';
+import { StructuredSummary } from './StructuredSummary';
 
 interface DetailSummarySectionProps {
   tender: Tender;
@@ -159,6 +160,8 @@ export function DetailSummarySection({
             </Button>
           </div>
         </div>
+      ) : tender.structured_summary ? (
+        <StructuredSummary summary={tender.structured_summary} />
       ) : tender.description && tender.description.trim() ? (
         <HighlightedDescription text={tender.description} keywords={keywords} />
       ) : docState.kind === 'processing' || docState.kind === 'queued' ? (

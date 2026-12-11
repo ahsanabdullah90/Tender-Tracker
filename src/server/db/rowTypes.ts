@@ -19,6 +19,7 @@ type TenderJsonColumns =
   | 'cached_dossiers'
   | 'attachment_urls'
   | 'bid_brief'
+  | 'structured_summary'
   | 'gap_report';
 
 export type TenderRow = Omit<Tender, TenderJsonColumns> & {
@@ -27,6 +28,7 @@ export type TenderRow = Omit<Tender, TenderJsonColumns> & {
   rowid?: number;
   embedding?: Buffer | null;
   extracted_text?: string | null;
+  summary_source_chars?: number | null;
 };
 
 /** `portal_health` row. `auth_password`/`session_cookies` are sealed (`SEC-8`). */
