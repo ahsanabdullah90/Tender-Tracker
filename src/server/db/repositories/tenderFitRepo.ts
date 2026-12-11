@@ -34,9 +34,13 @@ const AWAITING_TENDERS_SQL = `FROM tenders
   WHERE COALESCE(ingestion_status, 'ready') = 'ready' AND pipeline_status = 'New Opportunity'
     AND fit_checked_at IS NULL AND portal_id != 'manual' AND slimmed_at IS NULL AND ${OPEN_SQL}`;
 
-/** Listings the operator deleted are never scored, and so never brought back. */
+/**
+ * Listings the operator deleted are never scored, and so never brought back. Nor are M&R and
+ * low-value listings (MATCH-12): the operator ruled them out, so no AI is spent on them.
+ */
 const AWAITING_LISTINGS_SQL = `FROM filtered_tenders f
   WHERE f.fit_checked_at IS NULL AND ${OPEN_SQL.replace(/closing_date/g, 'f.closing_date')}
+    AND f.reason NOT IN ('repair_maintenance', 'under_value')
     AND (f.closing_date IS NOT NULL OR julianday('now') - julianday(f.last_seen_at) <= ${UNDATED_LISTING_SEEN_DAYS})
     AND NOT EXISTS (SELECT 1 FROM tenders t WHERE t.id = f.id AND COALESCE(t.ingestion_status, 'ready') != 'awaiting_scope')
     AND NOT EXISTS (SELECT 1 FROM deleted_tenders d

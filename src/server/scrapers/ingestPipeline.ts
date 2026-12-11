@@ -50,7 +50,8 @@ import {
 } from './ingest/ingestShared.js';
 import { fetchAndReadDocumentsUpfront, orderDocumentCandidates } from './ingest/ingestDocuments.js';
 import { applyRescanToExistingTender } from './ingest/ingestRescan.js';
-import { buildScrapedTenderPayload, holdForDocumentScope } from './ingest/ingestScope.js';
+import { buildScrapedTenderPayload, filterOutExcludedListing, holdForDocumentScope } from './ingest/ingestScope.js';
+import { checkTenderExclusion } from '../domain/tenderExclusions.js';
 export {
   MAX_DOCUMENTS_PER_TENDER,
   type ProcessTenderResult,
@@ -90,6 +91,10 @@ export async function processAndSaveTender(
       matchScore: heldMatch?.matchScore
     });
   }
+
+  // 1b. The operator's exclusions (M&R work, PKR 25M or less) keep a new listing out (MATCH-12).
+  const exclusion = checkTenderExclusion(item);
+  if (exclusion) return filterOutExcludedListing(tenderId, item, portal, candidates, exclusion);
 
   // Hybrid Keyword + Semantic Matching across tracks
   const { matchedTracks, matchedKeywords, matchScore, semanticScore } = matchTracks(item, activeTracks);

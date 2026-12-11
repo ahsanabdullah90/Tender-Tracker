@@ -2,6 +2,7 @@ import path from 'path';
 import { db, generateRecordId, safeJsonParse, DOSSIERS_DIR, PROPOSALS_DIR } from '../connection.js';
 import { purgeTenderDirsOnDisk } from '../../domain/fileUtils.js';
 import { appendRemovalLog, KEEP_VISIBLE_SQL, RemovedTenderRow } from '../../domain/tenderRemoval.js';
+import type { TenderExclusionReason } from '../../domain/tenderExclusions.js';
 import { recordFilteredTender, removeFilteredTender } from './filteredTendersRepo.js';
 import { recordTenderSuppression } from './tenderSuppressionRepo.js';
 
@@ -87,7 +88,12 @@ export function releaseStaleStagingTenders(olderThanMinutes: number = 60): numbe
 export function deleteTenders(
   tenderIds: string[],
   reason: 'user' | 'auto-expired' | 'passed-aged-out' | 'no-track-match' = 'user',
-  options: { filteredReason?: 'documents_no_match' | 'documents_unread'; userNote?: string } = {}
+  options: {
+    filteredReason?: 'documents_no_match' | 'documents_unread' | TenderExclusionReason;
+    userNote?: string;
+    /** The caller already left out engaged tenders by its own rule (the MATCH-12 exclusion sweep). */
+    skipEngagedCheck?: boolean;
+  } = {}
 ): { deletedCount: number; purgedFiles: string[]; keptIds: string[] } {
   if (!tenderIds || tenderIds.length === 0) {
     return { deletedCount: 0, purgedFiles: [], keptIds: [] };
@@ -114,7 +120,7 @@ export function deleteTenders(
           if (chunk.length === 0) continue;
         }
       }
-      if (reason === 'no-track-match') {
+      if (reason === 'no-track-match' && !options.skipEngagedCheck) {
         const engaged = db
           .prepare(`SELECT id FROM tenders WHERE id IN (${chunk.map(() => '?').join(',')}) AND ${KEEP_VISIBLE_SQL}`)
           .all(...chunk) as { id: string }[];

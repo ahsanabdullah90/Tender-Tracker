@@ -15,6 +15,8 @@ import {
 } from '../db/repositories/tenderLifecycleRepo.js';
 import { releaseExpiredLeases } from '../db/repositories/ingestJobsRepo.js';
 import { cleanExpiredFilteredTenders } from '../db/repositories/filteredTendersRepo.js';
+import { getExcludedTenderIds } from '../db/repositories/exclusionSweepRepo.js';
+import type { TenderExclusionReason } from '../domain/tenderExclusions.js';
 import { pruneOldAiUsageLogs } from '../db/repositories/aiUsageRepo.js';
 import { pruneOldPortalScanRuns } from '../db/repositories/portalScanRunsRepo.js';
 import { pruneOrphanAgencyNames } from '../db/repositories/agencyHistoryRepo.js';
@@ -29,6 +31,8 @@ export interface RetentionReport {
   passedRetiredCount: number;
   purgesRetriedCount: number;
   staleAwaitingScopeDeletedCount?: number;
+  /** Untouched M&R and PKR 25M-or-less tenders moved to the Filtered out list (MATCH-12). */
+  excludedMovedCount?: number;
   reconcileResult: ReconcileResult;
   timestamp: string;
   dryRun: boolean;
@@ -144,6 +148,19 @@ export function runRetentionCycle(
       } else {
         report.staleAwaitingScopeDeletedCount = staleAwaitingScope.length;
       }
+    }
+  }
+
+  // 2b2. Move untouched M&R and low-value tenders (PKR 25M or less) to the Filtered out list
+  // (MATCH-12). Catches tenders listed before the rule and values found later in documents.
+  const excluded = getExcludedTenderIds(batchCap);
+  for (const [filteredReason, ids] of Object.entries(excluded) as [TenderExclusionReason, string[]][]) {
+    if (ids.length === 0) continue;
+    if (!isDryRun) {
+      const result = deleteTenders(ids, 'no-track-match', { filteredReason, skipEngagedCheck: true });
+      report.excludedMovedCount = (report.excludedMovedCount ?? 0) + result.deletedCount;
+    } else {
+      report.excludedMovedCount = (report.excludedMovedCount ?? 0) + ids.length;
     }
   }
 
