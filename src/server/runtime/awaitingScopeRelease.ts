@@ -29,7 +29,7 @@ export async function discoverSppraPublishedDocsForTender(tenderId: string): Pro
 
   let publishedUrls: string[];
   try {
-    publishedUrls = await fetchSppraPublishedDocuments(pdid);
+    publishedUrls = await fetchSppraPublishedDocuments(pdid, 15000, undefined, undefined, current.publish_date);
   } catch {
     return 0;
   }

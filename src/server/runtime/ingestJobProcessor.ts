@@ -25,6 +25,7 @@ import { applyDocumentResultToTender, reconcilePostDocumentDuplicate } from '../
 import { isTransientNetworkError, type NetworkMonitor } from '../services/networkMonitor.js';
 import { defaultBidFolderSync } from '../services/bidFolderSync.js';
 import { type ErrorLike, asErrorLike, reportIgnoredError } from '../../shared/errors.js';
+import { canBriefFromSource } from '../domain/tenderSourceFilter.js';
 import {
   decideAwaitingScope,
   discoverSppraPublishedDocsForTender,
@@ -170,6 +171,7 @@ export async function processJob(
     const result = await extractFromDocument(buf, doc.mimeType, doc.label || label, {
       title: current.title,
       organization: current.organization,
+      referenceNo: current.reference_no,
       allowAiCrossCheck: false,
       autoBriefIfMissing: autoBriefWanted && windowOpen,
       summaryToolId: 'auto_brief',
@@ -215,7 +217,14 @@ export async function processJob(
     const applied = applyDocumentResultToTender(getTenderById(current.id) || current, result);
     if (applied === 'expired') return { outcome: 'expired', visibleChange: true }; // tender (and its jobs) deleted
 
-    if (autoBriefWanted && !windowOpen && result.textChars >= MIN_TEXT_CHARS && !getTenderById(current.id)?.bid_brief) {
+    // Waiting for the brief window is pointless for a file the brief would never be read from.
+    if (
+      autoBriefWanted &&
+      !windowOpen &&
+      result.textChars >= MIN_TEXT_CHARS &&
+      !getTenderById(current.id)?.bid_brief &&
+      canBriefFromSource(result.extractedText, current, doc.label || label)
+    ) {
       deferJob(job.id, 30, 'Waiting for AI processing window (Auto-Brief)', 'auto_brief');
       refreshTenderDocFetchStatus(current.id);
       return { outcome: 'deferred', visibleChange: becameVisible };

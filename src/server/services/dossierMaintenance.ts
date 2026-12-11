@@ -230,9 +230,8 @@ export async function reclassifyExistingDossiersFromText(options?: {
   return { filesReclassified };
 }
 
-/** Reads a cached dossier's bytes from disk, or null if it is missing. */
 /** The saved file's path inside the tender's folder, or null when it is missing or unsafe. */
-function cachedDossierPath(tenderId: string, dossier: CachedDossier): string | null {
+export function cachedDossierPath(tenderId: string, dossier: CachedDossier): string | null {
   const filename = safeDecodeURIComponent(path.basename(dossier.localPath || ''));
   if (!filename) return null;
   const diskPath = path.resolve(DOSSIERS_DIR, tenderId, filename);

@@ -405,7 +405,8 @@ export function markDocumentJobsDoneForUrls(
 /**
  * Marks stale pending jobs as 'done' when their URL is already saved in `cached_dossiers`
  * (or detail-page discovery when cached_dossiers is already populated), and refreshes
- * `doc_fetch_status` for every affected tender. Returns how many jobs were pruned.
+ * `doc_fetch_status` for every affected tender. A tender with no stored text keeps its jobs: its
+ * saved files still need reading. Returns how many jobs were pruned.
  */
 export function pruneAlreadyCachedPendingJobs(): number {
   const rows = db
@@ -419,6 +420,7 @@ export function pruneAlreadyCachedPendingJobs(): number {
       AND COALESCE(j.last_error, '') NOT LIKE '%Vision%'
       AND t.cached_dossiers IS NOT NULL
       AND t.cached_dossiers != '[]'
+      AND length(COALESCE(t.extracted_text, '')) > 0
   `
     )
     .all() as { job_id: string; tender_id: string; url: string; label: string | null; cached_dossiers: string }[];
