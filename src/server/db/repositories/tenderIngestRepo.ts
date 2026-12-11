@@ -1,6 +1,13 @@
-﻿import { db, generateRecordId } from '../connection.js';
+import { db } from '../connection.js';
 import { normalizeReferenceNo } from '../../domain/referenceNo.js';
 import { markProposalDraftsStale } from './proposalsRepo.js';
+import {
+  hasDecidedScopeAlert,
+  insertPendingAlert,
+  isRejectedDeadline,
+  recordEarlierDeadlineAlert
+} from './alertsRepo.js';
+import { buildDeadlineChange } from '../../domain/alertChanges.js';
 import type { IngestionStatus } from './tenderLifecycleRepo.js';
 import type { CachedDossier } from '../../../shared/types.js';
 import type { SqlValue } from '../rowTypes.js';
@@ -20,7 +27,7 @@ export interface TenderProvenanceUpdate {
 }
 
 /** Updates only the provenance/review columns given (Phase 3/4). */
-export function setTenderProvenance(id: string, fields: TenderProvenanceUpdate): boolean {
+export function setTenderProvenance(id: string, update: TenderProvenanceUpdate): boolean {
   const allowed = [
     'deadline_source',
     'deadline_confidence',
@@ -28,6 +35,11 @@ export function setTenderProvenance(id: string, fields: TenderProvenanceUpdate):
     'needs_review',
     'review_reason'
   ] as const;
+  // A new "deadline moved earlier" flag becomes an alert; one the operator already rejected is dropped.
+  const rejected = update.needs_review === 1 && recordEarlierDeadlineAlert(id, update.review_reason) === 'rejected';
+  const fields: TenderProvenanceUpdate = rejected
+    ? { ...update, needs_review: undefined, review_reason: undefined }
+    : update;
   const keys = allowed.filter(k => fields[k] !== undefined);
   if (keys.length === 0) return false;
   const sql = `UPDATE tenders SET ${keys.map(k => `${k} = ?`).join(', ')} WHERE id = ?`;
@@ -56,31 +68,48 @@ export function updateTenderTracks(id: string, tracks: string[], keywords: strin
   );
 }
 
-/** Logs a deadline extension as an unacknowledged corrigendum and marks the tender amended. */
-export function recordDeadlineExtension(tenderId: string, previousFormatted: string, newFormatted: string): void {
+function currentClosingDate(tenderId: string): string | null {
+  const row = db.prepare('SELECT closing_date FROM tenders WHERE id = ?').get(tenderId) as
+    { closing_date: string | null } | undefined;
+  return row?.closing_date ?? null;
+}
+
+/**
+ * Logs a deadline extension as a pending alert (docs/10 "Alerts") and marks the tender amended.
+ * Called before the caller writes the new deadline, so the stored one is the previous deadline.
+ */
+export function recordDeadlineExtension(
+  tenderId: string,
+  previousFormatted: string,
+  newFormatted: string,
+  newIso?: string | null
+): void {
   const tx = db.transaction(() => {
-    db.prepare(
-      `
-      INSERT INTO corrigendum_logs (id, tender_id, change_type, previous_value, new_value, is_acknowledged)
-      VALUES (?, ?, 'deadline_extension', ?, ?, 0)
-    `
-    ).run(generateRecordId('corr'), tenderId, previousFormatted, newFormatted);
-    db.prepare('UPDATE tenders SET has_corrigendum = 1, viewed = 0 WHERE id = ?').run(tenderId);
-    markProposalDraftsStale(tenderId, `Deadline extended: ${previousFormatted} â†’ ${newFormatted}`);
+    insertPendingAlert({
+      tenderId,
+      changeType: 'deadline_extension',
+      previousValue: previousFormatted,
+      newValue: newFormatted,
+      changes: [buildDeadlineChange(previousFormatted, newFormatted, currentClosingDate(tenderId), newIso)],
+      appliedAtDetection: true
+    });
+    markProposalDraftsStale(tenderId, `Deadline extended: ${previousFormatted} → ${newFormatted}`);
   });
   tx();
 }
 
-/** Logs a scope revision corrigendum and marks the tender amended and unviewed. */
+/** Logs a scope revision corrigendum as a pending alert, unless the same one was already decided. */
 export function recordScopeCorrigendum(tenderId: string, description: string): void {
   const tx = db.transaction(() => {
-    db.prepare(
-      `
-      INSERT INTO corrigendum_logs (id, tender_id, change_type, previous_value, new_value, is_acknowledged)
-      VALUES (?, ?, 'scope_revision', NULL, ?, 0)
-    `
-    ).run(generateRecordId('corr'), tenderId, description);
-    db.prepare('UPDATE tenders SET has_corrigendum = 1, viewed = 0 WHERE id = ?').run(tenderId);
+    if (hasDecidedScopeAlert(tenderId, description)) return;
+    insertPendingAlert({
+      tenderId,
+      changeType: 'scope_revision',
+      previousValue: null,
+      newValue: description,
+      changes: [],
+      appliedAtDetection: false
+    });
     markProposalDraftsStale(tenderId, `Scope corrigendum: ${description.slice(0, 120)}`);
   });
   tx();
@@ -119,7 +148,7 @@ export function getKnownTenderMapForPortal(
 
 /**
  * Logs a deadline extension seen on a re-scan: updates the deadline (relabelled as a listing date),
- * marks the tender amended and writes an unacknowledged corrigendum log.
+ * marks the tender amended and writes a pending alert. A deadline the operator rejected is skipped.
  */
 export function applyDuplicateDeadlineExtension(
   id: string,
@@ -128,6 +157,9 @@ export function applyDuplicateDeadlineExtension(
   previousFormatted: string
 ): void {
   const tx = db.transaction(() => {
+    // The operator rejected this deadline in Alerts: keep the one they chose.
+    if (isRejectedDeadline(id, closingDate)) return;
+    const previousIso = currentClosingDate(id);
     db.prepare(
       `
       UPDATE tenders SET closing_date = ?, closing_date_formatted = ?, has_corrigendum = 1, viewed = 0,
@@ -136,17 +168,18 @@ export function applyDuplicateDeadlineExtension(
     `
     ).run(closingDate, formattedDate, id);
 
-    db.prepare(
-      `
-      INSERT INTO corrigendum_logs (id, tender_id, change_type, previous_value, new_value, is_acknowledged)
-      VALUES (?, ?, 'deadline_extension', ?, ?, 0)
-    `
-    ).run(generateRecordId('corr'), id, previousFormatted, formattedDate);
-    markProposalDraftsStale(id, `Deadline extended: ${previousFormatted} â†’ ${formattedDate}`);
+    insertPendingAlert({
+      tenderId: id,
+      changeType: 'deadline_extension',
+      previousValue: previousFormatted,
+      newValue: formattedDate,
+      changes: [buildDeadlineChange(previousFormatted, formattedDate, previousIso, closingDate)],
+      appliedAtDetection: true
+    });
+    markProposalDraftsStale(id, `Deadline extended: ${previousFormatted} → ${formattedDate}`);
   });
   tx();
 }
-
 /** Sets a tender's deadline and its provenance together (never one without the other). */
 export function setTenderDeadline(
   id: string,

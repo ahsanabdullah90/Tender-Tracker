@@ -141,11 +141,17 @@ export interface Tender extends TenderFitFields {
   restored_at?: string | null;
 }
 
+/** Alerts (docs/10 "Alerts"): what a corrigendum changed, and the operator's decision on it. */
+export type AlertChangeType = 'deadline_extension' | 'deadline_moved_earlier' | 'scope_revision' | 'attachment_update';
+export type AlertStatus = 'pending' | 'accepted' | 'rejected';
+
 export interface CorrigendumLog {
   id: string;
   tender_id: string;
   tender_title?: string;
-  change_type: 'deadline_extension' | 'scope_revision' | 'attachment_update';
+  change_type: AlertChangeType;
+  /** Alerts decision (docs/10 "Alerts"); is_acknowledged is 1 once it is no longer pending. */
+  status?: AlertStatus;
   previous_value: string | null;
   new_value: string;
   is_acknowledged: number;

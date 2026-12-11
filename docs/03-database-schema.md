@@ -68,8 +68,9 @@ Database initialization runs through `initDatabase(database = db)` in `src/serve
   16. `v16` (`tender_fit_check`): Adds `fit_score`, `fit_reason`, `fit_sector`, `fit_work_type` and `fit_checked_at` on `tenders` and `filtered_tenders`, plus `fit_review` and `fit_rescued` on `tenders` (`src/server/db/schemaFitMigrations.ts`, `src/server/db/repositories/tenderFitRepo.ts`).
   17. `v17` (`audit_indexes_agency_names_defer_reason`): Adds `idx_pipeline_audit_logs_tender`, `idx_corrigendum_logs_tender` (cascade deletes and retention lookups), `idx_tenders_portal` and `idx_tenders_organization`; creates `agency_names` (`organization` primary key, `norm` = `normalizeAgencyName`, `idx_agency_names_norm`), which `getAgencyHistorySummary` fills lazily for names it has not seen and queries by equality; and adds `defer_reason` on `document_ingest_jobs` (`vision` or `auto_brief`, why a job was deferred, so the worker no longer matches error text; pending jobs deferred for those reasons are backfilled from `last_error`; `src/server/db/schemaPerfMigrations.ts`).
   18. `v18` (`tender_document_chat`): Creates `tender_chat_corpus`, `tender_chat_chunks` and `tender_chat_messages` (see 4e), and moves a saved `text_ai_tool_models` entry for `auto_brief` or `scraper_heal` that still equals the old DeepSeek-first recommendation to Claude Haiku with a DeepSeek Flash backup; hand-made choices are kept (`src/server/db/schemaChatMigrations.ts`).
+  19. `v19` (`alerts_proposed_changes`): Adds `status`, `proposed_changes`, `applied_at_detection`, `decided_at` and `decision_note` to `corrigendum_logs` and `idx_corrigendum_logs_status`; unacknowledged logs become pending alerts, acknowledged ones accepted, a logged deadline extension gets its proposed deadline change, and a tender flagged `deadline_moved_earlier` gets a pending alert (`src/server/db/schemaAlertMigrations.ts`).
 - **Safety & Startup Guarantees**:
-  - **Safe Legacy `user_version = 0` Upgrade Path**: Pre-versioned production databases and legacy backups start with `PRAGMA user_version = 0`. Every `v1`–`v18` migration uses `IF NOT EXISTS`, `addColumnIfMissing`, conditional backfills (never overwriting existing `deadline_source` or `doc_fetch_status` values), and `app_settings` sentinel keys to upgrade cleanly to `LATEST_SCHEMA_VERSION` (`18`).
+  - **Safe Legacy `user_version = 0` Upgrade Path**: Pre-versioned production databases and legacy backups start with `PRAGMA user_version = 0`. Every `v1`–`v19` migration uses `IF NOT EXISTS`, `addColumnIfMissing`, conditional backfills (never overwriting existing `deadline_source` or `doc_fetch_status` values), and `app_settings` sentinel keys to upgrade cleanly to `LATEST_SCHEMA_VERSION` (`18`).
   - **Forward-Version Guard**: If `PRAGMA user_version > LATEST_SCHEMA_VERSION`, `runMigrations` refuses to start and throws immediately to prevent older application code from corrupting a newer database schema.
   - **Steady-State Fast Path**: When `PRAGMA user_version === LATEST_SCHEMA_VERSION`, `runMigrations` skips all DDL and returns `{ fromVersion: 16, toVersion: 16, applied: [], skipped: true }`.
   - **Always-Run Idempotent Catalog & Portal Syncs**: After migrations complete, `initDatabase()` always executes `seedDefaultDomainTracks(database)` (seeds default tracks only when `domain_tracks` is empty) and `seedPortalHealth(database)` (runs `INSERT OR IGNORE` respecting `deleted_portals`, repairs TLS-legacy `offline_broken` flags, enforces clean `base_url` origins, and upgrades known dead portal domains to `PORTAL_DEFINITIONS` defaults).
@@ -361,20 +362,26 @@ Other indexes: `idx_deleted_tenders_canonical`, `idx_filtered_tenders_order` and
 
 ### 2. `corrigendum_logs`
 
-Tracks detected amendments, deadline extensions, and scope changes over time.
+One row per detected change: the **Alerts** screen (`src/server/db/repositories/alertsRepo.ts`, decisions in `alertDecisionsRepo.ts`). Accepting writes the proposed changes into the tender; the decided row stays as the tender's change history.
 
-| Column            | Type      | Constraints                 | Description                                                           |
-| ----------------- | --------- | --------------------------- | --------------------------------------------------------------------- |
-| `id`              | `TEXT`    | `PRIMARY KEY`               | Unique log identifier.                                                |
-| `tender_id`       | `TEXT`    | `NOT NULL`                  | Foreign key referencing `tenders(id)`.                                |
-| `change_type`     | `TEXT`    | `NOT NULL`                  | `'deadline_extension'`, `'scope_revision'`, or `'attachment_update'`. |
-| `previous_value`  | `TEXT`    | `NULL`                      | Previous deadline date or scope value.                                |
-| `new_value`       | `TEXT`    | `NULL`                      | Newly detected value.                                                 |
-| `is_acknowledged` | `INTEGER` | `DEFAULT 0`                 | 0 if unread, 1 once cleared by operator.                              |
-| `detected_at`     | `TEXT`    | `DEFAULT CURRENT_TIMESTAMP` | Detection timestamp.                                                  |
+| Column                 | Type      | Constraints                 | Description                                                                                                                                 |
+| ---------------------- | --------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                   | `TEXT`    | `PRIMARY KEY`               | Unique log identifier.                                                                                                                      |
+| `tender_id`            | `TEXT`    | `NOT NULL`                  | Foreign key referencing `tenders(id)`.                                                                                                      |
+| `change_type`          | `TEXT`    | `NOT NULL`                  | `'deadline_extension'`, `'deadline_moved_earlier'`, `'scope_revision'`, or `'attachment_update'`.                                           |
+| `previous_value`       | `TEXT`    | `NULL`                      | Previous deadline date or scope value.                                                                                                      |
+| `new_value`            | `TEXT`    | `NULL`                      | Newly detected value.                                                                                                                       |
+| `is_acknowledged`      | `INTEGER` | `DEFAULT 0`                 | 0 while pending, 1 once decided (kept for the digest and KPI counts).                                                                       |
+| `detected_at`          | `TEXT`    | `DEFAULT CURRENT_TIMESTAMP` | Detection timestamp.                                                                                                                        |
+| `status`               | `TEXT`    | `DEFAULT 'pending'`         | `v19`: `pending`, `accepted` or `rejected`.                                                                                                 |
+| `proposed_changes`     | `TEXT`    | `DEFAULT '[]'`              | `v19`: JSON `AlertFieldChange[]` (`field`, `label`, `old_value`, `new_value`, `old_iso`/`new_iso` for the deadline; `applied`, `accepted_value` once decided). |
+| `applied_at_detection` | `INTEGER` | `DEFAULT 0`                 | `v19`: 1 when the change was already written at scan time (a later deadline); Reject then restores the previous deadline.                  |
+| `decided_at`           | `TEXT`    | `NULL`                      | `v19`: when the operator accepted or rejected it.                                                                                           |
+| `decision_note`        | `TEXT`    | `NULL`                      | `v19`: the history line shown on the tender ("Accepted by you. Submission deadline: A → B.").                                              |
+
+Index `idx_corrigendum_logs_status (status, detected_at)`. A rejected deadline is never written back by a later scan or document reading.
 
 ---
-
 ### 3. `pipeline_audit_logs`
 
 Provides an immutable audit trail whenever a tender changes status in the pipeline.

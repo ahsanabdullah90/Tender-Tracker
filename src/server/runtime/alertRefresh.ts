@@ -1,0 +1,79 @@
+/**
+ * After an addendum alert is accepted (docs/10 "Alerts"): download the notice into the tender's
+ * documents, then refresh the AI results that read them. Runs in the background, one tender at a
+ * time, and only re-runs AI work the tender already had (a missing gap report or form list is not
+ * created here), so an accepted alert costs at most one summary plus what was already in use.
+ */
+import { getTenderById, listRfpForms, markTenderForFitRecheck } from '../db/index.js';
+import { analyzeTenderById, fetchDocumentsForTender } from '../scrapers/crawlerEngine.js';
+import { hasTextAiEngine } from '../services/ocrService.js';
+import { analyzeTenderComplianceGaps } from '../services/gapAnalyzer.js';
+import { detectRfpPrescribedFormsWithAi } from '../services/rfpFormsDetector.js';
+import { reportIgnoredError } from '../../shared/errors.js';
+import type { ScanStateStore } from '../scrapers/scanState.js';
+
+let queue: Promise<void> = Promise.resolve();
+let runRefresh: (tenderId: string, scanState?: ScanStateStore) => Promise<unknown> = (id, state) =>
+  refreshTenderAfterAlert(id, state);
+const queued = new Set<string>();
+
+export interface AlertRefreshSteps {
+  documents: boolean;
+  fitMarked: boolean;
+  gaps: boolean;
+  forms: boolean;
+}
+
+/** The refresh itself; exported for tests. Each step failing is reported and the next one still runs. */
+export async function refreshTenderAfterAlert(
+  tenderId: string,
+  scanState?: ScanStateStore
+): Promise<AlertRefreshSteps> {
+  const steps: AlertRefreshSteps = { documents: false, fitMarked: false, gaps: false, forms: false };
+  try {
+    // With an AI connected, "Refresh" re-reads the portal and summarizes; without one, documents only.
+    if (hasTextAiEngine('tender_summary')) await analyzeTenderById(tenderId, { forceRefresh: true });
+    else await fetchDocumentsForTender(tenderId, { forceRefresh: true, scanState });
+    steps.documents = true;
+  } catch (err) {
+    reportIgnoredError('Alerts: refresh documents', err);
+  }
+  const tender = getTenderById(tenderId);
+  if (!tender) return steps;
+  steps.fitMarked = markTenderForFitRecheck(tenderId);
+  try {
+    if (tender.gap_report && typeof tender.gap_report === 'object') {
+      steps.gaps = Boolean(await analyzeTenderComplianceGaps(tenderId));
+    }
+  } catch (err) {
+    reportIgnoredError('Alerts: refresh compliance gaps', err);
+  }
+  try {
+    if (listRfpForms(tenderId).length > 0) {
+      await detectRfpPrescribedFormsWithAi(tenderId);
+      steps.forms = true;
+    }
+  } catch (err) {
+    reportIgnoredError('Alerts: refresh RFP forms', err);
+  }
+  return steps;
+}
+
+/** Queues the refresh; a tender already waiting is not queued twice. Returns false when it was. */
+export function queueAlertRefresh(tenderId: string, scanState?: ScanStateStore): boolean {
+  if (queued.has(tenderId)) return false;
+  queued.add(tenderId);
+  queue = queue
+    .then(() => runRefresh(tenderId, scanState))
+    .then(
+      () => undefined,
+      err => reportIgnoredError('Alerts: refresh', err)
+    )
+    .finally(() => queued.delete(tenderId));
+  return true;
+}
+
+/** Tests replace the refresh so accepting an addendum never reaches a portal or an AI. Passing null restores it. */
+export function setAlertRefreshRunnerForTests(fn: ((tenderId: string) => Promise<unknown>) | null): void {
+  runRefresh = fn ?? ((id, state) => refreshTenderAfterAlert(id, state));
+}

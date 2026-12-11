@@ -8,6 +8,7 @@ import {
   getTenderExtractedText,
   mergeDuplicateTenders
 } from '../db/repositories/tendersRepo.js';
+import { isRejectedDeadline } from '../db/repositories/alertsRepo.js';
 import { findCanonicalMatch } from './deduplicator.js';
 import { deleteTenders } from '../db/repositories/tenderLifecycleRepo.js';
 import { getMatchTracks } from '../db/repositories/trackRulesRepo.js';
@@ -88,7 +89,13 @@ export function applyDocumentResultToTender(
   if (resolved.closingDate && resolved.closingDate !== tender.closing_date) {
     // A date read from page text (not a document) may fill in or extend a deadline, but never
     // set an already-past one.
-    const acceptable = fromDocument || !resolved.isExpired;
+    // A deadline the operator rejected in Alerts is never written back (docs/10 "Alerts").
+    const rejected = isRejectedDeadline(tender.id, resolved.closingDate);
+    if (rejected && reviewReason?.startsWith('deadline_moved_earlier')) {
+      needsReview = false;
+      reviewReason = null;
+    }
+    const acceptable = !rejected && (fromDocument || !resolved.isExpired);
     if (acceptable) {
       const formatted =
         result.closingDateISO === resolved.closingDate &&
@@ -100,7 +107,8 @@ export function applyDocumentResultToTender(
         recordDeadlineExtension(
           tender.id,
           tender.closing_date_formatted || formatClosingDate(tender.closing_date),
-          formatted
+          formatted,
+          resolved.closingDate
         );
       }
       updates.closing_date = resolved.closingDate;
