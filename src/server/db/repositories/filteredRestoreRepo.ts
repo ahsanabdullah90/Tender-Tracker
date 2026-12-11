@@ -124,6 +124,8 @@ export function returnMatchingFilteredTenders(
     SELECT f.id, f.canonical_id, f.title, f.organization, f.description, f.reference_no, f.portal_name, f.closing_date
     FROM filtered_tenders f
     WHERE NOT EXISTS (SELECT 1 FROM tenders t WHERE t.id = f.id)
+      -- M&R and low-value listings stay out whatever the keywords say (MATCH-12).
+      AND f.reason NOT IN ('repair_maintenance', 'under_value')
       AND (f.closing_date IS NULL OR julianday(f.closing_date) IS NULL OR julianday(f.closing_date) >= julianday('now'))
       AND NOT EXISTS (
         SELECT 1 FROM deleted_tenders d

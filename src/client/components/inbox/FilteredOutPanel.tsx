@@ -15,7 +15,9 @@ export const FILTERED_REASON_LABELS: Record<FilteredReason, string> = {
   ignore_word: 'Stopped by an ignore word',
   documents_no_match: 'No keyword matched in the listing or its documents',
   documents_unread: 'No keyword matched and its documents could not be read',
-  keywords_changed: 'Stopped matching after a keyword change'
+  keywords_changed: 'Stopped matching after a keyword change',
+  repair_maintenance: 'Repair or maintenance work (M&R)',
+  under_value: 'Estimated value is PKR 25 million or less'
 };
 
 function formatClosing(iso: string | null): string {

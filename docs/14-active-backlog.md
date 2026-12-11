@@ -10,6 +10,8 @@ This document tracks **open work and active operational monitoring**. All histor
 
 **Open now:**
 
+- **M&R and PKR 25M exclusions, structured summaries (merged into `main` 2026-12-11):** exclusions (`MATCH-12`) and the structured Summary (`SUM-1`), details in `docs/12`. Remaining: restart the app (migration `v22` runs once; the retention cycle then moves the excluded tenders and Summaries fill in ten tenders every two minutes). Not yet done: skipping unrelated files (such as an SPPRA pay order) when a Summary is written.
+
 - **Provincial portals first, Phase A (merged into `main` 2026-12-11):** 7 portals removed, SPPRA template-document links fixed and cleaned on startup, 60 MB file limit, KP read from EPADS, GB read past closed pages, and `pages_available` stored per portal (details in `docs/12`). Remaining: restart the app (migration `v19` and the SPPRA cleanup run once).
 
 - **Portal health, Phase B (merged into `main` 2026-12-11):** scan history (`portal_scan_runs`, `v21`), `GET /api/portals/activity` with one health state per portal, Inbox **By portal** tiles, new Portals-page numbers, chips and 14-day strip, Today **Portal watch** line, Blocked/Quiet tray notice and digest line, and a per-portal quiet override (details in `docs/12`). Remaining: restart the app (migration `v21` runs once); Quiet thresholds learn from 60 days of first-seen dates and use category defaults until a portal has 5 active days.

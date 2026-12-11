@@ -7,6 +7,7 @@ import { reclassifyExistingDossiersFromText } from '../services/dossierStore.js'
 import { runRetentionCycle } from '../services/retention.js';
 import { backfillModelEmbeddings } from '../services/embeddingBackfill.js';
 import { runTenderFitCheck } from '../services/tenderFit.js';
+import { runTenderSummaries } from '../services/tenderSummary.js';
 import { recordPortalWatchChanges } from '../services/portalWatch.js';
 import { drainDocumentQueue, recoverFailedSppraDocumentJobs, type WorkerReport } from './ingestWorker.js';
 import { defaultNetworkMonitor, type NetworkMonitor } from '../services/networkMonitor.js';
@@ -37,6 +38,8 @@ export interface SchedulerPorts {
   sendDigestEmail: (config: SmtpDeliveryConfig, payload: DigestSummary) => Promise<void>;
   /** The AI tender fit check (does nothing outside DeepSeek's off-peak hours). */
   runTenderFitCheck: () => Promise<unknown>;
+  /** Builds missing or out-of-date structured Summaries (SUM-1), a few per call. */
+  runTenderSummaries: () => Promise<unknown>;
 }
 
 export interface SchedulerControllerOptions {
@@ -60,7 +63,8 @@ function filterDefinedSchedulerPorts(overrides?: Partial<SchedulerPorts>): Parti
       : {}),
     ...(overrides.sendDigestWebhook !== undefined ? { sendDigestWebhook: overrides.sendDigestWebhook } : {}),
     ...(overrides.sendDigestEmail !== undefined ? { sendDigestEmail: overrides.sendDigestEmail } : {}),
-    ...(overrides.runTenderFitCheck !== undefined ? { runTenderFitCheck: overrides.runTenderFitCheck } : {})
+    ...(overrides.runTenderFitCheck !== undefined ? { runTenderFitCheck: overrides.runTenderFitCheck } : {}),
+    ...(overrides.runTenderSummaries !== undefined ? { runTenderSummaries: overrides.runTenderSummaries } : {})
   };
 }
 
@@ -107,6 +111,7 @@ export class SchedulerController {
       runRetentionCycle: opts => runRetentionCycle(opts),
       backfillModelEmbeddings: (limit?: number) => backfillModelEmbeddings(limit),
       runTenderFitCheck: () => runTenderFitCheck({ scanState: this.scanState }),
+      runTenderSummaries: () => runTenderSummaries(),
       drainDocumentQueue: (opts?: { maxBatches?: number; batchSize?: number; concurrency?: number }) =>
         drainDocumentQueue(opts, {
           scanState: this.scanState,
@@ -231,6 +236,7 @@ export class SchedulerController {
             return;
           }
           await this.ports.drainDocumentQueue();
+          await this.ports.runTenderSummaries();
         } catch (err) {
           console.warn('[Tender Tracker Scheduler] Document queue error:', err);
         } finally {

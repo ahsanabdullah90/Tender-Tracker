@@ -3,6 +3,7 @@ import type { FilteredReason } from '../../../shared/filteredTypes.js';
 import { RawScrapedItem } from '../portalParsers.js';
 import { PortalDefinition } from '../../domain/portalList.js';
 import { isGenericListing } from '../../domain/trackMatcher.js';
+import type { TenderExclusion } from '../../domain/tenderExclusions.js';
 import { formatClosingDate, normalizeExtractedDate, inferPublishDateFromUrl } from '../../domain/dateParser.js';
 import {
   isTenderSuppressed,
@@ -131,6 +132,28 @@ function recordFilteredListing(
   } catch (err) {
     reportIgnoredError('FilteredOut', err);
   }
+}
+
+/**
+ * A new listing under the operator's exclusions (M&R work, or PKR 25M or less; MATCH-12) goes on
+ * the Filtered out list with that reason, without a download. Closed listings are skipped.
+ */
+export function filterOutExcludedListing(
+  tenderId: string,
+  item: RawScrapedItem,
+  portal: PortalDefinition,
+  candidates: string[],
+  exclusion: TenderExclusion
+): ProcessTenderResult {
+  const normalizedClosing = item.closingDate ? normalizeExtractedDate(item.closingDate) : null;
+  const closingMs = normalizedClosing ? new Date(normalizedClosing).getTime() : NaN;
+  if (!isNaN(closingMs) && closingMs < Date.now()) return NOT_MATCHED;
+  recordFilteredListing(tenderId, item, portal, candidates, normalizedClosing, {
+    reason: exclusion.reason,
+    detail: exclusion.detail,
+    hadWantedWord: false
+  });
+  return NOT_MATCHED;
 }
 
 /**

@@ -4,15 +4,22 @@
  * Re-exported from tendersRepo.ts.
  */
 import { db, safeJsonParse } from '../connection.js';
-import type { Tender, BidBrief } from '../../../shared/types.js';
+import type { Tender, BidBrief, TenderSummary } from '../../../shared/types.js';
 import { ACTIVE_UNEXPIRED_SQL, NOT_FIT_REVIEW_SQL, NOT_STAGING_SQL } from './tenderLifecycleRepo.js';
 import { computeTextSemanticSimilarity } from '../../domain/embeddingService.js';
 import type { TenderRow, SqlValue } from '../rowTypes.js';
 
 export function mapTenderRow(row: TenderRow): Tender {
-  const { rowid: _rowid, embedding: _embedding, extracted_text: _extractedText, ...rest } = row;
+  const {
+    rowid: _rowid,
+    embedding: _embedding,
+    extracted_text: _extractedText,
+    summary_source_chars: _summaryChars,
+    ...rest
+  } = row;
   return {
     ...rest,
+    structured_summary: safeJsonParse<TenderSummary | null>(row.structured_summary, null),
     secondary_sources: safeJsonParse(row.secondary_sources, []),
     domain_tracks: safeJsonParse(row.domain_tracks, []),
     matched_keywords: safeJsonParse(row.matched_keywords, []),
@@ -76,6 +83,7 @@ const TENDER_LIST_COLUMNS = [
   'needs_review',
   'review_reason',
   'bid_brief',
+  'structured_summary',
   'gap_report',
   'restored_at',
   'fit_score',
@@ -89,9 +97,9 @@ const TENDER_LIST_COLUMNS = [
   'updated_at'
 ].join(', ');
 
-/** Summary projection: the list columns without the heavy brief and gap-report JSON. */
+/** Summary projection: the list columns without the heavy brief, Summary and gap-report JSON. */
 const TENDER_SUMMARY_COLUMNS = TENDER_LIST_COLUMNS.split(', ')
-  .filter(col => col !== 'bid_brief' && col !== 'gap_report')
+  .filter(col => col !== 'bid_brief' && col !== 'structured_summary' && col !== 'gap_report')
   .join(', ');
 
 /** Below this many SQL matches, a natural-language search also tries semantic similarity. */
@@ -112,7 +120,7 @@ export interface TenderListFilters {
   excludeExpired?: boolean;
   /** Return at most this many tenders (after search). */
   limit?: number;
-  /** `summary` leaves out `bid_brief` and `gap_report` (the detail call returns them). */
+  /** `summary` leaves out `bid_brief`, `structured_summary` and `gap_report` (the detail call returns them). */
   fields?: 'full' | 'summary';
 }
 

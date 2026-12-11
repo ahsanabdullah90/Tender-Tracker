@@ -6,7 +6,10 @@ export const FILTERED_REASONS = [
   'ignore_word',
   'documents_no_match',
   'documents_unread',
-  'keywords_changed'
+  'keywords_changed',
+  // Operator exclusions (MATCH-12): repair and maintenance works, and tenders of PKR 25M or less.
+  'repair_maintenance',
+  'under_value'
 ] as const;
 export type FilteredReason = (typeof FILTERED_REASONS)[number];
 

@@ -162,8 +162,10 @@ describe('Portal contract tests', () => {
     const fdePortal = PORTAL_DEFINITIONS.find(p => p.id === 'fde')!;
     const fdeListingHtml = fs.readFileSync(path.join(FIXTURES, 'fde', 'page.html'), 'utf8');
     const detailHtml = fs.readFileSync(path.join(FIXTURES, 'fde_detail', 'page.html'), 'utf8');
-    const firstItem = parsePortalHtml(fdeListingHtml, fdePortal).items[0];
-    expect(firstItem).toBeDefined();
+    const parsedItem = parsePortalHtml(fdeListingHtml, fdePortal).items[0];
+    expect(parsedItem).toBeDefined();
+    // The fixture's renovation title is M&R work, which MATCH-12 keeps out of the Inbox.
+    const firstItem = { ...parsedItem, title: parsedItem.title.replace(/^RENOVATION OF/i, 'UPGRADATION OF') };
 
     const catchAll = [
       {

@@ -1,6 +1,7 @@
 import { isDownloadableCandidateUrl } from '../../../shared/documentUtils.js';
 import { endOfPktDayMs } from '../../../shared/pktDate.js';
 import { parseDateString } from '../../domain/dateParser.js';
+import { decodeHtmlEntities } from '../../domain/tenderSummary.js';
 import { isValidReferenceNo } from '../../domain/referenceNo.js';
 import { RawScrapedItem, isNonBidEvaluationOrPlanTitle } from '../parserHelpers.js';
 import { isAuctionOrDisposalTender } from '../scraperUtils.js';
@@ -142,18 +143,13 @@ export function extractWorldBankLocation(
  */
 export function cleanWorldBankNoticeText(html?: string | null): string {
   if (!html) return '';
-  return html
+  const plain = html
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<\s*(?:br|\/p|\/div|\/li|\/tr|\/h[1-6])\b[^>]*>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#(?:39|x27);/gi, "'")
-    .replace(/[ \t]+/g, ' ')
+    .replace(/<[^>]+>/g, ' ');
+  return decodeHtmlEntities(plain)
+    .replace(/[ \t ]+/g, ' ')
     .replace(/\n\s*\n+/g, '\n')
     .trim()
     .slice(0, 16_000);
