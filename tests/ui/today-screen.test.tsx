@@ -3,6 +3,7 @@ import { render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from '../../src/client/App.js';
 import { TodayScreen, type TodayScreenProps } from '../../src/client/components/TodayScreen.js';
+import { AlertsNavProvider } from '../../src/client/components/alerts/AlertsContext.js';
 import {
   closingWithinDays,
   describeVaultWarning,
@@ -74,7 +75,7 @@ const stats = {
   hitlRequiredCount: 1
 };
 
-function renderToday(overrides: Partial<TodayScreenProps> = {}) {
+function renderToday(overrides: Partial<TodayScreenProps> = {}, openAlerts = vi.fn()) {
   const props: TodayScreenProps = {
     stats,
     tenders: [],
@@ -83,14 +84,17 @@ function renderToday(overrides: Partial<TodayScreenProps> = {}) {
     vaultWarnings: [],
     vaultWarningCount: 0,
     onOpenTender: vi.fn(),
-    onAcknowledgeCorrigendum: vi.fn(),
     onLaunchHitl: vi.fn(),
     onOpenPortals: vi.fn(),
     onOpenInbox: vi.fn(),
     onOpenVault: vi.fn(),
     ...overrides
   };
-  render(<TodayScreen {...props} />);
+  render(
+    <AlertsNavProvider pending={props.corrigenda} openAlerts={openAlerts}>
+      <TodayScreen {...props} />
+    </AlertsNavProvider>
+  );
   return props;
 }
 
@@ -168,7 +172,7 @@ describe('TodayScreen', () => {
     expect(within(kpis).getByText('72')).toBeInTheDocument();
     expect(within(kpis).getByText('Closing in 72 hours')).toBeInTheDocument();
     expect(within(kpis).getByText('In pipeline')).toBeInTheDocument();
-    expect(within(kpis).getByText('Amendments to review')).toBeInTheDocument();
+    expect(within(kpis).getByText('Changes waiting in Alerts')).toBeInTheDocument();
     await user.click(within(kpis).getByRole('button', { name: /Portals online/ }));
     expect(props.onOpenPortals).toHaveBeenCalledTimes(1);
   });
@@ -177,7 +181,7 @@ describe('TodayScreen', () => {
     renderToday();
     expect(screen.getByText(/Nothing you are following closes in the next 7 days/)).toBeInTheDocument();
     expect(screen.getByText(/No new matching tenders in the last 24 hours/)).toBeInTheDocument();
-    expect(screen.getByText('No unacknowledged amendments.')).toBeInTheDocument();
+    expect(screen.getByText('No corrigenda or addenda waiting.')).toBeInTheDocument();
     expect(screen.getByText('All portals are responding.')).toBeInTheDocument();
     expect(screen.getByText(/No certificates expired or expiring within 30 days/)).toBeInTheDocument();
   });
@@ -199,26 +203,30 @@ describe('TodayScreen', () => {
     expect(props.onOpenTender).toHaveBeenCalledWith('n1');
   });
 
-  it('acknowledges amendments and opens the amended tender', async () => {
+  it('sends amendments to Alerts and opens the amended tender', async () => {
     const user = userEvent.setup();
-    const props = renderToday({
-      corrigenda: [
-        {
-          id: 'corr-1',
-          tender_id: 't-9',
-          tender_title: 'Water filtration plant',
-          change_type: 'deadline_extension',
-          previous_value: '01/12/2026',
-          new_value: '15/12/2026',
-          is_acknowledged: 0,
-          detected_at: new Date(NOW).toISOString()
-        }
-      ]
-    });
+    const openAlerts = vi.fn();
+    const props = renderToday(
+      {
+        corrigenda: [
+          {
+            id: 'corr-1',
+            tender_id: 't-9',
+            tender_title: 'Water filtration plant',
+            change_type: 'deadline_extension',
+            previous_value: '01/12/2026',
+            new_value: '15/12/2026',
+            is_acknowledged: 0,
+            detected_at: new Date(NOW).toISOString()
+          }
+        ]
+      },
+      openAlerts
+    );
     const card = screen.getByTestId('today-amendments');
     expect(within(card).getByText(/01\/12\/2026 → 15\/12\/2026/)).toBeInTheDocument();
-    await user.click(within(card).getByRole('button', { name: 'Acknowledge' }));
-    expect(props.onAcknowledgeCorrigendum).toHaveBeenCalledWith('corr-1');
+    await user.click(within(card).getByRole('button', { name: 'Review' }));
+    expect(openAlerts).toHaveBeenCalledWith('t-9');
     await user.click(within(card).getByRole('button', { name: 'Water filtration plant' }));
     expect(props.onOpenTender).toHaveBeenCalledWith('t-9');
   });
@@ -260,7 +268,6 @@ describe('TodayScreen', () => {
         vaultWarnings={[]}
         vaultWarningCount={0}
         onOpenTender={vi.fn()}
-        onAcknowledgeCorrigendum={vi.fn()}
         onLaunchHitl={vi.fn()}
         onOpenPortals={vi.fn()}
         onOpenInbox={vi.fn()}
@@ -280,7 +287,6 @@ describe('TodayScreen', () => {
         vaultWarnings={[]}
         vaultWarningCount={0}
         onOpenTender={vi.fn()}
-        onAcknowledgeCorrigendum={vi.fn()}
         onLaunchHitl={vi.fn()}
         onOpenPortals={vi.fn()}
         onOpenInbox={vi.fn()}

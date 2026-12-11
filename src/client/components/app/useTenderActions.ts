@@ -11,14 +11,12 @@ const KPI_REFRESH_COALESCE_MS = 2000;
 
 export interface TenderActionDeps {
   setTenders: Dispatch<SetStateAction<Tender[]>>;
-  fetchTenders: () => Promise<void>;
   fetchKpis: () => Promise<void>;
-  fetchCorrigenda: () => Promise<void>;
   toast: ToastApi;
 }
 
 /** Tender actions shared by Today, Inbox, Pipeline and the stand-alone tender panel. */
-export function useTenderActions({ setTenders, fetchTenders, fetchKpis, fetchCorrigenda, toast }: TenderActionDeps) {
+export function useTenderActions({ setTenders, fetchKpis, toast }: TenderActionDeps) {
   const kpiRefresh = useMemo(() => createCoalescer(() => void fetchKpis(), KPI_REFRESH_COALESCE_MS), [fetchKpis]);
   useEffect(() => () => kpiRefresh.cancel(), [kpiRefresh]);
 
@@ -73,18 +71,6 @@ export function useTenderActions({ setTenders, fetchTenders, fetchKpis, fetchCor
     }
   };
 
-  const acknowledgeCorrigendum = async (logId: string) => {
-    try {
-      await apiMutate(`/api/corrigenda/${logId}/acknowledge`, 'POST');
-      void fetchCorrigenda();
-      void fetchKpis();
-      void fetchTenders();
-    } catch (err) {
-      console.error('Failed to acknowledge corrigendum:', err);
-      toast.error("Couldn't acknowledge the amendment", errorMessageOf(err));
-    }
-  };
-
   const tenderUpdated = (updated: Tender) => setTenders(prev => prev.map(t => (t.id === updated.id ? updated : t)));
 
   const tenderDeleted = useCallback(
@@ -101,7 +87,6 @@ export function useTenderActions({ setTenders, fetchTenders, fetchKpis, fetchCor
     markViewed,
     saveNotes,
     setResultDate,
-    acknowledgeCorrigendum,
     tenderUpdated,
     tenderDeleted
   };

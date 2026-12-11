@@ -70,7 +70,6 @@ describe('fit-to-window shell', () => {
         corrigendumOnly={false}
         onToggleCorrigendum={vi.fn()}
         onStatusChange={vi.fn().mockResolvedValue(undefined)}
-        onAcknowledgeCorrigendum={vi.fn().mockResolvedValue(undefined)}
         onSaveNotes={vi.fn().mockResolvedValue(undefined)}
         onToggleBookmark={vi.fn()}
       />

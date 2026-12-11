@@ -38,7 +38,7 @@ describe('Upgrade 4.3: tray toast dispatcher (scripts/tray-app.ps1)', () => {
       $r3 = Get-ToastAlertInfo -Alerts $a -SeenIds $seen -LastCorrigendaCount $r2.CorrigendaCount
       $a.enabled = $false
       $r4 = Get-ToastAlertInfo -Alerts $a -SeenIds $seen
-      @{ first = $r1.Body; second = $r2.Body; third = $r3.Body; disabled = ($null -eq $r4) } | ConvertTo-Json -Compress
+      @{ first = $r1.Body; second = $r2.Body; third = $r3.Body; thirdTarget = $r3.Target; firstTarget = $r1.Target; disabled = ($null -eq $r4) } | ConvertTo-Json -Compress
     `;
     const out = execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script], {
       env: { ...process.env, TT_ALERTS: JSON.stringify(alerts) },
@@ -48,7 +48,9 @@ describe('Upgrade 4.3: tray toast dispatcher (scripts/tray-app.ps1)', () => {
     const result = JSON.parse(out.trim().split(/\r?\n/).pop() as string);
     expect(result.first).toBe('2 new matches scoring 80%+ | Closing within 24h: Bridge Repair');
     expect(result.second).toBeNull();
-    expect(result.third).toBe('2 new corrigenda to review');
+    expect(result.third).toBe('2 new corrigenda waiting in Alerts');
+    expect(result.thirdTarget).toBe('alerts');
+    expect(result.firstTarget).toBeNull();
     expect(result.disabled).toBe(true);
   });
 });

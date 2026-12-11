@@ -18,7 +18,6 @@ export function StandaloneTenderDetail({
   onClose,
   onOpenTender,
   onShowInList,
-  onAcknowledgeCorrigendum,
   onSaveNotes,
   onOpenVault,
   onTenderUpdated,
@@ -32,7 +31,6 @@ export function StandaloneTenderDetail({
   onOpenTender: (tenderId: string) => void;
   /** Leaves the panel and shows the tender on its own screen (Inbox or Pipeline). */
   onShowInList: (tender: Tender) => void;
-  onAcknowledgeCorrigendum: (logId: string) => Promise<void>;
   onSaveNotes: (tenderId: string, notes: string) => Promise<void>;
   onOpenVault?: () => void;
   onTenderUpdated?: (tender: Tender) => void;
@@ -103,7 +101,6 @@ export function StandaloneTenderDetail({
                 <ArrowRight className="h-3.5 w-3.5" />
               </Button>
             }
-            onAcknowledgeCorrigendum={onAcknowledgeCorrigendum}
             onSaveNotes={saveNotes}
             onToggleBookmark={() => void toggleBookmark()}
             onOpenVault={onOpenVault}

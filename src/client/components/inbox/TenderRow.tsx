@@ -1,5 +1,6 @@
+import { AlertMarker } from '../alerts/AlertMarker';
 import { memo } from 'react';
-import { Paperclip, TriangleAlert, Bookmark, Sparkles } from 'lucide-react';
+import { Paperclip, Bookmark, Sparkles } from 'lucide-react';
 import { Tender } from '../../../shared/types';
 import { Chip, DeadlineChip, DocStatusChip, ScoreMeter } from '../../ui';
 import { asList, isSemanticKeyword } from '../../utils/format';
@@ -98,7 +99,7 @@ export const TenderRow = memo(function TenderRow(props: TenderRowProps) {
               {files.length}
             </span>
           )}
-          {Boolean(tender.has_corrigendum) && <TriangleAlert className="h-4 w-4 text-warn" aria-label="Amended" />}
+          <AlertMarker tenderId={tender.id} amended={Boolean(tender.has_corrigendum)} />
           {Boolean(tender.is_bookmarked) && (
             <Bookmark className="h-4 w-4 fill-current text-accent" aria-label="Bookmarked" />
           )}

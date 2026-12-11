@@ -54,9 +54,8 @@ function renderCentre(overrides: Partial<React.ComponentProps<typeof Notificatio
   const props = {
     corrigenda,
     portals,
-    onAcknowledgeCorrigendum: vi.fn(),
     onLaunchHitl: vi.fn(),
-    onSelectTenderById: vi.fn(),
+    onOpenAlerts: vi.fn(),
     onOpenPortals: vi.fn(),
     ...overrides
   };
@@ -72,7 +71,7 @@ function renderCentre(overrides: Partial<React.ComponentProps<typeof Notificatio
 describe('describeAmendment', () => {
   it('names the change and shows old → new values when both exist', () => {
     expect(describeAmendment(corrigenda[0])).toBe('Submission deadline extended (20-05-2026 → 30-05-2026)');
-    expect(describeAmendment(corrigenda[1])).toBe('Scope revised');
+    expect(describeAmendment(corrigenda[1])).toBe('Addendum / scope revised');
     expect(describeAmendment({ change_type: 'attachment_update', previous_value: null, new_value: 'x' })).toBe(
       'Documents updated'
     );
@@ -80,11 +79,11 @@ describe('describeAmendment', () => {
 });
 
 describe('NotificationCentre', () => {
-  it('shows the number of items needing attention on the bell', () => {
+  it('counts portal problems on the bell (corrigenda have their own Alerts badge)', () => {
     renderCentre();
-    const bell = screen.getByRole('button', { name: 'Notifications, 4 need attention' });
+    const bell = screen.getByRole('button', { name: 'Notifications, 2 need attention' });
     expect(bell).toHaveAttribute('aria-expanded', 'false');
-    expect(bell).toHaveTextContent('4');
+    expect(bell).toHaveTextContent('2');
   });
 
   it('opens a popover with focus inside; Escape closes it and returns focus to the bell', async () => {
@@ -117,18 +116,18 @@ describe('NotificationCentre', () => {
     await user.click(screen.getByRole('button', { name: /Notifications/ }));
     const panel = screen.getByRole('dialog', { name: 'Notifications' });
 
-    const amendments = within(panel).getByRole('region', { name: 'Amendments' });
-    expect(
-      within(amendments).getByText(/Submission deadline extended \(20-05-2026 → 30-05-2026\)/)
-    ).toBeInTheDocument();
-    await user.click(within(amendments).getAllByRole('button', { name: 'Acknowledge' })[0]);
-    expect(props.onAcknowledgeCorrigendum).toHaveBeenCalledWith('corr-1');
+    const alerts = within(panel).getByRole('region', { name: 'Alerts' });
+    expect(alerts).toHaveTextContent('2 corrigenda or addenda waiting in Alerts');
+    await user.click(within(alerts).getByRole('button', { name: /Open Alerts/ }));
+    expect(props.onOpenAlerts).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole('button', { name: /Notifications/ }));
+    const reopened = screen.getByRole('dialog', { name: 'Notifications' });
 
-    const hitl = within(panel).getByRole('region', { name: 'Human verification' });
+    const hitl = within(reopened).getByRole('region', { name: 'Human verification' });
     await user.click(within(hitl).getByRole('button', { name: /Launch browser/ }));
     expect(props.onLaunchHitl).toHaveBeenCalledWith('epads');
 
-    const outages = within(panel).getByRole('region', { name: 'Portals not responding' });
+    const outages = within(reopened).getByRole('region', { name: 'Portals not responding' });
     expect(outages).toHaveTextContent('KPK KPPRA');
     expect(outages).not.toHaveTextContent('Federal PPRA');
     await user.click(within(outages).getByRole('button', { name: /Review portals/ }));
@@ -136,12 +135,12 @@ describe('NotificationCentre', () => {
     expect(screen.queryByRole('dialog', { name: 'Notifications' })).not.toBeInTheDocument();
   });
 
-  it('opens the amended tender and closes the popover', async () => {
+  it('opens Alerts and closes the popover', async () => {
     const user = userEvent.setup();
     const props = renderCentre();
     await user.click(screen.getByRole('button', { name: /Notifications/ }));
-    await user.click(screen.getByRole('button', { name: 'Water Filtration Plant' }));
-    expect(props.onSelectTenderById).toHaveBeenCalledWith('tender-2');
+    await user.click(screen.getByRole('button', { name: /Open Alerts/ }));
+    expect(props.onOpenAlerts).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog', { name: 'Notifications' })).not.toBeInTheDocument();
   });
 

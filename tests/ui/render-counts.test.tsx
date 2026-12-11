@@ -77,7 +77,6 @@ function renderInbox(tenders: Tender[]) {
       corrigendumOnly={false}
       onToggleCorrigendum={vi.fn()}
       onStatusChange={vi.fn()}
-      onAcknowledgeCorrigendum={vi.fn()}
       onSaveNotes={vi.fn()}
       onToggleBookmark={vi.fn()}
     />
@@ -161,7 +160,6 @@ describe('Render counts (4.7)', () => {
       corrigendumOnly: false,
       onToggleCorrigendum: vi.fn(),
       onStatusChange: vi.fn(),
-      onAcknowledgeCorrigendum: vi.fn(),
       onSaveNotes: vi.fn(),
       onToggleBookmark: vi.fn()
     };
@@ -181,7 +179,6 @@ describe('Render counts (4.7)', () => {
         tenders={tenders}
         corrigenda={[]}
         onStatusChange={vi.fn()}
-        onAcknowledgeCorrigendum={vi.fn()}
         onSaveNotes={vi.fn()}
         onToggleBookmark={vi.fn()}
         onSetResultDate={vi.fn()}

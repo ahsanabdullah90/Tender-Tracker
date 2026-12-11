@@ -5,7 +5,7 @@
 - [Error Responses & Runtime Validation](#error-responses--runtime-validation)
 - [1. Tenders & Pipeline Management](#1-tenders--pipeline-management)
 - [2. Hybrid AI Engines (Gemini Vision & DeepSeek Text)](#2-hybrid-ai-engines-gemini-vision--deepseek-text)
-- [3. Corrigenda & Amendments](#3-corrigenda--amendments)
+- [3. Alerts, Corrigenda & Amendments](#3-alerts-corrigenda--amendments)
 - [4. Portals, Health & Authentication](#4-portals-health--authentication)
 - [5. Crawling & Scanning](#5-crawling--scanning)
 - [6. Domain Tracks & Keywords](#6-domain-tracks--keywords)
@@ -455,22 +455,45 @@ Extracts structured tender fields (organization, title, reference number, closin
 
 ---
 
-## 3. Corrigenda & Amendments
+## 3. Alerts, Corrigenda & Amendments
+
+Each detected corrigendum or addendum is an alert (`corrigendum_logs`, see `docs/03`). Routes: `src/server/routes/alerts.routes.ts`; the background refresh after an addendum is `src/server/runtime/alertRefresh.ts`.
+
+### `GET /api/alerts`
+
+- **Query**: `status` = `pending` (default), `done` (accepted and rejected) or `all`; optional `tenderId`.
+- **Response**: `200 OK` `{ alerts: TenderAlert[], pendingCount }`. A `TenderAlert` (`src/shared/alerts.ts`) carries the tender's title, portal, link and deadline, the `changes` (each `field`, `label`, `old_value`, `new_value`), `status`, `decided_at`, `decision_note`, `applied_at_detection`, and `notice_files` (the tender's corrigendum documents, newest first). Newest first; at most 500.
+
+### `GET /api/alerts/:id`
+
+- **Response**: `200 OK` `TenderAlert`, or `404`.
+
+### `POST /api/alerts/:id/accept`
+
+Writes the proposed changes into the tender in one transaction: a deadline sets `closing_date`, `closing_date_formatted`, `deadline_source = 'corrigendum_doc'`, `deadline_confidence = 'high'` and clears a deadline review flag; `estimated_value` and `reference_no` are written as given; proposal drafts are marked stale. An addendum (`scope_revision`, `attachment_update`) also queues a background refresh: re-download the documents (and the AI summary when an AI is connected), re-run the fit check, and re-run the compliance gaps and RFP forms only when the tender already has them.
+
+- **Body** (optional): `{ changes?: [{ field, value?, apply? }] }`: `value` corrects the new value (Edit), `apply: false` leaves that line out.
+- **Response**: `200 OK` `{ success, alert, tender, refreshQueued, pendingCount }`; `400` when an edited date cannot be read; `404`; `409` when the alert was already decided.
+
+### `POST /api/alerts/:id/reject`
+
+Leaves the tender unchanged, except that a later deadline already applied at scan time is put back to the previous one (`deadline_source = 'manual'`). A rejected deadline is not proposed or written again by later scans.
+
+- **Response**: `200 OK` `{ success, alert, tender, pendingCount }`; `404`; `409`.
 
 ### `GET /api/corrigenda`
 
-Returns all unacknowledged amendments and scope revisions (`is_acknowledged = 0`).
+Returns the pending alerts as `CorrigendumLog` records (`is_acknowledged = 0`), used for the sidebar badge and the tender markers.
 
 - **Response**: `200 OK` array of `CorrigendumLog` records.
 
 ### `POST /api/corrigenda/:id/acknowledge`
 
-Acknowledges and clears an amendment alert.
+Older clients: accepts the alert as proposed (same writes as `/api/alerts/:id/accept` without a refresh).
 
 - **Response**: `200 OK` (`{"success": true}`) or `404 Not Found`.
 
 ---
-
 ## 4. Portals, Health & Authentication
 
 ### `GET /api/portals`

@@ -1,9 +1,10 @@
 import React from 'react';
-import { Inbox, Kanban, LayoutDashboard, Building2, Globe, SlidersHorizontal, Settings } from 'lucide-react';
+import { BellRing, Inbox, Kanban, LayoutDashboard, Building2, Globe, SlidersHorizontal, Settings } from 'lucide-react';
 
-export type Section = 'today' | 'inbox' | 'pipeline' | 'vault' | 'portals' | 'keywords' | 'settings';
+export type Section = 'today' | 'alerts' | 'inbox' | 'pipeline' | 'vault' | 'portals' | 'keywords' | 'settings';
 
 export interface NavBadgeCounts {
+  alertsCount?: number;
   inboxCount?: number;
   pipelineCount?: number;
   vaultWarningCount?: number;
@@ -22,6 +23,7 @@ const navGroups: NavGroup[] = [
     heading: 'Pursuit',
     items: [
       { id: 'today', label: 'Today', icon: LayoutDashboard },
+      { id: 'alerts', label: 'Alerts', icon: BellRing },
       { id: 'inbox', label: 'Inbox', icon: Inbox },
       { id: 'pipeline', label: 'Pipeline', icon: Kanban },
       { id: 'vault', label: 'Firm Vault', icon: Building2 }
@@ -41,7 +43,19 @@ const navGroups: NavGroup[] = [
 ];
 
 function renderNavBadge(id: Section, counts: NavBadgeCounts): React.ReactNode {
-  const { inboxCount, pipelineCount, vaultWarningCount, portalsCount, portalsIssueCount, keywordsCount } = counts;
+  const { alertsCount, inboxCount, pipelineCount, vaultWarningCount, portalsCount, portalsIssueCount, keywordsCount } =
+    counts;
+  if (id === 'alerts' && (alertsCount ?? 0) > 0) {
+    return (
+      <span
+        data-testid="alerts-badge"
+        title={` change(s) waiting for you`}
+        className="rounded-full bg-warn-soft px-1.5 py-0.5 font-mono text-2xs font-semibold text-warn"
+      >
+        {alertsCount}
+      </span>
+    );
+  }
   if (id === 'inbox' && (inboxCount ?? 0) > 0) {
     return (
       <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-2xs font-semibold text-ink-muted">

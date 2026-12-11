@@ -144,6 +144,14 @@ export function countReviewTenders(): number {
   ).c;
 }
 
+/** Marks one Inbox tender for a fresh score (an accepted addendum changed it); the old score shows until replaced. */
+export function markTenderForFitRecheck(id: string): boolean {
+  return (
+    db.prepare(`UPDATE tenders SET fit_checked_at = NULL WHERE id = ? AND pipeline_status = 'New Opportunity'`).run(id)
+      .changes > 0
+  );
+}
+
 /** Marks every open tender and filtered-out listing for a fresh score; old scores show until replaced. */
 export function resetFitChecks(): number {
   db.transaction(() => {

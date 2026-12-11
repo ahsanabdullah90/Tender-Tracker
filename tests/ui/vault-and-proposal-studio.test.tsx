@@ -316,7 +316,6 @@ describe('Phase 4 & 5 UI: VaultTab & Detail Proposal/Gap Sub-tabs', () => {
       <Detail
         tender={preparingTender}
         corrigenda={[]}
-        onAcknowledgeCorrigendum={async () => {}}
         onSaveNotes={async () => {}}
         onToggleBookmark={() => {}}
         onOpenVault={handleOpenVault}
@@ -577,15 +576,7 @@ describe('Phase 4 & 5 UI: VaultTab & Detail Proposal/Gap Sub-tabs', () => {
       updated_at: '2026-11-25'
     };
 
-    render(
-      <Detail
-        tender={wonTender}
-        corrigenda={[]}
-        onAcknowledgeCorrigendum={async () => {}}
-        onSaveNotes={async () => {}}
-        onToggleBookmark={() => {}}
-      />
-    );
+    render(<Detail tender={wonTender} corrigenda={[]} onSaveNotes={async () => {}} onToggleBookmark={() => {}} />);
 
     const studioTab = await screen.findByRole('tab', { name: 'Proposal Studio' });
     await user.click(studioTab);

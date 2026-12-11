@@ -89,7 +89,7 @@ At the beginning of each business day:
    - Check if any portal needs human verification (`hitl_required`). On the verification banner click **Open \<full portal name\>**, complete the challenge or sign in, and close the window (or click **Done, resume scan**); on the **Portals** page use **Verify now** → **I've finished**, or **Launch browser** on **Today**.
    - Check if any portal is in `error` state (Today → portals needing attention, or the **Portals** page).
 4. **Review Corrigenda**:
-   - Check Today (amendments to review) or the bell for unacknowledged amendments. Click to inspect updated closing deadlines or modified scopes.
+   - Open **Alerts** (the sidebar badge counts waiting changes). Compare each change with the notice picture, then **Accept**, **Edit** or **Reject**.
 5. **Process New Opportunities**:
    - Review the Inbox. For viable tenders, click "Track this bid" to move to `Under Review`. Pass unwanted notices.
    - For paper clippings or outside leads, click **Add tender** to create a manual notice or upload an image/PDF with AI auto-extraction.

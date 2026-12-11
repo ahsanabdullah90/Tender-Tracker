@@ -1,3 +1,4 @@
+import { AlertDecisionError, acceptAlert } from './alertDecisionsRepo.js';
 import { db, generateRecordId } from '../connection.js';
 import { DomainTrack, CorrigendumLog } from '../../../shared/types.js';
 import { normalizeKeywordWhitespace } from '../../../shared/keywordUtils.js';
@@ -199,25 +200,14 @@ export function getUnacknowledgedCorrigenda(): (CorrigendumLog & { tender_title:
     .all() as ReturnType<typeof getUnacknowledgedCorrigenda>;
 }
 
-export function acknowledgeCorrigendum(id: string) {
-  const log = db.prepare('SELECT tender_id FROM corrigendum_logs WHERE id = ?').get(id) as
-    { tender_id: string } | undefined;
-  if (!log) return false;
-
-  const updateTx = db.transaction(() => {
-    db.prepare('UPDATE corrigendum_logs SET is_acknowledged = 1 WHERE id = ?').run(id);
-
-    // If no other unacknowledged corrigenda remain for this tender, clear tender flag
-    const remaining = (
-      db
-        .prepare('SELECT COUNT(*) as c FROM corrigendum_logs WHERE tender_id = ? AND is_acknowledged = 0')
-        .get(log.tender_id) as CountRow
-    ).c;
-    if (remaining === 0) {
-      db.prepare('UPDATE tenders SET has_corrigendum = 0 WHERE id = ?').run(log.tender_id);
-    }
-  });
-
-  updateTx();
-  return true;
+/** The old "Acknowledge" / "Got it": accepts the alert as proposed (docs/10 "Alerts"). False when it does not exist. */
+export function acknowledgeCorrigendum(id: string): boolean {
+  try {
+    acceptAlert(id);
+    return true;
+  } catch (errCaught) {
+    if (errCaught instanceof AlertDecisionError && errCaught.status === 409) return true;
+    if (errCaught instanceof AlertDecisionError && errCaught.status === 404) return false;
+    throw errCaught;
+  }
 }

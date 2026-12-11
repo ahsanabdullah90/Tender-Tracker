@@ -13,6 +13,7 @@ export type { Section } from './shell/SidebarNav';
 interface AppShellProps {
   section: Section;
   onNavigate: (section: Section) => void;
+  alertsCount?: number;
   inboxCount?: number;
   pipelineCount?: number;
   vaultWarningCount?: number;
@@ -33,6 +34,7 @@ interface AppShellProps {
 export function AppShell({
   section,
   onNavigate,
+  alertsCount,
   inboxCount,
   pipelineCount,
   vaultWarningCount,
@@ -191,7 +193,15 @@ export function AppShell({
         <SidebarNav
           section={section}
           onNavigate={onNavigate}
-          counts={{ inboxCount, pipelineCount, vaultWarningCount, portalsCount, portalsIssueCount, keywordsCount }}
+          counts={{
+            alertsCount,
+            inboxCount,
+            pipelineCount,
+            vaultWarningCount,
+            portalsCount,
+            portalsIssueCount,
+            keywordsCount
+          }}
         />
 
         <div className="mt-auto flex shrink-0 flex-col gap-2 border-t border-line/60 pt-2">

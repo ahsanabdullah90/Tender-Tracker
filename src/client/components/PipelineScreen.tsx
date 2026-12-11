@@ -44,7 +44,6 @@ interface PipelineScreenProps {
   corrigenda: CorrigendumLog[];
   docQueue?: DocumentQueueStatus;
   onStatusChange: (tenderId: string, status: OpportunityStatus) => Promise<void>;
-  onAcknowledgeCorrigendum: (logId: string) => Promise<void>;
   onSaveNotes: (tenderId: string, notes: string) => Promise<void>;
   onToggleBookmark: (tenderId: string) => void;
   onSetResultDate: (tenderId: string, date: string | null) => void;
@@ -407,7 +406,6 @@ export function PipelineScreen(props: PipelineScreenProps) {
               stageActions={stageButtons}
               onPass={openIsPostSubmission ? undefined : () => setPassTarget(open)}
               onSetResultDate={date => props.onSetResultDate(open.id, date)}
-              onAcknowledgeCorrigendum={props.onAcknowledgeCorrigendum}
               onSaveNotes={props.onSaveNotes}
               onToggleBookmark={() => props.onToggleBookmark(open.id)}
               onOpenVault={props.onOpenVault}
