@@ -6,7 +6,7 @@ import { formatClosingDate, normalizeExtractedDate } from '../../domain/datePars
 import { isGenericListing } from '../../domain/trackMatcher.js';
 import {
   setTenderDeadline,
-  applyDuplicateDeadlineExtension,
+  proposeLaterDeadline,
   recordScopeCorrigendum,
   setTenderProvenance,
   appendSecondarySource,
@@ -36,9 +36,10 @@ import { ProcessTenderResult } from './ingestShared.js';
  * One rule for every re-scan path:
  *  - no stored deadline → the listing date is stored;
  *  - same PKT calendar day → no change (listing times are defaults);
- *  - later day → the deadline is extended, a corrigendum is logged, the tender is marked amended;
+ *  - later day → the stored deadline is kept and the new one waits in Alerts until accepted
+ *    (once: the same date seen again, or a date already rejected, adds nothing);
  *  - earlier day → the stored deadline is kept and the tender is flagged for review.
- * Returns true when an extension was logged.
+ * Returns true when a new later-deadline alert was written.
  */
 export function applyRescannedDeadline(existing: Tender, scannedRaw: string | null | undefined): boolean {
   const scanned = normalizeExtractedDate(scannedRaw ?? null);
@@ -54,8 +55,7 @@ export function applyRescannedDeadline(existing: Tender, scannedRaw: string | nu
 
   const previousFormatted = existing.closing_date_formatted || formatClosingDate(existing.closing_date);
   if (scannedMs > existingMs) {
-    applyDuplicateDeadlineExtension(existing.id, scanned, scannedFormatted, previousFormatted);
-    return true;
+    return proposeLaterDeadline(existing.id, scanned, scannedFormatted, previousFormatted);
   }
   if (!existing.needs_review) {
     setTenderProvenance(existing.id, {

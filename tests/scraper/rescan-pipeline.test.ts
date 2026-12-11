@@ -189,8 +189,11 @@ describe('rescan-pipeline (Re-scan Lifecycle, Deadline Enforcement & Scope Holds
 
       expect(hasCorrigendum).toBe(true);
       const updated = getTenderById(tenderId)!;
-      expect(updated.closing_date).toContain('2026-11-28');
+      // Held in Alerts until accepted: the stored deadline does not move on its own.
+      expect(updated.closing_date).toBe('2026-11-20T09:00:00.000Z');
       expect(updated.has_corrigendum).toBe(1);
+      // Seen again on the next re-scan: no second alert, no second detail refresh.
+      expect(applyRescannedDeadline(updated, '2026-11-28T14:00:00+05:00')).toBe(false);
     });
 
     it('preserves existing deadline and flags for review on earlier calendar day (DL-3, A4)', () => {

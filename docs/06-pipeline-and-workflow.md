@@ -152,7 +152,7 @@ Multi-portal scans enforce **Two-Phase Scan Execution** (`isStatutoryPortal`): P
 2. It checks if the tender already exists in SQLite:
    - If it exists: It takes the **Re-scan Path**. It NEVER switches the row to `staging`, NEVER deletes the row, and NEVER overwrites pipeline statuses (`Watching`, `Under Review`, `Planned`, `Preparing Bid`, `Submitted`, `Won`, `Lost`, `Passed`) or operator `status_notes`.
    - Deadline updates are evaluated exclusively by `applyRescannedDeadline` (`src/server/scrapers/ingest/ingestRescan.ts`, re-exported by `ingestPipeline.ts`):
-     - Extended deadline (later PKT day) → updates `closing_date`, sets `has_corrigendum = 1`, and logs a `deadline_extension` corrigendum.
+     - Extended deadline (later PKT day) → keeps `closing_date`, sets `has_corrigendum = 1`, and writes a pending `deadline_extension` alert that changes the deadline only when accepted (`proposeLaterDeadline`; not repeated for a date already proposed or rejected).
      - Earlier deadline (earlier PKT day) → preserves current deadline, sets `needs_review = 1` with reason `deadline_moved_earlier`.
      - Same calendar day → no deadline change.
    - Newly discovered document links (excluding URLs already cached in `cached_dossiers`) are appended to `attachment_urls` and queued for download; dedicated detail pages (`epms_ppra` and `fde`) with no cached documents queue a `DETAIL_DISCOVER_LABEL` discovery job.

@@ -1,12 +1,7 @@
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../server.js';
-import {
-  applyDuplicateDeadlineExtension,
-  db,
-  initDatabase,
-  recordScopeCorrigendum
-} from '../../src/server/db/index.js';
+import { proposeLaterDeadline, db, initDatabase, recordScopeCorrigendum } from '../../src/server/db/index.js';
 import { formatClosingDate } from '../../src/server/domain/dateTimeResolvers.js';
 import { setAlertRefreshRunnerForTests } from '../../src/server/runtime/alertRefresh.js';
 
@@ -44,7 +39,7 @@ describe('Alerts routes', () => {
     };
 
   it('lists pending alerts with their proposed change and count', async () => {
-    applyDuplicateDeadlineExtension(ID, NEW_ISO, formatClosingDate(NEW_ISO), formatClosingDate(OLD_ISO));
+    proposeLaterDeadline(ID, NEW_ISO, formatClosingDate(NEW_ISO), formatClosingDate(OLD_ISO));
     const body = await pendingFor();
     expect(body.alerts).toHaveLength(1);
     expect(body.alerts[0].changes[0].field).toBe('closing_date');
@@ -54,7 +49,7 @@ describe('Alerts routes', () => {
   });
 
   it('accept with an edited date writes it into the tender; a second decision is refused', async () => {
-    applyDuplicateDeadlineExtension(ID, NEW_ISO, formatClosingDate(NEW_ISO), formatClosingDate(OLD_ISO));
+    proposeLaterDeadline(ID, NEW_ISO, formatClosingDate(NEW_ISO), formatClosingDate(OLD_ISO));
     const [alert] = (await pendingFor()).alerts;
     const res = await request(app)
       .post(`/api/alerts/${alert.id}/accept`)
@@ -69,7 +64,7 @@ describe('Alerts routes', () => {
   });
 
   it('a bad edited date is a 400 and the alert stays pending', async () => {
-    applyDuplicateDeadlineExtension(ID, NEW_ISO, formatClosingDate(NEW_ISO), formatClosingDate(OLD_ISO));
+    proposeLaterDeadline(ID, NEW_ISO, formatClosingDate(NEW_ISO), formatClosingDate(OLD_ISO));
     const [alert] = (await pendingFor()).alerts;
     await request(app)
       .post(`/api/alerts/${alert.id}/accept`)
@@ -78,8 +73,8 @@ describe('Alerts routes', () => {
     expect((await pendingFor()).alerts).toHaveLength(1);
   });
 
-  it('reject restores the previous deadline', async () => {
-    applyDuplicateDeadlineExtension(ID, NEW_ISO, formatClosingDate(NEW_ISO), formatClosingDate(OLD_ISO));
+  it('reject leaves the stored deadline in place', async () => {
+    proposeLaterDeadline(ID, NEW_ISO, formatClosingDate(NEW_ISO), formatClosingDate(OLD_ISO));
     const [alert] = (await pendingFor()).alerts;
     const res = await request(app).post(`/api/alerts/${alert.id}/reject`).expect(200);
     expect(res.body.alert.status).toBe('rejected');

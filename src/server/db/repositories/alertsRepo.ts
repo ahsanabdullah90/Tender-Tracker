@@ -135,13 +135,16 @@ interface DeadlineAlertRow {
   proposed_changes: string | null;
 }
 
+/** Every alert of the tender: a corrigendum-file alert can propose a deadline too, whatever its type. */
 function deadlineAlertsOf(tenderId: string): DeadlineAlertRow[] {
   return db
-    .prepare(
-      `SELECT status, proposed_changes FROM corrigendum_logs
-        WHERE tender_id = ? AND change_type IN ('deadline_extension', 'deadline_moved_earlier')`
-    )
+    .prepare(`SELECT status, proposed_changes FROM corrigendum_logs WHERE tender_id = ?`)
     .all(tenderId) as DeadlineAlertRow[];
+}
+
+/** A pending alert already proposes this deadline: a later scan seeing it again is not news. */
+export function hasPendingDeadlineProposal(tenderId: string, newIso: string | null | undefined): boolean {
+  return deadlineAlertsOf(tenderId).some(r => r.status === 'pending' && proposesDeadline(r, newIso));
 }
 
 function proposesDeadline(row: DeadlineAlertRow, newIso: string | null | undefined): boolean {

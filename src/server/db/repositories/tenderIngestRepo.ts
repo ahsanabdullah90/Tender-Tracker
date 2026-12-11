@@ -3,6 +3,7 @@ import { normalizeReferenceNo } from '../../domain/referenceNo.js';
 import { markProposalDraftsStale } from './proposalsRepo.js';
 import {
   hasDecidedScopeAlert,
+  hasPendingDeadlineProposal,
   insertPendingAlert,
   isRejectedDeadline,
   recordEarlierDeadlineAlert
@@ -147,38 +148,29 @@ export function getKnownTenderMapForPortal(
 }
 
 /**
- * Logs a deadline extension seen on a re-scan: updates the deadline (relabelled as a listing date),
- * marks the tender amended and writes a pending alert. A deadline the operator rejected is skipped.
+ * A later deadline seen on a re-scan (docs/10 "Alerts"): proposes it as a pending alert and leaves
+ * the tender's deadline as it is until the operator accepts. Skipped when the operator already
+ * rejected that date or an alert already proposes it. Returns true when a new alert was written.
  */
-export function applyDuplicateDeadlineExtension(
+export function proposeLaterDeadline(
   id: string,
   closingDate: string,
   formattedDate: string,
   previousFormatted: string
-): void {
-  const tx = db.transaction(() => {
-    // The operator rejected this deadline in Alerts: keep the one they chose.
-    if (isRejectedDeadline(id, closingDate)) return;
-    const previousIso = currentClosingDate(id);
-    db.prepare(
-      `
-      UPDATE tenders SET closing_date = ?, closing_date_formatted = ?, has_corrigendum = 1, viewed = 0,
-        deadline_source = 'html_row', deadline_confidence = NULL, updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
-    `
-    ).run(closingDate, formattedDate, id);
-
+): boolean {
+  const tx = db.transaction((): boolean => {
+    if (isRejectedDeadline(id, closingDate) || hasPendingDeadlineProposal(id, closingDate)) return false;
     insertPendingAlert({
       tenderId: id,
       changeType: 'deadline_extension',
       previousValue: previousFormatted,
       newValue: formattedDate,
-      changes: [buildDeadlineChange(previousFormatted, formattedDate, previousIso, closingDate)],
-      appliedAtDetection: true
+      changes: [buildDeadlineChange(previousFormatted, formattedDate, currentClosingDate(id), closingDate)],
+      appliedAtDetection: false
     });
-    markProposalDraftsStale(id, `Deadline extended: ${previousFormatted} → ${formattedDate}`);
+    return true;
   });
-  tx();
+  return tx();
 }
 /** Sets a tender's deadline and its provenance together (never one without the other). */
 export function setTenderDeadline(

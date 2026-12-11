@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   acceptAlert,
   AlertDecisionError,
-  applyDuplicateDeadlineExtension,
+  proposeLaterDeadline,
   countPendingAlerts,
   db,
   getTenderById,
@@ -70,21 +70,24 @@ describe('Alerts storage', () => {
     addTender();
   });
 
-  it('records a scan-time extension as a pending "confirm" alert with the notice file', () => {
-    applyDuplicateDeadlineExtension(ID, NEW_ISO, NEW, OLD);
+  it('holds a later deadline from a re-scan as a pending alert, once, without changing the tender', () => {
+    expect(proposeLaterDeadline(ID, NEW_ISO, NEW, OLD)).toBe(true);
     const [alert] = onlyPending();
     expect(alert.change_type).toBe('deadline_extension');
-    expect(alert.applied_at_detection).toBe(true);
+    expect(alert.applied_at_detection).toBe(false);
     expect(alert.changes).toEqual([
       expect.objectContaining({ field: 'closing_date', old_iso: OLD_ISO, new_iso: NEW_ISO, new_value: NEW })
     ]);
     expect(alert.notice_files.map(f => f.label)).toEqual(['Corrigendum 1']);
-    expect(tender().closing_date).toBe(NEW_ISO);
+    expect(tender().closing_date).toBe(OLD_ISO);
     expect(tender().has_corrigendum).toBe(1);
+
+    expect(proposeLaterDeadline(ID, NEW_ISO, NEW, OLD)).toBe(false);
+    expect(onlyPending()).toHaveLength(1);
   });
 
-  it('accept confirms the deadline, sets a corrigendum source and clears the amended flag', () => {
-    applyDuplicateDeadlineExtension(ID, NEW_ISO, NEW, OLD);
+  it('accept writes the held deadline, sets a corrigendum source and clears the amended flag', () => {
+    proposeLaterDeadline(ID, NEW_ISO, NEW, OLD);
     const { alert, needsDocumentRefresh } = acceptAlert(onlyPending()[0].id);
     expect(needsDocumentRefresh).toBe(false);
     expect(alert.status).toBe('accepted');
@@ -115,15 +118,15 @@ describe('Alerts storage', () => {
     expect(tender().closing_date).toBe(OLD_ISO);
   });
 
-  it('reject restores the previous deadline and a later scan does not bring it back', () => {
-    applyDuplicateDeadlineExtension(ID, NEW_ISO, NEW, OLD);
+  it('reject keeps the stored deadline and a later scan does not bring the date back', () => {
+    proposeLaterDeadline(ID, NEW_ISO, NEW, OLD);
     const alert = rejectAlert(onlyPending()[0].id);
     expect(alert.status).toBe('rejected');
-    expect(alert.decision_note).toContain('Previous deadline restored');
+    expect(alert.decision_note).toContain('left unchanged');
     expect(tender().closing_date).toBe(OLD_ISO);
     expect(tender().has_corrigendum).toBe(0);
 
-    applyDuplicateDeadlineExtension(ID, NEW_ISO, NEW, OLD);
+    expect(proposeLaterDeadline(ID, NEW_ISO, NEW, OLD)).toBe(false);
     expect(tender().closing_date).toBe(OLD_ISO);
     expect(onlyPending()).toHaveLength(0);
   });

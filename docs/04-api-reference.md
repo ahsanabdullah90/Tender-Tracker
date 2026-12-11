@@ -477,7 +477,7 @@ Writes the proposed changes into the tender in one transaction: a deadline sets 
 
 ### `POST /api/alerts/:id/reject`
 
-Leaves the tender unchanged, except that a later deadline already applied at scan time is put back to the previous one (`deadline_source = 'manual'`). A rejected deadline is not proposed or written again by later scans.
+Leaves the tender unchanged, except that a later deadline applied at scan time by an older alert (`applied_at_detection`) is put back to the previous one (`deadline_source = 'manual'`); new alerts never apply a deadline before Accept. A rejected deadline is not proposed or written again by later scans.
 
 - **Response**: `200 OK` `{ success, alert, tender, pendingCount }`; `404`; `409`.
 
@@ -494,6 +494,7 @@ Older clients: accepts the alert as proposed (same writes as `/api/alerts/:id/ac
 - **Response**: `200 OK` (`{"success": true}`) or `404 Not Found`.
 
 ---
+
 ## 4. Portals, Health & Authentication
 
 ### `GET /api/portals`

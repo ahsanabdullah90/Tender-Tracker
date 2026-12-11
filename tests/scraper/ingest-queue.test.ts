@@ -16,7 +16,9 @@ import {
   requeueFailedJobs,
   pruneOldDailyVisionCounters,
   DETAIL_DISCOVER_LABEL,
-  DETAIL_REFRESH_LABEL
+  DETAIL_REFRESH_LABEL,
+  acceptAlert,
+  listAlerts
 } from '../../src/server/db/index.js';
 import {
   processAndSaveTender,
@@ -719,12 +721,13 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
       );
       expect(res2.isNew).toBe(false);
       expect(res2.hasCorrigendum).toBe(true);
-      const extended = getTenderById(tenderId)!;
-      expect(extended.closing_date).toBe('2026-12-25T10:00:00.000Z');
-      expect(extended.has_corrigendum).toBe(1);
-      const logs = db.prepare('SELECT * FROM corrigendum_logs WHERE tender_id = ?').all(tenderId) as any[];
-      expect(logs.length).toBeGreaterThanOrEqual(1);
-      expect(logs.some(l => l.change_type === 'deadline_extension')).toBe(true);
+      // The later date waits in Alerts; accepting it writes it into the tender.
+      expect(getTenderById(tenderId)!.closing_date).toBe('2026-12-15T10:00:00.000Z');
+      expect(getTenderById(tenderId)!.has_corrigendum).toBe(1);
+      const [proposal] = listAlerts({ status: 'pending', tenderId });
+      expect(proposal.change_type).toBe('deadline_extension');
+      acceptAlert(proposal.id);
+      expect(getTenderById(tenderId)!.closing_date).toBe('2026-12-25T10:00:00.000Z');
 
       // Re-scan with earlier date
       const res3 = await processAndSaveTender(
