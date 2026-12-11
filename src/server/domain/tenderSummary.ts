@@ -5,6 +5,7 @@
  * the listing fields fill the same headings without any AI call.
  */
 import type { BidBrief, TenderSummary } from '../../shared/types.js';
+import { nonTenderLabelKind } from './tenderSourceFilter.js';
 
 export const SUMMARY_WORD_CAP = 500;
 /** Below this much document or notice text the listing fields are used instead of the AI. */
@@ -203,7 +204,8 @@ export function buildListingSummary(t: SummaryListingInput, generatedAt?: string
         brief?.tenderFee ? `Tender fee: ${brief.tenderFee}` : ''
       ],
       howToBid: [brief?.bidMethod ?? ''],
-      documents: t.documentLabels
+      // A pay order or receipt attached to the tender is not one of its documents.
+      documents: t.documentLabels.filter(label => !nonTenderLabelKind(label))
     },
     'listing',
     generatedAt
@@ -249,15 +251,17 @@ export function parseSummaryReply(
 /**
  * Whether a tender's Summary should be (re)built: none yet, it was built from the listing but real
  * text has arrived since, or the text grew by more than a fifth (new documents or an amendment).
+ * Mirrors the SQL in `getTendersNeedingSummary`.
  */
 export function needsSummaryRefresh(
-  existing: Pick<TenderSummary, 'source'> | null,
+  existing: Pick<TenderSummary, 'source' | 'sourceNote'> | null,
   sourceCharsWhenBuilt: number | null,
   textChars: number
 ): boolean {
   if (!existing) return true;
   if (textChars < SUMMARY_MIN_SOURCE_CHARS) return false;
-  if (existing.source === 'listing') return true;
+  // A listing Summary with a note was built that way because the files are not tender documents.
+  if (existing.source === 'listing' && !existing.sourceNote) return true;
   const before = sourceCharsWhenBuilt ?? 0;
   return textChars > before * 1.2 + 200;
 }
