@@ -1,5 +1,6 @@
+import { AlertMarker } from '../alerts/AlertMarker';
 import { memo, useState } from 'react';
-import { MoveRight, Paperclip, Trash2, TriangleAlert } from 'lucide-react';
+import { MoveRight, Paperclip, Trash2 } from 'lucide-react';
 import {
   Tender,
   OpportunityStatus,
@@ -116,7 +117,7 @@ export const Card = memo(function Card({
                 {docState.savedCount}
               </span>
             )}
-            {Boolean(tender.has_corrigendum) && <TriangleAlert className="h-4 w-4 text-warn" aria-label="Amended" />}
+            <AlertMarker tenderId={tender.id} amended={Boolean(tender.has_corrigendum)} />
           </span>
         </div>
       </button>

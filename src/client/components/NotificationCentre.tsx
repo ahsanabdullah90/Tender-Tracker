@@ -1,31 +1,27 @@
 import { useState, type ReactNode } from 'react';
-import { AlertOctagon, Bell, ExternalLink, TriangleAlert, X } from 'lucide-react';
+import { AlertOctagon, Bell, BellRing, ExternalLink, TriangleAlert, X } from 'lucide-react';
 import type { CorrigendumLog, PortalHealth } from '../../shared/types';
+import { describeAlertChange } from '../../shared/alerts';
 import { isPortalOffline } from '../utils/format';
 import { Button, Flyout, HIT_AREA_32_CLASS } from '../ui';
 
 /*
-  Notification centre: one bell in each page header replaces the stack of
-  permanent alert banners. Only portals needing human verification keep a
+  Notification centre: one bell in each page header for portal problems;
+  corrigenda and addenda are decided on the Alerts screen, linked from here. Only portals needing human verification keep a
   banner (HitlBanner), because they block scanning until someone acts.
 */
 
 export function describeAmendment(c: Pick<CorrigendumLog, 'change_type' | 'previous_value' | 'new_value'>): string {
   const kind =
-    c.change_type === 'deadline_extension'
-      ? 'Submission deadline extended'
-      : c.change_type === 'scope_revision'
-        ? 'Scope revised'
-        : 'Documents updated';
+    c.change_type === 'deadline_extension' ? 'Submission deadline extended' : describeAlertChange(c.change_type);
   return c.previous_value && c.new_value ? `${kind} (${c.previous_value} → ${c.new_value})` : kind;
 }
 
 interface NotificationCentreProps {
   corrigenda: CorrigendumLog[];
   portals: PortalHealth[];
-  onAcknowledgeCorrigendum: (id: string) => void;
   onLaunchHitl: (portalId: string) => void;
-  onSelectTenderById: (tenderId: string) => void;
+  onOpenAlerts: () => void;
   onOpenPortals: () => void;
 }
 
@@ -41,14 +37,14 @@ function GroupHeading({ children, count }: { children: ReactNode; count: number 
 export function NotificationCentre({
   corrigenda,
   portals,
-  onAcknowledgeCorrigendum,
   onLaunchHitl,
-  onSelectTenderById,
+  onOpenAlerts,
   onOpenPortals
 }: NotificationCentreProps) {
   const hitlPortals = portals.filter(p => p.status === 'hitl_required');
   const brokenPortals = portals.filter(p => p.status !== 'hitl_required' && isPortalOffline(p));
-  const count = corrigenda.length + hitlPortals.length + brokenPortals.length;
+  // The bell counts portal problems; corrigenda wait in Alerts, which has its own sidebar badge.
+  const count = hitlPortals.length + brokenPortals.length;
 
   return (
     <Flyout
@@ -107,36 +103,26 @@ export function NotificationCentre({
           )}
 
           {corrigenda.length > 0 && (
-            <section aria-label="Amendments">
-              <GroupHeading count={corrigenda.length}>Amendments</GroupHeading>
-              <ul className="space-y-1">
-                {corrigenda.map(c => (
-                  <li
-                    key={c.id}
-                    className="flex items-start justify-between gap-2 rounded-lg px-2.5 py-2 hover:bg-surface-2"
-                  >
-                    <span className="min-w-0">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          close();
-                          onSelectTenderById(c.tender_id);
-                        }}
-                        className="block max-w-full cursor-pointer truncate text-left text-body-sm font-semibold hover:underline"
-                      >
-                        {c.tender_title || 'Untitled tender'}
-                      </button>
-                      <span className="block text-xs text-warn">{describeAmendment(c)}</span>
-                    </span>
-                    <Button size="sm" onClick={() => onAcknowledgeCorrigendum(c.id)} className="shrink-0">
-                      Acknowledge
-                    </Button>
-                  </li>
-                ))}
-              </ul>
+            <section aria-label="Alerts">
+              <div className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-2">
+                <span className="text-body-sm text-warn">
+                  {corrigenda.length} corrigend{corrigenda.length === 1 ? 'um' : 'a'} or addend
+                  {corrigenda.length === 1 ? 'um' : 'a'} waiting in Alerts
+                </span>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    close();
+                    onOpenAlerts();
+                  }}
+                  className="shrink-0"
+                >
+                  <BellRing aria-hidden="true" className="h-3.5 w-3.5" />
+                  Open Alerts
+                </Button>
+              </div>
             </section>
           )}
-
           {brokenPortals.length > 0 && (
             <section aria-label="Portals not responding">
               <GroupHeading count={brokenPortals.length}>Portals not responding</GroupHeading>

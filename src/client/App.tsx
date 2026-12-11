@@ -7,6 +7,8 @@ import { InboxScreen } from './components/InboxScreen';
 import { PipelineScreen } from './components/PipelineScreen';
 import { SourcesScreen } from './components/SourcesScreen';
 import { TodayScreen } from './components/TodayScreen';
+import { AlertsScreen } from './components/AlertsScreen';
+import { AlertsNavProvider } from './components/alerts/AlertsContext';
 import { Tender, isInboxTenderStatus } from '../shared/types';
 import { isReviewTender } from '../shared/tenderFit';
 import { apiJson } from './utils/apiClient';
@@ -47,12 +49,15 @@ function AppContent() {
   const [section, setSection] = useState<Section>(readSection);
   // A tender to open when arriving from an alert banner.
   const [focusTenderId, setFocusTenderId] = useState<string | null>(null);
+  // The tender whose alert to show when Alerts is opened from a marker or banner.
+  const [alertsFocusTenderId, setAlertsFocusTenderId] = useState<string | null>(null);
   // A tender opened by id on its own panel (Agency History links, command palette results).
   const [standaloneTenderId, setStandaloneTenderId] = useState<string | null>(null);
 
   const handleNavigate = (next: Section) => {
     setSection(next);
     setFocusTenderId(null);
+    setAlertsFocusTenderId(null);
     writeSection(next);
   };
 
@@ -60,6 +65,7 @@ function AppContent() {
   const inboxMode = section === 'inbox';
   const pipelineMode = section === 'pipeline';
   const todayMode = section === 'today';
+  const alertsMode = section === 'alerts';
   const view: TendersView = inboxMode ? 'inbox' : pipelineMode ? 'pipeline' : todayMode ? 'today' : 'other';
 
   const list = useTendersList(view, { selectedTrack, searchQuery, bookmarkedOnly, corrigendumOnly }, toast);
@@ -85,7 +91,7 @@ function AppContent() {
     { fetchTenders, fetchPortals, fetchCorrigenda, fetchKpis, fetchNetworkStatus: network.fetchNetworkStatus },
     toast
   );
-  const actions = useTenderActions({ setTenders, fetchTenders, fetchKpis, fetchCorrigenda, toast });
+  const actions = useTenderActions({ setTenders, fetchKpis, toast });
   const sources = useSourceActions({
     tracks,
     selectedTrack,
@@ -124,184 +130,202 @@ function AppContent() {
   ).length;
   const inboxUnreadCount = typeof kpiStats.unreadInbox === 'number' ? kpiStats.unreadInbox : localInboxUnread;
 
+  // Markers and banners anywhere open Alerts on that tender's change (AlertsNavProvider below).
+  const openAlerts = useCallback((tenderId?: string) => {
+    setStandaloneTenderId(null);
+    setSection('alerts');
+    writeSection('alerts');
+    setAlertsFocusTenderId(tenderId ?? null);
+  }, []);
+  const refreshAfterAlertDecision = useCallback(() => {
+    void fetchCorrigenda();
+    void fetchKpis();
+    void fetchTenders();
+  }, [fetchCorrigenda, fetchKpis, fetchTenders]);
+
   const notificationBell = (
     <NotificationCentre
       corrigenda={corrigenda}
       portals={portals}
-      onAcknowledgeCorrigendum={id => void actions.acknowledgeCorrigendum(id)}
       onLaunchHitl={id => void sources.launchHitl(id)}
-      onSelectTenderById={id => void handleSelectTenderById(id)}
+      onOpenAlerts={() => handleNavigate('alerts')}
       onOpenPortals={() => handleNavigate('portals')}
     />
   );
 
   return (
-    <AppShell
-      section={section}
-      onNavigate={handleNavigate}
-      inboxCount={inboxUnreadCount}
-      pipelineCount={kpiStats.inPipeline}
-      vaultWarningCount={meta.vaultWarningCount}
-      portalsCount={portals.length}
-      portalsIssueCount={portalsIssueCount}
-      keywordsCount={tracks.length}
-      scanStatus={scanStatus}
-      onRunScan={() => runScan()}
-      onRunDeepScan={() => runScan(undefined, 'deep')}
-      networkStatus={network.networkStatus}
-      checkingNetwork={network.checkingNetwork}
-      onRecheckNetwork={network.recheckNetwork}
-      themePref={themePref}
-      onThemePref={changeThemePref}
-    >
-      <HitlBanner
-        portals={portals}
-        onLaunchHitl={id => void sources.launchHitl(id)}
-        onVerifyHitl={id => void sources.verifyHitl(id)}
-      />
-      {paletteOpen && (
-        <CommandPalette
-          open
-          onClose={closePalette}
-          onNavigate={handleNavigate}
-          onRunScan={() => void runScan()}
-          onRunDeepScan={() => void runScan(undefined, 'deep')}
-          onThemePref={changeThemePref}
-          onOpenTender={setStandaloneTenderId}
-          scanning={scanStatus.isScanning}
-        />
-      )}
-      {standaloneTenderId && (
-        <StandaloneTenderDetail
-          tenderId={standaloneTenderId}
-          corrigenda={corrigenda}
-          docQueue={scanStatus.docQueue}
-          onClose={() => setStandaloneTenderId(null)}
-          onOpenTender={setStandaloneTenderId}
-          onShowInList={tender => {
-            setStandaloneTenderId(null);
-            void handleSelectTenderById(tender.id);
-          }}
-          onAcknowledgeCorrigendum={actions.acknowledgeCorrigendum}
-          onSaveNotes={actions.saveNotes}
-          onOpenVault={() => {
-            setStandaloneTenderId(null);
-            handleNavigate('vault');
-          }}
-          onTenderUpdated={actions.tenderUpdated}
-          onTenderDeleted={actions.tenderDeleted}
-        />
-      )}
-
-      {/* 2. Main Active Workspace */}
-      {todayMode ? (
-        <TodayScreen
-          stats={kpiStats}
-          tenders={tenders}
-          loadState={list.loadState}
-          loadError={list.loadError}
-          onRetry={retryTenders}
-          corrigenda={corrigenda}
+    <AlertsNavProvider pending={corrigenda} openAlerts={openAlerts}>
+      <AppShell
+        section={section}
+        onNavigate={handleNavigate}
+        alertsCount={corrigenda.length}
+        inboxCount={inboxUnreadCount}
+        pipelineCount={kpiStats.inPipeline}
+        vaultWarningCount={meta.vaultWarningCount}
+        portalsCount={portals.length}
+        portalsIssueCount={portalsIssueCount}
+        keywordsCount={tracks.length}
+        scanStatus={scanStatus}
+        onRunScan={() => runScan()}
+        onRunDeepScan={() => runScan(undefined, 'deep')}
+        networkStatus={network.networkStatus}
+        checkingNetwork={network.checkingNetwork}
+        onRecheckNetwork={network.recheckNetwork}
+        themePref={themePref}
+        onThemePref={changeThemePref}
+      >
+        <HitlBanner
           portals={portals}
-          vaultWarnings={meta.vaultWarnings}
-          vaultWarningCount={meta.vaultWarningCount}
-          onOpenTender={id => void handleSelectTenderById(id)}
-          onAcknowledgeCorrigendum={id => void actions.acknowledgeCorrigendum(id)}
           onLaunchHitl={id => void sources.launchHitl(id)}
-          onOpenPortals={() => handleNavigate('portals')}
-          onOpenInbox={() => handleNavigate('inbox')}
-          onOpenVault={() => handleNavigate('vault')}
-          headerActions={notificationBell}
+          onVerifyHitl={id => void sources.verifyHitl(id)}
         />
-      ) : inboxMode ? (
-        <InboxScreen
-          tenders={tenders}
-          loadState={list.loadState}
-          loadError={list.loadError}
-          onRetry={retryTenders}
-          headerActions={notificationBell}
-          startOnDashboard
-          tracks={tracks}
-          portals={portals}
-          corrigenda={corrigenda}
-          selectedTrack={selectedTrack}
-          onSelectTrack={setSelectedTrack}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          bookmarkedOnly={bookmarkedOnly}
-          onToggleBookmarked={() => setBookmarkedOnly(prev => !prev)}
-          corrigendumOnly={corrigendumOnly}
-          onToggleCorrigendum={() => setCorrigendumOnly(prev => !prev)}
-          onStatusChange={actions.updateStatus}
-          onAcknowledgeCorrigendum={actions.acknowledgeCorrigendum}
-          onSaveNotes={actions.saveNotes}
-          onSetResultDate={actions.setResultDate}
-          onToggleBookmark={actions.toggleBookmark}
-          onMarkViewed={actions.markViewed}
-          focusId={focusTenderId}
-          onFocusConsumed={() => setFocusTenderId(null)}
-          docQueue={scanStatus.docQueue}
-          onManageKeywords={() => handleNavigate('keywords')}
-          onOpenVault={() => handleNavigate('vault')}
-          filteredOut={kpiStats.filteredOut}
-          fitCheck={kpiStats.fitCheck}
-          onTenderUpdated={actions.tenderUpdated}
-          onTenderDeleted={actions.tenderDeleted}
-          onOpenTender={setStandaloneTenderId}
-          onTenderCreated={created => {
-            setTenders(prev => [created, ...prev]);
-            void fetchKpis();
-          }}
-        />
-      ) : pipelineMode ? (
-        <PipelineScreen
-          tenders={tenders}
-          usdToPkrRate={kpiStats.usdToPkrRate}
-          headerActions={notificationBell}
-          loadState={list.loadState}
-          loadError={list.loadError}
-          onRetry={retryTenders}
-          corrigenda={corrigenda}
-          docQueue={scanStatus.docQueue}
-          onStatusChange={actions.updateStatus}
-          onAcknowledgeCorrigendum={actions.acknowledgeCorrigendum}
-          onSaveNotes={actions.saveNotes}
-          onToggleBookmark={actions.toggleBookmark}
-          onSetResultDate={actions.setResultDate}
-          onOpenVault={() => handleNavigate('vault')}
-          onTenderUpdated={actions.tenderUpdated}
-          onTenderDeleted={actions.tenderDeleted}
-          focusId={focusTenderId}
-          onOpenTender={setStandaloneTenderId}
-        />
-      ) : (
-        <div className="flex-1">
-          <SourcesScreen
+        {paletteOpen && (
+          <CommandPalette
+            open
+            onClose={closePalette}
+            onNavigate={handleNavigate}
+            onRunScan={() => void runScan()}
+            onRunDeepScan={() => void runScan(undefined, 'deep')}
+            onThemePref={changeThemePref}
+            onOpenTender={setStandaloneTenderId}
+            scanning={scanStatus.isScanning}
+          />
+        )}
+        {standaloneTenderId && (
+          <StandaloneTenderDetail
+            tenderId={standaloneTenderId}
+            corrigenda={corrigenda}
+            docQueue={scanStatus.docQueue}
+            onClose={() => setStandaloneTenderId(null)}
+            onOpenTender={setStandaloneTenderId}
+            onShowInList={tender => {
+              setStandaloneTenderId(null);
+              void handleSelectTenderById(tender.id);
+            }}
+            onSaveNotes={actions.saveNotes}
+            onOpenVault={() => {
+              setStandaloneTenderId(null);
+              handleNavigate('vault');
+            }}
+            onTenderUpdated={actions.tenderUpdated}
+            onTenderDeleted={actions.tenderDeleted}
+          />
+        )}
+
+        {/* 2. Main Active Workspace */}
+        {alertsMode ? (
+          <AlertsScreen
             headerActions={notificationBell}
-            initialTab={section}
-            onVaultWarningsChange={handleVaultWarningsChange}
+            focusTenderId={alertsFocusTenderId}
+            onAlertsChanged={refreshAfterAlertDecision}
+            onOpenTender={setStandaloneTenderId}
+          />
+        ) : todayMode ? (
+          <TodayScreen
+            stats={kpiStats}
+            tenders={tenders}
+            loadState={list.loadState}
+            loadError={list.loadError}
+            onRetry={retryTenders}
+            corrigenda={corrigenda}
+            portals={portals}
+            vaultWarnings={meta.vaultWarnings}
+            vaultWarningCount={meta.vaultWarningCount}
+            onOpenTender={id => void handleSelectTenderById(id)}
+            onLaunchHitl={id => void sources.launchHitl(id)}
+            onOpenPortals={() => handleNavigate('portals')}
+            onOpenInbox={() => handleNavigate('inbox')}
+            onOpenVault={() => handleNavigate('vault')}
+            headerActions={notificationBell}
+          />
+        ) : inboxMode ? (
+          <InboxScreen
+            tenders={tenders}
+            loadState={list.loadState}
+            loadError={list.loadError}
+            onRetry={retryTenders}
+            headerActions={notificationBell}
+            startOnDashboard
             tracks={tracks}
             portals={portals}
-            onSaveTrack={sources.saveTrack}
-            onDeleteTrack={sources.deleteTrack}
-            onPreviewTrackChange={sources.previewTrackChange}
-            onApplyKeywordChanges={sources.applyKeywordChanges}
-            onUndoKeywordChange={sources.undoKeywordChange}
-            onUpdatePortal={sources.updatePortal}
-            onAddPortal={sources.addPortal}
-            onDeletePortal={sources.deletePortal}
-            onPortalsChanged={() => {
-              void fetchPortals();
+            corrigenda={corrigenda}
+            selectedTrack={selectedTrack}
+            onSelectTrack={setSelectedTrack}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            bookmarkedOnly={bookmarkedOnly}
+            onToggleBookmarked={() => setBookmarkedOnly(prev => !prev)}
+            corrigendumOnly={corrigendumOnly}
+            onToggleCorrigendum={() => setCorrigendumOnly(prev => !prev)}
+            onStatusChange={actions.updateStatus}
+            onSaveNotes={actions.saveNotes}
+            onSetResultDate={actions.setResultDate}
+            onToggleBookmark={actions.toggleBookmark}
+            onMarkViewed={actions.markViewed}
+            focusId={focusTenderId}
+            onFocusConsumed={() => setFocusTenderId(null)}
+            docQueue={scanStatus.docQueue}
+            onManageKeywords={() => handleNavigate('keywords')}
+            onOpenVault={() => handleNavigate('vault')}
+            filteredOut={kpiStats.filteredOut}
+            fitCheck={kpiStats.fitCheck}
+            onTenderUpdated={actions.tenderUpdated}
+            onTenderDeleted={actions.tenderDeleted}
+            onOpenTender={setStandaloneTenderId}
+            onTenderCreated={created => {
+              setTenders(prev => [created, ...prev]);
               void fetchKpis();
             }}
-            onLaunchHitl={sources.launchHitl}
-            onVerifyHitl={sources.verifyHitl}
-            onScanSinglePortal={runScan}
-            onClearInbox={() => sources.clearDatabase(true)}
-            onEraseAll={() => sources.clearDatabase(false)}
           />
-        </div>
-      )}
-    </AppShell>
+        ) : pipelineMode ? (
+          <PipelineScreen
+            tenders={tenders}
+            usdToPkrRate={kpiStats.usdToPkrRate}
+            headerActions={notificationBell}
+            loadState={list.loadState}
+            loadError={list.loadError}
+            onRetry={retryTenders}
+            corrigenda={corrigenda}
+            docQueue={scanStatus.docQueue}
+            onStatusChange={actions.updateStatus}
+            onSaveNotes={actions.saveNotes}
+            onToggleBookmark={actions.toggleBookmark}
+            onSetResultDate={actions.setResultDate}
+            onOpenVault={() => handleNavigate('vault')}
+            onTenderUpdated={actions.tenderUpdated}
+            onTenderDeleted={actions.tenderDeleted}
+            focusId={focusTenderId}
+            onOpenTender={setStandaloneTenderId}
+          />
+        ) : (
+          <div className="flex-1">
+            <SourcesScreen
+              headerActions={notificationBell}
+              initialTab={section}
+              onVaultWarningsChange={handleVaultWarningsChange}
+              tracks={tracks}
+              portals={portals}
+              onSaveTrack={sources.saveTrack}
+              onDeleteTrack={sources.deleteTrack}
+              onPreviewTrackChange={sources.previewTrackChange}
+              onApplyKeywordChanges={sources.applyKeywordChanges}
+              onUndoKeywordChange={sources.undoKeywordChange}
+              onUpdatePortal={sources.updatePortal}
+              onAddPortal={sources.addPortal}
+              onDeletePortal={sources.deletePortal}
+              onPortalsChanged={() => {
+                void fetchPortals();
+                void fetchKpis();
+              }}
+              onLaunchHitl={sources.launchHitl}
+              onVerifyHitl={sources.verifyHitl}
+              onScanSinglePortal={runScan}
+              onClearInbox={() => sources.clearDatabase(true)}
+              onEraseAll={() => sources.clearDatabase(false)}
+            />
+          </div>
+        )}
+      </AppShell>
+    </AlertsNavProvider>
   );
 }

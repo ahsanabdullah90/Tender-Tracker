@@ -27,7 +27,6 @@ export interface InboxScreenProps {
   corrigendumOnly: boolean;
   onToggleCorrigendum: () => void;
   onStatusChange: InboxStatusChange;
-  onAcknowledgeCorrigendum: (logId: string) => Promise<void>;
   onSaveNotes: (tenderId: string, notes: string) => Promise<void>;
   onSetResultDate?: (tenderId: string, date: string | null) => Promise<void> | void;
   onToggleBookmark: (tenderId: string) => void;

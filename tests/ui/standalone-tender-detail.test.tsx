@@ -87,7 +87,6 @@ function renderStandalone(tenderId: string) {
     onClose: vi.fn(),
     onOpenTender: vi.fn(),
     onShowInList: vi.fn(),
-    onAcknowledgeCorrigendum: vi.fn(async () => {}),
     onSaveNotes: vi.fn(async () => {})
   };
   render(<StandaloneTenderDetail {...props} />);

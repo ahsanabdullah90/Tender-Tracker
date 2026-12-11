@@ -1,26 +1,22 @@
 import { useState } from 'react';
-import { Download, Eye, FileText, TriangleAlert } from 'lucide-react';
+import { BellRing, Download, Eye, FileText, TriangleAlert } from 'lucide-react';
 import type { CachedDossier, CorrigendumLog } from '../../../shared/types';
 import { isCorrigendumUrlOrLabel } from '../../../shared/documentUtils';
 import { Button } from '../../ui';
-import { humanizeCode } from '../../utils/format';
+import { describeAlertChange } from '../../../shared/alerts';
 import { DocumentViewer } from './DocumentViewer';
 import { toViewerDocument } from './documentViewerModel';
+import { useAlertsNav } from '../alerts/AlertsContext';
 
 interface AmendmentsBannerProps {
   amendments: CorrigendumLog[];
   tenderId?: string;
   dossiers?: CachedDossier[];
-  onAcknowledgeCorrigendum: (logId: string) => Promise<void>;
 }
 
-/** Corrigendum banner of the Detail pane: lists each amendment with attached corrigenda and a "Got it" button. */
-export function AmendmentsBanner({
-  amendments,
-  tenderId,
-  dossiers = [],
-  onAcknowledgeCorrigendum
-}: AmendmentsBannerProps) {
+/** Corrigendum banner of the Detail pane: each change waiting in Alerts, the attached corrigenda, and a link to decide them in Alerts. */
+export function AmendmentsBanner({ amendments, tenderId, dossiers = [] }: AmendmentsBannerProps) {
+  const { openAlerts } = useAlertsNav();
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const corrDossiers = tenderId
     ? dossiers.filter(
@@ -33,21 +29,22 @@ export function AmendmentsBanner({
   return (
     <div className="rounded-xl bg-warn-soft p-4">
       <div className="mb-2 flex items-center gap-2 text-sm font-bold text-warn">
-        <TriangleAlert aria-hidden="true" className="h-4 w-4" /> This tender was amended
+        <TriangleAlert aria-hidden="true" className="h-4 w-4" /> Change waiting in Alerts
       </div>
       <div className="space-y-2">
         {amendments.map(log => (
           <div key={log.id} className="flex items-start justify-between gap-3 rounded-lg bg-surface p-3 text-body-sm">
             <div>
-              <div className="font-semibold">{humanizeCode(log.change_type)}</div>
+              <div className="font-semibold">{describeAlertChange(log.change_type)}</div>
               <div className="mt-0.5 text-ink-muted">
                 {log.previous_value && <>Was: {log.previous_value} → </>}
                 <span className="font-medium text-ink">Now: {log.new_value}</span>
               </div>
             </div>
             {!log.is_acknowledged && (
-              <Button size="sm" onClick={() => onAcknowledgeCorrigendum(log.id)}>
-                Got it
+              <Button size="sm" onClick={() => openAlerts(log.tender_id)}>
+                <BellRing aria-hidden="true" className="h-3.5 w-3.5" />
+                Review in Alerts
               </Button>
             )}
           </div>

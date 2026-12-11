@@ -65,7 +65,6 @@ function renderInbox(overrides: Partial<React.ComponentProps<typeof InboxScreen>
     corrigendumOnly: false,
     onToggleCorrigendum: vi.fn(),
     onStatusChange: vi.fn().mockResolvedValue(undefined),
-    onAcknowledgeCorrigendum: vi.fn(),
     onSaveNotes: vi.fn(),
     onToggleBookmark: vi.fn(),
     startOnDashboard: true,

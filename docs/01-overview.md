@@ -45,7 +45,7 @@ Public procurement in Pakistan is fragmented across dozens of independent federa
    Each AI service (DeepSeek, Anthropic Claude, Google Gemini, OpenRouter / other OpenAI-compatible) has its own sealed key, and **Settings & data → AI Tools → Which AI each feature uses** picks the main and backup AI per feature. Unset features use the recommended AI: Claude for the firm-private features, Claude Haiku with a DeepSeek Flash backup for every public-tender text feature (summaries, Auto-Brief, keyword suggestions, the fit check, self-healing and the tender document chat), Gemini for scanned notices. Firm-private features only ever use Claude, with Claude-only backups, and never fall back to Gemini. In the Keywords tab, the keyword-suggestion AI can suggest words, catch missed semantic-only tenders, suggest ignore words from Passed tenders, or draft a new domain from a plain-English sentence, with the operator approving every item (`keywordAssistant.ts`); matching itself stays local.
 
 11. **Daily Cockpit & Data Safety**:
-    A **Today** page shows what needs attention, a notification bell collects portal and deadline alerts, optional Windows toasts and a daily digest (webhook or email) warn about closing bids, and daily backups with one-click verified restore protect the database, Firm Vault and proposals.
+    A **Today** page shows what needs attention, an **Alerts** tab lists corrigenda and addenda to accept or reject beside the notice, a notification bell collects portal problems, optional Windows toasts and a daily digest (webhook or email) warn about closing bids, and daily backups with one-click verified restore protect the database, Firm Vault and proposals.
 
 ---
 

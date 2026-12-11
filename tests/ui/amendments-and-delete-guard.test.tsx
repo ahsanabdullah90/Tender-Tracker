@@ -87,7 +87,6 @@ describe('AmendmentsBanner corrigendum attachments', () => {
             docType: 'corrigendum'
           }
         ]}
-        onAcknowledgeCorrigendum={vi.fn().mockResolvedValue(undefined)}
       />
     );
 

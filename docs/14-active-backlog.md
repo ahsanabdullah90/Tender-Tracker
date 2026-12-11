@@ -1,6 +1,6 @@
 # 14. Active Backlog & Next Steps
 
-**Last updated:** 2026-12-10 · **System Baseline:** v1.9.0 (Plans A–F implemented: BidBrief, 48h Closing Alerts & Digest, Two-Speed Pagination, Parallel Portal Workers & `ScraperErrorCode`, Production Runtime Separation, Offline `local_ocr` Fallback, Standalone Desktop Window & System Tray, and Network Health Monitor & Anti-Corruption Safeguards; Master Plan Workstreams A–G, Architectural Milestones #1–#5, Migration `v7`–`v10`, WS1–WS5 Firm Vault & Proposal Studio, UNDP & World Bank Multilateral Connectors, Comprehensive Codebase Audit Waves A–D `AUD-001`–`AUD-068`, Upgrade Wave 2 (`2.1`–`2.5`), Upgrade Waves 4–5 (`4.1`–`5.3`), the A-grade quality pass, and UI/UX Phases 1–4 completed and merged into `main`; §0 below lists what is still open; finished work is in `docs/archive/14-backlog-done.md`).
+**Last updated:** 2026-12-11 · **System Baseline:** v1.9.0 (Plans A–F implemented: BidBrief, 48h Closing Alerts & Digest, Two-Speed Pagination, Parallel Portal Workers & `ScraperErrorCode`, Production Runtime Separation, Offline `local_ocr` Fallback, Standalone Desktop Window & System Tray, and Network Health Monitor & Anti-Corruption Safeguards; Master Plan Workstreams A–G, Architectural Milestones #1–#5, Migration `v7`–`v10`, WS1–WS5 Firm Vault & Proposal Studio, UNDP & World Bank Multilateral Connectors, Comprehensive Codebase Audit Waves A–D `AUD-001`–`AUD-068`, Upgrade Wave 2 (`2.1`–`2.5`), Upgrade Waves 4–5 (`4.1`–`5.3`), the A-grade quality pass, and UI/UX Phases 1–4 completed and merged into `main`; §0 below lists what is still open; finished work is in `docs/archive/14-backlog-done.md`).
 
 This document tracks **open work and active operational monitoring**. All historical investigations and archived fix logs live in [`docs/archive/`](./archive/).
 
@@ -10,6 +10,7 @@ This document tracks **open work and active operational monitoring**. All histor
 
 **Open now:**
 
+- **Alerts tab, step 1 (branch `feat/alerts-tab`, awaiting merge):** corrigenda and addenda wait in **Alerts** to accept, edit or reject beside the notice (details in `docs/12`). Remaining: merge after approval, restart the app (migration `v19` runs once) and work down the waiting alerts. Step 2: a portal screenshot when no notice file is saved, and detectors for pre-bid date and bid security changes.
 - **UNDP document downloads fixed (merged into `main` 2026-12-10):** SharePoint file lists are read correctly and amended notices fetch their amendment files (details in `docs/12`). Remaining: check the other portals for tenders that silently save 0 documents.
 
 - **Tender document chat and Haiku-first routing (merged into `main` 2026-12-10):** **Chat** tab per tender answering from its documents with file/page citations, and Claude Haiku as the main AI (DeepSeek Flash backup) for Auto-Brief and Scraper Self-Healing too (details in `docs/12`). Remaining: restart the app (migration `v18` runs once), ask a few questions on a tender with a long RFP and check the citations and the cost in **AI usage**.

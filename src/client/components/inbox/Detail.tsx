@@ -23,6 +23,7 @@ import { ComplianceGapSection } from './ComplianceGapSection';
 import { ProposalStudioSection } from './ProposalStudioSection';
 import { TenderChatSection } from './TenderChatSection';
 import { AmendmentsBanner } from './AmendmentsBanner';
+import { TenderChangeHistory } from '../alerts/TenderChangeHistory';
 import { DetailOverview, type NoteSaveState } from './DetailOverview';
 import { useTenderActions, readMutationError } from './tenderActions';
 
@@ -43,7 +44,6 @@ interface DetailProps {
   stageActions?: React.ReactNode;
   onKeepInInbox?: () => void;
   onSetResultDate?: (date: string | null) => void;
-  onAcknowledgeCorrigendum: (logId: string) => Promise<void>;
   onSaveNotes: (tenderId: string, notes: string) => Promise<void>;
   onToggleBookmark: () => void;
   onOpenVault?: () => void;
@@ -64,7 +64,6 @@ export function Detail({
   stageActions,
   onKeepInInbox,
   onSetResultDate,
-  onAcknowledgeCorrigendum,
   onSaveNotes,
   onToggleBookmark,
   onOpenVault,
@@ -383,9 +382,9 @@ export function Detail({
             amendments={amendments}
             tenderId={currentTender.id}
             dossiers={asList(currentTender.cached_dossiers)}
-            onAcknowledgeCorrigendum={onAcknowledgeCorrigendum}
           />
         )}
+        <TenderChangeHistory key={currentTender.id} tenderId={currentTender.id} />
 
         {(showGaps || hasChatDocs) && (
           <Tabs

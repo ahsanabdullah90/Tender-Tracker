@@ -456,7 +456,6 @@ export function InboxScreen(props: InboxScreenProps) {
                       .catch(err => toast.error("Couldn't save the result date", errorMessageOf(err)));
                   }
                 }}
-                onAcknowledgeCorrigendum={props.onAcknowledgeCorrigendum}
                 onSaveNotes={props.onSaveNotes}
                 onToggleBookmark={() => props.onToggleBookmark(selected.id)}
                 onOpenVault={props.onOpenVault}
