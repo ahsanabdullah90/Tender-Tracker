@@ -1,8 +1,11 @@
+import fs from 'fs';
+import path from 'path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   buildSppraDownloadUrl,
   parseSppraDownloadUrl,
   isSppraDownloadUrl,
+  isSppraTemplateNoticeUrl,
   extractSppraPublishedDocId,
   mapSppraRecordToScrapedTender,
   fetchSppraTendersPage,
@@ -14,6 +17,7 @@ import {
   SPPRA_DOCS_URL,
   SPPRA_DOWNLOAD_URL
 } from '../../src/server/scrapers/sppraApi.js';
+import { KP_EPADS } from '../../src/server/services/sppraClient.js';
 import { deriveDossierLabel } from '../../src/server/services/dossierManager.js';
 import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
 import { db, initDatabase, getAllTenders, setAppSetting } from '../../src/server/db/index.js';
@@ -78,8 +82,8 @@ describe('Sindh SPPRA EPADS API module', () => {
     expect(active!.directUrl).toBe('https://portalsindh.eprocure.gov.pk/#/?tender=EPADS-S-26110847166&pdid=717150');
     expect(active!.closingDate).toBe('2026-12-22T06:30:00.000Z');
     expect(active!.description).toContain('PKR 33.50M');
-    expect(active!.attachmentUrls).toHaveLength(1);
-    expect(isSppraDownloadUrl(active!.attachmentUrls![0])).toBe(true);
+    // documentId is the shared template ID, not the tender's file: no listing attachment.
+    expect(active!.attachmentUrls).toBeUndefined();
 
     expect(
       mapSppraRecordToScrapedTender({
@@ -95,6 +99,25 @@ describe('Sindh SPPRA EPADS API module', () => {
         statusName: 'Completed'
       })
     ).toBeNull();
+  });
+
+  it('ignores the template documentId on a captured live listing record (2026-12-11)', () => {
+    const record = JSON.parse(
+      fs.readFileSync(path.join(__dirname, '../fixtures/portals/sppra/listing-record.json'), 'utf8')
+    );
+    expect(record.documentId).toBe(record.tR_DocumentTemplateID);
+    const mapped = mapSppraRecordToScrapedTender(record);
+    expect(mapped!.referenceNo).toBe('EPADS-S-26120847718');
+    expect(mapped!.directUrl).toContain('pdid=717666');
+    expect(mapped!.attachmentUrls).toBeUndefined();
+  });
+
+  it('flags only the old listing "Tender Notice" links as template links', () => {
+    expect(isSppraTemplateNoticeUrl(buildSppraDownloadUrl(768648, 'ae8ebf4f-2393', 'Tender Notice'))).toBe(true);
+    expect(isSppraTemplateNoticeUrl(buildSppraDownloadUrl(9006712, '34838510-93e5', 'Standard Bidding Document'))).toBe(
+      false
+    );
+    expect(isSppraTemplateNoticeUrl('https://example.com/Tender Notice.pdf')).toBe(false);
   });
 
   it('configures SPPRA catalog pagination for 12 quick pages and 20 deep pages', () => {
@@ -206,6 +229,45 @@ describe('Sindh SPPRA EPADS API module', () => {
     expect(res.pagesScanned).toBe(2);
     expect(res.items).toHaveLength(30);
     expect(res.items.every(item => item.closingDate?.startsWith('2026-12-04'))).toBe(true);
+    expect(res.pagesAvailable).toBe(2);
+  });
+
+  it('reads KP EPADS backwards from the last page with the KPK office header until a page has no open tender', async () => {
+    const kpPortal = PORTAL_DEFINITIONS.find(p => p.id === 'kppra')!;
+    const nowMs = Date.parse('2026-12-11T05:00:00Z');
+    const makeRec = (n: number, lastSubmissionDate: string) => ({
+      publishedDocumentID: 639000 + n,
+      name: `KP Hospital Works Package ${n}`,
+      tenderNumbers: `EPADS-K-261200${n}`,
+      departmentName: 'KP Health Department',
+      statusName: 'In-Progress',
+      location: 'Karak',
+      lastSubmissionDate
+    });
+    const pagesSeen: number[] = [];
+    const fetchMock = vi.fn().mockImplementation(async (_url: string, init: any) => {
+      expect(init.headers.officedetail ?? init.headers.OfficeDetail).toBe('KPK-PPRA-Dev');
+      const body = JSON.parse(init.body);
+      expect(body.loggedInUserOfficeID).toBe(31603);
+      const page = Number(body.pagination.pageNumber);
+      pagesSeen.push(page);
+      const open = (n: number) => Array.from({ length: n }, (_, i) => makeRec(page * 100 + i, '2026-12-20T11:00:00'));
+      const closed = (n: number) =>
+        Array.from({ length: n }, (_, i) => makeRec(page * 100 + 50 + i, '2025-01-02T11:00:00'));
+      const records =
+        page === 10 ? open(20) : page === 9 ? open(50) : page === 8 ? [...closed(40), ...open(10)] : closed(50);
+      return { ok: true, status: 200, json: async () => ({ data: { totalRecords: 470, records }, success: true }) };
+    });
+    global.fetch = fetchMock as any;
+
+    const res = await scrapeSppraPortal(kpPortal, { depth: 'quick', nowMs, env: KP_EPADS });
+    expect(pagesSeen).toEqual([1, 10, 9, 8, 7]);
+    expect(res.pagesScanned).toBe(4);
+    expect(res.pagesAvailable).toBe(4);
+    expect(res.items).toHaveLength(80);
+    expect(res.items[0].location).toBe('Karak, Khyber Pakhtunkhwa');
+    expect(res.items[0].organization).toBe('KP Health Department');
+    expect(res.items[0].directUrl).toContain('https://portalkp.eprocure.gov.pk/#/?');
   });
 
   it('fetches PA Published Documents and labels corrigenda accurately', async () => {
@@ -550,12 +612,9 @@ describe('Sindh SPPRA EPADS API module', () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => ({
-        data: null,
-        responseCode: '03',
-        responseMessage: 'The input is not a valid Base-64 string as it contains a non-base 64 character.',
-        success: false
-      })
+      // Captured live DMS answer for a template file ID (2026-12-11).
+      json: async () =>
+        JSON.parse(fs.readFileSync(path.join(__dirname, '../fixtures/portals/sppra/dms-template-error.json'), 'utf8'))
     }) as any;
 
     let permErr: (Error & { permanent?: boolean }) | null = null;

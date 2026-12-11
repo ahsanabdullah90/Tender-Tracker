@@ -23,3 +23,4 @@ export * from './repositories/proposalsRepo.js';
 export * from './repositories/triageDecisionsRepo.js';
 export { pruneOrphanAgencyNames } from './repositories/agencyHistoryRepo.js';
 export * from './repositories/tenderChatRepo.js';
+export { removeSppraTemplateLinks } from './repositories/sppraTemplateLinksRepo.js';

@@ -15,6 +15,8 @@ import {
   getAllTendersWithDossiers,
   setTenderCachedDossiersRaw
 } from '../db/repositories/tendersRepo.js';
+import { removeSppraTemplateLinks } from '../db/repositories/sppraTemplateLinksRepo.js';
+import { isSppraTemplateNoticeUrl } from './sppraClient.js';
 import { CachedDossier, DocType } from '../../shared/types.js';
 import {
   formatDocTypeDisplayLabel,
@@ -246,6 +248,28 @@ export function readCachedDossier(tenderId: string, dossier: CachedDossier): Buf
 /** Whether the saved file exists, without reading it (SCR-14). */
 export function cachedDossierExists(tenderId: string, dossier: CachedDossier): boolean {
   return cachedDossierPath(tenderId, dossier) !== null;
+}
+
+/**
+ * Removes SPPRA template "Tender Notice" links and the wrong files saved from them (see
+ * `isSppraTemplateNoticeUrl`). Files move to `.trash/sppra-template-links/<tenderId>/`, not deleted.
+ */
+export function purgeSppraTemplateNoticeLinks(): { tenders: number; jobs: number; files: number } {
+  const removed = removeSppraTemplateLinks(isSppraTemplateNoticeUrl);
+  let files = 0;
+  for (const { tenderId, dossier } of removed.dossiersRemoved) {
+    const diskPath = cachedDossierPath(tenderId, dossier);
+    if (!diskPath) continue;
+    try {
+      const targetDir = path.join(TRASH_DIR, 'sppra-template-links', tenderId);
+      fs.mkdirSync(targetDir, { recursive: true });
+      fs.renameSync(diskPath, path.join(targetDir, path.basename(diskPath)));
+      files++;
+    } catch (err) {
+      reportIgnoredError('purgeSppraTemplateNoticeLinks', err);
+    }
+  }
+  return { tenders: removed.tendersTouched, jobs: removed.jobsRemoved, files };
 }
 
 /**

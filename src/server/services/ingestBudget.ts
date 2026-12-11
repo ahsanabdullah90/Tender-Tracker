@@ -31,7 +31,7 @@ import { getAppSetting, setAppSetting } from '../db/repositories/systemRepo.js';
 
 export const INGEST_DEFAULTS = {
   upfrontTimeBudgetSec: 300,
-  maxFileMb: 25,
+  maxFileMb: 60,
   visionCallsPerScan: 20,
   visionCallsPerDay: 100,
   aiTextCallsPerDay: 150,

@@ -42,7 +42,7 @@ In addition to environment variables, system-level budgets and operational flags
 | `text_ai_tool_models` | `{}` | JSON map of per-feature `enabled` on/off toggles plus model, fallback, protocol and engine (`auto`, `deepseek`, `claude`, `gemini`, `openai_compat`) across all 11 AI features (`aiConfigRepo.ts`). The retired `deepseek_base_url` and `text_ai_fallback_model` are moved and deleted on startup (`docs/03`). |
 | `local_ocr_enabled` | `'true'` | Enables/disables offline `tesseract.js` + `@napi-rs/canvas` OCR fallback (`localOcrService.ts`) when Gemini Vision is unconfigured or over budget. |
 | `ingest_upfront_time_budget_sec` | `300` | Maximum seconds allowed for upfront document fetching during a portal crawl. |
-| `ingest_max_file_mb` | `25` | Maximum allowable document download size in megabytes. |
+| `ingest_max_file_mb` | `60` | Maximum allowable document download size in megabytes. |
 | `ingest_vision_calls_per_scan` | `20` | Maximum Gemini Vision OCR calls permitted within a single scan run. |
 | `ingest_vision_calls_per_day` | `100` | Daily cap on Gemini Vision OCR calls across all scans and background workers. |
 | `ingest_ai_text_calls_per_day` | `150` | Daily cap on Gemini text cross-check calls (`C3`). |
