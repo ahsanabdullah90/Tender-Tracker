@@ -1,6 +1,17 @@
 # 14. Backlog archive: finished work
 
-Moved from [`docs/14`](../14-active-backlog.md) on 2026-12-07, 2026-12-09 and 2026-12-10. Open work stays in `docs/14` section 0.
+Moved from [`docs/14`](../14-active-backlog.md) on 2026-12-07, 2026-12-09 2026-12-10 and 2026-12-11. Open work stays in `docs/14` section 0.
+
+**Merged 2026-12-05 to 2026-12-11 (moved from `docs/14` on 2026-12-11).** Their remaining operator checks and the open steps are in `docs/14` section 0; details are in `docs/12`.
+
+- **Alerts tab, step 1 (2026-12-11):** corrigenda and addenda wait in **Alerts** to accept, edit or reject beside the notice (migration `v20`).
+- **Portal health, Phase B (2026-12-11):** scan history (`v21`), Inbox **By portal** tiles, Portals-page numbers and 14-day strip, Today **Portal watch**, Blocked/Quiet tray notice and digest line.
+- **Provincial portals first, Phase A (2026-12-11):** `adb`, `ignite`, `kpitb`, `ndma`, `peef`, `sef` and `stevta` removed (20 portals remain); SPPRA template-notice link dropped and cleaned; KP read from EPADS; GB read past closed pages; `pages_available` stored (`v19`).
+- **M&R and PKR 25M-or-less exclusions (`MATCH-12`) and the structured Summary (`SUM-1`, at most 500 words, `v22`) (2026-12-11).**
+- **UNDP document downloads (2026-12-10):** SharePoint file lists read correctly, amendment files fetched.
+- **Tender document chat and Claude Haiku as the main AI (2026-12-10, `v18`).**
+- **AI setup after the December AI work (2026-12-09):** connection cards, Claude workspace ID, recommended AI per feature with backups, prompt caching, fit check.
+- **Inbox home: Top picks plus categories (2026-12-06)**, **keyword filter redesign (2026-12-05)** and **OneDrive bid folders (2026-12-05; folder rules 2026-12-10).**
 
 **December audit fixes (merged into `main` 2026-12-10).** Details, including the partly done items, are in `docs/12`.
 

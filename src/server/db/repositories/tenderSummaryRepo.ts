@@ -7,6 +7,7 @@ export interface SummaryCandidate {
   id: string;
   title: string;
   organization: string | null;
+  reference_no: string | null;
   location: string | null;
   description: string | null;
   estimated_value: string | null;
@@ -22,6 +23,7 @@ interface SummaryCandidateRow {
   id: string;
   title: string;
   organization: string | null;
+  reference_no: string | null;
   location: string | null;
   description: string | null;
   estimated_value: string | null;
@@ -34,18 +36,20 @@ interface SummaryCandidateRow {
 
 /**
  * Open, visible tenders whose Summary is missing or out of date: built from the listing before
- * document or notice text arrived, or built before that text grew by more than a fifth. Tracked
- * tenders come first, then the newest.
+ * document or notice text arrived, or built before that text grew by more than a fifth. A listing
+ * Summary with a `sourceNote` was built that way because the files are not tender documents, so it
+ * waits for new text. Tracked tenders come first, then the newest.
  */
 export function getTendersNeedingSummary(limit: number, options: { onlyMissing?: boolean } = {}): SummaryCandidate[] {
   const staleSql = options.onlyMissing
     ? ''
     : `OR (COALESCE(length(extracted_text), 0) >= @min AND (
-                json_extract(structured_summary, '$.source') = 'listing'
+                (json_extract(structured_summary, '$.source') = 'listing'
+                  AND json_extract(structured_summary, '$.sourceNote') IS NULL)
                 OR COALESCE(length(extracted_text), 0) > COALESCE(summary_source_chars, 0) * 1.2 + 200))`;
   const rows = db
     .prepare(
-      `SELECT id, title, organization, location, description, estimated_value, closing_date_formatted, bid_brief,
+      `SELECT id, title, organization, reference_no, location, description, estimated_value, closing_date_formatted, bid_brief,
               cached_dossiers, COALESCE(length(extracted_text), 0) AS text_chars,
               structured_summary IS NOT NULL AS has_summary
        FROM tenders
@@ -64,6 +68,7 @@ export function getTendersNeedingSummary(limit: number, options: { onlyMissing?:
       id: row.id,
       title: row.title,
       organization: row.organization,
+      reference_no: row.reference_no,
       location: row.location,
       description: row.description,
       estimated_value: row.estimated_value,
