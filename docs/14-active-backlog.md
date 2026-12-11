@@ -10,7 +10,7 @@ This document tracks **open work and active operational monitoring**. All histor
 
 **Open now:**
 
-- **Provincial portals first, Phase A (on branch `fix/ppra-portals`, awaiting merge):** 7 portals removed, SPPRA template-document links fixed and cleaned on startup, 60 MB file limit, KP read from EPADS, GB read past closed pages, and `pages_available` stored per portal (details in `docs/12`). Remaining: restart the app after merge (migration `v19` and the SPPRA cleanup run once), then Phase B of the plan: the per-portal health view with an "Incomplete scan" warning.
+- **Provincial portals first, Phase A (merged into `main` 2026-12-11):** 7 portals removed, SPPRA template-document links fixed and cleaned on startup, 60 MB file limit, KP read from EPADS, GB read past closed pages, and `pages_available` stored per portal (details in `docs/12`). Remaining: restart the app (migration `v19` and the SPPRA cleanup run once), then Phase B of the plan: the per-portal health view with an "Incomplete scan" warning.
 
 - **UNDP document downloads fixed (merged into `main` 2026-12-10):** SharePoint file lists are read correctly and amended notices fetch their amendment files (details in `docs/12`). Remaining: check the other portals for tenders that silently save 0 documents.
 

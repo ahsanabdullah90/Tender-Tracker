@@ -130,7 +130,7 @@
 
 ### Version 1.9.0 (November 13 – December 10, 2026)
 
-- **Provincial portals first: 7 portals removed, SPPRA documents fixed, full page coverage (December 11, 2026, on branch `fix/ppra-portals`, awaiting merge)**: from the plan "portal-by-portal tender health", Phase A.
+- **Provincial portals first: 7 portals removed, SPPRA documents fixed, full page coverage (December 11, 2026, merged into `main` 2026-12-11)**: from the plan "portal-by-portal tender health", Phase A.
   - **Removed portals**: `adb`, `ignite`, `kpitb`, `ndma`, `peef`, `sef` and `stevta` leave `PORTAL_DEFINITIONS` (20 remain), with `adbAdapter.ts`, the NDMA, KPITB, STEVTA and SEF adapters and their fixtures; the KP TEVTA adapter moves to `kptevtaAdapter.ts`. Tenders already saved from them stay.
   - **SPPRA documents**: the listing's `documentId`/`documentGUID` always equals `tR_DocumentTemplateID`, a shared template, so its "Tender Notice" download was an unrelated 2024 file or the DMS `responseCode: "03"` Base-64 error (all 64 failed jobs). `sppraApi.ts` no longer builds that link; real files still come from published documents by `pdid`. On startup `purgeSppraTemplateNoticeLinks` (`dossierMaintenance.ts`, `sppraTemplateLinksRepo.ts`) removes the old template links and jobs and moves wrongly saved files to `dossiers/.trash/sppra-template-links/`. The default `ingest_max_file_mb` rises from 25 to 60 for 28-47 MB SPPRA files.
   - **Document status**: `refreshTenderDocFetchStatus` and `reconcileStaleTenderDocFetchStatuses` (`ingestJobStatusRepo.ts`) mark a tender `complete` only when files are saved, so UNDP notices with no files read "Listing only".
