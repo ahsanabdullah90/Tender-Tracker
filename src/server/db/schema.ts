@@ -15,6 +15,7 @@ import { AI_USAGE_MIGRATIONS } from './schemaAiUsageMigrations.js';
 import { FIT_MIGRATIONS } from './schemaFitMigrations.js';
 import { PERF_MIGRATIONS } from './schemaPerfMigrations.js';
 import { CHAT_MIGRATIONS } from './schemaChatMigrations.js';
+import { PORTAL_MIGRATIONS } from './schemaPortalMigrations.js';
 import { ALERT_MIGRATIONS } from './schemaAlertMigrations.js';
 export { runAuditCleanupOnce, runAuditCleanup } from './auditCleanup.js';
 export { seedDefaultDomainTracks, seedPortalHealth } from './seeders.js';
@@ -369,6 +370,7 @@ export const SCHEMA_MIGRATIONS: readonly Migration[] = [
   ...FIT_MIGRATIONS,
   ...PERF_MIGRATIONS,
   ...CHAT_MIGRATIONS,
+  ...PORTAL_MIGRATIONS,
   ...ALERT_MIGRATIONS
 ];
 

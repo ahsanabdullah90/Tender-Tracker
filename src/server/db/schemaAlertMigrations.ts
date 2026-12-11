@@ -83,10 +83,10 @@ export function backfillEarlierDeadlineAlerts(database: Database.Database): numb
   return added;
 }
 
-/** Schema migration v19 (2026-12-11): Alerts, a decision and proposed field changes on each corrigendum log. */
+/** Schema migration v20 (2026-12-11): Alerts, a decision and proposed field changes on each corrigendum log. */
 export const ALERT_MIGRATIONS: readonly Migration[] = [
   {
-    version: 19,
+    version: 20,
     name: 'alerts_proposed_changes',
     up: database => {
       addColumnIfMissing(database, 'corrigendum_logs', 'status', "TEXT DEFAULT 'pending'");

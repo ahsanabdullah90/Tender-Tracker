@@ -137,13 +137,7 @@ describe('baseScraper utility module', () => {
 
   describe('PERMANENT_LEGACY_TLS_HOSTS & isLegacyTlsHost', () => {
     it('pins legacy gov.pk hosts permanently across resets while excluding bpptwo.vdc.services', () => {
-      const expectedPinned = [
-        'eproc.punjab.gov.pk',
-        'epms.ppra.gov.pk',
-        'peef.org.pk',
-        'ndma.gov.pk',
-        'psda.punjab.gov.pk'
-      ];
+      const expectedPinned = ['eproc.punjab.gov.pk', 'epms.ppra.gov.pk', 'psda.punjab.gov.pk'];
       for (const host of expectedPinned) {
         expect(PERMANENT_LEGACY_TLS_HOSTS.has(host)).toBe(true);
         expect(isLegacyTlsHost(host)).toBe(true);

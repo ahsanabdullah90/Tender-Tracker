@@ -176,7 +176,7 @@ describe('Khyber Pakhtunkhwa (kppra) Official JSON API scraper', () => {
     expect(kppraPortal.tier).toBe('http');
     expect(kppraPortal.accessMode).toBe('public');
     expect(kppraPortal.tendersUrl).toBe('https://kp.gov.pk/tenders');
-    expect(kppraPortal.pagination?.quickMaxPages).toBe(8);
+    expect(kppraPortal.pagination?.quickMaxPages).toBe(10);
     expect(kppraPortal.pagination?.deepMaxPages).toBe(15);
 
     const makeRecord = (idx: number) => ({
@@ -215,12 +215,12 @@ describe('Khyber Pakhtunkhwa (kppra) Official JSON API scraper', () => {
       expect.objectContaining({ method: 'GET', dispatcher: sslTolerantDispatcher })
     );
 
-    // Quick scan stops at quickMaxPages (8)
+    // Quick scan stops at quickMaxPages (10)
     requestedPages.length = 0;
     const quickRes = await scrapeKpPortal(kppraPortal, { depth: 'quick' });
-    expect(quickRes.pagesScanned).toBe(8);
-    expect(quickRes.items).toHaveLength(16);
-    expect(requestedPages).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(quickRes.pagesScanned).toBe(10);
+    expect(quickRes.items).toHaveLength(20);
+    expect(requestedPages).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 
     // Deep scan stops at deepMaxPages (15)
     requestedPages.length = 0;

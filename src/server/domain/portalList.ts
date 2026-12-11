@@ -4,6 +4,11 @@ export interface PaginationConfig {
   maxPages: number;
   quickMaxPages?: number;
   deepMaxPages?: number;
+  /**
+   * For boards that list closed notices among open ones (newest first): keep reading until this many
+   * pages in a row hold no open tender, instead of stopping at already-known pages.
+   */
+  stopAfterClosedPages?: number;
 }
 
 export interface PortalDefinition {
@@ -21,9 +26,6 @@ export interface PortalDefinition {
   verifiedStatus: string;
   pagination?: PaginationConfig;
 }
-
-export const ADB_PAKISTAN_ACTIVE_TENDERS_URL =
-  'https://www.adb.org/projects/tenders?searchstax[query]=*&searchstax[page]=1&searchstax[order]=ds_date_closing%20desc&searchstax[facets][0]=or:sm_fct_country:Pakistan&searchstax[facets][1]=or:sm_fct_status:Active';
 
 /** The seven statutory procurement boards: their records outrank individual-agency and aggregator listings. */
 export const STATUTORY_PORTAL_IDS: ReadonlySet<string> = new Set([
@@ -88,17 +90,18 @@ export const PORTAL_DEFINITIONS: PortalDefinition[] = [
   },
   {
     id: 'kppra',
-    name: 'Khyber Pakhtunkhwa KPPRA (kp.gov.pk)',
+    name: 'Khyber Pakhtunkhwa KPPRA',
     category: 'Regulatory',
     tier: 'http',
     baseUrl: 'https://kp.gov.pk',
     tendersUrl: 'https://kp.gov.pk/tenders',
     fileCode: 'KPPRA',
-    description: 'Khyber Pakhtunkhwa PPRA & KP Portal official public tenders REST API (mgn1.kp.gov.pk/api/tenders)',
+    description:
+      'Khyber Pakhtunkhwa tenders from EPADS (portalkp.eprocure.gov.pk public JSON API, read from the last page backwards) plus the kp.gov.pk feed',
     defaultKeywords: ['civil works', 'solarization', 'textbooks', 'equipment'],
     accessMode: 'public',
-    verifiedStatus: 'Working — Live KP Government & KPPRA public JSON API',
-    pagination: { kind: 'api', maxPages: 8, quickMaxPages: 8, deepMaxPages: 15 }
+    verifiedStatus: 'Working — KP EPADS public JSON API (about 240 open tenders, Dec 2026)',
+    pagination: { kind: 'api', maxPages: 10, quickMaxPages: 10, deepMaxPages: 15 }
   },
   {
     id: 'bppra',
@@ -130,20 +133,6 @@ export const PORTAL_DEFINITIONS: PortalDefinition[] = [
   },
 
   // 2. Federal & Regional Government Entities
-  {
-    id: 'ndma',
-    name: 'National Disaster Management Authority (NDMA)',
-    category: 'Federal/Regional',
-    tier: 'http',
-    baseUrl: 'https://ndma.gov.pk',
-    tendersUrl: 'https://ndma.gov.pk/tenders',
-    fileCode: 'NDMA',
-    description: 'Federal disaster management emergency procurement (34 pages of listings)',
-    defaultKeywords: ['rehabilitation', 'solar', 'supplies', 'prefabricated', 'tents'],
-    accessMode: 'public',
-    verifiedStatus: 'Working — 34 pages of tenders',
-    pagination: { kind: 'query', param: 'page', maxPages: 3, quickMaxPages: 2, deepMaxPages: 5 }
-  },
   {
     id: 'fde',
     name: 'Federal Directorate of Education (FDE)',
@@ -183,7 +172,14 @@ export const PORTAL_DEFINITIONS: PortalDefinition[] = [
     defaultKeywords: ['civil works', 'solar', 'education', 'printing'],
     accessMode: 'public',
     verifiedStatus: 'Working — Live GBPPRA procurement board with query pagination',
-    pagination: { kind: 'query', param: 'page', maxPages: 4, quickMaxPages: 4, deepMaxPages: 12 }
+    pagination: {
+      kind: 'query',
+      param: 'page',
+      maxPages: 12,
+      quickMaxPages: 12,
+      deepMaxPages: 15,
+      stopAfterClosedPages: 2
+    }
   },
 
   // 3. Technology, Skills & Education Authorities
@@ -199,19 +195,6 @@ export const PORTAL_DEFINITIONS: PortalDefinition[] = [
     defaultKeywords: ['it consumables', 'training', 'video production', 'office supplies'],
     accessMode: 'public',
     verifiedStatus: 'Working — Rebranded to TechDestination'
-  },
-  {
-    id: 'ignite',
-    name: 'Ignite National Technology Fund',
-    category: 'Tech & Skills',
-    tier: 'http',
-    baseUrl: 'https://ignite.org.pk',
-    tendersUrl: 'https://ignite.org.pk/procurement/',
-    fileCode: 'IGNITE',
-    description: 'National innovation fund procurement, RFPs & incubators',
-    defaultKeywords: ['rfp', 'media production', 'consultancy', 'skill development'],
-    accessMode: 'public',
-    verifiedStatus: 'Working — Corrected URL (Tender Notice tab)'
   },
   {
     id: 'psdf',
@@ -240,33 +223,6 @@ export const PORTAL_DEFINITIONS: PortalDefinition[] = [
     verifiedStatus: 'Working — Currently 0 open tenders'
   },
   {
-    id: 'peef',
-    name: 'Punjab Educational Endowment Fund (PEEF)',
-    category: 'Tech & Skills',
-    tier: 'http',
-    baseUrl: 'https://peef.org.pk',
-    tendersUrl: 'https://peef.org.pk/tenders',
-    fileCode: 'PEEF',
-    description: 'Educational endowment quotations, IT consumables & stationery',
-    defaultKeywords: ['printing', 'paper', 'stationery', 'toner'],
-    accessMode: 'public',
-    verifiedStatus: 'Working — Handled via SSL-tolerant agent'
-  },
-  {
-    id: 'kpitb',
-    name: 'Khyber Pakhtunkhwa Information Technology Board (KPITB)',
-    category: 'Tech & Skills',
-    tier: 'http',
-    baseUrl: 'https://kpitb.gov.pk',
-    tendersUrl: 'https://kpitb.gov.pk/tender',
-    fileCode: 'KPITB',
-    description: 'Provincial IT board digital transformation, consultancy RFPs & training procurements',
-    defaultKeywords: ['rfp', 'consultancy', 'it equipment', 'software', 'training', 'digital'],
-    accessMode: 'public',
-    verifiedStatus: 'Working — Paginated KPITB SSR tenders (?page=N) + direct PDFs',
-    pagination: { kind: 'query', param: 'page', maxPages: 3, quickMaxPages: 2, deepMaxPages: 4 }
-  },
-  {
     id: 'kptevta',
     name: 'KP Technical Education & Vocational Training Authority (KP-TEVTA)',
     category: 'Tech & Skills',
@@ -280,33 +236,6 @@ export const PORTAL_DEFINITIONS: PortalDefinition[] = [
     accessMode: 'public',
     verifiedStatus: 'Working — Live KP-TEVTA WP REST v2 API (categories 9,37) + SSR archive fallback',
     pagination: { kind: 'api', maxPages: 3, quickMaxPages: 2, deepMaxPages: 5 }
-  },
-  {
-    id: 'stevta',
-    name: 'Sindh Technical Education & Vocational Training Authority (STEVTA)',
-    category: 'Tech & Skills',
-    tier: 'http',
-    baseUrl: 'https://stevta.gos.pk',
-    tendersUrl: 'https://stevta.gos.pk/Tenders.aspx',
-    fileCode: 'STEVTA',
-    description: 'Sindh technical and vocational institutes outsourcing, faculty & equipment tenders',
-    defaultKeywords: ['tvet', 'vocational', 'it equipment', 'training', 'faculty', 'outsourcing'],
-    accessMode: 'public',
-    verifiedStatus: 'Working — STEVTA ASP.NET WebForms cards + lnkNext postback + Downloads/*.pdf',
-    pagination: { kind: 'postback', maxPages: 2, quickMaxPages: 2, deepMaxPages: 3 }
-  },
-  {
-    id: 'sef',
-    name: 'Sindh Education Foundation (SEF)',
-    category: 'Tech & Skills',
-    tier: 'http',
-    baseUrl: 'https://sef.org.pk',
-    tendersUrl: 'https://sef.org.pk/tender',
-    fileCode: 'SEF',
-    description: 'Sindh Education Foundation school support, assessment, audit & consultancy tenders',
-    defaultKeywords: ['education', 'printing', 'stationery', 'audit', 'assessment', 'consultancy'],
-    accessMode: 'public',
-    verifiedStatus: 'Working — SEF SSR DataTables board (open tenders filtered from awarded rows)'
   },
 
   // 4. International & Multilateral Agencies
@@ -363,21 +292,6 @@ export const PORTAL_DEFINITIONS: PortalDefinition[] = [
     accessMode: 'public',
     verifiedStatus: 'Working — Official World Bank v2/procnotices JSON REST API (Firms Only)',
     pagination: { kind: 'query', param: 'os', maxPages: 3, quickMaxPages: 2, deepMaxPages: 4 }
-  },
-  {
-    id: 'adb',
-    name: 'Asian Development Bank (Pakistan)',
-    category: 'Multilateral',
-    tier: 'playwright',
-    baseUrl: 'https://www.adb.org',
-    tendersUrl: ADB_PAKISTAN_ACTIVE_TENDERS_URL,
-    fileCode: 'ADB',
-    description: 'Asian Development Bank Pakistan firm-level IFBs, PQs, RFPs & CSRNs',
-    defaultKeywords: ['IFB', 'RFP', 'PQ', 'CSRN', 'consultancy', 'energy', 'solar', 'water', 'education', 'transport'],
-    accessMode: 'cloudflare',
-    verifiedStatus:
-      'Working — ADB Pakistan SearchStax tenders portal (Active + Pakistan facets, Cloudflare Playwright + firm filter)',
-    pagination: { kind: 'query', param: 'searchstax[page]', maxPages: 3, quickMaxPages: 2, deepMaxPages: 4 }
   },
 
   // 5. Aggregators & Classified Sources

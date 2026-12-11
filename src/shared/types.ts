@@ -195,6 +195,8 @@ export interface PortalHealth {
   verified_status?: string;
   last_success_at?: string | null;
   pages_scanned?: number;
+  /** Listing pages holding open tenders, when the portal shows it; more than pages_scanned = incomplete scan. */
+  pages_available?: number | null;
   is_builtin?: boolean;
 }
 

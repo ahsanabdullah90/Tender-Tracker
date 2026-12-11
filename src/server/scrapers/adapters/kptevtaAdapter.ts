@@ -1,5 +1,4 @@
 import * as cheerio from 'cheerio';
-import type { AnyNode } from 'domhandler';
 import { isImageUrl } from '../../../shared/documentUtils.js';
 import { asErrorLike, httpStatusError } from '../../../shared/errors.js';
 import { extractDatesFromText, parseDateString } from '../../domain/dateParser.js';
@@ -57,90 +56,10 @@ function orderAttachmentLinks(urls: string[]): string[] {
   return unique.sort((a, b) => score(a) - score(b)).slice(0, 5);
 }
 
-/**
- * Normalizes duplicate path slashes (e.g. `sef.org.pk/public/files//178.pdf`) while
- * preserving the `https://` protocol separator.
- */
-export function normalizeAttachmentSlashes(url: string): string {
-  return url.replace(/([^:]\/)\/+/g, '$1');
-}
-
 function isDownloadableUploadHref(href: string): boolean {
   const clean = href.split('#')[0].split('?')[0].toLowerCase();
   return /\.(pdf|docx?|xlsx?|jpe?g|png|webp)$/i.test(clean);
 }
-
-/**
- * Extracts KPITB SSR tenders (`ul.career-list.tender > li`) with explicit publish and
- * submission timestamps plus `/TenderDocument/` & `/TenderAds/` PDF links.
- */
-export const kpitbAdapter: PortalAdapter = {
-  portalIds: ['kpitb'],
-  parseHtml($, portal) {
-    const listItems = $('ul.career-list.tender > li');
-    if (listItems.length === 0) {
-      return { matched: false, items: [] };
-    }
-
-    const items: RawScrapedItem[] = [];
-    listItems.each((_, el) => {
-      const card = $(el);
-      const title = (card.find('.heading h4').first().text() || card.find('h4').first().text())
-        .replace(/\s+/g, ' ')
-        .trim();
-      if (title.length <= 5) return;
-
-      const rowText = card.text().replace(/\s+/g, ' ').trim();
-      const rawUrls: string[] = [];
-      card.find('a[href]').each((__, a) => {
-        const href = $(a).attr('href')?.trim();
-        if (!href || href === '#' || /^javascript:/i.test(href)) return;
-        rawUrls.push(resolvePortalUrl(href, portal));
-      });
-      const attachmentUrls = orderAttachmentLinks(rawUrls);
-      const directUrl = attachmentUrls[0] || portal.tendersUrl;
-
-      if (isNonBidEvaluationOrPlanTitle(title, directUrl) || isAuctionOrDisposalTender(title)) {
-        return;
-      }
-
-      let publishDate: string | undefined;
-      let closingDate: string | null = null;
-      card.find('div').each((__, div) => {
-        const divEl = $(div);
-        if (divEl.hasClass('heading')) return;
-        const label = divEl.children('p').first().text().replace(/\s+/g, ' ').trim();
-        const value = divEl.children('h4').first().text().replace(/\s+/g, ' ').trim();
-        if (!label || !value) return;
-        if (/published\s*date/i.test(label)) {
-          publishDate = parseDateString(value) ?? publishDate;
-        } else if (/bid\s*submission|closing\s*date|submission\s*date/i.test(label)) {
-          closingDate = parseDateString(value) || closingDate;
-        }
-      });
-
-      if (!publishDate && !closingDate) {
-        const fallback = extractDatesFromText(rowText);
-        publishDate = fallback.publishDate ?? undefined;
-        closingDate = fallback.closingDate;
-      }
-
-      items.push({
-        referenceNo: extractRefFromText(rowText),
-        title,
-        organization: 'Khyber Pakhtunkhwa Information Technology Board (KPITB)',
-        location: 'Peshawar, Khyber Pakhtunkhwa',
-        directUrl,
-        publishDate,
-        closingDate,
-        description: cleanRowSummary(rowText, title, card),
-        attachmentUrls
-      });
-    });
-
-    return { matched: true, items, stopOnEmpty: true, sanitize: true };
-  }
-};
 
 /**
  * Converts one WordPress REST API post from KP-TEVTA into a normalized `RawScrapedItem`.
@@ -186,7 +105,7 @@ export function parseKpTevtaWpPost(post: KpTevtaWpPost, portal: PortalDefinition
     directUrl,
     publishDate,
     closingDate: explicitClosing,
-    description: contentText ? `${title} — ${contentText}`.slice(0, 400) : title,
+    description: contentText ? `${title} â€” ${contentText}`.slice(0, 400) : title,
     attachmentUrls
   };
 }
@@ -350,143 +269,6 @@ export const kptevtaAdapter: PortalAdapter = {
         publishDate,
         closingDate: null,
         description: cleanRowSummary(rowText, title, post),
-        attachmentUrls
-      });
-    });
-
-    return { matched: true, items, stopOnEmpty: true, sanitize: true };
-  }
-};
-
-/**
- * Extracts STEVTA ASP.NET `.card` tenders with publish-only `.date-month` headers (`DL-8`)
- * and direct `Downloads/*.pdf` notice attachments for document deadline resolution.
- */
-export const stevtaAdapter: PortalAdapter = {
-  portalIds: ['stevta'],
-  parseHtml($, portal) {
-    const cards = $('.card').filter(
-      (_, el) => $(el).find('.date-month').length > 0 && $(el).find('.excerpt').length > 0
-    );
-    if (cards.length === 0) {
-      return { matched: false, items: [] };
-    }
-
-    const items: RawScrapedItem[] = [];
-    cards.each((_, el) => {
-      const card = $(el);
-      const label = card.find('h4.title, h4').first().text().replace(/\s+/g, ' ').trim();
-      const excerpt = card.find('.excerpt').first().text().replace(/\s+/g, ' ').trim();
-      const title = excerpt.length > 5 ? excerpt : label;
-      if (title.length <= 5) return;
-
-      const pdfRawHref =
-        card.find('a.read-more[href]').first().attr('href') ||
-        card.find('a[href*=".pdf"]').first().attr('href') ||
-        undefined;
-      const directUrl = pdfRawHref ? resolvePortalUrl(pdfRawHref, portal) : portal.tendersUrl;
-
-      if (isNonBidEvaluationOrPlanTitle(title, directUrl) || isAuctionOrDisposalTender(title)) return;
-
-      const dateText = card.find('.date-month').first().text().replace(/\s+/g, ' ').trim();
-      const publishDate = parseDateString(dateText) ?? undefined;
-
-      const attachments = orderAttachmentLinks([
-        ...(pdfRawHref ? [resolvePortalUrl(pdfRawHref, portal)] : []),
-        ...collectRowAttachments($, el, portal)
-      ]);
-      const rowText = card.text().replace(/\s+/g, ' ').trim();
-
-      items.push({
-        referenceNo: extractRefFromText(rowText),
-        title,
-        organization: 'Sindh Technical Education & Vocational Training Authority (STEVTA)',
-        location: 'Sindh, Pakistan',
-        directUrl,
-        publishDate,
-        closingDate: null,
-        description: label && label !== title ? `${label} — ${title}` : cleanRowSummary(rowText, title, card),
-        attachmentUrls: attachments
-      });
-    });
-
-    return { matched: true, items, stopOnEmpty: true, sanitize: true };
-  }
-};
-
-function hasPopulatedAwardLink($: cheerio.CheerioAPI, cell: cheerio.Cheerio<AnyNode>): boolean {
-  let populated = false;
-  cell.find('a[href]').each((_, a) => {
-    const href = ($(a).attr('href') || '').trim();
-    if (href && href !== '#' && !/^javascript:/i.test(href)) {
-      populated = true;
-    }
-  });
-  return populated;
-}
-
-/**
- * Extracts open Sindh Education Foundation (SEF) DataTables tenders (`table#example tbody tr`),
- * skipping rows that already carry a Bid Report, Contract Report, or Contract award link.
- */
-export const sefAdapter: PortalAdapter = {
-  portalIds: ['sef'],
-  parseHtml($, portal) {
-    const rows = $('table#example tbody tr');
-    if (rows.length === 0) {
-      return { matched: false, items: [] };
-    }
-    const headerText = $('table#example thead th')
-      .map((_, th) => $(th).text().replace(/\s+/g, ' ').trim())
-      .get()
-      .join(' | ');
-    if (portal.id !== 'sef' && !(/tender\s*opening\s*date/i.test(headerText) && /bid\s*document/i.test(headerText))) {
-      return { matched: false, items: [] };
-    }
-
-    const items: RawScrapedItem[] = [];
-    rows.each((_, el) => {
-      const cells = $(el).find('td');
-      if (cells.length < 4) return;
-
-      // Columns 5..7 are Bid Report, Contract Report, Contract: skip evaluated/awarded rows.
-      if (
-        hasPopulatedAwardLink($, cells.eq(4)) ||
-        hasPopulatedAwardLink($, cells.eq(5)) ||
-        hasPopulatedAwardLink($, cells.eq(6))
-      ) {
-        return;
-      }
-
-      const title = cells.eq(1).text().replace(/\s+/g, ' ').trim();
-      if (title.length <= 5) return;
-
-      const rawDocLinks: string[] = [];
-      cells
-        .eq(3)
-        .find('a[href]')
-        .each((__, a) => {
-          const href = ($(a).attr('href') || '').trim();
-          if (!href || href === '#' || /^javascript:/i.test(href)) return;
-          rawDocLinks.push(normalizeAttachmentSlashes(resolvePortalUrl(href, portal)));
-        });
-      const attachmentUrls = orderAttachmentLinks(rawDocLinks);
-      const directUrl = attachmentUrls[0] || portal.tendersUrl;
-
-      if (isNonBidEvaluationOrPlanTitle(title, directUrl) || isAuctionOrDisposalTender(title)) return;
-
-      const openingRaw = cells.eq(2).text().replace(/\s+/g, ' ').trim();
-      const closingDate = parseDateString(openingRaw);
-      const rowText = $(el).text().replace(/\s+/g, ' ').trim();
-
-      items.push({
-        referenceNo: extractRefFromText(title),
-        title,
-        organization: 'Sindh Education Foundation (SEF)',
-        location: 'Sindh, Pakistan',
-        directUrl,
-        closingDate,
-        description: cleanRowSummary(rowText, title, $(el)),
         attachmentUrls
       });
     });

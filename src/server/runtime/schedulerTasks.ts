@@ -19,7 +19,7 @@ import {
 import { DigestSummary } from '../../shared/types.js';
 import { formatClosingDate } from '../domain/dateParser.js';
 import { findSubmissionDeadlines } from '../services/documentExtractor.js';
-import { migrateDossierFilenames } from '../services/dossierStore.js';
+import { migrateDossierFilenames, purgeSppraTemplateNoticeLinks } from '../services/dossierStore.js';
 import type { NetworkMonitor } from '../services/networkMonitor.js';
 import type { SmtpDeliveryConfig } from '../services/smtpDigest.js';
 import { asErrorLike } from '../../shared/errors.js';
@@ -74,6 +74,12 @@ export function resetStuckScanningPortals(): void {
 export function runDocumentQueueStartupHygiene(): void {
   try {
     const releasedLeases = releaseExpiredLeases();
+    const templateLinks = purgeSppraTemplateNoticeLinks();
+    if (templateLinks.tenders > 0) {
+      console.log(
+        `[Tender Tracker Scheduler] Removed SPPRA template links from ${templateLinks.tenders} tender(s): ${templateLinks.jobs} job(s), ${templateLinks.files} wrong file(s) moved to dossiers/.trash/sppra-template-links.`
+      );
+    }
     const { filesRenamed } = migrateDossierFilenames();
     const reviewedResolved = recheckEarlierDeadlineReviewTenders();
     const pruned = pruneAlreadyCachedPendingJobs();

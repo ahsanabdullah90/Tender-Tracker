@@ -1,6 +1,6 @@
 import { PortalDefinition } from '../domain/portalList.js';
 import { parseDateString } from '../domain/dateParser.js';
-import { getPktDateKey } from '../../shared/pktDate.js';
+import { endOfPktDayMs, getPktDateKey } from '../../shared/pktDate.js';
 
 export const CLOSED_STATUS_RE = /\b(closed|cancelled|canceled|completed|awarded|archived|expired|dropped)\b/i;
 
@@ -72,4 +72,39 @@ export function shouldEarlyStopKnownPage(
     }
   }
   return knownUnchanged / items.length >= threshold;
+}
+
+/** True when the item has a closing date before `nowMs` (undated items count as open). */
+export function isClosedItem(item: { closingDate?: string | null }, nowMs: number = Date.now()): boolean {
+  const ms = item.closingDate ? endOfPktDayMs(item.closingDate) : NaN;
+  return Number.isFinite(ms) && ms < nowMs;
+}
+
+/**
+ * Number of listing pages a portal page shows in its pager: the highest `param=N` link for query
+ * pagination, the highest `Page$N` postback for ASP.NET pagers, or a "Showing a to b of N" total.
+ * Returns undefined when the page shows none.
+ */
+export function detectListingPageCount(html: string, pagination?: PortalDefinition['pagination']): number | undefined {
+  let max = 0;
+  if (pagination?.kind === 'query') {
+    const param = (pagination.param || 'page').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    for (const m of html.matchAll(new RegExp(`[?&](?:amp;)?${param}=(\\d{1,5})\\b`, 'g'))) {
+      max = Math.max(max, Number(m[1]));
+    }
+  } else if (pagination?.kind === 'postback') {
+    for (const m of html.matchAll(/Page\$(\d{1,5})\b/g)) max = Math.max(max, Number(m[1]));
+  }
+  const showing = pagesFromShowingText(html);
+  if (showing) max = Math.max(max, showing);
+  return max > 0 ? max : undefined;
+}
+
+/** Pages implied by "Showing 1 to 100 of 412 entries" (or undefined). */
+export function pagesFromShowingText(text: string): number | undefined {
+  const m = text.match(/Showing\s+(\d[\d,]*)\s+to\s+(\d[\d,]*)\s+of\s+(\d[\d,]*)/i);
+  if (!m) return undefined;
+  const [from, to, total] = m.slice(1).map(s => Number(s.replace(/,/g, '')));
+  const perPage = to - from + 1;
+  return perPage > 0 && total > 0 ? Math.ceil(total / perPage) : undefined;
 }

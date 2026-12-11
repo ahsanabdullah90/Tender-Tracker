@@ -126,7 +126,7 @@ export function getDocumentQueueCounts(): DocumentQueueCounts {
 }
 
 /**
- * Repairs tenders whose stored `doc_fetch_status` ('pending' or 'none') has drifted from
+ * Repairs tenders whose stored `doc_fetch_status` ('pending', 'none', or 'complete' with no saved file) has drifted from
  * `document_ingest_jobs` and `cached_dossiers` (e.g. a tender left at 'pending' with 0 jobs, or
  * at 'none' despite already having cached dossiers). Returns how many rows were reconciled.
  */
@@ -137,6 +137,7 @@ export function reconcileStaleTenderDocFetchStatuses(): number {
     SELECT id, COALESCE(doc_fetch_status, 'none') AS doc_fetch_status, cached_dossiers
     FROM tenders
     WHERE COALESCE(doc_fetch_status, 'none') IN ('pending', 'none')
+       OR (doc_fetch_status = 'complete' AND COALESCE(cached_dossiers, '[]') IN ('', '[]'))
   `
     )
     .all() as { id: string; doc_fetch_status: string; cached_dossiers: string }[];
@@ -153,7 +154,12 @@ export function reconcileStaleTenderDocFetchStatuses(): number {
         expected = dossiers.length > 0 ? 'complete' : 'none';
       } else {
         const derived = deriveDocFetchStatus(summary);
-        expected = derived === 'none' && dossiers.length > 0 ? 'complete' : derived;
+        expected =
+          derived === 'none' && dossiers.length > 0
+            ? 'complete'
+            : derived === 'complete' && dossiers.length === 0
+              ? 'none'
+              : derived;
       }
       if (expected !== row.doc_fetch_status) {
         reconciled += setStatus.run(expected, row.id).changes;
@@ -216,9 +222,18 @@ export function deriveDocFetchStatus(summary: JobSummary): DocFetchStatus {
   return 'partial';
 }
 
-/** Recomputes and stores a tender's doc_fetch_status from its jobs. Returns the new status. */
+/**
+ * Recomputes and stores a tender's doc_fetch_status from its jobs. Returns the new status.
+ * 'complete' needs a saved file: finished jobs that saved none (a detail page with no attachments)
+ * give 'none', and saved files with no jobs left give 'complete'.
+ */
 export function refreshTenderDocFetchStatus(tenderId: string, database: Database.Database = db): DocFetchStatus {
-  const status = deriveDocFetchStatus(getJobSummaryForTender(tenderId, database));
+  let status = deriveDocFetchStatus(getJobSummaryForTender(tenderId, database));
+  if (status === 'complete' || status === 'none') {
+    const row = database.prepare('SELECT cached_dossiers FROM tenders WHERE id = ?').get(tenderId) as
+      { cached_dossiers: string | null } | undefined;
+    status = safeJsonParse<unknown[]>(row?.cached_dossiers ?? null, []).length > 0 ? 'complete' : 'none';
+  }
   database.prepare('UPDATE tenders SET doc_fetch_status = ? WHERE id = ?').run(status, tenderId);
   return status;
 }

@@ -275,6 +275,7 @@ async function scanSinglePortal(
         last_items_found: itemsMatched,
         consecutive_zero_yields: newZeros,
         pages_scanned: scrapeResult.pagesScanned || 1,
+        pages_available: scrapeResult.pagesAvailable ?? null,
         last_error_code: selectorMiss ? 'PARSE_EMPTY' : null,
         last_error_message:
           scrapeResult.usedAiFallback && rawItems.length > 0

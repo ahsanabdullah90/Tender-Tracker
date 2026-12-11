@@ -34,18 +34,18 @@ afterEach(() => {
 });
 
 describe('Versioned SQLite Migrations (PRAGMA user_version)', () => {
-  it('migrates a fresh user_version=0 DB cleanly through v1..v19, creates tables/FTS5/indexes, and stamps sentinels', () => {
+  it('migrates a fresh user_version=0 DB cleanly through v1..v20, creates tables/FTS5/indexes, and stamps sentinels', () => {
     const memDb = createMemoryDb();
     expect(getSchemaVersion(memDb)).toBe(0);
 
     const result = initDatabase(memDb);
 
-    expect(LATEST_SCHEMA_VERSION).toBe(19);
+    expect(LATEST_SCHEMA_VERSION).toBe(20);
     expect(result.fromVersion).toBe(0);
     expect(result.toVersion).toBe(LATEST_SCHEMA_VERSION);
     expect(result.skipped).toBe(false);
     expect(result.applied.map(a => a.version)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
     ]);
     expect(getSchemaVersion(memDb)).toBe(LATEST_SCHEMA_VERSION);
 
@@ -123,7 +123,7 @@ describe('Versioned SQLite Migrations (PRAGMA user_version)', () => {
     const memDb = createMemoryDb();
     initDatabase(memDb);
 
-    // Mutate peef to simulate an older TLS error state that seedPortalHealth heals on startup
+    // Mutate psda to simulate an older TLS error state that seedPortalHealth heals on startup
     memDb
       .prepare(
         `
@@ -131,7 +131,7 @@ describe('Versioned SQLite Migrations (PRAGMA user_version)', () => {
         SET access_mode = 'offline_broken',
             verified_status = 'Broken — Expired TLS certificate on host',
             status = 'error'
-        WHERE portal_id = 'peef'
+        WHERE portal_id = 'psda'
       `
       )
       .run();
@@ -151,11 +151,11 @@ describe('Versioned SQLite Migrations (PRAGMA user_version)', () => {
     expect(logSpy).not.toHaveBeenCalledWith(expect.stringContaining('[DB] Applied migration'));
 
     const healed = memDb
-      .prepare("SELECT access_mode, verified_status, status FROM portal_health WHERE portal_id = 'peef'")
+      .prepare("SELECT access_mode, verified_status, status FROM portal_health WHERE portal_id = 'psda'")
       .get() as { access_mode: string; verified_status: string; status: string };
     expect(healed.access_mode).toBe('public');
     expect(healed.status).toBe('online');
-    expect(healed.verified_status).toContain('SSL-tolerant');
+    expect(healed.verified_status).toContain('Working');
 
     // Also prove runMigrations fast-path invokes zero migration handlers
     const upSpy = vi.fn();
@@ -428,7 +428,7 @@ describe('Versioned SQLite Migrations (PRAGMA user_version)', () => {
     const result = initDatabase(memDb);
     expect(result.fromVersion).toBe(6);
     expect(result.toVersion).toBe(LATEST_SCHEMA_VERSION);
-    expect(result.applied.map(a => a.version)).toEqual([7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
+    expect(result.applied.map(a => a.version)).toEqual([7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
     expect(hasColumn(memDb, 'tenders', 'gap_report')).toBe(true);
     expect(hasTable(memDb, 'companies')).toBe(true);
     expect(hasTable(memDb, 'knowledge_base_items')).toBe(true);

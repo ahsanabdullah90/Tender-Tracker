@@ -381,14 +381,14 @@ describe('rescan-pipeline (Re-scan Lifecycle, Deadline Enforcement & Scope Holds
 
   describe('Statutory authority upgrade', () => {
     it('fills missing reference, value, location, description and deadline from a statutory re-listing', () => {
-      const id = 'tender-stevta-upgrade-test';
+      const id = 'tender-statutory-upgrade-test';
       upsertScrapedTender(
         makeTestTender({
           id,
           title: 'Hiring of Faculty for Technical Institutes',
           organization: 'STEVTA',
-          portal_id: 'stevta',
-          portal_name: 'Sindh TEVTA',
+          portal_id: 'psda',
+          portal_name: 'Punjab Skills Development Authority (PSDA)',
           closing_date: undefined
         })
       );

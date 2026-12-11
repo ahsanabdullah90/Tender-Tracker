@@ -10,6 +10,38 @@ export const SPPRA_DOCS_URL = `${SPPRA_API_BASE}/websiteportal/publicportal/1.0.
 export const SPPRA_DOWNLOAD_URL = `${SPPRA_API_BASE}/documentmanagementsystem/dmspublicapi/1.0.0/api/v1/dmspublicapi/downloadportalfilebyguid`;
 export const SPPRA_PORTAL_ORIGIN = 'https://portalsindh.eprocure.gov.pk';
 export const SPPRA_OFFICE_ID = 31640;
+
+/**
+ * One province on the shared EPADS public API (apiprd.eprocure.gov.pk). The `OfficeDetail` header
+ * picks the province. `order` is how `getallpublictenders` sorts: Sindh newest deadline first, KP
+ * oldest first (its open tenders sit on the last pages).
+ */
+export interface EpadsEnvironment {
+  officeDetail: string;
+  officeId: number;
+  portalOrigin: string;
+  region: string;
+  defaultOrganization: string;
+  order: 'deadline_desc' | 'deadline_asc';
+}
+
+export const SINDH_EPADS: EpadsEnvironment = {
+  officeDetail: 'Sindh-PPRA-Dev',
+  officeId: SPPRA_OFFICE_ID,
+  portalOrigin: SPPRA_PORTAL_ORIGIN,
+  region: 'Sindh',
+  defaultOrganization: 'Sindh Public Procurement Regulatory Authority',
+  order: 'deadline_desc'
+};
+
+export const KP_EPADS: EpadsEnvironment = {
+  officeDetail: 'KPK-PPRA-Dev',
+  officeId: 31603,
+  portalOrigin: 'https://portalkp.eprocure.gov.pk',
+  region: 'Khyber Pakhtunkhwa',
+  defaultOrganization: 'Khyber Pakhtunkhwa Procurement (KPPRA)',
+  order: 'deadline_asc'
+};
 export const SPPRA_MAX_ATTEMPTS = 6;
 export const SPPRA_RETRY_DELAYS_MS = [100, 200, 400, 800, 1200] as const;
 
@@ -79,8 +111,11 @@ export async function fetchSppraJson<T>(
   url: string,
   payload: Record<string, unknown>,
   formatHttpError: (status: number) => string,
-  opts?: SppraRetryOptions & { timeoutMs?: number; signal?: AbortSignal; abortMessage?: string }
+  opts?: SppraRetryOptions & { timeoutMs?: number; signal?: AbortSignal; abortMessage?: string; officeDetail?: string }
 ): Promise<T> {
+  const headers = opts?.officeDetail
+    ? { ...SPPRA_PUBLIC_HEADERS, officedetail: opts.officeDetail }
+    : SPPRA_PUBLIC_HEADERS;
   const maxAttempts = Math.max(1, opts?.maxAttempts ?? SPPRA_MAX_ATTEMPTS);
   const retryDelays = opts?.retryDelaysMs ?? SPPRA_RETRY_DELAYS_MS;
   const timeoutMs = opts?.timeoutMs ?? 20000;
@@ -110,7 +145,7 @@ export async function fetchSppraJson<T>(
         url,
         {
           method: 'POST',
-          headers: SPPRA_PUBLIC_HEADERS,
+          headers,
           signal: controller.signal,
           body: JSON.stringify(payload)
         },
@@ -214,6 +249,15 @@ export function isSppraDownloadUrl(rawUrl: string): boolean {
 }
 
 /**
+ * True for the "Tender Notice" link older scans built from the listing's documentId, which is the
+ * shared document template ID, not the tender's file (it downloads an unrelated 2024 upload or fails).
+ * Published documents carry their own labels, so this label marks only those links.
+ */
+export function isSppraTemplateNoticeUrl(rawUrl: string): boolean {
+  return parseSppraDownloadUrl(rawUrl)?.label === 'Tender Notice';
+}
+
+/**
  * Extracts `publishedDocumentID` from a SPPRA tender `direct_url` (`.../#/?tender=...&pdid=717150`).
  */
 export function extractSppraPublishedDocId(directUrl?: string | null): number | null {
@@ -231,7 +275,8 @@ export function extractSppraPublishedDocId(directUrl?: string | null): number | 
 export async function fetchSppraPublishedDocuments(
   publishedDocumentId: number,
   timeoutMs: number = 15000,
-  retryOptions?: SppraRetryOptions
+  retryOptions?: SppraRetryOptions,
+  env: EpadsEnvironment = SINDH_EPADS
 ): Promise<string[]> {
   if (!Number.isFinite(publishedDocumentId) || publishedDocumentId <= 0) return [];
   const json = await fetchSppraJson<SppraEnvelope<SppraPublishedDocRecord[]>>(
@@ -245,7 +290,8 @@ export async function fetchSppraPublishedDocuments(
     {
       timeoutMs,
       maxAttempts: retryOptions?.maxAttempts,
-      retryDelaysMs: retryOptions?.retryDelaysMs
+      retryDelaysMs: retryOptions?.retryDelaysMs,
+      officeDetail: env.officeDetail
     }
   );
   const list: SppraPublishedDocRecord[] = Array.isArray(json?.data) ? json.data : [];

@@ -249,20 +249,6 @@ export function seedPortalHealth(database: Database.Database = db): void {
               )
               .run(p.baseUrl, p.tendersUrl, p.verifiedStatus, p.id);
           }
-          if (p.id === 'adb' && String(dbRow.tenders_url) === 'https://www.adb.org/projects/tenders?country=PAK') {
-            database
-              .prepare(
-                `UPDATE portal_health
-                 SET tenders_url = ?,
-                     verified_status = ?,
-                     status = CASE WHEN status = 'selector_broken' THEN 'hitl_required' ELSE status END,
-                     consecutive_zero_yields = CASE WHEN status = 'selector_broken' THEN 0 ELSE consecutive_zero_yields END,
-                     last_error_code = CASE WHEN status = 'selector_broken' THEN NULL ELSE last_error_code END,
-                     last_error_message = CASE WHEN status = 'selector_broken' THEN NULL ELSE last_error_message END
-                 WHERE portal_id = ?`
-              )
-              .run(p.tendersUrl, p.verifiedStatus, p.id);
-          }
           if (
             p.id === 'kppra' &&
             (String(dbRow.tenders_url).includes('kp.eprocure.gov.pk') ||

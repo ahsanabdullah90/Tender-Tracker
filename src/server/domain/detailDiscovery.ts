@@ -50,12 +50,6 @@ export function isWorldBankDetailDiscoveryUrl(url: string, portalId?: string | n
   return portalId === 'worldbank' && /\/procurement-detail\/[A-Z0-9]+/i.test(url);
 }
 
-export function isAdbDetailDiscoveryUrl(url: string, portalId?: string | null): boolean {
-  if (!isHttpUrl(url) || isDirectDocumentUrl(url)) return false;
-  if (/\/projects\/tenders\/country\//i.test(url)) return false;
-  return (/adb\.org/i.test(url) || portalId === 'adb') && /\/projects\/tenders\/[^/?#]+/i.test(url);
-}
-
 export function isSppraDetailDiscoveryUrl(url: string, portalId?: string | null): boolean {
   if (!isHttpUrl(url) || isDirectDocumentUrl(url)) return false;
   return (portalId === 'sppra' || /eprocure\.gov\.pk/i.test(url)) && /[?&]pdid=\d+/i.test(url);
@@ -101,7 +95,6 @@ export function isDetailPageDiscoveryUrl(url?: string | null, portalId?: string 
   if (isTenderServicesDetailDiscoveryUrl(url, portalId)) return true;
   if (isUndpDetailDiscoveryUrl(url, portalId)) return true;
   if (isWorldBankDetailDiscoveryUrl(url, portalId)) return true;
-  if (isAdbDetailDiscoveryUrl(url, portalId)) return true;
   if (isSppraDetailDiscoveryUrl(url, portalId)) return true;
   if (isGbppraDetailDiscoveryUrl(url, portalId)) return true;
   if (isKpTevtaDetailDiscoveryUrl(url, portalId)) return true;

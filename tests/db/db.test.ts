@@ -957,18 +957,18 @@ describe('Database and Repository Layer', () => {
         SET access_mode = 'offline_broken',
             verified_status = 'Broken — Expired TLS certificate on host',
             status = 'error'
-        WHERE portal_id = 'peef'
+        WHERE portal_id = 'psda'
       `
       ).run();
 
       initDatabase();
 
       const healed = db
-        .prepare("SELECT access_mode, verified_status, status FROM portal_health WHERE portal_id = 'peef'")
+        .prepare("SELECT access_mode, verified_status, status FROM portal_health WHERE portal_id = 'psda'")
         .get() as any;
       expect(healed.access_mode).toBe('public');
       expect(healed.status).toBe('online');
-      expect(healed.verified_status).toContain('SSL-tolerant');
+      expect(healed.verified_status).toContain('Working');
     });
   });
 
