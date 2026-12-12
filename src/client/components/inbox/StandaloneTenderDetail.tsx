@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Tender, CorrigendumLog, DocumentQueueStatus, isInboxTenderStatus } from '../../../shared/types';
-import { Button, SlideOver, errorMessageOf } from '../../ui';
+import { Button, DetailModal, errorMessageOf } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { pipelineStatusLabel } from '../../utils/format';
 import { Detail } from './Detail';
@@ -75,21 +75,21 @@ export function StandaloneTenderDetail({
   const listName = tender && isInboxTenderStatus(tender.pipeline_status) ? 'Inbox' : 'Pipeline';
 
   return (
-    <SlideOver open onClose={onClose} title={tender?.title ?? (current?.error ? 'Tender unavailable' : 'Loading…')}>
+    <DetailModal open onClose={onClose} title={tender?.title ?? (current?.error ? 'Tender unavailable' : 'Loading…')}>
       {!current ? (
-        <p className="text-sm text-ink-muted" role="status">
+        <p className="p-6 text-sm text-ink-muted" role="status">
           Loading tender…
         </p>
       ) : !tender ? (
         <p
-          className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger"
+          className="m-6 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger"
           role="alert"
           data-testid="standalone-tender-error"
         >
           Couldn't open that tender. {current.error}
         </p>
       ) : (
-        <div className="-mx-5 -my-4" data-testid="standalone-tender-detail">
+        <div className="flex min-h-0 flex-1 flex-col" data-testid="standalone-tender-detail">
           <Detail
             key={tender.id}
             tender={tender}
@@ -113,6 +113,6 @@ export function StandaloneTenderDetail({
           />
         </div>
       )}
-    </SlideOver>
+    </DetailModal>
   );
 }

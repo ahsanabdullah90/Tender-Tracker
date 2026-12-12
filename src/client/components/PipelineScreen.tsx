@@ -13,8 +13,8 @@ import {
   Button,
   EmptyState,
   LinkButton,
+  DetailModal,
   Panel,
-  SlideOver,
   Tabs,
   errorMessageOf,
   useToast,
@@ -396,29 +396,32 @@ export function PipelineScreen(props: PipelineScreenProps) {
         />
       )}
 
-      <SlideOver open={Boolean(open)} onClose={() => setOpenId(null)} title={open?.title ?? ''}>
+      <DetailModal
+        open={Boolean(open)}
+        onClose={() => setOpenId(null)}
+        title={open?.title ?? ''}
+        testId="pipeline-tender-detail"
+      >
         {open && (
-          <div className="-mx-5 -my-4">
-            <Detail
-              tender={open}
-              corrigenda={corrigenda}
-              docQueue={props.docQueue}
-              stageActions={stageButtons}
-              onPass={openIsPostSubmission ? undefined : () => setPassTarget(open)}
-              onSetResultDate={date => props.onSetResultDate(open.id, date)}
-              onSaveNotes={props.onSaveNotes}
-              onToggleBookmark={() => props.onToggleBookmark(open.id)}
-              onOpenVault={props.onOpenVault}
-              onTenderUpdated={props.onTenderUpdated}
-              onTenderDeleted={id => {
-                setOpenId(null);
-                props.onTenderDeleted?.(id);
-              }}
-              onOpenTender={props.onOpenTender}
-            />
-          </div>
+          <Detail
+            tender={open}
+            corrigenda={corrigenda}
+            docQueue={props.docQueue}
+            stageActions={stageButtons}
+            onPass={openIsPostSubmission ? undefined : () => setPassTarget(open)}
+            onSetResultDate={date => props.onSetResultDate(open.id, date)}
+            onSaveNotes={props.onSaveNotes}
+            onToggleBookmark={() => props.onToggleBookmark(open.id)}
+            onOpenVault={props.onOpenVault}
+            onTenderUpdated={props.onTenderUpdated}
+            onTenderDeleted={id => {
+              setOpenId(null);
+              props.onTenderDeleted?.(id);
+            }}
+            onOpenTender={props.onOpenTender}
+          />
         )}
-      </SlideOver>
+      </DetailModal>
 
       {passTarget && (
         <PassConfirmModal
