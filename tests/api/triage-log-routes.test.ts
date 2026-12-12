@@ -68,4 +68,62 @@ describe('PATCH /api/tenders/:id/status triage log', () => {
       db.exec('ALTER TABLE triage_decisions_off RENAME TO triage_decisions');
     }
   });
+
+  it('GET and PUT /api/system/priority-model train from triage_decisions, toggle, and reset without deleting logs', async () => {
+    const initial = await request(app).get('/api/system/priority-model');
+    expect(initial.status).toBe(200);
+    expect(initial.body.active).toBe(false);
+    expect(initial.body.enabled).toBe(true);
+
+    // Seed 12 triage decisions (6 track, 6 pass)
+    const stmt = db.prepare(
+      `INSERT INTO triage_decisions (id, tender_id, decision, previous_status, new_status, decided_at, match_score, domain_tracks, portal_id, organization)
+       VALUES (?, ?, ?, 'New Opportunity', ?, ?, ?, ?, ?, ?)`
+    );
+    for (let i = 0; i < 6; i++) {
+      stmt.run(
+        `${PREFIX}ml-p-${i}`,
+        `${PREFIX}ml-tp-${i}`,
+        'track',
+        'Preparing Bid',
+        new Date(Date.now() - i * 3_600_000).toISOString(),
+        90,
+        '["Solar"]',
+        'undp',
+        'Sukkur IBA'
+      );
+      stmt.run(
+        `${PREFIX}ml-n-${i}`,
+        `${PREFIX}ml-tn-${i}`,
+        'pass',
+        'Passed',
+        new Date(Date.now() - i * 3_600_000).toISOString(),
+        45,
+        '["Stationery"]',
+        'punjab_eproc',
+        'District Office'
+      );
+    }
+
+    const trained = await request(app).get('/api/system/priority-model');
+    expect(trained.status).toBe(200);
+    expect(trained.body.active).toBe(true);
+    expect(trained.body.totalDecisions).toBe(12);
+    expect(trained.body.affinities.tracks.Solar).toBeGreaterThan(0);
+
+    const turnedOff = await request(app).put('/api/system/priority-model').send({ enabled: false });
+    expect(turnedOff.status).toBe(200);
+    expect(turnedOff.body.enabled).toBe(false);
+    expect(turnedOff.body.active).toBe(false);
+
+    const reset = await request(app).put('/api/system/priority-model').send({ enabled: true, reset: true });
+    expect(reset.status).toBe(200);
+    expect(reset.body.totalDecisions).toBe(0);
+    expect(reset.body.active).toBe(false);
+    // Underlying triage_decisions history is preserved
+    const count = (
+      db.prepare(`SELECT COUNT(*) AS c FROM triage_decisions WHERE id LIKE '${PREFIX}ml-%'`).get() as { c: number }
+    ).c;
+    expect(count).toBe(12);
+  });
 });

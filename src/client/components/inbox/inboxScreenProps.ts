@@ -7,6 +7,7 @@ import type {
   PortalHealth,
   Tender
 } from '../../../shared/types';
+import type { PriorityModelStatus } from '../../../shared/priorityModel';
 import type { LoadState } from '../../ui';
 import type { InboxStatusChange } from './useInboxTriage';
 
@@ -43,6 +44,8 @@ export interface InboxScreenProps {
   filteredOut?: KpiStats['filteredOut'];
   /** AI fit check state: whether unscored tenders are marked as waiting. */
   fitCheck?: KpiStats['fitCheck'];
+  /** Learned priority ranking model from Track/Pass decisions. */
+  priorityModel?: PriorityModelStatus | null;
   portals?: PortalHealth[];
   docQueue?: DocumentQueueStatus;
   /** Header-right controls supplied by App (notification bell). */

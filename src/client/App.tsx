@@ -91,7 +91,12 @@ function AppContent() {
     { fetchTenders, fetchPortals, fetchCorrigenda, fetchKpis, fetchNetworkStatus: network.fetchNetworkStatus },
     toast
   );
-  const actions = useTenderActions({ setTenders, fetchKpis, toast });
+  const actions = useTenderActions({
+    setTenders,
+    fetchKpis,
+    fetchPriorityModel: meta.fetchPriorityModel,
+    toast
+  });
   const sources = useSourceActions({
     tracks,
     selectedTrack,
@@ -269,6 +274,7 @@ function AppContent() {
             onOpenVault={() => handleNavigate('vault')}
             filteredOut={kpiStats.filteredOut}
             fitCheck={kpiStats.fitCheck}
+            priorityModel={meta.priorityModel}
             onTenderUpdated={actions.tenderUpdated}
             onTenderDeleted={actions.tenderDeleted}
             onOpenTender={setStandaloneTenderId}
@@ -323,6 +329,7 @@ function AppContent() {
               onScanSinglePortal={runScan}
               onClearInbox={() => sources.clearDatabase(true)}
               onEraseAll={() => sources.clearDatabase(false)}
+              onPriorityModelChange={meta.setPriorityModel}
             />
           </div>
         )}

@@ -808,3 +808,10 @@ Reports current network connectivity health (`online`, `degraded`, `offline`), m
 
 - `GET /api/system/network`: Returns cached status (refreshed automatically every 45s).
 - `POST /api/system/network/check`: Forces an immediate re-probe across lightweight connectivity endpoints.
+
+### `GET /api/system/priority-model` & `PUT /api/system/priority-model`
+
+Returns and updates the offline learned priority ranking model (`PriorityModelStatus`, trained from `triage_decisions` via `priorityLearner.ts`):
+
+- `GET /api/system/priority-model`: Returns whether learning is `enabled` and `active`, `confidence`, decision counts, 5-fold cross-validation metrics (`cvAuc`, `cvAccuracy`), learned `weights`, `affinities`, and `topBoosts` / `topPenalties`.
+- `PUT /api/system/priority-model`: Accepts `{ enabled?: boolean, reset?: boolean }` to toggle learned ranking or set `priority_ml_reset_at` without deleting stored `triage_decisions`.

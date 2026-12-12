@@ -1,6 +1,11 @@
 import type { DomainTrack, Tender } from '../../../shared/types';
 import { isClosedUntracked, isTenderViewed } from './inboxFilters';
-import { DEFAULT_PRIORITY_WEIGHTS, priorityScore, type PriorityWeights } from './priority';
+import {
+  DEFAULT_PRIORITY_WEIGHTS,
+  priorityScore,
+  type LearnedPriorityAffinities,
+  type PriorityWeights
+} from './priority';
 
 /**
  * Pure logic behind the Inbox home view: the category tiles (one per keyword group plus
@@ -76,16 +81,17 @@ export function isOtherCategoryTender(t: Tender, tracks: readonly DomainTrack[])
  */
 export function pickTopPicks(
   tenders: readonly Tender[],
-  opts: SummaryOpts & { limit?: number; weights?: PriorityWeights }
+  opts: SummaryOpts & { limit?: number; weights?: PriorityWeights; affinities?: LearnedPriorityAffinities | null }
 ): { tender: Tender; score: number }[] {
   const weights = opts.weights ?? DEFAULT_PRIORITY_WEIGHTS;
+  const affinities = opts.affinities ?? null;
   const closeAt = (t: Tender) => (t.closing_date ? new Date(t.closing_date).getTime() || Infinity : Infinity);
   return tenders
     .filter(
       t =>
         t.pipeline_status === 'New Opportunity' && !isClosedUntracked(t, opts.now) && !isTenderViewed(t, opts.viewedIds)
     )
-    .map(tender => ({ tender, score: priorityScore(tender, opts.now, weights) }))
+    .map(tender => ({ tender, score: priorityScore(tender, opts.now, weights, affinities) }))
     .filter(p => p.score > 0)
     .sort((a, b) => b.score - a.score || closeAt(a.tender) - closeAt(b.tender))
     .slice(0, opts.limit ?? TOP_PICKS_LIMIT);

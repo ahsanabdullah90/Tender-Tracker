@@ -28,8 +28,11 @@ const SECTIONS: { id: SettingsSubTab; label: string; savesInstantly: boolean }[]
 export function DataTab({
   onClearInbox,
   onEraseAll,
+  onPriorityModelChange,
   initialSubTab
-}: Pick<SourcesScreenProps, 'onClearInbox' | 'onEraseAll'> & { initialSubTab?: SettingsSubTab }) {
+}: Pick<SourcesScreenProps, 'onClearInbox' | 'onEraseAll' | 'onPriorityModelChange'> & {
+  initialSubTab?: SettingsSubTab;
+}) {
   const [subTab, setSubTab] = useState<SettingsSubTab>(initialSubTab || 'ai');
   useResetOnChange(initialSubTab, next => {
     if (next) setSubTab(next);
@@ -203,6 +206,7 @@ export function DataTab({
             onMessage={setMessage}
             onReload={load}
             onDirtyChange={markAiDirty}
+            onPriorityModelChange={onPriorityModelChange}
           />
         )}
         {panel(

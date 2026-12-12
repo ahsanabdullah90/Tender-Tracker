@@ -1,6 +1,11 @@
 import type { PortalHealth, Tender } from '../../../shared/types';
 import { getPktDateKey } from '../../../shared/pktDate';
-import { priorityScore } from './priority';
+import {
+  DEFAULT_PRIORITY_WEIGHTS,
+  priorityScore,
+  type LearnedPriorityAffinities,
+  type PriorityWeights
+} from './priority';
 
 /** Tender and unread counts per portal, for the Inbox Portal dropdown. */
 export interface PortalSummaryItem {
@@ -122,10 +127,16 @@ export function filterInboxTenders(tenders: Tender[], f: InboxListFilters): Tend
 }
 
 /** Sorts by priority, best match, AI fit, newest, or urgency (soonest open deadline, then closed, then undated). */
-export function sortInboxTenders(tenders: Tender[], sortBy: InboxSortBy, now: number): Tender[] {
+export function sortInboxTenders(
+  tenders: Tender[],
+  sortBy: InboxSortBy,
+  now: number,
+  weights: PriorityWeights = DEFAULT_PRIORITY_WEIGHTS,
+  affinities: LearnedPriorityAffinities | null = null
+): Tender[] {
   const list = [...tenders];
   if (sortBy === 'priority') {
-    const scores = new Map(list.map(t => [t.id, priorityScore(t, now)]));
+    const scores = new Map(list.map(t => [t.id, priorityScore(t, now, weights, affinities)]));
     return list.sort((a, b) => (scores.get(b.id) ?? 0) - (scores.get(a.id) ?? 0));
   }
   if (sortBy === 'score') return list.sort((a, b) => (b.match_score || 0) - (a.match_score || 0));

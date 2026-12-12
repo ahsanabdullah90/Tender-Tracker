@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DomainTrack, Tender } from '../../../shared/types';
+import { activePriorityParams, type PriorityModelStatus } from './priority';
 import { usePortalActivity } from '../../utils/usePortalActivity';
 import type { InboxSortBy } from './inboxFilters';
 import {
@@ -35,6 +36,7 @@ interface InboxHomeDeps {
   onSelectTrack: (name: string) => void;
   onSearchChange: (q: string) => void;
   setSortBy: (sort: InboxSortBy) => void;
+  priorityModel?: PriorityModelStatus | null;
 }
 
 /**
@@ -59,7 +61,8 @@ export function useInboxHome(d: InboxHomeDeps) {
   const activity = usePortalActivity(showDashboard && groupBy === 'portal');
   const knownPortalIds = useMemo(() => new Set((activity ?? []).map(p => p.portal_id)), [activity]);
 
-  const { inboxTenders, tracks, viewedIds, now } = d;
+  const { inboxTenders, tracks, viewedIds, now, priorityModel } = d;
+  const { weights: priorityWeights, affinities: priorityAffinities } = activePriorityParams(priorityModel);
   const categories = useMemo(
     () => (showDashboard ? computeCategorySummary(inboxTenders, tracks, { viewedIds, now }) : []),
     [showDashboard, inboxTenders, tracks, viewedIds, now]
@@ -69,8 +72,11 @@ export function useInboxHome(d: InboxHomeDeps) {
     [showDashboard, activity, inboxTenders, viewedIds, now]
   );
   const topPicks = useMemo(
-    () => (showDashboard ? pickTopPicks(inboxTenders, { viewedIds, now }) : []),
-    [showDashboard, inboxTenders, viewedIds, now]
+    () =>
+      showDashboard
+        ? pickTopPicks(inboxTenders, { viewedIds, now, weights: priorityWeights, affinities: priorityAffinities })
+        : [],
+    [showDashboard, inboxTenders, viewedIds, now, priorityWeights, priorityAffinities]
   );
   useEffect(() => {
     for (const p of topPicks) shownTopPicks.current.add(p.tender.id);

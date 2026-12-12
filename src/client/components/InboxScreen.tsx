@@ -39,7 +39,7 @@ import { InboxToolbar } from './inbox/InboxToolbar';
 import { InboxDashboard } from './inbox/InboxDashboard';
 import { CategoryBackBar } from './inbox/CategoryBackBar';
 import { useInboxTriage } from './inbox/useInboxTriage';
-import { priorityScore } from './inbox/priority';
+import { activePriorityParams, priorityScore } from './inbox/priority';
 import { passSeenTargets } from './inbox/inboxDashboardModel';
 import { useInboxHome } from './inbox/useInboxHome';
 import { useReviewView } from './inbox/useReviewView';
@@ -106,6 +106,7 @@ export function InboxScreen(props: InboxScreenProps) {
   const review = useReviewView(liveTenders, props.onTenderUpdated);
   const { view, setView, showListOf, inboxTenders } = review;
   const inReview = view === 'review';
+  const { weights: priorityWeights, affinities: priorityAffinities } = activePriorityParams(props.priorityModel);
   const home = useInboxHome({
     startOnDashboard: Boolean(props.startOnDashboard),
     inboxTenders,
@@ -118,7 +119,8 @@ export function InboxScreen(props: InboxScreenProps) {
     corrigendumOnly,
     onSelectTrack: props.onSelectTrack,
     onSearchChange: props.onSearchChange,
-    setSortBy
+    setSortBy,
+    priorityModel: props.priorityModel
   });
   const { otherOnly, setOtherOnly, shownTopPicks, setHomeView, selectedPortalId, setSelectedPortalId } = home;
   const showDashboard = home.showDashboard && !inReview;
@@ -192,10 +194,11 @@ export function InboxScreen(props: InboxScreenProps) {
     [filteredTenders, showClosedTenders, now]
   );
 
-  const sorted = useMemo(() => sortInboxTenders(displayTenders, sortBy, now), [displayTenders, sortBy, now]);
-
   // Tenders flagged for review (e.g. a corrigendum moved the deadline earlier) always come first.
-  const { ordered, firstNoDeadlineId } = useMemo(() => orderForTriage(sorted, sortBy), [sorted, sortBy]);
+  const { ordered, firstNoDeadlineId } = useMemo(
+    () => orderForTriage(sortInboxTenders(displayTenders, sortBy, now, priorityWeights, priorityAffinities), sortBy),
+    [displayTenders, sortBy, now, priorityWeights, priorityAffinities]
+  );
 
   const expiredTenders = useMemo(() => {
     return ordered.filter(t => t.closing_date && new Date(t.closing_date).getTime() <= now);
@@ -216,7 +219,7 @@ export function InboxScreen(props: InboxScreenProps) {
     onStatusChange: props.onStatusChange,
     contextFor: t => ({
       source: shownTopPicks.current.has(t.id) ? 'top_picks' : 'inbox',
-      priority_score: priorityScore(t, now),
+      priority_score: priorityScore(t, now, priorityWeights, priorityAffinities),
       was_top_pick: shownTopPicks.current.has(t.id)
     }),
     onUndone: t => {
@@ -394,6 +397,7 @@ export function InboxScreen(props: InboxScreenProps) {
           topPicks={home.topPicks}
           categories={home.categories}
           byPortal={home}
+          priorityModel={props.priorityModel}
           now={now}
           onOpenTender={id => {
             setHomeView('list');

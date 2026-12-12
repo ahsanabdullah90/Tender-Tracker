@@ -3,6 +3,7 @@ import type { AiProcessingWindow, AiProcessingWindowMode } from '../../../shared
 import type { AiConnectionsMap, AiToolRoutingMap } from '../../../shared/aiTools';
 import type { AiUsageSummary } from '../../../shared/aiUsageTypes';
 import type { TenderFitStatus } from '../../../shared/tenderFit';
+import type { PriorityModelStatus } from '../../../shared/priorityModel';
 import type { DigestSummary, DomainTrack, PortalHealth, SessionLogMeta } from '../../../shared/types';
 import type { KeywordChangePreview, KeywordChangeRequest, KeywordGroupInput } from '../../../shared/keywordChangeTypes';
 import { Panel } from '../../ui';
@@ -89,6 +90,7 @@ export interface StorageSummary {
     nextProcessingWindowLabel?: string | null;
   };
   ai_usage?: AiUsageSummary;
+  priority_model?: PriorityModelStatus;
   digest?: {
     settings: {
       enabled: boolean;
@@ -145,6 +147,7 @@ export interface SourcesScreenProps {
   onScanSinglePortal: (portalId: string) => void;
   onClearInbox: () => Promise<void> | void;
   onEraseAll: () => Promise<void> | void;
+  onPriorityModelChange?: (model: PriorityModelStatus) => void;
 }
 
 /** Settings section stack: one column, two columns side by side at >=1920px (120rem). */

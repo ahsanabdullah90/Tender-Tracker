@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { CorrigendumLog, DomainTrack, KpiStats, PortalHealth } from '../../../shared/types';
+import type { PriorityModelStatus } from '../../../shared/priorityModel';
 import { apiJson } from '../../utils/apiClient';
 import { errorMessageOf, type ToastApi } from '../../ui';
 import type { VaultWarning } from '../today/todayData';
@@ -25,6 +26,7 @@ export function useAppMetadata(toast: ToastApi) {
   const [kpiStats, setKpiStats] = useState<KpiStats>(EMPTY_KPIS);
   const [vaultWarningCount, setVaultWarningCount] = useState<number>(0);
   const [vaultWarnings, setVaultWarnings] = useState<VaultWarning[]>([]);
+  const [priorityModel, setPriorityModel] = useState<PriorityModelStatus | null>(null);
 
   // One shared toast id so a server outage shows a single message, not one per request.
   const reportRefreshFailure = useCallback(
@@ -82,6 +84,17 @@ export function useAppMetadata(toast: ToastApi) {
     }
   }, []);
 
+  const fetchPriorityModel = useCallback(async () => {
+    try {
+      const res = await apiJson<PriorityModelStatus>('/api/system/priority-model');
+      if (res && typeof res.active === 'boolean' && res.weights) {
+        setPriorityModel(res);
+      }
+    } catch {
+      /* best-effort: falls back to DEFAULT_PRIORITY_WEIGHTS */
+    }
+  }, []);
+
   // Initial metadata load (runs once on mount; filter changes do not re-fetch tracks/portals/corrigenda/kpis)
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- async fetch syncs with the API; state is set after await
@@ -90,7 +103,8 @@ export function useAppMetadata(toast: ToastApi) {
     void fetchCorrigenda();
     void fetchKpis();
     void fetchVaultWarnings();
-  }, [fetchTracks, fetchPortals, fetchCorrigenda, fetchKpis, fetchVaultWarnings]);
+    void fetchPriorityModel();
+  }, [fetchTracks, fetchPortals, fetchCorrigenda, fetchKpis, fetchVaultWarnings, fetchPriorityModel]);
 
   return {
     tracks,
@@ -100,10 +114,13 @@ export function useAppMetadata(toast: ToastApi) {
     vaultWarnings,
     vaultWarningCount,
     setVaultWarningCount,
+    priorityModel,
+    setPriorityModel,
     fetchTracks,
     fetchPortals,
     fetchCorrigenda,
     fetchKpis,
-    fetchVaultWarnings
+    fetchVaultWarnings,
+    fetchPriorityModel
   };
 }
