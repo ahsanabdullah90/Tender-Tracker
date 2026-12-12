@@ -3,6 +3,7 @@ import { reportNetworkOutcome, PASSIVE_SLOW_DOC_MS } from './networkMonitor.js';
 import { createSslTolerantDispatcher, fetchWithDispatcher } from '../domain/tlsTransport.js';
 import { isHtmlContent, withDownloadMeta, type DownloadedBuffer } from '../domain/fileUtils.js';
 import { asErrorLike, httpStatusError, type ErrorLike } from '../../shared/errors.js';
+import { isForeignEpadsFile } from '../domain/sppraFileOwnership.js';
 
 export const SPPRA_API_BASE = 'https://apiprd.eprocure.gov.pk';
 export const SPPRA_LIST_URL = `${SPPRA_API_BASE}/websiteportal/publicportal/1.0.0/api/v1/publicportal/getallpublictenders`;
@@ -200,6 +201,8 @@ export interface SppraPublishedDocRecord {
   documentTemplateName?: string | null;
   displayName?: string | null;
   isCorrigendum?: number | boolean | null;
+  /** The tender the file was published under, when the reply names it. */
+  publishedDocumentID?: number | string | null;
 }
 
 export interface SppraDownloadFileParams {
@@ -269,14 +272,57 @@ export function extractSppraPublishedDocId(directUrl?: string | null): number | 
 }
 
 /**
+ * Turns a published-documents reply into download URLs, keeping only the tender's own files: a
+ * record naming another `publishedDocumentID`, or a file uploaded long before the tender was
+ * published (`isForeignEpadsFile`), belongs to another tender and is left out.
+ */
+export function publishedDocsToUrls(
+  list: SppraPublishedDocRecord[],
+  publishedDocumentId: number,
+  publishDate?: string | null
+): { urls: string[]; foreign: number } {
+  const urls: string[] = [];
+  const seen = new Set<string>();
+  let foreign = 0;
+  for (const item of list) {
+    const fileId = Number(item.dmS_FileID);
+    const guid = (item.dmS_FileGUID || '').trim();
+    if (!Number.isFinite(fileId) || fileId <= 0 || !guid) continue;
+    const ownerPdid = Number(item.publishedDocumentID);
+    if (
+      (Number.isFinite(ownerPdid) && ownerPdid > 0 && ownerPdid !== publishedDocumentId) ||
+      isForeignEpadsFile(guid, publishDate)
+    ) {
+      foreign++;
+      continue;
+    }
+    const isCorr = item.isCorrigendum === 1 || item.isCorrigendum === true;
+    const rawLabel = (item.displayName || item.documentTemplateName || '').trim();
+    const label = isCorr
+      ? rawLabel && /corrigendum/i.test(rawLabel)
+        ? rawLabel
+        : 'Corrigendum'
+      : rawLabel || 'Standard Bidding Document';
+    const u = buildSppraDownloadUrl(fileId, guid, label);
+    if (!seen.has(u)) {
+      seen.add(u);
+      urls.push(u);
+    }
+  }
+  return { urls, foreign };
+}
+
+/**
  * Fetches PA Published Documents (Standard Bidding Document, Corrigenda, BOQ, etc.)
- * for a Sindh SPPRA tender by its `publishedDocumentID`.
+ * for a Sindh SPPRA tender by its `publishedDocumentID`. Pass the tender's `publishDate` so files
+ * that belong to other tenders are left out (`publishedDocsToUrls`).
  */
 export async function fetchSppraPublishedDocuments(
   publishedDocumentId: number,
   timeoutMs: number = 15000,
   retryOptions?: SppraRetryOptions,
-  env: EpadsEnvironment = SINDH_EPADS
+  env: EpadsEnvironment = SINDH_EPADS,
+  publishDate?: string | null
 ): Promise<string[]> {
   if (!Number.isFinite(publishedDocumentId) || publishedDocumentId <= 0) return [];
   const json = await fetchSppraJson<SppraEnvelope<SppraPublishedDocRecord[]>>(
@@ -295,24 +341,11 @@ export async function fetchSppraPublishedDocuments(
     }
   );
   const list: SppraPublishedDocRecord[] = Array.isArray(json?.data) ? json.data : [];
-  const urls: string[] = [];
-  const seen = new Set<string>();
-  for (const item of list) {
-    const fileId = Number(item.dmS_FileID);
-    const guid = (item.dmS_FileGUID || '').trim();
-    if (!Number.isFinite(fileId) || fileId <= 0 || !guid) continue;
-    const isCorr = item.isCorrigendum === 1 || item.isCorrigendum === true;
-    const rawLabel = (item.displayName || item.documentTemplateName || '').trim();
-    const label = isCorr
-      ? rawLabel && /corrigendum/i.test(rawLabel)
-        ? rawLabel
-        : 'Corrigendum'
-      : rawLabel || 'Standard Bidding Document';
-    const u = buildSppraDownloadUrl(fileId, guid, label);
-    if (!seen.has(u)) {
-      seen.add(u);
-      urls.push(u);
-    }
+  const { urls, foreign } = publishedDocsToUrls(list, publishedDocumentId, publishDate);
+  if (foreign > 0) {
+    console.warn(
+      `[EPADS ${env.region}] Left out ${foreign} file(s) of other tenders from pdid=${publishedDocumentId}.`
+    );
   }
   return urls;
 }

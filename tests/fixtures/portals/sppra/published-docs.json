@@ -1,0 +1,35 @@
+{
+  "success": true,
+  "responseCode": "00",
+  "data": [
+    {
+      "dmS_FileID": 8987505,
+      "dmS_FileGUID": "1b2f6c1e-6a5d-4f0e-9c3e-7d8e1a2b3c4d261203101530412",
+      "documentTemplateName": "Standard Bidding Document",
+      "displayName": null,
+      "isCorrigendum": 0
+    },
+    {
+      "dmS_FileID": 9006001,
+      "dmS_FileGUID": "5c6d7e8f-1a2b-4c3d-8e9f-0a1b2c3d4e5f261210090102003",
+      "documentTemplateName": "Corrigendum",
+      "displayName": "Corrigendum No. 1",
+      "isCorrigendum": 1
+    },
+    {
+      "dmS_FileID": 768628,
+      "dmS_FileGUID": "f2dd3acb-e49a-4dc7-9e87-63a080b1a90b240919114403296",
+      "documentTemplateName": "Standard Bidding Document",
+      "displayName": "Tender Notice",
+      "isCorrigendum": 0
+    },
+    {
+      "dmS_FileID": 8987600,
+      "dmS_FileGUID": "9a8b7c6d-5e4f-4a3b-2c1d-0e9f8a7b6c5d261203111111111",
+      "documentTemplateName": "BOQ",
+      "displayName": "BOQ",
+      "isCorrigendum": 0,
+      "publishedDocumentID": 717999
+    }
+  ]
+}

@@ -171,6 +171,21 @@ export function classifyTenderSource(
   return { verdict: 'tender', reason: 'tender document', text: body };
 }
 
+/**
+ * Whether one file's reading may set the tender's quick brief (`bid_brief`, BID-1). The brief is
+ * made once, from the first file that yields one, so a pay order, CDR, NTN or another tender's
+ * papers must never be that file. Text that cannot be judged (none at all) keeps the old behaviour.
+ */
+export function canBriefFromSource(
+  text: string | null | undefined,
+  tender: SourceTenderInfo,
+  label?: string | null
+): boolean {
+  const body = (text || '').trim();
+  if (!body) return nonTenderLabelKind(label) === null;
+  return classifyTenderSource(body, tender, { label }).verdict !== 'junk';
+}
+
 export interface SummarySourceSelection {
   /** The text to summarise: tender documents first, doubtful ones after, non-tender files left out. */
   text: string;

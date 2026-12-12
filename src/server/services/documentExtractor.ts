@@ -16,6 +16,7 @@ import {
 import { tryConsumeDailyAiText, tryConsumeDailyVision } from './ingestBudget.js';
 import { hasAnyVisionEngineConfigured } from './textAiClient.js';
 import { asErrorLike } from '../../shared/errors.js';
+import { canBriefFromSource } from '../domain/tenderSourceFilter.js';
 
 /**
  * Two-stage document extractor (docs/13-ingestion-pipeline-plan.md, Phase 2.2).
@@ -54,6 +55,8 @@ export interface DocumentExtractionResult extends OcrExtractedData {
 export interface ExtractOptions {
   title?: string;
   organization?: string;
+  /** The tender's reference, used to tell its own files from others before an Auto-Brief call. */
+  referenceNo?: string | null;
   /** Called before each Gemini Vision call; return false to skip Vision (budget exhausted). */
   allowVisionCall?: () => boolean;
   /** Allow a Gemini text cross-check when the local result is ambiguous. Default true. */
@@ -227,7 +230,17 @@ async function extractFromPlainText(
   // structured BidBrief is missing). Every call counts against the daily AI text budget (docs/16 C3).
   const allowAiCall = opts.allowAiTextCall ?? tryConsumeDailyAiText;
   const wantsCrossCheck = control.allowAiCrossCheck && confidence !== 'high' && opts.allowAiCrossCheck !== false;
-  const wantsAutoBrief = opts.autoBriefIfMissing === true && !bidBrief && isAiToolEnabled('auto_brief');
+  // No AI brief from a file that is not this tender's document (pay order, NTN, another tender's papers).
+  const wantsAutoBrief =
+    opts.autoBriefIfMissing === true &&
+    !bidBrief &&
+    isAiToolEnabled('auto_brief') &&
+    (!opts.title ||
+      canBriefFromSource(
+        text,
+        { title: opts.title, organization: opts.organization, reference_no: opts.referenceNo },
+        label
+      ));
   const targetToolId = wantsAutoBrief && !wantsCrossCheck ? 'auto_brief' : (opts.summaryToolId ?? 'tender_summary');
   if (
     (wantsCrossCheck || wantsAutoBrief) &&

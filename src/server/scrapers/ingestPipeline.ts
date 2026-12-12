@@ -52,6 +52,7 @@ import { fetchAndReadDocumentsUpfront, orderDocumentCandidates } from './ingest/
 import { applyRescanToExistingTender } from './ingest/ingestRescan.js';
 import { buildScrapedTenderPayload, filterOutExcludedListing, holdForDocumentScope } from './ingest/ingestScope.js';
 import { checkTenderExclusion } from '../domain/tenderExclusions.js';
+import { canBriefFromSource } from '../domain/tenderSourceFilter.js';
 export {
   MAX_DOCUMENTS_PER_TENDER,
   type ProcessTenderResult,
@@ -282,7 +283,16 @@ export async function processAndSaveTender(
     if (result.estimatedValue && !item.estimatedValue) item.estimatedValue = result.estimatedValue;
     if (result.summaryScope && (!item.description || item.description === item.title))
       item.description = result.summaryScope;
-    if (result.bidBrief && !upfrontBidBrief) upfrontBidBrief = result.bidBrief;
+    if (
+      result.bidBrief &&
+      !upfrontBidBrief &&
+      canBriefFromSource(result.extractedText, {
+        title: item.title,
+        organization: item.organization,
+        reference_no: item.referenceNo
+      })
+    )
+      upfrontBidBrief = result.bidBrief;
     if (result.extractedText) extractedTextParts.push(result.extractedText);
   }
 

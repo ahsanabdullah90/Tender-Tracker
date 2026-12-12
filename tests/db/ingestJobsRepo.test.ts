@@ -262,7 +262,8 @@ describe('Phase 1: ingestion schema, document job queue and staging visibility',
     it('prunes already-cached pending jobs, marks jobs done by URL, and backfills epms_ppra/fde detail pages', () => {
       const tCached = newTender('Already Cached Tender');
       const cachedUrl = 'https://eproc.punjab.gov.pk/BiddingDocuments/cached.pdf';
-      db.prepare(`UPDATE tenders SET cached_dossiers = ? WHERE id = ?`).run(
+      // A saved file whose text is stored is done; one with no stored text still needs reading.
+      db.prepare(`UPDATE tenders SET cached_dossiers = ?, extracted_text = 'Tender notice text' WHERE id = ?`).run(
         JSON.stringify([
           {
             label: 'Doc',
@@ -477,6 +478,10 @@ describe('Phase 1: ingestion schema, document job queue and staging visibility',
           }
         ]
       });
+      db.prepare(`UPDATE tenders SET extracted_text = 'Tender notice text' WHERE id IN (?, ?)`).run(
+        tReady.id,
+        tScope.id
+      );
       enqueueDocumentJobs(tReady.id, [{ url: readyUrl }]);
       enqueueDocumentJobs(tScope.id, [{ url: scopeUrl }]);
 

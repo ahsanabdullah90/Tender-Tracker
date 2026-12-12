@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  canBriefFromSource,
   classifyTenderSource,
   describeSkippedSources,
   nonTenderLabelKind,
@@ -88,5 +89,26 @@ describe('tender source filter (SUM-1 source check)', () => {
     const urdu =
       'سکھر آئی بی اے یونیورسٹی کی جانب سے شمسی توانائی کے نظام کی تنصیب کے لیے ٹینڈر طلب کیے جاتے ہیں۔ '.repeat(4);
     expect(classifyTenderSource(urdu, SOLAR).verdict).not.toBe('junk');
+  });
+});
+
+describe('quick brief source check (BID-1)', () => {
+  it('lets the brief come from the tender notice only', () => {
+    expect(canBriefFromSource(NIT, SOLAR)).toBe(true);
+    expect(canBriefFromSource(PAY_ORDER, SOLAR)).toBe(false);
+    expect(canBriefFromSource(RECEIPT, SOLAR)).toBe(false);
+    expect(canBriefFromSource(OTHER_TENDER, SOLAR)).toBe(false);
+  });
+
+  it('refuses a Vision reading that says the file is an ID card, not a tender', () => {
+    const vision =
+      'N/A N/A - The provided image is an official National Identity Card of Pakistan issued by NADRA. ' +
+      '- This document does not constitute a tender notice, procurement request, or any government bidding document.';
+    expect(canBriefFromSource(vision, SOLAR)).toBe(false);
+  });
+
+  it('judges a file with no text by its name alone', () => {
+    expect(canBriefFromSource('', SOLAR, 'NTN certificate.jpg')).toBe(false);
+    expect(canBriefFromSource(null, SOLAR, 'Standard Bidding Document')).toBe(true);
   });
 });
