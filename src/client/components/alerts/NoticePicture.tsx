@@ -56,20 +56,45 @@ function PdfFirstPage({ doc }: { doc: ViewerDocument }) {
 
 /**
  * The notice beside an alert: the first page of the newest corrigendum file (or the image), which
- * opens the full document viewer. With no file, a clear link to the notice on the portal instead.
+ * opens the full document viewer. With no file, the portal page screenshot taken when the change
+ * was found; with neither, a clear link to the notice on the portal instead.
  */
 export function NoticePicture({
   tenderId,
   files,
-  portalUrl
+  portalUrl,
+  screenshotUrl
 }: {
   tenderId: string;
   files: CachedDossier[];
   portalUrl: string;
+  screenshotUrl?: string | null;
 }) {
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
   const docs = files.map((f, i) => toViewerDocument(tenderId, f, i)).filter(d => d.kind !== 'other');
   const first = docs[0];
+
+  if (!first && screenshotUrl) {
+    return (
+      <figure className="flex flex-col gap-2" data-testid="notice-screenshot">
+        <a
+          href={screenshotUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Open the portal page screenshot full size"
+          className="group relative max-h-[60vh] cursor-zoom-in overflow-hidden rounded-xl border border-line bg-surface-2"
+        >
+          <img src={screenshotUrl} alt="Screenshot of the tender's portal page" className="h-auto w-full" />
+          <span className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-md bg-surface/90 px-2 py-1 text-xs font-semibold text-ink opacity-0 shadow-xs transition group-hover:opacity-100 group-focus-visible:opacity-100">
+            <Maximize2 aria-hidden="true" className="h-3 w-3" /> Full size
+          </span>
+        </a>
+        <figcaption className="text-xs text-ink-muted">
+          Portal page when the change was found. No notice file is saved yet.
+        </figcaption>
+      </figure>
+    );
+  }
 
   if (!first) {
     return (

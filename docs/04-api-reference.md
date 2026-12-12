@@ -462,11 +462,17 @@ Each detected corrigendum or addendum is an alert (`corrigendum_logs`, see `docs
 ### `GET /api/alerts`
 
 - **Query**: `status` = `pending` (default), `done` (accepted and rejected) or `all`; optional `tenderId`.
-- **Response**: `200 OK` `{ alerts: TenderAlert[], pendingCount }`. A `TenderAlert` (`src/shared/alerts.ts`) carries the tender's title, portal, link and deadline, the `changes` (each `field`, `label`, `old_value`, `new_value`), `status`, `decided_at`, `decision_note`, `applied_at_detection`, and `notice_files` (the tender's corrigendum documents, newest first). Newest first; at most 500.
+- **Response**: `200 OK` `{ alerts: TenderAlert[], pendingCount }`. A `TenderAlert` (`src/shared/alerts.ts`) carries the tender's title, portal, link and deadline, the `changes` (each `field`, `label`, `old_value`, `new_value`; `field` is `closing_date`, `estimated_value`, `reference_no`, or a history-only `bid_opening`, `pre_bid_meeting`, `bid_security`, `other_changes` read from a corrigendum file), `status`, `decided_at`, `decision_note`, `applied_at_detection`, `notice_files` (the tender's corrigendum documents, newest first) and `screenshot_url` (set only when there is no notice file and a portal screenshot was taken). Newest first; at most 500.
 
 ### `GET /api/alerts/:id`
 
 - **Response**: `200 OK` `TenderAlert`, or `404`.
+
+### `GET /api/alerts/:id/screenshot`
+
+The portal page screenshot taken when the alert was found (`src/server/runtime/alertScreenshots.ts`), kept in the tender's documents folder.
+
+- **Response**: `200 OK` `image/png`, or `404` when the alert or its screenshot does not exist.
 
 ### `POST /api/alerts/:id/accept`
 
@@ -477,7 +483,7 @@ Writes the proposed changes into the tender in one transaction: a deadline sets 
 
 ### `POST /api/alerts/:id/reject`
 
-Leaves the tender unchanged, except that a later deadline already applied at scan time is put back to the previous one (`deadline_source = 'manual'`). A rejected deadline is not proposed or written again by later scans.
+Leaves the tender unchanged, except that a later deadline applied at scan time by an older alert (`applied_at_detection`) is put back to the previous one (`deadline_source = 'manual'`); new alerts never apply a deadline before Accept. A rejected deadline is not proposed or written again by later scans.
 
 - **Response**: `200 OK` `{ success, alert, tender, pendingCount }`; `404`; `409`.
 
@@ -494,6 +500,7 @@ Older clients: accepts the alert as proposed (same writes as `/api/alerts/:id/ac
 - **Response**: `200 OK` (`{"success": true}`) or `404 Not Found`.
 
 ---
+
 ## 4. Portals, Health & Authentication
 
 ### `GET /api/portals`

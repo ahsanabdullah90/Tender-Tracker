@@ -4,6 +4,7 @@ Moved from [`docs/14`](../14-active-backlog.md) on 2026-12-07, 2026-12-09 2026-1
 
 **Merged 2026-12-05 to 2026-12-11 (moved from `docs/14` on 2026-12-11).** Their remaining operator checks and the open steps are in `docs/14` section 0; details are in `docs/12`.
 
+- **Alerts tab, step 2 (2026-12-12):** later deadlines held until Accept, corrigendum-file changes as tick-box lines, portal page screenshot when no notice file is saved.
 - **Alerts tab, step 1 (2026-12-11):** corrigenda and addenda wait in **Alerts** to accept, edit or reject beside the notice (migration `v20`).
 - **Portal health, Phase B (2026-12-11):** scan history (`v21`), Inbox **By portal** tiles, Portals-page numbers and 14-day strip, Today **Portal watch**, Blocked/Quiet tray notice and digest line.
 - **Provincial portals first, Phase A (2026-12-11):** `adb`, `ignite`, `kpitb`, `ndma`, `peef`, `sef` and `stevta` removed (20 portals remain); SPPRA template-notice link dropped and cleaned; KP read from EPADS; GB read past closed pages; `pages_available` stored (`v19`).
@@ -53,7 +54,6 @@ Moved from [`docs/14`](../14-active-backlog.md) on 2026-12-07, 2026-12-09 2026-1
 - **AI keyword suggestions (done, 2026-12-03, merged into `main`):** Gemini Flash-Lite **Suggest words** and **Suggest ignore words** in the Keywords dialog (`keywordAssistant.ts`, `POST /api/tracks/suggest`), free tier, no Urdu, 30-day cache, daily cap of 30.
 - **SPPRA/KPPRA and ADB portal fixes (done, 2026-12-03, merged into `main`):** `fetchWithDispatcher` in `src/server/domain/tlsTransport.ts` fixes the `undici@8` dispatcher error that stopped `sppra` and `kppra` on Node 22; `adb` now reads the SearchStax Pakistan + Active listing (`adbAdapter.ts`) and reuses the sealed HITL browser state. Tests: `tests/scraper/adb-adapter.test.ts`, `tests/unit/base-scraper.test.ts`.
 - **Documentation sync (done, 2026-12-03, merged into `main`):** every doc was compared with the code and corrected; `AGENTS.md` §4 and `CLAUDE.md` now carry the rule that docs travel with each change. Summary in `docs/12`.
-
 
 ---
 

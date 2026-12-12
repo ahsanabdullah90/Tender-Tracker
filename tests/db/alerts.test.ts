@@ -2,12 +2,13 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   acceptAlert,
   AlertDecisionError,
-  applyDuplicateDeadlineExtension,
+  proposeLaterDeadline,
   countPendingAlerts,
   db,
   getTenderById,
   initDatabase,
   listAlerts,
+  recordCorrigendumFieldAlert,
   recordDeadlineExtension,
   recordScopeCorrigendum,
   rejectAlert,
@@ -18,6 +19,8 @@ import {
   backfillEarlierDeadlineAlerts
 } from '../../src/server/db/schemaAlertMigrations.js';
 import { formatClosingDate } from '../../src/server/domain/dateTimeResolvers.js';
+import { applyDocumentResultToTender } from '../../src/server/services/documentApply.js';
+import type { DocumentExtractionResult } from '../../src/server/services/documentExtractor.js';
 
 const ID = 't-alerts-1';
 const OLD_ISO = '2027-01-10T06:00:00.000Z';
@@ -60,6 +63,27 @@ function addTender(closingIso = OLD_ISO) {
 }
 
 const tender = () => getTenderById(ID)!;
+
+/** A corrigendum file as the document extractor reads it (no AI involved). */
+const corrigendumReading: DocumentExtractionResult = {
+  referenceNo: null,
+  organization: '',
+  title: '',
+  closingDateISO: NEW_ISO,
+  closingDateFormatted: NEW,
+  estimatedValue: null,
+  summaryScope: '',
+  isCorrigendum: true,
+  extractionMethod: 'local_text_regex',
+  confidence: 'high',
+  docType: 'corrigendum',
+  scopeText: '',
+  isCancellation: false,
+  anchoredDeadlines: [NEW_ISO],
+  canAutoExpire: true,
+  needsVision: false,
+  textChars: 500
+};
 const onlyPending = () => listAlerts({ status: 'pending', tenderId: ID });
 
 describe('Alerts storage', () => {
@@ -70,21 +94,24 @@ describe('Alerts storage', () => {
     addTender();
   });
 
-  it('records a scan-time extension as a pending "confirm" alert with the notice file', () => {
-    applyDuplicateDeadlineExtension(ID, NEW_ISO, NEW, OLD);
+  it('holds a later deadline from a re-scan as a pending alert, once, without changing the tender', () => {
+    expect(proposeLaterDeadline(ID, NEW_ISO, NEW, OLD)).toBe(true);
     const [alert] = onlyPending();
     expect(alert.change_type).toBe('deadline_extension');
-    expect(alert.applied_at_detection).toBe(true);
+    expect(alert.applied_at_detection).toBe(false);
     expect(alert.changes).toEqual([
       expect.objectContaining({ field: 'closing_date', old_iso: OLD_ISO, new_iso: NEW_ISO, new_value: NEW })
     ]);
     expect(alert.notice_files.map(f => f.label)).toEqual(['Corrigendum 1']);
-    expect(tender().closing_date).toBe(NEW_ISO);
+    expect(tender().closing_date).toBe(OLD_ISO);
     expect(tender().has_corrigendum).toBe(1);
+
+    expect(proposeLaterDeadline(ID, NEW_ISO, NEW, OLD)).toBe(false);
+    expect(onlyPending()).toHaveLength(1);
   });
 
-  it('accept confirms the deadline, sets a corrigendum source and clears the amended flag', () => {
-    applyDuplicateDeadlineExtension(ID, NEW_ISO, NEW, OLD);
+  it('accept writes the held deadline, sets a corrigendum source and clears the amended flag', () => {
+    proposeLaterDeadline(ID, NEW_ISO, NEW, OLD);
     const { alert, needsDocumentRefresh } = acceptAlert(onlyPending()[0].id);
     expect(needsDocumentRefresh).toBe(false);
     expect(alert.status).toBe('accepted');
@@ -115,15 +142,15 @@ describe('Alerts storage', () => {
     expect(tender().closing_date).toBe(OLD_ISO);
   });
 
-  it('reject restores the previous deadline and a later scan does not bring it back', () => {
-    applyDuplicateDeadlineExtension(ID, NEW_ISO, NEW, OLD);
+  it('reject keeps the stored deadline and a later scan does not bring the date back', () => {
+    proposeLaterDeadline(ID, NEW_ISO, NEW, OLD);
     const alert = rejectAlert(onlyPending()[0].id);
     expect(alert.status).toBe('rejected');
-    expect(alert.decision_note).toContain('Previous deadline restored');
+    expect(alert.decision_note).toContain('left unchanged');
     expect(tender().closing_date).toBe(OLD_ISO);
     expect(tender().has_corrigendum).toBe(0);
 
-    applyDuplicateDeadlineExtension(ID, NEW_ISO, NEW, OLD);
+    expect(proposeLaterDeadline(ID, NEW_ISO, NEW, OLD)).toBe(false);
     expect(tender().closing_date).toBe(OLD_ISO);
     expect(onlyPending()).toHaveLength(0);
   });
@@ -170,6 +197,38 @@ describe('Alerts storage', () => {
 
     recordScopeCorrigendum(ID, 'Addendum 1: revised BOQ');
     expect(onlyPending()).toHaveLength(0);
+  });
+
+  it('a corrigendum file joins the waiting re-scan alert, holds its deadline, and is not proposed twice', () => {
+    proposeLaterDeadline(ID, NEW_ISO, NEW, OLD);
+    const reading = {
+      ...corrigendumReading,
+      extractedText: 'Pre-bid meeting is rescheduled to 15-01-2027 at 10:00 AM. Bid security revised to Rs. 300,000.'
+    };
+    applyDocumentResultToTender(tender(), reading);
+    applyDocumentResultToTender(tender(), reading);
+    const [alert] = onlyPending();
+    expect(onlyPending()).toHaveLength(1);
+    expect(alert.changes.map(c => c.field)).toEqual(['closing_date', 'pre_bid_meeting', 'bid_security']);
+    expect(tender().closing_date).toBe(OLD_ISO);
+    expect(tender().deadline_source).toBe('html_row');
+
+    // Untick the bid security line: the deadline is written, the pre-bid date kept in the history.
+    const { alert: done } = acceptAlert(alert.id, [{ field: 'bid_security', apply: false }]);
+    expect(tender().closing_date).toBe(NEW_ISO);
+    expect(done.changes.map(c => c.applied)).toEqual([true, true, false]);
+    applyDocumentResultToTender(tender(), reading);
+    expect(onlyPending()).toHaveLength(0);
+  });
+
+  it('a corrigendum file with no waiting alert opens one; text it cannot read still proposes the deadline', () => {
+    expect(recordCorrigendumFieldAlert(ID, [])).toBe('skipped');
+    applyDocumentResultToTender(tender(), { ...corrigendumReading, extractedText: '%%%' });
+    const [alert] = onlyPending();
+    expect(alert.change_type).toBe('deadline_extension');
+    expect(alert.applied_at_detection).toBe(false);
+    expect(alert.changes.map(c => c.field)).toEqual(['closing_date']);
+    expect(tender().closing_date).toBe(OLD_ISO);
   });
 
   it('an alert can only be decided once', () => {

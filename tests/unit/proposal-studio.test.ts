@@ -10,7 +10,9 @@ import {
   upsertKnowledgeCard,
   setTenderBidTeam,
   recordScopeCorrigendum,
-  applyDuplicateDeadlineExtension,
+  proposeLaterDeadline,
+  acceptAlert,
+  listAlerts,
   listProposalDrafts,
   updateRfpFormStatus
 } from '../../src/server/db/index.js';
@@ -57,7 +59,7 @@ describe('Phase 5 (WS5b-5d): Proposal Studio, Forms Inventory, Word/Excel Packs 
     upsertKnowledgeCard({
       company_id: leadId,
       card_type: 'project_credential',
-      title: '1MW Campus Solarization — Quaid-e-Azam University',
+      title: '1MW Campus Solarization â€” Quaid-e-Azam University',
       verified: 1,
       fields: { summary: 'PKR 180M turnkey solar project completed in 2025' }
     });
@@ -242,15 +244,17 @@ describe('Phase 5 (WS5b-5d): Proposal Studio, Forms Inventory, Word/Excel Packs 
     expect(listProposalDrafts(tenderId).every(d => d.status === 'submitted')).toBe(true);
   });
 
-  it('marks active proposal drafts stale when applyDuplicateDeadlineExtension extends closing date on re-scan', async () => {
+  it('marks active proposal drafts stale once a later deadline from a re-scan is accepted', async () => {
     const draft = await generateProposalPack({ tenderId, packType: 'pack3_technical' });
     expect(draft).not.toBeNull();
     expect(draft!.is_stale).toBe(0);
 
-    applyDuplicateDeadlineExtension(tenderId, '2027-01-15T10:00:00.000Z', '15 Jan 2027, 03:00 PM PKT', '25 Dec 2026');
+    proposeLaterDeadline(tenderId, '2027-01-15T10:00:00.000Z', '15 Jan 2027, 03:00 PM PKT', '25 Dec 2026');
+    expect(listProposalDrafts(tenderId).find(d => d.id === draft!.id)!.is_stale).toBe(0);
+    acceptAlert(listAlerts({ status: 'pending', tenderId })[0].id);
     const updated = listProposalDrafts(tenderId).find(d => d.id === draft!.id)!;
     expect(updated.is_stale).toBe(1);
-    expect(updated.stale_reason).toContain('Deadline extended:');
+    expect(updated.stale_reason).toContain('Alert accepted:');
   });
 
   it('detects distinct "Form of ..." headings in collapsed text and bundles only latest active pack files (AUD-023, AUD-024)', async () => {
@@ -286,7 +290,7 @@ describe('Phase 5 (WS5b-5d): Proposal Studio, Forms Inventory, Word/Excel Packs 
       upsertKnowledgeCard({
         company_id: leadId,
         card_type: 'personnel_cv',
-        title: 'Engr. Sana Khan — Team Leader',
+        title: 'Engr. Sana Khan â€” Team Leader',
         verified: 1,
         fields: { full_name: 'Engr. Sana Khan', proposed_role: 'Team Leader', experience: '15 years' }
       });

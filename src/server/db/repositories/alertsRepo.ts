@@ -4,11 +4,14 @@
  * ones; accepting and rejecting live in alertDecisionsRepo.ts. Raw SQL only, so the ingest
  * repositories can import it without a cycle.
  */
+import fs from 'fs';
 import { db, generateRecordId, safeJsonParse } from '../connection.js';
 import type { AlertChangeType, AlertFieldChange, AlertStatus, TenderAlert } from '../../../shared/alerts.js';
 import type { CachedDossier } from '../../../shared/types.js';
 import { isCorrigendumUrlOrLabel } from '../../../shared/documentUtils.js';
 import { buildDeadlineChange, parseEarlierDeadlineReason, sameDeadlineDay } from '../../domain/alertChanges.js';
+import { alertScreenshotPath } from '../../domain/paths.js';
+import { reportIgnoredError } from '../../../shared/errors.js';
 import type { CountRow } from '../rowTypes.js';
 
 interface AlertRow {
@@ -48,7 +51,14 @@ export function noticeFilesOf(dossiers: CachedDossier[]): CachedDossier[] {
   return dossiers.filter(d => d && d.localPath && isNoticeFile(d)).reverse();
 }
 
+/** The portal screenshot shown when the alert has no notice file (served by GET /api/alerts/:id/screenshot). */
+function screenshotUrlOf(tenderId: string, alertId: string): string | null {
+  const file = alertScreenshotPath(tenderId, alertId);
+  return file && fs.existsSync(file) ? `/api/alerts/${encodeURIComponent(alertId)}/screenshot` : null;
+}
+
 function toAlert(row: AlertRow): TenderAlert {
+  const noticeFiles = noticeFilesOf(safeJsonParse<CachedDossier[]>(row.cached_dossiers, []));
   const status: AlertStatus = row.status === 'accepted' || row.status === 'rejected' ? row.status : 'pending';
   return {
     id: row.id,
@@ -67,7 +77,8 @@ function toAlert(row: AlertRow): TenderAlert {
     decision_note: row.decision_note,
     applied_at_detection: row.applied_at_detection === 1,
     changes: safeJsonParse<AlertFieldChange[]>(row.proposed_changes, []),
-    notice_files: noticeFilesOf(safeJsonParse<CachedDossier[]>(row.cached_dossiers, []))
+    notice_files: noticeFiles,
+    screenshot_url: noticeFiles.length ? null : screenshotUrlOf(row.tender_id, row.id)
   };
 }
 
@@ -110,6 +121,31 @@ export interface NewAlertInput {
   appliedAtDetection: boolean;
 }
 
+type NewAlertListener = (alert: { id: string; tenderId: string }) => void;
+const newAlertListeners = new Set<NewAlertListener>();
+
+/**
+ * Calls the listener for each new pending alert, after the writing transaction has finished (the
+ * portal screenshot worker listens here). Returns a function that removes it.
+ */
+export function onNewPendingAlert(listener: NewAlertListener): () => void {
+  newAlertListeners.add(listener);
+  return () => newAlertListeners.delete(listener);
+}
+
+function announceNewAlert(id: string, tenderId: string): void {
+  if (newAlertListeners.size === 0) return;
+  setImmediate(() => {
+    for (const listener of newAlertListeners) {
+      try {
+        listener({ id, tenderId });
+      } catch (err) {
+        reportIgnoredError('Alerts: new alert listener', err);
+      }
+    }
+  });
+}
+
 /** Writes a pending alert and marks the tender amended and unread. Call inside the caller's transaction. */
 export function insertPendingAlert(input: NewAlertInput): string {
   const id = generateRecordId('corr');
@@ -127,6 +163,7 @@ export function insertPendingAlert(input: NewAlertInput): string {
     input.appliedAtDetection ? 1 : 0
   );
   db.prepare('UPDATE tenders SET has_corrigendum = 1, viewed = 0 WHERE id = ?').run(input.tenderId);
+  announceNewAlert(id, input.tenderId);
   return id;
 }
 
@@ -135,13 +172,16 @@ interface DeadlineAlertRow {
   proposed_changes: string | null;
 }
 
+/** Every alert of the tender: a corrigendum-file alert can propose a deadline too, whatever its type. */
 function deadlineAlertsOf(tenderId: string): DeadlineAlertRow[] {
   return db
-    .prepare(
-      `SELECT status, proposed_changes FROM corrigendum_logs
-        WHERE tender_id = ? AND change_type IN ('deadline_extension', 'deadline_moved_earlier')`
-    )
+    .prepare(`SELECT status, proposed_changes FROM corrigendum_logs WHERE tender_id = ?`)
     .all(tenderId) as DeadlineAlertRow[];
+}
+
+/** A pending alert already proposes this deadline: a later scan seeing it again is not news. */
+export function hasPendingDeadlineProposal(tenderId: string, newIso: string | null | undefined): boolean {
+  return deadlineAlertsOf(tenderId).some(r => r.status === 'pending' && proposesDeadline(r, newIso));
 }
 
 function proposesDeadline(row: DeadlineAlertRow, newIso: string | null | undefined): boolean {
@@ -179,6 +219,71 @@ export function recordEarlierDeadlineAlert(
     newValue: parsed.newFormatted,
     changes: [change],
     appliedAtDetection: sameDeadlineDay(current?.closing_date, change.new_iso)
+  });
+  return 'added';
+}
+
+interface TenderAlertRow {
+  id: string;
+  status: string;
+  applied_at_detection: number | null;
+  proposed_changes: string | null;
+}
+
+function sameProposal(a: AlertFieldChange, b: AlertFieldChange): boolean {
+  if (a.field !== b.field) return false;
+  if (a.field === 'closing_date') return sameDeadlineDay(a.new_iso, b.new_iso);
+  const norm = (v: string | null | undefined) => (v ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+  return norm(a.new_value) === norm(b.new_value);
+}
+
+/**
+ * Records the changes read from a corrigendum file as alert lines (docs/10 "Alerts"). A line the
+ * operator already decided, or one already waiting, is dropped. The rest join the newest pending
+ * alert that has not been applied (for example the one a re-scan opened for the same notice), or
+ * else become a new pending alert. Nothing is written into the tender.
+ */
+export function recordCorrigendumFieldAlert(
+  tenderId: string,
+  changes: AlertFieldChange[]
+): 'added' | 'merged' | 'skipped' {
+  return db.transaction(() => writeCorrigendumFieldAlert(tenderId, changes))();
+}
+
+function writeCorrigendumFieldAlert(tenderId: string, changes: AlertFieldChange[]): 'added' | 'merged' | 'skipped' {
+  const rows = db
+    .prepare(
+      `SELECT id, status, applied_at_detection, proposed_changes FROM corrigendum_logs
+        WHERE tender_id = ? ORDER BY detected_at DESC, id DESC`
+    )
+    .all(tenderId) as TenderAlertRow[];
+  const known = rows.map(r => ({ row: r, changes: safeJsonParse<AlertFieldChange[]>(r.proposed_changes, []) }));
+  const fresh = changes.filter(c => !known.some(k => k.changes.some(existing => sameProposal(existing, c))));
+  if (fresh.length === 0) return 'skipped';
+
+  const target = known.find(k => k.row.status === 'pending' && k.row.applied_at_detection !== 1);
+  if (target) {
+    // A newer reading of the same field replaces the waiting line; operator decisions match by field.
+    const merged = [...target.changes.filter(c => !fresh.some(f => f.field === c.field)), ...fresh];
+    db.prepare('UPDATE corrigendum_logs SET proposed_changes = ? WHERE id = ?').run(
+      JSON.stringify(merged),
+      target.row.id
+    );
+    db.prepare('UPDATE tenders SET has_corrigendum = 1, viewed = 0 WHERE id = ?').run(tenderId);
+    return 'merged';
+  }
+
+  const deadline = fresh.find(c => c.field === 'closing_date');
+  const later =
+    Boolean(deadline?.old_iso && deadline.new_iso) &&
+    new Date(deadline!.new_iso!).getTime() > new Date(deadline!.old_iso!).getTime();
+  insertPendingAlert({
+    tenderId,
+    changeType: deadline ? (later ? 'deadline_extension' : 'deadline_moved_earlier') : 'scope_revision',
+    previousValue: deadline ? deadline.old_value : null,
+    newValue: deadline ? deadline.new_value : fresh.map(c => `${c.label}: ${c.new_value}`).join('; '),
+    changes: fresh,
+    appliedAtDetection: false
   });
   return 'added';
 }

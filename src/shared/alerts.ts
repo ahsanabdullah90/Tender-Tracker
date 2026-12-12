@@ -47,6 +47,8 @@ export interface TenderAlert {
   changes: AlertFieldChange[];
   /** The tender's corrigendum / addendum documents, newest first: the notice picture. */
   notice_files: CachedDossier[];
+  /** With no notice file: a screenshot of the portal page taken when the change was found. */
+  screenshot_url?: string | null;
 }
 
 /** One line of an accept request: an edited value and/or an unticked line. */

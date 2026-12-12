@@ -54,3 +54,14 @@ export function ensureDataDirectories(): void {
 }
 
 export const DB_PATH = path.resolve(DATA_DIR, 'tender_tracker.db');
+
+/**
+ * Where an alert's portal screenshot is kept: inside the tender's own documents folder, so every
+ * purge of the tender's files (delete, slimming, orphan clean-up) removes it too. Null for an id
+ * that is not a plain file name.
+ */
+export function alertScreenshotPath(tenderId: string, alertId: string): string | null {
+  const safe = /^[A-Za-z0-9_.-]+$/;
+  if (!safe.test(tenderId) || !safe.test(alertId) || tenderId.startsWith('.') || alertId.startsWith('.')) return null;
+  return path.join(DOSSIERS_DIR, tenderId, 'alert-screenshots', `${alertId}.png`);
+}

@@ -492,8 +492,8 @@ describe('Crawler Engine & Scraper Pipeline', () => {
       expect(res2.hasCorrigendum).toBe(true);
 
       const updated = getAllTenders()[0];
-      // Stored normalised (UTC ISO); same instant as the listing's date.
-      expect(new Date(updated.closing_date!).getTime()).toBe(new Date(extendedDate).getTime());
+      // The later date waits in Alerts; the stored deadline changes only when accepted.
+      expect(new Date(updated.closing_date!).getTime()).toBe(new Date(initialDate).getTime());
       expect(updated.has_corrigendum).toBe(1);
       expect(updated.deadline_source).toBe('html_row');
     });

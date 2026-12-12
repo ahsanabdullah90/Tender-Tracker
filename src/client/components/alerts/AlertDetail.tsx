@@ -1,6 +1,11 @@
 import { useId, useState } from 'react';
 import { ArrowRight, Check, ExternalLink, FileSearch, Pencil, X } from 'lucide-react';
-import { describeAlertChange, type AlertChangeDecision, type TenderAlert } from '../../../shared/alerts';
+import {
+  describeAlertChange,
+  isWritableAlertField,
+  type AlertChangeDecision,
+  type TenderAlert
+} from '../../../shared/alerts';
 import { Button, Chip, FIELD_INPUT_CLASS, LinkButton } from '../../ui';
 import { formatAlertTime, initialDrafts, toDecisions, type ChangeDraft } from './alertsModel';
 import { NoticePicture } from './NoticePicture';
@@ -22,7 +27,10 @@ function decisionHint(alert: TenderAlert): string {
   if (alert.applied_at_detection && deadline) {
     return `This date is already in the tender. Accept confirms it; Reject puts back ${deadline.old_value ?? 'the previous deadline'}.`;
   }
-  return 'Accept writes the new value into the tender (Pipeline, Today and reminders follow). Reject leaves the tender as it is.';
+  const historyOnly = alert.changes.some(c => !isWritableAlertField(c.field));
+  return `Accept writes the new value into the tender (Pipeline, Today and reminders follow)${
+    historyOnly ? '; bid opening, pre-bid meeting, bid security and other changes are kept in its change history' : ''
+  }. Reject leaves the tender as it is.`;
 }
 
 /** Right column of the Alerts screen: old → new, the notice picture, and the decision buttons. */
@@ -153,7 +161,12 @@ export function AlertDetail({ alert, busy, onAccept, onReject, onOpenTender }: A
         </section>
 
         <section aria-label="Notice">
-          <NoticePicture tenderId={alert.tender_id} files={alert.notice_files} portalUrl={alert.direct_url} />
+          <NoticePicture
+            tenderId={alert.tender_id}
+            files={alert.notice_files}
+            portalUrl={alert.direct_url}
+            screenshotUrl={alert.screenshot_url}
+          />
         </section>
       </div>
     </article>

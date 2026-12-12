@@ -1,5 +1,7 @@
 /** Alerts (docs/10 "Alerts"): list corrigendum / addendum changes, and accept (optionally edited) or reject them. */
+import fs from 'fs';
 import { Router } from 'express';
+import { alertScreenshotPath } from '../domain/paths.js';
 import {
   getValidatedBody,
   getValidatedQuery,
@@ -60,6 +62,14 @@ export function createAlertsRouter(ctx: RuntimeContext): Router {
     const alert = getAlert(req.params.id);
     if (!alert) return sendError(res, 404, 'Alert not found', 'NOT_FOUND');
     res.json(alert);
+  });
+
+  router.get('/:id/screenshot', (req, res) => {
+    const alert = getAlert(req.params.id);
+    const file = alert ? alertScreenshotPath(alert.tender_id, alert.id) : null;
+    if (!file || !fs.existsSync(file)) return sendError(res, 404, 'No screenshot for this alert', 'NOT_FOUND');
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.type('png').sendFile(file);
   });
 
   router.post('/:id/accept', validateBody(acceptSchema), (req, res) => {

@@ -30,6 +30,11 @@ vi.mock('../../src/server/runtime/bidFolderWorker.js', () => ({
   stopBidFolderWorker: vi.fn()
 }));
 
+vi.mock('../../src/server/runtime/alertScreenshots.js', () => ({
+  startAlertScreenshots: vi.fn(),
+  stopAlertScreenshots: vi.fn()
+}));
+
 vi.mock('../../src/server/services/logger.js', () => ({
   initSessionLogger: vi.fn(),
   closeSessionLogger: vi.fn(),

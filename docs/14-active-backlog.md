@@ -10,7 +10,6 @@ This document tracks **open work and active operational monitoring**. All histor
 
 **Open now (code):**
 
-- **Alerts tab, step 2:** a portal screenshot when no notice file is saved; hold a later deadline found by a scan until it is accepted in **Alerts** (today it is applied at once and put back only on Reject); detectors for pre-bid date and bid security changes (kept only in the history now).
 - **Non-tender files at ingest:** Summaries leave them out (merged 2026-12-11); the quick brief and SPPRA/KPPRA file ownership checks merged 2026-12-12 (`docs/12`). Still open: the document reader stores such files' text for search and chat.
 - **December audit, batches 5-7:** batch 5 (UI fixes) and batches 6-7 (the rest) wait for the owner's review before work starts.
 - **Partly done audit fixes (batches 2-4, details in `docs/12`):** Today and Pipeline still load every stage, because their detail panes read the brief and gap report from the list (CL-4); a Vision call already running is not stopped when its document times out (SCR-3); Firm Vault chunks are still embedded one at a time (AI-16).
@@ -19,7 +18,7 @@ This document tracks **open work and active operational monitoring**. All histor
 
 - **Tender popup (merged 2026-12-12):** open a Pipeline card and check the centred popup, its four tabs and the **More** menu.
 - **Old tenders (`DL-12`, merged 2026-12-12):** after the next restart, check the five 2023 KP-TEVTA notices have left the Inbox.
-- **Alerts:** work down the waiting alerts.
+- **Alerts:** work down the waiting alerts. Step 2 (merged 2026-12-12): after the restart, later deadlines and corrigendum-file changes wait for Accept as separate tick-box lines, and an alert with no notice file shows a portal page screenshot; check one new alert's picture.
 - **Summaries and exclusions:** Summaries fill in ten tenders every two minutes; check that M&R and PKR 25M-or-less tenders moved to Filtered out.
 - **Portal health:** check the **By portal** tiles and Portals-page numbers; Quiet uses category defaults until a portal has 5 active days.
 - **Documents:** after the UNDP fix, check the other portals for tenders that silently save 0 documents.

@@ -135,7 +135,7 @@ When government agencies issue amendments or when documents are read during inge
      - `No deadline · Portal HTML only` (undated listing with no documents)
      - `Fetching documents in the background…` (`doc_fetch_status = 'pending'`)
 2. **Corrigenda Extension Logging**:
-   - When a later deadline is discovered on a re-scan or in a corrigendum document, a new entry is written to `corrigendum_logs` and `has_corrigendum` is set to `1`.
+   - When a later deadline is discovered on a re-scan or in a corrigendum document, a pending alert is written to `corrigendum_logs` and `has_corrigendum` is set to `1`; the deadline changes only when the operator accepts it in Alerts. A corrigendum document's other changes (bid opening, pre-bid meeting, bid security, other revisions) join the same alert (`services/corrigendumAlerts.ts`). A primary document's later date is still applied at once and logged as an alert to confirm.
 3. **Operator Review Flags (`needs_review = 1`)**:
    - When a corrigendum or re-scan moves a deadline to an earlier calendar day (`deadline_moved_earlier`), cancels a tender (`corrigendum_cancelled`) or suggests an uncertain past deadline (`uncertain_past_deadline`), the tender is flagged with `needs_review = 1`.
    - Flagged tenders sort to the top of both the **Inbox** and their **Pipeline** stage column, display a red `Review` chip, and are protected from automatic retention expiry until the operator clicks **Confirm** (`PATCH /api/tenders/:id/review`) or **Pass** / **Pass as cancelled**.
@@ -152,7 +152,7 @@ Multi-portal scans enforce **Two-Phase Scan Execution** (`isStatutoryPortal`): P
 2. It checks if the tender already exists in SQLite:
    - If it exists: It takes the **Re-scan Path**. It NEVER switches the row to `staging`, NEVER deletes the row, and NEVER overwrites pipeline statuses (`Watching`, `Under Review`, `Planned`, `Preparing Bid`, `Submitted`, `Won`, `Lost`, `Passed`) or operator `status_notes`.
    - Deadline updates are evaluated exclusively by `applyRescannedDeadline` (`src/server/scrapers/ingest/ingestRescan.ts`, re-exported by `ingestPipeline.ts`):
-     - Extended deadline (later PKT day) → updates `closing_date`, sets `has_corrigendum = 1`, and logs a `deadline_extension` corrigendum.
+     - Extended deadline (later PKT day) → keeps `closing_date`, sets `has_corrigendum = 1`, and writes a pending `deadline_extension` alert that changes the deadline only when accepted (`proposeLaterDeadline`; not repeated for a date already proposed or rejected).
      - Earlier deadline (earlier PKT day) → preserves current deadline, sets `needs_review = 1` with reason `deadline_moved_earlier`.
      - Same calendar day → no deadline change.
    - Newly discovered document links (excluding URLs already cached in `cached_dossiers`) are appended to `attachment_urls` and queued for download; dedicated detail pages (`epms_ppra` and `fde`) with no cached documents queue a `DETAIL_DISCOVER_LABEL` discovery job.

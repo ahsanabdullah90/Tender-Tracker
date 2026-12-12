@@ -30,7 +30,7 @@ Client paths are under `src/client/components/`, server paths under `src/server/
 | Feature | Main code | Tests (`tests/`) |
 |---|---|---|
 | Today | `TodayScreen.tsx`, `today/` | `ui/today-screen*` |
-| Alerts (corrigenda / addenda to accept, edit or reject) | `AlertsScreen.tsx`, `alerts/`, `src/shared/alerts.ts`, `domain/alertChanges.ts`, `db/repositories/alertsRepo.ts`, `db/repositories/alertDecisionsRepo.ts`, `runtime/alertRefresh.ts`, `routes/alerts.routes.ts` | `ui/alerts-screen*`, `db/alerts*`, `api/alerts-routes*`, `unit/alert-changes*` |
+| Alerts (corrigenda / addenda to accept, edit or reject) | `AlertsScreen.tsx`, `alerts/`, `src/shared/alerts.ts`, `domain/alertChanges.ts`, `db/repositories/alertsRepo.ts`, `db/repositories/alertDecisionsRepo.ts`, `runtime/alertRefresh.ts`, `runtime/alertScreenshots.ts`, `services/corrigendumAlerts.ts`, `services/corrigendumFieldExtractor.ts`, `routes/alerts.routes.ts` | `ui/alerts-screen*`, `db/alerts*`, `api/alerts-routes*`, `unit/alert-changes*`, `unit/alert-screenshots*` |
 | Inbox, Top picks, Track/Pass log | `InboxScreen.tsx`, `inbox/` (`InboxDashboard.tsx`, `priority.ts`, `useInboxTriage.ts`), `db/repositories/triageDecisionsRepo.ts`, `routes/tenders.routes.ts` | `ui/inbox-*`, `db/triage-decisions*`, `api/triage-log-routes*` |
 | Pipeline | `PipelineScreen.tsx`, `pipeline/` | `ui/pipeline-screen*` |
 | Sources, portals, scraping, healer | `SourcesScreen.tsx`, `sources/PortalsTab.tsx`, `scrapers/` (`adapters/`, `crawlerEngine.ts`, `healer.ts`), `domain/portalList.ts`, `routes/portals.routes.ts`, `routes/scan.routes.ts` | `scraper/` |
