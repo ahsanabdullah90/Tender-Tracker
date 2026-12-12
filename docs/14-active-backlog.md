@@ -10,8 +10,6 @@ This document tracks **open work and active operational monitoring**. All histor
 
 **Open now (code):**
 
-- **Non-tender files at ingest (search & chat):** implemented on branch `fix/open-code-work` (awaiting merge).
-- **Partly done audit fixes (CL-4, SCR-3, AI-16):** implemented on branch `fix/open-code-work` (awaiting merge).
 - **December audit, batches 5-7:** batch 5 (UI fixes) and batches 6-7 (the rest) wait for the owner's review before work starts.
 
 **Operator checks (the app was restarted on 2026-12-11, so migrations `v18` to `v22` and the SPPRA clean-up have run):**
@@ -27,7 +25,7 @@ This document tracks **open work and active operational monitoring**. All histor
 - **Keywords:** load the new nine-group keyword set through preview and apply, then one deep rescan.
 - **OneDrive bid folders:** check **Settings & data → OneDrive folders** after the first check (folders outside a stage folder and duplicate bids are listed there), and add the coordination paragraph to the operator's Claude daily sync.
 
-**Not built yet:** a list of disagreements between the operator's choices and the fit scores; offering the missing word when a tender is brought back from Filtered out. (**Learned weights for `priority.ts` from `triage_decisions`** is implemented on branch `feat/learned-priority`, awaiting merge.)
+**Not built yet:** a list of disagreements between the operator's choices and the fit scores; offering the missing word when a tender is brought back from Filtered out.
 
 Finished work merged 2026-12-05 to 2026-12-11 is listed in [`archive/14-backlog-done.md`](./archive/14-backlog-done.md); details are in `docs/12`.
 
