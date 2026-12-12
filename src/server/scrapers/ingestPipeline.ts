@@ -256,7 +256,9 @@ export async function processAndSaveTender(
   }));
   const resolved = resolveCanonicalDeadline(
     item.closingDate ? { date: item.closingDate, source: 'html_row' } : null,
-    signals
+    signals,
+    Date.now(),
+    item.publishDate
   );
   let needsReview = resolved.needsReview;
   let reviewReason = resolved.reviewReason;

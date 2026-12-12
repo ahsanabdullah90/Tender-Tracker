@@ -1,7 +1,12 @@
 import path from 'path';
 import { db, generateRecordId, safeJsonParse, DOSSIERS_DIR, PROPOSALS_DIR } from '../connection.js';
 import { purgeTenderDirsOnDisk } from '../../domain/fileUtils.js';
-import { appendRemovalLog, KEEP_VISIBLE_SQL, RemovedTenderRow } from '../../domain/tenderRemoval.js';
+import {
+  appendRemovalLog,
+  KEEP_VISIBLE_SQL,
+  LONG_PAST_REVIEW_FLAG_SQL,
+  RemovedTenderRow
+} from '../../domain/tenderRemoval.js';
 import type { TenderExclusionReason } from '../../domain/tenderExclusions.js';
 import { recordFilteredTender, removeFilteredTender } from './filteredTendersRepo.js';
 import { recordTenderSuppression } from './tenderSuppressionRepo.js';
@@ -313,9 +318,10 @@ export function getExpiredUnreviewedTenderIds(graceDays: number = 2, limit: numb
     WHERE pipeline_status = 'New Opportunity'
       AND is_bookmarked = 0
       AND ${NOT_STAGING_SQL}
+      AND ((
       -- Tenders flagged for operator review (e.g. a corrigendum moved the deadline earlier)
       -- stay until the operator confirms or passes them.
-      AND COALESCE(needs_review, 0) = 0
+      COALESCE(needs_review, 0) = 0
       AND (
         (closing_date IS NOT NULL AND julianday(closing_date) <= julianday('now', '-' || ? || ' days'))
         OR
@@ -323,7 +329,7 @@ export function getExpiredUnreviewedTenderIds(graceDays: number = 2, limit: numb
         -- upload-folder guess). Same limit as ingest and the Inbox (docs/16 A2).
         (closing_date IS NULL AND (${UNDATED_AGE_ANCHOR_SQL}) IS NOT NULL
           AND julianday(${UNDATED_AGE_ANCHOR_SQL}) <= julianday('now', '-' || CASE WHEN portal_id = 'tender_services' THEN ? ELSE ? END || ' days'))
-      )
+      )) OR ${LONG_PAST_REVIEW_FLAG_SQL})
     ORDER BY closing_date ASC
     LIMIT ?
   `

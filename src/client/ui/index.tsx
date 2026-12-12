@@ -4,6 +4,7 @@ export {
   useEscape,
   useModalFocusTrap,
   Dialog,
+  DetailModal,
   SlideOver,
   Flyout,
   type MenuItemSpec,

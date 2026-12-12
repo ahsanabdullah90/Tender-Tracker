@@ -72,7 +72,9 @@ export function applyDocumentResultToTender(
         canAutoExpire: fromDocument ? result.canAutoExpire : false,
         cancelled: result.isCancellation
       }
-    ]
+    ],
+    Date.now(),
+    tender.publish_date
   );
 
   const autoExpirable = tender.pipeline_status === 'New Opportunity' && !tender.is_bookmarked && !tender.needs_review;

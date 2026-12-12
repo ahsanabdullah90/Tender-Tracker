@@ -9,6 +9,8 @@ import {
   DeadlineChip,
   EmptyState,
   Dialog,
+  DetailModal,
+  MenuButton,
   SlideOver,
   Popover,
   IconButton,
@@ -271,6 +273,49 @@ describe('UI Primitives (src/ui/index.tsx)', () => {
         </SlideOver>
       );
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('DetailModal', () => {
+    it('renders a labelled centred modal that closes on the Close button and Escape', async () => {
+      const user = userEvent.setup();
+      const handleClose = vi.fn();
+      render(
+        <DetailModal open={true} onClose={handleClose} title="Tender popup" testId="detail-modal">
+          <div>Summary text</div>
+        </DetailModal>
+      );
+      const modal = screen.getByRole('dialog', { name: 'Tender popup' });
+      expect(modal).toHaveAttribute('aria-modal', 'true');
+      expect(modal).toHaveAttribute('data-testid', 'detail-modal');
+      expect(screen.getByText('Summary text')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Close' }));
+      await user.keyboard('{Escape}');
+      expect(handleClose).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('MenuButton placement', () => {
+    it('places the menu with fixed coordinates inside the window, and Escape closes only the menu', async () => {
+      const user = userEvent.setup();
+      const handleClose = vi.fn();
+      render(
+        <DetailModal open={true} onClose={handleClose} title="Tender popup">
+          <MenuButton
+            label="More actions"
+            triggerContent="More"
+            items={[{ id: 'a', label: 'Fetch documents', onSelect: vi.fn() }]}
+          />
+        </DetailModal>
+      );
+      await user.click(screen.getByRole('button', { name: 'More actions' }));
+      const menu = screen.getByRole('menu', { name: 'More actions' });
+      expect(menu.style.position).toBe('fixed');
+      expect(Number.parseFloat(menu.style.left)).toBeGreaterThanOrEqual(0);
+      expect(screen.getByRole('menuitem', { name: 'Fetch documents' })).toHaveFocus();
+      await user.keyboard('{Escape}');
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      expect(handleClose).not.toHaveBeenCalled();
     });
   });
 
