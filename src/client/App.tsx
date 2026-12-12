@@ -8,6 +8,7 @@ import { PipelineScreen } from './components/PipelineScreen';
 import { SourcesScreen } from './components/SourcesScreen';
 import { TodayScreen } from './components/TodayScreen';
 import { AlertsScreen } from './components/AlertsScreen';
+import { BackgroundTasksScreen } from './components/BackgroundTasksScreen';
 import { AlertsNavProvider } from './components/alerts/AlertsContext';
 import { Tender, isInboxTenderStatus } from '../shared/types';
 import { isReviewTender } from '../shared/tenderFit';
@@ -153,6 +154,10 @@ function AppContent() {
     />
   );
 
+  const tasksActiveCount =
+    (scanStatus.isScanning ? 1 : 0) +
+    (scanStatus.docQueue?.isFetching || (scanStatus.docQueue?.processing ?? 0) > 0 ? 1 : 0);
+
   return (
     <AlertsNavProvider pending={corrigenda} openAlerts={openAlerts}>
       <AppShell
@@ -165,6 +170,7 @@ function AppContent() {
         portalsCount={portals.length}
         portalsIssueCount={portalsIssueCount}
         keywordsCount={tracks.length}
+        tasksActiveCount={tasksActiveCount}
         scanStatus={scanStatus}
         onRunScan={() => runScan()}
         onRunDeepScan={() => runScan(undefined, 'deep')}
@@ -296,6 +302,16 @@ function AppContent() {
             onTenderDeleted={actions.tenderDeleted}
             focusId={focusTenderId}
             onOpenTender={setStandaloneTenderId}
+          />
+        ) : section === 'tasks' ? (
+          <BackgroundTasksScreen
+            scanStatus={scanStatus}
+            checkingNetwork={network.checkingNetwork}
+            onRunQuickScan={() => void runScan()}
+            onRunDeepScan={() => void runScan(undefined, 'deep')}
+            onRecheckNetwork={network.recheckNetwork}
+            onOpenTender={setStandaloneTenderId}
+            headerActions={notificationBell}
           />
         ) : (
           <div className="flex-1">

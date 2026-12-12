@@ -20,6 +20,8 @@ interface AppShellProps {
   portalsCount?: number;
   portalsIssueCount?: number;
   keywordsCount?: number;
+  tasksActiveCount?: number;
+  tasksFailedCount?: number;
   scanStatus: ScanStatus;
   onRunScan: () => void;
   onRunDeepScan?: () => void;
@@ -41,6 +43,8 @@ export function AppShell({
   portalsCount,
   portalsIssueCount,
   keywordsCount,
+  tasksActiveCount,
+  tasksFailedCount,
   scanStatus,
   onRunScan,
   onRunDeepScan,
@@ -200,7 +204,9 @@ export function AppShell({
             vaultWarningCount,
             portalsCount,
             portalsIssueCount,
-            keywordsCount
+            keywordsCount,
+            tasksActiveCount,
+            tasksFailedCount
           }}
         />
 
@@ -243,7 +249,7 @@ export function AppShell({
               </>
             }
           >
-            {() => (
+            {close => (
               <div className="flex flex-col gap-2">
                 <h2 className="px-2 pt-1 text-xs font-bold uppercase tracking-wider text-ink-muted">Activity</h2>{' '}
                 {networkStatus && (
@@ -316,6 +322,19 @@ export function AppShell({
                     {visiblePausedReason}
                   </div>
                 )}
+                <div className="border-t border-border pt-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      close();
+                      onNavigate('tasks');
+                    }}
+                    className="w-full justify-start text-xs"
+                  >
+                    Open Background tasks
+                  </Button>
+                </div>
               </div>
             )}
           </Flyout>{' '}

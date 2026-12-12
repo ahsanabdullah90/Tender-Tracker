@@ -52,6 +52,7 @@ import { buildFitStatus, registerFitSettingsRoutes } from './tenderFitRoutes.js'
 import { registerExportRoutes } from './systemExportRoutes.js';
 import { registerBackupRoutes } from './systemBackupRoutes.js';
 import { registerDigestRoutes } from './systemDigestRoutes.js';
+import { registerBackgroundTasksRoutes } from './systemTasksRoutes.js';
 
 export { RESTORE_UPLOAD_MAX_BYTES } from './systemSchemas.js';
 
@@ -327,6 +328,9 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
 
   // 8. Proactive 48h Closing Alerts & Daily Digest (Plan B)
   registerDigestRoutes(router, ctx);
+
+  // 8b. Background Tasks Progress Dashboard
+  registerBackgroundTasksRoutes(router, ctx);
 
   // 9. Token-Guarded Graceful Shutdown (for standalone desktop tray host)
   router.post('/system/shutdown', (req, res) => {

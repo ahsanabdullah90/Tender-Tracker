@@ -25,6 +25,24 @@ let launch: Launcher = () => launchHeadlessChromium();
 let queue: Promise<void> = Promise.resolve();
 const queued = new Set<string>();
 let stopListening: (() => void) | null = null;
+let activeAlertId: string | null = null;
+let lastRunAt: string | null = null;
+let lastError: string | null = null;
+
+/** Returns current in-process alert screenshot queue state. */
+export function getAlertScreenshotRuntimeState(): {
+  activeAlertId: string | null;
+  queuedCount: number;
+  lastRunAt: string | null;
+  lastError: string | null;
+} {
+  return {
+    activeAlertId,
+    queuedCount: queued.size,
+    lastRunAt,
+    lastError
+  };
+}
 
 /** The page to photograph: the tender's own page, or the portal's tender list when the link is a file. */
 export function screenshotTargetUrl(
@@ -107,12 +125,25 @@ export function queueAlertScreenshot(alertId: string): boolean {
   if (queued.has(alertId)) return false;
   queued.add(alertId);
   queue = queue
-    .then(() => captureAlertScreenshot(alertId))
+    .then(() => {
+      activeAlertId = alertId;
+      return captureAlertScreenshot(alertId);
+    })
     .then(
-      () => undefined,
-      err => reportIgnoredError('Alerts: portal screenshot queue', err)
+      outcome => {
+        lastRunAt = new Date().toISOString();
+        lastError = outcome === 'failed' ? 'Portal screenshot capture failed' : null;
+      },
+      err => {
+        lastRunAt = new Date().toISOString();
+        lastError = err instanceof Error ? err.message : String(err);
+        reportIgnoredError('Alerts: portal screenshot queue', err);
+      }
     )
-    .finally(() => queued.delete(alertId));
+    .finally(() => {
+      if (activeAlertId === alertId) activeAlertId = null;
+      queued.delete(alertId);
+    });
   return true;
 }
 
