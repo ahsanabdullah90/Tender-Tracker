@@ -1,6 +1,6 @@
 # 13. Quality Standard & Requirements Register
 
-**Last updated:** 2026-12-11 · **Applies to:** v1.9.0 · **Register re-checked:** 2026-12-04 (every enforcing file and test named below exists in the code, and each named function was confirmed in the file cited; `MATCH-10` was replaced by the AI tender fit check on 2026-12-08 by operator decision; status changes since 2026-11-13 are recorded in [`12-decisions-and-changelog.md`](./12-decisions-and-changelog.md))
+**Last updated:** 2026-12-12 · **Applies to:** v1.9.0 · **Register re-checked:** 2026-12-04 (every enforcing file and test named below exists in the code, and each named function was confirmed in the file cited; `MATCH-10` was replaced by the AI tender fit check on 2026-12-08 by operator decision; status changes since 2026-11-13 are recorded in [`12-decisions-and-changelog.md`](./12-decisions-and-changelog.md))
 
 ## 1. Purpose and authority
 
@@ -137,6 +137,7 @@ Every requirement below exists to protect one of these.
 | DL-9  | Military time such as "1100 hrs" is parsed as 11:00, and years outside 2010 to current + 5 are rejected. (A8, A11)                                                                                                                 | `dateParser.ts`                                             | `tests/unit/crawler-date.test.ts`                                           | Tested |
 | DL-10 | A normal bidding document is not classified as a corrigendum or a cancellation. (A9)                                                                                                                                               | `documentExtractor.ts`                                      | `tests/unit/document-extractor.test.ts`                                     | Tested |
 | DL-11 | No past-deadline tender sits in the Inbox unless it is bookmarked or flagged for review. (G2)                                                                                                                                      | `retention.ts`                                              | `tests/scraper/retention.test.ts`, `tests/scraper/portal-contracts.test.ts` | Tested |
+| DL-12 | A tender whose deadline and stated publish date are both over 30 days old is closed: it is auto-expired even on a low-confidence read, and an "uncertain past deadline" review flag does not keep it. A corrigendum flag still does. (Operator decision, 2026-12-12) | `dateParser.ts`, `tenderRemoval.ts`, `tenderLifecycleRepo.ts` | `tests/unit/crawler-date.test.ts`, `tests/scraper/retention.test.ts` | Tested |
 
 ### 3.8 Document ingestion (`DOC`)
 

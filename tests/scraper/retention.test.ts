@@ -17,6 +17,8 @@ import {
   resetNetworkMonitorForTests
 } from '../../src/server/services/networkMonitor.js';
 
+const date = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
 describe('Retention Lifecycle Daemon', () => {
   const tenderPassedOld = 'tender-retention-passed-old';
   const tenderPassedFresh = 'tender-retention-passed-fresh';
@@ -134,6 +136,28 @@ describe('Retention Lifecycle Daemon', () => {
 
     const check = getTenderById(tenderExpiredUnreviewed);
     expect(check).toBeNull();
+  });
+
+  it('DL-12: expires an uncertain-past-deadline flag only when deadline and publish date are long past', () => {
+    const insert = db.prepare(`
+      INSERT INTO tenders (
+        id, canonical_id, title, organization, portal_id, portal_name, direct_url,
+        domain_tracks, matched_keywords, match_score, publish_date, closing_date,
+        pipeline_status, is_bookmarked, needs_review, review_reason
+      ) VALUES (?, ?, 'Flagged Tender', 'Org', 'kptevta', 'KP-TEVTA', 'https://example.com/f',
+        '[]', '[]', 30, ?, ?, 'New Opportunity', 0, 1, ?)
+    `);
+    const reason = 'uncertain_past_deadline: a document suggests 16 Jun 2023, but it could not be confirmed';
+    insert.run(tenderExpiredUnreviewed, tenderExpiredUnreviewed, '2023-06-02', '2023-06-16', reason);
+    // Fresh publish date: the two dates disagree, so the operator still decides.
+    insert.run(tenderTrackedActive, tenderTrackedActive, date(-5), '2023-06-16', reason);
+    // A deadline moved earlier by a corrigendum is never cleared this way.
+    insert.run(tenderPassedAgedOut, tenderPassedAgedOut, '2023-06-02', '2023-06-16', 'deadline_moved_earlier: x');
+
+    runRetentionCycle({ dryRun: false });
+    expect(getTenderById(tenderExpiredUnreviewed)).toBeNull();
+    expect(getTenderById(tenderTrackedActive)).not.toBeNull();
+    expect(getTenderById(tenderPassedAgedOut)).not.toBeNull();
   });
 
   it('NEVER auto-deletes bookmarked tenders even when closed long ago', () => {

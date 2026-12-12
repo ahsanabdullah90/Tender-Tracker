@@ -230,6 +230,9 @@ const SOURCE_RANK: Record<DeadlineSourceKind, number> = {
   manual: 4
 };
 
+/** Days past both deadline and publish date after which a tender is closed beyond doubt (DL-12). */
+export const LONG_PAST_DEADLINE_DAYS = 30;
+
 const isDocumentSource = (s: DeadlineSourceKind) => s === 'corrigendum_doc' || s === 'primary_doc';
 
 export interface DeadlineSignal {
@@ -278,7 +281,9 @@ export function resolveCanonicalDeadline(
     confidence?: DeadlineConfidence | null;
   } | null,
   signals: DeadlineSignal[],
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  /** The notice's stated publish date, which can corroborate a long-past deadline (DL-12). */
+  publishDate?: string | null
 ): CanonicalDeadline {
   type Valid = {
     date: string;
@@ -378,7 +383,12 @@ export function resolveCanonicalDeadline(
     // least reliable part ("1100 hrs" was once read as midnight), so wait until the day is over
     // (docs/16 A8). The tender is still shown as closed once its stated time has passed.
     result.withinDeadlineDay = result.isExpired && nowMs <= endOfPktDayMs(winner.date);
-    result.canAutoExpire = result.isExpired && !result.withinDeadlineDay && !result.needsReview && wellSourced;
+    // DL-12: a deadline and a stated publish date both over LONG_PAST_DEADLINE_DAYS old agree the
+    // notice is closed, so a low-confidence read no longer keeps it alive for review.
+    const longPastMs = nowMs - LONG_PAST_DEADLINE_DAYS * 86_400_000;
+    const longPast = winner.ms < longPastMs && Boolean(publishDate) && new Date(publishDate!).getTime() < longPastMs;
+    result.canAutoExpire =
+      result.isExpired && !result.withinDeadlineDay && !result.needsReview && (wellSourced || longPast);
   }
   return result;
 }

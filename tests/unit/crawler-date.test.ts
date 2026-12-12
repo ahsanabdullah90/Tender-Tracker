@@ -175,6 +175,18 @@ describe('resolveCanonicalDeadline (Phase 2.3)', () => {
     expect(r.canAutoExpire).toBe(false);
   });
 
+  it('DL-12: a low-confidence deadline expires when it and the publish date are both over 30 days old', () => {
+    const doc = { date: iso('2023-06-16T10:30:00+05:00'), source: 'primary_doc' as const, confidence: 'low' as const };
+    const old = resolveCanonicalDeadline(null, [doc], NOW, iso('2023-06-02T10:00:00+05:00'));
+    expect(old.canAutoExpire).toBe(true);
+    // A fresh publish date contradicts the old deadline: keep it for review.
+    expect(resolveCanonicalDeadline(null, [doc], NOW, iso('2026-11-01T10:00:00+05:00')).canAutoExpire).toBe(false);
+    expect(resolveCanonicalDeadline(null, [doc], NOW).canAutoExpire).toBe(false);
+    // A deadline only a few days past still waits for review.
+    const recent = { ...doc, date: iso('2026-11-05T10:30:00+05:00') };
+    expect(resolveCanonicalDeadline(null, [recent], NOW, iso('2023-06-02T10:00:00+05:00')).canAutoExpire).toBe(false);
+  });
+
   it('on the same day, the document time beats the listing default time', () => {
     const r = resolveCanonicalDeadline(
       { date: iso('2026-11-20T14:00:00+05:00'), source: 'html_row' },

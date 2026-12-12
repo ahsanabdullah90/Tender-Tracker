@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { LOGS_DIR } from './paths.js';
+import { LONG_PAST_DEADLINE_DAYS } from './dateParser.js';
 import { reportIgnoredError } from '../../shared/errors.js';
 
 /**
@@ -19,6 +20,14 @@ export const OPERATOR_ENGAGED_SQL =
  * the Filtered out list (MATCH-10), which have no keyword match by definition.
  */
 export const KEEP_VISIBLE_SQL = `(${OPERATOR_ENGAGED_SQL} OR COALESCE(fit_rescued, 0) = 1)`;
+
+/**
+ * DL-12: an "uncertain past deadline" review flag that retention clears by expiring the tender,
+ * because its deadline and its stated publish date are both long past and so agree it is closed.
+ */
+export const LONG_PAST_REVIEW_FLAG_SQL = `(review_reason LIKE 'uncertain_past_deadline%'
+  AND julianday(closing_date) <= julianday('now', '-${LONG_PAST_DEADLINE_DAYS} days')
+  AND publish_date IS NOT NULL AND julianday(publish_date) <= julianday('now', '-${LONG_PAST_DEADLINE_DAYS} days'))`;
 
 export function isOperatorEngaged(t: {
   viewed?: number | boolean | null;
