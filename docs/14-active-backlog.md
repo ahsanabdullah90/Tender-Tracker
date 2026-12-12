@@ -16,6 +16,7 @@ This document tracks **open work and active operational monitoring**. All histor
 
 **Operator checks (the app was restarted on 2026-12-11, so migrations `v18` to `v22` and the SPPRA clean-up have run):**
 
+- **AKRSP portal (merged 2026-12-12):** new `akrsp` donor/NGO portal (`docs/12`); after the restart, run one deep scan of AKRSP and check its closing dates and documents.
 - **Tender popup (merged 2026-12-12):** open a Pipeline card and check the centred popup, its four tabs and the **More** menu.
 - **Old tenders (`DL-12`, merged 2026-12-12):** after the next restart, check the five 2023 KP-TEVTA notices have left the Inbox.
 - **Alerts:** work down the waiting alerts. Step 2 (merged 2026-12-12): after the restart, later deadlines and corrigendum-file changes wait for Accept as separate tick-box lines, and an alert with no notice file shows a portal page screenshot; check one new alert's picture.

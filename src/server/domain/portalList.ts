@@ -293,6 +293,21 @@ export const PORTAL_DEFINITIONS: PortalDefinition[] = [
     verifiedStatus: 'Working — Official World Bank v2/procnotices JSON REST API (Firms Only)',
     pagination: { kind: 'query', param: 'os', maxPages: 3, quickMaxPages: 2, deepMaxPages: 4 }
   },
+  {
+    id: 'akrsp',
+    name: 'Aga Khan Rural Support Programme (AKRSP)',
+    category: 'Multilateral',
+    tier: 'http',
+    baseUrl: 'https://akrsp.org.pk',
+    tendersUrl: 'https://akrsp.org.pk/tenders-procurement/',
+    fileCode: 'AKRSP',
+    description:
+      'Donor-funded NGO supply, solar, hydropower and civil works tenders in Gilgit-Baltistan, Chitral and Sindh',
+    defaultKeywords: ['supply', 'solar', 'hydropower', 'civil works', 'installation', 'construction'],
+    accessMode: 'public',
+    verifiedStatus: 'Working — WordPress REST v2 tender feed + detail-page closing dates',
+    pagination: { kind: 'api', maxPages: 1, quickMaxPages: 1, deepMaxPages: 4 }
+  },
 
   // 5. Aggregators & Classified Sources
   {

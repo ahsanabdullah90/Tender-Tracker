@@ -56,7 +56,8 @@ const NOT_COVERED: Record<string, string> = {
   kppra:
     'JSON API-backed (EPADS via sppraApi.ts, plus kpApi.ts): tested in tests/unit/sppra-api.test.ts and tests/scraper/kp-api.test.ts',
   ungm: 'JavaScript-rendered: needs the Playwright tier, not plain HTTP',
-  worldbank: 'JSON API-backed (worldbankAdapter.ts): tested in tests/scraper/worldbank-adapter.test.ts'
+  worldbank: 'JSON API-backed (worldbankAdapter.ts): tested in tests/scraper/worldbank-adapter.test.ts',
+  akrsp: 'WordPress REST JSON (akrspAdapter.ts): tested in tests/scraper/akrsp-adapter.test.ts'
 };
 
 describe('Portal contract tests', () => {
@@ -78,7 +79,7 @@ describe('Portal contract tests', () => {
     const covered = new Set([...captured.map(c => c.dir), ...synthetic, ...Object.keys(NOT_COVERED)]);
     const missing = PORTAL_DEFINITIONS.map(p => p.id).filter(id => !covered.has(id));
     expect(missing).toEqual([]);
-    expect(PORTAL_DEFINITIONS).toHaveLength(20);
+    expect(PORTAL_DEFINITIONS).toHaveLength(21);
   });
 
   for (const { dir, html, expected } of captured) {

@@ -459,7 +459,7 @@ Tracks token consumption, prompt-cache hit ratios, and estimated USD spend acros
 
 ### 5. `portal_health`
 
-Maintains operational health, credentials, and scan metrics for each of the 20 canonical portals plus any operator-added custom portals.
+Maintains operational health, credentials, and scan metrics for each of the 21 canonical portals plus any operator-added custom portals.
 
 | Column                    | Type      | Constraints        | Description                                                                                                                                                                    |
 | ------------------------- | --------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
