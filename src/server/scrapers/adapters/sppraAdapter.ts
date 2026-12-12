@@ -75,7 +75,13 @@ export const sppraAdapter: PortalAdapter = {
     if (!spPublishedDocId || !(ctx.existingDossierCount < 2 || ctx.forceRefresh)) {
       return { handled: true, checked: false, discoveredUrls: [] };
     }
-    const discoveredUrls = await fetchSppraPublishedDocuments(spPublishedDocId);
+    const discoveredUrls = await fetchSppraPublishedDocuments(
+      spPublishedDocId,
+      15000,
+      undefined,
+      undefined,
+      ctx.tender.publish_date
+    );
     return { handled: true, checked: true, discoveredUrls };
   }
 };

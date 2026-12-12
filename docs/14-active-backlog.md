@@ -10,7 +10,8 @@ This document tracks **open work and active operational monitoring**. All histor
 
 **Open now (code):**
 
-- **Non-tender files at ingest:** Summaries now leave out pay orders, receipts and other tenders' documents (merged 2026-12-11, `docs/12`), but the document reader still stores their text and may write the short brief (`bid_brief`) from them, and many SPPRA tenders list other tenders' or bidders' files as their documents.
+- **Alerts tab, step 2:** a portal screenshot when no notice file is saved; hold a later deadline found by a scan until it is accepted in **Alerts** (today it is applied at once and put back only on Reject); detectors for pre-bid date and bid security changes (kept only in the history now).
+- **Non-tender files at ingest:** Summaries leave them out (merged 2026-12-11); the quick brief and SPPRA/KPPRA file ownership checks merged 2026-12-12 (`docs/12`). Still open: the document reader stores such files' text for search and chat.
 - **December audit, batches 5-7:** batch 5 (UI fixes) and batches 6-7 (the rest) wait for the owner's review before work starts.
 - **Partly done audit fixes (batches 2-4, details in `docs/12`):** Today and Pipeline still load every stage, because their detail panes read the brief and gap report from the list (CL-4); a Vision call already running is not stopped when its document times out (SCR-3); Firm Vault chunks are still embedded one at a time (AI-16).
 
