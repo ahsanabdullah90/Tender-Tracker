@@ -17,6 +17,7 @@ export * from './repositories/trackRulesRepo.js';
 export * from './repositories/tenderFitRepo.js';
 export * from './repositories/keywordHealthRepo.js';
 export * from './repositories/systemRepo.js';
+export { memoizeUntilWrite } from './repositories/appSettingsRepo.js';
 export * from './repositories/aiConnectionsRepo.js';
 export * from './repositories/aiConfigRepo.js';
 export * from './repositories/aiUsageRepo.js';

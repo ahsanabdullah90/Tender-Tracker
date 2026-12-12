@@ -66,6 +66,7 @@ export function SourcesScreen(props: SourcesScreenProps) {
           initialSubTab={props.initialSettingsTab}
           onClearInbox={props.onClearInbox}
           onEraseAll={props.onEraseAll}
+          onPriorityModelChange={props.onPriorityModelChange}
         />
       )}
     </div>

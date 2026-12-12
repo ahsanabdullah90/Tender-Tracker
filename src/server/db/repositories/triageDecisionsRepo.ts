@@ -3,6 +3,8 @@ import type { TriageDecisionRow } from '../rowTypes.js';
 import { isInboxTenderStatus, type Tender } from '../../../shared/types.js';
 import type { TriageContext, TriageSource } from '../../../shared/triageTypes.js';
 import { reportIgnoredError } from '../../../shared/errors.js';
+import type { TrainingDecision } from '../../domain/priorityLearner.js';
+import { getAppSetting, setAppSetting } from './appSettingsRepo.js';
 
 /**
  * The Inbox Track/Pass decision log (`triage_decisions`): learning data for the priority score.
@@ -131,4 +133,51 @@ export function listTriageDecisions(opts: { tenderId?: string; limit?: number } 
     matched_keywords: safeJsonParse<string[]>(r.matched_keywords, []),
     was_top_pick: r.was_top_pick === 1
   }));
+}
+
+interface TriageTrainingRow extends TriageDecisionRow {
+  tender_fit_score: number | null;
+}
+
+/** Decisions in chronological order joined with any saved AI fit score for priority ML training. */
+export function listTriageTrainingData(sinceIso?: string | null): TrainingDecision[] {
+  const where = sinceIso ? 'WHERE td.decided_at >= ?' : '';
+  const params = sinceIso ? [sinceIso] : [];
+  const rows = db
+    .prepare(
+      `SELECT td.*, t.fit_score AS tender_fit_score
+       FROM triage_decisions td
+       LEFT JOIN tenders t ON t.id = td.tender_id
+       ${where}
+       ORDER BY td.decided_at ASC, td.rowid ASC`
+    )
+    .all(...params) as TriageTrainingRow[];
+  return rows.map(r => ({
+    tenderId: r.tender_id,
+    decision: r.decision as TrainingDecision['decision'],
+    decidedAt: r.decided_at,
+    matchScore: r.match_score,
+    fitScore: typeof r.tender_fit_score === 'number' ? r.tender_fit_score : null,
+    daysToDeadline: r.days_to_deadline,
+    domainTracks: safeJsonParse<string[]>(r.domain_tracks, []),
+    matchedKeywords: safeJsonParse<string[]>(r.matched_keywords, []),
+    portalId: r.portal_id,
+    organization: r.organization,
+    estimatedValue: r.estimated_value
+  }));
+}
+
+export function getPriorityMlSettings(): { enabled: boolean; resetAt: string | null } {
+  return {
+    enabled: getAppSetting('priority_ml_enabled') !== 'false',
+    resetAt: getAppSetting('priority_ml_reset_at') || null
+  };
+}
+
+export function setPriorityMlEnabled(enabled: boolean): void {
+  setAppSetting('priority_ml_enabled', enabled ? 'true' : 'false');
+}
+
+export function setPriorityMlResetAt(iso: string | null): void {
+  setAppSetting('priority_ml_reset_at', iso);
 }

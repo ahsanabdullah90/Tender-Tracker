@@ -3,7 +3,7 @@ import { ArrowRight, Sparkles, X } from 'lucide-react';
 import type { Tender } from '../../../shared/types';
 import { Button, Chip, Panel } from '../../ui';
 import type { CategorySummary } from './inboxDashboardModel';
-import { daysToDeadline, priorityReasons } from './priority';
+import { daysToDeadline, priorityReasons, type LearnedPriorityAffinities, type PriorityModelStatus } from './priority';
 import { CategoryTile, GroupBySwitch, PortalTile } from './CategoryTile';
 import { isAlwaysShownPortalTile, type InboxGroupBy, type PortalTileSummary } from './portalTilesModel';
 
@@ -20,6 +20,7 @@ export interface InboxDashboardProps {
   topPicks: { tender: Tender; score: number }[];
   categories: CategorySummary[];
   byPortal?: PortalGrouping;
+  priorityModel?: PriorityModelStatus | null;
   now: number;
   onOpenTender: (id: string) => void;
   onDismissTopPick: (id: string) => void;
@@ -38,6 +39,7 @@ export function InboxDashboard({
   topPicks,
   categories,
   byPortal,
+  priorityModel,
   now,
   onOpenTender,
   onDismissTopPick,
@@ -70,6 +72,7 @@ export function InboxDashboard({
     onDismissTopPick(id);
   };
 
+  const affinities = priorityModel?.active ? priorityModel.affinities : null;
   const portalMode = byPortal?.groupBy === 'portal';
   const portalTiles = byPortal?.portalTiles ?? [];
   const emptyCount = portalMode
@@ -91,7 +94,12 @@ export function InboxDashboard({
             <Sparkles aria-hidden="true" className="h-4 w-4 text-accent" />
             Top picks
           </h2>
-          <p className="text-xs text-ink-muted">Unread tenders with the best match and enough time to bid</p>
+          <p className="text-xs text-ink-muted">
+            {priorityModel?.active
+              ? `Ranked from your ${priorityModel.totalDecisions} Track/Pass decisions`
+              : 'Unread tenders with the best match and enough time to bid'}
+          </p>
+          {priorityModel?.active && <Chip tone="accent">Learned</Chip>}
         </div>
         {topPicks.length === 0 ? (
           <Panel className="px-4 py-6 text-center text-sm text-ink-muted">
@@ -104,6 +112,7 @@ export function InboxDashboard({
                 <TopPickCard
                   tender={tender}
                   score={score}
+                  affinities={affinities}
                   now={now}
                   onOpen={onOpenTender}
                   onDismiss={(id, viaKeyboard) => handleDismissTopPick(id, index, viaKeyboard)}
@@ -155,17 +164,19 @@ export function InboxDashboard({
 function TopPickCard({
   tender,
   score,
+  affinities,
   now,
   onOpen,
   onDismiss
 }: {
   tender: Tender;
   score: number;
+  affinities: LearnedPriorityAffinities | null;
   now: number;
   onOpen: (id: string) => void;
   onDismiss: (id: string, viaKeyboard: boolean) => void;
 }) {
-  const reasons = priorityReasons(tender, now);
+  const reasons = priorityReasons(tender, now, affinities);
   const days = daysToDeadline(tender, now);
   const soon = days !== null && days >= 0 && days < 7;
   return (
@@ -198,7 +209,12 @@ function TopPickCard({
             <Chip
               key={r}
               tone={
-                r.endsWith('% match') || r.startsWith('AI fit ') || r === 'AI rescue'
+                r.endsWith('% match') ||
+                r.startsWith('AI fit ') ||
+                r === 'AI rescue' ||
+                r === 'Preferred buyer' ||
+                r === 'Strong sector' ||
+                r === 'Matches your picks'
                   ? 'accent'
                   : r.startsWith('Closes') && soon
                     ? 'warn'

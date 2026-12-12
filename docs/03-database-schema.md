@@ -519,6 +519,7 @@ Key-value storage for application configuration managed directly via the UI:
 - `gemini_paid_tier` (`true`/`false`, default `false`): prices Gemini calls in `ai_usage_logs` at paid Flash-Lite rates; otherwise Gemini is free tier ($0). Prices live in `AI_MODEL_PRICING` (`src/shared/aiTools.ts`). The retired `allow_gemini_firm_private` key is ignored: firm-private work never goes to Gemini.
 - `common_ignore_keywords` (JSON array): the shared ignore list used by groups with `use_common_ignore = 1` (`trackRulesRepo.ts`). AI tender fit check (`tenderFitRepo.ts`): `ai_fit_profile` (the line-of-work text sent to the AI; unset uses the built-in text), `ai_fit_monthly_cap_usd` (default `3`, range `0..100`) and `ai_fit_last_run` (JSON `{at, checked, movedToReview, broughtBack, error}`).
 - `domain_tracks_user_cleared` (`'1'` when set): Set if the operator explicitly deletes every domain track via `deleteDomainTrack()`, preventing `seedDefaultDomainTracks()` from re-seeding defaults on restart (cleared when a track is saved or on factory wipe).
+- `priority_ml_enabled` (`true`/`false`, default `true`) and `priority_ml_reset_at` (ISO timestamp or unset): Offline learned priority ranking toggle and learning window cutoff (`triageDecisionsRepo.ts`, `priorityModelService.ts`).
 
 | Column  | Type   | Constraints   | Description                                                                         |
 | ------- | ------ | ------------- | ----------------------------------------------------------------------------------- |

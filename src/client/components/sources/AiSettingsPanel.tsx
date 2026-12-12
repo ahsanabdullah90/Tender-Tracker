@@ -12,7 +12,9 @@ import { AiScanKeywordSection } from './AiScanKeywordSection';
 import { IngestBudgetsSection } from './IngestBudgetsSection';
 import { AiProcessingWindowsSection } from './AiProcessingWindowsSection';
 import { AiUsageSection } from './AiUsageSection';
+import type { PriorityModelStatus } from '../../../shared/priorityModel';
 import { TenderFitSection } from './TenderFitSection';
+import { PriorityModelSection } from './PriorityModelSection';
 
 interface AiSettingsPanelProps {
   storage: StorageSummary | null;
@@ -21,6 +23,7 @@ interface AiSettingsPanelProps {
   onReload: () => Promise<void>;
   /** Reports whether any field differs from what is saved, for the Settings section status. */
   onDirtyChange?: (dirty: boolean) => void;
+  onPriorityModelChange?: (model: PriorityModelStatus) => void;
 }
 
 type SectionId = 'connections' | 'routing' | 'fit' | 'keywords' | 'budgets' | 'windows' | 'usage';
@@ -31,7 +34,8 @@ export function AiSettingsPanel({
   onStorageChange,
   onMessage,
   onReload,
-  onDirtyChange
+  onDirtyChange,
+  onPriorityModelChange
 }: AiSettingsPanelProps) {
   const [compatModels, setCompatModels] = useState<string[]>([]);
   const [connectionDirty, setConnectionDirty] = useState<Partial<Record<AiProviderId, boolean>>>({});
@@ -112,6 +116,16 @@ export function AiSettingsPanel({
         onChange={ai_fit => onStorageChange(prev => (prev ? { ...prev, ai_fit } : prev))}
         onMessage={onMessage}
         onDirtyChange={sectionReporters.fit}
+        className={SETTINGS_WIDE_SECTION_CLASS}
+      />
+
+      <PriorityModelSection
+        initialModel={storage?.priority_model ?? null}
+        onChanged={model => {
+          onStorageChange(prev => (prev ? { ...prev, priority_model: model } : prev));
+          onPriorityModelChange?.(model);
+        }}
+        onMessage={onMessage}
         className={SETTINGS_WIDE_SECTION_CLASS}
       />
 

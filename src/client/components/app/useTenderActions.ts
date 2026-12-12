@@ -12,12 +12,20 @@ const KPI_REFRESH_COALESCE_MS = 2000;
 export interface TenderActionDeps {
   setTenders: Dispatch<SetStateAction<Tender[]>>;
   fetchKpis: () => Promise<void>;
+  fetchPriorityModel?: () => Promise<void>;
   toast: ToastApi;
 }
 
 /** Tender actions shared by Today, Inbox, Pipeline and the stand-alone tender panel. */
-export function useTenderActions({ setTenders, fetchKpis, toast }: TenderActionDeps) {
-  const kpiRefresh = useMemo(() => createCoalescer(() => void fetchKpis(), KPI_REFRESH_COALESCE_MS), [fetchKpis]);
+export function useTenderActions({ setTenders, fetchKpis, fetchPriorityModel, toast }: TenderActionDeps) {
+  const kpiRefresh = useMemo(
+    () =>
+      createCoalescer(() => {
+        void fetchKpis();
+        void fetchPriorityModel?.();
+      }, KPI_REFRESH_COALESCE_MS),
+    [fetchKpis, fetchPriorityModel]
+  );
   useEffect(() => () => kpiRefresh.cancel(), [kpiRefresh]);
 
   const patchTender = (tenderId: string, changes: Partial<Tender>) =>

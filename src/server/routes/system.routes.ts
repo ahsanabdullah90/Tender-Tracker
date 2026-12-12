@@ -6,6 +6,7 @@ import {
   sendError,
   validateBody,
   validateQuery,
+  v,
   type InferSchema
 } from './routeUtils.js';
 import crypto from 'crypto';
@@ -31,6 +32,12 @@ import {
   DOSSIERS_DIR
 } from '../db/index.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from '../runtime/context.js';
+import { getLearnedPriorityModel, updatePriorityModelSettings } from '../services/priorityModelService.js';
+
+const updatePriorityModelSchema = v.object({
+  enabled: v.optional(v.boolean()),
+  reset: v.optional(v.boolean())
+});
 import { getEmbeddingEngineStatus } from '../domain/embeddingService.js';
 import { listSessionLogs, readSessionLog, getCurrentSessionFilename } from '../services/logger.js';
 import { getRetentionStatus, runRetentionCycle } from '../services/retention.js';
@@ -151,6 +158,7 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
         ai_connections: buildAiConnectionsSummary(),
         ai_tool_models: getTextAiToolModels(),
         ai_fit: buildFitStatus(),
+        priority_model: getLearnedPriorityModel(),
         ...buildVisionStatus(),
         session_logs: listSessionLogs(),
         failed_doc_jobs: listFailedDocumentJobs(50),
@@ -364,6 +372,16 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
       res.json(await ctx.networkMonitor.checkHealth({ force: true }));
     })
   );
+
+  // 11. Learned Priority Weights (ML)
+  router.get('/system/priority-model', (_req, res) => {
+    res.json(getLearnedPriorityModel());
+  });
+
+  router.put('/system/priority-model', validateBody(updatePriorityModelSchema), (req, res) => {
+    const body = getValidatedBody<InferSchema<typeof updatePriorityModelSchema>>(res, req);
+    res.json(updatePriorityModelSettings(body));
+  });
 
   return router;
 }
