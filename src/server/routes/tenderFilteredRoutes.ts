@@ -2,13 +2,15 @@
 import { Router } from 'express';
 import { getValidatedBody, getValidatedQuery, v, validateBody, validateQuery, type InferSchema } from './routeUtils.js';
 import {
+  getCommonIgnoreWords,
   getMatchTracks,
   getFilteredTender,
   getTenderById,
   listFilteredTenders,
   restoreFilteredTender
 } from '../db/index.js';
-import { FILTERED_REASONS } from '../../shared/filteredTypes.js';
+import { FILTERED_REASONS, type FilteredRecoverySuggestion } from '../../shared/filteredTypes.js';
+import { suggestRecoveryForFilteredListing } from '../domain/filteredRecovery.js';
 import { matchTracks } from '../domain/trackMatcher.js';
 
 const listSchema = v.object({
@@ -49,7 +51,9 @@ export function registerFilteredTenderRoutes(router: Router): void {
   router.post('/filtered/restore', validateBody(restoreSchema), (req, res) => {
     const { ids } = getValidatedBody<InferSchema<typeof restoreSchema>>(res, req);
     const activeTracks = getMatchTracks();
+    const commonIgnoreWords = getCommonIgnoreWords();
     const restored = [];
+    const suggestions: FilteredRecoverySuggestion[] = [];
     for (const id of Array.from(new Set(ids.filter(Boolean)))) {
       const row = getFilteredTender(id);
       if (!row) continue;
@@ -70,8 +74,14 @@ export function registerFilteredTenderRoutes(router: Router): void {
         matchScore: match.matchScore
       });
       const tender = tenderId ? getTenderById(tenderId) : null;
-      if (tender) restored.push(tender);
+      if (tender) {
+        restored.push(tender);
+        suggestions.push({
+          ...suggestRecoveryForFilteredListing(row, activeTracks, commonIgnoreWords),
+          tenderId: tender.id
+        });
+      }
     }
-    res.json({ success: true, restored });
+    res.json({ success: true, restored, suggestions });
   });
 }

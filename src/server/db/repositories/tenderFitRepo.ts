@@ -8,9 +8,12 @@ import {
   FIT_DEFAULT_MONTHLY_CAP_USD,
   FIT_MAX_MONTHLY_CAP_USD,
   FIT_PROFILE_MAX_CHARS,
+  type FitDisagreementKind,
+  type FitDisagreementSummary,
   type FitEngineState,
   type FitRunSummary
 } from '../../../shared/tenderFit.js';
+import { summarizeFitDisagreements, type EvaluatedFitDecision } from '../../domain/fitDisagreements.js';
 import { isAiProcessingWindowOpen, type AiProcessingWindowConfig } from '../../../shared/aiSchedule.js';
 import { DEEPSEEK_V4_DEFAULT_MODEL, describeAiModel, type AiProviderId } from '../../../shared/aiTools.js';
 import { getPktDateKey } from '../../../shared/pktDate.js';
@@ -276,4 +279,57 @@ export function planFitCall(
 export function describeFitEngine(engine: FitEngine): string {
   const main = describeAiModel(engine.connection, engine.model);
   return engine.backup ? `${main} (backup: ${describeAiModel(engine.backup.connection, engine.backup.model)})` : main;
+}
+
+interface FitDisagreementJoinRow {
+  tender_id: string;
+  title: string | null;
+  organization: string | null;
+  portal_name: string | null;
+  decision: string;
+  decided_at: string;
+  fit_score: number;
+  fit_reason: string | null;
+  fit_sector: string | null;
+  fit_work_type: string | null;
+}
+
+/** Joins `triage_decisions` with `tenders.fit_score` and summarizes operator/AI disagreements. */
+export function listFitDisagreements(
+  opts: { kind?: FitDisagreementKind; limit?: number } = {}
+): FitDisagreementSummary {
+  const rows = db
+    .prepare(
+      `SELECT td.tender_id,
+              COALESCE(t.title, td.title, td.tender_id) AS title,
+              COALESCE(t.organization, td.organization) AS organization,
+              COALESCE(t.portal_name, td.portal_id) AS portal_name,
+              td.decision,
+              td.decided_at,
+              t.fit_score,
+              t.fit_reason,
+              t.fit_sector,
+              t.fit_work_type
+       FROM triage_decisions td
+       INNER JOIN tenders t ON t.id = td.tender_id
+       WHERE td.decision IN ('track', 'watch', 'keep', 'pass')
+         AND t.fit_score IS NOT NULL
+       ORDER BY td.decided_at DESC, td.rowid DESC`
+    )
+    .all() as FitDisagreementJoinRow[];
+
+  const mapped: EvaluatedFitDecision[] = rows.map(r => ({
+    tenderId: r.tender_id,
+    title: r.title ?? r.tender_id,
+    organization: r.organization,
+    portalName: r.portal_name,
+    decision: r.decision,
+    decidedAt: r.decided_at,
+    fitScore: r.fit_score,
+    fitReason: r.fit_reason,
+    fitSector: r.fit_sector,
+    fitWorkType: r.fit_work_type
+  }));
+
+  return summarizeFitDisagreements(mapped, opts);
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { FIT_MAX_MONTHLY_CAP_USD, FIT_PROFILE_MAX_CHARS, type TenderFitStatus } from '../../../shared/tenderFit';
 import { Button, FIELD_INPUT_CLASS, errorMessageOf } from '../../ui';
 import { apiMutate } from '../../utils/apiClient';
+import { FitDisagreementsPanel } from './FitDisagreementsPanel';
 import { DataSection, Field } from './shared';
 
 interface TenderFitSectionProps {
@@ -133,6 +134,7 @@ export function TenderFitSection({ status, onChange, onMessage, onDirtyChange, c
             {lastRunLine(status) && <div>{lastRunLine(status)}</div>}
           </div>
         )}
+        {status && <FitDisagreementsPanel refreshKey={status.lastRun?.at ?? status.reviewCount} />}
       </div>
     </DataSection>
   );

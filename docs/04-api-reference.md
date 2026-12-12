@@ -201,7 +201,7 @@ Per-bid folder: `GET` returns `{tenderId, state: 'none'|'ok'|'pending'|'error'|'
 Scanned listings the keyword rules kept out of the Inbox (`MATCH-7`, table `filtered_tenders`).
 
 - `GET` query: `search` (title, buyer or reference), `portal` (portal id), `reason` (`no_keyword` | `ignore_word` | `documents_no_match` | `documents_unread` | `keywords_changed`, else `400`), `wantedOnly=true`, `limit` (default 50, at most 200), `offset`. Returns `{items: [FilteredTender], total, summary: {total, hadWantedWord, portals: [{portal_id, portal_name, count}]}}`, rows that had a wanted word first, then by AI fit score, then newest. Each row carries `fit_score`, `fit_reason`, `fit_sector` and `fit_work_type`. `total` follows the filters; `summary` is the whole list.
-- `POST …/restore` body `{ids: string[]}` (at most 200; ids not on the list are skipped) brings each listing back as a `New Opportunity`, queues its documents, lifts a `no-track-match` suppression and sets `tenders.restored_at`, so it is never filtered out again (`MATCH-6`). Returns `{success: true, restored: [Tender]}`.
+- `POST …/restore` body `{ids: string[]}` (at most 200; ids not on the list are skipped) brings each listing back as a `New Opportunity`, queues its documents, lifts a `no-track-match` suppression and sets `tenders.restored_at`, so it is never filtered out again (`MATCH-6`). Returns `{success: true, restored: [Tender], suggestions: [FilteredRecoverySuggestion]}` where each suggestion names any blocking ignore word, best-matching active keyword group, and up to 6 candidate phrases (`positive` or `always_keep`).
 
 ### `POST /api/tenders/:id/fit-keep`
 
@@ -418,9 +418,9 @@ Saves "Which AI each feature uses" (`text_ai_tool_models`), validating every `Ai
 - **Response**: `200 OK` (`{"success": true, "toolModels": {...}, "message": "Feature choices saved."}`).
 - Auto sends text to DeepSeek, else the OpenAI-compatible connection, then Gemini where the feature allows it; Claude runs only where chosen, so firm-private features on Auto never reach Claude or Gemini. A model ID is used only on the connection it fits (`claude-*` on Claude, `deepseek*` on DeepSeek).
 
-### `PUT /api/ai/fit` & `POST /api/ai/fit/recheck`
+### `PUT /api/ai/fit` & `POST /api/ai/fit/recheck` & `GET /api/ai/fit/disagreements`
 
-The AI tender fit check (`MATCH-10`). `PUT` body `{profile?, monthlyCapUsd?}`: the line-of-work text (at most 3000 characters; blank restores the built-in text) and the monthly budget (`0`-`100` US dollars). `recheck` clears any failure backoff, marks every open tender and filtered-out listing for a fresh score (when `state === 'ok'`), and starts a run respecting **AI processing windows** (`always` runs immediately, `custom` runs in the chosen PKT windows, and `deepseek_offpeak` runs Claude any time while DeepSeek waits for off-peak hours). Both return the `ai_fit` object of `GET /api/storage`.
+The AI tender fit check (`MATCH-10`). `PUT` body `{profile?, monthlyCapUsd?}`: the line-of-work text (at most 3000 characters; blank restores the built-in text) and the monthly budget (`0`-`100` US dollars). `recheck` clears any failure backoff, marks every open tender and filtered-out listing for a fresh score (when `state === 'ok'`), and starts a run respecting **AI processing windows** (`always` runs immediately, `custom` runs in the chosen PKT windows, and `deepseek_offpeak` runs Claude any time while DeepSeek waits for off-peak hours). Both return the `ai_fit` object of `GET /api/storage`. `GET /api/ai/fit/disagreements` (optional `?kind=false_negative|false_positive`, `?limit=50` up to 200) compares the latest non-restore `triage_decisions` against `tenders.fit_score` and returns `{totalEvaluated, agreed, agreementRate, falseNegatives, falsePositives, topSectors, items}`.
 
 ### `GET /api/ai/usage`
 

@@ -1,9 +1,18 @@
 /** AI tender fit check endpoints (docs/13 MATCH-10): the Settings card, and "Move to Inbox" on a Review tender. */
 import { Router } from 'express';
-import { getValidatedBody, sendError, v, validateBody, type InferSchema } from './routeUtils.js';
+import {
+  getValidatedBody,
+  getValidatedQuery,
+  sendError,
+  v,
+  validateBody,
+  validateQuery,
+  type InferSchema
+} from './routeUtils.js';
 import {
   getFitEngine,
   getTenderById,
+  listFitDisagreements,
   moveReviewTenderToInbox,
   recordReviewKeep,
   resetFitChecks,
@@ -23,6 +32,11 @@ export { buildFitStatus };
 const settingsSchema = v.object({
   profile: v.optional(v.string({ trim: true, maxLength: FIT_PROFILE_MAX_CHARS })),
   monthlyCapUsd: v.optional(v.number({ min: 0, max: FIT_MAX_MONTHLY_CAP_USD }))
+});
+
+const disagreementsQuerySchema = v.object({
+  kind: v.optional(v.oneOf(['false_negative', 'false_positive'] as const)),
+  limit: v.optional(v.string({ trim: true, maxLength: 4 }))
 });
 
 /** Starts a run without making the request wait for it; the run itself waits for off-peak hours. */
@@ -48,6 +62,13 @@ export function registerFitSettingsRoutes(router: Router, scanState?: FitChangeN
     const status = buildFitStatus();
     startFitCheck(scanState);
     res.json(status);
+  });
+
+  router.get('/ai/fit/disagreements', validateQuery(disagreementsQuerySchema), (_req, res) => {
+    const query = getValidatedQuery<InferSchema<typeof disagreementsQuerySchema>>(res);
+    const parsedLimit = parseInt(query.limit ?? '', 10);
+    const limit = Number.isFinite(parsedLimit) && parsedLimit >= 1 ? Math.min(200, parsedLimit) : 50;
+    res.json(listFitDisagreements({ kind: query.kind, limit }));
   });
 }
 
