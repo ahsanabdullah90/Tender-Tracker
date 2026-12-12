@@ -214,7 +214,9 @@ export async function processJob(
 
     applyDocUpgradeIfNeeded();
 
-    const applied = applyDocumentResultToTender(getTenderById(current.id) || current, result);
+    const applied = applyDocumentResultToTender(getTenderById(current.id) || current, result, {
+      label: doc.label || label
+    });
     if (applied === 'expired') return { outcome: 'expired', visibleChange: true }; // tender (and its jobs) deleted
 
     // Waiting for the brief window is pointless for a file the brief would never be read from.

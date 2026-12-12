@@ -3,6 +3,7 @@
  * packs) the embedded pieces used to send only the relevant pages.
  */
 import {
+  getTenderById,
   getTenderChatCorpus,
   getTenderExtractedText,
   listTenderChatChunks,
@@ -10,6 +11,12 @@ import {
   saveTenderChatCorpus,
   type TenderChatCorpus
 } from '../db/index.js';
+import {
+  filterNonTenderLines,
+  isNonTenderSource,
+  nonTenderLabelKind,
+  type SourceTenderInfo
+} from '../domain/tenderSourceFilter.js';
 import {
   buildCorpusFingerprint,
   chooseChatMode,
@@ -20,6 +27,7 @@ import {
 import {
   computeFastSemanticEmbedding,
   cosineSimilarity,
+  generateEmbeddingsWithSpaceBatchAsync,
   generateEmbeddingWithSpaceAsync,
   readEmbeddingBlob,
   serializeEmbedding
@@ -53,32 +61,42 @@ export function dossierDisplayName(doc: CachedDossier): string {
 export async function readDossierParts(
   tenderId: string,
   dossiers: CachedDossier[],
-  readFile: (tenderId: string, doc: CachedDossier) => Buffer | null = readCachedDossier
+  readFile: (tenderId: string, doc: CachedDossier) => Buffer | null = readCachedDossier,
+  tender?: SourceTenderInfo | null
 ): Promise<{ parts: ChatCorpusPart[]; scanned: string[] }> {
   const parts: ChatCorpusPart[] = [];
   const scanned: string[] = [];
   for (const doc of dossiers) {
     const name = dossierDisplayName(doc);
     let added = false;
+    let skippedNonTender = false;
     try {
       const buf = readFile(tenderId, doc);
       if (buf) {
         const extracted = await extractDocumentText(buf, doc.mimeType || '');
         if (extracted.pageTexts && printableLength(extracted.text) >= MIN_FILE_TEXT_CHARS) {
-          extracted.pageTexts.forEach((pageText, i) => {
-            if (printableLength(pageText) < MIN_PAGE_TEXT_CHARS) return;
-            parts.push({ tag: formatPageTag(name, i + 1), text: pageText.trim() });
-            added = true;
-          });
+          if (tender && isNonTenderSource(extracted.text, tender, name)) {
+            skippedNonTender = true;
+          } else {
+            extracted.pageTexts.forEach((pageText, i) => {
+              if (printableLength(pageText) < MIN_PAGE_TEXT_CHARS) return;
+              parts.push({ tag: formatPageTag(name, i + 1), text: pageText.trim() });
+              added = true;
+            });
+          }
         } else if (!extracted.pageTexts && printableLength(extracted.text) >= MIN_FILE_TEXT_CHARS) {
-          parts.push({ tag: formatPageTag(name), text: extracted.text.trim() });
-          added = true;
+          if (tender && isNonTenderSource(extracted.text, tender, name)) {
+            skippedNonTender = true;
+          } else {
+            parts.push({ tag: formatPageTag(name), text: extracted.text.trim() });
+            added = true;
+          }
         }
       }
     } catch (err) {
       reportIgnoredError('TenderChatCorpus', err);
     }
-    if (!added) scanned.push(name);
+    if (!added && !skippedNonTender && nonTenderLabelKind(name) === null) scanned.push(name);
   }
   return { parts, scanned };
 }
@@ -93,9 +111,12 @@ export function joinCorpusParts(parts: ChatCorpusPart[]): string {
  */
 export async function ensureTenderChatCorpus(
   tenderId: string,
-  dossiers: CachedDossier[]
+  dossiers: CachedDossier[],
+  tenderInfo?: SourceTenderInfo | null
 ): Promise<TenderChatCorpus | null> {
-  const fallbackText = getTenderExtractedText(tenderId) || '';
+  const tender = tenderInfo ?? getTenderById(tenderId);
+  const rawFallback = getTenderExtractedText(tenderId) || '';
+  const fallbackText = tender ? filterNonTenderLines(rawFallback, tender) : rawFallback;
   const fingerprint = buildCorpusFingerprint(
     dossiers.map(d => d.sha256 || d.localPath),
     fallbackText.length
@@ -103,7 +124,7 @@ export async function ensureTenderChatCorpus(
   const cached = getTenderChatCorpus(tenderId);
   if (cached && cached.fingerprint === fingerprint) return cached.text ? cached : null;
 
-  const { parts, scanned } = await readDossierParts(tenderId, dossiers);
+  const { parts, scanned } = await readDossierParts(tenderId, dossiers, readCachedDossier, tender);
   if ((scanned.length > 0 || dossiers.length === 0) && printableLength(fallbackText) >= MIN_FILE_TEXT_CHARS) {
     const label = scanned.length > 0 ? scanned.join(', ') : 'Tender notice';
     parts.push({ tag: formatPageTag(label), text: fallbackText.trim() });
@@ -130,11 +151,11 @@ async function ensureChunks(tenderId: string, corpusText: string) {
   const pieces = splitCorpusParts(corpusText).flatMap(part =>
     chunkText(part.text).map(content => ({ pageTag: part.tag, content }))
   );
-  const withVectors = [];
-  for (const piece of pieces) {
-    const { vec, space } = await generateEmbeddingWithSpaceAsync(piece.content);
-    withVectors.push({ ...piece, embedding: serializeEmbedding(vec, space) });
-  }
+  const vectors = await generateEmbeddingsWithSpaceBatchAsync(pieces.map(p => p.content));
+  const withVectors = pieces.map((piece, i) => ({
+    ...piece,
+    embedding: serializeEmbedding(vectors[i].vec, vectors[i].space)
+  }));
   replaceTenderChatChunks(tenderId, withVectors);
   return listTenderChatChunks(tenderId);
 }

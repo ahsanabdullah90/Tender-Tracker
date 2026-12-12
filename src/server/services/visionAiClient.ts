@@ -111,6 +111,12 @@ export interface AnthropicVisionParams {
   userPrompt: string;
   maxTokens?: number;
   timeoutMs?: number;
+  signal?: AbortSignal;
+}
+
+function buildVisionSignal(timeoutMs: number, signal?: AbortSignal): AbortSignal {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
 }
 
 /**
@@ -122,6 +128,7 @@ export async function callAnthropicVisionExtraction(
   params: AnthropicVisionParams,
   configOverride?: VisionConfigOverride
 ): Promise<string | null> {
+  if (params.signal?.aborted) return null;
   const resolved = resolveClaudeVisionConfig(params.toolId ?? 'vision_ocr');
   if (!resolved && !configOverride?.model) return null;
   const isTestProbe = Boolean(configOverride?.model);
@@ -155,6 +162,7 @@ export async function callAnthropicVisionExtraction(
   const doFetch = getTextAiFetch();
 
   for (const model of models) {
+    if (params.signal?.aborted) return null;
     if (detectTextAiProtocol(baseUrl, model, protocolOverride) !== 'anthropic') continue;
     if (isTextAiModelInCooldown(model)) continue;
 
@@ -178,7 +186,7 @@ export async function callAnthropicVisionExtraction(
           ...anthropicAuthHeaders(apiKey, baseUrl || 'https://api.anthropic.com')
         },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(params.timeoutMs ?? 90_000)
+        signal: buildVisionSignal(params.timeoutMs ?? 90_000, params.signal)
       });
 
       if (!res.ok) {
@@ -209,6 +217,7 @@ export async function callAnthropicVisionExtraction(
         return text;
       }
     } catch (errCaught) {
+      if (params.signal?.aborted) return null;
       const message = redactSecrets(asErrorLike(errCaught)?.message || String(errCaught), apiKey);
       configOverride?.onError?.(`${model}: ${message}`);
       console.warn('[ClaudeVision] Request error:', message);
@@ -311,6 +320,7 @@ export interface OpenAiVisionParams {
   timeoutMs?: number;
   maxPdfPages?: number;
   rasterizePdf?: (buf: Buffer, maxPages?: number) => Promise<Buffer[]>;
+  signal?: AbortSignal;
 }
 
 /**
@@ -321,6 +331,7 @@ export async function callOpenAiVisionExtraction(
   params: OpenAiVisionParams,
   configOverride?: VisionConfigOverride
 ): Promise<{ text: string; model: string } | null> {
+  if (params.signal?.aborted) return null;
   const resolved = resolveOpenAiVisionConfig(params.toolId ?? 'vision_ocr');
   if (!resolved && !configOverride?.model) return null;
   const isTestProbe = Boolean(configOverride?.model);
@@ -357,6 +368,7 @@ export async function callOpenAiVisionExtraction(
     if (!imgMime) return null;
     pageImages = [{ mime: imgMime, base64: params.buffer.toString('base64') }];
   }
+  if (params.signal?.aborted) return null;
 
   const contentParts: Array<{ type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } }> = [
     { type: 'text', text: `${params.userPrompt}\n\nRespond ONLY with valid JSON.` },
@@ -376,6 +388,7 @@ export async function callOpenAiVisionExtraction(
   const doFetch = getTextAiFetch();
 
   for (const model of models) {
+    if (params.signal?.aborted) return null;
     if (detectTextAiProtocol(baseUrl, model, protocolOverride) !== 'openai') continue;
     if (isTextAiModelInCooldown(model)) continue;
 
@@ -393,7 +406,7 @@ export async function callOpenAiVisionExtraction(
           response_format: { type: 'json_object' },
           ...(typeof params.maxTokens === 'number' && params.maxTokens > 0 ? { max_tokens: params.maxTokens } : {})
         }),
-        signal: AbortSignal.timeout(params.timeoutMs ?? 90_000)
+        signal: buildVisionSignal(params.timeoutMs ?? 90_000, params.signal)
       });
 
       if (!res.ok) {
@@ -419,6 +432,7 @@ export async function callOpenAiVisionExtraction(
       }
       configOverride?.onError?.(`${model}: the reply had no text.`);
     } catch (errCaught) {
+      if (params.signal?.aborted) return null;
       const message = redactSecrets(asErrorLike(errCaught)?.message || String(errCaught), apiKey);
       configOverride?.onError?.(`${model}: ${message}`);
       console.warn('[OpenAIVision] Request error:', message);

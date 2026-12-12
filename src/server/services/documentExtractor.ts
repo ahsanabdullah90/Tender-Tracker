@@ -243,6 +243,7 @@ async function extractFromPlainText(
       ));
   const targetToolId = wantsAutoBrief && !wantsCrossCheck ? 'auto_brief' : (opts.summaryToolId ?? 'tender_summary');
   if (
+    !opts.signal?.aborted &&
     (wantsCrossCheck || wantsAutoBrief) &&
     isAiToolEnabled(targetToolId) &&
     hasTextAiEngine(targetToolId) &&
@@ -356,13 +357,15 @@ export async function extractFromDocument(
     if (canCall) {
       try {
         ocr = await extractTenderFromImage(buf, mimeType.startsWith('image/') ? mimeType : 'application/pdf', {
-          visionBudgetSpent: engineReady
+          visionBudgetSpent: engineReady,
+          signal: opts.signal
         });
       } catch (errCaught) {
         const err = asErrorLike(errCaught);
         console.warn('[DocExtractor] Vision extraction failed:', err?.message);
       }
     }
+    if (opts.signal?.aborted) return { ...result, needsVision: true };
 
     if (ocr) {
       const closing = normalizeExtractedDate(ocr.closingDateISO);

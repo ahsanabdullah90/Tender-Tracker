@@ -24,6 +24,7 @@ import {
 import {
   computeFastSemanticEmbedding,
   cosineSimilarity,
+  generateEmbeddingsWithSpaceBatchAsync,
   generateEmbeddingWithSpaceAsync,
   readEmbeddingBlob,
   serializeEmbedding
@@ -210,23 +211,13 @@ export async function ingestKnowledgeDocument(params: {
   });
 
   if (chunks.length > 0) {
-    const embeddedChunks: Array<{
-      chunkIndex: number;
-      content: string;
-      embedding: Buffer | null;
-      embeddingModel: string | null;
-    }> = [];
-
-    for (let i = 0; i < chunks.length; i++) {
-      const { vec, space } = await generateEmbeddingWithSpaceAsync(chunks[i]);
-      const buf = serializeEmbedding(vec, space);
-      embeddedChunks.push({
-        chunkIndex: i,
-        content: chunks[i],
-        embedding: buf,
-        embeddingModel: space === 'minilm' ? KB_CHUNK_MODEL_TAG : 'fast-hash-384'
-      });
-    }
+    const vectors = await generateEmbeddingsWithSpaceBatchAsync(chunks);
+    const embeddedChunks = chunks.map((content, i) => ({
+      chunkIndex: i,
+      content,
+      embedding: serializeEmbedding(vectors[i].vec, vectors[i].space),
+      embeddingModel: vectors[i].space === 'minilm' ? KB_CHUNK_MODEL_TAG : 'fast-hash-384'
+    }));
     replaceItemChunks(item.id, params.companyId, embeddedChunks);
   }
 

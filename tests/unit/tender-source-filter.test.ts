@@ -3,6 +3,8 @@ import {
   canBriefFromSource,
   classifyTenderSource,
   describeSkippedSources,
+  filterNonTenderLines,
+  isNonTenderSource,
   nonTenderLabelKind,
   saysNotATender,
   selectSummarySources
@@ -110,5 +112,20 @@ describe('quick brief source check (BID-1)', () => {
   it('judges a file with no text by its name alone', () => {
     expect(canBriefFromSource('', SOLAR, 'NTN certificate.jpg')).toBe(false);
     expect(canBriefFromSource(null, SOLAR, 'Standard Bidding Document')).toBe(true);
+  });
+
+  it('excludes non-tender files from search and chat while keeping short corrigenda', () => {
+    expect(isNonTenderSource(PAY_ORDER, SOLAR)).toBe(true);
+    expect(isNonTenderSource(RECEIPT, SOLAR)).toBe(true);
+    expect(isNonTenderSource(OTHER_TENDER, SOLAR)).toBe(true);
+    expect(isNonTenderSource('CamScanner '.repeat(10), SOLAR)).toBe(true);
+    expect(isNonTenderSource('', SOLAR, 'Pay_Order_Bid_Security.pdf')).toBe(true);
+    expect(isNonTenderSource('Corrigendum: the closing date is extended to 20 January 2027.', SOLAR)).toBe(false);
+    expect(isNonTenderSource(NIT, SOLAR)).toBe(false);
+
+    const filtered = filterNonTenderLines([PAY_ORDER, NIT, RECEIPT].join('\n'), SOLAR);
+    expect(filtered).toContain('NOTICE INVITING TENDER');
+    expect(filtered).not.toContain('PAY ORDER No.');
+    expect(filtered).not.toContain('FORM T.R. 5');
   });
 });

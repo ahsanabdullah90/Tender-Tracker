@@ -235,4 +235,31 @@ describe('Upgrade 5.3: Anthropic Claude Vision OCR fallback', () => {
       resetLocalOcrPorts();
     }
   });
+
+  it('aborts in-flight Claude Vision calls on timeout and skips local OCR fallback (SCR-3)', async () => {
+    configureClaude();
+    const ac = new AbortController();
+    const fetchMock = vi.fn(
+      (_url: string, init: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () => {
+            reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+          });
+          ac.abort();
+        })
+    );
+    setTextAiFetchForTests(fetchMock);
+    const localOcrSpy = vi.fn().mockResolvedValue('fallback text');
+    const restore = configureLocalOcrPorts({ recognizeImage: localOcrSpy });
+    try {
+      const res = await extractFromDocument(JPEG, 'image/jpeg', 'scan-abort.jpg', { signal: ac.signal });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(localOcrSpy).not.toHaveBeenCalled();
+      expect(res.needsVision).toBe(true);
+      expect(res.extractionMethod).toBe('none');
+    } finally {
+      restore();
+      resetLocalOcrPorts();
+    }
+  });
 });

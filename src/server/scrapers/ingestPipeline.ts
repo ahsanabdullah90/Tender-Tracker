@@ -52,7 +52,7 @@ import { fetchAndReadDocumentsUpfront, orderDocumentCandidates } from './ingest/
 import { applyRescanToExistingTender } from './ingest/ingestRescan.js';
 import { buildScrapedTenderPayload, filterOutExcludedListing, holdForDocumentScope } from './ingest/ingestScope.js';
 import { checkTenderExclusion } from '../domain/tenderExclusions.js';
-import { canBriefFromSource } from '../domain/tenderSourceFilter.js';
+import { canBriefFromSource, isNonTenderSource } from '../domain/tenderSourceFilter.js';
 export {
   MAX_DOCUMENTS_PER_TENDER,
   type ProcessTenderResult,
@@ -278,22 +278,22 @@ export async function processAndSaveTender(
   );
   let upfrontBidBrief: import('../../shared/types.js').BidBrief | null = null;
   const extractedTextParts: string[] = [];
-  for (const { result } of sortedExtractions) {
+  const sourceTender = {
+    title: item.title,
+    organization: item.organization,
+    reference_no: item.referenceNo
+  };
+  for (const { dossier, result } of sortedExtractions) {
+    const sourceLabel = dossier.label || dossier.originalName;
     if (result.referenceNo && !item.referenceNo) item.referenceNo = result.referenceNo;
     if (result.estimatedValue && !item.estimatedValue) item.estimatedValue = result.estimatedValue;
     if (result.summaryScope && (!item.description || item.description === item.title))
       item.description = result.summaryScope;
-    if (
-      result.bidBrief &&
-      !upfrontBidBrief &&
-      canBriefFromSource(result.extractedText, {
-        title: item.title,
-        organization: item.organization,
-        reference_no: item.referenceNo
-      })
-    )
+    if (result.bidBrief && !upfrontBidBrief && canBriefFromSource(result.extractedText, sourceTender, sourceLabel))
       upfrontBidBrief = result.bidBrief;
-    if (result.extractedText) extractedTextParts.push(result.extractedText);
+    if (result.extractedText && !isNonTenderSource(result.extractedText, sourceTender, sourceLabel)) {
+      extractedTextParts.push(result.extractedText);
+    }
   }
 
   // Re-score tracks with the documents' scope of work (Phase 2.5).

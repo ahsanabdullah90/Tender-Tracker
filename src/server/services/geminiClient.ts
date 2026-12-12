@@ -90,8 +90,9 @@ export async function generateWithFallback(
   params: Omit<Parameters<GoogleGenAI['models']['generateContent']>[0], 'model'>,
   models: readonly string[] = getGeminiCandidateModels(),
   onError?: (message: string) => void,
-  opts?: { toolId?: string; isTestProbe?: boolean }
+  opts?: { toolId?: string; isTestProbe?: boolean; signal?: AbortSignal }
 ): Promise<string | null> {
+  if (opts?.signal?.aborted) return null;
   if (!opts?.isTestProbe && isDailySpendCapReached()) {
     console.warn('[Gemini] Daily AI spend cap reached; skipping call.');
     return null;
@@ -105,10 +106,12 @@ export async function generateWithFallback(
 
   let lastErr: unknown = null;
   for (let i = 0; i < activeModels.length; i++) {
+    if (opts?.signal?.aborted) return null;
     const model = activeModels[i];
     try {
       const response = await ai.models.generateContent({
         ...params,
+        config: opts?.signal ? { ...params.config, abortSignal: opts.signal } : params.config,
         model
       });
       if (response?.text && response.text.trim()) {
@@ -129,6 +132,7 @@ export async function generateWithFallback(
         return response.text;
       }
     } catch (errCaught) {
+      if (opts?.signal?.aborted) return null;
       const err = asErrorLike(errCaught);
       lastErr = err;
       onError?.(

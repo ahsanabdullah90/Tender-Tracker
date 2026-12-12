@@ -111,14 +111,19 @@ export function titleOverlap(title: string, text: string): number | null {
   return words.filter(w => haystack.includes(w)).length / words.length;
 }
 
-/** Text that is mostly OCR noise or a scanner watermark. */
-function isUnreadable(text: string): boolean {
-  const body = text.replace(/\bCamScanner\b/gi, ' ').trim();
-  if (body.length < 80) return true;
+/** Whether the text is mostly OCR noise (scraps rather than real words). */
+function isOcrNoise(body: string): boolean {
   const tokens = body.split(/\s+/).filter(Boolean);
   // Any script counts (Urdu documents are real tenders); OCR noise is mostly 1-2 character scraps.
   const wordLike = tokens.filter(t => /^\p{L}[\p{Ll}\p{Lo}\p{M}]{2,}[.,:;)]?$/u.test(t)).length;
   return tokens.length >= 20 && wordLike / tokens.length < 0.25;
+}
+
+/** Text that is mostly OCR noise or a scanner watermark. */
+function isUnreadable(text: string): boolean {
+  const body = text.replace(/\bCamScanner\b/gi, ' ').trim();
+  if (body.length < 80) return true;
+  return isOcrNoise(body);
 }
 
 /** What kind of non-tender paper a file name or label names, or null. */
@@ -184,6 +189,52 @@ export function canBriefFromSource(
   const body = (text || '').trim();
   if (!body) return nonTenderLabelKind(label) === null;
   return classifyTenderSource(body, tender, { label }).verdict !== 'junk';
+}
+
+/**
+ * True when a file is clearly not a tender document (pay order, CDR, receipt, CNIC, another
+ * tender's papers, or scanner watermark/OCR noise). Unlike `classifyTenderSource`, short real
+ * notices or corrigenda (< 80 chars) are kept unless they match a non-tender pattern.
+ */
+export function isNonTenderSource(
+  text: string | null | undefined,
+  tender: SourceTenderInfo,
+  label?: string | null
+): boolean {
+  const body = (text || '').trim();
+  if (!body) return nonTenderLabelKind(label) !== null;
+  if (saysNotATender(body)) return true;
+  if (body.length < 1000 && (body.match(EMPTY_FINDING_RE)?.length ?? 0) >= 3) return true;
+
+  const withoutWatermark = body.replace(/\bCamScanner\b/gi, ' ').trim();
+  if (!withoutWatermark || isOcrNoise(withoutWatermark)) return true;
+
+  const scan = body.slice(0, SCAN_CHARS);
+  const signals = TENDER_SIGNALS.filter(re => re.test(scan)).length;
+  const kindIn = (s: string) => PAPER_KINDS.find(([re]) => re.test(s))?.[1] ?? null;
+  const opening = nonTenderLabelKind(label) ?? kindIn(body.slice(0, OPENING_CHARS));
+  if (opening && signals < 3) return true;
+  const nearStart = opening ? null : kindIn(body.slice(0, LEADING_CHARS));
+  if (nearStart && signals === 0) return true;
+
+  if (body.length >= 80) {
+    const ref = tender.reference_no?.trim();
+    const refFound = Boolean(ref && ref.length >= 5 && scan.toLowerCase().includes(ref.toLowerCase()));
+    const overlap = refFound ? 1 : titleOverlap(tender.title, scan);
+    const priceTable = signals <= 1 && (scan.match(PRICE_TABLE_RE)?.length ?? 0) >= 4;
+    if (overlap !== null && overlap < 0.15 && !priceTable) return true;
+  }
+
+  return false;
+}
+
+/** Drops non-tender lines from stored `extracted_text` before feeding Tender Chat fallback. */
+export function filterNonTenderLines(storedText: string, tender: SourceTenderInfo): string {
+  return (storedText || '')
+    .split('\n')
+    .map(line => line.trim())
+    .filter(line => line.length > 0 && !isNonTenderSource(line, tender))
+    .join('\n');
 }
 
 export interface SummarySourceSelection {

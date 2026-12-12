@@ -110,9 +110,9 @@ describe('EPADS foreign-file cleanup', () => {
     expect(clean.extracted_text).not.toBe('');
   });
 
-  it('never takes the quick brief from a file that is not this tender’s document', () => {
+  it('never takes the quick brief or search text from a file that is not this tender’s document', () => {
     insertTender(ID, []);
-    db.prepare('UPDATE tenders SET bid_brief = NULL WHERE id = ?').run(ID);
+    db.prepare(`UPDATE tenders SET bid_brief = NULL, extracted_text = '' WHERE id = ?`).run(ID);
     const base = {
       referenceNo: null,
       organization: '',
@@ -134,12 +134,20 @@ describe('EPADS foreign-file cleanup', () => {
       bidBrief: { tenderFee: 'Rs. 5,000' }
     } as unknown as DocumentExtractionResult;
 
-    applyDocumentResultToTender(getTenderById(ID)!, {
-      ...base,
-      extractedText:
-        'NATIONAL BANK OF PAKISTAN PAY ORDER No. 0045123 Date 05-12-2026 Pay to the Director the sum of Rupees Two Lac Only'
-    });
+    applyDocumentResultToTender(
+      getTenderById(ID)!,
+      {
+        ...base,
+        extractedText:
+          'NATIONAL BANK OF PAKISTAN PAY ORDER No. 0045123 Date 05-12-2026 Pay to the Director the sum of Rupees Two Lac Only'
+      },
+      { label: 'Pay Order' }
+    );
     expect(getTenderById(ID)!.bid_brief).toBeNull();
+    expect(
+      (db.prepare('SELECT extracted_text FROM tenders WHERE id = ?').get(ID) as { extracted_text: string })
+        .extracted_text
+    ).toBe('');
 
     applyDocumentResultToTender(getTenderById(ID)!, {
       ...base,
@@ -148,5 +156,9 @@ describe('EPADS foreign-file cleanup', () => {
         'specifications and bill of quantities are available. Closing date 21 December 2026. Bid security 2%.'
     });
     expect(getTenderById(ID)!.bid_brief).toMatchObject({ tenderFee: 'Rs. 5,000' });
+    expect(
+      (db.prepare('SELECT extracted_text FROM tenders WHERE id = ?').get(ID) as { extracted_text: string })
+        .extracted_text
+    ).toContain('Supply of solar panels');
   });
 });

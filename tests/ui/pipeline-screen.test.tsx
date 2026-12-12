@@ -841,5 +841,56 @@ describe('PipelineScreen component', () => {
       expect(screen.queryByRole('dialog', { name: /Pass this active bid/ })).toBeNull();
       expect(await screen.findByText("Submitted, Won, and Lost bids can't be moved to Passed")).toBeInTheDocument();
     });
+
+    it('hydrates heavy tender fields from GET /api/tenders/:id when summaryList is enabled (CL-4)', async () => {
+      const user = userEvent.setup();
+      const summaryTender: Tender = {
+        ...samplePipelineTenders[0],
+        structured_summary: null,
+        bid_brief: null,
+        gap_report: null
+      };
+      const fullTender: Tender = {
+        ...summaryTender,
+        bid_brief: {
+          bidSecurityAmount: 'PKR 500,000',
+          tenderFee: 'PKR 2,000',
+          requiredRegistrations: ['PEC C3'],
+          requiredExperience: '3 years',
+          deliverablesSummary: ['SAN array installation'],
+          bidMethod: 'Single Stage - Two Envelope'
+        }
+      };
+      const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === `/api/tenders/${summaryTender.id}`) {
+          return new Response(JSON.stringify(fullTender), { status: 200 });
+        }
+        return new Response(JSON.stringify([]), { status: 200 });
+      });
+
+      try {
+        render(
+          <PipelineScreen
+            tenders={[summaryTender]}
+            summaryList
+            corrigenda={[]}
+            onStatusChange={vi.fn()}
+            onSaveNotes={vi.fn()}
+            onToggleBookmark={vi.fn()}
+            onSetResultDate={vi.fn()}
+          />
+        );
+
+        await user.click(screen.getByText('National Data Center Storage Array Expansion'));
+        expect(await screen.findByText('PKR 500,000')).toBeInTheDocument();
+        expect(fetchSpy).toHaveBeenCalledWith(
+          `/api/tenders/${summaryTender.id}`,
+          expect.objectContaining({ signal: expect.any(AbortSignal) })
+        );
+      } finally {
+        fetchSpy.mockRestore();
+      }
+    });
   });
 });
