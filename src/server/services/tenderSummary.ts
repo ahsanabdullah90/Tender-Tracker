@@ -43,10 +43,23 @@ export interface TenderSummaryReport {
 
 let running = false;
 let retryAfterMs = 0;
+let lastRunAt: string | null = null;
+let lastReport: TenderSummaryReport | null = null;
 
 export function resetTenderSummaryStateForTests(): void {
   running = false;
   retryAfterMs = 0;
+  lastRunAt = null;
+  lastReport = null;
+}
+
+/** Returns current in-process tender summary batch state. */
+export function getTenderSummaryRuntimeState(): {
+  inFlight: boolean;
+  lastRunAt: string | null;
+  lastReport: TenderSummaryReport | null;
+} {
+  return { inFlight: running, lastRunAt, lastReport };
 }
 
 function aiAvailable(nowMs: number): boolean {
@@ -171,6 +184,8 @@ export async function runTenderSummaries(
     }
   } finally {
     running = false;
+    lastRunAt = new Date().toISOString();
+    lastReport = report;
   }
   return report;
 }

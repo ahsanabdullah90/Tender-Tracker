@@ -84,8 +84,48 @@ describe('AppShell component', () => {
     await user.click(screen.getByRole('button', { name: /Keywords/ }));
     expect(handleNavigate).toHaveBeenCalledWith('keywords');
 
+    await user.click(screen.getByRole('button', { name: /Background tasks/ }));
+    expect(handleNavigate).toHaveBeenCalledWith('tasks');
+
     await user.click(screen.getByRole('button', { name: /Settings & data/ }));
     expect(handleNavigate).toHaveBeenCalledWith('settings');
+  });
+
+  it('renders active and failed badges for Background tasks in the left sidebar', () => {
+    const { rerender } = render(
+      <AppShell
+        section="tasks"
+        onNavigate={vi.fn()}
+        tasksActiveCount={2}
+        scanStatus={idleScan}
+        onRunScan={vi.fn()}
+        themePref="system"
+        onThemePref={vi.fn()}
+      >
+        <div>Content</div>
+      </AppShell>
+    );
+
+    expect(screen.getByRole('button', { name: /Background tasks/ })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('tasks-active-badge')).toHaveTextContent('2');
+
+    rerender(
+      <AppShell
+        section="tasks"
+        onNavigate={vi.fn()}
+        tasksActiveCount={2}
+        tasksFailedCount={3}
+        scanStatus={idleScan}
+        onRunScan={vi.fn()}
+        themePref="system"
+        onThemePref={vi.fn()}
+      >
+        <div>Content</div>
+      </AppShell>
+    );
+
+    expect(screen.queryByTestId('tasks-active-badge')).not.toBeInTheDocument();
+    expect(screen.getByTestId('tasks-failed-badge')).toHaveTextContent('! 3');
   });
 
   it('switches themes between System, Light, and Dark', async () => {

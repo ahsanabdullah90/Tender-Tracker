@@ -23,6 +23,21 @@ export interface EmbeddingBackfillReport {
 }
 
 let inFlight: Promise<EmbeddingBackfillReport> | null = null;
+let lastRunAt: string | null = null;
+let lastReport: EmbeddingBackfillReport | null = null;
+
+/** Returns current in-process embedding backfill state. */
+export function getEmbeddingBackfillRuntimeState(): {
+  running: boolean;
+  lastRunAt: string | null;
+  lastReport: EmbeddingBackfillReport | null;
+} {
+  return {
+    running: inFlight !== null,
+    lastRunAt,
+    lastReport
+  };
+}
 
 /**
  * Upgrades stored embeddings to the MiniLM space: tenders, tracks and Firm Vault chunks (AI-16) whose vector is missing,
@@ -34,9 +49,15 @@ let inFlight: Promise<EmbeddingBackfillReport> | null = null;
  */
 export function backfillModelEmbeddings(tenderLimit: number = 100): Promise<EmbeddingBackfillReport> {
   if (inFlight) return inFlight;
-  inFlight = runBackfill(tenderLimit).finally(() => {
-    inFlight = null;
-  });
+  inFlight = runBackfill(tenderLimit)
+    .then(report => {
+      lastRunAt = new Date().toISOString();
+      lastReport = report;
+      return report;
+    })
+    .finally(() => {
+      inFlight = null;
+    });
   return inFlight;
 }
 

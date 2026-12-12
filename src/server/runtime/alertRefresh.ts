@@ -16,6 +16,24 @@ let queue: Promise<void> = Promise.resolve();
 let runRefresh: (tenderId: string, scanState?: ScanStateStore) => Promise<unknown> = (id, state) =>
   refreshTenderAfterAlert(id, state);
 const queued = new Set<string>();
+let activeTenderId: string | null = null;
+let lastRunAt: string | null = null;
+let lastError: string | null = null;
+
+/** Returns current in-process alert refresh queue state. */
+export function getAlertRefreshRuntimeState(): {
+  activeTenderId: string | null;
+  queuedCount: number;
+  lastRunAt: string | null;
+  lastError: string | null;
+} {
+  return {
+    activeTenderId,
+    queuedCount: queued.size,
+    lastRunAt,
+    lastError
+  };
+}
 
 export interface AlertRefreshSteps {
   documents: boolean;
@@ -64,12 +82,25 @@ export function queueAlertRefresh(tenderId: string, scanState?: ScanStateStore):
   if (queued.has(tenderId)) return false;
   queued.add(tenderId);
   queue = queue
-    .then(() => runRefresh(tenderId, scanState))
+    .then(() => {
+      activeTenderId = tenderId;
+      return runRefresh(tenderId, scanState);
+    })
     .then(
-      () => undefined,
-      err => reportIgnoredError('Alerts: refresh', err)
+      () => {
+        lastRunAt = new Date().toISOString();
+        lastError = null;
+      },
+      err => {
+        lastRunAt = new Date().toISOString();
+        lastError = err instanceof Error ? err.message : String(err);
+        reportIgnoredError('Alerts: refresh', err);
+      }
     )
-    .finally(() => queued.delete(tenderId));
+    .finally(() => {
+      if (activeTenderId === tenderId) activeTenderId = null;
+      queued.delete(tenderId);
+    });
   return true;
 }
 

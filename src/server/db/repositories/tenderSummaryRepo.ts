@@ -96,3 +96,42 @@ export function saveTenderSummary(id: string, summary: TenderSummary, sourceChar
     id
   );
 }
+
+export interface TenderSummaryQueueCounts {
+  totalOpen: number;
+  withSummary: number;
+  needingSummary: number;
+}
+
+/** Counts open, visible tenders with summaries and those missing or needing a summary refresh. */
+export function getTenderSummaryQueueCounts(): TenderSummaryQueueCounts {
+  const row = db
+    .prepare(
+      `
+      SELECT
+        COUNT(*) AS totalOpen,
+        SUM(CASE WHEN structured_summary IS NOT NULL THEN 1 ELSE 0 END) AS withSummary,
+        SUM(
+          CASE WHEN (
+            structured_summary IS NULL
+            OR (COALESCE(length(extracted_text), 0) >= @min AND (
+              (json_extract(structured_summary, '$.source') = 'listing'
+                AND json_extract(structured_summary, '$.sourceNote') IS NULL)
+              OR COALESCE(length(extracted_text), 0) > COALESCE(summary_source_chars, 0) * 1.2 + 200))
+          ) THEN 1 ELSE 0 END
+        ) AS needingSummary
+      FROM tenders
+      WHERE COALESCE(ingestion_status, 'ready') = 'ready' AND slimmed_at IS NULL
+        AND COALESCE(pipeline_status, 'New Opportunity') != 'Passed'
+        AND (closing_date IS NULL OR julianday(closing_date) IS NULL OR julianday(closing_date) >= julianday('now'))
+    `
+    )
+    .get({ min: SUMMARY_MIN_SOURCE_CHARS }) as
+    { totalOpen: number | null; withSummary: number | null; needingSummary: number | null } | undefined;
+
+  return {
+    totalOpen: row?.totalOpen || 0,
+    withSummary: row?.withSummary || 0,
+    needingSummary: row?.needingSummary || 0
+  };
+}

@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import type Database from 'better-sqlite3';
 import { db, safeJsonParse } from '../connection.js';
+import type { ActiveDocumentJobView } from '../../../shared/backgroundTasks.js';
 
 export const DETAIL_REFRESH_LABEL = '__detail_refresh__';
 
@@ -328,4 +329,72 @@ export function wasDetailJobCheckedRecently(
     .prepare(`SELECT (julianday('now') - julianday(?)) < (? / 24.0) AS is_recent`)
     .get(row.checked_at, withinHours) as { is_recent: number } | undefined;
   return Boolean(recent?.is_recent);
+}
+
+export interface DocumentQueueBreakdown {
+  pending: number;
+  processing: number;
+  done: number;
+  failed: number;
+  deferredVision: number;
+  deferredAutoBrief: number;
+}
+
+/** Returns total counts across all document ingest job states, including deferred reasons. */
+export function getDocumentQueueBreakdown(database: Database.Database = db): DocumentQueueBreakdown {
+  const row = database
+    .prepare(
+      `
+    SELECT
+      SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) AS pending,
+      SUM(CASE WHEN status = 'processing' THEN 1 ELSE 0 END) AS processing,
+      SUM(CASE WHEN status = 'done' THEN 1 ELSE 0 END) AS done,
+      SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed,
+      SUM(CASE WHEN status = 'pending' AND defer_reason = 'vision' THEN 1 ELSE 0 END) AS deferredVision,
+      SUM(CASE WHEN status = 'pending' AND defer_reason = 'auto_brief' THEN 1 ELSE 0 END) AS deferredAutoBrief
+    FROM document_ingest_jobs
+  `
+    )
+    .get() as
+    | {
+        pending: number | null;
+        processing: number | null;
+        done: number | null;
+        failed: number | null;
+        deferredVision: number | null;
+        deferredAutoBrief: number | null;
+      }
+    | undefined;
+
+  return {
+    pending: row?.pending || 0,
+    processing: row?.processing || 0,
+    done: row?.done || 0,
+    failed: row?.failed || 0,
+    deferredVision: row?.deferredVision || 0,
+    deferredAutoBrief: row?.deferredAutoBrief || 0
+  };
+}
+
+/** Lists active ('processing') and waiting ('pending') document ingest jobs ordered by active-first, priority, and age. */
+export function listActiveAndDeferredDocumentJobs(
+  limit: number = 30,
+  database: Database.Database = db
+): ActiveDocumentJobView[] {
+  const safeLimit = Math.max(1, Math.min(200, Math.floor(limit) || 30));
+  return database
+    .prepare(
+      `
+    SELECT j.id, j.tender_id, COALESCE(t.title, j.tender_id) AS tender_title,
+           COALESCE(t.portal_id, '') AS portal_id, COALESCE(t.portal_name, '') AS portal_name,
+           j.url AS doc_url, COALESCE(j.label, '') AS doc_label,
+           j.status, j.defer_reason, j.attempts, j.max_attempts, j.next_retry_at, j.created_at
+    FROM document_ingest_jobs j
+    LEFT JOIN tenders t ON t.id = j.tender_id
+    WHERE j.status IN ('processing', 'pending')
+    ORDER BY CASE WHEN j.status = 'processing' THEN 0 ELSE 1 END, j.priority ASC, j.created_at ASC
+    LIMIT ?
+  `
+    )
+    .all(safeLimit) as ActiveDocumentJobView[];
 }

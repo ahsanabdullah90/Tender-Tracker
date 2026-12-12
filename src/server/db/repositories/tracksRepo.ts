@@ -35,6 +35,21 @@ export function getTracksNeedingModelEmbedding(): TrackEmbeddingBackfillRow[] {
     .all(EMBEDDING_BLOB_BYTES, MINILM_BLOB_HEADER_HEX) as TrackEmbeddingBackfillRow[];
 }
 
+/** Counts tracks whose stored embedding is missing, legacy-untagged, or not in the MiniLM space. */
+export function countTracksNeedingModelEmbedding(): number {
+  const row = db
+    .prepare(
+      `
+    SELECT COUNT(*) AS cnt FROM domain_tracks
+    WHERE embedding IS NULL
+       OR length(embedding) <> ?
+       OR hex(substr(embedding, 1, 4)) <> ?
+  `
+    )
+    .get(EMBEDDING_BLOB_BYTES, MINILM_BLOB_HEADER_HEX) as { cnt: number } | undefined;
+  return row?.cnt ?? 0;
+}
+
 /** Stores a re-computed track embedding only if the track is unchanged since it was read. */
 export function setTrackEmbeddingIfUnchanged(row: TrackEmbeddingBackfillRow, blob: Buffer): boolean {
   const res = db

@@ -4,11 +4,15 @@
  * the Inbox's Review list and brings good filtered-out ones back. It stops at its own monthly budget,
  * and a failed or unreadable reply moves nothing: those tenders are asked about again later.
  */
-import { isWithinDeepSeekOffPeakUtc } from '../../shared/aiSchedule.js';
-import type { FitRunSummary } from '../../shared/tenderFit.js';
+import { getNextAiWindowOpenLabel, isWithinDeepSeekOffPeakUtc } from '../../shared/aiSchedule.js';
+import type { FitRunSummary, TenderFitStatus } from '../../shared/tenderFit.js';
 import {
+  countAwaitingFit,
+  countReviewTenders,
+  describeFitEngine,
   getAiProcessingWindowConfig,
   getFitEngine,
+  getFitLastRun,
   planFitCall,
   type FitCallPlan,
   getFitExamples,
@@ -214,4 +218,35 @@ export async function runTenderFitCheck(
     }
   }
   return report;
+}
+
+/** Returns current in-process fit check runner state. */
+export function getTenderFitRuntimeState(): { running: boolean; retryAfterMs: number } {
+  return { running, retryAfterMs };
+}
+
+/** The Settings card (`GET /api/storage` -> `ai_fit`) and Background Tasks snapshot. */
+export function buildFitStatus(): TenderFitStatus {
+  const engine = getFitEngine();
+  const offPeakNow = isWithinDeepSeekOffPeakUtc();
+  const windowConfig = getAiProcessingWindowConfig();
+  const runsNow = planFitCall(engine, offPeakNow, windowConfig).allowed;
+  return {
+    state: engine.state,
+    model: engine.model,
+    engineLabel: describeFitEngine(engine),
+    runsNow,
+    profile: getFitProfile(),
+    monthlyCapUsd: getFitMonthlyCapUsd(),
+    monthSpendUsd: getFitMonthSpendUsd(),
+    pending: countAwaitingFit(),
+    reviewCount: countReviewTenders(),
+    offPeakNow,
+    nextOffPeakLabel: runsNow
+      ? null
+      : windowConfig.mode === 'custom'
+        ? getNextAiWindowOpenLabel(windowConfig)
+        : getNextAiWindowOpenLabel({ mode: 'deepseek_offpeak', windows: [] }),
+    lastRun: getFitLastRun()
+  };
 }

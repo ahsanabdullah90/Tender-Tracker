@@ -73,6 +73,23 @@ export function resolveRetentionSettings(overrideGraceDays?: number): {
   return { graceDays: clampRetentionDays(rawGrace, 2), passedRetentionDays: clampRetentionDays(rawPassed, 10) };
 }
 
+let retentionRunning = false;
+let retentionLastRunAt: string | null = null;
+let retentionLastReport: RetentionReport | null = null;
+
+/** Returns current in-process retention cycle state. */
+export function getRetentionRuntimeState(): {
+  running: boolean;
+  lastRunAt: string | null;
+  lastReport: RetentionReport | null;
+} {
+  return {
+    running: retentionRunning,
+    lastRunAt: retentionLastRunAt,
+    lastReport: retentionLastReport
+  };
+}
+
 /**
  * Runs the automated lifecycle retention daemon
  */
@@ -102,120 +119,127 @@ export function runRetentionCycle(
     return report;
   }
 
-  const { graceDays, passedRetentionDays } = resolveRetentionSettings(options.graceDays);
-  const batchCap = 200;
+  retentionRunning = true;
+  try {
+    const { graceDays, passedRetentionDays } = resolveRetentionSettings(options.graceDays);
+    const batchCap = 200;
 
-  // 0. Release tenders stuck in 'staging' (e.g. the process died mid-ingest) so they become
-  // visible and subject to the expiry rules below.
-  if (!isDryRun) {
-    releaseStaleStagingTenders(60);
-    // Return document jobs whose worker died mid-download to the queue.
-    releaseExpiredLeases();
-  }
-
-  // 1. Slim Passed tenders (undo window: 2 minutes)
-  const pendingSlim = getPassedTendersPendingSlim(2, batchCap);
-  if (pendingSlim.length > 0) {
+    // 0. Release tenders stuck in 'staging' (e.g. the process died mid-ingest) so they become
+    // visible and subject to the expiry rules below.
     if (!isDryRun) {
-      const slimResult = slimPassedTenders(pendingSlim);
-      report.slimmedCount = slimResult.slimmedCount;
-    } else {
-      report.slimmedCount = pendingSlim.length;
+      releaseStaleStagingTenders(60);
+      // Return document jobs whose worker died mid-download to the queue.
+      releaseExpiredLeases();
     }
-  }
 
-  // 2. Delete expired unreviewed New Opportunities (closing date + graceDays is past)
-  const expiredUnreviewed = getExpiredUnreviewedTenderIds(graceDays, batchCap);
-  if (expiredUnreviewed.length > 0) {
-    if (!isDryRun) {
-      const deleteResult = deleteTenders(expiredUnreviewed, 'auto-expired');
-      report.expiredDeletedCount = deleteResult.deletedCount;
-    } else {
-      report.expiredDeletedCount = expiredUnreviewed.length;
-    }
-  }
-
-  // 2b. Clean up stale awaiting_scope tenders older than 3 days (held for documents that never arrived or matched).
-  // Never purge awaiting_scope rows while heavy document tasks are paused due to slow/offline network (G1).
-  if (canRunHeavyNetworkTask()) {
-    const staleAwaitingScope = getStaleAwaitingScopeTenderIds(3, batchCap);
-    if (staleAwaitingScope.length > 0) {
+    // 1. Slim Passed tenders (undo window: 2 minutes)
+    const pendingSlim = getPassedTendersPendingSlim(2, batchCap);
+    if (pendingSlim.length > 0) {
       if (!isDryRun) {
-        const deleteResult = deleteTenders(staleAwaitingScope, 'no-track-match', {
-          filteredReason: 'documents_unread'
-        });
-        report.staleAwaitingScopeDeletedCount = deleteResult.deletedCount;
+        const slimResult = slimPassedTenders(pendingSlim);
+        report.slimmedCount = slimResult.slimmedCount;
       } else {
-        report.staleAwaitingScopeDeletedCount = staleAwaitingScope.length;
+        report.slimmedCount = pendingSlim.length;
       }
     }
-  }
 
-  // 2b2. Move untouched M&R and low-value tenders (PKR 25M or less) to the Filtered out list
-  // (MATCH-12). Catches tenders listed before the rule and values found later in documents.
-  const excluded = getExcludedTenderIds(batchCap);
-  for (const [filteredReason, ids] of Object.entries(excluded) as [TenderExclusionReason, string[]][]) {
-    if (ids.length === 0) continue;
-    if (!isDryRun) {
-      const result = deleteTenders(ids, 'no-track-match', { filteredReason, skipEngagedCheck: true });
-      report.excludedMovedCount = (report.excludedMovedCount ?? 0) + result.deletedCount;
-    } else {
-      report.excludedMovedCount = (report.excludedMovedCount ?? 0) + ids.length;
+    // 2. Delete expired unreviewed New Opportunities (closing date + graceDays is past)
+    const expiredUnreviewed = getExpiredUnreviewedTenderIds(graceDays, batchCap);
+    if (expiredUnreviewed.length > 0) {
+      if (!isDryRun) {
+        const deleteResult = deleteTenders(expiredUnreviewed, 'auto-expired');
+        report.expiredDeletedCount = deleteResult.deletedCount;
+      } else {
+        report.expiredDeletedCount = expiredUnreviewed.length;
+      }
     }
-  }
 
-  // 2c. Retire expired Watching tenders (closing date + 7 days has passed without extension)
-  const expiredWatching = getExpiredWatchingTenderIds(7, batchCap);
-  if (expiredWatching.length > 0) {
-    if (!isDryRun) {
-      const retireResult = retireExpiredWatchingTenders(expiredWatching);
-      report.expiredWatchingRetiredCount = retireResult.retiredCount;
-    } else {
-      report.expiredWatchingRetiredCount = expiredWatching.length;
+    // 2b. Clean up stale awaiting_scope tenders older than 3 days (held for documents that never arrived or matched).
+    // Never purge awaiting_scope rows while heavy document tasks are paused due to slow/offline network (G1).
+    if (canRunHeavyNetworkTask()) {
+      const staleAwaitingScope = getStaleAwaitingScopeTenderIds(3, batchCap);
+      if (staleAwaitingScope.length > 0) {
+        if (!isDryRun) {
+          const deleteResult = deleteTenders(staleAwaitingScope, 'no-track-match', {
+            filteredReason: 'documents_unread'
+          });
+          report.staleAwaitingScopeDeletedCount = deleteResult.deletedCount;
+        } else {
+          report.staleAwaitingScopeDeletedCount = staleAwaitingScope.length;
+        }
+      }
     }
-  }
 
-  // 3. Retire aged-out slim Passed records (closing_date / passed_at + 10 days is past)
-  const agedOutPassed = getAgedOutPassedTenderIds(passedRetentionDays, batchCap);
-  if (agedOutPassed.length > 0) {
-    if (!isDryRun) {
-      const retireResult = deleteTenders(agedOutPassed, 'passed-aged-out');
-      report.passedRetiredCount = retireResult.deletedCount;
-    } else {
-      report.passedRetiredCount = agedOutPassed.length;
+    // 2b2. Move untouched M&R and low-value tenders (PKR 25M or less) to the Filtered out list
+    // (MATCH-12). Catches tenders listed before the rule and values found later in documents.
+    const excluded = getExcludedTenderIds(batchCap);
+    for (const [filteredReason, ids] of Object.entries(excluded) as [TenderExclusionReason, string[]][]) {
+      if (ids.length === 0) continue;
+      if (!isDryRun) {
+        const result = deleteTenders(ids, 'no-track-match', { filteredReason, skipEngagedCheck: true });
+        report.excludedMovedCount = (report.excludedMovedCount ?? 0) + result.deletedCount;
+      } else {
+        report.excludedMovedCount = (report.excludedMovedCount ?? 0) + ids.length;
+      }
     }
-  }
 
-  // 4. Clean expired suppression records, Filtered out rows past their keep time, old daily Vision
-  // counters and AI usage logs older than 90 days
-  if (!isDryRun) {
-    cleanExpiredDeletedTenderRecords();
-    cleanExpiredFilteredTenders();
-    pruneOldDailyVisionCounters(7);
-    pruneOldAiUsageLogs(AI_USAGE_LOG_RETENTION_DAYS);
-    pruneOldPortalScanRuns(90);
-    pruneOrphanAgencyNames();
-  }
+    // 2c. Retire expired Watching tenders (closing date + 7 days has passed without extension)
+    const expiredWatching = getExpiredWatchingTenderIds(7, batchCap);
+    if (expiredWatching.length > 0) {
+      if (!isDryRun) {
+        const retireResult = retireExpiredWatchingTenders(expiredWatching);
+        report.expiredWatchingRetiredCount = retireResult.retiredCount;
+      } else {
+        report.expiredWatchingRetiredCount = expiredWatching.length;
+      }
+    }
 
-  // 5. Retry pending locked-file purges
-  if (!isDryRun) {
-    report.purgesRetriedCount = retryPendingFilePurges();
-  }
+    // 3. Retire aged-out slim Passed records (closing_date / passed_at + 10 days is past)
+    const agedOutPassed = getAgedOutPassedTenderIds(passedRetentionDays, batchCap);
+    if (agedOutPassed.length > 0) {
+      if (!isDryRun) {
+        const retireResult = deleteTenders(agedOutPassed, 'passed-aged-out');
+        report.passedRetiredCount = retireResult.deletedCount;
+      } else {
+        report.passedRetiredCount = agedOutPassed.length;
+      }
+    }
 
-  // 6. Reconcile dossiers on disk with DB
-  report.reconcileResult = reconcileDossiers({
-    dryRun: isDryRun,
-    graceMinutes: 60
-  });
+    // 4. Clean expired suppression records, Filtered out rows past their keep time, old daily Vision
+    // counters and AI usage logs older than 90 days
+    if (!isDryRun) {
+      cleanExpiredDeletedTenderRecords();
+      cleanExpiredFilteredTenders();
+      pruneOldDailyVisionCounters(7);
+      pruneOldAiUsageLogs(AI_USAGE_LOG_RETENTION_DAYS);
+      pruneOldPortalScanRuns(90);
+      pruneOrphanAgencyNames();
+    }
 
-  // Save last run metadata
-  if (!isDryRun) {
-    setAppSetting('last_retention_run', JSON.stringify(report));
-    console.log(
-      `[Retention] Cycle completed: ${report.slimmedCount} slimmed, ${report.expiredDeletedCount} expired deleted, ` +
-        `${report.passedRetiredCount} passed retired, ${report.purgesRetriedCount} purges retried, ` +
-        `${report.reconcileResult.orphanFoldersCount} orphan folders checked.`
-    );
+    // 5. Retry pending locked-file purges
+    if (!isDryRun) {
+      report.purgesRetriedCount = retryPendingFilePurges();
+    }
+
+    // 6. Reconcile dossiers on disk with DB
+    report.reconcileResult = reconcileDossiers({
+      dryRun: isDryRun,
+      graceMinutes: 60
+    });
+
+    // Save last run metadata
+    if (!isDryRun) {
+      setAppSetting('last_retention_run', JSON.stringify(report));
+      console.log(
+        `[Retention] Cycle completed: ${report.slimmedCount} slimmed, ${report.expiredDeletedCount} expired deleted, ` +
+          `${report.passedRetiredCount} passed retired, ${report.purgesRetriedCount} purges retried, ` +
+          `${report.reconcileResult.orphanFoldersCount} orphan folders checked.`
+      );
+    }
+  } finally {
+    retentionRunning = false;
+    retentionLastRunAt = report.timestamp;
+    retentionLastReport = report;
   }
 
   return report;

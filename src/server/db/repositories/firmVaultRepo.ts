@@ -207,6 +207,14 @@ export function getKnowledgeChunksNeedingModelEmbedding(limit: number): { id: st
     .all(KB_CHUNK_MODEL_TAG, limit) as { id: string; content: string }[];
 }
 
+/** Counts vault chunks embedded without the MiniLM model. */
+export function countKnowledgeChunksNeedingModelEmbedding(): number {
+  const row = db
+    .prepare(`SELECT COUNT(*) AS cnt FROM knowledge_base_chunks WHERE COALESCE(embedding_model, '') != ?`)
+    .get(KB_CHUNK_MODEL_TAG) as { cnt: number } | undefined;
+  return row?.cnt ?? 0;
+}
+
 /** Stores a MiniLM vector for a chunk whose text has not changed since it was read. */
 export function setKnowledgeChunkModelEmbedding(chunk: { id: string; content: string }, embedding: Buffer): boolean {
   return (

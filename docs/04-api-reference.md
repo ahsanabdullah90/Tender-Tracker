@@ -792,6 +792,11 @@ Lists the last 3 retained session execution logs or retrieves/downloads (`?downl
 - `POST /api/system/digest/settings`: Updates opt-in daily digest configuration (`enabled`, `webhookUrl`, `withinHours`, and optional `smtp` object `{ enabled, host, port, secure, user, pass, clearPassword, from, to }`) in `app_settings`. Non-empty `webhookUrl` and `smtp.host` values must pass `urlSafety.ts` (`SEC-5`) and email format checks, returning `400 VALIDATION_ERROR` on invalid or private/loopback targets. Passing omitted/blank `smtp.pass` preserves an existing password; `smtp.clearPassword: true` deletes it.
 - `POST /api/system/digest/test`: Triggers an immediate on-demand test digest over `channel` (`'webhook' | 'email' | 'all'`, default `'all'`) without modifying `last_digest_sent_at`; returns `400` if the selected channel is unconfigured, `200 { success: true, sentChannels, summary }`, or `502 SERVICE_UNAVAILABLE` if delivery fails.
 
+### `GET /api/system/tasks` & `POST /api/system/tasks/:taskId/run`
+
+- `GET /api/system/tasks`: Returns a `BackgroundTasksDashboardSnapshot` aggregating live status, progress, metrics, and runtime state across all 8 background subsystems (`portal_scan`, `document_queue`, `tender_summaries`, `tender_fit`, `embedding_backfill`, `bid_folders`, `alerts_background`, `maintenance`), active/waiting document jobs (`activeDocumentJobs`), failed document jobs (`failedDocumentJobs`), and the 30-entry `recentActivity` ring buffer.
+- `POST /api/system/tasks/:taskId/run`: Manually triggers a runnable background task (`document_queue`, `tender_summaries`, `tender_fit`, `embedding_backfill`, `bid_folders`, or `maintenance`), records an activity entry, and returns `{ success: true, started, reason?, snapshot }`. Unknown or event/header-only task IDs (such as `portal_scan` or `alerts_background`) return `400 VALIDATION_ERROR`.
+
 ### `POST /api/system/shutdown`
 
 Token-guarded graceful shutdown endpoint used by the standalone Windows system tray host (`TENDER_SHUTDOWN_TOKEN`).

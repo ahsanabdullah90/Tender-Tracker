@@ -158,3 +158,81 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(148, 163, 184, 0.45);
 }
+
+/* Native <progress> bar for Background Tasks Dashboard (container-query indeterminate + reduced motion). */
+.task-progress {
+  --progress-bar-track: var(--surface-2);
+  --progress-bar-fill: var(--accent);
+  --progress-bar-indeterminate-animation-duration: 1.6s;
+  display: block;
+  width: 100%;
+  height: 0.5rem;
+  appearance: none;
+  border: 0 solid;
+  border-radius: 9999px;
+  background-color: var(--progress-bar-track);
+  overflow: clip;
+  container-type: inline-size;
+}
+
+.task-progress[data-tone='good'] {
+  --progress-bar-fill: var(--ok);
+}
+
+.task-progress[data-tone='warn'] {
+  --progress-bar-fill: var(--warn);
+}
+
+.task-progress[data-tone='bad'] {
+  --progress-bar-fill: var(--danger);
+}
+
+.task-progress::-webkit-progress-bar {
+  background-color: var(--progress-bar-track);
+  border-radius: 9999px;
+}
+
+.task-progress::-webkit-progress-value {
+  background-color: var(--progress-bar-fill);
+  border-radius: 9999px;
+  transition: width 200ms ease;
+}
+
+.task-progress::-moz-progress-bar {
+  background-color: var(--progress-bar-fill);
+  border-radius: 9999px;
+  transition: width 200ms ease;
+}
+
+.task-progress:indeterminate::before {
+  content: '';
+  display: block;
+  width: 40%;
+  height: 100%;
+  border-radius: 9999px;
+  background-color: var(--progress-bar-fill);
+  animation: progress-bar-indeterminate var(--progress-bar-indeterminate-animation-duration) infinite ease-in-out;
+}
+
+.task-progress:indeterminate::-webkit-progress-value {
+  background-color: transparent;
+}
+
+.task-progress:indeterminate::-moz-progress-bar {
+  background-color: transparent;
+}
+
+@keyframes progress-bar-indeterminate {
+  0% {
+    translate: -100% 0;
+  }
+  100% {
+    translate: 100cqi 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-progress {
+    --progress-bar-indeterminate-animation-duration: 10s;
+  }
+}

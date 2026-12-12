@@ -1,7 +1,18 @@
 import React from 'react';
-import { BellRing, Inbox, Kanban, LayoutDashboard, Building2, Globe, SlidersHorizontal, Settings } from 'lucide-react';
+import {
+  Activity,
+  BellRing,
+  Inbox,
+  Kanban,
+  LayoutDashboard,
+  Building2,
+  Globe,
+  SlidersHorizontal,
+  Settings
+} from 'lucide-react';
 
-export type Section = 'today' | 'alerts' | 'inbox' | 'pipeline' | 'vault' | 'portals' | 'keywords' | 'settings';
+export type Section =
+  'today' | 'alerts' | 'inbox' | 'pipeline' | 'vault' | 'portals' | 'keywords' | 'tasks' | 'settings';
 
 export interface NavBadgeCounts {
   alertsCount?: number;
@@ -11,6 +22,8 @@ export interface NavBadgeCounts {
   portalsCount?: number;
   portalsIssueCount?: number;
   keywordsCount?: number;
+  tasksActiveCount?: number;
+  tasksFailedCount?: number;
 }
 
 interface NavGroup {
@@ -38,13 +51,25 @@ const navGroups: NavGroup[] = [
   },
   {
     heading: 'System',
-    items: [{ id: 'settings', label: 'Settings & data', icon: Settings }]
+    items: [
+      { id: 'tasks', label: 'Background tasks', icon: Activity },
+      { id: 'settings', label: 'Settings & data', icon: Settings }
+    ]
   }
 ];
 
 function renderNavBadge(id: Section, counts: NavBadgeCounts): React.ReactNode {
-  const { alertsCount, inboxCount, pipelineCount, vaultWarningCount, portalsCount, portalsIssueCount, keywordsCount } =
-    counts;
+  const {
+    alertsCount,
+    inboxCount,
+    pipelineCount,
+    vaultWarningCount,
+    portalsCount,
+    portalsIssueCount,
+    keywordsCount,
+    tasksActiveCount,
+    tasksFailedCount
+  } = counts;
   if (id === 'alerts' && (alertsCount ?? 0) > 0) {
     return (
       <span
@@ -107,6 +132,30 @@ function renderNavBadge(id: Section, counts: NavBadgeCounts): React.ReactNode {
         {keywordsCount}
       </span>
     );
+  }
+  if (id === 'tasks') {
+    if ((tasksFailedCount ?? 0) > 0) {
+      return (
+        <span
+          data-testid="tasks-failed-badge"
+          title={`${tasksFailedCount} failed background job(s)`}
+          className="rounded-full bg-warn-soft px-1.5 py-0.5 font-mono text-2xs font-semibold text-warn"
+        >
+          ! {tasksFailedCount}
+        </span>
+      );
+    }
+    if ((tasksActiveCount ?? 0) > 0) {
+      return (
+        <span
+          data-testid="tasks-active-badge"
+          title={`${tasksActiveCount} background task(s) running`}
+          className="rounded-full bg-accent-soft px-1.5 py-0.5 font-mono text-2xs font-semibold text-accent"
+        >
+          {tasksActiveCount}
+        </span>
+      );
+    }
   }
   return null;
 }

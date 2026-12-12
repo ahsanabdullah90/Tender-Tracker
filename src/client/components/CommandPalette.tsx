@@ -1,5 +1,6 @@
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
+  Activity,
   Building2,
   FileText,
   Globe,
@@ -63,6 +64,7 @@ export function buildCommands(p: Omit<CommandPaletteProps, 'open' | 'onClose' | 
     go('vault', 'Firm Vault', <Building2 className={iconClass} />, 'company documents certificates'),
     go('portals', 'Portals', <Globe className={iconClass} />, 'sources websites'),
     go('keywords', 'Keywords', <SlidersHorizontal className={iconClass} />, 'domains tracks words'),
+    go('tasks', 'Background tasks', <Activity className={iconClass} />, 'jobs worker progress sync'),
     go(
       'settings',
       'Settings & data',
