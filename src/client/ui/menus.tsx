@@ -54,10 +54,8 @@ export function MenuButton({
   // upwards when there is no room below.
   const [pos, setPos] = useState<React.CSSProperties | null>(null);
   useLayoutEffect(() => {
-    if (!open) {
-      setPos(null);
-      return;
-    }
+    if (!open) return;
+    // place() runs before paint, so a position kept from an earlier opening never shows.
     const place = () => {
       const trigger = document.getElementById(triggerId);
       const menu = document.getElementById(menuId);
