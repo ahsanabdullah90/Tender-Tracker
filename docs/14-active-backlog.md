@@ -10,8 +10,6 @@ This document tracks **open work and active operational monitoring**. All histor
 
 **Open now (code):**
 
-- **Long-closed tenders kept for review (`DL-12`):** fix on branch `fix/stale-deadlines`, awaiting merge (`docs/12`); five 2023 KP-TEVTA notices leave the Inbox on the first retention cycle after the merge and restart.
-
 - **Alerts tab, step 2:** a portal screenshot when no notice file is saved; hold a later deadline found by a scan until it is accepted in **Alerts** (today it is applied at once and put back only on Reject); detectors for pre-bid date and bid security changes (kept only in the history now).
 - **Non-tender files at ingest:** Summaries leave them out (merged 2026-12-11); the quick brief and SPPRA/KPPRA file ownership checks merged 2026-12-12 (`docs/12`). Still open: the document reader stores such files' text for search and chat.
 - **December audit, batches 5-7:** batch 5 (UI fixes) and batches 6-7 (the rest) wait for the owner's review before work starts.
@@ -19,6 +17,7 @@ This document tracks **open work and active operational monitoring**. All histor
 
 **Operator checks (the app was restarted on 2026-12-11, so migrations `v18` to `v22` and the SPPRA clean-up have run):**
 
+- **Old tenders (`DL-12`, merged 2026-12-12):** after the next restart, check the five 2023 KP-TEVTA notices have left the Inbox.
 - **Alerts:** work down the waiting alerts.
 - **Summaries and exclusions:** Summaries fill in ten tenders every two minutes; check that M&R and PKR 25M-or-less tenders moved to Filtered out.
 - **Portal health:** check the **By portal** tiles and Portals-page numbers; Quiet uses category defaults until a portal has 5 active days.
