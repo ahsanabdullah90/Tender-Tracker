@@ -10,6 +10,8 @@ This document tracks **open work and active operational monitoring**. All histor
 
 **Open now (code):**
 
+- **AKRSP portal (branch `feat/akrsp-portal`, awaiting merge):** new `akrsp` donor/NGO portal (`docs/12`). After merge and restart, run one deep scan of AKRSP and check its closing dates and documents.
+
 - **Non-tender files at ingest:** Summaries leave them out (merged 2026-12-11); the quick brief and SPPRA/KPPRA file ownership checks merged 2026-12-12 (`docs/12`). Still open: the document reader stores such files' text for search and chat.
 - **December audit, batches 5-7:** batch 5 (UI fixes) and batches 6-7 (the rest) wait for the owner's review before work starts.
 - **Partly done audit fixes (batches 2-4, details in `docs/12`):** Today and Pipeline still load every stage, because their detail panes read the brief and gap report from the list (CL-4); a Vision call already running is not stopped when its document times out (SCR-3); Firm Vault chunks are still embedded one at a time (AI-16).
