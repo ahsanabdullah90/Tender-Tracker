@@ -10,6 +10,8 @@ This document tracks **open work and active operational monitoring**. All histor
 
 **Open now (code):**
 
+- **Long-closed tenders kept for review (`DL-12`):** fix on branch `fix/stale-deadlines`, awaiting merge (`docs/12`); five 2023 KP-TEVTA notices leave the Inbox on the first retention cycle after the merge and restart.
+
 - **Alerts tab, step 2:** a portal screenshot when no notice file is saved; hold a later deadline found by a scan until it is accepted in **Alerts** (today it is applied at once and put back only on Reject); detectors for pre-bid date and bid security changes (kept only in the history now).
 - **Non-tender files at ingest:** Summaries now leave out pay orders, receipts and other tenders' documents (merged 2026-12-11, `docs/12`), but the document reader still stores their text and may write the short brief (`bid_brief`) from them, and many SPPRA tenders list other tenders' or bidders' files as their documents.
 - **December audit, batches 5-7:** batch 5 (UI fixes) and batches 6-7 (the rest) wait for the owner's review before work starts.
