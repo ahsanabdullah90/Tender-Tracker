@@ -157,7 +157,7 @@ Switch to the **Pipeline** tab to manage active pursuits:
 - **Bid value cards** (Upgrade 4.2): **Active pipeline value** (To Be Decided + Planned + In Progress + Applied), **Submitted value** and **Won value**, in PKR parsed from each tender's estimated value (`PKR`, `Rs.`, `Million`, `Crore`, `Lac`, `Billion`, `USD`). A line such as _4 of 5 bids valued_ shows how many estimates could be read; ranges and unclear values are left out rather than guessed. USD estimates are converted at the rate in **Settings → Alerts & export → Bid value currency** (default 278) and marked _approx._
 - **Deadline Progress Bars**: Visual indicator of time remaining before the bid closing deadline. Turns into a red danger bar within 24 hours of closing.
 - **Gantt View**: Switch between **Board** and **Gantt** tabs to view submission deadlines (diamonds) and expected award result milestones (bars) over a 5-, 8- or 12-week timeline (choose **5w / 8w / 12w** in the header). Click the calendar icon at the end of a row to set the expected result date without opening the tender.
-- **Tender Slide-over**: Click any card to open the detail panel:
+- **Tender popup**: Click any card to open its details in a large centred popup (also used when a tender opens from Agency History or the command palette; close it with **Esc**, the **×** or a click outside). The **More** menu always opens fully inside the window. In the popup you can:
   - Add private notes (pricing notes, team reminders).
   - Set **Result Expected Date**.
   - Preview attached PDFs and notice images directly inline or download them.

@@ -17,6 +17,7 @@ This document tracks **open work and active operational monitoring**. All histor
 
 **Operator checks (the app was restarted on 2026-12-11, so migrations `v18` to `v22` and the SPPRA clean-up have run):**
 
+- **Tender popup (merged 2026-12-12):** open a Pipeline card and check the centred popup, its four tabs and the **More** menu.
 - **Alerts:** work down the waiting alerts.
 - **Summaries and exclusions:** Summaries fill in ten tenders every two minutes; check that M&R and PKR 25M-or-less tenders moved to Filtered out.
 - **Portal health:** check the **By portal** tiles and Portals-page numbers; Quiet uses category defaults until a portal has 5 active days.

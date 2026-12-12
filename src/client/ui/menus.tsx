@@ -1,4 +1,4 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 
 export interface MenuItemSpec {
   id: string;
@@ -49,10 +49,42 @@ export function MenuButton({
   const menuItems = () =>
     Array.from(document.getElementById(menuId)?.querySelectorAll<HTMLElement>(MENU_ITEM_SELECTOR) ?? []);
 
+  // The menu is placed with fixed viewport coordinates so a scrolling or clipping parent (the
+  // tender popup, a Pipeline column) can never cut it off. It stays inside the window and opens
+  // upwards when there is no room below.
+  const [pos, setPos] = useState<React.CSSProperties | null>(null);
+  useLayoutEffect(() => {
+    if (!open) return;
+    // place() runs before paint, so a position kept from an earlier opening never shows.
+    const place = () => {
+      const trigger = document.getElementById(triggerId);
+      const menu = document.getElementById(menuId);
+      if (!trigger || !menu) return;
+      const t = trigger.getBoundingClientRect();
+      const w = menu.offsetWidth;
+      const h = menu.offsetHeight;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const gap = 8;
+      const wantLeft = align === 'end' ? t.right - w : t.left;
+      const left = Math.max(gap, Math.min(wantLeft, vw - w - gap));
+      const below = t.bottom + gap;
+      const top = below + h > vh - gap && t.top - gap - h >= gap ? t.top - gap - h : below;
+      setPos({ position: 'fixed', top, left, maxHeight: vh - top - gap, overflowY: 'auto' });
+    };
+    place();
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [open, align, triggerId, menuId]);
+
   useEffect(() => {
     if (!open) return;
     const list = Array.from(document.getElementById(menuId)?.querySelectorAll<HTMLElement>(MENU_ITEM_SELECTOR) ?? []);
-    (focusEdge === 'last' ? list[list.length - 1] : list[0])?.focus();
+    (focusEdge === 'last' ? list[list.length - 1] : list[0])?.focus({ preventScroll: true });
     const onDown = (e: MouseEvent) => {
       if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
     };
@@ -127,9 +159,8 @@ export function MenuButton({
           role="menu"
           aria-labelledby={triggerId}
           onKeyDown={onMenuKeyDown}
-          className={`absolute top-full z-40 mt-2 rounded-xl border border-line bg-surface p-1.5 shadow-lg ${
-            align === 'end' ? 'right-0' : 'left-0'
-          } ${menuClassName}`}
+          style={pos ?? { position: 'fixed', top: 0, left: 0, opacity: 0 }}
+          className={`z-[60] rounded-xl border border-line bg-surface p-1.5 shadow-lg ${menuClassName}`}
         >
           {items.map(item => {
             const content = (

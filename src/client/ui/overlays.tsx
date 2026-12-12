@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { useLatestRef } from '../utils/hooks';
 
-/** Overlay primitives: Escape stack, focus trap, Dialog, SlideOver, Flyout, MenuButton and Popover. */
+/** Overlay primitives: Escape stack, focus trap, Dialog, DetailModal, SlideOver, Flyout, MenuButton and Popover. */
 
 export const escapeModalStack: symbol[] = [];
 
@@ -129,7 +129,7 @@ export function Dialog({
   );
 }
 
-/** Panel that slides in from the right. Used for tender details. */
+/** Panel that slides in from the right (Filtered out list). Tender details use DetailModal. */
 export function SlideOver({
   open,
   onClose,
@@ -171,6 +171,61 @@ export function SlideOver({
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
       </aside>
+    </div>
+  );
+}
+
+/**
+ * Large centred popup for a tender's details (Pipeline cards, Agency History, command palette).
+ * It fills most of the window (up to 80rem wide) so the summary, tabs and chat have room to read.
+ * The body has no padding or scroll of its own: the content (Detail) keeps its header fixed and
+ * scrolls its own body.
+ */
+export function DetailModal({
+  open,
+  onClose,
+  title,
+  children,
+  testId
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: React.ReactNode;
+  testId?: string;
+}) {
+  const titleId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEscape(open, onClose);
+  useModalFocusTrap(open, panelRef);
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center p-4 lg:p-8">
+      <div className="absolute inset-0 bg-ink/40" onClick={onClose} aria-hidden="true" />
+      <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        data-testid={testId}
+        className="relative flex h-full max-h-[calc(100dvh-2rem)] w-full max-w-7xl flex-col overflow-hidden overscroll-contain rounded-xl border border-line bg-surface shadow-xl lg:max-h-[calc(100dvh-4rem)]"
+      >
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-6 py-3">
+          <h2 id={titleId} className="truncate text-base font-bold">
+            {title}
+          </h2>
+          <button
+            type="button"
+            aria-label="Close"
+            title="Close (Esc)"
+            onClick={onClose}
+            className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-surface-2"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+      </div>
     </div>
   );
 }
