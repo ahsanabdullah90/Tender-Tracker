@@ -21,6 +21,7 @@ data/sessions/
 data/logs/
 data/models/
 data/tessdata/
+data/quarantine/
 data/app-profile/
 data/**/*.tmp
 

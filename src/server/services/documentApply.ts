@@ -20,6 +20,7 @@ import {
   DeadlineConfidence
 } from '../domain/dateParser.js';
 import { applyDocumentScopeToTracks } from '../domain/trackMatcher.js';
+import { canBriefFromSource } from '../domain/tenderSourceFilter.js';
 import { Tender } from '../../shared/types.js';
 
 /**
@@ -129,7 +130,12 @@ export function applyDocumentResultToTender(
   ) {
     updates.description = result.summaryScope;
   }
-  if (result.bidBrief && (options.replaceDescription || !tender.bid_brief)) {
+  // The quick brief never comes from a file that is not this tender's document (BID-1).
+  if (
+    result.bidBrief &&
+    (options.replaceDescription || !tender.bid_brief) &&
+    canBriefFromSource(result.extractedText, tender)
+  ) {
     updates.bid_brief = result.bidBrief;
   }
   if (Object.keys(updates).length) updateTenderFields(tender.id, updates);
