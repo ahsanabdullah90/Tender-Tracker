@@ -10,9 +10,9 @@ This document tracks **open work and active operational monitoring**. All histor
 
 **Open now (code):**
 
-- **Non-tender files at ingest:** Summaries leave them out (merged 2026-12-11); the quick brief and SPPRA/KPPRA file ownership checks merged 2026-12-12 (`docs/12`). Still open: the document reader stores such files' text for search and chat.
+- **Non-tender files at ingest (search & chat):** implemented on branch `fix/open-code-work` (awaiting merge).
+- **Partly done audit fixes (CL-4, SCR-3, AI-16):** implemented on branch `fix/open-code-work` (awaiting merge).
 - **December audit, batches 5-7:** batch 5 (UI fixes) and batches 6-7 (the rest) wait for the owner's review before work starts.
-- **Partly done audit fixes (batches 2-4, details in `docs/12`):** Today and Pipeline still load every stage, because their detail panes read the brief and gap report from the list (CL-4); a Vision call already running is not stopped when its document times out (SCR-3); Firm Vault chunks are still embedded one at a time (AI-16).
 
 **Operator checks (the app was restarted on 2026-12-11, so migrations `v18` to `v22` and the SPPRA clean-up have run):**
 

@@ -9,7 +9,12 @@ import {
 import { saveDomainTrack } from '../../src/server/db/repositories/tracksRepo.js';
 import { extractFromDocument } from '../../src/server/services/documentExtractor.js';
 import { suggestKeywords } from '../../src/server/services/keywordAssistant.js';
-import { extractTenderFromImage, resetModelCooldownsForTests } from '../../src/server/services/ocrService.js';
+import {
+  extractTenderFromImage,
+  generateWithFallback,
+  resetModelCooldownsForTests
+} from '../../src/server/services/ocrService.js';
+import type { GoogleGenAI } from '@google/genai';
 import {
   callOpenAiVisionExtraction,
   isOpenAiVisionAvailable,
@@ -163,5 +168,48 @@ describe('OpenAI-compatible Vision OCR (DeepSeek Flash / MiMo) & DeepSeek public
     expect(kw.status).toBe('ok');
     expect(kw.model).toBe('deepseek-flash');
     expect(kw.suggestions.map(s => s.word)).toEqual(['photovoltaic']);
+  });
+
+  it('aborts in-flight OpenAI Vision and Gemini calls without recording cooldowns (SCR-3)', async () => {
+    setAppSetting('deepseek_api_key', 'sk-ds-vision-abort');
+    setAppSetting('deepseek_model', 'deepseek-flash');
+
+    const ac = new AbortController();
+    const fetchMock = vi.fn(
+      (_url: string, init: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init.signal?.addEventListener('abort', () => {
+            reject(Object.assign(new Error('Aborted'), { name: 'AbortError' }));
+          });
+          ac.abort();
+        })
+    );
+    setTextAiFetchForTests(fetchMock);
+    const openAiRes = await callOpenAiVisionExtraction({
+      buffer: PNG,
+      mimeType: 'image/png',
+      userPrompt: 'Extract tender',
+      signal: ac.signal
+    });
+    expect(openAiRes).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(isOpenAiVisionAvailable()).toBe(true);
+
+    const acGemini = new AbortController();
+    let seenSignal: AbortSignal | undefined;
+    const fakeAi = {
+      models: {
+        generateContent: async (req: { config?: { abortSignal?: AbortSignal } }) => {
+          seenSignal = req.config?.abortSignal;
+          acGemini.abort();
+          throw Object.assign(new Error('Aborted'), { name: 'AbortError' });
+        }
+      }
+    } as unknown as GoogleGenAI;
+    const gemRes = await generateWithFallback(fakeAi, { contents: 'ping' }, ['gemini-flash-lite-latest'], undefined, {
+      signal: acGemini.signal
+    });
+    expect(gemRes).toBeNull();
+    expect(seenSignal).toBe(acGemini.signal);
   });
 });

@@ -52,7 +52,7 @@ export async function askTenderChat(tenderId: string, question: string): Promise
     );
   }
 
-  const corpus = await ensureTenderChatCorpus(tender.id, tender.cached_dossiers || []);
+  const corpus = await ensureTenderChatCorpus(tender.id, tender.cached_dossiers || [], tender);
   if (!corpus) {
     throw new TenderChatError('NO_DOCUMENTS', 'This tender has no readable documents yet. Fetch its documents first.');
   }

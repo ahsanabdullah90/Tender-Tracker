@@ -28,6 +28,7 @@ import { useLatestRef, useResetOnChange } from '../utils/hooks';
 import { LostConfirmModal } from './pipeline/LostConfirmModal';
 import { PipelineArchivePanel } from './pipeline/PipelineArchivePanel';
 import { STAGES, computePipelineAnalytics, stageOf } from './pipeline/pipelineModel';
+import { useHydratedTender } from './pipeline/useHydratedTender';
 import { Board, PipelineSkeleton } from './pipeline/PipelineBoard';
 import { Gantt } from './pipeline/PipelineGantt';
 export { BOARD_COLUMNS, bidValueSummary, winRate } from './pipeline/pipelineModel';
@@ -57,6 +58,8 @@ interface PipelineScreenProps {
   headerActions?: React.ReactNode;
   /** Operator USD→PKR rate for valuing USD bids (Upgrade 4.2, `usd_to_pkr_rate`). */
   usdToPkrRate?: number;
+  /** True when `tenders` came from `fields=summary` and should hydrate on card open (CL-4). */
+  summaryList?: boolean;
 }
 
 export function PipelineScreen(props: PipelineScreenProps) {
@@ -150,6 +153,7 @@ export function PipelineScreen(props: PipelineScreenProps) {
   const working = useMemo(() => tenders.filter(t => stageOf(t.pipeline_status)), [tenders]);
   const passed = useMemo(() => tenders.filter(t => t.pipeline_status === 'Passed'), [tenders]);
   const open = tenders.find(t => t.id === openId) ?? null;
+  const { tender: detailTender, updateHydrated } = useHydratedTender(open, Boolean(props.summaryList));
 
   const analytics = useMemo(
     () => computePipelineAnalytics(working, analyticsNow, props.usdToPkrRate ?? DEFAULT_USD_TO_PKR_RATE),
@@ -397,23 +401,26 @@ export function PipelineScreen(props: PipelineScreenProps) {
       )}
 
       <DetailModal
-        open={Boolean(open)}
+        open={Boolean(detailTender)}
         onClose={() => setOpenId(null)}
-        title={open?.title ?? ''}
+        title={detailTender?.title ?? ''}
         testId="pipeline-tender-detail"
       >
-        {open && (
+        {detailTender && (
           <Detail
-            tender={open}
+            tender={detailTender}
             corrigenda={corrigenda}
             docQueue={props.docQueue}
             stageActions={stageButtons}
-            onPass={openIsPostSubmission ? undefined : () => setPassTarget(open)}
-            onSetResultDate={date => props.onSetResultDate(open.id, date)}
+            onPass={openIsPostSubmission ? undefined : () => setPassTarget(detailTender)}
+            onSetResultDate={date => props.onSetResultDate(detailTender.id, date)}
             onSaveNotes={props.onSaveNotes}
-            onToggleBookmark={() => props.onToggleBookmark(open.id)}
+            onToggleBookmark={() => props.onToggleBookmark(detailTender.id)}
             onOpenVault={props.onOpenVault}
-            onTenderUpdated={props.onTenderUpdated}
+            onTenderUpdated={updated => {
+              updateHydrated(updated);
+              props.onTenderUpdated?.(updated);
+            }}
             onTenderDeleted={id => {
               setOpenId(null);
               props.onTenderDeleted?.(id);

@@ -3,6 +3,11 @@ import type { Tender } from '../../../shared/types';
 import { apiJson } from '../../utils/apiClient';
 import { errorMessageOf, type LoadState, type ToastApi } from '../../ui';
 import type { TendersView } from './appState';
+import { DEADLINE_STATUSES } from '../today/todayData';
+import { STAGES } from '../pipeline/pipelineModel';
+
+const TODAY_LIST_STATUSES = DEADLINE_STATUSES.join(',');
+const PIPELINE_LIST_STATUSES = [...STAGES.map(s => s.status), 'Passed'].join(',');
 
 export interface TenderFilters {
   selectedTrack: string;
@@ -13,13 +18,15 @@ export interface TenderFilters {
 
 /**
  * The tender list for the current screen. The Inbox only lists tenders that have not been
- * reviewed yet (with the Inbox filters); the Pipeline and Today load every stage, unfiltered.
+ * reviewed yet (with the Inbox filters); Today fetches only open/pre-submission stages and
+ * Pipeline fetches only pipeline stages + Passed, both with `fields=summary` (the Pipeline
+ * detail modal hydrates the full tender when opened).
  *
  * The Inbox and Pipeline show skeletons until their own first load succeeds, and an error state
  * (with Retry) if it fails. Later refreshes (filters, SSE events) keep showing the current list
  * and report failures with a toast instead. Responses are cached per request URL for the session,
- * so returning to a screen (or Today and Pipeline, which send the same request) shows the last rows
- * at once and refreshes them in the background instead of flashing skeletons (CL-4).
+ * so returning to a screen shows the last rows at once and refreshes them in the background instead
+ * of flashing skeletons (CL-4).
  */
 const MAX_CACHED_LISTS = 6;
 
@@ -58,8 +65,16 @@ export function useTendersList(view: TendersView, filters: TenderFilters, toast:
       abortControllerRef.current = new AbortController();
 
       const params = new URLSearchParams();
-      if (inboxMode) params.append('status', 'New Opportunity,Watching');
-      // The Pipeline and Today show every stage, so the Inbox filters do not apply.
+      if (inboxMode) {
+        params.append('status', 'New Opportunity,Watching');
+      } else if (todayMode) {
+        params.append('status', TODAY_LIST_STATUSES);
+        params.append('fields', 'summary');
+      } else if (pipelineMode) {
+        params.append('status', PIPELINE_LIST_STATUSES);
+        params.append('fields', 'summary');
+      }
+      // The Pipeline and Today show their own stages, so the Inbox filters do not apply.
       if (!pipelineMode && !todayMode) {
         if (selectedTrack !== 'All') params.append('track', selectedTrack);
         if (debouncedSearch.trim()) params.append('search', debouncedSearch.trim());

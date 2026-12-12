@@ -1,6 +1,8 @@
 import {
+  DEFAULT_EMBEDDING_BATCH_SIZE,
   buildTenderEmbeddingText,
   buildTrackEmbeddingText,
+  embedBatchWithModelAsync,
   embedWithModelAsync,
   isModelEmbeddingAvailable,
   serializeEmbedding
@@ -70,11 +72,14 @@ async function runBackfill(tenderLimit: number): Promise<EmbeddingBackfillReport
   }
 
   const chunks = getKnowledgeChunksNeedingModelEmbedding(tenderLimit);
-  for (let i = 0; i < chunks.length; i++) {
-    const vec = await embedWithModelAsync(chunks[i].content);
-    const blob = vec ? serializeEmbedding(vec, 'minilm') : null;
-    if (blob && setKnowledgeChunkModelEmbedding(chunks[i], blob)) report.chunksUpdated++;
-    if ((i + 1) % 10 === 0) await yieldToEventLoop();
+  for (let offset = 0; offset < chunks.length; offset += DEFAULT_EMBEDDING_BATCH_SIZE) {
+    const batch = chunks.slice(offset, offset + DEFAULT_EMBEDDING_BATCH_SIZE);
+    const vecs = await embedBatchWithModelAsync(batch.map(c => c.content));
+    for (let j = 0; j < batch.length; j++) {
+      const blob = vecs[j] ? serializeEmbedding(vecs[j], 'minilm') : null;
+      if (blob && setKnowledgeChunkModelEmbedding(batch[j], blob)) report.chunksUpdated++;
+    }
+    await yieldToEventLoop();
   }
 
   if (report.tendersUpdated || report.tracksUpdated || report.chunksUpdated) {

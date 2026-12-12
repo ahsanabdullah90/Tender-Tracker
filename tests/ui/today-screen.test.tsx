@@ -327,7 +327,7 @@ describe('Today as the start page', () => {
     vi.unstubAllGlobals();
   });
 
-  it('opens Today for a new user and loads every tender without Inbox filters', async () => {
+  it('opens Today for a new user and loads only open stages with summary fields and no Inbox filters', async () => {
     render(<App />);
     expect(await screen.findByRole('heading', { name: 'Today', level: 1 })).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Main' });
@@ -337,7 +337,26 @@ describe('Today as the start page', () => {
       .mocked(global.fetch)
       .mock.calls.map(c => String(c[0]))
       .filter(u => u.startsWith('/api/tenders?'));
-    expect(tenderCalls.every(u => !u.includes('status='))).toBe(true);
+    expect(tenderCalls.length).toBeGreaterThan(0);
+    expect(tenderCalls.every(u => u.includes('fields=summary'))).toBe(true);
+    expect(tenderCalls.every(u => u.includes('status=New+Opportunity'))).toBe(true);
+    expect(tenderCalls.every(u => !u.includes('Submitted') && !u.includes('Passed'))).toBe(true);
+    expect(
+      tenderCalls.every(u => !u.includes('track=') && !u.includes('search=') && !u.includes('bookmarkedOnly='))
+    ).toBe(true);
+  });
+
+  it('requests pipeline stages with summary fields when opening Pipeline', async () => {
+    localStorage.setItem('tt_section', 'pipeline');
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Pipeline' })).toBeInTheDocument();
+    const tenderCalls = vi
+      .mocked(global.fetch)
+      .mock.calls.map(c => String(c[0]))
+      .filter(u => u.startsWith('/api/tenders?'));
+    expect(
+      tenderCalls.some(u => u.includes('fields=summary') && u.includes('Submitted') && !u.includes('Watching'))
+    ).toBe(true);
   });
 
   it("keeps a returning user's saved section", async () => {

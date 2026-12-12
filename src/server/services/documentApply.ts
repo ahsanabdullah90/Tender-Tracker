@@ -21,7 +21,7 @@ import {
   DeadlineConfidence
 } from '../domain/dateParser.js';
 import { applyDocumentScopeToTracks } from '../domain/trackMatcher.js';
-import { canBriefFromSource } from '../domain/tenderSourceFilter.js';
+import { canBriefFromSource, isNonTenderSource } from '../domain/tenderSourceFilter.js';
 import { Tender } from '../../shared/types.js';
 
 /**
@@ -46,6 +46,8 @@ export interface ApplyDocumentOptions {
   replaceDescription?: boolean;
   /** Allow auto-expiry (deletion) on this result. Default true; detail-page text never expires. */
   allowAutoExpire?: boolean;
+  /** File label or name, used to spot non-tender attachments before saving text or briefs. */
+  label?: string;
 }
 
 export function applyDocumentResultToTender(
@@ -146,12 +148,12 @@ export function applyDocumentResultToTender(
   if (
     result.bidBrief &&
     (options.replaceDescription || !tender.bid_brief) &&
-    canBriefFromSource(result.extractedText, tender)
+    canBriefFromSource(result.extractedText, tender, options.label)
   ) {
     updates.bid_brief = result.bidBrief;
   }
   if (Object.keys(updates).length) updateTenderFields(tender.id, updates);
-  if (result.extractedText) {
+  if (result.extractedText && !isNonTenderSource(result.extractedText, tender, options.label)) {
     appendTenderExtractedText(tender.id, result.extractedText);
   }
 

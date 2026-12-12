@@ -129,4 +129,23 @@ describe('Tender chat corpus and storage', () => {
     db.prepare('DELETE FROM tenders WHERE id = ?').run(ID);
     expect(db.prepare('SELECT COUNT(*) AS c FROM tender_chat_messages WHERE tender_id = ?').get(ID)).toEqual({ c: 0 });
   });
+
+  it('excludes non-tender PDFs and non-tender fallback lines from the chat corpus', async () => {
+    const payOrderText =
+      'NATIONAL BANK OF PAKISTAN PAY ORDER No. 0045123 Date 05-12-2026 Pay to Works Department the sum of Rupees Two Lac Only';
+    addTender(`${payOrderText}\nSchool repairs tender notice: earnest money is 2% of bid value.`);
+    const payOrderPdf = saveFile('Pay_Order.pdf', makePdf([payOrderText]), 'h-po');
+    const rfpPdf = saveFile('RFP.pdf', makePdf([LONG]), 'h-rfp');
+
+    const corpus = await ensureTenderChatCorpus(ID, [payOrderPdf, rfpPdf]);
+    expect(corpus?.text).toContain(`[RFP.pdf p.1]\n${LONG}`);
+    expect(corpus?.text).not.toContain('PAY ORDER No.');
+
+    const scanNotice = saveFile('Notice.pdf', makePdf([]), 'h-notice-scan');
+    const scanPayOrder = saveFile('Pay_Order_Scan.pdf', makePdf([]), 'h-po-scan');
+    const fallbackOnly = await ensureTenderChatCorpus(ID, [scanPayOrder, scanNotice]);
+    expect(fallbackOnly?.text).toContain('[Notice.pdf]\nSchool repairs tender notice');
+    expect(fallbackOnly?.text).not.toContain('PAY ORDER No.');
+    expect(fallbackOnly?.text).not.toContain('Pay_Order_Scan.pdf');
+  });
 });

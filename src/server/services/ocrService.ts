@@ -19,10 +19,7 @@ import { allGeminiModelsCoolingDown, generateWithFallback, getAiClient } from '.
 
 export { parseAndRepairTenderJson, type OcrExtractedData } from './ocrResponseParser.js';
 export { CANDIDATE_MODELS, generateWithFallback, getAiClient, resetModelCooldownsForTests } from './geminiClient.js';
-/**
- * True when `toolId` can reach an AI engine: a text route (main or backup) or Gemini when allowed.
- * Callers check this before spending the daily AI text budget.
- */
+/** True when `toolId` can reach an AI engine: a text route (main or backup) or Gemini when allowed. */
 export function hasTextAiEngine(toolId: AiToolId = 'tender_summary'): boolean {
   const cfg = resolveTextAiConfigForTool(toolId);
   return cfg.hasTextRoute || (Boolean(getGeminiApiKey()) && cfg.geminiAllowed);
@@ -108,8 +105,9 @@ export async function callPublicAiText(params: PublicAiTextParams): Promise<{ te
 export async function extractTenderFromImage(
   imageBuffer: Buffer,
   mimeType: string = 'image/jpeg',
-  opts: { visionBudgetSpent?: boolean } = {}
+  opts: { visionBudgetSpent?: boolean; signal?: AbortSignal } = {}
 ): Promise<OcrExtractedData | null> {
+  if (opts.signal?.aborted) return null;
   if (!imageBuffer || imageBuffer.length === 0) return null;
   if (imageBuffer.length > 20 * 1024 * 1024) {
     console.warn('[Gemini] Document buffer exceeds 20MB limit for OCR parsing');
@@ -137,62 +135,71 @@ export async function extractTenderFromImage(
   };
 
   const tryOpenAiVision = async (): Promise<OcrExtractedData | null> => {
-    if (!isOpenAiVisionAvailable() || !consumeVisionBudget()) return null;
-    const res = await callOpenAiVisionExtraction({ buffer: imageBuffer, mimeType, userPrompt: visionPrompt });
+    if (opts.signal?.aborted || !isOpenAiVisionAvailable() || !consumeVisionBudget()) return null;
+    const res = await callOpenAiVisionExtraction({
+      buffer: imageBuffer,
+      mimeType,
+      userPrompt: visionPrompt,
+      signal: opts.signal
+    });
     const parsed = res ? parseAndRepairTenderJson(res.text) : null;
     return parsed ? { ...parsed, visionEngine: 'openai' } : null;
   };
 
   const tryAnthropicVision = async (): Promise<OcrExtractedData | null> => {
-    if (!isAnthropicVisionAvailable() || !consumeVisionBudget()) return null;
+    if (opts.signal?.aborted || !isAnthropicVisionAvailable() || !consumeVisionBudget()) return null;
     const rawText = await callAnthropicVisionExtraction({
       base64Data: '',
       mimeType,
       parts: await getParts(),
-      userPrompt: visionPrompt
+      userPrompt: visionPrompt,
+      signal: opts.signal
     });
     const parsed = rawText ? parseAndRepairTenderJson(rawText) : null;
     return parsed ? { ...parsed, visionEngine: 'claude' } : null;
   };
 
   // The main engine first, then its backup (AI-11).
-  const tryTextAiVision = async (): Promise<OcrExtractedData | null> =>
-    visionCfg.connection === 'claude'
-      ? ((await tryAnthropicVision()) ?? (await tryOpenAiVision()))
-      : ((await tryOpenAiVision()) ?? (await tryAnthropicVision()));
+  const tryTextAiVision = async (): Promise<OcrExtractedData | null> => {
+    if (opts.signal?.aborted) return null;
+    if (visionCfg.connection === 'claude') {
+      return (await tryAnthropicVision()) ?? (opts.signal?.aborted ? null : await tryOpenAiVision());
+    }
+    return (await tryOpenAiVision()) ?? (opts.signal?.aborted ? null : await tryAnthropicVision());
+  };
 
   if (preferTextAiVision && visionCfg.provider !== 'gemini') {
     const viaText = await tryTextAiVision();
-    if (viaText) return viaText;
+    if (viaText || opts.signal?.aborted) return viaText;
   }
 
   const viaGemini =
-    geminiReady && consumeVisionBudget() ? await extractTenderWithGeminiVision(apiKey!, await getParts()) : null;
-  if (viaGemini) return viaGemini;
+    !opts.signal?.aborted && geminiReady && consumeVisionBudget()
+      ? await extractTenderWithGeminiVision(apiKey!, await getParts(), opts.signal)
+      : null;
+  if (viaGemini || opts.signal?.aborted) return viaGemini;
 
   const geminiUnavailable = !apiKey || allGeminiModelsCoolingDown();
   if (!preferTextAiVision && visionCfg.provider !== 'gemini' && geminiUnavailable) {
     const viaText = await tryTextAiVision();
-    if (viaText) return viaText;
+    if (viaText || opts.signal?.aborted) return viaText;
   }
 
   if (visionCfg.provider === 'gemini') {
     if (visionCfg.fallback?.connection === 'claude') {
       const viaClaude = await tryAnthropicVision();
-      if (viaClaude) return viaClaude;
+      if (viaClaude || opts.signal?.aborted) return viaClaude;
     }
     if (visionCfg.fallback?.connection === 'deepseek' || visionCfg.fallback?.connection === 'openai_compat') {
       const viaOpenAi = await tryOpenAiVision();
-      if (viaOpenAi) return viaOpenAi;
+      if (viaOpenAi || opts.signal?.aborted) return viaOpenAi;
     }
   }
   return null;
 }
 
-async function extractTenderWithGeminiVision(
-  apiKey: string,
-  parts: VisionFilePart[]
-): Promise<OcrExtractedData | null> {
+async function extractTenderWithGeminiVision(apiKey: string, parts: VisionFilePart[], signal?: AbortSignal) {
+  if (signal?.aborted) return null;
   try {
     const rawText = await generateWithFallback(
       getAiClient(apiKey),
@@ -210,7 +217,7 @@ async function extractTenderWithGeminiVision(
       },
       undefined,
       undefined,
-      { toolId: 'vision_ocr' }
+      { toolId: 'vision_ocr', signal }
     );
     return rawText ? parseAndRepairTenderJson(rawText) : null;
   } catch (err) {

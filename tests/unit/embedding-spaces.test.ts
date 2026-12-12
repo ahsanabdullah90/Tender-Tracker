@@ -7,6 +7,7 @@ import {
   serializeEmbedding,
   readEmbeddingBlob,
   getEmbeddingSpace,
+  embedBatchWithModelAsync,
   embedTextToBlobAsync,
   __setExtractorPipelineForTests
 } from '../../src/server/domain/embeddingService.js';
@@ -194,5 +195,51 @@ describe('Embedding vector spaces are never mixed', () => {
     const v = computeFastSemanticEmbedding('rack servers');
     const legacy = Buffer.from(v.buffer.slice(0));
     expect(readEmbeddingBlob(legacy)!.vec.length).toBe(EMBEDDING_DIM);
+  });
+
+  it('batches Firm Vault chunk embeddings and falls back on single-string stubs (AI-16)', async () => {
+    db.prepare('DELETE FROM knowledge_base_chunks').run();
+    db.prepare(
+      `INSERT OR IGNORE INTO companies (id, legal_name, short_name) VALUES ('co-batch', 'Batch Ltd', 'BL')`
+    ).run();
+    db.prepare(
+      `INSERT OR IGNORE INTO knowledge_base_items (id, company_id, title, filename, local_path)
+       VALUES ('kb-batch', 'co-batch', 'Profile', 'p.pdf', '/p.pdf')`
+    ).run();
+    for (let i = 0; i < 3; i++) {
+      db.prepare(
+        `INSERT INTO knowledge_base_chunks (id, item_id, company_id, chunk_index, content, embedding, embedding_model)
+         VALUES (?, 'kb-batch', 'co-batch', ?, ?, ?, 'fast-hash-384')`
+      ).run(
+        `cb-${i}`,
+        i,
+        `chunk content ${i}`,
+        serializeEmbedding(computeFastSemanticEmbedding(`chunk content ${i}`), 'fast')!
+      );
+    }
+
+    const calls: Array<string | string[]> = [];
+    __setExtractorPipelineForTests(async (input: string | string[]) => {
+      calls.push(input);
+      const items = Array.isArray(input) ? input : [input];
+      const out = new Float32Array(items.length * EMBEDDING_DIM);
+      items.forEach((txt, idx) => {
+        for (let k = 0; k < EMBEDDING_DIM; k++) {
+          out[idx * EMBEDDING_DIM + k] = (txt.charCodeAt(0) + k) % 13;
+        }
+      });
+      return { data: out };
+    });
+
+    const report = await backfillModelEmbeddings();
+    expect(report.chunksUpdated).toBe(3);
+    expect(calls).toHaveLength(1);
+    expect(Array.isArray(calls[0])).toBe(true);
+    expect(calls[0]).toHaveLength(3);
+
+    // Single-string stub fallback
+    __setExtractorPipelineForTests(fakeMiniLm);
+    const fallbackRes = await embedBatchWithModelAsync(['alpha tender', 'beta tender']);
+    expect(fallbackRes.every(v => v instanceof Float32Array && v.length === EMBEDDING_DIM)).toBe(true);
   });
 });
