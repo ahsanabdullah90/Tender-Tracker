@@ -1,6 +1,6 @@
 # 14. Active Backlog & Next Steps
 
-**Last updated:** 2026-12-11 · **System Baseline:** v1.9.0 (Plans A–F implemented: BidBrief, 48h Closing Alerts & Digest, Two-Speed Pagination, Parallel Portal Workers & `ScraperErrorCode`, Production Runtime Separation, Offline `local_ocr` Fallback, Standalone Desktop Window & System Tray, and Network Health Monitor & Anti-Corruption Safeguards; Master Plan Workstreams A–G, Architectural Milestones #1–#5, Migration `v7`–`v10`, WS1–WS5 Firm Vault & Proposal Studio, UNDP & World Bank Multilateral Connectors, Comprehensive Codebase Audit Waves A–D `AUD-001`–`AUD-068`, Upgrade Wave 2 (`2.1`–`2.5`), Upgrade Waves 4–5 (`4.1`–`5.3`), the A-grade quality pass, and UI/UX Phases 1–4 completed and merged into `main`; §0 below lists what is still open; finished work is in `docs/archive/14-backlog-done.md`).
+**Last updated:** 2026-12-12 · **System Baseline:** v1.9.0 (Plans A–F implemented: BidBrief, 48h Closing Alerts & Digest, Two-Speed Pagination, Parallel Portal Workers & `ScraperErrorCode`, Production Runtime Separation, Offline `local_ocr` Fallback, Standalone Desktop Window & System Tray, and Network Health Monitor & Anti-Corruption Safeguards; Master Plan Workstreams A–G, Architectural Milestones #1–#5, Migration `v7`–`v10`, WS1–WS5 Firm Vault & Proposal Studio, UNDP & World Bank Multilateral Connectors, Comprehensive Codebase Audit Waves A–D `AUD-001`–`AUD-068`, Upgrade Wave 2 (`2.1`–`2.5`), Upgrade Waves 4–5 (`4.1`–`5.3`), the A-grade quality pass, and UI/UX Phases 1–4 completed and merged into `main`; §0 below lists what is still open; finished work is in `docs/archive/14-backlog-done.md`).
 
 This document tracks **open work and active operational monitoring**. All historical investigations and archived fix logs live in [`docs/archive/`](./archive/).
 
@@ -10,14 +10,13 @@ This document tracks **open work and active operational monitoring**. All histor
 
 **Open now (code):**
 
-- **Alerts tab, step 2 (on branch `feat/alerts-step2`, awaiting merge):** later deadlines from re-scans and corrigendum files wait for Accept, a corrigendum file's bid opening, pre-bid meeting, bid security and other changes become alert lines, and alerts with no notice file get a portal page screenshot (details in `docs/12`). After merge: restart the app and check a new alert's picture.
 - **Non-tender files at ingest:** Summaries now leave out pay orders, receipts and other tenders' documents (merged 2026-12-11, `docs/12`), but the document reader still stores their text and may write the short brief (`bid_brief`) from them, and many SPPRA tenders list other tenders' or bidders' files as their documents.
 - **December audit, batches 5-7:** batch 5 (UI fixes) and batches 6-7 (the rest) wait for the owner's review before work starts.
 - **Partly done audit fixes (batches 2-4, details in `docs/12`):** Today and Pipeline still load every stage, because their detail panes read the brief and gap report from the list (CL-4); a Vision call already running is not stopped when its document times out (SCR-3); Firm Vault chunks are still embedded one at a time (AI-16).
 
 **Operator checks (the app was restarted on 2026-12-11, so migrations `v18` to `v22` and the SPPRA clean-up have run):**
 
-- **Alerts:** work down the waiting alerts.
+- **Alerts:** work down the waiting alerts. Step 2 (merged 2026-12-12): after the restart, later deadlines and corrigendum-file changes wait for Accept as separate tick-box lines, and an alert with no notice file shows a portal page screenshot; check one new alert's picture.
 - **Summaries and exclusions:** Summaries fill in ten tenders every two minutes; check that M&R and PKR 25M-or-less tenders moved to Filtered out.
 - **Portal health:** check the **By portal** tiles and Portals-page numbers; Quiet uses category defaults until a portal has 5 active days.
 - **Documents:** after the UNDP fix, check the other portals for tenders that silently save 0 documents.
