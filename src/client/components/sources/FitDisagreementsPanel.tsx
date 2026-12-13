@@ -191,6 +191,11 @@ export function FitDisagreementsPanel({ refreshKey }: FitDisagreementsPanelProps
                           .join(' · ')}
                       </div>
                       {item.fitReason ? <div className="mt-1 text-ink-muted">AI: {item.fitReason}</div> : null}
+                      {item.fitChanged ? (
+                        <div className="mt-1 text-ink-muted" data-testid="fit-changed-note">
+                          AI changed its view since this decision (score shown is from then).
+                        </div>
+                      ) : null}
                     </li>
                   ))}
                 </ul>

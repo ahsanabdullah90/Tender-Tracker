@@ -31,9 +31,18 @@ export interface TriageDecision {
   days_to_deadline: number | null;
   estimated_value: string | null;
   was_top_pick: boolean;
+  /** The AI fit as it was when the decision was made (null for decisions logged before v23). */
+  fit_score: number | null;
+  fit_reason: string | null;
+  fit_checked_at: string | null;
+  /** Set when Undo reversed the decision within seconds; such a decision counts for nothing. */
+  undone_at: string | null;
 }
 
 const DAY_MS = 86_400_000;
+/** The Inbox Undo toast stays up 6 s; one more second covers the round trip to the server. */
+export const UNDO_WINDOW_MS = 7_000;
+const FIT_REASON_MAX = 240;
 
 /**
  * Which triage decision a status change is, or null when it is not an Inbox decision (for example
@@ -90,8 +99,9 @@ function insertTriageDecision(
     db.prepare(
       `INSERT INTO triage_decisions (
          id, tender_id, decision, previous_status, new_status, source, title, match_score, priority_score,
-         domain_tracks, matched_keywords, portal_id, organization, days_to_deadline, estimated_value, was_top_pick
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         domain_tracks, matched_keywords, portal_id, organization, days_to_deadline, estimated_value, was_top_pick,
+         fit_score, fit_reason, fit_checked_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       id,
       before.id,
@@ -108,12 +118,43 @@ function insertTriageDecision(
       before.organization ?? null,
       daysUntil(before.closing_date, now),
       before.estimated_value ?? null,
-      context.was_top_pick ? 1 : 0
+      context.was_top_pick ? 1 : 0,
+      typeof before.fit_score === 'number' ? before.fit_score : null,
+      before.fit_reason ? before.fit_reason.slice(0, FIT_REASON_MAX) : null,
+      before.fit_checked_at ?? null
     );
+    if (decision === 'restore') markUndone(id, before.id, before.pipeline_status ?? null);
     return id;
   } catch (err) {
     reportIgnoredError('TriageLog', err);
     return null;
+  }
+}
+
+/** SQLite CURRENT_TIMESTAMP text (UTC) to epoch ms; NaN when unreadable. */
+function sqliteTimeMs(value: string): number {
+  return Date.parse(value.includes('T') ? value : `${value.replace(' ', 'T')}Z`);
+}
+
+/**
+ * A restore right after a decision that moved the tender out of that status is the Undo toast: mark that
+ * decision undone so neither the disagreements list nor the priority learner counts it.
+ */
+function markUndone(restoreId: string, tenderId: string, restoredFrom: string | null): void {
+  if (!restoredFrom) return;
+  const restore = db.prepare('SELECT decided_at FROM triage_decisions WHERE id = ?').get(restoreId) as
+    { decided_at: string } | undefined;
+  const original = db
+    .prepare(
+      `SELECT id, decided_at FROM triage_decisions
+       WHERE tender_id = ? AND decision != 'restore' AND undone_at IS NULL AND new_status = ?
+       ORDER BY decided_at DESC, rowid DESC LIMIT 1`
+    )
+    .get(tenderId, restoredFrom) as { id: string; decided_at: string } | undefined;
+  if (!restore || !original) return;
+  const gap = sqliteTimeMs(restore.decided_at) - sqliteTimeMs(original.decided_at);
+  if (gap >= 0 && gap <= UNDO_WINDOW_MS) {
+    db.prepare('UPDATE triage_decisions SET undone_at = ? WHERE id = ?').run(restore.decided_at, original.id);
   }
 }
 
@@ -141,7 +182,7 @@ interface TriageTrainingRow extends TriageDecisionRow {
 
 /** Decisions in chronological order joined with any saved AI fit score for priority ML training. */
 export function listTriageTrainingData(sinceIso?: string | null): TrainingDecision[] {
-  const where = sinceIso ? 'WHERE td.decided_at >= ?' : '';
+  const where = sinceIso ? 'WHERE td.undone_at IS NULL AND td.decided_at >= ?' : 'WHERE td.undone_at IS NULL';
   const params = sinceIso ? [sinceIso] : [];
   const rows = db
     .prepare(

@@ -19,6 +19,14 @@ export interface EvaluatedFitDecision {
   fitReason: string | null;
   fitSector: string | null;
   fitWorkType: string | null;
+  /** The tender's fit score now, to spot an AI that changed its view since the snapshot (null when none). */
+  currentFitScore?: number | null;
+}
+
+/** Low (below the keep line), high (at or above the rescue line) or middle: the verdict a score gives. */
+function fitBand(score: number): 'low' | 'middle' | 'high' {
+  if (score < FIT_KEEP_MIN) return 'low';
+  return score >= FIT_RESCUE_INBOX_MIN ? 'high' : 'middle';
 }
 
 const POSITIVE_DECISIONS = new Set<string>(['track', 'watch', 'keep']);
@@ -90,6 +98,7 @@ export function summarizeFitDisagreements(
       fitReason: row.fitReason,
       fitSector: row.fitSector,
       fitWorkType: row.fitWorkType,
+      fitChanged: typeof row.currentFitScore === 'number' && fitBand(row.currentFitScore) !== fitBand(row.fitScore),
       kind: verdict
     });
   }

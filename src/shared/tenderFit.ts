@@ -117,6 +117,8 @@ export interface FitDisagreementItem {
   fitReason: string | null;
   fitSector: string | null;
   fitWorkType: string | null;
+  /** True when the tender's current fit verdict (low, middle, high) differs from the score at decision time. */
+  fitChanged: boolean;
   kind: FitDisagreementKind;
 }
 

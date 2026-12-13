@@ -145,6 +145,26 @@ describe('Inbox home (Top picks + categories)', () => {
     expect(rescueChip).toHaveClass('bg-accent-soft', 'text-accent');
   });
 
+  it('shows how the Top picks are ranked: decisions and confidence, or when learning starts', () => {
+    const base = {
+      enabled: true,
+      minSamples: 10,
+      totalDecisions: 54,
+      confidence: 0.724
+    } as unknown as NonNullable<React.ComponentProps<typeof InboxScreen>['priorityModel']>;
+    const active = renderInbox({ priorityModel: { ...base, active: true } });
+    expect(screen.getByText('Ranked from your 54 decisions · confidence 72%')).toBeInTheDocument();
+    active.unmount();
+
+    const waiting = renderInbox({ priorityModel: { ...base, active: false, totalDecisions: 4 } });
+    expect(screen.getByText('Learning starts after 10 decisions (4 so far)')).toBeInTheDocument();
+    waiting.unmount();
+
+    renderInbox({ priorityModel: { ...base, enabled: false, active: false } });
+    expect(screen.queryByText(/Ranked from your/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Learning starts/)).not.toBeInTheDocument();
+  });
+
   it('dismisses a top pick as read so the next pick takes its place while keeping it in Inbox', async () => {
     const user = userEvent.setup();
     const nineTenders = Array.from({ length: 9 }, (_, i) =>

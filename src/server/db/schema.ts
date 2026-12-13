@@ -19,6 +19,7 @@ import { CHAT_MIGRATIONS } from './schemaChatMigrations.js';
 import { PORTAL_MIGRATIONS } from './schemaPortalMigrations.js';
 import { ALERT_MIGRATIONS } from './schemaAlertMigrations.js';
 import { SUMMARY_MIGRATIONS } from './schemaSummaryMigrations.js';
+import { FIT_SNAPSHOT_MIGRATIONS } from './schemaFitSnapshotMigrations.js';
 export { runAuditCleanup } from './auditCleanup.js';
 export { seedPortalHealth } from './seeders.js';
 
@@ -344,7 +345,8 @@ export const SCHEMA_MIGRATIONS: readonly Migration[] = [
   ...CHAT_MIGRATIONS,
   ...PORTAL_MIGRATIONS,
   ...ALERT_MIGRATIONS,
-  ...SUMMARY_MIGRATIONS
+  ...SUMMARY_MIGRATIONS,
+  ...FIT_SNAPSHOT_MIGRATIONS
 ];
 
 export const LATEST_SCHEMA_VERSION = SCHEMA_MIGRATIONS.length;

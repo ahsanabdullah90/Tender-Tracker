@@ -366,7 +366,7 @@ describe('Phases 3 & 4: Deep RFP Context, AI Studio Automation, Telemetry, Spend
   });
 
   it('tracks tokens, cache hits & cost in ai_usage_logs, exposes GET /api/ai/usage & /api/storage, and enforces dailySpendCapUsd', async () => {
-    expect(getSchemaVersion(db)).toBe(22);
+    expect(getSchemaVersion(db)).toBe(23);
 
     let fetchCount = 0;
     setTextAiFetchForTests(async () => {
