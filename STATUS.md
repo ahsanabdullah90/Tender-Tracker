@@ -25,4 +25,5 @@ Last updated: 2026-12-13 (version 1.9.0)
 ## Now
 
 - Weekly fit tune-up suggestion merged 2026-12-13; live after the next restart, not yet seen running.
+- CI on GitHub was red from a new `css-what` security advisory; fixed with a version pin, merged 2026-12-13 (green on GitHub after Ahsan's next push).
 - Nothing else is being built. Local `main` is ahead of GitHub (Ahsan pushes).
