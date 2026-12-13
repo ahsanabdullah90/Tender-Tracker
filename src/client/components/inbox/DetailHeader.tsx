@@ -19,12 +19,7 @@ import { isReviewTender } from '../../../shared/tenderFit';
 import { isSafeHttpUrl } from '../../../shared/documentUtils';
 import { Button, Chip, MenuButton } from '../../ui';
 import { BidFolderButton } from './BidFolderButton';
-import {
-  deadlineProvenance,
-  formatCountdown,
-  getTenderDocProcessingState,
-  humanReviewReason
-} from './detailHelpers';
+import { deadlineProvenance, formatCountdown, getTenderDocProcessingState, humanReviewReason } from './detailHelpers';
 import { useTick } from '../../utils/hooks';
 
 function LiveCountdown({ closingDate }: { closingDate: string | null }) {
