@@ -15,6 +15,7 @@ import { defaultNetworkMonitor, type NetworkMonitor } from '../services/networkM
 import { sendDigestEmail as sendSmtpDigestEmail, type SmtpDeliveryConfig } from '../services/smtpDigest.js';
 import { validateExternalHttpUrl } from '../services/urlSafety.js';
 import { asErrorLike } from '../../shared/errors.js';
+import { runBackupMaintenance } from './backupMaintenance.js';
 import {
   dispatchDailyDigest,
   recheckEarlierDeadlineReviewTenders,
@@ -27,6 +28,8 @@ export { getPktDateKey, recheckEarlierDeadlineReviewTenders };
 export interface SchedulerPorts {
   startCrawlerScan: (portalId?: string, awaitCompletion?: boolean, opts?: { depth?: ScanDepth }) => Promise<ScanStatus>;
   backupDatabase: () => Promise<unknown>;
+  /** Weekly OneDrive copy and monthly VACUUM of the database (quiet hour, nothing running). */
+  runBackupMaintenance: (opts: { isBusy: () => boolean }) => unknown;
   runRetentionCycle: (opts?: Parameters<typeof runRetentionCycle>[0]) => unknown;
   backfillModelEmbeddings: (limit?: number) => Promise<unknown>;
   drainDocumentQueue: (opts?: {
@@ -54,6 +57,7 @@ function filterDefinedSchedulerPorts(overrides?: Partial<SchedulerPorts>): Parti
   return {
     ...(overrides.startCrawlerScan !== undefined ? { startCrawlerScan: overrides.startCrawlerScan } : {}),
     ...(overrides.backupDatabase !== undefined ? { backupDatabase: overrides.backupDatabase } : {}),
+    ...(overrides.runBackupMaintenance !== undefined ? { runBackupMaintenance: overrides.runBackupMaintenance } : {}),
     ...(overrides.runRetentionCycle !== undefined ? { runRetentionCycle: overrides.runRetentionCycle } : {}),
     ...(overrides.backfillModelEmbeddings !== undefined
       ? { backfillModelEmbeddings: overrides.backfillModelEmbeddings }
@@ -109,6 +113,7 @@ export class SchedulerController {
           networkMonitor: this.networkMonitor
         }),
       backupDatabase: () => backupDatabase(),
+      runBackupMaintenance: opts => runBackupMaintenance(opts),
       runRetentionCycle: opts => runRetentionCycle(opts),
       backfillModelEmbeddings: (limit?: number) => backfillModelEmbeddings(limit),
       runTenderFitCheck: () => runTenderFitCheck({ scanState: this.scanState }),
@@ -302,6 +307,11 @@ export class SchedulerController {
       () => {
         // Run backup check periodically so backups occur daily during long uptimes
         this.ports.backupDatabase().catch(err => console.error('Periodic backup error:', err));
+        try {
+          this.ports.runBackupMaintenance({ isBusy: () => this.scanState.isScanning() || this.drainingDocTick });
+        } catch (err) {
+          console.warn('[Tender Tracker Scheduler] Backup maintenance error:', err);
+        }
         const catchUpStarted = this.checkAndTriggerCatchUpScan();
         if (!catchUpStarted && shouldRunDeepScanNow()) {
           this.ports.startCrawlerScan(undefined, false, { depth: 'deep' });

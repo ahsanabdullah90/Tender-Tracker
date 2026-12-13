@@ -7,6 +7,7 @@ import { backfillExistingTenderDocumentJobs } from './repositories/ingestJobsRep
 import { migrateLegacyTextAiSettings } from './repositories/aiConnectionsRepo.js';
 import { reportIgnoredError } from '../../shared/errors.js';
 import { runAuditCleanupOnce } from './auditCleanup.js';
+import { SEARCH_INDEX_SQL, ensureSearchIndex } from './searchIndex.js';
 import { seedDefaultDomainTracks, seedPortalHealth } from './seeders.js';
 import { VAULT_AND_PROPOSAL_MIGRATIONS } from './schemaVaultMigrations.js';
 import { KEYWORD_MIGRATIONS } from './schemaKeywordMigrations.js';
@@ -256,37 +257,7 @@ export const SCHEMA_MIGRATIONS: readonly Migration[] = [
        * External-content SQLite FTS5 index over tenders + extracted PDF/DOCX text (`tenders_fts`).
        * Triggers keep inserts, updates, and deletes synchronized automatically regardless of write path.
        */
-      database.exec(`
-        CREATE VIRTUAL TABLE IF NOT EXISTS tenders_fts USING fts5(
-          title,
-          organization,
-          reference_no,
-          portal_name,
-          description,
-          extracted_text,
-          content='tenders',
-          content_rowid='rowid',
-          tokenize='unicode61 remove_diacritics 2'
-        );
-
-        CREATE TRIGGER IF NOT EXISTS tenders_fts_ai AFTER INSERT ON tenders BEGIN
-          INSERT INTO tenders_fts(rowid, title, organization, reference_no, portal_name, description, extracted_text)
-          VALUES (new.rowid, new.title, new.organization, new.reference_no, new.portal_name, new.description, new.extracted_text);
-        END;
-
-        CREATE TRIGGER IF NOT EXISTS tenders_fts_ad AFTER DELETE ON tenders BEGIN
-          INSERT INTO tenders_fts(tenders_fts, rowid, title, organization, reference_no, portal_name, description, extracted_text)
-          VALUES ('delete', old.rowid, old.title, old.organization, old.reference_no, old.portal_name, old.description, old.extracted_text);
-        END;
-
-        CREATE TRIGGER IF NOT EXISTS tenders_fts_au
-        AFTER UPDATE OF title, organization, reference_no, portal_name, description, extracted_text ON tenders BEGIN
-          INSERT INTO tenders_fts(tenders_fts, rowid, title, organization, reference_no, portal_name, description, extracted_text)
-          VALUES ('delete', old.rowid, old.title, old.organization, old.reference_no, old.portal_name, old.description, old.extracted_text);
-          INSERT INTO tenders_fts(rowid, title, organization, reference_no, portal_name, description, extracted_text)
-          VALUES (new.rowid, new.title, new.organization, new.reference_no, new.portal_name, new.description, new.extracted_text);
-        END;
-      `);
+      database.exec(SEARCH_INDEX_SQL);
 
       const KEY = 'migration_tenders_fts_v1_2026_11';
       const done = database.prepare('SELECT value FROM app_settings WHERE key = ?').get(KEY) as
@@ -381,6 +352,7 @@ export const LATEST_SCHEMA_VERSION = SCHEMA_MIGRATIONS.length;
 export function initDatabase(database: Database.Database = db): MigrationRunResult {
   ensureDataDirectories();
   const result = runMigrations(database, SCHEMA_MIGRATIONS);
+  ensureSearchIndex(database);
   seedDefaultDomainTracks(database);
   seedPortalHealth(database);
   sealLegacySecrets(database);

@@ -13,6 +13,11 @@ export interface RestoreBackupDialogProps {
   onRestored: (target: string, safetyBackup: string) => void;
 }
 
+/** safety/<name> targets live under /backups/safety/; other names are top-level backups. */
+function restorePath(target: string): string {
+  return target.startsWith('safety/') ? `safety/${encodeURIComponent(target.slice(7))}` : encodeURIComponent(target);
+}
+
 export function RestoreBackupDialog({ target, onClose, onRestored }: RestoreBackupDialogProps) {
   const [typed, setTyped] = useState('');
   const [restoring, setRestoring] = useState(false);
@@ -37,7 +42,7 @@ export function RestoreBackupDialog({ target, onClose, onRestored }: RestoreBack
     // The server tells every tab about the restore; this tab shows its own notice instead.
     markLocalRestore();
     try {
-      const r = await apiMutate<{ safetyBackup: string }>(`/api/backups/${encodeURIComponent(target)}/restore`, 'POST');
+      const r = await apiMutate<{ safetyBackup: string }>(`/api/backups/${restorePath(target)}/restore`, 'POST');
       onRestored(target, r.safetyBackup);
     } catch (errCaught) {
       setError(asErrorLike(errCaught)?.message || 'Restore failed. Your current data was kept.');

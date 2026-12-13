@@ -1057,14 +1057,19 @@ describe('Server API Routes', () => {
 
     it('returns 500 when backup creation fails', async () => {
       const dbModule = await import('../../src/server/db/index.js');
-      const orig = dbModule.db.backup;
-      (dbModule.db as any).backup = vi.fn().mockRejectedValue(new Error('fail'));
+      const realPrepare = dbModule.db.prepare.bind(dbModule.db);
+      const spy = vi.spyOn(dbModule.db, 'prepare').mockImplementation(((sql: string) => {
+        if (sql.startsWith('VACUUM INTO')) throw new Error('fail');
+        return realPrepare(sql);
+      }) as typeof dbModule.db.prepare);
 
-      const res = await request(app).post('/api/backups');
-      expect(res.status).toBe(500);
-      expect(res.body.error).toBe('Backup failed');
-
-      (dbModule.db as any).backup = orig;
+      try {
+        const res = await request(app).post('/api/backups');
+        expect(res.status).toBe(500);
+        expect(res.body.error).toBe('Backup failed');
+      } finally {
+        spy.mockRestore();
+      }
     });
 
     it('starts server in production mode, serves fallback SPA index, and handles clean exit', async () => {

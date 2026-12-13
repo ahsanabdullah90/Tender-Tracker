@@ -1,3 +1,5 @@
+import { getOffsiteStatus } from '../services/backupOffsite.js';
+import { getLastVacuumAt } from '../runtime/backupMaintenance.js';
 import { Request, Response, Router } from 'express';
 import {
   asyncHandler,
@@ -161,6 +163,8 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
         ...buildVisionStatus(),
         session_logs: listSessionLogs(),
         failed_doc_jobs: listFailedDocumentJobs(50),
+        // Weekly OneDrive backup copy and monthly VACUUM, shown in the Backups panel.
+        backup_status: { offsite: getOffsiteStatus(), lastVacuumAt: getLastVacuumAt() },
         retention: getRetentionStatus(),
         ingest_budgets: getIngestBudgetSettings(),
         ai_usage: getAiUsageSummary(30),
