@@ -24,7 +24,7 @@ Tender Tracker supports the following environment variables (defined in `.env` o
 | `TENDER_SHUTDOWN_TOKEN`                                                                   | `string`                    | `""`             | Optional per-session secret injected by the desktop tray host to authorize `POST /api/system/shutdown`. When unset, the shutdown endpoint stays disabled (`403`).                                                                                                                                                                                                                                                             |
 | `NODE_ENV`                                                                                | `string`                    | `development`    | Runtime mode (`development`, `production`, `test`).                                                                                                                                                                                                                                                                                                                                                                           |
 | `DISABLE_HMR`                                                                             | `string`                    | _(unset)_        | Development only: set to `true` to turn off Vite hot module reload (`vite.config.ts`).                                                                                                                                                                                                                                                                                                                                        |
-| `OneDrive`, `OneDriveConsumer`, `OneDriveCommercial`                                      | `string`                    | set by Windows   | Read only to suggest the default OneDrive bid folder root (`%OneDrive%\DNK Work\Opportunities`). Not set by the operator; the test setup clears them so suites never touch a real OneDrive.                                                                                                                                                                                                                                   |
+| `OneDrive`, `OneDriveConsumer`, `OneDriveCommercial`                                      | `string`                    | set by Windows   | Read to suggest the default OneDrive bid folder root (`%OneDrive%\DNK Work\Opportunities`) and the weekly backup copy folder (`%OneDrive%\DNK Work\Tender Tracker Backups`). Not set by the operator; the test setup clears them so suites never touch a real OneDrive.                                                                                                                                                                                                                                   |
 
 ---
 
@@ -90,7 +90,7 @@ C:\Tender_Tracker/
     tender_tracker.db       # Primary SQLite database
     tender_tracker.db-wal   # Write-Ahead Log buffer
     tender_tracker.db-shm   # Shared memory index
-    backups/                # Automated (15-day rolling) and manual SQLite snapshots plus *_bundle.zip archives
+    backups/                # Compact *_bundle.zip backups (7 days / 4 weeks / 6 months), manual ones, and safety/ (safety copies, 90 days, at most 10)
     dossiers/               # Cached bidding documents (PDFs, images, docs); <tenderId>/alert-screenshots/<alertId>.png holds Alerts portal screenshots
     firm-vault/             # Firm Vault reference documents, letterheads and logos per company
     proposals/              # Generated proposal packs, working copies and submitted snapshots
@@ -105,7 +105,7 @@ C:\Tender_Tracker/
   dist/                     # Built Vite client bundle (served by Express in production)
   dist-server/              # Compiled server bundle (dist-server/server.mjs)
   public/                   # Brand logos (public/brand/: logo-square, logo-landscape, logo-mark.svg vector sidebar mark), favicons, and web app manifest (public/manifest.webmanifest)
-  scripts/                  # Operational scripts (launch.cmd, tray-app.ps1, launch-desktop.vbs, seed-sample.ts, verify.ts (parallel `npm run verify` runner), probe-portals.ts, capture-portal-fixture.ts, cleanup-epads-foreign-files.ts (EPADS foreign-file repair, `docs/07`), create-desktop-shortcut.ps1, install-startup-task.ps1)
+  scripts/                  # Operational scripts (launch.cmd, tray-app.ps1, launch-desktop.vbs, seed-sample.ts, backup-safety.ts (`npm run backup:safety -- <label>`: labelled safety copy of the live data in `data/backups/safety/`, `docs/07`), verify.ts (parallel `npm run verify` runner), probe-portals.ts, capture-portal-fixture.ts, cleanup-epads-foreign-files.ts (EPADS foreign-file repair, `docs/07`), create-desktop-shortcut.ps1, install-startup-task.ps1)
   tests/visual/screenshots/ # Resolution screenshots + summary.json from npm run test:visual (gitignored)
   src/                      # Application source code
     client/                 # React 19 UI application (App, theme, index.css, components/, ui/, utils/)

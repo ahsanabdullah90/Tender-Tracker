@@ -1,17 +1,21 @@
 import fs from 'fs';
 import path from 'path';
 import Database from 'better-sqlite3';
+import { resolveInsideRoot, type ZipEntry } from '../../domain/zipArchive.js';
+import { readBackupArchive, type LoadedBackupArchive } from '../../domain/backupArchive.js';
 import {
-  createFullBackupBundle,
-  resolveInsideRoot,
-  verifyBackupBundle,
-  type VerifiedBackupBundle,
-  type ZipEntry
-} from '../../domain/zipArchive.js';
+  backupTime,
+  classifyRotation,
+  isBundleName,
+  isRotatingBackupName,
+  type BackupKind
+} from '../../domain/backupPolicy.js';
 import { db, BACKUPS_DIR, DB_PATH, FIRM_VAULT_DIR, PROPOSALS_DIR } from '../connection.js';
+import { ensureSearchIndex } from '../searchIndex.js';
+import { SAFETY_DIR, createSafetyBackup, pruneSafetyFolder, writeCompactBundle } from './backupCompactRepo.js';
 import { asErrorLike, reportIgnoredError } from '../../../shared/errors.js';
 
-/** Database backups: online backup, verified bundle listing and one-click restore from *_bundle.zip. */
+/** Database backups: compact verified bundles, rotation, the `safety/` folder, listing and one-click restore. */
 
 function isFile(p: string): boolean {
   try {
@@ -22,44 +26,50 @@ function isFile(p: string): boolean {
   }
 }
 
+function topLevelFiles(): { name: string; mtimeMs: number; size: number }[] {
+  return fs
+    .readdirSync(BACKUPS_DIR, { withFileTypes: true })
+    .filter(e => e.isFile() && !e.name.startsWith('.'))
+    .map(e => {
+      const stat = fs.statSync(path.resolve(BACKUPS_DIR, e.name));
+      return { name: e.name, mtimeMs: stat.mtimeMs, size: stat.size };
+    });
+}
+
 /**
- * Writes one backup as a single verified `*_bundle.zip`. The database is first copied to a private temp
- * folder, bundled, the bundle re-read and verified, then the temp copy is removed. If bundling or
- * verification fails, the plain `.db` is kept under its normal name so a backup is never lost.
+ * Applies the rotation to top-level `tender_tracker_*` backups (bundles and legacy `.db`): keeps the last 7 days,
+ * the newest of each of the last 4 ISO weeks and of the last 6 months. Also removes leftover `-wal`/`-shm` files
+ * whose `.db` is gone. Never touches `safety/` or any file not named `tender_tracker_*`.
  */
-async function writeBundledBackup(
-  dbName: string,
-  bundleName: string
-): Promise<{ bundlePath: string | null; dbPath: string }> {
-  const dbPath = path.resolve(BACKUPS_DIR, dbName);
-  const bundlePath = path.resolve(BACKUPS_DIR, bundleName);
-  const tmpDir = path.resolve(BACKUPS_DIR, `.tmp-backup-${process.pid}-${Date.now()}`);
-  fs.mkdirSync(tmpDir, { recursive: true });
-  const tmpDb = path.resolve(tmpDir, dbName);
-  try {
-    await db.backup(tmpDb);
+export function rotateBackups(now: number = Date.now()): string[] {
+  const files = topLevelFiles();
+  const rotating = files
+    .filter(f => isRotatingBackupName(f.name))
+    .map(f => ({ name: f.name, time: backupTime({ name: f.name, mtimeMs: f.mtimeMs }) }));
+  const removed: string[] = [];
+  const drop = (name: string) => {
+    if (!fs.existsSync(path.resolve(BACKUPS_DIR, name))) return;
     try {
-      createFullBackupBundle({
-        dbBackupPath: tmpDb,
-        firmVaultDir: FIRM_VAULT_DIR,
-        proposalsDir: PROPOSALS_DIR,
-        destZipPath: bundlePath
-      });
-      verifyBackupBundle(bundlePath);
-      return { bundlePath, dbPath };
-    } catch (bundleErrCaught) {
-      const bundleErr = asErrorLike(bundleErrCaught);
-      console.warn(
-        `[Tender Tracker DB] Backup bundle failed, keeping database-only copy ${dbName}:`,
-        bundleErr?.message || String(bundleErr)
-      );
-      if (isFile(bundlePath)) fs.rmSync(bundlePath, { force: true });
-      fs.copyFileSync(tmpDb, dbPath);
-      return { bundlePath: null, dbPath };
+      fs.rmSync(path.resolve(BACKUPS_DIR, name), { force: true });
+      removed.push(name);
+    } catch (err) {
+      reportIgnoredError('BackupRotation', err);
     }
-  } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
+  };
+  for (const [name, label] of classifyRotation(rotating, now)) {
+    if (label !== 'expired') continue;
+    drop(name);
+    if (/\.db$/i.test(name)) {
+      drop(`${name}-wal`);
+      drop(`${name}-shm`);
+    }
   }
+  const present = new Set(fs.readdirSync(BACKUPS_DIR));
+  for (const f of files) {
+    const m = /^(tender_tracker_.*\.db)-(?:wal|shm)$/i.exec(f.name);
+    if (m && !present.has(m[1]) && !removed.includes(f.name)) drop(f.name);
+  }
+  return removed;
 }
 
 export async function backupDatabase(): Promise<{
@@ -79,23 +89,15 @@ export async function backupDatabase(): Promise<{
   if (isFile(legacyPath)) return { success: true, path: legacyPath, skipped: true };
 
   try {
-    const result = await writeBundledBackup(dbName, bundleName);
-    console.log(`[Tender Tracker DB] Daily backup generated: ${result.bundlePath ?? result.dbPath}`);
-
-    // Prune backups older than 15 days
-    const files = fs.readdirSync(BACKUPS_DIR);
-    const now = Date.now();
-    for (const f of files) {
-      if (!/\.(?:db|sqlite|zip)$/i.test(f)) continue;
-      const filePath = path.resolve(BACKUPS_DIR, f);
-      const stat = fs.statSync(filePath);
-      if (stat.isFile() && now - stat.mtimeMs > 15 * 24 * 60 * 60 * 1000) {
-        fs.unlinkSync(filePath);
-      }
+    writeCompactBundle(db, existingBundle);
+    console.log(`[Tender Tracker DB] Daily backup generated: ${existingBundle}`);
+    try {
+      rotateBackups();
+      pruneSafetyFolder();
+    } catch (err) {
+      reportIgnoredError('BackupRotation', err);
     }
-    return result.bundlePath
-      ? { success: true, bundlePath: result.bundlePath }
-      : { success: true, path: result.dbPath };
+    return { success: true, bundlePath: existingBundle };
   } catch (err) {
     console.error('Database backup failed:', err);
     return { success: false };
@@ -107,29 +109,66 @@ export interface BackupInfo {
   created_at: string;
   size_bytes: number;
   bundle_name?: string;
+  /** Daily, Weekly or Monthly (by what keeps it), Safety (`safety/` folder) or Older (loose `.db` or foreign name). */
+  kind: BackupKind;
 }
 
-export function listBackups(): BackupInfo[] {
+export function listBackups(now: number = Date.now()): BackupInfo[] {
+  const files = topLevelFiles().filter(f => /\.(?:db|zip)$/i.test(f.name));
+  const labels = classifyRotation(
+    files
+      .filter(f => isRotatingBackupName(f.name) && isBundleName(f.name))
+      .map(f => ({ name: f.name, time: backupTime({ name: f.name, mtimeMs: f.mtimeMs }) })),
+    now
+  );
+  const top = files.map<BackupInfo>(f => {
+    const label = labels.get(f.name);
+    const kind: BackupKind = label && label !== 'expired' ? label : 'older';
+    return { name: f.name, created_at: new Date(f.mtimeMs).toISOString(), size_bytes: f.size, kind };
+  });
+  const safety = listSafetyFiles().map<BackupInfo>(f => ({
+    name: f.name,
+    created_at: new Date(f.mtimeMs).toISOString(),
+    size_bytes: f.size,
+    kind: 'safety'
+  }));
+  return [...top, ...safety].sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
+function listSafetyFiles(): { name: string; mtimeMs: number; size: number }[] {
+  if (!fs.existsSync(SAFETY_DIR)) return [];
   return fs
-    .readdirSync(BACKUPS_DIR)
-    .filter(f => !f.startsWith('.') && (f.endsWith('.db') || f.endsWith('.zip')))
-    .map(name => {
-      const stat = fs.statSync(path.resolve(BACKUPS_DIR, name));
-      return { name, created_at: stat.mtime.toISOString(), size_bytes: stat.size };
-    })
-    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+    .readdirSync(SAFETY_DIR, { withFileTypes: true })
+    .filter(e => e.isFile() && !e.name.startsWith('.') && /\.zip$/i.test(e.name))
+    .map(e => {
+      const stat = fs.statSync(path.resolve(SAFETY_DIR, e.name));
+      return { name: e.name, mtimeMs: stat.mtimeMs, size: stat.size };
+    });
 }
 
-/** On-demand backup. Unlike the daily one, it never skips. Returns the bundle entry (or the `.db` if bundling failed). */
+/** Shrinks the live database file (the monthly tidy-up). Briefly blocks other database work. */
+export function vacuumLiveDatabase(): void {
+  db.pragma('wal_checkpoint(TRUNCATE)');
+  db.exec('VACUUM');
+  db.pragma('wal_checkpoint(TRUNCATE)');
+}
+
+/** Deletes one safety copy by exact file name (no path parts). Returns false when it does not exist. */
+export function deleteSafetyBackup(name: string): boolean {
+  const target = resolveInsideRoot(SAFETY_DIR, name);
+  if (!target || path.dirname(target) !== SAFETY_DIR || !/\.zip$/i.test(name) || !isFile(target)) return false;
+  fs.rmSync(target, { force: true });
+  return true;
+}
+
+/** On-demand backup. Unlike the daily one, it never skips. Returns the new bundle's entry, or null when it failed. */
 export async function backupNow(): Promise<BackupInfo | null> {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '_').slice(0, 15);
   try {
     const bundleName = `tender_tracker_${stamp}_manual_bundle.zip`;
-    const result = await writeBundledBackup(`tender_tracker_${stamp}_manual.db`, bundleName);
-    const name = result.bundlePath ? bundleName : path.basename(result.dbPath);
-    const entry = listBackups().find(b => b.name === name) ?? null;
-    if (!entry) return null;
-    return result.bundlePath ? { ...entry, bundle_name: bundleName } : entry;
+    writeCompactBundle(db, path.resolve(BACKUPS_DIR, bundleName));
+    const entry = listBackups().find(b => b.name === bundleName && b.kind !== 'safety') ?? null;
+    return entry ? { ...entry, bundle_name: bundleName } : null;
   } catch (err) {
     console.error('Manual backup failed:', err);
     return null;
@@ -193,7 +232,7 @@ function unswapDirectory(liveDir: string, parkedDir: string): void {
  *
  * 1. Verifies CRC-32, the SHA-256 manifest and Zip-Slip safety before touching live data.
  * 2. Stages every file in a temp folder under `data/backups/` and runs `PRAGMA integrity_check`.
- * 3. Takes a `pre_restore` safety `.db` + `_bundle.zip` of the current state.
+ * 3. Takes a `pre-restore` safety copy of the current state in `safety/`.
  * 4. Swaps `firm-vault/` and `proposals/` by directory rename and copies the database over the live
  *    connection with the SQLite backup API, then runs `postRestore` (schema migrations).
  * 5. On any failure after step 3 the directories are swapped back and the safety database re-applied.
@@ -208,9 +247,9 @@ export async function restoreBackupBundle(
   const stagingRoot = path.resolve(BACKUPS_DIR, `.restore-staging-${stamp}-${process.pid}`);
   try {
     const zipPath = opts.bundlePath ?? path.resolve(BACKUPS_DIR, bundleName);
-    let verified: VerifiedBackupBundle;
+    let verified: LoadedBackupArchive;
     try {
-      verified = verifyBackupBundle(zipPath);
+      verified = readBackupArchive(zipPath);
     } catch (errCaught) {
       throw new BackupRestoreError(asErrorLike(errCaught)?.message || 'Backup bundle failed verification');
     }
@@ -237,23 +276,10 @@ export async function restoreBackupBundle(
       probe.close();
     }
 
-    // 3. Safety snapshot of the current state
-    const safetyName = `tender_tracker_${stamp}_pre_restore.db`;
-    const safetyPath = path.resolve(BACKUPS_DIR, safetyName);
-    const safetyBundleName = `tender_tracker_${stamp}_pre_restore_bundle.zip`;
-    await db.backup(safetyPath);
-    let safetyBundle: string | null = safetyBundleName;
-    try {
-      createFullBackupBundle({
-        dbBackupPath: safetyPath,
-        firmVaultDir: FIRM_VAULT_DIR,
-        proposalsDir: PROPOSALS_DIR,
-        destZipPath: path.resolve(BACKUPS_DIR, safetyBundleName)
-      });
-    } catch (errCaught) {
-      safetyBundle = null;
-      reportIgnoredError('BackupRestore', errCaught);
-    }
+    // 3. Safety snapshot of the current state: a compact copy in safety/, plus a full copy for rolling back
+    const rollbackDb = path.resolve(stagingRoot, 'rollback.db');
+    await db.backup(rollbackDb);
+    const safety = createSafetyBackup('pre-restore', db);
 
     // 4. Swap
     const parkedVault = path.resolve(stagingRoot, 'previous-firm-vault');
@@ -262,17 +288,21 @@ export async function restoreBackupBundle(
     let proposalsSwapped = false;
     let dbTouched = false;
     try {
-      swapDirectory(FIRM_VAULT_DIR, stagedVault, parkedVault);
-      vaultSwapped = true;
-      swapDirectory(PROPOSALS_DIR, stagedProposals, parkedProposals);
-      proposalsSwapped = true;
+      // A hand-made safety zip holds the database only: Firm Vault and proposals stay as they are.
+      if (!verified.legacy) {
+        swapDirectory(FIRM_VAULT_DIR, stagedVault, parkedVault);
+        vaultSwapped = true;
+        swapDirectory(PROPOSALS_DIR, stagedProposals, parkedProposals);
+        proposalsSwapped = true;
+      }
       dbTouched = true;
       await overwriteLiveDatabase(stagedDb);
+      ensureSearchIndex(db); // backups leave the search index out
       opts.postRestore?.();
     } catch (errCaught) {
       // 5. Roll back
       try {
-        if (dbTouched) await overwriteLiveDatabase(safetyPath);
+        if (dbTouched) await overwriteLiveDatabase(rollbackDb);
         if (proposalsSwapped) unswapDirectory(PROPOSALS_DIR, parkedProposals);
         if (vaultSwapped) unswapDirectory(FIRM_VAULT_DIR, parkedVault);
       } catch (rollbackErr) {
@@ -281,11 +311,11 @@ export async function restoreBackupBundle(
       throw errCaught;
     }
 
-    console.log(`[Tender Tracker DB] Restored from ${path.basename(zipPath)} (safety copy: ${safetyName})`);
+    console.log(`[Tender Tracker DB] Restored from ${path.basename(zipPath)} (safety copy: ${safety.name})`);
     return {
       restoredFrom: path.basename(zipPath),
-      safetyBackup: safetyName,
-      safetyBundle,
+      safetyBackup: safety.name,
+      safetyBundle: safety.name,
       vaultFiles: verified.vaultFiles.length,
       proposalFiles: verified.proposalFiles.length,
       manifestCreatedAt: verified.manifest.createdAt ?? null

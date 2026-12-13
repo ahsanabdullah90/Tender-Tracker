@@ -11,7 +11,18 @@ import type { DesktopAlertSummary } from '../../../shared/types.js';
 import type { CountRow } from '../rowTypes.js';
 export { getAppSetting, setAppSetting, listAppSettingsWithPrefix } from './appSettingsRepo.js';
 export { getAlertsDigest, getDigestSmtpRuntimeConfig, getDigestSettings, updateDigestSettings } from './digestRepo.js';
-export { backupDatabase, listBackups, backupNow, BackupRestoreError, restoreBackupBundle } from './backupRepo.js';
+export {
+  backupDatabase,
+  listBackups,
+  backupNow,
+  rotateBackups,
+  vacuumLiveDatabase,
+  deleteSafetyBackup,
+  BackupRestoreError,
+  restoreBackupBundle,
+  type BackupInfo
+} from './backupRepo.js';
+export { SAFETY_DIR, createSafetyBackup, pruneSafetyFolder } from './backupCompactRepo.js';
 
 /** Valid operator FX range for `usd_to_pkr_rate` (Upgrade 4.2). */
 export const USD_TO_PKR_RATE_MIN = 1;

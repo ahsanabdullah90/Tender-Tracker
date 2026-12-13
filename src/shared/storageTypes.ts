@@ -25,13 +25,30 @@ interface FailedDocumentJobEntry {
   updated_at: string;
 }
 
+/** What keeps a backup: Daily, Weekly or Monthly rotation, a Safety copy (`safety/` folder), or Older (loose `.db`). */
+export type BackupKind = 'daily' | 'weekly' | 'monthly' | 'safety' | 'older';
+
 export interface BackupEntry {
   name: string;
   created_at: string;
   size_bytes: number;
+  kind?: BackupKind;
+}
+
+/** `backup_status` in `GET /api/storage`: the weekly OneDrive copy and the monthly database tidy-up. */
+export interface BackupStatus {
+  offsite: {
+    lastCopyAt: string | null;
+    lastCopyFile: string | null;
+    outcome: 'copied' | 'skipped' | 'failed' | null;
+    reason: string | null;
+  };
+  lastVacuumAt: string | null;
 }
 
 export interface StorageSummary {
+  /** Weekly OneDrive backup copy and monthly database tidy-up (see BackupStatus). */
+  backup_status?: BackupStatus;
   total_bytes: number;
   passed_bytes: number;
   passed_tenders: number;

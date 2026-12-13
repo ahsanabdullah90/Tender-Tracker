@@ -3,6 +3,7 @@ import { Request, Response, Router } from 'express';
 import path from 'path';
 import fs from 'fs';
 import {
+  AppHttpError,
   asyncHandler,
   decodeBase64Payload,
   getValidatedBody,
@@ -13,7 +14,9 @@ import {
 import {
   BACKUPS_DIR,
   BackupRestoreError,
+  SAFETY_DIR,
   backupNow,
+  deleteSafetyBackup,
   initDatabase,
   listBackups,
   restoreBackupBundle
@@ -21,6 +24,13 @@ import {
 import { RESTORE_UPLOAD_MAX_BYTES, restoreUploadSchema } from './systemSchemas.js';
 import type { RuntimeContext } from '../runtime/context.js';
 import { defaultBidFolderSync } from '../services/bidFolderSync.js';
+import { isPlainBackupFileName } from '../domain/backupPolicy.js';
+
+/** A safety copy name from the URL: a plain .zip file name, never a path (400 otherwise). */
+function safetyNameParam(raw: string | undefined): string {
+  if (!isPlainBackupFileName(raw, /\.zip$/i)) throw AppHttpError.badRequest('Invalid safety copy name');
+  return raw;
+}
 
 export function registerBackupRoutes(router: Router, ctx: RuntimeContext): void {
   // 3. Backups & Storage
@@ -116,4 +126,36 @@ export function registerBackupRoutes(router: Router, ctx: RuntimeContext): void 
       await runRestore(res, uploadName, uploadPath);
     })
   );
+
+  // Safety copies in data/backups/safety/ (made before data fixes and restores): download, restore, delete.
+  const safetyFile = (name: string): string => {
+    const target = path.resolve(SAFETY_DIR, name);
+    if (path.dirname(target) !== path.resolve(SAFETY_DIR)) throw AppHttpError.badRequest('Invalid safety copy path');
+    try {
+      if (fs.statSync(target).isFile()) return target;
+    } catch {
+      /* missing file: 404 below */
+    }
+    throw AppHttpError.notFound('Safety copy not found');
+  };
+
+  router.get('/backups/safety/:filename/download', (req: Request, res: Response) => {
+    const target = safetyFile(safetyNameParam(req.params.filename));
+    res.download(target, path.basename(target));
+  });
+
+  router.post(
+    '/backups/safety/:filename/restore',
+    asyncHandler(async (req: Request, res: Response) => {
+      const name = safetyNameParam(req.params.filename);
+      await runRestore(res, name, safetyFile(name));
+    })
+  );
+
+  router.delete('/backups/safety/:filename', (req: Request, res: Response) => {
+    const name = safetyNameParam(req.params.filename);
+    safetyFile(name);
+    if (!deleteSafetyBackup(name)) throw AppHttpError.notFound('Safety copy not found');
+    res.json({ success: true, deleted: name });
+  });
 }

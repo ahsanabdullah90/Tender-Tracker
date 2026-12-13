@@ -813,17 +813,22 @@ describe('Database and Repository Layer', () => {
     });
 
     it('handles backup failures gracefully', async () => {
-      const originalBackup = db.backup;
-      (db as any).backup = vi.fn().mockRejectedValue(new Error('Disk full'));
-      const backupResult = await backupNow();
-      expect(backupResult).toBeNull();
-      (db as any).backup = originalBackup;
+      const realPrepare = db.prepare.bind(db);
+      const spy = vi.spyOn(db, 'prepare').mockImplementation(((sql: string) => {
+        if (sql.startsWith('VACUUM INTO')) throw new Error('Disk full');
+        return realPrepare(sql);
+      }) as typeof db.prepare);
+      try {
+        expect(await backupNow()).toBeNull();
+      } finally {
+        spy.mockRestore();
+      }
     });
 
-    it('prunes daily backups older than 14 days in backupDatabase', async () => {
+    it('rotates out a backup older than 6 months in backupDatabase', async () => {
       const oldBackupPath = path.join(BACKUPS_DIR, 'tender_tracker_backup_old.db');
       fs.writeFileSync(oldBackupPath, 'old backup');
-      const fifteenDaysAgo = Date.now() - 15 * 24 * 60 * 60 * 1000;
+      const fifteenDaysAgo = Date.now() - 200 * 24 * 60 * 60 * 1000;
       fs.utimesSync(oldBackupPath, new Date(fifteenDaysAgo), new Date(fifteenDaysAgo));
 
       const res = await backupDatabase();
@@ -839,7 +844,7 @@ describe('Database and Repository Layer', () => {
       expect(second.skipped).toBe(true);
     });
 
-    it('keeps the plain .db when bundling fails, and skips when only a legacy .db exists', async () => {
+    it('fails cleanly when the bundle cannot be written, and skips when only a legacy .db exists', async () => {
       const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 8);
       const dbFile = path.resolve(BACKUPS_DIR, `tender_tracker_${stamp}.db`);
       const bundleFile = path.resolve(BACKUPS_DIR, `tender_tracker_${stamp}_bundle.zip`);
@@ -847,10 +852,9 @@ describe('Database and Repository Layer', () => {
       fs.rmSync(bundleFile, { recursive: true, force: true });
       fs.mkdirSync(bundleFile); // a folder in the way makes the bundle step fail
       try {
-        const res = await backupDatabase();
-        expect(res.success).toBe(true);
-        expect(res.path).toBe(dbFile);
-        expect(fs.statSync(dbFile).isFile()).toBe(true);
+        expect((await backupDatabase()).success).toBe(false);
+        fs.rmSync(bundleFile, { recursive: true, force: true });
+        fs.writeFileSync(dbFile, 'legacy');
         const again = await backupDatabase();
         expect(again.skipped).toBe(true);
         expect(again.path).toBe(dbFile);
@@ -859,7 +863,6 @@ describe('Database and Repository Layer', () => {
         fs.rmSync(dbFile, { force: true });
       }
     });
-
     it('sorts listBackups in descending order of created_at', async () => {
       const b1 = path.join(BACKUPS_DIR, 'tender_tracker_20261010_manual.db');
       const b2 = path.join(BACKUPS_DIR, 'tender_tracker_20261020_manual.db');
@@ -888,8 +891,11 @@ describe('Database and Repository Layer', () => {
     });
 
     it('returns success: false when backupDatabase throws', async () => {
-      const originalBackup = db.backup;
-      (db as any).backup = vi.fn().mockRejectedValue(new Error('Database locked'));
+      const realPrepare = db.prepare.bind(db);
+      const spy = vi.spyOn(db, 'prepare').mockImplementation(((sql: string) => {
+        if (sql.startsWith('VACUUM INTO')) throw new Error('Database locked');
+        return realPrepare(sql);
+      }) as typeof db.prepare);
       // Remove today's backup file if it exists so it doesn't skip
       const timestamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 8);
       const todayBackup = path.resolve(BACKUPS_DIR, `tender_tracker_${timestamp}.db`);
@@ -897,8 +903,8 @@ describe('Database and Repository Layer', () => {
       fs.rmSync(path.resolve(BACKUPS_DIR, `tender_tracker_${timestamp}_bundle.zip`), { force: true });
 
       const res = await backupDatabase();
+      spy.mockRestore();
       expect(res.success).toBe(false);
-      (db as any).backup = originalBackup;
     });
   });
 

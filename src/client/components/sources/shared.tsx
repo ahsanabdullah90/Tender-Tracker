@@ -7,7 +7,13 @@ import { Panel } from '../../ui';
 export type SourcesTab = 'keywords' | 'portals' | 'vault' | 'data' | 'settings';
 export type SettingsSubTab = 'appearance' | 'ai' | 'alerts' | 'onedrive' | 'storage' | 'danger';
 
-export type { DigestAlertCounts, BackupEntry, StorageSummary } from '../../../shared/storageTypes';
+export type {
+  DigestAlertCounts,
+  BackupEntry,
+  BackupKind,
+  BackupStatus,
+  StorageSummary
+} from '../../../shared/storageTypes';
 
 /** A portal the operator adds by hand from the Portals tab. */
 export interface NewPortalInput {

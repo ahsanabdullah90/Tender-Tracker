@@ -18,12 +18,16 @@ export const BID_FOLDER_SETTING_KEYS = {
   markersCleaned: 'bid_folders_markers_cleaned'
 } as const;
 
-/** `%OneDrive%\DNK Work\Opportunities` when OneDrive is installed, else empty (operator sets it). */
-function defaultBidFolderRoot(): string {
-  const oneDrive = process.env.OneDrive || process.env.OneDriveConsumer || process.env.OneDriveCommercial;
-  return oneDrive ? path.join(oneDrive, 'DNK Work', 'Opportunities') : '';
+/** The operator's OneDrive folder from the environment, or empty when OneDrive is not installed. */
+export function oneDriveRoot(): string {
+  return process.env.OneDrive || process.env.OneDriveConsumer || process.env.OneDriveCommercial || '';
 }
 
+/** `%OneDrive%\DNK Work\Opportunities` when OneDrive is installed, else empty (operator sets it). */
+function defaultBidFolderRoot(): string {
+  const oneDrive = oneDriveRoot();
+  return oneDrive ? path.join(oneDrive, 'DNK Work', 'Opportunities') : '';
+}
 export function getBidFolderSettings(): BidFolderSettings {
   const root = getAppSetting(BID_FOLDER_SETTING_KEYS.root) || defaultBidFolderRoot();
   return {

@@ -74,7 +74,7 @@ describe('Upgrade 4.1: POST /api/backups/:filename/restore', () => {
     const res = await request(app).post(`/api/backups/${encodeURIComponent(bundleName)}/restore`);
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
-    expect(res.body.safetyBackup).toMatch(/_pre_restore\.db$/);
+    expect(res.body.safetyBackup).toMatch(/^pre-restore-.*\.zip$/);
     expect(res.body.vaultFiles).toBe(1);
     expect(res.body.proposalFiles).toBe(1);
 
@@ -87,9 +87,11 @@ describe('Upgrade 4.1: POST /api/backups/:filename/restore', () => {
     );
 
     // The safety copy captured the mutated state and is listed with the other backups.
-    expect(fs.existsSync(path.resolve(BACKUPS_DIR, res.body.safetyBackup))).toBe(true);
+    expect(fs.existsSync(path.resolve(BACKUPS_DIR, 'safety', res.body.safetyBackup))).toBe(true);
     const list = await request(app).get('/api/backups');
-    expect(list.body.some((b: { name: string }) => b.name === res.body.safetyBundle)).toBe(true);
+    expect(
+      list.body.some((b: { name: string; kind: string }) => b.name === res.body.safetyBundle && b.kind === 'safety')
+    ).toBe(true);
     // No staging folders are left behind.
     expect(fs.readdirSync(BACKUPS_DIR).some(f => f.startsWith('.restore-staging'))).toBe(false);
   });

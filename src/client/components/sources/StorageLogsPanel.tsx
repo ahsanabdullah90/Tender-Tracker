@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Download, FileText, History, RotateCw } from 'lucide-react';
+import { Download, FileText, RotateCw } from 'lucide-react';
 import type { SessionLogMeta } from '../../../shared/types';
 import { Button, Chip, Dialog } from '../../ui';
-import { RestoreBackupDialog } from './RestoreBackupDialog';
+import { BackupsSection } from './BackupsSection';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { formatBytes, formatDateTime } from '../../utils/format';
 import { BackupEntry, DataSection, StorageSummary, SETTINGS_SECTIONS_CLASS } from './shared';
@@ -20,15 +20,12 @@ interface StorageLogsPanelProps {
 export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onReload }: StorageLogsPanelProps) {
   const [selectedLog, setSelectedLog] = useState<{ filename: string; content: string } | null>(null);
   const [loadingLog, setLoadingLog] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [pruning, setPruning] = useState(false);
   const [retentionSaving, setRetentionSaving] = useState(false);
   const [retentionRunning, setRetentionRunning] = useState(false);
   const [reconciling, setReconciling] = useState(false);
   const [busyJobId, setBusyJobId] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<'prune' | null>(null);
-  const [restoreTarget, setRestoreTarget] = useState<string | null>(null);
-  const [restoredNotice, setRestoredNotice] = useState<string | null>(null);
 
   const failedJobs = storage?.failed_doc_jobs ?? [];
 
@@ -77,19 +74,6 @@ export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onR
       onMessage(isHttpError ? 'Could not load session log content.' : 'Failed to fetch session log.');
     } finally {
       setLoadingLog(false);
-    }
-  };
-
-  const backUp = async () => {
-    setBusy(true);
-    try {
-      await apiMutate('/api/backups', 'POST');
-      onMessage('Backup created.');
-    } catch {
-      onMessage('Backup failed. Please try again.');
-    } finally {
-      setBusy(false);
-      void onReload();
     }
   };
 
@@ -198,7 +182,7 @@ export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onR
                 <p className="text-xs text-ink-muted">
                   Passed tenders are slimmed 2 minutes after passing (purging dossier files while keeping pipeline
                   records for 10 days post-closing). Unreviewed closed opportunities are automatically cleaned after the
-                  deadline grace period. Backups are retained for 15 days.
+                  deadline grace period.
                 </p>
 
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 pt-2">
@@ -250,62 +234,12 @@ export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onR
           </div>
         </DataSection>
 
-        <DataSection
-          title="Backups"
-          description="A backup (one file with the database, Firm Vault and proposals) is made automatically every day. Backups older than 15 days are removed."
-        >
-          {restoredNotice && (
-            <div
-              role="status"
-              className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface-2 px-4 py-3 text-sm"
-            >
-              <span>{restoredNotice} Reload the app to see the restored data.</span>
-              <Button size="sm" variant="primary" onClick={() => window.location.reload()}>
-                Reload now
-              </Button>
-            </div>
-          )}
-          <Button onClick={backUp} disabled={busy}>
-            {busy ? 'Backing up…' : 'Back up now'}
-          </Button>
-          <div className="mt-4 divide-y divide-line rounded-lg border border-line">
-            {backups.length === 0 ? (
-              <div className="px-4 py-3 text-ink-muted">No backups yet.</div>
-            ) : (
-              backups.map(b => (
-                <div key={b.name} className="flex items-center justify-between gap-3 px-4 py-2.5">
-                  <div className="min-w-0">
-                    <div>{formatDateTime(b.created_at)}</div>
-                    <div className="truncate font-mono text-2xs text-ink-muted">{b.name}</div>
-                    {/\.db$/i.test(b.name) && (
-                      <div className="text-2xs text-ink-muted">Database only (older format)</div>
-                    )}
-                  </div>
-                  <div className="flex shrink-0 items-center gap-3">
-                    <span className="font-mono text-body-sm text-ink-muted">{formatBytes(b.size_bytes)}</span>
-                    {/_bundle\.zip$/i.test(b.name) && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-label={`Restore ${b.name}`}
-                        onClick={() => setRestoreTarget(b.name)}
-                      >
-                        <History className="h-3 w-3" /> Restore
-                      </Button>
-                    )}
-                    <a
-                      href={`/api/backups/${encodeURIComponent(b.name)}/download`}
-                      aria-label={`Download ${b.name}`}
-                      className="inline-flex h-7 items-center gap-1 rounded border border-line bg-surface px-2 text-xs font-semibold hover:bg-surface-2"
-                    >
-                      <Download className="h-3 w-3" /> Download
-                    </a>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </DataSection>
+        <BackupsSection
+          backups={backups}
+          status={storage?.backup_status ?? null}
+          onMessage={onMessage}
+          onReload={onReload}
+        />
 
         <DataSection
           title="Failed document downloads"
@@ -421,17 +355,6 @@ export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onR
           on the portals.
         </p>
       </Dialog>
-
-      <RestoreBackupDialog
-        target={restoreTarget}
-        onClose={() => setRestoreTarget(null)}
-        onRestored={(target, safetyBackup) => {
-          setRestoredNotice(`Restored ${target}. Safety copy saved as ${safetyBackup}.`);
-          onMessage('Backup restored.');
-          setRestoreTarget(null);
-          void onReload();
-        }}
-      />
 
       <Dialog
         open={Boolean(selectedLog)}

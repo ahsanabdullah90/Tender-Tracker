@@ -7,7 +7,7 @@
 - **Commands**: `npm run dev` (server + Vite), `npm run verify` (full gate: type checks, oxlint, Prettier, builds, Vitest), `npm run format`. Cheap tests: `npx vitest run <file>`, `npx vitest related <src file> --run` (tests that import it), `npm run test:server` (unit, db, api), `npm run test:scraper`, `npm run test:ui` (jsdom). UI changes: `npm run test:visual`, `npm run test:a11y`.
 - **Verify once**: while working, run only the tests you touch. Run `npm run verify` once at the end; after a failure re-run only what failed.
 - **Sample data**: `npm run seed:sample` builds `data-sample/`; run with `$env:TENDER_DATA_DIR="data-sample"; $env:PORT="3001"; npm run dev`.
-- **Runtime data**: `data/` is the operator's live database, secrets, logins and documents (gitignored). Never commit, delete, reset or print it, and never read `data/secret.key` or `data/sessions/`. Tests use a temporary `TENDER_DATA_DIR`.
+- **Runtime data**: `data/` is the operator's live database, secrets, logins and documents (gitignored). Never commit, delete, reset or print it, and never read `data/secret.key` or `data/sessions/`. Tests use a temporary `TENDER_DATA_DIR`. Before changing live data, take a safety copy with `npm run backup:safety -- <label>`.
 - **File size (GOV-10)**: every `.ts`/`.tsx` file under `src/` stays at or below 500 lines; split a module instead of adding to the (empty) allowlist in `tests/unit/file-size-governance.test.ts`.
 - **Removed on purpose**: Shortlist, RSS feeds and Telegram alerts (2026-12-05). Do not bring back them, their settings, tables, endpoints or UI unless the owner asks.
 - **Folder guides**: `src/client/`, `src/server/scrapers/` and `tests/` each have an `AGENTS.md` with extra rules.

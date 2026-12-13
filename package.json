@@ -20,6 +20,7 @@
     "format:check": "prettier --check --cache \"src/**/*.{ts,tsx,css}\" server.ts \"tests/**/*.{ts,tsx}\" \"scripts/**/*.ts\" \"*.config.ts\"",
     "verify": "tsx scripts/verify.ts",
     "seed:sample": "tsx scripts/seed-sample.ts",
+    "backup:safety": "tsx scripts/backup-safety.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:server": "vitest run tests/unit tests/db tests/api",
