@@ -1,6 +1,7 @@
 import { Tender, OpportunityStatus } from '../../../shared/types';
 import { DEFAULT_USD_TO_PKR_RATE, parseEstimatedValue } from '../../utils/format';
 import { WEEK_WINDOW_MS } from '../../utils/deadlineWindows';
+import { DEADLINE_STATUSES } from '../today/todayData';
 
 /** Pipeline stages, board columns, win rate and status-move rules shared by the board and Gantt views. */
 
@@ -94,6 +95,8 @@ export function computePipelineAnalytics(
   const submittedCount = working.filter(t => t.pipeline_status === 'Submitted').length;
   const rate = winRate(working);
   const closing7dCount = activeBids.filter(t => {
+    // Same stages as the Today card and the Today tile: a Submitted bid no longer has a deadline to meet.
+    if (!DEADLINE_STATUSES.includes(t.pipeline_status)) return false;
     if (!t.closing_date) return false;
     const ms = new Date(t.closing_date).getTime();
     return Number.isFinite(ms) && ms >= nowMs && ms <= nowMs + WEEK_WINDOW_MS;

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { CalendarPlus } from 'lucide-react';
 import { Tender } from '../../../shared/types';
 import { EmptyState, Panel } from '../../ui';
@@ -24,6 +24,7 @@ const GANTT_LABEL_COL = 'grid-cols-[15rem_1fr]';
 function GanttRow({ tender: t, onOpen, onSetResultDate, pct, inAxis }: GanttRowProps) {
   const stage = stageOf(t.pipeline_status)!;
   const [editing, setEditing] = useState(false);
+  const skipSave = useRef(false);
   const from = new Date(t.publish_date || t.created_at).getTime();
   const resultAt = t.result_expected_date ? new Date(t.result_expected_date).getTime() : null;
   const closeAt = t.closing_date ? new Date(t.closing_date).getTime() : null;
@@ -61,15 +62,19 @@ function GanttRow({ tender: t, onOpen, onSetResultDate, pct, inAxis }: GanttRowP
                 autoFocus
                 aria-label={`Expected result date for ${t.title}`}
                 defaultValue={t.result_expected_date?.slice(0, 10) ?? ''}
-                onChange={e => {
-                  if (e.target.value) {
-                    onSetResultDate(t.id, e.target.value);
-                    setEditing(false);
-                  }
+                onBlur={e => {
+                  // Save when the field is left, not on the first keystroke of a typed date.
+                  const value = e.currentTarget.value;
+                  const cancelled = skipSave.current;
+                  skipSave.current = false;
+                  if (!cancelled && value && value !== (t.result_expected_date?.slice(0, 10) ?? ''))
+                    onSetResultDate(t.id, value);
+                  setEditing(false);
                 }}
-                onBlur={() => setEditing(false)}
                 onKeyDown={e => {
+                  if (e.key === 'Enter') e.currentTarget.blur();
                   if (e.key === 'Escape') {
+                    skipSave.current = true;
                     e.stopPropagation();
                     setEditing(false);
                   }

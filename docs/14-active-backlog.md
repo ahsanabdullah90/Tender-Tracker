@@ -11,6 +11,7 @@ This document tracks **open work and active operational monitoring**. All histor
 **Open now (code):**
 
 - **Keyword save races (`A1-4` to `A1-6`):** merged 2026-12-13; details in `docs/12`.
+- **Client audit fixes A4-1 to A4-6:** merged 2026-12-13; details in `docs/12`.
 - **December audit, batches 5-7:** merged into `main` 2026-12-13; details in `docs/12`. Follow-ups merged 2026-12-13: DA-17 (backups keep only the verified bundle; the Settings list labels older loose `.db` rows, which age out with the 15-day prune) and the Gemini part of AI-9 (Gemini cooldowns use the shared store). The wider text/vision transport merge from AI-9 is left out on purpose. Plan: [`docs/plans/2026-12-13-items-2-5.md`](plans/2026-12-13-items-2-5.md).
 
 **Operator checks (the app was restarted on 2026-12-11, so migrations `v18` to `v22` and the SPPRA clean-up have run):**

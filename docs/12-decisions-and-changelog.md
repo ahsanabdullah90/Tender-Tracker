@@ -130,6 +130,7 @@
 
 ### Version 1.9.0 (November 13 – December 13, 2026)
 
+- **Client audit fixes A4-1 to A4-6 (December 13, 2026, merged 2026-12-13)**: a stale Settings chunk after a rebuild is retried, then the page reloads once (`utils/lazyWithRetry.ts`, sessionStorage guard) instead of showing the error screen. The Today tile, the Today card and the Pipeline 7-day figure all count only `DEADLINE_STATUSES` (Submitted no longer counts). The Pass toast names the tender again, and its Restore button disappears after 2 minutes even while the toast is hovered (`expiresAt` on a toast action). Settings forms keep edits made during a save, lock their fields while saving or before the stored values load, and clear the draft only if it still equals what was saved. The Gantt result date saves on blur or Enter, not the first change.
 - **Gemini on the shared cooldown (December 13, 2026, merged 2026-12-13; audit AI-9, Gemini part)**: `geminiClient.ts` no longer keeps its own cooldown map. Gemini models rest in the same store as the other engines (`textAiState.ts`: `setTextAiModelCooldown`, `clearTextAiCooldownScope`, keys prefixed `gemini:` so a Gemini name never collides with another engine's). Durations, model order and the "all models cooling down" skip are unchanged; a new API key still clears only the Gemini cooldowns. The wider merge of the text and vision request loops is left out on purpose.
 
 - **December audit batches 5-7 (December 13, 2026, branch `claude/project-thread-5urixf`, merged into `main` 2026-12-13)**:

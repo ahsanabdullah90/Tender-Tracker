@@ -39,9 +39,14 @@ export function useSettingsForm<T extends Record<string, unknown>>({
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
 
-  const set = (update: (f: T) => T) => setDraft(update(form));
+  /** Inputs lock while saving or before the saved values have loaded, so defaults are never saved over stored values. */
+  const disabled = saving || !enabled;
+
+  const set = (update: (f: T) => T) => setDraft(d => update(d ?? saved));
 
   const submit = async () => {
+    if (disabled) return;
+    const submitted = form;
     const problem = validate?.(form) ?? null;
     if (problem) {
       onMessage(problem);
@@ -49,10 +54,11 @@ export function useSettingsForm<T extends Record<string, unknown>>({
     }
     setSaving(true);
     try {
-      await save(form);
+      await save(submitted);
       onMessage(successMessage);
       await onReload();
-      setDraft(null);
+      // Keep any edit made while saving; clear the draft only when it still equals what was saved.
+      setDraft(d => (d && (Object.keys(submitted) as (keyof T)[]).every(key => d[key] === submitted[key]) ? null : d));
     } catch (err) {
       onMessage(errorMessageOf(err, failureMessage));
     } finally {
@@ -60,5 +66,5 @@ export function useSettingsForm<T extends Record<string, unknown>>({
     }
   };
 
-  return { form, set, dirty, saving, submit };
+  return { form, set, dirty, saving, disabled, submit };
 }
