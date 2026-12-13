@@ -14,7 +14,7 @@
 
 ## 1. File Placement & Root Hygiene Rules
 
-- **Root Directory**: only build and tooling configs, `index.html`, the guides (`README.md`, `AGENTS.md`, `CLAUDE.md`, `.env.example`), the thin launcher `server.ts`, and the Windows launchers (`start-tender-tracker.bat`, `Launch Tender Tracker.lnk`). No images, dumps or scratch files.
+- **Root Directory**: only build and tooling configs, `index.html`, the guides (`README.md`, `STATUS.md`, `AGENTS.md`, `CLAUDE.md`, `.env.example`), the thin launcher `server.ts`, and the Windows launchers (`start-tender-tracker.bat`, `Launch Tender Tracker.lnk`). No images, dumps or scratch files.
 - **Brand Assets**: logos live in `public/brand/`, favicons in `public/`.
 - **Layers**: server imports run one way, `shared -> domain -> db -> services -> scrapers -> runtime -> routes` (`GOV-9`). [`docs/02-architecture-and-stack.md`](docs/02-architecture-and-stack.md) is the full module inventory.
 - **Routes**: in `src/server/routes/*.routes.ts` (or helper modules they call), validated with `validation.ts`, errors via `httpErrors.ts`, registered in `src/server/routes/index.ts`. Never in `server.ts`.
@@ -90,6 +90,7 @@ Every code revision must update its matching documentation in the **same commit*
 
 ### Keeping the docs current (every edit, commit and merge)
 
+0. **Update `STATUS.md` every time.** Every commit or PR that builds, plans, starts or finishes work updates the root [`STATUS.md`](STATUS.md) (Built, Planned, Now) in the same commit. It is the shared status every agent can read; updating the Notion overview page is optional, only for agents that have the Notion connector.
 1. **Docs travel with the change.** The commit that changes behaviour also updates the rows above. If a change needs no doc update, the commit message says `Docs: none needed`.
 2. **Fix the sentence that became wrong.** Docs `01`-`11`, `13`, `15` and `README.md` describe the app as it is now, so edit them in place. History goes only in `docs/12` (one entry per change) and open or finished work in `docs/14` §0.
 3. **Search before you commit.** When you rename, move or remove a file, function, setting key, environment variable, endpoint or UI label, search `docs/`, `README.md`, `AGENTS.md` and `.env.example` for the old name and fix every hit.

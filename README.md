@@ -97,7 +97,7 @@ npm run build
 
 ## Documentation
 
-Full architectural and operational documentation is available in the [`docs/`](./docs) directory:
+What is built, planned and in progress right now: [`STATUS.md`](./STATUS.md). Full architectural and operational documentation is available in the [`docs/`](./docs) directory:
 
 - [01. Overview & Business Context](./docs/01-overview.md)
 - [02. Architecture & Technology Stack](./docs/02-architecture-and-stack.md)
