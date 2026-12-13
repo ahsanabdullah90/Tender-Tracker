@@ -122,6 +122,36 @@ function contentTokens(title: string): Set<string> {
   );
 }
 
+/** Different lot, package, phase or part identifiers are separate contracts and must stay distinct. */
+export function lotsDiffer(a: string, b: string): boolean {
+  const lotPattern = /\b(?:lot|package|pkg|phase|part)\s*[-:]?\s*([0-9a-z]+)\b/gi;
+  const lotsA = new Set([...a.matchAll(lotPattern)].map(m => m[1].toLowerCase()));
+  const lotsB = new Set([...b.matchAll(lotPattern)].map(m => m[1].toLowerCase()));
+  return (
+    lotsA.size > 0 && lotsB.size > 0 && ([...lotsA].some(l => !lotsB.has(l)) || [...lotsB].some(l => !lotsA.has(l)))
+  );
+}
+
+/**
+ * A portal re-publishing its own tender (EPADS issues a new listing id, often with a corrected
+ * title or a new deadline, under the same reference): same portal, same strong reference, same
+ * organisation and no differing lot. Such a listing is the same tender even when one word of the
+ * title changed ("550 WP" -> "640 WP"), so the title test does not apply (DED-8).
+ */
+export function isSamePortalRepublish(
+  candidate: { title: string; organization: string; portalId?: string | null },
+  existing: { title: string; organization: string; portal_id?: string | null },
+  referenceNorm: string
+): boolean {
+  return (
+    Boolean(candidate.portalId) &&
+    candidate.portalId === existing.portal_id &&
+    isStrongNormalizedReference(referenceNorm) &&
+    !lotsDiffer(candidate.title, existing.title) &&
+    effectiveOrgSimilarity(candidate.organization, existing.organization) >= 0.8
+  );
+}
+
 /**
  * True when two titles follow the same wording but each swaps in its own one or two content words
  * ("Supply of Laptops" / "Supply of Printers", "... Lahore Office" / "... Multan Office"): such
@@ -131,17 +161,7 @@ function contentTokens(title: string): Set<string> {
  * three or more words of its own and only the semantic tier can judge (docs/16 A3).
  */
 export function titlesAreDistinguishable(a: string, b: string): boolean {
-  // Different lot, package, phase, or part identifiers are separate contracts and must stay distinct
-  const lotPattern = /\b(?:lot|package|pkg|phase|part)\s*[-:]?\s*([0-9a-z]+)\b/gi;
-  const lotsA = new Set([...a.matchAll(lotPattern)].map(m => m[1].toLowerCase()));
-  const lotsB = new Set([...b.matchAll(lotPattern)].map(m => m[1].toLowerCase()));
-  if (
-    lotsA.size > 0 &&
-    lotsB.size > 0 &&
-    ([...lotsA].some(l => !lotsB.has(l)) || [...lotsB].some(l => !lotsA.has(l)))
-  ) {
-    return true;
-  }
+  if (lotsDiffer(a, b)) return true;
 
   const ta = contentTokens(a);
   const tb = contentTokens(b);
@@ -249,7 +269,11 @@ export function findCanonicalMatch(candidate: {
     const strongReference = isStrongNormalizedReference(refNorm);
     for (const existing of findTendersByReferenceNorm(refNorm)) {
       if (excludeId && existing.id === excludeId) continue;
-      if (titlesAreDistinguishable(candidate.title, existing.title)) continue;
+      if (
+        !isSamePortalRepublish({ ...candidate, portalId }, existing, refNorm) &&
+        titlesAreDistinguishable(candidate.title, existing.title)
+      )
+        continue;
       const corroborated =
         strongReference ||
         effectiveOrgSimilarity(candidate.organization, existing.organization) >= 0.5 ||

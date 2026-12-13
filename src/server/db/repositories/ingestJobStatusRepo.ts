@@ -131,7 +131,7 @@ export function getDocumentQueueCounts(): DocumentQueueCounts {
  * `document_ingest_jobs` and `cached_dossiers` (e.g. a tender left at 'pending' with 0 jobs, or
  * at 'none' despite already having cached dossiers). Returns how many rows were reconciled.
  */
-export function reconcileStaleTenderDocFetchStatuses(): number {
+export function reconcileStaleTenderDocFetchStatuses(resetToNone?: string[]): number {
   const candidates = db
     .prepare(
       `
@@ -164,6 +164,7 @@ export function reconcileStaleTenderDocFetchStatuses(): number {
       }
       if (expected !== row.doc_fetch_status) {
         reconciled += setStatus.run(expected, row.id).changes;
+        if (expected === 'none') resetToNone?.push(row.id);
       }
     }
   });

@@ -29,10 +29,10 @@ describe('Keyword health signals (MATCH-11)', () => {
   });
   afterEach(cleanup);
 
-  it('flags old groups with no new match, words that flood the Inbox, and filtered rows with a wanted word', () => {
+  it('flags old groups with no new match, words that flood the Inbox, and filtered rows with a wanted word', async () => {
     saveDomainTrack({ name: 'Works', positive_keywords: ['maintenance'], negative_keywords: [] }, { rescore: false });
     saveDomainTrack({ name: 'Quiet', positive_keywords: ['lms'], negative_keywords: [] }, { rescore: false });
-    applyKeywordChanges([
+    await applyKeywordChanges([
       { type: 'save', track: { name: 'Brand new', positive_keywords: ['ai'], negative_keywords: [] } }
     ]);
     for (let i = 0; i < 24; i++) insertInboxTender(i, i < 15 ? ['maintenance'] : ['repair'], ['Works']);

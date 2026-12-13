@@ -1,8 +1,8 @@
 import { isDirectDocumentUrl, isDownloadableCandidateUrl } from '../../shared/documentUtils.js';
-import { CachedDossier } from '../../shared/types.js';
+import type { CachedDossier, Tender } from '../../shared/types.js';
 import { RawScrapedItem } from './portalParsers.js';
 import { PortalDefinition, isStatutoryPortalId } from '../domain/portalList.js';
-import { findCanonicalMatch } from '../services/deduplicator.js';
+import { findCanonicalMatch, type DuplicateMatchResult } from '../services/deduplicator.js';
 import {
   formatClosingDate,
   normalizeExtractedDate,
@@ -67,6 +67,28 @@ export { holdForDocumentScope } from './ingest/ingestScope.js';
 export { isDirectDocumentUrl, isDownloadableCandidateUrl };
 export { UPFRONT_MAX_DOCS };
 
+/**
+ * Whether a listing matched to a stored tender may move its deadline (docs/16 A4): a reference
+ * match may, except when the same portal still lists an older publication of the tender with an
+ * earlier date, which must not flag the re-published tender for review on every scan; a statutory
+ * listing may fill a deadline an agency row lacks.
+ */
+function trustsMatchedListingDeadline(
+  tier: DuplicateMatchResult['tier'],
+  existing: Tender,
+  item: RawScrapedItem,
+  portal: PortalDefinition
+): boolean {
+  if (tier === 'reference') {
+    const olderPublication =
+      existing.portal_id === portal.id &&
+      Boolean(existing.closing_date && item.closingDate) &&
+      new Date(item.closingDate!).getTime() < new Date(existing.closing_date!).getTime();
+    return !olderPublication;
+  }
+  return isStatutoryPortalId(portal.id) && !isStatutoryPortalId(existing.portal_id) && !existing.closing_date;
+}
+
 export async function processAndSaveTender(
   rawItem: RawScrapedItem,
   portal: PortalDefinition,
@@ -117,9 +139,7 @@ export async function processAndSaveTender(
       const existing = getTenderById(preHoldMatch.matchedTenderId);
       if (existing) {
         return applyRescanToExistingTender(existing, item, portal, candidates, {
-          trustListingDeadline:
-            preHoldMatch.tier === 'reference' ||
-            (isStatutoryPortalId(portal.id) && !isStatutoryPortalId(existing.portal_id) && !existing.closing_date)
+          trustListingDeadline: trustsMatchedListingDeadline(preHoldMatch.tier, existing, item, portal)
         });
       }
     }
@@ -150,9 +170,7 @@ export async function processAndSaveTender(
     const existing = getTenderById(dedupMatch.matchedTenderId);
     if (existing) {
       return applyRescanToExistingTender(existing, item, portal, candidates, {
-        trustListingDeadline:
-          dedupMatch.tier === 'reference' ||
-          (isStatutoryPortalId(portal.id) && !isStatutoryPortalId(existing.portal_id) && !existing.closing_date)
+        trustListingDeadline: trustsMatchedListingDeadline(dedupMatch.tier, existing, item, portal)
       });
     }
   }

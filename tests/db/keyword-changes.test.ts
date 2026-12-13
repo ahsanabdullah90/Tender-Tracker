@@ -75,7 +75,7 @@ describe('Keyword change preview, history and undo (MATCH-8)', () => {
     expect(getFilteredTender(`${PREFIX}sooner`)).toBeNull();
     expect(listKeywordChanges()).toEqual([]);
 
-    const applied = applyKeywordChanges([solar(id, ['medical'])]);
+    const applied = await applyKeywordChanges([solar(id, ['medical'])]);
     expect(applied).toMatchObject({ success: true, ids: [id], hidden: 2, returned: 0 });
     expect(status(`${PREFIX}sooner`)).toBe('awaiting_scope');
     expect(status(`${PREFIX}opened`)).toBe('ready');
@@ -105,7 +105,7 @@ describe('Keyword change preview, history and undo (MATCH-8)', () => {
     expect(getAllDomainTracks().map(t => t.name)).toEqual(['Solar']);
     expect(db.prepare('SELECT 1 FROM tenders WHERE id = ?').get(`${PREFIX}listed`)).toBeUndefined();
 
-    expect(applyKeywordChanges([change]).returned).toBe(2);
+    expect((await applyKeywordChanges([change])).returned).toBe(2);
     expect(status(`${PREFIX}listed`)).toBe('ready');
   });
 
@@ -120,11 +120,11 @@ describe('Keyword change preview, history and undo (MATCH-8)', () => {
   });
 
   it('records each change with the group before and after, and skips a save that changes nothing', async () => {
-    const created = applyKeywordChanges([solar(undefined)]);
+    const created = await applyKeywordChanges([solar(undefined)]);
     const id = created.ids[0];
     insertTender(`${PREFIX}med`, 'Solar system for the medical complex');
-    applyKeywordChanges([solar(id, ['medical', 'hospital'])]);
-    const unchanged = applyKeywordChanges([solar(id, ['medical', 'hospital'])]);
+    await applyKeywordChanges([solar(id, ['medical', 'hospital'])]);
+    const unchanged = await applyKeywordChanges([solar(id, ['medical', 'hospital'])]);
 
     expect(unchanged.changeId).toBe('');
     const history = listKeywordChanges();
@@ -162,12 +162,12 @@ describe('Keyword change preview, history and undo (MATCH-8)', () => {
   });
 
   it('undoes a change: the group returns to how it was and its tenders come back', async () => {
-    const id = applyKeywordChanges([solar(undefined)]).ids[0];
+    const id = (await applyKeywordChanges([solar(undefined)])).ids[0];
     insertTender(`${PREFIX}med`, 'Solar system for the medical complex');
-    const change = applyKeywordChanges([solar(id, ['medical'])]);
+    const change = await applyKeywordChanges([solar(id, ['medical'])]);
     expect(status(`${PREFIX}med`)).toBe('awaiting_scope');
 
-    const undone = undoKeywordChange(change.changeId);
+    const undone = await undoKeywordChange(change.changeId);
 
     expect(undone).toMatchObject({ success: true, hidden: 0, returned: 1 });
     expect(getAllDomainTracks()[0].negative_keywords).toEqual([]);
@@ -179,18 +179,18 @@ describe('Keyword change preview, history and undo (MATCH-8)', () => {
     expect(history[1].undone_at).not.toBeNull();
     // The first change is the latest live one again, so it can be undone too.
     expect(history[2]).toMatchObject({ summary: 'Added "Solar"', canUndo: true });
-    expect(() => undoKeywordChange(change.changeId)).toThrow(KeywordChangeError);
-    expect(() => undoKeywordChange('nope')).toThrow('no longer in the history');
+    await expect(undoKeywordChange(change.changeId)).rejects.toThrow(KeywordChangeError);
+    await expect(undoKeywordChange('nope')).rejects.toThrow('no longer in the history');
   });
 
   it('undoes a delete by restoring the group with the same id and words', async () => {
-    const id = applyKeywordChanges([solar(undefined, ['geyser'])]).ids[0];
+    const id = (await applyKeywordChanges([solar(undefined, ['geyser'])])).ids[0];
     insertTender(`${PREFIX}pump`, 'Solar pump for the canal');
-    const deleted = applyKeywordChanges([{ type: 'delete', id }]);
+    const deleted = await applyKeywordChanges([{ type: 'delete', id }]);
     expect(getAllDomainTracks()).toEqual([]);
     expect(status(`${PREFIX}pump`)).toBe('awaiting_scope');
 
-    undoKeywordChange(deleted.changeId);
+    await undoKeywordChange(deleted.changeId);
 
     expect(getAllDomainTracks()[0]).toMatchObject({
       id,
@@ -202,11 +202,11 @@ describe('Keyword change preview, history and undo (MATCH-8)', () => {
   });
 
   it('applies several changes as one entry and undoes them together', async () => {
-    const solarId = applyKeywordChanges([solar(undefined)]).ids[0];
+    const solarId = (await applyKeywordChanges([solar(undefined)])).ids[0];
     insertTender(`${PREFIX}pump`, 'Solar pump for the canal');
     insertTender(`${PREFIX}lms`, 'Learning management system for colleges', { viewed: 1 });
 
-    const batch = applyKeywordChanges(
+    const batch = await applyKeywordChanges(
       [
         { type: 'delete', id: solarId },
         {
@@ -221,20 +221,20 @@ describe('Keyword change preview, history and undo (MATCH-8)', () => {
     expect(getAllDomainTracks().map(t => t.name)).toEqual(['EdTech']);
     expect(status(`${PREFIX}pump`)).toBe('awaiting_scope');
 
-    undoKeywordChange(batch.changeId);
+    await undoKeywordChange(batch.changeId);
 
     expect(getAllDomainTracks().map(t => t.name)).toEqual(['Solar']);
     expect(status(`${PREFIX}pump`)).toBe('ready');
   });
 
   it('refuses a name another group already has, and saves nothing', async () => {
-    applyKeywordChanges([solar(undefined)]);
+    await applyKeywordChanges([solar(undefined)]);
     const clash: KeywordChangeRequest = {
       type: 'save',
       track: { name: ' solar ', positive_keywords: ['pv'], negative_keywords: [] }
     };
 
-    expect(() => applyKeywordChanges([clash])).toThrow('A domain named "Solar" already exists.');
+    await expect(applyKeywordChanges([clash])).rejects.toThrow('A domain named "Solar" already exists.');
     await expect(previewKeywordChanges([clash])).rejects.toThrow(KeywordChangeError);
     expect(getAllDomainTracks()).toHaveLength(1);
     expect(listKeywordChanges()).toHaveLength(1);
@@ -250,7 +250,7 @@ describe('Keyword change preview, history and undo (MATCH-8)', () => {
       use_common_ignore: 1,
       is_active: 0
     });
-    applyKeywordChanges([
+    await applyKeywordChanges([
       {
         type: 'save',
         track: { id, name: 'Works', positive_keywords: ['construction', 'repair'], negative_keywords: [] }
@@ -265,7 +265,7 @@ describe('Keyword change preview, history and undo (MATCH-8)', () => {
   });
 
   it('changes the common ignore list through preview, history and undo', async () => {
-    applyKeywordChanges([
+    await applyKeywordChanges([
       {
         type: 'save',
         track: { name: 'Solar', positive_keywords: ['solar'], negative_keywords: [], use_common_ignore: 1 }
@@ -278,12 +278,12 @@ describe('Keyword change preview, history and undo (MATCH-8)', () => {
     expect((await previewKeywordChanges([change])).leaving.count).toBe(1);
     expect(getCommonIgnoreWords()).toEqual([]);
 
-    const result = applyKeywordChanges([change]);
+    const result = await applyKeywordChanges([change]);
     expect(result.hidden).toBe(1);
     expect(status(`${PREFIX}school`)).toBe('ready');
     expect(listKeywordChanges()[0].summary).toBe('Changed "Common ignore list": added ignore words geyser');
 
-    undoKeywordChange(result.changeId);
+    await undoKeywordChange(result.changeId);
     expect(getCommonIgnoreWords()).toEqual([]);
     expect(status(`${PREFIX}geyser`)).toBe('ready');
   });
