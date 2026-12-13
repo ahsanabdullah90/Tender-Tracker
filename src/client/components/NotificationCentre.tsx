@@ -4,6 +4,7 @@ import type { CorrigendumLog, PortalHealth } from '../../shared/types';
 import { describeAlertChange } from '../../shared/alerts';
 import { isPortalOffline } from '../utils/format';
 import { Button, Flyout, HIT_AREA_32_CLASS } from '../ui';
+import { SECTION_LABEL_CLASS } from '../ui/panels';
 
 /*
   Notification centre: one bell in each page header for portal problems;
@@ -27,7 +28,7 @@ interface NotificationCentreProps {
 
 function GroupHeading({ children, count }: { children: ReactNode; count: number }) {
   return (
-    <h3 className="flex items-center gap-2 px-2 pb-1 pt-2 text-xs font-bold uppercase tracking-wider text-ink-muted">
+    <h3 className={`flex items-center gap-2 px-2 pb-1 pt-2 ${SECTION_LABEL_CLASS}`}>
       {children}
       <span className="font-mono">{count}</span>
     </h3>
@@ -206,8 +207,9 @@ export function HitlBanner({
           <AlertOctagon aria-hidden="true" className="h-4 w-4 shrink-0" />
           <span>
             <strong>Action needed:</strong> Human verification required on{' '}
-            {hitlPortals.map(p => p.portal_name).join(', ')}. Background scan paused until you verify and close the
-            browser window.
+            {hitlPortals.map(p => p.portal_name).join(', ')}. Scans of{' '}
+            {hitlPortals.length === 1 ? 'this portal are' : 'these portals are'} paused until you verify and close the
+            browser window. Other portals keep scanning.
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">

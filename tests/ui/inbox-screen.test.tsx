@@ -1,6 +1,6 @@
 import { AlertsNavProvider } from '../../src/client/components/alerts/AlertsContext.js';
 import { describe, it, expect, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { InboxScreen, asList } from '../../src/client/components/InboxScreen.js';
 import type { Tender, DomainTrack } from '../../src/shared/types.js';
@@ -1048,7 +1048,7 @@ describe('InboxScreen component', () => {
         el.getAttribute('data-tender-id')
       );
       expect(rows[0]).toBe('t-flag');
-      expect(screen.getAllByText('Review').length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByText('Check change').length).toBeGreaterThanOrEqual(1);
 
       await user.click(screen.getAllByText('Flagged Solar Tender')[0]);
       expect(screen.getByRole('alert')).toHaveTextContent('A corrigendum moved the deadline earlier');
@@ -1084,7 +1084,7 @@ describe('InboxScreen component', () => {
       vi.unstubAllGlobals();
     });
 
-    it('Plan A & B: filters Inbox by Closing <=48h toggle and renders collapsible Go / No-Go Bid Brief', async () => {
+    it('Plan A & B: filters Inbox by Closing within 3 days toggle and renders collapsible Go / No-Go Bid Brief', async () => {
       const user = userEvent.setup();
       const urgentTender: Tender = {
         ...sampleTenders[0],
@@ -1110,8 +1110,8 @@ describe('InboxScreen component', () => {
 
       const { container } = render(<InboxScreen {...baseProps} tenders={[urgentTender, laterTender]} />);
 
-      // Closing <=48h toggle filters list to urgent item only
-      const urgentBtn = screen.getByRole('button', { name: /Closing (?:≤|<=)48h/i });
+      // Closing within 3 days toggle filters list to urgent item only
+      const urgentBtn = screen.getByRole('button', { name: /Closing within 3 days/i });
       expect(urgentBtn).toHaveTextContent('(1)');
       await user.click(urgentBtn);
 
@@ -1333,11 +1333,11 @@ describe('InboxScreen component', () => {
       const watchingPill = screen.getByRole('button', { name: /Watching \(2\)/i });
       expect(watchingPill).toBeInTheDocument();
 
-      // 3. For tight deadline tender (<= 5 days), button displays "Watch for Extension (!)"
-      const watchBtn = screen.getByRole('button', { name: /Watch for Extension \(!\)/i });
+      // 3. Watch button uses the plain label; urgency shows only on the deadline chip
+      const watchBtn = screen.getByRole('button', { name: /^Watch for extension$/i });
       expect(watchBtn).toBeInTheDocument();
 
-      // Click "Watch for Extension (!)" triggers onStatusChange with 'Watching'
+      // Click "Watch for extension" triggers onStatusChange with 'Watching'
       await user.click(watchBtn);
       expect(onStatusChange).toHaveBeenCalledWith(
         't-watch-1',
@@ -1354,7 +1354,7 @@ describe('InboxScreen component', () => {
       expect(screen.getByRole('button', { name: /^Watching$/i })).toBeInTheDocument();
     });
 
-    it('updates Result expected via onSetResultDate without overwriting unsaved notes and notifies onTenderDeleted on closed-tender cleanup', async () => {
+    it('hides Result expected on Inbox tenders, keeps unsaved notes and notifies onTenderDeleted on closed-tender cleanup', async () => {
       const user = userEvent.setup();
       const onSaveNotes = vi.fn().mockResolvedValue(undefined);
       const onSetResultDate = vi.fn().mockResolvedValue(undefined);
@@ -1409,9 +1409,9 @@ describe('InboxScreen component', () => {
         await user.type(notesArea, 'Unsaved note');
         expect(onSaveNotes).not.toHaveBeenCalled();
 
-        const dateInput = screen.getByLabelText(/Result expected/i);
-        fireEvent.change(dateInput, { target: { value: '2026-12-20' } });
-        expect(onSetResultDate).toHaveBeenCalledWith('t-res-safe-1', '2026-12-20');
+        // Result expected appears only from Submitted onwards, never on an Inbox tender.
+        expect(screen.queryByLabelText(/Result expected/i)).not.toBeInTheDocument();
+        expect(onSetResultDate).not.toHaveBeenCalled();
         expect(onSaveNotes).not.toHaveBeenCalled();
 
         await user.click(screen.getByRole('button', { name: /Delete now/i }));

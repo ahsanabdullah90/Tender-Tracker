@@ -23,6 +23,7 @@ import type { ThemePref } from '../theme';
 import { useEscape, useModalFocusTrap } from '../ui';
 import { apiJson } from '../utils/apiClient';
 import type { Section } from './AppShell';
+import { SECTION_LABEL_CLASS } from '../ui/panels';
 
 /** One action in the palette. `keywords` are extra words that should find it. */
 export interface PaletteCommand {
@@ -289,7 +290,7 @@ export function CommandPalette(props: CommandPaletteProps) {
             <li key={g.name} role="presentation">
               <div
                 id={`${baseId}-group-${g.name.replace(/\W+/g, '')}`}
-                className="px-2 pb-1 pt-2 text-2xs font-bold uppercase tracking-wider text-ink-muted"
+                className={`px-2 pb-1 pt-2 ${SECTION_LABEL_CLASS}`}
                 aria-hidden="true"
               >
                 {g.name}

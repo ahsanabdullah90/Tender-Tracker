@@ -4,6 +4,7 @@ import { Tender } from '../../../shared/types';
 import { EmptyState, Panel } from '../../ui';
 import { useTick } from '../inbox';
 import { DAY, isOutcome, stageOf } from './pipelineModel';
+import { SECTION_LABEL_CLASS } from '../../ui/panels';
 
 /** Gantt view of the pipeline: per-tender timeline rows on a 5, 8 or 12 week axis. */
 
@@ -204,7 +205,7 @@ export function Gantt({ tenders, onOpen, onSetResultDate }: GanttProps) {
         {dated.map(row)}
         {undated.length > 0 && (
           <>
-            <div className="border-b border-line bg-surface-2 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-ink-muted">
+            <div className={`border-b border-line bg-surface-2 px-4 py-1.5 ${SECTION_LABEL_CLASS}`}>
               No deadline stated
             </div>
             {undated.map(row)}

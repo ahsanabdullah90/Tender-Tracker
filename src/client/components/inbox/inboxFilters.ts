@@ -6,6 +6,7 @@ import {
   type LearnedPriorityAffinities,
   type PriorityWeights
 } from './priority';
+import { closesWithin, SOON_WINDOW_MS } from '../../utils/deadlineWindows';
 
 /** Tender and unread counts per portal, for the Inbox Portal dropdown. */
 export interface PortalSummaryItem {
@@ -23,7 +24,6 @@ export interface PortalSummaryItem {
 export type InboxSortBy = 'urgency' | 'priority' | 'score' | 'fit' | 'newest';
 
 const DAY_MS = 86_400_000;
-const URGENT_WINDOW_MS = 48 * 3_600_000;
 
 /**
  * Closed = deadline passed, or undated and first published/seen over 90 days ago. Bookmarked,
@@ -74,10 +74,9 @@ export function computePortalSummary(
   return Array.from(map.values()).sort((a, b) => b.unread_count - a.unread_count || b.total_count - a.total_count);
 }
 
-export function closesWithin48h(t: Tender, now: number): boolean {
-  if (!t.closing_date) return false;
-  const ms = new Date(t.closing_date).getTime();
-  return !Number.isNaN(ms) && ms > now && ms <= now + URGENT_WINDOW_MS;
+/** The "Closing within 3 days" filter: the same 72-hour window as the amber deadline chip. */
+export function closesWithinSoonWindow(t: Tender, now: number): boolean {
+  return closesWithin(t.closing_date, SOON_WINDOW_MS, now);
 }
 
 /**
@@ -93,7 +92,7 @@ export function deadlineBoundaryCrossed(tenders: readonly Tender[], from: number
   for (const t of tenders) {
     if (t.closing_date) {
       const close = new Date(t.closing_date).getTime();
-      if (crossed(close) || crossed(close - URGENT_WINDOW_MS)) return true;
+      if (crossed(close) || crossed(close - SOON_WINDOW_MS)) return true;
     } else {
       const seenAt = (t.publish_date_source === 'upload_folder' ? t.created_at : t.publish_date) || t.created_at;
       if (seenAt && crossed(new Date(seenAt).getTime() + 90 * DAY_MS)) return true;
@@ -104,7 +103,7 @@ export function deadlineBoundaryCrossed(tenders: readonly Tender[], from: number
 
 export interface InboxListFilters {
   unreadOnly: boolean;
-  urgent48hOnly: boolean;
+  closingSoonOnly: boolean;
   watchingOnly: boolean;
   selectedPortalId: string;
   selectedRunwayDate: string | null;
@@ -116,7 +115,7 @@ export interface InboxListFilters {
 export function filterInboxTenders(tenders: Tender[], f: InboxListFilters): Tender[] {
   return tenders.filter(t => {
     if (f.unreadOnly && isTenderViewed(t, f.viewedIds)) return false;
-    if (f.urgent48hOnly && !closesWithin48h(t, f.now)) return false;
+    if (f.closingSoonOnly && !closesWithinSoonWindow(t, f.now)) return false;
     if (f.watchingOnly ? t.pipeline_status !== 'Watching' : t.pipeline_status === 'Watching') return false;
     if (f.selectedPortalId !== 'All' && t.portal_id !== f.selectedPortalId) return false;
     if (f.selectedRunwayDate !== null && (!t.closing_date || getPktDateKey(t.closing_date) !== f.selectedRunwayDate)) {

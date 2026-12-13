@@ -299,12 +299,12 @@ describe('Smoothness helpers (4.7)', () => {
     expect(screen.getByText(/Urgent:/)).toBeInTheDocument();
   });
 
-  it('deadlineBoundaryCrossed only reports deadline, 48-hour and 90-day crossings', () => {
+  it('deadlineBoundaryCrossed only reports deadline, 72-hour and 90-day crossings', () => {
     const t0 = Date.parse('2026-12-01T00:00:00Z');
-    const dated = { ...makeTender(0), closing_date: new Date(t0 + 49 * 3_600_000).toISOString() };
+    const dated = { ...makeTender(0), closing_date: new Date(t0 + 73 * 3_600_000).toISOString() };
     expect(deadlineBoundaryCrossed([dated], t0, t0 + 30_000)).toBe(false);
-    expect(deadlineBoundaryCrossed([dated], t0, t0 + 2 * 3_600_000)).toBe(true); // enters the 48-hour window
-    expect(deadlineBoundaryCrossed([dated], t0 + 48 * 3_600_000, t0 + 50 * 3_600_000)).toBe(true); // closes
+    expect(deadlineBoundaryCrossed([dated], t0, t0 + 2 * 3_600_000)).toBe(true); // enters the 72-hour window
+    expect(deadlineBoundaryCrossed([dated], t0 + 72 * 3_600_000, t0 + 74 * 3_600_000)).toBe(true); // closes
     const undated = {
       ...makeTender(1),
       closing_date: null,

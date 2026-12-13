@@ -44,7 +44,7 @@ This document is the design reference for expanding Tender Tracker from discover
 
 **UI placement rules:**
 
-- Inbox stays a triage surface only (Track / Watch for Extension / Pass / BidBrief).
+- Inbox stays a triage surface only (Track / Watch for extension / Pass / BidBrief).
 - The **Proposal Studio** appears on tracked bids (`Under Review`, `Planned`, `Preparing Bid`, `Submitted`, `Won`, and `Lost`) as a section of the tender detail pane.
 - The **Firm Vault** has its own sidebar entry (code in `src/client/components/sources/`, beside Portals, Keywords and Settings & data). The original design placed it as a tab of one Sources screen; UI/UX Phase 2 split that screen into separate sidebar entries.
 

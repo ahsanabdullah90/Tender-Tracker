@@ -12,6 +12,7 @@ import { usePortalEditor } from './portals/usePortalEditor';
 import { EditPortalDialog } from './portals/EditPortalDialog';
 import { AddPortalDialog } from './portals/AddPortalDialog';
 import { DeletePortalDialog } from './portals/DeletePortalDialog';
+import { SECTION_LABEL_CLASS } from '../../ui/panels';
 
 export function PortalsTab(
   props: Pick<
@@ -91,15 +92,9 @@ export function PortalsTab(
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-line bg-surface p-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-base font-bold text-ink flex items-center gap-2">
-            Procurement portals
-            <span className="rounded-full bg-surface-2 px-2 py-0.5 text-xs font-semibold text-ink-muted">
-              {portals.length}
-            </span>
-          </h2>
-          <p className="text-xs text-ink-muted mt-0.5" data-testid="portals-summary">
+          <p className="text-sm text-ink-muted" data-testid="portals-summary">
             <span className="font-semibold text-ink">
               {working} of {portals.length} portals are working.
             </span>
@@ -159,7 +154,7 @@ export function PortalsTab(
             <section key={category} aria-labelledby={`portal-group-${category}`}>
               <h3
                 id={`portal-group-${category}`}
-                className="mb-1.5 flex items-center gap-2 px-1 text-xs font-semibold uppercase tracking-wider text-ink-muted"
+                className={`mb-1.5 flex items-center gap-2 px-1 ${SECTION_LABEL_CLASS}`}
               >
                 {category} <span className="font-mono normal-case">{list.length}</span>
               </h3>

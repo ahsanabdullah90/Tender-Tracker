@@ -6,6 +6,7 @@ import { apiMutate } from '../../utils/apiClient';
 import { buildEditForm, getTenderDocProcessingState } from './detailHelpers';
 import { HighlightedDescription } from './HighlightedDescription';
 import { StructuredSummary } from './StructuredSummary';
+import { SECTION_LABEL_CLASS } from '../../ui/panels';
 
 interface DetailSummarySectionProps {
   tender: Tender;
@@ -75,7 +76,7 @@ export function DetailSummarySection({
   return (
     <div>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Summary</h3>
+        <h3 className={`${SECTION_LABEL_CLASS}`}>Summary</h3>
         <div className="flex items-center gap-1.5">
           <Button size="sm" onClick={onAnalyzeWithAi} disabled={analyzing}>
             <Sparkles className="h-3.5 w-3.5" />
@@ -181,9 +182,7 @@ export function DetailSummarySection({
 
       {tender.bid_brief && (
         <details className="mt-4 rounded-xl border border-line bg-surface-2 p-4" open>
-          <summary className="cursor-pointer select-none text-xs font-bold uppercase tracking-wider text-ink-muted">
-            Go / No-Go Bid Brief
-          </summary>
+          <summary className={`cursor-pointer select-none ${SECTION_LABEL_CLASS}`}>Go / No-Go Bid Brief</summary>
           <div className="mt-3 space-y-3 text-sm">
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
               <div className="rounded-lg bg-surface px-3 py-2">

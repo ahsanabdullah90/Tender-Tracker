@@ -4,6 +4,7 @@ import type { BidTeamMember, CompanyProfile, GapReport, Tender } from '../../../
 import { Button, Chip } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { asErrorLike } from '../../../shared/errors.js';
+import { SECTION_LABEL_CLASS } from '../../ui/panels';
 
 interface ComplianceGapSectionProps {
   tender: Tender;
@@ -101,9 +102,7 @@ export function ComplianceGapSection({ tender, onTenderUpdated, onOpenVault }: C
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <ShieldAlert className="h-4 w-4 text-accent" />
-          <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-            Bid Team & Compliance Gap Analysis
-          </h3>
+          <h3 className={`${SECTION_LABEL_CLASS}`}>Bid Team & Compliance Gap Analysis</h3>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {onOpenVault && (

@@ -14,14 +14,13 @@ import {
 export type Section =
   'today' | 'alerts' | 'inbox' | 'pipeline' | 'vault' | 'portals' | 'keywords' | 'tasks' | 'settings';
 
+/** Only counts the operator can act on get a badge; totals (groups, portals, bids) are left out. */
 export interface NavBadgeCounts {
   alertsCount?: number;
+  /** Unread Inbox tenders. */
   inboxCount?: number;
-  pipelineCount?: number;
   vaultWarningCount?: number;
-  portalsCount?: number;
   portalsIssueCount?: number;
-  keywordsCount?: number;
   tasksActiveCount?: number;
   tasksFailedCount?: number;
 }
@@ -33,7 +32,7 @@ interface NavGroup {
 
 const navGroups: NavGroup[] = [
   {
-    heading: 'Pursuit',
+    heading: 'Work',
     items: [
       { id: 'today', label: 'Today', icon: LayoutDashboard },
       { id: 'alerts', label: 'Alerts', icon: BellRing },
@@ -43,14 +42,14 @@ const navGroups: NavGroup[] = [
     ]
   },
   {
-    heading: 'Watchdog',
+    heading: 'Sources',
     items: [
       { id: 'portals', label: 'Portals', icon: Globe },
       { id: 'keywords', label: 'Keywords', icon: SlidersHorizontal }
     ]
   },
   {
-    heading: 'System',
+    heading: 'Settings',
     items: [
       { id: 'tasks', label: 'Background tasks', icon: Activity },
       { id: 'settings', label: 'Settings & data', icon: Settings }
@@ -58,104 +57,62 @@ const navGroups: NavGroup[] = [
   }
 ];
 
+/** A count badge whose meaning screen readers hear too ("17 unread", "1 needs attention"). */
+function NavBadge({
+  count,
+  meaning,
+  tone,
+  testId
+}: {
+  count: number;
+  meaning: string;
+  tone: 'muted' | 'warn' | 'accent';
+  testId?: string;
+}) {
+  const toneClass =
+    tone === 'warn'
+      ? 'bg-warn-soft text-warn'
+      : tone === 'accent'
+        ? 'bg-accent-soft text-accent'
+        : 'bg-surface-2 text-ink-muted';
+  return (
+    <span
+      data-testid={testId}
+      title={`${count} ${meaning}`}
+      className={`rounded-full px-1.5 py-0.5 font-mono text-2xs font-semibold ${toneClass}`}
+    >
+      {count}
+      <span className="sr-only"> {meaning}</span>
+    </span>
+  );
+}
+
 function renderNavBadge(id: Section, counts: NavBadgeCounts): React.ReactNode {
-  const {
-    alertsCount,
-    inboxCount,
-    pipelineCount,
-    vaultWarningCount,
-    portalsCount,
-    portalsIssueCount,
-    keywordsCount,
-    tasksActiveCount,
-    tasksFailedCount
-  } = counts;
-  if (id === 'alerts' && (alertsCount ?? 0) > 0) {
+  const n = (v: number | undefined) => v ?? 0;
+  if (id === 'alerts' && n(counts.alertsCount) > 0)
+    return <NavBadge testId="alerts-badge" count={n(counts.alertsCount)} meaning="waiting" tone="warn" />;
+  if (id === 'inbox' && n(counts.inboxCount) > 0)
+    return <NavBadge count={n(counts.inboxCount)} meaning="unread" tone="muted" />;
+  if (id === 'vault' && n(counts.vaultWarningCount) > 0)
     return (
-      <span
-        data-testid="alerts-badge"
-        title={` change(s) waiting for you`}
-        className="rounded-full bg-warn-soft px-1.5 py-0.5 font-mono text-2xs font-semibold text-warn"
-      >
-        {alertsCount}
-      </span>
+      <NavBadge
+        testId="vault-warning-badge"
+        count={n(counts.vaultWarningCount)}
+        meaning="certificates expired or expiring"
+        tone="warn"
+      />
     );
-  }
-  if (id === 'inbox' && (inboxCount ?? 0) > 0) {
+  if (id === 'portals' && n(counts.portalsIssueCount) > 0)
     return (
-      <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-2xs font-semibold text-ink-muted">
-        {inboxCount}
-      </span>
+      <NavBadge testId="portals-issue-badge" count={n(counts.portalsIssueCount)} meaning="need attention" tone="warn" />
     );
-  }
-  if (id === 'pipeline' && (pipelineCount ?? 0) > 0) {
-    return (
-      <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-2xs font-semibold text-ink-muted">
-        {pipelineCount}
-      </span>
-    );
-  }
-  if (id === 'vault' && (vaultWarningCount ?? 0) > 0) {
-    return (
-      <span
-        data-testid="vault-warning-badge"
-        title={`${vaultWarningCount} statutory certificate(s) expired or expiring within 30 days`}
-        className="rounded-full bg-warn-soft px-1.5 py-0.5 font-mono text-2xs font-semibold text-warn"
-      >
-        ! {vaultWarningCount}
-      </span>
-    );
-  }
-  if (id === 'portals') {
-    if ((portalsIssueCount ?? 0) > 0) {
-      return (
-        <span
-          data-testid="portals-issue-badge"
-          title={`${portalsIssueCount} portal(s) need attention`}
-          className="rounded-full bg-warn-soft px-1.5 py-0.5 font-mono text-2xs font-semibold text-warn"
-        >
-          ! {portalsIssueCount}
-        </span>
-      );
-    }
-    if ((portalsCount ?? 0) > 0) {
-      return (
-        <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-2xs font-semibold text-ink-muted">
-          {portalsCount}
-        </span>
-      );
-    }
-  }
-  if (id === 'keywords' && (keywordsCount ?? 0) > 0) {
-    return (
-      <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-2xs font-semibold text-ink-muted">
-        {keywordsCount}
-      </span>
-    );
-  }
   if (id === 'tasks') {
-    if ((tasksFailedCount ?? 0) > 0) {
+    if (n(counts.tasksFailedCount) > 0)
+      return <NavBadge testId="tasks-failed-badge" count={n(counts.tasksFailedCount)} meaning="failed" tone="warn" />;
+    if (n(counts.tasksActiveCount) > 0)
       return (
-        <span
-          data-testid="tasks-failed-badge"
-          title={`${tasksFailedCount} failed background job(s)`}
-          className="rounded-full bg-warn-soft px-1.5 py-0.5 font-mono text-2xs font-semibold text-warn"
-        >
-          ! {tasksFailedCount}
-        </span>
+        <NavBadge testId="tasks-active-badge" count={n(counts.tasksActiveCount)} meaning="running" tone="accent" />
       );
-    }
-    if ((tasksActiveCount ?? 0) > 0) {
-      return (
-        <span
-          data-testid="tasks-active-badge"
-          title={`${tasksActiveCount} background task(s) running`}
-          className="rounded-full bg-accent-soft px-1.5 py-0.5 font-mono text-2xs font-semibold text-accent"
-        >
-          {tasksActiveCount}
-        </span>
-      );
-    }
   }
   return null;
 }
@@ -172,7 +129,7 @@ export function SidebarNav({ section, onNavigate, counts }: SidebarNavProps) {
     <nav aria-label="Main" className="flex-1 min-h-0 overflow-y-auto -mx-1 px-1 space-y-4">
       {navGroups.map(group => (
         <div key={group.heading}>
-          <div className="px-3 pb-1 text-2xs font-bold uppercase tracking-wider text-ink-muted">{group.heading}</div>
+          <div className="px-3 pb-1 text-xs font-semibold text-ink-muted">{group.heading}</div>
           <div className="flex flex-col gap-0.5">
             {group.items.map(({ id, label, icon: Icon }) => {
               const on = section === id;

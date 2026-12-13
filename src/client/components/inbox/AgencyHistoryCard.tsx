@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { ChevronDown, ChevronRight, Landmark } from 'lucide-react';
 import type { AgencyHistorySummary, OpportunityStatus } from '../../../shared/types';
 import { apiJson } from '../../utils/apiClient';
+import { formatDate } from '../../utils/format';
+import { SECTION_LABEL_CLASS } from '../../ui/panels';
 
 /** Outcome counters shown on the card, in pipeline order (Upgrade 5.2). */
 const OUTCOME_LABELS: Array<{ status: OpportunityStatus; label: string }> = [
@@ -32,7 +34,7 @@ function isSummary(value: unknown): value is AgencyHistorySummary {
 function formatClosing(iso: string | null): string {
   if (!iso) return 'No deadline';
   const ts = Date.parse(iso);
-  return Number.isFinite(ts) ? new Date(ts).toLocaleDateString('en-GB') : 'No deadline';
+  return Number.isFinite(ts) ? formatDate(ts) : 'No deadline';
 }
 
 /**
@@ -87,7 +89,7 @@ export function AgencyHistoryCard({
           aria-expanded={expanded}
           aria-controls={bodyId}
           onClick={() => setExpanded(prev => !prev)}
-          className="flex min-h-[44px] w-full items-center gap-2 px-3 py-2 text-left text-xs font-bold uppercase tracking-wider text-ink-muted"
+          className={`flex min-h-[44px] w-full items-center gap-2 px-3 py-2 text-left ${SECTION_LABEL_CLASS}`}
         >
           {expanded ? (
             <ChevronDown aria-hidden="true" className="h-4 w-4" />

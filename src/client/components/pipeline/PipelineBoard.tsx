@@ -94,7 +94,11 @@ export const Card = memo(function Card({
             ) : (
               <DeadlineChip closingDate={tender.closing_date} />
             )}
-            {Boolean(tender.needs_review) && <Chip tone="danger">Review</Chip>}
+            {Boolean(tender.needs_review) && (
+              <Chip tone="danger" title="A change (such as an amendment) needs checking">
+                Check change
+              </Chip>
+            )}
             <DocStatusChip
               kind={docState.kind}
               shortLabel={docState.shortLabel}

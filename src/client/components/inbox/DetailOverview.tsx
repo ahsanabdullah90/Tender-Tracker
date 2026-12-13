@@ -3,13 +3,14 @@ import { ExternalLink, Sparkles } from 'lucide-react';
 import { Tender } from '../../../shared/types';
 import { isSafeHttpUrl } from '../../../shared/documentUtils';
 import { Chip } from '../../ui';
-import { asList, isSemanticKeyword, keywordText } from '../../utils/format';
+import { asList, formatDate, isSemanticKeyword, keywordText } from '../../utils/format';
 import type { TenderDocProcessingState } from './detailHelpers';
 import type { AiStatusMessage } from './tenderActions';
 import { DetailSummarySection } from './DetailSummarySection';
 import { DossierSection, type DossierFileEntry } from './DossierSection';
 import { AgencyHistoryCard } from './AgencyHistoryCard';
 import { FitSummary } from './FitInfo';
+import { SECTION_LABEL_CLASS } from '../../ui/panels';
 
 export type NoteSaveState = 'idle' | 'saving' | 'saved' | 'failed';
 
@@ -23,7 +24,7 @@ function Fact({ label, value, mono = false }: { label: string; value: string; mo
 }
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
-  return <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-ink-muted">{children}</h3>;
+  return <h3 className={`mb-2 ${SECTION_LABEL_CLASS}`}>{children}</h3>;
 }
 
 interface DetailOverviewProps {
@@ -78,15 +79,7 @@ export function DetailOverview({
         {/* Fact Strip */}
         <div className="order-1 grid grid-cols-2 gap-3 sm:grid-cols-3">
           <Fact label="Estimated value" value={currentTender.estimated_value || 'Not disclosed'} mono />
-          <Fact
-            label="Published"
-            value={
-              currentTender.publish_date
-                ? new Date(currentTender.publish_date).toLocaleDateString('en-GB')
-                : 'Not stated'
-            }
-            mono
-          />
+          <Fact label="Published" value={formatDate(currentTender.publish_date, 'Not stated')} mono />
           <Fact label="Match" value={`${currentTender.match_score || 0}%`} mono />
         </div>
 
@@ -185,7 +178,7 @@ export function DetailOverview({
 
         <div className="order-6">
           <div className="mb-2 flex items-center justify-between">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Notes</h3>
+            <h3 className={`${SECTION_LABEL_CLASS}`}>Notes</h3>
             <span className={`text-xs ${noteState === 'failed' ? 'text-danger' : 'text-ink-muted'}`}>
               {noteState === 'saving'
                 ? 'Saving…'

@@ -6,6 +6,7 @@ import {
   type LearnedPriorityAffinities,
   type PriorityWeights
 } from './priority';
+import { closesWithin, WEEK_WINDOW_MS } from '../../utils/deadlineWindows';
 
 /**
  * Pure logic behind the Inbox home view: the category tiles (one per keyword group plus
@@ -16,7 +17,6 @@ import {
 export const OTHER_CATEGORY = '__other__';
 export const OTHER_CATEGORY_LABEL = 'Other';
 export const TOP_PICKS_LIMIT = 8;
-const CLOSING_SOON_MS = 7 * 86_400_000;
 
 export interface CategorySummary {
   /** Keyword group name, or OTHER_CATEGORY. */
@@ -38,9 +38,7 @@ export function tenderCategories(t: Tender, groupNames: ReadonlySet<string>): st
 }
 
 export function closesWithinWeek(t: Tender, now: number): boolean {
-  if (!t.closing_date) return false;
-  const ms = new Date(t.closing_date).getTime();
-  return Number.isFinite(ms) && ms > now && ms <= now + CLOSING_SOON_MS;
+  return closesWithin(t.closing_date, WEEK_WINDOW_MS, now);
 }
 
 /**
@@ -104,9 +102,9 @@ export function passSeenTargets(tenders: readonly Tender[], viewedIds: ReadonlyS
   );
 }
 
-/** Accessible label for a category tile's bubbles, e.g. "12 unread, 3 closing this week". */
+/** Accessible label for a category tile's bubbles, e.g. "12 unread, 3 closing within 7 days". */
 export function categoryBubbleLabel(s: Pick<CategorySummary, 'unread' | 'closingSoon' | 'open'>): string {
-  return `${s.unread} unread, ${s.closingSoon} closing this week, ${s.open} open`;
+  return `${s.unread} unread, ${s.closingSoon} closing within 7 days, ${s.open} open`;
 }
 
 export type InboxHomeView = 'dashboard' | 'list';

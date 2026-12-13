@@ -105,7 +105,7 @@ describe('Inbox home "By portal" tiles', () => {
     expect(screen.getByText('Quiet for 9 days (usually 2)')).toBeInTheDocument();
     expect(
       screen.getByRole('button', {
-        name: 'Busy Board: Healthy, Last new listing 2 days ago. 2 unread, 1 closing this week, 2 open'
+        name: 'Busy Board: Healthy, Last new listing 2 days ago. 2 unread, 1 closing within 7 days, 2 open'
       })
     ).toBeInTheDocument();
     // The quiet portal has no open tenders but needs attention: shown, not clickable.

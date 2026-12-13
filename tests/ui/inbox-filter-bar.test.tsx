@@ -17,9 +17,9 @@ function props(overrides: Partial<InboxFilterBarProps> = {}): InboxFilterBarProp
     tracks: [{ id: 't1', name: 'Solar', positive_keywords: [], negative_keywords: [], is_active: 1 }],
     selectedTrack: 'All',
     onSelectTrack: vi.fn(),
-    urgent48hCount: 2,
-    urgent48hOnly: false,
-    onToggleUrgent48h: vi.fn(),
+    closingSoonCount: 2,
+    closingSoonOnly: false,
+    onToggleClosingSoon: vi.fn(),
     watchingCount: 1,
     watchingOnly: false,
     onToggleWatching: vi.fn(),
@@ -48,19 +48,22 @@ function props(overrides: Partial<InboxFilterBarProps> = {}): InboxFilterBarProp
 describe('InboxFilterBar', () => {
   it('shows toggles with counts and pressed state, and calls their handlers', async () => {
     const user = userEvent.setup();
-    const p = props({ urgent48hOnly: true });
+    const p = props({ closingSoonOnly: true });
     render(<InboxFilterBar {...p} />);
 
     const group = screen.getByRole('group', { name: 'Inbox filters' });
-    expect(within(group).getByRole('button', { name: 'Closing ≤48h (2)' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(group).getByRole('button', { name: 'Closing within 3 days (2)' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
     expect(within(group).getByRole('button', { name: 'Watching (1)' })).toHaveAttribute('aria-pressed', 'false');
 
     await user.click(screen.getByRole('button', { name: 'Unread (3)' }));
     await user.click(screen.getByRole('button', { name: 'Watching (1)' }));
-    await user.click(screen.getByRole('button', { name: 'Closing ≤48h (2)' }));
+    await user.click(screen.getByRole('button', { name: 'Closing within 3 days (2)' }));
     expect(p.onToggleUnread).toHaveBeenCalledTimes(1);
     expect(p.onToggleWatching).toHaveBeenCalledTimes(1);
-    expect(p.onToggleUrgent48h).toHaveBeenCalledTimes(1);
+    expect(p.onToggleClosingSoon).toHaveBeenCalledTimes(1);
   });
 
   it('portal menu shows unread badges, filters by name, closes and returns focus on Escape', async () => {

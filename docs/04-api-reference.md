@@ -72,7 +72,7 @@ Returns a list of all active opportunities.
   - `bookmarkedOnly` _(optional, `true`\|`false`)_: Filter starred items.
   - `corrigendumOnly` _(optional, `true`\|`false`)_: Filter tenders with active unacknowledged amendments.
   - `unreadOnly` _(optional, `true`\|`false`)_: Filter unviewed opportunities.
-  - `excludeExpired` _(optional, `true`\|`false`)_: Exclude tenders whose closing deadline is already in the past. _(Note: Inbox's `Closing <=48h` filter evaluates `closing_date` client-side alongside `GET /api/system/digest?hours=48`.)_
+  - `excludeExpired` _(optional, `true`\|`false`)_: Exclude tenders whose closing deadline is already in the past. _(Note: the Inbox's **Closing within 3 days** filter evaluates `closing_date` client-side, using the same 72-hour window as the `closingSoon` KPI.)_
   - `limit` _(optional, 1-1000)_: Return at most this many tenders (the command palette sends `5`).
   - `fields` _(optional, `full`\|`summary`)_: `summary` leaves out `bid_brief` and `gap_report` (`null`); `GET /api/tenders/:id` returns them.
 - **Response**: `200 OK` array of tender objects (including parsed `bid_brief` when structured Go/No-Go brief fields are available, plus live per-tender queue job counts `doc_jobs_pending`, `doc_jobs_processing`, `doc_jobs_done`, `doc_jobs_failed`). Each carries the AI fit fields `fit_score`, `fit_reason`, `fit_sector`, `fit_work_type`, `fit_checked_at`, `fit_review` and `fit_rescued` (`MATCH-10`); Review tenders are included, and the Inbox splits them into its own tab.

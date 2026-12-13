@@ -7,6 +7,7 @@ import { describeAlertChange } from '../../../shared/alerts';
 import { DocumentViewer } from './DocumentViewer';
 import { toViewerDocument } from './documentViewerModel';
 import { useAlertsNav } from '../alerts/AlertsContext';
+import { SECTION_LABEL_CLASS } from '../../ui/panels';
 
 interface AmendmentsBannerProps {
   amendments: CorrigendumLog[];
@@ -54,7 +55,7 @@ export function AmendmentsBanner({ amendments, tenderId, dossiers = [] }: Amendm
             data-testid="amendment-attachments"
             className="space-y-1.5 rounded-lg border border-warn/25 bg-surface px-3 py-2 text-body-sm"
           >
-            <div className="text-2xs font-bold uppercase tracking-wider text-ink-muted">
+            <div className={`${SECTION_LABEL_CLASS}`}>
               Attached corrigendum notice{corrDocs.length === 1 ? '' : 's'}
             </div>
             <ul className="space-y-1.5">

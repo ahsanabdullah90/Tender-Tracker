@@ -12,7 +12,9 @@ import {
   Trash2,
   TriangleAlert
 } from 'lucide-react';
-import type { Tender } from '../../../shared/types';
+import { isPostSubmissionStatus, type Tender } from '../../../shared/types';
+import { URGENT_WINDOW_MS } from '../../utils/deadlineWindows';
+import { formatDateTime } from '../../utils/format';
 import { isReviewTender } from '../../../shared/tenderFit';
 import { isSafeHttpUrl } from '../../../shared/documentUtils';
 import { Button, Chip, MenuButton } from '../../ui';
@@ -29,12 +31,43 @@ function LiveCountdown({ closingDate }: { closingDate: string | null }) {
   const now = useTick(1000);
   const countdown = formatCountdown(closingDate);
   if (!countdown) return null;
-  const urgent = closingDate ? new Date(closingDate).getTime() - now < 86_400_000 : false;
+  const urgent = closingDate ? new Date(closingDate).getTime() - now < URGENT_WINDOW_MS : false;
   return (
     <div>
       <div className="text-xs text-ink-muted">Time left</div>
       <div className={`font-mono text-sm font-semibold ${urgent ? 'text-danger' : ''}`}>{countdown}</div>
     </div>
+  );
+}
+
+/**
+ * "Result expected" date, shown from Submitted onwards. It saves on blur or Enter, not on every
+ * change, because stepping through a native date field's day, month and year fires several changes.
+ */
+function ResultDateField({ value, onSave }: { value: string; onSave: (date: string | null) => void }) {
+  const [draft, setDraft] = React.useState(value);
+  const [prevValue, setPrevValue] = React.useState(value);
+  if (prevValue !== value) {
+    setPrevValue(value);
+    setDraft(value);
+  }
+  const commit = () => {
+    if (draft !== value) onSave(draft || null);
+  };
+  return (
+    <label>
+      <div className="text-xs text-ink-muted">Result expected</div>
+      <input
+        type="date"
+        value={draft}
+        onChange={e => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={e => {
+          if (e.key === 'Enter') commit();
+        }}
+        className="h-8 rounded-lg border border-line bg-surface px-2 font-mono text-sm"
+      />
+    </label>
   );
 }
 
@@ -87,16 +120,9 @@ export function DetailHeader({
   onCopySummary,
   onDeleteRequest
 }: DetailHeaderProps) {
-  const now = useTick(60_000);
   const isWatching = tender.pipeline_status === 'Watching';
   const docFetchFailed = tender.doc_fetch_status === 'failed' || tender.doc_fetch_status === 'partial';
   const passAsCancelled = Boolean(tender.review_reason?.startsWith('corrigendum_cancelled'));
-  const closesWithin5Days = (() => {
-    if (!tender.closing_date) return false;
-    const ms = new Date(tender.closing_date).getTime();
-    const nowMs = now;
-    return !Number.isNaN(ms) && ms > nowMs && ms <= nowMs + 5 * 86400000;
-  })();
 
   return (
     <div className="border-b border-line px-6 py-4" data-testid="detail-header">
@@ -105,7 +131,7 @@ export function DetailHeader({
           role="alert"
           className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger"
         >
-          <span className="font-semibold">Review: {humanReviewReason(tender.review_reason)}</span>
+          <span className="font-semibold">Check change: {humanReviewReason(tender.review_reason)}</span>
           <span className="flex gap-2">
             <Button variant="secondary" size="sm" onClick={onConfirmReview} disabled={reviewBusy}>
               {reviewBusy ? 'Confirming…' : 'Confirm'}
@@ -122,7 +148,7 @@ export function DetailHeader({
       {onKeepInInbox && isReviewTender(tender) && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">
           <span className="font-semibold">
-            In Review: AI fit {tender.fit_score ?? 'not scored'}
+            In the Review list: AI fit {tender.fit_score ?? 'not scored'}
             {tender.fit_reason ? `. ${tender.fit_reason}` : ''}
           </span>
           <Button variant="secondary" size="sm" onClick={onKeepInInbox}>
@@ -144,7 +170,7 @@ export function DetailHeader({
             {tender.closing_date
               ? tender.closing_date_formatted && tender.closing_date_formatted !== 'Not Available'
                 ? tender.closing_date_formatted
-                : new Date(tender.closing_date).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })
+                : formatDateTime(tender.closing_date)
               : 'No deadline stated'}
           </div>
           <div className="mt-1">
@@ -154,16 +180,8 @@ export function DetailHeader({
           </div>
         </div>
         <LiveCountdown closingDate={tender.closing_date} />
-        {onSetResultDate && (
-          <label>
-            <div className="text-xs text-ink-muted">Result expected</div>
-            <input
-              type="date"
-              value={tender.result_expected_date?.slice(0, 10) ?? ''}
-              onChange={e => onSetResultDate(e.target.value || null)}
-              className="h-8 rounded-lg border border-line bg-surface px-2 font-mono text-sm"
-            />
-          </label>
+        {onSetResultDate && isPostSubmissionStatus(tender.pipeline_status) && (
+          <ResultDateField value={tender.result_expected_date?.slice(0, 10) ?? ''} onSave={onSetResultDate} />
         )}
       </div>
 
@@ -178,20 +196,16 @@ export function DetailHeader({
                 variant="secondary"
                 onClick={onWatch}
                 className={
-                  isWatching || closesWithin5Days
-                    ? 'border-warn text-warn bg-warn-soft hover:bg-warn hover:text-warn-ink font-semibold'
-                    : ''
+                  isWatching ? 'border-warn text-warn bg-warn-soft hover:bg-warn hover:text-warn-ink font-semibold' : ''
                 }
                 title={
                   isWatching
                     ? 'Currently watching for deadline extension. Click to stop watching.'
-                    : closesWithin5Days
-                      ? 'Deadline closes within 5 days! Watch for date extension or corrigendum.'
-                      : 'Watch for deadline extension or corrigendum'
+                    : 'Watch for deadline extension or corrigendum'
                 }
               >
                 <Eye className="h-4 w-4" />
-                {isWatching ? 'Watching' : closesWithin5Days ? 'Watch for Extension (!)' : 'Watch for Extension'}
+                {isWatching ? 'Watching' : 'Watch for extension'}
               </Button>
             )}
             <Button onClick={onPass}>Pass</Button>

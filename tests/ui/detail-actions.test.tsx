@@ -137,7 +137,7 @@ describe('Detail action bar', () => {
     renderHeader(makeTender());
     const header = screen.getByTestId('detail-header');
     expect(within(header).getByRole('button', { name: 'Track this bid' })).toBeInTheDocument();
-    expect(within(header).getByRole('button', { name: /Watch for Extension/ })).toBeInTheDocument();
+    expect(within(header).getByRole('button', { name: /Watch for extension/ })).toBeInTheDocument();
     expect(within(header).getByRole('button', { name: 'Pass' })).toBeInTheDocument();
     const bookmark = within(header).getByRole('button', { name: 'Bookmark' });
     expect(bookmark).toHaveAttribute('title', 'Bookmark (B)');

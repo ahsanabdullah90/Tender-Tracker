@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, Calendar, RotateCw, Trash2, TriangleAlert, Undo2 } from 'lucide-react';
+import { Archive, Calendar, Trash2, Undo2 } from 'lucide-react';
 import {
   Tender,
   CorrigendumLog,
@@ -20,7 +20,10 @@ import {
   useToast,
   type LoadState
 } from '../ui';
-import { Detail, useTick } from './inbox';
+import { EMPTY_VALUE, LoadErrorPanel, StatTile } from '../ui/panels';
+import { WEEK_LABEL } from '../utils/deadlineWindows';
+import { useTick } from '../utils/hooks';
+import { Detail } from './inbox';
 import { DeleteTenderModal } from './inbox/DeleteTenderModal';
 import { readMutationError } from './inbox/tenderActions';
 import { PassConfirmModal } from './pipeline/PassConfirmModal';
@@ -35,6 +38,9 @@ export { BOARD_COLUMNS, bidValueSummary, winRate } from './pipeline/pipelineMode
 export { GANTT_RANGES } from './pipeline/PipelineGantt';
 
 type View = 'board' | 'gantt';
+
+/** A PKR total, or the shared empty value when nothing is valued yet. */
+const valueOrEmpty = (pkr: number) => (pkr > 0 ? formatPkrCompact(pkr) : EMPTY_VALUE);
 
 interface PipelineScreenProps {
   tenders: Tender[];
@@ -237,72 +243,59 @@ export function PipelineScreen(props: PipelineScreenProps) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Pipeline analytics">
-        <Panel className="p-3">
-          <div className="text-xs text-ink-muted">Active bids</div>
-          <div className="mt-1 font-mono text-lg font-bold">{analytics.activeCount}</div>
-          <div className="text-2xs text-ink-muted">{analytics.submittedCount} submitted</div>
-        </Panel>
-        <Panel className="p-3">
-          <div className="text-xs text-ink-muted">Win rate</div>
-          <div className="mt-1 font-mono text-lg font-bold" data-testid="win-rate">
-            {analytics.winRatePercent !== null ? `${analytics.winRatePercent}%` : '—'}
+      {working.length > 0 && (
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Pipeline analytics">
+            <StatTile
+              label="Active bids"
+              value={analytics.activeCount}
+              hint={`${analytics.submittedCount} submitted`}
+            />
+            <StatTile
+              label="Win rate"
+              value={analytics.winRatePercent !== null ? `${analytics.winRatePercent}%` : EMPTY_VALUE}
+              valueTestId="win-rate"
+              hintTitle="Win rate counts won and lost bids. Passed tenders are not bids."
+              hint={
+                analytics.winRatePercent !== null
+                  ? `${analytics.wonCount} won · ${analytics.lostCount} lost`
+                  : 'No results recorded yet'
+              }
+            />
+            <StatTile label={`Closing ${WEEK_LABEL}`} value={analytics.closing7dCount} hint="Active deadlines" />
+            <StatTile label="Top keyword group" value={analytics.topDomain} hint="Most active" compactValue />
           </div>
-          <div
-            className="text-2xs text-ink-muted"
-            title="Win rate counts won and lost bids. Passed tenders are not bids."
-          >
-            {analytics.winRatePercent !== null
-              ? `${analytics.wonCount} won · ${analytics.lostCount} lost`
-              : 'No results recorded yet'}
-          </div>
-        </Panel>
-        <Panel className="p-3">
-          <div className="text-xs text-ink-muted">Closing ≤7d</div>
-          <div className="mt-1 font-mono text-lg font-bold">{analytics.closing7dCount}</div>
-          <div className="text-2xs text-ink-muted">Active deadlines</div>
-        </Panel>
-        <Panel className="p-3">
-          <div className="text-xs text-ink-muted">Top Track</div>
-          <div className="mt-1 truncate text-sm font-bold">{analytics.topDomain}</div>
-          <div className="text-2xs text-ink-muted">Most active sector</div>
-        </Panel>
-      </div>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="Pipeline value">
-        <Panel className="p-3">
-          <div className="text-xs text-ink-muted">Active pipeline value</div>
-          <div className="mt-1 font-mono text-lg font-bold" data-testid="active-pipeline-value">
-            {analytics.value.valued > 0 ? formatPkrCompact(analytics.value.activeValue) : '—'}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="Pipeline value">
+            <StatTile
+              label="Active pipeline value"
+              value={analytics.value.valued > 0 ? formatPkrCompact(analytics.value.activeValue) : EMPTY_VALUE}
+              valueTestId="active-pipeline-value"
+              hintTestId="value-coverage"
+              hintTitle={
+                analytics.value.approx
+                  ? 'USD estimates are converted at the USD→PKR rate set in Settings, so totals are approximate.'
+                  : 'Estimated values parsed from the tender notices.'
+              }
+              hint={`${analytics.value.valued} of ${analytics.value.considered} bids valued${
+                analytics.value.approx ? ' · approx. (USD converted)' : ''
+              }`}
+            />
+            <StatTile
+              label="Submitted value"
+              value={valueOrEmpty(analytics.value.submittedValue)}
+              valueTestId="submitted-value"
+              hint="Bids awaiting a result"
+            />
+            <StatTile
+              label="Won value"
+              value={valueOrEmpty(analytics.value.wonValue)}
+              valueTestId="won-value"
+              hint="Contracts won"
+            />
           </div>
-          <div
-            className="text-2xs text-ink-muted"
-            data-testid="value-coverage"
-            title={
-              analytics.value.approx
-                ? 'USD estimates are converted at the USD→PKR rate set in Settings, so totals are approximate.'
-                : 'Estimated values parsed from the tender notices.'
-            }
-          >
-            {analytics.value.valued} of {analytics.value.considered} bids valued
-            {analytics.value.approx ? ' · approx. (USD converted)' : ''}
-          </div>
-        </Panel>
-        <Panel className="p-3">
-          <div className="text-xs text-ink-muted">Submitted value</div>
-          <div className="mt-1 font-mono text-lg font-bold" data-testid="submitted-value">
-            {formatPkrCompact(analytics.value.submittedValue)}
-          </div>
-          <div className="text-2xs text-ink-muted">Bids awaiting a result</div>
-        </Panel>
-        <Panel className="p-3">
-          <div className="text-xs text-ink-muted">Won value</div>
-          <div className="mt-1 font-mono text-lg font-bold" data-testid="won-value">
-            {formatPkrCompact(analytics.value.wonValue)}
-          </div>
-          <div className="text-2xs text-ink-muted">Contracts won</div>
-        </Panel>
-      </div>
+        </>
+      )}
 
       <Tabs
         label="Pipeline view"
@@ -352,25 +345,7 @@ export function PipelineScreen(props: PipelineScreenProps) {
       {loadState === 'loading' || loadState === 'idle' ? (
         <PipelineSkeleton />
       ) : loadState === 'error' ? (
-        <Panel>
-          <EmptyState
-            icon={<TriangleAlert className="h-8 w-8 text-danger" />}
-            title="Couldn't load your Pipeline"
-            body={
-              props.loadError
-                ? `${props.loadError} Check that Tender Tracker is still running, then try again.`
-                : 'Check that Tender Tracker is still running, then try again.'
-            }
-            action={
-              props.onRetry ? (
-                <Button variant="primary" onClick={props.onRetry}>
-                  <RotateCw className="h-4 w-4" />
-                  Retry
-                </Button>
-              ) : undefined
-            }
-          />
-        </Panel>
+        <LoadErrorPanel title="Couldn't load your Pipeline" message={props.loadError} onRetry={props.onRetry} />
       ) : working.length === 0 && view === 'board' ? (
         <Panel>
           <EmptyState

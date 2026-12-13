@@ -4,6 +4,7 @@ import { Button } from '../../ui';
 import type { TenderDocProcessingState } from './detailHelpers';
 import { DocumentViewer } from './DocumentViewer';
 import { formatFileSize, toViewerDocument, type DossierFileEntry } from './documentViewerModel';
+import { SECTION_LABEL_CLASS } from '../../ui/panels';
 
 export type { DossierFileEntry } from './documentViewerModel';
 
@@ -52,7 +53,7 @@ export function DossierSection({
       }}
     >
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Saved documents ({files.length})</h3>
+        <h3 className={`${SECTION_LABEL_CLASS}`}>Saved documents ({files.length})</h3>
         <div className="flex flex-wrap items-center gap-3">
           <label
             className="flex items-center gap-1.5 text-xs text-ink-muted"

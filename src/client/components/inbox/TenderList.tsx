@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import type { DocumentQueueStatus, Tender } from '../../../shared/types';
 import { TenderRow } from './TenderRow';
 import { isTenderViewed } from './inboxFilters';
+import { SECTION_LABEL_CLASS } from '../../ui/panels';
 
 /** Lists longer than this render only the rows near the visible area. */
 export const WINDOW_THRESHOLD = 200;
@@ -161,7 +162,7 @@ export function TenderList(props: TenderListProps) {
         aria-posinset={active ? i + 1 : undefined}
       >
         {t.id === firstNoDeadlineId && (
-          <div className="border-b border-line bg-surface-2 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-ink-muted">
+          <div className={`border-b border-line bg-surface-2 px-4 py-1.5 ${SECTION_LABEL_CLASS}`}>
             No deadline stated
           </div>
         )}

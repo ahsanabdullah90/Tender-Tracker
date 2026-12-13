@@ -170,11 +170,8 @@ function AppContent() {
         onNavigate={handleNavigate}
         alertsCount={corrigenda.length}
         inboxCount={inboxUnreadCount}
-        pipelineCount={kpiStats.inPipeline}
         vaultWarningCount={meta.vaultWarningCount}
-        portalsCount={portals.length}
         portalsIssueCount={portalsIssueCount}
-        keywordsCount={tracks.length}
         tasksActiveCount={tasksActiveCount}
         scanStatus={scanStatus}
         onRunScan={() => runScan()}

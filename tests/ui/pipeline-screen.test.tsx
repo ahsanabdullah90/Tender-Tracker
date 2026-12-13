@@ -384,7 +384,7 @@ describe('PipelineScreen component', () => {
     render(
       <AlertsNavProvider pending={[corrLog]} openAlerts={openAlerts}>
         <PipelineScreen
-          tenders={[samplePipelineTenders[0]]}
+          tenders={[{ ...samplePipelineTenders[0], pipeline_status: 'Submitted' }]}
           corrigenda={[corrLog]}
           onStatusChange={handleStatusChange}
           onSaveNotes={handleSaveNotes}
@@ -402,11 +402,13 @@ describe('PipelineScreen component', () => {
     const rowBtn = screen.getByText('National Data Center Storage Array Expansion');
     await user.click(rowBtn);
 
-    // In slideover, test Result expected date input
+    // In the popup, Result expected (shown from Submitted on) saves once, on blur, not per keystroke
     const dateInput = screen.getByLabelText(/Result expected/i);
-    await user.clear(dateInput);
-    await user.type(dateInput, '2026-09-01');
-    expect(handleSetResultDate).toHaveBeenCalled();
+    fireEvent.change(dateInput, { target: { value: '2026-09-01' } });
+    expect(handleSetResultDate).not.toHaveBeenCalled();
+    fireEvent.blur(dateInput);
+    expect(handleSetResultDate).toHaveBeenCalledTimes(1);
+    expect(handleSetResultDate).toHaveBeenCalledWith('tender-p1', '2026-09-01');
 
     // The corrigendum is decided in Alerts
     await user.click(screen.getByRole('button', { name: 'Review in Alerts' }));
@@ -463,7 +465,7 @@ describe('PipelineScreen component', () => {
       />
     );
 
-    expect(screen.getByText('Review')).toBeInTheDocument();
+    expect(screen.getByText('Check change')).toBeInTheDocument();
     expect(screen.getByText('Verified from corrigendum')).toBeInTheDocument();
 
     await user.click(screen.getByText('Cancelled Solar Microgrid Project'));

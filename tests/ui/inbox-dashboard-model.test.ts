@@ -160,7 +160,7 @@ describe('category summary and top picks', () => {
 
   it('labels the bubbles for screen readers', () => {
     expect(categoryBubbleLabel({ unread: 12, closingSoon: 3, open: 20 })).toBe(
-      '12 unread, 3 closing this week, 20 open'
+      '12 unread, 3 closing within 7 days, 20 open'
     );
   });
 

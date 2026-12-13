@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type { Tender } from '../../src/shared/types.js';
 import {
   buildInboxCsvExportUrl,
-  closesWithin48h,
+  closesWithinSoonWindow,
   computePortalSummary,
   filterInboxTenders,
   isClosedUntracked,
@@ -55,11 +55,11 @@ describe('inboxFilters (pure Inbox list logic)', () => {
     expect(isClosedUntracked(tender({}), NOW)).toBe(false);
   });
 
-  it('detects the 48-hour urgent window', () => {
-    expect(closesWithin48h(tender({ closing_date: hours(10) }), NOW)).toBe(true);
-    expect(closesWithin48h(tender({ closing_date: hours(49) }), NOW)).toBe(false);
-    expect(closesWithin48h(tender({ closing_date: hours(-1) }), NOW)).toBe(false);
-    expect(closesWithin48h(tender({ closing_date: null }), NOW)).toBe(false);
+  it('detects the 72-hour closing-soon window', () => {
+    expect(closesWithinSoonWindow(tender({ closing_date: hours(10) }), NOW)).toBe(true);
+    expect(closesWithinSoonWindow(tender({ closing_date: hours(73) }), NOW)).toBe(false);
+    expect(closesWithinSoonWindow(tender({ closing_date: hours(-1) }), NOW)).toBe(false);
+    expect(closesWithinSoonWindow(tender({ closing_date: null }), NOW)).toBe(false);
   });
 
   it('summarises portals by unread then total, skipping closed tenders unless shown', () => {
@@ -97,7 +97,7 @@ describe('inboxFilters (pure Inbox list logic)', () => {
     ];
     const base = {
       unreadOnly: false,
-      urgent48hOnly: false,
+      closingSoonOnly: false,
       watchingOnly: false,
       selectedPortalId: 'All',
       selectedRunwayDate: null,
@@ -106,7 +106,7 @@ describe('inboxFilters (pure Inbox list logic)', () => {
     };
     expect(filterInboxTenders(list, base).map(t => t.id)).toEqual(['urgent', 'later']);
     expect(filterInboxTenders(list, { ...base, watchingOnly: true }).map(t => t.id)).toEqual(['watch']);
-    expect(filterInboxTenders(list, { ...base, urgent48hOnly: true }).map(t => t.id)).toEqual(['urgent']);
+    expect(filterInboxTenders(list, { ...base, closingSoonOnly: true }).map(t => t.id)).toEqual(['urgent']);
     expect(filterInboxTenders(list, { ...base, selectedPortalId: 'p2' }).map(t => t.id)).toEqual(['later']);
     expect(
       filterInboxTenders(list, { ...base, unreadOnly: true, viewedIds: new Set(['urgent']) }).map(t => t.id)

@@ -128,7 +128,10 @@
 
 ## Changelog
 
-### Version 1.9.0 (November 13 – December 12, 2026)
+### Version 1.9.0 (November 13 – December 13, 2026)
+
+- **December audit batches 5-7 (December 13, 2026, branch `claude/project-thread-5urixf`, awaiting merge)**:
+  - **Batch 5, UI clarity (audit UI-1 to UI-19 except UI-3, UI-8 and UI-18):** one set of closing windows in `utils/deadlineWindows.ts` (red under 24 hours, amber under 3 days, "within 7 days" for weekly figures); the Inbox **Closing ≤48h** toggle became **Closing within 3 days** and "this week" became "within 7 days". The `needs_review` chip and banner say **Check change**, so "Review" means only the AI fit tab. The HITL banner says only the held portal is paused. Inbox rows show just the organisation (portal and groups in the tooltip), drop the paperclip and show the value chip from 1920px. Today puts the closing list in a two-thirds column with two-line titles, expands it in place ("show all") and links Alerts past 8 changes. Top picks say **Priority N**. One date style (`formatDate` / `formatDateTime`, "9 Dec 2026") and `lang="en-GB"`. **Result expected** shows from Submitted on and saves on blur or Enter. **Watch for extension** lost its "(!)" and amber. Sidebar groups are **Work / Sources / Settings**, with badges only for counts to act on and spoken meanings. The sidebar status wraps to two lines. Today and Pipeline share `StatTile` and `LoadErrorPanel` (`ui/panels.tsx`); an empty Pipeline shows no figures and empty values are "—". Section labels share `SECTION_LABEL_CLASS` in sentence case. The Portals page lost its inner card title.
 
 - **Open code work: search/chat source filter, Today/Pipeline summary lists, Vision abort cancellation, and batched Vault embeddings (December 12, 2026, branch `fix/open-code-work`, merged into `main` 2026-12-12)**:
   - **Non-tender files excluded from search and chat (`tenderSourceFilter.ts`, `documentApply.ts`, `ingestPipeline.ts`, `ingestJobProcessor.ts`, `tenderChatCorpus.ts`, `tenderChat.ts`)**: `isNonTenderSource` and `filterNonTenderLines` keep pay orders, CDRs, receipts, CNICs, blank scans, and foreign tender files out of `tenders.extracted_text` (FTS5 search) and Tender Chat corpora (bumping `TENDER_CHAT_CORPUS_VERSION` to `v2`) while keeping short real corrigenda.

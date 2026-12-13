@@ -2,19 +2,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isInboxTenderStatus } from '../../shared/types';
 import { isReviewTender } from '../../shared/tenderFit';
 import type { InboxScreenProps } from './inbox/inboxScreenProps';
-import { Panel, errorMessageOf, useToast, type LoadState } from '../ui';
+import { Panel, type LoadState } from '../ui';
 import { DeadlineRunway, Detail, AddTenderModal } from './inbox';
 import { TenderList } from './inbox/TenderList';
 import { useBoundaryClock } from './inbox/detailHelpers';
 import { DeadlineStripToggle, countRunwayTenders, useDeadlineStripOpen } from './inbox/DeadlineRunway';
-import { apiMutate } from '../utils/apiClient';
 import { useLatestRef } from '../utils/hooks';
 import {
   type InboxSortBy,
   type PortalSummaryItem,
   buildInboxCsvExportUrl,
   buildPortalNameMap,
-  closesWithin48h,
+  closesWithinSoonWindow,
   computePortalSummary,
   deadlineBoundaryCrossed,
   filterInboxTenders,
@@ -60,7 +59,7 @@ export function InboxScreen(props: InboxScreenProps) {
   const [selectedRunwayDate, setSelectedRunwayDate] = useState<string | null>(null);
   const [showClosedTenders, setShowClosedTenders] = useState(false);
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const [urgent48hOnly, setUrgent48hOnly] = useState(false);
+  const [closingSoonOnly, setClosingSoonOnly] = useState(false);
   const [watchingOnly, setWatchingOnly] = useState(false);
   const [viewedIds, setViewedIds] = useState<Set<string>>(() => new Set());
   const [deletedIds, setDeletedIds] = useState<Set<string>>(() => new Set());
@@ -77,7 +76,6 @@ export function InboxScreen(props: InboxScreenProps) {
     [tenders]
   );
   const now = useBoundaryClock(deadlineCrossed, 30_000);
-  const toast = useToast();
 
   const markViewed = (id: string) => {
     setViewedIds(prev => {
@@ -161,7 +159,10 @@ export function InboxScreen(props: InboxScreenProps) {
   }
 
   // Tenders closing within 48 hours (proactive urgent triage queue)
-  const urgent48hCount = useMemo(() => activeTenders.filter(t => closesWithin48h(t, now)).length, [activeTenders, now]);
+  const closingSoonCount = useMemo(
+    () => activeTenders.filter(t => closesWithinSoonWindow(t, now)).length,
+    [activeTenders, now]
+  );
 
   const watchingCount = useMemo(
     () => activeTenders.filter(t => t.pipeline_status === 'Watching').length,
@@ -173,14 +174,14 @@ export function InboxScreen(props: InboxScreenProps) {
     () =>
       filterInboxTenders(activeTenders, {
         unreadOnly,
-        urgent48hOnly,
+        closingSoonOnly,
         watchingOnly,
         selectedPortalId,
         selectedRunwayDate,
         viewedIds,
         now
       }),
-    [activeTenders, unreadOnly, urgent48hOnly, watchingOnly, now, viewedIds, selectedPortalId, selectedRunwayDate]
+    [activeTenders, unreadOnly, closingSoonOnly, watchingOnly, now, viewedIds, selectedPortalId, selectedRunwayDate]
   );
 
   // Closed tenders in the current filter, hidden unless "Show closed" is on.
@@ -245,7 +246,7 @@ export function InboxScreen(props: InboxScreenProps) {
     (bookmarkedOnly ? 1 : 0) +
     (corrigendumOnly ? 1 : 0) +
     (unreadOnly ? 1 : 0) +
-    (urgent48hOnly ? 1 : 0) +
+    (closingSoonOnly ? 1 : 0) +
     (watchingOnly ? 1 : 0);
   const filtering = activeFilters > 0 || searchQuery.trim() !== '';
   const seenToPass = useMemo(
@@ -287,7 +288,7 @@ export function InboxScreen(props: InboxScreenProps) {
     if (bookmarkedOnly) props.onToggleBookmarked();
     if (corrigendumOnly) props.onToggleCorrigendum();
     if (unreadOnly) setUnreadOnly(false);
-    if (urgent48hOnly) setUrgent48hOnly(false);
+    if (closingSoonOnly) setClosingSoonOnly(false);
     if (watchingOnly) setWatchingOnly(false);
     if (searchQuery) props.onSearchChange('');
   };
@@ -346,9 +347,9 @@ export function InboxScreen(props: InboxScreenProps) {
           selectedTrack={selectedTrack}
           onSelectTrack={props.onSelectTrack}
           onManageKeywords={props.onManageKeywords}
-          urgent48hCount={urgent48hCount}
-          urgent48hOnly={urgent48hOnly}
-          onToggleUrgent48h={() => setUrgent48hOnly(v => !v)}
+          closingSoonCount={closingSoonCount}
+          closingSoonOnly={closingSoonOnly}
+          onToggleClosingSoon={() => setClosingSoonOnly(v => !v)}
           watchingCount={watchingCount}
           watchingOnly={watchingOnly}
           onToggleWatching={() => setWatchingOnly(v => !v)}
@@ -450,15 +451,9 @@ export function InboxScreen(props: InboxScreenProps) {
                 onWatch={() => act(selected, selected.pipeline_status === 'Watching' ? 'New Opportunity' : 'Watching')}
                 onPass={() => act(selected, 'Passed')}
                 onKeepInInbox={() => void review.keepInInbox(selected)}
-                onSetResultDate={date => {
-                  if (props.onSetResultDate) {
-                    void props.onSetResultDate(selected.id, date);
-                  } else {
-                    void apiMutate(`/api/tenders/${selected.id}/result-date`, 'PATCH', { date })
-                      .then(() => props.onTenderUpdated?.({ ...selected, result_expected_date: date }))
-                      .catch(err => toast.error("Couldn't save the result date", errorMessageOf(err)));
-                  }
-                }}
+                onSetResultDate={
+                  props.onSetResultDate ? date => void props.onSetResultDate?.(selected.id, date) : undefined
+                }
                 onSaveNotes={props.onSaveNotes}
                 onToggleBookmark={() => props.onToggleBookmark(selected.id)}
                 onOpenVault={props.onOpenVault}

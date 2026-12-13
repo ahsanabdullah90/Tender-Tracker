@@ -119,7 +119,7 @@ describe('Client Utilities & Shared Modal Accessibility', () => {
     expect(container.textContent).not.toContain('✨');
   });
 
-  it('TenderRow puts the title first with the deadline beside it, then organisation and portal (4.4)', () => {
+  it('TenderRow puts the title first with the deadline beside it, then the organisation (4.4)', () => {
     const closing = new Date(Date.now() + 10 * 3600000).toISOString();
     render(
       <TenderRow
@@ -134,7 +134,9 @@ describe('Client Utilities & Shared Modal Accessibility', () => {
     const deadline = screen.getByText(/Closes in \d+h/);
     expect(title.parentElement).toBe(deadline.parentElement);
     const meta = screen.getByTestId('row-meta');
-    expect(meta.textContent!.startsWith('Energy Dept · EPADS · Solar')).toBe(true);
+    expect(meta.textContent!.startsWith('Energy Dept')).toBe(true);
+    expect(meta.textContent).not.toContain('EPADS');
+    expect(within(meta).getByTitle('Energy Dept · EPADS · Solar')).toBeInTheDocument();
     expect(within(meta).getByText(/72%/)).toHaveTextContent('Match 72%');
     expect(row.textContent!.indexOf('Supply of Inverters')).toBeLessThan(row.textContent!.indexOf('Energy Dept'));
   });

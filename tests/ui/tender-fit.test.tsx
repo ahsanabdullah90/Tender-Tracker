@@ -92,7 +92,7 @@ describe('Inbox Review list (MATCH-10)', () => {
     await user.click(screen.getByRole('tab', { name: /Review/ }));
     expect(list().getByText('Tender low')).toBeInTheDocument();
     expect(list().queryByText('Tender good')).not.toBeInTheDocument();
-    expect(screen.getByText(/In Review: AI fit 20\. Goods only/)).toBeInTheDocument();
+    expect(screen.getByText(/In the Review list: AI fit 20\. Goods only/)).toBeInTheDocument();
   });
 
   it('moves a Review tender to the Inbox', async () => {

@@ -195,10 +195,9 @@ function TopPickCard({
           </span>
           <span
             className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 font-mono text-2xs font-semibold text-accent"
-            title="Priority score (0-100)"
+            title="Priority score (0-100): the match, deadline and AI fit combined into one ranking"
           >
-            <span className="sr-only">Priority </span>
-            {score}
+            Priority {score}
           </span>
         </span>
         <span className="truncate text-xs text-ink-muted" title={tender.organization || undefined}>

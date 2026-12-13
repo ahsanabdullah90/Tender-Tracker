@@ -50,6 +50,32 @@ export function keywordText(keyword: string): string {
   return keyword.replace(/^[✨🔍#\s]+/u, '').trim();
 }
 
+/**
+ * The app's one date style, "9 Dec 2026" (day first, month in words, so it can't be misread as
+ * 12 Sep). Shown in Pakistan time. Returns `fallback` for a missing or unreadable date.
+ */
+export function formatDate(value: string | number | Date | null | undefined, fallback = ''): string {
+  if (value === null || value === undefined || value === '') return fallback;
+  const d = value instanceof Date ? value : new Date(value);
+  if (!Number.isFinite(d.getTime())) return fallback;
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Karachi' });
+}
+
+/** "9 Dec 2026, 09:28" in Pakistan time, the date style of `formatDate` plus the time. */
+export function formatDateTime(value: string | number | Date | null | undefined, fallback = ''): string {
+  if (value === null || value === undefined || value === '') return fallback;
+  const d = value instanceof Date ? value : new Date(value);
+  if (!Number.isFinite(d.getTime())) return fallback;
+  return d.toLocaleString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Karachi'
+  });
+}
+
 export function formatBytes(n: number): string {
   if (n < 1024) return `${n} B`;
   if (n < 1024 ** 2) return `${(n / 1024).toFixed(0)} KB`;
