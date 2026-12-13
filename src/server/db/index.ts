@@ -4,6 +4,7 @@ export * from './schema.js';
 export * from './repositories/tendersRepo.js';
 export * from './repositories/tenderLifecycleRepo.js';
 export * from './repositories/filteredTendersRepo.js';
+export * from './repositories/republishedDuplicatesRepo.js';
 export * from './repositories/filteredRestoreRepo.js';
 export * from './repositories/exclusionSweepRepo.js';
 export * from './repositories/tenderSummaryRepo.js';

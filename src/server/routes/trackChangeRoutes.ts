@@ -1,5 +1,5 @@
 /** Keyword change endpoints of the tracks router: preview, apply several changes, history and undo. */
-import { Router, type Response } from 'express';
+import { Router, type NextFunction, type Response } from 'express';
 import {
   getValidatedBody,
   getValidatedQuery,
@@ -83,13 +83,18 @@ function toRequests(raw: RawChange[]): KeywordChangeRequest[] | null {
 }
 
 /** Runs a keyword change and answers a name clash or a refused undo with its own status. */
-export function respondWithKeywordChange(res: Response, run: () => KeywordChangeResult, onApplied: () => void): void {
+export async function respondWithKeywordChange(
+  res: Response,
+  run: () => Promise<KeywordChangeResult>,
+  onApplied: () => void,
+  next: NextFunction
+): Promise<void> {
   try {
-    const result = run();
+    const result = await run();
     onApplied();
     res.json(result);
   } catch (err) {
-    if (!(err instanceof KeywordChangeError)) throw err;
+    if (!(err instanceof KeywordChangeError)) return next(err);
     sendError(res, err.statusCode, err.message, err.statusCode === 404 ? 'NOT_FOUND' : 'VALIDATION_ERROR');
   }
 }
@@ -110,13 +115,14 @@ export function registerTrackChangeRoutes(router: Router, onApplied: () => void)
   });
 
   // Several group changes saved together, re-scored once and recorded as one history entry.
-  router.post('/apply', validateBody(changesSchema), (req, res) => {
+  router.post('/apply', validateBody(changesSchema), (req, res, next) => {
     const requests = toRequests(getValidatedBody<InferSchema<typeof changesSchema>>(res, req).changes);
     if (!requests) return sendError(res, 400, 'Each change needs its domain, id or words.', 'VALIDATION_ERROR');
-    respondWithKeywordChange(
+    void respondWithKeywordChange(
       res,
       () => applyKeywordChanges(requests, { source: requests.length > 1 ? 'import' : 'operator' }),
-      onApplied
+      onApplied,
+      next
     );
   });
 
@@ -135,7 +141,7 @@ export function registerTrackChangeRoutes(router: Router, onApplied: () => void)
     res.json({ items: listKeywordChanges(Number.isFinite(limit) && limit > 0 ? limit : 30) });
   });
 
-  router.post('/history/:id/undo', (req, res) => {
-    respondWithKeywordChange(res, () => undoKeywordChange(req.params.id), onApplied);
+  router.post('/history/:id/undo', (req, res, next) => {
+    void respondWithKeywordChange(res, () => undoKeywordChange(req.params.id), onApplied, next);
   });
 }

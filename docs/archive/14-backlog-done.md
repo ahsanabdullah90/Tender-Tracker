@@ -17,7 +17,7 @@ Moved from [`docs/14`](../14-active-backlog.md) on 2026-12-07, 2026-12-09 2026-1
 **December audit fixes (merged into `main` 2026-12-10).** Details, including the partly done items, are in `docs/12`.
 
 - **Batch 1:** firm-private Gemini path removed (AI-3), AI prices (AI-1), summaries and scan checks without Gemini (AI-2, SCR-2), no downloads for specific unmatched listings (SCR-1), Firm Vault reload loop (CL-1), fit check refreshes open screens (AI-4), Today hides Review tenders (CL-3), AI usage log pruning and retention clamp (DA-7).
-- **Batches 2-4:** search and list speed (DA-1 to DA-6, DA-8, DA-9, CL-2, CL-4 to CL-7, CL-14), scans and the document queue (SCR-3 to SCR-8, SCR-13 to SCR-17, DA-10, AI-13, AI-14), AI cost and routing (AI-5 to AI-7, AI-10 to AI-12, AI-15 to AI-17, AI-19). Partly done: DA-2, CL-4, SCR-3, SCR-8, AI-16.
+- **Batches 2-4:** search and list speed (DA-1 to DA-6, DA-8, DA-9, CL-2, CL-4 to CL-7, CL-14), scans and the document queue (SCR-3 to SCR-8, SCR-13 to SCR-17, DA-10, AI-13, AI-14), AI cost and routing (AI-5 to AI-7, AI-10 to AI-12, AI-15 to AI-17, AI-19). Partly done then: DA-2, CL-4, SCR-3, SCR-8, AI-16, DA-10; CL-4, SCR-3 and AI-16 were finished on 2026-12-12 and the rest on 2026-12-13 (`docs/12`).
 
 **AI follow-ups merged 2026-12-07 to 2026-12-09 (moved from `docs/14` on 2026-12-09).** Their remaining operator checks are now one item in `docs/14` section 0; details are in `docs/12`.
 
