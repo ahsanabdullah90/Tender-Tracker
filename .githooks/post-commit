@@ -1,0 +1,5 @@
+#!/bin/sh
+# Keeps the claim's heartbeat fresh (at most one push every 45 minutes).
+node -e "require.resolve('tsx')" >/dev/null 2>&1 || exit 0
+node --import tsx scripts/agent-board.ts hook post-commit
+exit 0

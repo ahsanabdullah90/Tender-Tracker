@@ -1,0 +1,4 @@
+#!/bin/sh
+# Blocks a commit on a branch nobody has claimed (AGENTS.md section 0).
+node -e "require.resolve('tsx')" >/dev/null 2>&1 || { echo "agent board: run npm install; commit not checked." >&2; exit 0; }
+exec node --import tsx scripts/agent-board.ts hook pre-commit
