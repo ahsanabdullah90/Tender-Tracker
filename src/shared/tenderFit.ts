@@ -3,15 +3,14 @@
  * operator's line of work. The thresholds and defaults here are shared by the server and the client.
  */
 
-/** A keyword-matched tender scoring below this moves from the Inbox to Review. */
-export const FIT_KEEP_MIN = 50;
-/** A tender the keywords left out is brought back to Review from this score... */
-export const FIT_RESCUE_REVIEW_MIN = 50;
-/** ...and straight to the Inbox from this score. */
-export const FIT_RESCUE_INBOX_MIN = 70;
+/** From this score a tender belongs in the Inbox, whether the keywords matched it or left it out. */
+export const FIT_INBOX_MIN = 60;
+/**
+ * Below the Inbox line, a keyword-matched tender goes to Review. A tender the keywords left out is brought
+ * back to Review from this score, and stays filtered out below it.
+ */
+export const FIT_REVIEW_MIN = 40;
 
-export const FIT_DEFAULT_MONTHLY_CAP_USD = 3;
-export const FIT_MAX_MONTHLY_CAP_USD = 100;
 export const FIT_PROFILE_MAX_CHARS = 3000;
 
 /** The operator-approved starting text; editable in Settings & data > AI Tools. */
@@ -24,7 +23,10 @@ export const DEFAULT_FIT_PROFILE =
   'technical and vocational (TVET) training as a training service provider; solar and clean-energy ' +
   'installations; and software, digitisation and IT systems for government. We do not bid on medical, ' +
   'hospital, legal or audit work, on goods-only purchases such as vehicles, furniture or general equipment, ' +
-  'or on construction that is not for education buildings.';
+  'or on construction that is not for education buildings. We do not bid on construction supervision or ' +
+  'design-supervision consultancy, or on civil works for buildings that are not schools, colleges, ' +
+  'universities or training institutes. We do bid on supplying school science, STEAM and robotics labs and ' +
+  'kits, foundation learning kits, and printing of learning material when bought for schools.';
 
 export const FIT_SECTORS = [
   'Education',
@@ -87,7 +89,6 @@ export interface TenderFitStatus {
   /** True when the check may run now (DeepSeek calls wait for its off-peak hours; other AIs run any time). */
   runsNow: boolean;
   profile: string;
-  monthlyCapUsd: number;
   monthSpendUsd: number;
   /** Open tenders and filtered-out listings still waiting for a score. */
   pending: number;

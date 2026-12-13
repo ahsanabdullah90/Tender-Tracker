@@ -10,6 +10,7 @@ This document tracks **open work and active operational monitoring**. All histor
 
 **Open now (code):**
 
+- **Keywords as a wide net (plan `docs/plans/2026-12-13-keywords-wide-net-build.md`):** chunk 1 (fit check engine) merged 2026-12-13, live after a restart. Chunk 3 (weekly tune-up) follows it, and chunk 4 (re-score and calibrate on live data) needs Ahsan's go, about 17 December.
 - **Today "Finding good fits" card (chunk 2 of the wide-net plan):** merged 2026-12-13, live after a restart. Check the card again 3-4 days later, with chunk 4.
 - **Fit snapshot, Undo rule and Top picks confidence line:** merged 2026-12-13 (migration `v23` runs on the next start; safety copy `data/backups/safety/before-fit-snapshot-20261213_123023.zip`); details in `docs/12`. Later options in the plan: "Why ranked here" line (2B), fit as a learner input (2C) once about 150 decisions exist.
 
@@ -28,7 +29,7 @@ This document tracks **open work and active operational monitoring**. All histor
 - **Summaries and exclusions:** Summaries fill in ten tenders every two minutes; check that M&R and PKR 25M-or-less tenders moved to Filtered out.
 - **Portal health:** check the **By portal** tiles and Portals-page numbers; Quiet uses category defaults until a portal has 5 active days.
 - **Documents:** after the UNDP fix, check the other portals for tenders that silently save 0 documents.
-- **Tender chat and AI setup:** ask a few questions on a tender with a long RFP and check the citations and the cost in **AI usage**; on the Claude card **Test** Haiku 5.5 and Sonnet 5.5; watch the fit check's results and cost and adjust the line-of-work text or the 50 / 70 thresholds if needed.
+- **Tender chat and AI setup:** ask a few questions on a tender with a long RFP and check the citations and the cost in **AI usage**; on the Claude card **Test** Haiku 5.5 and Sonnet 5.5; watch the fit check's results and cost and adjust the line-of-work text or the 60 / 40 thresholds if needed.
 - **Keywords:** load the new nine-group keyword set through preview and apply, then one deep rescan.
 - **OneDrive bid folders:** check **Settings & data → OneDrive folders** after the first check (folders outside a stage folder and duplicate bids are listed there), and add the coordination paragraph to the operator's Claude daily sync.
 

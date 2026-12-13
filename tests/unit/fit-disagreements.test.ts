@@ -22,17 +22,17 @@ function makeDecision(overrides: Partial<EvaluatedFitDecision> = {}): EvaluatedF
 }
 
 describe('classifyFitDisagreement', () => {
-  it('flags false negatives when operator tracks/watches/keeps a tender scored below 50', () => {
-    expect(classifyFitDisagreement('track', 49)).toBe('false_negative');
+  it('flags false negatives when operator tracks/watches/keeps a tender scored below the Inbox line', () => {
+    expect(classifyFitDisagreement('track', 59)).toBe('false_negative');
     expect(classifyFitDisagreement('watch', 30)).toBe('false_negative');
     expect(classifyFitDisagreement('keep', 0)).toBe('false_negative');
-    expect(classifyFitDisagreement('track', 50)).toBe('agreed');
+    expect(classifyFitDisagreement('track', 60)).toBe('agreed');
   });
 
-  it('flags false positives when operator passes a tender scored 70 or higher', () => {
-    expect(classifyFitDisagreement('pass', 70)).toBe('false_positive');
+  it('flags false positives when operator passes a tender scored on the Inbox line or higher', () => {
+    expect(classifyFitDisagreement('pass', 60)).toBe('false_positive');
     expect(classifyFitDisagreement('pass', 92)).toBe('false_positive');
-    expect(classifyFitDisagreement('pass', 69)).toBe('agreed');
+    expect(classifyFitDisagreement('pass', 59)).toBe('agreed');
   });
 
   it('ignores restore and unknown decision kinds', () => {

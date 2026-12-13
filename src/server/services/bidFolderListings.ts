@@ -2,13 +2,14 @@
  * One folder per opportunity (`bidFolderSync.ts`): a folder's marker lists every portal listing of the same
  * opportunity. Finds the folder a new listing belongs to (same reference, or one of its documents already copied
  * there), adds and detaches listings, offers existing folders to attach to, and lists folders that need the
- * operator's attention. Reads markers only; never opens the operator's own files.
+ * operator's attention. Reads folder names and markers only; never opens the operator's own files.
  */
+import fs from 'fs';
 import path from 'path';
 import type { Tender } from '../../shared/types.js';
 import type { BidFolderCandidate, BidFolderProblem } from '../../shared/bidFolderTypes.js';
 import { isStrongNormalizedReference, normalizeReferenceNo } from '../domain/referenceNo.js';
-import { stageOfFolder } from '../domain/bidFolderStages.js';
+import { STAGE_FOLDERS, stageOfFolder } from '../domain/bidFolderStages.js';
 import { markerListings, readMarker, scanMarkedFolders, writeMarker, type MarkedFolder } from './bidFolderFs.js';
 import { listingOf } from './bidFolderCopy.js';
 
@@ -138,6 +139,32 @@ export function listCandidateFolders(root: string, tender: Tender, getTender: Ge
     });
   }
   return out.sort((a, b) => Number(b.suggested) - Number(a.suggested) || a.name.localeCompare(b.name));
+}
+
+/**
+ * Names of the operator's own folders in the stage folders (bids with no linked tender), without their
+ * `DNK-26-001` numbers. The AI fit check learns from them what the firm bids on.
+ */
+export function listUnlinkedFolderNames(root: string): string[] {
+  return STAGE_FOLDERS.flatMap(stage => {
+    const dir = path.join(root, stage);
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      /* this stage folder does not exist yet */
+      return [];
+    }
+    return entries
+      .filter(e => e.isDirectory() && !e.name.startsWith('.') && !readMarker(path.join(dir, e.name)))
+      .map(e =>
+        e.name
+          .replace(/^DNK-\d{2}-\d{3}[\s_-]*/i, '')
+          .replace(/_/g, ' ')
+          .trim()
+      )
+      .filter(Boolean);
+  });
 }
 
 /** Folders not directly inside a stage folder, and folders carrying a tender id another folder also carries. */

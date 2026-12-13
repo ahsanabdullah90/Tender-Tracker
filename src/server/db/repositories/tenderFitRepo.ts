@@ -1,12 +1,10 @@
 /**
  * Storage of the AI tender fit check (docs/13 MATCH-10): which tenders and filtered-out listings still
- * need a score, saving verdicts, the Review list, and the check's own settings and monthly spend.
+ * need a score, saving verdicts, the Review list, the line-of-work text and the month's spend.
  */
 import { db, safeJsonParse } from '../connection.js';
 import {
   DEFAULT_FIT_PROFILE,
-  FIT_DEFAULT_MONTHLY_CAP_USD,
-  FIT_MAX_MONTHLY_CAP_USD,
   FIT_PROFILE_MAX_CHARS,
   type FitDisagreementKind,
   type FitDisagreementSummary,
@@ -25,7 +23,6 @@ import { resolveTextAiConfigForTool } from './aiConfigRepo.js';
 import { restoreFilteredTender } from './filteredRestoreRepo.js';
 
 const FIT_PROFILE_SETTING = 'ai_fit_profile';
-const FIT_MONTHLY_CAP_SETTING = 'ai_fit_monthly_cap_usd';
 const FIT_LAST_RUN_SETTING = 'ai_fit_last_run';
 
 /** An undated filtered-out listing is only worth scoring while a portal still shows it. */
@@ -53,7 +50,6 @@ export interface FitTenderCandidate extends FitListing {
   id: string;
   domain_tracks: string[];
   matched_keywords: string[];
-  fit_rescued: number;
 }
 
 export type FitListingCandidate = FitListing & { id: string };
@@ -61,7 +57,7 @@ export type FitListingCandidate = FitListing & { id: string };
 export function getTendersAwaitingFit(limit: number): FitTenderCandidate[] {
   const rows = db
     .prepare(
-      `SELECT id, title, organization, description, location, estimated_value, domain_tracks, matched_keywords, fit_rescued
+      `SELECT id, title, organization, description, location, estimated_value, domain_tracks, matched_keywords
        ${AWAITING_TENDERS_SQL} ORDER BY created_at DESC, id ASC LIMIT ?`
     )
     .all(limit) as (Omit<FitTenderCandidate, 'domain_tracks' | 'matched_keywords'> & {
@@ -168,19 +164,37 @@ export function resetFitChecks(): number {
   return countAwaitingFit();
 }
 
-/** Titles of recent Inbox decisions, newest first: what the operator pursued and passed on. Bulk clean-ups say nothing. */
-export function getFitExamples(limit = 10): { pursued: string[]; passed: string[] } {
-  const titles = (decisions: string) =>
-    (
-      db
-        .prepare(
-          `SELECT title FROM triage_decisions
-           WHERE decision IN (${decisions}) AND source != 'bulk' AND TRIM(COALESCE(title, '')) != ''
-           GROUP BY title ORDER BY MAX(decided_at) DESC, MAX(rowid) DESC LIMIT ?`
-        )
-        .all(limit) as { title: string }[]
-    ).map(r => r.title);
-  return { pursued: titles("'track', 'keep'"), passed: titles("'pass'") };
+/**
+ * Titles the operator pursued and passed on, newest first. Pursued: tenders now in the Pipeline (a lost bid
+ * was still our kind of work), then Track and Keep decisions. A title's latest decision wins; bulk
+ * clean-ups and undone decisions say nothing.
+ */
+export function getFitExamples(limit = 30): { pursued: string[]; passed: string[] } {
+  const pipeline = (
+    db
+      .prepare(
+        `SELECT title FROM tenders
+         WHERE pipeline_status IN ('Under Review', 'Planned', 'Preparing Bid', 'Submitted', 'Won', 'Lost')
+           AND TRIM(COALESCE(title, '')) != ''
+         GROUP BY title ORDER BY MAX(updated_at) DESC LIMIT ?`
+      )
+      .all(limit) as { title: string }[]
+  ).map(r => r.title);
+  const decided = db
+    .prepare(
+      `SELECT title, decision FROM (
+         SELECT title, decision, decided_at, rowid AS seq,
+                ROW_NUMBER() OVER (PARTITION BY title ORDER BY decided_at DESC, rowid DESC) AS latest
+         FROM triage_decisions
+         WHERE decision IN ('track', 'keep', 'pass') AND source != 'bulk' AND undone_at IS NULL
+           AND TRIM(COALESCE(title, '')) != ''
+       ) WHERE latest = 1 ORDER BY decided_at DESC, seq DESC`
+    )
+    .all() as { title: string; decision: string }[];
+  const kept = decided.filter(d => d.decision !== 'pass').map(d => d.title);
+  const pursued = [...new Set([...pipeline, ...kept])].slice(0, limit);
+  const passed = decided.filter(d => d.decision === 'pass' && !pipeline.includes(d.title)).map(d => d.title);
+  return { pursued, passed: passed.slice(0, limit) };
 }
 
 export function getFitProfile(): string {
@@ -191,18 +205,6 @@ export function getFitProfile(): string {
 export function setFitProfile(text: string): string {
   setAppSetting(FIT_PROFILE_SETTING, text.trim().slice(0, FIT_PROFILE_MAX_CHARS) || null);
   return getFitProfile();
-}
-
-export function getFitMonthlyCapUsd(): number {
-  const value = parseFloat(getAppSetting(FIT_MONTHLY_CAP_SETTING) || '');
-  return Number.isFinite(value) && value >= 0 ? value : FIT_DEFAULT_MONTHLY_CAP_USD;
-}
-
-/** 0 stops the check from spending anything. */
-export function setFitMonthlyCapUsd(usd: number): number {
-  const clamped = Math.min(FIT_MAX_MONTHLY_CAP_USD, Math.max(0, Math.round(usd * 100) / 100));
-  setAppSetting(FIT_MONTHLY_CAP_SETTING, String(clamped));
-  return clamped;
 }
 
 export function getFitMonthSpendUsd(pktDate: string = getPktDateKey()): number {

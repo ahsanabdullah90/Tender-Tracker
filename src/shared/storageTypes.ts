@@ -62,7 +62,7 @@ export interface StorageSummary {
   openai_vision?: { configured: boolean; available: boolean; model?: string };
   /** One entry per AI connection (DeepSeek, Claude, Gemini, OpenAI-compatible), masked keys only. */
   ai_connections?: AiConnectionsMap;
-  /** The AI tender fit check: line-of-work text, budget and status. */
+  /** The AI tender fit check: line-of-work text and status. */
   ai_fit?: TenderFitStatus;
   /** Per-feature engine and model choices ("Which AI each feature uses"). */
   ai_tool_models?: AiToolRoutingMap;

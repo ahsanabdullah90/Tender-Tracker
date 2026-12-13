@@ -1,8 +1,12 @@
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   countAwaitingFit,
   db,
   deleteTenders,
+  getFitExamples,
   getFitLastRun,
   getFitMonthSpendUsd,
   getTenderById,
@@ -11,7 +15,6 @@ import {
   resetFitChecks,
   saveDomainTrack,
   setAppSetting,
-  setFitMonthlyCapUsd,
   setFitProfile
 } from '../../src/server/db/index.js';
 import { recordFilteredTender } from '../../src/server/db/repositories/filteredTendersRepo.js';
@@ -96,7 +99,9 @@ describe('AI tender fit check (MATCH-10)', () => {
     for (const table of ['tenders', 'filtered_tenders', 'deleted_tenders', 'ai_usage_logs', 'triage_decisions']) {
       db.prepare(`DELETE FROM ${table}`).run();
     }
-    db.prepare(`DELETE FROM app_settings WHERE key LIKE 'ai_fit_%' OR key IN ('deepseek_api_key')`).run();
+    db.prepare(
+      `DELETE FROM app_settings WHERE key LIKE 'ai_fit_%' OR key LIKE 'bid_folders_%' OR key IN ('deepseek_api_key')`
+    ).run();
     setTextAiFetchForTests(null);
     resetTextAiCooldownForTests();
     resetTenderFitStateForTests();
@@ -131,8 +136,8 @@ describe('AI tender fit check (MATCH-10)', () => {
   });
 
   it('moves low scorers to Review, but never a tender the operator has acted on', async () => {
-    addTender('fit-good', 'Teacher training score 50');
-    addTender('fit-low', 'Teacher training score 49');
+    addTender('fit-good', 'Teacher training score 60');
+    addTender('fit-low', 'Teacher training score 59');
     addTender('fit-seen', 'Teacher training score 5', { viewed: 1 });
     addTender('fit-noted', 'Teacher training score 5', { status_notes: 'call them' });
     addTender('fit-tracked', 'Teacher training score 5', { pipeline_status: 'Under Review' });
@@ -140,7 +145,7 @@ describe('AI tender fit check (MATCH-10)', () => {
 
     const report = await runTenderFitCheck({ force: true });
     expect(report).toMatchObject({ checked: 4, movedToReview: 1, broughtBack: 0, error: null });
-    expect(tenderRow('fit-low')).toMatchObject({ fit_review: 1, fit_score: 49, fit_sector: 'Education' });
+    expect(tenderRow('fit-low')).toMatchObject({ fit_review: 1, fit_score: 59, fit_sector: 'Education' });
     expect(tenderRow('fit-good').fit_review).toBe(0);
     expect(tenderRow('fit-seen')).toMatchObject({ fit_review: 0, fit_score: 5 });
     expect(tenderRow('fit-noted').fit_review).toBe(0);
@@ -182,7 +187,7 @@ describe('AI tender fit check (MATCH-10)', () => {
 
   it('brings good filtered-out listings back and protects them from the keyword cleanup', async () => {
     addListing('fit-f-inbox', 'Student assessment score 85');
-    addListing('fit-f-review', 'Student assessment score 55');
+    addListing('fit-f-review', 'Student assessment score 45');
     addListing('fit-f-out', 'Buy vehicles score 10');
     addListing('fit-f-closed', 'Student assessment score 90', '2020-01-01T09:00:00.000Z');
     addListing('fit-f-deleted', 'Student assessment score 90');
@@ -204,6 +209,12 @@ describe('AI tender fit check (MATCH-10)', () => {
 
     expect(deleteTenders(['fit-f-inbox'], 'no-track-match').keptIds).toEqual(['fit-f-inbox']);
     expect(getTenderById('fit-f-inbox')).not.toBeNull();
+
+    // Scored again, a tender the check brought back follows the same Inbox line as a keyword match.
+    resetFitChecks();
+    db.prepare("UPDATE tenders SET title = 'Student assessment score 30' WHERE id = 'fit-f-inbox'").run();
+    await runTenderFitCheck({ force: true });
+    expect(tenderRow('fit-f-inbox')).toMatchObject({ fit_review: 1, fit_rescued: 1, fit_score: 30 });
   });
 
   it('moves nothing when the reply is unreadable, and backs off before asking again', async () => {
@@ -226,19 +237,72 @@ describe('AI tender fit check (MATCH-10)', () => {
     expect(countAwaitingFit()).toBe(1);
   });
 
-  it('stops at its own monthly budget', async () => {
+  it('takes examples from the Pipeline and the latest decisions, not bulk or undone ones', () => {
+    const decide = (title: string, decision: string, at: string, source = 'detail', undone: string | null = null) =>
+      db
+        .prepare(
+          `INSERT INTO triage_decisions (id, tender_id, title, decision, new_status, source, decided_at, undone_at)
+           VALUES (?, ?, ?, ?, 'x', ?, ?, ?)`
+        )
+        .run(`${title}-${decision}-${at}`, title, title, decision, source, at, undone);
+    for (const status of ['Under Review', 'Planned', 'Preparing Bid', 'Submitted', 'Won', 'Lost', 'Watching']) {
+      addTender(`fit-${status}`, `Stage ${status}`, { pipeline_status: status });
+    }
+    decide('Tracked once', 'track', '2026-12-01 10:00:00');
+    decide('Moved to Inbox', 'keep', '2026-12-02 10:00:00');
+    decide('Changed my mind', 'track', '2026-12-01 10:00:00');
+    decide('Changed my mind', 'pass', '2026-12-03 10:00:00');
+    decide('Passed one', 'pass', '2026-12-02 10:00:00');
+    decide('Bulk cleared', 'pass', '2026-12-02 10:00:00', 'bulk');
+    decide('Undone pass', 'pass', '2026-12-02 10:00:00', 'detail', '2026-12-02 10:00:05');
+
+    const { pursued, passed } = getFitExamples();
+    expect([...pursued].sort()).toEqual(
+      [
+        'Moved to Inbox',
+        'Stage Lost',
+        'Stage Planned',
+        'Stage Preparing Bid',
+        'Stage Submitted',
+        'Stage Under Review',
+        'Stage Won',
+        'Tracked once'
+      ].sort()
+    );
+    expect(passed).toEqual(['Changed my mind', 'Passed one']);
+    expect(getFitExamples(2).pursued).toHaveLength(2);
+  });
+
+  it('sends the names of own bid folders while folder sync is on', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fit-root-'));
+    try {
+      fs.mkdirSync(path.join(root, 'Applied', 'NAVTTC IC'), { recursive: true });
+      setAppSetting('bid_folders_root', root);
+      addTender('fit-a', 'Teacher training score 80');
+      await runTenderFitCheck({ force: true });
+      expect(sent[0].messages[1].content).not.toContain('NAVTTC IC');
+
+      setAppSetting('bid_folders_enabled', 'true');
+      resetFitChecks();
+      await runTenderFitCheck({ force: true });
+      expect(sent[1].messages[1].content).toContain('TENDERS WE RECENTLY PURSUED:\n- NAVTTC IC');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('has no monthly budget: spend never stops the check', async () => {
     addTender('fit-a', 'Teacher training score 5');
-    setFitMonthlyCapUsd(0.0001);
     recordAiUsage({
       toolId: 'tender_fit',
       provider: 'openai',
       model: 'deepseek-flash',
-      promptTokens: 1_000_000,
+      promptTokens: 100_000_000,
       cacheHitTokens: 0,
-      cacheMissTokens: 1_000_000,
+      cacheMissTokens: 100_000_000,
       completionTokens: 0
     });
-    expect((await runTenderFitCheck({ force: true })).skipped).toBe('budget_used');
-    expect(sent).toHaveLength(0);
+    expect(getFitMonthSpendUsd()).toBeGreaterThan(3);
+    expect((await runTenderFitCheck({ force: true })).checked).toBe(1);
   });
 });

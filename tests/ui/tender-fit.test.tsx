@@ -122,7 +122,6 @@ describe('Tender fit settings card', () => {
     engineLabel: 'DeepSeek Flash',
     runsNow: false,
     profile: 'We train teachers.',
-    monthlyCapUsd: 3,
     monthSpendUsd: 0.04,
     pending: 12,
     reviewCount: 2,
@@ -148,14 +147,15 @@ describe('Tender fit settings card', () => {
     expect(screen.queryByText(/when DeepSeek is cheaper/)).toBeNull();
     expect(screen.getByText(/Uses: DeepSeek Flash\./)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save fit check' })).toBeDisabled();
+    expect(screen.queryByLabelText(/budget/i)).toBeNull();
+    expect(screen.getByText(/Spent this month: US\$0\.04\./)).toBeInTheDocument();
 
     await user.clear(box);
     await user.type(box, 'We build schools.');
     await user.click(screen.getByRole('button', { name: 'Save fit check' }));
     await waitFor(() => expect(onMessage).toHaveBeenCalledWith('Tender fit check saved.'));
     expect(JSON.parse(String(fetchSpy.mock.calls.at(-1)?.[1]?.body))).toEqual({
-      profile: 'We build schools.',
-      monthlyCapUsd: 3
+      profile: 'We build schools.'
     });
 
     await user.click(screen.getByRole('button', { name: 'Re-check open tenders' }));

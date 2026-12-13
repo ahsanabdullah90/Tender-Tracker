@@ -3,13 +3,7 @@
  * building the prompt, reading the reply and deciding where a scored tender belongs. Only public
  * listing fields and the operator's line-of-work text are ever put in the prompt.
  */
-import {
-  FIT_KEEP_MIN,
-  FIT_RESCUE_INBOX_MIN,
-  FIT_RESCUE_REVIEW_MIN,
-  FIT_SECTORS,
-  FIT_WORK_TYPES
-} from '../../shared/tenderFit.js';
+import { FIT_INBOX_MIN, FIT_REVIEW_MIN, FIT_SECTORS, FIT_WORK_TYPES } from '../../shared/tenderFit.js';
 
 export interface FitListing {
   title: string;
@@ -180,13 +174,13 @@ export function parseFitReply(raw: string | null, count: number): Map<number, Fi
 
 /** Where a tender the keywords matched belongs. */
 export function placeMatchedTender(score: number): 'inbox' | 'review' {
-  return score >= FIT_KEEP_MIN ? 'inbox' : 'review';
+  return score >= FIT_INBOX_MIN ? 'inbox' : 'review';
 }
 
 /** Where a listing the keywords left out belongs. */
 export function placeLeftOutListing(score: number): 'inbox' | 'review' | 'filtered' {
-  if (score >= FIT_RESCUE_INBOX_MIN) return 'inbox';
-  return score >= FIT_RESCUE_REVIEW_MIN ? 'review' : 'filtered';
+  if (score >= FIT_INBOX_MIN) return 'inbox';
+  return score >= FIT_REVIEW_MIN ? 'review' : 'filtered';
 }
 
 /**
