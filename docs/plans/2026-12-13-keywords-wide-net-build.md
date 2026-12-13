@@ -153,4 +153,4 @@ No budget cap, as Ahsan chose. "Spent this month" stays visible in Settings.
 
 Reminder set for 17 Dec 2026 to check that the keyword updates work as Ahsan wants. That check is chunk 4.
 
-This plan and the measurement plan live on branch `plan/keyword-wide-net` (worktree `.worktrees\plan-keyword-wide-net`). The thread that merges chunk 1 also merges that branch (docs only).
+This plan and the measurement plan are in `docs/plans/`.
