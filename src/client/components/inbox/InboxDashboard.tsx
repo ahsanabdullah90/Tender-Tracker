@@ -35,6 +35,15 @@ export interface InboxDashboardProps {
   open tenders sit behind a "Show empty" toggle. "By portal" swaps the group tiles for one tile
   per portal with a health dot and status line. Everything is a button, so Tab and Enter work.
 */
+/** The quiet line under the Top picks heading: what the ranking is based on. */
+function topPicksNote(model?: PriorityModelStatus | null): string {
+  if (model?.active) {
+    return `Ranked from your ${model.totalDecisions} decisions · confidence ${Math.round(model.confidence * 100)}%`;
+  }
+  if (model?.enabled) return `Learning starts after ${model.minSamples} decisions (${model.totalDecisions} so far)`;
+  return 'Unread tenders with the best match and enough time to bid';
+}
+
 export function InboxDashboard({
   topPicks,
   categories,
@@ -94,11 +103,7 @@ export function InboxDashboard({
             <Sparkles aria-hidden="true" className="h-4 w-4 text-accent" />
             Top picks
           </h2>
-          <p className="text-xs text-ink-muted">
-            {priorityModel?.active
-              ? `Ranked from your ${priorityModel.totalDecisions} Track/Pass decisions`
-              : 'Unread tenders with the best match and enough time to bid'}
-          </p>
+          <p className="text-xs text-ink-muted">{topPicksNote(priorityModel)}</p>
           {priorityModel?.active && <Chip tone="accent">Learned</Chip>}
         </div>
         {topPicks.length === 0 ? (

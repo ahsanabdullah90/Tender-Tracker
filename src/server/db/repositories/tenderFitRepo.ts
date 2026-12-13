@@ -290,11 +290,15 @@ interface FitDisagreementJoinRow {
   decided_at: string;
   fit_score: number;
   fit_reason: string | null;
+  current_fit_score: number | null;
   fit_sector: string | null;
   fit_work_type: string | null;
 }
 
-/** Joins `triage_decisions` with `tenders.fit_score` and summarizes operator/AI disagreements. */
+/**
+ * Joins `triage_decisions` with the tender and summarizes operator/AI disagreements. Uses the fit saved with
+ * the decision, or the tender's current fit for older decisions; undone decisions are left out.
+ */
 export function listFitDisagreements(
   opts: { kind?: FitDisagreementKind; limit?: number } = {}
 ): FitDisagreementSummary {
@@ -306,14 +310,16 @@ export function listFitDisagreements(
               COALESCE(t.portal_name, td.portal_id) AS portal_name,
               td.decision,
               td.decided_at,
-              t.fit_score,
-              t.fit_reason,
+              COALESCE(td.fit_score, t.fit_score) AS fit_score,
+              CASE WHEN td.fit_score IS NOT NULL THEN td.fit_reason ELSE t.fit_reason END AS fit_reason,
+              t.fit_score AS current_fit_score,
               t.fit_sector,
               t.fit_work_type
        FROM triage_decisions td
        INNER JOIN tenders t ON t.id = td.tender_id
        WHERE td.decision IN ('track', 'watch', 'keep', 'pass')
-         AND t.fit_score IS NOT NULL
+         AND td.undone_at IS NULL
+         AND COALESCE(td.fit_score, t.fit_score) IS NOT NULL
        ORDER BY td.decided_at DESC, td.rowid DESC`
     )
     .all() as FitDisagreementJoinRow[];
@@ -327,6 +333,7 @@ export function listFitDisagreements(
     decidedAt: r.decided_at,
     fitScore: r.fit_score,
     fitReason: r.fit_reason,
+    currentFitScore: r.current_fit_score,
     fitSector: r.fit_sector,
     fitWorkType: r.fit_work_type
   }));

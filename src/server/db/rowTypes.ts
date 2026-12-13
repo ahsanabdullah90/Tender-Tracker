@@ -78,6 +78,10 @@ export interface TriageDecisionRow {
   days_to_deadline: number | null;
   estimated_value: string | null;
   was_top_pick: number;
+  fit_score: number | null;
+  fit_reason: string | null;
+  fit_checked_at: string | null;
+  undone_at: string | null;
 }
 
 /** Aggregated totals queried from `ai_usage_logs`. */

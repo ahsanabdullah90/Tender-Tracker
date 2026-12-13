@@ -41,6 +41,7 @@ const disagreementsSummary: FitDisagreementSummary = {
       fitReason: 'Low keyword overlap',
       fitSector: 'Education',
       fitWorkType: 'Consultancy',
+      fitChanged: false,
       kind: 'false_negative'
     },
     {
@@ -54,6 +55,7 @@ const disagreementsSummary: FitDisagreementSummary = {
       fitReason: 'School civil work',
       fitSector: 'Buildings & Civil',
       fitWorkType: 'Construction',
+      fitChanged: false,
       kind: 'false_positive'
     }
   ]
