@@ -24,16 +24,17 @@ import { suggestKeywords } from '../../src/server/services/keywordAssistant.js';
 import {
   extractTenderFromImage,
   extractTenderListFromHtmlWithAI,
-  resetModelCooldownsForTests,
   summarizeTenderTextWithAI
 } from '../../src/server/services/ocrService.js';
+import { resetModelCooldownsForTests } from '../../src/server/services/geminiClient.js';
 import { generateProposalPack } from '../../src/server/services/proposalGenerator.js';
 import { extractVaultScanText, ingestKnowledgeDocument } from '../../src/server/services/ragService.js';
-import { resetTextAiCooldownForTests, setTextAiFetchForTests } from '../../src/server/services/textAiClient.js';
+import { resetTextAiCooldownForTests, setTextAiFetchForTests } from '../../src/server/services/textAiState.js';
 import { extractCardsFromVaultDocument } from '../../src/server/services/vaultCardExtractor.js';
 import { runTenderFitCheck } from '../../src/server/services/tenderFit.js';
 import { defaultNetworkMonitor } from '../../src/server/services/networkMonitor.js';
-import type { CrawlerPorts, ScanStateStore } from '../../src/server/scrapers/crawlerEngine.js';
+import type { CrawlerPorts } from '../../src/server/scrapers/crawlerDeps.js';
+import type { ScanStateStore } from '../../src/server/scrapers/scanState.js';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 

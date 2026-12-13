@@ -3,10 +3,10 @@
  * shared/server/client layers without introducing import cycles.
  */
 
-export const IMAGE_URL_RE = /\.(jpe?g|png|webp)(\?|$)/i;
-export const CORRIGENDUM_TEXT_RE =
+const IMAGE_URL_RE = /\.(jpe?g|png|webp)(\?|$)/i;
+const CORRIGENDUM_TEXT_RE =
   /(corrigend(?:um|a)?|amendment|addend(?:um|a)|errat(?:um|a)?|date[\s_-]*extension|(?:^|[^a-z0-9])corr\.?(?:[^a-z0-9]|$)|corri\d+)/i;
-export const GENERIC_DOSSIER_LABEL_RE =
+const GENERIC_DOSSIER_LABEL_RE =
   /^(?:bidding document|tender document|document|notice|tender notice|tender notice image)(?:\s+\d+)?$/i;
 export const MAX_DOCUMENTS_PER_TENDER = 10;
 

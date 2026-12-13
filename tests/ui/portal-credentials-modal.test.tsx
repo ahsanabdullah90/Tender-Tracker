@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { PortalCredentialsModal } from '../../src/client/components/PortalCredentialsModal.js';
+import { PortalCredentialsModal } from '../../src/client/components/sources/portals/PortalCredentialsModal';
 import type { PortalHealth } from '../../src/shared/types.js';
 
 describe('PortalCredentialsModal component', () => {

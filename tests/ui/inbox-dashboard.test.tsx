@@ -81,8 +81,12 @@ describe('Inbox home (Top picks + categories)', () => {
     const { props } = renderInbox();
     expect(screen.getByTestId('inbox-dashboard')).toBeInTheDocument();
     expect(screen.queryByTestId('tender-list-pane')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Solar: 1 unread, 1 closing this week, 1 open' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Other: 0 unread, 0 closing this week, 1 open' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Solar: 1 unread, 1 closing within 7 days, 1 open' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Other: 0 unread, 0 closing within 7 days, 1 open' })
+    ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^IT:/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Show empty (1)' }));
     expect(screen.getByRole('button', { name: /^IT:/ })).toBeInTheDocument();
@@ -161,7 +165,9 @@ describe('Inbox home (Top picks + categories)', () => {
     expect(screen.queryByTestId('tender-list-pane')).not.toBeInTheDocument();
     expect(within(picks).queryByRole('button', { name: /^Tender t1(?!\d)/ })).not.toBeInTheDocument();
     expect(within(picks).getByRole('button', { name: /^Tender t9(?!\d)/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Solar: 8 unread, 0 closing this week, 9 open' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Solar: 8 unread, 0 closing within 7 days, 9 open' })
+    ).toBeInTheDocument();
   });
 
   it('moves focus to the replacement top pick and then the heading on keyboard dismissal', async () => {

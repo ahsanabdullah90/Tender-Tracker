@@ -2,9 +2,10 @@ import { useMemo, useState } from 'react';
 import { Calendar, ChevronDown, X } from 'lucide-react';
 import { Tender } from '../../../shared/types';
 import { getPktDateKey } from '../../../shared/pktDate';
+import { SECTION_LABEL_CLASS } from '../../ui/panels';
 
-export const RUNWAY_DAYS = 15;
-export const RUNWAY_PANEL_ID = 'deadline-runway-panel';
+const RUNWAY_DAYS = 15;
+const RUNWAY_PANEL_ID = 'deadline-runway-panel';
 const OPEN_KEY = 'tt_deadline_strip_open';
 
 interface DeadlineRunwayProps {
@@ -130,9 +131,7 @@ export function DeadlineRunway({ tenders, selectedDate, onSelectDate }: Deadline
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Calendar aria-hidden="true" className="h-4 w-4 text-accent" />
-          <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-            Closing dates (next {RUNWAY_DAYS} days)
-          </span>
+          <span className={`${SECTION_LABEL_CLASS}`}>Closing dates (next {RUNWAY_DAYS} days)</span>
           <span className="inline-flex items-center rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent">
             {totalRunwayTenders} active deadlines
           </span>

@@ -4,11 +4,11 @@ import type { KeywordChangeItem, KeywordHealth } from '../../../shared/keywordCh
 import { countFilteredTenders } from './filteredTendersRepo.js';
 
 /** A group that has not matched a new tender for this many days is flagged. */
-export const QUIET_GROUP_DAYS = 14;
+const QUIET_GROUP_DAYS = 14;
 /** A word is flagged when it matches more than this share of the unreviewed Inbox... */
-export const DOMINANT_WORD_SHARE = 0.5;
+const DOMINANT_WORD_SHARE = 0.5;
 /** ...and the unreviewed Inbox has at least this many tenders. */
-export const DOMINANT_WORD_MIN_INBOX = 20;
+const DOMINANT_WORD_MIN_INBOX = 20;
 
 const SEMANTIC_PREFIX = '✨';
 

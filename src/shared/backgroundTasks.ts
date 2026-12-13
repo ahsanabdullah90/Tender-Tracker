@@ -21,7 +21,7 @@ export type RunnableBackgroundTaskId = (typeof RUNNABLE_BACKGROUND_TASK_IDS)[num
 
 export type BackgroundTaskState = 'running' | 'queued' | 'idle' | 'paused' | 'disabled' | 'error';
 
-export interface BackgroundTaskProgress {
+interface BackgroundTaskProgress {
   mode: 'determinate' | 'indeterminate';
   current?: number;
   total?: number;

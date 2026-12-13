@@ -14,11 +14,8 @@ import {
   setAppSetting,
   setTextAiToolModels
 } from '../../src/server/db/index.js';
-import {
-  callTextAiCompletionDetailed,
-  resetTextAiCooldownForTests,
-  setTextAiFetchForTests
-} from '../../src/server/services/textAiClient.js';
+import { callTextAiCompletionDetailed } from '../../src/server/services/textAiClient.js';
+import { resetTextAiCooldownForTests, setTextAiFetchForTests } from '../../src/server/services/textAiState.js';
 import { migrateSavedRoutingToHaikuFirst } from '../../src/server/db/schemaChatMigrations.js';
 import {
   AI_TOOL_DEFINITIONS,

@@ -1,7 +1,7 @@
 import type { KnowledgeCard, PortalHealth, Tender, OpportunityStatus } from '../../../shared/types';
 import { isInboxTenderStatus } from '../../../shared/types';
 import { isReviewTender } from '../../../shared/tenderFit';
-import { isPortalOffline } from '../../utils/format';
+import { formatDate, isPortalOffline } from '../../utils/format';
 
 /*
   Pure selectors for the Today page. They work on the same lists the rest of the
@@ -72,5 +72,5 @@ export function describeVaultWarning(w: VaultWarning): string {
   if (!w.valid_until) return 'Expiring soon';
   const ms = timeOf(w.valid_until);
   if (!Number.isFinite(ms)) return `Expires ${w.valid_until}`;
-  return `Expires ${new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+  return `Expires ${formatDate(ms)}`;
 }

@@ -110,7 +110,7 @@ function hideFile(filePath: string): void {
 }
 
 /** Writes a (possibly hidden) file in place: Windows refuses to truncate-and-recreate a hidden file. */
-export function writeInPlace(filePath: string, content: string): void {
+function writeInPlace(filePath: string, content: string): void {
   if (!fs.existsSync(filePath)) {
     fs.writeFileSync(filePath, content, 'utf8');
     hideFile(filePath);

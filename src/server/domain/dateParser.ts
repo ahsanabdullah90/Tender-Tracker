@@ -10,15 +10,7 @@ import {
   DATE_CANDIDATE_PATTERN
 } from './dateTimeResolvers.js';
 
-export { endOfPktDayMs };
-export {
-  isValidCalendarDay,
-  MONTH_NAMES,
-  formatClosingDate,
-  isPlausibleTenderYear,
-  inferPublishDateFromUrl,
-  DATE_CANDIDATE_PATTERN
-};
+export { formatClosingDate, isPlausibleTenderYear, inferPublishDateFromUrl, DATE_CANDIDATE_PATTERN };
 
 export function parseDateString(raw: string): string | null {
   if (!raw || !raw.trim()) return null;

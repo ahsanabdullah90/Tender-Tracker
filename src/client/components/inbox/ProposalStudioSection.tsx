@@ -18,6 +18,7 @@ import {
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { useLatestRef } from '../../utils/hooks';
 import { asErrorLike } from '../../../shared/errors.js';
+import { SECTION_LABEL_CLASS } from '../../ui/panels';
 
 interface ProposalStudioSectionProps {
   tender: Tender;
@@ -270,9 +271,7 @@ export function ProposalStudioSection({ tender, onTenderUpdated }: ProposalStudi
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <FileText className="h-4 w-4 text-accent" />
-          <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-            Proposal Studio: Word packs, A4 Excel and forms
-          </h3>
+          <h3 className={`${SECTION_LABEL_CLASS}`}>Proposal Studio: Word packs, A4 Excel and forms</h3>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="primary" onClick={() => void handlePrepareBid()} disabled={busyPack !== null}>

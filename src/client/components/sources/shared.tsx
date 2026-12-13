@@ -1,115 +1,23 @@
 import React from 'react';
-import type { AiProcessingWindow, AiProcessingWindowMode } from '../../../shared/aiSchedule';
-import type { AiConnectionsMap, AiToolRoutingMap } from '../../../shared/aiTools';
-import type { AiUsageSummary } from '../../../shared/aiUsageTypes';
-import type { TenderFitStatus } from '../../../shared/tenderFit';
 import type { PriorityModelStatus } from '../../../shared/priorityModel';
-import type { DigestSummary, DomainTrack, PortalHealth, SessionLogMeta } from '../../../shared/types';
+import type { DomainTrack, PortalHealth } from '../../../shared/types';
 import type { KeywordChangePreview, KeywordChangeRequest, KeywordGroupInput } from '../../../shared/keywordChangeTypes';
 import { Panel } from '../../ui';
 
 export type SourcesTab = 'keywords' | 'portals' | 'vault' | 'data' | 'settings';
 export type SettingsSubTab = 'appearance' | 'ai' | 'alerts' | 'onedrive' | 'storage' | 'danger';
 
-export type DigestAlertCounts = Pick<
-  DigestSummary,
-  'closingSoonCount' | 'unacknowledgedCorrigendaCount' | 'newMatchesLast24hCount'
->;
+export type { DigestAlertCounts, BackupEntry, StorageSummary } from '../../../shared/storageTypes';
 
-export interface FailedDocumentJobEntry {
-  id: string;
-  tender_id: string;
-  tender_title: string;
-  portal_id: string;
+/** A portal the operator adds by hand from the Portals tab. */
+export interface NewPortalInput {
   portal_name: string;
-  doc_url: string;
-  doc_label: string;
-  attempts: number;
-  max_attempts: number;
-  last_error: string | null;
-  updated_at: string;
-}
-
-export interface BackupEntry {
-  name: string;
-  created_at: string;
-  size_bytes: number;
-}
-
-export interface StorageSummary {
-  total_bytes: number;
-  passed_bytes: number;
-  passed_tenders: number;
-  tenders_with_documents: number;
-  awaiting_scope_count?: number;
-  usd_to_pkr_rate?: number;
-  toast_alerts?: { enabled: boolean; minMatchScore: number };
-  /** Claude Vision OCR fallback (Claude connection); `available` is false in cooldown. */
-  claude_vision?: { configured: boolean; available: boolean };
-  /** OpenAI-compatible Vision OCR (e.g., DeepSeek Flash, MiMo) for images and rasterized PDFs. */
-  openai_vision?: { configured: boolean; available: boolean; model?: string };
-  /** One entry per AI connection (DeepSeek, Claude, Gemini, OpenAI-compatible), masked keys only. */
-  ai_connections?: AiConnectionsMap;
-  /** The AI tender fit check: line-of-work text, budget and status. */
-  ai_fit?: TenderFitStatus;
-  /** Per-feature engine and model choices ("Which AI each feature uses"). */
-  ai_tool_models?: AiToolRoutingMap;
-  session_logs?: SessionLogMeta[];
-  failed_doc_jobs?: FailedDocumentJobEntry[];
-  retention?: {
-    enabled: boolean;
-    graceDays: number;
-    passedRetentionDays: number;
-    pendingSlimCount: number;
-    expiredUnreviewedCount: number;
-    pendingExpiredWatchingCount?: number;
-    agedOutPassedCount: number;
-    pendingPurgesCount?: number;
-    awaitingScopeCount?: number;
-  };
-  ingest_budgets?: {
-    upfrontTimeBudgetSec: number;
-    maxFileMb: number;
-    visionCallsPerScan: number;
-    visionCallsPerDay: number;
-    dailyVisionUsed: number;
-    aiTextCallsPerDay?: number;
-    dailyAiTextUsed?: number;
-    /** AI keyword suggestions in the Keywords tab (Gemini Flash-Lite, uses the Gemini key). */
-    keywordAssistEnabled?: boolean;
-    keywordCallsPerDay?: number;
-    dailyKeywordUsed?: number;
-    dailySpendCapUsd?: number;
-    dailySpendUsd?: number;
-    offPeakBatchOnly?: boolean;
-    isOffPeakNow?: boolean;
-    autoPrepareOnTrack?: boolean;
-    processingWindowMode?: AiProcessingWindowMode;
-    processingWindows?: AiProcessingWindow[];
-    isProcessingWindowOpen?: boolean;
-    nextProcessingWindowLabel?: string | null;
-  };
-  ai_usage?: AiUsageSummary;
-  priority_model?: PriorityModelStatus;
-  digest?: {
-    settings: {
-      enabled: boolean;
-      webhookUrl: string;
-      withinHours: number;
-      lastSentDatePkt: string | null;
-      smtp?: {
-        enabled: boolean;
-        host: string;
-        port: number;
-        secure: boolean;
-        user: string;
-        hasPassword: boolean;
-        from: string;
-        to: string;
-      };
-    };
-    summary: DigestAlertCounts;
-  };
+  tenders_url: string;
+  base_url?: string;
+  category?: string;
+  tier?: string;
+  access_mode?: string;
+  login_url?: string;
 }
 
 export interface SourcesScreenProps {
@@ -131,15 +39,7 @@ export interface SourcesScreenProps {
   /** Undoes one entry of the keyword change history. */
   onUndoKeywordChange?: (changeId: string) => Promise<void>;
   onUpdatePortal: (portalId: string, updates: Partial<PortalHealth>) => Promise<boolean> | void;
-  onAddPortal?: (portal: {
-    portal_name: string;
-    tenders_url: string;
-    base_url?: string;
-    category?: string;
-    tier?: string;
-    access_mode?: string;
-    login_url?: string;
-  }) => Promise<boolean> | void;
+  onAddPortal?: (portal: NewPortalInput) => Promise<boolean> | void;
   onDeletePortal?: (portalId: string, options?: { removeUnreviewedTenders?: boolean }) => Promise<boolean> | void;
   onPortalsChanged?: () => void;
   onLaunchHitl: (portalId: string) => void;

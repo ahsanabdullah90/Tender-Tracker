@@ -16,11 +16,10 @@ import { hasTextAiEngine } from '../../src/server/services/ocrService.js';
 import { testAiConnection } from '../../src/server/services/aiConnectionTest.js';
 import {
   callAnthropicVisionExtraction,
-  callTextAiCompletionDetailed,
-  isAnthropicVisionConfigured,
-  resetTextAiCooldownForTests,
-  setTextAiFetchForTests
-} from '../../src/server/services/textAiClient.js';
+  isAnthropicVisionConfigured
+} from '../../src/server/services/visionAiClient.js';
+import { callTextAiCompletionDetailed } from '../../src/server/services/textAiClient.js';
+import { resetTextAiCooldownForTests, setTextAiFetchForTests } from '../../src/server/services/textAiState.js';
 
 const CLAUDE_KEY = 'sk-ant-dedicated-key-9876';
 const DEEPSEEK_KEY = 'sk-deepseek-key-1234';

@@ -434,10 +434,3 @@ export async function launchLocalBrowserHITL(
 export function verifyPortalHITL(portalId: string): boolean {
   return defaultPlaywrightManager.verifyPortalHITL(portalId);
 }
-
-/**
- * Backward-compatible alias preserved for existing callers during Wave 1 -> Wave 2 transition.
- */
-export function verifyAndResumePortal(portalId: string): boolean {
-  return defaultPlaywrightManager.verifyPortalHITL(portalId);
-}

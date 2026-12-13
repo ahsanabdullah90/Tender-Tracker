@@ -5,9 +5,9 @@ import type { Page, Route } from '@playwright/test';
   Every /api call is answered here, so no database, scan or network is involved.
 */
 
-export const DAY = 86_400_000;
-export const NOW = Date.now();
-export const PORTALS = [
+const DAY = 86_400_000;
+const NOW = Date.now();
+const PORTALS = [
   ['sppra', 'Sindh PPRA'],
   ['kppra', 'KP PPRA'],
   ['punjab_eproc', 'Punjab e-Procurement'],
@@ -15,7 +15,7 @@ export const PORTALS = [
   ['bppra', 'Balochistan PPRA']
 ];
 
-export function tender(i: number, status = 'New Opportunity') {
+function tender(i: number, status = 'New Opportunity') {
   const [portalId, portalName] = PORTALS[i % PORTALS.length];
   return {
     id: `v-${status === 'New Opportunity' ? 'in' : 'pl'}-${i}`,
@@ -50,7 +50,7 @@ export const PIPELINE = ['Under Review', 'Preparing Bid', 'Submitted', 'Won', 'L
   Array.from({ length: 3 }, (_, i) => tender(si * 3 + i, s))
 );
 
-export const PORTAL_HEALTH = PORTALS.map(([id, name], i) => ({
+const PORTAL_HEALTH = PORTALS.map(([id, name], i) => ({
   portal_id: id,
   portal_name: name,
   status: i === 4 ? 'error' : 'online',
@@ -64,7 +64,7 @@ export const PORTAL_HEALTH = PORTALS.map(([id, name], i) => ({
   requires_hitl: 0
 }));
 
-export const CORRIGENDA = [
+const CORRIGENDA = [
   {
     id: 'c-1',
     tender_id: 'v-in-1',

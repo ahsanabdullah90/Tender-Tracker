@@ -1,7 +1,5 @@
-import { hasTextAiKeyForTool, isAiToolEnabled } from '../../db/index.js';
 import { callTextAiCompletion } from '../textAiClient.js';
-import { hasTextAiEngine } from '../ocrService.js';
-import { tryConsumeDailyAiText } from '../ingestBudget.js';
+import { tryStartAiTextCall } from '../ingestBudget.js';
 import type {
   CompanyProfile,
   GapReport,
@@ -169,12 +167,7 @@ export async function draftMarkdownWithAiOrFallback(params: {
   };
 
   // Firm-private work only goes through the routing table (Claude, Claude-only backups). No Gemini path.
-  if (
-    isAiToolEnabled('proposal_studio') &&
-    hasTextAiKeyForTool('proposal_studio') &&
-    hasTextAiEngine('proposal_studio') &&
-    tryConsumeDailyAiText()
-  ) {
+  if (tryStartAiTextCall('proposal_studio')) {
     const companies = [lead, ...jvPartners].filter((c): c is CompanyProfile => Boolean(c));
     const sharedPrefix = buildSharedBidContextPrefix({
       tender,

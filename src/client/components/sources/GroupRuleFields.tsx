@@ -2,7 +2,7 @@ import { variantsOf } from '../../../shared/keywordVariants';
 import { TokenInput } from './TokenInput';
 
 /** The extra rule lists of a keyword group (MATCH-9), edited below its words in the group dialog. */
-export type RuleListKey = 'always_keep_keywords' | 'required_keywords' | 'buyer_keywords';
+type RuleListKey = 'always_keep_keywords' | 'required_keywords' | 'buyer_keywords';
 
 export interface GroupRuleState {
   lists: Record<RuleListKey, string[]>;

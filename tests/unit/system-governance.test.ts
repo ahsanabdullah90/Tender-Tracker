@@ -7,7 +7,7 @@ import { tryConsumeDailyAiText, getDailyAiTextUsage } from '../../src/server/ser
 import { setAppSetting, getAppSetting } from '../../src/server/db/repositories/systemRepo.js';
 import { findDedupCandidates } from '../../src/server/db/repositories/tendersRepo.js';
 import { processDocumentQueue } from '../../src/server/runtime/ingestWorker.js';
-import { scanState } from '../../src/server/scrapers/crawlerEngine.js';
+import { scanState } from '../../src/server/scrapers/scanState.js';
 import { hasProcurementSignals } from '../../src/server/scrapers/portalParsers.js';
 import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
 import { isValidHealedTendersUrl } from '../../src/server/scrapers/healer.js';
@@ -353,6 +353,34 @@ describe('System Governance, Security & Operational Invariants', () => {
       }
 
       expect(cycles.sort()).toEqual([]);
+    });
+  });
+
+  describe('Text encoding (DA-12): no mojibake or byte-order marks in source', () => {
+    it('finds no UTF-8-read-as-Windows-1252 sequences (such as a mangled dash or arrow) and no BOM in src/ or tests/', () => {
+      const rootDir = path.resolve(__dirname, '../../');
+      // Built from code points so this file never contains the sequences it looks for.
+      const ch = (...codes: number[]) => String.fromCharCode(...codes);
+      const mojibake = new RegExp(
+        `${ch(0xe2, 0x20ac)}|${ch(0xe2, 0x2020)}|${ch(0xc2)}[${ch(0xa0)}-${ch(0xbf)}]|${ch(0xc3)}[${ch(0x80)}-${ch(0xbf)}]`
+      );
+      const offenders: string[] = [];
+      const walk = (dir: string) => {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+          const full = path.join(dir, entry.name);
+          if (entry.isDirectory()) {
+            if (entry.name !== 'fixtures' && entry.name !== 'node_modules') walk(full);
+          } else if (/\.(ts|tsx|css)$/.test(entry.name)) {
+            const bytes = fs.readFileSync(full);
+            const rel = path.relative(rootDir, full).replace(/\\/g, '/');
+            if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) offenders.push(`${rel} (BOM)`);
+            if (mojibake.test(bytes.toString('utf8'))) offenders.push(`${rel} (mojibake)`);
+          }
+        }
+      };
+      walk(path.join(rootDir, 'src'));
+      walk(path.join(rootDir, 'tests'));
+      expect(offenders).toEqual([]);
     });
   });
 

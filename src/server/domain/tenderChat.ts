@@ -11,7 +11,7 @@ export const TENDER_CHAT_FULL_CORPUS_MAX_TOKENS = 90_000;
 export const TENDER_CHAT_RETRIEVAL_TOP_K = 20;
 export const TENDER_CHAT_MAX_ANSWER_TOKENS = 800;
 /** Bump when the corpus format changes so saved corpora are rebuilt. */
-export const TENDER_CHAT_CORPUS_VERSION = 'v2';
+const TENDER_CHAT_CORPUS_VERSION = 'v2';
 
 export const TENDER_CHAT_SYSTEM_PROMPT = [
   "You answer questions about one public tender using only the tender's documents provided.",

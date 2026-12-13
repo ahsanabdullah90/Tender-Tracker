@@ -10,7 +10,7 @@ export function isValidNetworkStatus(data: unknown): data is NetworkStatus {
 
 export type TendersView = 'today' | 'inbox' | 'pipeline' | 'other';
 
-export const SECTION_KEY = 'tt_section';
+const SECTION_KEY = 'tt_section';
 const OLD_KEYS = ['tender_tracker_currentView', 'tender_tracker_sortBy', 'tender_tracker_isDark'];
 const VALID_SECTIONS: Section[] = [
   'today',

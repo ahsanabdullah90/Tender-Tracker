@@ -44,7 +44,7 @@ import { callTextAiCompletion } from './textAiClient.js';
 
 export const FIT_BATCH_SIZE = 25;
 /** Upper bound per run; the rest waits for the next scheduler tick. */
-export const FIT_MAX_BATCHES_PER_RUN = 100;
+const FIT_MAX_BATCHES_PER_RUN = 100;
 const FIT_FAILURE_BACKOFF_MS = 2 * 60 * 60 * 1000;
 
 export interface TenderFitReport {

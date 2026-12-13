@@ -27,7 +27,7 @@ const ok = (folder: string, message: string | null = null): StageResult => ({ fo
 const mismatch = (folder: string, message: string): StageResult => ({ folder, state: 'mismatch', message });
 
 /** Moves `folder` into `<root>\<stage>` keeping its name (`… (2)` when taken). Throws on a locked file. */
-export function moveToStage(root: string, folder: string, stage: StageFolder): string {
+function moveToStage(root: string, folder: string, stage: StageFolder): string {
   const parent = path.join(root, stage);
   if (!isDirectory(parent)) {
     throw new Error(`The stage folder "${stage}" is missing in ${root}. Create it there and the app will retry.`);

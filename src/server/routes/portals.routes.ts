@@ -26,7 +26,8 @@ import { getDefaultRuntimeContext, type RuntimeContext } from '../runtime/contex
 import { buildPortalActivity } from '../services/portalWatch.js';
 import { PORTAL_DEFINITIONS } from '../domain/portalList.js';
 import { authenticatePortal } from '../scrapers/portalAuth.js';
-import { healPortalConnection, getActivePortalsList } from '../scrapers/crawlerEngine.js';
+import { healPortalConnection } from '../scrapers/healer.js';
+import { getActivePortalsList } from '../scrapers/crawlerEngine.js';
 import { sanitizeOriginUrl } from '../../shared/documentUtils.js';
 
 const optionalExternalUrlOrBlank: Schema<string | undefined> = (input, field = 'url') => {
@@ -366,5 +367,3 @@ export function createPortalsRouter(ctx: RuntimeContext = getDefaultRuntimeConte
 
   return router;
 }
-
-export const portalsRouter = createPortalsRouter();

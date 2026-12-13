@@ -59,7 +59,7 @@ describe('Phase 5 (WS5b-5d): Proposal Studio, Forms Inventory, Word/Excel Packs 
     upsertKnowledgeCard({
       company_id: leadId,
       card_type: 'project_credential',
-      title: '1MW Campus Solarization â€” Quaid-e-Azam University',
+      title: '1MW Campus Solarization —Quaid-e-Azam University',
       verified: 1,
       fields: { summary: 'PKR 180M turnkey solar project completed in 2025' }
     });
@@ -290,7 +290,7 @@ describe('Phase 5 (WS5b-5d): Proposal Studio, Forms Inventory, Word/Excel Packs 
       upsertKnowledgeCard({
         company_id: leadId,
         card_type: 'personnel_cv',
-        title: 'Engr. Sana Khan â€” Team Leader',
+        title: 'Engr. Sana Khan —Team Leader',
         verified: 1,
         fields: { full_name: 'Engr. Sana Khan', proposed_role: 'Team Leader', experience: '15 years' }
       });

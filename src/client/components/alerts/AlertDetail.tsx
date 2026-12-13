@@ -9,6 +9,7 @@ import {
 import { Button, Chip, FIELD_INPUT_CLASS, LinkButton } from '../../ui';
 import { formatAlertTime, initialDrafts, toDecisions, type ChangeDraft } from './alertsModel';
 import { NoticePicture } from './NoticePicture';
+import { SECTION_LABEL_CLASS } from '../../ui/panels';
 
 interface AlertDetailProps {
   alert: TenderAlert;
@@ -62,7 +63,7 @@ export function AlertDetail({ alert, busy, onAccept, onReject, onOpenTender }: A
         <section aria-label="What changed" className="flex flex-col gap-3">
           {alert.changes.length === 0 ? (
             <div className="rounded-xl border border-line bg-surface p-4 text-sm">
-              <div className="text-xs font-bold uppercase tracking-wider text-ink-muted">Notice</div>
+              <div className={`${SECTION_LABEL_CLASS}`}>Notice</div>
               <p className="mt-1 text-ink">{alert.new_value || 'Corrigendum / addendum published'}</p>
             </div>
           ) : (
@@ -83,7 +84,7 @@ export function AlertDetail({ alert, busy, onAccept, onReject, onOpenTender }: A
                           className="h-4 w-4 accent-[var(--color-accent)]"
                         />
                       )}
-                      <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">{change.label}</span>
+                      <span className={`${SECTION_LABEL_CLASS}`}>{change.label}</span>
                       {decided && (
                         <Chip tone={change.applied ? 'ok' : 'neutral'}>
                           {change.applied ? 'Applied' : 'Not applied'}

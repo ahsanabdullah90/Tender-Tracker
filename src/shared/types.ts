@@ -23,7 +23,7 @@ export interface CachedDossier {
   clientDocument?: boolean;
 }
 
-export interface SecondarySource {
+interface SecondarySource {
   portalName: string;
   directUrl: string;
   discoveredAt: string;
@@ -364,7 +364,7 @@ export interface KnowledgeCard {
 }
 
 /** One prior tender from the same procuring agency (Upgrade 5.2). */
-export interface AgencyHistoryTender {
+interface AgencyHistoryTender {
   id: string;
   title: string;
   reference_no: string | null;

@@ -3,12 +3,18 @@ import { CachedDossier } from '../../../shared/types.js';
 import { RawScrapedItem } from '../portalParsers.js';
 import { normalizeText } from '../../services/deduplicator.js';
 import { DocumentExtractionResult } from '../../services/documentExtractor.js';
+import { purgeTenderFiles } from '../../services/dossierStore.js';
+import { inferPublishDateFromUrl } from '../../domain/dateParser.js';
+import { deleteStagedTender, recordTenderSuppression } from '../../db/index.js';
+import {
+  enqueueDocumentJobs,
+  refreshTenderDocFetchStatus,
+  type EnqueueJobInput
+} from '../../db/repositories/ingestJobsRepo.js';
+import { asErrorLike, reportIgnoredError } from '../../../shared/errors.js';
 
-import { MAX_DOCUMENTS_PER_TENDER } from '../../../shared/documentUtils.js';
-
-/** Shared ingest contracts: result shapes, document caps, deterministic ids and the prior-year rule. */
-
-export { MAX_DOCUMENTS_PER_TENDER };
+/** Shared ingest contracts and helpers: result shapes, deterministic ids, the prior-year rule, and the
+ * reject / queue / publish-date steps every ingest path repeats (SCR-9, SCR-10). */
 
 export interface ProcessTenderResult {
   isNew: boolean;
@@ -53,4 +59,65 @@ export function computeTenderId(
   const idMaterial = `${portalId}:${item.referenceNo || ''}:${normalizeText(item.title)}:${item.directUrl}`;
   const tenderHash = crypto.createHash('sha256').update(idMaterial).digest('hex').slice(0, 16);
   return `tender-${portalId}-${tenderHash}`;
+}
+
+/** The month a CMS upload folder (`/2026/05/`) in the listing or document links points to, or null. */
+export function inferUploadFolderDate(item: Pick<RawScrapedItem, 'directUrl'>, candidates: string[]): string | null {
+  return inferPublishDateFromUrl(item.directUrl) || candidates.map(inferPublishDateFromUrl).find(Boolean) || null;
+}
+
+/**
+ * The publish date to store: the listing's own date, else an upload-folder month marked as such
+ * (an upper bound, never used for ageing; docs/16 A2), else null.
+ */
+export function resolvePublishDate(
+  item: Pick<RawScrapedItem, 'directUrl' | 'publishDate'>,
+  candidates: string[]
+): { publishDate: string | null; publishDateSource: 'listing' | 'upload_folder' | null; inferred: string | null } {
+  if (item.publishDate) return { publishDate: item.publishDate, publishDateSource: 'listing', inferred: null };
+  const inferred = inferUploadFolderDate(item, candidates);
+  return { publishDate: inferred, publishDateSource: inferred ? 'upload_folder' : null, inferred };
+}
+
+/**
+ * Turns a new listing away after its checks (past deadline, stale or prior-year notice): drops the
+ * staged row and any downloaded files, and suppresses it so the next scan does not fetch it again.
+ */
+export function rejectNewTender(
+  tenderId: string,
+  canonicalId: string,
+  closingDate: string | null,
+  reason: 'auto-expired' | 'stale',
+  opts: { staged: boolean; hadDossiers: boolean }
+): ProcessTenderResult {
+  if (opts.staged) deleteStagedTender(tenderId);
+  if (opts.hadDossiers) purgeTenderFiles([tenderId]);
+  try {
+    recordTenderSuppression(tenderId, canonicalId, closingDate, reason);
+  } catch (err) {
+    reportIgnoredError('Ingest', err);
+  }
+  return { isNew: false, hasCorrigendum: false, matched: true };
+}
+
+/**
+ * Queues document jobs for the background worker and refreshes the tender's document status (when
+ * jobs were added, or always with `refresh: 'always'`). Never throws: a queue error is logged, so a
+ * scan carries on. Returns how many jobs were added.
+ */
+export function queueTenderDocuments(
+  tenderId: string,
+  jobs: EnqueueJobInput[],
+  opts: { context: string; refresh?: 'always' | 'if-added' }
+): number {
+  if (jobs.length === 0) return 0;
+  try {
+    const added = enqueueDocumentJobs(tenderId, jobs);
+    if (added > 0 || opts.refresh === 'always') refreshTenderDocFetchStatus(tenderId);
+    return added;
+  } catch (errCaught) {
+    const err = asErrorLike(errCaught);
+    console.warn(`[CrawlIngest] Could not queue ${opts.context} for ${tenderId}:`, err.message);
+    return 0;
+  }
 }

@@ -2,7 +2,7 @@
 import { CheckCircle2, Plus, Trash2 } from 'lucide-react';
 import type { KnowledgeCard } from '../../../../shared/types';
 import { Button, Chip, Panel } from '../../../ui';
-import { humanizeCode } from '../../../utils/format';
+import { formatDate, humanizeCode } from '../../../utils/format';
 
 const DAY_MS = 86_400_000;
 
@@ -15,7 +15,7 @@ export function expiryStatus(
   const end = new Date(`${validUntil.slice(0, 10)}T23:59:59`).getTime();
   if (Number.isNaN(end)) return null;
   const days = Math.floor((end - now) / DAY_MS);
-  const date = new Date(end).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const date = formatDate(end);
   if (end < now) return { tone: 'danger', label: `Expired ${date}` };
   if (days <= 30) return { tone: 'warn', label: days === 0 ? 'Expires today' : `Expires in ${days} days` };
   return { tone: 'neutral', label: `Valid until ${date}` };

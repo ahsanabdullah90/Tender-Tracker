@@ -3,15 +3,11 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { db, initDatabase, getAllTenders, setAppSetting } from '../../src/server/db/index.js';
-import {
-  parsePortalHtml,
-  processAndSaveTender,
-  configureCrawlerPorts,
-  resetCrawlerPorts,
-  orderDocumentCandidates,
-  fetchDocumentsForTender,
-  hasEmptyTenderTableState
-} from '../../src/server/scrapers/crawlerEngine.js';
+import { parsePortalHtml, hasEmptyTenderTableState } from '../../src/server/scrapers/portalParsers.js';
+import { processAndSaveTender } from '../../src/server/scrapers/ingestPipeline.js';
+import { configureCrawlerPorts, resetCrawlerPorts } from '../../src/server/scrapers/crawlerDeps.js';
+import { orderDocumentCandidates } from '../../src/server/scrapers/ingest/ingestDocuments.js';
+import { fetchDocumentsForTender } from '../../src/server/scrapers/tenderAnalysis.js';
 import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
 import { getPortalFileCode } from '../../src/server/services/dossierStore.js';
 

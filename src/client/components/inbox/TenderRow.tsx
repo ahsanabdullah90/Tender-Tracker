@@ -1,6 +1,6 @@
 import { AlertMarker } from '../alerts/AlertMarker';
 import { memo } from 'react';
-import { Paperclip, Bookmark, Sparkles } from 'lucide-react';
+import { Bookmark, Sparkles } from 'lucide-react';
 import { Tender } from '../../../shared/types';
 import { Chip, DeadlineChip, DocStatusChip, ScoreMeter } from '../../ui';
 import { asList, isSemanticKeyword } from '../../utils/format';
@@ -33,9 +33,10 @@ export const TenderRow = memo(function TenderRow(props: TenderRowProps) {
   const { tender, inActiveQueue = false, selected, unread, fitActive = false, onSelect } = props;
   const tracks = asList<string>(tender.domain_tracks);
   const keywords = asList<string>(tender.matched_keywords);
-  const files = asList<{ label?: string; localPath: string }>(tender.cached_dossiers);
   const docState = getTenderDocProcessingState(tender, inActiveQueue);
   const isSemanticMatch = keywords.some(isSemanticKeyword);
+  // Only the organisation is shown: the category already gives the group and the detail shows the
+  // portal. The full line stays in the tooltip.
   const meta = [tender.organization, tender.portal_name, ...tracks].filter(Boolean).join(' · ');
 
   return (
@@ -65,9 +66,13 @@ export const TenderRow = memo(function TenderRow(props: TenderRowProps) {
 
       <div className="mt-1 flex items-center gap-1.5 pl-4 compact:mt-0.5" data-testid="row-meta">
         <span className="min-w-0 flex-1 truncate text-xs text-ink-muted" title={meta}>
-          {meta}
+          {tender.organization || tender.portal_name}
         </span>
-        {Boolean(tender.needs_review) && <Chip tone="danger">Review</Chip>}
+        {Boolean(tender.needs_review) && (
+          <Chip tone="danger" title="A change (such as an amendment) needs checking">
+            Check change
+          </Chip>
+        )}
         {tender.pipeline_status === 'Watching' && <Chip tone="warn">Watching</Chip>}
         {isSemanticMatch && (
           <span className="shrink-0 rounded bg-accent-soft px-1.5 py-0.5 text-2xs font-semibold text-accent">
@@ -78,8 +83,11 @@ export const TenderRow = memo(function TenderRow(props: TenderRowProps) {
         <FitRowChips tender={tender} active={fitActive} />
         {tender.match_score > 0 && <ScoreMeter score={tender.match_score} />}
         {tender.estimated_value && (
-          <span className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 font-mono text-2xs font-medium text-ink compact:hidden">
-            {tender.estimated_value}
+          // Shown only on wide (1920px+) screens and never in Compact, where the row has room for it.
+          <span className="shrink-0 compact:hidden">
+            <span className="hidden rounded bg-surface-2 px-1.5 py-0.5 font-mono text-2xs font-medium text-ink min-[120rem]:inline-block">
+              {tender.estimated_value}
+            </span>
           </span>
         )}
         <span className="flex shrink-0 items-center gap-1.5">
@@ -89,16 +97,6 @@ export const TenderRow = memo(function TenderRow(props: TenderRowProps) {
             title={docState.bannerTitle}
             testId="row-doc-status"
           />
-          {files.length > 0 && (
-            <span
-              className="inline-flex items-center gap-0.5 font-mono text-xs text-ink-muted"
-              title={`${files.length} attached document(s)`}
-              aria-label={`${files.length} attached document(s)`}
-            >
-              <Paperclip className="h-3.5 w-3.5" />
-              {files.length}
-            </span>
-          )}
           <AlertMarker tenderId={tender.id} amended={Boolean(tender.has_corrigendum)} />
           {Boolean(tender.is_bookmarked) && (
             <Bookmark className="h-4 w-4 fill-current text-accent" aria-label="Bookmarked" />

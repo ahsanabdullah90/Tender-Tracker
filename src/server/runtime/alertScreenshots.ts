@@ -15,7 +15,7 @@ import { launchHeadlessChromium } from '../scrapers/playwrightEngine.js';
 import { validateExternalHttpUrl } from '../services/urlSafety.js';
 import { reportIgnoredError } from '../../shared/errors.js';
 
-export const SCREENSHOT_TIMEOUT_MS = 20_000;
+const SCREENSHOT_TIMEOUT_MS = 20_000;
 const FILE_LINK = /\.(?:pdf|docx?|xlsx?|zip|rar|7z|jpe?g|png|gif|tiff?)(?:[?#]|$)/i;
 
 export type ScreenshotOutcome = 'saved' | 'skipped' | 'failed';
@@ -121,7 +121,7 @@ export async function captureAlertScreenshot(
 }
 
 /** Queues a capture; an alert already waiting is not queued twice. */
-export function queueAlertScreenshot(alertId: string): boolean {
+function queueAlertScreenshot(alertId: string): boolean {
   if (queued.has(alertId)) return false;
   queued.add(alertId);
   queue = queue

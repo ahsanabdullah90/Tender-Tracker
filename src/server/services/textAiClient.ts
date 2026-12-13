@@ -12,45 +12,14 @@ import {
   extractAndRecordAnthropicUsage,
   extractAndRecordOpenAiUsage,
   getTextAiFetch,
-  isTextAiInCooldown,
   isTextAiModelInCooldown,
   markTextAiModelCooldown,
   redactSecrets,
-  resetTextAiCooldownForTests,
-  setTextAiFetchForTests,
-  type AiPrivacyClass,
   type AnthropicEffort,
   type AnthropicUsagePayload,
   type OpenAiUsagePayload,
-  type TextAiFetchFn,
   type TextAiProtocol
 } from './textAiState.js';
-
-export type { AiPrivacyClass, TextAiProtocol, TextAiFetchFn };
-export {
-  detectTextAiProtocol,
-  setTextAiFetchForTests,
-  resetTextAiCooldownForTests,
-  isTextAiInCooldown,
-  isTextAiModelInCooldown
-};
-export {
-  ANTHROPIC_VISION_MIME_TYPES,
-  type AnthropicVisionMimeType,
-  type AnthropicVisionParams,
-  normalizeAnthropicVisionMimeType,
-  isAnthropicVisionConfigured,
-  isAnthropicVisionAvailable,
-  callAnthropicVisionExtraction,
-  OPENAI_VISION_IMAGE_MIME_TYPES,
-  type OpenAiVisionImageMimeType,
-  type OpenAiVisionParams,
-  normalizeOpenAiVisionImageMime,
-  isOpenAiVisionConfigured,
-  isOpenAiVisionAvailable,
-  hasAnyVisionEngineConfigured,
-  callOpenAiVisionExtraction
-} from './visionAiClient.js';
 
 export interface TextAiConfig {
   apiKey: string;

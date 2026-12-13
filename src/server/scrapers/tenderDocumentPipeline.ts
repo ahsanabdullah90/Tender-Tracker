@@ -137,7 +137,7 @@ export async function downloadAndAttachCandidateUrl(
 }
 
 /** Document types the extractor can read: PDF, Word (.docx) and images. */
-export function isReadableDocumentMime(mimeType?: string | null): boolean {
+function isReadableDocumentMime(mimeType?: string | null): boolean {
   return Boolean(
     mimeType &&
     (mimeType.startsWith('image/') ||

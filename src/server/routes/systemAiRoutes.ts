@@ -33,7 +33,7 @@ import {
   isAnthropicVisionConfigured,
   isOpenAiVisionAvailable,
   isOpenAiVisionConfigured
-} from '../services/textAiClient.js';
+} from '../services/visionAiClient.js';
 import { getAiConnectionStatus, listAiModels, testAiConnection } from '../services/aiConnectionTest.js';
 import {
   aiConnectionSchema,

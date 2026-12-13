@@ -31,7 +31,7 @@ const DOC_TYPE_DISPLAY_LABELS: Record<DocType, string> = {
   other: 'Tender Document'
 };
 
-export function formatDocTypeForFilename(docType: DocType): string {
+function formatDocTypeForFilename(docType: DocType): string {
   return DOC_TYPE_FILENAME_TOKENS[docType] || 'Document';
 }
 
@@ -43,7 +43,7 @@ export function formatDocTypeDisplayLabel(docType: DocType, index?: number): str
 /**
  * Standard portal file codes mapping derived from PORTAL_DEFINITIONS
  */
-export const PORTAL_FILE_CODES: Record<string, string> = {
+const PORTAL_FILE_CODES: Record<string, string> = {
   ...Object.fromEntries(
     PORTAL_DEFINITIONS.filter((p): p is typeof p & { fileCode: string } => Boolean(p.fileCode)).map(p => [
       p.id,

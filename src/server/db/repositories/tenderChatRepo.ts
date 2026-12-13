@@ -121,11 +121,3 @@ export function insertTenderChatMessage(input: NewTenderChatMessage): TenderChat
 export function clearTenderChatMessages(tenderId: string): number {
   return db.prepare('DELETE FROM tender_chat_messages WHERE tender_id = ?').run(tenderId).changes;
 }
-
-/** Drops the corpus and pieces built from a tender's files (when the files are removed). */
-export function clearTenderChatCorpus(tenderIds: string[]): void {
-  if (tenderIds.length === 0) return;
-  const ph = tenderIds.map(() => '?').join(',');
-  db.prepare(`DELETE FROM tender_chat_chunks WHERE tender_id IN (${ph})`).run(...tenderIds);
-  db.prepare(`DELETE FROM tender_chat_corpus WHERE tender_id IN (${ph})`).run(...tenderIds);
-}

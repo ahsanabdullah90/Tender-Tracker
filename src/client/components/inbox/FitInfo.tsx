@@ -1,6 +1,7 @@
 import type { Tender } from '../../../shared/types';
 import { FIT_KEEP_MIN } from '../../../shared/tenderFit';
 import { Chip } from '../../ui';
+import { SECTION_LABEL_CLASS } from '../../ui/panels';
 
 /** What the AI fit check said about a listing (tender or Filtered out row), MATCH-10. */
 type Scored = Pick<Tender, 'fit_score' | 'fit_reason'>;
@@ -49,7 +50,7 @@ export function FitSummary({ tender }: { tender: Tender }) {
   const facts = [tender.fit_sector, tender.fit_work_type].filter(Boolean).join(' · ');
   return (
     <div className="order-2" data-testid="fit-summary">
-      <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-ink-muted">AI fit check</h3>
+      <h3 className={`mb-2 ${SECTION_LABEL_CLASS}`}>AI fit check</h3>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <FitScoreChip item={tender} />
         {facts && <span className="font-semibold">{facts}</span>}

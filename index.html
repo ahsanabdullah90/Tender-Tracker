@@ -1,19 +1,24 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Tender Tracker - Pakistan Procurement Watchdog</title>
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <link rel="icon" type="image/png" sizes="128x128" href="/favicon.png" />
-    <link rel="icon" type="image/png" sizes="512x512" href="/icon.png" />
     <link rel="apple-touch-icon" sizes="192x192" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#0e1116" media="(prefers-color-scheme: dark)" />
-    <meta name="description" content="Autonomous procurement scout and opportunity command center monitoring 19 Pakistani statutory portals, PPRA EPADS, provincial boards, and international agencies with fuzzy deduplication, local dossier caching, and human-in-the-loop verification." />
+    <meta
+      name="description"
+      content="Autonomous procurement scout and opportunity command center monitoring 19 Pakistani statutory portals, PPRA EPADS, provincial boards, and international agencies with fuzzy deduplication, local dossier caching, and human-in-the-loop verification."
+    />
     <meta property="og:title" content="Tender Tracker - Pakistan Procurement Watchdog" />
-    <meta property="og:description" content="Autonomous procurement scout and opportunity command center monitoring 19 Pakistani statutory portals, PPRA EPADS, provincial boards, and international agencies with fuzzy deduplication, local dossier caching, and human-in-the-loop verification." />
+    <meta
+      property="og:description"
+      content="Autonomous procurement scout and opportunity command center monitoring 19 Pakistani statutory portals, PPRA EPADS, provincial boards, and international agencies with fuzzy deduplication, local dossier caching, and human-in-the-loop verification."
+    />
     <meta property="og:image" content="/brand/logo-landscape.png" />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -29,7 +34,7 @@
           var systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
           if (pref === 'dark' || (pref !== 'light' && systemDark)) root.classList.add('dark');
           var size = localStorage.getItem('tt_display_size');
-          if (size === 'compact' || size === 'large') root.setAttribute('data-display-size', size);
+          if (size === 'compact' || size === 'large' || size === 'xlarge') root.setAttribute('data-display-size', size);
         } catch (e) {
           /* storage blocked: React applies the defaults on mount */
         }

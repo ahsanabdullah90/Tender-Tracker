@@ -4,7 +4,7 @@ import type { SessionLogMeta } from '../../../shared/types';
 import { Button, Chip, Dialog } from '../../ui';
 import { RestoreBackupDialog } from './RestoreBackupDialog';
 import { apiJson, apiMutate } from '../../utils/apiClient';
-import { formatBytes } from '../../utils/format';
+import { formatBytes, formatDateTime } from '../../utils/format';
 import { BackupEntry, DataSection, StorageSummary, SETTINGS_SECTIONS_CLASS } from './shared';
 import { asErrorLike } from '../../../shared/errors.js';
 
@@ -275,9 +275,7 @@ export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onR
               backups.map(b => (
                 <div key={b.name} className="flex items-center justify-between gap-3 px-4 py-2.5">
                   <div className="min-w-0">
-                    <div>
-                      {new Date(b.created_at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}
-                    </div>
+                    <div>{formatDateTime(b.created_at)}</div>
                     <div className="truncate font-mono text-2xs text-ink-muted">{b.name}</div>
                   </div>
                   <div className="flex shrink-0 items-center gap-3">
@@ -376,8 +374,7 @@ export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onR
                         )}
                       </div>
                       <div className="text-xs text-ink-muted">
-                        {new Date(log.createdAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })} ·{' '}
-                        {formatBytes(log.sizeBytes)}
+                        {formatDateTime(log.createdAt)} · {formatBytes(log.sizeBytes)}
                       </div>
                     </div>
                   </div>

@@ -15,8 +15,7 @@ import {
   normalizeVectorL2,
   readEmbeddingBlob,
   serializeEmbedding,
-  type EmbeddingSpace,
-  type StoredEmbeddingSpace
+  type EmbeddingSpace
 } from './embeddingVectors.js';
 
 export {
@@ -27,18 +26,15 @@ export {
   cosineSimilarity,
   deserializeEmbedding,
   getEmbeddingSpace,
-  normalizeEmbeddingText,
-  normalizeVectorL2,
   readEmbeddingBlob,
   serializeEmbedding,
-  type EmbeddingSpace,
-  type StoredEmbeddingSpace
+  type EmbeddingSpace
 };
 
 export const MODEL_ID = 'Xenova/all-MiniLM-L6-v2';
 export const DEFAULT_EMBEDDING_BATCH_SIZE = 16;
 
-export type EmbeddingModelState = 'uninitialized' | 'initializing' | 'ready' | 'fallback_keyword_only';
+type EmbeddingModelState = 'uninitialized' | 'initializing' | 'ready' | 'fallback_keyword_only';
 
 let modelState: EmbeddingModelState = 'uninitialized';
 let lastModelError: string | null = null;

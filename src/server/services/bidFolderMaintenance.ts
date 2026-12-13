@@ -16,7 +16,7 @@ export const REMOVING_SUFFIX = '.removing';
 const MARKER_CLEAN_VERSION = '1';
 
 /** True for a `copied` entry that names a file inside `01 Tender Documents` (or a plain name the app copied there). */
-export function isDocsEntry(name: string): boolean {
+function isDocsEntry(name: string): boolean {
   const normalised = name.replace(/\\/g, '/');
   if (normalised.includes('/')) return normalised.startsWith(`${BID_DOCS_SUBFOLDER}/`);
   return !(/^tender\.md$/i.test(name) || /executive summary\.pdf$/i.test(name) || name === BID_PORTAL_SHORTCUT);

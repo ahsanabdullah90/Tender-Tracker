@@ -5,6 +5,7 @@ import { Button, Chip, LoadingRegion, Panel, Skeleton } from '../ui';
 import { DocumentQueueTable } from './tasks/DocumentQueueTable';
 import { TaskCard } from './tasks/TaskCard';
 import { useBackgroundTasks } from './tasks/useBackgroundTasks';
+import { SECTION_LABEL_CLASS } from '../ui/panels';
 
 interface BackgroundTasksScreenProps {
   scanStatus: ScanStatus;
@@ -85,15 +86,15 @@ export function BackgroundTasksScreen({
         <>
           <section aria-label="Background task summary" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Panel className="p-4">
-              <div className="text-2xs font-semibold uppercase tracking-wider text-ink-muted">Running now</div>
+              <div className={`${SECTION_LABEL_CLASS}`}>Running now</div>
               <div className="mt-1 font-mono text-2xl font-bold text-ink">{snapshot.summary.runningCount}</div>
             </Panel>
             <Panel className="p-4">
-              <div className="text-2xs font-semibold uppercase tracking-wider text-ink-muted">Queued items</div>
+              <div className={`${SECTION_LABEL_CLASS}`}>Queued items</div>
               <div className="mt-1 font-mono text-2xl font-bold text-ink">{snapshot.summary.queuedItemsCount}</div>
             </Panel>
             <Panel className="p-4">
-              <div className="text-2xs font-semibold uppercase tracking-wider text-ink-muted">Failed jobs</div>
+              <div className={`${SECTION_LABEL_CLASS}`}>Failed jobs</div>
               <div
                 className={`mt-1 font-mono text-2xl font-bold ${snapshot.summary.failedJobsCount > 0 ? 'text-danger' : 'text-ink'}`}
               >
@@ -102,9 +103,7 @@ export function BackgroundTasksScreen({
             </Panel>
             <Panel className="flex flex-col justify-between gap-2 p-4">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-2xs font-semibold uppercase tracking-wider text-ink-muted">
-                  Network &amp; heavy tasks
-                </span>
+                <span className={`${SECTION_LABEL_CLASS}`}>Network &amp; heavy tasks</span>
                 {offline ? (
                   <WifiOff aria-hidden="true" className="h-4 w-4 text-danger" />
                 ) : (

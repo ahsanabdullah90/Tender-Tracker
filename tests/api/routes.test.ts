@@ -3,7 +3,8 @@ import request from 'supertest';
 import fs from 'fs';
 import path from 'path';
 import { createApp } from '../../server.js';
-import { configureCrawlerPorts, resetCrawlerPorts, scanState } from '../../src/server/scrapers/crawlerEngine.js';
+import { configureCrawlerPorts, resetCrawlerPorts } from '../../src/server/scrapers/crawlerDeps.js';
+import { scanState } from '../../src/server/scrapers/scanState.js';
 import {
   configureSchedulerPorts,
   resetSchedulerPorts,
@@ -22,7 +23,7 @@ import {
 } from '../../src/server/db/index.js';
 import { LOGS_DIR } from '../../src/server/domain/paths.js';
 import { REMOVAL_LOG_FILE } from '../../src/server/domain/tenderRemoval.js';
-import { setTextAiFetchForTests } from '../../src/server/services/textAiClient.js';
+import { setTextAiFetchForTests } from '../../src/server/services/textAiState.js';
 
 describe('Server API Routes', () => {
   const app = createApp();
@@ -211,8 +212,8 @@ describe('Server API Routes', () => {
     });
   });
 
-  describe('PATCH & POST /api/tenders/:id/notes', () => {
-    it('updates notes via PATCH and POST', async () => {
+  describe('PATCH /api/tenders/:id/notes', () => {
+    it('updates notes via PATCH; the old POST alias is gone', async () => {
       insertTestTender('t-notes');
 
       const resPatch = await request(app)
@@ -220,12 +221,10 @@ describe('Server API Routes', () => {
         .send({ notes: 'Meeting scheduled with partner' });
       expect(resPatch.status).toBe(200);
       expect(resPatch.body.notes).toBe('Meeting scheduled with partner');
+      expect(getTenderById('t-notes')?.status_notes).toBe('Meeting scheduled with partner');
 
       const resPost = await request(app).post('/api/tenders/t-notes/notes').send({ notes: 'Partner agreed to terms' });
-      expect(resPost.status).toBe(200);
-      expect(resPost.body.notes).toBe('Partner agreed to terms');
-
-      expect(getTenderById('t-notes')?.status_notes).toBe('Partner agreed to terms');
+      expect(resPost.status).toBe(404);
     });
 
     it('returns 404 when updating notes on non-existent tender', async () => {
@@ -261,23 +260,23 @@ describe('Server API Routes', () => {
     });
   });
 
-  describe('POST /api/tenders/:id/bookmark', () => {
+  describe('PATCH /api/tenders/:id/bookmark', () => {
     it('toggles bookmark state', async () => {
       insertTestTender('t-bkmk', { is_bookmarked: 0 });
 
-      const res1 = await request(app).post('/api/tenders/t-bkmk/bookmark');
+      const res1 = await request(app).patch('/api/tenders/t-bkmk/bookmark');
       expect(res1.status).toBe(200);
       expect(res1.body.is_bookmarked).toBe(1);
 
-      const res2 = await request(app).post('/api/tenders/t-bkmk/bookmark');
+      const res2 = await request(app).patch('/api/tenders/t-bkmk/bookmark');
       expect(res2.status).toBe(200);
       expect(res2.body.is_bookmarked).toBe(0);
     });
 
-    it('returns success false for missing tender', async () => {
-      const res = await request(app).post('/api/tenders/missing/bookmark');
-      expect(res.status).toBe(200);
-      expect(res.body.success).toBe(false);
+    it('returns 404 for a missing tender, like every other tender route', async () => {
+      const res = await request(app).patch('/api/tenders/missing/bookmark');
+      expect(res.status).toBe(404);
+      expect(res.body.error).toBe('Tender not found');
     });
   });
 
@@ -2084,6 +2083,11 @@ describe('Server API Routes', () => {
         pipeline_status: 'Under Review',
         closing_date: null
       });
+      insertTestTender('t-ics-api-watching', {
+        title: 'Watched Inbox Tender',
+        pipeline_status: 'Watching',
+        closing_date: '2026-12-26T10:00:00.000Z'
+      });
 
       const singleIcs = await request(app).get('/api/export/ics?tenderId=t-ics-api-1');
       expect(singleIcs.status).toBe(200);
@@ -2098,6 +2102,11 @@ describe('Server API Routes', () => {
       expect(pipelineIcs.status).toBe(200);
       expect(pipelineIcs.text).toContain('UID:t-ics-api-1@tender-tracker.local');
       expect(pipelineIcs.text).not.toContain('t-ics-api-nodate');
+      // DA-15: the calendar uses the same Pipeline scope as the CSV, so Watching (an Inbox stage) stays out.
+      expect(pipelineIcs.text).not.toContain('t-ics-api-watching');
+      const inboxIcs = await request(app).get('/api/export/ics?scope=inbox');
+      expect(inboxIcs.text).toContain('UID:t-ics-api-watching@tender-tracker.local');
+      expect(inboxIcs.text).not.toContain('t-ics-api-1@');
     });
   });
 

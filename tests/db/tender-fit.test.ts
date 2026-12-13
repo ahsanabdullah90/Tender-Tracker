@@ -16,7 +16,7 @@ import {
 } from '../../src/server/db/index.js';
 import { recordFilteredTender } from '../../src/server/db/repositories/filteredTendersRepo.js';
 import { resetTenderFitStateForTests, runTenderFitCheck } from '../../src/server/services/tenderFit.js';
-import { resetTextAiCooldownForTests, setTextAiFetchForTests } from '../../src/server/services/textAiClient.js';
+import { resetTextAiCooldownForTests, setTextAiFetchForTests } from '../../src/server/services/textAiState.js';
 
 /** Peak and off-peak instants on Monday 7 December 2026. */
 const PEAK = Date.parse('2026-12-07T07:00:00Z');

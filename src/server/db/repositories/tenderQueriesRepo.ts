@@ -9,7 +9,7 @@ import { ACTIVE_UNEXPIRED_SQL, NOT_FIT_REVIEW_SQL, NOT_STAGING_SQL } from './ten
 import { computeTextSemanticSimilarity } from '../../domain/embeddingService.js';
 import type { TenderRow, SqlValue } from '../rowTypes.js';
 
-export function mapTenderRow(row: TenderRow): Tender {
+function mapTenderRow(row: TenderRow): Tender {
   const {
     rowid: _rowid,
     embedding: _embedding,
@@ -258,7 +258,7 @@ export function getTenderExtractedText(id: string): string {
   return row?.extracted_text || '';
 }
 
-export function attachDocJobCounts(tenders: Tender[]): Tender[] {
+function attachDocJobCounts(tenders: Tender[]): Tender[] {
   if (tenders.length === 0) return tenders;
   const countsByTender = new Map<string, { pending: number; processing: number; done: number; failed: number }>();
 

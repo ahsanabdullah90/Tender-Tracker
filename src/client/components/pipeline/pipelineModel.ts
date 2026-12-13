@@ -1,5 +1,6 @@
 import { Tender, OpportunityStatus } from '../../../shared/types';
 import { DEFAULT_USD_TO_PKR_RATE, parseEstimatedValue } from '../../utils/format';
+import { WEEK_WINDOW_MS } from '../../utils/deadlineWindows';
 
 /** Pipeline stages, board columns, win rate and status-move rules shared by the board and Gantt views. */
 
@@ -44,7 +45,7 @@ export function elapsedShare(t: Tender) {
 }
 
 /** Forward order for Alt+Arrow moves on a card. Lost sits after Submitted, like Won. */
-export const KEY_ORDER: OpportunityStatus[] = ['Under Review', 'Planned', 'Preparing Bid', 'Submitted', 'Won'];
+const KEY_ORDER: OpportunityStatus[] = ['Under Review', 'Planned', 'Preparing Bid', 'Submitted', 'Won'];
 
 export function adjacentStatus(current: OpportunityStatus, dir: 1 | -1): OpportunityStatus | null {
   const from = current === 'Lost' ? KEY_ORDER.indexOf('Won') : KEY_ORDER.indexOf(current);
@@ -95,7 +96,7 @@ export function computePipelineAnalytics(
   const closing7dCount = activeBids.filter(t => {
     if (!t.closing_date) return false;
     const ms = new Date(t.closing_date).getTime();
-    return Number.isFinite(ms) && ms >= nowMs && ms <= nowMs + 7 * DAY;
+    return Number.isFinite(ms) && ms >= nowMs && ms <= nowMs + WEEK_WINDOW_MS;
   }).length;
   const domainCounts = new Map<string, number>();
   for (const t of working) {

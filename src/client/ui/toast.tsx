@@ -10,7 +10,7 @@ import { asErrorLike } from '../../shared/errors.js';
   safe no-op, so components can call useToast() in isolation (tests, stories).
 */
 
-export type ToastTone = 'success' | 'info' | 'error';
+type ToastTone = 'success' | 'info' | 'error';
 
 export interface ToastOptions {
   tone?: ToastTone;
@@ -24,7 +24,7 @@ export interface ToastOptions {
   action?: ToastAction;
 }
 
-export interface ToastAction {
+interface ToastAction {
   label: string;
   onClick: () => void;
 }

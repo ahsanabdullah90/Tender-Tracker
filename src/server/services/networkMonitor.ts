@@ -3,21 +3,21 @@ import https from 'https';
 import { NetworkState, NetworkStatus } from '../../shared/types.js';
 import { countPendingDocumentJobs } from '../db/index.js';
 
-export const NETWORK_PROBE_ENDPOINTS = [
+const NETWORK_PROBE_ENDPOINTS = [
   'https://connectivitycheck.gstatic.com/generate_204',
   'https://1.1.1.1/cdn-cgi/trace'
 ] as const;
 
 export const NETWORK_PROBE_CACHE_TTL_MS = 45_000;
-export const NETWORK_PROBE_TIMEOUT_MS = 4_500;
+const NETWORK_PROBE_TIMEOUT_MS = 4_500;
 export const NETWORK_DEGRADED_RTT_MS = 1_500;
-export const PASSIVE_WINDOW_MS = 2 * 60 * 1000;
-export const PASSIVE_DEGRADED_MIN_TIMEOUTS = 3;
-export const PASSIVE_DEGRADED_MIN_HOSTS = 2;
+const PASSIVE_WINDOW_MS = 2 * 60 * 1000;
+const PASSIVE_DEGRADED_MIN_TIMEOUTS = 3;
+const PASSIVE_DEGRADED_MIN_HOSTS = 2;
 export const PASSIVE_SLOW_HTML_MS = 22_000;
 export const PASSIVE_SLOW_DOC_MS = 30_000;
 
-export interface ProbeResult {
+interface ProbeResult {
   ok: boolean;
   latencyMs: number | null;
   error?: string;

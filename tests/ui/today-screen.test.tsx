@@ -170,7 +170,7 @@ describe('TodayScreen', () => {
     const kpis = screen.getByRole('group', { name: 'Key figures' });
     expect(within(kpis).getByText('Total monitored')).toBeInTheDocument();
     expect(within(kpis).getByText('72')).toBeInTheDocument();
-    expect(within(kpis).getByText('Closing in 72 hours')).toBeInTheDocument();
+    expect(within(kpis).getByText('Closing within 3 days')).toBeInTheDocument();
     expect(within(kpis).getByText('In pipeline')).toBeInTheDocument();
     expect(within(kpis).getByText('Changes waiting in Alerts')).toBeInTheDocument();
     await user.click(within(kpis).getByRole('button', { name: /Portals online/ }));
@@ -179,7 +179,7 @@ describe('TodayScreen', () => {
 
   it('shows a clear empty state on every card when there is nothing to do', () => {
     renderToday();
-    expect(screen.getByText(/Nothing you are following closes in the next 7 days/)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing you are following closes within 7 days/)).toBeInTheDocument();
     expect(screen.getByText(/No new matching tenders in the last 24 hours/)).toBeInTheDocument();
     expect(screen.getByText('No corrigenda or addenda waiting.')).toBeInTheDocument();
     expect(screen.getByText('All portals are responding.')).toBeInTheDocument();
@@ -225,7 +225,7 @@ describe('TodayScreen', () => {
     );
     const card = screen.getByTestId('today-amendments');
     expect(within(card).getByText(/01\/12\/2026 → 15\/12\/2026/)).toBeInTheDocument();
-    await user.click(within(card).getByRole('button', { name: 'Review' }));
+    await user.click(within(card).getByRole('button', { name: 'Open' }));
     expect(openAlerts).toHaveBeenCalledWith('t-9');
     await user.click(within(card).getByRole('button', { name: 'Water filtration plant' }));
     expect(props.onOpenTender).toHaveBeenCalledWith('t-9');

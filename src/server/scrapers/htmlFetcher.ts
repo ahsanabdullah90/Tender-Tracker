@@ -13,12 +13,7 @@ import {
 import { isTransientNetworkError, reportNetworkOutcome, PASSIVE_SLOW_HTML_MS } from '../services/networkMonitor.js';
 import { asErrorLike, errorFields, httpStatusError } from '../../shared/errors.js';
 
-export {
-  LEGACY_TLS_TTL_MS,
-  resetLegacyTlsHostsForTests,
-  markLegacyTlsHost,
-  isLegacyTlsHost
-} from '../domain/tlsTransport.js';
+export { resetLegacyTlsHostsForTests, isLegacyTlsHost } from '../domain/tlsTransport.js';
 
 export interface HtmlFetchResult {
   html: string;

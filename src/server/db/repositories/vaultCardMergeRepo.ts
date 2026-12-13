@@ -9,8 +9,8 @@ import { getKnowledgeCardById, listKnowledgeCards } from './firmVaultRepo.js';
 // ---------------------------------------------------------------------------
 
 /** Card types that fragment across multi-document Vault uploads and are worth merging. */
-export const MERGEABLE_CARD_TYPES: readonly KnowledgeCardType[] = ['project_credential', 'personnel_cv'];
-export const CARD_DUPLICATE_DICE_THRESHOLD = 0.8;
+const MERGEABLE_CARD_TYPES: readonly KnowledgeCardType[] = ['project_credential', 'personnel_cv'];
+const CARD_DUPLICATE_DICE_THRESHOLD = 0.8;
 
 /** Raised when a merge request is invalid (missing cards, cross-company, type mismatch) → HTTP 400. */
 export class CardMergeError extends Error {
@@ -20,7 +20,7 @@ export class CardMergeError extends Error {
   }
 }
 
-export function normalizeCardTitle(title: string): string {
+function normalizeCardTitle(title: string): string {
   return String(title || '')
     .toLowerCase()
     .replace(/\b(?:cv|resume|curriculum vitae|profile of|mr|ms|mrs|dr|engr)\b\.?/g, ' ')
@@ -28,7 +28,7 @@ export function normalizeCardTitle(title: string): string {
     .trim();
 }
 
-export function bigrams(str: string): Map<string, number> {
+function bigrams(str: string): Map<string, number> {
   const s = str.replace(/\s+/g, ' ');
   const out = new Map<string, number>();
   for (let i = 0; i < s.length - 1; i++) {
@@ -51,7 +51,7 @@ export function diceSimilarity(a: string, b: string): number {
   return total === 0 ? 0 : (2 * overlap) / total;
 }
 
-export function isEmptyFieldValue(value: unknown): boolean {
+function isEmptyFieldValue(value: unknown): boolean {
   if (value === null || value === undefined) return true;
   if (typeof value === 'string') return value.trim() === '';
   if (Array.isArray(value)) return value.length === 0;
@@ -59,17 +59,17 @@ export function isEmptyFieldValue(value: unknown): boolean {
   return false;
 }
 
-export function filledFieldCount(card: KnowledgeCard): number {
+function filledFieldCount(card: KnowledgeCard): number {
   return Object.values(card.fields || {}).filter(v => !isEmptyFieldValue(v)).length;
 }
 
-export function personName(card: KnowledgeCard): string {
+function personName(card: KnowledgeCard): string {
   const raw = card.fields?.full_name ?? card.fields?.name ?? '';
   return typeof raw === 'string' ? normalizeCardTitle(raw) : '';
 }
 
 /** Verified cards win, then the richer card, then the older one. */
-export function orderPair(a: KnowledgeCard, b: KnowledgeCard): [KnowledgeCard, KnowledgeCard] {
+function orderPair(a: KnowledgeCard, b: KnowledgeCard): [KnowledgeCard, KnowledgeCard] {
   if (a.verified !== b.verified) return a.verified ? [a, b] : [b, a];
   const fa = filledFieldCount(a);
   const fb = filledFieldCount(b);

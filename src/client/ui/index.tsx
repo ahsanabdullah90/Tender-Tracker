@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { AlarmClock, Clock, RotateCw } from 'lucide-react';
+import { HOUR_MS, SOON_WINDOW_MS, URGENT_WINDOW_MS } from '../utils/deadlineWindows';
 export {
   useEscape,
   useModalFocusTrap,
@@ -7,16 +8,14 @@ export {
   DetailModal,
   SlideOver,
   Flyout,
-  type MenuItemSpec,
   MenuButton,
-  type PopoverTriggerProps,
   Popover
 } from './overlays.js';
 
 /* Shared building blocks. Every screen uses these, so the look stays consistent. */
 
 export { ToastProvider, useToast, errorMessageOf } from './toast';
-export type { ToastAction, ToastApi, ToastOptions, ToastTone } from './toast';
+export type { ToastApi } from './toast';
 
 /**
  * Gives a small icon button a 32x32px click target without changing its layout: an invisible,
@@ -49,7 +48,7 @@ const buttonSizes: Record<ButtonSize, string> = {
 };
 
 /** The class list shared by `Button` and `LinkButton`, so a link can look exactly like a button. */
-export function buttonClasses(variant: ButtonVariant = 'secondary', size: ButtonSize = 'md', className = ''): string {
+function buttonClasses(variant: ButtonVariant = 'secondary', size: ButtonSize = 'md', className = ''): string {
   return `inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg border font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${buttonSizes[size]} ${buttonStyles[variant]} ${className}`;
 }
 
@@ -218,14 +217,12 @@ export function Tabs<T extends string>({
   );
 }
 
-/** How close a deadline is: `urgent` under 24 hours, `soon` under 72 hours. */
-const HOUR_MS = 3_600_000;
-
+/** How close a deadline is: `urgent` under 24 hours, `soon` under 72 hours (`utils/deadlineWindows`). */
 export function deadlineUrgency(closingDate: string | null, now = Date.now()): 'urgent' | 'soon' | null {
   if (!closingDate) return null;
-  const hours = (new Date(closingDate).getTime() - now) / 3_600_000;
-  if (!Number.isFinite(hours) || hours < 0) return null;
-  return hours < 24 ? 'urgent' : hours < 72 ? 'soon' : null;
+  const left = new Date(closingDate).getTime() - now;
+  if (!Number.isFinite(left) || left < 0) return null;
+  return left < URGENT_WINDOW_MS ? 'urgent' : left < SOON_WINDOW_MS ? 'soon' : null;
 }
 
 /**

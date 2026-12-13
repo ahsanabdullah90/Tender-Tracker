@@ -17,12 +17,9 @@ import { parsePortalHtml } from '../../src/server/scrapers/portalParsers.js';
 import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
 import { isDetailPageDiscoveryUrl } from '../../src/server/db/repositories/ingestJobsRepo.js';
 import { db, initDatabase, getAllTenders, setAppSetting } from '../../src/server/db/index.js';
-import {
-  processAndSaveTender,
-  fetchDocumentsForTender,
-  configureCrawlerPorts,
-  getCrawlerPorts
-} from '../../src/server/scrapers/crawlerEngine.js';
+import { processAndSaveTender } from '../../src/server/scrapers/ingestPipeline.js';
+import { fetchDocumentsForTender } from '../../src/server/scrapers/tenderAnalysis.js';
+import { configureCrawlerPorts, getCrawlerPorts } from '../../src/server/scrapers/crawlerDeps.js';
 
 describe('Balochistan BPPRA upgraded scraper & :9446 API integration', () => {
   const bppraPortal = PORTAL_DEFINITIONS.find(p => p.id === 'bppra')!;

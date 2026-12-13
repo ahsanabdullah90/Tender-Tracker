@@ -25,7 +25,7 @@ import { ACTION_REQUIRED_RX, type PrescribedFormTable } from './proposalFormTabl
  * blocks, credentials table and the final document writer.
  */
 
-export function buildLetterheadHeader(lead: CompanyProfile | null): Header {
+function buildLetterheadHeader(lead: CompanyProfile | null): Header {
   const children: Paragraph[] = [];
 
   if (lead?.logo_path && fs.existsSync(lead.logo_path) && /\.(png|jpe?g)$/i.test(lead.logo_path)) {
@@ -68,7 +68,7 @@ export function buildLetterheadHeader(lead: CompanyProfile | null): Header {
   return new Header({ children });
 }
 
-export function buildFooter(tender: Tender): Footer {
+function buildFooter(tender: Tender): Footer {
   return new Footer({
     children: [
       new Paragraph({
@@ -86,7 +86,7 @@ export function buildFooter(tender: Tender): Footer {
   });
 }
 
-export function parseInlineTextRuns(text: string, baseColor: string = '111827', forceBold: boolean = false): TextRun[] {
+function parseInlineTextRuns(text: string, baseColor: string = '111827', forceBold: boolean = false): TextRun[] {
   const runs: TextRun[] = [];
   const parts = text.split(/(\*\*[^*]+\*\*)/g);
   for (const part of parts) {
@@ -100,16 +100,16 @@ export function parseInlineTextRuns(text: string, baseColor: string = '111827', 
   return runs.length > 0 ? runs : [new TextRun({ text, size: 22, bold: forceBold, color: baseColor })];
 }
 
-export function isMarkdownTableRow(line: string): boolean {
+function isMarkdownTableRow(line: string): boolean {
   const trimmed = line.trim();
   return trimmed.startsWith('|') && trimmed.endsWith('|') && trimmed.slice(1, -1).includes('|');
 }
 
-export function isMarkdownSeparatorRow(line: string): boolean {
+function isMarkdownSeparatorRow(line: string): boolean {
   return /^\|(?:\s*:?-{3,}:?\s*\|)+$/.test(line.trim());
 }
 
-export function markdownToDocxBlocks(markdown: string): Array<Paragraph | Table> {
+function markdownToDocxBlocks(markdown: string): Array<Paragraph | Table> {
   const blocks: Array<Paragraph | Table> = [];
   const lines = markdown.split(/\r?\n/);
 
@@ -188,7 +188,7 @@ export function markdownToDocxBlocks(markdown: string): Array<Paragraph | Table>
   return blocks;
 }
 
-export function buildCredentialsTable(
+function buildCredentialsTable(
   cards: KnowledgeCard[],
   membersByCompany: Map<string, { company: CompanyProfile; role: 'lead' | 'jv_partner' }>
 ): Table {
@@ -223,7 +223,7 @@ export function buildCredentialsTable(
 }
 
 /** Renders one auto-filled prescribed form table; `[ACTION REQUIRED: ...]` cells are shaded yellow in bold amber. */
-export function buildPrescribedFormTable(table: PrescribedFormTable): Table {
+function buildPrescribedFormTable(table: PrescribedFormTable): Table {
   const headerRow = new TableRow({
     tableHeader: true,
     children: table.columns.map(

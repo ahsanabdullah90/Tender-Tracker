@@ -19,7 +19,7 @@ import {
 } from '../db/repositories/systemRepo.js';
 import { DigestSummary } from '../../shared/types.js';
 import { formatClosingDate } from '../domain/dateParser.js';
-import { findSubmissionDeadlines } from '../services/documentExtractor.js';
+import { findSubmissionDeadlines } from '../services/documentFieldExtractor.js';
 import { migrateDossierFilenames, purgeSppraTemplateNoticeLinks } from '../services/dossierStore.js';
 import type { NetworkMonitor } from '../services/networkMonitor.js';
 import { sweepRepublishedDuplicates } from '../services/republishedDuplicates.js';

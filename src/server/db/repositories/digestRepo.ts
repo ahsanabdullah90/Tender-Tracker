@@ -12,7 +12,7 @@ import { getAppSetting, setAppSetting } from './appSettingsRepo.js';
  * Queries active non-Passed/non-Won/non-Lost tenders closing within `withinHours` (default 48h),
  * unacknowledged corrigenda, and new matches discovered in the last 24h.
  */
-export type ClosingDigestRow = Pick<
+type ClosingDigestRow = Pick<
   Tender,
   | 'id'
   | 'reference_no'
@@ -102,7 +102,7 @@ export function getAlertsDigest(withinHours: number = 48): DigestSummary {
   };
 }
 
-export interface DigestSmtpSettings {
+interface DigestSmtpSettings {
   enabled: boolean;
   host: string;
   port: number;
@@ -149,7 +149,7 @@ export interface UpdateDigestSettingsInput {
   }>;
 }
 
-export function clampSmtpPort(raw: unknown): number {
+function clampSmtpPort(raw: unknown): number {
   const num = Number(raw);
   if (Number.isInteger(num) && num >= 1 && num <= 65535) return num;
   return 587;

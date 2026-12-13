@@ -17,7 +17,7 @@ export interface FieldValidationIssue {
 }
 
 /** Uniform JSON error payload returned by all error responses. */
-export interface ApiErrorEnvelope {
+interface ApiErrorEnvelope {
   success: false;
   error: string;
   message: string;

@@ -4,7 +4,7 @@ import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../server.js';
 import { db, DOSSIERS_DIR, initDatabase, setAppSetting } from '../../src/server/db/index.js';
-import { resetTextAiCooldownForTests, setTextAiFetchForTests } from '../../src/server/services/textAiClient.js';
+import { resetTextAiCooldownForTests, setTextAiFetchForTests } from '../../src/server/services/textAiState.js';
 import { makePdf } from '../fixtures/documents/buildFixtures.js';
 
 const ID = 't-chat-route-1';

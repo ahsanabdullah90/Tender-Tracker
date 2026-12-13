@@ -18,16 +18,12 @@ import {
   refreshTenderDocFetchStatus
 } from '../db/index.js';
 import type { RuntimeContext } from '../runtime/context.js';
-import {
-  analyzeTenderById,
-  fetchDocumentsForTender,
-  parseDateString,
-  formatClosingDate
-} from '../scrapers/crawlerEngine.js';
+import { analyzeTenderById, fetchDocumentsForTender } from '../scrapers/tenderAnalysis.js';
+import { parseDateString, formatClosingDate } from '../domain/dateParser.js';
 import { normalizeExtractedDate } from '../domain/dateParser.js';
 import { saveManualDossier } from '../services/dossierManager.js';
 import { extractTenderFromImage, hasTextAiEngine } from '../services/ocrService.js';
-import { hasAnyVisionEngineConfigured } from '../services/textAiClient.js';
+import { hasAnyVisionEngineConfigured } from '../services/visionAiClient.js';
 
 const EXPIRED_MESSAGE = 'Deadline has passed: tender removed from the Inbox.';
 

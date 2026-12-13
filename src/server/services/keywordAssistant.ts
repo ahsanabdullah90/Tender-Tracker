@@ -23,18 +23,15 @@ import {
   parseKeywordSuggestions,
   parseStarterSuggestion,
   type KeywordPromptTitles,
-  type KeywordSuggestMode,
   type KeywordSuggestRequest,
   type RawWordSuggestion
 } from './keywordAssistantPrompts.js';
 
 export {
-  buildKeywordPrompt,
   normalizeSuggestedWord,
   parseKeywordSuggestions,
   parseStarterSuggestion,
   type KeywordPromptTitles,
-  type KeywordSuggestMode,
   type KeywordSuggestRequest
 };
 
@@ -51,8 +48,8 @@ export {
 
 /** Cheapest Gemini models only (the Flash-Lite entries of the shared list); never a pricier Flash model. */
 export const KEYWORD_ASSIST_MODELS: readonly string[] = GEMINI_CANDIDATE_MODELS.filter(m => m.includes('flash-lite'));
-export const KEYWORD_ASSIST_PROMPT_VERSION = 1;
-export const KEYWORD_ASSIST_DEFAULTS = {
+const KEYWORD_ASSIST_PROMPT_VERSION = 1;
+const KEYWORD_ASSIST_DEFAULTS = {
   cacheDays: 30,
   maxCacheEntries: 200,
   maxSampleTitles: 20,
@@ -64,7 +61,7 @@ export const KEYWORD_ASSIST_DEFAULTS = {
 
 export const KEYWORD_ASSIST_CACHE_PREFIX = 'ai_keyword_cache:';
 
-export interface KeywordSuggestion {
+interface KeywordSuggestion {
   word: string;
   reason: string;
   /** Words/starter: tenders matching the word. Ignore: Passed tenders covered. Missed: semantic-only tenders caught. */
@@ -73,8 +70,7 @@ export interface KeywordSuggestion {
   keptHidden?: number;
 }
 
-export type KeywordSuggestStatus =
-  'ok' | 'no_key' | 'disabled' | 'limit_reached' | 'unavailable' | 'no_passed' | 'no_missed';
+type KeywordSuggestStatus = 'ok' | 'no_key' | 'disabled' | 'limit_reached' | 'unavailable' | 'no_passed' | 'no_missed';
 
 export interface KeywordSuggestResult {
   status: KeywordSuggestStatus;

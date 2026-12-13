@@ -9,9 +9,9 @@ import {
   setAppSetting
 } from '../db/index.js';
 import { ScanRunLog } from './scanRunLog.js';
-import { PORTAL_DEFINITIONS, PortalDefinition } from '../domain/portalList.js';
+import { PORTAL_DEFINITIONS, PortalDefinition, isStatutoryPortalId } from '../domain/portalList.js';
 import { getHumanJitterDelay } from './baseScraper.js';
-import { ScanStatus, ScraperErrorCode, ScanDepth, DomainTrack, DocumentQueueStatus } from '../../shared/types.js';
+import { ScanStatus, ScraperErrorCode, ScanDepth, DomainTrack } from '../../shared/types.js';
 import { beginScanBudget, endScanBudget, getActiveScanBudget } from '../services/ingestBudget.js';
 import { defaultNetworkMonitor, type NetworkMonitor } from '../services/networkMonitor.js';
 import { getCrawlerPorts, type CrawlerPorts } from './crawlerDeps.js';
@@ -20,60 +20,6 @@ import { processAndSaveTender } from './ingestPipeline.js';
 import { scrapePortal } from './portalScrape.js';
 import { type PlaywrightManager } from './playwrightEngine.js';
 import { asErrorLike, errorFields } from '../../shared/errors.js';
-
-// ===========================================================================
-// Re-exports for backward compatibility across active callers and tests
-// ===========================================================================
-export { parseDateString, formatClosingDate, extractDatesFromText } from '../domain/dateParser.js';
-
-export { fetchHtmlWithMetadata, fetchHtmlWithTolerantAgent } from './htmlFetcher.js';
-
-export {
-  getCrawlerPorts,
-  configureCrawlerPorts,
-  resetCrawlerPorts,
-  isUsingRealFetchTransport,
-  fetchHtmlSmart,
-  postFormSmart,
-  type CrawlerPorts
-} from './crawlerDeps.js';
-
-export { ScanStateStore, scanState, type ScanProgressEventType, type ProgressListener } from './scanState.js';
-
-export {
-  type RawScrapedItem,
-  type ScrapeResult,
-  isNonBidEvaluationOrPlanTitle,
-  extractRefFromText,
-  isGenericListingUrl,
-  isNavigationRow,
-  sanitizeScrapedItems,
-  collectRowAttachments,
-  parsePortalHtml,
-  compactHtmlForAiExtraction,
-  hasEmptyTenderTableState,
-  hasProcurementSignals,
-  buildAspNetPostBackBody
-} from './portalParsers.js';
-
-export { matchTracks } from '../domain/trackMatcher.js';
-
-export { readCachedDossier, fetchDocumentsForTender, analyzeTenderById } from './tenderAnalysis.js';
-export { runWithConcurrency };
-
-export { orderDocumentCandidates, processAndSaveTender } from './ingestPipeline.js';
-
-export { scrapePortal } from './portalScrape.js';
-
-export {
-  scoreCandidateTenderLinks,
-  sanitizeBaseOrigin,
-  shouldTriggerAutoHeal,
-  isAllowedPortalDomain,
-  isValidHealedTendersUrl,
-  hasVerifiedTenderYield,
-  healPortalConnection
-} from './healer.js';
 
 // ===========================================================================
 // Scan State & Progress Broadcasting
@@ -85,18 +31,6 @@ export function addProgressListener(listener: ProgressListener) {
 
 export function removeProgressListener(listener: ProgressListener) {
   scanState.unsubscribe(listener);
-}
-
-export function mergeLiveDocQueueStatus(docQueue: DocumentQueueStatus): DocumentQueueStatus {
-  return scanState.mergeLiveDocQueueStatus(docQueue);
-}
-
-export function updateDocQueueStatus(docQueue: DocumentQueueStatus, options?: { documentsUpdated?: boolean }): void {
-  scanState.updateDocQueueStatus(docQueue, options);
-}
-
-export function refreshLiveDocQueueStatus(options?: { documentsUpdated?: boolean }): void {
-  scanState.refreshLiveDocQueueStatus(options);
 }
 
 /**
@@ -141,21 +75,12 @@ export function getActivePortalsList(targetPortalId?: string): PortalDefinition[
   return list;
 }
 
-export const HTTP_PORTAL_CONCURRENCY = 3;
-export const PLAYWRIGHT_PORTAL_CONCURRENCY = 1;
+const HTTP_PORTAL_CONCURRENCY = 3;
+const PLAYWRIGHT_PORTAL_CONCURRENCY = 1;
 
-export const STATUTORY_PORTAL_IDS = new Set([
-  'epms_ppra',
-  'punjab_eproc',
-  'sppra',
-  'bppra',
-  'kppra',
-  'gilgit',
-  'ajk_ppra'
-]);
-
-export function isStatutoryPortal(portal: Pick<PortalDefinition, 'id' | 'category'>): boolean {
-  return portal.category === 'Regulatory' || STATUTORY_PORTAL_IDS.has(portal.id);
+/** Phase 1 of a scan: the statutory boards (one list, `STATUTORY_PORTAL_IDS` in portalList.ts) and any Regulatory portal. */
+function isStatutoryPortal(portal: Pick<PortalDefinition, 'id' | 'category'>): boolean {
+  return portal.category === 'Regulatory' || isStatutoryPortalId(portal.id);
 }
 
 /**

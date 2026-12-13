@@ -25,12 +25,12 @@ import {
 import { getAppSetting, memoizeUntilWrite, setAppSetting } from './appSettingsRepo.js';
 import { getAiConnectionConfig, type AiConnectionConfig } from './aiConnectionsRepo.js';
 
-export const TEXT_AI_TOOL_MODELS_KEY = 'text_ai_tool_models';
-export const AI_DAILY_SPEND_CAP_USD_KEY = 'ai_daily_spend_cap_usd';
-export const AI_OFFPEAK_BATCH_ONLY_KEY = 'ai_offpeak_batch_only';
-export const AI_PROCESSING_WINDOW_MODE_KEY = 'ai_processing_window_mode';
-export const AI_PROCESSING_WINDOWS_KEY = 'ai_processing_windows';
-export const AI_AUTO_PREPARE_ON_TRACK_KEY = 'ai_auto_prepare_on_track';
+const TEXT_AI_TOOL_MODELS_KEY = 'text_ai_tool_models';
+const AI_DAILY_SPEND_CAP_USD_KEY = 'ai_daily_spend_cap_usd';
+const AI_OFFPEAK_BATCH_ONLY_KEY = 'ai_offpeak_batch_only';
+const AI_PROCESSING_WINDOW_MODE_KEY = 'ai_processing_window_mode';
+const AI_PROCESSING_WINDOWS_KEY = 'ai_processing_windows';
+const AI_AUTO_PREPARE_ON_TRACK_KEY = 'ai_auto_prepare_on_track';
 
 const VALID_PROVIDER_MODES = new Set<AiToolProviderMode>(AI_TOOL_PROVIDER_MODES);
 const VALID_PROTOCOL_MODES = new Set<AiToolProtocolMode>(['auto', 'openai', 'anthropic']);
@@ -67,7 +67,7 @@ function sanitizeToolRouteConfig(raw: unknown): AiToolRouteConfig | null {
   return Object.keys(clean).length > 0 ? clean : null;
 }
 
-export function normalizeToolModelsMap(raw: unknown): AiToolRoutingMap {
+function normalizeToolModelsMap(raw: unknown): AiToolRoutingMap {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   const out: AiToolRoutingMap = {};
   for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
@@ -148,7 +148,7 @@ export interface ResolvedToolAiConfig {
   geminiAllowed: boolean;
 }
 
-export interface ResolvedFallbackRoute {
+interface ResolvedFallbackRoute {
   connection: AiProviderId;
   apiKey: string | null;
   baseUrl: string;
@@ -165,12 +165,12 @@ function connectionProtocol(connection: AiProviderId, toolCfg: AiToolRouteConfig
 }
 
 /** True when a connection has a usable key (the OpenAI-compatible one also needs its base URL). */
-export function isAiConnectionConfigured(provider: AiProviderId): boolean {
+function isAiConnectionConfigured(provider: AiProviderId): boolean {
   return Boolean(getAiConnectionConfig(provider).apiKey);
 }
 
 /** Connection a feature on Engine "Auto" sends text to: DeepSeek, else OpenAI-compatible. Never Claude or Gemini. */
-export function resolveAutoTextConnection(): AiProviderId {
+function resolveAutoTextConnection(): AiProviderId {
   return AUTO_TEXT_PROVIDERS.find(p => isAiConnectionConfigured(p)) ?? 'deepseek';
 }
 

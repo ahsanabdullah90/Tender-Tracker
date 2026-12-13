@@ -1,7 +1,7 @@
 /** Keyword change preview, history and undo shapes shared by the server and the Keywords page. */
 
 /** Rule lists of a group besides its words and ignore words (MATCH-9). */
-export interface KeywordGroupRuleFields {
+interface KeywordGroupRuleFields {
   buyer_keywords: string[];
   required_keywords: string[];
   always_keep_keywords: string[];

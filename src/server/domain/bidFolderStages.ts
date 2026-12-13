@@ -42,10 +42,6 @@ export function statusForStage(stage: StageFolder): OpportunityStatus | null {
   return STAGE_STATUS[stage];
 }
 
-export function isStageFolder(name: string): name is StageFolder {
-  return (STAGE_FOLDERS as readonly string[]).includes(name);
-}
-
 /** The stage folder a bid folder sits directly inside, or null when it is elsewhere under the root. */
 export function stageOfFolder(root: string, folder: string): StageFolder | null {
   const rel = path.relative(path.resolve(root), path.resolve(folder)).split(/[\\/]/);

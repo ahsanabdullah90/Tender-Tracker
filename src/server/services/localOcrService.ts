@@ -7,7 +7,7 @@ import { asErrorLike } from '../../shared/errors.js';
 
 export { hasValidImageMagicBytes };
 
-export const LOCAL_OCR_DEFAULT_MAX_PAGES = 3;
+const LOCAL_OCR_DEFAULT_MAX_PAGES = 3;
 
 export interface LocalOcrResult {
   text: string;
@@ -125,7 +125,7 @@ async function defaultRecognizeImage(buf: Buffer): Promise<string> {
 }
 
 /** The Tesseract worker holds ~100 MB; it is released after this long with no OCR work (AI-19). */
-export const TESSERACT_IDLE_SHUTDOWN_MS = 10 * 60 * 1000;
+const TESSERACT_IDLE_SHUTDOWN_MS = 10 * 60 * 1000;
 let idleTimer: ReturnType<typeof setTimeout> | null = null;
 
 function clearIdleTimer(): void {
@@ -264,10 +264,6 @@ const defaultLocalOcrPorts: LocalOcrPorts = {
 };
 
 let activeLocalOcrPorts: LocalOcrPorts = { ...defaultLocalOcrPorts };
-
-export function getLocalOcrPorts(): Readonly<LocalOcrPorts> {
-  return { ...activeLocalOcrPorts };
-}
 
 export function configureLocalOcrPorts(overrides: Partial<LocalOcrPorts>): () => void {
   const previous: LocalOcrPorts = { ...activeLocalOcrPorts };

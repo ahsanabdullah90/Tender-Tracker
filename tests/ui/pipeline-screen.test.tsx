@@ -2,7 +2,8 @@ import { AlertsNavProvider } from '../../src/client/components/alerts/AlertsCont
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { PipelineScreen, bidValueSummary, winRate } from '../../src/client/components/PipelineScreen.js';
+import { PipelineScreen } from '../../src/client/components/PipelineScreen.js';
+import { bidValueSummary, winRate } from '../../src/client/components/pipeline/pipelineModel';
 import type { Tender } from '../../src/shared/types.js';
 import { ToastProvider } from '../../src/client/ui/index.js';
 
@@ -260,6 +261,30 @@ describe('PipelineScreen component', () => {
     expect(handleStatusChange).toHaveBeenCalledWith('tender-p1', 'Passed');
   });
 
+  it('offers Restore after a Pass in the shared toast and puts the bid back (CL-9)', async () => {
+    const user = userEvent.setup();
+    const handleStatusChange = vi.fn().mockResolvedValue(undefined);
+    render(
+      <ToastProvider>
+        <PipelineScreen
+          tenders={samplePipelineTenders}
+          corrigenda={[]}
+          onStatusChange={handleStatusChange}
+          onSaveNotes={vi.fn()}
+          onToggleBookmark={vi.fn()}
+          onSetResultDate={vi.fn()}
+          focusId="tender-p1"
+        />
+      </ToastProvider>
+    );
+    await user.click(screen.getByRole('button', { name: 'Pass' }));
+    await user.click(screen.getByRole('button', { name: /Pass & Remove Files/i }));
+    const toast = await screen.findByTestId('toast');
+    expect(toast).toHaveTextContent(/Restore within 2 minutes/);
+    await user.click(within(toast).getByRole('button', { name: /^Restore to / }));
+    expect(handleStatusChange).toHaveBeenLastCalledWith('tender-p1', samplePipelineTenders[0].pipeline_status);
+  });
+
   it('toggles archived view, shows empty state, and reopens passed tender', async () => {
     const user = userEvent.setup();
     const handleStatusChange = vi.fn().mockResolvedValue(undefined);
@@ -384,7 +409,7 @@ describe('PipelineScreen component', () => {
     render(
       <AlertsNavProvider pending={[corrLog]} openAlerts={openAlerts}>
         <PipelineScreen
-          tenders={[samplePipelineTenders[0]]}
+          tenders={[{ ...samplePipelineTenders[0], pipeline_status: 'Submitted' }]}
           corrigenda={[corrLog]}
           onStatusChange={handleStatusChange}
           onSaveNotes={handleSaveNotes}
@@ -402,11 +427,13 @@ describe('PipelineScreen component', () => {
     const rowBtn = screen.getByText('National Data Center Storage Array Expansion');
     await user.click(rowBtn);
 
-    // In slideover, test Result expected date input
+    // In the popup, Result expected (shown from Submitted on) saves once, on blur, not per keystroke
     const dateInput = screen.getByLabelText(/Result expected/i);
-    await user.clear(dateInput);
-    await user.type(dateInput, '2026-09-01');
-    expect(handleSetResultDate).toHaveBeenCalled();
+    fireEvent.change(dateInput, { target: { value: '2026-09-01' } });
+    expect(handleSetResultDate).not.toHaveBeenCalled();
+    fireEvent.blur(dateInput);
+    expect(handleSetResultDate).toHaveBeenCalledTimes(1);
+    expect(handleSetResultDate).toHaveBeenCalledWith('tender-p1', '2026-09-01');
 
     // The corrigendum is decided in Alerts
     await user.click(screen.getByRole('button', { name: 'Review in Alerts' }));
@@ -463,7 +490,7 @@ describe('PipelineScreen component', () => {
       />
     );
 
-    expect(screen.getByText('Review')).toBeInTheDocument();
+    expect(screen.getByText('Check change')).toBeInTheDocument();
     expect(screen.getByText('Verified from corrigendum')).toBeInTheDocument();
 
     await user.click(screen.getByText('Cancelled Solar Microgrid Project'));

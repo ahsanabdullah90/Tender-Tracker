@@ -5,12 +5,12 @@ import { isHtmlContent, withDownloadMeta, type DownloadedBuffer } from '../domai
 import { asErrorLike, httpStatusError, type ErrorLike } from '../../shared/errors.js';
 import { isForeignEpadsFile } from '../domain/sppraFileOwnership.js';
 
-export const SPPRA_API_BASE = 'https://apiprd.eprocure.gov.pk';
+const SPPRA_API_BASE = 'https://apiprd.eprocure.gov.pk';
 export const SPPRA_LIST_URL = `${SPPRA_API_BASE}/websiteportal/publicportal/1.0.0/api/v1/publicportal/getallpublictenders`;
 export const SPPRA_DOCS_URL = `${SPPRA_API_BASE}/websiteportal/publicportal/1.0.0/api/v1/publicportal/getallpublisheddocumentdetailbypdid`;
 export const SPPRA_DOWNLOAD_URL = `${SPPRA_API_BASE}/documentmanagementsystem/dmspublicapi/1.0.0/api/v1/dmspublicapi/downloadportalfilebyguid`;
-export const SPPRA_PORTAL_ORIGIN = 'https://portalsindh.eprocure.gov.pk';
-export const SPPRA_OFFICE_ID = 31640;
+const SPPRA_PORTAL_ORIGIN = 'https://portalsindh.eprocure.gov.pk';
+const SPPRA_OFFICE_ID = 31640;
 
 /**
  * One province on the shared EPADS public API (apiprd.eprocure.gov.pk). The `OfficeDetail` header
@@ -43,8 +43,8 @@ export const KP_EPADS: EpadsEnvironment = {
   defaultOrganization: 'Khyber Pakhtunkhwa Procurement (KPPRA)',
   order: 'deadline_asc'
 };
-export const SPPRA_MAX_ATTEMPTS = 6;
-export const SPPRA_RETRY_DELAYS_MS = [100, 200, 400, 800, 1200] as const;
+const SPPRA_MAX_ATTEMPTS = 6;
+const SPPRA_RETRY_DELAYS_MS = [100, 200, 400, 800, 1200] as const;
 
 let sppraDispatcher = createSslTolerantDispatcher();
 
@@ -90,7 +90,7 @@ function sleepWithAbort(ms: number, signal?: AbortSignal, abortMessage: string =
   });
 }
 
-export const SPPRA_PUBLIC_HEADERS: Record<string, string> = {
+const SPPRA_PUBLIC_HEADERS: Record<string, string> = {
   accept: 'application/json, text/plain, */*',
   'accept-language': 'en-US,en;q=0.9',
   authorization: 'Basic YWRtaW46cHByYTEy',

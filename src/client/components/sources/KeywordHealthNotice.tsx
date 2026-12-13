@@ -5,7 +5,7 @@ import { apiJson } from '../../utils/apiClient';
 import { reportIgnoredError } from '../../../shared/errors';
 
 /** Plain-language warnings about the keyword groups (MATCH-11); nothing is shown when all is well. */
-export function healthMessages(health: KeywordHealth): string[] {
+function healthMessages(health: KeywordHealth): string[] {
   const out: string[] = [];
   for (const name of health.quietGroups ?? []) {
     out.push(`"${name}" has not matched a new tender in 14 days. Check its words.`);

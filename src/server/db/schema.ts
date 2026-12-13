@@ -18,8 +18,8 @@ import { CHAT_MIGRATIONS } from './schemaChatMigrations.js';
 import { PORTAL_MIGRATIONS } from './schemaPortalMigrations.js';
 import { ALERT_MIGRATIONS } from './schemaAlertMigrations.js';
 import { SUMMARY_MIGRATIONS } from './schemaSummaryMigrations.js';
-export { runAuditCleanupOnce, runAuditCleanup } from './auditCleanup.js';
-export { seedDefaultDomainTracks, seedPortalHealth } from './seeders.js';
+export { runAuditCleanup } from './auditCleanup.js';
+export { seedPortalHealth } from './seeders.js';
 
 export const SCHEMA_MIGRATIONS: readonly Migration[] = [
   {

@@ -15,11 +15,8 @@ interface AppShellProps {
   onNavigate: (section: Section) => void;
   alertsCount?: number;
   inboxCount?: number;
-  pipelineCount?: number;
   vaultWarningCount?: number;
-  portalsCount?: number;
   portalsIssueCount?: number;
-  keywordsCount?: number;
   tasksActiveCount?: number;
   tasksFailedCount?: number;
   scanStatus: ScanStatus;
@@ -38,11 +35,8 @@ export function AppShell({
   onNavigate,
   alertsCount,
   inboxCount,
-  pipelineCount,
   vaultWarningCount,
-  portalsCount,
   portalsIssueCount,
-  keywordsCount,
   tasksActiveCount,
   tasksFailedCount,
   scanStatus,
@@ -200,11 +194,8 @@ export function AppShell({
           counts={{
             alertsCount,
             inboxCount,
-            pipelineCount,
             vaultWarningCount,
-            portalsCount,
             portalsIssueCount,
-            keywordsCount,
             tasksActiveCount,
             tasksFailedCount
           }}
@@ -235,7 +226,7 @@ export function AppShell({
                   aria-hidden="true"
                   className={`h-2 w-2 shrink-0 rounded-full ${scanning ? 'motion-safe:animate-pulse bg-warn' : isOffline || isFullScanStale ? 'bg-danger' : isDegraded || visiblePausedReason ? 'bg-warn' : 'bg-ok'}`}
                 />
-                <span className="min-w-0 flex-1 truncate">{statusLine}</span>
+                <span className="line-clamp-2 min-w-0 flex-1 break-words">{statusLine}</span>
                 {docsBusy && (
                   <RefreshCw aria-hidden="true" className="h-3 w-3 shrink-0 text-accent motion-safe:animate-spin" />
                 )}
@@ -251,7 +242,7 @@ export function AppShell({
           >
             {close => (
               <div className="flex flex-col gap-2">
-                <h2 className="px-2 pt-1 text-xs font-bold uppercase tracking-wider text-ink-muted">Activity</h2>{' '}
+                <h2 className="px-2 pt-1 text-xs font-semibold text-ink-muted">Activity</h2>
                 {networkStatus && (
                   <div
                     data-testid="network-status-indicator"

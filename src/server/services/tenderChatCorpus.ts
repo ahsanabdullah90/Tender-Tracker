@@ -46,19 +46,19 @@ const MIN_FILE_TEXT_CHARS = 40;
 const MIN_PAGE_TEXT_CHARS = 5;
 const PART_SEPARATOR = '\n\n';
 
-export interface ChatCorpusPart {
+interface ChatCorpusPart {
   tag: string;
   text: string;
 }
 
 /** The name an answer cites for a file: its original name, else its label, else the saved file name. */
-export function dossierDisplayName(doc: CachedDossier): string {
+function dossierDisplayName(doc: CachedDossier): string {
   const fromPath = safeDecodeURIComponent((doc.localPath || '').split('/').pop() || '');
   return (doc.originalName || '').trim() || (doc.label || '').trim() || fromPath || 'document';
 }
 
 /** Reads each saved file into tagged parts; files with no text layer are listed in `scanned`. */
-export async function readDossierParts(
+async function readDossierParts(
   tenderId: string,
   dossiers: CachedDossier[],
   readFile: (tenderId: string, doc: CachedDossier) => Buffer | null = readCachedDossier,
@@ -101,7 +101,7 @@ export async function readDossierParts(
   return { parts, scanned };
 }
 
-export function joinCorpusParts(parts: ChatCorpusPart[]): string {
+function joinCorpusParts(parts: ChatCorpusPart[]): string {
   return parts.map(p => `${p.tag}\n${p.text}`).join(PART_SEPARATOR);
 }
 
@@ -135,7 +135,7 @@ export async function ensureTenderChatCorpus(
 }
 
 /** Splits the corpus back into its tagged parts. */
-export function splitCorpusParts(corpusText: string): ChatCorpusPart[] {
+function splitCorpusParts(corpusText: string): ChatCorpusPart[] {
   return corpusText.split(PART_SEPARATOR).reduce<ChatCorpusPart[]>((acc, block) => {
     const tagMatch = /^(\[[^\]\n]+\])\n/.exec(block);
     if (tagMatch) acc.push({ tag: tagMatch[1], text: block.slice(tagMatch[0].length) });
@@ -161,7 +161,7 @@ async function ensureChunks(tenderId: string, corpusText: string) {
 }
 
 /** The most relevant pieces for a question, in document order, each with its page tag. */
-export async function retrieveChatContext(tenderId: string, corpusText: string, question: string): Promise<string> {
+async function retrieveChatContext(tenderId: string, corpusText: string, question: string): Promise<string> {
   const chunks = await ensureChunks(tenderId, corpusText);
   const { vec: queryVec, space: querySpace } = await generateEmbeddingWithSpaceAsync(question);
   let fastQuery: Float32Array | null = querySpace === 'fast' ? queryVec : null;

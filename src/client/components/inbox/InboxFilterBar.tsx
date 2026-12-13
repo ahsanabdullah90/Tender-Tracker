@@ -14,9 +14,9 @@ export interface InboxFilterBarProps {
   selectedTrack: string;
   onSelectTrack: (name: string) => void;
   onManageKeywords?: () => void;
-  urgent48hCount: number;
-  urgent48hOnly: boolean;
-  onToggleUrgent48h: () => void;
+  closingSoonCount: number;
+  closingSoonOnly: boolean;
+  onToggleClosingSoon: () => void;
   watchingCount: number;
   watchingOnly: boolean;
   onToggleWatching: () => void;
@@ -230,12 +230,12 @@ export function InboxFilterBar(props: InboxFilterBarProps) {
 
       <button
         type="button"
-        onClick={props.onToggleUrgent48h}
-        aria-pressed={props.urgent48hOnly}
-        className={toggleClass(props.urgent48hOnly, 'danger')}
-        title="Show only tenders closing within the next 48 hours"
+        onClick={props.onToggleClosingSoon}
+        aria-pressed={props.closingSoonOnly}
+        className={toggleClass(props.closingSoonOnly, 'danger')}
+        title="Show only tenders closing within the next 3 days (72 hours)"
       >
-        Closing ≤48h ({props.urgent48hCount})
+        Closing within 3 days ({props.closingSoonCount})
       </button>
       <button
         type="button"

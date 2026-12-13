@@ -4,7 +4,7 @@ import { RawScrapedItem } from '../portalParsers.js';
 import { PortalDefinition } from '../../domain/portalList.js';
 import { isGenericListing } from '../../domain/trackMatcher.js';
 import type { TenderExclusion } from '../../domain/tenderExclusions.js';
-import { formatClosingDate, normalizeExtractedDate, inferPublishDateFromUrl } from '../../domain/dateParser.js';
+import { formatClosingDate, normalizeExtractedDate } from '../../domain/dateParser.js';
 import {
   isTenderSuppressed,
   isSuppressedForNoTrackMatchOnly,
@@ -13,11 +13,17 @@ import {
   touchFilteredTender,
   UNDATED_MAX_AGE_DAYS
 } from '../../db/index.js';
-import { enqueueDocumentJobs, refreshTenderDocFetchStatus } from '../../db/repositories/ingestJobsRepo.js';
 import { deriveDossierLabel } from '../../services/dossierManager.js';
 import { UPFRONT_MAX_DOCS } from '../../services/ingestBudget.js';
-import { asErrorLike, reportIgnoredError } from '../../../shared/errors.js';
-import { NOT_MATCHED, ProcessTenderResult, referencesOnlyPriorYears } from './ingestShared.js';
+import { reportIgnoredError } from '../../../shared/errors.js';
+import {
+  NOT_MATCHED,
+  ProcessTenderResult,
+  inferUploadFolderDate,
+  queueTenderDocuments,
+  referencesOnlyPriorYears,
+  resolvePublishDate
+} from './ingestShared.js';
 
 /**
  * An unmatched, undated listing whose only date is an upload-folder guess is held for its documents
@@ -25,7 +31,7 @@ import { NOT_MATCHED, ProcessTenderResult, referencesOnlyPriorYears } from './in
  * nothing has been read yet. A matched listing is dropped at 1x only once its documents were read and
  * gave nothing (`ingestPipeline.ts`). Both rules are in docs/05 (SCR-17).
  */
-export const UPLOAD_FOLDER_HOLD_MAX_AGE_DAYS = 2 * UNDATED_MAX_AGE_DAYS;
+const UPLOAD_FOLDER_HOLD_MAX_AGE_DAYS = 2 * UNDATED_MAX_AGE_DAYS;
 
 /** Building the persisted tender payload and holding unmatched listings for document-scope review (docs/15 F2). */
 
@@ -176,8 +182,7 @@ export function holdForDocumentScope(
     if (referencesOnlyPriorYears(`${item.title} ${item.directUrl}`)) return NOT_MATCHED;
     const publishMs = item.publishDate ? new Date(item.publishDate).getTime() : NaN;
     if (!isNaN(publishMs) && Date.now() - publishMs > UNDATED_MAX_AGE_DAYS * 86400000) return NOT_MATCHED;
-    const inferred =
-      inferPublishDateFromUrl(item.directUrl) || candidates.map(inferPublishDateFromUrl).find(Boolean) || null;
+    const inferred = inferUploadFolderDate(item, candidates);
     if (
       inferred &&
       Date.now() - new Date(`${inferred}T23:59:59+05:00`).getTime() > UPLOAD_FOLDER_HOLD_MAX_AGE_DAYS * 86400000
@@ -206,20 +211,11 @@ export function holdForDocumentScope(
     return NOT_MATCHED;
   }
 
-  const inferredPublish = item.publishDate
-    ? null
-    : inferPublishDateFromUrl(item.directUrl) || candidates.map(inferPublishDateFromUrl).find(Boolean) || null;
+  const { publishDate, publishDateSource } = resolvePublishDate(item, candidates);
   try {
     upsertScrapedTender(
       buildScrapedTenderPayload(
-        {
-          tenderId,
-          item,
-          portal,
-          candidates,
-          publishDate: item.publishDate || inferredPublish || null,
-          publishDateSource: item.publishDate ? 'listing' : inferredPublish ? 'upload_folder' : null
-        },
+        { tenderId, item, portal, candidates, publishDate, publishDateSource },
         {
           closing_date: normalizedClosing,
           closing_date_formatted: formatClosingDate(normalizedClosing),
@@ -245,15 +241,10 @@ export function holdForDocumentScope(
     miss,
     miss.detail || 'Its documents are being checked for your keywords.'
   );
-  try {
-    enqueueDocumentJobs(
-      tenderId,
-      candidates.slice(0, UPFRONT_MAX_DOCS).map(url => ({ url, label: deriveDossierLabel(url) }))
-    );
-    refreshTenderDocFetchStatus(tenderId);
-  } catch (errCaught) {
-    const err = asErrorLike(errCaught);
-    console.warn(`[CrawlIngest] Could not queue scope documents for ${tenderId}:`, err.message);
-  }
+  queueTenderDocuments(
+    tenderId,
+    candidates.slice(0, UPFRONT_MAX_DOCS).map(url => ({ url, label: deriveDossierLabel(url) })),
+    { context: 'scope documents', refresh: 'always' }
+  );
   return { isNew: false, hasCorrigendum: false, matched: false, awaitingScope: true };
 }

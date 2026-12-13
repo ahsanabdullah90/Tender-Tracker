@@ -7,7 +7,7 @@ import {
   sanitizeBaseOrigin
 } from '../../src/server/scrapers/healer.js';
 import { PORTAL_DEFINITIONS, type PortalDefinition } from '../../src/server/domain/portalList.js';
-import type { RawScrapedItem } from '../../src/server/scrapers/crawlerEngine.js';
+import type { RawScrapedItem } from '../../src/server/scrapers/portalParsers.js';
 
 describe('healer-rules (The 7 Self-Healing Anti-Corruption Rules)', () => {
   const punjabPortal: PortalDefinition = PORTAL_DEFINITIONS.find(p => p.id === 'punjab_eproc')!;

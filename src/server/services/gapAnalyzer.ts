@@ -1,17 +1,14 @@
 import {
   getCompanyById,
-  hasTextAiKeyForTool,
   getTenderBidTeam,
   getTenderById,
   getTenderExtractedText,
-  isAiToolEnabled,
   listKnowledgeCards,
   setTenderGapReport
 } from '../db/index.js';
 import { callTextAiCompletionDetailed } from './textAiClient.js';
-import { hasTextAiEngine } from './ocrService.js';
 import { parseAiJsonValue } from './ocrResponseParser.js';
-import { tryConsumeDailyAiText } from './ingestBudget.js';
+import { tryStartAiTextCall } from './ingestBudget.js';
 import { retrieveTopChunks } from './ragService.js';
 import { buildSharedBidContextPrefix, FIRM_BID_SYSTEM_PROMPT } from './proposal/proposalPromptContext.js';
 import type { CompanyProfile, ComplianceGapItem, GapReport, KnowledgeCard, Tender } from '../../shared/types.js';
@@ -96,7 +93,7 @@ function isExpiredStatutoryCard(card: KnowledgeCard): boolean {
   return !Number.isNaN(ts) && ts < Date.now();
 }
 
-export function buildDeterministicGapReport(
+function buildDeterministicGapReport(
   tender: Tender,
   companies: CompanyProfile[],
   verifiedCards: KnowledgeCard[]
@@ -230,12 +227,7 @@ export async function analyzeTenderComplianceGaps(tenderId: string): Promise<Gap
   });
 
   // Firm-private work only goes through the routing table (Claude, Claude-only backups). No Gemini path.
-  if (
-    isAiToolEnabled('gap_analysis') &&
-    hasTextAiKeyForTool('gap_analysis') &&
-    hasTextAiEngine('gap_analysis') &&
-    tryConsumeDailyAiText()
-  ) {
+  if (tryStartAiTextCall('gap_analysis')) {
     const sharedPrefix = buildSharedBidContextPrefix({
       tender,
       extractedText,

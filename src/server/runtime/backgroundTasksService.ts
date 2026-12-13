@@ -33,7 +33,7 @@ const MAX_ACTIVITY = 30;
 const activityBuffer: BackgroundActivityEntry[] = [];
 
 /** Appends an entry to the in-memory background activity ring buffer. */
-export function recordBackgroundActivity(
+function recordBackgroundActivity(
   taskId: BackgroundTaskId,
   level: BackgroundActivityEntry['level'],
   message: string

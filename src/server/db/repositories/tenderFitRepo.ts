@@ -21,9 +21,9 @@ import { getAppSetting, setAppSetting } from './appSettingsRepo.js';
 import { resolveTextAiConfigForTool } from './aiConfigRepo.js';
 import { restoreFilteredTender } from './filteredRestoreRepo.js';
 
-export const FIT_PROFILE_SETTING = 'ai_fit_profile';
-export const FIT_MONTHLY_CAP_SETTING = 'ai_fit_monthly_cap_usd';
-export const FIT_LAST_RUN_SETTING = 'ai_fit_last_run';
+const FIT_PROFILE_SETTING = 'ai_fit_profile';
+const FIT_MONTHLY_CAP_SETTING = 'ai_fit_monthly_cap_usd';
+const FIT_LAST_RUN_SETTING = 'ai_fit_last_run';
 
 /** An undated filtered-out listing is only worth scoring while a portal still shows it. */
 const UNDATED_LISTING_SEEN_DAYS = 14;

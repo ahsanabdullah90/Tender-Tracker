@@ -20,7 +20,7 @@ const CRC32_TABLE = (() => {
   return table;
 })();
 
-export function crc32(buf: Buffer): number {
+function crc32(buf: Buffer): number {
   let crc = 0xffffffff;
   for (let i = 0; i < buf.length; i++) {
     crc = CRC32_TABLE[(crc ^ buf[i]) & 0xff] ^ (crc >>> 8);
@@ -122,7 +122,7 @@ export function createZipArchive(
   return { sizeBytes: fullBuffer.length, entryCount: entries.length };
 }
 
-export function collectDirectoryZipEntries(rootDir: string, archivePrefix: string): ZipEntryInput[] {
+function collectDirectoryZipEntries(rootDir: string, archivePrefix: string): ZipEntryInput[] {
   const entries: ZipEntryInput[] = [];
   if (!rootDir || !fs.existsSync(rootDir)) return entries;
 
@@ -207,8 +207,8 @@ export interface ZipEntry {
 }
 
 /** Hard ceilings so a hostile archive cannot exhaust memory (zip bomb guard). */
-export const ZIP_MAX_ENTRIES = 20000;
-export const ZIP_MAX_TOTAL_UNCOMPRESSED_BYTES = 4 * 1024 * 1024 * 1024;
+const ZIP_MAX_ENTRIES = 20000;
+const ZIP_MAX_TOTAL_UNCOMPRESSED_BYTES = 4 * 1024 * 1024 * 1024;
 
 /**
  * Normalises an archive entry name and rejects every form of Zip-Slip path traversal:
@@ -248,7 +248,7 @@ function findEocdOffset(buf: Buffer): number {
  * and Central Directory, inflating each entry with `zlib.inflateRawSync` and verifying its CRC-32.
  * Throws `ZipArchiveError` on any structural problem, unsupported feature, CRC mismatch or unsafe path.
  */
-export function readZipBuffer(buf: Buffer): ZipEntry[] {
+function readZipBuffer(buf: Buffer): ZipEntry[] {
   if (buf.length < 22) throw new ZipArchiveError('Archive is too small to be a zip file');
   const eocd = findEocdOffset(buf);
   if (eocd < 0) throw new ZipArchiveError('End of central directory record not found');
@@ -321,7 +321,7 @@ export function readZipArchive(zipPath: string): ZipEntry[] {
   return readZipBuffer(fs.readFileSync(zipPath));
 }
 
-export interface BackupBundleManifest {
+interface BackupBundleManifest {
   createdAt?: string;
   dbFilename?: string;
   files: { path: string; sizeBytes: number; sha256: string }[];
@@ -341,7 +341,7 @@ const SQLITE_HEADER = Buffer.from('SQLite format 3\0', 'latin1');
  * `manifest.json` with a matching SHA-256 digest and size, only `database/`, `firm-vault/` and
  * `proposals/` roots are allowed, and exactly one SQLite database must be present.
  */
-export function verifyBackupBundleBuffer(buf: Buffer): VerifiedBackupBundle {
+function verifyBackupBundleBuffer(buf: Buffer): VerifiedBackupBundle {
   const entries = readZipBuffer(buf);
   const manifestEntry = entries.find(e => e.path === 'manifest.json');
   if (!manifestEntry) throw new ZipArchiveError('Bundle has no manifest.json');

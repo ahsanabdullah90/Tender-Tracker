@@ -8,7 +8,7 @@ import type { AlertChangeType, AlertStatus, CachedDossier } from './types.js';
 export type { AlertChangeType, AlertStatus };
 
 /** Tender fields an alert can write. Anything else is recorded in the alert's history only. */
-export const WRITABLE_ALERT_FIELDS = ['closing_date', 'estimated_value', 'reference_no'] as const;
+const WRITABLE_ALERT_FIELDS = ['closing_date', 'estimated_value', 'reference_no'] as const;
 export type WritableAlertField = (typeof WRITABLE_ALERT_FIELDS)[number];
 
 export interface AlertFieldChange {

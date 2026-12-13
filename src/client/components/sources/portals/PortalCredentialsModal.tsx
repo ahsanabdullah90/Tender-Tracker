@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { PortalHealth } from '../../shared/types';
-import { isSafeHttpUrl } from '../../shared/documentUtils';
-import { Button, Dialog, FIELD_INPUT_CLASS } from '../ui';
-import { ApiError, apiJson, apiMutate } from '../utils/apiClient';
+import { PortalHealth } from '../../../../shared/types';
+import { isSafeHttpUrl } from '../../../../shared/documentUtils';
+import { Button, Dialog, FIELD_INPUT_CLASS } from '../../../ui';
+import { ApiError, apiJson, apiMutate } from '../../../utils/apiClient';
 import { KeyRound, ExternalLink, Eye, EyeOff, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
-import { asErrorLike } from '../../shared/errors.js';
+import { asErrorLike } from '../../../../shared/errors';
 
 interface PortalCredentialsModalProps {
   portal: PortalHealth | null;

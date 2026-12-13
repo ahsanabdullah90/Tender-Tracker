@@ -14,15 +14,9 @@ import { asErrorLike } from '../../shared/errors.js';
 import { endOfPktDayMs } from '../../shared/pktDate.js';
 
 export {
-  SPPRA_API_BASE,
   SPPRA_LIST_URL,
   SPPRA_DOCS_URL,
   SPPRA_DOWNLOAD_URL,
-  SPPRA_PORTAL_ORIGIN,
-  SPPRA_OFFICE_ID,
-  SPPRA_MAX_ATTEMPTS,
-  SPPRA_RETRY_DELAYS_MS,
-  SPPRA_PUBLIC_HEADERS,
   getSppraDispatcher,
   buildSppraDownloadUrl,
   parseSppraDownloadUrl,
@@ -32,9 +26,9 @@ export {
   fetchSppraPublishedDocuments,
   downloadSppraFileBuffer
 } from '../services/sppraClient.js';
-export type { SppraRetryOptions, SppraPublishedDocRecord, SppraDownloadFileParams } from '../services/sppraClient.js';
+export type { SppraRetryOptions } from '../services/sppraClient.js';
 
-export const SPPRA_DEFAULT_PAGE_SIZE = 50;
+const SPPRA_DEFAULT_PAGE_SIZE = 50;
 
 export interface SppraTenderRecord {
   publishedDocumentID?: number;

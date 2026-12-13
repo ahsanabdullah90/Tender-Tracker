@@ -23,7 +23,7 @@ export { genericAdapter };
 /**
  * Specialized portal adapters ordered by deterministic Section 1..3g HTML selector precedence.
  */
-export const PORTAL_ADAPTERS: readonly PortalAdapter[] = [
+const PORTAL_ADAPTERS: readonly PortalAdapter[] = [
   fdeAdapter,
   psdfAdapter,
   kptevtaAdapter,

@@ -22,12 +22,12 @@ export function isBppraDetailDiscoveryUrl(url: string): boolean {
   return /bpptwo\.vdc\.services:9446\/+Reports\/.+[?&]id=\d+/i.test(url);
 }
 
-export function isBrightspyreDetailDiscoveryUrl(url: string, portalId?: string | null): boolean {
+function isBrightspyreDetailDiscoveryUrl(url: string, portalId?: string | null): boolean {
   if (!isHttpUrl(url) || isDirectDocumentUrl(url)) return false;
   return (portalId === 'brightspyre' || /brightspyre\.com/i.test(url)) && /\/jobs\/\d+/i.test(url);
 }
 
-export function isTenderServicesDetailDiscoveryUrl(url: string, portalId?: string | null): boolean {
+function isTenderServicesDetailDiscoveryUrl(url: string, portalId?: string | null): boolean {
   if (!isHttpUrl(url) || isDirectDocumentUrl(url)) return false;
   return (portalId === 'tender_services' || /tenderservice\.pk/i.test(url)) && /\/\d+\//i.test(url);
 }
@@ -50,12 +50,12 @@ export function isWorldBankDetailDiscoveryUrl(url: string, portalId?: string | n
   return portalId === 'worldbank' && /\/procurement-detail\/[A-Z0-9]+/i.test(url);
 }
 
-export function isSppraDetailDiscoveryUrl(url: string, portalId?: string | null): boolean {
+function isSppraDetailDiscoveryUrl(url: string, portalId?: string | null): boolean {
   if (!isHttpUrl(url) || isDirectDocumentUrl(url)) return false;
   return (portalId === 'sppra' || /eprocure\.gov\.pk/i.test(url)) && /[?&]pdid=\d+/i.test(url);
 }
 
-export function isGbppraDetailDiscoveryUrl(url: string, portalId?: string | null): boolean {
+function isGbppraDetailDiscoveryUrl(url: string, portalId?: string | null): boolean {
   if (!isHttpUrl(url) || isDirectDocumentUrl(url)) return false;
   return (portalId === 'gilgit' || /gbppra\.gov\.pk/i.test(url)) && /\/procurementdetails\//i.test(url);
 }

@@ -14,35 +14,35 @@ import {
 import { extractGbLocation } from '../../src/server/scrapers/portalParsers.js';
 import {
   parsePortalHtml,
-  extractDatesFromText,
-  processAndSaveTender,
-  startCrawlerScan,
-  getActivePortalsList,
-  formatClosingDate,
-  parseDateString,
-  fetchHtmlWithTolerantAgent,
   compactHtmlForAiExtraction,
   isGenericListingUrl,
-  analyzeTenderById,
-  fetchDocumentsForTender,
+  isNonBidEvaluationOrPlanTitle,
+  collectRowAttachments,
+  isNavigationRow,
+  sanitizeScrapedItems,
+  buildAspNetPostBackBody
+} from '../../src/server/scrapers/portalParsers.js';
+import { extractDatesFromText, formatClosingDate, parseDateString } from '../../src/server/domain/dateParser.js';
+import { processAndSaveTender } from '../../src/server/scrapers/ingestPipeline.js';
+import {
+  startCrawlerScan,
+  getActivePortalsList,
+  classifyScraperError
+} from '../../src/server/scrapers/crawlerEngine.js';
+import { fetchHtmlWithTolerantAgent } from '../../src/server/scrapers/htmlFetcher.js';
+import { analyzeTenderById, fetchDocumentsForTender } from '../../src/server/scrapers/tenderAnalysis.js';
+import {
   scoreCandidateTenderLinks,
   sanitizeBaseOrigin,
   shouldTriggerAutoHeal,
   isAllowedPortalDomain,
   isValidHealedTendersUrl,
-  hasVerifiedTenderYield,
-  isNonBidEvaluationOrPlanTitle,
-  collectRowAttachments,
-  isNavigationRow,
-  sanitizeScrapedItems,
-  buildAspNetPostBackBody,
-  scrapePortal,
-  configureCrawlerPorts,
-  resetCrawlerPorts,
-  scanState,
-  classifyScraperError,
-  runWithConcurrency
-} from '../../src/server/scrapers/crawlerEngine.js';
+  hasVerifiedTenderYield
+} from '../../src/server/scrapers/healer.js';
+import { scrapePortal } from '../../src/server/scrapers/portalScrape.js';
+import { configureCrawlerPorts, resetCrawlerPorts } from '../../src/server/scrapers/crawlerDeps.js';
+import { scanState } from '../../src/server/scrapers/scanState.js';
+import { runWithConcurrency } from '../../src/server/scrapers/concurrency.js';
 import {
   defaultNetworkMonitor,
   resetNetworkMonitorForTests,
@@ -55,7 +55,7 @@ import * as ocrSvc from '../../src/server/services/ocrService.js';
 import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
 import { parseEpmsDetailHtml } from '../../src/server/scrapers/portalParsers.js';
 import { deriveDossierLabel } from '../../src/server/services/dossierManager.js';
-import type { RawScrapedItem } from '../../src/server/scrapers/crawlerEngine.js';
+import type { RawScrapedItem } from '../../src/server/scrapers/portalParsers.js';
 import { clearAiListFallbackCache } from '../../src/server/scrapers/aiListFallback.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -1944,7 +1944,7 @@ describe('Crawler Engine & Scraper Pipeline', () => {
     });
 
     it('B6c uses a rolling year window rather than a hard-coded 2010-2025 range', async () => {
-      const { referencesOnlyPriorYears } = await import('../../src/server/scrapers/ingestPipeline.js');
+      const { referencesOnlyPriorYears } = await import('../../src/server/scrapers/ingest/ingestShared.js');
       const jan2027 = new Date('2027-01-15T00:00:00Z');
       const mar2026 = new Date('2026-03-15T00:00:00Z');
       const nov2026 = new Date('2026-11-10T00:00:00Z');

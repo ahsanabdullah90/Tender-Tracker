@@ -13,12 +13,9 @@ import {
 } from '../../src/server/db/index.js';
 import { isSealedSecret } from '../../src/server/db/secretCipher.js';
 import { testAiConnection } from '../../src/server/services/aiConnectionTest.js';
-import {
-  callAnthropicVisionExtraction,
-  callTextAiCompletionDetailed,
-  resetTextAiCooldownForTests,
-  setTextAiFetchForTests
-} from '../../src/server/services/textAiClient.js';
+import { callAnthropicVisionExtraction } from '../../src/server/services/visionAiClient.js';
+import { callTextAiCompletionDetailed } from '../../src/server/services/textAiClient.js';
+import { resetTextAiCooldownForTests, setTextAiFetchForTests } from '../../src/server/services/textAiState.js';
 
 const AI_KEYS = [
   'anthropic_api_key',

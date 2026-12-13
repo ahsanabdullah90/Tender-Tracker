@@ -32,7 +32,8 @@ import {
 } from '../../src/server/db/repositories/ingestJobsRepo.js';
 import { buildFitPrompt } from '../../src/server/domain/tenderFit.js';
 import { processJob } from '../../src/server/runtime/ingestJobProcessor.js';
-import type { CrawlerPorts, ScanStateStore } from '../../src/server/scrapers/crawlerEngine.js';
+import type { CrawlerPorts } from '../../src/server/scrapers/crawlerDeps.js';
+import type { ScanStateStore } from '../../src/server/scrapers/scanState.js';
 import { prepareBidWorkspace } from '../../src/server/services/bidPrepService.js';
 import { extractFromDocument } from '../../src/server/services/documentExtractor.js';
 import { saveManualDossier } from '../../src/server/services/dossierManager.js';
@@ -52,11 +53,8 @@ import {
   resetTenderFitStateForTests,
   runTenderFitCheck
 } from '../../src/server/services/tenderFit.js';
-import {
-  isOpenAiVisionConfigured,
-  resetTextAiCooldownForTests,
-  setTextAiFetchForTests
-} from '../../src/server/services/textAiClient.js';
+import { isOpenAiVisionConfigured } from '../../src/server/services/visionAiClient.js';
+import { resetTextAiCooldownForTests, setTextAiFetchForTests } from '../../src/server/services/textAiState.js';
 import { extractAndRecordAnthropicUsage, extractAndRecordOpenAiUsage } from '../../src/server/services/textAiState.js';
 import { makeDocx } from '../fixtures/documents/buildFixtures.js';
 

@@ -3,13 +3,14 @@ import { ExternalLink, Sparkles } from 'lucide-react';
 import { Tender } from '../../../shared/types';
 import { isSafeHttpUrl } from '../../../shared/documentUtils';
 import { Chip } from '../../ui';
-import { asList, isSemanticKeyword, keywordText } from '../../utils/format';
+import { asList, formatDate, isSemanticKeyword, keywordText } from '../../utils/format';
 import type { TenderDocProcessingState } from './detailHelpers';
 import type { AiStatusMessage } from './tenderActions';
 import { DetailSummarySection } from './DetailSummarySection';
 import { DossierSection, type DossierFileEntry } from './DossierSection';
 import { AgencyHistoryCard } from './AgencyHistoryCard';
 import { FitSummary } from './FitInfo';
+import { SECTION_LABEL_CLASS } from '../../ui/panels';
 
 export type NoteSaveState = 'idle' | 'saving' | 'saved' | 'failed';
 
@@ -23,7 +24,7 @@ function Fact({ label, value, mono = false }: { label: string; value: string; mo
 }
 
 function SectionTitle({ children }: { children: React.ReactNode }) {
-  return <h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-ink-muted">{children}</h3>;
+  return <h3 className={`mb-2 ${SECTION_LABEL_CLASS}`}>{children}</h3>;
 }
 
 interface DetailOverviewProps {
@@ -66,27 +67,20 @@ export function DetailOverview({
 
   return (
     /*
-      Wide detail panes (container ≥ 1000px, e.g. the Inbox at ≥1920px) split into a reading column
-      (max 900px) and a side column with Documents and Notes. Narrower panes stack every section in
+      Wide detail panes (container ≥ 62.5rem, e.g. the Inbox at ≥1920px) split into a reading column
+      (max 56rem, about 900px at Default) and a side column (max 32rem) with Documents and Notes. Sizes are in rem so they follow
+      the Display size; on 4K the pair stays readable instead of stretching across the pane. Narrower panes stack every section in
       the original order: the two groups use `display: contents` and the sections carry `order`.
     */
     <div
       data-testid="detail-overview"
-      className="flex flex-col gap-6 @min-[1000px]:grid @min-[1000px]:grid-cols-[minmax(0,900px)_minmax(280px,1fr)] @min-[1000px]:items-start"
+      className="flex flex-col gap-6 @min-[62.5rem]:grid @min-[62.5rem]:grid-cols-[minmax(0,56rem)_minmax(17.5rem,32rem)] @min-[62.5rem]:items-start"
     >
-      <div className="contents @min-[1000px]:flex @min-[1000px]:min-w-0 @min-[1000px]:flex-col @min-[1000px]:gap-6">
+      <div className="contents @min-[62.5rem]:flex @min-[62.5rem]:min-w-0 @min-[62.5rem]:flex-col @min-[62.5rem]:gap-6">
         {/* Fact Strip */}
         <div className="order-1 grid grid-cols-2 gap-3 sm:grid-cols-3">
           <Fact label="Estimated value" value={currentTender.estimated_value || 'Not disclosed'} mono />
-          <Fact
-            label="Published"
-            value={
-              currentTender.publish_date
-                ? new Date(currentTender.publish_date).toLocaleDateString('en-GB')
-                : 'Not stated'
-            }
-            mono
-          />
+          <Fact label="Published" value={formatDate(currentTender.publish_date, 'Not stated')} mono />
           <Fact label="Match" value={`${currentTender.match_score || 0}%`} mono />
         </div>
 
@@ -168,7 +162,7 @@ export function DetailOverview({
 
       <div
         data-testid="detail-side-column"
-        className="contents @min-[1000px]:flex @min-[1000px]:min-w-0 @min-[1000px]:flex-col @min-[1000px]:gap-6"
+        className="contents @min-[62.5rem]:flex @min-[62.5rem]:min-w-0 @min-[62.5rem]:flex-col @min-[62.5rem]:gap-6"
       >
         {/* Documents / Dossiers Section */}
         <div className="order-4 min-w-0">
@@ -185,7 +179,7 @@ export function DetailOverview({
 
         <div className="order-6">
           <div className="mb-2 flex items-center justify-between">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">Notes</h3>
+            <h3 className={`${SECTION_LABEL_CLASS}`}>Notes</h3>
             <span className={`text-xs ${noteState === 'failed' ? 'text-danger' : 'text-ink-muted'}`}>
               {noteState === 'saving'
                 ? 'Saving…'

@@ -5,16 +5,15 @@ import {
   callAnthropicVisionExtraction,
   isAnthropicVisionAvailable,
   isAnthropicVisionConfigured,
+  normalizeAnthropicVisionMimeType
+} from '../../src/server/services/visionAiClient.js';
+import {
   isTextAiInCooldown,
-  normalizeAnthropicVisionMimeType,
   resetTextAiCooldownForTests,
   setTextAiFetchForTests
-} from '../../src/server/services/textAiClient.js';
-import {
-  extractTenderFromImage,
-  generateWithFallback,
-  resetModelCooldownsForTests
-} from '../../src/server/services/ocrService.js';
+} from '../../src/server/services/textAiState.js';
+import { extractTenderFromImage } from '../../src/server/services/ocrService.js';
+import { generateWithFallback, resetModelCooldownsForTests } from '../../src/server/services/geminiClient.js';
 import { extractFromDocument } from '../../src/server/services/documentExtractor.js';
 import { getDailyVisionUsage } from '../../src/server/services/ingestBudget.js';
 import { configureLocalOcrPorts, resetLocalOcrPorts } from '../../src/server/services/localOcrService.js';

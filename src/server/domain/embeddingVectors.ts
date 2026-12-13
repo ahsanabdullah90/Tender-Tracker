@@ -2,7 +2,7 @@ import { normalizeText } from '../../shared/documentUtils.js';
 import { PROCUREMENT_CONCEPT_CLUSTERS, STOP_WORDS } from './embeddingVocabulary.js';
 
 export const EMBEDDING_DIM = 384;
-export const MAX_CACHE_ENTRIES = 2500;
+const MAX_CACHE_ENTRIES = 2500;
 
 // In-memory LRU cache for Fast Concept & Subword embeddings
 const fastEmbeddingCache = new Map<string, Float32Array>();

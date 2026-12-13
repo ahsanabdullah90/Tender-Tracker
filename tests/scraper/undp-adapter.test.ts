@@ -13,13 +13,10 @@ import {
   extractUndpSharepointFileRefs,
   resolveUndpSharepointQuery
 } from '../../src/server/services/undpSharepointClient.js';
-import {
-  configureCrawlerPorts,
-  parsePortalHtml,
-  processAndSaveTender,
-  resetCrawlerPorts,
-  scrapePortal
-} from '../../src/server/scrapers/crawlerEngine.js';
+import { configureCrawlerPorts, resetCrawlerPorts } from '../../src/server/scrapers/crawlerDeps.js';
+import { parsePortalHtml } from '../../src/server/scrapers/portalParsers.js';
+import { processAndSaveTender } from '../../src/server/scrapers/ingestPipeline.js';
+import { scrapePortal } from '../../src/server/scrapers/portalScrape.js';
 import { undpAdapter, parseUndpDetailHtml } from '../../src/server/scrapers/adapters/undpAdapter.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));

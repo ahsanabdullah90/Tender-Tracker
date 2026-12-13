@@ -20,7 +20,7 @@ import {
   removeKnowledgeDocument
 } from '../../src/server/services/ragService.js';
 import { analyzeTenderComplianceGaps } from '../../src/server/services/gapAnalyzer.js';
-import { setTextAiFetchForTests, resetTextAiCooldownForTests } from '../../src/server/services/textAiClient.js';
+import { setTextAiFetchForTests, resetTextAiCooldownForTests } from '../../src/server/services/textAiState.js';
 
 describe('Phase 4: Firm Vault (WS5a), Hybrid SQLite RAG (Feature C) & Compliance Gap Analyzer (Feature B)', () => {
   const createdTenderId = 'tender-phase4-gap-test';
@@ -231,9 +231,9 @@ describe('Phase 4: Firm Vault (WS5a), Hybrid SQLite RAG (Feature C) & Compliance
     setAppSetting('allow_gemini_firm_private', 'true');
     setTenderBidTeam(createdTenderId, [{ company_id: companyAId, role: 'lead' }]);
 
-    const ocrSvc = await import('../../src/server/services/ocrService.js');
-    const spy = vi.spyOn(ocrSvc, 'generateWithFallback');
-    const clientSpy = vi.spyOn(ocrSvc, 'getAiClient');
+    const gemini = await import('../../src/server/services/geminiClient.js');
+    const spy = vi.spyOn(gemini, 'generateWithFallback');
+    const clientSpy = vi.spyOn(gemini, 'getAiClient');
     const fetchMock = vi.fn(async (_url: string) => new Response('upstream error', { status: 500 }));
     setTextAiFetchForTests(fetchMock as unknown as typeof fetch);
 

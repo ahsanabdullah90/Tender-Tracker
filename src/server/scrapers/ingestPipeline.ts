@@ -1,4 +1,3 @@
-import { isDirectDocumentUrl, isDownloadableCandidateUrl } from '../../shared/documentUtils.js';
 import type { CachedDossier, Tender } from '../../shared/types.js';
 import { RawScrapedItem } from './portalParsers.js';
 import { PortalDefinition, isStatutoryPortalId } from '../domain/portalList.js';
@@ -7,7 +6,6 @@ import {
   formatClosingDate,
   normalizeExtractedDate,
   resolveCanonicalDeadline,
-  inferPublishDateFromUrl,
   type DeadlineSignal
 } from '../domain/dateParser.js';
 import {
@@ -16,18 +14,10 @@ import {
   appendTenderExtractedText,
   isTenderSuppressed,
   upsertScrapedTender,
-  deleteStagedTender,
-  recordTenderSuppression,
   UNDATED_MAX_AGE_DAYS
 } from '../db/index.js';
 import { hasAnyVisionEngineConfigured } from '../services/visionAiClient.js';
-import {
-  enqueueDocumentJobs,
-  refreshTenderDocFetchStatus,
-  DETAIL_DISCOVER_LABEL,
-  isDetailPageDiscoveryUrl,
-  JOB_PRIORITY
-} from '../db/repositories/ingestJobsRepo.js';
+import { DETAIL_DISCOVER_LABEL, isDetailPageDiscoveryUrl, JOB_PRIORITY } from '../db/repositories/ingestJobsRepo.js';
 import {
   matchTracks,
   applyDocumentScopeToTracks,
@@ -36,36 +26,25 @@ import {
   type ActiveTrackInput
 } from '../domain/trackMatcher.js';
 import { embedTextToBlobAsync, buildTenderEmbeddingText } from '../domain/embeddingService.js';
-import { purgeTenderFiles } from '../services/dossierStore.js';
 import { canRunHeavyNetworkTask, type NetworkMonitor } from '../services/networkMonitor.js';
 import { deriveDossierLabel } from '../services/dossierManager.js';
 import { UPFRONT_MAX_DOCS, hasUpfrontTime, noteDeferredDocuments } from '../services/ingestBudget.js';
 import type { CrawlerPorts } from './crawlerDeps.js';
-import { asErrorLike, reportIgnoredError } from '../../shared/errors.js';
+import { reportIgnoredError } from '../../shared/errors.js';
 import {
   ProcessTenderResult,
   UpfrontExtraction,
   computeTenderId,
-  referencesOnlyPriorYears
+  queueTenderDocuments,
+  referencesOnlyPriorYears,
+  rejectNewTender,
+  resolvePublishDate
 } from './ingest/ingestShared.js';
 import { fetchAndReadDocumentsUpfront, orderDocumentCandidates } from './ingest/ingestDocuments.js';
 import { applyRescanToExistingTender } from './ingest/ingestRescan.js';
 import { buildScrapedTenderPayload, filterOutExcludedListing, holdForDocumentScope } from './ingest/ingestScope.js';
 import { checkTenderExclusion } from '../domain/tenderExclusions.js';
 import { canBriefFromSource, isNonTenderSource } from '../domain/tenderSourceFilter.js';
-export {
-  MAX_DOCUMENTS_PER_TENDER,
-  type ProcessTenderResult,
-  type UpfrontExtraction,
-  referencesOnlyPriorYears,
-  computeTenderId
-} from './ingest/ingestShared.js';
-export { orderDocumentCandidates, fetchAndReadDocumentsUpfront } from './ingest/ingestDocuments.js';
-export { applyRescannedDeadline, applyRescanToExistingTender } from './ingest/ingestRescan.js';
-export { holdForDocumentScope } from './ingest/ingestScope.js';
-
-export { isDirectDocumentUrl, isDownloadableCandidateUrl };
-export { UPFRONT_MAX_DOCS };
 
 /**
  * Whether a listing matched to a stored tender may move its deadline (docs/16 A4): a reference
@@ -198,10 +177,7 @@ export async function processAndSaveTender(
   }
 
   // ---- Document ingest (docs/13-ingestion-pipeline-plan.md, Phase 3) ----
-  const inferredPublishDate = item.publishDate
-    ? null
-    : inferPublishDateFromUrl(item.directUrl) || candidates.map(inferPublishDateFromUrl).find(Boolean) || null;
-  const publishDateSource = item.publishDate ? 'listing' : inferredPublishDate ? 'upload_folder' : null;
+  const { publishDate, publishDateSource, inferred: inferredPublishDate } = resolvePublishDate(item, candidates);
 
   // Upfront (blocking) fetch only when the documents are needed to decide Rule B6: the tender
   // has no deadline yet. Dated tenders insert straight away so scans stay fast and their
@@ -222,7 +198,7 @@ export async function processAndSaveTender(
           item,
           portal,
           candidates,
-          publishDate: item.publishDate || inferredPublishDate || null,
+          publishDate,
           publishDateSource
         },
         {
@@ -328,19 +304,14 @@ export async function processAndSaveTender(
     finalKeywords = rescored.keywords;
   }
 
+  const rejectOpts = { staged: runUpfront, hadDossiers: upfront.dossiers.length > 0 };
+
   // B6: past deadline.
   if (item.closingDate) {
     const closingTime = new Date(item.closingDate).getTime();
     if (!isNaN(closingTime) && closingTime < Date.now()) {
       if (resolved.canAutoExpire) {
-        if (runUpfront) deleteStagedTender(tenderId);
-        if (upfront.dossiers.length) purgeTenderFiles([tenderId]);
-        try {
-          recordTenderSuppression(tenderId, canonicalId, item.closingDate, 'auto-expired');
-        } catch (err) {
-          reportIgnoredError('Ingest', err);
-        }
-        return { isNew: false, hasCorrigendum: false, matched: true };
+        return rejectNewTender(tenderId, canonicalId, item.closingDate, 'auto-expired', rejectOpts);
       }
       // Past its stated time but still on the deadline day: stored as closed, never deleted
       // yet, and not flagged (retention removes it after the grace period). Otherwise past but
@@ -375,29 +346,13 @@ export async function processAndSaveTender(
     const stale =
       (!isNaN(explicitAge) && explicitAge > UNDATED_MAX_AGE_DAYS * 86400000) ||
       (!isNaN(inferredAge) && inferredAge > UNDATED_MAX_AGE_DAYS * 86400000 && documentsReadWithoutContent);
-    if (stale) {
-      if (runUpfront) deleteStagedTender(tenderId);
-      if (upfront.dossiers.length) purgeTenderFiles([tenderId]);
-      // Suppress so the next scan does not re-download and re-read the same stale notice.
-      try {
-        recordTenderSuppression(tenderId, canonicalId, null, 'stale');
-      } catch (err) {
-        reportIgnoredError('Ingest', err);
-      }
-      return { isNew: false, hasCorrigendum: false, matched: true };
-    }
+    // Suppressed so the next scan does not re-download and re-read the same stale notice.
+    if (stale) return rejectNewTender(tenderId, canonicalId, null, 'stale', rejectOpts);
   }
 
   // B6c: Skip undated tenders that only reference previous calendar years (e.g. "Tender 2025")
   if (!item.closingDate && referencesOnlyPriorYears(`${item.title} ${item.directUrl}`)) {
-    if (runUpfront) deleteStagedTender(tenderId);
-    if (upfront.dossiers.length) purgeTenderFiles([tenderId]);
-    try {
-      recordTenderSuppression(tenderId, canonicalId, null, 'stale');
-    } catch (err) {
-      reportIgnoredError('Ingest', err);
-    }
-    return { isNew: false, hasCorrigendum: false, matched: true };
+    return rejectNewTender(tenderId, canonicalId, null, 'stale', rejectOpts);
   }
 
   // Re-embed only when the documents added text (scope of work or a filled-in description).
@@ -433,7 +388,7 @@ export async function processAndSaveTender(
         // Unknown publish dates are never defaulted to today (that made old archive items look
         // fresh). A CMS upload-folder month is used as an upper-bound fallback (marked as such, so it
         // is never used for ageing; docs/16 A2); otherwise NULL and ageing falls back to created_at.
-        publishDate: item.publishDate || inferredPublishDate || null,
+        publishDate,
         publishDateSource
       },
       {
@@ -468,28 +423,17 @@ export async function processAndSaveTender(
 
   // Everything not read upfront (dated tenders, remaining attachments, timeouts, scanned files
   // waiting for Vision budget) and dedicated detail pages go to the durable queue for the worker.
-  if (toQueue.length > 0) {
-    try {
-      enqueueDocumentJobs(
-        tenderId,
-        toQueue.map(url => ({ url, label: deriveDossierLabel(url) }))
-      );
-      refreshTenderDocFetchStatus(tenderId);
-    } catch (errCaught) {
-      const err = asErrorLike(errCaught);
-      console.warn(`[CrawlIngest] Could not queue documents for ${tenderId}:`, err.message);
-    }
-  }
+  queueTenderDocuments(
+    tenderId,
+    toQueue.map(url => ({ url, label: deriveDossierLabel(url) })),
+    { context: 'documents', refresh: 'always' }
+  );
   if (shouldQueueDetailDiscover) {
-    try {
-      enqueueDocumentJobs(tenderId, [
-        { url: item.directUrl, label: DETAIL_DISCOVER_LABEL, priority: JOB_PRIORITY.primary }
-      ]);
-      refreshTenderDocFetchStatus(tenderId);
-    } catch (errCaught) {
-      const err = asErrorLike(errCaught);
-      console.warn(`[CrawlIngest] Could not queue detail discovery for ${tenderId}:`, err.message);
-    }
+    queueTenderDocuments(
+      tenderId,
+      [{ url: item.directUrl, label: DETAIL_DISCOVER_LABEL, priority: JOB_PRIORITY.primary }],
+      { context: 'detail discovery', refresh: 'always' }
+    );
   }
 
   return { isNew: true, hasCorrigendum: Boolean(item.isCorrigendum || resolved.isExtension), matched: true };

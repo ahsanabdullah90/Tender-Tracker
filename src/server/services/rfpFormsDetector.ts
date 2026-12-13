@@ -1,10 +1,4 @@
-import {
-  hasTextAiKeyForTool,
-  getTenderById,
-  getTenderExtractedText,
-  isAiToolEnabled,
-  replaceRfpFormsForTender
-} from '../db/index.js';
+import { getTenderById, getTenderExtractedText, replaceRfpFormsForTender } from '../db/index.js';
 import {
   PROPOSAL_PACK_TYPES,
   type ProposalPackType,
@@ -12,7 +6,7 @@ import {
   type RfpPrescribedForm
 } from '../../shared/types.js';
 import { buildSmartTenderDigest } from './documentFieldExtractor.js';
-import { tryConsumeDailyAiText } from './ingestBudget.js';
+import { tryStartAiTextCall } from './ingestBudget.js';
 import { parseAiJsonValue } from './ocrResponseParser.js';
 import { callTextAiCompletion } from './textAiClient.js';
 
@@ -234,12 +228,7 @@ export async function detectRfpPrescribedFormsWithAi(
   const extractedText = getTenderExtractedText(tenderId);
   const { found, sourceDoc, fidelity } = scanDeterministicRfpForms(tender, extractedText);
 
-  if (
-    extractedText.trim().length >= 200 &&
-    isAiToolEnabled('proposal_studio') &&
-    hasTextAiKeyForTool(FORM_DETECTION_TOOL) &&
-    tryConsumeDailyAiText()
-  ) {
+  if (extractedText.trim().length >= 200 && tryStartAiTextCall(FORM_DETECTION_TOOL, 'proposal_studio')) {
     // Public tender text only (no Vault), so no shared bid-context prefix; extraction runs on the
     // summary engine (Haiku by default) instead of Proposal Studio's drafting model (AI-6).
     const digest = buildSmartTenderDigest(extractedText, 48_000);

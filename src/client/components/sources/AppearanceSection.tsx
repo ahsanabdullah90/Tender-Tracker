@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { DISPLAY_SIZES, type DisplaySize, readDisplaySize, setDisplaySize } from '../../displaySize';
 import { DataSection } from './shared';
 
-/** Settings & Data → Appearance: the Display size preference (Compact / Default / Large). */
+/** Settings & Data → Appearance: the Display size preference (Compact / Default / Large / Extra large). */
 export function AppearanceSection() {
   const [size, setSize] = useState<DisplaySize>(readDisplaySize);
 
@@ -18,7 +18,7 @@ export function AppearanceSection() {
     >
       <fieldset>
         <legend className="mb-2 text-xs font-semibold text-ink-muted">Display size</legend>
-        <div className="inline-grid grid-cols-3 gap-0.5 rounded-lg bg-surface-2 p-0.5">
+        <div className="inline-grid grid-cols-2 sm:grid-cols-4 gap-0.5 rounded-lg bg-surface-2 p-0.5">
           {DISPLAY_SIZES.map(opt => {
             const on = size === opt.id;
             return (

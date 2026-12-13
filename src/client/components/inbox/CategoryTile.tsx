@@ -51,7 +51,7 @@ function Bubbles({ summary }: { summary: CategorySummary }) {
           className="inline-flex items-center rounded-full bg-warn px-2 py-0.5 font-semibold text-warn-ink"
           title="Closing within 7 days"
         >
-          {summary.closingSoon} this week
+          {summary.closingSoon} within 7 days
         </span>
       )}
       <span className="ml-auto text-ink-muted">{summary.open} open</span>
@@ -59,7 +59,7 @@ function Bubbles({ summary }: { summary: CategorySummary }) {
   );
 }
 
-/** One keyword-group tile: name, then unread / closing this week / open bubbles. */
+/** One keyword-group tile: name, then unread / closing within 7 days / open bubbles. */
 export function CategoryTile({ summary, onOpen }: { summary: CategorySummary; onOpen: (key: string) => void }) {
   return (
     <button

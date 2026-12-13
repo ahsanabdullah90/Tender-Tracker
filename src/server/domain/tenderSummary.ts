@@ -11,7 +11,7 @@ export const SUMMARY_WORD_CAP = 500;
 /** Below this much document or notice text the listing fields are used instead of the AI. */
 export const SUMMARY_MIN_SOURCE_CHARS = 400;
 /** The AI reads at most this much of the text (about 4,000 tokens) to keep each call cheap. */
-export const SUMMARY_MAX_INPUT_CHARS = 16_000;
+const SUMMARY_MAX_INPUT_CHARS = 16_000;
 
 type ListField = 'keyDates' | 'whoCanBid' | 'money' | 'howToBid' | 'documents';
 const LIST_FIELDS: ListField[] = ['keyDates', 'whoCanBid', 'money', 'howToBid', 'documents'];

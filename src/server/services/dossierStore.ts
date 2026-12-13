@@ -19,7 +19,7 @@ import {
 import { reportIgnoredError } from '../../shared/errors.js';
 
 export type { DocType };
-export { getMimeTypeFromExt, inferDocType };
+export { inferDocType };
 export * from './dossierNaming.js';
 export * from './dossierMaintenance.js';
 

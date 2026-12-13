@@ -93,7 +93,7 @@ const DAY_MS = 86_400_000;
 const MIN_ACTIVE_DAYS = 5;
 
 /** Days without a new listing before a portal counts as Quiet, until it has 5 active days of history. */
-export function defaultQuietDays(category: string): number {
+function defaultQuietDays(category: string): number {
   if (category === 'Regulatory') return 3;
   if (category === 'Tech & Skills' || category === 'Federal/Regional') return 21;
   if (category === 'Multilateral') return 14;
@@ -139,7 +139,7 @@ function shortDate(iso: string): string {
 
 /** Calendar days in Pakistan time between an instant and now (0 when in the future or unknown). SQLite`s
  * `YYYY-MM-DD HH:MM:SS` timestamps are read as UTC. */
-export function wholeDaysSince(iso: string | null, nowMs: number): number {
+function wholeDaysSince(iso: string | null, nowMs: number): number {
   const ms = iso ? Date.parse(iso.includes('T') ? iso : `${iso.replace(' ', 'T')}Z`) : NaN;
   if (!Number.isFinite(ms)) return 0;
   const diff = Date.parse(getPktDateKey(nowMs)) - Date.parse(getPktDateKey(ms));

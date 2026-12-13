@@ -26,7 +26,7 @@ const clean = (value: string | null | undefined) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-export function formatRemovalLogLine(entry: RemovalLogEntry): string {
+function formatRemovalLogLine(entry: RemovalLogEntry): string {
   return [
     entry.at.toISOString(),
     'removed',

@@ -217,7 +217,7 @@ export const digestQuerySchema = v.object({
   hours: v.optional(v.number({ coerce: true, min: 1, max: 336 }))
 });
 
-export const optionalWebhookUrlSchema: Schema<string | undefined> = (input, field = 'webhookUrl') => {
+const optionalWebhookUrlSchema: Schema<string | undefined> = (input, field = 'webhookUrl') => {
   if (input === undefined) return { ok: true, value: undefined };
   if (typeof input !== 'string') {
     return { ok: false, issues: [{ field, message: `${field} must be a string` }] };
@@ -228,7 +228,7 @@ export const optionalWebhookUrlSchema: Schema<string | undefined> = (input, fiel
   return v.externalHttpUrl()(input, field);
 };
 
-export const optionalSmtpHostSchema: Schema<string | undefined> = (input, field = 'smtp.host') => {
+const optionalSmtpHostSchema: Schema<string | undefined> = (input, field = 'smtp.host') => {
   if (input === undefined) return { ok: true, value: undefined };
   if (typeof input !== 'string') {
     return { ok: false, issues: [{ field, message: `${field} must be a string` }] };
@@ -242,7 +242,7 @@ export const optionalSmtpHostSchema: Schema<string | undefined> = (input, field 
   return { ok: true, value: trimmed };
 };
 
-export const optionalEmailSchema: Schema<string | undefined> = (input, field = 'smtp.from') => {
+const optionalEmailSchema: Schema<string | undefined> = (input, field = 'smtp.from') => {
   if (input === undefined) return { ok: true, value: undefined };
   if (typeof input !== 'string') {
     return { ok: false, issues: [{ field, message: `${field} must be a string` }] };
@@ -255,7 +255,7 @@ export const optionalEmailSchema: Schema<string | undefined> = (input, field = '
   return { ok: true, value: trimmed };
 };
 
-export const optionalRecipientListSchema: Schema<string | undefined> = (input, field = 'smtp.to') => {
+const optionalRecipientListSchema: Schema<string | undefined> = (input, field = 'smtp.to') => {
   if (input === undefined) return { ok: true, value: undefined };
   if (typeof input !== 'string') {
     return { ok: false, issues: [{ field, message: `${field} must be a string` }] };
@@ -273,7 +273,7 @@ export const optionalRecipientListSchema: Schema<string | undefined> = (input, f
   return { ok: true, value: parsed.join(', ') };
 };
 
-export const digestSmtpSettingsSchema = v.object({
+const digestSmtpSettingsSchema = v.object({
   enabled: v.optional(v.boolean()),
   host: optionalSmtpHostSchema,
   port: v.optional(v.number({ integer: true, min: 1, max: 65535 })),

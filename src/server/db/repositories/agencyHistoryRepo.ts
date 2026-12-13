@@ -9,7 +9,7 @@ import { NOT_STAGING_SQL } from './tenderLifecycleRepo.js';
  * "The" and parenthesised acronyms are ignored, so "The Higher Education Commission (HEC)" and
  * "Higher Education Commission" group together.
  */
-export function normalizeAgencyName(name: string | null | undefined): string {
+function normalizeAgencyName(name: string | null | undefined): string {
   return (name || '')
     .toLowerCase()
     .replace(/\([^)]*\)/g, ' ')
@@ -53,7 +53,7 @@ export function pruneOrphanAgencyNames(): number {
     .run().changes;
 }
 
-export type AgencyHistoryRow = Pick<
+type AgencyHistoryRow = Pick<
   Tender,
   | 'id'
   | 'title'
@@ -67,7 +67,7 @@ export type AgencyHistoryRow = Pick<
   | 'created_at'
 >;
 
-export const AGENCY_HISTORY_RECENT_LIMIT = 10;
+const AGENCY_HISTORY_RECENT_LIMIT = 10;
 
 /** Past tenders, corrigendum rate, average lead time and our pipeline outcomes for one agency. */
 export function getAgencyHistorySummary(organization: string, excludeTenderId: string): AgencyHistorySummary {

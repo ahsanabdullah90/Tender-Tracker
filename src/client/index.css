@@ -117,13 +117,16 @@
   /*
     Display size (src/client/displaySize.ts sets data-display-size on <html>).
     Sizing lives on <html> so every rem (text, spacing, controls) scales together.
-    Body text: Compact 13px, Default 14px (browser 16px root, unchanged), Large 16px.
+    Body text: Compact 13px, Default 14px (browser 16px root, unchanged), Large 16px, Extra large 18px.
   */
   html[data-display-size='compact'] {
     font-size: 92.857143%;
   }
   html[data-display-size='large'] {
     font-size: 114.285714%;
+  }
+  html[data-display-size='xlarge'] {
+    font-size: 128.571429%;
   }
   body {
     background-color: var(--bg);

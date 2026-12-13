@@ -3,7 +3,7 @@
  * Ignore words never use this table: they stay exact, so loosening wanted words never widens an exclusion.
  * Each entry maps the spellings found in tender notices to one canonical form.
  */
-export const KEYWORD_VARIANTS: ReadonlyArray<{ canonical: string; spellings: string[]; pattern: RegExp }> = [
+const KEYWORD_VARIANTS: ReadonlyArray<{ canonical: string; spellings: string[]; pattern: RegExp }> = [
   { canonical: 'upgrade', spellings: ['upgradation', 'upgrading'], pattern: /\bupgrad(?:ation|ing)\b/giu },
   {
     canonical: 'solarization',

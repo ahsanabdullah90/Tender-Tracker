@@ -40,7 +40,7 @@ const TIME_RE =
   /(?:at\s+|by\s+|upto\s+|up\s+to\s+|till\s+|time\s*[:\-]?\s*)?(?<![\d:.])(\d{1,2})(?:[:.](\d{2}))?\s*(a\.?\s?m\.?|p\.?\s?m\.?|hrs|hours)(?![a-z])/i;
 
 /** Reads a time of day from text: 24-hour forms first, then 12-hour am/pm forms. */
-export function parseTimeOfDay(text: string): { hour: number; minute: number } | null {
+function parseTimeOfDay(text: string): { hour: number; minute: number } | null {
   const mil = text.match(MILITARY_TIME_RE);
   if (mil) {
     const hour = parseInt(mil[1], 10);
@@ -177,7 +177,7 @@ export function findScopeText(text: string, maxChars: number = 1500): string {
  * The document's heading: its first lines up to ~300 characters, stopping at a table of contents
  * and skipping table-of-contents style lines ("8. Amendment of Bidding Documents ..... 12").
  */
-export function documentHeading(text: string, maxChars: number = 300): string {
+function documentHeading(text: string, maxChars: number = 300): string {
   const lines = text
     .split(/\r?\n/)
     .map(l => l.replace(/\s+/g, ' ').trim())
@@ -200,7 +200,7 @@ const CORRIGENDUM_HEADING =
  * characters matched every standard bidding document whose contents list "Amendment of Bidding
  * Documents" (docs/16 A9).
  */
-export function detectCorrigendum(text: string): boolean {
+function detectCorrigendum(text: string): boolean {
   return CORRIGENDUM_HEADING.test(documentHeading(text));
 }
 

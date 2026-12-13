@@ -42,7 +42,7 @@ describe('AppShell component', () => {
     expect(svg).not.toMatch(/<script|<image|href=/i);
   });
 
-  it('navigates across grouped sidebar sections (Pursuit, Watchdog, System) and renders status badges', async () => {
+  it('navigates across grouped sidebar sections (Work, Sources, Settings) and renders badges with spoken meaning', async () => {
     const user = userEvent.setup();
     const handleNavigate = vi.fn();
 
@@ -52,8 +52,6 @@ describe('AppShell component', () => {
         onNavigate={handleNavigate}
         vaultWarningCount={2}
         portalsIssueCount={1}
-        portalsCount={20}
-        keywordsCount={5}
         scanStatus={idleScan}
         onRunScan={vi.fn()}
         themePref="system"
@@ -64,13 +62,13 @@ describe('AppShell component', () => {
     );
 
     const nav = screen.getByRole('navigation', { name: 'Main' });
-    expect(within(nav).getByText('Pursuit')).toBeInTheDocument();
-    expect(within(nav).getByText('Watchdog')).toBeInTheDocument();
-    expect(within(nav).getByText('System')).toBeInTheDocument();
+    expect(within(nav).getByText('Work')).toBeInTheDocument();
+    expect(within(nav).getByText('Sources')).toBeInTheDocument();
+    expect(within(nav).getByText('Settings')).toBeInTheDocument();
 
     expect(screen.getByRole('button', { name: /Inbox/ })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByTestId('vault-warning-badge')).toHaveTextContent('! 2');
-    expect(screen.getByTestId('portals-issue-badge')).toHaveTextContent('! 1');
+    expect(screen.getByTestId('vault-warning-badge')).toHaveTextContent('2 certificates expired or expiring');
+    expect(screen.getByTestId('portals-issue-badge')).toHaveTextContent('1 need attention');
 
     await user.click(screen.getByRole('button', { name: /Pipeline/ }));
     expect(handleNavigate).toHaveBeenCalledWith('pipeline');
@@ -125,7 +123,7 @@ describe('AppShell component', () => {
     );
 
     expect(screen.queryByTestId('tasks-active-badge')).not.toBeInTheDocument();
-    expect(screen.getByTestId('tasks-failed-badge')).toHaveTextContent('! 3');
+    expect(screen.getByTestId('tasks-failed-badge')).toHaveTextContent('3 failed');
   });
 
   it('switches themes between System, Light, and Dark', async () => {

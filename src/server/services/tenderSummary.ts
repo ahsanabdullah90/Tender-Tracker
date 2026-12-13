@@ -28,7 +28,7 @@ import { hasTextAiEngine } from './ocrService.js';
 import { callTextAiCompletion } from './textAiClient.js';
 
 /** Tenders handled per run (the document worker's 2-minute tick calls this). */
-export const SUMMARY_TENDERS_PER_RUN = 10;
+const SUMMARY_TENDERS_PER_RUN = 10;
 const FAILURE_BACKOFF_MS = 30 * 60 * 1000;
 const AI_SAID_NOT_A_TENDER = 'The AI read the attached files as not a tender document.';
 const TOO_LITTLE_TEXT = 'The attached files hold too little readable tender text.';

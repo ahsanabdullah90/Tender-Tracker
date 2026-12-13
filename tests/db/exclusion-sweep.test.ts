@@ -8,7 +8,8 @@ import { runRetentionCycle } from '../../src/server/services/retention.js';
 import { LOGS_DIR } from '../../src/server/domain/paths.js';
 import { REMOVAL_LOG_FILE } from '../../src/server/domain/tenderRemoval.js';
 import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
-import { computeTenderId, processAndSaveTender } from '../../src/server/scrapers/ingestPipeline.js';
+import { computeTenderId } from '../../src/server/scrapers/ingest/ingestShared.js';
+import { processAndSaveTender } from '../../src/server/scrapers/ingestPipeline.js';
 
 const PREFIX = 't-excl-';
 const FUTURE = '2099-01-15T09:00:00.000Z';

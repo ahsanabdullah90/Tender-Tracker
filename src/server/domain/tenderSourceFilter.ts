@@ -8,7 +8,7 @@
  * it is stored), so a line is one source.
  */
 
-export type SourceVerdict = 'tender' | 'unsure' | 'junk';
+type SourceVerdict = 'tender' | 'unsure' | 'junk';
 
 export interface SourceCheck {
   verdict: SourceVerdict;
@@ -100,7 +100,7 @@ function distinctiveWords(text: string): string[] {
 }
 
 /** Share of the title's distinctive words found in the text; null when the title is too generic to tell. */
-export function titleOverlap(title: string, text: string): number | null {
+function titleOverlap(title: string, text: string): number | null {
   const words = distinctiveWords(title);
   if (words.length < 3) return null;
   const haystack = text.slice(0, SCAN_CHARS).toLowerCase();

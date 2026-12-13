@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { beforeAll, describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from '../../src/client/App.js';
@@ -74,6 +74,11 @@ function mockFetch(override?: Handler) {
 }
 
 describe('App feedback (toasts, dialogs, load states)', () => {
+  // SourcesScreen is lazy-loaded; load its module once so the first visit renders without a wait.
+  beforeAll(async () => {
+    await import('../../src/client/components/SourcesScreen');
+  });
+
   beforeEach(() => {
     localStorage.clear();
     // A returning user whose last screen was the Inbox (new users start on Today).

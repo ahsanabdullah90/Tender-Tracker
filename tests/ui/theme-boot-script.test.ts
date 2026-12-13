@@ -52,7 +52,7 @@ describe('index.html theme boot script (applied before first paint)', () => {
     }
   }
 
-  for (const stored of [null, 'compact', 'default', 'large', 'huge']) {
+  for (const stored of [null, 'compact', 'default', 'large', 'xlarge', 'huge']) {
     it(`matches displaySize.ts for stored=${String(stored)}`, () => {
       if (stored !== null) localStorage.setItem(DISPLAY_SIZE_KEY, stored);
       mockSystemDark(false);

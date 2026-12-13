@@ -9,9 +9,9 @@ import type { SqlValue } from '../rowTypes.js';
  */
 
 /** A dated row is kept until this many days after its closing date. */
-export const FILTERED_CLOSING_GRACE_DAYS = 7;
+const FILTERED_CLOSING_GRACE_DAYS = 7;
 /** An undated row is kept this many days (longer while the portal still lists it). */
-export const FILTERED_UNDATED_RETENTION_DAYS = 90;
+const FILTERED_UNDATED_RETENTION_DAYS = 90;
 /** How long a portal's last sighting keeps an undated row past its retention. */
 const FILTERED_UNDATED_SEEN_GRACE_DAYS = 7;
 

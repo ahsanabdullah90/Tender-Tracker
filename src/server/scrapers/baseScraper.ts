@@ -4,7 +4,6 @@ export {
   legacySslTolerantAgent,
   createSslTolerantDispatcher,
   sslTolerantDispatcher,
-  isStrictTlsHandshakeError,
   isTlsFallbackError
 } from '../domain/tlsTransport.js';
 

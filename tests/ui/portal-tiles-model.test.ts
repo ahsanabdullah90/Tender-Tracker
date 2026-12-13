@@ -58,7 +58,7 @@ describe('computePortalTiles', () => {
     expect(tiles.map(t => t.key)).toEqual(['epms_ppra', 'kppra', 'quiet', 'busy', 'fresh', 'idle', REMOVED_PORTALS]);
   });
 
-  it('counts unread, closing this week and open like the keyword-group tiles (closed left out)', () => {
+  it('counts unread, closing within 7 days and open like the keyword-group tiles (closed left out)', () => {
     const tiles = computePortalTiles(tenders, portals, { viewedIds: new Set(['b1']), now: NOW });
     const busy = tiles.find(t => t.key === 'busy');
     expect(busy).toMatchObject({ open: 3, unread: 1, closingSoon: 1, attention: false });

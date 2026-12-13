@@ -14,7 +14,7 @@ export const FIRM_BID_SYSTEM_PROMPT =
   'Whenever a required fact or document is missing from the Firm Vault, explicitly insert "[ACTION REQUIRED: <what is needed>]".';
 
 /** Strips binary/local disk path fields before serializing a company profile into AI prompts. */
-export function sanitizeCompanyForAi(company: CompanyProfile | null | undefined): Record<string, unknown> | null {
+function sanitizeCompanyForAi(company: CompanyProfile | null | undefined): Record<string, unknown> | null {
   if (!company) return null;
   const {
     logo_path: _logo,
@@ -31,7 +31,7 @@ export function sanitizeCompanyForAi(company: CompanyProfile | null | undefined)
  * Layer 1 prefix: deterministically sorted Firm Vault companies and verified cards.
  * Keeping this exact ordering at the front maximizes cross-request KV prefix cache hits.
  */
-export function buildFirmVaultPrefix(companies: CompanyProfile[], verifiedCards: KnowledgeCard[]): string {
+function buildFirmVaultPrefix(companies: CompanyProfile[], verifiedCards: KnowledgeCard[]): string {
   const cleanCompanies = [...companies]
     .sort((a, b) => a.id.localeCompare(b.id))
     .map(sanitizeCompanyForAi)
@@ -58,7 +58,7 @@ export function buildFirmVaultPrefix(companies: CompanyProfile[], verifiedCards:
  * Layer 2 prefix: structured tender metadata + up to `maxRfpChars` (default 48,000 chars)
  * high-signal RFP digest built by `buildSmartTenderDigest`.
  */
-export function buildTenderRfpPrefix(tender: Tender, extractedText: string, maxRfpChars: number = 48_000): string {
+function buildTenderRfpPrefix(tender: Tender, extractedText: string, maxRfpChars: number = 48_000): string {
   const cleanExtracted = (extractedText || '').trim();
   const rfpDigest = cleanExtracted ? buildSmartTenderDigest(cleanExtracted, maxRfpChars) : '';
 

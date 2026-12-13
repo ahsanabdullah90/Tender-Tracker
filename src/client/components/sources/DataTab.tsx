@@ -10,6 +10,7 @@ import { BidFoldersPanel } from './BidFoldersPanel';
 import { DangerZonePanel } from './DangerZonePanel';
 import { BackupEntry, SettingsSubTab, SourcesScreenProps, StorageSummary } from './shared';
 import { StorageLogsPanel } from './StorageLogsPanel';
+import { Notice } from '../../ui/panels';
 
 /** Settings sections in order. Sections that save as you change them have no unsaved state. */
 const SECTIONS: { id: SettingsSubTab; label: string; savesInstantly: boolean }[] = [
@@ -148,34 +149,15 @@ export function DataTab({
 
       <div className="min-w-0 space-y-4">
         {loadError && (
-          <div
-            role="alert"
-            className="flex items-center justify-between rounded-lg bg-danger-soft px-4 py-3 text-sm font-medium text-danger"
-          >
-            <span>{loadError}</span>
-            <button
-              type="button"
-              onClick={() => setLoadError(null)}
-              className="cursor-pointer text-sm font-semibold underline"
-            >
-              Dismiss
-            </button>
-          </div>
+          <Notice tone="danger" onDismiss={() => setLoadError(null)}>
+            {loadError}
+          </Notice>
         )}
         {message && (
-          <div
-            role="status"
-            className="flex items-center justify-between rounded-lg bg-accent-soft px-4 py-3 font-medium text-accent"
-          >
+          // Pinned to the top of the scrolling page, so a save far down a section still shows its result (CL-10).
+          <Notice className="sticky top-0 z-10 shadow-sm" onDismiss={() => setMessage(null)}>
             {message}
-            <button
-              type="button"
-              onClick={() => setMessage(null)}
-              className="cursor-pointer text-sm font-semibold underline"
-            >
-              Dismiss
-            </button>
-          </div>
+          </Notice>
         )}
 
         {current.id !== 'danger' && (

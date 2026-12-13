@@ -19,7 +19,7 @@ export const BID_FOLDER_SETTING_KEYS = {
 } as const;
 
 /** `%OneDrive%\DNK Work\Opportunities` when OneDrive is installed, else empty (operator sets it). */
-export function defaultBidFolderRoot(): string {
+function defaultBidFolderRoot(): string {
   const oneDrive = process.env.OneDrive || process.env.OneDriveConsumer || process.env.OneDriveCommercial;
   return oneDrive ? path.join(oneDrive, 'DNK Work', 'Opportunities') : '';
 }

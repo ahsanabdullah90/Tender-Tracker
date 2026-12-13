@@ -372,7 +372,7 @@ function upgradeToStartTls(
  * Delivers an already formatted email over SMTP (direct TLS on 465 or STARTTLS/plain on 587)
  * using zero third-party dependencies. Never logs or throws credentials (`SEC-4`).
  */
-export async function sendSmtpMail(
+async function sendSmtpMail(
   config: SmtpDeliveryConfig,
   email: FormattedDigestEmail,
   opts: SendSmtpOptions = {}

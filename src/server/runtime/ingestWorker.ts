@@ -5,7 +5,9 @@ import {
   reconcileStaleTenderDocFetchStatuses,
   IngestJob
 } from '../db/repositories/ingestJobsRepo.js';
-import { getCrawlerPorts, scanState, type CrawlerPorts, type ScanStateStore } from '../scrapers/crawlerEngine.js';
+import { getCrawlerPorts, type CrawlerPorts } from '../scrapers/crawlerDeps.js';
+import { scanState, type ScanStateStore } from '../scrapers/scanState.js';
+import { runWithConcurrency } from '../scrapers/concurrency.js';
 import { defaultNetworkMonitor, type NetworkMonitor } from '../services/networkMonitor.js';
 import { reportIgnoredError } from '../../shared/errors.js';
 import { processJob } from './ingestJobProcessor.js';
@@ -19,8 +21,8 @@ export { recoverFailedSppraDocumentJobs } from './awaitingScopeRelease.js';
  * rapidly after every scan.
  */
 
-export const DEFAULT_DOC_WORKER_CONCURRENCY = 3;
-export const DEFAULT_DOC_BATCH_SIZE = 12;
+const DEFAULT_DOC_WORKER_CONCURRENCY = 3;
+const DEFAULT_DOC_BATCH_SIZE = 12;
 
 export interface WorkerReport {
   skipped?: 'scan_running' | 'already_running' | 'network_unhealthy';
@@ -108,27 +110,17 @@ export class IngestWorker {
         if (bucket) bucket.push(job);
         else bucketsMap.set(job.tender_id, [job]);
       }
-      const tenderBuckets = Array.from(bucketsMap.values());
-      const poolSize = Math.max(1, Math.min(concurrency, tenderBuckets.length));
-      let nextIdx = 0;
-
-      await Promise.all(
-        Array.from({ length: poolSize }, async () => {
-          while (true) {
-            const idx = nextIdx++;
-            if (idx >= tenderBuckets.length) break;
-            for (const job of tenderBuckets[idx]) {
-              const { outcome, visibleChange } = await processJob(job, {
-                activeScanState,
-                activeNetworkMonitor,
-                activeCrawlerPorts
-              });
-              report[outcome]++;
-              if (visibleChange) batchVisibleChange = true;
-            }
-          }
-        })
-      );
+      await runWithConcurrency(Array.from(bucketsMap.values()), concurrency, async bucket => {
+        for (const job of bucket) {
+          const { outcome, visibleChange } = await processJob(job, {
+            activeScanState,
+            activeNetworkMonitor,
+            activeCrawlerPorts
+          });
+          report[outcome]++;
+          if (visibleChange) batchVisibleChange = true;
+        }
+      });
       this.lastBatchVisibleChange = batchVisibleChange;
 
       if (!fromDrain && !this.draining && jobs.length > 0) {
@@ -253,7 +245,7 @@ export class IngestWorker {
   }
 }
 
-export const defaultIngestWorker = new IngestWorker();
+const defaultIngestWorker = new IngestWorker();
 
 export async function processDocumentQueue(
   limit: number = 5,

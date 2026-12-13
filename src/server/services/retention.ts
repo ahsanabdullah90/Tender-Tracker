@@ -53,10 +53,10 @@ export interface RetentionStatus {
 }
 
 /** Bounds for both retention day settings; the same as `retentionSettingsSchema` (`systemSchemas.ts`). */
-export const RETENTION_DAYS_MIN = 1;
-export const RETENTION_DAYS_MAX = 365;
+const RETENTION_DAYS_MIN = 1;
+const RETENTION_DAYS_MAX = 365;
 /** `ai_usage_logs` rows older than this many days are pruned by the retention cycle. */
-export const AI_USAGE_LOG_RETENTION_DAYS = 90;
+const AI_USAGE_LOG_RETENTION_DAYS = 90;
 
 function clampRetentionDays(raw: number, fallback: number): number {
   if (!Number.isFinite(raw)) return fallback;

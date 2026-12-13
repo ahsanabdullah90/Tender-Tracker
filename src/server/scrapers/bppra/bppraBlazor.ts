@@ -9,7 +9,7 @@ import { mergeParsedItems, parseBppraPageHtml } from './bppraListing.js';
 
 /** Headless-Chromium pagination of the BPPRA Blazor listing (Active Tenders filter, page-by-page capture). */
 
-export async function readShowingText(page: Page): Promise<string> {
+async function readShowingText(page: Page): Promise<string> {
   return page
     .locator('text=/Showing\\s+\\d+\\s+to\\s+\\d+/')
     .first()
@@ -18,7 +18,7 @@ export async function readShowingText(page: Page): Promise<string> {
     .catch(() => '');
 }
 
-export async function waitForShowingChange(page: Page, prevShowing: string, timeoutMs: number = 6000): Promise<void> {
+async function waitForShowingChange(page: Page, prevShowing: string, timeoutMs: number = 6000): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const current = await readShowingText(page);

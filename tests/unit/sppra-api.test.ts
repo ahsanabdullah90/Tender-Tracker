@@ -21,12 +21,9 @@ import { KP_EPADS } from '../../src/server/services/sppraClient.js';
 import { deriveDossierLabel } from '../../src/server/services/dossierManager.js';
 import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
 import { db, initDatabase, getAllTenders, setAppSetting } from '../../src/server/db/index.js';
-import {
-  processAndSaveTender,
-  fetchDocumentsForTender,
-  configureCrawlerPorts,
-  getCrawlerPorts
-} from '../../src/server/scrapers/crawlerEngine.js';
+import { processAndSaveTender } from '../../src/server/scrapers/ingestPipeline.js';
+import { fetchDocumentsForTender } from '../../src/server/scrapers/tenderAnalysis.js';
+import { configureCrawlerPorts, getCrawlerPorts } from '../../src/server/scrapers/crawlerDeps.js';
 
 describe('Sindh SPPRA EPADS API module', () => {
   const originalFetch = global.fetch;

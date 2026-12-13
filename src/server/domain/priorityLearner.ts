@@ -27,9 +27,9 @@ export interface TrainingDecision {
 }
 
 export const MIN_DECISIONS_FOR_LEARNING = 10;
-export const MIN_PER_CLASS_FOR_LEARNING = 3;
-export const FULL_CONFIDENCE_EFFECTIVE_N = 50;
-export const RECENCY_HALF_LIFE_DAYS = 180;
+const MIN_PER_CLASS_FOR_LEARNING = 3;
+const FULL_CONFIDENCE_EFFECTIVE_N = 50;
+const RECENCY_HALF_LIFE_DAYS = 180;
 
 const DAY_MS = 86_400_000;
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));

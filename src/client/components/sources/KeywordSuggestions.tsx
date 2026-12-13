@@ -6,7 +6,7 @@ import { useResetOnChange } from '../../utils/hooks';
 import { asErrorLike } from '../../../shared/errors.js';
 import { keywordRoot } from '../../../shared/keywordUtils';
 
-export type KeywordSuggestMode = 'words' | 'ignore' | 'missed';
+type KeywordSuggestMode = 'words' | 'ignore' | 'missed';
 
 export interface KeywordSuggestionItem {
   word: string;

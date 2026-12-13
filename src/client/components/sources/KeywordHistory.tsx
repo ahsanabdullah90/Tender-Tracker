@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { History } from 'lucide-react';
 import type { KeywordChangeEntry } from '../../../shared/keywordChangeTypes';
 import { apiJson } from '../../utils/apiClient';
+import { formatDateTime } from '../../utils/format';
 import { Button, Panel, errorMessageOf } from '../../ui';
 
 function countsLine(entry: KeywordChangeEntry): string {
@@ -70,7 +71,7 @@ export function KeywordHistory({ onUndo }: { onUndo: (id: string) => Promise<voi
               <div className="min-w-0 text-xs">
                 <div className="font-medium">{entry.summary}</div>
                 <div className="text-ink-muted">
-                  {new Date(entry.changed_at).toLocaleString()} · {countsLine(entry)}
+                  {formatDateTime(entry.changed_at)} · {countsLine(entry)}
                   {entry.undone_at && ' · undone'}
                 </div>
               </div>

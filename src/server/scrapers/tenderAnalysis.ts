@@ -5,9 +5,14 @@ import {
   markDocumentJobsDoneForUrls,
   refreshTenderDocFetchStatus
 } from '../db/index.js';
-import { isDirectDocumentUrl, isImageUrl, isCorrigendumUrlOrLabel } from '../../shared/documentUtils.js';
+import {
+  isDirectDocumentUrl,
+  isImageUrl,
+  isCorrigendumUrlOrLabel,
+  MAX_DOCUMENTS_PER_TENDER
+} from '../../shared/documentUtils.js';
 import { Tender, CachedDossier } from '../../shared/types.js';
-import { readCachedDossier, getPortalFileCode } from '../services/dossierStore.js';
+import { getPortalFileCode } from '../services/dossierStore.js';
 import { DocumentExtractionResult } from '../services/documentExtractor.js';
 import { applyDocumentResultToTender } from '../services/documentApply.js';
 import { defaultBidFolderSync } from '../services/bidFolderSync.js';
@@ -15,21 +20,17 @@ import { summarizeTenderTextWithAI, hasTextAiEngine } from '../services/ocrServi
 import { tryConsumeDailyAiText } from '../services/ingestBudget.js';
 import { normalizeExtractedDate, formatClosingDate } from '../domain/dateParser.js';
 import { cleanRowSummary } from './parserHelpers.js';
-import { orderDocumentCandidates } from './ingestPipeline.js';
+import { orderDocumentCandidates } from './ingest/ingestDocuments.js';
 import { getCrawlerPorts, type CrawlerPorts } from './crawlerDeps.js';
 import { runWithConcurrency } from './concurrency.js';
-import { MAX_DOCUMENTS_PER_TENDER } from './ingest/ingestShared.js';
 import { scanState, type ScanStateStore } from './scanState.js';
 import { reportIgnoredError } from '../../shared/errors.js';
 import {
   resolvePortalDefForTender,
   downloadAndAttachCandidateUrl,
-  isReadableDocumentMime,
   inspectDetailSourceAndDownload,
   extractAndApplyCachedDossiers
 } from './tenderDocumentPipeline.js';
-
-export { readCachedDossier, isReadableDocumentMime };
 
 export interface FetchDocumentsResult {
   tender: Tender | null;

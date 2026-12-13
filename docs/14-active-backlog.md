@@ -10,7 +10,7 @@ This document tracks **open work and active operational monitoring**. All histor
 
 **Open now (code):**
 
-- **December audit, batches 5-7:** batch 5 (UI fixes) and batches 6-7 (the rest) wait for the owner's review before work starts.
+- **December audit, batches 5-7:** merged into `main` 2026-12-13; details in `docs/12`. Left open: audit DA-17 (drop the loose `.db` backups; needs a matching Settings change) and the larger Gemini/text transport merge from AI-9.
 
 **Operator checks (the app was restarted on 2026-12-11, so migrations `v18` to `v22` and the SPPRA clean-up have run):**
 

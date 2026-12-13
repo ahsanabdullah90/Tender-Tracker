@@ -10,7 +10,7 @@ import {
 import { syncReferenceNorm } from './tenderIngestRepo.js';
 import { getTenderById } from './tenderQueriesRepo.js';
 import type { TenderRow } from '../rowTypes.js';
-export { normalizeAgencyName, getAgencyHistorySummary } from './agencyHistoryRepo.js';
+export { getAgencyHistorySummary } from './agencyHistoryRepo.js';
 
 export * from './tenderIngestRepo.js';
 export {

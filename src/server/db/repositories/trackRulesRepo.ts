@@ -6,7 +6,7 @@ import type { DomainTrackRow } from '../rowTypes.js';
 import { getAppSetting, setAppSetting } from './appSettingsRepo.js';
 
 /** App setting holding the common ignore list (a JSON array of words), shared by groups that switch it on. */
-export const COMMON_IGNORE_SETTING = 'common_ignore_keywords';
+const COMMON_IGNORE_SETTING = 'common_ignore_keywords';
 
 /** Trims, collapses spaces and drops blank and repeated words (case-insensitive). */
 export function normalizeKeywordList(words: string[] | null | undefined): string[] {

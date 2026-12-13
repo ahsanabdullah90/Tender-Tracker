@@ -2,15 +2,15 @@ import { useState } from 'react';
 import { CalendarPlus } from 'lucide-react';
 import { Tender } from '../../../shared/types';
 import { EmptyState, Panel } from '../../ui';
-import { useTick } from '../inbox';
+import { useTick } from '../../utils/hooks';
 import { DAY, isOutcome, stageOf } from './pipelineModel';
+import { SECTION_LABEL_CLASS } from '../../ui/panels';
 
 /** Gantt view of the pipeline: per-tender timeline rows on a 5, 8 or 12 week axis. */
 
-export const formatAxisLabel = (ms: number) =>
-  new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+const formatAxisLabel = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
-export interface GanttRowProps {
+interface GanttRowProps {
   tender: Tender;
   onOpen: (t: Tender) => void;
   onSetResultDate: (tenderId: string, date: string | null) => void;
@@ -19,9 +19,9 @@ export interface GanttRowProps {
 }
 
 /** Label column width; rem so it grows with the Display size setting. */
-export const GANTT_LABEL_COL = 'grid-cols-[15rem_1fr]';
+const GANTT_LABEL_COL = 'grid-cols-[15rem_1fr]';
 
-export function GanttRow({ tender: t, onOpen, onSetResultDate, pct, inAxis }: GanttRowProps) {
+function GanttRow({ tender: t, onOpen, onSetResultDate, pct, inAxis }: GanttRowProps) {
   const stage = stageOf(t.pipeline_status)!;
   const [editing, setEditing] = useState(false);
   const from = new Date(t.publish_date || t.created_at).getTime();
@@ -96,11 +96,11 @@ export function GanttRow({ tender: t, onOpen, onSetResultDate, pct, inAxis }: Ga
   );
 }
 
-export const GANTT_RANGES = [5, 8, 12] as const;
+const GANTT_RANGES = [5, 8, 12] as const;
 export type GanttWeeks = (typeof GANTT_RANGES)[number];
-export const GANTT_WEEKS_KEY = 'tt_gantt_weeks';
+const GANTT_WEEKS_KEY = 'tt_gantt_weeks';
 
-export function readGanttWeeks(): GanttWeeks {
+function readGanttWeeks(): GanttWeeks {
   try {
     const n = Number(localStorage.getItem(GANTT_WEEKS_KEY));
     return (GANTT_RANGES as readonly number[]).includes(n) ? (n as GanttWeeks) : 5;
@@ -204,7 +204,7 @@ export function Gantt({ tenders, onOpen, onSetResultDate }: GanttProps) {
         {dated.map(row)}
         {undated.length > 0 && (
           <>
-            <div className="border-b border-line bg-surface-2 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-ink-muted">
+            <div className={`border-b border-line bg-surface-2 px-4 py-1.5 ${SECTION_LABEL_CLASS}`}>
               No deadline stated
             </div>
             {undated.map(row)}

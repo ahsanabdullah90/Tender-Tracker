@@ -61,8 +61,6 @@ import { registerBackupRoutes } from './systemBackupRoutes.js';
 import { registerDigestRoutes } from './systemDigestRoutes.js';
 import { registerBackgroundTasksRoutes } from './systemTasksRoutes.js';
 
-export { RESTORE_UPLOAD_MAX_BYTES } from './systemSchemas.js';
-
 /** Dossier extensions safe to render inline from the console origin (no script-capable formats). */
 const INLINE_DOSSIER_EXTENSIONS = new Set(['.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.txt']);
 
@@ -389,5 +387,3 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
 
   return router;
 }
-
-export const systemRouter = createSystemRouter();

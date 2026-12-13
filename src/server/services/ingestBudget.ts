@@ -5,10 +5,13 @@ import {
   type AiProcessingWindowMode
 } from '../../shared/aiSchedule.js';
 import { getPktDateKey } from '../../shared/pktDate.js';
+import type { AiToolId } from '../../shared/aiTools.js';
 import {
   getAiDailySpendCapUsd,
   getAiProcessingWindowConfig,
   getTodayAiSpendUsd,
+  hasTextAiKeyForTool,
+  isAiToolEnabled,
   isAiOffPeakBatchOnly,
   isAutoPrepareOnTrackEnabled,
   isDailySpendCapReached,
@@ -127,6 +130,15 @@ export function tryConsumeDailyAiText(): boolean {
   return true;
 }
 
+/**
+ * The one gate before a routed text-AI call (AI-8): the feature switch (`switchToolId`, by default the
+ * tool itself) is on, the tool reaches a connected text engine, and a call is left in today's AI-text
+ * budget. The budget is spent only when the first two hold.
+ */
+export function tryStartAiTextCall(toolId: AiToolId, switchToolId: AiToolId = toolId): boolean {
+  return isAiToolEnabled(switchToolId) && hasTextAiKeyForTool(toolId) && tryConsumeDailyAiText();
+}
+
 export function getDailyAiTextUsage(): { used: number; limit: number } {
   return {
     used: parseInt(getAppSetting(todayAiTextKey()) || '0', 10) || 0,
@@ -153,9 +165,9 @@ export function getDailyVisionUsage(): { used: number; limit: number } {
 }
 
 // AI keyword suggestions (Keywords tab, `keywordAssistant.ts`): on/off switch and their own daily cap.
-export const KEYWORD_ASSIST_ENABLED_KEY = 'ai_keyword_assist_enabled';
-export const KEYWORD_ASSIST_CALLS_PER_DAY_KEY = 'ai_keyword_calls_per_day';
-export const KEYWORD_ASSIST_DEFAULT_CALLS_PER_DAY = 30;
+const KEYWORD_ASSIST_ENABLED_KEY = 'ai_keyword_assist_enabled';
+const KEYWORD_ASSIST_CALLS_PER_DAY_KEY = 'ai_keyword_calls_per_day';
+const KEYWORD_ASSIST_DEFAULT_CALLS_PER_DAY = 30;
 const todayKeywordKey = () => `ai_keyword_calls_${getPktDateKey()}`;
 
 export function isKeywordAssistEnabled(): boolean {

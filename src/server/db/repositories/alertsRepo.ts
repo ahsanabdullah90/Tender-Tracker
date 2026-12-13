@@ -47,7 +47,7 @@ function isNoticeFile(d: CachedDossier): boolean {
 }
 
 /** The tender's corrigendum / addendum files, newest first. */
-export function noticeFilesOf(dossiers: CachedDossier[]): CachedDossier[] {
+function noticeFilesOf(dossiers: CachedDossier[]): CachedDossier[] {
   return dossiers.filter(d => d && d.localPath && isNoticeFile(d)).reverse();
 }
 
