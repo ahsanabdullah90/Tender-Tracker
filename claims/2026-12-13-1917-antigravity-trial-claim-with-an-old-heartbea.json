@@ -1,0 +1,16 @@
+{
+  "id": "2026-12-13-1917-antigravity-trial-claim-with-an-old-heartbea",
+  "agent": "Antigravity",
+  "agentName": "Antigravity",
+  "task": "Trial claim with an old heartbeat",
+  "branch": "dry-run/amber",
+  "worktree": ".worktrees/dry-run-amber",
+  "areas": [
+    "scratch/dry-run-amber"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-13T19:17:59Z",
+  "heartbeatAt": "2026-12-13T19:17:59Z",
+  "link": "",
+  "takenOverFrom": "2026-12-13-1617-claude-trial-claim-with-an-old-heartbea"
+}
