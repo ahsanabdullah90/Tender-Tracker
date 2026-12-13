@@ -3,12 +3,20 @@ import {
   DEFAULT_RATE_LIMIT_COOLDOWN_MS,
   MIN_RATE_LIMIT_COOLDOWN_MS,
   QUOTA_COOLDOWN_MS,
+  isTextAiModelInCooldown,
   markTextAiModelCooldown,
   parseRetryAfterMs,
   rateLimitCooldownMs,
   resetTextAiCooldownForTests
 } from '../../src/server/services/textAiState.js';
-import { geminiRateLimitCooldownMs } from '../../src/server/services/geminiClient.js';
+import {
+  allGeminiModelsCoolingDown,
+  generateWithFallback,
+  geminiRateLimitCooldownMs,
+  getGeminiCandidateModels,
+  isGeminiModelCoolingDown,
+  resetModelCooldownsForTests
+} from '../../src/server/services/geminiClient.js';
 import { VISION_MAX_PDF_PAGES, prepareVisionParts } from '../../src/server/services/visionPdfPages.js';
 import { RECOMMENDED_TOOL_ROUTING, GEMINI_CANDIDATE_MODELS } from '../../src/shared/aiTools.js';
 import { KEYWORD_ASSIST_MODELS } from '../../src/server/services/keywordAssistant.js';
@@ -41,6 +49,31 @@ describe('AI cost and routing guards (audit batch 4)', () => {
         geminiRateLimitCooldownMs('RESOURCE_EXHAUSTED GenerateRequestsPerDayPerProjectPerModel "retryDelay": "41s"')
       ).toBe(QUOTA_COOLDOWN_MS);
       expect(geminiRateLimitCooldownMs('429 RESOURCE_EXHAUSTED')).toBe(QUOTA_COOLDOWN_MS);
+    });
+  });
+
+  describe('AI-9: Gemini rests models in the shared cooldown store', () => {
+    it('parks a model on a 429, keeps other engines apart, and resets', async () => {
+      const [first] = getGeminiCandidateModels();
+      const ai = {
+        models: {
+          generateContent: async ({ model }: { model: string }) => {
+            if (model === first) {
+              throw Object.assign(new Error('429 RESOURCE_EXHAUSTED "retryDelay": "41s"'), { status: 429 });
+            }
+            return { text: 'ok' };
+          }
+        }
+      };
+      await generateWithFallback(ai as never, { contents: 'hi' });
+      expect(isGeminiModelCoolingDown(first)).toBe(true);
+      expect(isTextAiModelInCooldown(first, 'gemini')).toBe(true);
+      expect(isTextAiModelInCooldown(first)).toBe(false);
+      expect(allGeminiModelsCoolingDown()).toBe(false);
+      markTextAiModelCooldown(first, 503);
+      resetModelCooldownsForTests();
+      expect(isGeminiModelCoolingDown(first)).toBe(false);
+      expect(isTextAiModelInCooldown(first)).toBe(true);
     });
   });
 

@@ -36,8 +36,12 @@ export const QUOTA_COOLDOWN_MS = 30 * 60 * 1000;
 const modelCooldowns = new Map<string, number>();
 let customFetchFn: TextAiFetchFn | null = null;
 
-function cooldownKey(model: string): string {
-  return model.trim().toLowerCase();
+/** Cooldown scope for Gemini models, so a Gemini model name never collides with another engine's (`gemini:<model>`). */
+export const GEMINI_COOLDOWN_SCOPE = 'gemini';
+
+function cooldownKey(model: string, scope?: string): string {
+  const name = model.trim().toLowerCase();
+  return name && scope ? `${scope}:${name}` : name;
 }
 
 export function setTextAiFetchForTests(fn: TextAiFetchFn | null): void {
@@ -96,8 +100,20 @@ export function markTextAiModelCooldown(
   return duration;
 }
 
-export function isTextAiModelInCooldown(model: string): boolean {
-  const key = cooldownKey(model);
+/** Rests `model` for an exact `ms` (used when the wait comes from the error body, as Gemini's does). */
+export function setTextAiModelCooldown(model: string, ms: number, scope?: string): void {
+  const key = cooldownKey(model, scope);
+  if (key) modelCooldowns.set(key, Date.now() + ms);
+}
+
+/** Clears the cooldowns of one scope (a new Gemini key was saved), leaving other engines alone. */
+export function clearTextAiCooldownScope(scope: string): void {
+  const prefix = `${scope}:`;
+  for (const key of modelCooldowns.keys()) if (key.startsWith(prefix)) modelCooldowns.delete(key);
+}
+
+export function isTextAiModelInCooldown(model: string, scope?: string): boolean {
+  const key = cooldownKey(model, scope);
   if (!key) return false;
   const until = modelCooldowns.get(key);
   if (!until) return false;
