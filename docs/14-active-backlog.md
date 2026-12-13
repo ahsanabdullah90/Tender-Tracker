@@ -35,6 +35,12 @@ The short version of this list is the root [`STATUS.md`](../STATUS.md); keep bot
 - **Keywords:** load the new nine-group keyword set through preview and apply, then one deep rescan.
 - **OneDrive bid folders:** check **Settings & data → OneDrive folders** after the first check (folders outside a stage folder and duplicate bids are listed there), and add the coordination paragraph to the operator's Claude daily sync.
 
+**Approved roadmap (planned 2026-12-13, build in order):**
+
+- **Phase 0 — Hygiene cleanup, SMTP retirement & OneDrive machine sync:** retire SMTP/webhook digest and finished one-off repairs, fold `auto_brief` into `SUM-1`, and add OneDrive compact-snapshot Push/Pull sync between two PCs (keeping Proposal Studio, Firm Vault, MiniLM, and Pipeline Gantt). Plan: [`plans/2026-12-13-phase-0-cleanup-and-onedrive-sync.md`](plans/2026-12-13-phase-0-cleanup-and-onedrive-sync.md).
+- **Phase 1 — Activate Firm Vault & Automated RFP Eligibility / JV Gate:** bulk OneDrive Vault import, Vault readiness checklist, and automated page-cited knockout/JV qualification badges (`Eligible (Solo)` / `Eligible with JV` / `Knockout gap`) on high-fit tenders. Plan: [`plans/2026-12-13-phase-1-firm-vault-and-eligibility-gate.md`](plans/2026-12-13-phase-1-firm-vault-and-eligibility-gate.md).
+- **Phase 2 — Live Bid Checklist, Milestones & OneDrive / Proposal Studio Bridge:** interactive submission checklist (`N/M ready` on Pipeline cards), pre-bid/clarification/CDR milestones on Today, Pipeline Gantt and `.ics` export, and 1-click Proposal Studio export to OneDrive bid folders. Plan: [`plans/2026-12-13-phase-2-bid-checklist-milestones-and-studio-bridge.md`](plans/2026-12-13-phase-2-bid-checklist-milestones-and-studio-bridge.md).
+
 **Not built yet:** _(none — Fit-score disagreement view and Filtered-out recovery helper merged into `main` 2026-12-13; details in `docs/12`.)_
 
 Finished work merged 2026-12-05 to 2026-12-11 is listed in [`archive/14-backlog-done.md`](./archive/14-backlog-done.md); details are in `docs/12`.

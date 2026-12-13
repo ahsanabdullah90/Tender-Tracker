@@ -20,7 +20,7 @@ Last updated: 2026-12-13 (version 1.9.0)
 - **Checks after the next restart:** AKRSP deep scan (closing dates and documents), EPADS duplicate shows once, 2023 KP-TEVTA tenders gone, Today fit card.
 - **AJK:** restore AJKPPRA-6775 and star "exam printing" (option A chosen; needs the app running).
 - **Open question:** should hand-made safety backups be exempt from pruning (recommended yes).
-- **Approved roadmap** (plans on branch `plan/approved-roadmap`, not merged): Phase 0 cleanup, SMTP retirement and OneDrive machine sync; Phase 1 Firm Vault and eligibility/JV gate; Phase 2 bid checklist, milestones and Proposal Studio bridge.
+- **Approved roadmap** (plans merged into `main` 2026-12-13; see `docs/14`): Phase 0 cleanup, SMTP retirement and OneDrive machine sync; Phase 1 Firm Vault and eligibility/JV gate; Phase 2 bid checklist, milestones and Proposal Studio bridge.
 
 ## Now
 
