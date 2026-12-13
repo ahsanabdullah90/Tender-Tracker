@@ -16,10 +16,9 @@ import {
   moveReviewTenderToInbox,
   recordReviewKeep,
   resetFitChecks,
-  setFitMonthlyCapUsd,
   setFitProfile
 } from '../db/index.js';
-import { FIT_MAX_MONTHLY_CAP_USD, FIT_PROFILE_MAX_CHARS } from '../../shared/tenderFit.js';
+import { FIT_PROFILE_MAX_CHARS } from '../../shared/tenderFit.js';
 import {
   buildFitStatus,
   clearTenderFitBackoff,
@@ -30,8 +29,7 @@ import {
 export { buildFitStatus };
 
 const settingsSchema = v.object({
-  profile: v.optional(v.string({ trim: true, maxLength: FIT_PROFILE_MAX_CHARS })),
-  monthlyCapUsd: v.optional(v.number({ min: 0, max: FIT_MAX_MONTHLY_CAP_USD }))
+  profile: v.optional(v.string({ trim: true, maxLength: FIT_PROFILE_MAX_CHARS }))
 });
 
 const disagreementsQuerySchema = v.object({
@@ -48,7 +46,6 @@ export function registerFitSettingsRoutes(router: Router, scanState?: FitChangeN
   router.put('/ai/fit', validateBody(settingsSchema), (req, res) => {
     const body = getValidatedBody<InferSchema<typeof settingsSchema>>(res, req);
     if (body.profile !== undefined) setFitProfile(body.profile);
-    if (body.monthlyCapUsd !== undefined) setFitMonthlyCapUsd(body.monthlyCapUsd);
     res.json(buildFitStatus());
   });
 

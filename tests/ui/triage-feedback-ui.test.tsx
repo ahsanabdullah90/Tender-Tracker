@@ -13,7 +13,6 @@ const fitStatus: TenderFitStatus = {
   engineLabel: 'Claude Haiku',
   runsNow: true,
   profile: 'Education consultancy',
-  monthlyCapUsd: 3,
   monthSpendUsd: 0.4,
   pending: 0,
   reviewCount: 1,

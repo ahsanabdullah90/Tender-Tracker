@@ -1,12 +1,10 @@
 /**
  * Storage of the AI tender fit check (docs/13 MATCH-10): which tenders and filtered-out listings still
- * need a score, saving verdicts, the Review list, and the check's own settings and monthly spend.
+ * need a score, saving verdicts, the Review list, the line-of-work text and the month's spend.
  */
 import { db, safeJsonParse } from '../connection.js';
 import {
   DEFAULT_FIT_PROFILE,
-  FIT_DEFAULT_MONTHLY_CAP_USD,
-  FIT_MAX_MONTHLY_CAP_USD,
   FIT_PROFILE_MAX_CHARS,
   type FitDisagreementKind,
   type FitDisagreementSummary,
@@ -25,7 +23,6 @@ import { resolveTextAiConfigForTool } from './aiConfigRepo.js';
 import { restoreFilteredTender } from './filteredRestoreRepo.js';
 
 const FIT_PROFILE_SETTING = 'ai_fit_profile';
-const FIT_MONTHLY_CAP_SETTING = 'ai_fit_monthly_cap_usd';
 const FIT_LAST_RUN_SETTING = 'ai_fit_last_run';
 
 /** An undated filtered-out listing is only worth scoring while a portal still shows it. */
@@ -191,18 +188,6 @@ export function getFitProfile(): string {
 export function setFitProfile(text: string): string {
   setAppSetting(FIT_PROFILE_SETTING, text.trim().slice(0, FIT_PROFILE_MAX_CHARS) || null);
   return getFitProfile();
-}
-
-export function getFitMonthlyCapUsd(): number {
-  const value = parseFloat(getAppSetting(FIT_MONTHLY_CAP_SETTING) || '');
-  return Number.isFinite(value) && value >= 0 ? value : FIT_DEFAULT_MONTHLY_CAP_USD;
-}
-
-/** 0 stops the check from spending anything. */
-export function setFitMonthlyCapUsd(usd: number): number {
-  const clamped = Math.min(FIT_MAX_MONTHLY_CAP_USD, Math.max(0, Math.round(usd * 100) / 100));
-  setAppSetting(FIT_MONTHLY_CAP_SETTING, String(clamped));
-  return clamped;
 }
 
 export function getFitMonthSpendUsd(pktDate: string = getPktDateKey()): number {

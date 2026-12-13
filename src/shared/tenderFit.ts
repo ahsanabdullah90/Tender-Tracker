@@ -10,8 +10,6 @@ export const FIT_RESCUE_REVIEW_MIN = 50;
 /** ...and straight to the Inbox from this score. */
 export const FIT_RESCUE_INBOX_MIN = 70;
 
-export const FIT_DEFAULT_MONTHLY_CAP_USD = 3;
-export const FIT_MAX_MONTHLY_CAP_USD = 100;
 export const FIT_PROFILE_MAX_CHARS = 3000;
 
 /** The operator-approved starting text; editable in Settings & data > AI Tools. */
@@ -87,7 +85,6 @@ export interface TenderFitStatus {
   /** True when the check may run now (DeepSeek calls wait for its off-peak hours; other AIs run any time). */
   runsNow: boolean;
   profile: string;
-  monthlyCapUsd: number;
   monthSpendUsd: number;
   /** Open tenders and filtered-out listings still waiting for a score. */
   pending: number;

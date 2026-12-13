@@ -239,7 +239,7 @@ function buildTenderFitTask(networkOffline: boolean): BackgroundTaskSnapshot {
       { label: 'Engine', value: fit.engineLabel },
       { label: 'Pending', value: String(fit.pending), tone: fit.pending > 0 ? 'warn' : 'default' },
       { label: 'Review list', value: String(fit.reviewCount) },
-      { label: 'Month spend', value: `$${fit.monthSpendUsd.toFixed(2)} / $${fit.monthlyCapUsd.toFixed(0)}` }
+      { label: 'Month spend', value: `$${fit.monthSpendUsd.toFixed(2)}` }
     ],
     canRunNow: connected && !runtime.running && !networkOffline,
     runBlockedReason: !connected

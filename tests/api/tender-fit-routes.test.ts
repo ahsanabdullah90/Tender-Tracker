@@ -34,12 +34,14 @@ describe('Tender fit routes', () => {
   it('reads and saves the line of work and budget, restoring the default for a blank text', async () => {
     const first = await request(app).get('/api/storage');
     expect(first.status).toBe(200);
-    expect(first.body.ai_fit).toMatchObject({ profile: DEFAULT_FIT_PROFILE, monthlyCapUsd: 3, state: 'not_connected' });
+    expect(first.body.ai_fit).toMatchObject({ profile: DEFAULT_FIT_PROFILE, state: 'not_connected' });
+    expect(first.body.ai_fit).not.toHaveProperty('monthlyCapUsd');
 
     const saved = await request(app).put('/api/ai/fit').send({ profile: 'We build schools.', monthlyCapUsd: 1.5 });
-    expect(saved.body).toMatchObject({ profile: 'We build schools.', monthlyCapUsd: 1.5 });
+    // The removed budget field is ignored, as any unknown field is.
+    expect(saved.body).toMatchObject({ profile: 'We build schools.' });
+    expect(saved.body).not.toHaveProperty('monthlyCapUsd');
     expect((await request(app).put('/api/ai/fit').send({ profile: '  ' })).body.profile).toBe(DEFAULT_FIT_PROFILE);
-    expect((await request(app).put('/api/ai/fit').send({ monthlyCapUsd: -1 })).status).toBe(400);
   });
 
   it('keeps Review tenders out of the unread count and moves one to the Inbox', async () => {

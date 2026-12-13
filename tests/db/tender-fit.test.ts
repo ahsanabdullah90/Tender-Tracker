@@ -11,7 +11,6 @@ import {
   resetFitChecks,
   saveDomainTrack,
   setAppSetting,
-  setFitMonthlyCapUsd,
   setFitProfile
 } from '../../src/server/db/index.js';
 import { recordFilteredTender } from '../../src/server/db/repositories/filteredTendersRepo.js';
@@ -226,19 +225,18 @@ describe('AI tender fit check (MATCH-10)', () => {
     expect(countAwaitingFit()).toBe(1);
   });
 
-  it('stops at its own monthly budget', async () => {
+  it('has no monthly budget: spend never stops the check', async () => {
     addTender('fit-a', 'Teacher training score 5');
-    setFitMonthlyCapUsd(0.0001);
     recordAiUsage({
       toolId: 'tender_fit',
       provider: 'openai',
       model: 'deepseek-flash',
-      promptTokens: 1_000_000,
+      promptTokens: 100_000_000,
       cacheHitTokens: 0,
-      cacheMissTokens: 1_000_000,
+      cacheMissTokens: 100_000_000,
       completionTokens: 0
     });
-    expect((await runTenderFitCheck({ force: true })).skipped).toBe('budget_used');
-    expect(sent).toHaveLength(0);
+    expect(getFitMonthSpendUsd()).toBeGreaterThan(3);
+    expect((await runTenderFitCheck({ force: true })).checked).toBe(1);
   });
 });

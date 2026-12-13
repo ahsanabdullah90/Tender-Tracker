@@ -1,8 +1,8 @@
 /**
  * The AI tender fit check (docs/13 MATCH-10). On its chosen AI (calls to DeepSeek wait for off-peak hours) it scores every new open
  * tender and filtered-out listing 0-100 against the operator's line of work, then moves low scorers to
- * the Inbox's Review list and brings good filtered-out ones back. It stops at its own monthly budget,
- * and a failed or unreadable reply moves nothing: those tenders are asked about again later.
+ * the Inbox's Review list and brings good filtered-out ones back. A failed or unreadable reply moves
+ * nothing: those tenders are asked about again later.
  */
 import { getNextAiWindowOpenLabel, isWithinDeepSeekOffPeakUtc } from '../../shared/aiSchedule.js';
 import type { FitRunSummary, TenderFitStatus } from '../../shared/tenderFit.js';
@@ -16,7 +16,6 @@ import {
   planFitCall,
   type FitCallPlan,
   getFitExamples,
-  getFitMonthlyCapUsd,
   getFitMonthSpendUsd,
   getFitProfile,
   getListingsAwaitingFit,
@@ -52,7 +51,7 @@ export interface TenderFitReport {
   movedToReview: number;
   broughtBack: number;
   error: string | null;
-  skipped?: 'off' | 'not_connected' | 'waiting_for_offpeak' | 'budget_used' | 'busy' | 'backing_off' | 'offline';
+  skipped?: 'off' | 'not_connected' | 'waiting_for_offpeak' | 'busy' | 'backing_off' | 'offline';
 }
 
 let running = false;
@@ -138,7 +137,7 @@ export interface FitChangeNotifier {
 
 /**
  * Scores what is waiting, open tenders first. `force` (tests, and the sample-data walk-through) skips
- * the off-peak and back-off checks; the switch, the connection and the budget always apply.
+ * the off-peak and back-off checks; the switch and the connection always apply.
  * When tenders moved, `scanState` is told so open screens reload their lists (AI-4).
  */
 export async function runTenderFitCheck(
@@ -177,10 +176,6 @@ export async function runTenderFitCheck(
         .filter(item => !unanswered.has(item.id))
         .slice(0, FIT_BATCH_SIZE);
     for (let batch = 0; batch < FIT_MAX_BATCHES_PER_RUN; batch++) {
-      if (getFitMonthSpendUsd() >= getFitMonthlyCapUsd()) {
-        if (batch === 0) report.skipped = 'budget_used';
-        break;
-      }
       // A long first run must not carry on into DeepSeek's full-price hours.
       const plan = batch === 0 ? planFor(nowMs) : planFor(Date.now());
       if (!plan.allowed) break;
@@ -237,7 +232,6 @@ export function buildFitStatus(): TenderFitStatus {
     engineLabel: describeFitEngine(engine),
     runsNow,
     profile: getFitProfile(),
-    monthlyCapUsd: getFitMonthlyCapUsd(),
     monthSpendUsd: getFitMonthSpendUsd(),
     pending: countAwaitingFit(),
     reviewCount: countReviewTenders(),

@@ -10,6 +10,7 @@ This document tracks **open work and active operational monitoring**. All histor
 
 **Open now (code):**
 
+- **Keywords as a wide net (plan `docs/plans/2026-12-13-keywords-wide-net-build.md`):** chunk 1 (fit check engine) on branch `feat/fit-engine`. Chunk 3 (weekly tune-up) follows it, and chunk 4 (re-score and calibrate on live data) needs Ahsan's go, about 17 December.
 - **Fit snapshot, Undo rule and Top picks confidence line:** merged 2026-12-13 (migration `v23` runs on the next start; safety copy `data/backups/safety/before-fit-snapshot-20261213_123023.zip`); details in `docs/12`. Later options in the plan: "Why ranked here" line (2B), fit as a learner input (2C) once about 150 decisions exist.
 
 - **Backup policy (Option A):** compact backups with rotation, `safety/` folder and `npm run backup:safety`, Delete for safety copies, weekly OneDrive copy and monthly VACUUM merged 2026-12-13; the one-off tidy-up of `data/backups` was done the same day (empty `-wal`/`-shm` leftovers removed, the five safety copies zipped into `safety/`). After the restart, the first daily backup rotates the older daily files. Plan: [`docs/plans/2026-12-13-backup-policy.md`](plans/2026-12-13-backup-policy.md).
