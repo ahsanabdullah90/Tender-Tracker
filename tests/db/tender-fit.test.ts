@@ -136,8 +136,8 @@ describe('AI tender fit check (MATCH-10)', () => {
   });
 
   it('moves low scorers to Review, but never a tender the operator has acted on', async () => {
-    addTender('fit-good', 'Teacher training score 50');
-    addTender('fit-low', 'Teacher training score 49');
+    addTender('fit-good', 'Teacher training score 60');
+    addTender('fit-low', 'Teacher training score 59');
     addTender('fit-seen', 'Teacher training score 5', { viewed: 1 });
     addTender('fit-noted', 'Teacher training score 5', { status_notes: 'call them' });
     addTender('fit-tracked', 'Teacher training score 5', { pipeline_status: 'Under Review' });
@@ -145,7 +145,7 @@ describe('AI tender fit check (MATCH-10)', () => {
 
     const report = await runTenderFitCheck({ force: true });
     expect(report).toMatchObject({ checked: 4, movedToReview: 1, broughtBack: 0, error: null });
-    expect(tenderRow('fit-low')).toMatchObject({ fit_review: 1, fit_score: 49, fit_sector: 'Education' });
+    expect(tenderRow('fit-low')).toMatchObject({ fit_review: 1, fit_score: 59, fit_sector: 'Education' });
     expect(tenderRow('fit-good').fit_review).toBe(0);
     expect(tenderRow('fit-seen')).toMatchObject({ fit_review: 0, fit_score: 5 });
     expect(tenderRow('fit-noted').fit_review).toBe(0);
@@ -187,7 +187,7 @@ describe('AI tender fit check (MATCH-10)', () => {
 
   it('brings good filtered-out listings back and protects them from the keyword cleanup', async () => {
     addListing('fit-f-inbox', 'Student assessment score 85');
-    addListing('fit-f-review', 'Student assessment score 55');
+    addListing('fit-f-review', 'Student assessment score 45');
     addListing('fit-f-out', 'Buy vehicles score 10');
     addListing('fit-f-closed', 'Student assessment score 90', '2020-01-01T09:00:00.000Z');
     addListing('fit-f-deleted', 'Student assessment score 90');
@@ -209,6 +209,12 @@ describe('AI tender fit check (MATCH-10)', () => {
 
     expect(deleteTenders(['fit-f-inbox'], 'no-track-match').keptIds).toEqual(['fit-f-inbox']);
     expect(getTenderById('fit-f-inbox')).not.toBeNull();
+
+    // Scored again, a tender the check brought back follows the same Inbox line as a keyword match.
+    resetFitChecks();
+    db.prepare("UPDATE tenders SET title = 'Student assessment score 30' WHERE id = 'fit-f-inbox'").run();
+    await runTenderFitCheck({ force: true });
+    expect(tenderRow('fit-f-inbox')).toMatchObject({ fit_review: 1, fit_rescued: 1, fit_score: 30 });
   });
 
   it('moves nothing when the reply is unreadable, and backs off before asking again', async () => {

@@ -50,7 +50,6 @@ export interface FitTenderCandidate extends FitListing {
   id: string;
   domain_tracks: string[];
   matched_keywords: string[];
-  fit_rescued: number;
 }
 
 export type FitListingCandidate = FitListing & { id: string };
@@ -58,7 +57,7 @@ export type FitListingCandidate = FitListing & { id: string };
 export function getTendersAwaitingFit(limit: number): FitTenderCandidate[] {
   const rows = db
     .prepare(
-      `SELECT id, title, organization, description, location, estimated_value, domain_tracks, matched_keywords, fit_rescued
+      `SELECT id, title, organization, description, location, estimated_value, domain_tracks, matched_keywords
        ${AWAITING_TENDERS_SQL} ORDER BY created_at DESC, id ASC LIMIT ?`
     )
     .all(limit) as (Omit<FitTenderCandidate, 'domain_tracks' | 'matched_keywords'> & {

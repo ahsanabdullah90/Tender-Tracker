@@ -1,6 +1,6 @@
 import {
-  FIT_KEEP_MIN,
-  FIT_RESCUE_INBOX_MIN,
+  FIT_INBOX_MIN,
+  FIT_REVIEW_MIN,
   type FitDisagreementDecision,
   type FitDisagreementItem,
   type FitDisagreementKind,
@@ -23,10 +23,10 @@ export interface EvaluatedFitDecision {
   currentFitScore?: number | null;
 }
 
-/** Low (below the keep line), high (at or above the rescue line) or middle: the verdict a score gives. */
+/** Low (below the Review line), high (at or above the Inbox line) or middle: the verdict a score gives. */
 function fitBand(score: number): 'low' | 'middle' | 'high' {
-  if (score < FIT_KEEP_MIN) return 'low';
-  return score >= FIT_RESCUE_INBOX_MIN ? 'high' : 'middle';
+  if (score < FIT_REVIEW_MIN) return 'low';
+  return score >= FIT_INBOX_MIN ? 'high' : 'middle';
 }
 
 const POSITIVE_DECISIONS = new Set<string>(['track', 'watch', 'keep']);
@@ -37,10 +37,10 @@ export function classifyFitDisagreement(
   fitScore: number
 ): FitDisagreementKind | 'agreed' | 'ignored' {
   if (POSITIVE_DECISIONS.has(decision)) {
-    return fitScore < FIT_KEEP_MIN ? 'false_negative' : 'agreed';
+    return fitScore < FIT_INBOX_MIN ? 'false_negative' : 'agreed';
   }
   if (decision === 'pass') {
-    return fitScore >= FIT_RESCUE_INBOX_MIN ? 'false_positive' : 'agreed';
+    return fitScore >= FIT_INBOX_MIN ? 'false_positive' : 'agreed';
   }
   return 'ignored';
 }

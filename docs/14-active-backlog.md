@@ -28,7 +28,7 @@ This document tracks **open work and active operational monitoring**. All histor
 - **Summaries and exclusions:** Summaries fill in ten tenders every two minutes; check that M&R and PKR 25M-or-less tenders moved to Filtered out.
 - **Portal health:** check the **By portal** tiles and Portals-page numbers; Quiet uses category defaults until a portal has 5 active days.
 - **Documents:** after the UNDP fix, check the other portals for tenders that silently save 0 documents.
-- **Tender chat and AI setup:** ask a few questions on a tender with a long RFP and check the citations and the cost in **AI usage**; on the Claude card **Test** Haiku 5.5 and Sonnet 5.5; watch the fit check's results and cost and adjust the line-of-work text or the 50 / 70 thresholds if needed.
+- **Tender chat and AI setup:** ask a few questions on a tender with a long RFP and check the citations and the cost in **AI usage**; on the Claude card **Test** Haiku 5.5 and Sonnet 5.5; watch the fit check's results and cost and adjust the line-of-work text or the 60 / 40 thresholds if needed.
 - **Keywords:** load the new nine-group keyword set through preview and apply, then one deep rescan.
 - **OneDrive bid folders:** check **Settings & data → OneDrive folders** after the first check (folders outside a stage folder and duplicate bids are listed there), and add the coordination paragraph to the operator's Claude daily sync.
 

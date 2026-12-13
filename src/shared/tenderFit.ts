@@ -3,12 +3,13 @@
  * operator's line of work. The thresholds and defaults here are shared by the server and the client.
  */
 
-/** A keyword-matched tender scoring below this moves from the Inbox to Review. */
-export const FIT_KEEP_MIN = 50;
-/** A tender the keywords left out is brought back to Review from this score... */
-export const FIT_RESCUE_REVIEW_MIN = 50;
-/** ...and straight to the Inbox from this score. */
-export const FIT_RESCUE_INBOX_MIN = 70;
+/** From this score a tender belongs in the Inbox, whether the keywords matched it or left it out. */
+export const FIT_INBOX_MIN = 60;
+/**
+ * Below the Inbox line, a keyword-matched tender goes to Review. A tender the keywords left out is brought
+ * back to Review from this score, and stays filtered out below it.
+ */
+export const FIT_REVIEW_MIN = 40;
 
 export const FIT_PROFILE_MAX_CHARS = 3000;
 

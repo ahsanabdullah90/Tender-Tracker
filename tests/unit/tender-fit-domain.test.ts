@@ -74,8 +74,9 @@ describe('Tender fit: listing fields (MATCH-10)', () => {
   });
 
   it('places matched tenders and left-out listings by score', () => {
-    expect([placeMatchedTender(50), placeMatchedTender(49)]).toEqual(['inbox', 'review']);
-    expect([70, 69, 50, 49].map(placeLeftOutListing)).toEqual(['inbox', 'review', 'review', 'filtered']);
+    // One line for the Inbox (60); a matched tender is never filtered out, a left-out one needs 40.
+    expect([60, 59, 0].map(placeMatchedTender)).toEqual(['inbox', 'review', 'review']);
+    expect([60, 59, 40, 39].map(placeLeftOutListing)).toEqual(['inbox', 'review', 'review', 'filtered']);
   });
 
   it('always keeps buyer-only groups and "always keep" words', () => {

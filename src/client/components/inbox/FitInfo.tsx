@@ -1,5 +1,5 @@
 import type { Tender } from '../../../shared/types';
-import { FIT_KEEP_MIN } from '../../../shared/tenderFit';
+import { FIT_INBOX_MIN } from '../../../shared/tenderFit';
 import { Chip } from '../../ui';
 import { SECTION_LABEL_CLASS } from '../../ui/panels';
 
@@ -11,7 +11,7 @@ export function FitScoreChip({ item }: { item: Scored }) {
   return (
     <Chip
       className="shrink-0"
-      tone={item.fit_score >= FIT_KEEP_MIN ? 'accent' : 'warn'}
+      tone={item.fit_score >= FIT_INBOX_MIN ? 'accent' : 'warn'}
       title={item.fit_reason || undefined}
     >
       AI fit {item.fit_score}

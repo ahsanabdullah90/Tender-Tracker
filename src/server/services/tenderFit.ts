@@ -122,9 +122,7 @@ function applyTenderVerdicts(
   const tracks = getMatchTracks();
   for (const [index, verdict] of verdicts) {
     const tender = tenders[index];
-    // A rescued tender has no keyword match, so it keeps needing the higher rescue score.
-    const place = tender.fit_rescued ? placeLeftOutListing(verdict.score) : placeMatchedTender(verdict.score);
-    const review = place !== 'inbox' && !isAlwaysKept(tender, tracks);
+    const review = placeMatchedTender(verdict.score) !== 'inbox' && !isAlwaysKept(tender, tracks);
     if (saveTenderFit(tender.id, verdict, review)) report.movedToReview++;
     report.checked++;
   }
