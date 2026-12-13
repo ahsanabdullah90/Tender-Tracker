@@ -2,5 +2,6 @@
 
 Newest first.
 
+- 2026-12-13T16:17:39Z claim Claude `2026-12-13-1617-claude-trial-claim-with-an-old-heartbea`: Trial claim with an old heartbeat (branch dry-run/amber) [scratch/dry-run-amber]
 - 2026-12-13T19:17:33Z release Claude `2026-12-13-1916-claude-trial-claim-a`: Trial claim A (branch dry-run/a)
 - 2026-12-13T19:16:41Z claim Claude `2026-12-13-1916-claude-trial-claim-a`: Trial claim A (branch dry-run/a) [scratch/dry-run]
