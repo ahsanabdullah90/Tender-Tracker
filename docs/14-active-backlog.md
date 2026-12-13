@@ -29,7 +29,7 @@ This document tracks **open work and active operational monitoring**. All histor
 - **Keywords:** load the new nine-group keyword set through preview and apply, then one deep rescan.
 - **OneDrive bid folders:** check **Settings & data → OneDrive folders** after the first check (folders outside a stage folder and duplicate bids are listed there), and add the coordination paragraph to the operator's Claude daily sync.
 
-**Not built yet:** a list of disagreements between the operator's choices and the fit scores; offering the missing word when a tender is brought back from Filtered out.
+**Not built yet:** _(none — Fit-score disagreement view and Filtered-out recovery helper merged into `main` 2026-12-13; details in `docs/12`.)_
 
 Finished work merged 2026-12-05 to 2026-12-11 is listed in [`archive/14-backlog-done.md`](./archive/14-backlog-done.md); details are in `docs/12`.
 

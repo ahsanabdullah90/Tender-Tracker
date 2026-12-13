@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ExternalLink, FilterX, Search, Undo2 } from 'lucide-react';
 import type { Tender } from '../../../shared/types';
-import type { FilteredReason, FilteredTender, FilteredTenderPage } from '../../../shared/filteredTypes';
+import type {
+  FilteredReason,
+  FilteredRecoverySuggestion,
+  FilteredTender,
+  FilteredTenderPage
+} from '../../../shared/filteredTypes';
 import { Button, Chip, EmptyState, FIELD_INPUT_CLASS, SlideOver, errorMessageOf, useToast } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
+import { FilteredRecoveryBanner } from './FilteredRecoveryBanner';
 import { FitScoreChip } from './FitInfo';
 
 const PAGE_SIZE = 50;
@@ -94,7 +100,7 @@ function FilteredRow({
  * The Filtered out list: every scanned tender the keyword rules kept out of the Inbox, with the
  * reason, searchable, and a "Bring back" button on each row.
  */
-function FilteredOutPanel({
+export function FilteredOutPanel({
   open,
   onClose,
   onRestored
@@ -116,6 +122,7 @@ function FilteredOutPanel({
   const [busyId, setBusyId] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
+  const [recovery, setRecovery] = useState<FilteredRecoverySuggestion | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), 250);
@@ -166,12 +173,19 @@ function FilteredOutPanel({
 
   const restore = (item: FilteredTender) => {
     setBusyId(item.id);
-    apiMutate<{ restored: Tender[] }>('/api/tenders/filtered/restore', 'POST', { ids: [item.id] })
+    apiMutate<{ restored: Tender[]; suggestions?: FilteredRecoverySuggestion[] }>(
+      '/api/tenders/filtered/restore',
+      'POST',
+      {
+        ids: [item.id]
+      }
+    )
       .then(result => {
         setItems(prev => prev.filter(i => i.id !== item.id));
         setReloadToken(t => t + 1);
         if (result.restored.length > 0) {
           onRestored(result.restored);
+          setRecovery(result.suggestions?.[0] ?? null);
           toast.success('Brought back to the Inbox', 'It will not be filtered out again.');
         } else {
           toast.error("Couldn't bring the tender back", 'It is no longer on the Filtered out list.');
@@ -181,11 +195,16 @@ function FilteredOutPanel({
       .finally(() => setBusyId(null));
   };
 
+  const handleClose = () => {
+    setRecovery(null);
+    onClose();
+  };
+
   const summary = page?.summary;
   const filtering = debouncedSearch.trim() !== '' || portal !== '' || wantedOnly;
 
   return (
-    <SlideOver open={open} onClose={onClose} title="Filtered out">
+    <SlideOver open={open} onClose={handleClose} title="Filtered out">
       <p className="text-sm text-ink-muted">
         Tenders your keywords kept out of the Inbox. Use <strong className="font-semibold text-ink">Bring back</strong>{' '}
         on anything that belongs there. A tender is kept here until 7 days after it closes.
@@ -232,6 +251,15 @@ function FilteredOutPanel({
           {page ? (filtering ? `${page.total} of ${summary?.total ?? 0} shown` : `${page.total} tenders`) : ''}
         </span>
       </div>
+
+      {recovery ? (
+        <FilteredRecoveryBanner
+          key={recovery.tenderId}
+          suggestion={recovery}
+          onDismiss={() => setRecovery(null)}
+          onKeywordAdded={() => setReloadToken(t => t + 1)}
+        />
+      ) : null}
 
       {error ? (
         <div className="mt-4 rounded-lg bg-danger-soft p-3 text-sm text-danger">

@@ -102,3 +102,36 @@ export interface TenderFitStatus {
 export function isReviewTender(t: { pipeline_status?: string | null; fit_review?: number | null }): boolean {
   return t.pipeline_status === 'New Opportunity' && t.fit_review === 1;
 }
+
+export type FitDisagreementKind = 'false_negative' | 'false_positive';
+export type FitDisagreementDecision = 'track' | 'watch' | 'keep' | 'pass';
+
+export interface FitDisagreementItem {
+  tenderId: string;
+  title: string;
+  organization: string | null;
+  portalName: string | null;
+  decision: FitDisagreementDecision;
+  decidedAt: string;
+  fitScore: number;
+  fitReason: string | null;
+  fitSector: string | null;
+  fitWorkType: string | null;
+  kind: FitDisagreementKind;
+}
+
+export interface FitDisagreementSectorStat {
+  sector: string;
+  falseNegatives: number;
+  falsePositives: number;
+}
+
+export interface FitDisagreementSummary {
+  totalEvaluated: number;
+  agreed: number;
+  agreementRate: number | null;
+  falseNegatives: number;
+  falsePositives: number;
+  topSectors: FitDisagreementSectorStat[];
+  items: FitDisagreementItem[];
+}

@@ -52,3 +52,21 @@ export interface FilteredTenderPage {
     portals: { portal_id: string; portal_name: string; count: number }[];
   };
 }
+
+export type FilteredRecoveryActionKind = 'positive' | 'always_keep';
+
+export interface FilteredRecoveryCandidate {
+  phrase: string;
+  kind: FilteredRecoveryActionKind;
+}
+
+export interface FilteredRecoverySuggestion {
+  tenderId: string;
+  tenderTitle: string;
+  reason: FilteredReason;
+  blockedIgnoreWord: string | null;
+  suggestedTrackId: string | null;
+  suggestedTrackName: string | null;
+  candidates: FilteredRecoveryCandidate[];
+  note: string;
+}
