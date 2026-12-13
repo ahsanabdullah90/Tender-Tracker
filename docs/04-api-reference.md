@@ -704,9 +704,9 @@ Registered from `trackChangeRoutes.ts`; data access in `trackChangesRepo.ts` (`M
 
 - `preview` and `apply` take `{changes: [{type: "save", track: {...group fields above}} | {type: "delete", id} | {type: "common_ignore", words: string[]}]}` (at most 50 changes; `400` when a change lacks its group, id or words).
 - `preview` runs the changes in a transaction that is always rolled back and returns `{leaving: {count, items}, returning: {count, items}, keptEngaged}`: Inbox tenders that would be hidden or brought back (up to a sample of items each), and how many engaged tenders stay regardless (`MATCH-6`).
-- `apply` saves the changes and records one history entry (`source` `import` when more than one change) in one transaction, then re-scores once in chunks that yield to the server (DA-2); saves run one at a time. Returns `{success: true, changeId, ids, hidden, returned}`.
+- `apply` saves the changes and records one history entry (`source` `import` when more than one change) in one transaction, then re-scores once in chunks that yield to the server (DA-2); saves, undos and the embedding-refresh re-score run one at a time on one queue. Returns `{success: true, changeId, ids, hidden, returned}`.
 - `GET /history?limit=N` (default 30) returns `{items: [{id, changed_at, source, summary, changes, hidden_count, returned_count, undone_at, canUndo}]}`, newest first.
-- `POST /history/:id/undo` restores every group (and the common ignore list) to its state before that change and records the undo as a new entry. `404` for an unknown id; `409` when it was already undone or a later change touched the same groups.
+- `POST /history/:id/undo` restores every group (and the common ignore list) to its state before that change and records the undo as a new entry. `404` for an unknown id; `409` when it was already undone or a later change touched the same groups; these checks run again when the undo's turn on the queue comes, so a save queued ahead of it makes it `409` instead of being overwritten.
 
 ### `GET /api/tracks/common-ignore` & `GET /api/tracks/health`
 

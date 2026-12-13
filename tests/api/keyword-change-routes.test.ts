@@ -72,6 +72,25 @@ describe('Keyword change routes', () => {
     expect((await request(app).post('/api/tracks/history/unknown/undo')).status).toBe(404);
   });
 
+  it('answers 409 when a save lands between an undo being accepted and its turn on the queue (A1-4)', async () => {
+    const created = await request(app)
+      .post('/api/tracks')
+      .send({ name: 'Solar', positive_keywords: ['solar'], negative_keywords: [] });
+    const id: string = created.body.id;
+    const first = await request(app)
+      .post('/api/tracks')
+      .send({ id, name: 'Solar', positive_keywords: ['solar'], negative_keywords: ['medical'] });
+    const [newer, undo] = await Promise.all([
+      request(app)
+        .post('/api/tracks')
+        .send({ id, name: 'Solar', positive_keywords: ['solar'], negative_keywords: ['medical', 'geyser'] }),
+      request(app).post(`/api/tracks/history/${first.body.changeId}/undo`)
+    ]);
+    expect(newer.body.success).toBe(true);
+    expect(undo.status).toBe(409);
+    expect((await request(app).get('/api/tracks')).body[0].negative_keywords).toEqual(['medical', 'geyser']);
+  });
+
   it('previews and records a delete, and applies several changes as one entry', async () => {
     const solar = await request(app)
       .post('/api/tracks')
