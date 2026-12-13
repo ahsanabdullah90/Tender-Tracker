@@ -10,7 +10,7 @@ This document tracks **open work and active operational monitoring**. All histor
 
 **Open now (code):**
 
-- **Backup policy (Option A):** compact backups with rotation, `safety/` folder and `npm run backup:safety`, Delete for safety copies, weekly OneDrive copy and monthly VACUUM are on branch `feat/backup-policy`, awaiting merge; the owner still has to approve the one-off tidy-up of the old `data/backups` folder. Plan: [`docs/plans/2026-12-13-backup-policy.md`](plans/2026-12-13-backup-policy.md).
+- **Backup policy (Option A):** compact backups with rotation, `safety/` folder and `npm run backup:safety`, Delete for safety copies, weekly OneDrive copy and monthly VACUUM merged 2026-12-13; the one-off tidy-up of `data/backups` was done the same day (empty `-wal`/`-shm` leftovers removed, the five safety copies zipped into `safety/`). After the restart, the first daily backup rotates the older daily files. Plan: [`docs/plans/2026-12-13-backup-policy.md`](plans/2026-12-13-backup-policy.md).
 - **Keyword save races (`A1-4` to `A1-6`):** merged 2026-12-13; details in `docs/12`.
 - **Client audit fixes A4-1 to A4-6:** merged 2026-12-13; details in `docs/12`.
 - **December audit, batches 5-7:** merged into `main` 2026-12-13; details in `docs/12`. Follow-ups merged 2026-12-13: DA-17 (backups keep only the verified bundle; the Settings list labels older loose `.db` rows, which are no longer cleaned automatically) and the Gemini part of AI-9 (Gemini cooldowns use the shared store). The wider text/vision transport merge from AI-9 is left out on purpose. Plan: [`docs/plans/2026-12-13-items-2-5.md`](plans/2026-12-13-items-2-5.md).
