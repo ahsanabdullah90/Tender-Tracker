@@ -154,7 +154,7 @@ describe('Tender fit settings card', () => {
     await user.type(box, 'We build schools.');
     await user.click(screen.getByRole('button', { name: 'Save fit check' }));
     await waitFor(() => expect(onMessage).toHaveBeenCalledWith('Tender fit check saved.'));
-    expect(JSON.parse(String(fetchSpy.mock.calls.at(-1)?.[1]?.body))).toEqual({
+    expect(JSON.parse(String(fetchSpy.mock.calls.find(([, init]) => init?.method === 'PUT')?.[1]?.body))).toEqual({
       profile: 'We build schools.'
     });
 

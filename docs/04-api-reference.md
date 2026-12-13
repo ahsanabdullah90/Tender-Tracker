@@ -417,9 +417,11 @@ Saves "Which AI each feature uses" (`text_ai_tool_models`), validating every `Ai
 - **Response**: `200 OK` (`{"success": true, "toolModels": {...}, "message": "Feature choices saved."}`).
 - Auto sends text to DeepSeek, else the OpenAI-compatible connection, then Gemini where the feature allows it; Claude runs only where chosen, so firm-private features on Auto never reach Claude or Gemini. A model ID is used only on the connection it fits (`claude-*` on Claude, `deepseek*` on DeepSeek).
 
-### `PUT /api/ai/fit` & `POST /api/ai/fit/recheck` & `GET /api/ai/fit/disagreements`
+### `PUT /api/ai/fit` & `POST /api/ai/fit/recheck` & `GET /api/ai/fit/disagreements` & `/api/ai/fit/suggestion`
 
 The AI tender fit check (`MATCH-10`). `PUT` body `{profile?}`: the line-of-work text (at most 3000 characters; blank restores the built-in text). The fit check has no budget of its own; an old `monthlyCapUsd` field is ignored. `recheck` clears any failure backoff, marks every open tender and filtered-out listing for a fresh score (when `state === 'ok'`), and starts a run respecting **AI processing windows** (`always` runs immediately, `custom` runs in the chosen PKT windows, and `deepseek_offpeak` runs Claude any time while DeepSeek waits for off-peak hours). Both return the `ai_fit` object of `GET /api/storage`. `GET /api/ai/fit/disagreements` (optional `?kind=false_negative|false_positive`, `?limit=50` up to 200) compares the latest non-restore, not-undone `triage_decisions` against the fit saved with the decision (the tender's current `fit_score` for rows before `v23`) and returns `{totalEvaluated, agreed, agreementRate, falseNegatives, falsePositives, topSectors, items}`; each item has `fitChanged` (the current verdict differs from the saved one).
+
+`GET /api/ai/fit/suggestion` returns `{suggestion}`: the weekly suggested line of work (`{text, reasons, created_at, based_on_decision_count}`) or `null`. `POST /api/ai/fit/suggestion` body `{created_at}` (**Use this**) saves that text, marks every open tender and filtered-out listing for a fresh score, starts a run and returns `ai_fit`; `404` when that suggestion is no longer pending. `POST /api/ai/fit/suggestion/dismiss` body `{created_at}` drops it and returns `{suggestion}`. A `PUT` that changes the text also drops it.
 
 ### `GET /api/ai/usage`
 

@@ -7,7 +7,6 @@ import { scanState, type ScanStateStore } from '../scrapers/scanState.js';
 import { reclassifyExistingDossiersFromText } from '../services/dossierStore.js';
 import { runRetentionCycle } from '../services/retention.js';
 import { backfillModelEmbeddings } from '../services/embeddingBackfill.js';
-import { runTenderFitCheck } from '../services/tenderFit.js';
 import { runTenderSummaries } from '../services/tenderSummary.js';
 import { recordPortalWatchChanges } from '../services/portalWatch.js';
 import { drainDocumentQueue, recoverFailedSppraDocumentJobs, type WorkerReport } from './ingestWorker.js';
@@ -20,7 +19,8 @@ import {
   dispatchDailyDigest,
   recheckEarlierDeadlineReviewTenders,
   resetStuckScanningPortals,
-  runDocumentQueueStartupHygiene
+  runDocumentQueueStartupHygiene,
+  runFitTasks
 } from './schedulerTasks.js';
 
 export { getPktDateKey, recheckEarlierDeadlineReviewTenders };
@@ -40,7 +40,7 @@ export interface SchedulerPorts {
   reclassifyExistingDossiersFromText: () => Promise<unknown>;
   sendDigestWebhook: (webhookUrl: string, payload: DigestSummary) => Promise<void>;
   sendDigestEmail: (config: SmtpDeliveryConfig, payload: DigestSummary) => Promise<void>;
-  /** The AI tender fit check (does nothing outside DeepSeek's off-peak hours). */
+  /** The AI tender fit check and its weekly line-of-work suggestion, in the AI processing window. */
   runTenderFitCheck: () => Promise<unknown>;
   /** Builds missing or out-of-date structured Summaries (SUM-1), a few per call. */
   runTenderSummaries: () => Promise<unknown>;
@@ -116,7 +116,7 @@ export class SchedulerController {
       runBackupMaintenance: opts => runBackupMaintenance(opts),
       runRetentionCycle: opts => runRetentionCycle(opts),
       backfillModelEmbeddings: (limit?: number) => backfillModelEmbeddings(limit),
-      runTenderFitCheck: () => runTenderFitCheck({ scanState: this.scanState }),
+      runTenderFitCheck: () => runFitTasks(this.scanState),
       runTenderSummaries: () => runTenderSummaries(),
       drainDocumentQueue: (opts?: { maxBatches?: number; batchSize?: number; concurrency?: number }) =>
         drainDocumentQueue(opts, {
