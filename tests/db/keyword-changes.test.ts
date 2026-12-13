@@ -7,8 +7,10 @@ import {
   KeywordChangeError,
   applyKeywordChanges,
   describeKeywordChange,
+  hasPendingKeywordRescore,
   listKeywordChanges,
   previewKeywordChanges,
+  queueKeywordRescore,
   undoKeywordChange
 } from '../../src/server/db/repositories/trackChangesRepo.js';
 import type { KeywordChangeRequest } from '../../src/shared/keywordChangeTypes.js';
@@ -181,6 +183,44 @@ describe('Keyword change preview, history and undo (MATCH-8)', () => {
     expect(history[2]).toMatchObject({ summary: 'Added "Solar"', canUndo: true });
     await expect(undoKeywordChange(change.changeId)).rejects.toThrow(KeywordChangeError);
     await expect(undoKeywordChange('nope')).rejects.toThrow('no longer in the history');
+  });
+
+  it('re-checks an undo when its turn comes, so a queued undo cannot wipe a newer save (A1-4)', async () => {
+    const id = (await applyKeywordChanges([solar(undefined)])).ids[0];
+    const first = await applyKeywordChanges([solar(id, ['medical'])]);
+    // The undo passes its early check, then a newer save to the same group is queued ahead of it.
+    const newer = applyKeywordChanges([solar(id, ['medical', 'geyser'])]);
+    const undo = undoKeywordChange(first.changeId);
+    const undoOutcome = undo.then(
+      () => 'ok',
+      (e: unknown) => e
+    );
+    await newer;
+    const outcome = await undoOutcome;
+    expect(outcome).toBeInstanceOf(KeywordChangeError);
+    expect((outcome as KeywordChangeError).statusCode).toBe(409);
+    expect(getAllDomainTracks()[0].negative_keywords).toEqual(['medical', 'geyser']);
+    expect(listKeywordChanges().find(e => e.id === first.changeId)?.undone_at).toBeNull();
+
+    // Two undos of the same entry queued together: the second sees it already undone.
+    const prior = await applyKeywordChanges([solar(id, ['x'])]);
+    const results = await Promise.allSettled([undoKeywordChange(prior.changeId), undoKeywordChange(prior.changeId)]);
+    expect(results.map(r => r.status)).toEqual(['fulfilled', 'rejected']);
+  });
+
+  it('marks a re-score pending until it finishes, and runs queued re-scores in order (A1-5, A1-6)', async () => {
+    expect(hasPendingKeywordRescore()).toBe(false);
+    const sid = (await applyKeywordChanges([solar(undefined)])).ids[0];
+    expect(hasPendingKeywordRescore()).toBe(false);
+    // A crash between commit and re-score leaves the marker behind for the startup path.
+    db.prepare("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('keyword_rescore_pending', 'true')").run();
+    expect(hasPendingKeywordRescore()).toBe(true);
+    const order: string[] = [];
+    const save = applyKeywordChanges([solar(sid)]).then(() => order.push('save'));
+    const refresh = queueKeywordRescore().then(() => order.push('refresh'));
+    await Promise.all([save, refresh]);
+    expect(order).toEqual(['save', 'refresh']);
+    expect(hasPendingKeywordRescore()).toBe(false);
   });
 
   it('undoes a delete by restoring the group with the same id and words', async () => {

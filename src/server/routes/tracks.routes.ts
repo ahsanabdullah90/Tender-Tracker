@@ -7,7 +7,7 @@ import { reportIgnoredError } from '../../shared/errors.js';
 import {
   getAllDomainTracks,
   applyKeywordChanges,
-  reScoreTendersAgainstTracksAsync,
+  queueKeywordRescore,
   getKpiStats,
   getUnacknowledgedCorrigenda,
   acknowledgeCorrigendum
@@ -36,7 +36,7 @@ function refreshTrackEmbeddings(): void {
   if (!isModelEmbeddingAvailable()) return;
   void backfillModelEmbeddings(0)
     .then(r => {
-      if (r.tracksUpdated > 0) return reScoreTendersAgainstTracksAsync();
+      if (r.tracksUpdated > 0) return queueKeywordRescore();
     })
     .catch(err => reportIgnoredError('TracksRoute', err));
 }

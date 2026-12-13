@@ -2,7 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { initDatabase, reScoreTendersAgainstTracksAsync, closeDatabase } from './src/server/db/index.js';
+import { initDatabase, queueKeywordRescore, hasPendingKeywordRescore, closeDatabase } from './src/server/db/index.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from './src/server/runtime/context.js';
 import { startBidFolderWorker, stopBidFolderWorker } from './src/server/runtime/bidFolderWorker.js';
 import { startAlertScreenshots, stopAlertScreenshots } from './src/server/runtime/alertScreenshots.js';
@@ -57,9 +57,11 @@ export async function startServer(ctx: RuntimeContext = getDefaultRuntimeContext
     } catch (err) {
       console.warn('[Embedding Engine] Backfill failed:', err);
     }
-    if (!isShuttingDown && report && (report.tendersUpdated > 0 || report.tracksUpdated > 0)) {
+    // A pending marker means a keyword save committed but its re-score never finished (crash).
+    const changed = !!report && (report.tendersUpdated > 0 || report.tracksUpdated > 0);
+    if (!isShuttingDown && (changed || hasPendingKeywordRescore())) {
       try {
-        await reScoreTendersAgainstTracksAsync(100);
+        await queueKeywordRescore(100);
       } catch (err) {
         reportIgnoredError('Startup', err);
       }

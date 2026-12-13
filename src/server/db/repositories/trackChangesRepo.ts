@@ -12,6 +12,7 @@ import {
 import { deleteDomainTrack, getAllDomainTracks, saveDomainTrack } from './tracksRepo.js';
 import { getCommonIgnoreWords, getMatchTracks, setCommonIgnoreWords } from './trackRulesRepo.js';
 import { previewRescoreAsync, reScoreTendersAgainstTracksAsync } from './trackRescoreRepo.js';
+import { getAppSetting, setAppSetting } from './appSettingsRepo.js';
 import { prepareActiveTracks, type ActiveTrackInput } from '../../domain/trackMatcher.js';
 
 /**
@@ -202,6 +203,23 @@ export async function previewKeywordChanges(changes: KeywordChangeRequest[]): Pr
   };
 }
 
+const RESCORE_PENDING_KEY = 'keyword_rescore_pending';
+
+/** True when a save committed but its re-score never finished (crash); startup then re-scores. */
+export const hasPendingKeywordRescore = (): boolean => getAppSetting(RESCORE_PENDING_KEY) === 'true';
+
+/** Runs a re-score on the save queue, so it never overlaps a save's re-score (embedding refresh, startup). */
+export function queueKeywordRescore(chunkSize?: number): Promise<unknown> {
+  const run = applyQueue.then(async () => {
+    setAppSetting(RESCORE_PENDING_KEY, 'true');
+    const moved = await reScoreTendersAgainstTracksAsync(chunkSize);
+    setAppSetting(RESCORE_PENDING_KEY, null);
+    return moved;
+  });
+  applyQueue = run.catch(() => undefined);
+  return run;
+}
+
 /** Saves run one after another, so a re-score never works from groups another save replaced. */
 let applyQueue: Promise<unknown> = Promise.resolve();
 
@@ -209,16 +227,25 @@ let applyQueue: Promise<unknown> = Promise.resolve();
  * Applies the changes, re-scores once, and records one history entry (none when nothing changed).
  * The group changes and the history entry are written in one transaction, so they stay atomic; the
  * re-score then runs in chunks that yield to the event loop (DA-2), and its counts are written to
- * the entry. A crash mid re-score leaves the groups saved; the startup re-score completes the moves.
+ * the entry. The `keyword_rescore_pending` marker is set in the same transaction and cleared once the re-score
+ * completes, so after a crash mid re-score the next startup finishes the moves (`hasPendingKeywordRescore`).
+ * `precheck` runs first inside the transaction (undo re-validates its entry there).
  * `alsoInTransaction` runs inside the write transaction (undo marks its entry there).
  */
 export function applyKeywordChanges(
   changes: KeywordChangeRequest[],
-  options: { source?: KeywordChangeEntry['source']; summary?: string; alsoInTransaction?: () => void } = {}
+  options: {
+    source?: KeywordChangeEntry['source'];
+    summary?: string;
+    precheck?: () => void;
+    alsoInTransaction?: () => void;
+  } = {}
 ): Promise<KeywordChangeResult> {
   const run = applyQueue.then(async (): Promise<KeywordChangeResult> => {
     const { changeId, ids } = db.transaction(() => {
+      options.precheck?.();
       const { items, ids } = writeGroupChanges(changes);
+      setAppSetting(RESCORE_PENDING_KEY, 'true');
       options.alsoInTransaction?.();
       let changeId = '';
       if (items.length > 0) {
@@ -242,6 +269,7 @@ export function applyKeywordChanges(
       return { changeId, ids };
     })();
     const moved = await reScoreTendersAgainstTracksAsync();
+    setAppSetting(RESCORE_PENDING_KEY, null);
     if (changeId) {
       db.prepare('UPDATE keyword_changes SET hidden_count = ?, returned_count = ? WHERE id = ?').run(
         moved.hidden,
@@ -288,11 +316,19 @@ export function listKeywordChanges(limit = 30): KeywordChangeEntry[] {
  * filtered out return to the Inbox. Recorded as its own entry.
  */
 export function undoKeywordChange(id: string): Promise<KeywordChangeResult> {
-  const entry = listKeywordChanges(KEYWORD_HISTORY_KEEP).find(e => e.id === id);
-  if (!entry) return Promise.reject(new KeywordChangeError('That keyword change is no longer in the history.', 404));
-  if (entry.undone_at) return Promise.reject(new KeywordChangeError('That keyword change was already undone.', 409));
-  if (!entry.canUndo) {
-    return Promise.reject(new KeywordChangeError('A later change to the same domain has to be undone first.', 409));
+  // Checked again inside the queued run: another save may land while this one waits its turn.
+  const findUndoable = (): KeywordChangeEntry => {
+    const entry = listKeywordChanges(KEYWORD_HISTORY_KEEP).find(e => e.id === id);
+    if (!entry) throw new KeywordChangeError('That keyword change is no longer in the history.', 404);
+    if (entry.undone_at) throw new KeywordChangeError('That keyword change was already undone.', 409);
+    if (!entry.canUndo) throw new KeywordChangeError('A later change to the same domain has to be undone first.', 409);
+    return entry;
+  };
+  let entry: KeywordChangeEntry;
+  try {
+    entry = findUndoable();
+  } catch (err) {
+    return Promise.reject(err);
   }
   const reverse: KeywordChangeRequest[] = [...entry.changes].reverse().map(item => {
     if (item.trackId === COMMON_IGNORE_CHANGE_ID) {
@@ -303,6 +339,9 @@ export function undoKeywordChange(id: string): Promise<KeywordChangeResult> {
   return applyKeywordChanges(reverse, {
     source: 'undo',
     summary: `Undid: ${entry.summary}`,
+    precheck: () => {
+      findUndoable();
+    },
     alsoInTransaction: () => {
       db.prepare('UPDATE keyword_changes SET undone_at = ? WHERE id = ?').run(new Date().toISOString(), id);
     }

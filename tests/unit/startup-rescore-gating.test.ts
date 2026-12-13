@@ -6,6 +6,7 @@ import type { RuntimeContext } from '../../src/server/runtime/context.js';
 const mockInitEmbeddingModel = vi.fn<() => Promise<boolean>>();
 const mockBackfillModelEmbeddings = vi.fn<(limit?: number) => Promise<EmbeddingBackfillReport>>();
 const mockReScoreAsync = vi.fn<(batchSize?: number) => Promise<unknown>>();
+let pendingRescore = false;
 
 vi.mock('../../src/server/domain/embeddingService.js', () => ({
   initEmbeddingModel: () => mockInitEmbeddingModel()
@@ -18,7 +19,8 @@ vi.mock('../../src/server/services/embeddingBackfill.js', () => ({
 vi.mock('../../src/server/db/index.js', () => ({
   initDatabase: vi.fn(),
   closeDatabase: vi.fn(),
-  reScoreTendersAgainstTracksAsync: (batchSize?: number) => mockReScoreAsync(batchSize)
+  queueKeywordRescore: (batchSize?: number) => mockReScoreAsync(batchSize),
+  hasPendingKeywordRescore: () => pendingRescore
 }));
 
 vi.mock('../../src/server/runtime/context.js', () => ({
@@ -76,6 +78,7 @@ describe('startServer startup rescoring gating', () => {
     process.env.PORT = '0';
     mockInitEmbeddingModel.mockReset().mockResolvedValue(true);
     mockBackfillModelEmbeddings.mockReset();
+    pendingRescore = false;
     mockReScoreAsync.mockReset().mockResolvedValue({
       hidden: 0,
       returned: 0,
@@ -150,6 +153,19 @@ describe('startServer startup rescoring gating', () => {
     await launchWithMockCtx();
 
     expect(mockBackfillModelEmbeddings).toHaveBeenCalledWith(1000);
+    expect(mockReScoreAsync).toHaveBeenCalledWith(100);
+  });
+
+  it('runs the re-score when a keyword save left its pending marker, even if nothing was backfilled', async () => {
+    pendingRescore = true;
+    mockBackfillModelEmbeddings.mockResolvedValue({
+      skipped: false,
+      tendersUpdated: 0,
+      tracksUpdated: 0,
+      chunksUpdated: 0
+    });
+    await launchWithMockCtx();
+
     expect(mockReScoreAsync).toHaveBeenCalledWith(100);
   });
 
