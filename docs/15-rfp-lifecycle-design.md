@@ -1,6 +1,6 @@
 # 15. RFP Lifecycle, Firm Vault & Proposal Studio — Design Specification
 
-**Status:** `IMPLEMENTED (Phases 5a–5d + Upgrade 2.3)` · **Last updated:** 2026-12-07 · **Backlog entry:** Completed Workstream 5 in [`14-active-backlog.md`](./14-active-backlog.md)
+**Status:** `IMPLEMENTED (Phases 5a–5d + Upgrade 2.3)` · **Last updated:** 2026-12-13 · **Backlog entry:** Completed Workstream 5 in [`14-active-backlog.md`](./14-active-backlog.md)
 
 This document is the design reference for expanding Tender Tracker from discovery and tracking into the complete RFP lifecycle (**Search → Triage → Evaluate → Create Proposal → Submit → Award**). It records operator decisions, scope boundaries, data model, generation rules, and acceptance criteria. Phases 5a–5d (plus Upgrade 2.3 bulk Vault extraction & post-award learning loop) are **implemented and verified**.
 
