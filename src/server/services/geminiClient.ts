@@ -2,7 +2,16 @@ import { GoogleGenAI } from '@google/genai';
 import { GEMINI_CANDIDATE_MODELS } from '../../shared/aiTools.js';
 import { asErrorLike } from '../../shared/errors.js';
 import { getGeminiConfig, isDailySpendCapReached, recordAiUsage } from '../db/index.js';
-import { OVERLOAD_COOLDOWN_MS, QUOTA_COOLDOWN_MS, rateLimitCooldownMs, redactSecrets } from './textAiState.js';
+import {
+  clearTextAiCooldownScope,
+  GEMINI_COOLDOWN_SCOPE,
+  isTextAiModelInCooldown,
+  OVERLOAD_COOLDOWN_MS,
+  QUOTA_COOLDOWN_MS,
+  rateLimitCooldownMs,
+  redactSecrets,
+  setTextAiModelCooldown
+} from './textAiState.js';
 
 /**
  * Validated production models ordered by latency, availability, and capability.
@@ -21,7 +30,7 @@ export function getGeminiCandidateModels(): string[] {
 
 /** True when this Gemini model is resting after a 429 or 503. */
 export function isGeminiModelCoolingDown(model: string): boolean {
-  return (modelCooldownUntil.get(model) ?? 0) > Date.now();
+  return isTextAiModelInCooldown(model, GEMINI_COOLDOWN_SCOPE);
 }
 
 /**
@@ -32,10 +41,9 @@ export function geminiRateLimitCooldownMs(message: string): number {
   const delay = /retryDelay"?\s*[:=]\s*"?(\d+(?:\.\d+)?)s/i.exec(message);
   return rateLimitCooldownMs(delay ? Number(delay[1]) * 1000 : QUOTA_COOLDOWN_MS, message);
 }
-const modelCooldownUntil = new Map<string, number>();
 
 export function resetModelCooldownsForTests(): void {
-  modelCooldownUntil.clear();
+  clearTextAiCooldownScope(GEMINI_COOLDOWN_SCOPE);
 }
 
 /** Status-or-code and message of a provider error, without assuming its shape. */
@@ -63,7 +71,7 @@ export function getAiClient(apiKey: string): GoogleGenAI {
   if (cachedClient && cachedClient.key === apiKey) {
     return cachedClient.client;
   }
-  modelCooldownUntil.clear();
+  clearTextAiCooldownScope(GEMINI_COOLDOWN_SCOPE);
   const client = new GoogleGenAI({
     apiKey,
     httpOptions: {
@@ -95,8 +103,7 @@ export async function generateWithFallback(
     console.warn('[Gemini] Daily AI spend cap reached; skipping call.');
     return null;
   }
-  const now = Date.now();
-  const activeModels = models.filter(m => (modelCooldownUntil.get(m) ?? 0) <= now);
+  const activeModels = models.filter(m => !isGeminiModelCoolingDown(m));
   if (activeModels.length === 0) {
     console.warn('[Gemini] All candidate models are currently in quota/overload cooldown; skipping request.');
     return null;
@@ -140,13 +147,13 @@ export async function generateWithFallback(
       );
       if (isQuotaExhaustedError(err)) {
         const ms = geminiRateLimitCooldownMs(String(err?.message || err));
-        modelCooldownUntil.set(model, Date.now() + ms);
+        setTextAiModelCooldown(model, ms, GEMINI_COOLDOWN_SCOPE);
         console.warn(
           `[Gemini] Model ${model} rate limited (429); cooling down for ${Math.round(ms / 1000)}s:`,
           err?.message || err
         );
       } else if (isTransientOverloadError(err)) {
-        modelCooldownUntil.set(model, Date.now() + OVERLOAD_COOLDOWN_MS);
+        setTextAiModelCooldown(model, OVERLOAD_COOLDOWN_MS, GEMINI_COOLDOWN_SCOPE);
         console.warn(`[Gemini] Model ${model} overloaded (503/504); cooling down for 60s:`, err?.message || err);
       } else {
         console.warn(`[Gemini] Model ${model} generation attempt failed:`, err?.message || err);
