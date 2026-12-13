@@ -1,5 +1,5 @@
-import { db, safeJsonParse } from '../connection.js';
-import { deleteTenders } from './tenderLifecycleRepo.js';
+import { db } from '../connection.js';
+import { mergeDuplicateTenders } from './tenderDedupRepo.js';
 
 /** A stored tender that shares its portal and reference number with another stored tender. */
 export interface SameReferenceRow {
@@ -40,33 +40,33 @@ export function listSamePortalReferenceRows(): SameReferenceRow[] {
 }
 
 /**
- * Folds re-published copies into the kept tender: the star, Watching, operator notes and document links carry
- * over, then each copy is removed through the normal delete path (removal log, files, suppression).
- * Returns how many copies were removed.
+ * Folds re-published copies into the kept tender in one transaction: the star, Watching and operator notes carry
+ * over, and each copy goes through `mergeDuplicateTenders` (moves its downloaded files, document links, queued
+ * downloads and "Also listed on" sources, then removes it and suppresses its id). Notes already on the kept tender
+ * are not added again, so a re-run changes nothing. Returns how many copies were removed.
  */
 export function mergeRepublishedDuplicates(keeper: SameReferenceRow, copies: SameReferenceRow[]): number {
   if (copies.length === 0) return 0;
-  const urls = new Set(safeJsonParse<string[]>(keeper.attachment_urls, []));
-  const notes = [keeper.status_notes?.trim()].filter(Boolean) as string[];
-  let bookmarked = Number(keeper.is_bookmarked) === 1;
-  let watching = keeper.pipeline_status === 'Watching';
-  for (const copy of copies) {
-    for (const u of safeJsonParse<string[]>(copy.attachment_urls, [])) urls.add(u);
-    const note = copy.status_notes?.trim();
-    if (note && !notes.includes(note)) notes.push(note);
-    bookmarked ||= Number(copy.is_bookmarked) === 1;
-    watching ||= copy.pipeline_status === 'Watching';
-  }
-  db.prepare(
-    `UPDATE tenders SET attachment_urls = ?, status_notes = ?, is_bookmarked = ?, updated_at = CURRENT_TIMESTAMP
-     WHERE id = ?`
-  ).run(JSON.stringify([...urls]), notes.join('\n\n'), bookmarked ? 1 : 0, keeper.id);
-  if (watching && (keeper.pipeline_status || 'New Opportunity') === 'New Opportunity') {
-    db.prepare("UPDATE tenders SET pipeline_status = 'Watching' WHERE id = ?").run(keeper.id);
-  }
-  return deleteTenders(
-    copies.map(c => c.id),
-    'user',
-    { userNote: `Duplicate of ${keeper.id}: the portal re-published this tender` }
-  ).deletedCount;
+  const run = db.transaction((): number => {
+    const existingNotes = keeper.status_notes?.trim() ?? '';
+    const notes = existingNotes ? [existingNotes] : [];
+    let bookmarked = Number(keeper.is_bookmarked) === 1;
+    let watching = keeper.pipeline_status === 'Watching';
+    for (const copy of copies) {
+      const note = copy.status_notes?.trim();
+      if (note && !notes.some(n => n.includes(note))) notes.push(note);
+      bookmarked ||= Number(copy.is_bookmarked) === 1;
+      watching ||= copy.pipeline_status === 'Watching';
+    }
+    let removed = 0;
+    for (const copy of copies) if (mergeDuplicateTenders(keeper.id, copy.id)) removed++;
+    db.prepare(
+      'UPDATE tenders SET status_notes = ?, is_bookmarked = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
+    ).run(notes.join('\n\n'), bookmarked ? 1 : 0, keeper.id);
+    if (watching && (keeper.pipeline_status || 'New Opportunity') === 'New Opportunity') {
+      db.prepare("UPDATE tenders SET pipeline_status = 'Watching' WHERE id = ?").run(keeper.id);
+    }
+    return removed;
+  });
+  return run();
 }

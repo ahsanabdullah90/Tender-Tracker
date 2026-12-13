@@ -132,24 +132,31 @@ export function lotsDiffer(a: string, b: string): boolean {
   );
 }
 
+/** Portals whose listings come from EPADS, which gives a re-published tender a new listing id (DED-8). */
+const EPADS_PORTAL_IDS = new Set(['sppra', 'kppra']);
+
 /**
  * A portal re-publishing its own tender (EPADS issues a new listing id, often with a corrected
- * title or a new deadline, under the same reference): same portal, same strong reference, same
- * organisation and no differing lot. Such a listing is the same tender even when one word of the
- * title changed ("550 WP" -> "640 WP"), so the title test does not apply (DED-8).
+ * title or a new deadline, under the same reference): same EPADS portal, same strong reference, same
+ * organisation, no differing lot and a title that stays similar (Dice >= 0.8). One changed number or
+ * word ("550 WP" -> "640 WP") is still the same tender; two different items under one reference
+ * ("Supply of Laptops" / "Supply of Printers") are not (DED-8).
  */
 export function isSamePortalRepublish(
   candidate: { title: string; organization: string; portalId?: string | null },
   existing: { title: string; organization: string; portal_id?: string | null },
   referenceNorm: string
 ): boolean {
-  return (
-    Boolean(candidate.portalId) &&
-    candidate.portalId === existing.portal_id &&
-    isStrongNormalizedReference(referenceNorm) &&
-    !lotsDiffer(candidate.title, existing.title) &&
-    effectiveOrgSimilarity(candidate.organization, existing.organization) >= 0.8
-  );
+  if (!candidate.portalId || !EPADS_PORTAL_IDS.has(candidate.portalId)) return false;
+  if (candidate.portalId !== existing.portal_id) return false;
+  if (!isStrongNormalizedReference(referenceNorm) || lotsDiffer(candidate.title, existing.title)) return false;
+  if (effectiveOrgSimilarity(candidate.organization, existing.organization) < 0.8) return false;
+  if (calculateStringSimilarity(candidate.title, existing.title) < 0.8) return false;
+  if (!titlesAreDistinguishable(candidate.title, existing.title)) return true;
+  // Swapped words are a re-publication only when they are numbers or codes ("550" -> "640"), not names.
+  const ta = contentTokens(candidate.title);
+  const tb = contentTokens(existing.title);
+  return [...ta, ...tb].filter(t => !(ta.has(t) && tb.has(t))).every(t => /\d/.test(t));
 }
 
 /**

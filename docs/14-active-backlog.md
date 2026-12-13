@@ -14,7 +14,7 @@ This document tracks **open work and active operational monitoring**. All histor
 
 **Operator checks (the app was restarted on 2026-12-11, so migrations `v18` to `v22` and the SPPRA clean-up have run):**
 
-- **Re-published EPADS duplicates (merged 2026-12-13, `DED-8`):** after the restart, check EPADS-S-26120847498 shows once in the Inbox (the start-up merge runs once).
+- **Re-published sweep made safe (merged 2026-12-13, `DED-8`):** after the restart, check EPADS-S-26120847498 shows once in the Inbox (the start-up merge runs once).
 - **AKRSP portal (merged 2026-12-12):** new `akrsp` donor/NGO portal (`docs/12`); after the restart, run one deep scan of AKRSP and check its closing dates and documents.
 - **Tender popup (merged 2026-12-12):** open a Pipeline card and check the centred popup, its four tabs and the **More** menu.
 - **Old tenders (`DL-12`, merged 2026-12-12):** after the next restart, check the five 2023 KP-TEVTA notices have left the Inbox.

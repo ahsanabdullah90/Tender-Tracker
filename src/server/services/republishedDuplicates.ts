@@ -11,23 +11,34 @@ export const REPUBLISHED_DUPLICATES_SWEEP_KEY = 'migration_republished_duplicate
 
 const PIPELINE_STAGES = new Set(['Under Review', 'Planned', 'Preparing Bid', 'Submitted', 'Won', 'Lost']);
 
-/** Which copy to keep: the one the operator moved on (Pipeline, Passed), else the newest publication. */
-function keeperRank(row: SameReferenceRow): number {
+/** A copy the operator engaged with short of the Pipeline: Watching, starred or with notes. */
+function isEngaged(row: SameReferenceRow): boolean {
   const status = row.pipeline_status || 'New Opportunity';
-  if (PIPELINE_STAGES.has(status)) return 3;
-  if (status === 'Passed') return 2;
-  return 0;
+  if (PIPELINE_STAGES.has(status) || status === 'Passed') return false;
+  return status === 'Watching' || Number(row.is_bookmarked) === 1 || Boolean(row.status_notes?.trim());
 }
 
+/**
+ * Which copy to keep: one in the Pipeline, then one the operator Passed, else the newest publication. A Passed
+ * copy gives way when a sibling is engaged (Watching, starred, notes), so the tender is not hidden from the Inbox;
+ * the keeper inherits the star, Watching and notes from the merged copies.
+ */
+function keeperRank(row: SameReferenceRow, engagedSibling: boolean): number {
+  const status = row.pipeline_status || 'New Opportunity';
+  if (PIPELINE_STAGES.has(status)) return 3;
+  if (status === 'Passed') return engagedSibling ? -1 : 2;
+  return 0;
+}
 function time(value: string | null): number {
   const ms = value ? new Date(value.includes('T') ? value : `${value.replace(' ', 'T')}Z`).getTime() : NaN;
   return isNaN(ms) ? 0 : ms;
 }
 
 export function pickKeeper(rows: SameReferenceRow[]): SameReferenceRow {
+  const engaged = rows.some(isEngaged);
   return [...rows].sort(
     (a, b) =>
-      keeperRank(b) - keeperRank(a) ||
+      keeperRank(b, engaged) - keeperRank(a, engaged) ||
       time(b.closing_date) - time(a.closing_date) ||
       time(b.created_at) - time(a.created_at) ||
       a.id.localeCompare(b.id)
@@ -55,7 +66,7 @@ export function sweepRepublishedDuplicates(options: { force?: boolean } = {}): n
       r =>
         r.id !== keeper.id &&
         isSamePortalRepublish({ ...r, portalId: r.portal_id }, keeper, keeper.reference_norm) &&
-        keeperRank(r) < 3
+        keeperRank(r, false) < 3
     );
     removed += mergeRepublishedDuplicates(keeper, copies);
   }
