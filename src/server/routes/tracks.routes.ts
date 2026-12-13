@@ -7,7 +7,7 @@ import { reportIgnoredError } from '../../shared/errors.js';
 import {
   getAllDomainTracks,
   applyKeywordChanges,
-  reScoreTendersAgainstTracks,
+  reScoreTendersAgainstTracksAsync,
   getKpiStats,
   getUnacknowledgedCorrigenda,
   acknowledgeCorrigendum
@@ -36,7 +36,7 @@ function refreshTrackEmbeddings(): void {
   if (!isModelEmbeddingAvailable()) return;
   void backfillModelEmbeddings(0)
     .then(r => {
-      if (r.tracksUpdated > 0) reScoreTendersAgainstTracks();
+      if (r.tracksUpdated > 0) return reScoreTendersAgainstTracksAsync();
     })
     .catch(err => reportIgnoredError('TracksRoute', err));
 }
@@ -80,23 +80,25 @@ export function createTracksRouter(): Router {
     res.json(tracks);
   });
 
-  router.post('/', validateBody(createTrackSchema), (req, res) => {
+  router.post('/', validateBody(createTrackSchema), (req, res, next) => {
     const body = getValidatedBody<InferSchema<typeof createTrackSchema>>(res, req);
-    respondWithKeywordChange(
+    void respondWithKeywordChange(
       res,
-      () => {
-        const result = applyKeywordChanges([{ type: 'save', track: toGroupInput(body) }]);
+      async () => {
+        const result = await applyKeywordChanges([{ type: 'save', track: toGroupInput(body) }]);
         return { ...result, id: result.ids[0] };
       },
-      refreshTrackEmbeddings
+      refreshTrackEmbeddings,
+      next
     );
   });
 
-  router.delete('/:id', (req, res) => {
-    respondWithKeywordChange(
+  router.delete('/:id', (req, res, next) => {
+    void respondWithKeywordChange(
       res,
       () => applyKeywordChanges([{ type: 'delete', id: req.params.id }]),
-      () => undefined
+      () => undefined,
+      next
     );
   });
 

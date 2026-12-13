@@ -229,7 +229,7 @@ export function applyDocumentScopeToTracks(
   item: MatchableItem,
   scopeText: string,
   activeTracks: ActiveTrackInput[]
-): { tracks: string[]; keywords: string[]; changed: boolean } {
+): { tracks: string[]; keywords: string[]; changed: boolean; matchScore?: number } {
   if (!scopeText || !scopeText.trim()) {
     return { tracks: base.matchedTracks, keywords: base.matchedKeywords, changed: false };
   }
@@ -264,5 +264,6 @@ export function applyDocumentScopeToTracks(
     tracks.some(t => !base.matchedTracks.includes(t)) ||
     keywords.length !== base.matchedKeywords.length ||
     keywords.some(k => !base.matchedKeywords.includes(k));
-  return { tracks, keywords, changed };
+  // The score of the listing plus documents, so a caller releasing a held tender need not match again (SCR-8).
+  return { tracks, keywords, changed, matchScore: withScope.matchScore };
 }

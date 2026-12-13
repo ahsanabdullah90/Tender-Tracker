@@ -11,7 +11,7 @@ import {
 } from '../../../shared/keywordChangeTypes.js';
 import { deleteDomainTrack, getAllDomainTracks, saveDomainTrack } from './tracksRepo.js';
 import { getCommonIgnoreWords, getMatchTracks, setCommonIgnoreWords } from './trackRulesRepo.js';
-import { previewRescoreAsync, reScoreTendersAgainstTracks } from './trackRescoreRepo.js';
+import { previewRescoreAsync, reScoreTendersAgainstTracksAsync } from './trackRescoreRepo.js';
 import { prepareActiveTracks, type ActiveTrackInput } from '../../domain/trackMatcher.js';
 
 /**
@@ -202,37 +202,57 @@ export async function previewKeywordChanges(changes: KeywordChangeRequest[]): Pr
   };
 }
 
-/** Applies the changes, re-scores once, and records one history entry (none when nothing changed). */
+/** Saves run one after another, so a re-score never works from groups another save replaced. */
+let applyQueue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Applies the changes, re-scores once, and records one history entry (none when nothing changed).
+ * The group changes and the history entry are written in one transaction, so they stay atomic; the
+ * re-score then runs in chunks that yield to the event loop (DA-2), and its counts are written to
+ * the entry. A crash mid re-score leaves the groups saved; the startup re-score completes the moves.
+ * `alsoInTransaction` runs inside the write transaction (undo marks its entry there).
+ */
 export function applyKeywordChanges(
   changes: KeywordChangeRequest[],
-  options: { source?: KeywordChangeEntry['source']; summary?: string } = {}
-): KeywordChangeResult {
-  return db.transaction((): KeywordChangeResult => {
-    const { items, ids } = writeGroupChanges(changes);
-    const moved = reScoreTendersAgainstTracks();
-    let changeId = '';
-    if (items.length > 0) {
-      changeId = generateRecordId('kwchange');
-      db.prepare(
-        `INSERT INTO keyword_changes (id, changed_at, source, summary, changes_json, hidden_count, returned_count)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
-      ).run(
-        changeId,
-        new Date().toISOString(),
-        options.source ?? 'operator',
-        options.summary ?? summarize(items),
-        JSON.stringify(items),
+  options: { source?: KeywordChangeEntry['source']; summary?: string; alsoInTransaction?: () => void } = {}
+): Promise<KeywordChangeResult> {
+  const run = applyQueue.then(async (): Promise<KeywordChangeResult> => {
+    const { changeId, ids } = db.transaction(() => {
+      const { items, ids } = writeGroupChanges(changes);
+      options.alsoInTransaction?.();
+      let changeId = '';
+      if (items.length > 0) {
+        changeId = generateRecordId('kwchange');
+        db.prepare(
+          `INSERT INTO keyword_changes (id, changed_at, source, summary, changes_json, hidden_count, returned_count)
+           VALUES (?, ?, ?, ?, ?, 0, 0)`
+        ).run(
+          changeId,
+          new Date().toISOString(),
+          options.source ?? 'operator',
+          options.summary ?? summarize(items),
+          JSON.stringify(items)
+        );
+        db.prepare(
+          `DELETE FROM keyword_changes WHERE rowid NOT IN (
+             SELECT rowid FROM keyword_changes ORDER BY rowid DESC LIMIT ${KEYWORD_HISTORY_KEEP}
+           )`
+        ).run();
+      }
+      return { changeId, ids };
+    })();
+    const moved = await reScoreTendersAgainstTracksAsync();
+    if (changeId) {
+      db.prepare('UPDATE keyword_changes SET hidden_count = ?, returned_count = ? WHERE id = ?').run(
         moved.hidden,
-        moved.returned
+        moved.returned,
+        changeId
       );
-      db.prepare(
-        `DELETE FROM keyword_changes WHERE rowid NOT IN (
-           SELECT rowid FROM keyword_changes ORDER BY rowid DESC LIMIT ${KEYWORD_HISTORY_KEEP}
-         )`
-      ).run();
     }
     return { success: true, changeId, ids, hidden: moved.hidden, returned: moved.returned };
-  })();
+  });
+  applyQueue = run.catch(() => undefined);
+  return run;
 }
 
 const touchedIds = (row: KeywordChangeRow) =>
@@ -267,12 +287,12 @@ export function listKeywordChanges(limit = 30): KeywordChangeEntry[] {
  * to how they were, added groups are removed; tenders are re-scored, so the ones the change
  * filtered out return to the Inbox. Recorded as its own entry.
  */
-export function undoKeywordChange(id: string): KeywordChangeResult {
+export function undoKeywordChange(id: string): Promise<KeywordChangeResult> {
   const entry = listKeywordChanges(KEYWORD_HISTORY_KEEP).find(e => e.id === id);
-  if (!entry) throw new KeywordChangeError('That keyword change is no longer in the history.', 404);
-  if (entry.undone_at) throw new KeywordChangeError('That keyword change was already undone.', 409);
+  if (!entry) return Promise.reject(new KeywordChangeError('That keyword change is no longer in the history.', 404));
+  if (entry.undone_at) return Promise.reject(new KeywordChangeError('That keyword change was already undone.', 409));
   if (!entry.canUndo) {
-    throw new KeywordChangeError('A later change to the same domain has to be undone first.', 409);
+    return Promise.reject(new KeywordChangeError('A later change to the same domain has to be undone first.', 409));
   }
   const reverse: KeywordChangeRequest[] = [...entry.changes].reverse().map(item => {
     if (item.trackId === COMMON_IGNORE_CHANGE_ID) {
@@ -280,9 +300,11 @@ export function undoKeywordChange(id: string): KeywordChangeResult {
     }
     return item.before ? { type: 'save', track: { ...item.before } } : { type: 'delete', id: item.trackId };
   });
-  return db.transaction((): KeywordChangeResult => {
-    const result = applyKeywordChanges(reverse, { source: 'undo', summary: `Undid: ${entry.summary}` });
-    db.prepare('UPDATE keyword_changes SET undone_at = ? WHERE id = ?').run(new Date().toISOString(), id);
-    return result;
-  })();
+  return applyKeywordChanges(reverse, {
+    source: 'undo',
+    summary: `Undid: ${entry.summary}`,
+    alsoInTransaction: () => {
+      db.prepare('UPDATE keyword_changes SET undone_at = ? WHERE id = ?').run(new Date().toISOString(), id);
+    }
+  });
 }

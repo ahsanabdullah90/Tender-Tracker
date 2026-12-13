@@ -11,6 +11,7 @@ import {
   clearTenderReviewFlag
 } from '../db/index.js';
 import {
+  getAppSetting,
   setAppSetting,
   getAlertsDigest,
   getDigestSettings,
@@ -21,6 +22,7 @@ import { formatClosingDate } from '../domain/dateParser.js';
 import { findSubmissionDeadlines } from '../services/documentFieldExtractor.js';
 import { migrateDossierFilenames, purgeSppraTemplateNoticeLinks } from '../services/dossierStore.js';
 import type { NetworkMonitor } from '../services/networkMonitor.js';
+import { sweepRepublishedDuplicates } from '../services/republishedDuplicates.js';
 import { getPortalWatchEvents } from '../services/portalWatch.js';
 import type { SmtpDeliveryConfig } from '../services/smtpDigest.js';
 import { asErrorLike } from '../../shared/errors.js';
@@ -71,6 +73,8 @@ export function resetStuckScanningPortals(): void {
   }
 }
 
+export const DOCUMENT_BACKFILL_SWEEP_KEY = 'migration_document_backfill_v1_2026_12';
+
 /** 0b. Recover expired leases, migrate filenames, recheck earlier deadlines, prune cached pending jobs & queue backfill */
 export function runDocumentQueueStartupHygiene(): void {
   try {
@@ -81,11 +85,19 @@ export function runDocumentQueueStartupHygiene(): void {
         `[Tender Tracker Scheduler] Removed SPPRA template links from ${templateLinks.tenders} tender(s): ${templateLinks.jobs} job(s), ${templateLinks.files} wrong file(s) moved to dossiers/.trash/sppra-template-links.`
       );
     }
+    const republishedRemoved = sweepRepublishedDuplicates();
+    if (republishedRemoved > 0) {
+      console.log(`[Tender Tracker Scheduler] Merged ${republishedRemoved} re-published duplicate tender(s).`);
+    }
     const { filesRenamed } = migrateDossierFilenames();
     const reviewedResolved = recheckEarlierDeadlineReviewTenders();
     const pruned = pruneAlreadyCachedPendingJobs();
-    const reconciledStatuses = reconcileStaleTenderDocFetchStatuses();
-    const backfilled = backfillExistingTenderDocumentJobs();
+    const resetToNone: string[] = [];
+    const reconciledStatuses = reconcileStaleTenderDocFetchStatuses(resetToNone);
+    // The full backfill ran once per install; later boots only re-queue the rows just reset (DA-10).
+    const fullBackfillDone = getAppSetting(DOCUMENT_BACKFILL_SWEEP_KEY) === 'done';
+    const backfilled = backfillExistingTenderDocumentJobs(undefined, fullBackfillDone ? resetToNone : undefined);
+    if (!fullBackfillDone) setAppSetting(DOCUMENT_BACKFILL_SWEEP_KEY, 'done');
     if (
       releasedLeases > 0 ||
       filesRenamed > 0 ||

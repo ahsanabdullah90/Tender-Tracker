@@ -14,7 +14,7 @@ import { extractSppraPublishedDocId, fetchSppraPublishedDocuments } from '../ser
 import { DocumentExtractionResult } from '../services/documentExtractor.js';
 import { isDownloadableCandidateUrl } from '../../shared/documentUtils.js';
 import { UPFRONT_MAX_DOCS } from '../services/ingestBudget.js';
-import { applyDocumentScopeToTracks, matchTracks } from '../domain/trackMatcher.js';
+import { applyDocumentScopeToTracks, prepareActiveTracks } from '../domain/trackMatcher.js';
 import { Tender } from '../../shared/types.js';
 /**
  * Queries SPPRA's `getallpublisheddocumentdetailbypdid` API when the initial listing
@@ -121,7 +121,7 @@ export function decideAwaitingScope(
   result: DocumentExtractionResult,
   jobId: string
 ): 'released' | 'waiting' | 'removed' {
-  const activeTracks = getMatchTracks();
+  const activeTracks = prepareActiveTracks(getMatchTracks());
   const scope = [result.scopeText, result.summaryScope].filter(Boolean).join(' ');
   const listing = {
     title: tender.title,
@@ -138,8 +138,7 @@ export function decideAwaitingScope(
       activeTracks
     );
     if (rescored.tracks.length > 0) {
-      const { matchScore } = matchTracks({ ...listing, documentText: scope }, activeTracks);
-      setTenderTracksAndRelease(tender.id, rescored.tracks, rescored.keywords, matchScore);
+      setTenderTracksAndRelease(tender.id, rescored.tracks, rescored.keywords, rescored.matchScore ?? 0);
       return 'released';
     }
   }
