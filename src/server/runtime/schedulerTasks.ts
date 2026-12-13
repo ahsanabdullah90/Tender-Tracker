@@ -24,6 +24,8 @@ import { migrateDossierFilenames, purgeSppraTemplateNoticeLinks } from '../servi
 import type { NetworkMonitor } from '../services/networkMonitor.js';
 import { sweepRepublishedDuplicates } from '../services/republishedDuplicates.js';
 import { getPortalWatchEvents } from '../services/portalWatch.js';
+import { runFitProfileTuneUp } from '../services/fitProfileTuner.js';
+import { runTenderFitCheck, type FitChangeNotifier } from '../services/tenderFit.js';
 import type { SmtpDeliveryConfig } from '../services/smtpDigest.js';
 import { asErrorLike, reportIgnoredError } from '../../shared/errors.js';
 
@@ -70,6 +72,18 @@ export function resetStuckScanningPortals(): void {
     }
   } catch (err) {
     console.warn('[Tender Tracker Scheduler] Failed to reset stuck scanning portals:', err);
+  }
+}
+
+/**
+ * The fit check, then the weekly line-of-work suggestion, which does nothing until its week is over
+ * (MATCH-10). A failed fit check does not hold the suggestion back.
+ */
+export async function runFitTasks(scanState?: FitChangeNotifier): Promise<void> {
+  try {
+    await runTenderFitCheck({ scanState });
+  } finally {
+    await runFitProfileTuneUp();
   }
 }
 

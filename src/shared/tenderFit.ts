@@ -99,7 +99,16 @@ export interface TenderFitStatus {
   lastRun: FitRunSummary | null;
 }
 
-/** True for a tender shown in the Inbox's Review list: scored low (or only a possible fit) and not yet decided. */
+/** `GET /api/ai/fit/suggestion`: the weekly edit the AI drafted for the line-of-work text, not yet applied. */
+export interface FitProfileSuggestion {
+  text: string;
+  reasons: string[];
+  created_at: string;
+  /** How many of the operator's disagreements the AI was shown. */
+  based_on_decision_count: number;
+}
+
+/** True for a tender shown in the Inbox's Review list:scored low (or only a possible fit) and not yet decided. */
 export function isReviewTender(t: { pipeline_status?: string | null; fit_review?: number | null }): boolean {
   return t.pipeline_status === 'New Opportunity' && t.fit_review === 1;
 }

@@ -3,6 +3,7 @@ import { FIT_PROFILE_MAX_CHARS, type TenderFitStatus } from '../../../shared/ten
 import { Button, FIELD_INPUT_CLASS, errorMessageOf } from '../../ui';
 import { apiMutate } from '../../utils/apiClient';
 import { FitDisagreementsPanel } from './FitDisagreementsPanel';
+import { FitSuggestionPanel } from './FitSuggestionPanel';
 import { DataSection, Field } from './shared';
 
 interface TenderFitSectionProps {
@@ -103,6 +104,18 @@ export function TenderFitSection({ status, onChange, onMessage, onDirtyChange, c
             {busy === 'recheck' ? 'Starting…' : 'Re-check open tenders'}
           </Button>
         </div>
+        {status && (
+          <FitSuggestionPanel
+            profile={status.profile}
+            refreshKey={status.lastRun?.at}
+            dirty={dirty}
+            onApplied={next => {
+              onChange(next);
+              setDraft({});
+            }}
+            onMessage={onMessage}
+          />
+        )}
         {status && (
           <div className="space-y-1 text-xs text-ink-muted" aria-live="polite">
             <div>{stateLine(status)}</div>

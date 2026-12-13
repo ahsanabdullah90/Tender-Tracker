@@ -24,6 +24,7 @@ import { restoreFilteredTender } from './filteredRestoreRepo.js';
 
 const FIT_PROFILE_SETTING = 'ai_fit_profile';
 const FIT_LAST_RUN_SETTING = 'ai_fit_last_run';
+const FIT_SUGGESTION_SETTING = 'ai_fit_profile_suggestion';
 
 /** An undated filtered-out listing is only worth scoring while a portal still shows it. */
 const UNDATED_LISTING_SEEN_DAYS = 14;
@@ -207,6 +208,23 @@ export function setFitProfile(text: string): string {
   return getFitProfile();
 }
 
+/** The weekly line-of-work suggestion; `text` is null once used, dismissed or when there was nothing to change. */
+export interface FitSuggestionRecord {
+  text: string | null;
+  reasons: string[];
+  /** When the AI was last asked, which also gates the next time. */
+  created_at: string;
+  based_on_decision_count: number;
+}
+
+export function getFitSuggestionRecord(): FitSuggestionRecord | null {
+  return safeJsonParse<FitSuggestionRecord | null>(getAppSetting(FIT_SUGGESTION_SETTING), null);
+}
+
+export function setFitSuggestionRecord(record: FitSuggestionRecord): void {
+  setAppSetting(FIT_SUGGESTION_SETTING, JSON.stringify(record));
+}
+
 export function getFitMonthSpendUsd(pktDate: string = getPktDateKey()): number {
   const row = db
     .prepare(
@@ -299,10 +317,11 @@ interface FitDisagreementJoinRow {
 
 /**
  * Joins `triage_decisions` with the tender and summarizes operator/AI disagreements. Uses the fit saved with
- * the decision, or the tender's current fit for older decisions; undone decisions are left out.
+ * the decision, or the tender's current fit for older decisions; undone decisions are left out, and so are
+ * bulk clean-ups when `excludeBulk` is set.
  */
 export function listFitDisagreements(
-  opts: { kind?: FitDisagreementKind; limit?: number } = {}
+  opts: { kind?: FitDisagreementKind; limit?: number; excludeBulk?: boolean } = {}
 ): FitDisagreementSummary {
   const rows = db
     .prepare(
@@ -322,6 +341,7 @@ export function listFitDisagreements(
        WHERE td.decision IN ('track', 'watch', 'keep', 'pass')
          AND td.undone_at IS NULL
          AND COALESCE(td.fit_score, t.fit_score) IS NOT NULL
+         ${opts.excludeBulk ? "AND td.source != 'bulk'" : ''}
        ORDER BY td.decided_at DESC, td.rowid DESC`
     )
     .all() as FitDisagreementJoinRow[];
