@@ -743,7 +743,7 @@ describe('Server API Routes', () => {
       const createRes = await request(app).post('/api/backups');
       expect(createRes.status).toBe(200);
       expect(createRes.body.name).toContain('tender_tracker_');
-      expect(createRes.body.name).toContain('_manual.db');
+      expect(createRes.body.name).toContain('_manual_bundle.zip');
 
       const listRes = await request(app).get('/api/backups');
       expect(listRes.status).toBe(200);

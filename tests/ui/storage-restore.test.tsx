@@ -29,6 +29,8 @@ describe('Upgrade 4.1: Restore action in Storage & Logs', () => {
     );
 
     expect(screen.queryByRole('button', { name: 'Restore tender_tracker_20261201.db' })).not.toBeInTheDocument();
+    expect(screen.getAllByText('Database only (older format)')).toHaveLength(1);
+    expect(screen.getByRole('link', { name: 'Download tender_tracker_20261201.db' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Restore tender_tracker_20261201_bundle.zip' }));
 
     const dialog = screen.getByRole('dialog', { name: 'Restore this backup?' });

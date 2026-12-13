@@ -252,7 +252,7 @@ export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onR
 
         <DataSection
           title="Backups"
-          description="A backup is made automatically every day. Backups older than 15 days are removed."
+          description="A backup (one file with the database, Firm Vault and proposals) is made automatically every day. Backups older than 15 days are removed."
         >
           {restoredNotice && (
             <div
@@ -277,6 +277,9 @@ export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onR
                   <div className="min-w-0">
                     <div>{formatDateTime(b.created_at)}</div>
                     <div className="truncate font-mono text-2xs text-ink-muted">{b.name}</div>
+                    {/\.db$/i.test(b.name) && (
+                      <div className="text-2xs text-ink-muted">Database only (older format)</div>
+                    )}
                   </div>
                   <div className="flex shrink-0 items-center gap-3">
                     <span className="font-mono text-body-sm text-ink-muted">{formatBytes(b.size_bytes)}</span>
