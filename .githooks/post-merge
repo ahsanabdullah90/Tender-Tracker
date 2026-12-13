@@ -1,0 +1,5 @@
+#!/bin/sh
+# Releases claims whose branch has just been merged into main.
+node -e "require.resolve('tsx')" >/dev/null 2>&1 || exit 0
+node --import tsx scripts/agent-board.ts hook post-merge
+exit 0

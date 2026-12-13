@@ -105,7 +105,8 @@ C:\Tender_Tracker/
   dist/                     # Built Vite client bundle (served by Express in production)
   dist-server/              # Compiled server bundle (dist-server/server.mjs)
   public/                   # Brand logos (public/brand/: logo-square, logo-landscape, logo-mark.svg vector sidebar mark), favicons, and web app manifest (public/manifest.webmanifest)
-  scripts/                  # Operational scripts (launch.cmd, tray-app.ps1, launch-desktop.vbs, seed-sample.ts, backup-safety.ts (`npm run backup:safety -- <label>`: labelled safety copy of the live data in `data/backups/safety/`, `docs/07`), verify.ts (parallel `npm run verify` runner), probe-portals.ts, capture-portal-fixture.ts, cleanup-epads-foreign-files.ts (EPADS foreign-file repair, `docs/07`), create-desktop-shortcut.ps1, install-startup-task.ps1)
+  scripts/                  # Operational scripts (launch.cmd, tray-app.ps1, launch-desktop.vbs, seed-sample.ts, backup-safety.ts (`npm run backup:safety -- <label>`: labelled safety copy of the live data in `data/backups/safety/`, `docs/07`), verify.ts (parallel `npm run verify` runner), probe-portals.ts, capture-portal-fixture.ts, cleanup-epads-foreign-files.ts (EPADS foreign-file repair, `docs/07`), create-desktop-shortcut.ps1, install-startup-task.ps1, agent-board.ts + agent-board/ (`npm run board`), agent-board-notion.ts (run by GitHub); see Agent work board below)
+  .githooks/                # Git hooks for the agent work board, switched on by `npm install` (`prepare` sets core.hooksPath)
   tests/visual/screenshots/ # Resolution screenshots + summary.json from npm run test:visual (gitignored)
   src/                      # Application source code
     client/                 # React 19 UI application (App, theme, index.css, components/, ui/, utils/)
@@ -140,3 +141,25 @@ Double-clicking **`Launch Tender Tracker.lnk`**, **`start-tender-tracker.bat`**,
 4. Pass `--minimized` (used by `scripts/install-startup-task.ps1` at Windows logon) to start quietly in the tray without opening a window, or pass `--console` to `start-tender-tracker.bat` / `scripts/launch.cmd` for foreground terminal execution via `npm start`.
 
 For active development with live TypeScript & Vite hot reloading, run **`npm run dev`** directly in PowerShell.
+
+---
+
+## Agent work board
+
+Shows which coding agent is working on what, and stops two of them holding the same files. It is a development tool only: the app does not use it.
+
+- **Where it lives:** the `agent-board` branch on GitHub, which never merges into `main`. One file per claim (`claims/<id>.json`), `log.md` (claims, takeovers, releases, newest first) and `unclaimed.json` (recent unmerged branches nobody claimed). A push that loses a race is rejected and re-checked, which is the lock.
+- **Commands** (`npm run board -- ...`): `claim`, `beat`, `release`, `takeover`, `list`, `sweep`, `init`. Flags are listed at the top of `scripts/agent-board.ts`; the rule agents follow is in `AGENTS.md` §0.
+- **Colours:** green, or amber after 2 hours without a heartbeat (24 hours while waiting on the owner). An amber claim can be taken over unless its branch has a commit from the last 2 hours. `docs/12`, `docs/14` and `STATUS.md` never count as overlap.
+- **Hooks** (`.githooks/`): pre-commit blocks a commit on an unclaimed branch (`main` passes); post-commit sends a heartbeat at most every 45 minutes; a merge into `main` releases the merged claim. Without `npm install` they let the commit through with a note.
+- **Offline:** `claim` refuses; heartbeats and releases are queued in `.git/agent-board-pending.json` and sent on the next successful command.
+- **Notion:** every push to `agent-board` runs `.github/workflows/agent-board.yml`, which fills the "Agents at work" table on the Tender Tracker page (board to Notion only). GitHub reads the workflow and script from that branch, so after changing either on `main` run `npm run board -- init`.
+
+**One-time Notion setup (about 5 minutes):**
+
+1. Open <https://app.notion.com/developers/connections>, choose **Internal connections**, then **Create a new connection**. Name it "Agent board" and pick your workspace.
+2. On its **Configuration** tab, show and copy the token.
+3. Open the Tender Tracker page in Notion, click **•••** at the top right, then **Add connections**, and pick "Agent board".
+4. On GitHub open the repository's **Settings → Secrets and variables → Actions → New repository secret**. Name: `NOTION_TOKEN`; value: the token.
+
+Until the secret exists the job only says so and the board still works.

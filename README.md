@@ -79,6 +79,9 @@ npm run probe:portals
 # Launch standalone desktop window + Windows system tray
 npm run desktop
 
+# Who is working on what: the coding agents' shared board (docs/11)
+npm run board -- list
+
 # Refresh Windows Desktop shortcut pointing to C:\Tender_Tracker
 npm run shortcut
 

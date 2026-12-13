@@ -1,0 +1,38 @@
+name: Agent board to Notion
+
+# GitHub reads this file from the pushed branch, so `npm run board -- init` keeps a copy of it
+# (and of the script) on `agent-board`. It never runs for main.
+on:
+  push:
+    branches: [agent-board]
+    paths:
+      - 'claims/**'
+      - 'log.md'
+      - 'unclaimed.json'
+      - 'scripts/agent-board-notion.ts'
+      - '.github/workflows/agent-board.yml'
+
+# A burst of claims and heartbeats collapses into one run (private repositories pay per minute).
+concurrency:
+  group: agent-board-notion
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Copy the board to Notion
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_DATABASE_ID: 43588f48-8e2b-8183-9ec2-f42bb086097f
+        run: node --experimental-strip-types scripts/agent-board-notion.ts

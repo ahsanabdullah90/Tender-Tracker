@@ -23,6 +23,10 @@ Tender Tracker uses **Vitest v4** with V8 code coverage (`QA-1`–`QA-4` in [`13
 
 ---
 
+- **Agent work board** (developer tooling, `docs/11`): `tests/unit/agent-board-rules.test.ts` (overlap, amber times, ids), `tests/unit/agent-board.test.ts` (real git against a temporary bare repository with two clones: claim and refusal, racing claims, heartbeat throttle, takeover, release after merge, unclaimed branches, offline queue, the pre-commit hook) and `tests/unit/agent-board-notion.test.ts` (claims to Notion rows with `fetch` mocked). The git suite takes about two minutes on Windows.
+
+---
+
 ## Directory Layout
 
 ```
