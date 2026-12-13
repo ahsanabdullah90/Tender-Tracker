@@ -1,0 +1,16 @@
+{
+  "id": "2026-12-13-1916-claude-trial-claim-a",
+  "agent": "Claude",
+  "agentName": "Agent board trial",
+  "task": "Trial claim A",
+  "branch": "dry-run/a",
+  "worktree": ".worktrees/dry-run-a",
+  "areas": [
+    "scratch/dry-run"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-13T19:16:39Z",
+  "heartbeatAt": "2026-12-13T19:16:39Z",
+  "link": "",
+  "takenOverFrom": null
+}
