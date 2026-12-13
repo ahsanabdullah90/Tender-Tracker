@@ -24,6 +24,7 @@ export function AiUsageSection({ usage, budgets, onMessage, onReload, onDirtyCha
     set: setForm,
     dirty,
     saving,
+    disabled,
     submit: saveGuardrails
   } = useSettingsForm({
     saved: {
@@ -129,6 +130,7 @@ export function AiUsageSection({ usage, budgets, onMessage, onReload, onDirtyCha
               max={1000}
               step={0.05}
               value={form.dailySpendCapUsd}
+              disabled={disabled}
               onChange={e => {
                 const parsed = parseFloat(e.target.value);
                 setForm(f => ({ ...f, dailySpendCapUsd: Number.isNaN(parsed) ? 0 : parsed }));
@@ -141,6 +143,7 @@ export function AiUsageSection({ usage, budgets, onMessage, onReload, onDirtyCha
             <input
               type="checkbox"
               checked={form.autoPrepareOnTrack}
+              disabled={disabled}
               onChange={e => setForm(f => ({ ...f, autoPrepareOnTrack: e.target.checked }))}
               className="mt-0.5"
             />

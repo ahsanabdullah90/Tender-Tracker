@@ -58,4 +58,41 @@ describe('useSettingsForm', () => {
     expect(onMessage).toHaveBeenCalledWith('perDay must be at most 500');
     expect(hook.result.current.dirty).toBe(true);
   });
+
+  it('keeps an edit made while a save is in flight (A4-5)', async () => {
+    let finish!: () => void;
+    const save = vi.fn(() => new Promise<void>(res => (finish = res)));
+    const { hook } = setup(save);
+    act(() => hook.result.current.set(f => ({ ...f, perDay: 40 })));
+    let pending!: Promise<void>;
+    act(() => {
+      pending = hook.result.current.submit();
+    });
+    expect(hook.result.current.disabled).toBe(true);
+    act(() => hook.result.current.set(f => ({ ...f, perDay: 55 })));
+    await act(async () => {
+      finish();
+      await pending;
+    });
+    expect(hook.result.current.form).toEqual({ perDay: 55 });
+  });
+
+  it('never saves while the stored values have not loaded (A4-5)', async () => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    const hook = renderHook(() =>
+      useSettingsForm({
+        saved: { perDay: 30 },
+        enabled: false,
+        save,
+        successMessage: 'Saved.',
+        failureMessage: 'Could not save.',
+        onMessage: vi.fn(),
+        onReload: vi.fn().mockResolvedValue(undefined)
+      })
+    );
+    expect(hook.result.current.disabled).toBe(true);
+    act(() => hook.result.current.set(f => ({ ...f, perDay: 40 })));
+    await act(() => hook.result.current.submit());
+    expect(save).not.toHaveBeenCalled();
+  });
 });

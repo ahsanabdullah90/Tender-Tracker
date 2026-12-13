@@ -106,10 +106,11 @@ export function PipelineScreen(props: PipelineScreenProps) {
 
   /** After a Pass: Restore stays offered for 2 minutes, before the cached files are deleted. */
   const announcePass = (tender: Tender, from: OpportunityStatus) => {
-    toast.success('Passed', `. Restore within 2 minutes, before cached files are deleted.`, {
+    toast.success('Passed', `${tender.title}. Restore within 2 minutes, before cached files are deleted.`, {
       id: `pipeline-move-${tender.id}`,
       durationMs: PASS_UNDO_MS,
       action: {
+        expiresAt: Date.now() + PASS_UNDO_MS,
         label: `Restore to ${labelOf(from)}`,
         onClick: () => {
           props.onStatusChange(tender.id, from).then(

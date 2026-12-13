@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { PipelineScreen } from '../../src/client/components/PipelineScreen.js';
-import { bidValueSummary, winRate } from '../../src/client/components/pipeline/pipelineModel';
+import { bidValueSummary, winRate, computePipelineAnalytics } from '../../src/client/components/pipeline/pipelineModel';
 import type { Tender } from '../../src/shared/types.js';
 import { ToastProvider } from '../../src/client/ui/index.js';
 
@@ -281,10 +281,48 @@ describe('PipelineScreen component', () => {
     await user.click(screen.getByRole('button', { name: /Pass & Remove Files/i }));
     const toast = await screen.findByTestId('toast');
     expect(toast).toHaveTextContent(/Restore within 2 minutes/);
+    expect(toast).toHaveTextContent(samplePipelineTenders[0].title);
+    expect(toast).not.toHaveTextContent(/^Passed\./);
     await user.click(within(toast).getByRole('button', { name: /^Restore to / }));
     expect(handleStatusChange).toHaveBeenLastCalledWith('tender-p1', samplePipelineTenders[0].pipeline_status);
   });
 
+  it('counts closing within 7 days only for deadline stages, not Submitted (A4-2)', () => {
+    const now = Date.now();
+    const soon = new Date(now + 2 * 86_400_000).toISOString();
+    const make = (id: string, status: Tender['pipeline_status']) =>
+      ({ ...samplePipelineTenders[0], id, pipeline_status: status, closing_date: soon }) as Tender;
+    const out = computePipelineAnalytics(
+      [make('a', 'Planned'), make('b', 'Preparing Bid'), make('c', 'Submitted')],
+      now
+    );
+    expect(out.closing7dCount).toBe(2);
+  });
+
+  it('saves the Gantt result date on blur or Enter, not on the first change (A4-6)', async () => {
+    const onSetResultDate = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <ToastProvider>
+        <PipelineScreen
+          tenders={samplePipelineTenders}
+          corrigenda={[]}
+          onStatusChange={vi.fn()}
+          onSaveNotes={vi.fn()}
+          onToggleBookmark={vi.fn()}
+          onSetResultDate={onSetResultDate}
+        />
+      </ToastProvider>
+    );
+    await user.click(screen.getByRole('tab', { name: /Gantt/ }));
+    await user.click(screen.getAllByRole('button', { name: /expected result date for/i })[0]);
+    const input = document.querySelector('input[type=date]') as HTMLInputElement;
+    fireEvent.change(input, { target: { value: '2026-12-31' } });
+    expect(onSetResultDate).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(onSetResultDate).toHaveBeenCalledTimes(1));
+    expect(onSetResultDate.mock.calls[0][1]).toBe('2026-12-31');
+  });
   it('toggles archived view, shows empty state, and reopens passed tender', async () => {
     const user = userEvent.setup();
     const handleStatusChange = vi.fn().mockResolvedValue(undefined);
@@ -758,6 +796,8 @@ describe('PipelineScreen component', () => {
       await user.click(screen.getByRole('button', { name: 'Set expected result date for Gantt Row Tender' }));
       const input = screen.getByLabelText('Expected result date for Gantt Row Tender');
       fireEvent.change(input, { target: { value: '2026-12-20' } });
+      expect(onSetResultDate).not.toHaveBeenCalled();
+      fireEvent.blur(input);
       expect(onSetResultDate).toHaveBeenCalledWith('g-1', '2026-12-20');
       expect(screen.queryByLabelText('Expected result date for Gantt Row Tender')).toBeNull();
     });

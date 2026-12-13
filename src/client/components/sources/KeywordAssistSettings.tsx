@@ -29,9 +29,11 @@ export function KeywordAssistSettings({
     set: setForm,
     dirty,
     saving,
+    disabled,
     submit
   } = useSettingsForm({
     saved: { callsPerDay: budgets?.keywordCallsPerDay ?? 30 },
+    enabled: Boolean(budgets),
     validate: f =>
       !Number.isFinite(f.callsPerDay) || f.callsPerDay < 0 || f.callsPerDay > 500
         ? 'Keyword suggestions per day must be between 0 and 500.'
@@ -68,6 +70,7 @@ export function KeywordAssistSettings({
               min={0}
               max={500}
               value={form.callsPerDay}
+              disabled={disabled}
               onChange={e => {
                 const parsed = e.target.value === '' ? 0 : parseInt(e.target.value, 10);
                 setForm(f => ({ ...f, callsPerDay: Number.isNaN(parsed) ? 0 : parsed }));

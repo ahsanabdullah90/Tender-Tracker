@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { HitlBanner, NotificationCentre } from './components/NotificationCentre';
 import { AppShell, Section } from './components/AppShell';
 import { CommandPalette } from './components/CommandPalette';
@@ -13,6 +13,8 @@ import { Tender, isInboxTenderStatus } from '../shared/types';
 import { isReviewTender } from '../shared/tenderFit';
 import { apiJson } from './utils/apiClient';
 import { isPortalOffline } from './utils/format';
+import { lazyWithRetry } from './utils/lazyWithRetry';
+import type { SourcesScreenProps } from './components/sources/shared';
 import { LoadingRegion, Skeleton, ToastProvider, useToast, errorMessageOf } from './ui';
 import { readSection, writeSection, type TendersView } from './components/app/appState';
 import { useThemePreference, useCommandPaletteShortcut } from './components/app/shellHooks';
@@ -24,7 +26,9 @@ import { useTenderActions } from './components/app/useTenderActions';
 import { useSourceActions } from './components/app/useSourceActions';
 
 /** Settings, Portals, Keywords and Firm Vault load on first visit, keeping them out of the start-up bundle. */
-const SourcesScreen = lazy(() => import('./components/SourcesScreen').then(m => ({ default: m.SourcesScreen })));
+const SourcesScreen = lazyWithRetry<SourcesScreenProps>(() =>
+  import('./components/SourcesScreen').then(m => ({ default: m.SourcesScreen }))
+);
 
 export default function App() {
   return (

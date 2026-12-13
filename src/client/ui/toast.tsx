@@ -27,6 +27,8 @@ export interface ToastOptions {
 interface ToastAction {
   label: string;
   onClick: () => void;
+  /** Epoch ms after which the action is removed, even while the toast is paused by hover or focus. */
+  expiresAt?: number;
 }
 
 interface ToastItem extends Required<Pick<ToastOptions, 'tone' | 'title'>> {
@@ -145,6 +147,16 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (key: stri
     };
   }, [paused, item.key, item.durationMs, item.version, onDismiss]);
 
+  const expiresAt = item.action?.expiresAt;
+  // Runs whatever the hover/focus pause state, so a paused toast cannot keep an expired action alive.
+  const [expiredFor, setExpiredFor] = useState<number | null>(null);
+  useEffect(() => {
+    if (expiresAt === undefined) return;
+    const t = setTimeout(() => setExpiredFor(expiresAt), Math.max(0, expiresAt - Date.now()));
+    return () => clearTimeout(t);
+  }, [expiresAt, item.version]);
+  const action = item.action && !(expiresAt !== undefined && expiredFor === expiresAt) ? item.action : undefined;
+
   const style = toneStyles[item.tone];
   const Icon = style.icon;
 
@@ -164,16 +176,16 @@ function ToastCard({ item, onDismiss }: { item: ToastItem; onDismiss: (key: stri
         <div className="font-semibold">{item.title}</div>
         {item.description && <div className="mt-0.5 break-words text-xs text-ink-muted">{item.description}</div>}
       </div>
-      {item.action && (
+      {action && (
         <button
           type="button"
           onClick={() => {
-            item.action?.onClick();
+            action.onClick();
             onDismiss(item.key);
           }}
           className="-my-0.5 shrink-0 cursor-pointer rounded-md px-2 py-1 text-xs font-semibold text-accent hover:bg-accent-soft"
         >
-          {item.action.label}
+          {action.label}
         </button>
       )}
       <button

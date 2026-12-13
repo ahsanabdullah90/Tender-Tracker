@@ -115,7 +115,7 @@ export function getKpiStats() {
         AND closing_date IS NOT NULL
         AND julianday(closing_date) > julianday('now')
         AND julianday(closing_date) <= julianday('now', '+3 days')
-        AND pipeline_status NOT IN ('Won', 'Lost', 'Passed')
+        AND pipeline_status IN ('New Opportunity', 'Watching', 'Under Review', 'Planned', 'Preparing Bid')
         AND ${NOT_FIT_REVIEW_SQL} THEN 1 ELSE 0 END), 0) AS closingSoon,
       COALESCE(SUM(CASE WHEN pipeline_status IN ('Under Review', 'Planned', 'Preparing Bid', 'Submitted')
         THEN 1 ELSE 0 END), 0) AS inPipeline,

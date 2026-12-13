@@ -715,6 +715,17 @@ describe('Database and Repository Layer', () => {
       expect(stats.inPipeline).toBe(0);
     });
 
+    it('leaves Submitted bids out of the closing-soon count (A4-2)', () => {
+      const closingTomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+      db.prepare(
+        `
+        INSERT INTO tenders (id, canonical_id, portal_id, portal_name, reference_no, title, organization, direct_url, closing_date, pipeline_status)
+        VALUES ('kpi-s', 'kpi-s', 'epads', 'PPRA', 'REF-KS', 'Applied one', 'Org', 'http://s', ?, 'Submitted')
+      `
+      ).run(closingTomorrow);
+      expect(getKpiStats().closingSoon).toBe(0);
+      expect(getKpiStats().inPipeline).toBe(1);
+    });
     it('desktop alert summary counts every match even when the lists stop at 10 (DA-14)', () => {
       const soon = new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString();
       const insert = db.prepare(

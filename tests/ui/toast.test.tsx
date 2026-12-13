@@ -85,6 +85,24 @@ describe('Toast system', () => {
     expect(screen.queryByText('Hover me')).not.toBeInTheDocument();
   });
 
+  it('removes a timed action once its expiry passes, even while paused (A4-4)', () => {
+    vi.useFakeTimers();
+    const api = renderWithApi();
+    act(() =>
+      api().success('Passed', 'x', {
+        durationMs: 120_000,
+        action: { label: 'Restore', onClick: vi.fn(), expiresAt: Date.now() + 120_000 }
+      })
+    );
+    const toast = screen.getByTestId('toast');
+    fireEvent.mouseEnter(toast);
+    expect(screen.getByRole('button', { name: 'Restore' })).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(120_010);
+    });
+    expect(screen.queryByRole('button', { name: 'Restore' })).not.toBeInTheDocument();
+    expect(screen.getByText('Passed')).toBeInTheDocument();
+  });
   it('can be dismissed by hand', () => {
     const api = renderWithApi();
     act(() => api().error('Close me'));
