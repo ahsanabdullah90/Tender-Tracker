@@ -8,6 +8,8 @@ This document tracks **open work and active operational monitoring**. All histor
 
 ## 0. Open Items & Recent Follow-ups
 
+The short version of this list is the root [`STATUS.md`](../STATUS.md); keep both in step.
+
 **Open now (code):**
 
 - **Keywords as a wide net (plan `docs/plans/2026-12-13-keywords-wide-net-build.md`):** chunk 1 (fit check engine) merged 2026-12-13, live after a restart. Chunk 3 (weekly tune-up suggestion) merged 2026-12-13, live after a restart; chunk 4 (re-score and calibrate on live data) needs Ahsan's go, about 17 December.
