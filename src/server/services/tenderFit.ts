@@ -38,6 +38,8 @@ import {
   type FitListing,
   type FitVerdict
 } from '../domain/tenderFit.js';
+import { listUnlinkedFolderNames } from './bidFolderListings.js';
+import { getBidFolderSettings } from './bidFolderSettings.js';
 import { defaultNetworkMonitor, type NetworkMonitor } from './networkMonitor.js';
 import { callTextAiCompletion } from './textAiClient.js';
 
@@ -45,6 +47,9 @@ export const FIT_BATCH_SIZE = 25;
 /** Upper bound per run; the rest waits for the next scheduler tick. */
 const FIT_MAX_BATCHES_PER_RUN = 100;
 const FIT_FAILURE_BACKOFF_MS = 2 * 60 * 60 * 1000;
+const FIT_MAX_EXAMPLES = 30;
+/** So a long list of folders still leaves room for tender titles. */
+const FIT_MAX_FOLDER_EXAMPLES = 15;
 
 export interface TenderFitReport {
   checked: number;
@@ -64,6 +69,15 @@ export function clearTenderFitBackoff(): void {
 export function resetTenderFitStateForTests(): void {
   running = false;
   retryAfterMs = 0;
+}
+
+/** The examples sent with every batch: the operator's own bid folders (when folder sync is on) and past choices. */
+function fitExamples(): { pursued: string[]; passed: string[] } {
+  const { pursued, passed } = getFitExamples(FIT_MAX_EXAMPLES);
+  const folders = getBidFolderSettings();
+  const names = folders.enabled && folders.rootExists ? listUnlinkedFolderNames(folders.root) : [];
+  const merged = new Set([...names.slice(0, FIT_MAX_FOLDER_EXAMPLES), ...pursued]);
+  return { pursued: [...merged].slice(0, FIT_MAX_EXAMPLES), passed };
 }
 
 interface BatchOutcome {
@@ -167,7 +181,7 @@ export async function runTenderFitCheck(
     const context: FitContext = {
       profile: getFitProfile(),
       groups: getMatchTracks().map(t => t.name),
-      ...getFitExamples()
+      ...fitExamples()
     };
     // Anything the reply left out waits for the next run instead of being asked again at once.
     const unanswered = new Set<string>();

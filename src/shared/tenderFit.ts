@@ -22,7 +22,10 @@ export const DEFAULT_FIT_PROFILE =
   'technical and vocational (TVET) training as a training service provider; solar and clean-energy ' +
   'installations; and software, digitisation and IT systems for government. We do not bid on medical, ' +
   'hospital, legal or audit work, on goods-only purchases such as vehicles, furniture or general equipment, ' +
-  'or on construction that is not for education buildings.';
+  'or on construction that is not for education buildings. We do not bid on construction supervision or ' +
+  'design-supervision consultancy, or on civil works for buildings that are not schools, colleges, ' +
+  'universities or training institutes. We do bid on supplying school science, STEAM and robotics labs and ' +
+  'kits, foundation learning kits, and printing of learning material when bought for schools.';
 
 export const FIT_SECTORS = [
   'Education',

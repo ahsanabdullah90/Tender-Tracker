@@ -1,8 +1,12 @@
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   countAwaitingFit,
   db,
   deleteTenders,
+  getFitExamples,
   getFitLastRun,
   getFitMonthSpendUsd,
   getTenderById,
@@ -95,7 +99,9 @@ describe('AI tender fit check (MATCH-10)', () => {
     for (const table of ['tenders', 'filtered_tenders', 'deleted_tenders', 'ai_usage_logs', 'triage_decisions']) {
       db.prepare(`DELETE FROM ${table}`).run();
     }
-    db.prepare(`DELETE FROM app_settings WHERE key LIKE 'ai_fit_%' OR key IN ('deepseek_api_key')`).run();
+    db.prepare(
+      `DELETE FROM app_settings WHERE key LIKE 'ai_fit_%' OR key LIKE 'bid_folders_%' OR key IN ('deepseek_api_key')`
+    ).run();
     setTextAiFetchForTests(null);
     resetTextAiCooldownForTests();
     resetTenderFitStateForTests();
@@ -223,6 +229,60 @@ describe('AI tender fit check (MATCH-10)', () => {
     expect((await runTenderFitCheck({ force: true })).checked).toBe(1);
     expect(sent).toHaveLength(1);
     expect(countAwaitingFit()).toBe(1);
+  });
+
+  it('takes examples from the Pipeline and the latest decisions, not bulk or undone ones', () => {
+    const decide = (title: string, decision: string, at: string, source = 'detail', undone: string | null = null) =>
+      db
+        .prepare(
+          `INSERT INTO triage_decisions (id, tender_id, title, decision, new_status, source, decided_at, undone_at)
+           VALUES (?, ?, ?, ?, 'x', ?, ?, ?)`
+        )
+        .run(`${title}-${decision}-${at}`, title, title, decision, source, at, undone);
+    for (const status of ['Under Review', 'Planned', 'Preparing Bid', 'Submitted', 'Won', 'Lost', 'Watching']) {
+      addTender(`fit-${status}`, `Stage ${status}`, { pipeline_status: status });
+    }
+    decide('Tracked once', 'track', '2026-12-01 10:00:00');
+    decide('Moved to Inbox', 'keep', '2026-12-02 10:00:00');
+    decide('Changed my mind', 'track', '2026-12-01 10:00:00');
+    decide('Changed my mind', 'pass', '2026-12-03 10:00:00');
+    decide('Passed one', 'pass', '2026-12-02 10:00:00');
+    decide('Bulk cleared', 'pass', '2026-12-02 10:00:00', 'bulk');
+    decide('Undone pass', 'pass', '2026-12-02 10:00:00', 'detail', '2026-12-02 10:00:05');
+
+    const { pursued, passed } = getFitExamples();
+    expect([...pursued].sort()).toEqual(
+      [
+        'Moved to Inbox',
+        'Stage Lost',
+        'Stage Planned',
+        'Stage Preparing Bid',
+        'Stage Submitted',
+        'Stage Under Review',
+        'Stage Won',
+        'Tracked once'
+      ].sort()
+    );
+    expect(passed).toEqual(['Changed my mind', 'Passed one']);
+    expect(getFitExamples(2).pursued).toHaveLength(2);
+  });
+
+  it('sends the names of own bid folders while folder sync is on', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fit-root-'));
+    try {
+      fs.mkdirSync(path.join(root, 'Applied', 'NAVTTC IC'), { recursive: true });
+      setAppSetting('bid_folders_root', root);
+      addTender('fit-a', 'Teacher training score 80');
+      await runTenderFitCheck({ force: true });
+      expect(sent[0].messages[1].content).not.toContain('NAVTTC IC');
+
+      setAppSetting('bid_folders_enabled', 'true');
+      resetFitChecks();
+      await runTenderFitCheck({ force: true });
+      expect(sent[1].messages[1].content).toContain('TENDERS WE RECENTLY PURSUED:\n- NAVTTC IC');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('has no monthly budget: spend never stops the check', async () => {

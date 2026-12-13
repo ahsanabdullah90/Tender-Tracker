@@ -165,19 +165,37 @@ export function resetFitChecks(): number {
   return countAwaitingFit();
 }
 
-/** Titles of recent Inbox decisions, newest first: what the operator pursued and passed on. Bulk clean-ups say nothing. */
-export function getFitExamples(limit = 10): { pursued: string[]; passed: string[] } {
-  const titles = (decisions: string) =>
-    (
-      db
-        .prepare(
-          `SELECT title FROM triage_decisions
-           WHERE decision IN (${decisions}) AND source != 'bulk' AND TRIM(COALESCE(title, '')) != ''
-           GROUP BY title ORDER BY MAX(decided_at) DESC, MAX(rowid) DESC LIMIT ?`
-        )
-        .all(limit) as { title: string }[]
-    ).map(r => r.title);
-  return { pursued: titles("'track', 'keep'"), passed: titles("'pass'") };
+/**
+ * Titles the operator pursued and passed on, newest first. Pursued: tenders now in the Pipeline (a lost bid
+ * was still our kind of work), then Track and Keep decisions. A title's latest decision wins; bulk
+ * clean-ups and undone decisions say nothing.
+ */
+export function getFitExamples(limit = 30): { pursued: string[]; passed: string[] } {
+  const pipeline = (
+    db
+      .prepare(
+        `SELECT title FROM tenders
+         WHERE pipeline_status IN ('Under Review', 'Planned', 'Preparing Bid', 'Submitted', 'Won', 'Lost')
+           AND TRIM(COALESCE(title, '')) != ''
+         GROUP BY title ORDER BY MAX(updated_at) DESC LIMIT ?`
+      )
+      .all(limit) as { title: string }[]
+  ).map(r => r.title);
+  const decided = db
+    .prepare(
+      `SELECT title, decision FROM (
+         SELECT title, decision, decided_at, rowid AS seq,
+                ROW_NUMBER() OVER (PARTITION BY title ORDER BY decided_at DESC, rowid DESC) AS latest
+         FROM triage_decisions
+         WHERE decision IN ('track', 'keep', 'pass') AND source != 'bulk' AND undone_at IS NULL
+           AND TRIM(COALESCE(title, '')) != ''
+       ) WHERE latest = 1 ORDER BY decided_at DESC, seq DESC`
+    )
+    .all() as { title: string; decision: string }[];
+  const kept = decided.filter(d => d.decision !== 'pass').map(d => d.title);
+  const pursued = [...new Set([...pipeline, ...kept])].slice(0, limit);
+  const passed = decided.filter(d => d.decision === 'pass' && !pipeline.includes(d.title)).map(d => d.title);
+  return { pursued, passed: passed.slice(0, limit) };
 }
 
 export function getFitProfile(): string {
