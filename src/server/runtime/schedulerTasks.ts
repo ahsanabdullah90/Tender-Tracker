@@ -25,7 +25,7 @@ import type { NetworkMonitor } from '../services/networkMonitor.js';
 import { sweepRepublishedDuplicates } from '../services/republishedDuplicates.js';
 import { getPortalWatchEvents } from '../services/portalWatch.js';
 import type { SmtpDeliveryConfig } from '../services/smtpDigest.js';
-import { asErrorLike } from '../../shared/errors.js';
+import { asErrorLike, reportIgnoredError } from '../../shared/errors.js';
 
 /** The digest-delivery subset of the scheduler ports (structurally compatible with `SchedulerPorts`). */
 export interface DigestDispatchPorts {
@@ -73,10 +73,20 @@ export function resetStuckScanningPortals(): void {
   }
 }
 
+/** 0a. Merge tenders a portal re-published under the same reference; its own guard so a failure blocks no other step (DED-8). */
+export function runRepublishedDuplicatesSweep(): void {
+  try {
+    const removed = sweepRepublishedDuplicates();
+    if (removed > 0) console.log(`[Tender Tracker Scheduler] Merged ${removed} re-published duplicate tender(s).`);
+  } catch (err) {
+    reportIgnoredError('Scheduler', err);
+  }
+}
 export const DOCUMENT_BACKFILL_SWEEP_KEY = 'migration_document_backfill_v1_2026_12';
 
 /** 0b. Recover expired leases, migrate filenames, recheck earlier deadlines, prune cached pending jobs & queue backfill */
 export function runDocumentQueueStartupHygiene(): void {
+  runRepublishedDuplicatesSweep();
   try {
     const releasedLeases = releaseExpiredLeases();
     const templateLinks = purgeSppraTemplateNoticeLinks();
@@ -84,10 +94,6 @@ export function runDocumentQueueStartupHygiene(): void {
       console.log(
         `[Tender Tracker Scheduler] Removed SPPRA template links from ${templateLinks.tenders} tender(s): ${templateLinks.jobs} job(s), ${templateLinks.files} wrong file(s) moved to dossiers/.trash/sppra-template-links.`
       );
-    }
-    const republishedRemoved = sweepRepublishedDuplicates();
-    if (republishedRemoved > 0) {
-      console.log(`[Tender Tracker Scheduler] Merged ${republishedRemoved} re-published duplicate tender(s).`);
     }
     const { filesRenamed } = migrateDossierFilenames();
     const reviewedResolved = recheckEarlierDeadlineReviewTenders();
