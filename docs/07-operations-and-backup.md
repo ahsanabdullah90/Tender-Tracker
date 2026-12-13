@@ -17,16 +17,16 @@ The production operational environment contains Ahsan Abdullah's private bids, h
 
 ### Backup Creation
 
-- **Automated**: The scheduler creates daily rolling backups (`tender_tracker_YYYYMMDD.db`) and automatically prunes backups older than 15 days.
-- **Manual**: Triggered on-demand via **Settings & data → Storage & logs → Back up now** (`POST /api/backups`), creating snapshots named `tender_tracker_<timestamp>_manual.db`.
+- **Automated**: The scheduler creates one daily rolling backup, `tender_tracker_YYYYMMDD_bundle.zip` (skipped if today's bundle, or an older loose `.db`, already exists), and automatically prunes backups older than 15 days.
+- **Manual**: Triggered on-demand via **Settings & data → Storage & logs → Back up now** (`POST /api/backups`), creating `tender_tracker_<timestamp>_manual_bundle.zip`.
 - **Location**: Backups reside safely in `./data/backups/`.
 - **Mechanism**: Uses the SQLite online backup API through `better-sqlite3` (`db.backup()` in `backupDatabase`, `src/server/db/repositories/backupRepo.ts`). It copies the database while the app keeps running and produces a consistent copy.
 
 ### One-Click Restore from a `*_bundle.zip` (Upgrade 4.1)
 
-Every daily or manual backup also writes a companion `*_bundle.zip` holding the database, `data/firm-vault/`, `data/proposals/` and a SHA-256 `manifest.json`. To restore one without stopping the app:
+Every daily or manual backup is a single verified `*_bundle.zip` holding the database, `data/firm-vault/`, `data/proposals/` and a SHA-256 `manifest.json`. The database is first copied to a temporary folder, bundled, the bundle re-read and verified, and the temporary copy removed, so no loose `.db` is left. If bundling fails, the plain `tender_tracker_<date>.db` is kept and the failure logged. Loose `.db` files from before this change stay listed as "Database only (older format)" (Download only) and age out with the 15-day prune. To restore one without stopping the app:
 
-1. Open **Settings → Storage & logs → Backups** and click **Restore** on a `_bundle.zip` row (plain `.db` rows have no Restore button).
+1. Open **Settings → Storage & logs → Backups** and click **Restore** on a `_bundle.zip` row (older plain `.db` rows have no Restore button).
 2. Type `RESTORE` in the confirmation dialog and confirm. The server (`restoreBackupBundle` in `src/server/db/repositories/backupRepo.ts`, `POST /api/backups/:filename/restore`):
    - verifies the archive with `verifyBackupBundle` (`src/server/domain/zipArchive.ts`): CRC-32 per entry, every entry listed in `manifest.json` with a matching SHA-256 digest and size, only `database/`, `firm-vault/` and `proposals/` roots, exactly one SQLite file, and Zip-Slip rejection (`..`, absolute paths, drive letters, backslashes);
    - stages the files in `data/backups/.restore-staging-*` and runs `PRAGMA integrity_check` on the staged database;

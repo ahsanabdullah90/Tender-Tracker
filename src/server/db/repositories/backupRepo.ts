@@ -13,6 +13,55 @@ import { asErrorLike, reportIgnoredError } from '../../../shared/errors.js';
 
 /** Database backups: online backup, verified bundle listing and one-click restore from *_bundle.zip. */
 
+function isFile(p: string): boolean {
+  try {
+    return fs.statSync(p).isFile();
+  } catch {
+    /* missing path counts as no file */
+    return false;
+  }
+}
+
+/**
+ * Writes one backup as a single verified `*_bundle.zip`. The database is first copied to a private temp
+ * folder, bundled, the bundle re-read and verified, then the temp copy is removed. If bundling or
+ * verification fails, the plain `.db` is kept under its normal name so a backup is never lost.
+ */
+async function writeBundledBackup(
+  dbName: string,
+  bundleName: string
+): Promise<{ bundlePath: string | null; dbPath: string }> {
+  const dbPath = path.resolve(BACKUPS_DIR, dbName);
+  const bundlePath = path.resolve(BACKUPS_DIR, bundleName);
+  const tmpDir = path.resolve(BACKUPS_DIR, `.tmp-backup-${process.pid}-${Date.now()}`);
+  fs.mkdirSync(tmpDir, { recursive: true });
+  const tmpDb = path.resolve(tmpDir, dbName);
+  try {
+    await db.backup(tmpDb);
+    try {
+      createFullBackupBundle({
+        dbBackupPath: tmpDb,
+        firmVaultDir: FIRM_VAULT_DIR,
+        proposalsDir: PROPOSALS_DIR,
+        destZipPath: bundlePath
+      });
+      verifyBackupBundle(bundlePath);
+      return { bundlePath, dbPath };
+    } catch (bundleErrCaught) {
+      const bundleErr = asErrorLike(bundleErrCaught);
+      console.warn(
+        `[Tender Tracker DB] Backup bundle failed, keeping database-only copy ${dbName}:`,
+        bundleErr?.message || String(bundleErr)
+      );
+      if (isFile(bundlePath)) fs.rmSync(bundlePath, { force: true });
+      fs.copyFileSync(tmpDb, dbPath);
+      return { bundlePath: null, dbPath };
+    }
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
 export async function backupDatabase(): Promise<{
   success: boolean;
   path?: string;
@@ -20,28 +69,18 @@ export async function backupDatabase(): Promise<{
   skipped?: boolean;
 }> {
   const timestamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 8);
-  const backupPath = path.resolve(BACKUPS_DIR, `tender_tracker_${timestamp}.db`);
-  const bundlePath = path.resolve(BACKUPS_DIR, `tender_tracker_${timestamp}_bundle.zip`);
+  const dbName = `tender_tracker_${timestamp}.db`;
+  const bundleName = `tender_tracker_${timestamp}_bundle.zip`;
+  const legacyPath = path.resolve(BACKUPS_DIR, dbName);
+  const existingBundle = path.resolve(BACKUPS_DIR, bundleName);
 
-  // Skip if today's backup already exists
-  if (fs.existsSync(backupPath)) {
-    return { success: true, path: backupPath, ...(fs.existsSync(bundlePath) ? { bundlePath } : {}), skipped: true };
-  }
+  // Skip if today's backup already exists (bundle, or a legacy loose .db)
+  if (isFile(existingBundle)) return { success: true, bundlePath: existingBundle, skipped: true };
+  if (isFile(legacyPath)) return { success: true, path: legacyPath, skipped: true };
 
   try {
-    await db.backup(backupPath);
-    console.log(`[Tender Tracker DB] Daily backup generated: ${backupPath}`);
-    try {
-      createFullBackupBundle({
-        dbBackupPath: backupPath,
-        firmVaultDir: FIRM_VAULT_DIR,
-        proposalsDir: PROPOSALS_DIR,
-        destZipPath: bundlePath
-      });
-    } catch (bundleErrCaught) {
-      const bundleErr = asErrorLike(bundleErrCaught);
-      console.warn('[Tender Tracker DB] Backup bundle note:', bundleErr?.message || String(bundleErr));
-    }
+    const result = await writeBundledBackup(dbName, bundleName);
+    console.log(`[Tender Tracker DB] Daily backup generated: ${result.bundlePath ?? result.dbPath}`);
 
     // Prune backups older than 15 days
     const files = fs.readdirSync(BACKUPS_DIR);
@@ -54,7 +93,9 @@ export async function backupDatabase(): Promise<{
         fs.unlinkSync(filePath);
       }
     }
-    return { success: true, path: backupPath, ...(fs.existsSync(bundlePath) ? { bundlePath } : {}) };
+    return result.bundlePath
+      ? { success: true, bundlePath: result.bundlePath }
+      : { success: true, path: result.dbPath };
   } catch (err) {
     console.error('Database backup failed:', err);
     return { success: false };
@@ -71,7 +112,7 @@ export interface BackupInfo {
 export function listBackups(): BackupInfo[] {
   return fs
     .readdirSync(BACKUPS_DIR)
-    .filter(f => f.endsWith('.db') || f.endsWith('.zip'))
+    .filter(f => !f.startsWith('.') && (f.endsWith('.db') || f.endsWith('.zip')))
     .map(name => {
       const stat = fs.statSync(path.resolve(BACKUPS_DIR, name));
       return { name, created_at: stat.mtime.toISOString(), size_bytes: stat.size };
@@ -79,29 +120,16 @@ export function listBackups(): BackupInfo[] {
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
-/** On-demand backup. Unlike the daily one, it never skips and keeps its own file name + full Vault/Proposal bundle. */
+/** On-demand backup. Unlike the daily one, it never skips. Returns the bundle entry (or the `.db` if bundling failed). */
 export async function backupNow(): Promise<BackupInfo | null> {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '_').slice(0, 15);
-  const name = `tender_tracker_${stamp}_manual.db`;
-  const dbPath = path.resolve(BACKUPS_DIR, name);
-  const bundleName = `tender_tracker_${stamp}_manual_bundle.zip`;
-  const bundlePath = path.resolve(BACKUPS_DIR, bundleName);
   try {
-    await db.backup(dbPath);
-    try {
-      createFullBackupBundle({
-        dbBackupPath: dbPath,
-        firmVaultDir: FIRM_VAULT_DIR,
-        proposalsDir: PROPOSALS_DIR,
-        destZipPath: bundlePath
-      });
-    } catch (bundleErrCaught) {
-      const bundleErr = asErrorLike(bundleErrCaught);
-      console.warn('[Tender Tracker DB] Manual bundle note:', bundleErr?.message || String(bundleErr));
-    }
+    const bundleName = `tender_tracker_${stamp}_manual_bundle.zip`;
+    const result = await writeBundledBackup(`tender_tracker_${stamp}_manual.db`, bundleName);
+    const name = result.bundlePath ? bundleName : path.basename(result.dbPath);
     const entry = listBackups().find(b => b.name === name) ?? null;
     if (!entry) return null;
-    return fs.existsSync(bundlePath) ? { ...entry, bundle_name: bundleName } : entry;
+    return result.bundlePath ? { ...entry, bundle_name: bundleName } : entry;
   } catch (err) {
     console.error('Manual backup failed:', err);
     return null;

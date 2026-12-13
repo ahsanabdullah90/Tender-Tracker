@@ -10,7 +10,7 @@ This document tracks **open work and active operational monitoring**. All histor
 
 **Open now (code):**
 
-- **December audit, batches 5-7:** merged into `main` 2026-12-13; details in `docs/12`. Left open: audit DA-17 (drop the loose `.db` backups; needs a matching Settings change) and the wider text/vision transport merge from AI-9 (left out on purpose; the Gemini cooldown part is done on branch `chore/gemini-shared-cooldown`, awaiting merge). Planned in [`docs/plans/2026-12-13-items-2-5.md`](plans/2026-12-13-items-2-5.md) with the final audit of the 2026-12-13 merges, awaiting approval.
+- **December audit, batches 5-7:** merged into `main` 2026-12-13; details in `docs/12`. Follow-ups merged 2026-12-13: DA-17 (backups keep only the verified bundle; the Settings list labels older loose `.db` rows, which age out with the 15-day prune) and the Gemini part of AI-9 (Gemini cooldowns use the shared store). The wider text/vision transport merge from AI-9 is left out on purpose. Plan: [`docs/plans/2026-12-13-items-2-5.md`](plans/2026-12-13-items-2-5.md).
 
 **Operator checks (the app was restarted on 2026-12-11, so migrations `v18` to `v22` and the SPPRA clean-up have run):**
 
