@@ -112,6 +112,13 @@ export async function mockApi(page: Page) {
     if (p.startsWith('/api/system/network')) {
       return json({ state: 'online', latencyMs: 30, heavyTasksPaused: false, deferredHeavyTasks: {} });
     }
+    if (p === '/api/fit/scorecard') {
+      return json({
+        tracked: { keywords: 9, aiOnly: 3, manual: 2 },
+        inbox: { passed: 46, tracked: 14 },
+        newPerDay: 8.3
+      });
+    }
     if (p === '/api/vault/warnings') return json({ expiringStatutoryCards: [] });
     if (p === '/api/vault/companies' || p === '/api/vault/documents' || p === '/api/vault/cards') return json([]);
     if (p === '/api/backups') return json([]);
@@ -160,6 +167,25 @@ export async function mockApi(page: Page) {
           }
         },
         ai_tool_models: {},
+        ai_fit: {
+          state: 'ok',
+          model: 'claude-haiku',
+          engineLabel: 'Claude Haiku',
+          runsNow: true,
+          profile: '',
+          monthSpendUsd: 0.12,
+          pending: 214,
+          reviewCount: 9,
+          offPeakNow: false,
+          nextOffPeakLabel: null,
+          lastRun: {
+            at: new Date(NOW - 3 * DAY).toISOString(),
+            checked: 40,
+            movedToReview: 2,
+            broughtBack: 1,
+            error: null
+          }
+        },
         session_logs: [],
         failed_doc_jobs: [],
         retention: {
