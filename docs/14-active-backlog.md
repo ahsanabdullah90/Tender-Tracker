@@ -10,7 +10,7 @@ This document tracks **open work and active operational monitoring**. All histor
 
 **Open now (code):**
 
-- **December audit, batches 5-7:** merged into `main` 2026-12-13; details in `docs/12`. Left open: audit DA-17 (drop the loose `.db` backups; needs a matching Settings change) and the larger Gemini/text transport merge from AI-9.
+- **December audit, batches 5-7:** merged into `main` 2026-12-13; details in `docs/12`. Left open: audit DA-17 (drop the loose `.db` backups; needs a matching Settings change) and the larger Gemini/text transport merge from AI-9. Planned in [`docs/plans/2026-12-13-items-2-5.md`](plans/2026-12-13-items-2-5.md) with the final audit of the 2026-12-13 merges, awaiting approval.
 
 **Operator checks (the app was restarted on 2026-12-11, so migrations `v18` to `v22` and the SPPRA clean-up have run):**
 
