@@ -173,7 +173,6 @@ export async function mockApi(page: Page) {
           engineLabel: 'Claude Haiku',
           runsNow: true,
           profile: '',
-          monthlyCapUsd: 3,
           monthSpendUsd: 0.12,
           pending: 214,
           reviewCount: 9,

@@ -10,7 +10,7 @@ This document tracks **open work and active operational monitoring**. All histor
 
 **Open now (code):**
 
-- **Today "Finding good fits" card (chunk 2 of the wide-net plan):** built on `feat/fit-today-card`, live after merge and a restart. Check the card again 3-4 days later, with chunk 4.
+- **Today "Finding good fits" card (chunk 2 of the wide-net plan):** merged 2026-12-13, live after a restart. Check the card again 3-4 days later, with chunk 4.
 - **Fit snapshot, Undo rule and Top picks confidence line:** merged 2026-12-13 (migration `v23` runs on the next start; safety copy `data/backups/safety/before-fit-snapshot-20261213_123023.zip`); details in `docs/12`. Later options in the plan: "Why ranked here" line (2B), fit as a learner input (2C) once about 150 decisions exist.
 
 - **Backup policy (Option A):** compact backups with rotation, `safety/` folder and `npm run backup:safety`, Delete for safety copies, weekly OneDrive copy and monthly VACUUM merged 2026-12-13; the one-off tidy-up of `data/backups` was done the same day (empty `-wal`/`-shm` leftovers removed, the five safety copies zipped into `safety/`). After the restart, the first daily backup rotates the older daily files. Plan: [`docs/plans/2026-12-13-backup-policy.md`](plans/2026-12-13-backup-policy.md).

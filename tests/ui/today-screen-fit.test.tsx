@@ -9,13 +9,13 @@ const HOUR = 3_600_000;
 const NOW = Date.now();
 
 function status(overrides: Partial<TenderFitStatus> = {}): TenderFitStatus {
+  // Only what the card reads, plus what else the type names today.
   return {
     state: 'ok',
     model: 'claude-haiku',
     engineLabel: 'Claude Haiku',
     runsNow: true,
     profile: '',
-    monthlyCapUsd: 3,
     monthSpendUsd: 0.1,
     pending: 12,
     reviewCount: 4,
@@ -29,7 +29,7 @@ function status(overrides: Partial<TenderFitStatus> = {}): TenderFitStatus {
       error: null
     },
     ...overrides
-  };
+  } as TenderFitStatus;
 }
 
 const scorecard: FitScorecard = {
