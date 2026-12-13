@@ -33,12 +33,9 @@ import {
   redraftProposalSection
 } from '../../src/server/services/proposalGenerator.js';
 import { detectRfpPrescribedFormsWithAi } from '../../src/server/services/rfpFormsDetector.js';
-import {
-  callOpenAiVisionExtraction,
-  callTextAiCompletionDetailed,
-  resetTextAiCooldownForTests,
-  setTextAiFetchForTests
-} from '../../src/server/services/textAiClient.js';
+import { callOpenAiVisionExtraction } from '../../src/server/services/visionAiClient.js';
+import { callTextAiCompletionDetailed } from '../../src/server/services/textAiClient.js';
+import { resetTextAiCooldownForTests, setTextAiFetchForTests } from '../../src/server/services/textAiState.js';
 import { runTenderFitCheck } from '../../src/server/services/tenderFit.js';
 
 function makeJsonResponse(body: unknown, status = 200): Response {

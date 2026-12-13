@@ -11,7 +11,7 @@ import {
 import { getDesktopAlertSummary, getDocumentQueueCounts } from '../db/index.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from '../runtime/context.js';
 import { ScanStatus } from '../../shared/types.js';
-import { ScanProgressEventType } from '../scrapers/crawlerEngine.js';
+import { ScanProgressEventType } from '../scrapers/scanState.js';
 import { reportIgnoredError } from '../../shared/errors.js';
 import { getPortalWatchEvents } from '../services/portalWatch.js';
 
@@ -146,5 +146,3 @@ export function createScanRouter(ctx: RuntimeContext = getDefaultRuntimeContext(
 
   return router;
 }
-
-export const scanRouter = createScanRouter();

@@ -16,7 +16,7 @@ import type { PortalAdapter } from './types.js';
 /**
  * Parses standard HTML tables, Drupal/NinjaTable/GridView listings, and Elementor/WordPress PDF links.
  */
-export function parseGenericPortalHtml($: cheerio.CheerioAPI, portal: PortalDefinition): RawScrapedItem[] {
+function parseGenericPortalHtml($: cheerio.CheerioAPI, portal: PortalDefinition): RawScrapedItem[] {
   const items: RawScrapedItem[] = [];
 
   // 4. Standard & Drupal / NinjaTable / GridView rows

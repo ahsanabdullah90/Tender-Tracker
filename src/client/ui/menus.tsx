@@ -14,7 +14,7 @@ export interface MenuItemSpec {
   title?: string;
 }
 
-export const MENU_ITEM_SELECTOR = '[role="menuitem"]:not([aria-disabled="true"])';
+const MENU_ITEM_SELECTOR = '[role="menuitem"]:not([aria-disabled="true"])';
 
 /**
  * Menu button (WAI-ARIA menu button pattern): the trigger has aria-haspopup="menu"

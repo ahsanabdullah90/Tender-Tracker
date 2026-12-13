@@ -7,7 +7,7 @@
  */
 
 /** A tender's own bidding documents are uploaded at most this long before it is published. */
-export const EPADS_FILE_MAX_DAYS_BEFORE_PUBLISH = 120;
+const EPADS_FILE_MAX_DAYS_BEFORE_PUBLISH = 120;
 
 const PKT_OFFSET_MS = 5 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;

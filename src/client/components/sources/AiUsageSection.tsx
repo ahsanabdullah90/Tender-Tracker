@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react';
 import type { AiUsageSummary } from '../../../shared/aiUsageTypes';
-import { asErrorLike } from '../../../shared/errors.js';
 import { Button, Chip, FIELD_INPUT_CLASS } from '../../ui';
 import { apiMutate } from '../../utils/apiClient';
 import { DataSection, Field, StorageSummary } from './shared';
+import { useSettingsForm } from './useSettingsForm';
 
 interface AiUsageSectionProps {
   usage: AiUsageSummary | undefined;
@@ -20,46 +19,33 @@ function formatUsd(amount: number | undefined): string {
 
 /** Settings → AI → Token Usage, Prompt Cache & Automation Guardrails (Phases 3–4). */
 export function AiUsageSection({ usage, budgets, onMessage, onReload, onDirtyChange }: AiUsageSectionProps) {
-  const saved = {
-    dailySpendCapUsd: budgets?.dailySpendCapUsd ?? 0,
-    autoPrepareOnTrack: Boolean(budgets?.autoPrepareOnTrack)
-  };
-  // `null` shows the saved values; an object is an unsaved edit.
-  const [draft, setDraft] = useState<typeof saved | null>(null);
-  const form = draft ?? saved;
-  const setForm = (update: (f: typeof saved) => typeof saved) => setDraft(update(form));
-  const dirty =
-    Boolean(budgets) &&
-    draft !== null &&
-    (draft.dailySpendCapUsd !== saved.dailySpendCapUsd || draft.autoPrepareOnTrack !== saved.autoPrepareOnTrack);
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    onDirtyChange?.(dirty);
-  }, [dirty, onDirtyChange]);
-
-  const saveGuardrails = async () => {
-    if (!Number.isFinite(form.dailySpendCapUsd) || form.dailySpendCapUsd < 0 || form.dailySpendCapUsd > 1000) {
-      onMessage('Daily AI spend cap must be between $0 (unlimited) and $1,000.');
-      return;
-    }
-    setSaving(true);
-    try {
-      await apiMutate('/api/system/ingest-budgets', 'POST', {
-        dailySpendCapUsd: Number(form.dailySpendCapUsd.toFixed(2)),
-        autoPrepareOnTrack: form.autoPrepareOnTrack
-      });
-      onMessage('AI spend cap and automation settings saved.');
-      await onReload();
-      setDraft(null);
-    } catch (errCaught) {
-      const err = asErrorLike(errCaught);
-      onMessage(err?.message || 'Could not save AI spend & automation settings.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
+  const {
+    form,
+    set: setForm,
+    dirty,
+    saving,
+    submit: saveGuardrails
+  } = useSettingsForm({
+    saved: {
+      dailySpendCapUsd: budgets?.dailySpendCapUsd ?? 0,
+      autoPrepareOnTrack: Boolean(budgets?.autoPrepareOnTrack)
+    },
+    enabled: Boolean(budgets),
+    validate: f =>
+      !Number.isFinite(f.dailySpendCapUsd) || f.dailySpendCapUsd < 0 || f.dailySpendCapUsd > 1000
+        ? 'Daily AI spend cap must be between $0 (unlimited) and $1,000.'
+        : null,
+    save: f =>
+      apiMutate('/api/system/ingest-budgets', 'POST', {
+        dailySpendCapUsd: Number(f.dailySpendCapUsd.toFixed(2)),
+        autoPrepareOnTrack: f.autoPrepareOnTrack
+      }),
+    successMessage: 'AI spend cap and automation settings saved.',
+    failureMessage: 'Could not save AI spend & automation settings.',
+    onMessage,
+    onReload,
+    onDirtyChange
+  });
   const today = usage?.today;
   const period = usage?.period;
   const capUsd = budgets?.dailySpendCapUsd ?? 0;

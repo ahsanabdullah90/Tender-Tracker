@@ -5,8 +5,6 @@ import { PortalDefinition } from '../domain/portalList.js';
 import { isValidReferenceNo } from '../services/deduplicator.js';
 import { DATE_CANDIDATE_PATTERN, extractDatesFromText } from '../domain/dateParser.js';
 import { runWithConcurrency } from './concurrency.js';
-export type { CandidateLink } from '../domain/detailDiscovery.js';
-export { extractMarkdownLinks, tokenizeWords, resolveAntiHallucinatedUrl } from '../domain/detailDiscovery.js';
 export * from './locationPatterns.js';
 export * from './epmsDetailParser.js';
 

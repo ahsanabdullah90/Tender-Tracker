@@ -12,7 +12,7 @@ import {
   fetchFileBuffer,
   saveManualDossier
 } from '../../src/server/services/dossierManager.js';
-import { fetchHtmlWithMetadata } from '../../src/server/scrapers/crawlerEngine.js';
+import { fetchHtmlWithMetadata } from '../../src/server/scrapers/htmlFetcher.js';
 import {
   postFormWithMetadata,
   resetLegacyTlsHostsForTests,

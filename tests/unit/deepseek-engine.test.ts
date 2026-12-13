@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { initDatabase, setAppSetting } from '../../src/server/db/index.js';
+import { callTextAiCompletion } from '../../src/server/services/textAiClient.js';
 import {
-  callTextAiCompletion,
   detectTextAiProtocol,
   setTextAiFetchForTests,
   resetTextAiCooldownForTests
-} from '../../src/server/services/textAiClient.js';
+} from '../../src/server/services/textAiState.js';
 import { summarizeTenderTextWithAI } from '../../src/server/services/ocrService.js';
 import { extractSingleOpportunityFromUrl } from '../../src/server/scrapers/singleOpportunityExtractor.js';
 

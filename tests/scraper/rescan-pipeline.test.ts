@@ -8,15 +8,11 @@ import {
   getJobsForTender
 } from '../../src/server/db/index.js';
 import type { UpsertScrapedTenderInput } from '../../src/server/db/repositories/tendersRepo.js';
-import {
-  computeTenderId,
-  referencesOnlyPriorYears,
-  isDirectDocumentUrl,
-  orderDocumentCandidates,
-  applyRescannedDeadline,
-  applyRescanToExistingTender,
-  holdForDocumentScope
-} from '../../src/server/scrapers/ingestPipeline.js';
+import { computeTenderId, referencesOnlyPriorYears } from '../../src/server/scrapers/ingest/ingestShared.js';
+import { isDirectDocumentUrl } from '../../src/shared/documentUtils.js';
+import { orderDocumentCandidates } from '../../src/server/scrapers/ingest/ingestDocuments.js';
+import { applyRescannedDeadline, applyRescanToExistingTender } from '../../src/server/scrapers/ingest/ingestRescan.js';
+import { holdForDocumentScope } from '../../src/server/scrapers/ingest/ingestScope.js';
 import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
 
 function makeTestTender(

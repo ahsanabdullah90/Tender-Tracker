@@ -41,7 +41,7 @@ export const JOB_PRIORITY = { corrigendum: 10, primary: 20, other: 50 } as const
 export const DETAIL_DISCOVER_LABEL = '__detail_discover__';
 
 /** Retry delays after the 1st, 2nd, 3rd... failed attempt (minutes). The last value repeats. */
-export const JOB_BACKOFF_MINUTES = [2, 10, 30];
+const JOB_BACKOFF_MINUTES = [2, 10, 30];
 
 /**
  * Corrigenda/addenda/extensions first (they can change the deadline), then the main bidding

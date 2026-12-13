@@ -4,12 +4,10 @@ import {
   extractTenderFromImage,
   summarizeTenderTextWithAI,
   extractTenderListFromHtmlWithAI,
-  discoverTenderLinkWithAI,
-  parseAndRepairTenderJson,
-  CANDIDATE_MODELS,
-  getAiClient,
-  resetModelCooldownsForTests
+  discoverTenderLinkWithAI
 } from '../../src/server/services/ocrService.js';
+import { parseAndRepairTenderJson } from '../../src/server/services/ocrResponseParser.js';
+import { CANDIDATE_MODELS, getAiClient, resetModelCooldownsForTests } from '../../src/server/services/geminiClient.js';
 
 const { mockGenerateContent, expectedOcr } = vi.hoisted(() => {
   const expected = {

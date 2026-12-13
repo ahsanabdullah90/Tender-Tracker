@@ -18,7 +18,7 @@ import {
   isDeepScanPending,
   checkNetworkHealth
 } from '../../src/server/services/networkMonitor.js';
-import { scanState } from '../../src/server/scrapers/crawlerEngine.js';
+import { scanState } from '../../src/server/scrapers/scanState.js';
 
 describe('scheduler and startup watchdog', () => {
   let scanMock: any;

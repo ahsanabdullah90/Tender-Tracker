@@ -3,7 +3,7 @@ import { getDefaultRuntimeContext, type RuntimeContext } from '../runtime/contex
 import { sendError } from './httpErrors.js';
 import { createTendersRouter } from './tenders.routes.js';
 import { createPortalsRouter } from './portals.routes.js';
-import { createTracksRouter, kpisRouter, corrigendaRouter } from './tracks.routes.js';
+import { createTracksRouter, createKpisRouter, createCorrigendaRouter } from './tracks.routes.js';
 import { createScanRouter } from './scan.routes.js';
 import { createSystemRouter } from './system.routes.js';
 import { createFirmVaultRouter } from './firmVault.routes.js';
@@ -16,8 +16,8 @@ export function createApiRouter(ctx: RuntimeContext = getDefaultRuntimeContext()
   router.use('/tenders', createTendersRouter(ctx));
   router.use('/portals', createPortalsRouter(ctx));
   router.use('/tracks', createTracksRouter());
-  router.use('/kpis', kpisRouter);
-  router.use('/corrigenda', corrigendaRouter);
+  router.use('/kpis', createKpisRouter());
+  router.use('/corrigenda', createCorrigendaRouter());
   router.use('/alerts', createAlertsRouter(ctx));
   router.use('/scan', createScanRouter(ctx));
   router.use('/vault', createFirmVaultRouter());
@@ -30,5 +30,3 @@ export function createApiRouter(ctx: RuntimeContext = getDefaultRuntimeContext()
 
   return router;
 }
-
-export const apiRouter = createApiRouter();

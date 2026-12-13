@@ -35,10 +35,6 @@ export function buildEditForm(t: Tender) {
   };
 }
 
-export type EditTenderForm = ReturnType<typeof buildEditForm>;
-
-export { useTick } from '../../utils/hooks';
-
 /**
  * A clock for list logic: checks every `ms` but only moves `now` (and so only re-renders the
  * caller) when `crossed(from, to)` says a time-based rule changed in between. New data is

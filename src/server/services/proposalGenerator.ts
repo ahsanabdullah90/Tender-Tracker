@@ -3,18 +3,16 @@ import path from 'path';
 import {
   createProposalDraft,
   createProposalSnapshot,
-  hasTextAiKeyForTool,
   getNextDraftVersion,
   getProposalDraftById,
   getTenderById,
   getTenderExtractedText,
-  isAiToolEnabled,
   listProposalDrafts,
   listRfpForms,
   updateProposalDraft
 } from '../db/index.js';
 import { callTextAiCompletion } from './textAiClient.js';
-import { tryConsumeDailyAiText } from './ingestBudget.js';
+import { tryStartAiTextCall } from './ingestBudget.js';
 import { retrieveTopChunks } from './ragService.js';
 import type { ProposalDraft, ProposalOutlineSection, ProposalPackType, ProposalSnapshot } from '../../shared/types.js';
 import { asErrorLike } from '../../shared/errors.js';
@@ -188,7 +186,7 @@ export async function createCustomOutlineDraftWithAi(params: {
   let outline: ProposalOutlineSection[] | null = null;
   let mode: 'ai' | 'deterministic' = 'deterministic';
 
-  if (isAiToolEnabled('proposal_studio') && hasTextAiKeyForTool('proposal_studio') && tryConsumeDailyAiText()) {
+  if (tryStartAiTextCall('proposal_studio')) {
     const { allMembers, verifiedCards } = resolveTeamContext(params.tenderId);
     const extractedText = getTenderExtractedText(params.tenderId);
     const aiOutline = await generateAiCustomOutline({
@@ -400,7 +398,7 @@ export async function redraftProposalSection(params: {
     .filter(Boolean)
     .join('\n\n');
 
-  if (isAiToolEnabled('proposal_studio') && hasTextAiKeyForTool('proposal_studio') && tryConsumeDailyAiText()) {
+  if (tryStartAiTextCall('proposal_studio')) {
     const out = await callTextAiCompletion({
       systemPrompt,
       cachePrefix: sharedPrefix,

@@ -5,10 +5,10 @@
  */
 
 /** Tenders at or below this estimated value (PKR) are filtered out. */
-export const MIN_TENDER_VALUE_PKR = 25_000_000;
+const MIN_TENDER_VALUE_PKR = 25_000_000;
 
 /** Fixed conversion for USD estimates (World Bank, UNDP), rounded down on purpose. */
-export const USD_TO_PKR = 280;
+const USD_TO_PKR = 280;
 
 export type TenderExclusionReason = 'repair_maintenance' | 'under_value';
 
@@ -68,7 +68,7 @@ export function isRepairMaintenanceTitle(title: string | null | undefined): bool
 }
 
 /** Formats a PKR amount for the Filtered out list ("PKR 3.9M"). */
-export function formatPkrMillions(value: number): string {
+function formatPkrMillions(value: number): string {
   const millions = value / 1_000_000;
   return `PKR ${millions >= 10 ? Math.round(millions) : Math.round(millions * 10) / 10}M`;
 }

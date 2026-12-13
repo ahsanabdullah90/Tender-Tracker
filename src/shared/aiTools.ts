@@ -174,13 +174,13 @@ export const AI_TOOL_DEFINITIONS: readonly AiToolDefinition[] = [
 ] as const;
 
 export const DEEPSEEK_V4_DEFAULT_MODEL = 'deepseek-flash';
-export const DEEPSEEK_V4_PRO_MODEL = 'deepseek-v4-pro';
+const DEEPSEEK_V4_PRO_MODEL = 'deepseek-v4-pro';
 /** DeepSeek's OpenAI-format endpoint; the DeepSeek connection always uses it. */
 export const DEEPSEEK_BASE_URL = 'https://api.deepseek.com/v1';
 export const DEEPSEEK_MODEL_SUGGESTIONS = [DEEPSEEK_V4_DEFAULT_MODEL, DEEPSEEK_V4_PRO_MODEL] as const;
 export const ANTHROPIC_BASE_URL = 'https://api.anthropic.com/v1';
-export const DEFAULT_OPENCODE_GO_BASE_URL = 'https://opencode.ai/zen/go/v1';
-export const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
+const DEFAULT_OPENCODE_GO_BASE_URL = 'https://opencode.ai/zen/go/v1';
+const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 /** Base URL presets offered on the OpenAI-compatible connection. */
 export const OPENAI_COMPAT_BASE_URL_SUGGESTIONS = [OPENROUTER_BASE_URL, DEFAULT_OPENCODE_GO_BASE_URL] as const;
 
@@ -267,7 +267,7 @@ export interface ModelPricingPerMillion {
  * Gemini is $0 on the free tier; `geminiPaid` applies only when the `gemini_paid_tier` setting is `true`.
  * Opus keeps the last known price until it is checked again.
  */
-export const AI_MODEL_PRICING = {
+const AI_MODEL_PRICING = {
   claudeHaiku: {
     inputUsd: 0.1,
     cacheWriteUsd: 0.125,

@@ -10,7 +10,7 @@ const PAGE_SIZE = 50;
 const NO_SUMMARY = { total: 0, hadWantedWord: 0 };
 
 /** Plain-language reason shown under each row of the Filtered out list. */
-export const FILTERED_REASON_LABELS: Record<FilteredReason, string> = {
+const FILTERED_REASON_LABELS: Record<FilteredReason, string> = {
   no_keyword: 'No keyword matched',
   ignore_word: 'Stopped by an ignore word',
   documents_no_match: 'No keyword matched in the listing or its documents',
@@ -94,7 +94,7 @@ function FilteredRow({
  * The Filtered out list: every scanned tender the keyword rules kept out of the Inbox, with the
  * reason, searchable, and a "Bring back" button on each row.
  */
-export function FilteredOutPanel({
+function FilteredOutPanel({
   open,
   onClose,
   onRestored

@@ -103,19 +103,13 @@ export function createTracksRouter(): Router {
   return router;
 }
 
-export const tracksRouter = createTracksRouter();
-
-export const kpisRouter = Router();
-kpisRouter.get('/', (_req, res) => {
-  const stats = getKpiStats();
-  res.json(stats);
-});
-
-export const corrigendaRouter = Router();
-corrigendaRouter.get('/', (_req, res) => {
-  const corrigenda = getUnacknowledgedCorrigenda();
-  res.json(corrigenda);
-});
+export function createKpisRouter(): Router {
+  const router = Router();
+  router.get('/', (_req, res) => {
+    res.json(getKpiStats());
+  });
+  return router;
+}
 
 const handleAckCorrigendum = (req: Request, res: Response) => {
   const ok = acknowledgeCorrigendum(req.params.id);
@@ -124,4 +118,12 @@ const handleAckCorrigendum = (req: Request, res: Response) => {
   }
   res.json({ success: true });
 };
-corrigendaRouter.post('/:id/acknowledge', handleAckCorrigendum);
+
+export function createCorrigendaRouter(): Router {
+  const router = Router();
+  router.get('/', (_req, res) => {
+    res.json(getUnacknowledgedCorrigenda());
+  });
+  router.post('/:id/acknowledge', handleAckCorrigendum);
+  return router;
+}

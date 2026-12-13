@@ -2,7 +2,9 @@ import { AlertsNavProvider } from '../../src/client/components/alerts/AlertsCont
 import { describe, it, expect, vi } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { InboxScreen, asList } from '../../src/client/components/InboxScreen.js';
+import { InboxScreen } from '../../src/client/components/InboxScreen.js';
+import { ToastProvider } from '../../src/client/ui';
+import { asList } from '../../src/client/utils/format';
 import type { Tender, DomainTrack } from '../../src/shared/types.js';
 
 // jsdom cannot run pdf.js; the viewer only needs a load that never finishes here.
@@ -720,27 +722,29 @@ describe('InboxScreen component', () => {
     openSpy.mockRestore();
   });
 
-  it('renders Undo toast bar after Pass action and restores status on Undo click', async () => {
+  it('offers Undo in the shared toast after a Pass and restores status on Undo click', async () => {
     const user = userEvent.setup();
     const handleStatusChange = vi.fn().mockResolvedValue(undefined);
 
     render(
-      <InboxScreen
-        tenders={sampleTenders}
-        tracks={sampleTracks}
-        corrigenda={[]}
-        selectedTrack="All"
-        onSelectTrack={vi.fn()}
-        searchQuery=""
-        onSearchChange={vi.fn()}
-        bookmarkedOnly={false}
-        onToggleBookmarked={vi.fn()}
-        corrigendumOnly={false}
-        onToggleCorrigendum={vi.fn()}
-        onStatusChange={handleStatusChange}
-        onSaveNotes={vi.fn()}
-        onToggleBookmark={vi.fn()}
-      />
+      <ToastProvider>
+        <InboxScreen
+          tenders={sampleTenders}
+          tracks={sampleTracks}
+          corrigenda={[]}
+          selectedTrack="All"
+          onSelectTrack={vi.fn()}
+          searchQuery=""
+          onSearchChange={vi.fn()}
+          bookmarkedOnly={false}
+          onToggleBookmarked={vi.fn()}
+          corrigendumOnly={false}
+          onToggleCorrigendum={vi.fn()}
+          onStatusChange={handleStatusChange}
+          onSaveNotes={vi.fn()}
+          onToggleBookmark={vi.fn()}
+        />
+      </ToastProvider>
     );
 
     const passBtn = screen.getByRole('button', { name: /Pass/i });
@@ -751,8 +755,8 @@ describe('InboxScreen component', () => {
       expect.objectContaining({ source: expect.any(String) })
     );
 
-    // Undo toast should appear
-    const undoToast = screen.getByRole('status');
+    // Undo toast should appear (the shared app toast)
+    const undoToast = screen.getByTestId('toast');
     expect(undoToast).toHaveTextContent(/Moved to Passed/i);
 
     const undoBtn = screen.getByRole('button', { name: /^Undo$/i });
@@ -967,7 +971,7 @@ describe('InboxScreen component', () => {
     };
 
     it('labels where each deadline came from', async () => {
-      const { deadlineProvenance } = await import('../../src/client/components/InboxScreen.js');
+      const { deadlineProvenance } = await import('../../src/client/components/inbox/detailHelpers');
       expect(
         deadlineProvenance({
           closing_date: '2026-12-01T09:00:00Z',
@@ -1002,7 +1006,7 @@ describe('InboxScreen component', () => {
     });
 
     it('turns review reasons into sentences', async () => {
-      const { humanReviewReason } = await import('../../src/client/components/InboxScreen.js');
+      const { humanReviewReason } = await import('../../src/client/components/inbox/detailHelpers');
       expect(humanReviewReason('deadline_moved_earlier: 15 Dec 2026 → 05 Dec 2026')).toBe(
         'A corrigendum moved the deadline earlier (15 Dec 2026 → 05 Dec 2026).'
       );
@@ -1464,7 +1468,9 @@ describe('InboxScreen component', () => {
 
       try {
         render(
-          <InboxScreen {...baseProps} tenders={[watchingTender, pipelineTender]} onStatusChange={onStatusChange} />
+          <ToastProvider>
+            <InboxScreen {...baseProps} tenders={[watchingTender, pipelineTender]} onStatusChange={onStatusChange} />
+          </ToastProvider>
         );
 
         // Pipeline-stage tenders never leak into Inbox even when passed in props

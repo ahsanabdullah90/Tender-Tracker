@@ -134,7 +134,7 @@ export function timeFit(days: number | null, w: PriorityWeights = DEFAULT_PRIORI
   return 1 - past * (1 - w.farFloor);
 }
 
-export interface LearnedAdjustment {
+interface LearnedAdjustment {
   total: number;
   strongestKind: 'organization' | 'track' | 'portal' | 'keyword' | null;
   strongestDelta: number;
@@ -155,7 +155,7 @@ function meanMatched(items: readonly string[] | undefined, map: Record<string, n
 }
 
 /** Point adjustment (-22..+22) from learned sector, portal, buyer, keyword, and contract-size affinities. */
-export function computeLearnedAdjustment(
+function computeLearnedAdjustment(
   t: PriorityScoreInput,
   affinities?: LearnedPriorityAffinities | null
 ): LearnedAdjustment {

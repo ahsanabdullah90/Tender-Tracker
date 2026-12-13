@@ -21,9 +21,6 @@ import {
 } from './bppra/bppraReportParsers.js';
 import { mergeParsedItems, parseBppraPageHtml } from './bppra/bppraListing.js';
 export {
-  BPPRA_PORTAL_ORIGIN,
-  BPPRA_REPORT_API_BASE,
-  BPPRA_EXTRA_TABS,
   type BppraDetailMeta,
   normalizeBppraUrl,
   type BppraReportKind,

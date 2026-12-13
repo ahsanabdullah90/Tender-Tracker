@@ -23,7 +23,6 @@ import {
 } from './inbox/inboxFilters';
 import { InboxFilterBar } from './inbox/InboxFilterBar';
 import { ShortcutsDialog } from './inbox/ShortcutsDialog';
-import { UndoToast } from './inbox/UndoToast';
 import {
   HiddenClosedBanner,
   InboxEmpty,
@@ -43,8 +42,6 @@ import { passSeenTargets } from './inbox/inboxDashboardModel';
 import { useInboxHome } from './inbox/useInboxHome';
 import { useReviewView } from './inbox/useReviewView';
 import { InboxViewTabs } from './inbox/InboxViewTabs';
-
-export { Detail, getTenderDocProcessingState, deadlineProvenance, humanReviewReason, asList, useTick } from './inbox';
 
 export type { InboxScreenProps } from './inbox/inboxScreenProps';
 
@@ -212,7 +209,7 @@ export function InboxScreen(props: InboxScreenProps) {
     setSelectedId(ordered[0].id);
   }
 
-  const { act, undoItem, handleUndo } = useInboxTriage({
+  const { act } = useInboxTriage({
     ordered,
     selectedId,
     setSelectedId,
@@ -470,7 +467,6 @@ export function InboxScreen(props: InboxScreenProps) {
       )}
 
       {/* Floating 6-Second Undo Toast */}
-      {undoItem && <UndoToast item={undoItem} onUndo={handleUndo} />}
 
       {/* Confirmation for bulk Delete now / Archive expired */}
       <BulkConfirmDialog

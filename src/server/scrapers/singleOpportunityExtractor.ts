@@ -3,13 +3,17 @@ import { validateExternalHttpUrl } from '../services/urlSafety.js';
 import { fetchHtmlSmart } from './crawlerDeps.js';
 import { summarizeTenderTextWithAI, hasTextAiEngine } from '../services/ocrService.js';
 import { tryConsumeDailyAiText } from '../services/ingestBudget.js';
-import { findSubmissionDeadlines, findReferenceNumber, findEstimatedValue } from '../services/documentExtractor.js';
+import {
+  findSubmissionDeadlines,
+  findReferenceNumber,
+  findEstimatedValue
+} from '../services/documentFieldExtractor.js';
 import { normalizeExtractedDate, formatClosingDate } from '../domain/dateParser.js';
 import { isDirectDocumentUrl } from '../../shared/documentUtils.js';
 import type { BidBrief } from '../../shared/types.js';
 import { asErrorLike } from '../../shared/errors.js';
 
-export interface ExtractedUrlOpportunity {
+interface ExtractedUrlOpportunity {
   title: string;
   organization: string;
   referenceNo: string | null;

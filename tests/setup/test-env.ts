@@ -1,5 +1,3 @@
-import fs from 'fs';
-import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -24,25 +22,4 @@ export function assertSafeTestDataDir(): void {
       `[Test Safety Guard] TENDER_DATA_DIR (${currentDataDir}) matches production data dir! Tests must never touch production data.`
     );
   }
-}
-
-/**
- * Creates an isolated temp directory for a test suite and sets TENDER_DATA_DIR.
- * Returns the path and a cleanup callback.
- */
-export function createTempTestDataDir(prefix: string = 'tt-test-'): {
-  dir: string;
-  cleanup: () => void;
-} {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-  process.env.TENDER_DATA_DIR = dir;
-  assertSafeTestDataDir();
-
-  const cleanup = () => {
-    try {
-      fs.rmSync(dir, { recursive: true, force: true });
-    } catch {}
-  };
-
-  return { dir, cleanup };
 }

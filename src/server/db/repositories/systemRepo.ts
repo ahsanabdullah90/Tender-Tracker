@@ -10,31 +10,14 @@ import { countReviewTenders, getFitEngine } from './tenderFitRepo.js';
 import type { DesktopAlertSummary } from '../../../shared/types.js';
 import type { CountRow } from '../rowTypes.js';
 export { getAppSetting, setAppSetting, listAppSettingsWithPrefix } from './appSettingsRepo.js';
-export {
-  getAlertsDigest,
-  type DigestSmtpSettings,
-  type DigestSmtpRuntimeConfig,
-  type DigestSettings,
-  type UpdateDigestSettingsInput,
-  getDigestSmtpRuntimeConfig,
-  getDigestSettings,
-  updateDigestSettings
-} from './digestRepo.js';
-export {
-  backupDatabase,
-  type BackupInfo,
-  listBackups,
-  backupNow,
-  type RestoreBackupResult,
-  BackupRestoreError,
-  restoreBackupBundle
-} from './backupRepo.js';
+export { getAlertsDigest, getDigestSmtpRuntimeConfig, getDigestSettings, updateDigestSettings } from './digestRepo.js';
+export { backupDatabase, listBackups, backupNow, BackupRestoreError, restoreBackupBundle } from './backupRepo.js';
 
 /** Valid operator FX range for `usd_to_pkr_rate` (Upgrade 4.2). */
 export const USD_TO_PKR_RATE_MIN = 1;
 export const USD_TO_PKR_RATE_MAX = 10000;
 
-/** USDâ†’PKR rate used to value multilateral (USD) bids; falls back to `DEFAULT_USD_TO_PKR_RATE`. */
+/** USD→PKR rate used to value multilateral (USD) bids; falls back to `DEFAULT_USD_TO_PKR_RATE`. */
 export function getUsdToPkrRate(): number {
   const raw = Number(getAppSetting('usd_to_pkr_rate'));
   return Number.isFinite(raw) && raw >= USD_TO_PKR_RATE_MIN && raw <= USD_TO_PKR_RATE_MAX
@@ -50,7 +33,7 @@ export function setUsdToPkrRate(rate: number | null): number {
 /** Windows tray toast alert settings (Upgrade 4.3). */
 export const TOAST_MIN_MATCH_SCORE_MIN = 50;
 export const TOAST_MIN_MATCH_SCORE_MAX = 100;
-export const DEFAULT_TOAST_MIN_MATCH_SCORE = 80;
+const DEFAULT_TOAST_MIN_MATCH_SCORE = 80;
 
 export interface ToastAlertSettings {
   enabled: boolean;
@@ -80,9 +63,10 @@ export function updateToastAlertSettings(input: Partial<ToastAlertSettings>): To
  */
 export function getDesktopAlertSummary(): DesktopAlertSummary {
   const settings = getToastAlertSettings();
+  // COUNT(*) OVER () is the full count before LIMIT, so each list and its total is one query.
   const highMatch = db
     .prepare(
-      `SELECT id, title, match_score FROM tenders
+      `SELECT id, title, match_score, COUNT(*) OVER () AS total FROM tenders
        WHERE ${NOT_STAGING_SQL}
          AND pipeline_status = 'New Opportunity'
          AND COALESCE(fit_review, 0) = 0
@@ -92,23 +76,10 @@ export function getDesktopAlertSummary(): DesktopAlertSummary {
        ORDER BY match_score DESC, created_at DESC
        LIMIT 10`
     )
-    .all(settings.minMatchScore) as { id: string; title: string; match_score: number | null }[];
-  const highMatchNewCount = (
-    db
-      .prepare(
-        `SELECT COUNT(*) AS c FROM tenders
-         WHERE ${NOT_STAGING_SQL}
-           AND pipeline_status = 'New Opportunity'
-           AND COALESCE(fit_review, 0) = 0
-           AND COALESCE(viewed, 0) = 0
-           AND COALESCE(match_score, 0) >= ?
-           AND julianday(created_at) >= julianday('now', '-24 hours')`
-      )
-      .get(settings.minMatchScore) as CountRow
-  ).c;
+    .all(settings.minMatchScore) as { id: string; title: string; match_score: number | null; total: number }[];
   const urgent = db
     .prepare(
-      `SELECT id, title, closing_date FROM tenders
+      `SELECT id, title, closing_date, COUNT(*) OVER () AS total FROM tenders
        WHERE ${NOT_STAGING_SQL}
          AND closing_date IS NOT NULL
          AND julianday(closing_date) > julianday('now')
@@ -117,27 +88,15 @@ export function getDesktopAlertSummary(): DesktopAlertSummary {
        ORDER BY julianday(closing_date) ASC
        LIMIT 10`
     )
-    .all() as { id: string; title: string; closing_date: string }[];
-  const urgentCount = (
-    db
-      .prepare(
-        `SELECT COUNT(*) AS c FROM tenders
-         WHERE ${NOT_STAGING_SQL}
-           AND closing_date IS NOT NULL
-           AND julianday(closing_date) > julianday('now')
-           AND julianday(closing_date) <= julianday('now', '+24 hours')
-           AND pipeline_status IN ('Under Review', 'Planned', 'Preparing Bid', 'Watching')`
-      )
-      .get() as CountRow
-  ).c;
+    .all() as { id: string; title: string; closing_date: string; total: number }[];
   const unackCorrigenda = (
     db.prepare('SELECT COUNT(*) AS c FROM corrigendum_logs WHERE is_acknowledged = 0').get() as CountRow
   ).c;
   return {
     enabled: settings.enabled,
     minMatchScore: settings.minMatchScore,
-    highMatchNewCount,
-    urgent24hCount: urgentCount,
+    highMatchNewCount: highMatch[0]?.total ?? 0,
+    urgent24hCount: urgent[0]?.total ?? 0,
     unacknowledgedCorrigendaCount: unackCorrigenda,
     highMatch: highMatch.map(r => ({ id: r.id, title: r.title, matchScore: Number(r.match_score ?? 0) })),
     urgent24h: urgent.map(r => ({ id: r.id, title: r.title, closingDate: r.closing_date }))
@@ -145,83 +104,47 @@ export function getDesktopAlertSummary(): DesktopAlertSummary {
 }
 
 export function getKpiStats() {
-  // Staging rows (mid-ingest) are not counted until they are ready.
-  const totalTracked = (db.prepare(`SELECT COUNT(*) as c FROM tenders WHERE ${NOT_STAGING_SQL}`).get() as CountRow).c;
-
-  // Accurate Julian-day comparison handles both ISO 'T' and SQLite space formats cleanly
-  const closingSoon = (
-    db
-      .prepare(
-        `
-    SELECT COUNT(*) as c FROM tenders
-    WHERE ${NOT_STAGING_SQL}
-    AND closing_date IS NOT NULL
-    AND julianday(closing_date) > julianday('now')
-    AND julianday(closing_date) <= julianday('now', '+3 days')
-    AND pipeline_status NOT IN ('Won', 'Lost', 'Passed')
-    AND ${NOT_FIT_REVIEW_SQL}
+  // One pass per table. Staging rows (mid-ingest) are not counted until they are ready; julianday
+  // handles both ISO 'T' and SQLite space date formats.
+  const tenderCounts = db
+    .prepare(
+      `
+    SELECT
+      COALESCE(SUM(CASE WHEN ${NOT_STAGING_SQL} THEN 1 ELSE 0 END), 0) AS totalTracked,
+      COALESCE(SUM(CASE WHEN ${NOT_STAGING_SQL}
+        AND closing_date IS NOT NULL
+        AND julianday(closing_date) > julianday('now')
+        AND julianday(closing_date) <= julianday('now', '+3 days')
+        AND pipeline_status NOT IN ('Won', 'Lost', 'Passed')
+        AND ${NOT_FIT_REVIEW_SQL} THEN 1 ELSE 0 END), 0) AS closingSoon,
+      COALESCE(SUM(CASE WHEN pipeline_status IN ('Under Review', 'Planned', 'Preparing Bid', 'Submitted')
+        THEN 1 ELSE 0 END), 0) AS inPipeline,
+      COALESCE(SUM(CASE WHEN ${NOT_STAGING_SQL}
+        AND pipeline_status IN ('New Opportunity', 'Watching')
+        AND COALESCE(viewed, 0) = 0
+        AND ${NOT_FIT_REVIEW_SQL} THEN 1 ELSE 0 END), 0) AS unreadInbox
+    FROM tenders
   `
-      )
-      .get() as CountRow
-  ).c;
+    )
+    .get() as { totalTracked: number; closingSoon: number; inPipeline: number; unreadInbox: number };
 
-  // In active pipeline
-  const inPipeline = (
-    db
-      .prepare(
-        `
-    SELECT COUNT(*) as c FROM tenders 
-    WHERE pipeline_status IN ('Under Review', 'Planned', 'Preparing Bid', 'Submitted')
-  `
-      )
-      .get() as CountRow
-  ).c;
-
-  // Unread opportunities currently waiting in Inbox ('New Opportunity' / 'Watching')
-  const unreadInbox = (
-    db
-      .prepare(
-        `
-    SELECT COUNT(*) as c FROM tenders
-    WHERE ${NOT_STAGING_SQL}
-    AND pipeline_status IN ('New Opportunity', 'Watching')
-    AND COALESCE(viewed, 0) = 0
-    AND ${NOT_FIT_REVIEW_SQL}
-  `
-      )
-      .get() as CountRow
-  ).c;
-
-  // Unacknowledged corrigenda
   const unackCorrigenda = (
-    db
-      .prepare(
-        `
-    SELECT COUNT(*) as c FROM corrigendum_logs 
-    WHERE is_acknowledged = 0
-  `
-      )
-      .get() as CountRow
+    db.prepare('SELECT COUNT(*) as c FROM corrigendum_logs WHERE is_acknowledged = 0').get() as CountRow
   ).c;
 
-  // Portals online
-  const totalPortals = (db.prepare('SELECT COUNT(*) as c FROM portal_health').get() as CountRow).c;
-  const onlinePortals = (
-    db.prepare("SELECT COUNT(*) as c FROM portal_health WHERE status = 'online'").get() as CountRow
-  ).c;
-  const hitlRequiredCount = (
-    db.prepare("SELECT COUNT(*) as c FROM portal_health WHERE status = 'hitl_required'").get() as CountRow
-  ).c;
+  const portalCounts = db
+    .prepare(
+      `SELECT COUNT(*) AS totalPortals,
+         COALESCE(SUM(CASE WHEN status = 'online' THEN 1 ELSE 0 END), 0) AS onlinePortals,
+         COALESCE(SUM(CASE WHEN status = 'hitl_required' THEN 1 ELSE 0 END), 0) AS hitlRequiredCount
+       FROM portal_health`
+    )
+    .get() as { totalPortals: number; onlinePortals: number; hitlRequiredCount: number };
 
   return {
-    totalTracked,
-    closingSoon,
-    inPipeline,
-    unreadInbox,
+    ...tenderCounts,
     unackCorrigenda,
-    totalPortals,
-    onlinePortals,
-    hitlRequiredCount,
+    ...portalCounts,
     usdToPkrRate: getUsdToPkrRate(),
     filteredOut: countFilteredTenders(),
     fitCheck: { active: getFitEngine().state === 'ok', review: countReviewTenders() }
@@ -234,7 +157,7 @@ let storageSizeRefresh: Promise<void> | null = null;
 const STORAGE_SIZE_TTL_MS = 5 * 60_000;
 
 /** Re-walks the document folder once (concurrent callers share the walk). */
-export function refreshStorageSizes(): Promise<void> {
+function refreshStorageSizes(): Promise<void> {
   storageSizeRefresh ??= getChildSizesAsync(DOSSIERS_DIR)
     .then(sizes => {
       storageSizeCache = { at: Date.now(), sizes };
@@ -246,7 +169,7 @@ export function refreshStorageSizes(): Promise<void> {
 }
 
 /** Drops the cached folder sizes so the next read walks the folder again. */
-export function invalidateStorageSizes(): void {
+function invalidateStorageSizes(): void {
   storageSizeCache = null;
 }
 

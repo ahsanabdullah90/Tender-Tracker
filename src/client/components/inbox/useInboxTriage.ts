@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
 import type { OpportunityStatus, Tender } from '../../../shared/types';
 import type { TriageContext } from '../../../shared/triageTypes';
 import { errorMessageOf, useToast } from '../../ui';
+import { pipelineStatusLabel } from '../../utils/format';
 
 export type InboxStatusChange = (tenderId: string, status: OpportunityStatus, context?: TriageContext) => Promise<void>;
 
@@ -17,21 +17,26 @@ interface TriageDeps {
   onUndone: (tender: Tender) => void;
 }
 
+/** How long the Undo offer stays up after a Track, Watch or Pass. */
+const TRIAGE_UNDO_MS = 6000;
+
 /**
- * Track / Watch / Pass from the Inbox: moves the selection to the next row, offers a 6-second
- * undo, and rolls the selection back with an error toast if the change fails.
+ * Track / Watch / Pass from the Inbox: moves the selection to the next row, offers Undo in the
+ * app's shared toast (the same one the Pipeline uses), and rolls the selection back with an error
+ * toast if the change fails.
  */
 export function useInboxTriage(deps: TriageDeps) {
   const toast = useToast();
-  const [undoItem, setUndoItem] = useState<{ tender: Tender; status: OpportunityStatus } | null>(null);
-  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(
-    () => () => {
-      if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
-    },
-    []
-  );
+  const undo = async (tender: Tender) => {
+    try {
+      await deps.onStatusChange(tender.id, tender.pipeline_status, deps.contextFor(tender));
+    } catch (err) {
+      toast.error("Couldn't undo the move", errorMessageOf(err));
+      return;
+    }
+    deps.onUndone(tender);
+  };
 
   const act = (tender: Tender, status: OpportunityStatus) => {
     const prevSelectedId = deps.selectedId;
@@ -40,34 +45,21 @@ export function useInboxTriage(deps: TriageDeps) {
     deps.setSelectedId(next ? next.id : null);
     deps.markViewed(tender.id);
 
-    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
-    setUndoItem({ tender, status });
-    undoTimerRef.current = setTimeout(() => setUndoItem(null), 6000);
+    const toastId = `inbox-move-${tender.id}`;
+    toast.success(`Moved to ${pipelineStatusLabel(status)}`, tender.title, {
+      id: toastId,
+      durationMs: TRIAGE_UNDO_MS,
+      action: { label: 'Undo', onClick: () => void undo(tender) }
+    });
 
     const res = deps.onStatusChange(tender.id, status, deps.contextFor(tender));
     if (res && typeof res.then === 'function') {
       void res.catch(err => {
-        if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
-        setUndoItem(null);
         deps.setSelectedId(prevSelectedId);
-        toast.error(`Couldn't move the tender to ${status}`, errorMessageOf(err));
+        toast.error(`Couldn't move the tender to ${pipelineStatusLabel(status)}`, errorMessageOf(err), { id: toastId });
       });
     }
   };
 
-  const handleUndo = async () => {
-    if (!undoItem) return;
-    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
-    const revertedTender = undoItem.tender;
-    setUndoItem(null);
-    try {
-      await deps.onStatusChange(revertedTender.id, revertedTender.pipeline_status, deps.contextFor(revertedTender));
-    } catch (err) {
-      toast.error("Couldn't undo the move", errorMessageOf(err));
-      return;
-    }
-    deps.onUndone(revertedTender);
-  };
-
-  return { act, undoItem, handleUndo };
+  return { act };
 }

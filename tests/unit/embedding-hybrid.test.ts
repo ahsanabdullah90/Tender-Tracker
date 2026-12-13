@@ -11,7 +11,7 @@ import {
   initEmbeddingModel,
   getEmbeddingEngineStatus
 } from '../../src/server/domain/embeddingService.js';
-import { matchTracks } from '../../src/server/scrapers/crawlerEngine.js';
+import { matchTracks } from '../../src/server/domain/trackMatcher.js';
 import { findCanonicalMatch, calculateStringSimilarity } from '../../src/server/services/deduplicator.js';
 import { db, initDatabase, getAllTenders, saveDomainTrack, createManualTender } from '../../src/server/db/index.js';
 import { createApp } from '../../server.js';

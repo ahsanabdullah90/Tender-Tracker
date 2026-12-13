@@ -15,22 +15,24 @@ import {
   isAuctionOrDisposalTender,
   resolvePaginationMaxPages,
   shouldEarlyStopKnownPage,
+  withRetry,
+  isTransientFetchError,
   KnownTenderStopEntry
 } from './scraperUtils.js';
-import { asErrorLike, errorFields, httpStatusError } from '../../shared/errors.js';
+import { asErrorLike, httpStatusError } from '../../shared/errors.js';
 
-export const KP_API_BASE = 'https://mgn1.kp.gov.pk';
+const KP_API_BASE = 'https://mgn1.kp.gov.pk';
 export const KP_TENDERS_API_URL = `${KP_API_BASE}/api/tenders`;
-export const KP_PORTAL_ORIGIN = 'https://kp.gov.pk';
+const KP_PORTAL_ORIGIN = 'https://kp.gov.pk';
 
-export const KP_API_HEADERS: Record<string, string> = {
+const KP_API_HEADERS: Record<string, string> = {
   accept: 'application/json, text/plain, */*',
   'accept-language': 'en-US,en;q=0.9',
   origin: KP_PORTAL_ORIGIN,
   referer: `${KP_PORTAL_ORIGIN}/tenders`
 };
 
-export interface KpMediaFile {
+interface KpMediaFile {
   file_path?: string | null;
   file_name?: string | null;
   mime_type?: string | null;
@@ -38,14 +40,14 @@ export interface KpMediaFile {
   kind?: string | null;
 }
 
-export interface KpCorrigendumRecord {
+interface KpCorrigendumRecord {
   corrigendum_description?: string | null;
   corrigendum_close_date?: string | null;
   corrigendum_created?: string | null;
   corrigendum_document?: string | null;
 }
 
-export interface KpCompanyInfo {
+interface KpCompanyInfo {
   web_site?: string | null;
   domain?: string | null;
   domain_prefix?: string | null;
@@ -326,41 +328,16 @@ export async function fetchKpTendersPage(
   }
 }
 
-const KP_TRANSIENT_STATUSES = new Set([429, 500, 502, 503, 504]);
-
-function isTransientKpError(caught: unknown): boolean {
-  const err = errorFields(caught);
-  const status = Number(err?.statusCode);
-  if (Number.isFinite(status) && KP_TRANSIENT_STATUSES.has(status)) return true;
-  const msg = String(err?.message || '').toLowerCase();
-  return (
-    err?.name === 'AbortError' ||
-    msg.includes('timeout') ||
-    msg.includes('aborted') ||
-    msg.includes('econnreset') ||
-    msg.includes('etimedout') ||
-    msg.includes('fetch failed')
-  );
-}
-
 async function fetchKpTendersPageWithRetry(
   pageNumber: number,
   timeoutMs: number,
   maxRetries: number = 2
 ): ReturnType<typeof fetchKpTendersPage> {
-  let attempt = 0;
-  while (true) {
-    try {
-      return await fetchKpTendersPage(pageNumber, timeoutMs);
-    } catch (errCaught) {
-      const err = asErrorLike(errCaught);
-      if (attempt >= maxRetries || !isTransientKpError(err)) {
-        throw err;
-      }
-      attempt++;
-      await new Promise(resolve => setTimeout(resolve, 250 * attempt));
-    }
-  }
+  return withRetry(() => fetchKpTendersPage(pageNumber, timeoutMs), {
+    maxRetries,
+    isTransient: isTransientFetchError,
+    delayMs: attempt => 250 * attempt
+  });
 }
 
 /**

@@ -88,7 +88,7 @@ function normalizeBaseUrl(url: string): string {
 
 const STATUS_CHIP_CLASS = 'shrink-0 whitespace-nowrap';
 
-export function connectionStatusChip(summary: AiConnectionSummary | undefined) {
+function connectionStatusChip(summary: AiConnectionSummary | undefined) {
   if (summary?.status === 'connected')
     return (
       <Chip tone="ok" className={STATUS_CHIP_CLASS}>

@@ -7,14 +7,14 @@ import { db } from '../connection.js';
  *   - it was deleted (or last re-sighted) less than SUPPRESSION_MIN_RETENTION_DAYS ago.
  * The ingest check and the retention cleanup share these constants so they can never disagree.
  */
-export const SUPPRESSION_CLOSING_GRACE_DAYS = 7;
-export const SUPPRESSION_MIN_RETENTION_DAYS = 90;
+const SUPPRESSION_CLOSING_GRACE_DAYS = 7;
+const SUPPRESSION_MIN_RETENTION_DAYS = 90;
 /**
  * An undated suppression lapses this many days after the portal last listed the tender. Each
  * sighting refreshes it, so a stale notice the portal keeps listing stays suppressed, but no
  * record is permanent (docs/16 A2, B8).
  */
-export const SUPPRESSION_UNDATED_RETENTION_DAYS = 120;
+const SUPPRESSION_UNDATED_RETENTION_DAYS = 120;
 
 export type SuppressionReason = 'user' | 'auto-expired' | 'stale' | 'no-track-match' | 'legacy';
 

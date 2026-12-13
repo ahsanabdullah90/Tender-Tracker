@@ -2,7 +2,7 @@ import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../server.js';
 import { db, initDatabase, setAppSetting } from '../../src/server/db/index.js';
-import { setTextAiFetchForTests } from '../../src/server/services/textAiClient.js';
+import { setTextAiFetchForTests } from '../../src/server/services/textAiState.js';
 import { resetTenderFitStateForTests } from '../../src/server/services/tenderFit.js';
 import { DEFAULT_FIT_PROFILE } from '../../src/shared/tenderFit.js';
 

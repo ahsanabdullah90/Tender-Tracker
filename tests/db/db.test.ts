@@ -24,6 +24,7 @@ import {
   getUnacknowledgedCorrigenda,
   acknowledgeCorrigendum,
   getKpiStats,
+  getDesktopAlertSummary,
   backupDatabase,
   backupNow,
   listBackups,
@@ -712,6 +713,23 @@ describe('Database and Repository Layer', () => {
       const stats = getKpiStats();
       expect(stats.closingSoon).toBe(0);
       expect(stats.inPipeline).toBe(0);
+    });
+
+    it('desktop alert summary counts every match even when the lists stop at 10 (DA-14)', () => {
+      const soon = new Date(Date.now() + 6 * 60 * 60 * 1000).toISOString();
+      const insert = db.prepare(
+        `INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url, closing_date, pipeline_status, match_score, ingestion_status)
+         VALUES (?, ?, 'epads', 'PPRA', ?, 'Org', ?, ?, ?, 95, 'ready')`
+      );
+      for (let i = 0; i < 12; i++) {
+        insert.run(`alert-new-${i}`, `alert-new-${i}`, `New ${i}`, `http://n${i}`, null, 'New Opportunity');
+        insert.run(`alert-urgent-${i}`, `alert-urgent-${i}`, `Urgent ${i}`, `http://u${i}`, soon, 'Preparing Bid');
+      }
+      const summary = getDesktopAlertSummary();
+      expect(summary.highMatch).toHaveLength(10);
+      expect(summary.highMatchNewCount).toBe(12);
+      expect(summary.urgent24h).toHaveLength(10);
+      expect(summary.urgent24hCount).toBe(12);
     });
 
     it('HLT-4: counts online portals in KPI stats and excludes selector_broken portals', () => {

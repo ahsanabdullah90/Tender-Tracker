@@ -3,35 +3,41 @@ import { Request, Response, Router } from 'express';
 import { getValidatedQuery, sendError, validateQuery, type InferSchema } from './routeUtils.js';
 import { getAllTenders, getTenderById } from '../db/index.js';
 import { generateTenderIcs } from '../services/calendarExport.js';
-import { isInboxTenderStatus } from '../../shared/types.js';
+import { isInboxTenderStatus, type Tender } from '../../shared/types.js';
 import { isReviewTender } from '../../shared/tenderFit.js';
 import { exportCsvQuerySchema, exportIcsQuerySchema } from './systemSchemas.js';
+
+/**
+ * One definition of the export scopes for CSV and calendar files: `inbox` is the Inbox stages
+ * (New Opportunity, Watching) minus the fit-check Review list; `pipeline` is every later stage
+ * except Passed. Any other scope keeps every tender.
+ */
+function matchesExportScope(t: Tender, scope: string | undefined): boolean {
+  if (scope === 'inbox') return isInboxTenderStatus(t.pipeline_status) && !isReviewTender(t);
+  if (scope === 'pipeline') return !isInboxTenderStatus(t.pipeline_status) && t.pipeline_status !== 'Passed';
+  return true;
+}
 
 export function registerExportRoutes(router: Router): void {
   // 2. Export Tenders to CSV
   router.get('/export/csv', validateQuery(exportCsvQuerySchema), (_req, res) => {
     const query = getValidatedQuery<InferSchema<typeof exportCsvQuerySchema>>(res);
-    let tenders = getAllTenders({
+    // Inbox only: watchingOnly=true keeps Watching, false keeps New Opportunity, absent keeps both.
+    const inboxStatus =
+      query.watchingOnly === true ? 'Watching' : query.watchingOnly === false ? 'New Opportunity' : null;
+    const tenders = getAllTenders({
       track: query.track,
       portalId: query.portal || query.portalId,
       status: query.status,
       search: query.search,
       bookmarkedOnly: query.bookmarkedOnly,
       corrigendumOnly: query.corrigendumOnly
-    });
-    if (query.scope === 'inbox') {
-      tenders = tenders.filter(t => isInboxTenderStatus(t.pipeline_status) && !isReviewTender(t));
-      if (query.watchingOnly) {
-        tenders = tenders.filter(t => t.pipeline_status === 'Watching');
-      } else {
-        tenders = tenders.filter(t => t.pipeline_status === 'New Opportunity' || query.watchingOnly === undefined);
-      }
-      if (query.unreadOnly) {
-        tenders = tenders.filter(t => t.viewed === 0);
-      }
-    } else if (query.scope === 'pipeline') {
-      tenders = tenders.filter(t => !isInboxTenderStatus(t.pipeline_status) && t.pipeline_status !== 'Passed');
-    }
+    }).filter(
+      t =>
+        matchesExportScope(t, query.scope) &&
+        (query.scope !== 'inbox' ||
+          ((!inboxStatus || t.pipeline_status === inboxStatus) && (!query.unreadOnly || t.viewed === 0)))
+    );
 
     const headers = [
       'Reference No',
@@ -108,12 +114,7 @@ export function registerExportRoutes(router: Router): void {
     }
 
     const scope = query.scope ?? 'pipeline';
-    let tenders = getAllTenders({});
-    if (scope === 'pipeline') {
-      tenders = tenders.filter(t => t.pipeline_status !== 'New Opportunity' && t.pipeline_status !== 'Passed');
-    } else if (scope === 'inbox') {
-      tenders = tenders.filter(t => isInboxTenderStatus(t.pipeline_status) && !isReviewTender(t));
-    }
+    const tenders = getAllTenders({}).filter(t => matchesExportScope(t, scope));
     const ics = generateTenderIcs(tenders, `Tender Tracker (${scope})`);
     res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="tender-tracker-${scope}.ics"`);

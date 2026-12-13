@@ -13,7 +13,7 @@ export interface ChangedDate {
   newIso: string;
 }
 
-export interface ChangedValue {
+interface ChangedValue {
   oldValue: string | null;
   newValue: string;
 }

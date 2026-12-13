@@ -9,7 +9,7 @@ import type { PortalWithSession } from './types.js';
  * Checks whether HTML represents a hard Cloudflare / FortiWeb WAF block page
  * (not an interactive Turnstile / JS verification challenge).
  */
-export function isHardWafBlockHtml(html: string): boolean {
+function isHardWafBlockHtml(html: string): boolean {
   return (
     html.includes('Attention Required! | Cloudflare') ||
     /Why have I been blocked\?|Cloudflare Ray ID:[\s\S]{0,200}blocked/i.test(html) ||
@@ -86,7 +86,7 @@ export function detectHtmlAccessBlock(
 /**
  * Locates the matching row or card container for a tender when its direct_url points at a shared listing page.
  */
-export function findListingRowContainer($: cheerio.CheerioAPI, tender: Tender): cheerio.Cheerio<AnyNode> | null {
+function findListingRowContainer($: cheerio.CheerioAPI, tender: Tender): cheerio.Cheerio<AnyNode> | null {
   let matchingContainer: cheerio.Cheerio<AnyNode> | null = null;
   $('tr, .job-post-item, .tender-card, .card, article').each((_, el) => {
     const hasNestedRow = $(el).find('tr, .job-post-item, .tender-card').length > 0;

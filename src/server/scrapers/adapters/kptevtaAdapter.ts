@@ -105,7 +105,7 @@ export function parseKpTevtaWpPost(post: KpTevtaWpPost, portal: PortalDefinition
     directUrl,
     publishDate,
     closingDate: explicitClosing,
-    description: contentText ? `${title} â€” ${contentText}`.slice(0, 400) : title,
+    description: contentText ? `${title} — ${contentText}`.slice(0, 400) : title,
     attachmentUrls
   };
 }

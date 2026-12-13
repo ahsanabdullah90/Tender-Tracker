@@ -53,7 +53,7 @@ The server responds with `application/json` unless streaming files or Server-Sen
   - Composable `v.*` builders (`v.string`, `v.nonEmptyString`, `v.boolean`, `v.queryBoolean`, `v.number`, `v.oneOf`, `v.array`, `v.externalHttpUrl`, `v.isoOrParsableDate`, `v.optional`, `v.nullable`, `v.nullish`, `v.object`, `v.anyObject`) validate plain objects, strip unknown keys, reject stringified JSON booleans (`"false"`), guard numeric coercion (`NaN`/`Infinity`/empty strings), and enforce `SEC-5` SSRF checks via `validateExternalHttpUrl`.
   - Express middlewares `validateBody(schema)` (storing sanitized input on `res.locals.validatedBody` and `req.body`) and `validateQuery(schema)` (storing parsed query values on `res.locals.validatedQuery` without mutating `req.query`) forward failures to Express `errorHandler` via `AppHttpError.validation`, accessed inside handlers via `getValidatedBody` and `getValidatedQuery`.
 - **Intentional Non-Envelope Domain Outcomes**:
-  - **HTTP `200 OK` `{ success: false, message? }` domain results**: `PATCH`/`POST /api/tenders/:id/bookmark` (when tender ID is missing), `POST /api/portals/:portalId/heal` (when auto-discovery finds no valid tender listing page), and `POST /api/portals/:portalId/credentials` (when automated portal login authentication rejects the credentials).
+  - **HTTP `200 OK` `{ success: false, message? }` domain results**: `POST /api/portals/:portalId/heal` (when auto-discovery finds no valid tender listing page), and `POST /api/portals/:portalId/credentials` (when automated portal login authentication rejects the credentials).
   - **Plain-text file-serving guard (`GET /api/dossiers/:tenderId/:filename`)**: Returns plain-text `400` (`Invalid dossier path`) on path-traversal rejections and `404` (`Dossier file not found on disk`) when the cached file is absent.
 
 ---
@@ -218,8 +218,7 @@ Scanned listings the keyword rules kept out of the Inbox (`MATCH-7`, table `filt
 Saves operator notes on a specific tender.
 
 - **Request Body**: `{"notes": "Follow up with procurement officer."}`
-- **Response**: `200 OK`.
-- `POST /api/tenders/:id/notes` is an alias with the same body and response.
+- **Response**: `200 OK`; `404` for an unknown tender.
 
 ### `PATCH /api/tenders/:id/result-date`
 
@@ -232,7 +231,7 @@ Sets or clears the expected award announcement date.
 
 Toggles the starred/bookmarked state.
 
-- **Response**: `200 OK` with updated status.
+- **Response**: `200 OK` with updated status; `404` for an unknown tender.
 
 ### `PATCH /api/tenders/:id/viewed`
 
@@ -344,7 +343,7 @@ Downloads a CSV export formatted with UTF-8 BOM for Microsoft Excel, prefixing l
 - **Query Parameters**:
   - `scope` _(optional)_: `'inbox'` (`New Opportunity` & `Watching`), `'pipeline'` (active bids in work), or omit/`'all'` for all.
   - `track`, `status`, `search`, `bookmarkedOnly`, `corrigendumOnly`, `unreadOnly`, `watchingOnly`.
-- The Inbox scope of the CSV and calendar exports leaves out tenders in Review.
+- The CSV and calendar exports share one scope rule: the Inbox scope leaves out tenders in Review, and the Pipeline scope is every stage after the Inbox except `Passed` (so `Watching` is never in it).
 - **Response**: `200 OK` with `Content-Type: text/csv; charset=utf-8`.
 
 ---

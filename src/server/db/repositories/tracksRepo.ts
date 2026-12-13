@@ -12,7 +12,7 @@ import {
 import type { CountRow, DomainTrackRow } from '../rowTypes.js';
 import { reScoreTendersAgainstTracks } from './trackRescoreRepo.js';
 import { normalizeKeywordList, parseTrackRow } from './trackRulesRepo.js';
-export { reScoreTendersAgainstTracks, type RescoreResult } from './trackRescoreRepo.js';
+export { reScoreTendersAgainstTracks } from './trackRescoreRepo.js';
 
 export interface TrackEmbeddingBackfillRow {
   id: string;

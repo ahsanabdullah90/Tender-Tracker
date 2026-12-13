@@ -5,7 +5,7 @@ import type { Request, Response, NextFunction } from 'express';
 import { LOGS_DIR } from '../db/connection.js';
 import type { SessionLogMeta } from '../../shared/types.js';
 
-export const MAX_RETAINED_SESSIONS = 3;
+const MAX_RETAINED_SESSIONS = 3;
 
 export type LogLevel = 'INFO' | 'WARN' | 'ERROR' | 'DEBUG' | 'HTTP' | 'FATAL';
 
@@ -71,7 +71,7 @@ export function formatLogEntry(level: LogLevel, args: unknown[]): string {
 /**
  * Writes directly to the active session log file
  */
-export function writeToSessionLog(level: LogLevel, args: unknown[]): void {
+function writeToSessionLog(level: LogLevel, args: unknown[]): void {
   if (!currentSessionFullPath) return;
   try {
     const entry = formatLogEntry(level, args);

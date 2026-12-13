@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Archive, Calendar, Trash2, Undo2 } from 'lucide-react';
+import React, { useCallback, useMemo, useState } from 'react';
+import { Archive, Calendar, Trash2 } from 'lucide-react';
 import {
   Tender,
   CorrigendumLog,
@@ -34,10 +34,11 @@ import { STAGES, computePipelineAnalytics, stageOf } from './pipeline/pipelineMo
 import { useHydratedTender } from './pipeline/useHydratedTender';
 import { Board, PipelineSkeleton } from './pipeline/PipelineBoard';
 import { Gantt } from './pipeline/PipelineGantt';
-export { BOARD_COLUMNS, bidValueSummary, winRate } from './pipeline/pipelineModel';
-export { GANTT_RANGES } from './pipeline/PipelineGantt';
 
 type View = 'board' | 'gantt';
+
+/** The Pass undo window: the server keeps a passed bid's cached files this long. */
+const PASS_UNDO_MS = 120_000;
 
 /** A PKR total, or the shared empty value when nothing is valued yet. */
 const valueOrEmpty = (pkr: number) => (pkr > 0 ? formatPkrCompact(pkr) : EMPTY_VALUE);
@@ -78,8 +79,6 @@ export function PipelineScreen(props: PipelineScreenProps) {
   const [lostTarget, setLostTarget] = useState<Tender | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Tender | null>(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
-  const [lastPassed, setLastPassed] = useState<{ tender: Tender; previousStatus: OpportunityStatus } | null>(null);
-  const passUndoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const toast = useToast();
 
@@ -99,6 +98,23 @@ export function PipelineScreen(props: PipelineScreenProps) {
           props.onStatusChange(tender.id, from).then(
             () => toast.info(`Moved back to ${labelOf(from)}`, tender.title, { id: `pipeline-move-${tender.id}` }),
             err => toast.error("Couldn't undo the move", errorMessageOf(err))
+          );
+        }
+      }
+    });
+  };
+
+  /** After a Pass: Restore stays offered for 2 minutes, before the cached files are deleted. */
+  const announcePass = (tender: Tender, from: OpportunityStatus) => {
+    toast.success('Passed', `. Restore within 2 minutes, before cached files are deleted.`, {
+      id: `pipeline-move-${tender.id}`,
+      durationMs: PASS_UNDO_MS,
+      action: {
+        label: `Restore to ${labelOf(from)}`,
+        onClick: () => {
+          props.onStatusChange(tender.id, from).then(
+            () => setOpenId(tender.id),
+            err => toast.error("Couldn't restore the tender", errorMessageOf(err))
           );
         }
       }
@@ -143,12 +159,6 @@ export function PipelineScreen(props: PipelineScreenProps) {
   );
   const openCard = useCallback((tender: Tender) => setOpenId(tender.id), []);
   const requestDeleteCard = useCallback((tender: Tender) => setDeleteTarget(tender), []);
-
-  useEffect(() => {
-    return () => {
-      if (passUndoTimerRef.current) clearTimeout(passUndoTimerRef.current);
-    };
-  }, []);
 
   // A new focus request (Today, command palette) opens that card.
   useResetOnChange(props.focusId, focusId => {
@@ -307,41 +317,6 @@ export function PipelineScreen(props: PipelineScreenProps) {
         ]}
       />
 
-      {lastPassed && (
-        <div
-          role="status"
-          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface-2 px-4 py-2.5 text-xs"
-        >
-          <span>
-            Passed <strong className="font-semibold text-ink">{lastPassed.tender.title}</strong>. Undo within 2 minutes
-            before cached files are deleted.
-          </span>
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={async () => {
-                const restore = lastPassed;
-                if (passUndoTimerRef.current) clearTimeout(passUndoTimerRef.current);
-                setLastPassed(null);
-                try {
-                  await props.onStatusChange(restore.tender.id, restore.previousStatus);
-                } catch (err) {
-                  toast.error("Couldn't restore the tender", errorMessageOf(err));
-                  return;
-                }
-                setOpenId(restore.tender.id);
-              }}
-            >
-              <Undo2 className="h-3.5 w-3.5" /> Restore to {lastPassed.previousStatus}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setLastPassed(null)}>
-              Dismiss
-            </Button>
-          </div>
-        </div>
-      )}
-
       {loadState === 'loading' || loadState === 'idle' ? (
         <PipelineSkeleton />
       ) : loadState === 'error' ? (
@@ -415,12 +390,7 @@ export function PipelineScreen(props: PipelineScreenProps) {
             await props.onStatusChange(tenderId, 'Passed');
             setOpenId(null);
             setPassTarget(null);
-            if (passUndoTimerRef.current) clearTimeout(passUndoTimerRef.current);
-            setLastPassed({ tender: passedTender, previousStatus: passedTender.pipeline_status });
-            passUndoTimerRef.current = setTimeout(() => {
-              passUndoTimerRef.current = null;
-              setLastPassed(null);
-            }, 120_000);
+            announcePass(passedTender, passedTender.pipeline_status);
           }}
         />
       )}

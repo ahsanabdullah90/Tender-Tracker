@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Tender, CorrigendumLog, DocumentQueueStatus, isInboxTenderStatus } from '../../../shared/types';
-import { Button, DetailModal, errorMessageOf } from '../../ui';
+import { Button, DetailModal, errorMessageOf, useToast } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { pipelineStatusLabel } from '../../utils/format';
 import { Detail } from './Detail';
@@ -36,6 +36,7 @@ export function StandaloneTenderDetail({
   onTenderUpdated?: (tender: Tender) => void;
   onTenderDeleted?: (tenderId: string) => void;
 }) {
+  const toast = useToast();
   const [loaded, setLoaded] = useState<{ id: string; tender: Tender | null; error: string | null } | null>(null);
 
   useEffect(() => {
@@ -63,7 +64,7 @@ export function StandaloneTenderDetail({
       const data = await apiMutate<{ is_bookmarked: number }>(`/api/tenders/${tender.id}/bookmark`, 'PATCH');
       updateTender({ ...tender, is_bookmarked: data.is_bookmarked });
     } catch (err) {
-      console.error('Failed to toggle bookmark:', err);
+      toast.error("Couldn't change the bookmark", errorMessageOf(err));
     }
   };
 

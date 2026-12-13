@@ -3,10 +3,10 @@ import { BPPRA_REPORT_API_BASE, BppraDetailMeta, normalizeBppraUrl } from './bpp
 /** Deterministic parsers for the BPPRA NIT, RFP and PQN report APIs (bid brief, FTS text, BOQ link, corrigenda). */
 
 /** One object from a BPPRA report API payload. Values are untrusted JSON; read them via cleanText/Number. */
-export type BppraJsonRow = Record<string, unknown>;
+type BppraJsonRow = Record<string, unknown>;
 
 /** Narrows an untrusted payload to a {@link BppraJsonRow}, or null when it is not a plain object. */
-export function asJsonRow(val: unknown): BppraJsonRow | null {
+function asJsonRow(val: unknown): BppraJsonRow | null {
   return val && typeof val === 'object' && !Array.isArray(val) ? (val as BppraJsonRow) : null;
 }
 
@@ -14,7 +14,7 @@ export function asJsonRow(val: unknown): BppraJsonRow | null {
  * Decodes a BPPRA array field, which may arrive as an array, a JSON string, or a JSON string wrapped in a
  * one-element array. Elements are returned as-is (callers skip non-objects).
  */
-export function parseJsonArrayField(val: unknown): BppraJsonRow[] {
+function parseJsonArrayField(val: unknown): BppraJsonRow[] {
   let cur: unknown = val;
   for (let depth = 0; depth < 3; depth++) {
     if (typeof cur === 'string') {
@@ -45,11 +45,11 @@ export function parseJsonArrayField(val: unknown): BppraJsonRow[] {
   return Array.isArray(cur) ? (cur as BppraJsonRow[]) : [];
 }
 
-export function cleanText(val: unknown): string {
+function cleanText(val: unknown): string {
   return typeof val === 'string' ? val.replace(/\s+/g, ' ').trim() : '';
 }
 
-export function pushUnique(arr: string[], value: string) {
+function pushUnique(arr: string[], value: string) {
   const clean = value.replace(/\s+/g, ' ').trim();
   if (!clean) return;
   if (!arr.some(existing => existing.toLowerCase() === clean.toLowerCase())) {
@@ -57,7 +57,7 @@ export function pushUnique(arr: string[], value: string) {
   }
 }
 
-export function resolveBoqPdfUrl(attachDoc: string): string | null {
+function resolveBoqPdfUrl(attachDoc: string): string | null {
   if (!attachDoc || !/\.pdf$/i.test(attachDoc)) return null;
   return /^https?:\/\//i.test(attachDoc)
     ? normalizeBppraUrl(attachDoc)
@@ -92,7 +92,7 @@ const CORRIGENDUM_DOC_KEYS = [
   'DocumentUrl'
 ] as const;
 
-export function extractBppraCorrigendumUrls(corrigenda: BppraJsonRow[]): string[] {
+function extractBppraCorrigendumUrls(corrigenda: BppraJsonRow[]): string[] {
   const urls: string[] = [];
   for (const row of corrigenda) {
     if (!row || typeof row !== 'object') continue;
@@ -113,7 +113,7 @@ function combineAttachmentUrls(boqPdfUrl: string | null, extraUrls: string[]): s
   return out;
 }
 
-export function extractBppraEligibility(eligibility: BppraJsonRow[]): {
+function extractBppraEligibility(eligibility: BppraJsonRow[]): {
   requiredRegistrations: string[];
   requiredExperience: string | null;
   eligibilityTextLines: string[];

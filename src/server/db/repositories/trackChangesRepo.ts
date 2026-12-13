@@ -23,7 +23,7 @@ import { prepareActiveTracks, type ActiveTrackInput } from '../../domain/trackMa
 /** Tenders listed on each side of a preview; the counts are always complete. */
 export const KEYWORD_PREVIEW_LIMIT = 100;
 /** History entries kept; older ones are pruned. */
-export const KEYWORD_HISTORY_KEEP = 200;
+const KEYWORD_HISTORY_KEEP = 200;
 
 /** A keyword change that cannot be applied; `statusCode` is the HTTP status to answer with. */
 export class KeywordChangeError extends Error {

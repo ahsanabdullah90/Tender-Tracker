@@ -76,6 +76,9 @@ describe('Display size preference', () => {
     expect(document.documentElement).toHaveAttribute('data-display-size', 'large');
     expect(localStorage.getItem(DISPLAY_SIZE_KEY)).toBe('large');
 
+    await user.click(screen.getByRole('radio', { name: 'Extra large' }));
+    expect(document.documentElement).toHaveAttribute('data-display-size', 'xlarge');
+
     await user.click(screen.getByRole('radio', { name: 'Default' }));
     expect(document.documentElement).not.toHaveAttribute('data-display-size');
   });
@@ -85,13 +88,19 @@ describe('Display size preference', () => {
       const m = css.match(new RegExp(`html\\[data-display-size='${size}'\\]\\s*\\{\\s*font-size:\\s*([\\d.]+)%`));
       return m ? Number(m[1]) / 100 : NaN;
     };
-    const rootPx = { compact: 16 * pct('compact'), default: 16, large: 16 * pct('large') };
+    const rootPx = {
+      compact: 16 * pct('compact'),
+      default: 16,
+      large: 16 * pct('large'),
+      xlarge: 16 * pct('xlarge')
+    };
 
-    it('sizes body text in rem so it maps to 13 / 14 / 16px', () => {
+    it('sizes body text in rem so it maps to 13 / 14 / 16 / 18px', () => {
       expect(css).toMatch(/body\s*\{[^}]*font-size:\s*0\.875rem/);
       expect(rootPx.compact * 0.875).toBeCloseTo(13, 1);
       expect(rootPx.default * 0.875).toBeCloseTo(14, 5);
       expect(rootPx.large * 0.875).toBeCloseTo(16, 1);
+      expect(rootPx.xlarge * 0.875).toBeCloseTo(18, 1);
     });
 
     it('never renders the smallest text below 11px, even at Compact', () => {

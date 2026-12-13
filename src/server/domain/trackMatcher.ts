@@ -42,7 +42,7 @@ export interface MatchableItem {
 }
 
 /** Prefix of the tag stored in `matched_keywords` for a similarity-only match. */
-export const SEMANTIC_TAG_PREFIX = '✨ Semantic';
+const SEMANTIC_TAG_PREFIX = '✨ Semantic';
 const isSemanticTag = (k: string) => k.startsWith(SEMANTIC_TAG_PREFIX);
 
 const DEFAULT_PORTAL_NAMES = new Set(PORTAL_DEFINITIONS.map(p => p.name.toLowerCase()));

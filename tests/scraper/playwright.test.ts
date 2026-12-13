@@ -4,7 +4,6 @@ import path from 'path';
 import {
   launchLocalBrowserHITL,
   verifyPortalHITL,
-  verifyAndResumePortal,
   defaultImportPlaywright,
   defaultPlaywrightManager
 } from '../../src/server/scrapers/playwrightEngine.js';
@@ -89,7 +88,7 @@ describe('playwrightEngine & HITL orchestration', () => {
     expect(result.message).toBeDefined();
   });
 
-  it('resumes portal status to online and clears error message on verifyPortalHITL / verifyAndResumePortal', () => {
+  it('resumes portal status to online and clears error message on verifyPortalHITL', () => {
     updatePortalHealth('epms_ppra', {
       status: 'hitl_required',
       last_error_message: 'Verification challenge'
@@ -106,7 +105,7 @@ describe('playwrightEngine & HITL orchestration', () => {
     expect(after?.last_error_message).toBeNull();
 
     updatePortalHealth('epms_ppra', { status: 'hitl_required', last_error_message: 'Challenge 2' });
-    expect(verifyAndResumePortal('epms_ppra')).toBe(true);
+    expect(verifyPortalHITL('epms_ppra')).toBe(true);
     expect(getPortalHealthList().find(p => p.portal_id === 'epms_ppra')?.status).toBe('online');
   });
 

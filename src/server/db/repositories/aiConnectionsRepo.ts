@@ -17,13 +17,13 @@ import {
 import { db } from '../connection.js';
 import { getAppSetting, memoizeUntilWrite, setAppSetting } from './appSettingsRepo.js';
 
-export const DEFAULT_DEEPSEEK_BASE_URL = DEEPSEEK_BASE_URL;
-export const DEFAULT_DEEPSEEK_MODEL = DEEPSEEK_V4_DEFAULT_MODEL;
-export const DEFAULT_ANTHROPIC_BASE_URL = ANTHROPIC_BASE_URL;
-export const DEFAULT_ANTHROPIC_MODEL = CLAUDE_DEFAULT_MODEL;
+const DEFAULT_DEEPSEEK_BASE_URL = DEEPSEEK_BASE_URL;
+const DEFAULT_DEEPSEEK_MODEL = DEEPSEEK_V4_DEFAULT_MODEL;
+const DEFAULT_ANTHROPIC_BASE_URL = ANTHROPIC_BASE_URL;
+const DEFAULT_ANTHROPIC_MODEL = CLAUDE_DEFAULT_MODEL;
 
 /** Where a connection's key comes from: saved in the app, or the `.env` fallback. */
-export type AiKeySource = 'own' | 'env' | null;
+type AiKeySource = 'own' | 'env' | null;
 
 export interface AiConnectionConfig {
   provider: AiProviderId;
@@ -43,8 +43,8 @@ const SETTING_KEYS = {
   gemini: { key: 'gemini_api_key', model: 'gemini_model', env: 'GEMINI_API_KEY', envModel: undefined },
   openai_compat: { key: 'openai_compat_api_key', model: 'openai_compat_model', env: undefined, envModel: undefined }
 } as const;
-export const OPENAI_COMPAT_BASE_URL_KEY = 'openai_compat_base_url';
-export const ANTHROPIC_WORKSPACE_ID_KEY = 'anthropic_workspace_id';
+const OPENAI_COMPAT_BASE_URL_KEY = 'openai_compat_base_url';
+const ANTHROPIC_WORKSPACE_ID_KEY = 'anthropic_workspace_id';
 
 /** Saved Anthropic workspace ID ('' when none). */
 export function getAnthropicWorkspaceId(): string {
@@ -94,7 +94,7 @@ export function getAnthropicConfig(): AiConnectionConfig {
   };
 }
 
-export function getOpenAiCompatConfig(): AiConnectionConfig {
+function getOpenAiCompatConfig(): AiConnectionConfig {
   const baseUrl = (getAppSetting(OPENAI_COMPAT_BASE_URL_KEY) || '').trim().replace(/\/+$/, '');
   const key = resolveKey('openai_compat');
   // A key without an endpoint has nowhere to go, so the connection counts as not connected.

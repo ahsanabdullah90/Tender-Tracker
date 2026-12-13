@@ -41,7 +41,7 @@ export interface VisionConfigOverride {
 // ---------------------------------------------------------------------------
 
 /** Media types Claude accepts as `image` (PNG/JPEG/WebP) or `document` (PDF) content blocks. */
-export const ANTHROPIC_VISION_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'] as const;
+const ANTHROPIC_VISION_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'] as const;
 export type AnthropicVisionMimeType = (typeof ANTHROPIC_VISION_MIME_TYPES)[number];
 
 /** Anthropic caps a request at 32 MB; leave headroom for the prompt and JSON envelope. */
@@ -230,13 +230,13 @@ export async function callAnthropicVisionExtraction(
 // OpenAI-Compatible Vision (DeepSeek Flash, OpenCode Go MiMo, OpenAI, OpenRouter)
 // ---------------------------------------------------------------------------
 
-export const OPENAI_VISION_IMAGE_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const;
-export type OpenAiVisionImageMimeType = (typeof OPENAI_VISION_IMAGE_MIME_TYPES)[number];
+const OPENAI_VISION_IMAGE_MIME_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const;
+type OpenAiVisionImageMimeType = (typeof OPENAI_VISION_IMAGE_MIME_TYPES)[number];
 
 const OPENAI_VISION_MAX_BYTES = 20 * 1024 * 1024;
 const KNOWN_OPENAI_VISION_MODEL_RX = /^(?:deepseek-flash|deepseek-v4\.1-flash|gpt-4o|gpt-4\.1|gpt-5|mimo|.*vision)/i;
 
-export function normalizeOpenAiVisionImageMime(mimeType: string): OpenAiVisionImageMimeType | null {
+function normalizeOpenAiVisionImageMime(mimeType: string): OpenAiVisionImageMimeType | null {
   const clean = (mimeType || '').split(';')[0].trim().toLowerCase();
   const mapped = clean === 'image/jpg' || clean === 'image/pjpeg' ? 'image/jpeg' : clean;
   return (OPENAI_VISION_IMAGE_MIME_TYPES as readonly string[]).includes(mapped)

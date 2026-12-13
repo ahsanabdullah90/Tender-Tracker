@@ -11,13 +11,7 @@ import { apiMutate } from '../../utils/apiClient';
 import { useLatestRef } from '../../utils/hooks';
 import { asList } from '../../utils/format';
 import { DeleteTenderModal } from './DeleteTenderModal';
-import {
-  deadlineProvenance,
-  getTenderDocProcessingState,
-  hasAutoFetchableDocuments,
-  humanReviewReason,
-  useTick
-} from './detailHelpers';
+import { deadlineProvenance, getTenderDocProcessingState, hasAutoFetchableDocuments } from './detailHelpers';
 import { DetailHeader } from './DetailHeader';
 import { ComplianceGapSection } from './ComplianceGapSection';
 import { ProposalStudioSection } from './ProposalStudioSection';
@@ -25,14 +19,13 @@ import { TenderChatSection } from './TenderChatSection';
 import { AmendmentsBanner } from './AmendmentsBanner';
 import { TenderChangeHistory } from '../alerts/TenderChangeHistory';
 import { DetailOverview, type NoteSaveState } from './DetailOverview';
-import { useTenderActions, readMutationError } from './tenderActions';
+import { createDetailActions, readMutationError } from './tenderActions';
 
 /** Stages where the Gaps & team and Proposal Studio tabs apply. */
-export { asList };
-export { useTick, deadlineProvenance, humanReviewReason, getTenderDocProcessingState };
+export { getTenderDocProcessingState };
 
 /** How long a tender must stay selected before its documents are fetched automatically (CL-6). */
-export const AUTO_FETCH_DWELL_MS = 700;
+const AUTO_FETCH_DWELL_MS = 700;
 
 interface DetailProps {
   tender: Tender;
@@ -192,23 +185,30 @@ export function Detail({
 
   const amendments = corrigenda.filter(c => c.tender_id === currentTender.id);
 
+  /** Saves notes for `targetId` unless already saved; shared by the debounce and the explicit saves. */
+  const persistNotes = useCallback(
+    async (targetId: string, value: string) => {
+      if (value === lastSavedNotesRef.current) return;
+      setNoteState('saving');
+      try {
+        await onSaveNotesRef.current(targetId, value);
+        if (prevTenderIdRef.current === targetId) {
+          lastSavedNotesRef.current = value;
+          setNoteState('saved');
+        }
+      } catch {
+        if (prevTenderIdRef.current === targetId) {
+          hasPendingNotesRef.current = true;
+          setNoteState('failed');
+        }
+      }
+    },
+    [onSaveNotesRef]
+  );
+
   const saveNotes = async (notesToSave: string = notes) => {
-    const targetId = currentTender.id;
     hasPendingNotesRef.current = false;
-    if (notesToSave === lastSavedNotesRef.current) return;
-    setNoteState('saving');
-    try {
-      await onSaveNotesRef.current(targetId, notesToSave);
-      if (prevTenderIdRef.current === targetId) {
-        lastSavedNotesRef.current = notesToSave;
-        setNoteState('saved');
-      }
-    } catch {
-      if (prevTenderIdRef.current === targetId) {
-        hasPendingNotesRef.current = true;
-        setNoteState('failed');
-      }
-    }
+    await persistNotes(currentTender.id, notesToSave);
   };
 
   useEffect(() => {
@@ -217,25 +217,10 @@ export function Detail({
     const pendingValue = notes;
     const timer = setTimeout(() => {
       hasPendingNotesRef.current = false;
-      void (async () => {
-        if (pendingValue === lastSavedNotesRef.current) return;
-        setNoteState('saving');
-        try {
-          await onSaveNotesRef.current(targetId, pendingValue);
-          if (prevTenderIdRef.current === targetId) {
-            lastSavedNotesRef.current = pendingValue;
-            setNoteState('saved');
-          }
-        } catch {
-          if (prevTenderIdRef.current === targetId) {
-            hasPendingNotesRef.current = true;
-            setNoteState('failed');
-          }
-        }
-      })();
+      void persistNotes(targetId, pendingValue);
     }, 700);
     return () => clearTimeout(timer);
-  }, [notes, currentTender.id, onSaveNotesRef]);
+  }, [notes, currentTender.id, persistNotes]);
 
   const handleTrackClick = () => {
     if (notes !== lastSavedNotesRef.current) {
@@ -283,17 +268,19 @@ export function Detail({
     }
   };
 
-  const actions = useTenderActions({
-    targetId: currentTender.id,
-    prevTenderIdRef,
-    setCurrentTender,
-    setAiStatusMessage,
-    onTenderDeletedRef,
-    onTenderUpdatedRef
-  });
+  // Built on demand inside handlers so the refs are read only outside render.
+  const actions = () =>
+    createDetailActions({
+      targetId: currentTender.id,
+      prevTenderIdRef,
+      setCurrentTender,
+      setAiStatusMessage,
+      onTenderDeletedRef,
+      onTenderUpdatedRef
+    });
 
   const handleFetchDocuments = () =>
-    actions.runTenderPostAction(
+    actions().runTenderPostAction(
       'fetch-documents',
       setFetchingDocs,
       data => data.message || `Fetched ${data.newlyFetched} document(s) from portal.`,
@@ -302,7 +289,7 @@ export function Detail({
     );
 
   const handleAnalyzeWithAi = () =>
-    actions.runTenderPostAction(
+    actions().runTenderPostAction(
       'analyze',
       setAnalyzing,
       data => data.message || 'Tender summary extracted with AI.',
@@ -311,7 +298,7 @@ export function Detail({
     );
 
   const handleRefreshTender = () =>
-    actions.runTenderPostAction(
+    actions().runTenderPostAction(
       'refresh',
       setRefreshing,
       data => data.message || 'Tender information refreshed from portal.',
@@ -320,9 +307,9 @@ export function Detail({
     );
 
   const handleFileUpload = (file: File, clientDocument = true) =>
-    actions.handleFileUpload(file, setUploadingFile, clientDocument);
-  const handleConfirmReview = () => actions.handleConfirmReview(setReviewBusy);
-  const handleRetryDocuments = () => actions.handleRetryDocuments(setRetryingDocs);
+    actions().handleFileUpload(file, setUploadingFile, clientDocument);
+  const handleConfirmReview = () => actions().handleConfirmReview(setReviewBusy);
+  const handleRetryDocuments = () => actions().handleRetryDocuments(setRetryingDocs);
 
   const provenance = deadlineProvenance(currentTender);
   const docState = getTenderDocProcessingState(currentTender, docQueue, fetchingDocs);

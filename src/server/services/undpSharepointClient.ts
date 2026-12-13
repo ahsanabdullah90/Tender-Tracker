@@ -5,19 +5,15 @@ import { isHtmlContent, withDownloadMeta, type DownloadedBuffer } from '../domai
 import { maxFileBytes } from './ingestBudget.js';
 import { reportNetworkOutcome, PASSIVE_SLOW_DOC_MS } from './networkMonitor.js';
 
-export const UNDP_SHAREPOINT_ORIGIN = 'https://undp.sharepoint.com';
-export const UNDP_DOCS_PUBLIC_SITE = '/sites/Docs-Public';
-export const UNDP_DEFAULT_SHARE_URL =
+const UNDP_SHAREPOINT_ORIGIN = 'https://undp.sharepoint.com';
+const UNDP_DOCS_PUBLIC_SITE = '/sites/Docs-Public';
+const UNDP_DEFAULT_SHARE_URL =
   'https://undp.sharepoint.com/:f:/s/Docs-Public/Ej0xTIhAuoZGr2MQnl3LcVMBYpIajxUk8mAyieFewxB7nQ?e=oK2ob7';
 
 const FEDAUTH_CACHE_TTL_MS = 15 * 60 * 1000;
 const fedAuthCache = new Map<string, { cookie: string; expiresAt: number }>();
 
 const DOC_EXTENSION_RE = /\.(pdf|docx?|xlsx?|zip|jpe?g|png|webp)$/i;
-
-export function clearUndpSharepointCacheForTests(): void {
-  fedAuthCache.clear();
-}
 
 export interface UndpSharepointDownloadParams {
   sourceUrl: string;

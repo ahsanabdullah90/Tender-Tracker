@@ -1,7 +1,8 @@
 import {
   capDocumentUrlsWithCorrigenda,
   isDirectDocumentUrl,
-  isDownloadableCandidateUrl
+  isDownloadableCandidateUrl,
+  MAX_DOCUMENTS_PER_TENDER
 } from '../../../shared/documentUtils.js';
 import { CachedDossier } from '../../../shared/types.js';
 import { RawScrapedItem } from '../portalParsers.js';
@@ -17,7 +18,7 @@ import {
 } from '../../services/ingestBudget.js';
 import { getCrawlerPorts, type CrawlerPorts } from '../crawlerDeps.js';
 import { asErrorLike } from '../../../shared/errors.js';
-import { MAX_DOCUMENTS_PER_TENDER, UpfrontExtraction } from './ingestShared.js';
+import type { UpfrontExtraction } from './ingestShared.js';
 
 /** Document candidate ordering and time-boxed upfront download/reading for newly scraped tenders. */
 
@@ -39,7 +40,7 @@ export function orderDocumentCandidates(item: Pick<RawScrapedItem, 'directUrl' |
   return capDocumentUrlsWithCorrigenda(sorted, MAX_DOCUMENTS_PER_TENDER);
 }
 
-export function withTimeout<T>(promise: Promise<T>, ms: number, label: string, onTimeout?: () => void): Promise<T> {
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string, onTimeout?: () => void): Promise<T> {
   if (ms <= 0) {
     onTimeout?.();
     return Promise.reject(new Error(`${label}: time budget exhausted`));

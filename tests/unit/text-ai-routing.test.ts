@@ -10,12 +10,12 @@ import {
   setAppSetting,
   setTextAiToolModels
 } from '../../src/server/db/index.js';
+import { callTextAiCompletionDetailed } from '../../src/server/services/textAiClient.js';
 import {
-  callTextAiCompletionDetailed,
   isTextAiModelInCooldown,
   resetTextAiCooldownForTests,
   setTextAiFetchForTests
-} from '../../src/server/services/textAiClient.js';
+} from '../../src/server/services/textAiState.js';
 import { listAiModels, testAiConnection } from '../../src/server/services/aiConnectionTest.js';
 
 describe('Per-tool Text AI routing, failover, cooldowns & endpoints', () => {

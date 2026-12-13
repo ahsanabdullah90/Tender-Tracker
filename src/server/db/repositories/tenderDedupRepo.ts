@@ -90,7 +90,7 @@ export function findTendersByReferenceNorm(referenceNorm: string): DedupCandidat
 
 /**
  * Similarity-dedup candidates from OTHER portals:
- * - Dated incoming candidate: other-portal dated tenders within Â±1.5 days OR recent undated tenders (last 30 days).
+ * - Dated incoming candidate: other-portal dated tenders within ±1.5 days OR recent undated tenders (last 30 days).
  * - Undated incoming candidate: other-portal undated tenders (last 14 days) OR recent dated open tenders (last 30 days).
  * Rows of the same portal are never similarity candidates (docs/16 A3, DED-3).
  */

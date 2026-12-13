@@ -22,7 +22,7 @@ export type TeamMember = { company: CompanyProfile; role: 'lead' | 'jv_partner' 
 
 export const ACTION_REQUIRED_RX = /\[ACTION REQUIRED:/i;
 
-export function actionRequired(field: string): string {
+function actionRequired(field: string): string {
   return `[ACTION REQUIRED: ${field}]`;
 }
 

@@ -67,15 +67,16 @@ export function DetailOverview({
 
   return (
     /*
-      Wide detail panes (container ≥ 1000px, e.g. the Inbox at ≥1920px) split into a reading column
-      (max 900px) and a side column with Documents and Notes. Narrower panes stack every section in
+      Wide detail panes (container ≥ 62.5rem, e.g. the Inbox at ≥1920px) split into a reading column
+      (max 56rem, about 900px at Default) and a side column (max 32rem) with Documents and Notes. Sizes are in rem so they follow
+      the Display size; on 4K the pair stays readable instead of stretching across the pane. Narrower panes stack every section in
       the original order: the two groups use `display: contents` and the sections carry `order`.
     */
     <div
       data-testid="detail-overview"
-      className="flex flex-col gap-6 @min-[1000px]:grid @min-[1000px]:grid-cols-[minmax(0,900px)_minmax(280px,1fr)] @min-[1000px]:items-start"
+      className="flex flex-col gap-6 @min-[62.5rem]:grid @min-[62.5rem]:grid-cols-[minmax(0,56rem)_minmax(17.5rem,32rem)] @min-[62.5rem]:items-start"
     >
-      <div className="contents @min-[1000px]:flex @min-[1000px]:min-w-0 @min-[1000px]:flex-col @min-[1000px]:gap-6">
+      <div className="contents @min-[62.5rem]:flex @min-[62.5rem]:min-w-0 @min-[62.5rem]:flex-col @min-[62.5rem]:gap-6">
         {/* Fact Strip */}
         <div className="order-1 grid grid-cols-2 gap-3 sm:grid-cols-3">
           <Fact label="Estimated value" value={currentTender.estimated_value || 'Not disclosed'} mono />
@@ -161,7 +162,7 @@ export function DetailOverview({
 
       <div
         data-testid="detail-side-column"
-        className="contents @min-[1000px]:flex @min-[1000px]:min-w-0 @min-[1000px]:flex-col @min-[1000px]:gap-6"
+        className="contents @min-[62.5rem]:flex @min-[62.5rem]:min-w-0 @min-[62.5rem]:flex-col @min-[62.5rem]:gap-6"
       >
         {/* Documents / Dossiers Section */}
         <div className="order-4 min-w-0">

@@ -50,7 +50,7 @@ export type IngestionStatus = 'staging' | 'ready' | 'awaiting_scope';
  * the three never disagree (docs/16 A2).
  */
 export const UNDATED_MAX_AGE_DAYS = 90;
-export const TENDER_SERVICES_UNDATED_MAX_AGE_DAYS = 21;
+const TENDER_SERVICES_UNDATED_MAX_AGE_DAYS = 21;
 
 /** Pipeline stages after triage; a tender that reached any of them is history worth keeping. */
 const PIPELINE_STAGES_SQL = "'Under Review', 'Planned', 'Preparing Bid', 'Submitted', 'Won', 'Lost'";
@@ -63,7 +63,7 @@ const EVER_SUBMITTED_OR_WON_SQL =
  * when we first saw it. A publish date inferred from an upload folder is only an upper bound and
  * is never used for ageing (docs/16 A2).
  */
-export const UNDATED_AGE_ANCHOR_SQL =
+const UNDATED_AGE_ANCHOR_SQL =
   "CASE WHEN publish_date IS NULL OR COALESCE(publish_date_source, 'listing') = 'upload_folder' THEN created_at ELSE publish_date END";
 
 export const ACTIVE_UNEXPIRED_SQL = `((closing_date IS NULL AND ((${UNDATED_AGE_ANCHOR_SQL}) IS NULL OR julianday('now') - julianday(${UNDATED_AGE_ANCHOR_SQL}) <= CASE WHEN portal_id = 'tender_services' THEN ${TENDER_SERVICES_UNDATED_MAX_AGE_DAYS} ELSE ${UNDATED_MAX_AGE_DAYS} END)) OR julianday(closing_date) >= julianday('now') OR is_bookmarked = 1 OR COALESCE(needs_review, 0) = 1)`;
@@ -310,55 +310,48 @@ export function getPassedTendersPendingSlim(olderThanMinutes: number = 2, limit:
   return rows.map(r => r.id);
 }
 
-export function getExpiredUnreviewedTenderIds(graceDays: number = 2, limit: number = 200): string[] {
+/**
+ * Unbookmarked tenders in one stage whose deadline passed more than `graceDays` ago. Tenders flagged
+ * for operator review (e.g. a corrigendum moved the deadline earlier) stay until the operator
+ * confirms or passes them; `includeLongPastFlagged` lets the Inbox sweep take long-past flagged rows
+ * anyway. Undated rows age from the stated publish date, else first-seen time (never from an
+ * upload-folder guess), with the same limit as ingest and the Inbox (docs/16 A2).
+ */
+function getExpiredTenderIdsInStage(
+  status: 'New Opportunity' | 'Watching',
+  graceDays: number,
+  limit: number,
+  includeLongPastFlagged: boolean
+): string[] {
+  const expiredSql = `(COALESCE(needs_review, 0) = 0
+      AND (
+        (closing_date IS NOT NULL AND julianday(closing_date) <= julianday('now', '-' || ? || ' days'))
+        OR
+        (closing_date IS NULL AND (${UNDATED_AGE_ANCHOR_SQL}) IS NOT NULL
+          AND julianday(${UNDATED_AGE_ANCHOR_SQL}) <= julianday('now', '-' || CASE WHEN portal_id = 'tender_services' THEN ? ELSE ? END || ' days'))
+      ))`;
   const rows = db
     .prepare(
       `
     SELECT id FROM tenders
-    WHERE pipeline_status = 'New Opportunity'
+    WHERE pipeline_status = ?
       AND is_bookmarked = 0
       AND ${NOT_STAGING_SQL}
-      AND ((
-      -- Tenders flagged for operator review (e.g. a corrigendum moved the deadline earlier)
-      -- stay until the operator confirms or passes them.
-      COALESCE(needs_review, 0) = 0
-      AND (
-        (closing_date IS NOT NULL AND julianday(closing_date) <= julianday('now', '-' || ? || ' days'))
-        OR
-        -- Undated: age from the stated publish date, else first-seen time (never from an
-        -- upload-folder guess). Same limit as ingest and the Inbox (docs/16 A2).
-        (closing_date IS NULL AND (${UNDATED_AGE_ANCHOR_SQL}) IS NOT NULL
-          AND julianday(${UNDATED_AGE_ANCHOR_SQL}) <= julianday('now', '-' || CASE WHEN portal_id = 'tender_services' THEN ? ELSE ? END || ' days'))
-      )) OR ${LONG_PAST_REVIEW_FLAG_SQL})
+      AND (${expiredSql}${includeLongPastFlagged ? ` OR ${LONG_PAST_REVIEW_FLAG_SQL}` : ''})
     ORDER BY closing_date ASC
     LIMIT ?
   `
     )
-    .all(graceDays, TENDER_SERVICES_UNDATED_MAX_AGE_DAYS, UNDATED_MAX_AGE_DAYS, limit) as { id: string }[];
+    .all(status, graceDays, TENDER_SERVICES_UNDATED_MAX_AGE_DAYS, UNDATED_MAX_AGE_DAYS, limit) as { id: string }[];
   return rows.map(r => r.id);
 }
 
+export function getExpiredUnreviewedTenderIds(graceDays: number = 2, limit: number = 200): string[] {
+  return getExpiredTenderIdsInStage('New Opportunity', graceDays, limit, true);
+}
+
 export function getExpiredWatchingTenderIds(graceDays: number = 7, limit: number = 200): string[] {
-  const rows = db
-    .prepare(
-      `
-    SELECT id FROM tenders
-    WHERE pipeline_status = 'Watching'
-      AND is_bookmarked = 0
-      AND ${NOT_STAGING_SQL}
-      AND COALESCE(needs_review, 0) = 0
-      AND (
-        (closing_date IS NOT NULL AND julianday(closing_date) <= julianday('now', '-' || ? || ' days'))
-        OR
-        (closing_date IS NULL AND (${UNDATED_AGE_ANCHOR_SQL}) IS NOT NULL
-          AND julianday(${UNDATED_AGE_ANCHOR_SQL}) <= julianday('now', '-' || CASE WHEN portal_id = 'tender_services' THEN ? ELSE ? END || ' days'))
-      )
-    ORDER BY closing_date ASC
-    LIMIT ?
-  `
-    )
-    .all(graceDays, TENDER_SERVICES_UNDATED_MAX_AGE_DAYS, UNDATED_MAX_AGE_DAYS, limit) as { id: string }[];
-  return rows.map(r => r.id);
+  return getExpiredTenderIdsInStage('Watching', graceDays, limit, false);
 }
 
 export function retireExpiredWatchingTenders(ids: string[]): { retiredCount: number } {

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { beforeAll, describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, act, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from '../../src/client/App.js';
@@ -18,6 +18,11 @@ class MockEventSource {
 }
 
 describe('App root component', () => {
+  // SourcesScreen is lazy-loaded; load its module once so the first visit renders without a wait.
+  beforeAll(async () => {
+    await import('../../src/client/components/SourcesScreen');
+  });
+
   const sampleTenders = [
     {
       id: 't-1',

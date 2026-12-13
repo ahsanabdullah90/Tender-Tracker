@@ -45,7 +45,7 @@ export function elapsedShare(t: Tender) {
 }
 
 /** Forward order for Alt+Arrow moves on a card. Lost sits after Submitted, like Won. */
-export const KEY_ORDER: OpportunityStatus[] = ['Under Review', 'Planned', 'Preparing Bid', 'Submitted', 'Won'];
+const KEY_ORDER: OpportunityStatus[] = ['Under Review', 'Planned', 'Preparing Bid', 'Submitted', 'Won'];
 
 export function adjacentStatus(current: OpportunityStatus, dir: 1 | -1): OpportunityStatus | null {
   const from = current === 'Lost' ? KEY_ORDER.indexOf('Won') : KEY_ORDER.indexOf(current);

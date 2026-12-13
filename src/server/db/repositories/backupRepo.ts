@@ -125,9 +125,9 @@ export class BackupRestoreError extends Error {
   }
 }
 
-export let restoreInProgress = false;
+let restoreInProgress = false;
 
-export function writeEntriesUnder(root: string, prefix: string, entries: ZipEntry[]): void {
+function writeEntriesUnder(root: string, prefix: string, entries: ZipEntry[]): void {
   fs.mkdirSync(root, { recursive: true });
   for (const entry of entries) {
     const rel = entry.path.slice(prefix.length);
@@ -139,7 +139,7 @@ export function writeEntriesUnder(root: string, prefix: string, entries: ZipEntr
 }
 
 /** Copies `srcDbPath` over the live database through the SQLite online-backup API (WAL-safe). */
-export async function overwriteLiveDatabase(srcDbPath: string): Promise<void> {
+async function overwriteLiveDatabase(srcDbPath: string): Promise<void> {
   const src = new Database(srcDbPath, { readonly: true, fileMustExist: true });
   try {
     await src.backup(DB_PATH);
@@ -148,12 +148,12 @@ export async function overwriteLiveDatabase(srcDbPath: string): Promise<void> {
   }
 }
 
-export function swapDirectory(liveDir: string, stagedDir: string, parkedDir: string): void {
+function swapDirectory(liveDir: string, stagedDir: string, parkedDir: string): void {
   if (fs.existsSync(liveDir)) fs.renameSync(liveDir, parkedDir);
   fs.renameSync(stagedDir, liveDir);
 }
 
-export function unswapDirectory(liveDir: string, parkedDir: string): void {
+function unswapDirectory(liveDir: string, parkedDir: string): void {
   if (fs.existsSync(parkedDir)) {
     fs.rmSync(liveDir, { recursive: true, force: true });
     fs.renameSync(parkedDir, liveDir);

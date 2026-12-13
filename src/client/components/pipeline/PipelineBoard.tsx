@@ -9,13 +9,14 @@ import {
   isPreSubmissionStatus
 } from '../../../shared/types';
 import { Chip, DeadlineChip, DocStatusChip, LoadingRegion, MenuButton, Skeleton } from '../../ui';
-import { deadlineProvenance, getTenderDocProcessingState, useTick } from '../inbox';
+import { deadlineProvenance, getTenderDocProcessingState } from '../inbox/detailHelpers';
+import { useTick } from '../../utils/hooks';
 import { BOARD_COLUMNS, DAY, MOVE_TARGETS, adjacentStatus, elapsedShare, stageOf } from './pipelineModel';
 
 /** Kanban board view of the pipeline: cards, drop zones and the loading skeleton. */
 
 /** Time-used bar on an open card; updates itself each minute so the board does not have to. */
-export function ElapsedBar({ tender }: { tender: Tender }) {
+function ElapsedBar({ tender }: { tender: Tender }) {
   const now = useTick(60_000);
   const share = elapsedShare(tender);
   if (share === null) return null;
@@ -30,7 +31,7 @@ export function ElapsedBar({ tender }: { tender: Tender }) {
   );
 }
 
-export interface CardProps {
+interface CardProps {
   tender: Tender;
   /** Whether the document queue is working on this tender (a boolean, so SSE updates skip unchanged cards). */
   inActiveQueue?: boolean;
@@ -43,7 +44,7 @@ export interface CardProps {
 }
 
 /** Memoised: a card re-renders only when its own tender, queue state or drag state changes. */
-export const Card = memo(function Card({
+const Card = memo(function Card({
   tender,
   inActiveQueue = false,
   onOpen,
@@ -159,7 +160,7 @@ export const Card = memo(function Card({
   );
 });
 
-export function sortCards(list: Tender[]) {
+function sortCards(list: Tender[]) {
   return list.sort((a, b) => {
     if (Boolean(a.needs_review) !== Boolean(b.needs_review)) {
       return a.needs_review ? -1 : 1;
@@ -182,7 +183,7 @@ export interface BoardProps {
 }
 
 /** One drop target: a stage column, or the Won / Lost halves of the Closed column. */
-export function DropZone({
+function DropZone({
   status,
   label,
   cards,

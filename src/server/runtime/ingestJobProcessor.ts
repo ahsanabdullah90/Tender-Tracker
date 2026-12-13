@@ -20,7 +20,9 @@ import { cachedDossierExists, readCachedDossier, upgradeDossierDocTypeIfNeeded }
 import { extractFromDocument, MIN_TEXT_CHARS } from '../services/documentExtractor.js';
 import { maxFileBytes, tryConsumeDailyVision } from '../services/ingestBudget.js';
 import { hasTextAiEngine } from '../services/ocrService.js';
-import { fetchDocumentsForTender, type CrawlerPorts, type ScanStateStore } from '../scrapers/crawlerEngine.js';
+import { fetchDocumentsForTender } from '../scrapers/tenderAnalysis.js';
+import type { CrawlerPorts } from '../scrapers/crawlerDeps.js';
+import type { ScanStateStore } from '../scrapers/scanState.js';
 import { applyDocumentResultToTender, reconcilePostDocumentDuplicate } from '../services/documentApply.js';
 import { isTransientNetworkError, type NetworkMonitor } from '../services/networkMonitor.js';
 import { defaultBidFolderSync } from '../services/bidFolderSync.js';
@@ -31,7 +33,7 @@ import {
   discoverSppraPublishedDocsForTender,
   finalizeAwaitingScopeAfterJobFailure
 } from './awaitingScopeRelease.js';
-export type JobOutcome = 'completed' | 'failed' | 'deferred' | 'expired';
+type JobOutcome = 'completed' | 'failed' | 'deferred' | 'expired';
 export interface ProcessJobResult {
   outcome: JobOutcome;
   visibleChange: boolean;

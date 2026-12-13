@@ -16,7 +16,7 @@ import { closesWithin, WEEK_WINDOW_MS } from '../../utils/deadlineWindows';
 /** Key of the bucket for tenders that match no current keyword group. */
 export const OTHER_CATEGORY = '__other__';
 export const OTHER_CATEGORY_LABEL = 'Other';
-export const TOP_PICKS_LIMIT = 8;
+const TOP_PICKS_LIMIT = 8;
 
 export interface CategorySummary {
   /** Keyword group name, or OTHER_CATEGORY. */
@@ -33,7 +33,7 @@ interface SummaryOpts {
 }
 
 /** The current keyword groups a tender belongs to; empty means it goes in "Other". */
-export function tenderCategories(t: Tender, groupNames: ReadonlySet<string>): string[] {
+function tenderCategories(t: Tender, groupNames: ReadonlySet<string>): string[] {
   return (t.domain_tracks || []).filter(name => groupNames.has(name));
 }
 

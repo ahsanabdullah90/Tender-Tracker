@@ -16,7 +16,6 @@ import {
   updateTenderFields
 } from '../../db/index.js';
 import {
-  enqueueDocumentJobs,
   requeueDetailDiscovery,
   wasDetailJobCheckedRecently,
   refreshTenderDocFetchStatus,
@@ -27,7 +26,7 @@ import {
 import { deriveDossierLabel } from '../../services/dossierManager.js';
 import { UPFRONT_MAX_DOCS } from '../../services/ingestBudget.js';
 import { asErrorLike } from '../../../shared/errors.js';
-import { ProcessTenderResult } from './ingestShared.js';
+import { ProcessTenderResult, queueTenderDocuments } from './ingestShared.js';
 
 /** Applying a re-scan of an already-known tender: deadline moves, corrigenda and secondary sources. */
 
@@ -130,21 +129,12 @@ export function applyRescanToExistingTender(
         );
         mergeTenderAttachmentUrls(existing.id, candidates);
         const uncachedCandidates = candidates.filter(url => !cachedUrls.has(url)).slice(0, UPFRONT_MAX_DOCS);
-        if (uncachedCandidates.length > 0) {
-          try {
-            const added = enqueueDocumentJobs(
-              existing.id,
-              uncachedCandidates.map(url => ({ url, label: deriveDossierLabel(url) }))
-            );
-            if (added > 0) {
-              queuedNewScopeDocs = true;
-              refreshTenderDocFetchStatus(existing.id);
-            }
-          } catch (errCaught) {
-            const err = asErrorLike(errCaught);
-            console.warn(`[CrawlIngest] Could not queue scope documents for ${existing.id}:`, err.message);
-          }
-        }
+        queuedNewScopeDocs =
+          queueTenderDocuments(
+            existing.id,
+            uncachedCandidates.map(url => ({ url, label: deriveDossierLabel(url) })),
+            { context: 'scope documents' }
+          ) > 0;
       }
       return { isNew: false, hasCorrigendum: false, matched: false, awaitingScope: queuedNewScopeDocs };
     }
@@ -169,29 +159,17 @@ export function applyRescanToExistingTender(
     );
     if (candidates.length > 0) {
       mergeTenderAttachmentUrls(existing.id, candidates);
-      const uncachedCandidates = candidates.filter(url => !cachedUrls.has(url));
-      if (uncachedCandidates.length > 0) {
-        try {
-          const added = enqueueDocumentJobs(
-            existing.id,
-            uncachedCandidates.map(url => ({ url, label: deriveDossierLabel(url) }))
-          );
-          if (added > 0) refreshTenderDocFetchStatus(existing.id);
-        } catch (errCaught) {
-          const err = asErrorLike(errCaught);
-          console.warn(`[CrawlIngest] Could not queue re-scan documents for ${existing.id}:`, err.message);
-        }
-      }
+      queueTenderDocuments(
+        existing.id,
+        candidates.filter(url => !cachedUrls.has(url)).map(url => ({ url, label: deriveDossierLabel(url) })),
+        { context: 're-scan documents' }
+      );
     } else if (cachedUrls.size === 0 && isDetailPageDiscoveryUrl(item.directUrl, portal.id)) {
-      try {
-        const added = enqueueDocumentJobs(existing.id, [
-          { url: item.directUrl, label: DETAIL_DISCOVER_LABEL, priority: JOB_PRIORITY.primary }
-        ]);
-        if (added > 0) refreshTenderDocFetchStatus(existing.id);
-      } catch (errCaught) {
-        const err = asErrorLike(errCaught);
-        console.warn(`[CrawlIngest] Could not queue detail discovery for ${existing.id}:`, err.message);
-      }
+      queueTenderDocuments(
+        existing.id,
+        [{ url: item.directUrl, label: DETAIL_DISCOVER_LABEL, priority: JOB_PRIORITY.primary }],
+        { context: 'detail discovery' }
+      );
     }
   }
 

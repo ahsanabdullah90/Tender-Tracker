@@ -35,9 +35,9 @@ export interface TenderActionContext {
 
 /**
  * Tender mutation handlers of the Detail pane (fetch/analyze/refresh, upload, review, retry).
- * Calls no React hooks; the `use` prefix only lets it receive refs during render.
+ * Plain functions, not a hook (named so it can't be confused with the app-level `useTenderActions`).
  */
-export function useTenderActions(ctx: TenderActionContext) {
+export function createDetailActions(ctx: TenderActionContext) {
   const { targetId, prevTenderIdRef, setCurrentTender, setAiStatusMessage, onTenderDeletedRef, onTenderUpdatedRef } =
     ctx;
 

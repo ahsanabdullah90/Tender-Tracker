@@ -5,7 +5,7 @@ import { isTenderViewed } from './inboxFilters';
 import { SECTION_LABEL_CLASS } from '../../ui/panels';
 
 /** Lists longer than this render only the rows near the visible area. */
-export const WINDOW_THRESHOLD = 200;
+const WINDOW_THRESHOLD = 200;
 /** Rows rendered above and below the visible area, so short scrolls and j/k never show a gap. */
 const OVERSCAN = 8;
 /** Starting guess for a row's height; replaced by the measured average once rows are on screen. */

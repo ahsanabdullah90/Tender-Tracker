@@ -7,7 +7,7 @@ import {
   KP_TENDERS_API_URL
 } from '../../src/server/scrapers/kpApi.js';
 import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
-import { scrapePortal } from '../../src/server/scrapers/crawlerEngine.js';
+import { scrapePortal } from '../../src/server/scrapers/portalScrape.js';
 import { sslTolerantDispatcher } from '../../src/server/scrapers/baseScraper.js';
 import { db, initDatabase } from '../../src/server/db/index.js';
 

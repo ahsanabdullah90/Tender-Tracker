@@ -66,7 +66,7 @@ function cleanRoute(route: AiToolRouteConfig | undefined): AiToolRouteConfig {
 }
 
 /** Plain-words backup, e.g. "Backup: DeepSeek Flash"; null when the feature has none. */
-export function describeBackup(route: AiToolRouteConfig): string | null {
+function describeBackup(route: AiToolRouteConfig): string | null {
   const model = route.fallbackModel?.trim();
   if (route.fallbackProvider) return `Backup: ${describeAiModel(route.fallbackProvider, model)}`;
   return model ? `Backup: ${model}` : null;

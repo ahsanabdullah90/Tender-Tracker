@@ -23,9 +23,9 @@ import {
   deadlineProvenance,
   formatCountdown,
   getTenderDocProcessingState,
-  humanReviewReason,
-  useTick
+  humanReviewReason
 } from './detailHelpers';
+import { useTick } from '../../utils/hooks';
 
 function LiveCountdown({ closingDate }: { closingDate: string | null }) {
   const now = useTick(1000);

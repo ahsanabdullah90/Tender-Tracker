@@ -2,7 +2,7 @@ import { GoogleGenAI } from '@google/genai';
 import { GEMINI_CANDIDATE_MODELS } from '../../shared/aiTools.js';
 import { asErrorLike } from '../../shared/errors.js';
 import { getGeminiConfig, isDailySpendCapReached, recordAiUsage } from '../db/index.js';
-import { QUOTA_COOLDOWN_MS, rateLimitCooldownMs, redactSecrets } from './textAiState.js';
+import { OVERLOAD_COOLDOWN_MS, QUOTA_COOLDOWN_MS, rateLimitCooldownMs, redactSecrets } from './textAiState.js';
 
 /**
  * Validated production models ordered by latency, availability, and capability.
@@ -23,8 +23,6 @@ export function getGeminiCandidateModels(): string[] {
 export function isGeminiModelCoolingDown(model: string): boolean {
   return (modelCooldownUntil.get(model) ?? 0) > Date.now();
 }
-
-const OVERLOAD_COOLDOWN_MS = 60 * 1000;
 
 /**
  * Gemini puts its wait in the error body ("retryDelay": "37s"). A per-minute limit rests the model for

@@ -6,19 +6,17 @@ import { buildSmartTenderDigest } from './documentFieldExtractor.js';
 import {
   callAnthropicVisionExtraction,
   callOpenAiVisionExtraction,
-  callTextAiCompletionDetailed,
   isAnthropicVisionAvailable,
-  isOpenAiVisionAvailable,
-  type AiPrivacyClass
-} from './textAiClient.js';
+  isOpenAiVisionAvailable
+} from './visionAiClient.js';
+import { callTextAiCompletionDetailed } from './textAiClient.js';
+import type { AiPrivacyClass } from './textAiState.js';
 import { tryConsumeDailyVision } from './ingestBudget.js';
 import { prepareVisionParts, type VisionFilePart } from './visionPdfPages.js';
 import { TENDER_JSON_SCHEMA, TENDER_SUMMARY_SYSTEM_PROMPT, TENDER_VISION_PROMPT } from './ocrPrompts.js';
 import { parseAiJsonObject, parseAndRepairTenderJson, type OcrExtractedData } from './ocrResponseParser.js';
 import { allGeminiModelsCoolingDown, generateWithFallback, getAiClient } from './geminiClient.js';
 
-export { parseAndRepairTenderJson, type OcrExtractedData } from './ocrResponseParser.js';
-export { CANDIDATE_MODELS, generateWithFallback, getAiClient, resetModelCooldownsForTests } from './geminiClient.js';
 /** True when `toolId` can reach an AI engine: a text route (main or backup) or Gemini when allowed. */
 export function hasTextAiEngine(toolId: AiToolId = 'tender_summary'): boolean {
   const cfg = resolveTextAiConfigForTool(toolId);

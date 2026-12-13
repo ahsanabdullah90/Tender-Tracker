@@ -1,4 +1,4 @@
-export interface PaginationConfig {
+interface PaginationConfig {
   kind: 'query' | 'postback' | 'click' | 'api';
   param?: string;
   maxPages: number;
@@ -28,7 +28,7 @@ export interface PortalDefinition {
 }
 
 /** The seven statutory procurement boards: their records outrank individual-agency and aggregator listings. */
-export const STATUTORY_PORTAL_IDS: ReadonlySet<string> = new Set([
+const STATUTORY_PORTAL_IDS: ReadonlySet<string> = new Set([
   'epms_ppra',
   'punjab_eproc',
   'sppra',

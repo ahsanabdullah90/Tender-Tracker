@@ -14,7 +14,7 @@ import {
   extractCardsFromVaultDocument,
   promoteDraftToVault
 } from '../../src/server/services/vaultCardExtractor.js';
-import { setTextAiFetchForTests, resetTextAiCooldownForTests } from '../../src/server/services/textAiClient.js';
+import { setTextAiFetchForTests, resetTextAiCooldownForTests } from '../../src/server/services/textAiState.js';
 import { ensureWorkingCopy, generateProposalPack } from '../../src/server/services/proposalGenerator.js';
 
 describe('Upgrade 2.3: Vault Card Extraction & Post-Award Feedback Loop', () => {

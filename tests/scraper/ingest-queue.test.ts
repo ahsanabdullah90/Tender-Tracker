@@ -20,15 +20,11 @@ import {
   acceptAlert,
   listAlerts
 } from '../../src/server/db/index.js';
-import {
-  processAndSaveTender,
-  configureCrawlerPorts,
-  resetCrawlerPorts,
-  scanState,
-  orderDocumentCandidates,
-  addProgressListener,
-  removeProgressListener
-} from '../../src/server/scrapers/crawlerEngine.js';
+import { processAndSaveTender } from '../../src/server/scrapers/ingestPipeline.js';
+import { configureCrawlerPorts, resetCrawlerPorts } from '../../src/server/scrapers/crawlerDeps.js';
+import { scanState } from '../../src/server/scrapers/scanState.js';
+import { orderDocumentCandidates } from '../../src/server/scrapers/ingest/ingestDocuments.js';
+import { addProgressListener, removeProgressListener } from '../../src/server/scrapers/crawlerEngine.js';
 import {
   processDocumentQueue,
   drainDocumentQueue,
@@ -42,7 +38,7 @@ import {
   checkNetworkHealth
 } from '../../src/server/services/networkMonitor.js';
 import { beginScanBudget, endScanBudget } from '../../src/server/services/ingestBudget.js';
-import { findSubmissionDeadlines } from '../../src/server/services/documentExtractor.js';
+import { findSubmissionDeadlines } from '../../src/server/services/documentFieldExtractor.js';
 import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
 import { createApp } from '../../server.js';
 import { makePdf, FILLER } from '../fixtures/documents/buildFixtures.js';

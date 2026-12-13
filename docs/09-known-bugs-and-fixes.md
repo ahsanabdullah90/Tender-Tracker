@@ -59,7 +59,7 @@ This document catalogs the 13 architectural and operational defects identified i
 ### Bug B7: Ambiguous Date Extraction on Multi-Date Notices
 - **Symptom**: On notices displaying both "Publish Date", "Pre-Bid Meeting Date", and "Submission Deadline", the parser occasionally selected the earlier pre-bid meeting date as the closing date.
 - **Root Cause**: Regex greedily matched the first chronological date string found in the text.
-- **Solution**: Implemented `extractDatesFromText()` (now in `src/server/domain/dateParser.ts`, re-exported by `crawlerEngine.ts`). It prioritizes explicit label markers (e.g., `"Submission Deadline:"`, `"Closing Date:"`, `"Last Date:"`). If multiple unlabeled dates exist, it selects the latest chronological date for the deadline.
+- **Solution**: Implemented `extractDatesFromText()` (now in `src/server/domain/dateParser.ts`). It prioritizes explicit label markers (e.g., `"Submission Deadline:"`, `"Closing Date:"`, `"Last Date:"`). If multiple unlabeled dates exist, it selects the latest chronological date for the deadline.
 - **Test File**: `tests/unit/crawler-date.test.ts` & `tests/scraper/crawler.test.ts`.
 
 ---
@@ -83,7 +83,7 @@ This document catalogs the 13 architectural and operational defects identified i
 ### Bug B10: SSL Verification Tolerant Agent Architecture
 - **Symptom**: Municipal portals with expired or incomplete SSL certificate chains failed with network exceptions.
 - **Root Cause**: Default Node `fetch` rejected unverified SSL certificates.
-- **Solution**: Encapsulated tolerant HTTPS agent (`rejectUnauthorized: false`) in `fetchHtmlWithTolerantAgent` inside `src/server/scrapers/htmlFetcher.ts` (re-exported by `crawlerEngine.ts`) with explicit masqueraded headers.
+- **Solution**: Encapsulated tolerant HTTPS agent (`rejectUnauthorized: false`) in `fetchHtmlWithTolerantAgent` inside `src/server/scrapers/htmlFetcher.ts` with explicit masqueraded headers.
 - **Test File**: `tests/unit/base-scraper.test.ts`.
 
 ---

@@ -8,7 +8,7 @@ import { CategoryTile, GroupBySwitch, PortalTile } from './CategoryTile';
 import { isAlwaysShownPortalTile, type InboxGroupBy, type PortalTileSummary } from './portalTilesModel';
 
 /** The "By portal" half of the Categories section (state from useInboxHome). */
-export interface PortalGrouping {
+interface PortalGrouping {
   groupBy: InboxGroupBy;
   setGroupBy: (next: InboxGroupBy) => void;
   portalTiles: PortalTileSummary[];

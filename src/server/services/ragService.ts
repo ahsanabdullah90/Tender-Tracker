@@ -20,7 +20,7 @@ import {
   callOpenAiVisionExtraction,
   isAnthropicVisionAvailable,
   isOpenAiVisionAvailable
-} from './textAiClient.js';
+} from './visionAiClient.js';
 import {
   computeFastSemanticEmbedding,
   cosineSimilarity,
@@ -31,8 +31,8 @@ import {
 } from '../domain/embeddingService.js';
 import type { KnowledgeBaseItem, VaultDocumentKind } from '../../shared/types.js';
 
-export const DEFAULT_CHUNK_SIZE = 1500;
-export const DEFAULT_CHUNK_OVERLAP = 150;
+const DEFAULT_CHUNK_SIZE = 1500;
+const DEFAULT_CHUNK_OVERLAP = 150;
 
 /**
  * Splits text into overlapping word-boundary chunks (default 1,500 chars, 150 overlap)

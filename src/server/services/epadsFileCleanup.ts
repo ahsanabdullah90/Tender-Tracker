@@ -14,9 +14,9 @@ import { isSppraTemplateNoticeUrl, parseSppraDownloadUrl } from './sppraClient.j
 import { TRASH_DIR, cachedDossierPath } from './dossierMaintenance.js';
 
 /** Where `purgeSppraTemplateNoticeLinks` moved the template files at startup. */
-export const TEMPLATE_TRASH_DIR = path.join(TRASH_DIR, 'sppra-template-links');
+const TEMPLATE_TRASH_DIR = path.join(TRASH_DIR, 'sppra-template-links');
 
-export interface EpadsCleanupTender {
+interface EpadsCleanupTender {
   id: string;
   referenceNo: string | null;
   /** File URLs on this tender that belong to other tenders, with why. */

@@ -174,7 +174,8 @@ export async function reclassifyExistingDossiersFromText(options?: {
     return { filesReclassified: 0 };
   }
 
-  const { extractDocumentText, inferDocTypeFromText } = await import('./documentExtractor.js');
+  const { extractDocumentText } = await import('./documentExtractor.js');
+  const { inferDocTypeFromText } = await import('./documentFieldExtractor.js');
   const rows = getAllTendersWithDossiers();
   let filesReclassified = 0;
 

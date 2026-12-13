@@ -4,14 +4,18 @@ import type { PortalDefinition } from '../../domain/portalList.js';
 import { isWorldBankDetailDiscoveryUrl } from '../../domain/detailDiscovery.js';
 import { reportNetworkOutcome, PASSIVE_SLOW_HTML_MS } from '../../services/networkMonitor.js';
 import { RawScrapedItem, ScrapeResult } from '../parserHelpers.js';
-import { resolvePaginationMaxPages, shouldEarlyStopKnownPage, type KnownTenderStopEntry } from '../scraperUtils.js';
-import type { AdapterFieldUpdates, DetailEnrichmentResult, PortalAdapter } from './types.js';
-import { asErrorLike, errorFields, httpStatusError } from '../../../shared/errors.js';
 import {
-  WORLDBANK_DETAIL_BASE,
+  isTransientFetchError,
+  resolvePaginationMaxPages,
+  shouldEarlyStopKnownPage,
+  withRetry,
+  type KnownTenderStopEntry
+} from '../scraperUtils.js';
+import type { AdapterFieldUpdates, DetailEnrichmentResult, PortalAdapter } from './types.js';
+import { asErrorLike, httpStatusError } from '../../../shared/errors.js';
+import {
   cleanText,
   cleanWorldBankNoticeText,
-  extractWorldBankLocation,
   extractWorldBankNoticeAttachments,
   extractWorldBankNoticeId,
   isWorldBankFirmNotice,
@@ -21,10 +25,6 @@ import {
 } from './worldbankParsing.js';
 
 export {
-  WORLDBANK_DETAIL_BASE,
-  cleanWorldBankNoticeText,
-  extractWorldBankLocation,
-  extractWorldBankNoticeAttachments,
   extractWorldBankNoticeId,
   isWorldBankFirmNotice,
   mapWorldBankRecordToScrapedItem,
@@ -32,30 +32,13 @@ export {
   type WorldBankNoticeRecord
 };
 
-export const WORLDBANK_API_BASE = 'https://search.worldbank.org/api/v2/procnotices';
+const WORLDBANK_API_BASE = 'https://search.worldbank.org/api/v2/procnotices';
 export const WORLDBANK_PAGE_SIZE = 50;
-
-const WORLDBANK_TRANSIENT_STATUSES = new Set([429, 500, 502, 503, 504]);
 
 /** Raw `v2/procnotices` payload: notices arrive as an array or as an id-keyed object. */
 interface WorldBankApiResponse {
   procnotices?: WorldBankNoticeRecord[] | Record<string, WorldBankNoticeRecord>;
   total?: unknown;
-}
-
-function isTransientWbError(caught: unknown): boolean {
-  const err = errorFields(caught);
-  const status = Number(err?.statusCode);
-  if (Number.isFinite(status) && WORLDBANK_TRANSIENT_STATUSES.has(status)) return true;
-  const msg = String(err?.message || '').toLowerCase();
-  return (
-    err?.name === 'AbortError' ||
-    msg.includes('timeout') ||
-    msg.includes('aborted') ||
-    msg.includes('econnreset') ||
-    msg.includes('etimedout') ||
-    msg.includes('fetch failed')
-  );
 }
 
 async function fetchWorldBankJson(url: string, timeoutMs: number): Promise<WorldBankApiResponse> {
@@ -93,22 +76,14 @@ async function fetchWorldBankJsonWithRetry(
   timeoutMs: number,
   maxRetries: number = 2
 ): Promise<WorldBankApiResponse> {
-  let attempt = 0;
-  while (true) {
-    try {
-      return await fetchWorldBankJson(url, timeoutMs);
-    } catch (errCaught) {
-      const err = asErrorLike(errCaught);
-      if (attempt >= maxRetries || !isTransientWbError(err)) {
-        throw err;
-      }
-      attempt++;
-      await new Promise(resolve => setTimeout(resolve, 250 * attempt));
-    }
-  }
+  return withRetry(() => fetchWorldBankJson(url, timeoutMs), {
+    maxRetries,
+    isTransient: isTransientFetchError,
+    delayMs: attempt => 250 * attempt
+  });
 }
 
-export async function fetchWorldBankNoticesPage(
+async function fetchWorldBankNoticesPage(
   offset: number = 0,
   rows: number = WORLDBANK_PAGE_SIZE,
   timeoutMs: number = 20000
@@ -128,7 +103,7 @@ export async function fetchWorldBankNoticesPage(
   return { records, total };
 }
 
-export async function fetchWorldBankNoticeDetail(
+async function fetchWorldBankNoticeDetail(
   noticeId: string,
   timeoutMs: number = 15000
 ): Promise<WorldBankNoticeRecord | null> {

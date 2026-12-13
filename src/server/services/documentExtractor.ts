@@ -1,6 +1,7 @@
 import type { DocType } from '../../shared/types.js';
 import { inferDocType, isPdfBuffer, isDocxBuffer } from '../domain/fileUtils.js';
-import { extractTenderFromImage, summarizeTenderTextWithAI, hasTextAiEngine, OcrExtractedData } from './ocrService.js';
+import { extractTenderFromImage, summarizeTenderTextWithAI, hasTextAiEngine } from './ocrService.js';
+import { OcrExtractedData } from './ocrResponseParser.js';
 import { extractTextWithLocalOcr, isLocalOcrEnabled } from './localOcrService.js';
 import { hasTextAiKeyForTool, isAiToolEnabled } from '../db/index.js';
 import { normalizeExtractedDate, formatClosingDate } from '../domain/dateParser.js';
@@ -14,7 +15,7 @@ import {
   detectCancellation
 } from './documentFieldExtractor.js';
 import { tryConsumeDailyAiText, tryConsumeDailyVision } from './ingestBudget.js';
-import { hasAnyVisionEngineConfigured } from './textAiClient.js';
+import { hasAnyVisionEngineConfigured } from './visionAiClient.js';
 import { asErrorLike } from '../../shared/errors.js';
 import { canBriefFromSource } from '../domain/tenderSourceFilter.js';
 
@@ -29,9 +30,9 @@ import { canBriefFromSource } from '../domain/tenderSourceFilter.js';
 
 export const MIN_TEXT_CHARS = 200;
 
-export type ExtractionMethod =
+type ExtractionMethod =
   'local_text_regex' | 'local_text_ai' | 'gemini_vision' | 'claude_vision' | 'openai_vision' | 'local_ocr' | 'none';
-export type ExtractionConfidence = 'high' | 'medium' | 'low';
+type ExtractionConfidence = 'high' | 'medium' | 'low';
 
 export interface DocumentExtractionResult extends OcrExtractedData {
   extractionMethod: ExtractionMethod;
@@ -163,18 +164,6 @@ export async function extractDocumentText(buf: Buffer, mimeType: string = ''): P
 export function printableLength(text: string): number {
   return text.replace(/[^\x21-\x7E -￿]/g, '').length;
 }
-
-export {
-  parseTimeOfDay,
-  findSubmissionDeadlines,
-  findReferenceNumber,
-  findEstimatedValue,
-  findScopeText,
-  documentHeading,
-  detectCorrigendum,
-  inferDocTypeFromText,
-  detectCancellation
-} from './documentFieldExtractor.js';
 
 function sameInstant(a: string, b: string, toleranceMs: number = 60 * 60 * 1000): boolean {
   return Math.abs(new Date(a).getTime() - new Date(b).getTime()) <= toleranceMs;

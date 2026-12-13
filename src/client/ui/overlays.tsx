@@ -4,7 +4,7 @@ import { useLatestRef } from '../utils/hooks';
 
 /** Overlay primitives: Escape stack, focus trap, Dialog, DetailModal, SlideOver, Flyout, MenuButton and Popover. */
 
-export const escapeModalStack: symbol[] = [];
+const escapeModalStack: symbol[] = [];
 
 /** Closes the top-most open modal on Escape. Exported for custom modals such as the command palette. */
 export function useEscape(open: boolean, onClose: () => void) {
@@ -230,7 +230,7 @@ export function DetailModal({
   );
 }
 
-export const FOCUSABLE_SELECTOR =
+const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
@@ -352,4 +352,4 @@ export function Flyout({
   );
 }
 
-export { type MenuItemSpec, MENU_ITEM_SELECTOR, MenuButton, type PopoverTriggerProps, Popover } from './menus.js';
+export { MenuButton, Popover } from './menus.js';

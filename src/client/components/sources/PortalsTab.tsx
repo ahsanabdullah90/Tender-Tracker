@@ -4,7 +4,7 @@ import type { PortalHealth } from '../../../shared/types';
 import { Button, EmptyState, FIELD_INPUT_CLASS, Panel, Tabs } from '../../ui';
 import { formatRelativeAge } from '../../utils/format';
 import { usePortalActivity } from '../../utils/usePortalActivity';
-import { PortalCredentialsModal } from '../PortalCredentialsModal';
+import { PortalCredentialsModal } from './portals/PortalCredentialsModal';
 import { SourcesScreenProps } from './shared';
 import { PORTAL_STATE_ORDER, portalState } from './portals/portalHelpers';
 import { PortalRow } from './portals/PortalRow';

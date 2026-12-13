@@ -5,7 +5,7 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-export function findProjectRoot(startDir: string): string {
+function findProjectRoot(startDir: string): string {
   let dir = startDir;
   for (let i = 0; i < 6; i++) {
     if (fs.existsSync(path.join(dir, 'package.json'))) {
@@ -18,7 +18,7 @@ export function findProjectRoot(startDir: string): string {
   return path.resolve(startDir, '..', '..', '..');
 }
 
-export const PROJECT_ROOT = findProjectRoot(__dirname);
+const PROJECT_ROOT = findProjectRoot(__dirname);
 
 // Ensure required data directories exist relative to project root
 export const DATA_DIR = process.env.TENDER_DATA_DIR
@@ -33,7 +33,7 @@ export const MODELS_DIR = path.resolve(DATA_DIR, 'models');
 export const LOGS_DIR = path.resolve(DATA_DIR, 'logs');
 export const TESSDATA_DIR = path.resolve(DATA_DIR, 'tessdata');
 
-export const ALL_DATA_DIRECTORIES = [
+const ALL_DATA_DIRECTORIES = [
   DATA_DIR,
   BACKUPS_DIR,
   DOSSIERS_DIR,

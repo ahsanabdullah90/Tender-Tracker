@@ -14,7 +14,7 @@ export interface PdfRenderTask {
   cancel: () => void;
 }
 
-export interface PdfPageProxy {
+interface PdfPageProxy {
   getViewport: (opts: { scale: number }) => PdfViewport;
   render: (opts: { canvasContext: CanvasRenderingContext2D; viewport: PdfViewport }) => PdfRenderTask;
 }

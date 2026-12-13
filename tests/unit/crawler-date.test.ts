@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseDateString, formatClosingDate, extractDatesFromText } from '../../src/server/scrapers/crawlerEngine.js';
+import { parseDateString, formatClosingDate, extractDatesFromText } from '../../src/server/domain/dateParser.js';
 import { isPlausibleTenderYear, normalizeExtractedDate } from '../../src/server/domain/dateParser.js';
 
 describe('parseDateString - Pakistani Procurement Date Formats', () => {

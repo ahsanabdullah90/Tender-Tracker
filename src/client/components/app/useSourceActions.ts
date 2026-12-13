@@ -1,3 +1,4 @@
+import type { NewPortalInput } from '../sources/shared';
 import type { DomainTrack, PortalHealth } from '../../../shared/types';
 import type {
   KeywordChangePreview,
@@ -21,15 +22,7 @@ export interface SourceActionDeps {
   toast: ToastApi;
 }
 
-export interface NewPortalInput {
-  portal_name: string;
-  tenders_url: string;
-  base_url?: string;
-  category?: string;
-  tier?: string;
-  access_mode?: string;
-  login_url?: string;
-}
+export type { NewPortalInput };
 
 export type TrackInput = KeywordGroupInput;
 

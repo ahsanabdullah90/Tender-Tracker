@@ -6,7 +6,7 @@ import type { KnownTenderStopEntry } from '../scraperUtils.js';
 
 export type PortalWithSession = PortalDefinition & { sessionCookies?: string };
 
-export interface AdapterScrapeContext {
+interface AdapterScrapeContext {
   depth: ScanDepth;
   degradedMode: boolean;
   usingRealTransport: boolean;
@@ -56,12 +56,12 @@ export interface DetailEnrichmentResult {
   detailText?: string;
 }
 
-export interface PortalTransportConfig {
+interface PortalTransportConfig {
   degradedTimeoutMs?: number;
   forwardResponseCookiesOnPagination?: boolean;
 }
 
-export interface AdapterPostProcessContext {
+interface AdapterPostProcessContext {
   depth: ScanDepth;
   cookies?: string;
   timeoutMs?: number;

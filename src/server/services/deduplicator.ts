@@ -188,7 +188,7 @@ export function areOrganizationsEquivalent(a: string, b: string): boolean {
 }
 
 /** Organisation similarity that also recognises known acronym/full-name pairs. */
-export function effectiveOrgSimilarity(a: string, b: string): number {
+function effectiveOrgSimilarity(a: string, b: string): number {
   return Math.max(calculateStringSimilarity(a, b), areOrganizationsEquivalent(a, b) ? 0.85 : 0);
 }
 

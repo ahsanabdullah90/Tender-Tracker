@@ -10,7 +10,7 @@ import type { PortalAdapter } from './types.js';
 export const AKRSP_WP_API_URL = 'https://akrsp.org.pk/wp-json/wp/v2/tender';
 const AKRSP_PER_PAGE = 25;
 /** AKRSP deadlines run one to four weeks, so posts older than this are closed and skipped. */
-export const AKRSP_MAX_AGE_MS = 120 * 24 * 60 * 60 * 1000;
+const AKRSP_MAX_AGE_MS = 120 * 24 * 60 * 60 * 1000;
 /** Detail pages opened per scan at most (only tenders whose closing date is still unknown). */
 const AKRSP_MAX_DETAIL_FETCHES = 30;
 

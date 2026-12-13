@@ -5,7 +5,7 @@
  * created here), so an accepted alert costs at most one summary plus what was already in use.
  */
 import { getTenderById, listRfpForms, markTenderForFitRecheck } from '../db/index.js';
-import { analyzeTenderById, fetchDocumentsForTender } from '../scrapers/crawlerEngine.js';
+import { analyzeTenderById, fetchDocumentsForTender } from '../scrapers/tenderAnalysis.js';
 import { hasTextAiEngine } from '../services/ocrService.js';
 import { analyzeTenderComplianceGaps } from '../services/gapAnalyzer.js';
 import { detectRfpPrescribedFormsWithAi } from '../services/rfpFormsDetector.js';
@@ -35,7 +35,7 @@ export function getAlertRefreshRuntimeState(): {
   };
 }
 
-export interface AlertRefreshSteps {
+interface AlertRefreshSteps {
   documents: boolean;
   fitMarked: boolean;
   gaps: boolean;
@@ -43,10 +43,7 @@ export interface AlertRefreshSteps {
 }
 
 /** The refresh itself; exported for tests. Each step failing is reported and the next one still runs. */
-export async function refreshTenderAfterAlert(
-  tenderId: string,
-  scanState?: ScanStateStore
-): Promise<AlertRefreshSteps> {
+async function refreshTenderAfterAlert(tenderId: string, scanState?: ScanStateStore): Promise<AlertRefreshSteps> {
   const steps: AlertRefreshSteps = { documents: false, fitMarked: false, gaps: false, forms: false };
   try {
     // With an AI connected, "Refresh" re-reads the portal and summarizes; without one, documents only.

@@ -9,20 +9,6 @@ import {
 
 const NATIVE_GLOBAL_FETCH = globalThis.fetch;
 
-export const strictHttpsAgent = new https.Agent({
-  rejectUnauthorized: true,
-  keepAlive: false,
-  timeout: 90000
-});
-
-export function createStrictDispatcher(): UndiciAgent {
-  return new UndiciAgent({
-    connect: { rejectUnauthorized: true }
-  });
-}
-
-export const strictDispatcher = createStrictDispatcher();
-
 // Agent socket timeout ceiling (90s) sits above per-request timeouts (35s EPMS, 45s-90s PDFs)
 // so individual request timeouts control slow-network cutoffs rather than agent pooling.
 export const sslTolerantAgent = new https.Agent({
@@ -69,7 +55,7 @@ export const sslTolerantDispatcher = createSslTolerantDispatcher();
  * `undici` package's Agent and the `undici-types` Dispatcher bundled with @types/node are nominally
  * different types, so the join is made here once instead of at every call site.
  */
-export function withDispatcher(init: Omit<RequestInit, 'dispatcher'>, dispatcher: unknown): RequestInit {
+function withDispatcher(init: Omit<RequestInit, 'dispatcher'>, dispatcher: unknown): RequestInit {
   return { ...init, dispatcher } as RequestInit;
 }
 
@@ -122,7 +108,7 @@ export const PERMANENT_LEGACY_TLS_HOSTS = new Set<string>([
   'psda.punjab.gov.pk'
 ]);
 
-export const LEGACY_TLS_TTL_MS = 30 * 60 * 1000;
+const LEGACY_TLS_TTL_MS = 30 * 60 * 1000;
 const legacyTlsHosts = new Map<string, number>();
 
 export function resetLegacyTlsHostsForTests(): void {

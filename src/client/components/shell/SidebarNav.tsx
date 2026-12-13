@@ -15,7 +15,7 @@ export type Section =
   'today' | 'alerts' | 'inbox' | 'pipeline' | 'vault' | 'portals' | 'keywords' | 'tasks' | 'settings';
 
 /** Only counts the operator can act on get a badge; totals (groups, portals, bids) are left out. */
-export interface NavBadgeCounts {
+interface NavBadgeCounts {
   alertsCount?: number;
   /** Unread Inbox tenders. */
   inboxCount?: number;

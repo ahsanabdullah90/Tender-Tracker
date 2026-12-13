@@ -92,6 +92,48 @@ export function LoadErrorPanel({
 }
 
 /**
+ * An inline message box: `danger` for errors (role alert), `info` and `ok` for confirmations
+ * (role status). With `onDismiss` it gets a Dismiss button. Use it instead of hand-written
+ * `bg-danger-soft` blocks so every notice looks and reads the same.
+ */
+export function Notice({
+  tone = 'info',
+  children,
+  onDismiss,
+  className = '',
+  testId
+}: {
+  tone?: 'danger' | 'warn' | 'info' | 'ok';
+  children: React.ReactNode;
+  onDismiss?: () => void;
+  className?: string;
+  testId?: string;
+}) {
+  const toneClass =
+    tone === 'danger'
+      ? 'bg-danger-soft text-danger'
+      : tone === 'warn'
+        ? 'bg-warn-soft text-warn'
+        : tone === 'ok'
+          ? 'bg-ok-soft text-ok'
+          : 'bg-accent-soft text-accent';
+  return (
+    <div
+      role={tone === 'danger' ? 'alert' : 'status'}
+      data-testid={testId}
+      className={`flex items-center justify-between gap-3 rounded-lg px-4 py-3 text-sm font-medium ${toneClass} ${className}`}
+    >
+      <span className="min-w-0">{children}</span>
+      {onDismiss && (
+        <button type="button" onClick={onDismiss} className="shrink-0 cursor-pointer text-sm font-semibold underline">
+          Dismiss
+        </button>
+      )}
+    </div>
+  );
+}
+
+/**
  * The one style for small section labels inside panels, lists and menus (sentence case, not
  * all caps). Use it instead of pasting the classes, so every label changes together.
  */

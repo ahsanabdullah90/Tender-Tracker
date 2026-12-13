@@ -1,11 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { HitlBanner, NotificationCentre } from './components/NotificationCentre';
 import { AppShell, Section } from './components/AppShell';
 import { CommandPalette } from './components/CommandPalette';
 import { StandaloneTenderDetail } from './components/inbox/StandaloneTenderDetail';
 import { InboxScreen } from './components/InboxScreen';
 import { PipelineScreen } from './components/PipelineScreen';
-import { SourcesScreen } from './components/SourcesScreen';
 import { TodayScreen } from './components/TodayScreen';
 import { AlertsScreen } from './components/AlertsScreen';
 import { BackgroundTasksScreen } from './components/BackgroundTasksScreen';
@@ -14,7 +13,7 @@ import { Tender, isInboxTenderStatus } from '../shared/types';
 import { isReviewTender } from '../shared/tenderFit';
 import { apiJson } from './utils/apiClient';
 import { isPortalOffline } from './utils/format';
-import { ToastProvider, useToast, errorMessageOf } from './ui';
+import { LoadingRegion, Skeleton, ToastProvider, useToast, errorMessageOf } from './ui';
 import { readSection, writeSection, type TendersView } from './components/app/appState';
 import { useThemePreference, useCommandPaletteShortcut } from './components/app/shellHooks';
 import { useTendersList } from './components/app/useTendersList';
@@ -23,6 +22,9 @@ import { useNetworkMonitor } from './components/app/useNetworkMonitor';
 import { useScanStream } from './components/app/useScanStream';
 import { useTenderActions } from './components/app/useTenderActions';
 import { useSourceActions } from './components/app/useSourceActions';
+
+/** Settings, Portals, Keywords and Firm Vault load on first visit, keeping them out of the start-up bundle. */
+const SourcesScreen = lazy(() => import('./components/SourcesScreen').then(m => ({ default: m.SourcesScreen })));
 
 export default function App() {
   return (
@@ -319,31 +321,39 @@ function AppContent() {
           />
         ) : (
           <div className="flex-1">
-            <SourcesScreen
-              headerActions={notificationBell}
-              initialTab={section}
-              onVaultWarningsChange={handleVaultWarningsChange}
-              tracks={tracks}
-              portals={portals}
-              onSaveTrack={sources.saveTrack}
-              onDeleteTrack={sources.deleteTrack}
-              onPreviewTrackChange={sources.previewTrackChange}
-              onApplyKeywordChanges={sources.applyKeywordChanges}
-              onUndoKeywordChange={sources.undoKeywordChange}
-              onUpdatePortal={sources.updatePortal}
-              onAddPortal={sources.addPortal}
-              onDeletePortal={sources.deletePortal}
-              onPortalsChanged={() => {
-                void fetchPortals();
-                void fetchKpis();
-              }}
-              onLaunchHitl={sources.launchHitl}
-              onVerifyHitl={sources.verifyHitl}
-              onScanSinglePortal={runScan}
-              onClearInbox={() => sources.clearDatabase(true)}
-              onEraseAll={() => sources.clearDatabase(false)}
-              onPriorityModelChange={meta.setPriorityModel}
-            />
+            <Suspense
+              fallback={
+                <LoadingRegion label="Loading…" className="p-6">
+                  <Skeleton className="h-6 w-1/3" />
+                </LoadingRegion>
+              }
+            >
+              <SourcesScreen
+                headerActions={notificationBell}
+                initialTab={section}
+                onVaultWarningsChange={handleVaultWarningsChange}
+                tracks={tracks}
+                portals={portals}
+                onSaveTrack={sources.saveTrack}
+                onDeleteTrack={sources.deleteTrack}
+                onPreviewTrackChange={sources.previewTrackChange}
+                onApplyKeywordChanges={sources.applyKeywordChanges}
+                onUndoKeywordChange={sources.undoKeywordChange}
+                onUpdatePortal={sources.updatePortal}
+                onAddPortal={sources.addPortal}
+                onDeletePortal={sources.deletePortal}
+                onPortalsChanged={() => {
+                  void fetchPortals();
+                  void fetchKpis();
+                }}
+                onLaunchHitl={sources.launchHitl}
+                onVerifyHitl={sources.verifyHitl}
+                onScanSinglePortal={runScan}
+                onClearInbox={() => sources.clearDatabase(true)}
+                onEraseAll={() => sources.clearDatabase(false)}
+                onPriorityModelChange={meta.setPriorityModel}
+              />
+            </Suspense>
           </div>
         )}
       </AppShell>

@@ -11,7 +11,7 @@ import {
 import { extractNormalizedReferencesFromText } from '../../src/server/domain/referenceNo.js';
 import { reconcilePostDocumentDuplicate } from '../../src/server/services/documentApply.js';
 import { db, initDatabase, getTenderById, mergeDuplicateTenders } from '../../src/server/db/index.js';
-import { extractRefFromText } from '../../src/server/scrapers/crawlerEngine.js';
+import { extractRefFromText } from '../../src/server/scrapers/portalParsers.js';
 
 describe('normalizeText', () => {
   it('converts to lowercase and trims whitespace', () => {

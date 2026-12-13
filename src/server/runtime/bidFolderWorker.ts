@@ -2,7 +2,7 @@
 import { reportIgnoredError } from '../../shared/errors.js';
 import { type BidFolderSync, defaultBidFolderSync } from '../services/bidFolderSync.js';
 
-export const BID_FOLDER_SWEEP_INTERVAL_MS = 2 * 60 * 1000;
+const BID_FOLDER_SWEEP_INTERVAL_MS = 2 * 60 * 1000;
 const STARTUP_DELAY_MS = 20 * 1000;
 
 let startupTimer: NodeJS.Timeout | null = null;

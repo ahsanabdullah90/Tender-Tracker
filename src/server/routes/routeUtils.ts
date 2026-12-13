@@ -1,14 +1,6 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 
-export {
-  AppHttpError,
-  sendError,
-  errorHandler,
-  statusToErrorCode,
-  type ApiErrorCode,
-  type ApiErrorEnvelope,
-  type FieldValidationIssue
-} from './httpErrors.js';
+export { AppHttpError, sendError, errorHandler, statusToErrorCode } from './httpErrors.js';
 
 export {
   v,

@@ -14,7 +14,7 @@ import type { HtmlParseMatchResult, PortalWithSession } from '../adapters/types.
 
 /** Parsing the BPPRA HTML listing (server-rendered or Blazor-captured) into raw scraped items. */
 
-export function dedupKey(item: RawScrapedItem): string {
+function dedupKey(item: RawScrapedItem): string {
   return (item.referenceNo || item.directUrl || item.title).toLowerCase().trim();
 }
 

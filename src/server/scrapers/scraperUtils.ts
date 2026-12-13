@@ -1,12 +1,13 @@
 import { PortalDefinition } from '../domain/portalList.js';
 import { parseDateString } from '../domain/dateParser.js';
 import { endOfPktDayMs, getPktDateKey } from '../../shared/pktDate.js';
+import { errorFields } from '../../shared/errors.js';
 
 export const CLOSED_STATUS_RE = /\b(closed|cancelled|canceled|completed|awarded|archived|expired|dropped)\b/i;
 
-export const AUCTION_TYPE_RE = /\b(?:sales?\s*\/\s*auction|auction|disposal|sales?|sale\s+of\s+scrap)\b/i;
+const AUCTION_TYPE_RE = /\b(?:sales?\s*\/\s*auction|auction|disposal|sales?|sale\s+of\s+scrap)\b/i;
 
-export const AUCTION_TITLE_RE =
+const AUCTION_TITLE_RE =
   /^(?:auction|disposal|sale)\b|\b(?:open\s+auction|public\s+auction|auction\s+(?:notice|of\b)|auction\s+of\s+toll\s+tax|toll\s+tax\s+auction|sale\s+of\s+(?:scrap|condemned|unserviceable|obsolete|vehicles|trees|fruit|wood)|disposal\s+of\s+(?:scrap|condemned|unserviceable|obsolete|old|surplus|assets))\b/i;
 
 export function isAuctionOrDisposalTender(title: string, ...typeFields: Array<string | null | undefined>): boolean {
@@ -23,7 +24,7 @@ export function resolvePaginationMaxPages(portal: PortalDefinition, depth: 'quic
     : (portal.pagination.quickMaxPages ?? portal.pagination.maxPages);
 }
 
-export function normalizeClosingDayKey(val?: string | null): string {
+function normalizeClosingDayKey(val?: string | null): string {
   if (!val) return '';
   const trimmed = val.trim();
   if (!trimmed) return '';
@@ -72,6 +73,48 @@ export function shouldEarlyStopKnownPage(
     }
   }
   return knownUnchanged / items.length >= threshold;
+}
+
+const TRANSIENT_HTTP_STATUSES = new Set([429, 500, 502, 503, 504]);
+
+/** A JSON-API fetch failure worth retrying: HTTP 429/5xx, an abort or timeout, or a dropped connection. */
+export function isTransientFetchError(caught: unknown): boolean {
+  const err = errorFields(caught);
+  const status = Number(err?.statusCode);
+  if (Number.isFinite(status) && TRANSIENT_HTTP_STATUSES.has(status)) return true;
+  const msg = String(err?.message || '').toLowerCase();
+  return (
+    err?.name === 'AbortError' ||
+    msg.includes('timeout') ||
+    msg.includes('aborted') ||
+    msg.includes('econnreset') ||
+    msg.includes('etimedout') ||
+    msg.includes('fetch failed')
+  );
+}
+
+/**
+ * Runs `fn`, retrying up to `maxRetries` more times while `isTransient(error)` holds, waiting
+ * `delayMs(attempt)` before retry `attempt` (1-based). The last error, or a non-transient one, is thrown.
+ */
+export async function withRetry<T>(
+  fn: (attempt: number) => Promise<T>,
+  opts: {
+    maxRetries: number;
+    isTransient: (err: unknown) => boolean;
+    delayMs: (attempt: number) => number;
+    sleep?: (ms: number) => Promise<void>;
+  }
+): Promise<T> {
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms)));
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn(attempt);
+    } catch (err) {
+      if (attempt >= opts.maxRetries || !opts.isTransient(err)) throw err;
+      await sleep(opts.delayMs(attempt + 1));
+    }
+  }
 }
 
 /** True when the item has a closing date before `nowMs` (undated items count as open). */

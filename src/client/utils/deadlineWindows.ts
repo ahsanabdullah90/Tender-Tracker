@@ -4,7 +4,7 @@
  * The server's `closingSoon` KPI uses the same 72-hour window.
  */
 export const HOUR_MS = 3_600_000;
-export const DAY_MS = 24 * HOUR_MS;
+const DAY_MS = 24 * HOUR_MS;
 
 export const URGENT_WINDOW_MS = 24 * HOUR_MS;
 export const SOON_WINDOW_MS = 72 * HOUR_MS;

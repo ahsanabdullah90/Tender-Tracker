@@ -4,18 +4,16 @@ import {
   FIRM_VAULT_DIR,
   PROPOSALS_DIR,
   getCompanyById,
-  hasTextAiKeyForTool,
   getKnowledgeItemById,
   getProposalDraftById,
   getTenderBidTeam,
   getTenderById,
-  isAiToolEnabled,
   listCompanies,
   listKnowledgeCards,
   upsertKnowledgeCard
 } from '../db/index.js';
 import { extractDocumentText, printableLength } from './documentExtractor.js';
-import { tryConsumeDailyAiText } from './ingestBudget.js';
+import { tryStartAiTextCall } from './ingestBudget.js';
 import { extractVaultScanText } from './ragService.js';
 import { callTextAiCompletion } from './textAiClient.js';
 import {
@@ -33,7 +31,7 @@ import {
   type KnowledgeCardType
 } from '../../shared/types.js';
 
-export { extractDeterministicVaultCards, normalizeCardKey, parseValidUntilDate };
+export { extractDeterministicVaultCards };
 
 export interface VaultExtractionResult {
   cards: KnowledgeCard[];
@@ -93,7 +91,7 @@ export async function extractCardsFromVaultDocument(itemId: string): Promise<Vau
   let method: 'ai' | 'deterministic' = 'deterministic';
   let candidates: CandidateVaultCard[] = [];
 
-  if (isAiToolEnabled('vault_extract') && hasTextAiKeyForTool('vault_extract') && tryConsumeDailyAiText()) {
+  if (tryStartAiTextCall('vault_extract')) {
     const rawAi = await callTextAiCompletion({
       privacyClass: 'firm_private',
       toolId: 'vault_extract',

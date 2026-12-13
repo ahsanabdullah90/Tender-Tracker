@@ -16,15 +16,7 @@ import {
   parseUndpReference
 } from './undpParsing.js';
 
-export {
-  isExcludedUndpIndividualNotice,
-  isPakistanUndpRow,
-  normalizeUndpDetailUrl,
-  parseUndpDetailHtml,
-  parseUndpReference
-} from './undpParsing.js';
-export type { UndpDetailParsed } from './undpParsing.js';
-
+export { parseUndpDetailHtml } from './undpParsing.js';
 const UNDP_PAK_ORG = 'United Nations Development Programme (UNDP Pakistan)';
 
 function readCellTextWithLineBreaks($: cheerio.CheerioAPI, cellEl: AnyNode | undefined): string {

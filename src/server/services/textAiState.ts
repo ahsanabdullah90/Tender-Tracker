@@ -5,7 +5,7 @@ export type AiPrivacyClass = 'public_tender' | 'firm_private';
 export type TextAiProtocol = 'openai' | 'anthropic';
 export type TextAiFetchFn = (url: string, init: RequestInit) => Promise<Response>;
 
-export const ANTHROPIC_API_VERSION = '2023-06-01';
+const ANTHROPIC_API_VERSION = '2023-06-01';
 
 function isAnthropicHost(baseUrl: string): boolean {
   try {
@@ -139,7 +139,7 @@ export function detectTextAiProtocol(baseUrl: string, model?: string, override?:
  * `temperature`/`top_p`/`top_k`, so Anthropic requests never send sampling settings, give the reply at
  * least this many tokens, and set a low effort on those models to keep calls cheap.
  */
-export const ANTHROPIC_MIN_MAX_TOKENS = 1024;
+const ANTHROPIC_MIN_MAX_TOKENS = 1024;
 const CLAUDE_EFFORT_MODEL_RX = /^claude-(?:opus|sonnet|haiku|fable|mythos)-5(?:[-.]|$)/i;
 
 export type AnthropicEffort = 'low' | 'medium' | 'high';

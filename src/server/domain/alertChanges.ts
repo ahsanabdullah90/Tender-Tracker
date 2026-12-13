@@ -6,7 +6,7 @@ import type { AlertFieldChange } from '../../shared/alerts.js';
 import { getPktDateKey } from '../../shared/pktDate.js';
 import { normalizeExtractedDate } from './dateParser.js';
 
-export const DEADLINE_LABEL = 'Submission deadline';
+const DEADLINE_LABEL = 'Submission deadline';
 
 /** Splits "deadline_moved_earlier: 20 Dec 2026, 11:00 AM PKT → 15 Dec 2026, 11:00 AM PKT". */
 export function parseEarlierDeadlineReason(

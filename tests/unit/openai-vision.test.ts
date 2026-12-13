@@ -9,19 +9,15 @@ import {
 import { saveDomainTrack } from '../../src/server/db/repositories/tracksRepo.js';
 import { extractFromDocument } from '../../src/server/services/documentExtractor.js';
 import { suggestKeywords } from '../../src/server/services/keywordAssistant.js';
-import {
-  extractTenderFromImage,
-  generateWithFallback,
-  resetModelCooldownsForTests
-} from '../../src/server/services/ocrService.js';
+import { extractTenderFromImage } from '../../src/server/services/ocrService.js';
+import { generateWithFallback, resetModelCooldownsForTests } from '../../src/server/services/geminiClient.js';
 import type { GoogleGenAI } from '@google/genai';
 import {
   callOpenAiVisionExtraction,
   isOpenAiVisionAvailable,
-  isOpenAiVisionConfigured,
-  resetTextAiCooldownForTests,
-  setTextAiFetchForTests
-} from '../../src/server/services/textAiClient.js';
+  isOpenAiVisionConfigured
+} from '../../src/server/services/visionAiClient.js';
+import { resetTextAiCooldownForTests, setTextAiFetchForTests } from '../../src/server/services/textAiState.js';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 

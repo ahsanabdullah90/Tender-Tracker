@@ -8,16 +8,14 @@ export {
   DetailModal,
   SlideOver,
   Flyout,
-  type MenuItemSpec,
   MenuButton,
-  type PopoverTriggerProps,
   Popover
 } from './overlays.js';
 
 /* Shared building blocks. Every screen uses these, so the look stays consistent. */
 
 export { ToastProvider, useToast, errorMessageOf } from './toast';
-export type { ToastAction, ToastApi, ToastOptions, ToastTone } from './toast';
+export type { ToastApi } from './toast';
 
 /**
  * Gives a small icon button a 32x32px click target without changing its layout: an invisible,
@@ -50,7 +48,7 @@ const buttonSizes: Record<ButtonSize, string> = {
 };
 
 /** The class list shared by `Button` and `LinkButton`, so a link can look exactly like a button. */
-export function buttonClasses(variant: ButtonVariant = 'secondary', size: ButtonSize = 'md', className = ''): string {
+function buttonClasses(variant: ButtonVariant = 'secondary', size: ButtonSize = 'md', className = ''): string {
   return `inline-flex cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-lg border font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${buttonSizes[size]} ${buttonStyles[variant]} ${className}`;
 }
 

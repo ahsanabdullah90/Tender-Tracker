@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react';
 import { Button, FIELD_INPUT_CLASS } from '../../ui';
 import { apiMutate } from '../../utils/apiClient';
 import { Field, StorageSummary } from './shared';
-import { asErrorLike } from '../../../shared/errors.js';
+import { useSettingsForm } from './useSettingsForm';
 
 interface KeywordAssistSettingsProps {
   budgets: StorageSummary['ingest_budgets'] | undefined;
@@ -25,39 +24,25 @@ export function KeywordAssistSettings({
   onReload,
   onDirtyChange
 }: KeywordAssistSettingsProps) {
-  const saved = { callsPerDay: budgets?.keywordCallsPerDay ?? 30 };
-  // `null` shows the saved values; an object is an unsaved edit.
-  const [draft, setDraft] = useState<typeof saved | null>(null);
-  const form = draft ?? saved;
-  const setForm = (update: (f: typeof saved) => typeof saved) => setDraft(update(form));
-  const dirty = draft !== null && draft.callsPerDay !== saved.callsPerDay;
-  const [saving, setSaving] = useState(false);
-
-  useEffect(() => {
-    onDirtyChange?.(dirty);
-  }, [dirty, onDirtyChange]);
-
-  const save = async () => {
-    if (!Number.isFinite(form.callsPerDay) || form.callsPerDay < 0 || form.callsPerDay > 500) {
-      onMessage('Keyword suggestions per day must be between 0 and 500.');
-      return;
-    }
-    setSaving(true);
-    try {
-      await apiMutate('/api/system/ingest-budgets', 'POST', {
-        keywordCallsPerDay: Math.round(form.callsPerDay)
-      });
-      onMessage('Keyword suggestion settings saved.');
-      await onReload();
-      setDraft(null);
-    } catch (errCaught) {
-      const err = asErrorLike(errCaught);
-      onMessage(err?.message || 'Could not save keyword suggestion settings.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
+  const {
+    form,
+    set: setForm,
+    dirty,
+    saving,
+    submit
+  } = useSettingsForm({
+    saved: { callsPerDay: budgets?.keywordCallsPerDay ?? 30 },
+    validate: f =>
+      !Number.isFinite(f.callsPerDay) || f.callsPerDay < 0 || f.callsPerDay > 500
+        ? 'Keyword suggestions per day must be between 0 and 500.'
+        : null,
+    save: f => apiMutate('/api/system/ingest-budgets', 'POST', { keywordCallsPerDay: Math.round(f.callsPerDay) }),
+    successMessage: 'Keyword suggestion settings saved.',
+    failureMessage: 'Could not save keyword suggestion settings.',
+    onMessage,
+    onReload,
+    onDirtyChange
+  });
   return (
     <div data-testid="keyword-assist-settings" className="space-y-2">
       <div className="text-sm font-semibold">Keyword suggestions</div>
@@ -91,7 +76,7 @@ export function KeywordAssistSettings({
             />
           </Field>
         </div>
-        <Button disabled={saving || !dirty} onClick={() => void save()}>
+        <Button disabled={saving || !dirty} onClick={() => void submit()}>
           {saving ? 'Saving…' : 'Save keyword settings'}
         </Button>
       </div>

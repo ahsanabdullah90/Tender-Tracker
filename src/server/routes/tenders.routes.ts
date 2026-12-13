@@ -34,7 +34,8 @@ import {
 import { getDefaultRuntimeContext, type RuntimeContext } from '../runtime/context.js';
 import { isPostSubmissionStatus, isPreSubmissionStatus, TENDER_STATUSES } from '../../shared/types.js';
 import { TRIAGE_SOURCES } from '../../shared/triageTypes.js';
-import { matchTracks, formatClosingDate } from '../scrapers/crawlerEngine.js';
+import { matchTracks } from '../domain/trackMatcher.js';
+import { formatClosingDate } from '../domain/dateParser.js';
 import { normalizeExtractedDate } from '../domain/dateParser.js';
 import { saveManualDossier } from '../services/dossierManager.js';
 import { extractSingleOpportunityFromUrl } from '../scrapers/singleOpportunityExtractor.js';
@@ -278,7 +279,7 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
     res.json({ success: true, status });
   });
 
-  const handleNotesUpdate = (req: Request, res: Response) => {
+  router.patch('/:id/notes', validateBody(updateNotesSchema), (req, res) => {
     const { notes } = getValidatedBody<InferSchema<typeof updateNotesSchema>>(res, req);
     const normalizedNotes = notes ?? '';
     const success = updateTenderNotes(req.params.id, normalizedNotes);
@@ -286,9 +287,7 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
       return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
     }
     res.json({ success: true, notes: normalizedNotes });
-  };
-  router.patch('/:id/notes', validateBody(updateNotesSchema), handleNotesUpdate);
-  router.post('/:id/notes', validateBody(updateNotesSchema), handleNotesUpdate);
+  });
 
   router.patch('/:id/result-date', validateBody(updateResultDateSchema), (req, res) => {
     const { date } = getValidatedBody<InferSchema<typeof updateResultDateSchema>>(res, req);
@@ -299,12 +298,11 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
     res.json({ success: true, result_expected_date: normalizedDate });
   });
 
-  const handleBookmarkToggle = (req: Request, res: Response) => {
+  router.patch('/:id/bookmark', (req, res) => {
     const result = toggleTenderBookmark(req.params.id);
+    if (!result.success) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
     res.json(result);
-  };
-  router.patch('/:id/bookmark', handleBookmarkToggle);
-  router.post('/:id/bookmark', handleBookmarkToggle);
+  });
 
   router.patch('/:id/viewed', validateBody(updateViewedSchema), (req, res) => {
     const body = getValidatedBody<InferSchema<typeof updateViewedSchema>>(res, req);
@@ -438,5 +436,3 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
 
   return router;
 }
-
-export const tendersRouter = createTendersRouter();

@@ -2,7 +2,8 @@ import { AlertsNavProvider } from '../../src/client/components/alerts/AlertsCont
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { PipelineScreen, bidValueSummary, winRate } from '../../src/client/components/PipelineScreen.js';
+import { PipelineScreen } from '../../src/client/components/PipelineScreen.js';
+import { bidValueSummary, winRate } from '../../src/client/components/pipeline/pipelineModel';
 import type { Tender } from '../../src/shared/types.js';
 import { ToastProvider } from '../../src/client/ui/index.js';
 
@@ -258,6 +259,30 @@ describe('PipelineScreen component', () => {
     const confirmBtn = screen.getByRole('button', { name: /Pass & Remove Files/i });
     await user.click(confirmBtn);
     expect(handleStatusChange).toHaveBeenCalledWith('tender-p1', 'Passed');
+  });
+
+  it('offers Restore after a Pass in the shared toast and puts the bid back (CL-9)', async () => {
+    const user = userEvent.setup();
+    const handleStatusChange = vi.fn().mockResolvedValue(undefined);
+    render(
+      <ToastProvider>
+        <PipelineScreen
+          tenders={samplePipelineTenders}
+          corrigenda={[]}
+          onStatusChange={handleStatusChange}
+          onSaveNotes={vi.fn()}
+          onToggleBookmark={vi.fn()}
+          onSetResultDate={vi.fn()}
+          focusId="tender-p1"
+        />
+      </ToastProvider>
+    );
+    await user.click(screen.getByRole('button', { name: 'Pass' }));
+    await user.click(screen.getByRole('button', { name: /Pass & Remove Files/i }));
+    const toast = await screen.findByTestId('toast');
+    expect(toast).toHaveTextContent(/Restore within 2 minutes/);
+    await user.click(within(toast).getByRole('button', { name: /^Restore to / }));
+    expect(handleStatusChange).toHaveBeenLastCalledWith('tender-p1', samplePipelineTenders[0].pipeline_status);
   });
 
   it('toggles archived view, shows empty state, and reopens passed tender', async () => {

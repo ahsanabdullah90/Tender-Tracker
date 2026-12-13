@@ -4,8 +4,8 @@ import { Tender } from '../../../shared/types';
 import { getPktDateKey } from '../../../shared/pktDate';
 import { SECTION_LABEL_CLASS } from '../../ui/panels';
 
-export const RUNWAY_DAYS = 15;
-export const RUNWAY_PANEL_ID = 'deadline-runway-panel';
+const RUNWAY_DAYS = 15;
+const RUNWAY_PANEL_ID = 'deadline-runway-panel';
 const OPEN_KEY = 'tt_deadline_strip_open';
 
 interface DeadlineRunwayProps {

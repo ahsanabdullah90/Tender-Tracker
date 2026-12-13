@@ -3,15 +3,14 @@ import path from 'path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as ocrSvc from '../../src/server/services/ocrService.js';
 import { TESSDATA_DIR, initDatabase, setAppSetting } from '../../src/server/db/index.js';
+import { extractDocumentText, extractFromDocument } from '../../src/server/services/documentExtractor.js';
 import {
-  extractDocumentText,
-  extractFromDocument,
   findSubmissionDeadlines,
   findReferenceNumber,
   findEstimatedValue,
   findScopeText,
   inferDocTypeFromText
-} from '../../src/server/services/documentExtractor.js';
+} from '../../src/server/services/documentFieldExtractor.js';
 import {
   configureLocalOcrPorts,
   resetLocalOcrPorts,

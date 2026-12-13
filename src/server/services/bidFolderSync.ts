@@ -29,8 +29,7 @@ import {
   openInExplorer,
   markerListings,
   readMarker,
-  recycleDirectory,
-  type BidFolderMarker
+  recycleDirectory
 } from './bidFolderFs.js';
 import {
   addListing,
@@ -58,10 +57,8 @@ import { linkBidFolder } from './bidFolderLinking.js';
 import { readCachedDossier } from './dossierMaintenance.js';
 
 export { BID_DOCS_SUBFOLDER, BID_FOLDER_LOG, BID_FOLDER_MARKER, BID_PORTAL_SHORTCUT };
-export { findMarkedFolders, readMarker, recycleDirectory, type BidFolderMarker };
-export { getBidFolderSettings, saveBidFolderSettings };
-export { BID_FOLDER_SETTING_KEYS, defaultBidFolderRoot } from './bidFolderSettings.js';
-
+export { findMarkedFolders, readMarker };
+export { saveBidFolderSettings };
 const TRACKED: readonly OpportunityStatus[] = ['Under Review', 'Planned', 'Preparing Bid', 'Submitted'];
 /** Bids whose folder an explicit Delete leaves alone (the bid was sent, so the folder is a record). */
 const PROTECTED_ARCHIVE: readonly OpportunityStatus[] = ['Submitted', 'Won', 'Lost'];
