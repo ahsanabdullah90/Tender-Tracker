@@ -9,6 +9,7 @@ import { useTick } from '../utils/hooks';
 import { SOON_LABEL, WEEK_LABEL } from '../utils/deadlineWindows';
 import { isPortalWorking, pipelineStatusLabel } from '../utils/format';
 import { PortalWatchLine } from './today/PortalWatchLine';
+import { FitCheckCard } from './today/FitCheckCard';
 import {
   closingWithinDays,
   describeVaultWarning,
@@ -207,6 +208,7 @@ export function TodayScreen(props: TodayScreenProps) {
       )}
 
       <PortalWatchLine portals={portals} onOpenPortals={props.onOpenPortals} />
+      <FitCheckCard now={now} refreshKey={`:${stats.inPipeline}:${stats.fitCheck?.review ?? 0}`} />
 
       {loadState === 'loading' || loadState === 'idle' ? (
         <TodaySkeleton />
