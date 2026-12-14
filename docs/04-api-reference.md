@@ -308,6 +308,8 @@ Firm Vault endpoints (`src/server/routes/firmVault.routes.ts`):
 - `GET /api/vault/cards/duplicates` (Upgrade 4.4, optional `?companyId=`): Returns `{ pairs: [{ primary, duplicate, reason, similarity }] }` from `findDuplicateKnowledgeCardGroups` — `project_credential` / `personnel_cv` cards of the same company and type with equal normalised titles (`same_title`), title Dice similarity `>= 0.80` (`similar_title`), or the same `personnel_cv` `full_name` (`same_person`). The primary is the verified card, else the one with more filled fields, else the older one.
 - `POST /api/vault/cards/merge` (Upgrade 4.4): Body `{ primaryId, duplicateId }` (`v.*` validated). `mergeKnowledgeCards` runs in one `db.transaction`: empty primary fields are filled from the duplicate (primary values win), the later `valid_until` is kept, `verified` stays as on the primary, and the duplicate is deleted. Returns `{ success, card }`; `400` for missing ids, unknown cards, self-merge, different card types, or cards from different companies.
 - `GET /api/vault/warnings` (30-day statutory certificate expiry alerts) & `POST /api/vault/search` (384-D RAG semantic chunk retrieval)
+- `GET /api/vault/readiness` (Phase 1A): Returns the 5-pillar Firm Vault readiness report (`company_profile`, `statutory_registrations`, `audited_financials`, `past_projects`, `key_personnel`) plus `defaultFolder`.
+- `POST /api/vault/import-folder` (Phase 1A): Accepts `{ folderPath?, companyId? }`, batch-ingests supported files from a local or OneDrive folder (default `<OneDrive>\DNK Work\Firm Vault`), extracts unverified Knowledge Cards into the Review & Confirm queue, and reports duplicate card groups.
 
 ### `GET/POST/PATCH /api/proposals/*`
 

@@ -34,6 +34,8 @@ import {
 import { detectExtensionAndMime } from '../domain/fileUtils.js';
 import { ingestKnowledgeDocument, removeKnowledgeDocument, retrieveTopChunks } from '../services/ragService.js';
 import { extractCardsFromVaultDocument } from '../services/vaultCardExtractor.js';
+import { defaultVaultFolder, importVaultFolder, VaultImportError } from '../services/vaultBulkImport.js';
+import { evaluateVaultReadiness } from '../domain/vaultReadiness.js';
 import { KNOWLEDGE_CARD_TYPES, VAULT_DOCUMENT_KINDS } from '../../shared/types.js';
 import { asErrorLike } from '../../shared/errors.js';
 
@@ -106,6 +108,11 @@ const ragSearchSchema = v.object({
   topK: v.optional(v.number({ integer: true, min: 1, max: 20 }))
 });
 
+const importFolderSchema = v.object({
+  folderPath: v.optional(v.string({ trim: true })),
+  companyId: v.optional(v.string({ trim: true }))
+});
+
 const ALLOWED_LOGO_EXTS = new Set(['.png', '.jpg', '.jpeg', '.webp']);
 const ALLOWED_LETTERHEAD_EXTS = new Set(['.docx', '.pdf', '.png', '.jpg', '.jpeg']);
 
@@ -155,6 +162,27 @@ export function createFirmVaultRouter(): Router {
   router.get('/companies', (_req: Request, res: Response) => {
     res.json(listCompanies());
   });
+
+  router.get('/readiness', (_req: Request, res: Response) => {
+    res.json(evaluateVaultReadiness(listCompanies(), listKnowledgeCards(), listKnowledgeItems(), defaultVaultFolder()));
+  });
+
+  router.post(
+    '/import-folder',
+    validateBody(importFolderSchema),
+    asyncHandler(async (req: Request, res: Response) => {
+      const body = getValidatedBody<InferSchema<typeof importFolderSchema>>(res, req);
+      try {
+        const result = await importVaultFolder(body);
+        res.json({ success: true, ...result });
+      } catch (err) {
+        if (err instanceof VaultImportError) {
+          return sendError(res, err.status, err.message, err.status === 404 ? 'NOT_FOUND' : 'VALIDATION_ERROR');
+        }
+        throw err;
+      }
+    })
+  );
 
   router.post('/companies', validateBody(upsertCompanySchema), (req: Request, res: Response) => {
     const body = getValidatedBody<InferSchema<typeof upsertCompanySchema>>(res, req);

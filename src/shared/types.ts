@@ -6,6 +6,7 @@ export * from './tenderStatus.js';
 export type { TenderSummary } from './tenderSummary.js';
 export * from './onedriveSyncTypes.js';
 export * from './bidControlTypes.js';
+export * from './vaultOnboardingTypes.js';
 export type DocType =
   'notice' | 'bidding-document' | 'rfp' | 'boq' | 'tor' | 'drawings' | 'corrigendum' | 'clarification' | 'other';
 
@@ -287,7 +288,6 @@ export interface NetworkStatus {
 // ---------------------------------------------------------------------------
 // Phase 4 (WS5a): Multi-Company Firm Vault, Hybrid RAG & Compliance Gap Engine
 // ---------------------------------------------------------------------------
-
 export type VaultDocumentKind =
   | 'past_proposal'
   | 'company_profile'

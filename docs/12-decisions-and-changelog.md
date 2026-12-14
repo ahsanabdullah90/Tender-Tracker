@@ -130,6 +130,10 @@
 
 ### Version 1.9.0 (November 13 – December 14, 2026)
 
+- **Phase 1A: Firm Vault OneDrive Bulk Onboarding & 5-Pillar Readiness Checklist (December 14, 2026, branch `feat/phase-1a-vault-onboarding`, awaiting merge)**:
+  - **5-Pillar Readiness Evaluator (`vaultReadiness.ts`, `VaultReadinessSection.tsx`)**: Added `GET /api/vault/readiness` and a 5-pillar readiness meter in **Sources → Firm Vault** (`VaultTab.tsx`) checking company profile completeness, statutory registrations & expired cards, audited financials/turnover, past project credentials, and key personnel CVs.
+  - **OneDrive / Local Folder Bulk Import (`vaultBulkImport.ts`, `firmVault.routes.ts`)**: Added `POST /api/vault/import-folder` (defaulting to `<OneDrive>\DNK Work\Firm Vault`) to batch-ingest supported PDF/DOCX/image/text files, classify document kinds, extract unverified Knowledge Cards into **Review & Confirm**, skip already-imported files, and flag duplicate card groups.
+
 - **Phase 2: Live Bid Checklist, Milestones & OneDrive / Proposal Studio Bridge (December 14, 2026, branch `feat/phase-2-bid-control-center`, merged into `main` 2026-12-14)**:
   - **Interactive Bid Submission Checklist (`bidChecklistDomain.ts`, `bidChecklistRepo.ts`, `bidChecklistService.ts`, `BidChecklistSection.tsx`)**: Added SQLite `v24` `tender_checklist_items` table (`schemaBidControlMigrations.ts`), auto-seeding from prescribed RFP forms, `gap_report`, and `SUM-1` bid security/tender fee when moving to `Planned` / `Preparing Bid` or running **Prepare bid**, `Needed` / `In progress` / `Ready` / `N/A` toggles in `DetailOverview.tsx`, and `N/M ready` readiness chips on `PipelineBoard.tsx`.
   - **Intermediate Bid Milestones (`bidMilestonesRepo.ts`, `bidMilestonesService.ts`, `BidMilestonesSection.tsx`, `UpcomingMilestonesCard.tsx`)**: Added `tender_milestones` table, auto-extraction of pre-bid/clarification/CDR/opening dates, automatic updates when accepted Alert corrigenda revise milestone lines (`alerts.routes.ts`), `.ics` milestone events (`calendarExport.ts`), **Today** upcoming milestones card (`TodayScreen.tsx`), and **Pipeline Gantt** milestone markers (`PipelineGantt.tsx`).
