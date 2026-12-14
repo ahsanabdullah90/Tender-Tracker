@@ -422,7 +422,8 @@ export function list(ctx: Context): Listing {
   const tree = readTree(ctx.cwd);
   if (!tree) throw new BoardError(offline ? 'GitHub cannot be reached and no board has been fetched yet.' : MISSING);
   const claims = [...openBoard(ctx, tree).claims.values()]
-    .sort((a, b) => a.startedAt.localeCompare(b.startedAt))
+    // startedAt has whole seconds, so claims made in the same second fall back to branch order.
+    .sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.branch.localeCompare(b.branch))
     .map(c => ({ ...c, colour: colourOf(c, ctx.now()) }));
   const unclaimed = new Map(findUnclaimed(ctx.cwd, claims, ctx.now()).map(u => [u.branch, u]));
   for (const source of Object.values(readUnclaimed(ctx, tree))) {

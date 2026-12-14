@@ -18,6 +18,7 @@ The short version of this list is the root [`STATUS.md`](../STATUS.md); keep bot
 - **Fit snapshot, Undo rule and Top picks confidence line:** merged 2026-12-13 (migration `v23` runs on the next start; safety copy `data/backups/safety/before-fit-snapshot-20261213_123023.zip`); details in `docs/12`. Later options in the plan: "Why ranked here" line (2B), fit as a learner input (2C) once about 150 decisions exist.
 
 - **Backup policy (Option A):** compact backups with rotation, `safety/` folder and `npm run backup:safety`, Delete for safety copies, weekly OneDrive copy and monthly VACUUM merged 2026-12-13; the one-off tidy-up of `data/backups` was done the same day (empty `-wal`/`-shm` leftovers removed, the five safety copies zipped into `safety/`). After the restart, the first daily backup rotates the older daily files. Plan: [`docs/plans/2026-12-13-backup-policy.md`](plans/2026-12-13-backup-policy.md).
+- **CI flakes (agent-board claim order, AI Tools button contrast):** merged 2026-12-14; details in `docs/12`.
 - **`css-what` audit override:** merged 2026-12-13 to turn CI green again; remove the `overrides` entry in `package.json` once `cheerio` ships a fixed `cheerio-select` (details in `docs/12`).
 - **Keyword save races (`A1-4` to `A1-6`):** merged 2026-12-13; details in `docs/12`.
 - **Client audit fixes A4-1 to A4-6:** merged 2026-12-13; details in `docs/12`.
