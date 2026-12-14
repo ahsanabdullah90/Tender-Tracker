@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-14T09:39:22Z claim Antigravity `2026-12-14-0939-antigravity-documentation-sync-before-github`: Documentation sync before GitHub push (branch docs/sync-and-push-2026-12-14) [README.md, STATUS.md, docs/01-overview.md, docs/02-architecture-and-stack.md, docs/13-north-star-quality-standard.md]
 - 2026-12-14T09:33:47Z release Antigravity `2026-12-14-0914-antigravity-phase-0b-onedrive-machine-to-mac`: Phase 0B: OneDrive machine-to-machine snapshot sync (Push/Pull + DPAPI secret isolation) (branch feat/phase-0b-onedrive-sync) (merged into main)
 - 2026-12-14T09:14:15Z claim Antigravity `2026-12-14-0914-antigravity-phase-0b-onedrive-machine-to-mac`: Phase 0B: OneDrive machine-to-machine snapshot sync (Push/Pull + DPAPI secret isolation) (branch feat/phase-0b-onedrive-sync) [src/shared, src/server/db, src/server/services/onedriveSync.ts, src/server/runtime/scheduler.ts, src/server/routes, src/client/components/sources, src/client/App.tsx, tests, docs, STATUS.md, AGENTS.md]
 - 2026-12-14T08:57:05Z release Antigravity `2026-12-14-0841-antigravity-add-optional-pass-reason-dialog`: Add optional pass reason dialog (chips + note) for Inbox and Pipeline (branch feat/pass-reason-note) (merged into main)
