@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-14T06:26:10Z release Antigravity `2026-12-14-0534-antigravity-save-walkthrough-batch-1-plan-it`: Save walkthrough batch 1 plan (Items 1-4) (branch plan/walkthrough-batch-1)
 - 2026-12-14T05:34:48Z claim Antigravity `2026-12-14-0534-antigravity-save-walkthrough-batch-1-plan-it`: Save walkthrough batch 1 plan (Items 1-4) (branch plan/walkthrough-batch-1) [docs/plans/2026-12-14-walkthrough-batch-1.md, docs/14-active-backlog.md, STATUS.md]
 - 2026-12-13T19:18:35Z release Antigravity `2026-12-13-1917-antigravity-trial-claim-with-an-old-heartbea`: Trial claim with an old heartbeat (branch dry-run/amber)
 - 2026-12-13T19:17:59Z takeover Antigravity `2026-12-13-1917-antigravity-trial-claim-with-an-old-heartbea`: Trial claim with an old heartbeat (branch dry-run/amber) from Claude `2026-12-13-1617-claude-trial-claim-with-an-old-heartbea`: trial run
