@@ -16,6 +16,7 @@ export function EditPortalDialog({ editor, onRequestDelete, onOpenCredentials }:
   return (
     <Dialog
       open={Boolean(editing)}
+      size="lg"
       onClose={editor.closeEdit}
       title={editing ? `Edit ${editing.portal_name}` : ''}
       footer={

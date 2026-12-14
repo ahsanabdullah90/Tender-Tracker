@@ -10,6 +10,8 @@ import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
 import { scrapePortal } from '../../src/server/scrapers/portalScrape.js';
 import { sslTolerantDispatcher } from '../../src/server/scrapers/baseScraper.js';
 import { db, initDatabase } from '../../src/server/db/index.js';
+import { deduplicateKpLegacyAgainstEpads } from '../../src/server/scrapers/adapters/kppraAdapter.js';
+import { isSamePortalEpadsExactDuplicate } from '../../src/server/services/deduplicator.js';
 
 describe('Khyber Pakhtunkhwa (kppra) Official JSON API scraper', () => {
   const originalFetch = global.fetch;
@@ -275,5 +277,94 @@ describe('Khyber Pakhtunkhwa (kppra) Official JSON API scraper', () => {
     expect(result.items).toHaveLength(1);
     expect(result.items[0].title).toBe('Establishment of IT Skills Lab in Swabi');
     expect(result.items[0].location).toBe('Peshawar, Khyber Pakhtunkhwa');
+  });
+
+  it('deduplicates kp.gov.pk legacy listings against KP_EPADS on same closing day & title', () => {
+    const epads = [
+      {
+        title: 'Supply and Installation of IT Equipment in Women University, Swabi. (Re-tender)',
+        organization: 'Women University Swabi',
+        referenceNo: 'EPADS-K-26110782663',
+        closingDate: '2026-12-15T06:00:00.000Z',
+        directUrl: 'https://portalkp.eprocure.gov.pk/#/?tender=EPADS-K-26110782663&pdid=639125',
+        description: 'EPADS'
+      }
+    ];
+    const legacy = [
+      {
+        title: 'Supply and Installation of IT Equipment in Women University Swabi',
+        organization: 'Women University Swabi',
+        referenceNo: '33591',
+        closingDate: '2026-12-15T09:00:00.000Z',
+        directUrl: 'https://kp.gov.pk/tender/detail/52c0ba34-23a8-49d1-8450-45816b1ee2d2',
+        description: 'KP Portal'
+      },
+      {
+        title: 'Solarization of Gurdwara etc',
+        organization: 'Auqaf',
+        referenceNo: '33601',
+        closingDate: '2026-12-14T09:00:00.000Z',
+        directUrl: 'https://kp.gov.pk/tender/detail/c5d7897d-d760-4480-92f7-143e3c14f484',
+        description: 'KP Portal'
+      }
+    ];
+    const kept = deduplicateKpLegacyAgainstEpads(epads, legacy);
+    expect(kept).toHaveLength(1);
+    expect(kept[0].referenceNo).toBe('33601');
+  });
+
+  it('detects re-numbered same-portal EPADS exact duplicates while keeping different lots distinct', () => {
+    expect(
+      isSamePortalEpadsExactDuplicate(
+        {
+          portalId: 'kppra',
+          organization: 'PHE Division Hangu',
+          closingDate: '2026-12-24T07:00:00.000Z',
+          title:
+            'Solarization of WS&Sanitation schemes at UC Ganjano Kalay, Kach, Darband, Muhammad Khawaja, Togh Sarai, Balyamina, Raisan, Khan Bari, Kahi & Kotki District Hangu'
+        },
+        {
+          portal_id: 'kppra',
+          organization: 'PHE Division Hangu',
+          closing_date: '2026-12-24T07:00:00.000Z',
+          title:
+            'Solarization of WS&Sanitation Schemes at UC Ganjano Kalay, Kach, Darband Muhammad Khwaja, Togh Sarai, Balyamina, Raisan, Khan Bari, Kahi & Kotki District Hangu'
+        }
+      )
+    ).toBe(true);
+
+    expect(
+      isSamePortalEpadsExactDuplicate(
+        {
+          portalId: 'kppra',
+          organization: 'PHE Division Hangu',
+          closingDate: '2026-12-24T07:00:00.000Z',
+          title: 'Solarization of WS&Sanitation Schemes Lot 1'
+        },
+        {
+          portal_id: 'kppra',
+          organization: 'PHE Division Hangu',
+          closing_date: '2026-12-24T07:00:00.000Z',
+          title: 'Solarization of WS&Sanitation Schemes Lot 2'
+        }
+      )
+    ).toBe(false);
+
+    expect(
+      isSamePortalEpadsExactDuplicate(
+        {
+          portalId: 'kppra',
+          organization: 'Khyber Medical University',
+          closingDate: '2026-12-24T07:00:00.000Z',
+          title: 'Supply of Laptops for Khyber Medical University Peshawar Main Campus Academic Block'
+        },
+        {
+          portal_id: 'kppra',
+          organization: 'Khyber Medical University',
+          closing_date: '2026-12-24T07:00:00.000Z',
+          title: 'Supply of Printers for Khyber Medical University Peshawar Main Campus Academic Block'
+        }
+      )
+    ).toBe(false);
   });
 });

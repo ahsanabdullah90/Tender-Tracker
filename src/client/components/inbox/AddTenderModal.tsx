@@ -180,7 +180,7 @@ export function AddTenderModal({ open, onClose, onTenderCreated }: AddTenderModa
   };
 
   return (
-    <Dialog open={open} onClose={handleClose} title="Add tender">
+    <Dialog open={open} size="lg" onClose={handleClose} title="Add tender">
       <div className="space-y-4">
         {manualError && <div className="rounded-lg bg-danger-soft p-3 text-xs text-danger">{manualError}</div>}
 

@@ -17,7 +17,8 @@ import { URGENT_WINDOW_MS } from '../../utils/deadlineWindows';
 import { formatDateTime } from '../../utils/format';
 import { isReviewTender } from '../../../shared/tenderFit';
 import { isSafeHttpUrl } from '../../../shared/documentUtils';
-import { Button, Chip, MenuButton } from '../../ui';
+import { Button, Chip, MenuButton, useToast } from '../../ui';
+import { copyTextBestEffort, notifyEpadsOpen, resolvePortalLaunchUrl } from '../../utils/portalLinks';
 import { BidFolderButton } from './BidFolderButton';
 import { deadlineProvenance, formatCountdown, getTenderDocProcessingState, humanReviewReason } from './detailHelpers';
 import { useTick } from '../../utils/hooks';
@@ -115,6 +116,7 @@ export function DetailHeader({
   onCopySummary,
   onDeleteRequest
 }: DetailHeaderProps) {
+  const toast = useToast();
   const isWatching = tender.pipeline_status === 'Watching';
   const docFetchFailed = tender.doc_fetch_status === 'failed' || tender.doc_fetch_status === 'partial';
   const passAsCancelled = Boolean(tender.review_reason?.startsWith('corrigendum_cancelled'));
@@ -152,7 +154,24 @@ export function DetailHeader({
         </div>
       )}
       <div className="text-body-sm text-ink-muted">
-        {tender.portal_name} · <span className="font-mono">{tender.reference_no || 'No reference'}</span>
+        {tender.portal_name} ·{' '}
+        {tender.reference_no ? (
+          <button
+            type="button"
+            title="Copy reference number"
+            onClick={() => {
+              if (copyTextBestEffort(tender.reference_no)) {
+                toast.info(`Copied ${tender.reference_no}`);
+              }
+            }}
+            className="group inline-flex cursor-pointer items-center gap-1 rounded px-1 py-0.5 font-mono hover:bg-surface-2 hover:text-ink"
+          >
+            {tender.reference_no}
+            <Copy aria-hidden="true" className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100" />
+          </button>
+        ) : (
+          <span className="font-mono">No reference</span>
+        )}
         {tender.location && <> · {tender.location}</>}
       </div>
       <h2 className="mt-1 text-lg font-bold leading-snug">{tender.title}</h2>
@@ -222,11 +241,12 @@ export function DetailHeader({
 
         {isSafeHttpUrl(tender.direct_url) && (
           <a
-            href={tender.direct_url}
+            href={resolvePortalLaunchUrl(tender.direct_url)}
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Open on portal"
             title="Open on portal (O)"
+            onClick={() => notifyEpadsOpen(tender.direct_url, tender.reference_no, toast)}
             className="inline-flex h-10 items-center rounded-lg px-3 text-accent hover:bg-accent-soft"
           >
             <ExternalLink aria-hidden="true" className="h-4 w-4" />

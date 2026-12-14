@@ -18,6 +18,7 @@ import { TenderRow } from '../../src/client/components/inbox/TenderRow.js';
 import { ApiError, apiJson, apiMutate } from '../../src/client/utils/apiClient.js';
 import { DeleteTenderModal } from '../../src/client/components/inbox/DeleteTenderModal.js';
 import { PassConfirmModal } from '../../src/client/components/pipeline/PassConfirmModal.js';
+import { isEpadsPortalUrl, notifyEpadsOpen, resolvePortalLaunchUrl } from '../../src/client/utils/portalLinks.js';
 
 const baseTender: Tender = {
   id: 'tender-util-1',
@@ -283,6 +284,30 @@ describe('Client Utilities & Shared Modal Accessibility', () => {
 
       await user.click(screen.getByRole('button', { name: 'Pass & Remove Files' }));
       expect(onConfirmPass).toHaveBeenCalledWith('tender-util-1');
+    });
+
+    it('rewrites EPADS portal links to #/tenders/Epadtenders and copies reference_no', () => {
+      expect(isEpadsPortalUrl('https://portalkp.eprocure.gov.pk/#/?tender=EPADS-K-26120804158&pdid=639261')).toBe(true);
+      expect(resolvePortalLaunchUrl('https://portalkp.eprocure.gov.pk/#/?tender=EPADS-K-26120804158&pdid=639261')).toBe(
+        'https://portalkp.eprocure.gov.pk/#/tenders/Epadtenders'
+      );
+      expect(resolvePortalLaunchUrl('https://portalsindh.eprocure.gov.pk/#/?tender=EPADS-S-1&pdid=2')).toBe(
+        'https://portalsindh.eprocure.gov.pk/#/tenders/Epadtenders'
+      );
+      expect(resolvePortalLaunchUrl('https://epms.ppra.gov.pk/public/tenders/tender-details/TS1')).toBe(
+        'https://epms.ppra.gov.pk/public/tenders/tender-details/TS1'
+      );
+
+      const writeText = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+      const info = vi.fn();
+      notifyEpadsOpen(
+        'https://portalkp.eprocure.gov.pk/#/?tender=EPADS-K-26120804158&pdid=639261',
+        'EPADS-K-26120804158',
+        { info }
+      );
+      expect(writeText).toHaveBeenCalledWith('EPADS-K-26120804158');
+      expect(info).toHaveBeenCalledWith('Copied EPADS-K-26120804158', expect.stringContaining('Tender No'));
     });
   });
 });

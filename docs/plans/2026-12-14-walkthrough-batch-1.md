@@ -62,7 +62,7 @@
   - `src/client/components/inbox/DetailHeader.tsx` (and shared open-on-portal helper)
 - **Root cause:** `sppraApi.ts` builds `${env.portalOrigin}/#/?tender=...&pdid=...`, which drops the operator on `#/home` instead of `#/tenders/Epadtenders`. EPADS ignores URL query parameters, sorts KP EPADS oldest-first, and keeps old tenders marked `In-Progress`.
 - **Planned changes:**
-  1. Update EPADS `directUrl` in `sppraApi.ts` to `${env.portalOrigin}/#/tenders/Epadtenders?tender=...&pdid=...` (keeping `pdid` so `extractSppraPublishedDocId` continues working identically; verify Sindh `portalsindh.eprocure.gov.pk/#/tenders/Epadtenders` matches).
+  1. Rewrite EPADS `directUrl` client-side in `src/client/utils/portalLinks.ts` (`resolvePortalLaunchUrl`) to `${env.portalOrigin}/#/tenders/Epadtenders` (keeping stored `directUrl` / `computeTenderId` immutable so existing tenders get zero ID churn and work immediately).
   2. When clicking **Open on portal** (or pressing `O`) on an EPADS tender (`sppra`, `kppra`) with a `reference_no`, automatically copy `reference_no` to the clipboard and show a toast (`Copied EPADS-K-… — paste into Tender No. on EPADS`) so pasting into `#tenderno` isolates the single matching tender immediately.
   3. Make the reference number pill in `DetailHeader.tsx` click-to-copy for every tender.
 

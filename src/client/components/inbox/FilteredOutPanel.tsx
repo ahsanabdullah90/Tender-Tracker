@@ -9,6 +9,7 @@ import type {
 } from '../../../shared/filteredTypes';
 import { Button, Chip, EmptyState, FIELD_INPUT_CLASS, SlideOver, errorMessageOf, useToast } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
+import { notifyEpadsOpen, resolvePortalLaunchUrl } from '../../utils/portalLinks';
 import { FilteredRecoveryBanner } from './FilteredRecoveryBanner';
 import { FitScoreChip } from './FitInfo';
 
@@ -81,9 +82,10 @@ function FilteredRow({
           </Button>
           {item.direct_url && /^https?:\/\//i.test(item.direct_url) ? (
             <a
-              href={item.direct_url}
+              href={resolvePortalLaunchUrl(item.direct_url)}
               target="_blank"
               rel="noreferrer noopener"
+              onClick={() => notifyEpadsOpen(item.direct_url, item.reference_no, null)}
               className="inline-flex items-center gap-1 text-xs text-accent hover:underline"
             >
               <ExternalLink aria-hidden="true" className="h-3 w-3" />

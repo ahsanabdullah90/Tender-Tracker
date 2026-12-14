@@ -72,7 +72,8 @@ export function applyDocumentResultToTender(
         source,
         confidence: result.confidence,
         canAutoExpire: fromDocument ? result.canAutoExpire : false,
-        cancelled: result.isCancellation
+        cancelled: result.isCancellation,
+        hasExplicitTime: result.closingDateHasExplicitTime
       }
     ],
     Date.now(),

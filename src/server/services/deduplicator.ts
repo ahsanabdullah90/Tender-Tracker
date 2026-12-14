@@ -1,4 +1,4 @@
-import { findTendersByReferenceNorm, findDedupCandidates } from '../db/index.js';
+import { findTendersByReferenceNorm, findDedupCandidates, findSamePortalExactClosingCandidates } from '../db/index.js';
 import { computeTextSemanticSimilarity } from '../domain/embeddingService.js';
 import { normalizeText } from '../../shared/documentUtils.js';
 
@@ -160,6 +160,42 @@ export function isSamePortalRepublish(
 }
 
 /**
+ * Re-published EPADS listings with a newly issued `EPADS-K-...` / `EPADS-S-...` reference number:
+ * same EPADS portal, exact closing timestamp (within 1 minute), same organisation (>= 0.85),
+ * very high title similarity (>= 0.92), and no differing Lot/Package.
+ */
+export function isSamePortalEpadsExactDuplicate(
+  candidate: { title: string; organization: string; closingDate?: string | null; portalId?: string | null },
+  existing: { title: string; organization: string; closing_date?: string | null; portal_id?: string | null }
+): boolean {
+  if (!candidate.portalId || !EPADS_PORTAL_IDS.has(candidate.portalId)) return false;
+  if (candidate.portalId !== existing.portal_id) return false;
+  if (!candidate.closingDate || !existing.closing_date) return false;
+  const ma = new Date(candidate.closingDate).getTime();
+  const mb = new Date(existing.closing_date).getTime();
+  if (Number.isNaN(ma) || Number.isNaN(mb) || Math.abs(ma - mb) > 60_000) return false;
+  if (lotsDiffer(candidate.title, existing.title)) return false;
+  if (effectiveOrgSimilarity(candidate.organization, existing.organization) < 0.85) return false;
+  if (calculateStringSimilarity(candidate.title, existing.title) < 0.92) return false;
+  if (!titlesAreDistinguishable(candidate.title, existing.title)) return true;
+  // Allow a single minor spelling variant (e.g. "Khawaja" <-> "Khwaja") in an otherwise identical
+  // EPADS re-publish while rejecting distinct item/location swaps ("Laptops" <-> "Printers").
+  const ta = contentTokens(candidate.title);
+  const tb = contentTokens(existing.title);
+  const onlyA = [...ta].filter(t => !tb.has(t));
+  const onlyB = [...tb].filter(t => !ta.has(t));
+  return (
+    onlyA.length === 1 &&
+    onlyB.length === 1 &&
+    onlyA[0].length >= 5 &&
+    onlyB[0].length >= 5 &&
+    !/\d/.test(onlyA[0]) &&
+    !/\d/.test(onlyB[0]) &&
+    calculateStringSimilarity(onlyA[0], onlyB[0]) >= 0.7
+  );
+}
+
+/**
  * True when two titles follow the same wording but each swaps in its own one or two content words
  * ("Supply of Laptops" / "Supply of Printers", "... Lahore Office" / "... Multan Office"): such
  * titles are different tenders however similar they score, lexically (0.86-0.93) or with the fast
@@ -293,6 +329,25 @@ export function findCanonicalMatch(candidate: {
           matchedTenderId: existing.id,
           similarity: 1.0,
           tier: 'reference'
+        };
+      }
+    }
+  }
+
+  // Tier 1b: Same-portal EPADS re-published listing with a newly issued reference number
+  // (exact closing timestamp within 1 minute, same org, >= 0.92 title similarity, no differing lot).
+  if (portalId && EPADS_PORTAL_IDS.has(portalId) && candidate.closingDate) {
+    for (const existing of findSamePortalExactClosingCandidates(portalId, candidate.closingDate, {
+      includeAwaitingScope: candidate.includeAwaitingScope
+    })) {
+      if (excludeId && existing.id === excludeId) continue;
+      if (isSamePortalEpadsExactDuplicate({ ...candidate, portalId }, existing)) {
+        return {
+          isDuplicate: true,
+          canonicalId: existing.canonical_id,
+          matchedTenderId: existing.id,
+          similarity: calculateStringSimilarity(candidate.title, existing.title),
+          tier: 'lexical'
         };
       }
     }

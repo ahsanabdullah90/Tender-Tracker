@@ -4,10 +4,10 @@ import { extractTenderFromImage, summarizeTenderTextWithAI, hasTextAiEngine } fr
 import { OcrExtractedData } from './ocrResponseParser.js';
 import { extractTextWithLocalOcr, isLocalOcrEnabled } from './localOcrService.js';
 import { hasTextAiKeyForTool, isAiToolEnabled } from '../db/index.js';
-import { normalizeExtractedDate, formatClosingDate } from '../domain/dateParser.js';
+import { normalizeExtractedDate, formatClosingDate, isDefaultPktDeadlineTime } from '../domain/dateParser.js';
 import {
   buildSmartTenderDigest,
-  findSubmissionDeadlines,
+  findSubmissionDeadlinesWithPrecision,
   inferDocTypeFromText,
   findScopeText,
   findReferenceNumber,
@@ -38,6 +38,7 @@ export interface DocumentExtractionResult extends OcrExtractedData {
   extractionMethod: ExtractionMethod;
   confidence: ExtractionConfidence;
   docType: DocType;
+  closingDateHasExplicitTime?: boolean;
   /** Up to ~1,500 characters of the scope-of-work section, for track matching. */
   scopeText: string;
   /** Extracted plain text from digital PDFs/DOCX (or Vision summary) for SQLite FTS5 indexing. */
@@ -203,11 +204,14 @@ async function extractFromPlainText(
   opts: ExtractOptions,
   control: { baseMethod: ExtractionMethod; allowAiCrossCheck: boolean; allowAutoExpire: boolean }
 ): Promise<DocumentExtractionResult> {
-  const anchored = findSubmissionDeadlines(text);
+  const anchoredWithPrecision = findSubmissionDeadlinesWithPrecision(text);
+  const anchored = anchoredWithPrecision.map(d => d.iso);
+  const precisionMap = new Map(anchoredWithPrecision.map(d => [d.iso, d.hasExplicitTime]));
   const docType: DocType = inferDocTypeFromText(text, labelType);
   const scopeText = findScopeText(text);
 
   let closing: string | null = anchored.length ? anchored[anchored.length - 1] : null; // latest wins
+  let closingHasExplicitTime = closing ? (precisionMap.get(closing) ?? false) : false;
   let confidence: ExtractionConfidence = anchored.length === 1 ? 'high' : anchored.length > 1 ? 'medium' : 'low';
   let method: ExtractionMethod = control.baseMethod;
   let referenceNo = findReferenceNumber(text);
@@ -255,13 +259,18 @@ async function extractFromPlainText(
           const aiDate = normalizeExtractedDate(ai.closingDateISO);
           if (aiDate && anchored.some(d => sameInstant(d, aiDate, 24 * 3600000))) {
             closing = anchored.find(d => sameInstant(d, aiDate, 24 * 3600000))!;
+            closingHasExplicitTime = precisionMap.get(closing) ?? false;
             confidence = 'high';
           } else if (aiDate && anchored.length === 0) {
             closing = aiDate;
+            closingHasExplicitTime = !isDefaultPktDeadlineTime(aiDate);
             confidence = 'medium';
           } else if (aiDate) {
             // Disagreement: keep the later date, flag low.
-            closing = new Date(aiDate) > new Date(closing!) ? aiDate : closing;
+            if (new Date(aiDate) > new Date(closing!)) {
+              closing = aiDate;
+              closingHasExplicitTime = !isDefaultPktDeadlineTime(aiDate);
+            }
             confidence = 'low';
           }
         }
@@ -281,6 +290,7 @@ async function extractFromPlainText(
     organization: opts.organization || '',
     title: opts.title || '',
     closingDateISO: closing,
+    closingDateHasExplicitTime: closingHasExplicitTime,
     closingDateFormatted: closing ? formatClosingDate(closing) : 'Not Available',
     estimatedValue,
     summaryScope,
@@ -362,6 +372,7 @@ export async function extractFromDocument(
       return {
         ...ocr,
         closingDateISO: closing,
+        closingDateHasExplicitTime: closing ? !isDefaultPktDeadlineTime(closing) : false,
         closingDateFormatted: closing ? ocr.closingDateFormatted || formatClosingDate(closing) : 'Not Available',
         extractionMethod:
           ocr.visionEngine === 'claude'

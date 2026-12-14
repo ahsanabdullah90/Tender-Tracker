@@ -1,6 +1,6 @@
 import { getPktDateKey } from '../../shared/pktDate.js';
 import type { DocType } from '../../shared/types.js';
-import { DATE_CANDIDATE_PATTERN, parseDateString } from '../domain/dateParser.js';
+import { DATE_CANDIDATE_PATTERN, parseDateWithPrecision } from '../domain/dateParser.js';
 import { isValidReferenceNo } from './deduplicator.js';
 
 /** Phrase-anchored field extraction (deadline, reference, value, scope, doc-type heading) split out of documentExtractor.ts (GOV-10). */
@@ -65,29 +65,48 @@ function truncateBeforeNonSubmissionContext(after: string): string {
 }
 
 /** Reads a date string, adding the time of day written just after (or before) it. */
-export function combineDateAndTime(dateStr: string, after: string, before: string = ''): string | null {
-  const iso = parseDateString(dateStr);
-  if (!iso) return null;
+export function combineDateAndTimeWithPrecision(
+  dateStr: string,
+  after: string,
+  before: string = ''
+): { iso: string; hasExplicitTime: boolean } | null {
+  const parsed = parseDateWithPrecision(dateStr);
+  if (!parsed) return null;
   // If the date already carried a time, keep it.
-  if (/\d{1,2}:\d{2}/.test(dateStr)) return iso;
+  if (parsed.hasExplicitTime || /\d{1,2}:\d{2}/.test(dateStr)) {
+    return { iso: parsed.iso, hasExplicitTime: true };
+  }
   const cleanAfter = truncateBeforeNonSubmissionContext(after);
   const cleanBefore = (before.split(/\r?\n/).pop() || '').slice(-40);
   const time = parseTimeOfDay(cleanAfter.slice(0, 40)) ?? parseTimeOfDay(cleanBefore);
-  if (!time) return iso; // date-only: parseDateString defaults to 14:00 PKT
+  if (!time) return { iso: parsed.iso, hasExplicitTime: false }; // date-only: defaulted to 14:00 PKT
   const { hour, minute } = time;
-  const day = getPktDateKey(iso);
+  const day = getPktDateKey(parsed.iso);
   const withTime = new Date(`${day}T${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00+05:00`);
-  return isNaN(withTime.getTime()) ? iso : withTime.toISOString();
+  return isNaN(withTime.getTime())
+    ? { iso: parsed.iso, hasExplicitTime: false }
+    : { iso: withTime.toISOString(), hasExplicitTime: true };
+}
+
+/** Reads a date string, adding the time of day written just after (or before) it. */
+export function combineDateAndTime(dateStr: string, after: string, before: string = ''): string | null {
+  return combineDateAndTimeWithPrecision(dateStr, after, before)?.iso ?? null;
 }
 
 /**
- * Finds submission deadlines: the first date within ~180 characters after a submission
- * phrase, provided nothing between the phrase and the date says it is an issue, pre-bid,
- * opening or validity date. Returns distinct instants, sorted ascending.
+ * Finds submission deadlines with explicit-time precision: the first date within ~180 characters
+ * after a submission phrase, provided nothing between the phrase and the date says it is an
+ * issue, pre-bid, opening or validity date. Returns distinct instants, sorted ascending.
  */
-export function findSubmissionDeadlines(rawText: string): string[] {
+export function findSubmissionDeadlinesWithPrecision(
+  rawText: string
+): Array<{ iso: string; hasExplicitTime: boolean }> {
   const text = rawText.replace(/[ \t]+/g, ' ');
-  const found = new Set<string>();
+  const found = new Map<string, boolean>();
+  const addFound = (item: { iso: string; hasExplicitTime: boolean } | null) => {
+    if (!item) return;
+    found.set(item.iso, Boolean(found.get(item.iso)) || item.hasExplicitTime);
+  };
   SUBMISSION_ANCHOR.lastIndex = 0;
   let m: RegExpExecArray | null;
   while ((m = SUBMISSION_ANCHOR.exec(text))) {
@@ -112,8 +131,7 @@ export function findSubmissionDeadlines(rawText: string): string[] {
       )
         continue;
     }
-    const iso = combineDateAndTime(dm[0], window.slice(dm.index + dm[0].length), between);
-    if (iso) found.add(iso);
+    addFound(combineDateAndTimeWithPrecision(dm[0], window.slice(dm.index + dm[0].length), between));
   }
 
   // Pre-anchor: date followed by "(by|on) or before [time]" (e.g. "October 28, 2026 by or before 03:00 PM")
@@ -134,13 +152,18 @@ export function findSubmissionDeadlines(rawText: string): string[] {
         !NON_SUBMISSION_CONTEXT.test(beforeWindow.slice(0, lastDateMatch.index))
       ) {
         const afterAnchor = text.slice(pm.index + pm[0].length, pm.index + pm[0].length + 40);
-        const iso = combineDateAndTime(lastDateMatch[0], afterAnchor);
-        if (iso) found.add(iso);
+        addFound(combineDateAndTimeWithPrecision(lastDateMatch[0], afterAnchor));
       }
     }
   }
 
-  return Array.from(found).sort();
+  return Array.from(found.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([iso, hasExplicitTime]) => ({ iso, hasExplicitTime }));
+}
+
+export function findSubmissionDeadlines(rawText: string): string[] {
+  return findSubmissionDeadlinesWithPrecision(rawText).map(d => d.iso);
 }
 
 export function findReferenceNumber(text: string): string | null {

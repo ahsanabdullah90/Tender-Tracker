@@ -67,6 +67,38 @@ function filterDefinedPlaywrightPorts(overrides?: Partial<PlaywrightPorts>): Par
   };
 }
 
+const GENERIC_BLOCK_RE =
+  /\b(?:access\s+denied|403\s+forbidden|request\s+blocked|bot\s+protection|verify\s+you\s+are\s+human)\b/i;
+
+/** Classifies whether an open page is a hard WAF/HTTP block, an unsolved challenge, or clear. */
+export async function inspectPageBlockStatus(
+  page: { title?: () => Promise<string>; content?: () => Promise<string> },
+  httpStatus?: number | null
+): Promise<'waf_blocked' | 'challenge' | 'ok'> {
+  if (typeof httpStatus === 'number' && httpStatus >= 400) {
+    return 'waf_blocked';
+  }
+  const title = (await page.title?.().catch(() => '')) || '';
+  const content = (await page.content?.().catch(() => '')) || '';
+  const combined = `${title}\n${content}`;
+  if (
+    combined.includes('Just a moment...') ||
+    combined.includes('cf-browser-verification') ||
+    combined.includes('challenges.cloudflare.com')
+  ) {
+    return 'challenge';
+  }
+  if (
+    combined.includes('Attention Required! | Cloudflare') ||
+    /Why have I been blocked\?|Web Page Blocked!|FortiWeb/i.test(combined) ||
+    GENERIC_BLOCK_RE.test(title) ||
+    (content.length > 0 && content.length < 12_000 && GENERIC_BLOCK_RE.test(content))
+  ) {
+    return 'waf_blocked';
+  }
+  return 'ok';
+}
+
 export class PlaywrightManager {
   // Open HITL windows, one per portal, so a relaunch replaces the old window instead of leaking it
   private activeHitlSessions = new Map<string, HitlSession>();
@@ -291,27 +323,11 @@ export class PlaywrightManager {
   }
 
   /** Classifies whether an open HITL page is a hard WAF block, an unsolved challenge, or clear. */
-  private async inspectHitlPageBlock(page: {
+  private inspectHitlPageBlock(page: {
     title?: () => Promise<string>;
     content?: () => Promise<string>;
   }): Promise<'waf_blocked' | 'challenge' | 'ok'> {
-    const title = (await page.title?.().catch(() => '')) || '';
-    const content = (await page.content?.().catch(() => '')) || '';
-    const combined = `${title}\n${content}`;
-    if (
-      combined.includes('Just a moment...') ||
-      combined.includes('cf-browser-verification') ||
-      combined.includes('challenges.cloudflare.com')
-    ) {
-      return 'challenge';
-    }
-    if (
-      combined.includes('Attention Required! | Cloudflare') ||
-      /Why have I been blocked\?|Web Page Blocked!|FortiWeb/i.test(combined)
-    ) {
-      return 'waf_blocked';
-    }
-    return 'ok';
+    return inspectPageBlockStatus(page);
   }
 
   /** Inspects open context pages if any remain; otherwise returns the last observed page status. */

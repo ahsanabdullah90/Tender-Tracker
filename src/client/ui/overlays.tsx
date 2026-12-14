@@ -71,12 +71,19 @@ export function useModalFocusTrap(open: boolean, containerRef: React.RefObject<H
   }, [open, containerRef]);
 }
 
+const DIALOG_SIZE_CLASS = {
+  md: 'max-w-md',
+  lg: 'max-w-2xl',
+  xl: 'max-w-4xl'
+} as const;
+
 export function Dialog({
   open,
   onClose,
   title,
   subtitle,
   icon,
+  size = 'md',
   children,
   footer
 }: {
@@ -85,6 +92,7 @@ export function Dialog({
   title: string;
   subtitle?: string;
   icon?: React.ReactNode;
+  size?: 'md' | 'lg' | 'xl';
   children: React.ReactNode;
   footer?: React.ReactNode;
 }) {
@@ -101,7 +109,7 @@ export function Dialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col overscroll-contain rounded-xl border border-line bg-surface shadow-xl"
+        className={`relative flex max-h-[calc(100dvh-2rem)] w-full ${DIALOG_SIZE_CLASS[size]} flex-col overscroll-contain rounded-xl border border-line bg-surface shadow-xl`}
       >
         <div className="flex shrink-0 items-center justify-between border-b border-line px-5 py-4">
           <div className="flex items-center gap-3 min-w-0">

@@ -1,6 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import { parseDateString, formatClosingDate, extractDatesFromText } from '../../src/server/domain/dateParser.js';
-import { isPlausibleTenderYear, normalizeExtractedDate } from '../../src/server/domain/dateParser.js';
+import {
+  isPlausibleTenderYear,
+  normalizeExtractedDate,
+  parseDateWithPrecision,
+  isDefaultPktDeadlineTime
+} from '../../src/server/domain/dateParser.js';
+import {
+  combineDateAndTimeWithPrecision,
+  findSubmissionDeadlinesWithPrecision
+} from '../../src/server/services/documentFieldExtractor.js';
 
 describe('parseDateString - Pakistani Procurement Date Formats', () => {
   it('parses standard DD/MM/YYYY and DD-MM-YYYY formats', () => {
@@ -408,5 +417,43 @@ describe('A6 & A7 extractDatesFromText logic', () => {
       nowMs: simulatedNowMs
     });
     expect(queryOnly.closingDate).toBeNull();
+  });
+
+  it('preserves an explicit same-day listing time (11:00 AM) when a document only has a date (14:00 default)', () => {
+    expect(parseDateWithPrecision('2026-12-22T11:00:00')).toEqual({
+      iso: '2026-12-22T06:00:00.000Z',
+      hasExplicitTime: true
+    });
+    expect(parseDateWithPrecision('22-12-2026')).toEqual({
+      iso: '2026-12-22T09:00:00.000Z',
+      hasExplicitTime: false
+    });
+    expect(isDefaultPktDeadlineTime('2026-12-22T09:00:00.000Z')).toBe(true);
+    expect(isDefaultPktDeadlineTime('2026-12-22T06:00:00.000Z')).toBe(false);
+
+    // Date-only document (default 14:00 PKT) must NOT overwrite explicit 11:00 AM PKT listing time
+    const preserved = resolveCanonicalDeadline(
+      { date: '2026-12-22T06:00:00.000Z', source: 'html_row', hasExplicitTime: true },
+      [{ date: '2026-12-22T09:00:00.000Z', source: 'primary_doc', confidence: 'high', hasExplicitTime: false }],
+      Date.parse('2026-12-14T00:00:00Z')
+    );
+    expect(preserved.closingDate).toBe('2026-12-22T06:00:00.000Z');
+
+    // Explicit document time (11:00 AM PKT) still overrides a date-only listing (14:00 PKT default)
+    const upgraded = resolveCanonicalDeadline(
+      { date: '2026-12-22T09:00:00.000Z', source: 'html_row', hasExplicitTime: false },
+      [{ date: '2026-12-22T06:00:00.000Z', source: 'primary_doc', confidence: 'high', hasExplicitTime: true }],
+      Date.parse('2026-12-14T00:00:00Z')
+    );
+    expect(upgraded.closingDate).toBe('2026-12-22T06:00:00.000Z');
+    expect(upgraded.source).toBe('primary_doc');
+
+    expect(combineDateAndTimeWithPrecision('22-12-2026', 'before closing')).toEqual({
+      iso: '2026-12-22T09:00:00.000Z',
+      hasExplicitTime: false
+    });
+    expect(findSubmissionDeadlinesWithPrecision('Closing date: 22-12-2026')).toEqual([
+      { iso: '2026-12-22T09:00:00.000Z', hasExplicitTime: false }
+    ]);
   });
 });
