@@ -1,6 +1,6 @@
 # Phase 1: Activate Firm Vault & Automated RFP Eligibility / JV Gate (2026-12-13, approved plan)
 
-**Status:** Part 1A built on `feat/phase-1a-vault-onboarding` (awaiting merge, 2026-12-14); Part 1B (Automated RFP Eligibility & JV Qualification Gate) next.
+**Status:** Part 1A merged into `main` (2026-12-14); Part 1B (Automated RFP Eligibility & JV Qualification Gate) next.
 
 ## Goal
 Make **Firm Vault** effortless to populate and immediately valuable during Stage 1 **Decision-Making** (before tracking a tender into Pipeline), while establishing the verified company knowledge base that **Proposal Studio** will draw from in Stage 2.

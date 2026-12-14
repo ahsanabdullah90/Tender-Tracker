@@ -22,7 +22,7 @@ Last updated: 2026-12-14 (version 1.9.0)
 - **CI on GitHub:** the `css-what` audit fix is merged; check it goes green after the next push.
 - **AJK:** restore AJKPPRA-6775 and star "exam printing" (option A chosen; needs the app running).
 - **Open question:** should hand-made safety backups be exempt from pruning (recommended yes).
-- **Approved roadmap** (plans merged into `main` 2026-12-13; see `docs/14`): Phase 0A, Phase 0B, and Phase 2 merged 2026-12-14; Phase 1A (Firm Vault bulk import & 5-pillar readiness) built on `feat/phase-1a-vault-onboarding` (awaiting merge); Phase 1B (automated RFP eligibility & JV gate) next.
+- **Approved roadmap** (plans merged into `main` 2026-12-13; see `docs/14`): Phase 0A, Phase 0B, Phase 2, and Phase 1A (Firm Vault bulk import & 5-pillar readiness) merged 2026-12-14; Phase 1B (automated RFP eligibility & JV gate) next.
 
 ## Now
 
