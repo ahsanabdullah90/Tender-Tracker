@@ -9,7 +9,7 @@ Last updated: 2026-12-14 (version 1.9.0)
 - **Scanning:** 21 Pakistani and donor procurement portals (PPRA EPMS, Punjab, Sindh SPPRA, KPPRA, BPPRA, Gilgit, AJK, UNDP, AKRSP and others), quick and deep scans on a schedule, self-healing links, document download with OCR.
 - **Matching:** keyword groups with ignore words, M&R and PKR 25M-or-less exclusions, re-published duplicate merge, long-past deadlines hidden.
 - **AI fit check:** every listing scored for fit (no spend cap), 60 goes to Inbox, 40 to Review; learned priority, fit disagreements list, weekly suggested change to the line-of-work text.
-- **Screens:** Today (incl. "Finding good fits" card and portal watch), Inbox with Top picks and Track/Pass log, Pipeline with centred tender popup, Alerts (corrigenda to accept, edit or reject), Sources and Settings.
+- **Screens:** Today (incl. "Finding good fits" card and portal watch), Inbox with Top picks, Track/Pass log, and EPADS `#/tenders/Epadtenders` + copy-ref launch links, Pipeline with centred tender popup, Alerts (corrigenda to accept, edit or reject; blocked/WAF screenshots skipped), Sources and Settings (landscape form dialogs).
 - **Per tender:** 500-word Summary, document chat with citations, Proposal Studio, OneDrive bid folders (five stages, two-way).
 - **AI setup:** Claude, DeepSeek and Gemini connections, one AI per feature with backups.
 - **Data safety:** compact rotating backups, safety copies (`npm run backup:safety`), weekly OneDrive copy, monthly VACUUM.
@@ -24,7 +24,6 @@ Last updated: 2026-12-14 (version 1.9.0)
 - **AJK:** restore AJKPPRA-6775 and star "exam printing" (option A chosen; needs the app running).
 - **Open question:** should hand-made safety backups be exempt from pruning (recommended yes).
 - **Approved roadmap** (plans merged into `main` 2026-12-13; see `docs/14`): Phase 0 cleanup, SMTP retirement and OneDrive machine sync; Phase 1 Firm Vault and eligibility/JV gate; Phase 2 bid checklist, milestones and Proposal Studio bridge.
-- **Walkthrough batch 1** (`docs/plans/2026-12-14-walkthrough-batch-1.md`, branch `fix/walkthrough-batch-1`, implemented & awaiting merge): landscape Add/Edit Company & form dialogs, Alerts blocked-screenshot filtering, same-day closing-time bug fix, EPADS `#/tenders/Epadtenders` + copy-ref UX, and KPPRA duplicate cleanup.
 
 ## Now
 

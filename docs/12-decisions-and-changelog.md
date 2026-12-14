@@ -130,7 +130,7 @@
 
 ### Version 1.9.0 (November 13 – December 14, 2026)
 
-- **Walkthrough batch 1: landscape dialogs, alert screenshot filtering, deadline time fix & EPADS/KPPRA improvements (December 14, 2026, branch `fix/walkthrough-batch-1`, awaiting merge)**:
+- **Walkthrough batch 1: landscape dialogs, alert screenshot filtering, deadline time fix & EPADS/KPPRA improvements (December 14, 2026, branch `fix/walkthrough-batch-1`, merged into `main` 2026-12-14)**:
   - **Landscape `Dialog` & Firm Vault company form (`ui/overlays.tsx`, `CompanyFormDialog.tsx`)**: added `size?: 'md' | 'lg' | 'xl'` to `Dialog` and rebuilt Add/Edit company at `size="xl"` with four grouped landscape sections, aligned rows, and styled accessible file uploaders; upgraded multi-field form/log dialogs (`AddTenderModal`, `KeywordsTab`, `EditPortalDialog`, `AddPortalDialog`, `StorageLogsPanel`) to `lg`/`xl`.
   - **Alerts blocked-page filtering (`alertScreenshots.ts`, `playwrightEngine.ts`)**: extracted `inspectPageBlockStatus` to reject HTTP >= 400 and Cloudflare/FortiWeb/Access-Denied pages before saving PNGs, added desktop headers + sealed HITL `storageState` loading, and skipped portals already marked `WAF_BLOCKED`/`hitl_required` with no session so Alerts falls back to `"No picture"` + **Open on portal**.
   - **Same-day closing-time preservation (`dateParser.ts`, `dateTimeResolvers.ts`, `documentFieldExtractor.ts`, `documentExtractor.ts`, `documentApply.ts`)**: added `parseDateWithPrecision` and `isDefaultPktDeadlineTime` so a date-only document defaulted to `14:00` PKT no longer overwrites an explicit same-day listing time (e.g. EPADS `11:00 AM`), while explicit document times still win over default `14:00` listing times.

@@ -1,6 +1,6 @@
 # Walkthrough Batch 1: Landscape Form Dialogs, Alert Screenshots, Deadline Time Bug & EPADS/KPPRA Fixes (2026-12-14, plan)
 
-**Status:** Planned from owner's app walkthrough (2026-12-14). Build on branch `fix/walkthrough-batch-1` off `main` once approved.
+**Status:** Merged into main (2026-12-14).
 
 ---
 
