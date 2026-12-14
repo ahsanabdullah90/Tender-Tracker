@@ -1,6 +1,7 @@
 import React from 'react';
 import { ExternalLink, Sparkles } from 'lucide-react';
 import { Tender } from '../../../shared/types';
+import { isInboxTenderStatus } from '../../../shared/tenderStatus';
 import { isSafeHttpUrl } from '../../../shared/documentUtils';
 import { Chip } from '../../ui';
 import { asList, formatDate, isSemanticKeyword, keywordText } from '../../utils/format';
@@ -9,6 +10,8 @@ import type { AiStatusMessage } from './tenderActions';
 import { DetailSummarySection } from './DetailSummarySection';
 import { DossierSection, type DossierFileEntry } from './DossierSection';
 import { AgencyHistoryCard } from './AgencyHistoryCard';
+import { BidChecklistSection } from './BidChecklistSection';
+import { BidMilestonesSection } from './BidMilestonesSection';
 import { FitSummary } from './FitInfo';
 import { SECTION_LABEL_CLASS } from '../../ui/panels';
 
@@ -158,6 +161,12 @@ export function DetailOverview({
             onOpenTender={onOpenTender}
           />
         </div>
+        {!isInboxTenderStatus(currentTender.pipeline_status) && (
+          <div className="order-5 flex min-w-0 flex-col gap-4">
+            <BidChecklistSection key={`cl-${currentTender.id}`} tenderId={currentTender.id} />
+            <BidMilestonesSection key={`ms-${currentTender.id}`} tenderId={currentTender.id} />
+          </div>
+        )}
       </div>
 
       <div

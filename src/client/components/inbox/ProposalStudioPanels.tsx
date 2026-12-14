@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, Copy, Download, Sparkles } from 'lucide-react';
+import { AlertTriangle, Check, Copy, Download, FolderUp, Sparkles } from 'lucide-react';
 import type { ProposalDraft, Tender } from '../../../shared/types';
 import { Button, Chip, FIELD_INPUT_CLASS } from '../../ui';
 
@@ -20,6 +20,7 @@ interface ProposalDraftsListProps {
   onPromoteCardTypeChange: (value: PromoteCardType) => void;
   onApproveOutline: (draft: ProposalDraft) => void;
   onCreateWorkingCopy: (draftId: string) => void;
+  onExportOneDrive?: (draft: ProposalDraft) => void;
   onPromote: (draft: ProposalDraft) => void;
 }
 
@@ -32,6 +33,7 @@ export function ProposalDraftsList({
   onPromoteCardTypeChange,
   onApproveOutline,
   onCreateWorkingCopy,
+  onExportOneDrive,
   onPromote
 }: ProposalDraftsListProps) {
   return (
@@ -74,6 +76,17 @@ export function ProposalDraftsList({
                     >
                       <Download className="h-3 w-3" /> -WORKING.docx
                     </a>
+                  )}
+                  {onExportOneDrive && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={busyPack !== null}
+                      onClick={() => onExportOneDrive(d)}
+                    >
+                      <FolderUp className="h-3 w-3" />
+                      {busyPack === `onedrive:${d.id}` ? 'Saving…' : 'Save Pack to OneDrive Folder'}
+                    </Button>
                   )}
                   {(tender.pipeline_status === 'Won' || tender.pipeline_status === 'Submitted') && (
                     <>

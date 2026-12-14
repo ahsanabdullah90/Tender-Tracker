@@ -8,6 +8,7 @@ import type { Tender, BidBrief, TenderSummary } from '../../../shared/types.js';
 import { ACTIVE_UNEXPIRED_SQL, NOT_FIT_REVIEW_SQL, NOT_STAGING_SQL } from './tenderLifecycleRepo.js';
 import { computeTextSemanticSimilarity } from '../../domain/embeddingService.js';
 import type { TenderRow, SqlValue } from '../rowTypes.js';
+import { getChecklistSummaryMap } from './bidChecklistRepo.js';
 
 function mapTenderRow(row: TenderRow): Tender {
   const {
@@ -290,15 +291,22 @@ function attachDocJobCounts(tenders: Tender[]): Tender[] {
     return tenders;
   }
 
+  const summaryMap = getChecklistSummaryMap(tenders.map(t => t.id));
   return tenders.map(t => {
     const c = countsByTender.get(t.id);
-    if (!c) return t;
+    const checklistSummary = summaryMap.get(t.id);
+    if (!c && !checklistSummary) return t;
     return {
       ...t,
-      doc_jobs_pending: c.pending,
-      doc_jobs_processing: c.processing,
-      doc_jobs_done: c.done,
-      doc_jobs_failed: c.failed
+      ...(c
+        ? {
+            doc_jobs_pending: c.pending,
+            doc_jobs_processing: c.processing,
+            doc_jobs_done: c.done,
+            doc_jobs_failed: c.failed
+          }
+        : {}),
+      ...(checklistSummary ? { checklist_summary: checklistSummary } : {})
     };
   });
 }

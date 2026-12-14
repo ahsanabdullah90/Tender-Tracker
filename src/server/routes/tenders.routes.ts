@@ -46,8 +46,11 @@ import { registerBidFolderRoutes } from './tenderBidFolderRoutes.js';
 import { registerFilteredTenderRoutes } from './tenderFilteredRoutes.js';
 import { registerFitTenderRoutes } from './tenderFitRoutes.js';
 import { registerTenderChatRoutes } from './tenderChatRoutes.js';
+import { registerBidControlRoutes } from './tenderBidControlRoutes.js';
 import { defaultBidFolderSync } from '../services/bidFolderSync.js';
 import { prepareBidWorkspace } from '../services/bidPrepService.js';
+import { seedTenderChecklist } from '../services/bidChecklistService.js';
+import { seedTenderMilestones } from '../services/bidMilestonesService.js';
 
 const listTendersQuerySchema = v.object({
   track: v.optional(v.string()),
@@ -212,6 +215,7 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
   registerFilteredTenderRoutes(router);
   registerFitTenderRoutes(router);
   registerTenderChatRoutes(router);
+  registerBidControlRoutes(router);
 
   router.get('/:id', (req, res) => {
     const tender = getTenderById(req.params.id);
@@ -278,6 +282,14 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
     });
     // OneDrive bid folder follows the stage in the background; a folder problem never blocks tracking.
     void defaultBidFolderSync.onStatusChanged(req.params.id).catch(err => reportIgnoredError('BidFolders', err));
+    if (status === 'Planned' || status === 'Preparing Bid') {
+      try {
+        seedTenderChecklist(req.params.id);
+        seedTenderMilestones(req.params.id);
+      } catch (err) {
+        reportIgnoredError('BidControlSeed', err);
+      }
+    }
     // Opt-in one-click bid prep when moving into a pre-submission stage from outside the pipeline.
     const isTrackedStage = isPreSubmissionStatus(status);
     const wasTrackedStage = isPreSubmissionStatus(before.pipeline_status);

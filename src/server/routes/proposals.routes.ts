@@ -30,6 +30,7 @@ import {
   redraftProposalSection
 } from '../services/proposalGenerator.js';
 import { prepareBidWorkspace } from '../services/bidPrepService.js';
+import { exportProposalDraftToOneDrive, ProposalOneDriveExportError } from '../services/proposalOneDriveExport.js';
 import { promoteDraftToVault } from '../services/vaultCardExtractor.js';
 import { PROPOSAL_PACK_TYPES } from '../../shared/types.js';
 import { asErrorLike } from '../../shared/errors.js';
@@ -251,6 +252,21 @@ export function createProposalsRouter(): Router {
     }
     res.download(resolvedTarget, path.basename(resolvedTarget));
   });
+
+  router.post(
+    '/drafts/:draftId/export-onedrive',
+    asyncHandler(async (req: Request, res: Response) => {
+      try {
+        const result = await exportProposalDraftToOneDrive(req.params.draftId);
+        res.json({ success: true, ...result });
+      } catch (err) {
+        if (err instanceof ProposalOneDriveExportError) {
+          return sendError(res, err.status, err.message, err.status === 404 ? 'NOT_FOUND' : 'BAD_REQUEST');
+        }
+        throw err;
+      }
+    })
+  );
 
   router.post('/:tenderId/snapshot', (req: Request, res: Response) => {
     if (!tenderExists(req.params.tenderId)) {

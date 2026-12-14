@@ -1,6 +1,6 @@
 # Phase 2: Live Bid Checklist, Milestones & OneDrive / Proposal Studio Bridge (2026-12-13, approved plan)
 
-**Status:** Approved by owner (2026-12-13). Builds after Phase 1 so active bids flow cleanly from decision-making into submission and Proposal Studio.
+**Status:** Built on `feat/phase-2-bid-control-center` (awaiting merge, 2026-12-14).
 
 ## Goal
 Turn tracked tenders (`Planned` / `Preparing Bid`) from static snapshots into a live submission control center — linking compliance gaps, prescribed RFP forms, intermediate milestones (pre-bid, clarifications, CDR), OneDrive bid folders, and Proposal Studio exports.

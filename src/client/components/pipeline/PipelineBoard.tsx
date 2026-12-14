@@ -111,6 +111,17 @@ const Card = memo(function Card({
                 <Chip tone={provenance.tone}>{provenance.label}</Chip>
               </span>
             )}
+            {tender.checklist_summary &&
+              tender.checklist_summary.total - tender.checklist_summary.na > 0 &&
+              (() => {
+                const activeTotal = tender.checklist_summary!.total - tender.checklist_summary!.na;
+                const ready = tender.checklist_summary!.ready;
+                return (
+                  <Chip tone={ready === activeTotal ? 'ok' : 'neutral'} title="Submission checklist readiness">
+                    {ready}/{activeTotal} ready
+                  </Chip>
+                );
+              })()}
           </div>
           <span className="flex items-center gap-1.5">
             {docState.savedCount > 0 && (

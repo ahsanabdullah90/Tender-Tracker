@@ -1,7 +1,7 @@
 /** CSV and calendar (.ics) export endpoints of the system router. */
 import { Request, Response, Router } from 'express';
 import { getValidatedQuery, sendError, validateQuery, type InferSchema } from './routeUtils.js';
-import { getAllTenders, getTenderById } from '../db/index.js';
+import { getAllTenders, getTenderById, listUpcomingMilestones } from '../db/index.js';
 import { generateTenderIcs } from '../services/calendarExport.js';
 import { isInboxTenderStatus, type Tender } from '../../shared/types.js';
 import { isReviewTender } from '../../shared/tenderFit.js';
@@ -104,7 +104,8 @@ export function registerExportRoutes(router: Router): void {
       if (!tender.closing_date) {
         return sendError(res, 400, 'Tender does not have a closing date to export', 'VALIDATION_ERROR');
       }
-      const ics = generateTenderIcs([tender], tender.title);
+      const milestones = listUpcomingMilestones(365).filter(m => m.milestone.tender_id === tender.id);
+      const ics = generateTenderIcs([tender], tender.title, milestones);
       res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
       res.setHeader(
         'Content-Disposition',
@@ -115,7 +116,9 @@ export function registerExportRoutes(router: Router): void {
 
     const scope = query.scope ?? 'pipeline';
     const tenders = getAllTenders({}).filter(t => matchesExportScope(t, scope));
-    const ics = generateTenderIcs(tenders, `Tender Tracker (${scope})`);
+    const tenderIdSet = new Set(tenders.map(t => t.id));
+    const milestones = listUpcomingMilestones(365).filter(m => tenderIdSet.has(m.milestone.tender_id));
+    const ics = generateTenderIcs(tenders, `Tender Tracker (${scope})`, milestones);
     res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="tender-tracker-${scope}.ics"`);
     res.send(ics);
