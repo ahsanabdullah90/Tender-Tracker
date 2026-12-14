@@ -19,7 +19,7 @@ Last updated: 2026-12-14 (version 1.9.0)
 
 - **17 Dec matching review** (wide-net chunk 4): calibrate the Inbox cut and drop soft ignore words. Touches live data, needs Ahsan's go.
 - **Checks after the next restart:** AKRSP deep scan (closing dates and documents), EPADS duplicate shows once, 2023 KP-TEVTA tenders gone, Today fit card, weekly fit tune-up suggestion.
-- **CI on GitHub:** the `css-what` audit fix is merged; check it goes green after the next push.
+- **CI on GitHub:** the agent-board order and AI Tools contrast flakes are fixed (merged 2026-12-14); check CI goes green after the next push.
 - **AJK:** restore AJKPPRA-6775 and star "exam printing" (option A chosen; needs the app running).
 - **Open question:** should hand-made safety backups be exempt from pruning (recommended yes).
 - **Approved roadmap** (plans merged into `main` 2026-12-13; see `docs/14`): Phase 0A, Phase 0B, and Phase 2 merged 2026-12-14; Phase 1 Firm Vault and eligibility/JV gate next.

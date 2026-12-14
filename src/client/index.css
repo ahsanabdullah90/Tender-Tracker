@@ -238,4 +238,10 @@
   .task-progress {
     --progress-bar-indeterminate-animation-duration: 10s;
   }
+  /* No colour or opacity fades, so a button that just became enabled is drawn at full contrast at once. */
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+  }
 }
