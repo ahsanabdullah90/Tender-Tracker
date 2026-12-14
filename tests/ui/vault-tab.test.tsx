@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { VaultTab, expiryStatus } from '../../src/client/components/sources/VaultTab.js';
+import { Dialog } from '../../src/client/ui/index.js';
 
 type Routes = Record<string, unknown>;
 const mockVault = (routes: Routes) => {
@@ -130,5 +131,46 @@ describe('Firm Vault (3.6)', () => {
     expect(expiryStatus('2026-12-02', now)?.label).toBe('Expires today');
     expect(expiryStatus('2026-12-20', now)).toEqual({ tone: 'warn', label: 'Expires in 18 days' });
     expect(expiryStatus('2027-06-01', now)?.tone).toBe('neutral');
+  });
+
+  it('opens Add company in a landscape xl dialog with grouped sections and accessible uploaders', async () => {
+    const user = userEvent.setup();
+    mockVault({
+      '/api/vault/companies': [],
+      '/api/vault/documents': [],
+      '/api/vault/cards': [],
+      '/api/vault/warnings': { expiringStatutoryCards: [] }
+    });
+    render(<VaultTab />);
+    await user.click(await screen.findByRole('button', { name: /Add company/i }));
+    const dialog = screen.getByRole('dialog', { name: 'Add company' });
+    expect(dialog.className).toContain('max-w-4xl');
+    expect(within(dialog).getByRole('heading', { name: 'Company identity' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('heading', { name: /Tax & statutory registrations/i })).toBeInTheDocument();
+    expect(within(dialog).getByRole('heading', { name: 'Authorized signatory' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('heading', { name: 'Brand assets' })).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Upload company logo')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Upload letterhead')).toBeInTheDocument();
+  });
+
+  it('Dialog supports md, lg, and xl landscape sizes', () => {
+    const { rerender } = render(
+      <Dialog open={true} onClose={() => undefined} title="Medium">
+        Body
+      </Dialog>
+    );
+    expect(screen.getByRole('dialog', { name: 'Medium' }).className).toContain('max-w-md');
+    rerender(
+      <Dialog open={true} onClose={() => undefined} title="Large" size="lg">
+        Body
+      </Dialog>
+    );
+    expect(screen.getByRole('dialog', { name: 'Large' }).className).toContain('max-w-2xl');
+    rerender(
+      <Dialog open={true} onClose={() => undefined} title="XL" size="xl">
+        Body
+      </Dialog>
+    );
+    expect(screen.getByRole('dialog', { name: 'XL' }).className).toContain('max-w-4xl');
   });
 });

@@ -74,6 +74,7 @@ export function AddPortalDialog({ open, onClose, onAddPortal }: AddPortalDialogP
   return (
     <Dialog
       open={open}
+      size="lg"
       onClose={() => {
         if (!savingAdd) onClose();
       }}

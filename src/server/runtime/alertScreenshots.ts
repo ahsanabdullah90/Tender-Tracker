@@ -8,15 +8,19 @@
 import fs from 'fs';
 import path from 'path';
 import type { Browser } from 'playwright';
-import { getAlert, getTenderById, onNewPendingAlert } from '../db/index.js';
+import { getAlert, getPortalHealthList, getTenderById, onNewPendingAlert, SESSIONS_DIR } from '../db/index.js';
+import { resolveSafeSubdir } from '../domain/fileUtils.js';
 import { alertScreenshotPath } from '../domain/paths.js';
 import { PORTAL_DEFINITIONS } from '../domain/portalList.js';
-import { launchHeadlessChromium } from '../scrapers/playwrightEngine.js';
+import { readSealedBrowserState, type BrowserStorageState } from '../scrapers/hitlSessionStore.js';
+import { inspectPageBlockStatus, launchHeadlessChromium } from '../scrapers/playwrightEngine.js';
 import { validateExternalHttpUrl } from '../services/urlSafety.js';
 import { reportIgnoredError } from '../../shared/errors.js';
 
 const SCREENSHOT_TIMEOUT_MS = 20_000;
 const FILE_LINK = /\.(?:pdf|docx?|xlsx?|zip|rar|7z|jpe?g|png|gif|tiff?)(?:[?#]|$)/i;
+const DESKTOP_USER_AGENT =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
 export type ScreenshotOutcome = 'saved' | 'skipped' | 'failed';
 type Launcher = () => Promise<Browser>;
@@ -58,10 +62,16 @@ export function screenshotTargetUrl(
   return null;
 }
 
-async function photograph(url: string, file: string, timeoutMs: number): Promise<void> {
+async function photograph(
+  url: string,
+  file: string,
+  timeoutMs: number,
+  opts: { storageState?: BrowserStorageState; referer?: string | null } = {}
+): Promise<'saved' | 'blocked'> {
   let browser: Browser | null = null;
   let timer: NodeJS.Timeout | null = null;
   let timedOut = false;
+  let outcome: 'saved' | 'blocked' = 'saved';
   const work = (async () => {
     const launched = await launch();
     // The time box already ran out while the browser started: close it straight away.
@@ -70,11 +80,27 @@ async function photograph(url: string, file: string, timeoutMs: number): Promise
       return;
     }
     browser = launched;
-    const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width: 1280, height: 1600 } });
+    const context = await browser.newContext({
+      ignoreHTTPSErrors: true,
+      viewport: { width: 1280, height: 1600 },
+      userAgent: DESKTOP_USER_AGENT,
+      locale: 'en-US',
+      extraHTTPHeaders: {
+        'Accept-Language': 'en-US,en;q=0.9',
+        ...(opts.referer ? { Referer: opts.referer } : {})
+      },
+      ...(opts.storageState ? { storageState: opts.storageState } : {})
+    });
     const page = await context.newPage();
-    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: timeoutMs });
+    const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: timeoutMs });
     // Give late scripts a moment to draw the notice table.
     await page.waitForTimeout(1500).catch(() => undefined);
+    const status = typeof response?.status === 'function' ? response.status() : null;
+    const blockStatus = await inspectPageBlockStatus(page, status);
+    if (blockStatus !== 'ok') {
+      outcome = 'blocked';
+      return;
+    }
     const png = await page.screenshot({ type: 'png', fullPage: false });
     if (timedOut) return;
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -88,12 +114,19 @@ async function photograph(url: string, file: string, timeoutMs: number): Promise
   });
   try {
     await Promise.race([work, deadline]);
+    return outcome;
   } finally {
     if (timer) clearTimeout(timer);
     work.catch(() => undefined); // a late failure after the time box is already reported
     const opened = browser as Browser | null;
     if (opened) await opened.close().catch(() => undefined);
   }
+}
+
+function loadPortalStorageState(portalId: string | null | undefined): BrowserStorageState | undefined {
+  if (!portalId) return undefined;
+  const sessionDir = resolveSafeSubdir(SESSIONS_DIR, portalId);
+  return sessionDir ? readSealedBrowserState(sessionDir) : undefined;
 }
 
 /** Takes the screenshot for one alert when it still has no notice file and no picture. */
@@ -104,11 +137,21 @@ export async function captureAlertScreenshot(
   const alert = getAlert(alertId);
   if (!alert || alert.status !== 'pending' || alert.notice_files.length > 0 || alert.screenshot_url) return 'skipped';
   const file = alertScreenshotPath(alert.tender_id, alert.id);
-  const url = screenshotTargetUrl(alert.direct_url, getTenderById(alert.tender_id)?.portal_id);
+  const portalId = getTenderById(alert.tender_id)?.portal_id;
+  const url = screenshotTargetUrl(alert.direct_url, portalId);
   if (!file || !url) return 'skipped';
+  const storageState = loadPortalStorageState(portalId);
+  const portalHealth = portalId ? getPortalHealthList().find(p => p.portal_id === portalId) : undefined;
+  if (!storageState && (portalHealth?.status === 'hitl_required' || portalHealth?.last_error_code === 'WAF_BLOCKED')) {
+    return 'skipped';
+  }
+  const portalDef = portalId ? PORTAL_DEFINITIONS.find(p => p.id === portalId) : undefined;
   try {
-    await photograph(url, file, options.timeoutMs ?? SCREENSHOT_TIMEOUT_MS);
-    return 'saved';
+    const result = await photograph(url, file, options.timeoutMs ?? SCREENSHOT_TIMEOUT_MS, {
+      storageState,
+      referer: portalDef?.baseUrl ?? null
+    });
+    return result === 'blocked' ? 'skipped' : 'saved';
   } catch (err) {
     reportIgnoredError('Alerts: portal screenshot', err);
     try {

@@ -9,6 +9,14 @@ export function isValidCalendarDay(year: number, month: number, day: number): bo
   return day <= maxDays;
 }
 
+/** True when `iso` carries the synthetic 14:00:00 PKT (09:00:00 UTC) date-only default time. */
+export function isDefaultPktDeadlineTime(iso: string | null | undefined): boolean {
+  if (!iso) return true;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return true;
+  return d.getUTCHours() === 9 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0;
+}
+
 export const MONTH_NAMES: Record<string, number> = {
   jan: 1,
   january: 1,
@@ -198,3 +206,133 @@ export function inferPublishDateFromUrl(url: string | null | undefined): string 
 
 const TIME_SUFFIX_PATTERN = `(?:(?:\\s+|[\\sT]+)(?:\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\s*(?:AM|PM|hrs?|hours?)\\b)?|\\d{3,4}\\s*(?:hrs?|hours?)\\b))?`;
 export const DATE_CANDIDATE_PATTERN = `(?:\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}${TIME_SUFFIX_PATTERN}|\\d{1,2}[-/.]\\d{1,2}[-/.]\\d{2,4}${TIME_SUFFIX_PATTERN}|\\d{1,2}(?:\\s*(?:st|nd|rd|th))?[-/.\\s]+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?,?[-/.\\s]+\\d{4}${TIME_SUFFIX_PATTERN}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?[-/.\\s]+\\d{1,2}(?:\\s*(?:st|nd|rd|th))?(?:\\s*,|\\s*,\\s*|[-/.\\s]+)\\d{4}${TIME_SUFFIX_PATTERN})`;
+
+export interface ParsedDatePrecision {
+  iso: string;
+  hasExplicitTime: boolean;
+}
+
+export function parseDateWithPrecision(raw: string): ParsedDatePrecision | null {
+  if (!raw || !raw.trim()) return null;
+  const str = raw.trim();
+
+  if (/^(not available|n\/a|none|null|undefined|-+)$/i.test(str)) return null;
+
+  const cleanStr = str
+    .replace(/^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b,?\s*/i, '')
+    .replace(/(\d{1,2})\s*(?:st|nd|rd|th)\b/gi, '$1')
+    .replace(/\b(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(?:hrs?|hours?)\b/gi, '$1:$2')
+    .replace(/\b([01]?\d|2[0-3])([0-5]\d)\s*(?:hrs?|hours?)\b/gi, '$1:$2')
+    .replace(/,/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  try {
+    const dmyMatch = cleanStr.match(
+      /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})(?:[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?/i
+    );
+    if (dmyMatch) {
+      const day = parseInt(dmyMatch[1], 10);
+      const month = parseInt(dmyMatch[2], 10);
+      let year = parseInt(dmyMatch[3], 10);
+      if (year < 100) year += 2000;
+      const iso = resolvePktDateTime(year, month, day, dmyMatch[4], dmyMatch[5], dmyMatch[6], dmyMatch[7]);
+      return iso ? { iso, hasExplicitTime: Boolean(dmyMatch[4]) } : null;
+    }
+
+    const namedMonthMatch = cleanStr.match(
+      /^(\d{1,2})\s*[-/.\s]\s*([A-Za-z]{3,9})\.?\s*[-/.\s]\s*(\d{2,4})(?:[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?/i
+    );
+    if (namedMonthMatch) {
+      const day = parseInt(namedMonthMatch[1], 10);
+      const month = MONTH_NAMES[namedMonthMatch[2].toLowerCase()];
+      let year = parseInt(namedMonthMatch[3], 10);
+      if (year < 100) year += 2000;
+      if (!month) return null;
+      const iso = resolvePktDateTime(
+        year,
+        month,
+        day,
+        namedMonthMatch[4],
+        namedMonthMatch[5],
+        namedMonthMatch[6],
+        namedMonthMatch[7]
+      );
+      return iso ? { iso, hasExplicitTime: Boolean(namedMonthMatch[4]) } : null;
+    }
+
+    const monthFirstMatch = cleanStr.match(
+      /^([A-Za-z]{3,9})\.?\s*[-/.\s]\s*(\d{1,2})\s*[-/.\s]\s*(\d{2,4})(?:[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?/i
+    );
+    if (monthFirstMatch) {
+      const month = MONTH_NAMES[monthFirstMatch[1].toLowerCase()];
+      const day = parseInt(monthFirstMatch[2], 10);
+      let year = parseInt(monthFirstMatch[3], 10);
+      if (year < 100) year += 2000;
+      if (!month) return null;
+      const iso = resolvePktDateTime(
+        year,
+        month,
+        day,
+        monthFirstMatch[4],
+        monthFirstMatch[5],
+        monthFirstMatch[6],
+        monthFirstMatch[7]
+      );
+      return iso ? { iso, hasExplicitTime: Boolean(monthFirstMatch[4]) } : null;
+    }
+
+    const explicitIsoMatch = str.match(
+      /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i
+    );
+    if (explicitIsoMatch) {
+      const y = parseInt(explicitIsoMatch[1], 10);
+      const m = parseInt(explicitIsoMatch[2], 10);
+      const dayNum = parseInt(explicitIsoMatch[3], 10);
+      if (!isValidCalendarDay(y, m, dayNum)) return null;
+      const d = new Date(str);
+      if (isNaN(d.getTime()) || !isPlausibleTenderYear(d.getUTCFullYear())) return null;
+      return { iso: d.toISOString(), hasExplicitTime: true };
+    }
+
+    const isoMatch = cleanStr.match(
+      /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?/i
+    );
+    if (isoMatch) {
+      const year = parseInt(isoMatch[1], 10);
+      const month = parseInt(isoMatch[2], 10);
+      const day = parseInt(isoMatch[3], 10);
+      const iso = resolvePktDateTime(year, month, day, isoMatch[4], isoMatch[5], isoMatch[6], isoMatch[7]);
+      return iso ? { iso, hasExplicitTime: Boolean(isoMatch[4]) } : null;
+    }
+
+    if (/^\d{4}$/.test(cleanStr)) return null;
+    const yearMatch = str.match(/(?<!\d)(20\d{2})(?!\d)/);
+    if (yearMatch && /[a-z]{3}/i.test(cleanStr)) {
+      const fallback = new Date(str);
+      if (
+        !isNaN(fallback.getTime()) &&
+        isPlausibleTenderYear(fallback.getUTCFullYear()) &&
+        fallback.getUTCFullYear() === parseInt(yearMatch[1], 10)
+      ) {
+        const hasTime = /\d{1,2}:\d{2}/.test(str);
+        if (/(?:\bZ\b|\bGMT\b|\bUTC\b|[+-]\d{2}:?\d{2}\b)/i.test(str)) {
+          return { iso: fallback.toISOString(), hasExplicitTime: hasTime };
+        }
+        const iso = resolvePktDateTime(
+          fallback.getFullYear(),
+          fallback.getMonth() + 1,
+          fallback.getDate(),
+          String(fallback.getHours()),
+          String(fallback.getMinutes()),
+          String(fallback.getSeconds())
+        );
+        return iso ? { iso, hasExplicitTime: hasTime } : null;
+      }
+    }
+  } catch {
+    /* unparseable date falls through to the next strategy */
+  }
+
+  return null;
+}

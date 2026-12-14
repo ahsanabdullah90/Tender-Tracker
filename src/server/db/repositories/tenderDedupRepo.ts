@@ -139,6 +139,33 @@ export function findDedupCandidates(
     .all(...portalParams) as DedupCandidateRow[];
 }
 
+/**
+ * Finds rows from the same portal whose `closing_date` is within 1 minute of `closingDate`,
+ * used for exact-timestamp re-published EPADS duplicate checks.
+ */
+export function findSamePortalExactClosingCandidates(
+  portalId: string,
+  closingDate: string,
+  options?: { includeAwaitingScope?: boolean }
+): DedupCandidateRow[] {
+  const scopeClause = options?.includeAwaitingScope
+    ? ''
+    : "AND COALESCE(ingestion_status, 'ready') != 'awaiting_scope'";
+  return db
+    .prepare(
+      `
+      SELECT ${DEDUP_COLUMNS}
+      FROM tenders
+      WHERE portal_id = ?
+        AND closing_date IS NOT NULL
+        AND closing_date >= date(?, '-1 day') AND closing_date < date(?, '+2 days')
+        AND ABS(julianday(closing_date) - julianday(?)) <= (1.0 / 1440.0)
+        ${scopeClause}
+    `
+    )
+    .all(portalId, closingDate, closingDate, closingDate) as DedupCandidateRow[];
+}
+
 export interface SecondarySourceInput {
   portalName: string;
   directUrl: string;

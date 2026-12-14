@@ -7,6 +7,7 @@ import {
   type TenderAlert
 } from '../../../shared/alerts';
 import { Button, Chip, FIELD_INPUT_CLASS, LinkButton } from '../../ui';
+import { resolvePortalLaunchUrl } from '../../utils/portalLinks';
 import { formatAlertTime, initialDrafts, toDecisions, type ChangeDraft } from './alertsModel';
 import { NoticePicture } from './NoticePicture';
 import { SECTION_LABEL_CLASS } from '../../ui/panels';
@@ -149,7 +150,12 @@ export function AlertDetail({ alert, busy, onAccept, onReject, onOpenTender }: A
               </>
             )}
             {alert.direct_url && (
-              <LinkButton variant="ghost" href={alert.direct_url} target="_blank" rel="noopener noreferrer">
+              <LinkButton
+                variant="ghost"
+                href={resolvePortalLaunchUrl(alert.direct_url)}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
                 <ExternalLink className="h-4 w-4" />
                 Open on portal
               </LinkButton>

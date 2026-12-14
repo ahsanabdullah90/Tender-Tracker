@@ -3,6 +3,7 @@ import { ExternalLink, FileText, ImageOff, Maximize2 } from 'lucide-react';
 import type { CachedDossier } from '../../../shared/types';
 import { reportIgnoredError } from '../../../shared/errors';
 import { LinkButton } from '../../ui';
+import { resolvePortalLaunchUrl } from '../../utils/portalLinks';
 import { DocumentViewer } from '../inbox/DocumentViewer';
 import { toViewerDocument, type ViewerDocument } from '../inbox/documentViewerModel';
 import { isRenderCancelled, openPdf, type PdfRenderTask } from '../inbox/pdfDocument';
@@ -105,7 +106,7 @@ export function NoticePicture({
         <ImageOff aria-hidden="true" className="h-7 w-7 text-ink-muted" />
         <p className="text-sm text-ink-muted">No picture of the notice yet.</p>
         {portalUrl && (
-          <LinkButton size="sm" href={portalUrl} target="_blank" rel="noopener noreferrer">
+          <LinkButton size="sm" href={resolvePortalLaunchUrl(portalUrl)} target="_blank" rel="noopener noreferrer">
             <ExternalLink className="h-3.5 w-3.5" />
             Open on portal
           </LinkButton>

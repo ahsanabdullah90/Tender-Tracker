@@ -1,144 +1,29 @@
 import { getPktDateKey, endOfPktDayMs } from '../../shared/pktDate.js';
 import {
-  isValidCalendarDay,
+  isDefaultPktDeadlineTime,
   MONTH_NAMES,
   resolvePktDateTime,
   resolveAmericaNewYorkDateTime,
   formatClosingDate,
   isPlausibleTenderYear,
   inferPublishDateFromUrl,
-  DATE_CANDIDATE_PATTERN
+  DATE_CANDIDATE_PATTERN,
+  parseDateWithPrecision,
+  type ParsedDatePrecision
 } from './dateTimeResolvers.js';
 
-export { formatClosingDate, isPlausibleTenderYear, inferPublishDateFromUrl, DATE_CANDIDATE_PATTERN };
+export {
+  formatClosingDate,
+  isPlausibleTenderYear,
+  inferPublishDateFromUrl,
+  DATE_CANDIDATE_PATTERN,
+  isDefaultPktDeadlineTime,
+  parseDateWithPrecision,
+  type ParsedDatePrecision
+};
 
 export function parseDateString(raw: string): string | null {
-  if (!raw || !raw.trim()) return null;
-  const str = raw.trim();
-
-  // Exclude known non-date text noise
-  if (/^(not available|n\/a|none|null|undefined|-+)$/i.test(str)) return null;
-
-  // Strip optional leading weekday, ordinal suffixes (1st, 20 th, 2nd, 3rd, 4th..31st), normalize military time, and commas
-  const cleanStr = str
-    .replace(/^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b,?\s*/i, '')
-    .replace(/(\d{1,2})\s*(?:st|nd|rd|th)\b/gi, '$1')
-    .replace(/\b(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(?:hrs?|hours?)\b/gi, '$1:$2')
-    .replace(/\b([01]?\d|2[0-3])([0-5]\d)\s*(?:hrs?|hours?)\b/gi, '$1:$2')
-    .replace(/,/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  try {
-    // 1. Check numeric DD/MM/YYYY or DD-MM-YYYY with optional time (+ optional AM/PM)
-    const dmyMatch = cleanStr.match(
-      /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})(?:[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?/i
-    );
-    if (dmyMatch) {
-      const day = parseInt(dmyMatch[1], 10);
-      const month = parseInt(dmyMatch[2], 10);
-      let year = parseInt(dmyMatch[3], 10);
-      if (year < 100) year += 2000;
-      return resolvePktDateTime(year, month, day, dmyMatch[4], dmyMatch[5], dmyMatch[6], dmyMatch[7]);
-    }
-
-    // 2. Named month format (Day first): e.g. 15 Nov 2026, 30 Oct, 2026, 15-November-2026 02:30 PM
-    const namedMonthMatch = cleanStr.match(
-      /^(\d{1,2})\s*[-/.\s]\s*([A-Za-z]{3,9})\.?\s*[-/.\s]\s*(\d{2,4})(?:[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?/i
-    );
-    if (namedMonthMatch) {
-      const day = parseInt(namedMonthMatch[1], 10);
-      const month = MONTH_NAMES[namedMonthMatch[2].toLowerCase()];
-      let year = parseInt(namedMonthMatch[3], 10);
-      if (year < 100) year += 2000;
-      if (!month) return null;
-      return resolvePktDateTime(
-        year,
-        month,
-        day,
-        namedMonthMatch[4],
-        namedMonthMatch[5],
-        namedMonthMatch[6],
-        namedMonthMatch[7]
-      );
-    }
-
-    // 2b. Named month format (Month first): e.g. Saturday, November 14, 2026 12:00 PM, Jun 30th 2026
-    const monthFirstMatch = cleanStr.match(
-      /^([A-Za-z]{3,9})\.?\s*[-/.\s]\s*(\d{1,2})\s*[-/.\s]\s*(\d{2,4})(?:[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?/i
-    );
-    if (monthFirstMatch) {
-      const month = MONTH_NAMES[monthFirstMatch[1].toLowerCase()];
-      const day = parseInt(monthFirstMatch[2], 10);
-      let year = parseInt(monthFirstMatch[3], 10);
-      if (year < 100) year += 2000;
-      if (!month) return null;
-      return resolvePktDateTime(
-        year,
-        month,
-        day,
-        monthFirstMatch[4],
-        monthFirstMatch[5],
-        monthFirstMatch[6],
-        monthFirstMatch[7]
-      );
-    }
-
-    // 3a. Full ISO timestamp with an explicit offset (e.g. "...Z" or "...+05:00") is already unambiguous.
-    // Re-reading it as PKT wall-clock time would shift UTC timestamps by 5 hours on every round trip.
-    const explicitIsoMatch = str.match(
-      /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i
-    );
-    if (explicitIsoMatch) {
-      const y = parseInt(explicitIsoMatch[1], 10);
-      const m = parseInt(explicitIsoMatch[2], 10);
-      const dayNum = parseInt(explicitIsoMatch[3], 10);
-      if (!isValidCalendarDay(y, m, dayNum)) return null;
-      const d = new Date(str);
-      if (isNaN(d.getTime()) || !isPlausibleTenderYear(d.getUTCFullYear())) return null;
-      return d.toISOString();
-    }
-
-    // 3. ISO format YYYY-MM-DD (or YYYY/MM/DD) with optional time and AM/PM
-    const isoMatch = cleanStr.match(
-      /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?/i
-    );
-    if (isoMatch) {
-      const year = parseInt(isoMatch[1], 10);
-      const month = parseInt(isoMatch[2], 10);
-      const day = parseInt(isoMatch[3], 10);
-      return resolvePktDateTime(year, month, day, isoMatch[4], isoMatch[5], isoMatch[6], isoMatch[7]);
-    }
-
-    // 4. Fallback standard parse. V8 reads many short strings ("12", "Lot 3", "15 June") as dates
-    // in 2001, and reads bare "2026" as Jan 1 2026, so require an explicit year plus a month word.
-    if (/^\d{4}$/.test(cleanStr)) return null;
-    const yearMatch = str.match(/(?<!\d)(20\d{2})(?!\d)/);
-    if (yearMatch && /[a-z]{3}/i.test(cleanStr)) {
-      const fallback = new Date(str);
-      if (
-        !isNaN(fallback.getTime()) &&
-        isPlausibleTenderYear(fallback.getUTCFullYear()) &&
-        fallback.getUTCFullYear() === parseInt(yearMatch[1], 10)
-      ) {
-        // Without an explicit zone, V8 reads the text in the machine's local zone; re-read those
-        // wall-clock fields as PKT so results never depend on the host time zone (CI runs on UTC).
-        if (/(?:\bZ\b|\bGMT\b|\bUTC\b|[+-]\d{2}:?\d{2}\b)/i.test(str)) return fallback.toISOString();
-        return resolvePktDateTime(
-          fallback.getFullYear(),
-          fallback.getMonth() + 1,
-          fallback.getDate(),
-          String(fallback.getHours()),
-          String(fallback.getMinutes()),
-          String(fallback.getSeconds())
-        );
-      }
-    }
-  } catch {
-    /* unparseable date falls through to the next strategy */
-  }
-
-  return null;
+  return parseDateWithPrecision(raw)?.iso ?? null;
 }
 
 /**
@@ -235,6 +120,8 @@ export interface DeadlineSignal {
   canAutoExpire?: boolean;
   /** A corrigendum that cancels the tender. */
   cancelled?: boolean;
+  /** Whether the parsed signal carried an explicit time rather than the synthetic 14:00 PKT default. */
+  hasExplicitTime?: boolean;
 }
 
 export interface CanonicalDeadline {
@@ -271,6 +158,7 @@ export function resolveCanonicalDeadline(
     date: string | null | undefined;
     source?: DeadlineSourceKind | null;
     confidence?: DeadlineConfidence | null;
+    hasExplicitTime?: boolean;
   } | null,
   signals: DeadlineSignal[],
   nowMs: number = Date.now(),
@@ -284,6 +172,7 @@ export function resolveCanonicalDeadline(
     confidence: DeadlineConfidence | null;
     canAutoExpire: boolean;
     cancelled: boolean;
+    hasExplicitTime: boolean;
   };
   const toValid = (s: DeadlineSignal): Valid | null => {
     const date = normalizeExtractedDate(s.date ?? null);
@@ -294,7 +183,8 @@ export function resolveCanonicalDeadline(
           source: s.source,
           confidence: s.confidence ?? null,
           canAutoExpire: Boolean(s.canAutoExpire),
-          cancelled: Boolean(s.cancelled)
+          cancelled: Boolean(s.cancelled),
+          hasExplicitTime: s.hasExplicitTime ?? !isDefaultPktDeadlineTime(date)
         }
       : null;
   };
@@ -304,7 +194,8 @@ export function resolveCanonicalDeadline(
         date: known.date,
         source: known.source || 'html_row',
         confidence: known.confidence ?? null,
-        canAutoExpire: false
+        canAutoExpire: false,
+        hasExplicitTime: known.hasExplicitTime
       })
     : null;
   const valid = signals.map(toValid).filter((v): v is Valid => v !== null);
@@ -345,7 +236,11 @@ export function resolveCanonicalDeadline(
       }
       const sameDay = getPktDateKey(cand.date) === getPktDateKey(winner.date);
       if (sameDay && isDocumentSource(cand.source) !== isDocumentSource(winner.source)) {
-        if (isDocumentSource(cand.source)) winner = cand; // document time beats listing time
+        if (isDocumentSource(cand.source)) {
+          if (cand.hasExplicitTime || !winner.hasExplicitTime) winner = cand;
+        } else if (!winner.hasExplicitTime && cand.hasExplicitTime) {
+          winner = cand;
+        }
         continue;
       }
       if (cand.ms > winner.ms || (cand.ms === winner.ms && SOURCE_RANK[cand.source] < SOURCE_RANK[winner.source])) {

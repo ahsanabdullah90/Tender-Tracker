@@ -3,7 +3,14 @@ import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Browser } from 'playwright';
 import { createApp } from '../../server.js';
-import { db, deleteTenders, getAlert, initDatabase, proposeLaterDeadline } from '../../src/server/db/index.js';
+import {
+  db,
+  deleteTenders,
+  getAlert,
+  initDatabase,
+  proposeLaterDeadline,
+  updatePortalHealth
+} from '../../src/server/db/index.js';
 import { alertScreenshotPath } from '../../src/server/domain/paths.js';
 import {
   captureAlertScreenshot,
@@ -18,13 +25,19 @@ const ID = 't-alert-shot-1';
 const PNG = Buffer.from('89504e470d0a1a0a', 'hex');
 
 /** A stand-in for headless Chromium: records the page it was sent to. */
-function fakeBrowser(visited: string[], opts: { hang?: boolean; fail?: boolean } = {}): Browser {
+function fakeBrowser(
+  visited: string[],
+  opts: { hang?: boolean; fail?: boolean; status?: number; title?: string; content?: string } = {}
+): Browser {
   const page = {
     goto: async (url: string) => {
       visited.push(url);
       if (opts.fail) throw new Error('net::ERR_CONNECTION_RESET');
       if (opts.hang) await new Promise(resolve => setTimeout(resolve, 200));
+      return opts.status !== undefined ? { status: () => opts.status } : undefined;
     },
+    title: async () => opts.title ?? '',
+    content: async () => opts.content ?? '',
     waitForTimeout: async () => undefined,
     screenshot: async () => PNG
   };
@@ -111,5 +124,35 @@ describe('Alerts portal screenshots', () => {
     expect(screenshotTargetUrl('https://x.gov.pk/notice.pdf', 'punjab_eproc')).toMatch(/^https:\/\/eproc\.punjab/);
     expect(screenshotTargetUrl('http://127.0.0.1/admin', 'unknown')).toBeNull();
     expect(alertScreenshotPath('../etc', 'a')).toBeNull();
+  });
+
+  it('discards HTTP >= 400 and Cloudflare/FortiWeb blocked pages without saving a screenshot', async () => {
+    addTender();
+    const alertId = newAlert();
+
+    setAlertScreenshotLauncherForTests(async () => fakeBrowser(visited, { status: 403, title: '403 Forbidden' }));
+    expect(await captureAlertScreenshot(alertId)).toBe('skipped');
+    expect(fs.existsSync(alertScreenshotPath(ID, alertId)!)).toBe(false);
+
+    setAlertScreenshotLauncherForTests(async () =>
+      fakeBrowser(visited, { status: 200, title: 'Just a moment...', content: '<html>cf-browser-verification</html>' })
+    );
+    expect(await captureAlertScreenshot(alertId)).toBe('skipped');
+    expect(fs.existsSync(alertScreenshotPath(ID, alertId)!)).toBe(false);
+
+    setAlertScreenshotLauncherForTests(async () =>
+      fakeBrowser(visited, { status: 200, title: 'Web Page Blocked!', content: '<html>FortiWeb</html>' })
+    );
+    expect(await captureAlertScreenshot(alertId)).toBe('skipped');
+    expect(getAlert(alertId)!.screenshot_url).toBeNull();
+  });
+
+  it('skips portals already marked WAF_BLOCKED when no sealed HITL session exists', async () => {
+    addTender();
+    updatePortalHealth('punjab_eproc', { status: 'error', last_error_code: 'WAF_BLOCKED' });
+    const alertId = newAlert();
+    expect(await captureAlertScreenshot(alertId)).toBe('skipped');
+    expect(visited).toEqual([]);
+    updatePortalHealth('punjab_eproc', { status: 'online', last_error_code: null });
   });
 });

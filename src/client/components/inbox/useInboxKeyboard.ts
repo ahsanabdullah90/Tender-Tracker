@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import type { OpportunityStatus, Tender } from '../../../shared/types';
 import { isSafeHttpUrl } from '../../../shared/documentUtils';
 import { useLatestRef } from '../../utils/hooks';
+import { notifyEpadsOpen, resolvePortalLaunchUrl } from '../../utils/portalLinks';
+import { useToast } from '../../ui';
 
 export interface InboxKeyboardModel {
   /** True while a modal of the Inbox's own (Add tender) is open. */
@@ -22,6 +24,7 @@ export interface InboxKeyboardModel {
  * keys are ignored inside dialogs and text fields and with Ctrl, Alt or Cmd held.
  */
 export function useInboxKeyboard(model: InboxKeyboardModel) {
+  const toast = useToast();
   const handleGlobalKey = (e: KeyboardEvent) => {
     const { disabled, ordered, selectedId, selected } = model;
     if (disabled || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -72,7 +75,8 @@ export function useInboxKeyboard(model: InboxKeyboardModel) {
       model.onToggleBookmark(selected.id);
     } else if ((e.key === 'o' || e.key === 'O') && isSafeHttpUrl(selected.direct_url)) {
       e.preventDefault();
-      window.open(selected.direct_url, '_blank', 'noopener,noreferrer');
+      notifyEpadsOpen(selected.direct_url, selected.reference_no, toast);
+      window.open(resolvePortalLaunchUrl(selected.direct_url), '_blank', 'noopener,noreferrer');
     }
   };
   const handleGlobalKeyRef = useLatestRef(handleGlobalKey);

@@ -254,6 +254,7 @@ export function KeywordsTab({
       )}
       <Dialog
         open={Boolean(editing)}
+        size="lg"
         onClose={() => {
           if (!saving) {
             setEditing(null);

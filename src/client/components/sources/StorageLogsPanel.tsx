@@ -358,6 +358,7 @@ export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onR
 
       <Dialog
         open={Boolean(selectedLog)}
+        size="xl"
         onClose={() => setSelectedLog(null)}
         title={selectedLog ? `Scan log: ${selectedLog.filename}` : 'Scan log'}
         footer={
