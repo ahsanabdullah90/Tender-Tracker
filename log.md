@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-14T10:25:31Z claim Claude `2026-12-14-1025-claude-notion-connection-check-trial`: Notion connection check (trial) (branch dry-run/notion-check) [scratch/notion-check]
 - 2026-12-14T09:40:29Z release Antigravity `2026-12-14-0939-antigravity-documentation-sync-before-github`: Documentation sync before GitHub push (branch docs/sync-and-push-2026-12-14) (merged into main)
 - 2026-12-14T09:39:22Z claim Antigravity `2026-12-14-0939-antigravity-documentation-sync-before-github`: Documentation sync before GitHub push (branch docs/sync-and-push-2026-12-14) [README.md, STATUS.md, docs/01-overview.md, docs/02-architecture-and-stack.md, docs/13-north-star-quality-standard.md]
 - 2026-12-14T09:33:47Z release Antigravity `2026-12-14-0914-antigravity-phase-0b-onedrive-machine-to-mac`: Phase 0B: OneDrive machine-to-machine snapshot sync (Push/Pull + DPAPI secret isolation) (branch feat/phase-0b-onedrive-sync) (merged into main)
