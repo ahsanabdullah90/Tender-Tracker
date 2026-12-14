@@ -113,8 +113,7 @@ export const SECRET_SETTING_KEYS: ReadonlySet<string> = new Set([
   'gemini_api_key',
   'deepseek_api_key',
   'anthropic_api_key',
-  'openai_compat_api_key',
-  'digest_smtp_pass'
+  'openai_compat_api_key'
 ]);
 
 /** `portal_health` columns whose values are sealed at rest. */

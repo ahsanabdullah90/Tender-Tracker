@@ -73,12 +73,6 @@ function makeStorage(overrides: Partial<StorageSummary> = {}): StorageSummary {
       dailyAiTextUsed: 0
     },
     digest: {
-      settings: {
-        enabled: false,
-        webhookUrl: 'https://hooks.slack.com/services/INITIAL',
-        withinHours: 48,
-        lastSentDatePkt: null
-      },
       summary: {
         closingSoonCount: 2,
         unacknowledgedCorrigendaCount: 1,
@@ -293,26 +287,17 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
     );
   });
 
-  it('preserves dirty webhook edits in AlertsExportPanel when storage prop reloads', async () => {
-    const user = userEvent.setup();
+  it('updates closing alert chips in AlertsExportPanel when storage prop reloads', () => {
     const { rerender } = render(
       <AlertsExportPanel storage={makeStorage()} onMessage={vi.fn()} onReload={vi.fn().mockResolvedValue(undefined)} />
     );
 
-    const webhookInput = screen.getByDisplayValue('https://hooks.slack.com/services/INITIAL');
-    await user.clear(webhookInput);
-    await user.type(webhookInput, 'https://hooks.slack.com/services/EDITED');
+    expect(screen.getByText('2 closing within 48h')).toBeInTheDocument();
 
     rerender(
       <AlertsExportPanel
         storage={makeStorage({
           digest: {
-            settings: {
-              enabled: true,
-              webhookUrl: 'https://hooks.slack.com/services/OVERWRITE',
-              withinHours: 24,
-              lastSentDatePkt: null
-            },
             summary: { closingSoonCount: 1, unacknowledgedCorrigendaCount: 0, newMatchesLast24hCount: 0 }
           }
         })}
@@ -321,7 +306,7 @@ describe('Inbox & Sources Subcomponents (AUD-068)', () => {
       />
     );
 
-    expect(webhookInput).toHaveValue('https://hooks.slack.com/services/EDITED');
+    expect(screen.getByText('1 closing within 48h')).toBeInTheDocument();
   });
 
   it('clears dirty state when reverting IngestBudgetsSection, AiProcessingWindowsSection, and AiUsageSection edits', async () => {

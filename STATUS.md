@@ -23,7 +23,7 @@ Last updated: 2026-12-14 (version 1.9.0)
 - **Notion table token:** Ahsan adds the `NOTION_TOKEN` secret on GitHub (steps in `docs/11`).
 - **AJK:** restore AJKPPRA-6775 and star "exam printing" (option A chosen; needs the app running).
 - **Open question:** should hand-made safety backups be exempt from pruning (recommended yes).
-- **Approved roadmap** (plans merged into `main` 2026-12-13; see `docs/14`): Phase 0 cleanup, SMTP retirement and OneDrive machine sync; Phase 1 Firm Vault and eligibility/JV gate; Phase 2 bid checklist, milestones and Proposal Studio bridge.
+- **Approved roadmap** (plans merged into `main` 2026-12-13; see `docs/14`): Phase 0A (SMTP/webhook retirement, one-off repair cleanup, `SUM-1` quick-facts consolidation) implemented on `feat/phase-0a-cleanup` (awaiting merge); Phase 0B (OneDrive machine sync) next; Phase 1 Firm Vault and eligibility/JV gate; Phase 2 bid checklist, milestones and Proposal Studio bridge.
 
 ## Now
 

@@ -22,7 +22,8 @@ describe('structured tender Summary (SUM-1)', () => {
     const reply =
       '```json\n{"scope":"Design and supervision of 3 bridges in Swat.","buyer":"C&W Department","location":"N/A",' +
       '"keyDates":["Closing: 25 Dec 2026, 11:00 AM","Closing: 25 Dec 2026, 11:00 AM"],"whoCanBid":["PEC C-3","Not stated"],' +
-      '"money":[],"howToBid":"Single Stage Two Envelope","documents":["RFP","TORs"]}\n```';
+      '"money":[],"howToBid":"Single Stage Two Envelope","documents":["RFP","TORs"],' +
+      '"bidSecurity":"2% CDR","tenderFee":"PKR 3,000","bidMethod":"Single Stage - Two Envelope","requiredRegistrations":["PEC C-3","NTN"]}\n```';
     const s = parseSummaryReply(reply, 'documents', '2026-12-11T00:00:00.000Z');
     expect(s).toMatchObject({
       scope: 'Design and supervision of 3 bridges in Swat.',
@@ -33,6 +34,10 @@ describe('structured tender Summary (SUM-1)', () => {
       money: [],
       howToBid: ['Single Stage Two Envelope'],
       documents: ['RFP', 'TORs'],
+      bidSecurity: '2% CDR',
+      tenderFee: 'PKR 3,000',
+      bidMethod: 'Single Stage - Two Envelope',
+      requiredRegistrations: ['PEC C-3', 'NTN'],
       source: 'documents'
     });
     expect(parseSummaryReply('not json', 'notice')).toBeNull();
@@ -76,6 +81,9 @@ describe('structured tender Summary (SUM-1)', () => {
       money: ['Estimated cost: PKR 40 million', 'Bid security: 2%'],
       howToBid: ['Single Stage One Envelope'],
       documents: ['Bidding Document'],
+      bidSecurity: '2%',
+      bidMethod: 'Single Stage One Envelope',
+      requiredRegistrations: ['PEC C-4'],
       source: 'listing'
     });
   });

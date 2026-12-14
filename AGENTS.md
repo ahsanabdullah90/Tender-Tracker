@@ -45,7 +45,7 @@ Client paths are under `src/client/components/`, server paths under `src/server/
 | Proposals / RFP studio | `inbox/ProposalStudioSection.tsx`, `services/proposalGenerator.ts`, `services/proposal/`, `routes/proposals.routes.ts` | `unit/proposal-studio*` |
 | Documents, ingest, OCR | `services/documentExtractor.ts`, `services/ocrService.ts`, `runtime/ingestWorker.ts`, `routes/tenderDocumentRoutes.ts` | `scraper/ingest-queue*`, `scraper/ocrService*` |
 | Backups, settings, system | `sources/DataTab.tsx`, `db/repositories/backupRepo.ts`, `db/repositories/appSettingsRepo.ts`, `routes/system.routes.ts`, `routes/systemBackupRoutes.ts` | `api/backup-restore*` |
-| Digest, export | `services/smtpDigest.ts`, `routes/systemDigestRoutes.ts`, `routes/systemExportRoutes.ts` | `unit/smtp-digest*` |
+| Digest, export | `routes/systemDigestRoutes.ts`, `routes/systemExportRoutes.ts` | `api/routes*` |
 | Scheduler, OneDrive bid folders (rules: operator's `%OneDrive%\DNK Work\Opportunities\Folder Tracking Rules for Tender Tracker App.md`, summarised in `docs/10`) | `runtime/scheduler.ts`, `runtime/schedulerTasks.ts`, `services/bidFolderSync.ts` (`bidFolderStageSync.ts`, `bidFolderListings.ts`), `inbox/BidFolderButton.tsx`, `sources/BidFoldersPanel.tsx` | `scraper/scheduler*`, `unit/bid-folder-*`, `api/bid-folder-routes*`, `ui/bid-folders*` |
 | Tray launcher | `scripts/tray-app.ps1`, `scripts/launch.cmd` | `unit/tray-toast*`, `unit/system-governance*` |
 | Agent work board (who is working on what) | `scripts/agent-board.ts`, `scripts/agent-board/`, `.githooks/`, `scripts/agent-board-notion.ts`, `.github/workflows/agent-board.yml` | `unit/agent-board*` |

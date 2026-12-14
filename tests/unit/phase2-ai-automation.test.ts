@@ -221,7 +221,8 @@ describe('Phase 2 AI automation: per-feature toggles, Auto-Brief, Vault Auto-OCR
     expect(docxExtracted.bidBrief?.bidMethod).toBe('Single Stage - Two Envelope');
     expect(docxExtracted.summaryScope).toContain('40 schools');
 
-    // End-to-end background ingestJobProcessor test: ready tender auto-briefs; awaiting_scope skips auto_brief
+    // End-to-end background ingestJobProcessor test: extracts text without making a duplicate bid_brief AI call
+    // (the single consolidated SUM-1 Structured Summary is built afterward by runTenderSummaries).
     seenModels.length = 0;
     db.prepare(
       `INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url, pipeline_status, ingestion_status)
@@ -283,8 +284,11 @@ describe('Phase 2 AI automation: per-feature toggles, Auto-Brief, Vault Auto-OCR
       activeCrawlerPorts: noopPorts
     });
 
-    expect(seenModels).toEqual(['deepseek-v4-pro']); // Called once (for ready tender only, skipped awaiting_scope)
-    expect(getTenderById('t-ab-1')?.bid_brief?.bidMethod).toBe('Single Stage - Two Envelope');
+    expect(seenModels).toEqual([]);
+    const extractedRow = db.prepare('SELECT extracted_text FROM tenders WHERE id = ?').get('t-ab-1') as
+      { extracted_text: string } | undefined;
+    expect(extractedRow?.extracted_text).toContain('40 district schools');
+    expect(getTenderById('t-ab-1')?.bid_brief ?? null).toBeNull();
     expect(getTenderById('t-ab-await')?.bid_brief ?? null).toBeNull();
   });
 

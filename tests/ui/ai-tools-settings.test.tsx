@@ -309,8 +309,8 @@ describe('Settings & data > AI Tools', () => {
     expect(screen.getByTestId('tool-backup-tender_summary')).toHaveTextContent('Backup: DeepSeek Flash');
     expect(screen.getByTestId('tool-backup-vision_ocr')).toHaveTextContent('Backup: Claude Haiku');
 
-    await user.click(screen.getByLabelText('Enable Auto-Brief Inbox Documents'));
-    expect(screen.getByLabelText('Auto-Brief Inbox Documents model')).toBeDisabled();
+    await user.click(screen.getByLabelText('Enable Background Tender Summary'));
+    expect(screen.getByLabelText('Background Tender Summary model')).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Save feature choices' }));
     const [url, init] = fetchMock.mock.calls.at(-1)!;
     expect(url).toBe('/api/ai/tool-models');

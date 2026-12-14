@@ -92,22 +92,22 @@ describe('secretCipher (SEC-8 secrets sealed at rest)', () => {
 });
 
 describe('repositories seal secrets transparently', () => {
-  it('stores AI keys and SMTP password sealed, but reads them back in clear', () => {
+  it('stores AI keys sealed, but reads them back in clear', () => {
     initDatabase();
     setAppSetting('deepseek_api_key', 'sk-deep-secret');
-    setAppSetting('digest_smtp_pass', 'smtp-pass');
-    setAppSetting('digest_enabled', 'true');
+    setAppSetting('gemini_api_key', 'gem-secret');
+    setAppSetting('toast_alerts_enabled', 'true');
     const raw = db
       .prepare(
-        "SELECT key, value FROM app_settings WHERE key IN ('deepseek_api_key','digest_smtp_pass','digest_enabled')"
+        "SELECT key, value FROM app_settings WHERE key IN ('deepseek_api_key','gemini_api_key','toast_alerts_enabled')"
       )
       .all() as { key: string; value: string }[];
     const byKey = Object.fromEntries(raw.map(r => [r.key, r.value]));
     expect(isSealedSecret(byKey.deepseek_api_key)).toBe(true);
-    expect(isSealedSecret(byKey.digest_smtp_pass)).toBe(true);
-    expect(byKey.digest_enabled).toBe('true');
+    expect(isSealedSecret(byKey.gemini_api_key)).toBe(true);
+    expect(byKey.toast_alerts_enabled).toBe('true');
     expect(getAppSetting('deepseek_api_key')).toBe('sk-deep-secret');
-    expect(getAppSetting('digest_smtp_pass')).toBe('smtp-pass');
+    expect(getAppSetting('gemini_api_key')).toBe('gem-secret');
   });
 
   it('stores portal passwords and session cookies sealed', () => {

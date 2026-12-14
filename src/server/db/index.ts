@@ -30,6 +30,5 @@ export * from './repositories/proposalsRepo.js';
 export * from './repositories/triageDecisionsRepo.js';
 export { pruneOrphanAgencyNames } from './repositories/agencyHistoryRepo.js';
 export * from './repositories/tenderChatRepo.js';
-export * from './repositories/epadsFileCleanupRepo.js';
 export * from './repositories/alertsRepo.js';
 export * from './repositories/alertDecisionsRepo.js';

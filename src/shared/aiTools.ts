@@ -121,9 +121,9 @@ export const AI_TOOL_DEFINITIONS: readonly AiToolDefinition[] = [
   },
   {
     id: 'auto_brief',
-    label: 'Auto-Brief Inbox Documents',
+    label: 'Background Tender Summary',
     description:
-      'Automatically extracts BidBrief and First-Look summary when Inbox documents download in the background.',
+      'Automatically builds the structured Summary and bid quick-facts from tender documents and notices in the background.',
     privacyClass: 'public_tender',
     supportsGeminiOverride: true
   },

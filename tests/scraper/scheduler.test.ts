@@ -1,22 +1,18 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { db, initDatabase, getPortalHealthList, updatePortalHealth, setAppSetting } from '../../src/server/db/index.js';
-import { updateDigestSettings } from '../../src/server/db/repositories/systemRepo.js';
 import {
   initStartupScheduler,
   stopStartupScheduler,
   configureSchedulerPorts,
   resetSchedulerPorts,
   getSchedulerPorts,
-  maybeDispatchDailyDigest,
-  getPktDateKey,
   recheckEarlierDeadlineReviewTenders
 } from '../../src/server/runtime/scheduler.js';
 import {
   defaultNetworkMonitor,
   resetNetworkMonitorForTests,
   setDeepScanPending,
-  isDeepScanPending,
-  checkNetworkHealth
+  isDeepScanPending
 } from '../../src/server/services/networkMonitor.js';
 import { scanState } from '../../src/server/scrapers/scanState.js';
 
@@ -228,90 +224,7 @@ describe('scheduler and startup watchdog', () => {
     });
   });
 
-  describe('Plans B & C: Daily Digest Deduplication & Two-Speed Catch-Up Depth', () => {
-    it('dispatches daily digest webhook at most once per PKT calendar day when urgent alerts exist', async () => {
-      const sendMock = vi.fn().mockResolvedValue(undefined);
-      const restoreSend = configureSchedulerPorts({ sendDigestWebhook: sendMock });
-
-      try {
-        const soon = new Date(Date.now() + 8 * 3600000).toISOString();
-        db.prepare(
-          `
-          INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url, closing_date, pipeline_status, ingestion_status)
-          VALUES ('t-sched-urg', 't-sched-urg', 'epads', 'EPADS', 'Urgent Solar Notice', 'FDE', 'https://epads.gov.pk/su1', ?, 'New Opportunity', 'ready')
-        `
-        ).run(soon);
-
-        updateDigestSettings({ enabled: true, webhookUrl: 'https://hooks.example.test/pkt', withinHours: 48 });
-
-        const nowMs = Date.UTC(2026, 10, 13, 19, 30, 0); // 2026-11-14 00:30 PKT
-        const first = await maybeDispatchDailyDigest(nowMs);
-        expect(first).toEqual({ sent: true, reason: 'dispatched' });
-        expect(sendMock).toHaveBeenCalledTimes(1);
-
-        // Second run same PKT calendar day should deduplicate
-        const second = await maybeDispatchDailyDigest(nowMs + 2 * 3600000);
-        expect(second).toEqual({ sent: false, reason: 'already_sent_today' });
-        expect(sendMock).toHaveBeenCalledTimes(1);
-        expect(getPktDateKey(nowMs)).toBe('2026-11-14');
-      } finally {
-        restoreSend();
-      }
-    });
-
-    it('dispatches daily digest via SMTP email alone and alongside webhook when enabled', async () => {
-      const webhookMock = vi.fn().mockResolvedValue(undefined);
-      const emailMock = vi.fn().mockResolvedValue(undefined);
-      const restore = configureSchedulerPorts({
-        sendDigestWebhook: webhookMock,
-        sendDigestEmail: emailMock
-      });
-
-      try {
-        const soon = new Date(Date.now() + 6 * 3600000).toISOString();
-        db.prepare(
-          `
-          INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url, closing_date, pipeline_status, ingestion_status)
-          VALUES ('t-sched-smtp', 't-sched-smtp', 'epms_ppra', 'Federal PPRA', 'SMTP Urgent Bid', 'FDE', 'https://epms.ppra.gov.pk/su2', ?, 'New Opportunity', 'ready')
-        `
-        ).run(soon);
-
-        // Email-only channel enabled (webhook disabled)
-        updateDigestSettings({
-          enabled: false,
-          webhookUrl: '',
-          withinHours: 48,
-          smtp: {
-            enabled: true,
-            host: 'smtp.gmail.com',
-            port: 587,
-            secure: false,
-            user: 'alerts@firm.com',
-            pass: 'app-secret',
-            from: 'alerts@firm.com',
-            to: 'lead@firm.com'
-          }
-        });
-
-        const day1 = Date.UTC(2026, 10, 15, 6, 0, 0);
-        const first = await maybeDispatchDailyDigest(day1);
-        expect(first).toEqual({ sent: true, reason: 'dispatched' });
-        expect(webhookMock).not.toHaveBeenCalled();
-        expect(emailMock).toHaveBeenCalledTimes(1);
-        expect(emailMock.mock.calls[0][0].host).toBe('smtp.gmail.com');
-
-        // Enable both webhook + email on the next PKT calendar day
-        updateDigestSettings({ enabled: true, webhookUrl: 'https://hooks.example.test/pkt' });
-        const day2 = Date.UTC(2026, 10, 16, 6, 0, 0);
-        const second = await maybeDispatchDailyDigest(day2);
-        expect(second).toEqual({ sent: true, reason: 'dispatched' });
-        expect(webhookMock).toHaveBeenCalledTimes(1);
-        expect(emailMock).toHaveBeenCalledTimes(2);
-      } finally {
-        restore();
-      }
-    });
-
+  describe('Plan C: Two-Speed Catch-Up Depth & Network Recovery', () => {
     it('requests deep depth on catch-up when last_deep_scan_at is absent or older than 24h', () => {
       setAppSetting('last_full_scan_at', new Date(Date.now() - 15 * 3600000).toISOString());
       setAppSetting('last_deep_scan_at', null);
@@ -320,7 +233,7 @@ describe('scheduler and startup watchdog', () => {
       expect(scanMock).toHaveBeenCalledWith(undefined, false, { depth: 'deep' });
     });
 
-    it('Refinement #4b: 2-minute worker interval auto-resumes deferred deep scan on network recovery and skips digest when offline', async () => {
+    it('Refinement #4b: 2-minute worker interval auto-resumes deferred deep scan on network recovery', async () => {
       vi.useFakeTimers();
       try {
         setAppSetting('last_full_scan_at', new Date().toISOString());
@@ -337,21 +250,6 @@ describe('scheduler and startup watchdog', () => {
         expect(isDeepScanPending()).toBe(false);
       } finally {
         vi.useRealTimers();
-      }
-
-      const sendMock = vi.fn().mockResolvedValue(undefined);
-      const restoreSend = configureSchedulerPorts({ sendDigestWebhook: sendMock });
-      try {
-        defaultNetworkMonitor.configurePorts({
-          probeEndpoint: vi.fn().mockResolvedValue({ ok: false, latencyMs: null, error: 'ENETUNREACH' })
-        });
-        await checkNetworkHealth({ force: true });
-        updateDigestSettings({ enabled: true, webhookUrl: 'https://hooks.example.test/pkt', withinHours: 48 });
-        const res = await maybeDispatchDailyDigest();
-        expect(res).toEqual({ sent: false, reason: 'offline' });
-        expect(sendMock).not.toHaveBeenCalled();
-      } finally {
-        restoreSend();
       }
     });
 

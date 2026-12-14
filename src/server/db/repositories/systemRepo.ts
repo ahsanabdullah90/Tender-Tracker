@@ -10,7 +10,7 @@ import { countReviewTenders, getFitEngine } from './tenderFitRepo.js';
 import type { DesktopAlertSummary } from '../../../shared/types.js';
 import type { CountRow } from '../rowTypes.js';
 export { getAppSetting, setAppSetting, listAppSettingsWithPrefix } from './appSettingsRepo.js';
-export { getAlertsDigest, getDigestSmtpRuntimeConfig, getDigestSettings, updateDigestSettings } from './digestRepo.js';
+export { getAlertsDigest } from './digestRepo.js';
 export {
   backupDatabase,
   listBackups,

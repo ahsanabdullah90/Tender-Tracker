@@ -3,7 +3,6 @@ import {
   countKnowledgeChunksNeedingModelEmbedding,
   countTenderEmbeddingsBySpace,
   countTracksNeedingModelEmbedding,
-  getDigestSettings,
   getDocumentQueueBreakdown,
   getDocumentQueueCounts,
   getTenderSummaryQueueCounts
@@ -401,19 +400,18 @@ function buildMaintenanceTask(ctx: RuntimeContext): BackgroundTaskSnapshot {
   const net = ctx.networkMonitor.getCachedStatus();
   const retention = getRetentionStatus();
   const runtime = getRetentionRuntimeState();
-  const digest = getDigestSettings();
   const state = runtime.running ? 'running' : net.state === 'offline' ? 'paused' : 'idle';
 
   return {
     id: 'maintenance',
     title: TASK_TITLES.maintenance,
-    subtitle: 'Runs retention cleanup, dossier reconciliation, network checks, and email digests',
+    subtitle: 'Runs retention cleanup, dossier reconciliation, and network checks',
     state,
     stateLabel: runtime.running ? 'Running' : net.state === 'offline' ? 'Offline' : 'Healthy',
     summary: runtime.running
       ? 'Running retention & dossier maintenance…'
       : `Network ${net.state}; ${retention.pendingSlimCount} pending slim, ${retention.pendingPurgesCount} pending purges`,
-    cadence: 'Hourly retention + daily digest',
+    cadence: 'Hourly retention & dossier checks',
     lastRunAt: runtime.lastRunAt ?? retention.lastRun?.timestamp ?? null,
     error: null,
     progress: runtime.running ? { mode: 'indeterminate', label: 'Running maintenance cycle…' } : null,
@@ -424,7 +422,7 @@ function buildMaintenanceTask(ctx: RuntimeContext): BackgroundTaskSnapshot {
         tone: net.state === 'online' ? 'good' : net.state === 'degraded' ? 'warn' : 'bad'
       },
       { label: 'Pending slim', value: String(retention.pendingSlimCount) },
-      { label: 'Digest', value: digest.enabled ? 'Enabled' : 'Off' }
+      { label: 'Pending purges', value: String(retention.pendingPurgesCount) }
     ],
     canRunNow: !runtime.running,
     runBlockedReason: runtime.running ? 'Maintenance cycle already running' : null

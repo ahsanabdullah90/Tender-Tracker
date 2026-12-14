@@ -7,7 +7,6 @@ import {
   type AiToolRouteConfig,
   type AiToolRoutingMap
 } from '../../shared/aiTools.js';
-import { isValidEmailAddress, parseEmailRecipients, validateSmtpHost } from '../services/smtpDigest.js';
 import {
   TOAST_MIN_MATCH_SCORE_MAX,
   TOAST_MIN_MATCH_SCORE_MIN,
@@ -215,83 +214,4 @@ export const retentionSettingsSchema = v.object({
 
 export const digestQuerySchema = v.object({
   hours: v.optional(v.number({ coerce: true, min: 1, max: 336 }))
-});
-
-const optionalWebhookUrlSchema: Schema<string | undefined> = (input, field = 'webhookUrl') => {
-  if (input === undefined) return { ok: true, value: undefined };
-  if (typeof input !== 'string') {
-    return { ok: false, issues: [{ field, message: `${field} must be a string` }] };
-  }
-  if (!input.trim()) {
-    return { ok: true, value: '' };
-  }
-  return v.externalHttpUrl()(input, field);
-};
-
-const optionalSmtpHostSchema: Schema<string | undefined> = (input, field = 'smtp.host') => {
-  if (input === undefined) return { ok: true, value: undefined };
-  if (typeof input !== 'string') {
-    return { ok: false, issues: [{ field, message: `${field} must be a string` }] };
-  }
-  const trimmed = input.trim();
-  if (!trimmed) return { ok: true, value: '' };
-  const verdict = validateSmtpHost(trimmed);
-  if (!verdict.valid) {
-    return { ok: false, issues: [{ field, message: verdict.reason }] };
-  }
-  return { ok: true, value: trimmed };
-};
-
-const optionalEmailSchema: Schema<string | undefined> = (input, field = 'smtp.from') => {
-  if (input === undefined) return { ok: true, value: undefined };
-  if (typeof input !== 'string') {
-    return { ok: false, issues: [{ field, message: `${field} must be a string` }] };
-  }
-  const trimmed = input.trim();
-  if (!trimmed) return { ok: true, value: '' };
-  if (!isValidEmailAddress(trimmed)) {
-    return { ok: false, issues: [{ field, message: `${field} must be a valid email address` }] };
-  }
-  return { ok: true, value: trimmed };
-};
-
-const optionalRecipientListSchema: Schema<string | undefined> = (input, field = 'smtp.to') => {
-  if (input === undefined) return { ok: true, value: undefined };
-  if (typeof input !== 'string') {
-    return { ok: false, issues: [{ field, message: `${field} must be a string` }] };
-  }
-  const trimmed = input.trim();
-  if (!trimmed) return { ok: true, value: '' };
-  const parsed = parseEmailRecipients(trimmed);
-  if (parsed.length === 0 || parsed.length > 10) {
-    return { ok: false, issues: [{ field, message: `${field} must list 1 to 10 valid email addresses` }] };
-  }
-  const bad = parsed.find(addr => !isValidEmailAddress(addr));
-  if (bad) {
-    return { ok: false, issues: [{ field, message: `Invalid recipient email address: ${bad}` }] };
-  }
-  return { ok: true, value: parsed.join(', ') };
-};
-
-const digestSmtpSettingsSchema = v.object({
-  enabled: v.optional(v.boolean()),
-  host: optionalSmtpHostSchema,
-  port: v.optional(v.number({ integer: true, min: 1, max: 65535 })),
-  secure: v.optional(v.boolean()),
-  user: v.optional(v.string({ trim: true })),
-  pass: v.nullish(v.string()),
-  clearPassword: v.optional(v.boolean()),
-  from: optionalEmailSchema,
-  to: optionalRecipientListSchema
-});
-
-export const digestSettingsSchema = v.object({
-  enabled: v.optional(v.boolean()),
-  webhookUrl: optionalWebhookUrlSchema,
-  withinHours: v.optional(v.number({ min: 1, max: 336 })),
-  smtp: v.optional(digestSmtpSettingsSchema)
-});
-
-export const digestTestSchema = v.object({
-  channel: v.optional(v.oneOf(['webhook', 'email', 'all'] as const))
 });

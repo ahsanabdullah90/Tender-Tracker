@@ -25,18 +25,9 @@ import {
   upsertCompany
 } from '../../src/server/db/index.js';
 import { estimateAiCallCostUsd } from '../../src/server/db/repositories/aiUsageRepo.js';
-import {
-  claimDueJobs,
-  enqueueDocumentJobs,
-  getJobsForTender
-} from '../../src/server/db/repositories/ingestJobsRepo.js';
 import { buildFitPrompt } from '../../src/server/domain/tenderFit.js';
-import { processJob } from '../../src/server/runtime/ingestJobProcessor.js';
-import type { CrawlerPorts } from '../../src/server/scrapers/crawlerDeps.js';
-import type { ScanStateStore } from '../../src/server/scrapers/scanState.js';
 import { prepareBidWorkspace } from '../../src/server/services/bidPrepService.js';
 import { extractFromDocument } from '../../src/server/services/documentExtractor.js';
-import { saveManualDossier } from '../../src/server/services/dossierManager.js';
 import { analyzeTenderComplianceGaps } from '../../src/server/services/gapAnalyzer.js';
 import { generateWithFallback, resetModelCooldownsForTests } from '../../src/server/services/geminiClient.js';
 import { getDailyVisionUsage } from '../../src/server/services/ingestBudget.js';
@@ -56,7 +47,7 @@ import {
 import { isOpenAiVisionConfigured } from '../../src/server/services/visionAiClient.js';
 import { resetTextAiCooldownForTests, setTextAiFetchForTests } from '../../src/server/services/textAiState.js';
 import { extractAndRecordAnthropicUsage, extractAndRecordOpenAiUsage } from '../../src/server/services/textAiState.js';
-import { makeDocx } from '../fixtures/documents/buildFixtures.js';
+import { resetTenderSummaryStateForTests, runTenderSummaries } from '../../src/server/services/tenderSummary.js';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 
@@ -493,7 +484,8 @@ describe('AI Audit Fixes', () => {
     expect(okReport.checked).toBe(1);
   });
 
-  it('defers Auto-Brief during closed processing windows and runs it once the window opens', async () => {
+  it('defers Background Tender Summary AI during closed processing windows and runs it once the window opens', async () => {
+    resetTenderSummaryStateForTests();
     setAppSetting('deepseek_api_key', 'sk-ab-defer');
     setAppSetting('deepseek_model', 'deepseek-flash');
     setTextAiToolModels({ auto_brief: { provider: 'deepseek', model: 'deepseek-flash' } });
@@ -501,56 +493,29 @@ describe('AI Audit Fixes', () => {
     vi.useFakeTimers({ now: Date.parse('2026-12-07T07:00:00Z'), toFake: ['Date'] });
     setAiProcessingWindowConfig({ mode: 'deepseek_offpeak', windows: [] });
 
-    const docxBuf = await makeDocx([
-      'PUNJAB EDUCATION FOUNDATION',
-      'Invitation for Bids - School Solarization Project (Ref: RFP-DEF-2026)',
-      'Scope of Work: Supply and installation of solar systems across 20 schools in Punjab.',
-      'Last date for submission of bids: 10-02-2027 at 02:00 PM.'
-    ]);
+    const longNoticeText = [
+      'PUNJAB EDUCATION FOUNDATION — Invitation for Bids for School Solarization Project (Ref: RFP-DEF-2026).',
+      'Scope of Work: Supply, installation, testing, and commissioning of 10kW hybrid solar PV systems across 20 government schools in Punjab.',
+      'Eligibility Criteria: Valid PEC C5 registration, active NTN/PRA registration, minimum 3 years solar installation experience.',
+      'Procurement Method: Single Stage - Two Envelope bidding procedure. Bid Security: 2% CDR in favour of Managing Director PEF.',
+      'Last date for submission of bids: 10-02-2027 at 02:00 PM at PEF Head Office Lahore.'
+    ].join(' ');
     db.prepare(
-      `INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url, pipeline_status, ingestion_status)
-       VALUES ('t-ab-defer', 't-ab-defer', 'epms_ppra', 'PPRA', 'School Solar', 'PEF', 'https://x.pk/abd', 'New Opportunity', 'ready')`
-    ).run();
-    const cached = saveManualDossier(
-      't-ab-defer',
-      'rfp.docx',
-      docxBuf,
-      'RFP.docx',
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-    );
-    cached.originalUrl = 'https://example.com/rfp-defer.docx';
-    db.prepare('UPDATE tenders SET cached_dossiers = ? WHERE id = ?').run(JSON.stringify([cached]), 't-ab-defer');
-    enqueueDocumentJobs('t-ab-defer', [{ url: 'https://example.com/rfp-defer.docx', label: 'RFP.docx' }]);
+      `INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url, pipeline_status, ingestion_status, extracted_text)
+       VALUES ('t-ab-defer', 't-ab-defer', 'epms_ppra', 'PPRA', 'School Solar', 'PEF', 'https://x.pk/abd', 'New Opportunity', 'ready', ?)`
+    ).run(longNoticeText);
 
-    const fakeScanState = {
-      isScanning: () => false,
-      getDocQueue: () => null,
-      updateDocQueueStatus: vi.fn()
-    } as unknown as ScanStateStore;
-    const noopPorts = {
-      fetchHtml: vi.fn(),
-      postForm: vi.fn(),
-      sleep: vi.fn(async () => {}),
-      fetchFileBuffer: vi.fn(),
-      downloadAndCacheDossier: vi.fn()
-    } as unknown as CrawlerPorts;
-    const onlineMonitor = new NetworkMonitor({ probeEndpoint: async () => ({ ok: true, latencyMs: 10 }) });
+    const aiFetchSpy = vi.fn();
+    setTextAiFetchForTests(aiFetchSpy as unknown as typeof fetch);
 
-    const firstJob = claimDueJobs(5)[0];
-    const res1 = await processJob(firstJob, {
-      activeScanState: fakeScanState,
-      activeNetworkMonitor: onlineMonitor,
-      activeCrawlerPorts: noopPorts
-    });
-    expect(res1.outcome).toBe('deferred');
-    expect(getJobsForTender('t-ab-defer')[0].last_error).toContain('Auto-Brief');
-    expect(getTenderById('t-ab-defer')?.bid_brief ?? null).toBeNull();
+    const r1 = await runTenderSummaries({ nowMs: Date.now() });
+    expect(r1.fromAi).toBe(0);
+    expect(r1.fromListing).toBe(1);
+    expect(aiFetchSpy).not.toHaveBeenCalled();
+    expect(getTenderById('t-ab-defer')?.structured_summary?.source).toBe('listing');
 
-    // Advance past 30m deferral (SQLite clock) and open AI window (JS clock)
-    db.prepare(
-      "UPDATE document_ingest_jobs SET next_retry_at = datetime('now', '-1 minute') WHERE tender_id = 't-ab-defer'"
-    ).run();
-    vi.setSystemTime(Date.parse('2026-12-07T10:30:00Z')); // 15:30 PKT (off-peak!)
+    // Open AI window (15:30 PKT off-peak!)
+    vi.setSystemTime(Date.parse('2026-12-07T10:30:00Z'));
     setTextAiFetchForTests(
       async () =>
         new Response(
@@ -559,22 +524,18 @@ describe('AI Audit Fixes', () => {
               {
                 message: {
                   content: JSON.stringify({
-                    referenceNo: 'RFP-DEF-2026',
-                    organization: 'PEF',
-                    title: 'School Solar',
-                    closingDateISO: '2027-02-10T14:00:00+05:00',
-                    closingDateFormatted: '10 Feb 2027',
-                    estimatedValue: null,
-                    summaryScope: '• Solarize 20 schools',
-                    isCorrigendum: false,
-                    bidBrief: {
-                      bidSecurityAmount: '2% CDR',
-                      tenderFee: null,
-                      requiredRegistrations: ['PEC C5'],
-                      requiredExperience: null,
-                      deliverablesSummary: ['Solar PV'],
-                      bidMethod: 'Single Stage - Two Envelope'
-                    }
+                    scope: 'Supply and installation of 10kW hybrid solar PV systems across 20 schools in Punjab.',
+                    buyer: 'Punjab Education Foundation',
+                    location: 'Punjab',
+                    keyDates: ['Closing: 10 Feb 2027, 02:00 PM'],
+                    whoCanBid: ['PEC C5', 'NTN/PRA'],
+                    money: ['Bid security: 2% CDR'],
+                    howToBid: ['Single Stage - Two Envelope'],
+                    documents: ['RFP'],
+                    bidSecurity: '2% CDR',
+                    tenderFee: null,
+                    bidMethod: 'Single Stage - Two Envelope',
+                    requiredRegistrations: ['PEC C5']
                   })
                 }
               }
@@ -584,15 +545,13 @@ describe('AI Audit Fixes', () => {
         )
     );
 
-    const secondJob = claimDueJobs(5)[0];
-    expect(secondJob).toBeDefined();
-    const res2 = await processJob(secondJob, {
-      activeScanState: fakeScanState,
-      activeNetworkMonitor: onlineMonitor,
-      activeCrawlerPorts: noopPorts
-    });
-    expect(res2.outcome).toBe('completed');
-    expect(getTenderById('t-ab-defer')?.bid_brief?.bidMethod).toBe('Single Stage - Two Envelope');
+    const r2 = await runTenderSummaries({ nowMs: Date.now() });
+    expect(r2.fromAi).toBe(1);
+    const updated = getTenderById('t-ab-defer');
+    expect(updated?.structured_summary?.source).toBe('notice');
+    expect(updated?.structured_summary?.bidSecurity).toBe('2% CDR');
+    expect(updated?.structured_summary?.bidMethod).toBe('Single Stage - Two Envelope');
+    expect(updated?.structured_summary?.requiredRegistrations).toEqual(['PEC C5']);
   });
 
   it('deduplicates concurrent prepareBidWorkspace calls and clears legacy keyword_assist false flag', async () => {

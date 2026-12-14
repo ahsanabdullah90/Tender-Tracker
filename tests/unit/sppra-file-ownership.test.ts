@@ -7,8 +7,6 @@ import {
   publishedDocsToUrls,
   type SppraPublishedDocRecord
 } from '../../src/server/services/sppraClient.js';
-import { foreignEpadsFileReason } from '../../src/server/services/epadsFileCleanup.js';
-import { buildSppraDownloadUrl } from '../../src/server/services/sppraClient.js';
 
 const fixture = JSON.parse(
   fs.readFileSync(path.resolve(__dirname, '../fixtures/portals/sppra/published-docs.json'), 'utf8')
@@ -54,23 +52,5 @@ describe('publishedDocsToUrls keeps only the tender’s own files', () => {
     const { urls, foreign } = publishedDocsToUrls(fixture.data, 717454, null);
     expect(foreign).toBe(1);
     expect(urls).toHaveLength(3);
-  });
-
-  it('names why a saved EPADS file is not the tender’s own', () => {
-    const template = buildSppraDownloadUrl(
-      768628,
-      'f2dd3acb-e49a-4dc7-9e87-63a080b1a90b240919114403296',
-      'Tender Notice'
-    );
-    const old = buildSppraDownloadUrl(
-      768628,
-      'f2dd3acb-e49a-4dc7-9e87-63a080b1a90b240919114403296',
-      'Bidding Document'
-    );
-    const own = buildSppraDownloadUrl(8987505, '1b2f6c1e-6a5d-4f0e-9c3e-7d8e1a2b3c4d261203101530412', 'SBD');
-    expect(foreignEpadsFileReason(template, '2026-12-04')).toBe('listing template link');
-    expect(foreignEpadsFileReason(old, '2026-12-04')).toBe('uploaded long before the tender was published');
-    expect(foreignEpadsFileReason(own, '2026-12-04')).toBeNull();
-    expect(foreignEpadsFileReason('https://example.org/a.pdf', '2026-12-04')).toBeNull();
   });
 });
