@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-14T10:36:29Z claim Antigravity `2026-12-14-1036-antigravity-phase-2-live-bid-checklist-miles`: Phase 2: Live Bid Checklist, Milestones & OneDrive/Proposal Studio Bridge (branch feat/phase-2-bid-control-center) [src/shared, src/server/domain, src/server/db, src/server/services, src/server/routes, src/client/components, docs, STATUS.md, AGENTS.md, tests]
 - 2026-12-14T10:26:42Z release Claude `2026-12-14-1025-claude-notion-connection-check-trial`: Notion connection check (trial) (branch dry-run/notion-check)
 - 2026-12-14T10:25:31Z claim Claude `2026-12-14-1025-claude-notion-connection-check-trial`: Notion connection check (trial) (branch dry-run/notion-check) [scratch/notion-check]
 - 2026-12-14T09:40:29Z release Antigravity `2026-12-14-0939-antigravity-documentation-sync-before-github`: Documentation sync before GitHub push (branch docs/sync-and-push-2026-12-14) (merged into main)
