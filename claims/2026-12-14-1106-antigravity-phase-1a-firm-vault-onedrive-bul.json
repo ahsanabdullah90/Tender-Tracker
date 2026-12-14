@@ -16,9 +16,9 @@
     "AGENTS.md",
     "tests"
   ],
-  "state": "waiting",
+  "state": "working",
   "startedAt": "2026-12-14T11:06:08Z",
-  "heartbeatAt": "2026-12-14T11:14:59Z",
+  "heartbeatAt": "2026-12-14T12:25:36Z",
   "link": "",
   "takenOverFrom": null
 }
