@@ -130,7 +130,7 @@
 
 ### Version 1.9.0 (November 13 – December 14, 2026)
 
-- **Phase 0A: Hygiene cleanup, SMTP/webhook digest retirement & `SUM-1` quick-facts consolidation (December 14, 2026, branch `feat/phase-0a-cleanup`, awaiting merge)**:
+- **Phase 0A: Hygiene cleanup, SMTP/webhook digest retirement & `SUM-1` quick-facts consolidation (December 14, 2026, branch `feat/phase-0a-cleanup`, merged into `main` 2026-12-14)**:
   - **Retire SMTP & webhook digest**: removed `smtpDigest.ts`, `digest_smtp_*` / `digest_webhook_url` settings, `POST /api/system/digest/settings` and `POST /api/system/digest/test` routes, scheduler daily digest dispatch, `.env.example` SMTP variables, and Settings digest forms in `AlertsExportPanel.tsx`. Retained `getAlertsDigest()` and `GET /api/system/digest` for the Windows tray toast host (`scripts/tray-app.ps1`) and Settings closing-alert chips.
   - **Retire finished one-off repairs**: removed `epadsFileCleanup.ts`, `epadsFileCleanupRepo.ts`, `cleanup-epads-foreign-files.ts`, `auditCleanup.ts`, and `sppraTemplateLinksRepo.ts` (`purgeSppraTemplateNoticeLinks`), along with their startup calls.
   - **Consolidate `Go / No-Go Bid Brief` into `Structured Summary` (`SUM-1`)**: added `bidSecurity`, `tenderFee`, `bidMethod`, and `requiredRegistrations` to `TenderSummary` (`src/shared/tenderSummary.ts`, `src/server/domain/tenderSummary.ts`) and rendered them as a compact quick-facts bar inside `StructuredSummary.tsx` (falling back to legacy `tender.bid_brief` when present, hiding the duplicate `Go / No-Go Bid Brief` card when `structured_summary` exists). Stopped `ingestJobProcessor.ts` from triggering redundant background `autoBriefIfMissing` AI calls on document download so `runTenderSummaries()` builds the single consolidated Summary.
