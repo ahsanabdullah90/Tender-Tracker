@@ -794,11 +794,9 @@ Returns the local `all-MiniLM-L6-v2` semantic embedding engine status and counts
 
 Lists the last 3 retained session execution logs or retrieves/downloads (`?download=true`) a specific log file.
 
-### `GET /api/system/digest`, `POST /api/system/digest/settings` & `POST /api/system/digest/test`
+### `GET /api/system/digest`
 
-- `GET /api/system/digest` _(optional `?hours=48`)_: Returns the proactive alert summary (`closingSoon`, `closingSoonCount`, `unacknowledgedCorrigendaCount`, `newMatchesLast24hCount`) plus current `settings` (`enabled`, `webhookUrl`, `withinHours`, `lastSentDatePkt`, and masked `smtp: { enabled, host, port, secure, user, hasPassword, from, to }` without ever exposing raw passwords).
-- `POST /api/system/digest/settings`: Updates opt-in daily digest configuration (`enabled`, `webhookUrl`, `withinHours`, and optional `smtp` object `{ enabled, host, port, secure, user, pass, clearPassword, from, to }`) in `app_settings`. Non-empty `webhookUrl` and `smtp.host` values must pass `urlSafety.ts` (`SEC-5`) and email format checks, returning `400 VALIDATION_ERROR` on invalid or private/loopback targets. Passing omitted/blank `smtp.pass` preserves an existing password; `smtp.clearPassword: true` deletes it.
-- `POST /api/system/digest/test`: Triggers an immediate on-demand test digest over `channel` (`'webhook' | 'email' | 'all'`, default `'all'`) without modifying `last_digest_sent_at`; returns `400` if the selected channel is unconfigured, `200 { success: true, sentChannels, summary }`, or `502 SERVICE_UNAVAILABLE` if delivery fails.
+- `GET /api/system/digest` _(optional `?hours=48`)_: Returns the proactive closing-alerts summary (`closingSoon`, `closingSoonCount`, `unacknowledgedCorrigendaCount`, `newMatchesLast24hCount`) consumed by the Windows tray toast host (`scripts/tray-app.ps1`) and Settings summary chips. SMTP/webhook digest delivery routes were retired in Phase 0A.
 
 ### `GET /api/system/tasks` & `POST /api/system/tasks/:taskId/run`
 

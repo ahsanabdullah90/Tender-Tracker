@@ -104,22 +104,6 @@ export interface StorageSummary {
   ai_usage?: AiUsageSummary;
   priority_model?: PriorityModelStatus;
   digest?: {
-    settings: {
-      enabled: boolean;
-      webhookUrl: string;
-      withinHours: number;
-      lastSentDatePkt: string | null;
-      smtp?: {
-        enabled: boolean;
-        host: string;
-        port: number;
-        secure: boolean;
-        user: string;
-        hasPassword: boolean;
-        from: string;
-        to: string;
-      };
-    };
     summary: DigestAlertCounts;
   };
 }

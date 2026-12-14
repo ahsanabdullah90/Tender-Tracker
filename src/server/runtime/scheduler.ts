@@ -1,7 +1,7 @@
 import { getPktDateKey } from '../../shared/pktDate.js';
 import { backupDatabase, updatePortalHealth, getLastSuccessfulScanTimestamp } from '../db/index.js';
 import { getAppSetting } from '../db/repositories/systemRepo.js';
-import { ScanDepth, ScanStatus, DigestSummary } from '../../shared/types.js';
+import { ScanDepth, ScanStatus } from '../../shared/types.js';
 import { startCrawlerScan, getActivePortalsList } from '../scrapers/crawlerEngine.js';
 import { scanState, type ScanStateStore } from '../scrapers/scanState.js';
 import { reclassifyExistingDossiersFromText } from '../services/dossierStore.js';
@@ -11,12 +11,9 @@ import { runTenderSummaries } from '../services/tenderSummary.js';
 import { recordPortalWatchChanges } from '../services/portalWatch.js';
 import { drainDocumentQueue, recoverFailedSppraDocumentJobs, type WorkerReport } from './ingestWorker.js';
 import { defaultNetworkMonitor, type NetworkMonitor } from '../services/networkMonitor.js';
-import { sendDigestEmail as sendSmtpDigestEmail, type SmtpDeliveryConfig } from '../services/smtpDigest.js';
-import { validateExternalHttpUrl } from '../services/urlSafety.js';
 import { asErrorLike } from '../../shared/errors.js';
 import { runBackupMaintenance } from './backupMaintenance.js';
 import {
-  dispatchDailyDigest,
   recheckEarlierDeadlineReviewTenders,
   resetStuckScanningPortals,
   runDocumentQueueStartupHygiene,
@@ -38,8 +35,6 @@ export interface SchedulerPorts {
     concurrency?: number;
   }) => Promise<WorkerReport>;
   reclassifyExistingDossiersFromText: () => Promise<unknown>;
-  sendDigestWebhook: (webhookUrl: string, payload: DigestSummary) => Promise<void>;
-  sendDigestEmail: (config: SmtpDeliveryConfig, payload: DigestSummary) => Promise<void>;
   /** The AI tender fit check and its weekly line-of-work suggestion, in the AI processing window. */
   runTenderFitCheck: () => Promise<unknown>;
   /** Builds missing or out-of-date structured Summaries (SUM-1), a few per call. */
@@ -66,8 +61,6 @@ function filterDefinedSchedulerPorts(overrides?: Partial<SchedulerPorts>): Parti
     ...(overrides.reclassifyExistingDossiersFromText !== undefined
       ? { reclassifyExistingDossiersFromText: overrides.reclassifyExistingDossiersFromText }
       : {}),
-    ...(overrides.sendDigestWebhook !== undefined ? { sendDigestWebhook: overrides.sendDigestWebhook } : {}),
-    ...(overrides.sendDigestEmail !== undefined ? { sendDigestEmail: overrides.sendDigestEmail } : {}),
     ...(overrides.runTenderFitCheck !== undefined ? { runTenderFitCheck: overrides.runTenderFitCheck } : {}),
     ...(overrides.runTenderSummaries !== undefined ? { runTenderSummaries: overrides.runTenderSummaries } : {})
   };
@@ -123,27 +116,7 @@ export class SchedulerController {
           scanState: this.scanState,
           networkMonitor: this.networkMonitor
         }),
-      reclassifyExistingDossiersFromText: () => reclassifyExistingDossiersFromText(),
-      sendDigestWebhook: async (webhookUrl: string, payload: DigestSummary) => {
-        const verdict = validateExternalHttpUrl(webhookUrl);
-        if (!verdict.valid) {
-          throw new Error(`Blocked unsafe digest webhook URL: ${verdict.reason || 'invalid'}`);
-        }
-        const res = await fetch(webhookUrl, {
-          method: 'POST',
-          redirect: 'manual',
-          signal: AbortSignal.timeout(15000),
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        if (!res.ok) {
-          await res.body?.cancel?.().catch(() => {});
-          throw new Error(`Digest webhook responded with HTTP ${res.status}`);
-        }
-      },
-      sendDigestEmail: async (config: SmtpDeliveryConfig, payload: DigestSummary) => {
-        await sendSmtpDigestEmail(config, payload);
-      }
+      reclassifyExistingDossiersFromText: () => reclassifyExistingDossiersFromText()
     };
   }
 
@@ -298,9 +271,6 @@ export class SchedulerController {
       scheduleStartupHealthCheck();
     }
 
-    // 3b. Opt-in once-per-PKT-day digest webhook dispatch
-    this.maybeDispatchDailyDigest().catch(err => console.warn('[Tender Tracker Scheduler] Digest dispatch note:', err));
-
     // 4. Periodic watchdog check every 30 minutes
     if (this.schedulerInterval) clearInterval(this.schedulerInterval);
     this.schedulerInterval = setInterval(
@@ -316,9 +286,6 @@ export class SchedulerController {
         if (!catchUpStarted && shouldRunDeepScanNow()) {
           this.ports.startCrawlerScan(undefined, false, { depth: 'deep' });
         }
-        this.maybeDispatchDailyDigest().catch(err =>
-          console.warn('[Tender Tracker Scheduler] Digest dispatch note:', err)
-        );
         this.checkTenderFit();
 
         // Check broken/offline links once every 24 hours
@@ -406,18 +373,6 @@ export class SchedulerController {
   }
 
   /**
-   * Dispatches opt-in daily digest notifications (webhook and/or SMTP email) once per
-   * Pakistan calendar day (Asia/Karachi); see `dispatchDailyDigest` in schedulerTasks.ts.
-   */
-  async maybeDispatchDailyDigest(
-    nowMs: number = Date.now(),
-    overrides?: Partial<SchedulerPorts>
-  ): Promise<{ sent: boolean; reason: string }> {
-    const effectivePorts = overrides ? { ...this.ports, ...filterDefinedSchedulerPorts(overrides) } : this.ports;
-    return dispatchDailyDigest(effectivePorts, this.networkMonitor, nowMs);
-  }
-
-  /**
    * Daily health check for portals marked offline_broken or in error state.
    * Prevents continuous scan timeouts while keeping the operator advised daily.
    */
@@ -477,11 +432,4 @@ export function resetSchedulerPorts(): void {
 
 export function getSchedulerPorts(): Readonly<SchedulerPorts> {
   return defaultScheduler.getPorts();
-}
-
-export async function maybeDispatchDailyDigest(
-  nowMs: number = Date.now(),
-  overrides?: Partial<SchedulerPorts>
-): Promise<{ sent: boolean; reason: string }> {
-  return defaultScheduler.maybeDispatchDailyDigest(nowMs, overrides);
 }

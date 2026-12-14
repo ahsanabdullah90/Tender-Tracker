@@ -105,11 +105,7 @@ describe('Versioned SQLite Migrations (PRAGMA user_version)', () => {
 
     const sentinels = (memDb.prepare('SELECT key FROM app_settings').all() as { key: string }[]).map(r => r.key);
     expect(sentinels).toEqual(
-      expect.arrayContaining([
-        'migration_tenders_fts_v1_2026_11',
-        'migration_epms_ppra_2026_11',
-        'migration_audit_fixes_2026_11'
-      ])
+      expect.arrayContaining(['migration_tenders_fts_v1_2026_11', 'migration_epms_ppra_2026_11'])
     );
 
     const trackCount = (memDb.prepare('SELECT COUNT(*) AS c FROM domain_tracks').get() as { c: number }).c;
@@ -285,14 +281,12 @@ describe('Versioned SQLite Migrations (PRAGMA user_version)', () => {
     expect(hasColumn(memDb, 'deleted_tenders', 'reason')).toBe(true);
     expect(hasTable(memDb, 'tenders_fts')).toBe(true);
 
-    // Conditional v3 backfills + v4/v6 cleanups
+    // Conditional v3 backfills
     const leg1 = memDb
-      .prepare('SELECT deadline_source, doc_fetch_status, reference_norm, secondary_sources FROM tenders WHERE id = ?')
+      .prepare('SELECT deadline_source, doc_fetch_status FROM tenders WHERE id = ?')
       .get('leg-1') as any;
     expect(leg1.deadline_source).toBe('html_row');
     expect(leg1.doc_fetch_status).toBe('complete');
-    expect(leg1.reference_norm).toBe('psdf202601');
-    expect(JSON.parse(leg1.secondary_sources)).toEqual([]);
 
     const leg2 = memDb.prepare('SELECT doc_fetch_status FROM tenders WHERE id = ?').get('leg-2') as {
       doc_fetch_status: string;

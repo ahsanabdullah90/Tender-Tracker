@@ -17,6 +17,11 @@ export interface TenderSummary {
   howToBid: string[];
   /** The documents the tender came with (titles, not links). */
   documents: string[];
+  /** Structured quick facts (formerly separate Go / No-Go Bid Brief). */
+  bidSecurity?: string | null;
+  tenderFee?: string | null;
+  bidMethod?: string | null;
+  requiredRegistrations?: string[];
   /** 'documents' (read from its files), 'notice' (the portal's full notice text) or 'listing' (listing fields only). */
   source: 'documents' | 'notice' | 'listing';
   /** Which attached files were left out as not tender documents (a pay order, a receipt), if any. */

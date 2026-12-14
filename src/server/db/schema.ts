@@ -6,7 +6,6 @@ import { SESSIONS_DIR } from '../domain/paths.js';
 import { backfillExistingTenderDocumentJobs } from './repositories/ingestJobsRepo.js';
 import { migrateLegacyTextAiSettings } from './repositories/aiConnectionsRepo.js';
 import { reportIgnoredError } from '../../shared/errors.js';
-import { runAuditCleanupOnce } from './auditCleanup.js';
 import { SEARCH_INDEX_SQL, ensureSearchIndex } from './searchIndex.js';
 import { seedDefaultDomainTracks, seedPortalHealth } from './seeders.js';
 import { VAULT_AND_PROPOSAL_MIGRATIONS } from './schemaVaultMigrations.js';
@@ -20,7 +19,6 @@ import { PORTAL_MIGRATIONS } from './schemaPortalMigrations.js';
 import { ALERT_MIGRATIONS } from './schemaAlertMigrations.js';
 import { SUMMARY_MIGRATIONS } from './schemaSummaryMigrations.js';
 import { FIT_SNAPSHOT_MIGRATIONS } from './schemaFitSnapshotMigrations.js';
-export { runAuditCleanup } from './auditCleanup.js';
 export { seedPortalHealth } from './seeders.js';
 
 export const SCHEMA_MIGRATIONS: readonly Migration[] = [
@@ -288,8 +286,6 @@ export const SCHEMA_MIGRATIONS: readonly Migration[] = [
           .prepare('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)')
           .run(EPMS_MIGRATION_KEY, new Date().toISOString());
       }
-
-      runAuditCleanupOnce(database);
     }
   },
   {

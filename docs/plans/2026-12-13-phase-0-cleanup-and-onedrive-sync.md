@@ -1,6 +1,6 @@
 # Phase 0: Hygiene Cleanup, SMTP Retirement & OneDrive Machine Sync (2026-12-13, approved plan)
 
-**Status:** Approved by owner (2026-12-13). Ready to build on its own branch off `main`.
+**Status:** Part 0A merged into main (2026-12-14); Part 0B (OneDrive Machine-to-Machine Snapshot Sync) ready to build next.
 
 ## Owner Decisions & Retained Modules
 

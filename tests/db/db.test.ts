@@ -47,12 +47,8 @@ import {
   recordTenderSuppression,
   isTenderSuppressed
 } from '../../src/server/db/repositories/tenderLifecycleRepo.js';
-import {
-  getAlertsDigest,
-  getDigestSettings,
-  updateDigestSettings
-} from '../../src/server/db/repositories/systemRepo.js';
-import { runAuditCleanup, seedPortalHealth } from '../../src/server/db/schema.js';
+import { getAlertsDigest } from '../../src/server/db/repositories/systemRepo.js';
+import { seedPortalHealth } from '../../src/server/db/schema.js';
 import { serializeEmbedding, getEmbeddingSpace, EMBEDDING_DIM } from '../../src/server/domain/embeddingService.js';
 
 describe('Database and Repository Layer', () => {
@@ -1168,33 +1164,6 @@ describe('Database and Repository Layer', () => {
       // 120-day expiry: should no longer be suppressed!
       expect(isTenderSuppressed('suppress-test-1', 'suppress-test-1', null)).toBe(false);
     });
-
-    it('runAuditCleanup normalizes references, cleans self secondary sources, and writes migration log', () => {
-      // 1. Insert row with unnormalized reference
-      db.prepare(
-        `
-        INSERT INTO tenders (id, canonical_id, portal_id, portal_name, reference_no, reference_norm, title, organization, direct_url, secondary_sources)
-        VALUES (
-          'audit-clean-1', 'audit-clean-1', 'pseb', 'Pakistan Software Export Board',
-          'PSDF / PROC / 2026-99', NULL,
-          'Test Tender Clean', 'PSEB', 'http://clean',
-          '[{"portalName":"Pakistan Software Export Board","directUrl":"http://self"}]'
-        )
-      `
-      ).run();
-
-      const report = runAuditCleanup();
-      expect(report.referencesNormalized).toBeGreaterThanOrEqual(1);
-      expect(report.selfSecondarySourcesRemoved).toBeGreaterThanOrEqual(1);
-
-      const cleaned = getTenderById('audit-clean-1')!;
-      expect(cleaned.reference_norm).toBe('psdfproc202699');
-      expect(cleaned.secondary_sources).toHaveLength(0);
-
-      // Migration log recorded in app_settings
-      const log = db.prepare(`SELECT value FROM app_settings WHERE key = 'migration_audit_fixes_2026_11'`).get() as any;
-      expect(log).toBeDefined();
-    });
   });
 
   describe('Plans A–D Database Extensions', () => {
@@ -1239,16 +1208,6 @@ describe('Database and Repository Layer', () => {
       const digest = getAlertsDigest(48);
       expect(digest.closingSoonCount).toBe(1);
       expect(digest.closingSoon[0].id).toBe('t-urg-active');
-
-      const saved = updateDigestSettings({
-        enabled: true,
-        webhookUrl: 'https://hooks.example.test/digest',
-        withinHours: 24
-      });
-      expect(saved.enabled).toBe(true);
-      expect(saved.webhookUrl).toBe('https://hooks.example.test/digest');
-      expect(saved.withinHours).toBe(24);
-      expect(getDigestSettings().enabled).toBe(true);
     });
 
     it('Plan C & D: builds known tender map for pagination early-stop and stores portal_health.last_error_code', () => {

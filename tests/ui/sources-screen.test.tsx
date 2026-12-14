@@ -793,27 +793,13 @@ describe('SourcesScreen component', () => {
           passed_tenders: 0,
           tenders_with_documents: 1,
           digest: {
-            settings: {
-              enabled: true,
-              webhookUrl: 'https://hooks.example/test',
-              withinHours: 48,
-              lastSentDatePkt: null
-            },
             summary: { closingSoonCount: 4, unacknowledgedCorrigendaCount: 2, newMatchesLast24hCount: 5 }
           }
         })
       } as any)
       .mockResolvedValueOnce({
         ok: true,
-        json: async () => ({
-          success: true,
-          settings: {
-            enabled: true,
-            webhookUrl: 'https://hooks.example/updated',
-            withinHours: 72,
-            lastSentDatePkt: null
-          }
-        })
+        json: async () => ({ closingSoonCount: 5, unacknowledgedCorrigendaCount: 1, newMatchesLast24hCount: 6 })
       } as any)
       .mockResolvedValue({ ok: true, json: async () => [] } as any);
 
@@ -838,118 +824,11 @@ describe('SourcesScreen component', () => {
     expect(await screen.findByText(/4 closing within 48h/i)).toBeInTheDocument();
     expect(screen.getByText(/2 unread corrigenda/i)).toBeInTheDocument();
 
-    const webhookInput = screen.getByPlaceholderText('https://hooks.slack.com/services/...');
-    await user.clear(webhookInput);
-    await user.type(webhookInput, 'https://hooks.example/updated');
-
-    await user.click(screen.getByRole('button', { name: 'Save digest settings' }));
+    await user.click(screen.getByRole('button', { name: 'Refresh counts' }));
 
     await waitFor(() => {
-      expect(fetchSpy).toHaveBeenCalledWith(
-        '/api/system/digest/settings',
-        expect.objectContaining({
-          method: 'POST',
-          body: expect.stringContaining('https://hooks.example/updated')
-        })
-      );
-    });
-  });
-
-  it('configures SMTP email digest settings and sends a test digest in Alerts & Export sub-tab', async () => {
-    const user = userEvent.setup();
-    const fetchSpy = vi
-      .spyOn(global, 'fetch')
-      .mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = String(input);
-        if (url === '/api/backups') {
-          return { ok: true, json: async () => [] } as any;
-        }
-        if (url === '/api/storage') {
-          return {
-            ok: true,
-            json: async () => ({
-              total_bytes: 2048,
-              passed_bytes: 0,
-              passed_tenders: 0,
-              tenders_with_documents: 2,
-              digest: {
-                settings: {
-                  enabled: false,
-                  webhookUrl: '',
-                  withinHours: 48,
-                  lastSentDatePkt: null,
-                  smtp: {
-                    enabled: false,
-                    host: '',
-                    port: 587,
-                    secure: false,
-                    user: '',
-                    hasPassword: false,
-                    from: '',
-                    to: ''
-                  }
-                },
-                summary: { closingSoonCount: 2, unacknowledgedCorrigendaCount: 1, newMatchesLast24hCount: 3 }
-              }
-            })
-          } as any;
-        }
-        if (url === '/api/system/digest/settings' && init?.method === 'POST') {
-          return {
-            ok: true,
-            json: async () => ({ success: true, settings: { enabled: false, webhookUrl: '', withinHours: 48 } })
-          } as any;
-        }
-        if (url === '/api/system/digest/test' && init?.method === 'POST') {
-          return {
-            ok: true,
-            json: async () => ({ success: true, sentChannels: ['email'] })
-          } as any;
-        }
-        return { ok: true, json: async () => [] } as any;
-      });
-
-    render(
-      <SourcesScreen
-        initialTab="settings"
-        initialSettingsTab="alerts"
-        portals={samplePortals}
-        tracks={sampleTracks}
-        onSaveTrack={vi.fn()}
-        onDeleteTrack={vi.fn()}
-        onClearInbox={vi.fn()}
-        onEraseAll={vi.fn()}
-        onUpdatePortal={vi.fn()}
-        onLaunchHitl={vi.fn()}
-        onVerifyHitl={vi.fn()}
-        onScanSinglePortal={vi.fn()}
-      />
-    );
-
-    const hostInput = await screen.findByPlaceholderText('smtp.gmail.com');
-    await user.click(screen.getByLabelText('Enable daily email digest (SMTP, 08:00 PKT)'));
-    await user.type(hostInput, 'smtp.gmail.com');
-    await user.type(screen.getByPlaceholderText('alerts@example.com'), 'alerts@firm.com');
-    await user.type(screen.getByPlaceholderText('App password or SMTP secret'), 'secret-pass');
-    await user.type(screen.getByPlaceholderText('tenders@yourfirm.com'), 'alerts@firm.com');
-    await user.type(screen.getByPlaceholderText('bidmanager@yourfirm.com, director@yourfirm.com'), 'lead@firm.com');
-
-    await user.click(screen.getByRole('button', { name: 'Save digest settings' }));
-
-    await waitFor(() => {
-      expect(fetchSpy).toHaveBeenCalledWith(
-        '/api/system/digest/settings',
-        expect.objectContaining({
-          method: 'POST',
-          body: expect.stringContaining('"smtp.gmail.com"')
-        })
-      );
-    });
-
-    await user.click(screen.getByRole('button', { name: 'Send test digest' }));
-    await waitFor(() => {
-      expect(fetchSpy).toHaveBeenCalledWith('/api/system/digest/test', expect.objectContaining({ method: 'POST' }));
-      expect(screen.getByText(/Test digest sent via email/i)).toBeInTheDocument();
+      expect(fetchSpy).toHaveBeenCalledWith('/api/system/digest?hours=48');
+      expect(screen.getByText(/5 closing within 48h/i)).toBeInTheDocument();
     });
   });
 

@@ -89,6 +89,10 @@ export function countSummaryWords(summary: TenderSummary): number {
     wordsIn(summary.scope) +
     wordsIn(summary.buyer) +
     wordsIn(summary.location) +
+    wordsIn(summary.bidSecurity ?? null) +
+    wordsIn(summary.tenderFee ?? null) +
+    wordsIn(summary.bidMethod ?? null) +
+    (summary.requiredRegistrations ?? []).reduce((n, item) => n + wordsIn(item), 0) +
     LIST_FIELDS.reduce((sum, field) => sum + summary[field].reduce((n, item) => n + wordsIn(item), 0), 0)
   );
 }
@@ -126,6 +130,10 @@ export function normalizeTenderSummary(
   const obj = raw as Record<string, unknown>;
   const scope = cleanItem(obj.scope, 1400);
   if (!scope) return null;
+  const bidSecurity = cleanItem(obj.bidSecurity, 120) || null;
+  const tenderFee = cleanItem(obj.tenderFee, 120) || null;
+  const bidMethod = cleanItem(obj.bidMethod, 120) || null;
+  const requiredRegistrations = cleanList(obj.requiredRegistrations, 'whoCanBid');
   const summary: TenderSummary = {
     scope,
     buyer: cleanItem(obj.buyer, 160) || null,
@@ -135,6 +143,10 @@ export function normalizeTenderSummary(
     money: cleanList(obj.money, 'money'),
     howToBid: cleanList(obj.howToBid, 'howToBid'),
     documents: cleanList(obj.documents, 'documents'),
+    ...(bidSecurity ? { bidSecurity } : {}),
+    ...(tenderFee ? { tenderFee } : {}),
+    ...(bidMethod ? { bidMethod } : {}),
+    ...(requiredRegistrations.length > 0 ? { requiredRegistrations } : {}),
     source,
     generatedAt
   };
@@ -205,7 +217,11 @@ export function buildListingSummary(t: SummaryListingInput, generatedAt?: string
       ],
       howToBid: [brief?.bidMethod ?? ''],
       // A pay order or receipt attached to the tender is not one of its documents.
-      documents: t.documentLabels.filter(label => !nonTenderLabelKind(label))
+      documents: t.documentLabels.filter(label => !nonTenderLabelKind(label)),
+      bidSecurity: brief?.bidSecurityAmount ?? null,
+      tenderFee: brief?.tenderFee ?? null,
+      bidMethod: brief?.bidMethod ?? null,
+      requiredRegistrations: brief?.requiredRegistrations ?? []
     },
     'listing',
     generatedAt
@@ -224,6 +240,10 @@ Reply with one JSON object and nothing else, with these keys:
 - "money": short lines on estimated cost, bid security/CDR/earnest money, tender fee, performance security.
 - "howToBid": short lines on the procurement method (e.g. Single Stage Two Envelope, QCBS), where and how bids or EOIs are submitted.
 - "documents": the names of the tender documents and annexes mentioned (RFP, BOQ, TORs, forms), not links.
+- "bidSecurity": short bid security / CDR / earnest money amount (e.g. "2% CDR" or "PKR 200,000"), or null.
+- "tenderFee": short tender/document fee (e.g. "PKR 3,000"), or null.
+- "bidMethod": short procurement procedure name (e.g. "Single Stage - Two Envelope"), or null.
+- "requiredRegistrations": short list of required statutory registrations (e.g. ["PEC C-4", "NTN", "KPRA"]), or [].
 Leave a list empty ([]) when the text does not state it; never write lines such as "as per NIT" or "not stated". Keep the whole reply under 450 words.`;
 
 export function buildSummaryUserPrompt(t: { title: string; organization: string | null }, text: string): string {

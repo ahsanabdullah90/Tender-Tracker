@@ -1229,8 +1229,8 @@ describe('Server API Routes', () => {
     });
   });
 
-  describe('Plans B & C API Endpoints (Digest & Two-Speed Scan Depth)', () => {
-    it('GET /api/system/digest returns closing alerts and POST /api/system/digest/settings updates config', async () => {
+  describe('Plans B & C API Endpoints (Closing Alerts Summary & Two-Speed Scan Depth)', () => {
+    it('GET /api/system/digest returns closing alerts summary for desktop tray toasts', async () => {
       const in12Hours = new Date(Date.now() + 12 * 3600000).toISOString();
       insertTestTender('t-api-urg', {
         title: 'Closing Tomorrow Tender',
@@ -1238,98 +1238,14 @@ describe('Server API Routes', () => {
         pipeline_status: 'New Opportunity'
       });
 
-      const badWebhook = await request(app)
-        .post('/api/system/digest/settings')
-        .send({ enabled: true, webhookUrl: 'http://127.0.0.1:8080/internal', withinHours: 36 });
-      expect(badWebhook.status).toBe(400);
-
-      const updRes = await request(app)
-        .post('/api/system/digest/settings')
-        .send({ enabled: true, webhookUrl: 'https://example.test/webhook', withinHours: 36 });
-      expect(updRes.status).toBe(200);
-      expect(updRes.body.settings.enabled).toBe(true);
-      expect(updRes.body.settings.withinHours).toBe(36);
-
       const getRes = await request(app).get('/api/system/digest?hours=48');
       expect(getRes.status).toBe(200);
       expect(getRes.body.closingSoonCount).toBeGreaterThanOrEqual(1);
       expect(getRes.body.closingSoon.some((t: any) => t.id === 't-api-urg')).toBe(true);
-      expect(getRes.body.settings.enabled).toBe(true);
-    });
-
-    it('validates and masks SMTP digest settings and dispatches test digests via POST /api/system/digest/test', async () => {
-      // Reject private/SSRF SMTP host and malformed recipient
-      const badHost = await request(app)
-        .post('/api/system/digest/settings')
-        .send({ smtp: { enabled: true, host: '127.0.0.1', port: 587, to: 'team@firm.com' } });
-      expect(badHost.status).toBe(400);
-
-      const badEmail = await request(app)
-        .post('/api/system/digest/settings')
-        .send({ smtp: { enabled: true, host: 'smtp.gmail.com', port: 587, to: 'not-an-email' } });
-      expect(badEmail.status).toBe(400);
-
-      // Test digest returns 400 when neither webhook nor SMTP is configured
-      const unconfiguredTest = await request(app).post('/api/system/digest/test').send({ channel: 'email' });
-      expect(unconfiguredTest.status).toBe(400);
-
-      // Save valid SMTP config with password
-      const saveSmtp = await request(app)
-        .post('/api/system/digest/settings')
-        .send({
-          smtp: {
-            enabled: true,
-            host: 'smtp.gmail.com',
-            port: 587,
-            secure: false,
-            user: 'alerts@firm.com',
-            pass: 'app-password-secret',
-            from: 'alerts@firm.com',
-            to: 'lead@firm.com, bid@firm.com'
-          }
-        });
-      expect(saveSmtp.status).toBe(200);
-      expect(saveSmtp.body.settings.smtp.enabled).toBe(true);
-      expect(saveSmtp.body.settings.smtp.hasPassword).toBe(true);
-      expect(saveSmtp.body.settings.smtp.pass).toBeUndefined();
-
-      // GET /api/system/digest and /api/storage never leak raw SMTP password
-      const digestRes = await request(app).get('/api/system/digest');
-      expect(digestRes.status).toBe(200);
-      expect(digestRes.body.settings.smtp.hasPassword).toBe(true);
-      expect(JSON.stringify(digestRes.body)).not.toContain('app-password-secret');
 
       const storageRes = await request(app).get('/api/storage');
       expect(storageRes.status).toBe(200);
-      expect(storageRes.body.digest.settings.smtp.hasPassword).toBe(true);
-      expect(JSON.stringify(storageRes.body)).not.toContain('app-password-secret');
-
-      // Test digest succeeds through scheduler sendDigestEmail port
-      const sendEmailMock = vi.fn().mockResolvedValue(undefined);
-      const restorePorts = configureSchedulerPorts({ sendDigestEmail: sendEmailMock });
-      try {
-        const testRes = await request(app).post('/api/system/digest/test').send({ channel: 'email' });
-        expect(testRes.status).toBe(200);
-        expect(testRes.body.sentChannels).toEqual(['email']);
-        expect(sendEmailMock).toHaveBeenCalledTimes(1);
-        expect(sendEmailMock.mock.calls[0][0].host).toBe('smtp.gmail.com');
-        expect(sendEmailMock.mock.calls[0][0].pass).toBe('app-password-secret');
-      } finally {
-        restorePorts();
-      }
-
-      // Partial update preserves existing password; clearPassword removes it
-      const partialRes = await request(app)
-        .post('/api/system/digest/settings')
-        .send({ smtp: { to: 'lead@firm.com' } });
-      expect(partialRes.status).toBe(200);
-      expect(partialRes.body.settings.smtp.hasPassword).toBe(true);
-
-      const clearedRes = await request(app)
-        .post('/api/system/digest/settings')
-        .send({ smtp: { clearPassword: true } });
-      expect(clearedRes.status).toBe(200);
-      expect(clearedRes.body.settings.smtp.hasPassword).toBe(false);
+      expect(storageRes.body.digest.summary.closingSoonCount).toBeGreaterThanOrEqual(1);
     });
 
     it('POST /api/scan/start accepts optional depth parameter', async () => {

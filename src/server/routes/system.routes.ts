@@ -23,7 +23,6 @@ import {
   setAppSetting,
   getTextAiToolModels,
   getAlertsDigest,
-  getDigestSettings,
   listFailedDocumentJobs,
   retryDocumentJob,
   dismissFailedDocumentJob,
@@ -152,7 +151,6 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
   router.get(
     '/storage',
     asyncHandler(async (_req, res) => {
-      const digestSettings = getDigestSettings();
       res.json({
         ...(await getStorageStats()),
         // One entry per AI connection (masked keys only) and which connection each AI feature uses.
@@ -171,8 +169,7 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
         usd_to_pkr_rate: getUsdToPkrRate(),
         toast_alerts: getToastAlertSettings(),
         digest: {
-          settings: digestSettings,
-          summary: getAlertsDigest(digestSettings.withinHours)
+          summary: getAlertsDigest(48)
         }
       });
     })
@@ -336,8 +333,8 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
     handleReconcileDossiers
   );
 
-  // 8. Proactive 48h Closing Alerts & Daily Digest (Plan B)
-  registerDigestRoutes(router, ctx);
+  // 8. Proactive 48h Closing Alerts (tray toast notifications)
+  registerDigestRoutes(router);
 
   // 8b. Background Tasks Progress Dashboard
   registerBackgroundTasksRoutes(router, ctx);

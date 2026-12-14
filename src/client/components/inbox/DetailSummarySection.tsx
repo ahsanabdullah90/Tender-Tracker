@@ -162,7 +162,7 @@ export function DetailSummarySection({
           </div>
         </div>
       ) : tender.structured_summary ? (
-        <StructuredSummary summary={tender.structured_summary} />
+        <StructuredSummary summary={tender.structured_summary} bidBrief={tender.bid_brief} />
       ) : tender.description && tender.description.trim() ? (
         <HighlightedDescription text={tender.description} keywords={keywords} />
       ) : docState.kind === 'processing' || docState.kind === 'queued' ? (
@@ -180,7 +180,7 @@ export function DetailSummarySection({
         </div>
       )}
 
-      {tender.bid_brief && (
+      {!tender.structured_summary && tender.bid_brief && (
         <details className="mt-4 rounded-xl border border-line bg-surface-2 p-4" open>
           <summary className={`cursor-pointer select-none ${SECTION_LABEL_CLASS}`}>Go / No-Go Bid Brief</summary>
           <div className="mt-3 space-y-3 text-sm">
