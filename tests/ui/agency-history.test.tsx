@@ -13,6 +13,7 @@ const outcomes = {
   Submitted: 2,
   Won: 1,
   Lost: 0,
+  Cancelled: 0,
   Passed: 3
 };
 
@@ -62,7 +63,7 @@ describe('AgencyHistoryCard (Upgrade 5.2)', () => {
     expect(screen.getByTestId('agency-corrigendum-rate')).toHaveTextContent('29% (2)');
     expect(screen.getByTestId('agency-lead-time')).toHaveTextContent('18.5 days');
     expect(screen.getByTestId('agency-outcome-won')).toHaveTextContent('Won: 1');
-    expect(screen.getByTestId('agency-outcome-submitted')).toHaveTextContent('Applied: 2');
+    expect(screen.getByTestId('agency-outcome-submitted')).toHaveTextContent('Submitted: 2');
     expect(screen.getByTestId('agency-outcome-under-review')).toHaveTextContent('To be decided: 1');
     expect(screen.getByTestId('agency-outcome-passed')).toHaveTextContent('Passed: 3');
 

@@ -15,7 +15,7 @@ describe('OneDrive bid folder routes', () => {
     initDatabase();
     db.prepare("DELETE FROM app_settings WHERE key LIKE 'bid_folders_%'").run();
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-bid-api-'));
-    for (const stage of ['To Be Decided', 'Planned', 'In Progress', 'Applied', 'Closed']) {
+    for (const stage of ['To Be Decided', 'Planned', 'In Progress', 'Submitted', 'Closed']) {
       fs.mkdirSync(path.join(root, stage));
     }
   });

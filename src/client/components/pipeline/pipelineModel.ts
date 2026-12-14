@@ -1,34 +1,35 @@
-import { Tender, OpportunityStatus } from '../../../shared/types';
+import { Tender, OpportunityStatus, isResultStatus } from '../../../shared/types';
 import { DEFAULT_USD_TO_PKR_RATE, parseEstimatedValue } from '../../utils/format';
 import { WEEK_WINDOW_MS } from '../../utils/deadlineWindows';
 import { DEADLINE_STATUSES } from '../today/todayData';
 
 /** Pipeline stages, board columns, win rate and status-move rules shared by the board and Gantt views. */
 
-/** Stage names match the OneDrive stage folders: To Be Decided, Planned, In Progress, Applied, Closed. */
+/** Stage names match the OneDrive stage folders: To Be Decided, Planned, In Progress, Submitted, Closed. */
 export const STAGES: { status: OpportunityStatus; label: string; bar: string }[] = [
   { status: 'Under Review', label: 'To Be Decided', bar: 'bg-ink-muted' },
   { status: 'Planned', label: 'Planned', bar: 'bg-accent/50' },
   { status: 'Preparing Bid', label: 'In Progress', bar: 'bg-accent' },
-  { status: 'Submitted', label: 'Applied', bar: 'bg-warn' },
+  { status: 'Submitted', label: 'Submitted', bar: 'bg-warn' },
   { status: 'Won', label: 'Won', bar: 'bg-ok' },
-  { status: 'Lost', label: 'Lost', bar: 'bg-danger' }
+  { status: 'Lost', label: 'Lost', bar: 'bg-danger' },
+  { status: 'Cancelled', label: 'Cancelled', bar: 'bg-ink-muted' }
 ];
 
-/** Board columns, one per OneDrive stage folder. Won and Lost share the Closed column. */
+/** Board columns, one per OneDrive stage folder. Won, Lost and Cancelled share the Closed column. */
 export const BOARD_COLUMNS: { id: string; label: string; statuses: OpportunityStatus[]; bar: string }[] = [
   { id: 'Under Review', label: 'To Be Decided', statuses: ['Under Review'], bar: 'bg-ink-muted' },
   { id: 'Planned', label: 'Planned', statuses: ['Planned'], bar: 'bg-accent/50' },
   { id: 'Preparing Bid', label: 'In Progress', statuses: ['Preparing Bid'], bar: 'bg-accent' },
-  { id: 'Submitted', label: 'Applied', statuses: ['Submitted'], bar: 'bg-warn' },
-  { id: 'Outcome', label: 'Closed', statuses: ['Won', 'Lost'], bar: 'bg-ok' }
+  { id: 'Submitted', label: 'Submitted', statuses: ['Submitted'], bar: 'bg-warn' },
+  { id: 'Outcome', label: 'Closed', statuses: ['Won', 'Lost', 'Cancelled'], bar: 'bg-ok' }
 ];
 
 export const DAY = 86_400_000;
 export const stageOf = (s: OpportunityStatus) => STAGES.find(x => x.status === s);
-export const isOutcome = (s: OpportunityStatus) => s === 'Won' || s === 'Lost';
+export const isOutcome = (s: OpportunityStatus) => isResultStatus(s);
 
-/** Won / (Won + Lost) as a whole percentage, or null when no bid has been decided yet. */
+/** Won / (Won + Lost) as a whole percentage, or null when no bid has been decided yet. Cancelled bids don't count. */
 export function winRate(tenders: Pick<Tender, 'pipeline_status'>[]) {
   const won = tenders.filter(t => t.pipeline_status === 'Won').length;
   const lost = tenders.filter(t => t.pipeline_status === 'Lost').length;
@@ -45,11 +46,11 @@ export function elapsedShare(t: Tender) {
   return Math.min(1, Math.max(0, (Date.now() - start) / (end - start)));
 }
 
-/** Forward order for Alt+Arrow moves on a card. Lost sits after Submitted, like Won. */
+/** Forward order for Alt+Arrow moves on a card. Lost and Cancelled sit after Submitted, like Won. */
 const KEY_ORDER: OpportunityStatus[] = ['Under Review', 'Planned', 'Preparing Bid', 'Submitted', 'Won'];
 
 export function adjacentStatus(current: OpportunityStatus, dir: 1 | -1): OpportunityStatus | null {
-  const from = current === 'Lost' ? KEY_ORDER.indexOf('Won') : KEY_ORDER.indexOf(current);
+  const from = current === 'Lost' || current === 'Cancelled' ? KEY_ORDER.indexOf('Won') : KEY_ORDER.indexOf(current);
   if (from < 0) return null;
   return KEY_ORDER[from + dir] ?? null;
 }

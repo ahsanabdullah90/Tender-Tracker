@@ -4,14 +4,21 @@
  *   folder with one rename inside the root (on the same OneDrive that is a move, so links and sharing survive).
  * - `observeStage`: on a sweep, a folder now in a different stage folder than the app last saw was moved on
  *   OneDrive; the app adopts that stage (Closed is never guessed) and never moves the folder back.
- * Never moves a folder out of Closed, never creates stage folders, never copies and deletes.
+ * Never moves a folder out of Closed, never creates stage folders, never copies and deletes, and never renames a bid
+ * folder: when the target stage already has a folder of that name, the folder stays and the bid says why.
  */
 import fs from 'fs';
 import path from 'path';
+import { isResultStatus } from '../../shared/tenderStatus.js';
 import type { OpportunityStatus, Tender } from '../../shared/types.js';
-import { uniqueName } from '../domain/bidFolderNaming.js';
-import { stageForStatus, stageOfFolder, statusForStage, type StageFolder } from '../domain/bidFolderStages.js';
-import { isDirectory } from './bidFolderFs.js';
+import {
+  normaliseStage,
+  stageForStatus,
+  stageOfFolder,
+  statusForStage,
+  type StageFolder
+} from '../domain/bidFolderStages.js';
+import { stageDir } from './bidFolderFs.js';
 import { getStageMemory, rememberStage } from './bidFolderSettings.js';
 
 export const MOVED_ON_ONEDRIVE_NOTE = 'Moved on OneDrive';
@@ -26,16 +33,33 @@ export interface StageResult {
 const ok = (folder: string, message: string | null = null): StageResult => ({ folder, state: 'ok', message });
 const mismatch = (folder: string, message: string): StageResult => ({ folder, state: 'mismatch', message });
 
-/** Moves `folder` into `<root>\<stage>` keeping its name (`… (2)` when taken). Throws on a locked file. */
+/** The target stage already has a folder with this name: the app never renames a bid folder to make room. */
+class StageNameTakenError extends Error {}
+
+/** Moves `folder` into the stage folder keeping its exact name. Throws on a locked file or a name clash. */
 function moveToStage(root: string, folder: string, stage: StageFolder): string {
-  const parent = path.join(root, stage);
-  if (!isDirectory(parent)) {
+  const parent = stageDir(root, stage);
+  if (!parent) {
     throw new Error(`The stage folder "${stage}" is missing in ${root}. Create it there and the app will retry.`);
   }
-  const name = uniqueName(path.basename(folder), candidate => fs.existsSync(path.join(parent, candidate)));
-  const target = path.join(parent, name);
+  const target = path.join(parent, path.basename(folder));
+  if (fs.existsSync(target)) {
+    throw new StageNameTakenError(
+      `${stage} already has a folder called "${path.basename(folder)}". The app never renames folders, so it left this one where it is.`
+    );
+  }
   fs.renameSync(folder, target);
   return target;
+}
+
+/** `moveToStage`, reporting a name clash on the bid instead of failing. */
+function tryMoveToStage(root: string, folder: string, stage: StageFolder): StageResult {
+  try {
+    return ok(moveToStage(root, folder, stage));
+  } catch (err) {
+    if (err instanceof StageNameTakenError) return mismatch(folder, err.message);
+    throw err;
+  }
 }
 
 /**
@@ -72,9 +96,9 @@ export function followStage(
   }
   // Remember the wish first: if the move fails on an open file, the sweep retries it instead of adopting.
   rememberStage(tender.id, { seen: current, want: target });
-  const moved = moveToStage(root, folder, target);
-  rememberStage(tender.id, { seen: target });
-  return ok(moved);
+  const result = tryMoveToStage(root, folder, target);
+  rememberStage(tender.id, { seen: result.state === 'ok' ? target : current });
+  return result;
 }
 
 /** Sets a bid's stage from its folder's position; returns the updated tender. */
@@ -91,7 +115,9 @@ export function observeStage(
   adopt: AdoptStatus
 ): { tender: Tender; result: StageResult } {
   const current = stageOfFolder(root, folder);
-  const memory = getStageMemory()[tender.id];
+  // Older records say "Applied": read them as Submitted so the rename doesn't look like a move.
+  const stored = getStageMemory()[tender.id];
+  const memory = stored && { seen: normaliseStage(stored.seen), want: normaliseStage(stored.want) };
   if (!memory) {
     // First sight (an existing folder, or just linked): only remember where it is.
     rememberStage(tender.id, { seen: current });
@@ -101,7 +127,7 @@ export function observeStage(
     // Moved on OneDrive: the folder's stage wins, and the app never moves it back.
     rememberStage(tender.id, { seen: current });
     const wanted = current ? statusForStage(current) : null;
-    const frozen = ['Won', 'Lost', 'Passed'].includes(tender.pipeline_status);
+    const frozen = isResultStatus(tender.pipeline_status) || tender.pipeline_status === 'Passed';
     if (wanted && !frozen && wanted !== tender.pipeline_status) {
       const updated = adopt(tender.id, wanted, MOVED_ON_ONEDRIVE_NOTE) ?? tender;
       return { tender: updated, result: ok(folder, `Stage set to match the folder (${current}).`) };
@@ -112,9 +138,9 @@ export function observeStage(
     const target = stageForStatus(tender.pipeline_status);
     if (target === memory.want) {
       // The app's own move failed earlier (a file was open): try again.
-      const moved = moveToStage(root, folder, target);
-      rememberStage(tender.id, { seen: target });
-      return { tender, result: ok(moved) };
+      const result = tryMoveToStage(root, folder, target);
+      rememberStage(tender.id, { seen: result.state === 'ok' ? target : current });
+      return { tender, result };
     }
     rememberStage(tender.id, { seen: current });
   }
@@ -122,7 +148,7 @@ export function observeStage(
 }
 
 function closedCheck(tender: Tender, folder: string, current: StageFolder | null): StageResult {
-  if (current === 'Closed' && tender.pipeline_status !== 'Won' && tender.pipeline_status !== 'Lost') {
+  if (current === 'Closed' && !isResultStatus(tender.pipeline_status)) {
     return mismatch(folder, CLOSED_ON_ONEDRIVE);
   }
   return ok(folder);

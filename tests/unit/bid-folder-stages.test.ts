@@ -30,14 +30,16 @@ describe('OneDrive stage map', () => {
     expect(stageForStatus('Watching')).toBe('To Be Decided');
     expect(stageForStatus('Planned')).toBe('Planned');
     expect(stageForStatus('Preparing Bid')).toBe('In Progress');
-    expect(stageForStatus('Submitted')).toBe('Applied');
+    expect(stageForStatus('Submitted')).toBe('Submitted');
     expect(stageForStatus('Won')).toBe('Closed');
     expect(stageForStatus('Lost')).toBe('Closed');
+    expect(stageForStatus('Cancelled')).toBe('Closed');
     expect(stageForStatus('Passed')).toBeNull();
     expect(statusForStage('To Be Decided')).toBe('Under Review');
     expect(statusForStage('Planned')).toBe('Planned');
     expect(statusForStage('In Progress')).toBe('Preparing Bid');
-    expect(statusForStage('Applied')).toBe('Submitted');
+    expect(statusForStage('Submitted')).toBe('Submitted');
+    expect(STAGE_FOLDERS).not.toContain('Applied');
     expect(statusForStage('Closed')).toBeNull();
     for (const stage of STAGE_FOLDERS) {
       const status = statusForStage(stage);
@@ -47,9 +49,11 @@ describe('OneDrive stage map', () => {
 
   it('knows a folder sits directly inside a stage folder', () => {
     const r = path.join(os.tmpdir(), 'root');
-    expect(stageOfFolder(r, path.join(r, 'Applied', 'Bid'))).toBe('Applied');
-    expect(stageOfFolder(r, path.join(r, 'applied', 'Bid'))).toBe('Applied');
-    expect(stageOfFolder(r, path.join(r, 'Applied', 'Sub', 'Bid'))).toBeNull();
+    expect(stageOfFolder(r, path.join(r, 'Submitted', 'Bid'))).toBe('Submitted');
+    expect(stageOfFolder(r, path.join(r, 'submitted', 'Bid'))).toBe('Submitted');
+    // The old name is still read as Submitted until the operator renames the folder.
+    expect(stageOfFolder(r, path.join(r, 'Applied', 'Bid'))).toBe('Submitted');
+    expect(stageOfFolder(r, path.join(r, 'Submitted', 'Sub', 'Bid'))).toBeNull();
     expect(stageOfFolder(r, path.join(r, 'Archive', 'Bid'))).toBeNull();
   });
 });
@@ -107,7 +111,7 @@ describe('two-way stage sync', () => {
     for (const [status, stage] of [
       ['Planned', 'Planned'],
       ['Preparing Bid', 'In Progress'],
-      ['Submitted', 'Applied'],
+      ['Submitted', 'Submitted'],
       ['Won', 'Closed']
     ] as const) {
       await setStatus('t1', status);
@@ -151,7 +155,7 @@ describe('two-way stage sync', () => {
   it('only remembers existing folders on first sight, without changing their bids', async () => {
     await setStatus('t1', 'Under Review');
     db.prepare("DELETE FROM app_settings WHERE key = 'bid_folders_stages'").run();
-    fs.renameSync(folderOf('t1')!, path.join(root, 'Applied', 'Solar Schools (PWWF-7)'));
+    fs.renameSync(folderOf('t1')!, path.join(root, 'Submitted', 'Solar Schools (PWWF-7)'));
     await sync.sweep();
     expect(adopt).not.toHaveBeenCalled();
   });
@@ -174,10 +178,54 @@ describe('two-way stage sync', () => {
 
   it('re-learns folder places after a restore instead of adopting them', async () => {
     await setStatus('t1', 'Under Review');
-    fs.renameSync(folderOf('t1')!, path.join(root, 'Applied', 'Solar Schools (PWWF-7)'));
+    fs.renameSync(folderOf('t1')!, path.join(root, 'Submitted', 'Solar Schools (PWWF-7)'));
     sync.skipNextSweep();
     await sync.sweep();
     await sync.sweep();
     expect(adopt).not.toHaveBeenCalled();
+  });
+  it('puts a Cancelled bid in Closed, and a Submitted one in Submitted, never Closed', async () => {
+    await setStatus('t1', 'Submitted');
+    expect(stageOf('t1')).toBe('Submitted');
+    await setStatus('t1', 'Cancelled');
+    expect(stageOf('t1')).toBe('Closed');
+  });
+
+  it('uses the old Applied folder for Submitted until it is renamed, and never creates either', async () => {
+    fs.renameSync(path.join(root, 'Submitted'), path.join(root, 'Applied'));
+    await setStatus('t1', 'Preparing Bid');
+    await setStatus('t1', 'Submitted');
+    expect(stageOf('t1')).toBe('Applied');
+    expect(fs.existsSync(path.join(root, 'Submitted'))).toBe(false);
+    await sync.sweep();
+    expect(adopt).not.toHaveBeenCalled();
+    // The operator renames Applied to Submitted: nothing moves and the stage stays.
+    fs.renameSync(path.join(root, 'Applied'), path.join(root, 'Submitted'));
+    await sync.sweep();
+    expect(adopt).not.toHaveBeenCalled();
+    expect(stageOf('t1')).toBe('Submitted');
+    expect(fs.existsSync(path.join(root, 'Applied'))).toBe(false);
+  });
+
+  it('reads a stored "Applied" place as Submitted instead of a move', async () => {
+    await setStatus('t1', 'Submitted');
+    db.prepare("UPDATE app_settings SET value = ? WHERE key = 'bid_folders_stages'").run(
+      JSON.stringify({ t1: { seen: 'Applied' } })
+    );
+    await sync.sweep();
+    expect(adopt).not.toHaveBeenCalled();
+    expect(sync.getStatus('t1')).toMatchObject({ state: 'ok' });
+  });
+
+  it('never renames a folder to make room: a name clash leaves it where it is', async () => {
+    await setStatus('t1', 'Under Review');
+    const folder = folderOf('t1')!;
+    const clash = path.join(root, 'Planned', path.basename(folder));
+    fs.mkdirSync(clash);
+    const status = await setStatus('t1', 'Planned');
+    expect(status).toMatchObject({ state: 'mismatch' });
+    expect(status?.message).toContain('never renames');
+    expect(folderOf('t1')).toBe(folder);
+    expect(fs.readdirSync(path.join(root, 'Planned'))).toEqual([path.basename(folder)]);
   });
 });

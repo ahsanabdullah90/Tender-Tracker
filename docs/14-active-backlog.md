@@ -12,6 +12,7 @@ The short version of this list is the root [`STATUS.md`](../STATUS.md); keep bot
 
 **Open now (code):**
 
+- **Stage folders Submitted / Cancelled / no renames:** on branch `feat/submitted-stage-folder`, awaiting merge; Ahsan renames his `Applied` folder to `Submitted` (the app reads either). Details in `docs/12`.
 - **Agent work board:** merged 2026-12-14; the operator added the `NOTION_TOKEN` secret and a trial claim reached the Notion table the same day. Watch the first days for false refusals (areas claimed too wide).
 - **Keywords as a wide net (plan `docs/plans/2026-12-13-keywords-wide-net-build.md`):** chunk 1 (fit check engine) merged 2026-12-13, live after a restart. Chunk 3 (weekly tune-up suggestion) merged 2026-12-13, live after a restart; chunk 4 (re-score and calibrate on live data) needs Ahsan's go, about 17 December.
 - **Today "Finding good fits" card (chunk 2 of the wide-net plan):** merged 2026-12-13, live after a restart. Check the card again 3-4 days later, with chunk 4.

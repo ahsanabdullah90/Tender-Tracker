@@ -7,10 +7,11 @@ import fs from 'fs';
 import path from 'path';
 import type { CachedDossier, Tender } from '../../shared/types.js';
 import { buildBidFolderName, fitFileName, uniqueName } from '../domain/bidFolderNaming.js';
+import type { StageFolder } from '../domain/bidFolderStages.js';
 import {
-  isDirectory,
   readMarker,
   sha256,
+  stageDir,
   writeMarker,
   type BidFolderListing,
   type BidFolderMarker
@@ -46,9 +47,9 @@ export function newMarker(tender: Tender, now: Date): BidFolderMarker {
 }
 
 /** Makes `<root>\<stage>\<Title (Ref)>`. A missing stage folder is an error: the app never invents stage folders. */
-export function createBidFolder(root: string, stage: string, tender: Tender, now: Date): string {
-  const parent = path.join(root, stage);
-  if (!isDirectory(parent)) {
+export function createBidFolder(root: string, stage: StageFolder, tender: Tender, now: Date): string {
+  const parent = stageDir(root, stage);
+  if (!parent) {
     throw new Error(`The stage folder "${stage}" is missing in ${root}. Create it there and the app will retry.`);
   }
   const name = uniqueName(buildBidFolderName(tender.title, tender.reference_no), candidate =>

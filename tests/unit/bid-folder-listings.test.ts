@@ -184,14 +184,14 @@ describe('one folder per opportunity', () => {
   });
 
   it('offers existing folders, an earlier EOI round from the same buyer first', async () => {
-    const eoi = path.join(root, 'Applied', 'Solar Schools (EOI)');
+    const eoi = path.join(root, 'Submitted', 'Solar Schools (EOI)');
     fs.mkdirSync(eoi);
     tenders.set('eoi', makeTender('eoi', { org: 'Punjab Workers Welfare Fund', status: 'Submitted' }));
     await sync.linkExistingFolder('eoi', eoi);
     await put('other', { org: 'Another Buyer' });
     tenders.set('rfp', makeTender('rfp', { org: 'PUNJAB Workers-Welfare Fund' }));
     const candidates = sync.candidateFolders('rfp');
-    expect(candidates[0]).toMatchObject({ name: 'Solar Schools (EOI)', stage: 'Applied', suggested: true });
+    expect(candidates[0]).toMatchObject({ name: 'Solar Schools (EOI)', stage: 'Submitted', suggested: true });
     expect(candidates.find(c => c.path === folderOf('other'))?.suggested).toBe(false);
   });
 

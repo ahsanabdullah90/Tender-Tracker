@@ -61,7 +61,7 @@ export { findMarkedFolders, readMarker };
 export { saveBidFolderSettings };
 const TRACKED: readonly OpportunityStatus[] = ['Under Review', 'Planned', 'Preparing Bid', 'Submitted'];
 /** Bids whose folder an explicit Delete leaves alone (the bid was sent, so the folder is a record). */
-const PROTECTED_ARCHIVE: readonly OpportunityStatus[] = ['Submitted', 'Won', 'Lost'];
+const PROTECTED_ARCHIVE: readonly OpportunityStatus[] = ['Submitted', 'Won', 'Lost', 'Cancelled'];
 
 export interface BidFolderPorts {
   getTender: (id: string) => Tender | null;
@@ -146,7 +146,7 @@ export class BidFolderSync {
     );
   }
 
-  /** The operator deleted a bid: its folder goes to the Recycle Bin unless the bid was Submitted, Won or Lost. */
+  /** The operator deleted a bid: its folder goes to the Recycle Bin unless the bid was Submitted, Won, Lost or Cancelled. */
   onTenderDeleted(tender: Tender): Promise<BidFolderStatus | null> {
     setPending(getPending().filter(id => id !== tender.id));
     const settings = getBidFolderSettings();
@@ -327,7 +327,7 @@ export class BidFolderSync {
       setPending(getPending().filter(id => id !== tenderId));
       if (!folder) return this.setStatus(tenderId, 'none', null);
       if (tender.pipeline_status !== 'Passed') {
-        // Won/Lost go to Closed; back in the Inbox or Watching goes to To Be Decided.
+        // Won/Lost/Cancelled go to Closed, Submitted to Submitted; back in the Inbox or Watching goes to To Be Decided.
         if (mode === 'event') stage = this.follow(root, tender, folder);
         return this.setStatus(tenderId, stage?.state ?? 'ok', stage?.folder ?? folder, stage?.message ?? null);
       }

@@ -128,7 +128,9 @@
 
 ## Changelog
 
-### Version 1.9.0 (November 13 – December 14, 2026)
+### Version 1.9.0 (November 13 – December 15, 2026)
+
+- **Stage folders: Submitted replaces Applied, Cancelled result, no renames (December 15, 2026, branch `feat/submitted-stage-folder`, awaiting merge)**: Ahsan's rules of 14 Dec. The fourth OneDrive stage folder and board column are now **Submitted** (`STAGE_FOLDERS` in `domain/bidFolderStages.ts`); an existing `Applied` folder and stored `Applied` places are read as Submitted until he renames it, and the app never creates `Applied` (`stageFolderNames`, `stageDir` in `bidFolderFs.ts`). New `Cancelled` status (`TENDER_STATUSES`, `isResultStatus` in `src/shared/tenderStatus.ts`) beside Won and Lost: only these three move a folder to Closed; a submitted or past-deadline bid stays in Submitted, and a passed deadline still moves nothing. Cancelled is left out of the win rate. A stage move whose target already has a folder of the same name no longer adds `(2)`: the folder stays and the bid says why (`bidFolderStageSync.ts`). The 14 Dec check found the app never moved bids 001 or 006-009 to Closed. Tests: `tests/unit/bid-folder-stages.test.ts`.
 
 - **Phase 1A: Firm Vault OneDrive Bulk Onboarding & 5-Pillar Readiness Checklist (December 14, 2026, branch `feat/phase-1a-vault-onboarding`, merged into `main` 2026-12-14)**:
   - **5-Pillar Readiness Evaluator (`vaultReadiness.ts`, `VaultReadinessSection.tsx`)**: Added `GET /api/vault/readiness` and a 5-pillar readiness meter in **Sources → Firm Vault** (`VaultTab.tsx`) checking company profile completeness, statutory registrations & expired cards, audited financials/turnover, past project credentials, and key personnel CVs.

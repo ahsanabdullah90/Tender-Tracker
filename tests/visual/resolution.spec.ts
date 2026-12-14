@@ -143,7 +143,7 @@ for (const vp of VIEWPORTS) {
     const m = await measure(page);
     await page.screenshot({ path: path.join(SHOT_DIR, `pipeline-${label}.png`) });
     const columnWidths = await page.evaluate(() =>
-      ['To Be Decided', 'Planned', 'In Progress', 'Applied', 'Closed'].map(name => {
+      ['To Be Decided', 'Planned', 'In Progress', 'Submitted', 'Closed'].map(name => {
         const h = [...document.querySelectorAll('h2')].find(el => el.textContent?.trim() === name);
         return h?.parentElement?.parentElement?.getBoundingClientRect().width ?? 0;
       })

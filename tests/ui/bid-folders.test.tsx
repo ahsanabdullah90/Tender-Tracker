@@ -95,7 +95,7 @@ describe('OneDrive bid folders UI', () => {
             {
               path: 'C:\\O\\Applied\\Solar (EOI)',
               name: 'Solar (EOI)',
-              stage: 'Applied',
+              stage: 'Submitted',
               listings: [],
               suggested: true
             }

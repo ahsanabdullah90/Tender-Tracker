@@ -92,6 +92,8 @@ const Card = memo(function Card({
               <Chip tone="ok">Won</Chip>
             ) : tender.pipeline_status === 'Lost' ? (
               <Chip tone="danger">Lost</Chip>
+            ) : tender.pipeline_status === 'Cancelled' ? (
+              <Chip>Cancelled</Chip>
             ) : (
               <DeadlineChip closingDate={tender.closing_date} />
             )}
@@ -193,7 +195,7 @@ export interface BoardProps {
   setDragId: (id: string | null) => void;
 }
 
-/** One drop target: a stage column, or the Won / Lost halves of the Closed column. */
+/** One drop target: a stage column, or the Won / Lost / Cancelled parts of the Closed column. */
 function DropZone({
   status,
   label,

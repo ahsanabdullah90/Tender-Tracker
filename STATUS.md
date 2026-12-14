@@ -17,6 +17,7 @@ Last updated: 2026-12-14 (version 1.9.0)
 
 ## Planned
 
+- **Stage folders:** Submitted replaces Applied, new Cancelled result, Closed only for Won/Lost/Cancelled, the app never renames a bid folder (branch `feat/submitted-stage-folder`, awaiting merge).
 - **17 Dec matching review** (wide-net chunk 4): calibrate the Inbox cut and drop soft ignore words. Touches live data, needs Ahsan's go.
 - **Checks after the next restart:** AKRSP deep scan (closing dates and documents), EPADS duplicate shows once, 2023 KP-TEVTA tenders gone, Today fit card, weekly fit tune-up suggestion.
 - **CI on GitHub:** the agent-board order and AI Tools contrast flakes are fixed (merged 2026-12-14); check CI goes green after the next push.

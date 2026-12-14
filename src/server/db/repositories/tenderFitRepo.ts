@@ -175,7 +175,7 @@ export function getFitExamples(limit = 30): { pursued: string[]; passed: string[
     db
       .prepare(
         `SELECT title FROM tenders
-         WHERE pipeline_status IN ('Under Review', 'Planned', 'Preparing Bid', 'Submitted', 'Won', 'Lost')
+         WHERE pipeline_status IN ('Under Review', 'Planned', 'Preparing Bid', 'Submitted', 'Won', 'Lost', 'Cancelled')
            AND TRIM(COALESCE(title, '')) != ''
          GROUP BY title ORDER BY MAX(updated_at) DESC LIMIT ?`
       )

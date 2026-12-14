@@ -88,7 +88,7 @@ describe('Client Utilities & Shared Modal Accessibility', () => {
     expect(pipelineStatusLabel('Under Review')).toBe('To Be Decided');
     expect(pipelineStatusLabel('Planned')).toBe('Planned');
     expect(pipelineStatusLabel('Preparing Bid')).toBe('In Progress');
-    expect(pipelineStatusLabel('Submitted')).toBe('Applied');
+    expect(pipelineStatusLabel('Submitted')).toBe('Submitted');
     expect(pipelineStatusLabel('Won')).toBe('Won');
   });
 

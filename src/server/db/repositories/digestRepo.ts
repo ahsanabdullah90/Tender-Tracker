@@ -8,7 +8,7 @@ import type { Tender } from '../../../shared/types.js';
 
 /**
  * Proactive closing alerts & daily digest summary (Plan B).
- * Queries active non-Passed/non-Won/non-Lost tenders closing within `withinHours` (default 48h),
+ * Queries active non-Passed/non-result (Won, Lost, Cancelled) tenders closing within `withinHours` (default 48h),
  * unacknowledged corrigenda, and new matches discovered in the last 24h.
  */
 type ClosingDigestRow = Pick<
@@ -39,7 +39,7 @@ export function getAlertsDigest(withinHours: number = 48): DigestSummary {
       AND closing_date IS NOT NULL
       AND julianday(closing_date) > julianday('now')
       AND julianday(closing_date) <= julianday('now', ?)
-      AND pipeline_status NOT IN ('Won', 'Lost', 'Passed')
+      AND pipeline_status NOT IN ('Won', 'Lost', 'Cancelled', 'Passed')
       AND ${NOT_FIT_REVIEW_SQL}
     ORDER BY julianday(closing_date) ASC
     LIMIT 50
