@@ -1,0 +1,24 @@
+{
+  "id": "2026-12-14-1106-antigravity-phase-1a-firm-vault-onedrive-bul",
+  "agent": "Antigravity",
+  "agentName": "Antigravity",
+  "task": "Phase 1A: Firm Vault OneDrive Bulk Import & 5-Pillar Readiness Checklist",
+  "branch": "feat/phase-1a-vault-onboarding",
+  "worktree": ".worktrees/feat-phase-1a-vault-onboarding",
+  "areas": [
+    "src/shared",
+    "src/server/domain",
+    "src/server/services",
+    "src/server/routes",
+    "src/client/components/sources",
+    "docs",
+    "STATUS.md",
+    "AGENTS.md",
+    "tests"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-14T11:06:08Z",
+  "heartbeatAt": "2026-12-14T11:06:08Z",
+  "link": "",
+  "takenOverFrom": null
+}
