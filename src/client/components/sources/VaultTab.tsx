@@ -4,7 +4,9 @@ import type {
   DuplicateCardPair,
   KnowledgeBaseItem,
   KnowledgeCard,
-  VaultDocumentKind
+  VaultBulkImportResult,
+  VaultDocumentKind,
+  VaultReadinessReport
 } from '../../../shared/types';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { fileToBase64 } from '../../utils/format';
@@ -28,6 +30,7 @@ import {
   type VaultDeleteTarget
 } from './vault/VaultDialogs';
 import { CompaniesPanel, ReferenceDocumentsPanel } from './vault/VaultListPanels';
+import { VaultReadinessSection } from './vault/VaultReadinessSection';
 import { ExpiryWarningsBanner, VaultGetStarted, VaultMessageBanner } from './vault/VaultNotices';
 import { inferUploadMimeType } from './vault/uploadMime';
 import { asErrorLike } from '../../../shared/errors.js';
@@ -41,6 +44,8 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
   const [message, setMessage] = useState<string | null>(null);
   const [duplicatePairs, setDuplicatePairs] = useState<DuplicateCardPair[]>([]);
   const [mergingId, setMergingId] = useState<string | null>(null);
+  const [readiness, setReadiness] = useState<VaultReadinessReport | null>(null);
+  const [importingFolder, setImportingFolder] = useState(false);
 
   // Company form
   const [showCompanyForm, setShowCompanyForm] = useState(false);
@@ -72,18 +77,20 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
   const onWarningsChangeRef = useLatestRef(onWarningsChange);
   const loadAll = useCallback(async () => {
     try {
-      const [comps, docs, allCards, warnRes, dupRes] = await Promise.all([
+      const [comps, docs, allCards, warnRes, dupRes, readyRes] = await Promise.all([
         apiJson<CompanyProfile[]>('/api/vault/companies'),
         apiJson<KnowledgeBaseItem[]>('/api/vault/documents'),
         apiJson<KnowledgeCard[]>('/api/vault/cards'),
         apiJson<{ expiringStatutoryCards: Array<KnowledgeCard & { is_expired: boolean }> }>('/api/vault/warnings'),
-        // Duplicate review is advisory: a failure here must not hide the rest of the Vault.
-        apiJson<{ pairs?: DuplicateCardPair[] }>('/api/vault/cards/duplicates').catch(() => ({ pairs: [] }))
+        // Duplicate review & readiness are advisory: a failure here must not hide the rest of the Vault.
+        apiJson<{ pairs?: DuplicateCardPair[] }>('/api/vault/cards/duplicates').catch(() => ({ pairs: [] })),
+        apiJson<VaultReadinessReport>('/api/vault/readiness').catch(() => null)
       ]);
       setCompanies(comps);
       setDocuments(docs);
       setCards(allCards);
       setDuplicatePairs(Array.isArray(dupRes?.pairs) ? dupRes.pairs : []);
+      setReadiness(readyRes && Array.isArray(readyRes.pillars) ? readyRes : null);
       const nextWarnings = warnRes.expiringStatutoryCards || [];
       setWarnings(nextWarnings);
       onWarningsChangeRef.current?.(nextWarnings.length);
@@ -305,6 +312,27 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
   const filteredDocs = selectedCompanyId ? documents.filter(d => d.company_id === selectedCompanyId) : documents;
   const filteredCards = selectedCompanyId ? cards.filter(c => c.company_id === selectedCompanyId) : cards;
 
+  const handleImportFolder = async (folderPath: string, companyId?: string): Promise<VaultBulkImportResult | null> => {
+    setImportingFolder(true);
+    setMessage(null);
+    try {
+      const res = await apiMutate<VaultBulkImportResult & { success: boolean }>('/api/vault/import-folder', 'POST', {
+        folderPath,
+        ...(companyId ? { companyId } : {})
+      });
+      setMessage(
+        `Imported ${res.importedFiles} document(s) and extracted ${res.extractedCards} card(s) to Review & Confirm.`
+      );
+      await loadAll();
+      return res;
+    } catch (errCaught) {
+      setMessage(asErrorLike(errCaught)?.message || 'Could not import folder.');
+      return null;
+    } finally {
+      setImportingFolder(false);
+    }
+  };
+
   const openNewCompany = () => {
     resetCompanyForm();
     setShowCompanyForm(true);
@@ -320,6 +348,13 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
         <VaultGetStarted onAddCompany={openNewCompany} />
       ) : (
         <>
+          <VaultReadinessSection
+            readiness={readiness}
+            selectedCompanyId={selectedCompanyId}
+            importing={importingFolder}
+            onImportFolder={handleImportFolder}
+          />
+
           {/* 1. Companies Registry */}
           <CompaniesPanel
             companies={companies}

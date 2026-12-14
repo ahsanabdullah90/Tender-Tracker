@@ -130,6 +130,10 @@
 
 ### Version 1.9.0 (November 13 – December 14, 2026)
 
+- **Phase 1A: Firm Vault OneDrive Bulk Onboarding & 5-Pillar Readiness Checklist (December 14, 2026, branch `feat/phase-1a-vault-onboarding`, merged into `main` 2026-12-14)**:
+  - **5-Pillar Readiness Evaluator (`vaultReadiness.ts`, `VaultReadinessSection.tsx`)**: Added `GET /api/vault/readiness` and a 5-pillar readiness meter in **Sources → Firm Vault** (`VaultTab.tsx`) checking company profile completeness, statutory registrations & expired cards, audited financials/turnover, past project credentials, and key personnel CVs.
+  - **OneDrive / Local Folder Bulk Import (`vaultBulkImport.ts`, `firmVault.routes.ts`)**: Added `POST /api/vault/import-folder` (defaulting to `<OneDrive>\DNK Work\Firm Vault`) to batch-ingest supported PDF/DOCX/image/text files, classify document kinds, extract unverified Knowledge Cards into **Review & Confirm**, skip already-imported files, and flag duplicate card groups.
+
 - **CI on `main` green again (December 14, 2026, branch `fix/ci-main`, merged into `main` 2026-12-14)**: two flaky checks fixed. `npm run board -- list` now orders claims made in the same second by branch, so `tests/unit/agent-board.test.ts` no longer depends on file order. With reduced motion on, `index.css` turns transitions off, so the a11y scan never reads a just-enabled AI Tools button halfway through its fade (the cause of the DeepSeek "Test" colour-contrast failure). No behaviour change for normal motion settings.
 
 - **Phase 2: Live Bid Checklist, Milestones & OneDrive / Proposal Studio Bridge (December 14, 2026, branch `feat/phase-2-bid-control-center`, merged into `main` 2026-12-14)**:
