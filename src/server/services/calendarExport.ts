@@ -1,4 +1,5 @@
 import type { Tender } from '../../shared/types.js';
+import type { UpcomingMilestoneItem } from '../../shared/bidControlTypes.js';
 
 function escapeIcsText(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/;/g, '\\;').replace(/,/g, '\\,');
@@ -23,10 +24,14 @@ function safeCalendarUrl(url?: string | null): string {
 }
 
 /**
- * Generates an RFC 5545 iCalendar (`.ics`) feed for tenders with closing dates,
- * embedding 48-hour and 24-hour `VALARM` deadline reminders.
+ * Generates an RFC 5545 iCalendar (`.ics`) feed for tenders with closing dates and
+ * intermediate bid milestones, embedding `VALARM` deadline reminders.
  */
-export function generateTenderIcs(tenders: Tender[], calendarName: string = 'Tender Tracker Deadlines'): string {
+export function generateTenderIcs(
+  tenders: Tender[],
+  calendarName: string = 'Tender Tracker Deadlines',
+  milestones: UpcomingMilestoneItem[] = []
+): string {
   const nowStamp = formatIcsUtcTimestamp(new Date());
   const lines: string[] = [
     'BEGIN:VCALENDAR',
@@ -75,6 +80,37 @@ export function generateTenderIcs(tenders: Tender[], calendarName: string = 'Ten
     lines.push('TRIGGER:-PT24H');
     lines.push('ACTION:DISPLAY');
     lines.push(`DESCRIPTION:${escapeIcsText(`24h reminder: ${t.title}`)}`);
+    lines.push('END:VALARM');
+    lines.push('END:VEVENT');
+  }
+
+  for (const item of milestones) {
+    const m = item.milestone;
+    if (m.completed_at) continue;
+    const dueDate = new Date(m.due_at);
+    if (Number.isNaN(dueDate.getTime())) continue;
+
+    const dtStart = formatIcsUtcTimestamp(dueDate);
+    const dtEnd = formatIcsUtcTimestamp(new Date(dueDate.getTime() + 30 * 60 * 1000));
+    lines.push('BEGIN:VEVENT');
+    lines.push(`UID:milestone-${escapeIcsText(m.id)}@tender-tracker.local`);
+    lines.push(`DTSTAMP:${nowStamp}`);
+    lines.push(`DTSTART:${dtStart}`);
+    lines.push(`DTEND:${dtEnd}`);
+    lines.push(`SUMMARY:${escapeIcsText(`[Milestone] ${m.title} — ${item.tender_title}`)}`);
+    lines.push(
+      `DESCRIPTION:${escapeIcsText(
+        [
+          `Tender: ${item.tender_title}`,
+          `Organization: ${item.organization}`,
+          ...(m.location_or_note ? [m.location_or_note] : [])
+        ].join('\n')
+      )}`
+    );
+    lines.push('BEGIN:VALARM');
+    lines.push('TRIGGER:-PT24H');
+    lines.push('ACTION:DISPLAY');
+    lines.push(`DESCRIPTION:${escapeIcsText(`24h reminder: ${m.title} (${item.tender_title})`)}`);
     lines.push('END:VALARM');
     lines.push('END:VEVENT');
   }

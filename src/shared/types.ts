@@ -1,10 +1,11 @@
+import type { ChecklistSummary } from './bidControlTypes.js';
 import type { TenderFitFields } from './tenderFit.js';
 import type { OpportunityStatus } from './tenderStatus.js';
 import type { TenderSummary } from './tenderSummary.js';
 export * from './tenderStatus.js';
 export type { TenderSummary } from './tenderSummary.js';
 export * from './onedriveSyncTypes.js';
-
+export * from './bidControlTypes.js';
 export type DocType =
   'notice' | 'bidding-document' | 'rfp' | 'boq' | 'tor' | 'drawings' | 'corrigendum' | 'clarification' | 'other';
 
@@ -142,14 +143,13 @@ export interface Tender extends TenderFitFields {
   bid_brief?: BidBrief | null;
   structured_summary?: TenderSummary | null; // SUM-1; not in list summaries
   gap_report?: GapReport | null;
+  checklist_summary?: ChecklistSummary;
   /** Set when the operator brought the tender back from the Filtered out list, or moved it out of Review. */
   restored_at?: string | null;
 }
-
 /** Alerts (docs/10 "Alerts"): what a corrigendum changed, and the operator's decision on it. */
 export type AlertChangeType = 'deadline_extension' | 'deadline_moved_earlier' | 'scope_revision' | 'attachment_update';
 export type AlertStatus = 'pending' | 'accepted' | 'rejected';
-
 export interface CorrigendumLog {
   id: string;
   tender_id: string;

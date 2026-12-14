@@ -10,6 +10,7 @@ import { SOON_LABEL, WEEK_LABEL } from '../utils/deadlineWindows';
 import { isPortalWorking, pipelineStatusLabel } from '../utils/format';
 import { PortalWatchLine } from './today/PortalWatchLine';
 import { FitCheckCard } from './today/FitCheckCard';
+import { UpcomingMilestonesCard } from './today/UpcomingMilestonesCard';
 import {
   closingWithinDays,
   describeVaultWarning,
@@ -229,6 +230,8 @@ export function TodayScreen(props: TodayScreenProps) {
                 <ClosingList closing={closing} onOpen={props.onOpenTender} />
               )}
             </TodayCard>
+
+            <UpcomingMilestonesCard onOpenTender={props.onOpenTender} />
 
             <TodayCard
               testId="today-new-matches"

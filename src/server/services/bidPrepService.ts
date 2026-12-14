@@ -11,6 +11,8 @@ import {
 import { analyzeTenderComplianceGaps } from './gapAnalyzer.js';
 import { generateProposalPack } from './proposalGenerator.js';
 import { detectRfpPrescribedFormsWithAi } from './rfpFormsDetector.js';
+import { seedTenderChecklist } from './bidChecklistService.js';
+import { seedTenderMilestones } from './bidMilestonesService.js';
 
 export interface PrepareBidWorkspaceResult {
   tender: Tender;
@@ -100,6 +102,9 @@ async function runPrepareBidWorkspace(
       steps.technicalPackGenerated = Boolean(techDraft);
     }
   }
+
+  seedTenderChecklist(tenderId);
+  seedTenderMilestones(tenderId);
 
   const refreshedTender = getTenderById(tenderId) || initialTender;
   const finalGapReport =

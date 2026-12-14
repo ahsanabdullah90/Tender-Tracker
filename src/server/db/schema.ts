@@ -19,6 +19,7 @@ import { PORTAL_MIGRATIONS } from './schemaPortalMigrations.js';
 import { ALERT_MIGRATIONS } from './schemaAlertMigrations.js';
 import { SUMMARY_MIGRATIONS } from './schemaSummaryMigrations.js';
 import { FIT_SNAPSHOT_MIGRATIONS } from './schemaFitSnapshotMigrations.js';
+import { BID_CONTROL_MIGRATIONS } from './schemaBidControlMigrations.js';
 export { seedPortalHealth } from './seeders.js';
 
 export const SCHEMA_MIGRATIONS: readonly Migration[] = [
@@ -342,7 +343,8 @@ export const SCHEMA_MIGRATIONS: readonly Migration[] = [
   ...PORTAL_MIGRATIONS,
   ...ALERT_MIGRATIONS,
   ...SUMMARY_MIGRATIONS,
-  ...FIT_SNAPSHOT_MIGRATIONS
+  ...FIT_SNAPSHOT_MIGRATIONS,
+  ...BID_CONTROL_MIGRATIONS
 ];
 
 export const LATEST_SCHEMA_VERSION = SCHEMA_MIGRATIONS.length;

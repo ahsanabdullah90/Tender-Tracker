@@ -835,3 +835,11 @@ Machine-to-machine snapshot sync via `<OneDrive>\DNK Work\Tender Tracker Sync\`:
 - `PUT /api/sync/onedrive/settings`: Accepts `{ autoPushOnScan?: boolean }` and returns updated `OneDriveSyncStatus`.
 - `POST /api/sync/onedrive/push`: Writes a compact `VACUUM INTO` snapshot bundle (`tender-tracker-sync.zip` + up to 3 rollback copies + `sync-manifest.json`), updates `sync_last_push_at`, and returns `{ pushedAt, manifest, stats }`.
 - `POST /api/sync/onedrive/pull`: Restores the remote snapshot while preserving local DPAPI-sealed secrets, `sync_machine_id`, `sync_auto_push_on_scan`, `bid_folders_root`, `bid_folders_enabled`, and `portal_health` credentials, taking a `pre-sync` safety backup first. Returns `409 Conflict` with `{ code: 'SYNC_LOCAL_CHANGES', localChanges }` if local data is newer than `sync_last_pull_at` unless `{ force: true }` is sent.
+
+### Phase 2 Bid Control Center: Checklist, Milestones & OneDrive Studio Export
+
+- `GET /api/tenders/milestones/upcoming` _(optional `?days=30`)_: Lists upcoming uncompleted bid milestones across active tenders for **Today** and **Pipeline Gantt**.
+- `GET /api/tenders/:id/checklist`, `POST /api/tenders/:id/checklist`, `PATCH /api/tenders/:id/checklist/:itemId`, `DELETE /api/tenders/:id/checklist/:itemId`: Read, add, update (`status`, `title`, `linked_file`, `due_at`), or delete submission checklist items.
+- `POST /api/tenders/:id/checklist/seed` & `POST /api/tenders/:id/checklist/sync-onedrive`: Auto-seed checklist items from prescribed RFP forms, `gap_report`, and `SUM-1` fields, and match/link files from the tender's OneDrive bid folder (`bidChecklistService.ts`).
+- `GET /api/tenders/:id/milestones`, `POST /api/tenders/:id/milestones`, `POST /api/tenders/:id/milestones/seed`, `PATCH /api/tenders/:id/milestones/:milestoneId`, `DELETE /api/tenders/:id/milestones/:milestoneId`: Read, detect, create, complete/update, or delete intermediate bid milestones (`pre_bid_meeting`, `clarification_deadline`, `bid_security_due`, `bid_opening`, `custom`).
+- `POST /api/proposals/drafts/:draftId/export-onedrive`: Copies the draft's `-WORKING.docx` (or `.docx`) and `.xlsx` into `<bid-folder>\Proposal Drafts\` using non-overwriting `- v1`, `- v2` filenames (`proposalOneDriveExport.ts`).
