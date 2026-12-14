@@ -2,7 +2,7 @@
 
 The one-page answer to "what is built, what is planned, what is happening now". Every coding agent (Claude, Codex, Cursor, Antigravity) updates this file in the same commit or PR as its change (`AGENTS.md` §4). Details live in `docs/12` (changelog) and `docs/14` (backlog).
 
-Last updated: 2026-12-14 (version 1.9.0)
+Last updated: 2026-12-15 (version 1.9.0)
 
 ## Built
 
@@ -17,7 +17,7 @@ Last updated: 2026-12-14 (version 1.9.0)
 
 ## Planned
 
-- **Stage folders:** Submitted replaces Applied, new Cancelled result, Closed only for Won/Lost/Cancelled, the app never renames a bid folder (branch `feat/submitted-stage-folder`, awaiting merge).
+- **Stage folders (merged 2026-12-15, live after a restart):** Ahsan renames `Applied` to `Submitted` in OneDrive; the app already reads either.
 - **17 Dec matching review** (wide-net chunk 4): calibrate the Inbox cut and drop soft ignore words. Touches live data, needs Ahsan's go.
 - **Checks after the next restart:** AKRSP deep scan (closing dates and documents), EPADS duplicate shows once, 2023 KP-TEVTA tenders gone, Today fit card, weekly fit tune-up suggestion.
 - **CI on GitHub:** the agent-board order and AI Tools contrast flakes are fixed (merged 2026-12-14); check CI goes green after the next push.
