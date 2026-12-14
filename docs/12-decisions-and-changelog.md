@@ -130,7 +130,7 @@
 
 ### Version 1.9.0 (November 13 – December 14, 2026)
 
-- **Optional Pass reason chips & note (December 14, 2026, branch `feat/pass-reason-note`, awaiting merge)**:
+- **Optional Pass reason chips & note (December 14, 2026, branch `feat/pass-reason-note`, merged into `main` 2026-12-14)**:
   - Unified `PassConfirmModal.tsx` across both Inbox and Pipeline (`InboxScreen.tsx`, `PipelineScreen.tsx`, `useInboxTriage.ts`) with non-compulsory quick-pick chips (`PASS_REASON_PRESETS` in `src/shared/triageTypes.ts`) and an optional custom note textarea (`Enter` passes immediately without a note).
   - Updated `updateTenderStatus` (`tendersRepo.ts`) and `PATCH /api/tenders/:id/status` (`tenders.routes.ts`) to accept optional `pass_reason`, append `Passed reason: ...` to `status_notes` without overwriting existing operator notes, record it in `pipeline_audit_logs.notes`, and surface it in **Pipeline → Passed and archived** (`PipelineArchivePanel.tsx`).
 
