@@ -61,6 +61,7 @@ import { registerExportRoutes } from './systemExportRoutes.js';
 import { registerBackupRoutes } from './systemBackupRoutes.js';
 import { registerDigestRoutes } from './systemDigestRoutes.js';
 import { registerBackgroundTasksRoutes } from './systemTasksRoutes.js';
+import { registerSyncRoutes } from './systemSyncRoutes.js';
 
 /** Dossier extensions safe to render inline from the console origin (no script-capable formats). */
 const INLINE_DOSSIER_EXTENSIONS = new Set(['.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp', '.txt']);
@@ -338,6 +339,9 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
 
   // 8b. Background Tasks Progress Dashboard
   registerBackgroundTasksRoutes(router, ctx);
+
+  // 8c. OneDrive Machine-to-Machine Snapshot Sync (Phase 0B)
+  registerSyncRoutes(router, ctx);
 
   // 9. Token-Guarded Graceful Shutdown (for standalone desktop tray host)
   router.post('/system/shutdown', (req, res) => {

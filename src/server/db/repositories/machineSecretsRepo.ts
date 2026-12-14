@@ -1,0 +1,142 @@
+import Database from 'better-sqlite3';
+import { db } from '../connection.js';
+import { SECRET_SETTING_KEYS } from '../secretCipher.js';
+
+/** Machine-local `app_settings` keys that stay pinned to this PC across OneDrive snapshot Pulls. */
+const MACHINE_LOCAL_SETTING_KEYS: readonly string[] = [
+  'sync_machine_id',
+  'sync_auto_push_on_scan',
+  'bid_folders_root',
+  'bid_folders_enabled'
+];
+
+export interface LocalPortalAuthRow {
+  portal_id: string;
+  auth_username: string | null;
+  auth_password: string | null;
+  session_cookies: string | null;
+}
+
+export interface LocalMachineStateSnapshot {
+  settings: Map<string, string>;
+  portalAuth: LocalPortalAuthRow[];
+}
+
+export interface SyncSnapshotStats {
+  tenderCount: number;
+  activePipelineCount: number;
+  vaultCardCount: number;
+  latestLocalWriteAt: string | null;
+}
+
+/** Captures raw DPAPI-sealed secrets, machine sync identity, bid-folder paths, and portal logins on this PC. */
+export function captureLocalMachineState(database: Database.Database = db): LocalMachineStateSnapshot {
+  const keys = [...SECRET_SETTING_KEYS, ...MACHINE_LOCAL_SETTING_KEYS];
+  const placeholders = keys.map(() => '?').join(', ');
+  const rows = database
+    .prepare(`SELECT key, value FROM app_settings WHERE key IN (${placeholders}) AND value IS NOT NULL`)
+    .all(...keys) as Array<{ key: string; value: string }>;
+
+  const settings = new Map<string, string>();
+  for (const row of rows) {
+    settings.set(row.key, row.value);
+  }
+
+  const portalAuth = database
+    .prepare(
+      `SELECT portal_id, auth_username, auth_password, session_cookies
+       FROM portal_health
+       WHERE auth_username IS NOT NULL OR auth_password IS NOT NULL OR session_cookies IS NOT NULL`
+    )
+    .all() as LocalPortalAuthRow[];
+
+  return { settings, portalAuth };
+}
+
+/**
+ * Replaces any incoming DPAPI-sealed secrets and machine-local settings from another PC with this PC's
+ * captured local state so local API keys and portal sessions keep working after a OneDrive Pull.
+ */
+export function restoreLocalMachineState(snapshot: LocalMachineStateSnapshot, database: Database.Database = db): void {
+  const keys = [...SECRET_SETTING_KEYS, ...MACHINE_LOCAL_SETTING_KEYS];
+  const placeholders = keys.map(() => '?').join(', ');
+
+  database.transaction(() => {
+    database.prepare(`DELETE FROM app_settings WHERE key IN (${placeholders})`).run(...keys);
+    const insertSetting = database.prepare('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)');
+    for (const [key, value] of snapshot.settings.entries()) {
+      insertSetting.run(key, value);
+    }
+
+    database
+      .prepare('UPDATE portal_health SET auth_username = NULL, auth_password = NULL, session_cookies = NULL')
+      .run();
+    const updatePortalAuth = database.prepare(
+      'UPDATE portal_health SET auth_username = ?, auth_password = ?, session_cookies = ? WHERE portal_id = ?'
+    );
+    for (const row of snapshot.portalAuth) {
+      updatePortalAuth.run(row.auth_username, row.auth_password, row.session_cookies, row.portal_id);
+    }
+  })();
+}
+
+function toIsoUtc(raw: string | null | undefined): string | null {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const normalized = trimmed.includes('T') ? trimmed : `${trimmed.replace(' ', 'T')}Z`;
+  const ms = Date.parse(normalized);
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+}
+
+/** Summarizes tender, pipeline, Firm Vault counts, and latest local write timestamp for sync manifests. */
+export function getSyncSnapshotStats(database: Database.Database = db): SyncSnapshotStats {
+  const tenderCount =
+    (
+      database
+        .prepare(`SELECT COUNT(*) AS c FROM tenders WHERE COALESCE(ingestion_status, 'ready') != 'staging'`)
+        .get() as { c: number }
+    )?.c ?? 0;
+
+  const activePipelineCount =
+    (
+      database
+        .prepare(
+          `SELECT COUNT(*) AS c FROM tenders
+           WHERE COALESCE(ingestion_status, 'ready') != 'staging'
+             AND pipeline_status IN ('Under Review', 'Planned', 'Preparing Bid', 'Submitted')`
+        )
+        .get() as { c: number }
+    )?.c ?? 0;
+
+  const vaultCardCount = (database.prepare('SELECT COUNT(*) AS c FROM knowledge_cards').get() as { c: number })?.c ?? 0;
+
+  const writeCandidates = [
+    (database.prepare('SELECT MAX(updated_at) AS ts FROM tenders').get() as { ts: string | null } | undefined)?.ts,
+    (database.prepare('SELECT MAX(decided_at) AS ts FROM triage_decisions').get() as { ts: string | null } | undefined)
+      ?.ts,
+    (database.prepare('SELECT MAX(updated_at) AS ts FROM knowledge_cards').get() as { ts: string | null } | undefined)
+      ?.ts,
+    (database.prepare('SELECT MAX(updated_at) AS ts FROM proposal_drafts').get() as { ts: string | null } | undefined)
+      ?.ts
+  ];
+
+  let latestMs = -1;
+  let latestIso: string | null = null;
+  for (const raw of writeCandidates) {
+    const iso = toIsoUtc(raw);
+    if (!iso) continue;
+    const ms = Date.parse(iso);
+    if (ms > latestMs) {
+      latestMs = ms;
+      latestIso = iso;
+    }
+  }
+
+  return {
+    tenderCount,
+    activePipelineCount,
+    vaultCardCount,
+    latestLocalWriteAt: latestIso
+  };
+}

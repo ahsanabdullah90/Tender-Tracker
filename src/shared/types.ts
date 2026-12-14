@@ -1,9 +1,9 @@
 import type { TenderFitFields } from './tenderFit.js';
 import type { OpportunityStatus } from './tenderStatus.js';
 import type { TenderSummary } from './tenderSummary.js';
-
 export * from './tenderStatus.js';
 export type { TenderSummary } from './tenderSummary.js';
+export * from './onedriveSyncTypes.js';
 
 export type DocType =
   'notice' | 'bidding-document' | 'rfp' | 'boq' | 'tor' | 'drawings' | 'corrigendum' | 'clarification' | 'other';

@@ -826,3 +826,12 @@ Returns and updates the offline learned priority ranking model (`PriorityModelSt
 
 - `GET /api/system/priority-model`: Returns whether learning is `enabled` and `active`, `confidence`, decision counts, 5-fold cross-validation metrics (`cvAuc`, `cvAccuracy`), learned `weights`, `affinities`, and `topBoosts` / `topPenalties`.
 - `PUT /api/system/priority-model`: Accepts `{ enabled?: boolean, reset?: boolean }` to toggle learned ranking or set `priority_ml_reset_at` without deleting stored `triage_decisions`.
+
+### `GET /api/sync/onedrive/status`, `PUT /api/sync/onedrive/settings`, `POST /api/sync/onedrive/push`, `POST /api/sync/onedrive/pull`
+
+Machine-to-machine snapshot sync via `<OneDrive>\DNK Work\Tender Tracker Sync\`:
+
+- `GET /api/sync/onedrive/status`: Returns `OneDriveSyncStatus` (`machineId`, `autoPushOnScan`, `lastPushAt`, `lastPullAt`, `syncDir`, `syncDirExists`, `manifest`, `updateAvailable`, `localChanges`).
+- `PUT /api/sync/onedrive/settings`: Accepts `{ autoPushOnScan?: boolean }` and returns updated `OneDriveSyncStatus`.
+- `POST /api/sync/onedrive/push`: Writes a compact `VACUUM INTO` snapshot bundle (`tender-tracker-sync.zip` + up to 3 rollback copies + `sync-manifest.json`), updates `sync_last_push_at`, and returns `{ pushedAt, manifest, stats }`.
+- `POST /api/sync/onedrive/pull`: Restores the remote snapshot while preserving local DPAPI-sealed secrets, `sync_machine_id`, `sync_auto_push_on_scan`, `bid_folders_root`, `bid_folders_enabled`, and `portal_health` credentials, taking a `pre-sync` safety backup first. Returns `409 Conflict` with `{ code: 'SYNC_LOCAL_CHANGES', localChanges }` if local data is newer than `sync_last_pull_at` unless `{ force: true }` is sent.

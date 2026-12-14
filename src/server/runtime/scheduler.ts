@@ -9,9 +9,10 @@ import { runRetentionCycle } from '../services/retention.js';
 import { backfillModelEmbeddings } from '../services/embeddingBackfill.js';
 import { runTenderSummaries } from '../services/tenderSummary.js';
 import { recordPortalWatchChanges } from '../services/portalWatch.js';
+import { isAutoPushOnScanEnabled, pushOneDriveSnapshot, resolveSyncDir } from '../services/onedriveSync.js';
 import { drainDocumentQueue, recoverFailedSppraDocumentJobs, type WorkerReport } from './ingestWorker.js';
 import { defaultNetworkMonitor, type NetworkMonitor } from '../services/networkMonitor.js';
-import { asErrorLike } from '../../shared/errors.js';
+import { asErrorLike, reportIgnoredError } from '../../shared/errors.js';
 import { runBackupMaintenance } from './backupMaintenance.js';
 import {
   recheckEarlierDeadlineReviewTenders,
@@ -167,6 +168,13 @@ export class SchedulerController {
         recordPortalWatchChanges();
       } catch (err) {
         console.warn('[Tender Tracker Scheduler] Portal watch check error:', err);
+      }
+      if (isAutoPushOnScanEnabled() && !('reason' in resolveSyncDir())) {
+        try {
+          pushOneDriveSnapshot();
+        } catch (err) {
+          reportIgnoredError('OneDriveSync', err);
+        }
       }
     });
 

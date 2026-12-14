@@ -7,8 +7,9 @@ import { AiSettingsPanel } from './AiSettingsPanel';
 import { AppearanceSection } from './AppearanceSection';
 import { AlertsExportPanel } from './AlertsExportPanel';
 import { BidFoldersPanel } from './BidFoldersPanel';
+import { OneDriveSyncSection } from './OneDriveSyncSection';
 import { DangerZonePanel } from './DangerZonePanel';
-import { BackupEntry, SettingsSubTab, SourcesScreenProps, StorageSummary } from './shared';
+import { BackupEntry, SETTINGS_SECTIONS_CLASS, SettingsSubTab, SourcesScreenProps, StorageSummary } from './shared';
 import { StorageLogsPanel } from './StorageLogsPanel';
 import { Notice } from '../../ui/panels';
 
@@ -188,7 +189,13 @@ export function DataTab({
           />
         )}
         {panel('alerts', <AlertsExportPanel storage={storage} onMessage={setMessage} onReload={load} />)}
-        {panel('onedrive', <BidFoldersPanel active={subTab === 'onedrive'} onMessage={setMessage} />)}
+        {panel(
+          'onedrive',
+          <div className={SETTINGS_SECTIONS_CLASS}>
+            <BidFoldersPanel active={subTab === 'onedrive'} onMessage={setMessage} />
+            <OneDriveSyncSection active={subTab === 'onedrive'} onMessage={setMessage} onReload={load} />
+          </div>
+        )}
         {panel(
           'storage',
           <StorageLogsPanel
