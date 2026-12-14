@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-14T09:33:47Z release Antigravity `2026-12-14-0914-antigravity-phase-0b-onedrive-machine-to-mac`: Phase 0B: OneDrive machine-to-machine snapshot sync (Push/Pull + DPAPI secret isolation) (branch feat/phase-0b-onedrive-sync) (merged into main)
 - 2026-12-14T09:14:15Z claim Antigravity `2026-12-14-0914-antigravity-phase-0b-onedrive-machine-to-mac`: Phase 0B: OneDrive machine-to-machine snapshot sync (Push/Pull + DPAPI secret isolation) (branch feat/phase-0b-onedrive-sync) [src/shared, src/server/db, src/server/services/onedriveSync.ts, src/server/runtime/scheduler.ts, src/server/routes, src/client/components/sources, src/client/App.tsx, tests, docs, STATUS.md, AGENTS.md]
 - 2026-12-14T08:57:05Z release Antigravity `2026-12-14-0841-antigravity-add-optional-pass-reason-dialog`: Add optional pass reason dialog (chips + note) for Inbox and Pipeline (branch feat/pass-reason-note) (merged into main)
 - 2026-12-14T08:41:06Z claim Antigravity `2026-12-14-0841-antigravity-add-optional-pass-reason-dialog`: Add optional pass reason dialog (chips + note) for Inbox and Pipeline (branch feat/pass-reason-note) [src/shared/triageTypes.ts, src/server/db/repositories/tendersRepo.ts, src/server/routes/tenders.routes.ts, src/client/components/app/useTenderActions.ts, src/client/components/inbox, src/client/components/InboxScreen.tsx, src/client/components/pipeline, src/client/components/PipelineScreen.tsx, tests, docs, STATUS.md]
