@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-14T11:30:29Z release Claude `2026-12-14-1122-claude-fix-failing-ci-on-main-agent-boa`: Fix failing CI on main (agent-board test order, a11y contrast) (branch fix/ci-main) (merged into main)
 - 2026-12-14T11:22:32Z claim Claude `2026-12-14-1122-claude-fix-failing-ci-on-main-agent-boa`: Fix failing CI on main (agent-board test order, a11y contrast) (branch fix/ci-main) [scripts/agent-board, src/client/index.css]
 - 2026-12-14T11:22:19Z release Claude `2026-12-14-1116-claude-fix-failing-ci-on-main-agent-boa`: Fix failing CI on main (agent-board test order, a11y contrast) (branch fix/ci-main)
 - 2026-12-14T11:16:26Z claim Claude `2026-12-14-1116-claude-fix-failing-ci-on-main-agent-boa`: Fix failing CI on main (agent-board test order, a11y contrast) (branch fix/ci-main) [scripts/agent-board]
