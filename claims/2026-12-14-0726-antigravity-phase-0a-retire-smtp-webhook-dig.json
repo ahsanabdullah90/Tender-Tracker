@@ -1,0 +1,29 @@
+{
+  "id": "2026-12-14-0726-antigravity-phase-0a-retire-smtp-webhook-dig",
+  "agent": "Antigravity",
+  "agentName": "Antigravity",
+  "task": "Phase 0A: Retire SMTP/webhook digest, one-off repairs, and fold bid_brief into SUM-1",
+  "branch": "feat/phase-0a-cleanup",
+  "worktree": ".worktrees/feat-phase-0a-cleanup",
+  "areas": [
+    "src/server/services",
+    "src/server/db",
+    "src/server/routes",
+    "src/server/runtime",
+    "src/server/domain/tenderSummary.ts",
+    "src/shared",
+    "src/client/components/sources",
+    "src/client/components/inbox",
+    "scripts",
+    "tests",
+    "docs",
+    "STATUS.md",
+    "AGENTS.md",
+    ".env.example"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-14T07:26:45Z",
+  "heartbeatAt": "2026-12-14T07:26:45Z",
+  "link": "",
+  "takenOverFrom": null
+}
