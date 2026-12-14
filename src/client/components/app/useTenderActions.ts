@@ -34,10 +34,16 @@ export function useTenderActions({ setTenders, fetchKpis, fetchPriorityModel, to
   /** `context` (Inbox only) feeds the Track/Pass decision log; it never changes the move itself. */
   const updateStatus = async (tenderId: string, newStatus: OpportunityStatus, context?: TriageContext) => {
     try {
-      await apiMutate(`/api/tenders/${tenderId}/status`, 'PATCH', { status: newStatus, ...context });
+      const res = await apiMutate<{ status_notes?: string }>(`/api/tenders/${tenderId}/status`, 'PATCH', {
+        status: newStatus,
+        ...context
+      });
       // The local patch is enough: each screen filters by stage on the client, so a tender that
       // changed stage leaves the list without a full refetch (CL-5).
-      patchTender(tenderId, { pipeline_status: newStatus });
+      patchTender(tenderId, {
+        pipeline_status: newStatus,
+        ...(res?.status_notes !== undefined ? { status_notes: res.status_notes } : {})
+      });
       kpiRefresh.call();
     } catch (err) {
       console.error('Failed to update status:', err);

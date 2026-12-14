@@ -52,6 +52,28 @@ describe('PATCH /api/tenders/:id/status triage log', () => {
     expect(bad.status).toBe(400);
   });
 
+  it('appends optional pass_reason to status_notes without overwriting existing notes and logs audit entry', async () => {
+    insertTender(`${PREFIX}pass-note`);
+    db.prepare('UPDATE tenders SET status_notes = ? WHERE id = ?').run('Reviewed by bid team.', `${PREFIX}pass-note`);
+
+    const res = await request(app)
+      .patch(`/api/tenders/${PREFIX}pass-note/status`)
+      .send({ status: 'Passed', pass_reason: 'Out of scope — No JV partner' });
+    expect(res.status).toBe(200);
+    expect(res.body.status_notes).toBe('Reviewed by bid team.\n\nPassed reason: Out of scope — No JV partner');
+
+    const row = db
+      .prepare('SELECT pipeline_status, status_notes FROM tenders WHERE id = ?')
+      .get(`${PREFIX}pass-note`) as { pipeline_status: string; status_notes: string };
+    expect(row.pipeline_status).toBe('Passed');
+    expect(row.status_notes).toBe('Reviewed by bid team.\n\nPassed reason: Out of scope — No JV partner');
+
+    const audit = db
+      .prepare('SELECT notes FROM pipeline_audit_logs WHERE tender_id = ? ORDER BY created_at DESC LIMIT 1')
+      .get(`${PREFIX}pass-note`) as { notes: string };
+    expect(audit.notes).toBe('Passed reason: Out of scope — No JV partner');
+  });
+
   it('never fails the status change when the log cannot be written', async () => {
     insertTender(`${PREFIX}3`);
     vi.spyOn(console, 'error').mockImplementation(() => {});

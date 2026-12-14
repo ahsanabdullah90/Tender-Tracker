@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { isInboxTenderStatus } from '../../shared/types';
+import { isInboxTenderStatus, type Tender } from '../../shared/types';
 import { isReviewTender } from '../../shared/tenderFit';
 import type { InboxScreenProps } from './inbox/inboxScreenProps';
 import { Panel, type LoadState } from '../ui';
@@ -32,6 +32,7 @@ import {
   SPLIT_PANE_CLASS
 } from './inbox/InboxStates';
 import { BulkConfirmDialog, useInboxBulkActions } from './inbox/InboxBulkActions';
+import { PassConfirmModal } from './pipeline/PassConfirmModal';
 import { useInboxKeyboard } from './inbox/useInboxKeyboard';
 import { InboxToolbar } from './inbox/InboxToolbar';
 import { InboxDashboard } from './inbox/InboxDashboard';
@@ -65,6 +66,7 @@ export function InboxScreen(props: InboxScreenProps) {
 
   // Manual Tender Modal state
   const [addingManual, setAddingManual] = useState(false);
+  const [passTarget, setPassTarget] = useState<Tender | null>(null);
 
   // Moves only when a deadline, 48-hour window or 90-day cut-off is crossed, so the list is not
   // re-filtered, re-sorted and re-rendered every 30 seconds for nothing.
@@ -252,7 +254,7 @@ export function InboxScreen(props: InboxScreenProps) {
   );
 
   useInboxKeyboard({
-    disabled: addingManual || showDashboard,
+    disabled: addingManual || showDashboard || Boolean(passTarget),
     ordered,
     selectedId,
     selected,
@@ -260,7 +262,7 @@ export function InboxScreen(props: InboxScreenProps) {
       setSelectedId(next.id);
       markViewed(next.id);
     },
-    onAct: act,
+    onAct: (t, s) => (s === 'Passed' ? setPassTarget(t) : act(t, s)),
     onToggleBookmark: props.onToggleBookmark,
     onFocusSearch: () => searchInputRef.current?.focus(),
     onOpenShortcuts: () => setShortcutsOpen(true)
@@ -446,7 +448,7 @@ export function InboxScreen(props: InboxScreenProps) {
                 docQueue={props.docQueue}
                 onTrack={() => act(selected, 'Under Review')}
                 onWatch={() => act(selected, selected.pipeline_status === 'Watching' ? 'New Opportunity' : 'Watching')}
-                onPass={() => act(selected, 'Passed')}
+                onPass={() => setPassTarget(selected)}
                 onKeepInInbox={() => void review.keepInInbox(selected)}
                 onSetResultDate={
                   props.onSetResultDate ? date => void props.onSetResultDate?.(selected.id, date) : undefined
@@ -466,8 +468,6 @@ export function InboxScreen(props: InboxScreenProps) {
         </div>
       )}
 
-      {/* Floating 6-Second Undo Toast */}
-
       {/* Confirmation for bulk Delete now / Archive expired */}
       <BulkConfirmDialog
         pending={bulk.confirmBulk}
@@ -484,6 +484,14 @@ export function InboxScreen(props: InboxScreenProps) {
           setSelectedId(tender.id);
         }}
       />
+      {passTarget && (
+        <PassConfirmModal
+          tender={passTarget}
+          isOpen
+          onClose={() => setPassTarget(null)}
+          onConfirmPass={async (_id, reason) => act(passTarget, 'Passed', reason)}
+        />
+      )}
     </div>
   );
 }

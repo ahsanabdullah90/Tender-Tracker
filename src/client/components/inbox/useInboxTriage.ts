@@ -38,7 +38,7 @@ export function useInboxTriage(deps: TriageDeps) {
     deps.onUndone(tender);
   };
 
-  const act = (tender: Tender, status: OpportunityStatus) => {
+  const act = (tender: Tender, status: OpportunityStatus, passReason?: string) => {
     const prevSelectedId = deps.selectedId;
     const index = deps.ordered.findIndex(t => t.id === tender.id);
     const next = deps.ordered[index + 1] ?? deps.ordered[index - 1] ?? null;
@@ -52,7 +52,8 @@ export function useInboxTriage(deps: TriageDeps) {
       action: { label: 'Undo', onClick: () => void undo(tender) }
     });
 
-    const res = deps.onStatusChange(tender.id, status, deps.contextFor(tender));
+    const context = passReason ? { ...deps.contextFor(tender), pass_reason: passReason } : deps.contextFor(tender);
+    const res = deps.onStatusChange(tender.id, status, context);
     if (res && typeof res.then === 'function') {
       void res.catch(err => {
         deps.setSelectedId(prevSelectedId);

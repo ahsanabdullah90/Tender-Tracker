@@ -34,6 +34,15 @@ export function PipelineArchivePanel({ passed, disabled, onReopen }: PipelineArc
                   </>
                 )}
               </div>
+              {t.status_notes?.trim() && (
+                <p
+                  data-testid="passed-tender-note"
+                  title={t.status_notes.trim()}
+                  className="mt-1 line-clamp-2 text-xs text-ink-muted"
+                >
+                  {t.status_notes.trim()}
+                </p>
+              )}
             </div>
             <div className="flex items-center gap-2 shrink-0">
               {isSafeHttpUrl(t.direct_url) && (

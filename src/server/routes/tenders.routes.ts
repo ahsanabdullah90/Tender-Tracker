@@ -73,6 +73,7 @@ const updateStatusSchema = v.object({
     invalidMessage: raw => `Invalid status: "${String(raw)}". Must be one of: ${TENDER_STATUSES.join(', ')}`
   }),
   notes: v.nullish(v.string()),
+  pass_reason: v.nullish(v.string({ trim: true, maxLength: 500 })),
   // Optional Inbox context for the Track/Pass decision log; never changes the move itself.
   source: v.optional(v.oneOf(TRIAGE_SOURCES)),
   priority_score: v.nullish(v.number({ min: 0, max: 100 })),
@@ -260,8 +261,15 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
         'BAD_REQUEST'
       );
     }
-    const success = updateTenderStatus(req.params.id, status, notes ?? undefined);
+    const success = updateTenderStatus(
+      req.params.id,
+      status,
+      notes ?? undefined,
+      undefined,
+      body.pass_reason ?? undefined
+    );
     if (!success) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+    const after = getTenderById(req.params.id);
     // Best-effort learning log (Track / Pass / Watch / restore); a logging failure never fails the move.
     recordTriageDecision(before, status, {
       source: body.source,
@@ -276,7 +284,7 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
     if (isTrackedStage && !wasTrackedStage && isAutoPrepareOnTrackEnabled()) {
       void prepareBidWorkspace(req.params.id).catch(err => reportIgnoredError('BidPrep', err));
     }
-    res.json({ success: true, status });
+    res.json({ success: true, status, status_notes: after?.status_notes ?? before.status_notes });
   });
 
   router.patch('/:id/notes', validateBody(updateNotesSchema), (req, res) => {

@@ -130,6 +130,10 @@
 
 ### Version 1.9.0 (November 13 – December 14, 2026)
 
+- **Optional Pass reason chips & note (December 14, 2026, branch `feat/pass-reason-note`, merged into `main` 2026-12-14)**:
+  - Unified `PassConfirmModal.tsx` across both Inbox and Pipeline (`InboxScreen.tsx`, `PipelineScreen.tsx`, `useInboxTriage.ts`) with non-compulsory quick-pick chips (`PASS_REASON_PRESETS` in `src/shared/triageTypes.ts`) and an optional custom note textarea (`Enter` passes immediately without a note).
+  - Updated `updateTenderStatus` (`tendersRepo.ts`) and `PATCH /api/tenders/:id/status` (`tenders.routes.ts`) to accept optional `pass_reason`, append `Passed reason: ...` to `status_notes` without overwriting existing operator notes, record it in `pipeline_audit_logs.notes`, and surface it in **Pipeline → Passed and archived** (`PipelineArchivePanel.tsx`).
+
 - **Phase 0A: Hygiene cleanup, SMTP/webhook digest retirement & `SUM-1` quick-facts consolidation (December 14, 2026, branch `feat/phase-0a-cleanup`, merged into `main` 2026-12-14)**:
   - **Retire SMTP & webhook digest**: removed `smtpDigest.ts`, `digest_smtp_*` / `digest_webhook_url` settings, `POST /api/system/digest/settings` and `POST /api/system/digest/test` routes, scheduler daily digest dispatch, `.env.example` SMTP variables, and Settings digest forms in `AlertsExportPanel.tsx`. Retained `getAlertsDigest()` and `GET /api/system/digest` for the Windows tray toast host (`scripts/tray-app.ps1`) and Settings closing-alert chips.
   - **Retire finished one-off repairs**: removed `epadsFileCleanup.ts`, `epadsFileCleanupRepo.ts`, `cleanup-epads-foreign-files.ts`, `auditCleanup.ts`, and `sppraTemplateLinksRepo.ts` (`purgeSppraTemplateNoticeLinks`), along with their startup calls.
