@@ -7,6 +7,7 @@ import {
   DocumentQueueStatus,
   isPostSubmissionStatus
 } from '../../shared/types';
+import type { TriageContext } from '../../shared/triageTypes';
 import { DEFAULT_USD_TO_PKR_RATE, formatPkrCompact } from '../utils/format';
 import { apiMutate } from '../utils/apiClient';
 import {
@@ -51,7 +52,7 @@ interface PipelineScreenProps {
   onRetry?: () => void;
   corrigenda: CorrigendumLog[];
   docQueue?: DocumentQueueStatus;
-  onStatusChange: (tenderId: string, status: OpportunityStatus) => Promise<void>;
+  onStatusChange: (tenderId: string, status: OpportunityStatus, context?: TriageContext) => Promise<void>;
   onSaveNotes: (tenderId: string, notes: string) => Promise<void>;
   onToggleBookmark: (tenderId: string) => void;
   onSetResultDate: (tenderId: string, date: string | null) => void;
@@ -386,9 +387,11 @@ export function PipelineScreen(props: PipelineScreenProps) {
           tender={passTarget}
           isOpen={Boolean(passTarget)}
           onClose={() => setPassTarget(null)}
-          onConfirmPass={async tenderId => {
+          onConfirmPass={async (tenderId, passReason) => {
             const passedTender = passTarget;
-            await props.onStatusChange(tenderId, 'Passed');
+            await (passReason
+              ? props.onStatusChange(tenderId, 'Passed', { pass_reason: passReason })
+              : props.onStatusChange(tenderId, 'Passed'));
             setOpenId(null);
             setPassTarget(null);
             announcePass(passedTender, passedTender.pipeline_status);

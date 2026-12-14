@@ -178,8 +178,8 @@ Updates the pipeline status of a tender.
   - `Won` (Closed)
   - `Lost` (Closed; submitted, not awarded; counts towards win rate)
   - `Passed` (chose not to bid)
-- **Response**: `200 OK` or `400 Bad Request` (`Submitted`, `Won`, and `Lost` bids cannot be moved to `Passed` and return `400 BAD_REQUEST`; use `DELETE /api/tenders/:id` with a `reason` instead).
-- **Optional Inbox context** (for the decision log): `source` (`inbox`, `dashboard`, `top_picks` or `bulk`; default `inbox`), `priority_score` (0-100) and `was_top_pick` (boolean). An invalid value is a `400`.
+- **Response**: `200 OK` (`{"success": true, "status": "...", "status_notes": "..."}`) or `400 Bad Request` (`Submitted`, `Won`, and `Lost` bids cannot be moved to `Passed` and return `400 BAD_REQUEST`; use `DELETE /api/tenders/:id` with a `reason` instead).
+- **Optional Inbox & Pass context**: `source` (`inbox`, `dashboard`, `top_picks` or `bulk`; default `inbox`), `priority_score` (0-100), `was_top_pick` (boolean), and `pass_reason` (trimmed string up to 500 chars; when moving to `Passed` without an explicit `notes` body, appends `Passed reason: <pass_reason>` to `status_notes` without overwriting existing notes and records it in `pipeline_audit_logs.notes`). An invalid value is a `400`.
 - **Side effects**: when OneDrive bid folders are on, the bid's folder follows the new stage in the background (a `Passed` status here is the operator's explicit Pass and sends the folder to the Recycle Bin) (see the bid folder endpoints below); a folder problem never fails this request. An Inbox Track, Pass, Watch or restore is also written to `triage_decisions` (`triageDecisionsRepo.ts`) with a snapshot of the tender; a logging failure is reported and never fails the request.
 
 ### OneDrive bid folders: `GET /api/tenders/bid-folders`, `PUT /api/tenders/bid-folders/settings`, `POST /api/tenders/bid-folders/sync`

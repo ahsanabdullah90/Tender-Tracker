@@ -173,6 +173,7 @@ describe('InboxScreen component', () => {
 
     const passBtn = screen.getByRole('button', { name: /Pass/i });
     await user.click(passBtn);
+    await user.click(screen.getByRole('button', { name: 'Pass tender' }));
     expect(handleStatusChange).toHaveBeenCalledWith(
       'tender-1',
       'Passed',
@@ -538,6 +539,7 @@ describe('InboxScreen component', () => {
 
     const passBtn = screen.getByRole('button', { name: /Pass/i });
     await user.click(passBtn);
+    await user.click(screen.getByRole('button', { name: 'Pass tender' }));
     expect(handleStatusChange).toHaveBeenCalledWith(
       't-past',
       'Passed',
@@ -749,6 +751,7 @@ describe('InboxScreen component', () => {
 
     const passBtn = screen.getByRole('button', { name: /Pass/i });
     await user.click(passBtn);
+    await user.click(screen.getByRole('button', { name: 'Pass tender' }));
     expect(handleStatusChange).toHaveBeenCalledWith(
       'tender-1',
       'Passed',

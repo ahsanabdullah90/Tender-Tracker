@@ -130,7 +130,13 @@ export function hasTenderExtractedText(id: string): boolean {
  * Moves a tender to a new stage and writes the pipeline audit log. `notes` replaces the tender's status notes;
  * `auditNote` only labels the audit log row (e.g. "Moved on OneDrive") and leaves the operator's notes alone.
  */
-export function updateTenderStatus(id: string, newStatus: string, notes?: string, auditNote?: string) {
+export function updateTenderStatus(
+  id: string,
+  newStatus: string,
+  notes?: string,
+  auditNote?: string,
+  passReason?: string
+) {
   const tender = getTenderById(id);
   if (!tender) return false;
   if (isPostSubmissionStatus(tender.pipeline_status) && newStatus === 'Passed') {
@@ -138,6 +144,18 @@ export function updateTenderStatus(id: string, newStatus: string, notes?: string
   }
 
   const previousStatus = tender.pipeline_status;
+  const cleanPassReason = passReason?.trim() || '';
+  let resolvedNotes = notes;
+  let passEntry: string | undefined;
+  if (newStatus === 'Passed' && cleanPassReason) {
+    passEntry = `Passed reason: ${cleanPassReason}`;
+    if (resolvedNotes === undefined) {
+      const existing = tender.status_notes?.trim() || '';
+      if (!existing) resolvedNotes = passEntry;
+      else if (existing.endsWith(passEntry)) resolvedNotes = existing;
+      else resolvedNotes = `${existing}\n\n${passEntry}`;
+    }
+  }
 
   const updateTx = db.transaction(() => {
     let passedClause = '';
@@ -153,14 +171,14 @@ export function updateTenderStatus(id: string, newStatus: string, notes?: string
       SET pipeline_status = ?, status_notes = COALESCE(?, status_notes), updated_at = CURRENT_TIMESTAMP${passedClause}
       WHERE id = ?
     `
-    ).run(newStatus, notes, id);
+    ).run(newStatus, resolvedNotes, id);
 
     db.prepare(
       `
       INSERT INTO pipeline_audit_logs (id, tender_id, previous_status, new_status, notes)
       VALUES (?, ?, ?, ?, ?)
     `
-    ).run(generateRecordId('log'), id, previousStatus, newStatus, auditNote || notes || null);
+    ).run(generateRecordId('log'), id, previousStatus, newStatus, auditNote || passEntry || notes || null);
   });
 
   updateTx();
