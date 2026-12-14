@@ -24,6 +24,7 @@ Last updated: 2026-12-14 (version 1.9.0)
 - **AJK:** restore AJKPPRA-6775 and star "exam printing" (option A chosen; needs the app running).
 - **Open question:** should hand-made safety backups be exempt from pruning (recommended yes).
 - **Approved roadmap** (plans merged into `main` 2026-12-13; see `docs/14`): Phase 0 cleanup, SMTP retirement and OneDrive machine sync; Phase 1 Firm Vault and eligibility/JV gate; Phase 2 bid checklist, milestones and Proposal Studio bridge.
+- **Walkthrough batch 1** (`docs/plans/2026-12-14-walkthrough-batch-1.md`, branch `plan/walkthrough-batch-1`, awaiting merge): landscape Add/Edit Company & form dialogs, Alerts blocked-screenshot filtering, same-day closing-time bug fix, EPADS `#/tenders/Epadtenders` + copy-ref UX, and KPPRA duplicate cleanup.
 
 ## Now
 
