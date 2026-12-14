@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-14T08:57:05Z release Antigravity `2026-12-14-0841-antigravity-add-optional-pass-reason-dialog`: Add optional pass reason dialog (chips + note) for Inbox and Pipeline (branch feat/pass-reason-note) (merged into main)
 - 2026-12-14T08:41:06Z claim Antigravity `2026-12-14-0841-antigravity-add-optional-pass-reason-dialog`: Add optional pass reason dialog (chips + note) for Inbox and Pipeline (branch feat/pass-reason-note) [src/shared/triageTypes.ts, src/server/db/repositories/tendersRepo.ts, src/server/routes/tenders.routes.ts, src/client/components/app/useTenderActions.ts, src/client/components/inbox, src/client/components/InboxScreen.tsx, src/client/components/pipeline, src/client/components/PipelineScreen.tsx, tests, docs, STATUS.md]
 - 2026-12-14T08:40:40Z release Antigravity `2026-12-14-0726-antigravity-phase-0a-retire-smtp-webhook-dig`: Phase 0A: Retire SMTP/webhook digest, one-off repairs, and fold bid_brief into SUM-1 (branch feat/phase-0a-cleanup) (merged into main)
 - 2026-12-14T07:26:51Z claim Antigravity `2026-12-14-0726-antigravity-phase-0a-retire-smtp-webhook-dig`: Phase 0A: Retire SMTP/webhook digest, one-off repairs, and fold bid_brief into SUM-1 (branch feat/phase-0a-cleanup) [src/server/services, src/server/db, src/server/routes, src/server/runtime, src/server/domain/tenderSummary.ts, src/shared, src/client/components/sources, src/client/components/inbox, scripts, tests, docs, STATUS.md, AGENTS.md, .env.example]
