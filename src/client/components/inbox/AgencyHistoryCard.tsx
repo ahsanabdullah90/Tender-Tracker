@@ -9,7 +9,8 @@ import { SECTION_LABEL_CLASS } from '../../ui/panels';
 const OUTCOME_LABELS: Array<{ status: OpportunityStatus; label: string }> = [
   { status: 'Won', label: 'Won' },
   { status: 'Lost', label: 'Lost' },
-  { status: 'Submitted', label: 'Applied' },
+  { status: 'Cancelled', label: 'Cancelled' },
+  { status: 'Submitted', label: 'Submitted' },
   { status: 'Preparing Bid', label: 'In progress' },
   { status: 'Planned', label: 'Planned' },
   { status: 'Under Review', label: 'To be decided' },

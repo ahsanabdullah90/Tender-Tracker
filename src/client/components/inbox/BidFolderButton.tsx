@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FolderOpen, FolderPlus, TriangleAlert } from 'lucide-react';
 import type { BidFolderStatus } from '../../../shared/bidFolderTypes';
-import type { Tender } from '../../../shared/types';
+import { isResultStatus, type Tender } from '../../../shared/types';
 import { Button } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { asErrorLike } from '../../../shared/errors.js';
 import { BidFolderPicker, linkToFolder } from './BidFolderPicker';
 
-const TRACKED_OR_DONE = ['Under Review', 'Planned', 'Preparing Bid', 'Submitted', 'Won', 'Lost'];
+const TRACKED_OR_DONE = ['Under Review', 'Planned', 'Preparing Bid', 'Submitted', 'Won', 'Lost', 'Cancelled'];
 
 /** "Open folder" for a tracked bid's OneDrive folder, or "Make folder" for bids tracked before the feature. */
 export function BidFolderButton({ tender }: { tender: Tender }) {
@@ -105,7 +105,7 @@ export function BidFolderButton({ tender }: { tender: Tender }) {
   if (status.state === 'pending') {
     return <span className="text-xs text-ink-muted">Making OneDrive folder…</span>;
   }
-  if (tender.pipeline_status === 'Won' || tender.pipeline_status === 'Lost') return null;
+  if (isResultStatus(tender.pipeline_status)) return null;
   return (
     <>
       <Button

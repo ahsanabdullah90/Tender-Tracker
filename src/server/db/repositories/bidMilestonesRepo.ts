@@ -39,7 +39,7 @@ export function listUpcomingMilestones(withinDays = 30): UpcomingMilestoneItem[]
        WHERE m.completed_at IS NULL
          AND m.due_at >= ?
          AND m.due_at <= ?
-         AND t.pipeline_status NOT IN ('Passed', 'Lost', 'Won')
+         AND t.pipeline_status NOT IN ('Passed', 'Lost', 'Won', 'Cancelled')
        ORDER BY m.due_at ASC`
     )
     .all(minIso, cutoff) as Array<

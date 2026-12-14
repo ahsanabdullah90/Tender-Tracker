@@ -165,7 +165,7 @@ describe('PipelineScreen component', () => {
     );
 
     // One column per OneDrive stage folder; Won and Lost share Closed.
-    for (const name of ['To Be Decided', 'Planned', 'In Progress', 'Applied', 'Closed']) {
+    for (const name of ['To Be Decided', 'Planned', 'In Progress', 'Submitted', 'Closed']) {
       expect(screen.getByRole('heading', { name })).toBeInTheDocument();
     }
 
@@ -247,8 +247,8 @@ describe('PipelineScreen component', () => {
     // Detail slideover should already be open via focusId
     expect(screen.getByRole('dialog', { name: 'National Data Center Storage Array Expansion' })).toBeInTheDocument();
 
-    // Click the "Applied" (Submitted) stage button
-    const submittedBtn = screen.getByRole('button', { name: 'Applied' });
+    // Click the "Submitted" stage button
+    const submittedBtn = screen.getByRole('button', { name: 'Submitted' });
     await user.click(submittedBtn);
     expect(handleStatusChange).toHaveBeenCalledWith('tender-p1', 'Submitted');
 
@@ -708,7 +708,7 @@ describe('PipelineScreen component', () => {
       const onStatusChange = renderBoard();
       drag('Drag Me Tender', screen.getByTestId('drop-Submitted'));
       await waitFor(() => expect(onStatusChange).toHaveBeenCalledWith('dnd-1', 'Submitted'));
-      const toast = await screen.findByText('Moved to Applied');
+      const toast = await screen.findByText('Moved to Submitted');
       const undo = within(toast.closest('[data-testid="toast"]') as HTMLElement).getByRole('button', { name: 'Undo' });
       fireEvent.click(undo);
       await waitFor(() => expect(onStatusChange).toHaveBeenLastCalledWith('dnd-1', 'Under Review'));
@@ -906,7 +906,9 @@ describe('PipelineScreen component', () => {
 
       expect(onStatusChange).not.toHaveBeenCalled();
       expect(screen.queryByRole('dialog', { name: /Pass this active bid/ })).toBeNull();
-      expect(await screen.findByText("Submitted, Won, and Lost bids can't be moved to Passed")).toBeInTheDocument();
+      expect(
+        await screen.findByText("Submitted, Won, Lost and Cancelled bids can't be moved to Passed")
+      ).toBeInTheDocument();
     });
 
     it('hydrates heavy tender fields from GET /api/tenders/:id when summaryList is enabled (CL-4)', async () => {

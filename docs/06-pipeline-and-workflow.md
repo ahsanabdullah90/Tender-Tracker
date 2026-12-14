@@ -111,7 +111,7 @@ Displays active bids organized into columns by stage:
 - **Elapsed Progress Bar**: Shows visual indicator of time elapsed between notice publication and closing deadline. Changes to a red danger bar when deadline is within 24 hours.
 - **Corrigendum Badge**: "Change waiting in Alerts" marks tenders with a change waiting in **Alerts**.
 - **Instant Actions**: One-click centred detail popup, stage progression, bookmarking, and notes entry.
-- **Moving Cards**: Drag and drop between columns (Won and Lost are separate drop areas inside **Outcome**; dropping on **Passed and archived** passes), a **Move to…** menu on each card, and Alt+Left/Right on a focused card. Every move offers **Undo**; Lost and Pass confirm first.
+- **Moving Cards**: Drag and drop between columns (Won, Lost and Cancelled are separate drop areas inside **Closed**; dropping on **Passed and archived** passes), a **Move to…** menu on each card, and Alt+Left/Right on a focused card. Every move offers **Undo**; Lost and Pass confirm first.
 
 ### 2. Gantt Timeline View
 

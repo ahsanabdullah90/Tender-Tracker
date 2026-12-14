@@ -10,7 +10,14 @@ import type { Tender } from '../../shared/types.js';
 import type { BidFolderCandidate, BidFolderProblem } from '../../shared/bidFolderTypes.js';
 import { isStrongNormalizedReference, normalizeReferenceNo } from '../domain/referenceNo.js';
 import { STAGE_FOLDERS, stageOfFolder } from '../domain/bidFolderStages.js';
-import { markerListings, readMarker, scanMarkedFolders, writeMarker, type MarkedFolder } from './bidFolderFs.js';
+import {
+  markerListings,
+  readMarker,
+  scanMarkedFolders,
+  stageDir,
+  writeMarker,
+  type MarkedFolder
+} from './bidFolderFs.js';
 import { listingOf } from './bidFolderCopy.js';
 
 type GetTender = (id: string) => Tender | null;
@@ -147,7 +154,8 @@ export function listCandidateFolders(root: string, tender: Tender, getTender: Ge
  */
 export function listUnlinkedFolderNames(root: string): string[] {
   return STAGE_FOLDERS.flatMap(stage => {
-    const dir = path.join(root, stage);
+    const dir = stageDir(root, stage);
+    if (!dir) return [];
     let entries: fs.Dirent[];
     try {
       entries = fs.readdirSync(dir, { withFileTypes: true });

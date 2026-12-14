@@ -8,6 +8,7 @@ export const TENDER_STATUSES = [
   'Submitted',
   'Won',
   'Lost',
+  'Cancelled',
   'Passed'
 ] as const;
 
@@ -17,7 +18,11 @@ export function isInboxTenderStatus(status?: string | null): boolean {
   return status === 'New Opportunity' || status === 'Watching';
 }
 export function isPostSubmissionStatus(status?: string | null): boolean {
-  return status === 'Submitted' || status === 'Won' || status === 'Lost';
+  return status === 'Submitted' || isResultStatus(status);
+}
+/** A recorded result (Won, Lost or Cancelled): only these put a bid's folder in Closed. */
+export function isResultStatus(status?: string | null): boolean {
+  return status === 'Won' || status === 'Lost' || status === 'Cancelled';
 }
 /** Tracked but not yet sent: To Be Decided (`Under Review`), `Planned` and In Progress (`Preparing Bid`). */
 export function isPreSubmissionStatus(status?: string | null): boolean {

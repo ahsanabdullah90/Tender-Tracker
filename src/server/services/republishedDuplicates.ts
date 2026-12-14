@@ -9,7 +9,7 @@ import { isSamePortalRepublish } from './deduplicator.js';
 
 export const REPUBLISHED_DUPLICATES_SWEEP_KEY = 'migration_republished_duplicates_v1_2026_12';
 
-const PIPELINE_STAGES = new Set(['Under Review', 'Planned', 'Preparing Bid', 'Submitted', 'Won', 'Lost']);
+const PIPELINE_STAGES = new Set(['Under Review', 'Planned', 'Preparing Bid', 'Submitted', 'Won', 'Lost', 'Cancelled']);
 
 /** A copy the operator engaged with short of the Pipeline: Watching, starred or with notes. */
 function isEngaged(row: SameReferenceRow): boolean {

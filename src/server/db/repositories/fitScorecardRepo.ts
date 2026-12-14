@@ -4,7 +4,7 @@ import { FIT_SCORECARD_DAILY_DAYS, FIT_SCORECARD_DAYS, type FitScorecard } from 
 /** Read-only numbers for the Today "Finding good fits" card. */
 
 /** Stages that mean a tender was taken on, however it got there (a lost bid was still our kind of work). */
-const TAKEN_ON_SQL = `('Under Review', 'Planned', 'Preparing Bid', 'Submitted', 'Won', 'Lost')`;
+const TAKEN_ON_SQL = `('Under Review', 'Planned', 'Preparing Bid', 'Submitted', 'Won', 'Lost', 'Cancelled')`;
 
 /** Tracked = a Track or "Move to Inbox" decision in the window, or a newer tender now in the Pipeline. */
 const TRACKED_SQL = `

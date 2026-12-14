@@ -7,6 +7,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { reportIgnoredError } from '../../shared/errors.js';
+import { stageFolderNames, type StageFolder } from '../domain/bidFolderStages.js';
 
 export const BID_FOLDER_MARKER = '.tender-tracker.json';
 /** How deep below the root a marker is searched for (root\stage\folder = 2). */
@@ -55,6 +56,18 @@ export function isDirectory(p: string): boolean {
     /* missing or unreadable path */
     return false;
   }
+}
+
+/**
+ * The folder on disk that holds `stage`: `<root>\<stage>`, or for Submitted the old `<root>\Applied` until the
+ * operator renames it. Null when neither exists (the app never creates stage folders).
+ */
+export function stageDir(root: string, stage: StageFolder): string | null {
+  for (const name of stageFolderNames(stage)) {
+    const dir = path.join(root, name);
+    if (isDirectory(dir)) return dir;
+  }
+  return null;
 }
 
 export function isInside(root: string, target: string): boolean {

@@ -168,23 +168,24 @@ Updates the pipeline status of a tender.
     "notes": "Reviewed specifications; viable commercial opportunity."
   }
   ```
-- **Validation**: Must be one of the nine valid `TENDER_STATUSES` (board names in brackets, matching the OneDrive stage folders):
+- **Validation**: Must be one of the ten valid `TENDER_STATUSES` (board names in brackets, matching the OneDrive stage folders):
   - `New Opportunity`
   - `Watching`
   - `Under Review` (To Be Decided)
   - `Planned`
   - `Preparing Bid` (In Progress)
-  - `Submitted` (Applied)
+  - `Submitted`
   - `Won` (Closed)
   - `Lost` (Closed; submitted, not awarded; counts towards win rate)
+  - `Cancelled` (Closed; the buyer cancelled the tender; not counted in win rate)
   - `Passed` (chose not to bid)
-- **Response**: `200 OK` (`{"success": true, "status": "...", "status_notes": "..."}`) or `400 Bad Request` (`Submitted`, `Won`, and `Lost` bids cannot be moved to `Passed` and return `400 BAD_REQUEST`; use `DELETE /api/tenders/:id` with a `reason` instead).
+- **Response**: `200 OK` (`{"success": true, "status": "...", "status_notes": "..."}`) or `400 Bad Request` (`Submitted`, `Won`, `Lost` and `Cancelled` bids cannot be moved to `Passed` and return `400 BAD_REQUEST`; use `DELETE /api/tenders/:id` with a `reason` instead).
 - **Optional Inbox & Pass context**: `source` (`inbox`, `dashboard`, `top_picks` or `bulk`; default `inbox`), `priority_score` (0-100), `was_top_pick` (boolean), and `pass_reason` (trimmed string up to 500 chars; when moving to `Passed` without an explicit `notes` body, appends `Passed reason: <pass_reason>` to `status_notes` without overwriting existing notes and records it in `pipeline_audit_logs.notes`). An invalid value is a `400`.
 - **Side effects**: when OneDrive bid folders are on, the bid's folder follows the new stage in the background (a `Passed` status here is the operator's explicit Pass and sends the folder to the Recycle Bin) (see the bid folder endpoints below); a folder problem never fails this request. An Inbox Track, Pass, Watch or restore is also written to `triage_decisions` (`triageDecisionsRepo.ts`) with a snapshot of the tender; a logging failure is reported and never fails the request.
 
 ### OneDrive bid folders: `GET /api/tenders/bid-folders`, `PUT /api/tenders/bid-folders/settings`, `POST /api/tenders/bid-folders/sync`
 
-Tracked bids (Under Review, Planned, Preparing Bid, Submitted) get a folder in the matching stage folder (To Be Decided, Planned, In Progress, Applied; Won and Lost map to Closed, New Opportunity and Watching to To Be Decided) with documents in `01 Tender Documents`. A stage change through `PATCH /:id/status` moves the folder; a sweep that finds a folder moved on OneDrive sets the bid's stage to match (audit note `Moved on OneDrive`; Closed is never guessed and a folder is never moved out of Closed). Only an explicit Pass (`PATCH /:id/status` to `Passed`) or `DELETE /:id` sends a folder to the Recycle Bin (`services/bidFolderSync.ts`, `services/bidFolderStageSync.ts`, rules in `docs/10`).
+Tracked bids (Under Review, Planned, Preparing Bid, Submitted) get a folder in the matching stage folder (To Be Decided, Planned, In Progress, Submitted; Won, Lost and Cancelled map to Closed, New Opportunity and Watching to To Be Decided; a past deadline never moves a folder; an old `Applied` stage folder is read as Submitted until renamed and the app never creates one) with documents in `01 Tender Documents`. A stage change through `PATCH /:id/status` moves the folder; a sweep that finds a folder moved on OneDrive sets the bid's stage to match (audit note `Moved on OneDrive`; Closed is never guessed, a folder is never moved out of Closed, and a bid folder is never renamed: when the target stage already has a folder of that name it stays put and the bid says why). Only an explicit Pass (`PATCH /:id/status` to `Passed`) or `DELETE /:id` sends a folder to the Recycle Bin (`services/bidFolderSync.ts`, `services/bidFolderStageSync.ts`, rules in `docs/10`).
 
 - `GET` returns `{settings: {enabled, root, rootExists}, folders, pending, errors: [BidFolderStatus], misplaced, duplicates}` (`errors` holds `error` and `mismatch` statuses; `misplaced` lists app folders not directly inside a stage folder and `duplicates` folders carrying a tender id another folder also carries, each `{path, name, tenderId}`).
 - `PUT …/settings` body `{enabled?, root?}`; returns the same summary and starts a sweep when enabled.

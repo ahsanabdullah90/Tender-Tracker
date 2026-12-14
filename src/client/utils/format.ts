@@ -117,7 +117,7 @@ export function isPortalWorking(p: PortalHealth): boolean {
 export function pipelineStatusLabel(status: OpportunityStatus): string {
   if (status === 'Under Review') return 'To Be Decided';
   if (status === 'Preparing Bid') return 'In Progress';
-  if (status === 'Submitted') return 'Applied';
+  if (status === 'Submitted') return 'Submitted';
   if (status === 'New Opportunity') return 'New';
   return status;
 }

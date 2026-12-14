@@ -143,7 +143,7 @@ export function PipelineScreen(props: PipelineScreenProps) {
     if (status === tender.pipeline_status) return;
     if (status === 'Passed' && isPostSubmissionStatus(tender.pipeline_status)) {
       toast.info(
-        "Submitted, Won, and Lost bids can't be moved to Passed",
+        "Submitted, Won, Lost and Cancelled bids can't be moved to Passed",
         'Use Delete if you need to permanently remove this bid.'
       );
       return;
