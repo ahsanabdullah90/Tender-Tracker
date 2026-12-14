@@ -12,7 +12,7 @@ The short version of this list is the root [`STATUS.md`](../STATUS.md); keep bot
 
 **Open now (code):**
 
-- **Agent work board:** merged 2026-12-14; the Notion table fills once the operator adds the `NOTION_TOKEN` secret (steps in `docs/11`). Watch the first days for false refusals (areas claimed too wide).
+- **Agent work board:** merged 2026-12-14; the operator added the `NOTION_TOKEN` secret and a trial claim reached the Notion table the same day. Watch the first days for false refusals (areas claimed too wide).
 - **Keywords as a wide net (plan `docs/plans/2026-12-13-keywords-wide-net-build.md`):** chunk 1 (fit check engine) merged 2026-12-13, live after a restart. Chunk 3 (weekly tune-up suggestion) merged 2026-12-13, live after a restart; chunk 4 (re-score and calibrate on live data) needs Ahsan's go, about 17 December.
 - **Today "Finding good fits" card (chunk 2 of the wide-net plan):** merged 2026-12-13, live after a restart. Check the card again 3-4 days later, with chunk 4.
 - **Fit snapshot, Undo rule and Top picks confidence line:** merged 2026-12-13 (migration `v23` runs on the next start; safety copy `data/backups/safety/before-fit-snapshot-20261213_123023.zip`); details in `docs/12`. Later options in the plan: "Why ranked here" line (2B), fit as a learner input (2C) once about 150 decisions exist.
