@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-14T11:22:19Z release Claude `2026-12-14-1116-claude-fix-failing-ci-on-main-agent-boa`: Fix failing CI on main (agent-board test order, a11y contrast) (branch fix/ci-main)
 - 2026-12-14T11:16:26Z claim Claude `2026-12-14-1116-claude-fix-failing-ci-on-main-agent-boa`: Fix failing CI on main (agent-board test order, a11y contrast) (branch fix/ci-main) [scripts/agent-board]
 - 2026-12-14T11:06:11Z claim Antigravity `2026-12-14-1106-antigravity-phase-1a-firm-vault-onedrive-bul`: Phase 1A: Firm Vault OneDrive Bulk Import & 5-Pillar Readiness Checklist (branch feat/phase-1a-vault-onboarding) [src/shared, src/server/domain, src/server/services, src/server/routes, src/client/components/sources, docs, STATUS.md, AGENTS.md, tests]
 - 2026-12-14T10:46:55Z release Claude `2026-12-14-1039-claude-note-that-the-notion-key-is-adde`: Note that the Notion key is added (branch docs/notion-key-added) (merged into main)
