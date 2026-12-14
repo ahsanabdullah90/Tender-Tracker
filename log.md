@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-14T10:46:55Z release Claude `2026-12-14-1039-claude-note-that-the-notion-key-is-adde`: Note that the Notion key is added (branch docs/notion-key-added) (merged into main)
 - 2026-12-14T10:44:24Z release Antigravity `2026-12-14-1036-antigravity-phase-2-live-bid-checklist-miles`: Phase 2: Live Bid Checklist, Milestones & OneDrive/Proposal Studio Bridge (branch feat/phase-2-bid-control-center) (merged into main)
 - 2026-12-14T10:39:44Z claim Claude `2026-12-14-1039-claude-note-that-the-notion-key-is-adde`: Note that the Notion key is added (branch docs/notion-key-added) [STATUS.md, docs/14-active-backlog.md]
 - 2026-12-14T10:36:29Z claim Antigravity `2026-12-14-1036-antigravity-phase-2-live-bid-checklist-miles`: Phase 2: Live Bid Checklist, Milestones & OneDrive/Proposal Studio Bridge (branch feat/phase-2-bid-control-center) [src/shared, src/server/domain, src/server/db, src/server/services, src/server/routes, src/client/components, docs, STATUS.md, AGENTS.md, tests]
