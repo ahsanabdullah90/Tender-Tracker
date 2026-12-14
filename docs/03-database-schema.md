@@ -493,6 +493,11 @@ Maintains operational health, credentials, and scan metrics for each of the 21 c
 
 One row per portal scan, written by `scanSinglePortal` (`ScanRunLog` in `scrapers/scanRunLog.ts`, `portalScanRunsRepo.ts`) and deleted after 90 days by `runRetentionCycle`. Columns: `id`, `portal_id`, `started_at`, `finished_at`, `outcome` (`ok`, `empty`, `blocked`, `hitl`, `error`), `error_code`, `listed_count`, `new_count`, `relevant_count` (matched a keyword group), `filtered_count`, `pages_read`, `pages_available`, `duration_ms`, `used_ai_fallback`; index `(portal_id, started_at)`. It feeds the portal health view (`GET /api/portals/activity`, `GET /api/portals/:portalId/runs`).
 
+### 5c. `tender_checklist_items` & `tender_milestones` (`v24`, Phase 2 Bid Control Center)
+
+- **`tender_checklist_items`**: Interactive submission deliverables per tracked tender (`id`, `tender_id` FK `ON DELETE CASCADE`, `category` [`form` | `compliance` | `financial` | `custom`], `title`, `source_ref`, `status` [`needed` | `in_progress` | `ready` | `na`], `linked_file`, `due_at`, `sort_order`, `created_at`, `updated_at`), indexed on `(tender_id, sort_order)`.
+- **`tender_milestones`**: Intermediate bid dates per tender (`id`, `tender_id` FK `ON DELETE CASCADE`, `kind` [`pre_bid_meeting` | `clarification_deadline` | `bid_security_due` | `bid_opening` | `custom`], `title`, `due_at`, `location_or_note`, `source` [`auto` | `corrigendum` | `manual`], `completed_at`, `created_at`, `updated_at`), indexed on `(tender_id, due_at)` and `(due_at)`.
+
 ---
 
 ### 6. `app_settings`

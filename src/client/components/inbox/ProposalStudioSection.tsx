@@ -242,6 +242,27 @@ export function ProposalStudioSection({ tender, onTenderUpdated }: ProposalStudi
     }
   };
 
+  const handleExportToOneDrive = async (draft: ProposalDraft) => {
+    const targetId = tender.id;
+    setBusyPack(`onedrive:${draft.id}`);
+    try {
+      const res = await apiMutate<{ folderPath: string; exported: Array<{ filename: string }> }>(
+        `/api/proposals/drafts/${draft.id}/export-onedrive`,
+        'POST'
+      );
+      if (activeTenderIdRef.current !== targetId) return;
+      const names = res.exported.map(e => e.filename).join(', ');
+      setMessage(`Saved ${names} to OneDrive bid folder (${res.folderPath}).`);
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
+      if (activeTenderIdRef.current === targetId) {
+        setMessage(err?.message || 'Could not save pack to OneDrive folder.');
+      }
+    } finally {
+      if (activeTenderIdRef.current === targetId) setBusyPack(null);
+    }
+  };
+
   const handleRedraftSection = async () => {
     if (!redraftHeading.trim() || !redraftInstructions.trim()) return;
     const targetId = tender.id;
@@ -393,6 +414,7 @@ export function ProposalStudioSection({ tender, onTenderUpdated }: ProposalStudi
           onPromoteCardTypeChange={setPromoteCardType}
           onApproveOutline={draft => void handleApproveOutline(draft)}
           onCreateWorkingCopy={draftId => void handleCreateWorkingCopy(draftId)}
+          onExportOneDrive={draft => void handleExportToOneDrive(draft)}
           onPromote={draft => void handlePromoteDraft(draft)}
         />
       )}

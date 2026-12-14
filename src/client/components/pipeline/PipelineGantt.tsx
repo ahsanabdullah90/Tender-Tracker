@@ -1,6 +1,8 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CalendarPlus } from 'lucide-react';
 import { Tender } from '../../../shared/types';
+import type { TenderMilestone, UpcomingMilestoneItem } from '../../../shared/bidControlTypes';
+import { apiJson } from '../../utils/apiClient';
 import { EmptyState, Panel } from '../../ui';
 import { useTick } from '../../utils/hooks';
 import { DAY, isOutcome, stageOf } from './pipelineModel';
@@ -12,6 +14,7 @@ const formatAxisLabel = (ms: number) => new Date(ms).toLocaleDateString('en-GB',
 
 interface GanttRowProps {
   tender: Tender;
+  milestones?: TenderMilestone[];
   onOpen: (t: Tender) => void;
   onSetResultDate: (tenderId: string, date: string | null) => void;
   pct: (ms: number) => number;
@@ -21,7 +24,7 @@ interface GanttRowProps {
 /** Label column width; rem so it grows with the Display size setting. */
 const GANTT_LABEL_COL = 'grid-cols-[15rem_1fr]';
 
-function GanttRow({ tender: t, onOpen, onSetResultDate, pct, inAxis }: GanttRowProps) {
+function GanttRow({ tender: t, milestones = [], onOpen, onSetResultDate, pct, inAxis }: GanttRowProps) {
   const stage = stageOf(t.pipeline_status)!;
   const [editing, setEditing] = useState(false);
   const skipSave = useRef(false);
@@ -54,6 +57,19 @@ function GanttRow({ tender: t, onOpen, onSetResultDate, pct, inAxis }: GanttRowP
             title={`Closes ${formatAxisLabel(closeAt)}`}
           />
         )}
+        {milestones.map(m => {
+          const ms = new Date(m.due_at).getTime();
+          if (Number.isNaN(ms) || !inAxis(ms)) return null;
+          return (
+            <span
+              key={m.id}
+              data-testid="gantt-milestone-marker"
+              className="absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border border-surface bg-warn"
+              style={{ left: `${pct(ms)}%` }}
+              title={`${m.title} · ${formatAxisLabel(ms)}`}
+            />
+          );
+        })}
         {canSetResult && (
           <div className="absolute right-2 top-1/2 z-20 -translate-y-1/2">
             {editing ? (
@@ -123,6 +139,27 @@ export interface GanttProps {
 
 export function Gantt({ tenders, onOpen, onSetResultDate }: GanttProps) {
   const [weeks, setWeeks] = useState<GanttWeeks>(readGanttWeeks);
+  const [milestonesByTender, setMilestonesByTender] = useState<Map<string, TenderMilestone[]>>(new Map());
+  useEffect(() => {
+    let active = true;
+    apiJson<{ milestones: UpcomingMilestoneItem[] }>('/api/tenders/milestones/upcoming?days=90')
+      .then(res => {
+        if (!active || !Array.isArray(res?.milestones)) return;
+        const grouped = new Map<string, TenderMilestone[]>();
+        for (const item of res.milestones) {
+          const list = grouped.get(item.milestone.tender_id) ?? [];
+          list.push(item.milestone);
+          grouped.set(item.milestone.tender_id, list);
+        }
+        setMilestonesByTender(grouped);
+      })
+      .catch(() => {
+        /* best-effort load; ignore when offline or unmocked */
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
   // Starts on the Monday of the current week.
   const [start] = useState(() => {
     const d = new Date();
@@ -159,7 +196,15 @@ export function Gantt({ tenders, onOpen, onSetResultDate }: GanttProps) {
   }
 
   const row = (t: Tender) => (
-    <GanttRow key={t.id} tender={t} onOpen={onOpen} onSetResultDate={onSetResultDate} pct={pct} inAxis={inAxis} />
+    <GanttRow
+      key={t.id}
+      tender={t}
+      milestones={milestonesByTender.get(t.id)}
+      onOpen={onOpen}
+      onSetResultDate={onSetResultDate}
+      pct={pct}
+      inAxis={inAxis}
+    />
   );
 
   return (

@@ -33,3 +33,5 @@ export { pruneOrphanAgencyNames } from './repositories/agencyHistoryRepo.js';
 export * from './repositories/tenderChatRepo.js';
 export * from './repositories/alertsRepo.js';
 export * from './repositories/alertDecisionsRepo.js';
+export * from './repositories/bidChecklistRepo.js';
+export * from './repositories/bidMilestonesRepo.js';
