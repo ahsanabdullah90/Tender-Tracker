@@ -18,9 +18,9 @@
     "STATUS.md",
     "AGENTS.md"
   ],
-  "state": "waiting",
+  "state": "working",
   "startedAt": "2026-12-14T09:14:13Z",
-  "heartbeatAt": "2026-12-14T09:31:06Z",
+  "heartbeatAt": "2026-12-14T09:32:54Z",
   "link": "",
   "takenOverFrom": null
 }
