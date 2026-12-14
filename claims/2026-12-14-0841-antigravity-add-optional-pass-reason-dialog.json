@@ -1,0 +1,26 @@
+{
+  "id": "2026-12-14-0841-antigravity-add-optional-pass-reason-dialog",
+  "agent": "Antigravity",
+  "agentName": "Antigravity",
+  "task": "Add optional pass reason dialog (chips + note) for Inbox and Pipeline",
+  "branch": "feat/pass-reason-note",
+  "worktree": ".worktrees/feat-pass-reason-note",
+  "areas": [
+    "src/shared/triageTypes.ts",
+    "src/server/db/repositories/tendersRepo.ts",
+    "src/server/routes/tenders.routes.ts",
+    "src/client/components/app/useTenderActions.ts",
+    "src/client/components/inbox",
+    "src/client/components/InboxScreen.tsx",
+    "src/client/components/pipeline",
+    "src/client/components/PipelineScreen.tsx",
+    "tests",
+    "docs",
+    "STATUS.md"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-14T08:41:05Z",
+  "heartbeatAt": "2026-12-14T08:41:05Z",
+  "link": "",
+  "takenOverFrom": null
+}
