@@ -13,6 +13,7 @@ import {
 import { db, BACKUPS_DIR, DB_PATH, FIRM_VAULT_DIR, PROPOSALS_DIR } from '../connection.js';
 import { ensureSearchIndex } from '../searchIndex.js';
 import { SAFETY_DIR, createSafetyBackup, pruneSafetyFolder, writeCompactBundle } from './backupCompactRepo.js';
+import { captureLocalMachineState, restoreLocalMachineState } from './machineSecretsRepo.js';
 import { asErrorLike, reportIgnoredError } from '../../../shared/errors.js';
 
 /** Database backups: compact verified bundles, rotation, the `safety/` folder, listing and one-click restore. */
@@ -239,7 +240,12 @@ function unswapDirectory(liveDir: string, parkedDir: string): void {
  */
 export async function restoreBackupBundle(
   bundleName: string,
-  opts: { postRestore?: () => void; bundlePath?: string } = {}
+  opts: {
+    postRestore?: () => void;
+    bundlePath?: string;
+    safetyLabel?: string;
+    preserveLocalSecrets?: boolean;
+  } = {}
 ): Promise<RestoreBackupResult> {
   if (restoreInProgress) throw new BackupRestoreError('Another restore is already running');
   restoreInProgress = true;
@@ -277,9 +283,10 @@ export async function restoreBackupBundle(
     }
 
     // 3. Safety snapshot of the current state: a compact copy in safety/, plus a full copy for rolling back
+    const localSecrets = opts.preserveLocalSecrets ? captureLocalMachineState(db) : null;
     const rollbackDb = path.resolve(stagingRoot, 'rollback.db');
     await db.backup(rollbackDb);
-    const safety = createSafetyBackup('pre-restore', db);
+    const safety = createSafetyBackup(opts.safetyLabel || 'pre-restore', db);
 
     // 4. Swap
     const parkedVault = path.resolve(stagingRoot, 'previous-firm-vault');
@@ -299,6 +306,7 @@ export async function restoreBackupBundle(
       await overwriteLiveDatabase(stagedDb);
       ensureSearchIndex(db); // backups leave the search index out
       opts.postRestore?.();
+      if (localSecrets) restoreLocalMachineState(localSecrets, db);
     } catch (errCaught) {
       // 5. Roll back
       try {

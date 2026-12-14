@@ -22,7 +22,7 @@ export {
   restoreBackupBundle,
   type BackupInfo
 } from './backupRepo.js';
-export { SAFETY_DIR, createSafetyBackup, pruneSafetyFolder } from './backupCompactRepo.js';
+export { SAFETY_DIR, createSafetyBackup, pruneSafetyFolder, writeCompactBundle } from './backupCompactRepo.js';
 
 /** Valid operator FX range for `usd_to_pkr_rate` (Upgrade 4.2). */
 export const USD_TO_PKR_RATE_MIN = 1;

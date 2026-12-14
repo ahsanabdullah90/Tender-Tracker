@@ -130,6 +130,11 @@
 
 ### Version 1.9.0 (November 13 – December 14, 2026)
 
+- **Phase 0B: OneDrive machine-to-machine snapshot sync (December 14, 2026, branch `feat/phase-0b-onedrive-sync`, merged into `main` 2026-12-14)**:
+  - **Shared snapshot transport (`onedriveSync.ts`, `onedriveSyncTypes.ts`, `systemSyncRoutes.ts`)**: Added Push/Pull of compact `VACUUM INTO` bundles (DB + Firm Vault + proposals + `sync-manifest.json`, keeping latest + 3 rollback copies) via `<OneDrive>\DNK Work\Tender Tracker Sync\`, plus optional post-scan auto-push (`scheduler.ts`).
+  - **Per-machine DPAPI secret preservation (`machineSecretsRepo.ts`, `backupRepo.ts`)**: Pulling a snapshot takes a `pre-sync` safety backup, preserves local DPAPI-sealed API keys, `sync_machine_id`, `sync_auto_push_on_scan`, `bid_folders_root`, `bid_folders_enabled`, and `portal_health` credentials, rebuilds `tenders_fts`, and gates overwrite with a `409 SYNC_LOCAL_CHANGES` confirmation prompt when local changes are newer than `sync_last_pull_at`.
+  - **UI & startup notice (`OneDriveSyncSection.tsx`, `DataTab.tsx`, `App.tsx`)**: Added **Machine-to-machine snapshot sync** in **Settings → Data → OneDrive** and a startup update `Notice` banner when another machine pushes a newer snapshot.
+
 - **Optional Pass reason chips & note (December 14, 2026, branch `feat/pass-reason-note`, merged into `main` 2026-12-14)**:
   - Unified `PassConfirmModal.tsx` across both Inbox and Pipeline (`InboxScreen.tsx`, `PipelineScreen.tsx`, `useInboxTriage.ts`) with non-compulsory quick-pick chips (`PASS_REASON_PRESETS` in `src/shared/triageTypes.ts`) and an optional custom note textarea (`Enter` passes immediately without a note).
   - Updated `updateTenderStatus` (`tendersRepo.ts`) and `PATCH /api/tenders/:id/status` (`tenders.routes.ts`) to accept optional `pass_reason`, append `Passed reason: ...` to `status_notes` without overwriting existing operator notes, record it in `pipeline_audit_logs.notes`, and surface it in **Pipeline → Passed and archived** (`PipelineArchivePanel.tsx`).

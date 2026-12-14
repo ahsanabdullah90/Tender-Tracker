@@ -19,6 +19,7 @@ export * from './repositories/tenderFitRepo.js';
 export * from './repositories/fitScorecardRepo.js';
 export * from './repositories/keywordHealthRepo.js';
 export * from './repositories/systemRepo.js';
+export * from './repositories/machineSecretsRepo.js';
 export { memoizeUntilWrite } from './repositories/appSettingsRepo.js';
 export * from './repositories/aiConnectionsRepo.js';
 export * from './repositories/aiConfigRepo.js';
