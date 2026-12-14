@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-14T12:26:39Z claim Claude `2026-12-14-1226-claude-stage-folders-applied-submitted`: Stage folders: Applied->Submitted, Cancelled result, no rename on move (also edits bidFolder* server files outside Antigravity's work, Ahsan OK'd 12:26Z) (branch feat/submitted-stage-folder) [src/client/components/pipeline, src/client/components/inbox, src/client/utils/format.ts, src/client/components/PipelineScreen.tsx]
 - 2026-12-14T12:26:24Z release Antigravity `2026-12-14-1106-antigravity-phase-1a-firm-vault-onedrive-bul`: Phase 1A: Firm Vault OneDrive Bulk Import & 5-Pillar Readiness Checklist (branch feat/phase-1a-vault-onboarding) (merged into main)
 - 2026-12-14T11:30:29Z release Claude `2026-12-14-1122-claude-fix-failing-ci-on-main-agent-boa`: Fix failing CI on main (agent-board test order, a11y contrast) (branch fix/ci-main) (merged into main)
 - 2026-12-14T11:22:32Z claim Claude `2026-12-14-1122-claude-fix-failing-ci-on-main-agent-boa`: Fix failing CI on main (agent-board test order, a11y contrast) (branch fix/ci-main) [scripts/agent-board, src/client/index.css]

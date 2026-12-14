@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-14-1226-claude-stage-folders-applied-submitted",
+  "agent": "Claude",
+  "agentName": "Update OneDrive stage folder rules",
+  "task": "Stage folders: Applied->Submitted, Cancelled result, no rename on move (also edits bidFolder* server files outside Antigravity's work, Ahsan OK'd 12:26Z)",
+  "branch": "feat/submitted-stage-folder",
+  "worktree": ".worktrees/feat-submitted-stage-folder",
+  "areas": [
+    "src/client/components/pipeline",
+    "src/client/components/inbox",
+    "src/client/utils/format.ts",
+    "src/client/components/PipelineScreen.tsx"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-14T12:26:37Z",
+  "heartbeatAt": "2026-12-14T12:26:37Z",
+  "link": "https://claude.ai/code/project/chan_01PcH8KDoYzKgKLvh9Joc8uH?thread=cmsg_01PcH8KDoYzKgKLvh9Joc8uHQcKCyjUhPrkSXMxhgKdXom",
+  "takenOverFrom": null
+}
