@@ -51,6 +51,17 @@ export function createSslTolerantDispatcher(): UndiciAgent {
 export const sslTolerantDispatcher = createSslTolerantDispatcher();
 
 /**
+ * Shared keep-alive Undici dispatcher for UNGM (`www.ungm.org`), which occasionally drops cold
+ * TCP SYNs: a 10s connect timeout fails fast for retries while keep-alive reuses warm sockets
+ * across listing search, detail enrichment, and document downloads.
+ */
+export const ungmKeepAliveDispatcher = new UndiciAgent({
+  connect: { timeout: 10_000 },
+  keepAliveTimeout: 60_000,
+  keepAliveMaxTimeout: 120_000
+});
+
+/**
  * Adds an undici `dispatcher` to global `fetch` options. Node's fetch honours it at runtime, but the
  * `undici` package's Agent and the `undici-types` Dispatcher bundled with @types/node are nominally
  * different types, so the join is made here once instead of at every call site.

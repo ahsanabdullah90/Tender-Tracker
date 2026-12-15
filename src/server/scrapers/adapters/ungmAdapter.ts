@@ -1,9 +1,9 @@
 import * as cheerio from 'cheerio';
-import { Agent, fetch as ufetch } from 'undici';
 import type { ScanDepth } from '../../../shared/types.js';
 import { asErrorLike, httpStatusError } from '../../../shared/errors.js';
 import { isUngmDetailDiscoveryUrl } from '../../domain/detailDiscovery.js';
 import type { PortalDefinition } from '../../domain/portalList.js';
+import { fetchWithDispatcher, ungmKeepAliveDispatcher } from '../../domain/tlsTransport.js';
 import { PASSIVE_SLOW_HTML_MS, reportNetworkOutcome } from '../../services/networkMonitor.js';
 import type { RawScrapedItem, ScrapeResult } from '../parserHelpers.js';
 import {
@@ -35,22 +35,20 @@ interface UngmSession {
   pakistanCountryId: string;
 }
 
-function createUngmDispatcher(): Agent {
-  return new Agent({ connect: { timeout: 25_000 } });
-}
-
 async function fetchUngmText(
-  dispatcher: Agent,
   url: string,
-  init: Parameters<typeof ufetch>[1],
+  init: Omit<RequestInit, 'dispatcher'>,
   timeoutMs: number
 ): Promise<{ status: number; text: string; setCookies: string[] }> {
   const startedAt = Date.now();
-  const res = await ufetch(url, {
-    ...init,
-    dispatcher,
-    signal: AbortSignal.timeout(timeoutMs)
-  });
+  const res = await fetchWithDispatcher(
+    url,
+    {
+      ...init,
+      signal: AbortSignal.timeout(timeoutMs)
+    },
+    ungmKeepAliveDispatcher
+  );
 
   if (!res.ok) {
     throw httpStatusError(`UNGM HTTP ${res.status}`, res.status);
@@ -66,11 +64,10 @@ async function fetchUngmText(
   return { status: res.status, text, setCookies };
 }
 
-async function bootstrapUngmSession(dispatcher: Agent, timeoutMs: number): Promise<UngmSession> {
+async function bootstrapUngmSession(timeoutMs: number): Promise<UngmSession> {
   const res = await withRetry(
     () =>
       fetchUngmText(
-        dispatcher,
         UNGM_NOTICE_URL,
         {
           method: 'GET',
@@ -81,7 +78,7 @@ async function bootstrapUngmSession(dispatcher: Agent, timeoutMs: number): Promi
         },
         timeoutMs
       ),
-    { maxRetries: 2, isTransient: isTransientFetchError, delayMs: attempt => 400 * attempt }
+    { maxRetries: 3, isTransient: isTransientFetchError, delayMs: attempt => 300 * attempt }
   );
 
   const cookies = res.setCookies
@@ -93,12 +90,7 @@ async function bootstrapUngmSession(dispatcher: Agent, timeoutMs: number): Promi
   return { cookies, token, pakistanCountryId };
 }
 
-async function fetchUngmSearchPage(
-  dispatcher: Agent,
-  session: UngmSession,
-  pageIndex: number,
-  timeoutMs: number
-): Promise<string> {
+async function fetchUngmSearchPage(session: UngmSession, pageIndex: number, timeoutMs: number): Promise<string> {
   const payload = {
     PageIndex: pageIndex,
     PageSize: UNGM_PAGE_SIZE,
@@ -126,7 +118,6 @@ async function fetchUngmSearchPage(
   const res = await withRetry(
     () =>
       fetchUngmText(
-        dispatcher,
         UNGM_SEARCH_URL,
         {
           method: 'POST',
@@ -146,7 +137,7 @@ async function fetchUngmSearchPage(
         },
         timeoutMs
       ),
-    { maxRetries: 2, isTransient: isTransientFetchError, delayMs: attempt => 400 * attempt }
+    { maxRetries: 3, isTransient: isTransientFetchError, delayMs: attempt => 300 * attempt }
   );
 
   return res.text;
@@ -167,53 +158,48 @@ export async function scrapeUngmPortal(
   const depth: ScanDepth = options?.depth === 'deep' ? 'deep' : 'quick';
   const maxPages = resolvePaginationMaxPages(portal, depth, 2);
   const timeoutMs = options?.timeoutMs ?? 30_000;
-  const dispatcher = createUngmDispatcher();
 
-  try {
-    const session = await bootstrapUngmSession(dispatcher, timeoutMs);
-    const allItems: RawScrapedItem[] = [];
-    const seenKeys = new Set<string>();
-    let pagesScanned = 0;
+  const session = await bootstrapUngmSession(timeoutMs);
+  const allItems: RawScrapedItem[] = [];
+  const seenKeys = new Set<string>();
+  let pagesScanned = 0;
 
-    for (let pageIndex = 0; pageIndex < maxPages; pageIndex++) {
-      let html: string;
-      try {
-        html = await fetchUngmSearchPage(dispatcher, session, pageIndex, timeoutMs);
-      } catch (errCaught) {
-        const err = asErrorLike(errCaught);
-        if (pagesScanned > 0) {
-          console.warn(
-            `[UNGM] Stopping pagination on page ${pageIndex + 1} after collecting ${allItems.length} item(s): ${err?.message || err}`
-          );
-          break;
-        }
-        throw err;
+  for (let pageIndex = 0; pageIndex < maxPages; pageIndex++) {
+    let html: string;
+    try {
+      html = await fetchUngmSearchPage(session, pageIndex, timeoutMs);
+    } catch (errCaught) {
+      const err = asErrorLike(errCaught);
+      if (pagesScanned > 0) {
+        console.warn(
+          `[UNGM] Stopping pagination on page ${pageIndex + 1} after collecting ${allItems.length} item(s): ${err?.message || err}`
+        );
+        break;
       }
-
-      pagesScanned++;
-      const $ = cheerio.load(html);
-      const rawRowCount = $('.tableRow.dataRow, .ungm-list-item, div[data-noticeid]').length;
-      if (rawRowCount === 0) break;
-
-      const parsed = parseUngmSearchRows($, portal, { skipUndp: true });
-      const pageItems: RawScrapedItem[] = [];
-      for (const item of parsed) {
-        const key = (item.directUrl || item.referenceNo || item.title).toLowerCase();
-        if (seenKeys.has(key)) continue;
-        seenKeys.add(key);
-        pageItems.push(item);
-      }
-
-      allItems.push(...pageItems);
-
-      if (rawRowCount < UNGM_PAGE_SIZE) break;
-      if (shouldEarlyStopKnownPage(pageItems, options?.knownMap)) break;
+      throw err;
     }
 
-    return { items: allItems, hitlRequired: false, pagesScanned };
-  } finally {
-    await dispatcher.close();
+    pagesScanned++;
+    const $ = cheerio.load(html);
+    const rawRowCount = $('.tableRow.dataRow, .ungm-list-item, div[data-noticeid]').length;
+    if (rawRowCount === 0) break;
+
+    const parsed = parseUngmSearchRows($, portal, { skipUndp: true });
+    const pageItems: RawScrapedItem[] = [];
+    for (const item of parsed) {
+      const key = (item.directUrl || item.referenceNo || item.title).toLowerCase();
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      pageItems.push(item);
+    }
+
+    allItems.push(...pageItems);
+
+    if (rawRowCount < UNGM_PAGE_SIZE) break;
+    if (shouldEarlyStopKnownPage(pageItems, options?.knownMap)) break;
   }
+
+  return { items: allItems, hitlRequired: false, pagesScanned };
 }
 
 export const ungmAdapter: PortalAdapter = {
@@ -245,16 +231,11 @@ export const ungmAdapter: PortalAdapter = {
     const detailUrl = `${UNGM_BASE}/Public/Notice/${noticeId}`;
     let html: string;
     if (ctx.usingRealTransport) {
-      const dispatcher = createUngmDispatcher();
-      try {
-        const res = await withRetry(
-          () => fetchUngmText(dispatcher, detailUrl, { method: 'GET', headers: { 'User-Agent': UNGM_UA } }, 30_000),
-          { maxRetries: 2, isTransient: isTransientFetchError, delayMs: attempt => 400 * attempt }
-        );
-        html = res.text;
-      } finally {
-        await dispatcher.close();
-      }
+      const res = await withRetry(
+        () => fetchUngmText(detailUrl, { method: 'GET', headers: { 'User-Agent': UNGM_UA } }, 30_000),
+        { maxRetries: 3, isTransient: isTransientFetchError, delayMs: attempt => 300 * attempt }
+      );
+      html = res.text;
     } else {
       html = await ctx.fetchHtml(detailUrl);
     }

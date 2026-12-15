@@ -1,7 +1,8 @@
 import * as cheerio from 'cheerio';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isUngmDetailDiscoveryUrl } from '../../src/server/domain/detailDiscovery.js';
 import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
+import { fetchFileBuffer, isUngmDownloadUrl } from '../../src/server/services/dossierManager.js';
 import {
   extractUngmPakistanCountryId,
   extractUngmVerificationToken,
@@ -129,5 +130,52 @@ describe('ungmAdapter & ungmParsing', () => {
         'ungm'
       )
     ).toBe(false);
+  });
+
+  describe('UNGM dossier download transport', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('matches only UNGM DownloadDocument URLs', () => {
+      expect(
+        isUngmDownloadUrl('https://www.ungm.org/Public/Notice/DownloadDocument?noticeId=325738&documentId=2162376')
+      ).toBe(true);
+      expect(isUngmDownloadUrl('https://www.ungm.org/Public/Notice/325738')).toBe(false);
+      expect(isUngmDownloadUrl('https://example.com/Public/Notice/DownloadDocument?noticeId=1&documentId=2')).toBe(
+        false
+      );
+    });
+
+    it('retries transient ETIMEDOUT failures and rejects HTML payloads', async () => {
+      const pdfBytes = Buffer.from('%PDF-1.4 sample UNGM RFP content');
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockRejectedValueOnce(new Error('connect ETIMEDOUT 34.111.113.42:443'))
+        .mockResolvedValueOnce(
+          new Response(pdfBytes, {
+            status: 200,
+            headers: {
+              'content-type': 'application/pdf',
+              'content-disposition': 'attachment; filename="notice.pdf"'
+            }
+          })
+        );
+
+      const url = 'https://www.ungm.org/Public/Notice/DownloadDocument?noticeId=325738&documentId=2162376';
+      const buf = await fetchFileBuffer(url);
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(buf.toString('utf8')).toContain('%PDF-1.4');
+      expect(buf.contentType).toBe('application/pdf');
+      expect(buf.contentDisposition).toContain('notice.pdf');
+
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+        new Response('<html><body>Login required</body></html>', {
+          status: 200,
+          headers: { 'content-type': 'text/html; charset=utf-8' }
+        })
+      );
+      await expect(fetchFileBuffer(url)).rejects.toThrow(/HTML/i);
+    });
   });
 });
