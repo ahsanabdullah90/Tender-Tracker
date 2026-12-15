@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-15T07:22:18Z claim Antigravity `2026-12-15-0722-antigravity-share-keep-alive-ungm-dispatcher`: Share keep-alive UNGM dispatcher across adapter and dossier downloads (branch fix/ungm-keepalive) [src/server/domain/tlsTransport.ts, src/server/scrapers/adapters/ungmAdapter.ts, src/server/services/dossierManager.ts, tests/scraper/ungm-adapter.test.ts, docs/05-portals-and-scraping.md, STATUS.md]
 - 2026-12-15T07:09:46Z release Antigravity `2026-12-15-0650-antigravity-implement-pakistan-filtered-http`: Implement Pakistan-filtered HTTP UNGM adapter (branch feat/ungm-http-adapter) (merged into main)
 - 2026-12-15T06:50:16Z claim Antigravity `2026-12-15-0650-antigravity-implement-pakistan-filtered-http`: Implement Pakistan-filtered HTTP UNGM adapter (branch feat/ungm-http-adapter) [src/server/domain, src/server/scrapers/adapters, tests, docs, STATUS.md]
 - 2026-12-14T20:10:05Z release Claude `2026-12-14-1226-claude-stage-folders-applied-submitted`: Stage folders: Applied->Submitted, Cancelled result, no rename on move (also edits bidFolder* server files outside Antigravity's work, Ahsan OK'd 12:26Z) (branch feat/submitted-stage-folder) (merged into main)
