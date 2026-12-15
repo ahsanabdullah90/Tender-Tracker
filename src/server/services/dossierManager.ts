@@ -26,6 +26,8 @@ import { maxFileBytes } from './ingestBudget.js';
 import {
   sslTolerantAgent,
   legacySslTolerantAgent,
+  ungmKeepAliveDispatcher,
+  fetchWithDispatcher,
   isTlsFallbackError,
   isStrictTlsHandshakeError,
   isLegacyTlsHost,
@@ -198,6 +200,74 @@ export function saveManualDossier(
   };
 }
 
+export function isUngmDownloadUrl(url: string): boolean {
+  return /^https?:\/\/(?:www\.)?ungm\.org\/Public\/Notice\/DownloadDocument\b/i.test(url);
+}
+
+async function downloadUngmDocumentBuffer(
+  url: string,
+  cookie?: string,
+  options?: DownloadDossierOptions
+): Promise<DownloadedBuffer> {
+  const limitBytes = options?.maxBytes ?? maxFileBytes();
+  const totalTimeoutMs = options?.timeoutMs ?? 45_000;
+  const maxRetries = 3;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    if (options?.signal?.aborted) {
+      throw new Error('File download aborted');
+    }
+    const timeoutSignal = AbortSignal.timeout(totalTimeoutMs);
+    const signal = options?.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal;
+    try {
+      const res = await fetchWithDispatcher(
+        url,
+        {
+          method: 'GET',
+          headers: {
+            'User-Agent':
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+            Accept: 'application/pdf,application/octet-stream,image/*,*/*;q=0.8',
+            Referer: options?.referer || 'https://www.ungm.org/Public/Notice',
+            ...(cookie ? { Cookie: cookie } : {})
+          },
+          signal
+        },
+        ungmKeepAliveDispatcher
+      );
+
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status} loading file`);
+      }
+
+      const contentType = res.headers.get('content-type') || '';
+      const contentDisposition = res.headers.get('content-disposition') || '';
+      if (isHtmlContent(Buffer.alloc(0), contentType)) {
+        throw new Error('Downloaded file is HTML (text/html), not a valid document');
+      }
+
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (limitBytes > 0 && buf.length > limitBytes) {
+        throw new Error(`File size (${buf.length} bytes) exceeds maximum limit (${limitBytes} bytes)`);
+      }
+      if (isHtmlContent(buf, contentType)) {
+        throw new Error('Downloaded file content is HTML, not a valid document');
+      }
+      return withDownloadMeta(buf, { contentType, contentDisposition });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const isTransient =
+        !options?.signal?.aborted &&
+        (isTransientNetworkError(err) || /ETIMEDOUT|UND_ERR_CONNECT_TIMEOUT|ECONNRESET|fetch failed/i.test(msg));
+      if (!isTransient || attempt >= maxRetries) {
+        throw err;
+      }
+      await new Promise(resolve => setTimeout(resolve, 300 * (attempt + 1)));
+    }
+  }
+  throw new Error('UNGM download failed after retries');
+}
+
 export function fetchFileBuffer(
   url: string,
   cookie?: string,
@@ -210,6 +280,9 @@ export function fetchFileBuffer(
   }
   if (isUndpSharepointDownloadUrl(url)) {
     return downloadUndpSharepointFileBuffer(url, options);
+  }
+  if (isUngmDownloadUrl(url)) {
+    return downloadUngmDocumentBuffer(url, cookie, options);
   }
   return new Promise((resolve, reject) => {
     if (options?.signal?.aborted) {
