@@ -51,7 +51,7 @@ const synthetic = ['punjab_eproc', 'sppra', 'gilgit', 'ajk_ppra', 'tender_servic
 const NOT_COVERED: Record<string, string> = {
   kppra:
     'JSON API-backed (EPADS via sppraApi.ts, plus kpApi.ts): tested in tests/unit/sppra-api.test.ts and tests/scraper/kp-api.test.ts',
-  ungm: 'JavaScript-rendered: needs the Playwright tier, not plain HTTP',
+  ungm: 'HTTP Search API-backed (ungmAdapter.ts): tested in tests/scraper/ungm-adapter.test.ts',
   worldbank: 'JSON API-backed (worldbankAdapter.ts): tested in tests/scraper/worldbank-adapter.test.ts',
   akrsp: 'WordPress REST JSON (akrspAdapter.ts): tested in tests/scraper/akrsp-adapter.test.ts'
 };

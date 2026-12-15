@@ -50,6 +50,13 @@ export function isWorldBankDetailDiscoveryUrl(url: string, portalId?: string | n
   return portalId === 'worldbank' && /\/procurement-detail\/[A-Z0-9]+/i.test(url);
 }
 
+export function isUngmDetailDiscoveryUrl(url: string, portalId?: string | null): boolean {
+  if (!isHttpUrl(url) || isDirectDocumentUrl(url)) return false;
+  if (/\/Public\/Notice\/DownloadDocument\b/i.test(url)) return false;
+  if (/ungm\.org\/Public\/Notice\/\d+/i.test(url)) return true;
+  return portalId === 'ungm' && /\/Public\/Notice\/\d+/i.test(url);
+}
+
 function isSppraDetailDiscoveryUrl(url: string, portalId?: string | null): boolean {
   if (!isHttpUrl(url) || isDirectDocumentUrl(url)) return false;
   return (portalId === 'sppra' || /eprocure\.gov\.pk/i.test(url)) && /[?&]pdid=\d+/i.test(url);
@@ -95,6 +102,7 @@ export function isDetailPageDiscoveryUrl(url?: string | null, portalId?: string 
   if (isTenderServicesDetailDiscoveryUrl(url, portalId)) return true;
   if (isUndpDetailDiscoveryUrl(url, portalId)) return true;
   if (isWorldBankDetailDiscoveryUrl(url, portalId)) return true;
+  if (isUngmDetailDiscoveryUrl(url, portalId)) return true;
   if (isSppraDetailDiscoveryUrl(url, portalId)) return true;
   if (isGbppraDetailDiscoveryUrl(url, portalId)) return true;
   if (isKpTevtaDetailDiscoveryUrl(url, portalId)) return true;

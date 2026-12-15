@@ -1,7 +1,8 @@
 import * as cheerio from 'cheerio';
 import { ScrapeResult, sanitizeScrapedItems } from '../parserHelpers.js';
 import { detectHtmlAccessBlock } from './guards.js';
-import { fdeAdapter, psdfAdapter, ungmAdapter } from './agencyAdapters.js';
+import { fdeAdapter, psdfAdapter } from './agencyAdapters.js';
+import { ungmAdapter } from './ungmAdapter.js';
 import { kptevtaAdapter } from './kptevtaAdapter.js';
 import { bppraAdapter } from './bppraAdapter.js';
 import { gbppraAdapter } from './gbppraAdapter.js';
