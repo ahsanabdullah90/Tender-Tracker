@@ -11,7 +11,6 @@ import {
   stripLiteralHtmlTags,
   collectRowAttachments
 } from '../parserHelpers.js';
-import { CLOSED_STATUS_RE } from '../scraperUtils.js';
 import type { PortalAdapter } from './types.js';
 
 export const fdeAdapter: PortalAdapter = {
@@ -165,57 +164,5 @@ export const psdfAdapter: PortalAdapter = {
     });
 
     return { matched: true, items, stopOnEmpty: true, sanitize: true };
-  }
-};
-
-export const ungmAdapter: PortalAdapter = {
-  portalIds: ['ungm'],
-  parseHtml($, portal) {
-    // 3d-2. Structured UNGM Notice Rows (.tableRow.dataRow, .ungm-list-item, div[data-noticeid])
-    if ($('.tableRow.dataRow, .ungm-list-item, div[data-noticeid]').length === 0) {
-      return { matched: false, items: [] };
-    }
-
-    const items: RawScrapedItem[] = [];
-    $('.tableRow.dataRow, .ungm-list-item, div[data-noticeid]').each((_, el) => {
-      const noticeLink = $(el).find('a[href*="/Public/Notice/"]').first();
-      const title = (
-        noticeLink.find('.ungm-title').text() ||
-        noticeLink.text() ||
-        $(el).find('.ungm-title, .resultTitle').text()
-      )
-        .replace(/\s+/g, ' ')
-        .trim();
-      if (!title || title.length <= 5) return;
-      if (isNonBidEvaluationOrPlanTitle(title)) return;
-
-      const noticeId = $(el).attr('data-noticeid');
-      const href = noticeLink.attr('href') || (noticeId ? `/Public/Notice/${noticeId}` : undefined);
-      const directUrl = resolvePortalUrl(href, portal);
-      const rowText = $(el).text().replace(/\s+/g, ' ').trim();
-      if (CLOSED_STATUS_RE.test(rowText)) return;
-      const { publishDate, closingDate } = extractDatesFromText(rowText);
-
-      const cells = $(el).find('.tableCell');
-      const refText = cells.length >= 6 ? $(cells[5]).text().replace(/\s+/g, ' ').trim() : undefined;
-      const agencyText = cells.length >= 4 ? $(cells[3]).text().replace(/\s+/g, ' ').trim() : undefined;
-
-      items.push({
-        referenceNo:
-          (refText && refText.length >= 3 && refText.length <= 40 ? refText : undefined) || extractRefFromText(rowText),
-        title,
-        organization:
-          agencyText && agencyText.length >= 2 && agencyText.length <= 60
-            ? `${agencyText} (${portal.name})`
-            : portal.name,
-        directUrl,
-        publishDate: publishDate || undefined,
-        closingDate,
-        description: cleanRowSummary(rowText, title, $(el)),
-        attachmentUrls: collectRowAttachments($, el, portal)
-      });
-    });
-
-    return { matched: true, items, stopOnEmpty: false, sanitize: true };
   }
 };

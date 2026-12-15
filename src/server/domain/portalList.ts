@@ -243,15 +243,15 @@ export const PORTAL_DEFINITIONS: PortalDefinition[] = [
     id: 'ungm',
     name: 'United Nations Global Marketplace (UNGM)',
     category: 'Multilateral',
-    tier: 'playwright',
+    tier: 'http',
     baseUrl: 'https://www.ungm.org',
     tendersUrl: 'https://www.ungm.org/Public/Notice',
     fileCode: 'UNGM',
-    description: 'UN agencies global procurement with rich filters (1,700+ live notices)',
+    description: 'UN agencies procurement for Pakistan operations (ILO, FAO, UNICEF, UNESCO, WFP, WHO, UNOPS, etc.)',
     defaultKeywords: ['education', 'clean energy', 'rehabilitation', 'advocacy campaign'],
     accessMode: 'public',
-    verifiedStatus: 'Working — 1,700+ live notices',
-    pagination: { kind: 'query', param: 'page', maxPages: 3, quickMaxPages: 2, deepMaxPages: 5 }
+    verifiedStatus: 'Working — Pakistan-filtered HTTP Search API',
+    pagination: { kind: 'query', param: 'page', maxPages: 4, quickMaxPages: 2, deepMaxPages: 6 }
   },
   {
     id: 'giz',
