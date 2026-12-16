@@ -2,6 +2,8 @@
 
 Newest first.
 
+- 2026-12-16T10:53:46Z release Claude `2026-12-16-1038-claude-merging-p1b-eligibility`: merging p1b-eligibility (branch merge-lock)
+- 2026-12-16T10:53:45Z release Claude `2026-12-16-1017-claude-worker-1-phase-1b-automated-rfp`: Worker 1: Phase 1B automated RFP eligibility and JV gate (branch w1/p1b-eligibility) (merged into main)
 - 2026-12-16T10:39:04Z claim Claude `2026-12-16-1038-claude-worker-3-f2-6-flaky-bid-folder-t`: Worker 3: F2-6 flaky bid-folder test (branch w3/f2-6-flaky-test) [tests/unit/bid-folder-stages.test.ts]
 - 2026-12-16T10:38:22Z claim Claude `2026-12-16-1038-claude-merging-p1b-eligibility`: merging p1b-eligibility (branch merge-lock) [main-merge]
 - 2026-12-16T10:38:08Z release Claude `2026-12-16-1028-claude-merging-d-6`: merging D-6 (branch merge-lock)
