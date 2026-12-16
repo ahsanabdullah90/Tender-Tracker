@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T10:16:25Z claim Claude `2026-12-16-1016-claude-merging-c3`: merging C3 (branch merge-lock) [main-merge]
 - 2026-12-16T10:16:12Z release Claude `2026-12-16-1010-claude-merging-c2`: merging C2 (branch merge-lock)
 - 2026-12-16T10:16:12Z release Claude `2026-12-16-0959-claude-worker-1-c2-vault-import-as-a-ba`: Worker 1: C2 Vault import as a background task (F-8, D6-3) (branch w1/c2-vault-import) (merged into main)
 - 2026-12-16T10:10:48Z claim Claude `2026-12-16-1010-claude-merging-c2`: merging C2 (branch merge-lock) [main-merge]
