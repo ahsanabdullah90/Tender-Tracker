@@ -81,18 +81,18 @@ describe('backup rotation (daily 7 / weekly 4 / monthly 6)', () => {
   });
 });
 
-describe('safety retention (90 days, at most 10)', () => {
-  it('drops copies older than 90 days', () => {
+describe('safety retention (30 days, at most 5)', () => {
+  it('drops copies older than 30 days', () => {
     const items = [
-      { name: 'a.zip', time: NOW - 91 * DAY },
-      { name: 'b.zip', time: NOW - 89 * DAY }
+      { name: 'a.zip', time: NOW - 31 * DAY },
+      { name: 'b.zip', time: NOW - 29 * DAY }
     ];
     expect(selectSafetyToDelete(items, NOW)).toEqual(['a.zip']);
   });
 
-  it('drops the oldest beyond the newest 10', () => {
-    const items = Array.from({ length: 13 }, (_, i) => ({ name: `s${i}.zip`, time: NOW - i * DAY }));
-    expect(selectSafetyToDelete(items, NOW).sort()).toEqual(['s10.zip', 's11.zip', 's12.zip']);
+  it('drops the oldest beyond the newest 5', () => {
+    const items = Array.from({ length: 8 }, (_, i) => ({ name: `s${i}.zip`, time: NOW - i * DAY }));
+    expect(selectSafetyToDelete(items, NOW).sort()).toEqual(['s5.zip', 's6.zip', 's7.zip']);
   });
 });
 
