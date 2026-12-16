@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T09:57:55Z release Claude `2026-12-16-0953-claude-merging-d7-2`: merging D7-2 (branch merge-lock)
 - 2026-12-16T09:57:41Z release Claude `2026-12-16-0949-claude-worker-1-d7-2-document-drain-sta`: Worker 1: D7-2 document drain stall (branch w1/d72-drain) (merged into main)
 - 2026-12-16T09:53:23Z claim Claude `2026-12-16-0953-claude-merging-d7-2`: merging D7-2 (branch merge-lock) [main-merge]
 - 2026-12-16T09:53:18Z release Claude `2026-12-16-0948-claude-merging-search-fallback-null`: merging search-fallback-null (branch merge-lock)
