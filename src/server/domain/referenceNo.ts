@@ -114,7 +114,25 @@ export function normalizeReferenceNo(ref?: string | null): string | null {
  * own (at least 8 alphanumeric chars, >= 2 digits, >= 2 letters).
  */
 export function isStrongNormalizedReference(norm: string): boolean {
+  if (isGenericOrCitationReference(norm)) return false;
   return norm.length >= 8 && (norm.match(/\d/g) || []).length >= 2 && (norm.match(/\p{L}/gu) || []).length >= 2;
+}
+
+/** Words that name a kind of document, not an agency ("Tender Notice 2026", "Tender No. 5/2026"). */
+const GENERIC_REFERENCE_WORDS =
+  /^(?:tender|tenders|notice|nit|rfp|rfq|rfi|ifb|eoi|bid|bids|bidding|invitation|quotation|enquiry|inquiry|reference|ref|number|no|sr|serial|advertisement|ad|for|of|and|the|supply|work|works|procurement|purchase|e|epads|epadspunjab)+\d{0,6}$/;
+
+/** A rule, act or system cited in the text ("SPP Rules-2010", "PPRA Rules-2004", "KPPRA-2014", "E-PADS/2026"). */
+const CITATION_REFERENCE =
+  /^(?:[a-z]*(?:rules?|act|ordinance|regulations?|policy|guidelines?|manual)[a-z]*\d{4}|(?:e?pads|[a-z]?ppra|kppra|sppra|bppra|ppr|spp|ppra)\d{4})$/;
+
+/**
+ * True for a reference that names no agency: only document-type words plus a number or year, or a
+ * citation of a procurement rule or system. Such text appears on unrelated tenders, so it never
+ * identifies a tender on its own (D3-1).
+ */
+export function isGenericOrCitationReference(norm: string): boolean {
+  return GENERIC_REFERENCE_WORDS.test(norm) || CITATION_REFERENCE.test(norm);
 }
 
 /**

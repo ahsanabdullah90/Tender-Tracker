@@ -14,6 +14,31 @@ import {
 import type { PortalAdapter } from './types.js';
 
 /**
+ * The text of the card around a link: the nearest ancestor whose text names a "Submission Date" (PSEB
+ * cards nest the button in several empty containers), else the nearest container (D7-4).
+ */
+function cardTextFor($: cheerio.CheerioAPI, aEl: Parameters<cheerio.CheerioAPI>[0]): string {
+  let node = $(aEl);
+  for (let depth = 0; depth < 10; depth++) {
+    node = node.parent();
+    if (!node.length) break;
+    const text = node.text().replace(/\s+/g, ' ').trim();
+    if (text.length > 600) break;
+    if (/submission\s+date/i.test(text)) return text;
+  }
+  return $(aEl).closest('.e-con, tr, article, li, div').text().replace(/\s+/g, ' ').trim();
+}
+
+/** "Submission Date: 2026-12-28 Submission Time: 15:00" (Pakistan time) as an ISO instant; a date alone gets the default. */
+function parseSubmissionDateTime(text: string): string | null {
+  const date = text.match(/submission\s+date\s*:?\s*(\d{4}-\d{2}-\d{2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{4})/i);
+  if (!date) return null;
+  const time = text.match(/submission\s+time\s*:?\s*(\d{1,2}:\d{2})(?:\s*([ap])\.?m)?/i);
+  const raw = time ? `${date[1]} ${time[1]}${time[2] ? ` ${time[2].toUpperCase()}M` : ''}` : date[1];
+  return parseDateString(raw);
+}
+
+/**
  * Parses standard HTML tables, Drupal/NinjaTable/GridView listings, and Elementor/WordPress PDF links.
  */
 function parseGenericPortalHtml($: cheerio.CheerioAPI, portal: PortalDefinition): RawScrapedItem[] {
@@ -158,8 +183,10 @@ function parseGenericPortalHtml($: cheerio.CheerioAPI, portal: PortalDefinition)
 
       seenUrls.add(fullUrl);
 
-      const containerText = $(aEl).closest('.e-con, tr, article, li, div').text().replace(/\s+/g, ' ').trim();
-      const { publishDate, closingDate } = extractDatesFromText(containerText);
+      const containerText = cardTextFor($, aEl);
+      const submission = parseSubmissionDateTime(containerText);
+      const { publishDate, closingDate: textClosing } = extractDatesFromText(containerText);
+      const closingDate = submission ?? textClosing;
 
       items.push({
         referenceNo: extractRefFromText(title),

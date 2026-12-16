@@ -177,14 +177,29 @@ export function findReferenceNumber(text: string): string | null {
   return null;
 }
 
+const UNIT_FACTOR: Record<string, number> = { million: 1e6, m: 1e6, lac: 1e5, lakh: 1e5, crore: 1e7 };
+
+/**
+ * A figure that follows "% of the estimated cost", or sits in a sentence about bid security, earnest
+ * money, a tender fee or a guarantee, is a deposit, not the tender's value (D3-2).
+ */
+const DEPOSIT_CONTEXT =
+  /(?:%|per\s*cent|percent)\s*(?:of\s+(?:the\s+)?)?$|(?:bid\s+(?:security|bond)|earnest\s+money|tender\s+fee|bidding\s+documents?\s+fee|performance\s+(?:security|guarantee)|bank\s+guarantee|pay\s*order|call\s+deposit|cdr)[^\n.;]{0,80}$/i;
+
 export function findEstimatedValue(text: string): string | null {
-  const m = text.match(
-    /\b(?:estimated\s+(?:cost|value|amount|price)|cost\s+estimate|tender\s+cost)\b[^0-9\n]{0,30}?(?:rs\.?|pkr|rupees)?\s*([0-9][0-9,]*(?:\.\d+)?)\s*(million|m\b|lac|lakh|crore)?/i
-  );
-  if (!m) return null;
-  const digits = m[1].replace(/,/g, '');
-  if (!/^\d+(\.\d+)?$/.test(digits) || (parseFloat(digits) < 1000 && !m[2])) return null;
-  return `PKR ${m[1]}${m[2] ? ' ' + m[2] : ''}`.trim();
+  const re =
+    /\b(?:estimated\s+(?:cost|value|amount|price)|cost\s+estimate|tender\s+cost)\b[^0-9\n]{0,30}?(?:rs\.?|pkr|rupees)?\s*([0-9][0-9,]*(?:\.\d+)?)\s*(million|m\b|lac|lakh|crore)?/gi;
+  let best: { label: string; pkr: number } | null = null;
+  for (const m of text.matchAll(re)) {
+    const digits = m[1].replace(/,/g, '');
+    if (!/^\d+(\.\d+)?$/.test(digits) || (parseFloat(digits) < 1000 && !m[2])) continue;
+    const before = text.slice(Math.max(0, m.index! - 120), m.index!);
+    if (DEPOSIT_CONTEXT.test(before.slice(before.lastIndexOf('\n') + 1))) continue;
+    const pkr = parseFloat(digits) * (m[2] ? (UNIT_FACTOR[m[2].toLowerCase()] ?? 1) : 1);
+    // When two figures disagree, the larger is the tender's value.
+    if (!best || pkr > best.pkr) best = { label: `PKR ${m[1]}${m[2] ? ' ' + m[2] : ''}`.trim(), pkr };
+  }
+  return best ? best.label : null;
 }
 
 export function findScopeText(text: string, maxChars: number = 1500): string {

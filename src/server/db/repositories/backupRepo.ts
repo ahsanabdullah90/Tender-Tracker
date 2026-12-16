@@ -10,7 +10,7 @@ import {
   isRotatingBackupName,
   type BackupKind
 } from '../../domain/backupPolicy.js';
-import { db, BACKUPS_DIR, DB_PATH, FIRM_VAULT_DIR, PROPOSALS_DIR } from '../connection.js';
+import { db, BACKUPS_DIR, DB_PATH, DOSSIERS_DIR, FIRM_VAULT_DIR, PROPOSALS_DIR } from '../connection.js';
 import { ensureSearchIndex } from '../searchIndex.js';
 import { SAFETY_DIR, createSafetyBackup, pruneSafetyFolder, writeCompactBundle } from './backupCompactRepo.js';
 import { captureLocalMachineState, restoreLocalMachineState } from './machineSecretsRepo.js';
@@ -182,6 +182,8 @@ export interface RestoreBackupResult {
   safetyBundle: string | null;
   vaultFiles: number;
   proposalFiles: number;
+  /** Own uploaded tender files found in the bundle (D2-4); files already on this PC are left as they are. */
+  dossierFiles: number;
   manifestCreatedAt: string | null;
 }
 
@@ -194,6 +196,23 @@ export class BackupRestoreError extends Error {
 }
 
 let restoreInProgress = false;
+
+/**
+ * Written before a restore swaps the live folders and removed when it ends, so a crash in between (D2-6) leaves proof
+ * for the next start-up: `recoverInterruptedRestore` puts the previous Firm Vault, proposals and database back.
+ */
+const RESTORE_MARKER = path.resolve(BACKUPS_DIR, '.restore-in-progress.json');
+
+/** Copies own uploaded files from a bundle into `data/dossiers/`, never replacing a file that is already there. */
+function restoreOwnUploads(entries: ZipEntry[]): void {
+  for (const entry of entries) {
+    const target = resolveInsideRoot(DOSSIERS_DIR, entry.path.slice('dossiers/'.length));
+    if (!target) throw new BackupRestoreError(`Unsafe entry path rejected: ${entry.path}`);
+    if (fs.existsSync(target)) continue;
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, entry.data);
+  }
+}
 
 function writeEntriesUnder(root: string, prefix: string, entries: ZipEntry[]): void {
   fs.mkdirSync(root, { recursive: true });
@@ -229,6 +248,46 @@ function unswapDirectory(liveDir: string, parkedDir: string): void {
 }
 
 /**
+ * Start-up check (D2-6): when the app was closed or crashed in the middle of a restore, puts the state from before that
+ * restore back (database from the rollback copy, previous Firm Vault and proposals folders) and clears the leftovers.
+ * Returns true when it had to recover. Safe to run repeatedly; does nothing without the marker.
+ */
+export async function recoverInterruptedRestore(): Promise<boolean> {
+  if (!isFile(RESTORE_MARKER)) return false;
+  try {
+    let stagingRoot: string | null = null;
+    try {
+      const parsed: unknown = JSON.parse(fs.readFileSync(RESTORE_MARKER, 'utf8'));
+      const candidate = (parsed as { stagingRoot?: unknown } | null)?.stagingRoot;
+      if (typeof candidate === 'string') stagingRoot = path.resolve(candidate);
+    } catch (err) {
+      reportIgnoredError('BackupRestore', err);
+    }
+    if (
+      stagingRoot &&
+      path.dirname(stagingRoot) === BACKUPS_DIR &&
+      path.basename(stagingRoot).startsWith('.restore-staging-') &&
+      fs.existsSync(stagingRoot)
+    ) {
+      const rollbackDb = path.resolve(stagingRoot, 'rollback.db');
+      if (isFile(rollbackDb)) {
+        await overwriteLiveDatabase(rollbackDb);
+        ensureSearchIndex(db);
+      }
+      unswapDirectory(PROPOSALS_DIR, path.resolve(stagingRoot, 'previous-proposals'));
+      unswapDirectory(FIRM_VAULT_DIR, path.resolve(stagingRoot, 'previous-firm-vault'));
+      fs.rmSync(stagingRoot, { recursive: true, force: true });
+    }
+    fs.rmSync(RESTORE_MARKER, { force: true });
+    console.warn('[Tender Tracker DB] An unfinished restore was rolled back at start-up.');
+    return true;
+  } catch (err) {
+    reportIgnoredError('BackupRestore', err);
+    return false;
+  }
+}
+
+/**
  * One-click restore from a verified `*_bundle.zip` (Upgrade 4.1).
  *
  * 1. Verifies CRC-32, the SHA-256 manifest and Zip-Slip safety before touching live data.
@@ -251,6 +310,7 @@ export async function restoreBackupBundle(
   restoreInProgress = true;
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '_').slice(0, 15);
   const stagingRoot = path.resolve(BACKUPS_DIR, `.restore-staging-${stamp}-${process.pid}`);
+  let keepForRecovery = false;
   try {
     const zipPath = opts.bundlePath ?? path.resolve(BACKUPS_DIR, bundleName);
     let verified: LoadedBackupArchive;
@@ -294,6 +354,7 @@ export async function restoreBackupBundle(
     let vaultSwapped = false;
     let proposalsSwapped = false;
     let dbTouched = false;
+    fs.writeFileSync(RESTORE_MARKER, JSON.stringify({ stagingRoot, startedAt: new Date().toISOString() }));
     try {
       // A hand-made safety zip holds the database only: Firm Vault and proposals stay as they are.
       if (!verified.legacy) {
@@ -307,6 +368,7 @@ export async function restoreBackupBundle(
       ensureSearchIndex(db); // backups leave the search index out
       opts.postRestore?.();
       if (localSecrets) restoreLocalMachineState(localSecrets, db);
+      restoreOwnUploads(verified.dossierFiles);
     } catch (errCaught) {
       // 5. Roll back
       try {
@@ -314,6 +376,8 @@ export async function restoreBackupBundle(
         if (proposalsSwapped) unswapDirectory(PROPOSALS_DIR, parkedProposals);
         if (vaultSwapped) unswapDirectory(FIRM_VAULT_DIR, parkedVault);
       } catch (rollbackErr) {
+        // Keep the staging folder and the marker: the next start-up tries the rollback again.
+        keepForRecovery = true;
         reportIgnoredError('BackupRestore', rollbackErr);
       }
       throw errCaught;
@@ -326,12 +390,16 @@ export async function restoreBackupBundle(
       safetyBundle: safety.name,
       vaultFiles: verified.vaultFiles.length,
       proposalFiles: verified.proposalFiles.length,
+      dossierFiles: verified.dossierFiles.length,
       manifestCreatedAt: verified.manifest.createdAt ?? null
     };
   } finally {
     restoreInProgress = false;
     try {
-      fs.rmSync(stagingRoot, { recursive: true, force: true });
+      if (!keepForRecovery) {
+        fs.rmSync(RESTORE_MARKER, { force: true });
+        fs.rmSync(stagingRoot, { recursive: true, force: true });
+      }
     } catch (errCaught) {
       reportIgnoredError('BackupRestore', errCaught);
     }

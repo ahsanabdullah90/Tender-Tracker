@@ -1,6 +1,7 @@
 import type { AnyNode } from 'domhandler';
 import * as cheerio from 'cheerio';
 import { isCorrigendumLabel, isImageUrl } from '../../../shared/documentUtils.js';
+import { formatClosingDate, parseDateString } from '../../domain/dateParser.js';
 import { cleanHtmlText, RawScrapedItem, resolvePortalUrl } from '../parserHelpers.js';
 import { detectHtmlAccessBlock } from './guards.js';
 import type { AdapterFieldUpdates, PortalAdapter } from './types.js';
@@ -61,6 +62,7 @@ export const tenderServicesAdapter: PortalAdapter = {
       if (!title || title.length < 5) return;
 
       const organization = extractAgencyFromRow($row);
+      const newspaper = cleanHtmlText($row.find('td').eq(1).text());
 
       let publishDate: string | undefined;
       const dateHref = $row.find('a[href*="calendar-search.php?date="]').first().attr('href');
@@ -77,7 +79,13 @@ export const tenderServicesAdapter: PortalAdapter = {
         directUrl,
         publishDate,
         closingDate: null,
-        description: categoryLabel && categoryLabel !== title ? `Category: ${categoryLabel}` : undefined,
+        // The listing is a newspaper-ad index: no deadline or file is public, so say so (D7-13).
+        description: [
+          categoryLabel && categoryLabel !== title ? `Category: ${categoryLabel}` : '',
+          `Newspaper notice${newspaper ? ` (${newspaper})` : ''}: the closing date is in the printed ad, not on this site.`
+        ]
+          .filter(Boolean)
+          .join('. '),
         isCorrigendum: isCorrigendumLabel(title) || undefined
       });
     });
@@ -110,6 +118,12 @@ export const tenderServicesAdapter: PortalAdapter = {
     // Never accept Ts<id>e as a reference number
     const companyName = details['company name'] || details['organization'] || '';
     const fieldUpdates: AdapterFieldUpdates = {};
+    // "Deadline to Apply" is filled only on some notices; read it when present (D7-13).
+    const deadline = parseDateString(details['deadline to apply'] || '');
+    if (deadline && !ctx.tender.closing_date) {
+      fieldUpdates.closing_date = deadline;
+      fieldUpdates.closing_date_formatted = formatClosingDate(deadline);
+    }
     if (companyName && !GENERIC_TS_ORG_RX.test(companyName) && GENERIC_TS_ORG_RX.test(ctx.tender.organization || '')) {
       fieldUpdates.organization = companyName;
     }
