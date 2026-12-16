@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T08:46:59Z claim Claude `2026-12-16-0846-claude-worker-2-d-3d-m-r-rule-narrowed`: Worker 2: D-3d M&R rule narrowed (D3-3) (branch w2/d3d-mr) [src/server/domain/tenderExclusions.ts, tests/unit/tender-exclusions.test.ts]
 - 2026-12-16T08:46:44Z claim Claude `2026-12-16-0846-claude-merging-d-4`: merging D-4 (branch merge-lock) [main-merge]
 - 2026-12-16T08:45:40Z release Claude `2026-12-16-0829-claude-merging-d7-1`: merging D7-1 (branch merge-lock)
 - 2026-12-16T08:45:39Z release Claude `2026-12-16-0823-claude-worker-2-d-3b-generic-fiscal-yea`: Worker 2: D-3b generic fiscal-year references, same-portal unrelated guard (branch w2/d3b-refs) (merged into main)
