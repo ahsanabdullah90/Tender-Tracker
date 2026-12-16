@@ -300,7 +300,7 @@ describe('Phase 2 AI automation: per-feature toggles, Auto-Brief, Vault Auto-OCR
     setAppSetting('deepseek_api_key', 'sk-vault-ocr-test');
     setTextAiToolModels({
       vault_ocr: { model: 'deepseek-flash', provider: 'deepseek' },
-      vault_extract: { model: 'deepseek-v4-pro' }
+      vault_extract: { model: 'deepseek-v4-pro', provider: 'deepseek' }
     });
 
     const comp = upsertCompany({ legal_name: 'Beacon Consultants', short_name: 'Beacon' });

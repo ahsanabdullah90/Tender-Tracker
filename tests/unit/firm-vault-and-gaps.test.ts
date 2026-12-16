@@ -32,6 +32,7 @@ describe('Phase 4: Firm Vault (WS5a), Hybrid SQLite RAG (Feature C) & Compliance
     resetTextAiCooldownForTests();
     setAppSetting('deepseek_api_key', null);
     setAppSetting('gemini_api_key', null);
+    setAppSetting('text_ai_tool_models', null);
 
     db.prepare('DELETE FROM companies WHERE id LIKE ?').run('comp-test-%');
     db.prepare('DELETE FROM tenders WHERE id = ?').run(createdTenderId);
@@ -182,6 +183,8 @@ describe('Phase 4: Firm Vault (WS5a), Hybrid SQLite RAG (Feature C) & Compliance
 
   it('runs AI-powered Compliance Gap Analysis via DeepSeek (firm_private) and persists tenders.gap_report', async () => {
     setAppSetting('deepseek_api_key', 'sk-test-gap-123');
+    // DeepSeek stands in as the firm-private AI; on Auto this feature would use Claude only (D5-1).
+    setAppSetting('text_ai_tool_models', JSON.stringify({ gap_analysis: { provider: 'deepseek' } }));
     setTenderBidTeam(createdTenderId, [{ company_id: companyAId, role: 'lead' }]);
 
     const fetchMock = vi.fn(

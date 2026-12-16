@@ -46,14 +46,14 @@ describe('Per-tool Text AI routing, failover, cooldowns & endpoints', () => {
     setAppSetting('deepseek_model', 'deepseek-flash');
 
     const saved = setTextAiToolModels({
-      proposal_studio: { model: ' deepseek-v4-pro ', fallbackModel: 'deepseek-flash' },
+      proposal_studio: { model: ' deepseek-v4-pro ', fallbackModel: 'deepseek-flash', provider: 'deepseek' },
       gap_analysis: { model: 'deepseek-v4-pro', provider: 'auto', protocol: 'anthropic' },
       // @ts-expect-error testing runtime sanitization of unknown keys
       unknown_tool: { model: 'ignored' }
     });
 
     expect(saved).toEqual({
-      proposal_studio: { model: 'deepseek-v4-pro', fallbackModel: 'deepseek-flash' },
+      proposal_studio: { model: 'deepseek-v4-pro', fallbackModel: 'deepseek-flash', provider: 'deepseek' },
       gap_analysis: { model: 'deepseek-v4-pro', provider: 'auto', protocol: 'anthropic' }
     });
     expect(getSavedTextAiToolModels()).toEqual(saved);
@@ -76,7 +76,7 @@ describe('Per-tool Text AI routing, failover, cooldowns & endpoints', () => {
     setAppSetting('deepseek_api_key', 'sk-test-failover');
     setAppSetting('deepseek_model', 'deepseek-flash');
     setTextAiToolModels({
-      proposal_studio: { model: 'deepseek-v4-pro', fallbackModel: 'deepseek-flash' }
+      proposal_studio: { model: 'deepseek-v4-pro', fallbackModel: 'deepseek-flash', provider: 'deepseek' }
     });
 
     const calledModels: string[] = [];
