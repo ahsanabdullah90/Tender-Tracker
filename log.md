@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T09:49:49Z release Claude `2026-12-16-0949-claude-worker-1-d7-2-document-drain-sta`: Worker 1: D7-2 document drain stall (branch w1/d72-drain)
 - 2026-12-16T09:49:08Z claim Claude `2026-12-16-0949-claude-worker-1-d7-2-document-drain-sta`: Worker 1: D7-2 document drain stall (branch w1/d72-drain) [src/server/runtime/ingestWorker.ts, src/server/runtime/scheduler.ts, src/server/runtime/schedulerTasks.ts]
 - 2026-12-16T09:48:48Z claim Claude `2026-12-16-0948-claude-merging-search-fallback-null`: merging search-fallback-null (branch merge-lock) [main-merge]
 - 2026-12-16T09:48:35Z release Claude `2026-12-16-0943-claude-merging-c1`: merging C1 (branch merge-lock)
