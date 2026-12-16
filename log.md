@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T09:19:32Z release Claude `2026-12-16-0903-claude-merging-b1`: merging B1 (branch merge-lock)
 - 2026-12-16T09:18:36Z release Claude `2026-12-16-0806-claude-worker-1-b1-two-pc-sync-safe-f-3`: Worker 1: B1 two-PC sync safe (F-3, F-4, F-6, F-9, D2-2, D2-3, D2-5, D2-8, D6-1) (branch w1/b1-two-pc-sync) (merged into main)
 - 2026-12-16T09:17:32Z claim Claude `2026-12-16-0917-claude-worker-3-d-5b-firm-private-jobs`: Worker 3: D-5b firm-private jobs Claude only (F2-3) (branch w3/d5b-claude-only) [src/shared/aiTools.ts, src/server/db/repositories/aiConfigRepo.ts, src/server/services/textAiClient.ts, src/client/components/sources/ToolModelRoutingPanel.tsx, src/server/routes/systemAiRoutes.ts]
 - 2026-12-16T09:06:11Z claim Claude `2026-12-16-0905-claude-worker-3-search-fallback-finds-t`: Worker 3: search fallback finds tenders with empty reference or description (branch w3/search-fallback-null) [src/server/db/repositories/tenderQueriesRepo.ts, tests/db/inbox-list-speed.test.ts]
