@@ -34,6 +34,7 @@ import { useVaultImport } from './vault/useVaultImport';
 import { ExpiryWarningsBanner, VaultGetStarted, VaultMessageBanner } from './vault/VaultNotices';
 import { inferUploadMimeType } from './vault/uploadMime';
 import { asErrorLike } from '../../../shared/errors.js';
+import { ClaudeKeyNotice } from '../ClaudeKeyNotice';
 
 export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: number) => void } = {}) {
   const [companies, setCompanies] = useState<CompanyProfile[]>([]);
@@ -327,6 +328,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
 
   return (
     <div className="space-y-4">
+      <ClaudeKeyNotice feature="Reading Firm Vault documents and scans" />
       <VaultMessageBanner message={message} onDismiss={() => setMessage(null)} />
 
       <ExpiryWarningsBanner warnings={warnings} />

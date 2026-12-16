@@ -19,6 +19,7 @@ import { apiJson, apiMutate } from '../../utils/apiClient';
 import { useLatestRef } from '../../utils/hooks';
 import { asErrorLike } from '../../../shared/errors.js';
 import { SECTION_LABEL_CLASS } from '../../ui/panels';
+import { ClaudeKeyNotice } from '../ClaudeKeyNotice';
 
 interface ProposalStudioSectionProps {
   tender: Tender;
@@ -289,6 +290,7 @@ export function ProposalStudioSection({ tender, onTenderUpdated }: ProposalStudi
 
   return (
     <div className="space-y-4 rounded-xl border border-line bg-surface-2 p-4">
+      <ClaudeKeyNotice feature="Proposal Studio" />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <FileText className="h-4 w-4 text-accent" />
