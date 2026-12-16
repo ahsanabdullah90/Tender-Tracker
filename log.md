@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T09:25:50Z release Claude `2026-12-16-0846-claude-worker-2-d-3d-m-r-rule-narrowed`: Worker 2: D-3d M&R rule narrowed (D3-3) (branch w2/d3d-mr) (merged into main)
 - 2026-12-16T09:20:11Z claim Claude `2026-12-16-0920-claude-merging-d-3d-and-d-3c`: merging D-3d and D-3c (branch merge-lock) [main-merge]
 - 2026-12-16T09:19:32Z release Claude `2026-12-16-0903-claude-merging-b1`: merging B1 (branch merge-lock)
 - 2026-12-16T09:18:36Z release Claude `2026-12-16-0806-claude-worker-1-b1-two-pc-sync-safe-f-3`: Worker 1: B1 two-PC sync safe (F-3, F-4, F-6, F-9, D2-2, D2-3, D2-5, D2-8, D6-1) (branch w1/b1-two-pc-sync) (merged into main)
