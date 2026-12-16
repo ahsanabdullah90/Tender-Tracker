@@ -205,7 +205,7 @@ function parseGenericPortalHtml($: cheerio.CheerioAPI, portal: PortalDefinition)
 }
 
 export const genericAdapter: PortalAdapter = {
-  portalIds: ['pseb', 'mofept', 'psda', 'giz', 'pid'],
+  portalIds: ['pseb', 'mofept', 'psda'],
   parseHtml($, portal) {
     return {
       matched: true,
