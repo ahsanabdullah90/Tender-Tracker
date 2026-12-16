@@ -43,7 +43,7 @@ export function getOffsiteStatus(): OffsiteStatus {
 }
 
 /** The OneDrive backup folder, or why it is not available. */
-export function resolveOffsiteDir(): { dir: string } | { reason: string } {
+function resolveOffsiteDir(): { dir: string } | { reason: string } {
   const root = oneDriveRoot();
   if (!root || !isDirectory(root)) return { reason: 'OneDrive is not available on this PC.' };
   const work = path.join(root, 'DNK Work');

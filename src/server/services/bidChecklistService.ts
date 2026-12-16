@@ -10,7 +10,7 @@ import {
   updateChecklistItem,
   upsertSeededChecklistItem
 } from '../db/index.js';
-import { matchDeliverableToChecklistItem } from '../domain/bidChecklistDomain.js';
+import { matchDeliverableToChecklistItem, saysNoPayment } from '../domain/bidChecklistDomain.js';
 import { BID_FOLDER_MARKER, BID_PORTAL_SHORTCUT, defaultBidFolderSync } from './bidFolderSync.js';
 
 export interface SeedChecklistResult {
@@ -115,7 +115,7 @@ export function seedTenderChecklist(tenderId: string): SeedChecklistResult | nul
 
   // 3. Bid security / CDR and tender fee from `SUM-1` structured summary
   const summary = tender.structured_summary;
-  if (summary?.bidSecurity && !/not\s*(?:mentioned|specified|required)|none|n\/a/i.test(summary.bidSecurity)) {
+  if (summary?.bidSecurity && !saysNoPayment(summary.bidSecurity)) {
     upsertSeededChecklistItem({
       tender_id: tenderId,
       category: 'financial',
@@ -125,7 +125,7 @@ export function seedTenderChecklist(tenderId: string): SeedChecklistResult | nul
       sort_order: sortOrder++
     });
   }
-  if (summary?.tenderFee && !/not\s*(?:mentioned|specified|required)|none|free|n\/a/i.test(summary.tenderFee)) {
+  if (summary?.tenderFee && !saysNoPayment(summary.tenderFee, { allowFree: true })) {
     upsertSeededChecklistItem({
       tender_id: tenderId,
       category: 'financial',

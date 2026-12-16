@@ -4,7 +4,7 @@
   "version": "1.9.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx watch --clear-screen=false --ignore data/** --ignore dist/** --ignore dist-server/** --ignore tests/** server.ts",
+    "dev": "tsx watch --clear-screen=false --ignore data/** --ignore dist/** --ignore dist-server/** --ignore tests/** --ignore .worktrees/** server.ts",
     "build:client": "vite build",
     "build:server": "esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=dist-server/server.mjs",
     "build": "npm run build:client && npm run build:server",
@@ -22,6 +22,7 @@
     "seed:sample": "tsx scripts/seed-sample.ts",
     "backup:safety": "tsx scripts/backup-safety.ts",
     "report:value-filtered": "tsx scripts/report-value-filtered.ts",
+    "capture:fixture": "tsx scripts/capture-portal-fixture.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:timesweep": "tsx scripts/time-sweep.ts",

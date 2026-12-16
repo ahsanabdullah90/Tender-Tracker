@@ -34,7 +34,7 @@ function time(value: string | null): number {
   return isNaN(ms) ? 0 : ms;
 }
 
-export function pickKeeper(rows: SameReferenceRow[]): SameReferenceRow {
+function pickKeeper(rows: SameReferenceRow[]): SameReferenceRow {
   const engaged = rows.some(isEngaged);
   return [...rows].sort(
     (a, b) =>

@@ -8,7 +8,7 @@ import {
 import { reportIgnoredError } from '../../shared/errors.js';
 
 /** Pushes the OneDrive snapshot if the operator turned on "Auto-push after scans" and nothing blocks it. */
-export function runAutoPush(): void {
+function runAutoPush(): void {
   if (!isAutoPushOnScanEnabled() || 'reason' in resolveSyncDir() || isRestoreInProgress()) return;
   try {
     pushOneDriveSnapshot();

@@ -32,10 +32,7 @@ const SAFE_SEGMENT = /^[^\\/:\0.][^\\/:\0]*$/;
  * again. Read from the copy's `cached_dossiers`, as `dossiers/<tenderId>/<file>` entries; missing, oversized or
  * oddly named files are skipped.
  */
-export function collectOwnUploadEntries(
-  database: Database.Database,
-  dossiersDir: string = DOSSIERS_DIR
-): ZipEntryInput[] {
+function collectOwnUploadEntries(database: Database.Database, dossiersDir: string = DOSSIERS_DIR): ZipEntryInput[] {
   const rows = database
     .prepare(
       `SELECT id, portal_id, cached_dossiers FROM tenders

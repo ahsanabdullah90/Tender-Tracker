@@ -38,7 +38,7 @@ import { asErrorLike, reportIgnoredError } from '../../shared/errors.js';
 export const TRASH_DIR = path.resolve(DOSSIERS_DIR, '.trash');
 
 /** How long a folder parked in `.trash` waits before it is deleted for good (D2-1). */
-export const TRASH_RETENTION_DAYS = 14;
+const TRASH_RETENTION_DAYS = 14;
 
 // Ensure trash directory exists
 if (!fs.existsSync(TRASH_DIR)) {
@@ -241,7 +241,7 @@ export async function reclassifyExistingDossiersFromText(options?: {
 }
 
 /** The saved file's path inside the tender's folder, or null when it is missing or unsafe. */
-export function cachedDossierPath(tenderId: string, dossier: CachedDossier): string | null {
+function cachedDossierPath(tenderId: string, dossier: CachedDossier): string | null {
   const filename = safeDecodeURIComponent(path.basename(dossier.localPath || ''));
   if (!filename) return null;
   const diskPath = path.resolve(DOSSIERS_DIR, tenderId, filename);

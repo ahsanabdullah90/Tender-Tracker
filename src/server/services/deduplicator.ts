@@ -123,7 +123,7 @@ function contentTokens(title: string): Set<string> {
 }
 
 /** Different lot, package, phase or part identifiers are separate contracts and must stay distinct. */
-export function lotsDiffer(a: string, b: string): boolean {
+function lotsDiffer(a: string, b: string): boolean {
   const lotPattern = /\b(?:lot|package|pkg|phase|part)\s*[-:]?\s*([0-9a-z]+)\b/gi;
   const lotsA = new Set([...a.matchAll(lotPattern)].map(m => m[1].toLowerCase()));
   const lotsB = new Set([...b.matchAll(lotPattern)].map(m => m[1].toLowerCase()));

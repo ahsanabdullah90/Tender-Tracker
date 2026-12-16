@@ -8,8 +8,7 @@ import {
   isPlausibleTenderYear,
   inferPublishDateFromUrl,
   DATE_CANDIDATE_PATTERN,
-  parseDateWithPrecision,
-  type ParsedDatePrecision
+  parseDateWithPrecision
 } from './dateTimeResolvers.js';
 
 export {
@@ -19,8 +18,7 @@ export {
   inferPublishDateFromUrl,
   DATE_CANDIDATE_PATTERN,
   isDefaultPktDeadlineTime,
-  parseDateWithPrecision,
-  type ParsedDatePrecision
+  parseDateWithPrecision
 };
 
 export function parseDateString(raw: string): string | null {
