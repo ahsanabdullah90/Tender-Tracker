@@ -20,6 +20,7 @@ export {
   deleteSafetyBackup,
   BackupRestoreError,
   restoreBackupBundle,
+  recoverInterruptedRestore,
   type BackupInfo
 } from './backupRepo.js';
 export { SAFETY_DIR, createSafetyBackup, pruneSafetyFolder, writeCompactBundle } from './backupCompactRepo.js';
