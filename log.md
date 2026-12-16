@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T08:16:19Z release Claude `2026-12-16-0815-claude-merging-d-7a`: merging D-7a (branch merge-lock)
 - 2026-12-16T08:16:02Z release Claude `2026-12-16-0802-claude-worker-2-d-7a-psdf-pseb-tender-s`: Worker 2: D-7a PSDF, PSEB, Tender Services parsers (branch w2/d7a-parsers) (merged into main)
 - 2026-12-16T08:15:40Z claim Claude `2026-12-16-0815-claude-merging-d-7a`: merging D-7a (branch merge-lock) [main-merge]
 - 2026-12-16T08:14:53Z release Claude `2026-12-16-0806-claude-merging-d-7a`: merging D-7a (branch merge-lock)
