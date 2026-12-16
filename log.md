@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T07:50:03Z release Claude `2026-12-16-0748-claude-merge-d-3-into-main`: merge D-3 into main (branch main-merge-d3)
 - 2026-12-16T07:49:27Z release Claude `2026-12-16-0737-claude-d-3-capture-generic-references-b`: D-3 capture: generic references, bid security vs value (branch fix/d3-capture) (merged into main)
 - 2026-12-16T07:49:05Z claim Claude `2026-12-16-0748-claude-merge-d-3-into-main`: merge D-3 into main (branch main-merge-d3) [main-merge]
 - 2026-12-16T07:39:36Z claim Claude `2026-12-16-0739-claude-worker-1-d-2-restore-safety-d2-1`: Worker 1: D-2 restore safety (D2-1, D2-4, D2-6) (branch w1/d2-restore-safety) [src/server/services/dossierMaintenance.ts, src/server/domain/fileUtils.ts, src/server/db/repositories/backupCompactRepo.ts, src/server/db/repositories/backupRepo.ts, src/server/domain/zipArchive.ts, tests/db, tests/api]
