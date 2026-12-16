@@ -41,6 +41,22 @@ describe('operator exclusions (MATCH-12)', () => {
     expect(isRepairMaintenanceTitle('Digital skills training for 7,000 youth')).toBe(false);
   });
 
+  it('keeps consultancy, monitoring, study, training and new construction that only mention repair (D3-3)', () => {
+    for (const title of [
+      'Third party monitoring of rehabilitation of schools',
+      'Consultancy services for renovation of government buildings',
+      'Feasibility study for rehabilitation of water supply scheme',
+      'Training on repair and maintenance of solar systems',
+      'Design and supervision of repair works at university campus',
+      'Construction and rehabilitation of rural roads',
+      'Supply and installation of equipment and repair of old units'
+    ]) {
+      expect(isRepairMaintenanceTitle(title), title).toBe(false);
+    }
+    expect(isRepairMaintenanceTitle('Repair and construction of boundary wall')).toBe(true);
+    expect(isRepairMaintenanceTitle('Rehabilitation of school buildings, Phase 2')).toBe(true);
+  });
+
   it('excludes M&R titles and values of PKR 25M or less, and keeps unknown values', () => {
     expect(checkTenderExclusion({ title: 'Repair of school building' })?.reason).toBe('repair_maintenance');
     expect(checkTenderExclusion({ title: 'Solar panels', estimatedValue: 'PKR 3.91M (3,913,000)' })).toEqual({
