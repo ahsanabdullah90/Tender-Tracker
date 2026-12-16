@@ -1,0 +1,18 @@
+{
+  "id": "2026-12-16-0949-claude-worker-1-d7-2-document-drain-sta",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "Worker 1: D7-2 document drain stall",
+  "branch": "w1/d72-drain",
+  "worktree": ".worktrees/w1-d72-drain",
+  "areas": [
+    "src/server/runtime/ingestWorker.ts",
+    "src/server/runtime/scheduler.ts",
+    "src/server/runtime/schedulerTasks.ts"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-16T09:49:02Z",
+  "heartbeatAt": "2026-12-16T09:49:02Z",
+  "link": "",
+  "takenOverFrom": null
+}
