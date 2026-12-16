@@ -21,8 +21,7 @@ export interface CachedDossier {
   originalName?: string;
   addedAt?: string;
   source?: 'portal_scrape' | 'manual_upload';
-  /** `false` for an upload that is not the client's document: never copied into the OneDrive `01` folder. */
-  clientDocument?: boolean;
+  clientDocument?: boolean; // false: not the client's document, so never copied into the OneDrive `01` folder
   onOtherPc?: boolean; // after a OneDrive Pull: the file is on the other PC (documents are not in a snapshot)
 }
 
