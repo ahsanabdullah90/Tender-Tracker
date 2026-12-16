@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T08:16:02Z release Claude `2026-12-16-0802-claude-worker-2-d-7a-psdf-pseb-tender-s`: Worker 2: D-7a PSDF, PSEB, Tender Services parsers (branch w2/d7a-parsers) (merged into main)
 - 2026-12-16T08:15:40Z claim Claude `2026-12-16-0815-claude-merging-d-7a`: merging D-7a (branch merge-lock) [main-merge]
 - 2026-12-16T08:14:53Z release Claude `2026-12-16-0806-claude-merging-d-7a`: merging D-7a (branch merge-lock)
 - 2026-12-16T08:06:43Z claim Claude `2026-12-16-0806-claude-worker-1-b1-two-pc-sync-safe-f-3`: Worker 1: B1 two-PC sync safe (F-3, F-4, F-6, F-9, D2-2, D2-3, D2-5, D2-8, D6-1) (branch w1/b1-two-pc-sync) [src/server/services/onedriveSync.ts, src/server/db/repositories/machineSecretsRepo.ts, src/server/services/dossierMaintenance.ts, src/server/runtime/scheduler.ts, src/server/runtime/schedulerTasks.ts, src/server/routes/systemSyncRoutes.ts, src/shared/onedriveSyncTypes.ts, src/client/components/sources/OneDriveSyncSection.tsx, src/server/services/bidFolderSync.ts, src/server/services/bidFolderStageSync.ts, src/server/db/repositories/backupRepo.ts, tests/unit/onedrive-sync, tests/api/onedrive-sync-routes, tests/ui/onedrive-sync]
