@@ -56,7 +56,7 @@ export const sslTolerantDispatcher = createSslTolerantDispatcher();
  * across listing search, detail enrichment, and document downloads.
  */
 export const ungmKeepAliveDispatcher = new UndiciAgent({
-  connect: { timeout: 10_000 },
+  connect: { timeout: 15_000 },
   keepAliveTimeout: 60_000,
   keepAliveMaxTimeout: 120_000
 });

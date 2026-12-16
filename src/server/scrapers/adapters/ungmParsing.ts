@@ -15,7 +15,17 @@ export const DEFAULT_UNGM_PAKISTAN_COUNTRY_ID = '2447';
 const NON_FIRM_OR_INFO_TYPE_RE =
   /individual\s+consultant|contract\s+award|request\s+for\s+information|general\s+procurement\s+notice/i;
 const BOILERPLATE_DOC_RE =
-  /supplier\s+user\s+guide|vendor\s+user\s+guide|bidders?\s+(?:user\s+)?guide|gu[ií]a\s+del\s+usuario|guide\s+de\s+l['’]utilisateur|e-?sourcing[^.\n]*guide/i;
+  /supplier\s+user\s+guide|vendor\s+user\s+guide|bidders?\s+(?:user\s+)?guide|bidders?[\s_]+instructions|gu[ií]a\s+del\s+usuario|guide\s+de\s+l['’]utilisateur|e-?sourcing[^.\n]*guide/i;
+
+const UNGM_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
+/** Formats a Date in UTC as `DD-MMM-YYYY` (e.g. `15-Dec-2026`) for UNGM's `DeadlineFrom` filter. */
+export function formatUngmDateFilter(date: Date = new Date()): string {
+  const day = String(date.getUTCDate()).padStart(2, '0');
+  const month = UNGM_MONTHS[date.getUTCMonth()];
+  const year = date.getUTCFullYear();
+  return `${day}-${month}-${year}`;
+}
 
 function cleanCellText(text: string): string {
   return text.replace(/\s+/g, ' ').trim();
