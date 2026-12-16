@@ -108,6 +108,8 @@ export function humanReviewReason(reason?: string | null): string {
       return 'A corrigendum says this tender was cancelled or withdrawn.';
     case 'uncertain_past_deadline':
       return `${detail.charAt(0).toUpperCase()}${detail.slice(1)}.`;
+    case 'implausible_future_deadline':
+      return `${detail.charAt(0).toUpperCase()}${detail.slice(1)}.`;
     case 'excluded_terms_in_documents':
       return `The documents mention excluded terms: ${detail}.`;
     default:
