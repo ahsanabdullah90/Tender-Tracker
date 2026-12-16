@@ -1,0 +1,18 @@
+{
+  "id": "2026-12-16-1053-claude-f2-14-restore-tenders-hidden-by",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "F2-14 restore tenders hidden by the bid-security bug (script)",
+  "branch": "w2/f2-14",
+  "worktree": ".worktrees/w2-f2-14",
+  "areas": [
+    "scripts/restore-value-filtered.ts",
+    "src/server/db/repositories/filteredRestoreRepo.ts",
+    "tests/db"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-16T10:53:46Z",
+  "heartbeatAt": "2026-12-16T10:53:46Z",
+  "link": "",
+  "takenOverFrom": null
+}

@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T10:53:57Z claim Claude `2026-12-16-1053-claude-f2-14-restore-tenders-hidden-by`: F2-14 restore tenders hidden by the bid-security bug (script) (branch w2/f2-14) [scripts/restore-value-filtered.ts, src/server/db/repositories/filteredRestoreRepo.ts, tests/db]
 - 2026-12-16T10:53:46Z release Claude `2026-12-16-1038-claude-merging-p1b-eligibility`: merging p1b-eligibility (branch merge-lock)
 - 2026-12-16T10:53:45Z release Claude `2026-12-16-1017-claude-worker-1-phase-1b-automated-rfp`: Worker 1: Phase 1B automated RFP eligibility and JV gate (branch w1/p1b-eligibility) (merged into main)
 - 2026-12-16T10:39:04Z claim Claude `2026-12-16-1038-claude-worker-3-f2-6-flaky-bid-folder-t`: Worker 3: F2-6 flaky bid-folder test (branch w3/f2-6-flaky-test) [tests/unit/bid-folder-stages.test.ts]
