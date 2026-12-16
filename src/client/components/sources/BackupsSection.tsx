@@ -14,7 +14,7 @@ const GROUPS: { kind: BackupKind; title: string; hint: string }[] = [
   {
     kind: 'safety',
     title: 'Safety copies',
-    hint: 'Taken before data fixes and restores. Kept 90 days, at most 10. Delete is only offered here.'
+    hint: 'Taken before data fixes and restores. Kept 30 days, at most 5. Delete is only offered here.'
   },
   {
     kind: 'older',

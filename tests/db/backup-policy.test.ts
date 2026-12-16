@@ -126,7 +126,7 @@ describe('compact backups, rotation and safety copies', () => {
     expect(kinds).toContain('safety');
   });
 
-  it('safety copies get a label, keep the compact format and are pruned at 90 days / 10 copies', () => {
+  it('safety copies get a label, keep the compact format and are pruned at 30 days / 5 copies', () => {
     insertTender('t1', 'Solar park');
     const made = createSafetyBackup('Before fix', db, { now: new Date(Date.now() - 100 * DAY) });
     expect(made.name).toMatch(/^before-fix-\d{8}_\d{6}\.zip$/);
@@ -137,9 +137,20 @@ describe('compact backups, rotation and safety copies', () => {
       touch(p, 1 + i);
     }
     const removed = pruneSafetyFolder();
-    expect(removed).toContain(made.name); // older than 90 days
-    expect(removed.sort()).toEqual([made.name, 'copy-10.zip', 'copy-11.zip'].sort());
-    expect(fs.readdirSync(SAFETY_DIR).filter(f => f.endsWith('.zip'))).toHaveLength(10);
+    expect(removed).toContain(made.name); // older than 30 days
+    expect(removed.sort()).toEqual(
+      [
+        made.name,
+        'copy-05.zip',
+        'copy-06.zip',
+        'copy-07.zip',
+        'copy-08.zip',
+        'copy-09.zip',
+        'copy-10.zip',
+        'copy-11.zip'
+      ].sort()
+    );
+    expect(fs.readdirSync(SAFETY_DIR).filter(f => f.endsWith('.zip'))).toHaveLength(5);
   });
 
   it('lists and restores an early hand-made safety zip (one .db, no manifest) without touching the Firm Vault', async () => {
