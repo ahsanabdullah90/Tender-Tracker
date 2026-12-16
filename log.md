@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T09:06:11Z claim Claude `2026-12-16-0905-claude-worker-3-search-fallback-finds-t`: Worker 3: search fallback finds tenders with empty reference or description (branch w3/search-fallback-null) [src/server/db/repositories/tenderQueriesRepo.ts, tests/db/inbox-list-speed.test.ts]
 - 2026-12-16T09:04:15Z claim Claude `2026-12-16-0903-claude-merging-b1`: merging B1 (branch merge-lock) [main-merge]
 - 2026-12-16T09:03:13Z release Claude `2026-12-16-0846-claude-merging-d-4`: merging D-4 (branch merge-lock)
 - 2026-12-16T09:02:51Z claim Claude `2026-12-16-0902-claude-worker-2-d-7c-portal-fixes-giz-p`: Worker 2: D-7c portal fixes (GIZ, PID, timeouts, blocked page, Punjab, KP-TEVTA, UNGM) (branch w2/d7c-portals) [src/server/scrapers/htmlFetcher.ts, src/server/scrapers/adapters, src/server/domain/portalList.ts, tests/scraper, tests/fixtures/portals]

@@ -1,0 +1,17 @@
+{
+  "id": "2026-12-16-0905-claude-worker-3-search-fallback-finds-t",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "Worker 3: search fallback finds tenders with empty reference or description",
+  "branch": "w3/search-fallback-null",
+  "worktree": ".worktrees/w3-search-null",
+  "areas": [
+    "src/server/db/repositories/tenderQueriesRepo.ts",
+    "tests/db/inbox-list-speed.test.ts"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-16T09:05:56Z",
+  "heartbeatAt": "2026-12-16T09:05:56Z",
+  "link": "",
+  "takenOverFrom": null
+}
