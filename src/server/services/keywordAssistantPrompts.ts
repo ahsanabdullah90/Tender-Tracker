@@ -3,7 +3,7 @@
  * Kept separate from `keywordAssistant.ts` so prompts stay easy to read and modules stay compact.
  */
 
-export type KeywordSuggestMode = 'words' | 'ignore' | 'missed' | 'starter';
+type KeywordSuggestMode = 'words' | 'ignore' | 'missed' | 'starter';
 
 export interface KeywordSuggestRequest {
   mode: KeywordSuggestMode;

@@ -41,7 +41,7 @@ export interface TriageDecision {
 
 const DAY_MS = 86_400_000;
 /** The Inbox Undo toast stays up 6 s; one more second covers the round trip to the server. */
-export const UNDO_WINDOW_MS = 7_000;
+const UNDO_WINDOW_MS = 7_000;
 const FIT_REASON_MAX = 240;
 
 /**

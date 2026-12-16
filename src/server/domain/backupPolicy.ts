@@ -8,12 +8,12 @@
  */
 
 export const SAFETY_DIRNAME = 'safety';
-export const DAILY_KEEP_DAYS = 7;
-export const WEEKLY_KEEP_WEEKS = 4;
-export const MONTHLY_KEEP_MONTHS = 6;
-export const SAFETY_MAX_AGE_DAYS = 30;
-export const SAFETY_MAX_COUNT = 5;
-export const OFFSITE_KEEP_COUNT = 4;
+const DAILY_KEEP_DAYS = 7;
+const WEEKLY_KEEP_WEEKS = 4;
+const MONTHLY_KEEP_MONTHS = 6;
+const SAFETY_MAX_AGE_DAYS = 30;
+const SAFETY_MAX_COUNT = 5;
+const OFFSITE_KEEP_COUNT = 4;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -54,7 +54,7 @@ export function backupTime({ name, mtimeMs }: BackupTimeInput): number {
 }
 
 /** `YYYY-Www` for the ISO week containing `ms`. */
-export function isoWeekKey(ms: number): string {
+function isoWeekKey(ms: number): string {
   const d = new Date(ms);
   const day = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
   const weekday = day.getUTCDay() || 7;
@@ -64,7 +64,7 @@ export function isoWeekKey(ms: number): string {
   return `${day.getUTCFullYear()}-W${String(week).padStart(2, '0')}`;
 }
 
-export function monthKey(ms: number): string {
+function monthKey(ms: number): string {
   const d = new Date(ms);
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 }

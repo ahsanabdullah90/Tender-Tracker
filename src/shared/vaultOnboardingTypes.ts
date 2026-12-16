@@ -1,13 +1,13 @@
-export const VAULT_PILLAR_IDS = [
+const VAULT_PILLAR_IDS = [
   'company_profile',
   'statutory_registrations',
   'audited_financials',
   'past_projects',
   'key_personnel'
 ] as const;
-export type VaultPillarId = (typeof VAULT_PILLAR_IDS)[number];
+type VaultPillarId = (typeof VAULT_PILLAR_IDS)[number];
 
-export type VaultPillarStatus = 'ready' | 'incomplete' | 'expired';
+type VaultPillarStatus = 'ready' | 'incomplete' | 'expired';
 
 export interface VaultPillarReport {
   id: VaultPillarId;

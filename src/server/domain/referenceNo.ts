@@ -131,7 +131,7 @@ const CITATION_REFERENCE =
  * citation of a procurement rule or system. Such text appears on unrelated tenders, so it never
  * identifies a tender on its own (D3-1).
  */
-export function isGenericOrCitationReference(norm: string): boolean {
+function isGenericOrCitationReference(norm: string): boolean {
   if (GENERIC_REFERENCE_WORDS.test(norm) || CITATION_REFERENCE.test(norm)) return true;
 
   // Peel the document-type words off the front ("nitno", "tendernoticeno", "tn"), and the "of" in "03 of 2026".

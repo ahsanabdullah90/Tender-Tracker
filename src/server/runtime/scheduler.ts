@@ -1,4 +1,3 @@
-import { getPktDateKey } from '../../shared/pktDate.js';
 import {
   backupDatabase,
   updatePortalHealth,
@@ -26,7 +25,7 @@ import {
   runFitTasks
 } from './schedulerTasks.js';
 
-export { getPktDateKey, recheckEarlierDeadlineReviewTenders };
+export { recheckEarlierDeadlineReviewTenders };
 
 export interface SchedulerPorts {
   startCrawlerScan: (portalId?: string, awaitCompletion?: boolean, opts?: { depth?: ScanDepth }) => Promise<ScanStatus>;

@@ -10,7 +10,7 @@ import {
 } from '../parserHelpers.js';
 import { CLOSED_STATUS_RE } from '../scraperUtils.js';
 
-export const DEFAULT_UNGM_PAKISTAN_COUNTRY_ID = '2447';
+const DEFAULT_UNGM_PAKISTAN_COUNTRY_ID = '2447';
 
 const NON_FIRM_OR_INFO_TYPE_RE =
   /individual\s+consultant|contract\s+award|request\s+for\s+information|general\s+procurement\s+notice/i;

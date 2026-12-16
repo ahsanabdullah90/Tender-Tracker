@@ -2,7 +2,7 @@ import net from 'net';
 
 export type UrlValidationResult = { valid: true; url: URL } | { valid: false; reason: string };
 
-export type HostValidationResult = { valid: true; host: string } | { valid: false; reason: string };
+type HostValidationResult = { valid: true; host: string } | { valid: false; reason: string };
 
 const BLOCKED_HOST_SUFFIXES = ['.localhost', '.local', '.internal'];
 
@@ -40,7 +40,7 @@ function isPrivateIpv6(rawHost: string): boolean {
  * Validates an external hostname or IP literal (used for HTTP URLs and SMTP hosts),
  * rejecting loopback, link-local, RFC1918, local suffixes, and non-FQDN hosts.
  */
-export function validateExternalHostname(rawHost: string): HostValidationResult {
+function validateExternalHostname(rawHost: string): HostValidationResult {
   const host = rawHost.trim().toLowerCase().replace(/\.+$/, '');
   if (!host || host === 'localhost' || BLOCKED_HOST_SUFFIXES.some(s => host.endsWith(s))) {
     return { valid: false, reason: 'Local or internal hostnames are not allowed.' };

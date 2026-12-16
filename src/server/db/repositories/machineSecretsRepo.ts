@@ -21,7 +21,7 @@ const MACHINE_LOCAL_SETTING_KEYS: readonly string[] = [
   'bid_folders_markers_cleaned'
 ];
 
-export interface LocalPortalAuthRow {
+interface LocalPortalAuthRow {
   portal_id: string;
   auth_username: string | null;
   auth_password: string | null;

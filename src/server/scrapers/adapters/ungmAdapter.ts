@@ -26,7 +26,7 @@ import {
 const UNGM_BASE = 'https://www.ungm.org';
 const UNGM_NOTICE_URL = `${UNGM_BASE}/Public/Notice`;
 const UNGM_SEARCH_URL = `${UNGM_BASE}/Public/Notice/Search`;
-export const UNGM_PAGE_SIZE = 15;
+const UNGM_PAGE_SIZE = 15;
 const UNGM_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
@@ -148,7 +148,7 @@ async function fetchUngmSearchPage(session: UngmSession, pageIndex: number, time
  * Scrapes active Pakistan UNGM procurement notices via `POST /Public/Notice/Search`,
  * skipping UNDP (covered by `undpAdapter`) and non-firm calls.
  */
-export async function scrapeUngmPortal(
+async function scrapeUngmPortal(
   portal: PortalDefinition,
   options?: {
     depth?: ScanDepth;

@@ -47,7 +47,7 @@ tests/
   ui/                     # React Testing Library component & helper tests (including ui-primitives, client-utils)
   visual/                 # Playwright browser specs (resolution, settings, documents, a11y), fixtures.ts + config (npm run test:visual / test:a11y; not part of npm test)
   fixtures/
-    portals/              # Sanitized static HTML fixtures (<= 50 KB each) + expected.json contracts
+    portals/              # Sanitized static HTML fixtures (<= 50 KB each) + expected.json contracts (captured with `npm run capture:fixture -- <portalId>`)
     documents/            # Programmatic synthetic PDF and .docx builders (buildFixtures.ts)
     calibration/          # Labeled evaluation datasets (trackMatchPairs.ts, duplicatePairs.ts)
 ```

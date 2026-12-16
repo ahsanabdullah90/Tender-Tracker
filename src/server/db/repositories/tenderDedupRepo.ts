@@ -1,6 +1,5 @@
 import fs from 'fs';
 import path from 'path';
-import type Database from 'better-sqlite3';
 import { db, safeJsonParse } from '../connection.js';
 import { normalizeReferenceNo } from '../../domain/referenceNo.js';
 import { DOSSIERS_DIR } from '../../domain/paths.js';
@@ -14,35 +13,6 @@ export function syncReferenceNorm(id: string): void {
     { reference_no: string | null } | undefined;
   if (!row) return;
   db.prepare('UPDATE tenders SET reference_norm = ? WHERE id = ?').run(normalizeReferenceNo(row.reference_no), id);
-}
-
-/**
- * Backfills `reference_norm` for every row and clears stored references that fail validation
- * (date fragments such as "Jun-2026", "FY-2026-27"; docs/15 F3). Returns how many references were
- * cleared.
- */
-export function backfillReferenceNorms(database: Database.Database = db): { normalized: number; cleared: number } {
-  const rows = database.prepare('SELECT id, reference_no FROM tenders WHERE reference_no IS NOT NULL').all() as {
-    id: string;
-    reference_no: string;
-  }[];
-  let normalized = 0;
-  let cleared = 0;
-  const setNorm = database.prepare('UPDATE tenders SET reference_norm = ? WHERE id = ?');
-  const clear = database.prepare('UPDATE tenders SET reference_no = NULL, reference_norm = NULL WHERE id = ?');
-  database.transaction(() => {
-    for (const r of rows) {
-      const norm = normalizeReferenceNo(r.reference_no);
-      if (norm) {
-        setNorm.run(norm, r.id);
-        normalized++;
-      } else {
-        clear.run(r.id);
-        cleared++;
-      }
-    }
-  })();
-  return { normalized, cleared };
 }
 
 const DEDUP_COLUMNS = `id, canonical_id, reference_no, title, organization, closing_date, embedding, portal_id,
@@ -193,28 +163,6 @@ export function appendSecondarySource(id: string, source: SecondarySourceInput):
   );
   db.prepare('UPDATE tenders SET secondary_sources = ? WHERE id = ?').run(JSON.stringify(sources), id);
   return true;
-}
-
-/** One-time cleanup: removes "Also listed on" entries that name the tender's own portal (B1). */
-export function removeSelfSecondarySources(database: Database.Database = db): number {
-  const rows = database
-    .prepare(
-      `SELECT id, portal_name, secondary_sources FROM tenders WHERE secondary_sources IS NOT NULL AND secondary_sources != '[]'`
-    )
-    .all() as { id: string; portal_name: string; secondary_sources: string }[];
-  let changed = 0;
-  const update = database.prepare('UPDATE tenders SET secondary_sources = ? WHERE id = ?');
-  database.transaction(() => {
-    for (const r of rows) {
-      const sources = safeJsonParse<SecondarySourceInput[]>(r.secondary_sources, []);
-      const kept = sources.filter(s => s.portalName !== r.portal_name);
-      if (kept.length !== sources.length) {
-        update.run(JSON.stringify(kept), r.id);
-        changed++;
-      }
-    }
-  })();
-  return changed;
 }
 
 /** Adds document links seen on a re-scan to the stored list (union, order kept). */

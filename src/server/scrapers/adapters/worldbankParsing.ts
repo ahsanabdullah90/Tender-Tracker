@@ -6,7 +6,7 @@ import { isValidReferenceNo } from '../../domain/referenceNo.js';
 import { RawScrapedItem, isNonBidEvaluationOrPlanTitle } from '../parserHelpers.js';
 import { isAuctionOrDisposalTender } from '../scraperUtils.js';
 
-export const WORLDBANK_DETAIL_BASE = 'https://projects.worldbank.org/en/projects-operations/procurement-detail';
+const WORLDBANK_DETAIL_BASE = 'https://projects.worldbank.org/en/projects-operations/procurement-detail';
 
 export interface WorldBankNoticeRecord {
   id?: string | null;
@@ -124,7 +124,7 @@ export function parseWorldBankDeadline(deadlineDate?: string | null, deadlineTim
 /**
  * Infers a Pakistani city/province location label from organization, address, or project title.
  */
-export function extractWorldBankLocation(
+function extractWorldBankLocation(
   address?: string | null,
   org?: string | null,
   projectName?: string | null

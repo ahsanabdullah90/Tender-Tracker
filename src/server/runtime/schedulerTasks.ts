@@ -79,7 +79,7 @@ export function runRepublishedDuplicatesSweep(): void {
     reportIgnoredError('Scheduler', err);
   }
 }
-export const DOCUMENT_BACKFILL_SWEEP_KEY = 'migration_document_backfill_v1_2026_12';
+const DOCUMENT_BACKFILL_SWEEP_KEY = 'migration_document_backfill_v1_2026_12';
 
 /** 0b. Recover expired leases, migrate filenames, recheck earlier deadlines, prune cached pending jobs & queue backfill */
 export function runDocumentQueueStartupHygiene(): void {
