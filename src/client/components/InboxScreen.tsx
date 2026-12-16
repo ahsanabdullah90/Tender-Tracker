@@ -43,6 +43,7 @@ import { passSeenTargets } from './inbox/inboxDashboardModel';
 import { useInboxHome } from './inbox/useInboxHome';
 import { useReviewView } from './inbox/useReviewView';
 import { InboxViewTabs } from './inbox/InboxViewTabs';
+import { useHydratedTender } from './pipeline/useHydratedTender';
 
 export type { InboxScreenProps } from './inbox/inboxScreenProps';
 
@@ -64,12 +65,10 @@ export function InboxScreen(props: InboxScreenProps) {
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Manual Tender Modal state
   const [addingManual, setAddingManual] = useState(false);
   const [passTarget, setPassTarget] = useState<Tender | null>(null);
 
-  // Moves only when a deadline, 48-hour window or 90-day cut-off is crossed, so the list is not
-  // re-filtered, re-sorted and re-rendered every 30 seconds for nothing.
+  // Moves only when a deadline, 48-hour window or 90-day cut-off is crossed, not every 30 seconds.
   const deadlineCrossed = useCallback(
     (from: number, to: number) => deadlineBoundaryCrossed(tenders, from, to),
     [tenders]
@@ -122,8 +121,7 @@ export function InboxScreen(props: InboxScreenProps) {
   const { otherOnly, setOtherOnly, shownTopPicks, setHomeView, selectedPortalId, setSelectedPortalId } = home;
   const showDashboard = home.showDashboard && !inReview;
 
-  // A focus request (from the command palette or Today) is an event from the parent: apply it, then
-  // tell the parent it was consumed, which must happen after render.
+  // A focus request (command palette or Today) is a one-shot parent event: apply it, then acknowledge after render.
   const { focusId, onFocusConsumed } = props;
   useEffect(() => {
     if (focusId) {
@@ -206,6 +204,8 @@ export function InboxScreen(props: InboxScreenProps) {
 
   // Maintain active selection
   const selected = ordered.find(t => t.id === selectedId) ?? null;
+  // The list carries summary rows only; the open tender's brief, Summary and gap report load on demand (D4-1).
+  const { tender: detailTender, updateHydrated } = useHydratedTender(selected, Boolean(props.summaryList));
   if (!selected && ordered.length > 0) {
     // Adjusted during render, so the first row and its detail appear in the same paint.
     setSelectedId(ordered[0].id);
@@ -443,7 +443,7 @@ export function InboxScreen(props: InboxScreenProps) {
           <Panel testId="tender-detail-pane" className={`overflow-hidden ${SPLIT_PANE_CLASS}`}>
             {selected && (
               <Detail
-                tender={selected}
+                tender={detailTender ?? selected}
                 corrigenda={corrigenda}
                 docQueue={props.docQueue}
                 onTrack={() => act(selected, 'Under Review')}
@@ -456,7 +456,10 @@ export function InboxScreen(props: InboxScreenProps) {
                 onSaveNotes={props.onSaveNotes}
                 onToggleBookmark={() => props.onToggleBookmark(selected.id)}
                 onOpenVault={props.onOpenVault}
-                onTenderUpdated={props.onTenderUpdated}
+                onTenderUpdated={updated => {
+                  updateHydrated(updated);
+                  props.onTenderUpdated?.(updated);
+                }}
                 onTenderDeleted={id => {
                   setDeletedIds(prev => new Set(prev).add(id));
                   props.onTenderDeleted?.(id);

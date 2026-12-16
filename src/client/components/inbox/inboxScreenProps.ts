@@ -50,6 +50,8 @@ export interface InboxScreenProps {
   docQueue?: DocumentQueueStatus;
   /** Header-right controls supplied by App (notification bell). */
   headerActions?: React.ReactNode;
+  /** True when `tenders` came from `fields=summary`: the open tender's brief and Summary load on demand (D4-1). */
+  summaryList?: boolean;
   /** Open on the Top picks + categories home (App); off for the plain list (embedded use, tests). */
   startOnDashboard?: boolean;
 }
