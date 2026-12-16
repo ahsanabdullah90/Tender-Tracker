@@ -260,6 +260,11 @@ export function resolveCanonicalDeadline(
     result.source = winner.source;
     result.confidence = winner.confidence;
     result.isExpired = winner.ms < nowMs;
+    // D7-16: a deadline more than a year ahead (an RFQ "2027-12-25") is stored but flagged for a look.
+    if (!result.needsReview && winner.ms > nowMs + 366 * 86_400_000) {
+      result.needsReview = true;
+      result.reviewReason = `implausible_future_deadline: the closing date ${formatClosingDate(winner.date)} is more than a year away, please check it`;
+    }
     result.isExtension = Boolean(
       knownValid &&
       winner !== knownValid &&
