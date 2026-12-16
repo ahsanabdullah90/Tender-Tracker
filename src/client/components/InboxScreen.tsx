@@ -144,7 +144,6 @@ export function InboxScreen(props: InboxScreenProps) {
 
   const portalNameById = useMemo(() => buildPortalNameMap(props.portals), [props.portals]);
 
-  // Dynamic portal summary computed directly from active tenders
   const portalSummary: PortalSummaryItem[] = useMemo(
     () => computePortalSummary(activeTenders, { showClosed: showClosedTenders, viewedIds, portalNameById, now }),
     [activeTenders, showClosedTenders, viewedIds, portalNameById, now]
