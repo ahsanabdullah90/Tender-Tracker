@@ -138,7 +138,18 @@ describe('compact backups, rotation and safety copies', () => {
     }
     const removed = pruneSafetyFolder();
     expect(removed).toContain(made.name); // older than 30 days
-    expect(removed.sort()).toEqual([made.name, 'copy-05.zip', 'copy-06.zip', 'copy-07.zip', 'copy-08.zip', 'copy-09.zip', 'copy-10.zip', 'copy-11.zip'].sort());
+    expect(removed.sort()).toEqual(
+      [
+        made.name,
+        'copy-05.zip',
+        'copy-06.zip',
+        'copy-07.zip',
+        'copy-08.zip',
+        'copy-09.zip',
+        'copy-10.zip',
+        'copy-11.zip'
+      ].sort()
+    );
     expect(fs.readdirSync(SAFETY_DIR).filter(f => f.endsWith('.zip'))).toHaveLength(5);
   });
 
