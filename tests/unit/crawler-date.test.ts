@@ -124,10 +124,37 @@ describe('formatClosingDate', () => {
   });
 
   it('formats valid ISO dates with 12-hour clock and PKT suffix', () => {
-    const formatted = formatClosingDate('2026-11-15T09:00:00.000Z');
-    expect(formatted).toContain('PKT');
-    expect(formatted).toMatch(/15\s+Nov\s+2026/);
-    expect(formatted).toMatch(/(AM|PM)/);
+    const formatted = formatClosingDate('2026-11-15T06:30:00.000Z');
+    expect(formatted).toBe('15 Nov 2026, 11:30 AM PKT');
+  });
+
+  it('says "time not stated" instead of inventing 02:00 PM for date-only deadlines (D1-3, D7-6)', () => {
+    expect(formatClosingDate('2026-11-15T09:00:00.000Z')).toBe('15 Nov 2026 (time not stated)');
+    expect(formatClosingDate('2026-11-15')).toBe('15 Nov 2026 (time not stated)');
+    expect(formatClosingDate(parseDateString('15-11-2026'))).toBe('15 Nov 2026 (time not stated)');
+  });
+});
+
+describe('Time written the way notices write it (D1-1, D1-2)', () => {
+  const pkt = (s: string) => parseDateWithPrecision(s)?.iso;
+
+  it('reads dotted and spaced P.M./A.M. as real meridiems', () => {
+    expect(pkt('20-12-2026 02:30 P.M.')).toBe('2026-12-20T09:30:00.000Z');
+    expect(pkt('20-12-2026 11:00 a.m.')).toBe('2026-12-20T06:00:00.000Z');
+    expect(pkt('20-12-2026 2:30 pm')).toBe('2026-12-20T09:30:00.000Z');
+  });
+
+  it('reads at/by connectors, brackets, dots in the time and weekday words', () => {
+    expect(pkt('20-12-2026 at 11:00 AM')).toBe('2026-12-20T06:00:00.000Z');
+    expect(pkt('20 December 2026 by 03:30 PM')).toBe('2026-12-20T10:30:00.000Z');
+    expect(pkt('20-12-2026 (11:00 AM)')).toBe('2026-12-20T06:00:00.000Z');
+    expect(pkt('20-12-2026 11.00 AM')).toBe('2026-12-20T06:00:00.000Z');
+    expect(pkt('20-12-2026 (Sunday) 11:00 AM')).toBe('2026-12-20T06:00:00.000Z');
+  });
+
+  it('reads a time written before the date and military hours', () => {
+    expect(pkt('11:00 AM on 20-12-2026')).toBe('2026-12-20T06:00:00.000Z');
+    expect(pkt('20-12-2026 1100 hours')).toBe('2026-12-20T06:00:00.000Z');
   });
 });
 

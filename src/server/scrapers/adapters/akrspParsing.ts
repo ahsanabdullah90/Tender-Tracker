@@ -1,5 +1,5 @@
 import * as cheerio from 'cheerio';
-import { extractDatesFromText, parseDateString } from '../../domain/dateParser.js';
+import { extractDatesFromText, parseDateString, resolvePktDateTime } from '../../domain/dateParser.js';
 import type { PortalDefinition } from '../../domain/portalList.js';
 import {
   extractRefFromText,
@@ -42,7 +42,9 @@ export function parseAkrspDate(raw: string): string | null {
   const day = Number(d);
   const month = Number(mo);
   if (day < 1 || day > 31 || month < 1 || month > 12) return null;
-  return `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  // A full instant (the date-only default time), never a bare date: a bare "2026-12-21" is read as UTC
+  // midnight, which shows as 05:00 AM PKT and ends the countdown hours early (D7-5).
+  return resolvePktDateTime(Number(y), month, day);
 }
 
 /**

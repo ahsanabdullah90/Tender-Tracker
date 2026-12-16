@@ -44,14 +44,15 @@ describe('AKRSP portal adapter', () => {
   });
 
   it('reads day-first dates', () => {
-    expect(parseAkrspDate('17/12/2026')).toBe('2026-12-17');
-    expect(parseAkrspDate('7/1/2027')).toBe('2027-01-07');
+    // A date with no time gets the 14:00 PKT default instant, never a bare date (D7-5)
+    expect(parseAkrspDate('17/12/2026')).toBe('2026-12-17T09:00:00.000Z');
+    expect(parseAkrspDate('7/1/2027')).toBe('2027-01-07T09:00:00.000Z');
     expect(parseAkrspDate('31/13/2026')).toBeNull();
   });
 
   it('reads the closing date and location from a saved detail page', () => {
     expect(parseAkrspDetailHtml(detailHtml)).toEqual({
-      closingDate: '2026-12-17',
+      closingDate: '2026-12-17T09:00:00.000Z',
       location: 'AKRSP Regional Programme Office, near Shahi Qilla, Chitral'
     });
   });
@@ -98,7 +99,7 @@ describe('AKRSP portal adapter', () => {
     expect(fetchDetail).toHaveBeenCalledTimes(posts.length - 1);
     expect(fetchDetail).not.toHaveBeenCalledWith('https://akrsp.org.pk/tender/14452/', expect.anything());
     const byUrl = new Map(res.items.map(i => [i.directUrl, i]));
-    expect(byUrl.get('https://akrsp.org.pk/tender/14456/')!.closingDate).toBe('2026-12-17');
+    expect(byUrl.get('https://akrsp.org.pk/tender/14456/')!.closingDate).toBe('2026-12-17T09:00:00.000Z');
     expect(byUrl.get('https://akrsp.org.pk/tender/14456/')!.location).toContain('Chitral');
     expect(byUrl.get('https://akrsp.org.pk/tender/14452/')!.closingDate).toBe('2026-12-20');
   });

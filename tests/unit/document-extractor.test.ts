@@ -53,6 +53,10 @@ describe('documentExtractor (Phase 2)', () => {
       expect(findSubmissionDeadlines('Last date for submission of documents shall be 20-11-2026 (11:00 a.m)')).toEqual([
         pkt('2026-11-20T11:00:00+05:00')
       ]);
+      // D1-1: dotted P.M. must not become 02:30 AM
+      expect(findSubmissionDeadlines('Last date for submission: 20-12-2026 02:30 P.M.')).toEqual([
+        pkt('2026-12-20T14:30:00+05:00')
+      ]);
       expect(findSubmissionDeadlines('Closing Date: 3rd December, 2026')).toEqual([pkt('2026-12-03T14:00:00+05:00')]);
       expect(findSubmissionDeadlines('Sale of bidding documents on or before 05-11-2026')).toEqual([]);
 

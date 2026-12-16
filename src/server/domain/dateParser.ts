@@ -13,6 +13,7 @@ import {
 } from './dateTimeResolvers.js';
 
 export {
+  resolvePktDateTime,
   formatClosingDate,
   isPlausibleTenderYear,
   inferPublishDateFromUrl,
