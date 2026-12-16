@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T07:49:05Z claim Claude `2026-12-16-0748-claude-merge-d-3-into-main`: merge D-3 into main (branch main-merge-d3) [main-merge]
 - 2026-12-16T07:39:36Z claim Claude `2026-12-16-0739-claude-worker-1-d-2-restore-safety-d2-1`: Worker 1: D-2 restore safety (D2-1, D2-4, D2-6) (branch w1/d2-restore-safety) [src/server/services/dossierMaintenance.ts, src/server/domain/fileUtils.ts, src/server/db/repositories/backupCompactRepo.ts, src/server/db/repositories/backupRepo.ts, src/server/domain/zipArchive.ts, tests/db, tests/api]
 - 2026-12-16T07:38:20Z claim Claude `2026-12-16-0738-claude-worker-3-d-5-ai-privacy-daily-ca`: Worker 3: D-5 AI privacy, daily cap, uncounted replies (branch w3/d5-ai-privacy-cap) [src/server/db/repositories/aiConfigRepo.ts, src/shared/aiTools.ts, src/server/services/textAiClient.ts, src/client/components/sources/ToolModelRoutingPanel.tsx, src/client/components/sources/AiSettingsPanel.tsx]
 - 2026-12-16T07:37:53Z claim Claude `2026-12-16-0737-claude-d-3-capture-generic-references-b`: D-3 capture: generic references, bid security vs value (branch fix/d3-capture) [src/server/domain/referenceNo.ts, src/server/services/deduplicator.ts, src/server/services/documentFieldExtractor.ts, tests/unit]
