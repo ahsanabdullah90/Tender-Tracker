@@ -309,6 +309,14 @@ export function describeAiModel(connection: AiProviderId, model: string | null |
   return model?.trim() || 'OpenAI-compatible';
 }
 
+/** True for features that handle the firm's own documents (financials, CVs, proposal drafts). */
+export function isFirmPrivateTool(toolId: AiToolId | undefined): boolean {
+  return AI_TOOL_DEFINITIONS.find(t => t.id === toolId)?.privacyClass === 'firm_private';
+}
+
+/** Daily AI spend ceiling in USD that applies until the operator saves a number (0 saved = no ceiling). */
+export const DEFAULT_AI_DAILY_SPEND_CAP_USD = 3;
+
 /** Firm-private features never send work outside Claude through a backup (enforced in routing). */
 export function isFallbackAllowed(toolId: AiToolId | undefined, fallback: AiProviderId): boolean {
   const def = AI_TOOL_DEFINITIONS.find(t => t.id === toolId);

@@ -92,6 +92,8 @@ function resolveConnection(
   isConnected: (p: AiProviderId) => boolean
 ): AiProviderId | null {
   if (provider && provider !== 'auto') return provider;
+  // Firm-private features never use DeepSeek on Auto: Auto means Claude, and they stay off without a Claude key.
+  if (tool.privacyClass === 'firm_private') return 'claude';
   if (tool.isVision && tool.supportsGeminiOverride && isConnected('gemini')) return 'gemini';
   if (isConnected('deepseek')) return 'deepseek';
   if (isConnected('openai_compat')) return 'openai_compat';
@@ -195,7 +197,7 @@ export function ToolModelRoutingPanel({
   return (
     <DataSection
       title="Which AI each feature uses"
-      description="Turn each feature on or off and pick its AI. Features you have not set use the recommended AI once its key is added. Auto uses DeepSeek, then OpenRouter / other OpenAI-compatible (Gemini too where a feature allows it); Claude runs only where it is picked. A backup AI takes over when the main one fails; firm-private features only ever back up to Claude."
+      description="Turn each feature on or off and pick its AI. Features you have not set use the recommended AI once its key is added. For public-tender features Auto uses DeepSeek, then OpenRouter / other OpenAI-compatible (Gemini too where a feature allows it); firm-private features on Auto use Claude only and stay off without a Claude key. A backup AI takes over when the main one fails; firm-private features only ever back up to Claude."
       className={className}
     >
       <div className="space-y-3">
@@ -204,10 +206,19 @@ export function ToolModelRoutingPanel({
             <Button onClick={() => setDraft(RECOMMENDED_TOOL_ROUTING)}>Use recommended</Button>
             <Button
               onClick={() =>
-                setDraft(Object.fromEntries(AI_TOOL_IDS.map(id => [id, { provider: 'auto' }])) as AiToolRoutingMap)
+                // Public-tender features only: firm-private ones keep their choice (Auto for them means Claude).
+                setDraft(
+                  Object.fromEntries(
+                    AI_TOOL_DEFINITIONS.map(tool =>
+                      tool.privacyClass === 'firm_private'
+                        ? [tool.id, toolModels[tool.id] ?? RECOMMENDED_TOOL_ROUTING[tool.id] ?? { provider: 'claude' }]
+                        : [tool.id, { provider: 'auto' }]
+                    )
+                  ) as AiToolRoutingMap
+                )
               }
             >
-              Reset all to Auto
+              Reset public features to Auto
             </Button>
           </div>
           <Button variant="primary" disabled={saving || !dirty} onClick={() => void save()}>
@@ -247,6 +258,8 @@ export function ToolModelRoutingPanel({
               ? connections?.[connection]?.model || FALLBACK_DEFAULT_MODELS[connection]
               : '';
             const pinnedButOff = route.provider && route.provider !== 'auto' && !engineReady;
+            // Firm-private on Auto needs a Claude key; without one the feature stays off.
+            const needsClaudeKey = tool.privacyClass === 'firm_private' && !pinnedButOff && !engineReady;
             const backupText = describeBackup(route);
             const backups = backupChoices(tool, connection);
             const backupConnection = route.fallbackProvider ?? connection;
@@ -273,6 +286,7 @@ export function ToolModelRoutingPanel({
                         {tool.privacyClass === 'firm_private' ? 'Firm private' : 'Public'}
                       </Chip>
                       {pinnedButOff && <Chip tone="warn">Not connected</Chip>}
+                      {needsClaudeKey && <Chip tone="warn">Needs a Claude key</Chip>}
                     </div>
                     <p className="mt-0.5 text-xs text-ink-muted">{tool.description}</p>
                     {backupText && (
