@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T11:19:56Z claim Claude `2026-12-16-1119-claude-b2-store-vault-and-proposal-file`: B2 store Vault and proposal file paths relative to data folder (branch w1/b2-relative-paths) [services/ragService.ts, services/proposalGenerator.ts, db/schema*.ts, db/repositories/backupRepo.ts, db/repositories/firmVaultRepo.ts, domain/dataPaths.ts]
 - 2026-12-16T11:15:24Z claim Claude `2026-12-16-1115-claude-merging-f2-12`: merging F2-12 (branch merge-lock) [main-merge]
 - 2026-12-16T11:14:47Z release Claude `2026-12-16-1107-claude-merging-f2-13`: merging F2-13 (branch merge-lock)
 - 2026-12-16T11:14:34Z release Claude `2026-12-16-1057-claude-f2-13-re-add-vault-scan-backup-p`: F2-13 re-add Vault scan backup-path test (branch w1/f2-tests) (merged into main)
