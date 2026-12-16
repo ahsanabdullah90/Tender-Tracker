@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-16-0737-claude-d-3-capture-generic-references-b",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "D-3 capture: generic references, bid security vs value",
+  "branch": "fix/d3-capture",
+  "worktree": ".worktrees/fix-d3-capture",
+  "areas": [
+    "src/server/domain/referenceNo.ts",
+    "src/server/services/deduplicator.ts",
+    "src/server/services/documentFieldExtractor.ts",
+    "tests/unit"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-16T07:37:48Z",
+  "heartbeatAt": "2026-12-16T07:37:48Z",
+  "link": "",
+  "takenOverFrom": null
+}
