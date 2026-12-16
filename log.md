@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T08:02:29Z claim Claude `2026-12-16-0802-claude-worker-2-d-7a-psdf-pseb-tender-s`: Worker 2: D-7a PSDF, PSEB, Tender Services parsers (branch w2/d7a-parsers) [src/server/scrapers/adapters, src/server/domain/dateParser.ts, tests/scraper, tests/fixtures/portals]
 - 2026-12-16T07:59:03Z claim Claude `2026-12-16-0758-claude-merging-d-2-post-merge-check`: merging D-2 (post-merge check) (branch merge-lock) [main-merge]
 - 2026-12-16T07:58:08Z release Claude `2026-12-16-0756-claude-worker-1-merge-d-2-into-main`: Worker 1: merge D-2 into main (branch w1/d2-restore-safety) (merged into main)
 - 2026-12-16T07:56:14Z claim Claude `2026-12-16-0756-claude-worker-1-merge-d-2-into-main`: Worker 1: merge D-2 into main (branch w1/d2-restore-safety) [main-merge]
