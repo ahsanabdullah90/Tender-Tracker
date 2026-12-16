@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T09:48:48Z claim Claude `2026-12-16-0948-claude-merging-search-fallback-null`: merging search-fallback-null (branch merge-lock) [main-merge]
 - 2026-12-16T09:48:35Z release Claude `2026-12-16-0943-claude-merging-c1`: merging C1 (branch merge-lock)
 - 2026-12-16T09:48:22Z release Claude `2026-12-16-0936-claude-worker-1-c1-ui-freezes-f-7-d4-2`: Worker 1: C1 UI freezes (F-7, D4-2, D4-3) (branch w1/c1-ui-freezes) (merged into main)
 - 2026-12-16T09:43:27Z claim Claude `2026-12-16-0943-claude-merging-c1`: merging C1 (branch merge-lock) [main-merge]
