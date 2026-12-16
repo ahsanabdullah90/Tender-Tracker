@@ -87,7 +87,10 @@ flowchart TD
 Before invoking any AI model, `parsePortalHtml()` executes fast Cheerio-based structural extractors tailored to Pakistani procurement portals:
 
 - **WordPress Download Manager (`h3.package-title`)**: Used by FDE; strips leading date prefixes from package titles and extracts card metadata.
-- **PSDF Listing Boxes (`.inner-advertisement-listing-box`)**: Extracts `h4/.listingadver-title1` and notice image attachments.
+- **PSDF Listing Boxes (`.inner-advertisement-listing-box`)**: Extracts `h4/.listingadver-title1` and notice image attachments. Tender cards (`.innertendorinfo`) give the bold title, the "Closing Date: ..." line and every download link; a card marked "(closed)" is skipped (`D7-3`).
+- **PSEB cards (D7-4)**: the "Submission Date" and "Submission Time" printed next to each "Click to view" button are the closing date and time (Pakistan time); the card is found by walking up from the PDF link to the element whose text names a Submission Date.
+- **Tender Services (D7-13)**: the listing has no deadline or file, so each item says the closing date is in the printed newspaper ad; the detail page's "Deadline to Apply" is read when the portal fills it.
+- **Far-future deadlines (D7-16)**: a closing date more than a year ahead is stored but flagged for review (`implausible_future_deadline`). BPPRA (D7-12) is unchanged: its NIT and Bidding links are `.html` report pages that the downloader skips, and the NIT content is read through the report API into the bid brief; not queuing them is deliberate until a live download check.
 - **BPPRA ePPS Multi-Row Tables (`tr.tender-row-main` + sibling `tr.tender-row-dates`)**: Groups `rowspan="3"` rows together so the `TSE-...` reference number, title, procuring agency, budget, document links (`Bidding Document`, `NIT Document`, `BOQ Document`), and sibling `Publish:` / `Dead Line:` dates are combined into a single clean tender record.
 - **Standard Tables & Elementor PDF Directories**: Parses Drupal views, ASP.NET GridViews, and direct PDF procurement links while filtering out generic button labels (`Download`, `Click to view`, `Bidding Document`, `NIT Document`, `BOQ Document`).
 
