@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T10:10:48Z claim Claude `2026-12-16-1010-claude-merging-c2`: merging C2 (branch merge-lock) [main-merge]
 - 2026-12-16T10:06:01Z claim Claude `2026-12-16-1005-claude-worker-3-c3-tidy-ups-f-10-checkl`: Worker 3: C3 tidy-ups (F-10 checklist wording, F-11, D7-17, F2-7) (branch w3/c3-tidyups) [AGENTS.md, src/server/services/bidChecklistService.ts, src/server/services/onedriveSync.ts, scripts/capture-portal-fixture.ts, package.json]
 - 2026-12-16T10:04:32Z release Claude `2026-12-16-0958-claude-merging-d-5b`: merging D-5b (branch merge-lock)
 - 2026-12-16T10:04:23Z release Claude `2026-12-16-0917-claude-worker-3-d-5b-firm-private-jobs`: Worker 3: D-5b firm-private jobs Claude only (F2-3) (branch w3/d5b-claude-only) (merged into main)
