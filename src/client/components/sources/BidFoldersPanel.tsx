@@ -4,6 +4,7 @@ import type { BidFolderProblem, BidFolderSummary } from '../../../shared/bidFold
 import { Button, Chip, FIELD_INPUT_CLASS } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { asErrorLike } from '../../../shared/errors.js';
+import { Notice } from '../../ui/panels';
 import { DataSection, Field } from './shared';
 
 /** Settings: OneDrive bid folders (tracked bids get a folder with their documents; Pass sends it to the Recycle Bin). */
@@ -18,6 +19,7 @@ export function BidFoldersPanel({
   const [summary, setSummary] = useState<BidFolderSummary | null>(null);
   const [root, setRoot] = useState('');
   const [busy, setBusy] = useState(false);
+  const [otherPc, setOtherPc] = useState<{ hostname: string; message: string } | null>(null);
 
   const apply = useCallback((data: BidFolderSummary) => {
     if (!data?.settings) return;
@@ -39,13 +41,19 @@ export function BidFoldersPanel({
     void load();
   }, [active, load]);
 
-  const save = async (update: { enabled?: boolean; root?: string }, done: string) => {
+  const save = async (update: { enabled?: boolean; root?: string; confirmOtherPc?: boolean }, done: string) => {
     setBusy(true);
     try {
       apply(await apiMutate<BidFolderSummary>('/api/tenders/bid-folders/settings', 'PUT', update));
+      setOtherPc(null);
       onMessage(done);
     } catch (errCaught) {
-      onMessage(asErrorLike(errCaught).message || 'Could not save OneDrive folder settings.');
+      const err = errCaught as { data?: { code?: string; hostname?: string } };
+      if (err?.data?.code === 'BID_FOLDERS_ON_OTHER_PC') {
+        setOtherPc({ hostname: err.data.hostname || 'another PC', message: asErrorLike(errCaught).message });
+      } else {
+        onMessage(asErrorLike(errCaught).message || 'Could not save OneDrive folder settings.');
+      }
     } finally {
       setBusy(false);
     }
@@ -88,6 +96,22 @@ export function BidFoldersPanel({
           />
           Make a OneDrive folder for every tracked bid
         </label>
+
+        {otherPc && (
+          <Notice tone="warn" onDismiss={() => setOtherPc(null)}>
+            <span className="flex flex-wrap items-center gap-3">
+              <span>{otherPc.message}</span>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => void save({ enabled: true, confirmOtherPc: true }, 'OneDrive bid folders are on.')}
+              >
+                Run them on this PC anyway
+              </Button>
+            </span>
+          </Notice>
+        )}
 
         <Field
           label="Opportunities folder"

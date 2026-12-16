@@ -21,7 +21,8 @@ export function OneDriveSyncSection({
 }) {
   const [status, setStatus] = useState<OneDriveSyncStatus | null>(null);
   const [busy, setBusy] = useState<'load' | 'push' | 'pull' | 'settings' | null>(null);
-  const [confirmPull, setConfirmPull] = useState(false);
+  const [confirmPull, setConfirmPull] = useState<'local_changes' | 'older_snapshot' | false>(false);
+  const [confirmPush, setConfirmPush] = useState<string | null>(null);
   const [needsReload, setNeedsReload] = useState(false);
 
   const load = useCallback(async () => {
@@ -41,14 +42,20 @@ export function OneDriveSyncSection({
     void load();
   }, [active, load]);
 
-  const handlePush = async () => {
+  const handlePush = async (force = false) => {
     setBusy('push');
     try {
-      const res = await apiMutate<OneDriveSyncPushResult>('/api/sync/onedrive/push', 'POST');
+      const res = await apiMutate<OneDriveSyncPushResult>('/api/sync/onedrive/push', 'POST', { force });
+      setConfirmPush(null);
       setStatus(res.status);
       onMessage(`Pushed snapshot (${res.manifest.tenderCount} tenders, ${formatBytes(res.sizeBytes)}) to OneDrive.`);
     } catch (errCaught) {
-      onMessage(asErrorLike(errCaught).message || 'Failed to push snapshot to OneDrive.');
+      const err = errCaught as { status?: number; data?: { code?: string } };
+      if (!force && err?.status === 409 && err?.data?.code === 'SYNC_REMOTE_NEWER') {
+        setConfirmPush(asErrorLike(errCaught).message);
+      } else {
+        onMessage(asErrorLike(errCaught).message || 'Failed to push snapshot to OneDrive.');
+      }
     } finally {
       setBusy(null);
     }
@@ -67,9 +74,13 @@ export function OneDriveSyncSection({
       );
       await onReload?.();
     } catch (errCaught) {
-      const err = errCaught as { status?: number; data?: { needsConfirmation?: boolean }; message?: string };
+      const err = errCaught as {
+        status?: number;
+        data?: { needsConfirmation?: boolean; confirmReason?: 'local_changes' | 'older_snapshot' };
+        message?: string;
+      };
       if (!force && (err?.status === 409 || err?.data?.needsConfirmation)) {
-        setConfirmPull(true);
+        setConfirmPull(err?.data?.confirmReason ?? 'local_changes');
       } else {
         onMessage(asErrorLike(errCaught).message || 'Failed to pull snapshot from OneDrive.');
       }
@@ -96,7 +107,7 @@ export function OneDriveSyncSection({
     <>
       <DataSection
         title="OneDrive machine sync"
-        description="Sync tenders, fit scores, summaries, alerts, Firm Vault, and proposal drafts between PCs via atomic compact snapshots in OneDrive. Each PC keeps its own API keys and portal logins."
+        description="Sync tenders, fit scores, summaries, alerts, Firm Vault, and proposal drafts between PCs via atomic compact snapshots in OneDrive. Each PC keeps its own API keys and portal logins. Tender documents are not copied: after a Pull they are listed as being on the other PC until they are downloaded here."
       >
         <div className="space-y-4">
           {needsReload && (
@@ -119,8 +130,26 @@ export function OneDriveSyncSection({
               <Chip tone="ok">Ready</Chip>
             )}
             <Chip tone="neutral">This PC: {status.hostname}</Chip>
-            {status.localChangesSinceSync && <Chip tone="warn">Local changes since last sync</Chip>}
+            {!status.lastPushAt && !status.lastPullAt ? (
+              <Chip tone="neutral">Not synced yet</Chip>
+            ) : (
+              status.localChangesSinceSync && <Chip tone="warn">Local changes since last sync</Chip>
+            )}
           </div>
+
+          {status.pushWouldReplaceNewer && status.remoteManifest && (
+            <Notice tone="warn">
+              {status.remoteManifest.hostname} pushed a newer snapshot that this PC has not pulled.{' '}
+              {status.autoPushOnScan ? 'Auto-push is paused until you pull it. ' : ''}A manual push asks before it
+              replaces that snapshot.
+            </Notice>
+          )}
+          {status.bidFoldersOnOtherPc && (
+            <Notice tone="info">
+              OneDrive bid folders run on {status.bidFoldersOnOtherPc}. They run on one PC only, so a second PC asks
+              before it turns them on.
+            </Notice>
+          )}
 
           {status.syncDir && (
             <div className="rounded-lg border border-line bg-surface-2 px-3 py-2 text-xs">
@@ -178,7 +207,7 @@ export function OneDriveSyncSection({
             <Button
               size="sm"
               disabled={busy !== null || !status.available || !status.remoteManifest}
-              onClick={() => (status.localChangesSinceSync ? setConfirmPull(true) : void runPull(false))}
+              onClick={() => (status.localChangesSinceSync ? setConfirmPull('local_changes') : void runPull(false))}
             >
               <CloudDownload aria-hidden="true" className="h-3.5 w-3.5" />
               {busy === 'pull' ? 'Pulling…' : 'Pull latest from OneDrive'}
@@ -206,7 +235,31 @@ export function OneDriveSyncSection({
       </DataSection>
 
       <Dialog
-        open={confirmPull}
+        open={confirmPush !== null}
+        size="md"
+        onClose={() => {
+          if (busy !== 'push') setConfirmPush(null);
+        }}
+        title="Replace the other PC's snapshot?"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setConfirmPush(null)} disabled={busy === 'push'}>
+              Cancel
+            </Button>
+            <Button variant="primary" onClick={() => void handlePush(true)} disabled={busy === 'push'}>
+              {busy === 'push' ? 'Pushing…' : 'Push & replace'}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-xs text-ink-muted">
+          {confirmPush} Pushing now makes this PC&apos;s data the latest snapshot; the other PC&apos;s work survives
+          only as one of the older snapshots kept in OneDrive.
+        </p>
+      </Dialog>
+
+      <Dialog
+        open={confirmPull !== false}
         size="md"
         onClose={() => {
           if (busy !== 'pull') setConfirmPull(false);
@@ -229,9 +282,11 @@ export function OneDriveSyncSection({
         }
       >
         <p className="text-xs text-ink-muted">
-          This PC has newer local changes since the last sync. Pulling will save a{' '}
-          <strong className="font-semibold text-ink">pre-sync</strong> safety backup first, restore the OneDrive
-          snapshot, rebuild the search index, and keep your local API keys and portal logins intact.
+          {confirmPull === 'older_snapshot'
+            ? 'This snapshot is older than the last one this PC pushed, so pulling it brings older work back. '
+            : 'This PC has newer local changes since the last sync. '}
+          Pulling will save a <strong className="font-semibold text-ink">pre-sync</strong> safety backup first, restore
+          the OneDrive snapshot, rebuild the search index, and keep your local API keys and portal logins intact.
         </p>
       </Dialog>
     </>

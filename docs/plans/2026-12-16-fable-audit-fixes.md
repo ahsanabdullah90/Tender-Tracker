@@ -3,10 +3,10 @@
 **Status:** Planned, not started. Nothing is built until Ahsan approves a batch. Updated 16 Dec with the deep audits D1-D6 (23 more findings; summary in [`2026-12-16-deep-audits.md`](2026-12-16-deep-audits.md#results)).
 **Source:** the 16 Dec Fable audit of `main` at `1f1d13b` (v1.9.0), findings F-1 to F-12, kept in the project files as `audit/2026-12-16-fable-audit.md`. Deeper audits that may add batches: [`2026-12-16-deep-audits.md`](2026-12-16-deep-audits.md).
 
-## Until batch B is merged (operator)
+## Operator cautions (status)
 
-- Do not **Restore** a backup unless there is no other way, and copy `data/dossiers/` aside first (D2-1).
-- Keep **Auto-push after scans** off in **Settings → Data → OneDrive**, and do not **Pull latest** on a second PC. A Pull does not bring tender documents, and the five-minute clean-up then empties the pulled document lists (F-3); a Push can replace a newer snapshot from the other PC (F-4). `docs/10` says this too.
+- **Restore** (D2-1): fixed by D-2, merged. A restore now keeps newer tenders' documents for 14 days and backups hold your own uploads.
+- **Two-PC sync** (F-3, F-4, F-6, F-9): fixed by B1 (on branch `w1/b1-two-pc-sync`, awaiting merge). Until it is merged keep **Auto-push after scans** off and do not **Pull latest** on a second PC.
 
 ## How the work runs
 
