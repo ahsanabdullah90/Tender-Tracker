@@ -30,7 +30,14 @@ export function readBackupArchive(zipPath: string): LoadedBackupArchive {
       only.data.length >= 100 &&
       only.data.subarray(0, 16).equals(SQLITE_HEADER)
     ) {
-      return { manifest: { files: [] }, database: only, vaultFiles: [], proposalFiles: [], legacy: true };
+      return {
+        manifest: { files: [] },
+        database: only,
+        vaultFiles: [],
+        proposalFiles: [],
+        dossierFiles: [],
+        legacy: true
+      };
     }
     throw bundleError;
   }

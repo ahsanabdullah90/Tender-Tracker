@@ -365,14 +365,20 @@ export function resolveSafeSubdir(rootDir: string, segment: string): string | nu
   return resolved;
 }
 
+/** Suffix of a folder parked in `.trash` by `purgeTenderDirsOnDisk` with `keep` (D2-1): `<id>.kept_<timestamp>`. */
+export const KEPT_TRASH_MARKER = '.kept_';
+
 /**
  * Moves tender folders to .trash and deletes them, calling `onPurgeFailure` when a Windows/Drive file lock holds a handle.
+ * With `keep` the folder is only parked in `.trash` (named `<id>.kept_<ms>`, clock restarted so the trash age counts
+ * from now) and nothing is deleted or queued for deletion: a failed move is simply skipped until the next run.
  */
 export function purgeTenderDirsOnDisk(
   dossiersDir: string,
   trashDir: string,
   tenderIds: string[],
-  onPurgeFailure?: (id: string, folderPath: string, errorMessage: string) => void
+  onPurgeFailure?: (id: string, folderPath: string, errorMessage: string) => void,
+  options: { keep?: boolean } = {}
 ): { purged: string[]; queued: string[] } {
   const purged: string[] = [];
   const queued: string[] = [];
@@ -389,6 +395,20 @@ export function purgeTenderDirsOnDisk(
     const dir = resolveSafeSubdir(dossiersDir, id);
     if (!dir) continue;
     if (!fs.existsSync(dir)) continue;
+
+    if (options.keep) {
+      const kept = path.resolve(trashDir, `${id}${KEPT_TRASH_MARKER}${Date.now()}`);
+      try {
+        fs.renameSync(dir, kept);
+        const now = new Date();
+        fs.utimesSync(kept, now, now);
+        purged.push(id);
+      } catch (errCaught) {
+        reportIgnoredError('FileUtils', errCaught);
+        queued.push(id);
+      }
+      continue;
+    }
 
     const trashTarget = path.resolve(trashDir, `${id}_${Date.now()}`);
 

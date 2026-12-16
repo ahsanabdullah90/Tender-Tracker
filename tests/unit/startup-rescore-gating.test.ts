@@ -19,6 +19,7 @@ vi.mock('../../src/server/services/embeddingBackfill.js', () => ({
 vi.mock('../../src/server/db/index.js', () => ({
   initDatabase: vi.fn(),
   closeDatabase: vi.fn(),
+  recoverInterruptedRestore: vi.fn().mockResolvedValue(false),
   queueKeywordRescore: (batchSize?: number) => mockReScoreAsync(batchSize),
   hasPendingKeywordRescore: () => pendingRescore
 }));

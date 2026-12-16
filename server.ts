@@ -2,7 +2,13 @@ import 'dotenv/config';
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { initDatabase, queueKeywordRescore, hasPendingKeywordRescore, closeDatabase } from './src/server/db/index.js';
+import {
+  initDatabase,
+  queueKeywordRescore,
+  hasPendingKeywordRescore,
+  closeDatabase,
+  recoverInterruptedRestore
+} from './src/server/db/index.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from './src/server/runtime/context.js';
 import { startBidFolderWorker, stopBidFolderWorker } from './src/server/runtime/bidFolderWorker.js';
 import { startAlertScreenshots, stopAlertScreenshots } from './src/server/runtime/alertScreenshots.js';
@@ -40,6 +46,8 @@ export function createApp(ctx: RuntimeContext = getDefaultRuntimeContext()): exp
 export async function startServer(ctx: RuntimeContext = getDefaultRuntimeContext()) {
   initSessionLogger();
   initDatabase();
+  // D2-6: finish or undo a restore that was cut short before any background work starts.
+  await recoverInterruptedRestore();
   ctx.scheduler.start();
   startBidFolderWorker();
   startAlertScreenshots();

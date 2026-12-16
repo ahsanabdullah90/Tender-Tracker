@@ -2,7 +2,14 @@ import fs from 'fs';
 import path from 'path';
 import { DOSSIERS_DIR, PROPOSALS_DIR, safeJsonParse } from '../db/connection.js';
 import { safeDecodeURIComponent } from '../../shared/documentUtils.js';
-import { getMimeTypeFromExt, getPathSizeBytes, inferDocType, purgeTenderDirsOnDisk } from '../domain/fileUtils.js';
+import {
+  KEPT_TRASH_MARKER,
+  getMimeTypeFromExt,
+  getPathSizeBytes,
+  inferDocType,
+  purgeTenderDirsOnDisk,
+  resolveSafeSubdir
+} from '../domain/fileUtils.js';
 import { getAppSetting, setAppSetting } from '../db/repositories/systemRepo.js';
 import {
   enqueuePendingFilePurge,
@@ -28,6 +35,9 @@ import {
 import { asErrorLike, reportIgnoredError } from '../../shared/errors.js';
 
 export const TRASH_DIR = path.resolve(DOSSIERS_DIR, '.trash');
+
+/** How long a folder parked in `.trash` waits before it is deleted for good (D2-1). */
+export const TRASH_RETENTION_DAYS = 14;
 
 // Ensure trash directory exists
 if (!fs.existsSync(TRASH_DIR)) {
@@ -299,7 +309,6 @@ function reconcileOrphanRootDirs(
   graceMs: number,
   now: number,
   dryRun: boolean,
-  purgeKeyPrefix: string,
   result: ReconcileResult
 ): void {
   if (!fs.existsSync(rootDir)) return;
@@ -313,15 +322,47 @@ function reconcileOrphanRootDirs(
       const size = getPathSizeBytes(fullPath);
       result.orphanFoldersCount++;
       result.orphanFolders.push({ id: entry, sizeBytes: size });
-      if (!dryRun) {
-        purgeTenderDirsOnDisk(rootDir, trashDir, [entry], (id, folderPath, message) =>
-          enqueuePendingFilePurge(`${purgeKeyPrefix}-${id}-${Date.now()}`, folderPath, message)
-        );
-      }
+      // D2-1: park it in `.trash` for TRASH_RETENTION_DAYS instead of deleting, so a restore or sync can bring it back.
+      if (!dryRun) purgeTenderDirsOnDisk(rootDir, trashDir, [entry], undefined, { keep: true });
     } catch (err) {
       reportIgnoredError('DossierMaintenance', err);
     }
   }
+}
+
+/**
+ * D2-1: puts a parked folder back (newest copy wins) when its tender is in the database again but its live folder is
+ * missing, for example after the restore that made it an orphan is undone. Only folders parked by the orphan
+ * clean-up (`<id>.kept_<ms>`) come back; a folder whose delete was queued by a purge never does.
+ */
+function recoverKeptFolders(
+  rootDir: string,
+  trashDir: string,
+  existingIdSet: ReadonlySet<string>,
+  dryRun: boolean
+): number {
+  if (dryRun || !fs.existsSync(trashDir)) return 0;
+  const newest = new Map<string, { name: string; stamp: number }>();
+  for (const name of fs.readdirSync(trashDir)) {
+    const at = name.lastIndexOf(KEPT_TRASH_MARKER);
+    if (at <= 0) continue;
+    const id = name.slice(0, at);
+    const stamp = Number(name.slice(at + KEPT_TRASH_MARKER.length));
+    if (!existingIdSet.has(id) || !Number.isFinite(stamp)) continue;
+    if (!newest.has(id) || stamp > (newest.get(id)?.stamp ?? 0)) newest.set(id, { name, stamp });
+  }
+  let recovered = 0;
+  for (const [id, { name }] of newest) {
+    const live = resolveSafeSubdir(rootDir, id);
+    if (!live || fs.existsSync(live)) continue;
+    try {
+      fs.renameSync(path.resolve(trashDir, name), live);
+      recovered++;
+    } catch (err) {
+      reportIgnoredError('DossierMaintenance', err);
+    }
+  }
+  return recovered;
 }
 
 function cleanExpiredTrashDir(trashDir: string, now: number, dryRun: boolean): number {
@@ -332,7 +373,7 @@ function cleanExpiredTrashDir(trashDir: string, now: number, dryRun: boolean): n
       const itemPath = path.resolve(trashDir, item);
       try {
         const stat = fs.statSync(itemPath);
-        if (now - stat.mtimeMs > 24 * 60 * 60 * 1000) {
+        if (now - stat.mtimeMs > TRASH_RETENTION_DAYS * 24 * 60 * 60 * 1000) {
           cleanedBytes += getPathSizeBytes(itemPath);
           if (!dryRun) fs.rmSync(itemPath, { recursive: true, force: true });
         }
@@ -367,9 +408,13 @@ export function reconcileDossiers(options: { dryRun?: boolean; graceMinutes?: nu
   const existingIdSet = new Set(existingRows.map(r => r.id));
 
   // 2. Scan dossiers and proposals folders on disk for orphan directories
-  reconcileOrphanRootDirs(DOSSIERS_DIR, TRASH_DIR, existingIdSet, graceMs, now, dryRun, 'purge', result);
+  reconcileOrphanRootDirs(DOSSIERS_DIR, TRASH_DIR, existingIdSet, graceMs, now, dryRun, result);
   const proposalsTrashDir = path.resolve(PROPOSALS_DIR, '.trash');
-  reconcileOrphanRootDirs(PROPOSALS_DIR, proposalsTrashDir, existingIdSet, graceMs, now, dryRun, 'purge-prop', result);
+  reconcileOrphanRootDirs(PROPOSALS_DIR, proposalsTrashDir, existingIdSet, graceMs, now, dryRun, result);
+
+  // 2b. Bring back parked folders of tenders that exist again, before missing files are dropped from their lists
+  recoverKeptFolders(DOSSIERS_DIR, TRASH_DIR, existingIdSet, dryRun);
+  recoverKeptFolders(PROPOSALS_DIR, proposalsTrashDir, existingIdSet, dryRun);
 
   // 3. Drop cached_dossiers entries pointing to missing files on disk
   if (!dryRun && fs.existsSync(DOSSIERS_DIR)) {
@@ -398,7 +443,7 @@ export function reconcileDossiers(options: { dryRun?: boolean; graceMinutes?: nu
     }
   }
 
-  // 4. Age out .trash/ contents older than 24 hours in both dossiers and proposals
+  // 4. Age out .trash/ contents older than TRASH_RETENTION_DAYS in both dossiers and proposals
   result.trashCleanedBytes += cleanExpiredTrashDir(TRASH_DIR, now, dryRun);
   result.trashCleanedBytes += cleanExpiredTrashDir(proposalsTrashDir, now, dryRun);
 
