@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T11:39:42Z release Claude `2026-12-16-1131-claude-worker-3-declare-jszip-devdepend`: Worker 3: declare jszip devDependency (branch w3/jszip-devdep) (merged into main)
 - 2026-12-16T11:33:20Z claim Claude `2026-12-16-1133-claude-merging-jszip`: merging jszip (branch merge-lock) [main-merge]
 - 2026-12-16T11:31:10Z claim Claude `2026-12-16-1131-claude-worker-3-declare-jszip-devdepend`: Worker 3: declare jszip devDependency (branch w3/jszip-devdep) [package.json, package-lock.json]
 - 2026-12-16T11:30:06Z release Claude `2026-12-16-1124-claude-merging-b2`: merging B2 (branch merge-lock)
