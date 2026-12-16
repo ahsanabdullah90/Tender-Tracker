@@ -40,6 +40,7 @@ describe('Background tasks routes', () => {
       'document_queue',
       'tender_summaries',
       'tender_fit',
+      'eligibility_check',
       'embedding_backfill',
       'bid_folders',
       'vault_import',

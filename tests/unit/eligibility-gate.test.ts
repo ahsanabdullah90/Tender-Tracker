@@ -157,7 +157,7 @@ describe('evaluateEligibility', () => {
       title: 'PRA registration certificate',
       valid_until: '2026-06-30'
     });
-    const valid = { ...expired, id: 'k2', valid_until: '2027-06-30' };
+    const valid = { ...expired, id: 'k2', valid_until: '2027-06-30' }; // explicit-now: NOW is fixed at 2026-12-16
     const unverified = { ...valid, id: 'k3', verified: 0 };
     const run = (cards: KnowledgeCard[]) =>
       evaluateEligibility({ rules: sales, companies: [company('Acme')], cards, model: 'test', now: NOW });

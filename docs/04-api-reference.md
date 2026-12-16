@@ -744,7 +744,7 @@ AI keyword suggestions for the domain dialog (`keywordAssistant.ts`) on the `key
 
 ### `GET /api/kpis`
 
-Returns live operational KPI summary counts (`totalTracked`, `closingSoon`, `inPipeline`, `unreadInbox`, `unackCorrigenda`, `totalPortals`, `onlinePortals`, `hitlRequiredCount`) via `getKpiStats()`, plus `usdToPkrRate` (Upgrade 4.2) so Pipeline Analytics can value USD bids, `filteredOut: {total, hadWantedWord, today}` for the Inbox **Filtered out** button and the Today screen line (`today` counts rows filtered since PKT midnight), and `fitCheck: {active, review}` (whether the AI fit check can run, and how many tenders wait in Review). Review tenders are left out of `unreadInbox` and `closingSoon`.
+Returns live operational KPI summary counts (`totalTracked`, `closingSoon`, `inPipeline`, `unreadInbox`, `unackCorrigenda`, `totalPortals`, `onlinePortals`, `hitlRequiredCount`) via `getKpiStats()`, plus `usdToPkrRate` (Upgrade 4.2) so Pipeline Analytics can value USD bids, `filteredOut: {total, hadWantedWord, today}` for the Inbox **Filtered out** button and the Today screen line (`today` counts rows filtered since PKT midnight), and `fitCheck: {active, review}` (whether the AI fit check can run, and how many tenders wait in Review), and `aiSpend: {capUsd, spentUsd, capReached}` (today's AI spend against the daily cap; Today shows a notice when `capReached`). Review tenders are left out of `unreadInbox` and `closingSoon`.
 
 ### `DELETE /api/tracks/:id`
 

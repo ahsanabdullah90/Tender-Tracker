@@ -7,7 +7,9 @@ import { deleteTenders, NOT_FIT_REVIEW_SQL, NOT_STAGING_SQL } from './tenderLife
 import { getAppSetting, setAppSetting } from './appSettingsRepo.js';
 import { countFilteredTenders } from './filteredTendersRepo.js';
 import { countReviewTenders, getFitEngine } from './tenderFitRepo.js';
-import type { DesktopAlertSummary } from '../../../shared/types.js';
+import { getAiDailySpendCapUsd } from './aiConfigRepo.js';
+import { getTodayAiSpendUsd } from './aiUsageRepo.js';
+import type { DesktopAlertSummary, KpiStats } from '../../../shared/types.js';
 import type { CountRow } from '../rowTypes.js';
 export { getAppSetting, setAppSetting, listAppSettingsWithPrefix } from './appSettingsRepo.js';
 export { getAlertsDigest } from './digestRepo.js';
@@ -159,8 +161,16 @@ export function getKpiStats() {
     ...portalCounts,
     usdToPkrRate: getUsdToPkrRate(),
     filteredOut: countFilteredTenders(),
-    fitCheck: { active: getFitEngine().state === 'ok', review: countReviewTenders() }
+    fitCheck: { active: getFitEngine().state === 'ok', review: countReviewTenders() },
+    aiSpend: getAiSpendStatus()
   };
+}
+
+/** Today's AI spend against the daily cap; capReached means fit checks, summaries and chat are paused until midnight PKT (F2-4). */
+function getAiSpendStatus(): NonNullable<KpiStats['aiSpend']> {
+  const capUsd = getAiDailySpendCapUsd();
+  const spentUsd = getTodayAiSpendUsd();
+  return { capUsd, spentUsd, capReached: capUsd > 0 && spentUsd >= capUsd };
 }
 
 /** Folder sizes under DOSSIERS_DIR, walked asynchronously and reused for a few minutes (DA-8). */

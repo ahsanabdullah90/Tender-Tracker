@@ -69,6 +69,14 @@ export function portalsNeedingAttention(portals: PortalHealth[]): {
   return { hitl, offline };
 }
 
+/** What the Portals card says when no portal needs attention. A never-checked portal is not "responding" (D6-2), so it is named instead. */
+export function portalsCardEmptyText(portals: PortalHealth[]): string {
+  const unchecked = portals.filter(p => !p.last_scan_at).length;
+  if (portals.length > 0 && unchecked === portals.length) return 'No portal has been checked yet.';
+  if (unchecked > 0) return `All checked portals are responding. ${unchecked} not checked yet.`;
+  return 'All portals are responding.';
+}
+
 /** "Fit check: last ran 9 Dec 2026, 09:28, 12 waiting". */
 export function fitCheckLine(status: TenderFitStatus): string {
   const when =
