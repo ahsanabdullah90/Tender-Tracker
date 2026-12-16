@@ -20,6 +20,7 @@ import { isSafeHttpUrl } from '../../../shared/documentUtils';
 import { Button, Chip, MenuButton, useToast } from '../../ui';
 import { copyTextBestEffort, notifyEpadsOpen, resolvePortalLaunchUrl } from '../../utils/portalLinks';
 import { BidFolderButton } from './BidFolderButton';
+import { EligibilityChip } from './EligibilityInfo';
 import { deadlineProvenance, formatCountdown, getTenderDocProcessingState, humanReviewReason } from './detailHelpers';
 import { useTick } from '../../utils/hooks';
 
@@ -175,6 +176,11 @@ export function DetailHeader({
         {tender.location && <> · {tender.location}</>}
       </div>
       <h2 className="mt-1 text-lg font-bold leading-snug">{tender.title}</h2>
+      {tender.eligibility_status && (
+        <div className="mt-1">
+          <EligibilityChip tender={tender} />
+        </div>
+      )}
       <div className="mt-1 text-sm text-ink-muted">{tender.organization}</div>
 
       <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">

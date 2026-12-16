@@ -13,6 +13,7 @@ import { AgencyHistoryCard } from './AgencyHistoryCard';
 import { BidChecklistSection } from './BidChecklistSection';
 import { BidMilestonesSection } from './BidMilestonesSection';
 import { FitSummary } from './FitInfo';
+import { EligibilitySection } from './EligibilityInfo';
 import { SECTION_LABEL_CLASS } from '../../ui/panels';
 
 export type NoteSaveState = 'idle' | 'saving' | 'saved' | 'failed';
@@ -88,6 +89,8 @@ export function DetailOverview({
         </div>
 
         <FitSummary tender={currentTender} />
+
+        <EligibilitySection tender={currentTender} onTenderSaved={onTenderSaved} />
 
         <div className="order-2">
           <SectionTitle>Why it matched</SectionTitle>

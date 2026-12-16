@@ -27,14 +27,14 @@ describe('Background tasks routes', () => {
     resetBackgroundActivityForTests();
   });
 
-  it('GET /api/system/tasks returns all 9 subsystem snapshots and document queue details', async () => {
+  it('GET /api/system/tasks returns all 10 subsystem snapshots and document queue details', async () => {
     enqueueDocumentJobs(TENDER_ID, [{ url: 'https://example.com/rfp.pdf', label: 'RFP Document' }]);
 
     const res = await request(app).get('/api/system/tasks').expect(200);
     const body = res.body as BackgroundTasksDashboardSnapshot;
 
     expect(body.generatedAt).toBeTruthy();
-    expect(body.tasks).toHaveLength(9);
+    expect(body.tasks).toHaveLength(10);
     expect(body.tasks.map(t => t.id)).toEqual([
       'portal_scan',
       'document_queue',

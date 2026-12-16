@@ -5,6 +5,7 @@
  */
 import { db, safeJsonParse } from '../connection.js';
 import type { Tender, BidBrief, TenderSummary } from '../../../shared/types.js';
+import type { EligibilityReport } from '../../../shared/eligibility.js';
 import { ACTIVE_UNEXPIRED_SQL, NOT_FIT_REVIEW_SQL, NOT_STAGING_SQL } from './tenderLifecycleRepo.js';
 import { computeTextSemanticSimilarity } from '../../domain/embeddingService.js';
 import type { TenderRow, SqlValue } from '../rowTypes.js';
@@ -27,7 +28,8 @@ function mapTenderRow(row: TenderRow): Tender {
     cached_dossiers: safeJsonParse(row.cached_dossiers, []),
     attachment_urls: safeJsonParse(row.attachment_urls, []),
     bid_brief: safeJsonParse<BidBrief | null>(row.bid_brief, null),
-    gap_report: safeJsonParse(row.gap_report, null)
+    gap_report: safeJsonParse(row.gap_report, null),
+    eligibility_report: safeJsonParse<EligibilityReport | null>(row.eligibility_report, null)
   };
 }
 
@@ -86,6 +88,9 @@ const TENDER_LIST_COLUMNS = [
   'bid_brief',
   'structured_summary',
   'gap_report',
+  'eligibility_report',
+  'eligibility_status',
+  'eligibility_checked_at',
   'restored_at',
   'fit_score',
   'fit_reason',
@@ -100,7 +105,9 @@ const TENDER_LIST_COLUMNS = [
 
 /** Summary projection: the list columns without the heavy brief, Summary and gap-report JSON. */
 const TENDER_SUMMARY_COLUMNS = TENDER_LIST_COLUMNS.split(', ')
-  .filter(col => col !== 'bid_brief' && col !== 'structured_summary' && col !== 'gap_report')
+  .filter(
+    col => col !== 'bid_brief' && col !== 'structured_summary' && col !== 'gap_report' && col !== 'eligibility_report'
+  )
   .join(', ');
 
 /** Below this many SQL matches, a natural-language search also tries semantic similarity. */
@@ -123,7 +130,7 @@ export interface TenderListFilters {
   excludeExpired?: boolean;
   /** Return at most this many tenders (after search). */
   limit?: number;
-  /** `summary` leaves out `bid_brief`, `structured_summary` and `gap_report` (the detail call returns them). */
+  /** `summary` leaves out `bid_brief`, `structured_summary`, `gap_report` and `eligibility_report` (the detail call returns them). */
   fields?: 'full' | 'summary';
 }
 

@@ -208,6 +208,10 @@ Scanned listings the keyword rules kept out of the Inbox (`MATCH-7`, table `filt
 
 **Move to Inbox** on a Review tender (`MATCH-10`): clears `fit_review`, sets `restored_at` so it is not moved or filtered out again, and logs a `keep` decision. A tender that is not in Review is left as it is. Returns `{success: true, tender}`; `404` for an unknown id.
 
+### RFP eligibility and JV gate: `POST /api/tenders/:id/eligibility`
+
+- Body `{refresh?: boolean}`. Reads the tender's RFP knockout clauses with the `eligibility_check` AI (page-tagged text from the saved documents; falls back to the tender's bid brief when no AI is connected or the AI cannot read it), matches them against every company and verified Vault card (solo, then JV pairs) and saves the result on the tender. A tender that already holds clauses from the AI is only re-matched against the current Vault (no AI call) unless `refresh` is `true`. Returns `{success: true, eligibility_report, tender}`, where the report is `{generated_at, model, verdict: eligible_solo|eligible_jv|knockout_gap|unclear, summary, lead, partner, clauses: [{kind, requirement, citation, status: met|met_with_jv|gap|check, by, evidence, note}], rules}`. `404` for an unknown id; `422 UNPROCESSABLE_ENTITY` when the tender has no readable text and no brief. The list `GET /api/tenders` carries only `eligibility_status` and `eligibility_checked_at`; the full report comes with `GET /api/tenders/:id`.
+
 ### Tender document chat: `GET /api/tenders/:id/chat`, `POST /api/tenders/:id/chat`, `DELETE /api/tenders/:id/chat`
 
 - `GET` returns `{messages: TenderChatMessage[], hasDocuments}`, oldest first. Each message is `{id, tender_id, question, answer, citations: [{file, page}], model, prompt_tokens, cache_hit_tokens, completion_tokens, mode: 'full'|'retrieval', created_at}`.
@@ -806,7 +810,7 @@ Lists the last 3 retained session execution logs or retrieves/downloads (`?downl
 
 ### `GET /api/system/tasks` & `POST /api/system/tasks/:taskId/run`
 
-- `GET /api/system/tasks`: Returns a `BackgroundTasksDashboardSnapshot` aggregating live status, progress, metrics, and runtime state across all 9 background subsystems (`portal_scan`, `document_queue`, `tender_summaries`, `tender_fit`, `embedding_backfill`, `bid_folders`, `vault_import`, `alerts_background`, `maintenance`), active/waiting document jobs (`activeDocumentJobs`), failed document jobs (`failedDocumentJobs`), and the 30-entry `recentActivity` ring buffer.
+- `GET /api/system/tasks`: Returns a `BackgroundTasksDashboardSnapshot` aggregating live status, progress, metrics, and runtime state across all 10 background subsystems (`portal_scan`, `document_queue`, `tender_summaries`, `tender_fit`, `eligibility_check`, `embedding_backfill`, `bid_folders`, `vault_import`, `alerts_background`, `maintenance`), active/waiting document jobs (`activeDocumentJobs`), failed document jobs (`failedDocumentJobs`), and the 30-entry `recentActivity` ring buffer.
 - `POST /api/system/tasks/:taskId/run`: Manually triggers a runnable background task (`document_queue`, `tender_summaries`, `tender_fit`, `embedding_backfill`, `bid_folders`, or `maintenance`), records an activity entry, and returns `{ success: true, started, reason?, snapshot }`. Unknown or event/header-only task IDs (such as `portal_scan` or `alerts_background`) return `400 VALIDATION_ERROR`.
 - `POST /api/system/tasks/:taskId/cancel`: Stops a cancellable task (only `vault_import`, the Firm Vault folder import) after the item it is on and returns `{ success: true, cancelled, reason?, snapshot }`; any other task ID returns `400 VALIDATION_ERROR`.
 
