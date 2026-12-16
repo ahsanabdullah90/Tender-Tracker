@@ -1,4 +1,5 @@
 import { db, generateRecordId, safeJsonParse } from '../connection.js';
+import { fromStoredPath, toStoredPath } from '../../domain/paths.js';
 import type {
   ProposalDraft,
   ProposalOutlineSection,
@@ -76,7 +77,13 @@ function parseDraftRow(row: ProposalDraftRow): ProposalDraft {
     typeof row.outline_json === 'string' && row.outline_json.trim()
       ? safeJsonParse<ProposalOutlineSection[] | null>(row.outline_json, null)
       : null;
-  return { ...row, outline_json };
+  return {
+    ...row,
+    outline_json,
+    docx_path: fromStoredPath(row.docx_path),
+    working_docx_path: fromStoredPath(row.working_docx_path),
+    xlsx_path: fromStoredPath(row.xlsx_path)
+  };
 }
 
 export function listProposalDrafts(tenderId: string): ProposalDraft[] {
@@ -130,9 +137,9 @@ export function createProposalDraft(input: {
     input.content_markdown,
     input.outline_json ? JSON.stringify(input.outline_json) : null,
     input.outline_approved ?? 1,
-    input.docx_path ?? null,
-    input.working_docx_path ?? null,
-    input.xlsx_path ?? null,
+    toStoredPath(input.docx_path),
+    toStoredPath(input.working_docx_path),
+    toStoredPath(input.xlsx_path),
     input.sha256 ?? null
   );
   return getProposalDraftById(id)!;
@@ -192,9 +199,9 @@ export function updateProposalDraft(
         ? JSON.stringify(existing.outline_json)
         : null,
     updates.outline_approved ?? existing.outline_approved,
-    updates.docx_path !== undefined ? updates.docx_path : (existing.docx_path ?? null),
-    updates.working_docx_path !== undefined ? updates.working_docx_path : (existing.working_docx_path ?? null),
-    updates.xlsx_path !== undefined ? updates.xlsx_path : (existing.xlsx_path ?? null),
+    toStoredPath(updates.docx_path !== undefined ? updates.docx_path : existing.docx_path),
+    toStoredPath(updates.working_docx_path !== undefined ? updates.working_docx_path : existing.working_docx_path),
+    toStoredPath(updates.xlsx_path !== undefined ? updates.xlsx_path : existing.xlsx_path),
     updates.sha256 !== undefined ? updates.sha256 : (existing.sha256 ?? null),
     updates.is_stale ?? existing.is_stale,
     updates.stale_reason !== undefined ? updates.stale_reason : (existing.stale_reason ?? null),

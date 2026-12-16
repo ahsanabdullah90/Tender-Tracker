@@ -39,6 +39,8 @@ Every daily or manual backup is a single verified `*_bundle.zip` holding the dat
 
 **Tenders added after the backup:** after a restore their `data/dossiers/` folders are no longer matched by the database. The clean-up does not delete them: it parks them in `data/dossiers/.trash` (`data/proposals/.trash` for proposals) for 14 days, and puts a folder back when its tender returns (for example after undoing the restore). Documents downloaded from portals are not in a backup, so a restored tender whose folder is gone shows an empty document list until its documents are downloaded again.
 
+**Restoring on another PC or in a different folder:** Firm Vault and proposal file paths are saved relative to the data folder (since `v26`, B2), so the restored files are found wherever the app's `data/` folder is. A backup made before `v26` holds full paths; the migration at the next start rewrites them, including paths from another PC whose file is not there but whose `firm-vault/` or `proposals/` folder is in the restored bundle.
+
 A tampered, corrupted or unsafe bundle returns `400` and live data is not touched. Bundles kept outside `data/backups/` can be restored with `POST /api/backups/restore-upload` (`base64Data`, up to 10 MB decoded because of the 15 MB JSON body limit); larger bundles should be copied into `data/backups/` and restored from the list.
 
 ### Manual Backup Restoration (`.db` only)

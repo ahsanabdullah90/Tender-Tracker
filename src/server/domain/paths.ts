@@ -65,3 +65,22 @@ export function alertScreenshotPath(tenderId: string, alertId: string): string |
   if (!safe.test(tenderId) || !safe.test(alertId) || tenderId.startsWith('.') || alertId.startsWith('.')) return null;
   return path.join(DOSSIERS_DIR, tenderId, 'alert-screenshots', `${alertId}.png`);
 }
+
+/**
+ * The form a file path takes in the database (B2): relative to the data folder with forward slashes, so a
+ * Pull, or a restore on a PC with a different folder, still finds the file. A path outside the data folder
+ * is kept exactly as given.
+ */
+export function toStoredPath(filePath: string | null | undefined): string | null {
+  if (!filePath) return filePath ?? null;
+  if (!path.isAbsolute(filePath)) return filePath.replace(/\\/g, '/');
+  const rel = path.relative(DATA_DIR, path.resolve(filePath));
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return filePath;
+  return rel.split(path.sep).join('/');
+}
+
+/** The full path on this PC for a stored path. Older absolute paths are returned as they are. */
+export function fromStoredPath(stored: string | null | undefined): string | null {
+  if (!stored) return stored ?? null;
+  return path.isAbsolute(stored) ? stored : path.resolve(DATA_DIR, stored);
+}
