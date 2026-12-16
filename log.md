@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T08:41:10Z claim Claude `2026-12-16-0840-claude-worker-1-backup-clean-up-tighter`: Worker 1: backup clean-up, tighter safety copy retention (branch w1/backup-cleanup) [src/server/domain/backupPolicy.ts, src/server/db/repositories/backupCompactRepo.ts, tests/unit/backup-policy]
 - 2026-12-16T08:36:32Z release Claude `2026-12-16-0819-claude-worker-2-d7-1-scanned-pdf-ocr-ra`: Worker 2: D7-1 scanned-PDF OCR rasterize fix (branch w2/d71-ocr) (merged into main)
 - 2026-12-16T08:29:09Z claim Claude `2026-12-16-0829-claude-merging-d7-1`: merging D7-1 (branch merge-lock) [main-merge]
 - 2026-12-16T08:28:51Z release Claude `2026-12-16-0819-claude-merging-d-5`: merging D-5 (branch merge-lock)
