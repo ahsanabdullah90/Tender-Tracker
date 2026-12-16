@@ -5,6 +5,7 @@ import {
   db,
   getAiConnectionConfig,
   getAppSetting,
+  getSavedTextAiToolModels,
   getTextAiToolModels,
   initDatabase,
   migrateLegacyTextAiSettings,
@@ -194,9 +195,9 @@ describe('AI connections: separate keys per provider', () => {
     it('saves feature choices through /api/ai/tool-models and lists every connection in /api/storage', async () => {
       const saved = await request(app)
         .post('/api/ai/tool-models')
-        .send({ toolModels: { proposal_studio: { provider: 'openai_compat', model: 'm1' } } });
+        .send({ toolModels: { tender_chat: { provider: 'openai_compat', model: 'm1' } } });
       expect(saved.status).toBe(200);
-      expect(saved.body.toolModels).toEqual({ proposal_studio: { provider: 'openai_compat', model: 'm1' } });
+      expect(saved.body.toolModels).toEqual({ tender_chat: { provider: 'openai_compat', model: 'm1' } });
 
       const storage = await request(app).get('/api/storage');
       expect(Object.keys(storage.body.ai_connections).sort()).toEqual([
@@ -209,13 +210,35 @@ describe('AI connections: separate keys per provider', () => {
         status: 'not_connected',
         baseUrl: 'https://api.deepseek.com/v1'
       });
-      expect(storage.body.ai_tool_models).toEqual({ proposal_studio: { provider: 'openai_compat', model: 'm1' } });
+      expect(storage.body.ai_tool_models).toEqual({ tender_chat: { provider: 'openai_compat', model: 'm1' } });
       for (const legacy of ['text_ai_configured', 'anthropic_configured', 'ai_configured']) {
         expect(storage.body).not.toHaveProperty(legacy);
       }
 
       const reset = await request(app).post('/api/ai/tool-models').send({ toolModels: null });
       expect(reset.body.toolModels).toEqual({});
+    });
+
+    it('refuses to point a firm-private feature at another AI, and accepts Claude or Auto (D-5b)', async () => {
+      for (const route of [
+        { provider: 'deepseek' },
+        { provider: 'openai_compat', model: 'm1' },
+        { provider: 'gemini' },
+        { provider: 'claude', fallbackProvider: 'deepseek' }
+      ]) {
+        for (const toolId of ['proposal_studio', 'gap_analysis', 'vault_extract', 'vault_ocr']) {
+          const res = await request(app)
+            .post('/api/ai/tool-models')
+            .send({ toolModels: { [toolId]: route } });
+          expect(res.status, ` `).toBe(400);
+        }
+      }
+      expect(getSavedTextAiToolModels()).toEqual({});
+      const ok = await request(app)
+        .post('/api/ai/tool-models')
+        .send({ toolModels: { proposal_studio: { provider: 'claude' }, gap_analysis: { provider: 'auto' } } });
+      expect(ok.status).toBe(200);
+      await request(app).post('/api/ai/tool-models').send({ toolModels: null });
     });
 
     it('saves a preferred Gemini model', async () => {

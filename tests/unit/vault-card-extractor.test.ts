@@ -34,6 +34,7 @@ describe('Upgrade 2.3: Vault Card Extraction & Post-Award Feedback Loop', () => 
       db.prepare(`DELETE FROM ${t}`).run();
     }
     setAppSetting('deepseek_api_key', '');
+    setAppSetting('anthropic_api_key', '');
     setAppSetting('text_ai_tool_models', null);
     setAppSetting('gemini_api_key', '');
     resetTextAiCooldownForTests();
@@ -102,9 +103,8 @@ describe('Upgrade 2.3: Vault Card Extraction & Post-Award Feedback Loop', () => 
       legal_name: 'Beacon Energy Services',
       short_name: 'Beacon'
     });
-    setAppSetting('deepseek_api_key', 'sk-test-vault-extractor');
-    // DeepSeek stands in as the firm-private AI; on Auto this feature would use Claude only (D5-1).
-    setAppSetting('text_ai_tool_models', JSON.stringify({ vault_extract: { provider: 'deepseek' } }));
+    setAppSetting('anthropic_api_key', 'sk-ant-test-vault-extractor');
+    setAppSetting('text_ai_tool_models', JSON.stringify({ vault_extract: { provider: 'claude' } }));
 
     const doc = await ingestKnowledgeDocument({
       companyId: comp.id,
@@ -120,24 +120,23 @@ describe('Upgrade 2.3: Vault Card Extraction & Post-Award Feedback Loop', () => 
         ({
           ok: true,
           json: async () => ({
-            choices: [
+            content: [
               {
-                message: {
-                  content: JSON.stringify({
-                    cards: [
-                      {
-                        card_type: 'personnel_cv',
-                        title: 'Sana Khan — Senior Solar Engineer',
-                        valid_until: null,
-                        fields: { full_name: 'Sana Khan', experience: '11 years' }
-                      },
-                      {
-                        card_type: 'invalid_type',
-                        title: 'Should be ignored'
-                      }
-                    ]
-                  })
-                }
+                type: 'text',
+                text: JSON.stringify({
+                  cards: [
+                    {
+                      card_type: 'personnel_cv',
+                      title: 'Sana Khan — Senior Solar Engineer',
+                      valid_until: null,
+                      fields: { full_name: 'Sana Khan', experience: '11 years' }
+                    },
+                    {
+                      card_type: 'invalid_type',
+                      title: 'Should be ignored'
+                    }
+                  ]
+                })
               }
             ]
           })

@@ -122,15 +122,22 @@ describe('Recommended AI routing and backups across connections', () => {
     expect(res?.protocol).toBe('openai');
   });
 
-  it('never lets a firm-private feature fall back outside Claude', async () => {
+  it('keeps a firm-private feature on Claude whatever was saved, with no other backup (D-5b)', async () => {
     setAppSetting('deepseek_api_key', DEEPSEEK_KEY);
     setAppSetting('anthropic_api_key', CLAUDE_KEY);
-    setTextAiToolModels({
-      proposal_studio: { provider: 'claude', fallbackProvider: 'deepseek', fallbackModel: 'deepseek-flash' },
-      vault_extract: { provider: 'deepseek', fallbackProvider: 'claude' }
-    });
+    // Older settings that point firm-private features at DeepSeek read back as Claude with no backup.
+    setAppSetting(
+      'text_ai_tool_models',
+      JSON.stringify({
+        proposal_studio: { provider: 'claude', fallbackProvider: 'deepseek', fallbackModel: 'deepseek-flash' },
+        vault_extract: { provider: 'deepseek', model: 'deepseek-v4-pro', fallbackProvider: 'claude' }
+      })
+    );
+    expect(getSavedTextAiToolModels().proposal_studio).toEqual({ provider: 'claude' });
+    expect(getSavedTextAiToolModels().vault_extract).toEqual({ provider: 'claude' });
     expect(resolveTextAiConfigForTool('proposal_studio').fallback).toBeNull();
-    expect(resolveTextAiConfigForTool('vault_extract').fallback?.connection).toBe('claude');
+    expect(resolveTextAiConfigForTool('vault_extract').connection).toBe('claude');
+    expect(resolveTextAiConfigForTool('vault_extract').fallback).toBeNull();
 
     const hosts: string[] = [];
     fakeFetch(hosts, 503);

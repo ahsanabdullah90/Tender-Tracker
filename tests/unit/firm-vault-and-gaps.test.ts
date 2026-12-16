@@ -31,6 +31,7 @@ describe('Phase 4: Firm Vault (WS5a), Hybrid SQLite RAG (Feature C) & Compliance
     initDatabase();
     resetTextAiCooldownForTests();
     setAppSetting('deepseek_api_key', null);
+    setAppSetting('anthropic_api_key', null);
     setAppSetting('gemini_api_key', null);
     setAppSetting('text_ai_tool_models', null);
 
@@ -181,34 +182,32 @@ describe('Phase 4: Firm Vault (WS5a), Hybrid SQLite RAG (Feature C) & Compliance
     expect(report2!.gaps.some(g => g.area === 'Past Experience')).toBe(false);
   });
 
-  it('runs AI-powered Compliance Gap Analysis via DeepSeek (firm_private) and persists tenders.gap_report', async () => {
-    setAppSetting('deepseek_api_key', 'sk-test-gap-123');
-    // DeepSeek stands in as the firm-private AI; on Auto this feature would use Claude only (D5-1).
-    setAppSetting('text_ai_tool_models', JSON.stringify({ gap_analysis: { provider: 'deepseek' } }));
+  it('runs AI-powered Compliance Gap Analysis via Claude (firm_private) and persists tenders.gap_report', async () => {
+    setAppSetting('anthropic_api_key', 'sk-ant-test-gap-123');
+    setAppSetting('text_ai_tool_models', JSON.stringify({ gap_analysis: { provider: 'claude' } }));
     setTenderBidTeam(createdTenderId, [{ company_id: companyAId, role: 'lead' }]);
 
     const fetchMock = vi.fn(
       async () =>
         new Response(
           JSON.stringify({
-            choices: [
+            content: [
               {
-                message: {
-                  content: JSON.stringify({
-                    summary: 'Lead bidder lacks PEC C4 upgrade.',
-                    overall_readiness: 'critical_gaps',
-                    gaps: [
-                      {
-                        area: 'PEC Category',
-                        requirement: 'PEC C4',
-                        description: 'Alpha Eng currently holds PEC C5, below the required PEC C4.',
-                        risk_level: 'high',
-                        recommendation: 'Partner with a PEC C4 JV partner or upgrade license.',
-                        matched_evidence: ['Alpha Eng: PEC C5']
-                      }
-                    ]
-                  })
-                }
+                type: 'text',
+                text: JSON.stringify({
+                  summary: 'Lead bidder lacks PEC C4 upgrade.',
+                  overall_readiness: 'critical_gaps',
+                  gaps: [
+                    {
+                      area: 'PEC Category',
+                      requirement: 'PEC C4',
+                      description: 'Alpha Eng currently holds PEC C5, below the required PEC C4.',
+                      risk_level: 'high',
+                      recommendation: 'Partner with a PEC C4 JV partner or upgrade license.',
+                      matched_evidence: ['Alpha Eng: PEC C5']
+                    }
+                  ]
+                })
               }
             ]
           }),

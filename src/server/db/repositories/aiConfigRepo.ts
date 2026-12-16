@@ -12,6 +12,7 @@ import {
   RECOMMENDED_TOOL_ROUTING,
   isAiProviderId,
   isClaudeModelId,
+  breaksClaudeOnlyRule,
   isFallbackAllowed,
   isFirmPrivateTool,
   isNonGeminiProvider,
@@ -75,7 +76,15 @@ function normalizeToolModelsMap(raw: unknown): AiToolRoutingMap {
   for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
     if (!isValidAiToolId(key)) continue;
     const sanitized = sanitizeToolRouteConfig(value);
-    if (sanitized) out[key] = sanitized;
+    if (!sanitized) continue;
+    // A firm-private feature saved on another engine (older settings) reads as Claude, with no other backup.
+    if (breaksClaudeOnlyRule(key, sanitized)) {
+      sanitized.provider = 'claude';
+      delete sanitized.fallbackProvider;
+      delete sanitized.fallbackModel;
+      if (sanitized.model && !modelFitsConnection('claude', sanitized.model)) delete sanitized.model;
+    }
+    out[key] = sanitized;
   }
   return out;
 }
@@ -211,9 +220,8 @@ function dedupeModels(models: Array<string | null | undefined>): string[] {
  */
 export function resolveTextAiConfigForTool(toolId?: AiToolId): ResolvedToolAiConfig {
   const toolCfg = toolId ? getTextAiToolModels()[toolId] : undefined;
-  // Firm-private features never use "Auto" (DeepSeek): Auto means Claude, and with no Claude key they stay off (D5-1).
-  const chosen = toolCfg?.provider ?? 'auto';
-  const provider: AiToolProviderMode = chosen === 'auto' && isFirmPrivateTool(toolId) ? 'claude' : chosen;
+  // Firm-private features run on Claude only, whatever was saved; with no Claude key they stay off (D5-1, D5-3b).
+  const provider: AiToolProviderMode = isFirmPrivateTool(toolId) ? 'claude' : (toolCfg?.provider ?? 'auto');
   const connection: AiProviderId = provider === 'auto' ? resolveAutoTextConnection() : provider;
   const cfg: AiConnectionConfig = getAiConnectionConfig(connection);
   const fbProvider = toolCfg?.fallbackProvider;

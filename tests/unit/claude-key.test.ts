@@ -241,15 +241,15 @@ describe('Anthropic Claude connection (anthropic_api_key)', () => {
 
   it('never sends the DeepSeek key in Anthropic format to api.deepseek.com', async () => {
     setAppSetting('deepseek_api_key', DEEPSEEK_KEY);
-    setTextAiToolModels({ proposal_studio: { provider: 'deepseek', protocol: 'anthropic' } });
-    expect(resolveTextAiConfigForTool('proposal_studio').protocol).toBe('openai');
+    setTextAiToolModels({ tender_chat: { provider: 'deepseek', protocol: 'anthropic' } });
+    expect(resolveTextAiConfigForTool('tender_chat').protocol).toBe('openai');
 
     const calls: SeenCall[] = [];
     captureFetch(calls);
     await callTextAiCompletionDetailed({
       userPrompt: 'Draft',
-      privacyClass: 'firm_private',
-      toolId: 'proposal_studio'
+      privacyClass: 'public_tender',
+      toolId: 'tender_chat'
     });
     expect(calls[0].url).toBe('https://api.deepseek.com/v1/chat/completions');
     expect(calls[0].headers['x-api-key']).toBeUndefined();
