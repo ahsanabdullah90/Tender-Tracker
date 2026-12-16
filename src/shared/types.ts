@@ -23,6 +23,7 @@ export interface CachedDossier {
   source?: 'portal_scrape' | 'manual_upload';
   /** `false` for an upload that is not the client's document: never copied into the OneDrive `01` folder. */
   clientDocument?: boolean;
+  onOtherPc?: boolean; // after a OneDrive Pull: the file is on the other PC (documents are not in a snapshot)
 }
 
 interface SecondarySource {
