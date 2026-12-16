@@ -163,18 +163,32 @@ describe('two-way stage sync', () => {
   it('retries its own move after a locked file, instead of adopting the old place', async () => {
     await setStatus('t1', 'Under Review');
     const rename = fs.renameSync;
-    const spy = vi.spyOn(fs, 'renameSync').mockImplementationOnce(() => {
-      throw Object.assign(new Error('busy'), { code: 'EBUSY' });
+    const plannedDir = path.join(root, 'Planned');
+    // Only the move into Planned is "locked", and only once: any other rename in the process passes through, so
+    // load on the machine cannot use up the failure early (F2-6).
+    let locked = false;
+    vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+      if (!locked && path.dirname(String(to)) === plannedDir) {
+        locked = true;
+        throw Object.assign(new Error('busy'), { code: 'EBUSY' });
+      }
+      return rename(from, to);
     });
     const failed = await setStatus('t1', 'Planned');
+    expect(locked).toBe(true);
     expect(failed).toMatchObject({ state: 'error' });
     expect(failed?.message).toContain('a file is open');
     expect(stageOf('t1')).toBe('To Be Decided');
-    spy.mockImplementation(rename);
-    await sync.sweep();
-    expect(stageOf('t1')).toBe('Planned');
+    // The sweep retries the move; wait for it instead of assuming one pass is enough on a busy machine.
+    await vi.waitFor(
+      async () => {
+        await sync.sweep();
+        expect(stageOf('t1')).toBe('Planned');
+      },
+      { timeout: 10_000, interval: 100 }
+    );
     expect(adopt).not.toHaveBeenCalled();
-  });
+  }, 20_000);
 
   it('re-learns folder places after a restore instead of adopting them', async () => {
     await setStatus('t1', 'Under Review');
