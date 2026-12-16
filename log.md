@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T05:04:53Z claim Antigravity `2026-12-16-0504-antigravity-parse-amended-strikethrough-day`: Parse amended strikethrough day pairs in corrigendum dates (branch fix/amended-date-parsing) [src/server/domain/dateTimeResolvers.ts, tests/unit/document-extractor.test.ts]
 - 2026-12-16T04:54:56Z release Antigravity `2026-12-16-0446-antigravity-refresh-structured-summary-on-ex`: Refresh structured_summary on Extract with AI and feed extracted_text into tenderFit (branch fix/summary-and-fit-scope) (merged into main)
 - 2026-12-16T04:46:24Z claim Antigravity `2026-12-16-0446-antigravity-refresh-structured-summary-on-ex`: Refresh structured_summary on Extract with AI and feed extracted_text into tenderFit (branch fix/summary-and-fit-scope) [src/server/domain/tenderFit.ts, src/server/db, src/server/services/tenderSummary.ts, src/server/scrapers/tenderAnalysis.ts, tests]
 - 2026-12-15T07:30:58Z release Antigravity `2026-12-15-0722-antigravity-share-keep-alive-ungm-dispatcher`: Share keep-alive UNGM dispatcher across adapter and dossier downloads (branch fix/ungm-keepalive) (merged into main)
