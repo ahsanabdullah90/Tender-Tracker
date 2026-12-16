@@ -5,6 +5,7 @@ import { Button, Chip } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { asErrorLike } from '../../../shared/errors.js';
 import { SECTION_LABEL_CLASS } from '../../ui/panels';
+import { ClaudeKeyNotice } from '../ClaudeKeyNotice';
 
 interface ComplianceGapSectionProps {
   tender: Tender;
@@ -99,6 +100,7 @@ export function ComplianceGapSection({ tender, onTenderUpdated, onOpenVault }: C
 
   return (
     <div className="space-y-3 rounded-xl border border-line bg-surface-2 p-4">
+      <ClaudeKeyNotice feature="Gap analysis" />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <ShieldAlert className="h-4 w-4 text-accent" />
