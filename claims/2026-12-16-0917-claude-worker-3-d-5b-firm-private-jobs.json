@@ -1,0 +1,20 @@
+{
+  "id": "2026-12-16-0917-claude-worker-3-d-5b-firm-private-jobs",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "Worker 3: D-5b firm-private jobs Claude only (F2-3)",
+  "branch": "w3/d5b-claude-only",
+  "worktree": ".worktrees/w3-d5b",
+  "areas": [
+    "src/shared/aiTools.ts",
+    "src/server/db/repositories/aiConfigRepo.ts",
+    "src/server/services/textAiClient.ts",
+    "src/client/components/sources/ToolModelRoutingPanel.tsx",
+    "src/server/routes/systemAiRoutes.ts"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-16T09:17:15Z",
+  "heartbeatAt": "2026-12-16T09:17:15Z",
+  "link": "",
+  "takenOverFrom": null
+}
