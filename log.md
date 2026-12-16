@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T11:15:24Z claim Claude `2026-12-16-1115-claude-merging-f2-12`: merging F2-12 (branch merge-lock) [main-merge]
 - 2026-12-16T11:14:47Z release Claude `2026-12-16-1107-claude-merging-f2-13`: merging F2-13 (branch merge-lock)
 - 2026-12-16T11:14:34Z release Claude `2026-12-16-1057-claude-f2-13-re-add-vault-scan-backup-p`: F2-13 re-add Vault scan backup-path test (branch w1/f2-tests) (merged into main)
 - 2026-12-16T11:08:28Z claim Claude `2026-12-16-1108-claude-worker-3-f2-12-needs-a-claude-ke`: Worker 3: F2-12 needs-a-Claude-key message (branch w3/f2-12-claude-key-message) [src/shared/aiTools.ts, src/client/components/inbox/ProposalStudioSection.tsx, src/client/components/inbox/ComplianceGapSection.tsx, src/client/components/sources/VaultTab.tsx, src/server/services/textAiClient.ts]
