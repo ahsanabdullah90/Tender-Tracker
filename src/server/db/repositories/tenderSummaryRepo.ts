@@ -34,6 +34,32 @@ interface SummaryCandidateRow {
   has_summary: number;
 }
 
+const SUMMARY_CANDIDATE_SELECT = `
+  SELECT id, title, organization, reference_no, location, description, estimated_value, closing_date_formatted, bid_brief,
+         cached_dossiers, COALESCE(length(extracted_text), 0) AS text_chars,
+         structured_summary IS NOT NULL AS has_summary
+  FROM tenders
+`;
+
+function mapSummaryCandidateRow(row: SummaryCandidateRow): SummaryCandidate {
+  const dossiers = safeJsonParse<CachedDossier[]>(row.cached_dossiers, []);
+  return {
+    id: row.id,
+    title: row.title,
+    organization: row.organization,
+    reference_no: row.reference_no,
+    location: row.location,
+    description: row.description,
+    estimated_value: row.estimated_value,
+    closing_date_formatted: row.closing_date_formatted,
+    bid_brief: safeJsonParse<BidBrief | null>(row.bid_brief, null),
+    documentLabels: dossiers.map(d => d.label).filter((l): l is string => Boolean(l)),
+    hasDocuments: dossiers.length > 0,
+    hasSummary: Boolean(row.has_summary),
+    textChars: row.text_chars ?? 0
+  };
+}
+
 /**
  * Open, visible tenders whose Summary is missing or out of date: built from the listing before
  * document or notice text arrived, or built before that text grew by more than a fifth. A listing
@@ -49,10 +75,7 @@ export function getTendersNeedingSummary(limit: number, options: { onlyMissing?:
                 OR COALESCE(length(extracted_text), 0) > COALESCE(summary_source_chars, 0) * 1.2 + 200))`;
   const rows = db
     .prepare(
-      `SELECT id, title, organization, reference_no, location, description, estimated_value, closing_date_formatted, bid_brief,
-              cached_dossiers, COALESCE(length(extracted_text), 0) AS text_chars,
-              structured_summary IS NOT NULL AS has_summary
-       FROM tenders
+      `${SUMMARY_CANDIDATE_SELECT}
        WHERE COALESCE(ingestion_status, 'ready') = 'ready' AND slimmed_at IS NULL
          AND COALESCE(pipeline_status, 'New Opportunity') != 'Passed'
          AND (closing_date IS NULL OR julianday(closing_date) IS NULL OR julianday(closing_date) >= julianday('now'))
@@ -62,24 +85,13 @@ export function getTendersNeedingSummary(limit: number, options: { onlyMissing?:
        LIMIT @limit`
     )
     .all(options.onlyMissing ? { limit } : { min: SUMMARY_MIN_SOURCE_CHARS, limit }) as SummaryCandidateRow[];
-  return rows.map(row => {
-    const dossiers = safeJsonParse<CachedDossier[]>(row.cached_dossiers, []);
-    return {
-      id: row.id,
-      title: row.title,
-      organization: row.organization,
-      reference_no: row.reference_no,
-      location: row.location,
-      description: row.description,
-      estimated_value: row.estimated_value,
-      closing_date_formatted: row.closing_date_formatted,
-      bid_brief: safeJsonParse<BidBrief | null>(row.bid_brief, null),
-      documentLabels: dossiers.map(d => d.label).filter((l): l is string => Boolean(l)),
-      hasDocuments: dossiers.length > 0,
-      hasSummary: Boolean(row.has_summary),
-      textChars: row.text_chars ?? 0
-    };
-  });
+  return rows.map(mapSummaryCandidateRow);
+}
+
+/** Loads a single tender in the shape needed to build or refresh its structured Summary. */
+export function getSummaryCandidateById(id: string): SummaryCandidate | null {
+  const row = db.prepare(`${SUMMARY_CANDIDATE_SELECT} WHERE id = ?`).get(id) as SummaryCandidateRow | undefined;
+  return row ? mapSummaryCandidateRow(row) : null;
 }
 
 /** The tender's document and notice text, read only when the AI writes its Summary. */

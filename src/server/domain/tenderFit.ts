@@ -9,6 +9,8 @@ export interface FitListing {
   title: string;
   organization?: string | null;
   description?: string | null;
+  summary_scope?: string | null;
+  extracted_text?: string | null;
   location?: string | null;
   estimated_value?: string | null;
 }
@@ -87,13 +89,17 @@ export function listingValue(item: FitListing): string | null {
 
 /** The labelled fields sent for one tender; empty ones are left out. */
 export function fitFields(item: FitListing): Record<string, string> {
+  const scope =
+    cleanScope(item.title, item.description) ??
+    cleanScope(item.title, item.summary_scope) ??
+    cleanScope(item.title, item.extracted_text);
   const fields: Record<string, string | null | undefined> = {
     title: (item.title || '').trim().slice(0, 300),
     organisation: item.organization?.trim().slice(0, 150),
     type: detectTenderType(item.title),
     location: item.location?.trim().slice(0, 80),
     value: listingValue(item),
-    scope: cleanScope(item.title, item.description)
+    scope
   };
   return Object.fromEntries(Object.entries(fields).filter(([, v]) => Boolean(v))) as Record<string, string>;
 }

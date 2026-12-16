@@ -58,7 +58,11 @@ export type FitListingCandidate = FitListing & { id: string };
 export function getTendersAwaitingFit(limit: number): FitTenderCandidate[] {
   const rows = db
     .prepare(
-      `SELECT id, title, organization, description, location, estimated_value, domain_tracks, matched_keywords
+      `SELECT id, title, organization, description, location, estimated_value, domain_tracks, matched_keywords,
+              CASE WHEN json_extract(structured_summary, '$.source') != 'listing'
+                   THEN json_extract(structured_summary, '$.scope')
+                   ELSE NULL END AS summary_scope,
+              substr(extracted_text, 1, 1500) AS extracted_text
        ${AWAITING_TENDERS_SQL} ORDER BY created_at DESC, id ASC LIMIT ?`
     )
     .all(limit) as (Omit<FitTenderCandidate, 'domain_tracks' | 'matched_keywords'> & {
@@ -110,6 +114,29 @@ export function saveTenderFit(id: string, verdict: FitVerdict, review: boolean):
 
 export function saveListingFit(id: string, verdict: FitVerdict): void {
   db.prepare(`UPDATE filtered_tenders SET ${SET_VERDICT_SQL} WHERE id = ?`).run(...verdictValues(verdict), id);
+}
+
+/**
+ * Clears `fit_checked_at` for an untouched Inbox/Review tender whose earlier fit reason said the
+ * work scope was unknown or generic, so the next fit pass re-scores it with the new scope.
+ */
+export function invalidateGenericFitScore(tenderId: string): boolean {
+  const res = db
+    .prepare(
+      `UPDATE tenders
+       SET fit_checked_at = NULL
+       WHERE id = ?
+         AND COALESCE(pipeline_status, 'New Opportunity') = 'New Opportunity'
+         AND fit_checked_at IS NOT NULL
+         AND (
+           LOWER(COALESCE(fit_reason, '')) LIKE '%unknown%'
+           OR LOWER(COALESCE(fit_reason, '')) LIKE '%generic%'
+           OR LOWER(COALESCE(fit_reason, '')) LIKE '%no scope%'
+           OR LOWER(COALESCE(fit_reason, '')) LIKE '%unclear%'
+         )`
+    )
+    .run(tenderId);
+  return res.changes > 0;
 }
 
 /**
