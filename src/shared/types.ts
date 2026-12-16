@@ -67,6 +67,8 @@ export interface KpiStats {
   filteredOut?: { total: number; hadWantedWord: number; today?: number };
   /** AI fit check (MATCH-10): whether it can run, and how many tenders are in the Inbox's Review list. */
   fitCheck?: { active: boolean; review: number };
+  /** Today's AI spend against the daily cap (capUsd 0 = no cap); capReached pauses AI features until midnight PKT. */
+  aiSpend?: { capUsd: number; spentUsd: number; capReached: boolean };
 }
 
 export interface DigestAlertItem {

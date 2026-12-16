@@ -259,6 +259,16 @@ describe('TodayScreen', () => {
     expect(screen.getByText('All portals are responding.')).toBeInTheDocument();
   });
 
+  it('tells the operator when the daily AI spend cap has paused AI features (F2-4)', () => {
+    renderToday({ stats: { ...stats, aiSpend: { capUsd: 3, spentUsd: 3.12, capReached: true } } });
+    const notice = screen.getByTestId('ai-spend-notice');
+    expect(notice).toHaveTextContent('AI is paused for today.');
+    expect(notice).toHaveTextContent('$3.00');
+    cleanup();
+    renderToday({ stats: { ...stats, aiSpend: { capUsd: 3, spentUsd: 1, capReached: false } } });
+    expect(screen.queryByTestId('ai-spend-notice')).toBeNull();
+  });
+
   it('lists Firm Vault certificate warnings', () => {
     renderToday({
       vaultWarnings: [{ id: 'w1', title: 'Tax certificate', is_expired: true }],
