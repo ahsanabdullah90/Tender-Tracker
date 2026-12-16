@@ -1,0 +1,29 @@
+{
+  "id": "2026-12-16-0806-claude-worker-1-b1-two-pc-sync-safe-f-3",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "Worker 1: B1 two-PC sync safe (F-3, F-4, F-6, F-9, D2-2, D2-3, D2-5, D2-8, D6-1)",
+  "branch": "w1/b1-two-pc-sync",
+  "worktree": ".worktrees/w1-b1",
+  "areas": [
+    "src/server/services/onedriveSync.ts",
+    "src/server/db/repositories/machineSecretsRepo.ts",
+    "src/server/services/dossierMaintenance.ts",
+    "src/server/runtime/scheduler.ts",
+    "src/server/runtime/schedulerTasks.ts",
+    "src/server/routes/systemSyncRoutes.ts",
+    "src/shared/onedriveSyncTypes.ts",
+    "src/client/components/sources/OneDriveSyncSection.tsx",
+    "src/server/services/bidFolderSync.ts",
+    "src/server/services/bidFolderStageSync.ts",
+    "src/server/db/repositories/backupRepo.ts",
+    "tests/unit/onedrive-sync",
+    "tests/api/onedrive-sync-routes",
+    "tests/ui/onedrive-sync"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-16T08:06:36Z",
+  "heartbeatAt": "2026-12-16T08:06:36Z",
+  "link": "",
+  "takenOverFrom": null
+}
