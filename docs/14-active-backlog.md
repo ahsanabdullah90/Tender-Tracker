@@ -23,6 +23,7 @@ The short version of this list is the root [`STATUS.md`](../STATUS.md); keep bot
 - **Today "Finding good fits" card (chunk 2 of the wide-net plan):** merged 2026-12-13, live after a restart. Check the card again 3-4 days later, with chunk 4.
 - **Fit snapshot, Undo rule and Top picks confidence line:** merged 2026-12-13 (migration `v23` runs on the next start; safety copy `data/backups/safety/before-fit-snapshot-20261213_123023.zip`); details in `docs/12`. Later options in the plan: "Why ranked here" line (2B), fit as a learner input (2C) once about 150 decisions exist.
 
+- **Vault import C2 (16 Dec):** Firm Vault folder import now previews the cost, runs in the background with Cancel, 50 new files per run (F-8, D6-3); branch `w1/c2-vault-import`, awaiting merge.
 - **Document stall D7-2 (16 Dec):** documents now download (one at a time) during a deep scan; merged 2026-12-16, live after a restart.
 - **UI freezes C1 (16 Dec):** F-7, D4-2 and D4-3 merged 2026-12-16, live after a restart (post-scan push queued, daily backup waits while busy, file check hourly; file check 9.9 s to 0.7 s per cycle at 21,000 documents).
 - **Backup clean-up (16 Dec):** safety copies now kept 30 days, at most 5 merged 2026-12-16; the 8 old loose `.db` files and 2 manual 11 Dec bundles were deleted with Ahsan's yes (333 MB freed).

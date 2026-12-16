@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import type {
   BackgroundActivityEntry,
   BackgroundTaskId,
+  CancellableBackgroundTaskId,
   BackgroundTasksDashboardSnapshot,
   RunnableBackgroundTaskId
 } from '../../shared/backgroundTasks.js';
@@ -28,12 +29,13 @@ import { getAlertScreenshotRuntimeState } from './alertScreenshots.js';
 import { buildAllBackgroundTasks, TASK_TITLES } from './backgroundTaskBuilders.js';
 import { getBidFolderWorkerRuntimeState } from './bidFolderWorker.js';
 import type { RuntimeContext } from './context.js';
+import { cancelVaultImportJob } from './vaultImportJob.js';
 
 const MAX_ACTIVITY = 30;
 const activityBuffer: BackgroundActivityEntry[] = [];
 
 /** Appends an entry to the in-memory background activity ring buffer. */
-function recordBackgroundActivity(
+export function recordBackgroundActivity(
   taskId: BackgroundTaskId,
   level: BackgroundActivityEntry['level'],
   message: string
@@ -56,7 +58,7 @@ export function resetBackgroundActivityForTests(): void {
   activityBuffer.length = 0;
 }
 
-/** Aggregates live state from all 8 background subsystems and the document queue. */
+/** Aggregates live state from all 9 background subsystems and the document queue. */
 export function getBackgroundTasksSnapshot(ctx: RuntimeContext): BackgroundTasksDashboardSnapshot {
   const net = ctx.networkMonitor.getCachedStatus();
   const networkOffline = net.state === 'offline';
@@ -89,6 +91,20 @@ export function getBackgroundTasksSnapshot(ctx: RuntimeContext): BackgroundTasks
     activeDocumentJobs,
     failedDocumentJobs,
     recentActivity: [...activityBuffer]
+  };
+}
+
+/** Stops a cancellable task (the Firm Vault folder import) after the item it is on. */
+export function cancelBackgroundTask(
+  taskId: CancellableBackgroundTaskId,
+  ctx: RuntimeContext
+): { cancelled: boolean; reason?: string; snapshot: BackgroundTasksDashboardSnapshot } {
+  const cancelled = cancelVaultImportJob();
+  if (cancelled) recordBackgroundActivity(taskId, 'warn', 'Firm Vault import stopping after the current file');
+  return {
+    cancelled,
+    ...(cancelled ? {} : { reason: 'The Firm Vault import is not running' }),
+    snapshot: getBackgroundTasksSnapshot(ctx)
   };
 }
 
