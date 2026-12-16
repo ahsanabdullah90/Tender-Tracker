@@ -1,0 +1,20 @@
+{
+  "id": "2026-12-16-1005-claude-worker-3-c3-tidy-ups-f-10-checkl",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "Worker 3: C3 tidy-ups (F-10 checklist wording, F-11, D7-17, F2-7)",
+  "branch": "w3/c3-tidyups",
+  "worktree": ".worktrees/w3-c3",
+  "areas": [
+    "AGENTS.md",
+    "src/server/services/bidChecklistService.ts",
+    "src/server/services/onedriveSync.ts",
+    "scripts/capture-portal-fixture.ts",
+    "package.json"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-16T10:05:58Z",
+  "heartbeatAt": "2026-12-16T10:05:58Z",
+  "link": "",
+  "takenOverFrom": null
+}
