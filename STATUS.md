@@ -28,7 +28,7 @@ Last updated: 2026-12-16 (version 1.9.0)
 - **CI on GitHub:** the agent-board order and AI Tools contrast flakes are fixed (merged 2026-12-14); check CI goes green after the next push.
 - **AJK:** restore AJKPPRA-6775 and star "exam printing" (option A chosen; needs the app running).
 - **Open question:** should hand-made safety backups be exempt from pruning (recommended yes).
-- **Approved roadmap** (plans merged into `main` 2026-12-13; see `docs/14`): Phase 0A, Phase 0B, Phase 2, and Phase 1A (Firm Vault bulk import & 5-pillar readiness) merged 2026-12-14; Phase 1B (automated RFP eligibility & JV gate) on branch `w1/p1b-eligibility`, awaiting merge (2026-12-16).
+- **Approved roadmap** (plans merged into `main` 2026-12-13; see `docs/14`): Phase 0A, Phase 0B, Phase 2, and Phase 1A (Firm Vault bulk import & 5-pillar readiness) merged 2026-12-14; Phase 1B (automated RFP eligibility & JV gate) merged 2026-12-16.
 
 ## Now
 
