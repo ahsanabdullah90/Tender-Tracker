@@ -18,6 +18,7 @@ import {
   extractUngmNoticeId,
   extractUngmPakistanCountryId,
   extractUngmVerificationToken,
+  formatUngmDateFilter,
   parseUngmDetailHtml,
   parseUngmSearchRows
 } from './ungmParsing.js';
@@ -99,7 +100,7 @@ async function fetchUngmSearchPage(session: UngmSession, pageIndex: number, time
     Reference: '',
     PublishedFrom: '',
     PublishedTo: '',
-    DeadlineFrom: '',
+    DeadlineFrom: formatUngmDateFilter(),
     DeadlineTo: '',
     Countries: [session.pakistanCountryId],
     Agencies: [],

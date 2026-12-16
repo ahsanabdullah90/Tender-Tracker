@@ -6,6 +6,7 @@ import { fetchFileBuffer, isUngmDownloadUrl } from '../../src/server/services/do
 import {
   extractUngmPakistanCountryId,
   extractUngmVerificationToken,
+  formatUngmDateFilter,
   isUngmBoilerplateDocument,
   isUngmFirmNotice,
   parseUngmDeadline,
@@ -120,6 +121,9 @@ describe('ungmAdapter & ungmParsing', () => {
     ]);
 
     expect(isUngmBoilerplateDocument('Supplier User Guide')).toBe(true);
+    expect(isUngmBoilerplateDocument('UNGM_Bidders_Instructions_EN-FR-ES__2026.pdf')).toBe(true);
+    expect(isUngmBoilerplateDocument('Bidders Instructions')).toBe(true);
+    expect(formatUngmDateFilter(new Date('2026-12-15T09:00:00.000Z'))).toBe('15-Dec-2026');
     expect(isUngmFirmNotice('Call for individual consultants', 'Advisor')).toBe(false);
     expect(isUngmFirmNotice('Request for proposal', 'Solar Microgrid')).toBe(true);
 
