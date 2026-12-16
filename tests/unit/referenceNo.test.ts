@@ -44,7 +44,8 @@ describe('generic references and rule citations are never strong (D3-1)', () => 
       'PSDF/PROC/2026/112',
       'FDE/IT/2026-77',
       'NUST/IT-2026/01',
-      'PHD/EQ/2026-88'
+      'PHD/EQ/2026-88',
+      'NITB/2026/045'
     ]) {
       const norm = ref.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
       expect(isStrongNormalizedReference(norm), ref).toBe(true);

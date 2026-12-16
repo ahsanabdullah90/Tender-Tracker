@@ -61,7 +61,15 @@ describe('Phases 3 & 4: Deep RFP Context, AI Studio Automation, Telemetry, Spend
 
     setAppSetting('deepseek_api_key', 'sk-test-phase34');
     setAppSetting('deepseek_model', 'deepseek-flash');
-    setAppSetting('text_ai_tool_models', null);
+    // DeepSeek stands in as the firm-private AI here; on Auto those features would use Claude only (D5-1).
+    setAppSetting(
+      'text_ai_tool_models',
+      JSON.stringify({
+        proposal_studio: { provider: 'deepseek' },
+        gap_analysis: { provider: 'deepseek' },
+        vault_extract: { provider: 'deepseek' }
+      })
+    );
     setAiDailySpendCapUsd(null);
     setAiOffPeakBatchOnly(false);
     setAutoPrepareOnTrackEnabled(false);

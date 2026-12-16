@@ -160,8 +160,11 @@ export function isGenericOrCitationReference(norm: string): boolean {
   return false;
 }
 
-const LEADING_GENERIC_WORD =
-  /^(?:tenders?|notice|nit|rfp|rfq|rfi|ifb|eoi|bids?|bidding|invitation|quotation|enquiry|inquiry|reference|ref|number|no|sr|serial|advertisement|tn|for|and|the|supply|works?|procurement|purchase)/;
+const GENERIC_LEADING_WORDS =
+  'tenders?|notice|nit|rfp|rfq|rfi|ifb|eoi|bids?|bidding|invitation|quotation|enquiry|inquiry|reference|ref|number|no|sr|serial|advertisement|tn|for|and|the|supply|works?|procurement|purchase';
+// Peeled only when a digit, the end or another such word follows, so an agency code that starts with one
+// ("NITB/2026/045") keeps its letters.
+const LEADING_GENERIC_WORD = new RegExp(`^(?:${GENERIC_LEADING_WORDS})(?=\\d|$|(?:${GENERIC_LEADING_WORDS}))`);
 
 /**
  * Extracts strong normalised procurement reference numbers from free text (e.g. a PPRA

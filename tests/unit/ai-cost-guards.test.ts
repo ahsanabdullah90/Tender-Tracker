@@ -1,4 +1,5 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, beforeAll } from 'vitest';
+import { initDatabase } from '../../src/server/db/index.js';
 import {
   DEFAULT_RATE_LIMIT_COOLDOWN_MS,
   MIN_RATE_LIMIT_COOLDOWN_MS,
@@ -23,6 +24,8 @@ import { KEYWORD_ASSIST_MODELS } from '../../src/server/services/keywordAssistan
 import { TENDER_SUMMARY_SYSTEM_PROMPT } from '../../src/server/services/ocrPrompts.js';
 
 describe('AI cost and routing guards (audit batch 4)', () => {
+  // The $3 daily ceiling (D5-2) is on by default, so cost checks read today's spend from the database.
+  beforeAll(() => initDatabase());
   afterEach(() => resetTextAiCooldownForTests());
 
   describe('AI-12: a 429 rests a model for the provider wait, not always 30 minutes', () => {

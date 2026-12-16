@@ -34,6 +34,7 @@ describe('Upgrade 2.3: Vault Card Extraction & Post-Award Feedback Loop', () => 
       db.prepare(`DELETE FROM ${t}`).run();
     }
     setAppSetting('deepseek_api_key', '');
+    setAppSetting('text_ai_tool_models', null);
     setAppSetting('gemini_api_key', '');
     resetTextAiCooldownForTests();
     setTextAiFetchForTests(null);
@@ -102,6 +103,8 @@ describe('Upgrade 2.3: Vault Card Extraction & Post-Award Feedback Loop', () => 
       short_name: 'Beacon'
     });
     setAppSetting('deepseek_api_key', 'sk-test-vault-extractor');
+    // DeepSeek stands in as the firm-private AI; on Auto this feature would use Claude only (D5-1).
+    setAppSetting('text_ai_tool_models', JSON.stringify({ vault_extract: { provider: 'deepseek' } }));
 
     const doc = await ingestKnowledgeDocument({
       companyId: comp.id,

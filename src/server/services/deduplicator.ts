@@ -268,8 +268,9 @@ function closingWithin(a?: string | null, b?: string | null, days: number = 1.5)
  * this function, so similarity is never used to merge two rows of the same portal (docs/16 A3).
  *
  * 1. Reference number: same normalised reference, plus one corroborating signal (organisation or
- *    title similarity >= 0.5, or deadlines within 1.5 days), so a shared pseudo-reference alone
- *    never merges (docs/15 F3).
+ *    title similarity >= 0.5). A strong reference also merges on a close deadline alone, but not when
+ *    organisation, title and deadline all disagree; a weak reference never merges on the deadline
+ *    alone, so a shared pseudo-reference never merges by itself (docs/15 F3, D-3b).
  * 2. Lexical: title Dice similarity >= 0.85, deadlines within 1.5 days (or both undated and recent),
  *    and the titles are not distinguishable.
  * 3. Semantic: title similarity >= 0.88 with related organisations, same date rule, not distinguishable.

@@ -99,7 +99,7 @@ describe('AI connections: separate keys per provider', () => {
       setAppSetting('deepseek_model', 'deepseek/deepseek-v4-flash');
       setAppSetting(
         'text_ai_tool_models',
-        JSON.stringify({ tender_summary: { provider: 'text_ai' }, proposal_studio: { model: 'x/y' } })
+        JSON.stringify({ tender_summary: { provider: 'text_ai' }, tender_chat: { model: 'x/y' } })
       );
 
       expect(migrateLegacyTextAiSettings()).toBe('openai_compat');
@@ -112,10 +112,10 @@ describe('AI connections: separate keys per provider', () => {
       expect(getAiConnectionConfig('deepseek').apiKey).toBeNull();
       expect(getTextAiToolModels()).toEqual({
         tender_summary: { provider: 'openai_compat' },
-        proposal_studio: { model: 'x/y' }
+        tender_chat: { model: 'x/y' }
       });
       // Auto now reaches the moved key, exactly as before.
-      expect(resolveTextAiConfigForTool('proposal_studio')).toMatchObject({
+      expect(resolveTextAiConfigForTool('tender_chat')).toMatchObject({
         connection: 'openai_compat',
         apiKey: 'sk-or-key-1',
         model: 'x/y'

@@ -145,11 +145,12 @@ function scheduleIdleShutdown(): void {
 
 export async function rasterizePdfDefault(
   buf: Buffer,
-  maxPages: number = LOCAL_OCR_DEFAULT_MAX_PAGES
+  maxPages: number = LOCAL_OCR_DEFAULT_MAX_PAGES,
+  /** Tests that check the rasterizer itself skip the "no OCR language data under Vitest" shortcut. */
+  options: { ignoreTestShortcut?: boolean } = {}
 ): Promise<Buffer[]> {
-  if (process.env.VITEST && !hasCachedTrainedData()) return [];
+  if (process.env.VITEST && !options.ignoreTestShortcut && !hasCachedTrainedData()) return [];
 
-  const pdfjs = (await import('pdfjs-dist/legacy/build/pdf.mjs')) as unknown as PdfjsLike;
   const canvasModName = '@napi-rs/canvas';
   const canvasLib = (await import(canvasModName)) as CanvasModuleLike;
   const resolvedCanvas: CanvasModuleLike =
@@ -161,14 +162,14 @@ export async function rasterizePdfDefault(
     throw new Error('@napi-rs/canvas createCanvas export not found');
   }
 
-  // Register DOM canvas constructors globally so pdfjs-dist uses native Path2D/ImageData/DOMMatrix
-  // instead of plain JS polyfill objects (avoids CanvasFillRule errors on ctx.fill(Path2D)).
+  // Register the native DOM canvas constructors globally BEFORE pdfjs-dist is loaded, and replace any
+  // stand-in already there: pdfjs installs its own plain-JS Path2D when none exists, and
+  // ctx.fill(thatPath) then fails with "not a valid enum value of type CanvasFillRule" (D7-1).
   const globalObj = globalThis as Record<string, unknown>;
   for (const key of ['Path2D', 'ImageData', 'DOMMatrix', 'DOMPoint', 'DOMRect', 'Image'] as const) {
-    if (resolvedCanvas[key] && !globalObj[key]) {
-      globalObj[key] = resolvedCanvas[key];
-    }
+    if (resolvedCanvas[key]) globalObj[key] = resolvedCanvas[key];
   }
+  const pdfjs = (await import('pdfjs-dist/legacy/build/pdf.mjs')) as unknown as PdfjsLike;
   const ImageCtor = resolvedCanvas.Image;
 
   // Guard 9-arg ctx.drawImage(CanvasElement, ...) calls in @napi-rs/canvas on Windows by

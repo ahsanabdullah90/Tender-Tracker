@@ -123,7 +123,7 @@ export function AiUsageSection({ usage, budgets, onMessage, onReload, onDirtyCha
         )}
 
         <div className="grid gap-3 border-t border-line pt-3 sm:grid-cols-2">
-          <Field label="Daily spend cap (USD, 0 = unlimited)">
+          <Field label="Daily spend cap (USD, default $3, 0 = unlimited)">
             <input
               type="number"
               min={0}

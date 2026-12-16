@@ -242,17 +242,21 @@ async function attemptModels(
           usage?: AnthropicUsagePayload;
         };
         const text = anthropicReplyText(payload);
-        if (!text) reportError(`${model}: the reply had no text (stop reason: ${payload?.stop_reason || 'unknown'}).`);
-        if (text) {
-          const usage = extractAndRecordAnthropicUsage(params.toolId ?? 'text_ai', model, payload?.usage, isTestProbe);
-          return {
-            text,
-            model,
-            protocol,
-            ...(usage ? { usage } : {})
-          };
+        // A reply with no text (e.g. cut off while thinking) is still billed, so its usage is counted too (D5-3).
+        const usage =
+          text || payload?.usage
+            ? extractAndRecordAnthropicUsage(params.toolId ?? 'text_ai', model, payload?.usage, isTestProbe)
+            : undefined;
+        if (!text) {
+          reportError(`${model}: the reply had no text (stop reason: ${payload?.stop_reason || 'unknown'}).`);
+          continue;
         }
-        continue;
+        return {
+          text,
+          model,
+          protocol,
+          ...(usage ? { usage } : {})
+        };
       }
 
       const payload = (await res.json()) as {
@@ -260,10 +264,15 @@ async function attemptModels(
         usage?: OpenAiUsagePayload;
       };
       const content = payload?.choices?.[0]?.message?.content;
-      if (typeof content === 'string' && content.trim()) {
-        const usage = extractAndRecordOpenAiUsage(params.toolId ?? 'text_ai', model, payload?.usage, isTestProbe);
+      // Counted whether or not the reply has text: a reasoning reply cut off by max_tokens is still billed (D5-3).
+      const replyText = typeof content === 'string' ? content.trim() : '';
+      const usage =
+        replyText || payload?.usage
+          ? extractAndRecordOpenAiUsage(params.toolId ?? 'text_ai', model, payload?.usage, isTestProbe)
+          : undefined;
+      if (replyText) {
         return {
-          text: content.trim(),
+          text: replyText,
           model,
           protocol,
           ...(usage ? { usage } : {})
