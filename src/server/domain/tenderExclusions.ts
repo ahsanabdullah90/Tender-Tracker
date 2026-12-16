@@ -63,8 +63,22 @@ export function parseTenderValuePkr(text: string | null | undefined): number | n
 const REPAIR_MAINTENANCE_RE =
   /\bM\s*[&/]\s*R\b|\brepair(?:s|ing|ed)?\b|\brenovat(?:e|es|ed|ing|ion|ions)\b|\brehabilitat(?:e|ed|ing|ion)\b/i;
 
+// Work that only mentions repair or rehabilitation is not M&R: consultancy, monitoring, study, training and
+// similar services are never excluded (D3-3), and neither is a job that starts with new work
+// ("Construction and rehabilitation of roads"); only repair-led works are.
+const NOT_WORKS_RE =
+  /\b(?:consultanc(?:y|ies)|consultants?|monitoring|supervision|studies|study|survey|surveys|design|training|trainings|capacity building|audit|evaluation|assessment|third[- ]party|validation|advisory|feasibility|research|workshop)\b/i;
+const NEW_WORK_RE =
+  /\b(?:construction|constructing|establishment|installation|supply|purchase|procurement|development|upgradation|extension)\b/i;
+
+/** Repair or maintenance work (M&R): repair, renovation or rehabilitation is the main work of the title. */
 export function isRepairMaintenanceTitle(title: string | null | undefined): boolean {
-  return REPAIR_MAINTENANCE_RE.test(title || '');
+  const text = title || '';
+  const match = REPAIR_MAINTENANCE_RE.exec(text);
+  if (!match) return false;
+  if (NOT_WORKS_RE.test(text)) return false;
+  const newWork = NEW_WORK_RE.exec(text);
+  return !(newWork && newWork.index < match.index);
 }
 
 /** Formats a PKR amount for the Filtered out list ("PKR 3.9M"). */
