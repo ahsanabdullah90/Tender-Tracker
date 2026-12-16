@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T09:59:24Z claim Claude `2026-12-16-0959-claude-worker-1-c2-vault-import-as-a-ba`: Worker 1: C2 Vault import as a background task (F-8, D6-3) (branch w1/c2-vault-import) [src/server/services/vaultBulkImport.ts, src/server/routes/firmVault.routes.ts, src/client/components/sources/VaultTab.tsx, src/client/components/BackgroundTasksScreen.tsx, src/server/runtime/backgroundTasksService.ts, src/shared/backgroundTasks.ts, tests/ui/vault, tests/unit/vault]
 - 2026-12-16T09:58:32Z claim Claude `2026-12-16-0958-claude-merging-d-5b`: merging D-5b (branch merge-lock) [main-merge]
 - 2026-12-16T09:57:55Z release Claude `2026-12-16-0953-claude-merging-d7-2`: merging D7-2 (branch merge-lock)
 - 2026-12-16T09:57:41Z release Claude `2026-12-16-0949-claude-worker-1-d7-2-document-drain-sta`: Worker 1: D7-2 document drain stall (branch w1/d72-drain) (merged into main)

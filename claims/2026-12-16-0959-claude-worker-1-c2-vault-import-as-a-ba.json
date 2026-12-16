@@ -1,0 +1,23 @@
+{
+  "id": "2026-12-16-0959-claude-worker-1-c2-vault-import-as-a-ba",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "Worker 1: C2 Vault import as a background task (F-8, D6-3)",
+  "branch": "w1/c2-vault-import",
+  "worktree": ".worktrees/w1-c2-vault-import",
+  "areas": [
+    "src/server/services/vaultBulkImport.ts",
+    "src/server/routes/firmVault.routes.ts",
+    "src/client/components/sources/VaultTab.tsx",
+    "src/client/components/BackgroundTasksScreen.tsx",
+    "src/server/runtime/backgroundTasksService.ts",
+    "src/shared/backgroundTasks.ts",
+    "tests/ui/vault",
+    "tests/unit/vault"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-16T09:59:21Z",
+  "heartbeatAt": "2026-12-16T09:59:21Z",
+  "link": "",
+  "takenOverFrom": null
+}
