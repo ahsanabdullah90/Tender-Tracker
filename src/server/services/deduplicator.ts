@@ -317,11 +317,19 @@ export function findCanonicalMatch(candidate: {
         titlesAreDistinguishable(candidate.title, existing.title)
       )
         continue;
-      const corroborated =
-        strongReference ||
-        effectiveOrgSimilarity(candidate.organization, existing.organization) >= 0.5 ||
-        calculateStringSimilarity(candidate.title, existing.title) >= 0.5 ||
-        closingWithin(candidate.closingDate, existing.closing_date);
+      const orgSim = effectiveOrgSimilarity(candidate.organization, existing.organization);
+      const titleSim = calculateStringSimilarity(candidate.title, existing.title);
+      const deadlineClose = closingWithin(candidate.closingDate, existing.closing_date);
+      // A strong reference alone is not enough across portals when the organisation, the title and
+      // the deadline all disagree: that is two unrelated tenders sharing a number (D3-1).
+      const unrelated =
+        orgSim < 0.45 &&
+        titleSim < 0.45 &&
+        !deadlineClose &&
+        !!portalId &&
+        !!existing.portal_id &&
+        existing.portal_id !== portalId;
+      const corroborated = (strongReference && !unrelated) || orgSim >= 0.5 || titleSim >= 0.5 || deadlineClose;
       if (corroborated) {
         return {
           isDuplicate: true,

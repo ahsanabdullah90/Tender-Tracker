@@ -108,6 +108,20 @@ describe('documentExtractor (Phase 2)', () => {
         /^Scope of Work: supply of 40 laptops/
       );
     });
+
+    it('never reads the bid security or a fee as the tender value (D3-2)', () => {
+      expect(findEstimatedValue('Bid security @ 2% of the estimated cost i.e. Rs. 500,000')).toBeNull();
+      expect(
+        findEstimatedValue('Bid security @ 2% of the estimated cost i.e. Rs. 500,000\nEstimated cost: Rs. 25,000,000')
+      ).toBe('PKR 25,000,000');
+      expect(findEstimatedValue('Earnest money 2% of estimated cost Rs. 400,000. Estimated cost: PKR 20 million')).toBe(
+        'PKR 20 million'
+      );
+      // two real figures: the larger one is the value
+      expect(findEstimatedValue('Estimated cost Rs. 4,000,000 (phase 1). Estimated cost Rs. 30,000,000 (total)')).toBe(
+        'PKR 30,000,000'
+      );
+    });
   });
 
   describe('local text extraction', () => {

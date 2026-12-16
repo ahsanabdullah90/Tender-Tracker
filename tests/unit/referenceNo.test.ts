@@ -2,8 +2,36 @@ import { describe, it, expect } from 'vitest';
 import {
   isValidReferenceNo,
   normalizeReferenceNo,
-  extractNormalizedReferencesFromText
+  extractNormalizedReferencesFromText,
+  isStrongNormalizedReference
 } from '../../src/server/domain/referenceNo.js';
+
+describe('generic references and rule citations are never strong (D3-1)', () => {
+  it('rejects document-type words with a year and citations of rules or systems', () => {
+    for (const ref of [
+      'TENDER NOTICE 2026',
+      'Tender No. 5/2026',
+      'SPP Rules-2010',
+      'PPRA Rules-2004',
+      'KPPRA-2014',
+      'E-PADS/2026'
+    ]) {
+      const norm = normalizeReferenceNo(ref);
+      expect(norm === null || !isStrongNormalizedReference(norm), ref).toBe(true);
+    }
+  });
+
+  it('keeps agency references strong and ignores citations inside free text', () => {
+    expect(isStrongNormalizedReference(normalizeReferenceNo('A(01)/PSEB/2026-37')!)).toBe(true);
+    expect(isStrongNormalizedReference(normalizeReferenceNo('EPADS-S-26120847498')!)).toBe(true);
+    expect(
+      extractNormalizedReferencesFromText('Bids are invited under SPP Rules-2010 and PPRA Rules-2004 (E-PADS/2026).')
+    ).toEqual([]);
+    expect(extractNormalizedReferencesFromText('Tender No. A(01)/PSEB/2026-37 issued under SPP Rules-2010')).toEqual([
+      normalizeReferenceNo('A(01)/PSEB/2026-37')
+    ]);
+  });
+});
 
 describe('referenceNo (Procurement Reference Normalization & Validation)', () => {
   describe('isValidReferenceNo', () => {
