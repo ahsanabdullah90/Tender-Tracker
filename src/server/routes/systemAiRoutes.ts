@@ -25,7 +25,14 @@ import {
   setTextAiToolModels
 } from '../db/index.js';
 import { getNextAiWindowOpenLabel, isAiProcessingWindowOpen } from '../../shared/aiSchedule.js';
-import { AI_PROVIDER_IDS, AI_PROVIDER_LABELS, type AiConnectionsMap, type AiProviderId } from '../../shared/aiTools.js';
+import {
+  AI_PROVIDER_IDS,
+  AI_PROVIDER_LABELS,
+  breaksClaudeOnlyRule,
+  isValidAiToolId,
+  type AiConnectionsMap,
+  type AiProviderId
+} from '../../shared/aiTools.js';
 import { extractTenderFromImage } from '../services/ocrService.js';
 import {
   hasAnyVisionEngineConfigured,
@@ -125,6 +132,17 @@ export function registerAiRoutes(router: Router): void {
 
   router.post('/ai/tool-models', validateBody(aiToolModelsSchema), (req, res) => {
     const { toolModels } = getValidatedBody<InferSchema<typeof aiToolModelsSchema>>(res, req);
+    const blocked = Object.entries(toolModels ?? {}).find(([id, route]) =>
+      breaksClaudeOnlyRule(isValidAiToolId(id) ? id : undefined, route)
+    );
+    if (blocked) {
+      return sendError(
+        res,
+        400,
+        "Proposal Studio, gap analysis and the Firm Vault features handle your firm's private documents, so they can only use Claude.",
+        'BAD_REQUEST'
+      );
+    }
     setTextAiToolModels(toolModels ?? null);
     res.json({ success: true, toolModels: getTextAiToolModels(), message: 'Feature choices saved.' });
   });

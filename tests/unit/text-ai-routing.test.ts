@@ -46,22 +46,22 @@ describe('Per-tool Text AI routing, failover, cooldowns & endpoints', () => {
     setAppSetting('deepseek_model', 'deepseek-flash');
 
     const saved = setTextAiToolModels({
-      proposal_studio: { model: ' deepseek-v4-pro ', fallbackModel: 'deepseek-flash', provider: 'deepseek' },
-      gap_analysis: { model: 'deepseek-v4-pro', provider: 'auto', protocol: 'anthropic' },
+      tender_chat: { model: ' deepseek-v4-pro ', fallbackModel: 'deepseek-flash', provider: 'deepseek' },
+      auto_brief: { model: 'deepseek-v4-pro', provider: 'auto', protocol: 'anthropic' },
       // @ts-expect-error testing runtime sanitization of unknown keys
       unknown_tool: { model: 'ignored' }
     });
 
     expect(saved).toEqual({
-      proposal_studio: { model: 'deepseek-v4-pro', fallbackModel: 'deepseek-flash', provider: 'deepseek' },
-      gap_analysis: { model: 'deepseek-v4-pro', provider: 'auto', protocol: 'anthropic' }
+      tender_chat: { model: 'deepseek-v4-pro', fallbackModel: 'deepseek-flash', provider: 'deepseek' },
+      auto_brief: { model: 'deepseek-v4-pro', provider: 'auto', protocol: 'anthropic' }
     });
     expect(getSavedTextAiToolModels()).toEqual(saved);
     // Every recommended text routing starts on Claude, so with only DeepSeek connected the unsaved
     // features stay on Auto (which reaches DeepSeek).
     expect(getTextAiToolModels()).toEqual(saved);
 
-    const proposalCfg = resolveTextAiConfigForTool('proposal_studio');
+    const proposalCfg = resolveTextAiConfigForTool('tender_chat');
     expect(proposalCfg.model).toBe('deepseek-v4-pro');
     expect(proposalCfg.candidateModels).toEqual(['deepseek-v4-pro', 'deepseek-flash']);
     expect(proposalCfg.hasExplicitModel).toBe(true);
@@ -76,7 +76,7 @@ describe('Per-tool Text AI routing, failover, cooldowns & endpoints', () => {
     setAppSetting('deepseek_api_key', 'sk-test-failover');
     setAppSetting('deepseek_model', 'deepseek-flash');
     setTextAiToolModels({
-      proposal_studio: { model: 'deepseek-v4-pro', fallbackModel: 'deepseek-flash', provider: 'deepseek' }
+      tender_chat: { model: 'deepseek-v4-pro', fallbackModel: 'deepseek-flash', provider: 'deepseek' }
     });
 
     const calledModels: string[] = [];
@@ -97,8 +97,8 @@ describe('Per-tool Text AI routing, failover, cooldowns & endpoints', () => {
 
     const res = await callTextAiCompletionDetailed({
       userPrompt: 'Draft proposal section',
-      privacyClass: 'firm_private',
-      toolId: 'proposal_studio'
+      privacyClass: 'public_tender',
+      toolId: 'tender_chat'
     });
 
     expect(calledModels).toEqual(['deepseek-v4-pro', 'deepseek-flash']);
@@ -111,11 +111,11 @@ describe('Per-tool Text AI routing, failover, cooldowns & endpoints', () => {
     expect(isTextAiModelInCooldown('deepseek-v4-pro')).toBe(true);
     expect(isTextAiModelInCooldown('deepseek-flash')).toBe(false);
 
-    // Next call to proposal_studio skips cooled-down deepseek-v4-pro directly
+    // Next call to tender_chat skips cooled-down deepseek-v4-pro directly
     const second = await callTextAiCompletionDetailed({
       userPrompt: 'Draft again',
-      privacyClass: 'firm_private',
-      toolId: 'proposal_studio'
+      privacyClass: 'public_tender',
+      toolId: 'tender_chat'
     });
     expect(second?.model).toBe('deepseek-flash');
     expect(calledModels).toEqual(['deepseek-v4-pro', 'deepseek-flash', 'deepseek-flash']);
@@ -126,7 +126,7 @@ describe('Per-tool Text AI routing, failover, cooldowns & endpoints', () => {
     setAppSetting('openai_compat_base_url', 'https://opencode.ai/zen/go/v1');
     setAppSetting('openai_compat_model', 'deepseek-v4.1-flash');
     setTextAiToolModels({
-      proposal_studio: { provider: 'openai_compat', model: 'qwen-coder-anthropic', protocol: 'anthropic' }
+      tender_chat: { provider: 'openai_compat', model: 'qwen-coder-anthropic', protocol: 'anthropic' }
     });
 
     let seenUrl = '';
@@ -143,8 +143,8 @@ describe('Per-tool Text AI routing, failover, cooldowns & endpoints', () => {
     const res = await callTextAiCompletionDetailed({
       systemPrompt: 'System rules',
       userPrompt: 'Hello',
-      privacyClass: 'firm_private',
-      toolId: 'proposal_studio'
+      privacyClass: 'public_tender',
+      toolId: 'tender_chat'
     });
 
     expect(seenUrl).toBe('https://opencode.ai/zen/go/v1/messages');
