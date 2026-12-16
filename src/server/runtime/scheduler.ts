@@ -1,5 +1,10 @@
 import { getPktDateKey } from '../../shared/pktDate.js';
-import { backupDatabase, updatePortalHealth, getLastSuccessfulScanTimestamp } from '../db/index.js';
+import {
+  backupDatabase,
+  updatePortalHealth,
+  getLastSuccessfulScanTimestamp,
+  isRestoreInProgress
+} from '../db/index.js';
 import { getAppSetting } from '../db/repositories/systemRepo.js';
 import { ScanDepth, ScanStatus } from '../../shared/types.js';
 import { startCrawlerScan, getActivePortalsList } from '../scrapers/crawlerEngine.js';
@@ -9,7 +14,12 @@ import { runRetentionCycle } from '../services/retention.js';
 import { backfillModelEmbeddings } from '../services/embeddingBackfill.js';
 import { runTenderSummaries } from '../services/tenderSummary.js';
 import { recordPortalWatchChanges } from '../services/portalWatch.js';
-import { isAutoPushOnScanEnabled, pushOneDriveSnapshot, resolveSyncDir } from '../services/onedriveSync.js';
+import {
+  SyncPushConflictError,
+  isAutoPushOnScanEnabled,
+  pushOneDriveSnapshot,
+  resolveSyncDir
+} from '../services/onedriveSync.js';
 import { drainDocumentQueue, recoverFailedSppraDocumentJobs, type WorkerReport } from './ingestWorker.js';
 import { defaultNetworkMonitor, type NetworkMonitor } from '../services/networkMonitor.js';
 import { asErrorLike, reportIgnoredError } from '../../shared/errors.js';
@@ -169,11 +179,14 @@ export class SchedulerController {
       } catch (err) {
         console.warn('[Tender Tracker Scheduler] Portal watch check error:', err);
       }
-      if (isAutoPushOnScanEnabled() && !('reason' in resolveSyncDir())) {
+      if (isAutoPushOnScanEnabled() && !('reason' in resolveSyncDir()) && !isRestoreInProgress()) {
         try {
           pushOneDriveSnapshot();
         } catch (err) {
-          reportIgnoredError('OneDriveSync', err);
+          // F-4: another PC's newer snapshot is never replaced automatically; the Sync card shows why
+          if (err instanceof SyncPushConflictError)
+            console.warn(`[Tender Tracker Sync] Auto-push skipped: ${err.message}`);
+          else reportIgnoredError('OneDriveSync', err);
         }
       }
     });
@@ -190,6 +203,7 @@ export class SchedulerController {
     if (this.retentionInterval) clearInterval(this.retentionInterval);
     this.retentionInterval = setInterval(
       () => {
+        if (isRestoreInProgress()) return; // D2-5: nothing runs against data a restore or Pull is swapping
         try {
           this.ports.runRetentionCycle();
         } catch (err) {
@@ -208,7 +222,7 @@ export class SchedulerController {
     if (this.documentQueueInterval) clearInterval(this.documentQueueInterval);
     this.documentQueueInterval = setInterval(
       async () => {
-        if (this.drainingDocTick) return;
+        if (this.drainingDocTick || isRestoreInProgress()) return;
         this.drainingDocTick = true;
         try {
           const net = await this.networkMonitor.checkHealth();

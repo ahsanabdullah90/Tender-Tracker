@@ -98,4 +98,58 @@ describe('unrelated tenders stay apart (D3-1)', () => {
     });
     expect(match.tier).not.toBe('reference');
   });
+
+  it('refuses the same match on the same portal too (D-3b)', () => {
+    insert(
+      'Supply of furniture for government schools',
+      'School Education Department Sindh',
+      daysFromNow(40),
+      'ppra',
+      'XYZ/2026-55/AB'
+    );
+    const match = findCanonicalMatch({
+      referenceNo: 'XYZ/2026-55/AB',
+      title: 'Procurement of medical equipment for district hospital',
+      organization: 'Health Department Punjab',
+      closingDate: daysFromNow(9),
+      portalId: 'ppra'
+    });
+    expect(match.tier).not.toBe('reference');
+  });
+
+  it('still merges a same-agency re-publish on the same portal with a new title and deadline (D-3b)', () => {
+    const id = insert(
+      'Supply of 40 laptops',
+      'Federal Directorate of Education',
+      daysFromNow(10),
+      'ppra',
+      'FDE/IT/2026-77'
+    );
+    const match = findCanonicalMatch({
+      referenceNo: 'FDE/IT/2026-77',
+      title: 'Supply of 40 laptops for schools',
+      organization: 'Federal Directorate of Education',
+      closingDate: daysFromNow(30),
+      portalId: 'ppra'
+    });
+    expect(match).toMatchObject({ isDuplicate: true, matchedTenderId: id, tier: 'reference' });
+  });
+
+  it('does not merge on a weak reference when only the deadline is close (D-3b)', () => {
+    insert(
+      'Supply of furniture for government schools',
+      'School Education Department Sindh',
+      daysFromNow(10),
+      'ppra',
+      'REF-12'
+    );
+    const match = findCanonicalMatch({
+      referenceNo: 'REF-12',
+      title: 'Procurement of medical equipment for district hospital',
+      organization: 'Health Department Punjab',
+      closingDate: daysFromNow(10),
+      portalId: 'ppra'
+    });
+    expect(match.tier).not.toBe('reference');
+  });
 });

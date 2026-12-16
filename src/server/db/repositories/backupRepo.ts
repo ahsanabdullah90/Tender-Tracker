@@ -197,6 +197,11 @@ export class BackupRestoreError extends Error {
 
 let restoreInProgress = false;
 
+/** True while a restore or OneDrive Pull is swapping data; the scheduler and auto-push wait (D2-5). */
+export function isRestoreInProgress(): boolean {
+  return restoreInProgress;
+}
+
 /**
  * Written before a restore swaps the live folders and removed when it ends, so a crash in between (D2-6) leaves proof
  * for the next start-up: `recoverInterruptedRestore` puts the previous Firm Vault, proposals and database back.

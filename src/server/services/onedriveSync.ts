@@ -22,6 +22,7 @@ import {
   getAppSetting,
   getSyncSnapshotStats,
   initDatabase,
+  isRestoreInProgress,
   restoreBackupBundle,
   setAppSetting,
   writeCompactBundle
@@ -29,8 +30,9 @@ import {
 import { isPlainBackupFileName } from '../domain/backupPolicy.js';
 import { resolveInsideRoot } from '../domain/zipArchive.js';
 import { isDirectory } from './bidFolderFs.js';
-import { oneDriveRoot } from './bidFolderSettings.js';
+import { getBidFolderSettings, oneDriveRoot } from './bidFolderSettings.js';
 import { defaultBidFolderSync } from './bidFolderSync.js';
+import { markDocumentsOnOtherPc } from './dossierOtherPc.js';
 
 export const SYNC_MACHINE_ID_KEY = 'sync_machine_id';
 export const SYNC_LAST_PUSH_AT_KEY = 'sync_last_push_at';
@@ -104,6 +106,25 @@ export function readSyncManifest(syncDir: string): SyncManifest | null {
   }
 }
 
+/**
+ * Raised by a Push when the latest snapshot in OneDrive is from another PC and this PC has not pulled it (F-4,
+ * D2-3): pushing would replace that PC's work. A manual Push can repeat with `force`; the automatic one never does.
+ */
+export class SyncPushConflictError extends Error {
+  constructor(readonly remote: SyncManifest) {
+    super(
+      `${remote.hostname} pushed a newer snapshot that this PC has not pulled. Pull it first, or push anyway to replace it.`
+    );
+    this.name = 'SyncPushConflictError';
+  }
+}
+
+/** The latest snapshot is another PC's and is not the one this PC last pulled (that is, its work would be replaced). */
+function remoteNotYetPulled(remote: SyncManifest | null, machineId: string, lastPullAt: string | null): boolean {
+  if (!remote || remote.machineId === machineId) return false;
+  return remote.publishedAt !== (lastPullAt || '');
+}
+
 function listSyncBundles(syncDir: string): Array<{ name: string; mtimeMs: number }> {
   if (!fs.existsSync(syncDir)) return [];
   return fs
@@ -150,7 +171,9 @@ export function getOneDriveSyncStatus(opts: { syncDir?: string } = {}): OneDrive
       latestLocalWriteAt: stats.latestLocalWriteAt,
       remoteManifest: null,
       updateAvailable: false,
-      rollbackCount: 0
+      rollbackCount: 0,
+      pushWouldReplaceNewer: false,
+      bidFoldersOnOtherPc: null
     };
   }
 
@@ -177,7 +200,12 @@ export function getOneDriveSyncStatus(opts: { syncDir?: string } = {}): OneDrive
     latestLocalWriteAt: stats.latestLocalWriteAt,
     remoteManifest,
     updateAvailable,
-    rollbackCount: bundles.length
+    rollbackCount: bundles.length,
+    pushWouldReplaceNewer: remoteNotYetPulled(remoteManifest, machineId, lastPullAt),
+    bidFoldersOnOtherPc:
+      remoteManifest && remoteManifest.machineId !== machineId && remoteManifest.bidFoldersEnabled
+        ? remoteManifest.hostname
+        : null
   };
 }
 
@@ -191,12 +219,28 @@ export function updateOneDriveSyncSettings(
   return getOneDriveSyncStatus(opts);
 }
 
-export function pushOneDriveSnapshot(opts: { syncDir?: string; now?: Date } = {}): OneDriveSyncPushResult {
+/**
+ * Writes this PC's snapshot to OneDrive. Throws `SyncPushConflictError` when the latest snapshot is another PC's and
+ * was not pulled here, unless `force` (a confirmed manual Push); never runs while a restore or Pull is swapping data.
+ */
+export function pushOneDriveSnapshot(
+  opts: { syncDir?: string; now?: Date; force?: boolean } = {}
+): OneDriveSyncPushResult {
   const resolved = resolveSyncDir(opts.syncDir);
   if ('reason' in resolved) {
     throw new BackupRestoreError(resolved.reason);
   }
+  if (isRestoreInProgress()) {
+    throw new BackupRestoreError('A restore or Pull is running. Try again when it has finished.');
+  }
   const syncDir = resolved.dir;
+  const existing = readSyncManifest(syncDir);
+  if (
+    !opts.force &&
+    remoteNotYetPulled(existing, getOrCreateMachineId(), getAppSetting(SYNC_LAST_PULL_AT_KEY) || null)
+  ) {
+    throw new SyncPushConflictError(existing!);
+  }
   fs.mkdirSync(syncDir, { recursive: true });
 
   const now = opts.now ?? new Date();
@@ -221,7 +265,8 @@ export function pushOneDriveSnapshot(opts: { syncDir?: string; now?: Date } = {}
     bundleFile,
     tenderCount: stats.tenderCount,
     activePipelineCount: stats.activePipelineCount,
-    vaultCardCount: stats.vaultCardCount
+    vaultCardCount: stats.vaultCardCount,
+    bidFoldersEnabled: getBidFolderSettings().enabled
   };
 
   const manifestPath = path.resolve(syncDir, SYNC_MANIFEST_FILENAME);
@@ -271,25 +316,46 @@ export async function pullOneDriveSnapshot(
     throw new BackupRestoreError(`Snapshot bundle ${remoteManifest.bundleFile} is missing from OneDrive.`);
   }
 
+  // D2-8: a snapshot from a newer app version cannot be opened here; say so before anything is touched
+  if (remoteManifest.schemaVersion > LATEST_SCHEMA_VERSION) {
+    throw new BackupRestoreError(
+      `This snapshot was made by a newer version of the app (${remoteManifest.appVersion}). Update the app on this PC first, then Pull again.`
+    );
+  }
+
   const status = getOneDriveSyncStatus(opts);
-  if (status.localChangesSinceSync && !opts.force) {
-    return {
-      success: false,
-      needsConfirmation: true,
-      manifest: remoteManifest,
-      status
-    };
+  if (!opts.force) {
+    // D2-3: a snapshot older than this PC's own last Push would bring older work back
+    const lastPushMs = Date.parse(status.lastPushAt || '') || 0;
+    const olderThanOwnPush =
+      remoteManifest.machineId !== status.machineId && lastPushMs > Date.parse(remoteManifest.publishedAt);
+    if (olderThanOwnPush || status.localChangesSinceSync) {
+      return {
+        success: false,
+        needsConfirmation: true,
+        confirmReason: olderThanOwnPush ? 'older_snapshot' : 'local_changes',
+        manifest: remoteManifest,
+        status
+      };
+    }
   }
 
   const restore = await restoreBackupBundle(remoteManifest.bundleFile, {
     bundlePath,
     safetyLabel: 'pre-sync',
     preserveLocalSecrets: true,
-    postRestore: opts.postRestore ?? (() => initDatabase())
+    postRestore:
+      opts.postRestore ??
+      (() => {
+        initDatabase();
+        markDocumentsOnOtherPc(); // before the lock is released, so no clean-up can drop the lists first
+      })
   });
 
   setAppSetting(SYNC_LAST_PULL_AT_KEY, remoteManifest.publishedAt);
   defaultBidFolderSync.skipNextSweep();
+  // F-3: documents are not in a snapshot, so keep their list entries and mark them as "on the other PC"
+  markDocumentsOnOtherPc();
 
   return {
     success: true,
