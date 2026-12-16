@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T05:06:08Z release Antigravity `2026-12-16-0505-antigravity-ungm-minor-polishes-deadlinefrom`: UNGM minor polishes: DeadlineFrom filter, Bidders Instructions boilerplate, 15s connect timeout (branch fix/ungm-polish) (merged into main)
 - 2026-12-16T05:05:49Z claim Antigravity `2026-12-16-0505-antigravity-ungm-minor-polishes-deadlinefrom`: UNGM minor polishes: DeadlineFrom filter, Bidders Instructions boilerplate, 15s connect timeout (branch fix/ungm-polish) [src/server/domain/tlsTransport.ts, src/server/scrapers/adapters/ungmParsing.ts, src/server/scrapers/adapters/ungmAdapter.ts, tests/scraper/ungm-adapter.test.ts, docs/05-portals-and-scraping.md]
 - 2026-12-16T05:05:26Z release Antigravity `2026-12-16-0504-antigravity-parse-amended-strikethrough-day`: Parse amended strikethrough day pairs in corrigendum dates (branch fix/amended-date-parsing) (merged into main)
 - 2026-12-16T05:04:53Z claim Antigravity `2026-12-16-0504-antigravity-parse-amended-strikethrough-day`: Parse amended strikethrough day pairs in corrigendum dates (branch fix/amended-date-parsing) [src/server/domain/dateTimeResolvers.ts, tests/unit/document-extractor.test.ts]
