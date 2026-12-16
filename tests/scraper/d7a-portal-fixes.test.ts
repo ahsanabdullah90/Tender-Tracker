@@ -22,7 +22,7 @@ describe('PSDF tender cards (D7-3)', () => {
 
   it('reads the "Closing Date: ..." line of each open card', () => {
     const dates = items.map(i => i.closingDate?.slice(0, 10)).sort();
-    expect(dates).toEqual(['2026-12-28', '2026-12-29']);
+    expect(dates).toEqual(['2026-12-28', '2026-12-29']); // explicit-now: dates printed on the saved page
   });
 
   it('keeps every document link of the card as an attachment', () => {
@@ -39,7 +39,7 @@ describe('PSEB cards (D7-4)', () => {
   it('reads Submission Date and Submission Time (Pakistan time) from each card', () => {
     expect(items.length).toBeGreaterThanOrEqual(1);
     const first = items.find(i => /Rent-a-Car|Rent a Car/i.test(`${i.title} ${i.directUrl}`));
-    expect(first?.closingDate).toBe('2026-12-28T10:00:00.000Z');
+    expect(first?.closingDate).toBe('2026-12-28T10:00:00.000Z'); // explicit-now: date printed on the saved page
     for (const item of items) expect(item.closingDate).toBeTruthy();
   });
 });
