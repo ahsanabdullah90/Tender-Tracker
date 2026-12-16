@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T06:40:38Z claim Claude `2026-12-16-0640-claude-batch-a-fix-expired-test-dates-f`: Batch A: fix expired test dates (F-1, D1-4) and CI npm audit (F-2) (branch fix/batch-a-tests-ci) [tests, package-lock.json]
 - 2026-12-16T06:12:49Z release Claude `2026-12-16-0543-claude-plan-fable-audit-fixes-and-deepe`: Plan Fable audit fixes and deeper audits (docs only) (branch claude/project-thread-gsm6vd) (merged into main)
 - 2026-12-16T05:43:56Z claim Claude `2026-12-16-0543-claude-plan-fable-audit-fixes-and-deepe`: Plan Fable audit fixes and deeper audits (docs only) (branch claude/project-thread-gsm6vd) [docs/plans/2026-12-16-fable-audit-fixes.md, docs/plans/2026-12-16-deep-audits.md, STATUS.md, docs/14-active-backlog.md, docs/12-decisions-and-changelog.md, docs/10-operator-guide.md]
 - 2026-12-16T05:06:08Z release Antigravity `2026-12-16-0505-antigravity-ungm-minor-polishes-deadlinefrom`: UNGM minor polishes: DeadlineFrom filter, Bidders Instructions boilerplate, 15s connect timeout (branch fix/ungm-polish) (merged into main)

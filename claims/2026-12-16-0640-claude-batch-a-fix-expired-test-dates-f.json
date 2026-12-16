@@ -1,0 +1,17 @@
+{
+  "id": "2026-12-16-0640-claude-batch-a-fix-expired-test-dates-f",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "Batch A: fix expired test dates (F-1, D1-4) and CI npm audit (F-2)",
+  "branch": "fix/batch-a-tests-ci",
+  "worktree": ".worktrees/fix-batch-a",
+  "areas": [
+    "tests",
+    "package-lock.json"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-16T06:40:35Z",
+  "heartbeatAt": "2026-12-16T06:40:35Z",
+  "link": "",
+  "takenOverFrom": null
+}
