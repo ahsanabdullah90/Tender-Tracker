@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T07:38:20Z claim Claude `2026-12-16-0738-claude-worker-3-d-5-ai-privacy-daily-ca`: Worker 3: D-5 AI privacy, daily cap, uncounted replies (branch w3/d5-ai-privacy-cap) [src/server/db/repositories/aiConfigRepo.ts, src/shared/aiTools.ts, src/server/services/textAiClient.ts, src/client/components/sources/ToolModelRoutingPanel.tsx, src/client/components/sources/AiSettingsPanel.tsx]
 - 2026-12-16T07:37:53Z claim Claude `2026-12-16-0737-claude-d-3-capture-generic-references-b`: D-3 capture: generic references, bid security vs value (branch fix/d3-capture) [src/server/domain/referenceNo.ts, src/server/services/deduplicator.ts, src/server/services/documentFieldExtractor.ts, tests/unit]
 - 2026-12-16T07:37:53Z release Claude `2026-12-16-0735-claude-d-2-restore-safety-documents-bac`: D-2 restore safety: documents, backups, crash marker (branch fix/d2-restore-safety) (queued while offline)
 - 2026-12-16T07:35:44Z claim Claude `2026-12-16-0735-claude-d-2-restore-safety-documents-bac`: D-2 restore safety: documents, backups, crash marker (branch fix/d2-restore-safety) [src/server/services/dossierMaintenance.ts, src/server/domain/fileUtils.ts, src/server/db/repositories/backupCompactRepo.ts, src/server/db/repositories/backupRepo.ts, src/server/domain/zipArchive.ts, tests]

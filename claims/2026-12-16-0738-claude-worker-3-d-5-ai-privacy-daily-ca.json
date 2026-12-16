@@ -1,0 +1,20 @@
+{
+  "id": "2026-12-16-0738-claude-worker-3-d-5-ai-privacy-daily-ca",
+  "agent": "Claude",
+  "agentName": "Worker 3",
+  "task": "Worker 3: D-5 AI privacy, daily cap, uncounted replies",
+  "branch": "w3/d5-ai-privacy-cap",
+  "worktree": ".worktrees/w3-d5-ai-privacy-cap",
+  "areas": [
+    "src/server/db/repositories/aiConfigRepo.ts",
+    "src/shared/aiTools.ts",
+    "src/server/services/textAiClient.ts",
+    "src/client/components/sources/ToolModelRoutingPanel.tsx",
+    "src/client/components/sources/AiSettingsPanel.tsx"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-16T07:38:17Z",
+  "heartbeatAt": "2026-12-16T07:38:17Z",
+  "link": "",
+  "takenOverFrom": null
+}
