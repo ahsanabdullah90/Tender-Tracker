@@ -76,9 +76,10 @@ Database initialization runs through `initDatabase(database = db)` in `src/serve
 23. `v23` (`triage_fit_snapshot_and_undo`): Adds nullable `fit_score`, `fit_reason`, `fit_checked_at` and `undone_at` on `triage_decisions` (`src/server/db/schemaFitSnapshotMigrations.ts`); older rows stay NULL.
   24. `v24` (`bid_checklist_and_milestones`): Creates `tender_checklist_items` and `tender_milestones` (see 5c, `src/server/db/schemaBidControlMigrations.ts`).
   25. `v25` (`tender_eligibility_report`): Adds nullable `eligibility_report`, `eligibility_status` and `eligibility_checked_at` on `tenders` for the Phase 1B RFP eligibility gate (`src/server/db/schemaEligibilityMigrations.ts`); existing tenders start unchecked.
+  26. `v26` (`relative_file_paths`, B2): Rewrites `companies.logo_path` and `letterhead_path`, `knowledge_base_items.local_path` and `proposal_drafts.docx_path`, `working_docx_path` and `xlsx_path` from absolute to relative to the data folder (`firm-vault/...`, `proposals/...`, forward slashes). A path saved by another PC whose file is not here is rewritten to this PC's `firm-vault/` or `proposals/` folder; a path outside the data folder is left alone. The repositories save relative and return full paths, so a Pull, or a restore on a PC with a different folder, finds the files (`src/server/db/schemaRelativePathMigrations.ts`).
 
 - **Safety & Startup Guarantees**:
-  - **Safe Legacy `user_version = 0` Upgrade Path**: Pre-versioned production databases and legacy backups start with `PRAGMA user_version = 0`. Every `v1`–`v25` migration uses `IF NOT EXISTS`, `addColumnIfMissing`, conditional backfills (never overwriting existing `deadline_source` or `doc_fetch_status` values), and `app_settings` sentinel keys to upgrade cleanly to `LATEST_SCHEMA_VERSION` (`23`).
+  - **Safe Legacy `user_version = 0` Upgrade Path**: Pre-versioned production databases and legacy backups start with `PRAGMA user_version = 0`. Every `v1`–`v26` migration uses `IF NOT EXISTS`, `addColumnIfMissing`, conditional backfills (never overwriting existing `deadline_source` or `doc_fetch_status` values), and `app_settings` sentinel keys to upgrade cleanly to `LATEST_SCHEMA_VERSION` (`23`).
   - **Forward-Version Guard**: If `PRAGMA user_version > LATEST_SCHEMA_VERSION`, `runMigrations` refuses to start and throws immediately to prevent older application code from corrupting a newer database schema.
   - **Steady-State Fast Path**: When `PRAGMA user_version === LATEST_SCHEMA_VERSION`, `runMigrations` skips all DDL and returns `{ fromVersion: 16, toVersion: 16, applied: [], skipped: true }`.
   - **Always-Run Idempotent Catalog & Portal Syncs**: After migrations complete, `initDatabase()` always executes `seedDefaultDomainTracks(database)` (seeds default tracks only when `domain_tracks` is empty) and `seedPortalHealth(database)` (runs `INSERT OR IGNORE` respecting `deleted_portals`, repairs TLS-legacy `offline_broken` flags, enforces clean `base_url` origins, and upgrades known dead portal domains to `PORTAL_DEFINITIONS` defaults).
@@ -589,7 +590,7 @@ External-content full-text search index (`content='tenders'`, `content_rowid='ro
 - **`companies`**: Multi-company registry for Lead Bidder and JV Partners.
   - Columns: `id` (`PRIMARY KEY`), `legal_name`, `short_name`, `ntn`, `sales_tax_regs`, `secp_no`, `pec_pseb_regs`, `annual_turnover_pkr`, `authorized_signatory_name`, `authorized_signatory_designation`, `registered_address`, `letterhead_path`, `logo_path`, `created_at`, `updated_at`.
 - **`knowledge_base_items`**: Layer 1 Reference Documents stored under `data/firm-vault/<companyId>/`.
-  - Columns: `id` (`PRIMARY KEY`), `company_id`, `title`, `doc_kind`, `filename`, `local_path`, `mime_type`, `size_bytes`, `extracted_text`, `chunk_count`, `created_at`.
+  - Columns: `id` (`PRIMARY KEY`), `company_id`, `title`, `doc_kind`, `filename`, `local_path` (relative to the data folder since `v26`), `mime_type`, `size_bytes`, `extracted_text`, `chunk_count`, `created_at`.
 - **`knowledge_base_chunks`**: Layer 2B 1,500-char overlapping RAG chunks with 384-D `all-MiniLM-L6-v2` embeddings.
   - Columns: `id` (`PRIMARY KEY`), `item_id`, `company_id`, `chunk_index`, `content`, `embedding`, `embedding_model`, `created_at`.
 - **`knowledge_cards`**: Layer 2A Verified facts (`project_credential`, `personnel_cv`, `statutory_proof`, `methodology_block`, `boilerplate_block`) with operator verification gate (`verified`) and 30-day statutory expiry tracking (`valid_until`).
@@ -602,5 +603,5 @@ External-content full-text search index (`content='tenders'`, `content_rowid='ro
 ### 10. Proposal Studio Tables (`v10`, `src/server/db/repositories/proposalsRepo.ts`)
 
 - **`rfp_forms`**: Detected prescribed RFP/EOI/PQ forms checklist (`form_code`, `title`, `source_doc`, `page_range`, `target_pack`, `fidelity`, `status`, `raw_excerpt`).
-- **`proposal_drafts`**: Versioned Word/Excel proposal drafts (`pack_type`, `title`, `version`, `status`, `content_markdown`, `outline_json`, `outline_approved`, `docx_path`, `working_docx_path`, `xlsx_path`, `sha256`, `is_stale`, `stale_reason`).
+- **`proposal_drafts`**: Versioned Word/Excel proposal drafts (`pack_type`, `title`, `version`, `status`, `content_markdown`, `outline_json`, `outline_approved`, `docx_path`, `working_docx_path`, `xlsx_path` (the three paths relative to the data folder since `v26`), `sha256`, `is_stale`, `stale_reason`).
 - **`proposal_snapshots`**: Immutable SHA-256 submitted file snapshots (`tender_id`, `submitted_at`, `files_json`).
