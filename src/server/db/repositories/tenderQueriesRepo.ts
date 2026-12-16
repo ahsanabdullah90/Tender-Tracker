@@ -105,6 +105,8 @@ const TENDER_SUMMARY_COLUMNS = TENDER_LIST_COLUMNS.split(', ')
 
 /** Below this many SQL matches, a natural-language search also tries semantic similarity. */
 const SEMANTIC_FALLBACK_BELOW = 5;
+/** The semantic fallback scores only the most recently updated rows, so a search with few hits stays quick (D4-4). */
+export const SEMANTIC_FALLBACK_MAX_ROWS = 1000;
 
 function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, ch => `\\${ch}`);
@@ -171,7 +173,10 @@ export function getAllTenders(filters?: TenderListFilters): Tender[] {
   if (rawSearch.length >= 4 && rows.length < SEMANTIC_FALLBACK_BELOW && (!limit || rows.length < limit)) {
     const lowerSearch = rawSearch.toLowerCase();
     const candidates = db
-      .prepare(`SELECT id, title, organization, embedding FROM tenders WHERE ${whereSql} AND NOT ${result.matchSql}`)
+      .prepare(
+        `SELECT id, title, organization, embedding FROM tenders WHERE ${whereSql} AND NOT ${result.matchSql}` +
+          ` ORDER BY updated_at DESC LIMIT ${SEMANTIC_FALLBACK_MAX_ROWS}`
+      )
       .all(...params, ...result.matchParams) as Pick<TenderRow, 'id' | 'title' | 'organization' | 'embedding'>[];
     const semanticIds = candidates
       .filter(

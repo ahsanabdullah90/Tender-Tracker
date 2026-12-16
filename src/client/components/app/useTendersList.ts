@@ -19,8 +19,8 @@ export interface TenderFilters {
 /**
  * The tender list for the current screen. The Inbox only lists tenders that have not been
  * reviewed yet (with the Inbox filters); Today fetches only open/pre-submission stages and
- * Pipeline fetches only pipeline stages + Passed, both with `fields=summary` (the Pipeline
- * detail modal hydrates the full tender when opened).
+ * Pipeline fetches only pipeline stages + Passed. All three use `fields=summary` (the Inbox
+ * detail pane and the Pipeline detail modal hydrate the full tender when opened).
  *
  * The Inbox and Pipeline show skeletons until their own first load succeeds, and an error state
  * (with Retry) if it fails. Later refreshes (filters, SSE events) keep showing the current list
@@ -66,7 +66,10 @@ export function useTendersList(view: TendersView, filters: TenderFilters, toast:
 
       const params = new URLSearchParams();
       if (inboxMode) {
+        // Summary rows only (D4-1): the open tender's brief and Summary load on demand, so a refresh while
+        // documents download no longer re-sends every brief (about 17 MB at 3,500 rows).
         params.append('status', 'New Opportunity,Watching');
+        params.append('fields', 'summary');
       } else if (todayMode) {
         params.append('status', TODAY_LIST_STATUSES);
         params.append('fields', 'summary');
