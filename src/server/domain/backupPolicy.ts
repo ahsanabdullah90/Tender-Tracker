@@ -4,15 +4,15 @@
  *
  * - Top-level `tender_tracker_*` backups: keep every backup of the last 7 days, the newest backup of each of
  *   the last 4 ISO weeks and the newest backup of each of the last 6 months; everything else is expired.
- * - `safety/` copies: removed after 90 days, and the oldest go first when more than 10 remain.
+ * - `safety/` copies: removed after 30 days, and the oldest go first when more than 5 remain.
  */
 
 export const SAFETY_DIRNAME = 'safety';
 export const DAILY_KEEP_DAYS = 7;
 export const WEEKLY_KEEP_WEEKS = 4;
 export const MONTHLY_KEEP_MONTHS = 6;
-export const SAFETY_MAX_AGE_DAYS = 90;
-export const SAFETY_MAX_COUNT = 10;
+export const SAFETY_MAX_AGE_DAYS = 30;
+export const SAFETY_MAX_COUNT = 5;
 export const OFFSITE_KEEP_COUNT = 4;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -111,7 +111,7 @@ export function classifyRotation(items: TimedBackup[], now: number): Map<string,
   return labels;
 }
 
-/** Names to delete from `safety/`: older than 90 days, then the oldest beyond the newest 10. */
+/** Names to delete from `safety/`: older than 30 days, then the oldest beyond the newest 5. */
 export function selectSafetyToDelete(items: TimedBackup[], now: number): string[] {
   const doomed = new Set<string>();
   const alive: TimedBackup[] = [];
