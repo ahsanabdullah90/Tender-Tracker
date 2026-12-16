@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T08:36:32Z release Claude `2026-12-16-0819-claude-worker-2-d7-1-scanned-pdf-ocr-ra`: Worker 2: D7-1 scanned-PDF OCR rasterize fix (branch w2/d71-ocr) (merged into main)
 - 2026-12-16T08:29:09Z claim Claude `2026-12-16-0829-claude-merging-d7-1`: merging D7-1 (branch merge-lock) [main-merge]
 - 2026-12-16T08:28:51Z release Claude `2026-12-16-0819-claude-merging-d-5`: merging D-5 (branch merge-lock)
 - 2026-12-16T08:28:32Z release Claude `2026-12-16-0738-claude-worker-3-d-5-ai-privacy-daily-ca`: Worker 3: D-5 AI privacy, daily cap, uncounted replies (branch w3/d5-ai-privacy-cap) (merged into main)
