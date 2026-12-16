@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T08:05:55Z release Claude `2026-12-16-0758-claude-merging-d-2-post-merge-check`: merging D-2 (post-merge check) (branch merge-lock)
 - 2026-12-16T08:04:42Z claim Claude `2026-12-16-0804-claude-worker-3-d-4-inbox-list-speed-d4`: Worker 3: D-4 Inbox list speed (D4-1, D4-4) (branch w3/d4-inbox-speed) [src/server/db/repositories/tenderQueriesRepo.ts, src/client/components/app/useTendersList.ts, src/client/components/app/useScanStream.ts, src/client/components/inbox]
 - 2026-12-16T08:02:29Z claim Claude `2026-12-16-0802-claude-worker-2-d-7a-psdf-pseb-tender-s`: Worker 2: D-7a PSDF, PSEB, Tender Services parsers (branch w2/d7a-parsers) [src/server/scrapers/adapters, src/server/domain/dateParser.ts, tests/scraper, tests/fixtures/portals]
 - 2026-12-16T07:59:03Z claim Claude `2026-12-16-0758-claude-merging-d-2-post-merge-check`: merging D-2 (post-merge check) (branch merge-lock) [main-merge]
