@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T11:08:28Z claim Claude `2026-12-16-1108-claude-worker-3-f2-12-needs-a-claude-ke`: Worker 3: F2-12 needs-a-Claude-key message (branch w3/f2-12-claude-key-message) [src/shared/aiTools.ts, src/client/components/inbox/ProposalStudioSection.tsx, src/client/components/inbox/ComplianceGapSection.tsx, src/client/components/sources/VaultTab.tsx, src/server/services/textAiClient.ts]
 - 2026-12-16T11:07:23Z claim Claude `2026-12-16-1107-claude-merging-f2-13`: merging F2-13 (branch merge-lock) [main-merge]
 - 2026-12-16T11:07:14Z release Claude `2026-12-16-1054-claude-merging-f2-6`: merging F2-6 (branch merge-lock)
 - 2026-12-16T11:07:00Z release Claude `2026-12-16-1038-claude-worker-3-f2-6-flaky-bid-folder-t`: Worker 3: F2-6 flaky bid-folder test (branch w3/f2-6-flaky-test) (merged into main)
