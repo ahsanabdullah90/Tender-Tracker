@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T10:17:14Z claim Claude `2026-12-16-1017-claude-worker-1-phase-1b-automated-rfp`: Worker 1: Phase 1B automated RFP eligibility and JV gate (branch w1/p1b-eligibility) [src/server/db/schema.ts, src/server/domain/eligibilityGate.ts, src/server/services/eligibilityService.ts, src/server/runtime/eligibilityWorker.ts, src/server/db/repositories/eligibilityRepo.ts, src/server/routes/tenderEligibilityRoutes.ts, src/shared/eligibility.ts, src/shared/aiTools.ts, src/client/components/inbox, tests/unit/eligibility, tests/db/eligibility, tests/api/eligibility, tests/ui/eligibility]
 - 2026-12-16T10:16:25Z claim Claude `2026-12-16-1016-claude-merging-c3`: merging C3 (branch merge-lock) [main-merge]
 - 2026-12-16T10:16:12Z release Claude `2026-12-16-1010-claude-merging-c2`: merging C2 (branch merge-lock)
 - 2026-12-16T10:16:12Z release Claude `2026-12-16-0959-claude-worker-1-c2-vault-import-as-a-ba`: Worker 1: C2 Vault import as a background task (F-8, D6-3) (branch w1/c2-vault-import) (merged into main)
