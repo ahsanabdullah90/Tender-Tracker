@@ -6,7 +6,7 @@
 ## Operator cautions (status)
 
 - **Restore** (D2-1): fixed by D-2, merged. A restore now keeps newer tenders' documents for 14 days and backups hold your own uploads.
-- **Two-PC sync** (F-3, F-4, F-6, F-9): fixed by B1 (on branch `w1/b1-two-pc-sync`, awaiting merge). Until it is merged keep **Auto-push after scans** off and do not **Pull latest** on a second PC.
+- **Two-PC sync** (F-3, F-4, F-6, F-9): fixed by B1, merged 2026-12-16. Update the app on both PCs before using sync.
 
 ## How the work runs
 
