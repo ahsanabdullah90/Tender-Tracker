@@ -1,4 +1,5 @@
 import { parseDateString } from '../domain/dateParser.js';
+import { getPktDateKey } from '../../shared/pktDate.js';
 import type { KnowledgeBaseItem, KnowledgeCardType } from '../../shared/types.js';
 import { parseAiJsonObject } from './ocrResponseParser.js';
 
@@ -21,14 +22,11 @@ export function parseValidUntilDate(raw?: string | null): string | null {
   const parsed = parseDateString(trimmed);
   if (parsed) {
     const ms = Date.parse(parsed);
-    if (Number.isFinite(ms)) {
-      return new Date(ms).toISOString().slice(0, 10);
-    }
+    // The Pakistan calendar day, not the UTC day (the UTC day starts at 05:00 PKT).
+    if (Number.isFinite(ms)) return getPktDateKey(ms);
   }
   const directMs = Date.parse(trimmed);
-  if (Number.isFinite(directMs)) {
-    return new Date(directMs).toISOString().slice(0, 10);
-  }
+  if (Number.isFinite(directMs)) return getPktDateKey(directMs);
   return null;
 }
 

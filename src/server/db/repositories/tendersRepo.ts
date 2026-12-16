@@ -1,4 +1,5 @@
 import { db, generateRecordId } from '../connection.js';
+import { getPktDateKey } from '../../../shared/pktDate.js';
 import { isPostSubmissionStatus, type Tender, type BidBrief, type CachedDossier } from '../../../shared/types.js';
 import {
   buildTenderEmbeddingText,
@@ -375,7 +376,7 @@ export function createManualTender(input: {
   cached_dossiers?: CachedDossier[];
 }): Tender {
   const id = generateRecordId('tender-manual');
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getPktDateKey();
   const embeddingBuf = serializeEmbedding(
     computeFastSemanticEmbedding(
       buildTenderEmbeddingText({

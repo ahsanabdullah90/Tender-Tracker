@@ -5,6 +5,7 @@ import { getAllTenders, getTenderById, listUpcomingMilestones } from '../db/inde
 import { generateTenderIcs } from '../services/calendarExport.js';
 import { isInboxTenderStatus, type Tender } from '../../shared/types.js';
 import { isReviewTender } from '../../shared/tenderFit.js';
+import { getPktDateKey } from '../../shared/pktDate.js';
 import { exportCsvQuerySchema, exportIcsQuerySchema } from './systemSchemas.js';
 
 /**
@@ -88,10 +89,7 @@ export function registerExportRoutes(router: Router): void {
     const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\r\n');
 
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader(
-      'Content-Disposition',
-      'attachment; filename="tender_tracker_tenders_' + new Date().toISOString().slice(0, 10) + '.csv"'
-    );
+    res.setHeader('Content-Disposition', 'attachment; filename="tender_tracker_tenders_' + getPktDateKey() + '.csv"');
     res.send(csvContent);
   });
 

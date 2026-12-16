@@ -158,18 +158,25 @@ export function resolveAmericaNewYorkDateTime(
   return !isNaN(d.getTime()) ? d.toISOString() : null;
 }
 
+/**
+ * Display text for a deadline. A deadline without a stated time (the synthetic 14:00 PKT default, or a bare
+ * `YYYY-MM-DD`) prints "(time not stated)" instead of an invented "02:00 PM PKT" (D1-3, D7-5, D7-6).
+ */
 export function formatClosingDate(isoDate: string | null): string {
   if (!isoDate) return 'Not Available';
   try {
-    const d = new Date(isoDate);
+    const bareDate = /^\d{4}-\d{2}-\d{2}$/.test(isoDate.trim());
+    const d = new Date(bareDate ? `${isoDate.trim()}T14:00:00+05:00` : isoDate);
     if (isNaN(d.getTime())) return 'Not Available';
+    const day = d.toLocaleDateString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'Asia/Karachi'
+    });
+    if (bareDate || isDefaultPktDeadlineTime(isoDate)) return `${day} (time not stated)`;
     return (
-      d.toLocaleDateString('en-GB', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        timeZone: 'Asia/Karachi'
-      }) +
+      day +
       ', ' +
       d.toLocaleTimeString('en-US', {
         hour: '2-digit',
@@ -204,7 +211,9 @@ export function inferPublishDateFromUrl(url: string | null | undefined): string 
   return `${m[1]}-${m[2]}-${String(lastDay).padStart(2, '0')}`;
 }
 
-const TIME_SUFFIX_PATTERN = `(?:(?:\\s+|[\\sT]+)(?:\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\s*(?:AM|PM|hrs?|hours?)\\b)?|\\d{3,4}\\s*(?:hrs?|hours?)\\b))?`;
+// The meridiem also accepts the dotted forms notices use ("2:30 P.M.", "11 a.m"); parseDateWithPrecision
+// turns them into AM/PM before reading the time (D1-1).
+const TIME_SUFFIX_PATTERN = `(?:(?:\\s+|[\\sT]+)(?:\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\s*(?:[ap]\\.?\\s?m(?![a-z])\\.?|(?:hrs?|hours?)\\b))?|\\d{3,4}\\s*(?:hrs?|hours?)\\b))?`;
 // Corrigenda sometimes strike through the old day and type the new day beside it, which extracts
 // from PDF text layers as two adjacent day numbers (e.g. "November 10 17, 2026" or "10 17 Nov 2026").
 const DAY_WITH_ORDINAL = `\\d{1,2}(?:\\s*(?:st|nd|rd|th))?`;
@@ -216,20 +225,40 @@ export interface ParsedDatePrecision {
   hasExplicitTime: boolean;
 }
 
-export function parseDateWithPrecision(raw: string): ParsedDatePrecision | null {
-  if (!raw || !raw.trim()) return null;
-  const str = raw.trim();
+const WEEKDAY_WORDS =
+  /\(?\b(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b\.?\)?,?/gi;
 
-  if (/^(not available|n\/a|none|null|undefined|-+)$/i.test(str)) return null;
-
-  const cleanStr = str
+/**
+ * Brings the ways notices write a time next to a date to one shape ("20-12-2026 14:30" or "... 02:30 PM"):
+ * dotted meridiems ("P.M."), "at/by/till" and brackets around the time, "11.00 AM", weekday words,
+ * and a time written before the date ("11:00 AM 20-12-2026") (D1-1, D1-2).
+ */
+function normalizeDateTimeText(str: string): string {
+  const cleaned = str
     .replace(/^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b,?\s*/i, '')
+    .replace(/(?<=\d)\s*([ap])\.?\s?m(?![a-z])\.?/gi, (_m, ap: string) => ` ${ap.toUpperCase()}M`)
+    .replace(/\(\s*(\d{1,2}[:.]\d{2}(?::\d{2})?(?:\s*[AP]M)?)\s*\)/gi, ' $1 ')
+    .replace(/(?<![\d.])(\d{1,2})\.(\d{2})(?!\d)(?=\s*(?:[AP]M|hrs?|hours?)\b)/gi, '$1:$2')
+    .replace(WEEKDAY_WORDS, ' ')
+    .replace(/\s+(?:at|by|@|till|until|before|upto|up\s+to)\s+(?=\d{1,2}:\d{2}|\d{3,4}\s*h)/gi, ' ')
     .replace(/(\d{1,2})\s*(?:st|nd|rd|th)\b/gi, '$1')
     .replace(/\b(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(?:hrs?|hours?)\b/gi, '$1:$2')
     .replace(/\b([01]?\d|2[0-3])([0-5]\d)\s*(?:hrs?|hours?)\b/gi, '$1:$2')
     .replace(/,/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+  // A time written first ("11:00 AM on 20-12-2026") moves behind the date.
+  const timeFirst = cleaned.match(/^(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?)\s+(?:on\s+|of\s+)?(\S.*)$/i);
+  return timeFirst && !/^\d{1,2}:\d{2}/.test(timeFirst[2]) ? `${timeFirst[2]} ${timeFirst[1]}` : cleaned;
+}
+
+export function parseDateWithPrecision(raw: string): ParsedDatePrecision | null {
+  if (!raw || !raw.trim()) return null;
+  const str = raw.trim();
+
+  if (/^(not available|n\/a|none|null|undefined|-+)$/i.test(str)) return null;
+
+  const cleanStr = normalizeDateTimeText(str);
 
   // Keep the replacement (second) day when a struck-through day precedes it in a named-month date.
   const normalizedStr = cleanStr
