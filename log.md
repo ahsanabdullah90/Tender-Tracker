@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T11:31:10Z claim Claude `2026-12-16-1131-claude-worker-3-declare-jszip-devdepend`: Worker 3: declare jszip devDependency (branch w3/jszip-devdep) [package.json, package-lock.json]
 - 2026-12-16T11:30:06Z release Claude `2026-12-16-1124-claude-merging-b2`: merging B2 (branch merge-lock)
 - 2026-12-16T11:29:56Z release Claude `2026-12-16-1119-claude-b2-store-vault-and-proposal-file`: B2 store Vault and proposal file paths relative to data folder (branch w1/b2-relative-paths) (merged into main)
 - 2026-12-16T11:24:41Z claim Claude `2026-12-16-1124-claude-merging-b2`: merging B2 (branch merge-lock) [main-merge]
