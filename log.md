@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T10:58:02Z claim Claude `2026-12-16-1057-claude-f2-13-re-add-vault-scan-backup-p`: F2-13 re-add Vault scan backup-path test (branch w1/f2-tests) [tests/unit/vault-scan-backup-path.test.ts]
 - 2026-12-16T10:54:20Z claim Claude `2026-12-16-1054-claude-merging-f2-6`: merging F2-6 (branch merge-lock) [main-merge]
 - 2026-12-16T10:53:57Z claim Claude `2026-12-16-1053-claude-f2-14-restore-tenders-hidden-by`: F2-14 restore tenders hidden by the bid-security bug (script) (branch w2/f2-14) [scripts/restore-value-filtered.ts, src/server/db/repositories/filteredRestoreRepo.ts, tests/db]
 - 2026-12-16T10:53:46Z release Claude `2026-12-16-1038-claude-merging-p1b-eligibility`: merging p1b-eligibility (branch merge-lock)
