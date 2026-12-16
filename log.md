@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T09:34:51Z release Claude `2026-12-16-0840-claude-worker-1-backup-clean-up-tighter`: Worker 1: backup clean-up, tighter safety copy retention (branch w1/backup-cleanup) (merged into main)
 - 2026-12-16T09:27:57Z claim Claude `2026-12-16-0927-claude-merging-backup-clean-up`: merging backup clean-up (branch merge-lock) [main-merge]
 - 2026-12-16T09:27:56Z release Claude `2026-12-16-0920-claude-merging-d-3d-and-d-3c`: merging D-3d and D-3c (branch merge-lock) (queued while offline)
 - 2026-12-16T09:25:50Z release Claude `2026-12-16-0846-claude-worker-2-d-3d-m-r-rule-narrowed`: Worker 2: D-3d M&R rule narrowed (D3-3) (branch w2/d3d-mr) (merged into main)
