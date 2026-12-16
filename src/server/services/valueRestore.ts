@@ -16,12 +16,16 @@ import { fetchFileBuffer } from './dossierManager.js';
 
 const MAX_DOCUMENTS = 4;
 const MAX_BYTES = 15 * 1024 * 1024;
+/** The scope of `scope: 'under_3m'`: stored values this small were most likely bid-security figures (D-3). */
+const LOW_VALUE_PKR = 3_000_000;
 
 export interface ValueRestoreRow {
   id: string;
   title: string;
   portalId: string;
   storedValue: string | null;
+  /** The value the documents state (null: none read, or none stated). */
+  documentValue: string | null;
   decision: ValueRestoreDecision;
 }
 
@@ -43,22 +47,30 @@ export async function readValueFromDocuments(urls: string[]): Promise<string | n
 }
 
 /**
- * F2-14: rechecks the Filtered out listings whose stored value is worded as a deposit (bid security, pay order; the D-3 bug) or cannot be read.
- * Each one's documents are read without saving them; `decideValueRestore` applies Ahsan's rule. With `apply`
- * the listings that pass go back to the Inbox carrying the re-read value (or none), and their documents are
- * queued as usual. Without it nothing is written.
+ * F2-14 / F2-18: rechecks Filtered out listings held for their value. Each one's documents are read without
+ * saving them and `decideValueRestore` applies Ahsan's rule. Scope `deposit_worded` (default): listings whose
+ * stored value is worded as a deposit or cannot be read. Scope `under_3m` (F2-18, dry run only): every listing
+ * stored under PKR 3M, to see how many were deposits whatever the wording. `onlyId` rechecks one listing.
+ * With `apply` the listings that pass go back to the Inbox for good (`byOperator`, so the sweep leaves them),
+ * carrying the re-read value or none, with their documents queued. Without it nothing is written.
  */
 export async function runValueRestore(options: {
   apply: boolean;
+  scope?: 'deposit_worded' | 'under_3m';
+  onlyId?: string;
   nowMs?: number;
   readValue?: (urls: string[]) => Promise<string | null>;
 }): Promise<ValueRestoreRow[]> {
+  const scope = options.scope ?? 'deposit_worded';
+  if (options.apply && scope !== 'deposit_worded') throw new Error('The under_3m scope is a dry run only.');
   const nowMs = options.nowMs ?? Date.now();
   const readValue = options.readValue ?? readValueFromDocuments;
   const tracks = getMatchTracks().map(t => ({ ...t, preparedSemantic: null }));
-  const candidates = listValueFilteredListings(db).filter(
-    r => r.valuePkr === null || isDepositWorded(r.estimatedValue)
-  );
+  const candidates = listValueFilteredListings(db).filter(r => {
+    if (options.onlyId && r.id !== options.onlyId) return false;
+    if (scope === 'under_3m') return r.valuePkr !== null && r.valuePkr < LOW_VALUE_PKR;
+    return r.valuePkr === null || isDepositWorded(r.estimatedValue);
+  });
   const rows: ValueRestoreRow[] = [];
   for (const candidate of candidates) {
     const listing = getFilteredTender(candidate.id);
@@ -80,14 +92,15 @@ export async function runValueRestore(options: {
         title: listing.title,
         closingDate: listing.closing_date,
         matchedTracks: match.matchedTracks,
-        storedValueLabel: candidate.estimatedValue,
+        // The under_3m check asks what the documents say, so the stored figure must not settle it.
+        storedValueLabel: scope === 'under_3m' ? null : candidate.estimatedValue,
         documentValueLabel
       },
       nowMs
     );
     if (options.apply && decision.action === 'restore') {
       restoreFilteredTender(listing.id, {
-        byOperator: false,
+        byOperator: true,
         tracks: match.matchedTracks,
         keywords: match.matchedKeywords,
         matchScore: match.matchScore,
@@ -99,6 +112,7 @@ export async function runValueRestore(options: {
       title: listing.title,
       portalId: listing.portal_id,
       storedValue: candidate.estimatedValue,
+      documentValue: documentValueLabel,
       decision
     });
   }
