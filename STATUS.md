@@ -2,7 +2,7 @@
 
 The one-page answer to "what is built, what is planned, what is happening now". Every coding agent (Claude, Codex, Cursor, Antigravity) updates this file in the same commit or PR as its change (`AGENTS.md` §4). Details live in `docs/12` (changelog) and `docs/14` (backlog).
 
-Last updated: 2026-12-15 (version 1.9.0)
+Last updated: 2026-12-16 (version 1.9.0)
 
 ## Built
 
@@ -18,6 +18,8 @@ Last updated: 2026-12-15 (version 1.9.0)
 ## Planned
 
 - **Stage folders (merged 2026-12-15, live after a restart):** Ahsan renames `Applied` to `Submitted` in OneDrive; the app already reads either.
+- **Fable audit fixes (16 Dec, F-1 to F-12):** batch A (expired test dates, CI dependency audit) first, batch B (two-PC OneDrive sync made safe) before a second PC uses sync, batch C later; plan `docs/plans/2026-12-16-fable-audit-fixes.md`. Until B merges, keep **Auto-push after scans** off and do not Pull on a second PC.
+- **Deeper audits (16 Dec):** D1-D6 done (dates, data safety, capture, speed, AI spend, new screens): 26 more findings, 8 high, now chunks D-1 to D-6 in the fix plan; D7 (live portals) waits for Ahsan. Results: `docs/plans/2026-12-16-deep-audits.md`. Until fixed, do not restore a backup without copying `data/dossiers/` aside first.
 - **17 Dec matching review** (wide-net chunk 4): calibrate the Inbox cut and drop soft ignore words. Touches live data, needs Ahsan's go.
 - **Checks after the next restart:** AKRSP deep scan (closing dates and documents), EPADS duplicate shows once, 2023 KP-TEVTA tenders gone, Today fit card, weekly fit tune-up suggestion.
 - **CI on GitHub:** the agent-board order and AI Tools contrast flakes are fixed (merged 2026-12-14); check CI goes green after the next push.
