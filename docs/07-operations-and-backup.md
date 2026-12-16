@@ -27,7 +27,7 @@ The production operational environment contains Ahsan Abdullah's private bids, h
 
 ### One-Click Restore from a `*_bundle.zip` (Upgrade 4.1)
 
-Every daily or manual backup is a single verified `*_bundle.zip` holding the database, `data/firm-vault/`, `data/proposals/` and a SHA-256 `manifest.json`. The database is first copied to a temporary folder, bundled, the bundle re-read and verified, and the temporary copy removed, so no loose `.db` is left. Loose `.db` files from before bundles stay listed under "Older format" ("Database only", Download only) and are not cleaned automatically; delete them by hand when no longer needed. To restore one without stopping the app:
+Every daily or manual backup is a single verified `*_bundle.zip` holding the database, `data/firm-vault/`, `data/proposals/` and a SHA-256 `manifest.json`; tender documents in `data/dossiers/`, including files the operator uploaded with **Client's document** unticked, are in no backup (deep audit D2-4). The database is first copied to a temporary folder, bundled, the bundle re-read and verified, and the temporary copy removed, so no loose `.db` is left. Loose `.db` files from before bundles stay listed under "Older format" ("Database only", Download only) and are not cleaned automatically; delete them by hand when no longer needed. To restore one without stopping the app:
 
 1. Open **Settings → Storage & logs → Backups** and click **Restore** on a `_bundle.zip` or safety-copy row (older plain `.db` rows have no Restore button).
 2. Type `RESTORE` in the confirmation dialog and confirm. The server (`restoreBackupBundle` in `src/server/db/repositories/backupRepo.ts`, `POST /api/backups/:filename/restore`):
@@ -35,7 +35,9 @@ Every daily or manual backup is a single verified `*_bundle.zip` holding the dat
    - stages the files in `data/backups/.restore-staging-*` and runs `PRAGMA integrity_check` on the staged database;
    - writes a safety copy of the current state first: `data/backups/safety/pre-restore-<stamp>.zip`;
    - swaps `firm-vault/` and `proposals/` by directory rename, copies the database over the live connection with the SQLite backup API, recreates and rebuilds the search index (`ensureSearchIndex`, `src/server/db/searchIndex.ts`) and runs schema migrations; any failure rolls the directories and the database back to the safety copy.
-3. Click **Reload now** in the banner. To undo a restore, restore the `pre-restore-*.zip` safety copy the same way.
+3. Click **Reload now** in the banner. To undo a restore, restore the `pre-restore-*.zip` safety copy the same way; that brings back the database, Firm Vault and proposals but not documents.
+
+**Known problem (16 Dec 2026, deep audit D2-1, fix planned):** within about 5 minutes of a restore, the dossier clean-up deletes the `data/dossiers/` folders of tenders that are not in the restored database (every tender added after that backup), with no trash. Until the fix is merged, restore only when there is no other way, and copy `data/dossiers/` aside first.
 
 A tampered, corrupted or unsafe bundle returns `400` and live data is not touched. Bundles kept outside `data/backups/` can be restored with `POST /api/backups/restore-upload` (`base64Data`, up to 10 MB decoded because of the 15 MB JSON body limit); larger bundles should be copied into `data/backups/` and restored from the list.
 

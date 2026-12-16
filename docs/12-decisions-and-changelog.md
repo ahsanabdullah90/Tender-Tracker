@@ -128,8 +128,9 @@
 
 ## Changelog
 
-### Version 1.9.0 (November 13 – December 15, 2026)
+### Version 1.9.0 (November 13 – December 16, 2026)
 
+- **Fable audit plans (December 16, 2026, branch `claude/project-thread-gsm6vd`, docs only, merged into `main` 2026-12-16)**: fix plan for the 16 Dec audit findings F-1 to F-12 in batches A-C ([`plans/2026-12-16-fable-audit-fixes.md`](plans/2026-12-16-fable-audit-fixes.md)) and deeper read-only audits D1-D6 with 26 more findings and fix chunks D-1 to D-6 ([`plans/2026-12-16-deep-audits.md`](plans/2026-12-16-deep-audits.md)); `docs/07` and `docs/10` now say a sync snapshot and the backups carry no tender documents and that a restore currently deletes the documents of tenders added since that backup.
 - **Stage folders: Submitted replaces Applied, Cancelled result, no renames (December 15, 2026, branch `feat/submitted-stage-folder`, merged into `main` 2026-12-15)**: Ahsan's rules of 14 Dec. The fourth OneDrive stage folder and board column are now **Submitted** (`STAGE_FOLDERS` in `domain/bidFolderStages.ts`); an existing `Applied` folder and stored `Applied` places are read as Submitted until he renames it, and the app never creates `Applied` (`stageFolderNames`, `stageDir` in `bidFolderFs.ts`). New `Cancelled` status (`TENDER_STATUSES`, `isResultStatus` in `src/shared/tenderStatus.ts`) beside Won and Lost: only these three move a folder to Closed; a submitted or past-deadline bid stays in Submitted, and a passed deadline still moves nothing. Cancelled is left out of the win rate. A stage move whose target already has a folder of the same name no longer adds `(2)`: the folder stays and the bid says why (`bidFolderStageSync.ts`). The 14 Dec check found the app never moved bids 001 or 006-009 to Closed. Tests: `tests/unit/bid-folder-stages.test.ts`.
 
 - **Phase 1A: Firm Vault OneDrive Bulk Onboarding & 5-Pillar Readiness Checklist (December 14, 2026, branch `feat/phase-1a-vault-onboarding`, merged into `main` 2026-12-14)**:
