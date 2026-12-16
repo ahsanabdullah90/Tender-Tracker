@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T11:56:22Z claim Claude `2026-12-16-1156-claude-f2-18-19-value-restore-dry-run-s`: F2-18/19 value restore dry run, sticky restore, wording (branch w2/f2-18-19) [scripts/restore-value-filtered.ts, src/server/services/valueRestore.ts, src/server/domain/valueRestoreDecision.ts, tests/db/value-restore.test.ts]
 - 2026-12-16T11:45:40Z release Claude `2026-12-16-1053-claude-f2-14-restore-tenders-hidden-by`: F2-14 restore tenders hidden by the bid-security bug (script) (branch w2/f2-14)
 - 2026-12-16T11:45:23Z release Claude `2026-12-16-1140-claude-merging-f2-14`: merging F2-14 (branch merge-lock)
 - 2026-12-16T11:40:43Z claim Claude `2026-12-16-1140-claude-merging-f2-14`: merging F2-14 (branch merge-lock) [main-merge]
