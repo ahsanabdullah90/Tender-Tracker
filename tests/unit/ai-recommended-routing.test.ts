@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   db,
   describeFitEngine,
+  getAiDailySpendCapUsd,
   getFitEngine,
   getSavedTextAiToolModels,
   getTextAiToolModels,
@@ -9,8 +10,11 @@ import {
   initDatabase,
   isAiToolCallAllowedNow,
   isAiToolFallbackAllowedNow,
+  isDailySpendCapReached,
   planFitCall,
+  recordAiUsage,
   resolveTextAiConfigForTool,
+  setAiDailySpendCapUsd,
   setAppSetting,
   setTextAiToolModels
 } from '../../src/server/db/index.js';
@@ -137,6 +141,82 @@ describe('Recommended AI routing and backups across connections', () => {
     });
     expect(res).toBeNull();
     expect(hosts.every(h => h === 'claude')).toBe(true);
+  });
+
+  it('sends firm-private features on Auto to Claude only, and keeps them off without a Claude key (D5-1)', async () => {
+    setAppSetting('deepseek_api_key', DEEPSEEK_KEY);
+    // Reset-all-to-Auto saved for every feature, and no Claude key: nothing may reach DeepSeek.
+    setTextAiToolModels(Object.fromEntries(AI_TOOL_DEFINITIONS.map(t => [t.id, { provider: 'auto' }])));
+    for (const toolId of ['proposal_studio', 'gap_analysis', 'vault_extract', 'vault_ocr'] as const) {
+      const cfg = resolveTextAiConfigForTool(toolId);
+      expect(cfg.connection, toolId).toBe('claude');
+      expect(cfg.baseUrl, toolId).not.toContain('deepseek');
+      expect(hasTextAiKeyForTool(toolId), toolId).toBe(false);
+    }
+    // No saved choice at all behaves the same.
+    clear();
+    setAppSetting('deepseek_api_key', DEEPSEEK_KEY);
+    expect(resolveTextAiConfigForTool('proposal_studio').connection).toBe('claude');
+    const hosts: string[] = [];
+    fakeFetch(hosts);
+    const none = await callTextAiCompletionDetailed({
+      userPrompt: 'Draft',
+      privacyClass: 'firm_private',
+      toolId: 'proposal_studio'
+    });
+    expect(none).toBeNull();
+    expect(hosts).toEqual([]);
+    // Public features on Auto still use DeepSeek, and a Claude key switches the firm-private ones on.
+    expect(resolveTextAiConfigForTool('tender_summary').connection).toBe('deepseek');
+    setAppSetting('anthropic_api_key', CLAUDE_KEY);
+    expect(hasTextAiKeyForTool('proposal_studio')).toBe(true);
+  });
+
+  it('applies a $3 daily spend ceiling until the operator saves a number, and 0 turns it off (D5-2)', () => {
+    db.prepare("DELETE FROM app_settings WHERE key = 'ai_daily_spend_cap_usd'").run();
+    db.prepare('DELETE FROM ai_usage_logs').run();
+    expect(getAiDailySpendCapUsd()).toBe(3);
+    // $4 of Claude Sonnet output (400k tokens x $10 per million) is over the default ceiling.
+    recordAiUsage({
+      toolId: 'tender_chat',
+      provider: 'anthropic',
+      model: 'claude-sonnet-5-5',
+      completionTokens: 400_000
+    });
+    expect(isDailySpendCapReached()).toBe(true);
+    expect(setAiDailySpendCapUsd(0)).toBe(0);
+    expect(getAiDailySpendCapUsd()).toBe(0);
+    expect(isDailySpendCapReached()).toBe(false);
+    expect(setAiDailySpendCapUsd(10)).toBe(10);
+    expect(setAiDailySpendCapUsd(null)).toBe(3);
+    expect(getAiDailySpendCapUsd()).toBe(3);
+    db.prepare('DELETE FROM ai_usage_logs').run();
+  });
+
+  it('counts a paid reply that has no text, and still tries the next model (D5-3)', async () => {
+    setAppSetting('deepseek_api_key', DEEPSEEK_KEY);
+    db.prepare('DELETE FROM ai_usage_logs').run();
+    let calls = 0;
+    setTextAiFetchForTests(async () => {
+      calls += 1;
+      const payload =
+        calls === 1
+          ? { choices: [{ message: { content: '' } }], usage: { prompt_tokens: 1000, completion_tokens: 4096 } }
+          : { choices: [{ message: { content: 'ok' } }], usage: { prompt_tokens: 1000, completion_tokens: 5 } };
+      return new Response(JSON.stringify(payload), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+    setTextAiToolModels({ tender_summary: { provider: 'deepseek', fallbackModel: 'deepseek-v4-pro' } });
+    const res = await callTextAiCompletionDetailed({
+      userPrompt: 'Summarize',
+      privacyClass: 'public_tender',
+      toolId: 'tender_summary'
+    });
+    expect(res?.text).toBe('ok');
+    const rows = db.prepare('SELECT completion_tokens FROM ai_usage_logs ORDER BY completion_tokens DESC').all() as {
+      completion_tokens: number;
+    }[];
+    expect(rows.map(r => r.completion_tokens)).toEqual([4096, 5]);
+    db.prepare('DELETE FROM ai_usage_logs').run();
   });
 
   it('lets the fit check run on Claude any time and keeps its DeepSeek backup for off-peak hours', () => {

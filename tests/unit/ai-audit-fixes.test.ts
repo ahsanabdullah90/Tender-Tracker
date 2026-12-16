@@ -564,6 +564,8 @@ describe('AI Audit Fixes', () => {
     expect(getAppSetting('ai_keyword_assist_enabled')).toBeNull();
 
     setAppSetting('deepseek_api_key', 'sk-lock-test');
+    // DeepSeek stands in as the firm-private AI; on Auto those features use Claude only (D5-1).
+    setTextAiToolModels({ gap_analysis: { provider: 'deepseek' }, proposal_studio: { provider: 'deepseek' } });
     db.prepare(
       `INSERT INTO tenders (id, canonical_id, title, organization, portal_id, portal_name, direct_url, pipeline_status)
        VALUES ('t-lock', 't-lock', 'Lock Test Tender', 'PEF', 'sppra', 'PPRA', 'https://x.pk/l', 'Preparing Bid')`
