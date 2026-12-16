@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T08:28:32Z release Claude `2026-12-16-0738-claude-worker-3-d-5-ai-privacy-daily-ca`: Worker 3: D-5 AI privacy, daily cap, uncounted replies (branch w3/d5-ai-privacy-cap) (merged into main)
 - 2026-12-16T08:23:27Z claim Claude `2026-12-16-0823-claude-worker-2-d-3b-generic-fiscal-yea`: Worker 2: D-3b generic fiscal-year references, same-portal unrelated guard (branch w2/d3b-refs) [src/server/domain/referenceNo.ts, src/server/services/deduplicator.ts, tests/unit/referenceNo.test.ts, tests/db/unrelated-reference-merge.test.ts]
 - 2026-12-16T08:19:27Z claim Claude `2026-12-16-0819-claude-merging-d-5`: merging D-5 (branch merge-lock) [main-merge]
 - 2026-12-16T08:19:11Z claim Claude `2026-12-16-0819-claude-worker-2-d7-1-scanned-pdf-ocr-ra`: Worker 2: D7-1 scanned-PDF OCR rasterize fix (branch w2/d71-ocr) [src/server/services/localOcrService.ts, tests/unit/local-ocr-rasterize.test.ts]
