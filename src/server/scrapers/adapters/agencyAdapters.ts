@@ -70,6 +70,36 @@ export const psdfAdapter: PortalAdapter = {
     const seenTitles = new Set<string>();
     const seenUrls = new Set<string>();
 
+    // 3a-0. Tender cards (`.innertendorinfo`): bold title, a "Closing Date: ..." or "(closed)" line, then the
+    // download links (notice, bidding document, minutes). A "(closed)" card is skipped (D7-3).
+    $('.innertendorinfo').each((_, col) => {
+      const title = stripLiteralHtmlTags($(col).find('p strong, p b').first().text().replace(/\s+/g, ' ').trim());
+      const pdfLinks = $(col)
+        .find('a[href$=".pdf"]')
+        .map((__, a) => resolvePortalUrl($(a).attr('href'), portal))
+        .get();
+      if (title.length <= 5 || pdfLinks.length === 0) return;
+      for (const url of pdfLinks) seenUrls.add(url);
+      const datesText = $(col).find('.tenderDates').first().text().replace(/\s+/g, ' ').trim();
+      if (/\bclosed\b/i.test(datesText)) {
+        seenTitles.add(title.toLowerCase());
+        return;
+      }
+      if (isNonBidEvaluationOrPlanTitle(title, pdfLinks[0]) || seenTitles.has(title.toLowerCase())) return;
+      seenTitles.add(title.toLowerCase());
+      const { publishDate, closingDate } = extractDatesFromText(datesText);
+      items.push({
+        referenceNo: extractRefFromText(title),
+        title,
+        organization: portal.name,
+        directUrl: pdfLinks[0],
+        publishDate: publishDate || undefined,
+        closingDate,
+        description: '',
+        attachmentUrls: [...new Set(pdfLinks)]
+      });
+    });
+
     // 3a. Parse active tender PDFs in #tendersdownload-button .dropdown-content
     $('#tendersdownload-button .dropdown-content a[href$=".pdf"]').each((_, aEl) => {
       const href = $(aEl).attr('href');

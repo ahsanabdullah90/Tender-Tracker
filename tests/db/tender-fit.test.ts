@@ -17,6 +17,7 @@ import {
   resetFitChecks,
   saveDomainTrack,
   saveTenderFit,
+  setAiDailySpendCapUsd,
   setAppSetting,
   setFitProfile
 } from '../../src/server/db/index.js';
@@ -306,7 +307,13 @@ describe('AI tender fit check (MATCH-10)', () => {
       completionTokens: 0
     });
     expect(getFitMonthSpendUsd()).toBeGreaterThan(3);
-    expect((await runTenderFitCheck({ force: true })).checked).toBe(1);
+    // Only the fit check's own budget is gone; the general daily ceiling (D5-2) is switched off for this check.
+    setAiDailySpendCapUsd(0);
+    try {
+      expect((await runTenderFitCheck({ force: true })).checked).toBe(1);
+    } finally {
+      setAiDailySpendCapUsd(null);
+    }
   });
 
   it('reads extracted_text/summary_scope and invalidates generic unknown-scope fit verdicts', () => {

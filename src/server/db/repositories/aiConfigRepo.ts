@@ -8,10 +8,12 @@ import {
   AI_TOOL_IDS,
   AI_TOOL_PROVIDER_MODES,
   AUTO_TEXT_PROVIDERS,
+  DEFAULT_AI_DAILY_SPEND_CAP_USD,
   RECOMMENDED_TOOL_ROUTING,
   isAiProviderId,
   isClaudeModelId,
   isFallbackAllowed,
+  isFirmPrivateTool,
   isNonGeminiProvider,
   isValidAiToolId,
   LEGACY_TEXT_AI_PROVIDER,
@@ -201,15 +203,17 @@ function dedupeModels(models: Array<string | null | undefined>): string[] {
 
 /**
  * Resolves a feature's enabled flag, connection, key, model chain and API format. Engine "Auto" sends text
- * to DeepSeek, else the OpenAI-compatible connection (never Claude or Gemini, so firm-private features
- * reach those only when chosen). A feature on Gemini gets no text key: its callers use the Gemini key.
+ * to DeepSeek, else the OpenAI-compatible connection (never Claude or Gemini); firm-private features on
+ * "Auto" use Claude instead and stay off without a Claude key. A feature on Gemini gets no text key: its callers use the Gemini key.
  * A model set for another connection (e.g. `deepseek-v4-pro` on a Claude feature) is skipped.
  * A `fallbackProvider` on another connection becomes `fallback`; firm-private features keep only a
  * Claude backup (`isFallbackAllowed`), so their work never leaves Claude through a backup.
  */
 export function resolveTextAiConfigForTool(toolId?: AiToolId): ResolvedToolAiConfig {
   const toolCfg = toolId ? getTextAiToolModels()[toolId] : undefined;
-  const provider = toolCfg?.provider ?? 'auto';
+  // Firm-private features never use "Auto" (DeepSeek): Auto means Claude, and with no Claude key they stay off (D5-1).
+  const chosen = toolCfg?.provider ?? 'auto';
+  const provider: AiToolProviderMode = chosen === 'auto' && isFirmPrivateTool(toolId) ? 'claude' : chosen;
   const connection: AiProviderId = provider === 'auto' ? resolveAutoTextConnection() : provider;
   const cfg: AiConnectionConfig = getAiConnectionConfig(connection);
   const fbProvider = toolCfg?.fallbackProvider;
@@ -257,22 +261,25 @@ export function hasTextAiKeyForTool(toolId?: AiToolId): boolean {
   return resolveTextAiConfigForTool(toolId).hasTextRoute;
 }
 
+/**
+ * Daily AI spend ceiling in USD: the saved number, or `DEFAULT_AI_DAILY_SPEND_CAP_USD` until one is saved
+ * (D5-2). A saved 0 means the operator turned the ceiling off.
+ */
 export function getAiDailySpendCapUsd(): number {
   const raw = getAppSetting(AI_DAILY_SPEND_CAP_USD_KEY);
-  const parsed = raw ? parseFloat(raw) : NaN;
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+  if (raw === null || raw === undefined || raw === '') return DEFAULT_AI_DAILY_SPEND_CAP_USD;
+  const parsed = parseFloat(raw);
+  if (!Number.isFinite(parsed)) return DEFAULT_AI_DAILY_SPEND_CAP_USD;
+  return parsed > 0 ? parsed : 0;
 }
 
+/** Saves the ceiling: a number above 0 sets it, 0 turns it off, `null` goes back to the default. */
 export function setAiDailySpendCapUsd(usd: number | null): number {
-  if (usd === null || !Number.isFinite(usd) || usd <= 0) {
+  if (usd === null || !Number.isFinite(usd)) {
     setAppSetting(AI_DAILY_SPEND_CAP_USD_KEY, null);
-    return 0;
+    return DEFAULT_AI_DAILY_SPEND_CAP_USD;
   }
-  const clamped = Math.min(1000, Math.round(usd * 100) / 100);
-  if (clamped <= 0) {
-    setAppSetting(AI_DAILY_SPEND_CAP_USD_KEY, null);
-    return 0;
-  }
+  const clamped = Math.min(1000, Math.max(0, Math.round(usd * 100) / 100));
   setAppSetting(AI_DAILY_SPEND_CAP_USD_KEY, clamped.toFixed(2));
   return clamped;
 }
