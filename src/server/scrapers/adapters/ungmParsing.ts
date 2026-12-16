@@ -220,7 +220,10 @@ export function parseUngmDetailHtml(
 
   const attachmentUrls: string[] = [];
   const seenUrls = new Set<string>();
-  $('a[href*="/Public/Notice/DownloadDocument"], a[href$=".pdf"]').each((_, aEl) => {
+  // Also the other download routes UNGM uses (/Public/Notice/Download..., /Public/Document/...) and Office files (D7-15).
+  $(
+    'a[href*="/Public/Notice/Download"], a[href*="/Public/Document/"], a[href$=".pdf"], a[href$=".docx"], a[href$=".doc"], a[href$=".xlsx"]'
+  ).each((_, aEl) => {
     const href = $(aEl).attr('href');
     if (!href || href.startsWith('javascript')) return;
     const label = cleanCellText($(aEl).text());

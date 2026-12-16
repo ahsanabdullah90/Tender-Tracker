@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3';
 import { db } from './connection.js';
 import { sanitizeOriginUrl } from '../../shared/documentUtils.js';
-import { PORTAL_DEFINITIONS } from '../domain/portalList.js';
+import { PORTAL_DEFINITIONS, RETIRED_PORTAL_IDS } from '../domain/portalList.js';
 import { reportIgnoredError } from '../../shared/errors.js';
 import type { PortalHealthRow } from './rowTypes.js';
 
@@ -142,6 +142,13 @@ export function seedPortalHealth(database: Database.Database = db): void {
     portal_id: string;
   }[];
   const deletedSet = new Set(deletedRows.map(r => r.portal_id));
+  // Retired canonical portals (D7-10): handled like a portal the operator deleted.
+  for (const retiredId of RETIRED_PORTAL_IDS) {
+    if (deletedSet.has(retiredId)) continue;
+    database.prepare('INSERT OR IGNORE INTO deleted_portals (portal_id) VALUES (?)').run(retiredId);
+    database.prepare('DELETE FROM portal_health WHERE portal_id = ?').run(retiredId);
+    deletedSet.add(retiredId);
+  }
   const activeDefinitions = PORTAL_DEFINITIONS.filter(p => !deletedSet.has(p.id));
 
   // INSERT OR IGNORE so user edits to URLs, access modes, tiers, and statuses are NEVER overwritten on reboot
@@ -242,6 +249,13 @@ export function seedPortalHealth(database: Database.Database = db): void {
           }
 
           // Rule 7 sync: upgrade known dead legacy domains to canonical definitions from PORTAL_DEFINITIONS
+          if (p.id === 'giz' && String(dbRow.tenders_url).includes('www.giz.de')) {
+            database
+              .prepare(
+                'UPDATE portal_health SET base_url = ?, tenders_url = ?, verified_status = ? WHERE portal_id = ?'
+              )
+              .run(p.baseUrl, p.tendersUrl, p.verifiedStatus, p.id);
+          }
           if (p.id === 'sppra' && String(dbRow.tenders_url).includes('e.pprasindh.gov.pk')) {
             database
               .prepare(
