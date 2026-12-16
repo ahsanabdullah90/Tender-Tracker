@@ -915,8 +915,8 @@ describe('Database and Repository Layer', () => {
 
       const match = findCanonicalMatch({
         referenceNo: 'nust-it-2026-01',
-        title: 'Different Server Title',
-        organization: 'Different Org'
+        title: 'Supply of Servers Phase 2',
+        organization: 'NUST'
       });
 
       expect(match.isDuplicate).toBe(true);
