@@ -17,6 +17,7 @@ import { getTenderSummaryRuntimeState } from '../services/tenderSummary.js';
 import { getAlertRefreshRuntimeState } from './alertRefresh.js';
 import { getAlertScreenshotRuntimeState } from './alertScreenshots.js';
 import { getBidFolderWorkerRuntimeState } from './bidFolderWorker.js';
+import { buildEligibilityTask } from './eligibilityTaskBuilder.js';
 import { buildVaultImportTask } from './vaultImportTaskBuilder.js';
 import type { RuntimeContext } from './context.js';
 
@@ -25,6 +26,7 @@ export const TASK_TITLES: Record<BackgroundTaskId, string> = {
   document_queue: 'Document Downloads & Reader',
   tender_summaries: 'Structured Tender Summaries',
   tender_fit: 'AI Tender Fit Check',
+  eligibility_check: 'RFP Eligibility & JV Gate',
   embedding_backfill: 'Semantic Embedding Backfill',
   bid_folders: 'OneDrive Bid Folder Sync',
   vault_import: 'Firm Vault Folder Import',
@@ -38,6 +40,7 @@ export function buildAllBackgroundTasks(ctx: RuntimeContext, networkOffline: boo
     buildDocumentQueueTask(ctx, networkOffline),
     buildTenderSummariesTask(networkOffline),
     buildTenderFitTask(networkOffline),
+    buildEligibilityTask(TASK_TITLES.eligibility_check, networkOffline),
     buildEmbeddingBackfillTask(),
     buildBidFoldersTask(),
     buildVaultImportTask(TASK_TITLES.vault_import),

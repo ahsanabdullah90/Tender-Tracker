@@ -3,6 +3,7 @@ export type BackgroundTaskId =
   | 'document_queue'
   | 'tender_summaries'
   | 'tender_fit'
+  | 'eligibility_check'
   | 'embedding_backfill'
   | 'bid_folders'
   | 'vault_import'
@@ -13,6 +14,7 @@ export const RUNNABLE_BACKGROUND_TASK_IDS = [
   'document_queue',
   'tender_summaries',
   'tender_fit',
+  'eligibility_check',
   'embedding_backfill',
   'bid_folders',
   'maintenance'

@@ -256,6 +256,7 @@ export function slimPassedTenders(tenderIds: string[]): { slimmedCount: number; 
             location = NULL,
             bid_brief = NULL,
             gap_report = NULL,
+            eligibility_report = NULL,
             embedding = NULL,
             attachment_urls = '[]',
             secondary_sources = '[]',

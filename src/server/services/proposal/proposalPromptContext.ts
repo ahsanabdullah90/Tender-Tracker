@@ -69,6 +69,7 @@ function buildTenderRfpPrefix(tender: Tender, extractedText: string, maxRfpChars
     `Reference No: ${tender.reference_no || 'N/A'}`,
     `Closing Date: ${tender.closing_date_formatted || tender.closing_date || 'N/A'}`,
     tender.bid_brief ? `BidBrief JSON: ${JSON.stringify(tender.bid_brief)}` : '',
+    tender.eligibility_report ? `Eligibility check (Firm Vault vs RFP): ${tender.eligibility_report.summary}` : '',
     tender.description ? `Summary / Notice Text:\n${tender.description.slice(0, 8_000)}` : '',
     rfpDigest ? `Extracted RFP Text (${rfpDigest.length} chars):\n${rfpDigest}` : ''
   ]

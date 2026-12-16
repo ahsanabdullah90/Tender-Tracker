@@ -9,6 +9,7 @@ import type {
 import { reportIgnoredError } from '../../shared/errors.js';
 import {
   getDocumentQueueCounts,
+  getEligibilityQueueCounts,
   getTenderSummaryQueueCounts,
   listActiveAndDeferredDocumentJobs,
   listFailedDocumentJobs
@@ -28,6 +29,7 @@ import { getAlertRefreshRuntimeState } from './alertRefresh.js';
 import { getAlertScreenshotRuntimeState } from './alertScreenshots.js';
 import { buildAllBackgroundTasks, TASK_TITLES } from './backgroundTaskBuilders.js';
 import { getBidFolderWorkerRuntimeState } from './bidFolderWorker.js';
+import { getEligibilityRuntimeState, runEligibilityBatch } from './eligibilityWorker.js';
 import type { RuntimeContext } from './context.js';
 import { cancelVaultImportJob } from './vaultImportJob.js';
 
@@ -58,7 +60,7 @@ export function resetBackgroundActivityForTests(): void {
   activityBuffer.length = 0;
 }
 
-/** Aggregates live state from all 9 background subsystems and the document queue. */
+/** Aggregates live state from all 10 background subsystems and the document queue. */
 export function getBackgroundTasksSnapshot(ctx: RuntimeContext): BackgroundTasksDashboardSnapshot {
   const net = ctx.networkMonitor.getCachedStatus();
   const networkOffline = net.state === 'offline';
@@ -73,6 +75,7 @@ export function getBackgroundTasksSnapshot(ctx: RuntimeContext): BackgroundTasks
     docCounts.totalPending +
     getTenderSummaryQueueCounts().needingSummary +
     buildFitStatus().pending +
+    getEligibilityQueueCounts().waiting +
     defaultBidFolderSync.summary().pending +
     getAlertRefreshRuntimeState().queuedCount +
     getAlertScreenshotRuntimeState().queuedCount;
@@ -211,6 +214,33 @@ export async function triggerBackgroundTask(
         const msg = err instanceof Error ? err.message : String(err);
         recordBackgroundActivity(taskId, 'error', `Fit check failed: ${msg}`);
         reportIgnoredError(`${title} manual run`, err);
+      });
+    return { started: true, snapshot: getBackgroundTasksSnapshot(ctx) };
+  }
+
+  if (taskId === 'eligibility_check') {
+    if (getEligibilityRuntimeState().running) {
+      return {
+        started: false,
+        reason: 'Eligibility check is already running',
+        snapshot: getBackgroundTasksSnapshot(ctx)
+      };
+    }
+    recordBackgroundActivity(taskId, 'info', 'Manual RFP eligibility check started');
+    runEligibilityBatch()
+      .then(report => {
+        recordBackgroundActivity(
+          taskId,
+          report.skipped ? 'warn' : 'success',
+          report.skipped
+            ? 'Eligibility check skipped (AI not connected)'
+            : `Eligibility checked for ${report.checked} tender(s)`
+        );
+      })
+      .catch(err => {
+        const msg = err instanceof Error ? err.message : String(err);
+        recordBackgroundActivity(taskId, 'error', `Eligibility check failed: ${msg}`);
+        reportIgnoredError(` manual run`, err);
       });
     return { started: true, snapshot: getBackgroundTasksSnapshot(ctx) };
   }

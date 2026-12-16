@@ -20,7 +20,8 @@ type TenderJsonColumns =
   | 'attachment_urls'
   | 'bid_brief'
   | 'structured_summary'
-  | 'gap_report';
+  | 'gap_report'
+  | 'eligibility_report';
 
 export type TenderRow = Omit<Tender, TenderJsonColumns> & {
   [K in TenderJsonColumns]: string | null;
