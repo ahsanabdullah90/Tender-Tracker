@@ -1,5 +1,5 @@
 /**
- * F2-14: brings back the Filtered out listings wrongly held for a bid-security value (D-3). Dry run by default:
+ * F2-14: brings back the Filtered out listings held for a value that is worded as a deposit (the D-3 bid-security bug); real stored figures stay filtered. Dry run by default:
  * it reads each listing's documents (nothing is saved) and prints what it would do. `--apply` restores the
  * listings that pass. Hidden: repair work, expired deadlines, listings no keyword group matches, and listings
  * whose re-read value is known and PKR 25M or less. Shown: above PKR 25M, or value unreadable or not stated.

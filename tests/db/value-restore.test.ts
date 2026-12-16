@@ -2,14 +2,19 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { db, initDatabase } from '../../src/server/db/index.js';
 import { recordFilteredTender } from '../../src/server/db/repositories/filteredTendersRepo.js';
 import { saveDomainTrack } from '../../src/server/db/repositories/tracksRepo.js';
-import { decideValueRestore } from '../../src/server/domain/valueRestoreDecision.js';
+import { decideValueRestore, isDepositWorded } from '../../src/server/domain/valueRestoreDecision.js';
 import { runValueRestore } from '../../src/server/services/valueRestore.js';
 
 // F2-14: listings held for a bid-security "value" go back only by Ahsan's rule (16 Dec 2026).
 const NOW = Date.parse('2026-12-16T09:00:00Z'); // explicit-now: fixed clock for the deadline check
 const OPEN = '2099-01-15T09:00:00.000Z'; // explicit-now: far-future deadline
 const PAST = '2026-12-01T09:00:00.000Z'; // explicit-now: a deadline before the fixed clock
-const base = { title: 'Supply of solar panels', closingDate: OPEN, matchedTracks: ['Solar'] };
+const base = {
+  title: 'Supply of solar panels',
+  closingDate: OPEN,
+  matchedTracks: ['Solar'],
+  storedValueLabel: 'PKR 46,000 (pay order amount)'
+};
 
 describe('decideValueRestore', () => {
   it('shows a tender above PKR 25M, or one whose value cannot be read or is not stated', () => {
@@ -43,6 +48,26 @@ describe('decideValueRestore', () => {
   });
 });
 
+describe('stored values that are real figures stand', () => {
+  it('does not read a bill-of-quantities total as a deposit just because the note mentions bid security', () => {
+    expect(
+      isDepositWorded('Rs. 2,361,293 (Total P-A per Bill of Quantities; bid security 5% call deposit/pay order)')
+    ).toBe(false);
+    expect(isDepositWorded('PKR 46,000 (pay order amount)')).toBe(true);
+  });
+
+  it('keeps a bill-of-quantities total or approved cost filtered, and only reopens a deposit-worded value', () => {
+    const real = { ...base, storedValueLabel: 'Rs. 1,497,000 (BoQ total)', documentValueLabel: null };
+    expect(decideValueRestore(real, NOW)).toMatchObject({ action: 'keep', reason: 'stored_value_stands' });
+    expect(decideValueRestore({ ...real, storedValueLabel: 'Rs. 450,000 Approved' }, NOW)).toMatchObject({
+      action: 'keep'
+    });
+    expect(decideValueRestore({ ...real, storedValueLabel: 'PKR 46,000 (pay order amount)' }, NOW)).toMatchObject({
+      action: 'restore'
+    });
+  });
+});
+
 describe('runValueRestore', () => {
   const clean = () => {
     db.prepare('DELETE FROM tenders').run();
@@ -71,11 +96,12 @@ describe('runValueRestore', () => {
     initDatabase();
     clean();
     saveDomainTrack({ name: 'Solar', positive_keywords: ['solar'], negative_keywords: [] });
-    filtered('big', 'Supply of solar panels, Phase 1', 'PKR 2,000,000');
-    filtered('small', 'Supply of solar lights, Phase 2', 'PKR 1,500,000');
-    filtered('blank', 'Supply of solar inverters, Phase 3', 'PKR 900,000');
-    filtered('repair', 'Repair of solar plant', 'PKR 1,000,000');
+    filtered('big', 'Supply of solar panels, Phase 1', 'PKR 2,000,000 (bid security 2%)');
+    filtered('small', 'Supply of solar lights, Phase 2', 'PKR 1,500,000 (pay order)');
+    filtered('blank', 'Supply of solar inverters, Phase 3', 'PKR 900,000 (earnest money)');
+    filtered('repair', 'Repair of solar plant', 'PKR 1,000,000 (bid security)');
     filtered('over3m', 'Supply of solar pumps', 'PKR 20 million');
+    filtered('real', 'Supply of solar lights, Phase 9', 'Rs. 1,497,000 (BoQ total)');
   });
   afterEach(clean);
 
@@ -85,7 +111,7 @@ describe('runValueRestore', () => {
   it('writes nothing in a dry run', async () => {
     const rows = await runValueRestore({ apply: false, nowMs: NOW, readValue: reader });
     expect(rows.map(r => r.id).sort()).toEqual(['big', 'blank', 'repair', 'small']);
-    expect(db.prepare('SELECT COUNT(*) AS n FROM filtered_tenders').get()).toEqual({ n: 5 });
+    expect(db.prepare('SELECT COUNT(*) AS n FROM filtered_tenders').get()).toEqual({ n: 6 });
     expect(db.prepare('SELECT COUNT(*) AS n FROM tenders').get()).toEqual({ n: 0 });
   });
 
@@ -96,6 +122,6 @@ describe('runValueRestore', () => {
     expect(value('small')).toBeUndefined();
     expect(value('repair')).toBeUndefined();
     const left = (db.prepare('SELECT id FROM filtered_tenders ORDER BY id').all() as { id: string }[]).map(r => r.id);
-    expect(left).toEqual(['over3m', 'repair', 'small']);
+    expect(left).toEqual(['over3m', 'real', 'repair', 'small']);
   });
 });

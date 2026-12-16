@@ -7,15 +7,13 @@ import {
   restoreFilteredTender
 } from '../db/index.js';
 import { isDownloadableCandidateUrl } from '../../shared/documentUtils.js';
-import { decideValueRestore, type ValueRestoreDecision } from '../domain/valueRestoreDecision.js';
+import { decideValueRestore, isDepositWorded, type ValueRestoreDecision } from '../domain/valueRestoreDecision.js';
 import { parseTenderValuePkr } from '../domain/tenderExclusions.js';
 import { matchTracks } from '../domain/trackMatcher.js';
 import { extractDocumentText } from './documentExtractor.js';
 import { findEstimatedValue } from './documentFieldExtractor.js';
 import { fetchFileBuffer } from './dossierManager.js';
 
-/** Only listings whose stored value is under this are rechecked: a value this small is most likely a deposit. */
-const LIKELY_BID_SECURITY_PKR = 3_000_000;
 const MAX_DOCUMENTS = 4;
 const MAX_BYTES = 15 * 1024 * 1024;
 
@@ -45,7 +43,7 @@ export async function readValueFromDocuments(urls: string[]): Promise<string | n
 }
 
 /**
- * F2-14: rechecks the Filtered out listings held for a value under PKR 3M (likely a bid-security figure, D-3).
+ * F2-14: rechecks the Filtered out listings whose stored value is worded as a deposit (bid security, pay order; the D-3 bug) or cannot be read.
  * Each one's documents are read without saving them; `decideValueRestore` applies Ahsan's rule. With `apply`
  * the listings that pass go back to the Inbox carrying the re-read value (or none), and their documents are
  * queued as usual. Without it nothing is written.
@@ -59,7 +57,7 @@ export async function runValueRestore(options: {
   const readValue = options.readValue ?? readValueFromDocuments;
   const tracks = getMatchTracks().map(t => ({ ...t, preparedSemantic: null }));
   const candidates = listValueFilteredListings(db).filter(
-    r => r.valuePkr !== null && r.valuePkr < LIKELY_BID_SECURITY_PKR
+    r => r.valuePkr === null || isDepositWorded(r.estimatedValue)
   );
   const rows: ValueRestoreRow[] = [];
   for (const candidate of candidates) {
@@ -82,6 +80,7 @@ export async function runValueRestore(options: {
         title: listing.title,
         closingDate: listing.closing_date,
         matchedTracks: match.matchedTracks,
+        storedValueLabel: candidate.estimatedValue,
         documentValueLabel
       },
       nowMs
