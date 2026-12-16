@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T07:35:44Z claim Claude `2026-12-16-0735-claude-d-2-restore-safety-documents-bac`: D-2 restore safety: documents, backups, crash marker (branch fix/d2-restore-safety) [src/server/services/dossierMaintenance.ts, src/server/domain/fileUtils.ts, src/server/db/repositories/backupCompactRepo.ts, src/server/db/repositories/backupRepo.ts, src/server/domain/zipArchive.ts, tests]
 - 2026-12-16T07:35:21Z release Claude `2026-12-16-0724-claude-d-1-date-fixes-p-m-times-time-fo`: D-1 date fixes: P.M. times, time formats, date-only display, PKT today (D1-1/2/3/5, D7-5/6) (branch fix/d1-dates) (merged into main)
 - 2026-12-16T07:24:48Z claim Claude `2026-12-16-0724-claude-d-1-date-fixes-p-m-times-time-fo`: D-1 date fixes: P.M. times, time formats, date-only display, PKT today (D1-1/2/3/5, D7-5/6) (branch fix/d1-dates) [src/server/domain, src/server/services/documentFieldExtractor.ts, tests/unit]
 - 2026-12-16T07:21:55Z release Claude `2026-12-16-0640-claude-batch-a-fix-expired-test-dates-f`: Batch A: fix expired test dates (F-1, D1-4) and CI npm audit (F-2) (branch fix/batch-a-tests-ci) (merged into main)
