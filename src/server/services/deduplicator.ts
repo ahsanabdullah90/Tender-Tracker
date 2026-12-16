@@ -320,16 +320,13 @@ export function findCanonicalMatch(candidate: {
       const orgSim = effectiveOrgSimilarity(candidate.organization, existing.organization);
       const titleSim = calculateStringSimilarity(candidate.title, existing.title);
       const deadlineClose = closingWithin(candidate.closingDate, existing.closing_date);
-      // A strong reference alone is not enough across portals when the organisation, the title and
-      // the deadline all disagree: that is two unrelated tenders sharing a number (D3-1).
-      const unrelated =
-        orgSim < 0.45 &&
-        titleSim < 0.45 &&
-        !deadlineClose &&
-        !!portalId &&
-        !!existing.portal_id &&
-        existing.portal_id !== portalId;
-      const corroborated = (strongReference && !unrelated) || orgSim >= 0.5 || titleSim >= 0.5 || deadlineClose;
+      // A strong reference alone is not enough, on the same portal or another, when the organisation,
+      // the title and the deadline all disagree: that is two unrelated tenders sharing a number (D3-1,
+      // D-3b). A genuine same-portal re-publish with a new title is already let through above
+      // (`isSamePortalRepublish`) and by organisation similarity. A weak reference needs the
+      // organisation or the title to agree as well; a close deadline alone is not enough.
+      const unrelated = orgSim < 0.45 && titleSim < 0.45 && !deadlineClose;
+      const corroborated = (strongReference && !unrelated) || orgSim >= 0.5 || titleSim >= 0.5;
       if (corroborated) {
         return {
           isDuplicate: true,

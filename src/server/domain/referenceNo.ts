@@ -132,8 +132,36 @@ const CITATION_REFERENCE =
  * identifies a tender on its own (D3-1).
  */
 export function isGenericOrCitationReference(norm: string): boolean {
-  return GENERIC_REFERENCE_WORDS.test(norm) || CITATION_REFERENCE.test(norm);
+  if (GENERIC_REFERENCE_WORDS.test(norm) || CITATION_REFERENCE.test(norm)) return true;
+
+  // Peel the document-type words off the front ("nitno", "tendernoticeno", "tn"), and the "of" in "03 of 2026".
+  let rest = norm;
+  for (let peeled = true; peeled;) {
+    peeled = false;
+    const m = rest.match(LEADING_GENERIC_WORD);
+    if (m && m[0].length < rest.length) {
+      rest = rest.slice(m[0].length);
+      peeled = true;
+    }
+  }
+  rest = rest.replace(/(?<=\d)of(?=\d)/g, '');
+  // Only a number is left ("012026", "2026001", "01202627"): it names no agency.
+  if (!/\p{L}/u.test(rest)) return true;
+  // A letter or two ("a" in "A-01/2026-27") is not an agency either.
+  if ((rest.match(/\p{L}/gu) || []).length < 3) return true;
+  // An agency code with no serial of its own, only the year or a fiscal year ("SO(G)/E&SED/2026",
+  // "ESED/2026-27"), is shared by every tender of that agency in the year. "2026-77" is a serial, not a fiscal year.
+  const year = rest.match(/(20\d{2})(\d{2}|20\d{2})?$/);
+  if (year) {
+    const next = year[2] ? Number(year[2].slice(-2)) : null;
+    const fiscalOrBare = next === null || next === (Number(year[1]) + 1) % 100;
+    if (fiscalOrBare && !/\d/.test(rest.slice(0, rest.length - year[0].length))) return true;
+  }
+  return false;
 }
+
+const LEADING_GENERIC_WORD =
+  /^(?:tenders?|notice|nit|rfp|rfq|rfi|ifb|eoi|bids?|bidding|invitation|quotation|enquiry|inquiry|reference|ref|number|no|sr|serial|advertisement|tn|for|and|the|supply|works?|procurement|purchase)/;
 
 /**
  * Extracts strong normalised procurement reference numbers from free text (e.g. a PPRA

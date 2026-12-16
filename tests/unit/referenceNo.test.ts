@@ -21,6 +21,36 @@ describe('generic references and rule citations are never strong (D3-1)', () => 
     }
   });
 
+  it('rejects document words with a serial or fiscal year, and a bare agency code with only a year (D-3b)', () => {
+    for (const ref of [
+      'NIT No. 01/2026-27',
+      'Tender No. 12/2026-27',
+      'Tender Notice No. 03 of 2026',
+      'Tender Notice No. 1/2026-2027',
+      'Tender Enquiry No. 15 of 2026-27',
+      'RFP-2026-001',
+      'IFB No. 2026/001',
+      'TN-01/2026',
+      'No. SO(G)/E&SED/2026'
+    ]) {
+      const norm = ref.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+      expect(isStrongNormalizedReference(norm), ref).toBe(false);
+    }
+  });
+
+  it('keeps real agency references with their own serial strong (D-3b)', () => {
+    for (const ref of [
+      'A(01)/PSEB/2026-37',
+      'PSDF/PROC/2026/112',
+      'FDE/IT/2026-77',
+      'NUST/IT-2026/01',
+      'PHD/EQ/2026-88'
+    ]) {
+      const norm = ref.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+      expect(isStrongNormalizedReference(norm), ref).toBe(true);
+    }
+  });
+
   it('keeps agency references strong and ignores citations inside free text', () => {
     expect(isStrongNormalizedReference(normalizeReferenceNo('A(01)/PSEB/2026-37')!)).toBe(true);
     expect(isStrongNormalizedReference(normalizeReferenceNo('EPADS-S-26120847498')!)).toBe(true);
