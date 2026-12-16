@@ -220,17 +220,22 @@ describe('Anthropic Claude connection (anthropic_api_key)', () => {
     expect(hasTextAiKeyForTool('vault_extract')).toBe(true);
   });
 
-  it('keeps firm-private features on Auto off Claude even when Claude is the only connection', () => {
+  it('keeps firm-private features on Auto on Claude, never DeepSeek (D5-1)', () => {
     setAppSetting('anthropic_api_key', CLAUDE_KEY);
     const firmPrivate = ['proposal_studio', 'gap_analysis', 'vault_extract', 'vault_ocr'] as const;
-    // Unsaved, they take the recommended Claude routing; set to Auto by hand, Auto never picks Claude.
+    // Unsaved, they take the recommended Claude routing; set to Auto by hand, Auto still means Claude.
     for (const toolId of firmPrivate) expect(resolveTextAiConfigForTool(toolId).connection).toBe('claude');
     setTextAiToolModels(Object.fromEntries(firmPrivate.map(id => [id, { provider: 'auto' as const }])));
     for (const toolId of firmPrivate) {
       const cfg = resolveTextAiConfigForTool(toolId);
-      expect(cfg.connection).toBe('deepseek');
-      expect(cfg.apiKey).toBeNull();
+      expect(cfg.connection).toBe('claude');
+      expect(cfg.apiKey).toBe(CLAUDE_KEY);
     }
+    expect(isAnthropicVisionConfigured('vault_ocr')).toBe(true);
+    // With only a DeepSeek key they stay off instead of falling to DeepSeek.
+    setAppSetting('anthropic_api_key', null);
+    setAppSetting('deepseek_api_key', DEEPSEEK_KEY);
+    for (const toolId of firmPrivate) expect(resolveTextAiConfigForTool(toolId).hasTextRoute).toBe(false);
     expect(isAnthropicVisionConfigured('vault_ocr')).toBe(false);
   });
 
@@ -256,9 +261,9 @@ describe('Anthropic Claude connection (anthropic_api_key)', () => {
     setAppSetting('anthropic_api_key', CLAUDE_KEY);
     setAppSetting('ingest_vision_calls_per_day', '100');
     expect(isAnthropicVisionConfigured()).toBe(true);
-    // Firm-private Vault scans go to Claude only when that tool's Engine is set to Claude.
+    // Firm-private Vault scans on Auto read through Claude (never DeepSeek) once a Claude key exists.
     setTextAiToolModels({ vault_ocr: { provider: 'auto' } });
-    expect(isAnthropicVisionConfigured('vault_ocr')).toBe(false);
+    expect(isAnthropicVisionConfigured('vault_ocr')).toBe(true);
 
     const calls: SeenCall[] = [];
     captureFetch(calls);
