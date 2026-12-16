@@ -1,4 +1,4 @@
-import { db } from '../connection.js';
+import { db, safeJsonParse } from '../connection.js';
 import type { FilteredReason, FilteredTender, FilteredTenderPage } from '../../../shared/filteredTypes.js';
 import type { SqlValue } from '../rowTypes.js';
 
@@ -122,6 +122,13 @@ export function touchFilteredTender(id: string): boolean {
 
 export function removeFilteredTender(id: string): boolean {
   return db.prepare('DELETE FROM filtered_tenders WHERE id = ?').run(id).changes > 0;
+}
+
+/** The document links saved with a Filtered out listing (the list itself leaves them out). */
+export function getFilteredAttachmentUrls(id: string): string[] {
+  const row = db.prepare('SELECT attachment_urls FROM filtered_tenders WHERE id = ?').get(id) as
+    { attachment_urls: string | null } | undefined;
+  return safeJsonParse<string[]>(row?.attachment_urls, []).filter(Boolean);
 }
 
 export function getFilteredTender(id: string): FilteredTender | null {

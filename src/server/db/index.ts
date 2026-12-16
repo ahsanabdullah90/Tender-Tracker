@@ -7,6 +7,7 @@ export * from './repositories/filteredTendersRepo.js';
 export * from './repositories/republishedDuplicatesRepo.js';
 export * from './repositories/filteredRestoreRepo.js';
 export * from './repositories/exclusionSweepRepo.js';
+export * from './repositories/valueFilteredReportRepo.js';
 export * from './repositories/tenderSummaryRepo.js';
 export * from './repositories/portalsRepo.js';
 export * from './repositories/portalScanRunsRepo.js';

@@ -20,6 +20,8 @@ export interface RestoreFilteredOptions {
   tracks?: string[];
   keywords?: string[];
   matchScore?: number;
+  /** Replaces the value stored on the listing (F2-14: the old one was a bid-security figure); null clears it. */
+  estimatedValue?: string | null;
 }
 
 /**
@@ -69,7 +71,7 @@ export function restoreFilteredTender(id: string, options: RestoreFilteredOption
         publish_date_source: row.publish_date ? 'listing' : null,
         closing_date: closingDate,
         closing_date_formatted: formatClosingDate(closingDate),
-        estimated_value: row.estimated_value,
+        estimated_value: options.estimatedValue !== undefined ? options.estimatedValue : row.estimated_value,
         location: row.location || 'Pakistan',
         description: row.description || '',
         cached_dossiers: [],

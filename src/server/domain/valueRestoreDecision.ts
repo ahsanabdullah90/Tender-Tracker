@@ -1,0 +1,37 @@
+import { checkTenderExclusion, isRepairMaintenanceTitle, parseTenderValuePkr } from './tenderExclusions.js';
+
+/** Why a value-filtered listing stays on the Filtered out list (F2-14). */
+export type ValueKeepReason = 'repair_maintenance' | 'expired' | 'no_keyword_match' | 'at_or_under_25m';
+
+export type ValueRestoreDecision =
+  /** `valueLabel` is the value read from the documents, or null when none could be read or none is stated. */
+  { action: 'restore'; valueLabel: string | null } | { action: 'keep'; reason: ValueKeepReason; valueLabel?: string };
+
+export interface ValueRestoreInput {
+  title: string;
+  closingDate: string | null;
+  /** Tracks the listing matches today (empty: the keyword rules still keep it out). */
+  matchedTracks: string[];
+  /** The value found in its documents by the fixed extractor (`findEstimatedValue`), or null. */
+  documentValueLabel: string | null;
+}
+
+/**
+ * Decides whether a listing filtered for its value (the D-3 bid-security bug) may go back to the Inbox.
+ * Ahsan, 16 Dec 2026: hide only a tender whose re-read value is known and at or below PKR 25M; show one above
+ * PKR 25M, or one whose value cannot be read or is not stated, as long as every other rule still passes
+ * (not repair work, not expired, still matches a keyword group). The old stored value was a deposit figure,
+ * so it is never kept: the restored tender carries the re-read value, or none.
+ */
+export function decideValueRestore(input: ValueRestoreInput, nowMs: number): ValueRestoreDecision {
+  if (isRepairMaintenanceTitle(input.title)) return { action: 'keep', reason: 'repair_maintenance' };
+  const closingMs = input.closingDate ? new Date(input.closingDate).getTime() : NaN;
+  if (Number.isFinite(closingMs) && closingMs < nowMs) return { action: 'keep', reason: 'expired' };
+  if (input.matchedTracks.length === 0) return { action: 'keep', reason: 'no_keyword_match' };
+  const label = input.documentValueLabel;
+  if (!label || parseTenderValuePkr(label) === null) return { action: 'restore', valueLabel: null };
+  if (checkTenderExclusion({ title: input.title, estimatedValue: label })) {
+    return { action: 'keep', reason: 'at_or_under_25m', valueLabel: label };
+  }
+  return { action: 'restore', valueLabel: label };
+}
