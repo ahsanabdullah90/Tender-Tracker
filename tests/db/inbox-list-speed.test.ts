@@ -50,4 +50,16 @@ describe('Inbox list speed (D4-1, D4-4)', () => {
     // A plain word match is not affected by the cap.
     expect(getAllTenders({ search: 'Photovoltaic' }).map(t => t.id)).toEqual([pv.id]);
   });
+
+  it('finds tenders with an empty reference or description, by word and by meaning', () => {
+    const pv = createManualTender({
+      title: 'Installation of 100kW Rooftop Photovoltaic Array & Net Metering',
+      organization: 'Pakistan Engineering Council',
+      reference_no: 'PEC-PV-2026'
+    });
+    db.prepare('UPDATE tenders SET reference_no = NULL, description = NULL WHERE id = ?').run(pv.id);
+    expect(getAllTenders({ search: 'Photovoltaic' }).map(t => t.id)).toEqual([pv.id]);
+    // Meaning-based match: no shared word, so it can only come from the semantic fallback.
+    expect(getAllTenders({ search: 'solar panels clean energy' }).map(t => t.id)).toEqual([pv.id]);
+  });
 });

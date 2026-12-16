@@ -143,7 +143,7 @@ export function getAllTenders(filters?: TenderListFilters): Tender[] {
   // The match runs in SQL: FTS5 (which covers the document text) or a substring of the short fields.
   const like = `%${escapeLike(rawSearch)}%`;
   const likeSql = ['title', 'organization', 'reference_no', 'portal_name', 'description']
-    .map(col => `${col} LIKE ? ESCAPE '\\'`)
+    .map(col => `COALESCE(${col}, '') LIKE ? ESCAPE '\\'`)
     .join(' OR ');
   const likeParams = [like, like, like, like, like];
   const ftsQuery = buildFts5PrefixQuery(rawSearch);
