@@ -21,6 +21,7 @@
     "verify": "tsx scripts/verify.ts",
     "seed:sample": "tsx scripts/seed-sample.ts",
     "backup:safety": "tsx scripts/backup-safety.ts",
+    "report:value-filtered": "tsx scripts/report-value-filtered.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:timesweep": "tsx scripts/time-sweep.ts",

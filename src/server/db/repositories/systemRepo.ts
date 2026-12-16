@@ -21,6 +21,7 @@ export {
   BackupRestoreError,
   restoreBackupBundle,
   recoverInterruptedRestore,
+  isRestoreInProgress,
   type BackupInfo
 } from './backupRepo.js';
 export { SAFETY_DIR, createSafetyBackup, pruneSafetyFolder, writeCompactBundle } from './backupCompactRepo.js';

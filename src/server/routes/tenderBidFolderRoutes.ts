@@ -4,10 +4,13 @@ import { asyncHandler, getValidatedBody, sendError, v, validateBody, type InferS
 import { tenderExists } from '../db/index.js';
 import { asErrorLike } from '../../shared/errors.js';
 import { BidFolderSync, defaultBidFolderSync, saveBidFolderSettings } from '../services/bidFolderSync.js';
+import { getOneDriveSyncStatus } from '../services/onedriveSync.js';
 
 const settingsSchema = v.object({
   enabled: v.optional(v.boolean()),
-  root: v.optional(v.string({ trim: true }))
+  root: v.optional(v.string({ trim: true })),
+  /** Turn the folders on although another PC's last OneDrive snapshot says they run there (F-9). */
+  confirmOtherPc: v.optional(v.boolean())
 });
 
 const linkSchema = v.object({
@@ -26,7 +29,18 @@ export function registerBidFolderRoutes(router: Router, sync: BidFolderSync = de
     '/bid-folders/settings',
     validateBody(settingsSchema),
     asyncHandler(async (req, res) => {
-      saveBidFolderSettings(getValidatedBody<InferSchema<typeof settingsSchema>>(res, req));
+      const { confirmOtherPc, ...update } = getValidatedBody<InferSchema<typeof settingsSchema>>(res, req);
+      // F-9: bid folder sync is two-way, so it runs on one PC only; ask before a second PC turns it on
+      const otherPc = update.enabled === true && !confirmOtherPc ? getOneDriveSyncStatus().bidFoldersOnOtherPc : null;
+      if (otherPc) {
+        return res.status(409).json({
+          success: false,
+          code: 'BID_FOLDERS_ON_OTHER_PC',
+          message: `OneDrive bid folders already run on ${otherPc} (its last OneDrive snapshot says so). Two PCs moving the same folders can undo each other. Turn them off there first, or confirm to run them here.`,
+          hostname: otherPc
+        });
+      }
+      saveBidFolderSettings(update);
       const summary = sync.summary();
       if (summary.settings.enabled) void sync.sweep();
       res.json(summary);

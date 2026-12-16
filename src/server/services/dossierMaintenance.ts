@@ -10,6 +10,7 @@ import {
   purgeTenderDirsOnDisk,
   resolveSafeSubdir
 } from '../domain/fileUtils.js';
+import { keepOnOtherPcEntry } from './dossierOtherPc.js';
 import { getAppSetting, setAppSetting } from '../db/repositories/systemRepo.js';
 import {
   enqueuePendingFilePurge,
@@ -423,8 +424,13 @@ export function reconcileDossiers(options: { dryRun?: boolean; graceMinutes?: nu
       if (!Array.isArray(dossiers) || dossiers.length === 0) continue;
 
       const tenderDir = path.resolve(DOSSIERS_DIR, row.id);
+      let flagsCleared = false;
       const validDossiers = dossiers.filter(doc => {
         if (!doc || typeof doc.localPath !== 'string' || !doc.localPath.trim()) return false;
+        // F-3: a document that only the other PC has (after a Pull) stays listed until its file arrives here
+        const onOtherPc = keepOnOtherPcEntry(row.id, doc);
+        if (onOtherPc === 'keep') return true;
+        if (onOtherPc === 'cleared') flagsCleared = true;
         const filename = safeDecodeURIComponent(path.basename(doc.localPath));
         if (!filename || filename === '.' || filename === '..') return false;
         const diskPath = path.resolve(tenderDir, filename);
@@ -436,7 +442,7 @@ export function reconcileDossiers(options: { dryRun?: boolean; graceMinutes?: nu
         }
       });
 
-      if (validDossiers.length !== dossiers.length) {
+      if (validDossiers.length !== dossiers.length || flagsCleared) {
         result.missingFilesRemovedFromTenders += dossiers.length - validDossiers.length;
         setTenderCachedDossiersRaw(row.id, JSON.stringify(validDossiers));
       }

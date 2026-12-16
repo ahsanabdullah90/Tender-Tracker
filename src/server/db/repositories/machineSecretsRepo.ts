@@ -2,12 +2,23 @@ import Database from 'better-sqlite3';
 import { db } from '../connection.js';
 import { SECRET_SETTING_KEYS } from '../secretCipher.js';
 
-/** Machine-local `app_settings` keys that stay pinned to this PC across OneDrive snapshot Pulls. */
+/**
+ * Machine-local `app_settings` keys that stay pinned to this PC across OneDrive snapshot Pulls: the sync identity and
+ * its push/pull times (F-6, they say what this PC did, not the other one), and everything the OneDrive bid folder
+ * sync remembers about this PC's own folder tree (F-9: bid folders run on one PC, their state never travels).
+ */
 const MACHINE_LOCAL_SETTING_KEYS: readonly string[] = [
   'sync_machine_id',
   'sync_auto_push_on_scan',
+  'sync_last_push_at',
+  'sync_last_pull_at',
   'bid_folders_root',
-  'bid_folders_enabled'
+  'bid_folders_enabled',
+  'bid_folders_pending',
+  'bid_folders_removals',
+  'bid_folders_log_queue',
+  'bid_folders_stages',
+  'bid_folders_markers_cleaned'
 ];
 
 export interface LocalPortalAuthRow {

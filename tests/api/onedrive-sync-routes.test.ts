@@ -60,4 +60,51 @@ describe('OneDrive machine sync API routes', () => {
     expect(pulled.body.success).toBe(true);
     expect(announceSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('asks before replacing a snapshot from another PC (409 SYNC_REMOTE_NEWER) and pushes when forced', async () => {
+    const app = createApp(createRuntimeContext());
+    await request(app).post('/api/sync/onedrive/push').expect(200);
+
+    const manifestPath = path.join(oneDriveTmp, 'DNK Work', 'Tender Tracker Sync', SYNC_MANIFEST_FILENAME);
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    fs.writeFileSync(
+      manifestPath,
+      JSON.stringify({
+        ...manifest,
+        machineId: 'other-pc',
+        hostname: 'OTHER-PC',
+        publishedAt: '2099-01-01T00:00:00.000Z'
+      })
+    );
+
+    const status = await request(app).get('/api/sync/onedrive/status').expect(200);
+    expect(status.body.pushWouldReplaceNewer).toBe(true);
+    expect(status.body.bidFoldersOnOtherPc).toBeNull();
+
+    // F-9: the other PC runs bid folders, so turning them on here needs a confirmation
+    fs.writeFileSync(
+      manifestPath,
+      JSON.stringify({ ...JSON.parse(fs.readFileSync(manifestPath, 'utf8')), bidFoldersEnabled: true })
+    );
+    const root = path.join(oneDriveTmp, 'DNK Work', 'Opportunities');
+    const blocked = await request(app)
+      .put('/api/tenders/bid-folders/settings')
+      .send({ enabled: true, root })
+      .expect(409);
+    expect(blocked.body.code).toBe('BID_FOLDERS_ON_OTHER_PC');
+    const allowed = await request(app)
+      .put('/api/tenders/bid-folders/settings')
+      .send({ enabled: true, root, confirmOtherPc: true });
+    expect(allowed.status).toBe(200);
+    await request(app).put('/api/tenders/bid-folders/settings').send({ enabled: false });
+
+    const refused = await request(app).post('/api/sync/onedrive/push').send({}).expect(409);
+    expect(refused.body.code).toBe('SYNC_REMOTE_NEWER');
+    expect(refused.body.needsConfirmation).toBe(true);
+    expect(JSON.parse(fs.readFileSync(manifestPath, 'utf8')).machineId).toBe('other-pc');
+
+    const forced = await request(app).post('/api/sync/onedrive/push').send({ force: true }).expect(200);
+    expect(forced.body.success).toBe(true);
+    expect(JSON.parse(fs.readFileSync(manifestPath, 'utf8')).machineId).not.toBe('other-pc');
+  });
 });
