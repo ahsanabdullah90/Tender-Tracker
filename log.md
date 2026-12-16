@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T09:04:15Z claim Claude `2026-12-16-0903-claude-merging-b1`: merging B1 (branch merge-lock) [main-merge]
 - 2026-12-16T09:03:13Z release Claude `2026-12-16-0846-claude-merging-d-4`: merging D-4 (branch merge-lock)
 - 2026-12-16T09:02:51Z claim Claude `2026-12-16-0902-claude-worker-2-d-7c-portal-fixes-giz-p`: Worker 2: D-7c portal fixes (GIZ, PID, timeouts, blocked page, Punjab, KP-TEVTA, UNGM) (branch w2/d7c-portals) [src/server/scrapers/htmlFetcher.ts, src/server/scrapers/adapters, src/server/domain/portalList.ts, tests/scraper, tests/fixtures/portals]
 - 2026-12-16T09:02:49Z release Claude `2026-12-16-0804-claude-worker-3-d-4-inbox-list-speed-d4`: Worker 3: D-4 Inbox list speed (D4-1, D4-4) (branch w3/d4-inbox-speed) (merged into main)
