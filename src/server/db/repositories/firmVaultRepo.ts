@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { db, FIRM_VAULT_DIR, generateRecordId, safeJsonParse } from '../connection.js';
 import { resolveSafeSubdir } from '../../domain/fileUtils.js';
+import { fromStoredPath, toStoredPath } from '../../domain/paths.js';
 import type {
   BidTeamMember,
   CompanyProfile,
@@ -17,12 +18,24 @@ import type { KnowledgeCardRow, SqlValue } from '../rowTypes.js';
 // Companies Registry
 // ---------------------------------------------------------------------------
 
+/** Saved logo and letterhead paths are relative to the data folder (B2); callers get full paths. */
+function withFullCompanyPaths(company: CompanyProfile): CompanyProfile {
+  return {
+    ...company,
+    letterhead_path: fromStoredPath(company.letterhead_path),
+    logo_path: fromStoredPath(company.logo_path)
+  };
+}
+
 export function listCompanies(): CompanyProfile[] {
-  return db.prepare('SELECT * FROM companies ORDER BY legal_name ASC').all() as CompanyProfile[];
+  return (db.prepare('SELECT * FROM companies ORDER BY legal_name ASC').all() as CompanyProfile[]).map(
+    withFullCompanyPaths
+  );
 }
 
 export function getCompanyById(id: string): CompanyProfile | null {
-  return (db.prepare('SELECT * FROM companies WHERE id = ?').get(id) as CompanyProfile | undefined) ?? null;
+  const row = db.prepare('SELECT * FROM companies WHERE id = ?').get(id) as CompanyProfile | undefined;
+  return row ? withFullCompanyPaths(row) : null;
 }
 
 export function upsertCompany(
@@ -63,8 +76,8 @@ export function upsertCompany(
     input.authorized_signatory_name ?? null,
     input.authorized_signatory_designation ?? null,
     input.registered_address ?? null,
-    input.letterhead_path ?? null,
-    input.logo_path ?? null
+    toStoredPath(input.letterhead_path),
+    toStoredPath(input.logo_path)
   );
   return getCompanyById(id)!;
 }
@@ -101,25 +114,25 @@ export function deleteCompany(id: string): boolean {
 // Layer 1: Reference Documents & Layer 2B: RAG Chunks
 // ---------------------------------------------------------------------------
 
+/** The saved path is relative to the data folder (B2); callers get the full path. */
+function withFullItemPath(item: KnowledgeBaseItem): KnowledgeBaseItem {
+  return { ...item, local_path: fromStoredPath(item.local_path) ?? item.local_path };
+}
+
 export function listKnowledgeItems(companyId?: string): KnowledgeBaseItem[] {
-  if (companyId) {
-    return db
-      .prepare(
-        'SELECT id, company_id, title, doc_kind, filename, local_path, mime_type, size_bytes, chunk_count, created_at FROM knowledge_base_items WHERE company_id = ? ORDER BY created_at DESC'
-      )
-      .all(companyId) as KnowledgeBaseItem[];
-  }
-  return db
-    .prepare(
-      'SELECT id, company_id, title, doc_kind, filename, local_path, mime_type, size_bytes, chunk_count, created_at FROM knowledge_base_items ORDER BY created_at DESC'
-    )
-    .all() as KnowledgeBaseItem[];
+  const columns =
+    'id, company_id, title, doc_kind, filename, local_path, mime_type, size_bytes, chunk_count, created_at';
+  const rows = companyId
+    ? db
+        .prepare(`SELECT ${columns} FROM knowledge_base_items WHERE company_id = ? ORDER BY created_at DESC`)
+        .all(companyId)
+    : db.prepare(`SELECT ${columns} FROM knowledge_base_items ORDER BY created_at DESC`).all();
+  return (rows as KnowledgeBaseItem[]).map(withFullItemPath);
 }
 
 export function getKnowledgeItemById(id: string): KnowledgeBaseItem | null {
-  return (
-    (db.prepare('SELECT * FROM knowledge_base_items WHERE id = ?').get(id) as KnowledgeBaseItem | undefined) ?? null
-  );
+  const row = db.prepare('SELECT * FROM knowledge_base_items WHERE id = ?').get(id) as KnowledgeBaseItem | undefined;
+  return row ? withFullItemPath(row) : null;
 }
 
 export function createKnowledgeItem(input: {
@@ -147,7 +160,7 @@ export function createKnowledgeItem(input: {
     input.title.trim(),
     input.doc_kind,
     input.filename,
-    input.local_path,
+    toStoredPath(input.local_path),
     input.mime_type,
     input.size_bytes,
     input.extracted_text,

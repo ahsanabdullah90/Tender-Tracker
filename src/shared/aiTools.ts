@@ -11,7 +11,8 @@ export const AI_TOOL_IDS = [
   'tender_fit',
   'scraper_heal',
   'vision_ocr',
-  'tender_chat'
+  'tender_chat',
+  'eligibility_check'
 ] as const;
 
 export type AiToolId = (typeof AI_TOOL_IDS)[number];
@@ -170,6 +171,14 @@ export const AI_TOOL_DEFINITIONS: readonly AiToolDefinition[] = [
     description: "Answers your questions from one tender's documents, citing file and page.",
     privacyClass: 'public_tender',
     supportsGeminiOverride: false
+  },
+  {
+    id: 'eligibility_check',
+    label: 'RFP Eligibility Gate',
+    description:
+      'Reads the knockout clauses of a tender (registrations, PEC category, turnover, similar projects, JV rules) with their page numbers. Only the public tender text is sent; matching against your Firm Vault runs on this PC.',
+    privacyClass: 'public_tender',
+    supportsGeminiOverride: false
   }
 ] as const;
 
@@ -227,6 +236,7 @@ export const RECOMMENDED_TOOL_ROUTING: AiToolRoutingMap = {
   auto_brief: HAIKU_WITH_DEEPSEEK_BACKUP,
   scraper_heal: HAIKU_WITH_DEEPSEEK_BACKUP,
   tender_chat: HAIKU_WITH_DEEPSEEK_BACKUP,
+  eligibility_check: HAIKU_WITH_DEEPSEEK_BACKUP,
   vision_ocr: { provider: 'gemini', fallbackProvider: 'claude', fallbackModel: CLAUDE_HAIKU_MODEL }
 };
 

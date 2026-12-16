@@ -153,7 +153,19 @@ function buildDeterministicGapReport(
     .join(' ')
     .toLowerCase();
 
-  const reqRegs = brief?.requiredRegistrations || [];
+  // The RFP eligibility gate (Phase 1B) already read the knockout clauses with their page numbers: reuse its gaps.
+  const storedGaps = (tender.eligibility_report?.clauses ?? []).filter(c => c.status === 'gap');
+  for (const g of storedGaps) {
+    gaps.push({
+      area: 'RFP Eligibility',
+      requirement: g.requirement,
+      description: g.note || `The Firm Vault does not meet: ${g.requirement}`,
+      risk_level: 'high',
+      recommendation: 'Add the missing record to Firm Vault, or bid with a JV partner that holds it.'
+    });
+  }
+
+  const reqRegs = storedGaps.length > 0 ? [] : brief?.requiredRegistrations || [];
   for (const reg of reqRegs) {
     const token = reg.toLowerCase().replace(/[^a-z0-9]/g, '');
     if (token && !combinedRegText.replace(/[^a-z0-9]/g, '').includes(token)) {
