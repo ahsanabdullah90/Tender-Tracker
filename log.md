@@ -2,6 +2,8 @@
 
 Newest first.
 
+- 2026-12-16T10:38:08Z release Claude `2026-12-16-1028-claude-merging-d-6`: merging D-6 (branch merge-lock)
+- 2026-12-16T10:38:07Z release Claude `2026-12-16-1022-claude-worker-3-d-6-today-portals-line`: Worker 3: D-6 Today portals line (D6-2) (branch w3/d6-today-portals) (merged into main)
 - 2026-12-16T10:28:09Z claim Claude `2026-12-16-1028-claude-merging-d-6`: merging D-6 (branch merge-lock) [main-merge]
 - 2026-12-16T10:22:36Z claim Claude `2026-12-16-1022-claude-worker-3-d-6-today-portals-line`: Worker 3: D-6 Today portals line (D6-2) (branch w3/d6-today-portals) [src/client/components/today, src/client/components/TodayScreen.tsx, src/shared/portalHealth.ts]
 - 2026-12-16T10:22:00Z release Claude `2026-12-16-1016-claude-merging-c3`: merging C3 (branch merge-lock)
