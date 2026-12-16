@@ -153,8 +153,10 @@ export function createFullBackupBundle(params: {
   dbBackupPath: string;
   firmVaultDir: string;
   proposalsDir: string;
+  /** Own uploaded tender files (D2-4), already named `dossiers/<tenderId>/<file>`. */
+  dossierEntries?: ZipEntryInput[];
   destZipPath: string;
-}): { sizeBytes: number; vaultFiles: number; proposalFiles: number } {
+}): { sizeBytes: number; vaultFiles: number; proposalFiles: number; dossierFiles: number } {
   const entries: ZipEntryInput[] = [];
   if (fs.existsSync(params.dbBackupPath)) {
     entries.push({
@@ -165,13 +167,15 @@ export function createFullBackupBundle(params: {
 
   const vaultEntries = collectDirectoryZipEntries(params.firmVaultDir, 'firm-vault');
   const proposalEntries = collectDirectoryZipEntries(params.proposalsDir, 'proposals');
-  entries.push(...vaultEntries, ...proposalEntries);
+  const dossierEntries = params.dossierEntries ?? [];
+  entries.push(...vaultEntries, ...proposalEntries, ...dossierEntries);
 
   const manifest = {
     createdAt: new Date().toISOString(),
     dbFilename: path.basename(params.dbBackupPath),
     vaultFileCount: vaultEntries.length,
     proposalFileCount: proposalEntries.length,
+    dossierFileCount: dossierEntries.length,
     files: entries.map(e => ({
       path: e.archivePath,
       sizeBytes: e.data.length,
@@ -188,7 +192,8 @@ export function createFullBackupBundle(params: {
   return {
     sizeBytes,
     vaultFiles: vaultEntries.length,
-    proposalFiles: proposalEntries.length
+    proposalFiles: proposalEntries.length,
+    dossierFiles: dossierEntries.length
   };
 }
 
@@ -332,14 +337,16 @@ export interface VerifiedBackupBundle {
   database: ZipEntry;
   vaultFiles: ZipEntry[];
   proposalFiles: ZipEntry[];
+  /** Own uploaded tender files, `dossiers/<tenderId>/<file>`; empty in bundles made before D2-4. */
+  dossierFiles: ZipEntry[];
 }
 
 const SQLITE_HEADER = Buffer.from('SQLite format 3\0', 'latin1');
 
 /**
  * Verifies a `*_bundle.zip` written by `createFullBackupBundle`: every entry must be listed in
- * `manifest.json` with a matching SHA-256 digest and size, only `database/`, `firm-vault/` and
- * `proposals/` roots are allowed, and exactly one SQLite database must be present.
+ * `manifest.json` with a matching SHA-256 digest and size, only `database/`, `firm-vault/`,
+ * `proposals/` and `dossiers/` roots are allowed, and exactly one SQLite database must be present.
  */
 function verifyBackupBundleBuffer(buf: Buffer): VerifiedBackupBundle {
   const entries = readZipBuffer(buf);
@@ -370,7 +377,8 @@ function verifyBackupBundleBuffer(buf: Buffer): VerifiedBackupBundle {
   }
   for (const p of byPath.keys()) {
     if (!listed.has(p)) throw new ZipArchiveError(`Entry not listed in manifest: ${p}`);
-    if (!/^(?:database|firm-vault|proposals)\//.test(p)) throw new ZipArchiveError(`Unexpected bundle entry: ${p}`);
+    if (!/^(?:database|firm-vault|proposals|dossiers)\//.test(p))
+      throw new ZipArchiveError(`Unexpected bundle entry: ${p}`);
   }
 
   const dbEntries = [...byPath.values()].filter(e => e.path.startsWith('database/'));
@@ -384,7 +392,8 @@ function verifyBackupBundleBuffer(buf: Buffer): VerifiedBackupBundle {
     manifest,
     database,
     vaultFiles: [...byPath.values()].filter(e => e.path.startsWith('firm-vault/')),
-    proposalFiles: [...byPath.values()].filter(e => e.path.startsWith('proposals/'))
+    proposalFiles: [...byPath.values()].filter(e => e.path.startsWith('proposals/')),
+    dossierFiles: [...byPath.values()].filter(e => e.path.startsWith('dossiers/'))
   };
 }
 
