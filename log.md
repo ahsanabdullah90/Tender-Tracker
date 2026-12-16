@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T09:43:10Z release Claude `2026-12-16-0936-claude-merging-d-7c`: merging D-7c (branch merge-lock) (queued while offline)
 - 2026-12-16T09:41:02Z release Claude `2026-12-16-0902-claude-worker-2-d-7c-portal-fixes-giz-p`: Worker 2: D-7c portal fixes (GIZ, PID, timeouts, blocked page, Punjab, KP-TEVTA, UNGM) (branch w2/d7c-portals) (merged into main)
 - 2026-12-16T09:36:48Z claim Claude `2026-12-16-0936-claude-worker-1-c1-ui-freezes-f-7-d4-2`: Worker 1: C1 UI freezes (F-7, D4-2, D4-3) (branch w1/c1-ui-freezes) [src/server/runtime/scheduler.ts, src/server/runtime/schedulerTasks.ts, src/server/services/dossierMaintenance.ts, src/server/services/onedriveSync.ts]
 - 2026-12-16T09:36:18Z claim Claude `2026-12-16-0936-claude-merging-d-7c`: merging D-7c (branch merge-lock) [main-merge]
