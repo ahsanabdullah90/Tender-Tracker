@@ -15,6 +15,7 @@ import {
   closingWithinDays,
   describeVaultWarning,
   newMatchesSince,
+  portalsCardEmptyText,
   portalsNeedingAttention,
   type VaultWarning
 } from './today/todayData';
@@ -307,7 +308,7 @@ export function TodayScreen(props: TodayScreenProps) {
               }
             >
               {portalIssues === 0 ? (
-                <CardEmpty>All portals are responding.</CardEmpty>
+                <CardEmpty>{portalsCardEmptyText(portals)}</CardEmpty>
               ) : (
                 <ul>
                   {hitl.map(p => (

@@ -55,7 +55,7 @@ When you open Tender Tracker for the first time it starts on **Today** (first it
 - **Closing within 7 days** (the large left-hand card; the smaller cards stack on the right): open tenders (Inbox and pipeline stages before submission, but not those on the Inbox's Review tab; the Today tile and the Pipeline 7-day figure count the same stages, so a Submitted bid never counts), soonest first, with titles on up to two lines. Click one to open it; **+N more · show all** lists the rest on the card. The app uses one set of "closing soon" windows everywhere: red under 24 hours, amber under 3 days, and "within 7 days" for the weekly figures.
 - **New matches (last 24 hours)**: Inbox tenders first seen in the last day.
 - **Changes waiting in Alerts**: click the tender name to open it, or **Open** to check the change in **Alerts**; **+N more · open Alerts** appears past 8.
-- **Portals needing attention**: portals that need human verification (**Launch browser**) or are not responding, with **Open Portals →**.
+- **Portals needing attention**: portals that need human verification (**Launch browser**) or are not responding, with **Open Portals →**. When none need attention it says so only for portals that were checked; before the first scan it says "No portal has been checked yet." instead of "All portals are responding."
 - **Firm Vault certificates**: statutory certificates expired or expiring within 30 days, with **Open Firm Vault →**.
 
 Each card says plainly when there is nothing to do. The alerts below also appear on every screen:
