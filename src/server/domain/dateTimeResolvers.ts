@@ -205,7 +205,11 @@ export function inferPublishDateFromUrl(url: string | null | undefined): string 
 }
 
 const TIME_SUFFIX_PATTERN = `(?:(?:\\s+|[\\sT]+)(?:\\d{1,2}:\\d{2}(?::\\d{2})?(?:\\s*(?:AM|PM|hrs?|hours?)\\b)?|\\d{3,4}\\s*(?:hrs?|hours?)\\b))?`;
-export const DATE_CANDIDATE_PATTERN = `(?:\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}${TIME_SUFFIX_PATTERN}|\\d{1,2}[-/.]\\d{1,2}[-/.]\\d{2,4}${TIME_SUFFIX_PATTERN}|\\d{1,2}(?:\\s*(?:st|nd|rd|th))?[-/.\\s]+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?,?[-/.\\s]+\\d{4}${TIME_SUFFIX_PATTERN}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?[-/.\\s]+\\d{1,2}(?:\\s*(?:st|nd|rd|th))?(?:\\s*,|\\s*,\\s*|[-/.\\s]+)\\d{4}${TIME_SUFFIX_PATTERN})`;
+// Corrigenda sometimes strike through the old day and type the new day beside it, which extracts
+// from PDF text layers as two adjacent day numbers (e.g. "November 10 17, 2026" or "10 17 Nov 2026").
+const DAY_WITH_ORDINAL = `\\d{1,2}(?:\\s*(?:st|nd|rd|th))?`;
+const AMENDED_PRIOR_DAY = `(?:(?:0?[1-9]|[12]\\d|3[01])(?:\\s*(?:st|nd|rd|th))?\\s+)?`;
+export const DATE_CANDIDATE_PATTERN = `(?:\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}${TIME_SUFFIX_PATTERN}|\\d{1,2}[-/.]\\d{1,2}[-/.]\\d{2,4}${TIME_SUFFIX_PATTERN}|${AMENDED_PRIOR_DAY}${DAY_WITH_ORDINAL}[-/.\\s]+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?,?[-/.\\s]+\\d{4}${TIME_SUFFIX_PATTERN}|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\\.?[-/.\\s]+${AMENDED_PRIOR_DAY}${DAY_WITH_ORDINAL}(?:\\s*,|\\s*,\\s*|[-/.\\s]+)\\d{4}${TIME_SUFFIX_PATTERN})`;
 
 export interface ParsedDatePrecision {
   iso: string;
@@ -227,8 +231,13 @@ export function parseDateWithPrecision(raw: string): ParsedDatePrecision | null 
     .replace(/\s+/g, ' ')
     .trim();
 
+  // Keep the replacement (second) day when a struck-through day precedes it in a named-month date.
+  const normalizedStr = cleanStr
+    .replace(/^(0?[1-9]|[12]\d|3[01])\s+(0?[1-9]|[12]\d|3[01])\s+([A-Za-z]{3,9}\b)/, '$2 $3')
+    .replace(/^([A-Za-z]{3,9}\.?)\s+(0?[1-9]|[12]\d|3[01])\s+(0?[1-9]|[12]\d|3[01])\s+(\d{4}\b)/, '$1 $3 $4');
+
   try {
-    const dmyMatch = cleanStr.match(
+    const dmyMatch = normalizedStr.match(
       /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})(?:[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?/i
     );
     if (dmyMatch) {
@@ -240,7 +249,7 @@ export function parseDateWithPrecision(raw: string): ParsedDatePrecision | null 
       return iso ? { iso, hasExplicitTime: Boolean(dmyMatch[4]) } : null;
     }
 
-    const namedMonthMatch = cleanStr.match(
+    const namedMonthMatch = normalizedStr.match(
       /^(\d{1,2})\s*[-/.\s]\s*([A-Za-z]{3,9})\.?\s*[-/.\s]\s*(\d{2,4})(?:[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?/i
     );
     if (namedMonthMatch) {
@@ -261,7 +270,7 @@ export function parseDateWithPrecision(raw: string): ParsedDatePrecision | null 
       return iso ? { iso, hasExplicitTime: Boolean(namedMonthMatch[4]) } : null;
     }
 
-    const monthFirstMatch = cleanStr.match(
+    const monthFirstMatch = normalizedStr.match(
       /^([A-Za-z]{3,9})\.?\s*[-/.\s]\s*(\d{1,2})\s*[-/.\s]\s*(\d{2,4})(?:[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?/i
     );
     if (monthFirstMatch) {
@@ -295,7 +304,7 @@ export function parseDateWithPrecision(raw: string): ParsedDatePrecision | null 
       return { iso: d.toISOString(), hasExplicitTime: true };
     }
 
-    const isoMatch = cleanStr.match(
+    const isoMatch = normalizedStr.match(
       /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[\sT]+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?)?/i
     );
     if (isoMatch) {
@@ -306,7 +315,7 @@ export function parseDateWithPrecision(raw: string): ParsedDatePrecision | null 
       return iso ? { iso, hasExplicitTime: Boolean(isoMatch[4]) } : null;
     }
 
-    if (/^\d{4}$/.test(cleanStr)) return null;
+    if (/^\d{4}$/.test(normalizedStr)) return null;
     const yearMatch = str.match(/(?<!\d)(20\d{2})(?!\d)/);
     if (yearMatch && /[a-z]{3}/i.test(cleanStr)) {
       const fallback = new Date(str);

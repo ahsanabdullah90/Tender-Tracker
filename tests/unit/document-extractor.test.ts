@@ -4,6 +4,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as ocrSvc from '../../src/server/services/ocrService.js';
 import { TESSDATA_DIR, initDatabase, setAppSetting } from '../../src/server/db/index.js';
 import { extractDocumentText, extractFromDocument } from '../../src/server/services/documentExtractor.js';
+import { parseDateString } from '../../src/server/domain/dateParser.js';
 import {
   findSubmissionDeadlines,
   findReferenceNumber,
@@ -76,6 +77,17 @@ describe('documentExtractor (Phase 2)', () => {
       expect(
         findSubmissionDeadlines('Last Date of Submission of Association Form March 10 , 2026 at 11:00 AM')
       ).toEqual([pkt('2026-03-10T11:00:00+05:00')]);
+    });
+
+    it('parses amended strikethrough day pairs in corrigendum deadlines', () => {
+      expect(findSubmissionDeadlines('November 10 17, 2026, on or before 03:00 PM')).toEqual([
+        pkt('2026-11-17T15:00:00+05:00')
+      ]);
+      expect(findSubmissionDeadlines('Last date for submission of bids: 10th 17th November 2026 at 02:00 PM')).toEqual([
+        pkt('2026-11-17T14:00:00+05:00')
+      ]);
+      expect(parseDateString('November 10 17, 2026')).toBe(pkt('2026-11-17T14:00:00+05:00'));
+      expect(parseDateString('10 17 November 2026')).toBe(pkt('2026-11-17T14:00:00+05:00'));
     });
 
     it('returns several distinct deadlines when a document is ambiguous', () => {
