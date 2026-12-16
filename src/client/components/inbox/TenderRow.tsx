@@ -6,6 +6,7 @@ import { Chip, DeadlineChip, DocStatusChip, ScoreMeter } from '../../ui';
 import { asList, isSemanticKeyword } from '../../utils/format';
 import { getTenderDocProcessingState } from './Detail';
 import { FitRowChips } from './FitInfo';
+import { EligibilityChip } from './EligibilityInfo';
 
 interface TenderRowProps {
   tender: Tender;
@@ -81,6 +82,7 @@ export const TenderRow = memo(function TenderRow(props: TenderRowProps) {
           </span>
         )}
         <FitRowChips tender={tender} active={fitActive} />
+        <EligibilityChip tender={tender} />
         {tender.match_score > 0 && <ScoreMeter score={tender.match_score} />}
         {tender.estimated_value && (
           // Shown only on wide (1920px+) screens and never in Compact, where the row has room for it.

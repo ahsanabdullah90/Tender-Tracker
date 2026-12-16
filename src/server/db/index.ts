@@ -16,6 +16,7 @@ export { reScoreTendersAgainstTracksAsync } from './repositories/trackRescoreRep
 export * from './repositories/trackChangesRepo.js';
 export * from './repositories/trackRulesRepo.js';
 export * from './repositories/tenderFitRepo.js';
+export * from './repositories/eligibilityRepo.js';
 export * from './repositories/fitScorecardRepo.js';
 export * from './repositories/keywordHealthRepo.js';
 export * from './repositories/systemRepo.js';

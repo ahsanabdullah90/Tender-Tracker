@@ -1,4 +1,5 @@
 import type { ChecklistSummary } from './bidControlTypes.js';
+import type { TenderEligibilityFields } from './eligibility.js';
 import type { TenderFitFields } from './tenderFit.js';
 import type { OpportunityStatus } from './tenderStatus.js';
 import type { TenderSummary } from './tenderSummary.js';
@@ -9,7 +10,6 @@ export * from './bidControlTypes.js';
 export * from './vaultOnboardingTypes.js';
 export type DocType =
   'notice' | 'bidding-document' | 'rfp' | 'boq' | 'tor' | 'drawings' | 'corrigendum' | 'clarification' | 'other';
-
 export interface CachedDossier {
   label: string;
   localPath: string;
@@ -95,7 +95,7 @@ export interface DigestSummary {
   portalWatch?: { portal_name: string; line: string }[];
 }
 
-export interface Tender extends TenderFitFields {
+export interface Tender extends TenderFitFields, TenderEligibilityFields {
   id: string;
   canonical_id: string;
   reference_no: string | null;

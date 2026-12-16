@@ -12,6 +12,7 @@ import { reclassifyExistingDossiersFromText } from '../services/dossierStore.js'
 import { runRetentionCycle } from '../services/retention.js';
 import { backfillModelEmbeddings } from '../services/embeddingBackfill.js';
 import { runTenderSummaries } from '../services/tenderSummary.js';
+import { runEligibilityBatch } from './eligibilityWorker.js';
 import { recordPortalWatchChanges } from '../services/portalWatch.js';
 import { AutoPushQueue } from './autoPushQueue.js';
 import { drainDocumentQueue, recoverFailedSppraDocumentJobs, type WorkerReport } from './ingestWorker.js';
@@ -44,6 +45,8 @@ export interface SchedulerPorts {
   runTenderFitCheck: () => Promise<unknown>;
   /** Builds missing or out-of-date structured Summaries (SUM-1), a few per call. */
   runTenderSummaries: () => Promise<unknown>;
+  /** Reads the RFP eligibility clauses of high-fit tenders and checks them against the Firm Vault (Phase 1B). */
+  runEligibilityChecks: () => Promise<unknown>;
 }
 
 export interface SchedulerControllerOptions {
@@ -67,7 +70,8 @@ function filterDefinedSchedulerPorts(overrides?: Partial<SchedulerPorts>): Parti
       ? { reclassifyExistingDossiersFromText: overrides.reclassifyExistingDossiersFromText }
       : {}),
     ...(overrides.runTenderFitCheck !== undefined ? { runTenderFitCheck: overrides.runTenderFitCheck } : {}),
-    ...(overrides.runTenderSummaries !== undefined ? { runTenderSummaries: overrides.runTenderSummaries } : {})
+    ...(overrides.runTenderSummaries !== undefined ? { runTenderSummaries: overrides.runTenderSummaries } : {}),
+    ...(overrides.runEligibilityChecks !== undefined ? { runEligibilityChecks: overrides.runEligibilityChecks } : {})
   };
 }
 
@@ -117,6 +121,7 @@ export class SchedulerController {
       backfillModelEmbeddings: (limit?: number) => backfillModelEmbeddings(limit),
       runTenderFitCheck: () => runFitTasks(this.scanState),
       runTenderSummaries: () => runTenderSummaries(),
+      runEligibilityChecks: () => runEligibilityBatch(),
       drainDocumentQueue: (opts?: { maxBatches?: number; batchSize?: number; concurrency?: number }) =>
         drainDocumentQueue(opts, {
           scanState: this.scanState,
@@ -224,6 +229,7 @@ export class SchedulerController {
           }
           await this.ports.drainDocumentQueue();
           await this.ports.runTenderSummaries();
+          await this.ports.runEligibilityChecks();
         } catch (err) {
           console.warn('[Tender Tracker Scheduler] Document queue error:', err);
         } finally {
