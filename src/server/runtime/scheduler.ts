@@ -1,5 +1,10 @@
 import { getPktDateKey } from '../../shared/pktDate.js';
-import { backupDatabase, updatePortalHealth, getLastSuccessfulScanTimestamp } from '../db/index.js';
+import {
+  backupDatabase,
+  updatePortalHealth,
+  getLastSuccessfulScanTimestamp,
+  isRestoreInProgress
+} from '../db/index.js';
 import { getAppSetting } from '../db/repositories/systemRepo.js';
 import { ScanDepth, ScanStatus } from '../../shared/types.js';
 import { startCrawlerScan, getActivePortalsList } from '../scrapers/crawlerEngine.js';
@@ -9,10 +14,10 @@ import { runRetentionCycle } from '../services/retention.js';
 import { backfillModelEmbeddings } from '../services/embeddingBackfill.js';
 import { runTenderSummaries } from '../services/tenderSummary.js';
 import { recordPortalWatchChanges } from '../services/portalWatch.js';
-import { isAutoPushOnScanEnabled, pushOneDriveSnapshot, resolveSyncDir } from '../services/onedriveSync.js';
+import { AutoPushQueue } from './autoPushQueue.js';
 import { drainDocumentQueue, recoverFailedSppraDocumentJobs, type WorkerReport } from './ingestWorker.js';
 import { defaultNetworkMonitor, type NetworkMonitor } from '../services/networkMonitor.js';
-import { asErrorLike, reportIgnoredError } from '../../shared/errors.js';
+import { asErrorLike } from '../../shared/errors.js';
 import { runBackupMaintenance } from './backupMaintenance.js';
 import {
   recheckEarlierDeadlineReviewTenders,
@@ -81,6 +86,7 @@ export class SchedulerController {
   private startupDocDrainTimer: NodeJS.Timeout | null = null;
   private lastDailyHealthCheck: number = 0;
   private drainingDocTick = false;
+  private readonly autoPush = new AutoPushQueue({ isBusy: () => this.isBusy() });
   private unsubscribeScanFinished: (() => void) | null = null;
   private unsubscribeStartupHealthCheck: (() => void) | null = null;
   private readonly scanState: ScanStateStore;
@@ -169,13 +175,7 @@ export class SchedulerController {
       } catch (err) {
         console.warn('[Tender Tracker Scheduler] Portal watch check error:', err);
       }
-      if (isAutoPushOnScanEnabled() && !('reason' in resolveSyncDir())) {
-        try {
-          pushOneDriveSnapshot();
-        } catch (err) {
-          reportIgnoredError('OneDriveSync', err);
-        }
-      }
+      this.autoPush.request(); // F-7: queued, runs later when nothing else is busy
     });
 
     // 1. Run database backup on startup if needed
@@ -190,8 +190,9 @@ export class SchedulerController {
     if (this.retentionInterval) clearInterval(this.retentionInterval);
     this.retentionInterval = setInterval(
       () => {
+        if (isRestoreInProgress()) return; // D2-5: nothing runs against data a restore or Pull is swapping
         try {
-          this.ports.runRetentionCycle();
+          this.ports.runRetentionCycle({ scheduled: true }); // D4-3: the file-existence check runs hourly here
         } catch (err) {
           console.warn('[Tender Tracker Scheduler] Retention cycle error:', err);
         }
@@ -208,7 +209,7 @@ export class SchedulerController {
     if (this.documentQueueInterval) clearInterval(this.documentQueueInterval);
     this.documentQueueInterval = setInterval(
       async () => {
-        if (this.drainingDocTick) return;
+        if (this.drainingDocTick || isRestoreInProgress()) return;
         this.drainingDocTick = true;
         try {
           const net = await this.networkMonitor.checkHealth();
@@ -284,9 +285,10 @@ export class SchedulerController {
     this.schedulerInterval = setInterval(
       () => {
         // Run backup check periodically so backups occur daily during long uptimes
-        this.ports.backupDatabase().catch(err => console.error('Periodic backup error:', err));
+        // D4-2: the daily backup freezes the app for about 1.6 s, so it waits while a scan or document tick runs
+        if (!this.isBusy()) this.ports.backupDatabase().catch(err => console.error('Periodic backup error:', err));
         try {
-          this.ports.runBackupMaintenance({ isBusy: () => this.scanState.isScanning() || this.drainingDocTick });
+          this.ports.runBackupMaintenance({ isBusy: () => this.isBusy() });
         } catch (err) {
           console.warn('[Tender Tracker Scheduler] Backup maintenance error:', err);
         }
@@ -306,6 +308,7 @@ export class SchedulerController {
   }
 
   stop(): void {
+    this.autoPush.stop();
     this.unsubscribeScanFinished?.();
     this.unsubscribeScanFinished = null;
     this.unsubscribeStartupHealthCheck?.();
@@ -327,6 +330,11 @@ export class SchedulerController {
       this.documentQueueInterval = null;
     }
     this.lastDailyHealthCheck = 0;
+  }
+
+  /** True while a scan or the document tick runs: heavy one-off jobs (push, daily backup) wait for a quiet moment. */
+  private isBusy(): boolean {
+    return this.scanState.isScanning() || this.drainingDocTick || isRestoreInProgress();
   }
 
   private checkTenderFit(): void {

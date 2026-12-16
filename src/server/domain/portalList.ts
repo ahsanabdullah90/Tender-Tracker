@@ -258,13 +258,13 @@ export const PORTAL_DEFINITIONS: PortalDefinition[] = [
     name: 'Deutsche Gesellschaft für Internationale Zusammenarbeit (GIZ)',
     category: 'Multilateral',
     tier: 'http',
-    baseUrl: 'https://www.giz.de',
-    tendersUrl: 'https://www.giz.de/en/workingwithgiz/bidding_procurement.html',
+    baseUrl: 'https://ausschreibungen.giz.de',
+    tendersUrl: 'https://ausschreibungen.giz.de/Satellite/company/welcome.do',
     fileCode: 'GIZ',
-    description: 'German development agency country procurement (Corrected URL)',
+    description: 'German development agency e-tender list (open calls only)',
     defaultKeywords: ['tvet', 'renewable energy', 'technical training', 'capacity building'],
     accessMode: 'public',
-    verifiedStatus: 'Working — Global bidding procurement page'
+    verifiedStatus: 'Working — GIZ e-tender list (16 Dec 2026)'
   },
   {
     id: 'undp',
@@ -338,18 +338,12 @@ export const PORTAL_DEFINITIONS: PortalDefinition[] = [
     accessMode: 'public',
     verifiedStatus: 'Working — Public HTTP listing + optional authenticated clipping OCR',
     pagination: { kind: 'query', param: 'page', maxPages: 5, quickMaxPages: 2, deepMaxPages: 5 }
-  },
-  {
-    id: 'pid',
-    name: 'Press Information Department / Gazettes (PID)',
-    category: 'Aggregator',
-    tier: 'http',
-    baseUrl: 'https://pid.gov.pk',
-    tendersUrl: 'https://pid.gov.pk',
-    fileCode: 'PID',
-    description: 'Government statutory gazettes & Press Information Department (PID)',
-    defaultKeywords: ['gazette', 'tender notice', 'corrigendum', 'extension'],
-    accessMode: 'public',
-    verifiedStatus: 'Working — Government gazette releases'
   }
 ];
+
+/**
+ * Portals taken out of the canonical list because they never yielded a tender (D7-10: the PID homepage
+ * shows press releases). Startup treats them like a portal the operator deleted: any stored row is
+ * dropped and the id is kept in `deleted_portals`, so it is not seeded again; **Add portal** can still add it.
+ */
+export const RETIRED_PORTAL_IDS: readonly string[] = ['pid'];

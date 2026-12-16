@@ -23,6 +23,14 @@ export { recoverFailedSppraDocumentJobs } from './awaitingScopeRelease.js';
 
 const DEFAULT_DOC_WORKER_CONCURRENCY = 3;
 const DEFAULT_DOC_BATCH_SIZE = 12;
+/** D7-2: while a deep scan runs, documents download one at a time in small batches, so the scan keeps its speed. */
+const DEEP_SCAN_DOC_CONCURRENCY = 1;
+const DEEP_SCAN_DOC_BATCH_SIZE = 4;
+
+/** quick scans keep the documents waiting; a deep scan (hours on a fresh install) shares the connection instead. */
+function scanBlocksDocuments(state: ScanStateStore): boolean {
+  return state.isScanning() && state.getSnapshot().scanDepth !== 'deep';
+}
 
 export interface WorkerReport {
   skipped?: 'scan_running' | 'already_running' | 'network_unhealthy';
@@ -70,7 +78,8 @@ export class IngestWorker {
     const report: WorkerReport = { claimed: 0, completed: 0, failed: 0, deferred: 0, expired: 0 };
     if (this.running) return { ...report, skipped: 'already_running' };
     // Never fetch portals in parallel with a scan.
-    if (activeScanState.isScanning()) return { ...report, skipped: 'scan_running' };
+    if (scanBlocksDocuments(activeScanState)) return { ...report, skipped: 'scan_running' };
+    const duringDeepScan = activeScanState.isScanning();
 
     this.running = true;
     this.lastBatchVisibleChange = false;
@@ -85,7 +94,10 @@ export class IngestWorker {
       }
 
       releaseExpiredLeases();
-      const jobs = claimDueJobs(limit, 10);
+      // During a deep scan, leave out the portals it is fetching right now (a scan and a download never share a portal)
+      const jobs = duringDeepScan
+        ? claimDueJobs(Math.min(limit, DEEP_SCAN_DOC_BATCH_SIZE), 10, activeScanState.getSnapshot().activePortals)
+        : claimDueJobs(limit, 10);
       report.claimed = jobs.length;
 
       if (jobs.length > 0 && !fromDrain) {
@@ -110,17 +122,21 @@ export class IngestWorker {
         if (bucket) bucket.push(job);
         else bucketsMap.set(job.tender_id, [job]);
       }
-      await runWithConcurrency(Array.from(bucketsMap.values()), concurrency, async bucket => {
-        for (const job of bucket) {
-          const { outcome, visibleChange } = await processJob(job, {
-            activeScanState,
-            activeNetworkMonitor,
-            activeCrawlerPorts
-          });
-          report[outcome]++;
-          if (visibleChange) batchVisibleChange = true;
+      await runWithConcurrency(
+        Array.from(bucketsMap.values()),
+        duringDeepScan ? DEEP_SCAN_DOC_CONCURRENCY : concurrency,
+        async bucket => {
+          for (const job of bucket) {
+            const { outcome, visibleChange } = await processJob(job, {
+              activeScanState,
+              activeNetworkMonitor,
+              activeCrawlerPorts
+            });
+            report[outcome]++;
+            if (visibleChange) batchVisibleChange = true;
+          }
         }
-      });
+      );
       this.lastBatchVisibleChange = batchVisibleChange;
 
       if (!fromDrain && !this.draining && jobs.length > 0) {
@@ -165,7 +181,7 @@ export class IngestWorker {
 
     const totalReport: WorkerReport = { claimed: 0, completed: 0, failed: 0, deferred: 0, expired: 0 };
     if (this.draining) return { ...totalReport, skipped: 'already_running' };
-    if (activeScanState.isScanning()) return { ...totalReport, skipped: 'scan_running' };
+    if (scanBlocksDocuments(activeScanState)) return { ...totalReport, skipped: 'scan_running' };
 
     const maxBatches = options?.maxBatches ?? 25;
     const batchSize = options?.batchSize ?? DEFAULT_DOC_BATCH_SIZE;
@@ -182,7 +198,7 @@ export class IngestWorker {
 
       enteredLoop = true;
       for (let batchIdx = 0; batchIdx < maxBatches; batchIdx++) {
-        if (activeScanState.isScanning()) break;
+        if (scanBlocksDocuments(activeScanState)) break;
         const net = await activeNetworkMonitor.checkHealth();
         if (!activeNetworkMonitor.canRunHeavyTask(net)) break;
 

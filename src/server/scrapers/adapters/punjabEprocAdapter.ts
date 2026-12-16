@@ -10,7 +10,22 @@ import {
   collectRowAttachments,
   extractPunjabLocation
 } from '../parserHelpers.js';
+import { findEstimatedValue } from '../../services/documentFieldExtractor.js';
 import type { PortalAdapter } from './types.js';
+
+/** Titles that name the kind of notice, not what is bought ('E-Tender Notice', 'Tender', 'NIT'). */
+const GENERIC_NOTICE_RE =
+  /^(?:e-?\s*tender(?:\s+notice)?|tender(?:\s+notice)?|notice\s+inviting\s+tenders?|invitation\s+(?:for|to)\s+bids?|tender\s+advertisement|procurement\s+notice|short\s+tender\s+notice|nit)$/i;
+
+/** An officer's post or a named person typed into the title field ('Executive Engineer', 'Mr. Noman Baig'). */
+const OFFICER_OR_PERSON_RE =
+  /^(?:(?:mr|mrs|ms|dr|engr|syed|m\/s)\.?\s+[a-z .]+|(?:the\s+)?(?:executive|assistant|deputy|sub|chief|superintending|divisional)\s+(?:engineer|director|commissioner|officer)(?:\s*\([a-z &.]+\))?|director|secretary|manager|district\s+(?:officer|health\s+officer)|procurement\s+officer)$/i;
+
+/** True when a title says nothing about the subject, so the department must carry it (D7-8). */
+export function isPlaceholderPunjabTitle(title: string): boolean {
+  const t = title.replace(/\s+/g, ' ').trim();
+  return GENERIC_NOTICE_RE.test(t) || OFFICER_OR_PERSON_RE.test(t);
+}
 
 export const punjabEprocAdapter: PortalAdapter = {
   portalIds: ['punjab_eproc'],
@@ -60,12 +75,7 @@ export const punjabEprocAdapter: PortalAdapter = {
       if (isAuctionOrDisposalTender(rawTitle, procType, typeText)) return;
 
       let title = rawTitle;
-      if (
-        deptText &&
-        /^(?:tender\s+notice|notice\s+inviting\s+tenders?|invitation\s+(?:for|to)\s+bids?|tender\s+advertisement|procurement\s+notice|short\s+tender\s+notice|nit)$/i.test(
-          rawTitle
-        )
-      ) {
+      if (deptText && isPlaceholderPunjabTitle(rawTitle)) {
         title = `Tender Notice — ${deptText}`;
       } else if (deptText && /^(?:corrigendum|addendum)(?:\s+notice)?$/i.test(rawTitle)) {
         title = `${rawTitle} — ${deptText}`;
@@ -83,8 +93,16 @@ export const punjabEprocAdapter: PortalAdapter = {
 
       const summaryParts = [procType, typeText, statusText].filter(Boolean);
 
+      // The reference and value often sit in the name cell, the type cell or the row text rather than the visible title (D7-8).
+      const rowText = $(el).text().replace(/\s+/g, ' ');
+      const referenceNo = [rawTitle, nameCell.text(), typeText, procType]
+        .map(text => extractRefFromText(text.replace(/\s+/g, ' ')))
+        .find(Boolean);
+      const estimatedValue = findEstimatedValue(rowText) ?? undefined;
+
       items.push({
-        referenceNo: extractRefFromText(rawTitle),
+        referenceNo,
+        estimatedValue,
         title,
         organization: deptText || portal.name,
         location: extractPunjabLocation(deptText, rawTitle),

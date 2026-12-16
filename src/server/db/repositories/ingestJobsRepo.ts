@@ -101,11 +101,19 @@ export function enqueueDocumentJobs(
  * cannot loop forever). Prioritizes tracked/bookmarked ready tenders first, then open Inbox
  * ('ready') tenders by soonest closing deadline, then hidden 'awaiting_scope' listings.
  */
-export function claimDueJobs(limit: number = 5, leaseMinutes: number = 5): IngestJob[] {
+/** excludePortalIds leaves out jobs of tenders from those portals (a portal a scan is fetching right now). */
+export function claimDueJobs(
+  limit: number = 5,
+  leaseMinutes: number = 5,
+  excludePortalIds: readonly string[] = []
+): IngestJob[] {
+  const exclusion = excludePortalIds.length
+    ? `AND (t.portal_id IS NULL OR t.portal_id NOT IN (${excludePortalIds.map(() => '?').join(',')}))`
+    : '';
   const select = db.prepare(`
     SELECT j.id FROM document_ingest_jobs j
     LEFT JOIN tenders t ON t.id = j.tender_id
-    WHERE j.status = 'pending' AND julianday(j.next_retry_at) <= julianday('now')
+    WHERE j.status = 'pending' AND julianday(j.next_retry_at) <= julianday('now') ${exclusion}
     ORDER BY
       CASE
         WHEN t.ingestion_status = 'ready' AND (t.is_bookmarked = 1 OR t.pipeline_status NOT IN ('New Opportunity', 'Passed')) THEN 0
@@ -132,7 +140,7 @@ export function claimDueJobs(limit: number = 5, leaseMinutes: number = 5): Inges
 
   const tx = db.transaction((): IngestJob[] => {
     const claimed: IngestJob[] = [];
-    for (const { id } of select.all(limit) as { id: string }[]) {
+    for (const { id } of select.all(...excludePortalIds, limit) as { id: string }[]) {
       if (claim.run(leaseMinutes, id).changes > 0) {
         claimed.push(fetchRow.get(id) as IngestJob);
       }

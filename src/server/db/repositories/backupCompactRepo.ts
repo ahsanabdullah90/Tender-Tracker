@@ -138,7 +138,7 @@ export function writeCompactBundle(
   }
 }
 
-/** Removes safety copies older than 90 days, then the oldest beyond 10. Touches only `safety/`. */
+/** Removes safety copies older than 30 days, then the oldest beyond 5. Touches only `safety/`. */
 export function pruneSafetyFolder(now: number = Date.now(), dir: string = SAFETY_DIR): string[] {
   if (!fs.existsSync(dir)) return [];
   const items = fs

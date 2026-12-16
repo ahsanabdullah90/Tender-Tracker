@@ -56,6 +56,14 @@ function orderAttachmentLinks(urls: string[]): string[] {
   return unique.sort((a, b) => score(a) - score(b)).slice(0, 5);
 }
 
+const STALE_POST_MS = 365 * 24 * 60 * 60 * 1000;
+
+/** True for a WordPress upload filed under a year before last year (`/wp-content/uploads/2023/05/...`). */
+export function isPastYearUpload(url: string, thisYear: number): boolean {
+  const m = /\/wp-content\/uploads\/(\d{4})\//i.exec(url);
+  return Boolean(m) && Number(m![1]) < thisYear - 1;
+}
+
 function isDownloadableUploadHref(href: string): boolean {
   const clean = href.split('#')[0].split('?')[0].toLowerCase();
   return /\.(pdf|docx?|xlsx?|jpe?g|png|webp)$/i.test(clean);
@@ -65,9 +73,16 @@ function isDownloadableUploadHref(href: string): boolean {
  * Converts one WordPress REST API post from KP-TEVTA into a normalized `RawScrapedItem`.
  * Leaves `closingDate` null unless the post body states an explicit submission deadline (`DL-8`).
  */
-export function parseKpTevtaWpPost(post: KpTevtaWpPost, portal: PortalDefinition): RawScrapedItem | null {
+export function parseKpTevtaWpPost(
+  post: KpTevtaWpPost,
+  portal: PortalDefinition,
+  nowMs: number = Date.now()
+): RawScrapedItem | null {
   const title = decodeHtmlText(post.title?.rendered);
   if (!title || title.length <= 5) return null;
+  // A post over a year old is a closed tender whose files only waste the download budget (D7-14).
+  const postMs = post.date ? Date.parse(post.date) : NaN;
+  if (Number.isFinite(postMs) && nowMs - postMs > STALE_POST_MS) return null;
   if (CLOSED_STATUS_RE.test(title) || isNonBidEvaluationOrPlanTitle(title, post.link || undefined)) {
     return null;
   }
@@ -91,7 +106,8 @@ export function parseKpTevtaWpPost(post: KpTevtaWpPost, portal: PortalDefinition
     rawAttachments.push(resolvePortalUrl(src, portal));
   });
 
-  const attachmentUrls = orderAttachmentLinks(rawAttachments);
+  const thisYear = new Date(nowMs).getUTCFullYear();
+  const attachmentUrls = orderAttachmentLinks(rawAttachments.filter(u => !isPastYearUpload(u, thisYear)));
   const contentText = $c.root().text().replace(/\s+/g, ' ').trim();
   const explicitClosing = /(?:closing|submission|deadline|last\s+date|due\s+date|opening)/i.test(contentText)
     ? extractDatesFromText(contentText).closingDate
@@ -197,7 +213,7 @@ export async function scrapeKpTevtaPortal(
           olderThanQuickCutoff++;
         }
       }
-      const mapped = parseKpTevtaWpPost(post, portal);
+      const mapped = parseKpTevtaWpPost(post, portal, nowMs);
       if (!mapped) continue;
       const key = (mapped.directUrl || mapped.title).toLowerCase();
       if (seenUrls.has(key)) continue;

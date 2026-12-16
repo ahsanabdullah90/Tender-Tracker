@@ -4,6 +4,7 @@ import { asyncHandler, getValidatedBody, sendError, validateBody, v, type InferS
 import { BackupRestoreError } from '../db/index.js';
 import type { RuntimeContext } from '../runtime/context.js';
 import {
+  SyncPushConflictError,
   getOneDriveSyncStatus,
   pullOneDriveSnapshot,
   pushOneDriveSnapshot,
@@ -28,10 +29,21 @@ export function registerSyncRoutes(router: Router, ctx: RuntimeContext): void {
     res.json(updateOneDriveSyncSettings({ autoPushOnScan: body.autoPushOnScan }));
   });
 
-  router.post('/sync/onedrive/push', (_req: Request, res: Response) => {
+  router.post('/sync/onedrive/push', validateBody(syncPullSchema), (req: Request, res: Response) => {
+    const body = getValidatedBody<InferSchema<typeof syncPullSchema>>(res, req);
     try {
-      res.json(pushOneDriveSnapshot());
+      res.json(pushOneDriveSnapshot({ force: body.force === true }));
     } catch (errCaught) {
+      if (errCaught instanceof SyncPushConflictError) {
+        return res.status(409).json({
+          success: false,
+          code: 'SYNC_REMOTE_NEWER',
+          needsConfirmation: true,
+          message: errCaught.message,
+          manifest: errCaught.remote,
+          status: getOneDriveSyncStatus()
+        });
+      }
       if (errCaught instanceof BackupRestoreError) {
         return sendError(res, 400, errCaught.message, 'BAD_REQUEST');
       }
@@ -51,8 +63,11 @@ export function registerSyncRoutes(router: Router, ctx: RuntimeContext): void {
             success: false,
             code: 'CONFLICT',
             needsConfirmation: true,
+            confirmReason: result.confirmReason,
             message:
-              'This PC has local changes since the last sync. Confirm pull to replace local data (a pre-sync safety copy will be saved first, and local API keys stay intact).',
+              result.confirmReason === 'older_snapshot'
+                ? 'This snapshot is older than the last snapshot this PC pushed. Confirm pull to replace local data with older work (a pre-sync safety copy will be saved first).'
+                : 'This PC has local changes since the last sync. Confirm pull to replace local data (a pre-sync safety copy will be saved first, and local API keys stay intact).',
             manifest: result.manifest,
             status: result.status
           });
