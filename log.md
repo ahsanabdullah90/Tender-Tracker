@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T11:24:41Z claim Claude `2026-12-16-1124-claude-merging-b2`: merging B2 (branch merge-lock) [main-merge]
 - 2026-12-16T11:22:06Z release Claude `2026-12-16-1115-claude-merging-f2-12`: merging F2-12 (branch merge-lock)
 - 2026-12-16T11:21:53Z release Claude `2026-12-16-1108-claude-worker-3-f2-12-needs-a-claude-ke`: Worker 3: F2-12 needs-a-Claude-key message (branch w3/f2-12-claude-key-message) (merged into main)
 - 2026-12-16T11:19:56Z claim Claude `2026-12-16-1119-claude-b2-store-vault-and-proposal-file`: B2 store Vault and proposal file paths relative to data folder (branch w1/b2-relative-paths) [services/ragService.ts, services/proposalGenerator.ts, db/schema*.ts, db/repositories/backupRepo.ts, db/repositories/firmVaultRepo.ts, domain/dataPaths.ts]
