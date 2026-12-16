@@ -1,25 +1,20 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, FolderInput, ShieldAlert, TriangleAlert } from 'lucide-react';
-import type { VaultBulkImportResult, VaultReadinessReport } from '../../../../shared/vaultOnboardingTypes';
-import { Button, Chip, FIELD_INPUT_CLASS, Panel } from '../../../ui';
+import { CheckCircle2, ShieldAlert, TriangleAlert } from 'lucide-react';
+import type { VaultReadinessReport } from '../../../../shared/vaultOnboardingTypes';
+import { Chip, Panel } from '../../../ui';
 import { SECTION_LABEL_CLASS } from '../../../ui/panels';
 import { useResetOnChange } from '../../../utils/hooks';
+import { VaultImportControls } from './VaultImportControls';
+import type { VaultImportController } from './useVaultImport';
 
 interface VaultReadinessSectionProps {
   readiness: VaultReadinessReport | null;
   selectedCompanyId: string;
-  importing: boolean;
-  onImportFolder: (folderPath: string, companyId?: string) => Promise<VaultBulkImportResult | null>;
+  vaultImport: VaultImportController;
 }
 
-export function VaultReadinessSection({
-  readiness,
-  selectedCompanyId,
-  importing,
-  onImportFolder
-}: VaultReadinessSectionProps) {
+export function VaultReadinessSection({ readiness, selectedCompanyId, vaultImport }: VaultReadinessSectionProps) {
   const [folderPath, setFolderPath] = useState(readiness?.defaultFolder ?? '');
-  const [lastResult, setLastResult] = useState<VaultBulkImportResult | null>(null);
 
   useResetOnChange(readiness?.defaultFolder ?? '', () => {
     if (!folderPath && readiness?.defaultFolder) {
@@ -35,11 +30,6 @@ export function VaultReadinessSection({
   }, [folderPath, readiness?.defaultFolder]);
 
   if (!readiness || !Array.isArray(readiness.pillars)) return null;
-
-  const handleImport = async () => {
-    const res = await onImportFolder(folderPath || readiness.defaultFolder, selectedCompanyId || undefined);
-    if (res) setLastResult(res);
-  };
 
   return (
     <Panel className="space-y-4 p-4" testId="vault-readiness-panel">
@@ -85,31 +75,13 @@ export function VaultReadinessSection({
         })}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
-        <input
-          type="text"
-          aria-label="Firm Vault OneDrive or local folder path"
-          value={folderPath}
-          onChange={e => setFolderPath(e.target.value)}
-          placeholder={readiness.defaultFolder}
-          className={`${FIELD_INPUT_CLASS} h-9 min-w-[16rem] flex-1 font-mono text-xs`}
-        />
-        <Button size="sm" variant="secondary" disabled={importing} onClick={() => void handleImport()}>
-          <FolderInput className="h-3.5 w-3.5" />
-          {importing ? 'Importing folder…' : 'Import from Folder'}
-        </Button>
-      </div>
-
-      {lastResult && (
-        <p className="text-xs text-ink-muted" data-testid="vault-bulk-import-summary">
-          Scanned {lastResult.scannedFiles} file(s): imported {lastResult.importedFiles}, skipped{' '}
-          {lastResult.skippedExisting} existing, extracted {lastResult.extractedCards} card(s) to Review &amp; Confirm
-          {lastResult.duplicateGroupsFound > 0
-            ? ` (${lastResult.duplicateGroupsFound} duplicate group(s) flagged)`
-            : ''}
-          .
-        </p>
-      )}
+      <VaultImportControls
+        folderPath={folderPath}
+        onFolderPathChange={setFolderPath}
+        placeholder={readiness.defaultFolder}
+        companyId={selectedCompanyId}
+        vaultImport={vaultImport}
+      />
     </Panel>
   );
 }

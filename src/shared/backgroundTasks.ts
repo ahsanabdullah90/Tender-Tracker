@@ -5,6 +5,7 @@ export type BackgroundTaskId =
   | 'tender_fit'
   | 'embedding_backfill'
   | 'bid_folders'
+  | 'vault_import'
   | 'alerts_background'
   | 'maintenance';
 
@@ -16,6 +17,11 @@ export const RUNNABLE_BACKGROUND_TASK_IDS = [
   'bid_folders',
   'maintenance'
 ] as const;
+
+/** Tasks the operator can stop from the Tasks screen (the Firm Vault folder import). */
+export const CANCELLABLE_BACKGROUND_TASK_IDS = ['vault_import'] as const;
+
+export type CancellableBackgroundTaskId = (typeof CANCELLABLE_BACKGROUND_TASK_IDS)[number];
 
 export type RunnableBackgroundTaskId = (typeof RUNNABLE_BACKGROUND_TASK_IDS)[number];
 
@@ -48,6 +54,8 @@ export interface BackgroundTaskSnapshot {
   progress: BackgroundTaskProgress | null;
   metrics: BackgroundTaskMetric[];
   canRunNow: boolean;
+  /** True while the task is running and can be stopped (see CANCELLABLE_BACKGROUND_TASK_IDS). */
+  canCancel?: boolean;
   runBlockedReason?: string | null;
 }
 

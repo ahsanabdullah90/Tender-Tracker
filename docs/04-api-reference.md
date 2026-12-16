@@ -310,7 +310,10 @@ Firm Vault endpoints (`src/server/routes/firmVault.routes.ts`):
 - `POST /api/vault/cards/merge` (Upgrade 4.4): Body `{ primaryId, duplicateId }` (`v.*` validated). `mergeKnowledgeCards` runs in one `db.transaction`: empty primary fields are filled from the duplicate (primary values win), the later `valid_until` is kept, `verified` stays as on the primary, and the duplicate is deleted. Returns `{ success, card }`; `400` for missing ids, unknown cards, self-merge, different card types, or cards from different companies.
 - `GET /api/vault/warnings` (30-day statutory certificate expiry alerts) & `POST /api/vault/search` (384-D RAG semantic chunk retrieval)
 - `GET /api/vault/readiness` (Phase 1A): Returns the 5-pillar Firm Vault readiness report (`company_profile`, `statutory_registrations`, `audited_financials`, `past_projects`, `key_personnel`) plus `defaultFolder`.
-- `POST /api/vault/import-folder` (Phase 1A): Accepts `{ folderPath?, companyId? }`, batch-ingests supported files from a local or OneDrive folder (default `<OneDrive>\DNK Work\Firm Vault`), extracts unverified Knowledge Cards into the Review & Confirm queue, and reports duplicate card groups.
+- `POST /api/vault/import-folder/preview`: Accepts `{ folderPath?, companyId? }` (default folder `<OneDrive>\DNK Work\Firm Vault`; with no OneDrive and no folder typed the answer is `400` saying so) and returns the counts without reading any file or calling an AI: `supportedFiles`, `alreadyImported`, `unreadable`, `newFiles`, `willImport` (new files up to the per-run `perRunCap` of 50), `remainingAfterRun`, `totalMegabytes`, `estimatedAiCalls`, `estimatedCostUsd` (rough, small model) and `aiConnected`.
+- `POST /api/vault/import-folder` (Phase 1A, F-8): Same body. Starts the import as the `vault_import` background task and returns `202 { success, job }` at once; it ingests up to 50 new supported files, extracts unverified Knowledge Cards into the Review & Confirm queue and reports duplicate card groups. A second start while one runs returns `409 IMPORT_RUNNING`; a bad folder or missing company returns `400`.
+- `GET /api/vault/import-folder/status`: Returns the live `VaultImportJobState` (`status` idle, running, cancelling, done, cancelled or error; `total`, `processed`, `importedFiles`, `extractedCards`, `failedFiles`; `result` once the run ends, including `remainingFiles` and `cancelled`).
+- `POST /api/vault/import-folder/cancel`: Stops the running import after the file it is on and returns `{ success, cancelled, job }` (`cancelled: false` when nothing runs).
 
 ### `GET/POST/PATCH /api/proposals/*`
 
@@ -803,8 +806,9 @@ Lists the last 3 retained session execution logs or retrieves/downloads (`?downl
 
 ### `GET /api/system/tasks` & `POST /api/system/tasks/:taskId/run`
 
-- `GET /api/system/tasks`: Returns a `BackgroundTasksDashboardSnapshot` aggregating live status, progress, metrics, and runtime state across all 8 background subsystems (`portal_scan`, `document_queue`, `tender_summaries`, `tender_fit`, `embedding_backfill`, `bid_folders`, `alerts_background`, `maintenance`), active/waiting document jobs (`activeDocumentJobs`), failed document jobs (`failedDocumentJobs`), and the 30-entry `recentActivity` ring buffer.
+- `GET /api/system/tasks`: Returns a `BackgroundTasksDashboardSnapshot` aggregating live status, progress, metrics, and runtime state across all 9 background subsystems (`portal_scan`, `document_queue`, `tender_summaries`, `tender_fit`, `embedding_backfill`, `bid_folders`, `vault_import`, `alerts_background`, `maintenance`), active/waiting document jobs (`activeDocumentJobs`), failed document jobs (`failedDocumentJobs`), and the 30-entry `recentActivity` ring buffer.
 - `POST /api/system/tasks/:taskId/run`: Manually triggers a runnable background task (`document_queue`, `tender_summaries`, `tender_fit`, `embedding_backfill`, `bid_folders`, or `maintenance`), records an activity entry, and returns `{ success: true, started, reason?, snapshot }`. Unknown or event/header-only task IDs (such as `portal_scan` or `alerts_background`) return `400 VALIDATION_ERROR`.
+- `POST /api/system/tasks/:taskId/cancel`: Stops a cancellable task (only `vault_import`, the Firm Vault folder import) after the item it is on and returns `{ success: true, cancelled, reason?, snapshot }`; any other task ID returns `400 VALIDATION_ERROR`.
 
 ### `POST /api/system/shutdown`
 

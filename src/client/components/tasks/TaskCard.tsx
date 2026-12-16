@@ -1,9 +1,10 @@
-import { Play, AlertCircle } from 'lucide-react';
+import { Play, Square, AlertCircle } from 'lucide-react';
 import {
   RUNNABLE_BACKGROUND_TASK_IDS,
   type BackgroundTaskMetric,
   type BackgroundTaskSnapshot,
   type BackgroundTaskState,
+  type CancellableBackgroundTaskId,
   type RunnableBackgroundTaskId
 } from '../../../shared/backgroundTasks';
 import { Button, Chip, Panel } from '../../ui';
@@ -12,6 +13,7 @@ interface TaskCardProps {
   task: BackgroundTaskSnapshot;
   busyTaskId: RunnableBackgroundTaskId | null;
   onRunTask: (taskId: RunnableBackgroundTaskId) => void;
+  onCancelTask?: (taskId: CancellableBackgroundTaskId) => void;
 }
 
 const RUNNABLE_SET = new Set<string>(RUNNABLE_BACKGROUND_TASK_IDS);
@@ -52,7 +54,7 @@ function formatLastRun(iso: string | null): string {
   });
 }
 
-export function TaskCard({ task, busyTaskId, onRunTask }: TaskCardProps) {
+export function TaskCard({ task, busyTaskId, onRunTask, onCancelTask }: TaskCardProps) {
   const isRunnable = RUNNABLE_SET.has(task.id);
   const isBusy = busyTaskId === task.id;
   const pTone = progressTone(task.state);
@@ -69,6 +71,18 @@ export function TaskCard({ task, busyTaskId, onRunTask }: TaskCardProps) {
             <p className="mt-0.5 text-xs text-ink-muted">{task.subtitle}</p>
           </div>
 
+          {task.canCancel && onCancelTask && (
+            <Button
+              size="sm"
+              variant="secondary"
+              title={`Stop ${task.title}`}
+              onClick={() => onCancelTask(task.id as CancellableBackgroundTaskId)}
+              className="shrink-0"
+            >
+              <Square aria-hidden="true" className="h-3.5 w-3.5" />
+              Cancel
+            </Button>
+          )}
           {isRunnable && (
             <Button
               size="sm"

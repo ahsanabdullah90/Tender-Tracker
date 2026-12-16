@@ -33,8 +33,18 @@ export function BackgroundTasksScreen({
   onOpenTender,
   headerActions
 }: BackgroundTasksScreenProps) {
-  const { snapshot, loading, error, busyTaskId, busyJobId, refresh, runTask, retryFailedJob, dismissFailedJob } =
-    useBackgroundTasks(scanStatus);
+  const {
+    snapshot,
+    loading,
+    error,
+    busyTaskId,
+    busyJobId,
+    refresh,
+    runTask,
+    cancelTask,
+    retryFailedJob,
+    dismissFailedJob
+  } = useBackgroundTasks(scanStatus);
 
   const summary = snapshot?.summary;
   const offline = summary?.networkStatus === 'offline';
@@ -123,7 +133,13 @@ export function BackgroundTasksScreen({
 
           <section aria-label="Subsystems" className="grid gap-4 md:grid-cols-2">
             {snapshot.tasks.map(task => (
-              <TaskCard key={task.id} task={task} busyTaskId={busyTaskId} onRunTask={id => void runTask(id)} />
+              <TaskCard
+                key={task.id}
+                task={task}
+                busyTaskId={busyTaskId}
+                onRunTask={id => void runTask(id)}
+                onCancelTask={id => void cancelTask(id)}
+              />
             ))}
           </section>
 
