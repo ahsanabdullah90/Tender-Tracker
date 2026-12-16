@@ -19,7 +19,7 @@ The short version of this list is the root [`STATUS.md`](../STATUS.md); keep bot
 - **F2-12 "needs a Claude key" note:** merged 2026-12-16.
 - **F2-6 flaky bid-folder test:** merged 2026-12-16.
 - **D-6 Today portals card (D6-2) and AI-cap notice (F2-4):** merged 2026-12-16.
-- **C3 tidy-ups (F-10, F-11, D7-17) and F2-7:** merged 2026-12-16. Left: declare `jszip` as a devDependency (new dependency, needs Ahsan's go); `scripts/agent-board/` unused exports and the 2 unused dependencies knip lists (`@napi-rs/canvas`, `tesseract.js`) were not touched.
+- **C3 tidy-ups (F-10, F-11, D7-17) and F2-7:** merged 2026-12-16. Left: `scripts/agent-board/` unused exports and the 2 unused dependencies knip lists (`@napi-rs/canvas`, `tesseract.js`) were not touched.
 - **D-5b (firm-private features Claude only), merged 2026-12-16 (Auditor passed):** server refuses and reads other engines as Claude; AI Tools shows only Claude for the four firm-private features. Live after a restart.
 - **D-5 (AI privacy, $3/day ceiling, uncounted replies), merged 2026-12-16:** D5-1, D5-2 and D5-3 built; details in `docs/12`. Live after a restart; Ahsan can change the ceiling under **Settings & data > AI Tools**.
 - **Agent work board:** merged 2026-12-14; the operator added the `NOTION_TOKEN` secret and a trial claim reached the Notion table the same day. Watch the first days for false refusals (areas claimed too wide).

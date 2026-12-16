@@ -23,7 +23,7 @@ Last updated: 2026-12-16 (version 1.9.0)
 - **Claude-key note (F2-12, merged 2026-12-16):** Proposal Studio, Gap analysis and the Firm Vault say "needs a Claude key" when none is saved.
 - **Bid-folder test (F2-6, merged 2026-12-16):** the flaky "retries its own move" test no longer fails on a busy PC.
 - **Today portals card and AI-cap notice (D-6, F2-4, merged 2026-12-16):** the card no longer says "All portals are responding" for never-checked portals; Today says when the daily AI spend limit has paused AI.
-- **Tidy-ups (C3, merged 2026-12-16):** checklist no longer skips a fee that only mentions "free", `npm run capture:fixture`, dev server ignores other agents' worktrees, unused exports trimmed. `jszip` devDependency waits for Ahsan's go.
+- **Tidy-ups (C3, merged 2026-12-16):** checklist no longer skips a fee that only mentions "free", `npm run capture:fixture`, dev server ignores other agents' worktrees, unused exports trimmed. `jszip` is now declared as a devDependency (Ahsan said yes 16 Dec; the test fixture builder uses it, and it was already installed through `mammoth`).
 - **Inbox speed (D-4, merged 2026-12-16):** the Inbox list loads lighter rows and fetches the Summary when a tender is opened; search fallback capped, and tenders with an empty reference or description can now be found (merged 2026-12-16).
 - **17 Dec matching review** (wide-net chunk 4): calibrate the Inbox cut and drop soft ignore words. Touches live data, needs Ahsan's go.
 - **Checks after the next restart:** AKRSP deep scan (closing dates and documents), EPADS duplicate shows once, 2023 KP-TEVTA tenders gone, Today fit card, weekly fit tune-up suggestion.
