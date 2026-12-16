@@ -3,6 +3,7 @@ import os from 'os';
 import path from 'path';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { daysFromNow, pktDateText } from '../setup/dates.js';
 import { createApp } from '../../server.js';
 import { createRuntimeContext } from '../../src/server/runtime/context.js';
 import {
@@ -44,10 +45,10 @@ describe('Phase 2 Bid Control Center API routes', () => {
       JSON.stringify(['IT']),
       JSON.stringify(['ict']),
       88,
-      '2026-12-30T06:00:00.000Z',
-      '30 Dec 2026, 11:00 AM',
+      daysFromNow(14, 6),
+      `${pktDateText(14).dMonY}, 11:00 AM`,
       'Under Review',
-      'Pre-bid meeting on 21 Dec 2026 at 10:00 AM.'
+      `Pre-bid meeting on ${pktDateText(5).dMonY} at 10:00 AM.`
     );
     replaceRfpFormsForTender('t-api-p2', [
       {
@@ -99,7 +100,7 @@ describe('Phase 2 Bid Control Center API routes', () => {
     // Custom milestone CRUD
     const msCreate = await request(app)
       .post('/api/tenders/t-api-p2/milestones')
-      .send({ title: 'CDR Bank Submission', kind: 'bid_security_due', due_at: '2026-12-27T06:00:00.000Z' });
+      .send({ title: 'CDR Bank Submission', kind: 'bid_security_due', due_at: daysFromNow(11, 6) });
     expect(msCreate.status).toBe(201);
     const msId = msCreate.body.milestone.id;
 

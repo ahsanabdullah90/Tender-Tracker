@@ -13,15 +13,21 @@ import {
 } from '../../src/server/db/index.js';
 import { getPortalWatchEvents, recordPortalWatchChanges } from '../../src/server/services/portalWatch.js';
 import type { PortalScanRun } from '../../src/shared/portalHealth.js';
+import { daysFromNow } from '../setup/dates.js';
 
 const PREFIX = 't-portal-activity-';
-const NOW = '2026-12-11T06:00:00.000Z';
+const NOW = '2026-12-11T06:00:00.000Z'; // explicit-now: passed to getPortalListingStats, so it can stay fixed
+// Scan runs are pruned after 90 days, so their dates are built from today.
+const RECENT_START = daysFromNow(-5, 5);
+const RECENT_END = new Date(Date.parse(RECENT_START) + 5000).toISOString();
+const EARLIER_START = daysFromNow(-6, 5);
+const EARLIER_END = new Date(Date.parse(EARLIER_START) + 5000).toISOString();
 
 function run(over: Partial<PortalScanRun> = {}): PortalScanRun {
   return {
     portal_id: 'mofept',
-    started_at: '2026-12-11T05:00:00.000Z',
-    finished_at: '2026-12-11T05:00:05.000Z',
+    started_at: RECENT_START,
+    finished_at: RECENT_END,
     outcome: 'ok',
     error_code: null,
     listed_count: 12,
@@ -58,14 +64,14 @@ describe('portal scan history and activity', () => {
   afterEach(cleanup);
 
   it('records scan runs, returns the latest and last good one per portal, and prunes after 90 days', () => {
-    recordPortalScanRun(run({ started_at: '2026-12-10T05:00:00.000Z', finished_at: '2026-12-10T05:00:05.000Z' }));
+    recordPortalScanRun(run({ started_at: EARLIER_START, finished_at: EARLIER_END }));
     recordPortalScanRun(run({ outcome: 'error', error_code: 'TIMEOUT', listed_count: 0, used_ai_fallback: true }));
     recordPortalScanRun(run({ started_at: '2026-01-01T00:00:00.000Z', finished_at: '2026-01-01T00:00:01.000Z' }));
 
     const latest = getLatestPortalScanRuns().get('mofept');
     expect(latest?.latest).toMatchObject({ outcome: 'error', error_code: 'TIMEOUT', used_ai_fallback: true });
-    expect(latest?.lastGoodAt).toBe('2026-12-10T05:00:05.000Z');
-    expect(listPortalScanRuns('2026-12-01T00:00:00.000Z', 'mofept')).toHaveLength(2);
+    expect(latest?.lastGoodAt).toBe(EARLIER_END);
+    expect(listPortalScanRuns(daysFromNow(-20), 'mofept')).toHaveLength(2);
 
     expect(pruneOldPortalScanRuns(90)).toBe(1);
     expect(listPortalScanRuns('2000-01-01T00:00:00.000Z')).toHaveLength(2);

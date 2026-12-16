@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { daysFromNow, pktLocal } from '../setup/dates.js';
 import {
   buildSppraDownloadUrl,
   parseSppraDownloadUrl,
@@ -362,7 +363,7 @@ describe('Sindh SPPRA EPADS API module', () => {
           organization: 'ICCBS University of Karachi',
           referenceNo: 'EPADS-S-26110847166',
           location: 'Karachi west, Sindh',
-          closingDate: '2026-12-22T06:30:00.000Z',
+          closingDate: daysFromNow(10, 6),
           directUrl: 'https://portalsindh.eprocure.gov.pk/#/?tender=EPADS-S-26110847166&pdid=717150',
           attachmentUrls: [nitUrl]
         },
@@ -463,7 +464,7 @@ describe('Sindh SPPRA EPADS API module', () => {
                 tenderNumbers: 'EPADS-S-26119999999',
                 departmentName: 'University of Sindh',
                 statusName: 'In-Progress',
-                lastSubmissionDate: '2026-12-28T11:30:00'
+                lastSubmissionDate: pktLocal(12, 11, 30)
               }
             ]
           }
@@ -508,7 +509,7 @@ describe('Sindh SPPRA EPADS API module', () => {
       tenderNumbers: `EPADS-S-2611100${n}`,
       departmentName: 'Public Health Engineering Dept',
       statusName: 'In-Progress',
-      lastSubmissionDate: '2026-12-30T11:00:00'
+      lastSubmissionDate: pktLocal(14, 11)
     });
 
     const partialMock = vi.fn().mockImplementation(async (_url: string, init: any) => {

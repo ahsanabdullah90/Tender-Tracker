@@ -59,11 +59,7 @@ describe('Filtered out list (MATCH-7)', () => {
     };
     recordFilteredTender(listing);
     const seenAt = '2026-01-01 00:00:00';
-    db.prepare('UPDATE filtered_tenders SET last_seen_at = datetime(?, ?) WHERE id = ?').run(
-      'now',
-      '-1 hour',
-      listing.id
-    );
+    db.prepare("UPDATE filtered_tenders SET last_seen_at = datetime('now', '-1 hour') WHERE id = ?").run(listing.id);
     const lastSeen = () => getFilteredTender(listing.id)?.last_seen_at;
     const before = lastSeen();
 

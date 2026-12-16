@@ -94,7 +94,7 @@ C:\Tender_Tracker/
   dist/                     # Built Vite client bundle (served by Express in production)
   dist-server/              # Compiled server bundle (dist-server/server.mjs)
   public/                   # Brand logos (public/brand/: logo-square, logo-landscape, logo-mark.svg vector sidebar mark), favicons, and web app manifest (public/manifest.webmanifest)
-  scripts/                  # Operational scripts (launch.cmd, tray-app.ps1, launch-desktop.vbs, seed-sample.ts, backup-safety.ts (`npm run backup:safety -- <label>`: labelled safety copy of the live data in `data/backups/safety/`, `docs/07`), verify.ts (parallel `npm run verify` runner), probe-portals.ts, capture-portal-fixture.ts, create-desktop-shortcut.ps1, install-startup-task.ps1, agent-board.ts + agent-board/ (`npm run board`), agent-board-notion.ts (run by GitHub); see Agent work board below)
+  scripts/                  # Operational scripts (launch.cmd, tray-app.ps1, launch-desktop.vbs, seed-sample.ts, backup-safety.ts (`npm run backup:safety -- <label>`: labelled safety copy of the live data in `data/backups/safety/`, `docs/07`), verify.ts (parallel `npm run verify` runner), time-sweep.ts (`npm run test:timesweep -- <days>`, `docs/08`), probe-portals.ts, capture-portal-fixture.ts, create-desktop-shortcut.ps1, install-startup-task.ps1, agent-board.ts + agent-board/ (`npm run board`), agent-board-notion.ts (run by GitHub); see Agent work board below)
   .githooks/                # Git hooks for the agent work board, switched on by `npm install` (`prepare` sets core.hooksPath)
   tests/visual/screenshots/ # Resolution screenshots + summary.json from npm run test:visual (gitignored)
   src/                      # Application source code

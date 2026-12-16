@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import { daysFromNow } from '../setup/dates.js';
 import { fileURLToPath } from 'url';
 import { db, initDatabase, getAllTenders, setAppSetting } from '../../src/server/db/index.js';
 import { parsePortalHtml, hasEmptyTenderTableState } from '../../src/server/scrapers/portalParsers.js';
@@ -173,7 +174,7 @@ describe('Portal contract tests', () => {
         is_active: 1
       }
     ];
-    await processAndSaveTender({ ...firstItem, closingDate: '2026-12-15T09:00:00.000Z' }, fdePortal, catchAll);
+    await processAndSaveTender({ ...firstItem, closingDate: daysFromNow(10) }, fdePortal, catchAll);
     const saved = getAllTenders()[0];
     expect(saved).toBeDefined();
 

@@ -38,6 +38,8 @@ tests/
     test-env.ts           # Test environment initialization
     node-setup.ts         # Temp directory database isolation & safety assertions
     jsdom-setup.ts        # JSDOM matchMedia mock & automatic afterEach(cleanup)
+    dates.ts              # Relative fixture dates (daysFromNow, pktClosing, pktDateText, pktLocal, uploadFolder); never type a future date
+    time-shift-setup.ts   # Moves JS Date and SQLite 'now' forward for npm run test:timesweep
   unit/                   # Pure function & encapsulation tests (dates, shared-utils, networkMonitor, document extractor, deduplication, embeddings, keywords, theme, urlSafety, route-validation, runtime-context, docs-consistency)
   db/                     # SQLite repositories, versioned migrations (migrations.test.ts), durable document_ingest_jobs queue, triggers, and audit logging
   scraper/                # Offline crawler engine, portal-contracts, ingest-queue, shared ingest steps and retry, URL healer, Playwright, auth, and Gemini OCR tests
@@ -60,6 +62,7 @@ tests/
    `tests/setup/node-setup.ts` validates that `TENDER_DATA_DIR` is set and does **not** resolve to the repository's production `data/` directory. If a test accidentally references `data/`, an immediate exception is thrown before any SQLite connection opens.
    It also clears `OneDrive`, `OneDriveConsumer` and `OneDriveCommercial`, so the OneDrive bid folder suites (`tests/unit/bid-folder-naming.test.ts`, `tests/unit/bid-document-naming.test.ts`, `tests/unit/bid-folder-sync.test.ts` with an injected Recycle Bin, `tests/unit/bid-folder-stages.test.ts` (stage map, folder moves and adopted moves without ping-pong), `tests/unit/bid-folder-listings.test.ts` (one folder per opportunity: v1 markers, joining by reference or document, detaching on Pass, shared-stage guard, picker, misplaced and duplicate folders, the Client's document tick), `tests/api/bid-folder-routes.test.ts`, `tests/ui/bid-folders.test.tsx`) only ever write to temporary folders.
    `vitest.config.ts` sets `TZ=UTC` for every run, matching the GitHub CI runners, so a date that only parses correctly on a PKT machine fails locally too.
+   **Dates in fixtures:** the app compares dates with the real clock, in JavaScript and in SQL (`'now'`), which a Vitest fake clock never moves. A fixture that must stay open or recent is built with `tests/setup/dates.ts`; `tests/unit/test-date-literals.test.ts` fails when a test file gains a future-dated `YYYY-MM-DD` literal beyond its baseline (`test-date-baseline.json`; a line marked `explicit-now` is exempt). `npm run test:timesweep -- <days>` (`tests/setup/time-shift-setup.ts`, `vitest.timesweep.config.ts`) finds the rest by shifting `Date` and every `'now'` / `CURRENT_TIMESTAMP` in SQL; it skips `agent-board.test.ts` because real git commits cannot be shifted.
 3. **Hermetic Offline Testing & 50 KB Fixture Cap**:
    Scraper and contract tests run against local static HTML fixtures in `tests/fixtures/portals/` (each verified $\le 50\text{ KB}$ and scrubbed of personal contact details) or programmatic PDF/DOCX buffers in `tests/fixtures/documents/buildFixtures.ts`. No live internet connections are required in automated test runs.
 
@@ -122,6 +125,9 @@ npm run test:ui       # jsdom project (tests/ui)
 npm run test:visual
 # Only the axe accessibility spec
 npm run test:a11y
+
+# Time-bomb sweep: whole suite with the clock moved forward (default 30 days; not part of verify)
+npm run test:timesweep -- 90
 
 # Run tests with V8 coverage; fails below the QA-2 floor (CI runs this instead of npm test)
 npm run test:coverage
