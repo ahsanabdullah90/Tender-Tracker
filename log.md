@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T11:07:23Z claim Claude `2026-12-16-1107-claude-merging-f2-13`: merging F2-13 (branch merge-lock) [main-merge]
 - 2026-12-16T11:07:14Z release Claude `2026-12-16-1054-claude-merging-f2-6`: merging F2-6 (branch merge-lock)
 - 2026-12-16T11:07:00Z release Claude `2026-12-16-1038-claude-worker-3-f2-6-flaky-bid-folder-t`: Worker 3: F2-6 flaky bid-folder test (branch w3/f2-6-flaky-test) (merged into main)
 - 2026-12-16T10:58:02Z claim Claude `2026-12-16-1057-claude-f2-13-re-add-vault-scan-backup-p`: F2-13 re-add Vault scan backup-path test (branch w1/f2-tests) [tests/unit/vault-scan-backup-path.test.ts]
