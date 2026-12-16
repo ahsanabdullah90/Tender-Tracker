@@ -91,9 +91,9 @@ function resolveConnection(
   provider: AiToolProviderMode | undefined,
   isConnected: (p: AiProviderId) => boolean
 ): AiProviderId | null {
-  if (provider && provider !== 'auto') return provider;
-  // Firm-private features never use DeepSeek on Auto: Auto means Claude, and they stay off without a Claude key.
+  // Firm-private features run on Claude only, and stay off without a Claude key.
   if (tool.privacyClass === 'firm_private') return 'claude';
+  if (provider && provider !== 'auto') return provider;
   if (tool.isVision && tool.supportsGeminiOverride && isConnected('gemini')) return 'gemini';
   if (isConnected('deepseek')) return 'deepseek';
   if (isConnected('openai_compat')) return 'openai_compat';
@@ -253,13 +253,16 @@ export function ToolModelRoutingPanel({
             const isTesting = testingTool === tool.id;
             const connection = resolveConnection(tool, route.provider, isConnected);
             const engineReady = connection !== null && isConnected(connection);
-            const engines = ENGINE_ORDER.filter(p => p !== 'gemini' || tool.supportsGeminiOverride);
+            const claudeOnly = tool.privacyClass === 'firm_private';
+            const engines = claudeOnly
+              ? (['claude'] as const)
+              : ENGINE_ORDER.filter(p => p !== 'gemini' || tool.supportsGeminiOverride);
             const defaultModel = connection
               ? connections?.[connection]?.model || FALLBACK_DEFAULT_MODELS[connection]
               : '';
-            const pinnedButOff = route.provider && route.provider !== 'auto' && !engineReady;
-            // Firm-private on Auto needs a Claude key; without one the feature stays off.
-            const needsClaudeKey = tool.privacyClass === 'firm_private' && !pinnedButOff && !engineReady;
+            const pinnedButOff = !claudeOnly && route.provider && route.provider !== 'auto' && !engineReady;
+            // Firm-private features need a Claude key; without one they stay off.
+            const needsClaudeKey = claudeOnly && !engineReady;
             const backupText = describeBackup(route);
             const backups = backupChoices(tool, connection);
             const backupConnection = route.fallbackProvider ?? connection;
@@ -299,16 +302,18 @@ export function ToolModelRoutingPanel({
                   <select
                     aria-label={`${tool.label} engine`}
                     disabled={!isEnabled}
-                    value={route.provider ?? 'auto'}
+                    value={claudeOnly ? 'claude' : (route.provider ?? 'auto')}
                     onChange={e => changeEngine(tool, route, e.target.value as AiToolProviderMode)}
                     className={FIELD_INPUT_CLASS}
                   >
-                    <option value="auto">
-                      Auto
-                      {connection && (route.provider ?? 'auto') === 'auto'
-                        ? ` (${AI_PROVIDER_LABELS[connection]})`
-                        : ''}
-                    </option>
+                    {!claudeOnly && (
+                      <option value="auto">
+                        Auto
+                        {connection && (route.provider ?? 'auto') === 'auto'
+                          ? ` (${AI_PROVIDER_LABELS[connection]})`
+                          : ''}
+                      </option>
+                    )}
                     {engines.map(provider => {
                       const connected = isConnected(provider);
                       return (

@@ -314,6 +314,20 @@ export function isFirmPrivateTool(toolId: AiToolId | undefined): boolean {
   return AI_TOOL_DEFINITIONS.find(t => t.id === toolId)?.privacyClass === 'firm_private';
 }
 
+/**
+ * True when a saved choice would send a firm-private feature somewhere other than Claude (a main engine or a
+ * backup on DeepSeek, Gemini or an OpenAI-compatible service). Auto counts as Claude for these features.
+ */
+export function breaksClaudeOnlyRule(
+  toolId: AiToolId | undefined,
+  route: { provider?: string; fallbackProvider?: string } | undefined
+): boolean {
+  if (!isFirmPrivateTool(toolId) || !route) return false;
+  const mainOk = !route.provider || route.provider === 'auto' || route.provider === 'claude';
+  const backupOk = !route.fallbackProvider || route.fallbackProvider === 'claude';
+  return !(mainOk && backupOk);
+}
+
 /** Daily AI spend ceiling in USD that applies until the operator saves a number (0 saved = no ceiling). */
 export const DEFAULT_AI_DAILY_SPEND_CAP_USD = 3;
 

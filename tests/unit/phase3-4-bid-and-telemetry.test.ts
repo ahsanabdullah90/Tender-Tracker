@@ -38,6 +38,31 @@ import { callTextAiCompletionDetailed } from '../../src/server/services/textAiCl
 import { resetTextAiCooldownForTests, setTextAiFetchForTests } from '../../src/server/services/textAiState.js';
 import { runTenderFitCheck } from '../../src/server/services/tenderFit.js';
 
+/** Firm-private bid features run on Claude only (D-5b), so the bid tests answer in Claude's format. */
+function useClaude(): void {
+  setAppSetting('anthropic_api_key', 'sk-ant-test-phase34');
+}
+
+/** The text of a request message, which Claude may send as content blocks. */
+function messageText(content: unknown): string {
+  return typeof content === 'string' ? content : JSON.stringify(content ?? '');
+}
+
+/** Claude (Anthropic format) reply for a body written in the OpenAI shape: firm-private features run on Claude only. */
+function makeClaudeResponse(body: {
+  choices: Array<{ message: { content: string } }>;
+  usage?: { prompt_tokens: number; prompt_cache_hit_tokens?: number; completion_tokens: number };
+}): Response {
+  return makeJsonResponse({
+    content: [{ type: 'text', text: body.choices[0].message.content }],
+    usage: {
+      input_tokens: body.usage?.prompt_tokens ?? 0,
+      cache_read_input_tokens: body.usage?.prompt_cache_hit_tokens ?? 0,
+      output_tokens: body.usage?.completion_tokens ?? 0
+    }
+  });
+}
+
 function makeJsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -61,15 +86,8 @@ describe('Phases 3 & 4: Deep RFP Context, AI Studio Automation, Telemetry, Spend
 
     setAppSetting('deepseek_api_key', 'sk-test-phase34');
     setAppSetting('deepseek_model', 'deepseek-flash');
-    // DeepSeek stands in as the firm-private AI here; on Auto those features would use Claude only (D5-1).
-    setAppSetting(
-      'text_ai_tool_models',
-      JSON.stringify({
-        proposal_studio: { provider: 'deepseek' },
-        gap_analysis: { provider: 'deepseek' },
-        vault_extract: { provider: 'deepseek' }
-      })
-    );
+    setAppSetting('anthropic_api_key', null);
+    setAppSetting('text_ai_tool_models', null);
     setAiDailySpendCapUsd(null);
     setAiOffPeakBatchOnly(false);
     setAutoPrepareOnTrackEnabled(false);
@@ -169,16 +187,17 @@ describe('Phases 3 & 4: Deep RFP Context, AI Studio Automation, Telemetry, Spend
     );
     expect(prefix).toContain(tailRequirementMarker);
 
+    useClaude();
     const capturedPrompts: string[] = [];
     setTextAiFetchForTests(async (_url, init) => {
       const parsedBody = JSON.parse(String(init?.body || '{}')) as {
-        messages?: Array<{ role: string; content: string }>;
+        messages?: Array<{ role: string; content: unknown }>;
       };
-      const userMsg = parsedBody.messages?.find(m => m.role === 'user')?.content || '';
+      const userMsg = messageText(parsedBody.messages?.find(m => m.role === 'user')?.content);
       capturedPrompts.push(userMsg);
 
       if (userMsg.includes('TASK: COMPLIANCE GAP AUDIT')) {
-        return makeJsonResponse({
+        return makeClaudeResponse({
           choices: [
             {
               message: {
@@ -203,7 +222,7 @@ describe('Phases 3 & 4: Deep RFP Context, AI Studio Automation, Telemetry, Spend
       }
 
       if (userMsg.includes('TASK: TAILORED DOCUMENT OUTLINE')) {
-        return makeJsonResponse({
+        return makeClaudeResponse({
           choices: [
             {
               message: {
@@ -222,7 +241,7 @@ describe('Phases 3 & 4: Deep RFP Context, AI Studio Automation, Telemetry, Spend
         });
       }
 
-      return makeJsonResponse({
+      return makeClaudeResponse({
         choices: [
           {
             message: {
@@ -269,14 +288,15 @@ describe('Phases 3 & 4: Deep RFP Context, AI Studio Automation, Telemetry, Spend
 
   it('detects hybrid regex + AI RFP forms, runs one-click Prepare Bid, and honors autoPrepareOnTrack on status transition', async () => {
     seedRichRfpTender();
+    useClaude();
     setTextAiFetchForTests(async (_url, init) => {
       const body = JSON.parse(String(init?.body || '{}')) as {
-        messages?: Array<{ role: string; content: string }>;
+        messages?: Array<{ role: string; content: unknown }>;
       };
-      const userPrompt = body.messages?.find(m => m.role === 'user')?.content || '';
+      const userPrompt = messageText(body.messages?.find(m => m.role === 'user')?.content);
 
       if (userPrompt.includes('List ALL prescribed forms')) {
-        return makeJsonResponse({
+        return makeClaudeResponse({
           choices: [
             {
               message: {
@@ -300,7 +320,7 @@ describe('Phases 3 & 4: Deep RFP Context, AI Studio Automation, Telemetry, Spend
       }
 
       if (userPrompt.includes('TASK: COMPLIANCE GAP AUDIT')) {
-        return makeJsonResponse({
+        return makeClaudeResponse({
           choices: [
             {
               message: {
@@ -316,7 +336,7 @@ describe('Phases 3 & 4: Deep RFP Context, AI Studio Automation, Telemetry, Spend
         });
       }
 
-      return makeJsonResponse({
+      return makeClaudeResponse({
         choices: [{ message: { content: '# Pack 1 — Go/No-Go\n\nVerified Lead: Horizon Systems Pvt Ltd' } }],
         usage: { prompt_tokens: 1100, prompt_cache_hit_tokens: 900, completion_tokens: 140 }
       });

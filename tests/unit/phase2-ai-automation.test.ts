@@ -48,7 +48,7 @@ describe('Phase 2 AI automation: per-feature toggles, Auto-Brief, Vault Auto-OCR
     db.prepare('DELETE FROM domain_tracks').run();
     db.prepare('DELETE FROM companies').run();
     db.prepare(
-      `DELETE FROM app_settings WHERE key LIKE 'ai_keyword%' OR key LIKE 'ingest_ai_text_calls%' OR key IN ('deepseek_api_key', 'deepseek_model', 'text_ai_tool_models', 'gemini_api_key', 'local_ocr_enabled', 'ingest_vision_calls_per_day', 'ai_processing_window_mode', 'ai_processing_windows', 'ai_offpeak_batch_only')`
+      `DELETE FROM app_settings WHERE key LIKE 'ai_keyword%' OR key LIKE 'ingest_ai_text_calls%' OR key IN ('deepseek_api_key', 'deepseek_model', 'anthropic_api_key', 'text_ai_tool_models', 'gemini_api_key', 'local_ocr_enabled', 'ingest_vision_calls_per_day', 'ai_processing_window_mode', 'ai_processing_windows', 'ai_offpeak_batch_only')`
     ).run();
   };
 
@@ -297,10 +297,10 @@ describe('Phase 2 AI automation: per-feature toggles, Auto-Brief, Vault Auto-OCR
   });
 
   it('auto-OCRs scanned Firm Vault images via vault_ocr and extracts up to 12 cards across 48k chars', async () => {
-    setAppSetting('deepseek_api_key', 'sk-vault-ocr-test');
+    setAppSetting('anthropic_api_key', 'sk-ant-vault-ocr-test');
     setTextAiToolModels({
-      vault_ocr: { model: 'deepseek-flash', provider: 'deepseek' },
-      vault_extract: { model: 'deepseek-v4-pro', provider: 'deepseek' }
+      vault_ocr: { model: 'claude-haiku-5-5', provider: 'claude' },
+      vault_extract: { model: 'claude-sonnet-5-5', provider: 'claude' }
     });
 
     const comp = upsertCompany({ legal_name: 'Beacon Consultants', short_name: 'Beacon' });
@@ -313,13 +313,12 @@ describe('Phase 2 AI automation: per-feature toggles, Auto-Brief, Vault Auto-OCR
       if (isImageMsg) {
         return new Response(
           JSON.stringify({
-            choices: [
+            content: [
               {
-                message: {
-                  content: JSON.stringify({
-                    text: 'PEC License C4/2026-8891 issued to Beacon Consultants valid until 2027-06-30. NTN 9988776-5.'
-                  })
-                }
+                type: 'text',
+                text: JSON.stringify({
+                  text: 'PEC License C4/2026-8891 issued to Beacon Consultants valid until 2027-06-30. NTN 9988776-5.'
+                })
               }
             ]
           }),
@@ -333,7 +332,7 @@ describe('Phase 2 AI automation: per-feature toggles, Auto-Brief, Vault Auto-OCR
         valid_until: null,
         fields: { summary: `Delivered project #${idx + 1}` }
       }));
-      return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ cards }) } }] }), {
+      return new Response(JSON.stringify({ content: [{ type: 'text', text: JSON.stringify({ cards }) }] }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' }
       });
@@ -348,7 +347,7 @@ describe('Phase 2 AI automation: per-feature toggles, Auto-Brief, Vault Auto-OCR
       mimeType: 'image/png'
     });
 
-    expect(modelsCalled).toEqual(['deepseek-flash']);
+    expect(modelsCalled).toEqual(['claude-haiku-5-5']);
     expect(uploaded.extracted_text).toContain('PEC License C4/2026-8891');
     expect(uploaded.chunk_count).toBe(1);
 
@@ -361,7 +360,7 @@ describe('Phase 2 AI automation: per-feature toggles, Auto-Brief, Vault Auto-OCR
       buffer: Buffer.from(`${'Past project summary block. '.repeat(900)}\nProject #10 at tail.`)
     });
     const extracted = await extractCardsFromVaultDocument(longItem.id);
-    expect(modelsCalled).toEqual(['deepseek-flash', 'deepseek-v4-pro']);
+    expect(modelsCalled).toEqual(['claude-haiku-5-5', 'claude-sonnet-5-5']);
     expect(extracted?.method).toBe('ai');
     expect(extracted?.cards).toHaveLength(10);
     expect(listKnowledgeCards({ companyId: comp.id })).toHaveLength(10);

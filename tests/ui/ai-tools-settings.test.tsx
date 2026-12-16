@@ -203,19 +203,19 @@ describe('Settings & data > AI Tools', () => {
     expect(within(claudeCard).getByRole('status')).toHaveTextContent('HTTP 401: invalid x-api-key');
   });
 
-  it('offers only connected AIs as engines, hides Gemini on firm-private features, and clears models when switching', async () => {
+  it('offers only connected AIs as engines, hides Gemini where it is not allowed, and clears models when switching', async () => {
     const user = userEvent.setup();
     render(
       <AiSettingsPanel
         storage={makeStorage({
           ai_connections: connections({ deepseek: {}, claude: {} }),
-          ai_tool_models: { proposal_studio: { provider: 'deepseek', model: 'deepseek-v4-pro' } }
+          ai_tool_models: { tender_chat: { provider: 'deepseek', model: 'deepseek-v4-pro' } }
         })}
         {...props()}
       />
     );
-    const proposalRow = screen.getByTestId('tool-route-proposal_studio');
-    const engine = within(proposalRow).getByLabelText('Proposal Studio engine');
+    const chatRow = screen.getByTestId('tool-route-tender_chat');
+    const engine = within(chatRow).getByLabelText('Tender Document Chat engine');
     expect(within(engine).getByRole('option', { name: 'Auto' })).toBeInTheDocument();
     expect(within(engine).getByRole('option', { name: 'Anthropic Claude' })).not.toBeDisabled();
     expect(
@@ -227,42 +227,53 @@ describe('Settings & data > AI Tools', () => {
     );
     expect(within(summaryEngine).getByRole('option', { name: 'Google Gemini (not connected)' })).toBeDisabled();
 
-    const modelInput = within(proposalRow).getByLabelText('Proposal Studio model');
+    const modelInput = within(chatRow).getByLabelText('Tender Document Chat model');
     expect(modelInput).toHaveValue('deepseek-v4-pro');
     await user.selectOptions(engine, 'claude');
     expect(modelInput).toHaveValue('');
     expect(modelInput).toHaveAttribute('placeholder', 'Default (claude-sonnet-5-5)');
-    await user.click(within(proposalRow).getByRole('button', { name: 'Advanced' }));
-    expect(within(proposalRow).queryByLabelText('Proposal Studio protocol')).toBeNull();
+    await user.click(within(chatRow).getByRole('button', { name: 'Advanced' }));
+    expect(within(chatRow).queryByLabelText('Tender Document Chat protocol')).toBeNull();
   });
 
-  it('shows firm-private features on Auto as Claude, flags a missing Claude key, and resets only public ones (D5-1)', async () => {
+  it('lets firm-private features use Claude only, and flags a missing Claude key (D-5b)', async () => {
     const user = userEvent.setup();
     render(
       <AiSettingsPanel
         storage={makeStorage({
           ai_connections: connections({ deepseek: {} }),
+          // An older saved choice that pointed a firm-private feature at DeepSeek still shows as Claude.
           ai_tool_models: { proposal_studio: { provider: 'deepseek' }, tender_summary: { provider: 'deepseek' } }
         })}
         {...props()}
       />
     );
-    const gapRow = screen.getByTestId('tool-route-gap_analysis');
-    expect(within(gapRow).getByRole('option', { name: 'Auto (Anthropic Claude)' })).toBeInTheDocument();
-    expect(within(gapRow).getByText('Needs a Claude key')).toBeInTheDocument();
+    for (const [id, label] of [
+      ['proposal_studio', 'Proposal Studio'],
+      ['gap_analysis', 'Compliance Gap Analyzer'],
+      ['vault_extract', 'Firm Vault Card Extraction'],
+      ['vault_ocr', 'Firm Vault Scan OCR']
+    ] as const) {
+      const row = screen.getByTestId('tool-route-' + id);
+      const engine = within(row).getByLabelText(label + ' engine');
+      expect(engine).toHaveValue('claude');
+      expect(
+        within(engine)
+          .getAllByRole('option')
+          .map(o => o.textContent)
+      ).toEqual(['Anthropic Claude (not connected)']);
+      expect(within(row).getByText('Needs a Claude key')).toBeInTheDocument();
+    }
     const summaryRow = screen.getByTestId('tool-route-tender_summary');
     expect(within(summaryRow).queryByText('Needs a Claude key')).toBeNull();
 
     await user.click(screen.getByRole('button', { name: 'Reset public features to Auto' }));
-    // The public feature went back to Auto; the firm-private one kept its own choice.
+    // The public feature went back to Auto; the firm-private ones are still Claude.
     expect(within(summaryRow).getByLabelText('Tender Summary & BidBrief engine')).toHaveValue('auto');
     expect(
       within(screen.getByTestId('tool-route-proposal_studio')).getByLabelText('Proposal Studio engine')
-    ).toHaveValue('deepseek');
-    // With no choice of its own it takes the recommended one (Claude), never Auto/DeepSeek.
-    expect(within(gapRow).getByLabelText('Compliance Gap Analyzer engine')).toHaveValue('claude');
+    ).toHaveValue('claude');
   });
-
   it('says the features stay idle until an AI is connected', () => {
     const { unmount } = render(
       <AiSettingsPanel storage={makeStorage({ ai_connections: connections() })} {...props()} />

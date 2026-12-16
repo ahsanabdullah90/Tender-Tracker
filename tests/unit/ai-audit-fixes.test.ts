@@ -396,32 +396,23 @@ describe('AI Audit Fixes', () => {
     const kwDisabled = await suggestKeywords({ mode: 'words', name: 'Solar', positive: ['solar'], negative: [] });
     expect(kwDisabled.message).toContain('Settings & data → AI Tools');
 
-    // 5) ragService extractVaultScanText tries Anthropic sequentially if OpenAI Vision returns empty
+    // 5) ragService extractVaultScanText reads firm scans with Claude only, even when DeepSeek is connected (D-5b)
     setAppSetting('deepseek_api_key', 'sk-ds-vault');
     setAppSetting('deepseek_model', 'deepseek-flash');
     setAppSetting('anthropic_api_key', 'sk-ant-vault');
     setAppSetting('anthropic_model', 'claude-haiku-5-5');
-    setTextAiToolModels({
-      vault_ocr: {
-        provider: 'deepseek',
-        model: 'deepseek-flash',
-        fallbackProvider: 'claude',
-        fallbackModel: 'claude-haiku-5-5'
-      }
-    });
+    setTextAiToolModels({ vault_ocr: { provider: 'claude', model: 'claude-haiku-5-5' } });
     let vaultCalls = 0;
     setTextAiFetchForTests(async url => {
       vaultCalls++;
-      if (url.includes('deepseek.com')) {
-        return new Response(JSON.stringify({ choices: [{ message: { content: '' } }] }), { status: 200 });
-      }
+      if (url.includes('deepseek.com')) throw new Error('firm scan sent to DeepSeek');
       return new Response(
         JSON.stringify({ content: [{ type: 'text', text: JSON.stringify({ text: 'NTN 1234567-8' }) }] }),
         { status: 200 }
       );
     });
     const vaultText = await extractVaultScanText(PNG, 'image/png');
-    expect(vaultCalls).toBe(2);
+    expect(vaultCalls).toBe(1);
     expect(vaultText).toBe('NTN 1234567-8');
   });
 
@@ -563,9 +554,8 @@ describe('AI Audit Fixes', () => {
     setTextAiToolModels({ keyword_assist: { enabled: true } });
     expect(getAppSetting('ai_keyword_assist_enabled')).toBeNull();
 
-    setAppSetting('deepseek_api_key', 'sk-lock-test');
-    // DeepSeek stands in as the firm-private AI; on Auto those features use Claude only (D5-1).
-    setTextAiToolModels({ gap_analysis: { provider: 'deepseek' }, proposal_studio: { provider: 'deepseek' } });
+    setAppSetting('anthropic_api_key', 'sk-ant-lock-test');
+    setTextAiToolModels({ gap_analysis: { provider: 'claude' }, proposal_studio: { provider: 'claude' } });
     db.prepare(
       `INSERT INTO tenders (id, canonical_id, title, organization, portal_id, portal_name, direct_url, pipeline_status)
        VALUES ('t-lock', 't-lock', 'Lock Test Tender', 'PEF', 'sppra', 'PPRA', 'https://x.pk/l', 'Preparing Bid')`
@@ -577,9 +567,7 @@ describe('AI Audit Fixes', () => {
       await new Promise(resolve => setTimeout(resolve, 40));
       return new Response(
         JSON.stringify({
-          choices: [
-            { message: { content: JSON.stringify({ summary: 'Ready', overall_readiness: 'ready', gaps: [] }) } }
-          ]
+          content: [{ type: 'text', text: JSON.stringify({ summary: 'Ready', overall_readiness: 'ready', gaps: [] }) }]
         }),
         { status: 200 }
       );
