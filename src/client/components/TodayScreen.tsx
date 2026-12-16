@@ -10,11 +10,13 @@ import { SOON_LABEL, WEEK_LABEL } from '../utils/deadlineWindows';
 import { isPortalWorking, pipelineStatusLabel } from '../utils/format';
 import { PortalWatchLine } from './today/PortalWatchLine';
 import { FitCheckCard } from './today/FitCheckCard';
+import { AiSpendNotice } from './today/AiSpendNotice';
 import { UpcomingMilestonesCard } from './today/UpcomingMilestonesCard';
 import {
   closingWithinDays,
   describeVaultWarning,
   newMatchesSince,
+  portalsCardEmptyText,
   portalsNeedingAttention,
   type VaultWarning
 } from './today/todayData';
@@ -208,6 +210,7 @@ export function TodayScreen(props: TodayScreenProps) {
         </p>
       )}
 
+      <AiSpendNotice aiSpend={stats.aiSpend} />
       <PortalWatchLine portals={portals} onOpenPortals={props.onOpenPortals} />
       <FitCheckCard now={now} refreshKey={`:${stats.inPipeline}:${stats.fitCheck?.review ?? 0}`} />
 
@@ -307,7 +310,7 @@ export function TodayScreen(props: TodayScreenProps) {
               }
             >
               {portalIssues === 0 ? (
-                <CardEmpty>All portals are responding.</CardEmpty>
+                <CardEmpty>{portalsCardEmptyText(portals)}</CardEmpty>
               ) : (
                 <ul>
                   {hitl.map(p => (

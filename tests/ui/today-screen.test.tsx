@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, within, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from '../../src/client/App.js';
 import { TodayScreen, type TodayScreenProps } from '../../src/client/components/TodayScreen.js';
@@ -243,6 +243,30 @@ describe('TodayScreen', () => {
     expect(props.onLaunchHitl).toHaveBeenCalledWith('epads');
     await user.click(within(card).getByRole('button', { name: /Open Portals/ }));
     expect(props.onOpenPortals).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not call never-checked portals responding (D6-2)', () => {
+    renderToday({ portals: [portal('a'), portal('b')] });
+    expect(screen.getByText('No portal has been checked yet.')).toBeInTheDocument();
+    expect(screen.queryByText('All portals are responding.')).toBeNull();
+    cleanup();
+    renderToday({ portals: [portal('a', { last_scan_at: '2026-12-16T05:00:00Z' }), portal('b')] });
+    expect(screen.getByText('All checked portals are responding. 1 not checked yet.')).toBeInTheDocument();
+  });
+
+  it('says all portals are responding only when every one has been checked', () => {
+    renderToday({ portals: [portal('a', { last_scan_at: '2026-12-16T05:00:00Z' })] });
+    expect(screen.getByText('All portals are responding.')).toBeInTheDocument();
+  });
+
+  it('tells the operator when the daily AI spend cap has paused AI features (F2-4)', () => {
+    renderToday({ stats: { ...stats, aiSpend: { capUsd: 3, spentUsd: 3.12, capReached: true } } });
+    const notice = screen.getByTestId('ai-spend-notice');
+    expect(notice).toHaveTextContent('AI is paused for today.');
+    expect(notice).toHaveTextContent('$3.00');
+    cleanup();
+    renderToday({ stats: { ...stats, aiSpend: { capUsd: 3, spentUsd: 1, capReached: false } } });
+    expect(screen.queryByTestId('ai-spend-notice')).toBeNull();
   });
 
   it('lists Firm Vault certificate warnings', () => {

@@ -61,12 +61,12 @@ export interface KpiStats {
   totalPortals: number;
   onlinePortals: number;
   hitlRequiredCount: number;
-  /** Operator FX rate used to value USD bids in Pipeline Analytics (Upgrade 4.2). */
-  usdToPkrRate?: number;
+  usdToPkrRate?: number; // Operator FX rate used to value USD bids in Pipeline Analytics (Upgrade 4.2)
   /** The Filtered out list: all rows, those that had a wanted word (MATCH-7), added today. */
   filteredOut?: { total: number; hadWantedWord: number; today?: number };
   /** AI fit check (MATCH-10): whether it can run, and how many tenders are in the Inbox's Review list. */
   fitCheck?: { active: boolean; review: number };
+  aiSpend?: { capUsd: number; spentUsd: number; capReached: boolean };
 }
 
 export interface DigestAlertItem {
