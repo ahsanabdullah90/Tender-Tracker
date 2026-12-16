@@ -29,10 +29,6 @@ export function getChecklistItemById(id: string): TenderChecklistItem | null {
   return row ?? null;
 }
 
-export function hasChecklistItems(tenderId: string): boolean {
-  return db.prepare('SELECT 1 FROM tender_checklist_items WHERE tender_id = ? LIMIT 1').get(tenderId) !== undefined;
-}
-
 export function getChecklistSummaryMap(tenderIds: readonly string[]): Map<string, ChecklistSummary> {
   const map = new Map<string, ChecklistSummary>();
   if (tenderIds.length === 0) return map;

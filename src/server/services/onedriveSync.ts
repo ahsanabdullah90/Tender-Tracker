@@ -37,11 +37,11 @@ import { markDocumentsOnOtherPc } from './dossierOtherPc.js';
 export const SYNC_MACHINE_ID_KEY = 'sync_machine_id';
 export const SYNC_LAST_PUSH_AT_KEY = 'sync_last_push_at';
 export const SYNC_LAST_PULL_AT_KEY = 'sync_last_pull_at';
-export const SYNC_AUTO_PUSH_ON_SCAN_KEY = 'sync_auto_push_on_scan';
+const SYNC_AUTO_PUSH_ON_SCAN_KEY = 'sync_auto_push_on_scan';
 
 export const SYNC_MANIFEST_FILENAME = 'sync-manifest.json';
-export const SYNC_MAX_BUNDLES = 4;
-export const SYNC_BUNDLE_RE = /^tender_tracker_sync_\d{8}_\d{6}(?:-\d+)?_bundle\.zip$/i;
+const SYNC_MAX_BUNDLES = 4;
+const SYNC_BUNDLE_RE = /^tender_tracker_sync_\d{8}_\d{6}(?:-\d+)?_bundle\.zip$/i;
 
 function readAppVersion(): string {
   try {
@@ -54,7 +54,7 @@ function readAppVersion(): string {
   return '1.9.0';
 }
 
-export function getOrCreateMachineId(): string {
+function getOrCreateMachineId(): string {
   const existing = getAppSetting(SYNC_MACHINE_ID_KEY)?.trim();
   if (existing) return existing;
   const created = crypto.randomUUID();
@@ -94,7 +94,7 @@ function isValidSyncManifest(raw: unknown): raw is SyncManifest {
   );
 }
 
-export function readSyncManifest(syncDir: string): SyncManifest | null {
+function readSyncManifest(syncDir: string): SyncManifest | null {
   const manifestPath = path.resolve(syncDir, SYNC_MANIFEST_FILENAME);
   try {
     if (!fs.existsSync(manifestPath)) return null;

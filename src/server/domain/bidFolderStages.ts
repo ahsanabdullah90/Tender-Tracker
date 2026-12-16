@@ -51,7 +51,7 @@ export function statusForStage(stage: StageFolder): OpportunityStatus | null {
 }
 
 /** A stage folder's name (current or legacy) -> its stage, or null for any other folder. */
-export function stageOfName(name: string): StageFolder | null {
+function stageOfName(name: string): StageFolder | null {
   const lower = name.toLowerCase();
   return (
     STAGE_FOLDERS.find(s => s.toLowerCase() === lower) ??

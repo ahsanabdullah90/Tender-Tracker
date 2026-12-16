@@ -15,7 +15,8 @@ import {
 } from '../../src/server/db/index.js';
 import {
   matchDeliverableToChecklistItem,
-  parseMilestoneDatesFromText
+  parseMilestoneDatesFromText,
+  saysNoPayment
 } from '../../src/server/domain/bidChecklistDomain.js';
 import {
   seedTenderChecklist,
@@ -145,6 +146,43 @@ describe('Phase 2 Bid Control Center (unit)', () => {
     expect(matchDeliverableToChecklistItem(files, 'Non-blacklisting Affidavit', null)).toBe(
       'Affidavit_NonBlacklisting.pdf'
     );
+  });
+
+  it('reads only a whole "none / n/a / free" value as nothing to pay (F-10)', () => {
+    for (const none of ['None', 'N/A', 'n/a.', 'Not required', 'Not required (exempt)', 'Nil']) {
+      expect(saysNoPayment(none), none).toBe(true);
+    }
+    expect(saysNoPayment('Free')).toBe(false);
+    expect(saysNoPayment('Free of charge', { allowFree: true })).toBe(true);
+    for (const pays of [
+      'PKR 5,000, free download on EPADS',
+      'PKR 500,000 CDR',
+      'None of the bids may be late: PKR 10,000'
+    ]) {
+      expect(saysNoPayment(pays, { allowFree: true }), pays).toBe(false);
+    }
+  });
+
+  it('still adds a Tender Fee item when the fee text only mentions the word free', () => {
+    seedSampleTender('t-fee-1');
+    db.prepare('UPDATE tenders SET structured_summary = ? WHERE id = ?').run(
+      JSON.stringify({
+        scope: 'Smart classrooms',
+        bidSecurity: 'Not required',
+        tenderFee: 'PKR 5,000, free download on EPADS',
+        keyDates: [],
+        whoCanBid: [],
+        money: [],
+        howToBid: [],
+        documents: [],
+        generatedAt: '2026-12-14T10:00:00.000Z',
+        source: 'documents'
+      }),
+      't-fee-1'
+    );
+    const titles = seedTenderChecklist('t-fee-1')!.items.map(i => i.title);
+    expect(titles.some(t => t.startsWith('Tender Fee / Challan'))).toBe(true);
+    expect(titles.some(t => t.startsWith('Bid Security'))).toBe(false);
   });
 
   it('seeds checklist from RFP forms, gap report, and SUM-1, and links OneDrive deliverables', () => {

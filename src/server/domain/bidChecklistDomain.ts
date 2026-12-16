@@ -164,3 +164,20 @@ export function parseMilestoneDatesFromText(text: string): ExtractedMilestoneCan
 export function sortMilestonesByDue(milestones: readonly TenderMilestone[]): TenderMilestone[] {
   return [...milestones].sort((a, b) => a.due_at.localeCompare(b.due_at));
 }
+
+const NO_PAYMENT_WORDS = /^(?:not\s*(?:mentioned|specified|required|applicable)|none|nil|n\/a|na)$/i;
+const FREE_WORDS = /^free(?:\s+of\s+charge)?$/i;
+
+/**
+ * True when a Summary value says there is nothing to pay ("None", "N/A", "Not required", and for the tender fee
+ * also "Free"), optionally followed by a full stop or a bracketed note. The whole value must say it: "PKR 5,000,
+ * free download on EPADS" still has an amount to pay (F-10).
+ */
+export function saysNoPayment(value: string, opts: { allowFree?: boolean } = {}): boolean {
+  const core = value
+    .trim()
+    .replace(/\s*\([^)]*\)\s*$/, '')
+    .replace(/[\s.,;:]+$/, '')
+    .trim();
+  return NO_PAYMENT_WORDS.test(core) || Boolean(opts.allowFree && FREE_WORDS.test(core));
+}

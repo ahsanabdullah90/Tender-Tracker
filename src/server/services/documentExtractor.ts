@@ -28,7 +28,7 @@ import { canBriefFromSource } from '../domain/tenderSourceFilter.js';
  * to offline Tesseract OCR (`local_ocr`) when no Gemini key is configured or quota is exhausted.
  */
 
-export const MIN_TEXT_CHARS = 200;
+const MIN_TEXT_CHARS = 200;
 
 type ExtractionMethod =
   'local_text_regex' | 'local_text_ai' | 'gemini_vision' | 'claude_vision' | 'openai_vision' | 'local_ocr' | 'none';

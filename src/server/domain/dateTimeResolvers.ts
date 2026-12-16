@@ -3,7 +3,7 @@
  * Checks DD/MM/YYYY and DD-MM-YYYY first with explicit PKT (+05:00) timezone,
  * preventing US-style day/month swaps on days 1-12.
  */
-export function isValidCalendarDay(year: number, month: number, day: number): boolean {
+function isValidCalendarDay(year: number, month: number, day: number): boolean {
   if (month < 1 || month > 12 || day < 1 || day > 31) return false;
   const maxDays = new Date(year, month, 0).getDate();
   return day <= maxDays;

@@ -53,7 +53,7 @@ export interface FilteredTenderPage {
   };
 }
 
-export type FilteredRecoveryActionKind = 'positive' | 'always_keep';
+type FilteredRecoveryActionKind = 'positive' | 'always_keep';
 
 export interface FilteredRecoveryCandidate {
   phrase: string;
