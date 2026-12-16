@@ -1,0 +1,16 @@
+{
+  "id": "2026-12-16-0936-claude-merging-d-7c",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "merging D-7c",
+  "branch": "merge-lock",
+  "worktree": ".worktrees/merge-lock",
+  "areas": [
+    "main-merge"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-16T09:36:14Z",
+  "heartbeatAt": "2026-12-16T09:36:14Z",
+  "link": "",
+  "takenOverFrom": null
+}

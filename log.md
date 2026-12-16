@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T09:36:18Z claim Claude `2026-12-16-0936-claude-merging-d-7c`: merging D-7c (branch merge-lock) [main-merge]
 - 2026-12-16T09:36:04Z release Claude `2026-12-16-0927-claude-merging-backup-clean-up`: merging backup clean-up (branch merge-lock)
 - 2026-12-16T09:34:51Z release Claude `2026-12-16-0840-claude-worker-1-backup-clean-up-tighter`: Worker 1: backup clean-up, tighter safety copy retention (branch w1/backup-cleanup) (merged into main)
 - 2026-12-16T09:27:57Z claim Claude `2026-12-16-0927-claude-merging-backup-clean-up`: merging backup clean-up (branch merge-lock) [main-merge]
