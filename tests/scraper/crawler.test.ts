@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { daysFromNow, pktClosing, pktDateText, uploadFolder } from '../setup/dates.js';
 import {
   db,
   initDatabase,
@@ -667,12 +668,13 @@ describe('Crawler Engine & Scraper Pipeline', () => {
         })
       );
 
+      const ocrClosing = pktClosing(14, 14);
       const spyOcr = vi.spyOn(ocrSvc, 'extractTenderFromImage').mockResolvedValueOnce({
         referenceNo: 'OCR-REF-999',
         organization: 'Punjab Energy Department',
         title: 'Procurement of Solar PV Modules',
-        closingDateISO: '2026-12-25T14:00:00+05:00',
-        closingDateFormatted: '25 Dec 2026, 02:00 PM PKT',
+        closingDateISO: ocrClosing.pkt,
+        closingDateFormatted: ocrClosing.formatted,
         estimatedValue: null,
         summaryScope: 'Solar scope',
         isCorrigendum: false
@@ -705,7 +707,7 @@ describe('Crawler Engine & Scraper Pipeline', () => {
       const updated = getAllTenders().find(t => t.title === 'Procurement of Solar PV Modules');
       expect(updated?.reference_no).toBe('OCR-REF-999');
       // OCR dates are normalized to canonical UTC ISO (14:00 PKT = 09:00 UTC)
-      expect(updated?.closing_date).toBe('2026-12-25T09:00:00.000Z');
+      expect(updated?.closing_date).toBe(ocrClosing.utc);
 
       spyOcr.mockRestore();
       await new Promise<void>(resolve => srv.close(() => resolve()));
@@ -988,7 +990,7 @@ describe('Crawler Engine & Scraper Pipeline', () => {
           title: 'Provision of Solar Energy Microgrids for Schools in Quetta',
           organization: 'Balochistan BPPRA',
           directUrl: 'https://bpptwo.vdc.services:5451/docs/solar-microgrid-nit.pdf',
-          closingDate: '2026-12-28T14:00:00+05:00',
+          closingDate: pktClosing(17, 14).pkt,
           attachmentUrls: ['https://bpptwo.vdc.services:5451/docs/solar-microgrid-nit.pdf']
         }
       ]);
@@ -1393,12 +1395,13 @@ describe('Crawler Engine & Scraper Pipeline', () => {
         })
       });
 
+      const cloudClosing = pktClosing(12, 15);
       const spyOcr = vi.spyOn(ocrSvc, 'extractTenderFromImage').mockResolvedValueOnce({
         referenceNo: 'PSEB-CLOUD-2026',
         organization: '',
         title: '',
-        closingDateISO: '2026-12-20T15:00:00+05:00',
-        closingDateFormatted: '20 Dec 2026, 03:00 PM PKT',
+        closingDateISO: cloudClosing.pkt,
+        closingDateFormatted: cloudClosing.formatted,
         summaryScope: 'Full cloud migration and hosting services for Pakistani tech export firms.',
         estimatedValue: 'PKR 85,000,000',
         isCorrigendum: false
@@ -1411,7 +1414,7 @@ describe('Crawler Engine & Scraper Pipeline', () => {
       expect(saved).toBeDefined();
       expect(saved?.reference_no).toBe('PSEB-CLOUD-2026');
       // OCR dates are normalized to canonical UTC ISO before persisting (15:00 PKT = 10:00 UTC)
-      expect(saved?.closing_date).toBe('2026-12-20T10:00:00.000Z');
+      expect(saved?.closing_date).toBe(cloudClosing.utc);
       expect(saved?.estimated_value).toBe('PKR 85,000,000');
       expect(saved?.description).toContain('Full cloud migration');
       expect(saved?.cached_dossiers?.length).toBe(1);
@@ -1636,7 +1639,7 @@ describe('Crawler Engine & Scraper Pipeline', () => {
         {
           title: 'Supply of Cloud Servers',
           organization: 'PSEB',
-          directUrl: 'https://techdestination.com/wp-content/uploads/2026/11/cloud-servers.pdf'
+          directUrl: `https://techdestination.com/wp-content/uploads/${uploadFolder().path}/cloud-servers.pdf`
         },
         psebPortal(),
         itTracks
@@ -2021,7 +2024,7 @@ describe('Crawler Engine & Scraper Pipeline', () => {
         organization: tsDef.name,
         referenceNo: 'TS-NET-2026-11',
         directUrl: 'https://tenderservices.com.pk/tenders/view/10294',
-        closingDate: '2026-12-15T10:00:00.000Z'
+        closingDate: daysFromNow(10, 10)
       };
       expect(isNavigationRow(genuineItem, tsDef)).toBe(false);
 
@@ -2380,11 +2383,12 @@ describe('Crawler Engine & Scraper Pipeline', () => {
         }
       };
 
+      const closingText = pktDateText(14);
       const makePage = (nums: number[]) =>
         `<table><tr><th>Title</th><th>Closing</th></tr>${nums
           .map(
             n =>
-              `<tr><td><a href="https://eproc.punjab.gov.pk/t/${n}">School Solar Item ${n}</a></td><td>20-12-2026</td></tr>`
+              `<tr><td><a href="https://eproc.punjab.gov.pk/t/${n}">School Solar Item ${n}</a></td><td>${closingText.dmy}</td></tr>`
           )
           .join('')}</table>`;
 
@@ -2393,8 +2397,8 @@ describe('Crawler Engine & Scraper Pipeline', () => {
         `
         INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url, closing_date, has_corrigendum)
         VALUES
-          ('t-k-3', 't-k-3', 'punjab_eproc', 'Punjab', 'School Solar Item 3', 'Org', 'https://eproc.punjab.gov.pk/t/3', '2026-12-20T00:00:00+05:00', 0),
-          ('t-k-4', 't-k-4', 'punjab_eproc', 'Punjab', 'School Solar Item 4', 'Org', 'https://eproc.punjab.gov.pk/t/4', '2026-12-20T00:00:00+05:00', 0)
+          ('t-k-3', 't-k-3', 'punjab_eproc', 'Punjab', 'School Solar Item 3', 'Org', 'https://eproc.punjab.gov.pk/t/3', '${closingText.iso}T00:00:00+05:00', 0),
+          ('t-k-4', 't-k-4', 'punjab_eproc', 'Punjab', 'School Solar Item 4', 'Org', 'https://eproc.punjab.gov.pk/t/4', '${closingText.iso}T00:00:00+05:00', 0)
       `
       ).run();
 
@@ -2590,8 +2594,8 @@ describe('Crawler Engine & Scraper Pipeline', () => {
                     <td>Tender Notice</td>
                     <td>Solarization of Vocational Training Centers in Punjab</td>
                     <td>Works</td>
-                    <td>20 Nov 2026</td>
-                    <td>22 Dec 2026</td>
+                    <td>${pktDateText(-10).dMonY}</td>
+                    <td>${pktDateText(14).dMonY}</td>
                     <td>Punjab Skills Development Fund</td>
                     <td>Active</td>
                     <td><a href="Tenders/500/punjab-solar.pdf">Notice</a></td>

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { daysFromNow } from '../setup/dates.js';
 import https from 'https';
 import { EventEmitter } from 'events';
 import {
@@ -295,7 +296,7 @@ describe('Balochistan BPPRA upgraded scraper & :9446 API integration', () => {
           organization: 'Energy Dept Quetta',
           referenceNo: 'TSE-2627111226773',
           location: 'Quetta, Balochistan',
-          closingDate: '2026-12-20T06:00:00.000Z',
+          closingDate: daysFromNow(15, 6),
           directUrl: 'https://bpptwo.vdc.services:9446/Reports/Works/BiddingDocumentWorks.html?id=106231',
           attachmentUrls: ['https://bpptwo.vdc.services:9446/Reports/Works/BiddingDocumentWorks.html?id=106231']
         },

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { daysFromNow } from '../setup/dates.js';
 import {
   normalizeText,
   calculateStringSimilarity,
@@ -173,7 +174,7 @@ describe('Cross-portal undated-vs-dated deduplication (Workstream E)', () => {
     db.prepare(
       `
       INSERT INTO tenders (id, canonical_id, portal_id, portal_name, reference_no, title, organization, direct_url, closing_date, ingestion_status)
-      VALUES ('stat-1', 'stat-1', 'punjab_eproc', 'Punjab PPRA', NULL, 'Hiring of Industry Training Partners for Advance Technology Program (Round III)', 'Punjab Skills Development Fund', 'https://eproc.punjab.gov.pk/t/1', '2026-12-20T09:00:00.000Z', 'ready')
+      VALUES ('stat-1', 'stat-1', 'punjab_eproc', 'Punjab PPRA', NULL, 'Hiring of Industry Training Partners for Advance Technology Program (Round III)', 'Punjab Skills Development Fund', 'https://eproc.punjab.gov.pk/t/1', '${daysFromNow(10, 9)}', 'ready')
     `
     ).run();
 
@@ -210,7 +211,7 @@ describe('Cross-portal undated-vs-dated deduplication (Workstream E)', () => {
     const match = findCanonicalMatch({
       title: 'Provision of HR Outsourcing Services for Regional Offices',
       organization: 'Punjab Skills Development Fund',
-      closingDate: '2026-12-28T09:00:00.000Z',
+      closingDate: daysFromNow(18, 9),
       portalId: 'punjab_eproc'
     });
     expect(match.isDuplicate).toBe(true);
@@ -223,8 +224,8 @@ describe('Cross-portal undated-vs-dated deduplication (Workstream E)', () => {
       `
       INSERT INTO tenders (id, canonical_id, portal_id, portal_name, reference_no, title, organization, direct_url, closing_date, ingestion_status)
       VALUES
-        ('stat-lot1', 'stat-lot1', 'punjab_eproc', 'Punjab PPRA', NULL, 'Procurement of Lab Equipment for TEVTA Lahore Lot 1', 'TEVTA Punjab', 'https://eproc.punjab.gov.pk/t/lot1', '2026-12-25T09:00:00.000Z', 'ready'),
-        ('stat-low', 'stat-low', 'epms_ppra', 'Federal PPRA', NULL, 'Consultancy Services for Curriculum Standardization and Assessment', 'NAVTTC', 'https://epms.ppra.gov.pk/t/low', '2026-12-25T09:00:00.000Z', 'ready')
+        ('stat-lot1', 'stat-lot1', 'punjab_eproc', 'Punjab PPRA', NULL, 'Procurement of Lab Equipment for TEVTA Lahore Lot 1', 'TEVTA Punjab', 'https://eproc.punjab.gov.pk/t/lot1', '${daysFromNow(15, 9)}', 'ready'),
+        ('stat-low', 'stat-low', 'epms_ppra', 'Federal PPRA', NULL, 'Consultancy Services for Curriculum Standardization and Assessment', 'NAVTTC', 'https://epms.ppra.gov.pk/t/low', '${daysFromNow(15, 9)}', 'ready')
     `
     ).run();
 
@@ -281,7 +282,7 @@ describe('Cross-portal undated-vs-dated deduplication (Workstream E)', () => {
         'Outsourcing, Operation, Management, Maintenance and Commercialization of Daanish IT Park Islamabad',
         'Ministry of IT and Telecom (Pakistan Software Export Board (PSEB))',
         'https://epms.ppra.gov.pk/tender-details/TS9999874424E',
-        '2026-12-21T10:00:00.000Z',
+        '${daysFromNow(11, 10)}',
         'A(01)/PSEB/2026-37 · Disposal · Request for Proposal (RFP)',
         '[{"originalUrl":"https://epms.ppra.gov.pk/doc.pdf","sha256":"deadbeef1234567890"}]',
         'ready'
@@ -294,7 +295,7 @@ describe('Cross-portal undated-vs-dated deduplication (Workstream E)', () => {
       referenceNo: null,
       title: 'IT Park Islamabad Operationalization With International Partner FV',
       organization: 'Pakistan Software Export Board (TechDestination)',
-      closingDate: '2026-12-21T10:00:00.000Z',
+      closingDate: daysFromNow(11, 10),
       portalId: 'pseb',
       extractedText:
         'Tender No. A(01)/PSEB/2026-37 — Outsourcing, Operation, Management, Maintenance and Commercialization of Daanish IT Park Islamabad'
@@ -308,7 +309,7 @@ describe('Cross-portal undated-vs-dated deduplication (Workstream E)', () => {
       referenceNo: null,
       title: 'IT Park Islamabad Operationalization With International Partner FV',
       organization: 'Pakistan Software Export Board (TechDestination)',
-      closingDate: '2026-12-21T10:00:00.000Z',
+      closingDate: daysFromNow(11, 10),
       portalId: 'pseb',
       documentHashes: ['deadbeef1234567890']
     });
@@ -325,7 +326,7 @@ describe('Cross-portal undated-vs-dated deduplication (Workstream E)', () => {
       VALUES (
         'lot-1', 'lot-1', 'punjab_eproc', 'Punjab PPRA', NULL,
         'Supply of IT Equipment Lot 1', 'TEVTA Punjab', 'https://eproc.punjab.gov.pk/lot1',
-        '2026-12-22T10:00:00.000Z', '[{"sha256":"sharedlotpdfhash"}]', 'ready'
+        '${daysFromNow(12, 10)}', '[{"sha256":"sharedlotpdfhash"}]', 'ready'
       )
     `
     ).run();
@@ -333,7 +334,7 @@ describe('Cross-portal undated-vs-dated deduplication (Workstream E)', () => {
     const lot2 = findCanonicalMatch({
       title: 'Supply of IT Equipment Lot 2',
       organization: 'TEVTA Punjab',
-      closingDate: '2026-12-22T10:00:00.000Z',
+      closingDate: daysFromNow(12, 10),
       portalId: 'psdf',
       documentHashes: ['sharedlotpdfhash']
     });
@@ -350,11 +351,11 @@ describe('Cross-portal undated-vs-dated deduplication (Workstream E)', () => {
       VALUES
         ('ppra-win', 'ppra-win', 'epms_ppra', 'Federal PPRA (EPMS)', 'TS9999874424E', 'ts9999874424e',
          'Outsourcing, Operation, Management, Maintenance and Commercialization of Daanish IT Park Islamabad',
-         'Pakistan Software Export Board (PSEB)', 'https://epms.ppra.gov.pk/t/1', '2026-12-21T10:00:00.000Z',
+         'Pakistan Software Export Board (PSEB)', 'https://epms.ppra.gov.pk/t/1', '${daysFromNow(11, 10)}',
          'Ref: A(01)/PSEB/2026-37', 'Reviewing', 0, 'ready'),
         ('pseb-dup', 'pseb-dup', 'pseb', 'Pakistan Software Export Board (TechDestination)', NULL, NULL,
          'IT Park Islamabad Operationalization With International Partner FV',
-         'Pakistan Software Export Board (TechDestination)', 'https://techdestination.com/t/1', '2026-12-21T10:00:00.000Z',
+         'Pakistan Software Export Board (TechDestination)', 'https://techdestination.com/t/1', '${daysFromNow(11, 10)}',
          'Tender No. A(01)/PSEB/2026-37', 'New Opportunity', 0, 'ready')
     `
     ).run();
@@ -384,9 +385,9 @@ describe('Cross-portal undated-vs-dated deduplication (Workstream E)', () => {
       )
       VALUES
         ('triaged-1', 'triaged-1', 'epms_ppra', 'Federal PPRA', 'REF-2026-999', 'ref2026999',
-         'Consulting Services Alpha', 'PSEB', 'https://epms.ppra.gov.pk/t/999', '2026-12-25T10:00:00.000Z', 'Reviewing', 0, 'ready'),
+         'Consulting Services Alpha', 'PSEB', 'https://epms.ppra.gov.pk/t/999', '${daysFromNow(15, 10)}', 'Reviewing', 0, 'ready'),
         ('triaged-2', 'triaged-2', 'pseb', 'PSEB', 'REF-2026-999', 'ref2026999',
-         'Consulting Services Alpha', 'PSEB', 'https://pseb.org.pk/t/999', '2026-12-25T10:00:00.000Z', 'Preparing bid', 0, 'ready')
+         'Consulting Services Alpha', 'PSEB', 'https://pseb.org.pk/t/999', '${daysFromNow(15, 10)}', 'Preparing bid', 0, 'ready')
     `
     ).run();
     expect(reconcilePostDocumentDuplicate('triaged-2')).toBeNull();

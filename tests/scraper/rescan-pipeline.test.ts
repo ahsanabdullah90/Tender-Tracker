@@ -14,6 +14,7 @@ import { orderDocumentCandidates } from '../../src/server/scrapers/ingest/ingest
 import { applyRescannedDeadline, applyRescanToExistingTender } from '../../src/server/scrapers/ingest/ingestRescan.js';
 import { holdForDocumentScope } from '../../src/server/scrapers/ingest/ingestScope.js';
 import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
+import { daysFromNow } from '../setup/dates.js';
 
 function makeTestTender(
   overrides: Partial<UpsertScrapedTenderInput> & { id: string; title: string }
@@ -317,7 +318,7 @@ describe('rescan-pipeline (Re-scan Lifecycle, Deadline Enforcement & Scope Holds
         title: 'Tender Notice',
         organization: 'Federal Directorate of Education',
         directUrl: 'https://fde.gov.pk/download-category/tender/',
-        closingDate: '2026-12-15T09:00:00.000Z',
+        closingDate: daysFromNow(10),
         attachmentUrls: ['https://fde.gov.pk/?wpdmdl=9901']
       };
 
@@ -354,7 +355,7 @@ describe('rescan-pipeline (Re-scan Lifecycle, Deadline Enforcement & Scope Holds
         title: 'Tender Notice',
         organization: 'Federal Directorate of Education',
         directUrl: 'https://fde.gov.pk/download-category/tender-rescan/',
-        closingDate: '2026-12-18T09:00:00.000Z',
+        closingDate: daysFromNow(13),
         attachmentUrls: [firstPdf]
       };
 
@@ -403,7 +404,7 @@ describe('rescan-pipeline (Re-scan Lifecycle, Deadline Enforcement & Scope Holds
           location: 'Karachi, Sindh',
           description:
             'Hiring of faculty for technical institutes across Sindh including lab instructors and outsourced trainers.',
-          closingDate: '2026-12-20T09:00:00.000Z',
+          closingDate: daysFromNow(15),
           directUrl: 'https://portalsindh.eprocure.gov.pk/#/?tender=S-26120847999'
         },
         portal,

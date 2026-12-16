@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { pktClosing, pktDateText } from '../setup/dates.js';
 import { createApp } from '../../server.js';
 import {
   db,
@@ -157,6 +158,9 @@ describe('Phase 2 AI automation: per-feature toggles, Auto-Brief, Vault Auto-OCR
       auto_brief: { model: 'deepseek-v4-pro', provider: 'deepseek' }
     });
 
+    // The document says 55 days out; the AI says 65. The local, high-confidence date must win.
+    const aiClosing = pktClosing(65, 11);
+    const localDeadline = pktDateText(55);
     const seenModels: string[] = [];
     setTextAiFetchForTests(async (_url, init) => {
       const body = JSON.parse(String(init.body)) as { model: string };
@@ -170,8 +174,8 @@ describe('Phase 2 AI automation: per-feature toggles, Auto-Brief, Vault Auto-OCR
                   referenceNo: 'RFP-AB-2026',
                   organization: 'PEF',
                   title: 'School Solarization',
-                  closingDateISO: '2027-02-20T11:00:00+05:00',
-                  closingDateFormatted: '20 Feb 2027, 11:00 AM',
+                  closingDateISO: aiClosing.pkt,
+                  closingDateFormatted: aiClosing.formatted,
                   estimatedValue: 'PKR 25,000,000',
                   summaryScope: '• Supply and install solar systems across 40 schools\n• PEC C5 and NTN mandatory',
                   isCorrigendum: false,
@@ -198,7 +202,7 @@ describe('Phase 2 AI automation: per-feature toggles, Auto-Brief, Vault Auto-OCR
       'Invitation for Bids - School Solarization Project (Ref: RFP-AB-2026)',
       'Scope of Work: Supply, installation and commissioning of 10kW hybrid solar systems across 40 district schools.',
       'Eligibility: Bidders must hold valid PEC C5 registration and NTN.',
-      'Last date for submission of bids: 10-02-2027 at 02:00 PM.'
+      `Last date for submission of bids: ${localDeadline.dmy} at 02:00 PM.`
     ]);
 
     const docxExtracted = await extractFromDocument(
@@ -216,8 +220,8 @@ describe('Phase 2 AI automation: per-feature toggles, Auto-Brief, Vault Auto-OCR
 
     expect(seenModels).toEqual(['deepseek-v4-pro']);
     expect(docxExtracted.confidence).toBe('high');
-    // Local high-confidence 2027-02-10 deadline is preserved rather than overwritten by AI's 2027-02-20
-    expect(docxExtracted.closingDateISO).toContain('2027-02-10');
+    // The local high-confidence deadline is preserved rather than overwritten by the AI's later date
+    expect(docxExtracted.closingDateISO).toContain(localDeadline.iso);
     expect(docxExtracted.bidBrief?.bidMethod).toBe('Single Stage - Two Envelope');
     expect(docxExtracted.summaryScope).toContain('40 schools');
 

@@ -1,6 +1,7 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { daysFromNow, pktDateText } from '../setup/dates.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   PROPOSALS_DIR,
@@ -47,10 +48,10 @@ function seedSampleTender(id = 't-phase2-1') {
     JSON.stringify(['EdTech']),
     JSON.stringify(['smart classroom']),
     90,
-    '2026-12-28T06:00:00.000Z',
-    '28 Dec 2026, 11:00 AM',
+    daysFromNow(12, 6),
+    `${pktDateText(12).dMonY}, 11:00 AM`,
     'Planned',
-    'Pre-bid meeting on 20 Dec 2026 at 11:00 AM in Peshawar. Bid opening on 28 Dec 2026 at 11:30 AM.'
+    `Pre-bid meeting on ${pktDateText(4).dMonY} at 11:00 AM in Peshawar. Bid opening on ${pktDateText(12).dMonY} at 11:30 AM.`
   );
 
   db.prepare(`UPDATE tenders SET structured_summary = ?, gap_report = ? WHERE id = ?`).run(
@@ -58,7 +59,7 @@ function seedSampleTender(id = 't-phase2-1') {
       scope: 'Smart classrooms',
       buyer: 'HED KP',
       location: 'Peshawar',
-      keyDates: ['Pre-bid meeting: 20 Dec 2026'],
+      keyDates: [`Pre-bid meeting: ${pktDateText(4).dMonY}`],
       whoCanBid: ['PEC C-4'],
       money: ['Bid security: PKR 500,000 CDR'],
       bidSecurity: 'PKR 500,000 CDR',
@@ -168,8 +169,9 @@ describe('Phase 2 Bid Control Center (unit)', () => {
 
   it('parses milestones, updates them on accepted corrigendum alerts, and exports them to .ics', () => {
     seedSampleTender('t-mile-1');
+    const revisedIso = daysFromNow(8, 6);
     const parsed = parseMilestoneDatesFromText(
-      'Pre-bid meeting on 20 Dec 2026 at 11:00 AM. Clarification deadline by 22 Dec 2026.'
+      `Pre-bid meeting on ${pktDateText(4).dMonY} at 11:00 AM. Clarification deadline by ${pktDateText(6).dMonY}.`
     );
     expect(parsed.some(p => p.kind === 'pre_bid_meeting')).toBe(true);
     expect(parsed.some(p => p.kind === 'clarification_deadline')).toBe(true);
@@ -182,22 +184,22 @@ describe('Phase 2 Bid Control Center (unit)', () => {
       {
         field: 'other_change',
         label: 'Pre-bid meeting',
-        old_value: '20 Dec 2026',
-        new_value: '24 Dec 2026, 11:00 AM',
-        new_iso: '2026-12-24T06:00:00.000Z',
+        old_value: pktDateText(4).dMonY,
+        new_value: `${pktDateText(8).dMonY}, 11:00 AM`,
+        new_iso: revisedIso,
         applied: true
       }
     ]);
     const preBid = revised.find(m => m.kind === 'pre_bid_meeting');
     expect(preBid?.source).toBe('corrigendum');
-    expect(preBid?.due_at).toBe('2026-12-24T06:00:00.000Z');
+    expect(preBid?.due_at).toBe(revisedIso);
 
     // Manual milestone is never overwritten by auto
     upsertAutoMilestone({
       tender_id: 't-mile-1',
       kind: 'bid_opening',
       title: 'Bid opening',
-      due_at: '2026-12-28T06:30:00.000Z',
+      due_at: daysFromNow(12, 6),
       source: 'auto'
     });
 

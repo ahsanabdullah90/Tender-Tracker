@@ -23,6 +23,7 @@
     "backup:safety": "tsx scripts/backup-safety.ts",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:timesweep": "tsx scripts/time-sweep.ts",
     "test:server": "vitest run tests/unit tests/db tests/api",
     "test:scraper": "vitest run tests/scraper",
     "test:ui": "vitest run --project jsdom",

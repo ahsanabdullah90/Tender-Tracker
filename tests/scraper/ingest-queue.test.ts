@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { daysFromNow, uploadFolder } from '../setup/dates.js';
 import fs from 'fs';
 import path from 'path';
 import request from 'supertest';
@@ -44,6 +45,9 @@ import { createApp } from '../../server.js';
 import { makePdf, FILLER } from '../fixtures/documents/buildFixtures.js';
 
 const DAY = 86400000;
+// A CMS upload folder from the last few days, so the "inferred publish date" stays recent whenever the suite runs.
+const UP = uploadFolder();
+const YEAR = new Date().getFullYear();
 const pktDate = (offsetDays: number) => {
   const d = new Date(Date.now() + offsetDays * DAY + 5 * 3600000);
   return `${String(d.getUTCDate()).padStart(2, '0')}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${d.getUTCFullYear()}`;
@@ -163,7 +167,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
   describe('ingest', () => {
     it("reads an undated tender's document locally before insert and records provenance (no Gemini)", async () => {
       const vision = vi.spyOn(ocrSvc, 'extractTenderFromImage');
-      const url = 'https://techdestination.com/wp-content/uploads/2026/11/RFP-Servers.pdf';
+      const url = `https://techdestination.com/wp-content/uploads/${UP.path}/RFP-Servers.pdf`;
       serveDocuments({ [url]: noticePdf(12, ['Tender No. PSEB/IT/2026-15']) });
 
       const res = await processAndSaveTender(
@@ -179,7 +183,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
       expect(t.doc_fetch_status).toBe('complete');
       expect(t.reference_no).toBe('PSEB/IT/2026-15');
       expect(t.cached_dossiers).toHaveLength(1);
-      expect(t.publish_date).toBe('2026-11-30'); // upload-folder fallback, not "today"
+      expect(t.publish_date).toBe(UP.lastDay); // upload-folder fallback, not "today"
       expect(vision).not.toHaveBeenCalled();
     });
 
@@ -237,7 +241,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
     });
 
     it('queues documents whose upfront download fails, then the worker recovers them', async () => {
-      const url = 'https://x.pk/uploads/2026/11/Notice-Servers.pdf';
+      const url = `https://x.pk/uploads/${UP.path}/Notice-Servers.pdf`;
       serveDocuments({ [url]: new Error('ETIMEDOUT') });
       await processAndSaveTender(
         { title: 'Supply of Rack Servers', organization: 'PSEB', directUrl: url },
@@ -260,7 +264,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
     it('the scan time budget sends documents to the background queue', async () => {
       setAppSetting('ingest_upfront_time_budget_sec', '0');
       const budget = beginScanBudget();
-      const url = 'https://x.pk/uploads/2026/11/Notice-Laptops.pdf';
+      const url = `https://x.pk/uploads/${UP.path}/Notice-Laptops.pdf`;
       const download = vi.fn();
       configureCrawlerPorts({ downloadAndCacheDossier: download });
       await processAndSaveTender(
@@ -278,7 +282,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
       setAppSetting('ingest_vision_calls_per_scan', '0');
       const budget = beginScanBudget();
       const vision = vi.spyOn(ocrSvc, 'extractTenderFromImage');
-      const url = 'https://x.pk/uploads/2026/11/notice-servers.jpg';
+      const url = `https://x.pk/uploads/${UP.path}/notice-servers.jpg`;
       serveDocuments({ [url]: Buffer.from('jpeg') });
       await processAndSaveTender(
         { title: 'Supply of Rack Servers', organization: 'PSEB', directUrl: url },
@@ -293,7 +297,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
     });
 
     it('re-scores tracks from the document scope: a specific listing gains no track from its documents, and an ignore word only in the documents removes none (MATCH-9)', async () => {
-      const url = 'https://x.pk/uploads/2026/11/RFP-Servers.pdf';
+      const url = `https://x.pk/uploads/${UP.path}/RFP-Servers.pdf`;
       serveDocuments({
         [url]: noticePdf(10, ['Scope of Work: supply of rack servers with rooftop solar panels and inverter backup'])
       });
@@ -306,7 +310,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
       expect(getAllTenders()[0].domain_tracks).toEqual(['IT & Software']);
 
       db.prepare('DELETE FROM tenders').run();
-      const url2 = 'https://x.pk/uploads/2026/11/RFP-Laptops.pdf';
+      const url2 = `https://x.pk/uploads/${UP.path}/RFP-Laptops.pdf`;
       serveDocuments({
         [url2]: noticePdf(10, ['Scope of Work: supply of laptops and solar inverter with CCTV cameras'])
       });
@@ -326,7 +330,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
       expect(
         (
           await processAndSaveTender(
-            { title: 'Supply of Rack Servers 2026', organization: 'PSEB', directUrl: unreadable },
+            { title: `Supply of Rack Servers ${YEAR}`, organization: 'PSEB', directUrl: unreadable },
             portal(),
             tracks
           )
@@ -338,7 +342,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
       expect(
         (
           await processAndSaveTender(
-            { title: 'Supply of Laptops 2026', organization: 'PSEB', directUrl: readable },
+            { title: `Supply of Laptops ${YEAR}`, organization: 'PSEB', directUrl: readable },
             portal(),
             tracks
           )
@@ -358,14 +362,14 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
       beginScanBudget();
       try {
         setAppSetting('anthropic_api_key', 'sk-ant-vision-only');
-        expect(await ingestScanned('Supply of Rack Servers 2026')).toBe(true);
+        expect(await ingestScanned(`Supply of Rack Servers ${YEAR}`)).toBe(true);
 
         db.prepare('DELETE FROM tenders').run();
         db.prepare('DELETE FROM deleted_tenders').run();
         setAppSetting('anthropic_api_key', null);
         setAppSetting('gemini_api_key', 'test-key');
         setAppSetting('text_ai_tool_models', JSON.stringify({ vision_ocr: { enabled: false } }));
-        expect(await ingestScanned('Supply of Rack Servers 2027')).toBe(false);
+        expect(await ingestScanned(`Supply of Rack Servers ${YEAR + 1}`)).toBe(false);
       } finally {
         setAppSetting('anthropic_api_key', null);
         setAppSetting('text_ai_tool_models', null);
@@ -390,7 +394,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
     };
 
     it('auto-expires an unreviewed tender when a recovered document shows the deadline passed', async () => {
-      const url = 'https://x.pk/uploads/2026/11/RFP-Servers.pdf';
+      const url = `https://x.pk/uploads/${UP.path}/RFP-Servers.pdf`;
       serveDocuments({ [url]: new Error('ECONNRESET') });
       await queueDatedTender('Supply of Rack Servers', url);
       const id = getAllTenders()[0].id;
@@ -403,7 +407,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
     });
 
     it('never auto-expires a bookmarked tender; flags it instead of deleting', async () => {
-      const url = 'https://x.pk/uploads/2026/11/RFP-Laptops.pdf';
+      const url = `https://x.pk/uploads/${UP.path}/RFP-Laptops.pdf`;
       serveDocuments({ [url]: new Error('ECONNRESET') });
       await queueDatedTender('Supply of Laptops', url);
       const id = getAllTenders()[0].id;
@@ -422,7 +426,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
     it('defers scanned documents when the daily Vision budget is spent, without using an attempt', async () => {
       setAppSetting('gemini_api_key', 'test-key');
       setAppSetting('ingest_vision_calls_per_day', '0');
-      const url = 'https://x.pk/uploads/2026/11/notice-servers.jpg';
+      const url = `https://x.pk/uploads/${UP.path}/notice-servers.jpg`;
       serveDocuments({ [url]: new Error('ETIMEDOUT') });
       await queueDatedTender('Supply of Rack Servers', url);
       const id = getAllTenders()[0].id;
@@ -456,7 +460,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
     });
 
     it('POST /retry-documents re-queues failed downloads', async () => {
-      const url = 'https://x.pk/uploads/2026/11/RFP-Servers.pdf';
+      const url = `https://x.pk/uploads/${UP.path}/RFP-Servers.pdf`;
       serveDocuments({ [url]: new Error('ECONNRESET') });
       await processAndSaveTender(
         {
@@ -488,7 +492,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
           id, canonical_id, reference_no, title, organization, portal_id, portal_name, direct_url,
           closing_date, closing_date_formatted, pipeline_status, doc_fetch_status, cached_dossiers, attachment_urls
         ) VALUES
-          ('t-legacy-pdf', 't-legacy-pdf', 'REF-LEG-1', 'Supply of Rack Servers Legacy', 'PSEB', 'pseb', 'PSEB', 'https://x.pk/uploads/2026/11/legacy.pdf', ?, '25 Nov 2026', 'New Opportunity', 'none', '[]', '[]'),
+          ('t-legacy-pdf', 't-legacy-pdf', 'REF-LEG-1', 'Supply of Rack Servers Legacy', 'PSEB', 'pseb', 'PSEB', 'https://x.pk/uploads/${UP.path}/legacy.pdf', ?, '25 Nov 2026', 'New Opportunity', 'none', '[]', '[]'),
           ('t-legacy-html', 't-legacy-html', 'REF-LEG-2', 'Supply of Solar Panels Legacy', 'PSEB', 'pseb', 'PSEB', 'https://x.pk/tenders/2', ?, '25 Nov 2026', 'New Opportunity', 'none', '[]', '[]')
       `
       ).run(new Date(Date.now() + 10 * DAY).toISOString(), new Date(Date.now() + 10 * DAY).toISOString());
@@ -500,7 +504,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
       expect(getTenderById('t-legacy-pdf')?.doc_fetch_status).toBe('pending');
 
       // 2. Re-scanning the HTML-listing duplicate with attachments attaches & queues them
-      const attUrl = 'https://x.pk/uploads/2026/11/solar-rfp.pdf';
+      const attUrl = `https://x.pk/uploads/${UP.path}/solar-rfp.pdf`;
       await processAndSaveTender(
         {
           referenceNo: 'REF-LEG-2',
@@ -699,7 +703,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
           title: 'Procurement of Edge Servers',
           organization: 'PSEB',
           directUrl: url,
-          closingDate: '2026-12-15T10:00:00.000Z'
+          closingDate: daysFromNow(10, 10)
         },
         portal(),
         tracks
@@ -713,7 +717,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
           title: 'Procurement of Edge Servers',
           organization: 'PSEB',
           directUrl: url,
-          closingDate: '2026-12-25T10:00:00.000Z'
+          closingDate: daysFromNow(20, 10)
         },
         portal(),
         tracks
@@ -721,12 +725,12 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
       expect(res2.isNew).toBe(false);
       expect(res2.hasCorrigendum).toBe(true);
       // The later date waits in Alerts; accepting it writes it into the tender.
-      expect(getTenderById(tenderId)!.closing_date).toBe('2026-12-15T10:00:00.000Z');
+      expect(getTenderById(tenderId)!.closing_date).toBe(daysFromNow(10, 10));
       expect(getTenderById(tenderId)!.has_corrigendum).toBe(1);
       const [proposal] = listAlerts({ status: 'pending', tenderId });
       expect(proposal.change_type).toBe('deadline_extension');
       acceptAlert(proposal.id);
-      expect(getTenderById(tenderId)!.closing_date).toBe('2026-12-25T10:00:00.000Z');
+      expect(getTenderById(tenderId)!.closing_date).toBe(daysFromNow(20, 10));
 
       // Re-scan with earlier date
       const res3 = await processAndSaveTender(
@@ -734,7 +738,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
           title: 'Procurement of Edge Servers',
           organization: 'PSEB',
           directUrl: url,
-          closingDate: '2026-12-10T10:00:00.000Z'
+          closingDate: daysFromNow(5, 10)
         },
         portal(),
         tracks
@@ -742,7 +746,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
       expect(res3.isNew).toBe(false);
       const flagged = getTenderById(tenderId)!;
       // Stored date should remain unchanged
-      expect(flagged.closing_date).toBe('2026-12-25T10:00:00.000Z');
+      expect(flagged.closing_date).toBe(daysFromNow(20, 10));
       expect(flagged.needs_review).toBe(1);
       expect(flagged.review_reason).toContain('earlier');
     });
@@ -772,7 +776,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
           title: 'Old Servers RFP 2026',
           organization: 'PSEB',
           directUrl: url,
-          closingDate: '2026-12-30T10:00:00.000Z'
+          closingDate: daysFromNow(30, 10)
         },
         portal(),
         tracks
@@ -780,7 +784,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
       expect(res2.isNew).toBe(true);
       const unsuppressed = getAllTenders().find(t => t.title.includes('Old Servers'));
       expect(unsuppressed).toBeDefined();
-      expect(unsuppressed?.closing_date).toBe('2026-12-30T10:00:00.000Z');
+      expect(unsuppressed?.closing_date).toBe(daysFromNow(30, 10));
     });
 
     it('MATCH-3 / F2: generic title held as awaiting_scope; worker releases on matching PDF and drops on non-matching with reason = no-track-match', async () => {
@@ -793,8 +797,8 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
       `
       ).run();
 
-      const matchDocUrl = 'https://x.pk/uploads/2026/11/Notice-Generic-1.pdf';
-      const noMatchDocUrl = 'https://x.pk/uploads/2026/11/Notice-Generic-2.pdf';
+      const matchDocUrl = `https://x.pk/uploads/${UP.path}/Notice-Generic-1.pdf`;
+      const noMatchDocUrl = `https://x.pk/uploads/${UP.path}/Notice-Generic-2.pdf`;
 
       serveDocuments({
         [matchDocUrl]: noticePdf(10, ['Scope of Work: Supply of enterprise rack servers']),
@@ -852,7 +856,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
     });
 
     it('SCR-1: an unmatched listing with a specific title is filtered out without being held or downloaded', async () => {
-      const docUrl = 'https://x.pk/uploads/2026/11/RFP-Fodder.pdf';
+      const docUrl = `https://x.pk/uploads/${UP.path}/RFP-Fodder.pdf`;
       const download = vi.fn();
       configureCrawlerPorts({ downloadAndCacheDossier: download });
       const item = {
@@ -890,10 +894,10 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
           title: 'Supply of Agricultural Livestock Feed and Cattle Fodder',
           organization: 'PSEB',
           directUrl: 'https://x.pk/tenders/held',
-          attachmentUrls: ['https://x.pk/uploads/2026/11/New-Fodder.pdf']
+          attachmentUrls: [`https://x.pk/uploads/${UP.path}/New-Fodder.pdf`]
         },
         portal(),
-        ['https://x.pk/uploads/2026/11/New-Fodder.pdf'],
+        [`https://x.pk/uploads/${UP.path}/New-Fodder.pdf`],
         { trustListingDeadline: true }
       );
       expect(res.awaitingScope).toBe(false);
@@ -901,13 +905,15 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
     });
 
     it('DOC-9 / B8: timed-out download on old folder does not suppress', async () => {
-      // CMS upload folder from 6 months ago in 2026 (older than 90 days, but current calendar year)
-      const url = 'https://x.pk/wp-content/uploads/2026/05/rfp.pdf';
+      // CMS upload folder about 6 months old (older than the 90-day undated limit). The title names the current
+      // year so the "only prior years" rule does not decide this case, whatever month the suite runs in.
+      const oldFolder = uploadFolder(180).path;
+      const url = `https://x.pk/wp-content/uploads/${oldFolder}/rfp.pdf`;
       serveDocuments({ [url]: new Error('ETIMEDOUT: Connection timed out') });
 
       const res = await processAndSaveTender(
         {
-          title: 'Procurement of High-End Workstations and Servers',
+          title: `Procurement of High-End Workstations and Servers ${YEAR}`,
           organization: 'PSEB',
           directUrl: url
         },
@@ -934,9 +940,9 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
       `
       ).run();
 
-      const nonMatchPdf = 'https://x.pk/uploads/2026/11/Notice-Unrelated.pdf';
-      const failingPdf = 'https://x.pk/uploads/2026/11/Corrupted-Doc.pdf';
-      const thirdMatchPdf = 'https://x.pk/uploads/2026/11/Third-Annex.pdf';
+      const nonMatchPdf = `https://x.pk/uploads/${UP.path}/Notice-Unrelated.pdf`;
+      const failingPdf = `https://x.pk/uploads/${UP.path}/Corrupted-Doc.pdf`;
+      const thirdMatchPdf = `https://x.pk/uploads/${UP.path}/Third-Annex.pdf`;
 
       serveDocuments({
         [nonMatchPdf]: noticePdf(10, ['Scope of Work: Agricultural cattle fodder']),
@@ -1063,8 +1069,8 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
     });
 
     it('re-scan skips already-cached cached_dossiers URLs and queues only new attachments', async () => {
-      const existingPdf = 'https://x.pk/uploads/2026/11/already-have.pdf';
-      const newPdf = 'https://x.pk/uploads/2026/11/corrigendum-new.pdf';
+      const existingPdf = `https://x.pk/uploads/${UP.path}/already-have.pdf`;
+      const newPdf = `https://x.pk/uploads/${UP.path}/corrigendum-new.pdf`;
       const future = new Date(Date.now() + 8 * DAY).toISOString();
       const item = {
         title: 'Supply of Rack Servers',
@@ -1151,9 +1157,9 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
 
     it('processes distinct tenders concurrently while keeping per-tender job order sequential (corrigendum before RFP)', async () => {
       const orderByTender: string[] = [];
-      const corrUrl = 'https://x.pk/uploads/2026/11/Corrigendum-1.pdf';
-      const rfpUrl = 'https://x.pk/uploads/2026/11/RFP-Servers.pdf';
-      const otherUrl = 'https://x.pk/uploads/2026/11/Other-Laptops.pdf';
+      const corrUrl = `https://x.pk/uploads/${UP.path}/Corrigendum-1.pdf`;
+      const rfpUrl = `https://x.pk/uploads/${UP.path}/RFP-Servers.pdf`;
+      const otherUrl = `https://x.pk/uploads/${UP.path}/Other-Laptops.pdf`;
 
       await processAndSaveTender(
         {
@@ -1211,7 +1217,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
 
       try {
         for (let i = 1; i <= 3; i++) {
-          const url = `https://x.pk/uploads/2026/11/batch-servers-${i}.pdf`;
+          const url = `https://x.pk/uploads/${UP.path}/batch-servers-${i}.pdf`;
           await processAndSaveTender(
             {
               title: `Supply of Rack Servers Batch ${i}`,
@@ -1225,9 +1231,9 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
           );
         }
         serveDocuments({
-          'https://x.pk/uploads/2026/11/batch-servers-1.pdf': noticePdf(3),
-          'https://x.pk/uploads/2026/11/batch-servers-2.pdf': noticePdf(4),
-          'https://x.pk/uploads/2026/11/batch-servers-3.pdf': noticePdf(5)
+          [`https://x.pk/uploads/${UP.path}/batch-servers-1.pdf`]: noticePdf(3),
+          [`https://x.pk/uploads/${UP.path}/batch-servers-2.pdf`]: noticePdf(4),
+          [`https://x.pk/uploads/${UP.path}/batch-servers-3.pdf`]: noticePdf(5)
         });
 
         const drained = await drainDocumentQueue({ maxBatches: 5, batchSize: 2, concurrency: 2 });
