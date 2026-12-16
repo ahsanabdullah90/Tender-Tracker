@@ -388,10 +388,15 @@ function cleanExpiredTrashDir(trashDir: string, now: number, dryRun: boolean): n
   return cleanedBytes;
 }
 
+/** When the per-file existence check last ran (see `fileCheckEveryMs`). */
+let lastFileCheckAt = 0;
+
 /**
  * Reconciles dossiers and proposals on disk with SQLite database
  */
-export function reconcileDossiers(options: { dryRun?: boolean; graceMinutes?: number } = {}): ReconcileResult {
+export function reconcileDossiers(
+  options: { dryRun?: boolean; graceMinutes?: number; fileCheckEveryMs?: number } = {}
+): ReconcileResult {
   const graceMinutes = options.graceMinutes ?? 60;
   const now = Date.now();
   const graceMs = graceMinutes * 60 * 1000;
@@ -414,11 +419,16 @@ export function reconcileDossiers(options: { dryRun?: boolean; graceMinutes?: nu
   reconcileOrphanRootDirs(PROPOSALS_DIR, proposalsTrashDir, existingIdSet, graceMs, now, dryRun, result);
 
   // 2b. Bring back parked folders of tenders that exist again, before missing files are dropped from their lists
-  recoverKeptFolders(DOSSIERS_DIR, TRASH_DIR, existingIdSet, dryRun);
-  recoverKeptFolders(PROPOSALS_DIR, proposalsTrashDir, existingIdSet, dryRun);
+  const recovered =
+    recoverKeptFolders(DOSSIERS_DIR, TRASH_DIR, existingIdSet, dryRun) +
+    recoverKeptFolders(PROPOSALS_DIR, proposalsTrashDir, existingIdSet, dryRun);
 
-  // 3. Drop cached_dossiers entries pointing to missing files on disk
-  if (!dryRun && fs.existsSync(DOSSIERS_DIR)) {
+  // 3. Drop cached_dossiers entries pointing to missing files on disk. With `fileCheckEveryMs` (the 5-minute cycle)
+  // the per-file check runs at most that often, or at once when this pass found or brought back a folder (D4-3).
+  const folderWork = result.orphanFoldersCount > 0 || recovered > 0;
+  const fileCheckDue = !options.fileCheckEveryMs || folderWork || now - lastFileCheckAt >= options.fileCheckEveryMs;
+  if (!dryRun && fileCheckDue && fs.existsSync(DOSSIERS_DIR)) {
+    lastFileCheckAt = now;
     for (const row of existingRows) {
       const dossiers = safeJsonParse<CachedDossier[]>(row.cached_dossiers, []);
       if (!Array.isArray(dossiers) || dossiers.length === 0) continue;
