@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T06:12:49Z release Claude `2026-12-16-0543-claude-plan-fable-audit-fixes-and-deepe`: Plan Fable audit fixes and deeper audits (docs only) (branch claude/project-thread-gsm6vd) (merged into main)
 - 2026-12-16T05:43:56Z claim Claude `2026-12-16-0543-claude-plan-fable-audit-fixes-and-deepe`: Plan Fable audit fixes and deeper audits (docs only) (branch claude/project-thread-gsm6vd) [docs/plans/2026-12-16-fable-audit-fixes.md, docs/plans/2026-12-16-deep-audits.md, STATUS.md, docs/14-active-backlog.md, docs/12-decisions-and-changelog.md, docs/10-operator-guide.md]
 - 2026-12-16T05:06:08Z release Antigravity `2026-12-16-0505-antigravity-ungm-minor-polishes-deadlinefrom`: UNGM minor polishes: DeadlineFrom filter, Bidders Instructions boilerplate, 15s connect timeout (branch fix/ungm-polish) (merged into main)
 - 2026-12-16T05:05:49Z claim Antigravity `2026-12-16-0505-antigravity-ungm-minor-polishes-deadlinefrom`: UNGM minor polishes: DeadlineFrom filter, Bidders Instructions boilerplate, 15s connect timeout (branch fix/ungm-polish) [src/server/domain/tlsTransport.ts, src/server/scrapers/adapters/ungmParsing.ts, src/server/scrapers/adapters/ungmAdapter.ts, tests/scraper/ungm-adapter.test.ts, docs/05-portals-and-scraping.md]
