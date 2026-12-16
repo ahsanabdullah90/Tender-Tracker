@@ -27,14 +27,14 @@ describe('Background tasks routes', () => {
     resetBackgroundActivityForTests();
   });
 
-  it('GET /api/system/tasks returns all 8 subsystem snapshots and document queue details', async () => {
+  it('GET /api/system/tasks returns all 9 subsystem snapshots and document queue details', async () => {
     enqueueDocumentJobs(TENDER_ID, [{ url: 'https://example.com/rfp.pdf', label: 'RFP Document' }]);
 
     const res = await request(app).get('/api/system/tasks').expect(200);
     const body = res.body as BackgroundTasksDashboardSnapshot;
 
     expect(body.generatedAt).toBeTruthy();
-    expect(body.tasks).toHaveLength(8);
+    expect(body.tasks).toHaveLength(9);
     expect(body.tasks.map(t => t.id)).toEqual([
       'portal_scan',
       'document_queue',
@@ -42,6 +42,7 @@ describe('Background tasks routes', () => {
       'tender_fit',
       'embedding_backfill',
       'bid_folders',
+      'vault_import',
       'alerts_background',
       'maintenance'
     ]);
@@ -55,6 +56,15 @@ describe('Background tasks routes', () => {
 
     const resUnknown = await request(app).post('/api/system/tasks/nonexistent/run').expect(400);
     expect(resUnknown.body.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('POST /api/system/tasks/:taskId/cancel only accepts cancellable tasks and reports an idle import', async () => {
+    const bad = await request(app).post('/api/system/tasks/portal_scan/cancel').expect(400);
+    expect(bad.body.code).toBe('VALIDATION_ERROR');
+    const idle = await request(app).post('/api/system/tasks/vault_import/cancel').expect(200);
+    expect(idle.body.cancelled).toBe(false);
+    const card = (idle.body.snapshot as BackgroundTasksDashboardSnapshot).tasks.find(t => t.id === 'vault_import');
+    expect(card?.canCancel).toBe(false);
   });
 
   it('POST /api/system/tasks/maintenance/run triggers maintenance and records recent activity', async () => {

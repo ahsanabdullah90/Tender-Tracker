@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../server.js';
 import { db, initDatabase, upsertCompany } from '../../src/server/db/index.js';
 import { createRuntimeContext } from '../../src/server/runtime/context.js';
+import { resetVaultImportJobForTests } from '../../src/server/runtime/vaultImportJob.js';
 
 describe('Phase 1A Firm Vault readiness & bulk import API routes', () => {
   const app = createApp(createRuntimeContext());
@@ -17,6 +18,7 @@ describe('Phase 1A Firm Vault readiness & bulk import API routes', () => {
     db.prepare('DELETE FROM knowledge_base_chunks').run();
     db.prepare('DELETE FROM knowledge_base_items').run();
     db.prepare('DELETE FROM companies').run();
+    resetVaultImportJobForTests();
   });
 
   afterEach(() => {
@@ -47,9 +49,30 @@ describe('Phase 1A Firm Vault readiness & bulk import API routes', () => {
     tempDirs.push(dir);
     fs.writeFileSync(path.join(dir, 'SECP_Certificate.txt'), 'SECP Incorporation No: 0099881');
 
+    const previewRes = await request(app)
+      .post('/api/vault/import-folder/preview')
+      .send({ folderPath: dir, companyId: comp.id });
+    expect(previewRes.status).toBe(200);
+    expect(previewRes.body).toMatchObject({ supportedFiles: 1, newFiles: 1, willImport: 1, perRunCap: 50 });
+    expect((await request(app).post('/api/vault/import-folder/preview').send({ folderPath: 'relative' })).status).toBe(
+      400
+    );
+
     const okRes = await request(app).post('/api/vault/import-folder').send({ folderPath: dir, companyId: comp.id });
-    expect(okRes.status).toBe(200);
+    expect(okRes.status).toBe(202);
     expect(okRes.body.success).toBe(true);
-    expect(okRes.body.importedFiles).toBe(1);
+    expect(okRes.body.job.status).toBe('running');
+
+    let status = await request(app).get('/api/vault/import-folder/status');
+    for (let i = 0; i < 300 && status.body.status === 'running'; i++) {
+      await new Promise(r => setTimeout(r, 10));
+      status = await request(app).get('/api/vault/import-folder/status');
+    }
+    expect(status.body.status).toBe('done');
+    expect(status.body.importedFiles).toBe(1);
+    expect(status.body.result.cancelled).toBe(false);
+
+    const cancelRes = await request(app).post('/api/vault/import-folder/cancel');
+    expect(cancelRes.body.cancelled).toBe(false); // nothing is running any more
   });
 });

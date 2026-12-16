@@ -301,4 +301,51 @@ describe('BackgroundTasksScreen', () => {
       );
     });
   });
+
+  it('shows Cancel on the running Firm Vault import card and stops it', async () => {
+    const user = userEvent.setup();
+    const importing: BackgroundTasksDashboardSnapshot = {
+      ...mockSnapshot,
+      tasks: [
+        ...mockSnapshot.tasks,
+        {
+          id: 'vault_import',
+          title: 'Firm Vault Folder Import',
+          subtitle: 'Reads documents from a Firm Vault folder',
+          state: 'running',
+          stateLabel: 'Importing',
+          summary: 'Importing 3 of 10 file(s)',
+          cadence: 'On demand (Firm Vault)',
+          lastRunAt: null,
+          error: null,
+          progress: { mode: 'determinate', current: 3, total: 10, unit: 'files', label: '3 of 10 files' },
+          metrics: [],
+          canRunNow: false,
+          canCancel: true
+        }
+      ]
+    };
+    const calls: string[] = [];
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      calls.push(`${init?.method ?? 'GET'} ${url}`);
+      const body = url.endsWith('/cancel') ? { success: true, cancelled: true, snapshot: importing } : importing;
+      return new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    }) as typeof fetch;
+
+    render(
+      <ToastProvider>
+        <BackgroundTasksScreen
+          scanStatus={idleScan}
+          onRunQuickScan={vi.fn()}
+          onRunDeepScan={vi.fn()}
+          onOpenTender={vi.fn()}
+        />
+      </ToastProvider>
+    );
+    const card = await screen.findByTestId('task-card-vault_import');
+    expect(card).toHaveTextContent('Importing 3 of 10 file(s)');
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(calls).toContain('POST /api/system/tasks/vault_import/cancel');
+  });
 });

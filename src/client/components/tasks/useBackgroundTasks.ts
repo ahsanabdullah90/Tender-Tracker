@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { BackgroundTasksDashboardSnapshot, RunnableBackgroundTaskId } from '../../../shared/backgroundTasks';
+import type {
+  BackgroundTasksDashboardSnapshot,
+  CancellableBackgroundTaskId,
+  RunnableBackgroundTaskId
+} from '../../../shared/backgroundTasks';
 import type { ScanStatus } from '../../../shared/types';
 import { errorMessageOf, useToast } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
@@ -92,6 +96,25 @@ export function useBackgroundTasks(scanStatus: ScanStatus) {
     [toast]
   );
 
+  const cancelTask = useCallback(
+    async (taskId: CancellableBackgroundTaskId) => {
+      try {
+        const res = await apiMutate<{
+          cancelled: boolean;
+          reason?: string;
+          snapshot: BackgroundTasksDashboardSnapshot;
+        }>(`/api/system/tasks/${taskId}/cancel`, 'POST');
+        if (!mountedRef.current) return;
+        setSnapshot(res.snapshot);
+        if (res.cancelled) toast.info('Stopping after the current item');
+        else if (res.reason) toast.info(res.reason);
+      } catch (err) {
+        toast.error(errorMessageOf(err, 'Could not stop the task'));
+      }
+    },
+    [toast]
+  );
+
   const retryFailedJob = useCallback(
     async (jobId: string) => {
       setBusyJobId(jobId);
@@ -132,6 +155,7 @@ export function useBackgroundTasks(scanStatus: ScanStatus) {
     busyJobId,
     refresh,
     runTask,
+    cancelTask,
     retryFailedJob,
     dismissFailedJob
   };
