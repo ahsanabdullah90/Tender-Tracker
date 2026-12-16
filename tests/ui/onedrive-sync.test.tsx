@@ -29,6 +29,8 @@ function makeStatus(overrides: Partial<OneDriveSyncStatus> = {}): OneDriveSyncSt
     },
     updateAvailable: true,
     rollbackCount: 2,
+    pushWouldReplaceNewer: false,
+    bidFoldersOnOtherPc: null,
     ...overrides
   };
 }
@@ -107,5 +109,43 @@ describe('OneDriveSyncSection UI', () => {
       );
       expect(screen.getByRole('button', { name: 'Reload now' })).toBeInTheDocument();
     });
+  });
+
+  it('asks before replacing a newer snapshot from the other PC, then forces the push', async () => {
+    const user = userEvent.setup();
+    const status = makeStatus({ pushWouldReplaceNewer: true, autoPushOnScan: true, bidFoldersOnOtherPc: 'HOME-PC' });
+    const pushBodies: string[] = [];
+
+    vi.spyOn(global, 'fetch').mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/api/sync/onedrive/push' && init?.method === 'POST') {
+        pushBodies.push(String(init.body));
+        if (pushBodies.length === 1) {
+          return {
+            ok: false,
+            status: 409,
+            json: async () => ({ code: 'SYNC_REMOTE_NEWER', needsConfirmation: true, message: 'HOME-PC pushed later.' })
+          } as unknown as Response;
+        }
+        return {
+          ok: true,
+          json: async () => ({ success: true, manifest: status.remoteManifest, sizeBytes: 1000, pruned: [], status })
+        } as unknown as Response;
+      }
+      return { ok: true, json: async () => status } as unknown as Response;
+    });
+
+    render(<OneDriveSyncSection onMessage={vi.fn()} onReload={vi.fn().mockResolvedValue(undefined)} />);
+
+    expect(await screen.findByText(/Auto-push is paused until you pull it/i)).toBeInTheDocument();
+    expect(screen.getByText(/OneDrive bid folders run on HOME-PC/i)).toBeInTheDocument();
+    expect(screen.getByText('Not synced yet')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Push snapshot to OneDrive' }));
+    expect(await screen.findByText("Replace the other PC's snapshot?")).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Push & replace' }));
+    await waitFor(() =>
+      expect(pushBodies).toEqual([JSON.stringify({ force: false }), JSON.stringify({ force: true })])
+    );
   });
 });
