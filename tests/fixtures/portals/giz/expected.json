@@ -1,10 +1,10 @@
 {
   "portalId": "giz",
-  "url": "https://www.giz.de/en/workingwithgiz/bidding_procurement.html",
-  "capturedAt": "2026-11-10",
-  "items": 0,
-  "rawItems": 0,
+  "url": "https://ausschreibungen.giz.de/Satellite/company/welcome.do",
+  "capturedAt": "2026-12-16",
+  "items": 3,
+  "rawItems": 3,
   "hitlRequired": false,
-  "withClosingDate": 0,
+  "withClosingDate": 3,
   "withAttachments": 0
 }

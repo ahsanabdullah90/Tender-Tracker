@@ -39,6 +39,14 @@ import {
 } from './scraperUtils.js';
 import { asErrorLike, type ErrorLike } from '../../shared/errors.js';
 
+/** Wait for a retry after a timed-out portal fetch (D7-7); the first try keeps the normal 25 s. */
+const RETRY_TIMEOUT_MS = 45000;
+
+/** The fetch wait for a retry: double the first wait, at least 45 s. */
+export function retryTimeoutMs(firstTryMs?: number): number {
+  return Math.max((firstTryMs ?? 25000) * 2, RETRY_TIMEOUT_MS);
+}
+
 /**
  * Scrapes a portal via Playwright headless (if tier === 'playwright') with fallback to tolerant HTTP/Cheerio (Bug B1),
  * enhanced with Self-Healing Phase 2 (Adaptive AI Layout Extraction) and strictly gated Phase 3 (Auto-Healer on dead links only).
@@ -110,9 +118,11 @@ export async function scrapePortal(
 
   if (html === null) {
     const maxRetries = 2;
+    // A portal that timed out (AJK, FDE on 16 Dec) is retried with a longer wait before the run counts as failed (D7-7).
+    let attemptTimeoutMs = htmlTimeoutMs;
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       try {
-        const fetched = await fetchHtmlSmart(portal.tendersUrl, portal.sessionCookies, htmlTimeoutMs, activePorts);
+        const fetched = await fetchHtmlSmart(portal.tendersUrl, portal.sessionCookies, attemptTimeoutMs, activePorts);
         html = fetched.html;
         if (fetched.cookies) responseCookies = fetched.cookies;
         if (fetched.finalUrl && fetched.finalUrl !== portal.tendersUrl) {
@@ -128,6 +138,7 @@ export async function scrapePortal(
         if (isTimeout && attempt < maxRetries) {
           // Short waits: real outages are handled by the network monitor, not by holding a scan slot (SCR-5).
           const backoffMs = attempt === 0 ? 3000 : 10000;
+          attemptTimeoutMs = retryTimeoutMs(htmlTimeoutMs);
           console.log(
             `[Crawler] Timed out fetching ${portal.id}, retrying attempt ${attempt + 1}/${maxRetries} after backoff...`
           );

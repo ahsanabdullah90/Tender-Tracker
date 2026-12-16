@@ -94,7 +94,7 @@ export function getRetentionRuntimeState(): {
  * Runs the automated lifecycle retention daemon
  */
 export function runRetentionCycle(
-  options: { dryRun?: boolean; forceAll?: boolean; graceDays?: number } = {}
+  options: { dryRun?: boolean; forceAll?: boolean; graceDays?: number; scheduled?: boolean } = {}
 ): RetentionReport {
   const isDryRun = Boolean(options.dryRun);
   const enabled = getAppSetting('retention_auto_clean') !== 'false';
@@ -222,9 +222,12 @@ export function runRetentionCycle(
     }
 
     // 6. Reconcile dossiers on disk with DB
+    // D4-3: the scheduled 5-minute cycle checks every document file hourly, or at once after it slimmed or removed tenders
+    const filesChanged = report.slimmedCount + report.expiredDeletedCount + report.passedRetiredCount > 0;
     report.reconcileResult = reconcileDossiers({
       dryRun: isDryRun,
-      graceMinutes: 60
+      graceMinutes: 60,
+      ...(options.scheduled && !filesChanged ? { fileCheckEveryMs: 60 * 60 * 1000 } : {})
     });
 
     // Save last run metadata

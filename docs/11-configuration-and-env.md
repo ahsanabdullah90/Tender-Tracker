@@ -80,7 +80,7 @@ C:\Tender_Tracker/
     tender_tracker.db       # Primary SQLite database
     tender_tracker.db-wal   # Write-Ahead Log buffer
     tender_tracker.db-shm   # Shared memory index
-    backups/                # Compact *_bundle.zip backups (7 days / 4 weeks / 6 months), manual ones, and safety/ (safety copies, 90 days, at most 10)
+    backups/                # Compact *_bundle.zip backups (7 days / 4 weeks / 6 months), manual ones, and safety/ (safety copies, 30 days, at most 5)
     dossiers/               # Cached bidding documents (PDFs, images, docs); <tenderId>/alert-screenshots/<alertId>.png holds Alerts portal screenshots
     firm-vault/             # Firm Vault reference documents, letterheads and logos per company
     proposals/              # Generated proposal packs, working copies and submitted snapshots
@@ -94,7 +94,7 @@ C:\Tender_Tracker/
   dist/                     # Built Vite client bundle (served by Express in production)
   dist-server/              # Compiled server bundle (dist-server/server.mjs)
   public/                   # Brand logos (public/brand/: logo-square, logo-landscape, logo-mark.svg vector sidebar mark), favicons, and web app manifest (public/manifest.webmanifest)
-  scripts/                  # Operational scripts (launch.cmd, tray-app.ps1, launch-desktop.vbs, seed-sample.ts, backup-safety.ts (`npm run backup:safety -- <label>`: labelled safety copy of the live data in `data/backups/safety/`, `docs/07`), verify.ts (parallel `npm run verify` runner), time-sweep.ts (`npm run test:timesweep -- <days>`, `docs/08`), probe-portals.ts, capture-portal-fixture.ts, create-desktop-shortcut.ps1, install-startup-task.ps1, agent-board.ts + agent-board/ (`npm run board`), agent-board-notion.ts (run by GitHub); see Agent work board below)
+  scripts/                  # Operational scripts (launch.cmd, tray-app.ps1, launch-desktop.vbs, seed-sample.ts, backup-safety.ts (`npm run backup:safety -- <label>`: labelled safety copy of the live data in `data/backups/safety/`, `docs/07`), report-value-filtered.ts (`npm run report:value-filtered`: read-only list of listings filtered out for a value of PKR 25M or less, D-3c), verify.ts (parallel `npm run verify` runner), time-sweep.ts (`npm run test:timesweep -- <days>`, `docs/08`), probe-portals.ts, capture-portal-fixture.ts, create-desktop-shortcut.ps1, install-startup-task.ps1, agent-board.ts + agent-board/ (`npm run board`), agent-board-notion.ts (run by GitHub); see Agent work board below)
   .githooks/                # Git hooks for the agent work board, switched on by `npm install` (`prepare` sets core.hooksPath)
   tests/visual/screenshots/ # Resolution screenshots + summary.json from npm run test:visual (gitignored)
   src/                      # Application source code
