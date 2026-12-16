@@ -1,5 +1,6 @@
 import {
   getTenderById,
+  invalidateGenericFitScore,
   updateTenderFields,
   setTenderProvenance,
   markDocumentJobsDoneForUrls,
@@ -16,6 +17,7 @@ import { getPortalFileCode } from '../services/dossierStore.js';
 import { DocumentExtractionResult } from '../services/documentExtractor.js';
 import { applyDocumentResultToTender } from '../services/documentApply.js';
 import { defaultBidFolderSync } from '../services/bidFolderSync.js';
+import { refreshTenderSummary } from '../services/tenderSummary.js';
 import { summarizeTenderTextWithAI, hasTextAiEngine } from '../services/ocrService.js';
 import { tryConsumeDailyAiText } from '../services/ingestBudget.js';
 import { normalizeExtractedDate, formatClosingDate } from '../domain/dateParser.js';
@@ -306,7 +308,10 @@ export async function analyzeTenderById(
     warnPrefix: 'Analyze'
   });
   if (readOutcome.appliedAny) {
-    return readOutcome.expired ? null : getTenderById(tender.id);
+    if (readOutcome.expired) return null;
+    await refreshTenderSummary(tender.id).catch(err => reportIgnoredError('Summary', err));
+    invalidateGenericFitScore(tender.id);
+    return getTenderById(tender.id);
   }
 
   // 3. Fallback: summarize detail page text (or existing title/description) with Text AI (DeepSeek / Gemini). A
@@ -339,6 +344,8 @@ export async function analyzeTenderById(
         replaceDescription: true,
         allowAutoExpire: false
       });
+      await refreshTenderSummary(tender.id).catch(err => reportIgnoredError('Summary', err));
+      invalidateGenericFitScore(tender.id);
       return getTenderById(tender.id);
     }
   }

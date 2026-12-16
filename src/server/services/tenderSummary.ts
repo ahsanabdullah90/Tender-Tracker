@@ -7,8 +7,10 @@
  * left out first, with no AI (`domain/tenderSourceFilter.ts`); when nothing is left, the listing is used.
  */
 import {
+  getSummaryCandidateById,
   getTenderSummaryText,
   getTendersNeedingSummary,
+  invalidateGenericFitScore,
   isAiToolCallAllowedNow,
   isAiToolEnabled,
   saveTenderSummary,
@@ -122,11 +124,42 @@ async function summarizeWithAi(
 }
 
 /** Saves the Summary from the listing fields; a brief read from files that were all left out is not used. */
-function saveListingSummary(tender: SummaryCandidate, junkOnly: boolean, note: string | null): boolean {
+function saveListingSummary(tender: SummaryCandidate, junkOnly: boolean, note: string | null): TenderSummary | null {
   const listing = buildListingSummary(junkOnly ? { ...tender, bid_brief: null } : tender);
-  if (!listing) return false;
-  saveTenderSummary(tender.id, note ? { ...listing, sourceNote: note } : listing, tender.textChars);
-  return true;
+  if (!listing) return null;
+  const finalSummary = note ? { ...listing, sourceNote: note } : listing;
+  saveTenderSummary(tender.id, finalSummary, tender.textChars);
+  return finalSummary;
+}
+
+/**
+ * Rebuilds one tender's structured Summary immediately (e.g. after manual Extract with AI) using
+ * the AI when available and enough text exists, or the updated listing/BidBrief fields otherwise.
+ */
+export async function refreshTenderSummary(tenderId: string): Promise<TenderSummary | null> {
+  const candidate = getSummaryCandidateById(tenderId);
+  if (!candidate) return null;
+  const sources = summarySources(candidate);
+  const nowMs = Date.now();
+  if (aiAvailable(nowMs) && sources.text.length >= SUMMARY_MIN_SOURCE_CHARS) {
+    let result = await summarizeWithAi(candidate, sources.text, () => undefined);
+    if (result.notATender && sources.tenderOnlyText.length >= SUMMARY_MIN_SOURCE_CHARS) {
+      result = await summarizeWithAi(candidate, sources.tenderOnlyText, () => undefined);
+    }
+    if (result.summary) {
+      const saved = sources.note ? { ...result.summary, sourceNote: sources.note } : result.summary;
+      saveTenderSummary(candidate.id, saved, candidate.textChars);
+      invalidateGenericFitScore(candidate.id);
+      return saved;
+    }
+    if (result.notATender) {
+      return saveListingSummary(candidate, false, AI_SAID_NOT_A_TENDER);
+    }
+  }
+  if (candidate.textChars >= SUMMARY_MIN_SOURCE_CHARS && sources.text.length < SUMMARY_MIN_SOURCE_CHARS) {
+    return saveListingSummary(candidate, sources.junkOnly, sources.note ?? TOO_LITTLE_TEXT);
+  }
+  return saveListingSummary(candidate, sources.junkOnly, sources.junkOnly ? sources.note : null);
 }
 
 /**
@@ -160,6 +193,7 @@ export async function runTenderSummaries(
             sources.note ? { ...result.summary, sourceNote: sources.note } : result.summary,
             tender.textChars
           );
+          invalidateGenericFitScore(tender.id);
           report.fromAi++;
           continue;
         }

@@ -1,4 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
+import { db, getTenderById, initDatabase, saveTenderSummary } from '../../src/server/db/index.js';
+import { refreshTenderSummary } from '../../src/server/services/tenderSummary.js';
 import {
   SUMMARY_WORD_CAP,
   buildListingSummary,
@@ -128,5 +130,45 @@ describe('structured tender Summary (SUM-1)', () => {
     expect(isDownloadableCandidateUrl('https://www.punjab-zameen.gov.pk')).toBe(false);
     expect(isDownloadableCandidateUrl('https://example.gov.pk/files/rfp.pdf')).toBe(true);
     expect(isDownloadableCandidateUrl('https://example.gov.pk/?download=12')).toBe(true);
+  });
+
+  describe('refreshTenderSummary', () => {
+    beforeEach(() => {
+      initDatabase();
+      db.prepare('DELETE FROM tenders WHERE id = ?').run('sum-refresh-1');
+    });
+
+    it('replaces a stale listing summary after description is populated and invalidates generic fit', async () => {
+      db.prepare(
+        `INSERT INTO tenders (id, canonical_id, title, organization, portal_id, portal_name, direct_url, description, pipeline_status, fit_score, fit_reason, fit_checked_at)
+         VALUES ('sum-refresh-1', 'sum-refresh-1', 'E Tender Notice', 'Worker Welfare School', 'punjab_eproc', 'Punjab PPRA', 'https://eproc.punjab.gov.pk/1', '', 'New Opportunity', 40, 'Title is generic; work scope unknown.', '2026-12-15 08:00:00')`
+      ).run();
+      saveTenderSummary(
+        'sum-refresh-1',
+        {
+          scope: 'E Tender Notice.',
+          buyer: 'Worker Welfare School',
+          location: 'Gujrat',
+          keyDates: [],
+          whoCanBid: [],
+          money: [],
+          howToBid: [],
+          documents: [],
+          source: 'listing',
+          generatedAt: '2026-12-15T06:00:00.000Z'
+        },
+        0
+      );
+
+      db.prepare('UPDATE tenders SET description = ? WHERE id = ?').run(
+        'Hiring of transport services for pick-and-drop facility for students across 16 routes.',
+        'sum-refresh-1'
+      );
+
+      const refreshed = await refreshTenderSummary('sum-refresh-1');
+      expect(refreshed?.scope).toContain('Hiring of transport services');
+      const row = getTenderById('sum-refresh-1')!;
+      expect(row.structured_summary?.scope).toContain('Hiring of transport services');
+    });
   });
 });

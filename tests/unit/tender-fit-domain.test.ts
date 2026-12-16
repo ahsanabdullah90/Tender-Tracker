@@ -89,4 +89,23 @@ describe('Tender fit: listing fields (MATCH-10)', () => {
     expect(isAlwaysKept(tender(['Solar'], ['net metering']), tracks)).toBe(true);
     expect(isAlwaysKept(tender(['Solar'], ['solar']), tracks)).toBe(false);
   });
+
+  it('falls back to summary_scope and extracted_text when title is generic and description is empty', () => {
+    const fromSummary = fitFields({
+      title: 'E Tender Notice',
+      organization: 'Worker Welfare Higher Secondary School Boys Gujrat',
+      description: '',
+      summary_scope: 'Hiring of transport services for pick-and-drop facility for students across 16 routes.'
+    });
+    expect(fromSummary.scope).toContain('Hiring of transport services');
+
+    const fromExtracted = fitFields({
+      title: 'E Tender Notice',
+      organization: 'Worker Welfare Higher Secondary School Boys Gujrat',
+      description: '',
+      summary_scope: null,
+      extracted_text: 'BID DOCUMENT Hiring of Transport Services for the Years 2026-2027 & 2027-2028'
+    });
+    expect(fromExtracted.scope).toContain('Hiring of Transport Services');
+  });
 });

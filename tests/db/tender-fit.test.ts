@@ -10,10 +10,13 @@ import {
   getFitLastRun,
   getFitMonthSpendUsd,
   getTenderById,
+  getTendersAwaitingFit,
   initDatabase,
+  invalidateGenericFitScore,
   recordAiUsage,
   resetFitChecks,
   saveDomainTrack,
+  saveTenderFit,
   setAppSetting,
   setFitProfile
 } from '../../src/server/db/index.js';
@@ -304,5 +307,37 @@ describe('AI tender fit check (MATCH-10)', () => {
     });
     expect(getFitMonthSpendUsd()).toBeGreaterThan(3);
     expect((await runTenderFitCheck({ force: true })).checked).toBe(1);
+  });
+
+  it('reads extracted_text/summary_scope and invalidates generic unknown-scope fit verdicts', () => {
+    addTender('fit-generic', 'E Tender Notice', {
+      description: '',
+      extracted_text: 'BID DOCUMENT Hiring of Transport Services for Students 2026-2028',
+      structured_summary: JSON.stringify({ scope: 'Hiring of student transport services.', source: 'documents' })
+    });
+    const awaiting = getTendersAwaitingFit(10).find(t => t.id === 'fit-generic');
+    expect(awaiting?.extracted_text).toContain('Hiring of Transport Services');
+    expect(awaiting?.summary_scope).toBe('Hiring of student transport services.');
+
+    saveTenderFit(
+      'fit-generic',
+      {
+        score: 40,
+        reason: "Title is generic; a boys' school issuer but work scope unknown.",
+        sector: 'Education',
+        workType: 'Other'
+      },
+      true
+    );
+    expect(invalidateGenericFitScore('fit-generic')).toBe(true);
+    expect(getTenderById('fit-generic')?.fit_checked_at).toBeNull();
+
+    addTender('fit-clear-2', 'Hiring of Training Service Providers', {
+      fit_score: 85,
+      fit_reason: 'Matches TVET training work.',
+      fit_checked_at: '2026-12-15 08:00:00'
+    });
+    expect(invalidateGenericFitScore('fit-clear-2')).toBe(false);
+    expect(getTenderById('fit-clear-2')?.fit_checked_at).toBe('2026-12-15 08:00:00');
   });
 });
