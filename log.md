@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-16T10:21:31Z release Claude `2026-12-16-1005-claude-worker-3-c3-tidy-ups-f-10-checkl`: Worker 3: C3 tidy-ups (F-10 checklist wording, F-11, D7-17, F2-7) (branch w3/c3-tidyups) (merged into main)
 - 2026-12-16T10:17:14Z claim Claude `2026-12-16-1017-claude-worker-1-phase-1b-automated-rfp`: Worker 1: Phase 1B automated RFP eligibility and JV gate (branch w1/p1b-eligibility) [src/server/db/schema.ts, src/server/domain/eligibilityGate.ts, src/server/services/eligibilityService.ts, src/server/runtime/eligibilityWorker.ts, src/server/db/repositories/eligibilityRepo.ts, src/server/routes/tenderEligibilityRoutes.ts, src/shared/eligibility.ts, src/shared/aiTools.ts, src/client/components/inbox, tests/unit/eligibility, tests/db/eligibility, tests/api/eligibility, tests/ui/eligibility]
 - 2026-12-16T10:16:25Z claim Claude `2026-12-16-1016-claude-merging-c3`: merging C3 (branch merge-lock) [main-merge]
 - 2026-12-16T10:16:12Z release Claude `2026-12-16-1010-claude-merging-c2`: merging C2 (branch merge-lock)
