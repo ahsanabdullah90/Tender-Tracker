@@ -25,10 +25,14 @@ export function ProposalDraftPreviewDialog({ draftId, title, kinds, onClose }: P
   const [preview, setPreview] = useState<ProposalDraftPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
+  const chooseKind = (next: ProposalDraftFileKind) => {
+    setKind(next);
     setPreview(null);
     setError(null);
+  };
+
+  useEffect(() => {
+    let cancelled = false;
     apiJson<{ preview: ProposalDraftPreview }>(`/api/proposals/drafts/${draftId}/preview?kind=${kind}`)
       .then(res => {
         if (!cancelled) setPreview(res.preview);
@@ -63,7 +67,7 @@ export function ProposalDraftPreviewDialog({ draftId, title, kinds, onClose }: P
               size="sm"
               variant={k === kind ? 'primary' : 'secondary'}
               aria-pressed={k === kind}
-              onClick={() => setKind(k)}
+              onClick={() => chooseKind(k)}
             >
               {DRAFT_FILE_LABELS[k]}
             </Button>
