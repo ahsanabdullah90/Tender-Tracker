@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { DocumentQueueStatus, Tender } from '../../../shared/types';
+import { isDetailPageDiscoveryUrl } from '../../../shared/detailDiscovery';
 import { isDirectDocumentUrl } from '../../../shared/documentUtils';
 import { getPktDateKey } from '../../../shared/pktDate';
 import { asList } from '../../utils/format';
@@ -242,15 +243,5 @@ export function hasAutoFetchableDocuments(t: Tender): boolean {
   if (attUrls.some(u => typeof u === 'string' && /^https?:\/\//i.test(u))) return true;
   const directUrl = t.direct_url || '';
   if (isDirectDocumentUrl(directUrl)) return true;
-  if (/epms\.ppra\.gov\.pk\/public\/tenders\/tender-details\//i.test(directUrl)) return true;
-  if (/fde\.gov\.pk\/download\/[^/?#]+/i.test(directUrl) && !/\/download-category\//i.test(directUrl)) return true;
-  if (
-    (t.portal_id === 'brightspyre' || /brightspyre\.com/i.test(directUrl)) &&
-    /^https?:\/\/[^/]*brightspyre\.com\/jobs\/(?!(?:search|category|categories|alert|alerts|saved|applied|post|create)(?:\/|$|[?#]))[a-z0-9_-]{4,}\/?(?:[?#].*)?$/i.test(
-      directUrl
-    )
-  ) {
-    return true;
-  }
-  return false;
+  return isDetailPageDiscoveryUrl(directUrl, t.portal_id);
 }

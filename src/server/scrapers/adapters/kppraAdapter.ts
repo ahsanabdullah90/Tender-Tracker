@@ -2,6 +2,7 @@ import { KP_EPADS, extractSppraPublishedDocId, fetchSppraPublishedDocuments } fr
 import { calculateStringSimilarity, titlesAreDistinguishable } from '../../services/deduplicator.js';
 import { asErrorLike } from '../../../shared/errors.js';
 import { getPktDateKey } from '../../../shared/pktDate.js';
+import { isSppraDetailDiscoveryUrl } from '../../domain/detailDiscovery.js';
 import { scrapeKpPortal } from '../kpApi.js';
 import type { RawScrapedItem } from '../parserHelpers.js';
 import { scrapeSppraPortal } from '../sppraApi.js';
@@ -36,6 +37,7 @@ export function deduplicateKpLegacyAgainstEpads(
  */
 export const kppraAdapter: PortalAdapter = {
   portalIds: ['kppra'],
+  isDetailDiscoveryUrl: (url: string) => isSppraDetailDiscoveryUrl(url, 'kppra'),
   async scrapeListings(portal, ctx) {
     const timeoutMs = ctx.degradedMode ? 45000 : 20000;
     const epads = await scrapeSppraPortal(portal, {

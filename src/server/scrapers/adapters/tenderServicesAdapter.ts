@@ -2,6 +2,7 @@ import type { AnyNode } from 'domhandler';
 import * as cheerio from 'cheerio';
 import { isCorrigendumLabel, isImageUrl } from '../../../shared/documentUtils.js';
 import { formatClosingDate, parseDateString } from '../../domain/dateParser.js';
+import { isTenderServicesDetailDiscoveryUrl } from '../../domain/detailDiscovery.js';
 import { cleanHtmlText, RawScrapedItem, resolvePortalUrl } from '../parserHelpers.js';
 import { detectHtmlAccessBlock } from './guards.js';
 import type { AdapterFieldUpdates, PortalAdapter } from './types.js';
@@ -36,6 +37,7 @@ function extractAgencyFromRow($row: cheerio.Cheerio<AnyNode>): string {
 
 export const tenderServicesAdapter: PortalAdapter = {
   portalIds: ['tender_services'],
+  isDetailDiscoveryUrl: (url: string) => isTenderServicesDetailDiscoveryUrl(url, 'tender_services'),
 
   parseHtml($, portal) {
     const jobLinks = $('a#jobLink, a[id="jobLink"]');
