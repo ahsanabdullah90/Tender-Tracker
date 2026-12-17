@@ -132,10 +132,6 @@ export async function callAnthropicVisionExtraction(
   const resolved = resolveClaudeVisionConfig(params.toolId ?? 'vision_ocr');
   if (!resolved && !configOverride?.model) return null;
   const isTestProbe = Boolean(configOverride?.model);
-  if (!isTestProbe && isDailySpendCapReached()) {
-    console.warn('[ClaudeVision] Daily AI spend cap reached; skipping.');
-    return null;
-  }
   const apiKey = (configOverride?.apiKey ?? resolved?.apiKey)?.trim();
   const baseUrl = (configOverride?.baseUrl ?? resolved?.baseUrl ?? '').trim().replace(/\/+$/, '');
   const models = configOverride?.model?.trim() ? [configOverride.model.trim()] : (resolved?.candidateModels ?? []);
@@ -335,13 +331,13 @@ export async function callOpenAiVisionExtraction(
   const resolved = resolveOpenAiVisionConfig(params.toolId ?? 'vision_ocr');
   if (!resolved && !configOverride?.model) return null;
   const isTestProbe = Boolean(configOverride?.model);
-  if (!isTestProbe && isDailySpendCapReached()) {
-    console.warn('[OpenAIVision] Daily AI spend cap reached; skipping.');
-    return null;
-  }
   const apiKey = (configOverride?.apiKey ?? resolved?.apiKey)?.trim();
   const baseUrl = (configOverride?.baseUrl ?? resolved?.baseUrl ?? '').trim().replace(/\/+$/, '');
   const models = configOverride?.model?.trim() ? [configOverride.model.trim()] : (resolved?.candidateModels ?? []);
+  if (!isTestProbe && isDailySpendCapReached(models[0])) {
+    console.warn('[OpenAIVision] Daily AI spend cap reached; skipping.');
+    return null;
+  }
   const protocolOverride = configOverride?.protocol ?? resolved?.protocol;
   if (!apiKey || !baseUrl || models.length === 0) return null;
 

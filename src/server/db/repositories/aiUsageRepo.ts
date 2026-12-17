@@ -12,7 +12,7 @@ import { db } from '../connection.js';
 import type { AiSpendRow, AiUsageAggregateRow, AiUsageModelRow, AiUsageToolRow } from '../rowTypes.js';
 import { getAiDailySpendCapUsd } from './aiConfigRepo.js';
 import { getAppSetting } from './appSettingsRepo.js';
-import { getModelPricing } from '../../../shared/aiTools.js';
+import { getModelPricing, isClaudeModelId } from '../../../shared/aiTools.js';
 
 export { isWithinDeepSeekOffPeakUtc };
 
@@ -123,10 +123,22 @@ export function getTodayAiSpendUsd(pktDate: string = getPktDateKey()): number {
   return Number((row?.spend ?? 0).toFixed(6));
 }
 
-export function isDailySpendCapReached(pktDate: string = getPktDateKey()): boolean {
+/** Today's spend that counts toward the daily cap: everything except Claude, which has no cap (F2-25). */
+export function getTodayCappedSpendUsd(pktDate: string = getPktDateKey()): number {
+  const row = db
+    .prepare(
+      `SELECT COALESCE(SUM(estimated_cost_usd), 0) AS spend FROM ai_usage_logs WHERE pkt_date = ? AND LOWER(model) NOT LIKE 'claude-%'`
+    )
+    .get(pktDate) as AiSpendRow | undefined;
+  return Number((row?.spend ?? 0).toFixed(6));
+}
+
+/** True when DeepSeek and Gemini have used today's cap; a Claude model is never held back by it. */
+export function isDailySpendCapReached(model?: string | null, pktDate: string = getPktDateKey()): boolean {
+  if (isClaudeModelId(model)) return false;
   const cap = getAiDailySpendCapUsd();
   if (!(cap > 0)) return false;
-  return getTodayAiSpendUsd(pktDate) >= cap;
+  return getTodayCappedSpendUsd(pktDate) >= cap;
 }
 
 function toBucket(row: AiUsageAggregateRow | undefined): AiUsageBucket {

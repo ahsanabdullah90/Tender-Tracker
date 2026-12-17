@@ -10,6 +10,7 @@ import {
   getAiDailySpendCapUsd,
   getAiProcessingWindowConfig,
   getTodayAiSpendUsd,
+  getTodayCappedSpendUsd,
   hasTextAiKeyForTool,
   isAiToolEnabled,
   isAiOffPeakBatchOnly,
@@ -19,6 +20,7 @@ import {
   setAiDailySpendCapUsd,
   setAiOffPeakBatchOnly,
   setAiProcessingWindowConfig,
+  resolveTextAiConfigForTool,
   setAutoPrepareOnTrackEnabled
 } from '../db/index.js';
 import { getAppSetting, setAppSetting } from '../db/repositories/systemRepo.js';
@@ -120,8 +122,8 @@ function todayAiTextKey(): string {
  * Spends one Gemini text call (document cross-check, on-demand Analyze summary) from the daily
  * budget; false once it is used up (docs/16 C3).
  */
-export function tryConsumeDailyAiText(): boolean {
-  if (isDailySpendCapReached()) return false;
+export function tryConsumeDailyAiText(model?: string): boolean {
+  if (isDailySpendCapReached(model)) return false;
   const limit = intSetting('ingest_ai_text_calls_per_day', INGEST_DEFAULTS.aiTextCallsPerDay);
   const key = todayAiTextKey();
   const used = parseInt(getAppSetting(key) || '0', 10) || 0;
@@ -136,7 +138,9 @@ export function tryConsumeDailyAiText(): boolean {
  * budget. The budget is spent only when the first two hold.
  */
 export function tryStartAiTextCall(toolId: AiToolId, switchToolId: AiToolId = toolId): boolean {
-  return isAiToolEnabled(switchToolId) && hasTextAiKeyForTool(toolId) && tryConsumeDailyAiText();
+  if (!isAiToolEnabled(switchToolId) || !hasTextAiKeyForTool(toolId)) return false;
+  // A tool on Claude is not held back by the daily spend cap (F2-25).
+  return tryConsumeDailyAiText(resolveTextAiConfigForTool(toolId).candidateModels[0]);
 }
 
 export function getDailyAiTextUsage(): { used: number; limit: number } {
@@ -203,6 +207,8 @@ export interface IngestBudgetSettings {
   dailyKeywordUsed: number;
   dailySpendCapUsd: number;
   dailySpendUsd: number;
+  /** The part of today's spend that counts toward the cap: everything except Claude. */
+  dailyCappedSpendUsd: number;
   offPeakBatchOnly: boolean;
   isOffPeakNow: boolean;
   autoPrepareOnTrack: boolean;
@@ -230,6 +236,7 @@ export function getIngestBudgetSettings(): IngestBudgetSettings {
     dailyKeywordUsed: keyword.used,
     dailySpendCapUsd: getAiDailySpendCapUsd(),
     dailySpendUsd: getTodayAiSpendUsd(),
+    dailyCappedSpendUsd: getTodayCappedSpendUsd(),
     offPeakBatchOnly: isAiOffPeakBatchOnly(),
     isOffPeakNow: isWithinDeepSeekOffPeakUtc(),
     autoPrepareOnTrack: isAutoPrepareOnTrackEnabled(),
