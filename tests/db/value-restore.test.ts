@@ -54,6 +54,7 @@ describe('stored values that are real figures stand', () => {
       isDepositWorded('Rs. 2,361,293 (Total P-A per Bill of Quantities; bid security 5% call deposit/pay order)')
     ).toBe(false);
     expect(isDepositWorded('PKR 46,000 (pay order amount)')).toBe(true);
+    expect(isDepositWorded('PKR 25 million (security services contract)')).toBe(false);
   });
 
   it('keeps a bill-of-quantities total or approved cost filtered, and only reopens a deposit-worded value', () => {
@@ -123,5 +124,21 @@ describe('runValueRestore', () => {
     expect(value('repair')).toBeUndefined();
     const left = (db.prepare('SELECT id FROM filtered_tenders ORDER BY id').all() as { id: string }[]).map(r => r.id);
     expect(left).toEqual(['over3m', 'real', 'repair', 'small']);
+  });
+
+  it('restores for good (the sweep leaves it), and can be limited to one listing', async () => {
+    await runValueRestore({ apply: true, nowMs: NOW, readValue: reader, onlyId: 'big' });
+    const row = db.prepare('SELECT restored_at FROM tenders WHERE id = ?').get('big') as { restored_at: string | null };
+    expect(row.restored_at).not.toBeNull();
+    expect(value('blank')).toBeUndefined();
+    expect(db.prepare('SELECT COUNT(*) AS n FROM filtered_tenders').get()).toEqual({ n: 5 });
+  });
+
+  it('under_3m scope is a dry run that asks what the documents say, whatever the stored wording', async () => {
+    const rows = await runValueRestore({ apply: false, scope: 'under_3m', nowMs: NOW, readValue: reader });
+    expect(rows.map(r => r.id).sort()).toEqual(['big', 'blank', 'real', 'repair', 'small']);
+    expect(rows.find(r => r.id === 'real')?.decision).toMatchObject({ action: 'restore', valueLabel: null });
+    expect(rows.find(r => r.id === 'big')?.documentValue).toBe('PKR 120 million');
+    await expect(runValueRestore({ apply: true, scope: 'under_3m', nowMs: NOW, readValue: reader })).rejects.toThrow();
   });
 });

@@ -5,7 +5,8 @@ export type ValueKeepReason =
   'repair_maintenance' | 'expired' | 'no_keyword_match' | 'at_or_under_25m' | 'stored_value_stands';
 
 /** A stored value worded as a deposit (bid security, pay order, earnest money): the D-3 bug read these as the tender value. */
-const DEPOSIT_WORDING_RE = /bid\s*security|security|pay\s*order|earnest|deposit|guarantee|bank\s*draft/i;
+const DEPOSIT_WORDING_RE =
+  /bid\s*security|security\s*deposit|performance\s*security|pay\s*order|earnest|deposit|guarantee|bank\s*draft|\bcdr\b|call\s*deposit/i;
 
 const REAL_COST_WORDING_RE = /\bboq\b|bill\s+of\s+quantities|\btotal\b|\bapproved\b|\bestimated\b/i;
 
