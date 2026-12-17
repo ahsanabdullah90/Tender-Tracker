@@ -7,16 +7,29 @@ import {
   backfillExistingTenderDocumentJobs,
   getEarlierDeadlineReviewTenders,
   setTenderDeadline,
-  clearTenderReviewFlag
+  clearTenderReviewFlag,
+  getLastSuccessfulScanTimestamp,
+  isRestoreInProgress,
+  listBackups,
+  countAwaitingFit,
+  getFitEngine,
+  getAiProcessingWindowConfig,
+  planFitCall,
+  type FitEngine
 } from '../db/index.js';
 import { getAppSetting, setAppSetting } from '../db/repositories/systemRepo.js';
+import { isRotatingBackupName } from '../domain/backupPolicy.js';
 import { formatClosingDate } from '../domain/dateParser.js';
 import { findSubmissionDeadlines } from '../services/documentFieldExtractor.js';
 import { migrateDossierFilenames } from '../services/dossierStore.js';
 import { sweepRepublishedDuplicates } from '../services/republishedDuplicates.js';
 import { runFitProfileTuneUp } from '../services/fitProfileTuner.js';
-import { runTenderFitCheck, type FitChangeNotifier } from '../services/tenderFit.js';
-import { reportIgnoredError } from '../../shared/errors.js';
+import { getTenderFitRuntimeState, runTenderFitCheck, type FitChangeNotifier } from '../services/tenderFit.js';
+import { defaultNetworkMonitor, type NetworkMonitor } from '../services/networkMonitor.js';
+import { isWithinDeepSeekOffPeakUtc, type AiProcessingWindowConfig } from '../../shared/aiSchedule.js';
+import { getPktDateKey } from '../../shared/pktDate.js';
+import { asErrorLike, reportIgnoredError } from '../../shared/errors.js';
+import type { ScanDepth } from '../../shared/types.js';
 
 /**
  * Re-runs local deadline parsing on flagged `deadline_moved_earlier` tenders whose stored
@@ -110,4 +123,288 @@ export function runDocumentQueueStartupHygiene(): void {
   } catch (err) {
     console.warn('[Tender Tracker Scheduler] Document queue startup hygiene note:', err);
   }
+}
+
+export const DEFAULT_SCAN_INTERVAL_HOURS = 12;
+export const DEFAULT_DEEP_SCAN_INTERVAL_HOURS = 24;
+export const DAILY_BACKUP_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+export const STARTUP_MISSED_JOBS_DELAY_MS = 1500;
+
+export interface MissedScanDecision {
+  due: boolean;
+  depth: ScanDepth;
+  reason: 'no_previous_scan' | 'invalid_timestamp' | 'overdue' | 'up_to_date';
+  hoursSinceLastScan?: number;
+}
+
+export interface MissedBackupDecision {
+  due: boolean;
+  reason: 'no_backup' | 'invalid_timestamp' | 'prior_pkt_day' | 'older_than_24h' | 'up_to_date';
+}
+
+export interface MissedFitCheckDecision {
+  due: boolean;
+  pendingCount: number;
+  reason: 'pending_items' | 'up_to_date' | 'off' | 'not_connected' | 'busy' | 'backing_off' | 'waiting_for_offpeak';
+}
+
+export interface MissedJobOutcome {
+  triggered: boolean;
+  reason: string;
+  depth?: ScanDepth;
+  pendingCount?: number;
+  error?: string;
+}
+
+export interface MissedJobsLaunchReport {
+  skippedAll?: 'already_running' | 'restore_in_progress';
+  backup: MissedJobOutcome;
+  scan: MissedJobOutcome;
+  fitCheck: MissedJobOutcome;
+  scanPromise?: Promise<unknown>;
+}
+
+export interface MissedJobsLaunchDeps {
+  nowMs?: number;
+  intervalHours?: number;
+  deepIntervalHours?: number;
+  networkMonitor?: NetworkMonitor;
+  isScanning?: () => boolean;
+  isBusy?: () => boolean;
+  isRestoreInProgress?: () => boolean;
+  getLastFullScanAt?: () => string | null;
+  getLastDeepScanAt?: () => string | null;
+  getLastSuccessfulScanAt?: () => string | null;
+  getLatestDailyBackupAt?: (nowMs: number) => string | null;
+  countAwaitingFit?: () => number;
+  getFitEngine?: () => FitEngine;
+  getAiProcessingWindowConfig?: () => AiProcessingWindowConfig;
+  getTenderFitRuntimeState?: () => { running: boolean; retryAfterMs: number };
+  backupDatabase: () => Promise<unknown>;
+  startCrawlerScan: (portalId?: string, awaitCompletion?: boolean, opts?: { depth?: ScanDepth }) => Promise<unknown>;
+  runTenderFitCheck: () => Promise<unknown>;
+}
+
+/** True when no deep scan is recorded or the last deep scan is at least `deepIntervalHours` old. */
+export function isDeepScanDue(
+  lastDeepScanAt: string | null,
+  nowMs: number = Date.now(),
+  deepIntervalHours: number = DEFAULT_DEEP_SCAN_INTERVAL_HOURS
+): boolean {
+  if (!lastDeepScanAt) return true;
+  const lastDeepMs = Date.parse(lastDeepScanAt);
+  return !Number.isFinite(lastDeepMs) || (nowMs - lastDeepMs) / (1000 * 60 * 60) >= deepIntervalHours;
+}
+
+/** Evaluates whether a scheduled catch-up scan is due based on the full-scan clock (OPS-2 / R-3a). */
+export function evaluateMissedScan(opts: {
+  lastFullScanAt: string | null;
+  lastSuccessfulScanAt: string | null;
+  lastDeepScanAt: string | null;
+  nowMs?: number;
+  intervalHours?: number;
+  deepIntervalHours?: number;
+}): MissedScanDecision {
+  const nowMs = opts.nowMs ?? Date.now();
+  const intervalHours = opts.intervalHours ?? DEFAULT_SCAN_INTERVAL_HOURS;
+  const deepIntervalHours = opts.deepIntervalHours ?? DEFAULT_DEEP_SCAN_INTERVAL_HOURS;
+  const depth: ScanDepth = isDeepScanDue(opts.lastDeepScanAt, nowMs, deepIntervalHours) ? 'deep' : 'quick';
+  const lastScanStr = opts.lastFullScanAt || opts.lastSuccessfulScanAt;
+
+  if (!lastScanStr) {
+    return { due: true, depth, reason: 'no_previous_scan' };
+  }
+  const lastMs = Date.parse(lastScanStr);
+  if (!Number.isFinite(lastMs)) {
+    return { due: true, depth, reason: 'invalid_timestamp' };
+  }
+  const hoursSinceLastScan = (nowMs - lastMs) / (1000 * 60 * 60);
+  if (hoursSinceLastScan >= intervalHours) {
+    return { due: true, depth, reason: 'overdue', hoursSinceLastScan };
+  }
+  return { due: false, depth, reason: 'up_to_date', hoursSinceLastScan };
+}
+
+/** Evaluates whether today's PKT daily backup is missing or stale (> 24h or prior PKT day) (R-3a / G-21). */
+export function evaluateMissedDailyBackup(opts: {
+  latestDailyBackupAt: string | null;
+  nowMs?: number;
+}): MissedBackupDecision {
+  if (!opts.latestDailyBackupAt) {
+    return { due: true, reason: 'no_backup' };
+  }
+  const latestMs = Date.parse(opts.latestDailyBackupAt);
+  if (!Number.isFinite(latestMs)) {
+    return { due: true, reason: 'invalid_timestamp' };
+  }
+  const nowMs = opts.nowMs ?? Date.now();
+  if (nowMs - latestMs >= DAILY_BACKUP_MAX_AGE_MS) {
+    return { due: true, reason: 'older_than_24h' };
+  }
+  if (getPktDateKey(latestMs) !== getPktDateKey(nowMs)) {
+    return { due: true, reason: 'prior_pkt_day' };
+  }
+  return { due: false, reason: 'up_to_date' };
+}
+
+/** Returns the ISO timestamp of the newest non-safety rotating backup, or `null` if none exists. */
+export function getLatestDailyBackupTimestamp(nowMs: number = Date.now()): string | null {
+  try {
+    const backups = listBackups(nowMs);
+    const latest = backups.find(b => b.kind !== 'safety' && isRotatingBackupName(b.name));
+    return latest ? latest.created_at : null;
+  } catch (err) {
+    reportIgnoredError('Scheduler', err);
+    return null;
+  }
+}
+
+/** Evaluates whether the AI tender fit check should run at launch, respecting off-peak/schedule rules (R-3a / G-21). */
+export function evaluateMissedFitCheck(opts: {
+  pendingCount: number;
+  engine: FitEngine;
+  windowConfig: AiProcessingWindowConfig;
+  runtimeState: { running: boolean; retryAfterMs: number };
+  nowMs?: number;
+}): MissedFitCheckDecision {
+  const nowMs = opts.nowMs ?? Date.now();
+  if (opts.pendingCount <= 0) {
+    return { due: false, pendingCount: 0, reason: 'up_to_date' };
+  }
+  if (opts.engine.state !== 'ok') {
+    return { due: false, pendingCount: opts.pendingCount, reason: opts.engine.state };
+  }
+  if (opts.runtimeState.running) {
+    return { due: false, pendingCount: opts.pendingCount, reason: 'busy' };
+  }
+  if (nowMs < opts.runtimeState.retryAfterMs) {
+    return { due: false, pendingCount: opts.pendingCount, reason: 'backing_off' };
+  }
+  const plan = planFitCall(opts.engine, isWithinDeepSeekOffPeakUtc(nowMs), opts.windowConfig, nowMs);
+  if (!plan.allowed) {
+    return { due: false, pendingCount: opts.pendingCount, reason: 'waiting_for_offpeak' };
+  }
+  return { due: true, pendingCount: opts.pendingCount, reason: 'pending_items' };
+}
+
+/**
+ * R-3a / G-21: Runs any missed scheduled jobs on app launch (daily backup, scheduled scan, AI tender fit check).
+ * Runs backup before kicking off a scan so the daily snapshot does not collide with an active crawl,
+ * respects offline/degraded network, busy/restore guards, and DeepSeek off-peak / custom AI windows.
+ */
+export async function runMissedJobsAtLaunch(deps: MissedJobsLaunchDeps): Promise<MissedJobsLaunchReport> {
+  const nowMs = deps.nowMs ?? Date.now();
+  const checkRestore = deps.isRestoreInProgress ?? isRestoreInProgress;
+  if (checkRestore()) {
+    const skipped: MissedJobOutcome = { triggered: false, reason: 'restore_in_progress' };
+    return { skippedAll: 'restore_in_progress', backup: skipped, scan: skipped, fitCheck: skipped };
+  }
+
+  const netMonitor = deps.networkMonitor ?? defaultNetworkMonitor;
+  const isScanning = deps.isScanning ?? (() => false);
+  const isBusy = deps.isBusy ?? (() => isScanning() || checkRestore());
+
+  // 1. Daily backup catch-up (awaited before scan so it runs while idle and never collides with crawl)
+  let backupOutcome: MissedJobOutcome = { triggered: false, reason: 'up_to_date' };
+  try {
+    const latestBackupAt = (deps.getLatestDailyBackupAt ?? getLatestDailyBackupTimestamp)(nowMs);
+    const decision = evaluateMissedDailyBackup({ latestDailyBackupAt: latestBackupAt, nowMs });
+    if (!decision.due) {
+      backupOutcome = { triggered: false, reason: decision.reason };
+    } else if (isBusy()) {
+      backupOutcome = { triggered: false, reason: 'busy' };
+    } else {
+      console.log(`[Tender Tracker Scheduler] Catch-up daily backup due at launch (${decision.reason}).`);
+      try {
+        await deps.backupDatabase();
+        backupOutcome = { triggered: true, reason: decision.reason };
+      } catch (err) {
+        const msg = asErrorLike(err).message;
+        console.error('[Tender Tracker Scheduler] Launch catch-up backup error:', err);
+        backupOutcome = { triggered: true, reason: decision.reason, error: msg };
+      }
+    }
+  } catch (err) {
+    const msg = asErrorLike(err).message;
+    console.warn('[Tender Tracker Scheduler] Launch catch-up backup check failed:', err);
+    backupOutcome = { triggered: false, reason: 'error', error: msg };
+  }
+
+  // 2. Scheduled scan catch-up (non-blocking kick-off; scanPromise returned so health check can chain after it)
+  let scanOutcome: MissedJobOutcome = { triggered: false, reason: 'up_to_date' };
+  let scanPromise: Promise<unknown> | undefined;
+  try {
+    const decision = evaluateMissedScan({
+      lastFullScanAt: (deps.getLastFullScanAt ?? (() => getAppSetting('last_full_scan_at')))(),
+      lastSuccessfulScanAt: (deps.getLastSuccessfulScanAt ?? getLastSuccessfulScanTimestamp)(),
+      lastDeepScanAt: (deps.getLastDeepScanAt ?? (() => getAppSetting('last_deep_scan_at')))(),
+      nowMs,
+      intervalHours: deps.intervalHours,
+      deepIntervalHours: deps.deepIntervalHours
+    });
+    if (!decision.due) {
+      scanOutcome = { triggered: false, reason: decision.reason, depth: decision.depth };
+    } else if (isScanning() || checkRestore()) {
+      scanOutcome = { triggered: false, reason: 'busy', depth: decision.depth };
+    } else {
+      const net = netMonitor.getCachedStatus();
+      const canRun = netMonitor.canRunLightTask(net) && (decision.depth !== 'deep' || netMonitor.canRunHeavyTask(net));
+      if (!canRun) {
+        if (decision.depth === 'deep') netMonitor.setDeepScanPending(true);
+        console.log(
+          `[Tender Tracker Scheduler] Deferring launch catch-up ${decision.depth} scan while network is ${net.state}.`
+        );
+        scanOutcome = { triggered: false, reason: 'offline', depth: decision.depth };
+      } else {
+        const ageNote =
+          decision.hoursSinceLastScan !== undefined
+            ? `Last scan was ${decision.hoursSinceLastScan.toFixed(1)}h ago.`
+            : 'No previous scan recorded.';
+        console.log(`[Tender Tracker Scheduler] ${ageNote} Starting ${decision.depth} launch catch-up scan...`);
+        scanPromise = deps.startCrawlerScan(undefined, false, { depth: decision.depth });
+        scanPromise.catch(err => console.warn('[Tender Tracker Scheduler] Launch catch-up scan error:', err));
+        scanOutcome = { triggered: true, reason: decision.reason, depth: decision.depth };
+      }
+    }
+  } catch (err) {
+    const msg = asErrorLike(err).message;
+    console.warn('[Tender Tracker Scheduler] Launch catch-up scan check failed:', err);
+    scanOutcome = { triggered: false, reason: 'error', error: msg };
+  }
+
+  // 3. AI tender fit check catch-up (non-blocking kick-off when items await fit & window/network allow)
+  let fitOutcome: MissedJobOutcome = { triggered: false, reason: 'up_to_date', pendingCount: 0 };
+  try {
+    const decision = evaluateMissedFitCheck({
+      pendingCount: (deps.countAwaitingFit ?? countAwaitingFit)(),
+      engine: (deps.getFitEngine ?? getFitEngine)(),
+      windowConfig: (deps.getAiProcessingWindowConfig ?? getAiProcessingWindowConfig)(),
+      runtimeState: (deps.getTenderFitRuntimeState ?? getTenderFitRuntimeState)(),
+      nowMs
+    });
+    if (!decision.due) {
+      fitOutcome = { triggered: false, reason: decision.reason, pendingCount: decision.pendingCount };
+    } else if (checkRestore()) {
+      fitOutcome = { triggered: false, reason: 'busy', pendingCount: decision.pendingCount };
+    } else {
+      const net = netMonitor.getCachedStatus();
+      if (!netMonitor.canRunLightTask(net)) {
+        fitOutcome = { triggered: false, reason: 'offline', pendingCount: decision.pendingCount };
+      } else {
+        console.log(
+          `[Tender Tracker Scheduler] Catch-up AI tender fit check due at launch (${decision.pendingCount} awaiting).`
+        );
+        void deps
+          .runTenderFitCheck()
+          .catch(err => console.warn('[Tender Tracker Scheduler] Launch catch-up fit check error:', err));
+        fitOutcome = { triggered: true, reason: decision.reason, pendingCount: decision.pendingCount };
+      }
+    }
+  } catch (err) {
+    const msg = asErrorLike(err).message;
+    console.warn('[Tender Tracker Scheduler] Launch catch-up fit check evaluation failed:', err);
+    fitOutcome = { triggered: false, reason: 'error', error: msg };
+  }
+
+  return { backup: backupOutcome, scan: scanOutcome, fitCheck: fitOutcome, scanPromise };
 }
