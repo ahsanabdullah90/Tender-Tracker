@@ -17,7 +17,7 @@ Last updated: 2026-12-17 (version 1.9.0)
 
 ## Planned
 
-- **Shared detail-page discovery & docs cleanup (2026-12-17, branch `fix/shared-detail-discovery-and-docs`, awaiting merge):** extracts `src/shared/detailDiscovery.ts` so client auto-fetch and server ingest share one set of detail-URL predicates across all detail-page portals, wires `isDetailDiscoveryUrl` on `kppraAdapter.ts` and `tenderServicesAdapter.ts`, and archives completed Dec 12–17 items into `docs/archive/14-backlog-done.md`.
+- **Shared detail-page discovery & docs cleanup (2026-12-17, branch `fix/shared-detail-discovery-and-docs`, merged 2026-12-17, live after a restart):** extracts `src/shared/detailDiscovery.ts` so client auto-fetch and server ingest share one set of detail-URL predicates across all detail-page portals, wires `isDetailDiscoveryUrl` on `kppraAdapter.ts` and `tenderServicesAdapter.ts`, and archives completed Dec 12–17 items into `docs/archive/14-backlog-done.md`.
 - **Follow-up plan 2 (`docs/plans/2026-12-16-followups.md`):** `F2-10` AJK restore of `AJKPPRA-6775` and star `"exam printing"` (needs the app running), `F2-11` / wide-net chunk 4 live re-score (cut-off 60, keep ignore words), `F2-22` re-measure on 24 Dec, and the solar keep-words question for Ahsan.
 - **Open decisions & deferred checks:** exempt manual safety backups from pruning (recommended yes), make the GitHub repo private (`F-12`, recommended yes), `punjab_eproc` live subject-text check (portal timed out on 16–17 Dec probes), rename `Applied` → `Submitted` in OneDrive + run first OneDrive sync Push, and check CI green on `main`.
 

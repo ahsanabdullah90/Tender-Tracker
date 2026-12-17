@@ -130,7 +130,7 @@
 
 ### Version 1.9.0 (November 13 – December 17, 2026)
 
-- **Shared detail-page discovery & backlog tidy-up (December 17, 2026, branch `fix/shared-detail-discovery-and-docs`, awaiting merge)**:
+- **Shared detail-page discovery & backlog tidy-up (December 17, 2026, branch `fix/shared-detail-discovery-and-docs`, merged into `main` 2026-12-17)**:
   - **Shared detail-page URL predicates (`src/shared/detailDiscovery.ts`, `src/server/domain/detailDiscovery.ts`, `src/client/components/inbox/detailHelpers.ts`)**: moved all pure detail-page URL predicates (`isDetailPageDiscoveryUrl` and per-portal helpers) into `src/shared/detailDiscovery.ts`, re-exported them from `src/server/domain/detailDiscovery.ts`, wired `isDetailDiscoveryUrl` on `kppraAdapter.ts` and `tenderServicesAdapter.ts`, and updated `hasAutoFetchableDocuments` to call `isDetailPageDiscoveryUrl` so all detail-discovery portals auto-fetch consistently when opened in the Inbox. Tests: `tests/ui/detail-actions.test.tsx`, `tests/scraper/portal-adapters.test.ts`.
   - **Backlog & status cleanup (`STATUS.md`, `docs/14-active-backlog.md`, `docs/archive/14-backlog-done.md`, `docs/02-architecture-and-stack.md`)**: moved completed Dec 12–17 items into `docs/archive/14-backlog-done.md`, removed stale pre-D-2 restore warning from `STATUS.md`, and registered `detailDiscovery.ts` in `docs/02`.
 - **Detail Change history keys, BrightSpyre detail discovery & Windows taskbar icon (December 17, 2026, branch `fix/detail-keys-brightspyre-taskbar`, merged into `main` 2026-12-17)**:

@@ -12,7 +12,7 @@ The short version of this list is the root [`STATUS.md`](../STATUS.md); keep bot
 
 **Open now (code & follow-ups):**
 
-- **Shared detail-page discovery & docs cleanup (2026-12-17, branch `fix/shared-detail-discovery-and-docs`, awaiting merge):** extracts `src/shared/detailDiscovery.ts` so client auto-fetch (`detailHelpers.ts`) and server ingest (`domain/detailDiscovery.ts`) share one set of detail-URL predicates across all detail-page portals, wires `isDetailDiscoveryUrl` on `kppraAdapter.ts` and `tenderServicesAdapter.ts`, and archives completed Dec 12–17 items into [`archive/14-backlog-done.md`](./archive/14-backlog-done.md).
+- **Shared detail-page discovery & docs cleanup (2026-12-17, branch `fix/shared-detail-discovery-and-docs`, merged 2026-12-17):** extracts `src/shared/detailDiscovery.ts` so client auto-fetch (`detailHelpers.ts`) and server ingest (`domain/detailDiscovery.ts`) share one set of detail-URL predicates across all detail-page portals, wires `isDetailDiscoveryUrl` on `kppraAdapter.ts` and `tenderServicesAdapter.ts`, and archives completed Dec 12–17 items into [`archive/14-backlog-done.md`](./archive/14-backlog-done.md).
 - **Follow-up plan 2 ([`plans/2026-12-16-followups.md`](plans/2026-12-16-followups.md)):**
   - `F2-10` AJK: restore `AJKPPRA-6775` and star `"exam printing"` (needs the app running).
   - `F2-11` / wide-net chunk 4: take a safety backup, re-score live open/filtered tenders (keeping the 60 cut-off and ignore words), and check the Today **Finding good fits** card.
