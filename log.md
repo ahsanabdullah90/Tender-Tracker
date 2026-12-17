@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T08:56:58Z release Claude `2026-12-17-0852-claude-merging-planner-plan5-docs`: merging planner/plan5-docs (branch merge-lock)
 - 2026-12-17T08:56:43Z release Claude `2026-12-17-0849-claude-revert-p4-5-tests-and-add-plan-5`: Revert P4-5 tests and add Plan 5 planning docs (branch planner/plan5-docs) (merged into main)
 - 2026-12-17T08:52:40Z claim Claude `2026-12-17-0852-claude-merging-planner-plan5-docs`: merging planner/plan5-docs (branch merge-lock) [main-merge]
 - 2026-12-17T08:49:18Z claim Claude `2026-12-17-0849-claude-revert-p4-5-tests-and-add-plan-5`: Revert P4-5 tests and add Plan 5 planning docs (branch planner/plan5-docs) [tests docs STATUS.md]
