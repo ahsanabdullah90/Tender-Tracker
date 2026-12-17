@@ -418,6 +418,10 @@ export function ProposalStudioSection({ tender, onTenderUpdated }: ProposalStudi
           onCreateWorkingCopy={draftId => void handleCreateWorkingCopy(draftId)}
           onExportOneDrive={draft => void handleExportToOneDrive(draft)}
           onPromote={draft => void handlePromoteDraft(draft)}
+          onDraftDeleted={deletedMessage => {
+            setMessage(deletedMessage);
+            void load(tender.id);
+          }}
         />
       )}
 

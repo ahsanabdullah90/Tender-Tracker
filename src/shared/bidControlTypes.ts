@@ -71,3 +71,23 @@ export interface ProposalOneDriveExportResult {
     targetPath: string;
   }>;
 }
+/** Which file of a Proposal Studio draft an action works on (S-2). The server picks the path from the draft id. */
+export type ProposalDraftFileKind = 'docx' | 'working' | 'xlsx';
+
+export interface ProposalDraftPreview {
+  kind: ProposalDraftFileKind;
+  filename: string;
+  /** `docx` previews carry `html` (rebuilt from a short list of safe tags); `xlsx` previews carry `sheets`. */
+  format: 'docx' | 'xlsx';
+  html?: string;
+  sheets?: Array<{ name: string; rows: string[][] }>;
+  /** True when the preview was cut short (long document or big sheet). */
+  truncated: boolean;
+}
+
+export interface ProposalDraftDeleteResult {
+  /** Names of the draft's own files sent to the Recycle Bin. */
+  removedLocal: string[];
+  /** Names of unchanged copies of them removed from the OneDrive bid folder. */
+  removedOneDrive: string[];
+}
