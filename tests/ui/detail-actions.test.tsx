@@ -269,22 +269,39 @@ describe('Detail Change history key isolation & BrightSpyre auto-fetch', () => {
     expect(dupKeyErrors).toHaveLength(0);
   });
 
-  it('auto-fetches BrightSpyre alphanumeric detail pages until doc_fetch_status is complete', () => {
-    const slugTender = makeTender({
-      portal_id: 'brightspyre',
-      direct_url: 'https://resume.brightspyre.com/jobs/ywnb_IGsUj5BZQwqrUaaDZGpILwr',
-      doc_fetch_status: 'none'
-    });
-    expect(hasAutoFetchableDocuments(slugTender)).toBe(true);
-    expect(hasAutoFetchableDocuments({ ...slugTender, doc_fetch_status: 'complete' })).toBe(false);
-    expect(
-      hasAutoFetchableDocuments(
-        makeTender({
-          portal_id: 'brightspyre',
-          direct_url: 'https://resume.brightspyre.com/jobs?category=604',
-          doc_fetch_status: 'none'
-        })
-      )
-    ).toBe(false);
+  it('auto-fetches across all shared detail-discovery portals until doc_fetch_status is complete', () => {
+    const detailCases: Array<[string, string]> = [
+      ['brightspyre', 'https://resume.brightspyre.com/jobs/ywnb_IGsUj5BZQwqrUaaDZGpILwr'],
+      ['sppra', 'https://portalsindh.eprocure.gov.pk/#/?tender=EPADS-S-123&pdid=717352'],
+      ['kppra', 'https://portalkp.eprocure.gov.pk/#/?tender=EPADS-K-123&pdid=639253'],
+      ['bppra', 'https://bpptwo.vdc.services:9446/Reports/ViewTender.aspx?id=7788'],
+      ['gilgit', 'https://gbppra.gov.pk/procurementdetails/4512'],
+      ['undp', 'https://procurement-notices.undp.org/view_negotiation.cfm?nego_id=51781'],
+      ['ungm', 'https://www.ungm.org/Public/Notice/325518'],
+      ['worldbank', 'https://projects.worldbank.org/en/projects-operations/procurement-detail/OP00486928'],
+      ['kptevta', 'https://kptevta.gov.pk/tender-for-solar-equipment/'],
+      ['tender_services', 'https://tenderservice.pk/45678/solar-works'],
+      ['epms_ppra', 'https://epms.ppra.gov.pk/public/tenders/tender-details/TS001'],
+      ['fde', 'https://fde.gov.pk/download/procurement-of-furniture/']
+    ];
+
+    for (const [portalId, directUrl] of detailCases) {
+      const t = makeTender({ portal_id: portalId, direct_url: directUrl, doc_fetch_status: 'none' });
+      expect(hasAutoFetchableDocuments(t), portalId).toBe(true);
+      expect(hasAutoFetchableDocuments({ ...t, doc_fetch_status: 'complete' }), `${portalId}:complete`).toBe(false);
+    }
+
+    const nonDetailCases: Array<[string, string]> = [
+      ['brightspyre', 'https://resume.brightspyre.com/jobs?category=604'],
+      ['undp', 'https://procurement-notices.undp.org/index.cfm'],
+      ['ungm', 'https://www.ungm.org/Public/Notice'],
+      ['tender_services', 'https://tenderservice.pk']
+    ];
+    for (const [portalId, directUrl] of nonDetailCases) {
+      expect(
+        hasAutoFetchableDocuments(makeTender({ portal_id: portalId, direct_url: directUrl, doc_fetch_status: 'none' })),
+        `non-detail:${portalId}`
+      ).toBe(false);
+    }
   });
 });

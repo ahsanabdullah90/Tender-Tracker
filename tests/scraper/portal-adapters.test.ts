@@ -98,6 +98,11 @@ describe('PortalAdapter Registry & Specialized Connector Dispatch', () => {
     expect(
       isDetailPageDiscoveryUrl('https://portalsindh.eprocure.gov.pk/#/?tender=EPADS-S-123&pdid=717150', 'sppra')
     ).toBe(true);
+    expect(
+      isDetailPageDiscoveryUrl('https://portalkp.eprocure.gov.pk/#/?tender=EPADS-K-123&pdid=639253', 'kppra')
+    ).toBe(true);
+    expect(isDetailPageDiscoveryUrl('https://tenderservice.pk/45678/solar-works', 'tender_services')).toBe(true);
+    expect(isDetailPageDiscoveryUrl('https://tenderservice.pk', 'tender_services')).toBe(false);
     expect(isDetailPageDiscoveryUrl('https://gbppra.gov.pk/procurementdetails/4512', 'gilgit')).toBe(true);
     expect(isDetailPageDiscoveryUrl('https://example.gov.pk/notice.pdf', 'epms_ppra')).toBe(false);
   });
