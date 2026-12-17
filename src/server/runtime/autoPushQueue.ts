@@ -52,6 +52,11 @@ export class AutoPushQueue {
     this.maxDeferrals = options.maxDeferrals ?? 20;
   }
 
+  /** True while an automatic OneDrive push is queued or actively running. */
+  isActive(): boolean {
+    return this.running || this.pending;
+  }
+
   /** Asks for one push soon. Calls made while one is already waiting are merged into it. */
   request(): void {
     this.pending = true;

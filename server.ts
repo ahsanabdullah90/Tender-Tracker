@@ -7,11 +7,13 @@ import {
   queueKeywordRescore,
   hasPendingKeywordRescore,
   closeDatabase,
-  recoverInterruptedRestore
+  recoverInterruptedRestore,
+  isRestoreInProgress
 } from './src/server/db/index.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from './src/server/runtime/context.js';
 import { startBidFolderWorker, stopBidFolderWorker } from './src/server/runtime/bidFolderWorker.js';
 import { startAlertScreenshots, stopAlertScreenshots } from './src/server/runtime/alertScreenshots.js';
+import { startAutoShutdown, stopAutoShutdown } from './src/server/runtime/autoShutdown.js';
 import { initEmbeddingModel } from './src/server/domain/embeddingService.js';
 import { backfillModelEmbeddings, type EmbeddingBackfillReport } from './src/server/services/embeddingBackfill.js';
 import { createApiRouter } from './src/server/routes/index.js';
@@ -118,6 +120,7 @@ export async function startServer(ctx: RuntimeContext = getDefaultRuntimeContext
     ctx.setShutdownHandler(null);
     console.log('\n[Tender Tracker] Shutting down cleanly...');
     ctx.scheduler.stop();
+    stopAutoShutdown();
     stopBidFolderWorker();
     stopAlertScreenshots();
     // R-2: auto-push local changes to OneDrive on close unless a remote conflict exists.
@@ -163,6 +166,16 @@ export async function startServer(ctx: RuntimeContext = getDefaultRuntimeContext
   };
 
   ctx.setShutdownHandler(handleExit);
+  startAutoShutdown({
+    isBusy: () => ctx.scanState.isScanning() || ctx.scheduler.isBusy() || isRestoreInProgress(),
+    onShutdown: () => {
+      const handler = ctx.getShutdownHandler();
+      if (handler) {
+        console.log('[Tender Tracker] Scheduled auto-close time reached; shutting down cleanly...');
+        handler();
+      }
+    }
+  });
   process.on('SIGINT', handleExit);
   process.on('SIGTERM', handleExit);
 

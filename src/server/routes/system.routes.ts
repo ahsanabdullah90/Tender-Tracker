@@ -53,8 +53,14 @@ import {
   logFileQuerySchema,
   retentionSettingsSchema,
   fxRateSchema,
-  toastAlertsSchema
+  toastAlertsSchema,
+  schedulePowerSchema
 } from './systemSchemas.js';
+import {
+  getSchedulePowerSettings,
+  saveSchedulePowerSettings,
+  syncAutoStartWindowsTask
+} from '../runtime/autoShutdown.js';
 import { buildAiConnectionsSummary, buildVisionStatus, registerAiRoutes } from './systemAiRoutes.js';
 import { buildFitStatus, registerFitSettingsRoutes } from './tenderFitRoutes.js';
 import { registerExportRoutes } from './systemExportRoutes.js';
@@ -388,6 +394,36 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
   router.put('/system/priority-model', validateBody(updatePriorityModelSchema), (req, res) => {
     const body = getValidatedBody<InferSchema<typeof updatePriorityModelSchema>>(res, req);
     res.json(updatePriorityModelSettings(body));
+  });
+
+  // 12. General: Machine-local Auto Start & Auto Close schedule (R-3b / G-22)
+  router.get('/system/schedule-power', (_req: Request, res: Response) => {
+    res.json(getSchedulePowerSettings());
+  });
+
+  router.put('/system/schedule-power', validateBody(schedulePowerSchema), (req: Request, res: Response) => {
+    const body = getValidatedBody<InferSchema<typeof schedulePowerSchema>>(res, req);
+    const before = getSchedulePowerSettings();
+    const updated = saveSchedulePowerSettings({
+      ...(body.autoStartEnabled !== undefined ? { autoStartEnabled: body.autoStartEnabled } : {}),
+      ...(body.autoStartTime !== undefined ? { autoStartTime: body.autoStartTime } : {}),
+      ...(body.autoCloseEnabled !== undefined ? { autoCloseEnabled: body.autoCloseEnabled } : {}),
+      ...(body.autoCloseTime !== undefined ? { autoCloseTime: body.autoCloseTime } : {})
+    });
+
+    const startSettingChanged =
+      before.autoStartEnabled !== updated.autoStartEnabled ||
+      (updated.autoStartEnabled && before.autoStartTime !== updated.autoStartTime);
+
+    const taskSync = startSettingChanged
+      ? syncAutoStartWindowsTask(updated.autoStartEnabled, updated.autoStartTime)
+      : { attempted: false, ok: true };
+
+    res.json({
+      success: true,
+      ...updated,
+      taskSync
+    });
   });
 
   return router;

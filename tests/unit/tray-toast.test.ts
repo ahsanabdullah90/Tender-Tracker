@@ -114,4 +114,25 @@ describe('Upgrade 4.3: tray toast dispatcher (scripts/tray-app.ps1)', () => {
     const result = JSON.parse(out.trim().split(/\r?\n/).pop() as string);
     expect(result.ok).toBe(true);
   });
+
+  it.runIf(process.platform === 'win32')(
+    'exits tray host cleanly on exit code 0 (scheduled auto-close) and recovers on crash codes',
+    () => {
+      const script = `
+        $ErrorActionPreference = 'Stop'
+        . '${trayPath.replace(/'/g, "''")}' -NoRun
+        @{
+          clean = Get-ServerExitAction -ExitCode 0
+          crash = Get-ServerExitAction -ExitCode 1
+        } | ConvertTo-Json -Compress
+      `;
+      const out = execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script], {
+        encoding: 'utf8',
+        timeout: 60000
+      });
+      const result = JSON.parse(out.trim().split(/\r?\n/).pop() as string);
+      expect(result.clean).toBe('exit');
+      expect(result.crash).toBe('recover');
+    }
+  );
 });

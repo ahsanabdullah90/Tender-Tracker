@@ -239,6 +239,15 @@ function Get-ToastAlertInfo {
   }
 }
 
+function Get-ServerExitAction {
+  param([int]$ExitCode)
+
+  if ($ExitCode -eq 0) {
+    return 'exit'
+  }
+  return 'recover'
+}
+
 function Format-TrayNetworkSummary {
   param($NetworkStatus)
 
@@ -962,6 +971,17 @@ $statusTimer.Add_Tick({
   if ($script:Stopping -or $script:Restarting) { return }
 
   if ($script:OwnsServer -and $null -ne $script:ServerProcess -and $script:ServerProcess.HasExited) {
+    $exitCode = 1
+    try { $exitCode = [int]$script:ServerProcess.ExitCode } catch { $exitCode = 1 }
+    if ((Get-ServerExitAction -ExitCode $exitCode) -eq 'exit') {
+      Write-TrayLaunchLog 'Background server exited cleanly (code 0, e.g. scheduled auto-close); closing tray host.'
+      $script:Stopping = $true
+      $script:ServerProcess = $null
+      $script:ShutdownToken = $null
+      [System.Windows.Forms.Application]::Exit()
+      return
+    }
+
     $cutoff = (Get-Date).AddMinutes(-10)
     $script:AutoRestartTimestamps = @($script:AutoRestartTimestamps | Where-Object { $_ -gt $cutoff })
 
