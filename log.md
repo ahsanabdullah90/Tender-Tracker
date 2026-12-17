@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T09:13:56Z claim Antigravity `2026-12-17-0913-antigravity-save-r-1-folder-rules-findings-a`: Save R-1 folder rules findings and R-0 profile decisions (branch docs/r0-r1-decisions) [docs/plans, STATUS.md, docs/12-decisions-and-changelog.md, docs/14-active-backlog.md]
 - 2026-12-17T08:56:58Z release Claude `2026-12-17-0852-claude-merging-planner-plan5-docs`: merging planner/plan5-docs (branch merge-lock)
 - 2026-12-17T08:56:43Z release Claude `2026-12-17-0849-claude-revert-p4-5-tests-and-add-plan-5`: Revert P4-5 tests and add Plan 5 planning docs (branch planner/plan5-docs) (merged into main)
 - 2026-12-17T08:52:40Z claim Claude `2026-12-17-0852-claude-merging-planner-plan5-docs`: merging planner/plan5-docs (branch merge-lock) [main-merge]
