@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T05:17:19Z claim Claude `2026-12-17-0517-claude-worker-3-f2-25-no-daily-spend-ca`: Worker 3: F2-25 no daily spend cap for Claude (branch w3/f2-25-claude-no-cap) [src/server/services/textAiClient.ts, src/server/db/repositories/systemRepo.ts, src/server/db/repositories/aiConfigRepo.ts, src/client/components/today/AiSpendNotice.tsx]
 - 2026-12-17T05:16:44Z claim Claude `2026-12-17-0516-claude-live-change-f2-10-apply`: live change F2-10 apply (branch merge-lock) [main-merge]
 - 2026-12-17T05:16:06Z release Claude `2026-12-17-0504-claude-merging-f2-24`: merging f2-24 (branch merge-lock)
 - 2026-12-17T05:15:28Z release Claude `2026-12-17-0456-claude-worker-3-f2-24-fit-check-unreada`: Worker 3: F2-24 fit check unreadable-reply retry (branch w3/f2-24-fit-reply-retry) (merged into main)

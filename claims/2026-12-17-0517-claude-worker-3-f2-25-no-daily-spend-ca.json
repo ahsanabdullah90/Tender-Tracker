@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-17-0517-claude-worker-3-f2-25-no-daily-spend-ca",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "Worker 3: F2-25 no daily spend cap for Claude",
+  "branch": "w3/f2-25-claude-no-cap",
+  "worktree": ".worktrees/w3-f225",
+  "areas": [
+    "src/server/services/textAiClient.ts",
+    "src/server/db/repositories/systemRepo.ts",
+    "src/server/db/repositories/aiConfigRepo.ts",
+    "src/client/components/today/AiSpendNotice.tsx"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-17T05:17:12Z",
+  "heartbeatAt": "2026-12-17T05:17:12Z",
+  "link": "",
+  "takenOverFrom": null
+}
