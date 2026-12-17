@@ -20,7 +20,7 @@ The short version of this list is the root [`STATUS.md`](../STATUS.md); keep bot
   - **Workstream 5:** Plain-English Settings → Storage & logs redesign.
   - **Workstream 6:** Settings → General scheduled auto wake-up & auto shutdown (PKT time pickers).
 - **Follow-up plan 2 ([`plans/2026-12-16-followups.md`](plans/2026-12-16-followups.md)):**
-  - `F2-10` AJK: restore `AJKPPRA-6775` and star `"exam printing"` (needs the app running).
+  - `F2-10` AJK, done 17 Dec: starred word "examination printing" saved on "Curriculum, teaching & assessment" (3 filtered tenders came back); `AJKPPRA-6775` left Passed on Ahsan's word.
   - `F2-11` / wide-net chunk 4: take a safety backup, re-score live open/filtered tenders (keeping the 60 cut-off and ignore words), and check the Today **Finding good fits** card.
   - `F2-22` (24 Dec): re-measure capture, fit, and filtering metrics after a week on the updated rules.
 - **Open decisions & deferred items:**
