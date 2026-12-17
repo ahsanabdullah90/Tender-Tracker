@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T10:29:03Z release Claude `2026-12-17-0955-claude-s-2-draft-actions-preview-open-r`: S-2 draft actions (preview, open, reveal, delete) (branch w1/s-2) (merged into main)
 - 2026-12-17T10:18:17Z release Antigravity `2026-12-17-0952-antigravity-r-2-sync-on-launch-and-close-wit`: R-2: Sync on launch and close with single OneDrive copy and 5 safeguards (branch feat/r-2-launch-close-sync) (merged into main)
 - 2026-12-17T10:18:04Z release Antigravity `2026-12-17-0952-antigravity-st-1-plain-english-storage-logs`: ST-1: Plain-English Storage & logs redesign (branch feat/st-1-storage-redesign) (merged into main)
 - 2026-12-17T10:17:53Z release Antigravity `2026-12-17-0952-antigravity-bp-1-bppra-documents-failing-fix`: BP-1: BPPRA Documents failing fix and Portal notice caching (branch feat/bp-1-bppra-docs-health) (merged into main)
