@@ -1,9 +1,14 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MenuButton } from '../../src/client/ui/index.js';
+import { Detail } from '../../src/client/components/inbox/Detail.js';
 import { DetailHeader } from '../../src/client/components/inbox/DetailHeader.js';
-import { deadlineProvenance, getTenderDocProcessingState } from '../../src/client/components/inbox/detailHelpers.js';
+import {
+  deadlineProvenance,
+  getTenderDocProcessingState,
+  hasAutoFetchableDocuments
+} from '../../src/client/components/inbox/detailHelpers.js';
 import type { Tender } from '../../src/shared/types.js';
 
 function makeTender(overrides: Partial<Tender> = {}): Tender {
@@ -194,5 +199,92 @@ describe('Detail action bar', () => {
     const h = renderHeader(makeTender({ needs_review: 1, review_reason: 'corrigendum_cancelled' }));
     await user.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Pass as cancelled' }));
     expect(h.onPass).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Detail Change history key isolation & BrightSpyre auto-fetch', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('keeps exactly one Change history section when switching tenders from the Chat tab', async () => {
+    const user = userEvent.setup();
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(global, 'fetch').mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/chat')) {
+        return { ok: true, status: 200, json: async () => ({ messages: [], indexed: true }) } as unknown as Response;
+      }
+      if (url.includes('/api/alerts')) {
+        return { ok: true, status: 200, json: async () => ({ alerts: [] }) } as unknown as Response;
+      }
+      if (url.includes('/agency-history')) {
+        return { ok: true, status: 200, json: async () => ({ tenders: [] }) } as unknown as Response;
+      }
+      return { ok: true, status: 200, json: async () => ({}) } as unknown as Response;
+    });
+
+    const withDoc = (id: string, title: string) =>
+      makeTender({
+        id,
+        canonical_id: id,
+        title,
+        cached_dossiers: [
+          {
+            originalName: `${id}.pdf`,
+            localPath: `/tmp/${id}.pdf`,
+            originalUrl: `https://example.com/${id}.pdf`,
+            mimeType: 'application/pdf',
+            sha256: `sha256-${id}`,
+            docType: 'rfp',
+            label: 'RFP'
+          }
+        ]
+      });
+
+    const t1 = withDoc('t-key-1', 'First Tender');
+    const t2 = withDoc('t-key-2', 'Second Tender');
+    const t3 = withDoc('t-key-3', 'Third Tender');
+    const onSaveNotes = vi.fn(async () => {});
+    const onToggleBookmark = vi.fn();
+
+    const { rerender } = render(
+      <Detail tender={t1} corrigenda={[]} onSaveNotes={onSaveNotes} onToggleBookmark={onToggleBookmark} />
+    );
+    expect(screen.getAllByTestId('tender-change-history')).toHaveLength(1);
+
+    await user.click(screen.getByRole('tab', { name: 'Chat' }));
+    expect(screen.getAllByTestId('tender-change-history')).toHaveLength(1);
+
+    rerender(<Detail tender={t2} corrigenda={[]} onSaveNotes={onSaveNotes} onToggleBookmark={onToggleBookmark} />);
+    expect(screen.getAllByTestId('tender-change-history')).toHaveLength(1);
+
+    await user.click(screen.getByRole('tab', { name: 'Chat' }));
+    rerender(<Detail tender={t3} corrigenda={[]} onSaveNotes={onSaveNotes} onToggleBookmark={onToggleBookmark} />);
+    expect(screen.getAllByTestId('tender-change-history')).toHaveLength(1);
+
+    const dupKeyErrors = consoleErrorSpy.mock.calls.filter(args =>
+      args.some(arg => typeof arg === 'string' && arg.includes('Encountered two children with the same key'))
+    );
+    expect(dupKeyErrors).toHaveLength(0);
+  });
+
+  it('auto-fetches BrightSpyre alphanumeric detail pages until doc_fetch_status is complete', () => {
+    const slugTender = makeTender({
+      portal_id: 'brightspyre',
+      direct_url: 'https://resume.brightspyre.com/jobs/ywnb_IGsUj5BZQwqrUaaDZGpILwr',
+      doc_fetch_status: 'none'
+    });
+    expect(hasAutoFetchableDocuments(slugTender)).toBe(true);
+    expect(hasAutoFetchableDocuments({ ...slugTender, doc_fetch_status: 'complete' })).toBe(false);
+    expect(
+      hasAutoFetchableDocuments(
+        makeTender({
+          portal_id: 'brightspyre',
+          direct_url: 'https://resume.brightspyre.com/jobs?category=604',
+          doc_fetch_status: 'none'
+        })
+      )
+    ).toBe(false);
   });
 });

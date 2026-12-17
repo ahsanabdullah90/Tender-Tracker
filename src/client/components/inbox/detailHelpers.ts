@@ -232,15 +232,25 @@ export function getTenderDocProcessingState(
   };
 }
 
-/** True when an opened tender has no saved files yet, is not Passed/failed, and has a fetchable attachment or detail page. */
+/** True when an opened tender has no saved files yet, is not Passed/failed/complete, and has a fetchable attachment or detail page. */
 export function hasAutoFetchableDocuments(t: Tender): boolean {
   if (asList(t.cached_dossiers).length > 0) return false;
-  if (t.pipeline_status === 'Passed' || t.doc_fetch_status === 'failed') return false;
+  if (t.pipeline_status === 'Passed' || t.doc_fetch_status === 'failed' || t.doc_fetch_status === 'complete') {
+    return false;
+  }
   const attUrls = asList<string>(t.attachment_urls);
   if (attUrls.some(u => typeof u === 'string' && /^https?:\/\//i.test(u))) return true;
   const directUrl = t.direct_url || '';
   if (isDirectDocumentUrl(directUrl)) return true;
   if (/epms\.ppra\.gov\.pk\/public\/tenders\/tender-details\//i.test(directUrl)) return true;
   if (/fde\.gov\.pk\/download\/[^/?#]+/i.test(directUrl) && !/\/download-category\//i.test(directUrl)) return true;
+  if (
+    (t.portal_id === 'brightspyre' || /brightspyre\.com/i.test(directUrl)) &&
+    /^https?:\/\/[^/]*brightspyre\.com\/jobs\/(?!(?:search|category|categories|alert|alerts|saved|applied|post|create)(?:\/|$|[?#]))[a-z0-9_-]{4,}\/?(?:[?#].*)?$/i.test(
+      directUrl
+    )
+  ) {
+    return true;
+  }
   return false;
 }

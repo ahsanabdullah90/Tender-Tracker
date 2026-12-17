@@ -22,9 +22,19 @@ export function isBppraDetailDiscoveryUrl(url: string): boolean {
   return /bpptwo\.vdc\.services:9446\/+Reports\/.+[?&]id=\d+/i.test(url);
 }
 
-function isBrightspyreDetailDiscoveryUrl(url: string, portalId?: string | null): boolean {
+const BRIGHTSPYRE_NON_DETAIL_SLUGS = /^(?:search|category|categories|alert|alerts|saved|applied|post|create)$/i;
+
+export function isBrightspyreDetailDiscoveryUrl(url: string, portalId?: string | null): boolean {
   if (!isHttpUrl(url) || isDirectDocumentUrl(url)) return false;
-  return (portalId === 'brightspyre' || /brightspyre\.com/i.test(url)) && /\/jobs\/\d+/i.test(url);
+  if (portalId !== 'brightspyre' && !/brightspyre\.com/i.test(url)) return false;
+  try {
+    const { pathname } = new URL(url);
+    const match = pathname.match(/^\/jobs\/([a-z0-9_-]{4,})\/?$/i);
+    if (!match) return false;
+    return !BRIGHTSPYRE_NON_DETAIL_SLUGS.test(match[1]);
+  } catch {
+    return false;
+  }
 }
 
 function isTenderServicesDetailDiscoveryUrl(url: string, portalId?: string | null): boolean {

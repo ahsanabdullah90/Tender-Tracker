@@ -256,6 +256,223 @@ function Format-TrayNetworkSummary {
   return @{ State = 'online'; MenuTag = "Network: Healthy$ms"; Tooltip = 'Tender Tracker - Online'; Balloon = "Network healthy$ms." }
 }
 
+function Initialize-WindowBrandingHelper {
+  if ('TenderTrackerWindowBranding' -as [type]) {
+    return $true
+  }
+  $code = @'
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+
+public static class TenderTrackerWindowBranding {
+  [StructLayout(LayoutKind.Sequential)]
+  private struct PROPERTYKEY {
+    public Guid fmtid;
+    public uint pid;
+  }
+
+  [StructLayout(LayoutKind.Sequential)]
+  private struct PROPVARIANT {
+    public ushort vt;
+    public ushort wReserved1;
+    public ushort wReserved2;
+    public ushort wReserved3;
+    public IntPtr p;
+    public IntPtr p2;
+  }
+
+  [ComImport, Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+  private interface IPropertyStore {
+    int GetCount(out uint cProps);
+    int GetAt(uint iProp, out PROPERTYKEY pkey);
+    int GetValue(ref PROPERTYKEY key, out PROPVARIANT pv);
+    int SetValue(ref PROPERTYKEY key, ref PROPVARIANT pv);
+    int Commit();
+  }
+
+  private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+  [DllImport("shell32.dll")]
+  private static extern int SHGetPropertyStoreForWindow(IntPtr hwnd, ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IPropertyStore propertyStore);
+
+  [DllImport("ole32.dll")]
+  private static extern int PropVariantClear(ref PROPVARIANT pvar);
+
+  [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+  private static extern IntPtr LoadImage(IntPtr hinst, string lpszName, uint uType, int cxDesired, int cyDesired, uint fuLoad);
+
+  [DllImport("user32.dll", CharSet = CharSet.Auto)]
+  private static extern IntPtr SendMessageTimeout(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam, uint fuFlags, uint uTimeout, out IntPtr lpdwResult);
+
+  [DllImport("user32.dll")]
+  private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+
+  [DllImport("user32.dll")]
+  private static extern bool IsWindowVisible(IntPtr hWnd);
+
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+  private static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
+
+  [DllImport("user32.dll")]
+  private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
+  private static readonly Guid FMTID_AppUserModel = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3");
+  private static readonly Dictionary<string, IntPtr> BigIcons = new Dictionary<string, IntPtr>(StringComparer.OrdinalIgnoreCase);
+  private static readonly Dictionary<string, IntPtr> SmallIcons = new Dictionary<string, IntPtr>(StringComparer.OrdinalIgnoreCase);
+
+  private static void SetStringProp(IPropertyStore store, uint pid, string value) {
+    if (string.IsNullOrEmpty(value)) return;
+    PROPERTYKEY key = new PROPERTYKEY { fmtid = FMTID_AppUserModel, pid = pid };
+    PROPVARIANT pv = new PROPVARIANT { vt = 31, p = Marshal.StringToCoTaskMemUni(value) };
+    try {
+      store.SetValue(ref key, ref pv);
+    } finally {
+      PropVariantClear(ref pv);
+    }
+  }
+
+  public static bool ApplyBranding(IntPtr hwnd, string iconPath, string appId, string displayName, string relaunchCommand) {
+    if (hwnd == IntPtr.Zero) return false;
+    Guid iid = new Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99");
+    IPropertyStore store = null;
+    try {
+      int hr = SHGetPropertyStoreForWindow(hwnd, ref iid, out store);
+      if (hr == 0 && store != null) {
+        SetStringProp(store, 5, appId);
+        if (!string.IsNullOrEmpty(iconPath)) {
+          SetStringProp(store, 3, iconPath + ",0");
+        }
+        SetStringProp(store, 4, displayName);
+        SetStringProp(store, 2, relaunchCommand);
+        store.Commit();
+      }
+    } finally {
+      if (store != null) Marshal.ReleaseComObject(store);
+    }
+
+    if (!string.IsNullOrEmpty(iconPath)) {
+      IntPtr hBig;
+      if (!BigIcons.TryGetValue(iconPath, out hBig)) {
+        hBig = LoadImage(IntPtr.Zero, iconPath, 1, 32, 32, 0x0010);
+        if (hBig != IntPtr.Zero) BigIcons[iconPath] = hBig;
+      }
+      IntPtr hSmall;
+      if (!SmallIcons.TryGetValue(iconPath, out hSmall)) {
+        hSmall = LoadImage(IntPtr.Zero, iconPath, 1, 16, 16, 0x0010);
+        if (hSmall != IntPtr.Zero) SmallIcons[iconPath] = hSmall;
+      }
+      IntPtr res;
+      if (hBig != IntPtr.Zero) SendMessageTimeout(hwnd, 0x0080, (IntPtr)1, hBig, 0x0002, 500, out res);
+      if (hSmall != IntPtr.Zero) SendMessageTimeout(hwnd, 0x0080, IntPtr.Zero, hSmall, 0x0002, 500, out res);
+    }
+    return true;
+  }
+
+  public static IntPtr[] FindTenderTrackerWindows(int preferredPid) {
+    List<IntPtr> result = new List<IntPtr>();
+    EnumWindows((hwnd, lParam) => {
+      if (!IsWindowVisible(hwnd)) return true;
+      StringBuilder sb = new StringBuilder(256);
+      if (GetWindowText(hwnd, sb, sb.Capacity) <= 0) return true;
+      string title = sb.ToString();
+      uint pid;
+      GetWindowThreadProcessId(hwnd, out pid);
+      bool titleMatches = title.IndexOf("Tender Tracker", StringComparison.OrdinalIgnoreCase) >= 0;
+      if (!titleMatches && (preferredPid <= 0 || pid != (uint)preferredPid)) return true;
+      try {
+        string procName = Process.GetProcessById((int)pid).ProcessName;
+        if (procName.Equals("msedge", StringComparison.OrdinalIgnoreCase) || procName.Equals("chrome", StringComparison.OrdinalIgnoreCase)) {
+          result.Add(hwnd);
+        }
+      } catch {
+      }
+      return true;
+    }, IntPtr.Zero);
+    return result.ToArray();
+  }
+}
+'@
+  Add-Type -TypeDefinition $code -Language CSharp -ErrorAction Stop | Out-Null
+  return $true
+}
+
+function Set-StandaloneWindowBranding {
+  param(
+    [IntPtr]$Hwnd,
+    [string]$IconPath = $script:IconPath,
+    [string]$AppUserModelId = 'TenderTracker.DesktopConsole',
+    [string]$DisplayName = 'Tender Tracker',
+    [string]$RelaunchCommand = ''
+  )
+  if ($Hwnd -eq [IntPtr]::Zero) {
+    return $false
+  }
+  try {
+    $null = Initialize-WindowBrandingHelper
+    $resolvedIcon = if ($IconPath -and (Test-Path -LiteralPath $IconPath)) { $IconPath } else { '' }
+    return [TenderTrackerWindowBranding]::ApplyBranding($Hwnd, $resolvedIcon, $AppUserModelId, $DisplayName, $RelaunchCommand)
+  } catch {
+    Write-TrayLaunchLog "Window branding failed: $($_.Exception.Message)"
+    return $false
+  }
+}
+
+function Schedule-WindowBranding {
+  param(
+    [int]$PreferredPid = 0
+  )
+  try {
+    $null = Initialize-WindowBrandingHelper
+  } catch {
+    return
+  }
+
+  $launchVbs = Join-Path $script:ProjectRoot 'scripts\launch-desktop.vbs'
+  $relaunchCmd = "wscript.exe `"$launchVbs`""
+  $branded = New-Object 'System.Collections.Generic.HashSet[Int64]'
+
+  $tryBrand = {
+    $wins = [TenderTrackerWindowBranding]::FindTenderTrackerWindows($PreferredPid)
+    foreach ($hwnd in $wins) {
+      $key = $hwnd.ToInt64()
+      if (-not $branded.Contains($key)) {
+        if (Set-StandaloneWindowBranding -Hwnd $hwnd -IconPath $script:IconPath -RelaunchCommand $relaunchCmd) {
+          [void]$branded.Add($key)
+        }
+      }
+    }
+    return ($wins.Length -gt 0 -and $branded.Count -ge $wins.Length)
+  }
+
+  if ([System.Windows.Forms.Application]::MessageLoop) {
+    $timer = New-Object System.Windows.Forms.Timer
+    $timer.Interval = 300
+    $ticks = 0
+    $timer.Add_Tick({
+      $ticks++
+      $done = $false
+      try {
+        $done = & $tryBrand
+      } catch {
+        $done = $true
+      }
+      if ($done -or $ticks -ge 30) {
+        $timer.Stop()
+        $timer.Dispose()
+      }
+    }.GetNewClosure())
+    $timer.Start()
+  } else {
+    for ($i = 0; $i -lt 12; $i++) {
+      Start-Sleep -Milliseconds 250
+      if (& $tryBrand) { break }
+    }
+  }
+}
+
 function Open-StandaloneWindow {
   param([string]$Section)
   $url = if ($Section) { "$script:BaseUrl/?section=$Section" } else { $script:BaseUrl }
@@ -271,7 +488,9 @@ function Open-StandaloneWindow {
       '--no-default-browser-check',
       '--window-size=1360,860'
     )
-    Start-Process -FilePath $browser.Path -ArgumentList $args | Out-Null
+    $proc = Start-Process -FilePath $browser.Path -ArgumentList $args -PassThru
+    $pidArg = if ($proc) { $proc.Id } else { 0 }
+    Schedule-WindowBranding -PreferredPid $pidArg
   } else {
     Start-Process $url | Out-Null
   }
