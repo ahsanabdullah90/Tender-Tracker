@@ -39,6 +39,7 @@ export interface FetchDocumentsResult {
   dossiers: CachedDossier[];
   newlyFetched: number;
   expired: boolean;
+  hasAttachmentFailures?: boolean;
 }
 
 /** The operator is waiting on an on-demand fetch, so its downloads run a few at a time (SCR-6). */
@@ -138,6 +139,7 @@ async function runFetchDocumentsForTender(
     // A failed download frees its slot for the next candidate in the following round.
     // Corrigenda/addenda bypass MAX_DOCUMENTS_PER_TENDER so late amendments always download.
     const firstNew = dossiers.length;
+    let stepAFailedCount = 0;
     let nextCandidate = 0;
     while (nextCandidate < knownUrls.length) {
       const room = Math.max(0, MAX_DOCUMENTS_PER_TENDER - dossiers.length);
@@ -155,7 +157,11 @@ async function runFetchDocumentsForTender(
       }
       if (round.length === 0) continue;
       await runWithConcurrency(round, ON_DEMAND_DOWNLOAD_CONCURRENCY, async idx => {
-        await downloadAndAttachUrl(knownUrls[idx], idx);
+        const u = knownUrls[idx];
+        const added = await downloadAndAttachUrl(u, idx);
+        if (!added && !cachedUrls.has(u)) {
+          stepAFailedCount++;
+        }
       });
     }
     const candidateRank = (d: CachedDossier) => {
@@ -170,7 +176,7 @@ async function runFetchDocumentsForTender(
 
     // Step B: Inspect detail source (adapter enrichment or HTML detail page) when needed.
     const portalDef = resolvePortalDefForTender(tender);
-    const { detailPageChecked } = await inspectDetailSourceAndDownload({
+    const { detailPageChecked, attachmentFailedCount } = await inspectDetailSourceAndDownload({
       tender,
       portalDef,
       portalCode,
@@ -204,8 +210,12 @@ async function runFetchDocumentsForTender(
     markDocumentJobsDoneForUrls(tender.id, Array.from(cachedUrls), {
       includeDetailDiscover: dossiers.length > 0 || detailPageChecked
     });
+    const hasAttachmentFailures = stepAFailedCount > 0 || attachmentFailedCount > 0;
     const derivedStatus = refreshTenderDocFetchStatus(tender.id);
-    if (derivedStatus === 'none' && dossiers.length > 0) {
+    if (hasAttachmentFailures && (derivedStatus === 'complete' || derivedStatus === 'none')) {
+      const hasClientDoc = dossiers.some(d => d.clientDocument !== false);
+      setTenderProvenance(tender.id, { doc_fetch_status: hasClientDoc ? 'partial' : 'failed' });
+    } else if (derivedStatus === 'none' && dossiers.length > 0) {
       setTenderProvenance(tender.id, { doc_fetch_status: 'complete' });
     }
 
@@ -237,7 +247,8 @@ async function runFetchDocumentsForTender(
       tender: updatedTender,
       dossiers,
       newlyFetched,
-      expired: false
+      expired: false,
+      hasAttachmentFailures
     };
   } finally {
     activeScanState.endDocFetch(tenderId);

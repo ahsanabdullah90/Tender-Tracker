@@ -71,6 +71,20 @@ describe('portal health state (derivePortalHealth)', () => {
     expect(wb).toMatchObject({ state: 'documents_failing', line: '3 of 5 missing documents' });
   });
 
+  it('keeps BPPRA healthy when Portal notice is cached (0 missing) and still alerts when real fetches fail', () => {
+    const healthyBppra = derivePortalHealth(
+      input({ portal_id: 'bppra', category: 'Regulatory', recentRelevantOpen: 4, recentMissingDocuments: 0 }),
+      NOW
+    );
+    expect(healthyBppra.state).toBe('healthy');
+
+    const failingBppra = derivePortalHealth(
+      input({ portal_id: 'bppra', category: 'Regulatory', recentRelevantOpen: 4, recentMissingDocuments: 2 }),
+      NOW
+    );
+    expect(failingBppra).toMatchObject({ state: 'documents_failing', line: '2 of 4 missing documents' });
+  });
+
   it('reports the Ministry of Federal Education Quiet since 11 Nov (default 21 days for Federal)', () => {
     const mofept = derivePortalHealth(
       input({

@@ -59,13 +59,13 @@ function pushUnique(arr: string[], value: string) {
 
 function resolveBoqPdfUrl(attachDoc: string): string | null {
   if (!attachDoc || !/\.pdf$/i.test(attachDoc)) return null;
-  return /^https?:\/\//i.test(attachDoc)
-    ? normalizeBppraUrl(attachDoc)
-    : `${BPPRA_REPORT_API_BASE}/Images/BOQManual/${attachDoc
-        .replace(/^\/+/, '')
-        .split('/')
-        .map(s => encodeURIComponent(s))
-        .join('/')}`;
+  if (/^https?:\/\//i.test(attachDoc)) return normalizeBppraUrl(attachDoc);
+  const rel = attachDoc.replace(/^\/+/, '');
+  const prefix = /^(?:Images|Upload|Uploads|Documents|Reports)\//i.test(rel) ? '' : 'Images/BOQManual/';
+  return `${BPPRA_REPORT_API_BASE}/${prefix}${rel
+    .split('/')
+    .map(s => encodeURIComponent(s))
+    .join('/')}`;
 }
 
 function resolveBppraAttachmentUrl(raw: string): string | null {
@@ -81,7 +81,7 @@ function resolveBppraAttachmentUrl(raw: string): string | null {
     .join('/')}`;
 }
 
-const CORRIGENDUM_DOC_KEYS = [
+const BPPRA_DOC_KEYS = [
   'AttachDocument',
   'CorrigendumDocument',
   'CorrigendumFile',
@@ -89,19 +89,40 @@ const CORRIGENDUM_DOC_KEYS = [
   'DocumentPath',
   'Attachment',
   'FileName',
-  'DocumentUrl'
+  'DocumentUrl',
+  'AttachFile',
+  'AttachmentUrl',
+  'BOQDocument',
+  'NITDocument',
+  'RFPDocument',
+  'TORFile',
+  'TORUrl',
+  'PQDocument',
+  'EOIDocument',
+  'DocumentFile'
 ] as const;
 
-function extractBppraCorrigendumUrls(corrigenda: BppraJsonRow[]): string[] {
+function extractBppraRowAttachmentUrls(rows: BppraJsonRow[]): string[] {
   const urls: string[] = [];
-  for (const row of corrigenda) {
+  for (const row of rows) {
     if (!row || typeof row !== 'object') continue;
-    for (const key of CORRIGENDUM_DOC_KEYS) {
+    for (const key of BPPRA_DOC_KEYS) {
       const resolved = resolveBppraAttachmentUrl(cleanText(row[key]));
       if (resolved && !urls.includes(resolved)) urls.push(resolved);
     }
   }
   return urls;
+}
+
+function extractBppraPayloadAttachmentUrls(raw: BppraJsonRow, ...groups: BppraJsonRow[][]): string[] {
+  const extraGroups = [...groups, parseJsonArrayField(raw.Attachments), parseJsonArrayField(raw.Documents)];
+  const out: string[] = [];
+  for (const group of extraGroups) {
+    for (const u of extractBppraRowAttachmentUrls(group)) {
+      if (!out.includes(u)) out.push(u);
+    }
+  }
+  return out;
 }
 
 function combineAttachmentUrls(boqPdfUrl: string | null, extraUrls: string[]): string[] {
@@ -264,7 +285,10 @@ export function parseBppraNitApiResponse(payload: unknown): BppraDetailMeta | nu
   if (eligibilityTextLines.length > 0) textSections.push(`Eligibility: ${eligibilityTextLines.join(' ; ')}`);
   if (itemTextLines.length > 0) textSections.push(`Items: ${itemTextLines.slice(0, 40).join(' ; ')}`);
 
-  const attachmentUrls = combineAttachmentUrls(boqPdfUrl, extractBppraCorrigendumUrls(corrigenda));
+  const attachmentUrls = combineAttachmentUrls(
+    boqPdfUrl,
+    extractBppraPayloadAttachmentUrls(raw, [bd], tenderItems, corrigenda)
+  );
 
   return {
     bidId,
@@ -352,8 +376,10 @@ export function parseBppraRfpApiResponse(payload: unknown): BppraDetailMeta | nu
   if (headerFields.length > 0) textSections.push(headerFields.join(' | '));
   if (eligibilityTextLines.length > 0) textSections.push(`Eligibility: ${eligibilityTextLines.join(' ; ')}`);
 
-  const corrUrls = extractBppraCorrigendumUrls(parseJsonArrayField(raw.CorrigendumData));
-  const attachmentUrls = combineAttachmentUrls(boqPdfUrl, corrUrls);
+  const attachmentUrls = combineAttachmentUrls(
+    boqPdfUrl,
+    extractBppraPayloadAttachmentUrls(raw, [doc], parseJsonArrayField(raw.CorrigendumData))
+  );
 
   return {
     bidId,
@@ -434,8 +460,10 @@ export function parseBppraPqnApiResponse(payload: unknown): BppraDetailMeta | nu
   if (headerFields.length > 0) textSections.push(headerFields.join(' | '));
   if (eligibilityTextLines.length > 0) textSections.push(`Eligibility: ${eligibilityTextLines.join(' ; ')}`);
 
-  const corrUrls = extractBppraCorrigendumUrls(parseJsonArrayField(raw.CorrigendumData));
-  const attachmentUrls = combineAttachmentUrls(boqPdfUrl, corrUrls);
+  const attachmentUrls = combineAttachmentUrls(
+    boqPdfUrl,
+    extractBppraPayloadAttachmentUrls(raw, [doc], parseJsonArrayField(raw.CorrigendumData))
+  );
 
   return {
     bidId,

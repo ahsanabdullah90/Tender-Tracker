@@ -98,6 +98,10 @@ export function getMimeTypeFromExt(filenameOrExt: string): string {
       return 'application/zip';
     case '.rar':
       return 'application/x-rar-compressed';
+    case '.txt':
+      return 'text/plain';
+    case '.md':
+      return 'text/markdown';
     default:
       return 'application/octet-stream';
   }
