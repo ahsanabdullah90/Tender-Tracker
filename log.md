@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T05:55:27Z claim Antigravity `2026-12-17-0555-antigravity-share-detail-page-discovery-acro`: Share detail-page discovery across client and server, tidy docs/14 and STATUS.md (branch fix/shared-detail-discovery-and-docs) [src/shared/detailDiscovery.ts, src/server/domain/detailDiscovery.ts, src/server/scrapers/adapters/kppraAdapter.ts, src/server/scrapers/adapters/tenderServicesAdapter.ts, src/client/components/inbox/detailHelpers.ts, tests/ui/detail-actions.test.tsx, tests/scraper/portal-adapters.test.ts, STATUS.md, docs/02-architecture-and-stack.md, docs/12-decisions-and-changelog.md, docs/14-active-backlog.md, docs/archive/14-backlog-done.md]
 - 2026-12-17T05:35:59Z release Antigravity `2026-12-17-0509-antigravity-fix-duplicate-change-history-key`: Fix duplicate Change history keys, BrightSpyre detail discovery/enrichment, and Edge taskbar icon (branch fix/detail-keys-brightspyre-taskbar) (merged into main)
 - 2026-12-17T05:32:51Z release Claude `2026-12-17-0522-claude-merging-f2-25`: merging f2-25 (branch merge-lock)
 - 2026-12-17T05:32:36Z release Claude `2026-12-17-0517-claude-worker-3-f2-25-no-daily-spend-ca`: Worker 3: F2-25 no daily spend cap for Claude (branch w3/f2-25-claude-no-cap) (merged into main)
