@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T09:52:43Z claim Antigravity `2026-12-17-0952-antigravity-r-2-sync-on-launch-and-close-wit`: R-2: Sync on launch and close with single OneDrive copy and 5 safeguards (branch feat/r-2-launch-close-sync) [src/server/services/onedriveSync.ts, src/server/routes/systemSyncRoutes.ts, src/client/components/sources/OneDriveSyncSection.tsx, src/shared/onedriveSyncTypes.ts, src/server/runtime, scripts/tray-app.ps1, docs/03-database-schema.md, docs/04-api-reference.md, tests/unit/onedrive-sync, tests/api/onedrive-sync-routes, tests/ui/onedrive-sync]
 - 2026-12-17T09:52:34Z claim Antigravity `2026-12-17-0952-antigravity-st-1-plain-english-storage-logs`: ST-1: Plain-English Storage & logs redesign (branch feat/st-1-storage-redesign) [src/client/components/sources/DataTab.tsx, src/client/components/sources/data, tests/ui/storage-tab]
 - 2026-12-17T09:52:26Z claim Antigravity `2026-12-17-0952-antigravity-bp-1-bppra-documents-failing-fix`: BP-1: BPPRA Documents failing fix and Portal notice caching (branch feat/bp-1-bppra-docs-health) [src/server/scrapers/bppra, src/server/scrapers/bppraScraper.ts, src/shared/portalHealth.ts, tests/scraper/bppra, tests/unit/portal-health]
 - 2026-12-17T09:15:19Z release Antigravity `2026-12-17-0913-antigravity-save-r-1-folder-rules-findings-a`: Save R-1 folder rules findings and R-0 profile decisions (branch docs/r0-r1-decisions) (merged into main)
