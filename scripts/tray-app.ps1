@@ -682,7 +682,8 @@ function Stop-TenderServer {
             # Fallback to WaitForExit / Kill below if HTTP shutdown fails
           }
         }
-        $exited = $script:ServerProcess.WaitForExit(5000)
+        # Allow up to 12s for close-sync OneDrive push and clean database shutdown
+        $exited = $script:ServerProcess.WaitForExit(12000)
         if (-not $exited -and -not $script:ServerProcess.HasExited) {
           try { $script:ServerProcess.Kill() } catch {}
         }

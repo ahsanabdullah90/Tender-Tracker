@@ -168,7 +168,7 @@ export async function inspectDetailSourceAndDownload(params: {
   throwOnDetailError?: boolean;
   ports: CrawlerPorts;
   onDownloaded?: () => void;
-}): Promise<{ detailPageChecked: boolean; detailText: string }> {
+}): Promise<{ detailPageChecked: boolean; detailText: string; attachmentFailedCount: number }> {
   const {
     tender,
     portalDef,
@@ -191,6 +191,7 @@ export async function inspectDetailSourceAndDownload(params: {
 
   let detailPageChecked = false;
   let detailText = '';
+  let attachmentFailedCount = 0;
 
   const downloadDiscovered = async (urls: string[]) => {
     // Files already saved are left out before the cap, so they cannot use up the places meant for new ones.
@@ -199,6 +200,7 @@ export async function inspectDetailSourceAndDownload(params: {
     for (let idx = 0; idx < capped.length; idx++) {
       const url = capped[idx];
       if (dossiers.length >= maxDossiers && !isCorrigendumUrlOrLabel(url)) continue;
+      const wasCached = cachedUrls.has(url);
       const added = await downloadAndAttachCandidateUrl(
         tender,
         portalCode,
@@ -214,7 +216,11 @@ export async function inspectDetailSourceAndDownload(params: {
           ports
         }
       );
-      if (added) onDownloaded?.();
+      if (added) {
+        onDownloaded?.();
+      } else if (!wasCached && !cachedUrls.has(url)) {
+        attachmentFailedCount++;
+      }
     }
   };
 
@@ -245,6 +251,38 @@ export async function inspectDetailSourceAndDownload(params: {
         mergeTenderAttachmentUrls(tender.id, discoveredUrls);
       }
       await downloadDiscovered(discoveredUrls);
+      const noticeText = enrichment.portalNotice?.text?.trim();
+      if (noticeText) {
+        const noticeLabel = enrichment.portalNotice?.label || 'Portal notice';
+        const noticeUrl = enrichment.portalNotice?.originalUrl || tender.direct_url || '';
+        const noticeDoc = saveTenderDocument(tender.id, Buffer.from(noticeText, 'utf8'), {
+          portalCode,
+          referenceNo: tender.reference_no,
+          title: tender.title,
+          label: noticeLabel,
+          originalUrl: noticeUrl,
+          originalName: 'portal-notice.txt',
+          docType: enrichment.portalNotice?.docType || 'notice',
+          mimeType: 'text/plain',
+          extension: '.txt',
+          index: dossiers.length + 1,
+          existingDossiers: dossiers,
+          source: 'portal_scrape',
+          clientDocument: false
+        });
+        const existingShaIdx = dossiers.findIndex(d => d.sha256 === noticeDoc.sha256);
+        if (existingShaIdx === -1) {
+          const existingNoticeIdx = dossiers.findIndex(
+            d => d.clientDocument === false && d.label === noticeLabel && d.originalUrl === noticeUrl
+          );
+          if (existingNoticeIdx >= 0) {
+            dossiers[existingNoticeIdx] = noticeDoc;
+          } else {
+            dossiers.push(noticeDoc);
+          }
+        }
+        if (noticeUrl) cachedUrls.add(noticeUrl);
+      }
     } else if (allowHtmlFallback) {
       const html = await ports.fetchHtml(tender.direct_url);
       detailPageChecked = true;
@@ -270,7 +308,7 @@ export async function inspectDetailSourceAndDownload(params: {
     }
   }
 
-  return { detailPageChecked, detailText };
+  return { detailPageChecked, detailText, attachmentFailedCount };
 }
 
 /**

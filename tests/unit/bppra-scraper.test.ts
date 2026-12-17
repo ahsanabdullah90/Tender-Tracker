@@ -21,6 +21,7 @@ import { db, initDatabase, getAllTenders, setAppSetting } from '../../src/server
 import { processAndSaveTender } from '../../src/server/scrapers/ingestPipeline.js';
 import { fetchDocumentsForTender } from '../../src/server/scrapers/tenderAnalysis.js';
 import { configureCrawlerPorts, getCrawlerPorts } from '../../src/server/scrapers/crawlerDeps.js';
+import { clientDossiers } from '../../src/server/services/bidFolderCopy.js';
 
 describe('Balochistan BPPRA upgraded scraper & :9446 API integration', () => {
   const bppraPortal = PORTAL_DEFINITIONS.find(p => p.id === 'bppra')!;
@@ -591,5 +592,203 @@ describe('Balochistan BPPRA upgraded scraper & :9446 API integration', () => {
       'https://bpptwo.vdc.services:9446/Images/BOQManual/addendum-2020.pdf',
       'https://bpptwo.vdc.services:9446/Images/BOQManual/corrigendum-2020.pdf'
     ]);
+  });
+
+  it('extracts attachment URLs from extra BPPRA JSON fields (TORFile, TenderItems, Documents) without double-prefixing Images/', () => {
+    const nitMeta = parseBppraNitApiResponse({
+      BiddingData: JSON.stringify([
+        {
+          Bidding_ID: 3030,
+          TSENumber: 'TSE-3030',
+          TenderName: 'Water Supply Scheme',
+          AttachDocument: 'Images/BOQManual/main-boq.pdf',
+          NITDocument: 'Uploads/nit-3030.pdf'
+        }
+      ]),
+      TenderItems: JSON.stringify([{ ItemName: 'Pump', FilePath: 'spec-sheet.docx' }]),
+      Documents: JSON.stringify([{ DocumentUrl: 'https://bpptwo.vdc.services:9446/Documents/extra.pdf' }])
+    });
+
+    expect(nitMeta?.boqPdfUrl).toBe('https://bpptwo.vdc.services:9446/Images/BOQManual/main-boq.pdf');
+    expect(nitMeta?.attachmentUrls).toEqual([
+      'https://bpptwo.vdc.services:9446/Images/BOQManual/main-boq.pdf',
+      'https://bpptwo.vdc.services:9446/Uploads/nit-3030.pdf',
+      'https://bpptwo.vdc.services:9446/Images/BOQManual/spec-sheet.docx',
+      'https://bpptwo.vdc.services:9446/Documents/extra.pdf'
+    ]);
+
+    const rfpMeta = parseBppraRfpApiResponse({
+      Document: JSON.stringify([
+        {
+          RFP_ID: 4040,
+          ProcurementTitle: 'IT Consultancy',
+          TORFile: 'tor-4040.pdf'
+        }
+      ])
+    });
+    expect(rfpMeta?.attachmentUrls).toEqual(['https://bpptwo.vdc.services:9446/Images/BOQManual/tor-4040.pdf']);
+  });
+
+  it('caches Portal notice with clientDocument=false and marks doc_fetch_status=complete when BPPRA has no attachments', async () => {
+    initDatabase();
+    for (const t of ['document_ingest_jobs', 'corrigendum_logs', 'pipeline_audit_logs', 'tenders', 'deleted_tenders']) {
+      db.prepare(`DELETE FROM ${t}`).run();
+    }
+    setAppSetting('gemini_api_key', '');
+
+    const restoreCrawlerPorts = configureCrawlerPorts({
+      downloadAndCacheDossier: vi.fn().mockResolvedValue(null),
+      fetchHtml: vi.fn(),
+      fetchFileBuffer: vi.fn()
+    });
+
+    const httpsGetSpy = vi.spyOn(https, 'get').mockImplementation(((_url: any, _opts: any, cb: any) => {
+      const res: any = new EventEmitter();
+      res.statusCode = 200;
+      res.complete = true;
+      const req: any = new EventEmitter();
+      req.destroy = vi.fn();
+      process.nextTick(() => {
+        cb(res);
+        res.emit(
+          'data',
+          Buffer.from(
+            JSON.stringify({
+              BiddingData: JSON.stringify([
+                {
+                  Bidding_ID: 109901,
+                  TSENumber: 'TSE-2627111299901',
+                  TenderName: 'Consultancy Without Separate PDF',
+                  AgencyName: 'Planning Dept Quetta',
+                  Method: 'Single Stage Two Envelope'
+                }
+              ]),
+              EligibilityCriteria: '[]',
+              TenderItems: '[]',
+              CorrigendumData: 'null'
+            })
+          )
+        );
+        res.emit('end');
+      });
+      return req;
+    }) as any);
+
+    try {
+      await processAndSaveTender(
+        {
+          title: 'Consultancy Without Separate PDF',
+          organization: 'Planning Dept Quetta',
+          referenceNo: 'TSE-2627111299901',
+          location: 'Quetta, Balochistan',
+          closingDate: daysFromNow(15, 6),
+          directUrl: 'https://bpptwo.vdc.services:9446/Reports/Works/BiddingDocumentWorks.html?id=109901',
+          attachmentUrls: ['https://bpptwo.vdc.services:9446/Reports/Works/BiddingDocumentWorks.html?id=109901']
+        },
+        bppraPortal,
+        [
+          {
+            id: 'track-consult',
+            name: 'Consultancy',
+            positive_keywords: ['consultancy'],
+            negative_keywords: [],
+            is_active: 1
+          }
+        ]
+      );
+
+      const saved = getAllTenders()[0];
+      const res = await fetchDocumentsForTender(saved.id);
+      expect(res.hasAttachmentFailures).toBe(false);
+      expect(res.dossiers).toHaveLength(1);
+      expect(res.dossiers[0].label).toBe('Portal notice');
+      expect(res.dossiers[0].clientDocument).toBe(false);
+      expect(res.dossiers[0].mimeType).toBe('text/plain');
+      expect(res.dossiers[0].sizeBytes).toBeGreaterThan(0);
+      expect(res.tender?.doc_fetch_status).toBe('complete');
+      expect(clientDossiers(res.tender!)).toEqual([]);
+    } finally {
+      restoreCrawlerPorts();
+      httpsGetSpy.mockRestore();
+    }
+  });
+
+  it('marks doc_fetch_status=failed when BPPRA lists an attachment that fails to download', async () => {
+    initDatabase();
+    for (const t of ['document_ingest_jobs', 'corrigendum_logs', 'pipeline_audit_logs', 'tenders', 'deleted_tenders']) {
+      db.prepare(`DELETE FROM ${t}`).run();
+    }
+    setAppSetting('gemini_api_key', '');
+
+    const restoreCrawlerPorts = configureCrawlerPorts({
+      downloadAndCacheDossier: vi.fn().mockResolvedValue(null),
+      fetchHtml: vi.fn(),
+      fetchFileBuffer: vi.fn().mockRejectedValue(new Error('HTTP 404 Not Found'))
+    });
+
+    const httpsGetSpy = vi.spyOn(https, 'get').mockImplementation(((_url: any, _opts: any, cb: any) => {
+      const res: any = new EventEmitter();
+      res.statusCode = 200;
+      res.complete = true;
+      const req: any = new EventEmitter();
+      req.destroy = vi.fn();
+      process.nextTick(() => {
+        cb(res);
+        res.emit(
+          'data',
+          Buffer.from(
+            JSON.stringify({
+              BiddingData: JSON.stringify([
+                {
+                  Bidding_ID: 109902,
+                  TSENumber: 'TSE-2627111299902',
+                  TenderName: 'Solar Tender With Broken BOQ',
+                  AgencyName: 'Energy Dept Quetta',
+                  AttachDocument: 'missing-boq.pdf'
+                }
+              ]),
+              EligibilityCriteria: '[]',
+              TenderItems: '[]',
+              CorrigendumData: 'null'
+            })
+          )
+        );
+        res.emit('end');
+      });
+      return req;
+    }) as any);
+
+    try {
+      await processAndSaveTender(
+        {
+          title: 'Solar Tender With Broken BOQ',
+          organization: 'Energy Dept Quetta',
+          referenceNo: 'TSE-2627111299902',
+          location: 'Quetta, Balochistan',
+          closingDate: daysFromNow(15, 6),
+          directUrl: 'https://bpptwo.vdc.services:9446/Reports/Works/BiddingDocumentWorks.html?id=109902',
+          attachmentUrls: ['https://bpptwo.vdc.services:9446/Reports/Works/BiddingDocumentWorks.html?id=109902']
+        },
+        bppraPortal,
+        [
+          {
+            id: 'track-solar',
+            name: 'Solar',
+            positive_keywords: ['solar'],
+            negative_keywords: [],
+            is_active: 1
+          }
+        ]
+      );
+
+      const saved = getAllTenders()[0];
+      const res = await fetchDocumentsForTender(saved.id);
+      expect(res.hasAttachmentFailures).toBe(true);
+      expect(res.dossiers.some(d => d.label === 'Portal notice' && d.clientDocument === false)).toBe(true);
+      expect(res.tender?.doc_fetch_status).toBe('failed');
+    } finally {
+      restoreCrawlerPorts();
+      httpsGetSpy.mockRestore();
+    }
   });
 });

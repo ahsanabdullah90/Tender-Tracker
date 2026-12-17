@@ -44,6 +44,7 @@ export function saveTenderDocument(
     extension?: string;
     existingDossiers?: CachedDossier[];
     source?: 'portal_scrape' | 'manual_upload';
+    clientDocument?: boolean;
   }
 ): CachedDossier {
   const tenderDir = resolveSafeSubdir(DOSSIERS_DIR, tenderId);
@@ -99,7 +100,8 @@ export function saveTenderDocument(
     if (existingDiskPath && fs.existsSync(existingDiskPath)) {
       return {
         ...exactHashMatch,
-        originalUrl: exactHashMatch.originalUrl || meta.originalUrl || ''
+        originalUrl: exactHashMatch.originalUrl || meta.originalUrl || '',
+        ...(meta.clientDocument !== undefined ? { clientDocument: meta.clientDocument } : {})
       };
     }
   }
@@ -226,6 +228,7 @@ export function saveTenderDocument(
     sizeBytes: buffer.length,
     docType: effectiveDocType,
     addedAt: new Date().toISOString(),
-    source: meta.source || 'portal_scrape'
+    source: meta.source || 'portal_scrape',
+    ...(meta.clientDocument !== undefined ? { clientDocument: meta.clientDocument } : {})
   };
 }

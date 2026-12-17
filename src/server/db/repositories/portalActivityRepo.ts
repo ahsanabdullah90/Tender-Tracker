@@ -41,16 +41,18 @@ export function getPortalListingStats(nowIso: string = new Date().toISOString())
   };
 
   // Relevant = New Opportunity, shown in the Inbox (not held for scope) and not closed. A file counts
-  // when a cached dossier has a size; tenders whose documents are still queued are not "missing".
+  // when a cached dossier has a size; tenders whose documents are still queued are not "missing",
+  // while failed or partial fetches still count as missing even if a portal notice was cached.
   const tenderRows = db
     .prepare(
       `SELECT portal_id,
          SUM(is_open) AS relevant_open,
          SUM(is_open * has_file) AS with_docs,
          SUM(is_open * is_recent) AS recent_open,
-         SUM(is_open * is_recent * (1 - has_file) * is_settled) AS recent_missing
+         SUM(is_open * is_recent * (CASE WHEN has_file = 0 OR doc_fetch_status IN ('failed', 'partial') THEN 1 ELSE 0 END) * is_settled) AS recent_missing
        FROM (
          SELECT portal_id,
+           COALESCE(doc_fetch_status, 'none') AS doc_fetch_status,
            (pipeline_status = 'New Opportunity' AND COALESCE(ingestion_status, 'ready') != 'awaiting_scope'
              AND (closing_date IS NULL OR julianday(closing_date) >= julianday(@now))) AS is_open,
            (julianday(created_at) >= julianday(@now) - 14) AS is_recent,

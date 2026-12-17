@@ -73,7 +73,10 @@ export async function processJob(
       if (res.expired) return { outcome: 'expired', visibleChange: true };
       completeJob(job.id);
       const nextStatus = refreshTenderDocFetchStatus(tender.id);
-      if (nextStatus === 'none' && res.dossiers.length > 0) {
+      if (res.hasAttachmentFailures && (nextStatus === 'complete' || nextStatus === 'none')) {
+        const hasClientDoc = res.dossiers.some(d => d.clientDocument !== false);
+        setTenderProvenance(tender.id, { doc_fetch_status: hasClientDoc ? 'partial' : 'failed' });
+      } else if (nextStatus === 'none' && res.dossiers.length > 0) {
         setTenderProvenance(tender.id, { doc_fetch_status: 'complete' });
       }
       return { outcome: 'completed', visibleChange: wasReady };

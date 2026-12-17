@@ -57,13 +57,23 @@ export const bppraAdapter: PortalAdapter = {
           ? [meta.boqPdfUrl]
           : [];
 
+    const noticeText = (meta.extractedText || '').trim();
+
     return {
       handled: true,
       checked: true,
       fieldUpdates: Object.keys(fieldUpdates).length > 0 ? fieldUpdates : undefined,
-      extractedText: meta.extractedText || undefined,
+      extractedText: noticeText || undefined,
       discoveredUrls,
-      detailText: meta.extractedText || undefined
+      detailText: noticeText || undefined,
+      portalNotice: noticeText
+        ? {
+            text: noticeText,
+            originalUrl: tender.direct_url,
+            label: 'Portal notice',
+            docType: 'notice'
+          }
+        : undefined
     };
   }
 };

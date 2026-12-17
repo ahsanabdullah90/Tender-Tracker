@@ -1,5 +1,5 @@
 import type * as cheerio from 'cheerio';
-import type { ScanDepth, Tender } from '../../../shared/types.js';
+import type { DocType, ScanDepth, Tender } from '../../../shared/types.js';
 import type { PortalDefinition } from '../../domain/portalList.js';
 import type { RawScrapedItem, ScrapeResult } from '../parserHelpers.js';
 import type { KnownTenderStopEntry } from '../scraperUtils.js';
@@ -54,6 +54,12 @@ export interface DetailEnrichmentResult {
   extractedText?: string;
   discoveredUrls?: string[];
   detailText?: string;
+  portalNotice?: {
+    text: string;
+    originalUrl?: string;
+    label?: string;
+    docType?: DocType;
+  };
 }
 
 interface PortalTransportConfig {
