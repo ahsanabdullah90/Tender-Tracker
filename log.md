@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T08:44:23Z release Claude `2026-12-17-0841-claude-merging-p4-2-p4-5`: merging P4-2/P4-5 (branch merge-lock)
 - 2026-12-17T08:41:26Z claim Claude `2026-12-17-0841-claude-worker-3-st-1-storage-and-logs-r`: Worker 3: ST-1 Storage and logs redesign (branch w3/st-1-storage-redesign) [src/client/components/sources/DataTab.tsx, src/client/components/sources/StorageLogsPanel.tsx, src/client/components/sources/BackupsSection.tsx]
 - 2026-12-17T08:41:05Z claim Claude `2026-12-17-0841-claude-merging-p4-2-p4-5`: merging P4-2/P4-5 (branch merge-lock) [main-merge]
 - 2026-12-17T08:37:55Z claim Claude `2026-12-17-0837-claude-p4-7-vite-security-bump`: P4-7 Vite security bump (branch w1/p4-7-vite-bump) [package.json, package-lock.json]
