@@ -16,9 +16,9 @@
     "tests/api/bid-folder-routes",
     "tests/api/onedrive-sync-routes"
   ],
-  "state": "working",
+  "state": "waiting",
   "startedAt": "2026-12-17T12:24:28Z",
-  "heartbeatAt": "2026-12-17T12:24:28Z",
+  "heartbeatAt": "2026-12-17T12:36:29Z",
   "link": "",
   "takenOverFrom": null
 }
