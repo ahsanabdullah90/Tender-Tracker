@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T10:29:14Z release Claude `2026-12-17-1016-claude-merging-s-2`: merging S-2 (branch merge-lock)
 - 2026-12-17T10:29:03Z release Claude `2026-12-17-0955-claude-s-2-draft-actions-preview-open-r`: S-2 draft actions (preview, open, reveal, delete) (branch w1/s-2) (merged into main)
 - 2026-12-17T10:18:17Z release Antigravity `2026-12-17-0952-antigravity-r-2-sync-on-launch-and-close-wit`: R-2: Sync on launch and close with single OneDrive copy and 5 safeguards (branch feat/r-2-launch-close-sync) (merged into main)
 - 2026-12-17T10:18:04Z release Antigravity `2026-12-17-0952-antigravity-st-1-plain-english-storage-logs`: ST-1: Plain-English Storage & logs redesign (branch feat/st-1-storage-redesign) (merged into main)
