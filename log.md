@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T08:22:18Z claim Antigravity `2026-12-17-0822-antigravity-save-6-workstream-master-roadmap`: Save 6-workstream master roadmap (Proposal Studio v2, Firm Vault & Multi-Profile, BPPRA, Sync, Storage, General) (branch docs/studio-profiles-ops-roadmap) [docs/plans/2026-12-17-studio-profiles-and-ops-roadmap.md, STATUS.md, docs/12-decisions-and-changelog.md, docs/14-active-backlog.md]
 - 2026-12-17T07:20:41Z release Antigravity `2026-12-17-0719-antigravity-tidy-status-md-encoding-and-add`: Tidy STATUS.md encoding and add Dec 17 merges to docs/archive/14-backlog-done.md (branch docs/tidy-status-and-archive) (merged into main)
 - 2026-12-17T07:19:52Z claim Antigravity `2026-12-17-0719-antigravity-tidy-status-md-encoding-and-add`: Tidy STATUS.md encoding and add Dec 17 merges to docs/archive/14-backlog-done.md (branch docs/tidy-status-and-archive) [STATUS.md, docs/archive/14-backlog-done.md]
 - 2026-12-17T07:11:06Z release Antigravity `2026-12-17-0646-antigravity-implement-priority-learner-2b-wh`: Implement Priority Learner 2B (Why ranked here) and 2C (fitScore/fitSector/fitWorkType learning) (branch feat/priority-2b-2c) (merged into main)
