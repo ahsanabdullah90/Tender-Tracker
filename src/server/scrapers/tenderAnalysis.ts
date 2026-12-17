@@ -268,6 +268,7 @@ export async function analyzeTenderById(
       await downloadAndAttachCandidateUrl(tender, portalCode, tender.direct_url, 0, dossiers, cachedUrls, {
         defaultLabel: isImageUrl(tender.direct_url) ? 'Tender Notice Image' : 'Tender Document',
         maxDossiers: Number.MAX_SAFE_INTEGER,
+        checkCachedUrls: true,
         warnPrefix: 'Analyze',
         ports: activePorts
       });
@@ -284,7 +285,7 @@ export async function analyzeTenderById(
         mergeAttachments: false,
         maxDiscoveredToDownload: 3,
         maxDossiers: Number.MAX_SAFE_INTEGER,
-        checkCachedUrls: false,
+        checkCachedUrls: true,
         indexFromDossiersLen: false,
         logMissingDetailWarning: true,
         warnPrefix: 'Analyze',
