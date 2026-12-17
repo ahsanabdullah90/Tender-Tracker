@@ -193,7 +193,9 @@ export async function inspectDetailSourceAndDownload(params: {
   let detailText = '';
 
   const downloadDiscovered = async (urls: string[]) => {
-    const capped = capDocumentUrlsWithCorrigenda(urls, maxDiscoveredToDownload);
+    // Files already saved are left out before the cap, so they cannot use up the places meant for new ones.
+    const wanted = checkCachedUrls ? urls.filter(u => !cachedUrls.has(u)) : urls;
+    const capped = capDocumentUrlsWithCorrigenda(wanted, maxDiscoveredToDownload);
     for (let idx = 0; idx < capped.length; idx++) {
       const url = capped[idx];
       if (dossiers.length >= maxDossiers && !isCorrigendumUrlOrLabel(url)) continue;
