@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T08:35:22Z release Claude `2026-12-17-0834-claude-merging-p4-3`: merging P4-3 (branch merge-lock)
 - 2026-12-17T08:35:11Z release Claude `2026-12-17-0833-claude-p4-3-docs-catch-up`: P4-3 docs catch-up (branch w1/p4-3-docs-catchup) (merged into main)
 - 2026-12-17T08:34:51Z claim Claude `2026-12-17-0834-claude-merging-p4-3`: merging P4-3 (branch merge-lock) [main-merge]
 - 2026-12-17T08:34:08Z claim Claude `2026-12-17-0834-claude-p4-2-keyword-plan-doc-p4-5-two-t`: P4-2 keyword plan doc, P4-5 two tests (branch w2/p4-2-5) [docs/plans/2026-12-17-priority-2b-2c-and-keywords.md, tests/scraper, tests/unit]
