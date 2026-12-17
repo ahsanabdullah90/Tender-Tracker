@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Download, FileText, RotateCw } from 'lucide-react';
+import { ChevronDown, Download, FileText, RotateCw } from 'lucide-react';
 import type { SessionLogMeta } from '../../../shared/types';
 import { Button, Chip, Dialog } from '../../ui';
 import { BackupsSection } from './BackupsSection';
@@ -148,89 +148,241 @@ export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onR
     }
   };
 
+  const autoCleanEnabled = Boolean(storage?.retention?.enabled);
+
   return (
     <>
       <div className={SETTINGS_SECTIONS_CLASS}>
         <DataSection
-          title="Saved documents"
-          description={
-            storage
-              ? `${formatBytes(storage.total_bytes)} used across ${storage.tenders_with_documents} tenders.`
-              : 'Checking…'
-          }
+          title="Saved documents & automatic clean-up"
+          description="Downloaded tender files live on disk. Automatic clean-up removes files from tenders you passed and clears expired tenders you never reviewed."
         >
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <Button onClick={() => setConfirm('prune')} disabled={!storage || storage.passed_bytes === 0}>
-                Delete files for passed tenders
-                {storage && storage.passed_bytes > 0 ? ` (${formatBytes(storage.passed_bytes)})` : ''}
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={() => void runReconcileFiles()}
-                disabled={reconciling}
-                title="Audit disk files against cached_dossiers, prune orphan folders, and clean old trash"
-              >
-                <FileText className="h-4 w-4" />
-                {reconciling ? 'Reconciling…' : 'Reconcile files on disk'}
-              </Button>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-surface-2/60 p-4">
+              <div className="space-y-1">
+                <div className="text-xs font-semibold text-ink-muted">Storage used</div>
+                <div className="text-sm font-semibold text-ink">
+                  {storage
+                    ? `${formatBytes(storage.total_bytes)} used across ${storage.tenders_with_documents} ${storage.tenders_with_documents === 1 ? 'tender' : 'tenders'}`
+                    : 'Checking…'}
+                </div>
+                {storage && storage.passed_bytes > 0 && (
+                  <div className="text-xs text-ink-muted">
+                    {formatBytes(storage.passed_bytes)} from passed tenders waiting for clean-up
+                  </div>
+                )}
+              </div>
+
+              {storage?.retention && (
+                <div className="flex items-center gap-2">
+                  <Chip tone={autoCleanEnabled ? 'ok' : 'neutral'}>
+                    {autoCleanEnabled ? 'Auto clean-up ON' : 'Auto clean-up OFF'}
+                  </Chip>
+                </div>
+              )}
             </div>
 
             {storage?.retention && (
-              <div className="rounded-lg border border-line p-4 space-y-3">
-                <div className="font-semibold text-sm">Automatic retention and clean-up</div>
-                <p className="text-xs text-ink-muted">
-                  Passed tenders are slimmed 2 minutes after passing (purging dossier files while keeping pipeline
-                  records for 10 days post-closing). Unreviewed closed opportunities are automatically cleaned after the
-                  deadline grace period.
+              <div className="space-y-1.5">
+                <label className="flex cursor-pointer items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={autoCleanEnabled}
+                    onChange={e => void saveRetentionSettings({ autoClean: e.target.checked })}
+                    disabled={retentionSaving}
+                    className="h-4 w-4 accent-[var(--accent)]"
+                  />
+                  <span>Enable background automatic cleanup (runs every 5 minutes)</span>
+                </label>
+                <p className="text-xs text-ink-muted pl-6">
+                  Passed tenders have their files removed 2 minutes after passing (records stay for 10 days after
+                  closing). Unreviewed closed tenders are removed after the deadline grace period.
                 </p>
-
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 pt-2">
-                  <div className="rounded-lg bg-surface-2 p-2.5">
-                    <div className="text-xs text-ink-muted">Passed, waiting to slim</div>
-                    <div className="mt-0.5 font-mono text-sm font-bold">{storage.retention.pendingSlimCount ?? 0}</div>
-                  </div>
-                  <div className="rounded-lg bg-surface-2 p-2.5">
-                    <div className="text-xs text-ink-muted">Expired, never reviewed</div>
-                    <div className="mt-0.5 font-mono text-sm font-bold">
-                      {storage.retention.expiredUnreviewedCount ?? 0}
-                    </div>
-                  </div>
-                  <div className="rounded-lg bg-surface-2 p-2.5">
-                    <div className="text-xs text-ink-muted">Aged-out Passed</div>
-                    <div className="mt-0.5 font-mono text-sm font-bold">
-                      {storage.retention.agedOutPassedCount ?? 0}
-                    </div>
-                  </div>
-                  <div className="rounded-lg bg-surface-2 p-2.5">
-                    <div className="text-xs text-ink-muted">Waiting for scope</div>
-                    <div className="mt-0.5 font-mono text-sm font-bold">
-                      {storage.retention.awaitingScopeCount ?? storage.awaiting_scope_count ?? 0}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="pt-2">
-                  <label className="flex cursor-pointer items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(storage.retention.enabled)}
-                      onChange={e => void saveRetentionSettings({ autoClean: e.target.checked })}
-                      disabled={retentionSaving}
-                      className="h-4 w-4 accent-[var(--accent)]"
-                    />
-                    <span>Enable background automatic cleanup (runs every 5 minutes)</span>
-                  </label>
-                </div>
-
-                <div className="pt-2">
-                  <Button onClick={() => void runRetentionCleanup()} disabled={retentionRunning}>
-                    <RotateCw className={`h-4 w-4 ${retentionRunning ? 'animate-spin' : ''}`} />
-                    {retentionRunning ? 'Running cleanup…' : 'Run retention cleanup now'}
-                  </Button>
-                </div>
               </div>
             )}
+
+            <details className="group rounded-lg border border-line">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-4 py-3 text-sm font-semibold text-ink select-none hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
+                <span className="flex flex-wrap items-center gap-2">
+                  <span>Details &amp; maintenance</span>
+                  {failedJobs.length > 0 && (
+                    <Chip tone="warn">
+                      {failedJobs.length} failed {failedJobs.length === 1 ? 'download' : 'downloads'}
+                    </Chip>
+                  )}
+                </span>
+                <ChevronDown
+                  className="h-4 w-4 shrink-0 text-ink-muted transition-transform group-open:rotate-180"
+                  aria-hidden="true"
+                />
+              </summary>
+
+              <div className="space-y-5 border-t border-line p-4">
+                {storage?.retention && (
+                  <div className="space-y-2">
+                    <div className="text-xs font-semibold text-ink-muted">Clean-up queue</div>
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                      <div className="rounded-lg bg-surface-2 p-2.5">
+                        <div className="text-xs text-ink-muted">Passed, waiting to slim</div>
+                        <div className="mt-0.5 font-mono text-sm font-bold">
+                          {storage.retention.pendingSlimCount ?? 0}
+                        </div>
+                      </div>
+                      <div className="rounded-lg bg-surface-2 p-2.5">
+                        <div className="text-xs text-ink-muted">Expired, never reviewed</div>
+                        <div className="mt-0.5 font-mono text-sm font-bold">
+                          {storage.retention.expiredUnreviewedCount ?? 0}
+                        </div>
+                      </div>
+                      <div className="rounded-lg bg-surface-2 p-2.5">
+                        <div className="text-xs text-ink-muted">Aged-out Passed</div>
+                        <div className="mt-0.5 font-mono text-sm font-bold">
+                          {storage.retention.agedOutPassedCount ?? 0}
+                        </div>
+                      </div>
+                      <div className="rounded-lg bg-surface-2 p-2.5">
+                        <div className="text-xs text-ink-muted">Waiting for scope</div>
+                        <div className="mt-0.5 font-mono text-sm font-bold">
+                          {storage.retention.awaitingScopeCount ?? storage.awaiting_scope_count ?? 0}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-2">
+                  <div className="text-xs font-semibold text-ink-muted">Manual maintenance</div>
+                  <div className="flex flex-wrap items-center gap-3">
+                    {storage?.retention && (
+                      <Button onClick={() => void runRetentionCleanup()} disabled={retentionRunning}>
+                        <RotateCw className={`h-4 w-4 ${retentionRunning ? 'animate-spin' : ''}`} />
+                        {retentionRunning ? 'Running cleanup…' : 'Run retention cleanup now'}
+                      </Button>
+                    )}
+                    <Button
+                      variant="ghost"
+                      onClick={() => void runReconcileFiles()}
+                      disabled={reconciling}
+                      title="Audit disk files against cached_dossiers, prune orphan folders, and clean old trash"
+                    >
+                      <FileText className="h-4 w-4" />
+                      {reconciling ? 'Reconciling…' : 'Reconcile files on disk'}
+                    </Button>
+                    <Button onClick={() => setConfirm('prune')} disabled={!storage || storage.passed_bytes === 0}>
+                      Delete files for passed tenders
+                      {storage && storage.passed_bytes > 0 ? ` (${formatBytes(storage.passed_bytes)})` : ''}
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <div>
+                    <div className="text-xs font-semibold text-ink-muted">Failed document downloads</div>
+                    <p className="text-xs text-ink-muted">
+                      Downloads that exhausted automatic retries. Re-queue or dismiss them individually.
+                    </p>
+                  </div>
+                  {failedJobs.length === 0 ? (
+                    <div className="rounded-lg border border-line px-4 py-3 text-xs text-ink-muted">
+                      No failed document downloads.
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-line rounded-lg border border-line">
+                      {failedJobs.map(job => (
+                        <div
+                          key={job.id}
+                          className="flex flex-wrap items-start justify-between gap-3 px-4 py-3 text-xs"
+                        >
+                          <div className="min-w-0 flex-1 space-y-1">
+                            <div className="font-semibold text-ink">
+                              {job.tender_title}
+                              {job.portal_name && (
+                                <span className="ml-2 font-normal text-ink-muted">({job.portal_name})</span>
+                              )}
+                            </div>
+                            <div className="truncate font-mono text-2xs text-ink-muted" title={job.doc_url}>
+                              {job.doc_label ? `${job.doc_label} · ` : ''}
+                              {job.doc_url}
+                            </div>
+                            <div className="text-danger">
+                              {job.last_error || 'Download failed'} · Attempts: {job.attempts}/{job.max_attempts}
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              disabled={busyJobId === job.id}
+                              onClick={() => void handleRetryFailedJob(job.id)}
+                            >
+                              {busyJobId === job.id ? 'Retrying…' : 'Retry'}
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={busyJobId === job.id}
+                              onClick={() => void handleDismissFailedJob(job.id)}
+                            >
+                              Dismiss
+                            </Button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <div>
+                    <div className="text-xs font-semibold text-ink-muted">Recent scan logs</div>
+                    <p className="text-xs text-ink-muted">
+                      Console outputs, API requests, and crawler errors from the last 3 sessions for troubleshooting.
+                    </p>
+                  </div>
+                  <div className="divide-y divide-line rounded-lg border border-line">
+                    {sessionLogs.length === 0 ? (
+                      <div className="px-4 py-3 text-xs text-ink-muted">No session logs recorded yet.</div>
+                    ) : (
+                      sessionLogs.map(log => (
+                        <div
+                          key={log.filename}
+                          className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5"
+                        >
+                          <div className="flex items-center gap-2">
+                            <FileText className="h-4 w-4 shrink-0 text-ink-muted" />
+                            <div>
+                              <div className="flex items-center gap-2 font-mono text-body-sm font-medium">
+                                <span>{log.filename}</span>
+                                {log.isCurrent ? <Chip tone="ok">Current run</Chip> : <Chip>Earlier run</Chip>}
+                                {Boolean(log.errorCount && log.errorCount > 0) && (
+                                  <Chip tone="warn">{log.errorCount} Errors</Chip>
+                                )}
+                              </div>
+                              <div className="text-xs text-ink-muted">
+                                {formatDateTime(log.createdAt)} · {formatBytes(log.sizeBytes)}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Button size="sm" onClick={() => void viewLog(log.filename)} disabled={loadingLog}>
+                              View
+                            </Button>
+                            <Button
+                              size="sm"
+                              onClick={() => {
+                                window.location.href = `/api/system/logs/${encodeURIComponent(log.filename)}?download=true`;
+                              }}
+                            >
+                              <Download className="h-3.5 w-3.5" /> Download
+                            </Button>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </div>
+            </details>
           </div>
         </DataSection>
 
@@ -240,99 +392,6 @@ export function StorageLogsPanel({ storage, backups, sessionLogs, onMessage, onR
           onMessage={onMessage}
           onReload={onReload}
         />
-
-        <DataSection
-          title="Failed document downloads"
-          description="Inspect document ingest jobs that exhausted automatic retries and re-queue or dismiss them individually."
-        >
-          {failedJobs.length === 0 ? (
-            <div className="rounded-lg border border-line px-4 py-3 text-xs text-ink-muted">
-              No failed document downloads.
-            </div>
-          ) : (
-            <div className="divide-y divide-line rounded-lg border border-line">
-              {failedJobs.map(job => (
-                <div key={job.id} className="flex flex-wrap items-start justify-between gap-3 px-4 py-3 text-xs">
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="font-semibold text-ink">
-                      {job.tender_title}
-                      {job.portal_name && <span className="ml-2 font-normal text-ink-muted">({job.portal_name})</span>}
-                    </div>
-                    <div className="truncate font-mono text-2xs text-ink-muted" title={job.doc_url}>
-                      {job.doc_label ? `${job.doc_label} · ` : ''}
-                      {job.doc_url}
-                    </div>
-                    <div className="text-danger">
-                      {job.last_error || 'Download failed'} · Attempts: {job.attempts}/{job.max_attempts}
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      disabled={busyJobId === job.id}
-                      onClick={() => void handleRetryFailedJob(job.id)}
-                    >
-                      {busyJobId === job.id ? 'Retrying…' : 'Retry'}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={busyJobId === job.id}
-                      onClick={() => void handleDismissFailedJob(job.id)}
-                    >
-                      Dismiss
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </DataSection>
-
-        <DataSection
-          title="Recent scan logs"
-          description="Preserves full terminal console outputs, API requests, and crawler errors for the last 3 sessions to enable easy troubleshooting."
-        >
-          <div className="divide-y divide-line rounded-lg border border-line">
-            {sessionLogs.length === 0 ? (
-              <div className="px-4 py-3 text-ink-muted">No session logs recorded yet.</div>
-            ) : (
-              sessionLogs.map(log => (
-                <div key={log.filename} className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
-                  <div className="flex items-center gap-2">
-                    <FileText className="h-4 w-4 text-ink-muted shrink-0" />
-                    <div>
-                      <div className="flex items-center gap-2 font-mono text-body-sm font-medium">
-                        <span>{log.filename}</span>
-                        {log.isCurrent ? <Chip tone="ok">Current run</Chip> : <Chip>Earlier run</Chip>}
-                        {Boolean(log.errorCount && log.errorCount > 0) && (
-                          <Chip tone="warn">{log.errorCount} Errors</Chip>
-                        )}
-                      </div>
-                      <div className="text-xs text-ink-muted">
-                        {formatDateTime(log.createdAt)} · {formatBytes(log.sizeBytes)}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button size="sm" onClick={() => void viewLog(log.filename)} disabled={loadingLog}>
-                      View
-                    </Button>
-                    <Button
-                      size="sm"
-                      onClick={() => {
-                        window.location.href = `/api/system/logs/${encodeURIComponent(log.filename)}?download=true`;
-                      }}
-                    >
-                      <Download className="h-3.5 w-3.5" /> Download
-                    </Button>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </DataSection>
       </div>
 
       <Dialog
