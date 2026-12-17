@@ -30,7 +30,7 @@ Last updated: 2026-12-16 (version 1.9.0)
 - **17 Dec matching review** (wide-net chunk 4): calibrate the Inbox cut and drop soft ignore words. Touches live data, needs Ahsan's go.
 - **Checks after the next restart:** AKRSP deep scan (closing dates and documents), EPADS duplicate shows once, 2023 KP-TEVTA tenders gone, Today fit card, weekly fit tune-up suggestion.
 - **CI on GitHub:** the agent-board order and AI Tools contrast flakes are fixed (merged 2026-12-14); check CI goes green after the next push.
-- **AJK:** restore AJKPPRA-6775 and star "exam printing" (option A chosen; needs the app running).
+- **Follow-up plan 2 (`docs/plans/2026-12-16-followups.md`):** plans 1 and 3 are done. Open: F2-10 AJK restore of AJKPPRA-6775 and star "exam printing" (needs the app running), F2-11 re-score, F2-22 re-measure on 24 Dec, and the solar keep-words question for Ahsan.
 - **Open question:** should hand-made safety backups be exempt from pruning (recommended yes).
 - **Approved roadmap** (plans merged into `main` 2026-12-13; see `docs/14`): Phase 0A, Phase 0B, Phase 2, and Phase 1A (Firm Vault bulk import & 5-pillar readiness) merged 2026-12-14; Phase 1B (automated RFP eligibility & JV gate) merged 2026-12-16.
 
