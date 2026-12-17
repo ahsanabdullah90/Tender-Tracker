@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T12:24:42Z claim Antigravity `2026-12-17-1224-antigravity-r-3a-run-missed-scan-fit-check-a`: R-3a: Run missed scan, fit check, and daily backup on app launch (branch feat/r-3a-missed-jobs-launch) [src/server/runtime/scheduler.ts, src/server/runtime/schedulerTasks.ts, tests/scraper/scheduler]
 - 2026-12-17T12:24:36Z claim Antigravity `2026-12-17-1224-antigravity-o-1-browse-and-open-folder-for-o`: O-1: Browse and Open folder for Opportunities and Sync folders (branch feat/o-1-browse-open-folders) [src/client/components/sources/BidFoldersPanel.tsx, src/client/components/sources/OneDriveSyncSection.tsx, src/server/routes/systemSyncRoutes.ts, src/server/services/bidFolderFs.ts, src/server/services/onedriveSync.ts, tests/ui/bid-folders, tests/ui/onedrive-sync, tests/api/bid-folder-routes, tests/api/onedrive-sync-routes]
 - 2026-12-17T12:24:29Z claim Antigravity `2026-12-17-1224-antigravity-r-3b-settings-general-auto-wake`: R-3b: Settings General auto wake-up and auto shutdown with PKT time pickers (branch feat/r-3b-general-wake-close) [src/client/components/sources/GeneralSettingsSection.tsx, src/client/components/sources/DataTab.tsx, src/server/routes/system.routes.ts, src/server/runtime/autoShutdown.ts, scripts/tray-app.ps1, tests/unit/tray-toast, tests/ui/general-settings]
 - 2026-12-17T12:17:43Z release Antigravity `2026-12-17-1215-antigravity-mark-bp-1-st-1-and-r-2-merged-in`: Mark BP-1, ST-1, and R-2 merged in STATUS, docs/12, docs/14, and plan5 chunks (branch docs/bp1-st1-r2-merged) (merged into main)

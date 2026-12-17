@@ -1,0 +1,18 @@
+{
+  "id": "2026-12-17-1224-antigravity-r-3a-run-missed-scan-fit-check-a",
+  "agent": "Antigravity",
+  "agentName": "Antigravity",
+  "task": "R-3a: Run missed scan, fit check, and daily backup on app launch",
+  "branch": "feat/r-3a-missed-jobs-launch",
+  "worktree": ".worktrees/feat-r-3a-missed-jobs-launch",
+  "areas": [
+    "src/server/runtime/scheduler.ts",
+    "src/server/runtime/schedulerTasks.ts",
+    "tests/scraper/scheduler"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-17T12:24:28Z",
+  "heartbeatAt": "2026-12-17T12:24:28Z",
+  "link": "",
+  "takenOverFrom": null
+}
