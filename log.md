@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T10:07:04Z claim Claude `2026-12-17-1006-claude-merging-s-1`: merging s-1 (branch merge-lock) [main-merge]
 - 2026-12-17T09:55:18Z claim Claude `2026-12-17-0955-claude-s-2-draft-actions-preview-open-r`: S-2 draft actions (preview, open, reveal, delete) (branch w1/s-2) [inbox/ProposalStudioPanels.tsx, inbox/ProposalDraftActions.tsx, routes/proposalDraftActionsRoutes.ts, routes/index.ts, services/proposal, db/repositories/proposalsRepo.ts]
 - 2026-12-17T09:53:53Z claim Claude `2026-12-17-0953-claude-worker-3-s-1-proposal-studio-top`: Worker 3: S-1 Proposal Studio top-level screen (branch w3/s-1) [src/client/components/ProposalStudioScreen.tsx, src/client/components/studio, src/client/components/shell, src/client/App.tsx, src/client/components/app/appState.ts, src/client/components/CommandPalette.tsx]
 - 2026-12-17T09:52:43Z claim Antigravity `2026-12-17-0952-antigravity-r-2-sync-on-launch-and-close-wit`: R-2: Sync on launch and close with single OneDrive copy and 5 safeguards (branch feat/r-2-launch-close-sync) [src/server/services/onedriveSync.ts, src/server/routes/systemSyncRoutes.ts, src/client/components/sources/OneDriveSyncSection.tsx, src/shared/onedriveSyncTypes.ts, src/server/runtime, scripts/tray-app.ps1, docs/03-database-schema.md, docs/04-api-reference.md, tests/unit/onedrive-sync, tests/api/onedrive-sync-routes, tests/ui/onedrive-sync]
