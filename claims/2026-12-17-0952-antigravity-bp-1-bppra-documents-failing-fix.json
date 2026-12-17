@@ -12,9 +12,9 @@
     "tests/scraper/bppra",
     "tests/unit/portal-health"
   ],
-  "state": "working",
+  "state": "waiting",
   "startedAt": "2026-12-17T09:52:24Z",
-  "heartbeatAt": "2026-12-17T09:52:24Z",
+  "heartbeatAt": "2026-12-17T10:04:58Z",
   "link": "",
   "takenOverFrom": null
 }
