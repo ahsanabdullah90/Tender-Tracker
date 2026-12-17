@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T08:33:20Z claim Claude `2026-12-17-0833-claude-p4-3-docs-catch-up`: P4-3 docs catch-up (branch w1/p4-3-docs-catchup) [STATUS.md, docs/14-active-backlog.md, docs/12-decisions-and-changelog.md, docs/plans/2026-12-16-followups.md]
 - 2026-12-17T08:23:33Z release Antigravity `2026-12-17-0822-antigravity-save-6-workstream-master-roadmap`: Save 6-workstream master roadmap (Proposal Studio v2, Firm Vault & Multi-Profile, BPPRA, Sync, Storage, General) (branch docs/studio-profiles-ops-roadmap) (merged into main)
 - 2026-12-17T08:22:18Z claim Antigravity `2026-12-17-0822-antigravity-save-6-workstream-master-roadmap`: Save 6-workstream master roadmap (Proposal Studio v2, Firm Vault & Multi-Profile, BPPRA, Sync, Storage, General) (branch docs/studio-profiles-ops-roadmap) [docs/plans/2026-12-17-studio-profiles-and-ops-roadmap.md, STATUS.md, docs/12-decisions-and-changelog.md, docs/14-active-backlog.md]
 - 2026-12-17T07:20:41Z release Antigravity `2026-12-17-0719-antigravity-tidy-status-md-encoding-and-add`: Tidy STATUS.md encoding and add Dec 17 merges to docs/archive/14-backlog-done.md (branch docs/tidy-status-and-archive) (merged into main)
