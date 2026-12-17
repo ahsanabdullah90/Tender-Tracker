@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T12:41:32Z claim Antigravity `2026-12-17-1241-antigravity-resolve-docs-03-conflict-approve`: Resolve docs/03 conflict, approve R-0, and mark O-1, R-3a, R-3b merged (branch docs/round1-sync) [docs/03-database-schema.md, STATUS.md, docs/12-decisions-and-changelog.md, docs/14-active-backlog.md, docs/plans/2026-12-17-plan5-roadmap-chunks.md, docs/plans/2026-12-17-profile-data-model-R0.md]
 - 2026-12-17T12:40:27Z release Antigravity `2026-12-17-1224-antigravity-r-3b-settings-general-auto-wake`: R-3b: Settings General auto wake-up and auto shutdown with PKT time pickers (branch feat/r-3b-general-wake-close) (merged into main)
 - 2026-12-17T12:39:47Z release Antigravity `2026-12-17-1224-antigravity-r-3a-run-missed-scan-fit-check-a`: R-3a: Run missed scan, fit check, and daily backup on app launch (branch feat/r-3a-missed-jobs-launch) (merged into main)
 - 2026-12-17T12:39:38Z release Antigravity `2026-12-17-1224-antigravity-o-1-browse-and-open-folder-for-o`: O-1: Browse and Open folder for Opportunities and Sync folders (branch feat/o-1-browse-open-folders) (merged into main)
