@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T10:17:53Z release Antigravity `2026-12-17-0952-antigravity-bp-1-bppra-documents-failing-fix`: BP-1: BPPRA Documents failing fix and Portal notice caching (branch feat/bp-1-bppra-docs-health) (merged into main)
 - 2026-12-17T10:16:16Z claim Claude `2026-12-17-1016-claude-merging-s-2`: merging S-2 (branch merge-lock) [main-merge]
 - 2026-12-17T10:15:58Z release Claude `2026-12-17-1006-claude-merging-s-1`: merging s-1 (branch merge-lock)
 - 2026-12-17T10:15:47Z release Claude `2026-12-17-0953-claude-worker-3-s-1-proposal-studio-top`: Worker 3: S-1 Proposal Studio top-level screen (branch w3/s-1) (merged into main)
