@@ -20,13 +20,20 @@ import { defaultNetworkMonitor, type NetworkMonitor } from '../services/networkM
 import { asErrorLike } from '../../shared/errors.js';
 import { runBackupMaintenance } from './backupMaintenance.js';
 import {
+  evaluateMissedDailyBackup,
+  evaluateMissedScan,
+  getLatestDailyBackupTimestamp,
+  isDeepScanDue,
   recheckEarlierDeadlineReviewTenders,
   resetStuckScanningPortals,
   runDocumentQueueStartupHygiene,
-  runFitTasks
+  runFitTasks,
+  runMissedJobsAtLaunch,
+  STARTUP_MISSED_JOBS_DELAY_MS,
+  type MissedJobsLaunchReport
 } from './schedulerTasks.js';
 
-export { recheckEarlierDeadlineReviewTenders };
+export { recheckEarlierDeadlineReviewTenders, runMissedJobsAtLaunch, type MissedJobsLaunchReport };
 
 export interface SchedulerPorts {
   startCrawlerScan: (portalId?: string, awaitCompletion?: boolean, opts?: { depth?: ScanDepth }) => Promise<ScanStatus>;
@@ -53,33 +60,17 @@ export interface SchedulerControllerOptions {
   scanState?: ScanStateStore;
   networkMonitor?: NetworkMonitor;
   ports?: Partial<SchedulerPorts>;
+  startupCatchUpDelayMs?: number;
+  runMissedJobsInTest?: boolean;
 }
 
 function filterDefinedSchedulerPorts(overrides?: Partial<SchedulerPorts>): Partial<SchedulerPorts> {
   if (!overrides) return {};
-  return {
-    ...(overrides.startCrawlerScan !== undefined ? { startCrawlerScan: overrides.startCrawlerScan } : {}),
-    ...(overrides.backupDatabase !== undefined ? { backupDatabase: overrides.backupDatabase } : {}),
-    ...(overrides.runBackupMaintenance !== undefined ? { runBackupMaintenance: overrides.runBackupMaintenance } : {}),
-    ...(overrides.runRetentionCycle !== undefined ? { runRetentionCycle: overrides.runRetentionCycle } : {}),
-    ...(overrides.backfillModelEmbeddings !== undefined
-      ? { backfillModelEmbeddings: overrides.backfillModelEmbeddings }
-      : {}),
-    ...(overrides.drainDocumentQueue !== undefined ? { drainDocumentQueue: overrides.drainDocumentQueue } : {}),
-    ...(overrides.reclassifyExistingDossiersFromText !== undefined
-      ? { reclassifyExistingDossiersFromText: overrides.reclassifyExistingDossiersFromText }
-      : {}),
-    ...(overrides.runTenderFitCheck !== undefined ? { runTenderFitCheck: overrides.runTenderFitCheck } : {}),
-    ...(overrides.runTenderSummaries !== undefined ? { runTenderSummaries: overrides.runTenderSummaries } : {}),
-    ...(overrides.runEligibilityChecks !== undefined ? { runEligibilityChecks: overrides.runEligibilityChecks } : {})
-  };
+  return Object.fromEntries(Object.entries(overrides).filter(([, v]) => v !== undefined)) as Partial<SchedulerPorts>;
 }
 
 function shouldRunDeepScanNow(nowMs: number = Date.now()): boolean {
-  const lastDeepStr = getAppSetting('last_deep_scan_at');
-  if (!lastDeepStr) return true;
-  const lastDeepMs = new Date(lastDeepStr).getTime();
-  return !Number.isFinite(lastDeepMs) || (nowMs - lastDeepMs) / (1000 * 60 * 60) >= 24;
+  return isDeepScanDue(getAppSetting('last_deep_scan_at'), nowMs);
 }
 
 export class SchedulerController {
@@ -87,6 +78,8 @@ export class SchedulerController {
   private retentionInterval: NodeJS.Timeout | null = null;
   private documentQueueInterval: NodeJS.Timeout | null = null;
   private startupDocDrainTimer: NodeJS.Timeout | null = null;
+  private startupMissedJobsTimer: NodeJS.Timeout | null = null;
+  private missedJobsInFlight: Promise<MissedJobsLaunchReport> | null = null;
   private lastDailyHealthCheck: number = 0;
   private drainingDocTick = false;
   private readonly autoPush = new AutoPushQueue({ isBusy: () => this.isBusy() });
@@ -95,12 +88,16 @@ export class SchedulerController {
   private readonly scanState: ScanStateStore;
   private readonly networkMonitor: NetworkMonitor;
   private readonly initialPorts?: Partial<SchedulerPorts>;
+  private readonly startupCatchUpDelayMs: number;
+  private readonly runMissedJobsInTest: boolean;
   private ports: SchedulerPorts;
 
   constructor(options?: SchedulerControllerOptions) {
     this.scanState = options?.scanState ?? scanState;
     this.networkMonitor = options?.networkMonitor ?? defaultNetworkMonitor;
     this.initialPorts = options?.ports;
+    this.startupCatchUpDelayMs = options?.startupCatchUpDelayMs ?? STARTUP_MISSED_JOBS_DELAY_MS;
+    this.runMissedJobsInTest = options?.runMissedJobsInTest ?? false;
     this.ports = {
       ...this.createDefaultPorts(),
       ...filterDefinedSchedulerPorts(options?.ports)
@@ -182,8 +179,14 @@ export class SchedulerController {
       this.autoPush.request(); // F-7: queued, runs later when nothing else is busy
     });
 
-    // 1. Run database backup on startup if needed
-    this.ports.backupDatabase().catch(err => console.error('Startup backup error:', err));
+    // 1. In test mode (unless opted in), run backup only if overdue; production uses the delayed missed-jobs catch-up (R-3a)
+    const deferMissedJobsAtLaunch = process.env.NODE_ENV !== 'test' || this.runMissedJobsInTest;
+    if (!deferMissedJobsAtLaunch) {
+      const backupDue = evaluateMissedDailyBackup({ latestDailyBackupAt: getLatestDailyBackupTimestamp() }).due;
+      if (backupDue && !this.isBusy()) {
+        this.ports.backupDatabase().catch(err => console.error('Startup backup error:', err));
+      }
+    }
 
     // 2. Initial retention cycle & 5-minute interval for Pass-slimming and cleanup
     try {
@@ -243,7 +246,6 @@ export class SchedulerController {
     if (this.startupDocDrainTimer) clearTimeout(this.startupDocDrainTimer);
     this.startupDocDrainTimer = setTimeout(async () => {
       this.startupDocDrainTimer = null;
-      this.checkTenderFit();
       try {
         await this.ports.reclassifyExistingDossiersFromText();
         if (this.scanState.isScanning()) return;
@@ -258,7 +260,7 @@ export class SchedulerController {
       }
     }, 4000);
 
-    // 2. Check if a catch-up scan is required; run daily health check after it finishes (docs/16 B7)
+    // 3. R-3a / G-21: Missed jobs at launch (backup, scan, fit check); run daily health check after catch-up scan finishes (B7)
     const scheduleStartupHealthCheck = () => {
       if (this.scanState.isScanning()) {
         this.unsubscribeStartupHealthCheck?.();
@@ -275,14 +277,36 @@ export class SchedulerController {
       }
     };
 
-    const catchUpTask = this.checkAndTriggerCatchUpScan();
-    if (catchUpTask) {
-      catchUpTask.then(scheduleStartupHealthCheck).catch(err => {
-        console.warn('[Scheduler] Catch-up scan error:', err);
-        scheduleStartupHealthCheck();
-      });
+    if (this.startupMissedJobsTimer) clearTimeout(this.startupMissedJobsTimer);
+    if (deferMissedJobsAtLaunch) {
+      this.startupMissedJobsTimer = setTimeout(() => {
+        this.startupMissedJobsTimer = null;
+        void this.runMissedJobsAtLaunch()
+          .then(report => {
+            if (report.scanPromise) {
+              report.scanPromise.then(scheduleStartupHealthCheck).catch(err => {
+                console.warn('[Scheduler] Catch-up scan error:', err);
+                scheduleStartupHealthCheck();
+              });
+            } else {
+              scheduleStartupHealthCheck();
+            }
+          })
+          .catch(err => {
+            console.warn('[Scheduler] Launch missed-jobs catch-up error:', err);
+            scheduleStartupHealthCheck();
+          });
+      }, this.startupCatchUpDelayMs);
     } else {
-      scheduleStartupHealthCheck();
+      const catchUpTask = this.checkAndTriggerCatchUpScan();
+      if (catchUpTask) {
+        catchUpTask.then(scheduleStartupHealthCheck).catch(err => {
+          console.warn('[Scheduler] Catch-up scan error:', err);
+          scheduleStartupHealthCheck();
+        });
+      } else {
+        scheduleStartupHealthCheck();
+      }
     }
 
     // 4. Periodic watchdog check every 30 minutes
@@ -318,22 +342,17 @@ export class SchedulerController {
     this.unsubscribeScanFinished = null;
     this.unsubscribeStartupHealthCheck?.();
     this.unsubscribeStartupHealthCheck = null;
-    if (this.startupDocDrainTimer) {
-      clearTimeout(this.startupDocDrainTimer);
-      this.startupDocDrainTimer = null;
-    }
-    if (this.schedulerInterval) {
-      clearInterval(this.schedulerInterval);
-      this.schedulerInterval = null;
-    }
-    if (this.retentionInterval) {
-      clearInterval(this.retentionInterval);
-      this.retentionInterval = null;
-    }
-    if (this.documentQueueInterval) {
-      clearInterval(this.documentQueueInterval);
-      this.documentQueueInterval = null;
-    }
+    if (this.startupDocDrainTimer) clearTimeout(this.startupDocDrainTimer);
+    if (this.startupMissedJobsTimer) clearTimeout(this.startupMissedJobsTimer);
+    if (this.schedulerInterval) clearInterval(this.schedulerInterval);
+    if (this.retentionInterval) clearInterval(this.retentionInterval);
+    if (this.documentQueueInterval) clearInterval(this.documentQueueInterval);
+    this.startupDocDrainTimer = null;
+    this.startupMissedJobsTimer = null;
+    this.schedulerInterval = null;
+    this.retentionInterval = null;
+    this.documentQueueInterval = null;
+    this.missedJobsInFlight = null;
     this.lastDailyHealthCheck = 0;
   }
 
@@ -348,46 +367,56 @@ export class SchedulerController {
       .catch(err => console.warn('[Tender Tracker Scheduler] Tender fit check error:', err));
   }
 
-  private checkAndTriggerCatchUpScan(): Promise<unknown> | void {
+  /** Runs missed startup jobs (daily backup, scheduled scan, fit check) with duplicate-concurrency protection (R-3a). */
+  runMissedJobsAtLaunch(options?: { nowMs?: number }): Promise<MissedJobsLaunchReport> {
+    if (this.missedJobsInFlight) {
+      const skipped = { triggered: false, reason: 'already_running' };
+      return Promise.resolve({ skippedAll: 'already_running', backup: skipped, scan: skipped, fitCheck: skipped });
+    }
+    const run = runMissedJobsAtLaunch({
+      nowMs: options?.nowMs,
+      networkMonitor: this.networkMonitor,
+      isScanning: () => this.scanState.isScanning(),
+      isBusy: () => this.isBusy(),
+      backupDatabase: () => this.ports.backupDatabase(),
+      startCrawlerScan: (portalId, awaitCompletion, opts) =>
+        this.ports.startCrawlerScan(portalId, awaitCompletion, opts),
+      runTenderFitCheck: () => this.ports.runTenderFitCheck()
+    }).finally(() => {
+      if (this.missedJobsInFlight === run) this.missedJobsInFlight = null;
+    });
+    this.missedJobsInFlight = run;
+    return run;
+  }
+
+  private checkAndTriggerCatchUpScan(nowMs: number = Date.now()): Promise<unknown> | void {
     try {
-      const lastFullScan = getAppSetting('last_full_scan_at');
-      const lastScanStr = lastFullScan || getLastSuccessfulScanTimestamp();
+      if (this.scanState.isScanning() || isRestoreInProgress()) return;
+      const decision = evaluateMissedScan({
+        lastFullScanAt: getAppSetting('last_full_scan_at'),
+        lastSuccessfulScanAt: getLastSuccessfulScanTimestamp(),
+        lastDeepScanAt: getAppSetting('last_deep_scan_at'),
+        nowMs
+      });
+      if (!decision.due) return;
+
       const net = this.networkMonitor.getCachedStatus();
-
-      if (!lastScanStr) {
-        const depth: ScanDepth = shouldRunDeepScanNow() ? 'deep' : 'quick';
-        if (
-          !this.networkMonitor.canRunLightTask(net) ||
-          (depth === 'deep' && !this.networkMonitor.canRunHeavyTask(net))
-        ) {
-          if (depth === 'deep') this.networkMonitor.setDeepScanPending(true);
-          console.log(`[Tender Tracker Scheduler] Deferring initial ${depth} scan while network is ${net.state}.`);
-          return;
-        }
-        console.log('[Tender Tracker Scheduler] No previous scan recorded. Initiating background crawl...');
-        return this.ports.startCrawlerScan(undefined, false, { depth });
-      }
-
-      const lastScan = new Date(lastScanStr).getTime();
-      const now = Date.now();
-      const hoursSinceLastScan = (now - lastScan) / (1000 * 60 * 60);
-
-      // If more than 12 hours have elapsed since the last full successful scan (docs/15 F5)
-      if (hoursSinceLastScan >= 12) {
-        const depth: ScanDepth = shouldRunDeepScanNow(now) ? 'deep' : 'quick';
-        if (
-          !this.networkMonitor.canRunLightTask(net) ||
-          (depth === 'deep' && !this.networkMonitor.canRunHeavyTask(net))
-        ) {
-          if (depth === 'deep') this.networkMonitor.setDeepScanPending(true);
-          console.log(`[Tender Tracker Scheduler] Deferring catch-up ${depth} scan while network is ${net.state}.`);
-          return;
-        }
+      const canRun =
+        this.networkMonitor.canRunLightTask(net) &&
+        (decision.depth !== 'deep' || this.networkMonitor.canRunHeavyTask(net));
+      if (!canRun) {
+        if (decision.depth === 'deep') this.networkMonitor.setDeepScanPending(true);
         console.log(
-          `[Tender Tracker Scheduler] Last scan was ${hoursSinceLastScan.toFixed(1)}h ago. Starting ${depth} catch-up scan...`
+          `[Tender Tracker Scheduler] Deferring catch-up ${decision.depth} scan while network is ${net.state}.`
         );
-        return this.ports.startCrawlerScan(undefined, false, { depth });
+        return;
       }
+      const ageNote =
+        decision.hoursSinceLastScan !== undefined
+          ? `Last scan was ${decision.hoursSinceLastScan.toFixed(1)}h ago.`
+          : 'No previous scan recorded.';
+      console.log(`[Tender Tracker Scheduler] ${ageNote} Starting ${decision.depth} catch-up scan...`);
+      return this.ports.startCrawlerScan(undefined, false, { depth: decision.depth });
     } catch (err) {
       console.warn('[Tender Tracker Scheduler] Catch-up check failed:', err);
     }
