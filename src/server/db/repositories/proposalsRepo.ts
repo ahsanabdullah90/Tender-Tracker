@@ -228,6 +228,11 @@ export function markProposalDraftsStale(tenderId: string, reason: string): numbe
   return res.changes;
 }
 
+/** Removes one draft row (its files are handled by the caller first). Returns true when a row was deleted. */
+export function deleteProposalDraft(id: string): boolean {
+  return db.prepare('DELETE FROM proposal_drafts WHERE id = ?').run(id).changes > 0;
+}
+
 // ---------------------------------------------------------------------------
 // Frozen Submitted Snapshots
 // ---------------------------------------------------------------------------

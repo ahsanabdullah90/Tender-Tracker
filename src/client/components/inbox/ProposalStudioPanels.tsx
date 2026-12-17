@@ -1,6 +1,7 @@
 import { AlertTriangle, Check, Copy, Download, FolderUp, Sparkles } from 'lucide-react';
 import type { ProposalDraft, Tender } from '../../../shared/types';
 import { Button, Chip, FIELD_INPUT_CLASS } from '../../ui';
+import { ProposalDraftActions } from './ProposalDraftActions';
 
 export type PromoteCardType = 'methodology_block' | 'project_credential';
 
@@ -22,6 +23,7 @@ interface ProposalDraftsListProps {
   onCreateWorkingCopy: (draftId: string) => void;
   onExportOneDrive?: (draft: ProposalDraft) => void;
   onPromote: (draft: ProposalDraft) => void;
+  onDraftDeleted: (message: string) => void;
 }
 
 /** Generated versions list with outline approval, download links, working-copy hand-off and vault promotion. */
@@ -34,7 +36,8 @@ export function ProposalDraftsList({
   onApproveOutline,
   onCreateWorkingCopy,
   onExportOneDrive,
-  onPromote
+  onPromote,
+  onDraftDeleted
 }: ProposalDraftsListProps) {
   return (
     <div className="divide-y divide-line rounded-lg border border-line bg-surface">
@@ -114,6 +117,7 @@ export function ProposalDraftsList({
                   <Download className="h-3 w-3" /> A4 .xlsx
                 </a>
               )}
+              <ProposalDraftActions draft={d} onDeleted={onDraftDeleted} />
             </div>
           </div>
           {!d.outline_approved && d.outline_json && (
