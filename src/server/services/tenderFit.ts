@@ -47,6 +47,9 @@ export const FIT_BATCH_SIZE = 25;
 /** Upper bound per run; the rest waits for the next scheduler tick. */
 const FIT_MAX_BATCHES_PER_RUN = 100;
 const FIT_FAILURE_BACKOFF_MS = 2 * 60 * 60 * 1000;
+/** An unreadable reply is asked again once, in pieces this big or smaller (half a batch when that is fewer). */
+export const FIT_RETRY_BATCH_SIZE = 8;
+const FIT_UNREADABLE = 'The AI reply could not be read.';
 const FIT_MAX_EXAMPLES = 30;
 /** So a long list of folders still leaves room for tender titles. */
 const FIT_MAX_FOLDER_EXAMPLES = 15;
@@ -83,6 +86,8 @@ function fitExamples(): { pursued: string[]; passed: string[] } {
 interface BatchOutcome {
   verdicts: Map<number, FitVerdict>;
   error: string | null;
+  /** The AI answered, but nothing in the reply could be used (cut off, or not JSON). */
+  unreadable?: boolean;
 }
 
 async function scoreBatch(
@@ -110,8 +115,42 @@ async function scoreBatch(
     onError: message => (error = message)
   });
   const verdicts = parseFitReply(raw, items.length);
-  if (verdicts.size === 0) error ??= raw ? 'The AI reply could not be read.' : 'The AI did not answer.';
-  return { verdicts, error: verdicts.size === 0 ? error : null };
+  const unreadable = verdicts.size === 0 && Boolean(raw) && !error;
+  if (unreadable) {
+    // Kept in the server log (public tender scores only) so the cause, e.g. a cut-off reply, can be found.
+    console.warn(
+      `[TenderFit] Unreadable reply for ${items.length} items (${raw!.length} chars): ${raw!.slice(0, 200)} ... ${raw!.slice(-200)}`
+    );
+  }
+  if (verdicts.size === 0) error ??= raw ? FIT_UNREADABLE : 'The AI did not answer.';
+  return { verdicts, error: verdicts.size === 0 ? error : null, unreadable };
+}
+
+/**
+ * Scores a batch. When the reply cannot be read at all, the same tenders are asked again once in smaller
+ * pieces, so one bad reply costs a few tenders a later run instead of pausing the whole check.
+ */
+async function scoreWithRetry(
+  context: FitContext,
+  items: FitListing[],
+  model: string,
+  plan: FitCallPlan
+): Promise<BatchOutcome> {
+  const first = await scoreBatch(context, items, model, plan);
+  if (!first.unreadable) return first;
+  const size = Math.max(1, Math.min(FIT_RETRY_BATCH_SIZE, Math.ceil(items.length / 2)));
+  const verdicts = new Map<number, FitVerdict>();
+  let error: string | null = null;
+  for (let start = 0; start < items.length; start += size) {
+    const part = await scoreBatch(context, items.slice(start, start + size), model, plan);
+    if (part.error && !part.unreadable) {
+      error = part.error; // the AI itself failed: stop asking
+      break;
+    }
+    for (const [i, verdict] of part.verdicts) verdicts.set(start + i, verdict);
+  }
+  if (verdicts.size > 0) return { verdicts, error: null };
+  return error ? { verdicts, error } : { verdicts, error: FIT_UNREADABLE, unreadable: true };
 }
 
 function applyTenderVerdicts(
@@ -183,6 +222,7 @@ export async function runTenderFitCheck(
     };
     // Anything the reply left out waits for the next run instead of being asked again at once.
     const unanswered = new Set<string>();
+    let unreadableBatches = 0;
     const nextBatch = <T extends { id: string }>(load: (limit: number) => T[]) =>
       load(FIT_BATCH_SIZE + unanswered.size)
         .filter(item => !unanswered.has(item.id))
@@ -196,7 +236,14 @@ export async function runTenderFitCheck(
       const items: (FitListing & { id: string })[] = tenders.length ? tenders : listings;
       if (items.length === 0) break;
       // A failed Claude batch during DeepSeek's peak hours is left for an off-peak run (backup off).
-      const { verdicts, error } = await scoreBatch(context, items, engine.model, plan);
+      const { verdicts, error, unreadable } = await scoreWithRetry(context, items, engine.model, plan);
+      if (unreadable) {
+        // Skipped for this run; a second such batch in a row means the AI is not giving usable replies.
+        unreadableBatches++;
+        items.forEach(item => unanswered.add(item.id));
+        if (unreadableBatches >= 2) break;
+        continue;
+      }
       if (error) {
         report.error = error;
         retryAfterMs = Math.max(nowMs, Date.now()) + FIT_FAILURE_BACKOFF_MS;
@@ -207,6 +254,11 @@ export async function runTenderFitCheck(
       });
       if (tenders.length) applyTenderVerdicts(tenders, verdicts, report);
       else applyListingVerdicts(listings, verdicts, report);
+      unreadableBatches = 0;
+    }
+    if (unreadableBatches > 0 && (unreadableBatches >= 2 || report.checked === 0)) {
+      report.error = FIT_UNREADABLE;
+      retryAfterMs = Math.max(nowMs, Date.now()) + FIT_FAILURE_BACKOFF_MS;
     }
   } finally {
     running = false;
