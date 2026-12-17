@@ -5,6 +5,7 @@ import { CommandPalette } from './components/CommandPalette';
 import { StandaloneTenderDetail } from './components/inbox/StandaloneTenderDetail';
 import { InboxScreen } from './components/InboxScreen';
 import { PipelineScreen } from './components/PipelineScreen';
+import { ProposalStudioScreen } from './components/ProposalStudioScreen';
 import { TodayScreen } from './components/TodayScreen';
 import { AlertsScreen } from './components/AlertsScreen';
 import { BackgroundTasksScreen } from './components/BackgroundTasksScreen';
@@ -75,9 +76,17 @@ function AppContent() {
   // The Inbox only lists tenders that have not been reviewed yet. Today loads every tender, unfiltered.
   const inboxMode = section === 'inbox';
   const pipelineMode = section === 'pipeline';
+  // The Studio lists the same tracked tenders as the Pipeline.
+  const studioMode = section === 'studio';
   const todayMode = section === 'today';
   const alertsMode = section === 'alerts';
-  const view: TendersView = inboxMode ? 'inbox' : pipelineMode ? 'pipeline' : todayMode ? 'today' : 'other';
+  const view: TendersView = inboxMode
+    ? 'inbox'
+    : pipelineMode || studioMode
+      ? 'pipeline'
+      : todayMode
+        ? 'today'
+        : 'other';
 
   const list = useTendersList(view, { selectedTrack, searchQuery, bookmarkedOnly, corrigendumOnly }, toast);
   const { tenders, setTenders, fetchTenders } = list;
@@ -352,6 +361,17 @@ function AppContent() {
             onTenderDeleted={actions.tenderDeleted}
             focusId={focusTenderId}
             onOpenTender={setStandaloneTenderId}
+          />
+        ) : studioMode ? (
+          <ProposalStudioScreen
+            tenders={tenders}
+            summaryList
+            headerActions={notificationBell}
+            loadState={list.loadState}
+            loadError={list.loadError}
+            onRetry={retryTenders}
+            focusId={focusTenderId}
+            onTenderUpdated={actions.tenderUpdated}
           />
         ) : section === 'tasks' ? (
           <BackgroundTasksScreen

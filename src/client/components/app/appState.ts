@@ -17,6 +17,7 @@ const VALID_SECTIONS: Section[] = [
   'alerts',
   'inbox',
   'pipeline',
+  'studio',
   'vault',
   'portals',
   'keywords',
