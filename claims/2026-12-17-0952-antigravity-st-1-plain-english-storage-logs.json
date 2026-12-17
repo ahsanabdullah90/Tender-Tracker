@@ -10,9 +10,9 @@
     "src/client/components/sources/data",
     "tests/ui/storage-tab"
   ],
-  "state": "working",
+  "state": "waiting",
   "startedAt": "2026-12-17T09:52:26Z",
-  "heartbeatAt": "2026-12-17T09:52:26Z",
+  "heartbeatAt": "2026-12-17T10:11:53Z",
   "link": "",
   "takenOverFrom": null
 }
