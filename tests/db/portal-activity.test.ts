@@ -42,13 +42,25 @@ function run(over: Partial<PortalScanRun> = {}): PortalScanRun {
   };
 }
 
-function insertTender(id: string, createdAt: string, over: { dossiers?: string; status?: string } = {}) {
+function insertTender(
+  id: string,
+  createdAt: string,
+  over: { dossiers?: string; status?: string; portalId?: string; docFetchStatus?: string } = {}
+) {
   db.prepare(
     `INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url, closing_date,
        pipeline_status, ingestion_status, cached_dossiers, doc_fetch_status, created_at)
-     VALUES (?, ?, 'worldbank', 'World Bank', 'Consulting services', 'Ministry', 'https://example.com/t',
-       '2099-01-15T09:00:00.000Z', ?, 'ready', ?, 'none', ?)`
-  ).run(id, id, over.status ?? 'New Opportunity', over.dossiers ?? '[]', createdAt);
+     VALUES (?, ?, ?, 'World Bank', 'Consulting services', 'Ministry', 'https://example.com/t',
+       '2099-01-15T09:00:00.000Z', ?, 'ready', ?, ?, ?)`
+  ).run(
+    id,
+    id,
+    over.portalId ?? 'worldbank',
+    over.status ?? 'New Opportunity',
+    over.dossiers ?? '[]',
+    over.docFetchStatus ?? 'none',
+    createdAt
+  );
 }
 
 describe('portal scan history and activity', () => {
@@ -94,6 +106,28 @@ describe('portal scan history and activity', () => {
     });
     // 2026-12-08 20:00 UTC is 9 Dec in Pakistan.
     expect(wb.activeDays).toEqual(['2026-12-09', '2026-12-10']);
+  });
+
+  it('does not flag complete Portal notice dossiers as missing, while failed/partial fetches still count as missing', () => {
+    insertTender(`${PREFIX}bppra-ok`, '2026-12-10 04:00:00', {
+      portalId: 'bppra',
+      dossiers: '[{"label":"Portal notice","sizeBytes":2400,"clientDocument":false}]',
+      docFetchStatus: 'complete'
+    });
+    insertTender(`${PREFIX}bppra-fail`, '2026-12-10 05:00:00', {
+      portalId: 'bppra',
+      dossiers: '[{"label":"Portal notice","sizeBytes":2400,"clientDocument":false}]',
+      docFetchStatus: 'failed'
+    });
+    insertTender(`${PREFIX}bppra-partial`, '2026-12-10 06:00:00', {
+      portalId: 'bppra',
+      dossiers: '[{"label":"Portal notice","sizeBytes":2400,"clientDocument":false}]',
+      docFetchStatus: 'partial'
+    });
+
+    const bppra = getPortalListingStats(NOW).get('bppra')!;
+    expect(bppra.relevantOpen).toBe(3);
+    expect(bppra.recentMissingDocuments).toBe(2);
   });
 
   it('serves GET /api/portals/activity and the 14-day run list', async () => {
