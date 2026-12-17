@@ -130,7 +130,7 @@
 
 ### Version 1.9.0 (November 13 – December 17, 2026)
 
-- **F2-24 explicit-clock off-peak fix & 2B/2C priority + keyword mapping plan (December 17, 2026, branch `fix/f2-24-clock-and-2b2c-plan`, awaiting merge)**:
+- **F2-24 explicit-clock off-peak fix & 2B/2C priority + keyword mapping plan (December 17, 2026, branch `fix/f2-24-clock-and-2b2c-plan`, merged into `main` 2026-12-17)**:
   - **Explicit-clock batch guard (`src/server/services/tenderFit.ts`)**: `runTenderFitCheck` previously called `planFor(Date.now())` for `batch > 0` even when `options.nowMs` was explicitly passed, causing multi-batch off-peak tests in `tests/db/tender-fit.test.ts` to fail during DeepSeek's daytime peak UTC hours. It now preserves `nowMs` when `options.nowMs !== undefined`.
   - **Priority Learner `2B`/`2C` & keyword mapping plan (`docs/plans/2026-12-17-priority-2b-2c-and-keywords.md`)**: documents the 262-decision live baseline, the `2B` ("Why ranked here") and `2C` (`fitSlope` + shrunk `fitSectors`/`fitWorkTypes`) design, and proposed Education/ECE/TVET/LMS/AI keyword additions plus turning OFF `Solar & Clean Energy` (staged for owner confirmation before touching the live database).
 - **Shared detail-page discovery & backlog tidy-up (December 17, 2026, branch `fix/shared-detail-discovery-and-docs`, merged into `main` 2026-12-17)**:
