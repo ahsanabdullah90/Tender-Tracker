@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T07:19:52Z claim Antigravity `2026-12-17-0719-antigravity-tidy-status-md-encoding-and-add`: Tidy STATUS.md encoding and add Dec 17 merges to docs/archive/14-backlog-done.md (branch docs/tidy-status-and-archive) [STATUS.md, docs/archive/14-backlog-done.md]
 - 2026-12-17T07:11:06Z release Antigravity `2026-12-17-0646-antigravity-implement-priority-learner-2b-wh`: Implement Priority Learner 2B (Why ranked here) and 2C (fitScore/fitSector/fitWorkType learning) (branch feat/priority-2b-2c) (merged into main)
 - 2026-12-17T06:46:31Z claim Antigravity `2026-12-17-0646-antigravity-implement-priority-learner-2b-wh`: Implement Priority Learner 2B (Why ranked here) and 2C (fitScore/fitSector/fitWorkType learning) (branch feat/priority-2b-2c) [src/shared/priorityModel.ts, src/server/domain/priorityLearner.ts, src/server/db/repositories/triageDecisionsRepo.ts, src/client/components/InboxScreen.tsx, src/client/components/inbox, tests, STATUS.md, docs]
 - 2026-12-17T06:45:40Z release Antigravity `2026-12-17-0633-antigravity-fix-f2-24-explicit-clock-off-pea`: Fix F2-24 explicit-clock off-peak bug and document 2B/2C priority + keyword mapping plan (branch fix/f2-24-clock-and-2b2c-plan) (merged into main)
