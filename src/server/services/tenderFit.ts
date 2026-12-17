@@ -229,7 +229,7 @@ export async function runTenderFitCheck(
         .slice(0, FIT_BATCH_SIZE);
     for (let batch = 0; batch < FIT_MAX_BATCHES_PER_RUN; batch++) {
       // A long first run must not carry on into DeepSeek's full-price hours.
-      const plan = batch === 0 ? planFor(nowMs) : planFor(Date.now());
+      const plan = batch === 0 ? planFor(nowMs) : planFor(options.nowMs !== undefined ? nowMs : Date.now());
       if (!plan.allowed) break;
       const tenders = nextBatch(getTendersAwaitingFit);
       const listings = tenders.length ? [] : nextBatch(getListingsAwaitingFit);
