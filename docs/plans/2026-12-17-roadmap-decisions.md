@@ -18,3 +18,9 @@ Questions as asked in the Planner thread, with his exact words:
 
 ## Decision (Ahsan, 17 Dec 2026, 08:40 UTC, project chat)
 - Sync safeguards for the single OneDrive copy (R-2): "This plan is good. Update it." Approved: (1) local safety copy outside OneDrive before every Pull; (2) integrity check before Push and on the downloaded copy before Pull, refuse damaged or empty; (3) temp file outside OneDrive, then swap in one step; (4) marker of which PC pushed and when, Push refuses and asks if another PC pushed since this PC's last sync; (5) OneDrive version history as the last resort. Recorded in Plan 5 R-2.
+
+## Decisions (Ahsan, 17 Dec 2026, R-0 & R-1)
+- **Add & switch profiles:** Provide `+ Add profile` and sidebar profile switching.
+- **Per-profile rules:** Each profile has its own independent rules (M&R, PKR 25M floor, keywords, fit profile) with no inheritance from another profile.
+- **Cross-profile tag:** Show the `"Also in <profile>"` tag when a tender is tracked in another profile.
+- **Opportunities folder & OneDrive structure (R-1):** Do not change the current structure in OneDrive (`Opportunities\<Stage>\<Opportunity Folder>\` stays untouched for Profile 1); each new profile asks for its own independent Opportunities folder path. `Applied → Submitted` is already renamed on OneDrive.
