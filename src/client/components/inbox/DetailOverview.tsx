@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ExternalLink, Sparkles } from 'lucide-react';
 import { Tender } from '../../../shared/types';
 import { isInboxTenderStatus } from '../../../shared/tenderStatus';
@@ -6,6 +6,7 @@ import { isSafeHttpUrl } from '../../../shared/documentUtils';
 import { Chip } from '../../ui';
 import { asList, formatDate, isSemanticKeyword, keywordText } from '../../utils/format';
 import type { TenderDocProcessingState } from './detailHelpers';
+import { explainPriorityRanking, type PriorityModelStatus } from './priority';
 import type { AiStatusMessage } from './tenderActions';
 import { DetailSummarySection } from './DetailSummarySection';
 import { DossierSection, type DossierFileEntry } from './DossierSection';
@@ -34,6 +35,8 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
 interface DetailOverviewProps {
   tender: Tender;
   docState: TenderDocProcessingState;
+  priorityModel?: PriorityModelStatus | null;
+  now?: number;
   analyzing: boolean;
   fetchingDocs: boolean;
   uploadingFile: boolean;
@@ -52,6 +55,8 @@ interface DetailOverviewProps {
 export function DetailOverview({
   tender: currentTender,
   docState,
+  priorityModel,
+  now,
   analyzing,
   fetchingDocs,
   uploadingFile,
@@ -65,9 +70,14 @@ export function DetailOverview({
   onNotesBlur,
   onOpenTender
 }: DetailOverviewProps) {
+  const [fallbackNow] = useState(() => Date.now());
+  const clockNow = now ?? fallbackNow;
   const keywords = asList<string>(currentTender.matched_keywords);
   const files = asList<DossierFileEntry>(currentTender.cached_dossiers);
   const otherSources = asList<{ portalName: string; directUrl: string }>(currentTender.secondary_sources);
+  const ranking = isInboxTenderStatus(currentTender.pipeline_status)
+    ? explainPriorityRanking(currentTender, clockNow, priorityModel)
+    : null;
 
   return (
     /*
@@ -89,6 +99,23 @@ export function DetailOverview({
         </div>
 
         <FitSummary tender={currentTender} />
+
+        {ranking && (
+          <div className="order-2" data-testid="priority-explanation">
+            <SectionTitle>Why ranked here</SectionTitle>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Chip tone="accent" className="font-mono">
+                Priority {ranking.score}
+              </Chip>
+              {ranking.learned && <Chip tone="ok">Learned</Chip>}
+              {ranking.factors.map(f => (
+                <Chip key={f.label} tone={f.direction === 'up' ? 'ok' : f.direction === 'down' ? 'warn' : 'neutral'}>
+                  {f.label}
+                </Chip>
+              ))}
+            </div>
+          </div>
+        )}
 
         <EligibilitySection tender={currentTender} onTenderSaved={onTenderSaved} />
 

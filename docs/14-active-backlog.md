@@ -12,17 +12,15 @@ The short version of this list is the root [`STATUS.md`](../STATUS.md); keep bot
 
 **Open now (code & follow-ups):**
 
-- **F2-24 explicit-clock fix & 2B/2C + keyword plan (2026-12-17, branch `fix/f2-24-clock-and-2b2c-plan`, merged 2026-12-17):** keeps explicit `options.nowMs` across multi-batch `runTenderFitCheck` loops in `src/server/services/tenderFit.ts` and stages Priority Learner `2B`/`2C` plus Education/ECE/TVET/LMS/AI keywords and Solar track removal in [`plans/2026-12-17-priority-2b-2c-and-keywords.md`](plans/2026-12-17-priority-2b-2c-and-keywords.md) (awaiting owner confirmation).
 - **Follow-up plan 2 ([`plans/2026-12-16-followups.md`](plans/2026-12-16-followups.md)):**
   - `F2-10` AJK: restore `AJKPPRA-6775` and star `"exam printing"` (needs the app running).
   - `F2-11` / wide-net chunk 4: take a safety backup, re-score live open/filtered tenders (keeping the 60 cut-off and ignore words), and check the Today **Finding good fits** card.
   - `F2-22` (24 Dec): re-measure capture, fit, and filtering metrics after a week on the updated rules.
-  - Solar keep-words decision from the owner.
 - **Open decisions & deferred items:**
   - Exempting hand-made `npm run backup:safety` copies from the 30-day / 5-file pruning rule (recommended yes).
   - `F-12` making the GitHub repository private (recommended yes).
   - `punjab_eproc` live subject-text check (portal timed out on 16–17 Dec probes).
-  - Priority learner options `2B` ("Why ranked here" line) and `2C` (fit score as a learner input): the ~150-decision threshold is now met (262 deduplicated decisions); design and keyword mapping are staged in [`plans/2026-12-17-priority-2b-2c-and-keywords.md`](plans/2026-12-17-priority-2b-2c-and-keywords.md) awaiting owner confirmation.
+  - Profile Tune-up run in Settings → AI Tender Fit after the 2026-12-17 Solar OFF / tightened works / Education-ECE-TVET-LMS-AI keyword updates.
   - Remove the `css-what` npm `overrides` entry in `package.json` once `cheerio` ships a fixed `cheerio-select`.
 
 **Operator checks (after launching the latest build):**

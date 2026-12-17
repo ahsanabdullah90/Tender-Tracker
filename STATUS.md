@@ -17,8 +17,8 @@ Last updated: 2026-12-17 (version 1.9.0)
 
 ## Planned
 
-- **F2-24 explicit-clock fix & 2B/2C + keyword plan (2026-12-17, branch `fix/f2-24-clock-and-2b2c-plan`, merged 2026-12-17):** keeps explicit `options.nowMs` across multi-batch fit checks in `src/server/services/tenderFit.ts` (fixing 2 daytime peak-hour failures in `tests/db/tender-fit.test.ts`) and documents Priority Learner `2B`/`2C` plus tailored Education/ECE/TVET/LMS/AI keywords and Solar track removal in `docs/plans/2026-12-17-priority-2b-2c-and-keywords.md` (awaiting owner confirmation).
-- **Follow-up plan 2 (`docs/plans/2026-12-16-followups.md`):** `F2-10` AJK restore of `AJKPPRA-6775` and star `"exam printing"` (needs the app running), `F2-11` / wide-net chunk 4 live re-score (cut-off 60, keep ignore words), `F2-22` re-measure on 24 Dec, and the solar keep-words question for Ahsan.
+- **Follow-up plan 2 (`docs/plans/2026-12-16-followups.md`):** `F2-10` AJK restore of `AJKPPRA-6775` and star `"exam printing"` (needs the app running), `F2-11` / wide-net chunk 4 live re-score (cut-off 60, keep ignore words), and `F2-22` re-measure on 24 Dec.
+- **Profile Tune-up (2026-12-17):** `Solar & Clean Energy` is OFF, `School, college & university works` is tightened, and Education / ECE / TVET / LMS / AI keywords are added; run Profile Tune-up in Settings → AI Tools when ready.
 - **Open decisions & deferred checks:** exempt manual safety backups from pruning (recommended yes), make the GitHub repo private (`F-12`, recommended yes), `punjab_eproc` live subject-text check (portal timed out on 16–17 Dec probes), rename `Applied` → `Submitted` in OneDrive + run first OneDrive sync Push, and check CI green on `main`.
 
 ## Now

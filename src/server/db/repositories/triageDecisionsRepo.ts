@@ -178,15 +178,17 @@ export function listTriageDecisions(opts: { tenderId?: string; limit?: number } 
 
 interface TriageTrainingRow extends TriageDecisionRow {
   tender_fit_score: number | null;
+  tender_fit_sector: string | null;
+  tender_fit_work_type: string | null;
 }
 
-/** Decisions in chronological order joined with any saved AI fit score for priority ML training. */
+/** Decisions in chronological order joined with any saved AI fit snapshot for priority ML training. */
 export function listTriageTrainingData(sinceIso?: string | null): TrainingDecision[] {
   const where = sinceIso ? 'WHERE td.undone_at IS NULL AND td.decided_at >= ?' : 'WHERE td.undone_at IS NULL';
   const params = sinceIso ? [sinceIso] : [];
   const rows = db
     .prepare(
-      `SELECT td.*, t.fit_score AS tender_fit_score
+      `SELECT td.*, t.fit_score AS tender_fit_score, t.fit_sector AS tender_fit_sector, t.fit_work_type AS tender_fit_work_type
        FROM triage_decisions td
        LEFT JOIN tenders t ON t.id = td.tender_id
        ${where}
@@ -198,7 +200,14 @@ export function listTriageTrainingData(sinceIso?: string | null): TrainingDecisi
     decision: r.decision as TrainingDecision['decision'],
     decidedAt: r.decided_at,
     matchScore: r.match_score,
-    fitScore: typeof r.tender_fit_score === 'number' ? r.tender_fit_score : null,
+    fitScore:
+      typeof r.fit_score === 'number'
+        ? r.fit_score
+        : typeof r.tender_fit_score === 'number'
+          ? r.tender_fit_score
+          : null,
+    fitSector: r.tender_fit_sector ?? null,
+    fitWorkType: r.tender_fit_work_type ?? null,
     daysToDeadline: r.days_to_deadline,
     domainTracks: safeJsonParse<string[]>(r.domain_tracks, []),
     matchedKeywords: safeJsonParse<string[]>(r.matched_keywords, []),

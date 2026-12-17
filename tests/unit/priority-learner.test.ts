@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { DEFAULT_PRIORITY_WEIGHTS, priorityReasons, priorityScore } from '../../src/shared/priorityModel.js';
+import {
+  DEFAULT_PRIORITY_WEIGHTS,
+  explainPriorityRanking,
+  priorityReasons,
+  priorityScore
+} from '../../src/shared/priorityModel.js';
 import {
   MIN_DECISIONS_FOR_LEARNING,
   trainPriorityModel,
@@ -139,5 +144,131 @@ describe('Priority learner (ML from triage_decisions)', () => {
     expect(disabled.enabled).toBe(false);
     expect(disabled.active).toBe(false);
     expect(disabled.weights).toEqual(DEFAULT_PRIORITY_WEIGHTS);
+  });
+
+  it('learns independent fitSlope, fitSectors, and fitWorkTypes affinities with cold-start and shrinkage guards (2C)', () => {
+    const pos = Array.from({ length: 12 }, (_, i) =>
+      decision(i, {
+        decision: 'track',
+        matchScore: 70,
+        fitScore: 86 + (i % 10),
+        fitSector: 'Education',
+        fitWorkType: 'Consultancy',
+        domainTracks: ['General'],
+        matchedKeywords: ['education'],
+        portalId: 'epms_ppra',
+        organization: `Org Pos ${i}`
+      })
+    );
+    const neg = Array.from({ length: 12 }, (_, i) =>
+      decision(20 + i, {
+        decision: 'pass',
+        matchScore: 70,
+        fitScore: 30 + (i % 10),
+        fitSector: 'Solar & Energy',
+        fitWorkType: 'Works',
+        domainTracks: ['General'],
+        matchedKeywords: ['education'],
+        portalId: 'epms_ppra',
+        organization: `Org Neg ${i}`
+      })
+    );
+    // Sparse sector (< 3 samples) should be shrunk out.
+    const sparse = [
+      decision(90, { decision: 'track', fitScore: 80, fitSector: 'Health', fitWorkType: 'Design' }),
+      decision(91, { decision: 'track', fitScore: 82, fitSector: 'Health', fitWorkType: 'Design' })
+    ];
+
+    const model = trainPriorityModel([...pos, ...neg, ...sparse], { nowMs: NOW });
+    expect(model.active).toBe(true);
+    expect(model.affinities.fitSlope).toBeGreaterThan(0);
+    expect(model.affinities.fitSectors?.education).toBeGreaterThan(0);
+    expect(model.affinities.fitSectors?.['solar & energy']).toBeLessThan(0);
+    expect(model.affinities.fitSectors?.health).toBeUndefined();
+    expect(model.affinities.fitWorkTypes?.consultancy).toBeGreaterThan(0);
+    expect(model.affinities.fitWorkTypes?.works).toBeLessThan(0);
+
+    // Cold-start guard: fewer than 10 fit-scored decisions keeps fitSlope at 0.
+    const fewFit = [
+      ...Array.from({ length: 6 }, (_, i) => decision(200 + i, { decision: 'track', fitScore: i < 4 ? 90 : null })),
+      ...Array.from({ length: 6 }, (_, i) => decision(220 + i, { decision: 'pass', fitScore: i < 4 ? 25 : null }))
+    ];
+    expect(trainPriorityModel(fewFit, { nowMs: NOW }).affinities.fitSlope).toBe(0);
+
+    // Backward compatibility: legacy affinities without fitSlope/fitSectors/fitWorkTypes still score cleanly.
+    const legacyScore = priorityScore(
+      {
+        closing_date: new Date(NOW + 10 * DAY).toISOString(),
+        match_score: 70,
+        fit_score: 85,
+        fit_sector: 'Education',
+        fit_work_type: 'Consultancy',
+        is_bookmarked: 0,
+        has_corrigendum: 0
+      },
+      NOW,
+      model.weights,
+      { tracks: {}, portals: {}, organizations: {}, keywords: {}, valueSlope: 0 }
+    );
+    expect(legacyScore).toBeGreaterThan(0);
+  });
+
+  it('explains why a tender ranks at its Priority score with plain-English drivers (2B)', () => {
+    const pos = Array.from({ length: 12 }, (_, i) =>
+      decision(i, {
+        decision: 'track',
+        matchScore: 70,
+        fitScore: 90,
+        fitSector: 'Education',
+        fitWorkType: 'Consultancy',
+        organization: 'UNESCO'
+      })
+    );
+    const neg = Array.from({ length: 12 }, (_, i) =>
+      decision(30 + i, {
+        decision: 'pass',
+        matchScore: 70,
+        fitScore: 30,
+        fitSector: 'Solar & Energy',
+        fitWorkType: 'Works',
+        organization: 'District Works'
+      })
+    );
+    const model = trainPriorityModel([...pos, ...neg], { nowMs: NOW });
+
+    const activeExp = explainPriorityRanking(
+      {
+        closing_date: new Date(NOW + 10 * DAY).toISOString(),
+        match_score: 75,
+        fit_score: 88,
+        fit_sector: 'Education',
+        fit_work_type: 'Consultancy',
+        organization: 'UNESCO',
+        is_bookmarked: 0,
+        has_corrigendum: 0
+      },
+      NOW,
+      model
+    );
+    expect(activeExp.learned).toBe(true);
+    expect(activeExp.factors.length).toBeGreaterThanOrEqual(2);
+    expect(activeExp.factors.length).toBeLessThanOrEqual(3);
+    expect(activeExp.factors.some(f => f.label === 'AI fit 88')).toBe(true);
+    expect(
+      activeExp.factors.some(f => f.label.includes('Buyer you often track') || f.label.includes('Education'))
+    ).toBe(true);
+
+    const inactiveExp = explainPriorityRanking(
+      {
+        closing_date: new Date(NOW + 10 * DAY).toISOString(),
+        match_score: 65,
+        is_bookmarked: 0,
+        has_corrigendum: 0
+      },
+      NOW,
+      null
+    );
+    expect(inactiveExp.learned).toBe(false);
+    expect(inactiveExp.factors.map(f => f.label)).toEqual(['65% keyword match', 'Good bid window']);
   });
 });
