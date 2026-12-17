@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T04:28:30Z claim Claude `2026-12-17-0428-claude-f2-21-refresh-skips-files-it-alr`: F2-21 refresh skips files it already has (branch w1/f2-21-refresh-skip) [scrapers/tenderAnalysis.ts, tests/scraper/refresh-skips-cached.test.ts]
 - 2026-12-17T04:26:54Z claim Claude `2026-12-17-0426-claude-merging-f2-18-19`: merging F2-18/19 (branch merge-lock) [main-merge]
 - 2026-12-16T11:56:22Z claim Claude `2026-12-16-1156-claude-f2-18-19-value-restore-dry-run-s`: F2-18/19 value restore dry run, sticky restore, wording (branch w2/f2-18-19) [scripts/restore-value-filtered.ts, src/server/services/valueRestore.ts, src/server/domain/valueRestoreDecision.ts, tests/db/value-restore.test.ts]
 - 2026-12-16T11:45:40Z release Claude `2026-12-16-1053-claude-f2-14-restore-tenders-hidden-by`: F2-14 restore tenders hidden by the bid-security bug (script) (branch w2/f2-14)
