@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T05:02:12Z claim Claude `2026-12-17-0501-claude-live-change-f2-10-ajk-starred-wo`: live change F2-10 AJK starred word (branch merge-lock) [main-merge]
 - 2026-12-17T05:02:00Z claim Claude `2026-12-17-0501-claude-f2-23-follow-ups-plan-doc`: F2-23 follow-ups plan doc (branch w2/f2-23) [docs/plans/2026-12-16-followups.md, STATUS.md, docs/14-active-backlog.md]
 - 2026-12-17T05:01:40Z release Claude `2026-12-17-0451-claude-merging-f2-14c`: merging F2-14c (branch merge-lock)
 - 2026-12-17T05:01:27Z release Claude `2026-12-17-0438-claude-f2-14c-restore-one-listing-by-id`: F2-14c restore one listing by id (branch w2/f2-14c)
