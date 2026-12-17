@@ -1,6 +1,6 @@
 # R-0: Profile data model (design, no code)
 
-Status: DRAFT by the Planner, 17 Dec 2026. Next: Auditor review, then Ahsan's approval. Answers gap review G-1, G-2, G-3. Gates Plan 5 chunks S-3, S-4, V-1 and all Profiles (2B) work.
+Status: Owner decisions recorded (2026-12-17); ready for final review. Answers gap review G-1, G-2, G-3. Gates Plan 5 chunks S-3, S-4, V-1 and all Profiles (2B) work.
 
 ## 1. What a profile is
 A profile is one line of work (for example "Education & training" and a second line later). It has its own wanted work, its own decisions and its own companies. Listings, documents and the scanners stay shared, so nothing is scraped twice.
@@ -24,8 +24,8 @@ A profile is one line of work (for example "Education & training" and a second l
 | Vault documents and cards | `knowledge_base_*`, `knowledge_cards` | Follow their company (so per profile for own companies, shared for JV partners) |
 | Bid team, checklist, milestones, proposal drafts, snapshots, RFP forms | `tender_bid_teams`, `tender_checklist_items`, `tender_milestones`, `proposal_*`, `rfp_forms` | **Per profile** (`profile_id` column) |
 | Document chat corpus / messages | `tender_chat_*` | Corpus **shared**, messages **per profile** |
-| Bid folder root and stage folders | `bid_folders_*` settings | **Per profile** path: `<Root>\<Profile>\<Stage>\...` only when 2+ profiles exist (final layout from R-1) |
-| M&R rule and PKR 25M floor | code + settings | **Per profile setting**, each new profile starts with a copy of the current rules |
+| Bid folder root and stage folders | `bid_folders_*` settings | **Independent path per profile** (asked on `+ Add profile`); Profile 1 keeps its existing OneDrive structure untouched (per R-1) |
+| M&R rule and PKR 25M floor | code + settings | **Independent per profile** (no inheritance; each new profile configures its own rules) |
 
 ## 3. Tables
 - New `profiles`: `id`, `name`, `folder_name`, `fit_description`, `is_default`, `created_at`.
@@ -56,7 +56,8 @@ Profiles live inside the one database, so backups, restore and the single OneDri
 ## 8. AI cost (G-3)
 Fit check cost grows with the number of profiles that match a listing. Today's run is cheap on Haiku (about a dollar for a full re-score of 4,216 listings in F2-11's estimate), so a second profile adds roughly the same again, mostly for listings both profiles match. Proposal: show fit-check spend per profile on the AI Tools page, and warn (not stop) when a profile passes $1 in a day. Claude stays uncapped as Ahsan decided.
 
-## 9. Questions for Ahsan (one card when this goes to him)
-1. Name of profile 1, and what the second profile will be (so the design fits a real case).
-2. M&R and 25M rules: per profile (recommended) or one rule for all?
-3. A tender tracked in one profile: show the "Also in" tag in the other (recommended), or keep profiles fully blind?
+## 9. Owner Decisions Recorded (Ahsan, 17 Dec 2026)
+1. **Profiles & switching:** Add an option to create a new profile (`+ Add profile`) and switch between profiles in the sidebar.
+2. **Rules (M&R, 25M, keywords, fit):** Each profile has its own independent rules — no inheritance from another profile.
+3. **Cross-profile visibility:** Show the small `"Also in <profile>"` tag when a tender is tracked in another profile (recommended).
+4. **Opportunities folder:** Each new profile asks where to put its opportunities (independent path), while keeping the current OneDrive structure untouched for Profile 1.

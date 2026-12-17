@@ -17,11 +17,11 @@ Last updated: 2026-12-17 (version 1.9.0)
 
 ## Planned
 
-- **Plan 5 (Studio v2, Firm Vault roles, Profiles, BPPRA fix, sync on launch/close, Storage page, auto start/close):** planned, not started; see `docs/plans/2026-12-17-plan5-roadmap-chunks.md`.
+- **Plan 5 (Studio v2, Firm Vault roles, Profiles, BPPRA fix, sync on launch/close, Storage page, auto start/close):** `R-1` folder rules investigation done (`docs/plans/2026-12-17-folder-rules-R1.md`: keep current OneDrive structure untouched; `Applied → Submitted` already done) and `R-0` profile decisions recorded (`docs/plans/2026-12-17-profile-data-model-R0.md`); chunks in `docs/plans/2026-12-17-plan5-roadmap-chunks.md`.
 - **Follow-up plan 2 (`docs/plans/2026-12-16-followups.md`):** `F2-10` done 17 Dec (starred word "examination printing" saved; AJKPPRA-6757, AJKPPRA-6789 and one GCU Lahore tender came back; `AJKPPRA-6775` left Passed on Ahsan's word), `F2-11` / wide-net chunk 4 live re-score (cut-off 60, keep ignore words), and `F2-22` re-measure on 24 Dec.
 - **Keyword plan facts (P4-2, merged 2026-12-17):** section 4 of `docs/plans/2026-12-17-priority-2b-2c-and-keywords.md` records the applied keyword change.
 - **Profile Tune-up (2026-12-17):** `Solar & Clean Energy` is OFF, `School, college & university works` is tightened, and Education / ECE / TVET / LMS / AI keywords are added; run Profile Tune-up in Settings → AI Tools when ready.
-- **Open decisions & deferred checks:** exempt manual safety backups from pruning (recommended yes), make the GitHub repo private (`F-12`, recommended yes), `punjab_eproc` live subject-text check (portal timed out on 16–17 Dec probes), rename `Applied` → `Submitted` in OneDrive + run first OneDrive sync Push, and check CI green on `main`.
+- **Open decisions & deferred checks:** exempt manual safety backups from pruning (recommended yes), make the GitHub repo private (`F-12`, recommended yes), `punjab_eproc` live subject-text check (portal timed out on 16–17 Dec probes), run first OneDrive sync Push, and check CI green on `main`.
 
 ## Now
 

@@ -12,7 +12,7 @@ The short version of this list is the root [`STATUS.md`](../STATUS.md); keep bot
 
 **Open now (code & follow-ups):**
 
-- **Plan 5: Proposal Studio v2, Multi-Profile Firm Vault & Ops Roadmap ([`plans/2026-12-17-studio-profiles-and-ops-roadmap.md`](plans/2026-12-17-studio-profiles-and-ops-roadmap.md)), planned, waiting for the owner's go:** chunks in [`plans/2026-12-17-plan5-roadmap-chunks.md`](plans/2026-12-17-plan5-roadmap-chunks.md), decisions in [`plans/2026-12-17-roadmap-decisions.md`](plans/2026-12-17-roadmap-decisions.md), draft profile design in [`plans/2026-12-17-profile-data-model-R0.md`](plans/2026-12-17-profile-data-model-R0.md).
+- **Plan 5: Proposal Studio v2, Multi-Profile Firm Vault & Ops Roadmap ([`plans/2026-12-17-studio-profiles-and-ops-roadmap.md`](plans/2026-12-17-studio-profiles-and-ops-roadmap.md)), planned, waiting for the owner's go:** chunks in [`plans/2026-12-17-plan5-roadmap-chunks.md`](plans/2026-12-17-plan5-roadmap-chunks.md), decisions in [`plans/2026-12-17-roadmap-decisions.md`](plans/2026-12-17-roadmap-decisions.md), `R-1` folder rules in [`plans/2026-12-17-folder-rules-R1.md`](plans/2026-12-17-folder-rules-R1.md) (done; keep current OneDrive structure untouched), `R-0` profile design in [`plans/2026-12-17-profile-data-model-R0.md`](plans/2026-12-17-profile-data-model-R0.md) (owner decisions recorded).
   - **Workstream 1 (Priority #1):** Proposal Studio v2 sidebar workspace for all Tracked Opportunities, 4-subfolder standard (`01 Tender Documents`, `02 Internal Analysis`, `03 Reference Documents`, `04 Submission Package` + `Evidence\` subfolders), auto-save & in-app preview / native open.
   - **Workstream 2A / 2B:** Dynamic Firm Vault registrations + Claude certificate extraction + `Own (Primary/Sister)` vs `JV Partner` roles, followed by Multi-Profile workspaces + Profile Switcher.
   - **Workstream 3:** BPPRA "Documents failing" false-alert fix (`bppraReportParsers.ts` + cached official report).
@@ -33,7 +33,7 @@ The short version of this list is the root [`STATUS.md`](../STATUS.md); keep bot
 **Operator checks (after launching the latest build):**
 
 - **Desktop launch & BrightSpyre:** relaunch from the desktop shortcut so `scripts/tray-app.ps1` picks up the Tender Tracker taskbar icon, open the Mirpurkhas BrightSpyre tender to auto-fetch its 4 PDFs and AI Summary, and confirm **Change history** stays at 1 when switching from **Chat**.
-- **OneDrive & CI:** rename `Applied` → `Submitted` in OneDrive, run your first OneDrive sync **Push** when ready, and verify GitHub Actions is green on `main`.
+- **OneDrive & CI:** run your first OneDrive sync **Push** when ready, and verify GitHub Actions is green on `main` (`Applied → Submitted` already renamed on OneDrive).
 
 Finished work merged 2026-12-05 to 2026-12-17 is listed in [`archive/14-backlog-done.md`](./archive/14-backlog-done.md); details are in `docs/12`.
 
