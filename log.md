@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T04:56:55Z claim Claude `2026-12-17-0456-claude-worker-3-f2-24-fit-check-unreada`: Worker 3: F2-24 fit check unreadable-reply retry (branch w3/f2-24-fit-reply-retry) [src/server/services/tenderFit.ts, src/server/domain/tenderFit.ts, tests/unit/tender-fit]
 - 2026-12-17T04:51:13Z claim Claude `2026-12-17-0451-claude-merging-f2-14c`: merging F2-14c (branch merge-lock) [main-merge]
 - 2026-12-17T04:47:57Z release Claude `2026-12-17-0436-claude-merging-f2-21`: merging F2-21 (branch merge-lock)
 - 2026-12-17T04:47:36Z release Claude `2026-12-17-0428-claude-f2-21-refresh-skips-files-it-alr`: F2-21 refresh skips files it already has (branch w1/f2-21-refresh-skip) (merged into main)

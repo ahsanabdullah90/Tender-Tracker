@@ -1,0 +1,18 @@
+{
+  "id": "2026-12-17-0456-claude-worker-3-f2-24-fit-check-unreada",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "Worker 3: F2-24 fit check unreadable-reply retry",
+  "branch": "w3/f2-24-fit-reply-retry",
+  "worktree": ".worktrees/w3-f224",
+  "areas": [
+    "src/server/services/tenderFit.ts",
+    "src/server/domain/tenderFit.ts",
+    "tests/unit/tender-fit"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-17T04:56:49Z",
+  "heartbeatAt": "2026-12-17T04:56:49Z",
+  "link": "",
+  "takenOverFrom": null
+}
