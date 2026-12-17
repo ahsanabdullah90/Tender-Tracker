@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T05:35:59Z release Antigravity `2026-12-17-0509-antigravity-fix-duplicate-change-history-key`: Fix duplicate Change history keys, BrightSpyre detail discovery/enrichment, and Edge taskbar icon (branch fix/detail-keys-brightspyre-taskbar) (merged into main)
 - 2026-12-17T05:32:51Z release Claude `2026-12-17-0522-claude-merging-f2-25`: merging f2-25 (branch merge-lock)
 - 2026-12-17T05:32:36Z release Claude `2026-12-17-0517-claude-worker-3-f2-25-no-daily-spend-ca`: Worker 3: F2-25 no daily spend cap for Claude (branch w3/f2-25-claude-no-cap) (merged into main)
 - 2026-12-17T05:23:03Z claim Claude `2026-12-17-0522-claude-merging-f2-25`: merging f2-25 (branch merge-lock) [main-merge]
