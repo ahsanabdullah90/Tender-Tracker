@@ -1,0 +1,24 @@
+{
+  "id": "2026-12-17-1224-antigravity-o-1-browse-and-open-folder-for-o",
+  "agent": "Antigravity",
+  "agentName": "Antigravity",
+  "task": "O-1: Browse and Open folder for Opportunities and Sync folders",
+  "branch": "feat/o-1-browse-open-folders",
+  "worktree": ".worktrees/feat-o-1-browse-open-folders",
+  "areas": [
+    "src/client/components/sources/BidFoldersPanel.tsx",
+    "src/client/components/sources/OneDriveSyncSection.tsx",
+    "src/server/routes/systemSyncRoutes.ts",
+    "src/server/services/bidFolderFs.ts",
+    "src/server/services/onedriveSync.ts",
+    "tests/ui/bid-folders",
+    "tests/ui/onedrive-sync",
+    "tests/api/bid-folder-routes",
+    "tests/api/onedrive-sync-routes"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-17T12:24:28Z",
+  "heartbeatAt": "2026-12-17T12:24:28Z",
+  "link": "",
+  "takenOverFrom": null
+}
