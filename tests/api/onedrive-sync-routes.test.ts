@@ -63,6 +63,10 @@ describe('OneDrive machine sync API routes', () => {
 
   it('asks before replacing a snapshot from another PC (409 SYNC_REMOTE_NEWER) and pushes when forced', async () => {
     const app = createApp(createRuntimeContext());
+    db.prepare(
+      `INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url, pipeline_status, ingestion_status)
+       VALUES ('t-sync-api-2', 't-sync-api-2', 'sppra', 'SPPRA', 'API Sync Tender 2', 'FDE', 'https://example.com/api2', 'New Opportunity', 'ready')`
+    ).run();
     await request(app).post('/api/sync/onedrive/push').expect(200);
 
     const manifestPath = path.join(oneDriveTmp, 'DNK Work', 'Tender Tracker Sync', SYNC_MANIFEST_FILENAME);
@@ -106,5 +110,11 @@ describe('OneDrive machine sync API routes', () => {
     const forced = await request(app).post('/api/sync/onedrive/push').send({ force: true }).expect(200);
     expect(forced.body.success).toBe(true);
     expect(JSON.parse(fs.readFileSync(manifestPath, 'utf8')).machineId).not.toBe('other-pc');
+  });
+
+  it('returns 400 when pushing an empty database (0 tenders)', async () => {
+    const app = createApp(createRuntimeContext());
+    const res = await request(app).post('/api/sync/onedrive/push').send({}).expect(400);
+    expect(res.body.error?.message || res.body.message).toMatch(/0 tenders/i);
   });
 });

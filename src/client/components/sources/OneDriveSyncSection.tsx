@@ -137,7 +137,13 @@ export function OneDriveSyncSection({
             )}
           </div>
 
-          {status.pushWouldReplaceNewer && status.remoteManifest && (
+          {status.bothChanged && status.remoteManifest && (
+            <Notice tone="warn">
+              Both this PC and {status.remoteManifest.hostname} have unsynced changes. Pull to replace local data (after
+              a safety backup), or Push to replace the OneDrive snapshot.
+            </Notice>
+          )}
+          {status.pushWouldReplaceNewer && status.remoteManifest && !status.bothChanged && (
             <Notice tone="warn">
               {status.remoteManifest.hostname} pushed a newer snapshot that this PC has not pulled.{' '}
               {status.autoPushOnScan ? 'Auto-push is paused until you pull it. ' : ''}A manual push asks before it
@@ -173,7 +179,9 @@ export function OneDriveSyncSection({
             </div>
             <div className="rounded-lg bg-surface-2 p-2.5">
               <div className="text-ink-muted">Snapshots in OneDrive</div>
-              <div className="mt-0.5 font-semibold text-ink">{status.rollbackCount} kept (up to 4)</div>
+              <div className="mt-0.5 font-semibold text-ink">
+                {status.rollbackCount > 0 ? '1 kept (single copy)' : 'None yet'}
+              </div>
             </div>
           </div>
 
@@ -231,6 +239,12 @@ export function OneDriveSyncSection({
             />
             <span>Auto-push snapshot to OneDrive after scans finish</span>
           </label>
+
+          <p className="text-xs text-ink-muted">
+            Sync runs automatically on launch (pulling when OneDrive is newer and this PC is unchanged) and on close
+            (pushing local changes when safe). Only one snapshot copy is kept in OneDrive; as a last resort, you can
+            restore an earlier copy from <strong className="font-semibold text-ink">OneDrive version history</strong>.
+          </p>
         </div>
       </DataSection>
 
@@ -253,8 +267,8 @@ export function OneDriveSyncSection({
         }
       >
         <p className="text-xs text-ink-muted">
-          {confirmPush} Pushing now makes this PC&apos;s data the latest snapshot; the other PC&apos;s work survives
-          only as one of the older snapshots kept in OneDrive.
+          {confirmPush} Pushing now makes this PC&apos;s data the single snapshot in OneDrive; as a last resort, an
+          earlier copy can be recovered from OneDrive version history.
         </p>
       </Dialog>
 

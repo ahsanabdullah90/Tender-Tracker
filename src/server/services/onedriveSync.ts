@@ -1,23 +1,26 @@
 /**
- * OneDrive Machine-to-Machine Snapshot Sync (Phase 0B).
- * Exchanges atomic compact backup bundles (`VACUUM INTO`, ~3 MB) and `sync-manifest.json`
- * via `<OneDrive>\DNK Work\Tender Tracker Sync\` so two PCs share tenders, fit scores,
- * summaries, alerts, triage decisions, Firm Vault, and proposals while keeping each PC's
- * DPAPI-sealed API keys and portal logins isolated.
+ * OneDrive Machine-to-Machine Snapshot Sync (Phase 0B / R-2).
+ * Exchanges atomic compact backup bundles (`VACUUM INTO`, ~3 MB), `sync-manifest.json`, and
+ * `sync-marker.json` via `<OneDrive>\DNK Work\Tender Tracker Sync\` so two PCs share tenders,
+ * fit scores, summaries, alerts, triage decisions, Firm Vault, and proposals while keeping each
+ * PC's DPAPI-sealed API keys and portal logins isolated.
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type {
+  OneDriveSyncAutoResult,
   OneDriveSyncPullResult,
   OneDriveSyncPushResult,
   OneDriveSyncStatus,
-  SyncManifest
+  SyncManifest,
+  SyncMarker
 } from '../../shared/types.js';
 import {
   BackupRestoreError,
   LATEST_SCHEMA_VERSION,
+  SYNC_LOCAL_LAST_CHANGED_AT_KEY,
   db,
   getAppSetting,
   getSyncSnapshotStats,
@@ -33,15 +36,25 @@ import { isDirectory } from './bidFolderFs.js';
 import { getBidFolderSettings, oneDriveRoot } from './bidFolderSettings.js';
 import { defaultBidFolderSync } from './bidFolderSync.js';
 import { markDocumentsOnOtherPc } from './dossierOtherPc.js';
+import {
+  SYNC_MANIFEST_FILENAME,
+  SYNC_MARKER_FILENAME,
+  computeFileSha256,
+  listSyncBundles,
+  moveOrCopyAtomic,
+  pruneOlderSyncBundles,
+  readSyncManifest,
+  readSyncMarker,
+  writeJsonAtomic
+} from './onedriveSyncFiles.js';
+
+export { SYNC_MANIFEST_FILENAME, SYNC_MARKER_FILENAME };
 
 export const SYNC_MACHINE_ID_KEY = 'sync_machine_id';
 export const SYNC_LAST_PUSH_AT_KEY = 'sync_last_push_at';
 export const SYNC_LAST_PULL_AT_KEY = 'sync_last_pull_at';
+export const SYNC_LAST_MARKER_SHA256_KEY = 'sync_last_marker_sha256';
 const SYNC_AUTO_PUSH_ON_SCAN_KEY = 'sync_auto_push_on_scan';
-
-export const SYNC_MANIFEST_FILENAME = 'sync-manifest.json';
-const SYNC_MAX_BUNDLES = 4;
-const SYNC_BUNDLE_RE = /^tender_tracker_sync_\d{8}_\d{6}(?:-\d+)?_bundle\.zip$/i;
 
 function readAppVersion(): string {
   try {
@@ -75,40 +88,9 @@ export function resolveSyncDir(overrideDir?: string): { dir: string } | { reason
   return { dir: path.join(work, 'Tender Tracker Sync') };
 }
 
-function isValidSyncManifest(raw: unknown): raw is SyncManifest {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
-  const m = raw as Record<string, unknown>;
-  return (
-    typeof m.machineId === 'string' &&
-    m.machineId.length > 0 &&
-    typeof m.hostname === 'string' &&
-    typeof m.publishedAt === 'string' &&
-    Number.isFinite(Date.parse(m.publishedAt)) &&
-    typeof m.schemaVersion === 'number' &&
-    typeof m.appVersion === 'string' &&
-    typeof m.bundleFile === 'string' &&
-    m.bundleFile.length > 0 &&
-    typeof m.tenderCount === 'number' &&
-    typeof m.activePipelineCount === 'number' &&
-    typeof m.vaultCardCount === 'number'
-  );
-}
-
-function readSyncManifest(syncDir: string): SyncManifest | null {
-  const manifestPath = path.resolve(syncDir, SYNC_MANIFEST_FILENAME);
-  try {
-    if (!fs.existsSync(manifestPath)) return null;
-    const parsed = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as unknown;
-    return isValidSyncManifest(parsed) ? parsed : null;
-  } catch {
-    /* unreadable or partial manifest */
-    return null;
-  }
-}
-
 /**
  * Raised by a Push when the latest snapshot in OneDrive is from another PC and this PC has not pulled it (F-4,
- * D2-3): pushing would replace that PC's work. A manual Push can repeat with `force`; the automatic one never does.
+ * D2-3, R-2): pushing would replace that PC's work. A manual Push can repeat with `force`; automatic never does.
  */
 export class SyncPushConflictError extends Error {
   constructor(readonly remote: SyncManifest) {
@@ -125,16 +107,31 @@ function remoteNotYetPulled(remote: SyncManifest | null, machineId: string, last
   return remote.publishedAt !== (lastPullAt || '');
 }
 
-function listSyncBundles(syncDir: string): Array<{ name: string; mtimeMs: number }> {
-  if (!fs.existsSync(syncDir)) return [];
-  return fs
-    .readdirSync(syncDir, { withFileTypes: true })
-    .filter(e => e.isFile() && SYNC_BUNDLE_RE.test(e.name))
-    .map(e => ({
-      name: e.name,
-      mtimeMs: fs.statSync(path.resolve(syncDir, e.name)).mtimeMs
-    }))
-    .sort((a, b) => b.mtimeMs - a.mtimeMs || b.name.localeCompare(a.name));
+/** Safeguard 4: marker file beside the copy changed since this PC's last sync (another PC pushed). */
+function markerChangedSinceLastSync(
+  marker: SyncMarker | null,
+  lastKnownSha256: string | null,
+  hasSyncedBefore: boolean
+): boolean {
+  if (!marker) return false;
+  if (lastKnownSha256) return marker.sha256 !== lastKnownSha256;
+  if (!hasSyncedBefore) return true;
+  return marker.hostname !== os.hostname();
+}
+
+function fallbackManifestFromMarker(marker: SyncMarker): SyncManifest {
+  return {
+    machineId: 'other-pc',
+    hostname: marker.hostname,
+    publishedAt: marker.pushedAt,
+    schemaVersion: LATEST_SCHEMA_VERSION,
+    appVersion: readAppVersion(),
+    bundleFile: '',
+    tenderCount: 0,
+    activePipelineCount: 0,
+    vaultCardCount: 0,
+    lastChangedAt: marker.lastChangedAt
+  };
 }
 
 function formatStampUtc(date: Date): string {
@@ -146,6 +143,7 @@ export function getOneDriveSyncStatus(opts: { syncDir?: string } = {}): OneDrive
   const hostname = os.hostname();
   const lastPushAt = getAppSetting(SYNC_LAST_PUSH_AT_KEY) || null;
   const lastPullAt = getAppSetting(SYNC_LAST_PULL_AT_KEY) || null;
+  const lastMarkerSha256 = getAppSetting(SYNC_LAST_MARKER_SHA256_KEY) || null;
   const autoPushOnScan = isAutoPushOnScanEnabled();
   const stats = getSyncSnapshotStats();
 
@@ -170,14 +168,17 @@ export function getOneDriveSyncStatus(opts: { syncDir?: string } = {}): OneDrive
       localChangesSinceSync,
       latestLocalWriteAt: stats.latestLocalWriteAt,
       remoteManifest: null,
+      remoteMarker: null,
       updateAvailable: false,
       rollbackCount: 0,
       pushWouldReplaceNewer: false,
+      bothChanged: false,
       bidFoldersOnOtherPc: null
     };
   }
 
   const remoteManifest = readSyncManifest(resolved.dir);
+  const remoteMarker = readSyncMarker(resolved.dir);
   const bundles = listSyncBundles(resolved.dir);
   const lastPullMs = lastPullAt ? Date.parse(lastPullAt) : 0;
   const remotePublishedMs = remoteManifest ? Date.parse(remoteManifest.publishedAt) : 0;
@@ -186,6 +187,9 @@ export function getOneDriveSyncStatus(opts: { syncDir?: string } = {}): OneDrive
     remoteManifest.machineId !== machineId &&
     (!lastPullAt || (Number.isFinite(remotePublishedMs) && remotePublishedMs > lastPullMs))
   );
+  const pushWouldReplaceNewer =
+    remoteNotYetPulled(remoteManifest, machineId, lastPullAt) ||
+    markerChangedSinceLastSync(remoteMarker, lastMarkerSha256, Boolean(lastPushAt || lastPullAt));
 
   return {
     available: true,
@@ -199,9 +203,11 @@ export function getOneDriveSyncStatus(opts: { syncDir?: string } = {}): OneDrive
     localChangesSinceSync,
     latestLocalWriteAt: stats.latestLocalWriteAt,
     remoteManifest,
+    remoteMarker,
     updateAvailable,
     rollbackCount: bundles.length,
-    pushWouldReplaceNewer: remoteNotYetPulled(remoteManifest, machineId, lastPullAt),
+    pushWouldReplaceNewer,
+    bothChanged: Boolean(updateAvailable && localChangesSinceSync),
     bidFoldersOnOtherPc:
       remoteManifest && remoteManifest.machineId !== machineId && remoteManifest.bidFoldersEnabled
         ? remoteManifest.hostname
@@ -220,8 +226,9 @@ export function updateOneDriveSyncSettings(
 }
 
 /**
- * Writes this PC's snapshot to OneDrive. Throws `SyncPushConflictError` when the latest snapshot is another PC's and
- * was not pulled here, unless `force` (a confirmed manual Push); never runs while a restore or Pull is swapping data.
+ * Writes this PC's single verified snapshot + marker to OneDrive.
+ * Safeguards: (2) integrity_check + tenderCount > 0 before Push, (3) build temp file outside OneDrive
+ * then rename/atomic-.partial into place and remove older copies, (4) refuse if marker/manifest changed.
  */
 export function pushOneDriveSnapshot(
   opts: { syncDir?: string; now?: Date; force?: boolean } = {}
@@ -233,16 +240,38 @@ export function pushOneDriveSnapshot(
   if (isRestoreInProgress()) {
     throw new BackupRestoreError('A restore or Pull is running. Try again when it has finished.');
   }
-  const syncDir = resolved.dir;
-  const existing = readSyncManifest(syncDir);
-  if (
-    !opts.force &&
-    remoteNotYetPulled(existing, getOrCreateMachineId(), getAppSetting(SYNC_LAST_PULL_AT_KEY) || null)
-  ) {
-    throw new SyncPushConflictError(existing!);
-  }
-  fs.mkdirSync(syncDir, { recursive: true });
 
+  // Safeguard 2: integrity_check + non-empty tenders before Push
+  if (db.pragma('integrity_check', { simple: true }) !== 'ok') {
+    throw new BackupRestoreError('Local database failed SQLite integrity_check; refusing to push.');
+  }
+  const stats = getSyncSnapshotStats();
+  if (stats.tenderCount <= 0) {
+    throw new BackupRestoreError('Local database has 0 tenders; refusing to push an empty database.');
+  }
+
+  const syncDir = resolved.dir;
+  const machineId = getOrCreateMachineId();
+  const lastPushAt = getAppSetting(SYNC_LAST_PUSH_AT_KEY) || null;
+  const lastPullAt = getAppSetting(SYNC_LAST_PULL_AT_KEY) || null;
+  const lastMarkerSha256 = getAppSetting(SYNC_LAST_MARKER_SHA256_KEY) || null;
+  const existing = readSyncManifest(syncDir);
+  const existingMarker = readSyncMarker(syncDir);
+
+  if (!opts.force) {
+    const manifestConflict = remoteNotYetPulled(existing, machineId, lastPullAt);
+    const markerConflict = markerChangedSinceLastSync(
+      existingMarker,
+      lastMarkerSha256,
+      Boolean(lastPushAt || lastPullAt)
+    );
+    if (manifestConflict || markerConflict) {
+      const remote = existing ?? (existingMarker ? fallbackManifestFromMarker(existingMarker) : null);
+      if (remote) throw new SyncPushConflictError(remote);
+    }
+  }
+
+  fs.mkdirSync(syncDir, { recursive: true });
   const now = opts.now ?? new Date();
   const stamp = formatStampUtc(now);
   let bundleFile = `tender_tracker_sync_${stamp}_bundle.zip`;
@@ -250,50 +279,56 @@ export function pushOneDriveSnapshot(
     bundleFile = `tender_tracker_sync_${stamp}-${n}_bundle.zip`;
   }
 
-  const finalBundlePath = path.resolve(syncDir, bundleFile);
-  const partBundlePath = `${finalBundlePath}.part`;
-  const { sizeBytes } = writeCompactBundle(db, partBundlePath);
-  fs.renameSync(partBundlePath, finalBundlePath);
+  // Safeguard 3: build compact bundle in a temp folder OUTSIDE OneDrive, then rename into place
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-onedrive-push-'));
+  let sizeBytes = 0;
+  let sha256 = '';
+  try {
+    const tmpBundlePath = path.resolve(tmpRoot, bundleFile);
+    ({ sizeBytes } = writeCompactBundle(db, tmpBundlePath));
+    sha256 = computeFileSha256(tmpBundlePath);
+    const finalBundlePath = path.resolve(syncDir, bundleFile);
+    moveOrCopyAtomic(tmpBundlePath, finalBundlePath);
 
-  const stats = getSyncSnapshotStats();
-  const manifest: SyncManifest = {
-    machineId: getOrCreateMachineId(),
-    hostname: os.hostname(),
-    publishedAt: now.toISOString(),
-    schemaVersion: LATEST_SCHEMA_VERSION,
-    appVersion: readAppVersion(),
-    bundleFile,
-    tenderCount: stats.tenderCount,
-    activePipelineCount: stats.activePipelineCount,
-    vaultCardCount: stats.vaultCardCount,
-    bidFoldersEnabled: getBidFolderSettings().enabled
-  };
+    const lastChangedAt = stats.latestLocalWriteAt ?? now.toISOString();
+    const manifest: SyncManifest = {
+      machineId,
+      hostname: os.hostname(),
+      publishedAt: now.toISOString(),
+      schemaVersion: LATEST_SCHEMA_VERSION,
+      appVersion: readAppVersion(),
+      bundleFile,
+      tenderCount: stats.tenderCount,
+      activePipelineCount: stats.activePipelineCount,
+      vaultCardCount: stats.vaultCardCount,
+      bidFoldersEnabled: getBidFolderSettings().enabled,
+      lastChangedAt
+    };
+    const marker: SyncMarker = {
+      hostname: os.hostname(),
+      pushedAt: manifest.publishedAt,
+      lastChangedAt,
+      sha256
+    };
 
-  const manifestPath = path.resolve(syncDir, SYNC_MANIFEST_FILENAME);
-  const partManifestPath = `${manifestPath}.part`;
-  fs.writeFileSync(partManifestPath, JSON.stringify(manifest, null, 2), 'utf8');
-  fs.renameSync(partManifestPath, manifestPath);
+    writeJsonAtomic(tmpRoot, path.resolve(syncDir, SYNC_MANIFEST_FILENAME), manifest);
+    writeJsonAtomic(tmpRoot, path.resolve(syncDir, SYNC_MARKER_FILENAME), marker);
 
-  // Retain latest + 3 rollback copies
-  const pruned: string[] = [];
-  const allBundles = listSyncBundles(syncDir).filter(b => b.name !== bundleFile);
-  for (const old of allBundles.slice(Math.max(0, SYNC_MAX_BUNDLES - 1))) {
-    try {
-      fs.rmSync(path.resolve(syncDir, old.name), { force: true });
-      pruned.push(old.name);
-    } catch {
-      /* OneDrive may briefly hold a file lock; retry next push */
-    }
+    // Keep exactly 1 sync snapshot copy in OneDrive
+    const pruned = pruneOlderSyncBundles(syncDir, bundleFile);
+
+    setAppSetting(SYNC_LAST_PUSH_AT_KEY, manifest.publishedAt);
+    setAppSetting(SYNC_LAST_MARKER_SHA256_KEY, sha256);
+    return {
+      success: true,
+      manifest,
+      sizeBytes,
+      pruned,
+      status: getOneDriveSyncStatus(opts)
+    };
+  } finally {
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
-
-  setAppSetting(SYNC_LAST_PUSH_AT_KEY, manifest.publishedAt);
-  return {
-    success: true,
-    manifest,
-    sizeBytes,
-    pruned,
-    status: getOneDriveSyncStatus(opts)
-  };
 }
 
 export async function pullOneDriveSnapshot(
@@ -340,10 +375,12 @@ export async function pullOneDriveSnapshot(
     }
   }
 
+  // Safeguard 1 (pre-sync safety copy outside OneDrive) + Safeguard 2 (integrity_check & tenderCount > 0)
   const restore = await restoreBackupBundle(remoteManifest.bundleFile, {
     bundlePath,
     safetyLabel: 'pre-sync',
     preserveLocalSecrets: true,
+    requireNonEmptyTenders: true,
     postRestore:
       opts.postRestore ??
       (() => {
@@ -353,6 +390,9 @@ export async function pullOneDriveSnapshot(
   });
 
   setAppSetting(SYNC_LAST_PULL_AT_KEY, remoteManifest.publishedAt);
+  setAppSetting(SYNC_LOCAL_LAST_CHANGED_AT_KEY, null);
+  const remoteMarker = readSyncMarker(syncDir);
+  setAppSetting(SYNC_LAST_MARKER_SHA256_KEY, remoteMarker?.sha256 ?? computeFileSha256(bundlePath));
   defaultBidFolderSync.skipNextSweep();
   // F-3: documents are not in a snapshot, so keep their list entries and mark them as "on the other PC"
   markDocumentsOnOtherPc();
@@ -369,4 +409,57 @@ export async function pullOneDriveSnapshot(
     },
     status: getOneDriveSyncStatus(opts)
   };
+}
+
+/**
+ * R-2 Launch sync: if remote is newer and local is unchanged since last sync -> auto Pull;
+ * if both changed -> do nothing and leave for operator confirmation.
+ */
+export async function syncOnLaunch(opts: { syncDir?: string } = {}): Promise<OneDriveSyncAutoResult> {
+  const status = getOneDriveSyncStatus(opts);
+  if (!status.available) return { action: 'skipped', reason: status.reason || 'unavailable' };
+  if (!status.remoteManifest) return { action: 'skipped', reason: 'no_remote_snapshot' };
+  if (!status.updateAvailable) return { action: 'skipped', reason: 'up_to_date' };
+  if (status.localChangesSinceSync) {
+    console.warn(
+      `[OneDriveSync] Launch sync skipped: both this PC and ${status.remoteManifest.hostname} have changes. Operator confirmation needed.`
+    );
+    return { action: 'conflict', reason: 'both_changed' };
+  }
+  try {
+    const res = await pullOneDriveSnapshot({ syncDir: opts.syncDir, force: false });
+    if (res.needsConfirmation) return { action: 'conflict', reason: res.confirmReason || 'needs_confirmation' };
+    console.log(`[OneDriveSync] Auto-pulled newer snapshot from ${res.manifest.hostname} on launch.`);
+    return { action: 'pulled', reason: 'remote_newer' };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.warn(`[OneDriveSync] Launch auto-pull skipped: ${msg}`);
+    return { action: 'skipped', reason: msg };
+  }
+}
+
+/**
+ * R-2 Close sync: if local is newer -> auto Push (unless conflict -> skip safely).
+ */
+export function syncOnClose(opts: { syncDir?: string } = {}): OneDriveSyncAutoResult {
+  const status = getOneDriveSyncStatus(opts);
+  if (!status.available) return { action: 'skipped', reason: status.reason || 'unavailable' };
+  if (!status.localChangesSinceSync) return { action: 'skipped', reason: 'no_local_changes' };
+  if (status.pushWouldReplaceNewer) {
+    console.warn('[OneDriveSync] Close sync skipped: remote snapshot is newer and not yet pulled.');
+    return { action: 'conflict', reason: 'remote_newer' };
+  }
+  try {
+    const res = pushOneDriveSnapshot({ syncDir: opts.syncDir, force: false });
+    console.log(`[OneDriveSync] Auto-pushed snapshot (${res.manifest.tenderCount} tenders) on close.`);
+    return { action: 'pushed', reason: 'local_newer' };
+  } catch (err) {
+    if (err instanceof SyncPushConflictError) {
+      console.warn(`[OneDriveSync] Close sync skipped: ${err.message}`);
+      return { action: 'conflict', reason: 'remote_newer' };
+    }
+    const msg = err instanceof Error ? err.message : String(err);
+    console.warn(`[OneDriveSync] Close auto-push skipped: ${msg}`);
+    return { action: 'skipped', reason: msg };
+  }
 }

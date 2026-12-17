@@ -17,6 +17,7 @@ import {
   SYNC_LAST_PUSH_AT_KEY,
   SYNC_MACHINE_ID_KEY,
   SYNC_MANIFEST_FILENAME,
+  SYNC_MARKER_FILENAME,
   SyncPushConflictError,
   getOneDriveSyncStatus,
   pullOneDriveSnapshot,
@@ -49,7 +50,7 @@ describe('OneDrive sync safety', () => {
     initDatabase();
     db.prepare('DELETE FROM tenders').run();
     db.prepare(
-      "DELETE FROM app_settings WHERE key IN ('sync_machine_id','sync_last_push_at','sync_last_pull_at','sync_auto_push_on_scan','bid_folders_enabled','bid_folders_stages','bid_folders_pending')"
+      "DELETE FROM app_settings WHERE key IN ('sync_machine_id','sync_last_push_at','sync_last_pull_at','sync_auto_push_on_scan','sync_last_marker_sha256','sync_local_last_changed_at','bid_folders_enabled','bid_folders_stages','bid_folders_pending')"
     ).run();
     clean();
     setAppSetting(SYNC_MACHINE_ID_KEY, 'pc-a');
@@ -165,5 +166,22 @@ describe('OneDrive sync safety', () => {
     expect(() => pushOneDriveSnapshot({ syncDir: dir(), force: true })).toThrow(/restore or Pull is running/i);
     await running;
     expect(isRestoreInProgress()).toBe(false);
+  });
+
+  it('refuses Push when sync-marker.json changed since last sync (R-2 safeguard 4)', () => {
+    pushOneDriveSnapshot({ syncDir: dir(), now: new Date('2026-12-14T10:00:00Z') });
+    const markerPath = path.join(dir(), SYNC_MARKER_FILENAME);
+    const marker = JSON.parse(fs.readFileSync(markerPath, 'utf8'));
+    marker.sha256 = 'a'.repeat(64);
+    marker.hostname = 'PC-B';
+    fs.writeFileSync(markerPath, JSON.stringify(marker));
+
+    expect(getOneDriveSyncStatus({ syncDir: dir() }).pushWouldReplaceNewer).toBe(true);
+    expect(() => pushOneDriveSnapshot({ syncDir: dir(), now: new Date('2026-12-14T11:00:00Z') })).toThrow(
+      SyncPushConflictError
+    );
+
+    const forced = pushOneDriveSnapshot({ syncDir: dir(), force: true, now: new Date('2026-12-14T11:00:00Z') });
+    expect(forced.manifest.machineId).toBe('pc-a');
   });
 });

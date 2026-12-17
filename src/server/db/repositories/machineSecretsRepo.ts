@@ -7,11 +7,15 @@ import { SECRET_SETTING_KEYS } from '../secretCipher.js';
  * its push/pull times (F-6, they say what this PC did, not the other one), and everything the OneDrive bid folder
  * sync remembers about this PC's own folder tree (F-9: bid folders run on one PC, their state never travels).
  */
+export const SYNC_LOCAL_LAST_CHANGED_AT_KEY = 'sync_local_last_changed_at';
+
 const MACHINE_LOCAL_SETTING_KEYS: readonly string[] = [
   'sync_machine_id',
   'sync_auto_push_on_scan',
   'sync_last_push_at',
   'sync_last_pull_at',
+  'sync_last_marker_sha256',
+  SYNC_LOCAL_LAST_CHANGED_AT_KEY,
   'bid_folders_root',
   'bid_folders_enabled',
   'bid_folders_pending',
@@ -100,6 +104,15 @@ function toIsoUtc(raw: string | null | undefined): string | null {
   return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
 }
 
+/** Records a meaningful local DB write timestamp for OneDrive sync change tracking (R-2). */
+export function recordLocalDbChange(timestamp?: string, database: Database.Database = db): string {
+  const iso = toIsoUtc(timestamp) ?? new Date().toISOString();
+  database
+    .prepare('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)')
+    .run(SYNC_LOCAL_LAST_CHANGED_AT_KEY, iso);
+  return iso;
+}
+
 /** Summarizes tender, pipeline, Firm Vault counts, and latest local write timestamp for sync manifests. */
 export function getSyncSnapshotStats(database: Database.Database = db): SyncSnapshotStats {
   const tenderCount =
@@ -123,6 +136,10 @@ export function getSyncSnapshotStats(database: Database.Database = db): SyncSnap
   const vaultCardCount = (database.prepare('SELECT COUNT(*) AS c FROM knowledge_cards').get() as { c: number })?.c ?? 0;
 
   const writeCandidates = [
+    (
+      database.prepare('SELECT value AS ts FROM app_settings WHERE key = ?').get(SYNC_LOCAL_LAST_CHANGED_AT_KEY) as
+        { ts: string | null } | undefined
+    )?.ts,
     (database.prepare('SELECT MAX(updated_at) AS ts FROM tenders').get() as { ts: string | null } | undefined)?.ts,
     (database.prepare('SELECT MAX(decided_at) AS ts FROM triage_decisions').get() as { ts: string | null } | undefined)
       ?.ts,

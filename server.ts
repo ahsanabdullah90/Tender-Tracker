@@ -19,6 +19,7 @@ import { errorHandler } from './src/server/routes/httpErrors.js';
 import { localOriginGuard } from './src/server/routes/localOriginGuard.js';
 import { initSessionLogger, closeSessionLogger, requestLoggerMiddleware } from './src/server/services/logger.js';
 import { terminateLocalOcrWorker } from './src/server/services/localOcrService.js';
+import { syncOnClose, syncOnLaunch } from './src/server/services/onedriveSync.js';
 import { reportIgnoredError } from './src/shared/errors.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -48,6 +49,12 @@ export async function startServer(ctx: RuntimeContext = getDefaultRuntimeContext
   initDatabase();
   // D2-6: finish or undo a restore that was cut short before any background work starts.
   await recoverInterruptedRestore();
+  // R-2: auto-pull newer OneDrive snapshot on launch when local DB is unchanged.
+  try {
+    await syncOnLaunch();
+  } catch (err) {
+    reportIgnoredError('LaunchSync', err);
+  }
   ctx.scheduler.start();
   startBidFolderWorker();
   startAlertScreenshots();
@@ -113,6 +120,12 @@ export async function startServer(ctx: RuntimeContext = getDefaultRuntimeContext
     ctx.scheduler.stop();
     stopBidFolderWorker();
     stopAlertScreenshots();
+    // R-2: auto-push local changes to OneDrive on close unless a remote conflict exists.
+    try {
+      syncOnClose();
+    } catch (err) {
+      reportIgnoredError('CloseSync', err);
+    }
 
     const shutdownOcr = Promise.resolve(terminateLocalOcrWorker()).catch(() => {});
     const shutdownHitl = Promise.resolve(ctx.playwright.closeAllHitlSessions()).catch(() => {});

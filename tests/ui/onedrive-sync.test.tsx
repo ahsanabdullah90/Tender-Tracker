@@ -87,6 +87,8 @@ describe('OneDriveSyncSection UI', () => {
     render(<OneDriveSyncSection onMessage={onMessage} onReload={vi.fn().mockResolvedValue(undefined)} />);
 
     expect(await screen.findByText(/Update available from HOME-PC/i)).toBeInTheDocument();
+    expect(screen.getByText('1 kept (single copy)')).toBeInTheDocument();
+    expect(screen.getByText(/OneDrive version history/i)).toBeInTheDocument();
     expect(screen.getByTestId('onedrive-remote-manifest')).toHaveTextContent('Tenders: 42');
 
     await user.click(screen.getByRole('button', { name: 'Push snapshot to OneDrive' }));
@@ -147,5 +149,16 @@ describe('OneDriveSyncSection UI', () => {
     await waitFor(() =>
       expect(pushBodies).toEqual([JSON.stringify({ force: false }), JSON.stringify({ force: true })])
     );
+  });
+
+  it('shows both-changed notice when both this PC and OneDrive have unsynced changes', async () => {
+    const status = makeStatus({ bothChanged: true, localChangesSinceSync: true, updateAvailable: true });
+    vi.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      json: async () => status
+    } as unknown as Response);
+
+    render(<OneDriveSyncSection onMessage={vi.fn()} />);
+    expect(await screen.findByText(/Both this PC and HOME-PC have unsynced changes/i)).toBeInTheDocument();
   });
 });
