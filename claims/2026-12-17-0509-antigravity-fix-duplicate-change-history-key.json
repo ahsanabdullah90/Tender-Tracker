@@ -21,9 +21,9 @@
     "tests/scraper/brightspyre-and-tenderservice.test.ts",
     "tests/unit/tray-toast.test.ts"
   ],
-  "state": "waiting",
+  "state": "working",
   "startedAt": "2026-12-17T05:09:15Z",
-  "heartbeatAt": "2026-12-17T05:20:16Z",
+  "heartbeatAt": "2026-12-17T05:35:11Z",
   "link": "",
   "takenOverFrom": null
 }
