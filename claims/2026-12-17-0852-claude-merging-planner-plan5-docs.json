@@ -1,0 +1,16 @@
+{
+  "id": "2026-12-17-0852-claude-merging-planner-plan5-docs",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "merging planner/plan5-docs",
+  "branch": "merge-lock",
+  "worktree": ".worktrees/merge-lock",
+  "areas": [
+    "main-merge"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-17T08:52:38Z",
+  "heartbeatAt": "2026-12-17T08:52:38Z",
+  "link": "",
+  "takenOverFrom": null
+}
