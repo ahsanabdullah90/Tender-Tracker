@@ -1,7 +1,7 @@
 # Proposal Studio v2, Multi-Profile Firm Vault & Operations Roadmap
 
 Date: 2026-12-17
-Status: Approved roadmap — ready for implementation starting with Workstream 1 (Proposal Studio v2)
+Status: Roadmap. Split into chunks in `2026-12-17-plan5-roadmap-chunks.md`; decisions in `2026-12-17-roadmap-decisions.md`. Work starts only after the owner says so; the profile design (`2026-12-17-profile-data-model-R0.md`) is a draft awaiting review.
 
 This roadmap captures the six prioritized workstreams designed with the operator on 2026-12-17.
 
@@ -80,7 +80,7 @@ This roadmap captures the six prioritized workstreams designed with the operator
 ## Workstream 4 — Opportunities & Machine Sync Folders + Scheduled Single-Copy Sync
 
 - Add native Windows **`Browse…`** folder picker + **`Open folder`** to **Opportunities folder** (`src/client/components/sources/BidFoldersPanel.tsx`, with optional 1-click stage-folder initialization) AND make **Sync folder** editable with **`Browse…`** (`src/client/components/sources/OneDriveSyncSection.tsx`) — supporting OneDrive or any local/other drive.
-- Add a **Sync schedule** control (toggle + schedule/time picker) and change snapshot retention from `up to 4` to **1 single copy** (written atomically via temp file + swap before removing the older file).
+- Sync: Pull at launch, Push at close, exactly 1 OneDrive copy with 5 safeguards (see Plan 5 R-2).
 
 ---
 

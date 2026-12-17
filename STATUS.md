@@ -17,9 +17,9 @@ Last updated: 2026-12-17 (version 1.9.0)
 
 ## Planned
 
-- **Proposal Studio v2, Multi-Profile Firm Vault & Ops Roadmap (`docs/plans/2026-12-17-studio-profiles-and-ops-roadmap.md`):** 6 prioritized workstreams — (1, Priority #1) Proposal Studio v2 sidebar workspace, 4-subfolder opportunity standard (`01 Tender Documents`, `02 Internal Analysis`, `03 Reference Documents`, `04 Submission Package`), auto-save & in-app preview; (2A/2B) dynamic Firm Vault registrations with Claude certificate reading, company roles & Multi-Profile workspaces; (3) BPPRA "Documents failing" fix; (4) Browseable Opportunities/Sync folders & scheduled 1-copy sync; (5) plain-English Storage & logs redesign; (6) Settings → General auto wake-up & shutdown.
+- **Plan 5 (Studio v2, Firm Vault roles, Profiles, BPPRA fix, sync on launch/close, Storage page, auto start/close):** planned, not started; see `docs/plans/2026-12-17-plan5-roadmap-chunks.md`.
 - **Follow-up plan 2 (`docs/plans/2026-12-16-followups.md`):** `F2-10` done 17 Dec (starred word "examination printing" saved; AJKPPRA-6757, AJKPPRA-6789 and one GCU Lahore tender came back; `AJKPPRA-6775` left Passed on Ahsan's word), `F2-11` / wide-net chunk 4 live re-score (cut-off 60, keep ignore words), and `F2-22` re-measure on 24 Dec.
-- **Keyword plan facts (P4-2, merged 2026-12-17):** section 4 of `docs/plans/2026-12-17-priority-2b-2c-and-keywords.md` records the applied keyword change; a BrightSpyre upper-case slug test was added (P4-5).
+- **Keyword plan facts (P4-2, merged 2026-12-17):** section 4 of `docs/plans/2026-12-17-priority-2b-2c-and-keywords.md` records the applied keyword change.
 - **Profile Tune-up (2026-12-17):** `Solar & Clean Energy` is OFF, `School, college & university works` is tightened, and Education / ECE / TVET / LMS / AI keywords are added; run Profile Tune-up in Settings → AI Tools when ready.
 - **Open decisions & deferred checks:** exempt manual safety backups from pruning (recommended yes), make the GitHub repo private (`F-12`, recommended yes), `punjab_eproc` live subject-text check (portal timed out on 16–17 Dec probes), rename `Applied` → `Submitted` in OneDrive + run first OneDrive sync Push, and check CI green on `main`.
 
