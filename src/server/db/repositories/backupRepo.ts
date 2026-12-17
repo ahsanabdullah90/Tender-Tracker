@@ -309,6 +309,7 @@ export async function restoreBackupBundle(
     bundlePath?: string;
     safetyLabel?: string;
     preserveLocalSecrets?: boolean;
+    requireNonEmptyTenders?: boolean;
   } = {}
 ): Promise<RestoreBackupResult> {
   if (restoreInProgress) throw new BackupRestoreError('Another restore is already running');
@@ -340,6 +341,12 @@ export async function restoreBackupBundle(
       if (check !== 'ok') throw new BackupRestoreError('Bundle database failed SQLite integrity_check');
       const hasTenders = probe.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'tenders'").get();
       if (!hasTenders) throw new BackupRestoreError('Bundle database is not a Tender Tracker database');
+      if (opts.requireNonEmptyTenders) {
+        const countRow = probe.prepare('SELECT COUNT(*) AS c FROM tenders').get() as { c: number } | undefined;
+        if (!countRow || countRow.c <= 0) {
+          throw new BackupRestoreError('Bundle database has 0 tenders; refusing to restore an empty database.');
+        }
+      }
     } catch (errCaught) {
       if (errCaught instanceof BackupRestoreError) throw errCaught;
       throw new BackupRestoreError('Bundle database could not be opened');

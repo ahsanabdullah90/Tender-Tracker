@@ -8,6 +8,7 @@ import {
   getAppSetting,
   getPortalHealthList,
   initDatabase,
+  recordLocalDbChange,
   savePortalCredentials,
   setAppSetting,
   updatePortalHealth
@@ -16,9 +17,12 @@ import {
   SYNC_LAST_PULL_AT_KEY,
   SYNC_MACHINE_ID_KEY,
   SYNC_MANIFEST_FILENAME,
+  SYNC_MARKER_FILENAME,
   getOneDriveSyncStatus,
   pullOneDriveSnapshot,
   pushOneDriveSnapshot,
+  syncOnClose,
+  syncOnLaunch,
   updateOneDriveSyncSettings
 } from '../../src/server/services/onedriveSync.js';
 
@@ -37,7 +41,7 @@ describe('OneDrive machine-to-machine snapshot sync (Phase 0B)', () => {
     db.prepare('DELETE FROM knowledge_cards').run();
     db.prepare('DELETE FROM proposal_drafts').run();
     db.prepare(
-      "DELETE FROM app_settings WHERE key IN ('sync_machine_id','sync_last_push_at','sync_last_pull_at','sync_auto_push_on_scan','deepseek_api_key','anthropic_api_key','bid_folders_root','bid_folders_enabled')"
+      "DELETE FROM app_settings WHERE key IN ('sync_machine_id','sync_last_push_at','sync_last_pull_at','sync_auto_push_on_scan','sync_last_marker_sha256','sync_local_last_changed_at','deepseek_api_key','anthropic_api_key','bid_folders_root','bid_folders_enabled')"
     ).run();
     cleanEnv();
   });
@@ -46,26 +50,35 @@ describe('OneDrive machine-to-machine snapshot sync (Phase 0B)', () => {
     cleanEnv();
   });
 
-  it('pushes atomic snapshot + manifest, retains newest 4 bundles, and detects remote updates', () => {
+  it('pushes atomic snapshot + manifest + marker, retains exactly 1 bundle, and detects remote updates', () => {
     const dir = syncRoot();
     db.prepare(
       `INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url, pipeline_status, ingestion_status)
        VALUES ('t-sync-1', 't-sync-1', 'sppra', 'SPPRA', 'Solar Microgrid', 'Energy Dept', 'https://example.com/1', 'Under Review', 'ready')`
     ).run();
+    const changedAt = recordLocalDbChange('2099-01-01T10:04:00.000Z');
 
     for (let i = 0; i < 6; i++) {
       pushOneDriveSnapshot({ syncDir: dir, now: new Date(Date.UTC(2026, 11, 14, 10, i, 0)) });
     }
 
     const zips = fs.readdirSync(dir).filter(f => f.endsWith('.zip'));
-    expect(zips).toHaveLength(4);
+    expect(zips).toHaveLength(1);
     expect(fs.existsSync(path.join(dir, SYNC_MANIFEST_FILENAME))).toBe(true);
-    expect(fs.readdirSync(dir).some(f => f.endsWith('.part'))).toBe(false);
+    expect(fs.existsSync(path.join(dir, SYNC_MARKER_FILENAME))).toBe(true);
+    expect(fs.readdirSync(dir).some(f => f.endsWith('.part') || f.endsWith('.partial'))).toBe(false);
+
+    const marker = JSON.parse(fs.readFileSync(path.join(dir, SYNC_MARKER_FILENAME), 'utf8'));
+    expect(marker.sha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(marker.lastChangedAt).toBe(changedAt);
 
     const statusOwn = getOneDriveSyncStatus({ syncDir: dir });
     expect(statusOwn.available).toBe(true);
+    expect(statusOwn.rollbackCount).toBe(1);
     expect(statusOwn.remoteManifest?.tenderCount).toBe(1);
     expect(statusOwn.remoteManifest?.activePipelineCount).toBe(1);
+    expect(statusOwn.remoteManifest?.lastChangedAt).toBe(changedAt);
+    expect(statusOwn.remoteMarker?.sha256).toBe(marker.sha256);
     expect(statusOwn.updateAvailable).toBe(false);
 
     // Simulate another PC publishing a newer manifest
@@ -165,5 +178,70 @@ describe('OneDrive machine-to-machine snapshot sync (Phase 0B)', () => {
     );
 
     await expect(pullOneDriveSnapshot({ syncDir: dir, force: true })).rejects.toThrow(/Invalid bundle filename/i);
+  });
+
+  it('refuses to push an empty database (0 tenders) (R-2 safeguard 2)', () => {
+    const dir = syncRoot();
+    expect(() => pushOneDriveSnapshot({ syncDir: dir })).toThrow(/0 tenders/i);
+  });
+
+  it('syncOnLaunch auto-pulls when remote is newer and local is unchanged, and skips on both-changed conflict', async () => {
+    const dir = syncRoot();
+    setAppSetting(SYNC_MACHINE_ID_KEY, 'pc-a');
+    db.prepare(
+      `INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url, pipeline_status, ingestion_status, updated_at)
+       VALUES ('t-launch-1', 't-launch-1', 'sppra', 'SPPRA', 'Launch Sync Tender', 'Org', 'https://example.com/l', 'Under Review', 'ready', '2026-12-14T09:00:00.000Z')`
+    ).run();
+    pushOneDriveSnapshot({ syncDir: dir, now: new Date('2026-12-14T10:00:00.000Z') });
+
+    // Switch to fresh PC-B with 0 tenders (unchanged local) -> syncOnLaunch should auto-pull
+    db.prepare('DELETE FROM tenders').run();
+    setAppSetting(SYNC_MACHINE_ID_KEY, 'pc-b');
+    setAppSetting('sync_last_push_at', null);
+    setAppSetting('sync_last_pull_at', null);
+    setAppSetting('sync_last_marker_sha256', null);
+
+    const pulled = await syncOnLaunch({ syncDir: dir });
+    expect(pulled.action).toBe('pulled');
+    expect(db.prepare('SELECT id FROM tenders WHERE id = ?').get('t-launch-1')).toBeDefined();
+
+    // Now simulate both PCs changed: remote newer + local write newer than lastPullAt
+    const manifestPath = path.join(dir, SYNC_MANIFEST_FILENAME);
+    const remote = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    remote.machineId = 'pc-a';
+    remote.publishedAt = '2026-12-14T12:00:00.000Z';
+    fs.writeFileSync(manifestPath, JSON.stringify(remote));
+    recordLocalDbChange('2026-12-14T11:30:00.000Z');
+
+    const conflict = await syncOnLaunch({ syncDir: dir });
+    expect(conflict.action).toBe('conflict');
+    expect(conflict.reason).toBe('both_changed');
+  });
+
+  it('syncOnClose auto-pushes when local is newer, and skips safely on remote conflict', () => {
+    const dir = syncRoot();
+    setAppSetting(SYNC_MACHINE_ID_KEY, 'pc-a');
+    db.prepare(
+      `INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url, pipeline_status, ingestion_status, updated_at)
+       VALUES ('t-close-1', 't-close-1', 'sppra', 'SPPRA', 'Close Sync Tender', 'Org', 'https://example.com/c', 'Under Review', 'ready', '2026-12-14T10:00:00.000Z')`
+    ).run();
+
+    const pushed = syncOnClose({ syncDir: dir });
+    expect(pushed.action).toBe('pushed');
+
+    // No further changes -> skipped
+    const skipped = syncOnClose({ syncDir: dir });
+    expect(skipped.action).toBe('skipped');
+
+    // Local changes + remote marker changed by another PC -> conflict (skips safely)
+    recordLocalDbChange('2099-01-01T12:00:00.000Z');
+    const markerPath = path.join(dir, SYNC_MARKER_FILENAME);
+    const marker = JSON.parse(fs.readFileSync(markerPath, 'utf8'));
+    marker.sha256 = 'f'.repeat(64);
+    marker.hostname = 'OTHER-PC';
+    fs.writeFileSync(markerPath, JSON.stringify(marker));
+
+    const conflict = syncOnClose({ syncDir: dir });
+    expect(conflict.action).toBe('conflict');
   });
 });

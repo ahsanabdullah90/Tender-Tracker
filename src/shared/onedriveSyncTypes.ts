@@ -12,6 +12,21 @@ export interface SyncManifest {
   vaultCardCount: number;
   /** Whether OneDrive bid folders run on the publishing PC (F-9: they run on one PC only). Absent in old manifests. */
   bidFoldersEnabled?: boolean;
+  /** Latest local DB change timestamp at the time this snapshot was pushed (R-2). */
+  lastChangedAt?: string | null;
+}
+
+/** Small marker file stored beside the single OneDrive snapshot copy (`sync-marker.json`). */
+export interface SyncMarker {
+  hostname: string;
+  pushedAt: string;
+  lastChangedAt: string | null;
+  sha256: string;
+}
+
+export interface OneDriveSyncAutoResult {
+  action: 'pulled' | 'pushed' | 'conflict' | 'skipped';
+  reason: string;
 }
 
 export interface OneDriveSyncStatus {
@@ -32,6 +47,10 @@ export interface OneDriveSyncStatus {
   pushWouldReplaceNewer: boolean;
   /** Host name of another PC whose last snapshot says its OneDrive bid folders are on (F-9), else null. */
   bidFoldersOnOtherPc: string | null;
+  /** Marker file beside the OneDrive snapshot (`sync-marker.json`), if present. */
+  remoteMarker?: SyncMarker | null;
+  /** True when both OneDrive and this PC have unsynced changes (requires operator choice). */
+  bothChanged?: boolean;
 }
 
 export interface OneDriveSyncPushResult {
