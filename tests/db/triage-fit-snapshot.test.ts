@@ -97,4 +97,21 @@ describe('triage decision fit snapshot and undo', () => {
     expect(pass.undone_at).toBeNull();
     expect(listTriageTrainingData().some(d => d.tenderId === `${PREFIX}late` && d.decision === 'pass')).toBe(true);
   });
+
+  it('prefers the decision fit_score snapshot and includes fitSector and fitWorkType in training data (2C)', () => {
+    insertTender(`${PREFIX}train`, 84);
+    db.prepare(`UPDATE tenders SET fit_sector = 'Education', fit_work_type = 'Consultancy' WHERE id = ?`).run(
+      `${PREFIX}train`
+    );
+    recordTriageDecision(getTenderById(`${PREFIX}train`)!, 'Under Review');
+    setFit(`${PREFIX}train`, 42); // later tender re-score must not overwrite the decision snapshot
+
+    const sample = listTriageTrainingData().find(d => d.tenderId === `${PREFIX}train`);
+    expect(sample).toMatchObject({
+      tenderId: `${PREFIX}train`,
+      fitScore: 84,
+      fitSector: 'Education',
+      fitWorkType: 'Consultancy'
+    });
+  });
 });

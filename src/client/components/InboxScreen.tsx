@@ -445,6 +445,7 @@ export function InboxScreen(props: InboxScreenProps) {
                 tender={detailTender ?? selected}
                 corrigenda={corrigenda}
                 docQueue={props.docQueue}
+                priorityModel={props.priorityModel}
                 onTrack={() => act(selected, 'Under Review')}
                 onWatch={() => act(selected, selected.pipeline_status === 'Watching' ? 'New Opportunity' : 'Watching')}
                 onPass={() => setPassTarget(selected)}
@@ -469,7 +470,6 @@ export function InboxScreen(props: InboxScreenProps) {
           </Panel>
         </div>
       )}
-
       {/* Confirmation for bulk Delete now / Archive expired */}
       <BulkConfirmDialog
         pending={bulk.confirmBulk}

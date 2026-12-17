@@ -43,6 +43,9 @@ export interface LearnedPriorityAffinities {
   organizations: Record<string, number>;
   keywords: Record<string, number>;
   valueSlope: number;
+  fitSlope?: number;
+  fitSectors?: Record<string, number>;
+  fitWorkTypes?: Record<string, number>;
 }
 
 export const EMPTY_PRIORITY_AFFINITIES: Readonly<LearnedPriorityAffinities> = Object.freeze({
@@ -50,11 +53,14 @@ export const EMPTY_PRIORITY_AFFINITIES: Readonly<LearnedPriorityAffinities> = Ob
   portals: {},
   organizations: {},
   keywords: {},
-  valueSlope: 0
+  valueSlope: 0,
+  fitSlope: 0,
+  fitSectors: {},
+  fitWorkTypes: {}
 });
 
 export interface LearnedPriorityInsight {
-  kind: 'track' | 'portal' | 'organization' | 'keyword';
+  kind: 'track' | 'portal' | 'organization' | 'keyword' | 'fitSector' | 'fitWorkType';
   key: string;
   label: string;
   delta: number;
@@ -86,6 +92,8 @@ export type PriorityScoreInput = Pick<Tender, 'closing_date' | 'match_score' | '
     Pick<
       Tender,
       | 'fit_score'
+      | 'fit_sector'
+      | 'fit_work_type'
       | 'fit_rescued'
       | 'domain_tracks'
       | 'portal_id'
@@ -116,6 +124,10 @@ export function normalizePriorityKeyword(keyword: string): string {
     .toLowerCase();
 }
 
+export function normalizePriorityLabel(value: string | null | undefined): string {
+  return (value || '').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
 /** Days (fractional) until the closing date; negative once passed; null when undated or unparsable. */
 export function daysToDeadline(t: Pick<Tender, 'closing_date'>, now: number): number | null {
   if (!t.closing_date) return null;
@@ -134,10 +146,20 @@ export function timeFit(days: number | null, w: PriorityWeights = DEFAULT_PRIORI
   return 1 - past * (1 - w.farFloor);
 }
 
+type StrongestAffinityKind = 'organization' | 'track' | 'portal' | 'keyword' | 'fitSector' | 'fitWorkType';
+
 interface LearnedAdjustment {
   total: number;
-  strongestKind: 'organization' | 'track' | 'portal' | 'keyword' | null;
+  strongestKind: StrongestAffinityKind | null;
   strongestDelta: number;
+  trackDelta: number;
+  portalDelta: number;
+  orgDelta: number;
+  kwDelta: number;
+  valueDelta: number;
+  fitScoreDelta: number;
+  fitSectorDelta: number;
+  fitWorkTypeDelta: number;
 }
 
 function meanMatched(items: readonly string[] | undefined, map: Record<string, number>, norm: (s: string) => string) {
@@ -154,12 +176,26 @@ function meanMatched(items: readonly string[] | undefined, map: Record<string, n
   return count > 0 ? sum / count : 0;
 }
 
-/** Point adjustment (-22..+22) from learned sector, portal, buyer, keyword, and contract-size affinities. */
+/** Point adjustment (-25..+25) from learned sector, portal, buyer, keyword, fit, and contract-size affinities. */
 function computeLearnedAdjustment(
   t: PriorityScoreInput,
   affinities?: LearnedPriorityAffinities | null
 ): LearnedAdjustment {
-  if (!affinities) return { total: 0, strongestKind: null, strongestDelta: 0 };
+  if (!affinities) {
+    return {
+      total: 0,
+      strongestKind: null,
+      strongestDelta: 0,
+      trackDelta: 0,
+      portalDelta: 0,
+      orgDelta: 0,
+      kwDelta: 0,
+      valueDelta: 0,
+      fitScoreDelta: 0,
+      fitSectorDelta: 0,
+      fitWorkTypeDelta: 0
+    };
+  }
 
   const trackDelta = clamp(
     meanMatched(t.domain_tracks, affinities.tracks, s => s),
@@ -179,9 +215,39 @@ function computeLearnedAdjustment(
     }
   }
 
-  const total = clamp(trackDelta + portalDelta + orgDelta + kwDelta + valueDelta, -22, 22);
-  const candidates: Array<['organization' | 'track' | 'portal' | 'keyword', number]> = [
+  let fitScoreDelta = 0;
+  if (
+    typeof affinities.fitSlope === 'number' &&
+    Number.isFinite(affinities.fitSlope) &&
+    affinities.fitSlope !== 0 &&
+    typeof t.fit_score === 'number' &&
+    Number.isFinite(t.fit_score)
+  ) {
+    fitScoreDelta = clamp(affinities.fitSlope * clamp((clamp(t.fit_score, 0, 100) - 60) / 40, -1.5, 1), -8, 8);
+  }
+
+  const fitSectorKey = normalizePriorityLabel(t.fit_sector);
+  const fitSectorDelta = clamp(
+    (fitSectorKey && affinities.fitSectors ? affinities.fitSectors[fitSectorKey] : 0) || 0,
+    -10,
+    10
+  );
+  const fitWorkTypeKey = normalizePriorityLabel(t.fit_work_type);
+  const fitWorkTypeDelta = clamp(
+    (fitWorkTypeKey && affinities.fitWorkTypes ? affinities.fitWorkTypes[fitWorkTypeKey] : 0) || 0,
+    -8,
+    8
+  );
+
+  const total = clamp(
+    trackDelta + portalDelta + orgDelta + kwDelta + valueDelta + fitScoreDelta + fitSectorDelta + fitWorkTypeDelta,
+    -25,
+    25
+  );
+  const candidates: Array<[StrongestAffinityKind, number]> = [
     ['organization', orgDelta],
+    ['fitSector', fitSectorDelta],
+    ['fitWorkType', fitWorkTypeDelta],
     ['track', trackDelta],
     ['portal', portalDelta],
     ['keyword', kwDelta]
@@ -194,7 +260,19 @@ function computeLearnedAdjustment(
       strongestDelta = d;
     }
   }
-  return { total, strongestKind, strongestDelta };
+  return {
+    total,
+    strongestKind,
+    strongestDelta,
+    trackDelta,
+    portalDelta,
+    orgDelta,
+    kwDelta,
+    valueDelta,
+    fitScoreDelta,
+    fitSectorDelta,
+    fitWorkTypeDelta
+  };
 }
 
 export function priorityScore(
@@ -236,8 +314,9 @@ export function priorityReasons(
     const adj = computeLearnedAdjustment(t, affinities);
     if (adj.total >= 5) {
       if (adj.strongestKind === 'organization' && adj.strongestDelta >= 3) reasons.push('Preferred buyer');
-      else if (adj.strongestKind === 'track' && adj.strongestDelta >= 3) reasons.push('Strong sector');
-      else reasons.push('Matches your picks');
+      else if ((adj.strongestKind === 'track' || adj.strongestKind === 'fitSector') && adj.strongestDelta >= 3) {
+        reasons.push('Strong sector');
+      } else reasons.push('Matches your picks');
     }
   }
   const days = daysToDeadline(t, now);
@@ -251,6 +330,86 @@ export function priorityReasons(
   if (t.has_corrigendum) reasons.push('Amended');
   if (t.is_bookmarked) reasons.push('Bookmarked');
   return reasons.slice(0, 4);
+}
+
+export interface PriorityRankingFactor {
+  label: string;
+  direction: 'up' | 'down' | 'neutral';
+}
+
+export interface PriorityExplanation {
+  score: number;
+  learned: boolean;
+  factors: PriorityRankingFactor[];
+  summary: string;
+}
+
+/** Plain-English explanation of why a tender ranks at its current Priority score (Option 2B). */
+export function explainPriorityRanking(
+  t: PriorityScoreInput,
+  now: number,
+  model?: PriorityModelStatus | null
+): PriorityExplanation {
+  const { weights, affinities } = activePriorityParams(model);
+  const score = priorityScore(t, now, weights, affinities);
+  const learned = Boolean(affinities);
+  const factors: PriorityRankingFactor[] = [];
+
+  if (typeof t.fit_score === 'number' && Number.isFinite(t.fit_score)) {
+    const fitRounded = Math.round(t.fit_score);
+    factors.push({
+      label: `AI fit ${fitRounded}`,
+      direction: fitRounded >= 60 ? 'up' : fitRounded < 40 ? 'down' : 'neutral'
+    });
+  } else {
+    const matchRounded = Math.round(Number(t.match_score) || 0);
+    if (matchRounded > 0) {
+      factors.push({ label: `${matchRounded}% keyword match`, direction: matchRounded >= 60 ? 'up' : 'neutral' });
+    }
+  }
+
+  if (affinities) {
+    const adj = computeLearnedAdjustment(t, affinities);
+    const driverSpecs: Array<{ delta: number; up: string; down: string }> = [
+      { delta: adj.orgDelta, up: 'Buyer you often track', down: 'Buyer you usually pass' },
+      {
+        delta: adj.fitSectorDelta,
+        up: `Strong fit sector (${t.fit_sector || 'sector'})`,
+        down: `Often passed sector (${t.fit_sector || 'sector'})`
+      },
+      {
+        delta: adj.fitWorkTypeDelta,
+        up: `Preferred work type (${t.fit_work_type || 'work type'})`,
+        down: `Often passed work type (${t.fit_work_type || 'work type'})`
+      },
+      { delta: adj.trackDelta, up: 'Strong keyword group', down: 'Often passed keyword group' },
+      { delta: adj.portalDelta, up: 'Preferred portal', down: 'Lower-priority portal' },
+      { delta: adj.fitScoreDelta, up: 'High AI fit boosted by history', down: 'Lower AI fit penalized' },
+      { delta: adj.kwDelta, up: 'Keywords you often track', down: 'Keywords you often pass' },
+      { delta: adj.valueDelta, up: 'Preferred contract size', down: 'Contract size usually passed' }
+    ];
+    const significant = driverSpecs
+      .filter(d => Math.abs(d.delta) >= 2)
+      .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+    for (const d of significant.slice(0, 2)) {
+      factors.push({ label: d.delta > 0 ? d.up : d.down, direction: d.delta > 0 ? 'up' : 'down' });
+    }
+  }
+
+  const days = daysToDeadline(t, now);
+  if (days === null) factors.push({ label: 'No deadline stated', direction: 'neutral' });
+  else if (days < 0) factors.push({ label: 'Closed', direction: 'down' });
+  else if (days < weights.tooLateDays) factors.push({ label: 'Very short deadline', direction: 'down' });
+  else if (days <= weights.idealMaxDays) factors.push({ label: 'Good bid window', direction: 'up' });
+  else factors.push({ label: 'Far deadline', direction: 'neutral' });
+
+  if (t.is_bookmarked) factors.push({ label: 'Bookmarked', direction: 'up' });
+  if (t.has_corrigendum) factors.push({ label: 'Amended', direction: 'up' });
+
+  const top = factors.slice(0, 3);
+  const summary =
+    top.length > 0 ? `Priority ${score}/100 — ${top.map(f => f.label).join(' · ')}` : `Priority ${score}/100`;
+  return { score, learned, factors: top, summary };
 }
 
 /** Extracts active weights and affinities when the learned model is enabled and ready. */

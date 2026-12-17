@@ -19,6 +19,7 @@ import { TenderChatSection } from './TenderChatSection';
 import { AmendmentsBanner } from './AmendmentsBanner';
 import { TenderChangeHistory } from '../alerts/TenderChangeHistory';
 import { DetailOverview, type NoteSaveState } from './DetailOverview';
+import type { PriorityModelStatus } from './priority';
 import { createDetailActions, readMutationError } from './tenderActions';
 
 /** Stages where the Gaps & team and Proposal Studio tabs apply. */
@@ -31,6 +32,7 @@ interface DetailProps {
   tender: Tender;
   corrigenda: CorrigendumLog[];
   docQueue?: DocumentQueueStatus;
+  priorityModel?: PriorityModelStatus | null;
   onTrack?: () => void;
   onPass?: () => void;
   onWatch?: () => void;
@@ -51,6 +53,7 @@ export function Detail({
   tender,
   corrigenda,
   docQueue,
+  priorityModel,
   onTrack,
   onPass,
   onWatch,
@@ -415,6 +418,7 @@ export function Detail({
           <DetailOverview
             tender={currentTender}
             docState={docState}
+            priorityModel={priorityModel}
             analyzing={analyzing}
             fetchingDocs={fetchingDocs}
             uploadingFile={uploadingFile}

@@ -3,6 +3,7 @@ import {
   DEFAULT_PRIORITY_WEIGHTS,
   EMPTY_PRIORITY_AFFINITIES,
   normalizePriorityKeyword,
+  normalizePriorityLabel,
   normalizePriorityOrg,
   priorityScore,
   timeFit,
@@ -18,6 +19,8 @@ export interface TrainingDecision {
   decidedAt: string;
   matchScore: number | null;
   fitScore: number | null;
+  fitSector?: string | null;
+  fitWorkType?: string | null;
   daysToDeadline: number | null;
   domainTracks: string[];
   matchedKeywords: string[];
@@ -40,7 +43,7 @@ interface PreparedSample {
   d: TrainingDecision;
   y: 0 | 1;
   sampleWeight: number;
-  x: [number, number, number, number];
+  x: [number, number, number, number, number];
 }
 
 function labelWeight(decision: TrainingDecision['decision']): { y: 0 | 1; lw: number } | null {
@@ -88,11 +91,13 @@ function prepareSamples(
     const xUndated = d.daysToDeadline === null ? 1 : 0;
     const pkr = parseEstimatedValueToPkr(d.estimatedValue);
     const xLogVal = pkr && pkr > 0 ? clamp(Math.log10(pkr / 50_000_000), -2, 2) / 2 : 0;
+    const xFit =
+      d.fitScore !== null && Number.isFinite(d.fitScore) ? clamp((clamp(d.fitScore, 0, 100) - 60) / 40, -1.5, 1) : 0;
     out.push({
       d,
       y: lbl.y,
       sampleWeight: lbl.lw * recency,
-      x: [xMatch, xTime, xUndated, xLogVal]
+      x: [xMatch, xTime, xUndated, xLogVal, xFit]
     });
   }
   return out;
@@ -101,37 +106,43 @@ function prepareSamples(
 function fitContinuousWeights(
   samples: readonly PreparedSample[],
   confidence: number
-): { weights: PriorityWeights; valueSlope: number } {
+): { weights: PriorityWeights; valueSlope: number; fitSlope: number } {
   let posW = 0;
   let negW = 0;
+  let fitCount = 0;
   for (const s of samples) {
     if (s.y === 1) posW += s.sampleWeight;
     else negW += s.sampleWeight;
+    if (s.d.fitScore !== null && Number.isFinite(s.d.fitScore)) fitCount++;
   }
   const totalW = posW + negW;
   const posScale = posW > 0 ? totalW / (2 * posW) : 1;
   const negScale = negW > 0 ? totalW / (2 * negW) : 1;
 
-  // L2-regularized logistic regression over [xMatch, xTime, xUndated, xLogVal]
+  // L2-regularized logistic regression over [xMatch, xTime, xUndated, xLogVal, xFit]
   let bias = 0;
-  const beta = [0, 0, 0, 0];
+  const beta = [0, 0, 0, 0, 0];
   const lr = 0.25;
   const lambda = 1.5;
 
   for (let iter = 0; iter < 200; iter++) {
     let gBias = 0;
-    const gBeta = [0, 0, 0, 0];
+    const gBeta = [0, 0, 0, 0, 0];
     for (const s of samples) {
       const w = s.sampleWeight * (s.y === 1 ? posScale : negScale);
-      const z = clamp(bias + beta[0] * s.x[0] + beta[1] * s.x[1] + beta[2] * s.x[2] + beta[3] * s.x[3], -20, 20);
+      const z = clamp(
+        bias + beta[0] * s.x[0] + beta[1] * s.x[1] + beta[2] * s.x[2] + beta[3] * s.x[3] + beta[4] * s.x[4],
+        -20,
+        20
+      );
       const p = 1 / (1 + Math.exp(-z));
       const err = (p - s.y) * w;
       gBias += err;
-      for (let j = 0; j < 4; j++) gBeta[j] += err * s.x[j];
+      for (let j = 0; j < 5; j++) gBeta[j] += err * s.x[j];
     }
     const norm = Math.max(1, totalW);
     bias -= lr * (gBias / norm);
-    for (let j = 0; j < 4; j++) {
+    for (let j = 0; j < 5; j++) {
       beta[j] -= lr * (gBeta[j] / norm + (lambda * beta[j]) / norm);
     }
   }
@@ -159,6 +170,8 @@ function fitContinuousWeights(
     idealMaxDays = round1(DEFAULT_PRIORITY_WEIGHTS.idealMaxDays * (1 - confidence) + targetMax * confidence);
   }
 
+  const fitSlope = fitCount >= 10 ? round2(clamp(beta[4] * 3, -8, 8) * Math.min(1, fitCount / 30) * confidence) : 0;
+
   return {
     weights: {
       ...DEFAULT_PRIORITY_WEIGHTS,
@@ -168,7 +181,8 @@ function fitContinuousWeights(
       idealMinDays,
       idealMaxDays
     },
-    valueSlope: round2(clamp(beta[3] * 2.5, -6, 6) * confidence)
+    valueSlope: round2(clamp(beta[3] * 2.5, -6, 6) * confidence),
+    fitSlope
   };
 }
 
@@ -239,7 +253,7 @@ function fitModelFromSamples(
     else negW += s.sampleWeight;
   }
   const p0 = clamp(posW / Math.max(1e-6, posW + negW), 0.05, 0.95);
-  const { weights, valueSlope } = fitContinuousWeights(samples, confidence);
+  const { weights, valueSlope, fitSlope } = fitContinuousWeights(samples, confidence);
 
   const tracks = fitGroupAffinities(
     samples,
@@ -279,6 +293,28 @@ function fitModelFromSamples(
         .map(kw => ({ key: normalizePriorityKeyword(kw), label: kw.replace(/^✨\s*/u, '').trim() }))
         .filter(x => Boolean(x.key))
   );
+  const fitSectors = fitGroupAffinities(
+    samples,
+    p0,
+    confidence,
+    'fitSector',
+    { priorM: 5, scale: 6, cap: 10, minCount: 3 },
+    d => {
+      const k = normalizePriorityLabel(d.fitSector);
+      return k ? [{ key: k, label: (d.fitSector || '').trim() }] : [];
+    }
+  );
+  const fitWorkTypes = fitGroupAffinities(
+    samples,
+    p0,
+    confidence,
+    'fitWorkType',
+    { priorM: 5, scale: 5, cap: 8, minCount: 3 },
+    d => {
+      const k = normalizePriorityLabel(d.fitWorkType);
+      return k ? [{ key: k, label: (d.fitWorkType || '').trim() }] : [];
+    }
+  );
 
   return {
     weights,
@@ -287,9 +323,19 @@ function fitModelFromSamples(
       portals: portals.map,
       organizations: orgs.map,
       keywords: keywords.map,
-      valueSlope
+      valueSlope,
+      fitSlope,
+      fitSectors: fitSectors.map,
+      fitWorkTypes: fitWorkTypes.map
     },
-    insights: [...tracks.insights, ...portals.insights, ...orgs.insights, ...keywords.insights]
+    insights: [
+      ...tracks.insights,
+      ...portals.insights,
+      ...orgs.insights,
+      ...keywords.insights,
+      ...fitSectors.insights,
+      ...fitWorkTypes.insights
+    ]
   };
 }
 
@@ -321,6 +367,8 @@ function crossValidate(samples: readonly PreparedSample[], nowMs: number): { cvA
           closing_date: closing,
           match_score: s.d.matchScore ?? 0,
           fit_score: s.d.fitScore,
+          fit_sector: s.d.fitSector ?? undefined,
+          fit_work_type: s.d.fitWorkType ?? undefined,
           is_bookmarked: 0,
           has_corrigendum: 0,
           domain_tracks: s.d.domainTracks,
@@ -400,7 +448,10 @@ export function trainPriorityModel(
         portals: { ...EMPTY_PRIORITY_AFFINITIES.portals },
         organizations: { ...EMPTY_PRIORITY_AFFINITIES.organizations },
         keywords: { ...EMPTY_PRIORITY_AFFINITIES.keywords },
-        valueSlope: 0
+        valueSlope: 0,
+        fitSlope: 0,
+        fitSectors: {},
+        fitWorkTypes: {}
       },
       topBoosts: [],
       topPenalties: []
