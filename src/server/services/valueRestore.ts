@@ -50,7 +50,7 @@ export async function readValueFromDocuments(urls: string[]): Promise<string | n
  * F2-14 / F2-18: rechecks Filtered out listings held for their value. Each one's documents are read without
  * saving them and `decideValueRestore` applies Ahsan's rule. Scope `deposit_worded` (default): listings whose
  * stored value is worded as a deposit or cannot be read. Scope `under_3m` (F2-18, dry run only): every listing
- * stored under PKR 3M, to see how many were deposits whatever the wording. `onlyId` rechecks one listing.
+ * stored under PKR 3M, to see how many were deposits whatever the wording. `onlyId` rechecks exactly that listing (named by the operator), whatever its stored figure.
  * With `apply` the listings that pass go back to the Inbox for good (`byOperator`, so the sweep leaves them),
  * carrying the re-read value or none, with their documents queued. Without it nothing is written.
  */
@@ -67,10 +67,13 @@ export async function runValueRestore(options: {
   const readValue = options.readValue ?? readValueFromDocuments;
   const tracks = getMatchTracks().map(t => ({ ...t, preparedSemantic: null }));
   const candidates = listValueFilteredListings(db).filter(r => {
-    if (options.onlyId && r.id !== options.onlyId) return false;
+    if (options.onlyId) return r.id === options.onlyId; // named by the operator: scope and stored figure do not apply
     if (scope === 'under_3m') return r.valuePkr !== null && r.valuePkr < LOW_VALUE_PKR;
     return r.valuePkr === null || isDepositWorded(r.estimatedValue);
   });
+  if (options.onlyId && candidates.length === 0) {
+    throw new Error('Listing ' + options.onlyId + ' is not on the value-filtered list.');
+  }
   const rows: ValueRestoreRow[] = [];
   for (const candidate of candidates) {
     const listing = getFilteredTender(candidate.id);
@@ -93,7 +96,7 @@ export async function runValueRestore(options: {
         closingDate: listing.closing_date,
         matchedTracks: match.matchedTracks,
         // The under_3m check asks what the documents say, so the stored figure must not settle it.
-        storedValueLabel: scope === 'under_3m' ? null : candidate.estimatedValue,
+        storedValueLabel: scope === 'under_3m' || options.onlyId ? null : candidate.estimatedValue,
         documentValueLabel
       },
       nowMs

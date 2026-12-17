@@ -17,6 +17,10 @@ const apply = args.includes('--apply');
 const scope = args.includes('--all-under-3m') ? ('under_3m' as const) : ('deposit_worded' as const);
 const onlyIdAt = args.indexOf('--only');
 const onlyId = onlyIdAt >= 0 ? args[onlyIdAt + 1] : undefined;
+if (onlyIdAt >= 0 && (!onlyId || onlyId.startsWith('--'))) {
+  console.error('--only needs a listing id, for example: --only tender-sppra-0123456789abcdef');
+  process.exit(1);
+}
 try {
   const rows = await runValueRestore({ apply, scope, onlyId });
   const counts = new Map<string, number>();
