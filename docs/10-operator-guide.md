@@ -165,6 +165,7 @@ Switch to the **Pipeline** tab to manage active pursuits:
   - Add private notes (pricing notes, team reminders).
   - Set **Result expected** (shown from Submitted onwards; it saves when you leave the field or press Enter).
   - Preview attached PDFs and notice images directly inline or download them.
+- **Proposal Studio (sidebar, under Pipeline)**: your tracked bids (To Be Decided to Lost) in a list on the left, open bids first by nearest deadline, each with its stage, deadline countdown and how many drafts it has. Filter by **Stage**, pick a bid, and the same Studio as in the tender popup (Prepare Bid, forms, Word and Excel packs, drafts) opens on the right.
 
 ---
 

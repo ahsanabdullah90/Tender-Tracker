@@ -93,6 +93,15 @@ export function listProposalDrafts(tenderId: string): ProposalDraft[] {
   return rows.map(parseDraftRow);
 }
 
+/** Saved draft documents per tender, for the Proposal Studio list badges. */
+export function countProposalDraftsByTender(): Record<string, number> {
+  const rows = db.prepare('SELECT tender_id, COUNT(*) AS c FROM proposal_drafts GROUP BY tender_id').all() as {
+    tender_id: string;
+    c: number;
+  }[];
+  return Object.fromEntries(rows.map(r => [r.tender_id, r.c]));
+}
+
 export function getProposalDraftById(id: string): ProposalDraft | null {
   const row = db.prepare('SELECT * FROM proposal_drafts WHERE id = ?').get(id) as ProposalDraftRow | undefined;
   return row ? parseDraftRow(row) : null;

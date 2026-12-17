@@ -62,6 +62,7 @@ export function buildCommands(p: Omit<CommandPaletteProps, 'open' | 'onClose' | 
     go('today', 'Today', <LayoutDashboard className={iconClass} />, 'home dashboard start'),
     go('inbox', 'Inbox', <Inbox className={iconClass} />, 'new tenders unread'),
     go('pipeline', 'Pipeline', <Kanban className={iconClass} />, 'board gantt bids'),
+    go('studio', 'Proposal Studio', <FileText className={iconClass} />, 'proposal draft word excel bid workspace'),
     go('vault', 'Firm Vault', <Building2 className={iconClass} />, 'company documents certificates'),
     go('portals', 'Portals', <Globe className={iconClass} />, 'sources websites'),
     go('keywords', 'Keywords', <SlidersHorizontal className={iconClass} />, 'domains tracks words'),

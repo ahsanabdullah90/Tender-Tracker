@@ -13,6 +13,7 @@ import {
 } from './routeUtils.js';
 import {
   PROPOSALS_DIR,
+  countProposalDraftsByTender,
   getProposalDraftById,
   tenderExists,
   listProposalDrafts,
@@ -81,6 +82,11 @@ const downloadQuerySchema = v.object({
 
 export function createProposalsRouter(): Router {
   const router = Router();
+
+  // Registered before /:tenderId so it is not read as a tender id.
+  router.get('/draft-counts', (_req: Request, res: Response) => {
+    res.json({ counts: countProposalDraftsByTender() });
+  });
 
   router.get('/:tenderId', (req: Request, res: Response) => {
     if (!tenderExists(req.params.tenderId)) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');

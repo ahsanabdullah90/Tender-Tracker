@@ -130,6 +130,18 @@ for (const vp of VIEWPORTS) {
     });
   }
 
+  test(`Proposal Studio has no sideways scroll at ${label}`, async ({ page }) => {
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    await page.addInitScript(() => localStorage.setItem('tt_section', 'studio'));
+    await mockApi(page);
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Proposal Studio', level: 1 })).toBeVisible();
+    await expect(page.getByTestId('studio-opportunity-list').getByText(PIPELINE[0].title).first()).toBeVisible();
+    const m = await measure(page);
+    await page.screenshot({ path: path.join(SHOT_DIR, `studio-${label}.png`) });
+    expect(m.docScrollWidth, 'no horizontal page scroll').toBeLessThanOrEqual(m.innerWidth);
+    expect(m.docScrollHeight, 'window itself never scrolls').toBeLessThanOrEqual(m.innerHeight);
+  });
   test(`Pipeline has no sideways scroll at ${label}`, async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', err => errors.push(err.message));

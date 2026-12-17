@@ -35,6 +35,13 @@ const SCREENS: { section: string; ready: (page: Page) => Promise<void> }[] = [
     }
   },
   {
+    section: 'studio',
+    ready: async page => {
+      await expect(page.getByRole('heading', { name: 'Proposal Studio', level: 1 })).toBeVisible();
+      await expect(page.getByTestId('studio-opportunity-list')).toBeVisible();
+    }
+  },
+  {
     section: 'portals',
     ready: async page => {
       await expect(page.getByTestId('portals-summary')).toBeVisible();
