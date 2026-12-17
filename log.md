@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T08:41:05Z claim Claude `2026-12-17-0841-claude-merging-p4-2-p4-5`: merging P4-2/P4-5 (branch merge-lock) [main-merge]
 - 2026-12-17T08:37:55Z claim Claude `2026-12-17-0837-claude-p4-7-vite-security-bump`: P4-7 Vite security bump (branch w1/p4-7-vite-bump) [package.json, package-lock.json]
 - 2026-12-17T08:35:22Z release Claude `2026-12-17-0834-claude-merging-p4-3`: merging P4-3 (branch merge-lock)
 - 2026-12-17T08:35:11Z release Claude `2026-12-17-0833-claude-p4-3-docs-catch-up`: P4-3 docs catch-up (branch w1/p4-3-docs-catchup) (merged into main)
