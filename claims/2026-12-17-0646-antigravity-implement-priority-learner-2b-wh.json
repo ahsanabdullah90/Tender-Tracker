@@ -1,0 +1,23 @@
+{
+  "id": "2026-12-17-0646-antigravity-implement-priority-learner-2b-wh",
+  "agent": "Antigravity",
+  "agentName": "Antigravity",
+  "task": "Implement Priority Learner 2B (Why ranked here) and 2C (fitScore/fitSector/fitWorkType learning)",
+  "branch": "feat/priority-2b-2c",
+  "worktree": ".worktrees/feat-priority-2b-2c",
+  "areas": [
+    "src/shared/priorityModel.ts",
+    "src/server/domain/priorityLearner.ts",
+    "src/server/db/repositories/triageDecisionsRepo.ts",
+    "src/client/components/InboxScreen.tsx",
+    "src/client/components/inbox",
+    "tests",
+    "STATUS.md",
+    "docs"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-17T06:46:26Z",
+  "heartbeatAt": "2026-12-17T06:46:26Z",
+  "link": "",
+  "takenOverFrom": null
+}
