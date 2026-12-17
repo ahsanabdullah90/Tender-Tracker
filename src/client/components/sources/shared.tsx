@@ -5,7 +5,7 @@ import type { KeywordChangePreview, KeywordChangeRequest, KeywordGroupInput } fr
 import { Panel } from '../../ui';
 
 export type SourcesTab = 'keywords' | 'portals' | 'vault' | 'data' | 'settings';
-export type SettingsSubTab = 'appearance' | 'ai' | 'alerts' | 'onedrive' | 'storage' | 'danger';
+export type SettingsSubTab = 'general' | 'appearance' | 'ai' | 'alerts' | 'onedrive' | 'storage' | 'danger';
 
 export type {
   DigestAlertCounts,

@@ -215,3 +215,21 @@ export const retentionSettingsSchema = v.object({
 export const digestQuerySchema = v.object({
   hours: v.optional(v.number({ coerce: true, min: 1, max: 336 }))
 });
+
+const hhmmTimeSchema: Schema<string> = (input, field = 'time') => {
+  if (typeof input !== 'string') {
+    return { ok: false, issues: [{ field, message: `${field} must be HH:MM (24-hour)` }] };
+  }
+  const trimmed = input.trim();
+  if (!/^([01]\d|2[0-3]):([0-5]\d)$/.test(trimmed)) {
+    return { ok: false, issues: [{ field, message: `${field} must be HH:MM (00:00–23:59)` }] };
+  }
+  return { ok: true, value: trimmed };
+};
+
+export const schedulePowerSchema = v.object({
+  autoStartEnabled: v.optional(v.boolean()),
+  autoStartTime: v.optional(hhmmTimeSchema),
+  autoCloseEnabled: v.optional(v.boolean()),
+  autoCloseTime: v.optional(hhmmTimeSchema)
+});

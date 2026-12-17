@@ -818,6 +818,13 @@ Lists the last 3 retained session execution logs or retrieves/downloads (`?downl
 - `POST /api/system/tasks/:taskId/run`: Manually triggers a runnable background task (`document_queue`, `tender_summaries`, `tender_fit`, `embedding_backfill`, `bid_folders`, or `maintenance`), records an activity entry, and returns `{ success: true, started, reason?, snapshot }`. Unknown or event/header-only task IDs (such as `portal_scan` or `alerts_background`) return `400 VALIDATION_ERROR`.
 - `POST /api/system/tasks/:taskId/cancel`: Stops a cancellable task (only `vault_import`, the Firm Vault folder import) after the item it is on and returns `{ success: true, cancelled, reason?, snapshot }`; any other task ID returns `400 VALIDATION_ERROR`.
 
+### `GET /api/system/schedule-power` & `PUT /api/system/schedule-power`
+
+Reads and updates machine-local **Settings → General** auto-start and auto-close schedules (`app_auto_start_enabled`, `app_auto_start_time`, `app_auto_close_enabled`, `app_auto_close_time` in `HH:MM` PKT):
+
+- `GET /api/system/schedule-power`: Returns `{ autoStartEnabled, autoStartTime, autoCloseEnabled, autoCloseTime }`.
+- `PUT /api/system/schedule-power`: Accepts `{ autoStartEnabled?: boolean, autoStartTime?: string, autoCloseEnabled?: boolean, autoCloseTime?: string }` (validated as 24-hour `HH:MM`). When `autoStartEnabled` changes (or `autoStartTime` changes while enabled), registers or removes the per-user Windows Task Scheduler daily task (`TenderTrackerAutoStart`) launching `scripts/launch.cmd --minimized` and returns `{ success: true, ...settings, taskSync }`.
+
 ### `POST /api/system/shutdown`
 
 Token-guarded graceful shutdown endpoint used by the standalone Windows system tray host (`TENDER_SHUTDOWN_TOKEN`).

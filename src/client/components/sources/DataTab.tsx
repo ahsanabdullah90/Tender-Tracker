@@ -5,6 +5,7 @@ import { apiJson } from '../../utils/apiClient';
 import { useResetOnChange } from '../../utils/hooks';
 import { AiSettingsPanel } from './AiSettingsPanel';
 import { AppearanceSection } from './AppearanceSection';
+import { GeneralSettingsSection } from './GeneralSettingsSection';
 import { AlertsExportPanel } from './AlertsExportPanel';
 import { BidFoldersPanel } from './BidFoldersPanel';
 import { OneDriveSyncSection } from './OneDriveSyncSection';
@@ -15,6 +16,7 @@ import { Notice } from '../../ui/panels';
 
 /** Settings sections in order. Sections that save as you change them have no unsaved state. */
 const SECTIONS: { id: SettingsSubTab; label: string; savesInstantly: boolean }[] = [
+  { id: 'general', label: 'General', savesInstantly: true },
   { id: 'appearance', label: 'Appearance', savesInstantly: true },
   { id: 'ai', label: 'AI Tools', savesInstantly: false },
   { id: 'alerts', label: 'Alerts & export', savesInstantly: true },
@@ -176,6 +178,7 @@ export function DataTab({
           </p>
         )}
 
+        {panel('general', <GeneralSettingsSection active={subTab === 'general'} onMessage={setMessage} />)}
         {panel('appearance', <AppearanceSection />)}
         {panel(
           'ai',

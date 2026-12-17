@@ -23,7 +23,11 @@ const MACHINE_LOCAL_SETTING_KEYS: readonly string[] = [
   'bid_folders_removals',
   'bid_folders_log_queue',
   'bid_folders_stages',
-  'bid_folders_markers_cleaned'
+  'bid_folders_markers_cleaned',
+  'app_auto_start_enabled',
+  'app_auto_start_time',
+  'app_auto_close_enabled',
+  'app_auto_close_time'
 ];
 
 interface LocalPortalAuthRow {

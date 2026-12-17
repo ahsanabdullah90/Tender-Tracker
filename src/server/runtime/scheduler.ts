@@ -356,9 +356,9 @@ export class SchedulerController {
     this.lastDailyHealthCheck = 0;
   }
 
-  /** True while a scan or the document tick runs: heavy one-off jobs (push, daily backup) wait for a quiet moment. */
-  private isBusy(): boolean {
-    return this.scanState.isScanning() || this.drainingDocTick || isRestoreInProgress();
+  /** True while a scan, document tick, restore, or OneDrive auto-push runs. */
+  isBusy(): boolean {
+    return this.scanState.isScanning() || this.drainingDocTick || isRestoreInProgress() || this.autoPush.isActive();
   }
 
   private checkTenderFit(): void {

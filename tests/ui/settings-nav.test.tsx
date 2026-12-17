@@ -9,10 +9,11 @@ describe('Settings & Data sub-nav (3.7)', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it('lists six sections in order with Danger zone last, each controlling a tabpanel', () => {
+  it('lists seven sections in order with Danger zone last, each controlling a tabpanel', () => {
     render(<DataTab onClearInbox={vi.fn()} onEraseAll={vi.fn()} />);
     const tabs = screen.getAllByRole('tab');
     expect(tabs.map(t => t.textContent)).toEqual([
+      'General',
       'Appearance',
       'AI Tools',
       'Alerts & export',
@@ -38,8 +39,8 @@ describe('Settings & Data sub-nav (3.7)', () => {
     expect(screen.getByRole('tab', { name: 'Danger zone' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('button', { name: 'Erase all data' })).toBeInTheDocument();
     await user.keyboard('{Home}');
-    expect(screen.getByRole('tab', { name: 'Appearance' })).toHaveFocus();
-    expect(screen.getByRole('group', { name: 'Display size' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'General' })).toHaveFocus();
+    expect(screen.getByRole('checkbox', { name: /Auto start app/i })).toBeInTheDocument();
   });
 
   it('shows saved state, then flags unsaved changes in the nav and above the section', async () => {
