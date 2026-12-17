@@ -10,9 +10,9 @@
     "src/client/components/sources/StorageLogsPanel.tsx",
     "src/client/components/sources/BackupsSection.tsx"
   ],
-  "state": "working",
+  "state": "waiting",
   "startedAt": "2026-12-17T08:41:18Z",
-  "heartbeatAt": "2026-12-17T08:41:18Z",
+  "heartbeatAt": "2026-12-17T08:42:26Z",
   "link": "",
   "takenOverFrom": null
 }
