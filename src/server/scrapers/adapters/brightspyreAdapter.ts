@@ -3,9 +3,13 @@ import * as cheerio from 'cheerio';
 import { isCorrigendumLabel } from '../../../shared/documentUtils.js';
 import { cleanHtmlText, RawScrapedItem, resolvePortalUrl } from '../parserHelpers.js';
 import { normalizeExtractedDate } from '../../domain/dateParser.js';
+import { isBrightspyreDetailDiscoveryUrl } from '../../domain/detailDiscovery.js';
+import { decodeHtmlEntities } from '../../domain/tenderSummary.js';
 import { detectHtmlAccessBlock } from './guards.js';
 import type { PortalAdapter } from './types.js';
 import { asErrorLike } from '../../../shared/errors.js';
+
+const BRIGHTSPYRE_DETAIL_MAX_CHARS = 25_000;
 
 const FIRM_PROCUREMENT_SIGNAL_RX =
   /\b(?:rfp|rfq|eoi|expression\s+of\s+interest|tender|terms\s+of\s+reference|consulting\s+firm|consultancy\s+firm|firms?|organizations?|companies|invites?\s+bids|invitation\s+to\s+bid|request\s+for\s+proposals?|request\s+for\s+quotations?|pre[\s-]?qualification)\b/i;
@@ -56,12 +60,13 @@ export function isFirmLevelBrightspyreNotice(params: {
 
 function readRdfaText($el: cheerio.Cheerio<AnyNode>): string {
   const attr = $el.attr('content');
-  if (attr && attr.trim()) return attr.trim();
-  return cleanHtmlText($el.text());
+  if (attr && attr.trim()) return decodeHtmlEntities(attr.trim());
+  return decodeHtmlEntities(cleanHtmlText($el.text()));
 }
 
 export const brightspyreAdapter: PortalAdapter = {
   portalIds: ['brightspyre'],
+  isDetailDiscoveryUrl: isBrightspyreDetailDiscoveryUrl,
 
   parseHtml($, portal) {
     const cards = $('[typeof="JobPosting"]');
@@ -168,12 +173,29 @@ export const brightspyreAdapter: PortalAdapter = {
     });
 
     const descEl = $('[property="description"], .job-description, .description, article, main').first();
+    const instructionEl = $('#instruction').first();
     $('script, style, nav, footer, header').remove();
-    const detailText = cleanHtmlText(descEl.text() || $('body').text()).slice(0, 12_000);
+    const mainText = decodeHtmlEntities(cleanHtmlText(descEl.text() || $('body').text()));
+    const instructionText = decodeHtmlEntities(cleanHtmlText(instructionEl.text()));
+    let combinedText = mainText;
+    if (instructionText) {
+      const strippedInstruction = instructionText.replace(/^(?:apply\s*by\s*:|application\s+process)\s*/i, '').trim();
+      const probe = strippedInstruction.slice(0, 80).toLowerCase();
+      if (probe && !mainText.toLowerCase().includes(probe)) {
+        combinedText = combinedText ? `${combinedText}\n\n${instructionText}` : instructionText;
+      }
+    }
+    const detailText = combinedText.slice(0, BRIGHTSPYRE_DETAIL_MAX_CHARS);
+
+    const existingDesc = (ctx.tender.description || '').trim();
+    const isTruncatedDesc =
+      !existingDesc || /\.{3,}$/.test(existingDesc) || detailText.length > existingDesc.length + 80;
+    const fieldUpdates = detailText && isTruncatedDesc ? { description: detailText.slice(0, 4000) } : undefined;
 
     return {
       handled: true,
       checked: true,
+      fieldUpdates,
       extractedText: detailText || undefined,
       detailText: detailText || undefined,
       discoveredUrls: Array.from(discoveredUrls)

@@ -2,7 +2,7 @@
 
 The one-page answer to "what is built, what is planned, what is happening now". Every coding agent (Claude, Codex, Cursor, Antigravity) updates this file in the same commit or PR as its change (`AGENTS.md` Â§4). Details live in `docs/12` (changelog) and `docs/14` (backlog).
 
-Last updated: 2026-12-16 (version 1.9.0)
+Last updated: 2026-12-17 (version 1.9.0)
 
 ## Built
 
@@ -17,6 +17,7 @@ Last updated: 2026-12-16 (version 1.9.0)
 
 ## Planned
 
+- **Detail Change history keys, BrightSpyre detail discovery & Windows taskbar icon (2026-12-17, branch `fix/detail-keys-brightspyre-taskbar`, merged 2026-12-17, live after a restart):** fixed duplicate `Change history` sections caused by unprefixed sibling keys in `Detail.tsx`; enabled BrightSpyre alphanumeric `/jobs/<slug>` detail discovery, full 25k ToR + `#instruction` enrichment, and auto-fetch; and branded the Windows standalone `--app` window with Tender Tracker's `AppUserModelID` and `public/favicon.ico` (`docs/plans/2026-12-17-detail-keys-brightspyre-taskbar.md`).
 - **Fit check unreadable reply (F2-24, merged 2026-12-17, live after a restart):** a cut-off AI reply is logged and retried in smaller pieces instead of pausing the check for 2 hours.
 - **Stage folders (merged 2026-12-15, live after a restart):** Ahsan renames `Applied` to `Submitted` in OneDrive; the app already reads either.
 - **Fable audit fixes (16 Dec, F-1 to F-12):** batch A (expired test dates, CI dependency audit) merged 2026-12-16, batch B1 (two-PC OneDrive sync made safe) merged 2026-12-16, live after a restart (a second PC can use sync once both PCs run this version); C1 (fewer UI freezes: queued post-scan push, hourly file check) merged 2026-12-16, live after a restart; D7-2 (documents download during a deep scan) merged 2026-12-16, live after a restart; C2 (Firm Vault folder import runs in the background with a cost preview and Cancel) merged 2026-12-16, live after a restart; F2-13 (test for the Claude backup model reading Firm Vault scans, never DeepSeek) merged 2026-12-16; F2-21 (Refresh skips documents the tender already has) merged 2026-12-17, live after a restart; B2 (Vault and proposal files saved relative to the data folder, so a Pull or restore on another PC finds them) merged 2026-12-16, live after a restart (migration v26 rewrites existing rows); rest of batch C later; plan `docs/plans/2026-12-16-fable-audit-fixes.md`.

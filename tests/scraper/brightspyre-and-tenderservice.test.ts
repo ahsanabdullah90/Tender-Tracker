@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { db, initDatabase, getTenderById, getAllTenders } from '../../src/server/db/index.js';
 import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
+import { isBrightspyreDetailDiscoveryUrl, isDetailPageDiscoveryUrl } from '../../src/server/domain/detailDiscovery.js';
 import { parseWithAdapters, runDetailEnrichment } from '../../src/server/scrapers/adapters/registry.js';
 import { isFirmLevelBrightspyreNotice } from '../../src/server/scrapers/adapters/brightspyreAdapter.js';
 import { processAndSaveTender } from '../../src/server/scrapers/ingestPipeline.js';
@@ -137,6 +138,66 @@ describe('Phase 3: BrightSpyre (WS4) & TenderService.pk (WS1)', () => {
       expect(enrichment?.checked).toBe(true);
       expect(enrichment?.extractedText).toContain('Detailed Terms of Reference');
       expect(enrichment?.discoveredUrls).toContain('https://www.brightspyre.com/uploadtor/90123_job_tor.pdf');
+    });
+
+    it('recognizes both numeric and alphanumeric BrightSpyre detail URLs while rejecting listings and direct files', () => {
+      expect(
+        isBrightspyreDetailDiscoveryUrl(
+          'https://resume.brightspyre.com/jobs/ywnb_IGsUj5BZQwqrUaaDZGpILwr',
+          'brightspyre'
+        )
+      ).toBe(true);
+      expect(
+        isDetailPageDiscoveryUrl('https://resume.brightspyre.com/jobs/ywnb_IGsUj5BZQwqrUaaDZGpILwr', 'brightspyre')
+      ).toBe(true);
+      expect(isDetailPageDiscoveryUrl('https://resume.brightspyre.com/jobs/90123', 'brightspyre')).toBe(true);
+      expect(isDetailPageDiscoveryUrl('https://resume.brightspyre.com/jobs?category=604', 'brightspyre')).toBe(false);
+      expect(isDetailPageDiscoveryUrl('https://resume.brightspyre.com/jobs/search', 'brightspyre')).toBe(false);
+      expect(
+        isDetailPageDiscoveryUrl(
+          'https://www.brightspyre.com/uploadtor/61810_job_Mid-Term%20Evaluation.pdf',
+          'brightspyre'
+        )
+      ).toBe(false);
+    });
+
+    it('preserves long ToR text past 12k chars, appends #instruction, collects all uploadtor PDFs, and replaces truncated description', async () => {
+      const longBody = 'Evaluation scope details. '.repeat(550); // ~14,300 chars (> 12,000)
+      const enrichment = await runDetailEnrichment({
+        tender: {
+          id: 'bsp-slug-1',
+          portal_id: 'brightspyre',
+          title: 'Terms of Reference Midterm Evaluation Mirpurkhas District, Sindh, Pakistan',
+          organization: 'PVDP',
+          description: 'Terms of Reference &ndash; Midterm Evaluation ... 3 Mi ....',
+          direct_url: 'https://resume.brightspyre.com/jobs/ywnb_IGsUj5BZQwqrUaaDZGpILwr'
+        } as any,
+        portal: brightspyrePortal,
+        existingDossierCount: 0,
+        forceRefresh: false,
+        fetchHtml: async () => `
+          <html><body>
+            <a download="download" href="https://www.brightspyre.com/uploadtor/61810_job_Annex%203%20Self-declaration.pdf">Annex 3</a>
+            <a download="download" href="https://www.brightspyre.com/uploadtor/61810_job_Mid-Term%20Evaluation%206000249.pdf">ToR PDF</a>
+            <div property="description">${longBody} Section 12: Technical offer 70%, Financial offer 30%.</div>
+            <div id="instruction" style="display: none;">
+              <h3>Apply By:</h3>
+              <p>Submit signed PDF offers by email to Tabita.werner@medeor.de and arjunpattel@pvdpsindh.org.</p>
+            </div>
+          </body></html>
+        `
+      });
+
+      expect(enrichment?.handled).toBe(true);
+      expect(enrichment?.checked).toBe(true);
+      expect(enrichment?.discoveredUrls).toEqual([
+        'https://www.brightspyre.com/uploadtor/61810_job_Annex%203%20Self-declaration.pdf',
+        'https://www.brightspyre.com/uploadtor/61810_job_Mid-Term%20Evaluation%206000249.pdf'
+      ]);
+      expect(enrichment?.extractedText).toContain('Technical offer 70%, Financial offer 30%.');
+      expect(enrichment?.extractedText).toContain('Tabita.werner@medeor.de');
+      expect(enrichment?.fieldUpdates?.description).toContain('Evaluation scope details.');
+      expect(enrichment?.fieldUpdates?.description).not.toMatch(/3 Mi \.\.\.\.$/);
     });
   });
 

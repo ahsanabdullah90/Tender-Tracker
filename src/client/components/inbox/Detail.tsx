@@ -371,7 +371,7 @@ export function Detail({
             dossiers={asList(currentTender.cached_dossiers)}
           />
         )}
-        <TenderChangeHistory key={currentTender.id} tenderId={currentTender.id} />
+        <TenderChangeHistory key={`history-${currentTender.id}`} tenderId={currentTender.id} />
 
         {(showGaps || hasChatDocs) && (
           <Tabs
@@ -387,7 +387,7 @@ export function Detail({
           />
         )}
 
-        {detailTab === 'chat' && <TenderChatSection key={currentTender.id} tender={currentTender} />}
+        {detailTab === 'chat' && <TenderChatSection key={`chat-${currentTender.id}`} tender={currentTender} />}
 
         {detailTab === 'gaps' && (
           <ComplianceGapSection
@@ -402,7 +402,7 @@ export function Detail({
 
         {detailTab === 'studio' && (
           <ProposalStudioSection
-            key={currentTender.id}
+            key={`studio-${currentTender.id}`}
             tender={currentTender}
             onTenderUpdated={updated => {
               setCurrentTender(updated);

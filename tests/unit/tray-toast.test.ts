@@ -82,4 +82,36 @@ describe('Upgrade 4.3: tray toast dispatcher (scripts/tray-app.ps1)', () => {
     expect(result.target).toBe('portals');
     expect(result.second).toBeNull();
   });
+
+  it('defines Windows taskbar branding hooks in scripts/tray-app.ps1', () => {
+    const tray = fs.readFileSync(trayPath, 'utf8');
+    expect(tray).toContain('function Set-StandaloneWindowBranding');
+    expect(tray).toContain('TenderTracker.DesktopConsole');
+    expect(tray).toContain('SHGetPropertyStoreForWindow');
+    expect(tray).toContain('0x0080');
+  });
+
+  it.runIf(process.platform === 'win32')('compiles and applies Set-StandaloneWindowBranding on a window handle', () => {
+    const iconPath = path.resolve(__dirname, '../../public/favicon.ico');
+    const script = `
+      $ErrorActionPreference = 'Stop'
+      Add-Type -AssemblyName System.Windows.Forms
+      . '${trayPath.replace(/'/g, "''")}' -NoRun
+      $form = New-Object System.Windows.Forms.Form
+      $form.ShowInTaskbar = $false
+      $handle = $form.Handle
+      try {
+        $ok = Set-StandaloneWindowBranding -Hwnd $handle -IconPath '${iconPath.replace(/'/g, "''")}' -RelaunchCommand 'wscript.exe "launch-desktop.vbs"'
+        @{ ok = $ok } | ConvertTo-Json -Compress
+      } finally {
+        $form.Dispose()
+      }
+    `;
+    const out = execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script], {
+      encoding: 'utf8',
+      timeout: 60000
+    });
+    const result = JSON.parse(out.trim().split(/\r?\n/).pop() as string);
+    expect(result.ok).toBe(true);
+  });
 });
