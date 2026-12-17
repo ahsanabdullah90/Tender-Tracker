@@ -1,6 +1,6 @@
 # Detail Change History Keys, BrightSpyre Detail Discovery & Windows Taskbar Icon (plan)
 
-**Status:** Implemented on branch `fix/detail-keys-brightspyre-taskbar`, awaiting merge to `main`.
+**Status:** Implemented on branch `fix/detail-keys-brightspyre-taskbar`, merged into `main` 2026-12-17.
 **Date:** 2026-12-17
 
 ## Summary
