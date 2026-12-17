@@ -141,4 +141,33 @@ describe('runValueRestore', () => {
     expect(rows.find(r => r.id === 'big')?.documentValue).toBe('PKR 120 million');
     await expect(runValueRestore({ apply: true, scope: 'under_3m', nowMs: NOW, readValue: reader })).rejects.toThrow();
   });
+
+  it('a listing named with onlyId is restored whatever its stored figure, with the value cleared', async () => {
+    const rows = await runValueRestore({ apply: true, nowMs: NOW, readValue: reader, onlyId: 'real' });
+    expect(rows.map(r => r.id)).toEqual(['real']);
+    expect(value('real')).toBeNull();
+    expect(db.prepare('SELECT COUNT(*) AS n FROM filtered_tenders').get()).toEqual({ n: 5 });
+  });
+
+  it('onlyId: an id that is not on the value-filtered list is an error, and nothing is written', async () => {
+    await expect(runValueRestore({ apply: true, nowMs: NOW, readValue: reader, onlyId: 'nope' })).rejects.toThrow(
+      /not on the value-filtered list/
+    );
+    expect(db.prepare('SELECT COUNT(*) AS n FROM tenders').get()).toEqual({ n: 0 });
+  });
+
+  it('onlyId: repair work and a document value of PKR 25M or less still keep the listing hidden', async () => {
+    const repair = await runValueRestore({ apply: true, nowMs: NOW, readValue: reader, onlyId: 'repair' });
+    expect(repair[0].decision).toMatchObject({ action: 'keep', reason: 'repair_maintenance' });
+    const small = await runValueRestore({ apply: true, nowMs: NOW, readValue: reader, onlyId: 'small' });
+    expect(small[0].decision).toMatchObject({ action: 'keep', reason: 'at_or_under_25m' });
+    expect(db.prepare('SELECT COUNT(*) AS n FROM tenders').get()).toEqual({ n: 0 });
+  });
+
+  it('onlyId: an expired listing stays hidden', async () => {
+    filtered('old', 'Supply of solar lights, Phase 7', 'PKR 700,000', PAST);
+    const rows = await runValueRestore({ apply: true, nowMs: NOW, readValue: reader, onlyId: 'old' });
+    expect(rows[0].decision).toMatchObject({ action: 'keep', reason: 'expired' });
+    expect(db.prepare('SELECT COUNT(*) AS n FROM tenders').get()).toEqual({ n: 0 });
+  });
 });
