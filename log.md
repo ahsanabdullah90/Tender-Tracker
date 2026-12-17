@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T04:36:13Z claim Claude `2026-12-17-0436-claude-merging-f2-21`: merging F2-21 (branch merge-lock) [main-merge]
 - 2026-12-17T04:36:03Z release Claude `2026-12-17-0426-claude-merging-f2-18-19`: merging F2-18/19 (branch merge-lock)
 - 2026-12-17T04:28:30Z claim Claude `2026-12-17-0428-claude-f2-21-refresh-skips-files-it-alr`: F2-21 refresh skips files it already has (branch w1/f2-21-refresh-skip) [scrapers/tenderAnalysis.ts, tests/scraper/refresh-skips-cached.test.ts]
 - 2026-12-17T04:26:54Z claim Claude `2026-12-17-0426-claude-merging-f2-18-19`: merging F2-18/19 (branch merge-lock) [main-merge]
