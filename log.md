@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T05:09:26Z claim Antigravity `2026-12-17-0509-antigravity-fix-duplicate-change-history-key`: Fix duplicate Change history keys, BrightSpyre detail discovery/enrichment, and Edge taskbar icon (branch fix/detail-keys-brightspyre-taskbar) [src/client/components/inbox/Detail.tsx, src/client/components/inbox/detailHelpers.ts, src/server/domain/detailDiscovery.ts, src/server/scrapers/adapters/brightspyreAdapter.ts, scripts/tray-app.ps1, docs/plans/2026-12-17-detail-keys-brightspyre-taskbar.md, STATUS.md, docs/05-portals-and-scraping.md, docs/11-configuration-and-env.md, docs/12-decisions-and-changelog.md, docs/14-active-backlog.md, tests/ui/detail-actions.test.tsx, tests/scraper/brightspyre-and-tenderservice.test.ts, tests/unit/tray-toast.test.ts]
 - 2026-12-17T05:04:20Z claim Claude `2026-12-17-0504-claude-merging-f2-24`: merging f2-24 (branch merge-lock) [main-merge]
 - 2026-12-17T05:04:05Z release Claude `2026-12-17-0501-claude-live-change-f2-10-ajk-starred-wo`: live change F2-10 AJK starred word (branch merge-lock)
 - 2026-12-17T05:02:12Z claim Claude `2026-12-17-0501-claude-live-change-f2-10-ajk-starred-wo`: live change F2-10 AJK starred word (branch merge-lock) [main-merge]
