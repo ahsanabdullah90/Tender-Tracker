@@ -1055,8 +1055,9 @@ describe('SourcesScreen component', () => {
       />
     );
 
-    expect(await screen.findByText('Automatic retention and clean-up')).toBeInTheDocument();
+    expect(await screen.findByText('Saved documents & automatic clean-up')).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Storage & logs' }));
+    await user.click(screen.getByText('Details & maintenance'));
 
     expect(screen.getByText('Passed, waiting to slim').nextElementSibling).toHaveTextContent('3');
     expect(screen.getByText('Expired, never reviewed').nextElementSibling).toHaveTextContent('1');
