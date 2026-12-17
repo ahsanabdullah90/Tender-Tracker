@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T05:23:03Z claim Claude `2026-12-17-0522-claude-merging-f2-25`: merging f2-25 (branch merge-lock) [main-merge]
 - 2026-12-17T05:22:44Z release Claude `2026-12-17-0521-claude-merging-f2-23`: merging F2-23 (branch merge-lock)
 - 2026-12-17T05:22:29Z release Claude `2026-12-17-0501-claude-f2-23-follow-ups-plan-doc`: F2-23 follow-ups plan doc (branch w2/f2-23)
 - 2026-12-17T05:21:12Z claim Claude `2026-12-17-0521-claude-merging-f2-23`: merging F2-23 (branch merge-lock) [main-merge]
