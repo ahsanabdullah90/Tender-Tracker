@@ -27,6 +27,7 @@ The short version of this list is the root [`STATUS.md`](../STATUS.md); keep bot
 - **Today "Finding good fits" card (chunk 2 of the wide-net plan):** merged 2026-12-13, live after a restart. Check the card again 3-4 days later, with chunk 4.
 - **Fit snapshot, Undo rule and Top picks confidence line:** merged 2026-12-13 (migration `v23` runs on the next start; safety copy `data/backups/safety/before-fit-snapshot-20261213_123023.zip`); details in `docs/12`. Later options in the plan: "Why ranked here" line (2B), fit as a learner input (2C) once about 150 decisions exist.
 
+- **Refresh skips saved files F2-21 (17 Dec):** the Refresh path no longer downloads documents a tender already has; merged 2026-12-17, live after a restart.
 - **Relative file paths B2 (16 Dec):** Vault and proposal files are saved relative to the data folder so a Pull or a restore on another PC finds them; merged 2026-12-16, live after a restart (migration v26 rewrites existing rows; safety copy `before-relative-paths` taken).
 - **Eligibility gate Phase 1B (16 Dec):** open tenders the fit check rated 60 or more are read for knockout clauses (registrations, PEC category, turnover, similar projects, JV rules) and matched against every company and verified Vault card; Inbox badge and a Detail **Eligibility** section; merged 2026-12-16, live after a restart (new migration v25).
 - **Vault import C2 (16 Dec):** Firm Vault folder import now previews the cost, runs in the background with Cancel, 50 new files per run (F-8, D6-3); merged 2026-12-16, live after a restart.
