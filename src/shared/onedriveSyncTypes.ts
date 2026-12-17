@@ -33,6 +33,8 @@ export interface OneDriveSyncStatus {
   available: boolean;
   reason: string | null;
   syncDir: string | null;
+  /** True when `syncDir` currently exists on disk (false if not created yet or unavailable). */
+  syncDirExists?: boolean;
   machineId: string;
   hostname: string;
   lastPushAt: string | null;

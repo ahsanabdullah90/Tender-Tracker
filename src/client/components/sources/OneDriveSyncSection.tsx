@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CloudDownload, CloudUpload, RefreshCw } from 'lucide-react';
+import { CloudDownload, CloudUpload, FolderOpen, FolderSearch, RefreshCw } from 'lucide-react';
+import type { BrowseFolderResult } from '../../../shared/bidFolderTypes';
 import type { OneDriveSyncPullResult, OneDriveSyncPushResult, OneDriveSyncStatus } from '../../../shared/types';
-import { Button, Chip, Dialog } from '../../ui';
+import { Button, Chip, Dialog, FIELD_INPUT_CLASS } from '../../ui';
 import { Notice } from '../../ui/panels';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { formatBytes, formatDateTime } from '../../utils/format';
 import { markLocalRestore } from '../../utils/restoreSignal';
 import { asErrorLike } from '../../../shared/errors.js';
-import { DataSection } from './shared';
+import { DataSection, Field } from './shared';
 
 /** Settings: OneDrive machine-to-machine compact snapshot Push/Pull sync (Phase 0B). */
 export function OneDriveSyncSection({
@@ -20,21 +21,27 @@ export function OneDriveSyncSection({
   onReload?: () => Promise<void>;
 }) {
   const [status, setStatus] = useState<OneDriveSyncStatus | null>(null);
+  const [syncDirInput, setSyncDirInput] = useState('');
   const [busy, setBusy] = useState<'load' | 'push' | 'pull' | 'settings' | null>(null);
   const [confirmPull, setConfirmPull] = useState<'local_changes' | 'older_snapshot' | false>(false);
   const [confirmPush, setConfirmPush] = useState<string | null>(null);
   const [needsReload, setNeedsReload] = useState(false);
 
+  const applyStatus = useCallback((next: OneDriveSyncStatus) => {
+    setStatus(next);
+    setSyncDirInput(next.syncDir ?? '');
+  }, []);
+
   const load = useCallback(async () => {
     setBusy('load');
     try {
-      setStatus(await apiJson<OneDriveSyncStatus>('/api/sync/onedrive/status'));
+      applyStatus(await apiJson<OneDriveSyncStatus>('/api/sync/onedrive/status'));
     } catch (errCaught) {
       onMessage(asErrorLike(errCaught).message || 'Could not check OneDrive sync status.');
     } finally {
       setBusy(null);
     }
-  }, [onMessage]);
+  }, [applyStatus, onMessage]);
 
   useEffect(() => {
     if (!active) return;
@@ -47,7 +54,7 @@ export function OneDriveSyncSection({
     try {
       const res = await apiMutate<OneDriveSyncPushResult>('/api/sync/onedrive/push', 'POST', { force });
       setConfirmPush(null);
-      setStatus(res.status);
+      applyStatus(res.status);
       onMessage(`Pushed snapshot (${res.manifest.tenderCount} tenders, ${formatBytes(res.sizeBytes)}) to OneDrive.`);
     } catch (errCaught) {
       const err = errCaught as { status?: number; data?: { code?: string } };
@@ -67,7 +74,7 @@ export function OneDriveSyncSection({
       markLocalRestore();
       const res = await apiMutate<OneDriveSyncPullResult>('/api/sync/onedrive/pull', 'POST', { force });
       setConfirmPull(false);
-      setStatus(res.status);
+      applyStatus(res.status);
       setNeedsReload(true);
       onMessage(
         `Pulled snapshot from ${res.manifest.hostname} (${res.manifest.tenderCount} tenders). Safety copy: ${res.restore?.safetyBackup ?? 'saved'}.`
@@ -92,7 +99,9 @@ export function OneDriveSyncSection({
   const handleToggleAutoPush = async (checked: boolean) => {
     setBusy('settings');
     try {
-      setStatus(await apiMutate<OneDriveSyncStatus>('/api/sync/onedrive/settings', 'PUT', { autoPushOnScan: checked }));
+      applyStatus(
+        await apiMutate<OneDriveSyncStatus>('/api/sync/onedrive/settings', 'PUT', { autoPushOnScan: checked })
+      );
       onMessage(checked ? 'Auto-push after scans is on.' : 'Auto-push after scans is off.');
     } catch (errCaught) {
       onMessage(asErrorLike(errCaught).message || 'Could not save OneDrive sync setting.');
@@ -101,7 +110,53 @@ export function OneDriveSyncSection({
     }
   };
 
+  const handleSaveSyncDir = async (nextDir: string) => {
+    setBusy('settings');
+    try {
+      applyStatus(await apiMutate<OneDriveSyncStatus>('/api/sync/onedrive/settings', 'PUT', { syncDir: nextDir }));
+      onMessage(nextDir.trim() ? 'Sync folder location saved.' : 'Sync folder reset to default OneDrive location.');
+    } catch (errCaught) {
+      onMessage(asErrorLike(errCaught).message || 'Could not save Sync folder location.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleBrowseSyncDir = async () => {
+    setBusy('settings');
+    try {
+      const picked = await apiMutate<BrowseFolderResult>('/api/sync/onedrive/browse', 'POST');
+      if (picked.unsupported) {
+        onMessage('Folder picker is only available on Windows. Type the path directly instead.');
+        return;
+      }
+      if (!picked.cancelled && picked.path) {
+        setSyncDirInput(picked.path);
+        applyStatus(
+          await apiMutate<OneDriveSyncStatus>('/api/sync/onedrive/settings', 'PUT', { syncDir: picked.path })
+        );
+        onMessage('Sync folder location saved.');
+      }
+    } catch (errCaught) {
+      onMessage(asErrorLike(errCaught).message || 'Could not open folder picker.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleOpenSyncFolder = async () => {
+    setBusy('settings');
+    try {
+      await apiMutate<{ success: boolean }>('/api/sync/onedrive/open-folder', 'POST');
+    } catch (errCaught) {
+      onMessage(asErrorLike(errCaught).message || 'Could not open the Sync folder.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
   if (!status) return null;
+  const syncDirDirty = syncDirInput.trim() !== (status.syncDir ?? '').trim();
 
   return (
     <>
@@ -157,12 +212,38 @@ export function OneDriveSyncSection({
             </Notice>
           )}
 
-          {status.syncDir && (
-            <div className="rounded-lg border border-line bg-surface-2 px-3 py-2 text-xs">
-              <div className="text-ink-muted">Sync folder</div>
-              <div className="mt-0.5 font-mono text-ink [overflow-wrap:anywhere]">{status.syncDir}</div>
+          <Field
+            label="Sync folder"
+            hint="Machine-local folder for compact sync snapshots. Leave blank to use the default OneDrive folder; each PC keeps its own path."
+          >
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                value={syncDirInput}
+                onChange={e => setSyncDirInput(e.target.value)}
+                spellCheck={false}
+                className={`${FIELD_INPUT_CLASS} min-w-0 flex-1 font-mono`}
+              />
+              <Button size="sm" variant="secondary" disabled={busy !== null} onClick={() => void handleBrowseSyncDir()}>
+                <FolderSearch aria-hidden="true" className="h-3.5 w-3.5" /> Browse…
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy !== null || !status.syncDir || status.syncDirExists === false}
+                onClick={() => void handleOpenSyncFolder()}
+              >
+                <FolderOpen aria-hidden="true" className="h-3.5 w-3.5" /> Open folder
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={busy !== null || !syncDirDirty}
+                onClick={() => void handleSaveSyncDir(syncDirInput)}
+              >
+                Save location
+              </Button>
             </div>
-          )}
+          </Field>
 
           <div className="grid gap-3 text-xs sm:grid-cols-3">
             <div className="rounded-lg bg-surface-2 p-2.5">

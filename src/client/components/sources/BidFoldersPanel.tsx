@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { FolderSync, RotateCw } from 'lucide-react';
-import type { BidFolderProblem, BidFolderSummary } from '../../../shared/bidFolderTypes';
+import { FolderOpen, FolderPlus, FolderSearch, FolderSync, RotateCw } from 'lucide-react';
+import type { BidFolderProblem, BidFolderSummary, BrowseFolderResult } from '../../../shared/bidFolderTypes';
 import { Button, Chip, FIELD_INPUT_CLASS } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { asErrorLike } from '../../../shared/errors.js';
@@ -71,9 +71,61 @@ export function BidFoldersPanel({
     }
   };
 
+  const browseRoot = async () => {
+    setBusy(true);
+    try {
+      const picked = await apiMutate<BrowseFolderResult>('/api/tenders/bid-folders/browse', 'POST');
+      if (picked.unsupported) {
+        onMessage('Folder picker is only available on Windows. Type the path directly instead.');
+        return;
+      }
+      if (!picked.cancelled && picked.path) {
+        setRoot(picked.path);
+        apply(await apiMutate<BidFolderSummary>('/api/tenders/bid-folders/settings', 'PUT', { root: picked.path }));
+        setOtherPc(null);
+        onMessage('Folder location saved.');
+      }
+    } catch (errCaught) {
+      onMessage(asErrorLike(errCaught).message || 'Could not open folder picker.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openRoot = async () => {
+    setBusy(true);
+    try {
+      await apiMutate<{ success: boolean }>('/api/tenders/bid-folders/open-root', 'POST');
+    } catch (errCaught) {
+      onMessage(asErrorLike(errCaught).message || 'Could not open the Opportunities folder.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const createStageFolders = async () => {
+    setBusy(true);
+    try {
+      const res = await apiMutate<BidFolderSummary & { created?: string[] }>(
+        '/api/tenders/bid-folders/create-stage-folders',
+        'POST'
+      );
+      apply(res);
+      const created = res.created ?? [];
+      onMessage(
+        created.length > 0 ? `Created stage folders: ${created.join(', ')}.` : 'All stage folders already exist.'
+      );
+    } catch (errCaught) {
+      onMessage(asErrorLike(errCaught).message || 'Could not create stage folders.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   if (!summary) return null;
   const { settings } = summary;
   const dirty = root !== settings.root;
+  const missingStages = settings.missingStageFolders ?? [];
 
   return (
     <DataSection
@@ -115,14 +167,27 @@ export function BidFoldersPanel({
 
         <Field
           label="Opportunities folder"
-          hint="Holds the stage folders To Be Decided, Planned, In Progress, Submitted and Closed. The app never creates them; an old Applied folder counts as Submitted until you rename it."
+          hint="Holds the stage folders To Be Decided, Planned, In Progress, Submitted and Closed. The app never creates them automatically; an old Applied folder counts as Submitted until you rename it."
         >
-          <input
-            value={root}
-            onChange={e => setRoot(e.target.value)}
-            spellCheck={false}
-            className={`${FIELD_INPUT_CLASS} font-mono`}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              value={root}
+              onChange={e => setRoot(e.target.value)}
+              spellCheck={false}
+              className={`${FIELD_INPUT_CLASS} min-w-0 flex-1 font-mono`}
+            />
+            <Button size="sm" variant="secondary" disabled={busy} onClick={() => void browseRoot()}>
+              <FolderSearch aria-hidden="true" className="h-3.5 w-3.5" /> Browse…
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={busy || !settings.root || !settings.rootExists}
+              onClick={() => void openRoot()}
+            >
+              <FolderOpen aria-hidden="true" className="h-3.5 w-3.5" /> Open folder
+            </Button>
+          </div>
         </Field>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -138,6 +203,17 @@ export function BidFoldersPanel({
             <RotateCw aria-hidden="true" className="h-3.5 w-3.5" /> Check folders now
           </Button>
         </div>
+
+        {settings.rootExists && missingStages.length > 0 && (
+          <Notice tone="info">
+            <span className="flex flex-wrap items-center gap-3">
+              <span>Missing stage folders: {missingStages.join(', ')}.</span>
+              <Button size="sm" variant="secondary" disabled={busy} onClick={() => void createStageFolders()}>
+                <FolderPlus aria-hidden="true" className="h-3.5 w-3.5" /> Create stage folders
+              </Button>
+            </span>
+          </Notice>
+        )}
 
         <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="bid-folders-status">
           <FolderSync aria-hidden="true" className="h-4 w-4 text-ink-muted" />

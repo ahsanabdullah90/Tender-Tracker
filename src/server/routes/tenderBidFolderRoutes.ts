@@ -3,6 +3,8 @@ import { Router } from 'express';
 import { asyncHandler, getValidatedBody, sendError, v, validateBody, type InferSchema } from './routeUtils.js';
 import { tenderExists } from '../db/index.js';
 import { asErrorLike } from '../../shared/errors.js';
+import * as bidFolderFs from '../services/bidFolderFs.js';
+import { getBidFolderSettings, oneDriveRoot } from '../services/bidFolderSettings.js';
 import { BidFolderSync, defaultBidFolderSync, saveBidFolderSettings } from '../services/bidFolderSync.js';
 import { getOneDriveSyncStatus } from '../services/onedriveSync.js';
 
@@ -54,6 +56,33 @@ export function registerBidFolderRoutes(router: Router, sync: BidFolderSync = de
       res.json({ ...result, ...sync.summary() });
     })
   );
+
+  router.post(
+    '/bid-folders/browse',
+    asyncHandler(async (_req, res) => {
+      const { root } = getBidFolderSettings();
+      const initialPath = root && bidFolderFs.isDirectory(root) ? root : oneDriveRoot() || undefined;
+      res.json(await bidFolderFs.pickFolderInDialog({ title: 'Select Opportunities folder', initialPath }));
+    })
+  );
+
+  router.post('/bid-folders/open-root', (_req, res) => {
+    const { root } = getBidFolderSettings();
+    if (!root || !bidFolderFs.isDirectory(root)) {
+      return sendError(res, 404, 'Opportunities folder not found on disk.', 'NOT_FOUND');
+    }
+    bidFolderFs.openInExplorer(root);
+    res.json({ success: true, path: root });
+  });
+
+  router.post('/bid-folders/create-stage-folders', (_req, res) => {
+    const { root } = getBidFolderSettings();
+    if (!root || !bidFolderFs.isDirectory(root)) {
+      return sendError(res, 404, 'Opportunities folder not found on disk.', 'NOT_FOUND');
+    }
+    const created = bidFolderFs.createMissingStageFolders(root);
+    res.json({ created, ...sync.summary() });
+  });
 
   router.get('/:id/bid-folder', (req, res) => {
     if (!tenderExists(req.params.id)) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');

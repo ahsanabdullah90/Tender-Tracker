@@ -7,7 +7,8 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { reportIgnoredError } from '../../shared/errors.js';
-import { stageFolderNames, type StageFolder } from '../domain/bidFolderStages.js';
+import type { BrowseFolderResult } from '../../shared/bidFolderTypes.js';
+import { STAGE_FOLDERS, stageFolderNames, type StageFolder } from '../domain/bidFolderStages.js';
 
 export const BID_FOLDER_MARKER = '.tender-tracker.json';
 /** How deep below the root a marker is searched for (root\stage\folder = 2). */
@@ -110,10 +111,73 @@ export function recycleDirectory(dirPath: string): Promise<void> {
 }
 
 export function openInExplorer(dirPath: string): void {
-  if (process.platform !== 'win32') return;
+  if (process.platform !== 'win32' || process.env.VITEST) return;
   const child = spawn('explorer.exe', [dirPath], { detached: true, stdio: 'ignore', windowsHide: false });
   child.on('error', err => reportIgnoredError('BidFolders', err));
   child.unref();
+}
+
+/**
+ * Opens the native Windows folder picker (`System.Windows.Forms.FolderBrowserDialog`) in an STA PowerShell process.
+ * Returns `{ path: null, cancelled: true, unsupported: true }` on non-Windows hosts or inside tests.
+ */
+export function pickFolderInDialog(
+  options: { title?: string; initialPath?: string } = {}
+): Promise<BrowseFolderResult> {
+  if (process.platform !== 'win32' || process.env.VITEST) {
+    return Promise.resolve({ path: null, cancelled: true, unsupported: true });
+  }
+  return new Promise(resolve => {
+    const script = [
+      'Add-Type -AssemblyName System.Windows.Forms',
+      '[System.Windows.Forms.Application]::EnableVisualStyles()',
+      '$dlg = New-Object System.Windows.Forms.FolderBrowserDialog',
+      'if ($env:TT_BROWSE_TITLE) { $dlg.Description = $env:TT_BROWSE_TITLE }',
+      'if ($env:TT_BROWSE_INIT -and (Test-Path -LiteralPath $env:TT_BROWSE_INIT -PathType Container)) { $dlg.SelectedPath = $env:TT_BROWSE_INIT }',
+      '$dlg.ShowNewFolderButton = $true',
+      '$owner = New-Object System.Windows.Forms.Form',
+      '$owner.TopMost = $true',
+      '$result = $dlg.ShowDialog($owner)',
+      '$owner.Dispose()',
+      'if ($result -eq [System.Windows.Forms.DialogResult]::OK -and $dlg.SelectedPath) {',
+      '  [Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
+      '  [Console]::Write($dlg.SelectedPath)',
+      '}'
+    ].join('; ');
+    const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-STA', '-Command', script], {
+      env: {
+        ...process.env,
+        TT_BROWSE_TITLE: options.title ?? '',
+        TT_BROWSE_INIT: options.initialPath ?? ''
+      },
+      windowsHide: true
+    });
+    let stdout = '';
+    child.stdout.on('data', chunk => {
+      stdout += String(chunk);
+    });
+    child.on('error', err => {
+      reportIgnoredError('FolderPicker', err);
+      resolve({ path: null, cancelled: true, unsupported: true });
+    });
+    child.on('close', code => {
+      const selected = stdout.trim();
+      if (code === 0 && selected) resolve({ path: selected, cancelled: false });
+      else resolve({ path: null, cancelled: true });
+    });
+  });
+}
+
+/** Creates any missing fixed stage folders under `root` on explicit operator request (never called automatically). */
+export function createMissingStageFolders(root: string): string[] {
+  const created: string[] = [];
+  for (const stage of STAGE_FOLDERS) {
+    if (!stageDir(root, stage)) {
+      fs.mkdirSync(path.join(root, stage));
+      created.push(stage);
+    }
+  }
+  return created;
 }
 
 function hideFile(filePath: string): void {

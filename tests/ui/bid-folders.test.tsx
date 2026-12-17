@@ -130,4 +130,57 @@ describe('OneDrive bid folders UI', () => {
     );
     expect(screen.getByRole('button', { name: 'Use that folder' })).toBeInTheDocument();
   });
+
+  it('supports Browse, Open folder, and optional Create stage folders in BidFoldersPanel', async () => {
+    const user = userEvent.setup();
+    const fetchSpy = mockFetch((url, init) => {
+      if (url === '/api/tenders/bid-folders/browse' && init?.method === 'POST') {
+        return { path: 'D:\\Picked\\Opportunities', cancelled: false };
+      }
+      if (url === '/api/tenders/bid-folders/settings' && init?.method === 'PUT') {
+        return {
+          ...summary(true),
+          settings: {
+            enabled: true,
+            root: 'D:\\Picked\\Opportunities',
+            rootExists: true,
+            missingStageFolders: ['To Be Decided', 'Planned']
+          }
+        };
+      }
+      if (url === '/api/tenders/bid-folders/open-root' && init?.method === 'POST') {
+        return { success: true, path: 'D:\\Picked\\Opportunities' };
+      }
+      if (url === '/api/tenders/bid-folders/create-stage-folders' && init?.method === 'POST') {
+        return {
+          created: ['To Be Decided', 'Planned'],
+          ...summary(true),
+          settings: {
+            enabled: true,
+            root: 'D:\\Picked\\Opportunities',
+            rootExists: true,
+            missingStageFolders: []
+          }
+        };
+      }
+      return summary(true);
+    });
+
+    const onMessage = vi.fn();
+    render(<BidFoldersPanel onMessage={onMessage} />);
+    await screen.findByText('3 bid folders, all up to date');
+
+    await user.click(screen.getByRole('button', { name: /Browse/ }));
+    expect(await screen.findByText(/Missing stage folders: To Be Decided, Planned/i)).toBeInTheDocument();
+    expect(onMessage).toHaveBeenCalledWith('Folder location saved.');
+
+    await user.click(screen.getByRole('button', { name: /Open folder/ }));
+    await waitFor(() =>
+      expect(fetchSpy.mock.calls.some(([url]) => String(url) === '/api/tenders/bid-folders/open-root')).toBe(true)
+    );
+
+    await user.click(screen.getByRole('button', { name: /Create stage folders/ }));
+    await waitFor(() => expect(onMessage).toHaveBeenCalledWith('Created stage folders: To Be Decided, Planned.'));
+    expect(screen.queryByText(/Missing stage folders/i)).not.toBeInTheDocument();
+  });
 });

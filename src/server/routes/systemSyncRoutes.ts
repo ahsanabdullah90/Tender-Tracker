@@ -3,16 +3,21 @@ import { Request, Response, Router } from 'express';
 import { asyncHandler, getValidatedBody, sendError, validateBody, v, type InferSchema } from './routeUtils.js';
 import { BackupRestoreError } from '../db/index.js';
 import type { RuntimeContext } from '../runtime/context.js';
+import * as bidFolderFs from '../services/bidFolderFs.js';
+import { oneDriveRoot } from '../services/bidFolderSettings.js';
 import {
   SyncPushConflictError,
   getOneDriveSyncStatus,
   pullOneDriveSnapshot,
   pushOneDriveSnapshot,
+  resolveSyncDir,
   updateOneDriveSyncSettings
 } from '../services/onedriveSync.js';
 
 const syncSettingsSchema = v.object({
-  autoPushOnScan: v.boolean()
+  autoPushOnScan: v.optional(v.boolean()),
+  syncDir: v.optional(v.string({ trim: true })),
+  syncFolder: v.optional(v.string({ trim: true }))
 });
 
 const syncPullSchema = v.object({
@@ -26,7 +31,27 @@ export function registerSyncRoutes(router: Router, ctx: RuntimeContext): void {
 
   router.put('/sync/onedrive/settings', validateBody(syncSettingsSchema), (req: Request, res: Response) => {
     const body = getValidatedBody<InferSchema<typeof syncSettingsSchema>>(res, req);
-    res.json(updateOneDriveSyncSettings({ autoPushOnScan: body.autoPushOnScan }));
+    const syncDir = body.syncDir !== undefined ? body.syncDir : body.syncFolder;
+    res.json(updateOneDriveSyncSettings({ autoPushOnScan: body.autoPushOnScan, syncDir }));
+  });
+
+  router.post(
+    '/sync/onedrive/browse',
+    asyncHandler(async (_req: Request, res: Response) => {
+      const resolved = resolveSyncDir();
+      const candidate = 'dir' in resolved ? resolved.dir : oneDriveRoot();
+      const initialPath = candidate && bidFolderFs.isDirectory(candidate) ? candidate : oneDriveRoot() || undefined;
+      res.json(await bidFolderFs.pickFolderInDialog({ title: 'Select OneDrive Sync folder', initialPath }));
+    })
+  );
+
+  router.post('/sync/onedrive/open-folder', (_req: Request, res: Response) => {
+    const resolved = resolveSyncDir();
+    if ('reason' in resolved || !bidFolderFs.isDirectory(resolved.dir)) {
+      return sendError(res, 404, 'Sync folder not found on disk.', 'NOT_FOUND');
+    }
+    bidFolderFs.openInExplorer(resolved.dir);
+    res.json({ success: true, path: resolved.dir });
   });
 
   router.post('/sync/onedrive/push', validateBody(syncPullSchema), (req: Request, res: Response) => {
