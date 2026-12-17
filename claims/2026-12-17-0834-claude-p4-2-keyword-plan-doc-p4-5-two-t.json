@@ -1,0 +1,18 @@
+{
+  "id": "2026-12-17-0834-claude-p4-2-keyword-plan-doc-p4-5-two-t",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "P4-2 keyword plan doc, P4-5 two tests",
+  "branch": "w2/p4-2-5",
+  "worktree": ".worktrees/w2-p4-2-5",
+  "areas": [
+    "docs/plans/2026-12-17-priority-2b-2c-and-keywords.md",
+    "tests/scraper",
+    "tests/unit"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-17T08:34:05Z",
+  "heartbeatAt": "2026-12-17T08:34:05Z",
+  "link": "",
+  "takenOverFrom": null
+}
