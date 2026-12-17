@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T05:01:40Z release Claude `2026-12-17-0451-claude-merging-f2-14c`: merging F2-14c (branch merge-lock)
 - 2026-12-17T05:01:27Z release Claude `2026-12-17-0438-claude-f2-14c-restore-one-listing-by-id`: F2-14c restore one listing by id (branch w2/f2-14c)
 - 2026-12-17T04:56:55Z claim Claude `2026-12-17-0456-claude-worker-3-f2-24-fit-check-unreada`: Worker 3: F2-24 fit check unreadable-reply retry (branch w3/f2-24-fit-reply-retry) [src/server/services/tenderFit.ts, src/server/domain/tenderFit.ts, tests/unit/tender-fit]
 - 2026-12-17T04:51:13Z claim Claude `2026-12-17-0451-claude-merging-f2-14c`: merging F2-14c (branch merge-lock) [main-merge]
