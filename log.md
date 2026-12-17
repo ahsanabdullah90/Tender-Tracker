@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T12:24:29Z claim Antigravity `2026-12-17-1224-antigravity-r-3b-settings-general-auto-wake`: R-3b: Settings General auto wake-up and auto shutdown with PKT time pickers (branch feat/r-3b-general-wake-close) [src/client/components/sources/GeneralSettingsSection.tsx, src/client/components/sources/DataTab.tsx, src/server/routes/system.routes.ts, src/server/runtime/autoShutdown.ts, scripts/tray-app.ps1, tests/unit/tray-toast, tests/ui/general-settings]
 - 2026-12-17T12:17:43Z release Antigravity `2026-12-17-1215-antigravity-mark-bp-1-st-1-and-r-2-merged-in`: Mark BP-1, ST-1, and R-2 merged in STATUS, docs/12, docs/14, and plan5 chunks (branch docs/bp1-st1-r2-merged) (merged into main)
 - 2026-12-17T12:15:47Z claim Antigravity `2026-12-17-1215-antigravity-mark-bp-1-st-1-and-r-2-merged-in`: Mark BP-1, ST-1, and R-2 merged in STATUS, docs/12, docs/14, and plan5 chunks (branch docs/bp1-st1-r2-merged) [STATUS.md, docs/12-decisions-and-changelog.md, docs/14-active-backlog.md, docs/plans/2026-12-17-plan5-roadmap-chunks.md]
 - 2026-12-17T10:29:14Z release Claude `2026-12-17-1016-claude-merging-s-2`: merging S-2 (branch merge-lock)

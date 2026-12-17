@@ -1,0 +1,22 @@
+{
+  "id": "2026-12-17-1224-antigravity-r-3b-settings-general-auto-wake",
+  "agent": "Antigravity",
+  "agentName": "Antigravity",
+  "task": "R-3b: Settings General auto wake-up and auto shutdown with PKT time pickers",
+  "branch": "feat/r-3b-general-wake-close",
+  "worktree": ".worktrees/feat-r-3b-general-wake-close",
+  "areas": [
+    "src/client/components/sources/GeneralSettingsSection.tsx",
+    "src/client/components/sources/DataTab.tsx",
+    "src/server/routes/system.routes.ts",
+    "src/server/runtime/autoShutdown.ts",
+    "scripts/tray-app.ps1",
+    "tests/unit/tray-toast",
+    "tests/ui/general-settings"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-17T12:24:27Z",
+  "heartbeatAt": "2026-12-17T12:24:27Z",
+  "link": "",
+  "takenOverFrom": null
+}
