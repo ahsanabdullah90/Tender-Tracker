@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T08:49:18Z claim Claude `2026-12-17-0849-claude-revert-p4-5-tests-and-add-plan-5`: Revert P4-5 tests and add Plan 5 planning docs (branch planner/plan5-docs) [tests docs STATUS.md]
 - 2026-12-17T08:48:57Z release Claude `2026-12-17-0841-claude-worker-3-st-1-storage-and-logs-r`: Worker 3: ST-1 Storage and logs redesign (branch w3/st-1-storage-redesign)
 - 2026-12-17T08:48:43Z release Claude `2026-12-17-0837-claude-p4-7-vite-security-bump`: P4-7 Vite security bump (branch w1/p4-7-vite-bump)
 - 2026-12-17T08:44:48Z release Claude `2026-12-17-0834-claude-p4-2-keyword-plan-doc-p4-5-two-t`: P4-2 keyword plan doc, P4-5 two tests (branch w2/p4-2-5)
