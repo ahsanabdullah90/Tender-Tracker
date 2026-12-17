@@ -38,27 +38,27 @@ Goal: let the priority learner weigh AI fit signals (`fitScore`, `fitSectors`, `
 - **Verification:**
   - Add unit and DB tests covering `fitSlope`, `fitSectors`/`fitWorkTypes` shrinkage, cold-start fallback, and backward-compatible weight deserialization.
 
-## 4. Tailored Track & Keyword Mapping (Staged for Owner Confirmation)
+## 4. Tailored Track & Keyword Mapping (Applied 2026-12-17)
 
-No live database edits have been applied yet. Once approved (and after taking a safety backup via `npm run backup:safety`), apply the following changes:
+Applied on 17 Dec 2026 after the safety copy `before-keywords-solar-tighten` (06:45 UTC). This section records what was changed, checked against that copy and the live data (P4-1).
 
-### A. Track Toggles & Open Question
+### A. Track Toggles
 
-1. **Turn OFF `Solar & Clean Energy`:** pauses its 5 `always_keep_keywords` (`solarization`, `solar system`, `pv system`, `photovoltaic`, `net metering`) until the firm has a dedicated solar entity (eliminates the 28 passed Solar & Energy tenders).
-2. **Owner decision needed on `School, college & university works`:** keep **ON** if campus construction/civil works remain in scope, or turn **OFF** / tighten if Buildings & Civil tenders (19 passed) are outside target work.
+1. **`Solar & Clean Energy` is OFF**, and its 5 starred words (`solarization`, `solar system`, `pv system`, `photovoltaic`, `net metering`) were removed. The 4 solar-titled tenders already in the Inbox at 06:45 are all still there; none was removed or hidden.
+2. **`School, college & university works` stays ON but is tightened.** Wanted words cut from 22 to 10: removed `renovation`, `repair`, `M&R`, `maintenance`, `upgrade`, `boundary wall`, `missing facilities`, `AR/SR`, `building`, `refurbishment`, `whitewash`, `roof treatment`; added `campus development`, `new building`, `school building`. Ignore words grew by 18: `repair`, `M&R`, `maintenance`, `AR/SR`, `whitewash`, `roof treatment`, `boundary wall`, `water tank`, `washroom`, `toilet`, `plumbing`, `electrification`, `supervision`, `construction supervision`, `design supervision`, `painting`, `tiling`, `plaster`.
+3. **`examination printing` stays starred** in `Curriculum, teaching & assessment` (added 05:18 UTC, 3 tenders returned; the keyword history logs only this change, the 06:45 changes were not logged there).
 
-### B. Proposed Keyword Additions Across Existing Live Tracks
+### B. Keyword Additions (as applied)
 
-- **`Curriculum, teaching & assessment`:**
-  `early childhood education`, `early childhood care and education`, `ece`, `ecce`, `teacher training`, `teacher professional development`, `instructional design`, `learning outcomes`, `curriculum development`, `online course`, `course development`, `short course`, `training program`, `capacity building`
-- **`Technical education & skills training`:**
-  `technical education`, `tvet`, `skills development`, `vocational training`, `apprenticeship`, `workforce development`, `competency based training`, `cbt`, `navttc`, `tevta`, `youth skills`, `digital skills`
-- **`LMS, learning platforms & EdTech`:**
-  `learning management system`, `lms`, `educational platform`, `learning platform`, `e-learning`, `elearning`, `edtech`, `moodle`, `digital learning`, `online learning`, `virtual classroom`, `blended learning`, `student information system`, `sis`, `mooc`
-- **`Technology services`:**
-  `artificial intelligence`, `ai platform`, `machine learning`, `generative ai`, `ai training`, `ai literacy`, `data analytics`, `chatbot`, `intelligent tutoring`
-- **`Education consultancy & services`:**
-  `education reform`, `foundational learning`, `out of school children`, `oosc`, `literacy program`, `numeracy`, `school improvement`, `monitoring and evaluation`, `third party validation`, `education management`
+- **`Education consultancy & services` +10:** `education reform`, `foundational learning`, `out of school children`, `oosc`, `literacy program`, `numeracy`, `school improvement`, `education management`, `early childhood education`, `ece`
+- **`Curriculum, teaching & assessment` +11:** `early childhood care and education`, `ece`, `ecce`, `instructional design`, `curriculum development`, `online course`, `course development`, `short course`, `training program`, `capacity building`, `courses`
+- **`Technical education & skills training` +7:** `skills development`, `vocational training`, `workforce development`, `cbt`, `navttc`, `tevta`, `technical training`
+- **`LMS, learning platforms & EdTech` +8:** `educational platform`, `e-learning`, `elearning`, `moodle`, `sis`, `online course`, `ai tutor`, `ai learning`
+- **`Technology services` +9:** `ai platform`, `machine learning`, `generative ai`, `ai training`, `ai literacy`, `chatbot`, `intelligent tutoring`, `educational platform`, `lms`
+
+### Effect (checked 17 Dec, read-only)
+
+88 tenders came back from Filtered out to the Inbox after 06:45 (87 as New Opportunity; this counts every restore since, not only the keyword change); 3 brand-new tenders were scraped in that time. New by arrival date, Inbox / Review list: 15 Dec 4 / 9, 16 Dec 6 / 11, 17 Dec 92 / 87 so far.
 
 ### C. Profile Tune-Up Synergy
 
