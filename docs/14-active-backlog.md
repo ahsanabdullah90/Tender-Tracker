@@ -12,7 +12,7 @@ The short version of this list is the root [`STATUS.md`](../STATUS.md); keep bot
 
 **Open now (code & follow-ups):**
 
-- **Shared detail-page discovery & docs cleanup (2026-12-17, branch `fix/shared-detail-discovery-and-docs`, merged 2026-12-17):** extracts `src/shared/detailDiscovery.ts` so client auto-fetch (`detailHelpers.ts`) and server ingest (`domain/detailDiscovery.ts`) share one set of detail-URL predicates across all detail-page portals, wires `isDetailDiscoveryUrl` on `kppraAdapter.ts` and `tenderServicesAdapter.ts`, and archives completed Dec 12–17 items into [`archive/14-backlog-done.md`](./archive/14-backlog-done.md).
+- **F2-24 explicit-clock fix & 2B/2C + keyword plan (2026-12-17, branch `fix/f2-24-clock-and-2b2c-plan`, merged 2026-12-17):** keeps explicit `options.nowMs` across multi-batch `runTenderFitCheck` loops in `src/server/services/tenderFit.ts` and stages Priority Learner `2B`/`2C` plus Education/ECE/TVET/LMS/AI keywords and Solar track removal in [`plans/2026-12-17-priority-2b-2c-and-keywords.md`](plans/2026-12-17-priority-2b-2c-and-keywords.md) (awaiting owner confirmation).
 - **Follow-up plan 2 ([`plans/2026-12-16-followups.md`](plans/2026-12-16-followups.md)):**
   - `F2-10` AJK: restore `AJKPPRA-6775` and star `"exam printing"` (needs the app running).
   - `F2-11` / wide-net chunk 4: take a safety backup, re-score live open/filtered tenders (keeping the 60 cut-off and ignore words), and check the Today **Finding good fits** card.
@@ -22,7 +22,7 @@ The short version of this list is the root [`STATUS.md`](../STATUS.md); keep bot
   - Exempting hand-made `npm run backup:safety` copies from the 30-day / 5-file pruning rule (recommended yes).
   - `F-12` making the GitHub repository private (recommended yes).
   - `punjab_eproc` live subject-text check (portal timed out on 16–17 Dec probes).
-  - Priority learner options `2B` ("Why ranked here" line) and `2C` (fit score as a learner input) once ~150 Track/Pass decisions exist.
+  - Priority learner options `2B` ("Why ranked here" line) and `2C` (fit score as a learner input): the ~150-decision threshold is now met (262 deduplicated decisions); design and keyword mapping are staged in [`plans/2026-12-17-priority-2b-2c-and-keywords.md`](plans/2026-12-17-priority-2b-2c-and-keywords.md) awaiting owner confirmation.
   - Remove the `css-what` npm `overrides` entry in `package.json` once `cheerio` ships a fixed `cheerio-select`.
 
 **Operator checks (after launching the latest build):**
