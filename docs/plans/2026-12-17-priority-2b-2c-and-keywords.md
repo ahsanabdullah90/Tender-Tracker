@@ -1,7 +1,7 @@
 # Priority Learner 2B/2C & Education / LMS / AI Keyword Mapping Plan
 
 Date: 2026-12-17
-Status: Implemented on `feat/priority-2b-2c` (awaiting merge); track & keyword updates applied to live DB after safety backup (`before-keywords-solar-tighten-20261217_064556.zip`)
+Status: Implemented and merged into `main` (2026-12-17, branch `feat/priority-2b-2c`); track & keyword updates applied to live DB after safety backup (`before-keywords-solar-tighten-20261217_064556.zip`)
 Related: [2026-12-13-fit-disagreements-and-learned-priority.md](2026-12-13-fit-disagreements-and-learned-priority.md), [`docs/14-active-backlog.md`](../14-active-backlog.md)
 
 ## 1. Live Baseline (2026-12-17)

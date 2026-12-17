@@ -12,7 +12,6 @@ The short version of this list is the root [`STATUS.md`](../STATUS.md); keep bot
 
 **Open now (code & follow-ups):**
 
-- **Priority Learner 2B & 2C (2026-12-17, branch `feat/priority-2b-2c`, awaiting merge):** implements `"Why ranked here"` (`explainPriorityRanking` in `src/shared/priorityModel.ts` + `src/client/components/inbox/DetailOverview.tsx`) and independent `fitSlope` / `fitSectors` / `fitWorkTypes` learning in `src/server/domain/priorityLearner.ts` and `src/server/db/repositories/triageDecisionsRepo.ts` (plan: [`plans/2026-12-17-priority-2b-2c-and-keywords.md`](plans/2026-12-17-priority-2b-2c-and-keywords.md)).
 - **Follow-up plan 2 ([`plans/2026-12-16-followups.md`](plans/2026-12-16-followups.md)):**
   - `F2-10` AJK: restore `AJKPPRA-6775` and star `"exam printing"` (needs the app running).
   - `F2-11` / wide-net chunk 4: take a safety backup, re-score live open/filtered tenders (keeping the 60 cut-off and ignore words), and check the Today **Finding good fits** card.

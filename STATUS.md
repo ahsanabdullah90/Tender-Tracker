@@ -17,9 +17,8 @@ Last updated: 2026-12-17 (version 1.9.0)
 
 ## Planned
 
-- **Priority Learner 2B & 2C (2026-12-17, branch `feat/priority-2b-2c`, awaiting merge):** adds the `"Why ranked here"` priority explanation strip in Inbox Detail Overview (`src/client/components/inbox/DetailOverview.tsx`, `explainPriorityRanking` in `src/shared/priorityModel.ts`) and independent learning of AI `fitScore` (`fitSlope`) plus shrunk `fitSectors` / `fitWorkTypes` affinities in `src/server/domain/priorityLearner.ts` and `src/server/db/repositories/triageDecisionsRepo.ts`.
-- **Live track & keyword update (2026-12-17, applied after safety backup):** `Solar & Clean Energy` turned OFF, `School, college & university works` tightened to major capital works, and Education / ECE / TVET / LMS / AI keywords added across the five active education/tech tracks; Profile Tune-up is ready to run in Settings.
 - **Follow-up plan 2 (`docs/plans/2026-12-16-followups.md`):** `F2-10` AJK restore of `AJKPPRA-6775` and star `"exam printing"` (needs the app running), `F2-11` / wide-net chunk 4 live re-score (cut-off 60, keep ignore words), and `F2-22` re-measure on 24 Dec.
+- **Profile Tune-up (2026-12-17):** `Solar & Clean Energy` is OFF, `School, college & university works` is tightened, and Education / ECE / TVET / LMS / AI keywords are added; run Profile Tune-up in Settings → AI Tools when ready.
 - **Open decisions & deferred checks:** exempt manual safety backups from pruning (recommended yes), make the GitHub repo private (`F-12`, recommended yes), `punjab_eproc` live subject-text check (portal timed out on 16–17 Dec probes), rename `Applied` → `Submitted` in OneDrive + run first OneDrive sync Push, and check CI green on `main`.
 
 ## Now

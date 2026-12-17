@@ -130,7 +130,7 @@
 
 ### Version 1.9.0 (November 13 – December 17, 2026)
 
-- **Priority Learner 2B & 2C (December 17, 2026, branch `feat/priority-2b-2c`, awaiting merge)**:
+- **Priority Learner 2B & 2C (December 17, 2026, branch `feat/priority-2b-2c`, merged into `main` 2026-12-17)**:
   - **Option `2B` — "Why ranked here" (`src/shared/priorityModel.ts`, `src/client/components/inbox/priority.ts`, `Detail.tsx`, `DetailOverview.tsx`, `InboxScreen.tsx`)**: added `explainPriorityRanking` to surface the top 2–3 plain-English priority drivers (AI fit / keyword match, learned buyer/sector/work-type/portal/fit-score signals, and deadline window) in a compact **Why ranked here** strip on Inbox tender Overview panes.
   - **Option `2C` — Independent fit-score & fit-affinity learning (`priorityModel.ts`, `priorityLearner.ts`, `triageDecisionsRepo.ts`)**: `listTriageTrainingData` now prefers the immutable `triage_decisions.fit_score` snapshot and includes `fitSector` and `fitWorkType`; `priorityLearner` learns `fitSlope` (with a 10-fit-sample cold-start guard) plus shrunk `fitSectors` and `fitWorkTypes` affinities (`>= 3` samples), backward-compatible with older weights. Tests: `tests/unit/priority-learner.test.ts`, `tests/db/triage-fit-snapshot.test.ts`, `tests/ui/priority-explanation.test.tsx`.
 - **F2-24 explicit-clock off-peak fix & 2B/2C priority + keyword mapping plan (December 17, 2026, branch `fix/f2-24-clock-and-2b2c-plan`, merged into `main` 2026-12-17)**:
