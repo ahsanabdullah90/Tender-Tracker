@@ -38,6 +38,14 @@ export interface BidFolderSettings {
   enabled: boolean;
   root: string;
   rootExists: boolean;
+  /** Fixed stage folders (`To Be Decided`, `Planned`, `In Progress`, `Submitted`, `Closed`) missing under `root`. */
+  missingStageFolders?: string[];
+}
+
+export interface BrowseFolderResult {
+  path: string | null;
+  cancelled: boolean;
+  unsupported?: boolean;
 }
 
 export interface BidFolderSummary {

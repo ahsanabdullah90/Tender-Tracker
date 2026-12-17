@@ -6,7 +6,8 @@
 import path from 'path';
 import type { BidFolderSettings } from '../../shared/bidFolderTypes.js';
 import { getAppSetting, setAppSetting } from '../db/repositories/appSettingsRepo.js';
-import { isDirectory } from './bidFolderFs.js';
+import { STAGE_FOLDERS } from '../domain/bidFolderStages.js';
+import { isDirectory, stageDir } from './bidFolderFs.js';
 
 export const BID_FOLDER_SETTING_KEYS = {
   enabled: 'bid_folders_enabled',
@@ -30,10 +31,13 @@ function defaultBidFolderRoot(): string {
 }
 export function getBidFolderSettings(): BidFolderSettings {
   const root = getAppSetting(BID_FOLDER_SETTING_KEYS.root) || defaultBidFolderRoot();
+  const rootExists = Boolean(root) && isDirectory(root);
+  const missingStageFolders = rootExists ? STAGE_FOLDERS.filter(stage => !stageDir(root, stage)) : [];
   return {
     enabled: getAppSetting(BID_FOLDER_SETTING_KEYS.enabled) === 'true',
     root,
-    rootExists: Boolean(root) && isDirectory(root)
+    rootExists,
+    missingStageFolders
   };
 }
 

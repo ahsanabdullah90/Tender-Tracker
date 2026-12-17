@@ -11,6 +11,7 @@ export const SYNC_LOCAL_LAST_CHANGED_AT_KEY = 'sync_local_last_changed_at';
 
 const MACHINE_LOCAL_SETTING_KEYS: readonly string[] = [
   'sync_machine_id',
+  'sync_dir',
   'sync_auto_push_on_scan',
   'sync_last_push_at',
   'sync_last_pull_at',

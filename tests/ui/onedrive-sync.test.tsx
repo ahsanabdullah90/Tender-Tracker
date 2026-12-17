@@ -161,4 +161,57 @@ describe('OneDriveSyncSection UI', () => {
     render(<OneDriveSyncSection onMessage={vi.fn()} />);
     expect(await screen.findByText(/Both this PC and HOME-PC have unsynced changes/i)).toBeInTheDocument();
   });
+
+  it('supports editing, browsing, and opening the Sync folder', async () => {
+    const user = userEvent.setup();
+    const initial = makeStatus({ syncDirExists: true });
+    const updated = makeStatus({ syncDir: 'D:\\Custom\\Sync', syncDirExists: true });
+
+    const fetchSpy = vi
+      .spyOn(global, 'fetch')
+      .mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url === '/api/sync/onedrive/status') {
+          return { ok: true, json: async () => initial } as unknown as Response;
+        }
+        if (url === '/api/sync/onedrive/browse' && init?.method === 'POST') {
+          return {
+            ok: true,
+            json: async () => ({ path: 'D:\\Custom\\Sync', cancelled: false })
+          } as unknown as Response;
+        }
+        if (url === '/api/sync/onedrive/settings' && init?.method === 'PUT') {
+          return { ok: true, json: async () => updated } as unknown as Response;
+        }
+        if (url === '/api/sync/onedrive/open-folder' && init?.method === 'POST') {
+          return { ok: true, json: async () => ({ success: true, path: 'D:\\Custom\\Sync' }) } as unknown as Response;
+        }
+        return { ok: true, json: async () => ({}) } as unknown as Response;
+      });
+
+    const onMessage = vi.fn();
+    render(<OneDriveSyncSection onMessage={onMessage} />);
+    const input = await screen.findByDisplayValue('C:\\OneDrive\\DNK Work\\Tender Tracker Sync');
+    expect(input).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Browse/ }));
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        '/api/sync/onedrive/settings',
+        expect.objectContaining({
+          method: 'PUT',
+          body: JSON.stringify({ syncDir: 'D:\\Custom\\Sync' })
+        })
+      );
+    });
+    expect(onMessage).toHaveBeenCalledWith('Sync folder location saved.');
+
+    await user.click(screen.getByRole('button', { name: /Open folder/ }));
+    await waitFor(() => {
+      expect(fetchSpy).toHaveBeenCalledWith(
+        '/api/sync/onedrive/open-folder',
+        expect.objectContaining({ method: 'POST' })
+      );
+    });
+  });
 });

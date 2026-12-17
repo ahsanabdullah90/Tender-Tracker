@@ -51,6 +51,7 @@ import {
 export { SYNC_MANIFEST_FILENAME, SYNC_MARKER_FILENAME };
 
 export const SYNC_MACHINE_ID_KEY = 'sync_machine_id';
+export const SYNC_DIR_KEY = 'sync_dir';
 export const SYNC_LAST_PUSH_AT_KEY = 'sync_last_push_at';
 export const SYNC_LAST_PULL_AT_KEY = 'sync_last_pull_at';
 export const SYNC_LAST_MARKER_SHA256_KEY = 'sync_last_marker_sha256';
@@ -81,6 +82,8 @@ export function isAutoPushOnScanEnabled(): boolean {
 
 export function resolveSyncDir(overrideDir?: string): { dir: string } | { reason: string } {
   if (overrideDir) return { dir: path.resolve(overrideDir) };
+  const customDir = getAppSetting(SYNC_DIR_KEY)?.trim();
+  if (customDir) return { dir: path.resolve(customDir) };
   const root = oneDriveRoot();
   if (!root || !isDirectory(root)) return { reason: 'OneDrive is not available on this PC.' };
   const work = path.join(root, 'DNK Work');
@@ -160,6 +163,7 @@ export function getOneDriveSyncStatus(opts: { syncDir?: string } = {}): OneDrive
       available: false,
       reason: resolved.reason,
       syncDir: null,
+      syncDirExists: false,
       machineId,
       hostname,
       lastPushAt,
@@ -195,6 +199,7 @@ export function getOneDriveSyncStatus(opts: { syncDir?: string } = {}): OneDrive
     available: true,
     reason: null,
     syncDir: resolved.dir,
+    syncDirExists: isDirectory(resolved.dir),
     machineId,
     hostname,
     lastPushAt,
@@ -216,11 +221,15 @@ export function getOneDriveSyncStatus(opts: { syncDir?: string } = {}): OneDrive
 }
 
 export function updateOneDriveSyncSettings(
-  input: { autoPushOnScan?: boolean },
+  input: { autoPushOnScan?: boolean; syncDir?: string | null },
   opts: { syncDir?: string } = {}
 ): OneDriveSyncStatus {
   if (input.autoPushOnScan !== undefined) {
     setAppSetting(SYNC_AUTO_PUSH_ON_SCAN_KEY, input.autoPushOnScan ? 'true' : 'false');
+  }
+  if (input.syncDir !== undefined) {
+    const trimmed = typeof input.syncDir === 'string' ? input.syncDir.trim() : '';
+    setAppSetting(SYNC_DIR_KEY, trimmed || null);
   }
   return getOneDriveSyncStatus(opts);
 }
