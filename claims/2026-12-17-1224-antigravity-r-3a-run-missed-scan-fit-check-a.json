@@ -10,9 +10,9 @@
     "src/server/runtime/schedulerTasks.ts",
     "tests/scraper/scheduler"
   ],
-  "state": "working",
+  "state": "waiting",
   "startedAt": "2026-12-17T12:24:28Z",
-  "heartbeatAt": "2026-12-17T12:24:28Z",
+  "heartbeatAt": "2026-12-17T12:38:36Z",
   "link": "",
   "takenOverFrom": null
 }
