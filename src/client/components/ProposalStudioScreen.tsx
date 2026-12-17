@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { FileText } from 'lucide-react';
 import type { Tender } from '../../shared/types';
 import { Chip, DeadlineChip, EmptyState, Panel, type LoadState } from '../ui';
 import { LoadErrorPanel } from '../ui/panels';
+import { useResetOnChange } from '../utils/hooks';
 import { ProposalStudioSection } from './inbox/ProposalStudioSection';
 import { stageOf } from './pipeline/pipelineModel';
 import { useHydratedTender } from './pipeline/useHydratedTender';
@@ -29,9 +30,10 @@ export function ProposalStudioScreen(props: ProposalStudioScreenProps) {
   const loadState: LoadState = props.loadState ?? 'loaded';
   const [stage, setStage] = useState<StudioStageFilter>('all');
   const [selectedId, setSelectedId] = useState<string | null>(props.focusId ?? null);
-  useEffect(() => {
-    if (props.focusId) setSelectedId(props.focusId);
-  }, [props.focusId]);
+  // A new focus request (command palette, Today) opens that bid.
+  useResetOnChange(props.focusId, focusId => {
+    if (focusId) setSelectedId(focusId);
+  });
 
   const opportunities = useMemo(() => studioOpportunities(props.tenders, stage), [props.tenders, stage]);
   const total = useMemo(() => studioOpportunities(props.tenders, 'all').length, [props.tenders]);
