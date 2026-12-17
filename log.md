@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T04:47:57Z release Claude `2026-12-17-0436-claude-merging-f2-21`: merging F2-21 (branch merge-lock)
 - 2026-12-17T04:47:36Z release Claude `2026-12-17-0428-claude-f2-21-refresh-skips-files-it-alr`: F2-21 refresh skips files it already has (branch w1/f2-21-refresh-skip) (merged into main)
 - 2026-12-17T04:38:11Z claim Claude `2026-12-17-0438-claude-f2-14c-restore-one-listing-by-id`: F2-14c restore one listing by id (branch w2/f2-14c) [scripts/restore-value-filtered.ts, src/server/services/valueRestore.ts, tests/db/value-restore.test.ts]
 - 2026-12-17T04:36:40Z release Claude `2026-12-16-1156-claude-f2-18-19-value-restore-dry-run-s`: F2-18/19 value restore dry run, sticky restore, wording (branch w2/f2-18-19)
