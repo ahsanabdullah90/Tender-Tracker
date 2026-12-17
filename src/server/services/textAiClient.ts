@@ -83,10 +83,6 @@ export async function callTextAiCompletionDetailed(
     return null;
   }
   const isTestProbe = Boolean(configOverride?.model);
-  if (!isTestProbe && isDailySpendCapReached()) {
-    console.warn(`[TextAI:${params.privacyClass}] Daily AI spend cap reached; skipping call.`);
-    return null;
-  }
   const routes: AttemptRoute[] = [
     {
       apiKey: (configOverride?.apiKey ?? resolved.apiKey)?.trim(),
@@ -135,6 +131,12 @@ async function attemptModels(
   const doFetch = getTextAiFetch();
 
   for (const model of models) {
+    if (!isTestProbe && isDailySpendCapReached(model)) {
+      // Claude is never held back by the cap (F2-25); DeepSeek and other models are.
+      console.warn(`[TextAI:${params.privacyClass}] Daily AI spend cap reached; skipping ${model}.`);
+      reportError(`Today's AI spend cap was reached, so ${model} was not asked.`);
+      continue;
+    }
     if (isTextAiModelInCooldown(model)) {
       reportError(`${model} is resting after a rate limit or server error; try again shortly.`);
       continue;

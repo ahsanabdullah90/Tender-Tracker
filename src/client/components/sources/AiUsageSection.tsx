@@ -51,7 +51,9 @@ export function AiUsageSection({ usage, budgets, onMessage, onReload, onDirtyCha
   const period = usage?.period;
   const capUsd = budgets?.dailySpendCapUsd ?? 0;
   const todaySpend = today?.estimatedCostUsd ?? budgets?.dailySpendUsd ?? 0;
-  const capReached = capUsd > 0 && todaySpend >= capUsd;
+  // Claude has no cap, so only the DeepSeek and Gemini part of today's spend is held against it (F2-25).
+  const cappedSpend = budgets?.dailyCappedSpendUsd ?? todaySpend;
+  const capReached = capUsd > 0 && cappedSpend >= capUsd;
 
   return (
     <DataSection
@@ -123,7 +125,7 @@ export function AiUsageSection({ usage, budgets, onMessage, onReload, onDirtyCha
         )}
 
         <div className="grid gap-3 border-t border-line pt-3 sm:grid-cols-2">
-          <Field label="Daily spend cap (USD, default $3, 0 = unlimited)">
+          <Field label="Daily spend cap for DeepSeek and Gemini (USD, default $3, 0 = unlimited; Claude has no cap)">
             <input
               type="number"
               min={0}

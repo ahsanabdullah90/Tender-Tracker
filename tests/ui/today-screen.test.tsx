@@ -262,7 +262,8 @@ describe('TodayScreen', () => {
   it('tells the operator when the daily AI spend cap has paused AI features (F2-4)', () => {
     renderToday({ stats: { ...stats, aiSpend: { capUsd: 3, spentUsd: 3.12, capReached: true } } });
     const notice = screen.getByTestId('ai-spend-notice');
-    expect(notice).toHaveTextContent('AI is paused for today.');
+    expect(notice).toHaveTextContent('DeepSeek and Gemini are paused for today.');
+    expect(notice).toHaveTextContent('Claude keeps working');
     expect(notice).toHaveTextContent('$3.00');
     cleanup();
     renderToday({ stats: { ...stats, aiSpend: { capUsd: 3, spentUsd: 1, capReached: false } } });

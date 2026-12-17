@@ -93,6 +93,7 @@ export interface StorageSummary {
     dailyKeywordUsed?: number;
     dailySpendCapUsd?: number;
     dailySpendUsd?: number;
+    dailyCappedSpendUsd?: number;
     offPeakBatchOnly?: boolean;
     isOffPeakNow?: boolean;
     autoPrepareOnTrack?: boolean;

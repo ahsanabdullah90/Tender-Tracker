@@ -183,12 +183,20 @@ describe('Recommended AI routing and backups across connections', () => {
     db.prepare("DELETE FROM app_settings WHERE key = 'ai_daily_spend_cap_usd'").run();
     db.prepare('DELETE FROM ai_usage_logs').run();
     expect(getAiDailySpendCapUsd()).toBe(3);
-    // $4 of Claude Sonnet output (400k tokens x $10 per million) is over the default ceiling.
+    // $4 of Claude Sonnet output (400k tokens x $10 per million) never counts: Claude has no cap (F2-25).
     recordAiUsage({
       toolId: 'tender_chat',
       provider: 'anthropic',
       model: 'claude-sonnet-5-5',
       completionTokens: 400_000
+    });
+    expect(isDailySpendCapReached()).toBe(false);
+    // DeepSeek spend over the default ceiling does.
+    recordAiUsage({
+      toolId: 'tender_fit',
+      provider: 'openai',
+      model: 'deepseek-v4-pro',
+      completionTokens: 100_000_000
     });
     expect(isDailySpendCapReached()).toBe(true);
     expect(setAiDailySpendCapUsd(0)).toBe(0);

@@ -8,7 +8,7 @@ import { getAppSetting, setAppSetting } from './appSettingsRepo.js';
 import { countFilteredTenders } from './filteredTendersRepo.js';
 import { countReviewTenders, getFitEngine } from './tenderFitRepo.js';
 import { getAiDailySpendCapUsd } from './aiConfigRepo.js';
-import { getTodayAiSpendUsd } from './aiUsageRepo.js';
+import { getTodayCappedSpendUsd } from './aiUsageRepo.js';
 import type { DesktopAlertSummary, KpiStats } from '../../../shared/types.js';
 import type { CountRow } from '../rowTypes.js';
 export { getAppSetting, setAppSetting, listAppSettingsWithPrefix } from './appSettingsRepo.js';
@@ -166,10 +166,10 @@ export function getKpiStats() {
   };
 }
 
-/** Today's AI spend against the daily cap; capReached means fit checks, summaries and chat are paused until midnight PKT (F2-4). */
+/** Today's non-Claude AI spend against the daily cap; capReached means DeepSeek and Gemini features are paused until midnight PKT (F2-4, F2-25). */
 function getAiSpendStatus(): NonNullable<KpiStats['aiSpend']> {
   const capUsd = getAiDailySpendCapUsd();
-  const spentUsd = getTodayAiSpendUsd();
+  const spentUsd = getTodayCappedSpendUsd();
   return { capUsd, spentUsd, capReached: capUsd > 0 && spentUsd >= capUsd };
 }
 
