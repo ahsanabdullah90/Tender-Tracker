@@ -232,6 +232,85 @@ describe('AI tender fit check (MATCH-10)', () => {
     expect(countAwaitingFit()).toBe(1);
   });
 
+  describe('an unreadable reply (F2-24)', () => {
+    const cutOff = () =>
+      new Response(JSON.stringify({ choices: [{ message: { content: '{"results":[{"n":1,"fit":9' } }] }), {
+        status: 200
+      });
+    const answerEach = (body: SentBody) =>
+      body.messages[body.messages.length - 1].content
+        .split('\n')
+        .filter(line => line.startsWith('{"n":'))
+        .map(line => (JSON.parse(line) as { n: number }).n)
+        .map(n => ({ n, fit: 90, why: 'test', sector: 'Education', work: 'Training' }));
+    const answered = (body: SentBody) =>
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: JSON.stringify({ results: answerEach(body) }) } }],
+          usage: { prompt_tokens: 1000, completion_tokens: 100 }
+        }),
+        { status: 200 }
+      );
+    /** The fake AI: `unreadable(callNumber)` decides which calls come back cut off. */
+    function replyWith(unreadable: (call: number, items: number) => boolean) {
+      setTextAiFetchForTests(async (_url, init) => {
+        const body = JSON.parse(String(init.body)) as SentBody;
+        sent.push(body);
+        return unreadable(sent.length, answerEach(body).length) ? cutOff() : answered(body);
+      });
+    }
+    const addMany = (count: number) => {
+      for (let i = 0; i < count; i++) addTender(`fit-u${String(i).padStart(2, '0')}`, `Teacher training ${i}`);
+    };
+    const offPeak = Date.parse('2026-12-07T14:00:00Z');
+
+    it('asks again once in smaller pieces and keeps going, without pausing the check', async () => {
+      addMany(6);
+      replyWith(call => call === 1); // only the whole batch comes back cut off
+      const report = await runTenderFitCheck({ nowMs: offPeak });
+      expect(report).toMatchObject({ checked: 6, error: null });
+      expect(sent.map(body => answerEach(body).length)).toEqual([6, 3, 3]);
+      expect(countAwaitingFit()).toBe(0);
+      expect((await runTenderFitCheck({ nowMs: offPeak + 60_000 })).skipped).toBeUndefined();
+    });
+
+    it('leaves a piece that stays unreadable for a later run, and scores the rest', async () => {
+      addMany(6);
+      replyWith((call, items) => call === 1 || (call === 3 && items === 3)); // the second piece stays cut off
+      const report = await runTenderFitCheck({ nowMs: offPeak });
+      expect(report).toMatchObject({ checked: 3, error: null });
+      expect(countAwaitingFit()).toBe(3);
+    });
+
+    it('skips a whole unreadable batch and carries on with the next one', async () => {
+      addMany(30); // a batch of 25, then 5
+      replyWith(call => call <= 5); // the first batch and its four smaller pieces
+      const report = await runTenderFitCheck({ nowMs: offPeak });
+      expect(report).toMatchObject({ checked: 5, error: null });
+      expect(countAwaitingFit()).toBe(25);
+      expect((await runTenderFitCheck({ nowMs: offPeak + 60_000 })).skipped).toBeUndefined();
+    });
+
+    it('backs off only when two batches in a row cannot be read at all', async () => {
+      addMany(30);
+      replyWith(() => true);
+      const report = await runTenderFitCheck({ nowMs: offPeak });
+      expect(report).toMatchObject({ checked: 0, error: 'The AI reply could not be read.' });
+      expect(sent).toHaveLength(1 + 4 + 1 + 2); // batch of 25 and four pieces, batch of 5 and two pieces
+      expect(countAwaitingFit()).toBe(30);
+      expect((await runTenderFitCheck({ nowMs: offPeak + 60_000 })).skipped).toBe('backing_off');
+    });
+
+    it('logs the raw reply so the cause can be found', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      addMany(1);
+      replyWith(() => true);
+      await runTenderFitCheck({ nowMs: offPeak });
+      expect(warn.mock.calls.some(call => String(call[0]).includes('[TenderFit] Unreadable reply'))).toBe(true);
+      warn.mockRestore();
+    });
+  });
+
   it('asks about an unanswered tender again only on a later run', async () => {
     addTender('fit-a', 'Teacher training score 5');
     addTender('fit-b', 'Skipped tender');
