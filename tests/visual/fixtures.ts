@@ -92,6 +92,7 @@ export async function mockApi(page: Page) {
       const status = url.searchParams.get('status') || '';
       return json(status.includes('New Opportunity') ? INBOX : PIPELINE);
     }
+    if (p === '/api/proposals/draft-counts') return json({ counts: { [PIPELINE[0].id]: 2 } });
     if (p === '/api/tracks') {
       return json([{ id: 'tr-1', name: 'Equipment', positive_keywords: ['equipment'], negative_keywords: [] }]);
     }

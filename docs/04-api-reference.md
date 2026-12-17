@@ -323,6 +323,7 @@ Firm Vault endpoints (`src/server/routes/firmVault.routes.ts`):
 
 Proposal Studio endpoints (`src/server/routes/proposals.routes.ts`):
 
+- `GET /api/proposals/draft-counts` (`{ counts: { [tenderId]: number } }`: saved draft documents per tender, for the Proposal Studio list badges; registered before `/:tenderId`)
 - `GET /api/proposals/:tenderId` (forms inventory, draft versions, submitted snapshots)
 - `POST /api/proposals/:tenderId/prepare-bid` (Phase 3 one-click workspace setup: `{ force?, includeTechnicalPack? }` assigns first Vault Lead if empty, runs `analyzeTenderComplianceGaps`, runs hybrid AI `detectRfpPrescribedFormsWithAi`, and generates Pack 1 Go/No-Go dossier; returns `{ success, tender, forms, drafts, gapReport, steps }`)
 - `POST /api/proposals/:tenderId/forms/detect` (runs deterministic + `proposal_studio` hybrid AI prescribed form detection across up to 48k RFP chars, returning `{ success, forms, mode }`) & `PATCH /api/proposals/forms/:formId` (`include` | `skip` | `manual`)

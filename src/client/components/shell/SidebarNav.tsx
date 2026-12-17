@@ -3,6 +3,7 @@ import {
   Activity,
   BellRing,
   Inbox,
+  FileText,
   Kanban,
   LayoutDashboard,
   Building2,
@@ -12,7 +13,7 @@ import {
 } from 'lucide-react';
 
 export type Section =
-  'today' | 'alerts' | 'inbox' | 'pipeline' | 'vault' | 'portals' | 'keywords' | 'tasks' | 'settings';
+  'today' | 'alerts' | 'inbox' | 'pipeline' | 'studio' | 'vault' | 'portals' | 'keywords' | 'tasks' | 'settings';
 
 /** Only counts the operator can act on get a badge; totals (groups, portals, bids) are left out. */
 interface NavBadgeCounts {
@@ -38,6 +39,7 @@ const navGroups: NavGroup[] = [
       { id: 'alerts', label: 'Alerts', icon: BellRing },
       { id: 'inbox', label: 'Inbox', icon: Inbox },
       { id: 'pipeline', label: 'Pipeline', icon: Kanban },
+      { id: 'studio', label: 'Proposal Studio', icon: FileText },
       { id: 'vault', label: 'Firm Vault', icon: Building2 }
     ]
   },
