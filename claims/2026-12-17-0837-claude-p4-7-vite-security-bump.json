@@ -1,0 +1,17 @@
+{
+  "id": "2026-12-17-0837-claude-p4-7-vite-security-bump",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "P4-7 Vite security bump",
+  "branch": "w1/p4-7-vite-bump",
+  "worktree": ".worktrees/w1-p47",
+  "areas": [
+    "package.json",
+    "package-lock.json"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-17T08:37:49Z",
+  "heartbeatAt": "2026-12-17T08:37:49Z",
+  "link": "",
+  "takenOverFrom": null
+}
