@@ -1,6 +1,6 @@
 # R-0: Profile data model (design, no code)
 
-Status: Owner decisions recorded (2026-12-17); ready for final review. Answers gap review G-1, G-2, G-3. Gates Plan 5 chunks S-3, S-4, V-1 and all Profiles (2B) work.
+Status: Approved by owner (2026-12-17); unblocks V-1, S-3, S-4, and P-1.. Answers gap review G-1, G-2, G-3. Gates Plan 5 chunks S-3, S-4, V-1 and all Profiles (2B) work.
 
 ## 1. What a profile is
 A profile is one line of work (for example "Education & training" and a second line later). It has its own wanted work, its own decisions and its own companies. Listings, documents and the scanners stay shared, so nothing is scraped twice.
