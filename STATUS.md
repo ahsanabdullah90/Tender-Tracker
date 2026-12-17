@@ -17,9 +17,8 @@ Last updated: 2026-12-17 (version 1.9.0)
 
 ## Planned
 
-- **S-2 (Proposal Studio draft actions: Preview, Open in Word/Excel, Show in folder, Delete to the Recycle Bin):** merged 2026-12-17, live after a restart.
-- **Proposal Studio screen (S-1, merged 2026-12-17, live after a restart):** new sidebar item under Pipeline listing your tracked bids with stage, deadline and draft count; the Studio opens beside it.
-- **Plan 5 (Studio v2, Firm Vault roles, Profiles, BPPRA fix, sync on launch/close, Storage page, auto start/close):** `R-1` folder rules investigation done (`docs/plans/2026-12-17-folder-rules-R1.md`: keep current OneDrive structure untouched; `Applied → Submitted` already done) and `R-0` profile decisions recorded (`docs/plans/2026-12-17-profile-data-model-R0.md`); chunks in `docs/plans/2026-12-17-plan5-roadmap-chunks.md`.
+- **BP-1, ST-1, R-2, S-1, S-2 (merged 2026-12-17, live after a restart):** BPPRA "Documents failing" fix + `Portal notice` caching (`BP-1`), plain-English Storage & logs redesign (`ST-1`), launch/close OneDrive sync with 1 copy and 5 safeguards (`R-2`), Proposal Studio sidebar screen (`S-1`), and Studio draft actions (`S-2`).
+- **Plan 5 remaining chunks (Studio v2 `S-3`/`S-4`, Firm Vault roles & dynamic registrations `V-1`–`V-3`, Profiles `P-1`.., `O-1`, `R-3a`/`R-3b`):** `R-1` folder rules investigation done (`docs/plans/2026-12-17-folder-rules-R1.md`: keep current OneDrive structure untouched; `Applied → Submitted` already done) and `R-0` profile decisions recorded (`docs/plans/2026-12-17-profile-data-model-R0.md`); chunks in `docs/plans/2026-12-17-plan5-roadmap-chunks.md`.
 - **Follow-up plan 2 (`docs/plans/2026-12-16-followups.md`):** `F2-10` done 17 Dec (starred word "examination printing" saved; AJKPPRA-6757, AJKPPRA-6789 and one GCU Lahore tender came back; `AJKPPRA-6775` left Passed on Ahsan's word), `F2-11` / wide-net chunk 4 live re-score (cut-off 60, keep ignore words), and `F2-22` re-measure on 24 Dec.
 - **Keyword plan facts (P4-2, merged 2026-12-17):** section 4 of `docs/plans/2026-12-17-priority-2b-2c-and-keywords.md` records the applied keyword change.
 - **Profile Tune-up (2026-12-17):** `Solar & Clean Energy` is OFF, `School, college & university works` is tightened, and Education / ECE / TVET / LMS / AI keywords are added; run Profile Tune-up in Settings → AI Tools when ready.
