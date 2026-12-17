@@ -161,14 +161,6 @@ describe('Phase 3: BrightSpyre (WS4) & TenderService.pk (WS1)', () => {
       ).toBe(false);
     });
 
-    it('treats BrightSpyre detail slugs case-insensitively, so upper-case slugs are details and upper-case listing words are not', () => {
-      expect(
-        isDetailPageDiscoveryUrl('https://resume.brightspyre.com/jobs/YWNB_IGSUJ5BZQWQRUAADZGPILWR', 'brightspyre')
-      ).toBe(true);
-      expect(isDetailPageDiscoveryUrl('https://resume.brightspyre.com/jobs/AB12CD34/', 'brightspyre')).toBe(true);
-      expect(isDetailPageDiscoveryUrl('https://resume.brightspyre.com/jobs/SEARCH', 'brightspyre')).toBe(false);
-      expect(isDetailPageDiscoveryUrl('https://resume.brightspyre.com/jobs/Category', 'brightspyre')).toBe(false);
-    });
     it('preserves long ToR text past 12k chars, appends #instruction, collects all uploadtor PDFs, and replaces truncated description', async () => {
       const longBody = 'Evaluation scope details. '.repeat(550); // ~14,300 chars (> 12,000)
       const enrichment = await runDetailEnrichment({

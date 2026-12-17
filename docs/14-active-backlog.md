@@ -12,11 +12,11 @@ The short version of this list is the root [`STATUS.md`](../STATUS.md); keep bot
 
 **Open now (code & follow-ups):**
 
-- **Proposal Studio v2, Multi-Profile Firm Vault & Ops Roadmap ([`plans/2026-12-17-studio-profiles-and-ops-roadmap.md`](plans/2026-12-17-studio-profiles-and-ops-roadmap.md)):**
+- **Plan 5: Proposal Studio v2, Multi-Profile Firm Vault & Ops Roadmap ([`plans/2026-12-17-studio-profiles-and-ops-roadmap.md`](plans/2026-12-17-studio-profiles-and-ops-roadmap.md)), planned, waiting for the owner's go:** chunks in [`plans/2026-12-17-plan5-roadmap-chunks.md`](plans/2026-12-17-plan5-roadmap-chunks.md), decisions in [`plans/2026-12-17-roadmap-decisions.md`](plans/2026-12-17-roadmap-decisions.md), draft profile design in [`plans/2026-12-17-profile-data-model-R0.md`](plans/2026-12-17-profile-data-model-R0.md).
   - **Workstream 1 (Priority #1):** Proposal Studio v2 sidebar workspace for all Tracked Opportunities, 4-subfolder standard (`01 Tender Documents`, `02 Internal Analysis`, `03 Reference Documents`, `04 Submission Package` + `Evidence\` subfolders), auto-save & in-app preview / native open.
   - **Workstream 2A / 2B:** Dynamic Firm Vault registrations + Claude certificate extraction + `Own (Primary/Sister)` vs `JV Partner` roles, followed by Multi-Profile workspaces + Profile Switcher.
   - **Workstream 3:** BPPRA "Documents failing" false-alert fix (`bppraReportParsers.ts` + cached official report).
-  - **Workstream 4:** Browseable Opportunities & Sync folders + scheduled single-copy atomic OneDrive sync.
+  - **Workstream 4:** Browseable Opportunities & Sync folders; sync Pulls at launch and Pushes at close, one OneDrive copy with 5 safeguards (Plan 5 R-2).
   - **Workstream 5:** Plain-English Settings → Storage & logs redesign.
   - **Workstream 6:** Settings → General scheduled auto wake-up & auto shutdown (PKT time pickers).
 - **Follow-up plan 2 ([`plans/2026-12-16-followups.md`](plans/2026-12-16-followups.md)):**
