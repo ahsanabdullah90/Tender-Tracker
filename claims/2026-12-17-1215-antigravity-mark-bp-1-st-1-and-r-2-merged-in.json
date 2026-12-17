@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-17-1215-antigravity-mark-bp-1-st-1-and-r-2-merged-in",
+  "agent": "Antigravity",
+  "agentName": "Antigravity",
+  "task": "Mark BP-1, ST-1, and R-2 merged in STATUS, docs/12, docs/14, and plan5 chunks",
+  "branch": "docs/bp1-st1-r2-merged",
+  "worktree": ".worktrees/docs-bp1-st1-r2-merged",
+  "areas": [
+    "STATUS.md",
+    "docs/12-decisions-and-changelog.md",
+    "docs/14-active-backlog.md",
+    "docs/plans/2026-12-17-plan5-roadmap-chunks.md"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-17T12:15:44Z",
+  "heartbeatAt": "2026-12-17T12:15:44Z",
+  "link": "",
+  "takenOverFrom": null
+}
