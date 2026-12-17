@@ -13,9 +13,9 @@
     "docs/12-decisions-and-changelog.md",
     "docs/14-active-backlog.md"
   ],
-  "state": "waiting",
+  "state": "working",
   "startedAt": "2026-12-17T06:33:26Z",
-  "heartbeatAt": "2026-12-17T06:37:55Z",
+  "heartbeatAt": "2026-12-17T06:45:25Z",
   "link": "",
   "takenOverFrom": null
 }
