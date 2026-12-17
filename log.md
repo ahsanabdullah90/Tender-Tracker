@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T12:39:47Z release Antigravity `2026-12-17-1224-antigravity-r-3a-run-missed-scan-fit-check-a`: R-3a: Run missed scan, fit check, and daily backup on app launch (branch feat/r-3a-missed-jobs-launch) (merged into main)
 - 2026-12-17T12:39:38Z release Antigravity `2026-12-17-1224-antigravity-o-1-browse-and-open-folder-for-o`: O-1: Browse and Open folder for Opportunities and Sync folders (branch feat/o-1-browse-open-folders) (merged into main)
 - 2026-12-17T12:24:42Z claim Antigravity `2026-12-17-1224-antigravity-r-3a-run-missed-scan-fit-check-a`: R-3a: Run missed scan, fit check, and daily backup on app launch (branch feat/r-3a-missed-jobs-launch) [src/server/runtime/scheduler.ts, src/server/runtime/schedulerTasks.ts, tests/scraper/scheduler]
 - 2026-12-17T12:24:36Z claim Antigravity `2026-12-17-1224-antigravity-o-1-browse-and-open-folder-for-o`: O-1: Browse and Open folder for Opportunities and Sync folders (branch feat/o-1-browse-open-folders) [src/client/components/sources/BidFoldersPanel.tsx, src/client/components/sources/OneDriveSyncSection.tsx, src/server/routes/systemSyncRoutes.ts, src/server/services/bidFolderFs.ts, src/server/services/onedriveSync.ts, tests/ui/bid-folders, tests/ui/onedrive-sync, tests/api/bid-folder-routes, tests/api/onedrive-sync-routes]
