@@ -1,0 +1,20 @@
+{
+  "id": "2026-12-17-0952-antigravity-bp-1-bppra-documents-failing-fix",
+  "agent": "Antigravity",
+  "agentName": "Antigravity",
+  "task": "BP-1: BPPRA Documents failing fix and Portal notice caching",
+  "branch": "feat/bp-1-bppra-docs-health",
+  "worktree": ".worktrees/feat-bp-1-bppra-docs-health",
+  "areas": [
+    "src/server/scrapers/bppra",
+    "src/server/scrapers/bppraScraper.ts",
+    "src/shared/portalHealth.ts",
+    "tests/scraper/bppra",
+    "tests/unit/portal-health"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-17T09:52:24Z",
+  "heartbeatAt": "2026-12-17T09:52:24Z",
+  "link": "",
+  "takenOverFrom": null
+}

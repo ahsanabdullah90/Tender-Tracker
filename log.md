@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-17T09:52:26Z claim Antigravity `2026-12-17-0952-antigravity-bp-1-bppra-documents-failing-fix`: BP-1: BPPRA Documents failing fix and Portal notice caching (branch feat/bp-1-bppra-docs-health) [src/server/scrapers/bppra, src/server/scrapers/bppraScraper.ts, src/shared/portalHealth.ts, tests/scraper/bppra, tests/unit/portal-health]
 - 2026-12-17T09:15:19Z release Antigravity `2026-12-17-0913-antigravity-save-r-1-folder-rules-findings-a`: Save R-1 folder rules findings and R-0 profile decisions (branch docs/r0-r1-decisions) (merged into main)
 - 2026-12-17T09:13:56Z claim Antigravity `2026-12-17-0913-antigravity-save-r-1-folder-rules-findings-a`: Save R-1 folder rules findings and R-0 profile decisions (branch docs/r0-r1-decisions) [docs/plans, STATUS.md, docs/12-decisions-and-changelog.md, docs/14-active-backlog.md]
 - 2026-12-17T08:56:58Z release Claude `2026-12-17-0852-claude-merging-planner-plan5-docs`: merging planner/plan5-docs (branch merge-lock)
