@@ -2,6 +2,8 @@
 
 Newest first.
 
+- 2026-12-17T06:33:28Z claim Antigravity `2026-12-17-0633-antigravity-fix-f2-24-explicit-clock-off-pea`: Fix F2-24 explicit-clock off-peak bug and document 2B/2C priority + keyword mapping plan (branch fix/f2-24-clock-and-2b2c-plan) [src/server/services/tenderFit.ts, tests/db/tender-fit.test.ts, docs/plans/2026-12-17-priority-2b-2c-and-keywords.md, STATUS.md, docs/12-decisions-and-changelog.md, docs/14-active-backlog.md]
+- 2026-12-17T06:33:28Z release Antigravity `2026-12-17-0555-antigravity-share-detail-page-discovery-acro`: Share detail-page discovery across client and server, tidy docs/14 and STATUS.md (branch fix/shared-detail-discovery-and-docs) (merged into main)
 - 2026-12-17T05:55:27Z claim Antigravity `2026-12-17-0555-antigravity-share-detail-page-discovery-acro`: Share detail-page discovery across client and server, tidy docs/14 and STATUS.md (branch fix/shared-detail-discovery-and-docs) [src/shared/detailDiscovery.ts, src/server/domain/detailDiscovery.ts, src/server/scrapers/adapters/kppraAdapter.ts, src/server/scrapers/adapters/tenderServicesAdapter.ts, src/client/components/inbox/detailHelpers.ts, tests/ui/detail-actions.test.tsx, tests/scraper/portal-adapters.test.ts, STATUS.md, docs/02-architecture-and-stack.md, docs/12-decisions-and-changelog.md, docs/14-active-backlog.md, docs/archive/14-backlog-done.md]
 - 2026-12-17T05:35:59Z release Antigravity `2026-12-17-0509-antigravity-fix-duplicate-change-history-key`: Fix duplicate Change history keys, BrightSpyre detail discovery/enrichment, and Edge taskbar icon (branch fix/detail-keys-brightspyre-taskbar) (merged into main)
 - 2026-12-17T05:32:51Z release Claude `2026-12-17-0522-claude-merging-f2-25`: merging f2-25 (branch merge-lock)
