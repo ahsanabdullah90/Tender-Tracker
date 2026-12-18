@@ -2,11 +2,11 @@
 
 The one-page answer to "what is built, what is planned, what is happening now". Every coding agent (Claude, Codex, Cursor, Antigravity) updates this file in the same commit or PR as its change (`AGENTS.md` §4). Details live in `docs/12` (changelog) and `docs/14` (backlog).
 
-Last updated: 2026-12-17 (version 1.9.0)
+Last updated: 2026-12-18 (version 1.9.0)
 
 ## Built
 
-- **Scanning:** 21 Pakistani and donor procurement portals (PPRA EPMS, Punjab, Sindh SPPRA, KPPRA, BPPRA, Gilgit, AJK, UNDP, UNGM Pakistan, AKRSP and others), quick and deep scans on a schedule, self-healing links, document download with OCR.
+- **Scanning:** 22 Pakistani and donor procurement portals (PPRA EPMS, PPRA EPADS, Punjab, Sindh SPPRA, KPPRA, BPPRA, Gilgit, AJK, UNDP, UNGM Pakistan, AKRSP and others), quick and deep scans on a schedule, self-healing links, document download with OCR.
 - **Matching:** keyword groups with ignore words, M&R and PKR 25M-or-less exclusions, re-published duplicate merge, long-past deadlines hidden.
 - **AI fit check:** every listing scored for fit (Claude uncapped, DeepSeek and Gemini held to $3 a day until Ahsan changes it), 60 goes to Inbox, 40 to Review; learned priority ("Why ranked here", AI fit score/sector/work-type learning), fit disagreements list, weekly suggested change to the line-of-work text.
 - **Screens:** Today (incl. "Finding good fits" card and portal watch), Inbox with Top picks, Track/Pass log, EPADS `#/tenders/Epadtenders` + copy-ref launch links, and optional Pass reason chips/notes, Pipeline with centred tender popup, Alerts (corrigenda to accept, edit or reject; blocked/WAF screenshots skipped), Sources and Settings (landscape form dialogs).
@@ -16,6 +16,8 @@ Last updated: 2026-12-17 (version 1.9.0)
 - **Agent work board:** every coding agent claims its folders before editing; two agents cannot hold the same files; mirrored to the Notion "Agents at work" table (`docs/11`).
 
 ## Planned
+
+- **EP-1 Federal EPADS portal (merged 2026-12-18):** `epads_federal` added next to EPMS with document download and EPADS-number dedupe; run both federal boards for 1-2 weeks of yield and duplicate comparison before deciding EPMS's future.
 
 - **BP-1, ST-1, R-2, S-1, S-2, O-1, R-3a, R-3b, V-1, S-3 (merged 2026-12-17..18, live after a restart):** BPPRA "Documents failing" fix + `Portal notice` caching (`BP-1`), plain-English Storage & logs redesign (`ST-1`), launch/close OneDrive sync with 1 copy and 5 safeguards (`R-2`), Proposal Studio sidebar screen (`S-1`), Studio draft actions (`S-2`), Browse…/Open folder for Opportunities & Sync (`O-1`), missed jobs at launch (`R-3a`), Settings → General auto wake-up/shutdown (`R-3b`), Firm Vault company roles & dynamic registrations (`V-1`, `v27`), and Studio 4-subfolder layout + procurement-type naming + auto-save (`S-3`).
 - **Plan 5 remaining chunks (Claude certificate reading `V-2`, expiry warnings `V-3`, per-opportunity Lead/JV selector `S-4`, Profiles `P-1`..):** `R-1` folder rules investigation done (`docs/plans/2026-12-17-folder-rules-R1.md`) and `R-0` profile design approved (`docs/plans/2026-12-17-profile-data-model-R0.md`); chunks in `docs/plans/2026-12-17-plan5-roadmap-chunks.md`.

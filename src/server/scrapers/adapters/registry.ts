@@ -9,6 +9,7 @@ import { gbppraAdapter } from './gbppraAdapter.js';
 import { sppraAdapter } from './sppraAdapter.js';
 import { punjabEprocAdapter } from './punjabEprocAdapter.js';
 import { epmsPpraAdapter } from './epmsPpraAdapter.js';
+import { epadsFederalAdapter } from './epadsFederalAdapter.js';
 import { ajkPpraAdapter } from './ajkPpraAdapter.js';
 import { kppraAdapter } from './kppraAdapter.js';
 import { brightspyreAdapter } from './brightspyreAdapter.js';
@@ -39,6 +40,7 @@ const PORTAL_ADAPTERS: readonly PortalAdapter[] = [
   ungmAdapter,
   punjabEprocAdapter,
   epmsPpraAdapter,
+  epadsFederalAdapter,
   ajkPpraAdapter,
   kppraAdapter,
   brightspyreAdapter,

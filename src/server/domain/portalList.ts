@@ -27,9 +27,10 @@ export interface PortalDefinition {
   pagination?: PaginationConfig;
 }
 
-/** The seven statutory procurement boards: their records outrank individual-agency and aggregator listings. */
+/** The eight statutory procurement boards (Federal PPRA runs two: EPMS and EPADS): their records outrank individual-agency and aggregator listings. */
 const STATUTORY_PORTAL_IDS: ReadonlySet<string> = new Set([
   'epms_ppra',
+  'epads_federal',
   'punjab_eproc',
   'sppra',
   'bppra',
@@ -58,6 +59,22 @@ export const PORTAL_DEFINITIONS: PortalDefinition[] = [
     accessMode: 'public',
     verifiedStatus: 'Verified open Federal EPMS SSR tender board (50/page, Published filter + public PDFs)',
     pagination: { kind: 'query', param: 'page', maxPages: 6, quickMaxPages: 4, deepMaxPages: 20 }
+  },
+  {
+    id: 'epads_federal',
+    name: 'Federal PPRA (EPADS)',
+    category: 'Regulatory',
+    tier: 'http',
+    baseUrl: 'https://epads.gov.pk',
+    tendersUrl: 'https://epads.gov.pk/',
+    fileCode: 'FEPADS',
+    description:
+      'Federal e-Pak Acquisition & Disposal System (EPADS v2.0) open opportunities, 100 per page, sorted by closing date (bidding documents and annexures are public PDFs)',
+    defaultKeywords: ['construction', 'solar', 'stationery', 'education', 'tvet'],
+    accessMode: 'public',
+    verifiedStatus:
+      'Verified open Federal EPADS listing (about 1,500 open, 15 pages, Dec 2026); documents download without login',
+    pagination: { kind: 'query', param: 'page', maxPages: 20, stopAfterClosedPages: 2 }
   },
   {
     id: 'punjab_eproc',
