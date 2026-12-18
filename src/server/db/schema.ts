@@ -8,7 +8,7 @@ import { migrateLegacyTextAiSettings } from './repositories/aiConnectionsRepo.js
 import { reportIgnoredError } from '../../shared/errors.js';
 import { SEARCH_INDEX_SQL, ensureSearchIndex } from './searchIndex.js';
 import { seedDefaultDomainTracks, seedPortalHealth } from './seeders.js';
-import { VAULT_AND_PROPOSAL_MIGRATIONS } from './schemaVaultMigrations.js';
+import { COMPANY_ROLE_MIGRATIONS, VAULT_AND_PROPOSAL_MIGRATIONS } from './schemaVaultMigrations.js';
 import { KEYWORD_MIGRATIONS } from './schemaKeywordMigrations.js';
 import { TRIAGE_MIGRATIONS } from './schemaTriageMigrations.js';
 import { AI_USAGE_MIGRATIONS } from './schemaAiUsageMigrations.js';
@@ -348,7 +348,8 @@ export const SCHEMA_MIGRATIONS: readonly Migration[] = [
   ...FIT_SNAPSHOT_MIGRATIONS,
   ...BID_CONTROL_MIGRATIONS,
   ...ELIGIBILITY_MIGRATIONS,
-  ...RELATIVE_PATH_MIGRATIONS
+  ...RELATIVE_PATH_MIGRATIONS,
+  ...COMPANY_ROLE_MIGRATIONS
 ];
 
 export const LATEST_SCHEMA_VERSION = SCHEMA_MIGRATIONS.length;

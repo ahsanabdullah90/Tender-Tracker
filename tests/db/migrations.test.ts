@@ -40,12 +40,12 @@ describe('Versioned SQLite Migrations (PRAGMA user_version)', () => {
 
     const result = initDatabase(memDb);
 
-    expect(LATEST_SCHEMA_VERSION).toBe(26);
+    expect(LATEST_SCHEMA_VERSION).toBe(27);
     expect(result.fromVersion).toBe(0);
     expect(result.toVersion).toBe(LATEST_SCHEMA_VERSION);
     expect(result.skipped).toBe(false);
     expect(result.applied.map(a => a.version)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27
     ]);
     expect(getSchemaVersion(memDb)).toBe(LATEST_SCHEMA_VERSION);
 
@@ -423,8 +423,11 @@ describe('Versioned SQLite Migrations (PRAGMA user_version)', () => {
     expect(result.fromVersion).toBe(6);
     expect(result.toVersion).toBe(LATEST_SCHEMA_VERSION);
     expect(result.applied.map(a => a.version)).toEqual([
-      7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26
+      7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27
     ]);
+    expect(hasColumn(memDb, 'companies', 'firm_role')).toBe(true);
+    expect(hasColumn(memDb, 'companies', 'entity_type')).toBe(true);
+    expect(hasColumn(memDb, 'companies', 'registrations_json')).toBe(true);
     expect(hasColumn(memDb, 'tenders', 'gap_report')).toBe(true);
     expect(hasTable(memDb, 'companies')).toBe(true);
     expect(hasTable(memDb, 'knowledge_base_items')).toBe(true);

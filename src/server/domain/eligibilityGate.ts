@@ -4,12 +4,13 @@ import type {
   RfpEligibilityClause,
   RfpEligibilityRules
 } from '../../shared/eligibility.js';
-import type { CompanyProfile, KnowledgeCard } from '../../shared/types.js';
+import type { CompanyProfile, FirmRole, KnowledgeCard } from '../../shared/types.js';
 import { citationSuffix, parseAmountPkr, pecCategoryLabel, pecCategoryRank } from './eligibilityParsing.js';
 
 /** One firm's Vault facts, read once so every clause is checked against the same records. */
 interface FirmFacts {
   name: string;
+  firmRole: FirmRole;
   /** Registration facts: a label for the report and the lower-case text a requirement is searched in. */
   registrations: Array<{ label: string; text: string }>;
   /** Statutory cards that have expired: they never count, but a gap says so. */
@@ -40,21 +41,64 @@ function readFirmFacts(company: CompanyProfile, cards: KnowledgeCard[], today: s
   const statutory = mine.filter(c => c.card_type === 'statutory_proof');
   const active = statutory.filter(c => !isExpired(c, today));
   const registrations: FirmFacts['registrations'] = [];
-  const add = (label: string, value: string | null | undefined) => {
-    if (value && value.trim())
-      registrations.push({ label: `${label} ${value.trim()}`, text: `${label} ${value}`.toLowerCase() });
-  };
-  add('NTN', company.ntn);
-  add('Sales tax registration', company.sales_tax_regs);
-  add('SECP', company.secp_no);
-  add('PEC/PSEB', company.pec_pseb_regs);
+  const expiredRegs: string[] = [];
+  let pecRank: number | null = null;
+  let pecEvidence: string | null = null;
+
+  const structured = company.registrations ?? [];
+  if (structured.length > 0) {
+    for (const reg of structured) {
+      const validUntil = reg.validUntil ? String(reg.validUntil).slice(0, 10) : '';
+      if (validUntil && validUntil < today) {
+        expiredRegs.push(`${reg.authorityLabel}${reg.regNo ? ` ${reg.regNo}` : ''} (expired ${validUntil})`);
+        continue;
+      }
+      const until = validUntil ? ` (valid to ${validUntil})` : '';
+      const pecCat = reg.pecCategory?.trim() ?? '';
+      const pecCodes = reg.pecCodes?.trim() ?? '';
+      const regNo = reg.regNo?.trim() ?? '';
+      const label =
+        reg.authorityKey === 'pec'
+          ? `${pecCat ? `PEC ${pecCat}` : 'PEC'}${pecCodes ? ` (${pecCodes})` : ''}${regNo ? ` ${regNo}` : ''}${until}`
+          : `${reg.authorityLabel}${regNo ? ` ${regNo}` : ''}${until}`;
+      const extraTokens =
+        reg.authorityKey === 'fbr_strn'
+          ? 'sales tax strn gst'
+          : reg.authorityKey === 'ntn'
+            ? 'ntn national tax'
+            : reg.authorityKey === 'secp'
+              ? 'secp'
+              : '';
+      const text =
+        `${reg.authorityKey} ${reg.authorityLabel} ${regNo} ${pecCat} ${pecCodes} ${extraTokens}`.toLowerCase();
+      registrations.push({ label, text });
+
+      if (reg.authorityKey === 'pec') {
+        const rank = pecCategoryRank(`${pecCat} ${regNo} ${reg.authorityLabel}`);
+        if (rank !== null && (pecRank === null || rank < pecRank)) {
+          pecRank = rank;
+          pecEvidence = `PEC ${pecCategoryLabel(rank)} on the company profile${until}`;
+        }
+      }
+    }
+  } else {
+    const add = (label: string, value: string | null | undefined) => {
+      if (value && value.trim())
+        registrations.push({ label: `${label} ${value.trim()}`, text: `${label} ${value}`.toLowerCase() });
+    };
+    add('NTN', company.ntn);
+    add('Sales tax registration', company.sales_tax_regs);
+    add('SECP', company.secp_no);
+    add('PEC/PSEB', company.pec_pseb_regs);
+    pecRank = pecCategoryRank(company.pec_pseb_regs);
+    pecEvidence = pecRank !== null ? `PEC ${pecCategoryLabel(pecRank)} on the company profile` : null;
+  }
+
   for (const card of active) {
     const until = card.valid_until ? ` (valid to ${String(card.valid_until).slice(0, 10)})` : '';
     registrations.push({ label: `${card.title}${until}`, text: cardText(card).toLowerCase() });
   }
 
-  let pecRank = pecCategoryRank(company.pec_pseb_regs);
-  let pecEvidence = pecRank !== null ? `PEC ${pecCategoryLabel(pecRank)} on the company profile` : null;
   for (const card of active) {
     const text = cardText(card);
     if (!/\bpec\b|engineering council/i.test(text)) continue;
@@ -67,10 +111,14 @@ function readFirmFacts(company: CompanyProfile, cards: KnowledgeCard[], today: s
 
   return {
     name: company.short_name || company.legal_name,
+    firmRole: company.firm_role ?? 'own_primary',
     registrations,
-    expired: statutory
-      .filter(c => isExpired(c, today))
-      .map(c => `${c.title} (expired ${String(c.valid_until).slice(0, 10)})`),
+    expired: [
+      ...expiredRegs,
+      ...statutory
+        .filter(c => isExpired(c, today))
+        .map(c => `${c.title} (expired ${String(c.valid_until).slice(0, 10)})`)
+    ],
     pecRank,
     pecEvidence,
     turnoverPkr: parseAmountPkr(company.annual_turnover_pkr),
@@ -249,7 +297,22 @@ export function evaluateEligibility(input: EvaluateEligibilityInput): Eligibilit
   }
 
   const firms = companies.map(c => readFirmFacts(c, cards, today));
-  const solo = firms.map(f => ({ firm: f, results: evaluateTeam(rules, [f]) }));
+  const ownFirms = firms
+    .filter(f => f.firmRole !== 'jv_partner')
+    .sort((a, b) => (a.firmRole === 'own_primary' ? 0 : 1) - (b.firmRole === 'own_primary' ? 0 : 1));
+
+  if (ownFirms.length === 0) {
+    return {
+      ...base,
+      verdict: 'knockout_gap',
+      summary: `Add an Own Company (Primary or Sister) to Firm Vault; JV partners cannot qualify solo.${toConfirm}`,
+      lead: null,
+      partner: null,
+      clauses: evaluateTeam(rules, [emptyFirm()])
+    };
+  }
+
+  const solo = ownFirms.map(f => ({ firm: f, results: evaluateTeam(rules, [f]) }));
   const winner = solo.find(s => allMet(s.results));
   if (winner) {
     return {
@@ -263,11 +326,15 @@ export function evaluateEligibility(input: EvaluateEligibilityInput): Eligibilit
   }
 
   if (rules.jv.allowed !== false && (rules.jv.maxPartners === null || rules.jv.maxPartners >= 2)) {
-    const pairs = firms.flatMap(lead => firms.filter(p => p !== lead).map(partner => ({ lead, partner })));
+    const pairs = ownFirms.flatMap(lead => firms.filter(p => p !== lead).map(partner => ({ lead, partner })));
     const ranked = pairs
       .map(p => ({ ...p, results: evaluateTeam(rules, [p.lead, p.partner]) }))
       .filter(p => allMet(p.results))
-      .sort((a, b) => soloMetCount(b.results) - soloMetCount(a.results));
+      .sort((a, b) => {
+        const leadDiff = (a.lead.firmRole === 'own_primary' ? 0 : 1) - (b.lead.firmRole === 'own_primary' ? 0 : 1);
+        if (leadDiff !== 0) return leadDiff;
+        return soloMetCount(b.results) - soloMetCount(a.results);
+      });
     if (ranked.length > 0) {
       const best = ranked[0];
       const share = rules.jv.leadSharePct
@@ -300,6 +367,7 @@ export function evaluateEligibility(input: EvaluateEligibilityInput): Eligibilit
 function emptyFirm(): FirmFacts {
   return {
     name: 'Firm Vault',
+    firmRole: 'own_primary',
     registrations: [],
     expired: [],
     pecRank: null,

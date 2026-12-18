@@ -77,6 +77,7 @@ Database initialization runs through `initDatabase(database = db)` in `src/serve
   24. `v24` (`bid_checklist_and_milestones`): Creates `tender_checklist_items` and `tender_milestones` (see 5c, `src/server/db/schemaBidControlMigrations.ts`).
   25. `v25` (`tender_eligibility_report`): Adds nullable `eligibility_report`, `eligibility_status` and `eligibility_checked_at` on `tenders` for the Phase 1B RFP eligibility gate (`src/server/db/schemaEligibilityMigrations.ts`); existing tenders start unchecked.
   26. `v26` (`relative_file_paths`, B2): Rewrites `companies.logo_path` and `letterhead_path`, `knowledge_base_items.local_path` and `proposal_drafts.docx_path`, `working_docx_path` and `xlsx_path` from absolute to relative to the data folder (`firm-vault/...`, `proposals/...`, forward slashes). A path saved by another PC whose file is not here is rewritten to this PC's `firm-vault/` or `proposals/` folder; a path outside the data folder is left alone. The repositories save relative and return full paths, so a Pull, or a restore on a PC with a different folder, finds the files (`src/server/db/schemaRelativePathMigrations.ts`).
+  27. `v27` (`company_roles_and_registrations`, V-1): Adds `firm_role` (`'own_primary' | 'own_sister' | 'jv_partner'`, default `'own_primary'`), `entity_type` (nullable), and `registrations_json` (`NOT NULL DEFAULT '[]'`) on `companies` (`src/server/db/schemaVaultMigrations.ts`).
 
 - **Safety & Startup Guarantees**:
   - **Safe Legacy `user_version = 0` Upgrade Path**: Pre-versioned production databases and legacy backups start with `PRAGMA user_version = 0`. Every `v1`–`v26` migration uses `IF NOT EXISTS`, `addColumnIfMissing`, conditional backfills (never overwriting existing `deadline_source` or `doc_fetch_status` values), and `app_settings` sentinel keys to upgrade cleanly to `LATEST_SCHEMA_VERSION` (`23`).
@@ -539,6 +540,7 @@ Key-value storage for application configuration managed directly via the UI:
 - `keyword_rescore_pending` (`true` while a keyword save's re-score is unfinished; cleared when it completes, start-up re-scores if left set). `common_ignore_keywords` (JSON array): the shared ignore list used by groups with `use_common_ignore = 1` (`trackRulesRepo.ts`). AI tender fit check (`tenderFitRepo.ts`): `ai_fit_profile` (the line-of-work text sent to the AI; unset uses the built-in text) `ai_fit_last_run` (JSON `{at, checked, movedToReview, broughtBack, error}`) and `ai_fit_profile_suggestion` (JSON `{text, reasons, created_at, based_on_decision_count}`, the weekly suggested edit; `text` is null once used or dismissed, and `created_at` gates the next one).
 - `domain_tracks_user_cleared` (`'1'` when set): Set if the operator explicitly deletes every domain track via `deleteDomainTrack()`, preventing `seedDefaultDomainTracks()` from re-seeding defaults on restart (cleared when a track is saved or on factory wipe).
 - `priority_ml_enabled` (`true`/`false`, default `true`) and `priority_ml_reset_at` (ISO timestamp or unset): Offline learned priority ranking toggle and learning window cutoff (`triageDecisionsRepo.ts`, `priorityModelService.ts`).
+- `vault_custom_reg_types`: JSON array of `{ key, label }` custom statutory registration types added by the operator in Firm Vault (`firmVaultRepo.ts`).
 
 | Column  | Type   | Constraints   | Description                                                                         |
 | ------- | ------ | ------------- | ----------------------------------------------------------------------------------- |
@@ -588,8 +590,8 @@ External-content full-text search index (`content='tenders'`, `content_rowid='ro
 
 ### 9. Firm Vault & Bid Team Tables (`v9`, `src/server/db/repositories/firmVaultRepo.ts`)
 
-- **`companies`**: Multi-company registry for Lead Bidder and JV Partners.
-  - Columns: `id` (`PRIMARY KEY`), `legal_name`, `short_name`, `ntn`, `sales_tax_regs`, `secp_no`, `pec_pseb_regs`, `annual_turnover_pkr`, `authorized_signatory_name`, `authorized_signatory_designation`, `registered_address`, `letterhead_path`, `logo_path`, `created_at`, `updated_at`.
+- **`companies`**: Multi-company registry for Own companies (Primary / Sister) and JV Partners.
+  - Columns: `id` (`PRIMARY KEY`), `legal_name`, `short_name`, `firm_role` (`'own_primary' | 'own_sister' | 'jv_partner'`), `entity_type`, `registrations_json` (JSON array of structured `CompanyRegistration` rows, synced bidirectionally with the legacy columns), `ntn`, `sales_tax_regs`, `secp_no`, `pec_pseb_regs`, `annual_turnover_pkr`, `authorized_signatory_name`, `authorized_signatory_designation`, `registered_address`, `letterhead_path`, `logo_path`, `created_at`, `updated_at`.
 - **`knowledge_base_items`**: Layer 1 Reference Documents stored under `data/firm-vault/<companyId>/`.
   - Columns: `id` (`PRIMARY KEY`), `company_id`, `title`, `doc_kind`, `filename`, `local_path` (relative to the data folder since `v26`), `mime_type`, `size_bytes`, `extracted_text`, `chunk_count`, `created_at`.
 - **`knowledge_base_chunks`**: Layer 2B 1,500-char overlapping RAG chunks with 384-D `all-MiniLM-L6-v2` embeddings.

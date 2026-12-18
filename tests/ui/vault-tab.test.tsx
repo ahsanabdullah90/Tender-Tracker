@@ -148,9 +148,62 @@ describe('Firm Vault (3.6)', () => {
     expect(within(dialog).getByRole('heading', { name: 'Company identity' })).toBeInTheDocument();
     expect(within(dialog).getByRole('heading', { name: /Tax & statutory registrations/i })).toBeInTheDocument();
     expect(within(dialog).getByRole('heading', { name: 'Authorized signatory' })).toBeInTheDocument();
-    expect(within(dialog).getByRole('heading', { name: 'Brand assets' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: /Brand assets/i })).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Upload company logo')).toBeInTheDocument();
     expect(within(dialog).getByLabelText('Upload letterhead')).toBeInTheDocument();
+  });
+
+  it('supports company role, entity type, dynamic PEC registrations, and collapsed JV brand assets (V-1)', async () => {
+    const user = userEvent.setup();
+    mockVault({
+      '/api/vault/companies': [
+        {
+          id: 'c1',
+          legal_name: 'Alpha Ltd',
+          short_name: 'Alpha',
+          firm_role: 'own_primary',
+          registrations: [
+            { id: 'r1', authorityKey: 'ntn', authorityLabel: 'NTN (FBR)', regNo: '1234567-8' },
+            { id: 'r2', authorityKey: 'pec', authorityLabel: 'PEC', regNo: '999', pecCategory: 'C-2' }
+          ]
+        },
+        {
+          id: 'c2',
+          legal_name: 'Beta JV',
+          short_name: 'Beta',
+          firm_role: 'jv_partner',
+          registrations: []
+        }
+      ],
+      '/api/vault/documents': [],
+      '/api/vault/cards': [],
+      '/api/vault/warnings': { expiringStatutoryCards: [] },
+      '/api/vault/registration-types': []
+    });
+    render(<VaultTab />);
+    expect(await screen.findByText('Primary')).toBeInTheDocument();
+    expect(screen.getByText('JV Partner')).toBeInTheDocument();
+    expect(screen.getByText('NTN (FBR) 1234567-8')).toBeInTheDocument();
+    expect(screen.getByText('PEC C-2')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Add company/i }));
+    const dialog = screen.getByRole('dialog', { name: 'Add company' });
+
+    // Switching role to jv_partner collapses Brand assets
+    await user.selectOptions(within(dialog).getByLabelText('Company role'), 'jv_partner');
+    expect(within(dialog).queryByLabelText('Upload company logo')).toBeNull();
+
+    // Selecting entity type
+    await user.selectOptions(within(dialog).getByLabelText('Entity type'), 'sole_prop');
+    expect(within(dialog).getByLabelText('Entity type')).toHaveValue('sole_prop');
+
+    // Adding a PEC registration shows Category, Codes, License No., and Valid until
+    await user.click(within(dialog).getByRole('button', { name: /Add registration/i }));
+    await user.selectOptions(within(dialog).getByLabelText('Registration authority'), 'pec');
+    expect(within(dialog).getByLabelText('PEC Category')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('PEC Codes')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('PEC License No.')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Valid until')).toBeInTheDocument();
   });
 
   it('Dialog supports md, lg, and xl landscape sizes', () => {

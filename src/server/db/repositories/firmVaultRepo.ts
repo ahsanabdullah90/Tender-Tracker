@@ -6,11 +6,20 @@ import { fromStoredPath, toStoredPath } from '../../domain/paths.js';
 import type {
   BidTeamMember,
   CompanyProfile,
+  CompanyRegistration,
+  CustomRegistrationType,
   KnowledgeBaseItem,
   KnowledgeCard,
   KnowledgeCardType,
   VaultDocumentKind
 } from '../../../shared/types.js';
+import {
+  customRegistrationKey,
+  hydrateRegistrationsFromLegacy,
+  normalizeEntityType,
+  normalizeFirmRole,
+  syncLegacyColumnsFromRegistrations
+} from '../../domain/vaultReadiness.js';
 import { reportIgnoredError } from '../../../shared/errors.js';
 import type { KnowledgeCardRow, SqlValue } from '../rowTypes.js';
 
@@ -18,23 +27,58 @@ import type { KnowledgeCardRow, SqlValue } from '../rowTypes.js';
 // Companies Registry
 // ---------------------------------------------------------------------------
 
+interface CompanyRow extends Omit<CompanyProfile, 'firm_role' | 'entity_type' | 'registrations'> {
+  firm_role?: string | null;
+  entity_type?: string | null;
+  registrations_json?: string | null;
+}
+
+const CUSTOM_REG_TYPES_KEY = 'vault_custom_reg_types';
+
+export function getCustomRegistrationTypes(): CustomRegistrationType[] {
+  const row = db.prepare('SELECT value FROM app_settings WHERE key = ?').get(CUSTOM_REG_TYPES_KEY) as
+    { value: string | null } | undefined;
+  const parsed = safeJsonParse<CustomRegistrationType[]>(row?.value, []);
+  return Array.isArray(parsed) ? parsed.filter(t => t && typeof t.key === 'string' && typeof t.label === 'string') : [];
+}
+
+export function addCustomRegistrationType(label: string): CustomRegistrationType {
+  const cleanLabel = label.trim();
+  const key = customRegistrationKey(cleanLabel);
+  const existing = getCustomRegistrationTypes();
+  const found = existing.find(t => t.key === key || t.label.toLowerCase() === cleanLabel.toLowerCase());
+  if (found) return found;
+  const next = [...existing, { key, label: cleanLabel }];
+  db.prepare('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)').run(
+    CUSTOM_REG_TYPES_KEY,
+    JSON.stringify(next)
+  );
+  return { key, label: cleanLabel };
+}
+
 /** Saved logo and letterhead paths are relative to the data folder (B2); callers get full paths. */
-function withFullCompanyPaths(company: CompanyProfile): CompanyProfile {
+function withFullCompanyPaths(row: CompanyRow): CompanyProfile {
+  const { registrations_json, firm_role, entity_type, ...rest } = row;
+  const parsed = safeJsonParse<CompanyRegistration[]>(registrations_json, []);
+  const registrations = Array.isArray(parsed) && parsed.length > 0 ? parsed : hydrateRegistrationsFromLegacy(row);
   return {
-    ...company,
-    letterhead_path: fromStoredPath(company.letterhead_path),
-    logo_path: fromStoredPath(company.logo_path)
+    ...rest,
+    firm_role: normalizeFirmRole(firm_role),
+    entity_type: normalizeEntityType(entity_type),
+    registrations,
+    letterhead_path: fromStoredPath(row.letterhead_path),
+    logo_path: fromStoredPath(row.logo_path)
   };
 }
 
 export function listCompanies(): CompanyProfile[] {
-  return (db.prepare('SELECT * FROM companies ORDER BY legal_name ASC').all() as CompanyProfile[]).map(
+  return (db.prepare('SELECT * FROM companies ORDER BY legal_name ASC').all() as CompanyRow[]).map(
     withFullCompanyPaths
   );
 }
 
 export function getCompanyById(id: string): CompanyProfile | null {
-  const row = db.prepare('SELECT * FROM companies WHERE id = ?').get(id) as CompanyProfile | undefined;
+  const row = db.prepare('SELECT * FROM companies WHERE id = ?').get(id) as CompanyRow | undefined;
   return row ? withFullCompanyPaths(row) : null;
 }
 
@@ -42,36 +86,46 @@ export function upsertCompany(
   input: Omit<CompanyProfile, 'id' | 'created_at' | 'updated_at'> & { id?: string }
 ): CompanyProfile {
   const id = input.id && input.id.trim() ? input.id.trim() : generateRecordId('comp');
+  const firmRole = normalizeFirmRole(input.firm_role);
+  const entityType = normalizeEntityType(input.entity_type);
+  const hasStructuredRegs = Array.isArray(input.registrations);
+  const registrations = hasStructuredRegs
+    ? (input.registrations as CompanyRegistration[])
+    : hydrateRegistrationsFromLegacy(input);
+  const synced = hasStructuredRegs
+    ? syncLegacyColumnsFromRegistrations(registrations)
+    : {
+        ntn: input.ntn ?? null,
+        sales_tax_regs: input.sales_tax_regs ?? null,
+        secp_no: input.secp_no ?? null,
+        pec_pseb_regs: input.pec_pseb_regs ?? null
+      };
+
   db.prepare(
     `
     INSERT INTO companies (
-      id, legal_name, short_name, ntn, sales_tax_regs, secp_no, pec_pseb_regs,
-      annual_turnover_pkr, authorized_signatory_name, authorized_signatory_designation,
-      registered_address, letterhead_path, logo_path, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+      id, legal_name, short_name, firm_role, entity_type, registrations_json, ntn, sales_tax_regs, secp_no, pec_pseb_regs,
+      annual_turnover_pkr, authorized_signatory_name, authorized_signatory_designation, registered_address, letterhead_path, logo_path, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
     ON CONFLICT(id) DO UPDATE SET
-      legal_name = excluded.legal_name,
-      short_name = excluded.short_name,
-      ntn = excluded.ntn,
-      sales_tax_regs = excluded.sales_tax_regs,
-      secp_no = excluded.secp_no,
-      pec_pseb_regs = excluded.pec_pseb_regs,
-      annual_turnover_pkr = excluded.annual_turnover_pkr,
-      authorized_signatory_name = excluded.authorized_signatory_name,
-      authorized_signatory_designation = excluded.authorized_signatory_designation,
-      registered_address = excluded.registered_address,
-      letterhead_path = COALESCE(excluded.letterhead_path, companies.letterhead_path),
-      logo_path = COALESCE(excluded.logo_path, companies.logo_path),
-      updated_at = CURRENT_TIMESTAMP
+      legal_name = excluded.legal_name, short_name = excluded.short_name, firm_role = excluded.firm_role, entity_type = excluded.entity_type,
+      registrations_json = excluded.registrations_json, ntn = excluded.ntn, sales_tax_regs = excluded.sales_tax_regs, secp_no = excluded.secp_no,
+      pec_pseb_regs = excluded.pec_pseb_regs, annual_turnover_pkr = excluded.annual_turnover_pkr,
+      authorized_signatory_name = excluded.authorized_signatory_name, authorized_signatory_designation = excluded.authorized_signatory_designation,
+      registered_address = excluded.registered_address, letterhead_path = COALESCE(excluded.letterhead_path, companies.letterhead_path),
+      logo_path = COALESCE(excluded.logo_path, companies.logo_path), updated_at = CURRENT_TIMESTAMP
   `
   ).run(
     id,
     input.legal_name.trim(),
     input.short_name.trim(),
-    input.ntn ?? null,
-    input.sales_tax_regs ?? null,
-    input.secp_no ?? null,
-    input.pec_pseb_regs ?? null,
+    firmRole,
+    entityType,
+    JSON.stringify(registrations),
+    synced.ntn,
+    synced.sales_tax_regs,
+    synced.secp_no,
+    synced.pec_pseb_regs,
     input.annual_turnover_pkr ?? null,
     input.authorized_signatory_name ?? null,
     input.authorized_signatory_designation ?? null,

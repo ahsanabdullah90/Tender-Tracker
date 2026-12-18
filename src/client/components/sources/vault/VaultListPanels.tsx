@@ -1,8 +1,14 @@
 /** Firm Vault list panels: the companies registry (lead and JV partners) and the reference documents list. */
 import { Building2, FileText, Pencil, Plus, Trash2, Upload } from 'lucide-react';
-import type { CompanyProfile, KnowledgeBaseItem } from '../../../../shared/types';
+import type { CompanyProfile, FirmRole, KnowledgeBaseItem } from '../../../../shared/types';
 import { Button, Chip, Panel } from '../../../ui';
 import { formatBytes, humanizeCode } from '../../../utils/format';
+
+const ROLE_BADGE: Record<FirmRole, { label: string; tone: 'ok' | 'accent' | 'neutral' }> = {
+  own_primary: { label: 'Primary', tone: 'ok' },
+  own_sister: { label: 'Sister', tone: 'accent' },
+  jv_partner: { label: 'JV Partner', tone: 'neutral' }
+};
 
 export interface CompaniesPanelProps {
   companies: CompanyProfile[];
@@ -51,13 +57,35 @@ export function CompaniesPanel({
               onClick={() => onSelect(c.id)}
               className="cursor-pointer text-left"
             >
-              <div className="font-bold">{c.short_name}</div>
+              <div className="flex flex-wrap items-center gap-1.5 font-bold">
+                <span>{c.short_name}</span>
+                {(() => {
+                  const badge = ROLE_BADGE[c.firm_role ?? 'own_primary'];
+                  return <Chip tone={badge.tone}>{badge.label}</Chip>;
+                })()}
+              </div>
               <div className="text-2xs text-ink-muted">
                 {c.legal_name}
                 {c.ntn ? ` · NTN ${c.ntn}` : ''}
               </div>
-              {(c.logo_path || c.letterhead_path) && (
-                <div className="mt-1 flex gap-1">
+              {((c.registrations && c.registrations.length > 0) || c.logo_path || c.letterhead_path) && (
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {(c.registrations ?? []).map(r => {
+                    const today = new Date().toISOString().slice(0, 10);
+                    const expired = Boolean(r.validUntil && r.validUntil.slice(0, 10) < today);
+                    const label =
+                      r.authorityKey === 'pec' && r.pecCategory
+                        ? `PEC ${r.pecCategory}`
+                        : r.regNo
+                          ? `${r.authorityLabel} ${r.regNo}`
+                          : r.authorityLabel;
+                    return (
+                      <Chip key={r.id} tone={expired ? 'warn' : 'neutral'}>
+                        {label}
+                        {expired ? ' (Expired)' : ''}
+                      </Chip>
+                    );
+                  })}
                   {c.logo_path && <Chip tone="ok">Logo</Chip>}
                   {c.letterhead_path && <Chip tone="ok">Letterhead</Chip>}
                 </div>

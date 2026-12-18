@@ -1,5 +1,173 @@
-import type { CompanyProfile, KnowledgeBaseItem, KnowledgeCard, VaultDocumentKind } from '../../shared/types.js';
+import {
+  ENTITY_TYPES,
+  FIRM_ROLES,
+  type CompanyProfile,
+  type CompanyRegistration,
+  type EntityType,
+  type FirmRole,
+  type KnowledgeBaseItem,
+  type KnowledgeCard,
+  type VaultDocumentKind
+} from '../../shared/types.js';
 import type { VaultPillarReport, VaultReadinessReport } from '../../shared/vaultOnboardingTypes.js';
+
+export function normalizeFirmRole(value: unknown): FirmRole {
+  return typeof value === 'string' && (FIRM_ROLES as readonly string[]).includes(value)
+    ? (value as FirmRole)
+    : 'own_primary';
+}
+
+export function normalizeEntityType(value: unknown): EntityType | null {
+  return typeof value === 'string' && (ENTITY_TYPES as readonly string[]).includes(value)
+    ? (value as EntityType)
+    : null;
+}
+
+export function customRegistrationKey(label: string): string {
+  const slug = label
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  return slug ? `custom_${slug}` : 'custom_other';
+}
+
+export function hydrateRegistrationsFromLegacy(legacy: {
+  ntn?: string | null;
+  sales_tax_regs?: string | null;
+  secp_no?: string | null;
+  pec_pseb_regs?: string | null;
+}): CompanyRegistration[] {
+  const out: CompanyRegistration[] = [];
+  if (legacy.ntn?.trim()) {
+    out.push({ id: 'legacy-ntn', authorityKey: 'ntn', authorityLabel: 'NTN (FBR)', regNo: legacy.ntn.trim() });
+  }
+  if (legacy.sales_tax_regs?.trim()) {
+    const parts = legacy.sales_tax_regs
+      .split(/[,;]+/)
+      .map(s => s.trim())
+      .filter(Boolean);
+    parts.forEach((part, idx) => {
+      const upper = part.toUpperCase();
+      let authorityKey = 'fbr_strn';
+      let authorityLabel = 'FBR STRN / GST';
+      if (/\bKPRA\b/.test(upper)) {
+        authorityKey = 'kpra';
+        authorityLabel = 'KPRA';
+      } else if (/\bPRA\b/.test(upper)) {
+        authorityKey = 'pra';
+        authorityLabel = 'PRA';
+      } else if (/\bSRB\b/.test(upper)) {
+        authorityKey = 'srb';
+        authorityLabel = 'SRB';
+      } else if (/\bBRA\b/.test(upper)) {
+        authorityKey = 'bra';
+        authorityLabel = 'BRA';
+      }
+      const cleaned = part.replace(new RegExp(`^${authorityLabel}\\s*[:#-]?\\s*`, 'i'), '').trim();
+      out.push({
+        id: `legacy-st-${idx}`,
+        authorityKey,
+        authorityLabel,
+        regNo: cleaned || part
+      });
+    });
+  }
+  if (legacy.secp_no?.trim()) {
+    out.push({
+      id: 'legacy-secp',
+      authorityKey: 'secp',
+      authorityLabel: 'SECP Incorporation',
+      regNo: legacy.secp_no.trim()
+    });
+  }
+  if (legacy.pec_pseb_regs?.trim()) {
+    const parts = legacy.pec_pseb_regs
+      .split(/;|\s*,\s*(?![^(]*\))/)
+      .map(s => s.trim())
+      .filter(Boolean);
+    parts.forEach((part, idx) => {
+      if (/\bpseb\b/i.test(part)) {
+        const cleaned = part.replace(/^pseb\s*[:#-]?\s*/i, '').trim();
+        out.push({ id: `legacy-pec-${idx}`, authorityKey: 'pseb', authorityLabel: 'PSEB', regNo: cleaned || part });
+      } else if (/\bp@sha\b|\bpasha\b/i.test(part)) {
+        const cleaned = part.replace(/^p@?sha\s*[:#-]?\s*/i, '').trim();
+        out.push({ id: `legacy-pec-${idx}`, authorityKey: 'pasha', authorityLabel: 'P@SHA', regNo: cleaned || part });
+      } else {
+        const catMatch = /\b(C-[AB1-6]|C[1-6]|Consultant)\b/i.exec(part);
+        const pecCategory = catMatch
+          ? catMatch[1]
+              .toUpperCase()
+              .replace(/^C([1-6])$/, 'C-$1')
+              .replace(/^CONSULTANT$/i, 'Consultant')
+          : null;
+        const codesMatch = /\(([^)]+)\)/.exec(part);
+        const pecCodes = codesMatch ? codesMatch[1].trim() : null;
+        const remainder = part
+          .replace(/\bpec\b/gi, '')
+          .replace(/\b(C-[AB1-6]|C[1-6]|Consultant)\b/gi, '')
+          .replace(/\([^)]*\)/g, '')
+          .replace(/^[\s:#-]+|[\s:#-]+$/g, '')
+          .trim();
+        out.push({
+          id: `legacy-pec-${idx}`,
+          authorityKey: 'pec',
+          authorityLabel: 'PEC',
+          regNo: remainder || (!pecCategory ? part : ''),
+          ...(pecCategory ? { pecCategory } : {}),
+          ...(pecCodes ? { pecCodes } : {})
+        });
+      }
+    });
+  }
+  return out;
+}
+
+export function syncLegacyColumnsFromRegistrations(registrations: readonly CompanyRegistration[]): {
+  ntn: string | null;
+  sales_tax_regs: string | null;
+  secp_no: string | null;
+  pec_pseb_regs: string | null;
+} {
+  const ntn =
+    registrations
+      .filter(r => r.authorityKey === 'ntn')
+      .map(r => r.regNo.trim())
+      .filter(Boolean)
+      .join(', ') || null;
+  const salesTax =
+    registrations
+      .filter(r => ['fbr_strn', 'pra', 'srb', 'kpra', 'bra'].includes(r.authorityKey))
+      .map(r => {
+        const no = r.regNo.trim();
+        if (!no) return r.authorityLabel;
+        if (no.toUpperCase().includes(r.authorityLabel.toUpperCase())) return no;
+        return r.authorityKey === 'fbr_strn' ? no : `${r.authorityLabel}: ${no}`;
+      })
+      .filter(Boolean)
+      .join(', ') || null;
+  const secpNo =
+    registrations
+      .filter(r => r.authorityKey === 'secp')
+      .map(r => r.regNo.trim())
+      .filter(Boolean)
+      .join(', ') || null;
+  const pecPseb =
+    registrations
+      .filter(r => ['pec', 'pseb', 'pasha'].includes(r.authorityKey))
+      .map(r => {
+        if (r.authorityKey === 'pec') {
+          const cat = r.pecCategory?.trim() ? `PEC ${r.pecCategory.trim()}` : 'PEC';
+          const codes = r.pecCodes?.trim() ? `(${r.pecCodes.trim()})` : '';
+          const no = r.regNo.trim();
+          return [cat, codes, no].filter(Boolean).join(' ');
+        }
+        return [r.authorityLabel, r.regNo.trim()].filter(Boolean).join(' ');
+      })
+      .filter(Boolean)
+      .join(', ') || null;
+  return { ntn, sales_tax_regs: salesTax, secp_no: secpNo, pec_pseb_regs: pecPseb };
+}
 
 /** Classifies a local or OneDrive filename into the best-matching `VaultDocumentKind`. */
 export function inferVaultDocKindFromFilename(filename: string): VaultDocumentKind {
@@ -22,11 +190,16 @@ function isCardExpired(card: KnowledgeCard, nowIso: string): boolean {
   return card.valid_until.slice(0, 10) < nowIso.slice(0, 10);
 }
 
+function isRegExpired(reg: CompanyRegistration, nowIso: string): boolean {
+  if (!reg.validUntil) return false;
+  return reg.validUntil.slice(0, 10) < nowIso.slice(0, 10);
+}
+
 /**
  * Evaluates Firm Vault readiness across the 5 approved Phase 1A pillars:
  * 1. Company profile (name, NTN, address, signatory)
  * 2. Statutory registrations & expiry dates (PEC, PRA/SRB/KPRA, SECP)
- * 3. Audited financials & annual turnover history
+ * 3. Audited financials & annual turnover
  * 4. Past project credentials
  * 5. Key personnel CVs
  */
@@ -40,8 +213,11 @@ export function evaluateVaultReadiness(
   const nowIso = now.toISOString();
   const pillars: VaultPillarReport[] = [];
 
-  // 1. Company profile
-  const primary = companies[0];
+  // 1. Company profile: prefer explicit own_primary, then any own company, else first.
+  const primary =
+    companies.find(c => c.firm_role === 'own_primary') ??
+    companies.find(c => c.firm_role !== 'jv_partner') ??
+    companies[0];
   if (!primary) {
     pillars.push({
       id: 'company_profile',
@@ -51,8 +227,11 @@ export function evaluateVaultReadiness(
       missingItems: ['Legal name & short name', 'NTN', 'Registered address', 'Authorized signatory']
     });
   } else {
+    const primaryNtn =
+      primary.ntn?.trim() ||
+      primary.registrations?.find(r => r.authorityKey === 'ntn' && !isRegExpired(r, nowIso))?.regNo?.trim();
     const missing: string[] = [];
-    if (!primary.ntn?.trim()) missing.push('NTN');
+    if (!primaryNtn) missing.push('NTN');
     if (!primary.registered_address?.trim()) missing.push('Registered address');
     if (!primary.authorized_signatory_name?.trim()) missing.push('Authorized signatory');
     pillars.push({
@@ -69,21 +248,45 @@ export function evaluateVaultReadiness(
   const statutoryCards = cards.filter(c => c.card_type === 'statutory_proof');
   const verifiedStatutory = statutoryCards.filter(c => c.verified === 1);
   const expiredStatutory = verifiedStatutory.filter(c => isCardExpired(c, nowIso));
-  const hasCompanyRegs = companies.some(
-    c => Boolean(c.pec_pseb_regs?.trim()) || Boolean(c.sales_tax_regs?.trim()) || Boolean(c.secp_no?.trim())
-  );
-  if (expiredStatutory.length > 0) {
+  const ownCompanies = companies.filter(c => c.firm_role !== 'jv_partner');
+  const evalCompanies = ownCompanies.length > 0 ? ownCompanies : companies;
+  const activeRegs = evalCompanies.flatMap(c => (c.registrations ?? []).filter(r => !isRegExpired(r, nowIso)));
+  const expiredRegs = evalCompanies.flatMap(c => (c.registrations ?? []).filter(r => isRegExpired(r, nowIso)));
+  const hasCompanyRegs =
+    activeRegs.length > 0 ||
+    evalCompanies.some(
+      c => Boolean(c.pec_pseb_regs?.trim()) || Boolean(c.sales_tax_regs?.trim()) || Boolean(c.secp_no?.trim())
+    );
+  const entityType = primary?.entity_type ?? null;
+  const skipSecp =
+    entityType === 'sole_prop' ||
+    entityType === 'partnership' ||
+    entityType === 'ngo_sec42' ||
+    entityType === 'university';
+  const skipPec = entityType === 'sole_prop' || entityType === 'ngo_sec42' || entityType === 'university';
+
+  if (expiredStatutory.length > 0 || expiredRegs.length > 0) {
+    const expiredNames = [
+      ...expiredStatutory.map(c => `Renew ${c.title}`),
+      ...expiredRegs.map(r => `Renew ${r.authorityLabel}${r.regNo ? ` (${r.regNo})` : ''}`)
+    ];
     pillars.push({
       id: 'statutory_registrations',
       label: 'Statutory registrations & expiry dates',
       status: 'expired',
-      detail: `${expiredStatutory.length} verified certificate(s) expired.`,
-      missingItems: expiredStatutory.map(c => `Renew ${c.title}`)
+      detail: `${expiredNames.length} registration(s) or certificate(s) expired.`,
+      missingItems: expiredNames
     });
   } else if (verifiedStatutory.length > 0 || hasCompanyRegs) {
     const missing: string[] = [];
-    if (!companies.some(c => c.pec_pseb_regs?.trim())) missing.push('PEC / PSEB');
-    if (!companies.some(c => c.sales_tax_regs?.trim())) missing.push('Provincial tax (PRA/SRB/KPRA)');
+    const hasPecOrPseb =
+      evalCompanies.some(c => Boolean(c.pec_pseb_regs?.trim())) ||
+      activeRegs.some(r => ['pec', 'pseb', 'pasha'].includes(r.authorityKey));
+    const hasTax =
+      evalCompanies.some(c => Boolean(c.sales_tax_regs?.trim())) ||
+      activeRegs.some(r => ['fbr_strn', 'pra', 'srb', 'kpra', 'bra'].includes(r.authorityKey));
+    if (!skipPec && !hasPecOrPseb && activeRegs.length === 0) missing.push('PEC / PSEB');
+    if (!hasTax && !skipPec) missing.push('Provincial tax (PRA/SRB/KPRA)');
     pillars.push({
       id: 'statutory_registrations',
       label: 'Statutory registrations & expiry dates',
@@ -95,12 +298,16 @@ export function evaluateVaultReadiness(
       missingItems: missing
     });
   } else {
+    const missing: string[] = [];
+    if (!skipPec) missing.push('PEC / PSEB certificate');
+    missing.push('PRA / SRB / KPRA / GST');
+    if (!skipSecp) missing.push('SECP incorporation');
     pillars.push({
       id: 'statutory_registrations',
       label: 'Statutory registrations & expiry dates',
       status: 'incomplete',
-      detail: 'No PEC, SECP, or provincial tax registrations verified yet.',
-      missingItems: ['PEC / PSEB certificate', 'PRA / SRB / KPRA / GST', 'SECP incorporation']
+      detail: 'No statutory registrations verified yet.',
+      missingItems: missing
     });
   }
 

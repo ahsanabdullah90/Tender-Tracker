@@ -206,4 +206,76 @@ describe('evaluateEligibility', () => {
       }).verdict
     ).toBe('unclear');
   });
+
+  it('never qualifies a jv_partner solo and never pairs two jv_partners without an own company', () => {
+    const jvA = company('JV_Alpha', {
+      firm_role: 'jv_partner',
+      ntn: '111',
+      pec_pseb_regs: 'PEC C-1',
+      annual_turnover_pkr: '300 million'
+    });
+    const jvB = company('JV_Beta', {
+      firm_role: 'jv_partner',
+      ntn: '222',
+      pec_pseb_regs: 'PEC C-2',
+      annual_turnover_pkr: '200 million'
+    });
+    const report = evaluateEligibility({ rules, companies: [jvA, jvB], cards: [], model: 'test', now: NOW });
+    expect(report.verdict).toBe('knockout_gap');
+    expect(report.lead).toBeNull();
+    expect(report.summary).toContain('JV partners cannot qualify solo');
+  });
+
+  it('prefers own_primary over own_sister and pairs own_primary with jv_partner', () => {
+    const sister = company('SisterCo', {
+      firm_role: 'own_sister',
+      ntn: '111',
+      pec_pseb_regs: 'PEC C-2',
+      annual_turnover_pkr: '250 million'
+    });
+    const primary = company('PrimaryCo', {
+      firm_role: 'own_primary',
+      ntn: '222',
+      pec_pseb_regs: 'PEC C-2',
+      annual_turnover_pkr: '250 million'
+    });
+    const soloReport = evaluateEligibility({ rules, companies: [sister, primary], cards: [], model: 'test', now: NOW });
+    expect(soloReport.verdict).toBe('eligible_solo');
+    expect(soloReport.lead).toBe('PrimaryCo');
+
+    const weakPrimary = company('PrimaryCo', { firm_role: 'own_primary', ntn: '222', annual_turnover_pkr: '100M' });
+    const jv = company('JVCo', { firm_role: 'jv_partner', pec_pseb_regs: 'PEC C-2', annual_turnover_pkr: '150M' });
+    const jvReport = evaluateEligibility({ rules, companies: [weakPrimary, jv], cards: [], model: 'test', now: NOW });
+    expect(jvReport.verdict).toBe('eligible_jv');
+    expect(jvReport.lead).toBe('PrimaryCo');
+    expect(jvReport.partner).toBe('JVCo');
+  });
+
+  it('evaluates structured registrations and ignores expired validUntil entries', () => {
+    const comp = company('StructCo', {
+      firm_role: 'own_primary',
+      annual_turnover_pkr: '250 million',
+      registrations: [
+        { id: 'r1', authorityKey: 'ntn', authorityLabel: 'NTN (FBR)', regNo: '1234567-8' },
+        {
+          id: 'r2',
+          authorityKey: 'pec',
+          authorityLabel: 'PEC',
+          regNo: '999',
+          pecCategory: 'C-2',
+          pecCodes: 'CE10',
+          validUntil: '2026-01-01' // expired before NOW (2026-12-16)
+        }
+      ]
+    });
+    const expiredReport = evaluateEligibility({ rules, companies: [comp], cards: [], model: 'test', now: NOW });
+    expect(expiredReport.verdict).toBe('knockout_gap');
+
+    const activeComp = company('StructCo', {
+      ...comp,
+      registrations: [comp.registrations![0], { ...comp.registrations![1], validUntil: '2027-06-30' }] // explicit-now
+    });
+    const activeReport = evaluateEligibility({ rules, companies: [activeComp], cards: [], model: 'test', now: NOW });
+    expect(activeReport.verdict).toBe('eligible_solo');
+  });
 });

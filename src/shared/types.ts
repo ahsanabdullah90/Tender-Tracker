@@ -7,6 +7,7 @@ export * from './tenderStatus.js';
 export type { TenderSummary } from './tenderSummary.js';
 export * from './onedriveSyncTypes.js';
 export * from './bidControlTypes.js';
+import type { CompanyRegistration, EntityType, FirmRole } from './vaultOnboardingTypes.js';
 export * from './vaultOnboardingTypes.js';
 export type DocType =
   'notice' | 'bidding-document' | 'rfp' | 'boq' | 'tor' | 'drawings' | 'corrigendum' | 'clarification' | 'other';
@@ -24,13 +25,11 @@ export interface CachedDossier {
   clientDocument?: boolean; // false: not the client's document, so never copied into the OneDrive `01` folder
   onOtherPc?: boolean; // after a OneDrive Pull: the file is on the other PC (documents are not in a snapshot)
 }
-
 interface SecondarySource {
   portalName: string;
   directUrl: string;
   discoveredAt: string;
 }
-
 export interface BidBrief {
   bidSecurityAmount: string | null;
   tenderFee: string | null;
@@ -39,7 +38,6 @@ export interface BidBrief {
   deliverablesSummary: string[];
   bidMethod: string | null;
 }
-
 export type ScraperErrorCode =
   | 'TIMEOUT'
   | 'TLS_ERROR'
@@ -51,7 +49,6 @@ export type ScraperErrorCode =
   | 'NETWORK_UNREACHABLE';
 
 export type ScanDepth = 'quick' | 'deep';
-
 export interface KpiStats {
   totalTracked: number;
   closingSoon: number;
@@ -322,6 +319,9 @@ export interface CompanyProfile {
   id: string;
   legal_name: string;
   short_name: string;
+  firm_role?: FirmRole;
+  entity_type?: EntityType | null;
+  registrations?: CompanyRegistration[];
   ntn?: string | null;
   sales_tax_regs?: string | null;
   secp_no?: string | null;
