@@ -1,0 +1,20 @@
+{
+  "id": "2026-12-18-0514-antigravity-add-epads-federal-portal-epads-f",
+  "agent": "Antigravity",
+  "agentName": "Antigravity",
+  "task": "Add EPADS federal portal (epads_federal) alongside EPMS, EPADS ref dedupe",
+  "branch": "epads-federal",
+  "worktree": ".worktrees/epads-federal",
+  "areas": [
+    "src/server/scrapers/adapters",
+    "src/server/domain/portalList.ts",
+    "src/server/domain/referenceNo.ts",
+    "tests/scraper",
+    "docs"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-18T05:14:34Z",
+  "heartbeatAt": "2026-12-18T05:14:34Z",
+  "link": "",
+  "takenOverFrom": null
+}

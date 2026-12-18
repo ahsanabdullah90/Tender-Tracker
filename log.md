@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-18T05:14:35Z claim Antigravity `2026-12-18-0514-antigravity-add-epads-federal-portal-epads-f`: Add EPADS federal portal (epads_federal) alongside EPMS, EPADS ref dedupe (branch epads-federal) [src/server/scrapers/adapters, src/server/domain/portalList.ts, src/server/domain/referenceNo.ts, tests/scraper, docs]
 - 2026-12-18T04:45:25Z release Antigravity `2026-12-18-0444-antigravity-mark-v-1-and-s-3-merged-in-statu`: Mark V-1 and S-3 merged in STATUS, docs/12, docs/14, and plan5 chunks (branch docs/v1-s3-merged) (merged into main)
 - 2026-12-18T04:44:17Z claim Antigravity `2026-12-18-0444-antigravity-mark-v-1-and-s-3-merged-in-statu`: Mark V-1 and S-3 merged in STATUS, docs/12, docs/14, and plan5 chunks (branch docs/v1-s3-merged) [STATUS.md, docs/12-decisions-and-changelog.md, docs/14-active-backlog.md, docs/plans/2026-12-17-plan5-roadmap-chunks.md]
 - 2026-12-18T04:43:02Z release Antigravity `2026-12-18-0421-antigravity-s-3-proposal-studio-4-subfolder`: S-3: Proposal Studio 4-subfolder layout, procurement-type naming, and auto-save (branch feat/s-3-studio-folders-autosave) (merged into main)
