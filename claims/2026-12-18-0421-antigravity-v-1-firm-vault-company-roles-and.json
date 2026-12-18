@@ -24,9 +24,9 @@
     "tests/ui/vault-tab",
     "tests/db/migrations"
   ],
-  "state": "working",
+  "state": "waiting",
   "startedAt": "2026-12-18T04:21:13Z",
-  "heartbeatAt": "2026-12-18T04:21:13Z",
+  "heartbeatAt": "2026-12-18T04:42:22Z",
   "link": "",
   "takenOverFrom": null
 }
