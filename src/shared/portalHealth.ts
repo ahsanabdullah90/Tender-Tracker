@@ -78,9 +78,10 @@ export interface PortalWatchEvent {
   at: string;
 }
 
-/** The seven statutory PPRA boards: listed first, and the only ones warned about incomplete scans. */
+/** The eight statutory PPRA boards: listed first, and the only ones warned about incomplete scans. */
 export const PPRA_PORTAL_IDS: readonly string[] = [
   'epms_ppra',
+  'epads_federal',
   'punjab_eproc',
   'sppra',
   'kppra',

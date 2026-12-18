@@ -1,6 +1,7 @@
 import { isDirectDocumentUrl } from '../../../shared/documentUtils.js';
 import { isEpmsDetailDiscoveryUrl } from '../../domain/detailDiscovery.js';
 import { parseDateString } from '../../domain/dateParser.js';
+import { toEpadsFederalReference } from '../../domain/epadsReference.js';
 import {
   RawScrapedItem,
   resolvePortalUrl,
@@ -101,18 +102,22 @@ export const epmsPpraAdapter: PortalAdapter = {
           : closeCell.text().replace(/\s+/g, ' ').trim();
       const closingDate = parseDateString(closeRaw);
 
+      // Tenders copied from EPADS carry their EPADS number here: use it so the EPADS listing merges with this one.
+      const epadsRef = toEpadsFederalReference(inquiryRef) || toEpadsFederalReference(ppraRef);
       const metaTags = [
         noticeMethod,
         detailMeta['tender type'],
         detailMeta['procurement category'],
         sectorBadge || detailMeta['sector'],
         detailMeta['tender nature'],
-        inquiryRef ? `Ref: ${inquiryRef}` : ''
+        inquiryRef ? `Ref: ${inquiryRef}` : '',
+        epadsRef && ppraRef ? `EPMS: ${ppraRef}` : ''
       ].filter(Boolean);
       const description = [snippet, metaTags.join(' · ')].filter(Boolean).join(' — ').slice(0, 350);
 
       items.push({
         referenceNo:
+          epadsRef ||
           (ppraRef && /^[A-Z]{2}\d{5,}[A-Z0-9]*$/i.test(ppraRef) ? ppraRef : undefined) ||
           inquiryRef ||
           extractRefFromText(title),
