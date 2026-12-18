@@ -133,6 +133,7 @@ describe('Phase 2 Bid Control Center API routes', () => {
     const expRes = await request(app).post(`/api/proposals/drafts/${draft.id}/export-onedrive`).send({});
     expect(expRes.status).toBe(200);
     expect(expRes.body.success).toBe(true);
-    expect(expRes.body.exported[0].filename).toBe('Technical Proposal - v1.docx');
+    expect(expRes.body.folderPath).toContain('04 Submission Package');
+    expect(expRes.body.exported[0].filename).toBe('01 Technical Proposal - Bidder - v1.docx');
   });
 });

@@ -11,27 +11,32 @@ import {
   listRfpForms,
   updateProposalDraft
 } from '../db/index.js';
-import { callTextAiCompletion } from './textAiClient.js';
 import { tryStartAiTextCall } from './ingestBudget.js';
 import { retrieveTopChunks } from './ragService.js';
 import type { ProposalDraft, ProposalOutlineSection, ProposalPackType, ProposalSnapshot } from '../../shared/types.js';
 import { asErrorLike } from '../../shared/errors.js';
 import { PACK_TITLES, ensureTenderProposalDir, resolveTeamContext, sha256File } from './proposal/proposalShared.js';
+import {
+  buildProposalPackBaseName,
+  buildProposalVersionedFilename,
+  buildProposalWorkingFilename,
+  detectProcurementType,
+  resolveBidderTag,
+  type ProcurementType
+} from '../domain/proposalNaming.js';
+import { fitFileName } from '../domain/bidFolderNaming.js';
+import { exportFrozenSnapshotToOneDrive, tryAutoSaveProposalDraftToOneDrive } from './proposalOneDriveExport.js';
 import { writeWordDocument } from './proposal/proposalDocx.js';
 import { buildPrescribedFormTables } from './proposal/proposalFormTables.js';
 import { writeFinancialFrameworkXlsx } from './proposal/proposalXlsx.js';
 import { draftMarkdownWithAiOrFallback } from './proposal/proposalDrafting.js';
-import {
-  buildDeterministicRedraftMarkdown,
-  buildSharedBidContextPrefix,
-  FIRM_BID_SYSTEM_PROMPT,
-  generateAiCustomOutline
-} from './proposal/proposalPromptContext.js';
+import { generateAiCustomOutline } from './proposal/proposalPromptContext.js';
 
 export async function generateProposalPack(params: {
   tenderId: string;
   packType: ProposalPackType;
   customTitle?: string;
+  procurementType?: ProcurementType;
 }): Promise<ProposalDraft | null> {
   const tender = getTenderById(params.tenderId);
   if (!tender) return null;
@@ -41,16 +46,23 @@ export async function generateProposalPack(params: {
   const dir = ensureTenderProposalDir(params.tenderId);
   const version = getNextDraftVersion(params.tenderId, params.packType);
   const title = params.customTitle?.trim() || PACK_TITLES[params.packType];
+  const procurementType = detectProcurementType(tender, forms, params.procurementType);
+  const baseName = buildProposalPackBaseName({
+    packType: params.packType,
+    procurementType,
+    bidderTag: resolveBidderTag(lead),
+    customTitle: params.customTitle
+  });
 
   if (params.packType === 'financial_framework') {
-    const xlsxPath = path.join(dir, `v${version}-${params.packType}.xlsx`);
+    const xlsxPath = path.join(dir, fitFileName(dir, buildProposalVersionedFilename(baseName, version, '.xlsx')));
     const hash = await writeFinancialFrameworkXlsx({
       destPath: xlsxPath,
       tender,
       lead,
       allMembers
     });
-    return createProposalDraft({
+    const draft = createProposalDraft({
       tender_id: params.tenderId,
       pack_type: params.packType,
       title,
@@ -59,6 +71,8 @@ export async function generateProposalPack(params: {
       xlsx_path: xlsxPath,
       sha256: hash
     });
+    await tryAutoSaveProposalDraftToOneDrive(draft.id, { procurementType });
+    return draft;
   }
 
   const companyIds = allMembers.map(m => m.company.id);
@@ -80,7 +94,7 @@ export async function generateProposalPack(params: {
     extractedText
   });
 
-  const docxPath = path.join(dir, `v${version}-${params.packType}.docx`);
+  const docxPath = path.join(dir, fitFileName(dir, buildProposalVersionedFilename(baseName, version, '.docx')));
   const membersMap = new Map(allMembers.map(m => [m.company.id, m]));
   const hash = await writeWordDocument({
     destPath: docxPath,
@@ -100,10 +114,18 @@ export async function generateProposalPack(params: {
   });
 
   // Preserve any existing -WORKING.docx path from prior versions without overwriting it
-  const workingPathCandidate = path.join(dir, `${params.packType}-WORKING.docx`);
-  const existingWorkingPath = fs.existsSync(workingPathCandidate) ? workingPathCandidate : null;
+  const workingPathCandidate = path.join(dir, fitFileName(dir, buildProposalWorkingFilename(baseName)));
+  const legacyWorkingCandidate = path.join(dir, `${params.packType}-WORKING.docx`);
+  const priorWorking = listProposalDrafts(params.tenderId).find(
+    d => d.pack_type === params.packType && d.working_docx_path && fs.existsSync(d.working_docx_path)
+  )?.working_docx_path;
+  const existingWorkingPath = fs.existsSync(workingPathCandidate)
+    ? workingPathCandidate
+    : fs.existsSync(legacyWorkingCandidate)
+      ? legacyWorkingCandidate
+      : priorWorking || null;
 
-  return createProposalDraft({
+  const draft = createProposalDraft({
     tender_id: params.tenderId,
     pack_type: params.packType,
     title,
@@ -113,19 +135,35 @@ export async function generateProposalPack(params: {
     working_docx_path: existingWorkingPath,
     sha256: hash
   });
+  await tryAutoSaveProposalDraftToOneDrive(draft.id, { procurementType });
+  return draft;
 }
 
 /**
- * Hand-off to Word: creates `<packType>-WORKING.docx` ONLY if it does not already exist on disk.
+ * Hand-off to Word: creates `<NN> <Doc Label> - <BidderTag>-WORKING.docx` ONLY if it does not already exist on disk.
  * Never overwrites an operator's manual Word edits.
  */
 export function ensureWorkingCopy(draftId: string): { draft: ProposalDraft; created: boolean } | null {
   const draft = getProposalDraftById(draftId);
   if (!draft || draft.status === 'submitted' || !draft.docx_path || !fs.existsSync(draft.docx_path)) return null;
 
+  if (draft.working_docx_path && fs.existsSync(draft.working_docx_path)) {
+    return { draft, created: false };
+  }
+
   const dir = ensureTenderProposalDir(draft.tender_id);
-  const workingFilename =
-    draft.pack_type === 'custom_document' ? `custom-${draft.id}-WORKING.docx` : `${draft.pack_type}-WORKING.docx`;
+  const tender = getTenderById(draft.tender_id);
+  const forms = listRfpForms(draft.tender_id);
+  const { lead } = resolveTeamContext(draft.tender_id);
+  const baseName = tender
+    ? buildProposalPackBaseName({
+        packType: draft.pack_type,
+        procurementType: detectProcurementType(tender, forms),
+        bidderTag: resolveBidderTag(lead),
+        customTitle: draft.title
+      })
+    : draft.pack_type;
+  const workingFilename = fitFileName(dir, buildProposalWorkingFilename(baseName));
   const workingPath = path.join(dir, workingFilename);
   let created = false;
   try {
@@ -136,6 +174,9 @@ export function ensureWorkingCopy(draftId: string): { draft: ProposalDraft; crea
     if (err?.code !== 'EEXIST') throw err;
   }
   const updated = updateProposalDraft(draftId, { working_docx_path: workingPath }) || draft;
+  if (created) {
+    void tryAutoSaveProposalDraftToOneDrive(updated.id, { workingOnly: true });
+  }
   return { draft: updated, created };
 }
 
@@ -265,7 +306,13 @@ export async function approveAndBuildCustomDocument(
   });
 
   const dir = ensureTenderProposalDir(draft.tender_id);
-  const docxPath = path.join(dir, `v${draft.version}-custom-${draft.id}.docx`);
+  const baseName = buildProposalPackBaseName({
+    packType: 'custom_document',
+    procurementType: detectProcurementType(tender, forms),
+    bidderTag: resolveBidderTag(lead),
+    customTitle: draft.title
+  });
+  const docxPath = path.join(dir, fitFileName(dir, buildProposalVersionedFilename(baseName, draft.version, '.docx')));
   const hash = await writeWordDocument({
     destPath: docxPath,
     tender,
@@ -274,7 +321,7 @@ export async function approveAndBuildCustomDocument(
     markdown
   });
 
-  return updateProposalDraft(draft.id, {
+  const updated = updateProposalDraft(draft.id, {
     outline_json: finalOutline,
     outline_approved: 1,
     status: 'approved',
@@ -284,6 +331,10 @@ export async function approveAndBuildCustomDocument(
     docx_path: docxPath,
     sha256: hash
   });
+  if (updated) {
+    await tryAutoSaveProposalDraftToOneDrive(updated.id);
+  }
+  return updated;
 }
 
 /**
@@ -335,123 +386,11 @@ export function freezeSubmittedSnapshot(tenderId: string): ProposalSnapshot | nu
   }
 
   if (files.length === 0) return null;
-  return createProposalSnapshot(tenderId, files);
-}
-
-export interface SectionRedraftResult {
-  sectionHeading: string;
-  markdown: string;
-  citations: string[];
-  mode: 'ai' | 'deterministic';
-  snippetFilename: string;
-  snippetPath: string;
-}
-
-/**
- * Redrafts a single proposal section as a paste-in Markdown + standalone `.docx` snippet
- * grounded in verified Firm Vault cards and RAG chunks. Never modifies `-WORKING.docx`.
- */
-export async function redraftProposalSection(params: {
-  tenderId: string;
-  sectionHeading: string;
-  instructions: string;
-  currentText?: string;
-}): Promise<SectionRedraftResult | null> {
-  const tender = getTenderById(params.tenderId);
-  if (!tender) return null;
-
-  const heading = params.sectionHeading.trim();
-  const instructions = params.instructions.trim();
-  const { lead, jvPartners, allMembers, verifiedCards } = resolveTeamContext(params.tenderId);
-  const companyIds = allMembers.map(m => m.company.id);
-
-  const ragHits = await retrieveTopChunks(`${heading} ${instructions} ${tender.title}`, {
-    ...(companyIds.length > 0 ? { companyIds } : {}),
-    topK: 4
-  });
-  const ragExcerpts = ragHits.map(h => `[${h.itemTitle}]: ${h.content.slice(0, 600)}`).join('\n\n');
-  const citations = [
-    ...verifiedCards.slice(0, 6).map(c => `Card: ${c.title} (${c.card_type})`),
-    ...ragHits.map(h => `Doc: ${h.itemTitle}`)
-  ];
-
-  let markdown: string | null = null;
-  let mode: 'ai' | 'deterministic' = 'deterministic';
-
-  const extractedText = getTenderExtractedText(params.tenderId);
-  const sharedPrefix = buildSharedBidContextPrefix({
-    tender,
-    extractedText,
-    companies: allMembers.map(m => m.company),
-    verifiedCards,
-    maxRfpChars: 48_000
-  });
-  // The exact shared system prompt keeps the cached bid-context prefix reusable; the task goes in the user turn (AI-5).
-  const systemPrompt = FIRM_BID_SYSTEM_PROMPT;
-  const userPrompt = [
-    ragExcerpts ? `RAG Excerpts:\n${ragExcerpts}` : '',
-    `=== TASK: REDRAFT SECTION ===\nRedraft ONE standalone proposal section in formal English Markdown.`,
-    `Section Heading: ${heading}`,
-    `Operator Instructions: ${instructions}`,
-    params.currentText?.trim() ? `Existing Section Text:\n${params.currentText.trim().slice(0, 2500)}` : ''
-  ]
-    .filter(Boolean)
-    .join('\n\n');
-
-  if (tryStartAiTextCall('proposal_studio')) {
-    const out = await callTextAiCompletion({
-      systemPrompt,
-      cachePrefix: sharedPrefix,
-      userPrompt,
-      temperature: 0.25,
-      // Claude 5 thinking counts against max_tokens; a small budget can end with no text (AI-7).
-      maxTokens: 4096,
-      privacyClass: 'firm_private',
-      toolId: 'proposal_studio'
-    });
-    if (out && out.trim().length > 40) {
-      markdown = out.trim();
-      mode = 'ai';
-    }
+  const snapshot = createProposalSnapshot(tenderId, files);
+  if (snapshot) {
+    void exportFrozenSnapshotToOneDrive(tenderId, snapshot);
   }
-
-  if (!markdown) {
-    markdown = buildDeterministicRedraftMarkdown({
-      tender,
-      heading,
-      instructions,
-      lead,
-      jvPartners,
-      verifiedCards,
-      ragItems: ragHits,
-      currentText: params.currentText
-    });
-  }
-
-  const slug =
-    heading
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '')
-      .slice(0, 32) || 'section';
-  const snippetFilename = `snippet-${slug}-${Date.now()}.docx`;
-  const dir = ensureTenderProposalDir(params.tenderId);
-  const snippetPath = path.join(dir, snippetFilename);
-
-  await writeWordDocument({
-    destPath: snippetPath,
-    tender,
-    title: `${heading} (Redrafted Snippet)`,
-    lead,
-    markdown
-  });
-
-  return {
-    sectionHeading: heading,
-    markdown,
-    citations,
-    mode,
-    snippetFilename,
-    snippetPath
-  };
+  return snapshot;
 }
+
+export { redraftProposalSection, type SectionRedraftResult } from './proposal/proposalRedraft.js';

@@ -31,7 +31,13 @@ import {
   redraftProposalSection
 } from '../services/proposalGenerator.js';
 import { prepareBidWorkspace } from '../services/bidPrepService.js';
-import { exportProposalDraftToOneDrive, ProposalOneDriveExportError } from '../services/proposalOneDriveExport.js';
+import {
+  exportFrozenSnapshotToOneDrive,
+  exportProposalDraftToOneDrive,
+  ProposalOneDriveExportError,
+  tryAutoSaveProposalDraftToOneDrive
+} from '../services/proposalOneDriveExport.js';
+import { PROCUREMENT_TYPES } from '../domain/proposalNaming.js';
 import { promoteDraftToVault } from '../services/vaultCardExtractor.js';
 import { PROPOSAL_PACK_TYPES } from '../../shared/types.js';
 import { asErrorLike } from '../../shared/errors.js';
@@ -46,7 +52,8 @@ const generatePackSchema = v.object({
   packType: v.oneOf(PROPOSAL_PACK_TYPES, {
     requiredMessage: 'Valid packType is required'
   }),
-  customTitle: v.optional(v.string({ trim: true }))
+  customTitle: v.optional(v.string({ trim: true })),
+  procurementType: v.optional(v.oneOf(PROCUREMENT_TYPES))
 });
 
 const redraftSectionSchema = v.object({
@@ -128,7 +135,10 @@ export function createProposalsRouter(): Router {
     '/:tenderId/generate',
     validateBody(generatePackSchema),
     asyncHandler(async (req: Request, res: Response) => {
-      const { packType, customTitle } = getValidatedBody<InferSchema<typeof generatePackSchema>>(res, req);
+      const { packType, customTitle, procurementType } = getValidatedBody<InferSchema<typeof generatePackSchema>>(
+        res,
+        req
+      );
       if (packType === 'custom_document') {
         return sendError(
           res,
@@ -140,23 +150,30 @@ export function createProposalsRouter(): Router {
       const draft = await generateProposalPack({
         tenderId: req.params.tenderId,
         packType,
-        customTitle
+        customTitle,
+        procurementType
       });
       if (!draft) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
       res.status(201).json({ success: true, draft });
     })
   );
 
-  router.post('/drafts/:draftId/working-copy', (req: Request, res: Response) => {
-    const existing = getProposalDraftById(req.params.draftId);
-    if (!existing) return sendError(res, 404, 'Proposal draft not found', 'NOT_FOUND');
-    if (existing.status === 'submitted') {
-      return sendError(res, 400, 'Submitted drafts are locked and cannot create a working copy', 'VALIDATION_ERROR');
-    }
-    const result = ensureWorkingCopy(req.params.draftId);
-    if (!result) return sendError(res, 404, 'Word draft file not found', 'NOT_FOUND');
-    res.json({ success: true, created: result.created, draft: result.draft });
-  });
+  router.post(
+    '/drafts/:draftId/working-copy',
+    asyncHandler(async (req: Request, res: Response) => {
+      const existing = getProposalDraftById(req.params.draftId);
+      if (!existing) return sendError(res, 404, 'Proposal draft not found', 'NOT_FOUND');
+      if (existing.status === 'submitted') {
+        return sendError(res, 400, 'Submitted drafts are locked and cannot create a working copy', 'VALIDATION_ERROR');
+      }
+      const result = ensureWorkingCopy(req.params.draftId);
+      if (!result) return sendError(res, 404, 'Word draft file not found', 'NOT_FOUND');
+      if (result.created) {
+        await tryAutoSaveProposalDraftToOneDrive(result.draft.id, { workingOnly: true });
+      }
+      res.json({ success: true, created: result.created, draft: result.draft });
+    })
+  );
 
   const promoteDraftSchema = v.object({
     companyId: v.optional(v.string({ trim: true })),
@@ -274,21 +291,25 @@ export function createProposalsRouter(): Router {
     })
   );
 
-  router.post('/:tenderId/snapshot', (req: Request, res: Response) => {
-    if (!tenderExists(req.params.tenderId)) {
-      return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
-    }
-    const snapshot = freezeSubmittedSnapshot(req.params.tenderId);
-    if (!snapshot) {
-      return sendError(
-        res,
-        400,
-        'No generated proposal files are available to freeze into a snapshot',
-        'VALIDATION_ERROR'
-      );
-    }
-    res.status(201).json({ success: true, snapshot });
-  });
+  router.post(
+    '/:tenderId/snapshot',
+    asyncHandler(async (req: Request, res: Response) => {
+      if (!tenderExists(req.params.tenderId)) {
+        return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+      }
+      const snapshot = freezeSubmittedSnapshot(req.params.tenderId);
+      if (!snapshot) {
+        return sendError(
+          res,
+          400,
+          'No generated proposal files are available to freeze into a snapshot',
+          'VALIDATION_ERROR'
+        );
+      }
+      await exportFrozenSnapshotToOneDrive(req.params.tenderId, snapshot);
+      res.status(201).json({ success: true, snapshot });
+    })
+  );
 
   // 3.2 Section-Level AI Redrafting & Paste-In Snippets
   router.post(

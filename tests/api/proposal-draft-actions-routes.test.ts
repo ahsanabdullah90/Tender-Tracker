@@ -19,6 +19,7 @@ import { sanitizePreviewHtml } from '../../src/server/services/proposal/proposal
 import { writeWordDocument } from '../../src/server/services/proposal/proposalDocx.js';
 import { writeFinancialFrameworkXlsx } from '../../src/server/services/proposal/proposalXlsx.js';
 import { sha256File } from '../../src/server/services/proposal/proposalShared.js';
+import { saveBidFolderSettings } from '../../src/server/services/bidFolderSync.js';
 
 const TENDER = 't-draft-actions';
 
@@ -192,5 +193,63 @@ describe('Proposal Studio draft actions: preview, open, reveal, delete (S-2)', (
     expect(recycleFile).not.toHaveBeenCalled();
     expect(getProposalDraftById(frozen.id)).toBeDefined();
     expect(fs.existsSync(xlsxPath)).toBe(true);
+  });
+
+  it('deletes unchanged copies in 02 Internal Analysis and 04 Submission Package while leaving edited copies intact', async () => {
+    const bidFolder = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-s3-del-'));
+    tempDirs.push(bidFolder);
+    const internalDir = path.join(bidFolder, '02 Internal Analysis');
+    const subDir = path.join(bidFolder, '04 Submission Package');
+    fs.mkdirSync(internalDir, { recursive: true });
+    fs.mkdirSync(subDir, { recursive: true });
+    fs.copyFileSync(docxPath, path.join(internalDir, '01 Go-No-Go - Bidder - v1.docx'));
+    fs.copyFileSync(xlsxPath, path.join(subDir, '03 Financial Framework - Bidder - v1.xlsx'));
+    fs.writeFileSync(path.join(subDir, '03 Financial Framework - Bidder - v2.xlsx'), 'edited in excel');
+
+    const recycled: string[] = [];
+    configureProposalDraftOsPorts({
+      bidFolderPath: () => bidFolder,
+      recycleFile: async filePath => {
+        recycled.push(filePath);
+        fs.rmSync(filePath, { force: true });
+      }
+    });
+
+    const draft = makeDraft({ xlsx_path: xlsxPath });
+    const res = await request(app).delete(`/api/proposals/drafts/${draft.id}`);
+    expect(res.status).toBe(200);
+    expect(res.body.removedOneDrive.sort()).toEqual([
+      '01 Go-No-Go - Bidder - v1.docx',
+      '03 Financial Framework - Bidder - v1.xlsx'
+    ]);
+    expect(fs.existsSync(path.join(subDir, '03 Financial Framework - Bidder - v2.xlsx'))).toBe(true);
+  });
+
+  it('accepts procurementType override on /generate and exports .xlsx drafts to 04 Submission Package', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-s3-api-'));
+    tempDirs.push(root);
+    fs.mkdirSync(path.join(root, 'Planned'), { recursive: true });
+    saveBidFolderSettings({ enabled: true, root });
+
+    try {
+      const genRes = await request(app)
+        .post(`/api/proposals/${TENDER}/generate`)
+        .send({ packType: 'pack3_technical', procurementType: 'EOI' });
+      expect(genRes.status).toBe(201);
+      expect(path.basename(genRes.body.draft.docx_path)).toBe('01 EOI Proposal - Bidder - v1.docx');
+
+      const finGen = await request(app)
+        .post(`/api/proposals/${TENDER}/generate`)
+        .send({ packType: 'financial_framework' });
+      expect(finGen.status).toBe(201);
+
+      const exportRes = await request(app).post(`/api/proposals/drafts/${finGen.body.draft.id}/export-onedrive`);
+      expect(exportRes.status).toBe(200);
+      expect(exportRes.body.folderPath).toContain('04 Submission Package');
+      expect(exportRes.body.exported[0].kind).toBe('xlsx');
+      expect(exportRes.body.exported[0].filename).toBe('03 Financial Framework - Bidder - v2.xlsx');
+    } finally {
+      saveBidFolderSettings({ enabled: false, root: '' });
+    }
   });
 });

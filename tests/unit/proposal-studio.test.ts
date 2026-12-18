@@ -1,8 +1,11 @@
 import fs from 'fs';
+import os from 'os';
+import path from 'path';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import mammoth from 'mammoth';
 import { readZipArchive } from '../../src/server/domain/zipArchive.js';
 import {
+  PROPOSALS_DIR,
   db,
   initDatabase,
   setAppSetting,
@@ -25,6 +28,13 @@ import {
   freezeSubmittedSnapshot,
   generateProposalPack
 } from '../../src/server/services/proposalGenerator.js';
+import { detectProcurementType } from '../../src/server/domain/proposalNaming.js';
+import { saveBidFolderSettings } from '../../src/server/services/bidFolderSync.js';
+import {
+  ensureReferenceDocumentsDir,
+  exportFrozenSnapshotToOneDrive,
+  exportProposalDraftToOneDrive
+} from '../../src/server/services/proposalOneDriveExport.js';
 
 describe('Phase 5 (WS5b-5d): Proposal Studio, Forms Inventory, Word/Excel Packs & Snapshots', () => {
   const tenderId = 'tender-phase5-studio-test';
@@ -390,6 +400,135 @@ describe('Phase 5 (WS5b-5d): Proposal Studio, Forms Inventory, Word/Excel Packs 
       expect(tables.find(t => t.template === 'firm_profile')!.rows[0][1]).toBe(
         '[ACTION REQUIRED: Assign Lead Bidder in Firm Vault]'
       );
+    });
+  });
+
+  describe('S-3: 4-subfolder layout, procurement-type naming & OneDrive auto-save', () => {
+    const tempRoots: string[] = [];
+
+    beforeEach(() => {
+      fs.rmSync(path.join(PROPOSALS_DIR, tenderId), { recursive: true, force: true });
+    });
+
+    afterEach(() => {
+      saveBidFolderSettings({ enabled: false, root: '' });
+      for (const dir of tempRoots) fs.rmSync(dir, { recursive: true, force: true });
+      tempRoots.length = 0;
+    });
+
+    it('detects procurement type (EOI, PQ, RFQ, RFP) and formats deterministic Windows-safe filenames', async () => {
+      expect(
+        detectProcurementType({
+          title: 'EOI for Solar Audit',
+          reference_no: 'EOI-1',
+          description: '',
+          extracted_text: ''
+        })
+      ).toBe('EOI');
+      expect(
+        detectProcurementType({
+          title: 'Pre-Qualification of Consultants',
+          reference_no: 'PQ-2',
+          description: '',
+          extracted_text: ''
+        })
+      ).toBe('PQ');
+      expect(
+        detectProcurementType({
+          title: 'Request for Quotation: Laptops',
+          reference_no: 'RFQ-3',
+          description: '',
+          extracted_text: ''
+        })
+      ).toBe('RFQ');
+      expect(
+        detectProcurementType({ title: 'Campus Consultancy', reference_no: 'T-4', description: '', extracted_text: '' })
+      ).toBe('RFP');
+
+      const eoiDraft = await generateProposalPack({
+        tenderId,
+        packType: 'pack3_technical',
+        procurementType: 'EOI'
+      });
+      expect(path.basename(eoiDraft!.docx_path!)).toBe('01 EOI Proposal - Apex Eng - v1.docx');
+
+      const pqDraft = await generateProposalPack({
+        tenderId,
+        packType: 'pack3_technical',
+        procurementType: 'PQ'
+      });
+      expect(path.basename(pqDraft!.docx_path!)).toBe('01 PQ Dossier - Apex Eng - v2.docx');
+
+      const finDraft = await generateProposalPack({ tenderId, packType: 'financial_framework' });
+      expect(path.basename(finDraft!.xlsx_path!)).toBe('03 Financial Framework - Apex Eng - v1.xlsx');
+    });
+
+    it('auto-saves packs to 02 Internal Analysis / 04 Submission Package, creates Evidence & Frozen-<date>, and preserves -WORKING.docx', async () => {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-s3-onedrive-'));
+      tempRoots.push(root);
+      fs.mkdirSync(path.join(root, 'In Progress'), { recursive: true });
+      saveBidFolderSettings({ enabled: true, root });
+
+      detectRfpPrescribedForms(tenderId);
+      const pack1 = await generateProposalPack({ tenderId, packType: 'pack1_gonogo' });
+      const pack3 = await generateProposalPack({ tenderId, packType: 'pack3_technical' });
+      const fin = await generateProposalPack({ tenderId, packType: 'financial_framework' });
+
+      const inProgressDirs = fs.readdirSync(path.join(root, 'In Progress'));
+      expect(inProgressDirs.length).toBe(1);
+      const bidFolder = path.join(root, 'In Progress', inProgressDirs[0]);
+
+      // 01 Tender Documents untouched (only created by bidFolderCopy, no proposal files inside)
+      const tenderDocsDir = path.join(bidFolder, '01 Tender Documents');
+      expect(fs.existsSync(tenderDocsDir)).toBe(true);
+      expect(fs.readdirSync(tenderDocsDir)).toHaveLength(0);
+
+      // 02 Internal Analysis has pack1
+      const internalDir = path.join(bidFolder, '02 Internal Analysis');
+      expect(fs.existsSync(path.join(internalDir, '01 Go-No-Go & Compliance - Apex Eng - v1.docx'))).toBe(true);
+
+      // 03 Reference Documents is lazy (not created until requested)
+      const refDir = path.join(bidFolder, '03 Reference Documents');
+      expect(fs.existsSync(refDir)).toBe(false);
+      await ensureReferenceDocumentsDir(tenderId);
+      expect(fs.existsSync(refDir)).toBe(true);
+
+      // 04 Submission Package has pack3, financial_framework, and requirement-driven Evidence\ subfolders
+      const subDir = path.join(bidFolder, '04 Submission Package');
+      expect(fs.existsSync(path.join(subDir, '01 Technical Proposal - Apex Eng - v1.docx'))).toBe(true);
+      expect(fs.existsSync(path.join(subDir, '03 Financial Framework - Apex Eng - v1.xlsx'))).toBe(true);
+      expect(fs.existsSync(path.join(subDir, 'Evidence', '01 Statutory & Tax'))).toBe(true);
+      expect(fs.existsSync(path.join(subDir, 'Evidence', '02 Financials & Audit'))).toBe(true);
+      expect(fs.existsSync(path.join(subDir, 'Evidence', '03 Past Experience'))).toBe(true);
+
+      // -WORKING.docx exported on creation and never overwritten on subsequent exports
+      const handoff = ensureWorkingCopy(pack3!.id)!;
+      expect(handoff.created).toBe(true);
+      await exportProposalDraftToOneDrive(pack3!.id);
+      const oneDriveWorking = path.join(subDir, '01 Technical Proposal - Apex Eng-WORKING.docx');
+      expect(fs.existsSync(oneDriveWorking)).toBe(true);
+      fs.writeFileSync(oneDriveWorking, 'OPERATOR-ONEDRIVE-EDITS');
+
+      // Re-exporting bumps v2 -> v3 and leaves -WORKING.docx untouched
+      const exportAgain = await exportProposalDraftToOneDrive(pack3!.id);
+      expect(exportAgain.exported.some(e => e.filename === '01 Technical Proposal - Apex Eng - v3.docx')).toBe(true);
+      expect(fs.readFileSync(oneDriveWorking, 'utf8')).toBe('OPERATOR-ONEDRIVE-EDITS');
+
+      // Freezing snapshot populates 04 Submission Package\Frozen-<YYYY-MM-DD>\
+      const snap = freezeSubmittedSnapshot(tenderId)!;
+      const frozenDir = await exportFrozenSnapshotToOneDrive(tenderId, snap, '2026-12-18');
+      expect(frozenDir).toBe(path.join(subDir, 'Frozen-2026-12-18'));
+      expect(fs.existsSync(frozenDir!)).toBe(true);
+      expect(fs.readdirSync(frozenDir!).length).toBeGreaterThanOrEqual(2);
+      expect(pack1).not.toBeNull();
+      expect(fin).not.toBeNull();
+    });
+
+    it('falls back cleanly to data/proposals/ when OneDrive bid folders are disabled', async () => {
+      saveBidFolderSettings({ enabled: false, root: '' });
+      const draft = await generateProposalPack({ tenderId, packType: 'financial_framework' });
+      expect(draft).not.toBeNull();
+      expect(draft!.xlsx_path && fs.existsSync(draft!.xlsx_path)).toBe(true);
     });
   });
 });
