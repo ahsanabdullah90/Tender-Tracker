@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-18T04:21:15Z claim Antigravity `2026-12-18-0421-antigravity-s-3-proposal-studio-4-subfolder`: S-3: Proposal Studio 4-subfolder layout, procurement-type naming, and auto-save (branch feat/s-3-studio-folders-autosave) [src/server/services/proposalOneDriveExport.ts, src/server/services/proposalGenerator.ts, src/server/services/proposal, src/server/routes/proposals.routes.ts, src/client/components/inbox/ProposalStudioSection.tsx, src/client/components/inbox/ProposalStudioPanels.tsx, docs/10-operator-guide.md, tests/unit/proposal-studio, tests/api/proposal-draft-actions]
 - 2026-12-18T04:20:36Z release Antigravity `2026-12-17-1241-antigravity-resolve-docs-03-conflict-approve`: Resolve docs/03 conflict, approve R-0, and mark O-1, R-3a, R-3b merged (branch docs/round1-sync) (merged into main)
 - 2026-12-17T12:41:32Z claim Antigravity `2026-12-17-1241-antigravity-resolve-docs-03-conflict-approve`: Resolve docs/03 conflict, approve R-0, and mark O-1, R-3a, R-3b merged (branch docs/round1-sync) [docs/03-database-schema.md, STATUS.md, docs/12-decisions-and-changelog.md, docs/14-active-backlog.md, docs/plans/2026-12-17-plan5-roadmap-chunks.md, docs/plans/2026-12-17-profile-data-model-R0.md]
 - 2026-12-17T12:40:27Z release Antigravity `2026-12-17-1224-antigravity-r-3b-settings-general-auto-wake`: R-3b: Settings General auto wake-up and auto shutdown with PKT time pickers (branch feat/r-3b-general-wake-close) (merged into main)

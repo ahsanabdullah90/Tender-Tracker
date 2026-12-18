@@ -1,0 +1,24 @@
+{
+  "id": "2026-12-18-0421-antigravity-s-3-proposal-studio-4-subfolder",
+  "agent": "Antigravity",
+  "agentName": "Antigravity",
+  "task": "S-3: Proposal Studio 4-subfolder layout, procurement-type naming, and auto-save",
+  "branch": "feat/s-3-studio-folders-autosave",
+  "worktree": ".worktrees/feat-s-3-studio-folders-autosave",
+  "areas": [
+    "src/server/services/proposalOneDriveExport.ts",
+    "src/server/services/proposalGenerator.ts",
+    "src/server/services/proposal",
+    "src/server/routes/proposals.routes.ts",
+    "src/client/components/inbox/ProposalStudioSection.tsx",
+    "src/client/components/inbox/ProposalStudioPanels.tsx",
+    "docs/10-operator-guide.md",
+    "tests/unit/proposal-studio",
+    "tests/api/proposal-draft-actions"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-18T04:21:13Z",
+  "heartbeatAt": "2026-12-18T04:21:13Z",
+  "link": "",
+  "takenOverFrom": null
+}
