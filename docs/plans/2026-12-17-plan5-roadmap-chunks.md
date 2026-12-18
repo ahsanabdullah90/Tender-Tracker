@@ -23,8 +23,8 @@ Rules for every chunk: own worktree and board claim; targeted tests while buildi
 ## Chunks after a gate
 | Id | What | W | H/N | Waits for | Always-ask |
 |---|---|---|---|---|---|
-| S-3 | 4-subfolder layout, procurement-type naming, version rule (G-9: never overwrite `-WORKING.docx`; regenerate makes v+1), auto-save with fallback to `data/proposals/` copied later when OneDrive is off or this PC has bid folders off (G-7). Fixes .xlsx export together with P4-4's change. | 1 | H | R-0, R-1, S-2 | migration (procurement type); moving live OneDrive folders |
-| V-1 | Company role (Primary/Sister/JV), entity type, registrations table with + Add and Other; gate asks "choose your primary company" until set (G-13); legacy columns dropped on a set date (G-16). | 1 | H | R-0 | migration on live data |
+| S-3 *(Merged 2026-12-18)* | 4-subfolder layout, procurement-type naming, version rule (G-9: never overwrite `-WORKING.docx`; regenerate makes v+1), auto-save with fallback to `data/proposals/` copied later when OneDrive is off or this PC has bid folders off (G-7). Fixes .xlsx export together with P4-4's change. | 1 | H | R-0, R-1, S-2 | migration (procurement type); moving live OneDrive folders |
+| V-1 *(Merged 2026-12-18)* | Company role (Primary/Sister/JV), entity type, registrations table with + Add and Other; gate asks "choose your primary company" until set (G-13); legacy columns dropped on a set date (G-16). | 1 | H | R-0 | migration on live data |
 | V-2 | Certificate upload per registration, read by Claude; read values shown for Ahsan to confirm before the card is verified (G-14). | 2 | N | V-1 | Claude spend (small, per certificate) |
 | V-3 | Expiry warnings on Today and the bid checklist (G-15). | 3 | N | V-1 | none |
 | S-4 | Per-opportunity Lead bidder + JV partners and the pre-flight strip; uses the Phase 1B gate; warns, does not block (G-11). | 1 | H | R-0, V-1, S-1 | migration |
