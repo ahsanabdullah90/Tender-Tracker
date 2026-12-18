@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type {
   CompanyProfile,
+  CustomRegistrationType,
   DuplicateCardPair,
   KnowledgeBaseItem,
   KnowledgeCard,
@@ -46,6 +47,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
   const [duplicatePairs, setDuplicatePairs] = useState<DuplicateCardPair[]>([]);
   const [mergingId, setMergingId] = useState<string | null>(null);
   const [readiness, setReadiness] = useState<VaultReadinessReport | null>(null);
+  const [customRegTypes, setCustomRegTypes] = useState<CustomRegistrationType[]>([]);
 
   // Company form
   const [showCompanyForm, setShowCompanyForm] = useState(false);
@@ -77,20 +79,22 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
   const onWarningsChangeRef = useLatestRef(onWarningsChange);
   const loadAll = useCallback(async () => {
     try {
-      const [comps, docs, allCards, warnRes, dupRes, readyRes] = await Promise.all([
+      const [comps, docs, allCards, warnRes, dupRes, readyRes, regTypesRes] = await Promise.all([
         apiJson<CompanyProfile[]>('/api/vault/companies'),
         apiJson<KnowledgeBaseItem[]>('/api/vault/documents'),
         apiJson<KnowledgeCard[]>('/api/vault/cards'),
         apiJson<{ expiringStatutoryCards: Array<KnowledgeCard & { is_expired: boolean }> }>('/api/vault/warnings'),
         // Duplicate review & readiness are advisory: a failure here must not hide the rest of the Vault.
         apiJson<{ pairs?: DuplicateCardPair[] }>('/api/vault/cards/duplicates').catch(() => ({ pairs: [] })),
-        apiJson<VaultReadinessReport>('/api/vault/readiness').catch(() => null)
+        apiJson<VaultReadinessReport>('/api/vault/readiness').catch(() => null),
+        apiJson<CustomRegistrationType[]>('/api/vault/registration-types').catch(() => [])
       ]);
       setCompanies(comps);
       setDocuments(docs);
       setCards(allCards);
       setDuplicatePairs(Array.isArray(dupRes?.pairs) ? dupRes.pairs : []);
       setReadiness(readyRes && Array.isArray(readyRes.pillars) ? readyRes : null);
+      setCustomRegTypes(Array.isArray(regTypesRes) ? regTypesRes : []);
       const nextWarnings = warnRes.expiringStatutoryCards || [];
       setWarnings(nextWarnings);
       onWarningsChangeRef.current?.(nextWarnings.length);
@@ -122,10 +126,9 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
     setCompanyForm({
       legal_name: c.legal_name || '',
       short_name: c.short_name || '',
-      ntn: c.ntn || '',
-      sales_tax_regs: c.sales_tax_regs || '',
-      secp_no: c.secp_no || '',
-      pec_pseb_regs: c.pec_pseb_regs || '',
+      firm_role: c.firm_role ?? 'own_primary',
+      entity_type: c.entity_type ?? '',
+      registrations: c.registrations ? [...c.registrations] : [],
       annual_turnover_pkr: c.annual_turnover_pkr || '',
       authorized_signatory_name: c.authorized_signatory_name || '',
       authorized_signatory_designation: c.authorized_signatory_designation || '',
@@ -134,12 +137,27 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
     setShowCompanyForm(true);
   };
 
+  const handleAddCustomRegType = async (label: string): Promise<CustomRegistrationType | null> => {
+    try {
+      const res = await apiMutate<{ type: CustomRegistrationType; types: CustomRegistrationType[] }>(
+        '/api/vault/registration-types',
+        'POST',
+        { label }
+      );
+      if (Array.isArray(res.types)) setCustomRegTypes(res.types);
+      return res.type ?? null;
+    } catch {
+      return null;
+    }
+  };
+
   const handleSaveCompany = async () => {
     if (!companyForm.legal_name.trim() || !companyForm.short_name.trim()) return;
     setSavingCompany(true);
     try {
       const payload: Record<string, unknown> = {
         ...companyForm,
+        entity_type: companyForm.entity_type || null,
         ...(editingCompanyId ? { id: editingCompanyId } : {}),
         ...(logoUpload ? { logo_base64: logoUpload.base64, logo_filename: logoUpload.filename } : {}),
         ...(letterheadUpload
@@ -388,6 +406,8 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
         editing={Boolean(editingCompanyId)}
         saving={savingCompany}
         form={companyForm}
+        customRegTypes={customRegTypes}
+        onAddCustomRegType={handleAddCustomRegType}
         onFormChange={setCompanyForm}
         logoUpload={logoUpload}
         onLogoUpload={setLogoUpload}

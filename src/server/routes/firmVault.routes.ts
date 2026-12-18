@@ -15,12 +15,14 @@ import {
 } from './routeUtils.js';
 import {
   FIRM_VAULT_DIR,
+  addCustomRegistrationType,
   CardMergeError,
   findDuplicateKnowledgeCardGroups,
   mergeKnowledgeCards,
   deleteCompany,
   deleteKnowledgeCard,
   getCompanyById,
+  getCustomRegistrationTypes,
   getExpiringStatutoryCards,
   getKnowledgeCardById,
   getKnowledgeItemById,
@@ -37,13 +39,30 @@ import { extractCardsFromVaultDocument } from '../services/vaultCardExtractor.js
 import { defaultVaultFolder } from '../services/vaultBulkImport.js';
 import { registerVaultImportRoutes } from './firmVaultImportRoutes.js';
 import { evaluateVaultReadiness } from '../domain/vaultReadiness.js';
-import { KNOWLEDGE_CARD_TYPES, VAULT_DOCUMENT_KINDS } from '../../shared/types.js';
+import { ENTITY_TYPES, FIRM_ROLES, KNOWLEDGE_CARD_TYPES, VAULT_DOCUMENT_KINDS } from '../../shared/types.js';
 import { asErrorLike } from '../../shared/errors.js';
+
+const companyRegistrationSchema = v.object({
+  id: v.nonEmptyString('Registration id is required'),
+  authorityKey: v.nonEmptyString('authorityKey is required'),
+  authorityLabel: v.nonEmptyString('authorityLabel is required'),
+  regNo: v.optional(v.string({ trim: true })),
+  pecCategory: v.nullish(v.string({ trim: true })),
+  pecCodes: v.nullish(v.string({ trim: true })),
+  validUntil: v.nullish(v.string({ trim: true }))
+});
+
+const customRegistrationTypeSchema = v.object({
+  label: v.nonEmptyString('Registration label is required')
+});
 
 const upsertCompanySchema = v.object({
   id: v.optional(v.string({ trim: true })),
   legal_name: v.nonEmptyString('Legal name is required'),
   short_name: v.nonEmptyString('Short name is required'),
+  firm_role: v.optional(v.oneOf(FIRM_ROLES)),
+  entity_type: v.nullish(v.oneOf(ENTITY_TYPES)),
+  registrations: v.optional(v.array(companyRegistrationSchema)),
   ntn: v.nullish(v.string()),
   sales_tax_regs: v.nullish(v.string()),
   secp_no: v.nullish(v.string()),
@@ -159,6 +178,16 @@ export function createFirmVaultRouter(): Router {
     res.json(listCompanies());
   });
 
+  router.get('/registration-types', (_req: Request, res: Response) => {
+    res.json(getCustomRegistrationTypes());
+  });
+
+  router.post('/registration-types', validateBody(customRegistrationTypeSchema), (req: Request, res: Response) => {
+    const body = getValidatedBody<InferSchema<typeof customRegistrationTypeSchema>>(res, req);
+    const type = addCustomRegistrationType(body.label);
+    res.status(201).json({ success: true, type, types: getCustomRegistrationTypes() });
+  });
+
   router.get('/readiness', (_req: Request, res: Response) => {
     res.json(evaluateVaultReadiness(listCompanies(), listKnowledgeCards(), listKnowledgeItems(), defaultVaultFolder()));
   });
@@ -191,6 +220,17 @@ export function createFirmVaultRouter(): Router {
       id: body.id || provisionalId,
       legal_name: body.legal_name,
       short_name: body.short_name,
+      firm_role: body.firm_role,
+      entity_type: body.entity_type,
+      registrations: body.registrations?.map(r => ({
+        id: r.id,
+        authorityKey: r.authorityKey,
+        authorityLabel: r.authorityLabel,
+        regNo: r.regNo ?? '',
+        pecCategory: r.pecCategory ?? null,
+        pecCodes: r.pecCodes ?? null,
+        validUntil: r.validUntil ?? null
+      })),
       ntn: body.ntn,
       sales_tax_regs: body.sales_tax_regs,
       secp_no: body.secp_no,

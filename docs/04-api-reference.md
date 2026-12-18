@@ -310,7 +310,8 @@ Reads or assigns the Lead Bidder and JV Partner companies (`{ members: [{ compan
 
 Firm Vault endpoints (`src/server/routes/firmVault.routes.ts`):
 
-- `GET /api/vault/companies`, `POST /api/vault/companies`, `DELETE /api/vault/companies/:id`
+- `GET /api/vault/companies`, `POST /api/vault/companies` (accepts `firm_role`, `entity_type`, and structured `registrations` alongside legacy fields), `DELETE /api/vault/companies/:id`
+- `GET /api/vault/registration-types` & `POST /api/vault/registration-types` (body `{ label }`): List and save custom registration authorities (`vault_custom_reg_types`) for reuse across Firm Vault companies.
 - `GET /api/vault/documents`, `POST /api/vault/documents`, `POST /api/vault/documents/:id/extract-cards` (`firm_private` AI / deterministic unverified Knowledge Card extraction), `DELETE /api/vault/documents/:id`
 - `GET /api/vault/cards`, `POST /api/vault/cards`, `PATCH /api/vault/cards/:id/verify`, `DELETE /api/vault/cards/:id`
 - `GET /api/vault/cards/duplicates` (Upgrade 4.4, optional `?companyId=`): Returns `{ pairs: [{ primary, duplicate, reason, similarity }] }` from `findDuplicateKnowledgeCardGroups` — `project_credential` / `personnel_cv` cards of the same company and type with equal normalised titles (`same_title`), title Dice similarity `>= 0.80` (`similar_title`), or the same `personnel_cv` `full_name` (`same_person`). The primary is the verified card, else the one with more filled fields, else the older one.

@@ -1,4 +1,4 @@
-import type { Migration } from './migrations.js';
+import { addColumnIfMissing, type Migration } from './migrations.js';
 
 /** Schema migrations v9–v10 for Firm Vault (WS5a) and Proposal Studio (WS5b–5d). */
 export const VAULT_AND_PROPOSAL_MIGRATIONS: readonly Migration[] = [
@@ -133,6 +133,19 @@ export const VAULT_AND_PROPOSAL_MIGRATIONS: readonly Migration[] = [
 
         CREATE INDEX IF NOT EXISTS idx_proposal_snapshots_tender ON proposal_snapshots(tender_id);
       `);
+    }
+  }
+];
+
+/** Schema migration v27: Company roles, entity types, and dynamic registrations on `companies`. */
+export const COMPANY_ROLE_MIGRATIONS: readonly Migration[] = [
+  {
+    version: 27,
+    name: 'company_roles_and_registrations',
+    up: database => {
+      addColumnIfMissing(database, 'companies', 'firm_role', "TEXT DEFAULT 'own_primary'");
+      addColumnIfMissing(database, 'companies', 'entity_type', 'TEXT DEFAULT NULL');
+      addColumnIfMissing(database, 'companies', 'registrations_json', "TEXT NOT NULL DEFAULT '[]'");
     }
   }
 ];

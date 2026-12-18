@@ -11,8 +11,12 @@ import {
   getExpiringStatutoryCards,
   setTenderBidTeam,
   getTenderBidTeam,
-  getTenderById
+  getTenderById,
+  getCompanyById,
+  getCustomRegistrationTypes,
+  addCustomRegistrationType
 } from '../../src/server/db/index.js';
+import { evaluateVaultReadiness } from '../../src/server/domain/vaultReadiness.js';
 import {
   chunkText,
   ingestKnowledgeDocument,
@@ -276,5 +280,70 @@ describe('Phase 4: Firm Vault (WS5a), Hybrid SQLite RAG (Feature C) & Compliance
     setTenderBidTeam(createdTenderId, []);
     const unassignedReport = await analyzeTenderComplianceGaps(createdTenderId);
     expect(unassignedReport!.gaps.some(g => g.area === 'Bid Team Assignment')).toBe(true);
+  });
+
+  it('syncs structured registrations to legacy columns and auto-hydrates legacy rows on read (V-1)', () => {
+    const saved = upsertCompany({
+      id: 'comp-test-struct',
+      legal_name: 'Structured Firm Pvt Ltd',
+      short_name: 'StructFirm',
+      firm_role: 'own_sister',
+      entity_type: 'pvt_ltd',
+      registrations: [
+        { id: 'r1', authorityKey: 'ntn', authorityLabel: 'NTN (FBR)', regNo: '9988776-5' },
+        { id: 'r2', authorityKey: 'pra', authorityLabel: 'PRA', regNo: 'P-123' },
+        { id: 'r3', authorityKey: 'secp', authorityLabel: 'SECP Incorporation', regNo: '0077889' },
+        {
+          id: 'r4',
+          authorityKey: 'pec',
+          authorityLabel: 'PEC',
+          regNo: '5544',
+          pecCategory: 'C-3',
+          pecCodes: 'CE10, EE11',
+          validUntil: '2026-12-31' // explicit-now
+        }
+      ]
+    });
+    expect(saved.firm_role).toBe('own_sister');
+    expect(saved.entity_type).toBe('pvt_ltd');
+    expect(saved.ntn).toBe('9988776-5');
+    expect(saved.sales_tax_regs).toBe('PRA: P-123');
+    expect(saved.secp_no).toBe('0077889');
+    expect(saved.pec_pseb_regs).toBe('PEC C-3 (CE10, EE11) 5544');
+
+    // Legacy row with empty registrations_json auto-hydrates on read
+    db.prepare("UPDATE companies SET registrations_json = '[]' WHERE id = ?").run('comp-test-struct');
+    const hydrated = getCompanyById('comp-test-struct')!;
+    expect(hydrated.registrations?.some(r => r.authorityKey === 'ntn' && r.regNo === '9988776-5')).toBe(true);
+    expect(hydrated.registrations?.some(r => r.authorityKey === 'pec' && r.pecCategory === 'C-3')).toBe(true);
+  });
+
+  it('persists custom registration types and skips irrelevant PEC/SECP warnings for sole props (V-1)', () => {
+    setAppSetting('vault_custom_reg_types', null);
+    const added = addCustomRegistrationType('AEDB Solar');
+    expect(added.key).toBe('custom_aedb_solar');
+    expect(getCustomRegistrationTypes()).toEqual([{ key: 'custom_aedb_solar', label: 'AEDB Solar' }]);
+
+    const jv = upsertCompany({
+      id: 'comp-test-jv2',
+      legal_name: 'Alphabetically First JV',
+      short_name: 'AA JV',
+      firm_role: 'jv_partner'
+    });
+    const soleProp = upsertCompany({
+      id: 'comp-test-sole',
+      legal_name: 'Zebra Consultants',
+      short_name: 'Zebra',
+      firm_role: 'own_primary',
+      entity_type: 'sole_prop',
+      registered_address: 'Lahore',
+      authorized_signatory_name: 'Ali',
+      registrations: [{ id: 'r1', authorityKey: 'ntn', authorityLabel: 'NTN (FBR)', regNo: '1122334-5' }]
+    });
+    const report = evaluateVaultReadiness([jv, soleProp], [], [], 'C:\\Vault', new Date('2026-12-16'));
+    expect(report.pillars.find(p => p.id === 'company_profile')?.status).toBe('ready');
+    const stat = report.pillars.find(p => p.id === 'statutory_registrations');
+    expect(stat?.missingItems).not.toContain('PEC / PSEB certificate');
+    expect(stat?.missingItems).not.toContain('SECP incorporation');
   });
 });
