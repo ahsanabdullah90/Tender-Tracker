@@ -80,17 +80,6 @@ export function ProposalDraftsList({
                       <Download className="h-3 w-3" /> -WORKING.docx
                     </a>
                   )}
-                  {onExportOneDrive && (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      disabled={busyPack !== null}
-                      onClick={() => onExportOneDrive(d)}
-                    >
-                      <FolderUp className="h-3 w-3" />
-                      {busyPack === `onedrive:${d.id}` ? 'Saving…' : 'Save Pack to OneDrive Folder'}
-                    </Button>
-                  )}
                   {(tender.pipeline_status === 'Won' || tender.pipeline_status === 'Submitted') && (
                     <>
                       <select
@@ -116,6 +105,12 @@ export function ProposalDraftsList({
                 >
                   <Download className="h-3 w-3" /> A4 .xlsx
                 </a>
+              )}
+              {onExportOneDrive && (d.docx_path || d.xlsx_path) && (
+                <Button size="sm" variant="secondary" disabled={busyPack !== null} onClick={() => onExportOneDrive(d)}>
+                  <FolderUp className="h-3 w-3" />
+                  {busyPack === `onedrive:${d.id}` ? 'Saving…' : 'Save Pack to OneDrive Folder'}
+                </Button>
               )}
               <ProposalDraftActions draft={d} onDeleted={onDraftDeleted} />
             </div>

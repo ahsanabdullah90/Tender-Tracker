@@ -274,10 +274,14 @@ describe('Phase 2 Bid Control Center (unit)', () => {
     });
 
     const first = await exportProposalDraftToOneDrive(draft.id);
-    expect(first.exported[0].filename).toBe('Pack 1 Go No-Go - v1.docx');
-    expect(fs.readFileSync(first.exported[0].targetPath, 'utf8')).toBe('operator-edited-working');
+    expect(first.folderPath).toContain('02 Internal Analysis');
+    expect(first.exported[0].filename).toBe('01 Go-No-Go & Compliance - Bidder - v1.docx');
+    expect(fs.readFileSync(first.exported[0].targetPath, 'utf8')).toBe('original');
+    expect(first.exported[1].filename).toBe('01 Go-No-Go & Compliance - Bidder-WORKING.docx');
+    expect(fs.readFileSync(first.exported[1].targetPath, 'utf8')).toBe('operator-edited-working');
 
     const second = await exportProposalDraftToOneDrive(draft.id);
-    expect(second.exported[0].filename).toBe('Pack 1 Go No-Go - v2.docx');
+    expect(second.exported[0].filename).toBe('01 Go-No-Go & Compliance - Bidder - v2.docx');
+    expect(second.exported).toHaveLength(1);
   });
 });

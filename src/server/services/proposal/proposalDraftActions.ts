@@ -134,24 +134,30 @@ function frozenReason(draft: ProposalDraft, files: string[], hashes: Set<string>
   return null;
 }
 
-/** Unchanged copies of the draft's files in the bid folder's `Proposal Drafts/` (an edited copy is left alone). */
+/**
+ * Unchanged copies of the draft's files in `02 Internal Analysis/`, `04 Submission Package/`,
+ * or legacy `Proposal Drafts/` (an edited copy is left alone; `Frozen-*` and `Evidence/` are never touched).
+ */
 function oneDriveCopies(tenderId: string, hashes: Set<string>): string[] {
-  let dir: string | null = null;
+  let folder: string | null = null;
   try {
-    const folder = ports.bidFolderPath(tenderId);
-    dir = folder ? path.join(folder, 'Proposal Drafts') : null;
+    folder = ports.bidFolderPath(tenderId);
   } catch (err) {
     reportIgnoredError('ProposalDraftActions', err);
   }
-  if (!dir || !fs.existsSync(dir)) return [];
+  if (!folder) return [];
   const copies: string[] = [];
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (!entry.isFile()) continue;
-    const candidate = path.join(dir, entry.name);
-    try {
-      if (hashes.has(sha256File(candidate))) copies.push(candidate);
-    } catch (err) {
-      reportIgnoredError('ProposalDraftActions', err);
+  for (const sub of ['02 Internal Analysis', '04 Submission Package', 'Proposal Drafts']) {
+    const dir = path.join(folder, sub);
+    if (!fs.existsSync(dir)) continue;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (!entry.isFile()) continue;
+      const candidate = path.join(dir, entry.name);
+      try {
+        if (hashes.has(sha256File(candidate))) copies.push(candidate);
+      } catch (err) {
+        reportIgnoredError('ProposalDraftActions', err);
+      }
     }
   }
   return copies;
