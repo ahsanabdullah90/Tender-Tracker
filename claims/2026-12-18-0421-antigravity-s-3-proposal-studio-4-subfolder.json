@@ -16,9 +16,9 @@
     "tests/unit/proposal-studio",
     "tests/api/proposal-draft-actions"
   ],
-  "state": "working",
+  "state": "waiting",
   "startedAt": "2026-12-18T04:21:13Z",
-  "heartbeatAt": "2026-12-18T04:21:13Z",
+  "heartbeatAt": "2026-12-18T04:37:01Z",
   "link": "",
   "takenOverFrom": null
 }
