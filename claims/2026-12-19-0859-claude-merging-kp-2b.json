@@ -1,0 +1,16 @@
+{
+  "id": "2026-12-19-0859-claude-merging-kp-2b",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "merging KP-2b",
+  "branch": "merge-lock",
+  "worktree": ".worktrees/merge-lock",
+  "areas": [
+    "main-merge"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-19T08:59:31Z",
+  "heartbeatAt": "2026-12-19T08:59:31Z",
+  "link": "",
+  "takenOverFrom": null
+}
