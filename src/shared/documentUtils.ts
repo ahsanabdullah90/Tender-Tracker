@@ -32,6 +32,22 @@ export function isTemplateDossierLabel(label?: string | null): boolean {
   return /^template(?:\s+\d+)?$/i.test(label?.trim() || '');
 }
 
+/**
+ * Removes, in place, the old template \"Tender Notice\" links from a file list once the list holds a file of its own.
+ * Returns how many were removed.
+ */
+export function dropTemplateNoticeLinks(dossiers: { originalUrl?: string | null }[]): number {
+  if (countRealDossiers(dossiers) === 0) return 0;
+  let removed = 0;
+  for (let i = dossiers.length - 1; i >= 0; i--) {
+    if (isSppraTemplateNoticeLink(dossiers[i].originalUrl)) {
+      dossiers.splice(i, 1);
+      removed++;
+    }
+  }
+  return removed;
+}
+
 /** Number of stored files that are the tender's own, leaving out old template "Tender Notice" links. */
 export function countRealDossiers(dossiers: ReadonlyArray<{ originalUrl?: string | null }>): number {
   return dossiers.filter(d => !isSppraTemplateNoticeLink(d?.originalUrl)).length;

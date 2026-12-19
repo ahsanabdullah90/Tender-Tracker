@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { DocumentQueueStatus, Tender } from '../../../shared/types';
 import { isDetailPageDiscoveryUrl } from '../../../shared/detailDiscovery';
-import { isDirectDocumentUrl } from '../../../shared/documentUtils';
+import { countRealDossiers, isDirectDocumentUrl } from '../../../shared/documentUtils';
 import { getPktDateKey } from '../../../shared/pktDate';
 import { asList } from '../../utils/format';
 
@@ -235,7 +235,7 @@ export function getTenderDocProcessingState(
 
 /** True when an opened tender has no saved files yet, is not Passed/failed/complete, and has a fetchable attachment or detail page. */
 export function hasAutoFetchableDocuments(t: Tender): boolean {
-  if (asList(t.cached_dossiers).length > 0) return false;
+  if (countRealDossiers(asList(t.cached_dossiers)) > 0) return false;
   if (t.pipeline_status === 'Passed' || t.doc_fetch_status === 'failed' || t.doc_fetch_status === 'complete') {
     return false;
   }

@@ -6,12 +6,17 @@ import {
   getTenderById,
   updateTenderFields,
   refreshTenderDocFetchStatus,
-  reconcileStaleTenderDocFetchStatuses
+  reconcileStaleTenderDocFetchStatuses,
+  backfillExistingTenderDocumentJobs,
+  getJobsForTender
 } from '../../src/server/db/index.js';
+import { hasAutoFetchableDocuments } from '../../src/client/components/inbox/detailHelpers.js';
+import type { Tender } from '../../src/shared/types.js';
 import { relabelTemplateDossier } from '../../src/server/services/dossierLabel.js';
 import { buildSppraDownloadUrl, isSppraTemplateNoticeUrl } from '../../src/server/services/sppraClient.js';
 import {
   countRealDossiers,
+  dropTemplateNoticeLinks,
   isSppraTemplateNoticeLink,
   isTemplateDossierLabel
 } from '../../src/shared/documentUtils.js';
@@ -65,6 +70,15 @@ describe('KP and Sindh EPADS documents: old "Tender Notice" link is not a file',
     expect(isSppraTemplateNoticeLink(undefined)).toBe(false);
   });
 
+  it('drops the old Tender Notice link once a real file is stored, and only then', () => {
+    const withReal = [dossier('Tender Notice', NOTICE_URL, 'n6'), dossier('Bidding Document', REAL_URL, 'r6')];
+    expect(dropTemplateNoticeLinks(withReal)).toBe(1);
+    expect(withReal.map(d => d.label)).toEqual(['Bidding Document']);
+    const noticeOnly = [dossier('Tender Notice', NOTICE_URL, 'n7')];
+    expect(dropTemplateNoticeLinks(noticeOnly)).toBe(0);
+    expect(noticeOnly.length).toBe(1);
+  });
+
   it("counts only the tender's own files", () => {
     expect(countRealDossiers([{ originalUrl: NOTICE_URL }])).toBe(0);
     expect(countRealDossiers([{ originalUrl: NOTICE_URL }, { originalUrl: REAL_URL }])).toBe(1);
@@ -114,6 +128,40 @@ describe('KP and Sindh EPADS documents: old "Tender Notice" link is not a file',
       expect(reset).toContain(noticeOnly);
       expect(getTenderById(real)?.doc_fetch_status).toBe('complete');
       expect(reset).not.toContain(real);
+    });
+
+    it('the start-up backfill queues a detail fetch for a notice-only tender, but not one with its own file', () => {
+      const KP_PAGE = 'https://portalkp.eprocure.gov.pk/#/?tender=EPADS-K-26120804234&pdid=639287';
+      const noticeOnly = tenderWith('KP notice only', [dossier('Tender Notice', NOTICE_URL, 'n4')]);
+      const real = tenderWith('KP real file', [dossier('Standard Bidding Document', REAL_URL, 'r4')]);
+      for (const id of [noticeOnly, real]) {
+        db.prepare(
+          `UPDATE tenders SET portal_id = 'kppra', direct_url = ?, pipeline_status = 'New Opportunity', doc_fetch_status = 'none' WHERE id = ?`
+        ).run(KP_PAGE, id);
+      }
+      expect(backfillExistingTenderDocumentJobs()).toBe(1);
+      expect(getJobsForTender(noticeOnly).length).toBe(1);
+      expect(getJobsForTender(real).length).toBe(0);
+    });
+
+    it('the Detail pane auto-fetches a notice-only KP tender but not one with its own file', () => {
+      const base = {
+        pipeline_status: 'New Opportunity',
+        doc_fetch_status: 'none',
+        portal_id: 'kppra',
+        direct_url: 'https://portalkp.eprocure.gov.pk/#/?tender=EPADS-K-1&pdid=639287',
+        attachment_urls: []
+      };
+      const noticeOnly = {
+        ...base,
+        cached_dossiers: [dossier('Tender Notice', NOTICE_URL, 'n5')]
+      } as unknown as Tender;
+      const real = {
+        ...base,
+        cached_dossiers: [dossier('Standard Bidding Document', REAL_URL, 'r5')]
+      } as unknown as Tender;
+      expect(hasAutoFetchableDocuments(noticeOnly)).toBe(true);
+      expect(hasAutoFetchableDocuments(real)).toBe(false);
     });
   });
 });

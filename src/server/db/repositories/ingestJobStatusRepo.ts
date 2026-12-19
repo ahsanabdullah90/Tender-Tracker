@@ -5,7 +5,7 @@ import type { ActiveDocumentJobView } from '../../../shared/backgroundTasks.js';
 import { countRealDossiers } from '../../../shared/documentUtils.js';
 
 /** Own files in a stored `cached_dossiers` JSON (an old "Tender Notice" template link is not one). */
-function realDossierCount(json: string | null | undefined): number {
+export function realDossierCount(json: string | null | undefined): number {
   return countRealDossiers(safeJsonParse<{ originalUrl?: string | null }[]>(json ?? null, []));
 }
 

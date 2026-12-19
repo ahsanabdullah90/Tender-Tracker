@@ -11,6 +11,7 @@ import {
   isImageUrl,
   isCorrigendumUrlOrLabel,
   countRealDossiers,
+  dropTemplateNoticeLinks,
   MAX_DOCUMENTS_PER_TENDER
 } from '../../shared/documentUtils.js';
 import { Tender, CachedDossier } from '../../shared/types.js';
@@ -203,6 +204,8 @@ async function runFetchDocumentsForTender(
       }
     });
 
+    // The old shared template "Tender Notice" link is dropped once the tender has a file of its own (KP-2b).
+    dropTemplateNoticeLinks(dossiers);
     // Save the document list first, reconcile queue jobs, then read documents through the shared rules (B3).
     updateTenderFields(tender.id, { cached_dossiers: dossiers });
     if (newlyFetched > 0) {

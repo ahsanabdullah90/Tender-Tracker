@@ -22,6 +22,7 @@ export { isDetailPageDiscoveryUrl };
 
 import {
   refreshTenderDocFetchStatus,
+  realDossierCount,
   DETAIL_REFRESH_LABEL,
   type IngestJob,
   type IngestJobStatus
@@ -339,7 +340,7 @@ function collectRowDocumentUrls(directUrl?: string | null, attachmentUrlsRaw?: s
 /**
  * Idempotent startup repair (docs/14 P1-1): queues document jobs for New Opportunity tenders that
  * have a direct document URL, stored attachment_urls, or a supported dedicated detail page URL, no
- * cached dossiers yet, and doc_fetch_status = 'none' (including rows the status reconcile just reset).
+ * own cached file yet (the old template "Tender Notice" link does not count), and doc_fetch_status = 'none' (including rows the status reconcile just reset).
  * Runs in one transaction (DA-10). `onlyIds` limits it to those tenders (the startup run passes the
  * rows the status reconcile just reset, so it no longer scans every tender at each boot).
  * Returns how many tenders had jobs queued.
@@ -352,14 +353,21 @@ export function backfillExistingTenderDocumentJobs(
   return database.transaction(() => backfillTenderDocumentJobsInTx(database, onlyIds))();
 }
 
-type BackfillRow = { id: string; portal_id: string; direct_url: string | null; attachment_urls?: string | null };
+type BackfillRow = {
+  id: string;
+  portal_id: string;
+  direct_url: string | null;
+  attachment_urls?: string | null;
+  cached_dossiers?: string | null;
+};
 
 function backfillTenderDocumentJobsInTx(database: Database.Database, onlyIds?: readonly string[]): number {
   const where = `pipeline_status = 'New Opportunity'
       AND COALESCE(doc_fetch_status, 'none') = 'none'
-      AND (cached_dossiers IS NULL OR cached_dossiers = '[]')`;
+      AND (cached_dossiers IS NULL OR cached_dossiers = '[]'
+        OR (cached_dossiers LIKE '%downloadportalfilebyguid%' AND cached_dossiers LIKE '%Tender%Notice%'))`;
   const select = database.prepare(
-    `SELECT id, portal_id, direct_url, attachment_urls FROM tenders WHERE ${where}${onlyIds ? ' AND id = ?' : ''}`
+    `SELECT id, portal_id, direct_url, attachment_urls, cached_dossiers FROM tenders WHERE ${where}${onlyIds ? ' AND id = ?' : ''}`
   );
   const rows: BackfillRow[] = onlyIds
     ? onlyIds.flatMap(id => select.all(id) as BackfillRow[])
@@ -367,6 +375,8 @@ function backfillTenderDocumentJobsInTx(database: Database.Database, onlyIds?: r
 
   let tendersQueued = 0;
   for (const row of rows) {
+    // A list holding only the old template Tender Notice link has no file of its own (KP-2b).
+    if (realDossierCount(row.cached_dossiers) > 0) continue;
     const urls = collectRowDocumentUrls(row.direct_url, row.attachment_urls);
     const jobsToQueue: EnqueueJobInput[] =
       urls.length > 0
