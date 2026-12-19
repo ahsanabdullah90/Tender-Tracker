@@ -22,6 +22,16 @@ export function isBppraDetailDiscoveryUrl(url: string): boolean {
   return /bpptwo\.vdc\.services:9446\/+Reports\/.+[?&]id=\d+/i.test(url);
 }
 
+/**
+ * Federal EPADS tender page (`epads.gov.pk/opportunities/federal/procurements/<id>`). The listing row has
+ * no files; the page embeds the bidding-document (`sbd`) page that links the bidding document and annexures.
+ */
+export function isEpadsFederalDetailDiscoveryUrl(url: string, portalId?: string | null): boolean {
+  if (!isHttpUrl(url) || isDirectDocumentUrl(url)) return false;
+  if (portalId && portalId !== 'epads_federal') return false;
+  return /^https?:\/\/(?:www\.)?epads\.gov\.pk\/opportunities\/federal\/procurements\/\d+\/?(?:[?#].*)?$/i.test(url);
+}
+
 const BRIGHTSPYRE_NON_DETAIL_SLUGS = /^(?:search|category|categories|alert|alerts|saved|applied|post|create)$/i;
 
 export function isBrightspyreDetailDiscoveryUrl(url: string, portalId?: string | null): boolean {
@@ -108,6 +118,7 @@ export function isDetailPageDiscoveryUrl(url?: string | null, portalId?: string 
   if (isEpmsDetailDiscoveryUrl(url, portalId)) return true;
   if (isFdeDetailDiscoveryUrl(url)) return true;
   if (portalId === 'bppra' && isBppraDetailDiscoveryUrl(url)) return true;
+  if (isEpadsFederalDetailDiscoveryUrl(url, portalId)) return true;
   if (isBrightspyreDetailDiscoveryUrl(url, portalId)) return true;
   if (isTenderServicesDetailDiscoveryUrl(url, portalId)) return true;
   if (isUndpDetailDiscoveryUrl(url, portalId)) return true;
