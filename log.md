@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-19T18:54:19Z claim Claude `2026-12-19-1854-claude-dr-1-stored-document-state-per-t`: DR-1 stored document state per tender (branch w3/dr-1) [src/server/db/schema.ts, src/server/db/repositories/ingestJobsRepo.ts, src/shared/types.ts, src/server/services/documentFetch]
 - 2026-12-19T18:54:04Z claim Claude `2026-12-19-1853-claude-b-2-stop-unrelated-generic-title`: B-2 stop unrelated generic-title tenders merging across portals (branch w1/b-2) [services/deduplicator.ts, tests/unit/deduplicator.test.ts, docs/16]
 - 2026-12-19T18:52:59Z claim Claude `2026-12-19-1852-claude-kp-3-live-re-fetch-of-2-tenders`: KP-3 live re-fetch of 2 tenders (branch merge-lock) [main-merge]
 - 2026-12-19T09:12:01Z release Claude `2026-12-19-0859-claude-merging-kp-2b`: merging KP-2b (branch merge-lock)
