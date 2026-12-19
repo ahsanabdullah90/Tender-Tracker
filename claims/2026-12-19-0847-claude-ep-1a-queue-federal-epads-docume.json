@@ -1,0 +1,18 @@
+{
+  "id": "2026-12-19-0847-claude-ep-1a-queue-federal-epads-docume",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "EP-1a queue federal EPADS documents",
+  "branch": "w2/ep-1a",
+  "worktree": ".worktrees/w2-ep-1a",
+  "areas": [
+    "src/shared/detailDiscovery.ts",
+    "tests/unit",
+    "docs/05-portals-and-scraping.md"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-19T08:47:55Z",
+  "heartbeatAt": "2026-12-19T08:47:55Z",
+  "link": "",
+  "takenOverFrom": null
+}
