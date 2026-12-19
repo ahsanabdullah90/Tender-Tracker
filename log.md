@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-19T09:11:48Z release Claude `2026-12-19-0856-claude-kp-2b-backfill-counts-real-files`: KP-2b backfill counts real files; drop old Tender Notice link (branch w2/kp-2b)
 - 2026-12-19T08:59:35Z claim Claude `2026-12-19-0859-claude-merging-kp-2b`: merging KP-2b (branch merge-lock) [main-merge]
 - 2026-12-19T08:56:58Z claim Claude `2026-12-19-0856-claude-kp-2b-backfill-counts-real-files`: KP-2b backfill counts real files; drop old Tender Notice link (branch w2/kp-2b) [src/server/db/repositories/ingestJobsRepo.ts, src/server/scrapers/tenderAnalysis.ts, src/client/components/inbox, tests/scraper/kp-sindh-epads-documents.test.ts]
 - 2026-12-19T08:56:25Z release Claude `2026-12-19-0849-claude-merging-ep-1a`: merging EP-1a (branch merge-lock)
