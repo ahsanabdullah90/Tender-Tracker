@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-19T08:47:10Z release Claude `2026-12-19-0839-claude-merging-kp-2`: merging KP-2 (branch merge-lock)
 - 2026-12-19T08:46:57Z release Claude `2026-12-19-0832-claude-kp-2-kp-sindh-epads-document-lab`: KP-2 KP/Sindh EPADS document labels and re-fetch (branch w2/kp-2)
 - 2026-12-19T08:39:28Z claim Claude `2026-12-19-0839-claude-merging-kp-2`: merging KP-2 (branch merge-lock) [main-merge]
 - 2026-12-19T08:32:58Z claim Claude `2026-12-19-0832-claude-kp-2-kp-sindh-epads-document-lab`: KP-2 KP/Sindh EPADS document labels and re-fetch (branch w2/kp-2) [src/server/scrapers/adapters/kppraAdapter.ts, src/server/scrapers/adapters/sppraAdapter.ts, tests/scraper, docs/05-portals-and-scraping.md]
