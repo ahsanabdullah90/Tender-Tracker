@@ -27,6 +27,7 @@ import {
 } from '../domain/trackMatcher.js';
 import { embedTextToBlobAsync, buildTenderEmbeddingText } from '../domain/embeddingService.js';
 import { canRunHeavyNetworkTask, type NetworkMonitor } from '../services/networkMonitor.js';
+import { countRealDossiers } from '../../shared/documentUtils.js';
 import { deriveDossierLabel } from '../services/dossierManager.js';
 import { UPFRONT_MAX_DOCS, hasUpfrontTime, noteDeferredDocuments } from '../services/ingestBudget.js';
 import type { CrawlerPorts } from './crawlerDeps.js';
@@ -371,7 +372,7 @@ export async function processAndSaveTender(
   const docFetchStatus =
     toQueue.length > 0 || shouldQueueDetailDiscover
       ? 'pending'
-      : upfront.dossiers.length > 0
+      : countRealDossiers(upfront.dossiers) > 0
         ? 'complete'
         : upfront.failedUrls.length > 0
           ? 'failed'

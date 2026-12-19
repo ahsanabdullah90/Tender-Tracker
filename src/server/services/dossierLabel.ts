@@ -1,8 +1,31 @@
 import path from 'path';
-import { safeDecodeURIComponent, isCorrigendumLabel, isGenericDossierLabel } from '../../shared/documentUtils.js';
+import {
+  safeDecodeURIComponent,
+  isCorrigendumLabel,
+  isGenericDossierLabel,
+  isTemplateDossierLabel
+} from '../../shared/documentUtils.js';
 import { formatDocTypeDisplayLabel, inferDocType } from './dossierStore.js';
+import { parseContentDispositionFilename } from './dossierNaming.js';
 import { parseSppraDownloadUrl } from './sppraClient.js';
 import { parseUndpSharepointDownloadUrl } from './undpSharepointClient.js';
+
+/**
+ * The KP and Sindh portals publish many bidding documents under the label "Template". Once the file
+ * is downloaded, its real file name (from the download headers) is the better label; with no name,
+ * "Bidding Document". Any other label is returned unchanged.
+ */
+export function relabelTemplateDossier(label: string, contentDisposition?: string): string {
+  if (!isTemplateDossierLabel(label)) return label;
+  const index = label.trim().match(/\d+$/)?.[0];
+  const realName = parseContentDispositionFilename(contentDisposition)
+    .replace(/\.[a-z0-9]{2,5}$/i, '')
+    .replace(/_+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (realName.length > 2) return realName;
+  return index ? `Bidding Document ${index}` : 'Bidding Document';
+}
 
 /**
  * Derives a human-readable document label from a remote URL.

@@ -10,6 +10,33 @@ const GENERIC_DOSSIER_LABEL_RE =
   /^(?:bidding document|tender document|document|notice|tender notice|tender notice image)(?:\s+\d+)?$/i;
 export const MAX_DOCUMENTS_PER_TENDER = 10;
 
+/**
+ * True for the "Tender Notice" link older Sindh/KP scans built from the listing's shared template
+ * document ID (a synthetic `downloadportalfilebyguid` URL named "Tender Notice"). It is not the
+ * tender's own file, so it must not make a tender count as having documents.
+ */
+export function isSppraTemplateNoticeLink(url?: string | null): boolean {
+  if (!url || !/downloadportalfilebyguid/i.test(url)) return false;
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase();
+    if (host !== 'eprocure.gov.pk' && !host.endsWith('.eprocure.gov.pk')) return false;
+    return parsed.searchParams.get('name')?.trim() === 'Tender Notice';
+  } catch {
+    return false;
+  }
+}
+
+/** True for the portal's placeholder label "Template" (or "Template 2") on a bidding document. */
+export function isTemplateDossierLabel(label?: string | null): boolean {
+  return /^template(?:\s+\d+)?$/i.test(label?.trim() || '');
+}
+
+/** Number of stored files that are the tender's own, leaving out old template "Tender Notice" links. */
+export function countRealDossiers(dossiers: ReadonlyArray<{ originalUrl?: string | null }>): number {
+  return dossiers.filter(d => !isSppraTemplateNoticeLink(d?.originalUrl)).length;
+}
+
 export function isCorrigendumUrlOrLabel(textOrUrl?: string | null): boolean {
   if (!textOrUrl) return false;
   const decoded = safeDecodeURIComponent(textOrUrl);

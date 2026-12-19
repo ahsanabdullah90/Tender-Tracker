@@ -10,7 +10,7 @@ import {
 } from '../../shared/documentUtils.js';
 import { DOSSIERS_DIR, getTenderById } from '../db/index.js';
 import { getPortalFileCode, saveTenderDocument } from './dossierStore.js';
-import { deriveDossierLabel } from './dossierLabel.js';
+import { deriveDossierLabel, relabelTemplateDossier } from './dossierLabel.js';
 
 export { deriveDossierLabel };
 import {
@@ -127,7 +127,7 @@ export async function downloadAndCacheDossier(
       portalCode: portalId ? getPortalFileCode(portalId) : undefined,
       referenceNo,
       title,
-      label: effectiveLabel,
+      label: relabelTemplateDossier(effectiveLabel, cdHeader),
       originalUrl: remoteUrl,
       originalName: remoteBasename,
       contentDisposition: cdHeader,

@@ -10,6 +10,7 @@ import {
   isDirectDocumentUrl,
   isImageUrl,
   isCorrigendumUrlOrLabel,
+  countRealDossiers,
   MAX_DOCUMENTS_PER_TENDER
 } from '../../shared/documentUtils.js';
 import { Tender, CachedDossier } from '../../shared/types.js';
@@ -100,7 +101,7 @@ async function runFetchDocumentsForTender(
   const portalCode = getPortalFileCode(tender.portal_id);
   let newlyFetched = 0;
 
-  if (!options.forceRefresh && dossiers.length > 0) {
+  if (!options.forceRefresh && countRealDossiers(dossiers) > 0) {
     markDocumentJobsDoneForUrls(tender.id, Array.from(cachedUrls), { includeDetailDiscover: true });
     const derived = refreshTenderDocFetchStatus(tender.id);
     if (derived === 'none') {
@@ -215,7 +216,7 @@ async function runFetchDocumentsForTender(
     if (hasAttachmentFailures && (derivedStatus === 'complete' || derivedStatus === 'none')) {
       const hasClientDoc = dossiers.some(d => d.clientDocument !== false);
       setTenderProvenance(tender.id, { doc_fetch_status: hasClientDoc ? 'partial' : 'failed' });
-    } else if (derivedStatus === 'none' && dossiers.length > 0) {
+    } else if (derivedStatus === 'none' && countRealDossiers(dossiers) > 0) {
       setTenderProvenance(tender.id, { doc_fetch_status: 'complete' });
     }
 

@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { DOSSIERS_DIR } from '../db/connection.js';
-import { safeDecodeURIComponent } from '../../shared/documentUtils.js';
+import { safeDecodeURIComponent, isTemplateDossierLabel } from '../../shared/documentUtils.js';
 import { getMimeTypeFromExt, inferDocType, resolveSafeSubdir } from '../domain/fileUtils.js';
 import { readsLikeWords } from '../domain/bidFolderNaming.js';
 import { getTenderById } from '../db/repositories/tendersRepo.js';
@@ -101,6 +101,9 @@ export function saveTenderDocument(
       return {
         ...exactHashMatch,
         originalUrl: exactHashMatch.originalUrl || meta.originalUrl || '',
+        ...(isTemplateDossierLabel(exactHashMatch.label) && meta.label && !isTemplateDossierLabel(meta.label)
+          ? { label: meta.label }
+          : {}),
         ...(meta.clientDocument !== undefined ? { clientDocument: meta.clientDocument } : {})
       };
     }

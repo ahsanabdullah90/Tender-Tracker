@@ -3,6 +3,7 @@ import { reportNetworkOutcome, PASSIVE_SLOW_DOC_MS } from './networkMonitor.js';
 import { createSslTolerantDispatcher, fetchWithDispatcher } from '../domain/tlsTransport.js';
 import { isHtmlContent, withDownloadMeta, type DownloadedBuffer } from '../domain/fileUtils.js';
 import { asErrorLike, httpStatusError, type ErrorLike } from '../../shared/errors.js';
+import { isSppraTemplateNoticeLink } from '../../shared/documentUtils.js';
 import { isForeignEpadsFile } from '../domain/sppraFileOwnership.js';
 
 const SPPRA_API_BASE = 'https://apiprd.eprocure.gov.pk';
@@ -257,7 +258,7 @@ export function isSppraDownloadUrl(rawUrl: string): boolean {
  * Published documents carry their own labels, so this label marks only those links.
  */
 export function isSppraTemplateNoticeUrl(rawUrl: string): boolean {
-  return parseSppraDownloadUrl(rawUrl)?.label === 'Tender Notice';
+  return isSppraTemplateNoticeLink(rawUrl);
 }
 
 /**

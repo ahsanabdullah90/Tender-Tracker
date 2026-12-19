@@ -2,6 +2,12 @@ import crypto from 'crypto';
 import type Database from 'better-sqlite3';
 import { db, safeJsonParse } from '../connection.js';
 import type { ActiveDocumentJobView } from '../../../shared/backgroundTasks.js';
+import { countRealDossiers } from '../../../shared/documentUtils.js';
+
+/** Own files in a stored `cached_dossiers` JSON (an old "Tender Notice" template link is not one). */
+function realDossierCount(json: string | null | undefined): number {
+  return countRealDossiers(safeJsonParse<{ originalUrl?: string | null }[]>(json ?? null, []));
+}
 
 export const DETAIL_REFRESH_LABEL = '__detail_refresh__';
 
@@ -138,7 +144,10 @@ export function reconcileStaleTenderDocFetchStatuses(resetToNone?: string[]): nu
     SELECT id, COALESCE(doc_fetch_status, 'none') AS doc_fetch_status, cached_dossiers
     FROM tenders
     WHERE COALESCE(doc_fetch_status, 'none') IN ('pending', 'none')
-       OR (doc_fetch_status = 'complete' AND COALESCE(cached_dossiers, '[]') IN ('', '[]'))
+       OR (doc_fetch_status = 'complete' AND (
+            COALESCE(cached_dossiers, '[]') IN ('', '[]')
+            OR (cached_dossiers LIKE '%downloadportalfilebyguid%' AND cached_dossiers LIKE '%Tender%Notice%')
+          ))
   `
     )
     .all() as { id: string; doc_fetch_status: string; cached_dossiers: string }[];
@@ -149,18 +158,14 @@ export function reconcileStaleTenderDocFetchStatuses(resetToNone?: string[]): nu
   const tx = db.transaction(() => {
     for (const row of candidates) {
       const summary = getJobSummaryForTender(row.id);
-      const dossiers = safeJsonParse<unknown[]>(row.cached_dossiers, []);
+      const ownFiles = realDossierCount(row.cached_dossiers);
       let expected: DocFetchStatus;
       if (summary.total === 0) {
-        expected = dossiers.length > 0 ? 'complete' : 'none';
+        expected = ownFiles > 0 ? 'complete' : 'none';
       } else {
         const derived = deriveDocFetchStatus(summary);
         expected =
-          derived === 'none' && dossiers.length > 0
-            ? 'complete'
-            : derived === 'complete' && dossiers.length === 0
-              ? 'none'
-              : derived;
+          derived === 'none' && ownFiles > 0 ? 'complete' : derived === 'complete' && ownFiles === 0 ? 'none' : derived;
       }
       if (expected !== row.doc_fetch_status) {
         reconciled += setStatus.run(expected, row.id).changes;
@@ -234,7 +239,7 @@ export function refreshTenderDocFetchStatus(tenderId: string, database: Database
   if (status === 'complete' || status === 'none') {
     const row = database.prepare('SELECT cached_dossiers FROM tenders WHERE id = ?').get(tenderId) as
       { cached_dossiers: string | null } | undefined;
-    status = safeJsonParse<unknown[]>(row?.cached_dossiers ?? null, []).length > 0 ? 'complete' : 'none';
+    status = realDossierCount(row?.cached_dossiers) > 0 ? 'complete' : 'none';
   }
   database.prepare('UPDATE tenders SET doc_fetch_status = ? WHERE id = ?').run(status, tenderId);
   return status;

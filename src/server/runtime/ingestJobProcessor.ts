@@ -13,6 +13,7 @@ import {
   setTenderProvenance,
   hasTenderExtractedText
 } from '../db/repositories/tendersRepo.js';
+import { countRealDossiers } from '../../shared/documentUtils.js';
 import { deriveDossierLabel } from '../services/dossierManager.js';
 import { isSppraDownloadUrl } from '../services/sppraClient.js';
 import { cachedDossierExists, readCachedDossier, upgradeDossierDocTypeIfNeeded } from '../services/dossierStore.js';
@@ -76,7 +77,7 @@ export async function processJob(
       if (res.hasAttachmentFailures && (nextStatus === 'complete' || nextStatus === 'none')) {
         const hasClientDoc = res.dossiers.some(d => d.clientDocument !== false);
         setTenderProvenance(tender.id, { doc_fetch_status: hasClientDoc ? 'partial' : 'failed' });
-      } else if (nextStatus === 'none' && res.dossiers.length > 0) {
+      } else if (nextStatus === 'none' && countRealDossiers(res.dossiers) > 0) {
         setTenderProvenance(tender.id, { doc_fetch_status: 'complete' });
       }
       return { outcome: 'completed', visibleChange: wasReady };
