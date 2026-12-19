@@ -16,6 +16,7 @@ Last updated: 2026-12-18 (version 1.9.0)
 - **Agent work board:** every coding agent claims its folders before editing; two agents cannot hold the same files; mirrored to the Notion "Agents at work" table (`docs/11`).
 
 ## Planned
+- **B-2 (duplicate check fix, 20 Dec):** on branch `w1/b-2`, awaiting merge: two unrelated tenders with a short generic title ("Procurement of IT Equipment") no longer merge across portals, which had put an AJK file on a BPPRA tender. Removing the wrong file from live data still needs a safety copy and the owner's yes.
 
 - **EP-1 Federal EPADS portal (merged 2026-12-18):** `epads_federal` added next to EPMS with document download and EPADS-number dedupe; run both federal boards for 1-2 weeks of yield and duplicate comparison before deciding EPMS's future.
 

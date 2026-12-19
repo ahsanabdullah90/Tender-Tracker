@@ -10,6 +10,8 @@ This document tracks **open work and active operational monitoring**. All histor
 
 The short version of this list is the root [`STATUS.md`](../STATUS.md); keep both in step.
 
+- **B-2 (20 Dec):** short generic titles from different organisations no longer merge across portals (`DED-9`); on branch `w1/b-2`, awaiting merge. Still open: remove the AJK file and "Also listed on" link from live tender TSE-2627121231861 (safety copy, Auditor pass, owner's yes) and let the AJK tender be found again on its next scan.
+
 **Open now (code & follow-ups):**
 
 - **EP-1 (federal EPADS portal, merged 2026-12-18):** run both federal boards 1-2 weeks, then report EPADS-only count, duplicates and any wrong merge; decide whether EPMS stays a full source.

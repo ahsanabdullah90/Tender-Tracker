@@ -411,3 +411,61 @@ describe('areOrganizationsEquivalent (agency acronym aliases)', () => {
     expect(areOrganizationsEquivalent('PSDF', 'PSDA')).toBe(false);
   });
 });
+
+describe('Short generic titles from different organisations stay separate (DED-9, B-2)', () => {
+  beforeEach(() => {
+    initDatabase();
+    db.prepare('DELETE FROM tenders').run();
+    db.prepare(
+      `
+      INSERT INTO tenders (id, canonical_id, portal_id, portal_name, reference_no, title, organization, direct_url, closing_date, ingestion_status)
+      VALUES ('bppra-it', 'bppra-it', 'bppra', 'Balochistan BPPRA', 'TSE-2627121231861', 'PROCUREMENT OF IT EQUIPMENT',
+        'Science And IT Department Department: Science And Information Technology District: Quetta', 'https://bpptwo.example/1',
+        '${daysFromNow(9, 6)}', 'ready')
+    `
+    ).run();
+  });
+
+  it('does not merge another province\'s "Procurement of IT Equipment" with a nearby deadline', () => {
+    const match = findCanonicalMatch({
+      title: 'Procurement of IT Equipment',
+      organization: 'Social Welfare, Women Development Department Muzaffarabad',
+      closingDate: daysFromNow(9, 9),
+      portalId: 'ajk_ppra'
+    });
+    expect(match.isDuplicate).toBe(false);
+  });
+
+  it('does not merge an undated agency copy of a generic title either', () => {
+    const match = findCanonicalMatch({
+      title: 'Procurement of IT Equipment',
+      organization: 'Social Welfare Department Muzaffarabad',
+      closingDate: null,
+      portalId: 'ajk_ppra'
+    });
+    expect(match.isDuplicate).toBe(false);
+  });
+
+  it('still merges the same generic title when the organisation agrees', () => {
+    const match = findCanonicalMatch({
+      title: 'Procurement of IT Equipment',
+      organization: 'Science And IT Department Quetta',
+      closingDate: daysFromNow(9, 7),
+      portalId: 'ajk_ppra'
+    });
+    expect(match.isDuplicate).toBe(true);
+    expect(match.matchedTenderId).toBe('bppra-it');
+  });
+
+  it('still merges through a shared reference number whatever the title', () => {
+    const match = findCanonicalMatch({
+      referenceNo: 'TSE-2627121231861',
+      title: 'Procurement of IT Equipment',
+      organization: 'Social Welfare Department Muzaffarabad',
+      closingDate: daysFromNow(9, 9),
+      portalId: 'ajk_ppra'
+    });
+    expect(match.isDuplicate).toBe(true);
+    expect(match.tier).toBe('reference');
+  });
+});
