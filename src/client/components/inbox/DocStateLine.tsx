@@ -9,8 +9,16 @@ import { formatDateTime } from '../../utils/format';
  */
 export function DocStateLine({ tender }: { tender: Tender }) {
   const state = tender.doc_state;
-  if (state !== 'no_files_published' && state !== 'needs_sign_in' && state !== 'retrying') return null;
-  const warn = state !== 'no_files_published';
+  if (
+    state !== 'no_files_published' &&
+    state !== 'not_checked' &&
+    state !== 'needs_sign_in' &&
+    state !== 'portal_blocked' &&
+    state !== 'retrying'
+  ) {
+    return null;
+  }
+  const warn = state === 'needs_sign_in' || state === 'portal_blocked' || state === 'retrying';
   const Icon = warn ? TriangleAlert : Info;
   const next = state === 'retrying' ? formatDateTime(tender.doc_next_try_at) : '';
   return (

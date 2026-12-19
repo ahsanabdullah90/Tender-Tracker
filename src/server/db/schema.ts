@@ -23,7 +23,7 @@ import { BID_CONTROL_MIGRATIONS } from './schemaBidControlMigrations.js';
 import { ELIGIBILITY_MIGRATIONS } from './schemaEligibilityMigrations.js';
 import { RELATIVE_PATH_MIGRATIONS } from './schemaRelativePathMigrations.js';
 import { DOC_STATE_MIGRATIONS } from './schemaDocStateMigrations.js';
-import { backfillMissingDocStates } from './repositories/docStateRepo.js';
+import { recomputeOpenDocStates } from './repositories/docStateRepo.js';
 export { seedPortalHealth } from './seeders.js';
 
 export const SCHEMA_MIGRATIONS: readonly Migration[] = [
@@ -363,7 +363,7 @@ export function initDatabase(database: Database.Database = db): MigrationRunResu
   ensureSearchIndex(database);
   seedDefaultDomainTracks(database);
   seedPortalHealth(database);
-  backfillMissingDocStates(database);
+  recomputeOpenDocStates(database);
   sealLegacySecrets(database);
   try {
     migrateLegacyTextAiSettings(database);
