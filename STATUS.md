@@ -16,6 +16,7 @@ Last updated: 2026-12-18 (version 1.9.0)
 - **Agent work board:** every coding agent claims its folders before editing; two agents cannot hold the same files; mirrored to the Notion "Agents at work" table (`docs/11`).
 
 ## Planned
+- **P4-7b (Vite security update, 20 Dec):** on branch `w1/p4-7b`, awaiting merge: `npm audit fix` takes Vite to 8.4.4 and clears the critical advisory that kept CI red.
 
 - **EP-1 Federal EPADS portal (merged 2026-12-18):** `epads_federal` added next to EPMS with document download and EPADS-number dedupe; run both federal boards for 1-2 weeks of yield and duplicate comparison before deciding EPMS's future.
 
