@@ -58,6 +58,8 @@ export const bppraAdapter: PortalAdapter = {
           : [];
 
     const noticeText = (meta.extractedText || '').trim();
+    // The saved Portal notice is the whole report; the short digest stays the search and summary text.
+    const fullReport = (meta.reportText || '').trim() || noticeText;
 
     return {
       handled: true,
@@ -68,7 +70,7 @@ export const bppraAdapter: PortalAdapter = {
       detailText: noticeText || undefined,
       portalNotice: noticeText
         ? {
-            text: noticeText,
+            text: fullReport,
             originalUrl: tender.direct_url,
             label: 'Portal notice',
             docType: 'notice'
