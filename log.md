@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-19T08:56:12Z release Claude `2026-12-19-0847-claude-ep-1a-queue-federal-epads-docume`: EP-1a queue federal EPADS documents (branch w2/ep-1a)
 - 2026-12-19T08:49:23Z claim Claude `2026-12-19-0849-claude-merging-ep-1a`: merging EP-1a (branch merge-lock) [main-merge]
 - 2026-12-19T08:47:58Z claim Claude `2026-12-19-0847-claude-ep-1a-queue-federal-epads-docume`: EP-1a queue federal EPADS documents (branch w2/ep-1a) [src/shared/detailDiscovery.ts, tests/unit, docs/05-portals-and-scraping.md]
 - 2026-12-19T08:47:10Z release Claude `2026-12-19-0839-claude-merging-kp-2`: merging KP-2 (branch merge-lock)
