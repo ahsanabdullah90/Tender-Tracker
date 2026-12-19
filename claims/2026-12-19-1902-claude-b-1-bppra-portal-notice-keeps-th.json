@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-19-1902-claude-b-1-bppra-portal-notice-keeps-th",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "B-1 BPPRA Portal notice keeps the whole report",
+  "branch": "w2/b-1",
+  "worktree": ".worktrees/w2-b-1",
+  "areas": [
+    "src/server/scrapers/bppra",
+    "src/server/scrapers/bppraScraper.ts",
+    "src/server/scrapers/adapters/bppraAdapter.ts",
+    "tests/unit/bppra-scraper.test.ts"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-19T19:02:33Z",
+  "heartbeatAt": "2026-12-19T19:02:33Z",
+  "link": "",
+  "takenOverFrom": null
+}
