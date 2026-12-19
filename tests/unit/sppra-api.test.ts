@@ -385,7 +385,10 @@ describe('Sindh SPPRA EPADS API module', () => {
       const res = await fetchDocumentsForTender(saved.id);
       expect(fetchHtmlSpy).not.toHaveBeenCalled();
       expect(res.newlyFetched).toBe(2);
-      expect(res.dossiers.map(d => d.originalUrl)).toEqual([nitUrl, sbdUrl]);
+      // Both files were downloaded, but the old shared "Tender Notice" link is dropped once the real file is stored (KP-2b).
+      expect(res.dossiers.map(d => d.originalUrl)).toEqual([sbdUrl]);
+      expect(getAllTenders()[0].cached_dossiers?.map(d => d.originalUrl)).toEqual([sbdUrl]);
+      expect(nitUrl).not.toEqual(sbdUrl);
     } finally {
       restoreCrawlerPorts();
     }
