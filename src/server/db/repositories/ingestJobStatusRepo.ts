@@ -3,6 +3,7 @@ import type Database from 'better-sqlite3';
 import { db, safeJsonParse } from '../connection.js';
 import type { ActiveDocumentJobView } from '../../../shared/backgroundTasks.js';
 import { countRealDossiers } from '../../../shared/documentUtils.js';
+import { refreshTenderDocState } from './docStateRepo.js';
 
 /** Own files in a stored `cached_dossiers` JSON (an old "Tender Notice" template link is not one). */
 export function realDossierCount(json: string | null | undefined): number {
@@ -169,6 +170,7 @@ export function reconcileStaleTenderDocFetchStatuses(resetToNone?: string[]): nu
       }
       if (expected !== row.doc_fetch_status) {
         reconciled += setStatus.run(expected, row.id).changes;
+        refreshTenderDocState(row.id);
         if (expected === 'none') resetToNone?.push(row.id);
       }
     }
@@ -242,6 +244,7 @@ export function refreshTenderDocFetchStatus(tenderId: string, database: Database
     status = realDossierCount(row?.cached_dossiers) > 0 ? 'complete' : 'none';
   }
   database.prepare('UPDATE tenders SET doc_fetch_status = ? WHERE id = ?').run(status, tenderId);
+  refreshTenderDocState(tenderId, database);
   return status;
 }
 

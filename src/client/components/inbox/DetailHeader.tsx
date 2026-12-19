@@ -20,6 +20,7 @@ import { isSafeHttpUrl } from '../../../shared/documentUtils';
 import { Button, Chip, MenuButton, useToast } from '../../ui';
 import { copyTextBestEffort, notifyEpadsOpen, resolvePortalLaunchUrl } from '../../utils/portalLinks';
 import { BidFolderButton } from './BidFolderButton';
+import { DocStateLine } from './DocStateLine';
 import { EligibilityChip } from './EligibilityInfo';
 import { deadlineProvenance, formatCountdown, getTenderDocProcessingState, humanReviewReason } from './detailHelpers';
 import { useTick } from '../../utils/hooks';
@@ -352,8 +353,12 @@ export function DetailHeader({
             background…
           </span>
         )}
+        <DocStateLine tender={tender} />
         {docFetchFailed && !retryingDocs && (
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-warn">
+          <span
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-warn"
+            title={tender.doc_state_detail ?? undefined}
+          >
             <TriangleAlert aria-hidden="true" className="h-3.5 w-3.5" /> Some documents failed: retry from More
           </span>
         )}

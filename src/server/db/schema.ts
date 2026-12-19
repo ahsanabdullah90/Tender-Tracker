@@ -22,6 +22,8 @@ import { FIT_SNAPSHOT_MIGRATIONS } from './schemaFitSnapshotMigrations.js';
 import { BID_CONTROL_MIGRATIONS } from './schemaBidControlMigrations.js';
 import { ELIGIBILITY_MIGRATIONS } from './schemaEligibilityMigrations.js';
 import { RELATIVE_PATH_MIGRATIONS } from './schemaRelativePathMigrations.js';
+import { DOC_STATE_MIGRATIONS } from './schemaDocStateMigrations.js';
+import { backfillMissingDocStates } from './repositories/docStateRepo.js';
 export { seedPortalHealth } from './seeders.js';
 
 export const SCHEMA_MIGRATIONS: readonly Migration[] = [
@@ -349,7 +351,8 @@ export const SCHEMA_MIGRATIONS: readonly Migration[] = [
   ...BID_CONTROL_MIGRATIONS,
   ...ELIGIBILITY_MIGRATIONS,
   ...RELATIVE_PATH_MIGRATIONS,
-  ...COMPANY_ROLE_MIGRATIONS
+  ...COMPANY_ROLE_MIGRATIONS,
+  ...DOC_STATE_MIGRATIONS
 ];
 
 export const LATEST_SCHEMA_VERSION = SCHEMA_MIGRATIONS.length;
@@ -360,6 +363,7 @@ export function initDatabase(database: Database.Database = db): MigrationRunResu
   ensureSearchIndex(database);
   seedDefaultDomainTracks(database);
   seedPortalHealth(database);
+  backfillMissingDocStates(database);
   sealLegacySecrets(database);
   try {
     migrateLegacyTextAiSettings(database);

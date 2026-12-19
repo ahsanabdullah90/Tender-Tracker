@@ -17,6 +17,8 @@ Last updated: 2026-12-18 (version 1.9.0)
 
 ## Planned
 
+- **Document state per tender (DR-1, on branch `w3/dr-1`):** each tender stores one clear document state (downloaded, portal published no files, needs sign-in, retrying, failed) with the reason; Plan 6 builds portal-tile counts, Retry all and the Support Desk notice on it.
+
 - **EP-1 Federal EPADS portal (merged 2026-12-18):** `epads_federal` added next to EPMS with document download and EPADS-number dedupe; run both federal boards for 1-2 weeks of yield and duplicate comparison before deciding EPMS's future.
 
 - **BP-1, ST-1, R-2, S-1, S-2, O-1, R-3a, R-3b, V-1, S-3 (merged 2026-12-17..18, live after a restart):** BPPRA "Documents failing" fix + `Portal notice` caching (`BP-1`), plain-English Storage & logs redesign (`ST-1`), launch/close OneDrive sync with 1 copy and 5 safeguards (`R-2`), Proposal Studio sidebar screen (`S-1`), Studio draft actions (`S-2`), Browse…/Open folder for Opportunities & Sync (`O-1`), missed jobs at launch (`R-3a`), Settings → General auto wake-up/shutdown (`R-3b`), Firm Vault company roles & dynamic registrations (`V-1`, `v27`), and Studio 4-subfolder layout + procurement-type naming + auto-save (`S-3`).
