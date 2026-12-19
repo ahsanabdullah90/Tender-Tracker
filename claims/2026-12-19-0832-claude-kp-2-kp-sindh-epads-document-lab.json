@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-19-0832-claude-kp-2-kp-sindh-epads-document-lab",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "KP-2 KP/Sindh EPADS document labels and re-fetch",
+  "branch": "w2/kp-2",
+  "worktree": ".worktrees/w2-kp-2",
+  "areas": [
+    "src/server/scrapers/adapters/kppraAdapter.ts",
+    "src/server/scrapers/adapters/sppraAdapter.ts",
+    "tests/scraper",
+    "docs/05-portals-and-scraping.md"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-19T08:32:54Z",
+  "heartbeatAt": "2026-12-19T08:32:54Z",
+  "link": "",
+  "takenOverFrom": null
+}

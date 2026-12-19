@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-19T08:32:58Z claim Claude `2026-12-19-0832-claude-kp-2-kp-sindh-epads-document-lab`: KP-2 KP/Sindh EPADS document labels and re-fetch (branch w2/kp-2) [src/server/scrapers/adapters/kppraAdapter.ts, src/server/scrapers/adapters/sppraAdapter.ts, tests/scraper, docs/05-portals-and-scraping.md]
 - 2026-12-18T05:36:54Z release Antigravity `2026-12-18-0514-antigravity-add-epads-federal-portal-epads-f`: Add EPADS federal portal (epads_federal) alongside EPMS, EPADS ref dedupe (branch epads-federal) (merged into main)
 - 2026-12-18T05:14:35Z claim Antigravity `2026-12-18-0514-antigravity-add-epads-federal-portal-epads-f`: Add EPADS federal portal (epads_federal) alongside EPMS, EPADS ref dedupe (branch epads-federal) [src/server/scrapers/adapters, src/server/domain/portalList.ts, src/server/domain/referenceNo.ts, tests/scraper, docs]
 - 2026-12-18T04:45:25Z release Antigravity `2026-12-18-0444-antigravity-mark-v-1-and-s-3-merged-in-statu`: Mark V-1 and S-3 merged in STATUS, docs/12, docs/14, and plan5 chunks (branch docs/v1-s3-merged) (merged into main)
