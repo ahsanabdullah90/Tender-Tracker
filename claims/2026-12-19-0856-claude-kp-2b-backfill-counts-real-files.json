@@ -1,0 +1,19 @@
+{
+  "id": "2026-12-19-0856-claude-kp-2b-backfill-counts-real-files",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "KP-2b backfill counts real files; drop old Tender Notice link",
+  "branch": "w2/kp-2b",
+  "worktree": ".worktrees/w2-kp-2b",
+  "areas": [
+    "src/server/db/repositories/ingestJobsRepo.ts",
+    "src/server/scrapers/tenderAnalysis.ts",
+    "src/client/components/inbox",
+    "tests/scraper/kp-sindh-epads-documents.test.ts"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-19T08:56:55Z",
+  "heartbeatAt": "2026-12-19T08:56:55Z",
+  "link": "",
+  "takenOverFrom": null
+}
