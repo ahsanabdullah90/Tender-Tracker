@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-20T10:51:47Z claim Claude `2026-12-20-1051-claude-b-2-live-clean-up`: B-2 live clean-up (branch merge-lock) [main-merge]
 - 2026-12-20T10:51:23Z release Claude `2026-12-20-1047-claude-merging-dr-5`: merging DR-5 (branch merge-lock)
 - 2026-12-20T10:51:14Z release Claude `2026-12-20-1012-claude-dr-5-start-up-self-check-queues`: DR-5 start-up self-check queues fixable open tenders once (branch w1/dr-5) (merged into main)
 - 2026-12-20T10:47:09Z claim Claude `2026-12-20-1047-claude-merging-dr-5`: merging DR-5 (branch merge-lock) [main-merge]
