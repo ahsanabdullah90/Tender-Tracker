@@ -1,6 +1,7 @@
 import { db } from '../connection.js';
 import { normalizeReferenceNo } from '../../domain/referenceNo.js';
 import { markProposalDraftsStale } from './proposalsRepo.js';
+import { refreshTenderDocState } from './docStateRepo.js';
 import {
   hasDecidedScopeAlert,
   hasPendingDeadlineProposal,
@@ -44,7 +45,10 @@ export function setTenderProvenance(id: string, update: TenderProvenanceUpdate):
   const keys = allowed.filter(k => fields[k] !== undefined);
   if (keys.length === 0) return false;
   const sql = `UPDATE tenders SET ${keys.map(k => `${k} = ?`).join(', ')} WHERE id = ?`;
-  return db.prepare(sql).run(...keys.map(k => fields[k] as SqlValue), id).changes > 0;
+  const changed = db.prepare(sql).run(...keys.map(k => fields[k] as SqlValue), id).changes > 0;
+  // The stored document state follows the fetch status (DR-1).
+  if (changed && keys.includes('doc_fetch_status')) refreshTenderDocState(id);
+  return changed;
 }
 
 /** Operator confirmed a flagged tender (e.g. a deadline moved earlier): clears the review flag. */
