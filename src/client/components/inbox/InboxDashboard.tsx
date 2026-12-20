@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Sparkles, X } from 'lucide-react';
 import type { Tender } from '../../../shared/types';
+import type { SupportDeskResponse } from '../../../shared/supportDesk';
 import { Button, Chip, Panel } from '../../ui';
 import type { CategorySummary } from './inboxDashboardModel';
 import { daysToDeadline, priorityReasons, type LearnedPriorityAffinities, type PriorityModelStatus } from './priority';
@@ -17,6 +18,8 @@ interface PortalGrouping {
   /** "Retry all missing" on a portal tile (DR-4). */
   retryMissing?: (key: string, label: string) => void;
   retryingPortalId?: string | null;
+  /** Document problems the app cannot fix itself (DR-6). */
+  supportDesk?: SupportDeskResponse | null;
 }
 
 export interface InboxDashboardProps {
@@ -159,6 +162,7 @@ export function InboxDashboard({
                       onOpen={key => byPortal?.openPortal(key)}
                       onRetryMissing={byPortal?.retryMissing}
                       retrying={byPortal?.retryingPortalId === t.key}
+                      supportDesk={byPortal?.supportDesk}
                     />
                   </li>
                 ))

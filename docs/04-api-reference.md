@@ -816,6 +816,10 @@ Returns the local `all-MiniLM-L6-v2` semantic embedding engine status and counts
 
 Lists the last 3 retained session execution logs or retrieves/downloads (`?download=true`) a specific log file.
 
+### `GET /api/system/support-desk` & `PUT /api/system/support-desk`
+
+"Contact the Support Desk" (DR-6). `GET` returns `{"contact": "...", "problems": [{"portalId", "portalName", "total", "items": [{"tenderId", "reference", "title", "state", "detail", "since"}]}]}`: open tenders whose documents the app cannot fix itself (`failed` after all retries, `portal_blocked`, `needs_sign_in`), grouped by portal, most affected first, at most 10 listed per portal; `detail` is the last error with web-address queries and credentials removed. `PUT {"contact": "..."}` saves the contact text (up to 300 characters; empty clears it) and returns `{"success": true, "contact": "..."}`.
+
 ### `GET /api/system/digest`
 
 - `GET /api/system/digest` _(optional `?hours=48`)_: Returns the proactive closing-alerts summary (`closingSoon`, `closingSoonCount`, `unacknowledgedCorrigendaCount`, `newMatchesLast24hCount`) consumed by the Windows tray toast host (`scripts/tray-app.ps1`) and Settings summary chips. SMTP/webhook digest delivery routes were retired in Phase 0A.

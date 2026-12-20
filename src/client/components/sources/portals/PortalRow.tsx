@@ -9,6 +9,8 @@ import type { PortalActivity } from '../../../../shared/portalHealth';
 import { portalState } from './portalHelpers';
 import { PortalActivityLine, PortalHealthChip } from './PortalActivityLine';
 import { PortalRunStrip } from './PortalRunStrip';
+import { SupportDeskNotice } from './SupportDeskNotice';
+import type { SupportDeskResponse } from '../../../../shared/supportDesk';
 
 export interface PortalRowProps {
   portal: PortalHealth;
@@ -18,6 +20,8 @@ export interface PortalRowProps {
   onLaunchHitl: (portalId: string) => void;
   onVerifyHitl: (portalId: string) => void;
   onScan: (portalId: string) => void;
+  /** Document problems the app cannot fix, for the Contact the Support Desk notice (DR-6). */
+  supportDesk?: SupportDeskResponse | null;
   /** "Retry all missing" (DR-4): shown when the portal has failed or retrying documents. */
   onRetryMissing?: (portalId: string, portalName: string) => void;
   retryingMissing?: boolean;
@@ -32,6 +36,7 @@ export function PortalRow({
   onLaunchHitl,
   onVerifyHitl,
   onScan,
+  supportDesk,
   onRetryMissing,
   retryingMissing = false,
   onEdit,
@@ -89,6 +94,7 @@ export function PortalRow({
           </div>
         )}
         <PortalActivityLine activity={activity} />
+        {supportDesk && <SupportDeskNotice desk={supportDesk} portalId={p.portal_id} />}
         {p.last_scan_at && <PortalRunStrip portalId={p.portal_id} portalName={p.portal_name} />}
       </div>
       <div className="flex shrink-0 items-center gap-2">
