@@ -132,7 +132,7 @@ describe('Phase 1: ingestion schema, document job queue and staging visibility',
       expect(claimDueJobs(5)).toHaveLength(0);
     });
 
-    it('backs off 2 → 10 minutes between failures and marks the job failed after max attempts', () => {
+    it('backs off 2 → 10 minutes between failures, then retries daily for an open tender (DR-3)', () => {
       const t = newTender();
       enqueueDocumentJobs(t.id, [{ url: 'https://x/a.pdf' }]);
       const [job] = claimDueJobs(1);
@@ -151,9 +151,78 @@ describe('Phase 1: ingestion schema, document job queue and staging visibility',
 
       db.prepare(`UPDATE document_ingest_jobs SET next_retry_at = datetime('now', '-1 minute')`).run();
       claimDueJobs(1);
-      expect(failJob(job.id, '404')).toBe('failed');
-      expect(getJobsForTender(t.id)[0].status).toBe('failed');
+      // The third quick failure on an open tender does not end the job: it is tried again tomorrow.
+      expect(failJob(job.id, '404')).toBe('pending');
+      row = getJobsForTender(t.id)[0];
+      expect(row.status).toBe('pending');
+      expect(minutesFromNow(row.next_retry_at)).toBeGreaterThan(23 * 60);
+      expect(minutesFromNow(row.next_retry_at)).toBeLessThan(25 * 60);
+      expect(row.max_attempts).toBe(row.attempts + 1);
       expect(failJob('job-missing', 'x')).toBeNull();
+    });
+
+    describe('daily retries after the quick ones (DR-3)', () => {
+      const useUpAttempts = (url: string) => {
+        const t = newTender();
+        enqueueDocumentJobs(t.id, [{ url }]);
+        db.prepare('UPDATE document_ingest_jobs SET attempts = 2').run();
+        const [job] = claimDueJobs(1);
+        expect(job.attempts).toBe(3);
+        return { t, job };
+      };
+
+      it('keeps retrying once a day and stops after 5 days', () => {
+        const { t, job } = useUpAttempts('https://x/a.pdf');
+        expect(failJob(job.id, 'ETIMEDOUT')).toBe('pending');
+        // A day later it fails again: tried again the next day.
+        db.prepare(
+          `UPDATE document_ingest_jobs SET next_retry_at = datetime('now', '-1 minute'), created_at = datetime('now', '-2 days')`
+        ).run();
+        const [again] = claimDueJobs(1);
+        expect(again.attempts).toBe(4);
+        expect(failJob(again.id, 'ETIMEDOUT')).toBe('pending');
+        // Past 5 days old: the next failure is final.
+        db.prepare(
+          `UPDATE document_ingest_jobs SET next_retry_at = datetime('now', '-1 minute'), created_at = datetime('now', '-6 days')`
+        ).run();
+        const [last] = claimDueJobs(1);
+        expect(failJob(last.id, 'ETIMEDOUT')).toBe('failed');
+        expect(getJobsForTender(t.id)[0].status).toBe('failed');
+      });
+
+      it('gives up when the tender is closed, Passed, or the error is permanent', () => {
+        const closed = useUpAttempts('https://x/closed.pdf');
+        db.prepare("UPDATE tenders SET closing_date = datetime('now', '-1 day') WHERE id = ?").run(closed.t.id);
+        expect(failJob(closed.job.id, 'ETIMEDOUT')).toBe('failed');
+
+        db.prepare('DELETE FROM document_ingest_jobs').run();
+        const passed = useUpAttempts('https://x/passed.pdf');
+        db.prepare("UPDATE tenders SET pipeline_status = 'Passed' WHERE id = ?").run(passed.t.id);
+        expect(failJob(passed.job.id, 'ETIMEDOUT')).toBe('failed');
+
+        db.prepare('DELETE FROM document_ingest_jobs').run();
+        const permanent = useUpAttempts('https://x/empty.pdf');
+        expect(failJob(permanent.job.id, 'Empty file', { permanent: true })).toBe('failed');
+      });
+
+      it('never gives a one-shot job (max attempts below 3) a daily retry', () => {
+        const t = newTender();
+        enqueueDocumentJobs(t.id, [{ url: 'https://x/once.pdf', maxAttempts: 1 }]);
+        const [job] = claimDueJobs(1);
+        expect(failJob(job.id, '500')).toBe('failed');
+      });
+
+      it('returns a daily job whose worker crashed to the queue, and fails it once the tender is closed', () => {
+        const { t } = useUpAttempts('https://x/crash.pdf');
+        db.prepare("UPDATE document_ingest_jobs SET lease_until = datetime('now', '-1 minute')").run();
+        expect(releaseExpiredLeases()).toBe(1);
+        expect(getJobsForTender(t.id)[0].status).toBe('pending');
+        db.prepare("UPDATE tenders SET closing_date = datetime('now', '-1 day') WHERE id = ?").run(t.id);
+        claimDueJobs(1);
+        db.prepare("UPDATE document_ingest_jobs SET lease_until = datetime('now', '-1 minute')").run();
+        expect(releaseExpiredLeases()).toBe(1);
+        expect(getJobsForTender(t.id)[0].status).toBe('failed');
+      });
     });
 
     it('returns expired leases to the queue, or fails them when out of attempts', () => {

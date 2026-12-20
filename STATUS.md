@@ -16,6 +16,7 @@ Last updated: 2026-12-18 (version 1.9.0)
 - **Agent work board:** every coding agent claims its folders before editing; two agents cannot hold the same files; mirrored to the Notion "Agents at work" table (`docs/11`).
 
 ## Planned
+- **DR-3 (daily document retries, 20 Dec):** merged 2026-12-20, live after a restart: after the quick retries, a failed file download is tried once a day for up to 5 days while the tender is open.
 - **U-1 (UNGM ILO date, 20 Dec):** merged 2026-12-20: checked, not a bug. The portal extended the deadline 19 to 20 Dec and the app caught it in Alerts; a regression test pins the reading.
 - **B-2 (duplicate check fix, 20 Dec):** merged 2026-12-20, live after a restart: two unrelated tenders with a short generic title ("Procurement of IT Equipment") no longer merge across portals, which had put an AJK file on a BPPRA tender. Removing the wrong file from live data still needs a safety copy and the owner's yes.
 - **P4-7b (Vite security update, 20 Dec):** merged 2026-12-20: `npm audit fix` takes Vite to 8.4.4 and clears the critical advisory that kept CI red.
