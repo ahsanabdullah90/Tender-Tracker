@@ -20,12 +20,14 @@ export function portalActivityFacts(a: PortalActivity): string[] {
   const facts: string[] = [];
   if (a.listedLastScan !== null && a.listedLastScan !== undefined) facts.push(`Listed last scan ${a.listedLastScan}`);
   facts.push(`New this week ${a.newThisWeek}`);
-  const missing = Math.max(0, a.relevantOpen - a.relevantWithDocuments);
   facts.push(
     a.relevantOpen > 0
-      ? `Relevant open ${a.relevantOpen} (${a.relevantWithDocuments} with documents, ${missing} missing)`
+      ? `Relevant open ${a.relevantOpen} (${a.relevantWithDocuments} with documents, ${a.failedDocuments} failed)`
       : 'Relevant open 0'
   );
+  // Not failures: small text, so a portal that publishes only notices does not look broken (DR-2).
+  if (a.noticeOnly > 0) facts.push(`${a.noticeOnly} notice only (portal published no files)`);
+  if (a.needsSignIn > 0) facts.push(`${a.needsSignIn} need a portal sign-in`);
   facts.push(formatRelativeAge(a.lastNewListingAt, { prefix: 'Last new listing', empty: 'No new listing yet' }));
   if (a.pages_available) facts.push(`Pages read ${a.pages_scanned ?? 0} of ${a.pages_available}`);
   else if (a.pages_scanned) facts.push(`Pages read ${a.pages_scanned}`);

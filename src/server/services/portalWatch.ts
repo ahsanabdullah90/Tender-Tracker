@@ -56,6 +56,9 @@ export function buildPortalActivity(nowMs: number = Date.now()): PortalActivity[
       newThisWeek: s.newThisWeek,
       relevantOpen: s.relevantOpen,
       relevantWithDocuments: s.relevantWithDocuments,
+      failedDocuments: s.failedDocuments,
+      noticeOnly: s.noticeOnly,
+      needsSignIn: s.needsSignIn,
       health: derivePortalHealth(input, nowMs)
     };
   });

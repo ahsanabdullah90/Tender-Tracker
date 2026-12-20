@@ -130,6 +130,27 @@ describe('portal scan history and activity', () => {
     expect(bppra.recentMissingDocuments).toBe(2);
   });
 
+  it('counts only a failed document state as missing, and reports notice-only and sign-in separately (DR-2)', () => {
+    const states: [string, string][] = [
+      ['failed', 'failed'],
+      ['notice', 'no_files_published'],
+      ['signin', 'needs_sign_in'],
+      ['retrying', 'retrying'],
+      ['blocked', 'portal_blocked'],
+      ['unchecked', 'not_checked']
+    ];
+    states.forEach(([name, state], i) => {
+      insertTender(`${PREFIX}state-${name}`, `2026-12-10 0${i}:00:00`, { portalId: 'bppra', docFetchStatus: 'none' });
+      db.prepare('UPDATE tenders SET doc_state = ? WHERE id = ?').run(state, `${PREFIX}state-${name}`);
+    });
+
+    const bppra = getPortalListingStats(NOW).get('bppra')!;
+    expect(bppra.relevantOpen).toBe(6);
+    expect(bppra.failedDocuments).toBe(1);
+    expect(bppra.recentMissingDocuments).toBe(1);
+    expect(bppra.noticeOnly).toBe(1);
+    expect(bppra.needsSignIn).toBe(1);
+  });
   it('serves GET /api/portals/activity and the 14-day run list', async () => {
     insertTender(`${PREFIX}1`, new Date().toISOString());
     recordPortalScanRun(run({ portal_id: 'worldbank', started_at: new Date().toISOString() }));

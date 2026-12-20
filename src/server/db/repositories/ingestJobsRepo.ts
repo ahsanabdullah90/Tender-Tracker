@@ -332,7 +332,7 @@ export function dismissFailedDocumentJob(jobId: string): { dismissed: boolean; t
   return { dismissed: false, tenderId: null };
 }
 
-function collectRowDocumentUrls(directUrl?: string | null, attachmentUrlsRaw?: string | null): string[] {
+export function collectRowDocumentUrls(directUrl?: string | null, attachmentUrlsRaw?: string | null): string[] {
   const urls: string[] = [];
   if (isDirectDocumentUrl(directUrl)) urls.push(directUrl!);
   for (const u of safeJsonParse<string[]>(attachmentUrlsRaw || '[]', [])) {
