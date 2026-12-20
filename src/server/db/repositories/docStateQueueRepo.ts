@@ -2,7 +2,7 @@ import type Database from 'better-sqlite3';
 import { db, safeJsonParse } from '../connection.js';
 import { getAppSetting, setAppSetting } from './appSettingsRepo.js';
 import { isDetailPageDiscoveryUrl } from '../../domain/detailDiscovery.js';
-import { JOB_PRIORITY, collectRowDocumentUrls, enqueueDocumentJobs } from './ingestJobsRepo.js';
+import { JOB_PRIORITY, collectRowDocumentUrls, enqueueDocumentJobs, requeueFailedJobs } from './ingestJobsRepo.js';
 import { refreshTenderDocFetchStatus, requeueDetailDiscovery } from './ingestJobStatusRepo.js';
 
 /**
@@ -68,4 +68,45 @@ export function queueNotCheckedTenders(database: Database.Database = db): number
   const json = JSON.stringify(next);
   if (json !== JSON.stringify(seen)) setAppSetting(NOT_CHECKED_QUEUED_KEY, json);
   return queued;
+}
+
+export interface RetryMissingResult {
+  /** Open tenders of the portal that were failed or retrying. */
+  tenders: number;
+  /** Tenders that got work queued again. */
+  requeued: number;
+}
+
+/**
+ * "Retry all missing" on a portal tile (DR-4): puts the open tenders of one portal whose stored document state is
+ * `failed` or `retrying` back in the queue now, with fresh attempts. Only tenders the server already knows are used;
+ * the request carries nothing but the portal id.
+ */
+export function retryMissingDocuments(portalId: string, database: Database.Database = db): RetryMissingResult {
+  const rows = database
+    .prepare(
+      `SELECT id, portal_id, direct_url FROM tenders
+       WHERE portal_id = ? AND doc_state IN ('failed', 'retrying')
+         AND COALESCE(pipeline_status, '') != 'Passed'
+         AND COALESCE(ingestion_status, 'ready') = 'ready'
+         AND (closing_date IS NULL OR julianday(closing_date) >= julianday('now') - 1)`
+    )
+    .all(portalId) as { id: string; portal_id: string; direct_url: string | null }[];
+  let requeued = 0;
+  const dueNow = database.prepare(
+    `UPDATE document_ingest_jobs SET next_retry_at = CURRENT_TIMESTAMP WHERE tender_id = ? AND status = 'pending'`
+  );
+  for (const row of rows) {
+    let touched = requeueFailedJobs(row.id);
+    touched += dueNow.run(row.id).changes;
+    if (touched === 0 && row.direct_url && isDetailPageDiscoveryUrl(row.direct_url, row.portal_id)) {
+      // Failed with no job left to retry: read the portal's page again.
+      touched += requeueDetailDiscovery(row.id, row.direct_url, JOB_PRIORITY.primary, database);
+    }
+    if (touched > 0) {
+      refreshTenderDocFetchStatus(row.id, database);
+      requeued++;
+    }
+  }
+  return { tenders: rows.length, requeued };
 }

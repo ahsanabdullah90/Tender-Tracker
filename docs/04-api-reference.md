@@ -280,6 +280,13 @@ Re-queues the tender's failed document downloads (fresh attempts) and runs the b
 
 - **Response**: `200 OK` (`{"success": true, "requeued": n, "tender": {...}, "message": "..."}`).
 
+### `POST /api/tenders/retry-missing-documents`
+
+"Retry all missing" on a portal tile (DR-4). Re-queues, with fresh attempts and due now, the documents of that portal's open tenders whose stored document state is `failed` or `retrying` (not Passed, not closed). Only the portal id is read from the request; the server picks the tenders itself.
+
+- **Request Body**: `{"portalId": "sppra"}`.
+- **Response**: `200 OK` (`{"success": true, "tenders": n, "requeued": n, "message": "..."}`); `400` without a portal id; `404` for an unknown portal.
+
 ### `POST /api/tenders/:id/attachments`
 
 Uploads a manual file attachment (PDF, image, document) to an existing tender and optionally runs AI OCR extraction.

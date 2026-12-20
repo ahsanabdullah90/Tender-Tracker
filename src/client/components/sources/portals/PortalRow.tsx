@@ -18,6 +18,9 @@ export interface PortalRowProps {
   onLaunchHitl: (portalId: string) => void;
   onVerifyHitl: (portalId: string) => void;
   onScan: (portalId: string) => void;
+  /** "Retry all missing" (DR-4): shown when the portal has failed or retrying documents. */
+  onRetryMissing?: (portalId: string, portalName: string) => void;
+  retryingMissing?: boolean;
   onEdit: (portal: PortalHealth) => void;
   onDelete: (portal: PortalHealth) => void;
 }
@@ -29,6 +32,8 @@ export function PortalRow({
   onLaunchHitl,
   onVerifyHitl,
   onScan,
+  onRetryMissing,
+  retryingMissing = false,
   onEdit,
   onDelete
 }: PortalRowProps) {
@@ -111,6 +116,18 @@ export function PortalRow({
         {state === 'offline' && (
           <Button size="sm" onClick={() => onScan(p.portal_id)}>
             Retry
+          </Button>
+        )}
+        {onRetryMissing && activity && activity.failedDocuments + activity.retryingDocuments > 0 && (
+          <Button
+            size="sm"
+            disabled={retryingMissing}
+            aria-label={`Retry all missing documents for ${p.portal_name}`}
+            onClick={() => onRetryMissing(p.portal_id, p.portal_name)}
+          >
+            {retryingMissing
+              ? 'Retrying…'
+              : `Retry all missing (${activity.failedDocuments + activity.retryingDocuments})`}
           </Button>
         )}
         {(state === 'working' || state === 'unchecked') && p.status !== 'scanning' && (

@@ -57,6 +57,7 @@ export function buildPortalActivity(nowMs: number = Date.now()): PortalActivity[
       relevantOpen: s.relevantOpen,
       relevantWithDocuments: s.relevantWithDocuments,
       failedDocuments: s.failedDocuments,
+      retryingDocuments: s.retryingDocuments,
       noticeOnly: s.noticeOnly,
       needsSignIn: s.needsSignIn,
       health: derivePortalHealth(input, nowMs)

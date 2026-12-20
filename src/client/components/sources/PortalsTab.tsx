@@ -4,6 +4,7 @@ import type { PortalHealth } from '../../../shared/types';
 import { Button, EmptyState, FIELD_INPUT_CLASS, Panel, Tabs } from '../../ui';
 import { formatRelativeAge } from '../../utils/format';
 import { usePortalActivity } from '../../utils/usePortalActivity';
+import { useRetryMissing } from '../../utils/useRetryMissing';
 import { PortalCredentialsModal } from './portals/PortalCredentialsModal';
 import { SourcesScreenProps } from './shared';
 import { PORTAL_STATE_ORDER, portalState } from './portals/portalHelpers';
@@ -37,7 +38,12 @@ export function PortalsTab(
   const [query, setQuery] = useState('');
 
   // Refetch the activity numbers when a scan finishes (a portal's last check time changes).
-  const activity = usePortalActivity(true, portals.map(p => `${p.portal_id}:${p.last_scan_at ?? ''}`).join('|'));
+  const [retryRefresh, setRetryRefresh] = useState(0);
+  const activity = usePortalActivity(
+    true,
+    portals.map(p => `${p.portal_id}:${p.last_scan_at ?? ''}`).join('|') + `#${retryRefresh}`
+  );
+  const { retry: retryMissing, busyId: retryingId } = useRetryMissing(() => setRetryRefresh(n => n + 1));
   const activityById = new Map((activity ?? []).map(a => [a.portal_id, a]));
 
   const working = portals.filter(p => portalState(p) === 'working').length;
@@ -85,6 +91,8 @@ export function PortalsTab(
         });
       }}
       onScan={props.onScanSinglePortal}
+      onRetryMissing={retryMissing}
+      retryingMissing={retryingId === p.portal_id}
       onEdit={editor.startEdit}
       onDelete={setDeleting}
     />
