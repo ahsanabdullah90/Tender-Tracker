@@ -373,7 +373,7 @@ Durable retry queue for tender document downloads and extraction. Rows are delet
 | `status`                    | `TEXT DEFAULT 'pending'` | `pending`, `processing`, `done`, `failed`                             |
 | `lease_until`               | `TEXT`                   | Expired leases return to `pending` (or `failed` if out of attempts)   |
 | `last_error`                | `TEXT`                   | Last failure message                                                  |
-| `next_retry_at`             | `TEXT`                   | Backoff 2 → 10 → 30 minutes after each failed attempt                 |
+| `next_retry_at`             | `TEXT`                   | Backoff 2 → 10 → 30 minutes, then daily for up to 5 days on an open tender                |
 | `created_at`                | `TEXT`                   |                                                                       |
 
 Indexes on `document_ingest_jobs`: `idx_ingest_jobs_due` (`status, next_retry_at`) and `idx_ingest_jobs_tender` (`tender_id`).

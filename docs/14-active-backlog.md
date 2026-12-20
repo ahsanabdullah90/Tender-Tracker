@@ -10,6 +10,8 @@ This document tracks **open work and active operational monitoring**. All histor
 
 The short version of this list is the root [`STATUS.md`](../STATUS.md); keep both in step.
 
+- **DR-3 (20 Dec):** daily document retries for up to 5 days on open tenders; on branch `w1/dr-3`, awaiting merge. DR-5 (start-up self-check) waits for KP-2b.
+
 - **U-1 (20 Dec):** UNGM ILO notice 326099 checked: the portal itself extended 19 to 20 Dec and the app caught it in Alerts; parser test added. Merged 2026-12-20.
 
 - **B-2 (20 Dec):** short generic titles from different organisations no longer merge across portals (`DED-9`); merged 2026-12-20. Still open: remove the AJK file and "Also listed on" link from live tender TSE-2627121231861 (safety copy, Auditor pass, owner's yes) and let the AJK tender be found again on its next scan.
