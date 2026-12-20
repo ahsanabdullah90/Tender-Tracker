@@ -16,6 +16,8 @@ Last updated: 2026-12-18 (version 1.9.0)
 - **Agent work board:** every coding agent claims its folders before editing; two agents cannot hold the same files; mirrored to the Notion "Agents at work" table (`docs/11`).
 
 ## Planned
+- **B-2 (duplicate check fix, 20 Dec):** merged 2026-12-20, live after a restart: two unrelated tenders with a short generic title ("Procurement of IT Equipment") no longer merge across portals, which had put an AJK file on a BPPRA tender. Removing the wrong file from live data still needs a safety copy and the owner's yes.
+- **P4-7b (Vite security update, 20 Dec):** merged 2026-12-20: `npm audit fix` takes Vite to 8.4.4 and clears the critical advisory that kept CI red.
 
 - **Portal health counts only real failures (DR-2, on branch `w3/dr-2`):** portal rows count a tender as missing only when its documents truly failed; "notice only" and "needs sign-in" show apart in small text, and tenders not checked yet are queued once at start-up and after a scan.
 
