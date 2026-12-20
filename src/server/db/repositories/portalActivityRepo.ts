@@ -11,6 +11,8 @@ export interface PortalListingStats {
   recentMissingDocuments: number;
   /** Open relevant tenders by stored document state (DR-2): failed, portal published no files, needs sign-in. */
   failedDocuments: number;
+  /** Open tenders still being retried; with the failed ones, what "Retry all missing" re-queues (DR-4). */
+  retryingDocuments: number;
   noticeOnly: number;
   needsSignIn: number;
   newThisWeek: number;
@@ -24,6 +26,7 @@ const EMPTY: PortalListingStats = {
   recentRelevantOpen: 0,
   recentMissingDocuments: 0,
   failedDocuments: 0,
+  retryingDocuments: 0,
   noticeOnly: 0,
   needsSignIn: 0,
   newThisWeek: 0,
@@ -38,6 +41,7 @@ interface TenderStatsRow {
   recent_open: number | null;
   recent_missing: number | null;
   failed_open: number | null;
+  retrying: number | null;
   notice_only: number | null;
   sign_in: number | null;
 }
@@ -63,6 +67,7 @@ export function getPortalListingStats(nowIso: string = new Date().toISOString())
          SUM(is_open * is_recent) AS recent_open,
          SUM(is_open * is_recent * is_failed * is_settled) AS recent_missing,
          SUM(is_open * is_failed * is_settled) AS failed_open,
+         SUM(is_open * (doc_state = 'retrying')) AS retrying,
          SUM(is_open * (doc_state = 'no_files_published')) AS notice_only,
          SUM(is_open * (doc_state = 'needs_sign_in')) AS sign_in
        FROM (
@@ -93,6 +98,7 @@ export function getPortalListingStats(nowIso: string = new Date().toISOString())
     s.recentRelevantOpen = r.recent_open ?? 0;
     s.recentMissingDocuments = r.recent_missing ?? 0;
     s.failedDocuments = r.failed_open ?? 0;
+    s.retryingDocuments = r.retrying ?? 0;
     s.noticeOnly = r.notice_only ?? 0;
     s.needsSignIn = r.sign_in ?? 0;
   }

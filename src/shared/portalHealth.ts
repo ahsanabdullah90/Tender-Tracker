@@ -67,6 +67,7 @@ export interface PortalActivity extends PortalActivityInput {
   relevantWithDocuments: number;
   /** Open relevant tenders whose documents failed, whose portal published no files, or that need a portal sign-in. */
   failedDocuments: number;
+  retryingDocuments: number;
   noticeOnly: number;
   needsSignIn: number;
   health: PortalHealthVerdict;

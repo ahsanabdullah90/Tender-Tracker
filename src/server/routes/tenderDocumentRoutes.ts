@@ -15,7 +15,9 @@ import {
   updateTenderFields,
   clearTenderReviewFlag,
   requeueFailedJobs,
-  refreshTenderDocFetchStatus
+  refreshTenderDocFetchStatus,
+  getPortalById,
+  retryMissingDocuments
 } from '../db/index.js';
 import type { RuntimeContext } from '../runtime/context.js';
 import { analyzeTenderById, fetchDocumentsForTender } from '../scrapers/tenderAnalysis.js';
@@ -29,6 +31,10 @@ const EXPIRED_MESSAGE = 'Deadline has passed: tender removed from the Inbox.';
 
 const fetchDocumentsSchema = v.object({
   forceRefresh: v.optional(v.boolean())
+});
+
+const retryMissingSchema = v.object({
+  portalId: v.string({ trim: true })
 });
 
 const reviewTenderSchema = v.object({
@@ -91,6 +97,21 @@ export function registerTenderDocumentRoutes(router: Router, ctx: RuntimeContext
       });
     })
   );
+
+  // "Retry all missing" on a portal tile (DR-4): only the portal id comes from the request.
+  router.post('/retry-missing-documents', validateBody(retryMissingSchema), (req, res) => {
+    const { portalId } = getValidatedBody<InferSchema<typeof retryMissingSchema>>(res, req);
+    if (!getPortalById(portalId)) return sendError(res, 404, 'Portal not found', 'NOT_FOUND');
+    const result = retryMissingDocuments(portalId);
+    res.json({
+      success: true,
+      ...result,
+      message:
+        result.requeued > 0
+          ? `Retrying documents for ${result.requeued} tender(s) in the background.`
+          : 'Nothing to retry for this portal.'
+    });
+  });
 
   router.post(
     '/:id/fetch-documents',

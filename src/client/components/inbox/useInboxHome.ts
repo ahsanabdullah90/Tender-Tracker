@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DomainTrack, Tender } from '../../../shared/types';
 import { activePriorityParams, type PriorityModelStatus } from './priority';
 import { usePortalActivity } from '../../utils/usePortalActivity';
+import { useRetryMissing } from '../../utils/useRetryMissing';
 import type { InboxSortBy } from './inboxFilters';
 import {
   OTHER_CATEGORY,
@@ -58,7 +59,9 @@ export function useInboxHome(d: InboxHomeDeps) {
   const showDashboard =
     homeView === 'dashboard' && !categoryOpen && !d.searchQuery.trim() && !d.bookmarkedOnly && !d.corrigendumOnly;
 
-  const activity = usePortalActivity(showDashboard && groupBy === 'portal');
+  const [activityRefresh, setActivityRefresh] = useState(0);
+  const activity = usePortalActivity(showDashboard && groupBy === 'portal', activityRefresh);
+  const { retry: retryMissing, busyId: retryingPortalId } = useRetryMissing(() => setActivityRefresh(n => n + 1));
   const knownPortalIds = useMemo(() => new Set((activity ?? []).map(p => p.portal_id)), [activity]);
 
   const { inboxTenders, tracks, viewedIds, now, priorityModel } = d;
@@ -154,6 +157,8 @@ export function useInboxHome(d: InboxHomeDeps) {
     shownTopPicks,
     openCategory,
     openPortal,
+    retryMissing,
+    retryingPortalId,
     scopeTenders,
     listTitle,
     goHome

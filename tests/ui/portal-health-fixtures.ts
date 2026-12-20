@@ -50,6 +50,7 @@ export function activity(
     relevantOpen: 0,
     relevantWithDocuments: 0,
     failedDocuments: 0,
+    retryingDocuments: 0,
     noticeOnly: 0,
     needsSignIn: 0,
     health: { state, tone: TONES[state], label: LABELS[state], line, quietAfterDays: 7, usualGapDays: null },

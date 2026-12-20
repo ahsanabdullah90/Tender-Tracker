@@ -111,6 +111,23 @@ describe('Portals page health (UI-3)', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/portals/activity');
   });
 
+  it('shows "Retry all missing" only on portals with failed documents and sends just the portal id (DR-4)', async () => {
+    const user = userEvent.setup();
+    renderPortals();
+    const button = await within(rowOf('Portal ok')).findByRole('button', {
+      name: 'Retry all missing documents for Portal ok'
+    });
+    expect(button).toHaveTextContent('Retry all missing (1)');
+    expect(within(rowOf('Portal quiet')).queryByRole('button', { name: /Retry all missing/ })).toBeNull();
+    await user.click(button);
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/tenders/retry-missing-documents',
+        expect.objectContaining({ method: 'POST', body: JSON.stringify({ portalId: 'ok' }) })
+      )
+    );
+  });
+
   it('expands a 14-day strip that loads the portal runs, with a text fallback per day', async () => {
     const user = userEvent.setup();
     renderPortals();
