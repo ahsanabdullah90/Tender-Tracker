@@ -14,6 +14,9 @@ interface PortalGrouping {
   portalTiles: PortalTileSummary[];
   portalTilesLoading: boolean;
   openPortal: (key: string) => void;
+  /** "Retry all missing" on a portal tile (DR-4). */
+  retryMissing?: (key: string, label: string) => void;
+  retryingPortalId?: string | null;
 }
 
 export interface InboxDashboardProps {
@@ -151,7 +154,12 @@ export function InboxDashboard({
             {portalMode
               ? shownPortals.map(t => (
                   <li key={t.key} className="min-w-0">
-                    <PortalTile tile={t} onOpen={key => byPortal?.openPortal(key)} />
+                    <PortalTile
+                      tile={t}
+                      onOpen={key => byPortal?.openPortal(key)}
+                      onRetryMissing={byPortal?.retryMissing}
+                      retrying={byPortal?.retryingPortalId === t.key}
+                    />
                   </li>
                 ))
               : shown.map(c => (

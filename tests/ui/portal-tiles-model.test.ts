@@ -65,6 +65,16 @@ describe('computePortalTiles', () => {
     expect(tiles.find(t => t.key === 'quiet')).toMatchObject({ open: 0, attention: true });
   });
 
+  it('counts the failed and retrying documents a tile can retry (DR-4)', () => {
+    const withFailures = portals.map(p =>
+      p.portal_id === 'busy' ? { ...p, failedDocuments: 2, retryingDocuments: 1 } : p
+    );
+    const tiles = computePortalTiles(tenders, withFailures, { viewedIds: new Set(), now: NOW });
+    expect(tiles.find(t => t.key === 'busy')?.retryable).toBe(3);
+    expect(tiles.find(t => t.key === 'fresh')?.retryable).toBe(0);
+    expect(tiles.find(t => t.key === REMOVED_PORTALS)?.retryable).toBe(0);
+  });
+
   it('collects tenders of deleted portals in one Removed portals tile, shown only when it has tenders', () => {
     const tiles = computePortalTiles(tenders, portals, { viewedIds: new Set(), now: NOW });
     expect(tiles.at(-1)).toMatchObject({ key: REMOVED_PORTALS, label: 'Removed portals', open: 2, health: null });

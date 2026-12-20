@@ -142,4 +142,24 @@ describe('Inbox home "By portal" tiles', () => {
     expect(within(removedList).queryByText('Tender b1')).toBeNull();
     expect(within(screen.getByTestId('category-back-bar')).getByRole('heading')).toHaveTextContent('Removed portals');
   });
+
+  it('offers "Retry all missing" under a portal tile with failed documents and sends only the portal id (DR-4)', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem('tt_inbox_group_by', 'portal');
+    const withFailures = portals.map(p =>
+      p.portal_id === 'busy' ? { ...p, failedDocuments: 2, retryingDocuments: 1 } : p
+    );
+    const fetchMock = vi.fn(activityFetch(withFailures));
+    vi.stubGlobal('fetch', fetchMock);
+    renderInbox();
+    const buttons = await screen.findAllByTestId('portal-retry-missing');
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]).toHaveTextContent('Retry all missing (3)');
+    expect(buttons[0]).toHaveAccessibleName('Retry all missing documents for Busy Board');
+    await user.click(buttons[0]);
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/tenders/retry-missing-documents',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ portalId: 'busy' }) })
+    );
+  });
 });

@@ -21,6 +21,8 @@ export interface PortalTileSummary extends CategorySummary {
   /** Health verdict from GET /api/portals/activity; null for the Removed portals tile. */
   health: PortalHealthVerdict | null;
   attention: boolean;
+  /** Open tenders with failed or retrying documents: what "Retry all missing" would re-queue (DR-4). */
+  retryable: number;
 }
 
 function rank(tile: PortalTileSummary): number {
@@ -48,7 +50,8 @@ export function computePortalTiles(
       unread: 0,
       closingSoon: 0,
       health: p.health,
-      attention: needsAttention(p.health.state)
+      attention: needsAttention(p.health.state),
+      retryable: p.failedDocuments + p.retryingDocuments
     });
   }
   const removed: PortalTileSummary = {
@@ -58,7 +61,8 @@ export function computePortalTiles(
     unread: 0,
     closingSoon: 0,
     health: null,
-    attention: false
+    attention: false,
+    retryable: 0
   };
   for (const t of tenders) {
     if (isClosedUntracked(t, opts.now)) continue;

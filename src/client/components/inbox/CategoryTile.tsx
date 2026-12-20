@@ -84,7 +84,18 @@ export function CategoryTile({ summary, onOpen }: { summary: CategorySummary; on
  * (usually 2)") and the same bubbles. A portal with no open tenders is shown for its status only,
  * so it is not a button.
  */
-export function PortalTile({ tile, onOpen }: { tile: PortalTileSummary; onOpen: (key: string) => void }) {
+export function PortalTile({
+  tile,
+  onOpen,
+  onRetryMissing,
+  retrying = false
+}: {
+  tile: PortalTileSummary;
+  onOpen: (key: string) => void;
+  /** "Retry all missing" (DR-4): shown under the tile when its portal has failed or retrying documents. */
+  onRetryMissing?: (key: string, label: string) => void;
+  retrying?: boolean;
+}) {
   const body = (
     <>
       <span className="flex items-start gap-2">
@@ -117,22 +128,36 @@ export function PortalTile({ tile, onOpen }: { tile: PortalTileSummary; onOpen: 
       <Bubbles summary={tile} />
     </>
   );
-  if (tile.open === 0) {
-    return (
+  const main =
+    tile.open === 0 ? (
       <div data-testid="portal-tile" data-portal-id={tile.key} className={`${TILE_CLASS} opacity-80`}>
         {body}
       </div>
+    ) : (
+      <button
+        type="button"
+        onClick={() => onOpen(tile.key)}
+        data-testid="portal-tile"
+        data-portal-id={tile.key}
+        className={`${TILE_CLASS} cursor-pointer transition-colors hover:border-accent hover:bg-surface-2`}
+      >
+        {body}
+      </button>
     );
-  }
+  if (!onRetryMissing || tile.retryable === 0) return main;
   return (
-    <button
-      type="button"
-      onClick={() => onOpen(tile.key)}
-      data-testid="portal-tile"
-      data-portal-id={tile.key}
-      className={`${TILE_CLASS} cursor-pointer transition-colors hover:border-accent hover:bg-surface-2`}
-    >
-      {body}
-    </button>
+    <div className="flex h-full flex-col gap-1">
+      <div className="min-h-0 flex-1">{main}</div>
+      <Button
+        size="sm"
+        variant="ghost"
+        disabled={retrying}
+        data-testid="portal-retry-missing"
+        aria-label={`Retry all missing documents for ${tile.label}`}
+        onClick={() => onRetryMissing(tile.key, tile.label)}
+      >
+        {retrying ? 'Retrying…' : `Retry all missing (${tile.retryable})`}
+      </Button>
+    </div>
   );
 }
