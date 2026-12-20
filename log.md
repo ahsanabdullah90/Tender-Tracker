@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-20T09:54:55Z claim Claude `2026-12-20-0954-claude-dr-3-daily-document-retries-for`: DR-3 daily document retries for open tenders (branch w1/dr-3) [db/repositories/ingestJobsRepo.ts, runtime/ingestJobProcessor.ts]
 - 2026-12-20T09:54:47Z release Claude `2026-12-20-0952-claude-b-2-live-clean-up`: B-2 live clean-up (branch merge-lock)
 - 2026-12-20T09:52:03Z claim Claude `2026-12-20-0952-claude-b-2-live-clean-up`: B-2 live clean-up (branch merge-lock) [main-merge]
 - 2026-12-20T09:51:26Z release Claude `2026-12-20-0950-claude-merging-u-1`: merging U-1 (branch merge-lock)

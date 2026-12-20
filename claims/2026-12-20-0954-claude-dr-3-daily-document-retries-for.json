@@ -1,0 +1,17 @@
+{
+  "id": "2026-12-20-0954-claude-dr-3-daily-document-retries-for",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "DR-3 daily document retries for open tenders",
+  "branch": "w1/dr-3",
+  "worktree": ".worktrees/w1-u1",
+  "areas": [
+    "db/repositories/ingestJobsRepo.ts",
+    "runtime/ingestJobProcessor.ts"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-20T09:54:52Z",
+  "heartbeatAt": "2026-12-20T09:54:52Z",
+  "link": "",
+  "takenOverFrom": null
+}
