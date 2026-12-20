@@ -4,6 +4,8 @@ import type { CorrigendumLog, PortalHealth } from '../../shared/types';
 import { describeAlertChange } from '../../shared/alerts';
 import { isPortalOffline } from '../utils/format';
 import { Button, Flyout, HIT_AREA_32_CLASS } from '../ui';
+import { useSupportDesk } from '../utils/useSupportDesk';
+import { SupportDeskNotice } from './sources/portals/SupportDeskNotice';
 import { SECTION_LABEL_CLASS } from '../ui/panels';
 
 /*
@@ -45,7 +47,10 @@ export function NotificationCentre({
   const hitlPortals = portals.filter(p => p.status === 'hitl_required');
   const brokenPortals = portals.filter(p => p.status !== 'hitl_required' && isPortalOffline(p));
   // The bell counts portal problems; corrigenda wait in Alerts, which has its own sidebar badge.
-  const count = hitlPortals.length + brokenPortals.length;
+  // Document problems the app cannot fix itself: refreshed whenever a portal's last check time changes.
+  const desk = useSupportDesk(true, portals.map(p => p.last_scan_at ?? '').join('|'));
+  const supportCount = desk?.problems.length ?? 0;
+  const count = hitlPortals.length + brokenPortals.length + supportCount;
 
   return (
     <Flyout
@@ -122,6 +127,12 @@ export function NotificationCentre({
                   Open Alerts
                 </Button>
               </div>
+            </section>
+          )}
+          {desk && supportCount > 0 && (
+            <section aria-label="Support Desk">
+              <GroupHeading count={supportCount}>Support Desk</GroupHeading>
+              <SupportDeskNotice desk={desk} />
             </section>
           )}
           {brokenPortals.length > 0 && (

@@ -6,6 +6,7 @@ import { useResetOnChange } from '../../utils/hooks';
 import { AiSettingsPanel } from './AiSettingsPanel';
 import { AppearanceSection } from './AppearanceSection';
 import { GeneralSettingsSection } from './GeneralSettingsSection';
+import { SupportDeskSection } from './SupportDeskSection';
 import { AlertsExportPanel } from './AlertsExportPanel';
 import { BidFoldersPanel } from './BidFoldersPanel';
 import { OneDriveSyncSection } from './OneDriveSyncSection';
@@ -178,7 +179,13 @@ export function DataTab({
           </p>
         )}
 
-        {panel('general', <GeneralSettingsSection active={subTab === 'general'} onMessage={setMessage} />)}
+        {panel(
+          'general',
+          <>
+            <GeneralSettingsSection active={subTab === 'general'} onMessage={setMessage} />
+            <SupportDeskSection active={subTab === 'general'} onMessage={setMessage} />
+          </>
+        )}
         {panel('appearance', <AppearanceSection />)}
         {panel(
           'ai',

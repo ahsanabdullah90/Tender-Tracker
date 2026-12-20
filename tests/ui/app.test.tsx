@@ -759,7 +759,11 @@ describe('App root component', () => {
 
   it('handles network error in fetch calls gracefully without crashing', async () => {
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    vi.spyOn(global, 'fetch').mockRejectedValueOnce(new Error('Network offline'));
+    // Only the tenders request goes offline: other first-load requests (bell, activity) answer as usual.
+    const realFetch = global.fetch;
+    vi.spyOn(global, 'fetch').mockImplementation((input, init) =>
+      String(input).includes('/api/tenders') ? Promise.reject(new Error('Network offline')) : realFetch(input, init)
+    );
 
     render(<App />);
 
