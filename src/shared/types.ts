@@ -1,6 +1,7 @@
 import type { ChecklistSummary } from './bidControlTypes.js';
 import type { TenderEligibilityFields } from './eligibility.js';
 import type { TenderFitFields } from './tenderFit.js';
+import type { TenderDocStateFields } from './docState.js';
 import type { OpportunityStatus } from './tenderStatus.js';
 import type { TenderSummary } from './tenderSummary.js';
 export * from './tenderStatus.js';
@@ -92,7 +93,7 @@ export interface DigestSummary {
   portalWatch?: { portal_name: string; line: string }[];
 }
 
-export interface Tender extends TenderFitFields, TenderEligibilityFields {
+export interface Tender extends TenderFitFields, TenderEligibilityFields, TenderDocStateFields {
   id: string;
   canonical_id: string;
   reference_no: string | null;
@@ -282,9 +283,7 @@ export interface NetworkStatus {
   };
 }
 
-// ---------------------------------------------------------------------------
 // Phase 4 (WS5a): Multi-Company Firm Vault, Hybrid RAG & Compliance Gap Engine
-// ---------------------------------------------------------------------------
 export type VaultDocumentKind =
   | 'past_proposal'
   | 'company_profile'

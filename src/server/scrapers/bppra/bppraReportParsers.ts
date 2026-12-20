@@ -3,10 +3,10 @@ import { BPPRA_REPORT_API_BASE, BppraDetailMeta, normalizeBppraUrl } from './bpp
 /** Deterministic parsers for the BPPRA NIT, RFP and PQN report APIs (bid brief, FTS text, BOQ link, corrigenda). */
 
 /** One object from a BPPRA report API payload. Values are untrusted JSON; read them via cleanText/Number. */
-type BppraJsonRow = Record<string, unknown>;
+export type BppraJsonRow = Record<string, unknown>;
 
 /** Narrows an untrusted payload to a {@link BppraJsonRow}, or null when it is not a plain object. */
-function asJsonRow(val: unknown): BppraJsonRow | null {
+export function asJsonRow(val: unknown): BppraJsonRow | null {
   return val && typeof val === 'object' && !Array.isArray(val) ? (val as BppraJsonRow) : null;
 }
 
@@ -14,7 +14,7 @@ function asJsonRow(val: unknown): BppraJsonRow | null {
  * Decodes a BPPRA array field, which may arrive as an array, a JSON string, or a JSON string wrapped in a
  * one-element array. Elements are returned as-is (callers skip non-objects).
  */
-function parseJsonArrayField(val: unknown): BppraJsonRow[] {
+export function parseJsonArrayField(val: unknown): BppraJsonRow[] {
   let cur: unknown = val;
   for (let depth = 0; depth < 3; depth++) {
     if (typeof cur === 'string') {
