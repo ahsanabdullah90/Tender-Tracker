@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-20T09:54:47Z release Claude `2026-12-20-0952-claude-b-2-live-clean-up`: B-2 live clean-up (branch merge-lock)
 - 2026-12-20T09:52:03Z claim Claude `2026-12-20-0952-claude-b-2-live-clean-up`: B-2 live clean-up (branch merge-lock) [main-merge]
 - 2026-12-20T09:51:26Z release Claude `2026-12-20-0950-claude-merging-u-1`: merging U-1 (branch merge-lock)
 - 2026-12-20T09:51:17Z claim Claude `2026-12-20-0951-claude-dr-4-retry-all-missing-on-portal`: DR-4 Retry all missing on portal tiles (branch w3/dr-4) [src/client/components/sources/portals, src/client/components/inbox/CategoryTile.tsx, src/client/components/inbox/portalTilesModel.ts, src/server/routes/tenderDocumentRoutes.ts, src/server/db/repositories/docStateQueueRepo.ts]
