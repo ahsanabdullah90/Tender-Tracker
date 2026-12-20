@@ -42,6 +42,14 @@ describe('ungmAdapter & ungmParsing', () => {
     expect(parseUngmDeadline('25-Dec-2026')).toBe('2026-12-25T09:00:00.000Z');
   });
 
+  it('reads the ILO notice 326099 deadline to the right day: 04:00 (GMT 1.00) is 03:00 UTC and 08:00 PKT the same day (U-1)', () => {
+    // The page first showed 19-Dec and was extended to 20-Dec; each reads to its own day, never a day later.
+    expect(parseUngmDeadline('19-Dec-2026 04:00 (GMT 1.00)')).toBe('2026-12-19T03:00:00.000Z');
+    expect(parseUngmDeadline('Deadline on: 20-Dec-2026 04:00 (GMT 1.00) Expires within 24 hours')).toBe(
+      '2026-12-20T03:00:00.000Z'
+    );
+  });
+
   it('parses 8-cell UNGM Search rows without title-date hijacking and filters IC / UNDP', () => {
     const html = `
       <div role="row" data-noticeid="325731" class="tableRow dataRow notice-table">
