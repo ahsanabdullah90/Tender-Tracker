@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-20T10:07:45Z claim Claude `2026-12-20-1007-claude-merging-dr-3`: merging DR-3 (branch merge-lock) [main-merge]
 - 2026-12-20T10:06:21Z claim Claude `2026-12-20-1006-claude-dr-6-support-desk-notice`: DR-6 Support Desk notice (branch w3/dr-6) [src/client/components/NotificationCentre.tsx, src/client/components/sources/portals, src/client/components/inbox/CategoryTile.tsx, src/server/services/supportDesk.ts, src/server/routes/systemSupportRoutes.ts, src/client/components/sources/DataTab.tsx]
 - 2026-12-20T10:04:49Z release Claude `2026-12-20-0956-claude-merging-dr-4`: merging dr-4 (branch merge-lock)
 - 2026-12-20T10:04:29Z release Claude `2026-12-20-0951-claude-dr-4-retry-all-missing-on-portal`: DR-4 Retry all missing on portal tiles (branch w3/dr-4) (merged into main)
