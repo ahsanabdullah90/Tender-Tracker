@@ -3,6 +3,7 @@ import type { DomainTrack, Tender } from '../../../shared/types';
 import { activePriorityParams, type PriorityModelStatus } from './priority';
 import { usePortalActivity } from '../../utils/usePortalActivity';
 import { useRetryMissing } from '../../utils/useRetryMissing';
+import { useSupportDesk } from '../../utils/useSupportDesk';
 import type { InboxSortBy } from './inboxFilters';
 import {
   OTHER_CATEGORY,
@@ -62,6 +63,7 @@ export function useInboxHome(d: InboxHomeDeps) {
   const [activityRefresh, setActivityRefresh] = useState(0);
   const activity = usePortalActivity(showDashboard && groupBy === 'portal', activityRefresh);
   const { retry: retryMissing, busyId: retryingPortalId } = useRetryMissing(() => setActivityRefresh(n => n + 1));
+  const supportDesk = useSupportDesk(showDashboard && groupBy === 'portal', activityRefresh);
   const knownPortalIds = useMemo(() => new Set((activity ?? []).map(p => p.portal_id)), [activity]);
 
   const { inboxTenders, tracks, viewedIds, now, priorityModel } = d;
@@ -159,6 +161,7 @@ export function useInboxHome(d: InboxHomeDeps) {
     openPortal,
     retryMissing,
     retryingPortalId,
+    supportDesk,
     scopeTenders,
     listTitle,
     goHome

@@ -1,5 +1,8 @@
 import type { PortalHealthTone } from '../../../shared/portalHealth';
 import { Button } from '../../ui';
+import { LifeBuoy } from 'lucide-react';
+import { useSupportReportActions } from '../sources/portals/SupportDeskNotice';
+import type { SupportDeskResponse } from '../../../shared/supportDesk';
 import { type CategorySummary, categoryBubbleLabel } from './inboxDashboardModel';
 import type { InboxGroupBy, PortalTileSummary } from './portalTilesModel';
 
@@ -88,13 +91,16 @@ export function PortalTile({
   tile,
   onOpen,
   onRetryMissing,
-  retrying = false
+  retrying = false,
+  supportDesk
 }: {
   tile: PortalTileSummary;
   onOpen: (key: string) => void;
   /** "Retry all missing" (DR-4): shown under the tile when its portal has failed or retrying documents. */
   onRetryMissing?: (key: string, label: string) => void;
   retrying?: boolean;
+  /** Document problems the app cannot fix (DR-6): a "Contact the Support Desk" button shows under the tile. */
+  supportDesk?: SupportDeskResponse | null;
 }) {
   const body = (
     <>
@@ -144,20 +150,43 @@ export function PortalTile({
         {body}
       </button>
     );
-  if (!onRetryMissing || tile.retryable === 0) return main;
+  const canRetry = Boolean(onRetryMissing) && tile.retryable > 0;
+  const hasSupport = Boolean(supportDesk?.problems.some(p => p.portalId === tile.key));
+  if (!canRetry && !hasSupport) return main;
   return (
     <div className="flex h-full flex-col gap-1">
       <div className="min-h-0 flex-1">{main}</div>
-      <Button
-        size="sm"
-        variant="ghost"
-        disabled={retrying}
-        data-testid="portal-retry-missing"
-        aria-label={`Retry all missing documents for ${tile.label}`}
-        onClick={() => onRetryMissing(tile.key, tile.label)}
-      >
-        {retrying ? 'Retrying…' : `Retry all missing (${tile.retryable})`}
-      </Button>
+      {hasSupport && supportDesk && <TileSupportButton desk={supportDesk} portalId={tile.key} label={tile.label} />}
+      {canRetry && onRetryMissing && (
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={retrying}
+          data-testid="portal-retry-missing"
+          aria-label={`Retry all missing documents for ${tile.label}`}
+          onClick={() => onRetryMissing(tile.key, tile.label)}
+        >
+          {retrying ? 'Retrying…' : `Retry all missing (${tile.retryable})`}
+        </Button>
+      )}
     </div>
+  );
+}
+
+/** "Contact the Support Desk" under a portal tile: copies the problem details for that portal (DR-6). */
+function TileSupportButton({ desk, portalId, label }: { desk: SupportDeskResponse; portalId: string; label: string }) {
+  const { copy } = useSupportReportActions(desk);
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      data-testid="portal-support-desk"
+      className="text-danger"
+      aria-label={`Contact the Support Desk about ${label}: copy the details`}
+      onClick={() => void copy(portalId)}
+    >
+      <LifeBuoy aria-hidden="true" className="h-3.5 w-3.5" />
+      Contact the Support Desk
+    </Button>
   );
 }

@@ -66,6 +66,7 @@ import { buildFitStatus, registerFitSettingsRoutes } from './tenderFitRoutes.js'
 import { registerExportRoutes } from './systemExportRoutes.js';
 import { registerBackupRoutes } from './systemBackupRoutes.js';
 import { registerDigestRoutes } from './systemDigestRoutes.js';
+import { registerSupportRoutes } from './systemSupportRoutes.js';
 import { registerBackgroundTasksRoutes } from './systemTasksRoutes.js';
 import { registerSyncRoutes } from './systemSyncRoutes.js';
 
@@ -342,6 +343,7 @@ export function createSystemRouter(ctx: RuntimeContext = getDefaultRuntimeContex
 
   // 8. Proactive 48h Closing Alerts (tray toast notifications)
   registerDigestRoutes(router);
+  registerSupportRoutes(router);
 
   // 8b. Background Tasks Progress Dashboard
   registerBackgroundTasksRoutes(router, ctx);

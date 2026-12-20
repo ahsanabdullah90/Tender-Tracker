@@ -162,4 +162,25 @@ describe('Inbox home "By portal" tiles', () => {
       expect.objectContaining({ method: 'POST', body: JSON.stringify({ portalId: 'busy' }) })
     );
   });
+
+  it('shows "Contact the Support Desk" under a portal tile with problems the app cannot fix (DR-6)', async () => {
+    localStorage.setItem('tt_inbox_group_by', 'portal');
+    const base = activityFetch(portals);
+    const desk = {
+      contact: 'Hira',
+      problems: [{ portalId: 'busy', portalName: 'Busy Board', total: 1, items: [] }]
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input).includes('/api/system/support-desk')
+          ? ({ ok: true, status: 200, json: async () => desk } as Response)
+          : base(input)
+      )
+    );
+    renderInbox();
+    const buttons = await screen.findAllByTestId('portal-support-desk');
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]).toHaveAccessibleName('Contact the Support Desk about Busy Board: copy the details');
+  });
 });
