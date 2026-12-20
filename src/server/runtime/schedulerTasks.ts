@@ -5,6 +5,7 @@ import {
   reconcileStaleTenderDocFetchStatuses,
   pruneAlreadyCachedPendingJobs,
   backfillExistingTenderDocumentJobs,
+  queueNotCheckedTenders,
   getEarlierDeadlineReviewTenders,
   setTenderDeadline,
   clearTenderReviewFlag,
@@ -108,16 +109,19 @@ export function runDocumentQueueStartupHygiene(): void {
     const fullBackfillDone = getAppSetting(DOCUMENT_BACKFILL_SWEEP_KEY) === 'done';
     const backfilled = backfillExistingTenderDocumentJobs(undefined, fullBackfillDone ? resetToNone : undefined);
     if (!fullBackfillDone) setAppSetting(DOCUMENT_BACKFILL_SWEEP_KEY, 'done');
+    // Open tenders whose documents were never checked get queued once (DR-2, D-8).
+    const notChecked = queueNotCheckedTenders();
     if (
       releasedLeases > 0 ||
       filesRenamed > 0 ||
       reviewedResolved > 0 ||
       pruned > 0 ||
       reconciledStatuses > 0 ||
-      backfilled > 0
+      backfilled > 0 ||
+      notChecked > 0
     ) {
       console.log(
-        `[Tender Tracker Scheduler] Document queue hygiene: released ${releasedLeases} expired lease(s), renamed ${filesRenamed} file(s), resolved ${reviewedResolved} corrigendum deadline(s), pruned ${pruned} already-cached job(s), reconciled ${reconciledStatuses} status(es), queued ${backfilled} backfill tender(s).`
+        `[Tender Tracker Scheduler] Document queue hygiene: released ${releasedLeases} expired lease(s), renamed ${filesRenamed} file(s), resolved ${reviewedResolved} corrigendum deadline(s), pruned ${pruned} already-cached job(s), reconciled ${reconciledStatuses} status(es), queued ${backfilled} backfill and ${notChecked} not-checked tender(s).`
       );
     }
   } catch (err) {

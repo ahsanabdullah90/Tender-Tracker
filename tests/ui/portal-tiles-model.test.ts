@@ -86,6 +86,24 @@ describe('computePortalTiles', () => {
   });
 });
 
+describe('portal activity document counts (DR-2)', () => {
+  it('shows notice-only and sign-in tenders as small text, not as failures', () => {
+    const facts = portalActivityFacts(
+      activity('p', 'healthy', 'x', {
+        relevantOpen: 6,
+        relevantWithDocuments: 3,
+        failedDocuments: 1,
+        noticeOnly: 2,
+        needsSignIn: 1
+      })
+    );
+    expect(facts).toContain('Relevant open 6 (3 with documents, 1 failed)');
+    expect(facts).toContain('2 notice only (portal published no files)');
+    expect(facts).toContain('1 need a portal sign-in');
+    const quiet = portalActivityFacts(activity('q', 'healthy', 'x', { relevantOpen: 2, relevantWithDocuments: 2 }));
+    expect(quiet.join(' ')).not.toContain('notice only');
+  });
+});
 describe('Inbox group-by choice', () => {
   beforeEach(() => localStorage.clear());
 
@@ -145,6 +163,7 @@ describe('Portals page helpers', () => {
         newThisWeek: 3,
         relevantOpen: 5,
         relevantWithDocuments: 4,
+        failedDocuments: 1,
         pages_scanned: 3,
         pages_available: 5,
         lastNewListingAt: null,
@@ -154,7 +173,7 @@ describe('Portals page helpers', () => {
     expect(facts).toEqual([
       'Listed last scan 42',
       'New this week 3',
-      'Relevant open 5 (4 with documents, 1 missing)',
+      'Relevant open 5 (4 with documents, 1 failed)',
       'No new listing yet',
       'Pages read 3 of 5',
       'No good scan yet'

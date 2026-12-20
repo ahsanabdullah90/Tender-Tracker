@@ -20,6 +20,8 @@ Last updated: 2026-12-18 (version 1.9.0)
 - **B-2 (duplicate check fix, 20 Dec):** merged 2026-12-20, live after a restart: two unrelated tenders with a short generic title ("Procurement of IT Equipment") no longer merge across portals, which had put an AJK file on a BPPRA tender. Removing the wrong file from live data still needs a safety copy and the owner's yes.
 - **P4-7b (Vite security update, 20 Dec):** merged 2026-12-20: `npm audit fix` takes Vite to 8.4.4 and clears the critical advisory that kept CI red.
 
+- **Portal health counts only real failures (DR-2, merged 2026-12-20, live after a restart):** portal rows count a tender as missing only when its documents truly failed; "notice only" and "needs sign-in" show apart in small text, and tenders not checked yet are queued once at start-up and after a scan.
+
 - **Document state per tender (DR-1, merged 2026-12-20, live after a restart):** each tender stores one clear document state (downloaded, portal published no files, needs sign-in, retrying, failed) with the reason; Plan 6 builds portal-tile counts, Retry all and the Support Desk notice on it.
 
 - **EP-1 Federal EPADS portal (merged 2026-12-18):** `epads_federal` added next to EPMS with document download and EPADS-number dedupe; run both federal boards for 1-2 weeks of yield and duplicate comparison before deciding EPMS's future.

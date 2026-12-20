@@ -37,6 +37,7 @@ const portalActivity = [
     newThisWeek: 3,
     relevantOpen: 5,
     relevantWithDocuments: 4,
+    failedDocuments: 1,
     pages_scanned: 3,
     pages_available: 5
   }),
@@ -104,7 +105,7 @@ describe('Portals page health (UI-3)', () => {
       'Quiet for 9 days (usually 2)'
     );
     expect(within(rowOf('Portal ok')).getByTestId('portal-activity')).toHaveTextContent(
-      'Listed last scan 42 · New this week 3 · Relevant open 5 (4 with documents, 1 missing)'
+      'Listed last scan 42 · New this week 3 · Relevant open 5 (4 with documents, 1 failed)'
     );
     expect(within(rowOf('Portal ok')).getByTestId('portal-activity')).toHaveTextContent('Pages read 3 of 5');
     expect(fetchMock).toHaveBeenCalledWith('/api/portals/activity');
