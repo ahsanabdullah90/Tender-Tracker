@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-20T10:04:49Z release Claude `2026-12-20-0956-claude-merging-dr-4`: merging dr-4 (branch merge-lock)
 - 2026-12-20T10:04:29Z release Claude `2026-12-20-0951-claude-dr-4-retry-all-missing-on-portal`: DR-4 Retry all missing on portal tiles (branch w3/dr-4) (merged into main)
 - 2026-12-20T09:56:39Z claim Claude `2026-12-20-0956-claude-merging-dr-4`: merging dr-4 (branch merge-lock) [main-merge]
 - 2026-12-20T09:54:55Z claim Claude `2026-12-20-0954-claude-dr-3-daily-document-retries-for`: DR-3 daily document retries for open tenders (branch w1/dr-3) [db/repositories/ingestJobsRepo.ts, runtime/ingestJobProcessor.ts]
