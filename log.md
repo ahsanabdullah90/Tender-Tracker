@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-20T09:41:01Z release Claude `2026-12-20-0935-claude-merging-b-2`: merging B-2 (branch merge-lock)
 - 2026-12-20T09:40:52Z release Claude `2026-12-19-1853-claude-b-2-stop-unrelated-generic-title`: B-2 stop unrelated generic-title tenders merging across portals (branch w1/b-2) (merged into main)
 - 2026-12-20T09:35:17Z claim Claude `2026-12-20-0935-claude-merging-b-2`: merging B-2 (branch merge-lock) [main-merge]
 - 2026-12-20T09:34:46Z release Claude `2026-12-20-0929-claude-merging-p4-7b`: merging P4-7b (branch merge-lock)
