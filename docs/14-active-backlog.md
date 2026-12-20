@@ -14,6 +14,7 @@ The short version of this list is the root [`STATUS.md`](../STATUS.md); keep bot
 
 - **EP-1 (federal EPADS portal, merged 2026-12-18):** run both federal boards 1-2 weeks, then report EPADS-only count, duplicates and any wrong merge; decide whether EPMS stays a full source.
 
+- **B-1 (BPPRA Portal notice keeps the whole report, merged 2026-12-20, live after a restart):** the saved report is no longer cut to a 3 KB digest; `B-0` then refreshes the 2 BPPRA tenders once after a restart.
 - **KP-2b (merged 2026-12-19, live after a restart):** the start-up backfill and the Inbox detail auto-fetch count a tender's own files, and the old template "Tender Notice" link is dropped once a real file arrives. KP-3 (live re-fetch of 2 tenders) runs after Ahsan restarts the app.
 - **EP-1a (merged 2026-12-19, live after a restart):** federal EPADS tenders are now queued for document download; the start-up backfill fills the 21 existing tenders after Ahsan restarts the app.
 - **KP-2 (merged 2026-12-19) / KP-3 (live, pending):** KP and Sindh EPADS "Template" labels and the old "Tender Notice" link are fixed in code. KP-3: after a safety copy, a quick Auditor look and the Planner's yes, re-queue the Tender Notice tender and retry the Sindh empty-file tender once; the 64 Passed tenders stay unqueued.
