@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-20T09:50:38Z release Claude `2026-12-20-0941-claude-merging-dr-2`: merging dr-2 (branch merge-lock)
 - 2026-12-20T09:50:30Z release Claude `2026-12-20-0929-claude-dr-2-portal-health-counts-only-r`: DR-2 portal health counts only real failures (branch w3/dr-2) (merged into main)
 - 2026-12-20T09:42:18Z claim Claude `2026-12-20-0942-claude-u-1-ungm-ilo-date-check-parser-r`: U-1 UNGM ILO date check, parser regression test (branch w1/u-1) [tests/scraper/ungm-adapter.test.ts]
 - 2026-12-20T09:41:12Z claim Claude `2026-12-20-0941-claude-merging-dr-2`: merging dr-2 (branch merge-lock) [main-merge]
