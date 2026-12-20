@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-20T10:47:09Z claim Claude `2026-12-20-1047-claude-merging-dr-5`: merging DR-5 (branch merge-lock) [main-merge]
 - 2026-12-20T10:46:59Z release Claude `2026-12-20-1014-claude-merging-dr-6`: merging dr-6 (branch merge-lock)
 - 2026-12-20T10:46:50Z release Claude `2026-12-20-1006-claude-dr-6-support-desk-notice`: DR-6 Support Desk notice (branch w3/dr-6) (merged into main)
 - 2026-12-20T10:14:23Z claim Claude `2026-12-20-1014-claude-merging-dr-6`: merging dr-6 (branch merge-lock) [main-merge]
