@@ -27,6 +27,7 @@ export * from './repositories/aiConnectionsRepo.js';
 export * from './repositories/aiConfigRepo.js';
 export * from './repositories/aiUsageRepo.js';
 export * from './repositories/ingestJobsRepo.js';
+export * from './repositories/docStateRepo.js';
 export * from './repositories/firmVaultRepo.js';
 export * from './repositories/vaultCardMergeRepo.js';
 export * from './repositories/proposalsRepo.js';

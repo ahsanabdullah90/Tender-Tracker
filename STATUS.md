@@ -18,11 +18,14 @@ Last updated: 2026-12-18 (version 1.9.0)
 ## Planned
 - **P4-7b (Vite security update, 20 Dec):** on branch `w1/p4-7b`, awaiting merge: `npm audit fix` takes Vite to 8.4.4 and clears the critical advisory that kept CI red.
 
+- **Document state per tender (DR-1, merged 2026-12-20, live after a restart):** each tender stores one clear document state (downloaded, portal published no files, needs sign-in, retrying, failed) with the reason; Plan 6 builds portal-tile counts, Retry all and the Support Desk notice on it.
+
 - **EP-1 Federal EPADS portal (merged 2026-12-18):** `epads_federal` added next to EPMS with document download and EPADS-number dedupe; run both federal boards for 1-2 weeks of yield and duplicate comparison before deciding EPMS's future.
 
 - **BP-1, ST-1, R-2, S-1, S-2, O-1, R-3a, R-3b, V-1, S-3 (merged 2026-12-17..18, live after a restart):** BPPRA "Documents failing" fix + `Portal notice` caching (`BP-1`), plain-English Storage & logs redesign (`ST-1`), launch/close OneDrive sync with 1 copy and 5 safeguards (`R-2`), Proposal Studio sidebar screen (`S-1`), Studio draft actions (`S-2`), Browse…/Open folder for Opportunities & Sync (`O-1`), missed jobs at launch (`R-3a`), Settings → General auto wake-up/shutdown (`R-3b`), Firm Vault company roles & dynamic registrations (`V-1`, `v27`), and Studio 4-subfolder layout + procurement-type naming + auto-save (`S-3`).
 - **Plan 5 remaining chunks (Claude certificate reading `V-2`, expiry warnings `V-3`, per-opportunity Lead/JV selector `S-4`, Profiles `P-1`..):** `R-1` folder rules investigation done (`docs/plans/2026-12-17-folder-rules-R1.md`) and `R-0` profile design approved (`docs/plans/2026-12-17-profile-data-model-R0.md`); chunks in `docs/plans/2026-12-17-plan5-roadmap-chunks.md`.
 - **Follow-up plan 2 (`docs/plans/2026-12-16-followups.md`):** `F2-10` done 17 Dec (starred word "examination printing" saved; AJKPPRA-6757, AJKPPRA-6789 and one GCU Lahore tender came back; `AJKPPRA-6775` left Passed on Ahsan's word), `F2-11` / wide-net chunk 4 live re-score (cut-off 60, keep ignore words), and `F2-22` re-measure on 24 Dec.
+- **B-1 (BPPRA Portal notice, merged 2026-12-20):** the saved BPPRA report keeps every field and item row, not a 3 KB digest; the 2 BPPRA tenders are refreshed once after the next restart (`B-0`).
 - **KP-2b (notice-only tenders repaired, merged 2026-12-19):** the start-up backfill and Inbox auto-fetch count a tender's own files; the old "Tender Notice" link is dropped once a real file arrives.
 - **EP-1a (federal EPADS documents, merged 2026-12-19):** federal EPADS tenders are queued for their bidding documents; the start-up backfill fills the 21 existing ones after the next restart.
 - **KP-2 (KP/Sindh EPADS documents, merged 2026-12-19):** "Template" files are named from the real file (else "Bidding Document") and a tender with only the old "Tender Notice" link is fetched again; KP-3 (live re-queue of 2 tenders) waits for the Planner.

@@ -10,6 +10,8 @@ export interface BppraDetailMeta {
   bidId: number;
   bidBrief: BidBrief;
   extractedText: string;
+  /** The whole report as readable text (every field and row); saved as the Portal notice. */
+  reportText?: string;
   boqPdfUrl: string | null;
   attachmentUrls?: string[];
   isCorrigendum: boolean;

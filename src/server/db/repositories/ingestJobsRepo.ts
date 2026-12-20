@@ -11,6 +11,7 @@ import {
 } from '../../../shared/documentUtils.js';
 import { isDetailPageDiscoveryUrl } from '../../domain/detailDiscovery.js';
 import { reportIgnoredError } from '../../../shared/errors.js';
+import { refreshTenderDocState } from './docStateRepo.js';
 
 export { isDetailPageDiscoveryUrl };
 
@@ -169,8 +170,9 @@ export function completeJob(jobId: string): boolean {
  * job 'failed'. Returns the job's new status.
  */
 export function failJob(jobId: string, error: string, options?: { permanent?: boolean }): IngestJobStatus | null {
-  const job = db.prepare('SELECT attempts, max_attempts FROM document_ingest_jobs WHERE id = ?').get(jobId) as
-    { attempts: number; max_attempts: number } | undefined;
+  const job = db
+    .prepare('SELECT tender_id, attempts, max_attempts FROM document_ingest_jobs WHERE id = ?')
+    .get(jobId) as { tender_id: string; attempts: number; max_attempts: number } | undefined;
   if (!job) return null;
 
   const message = String(error || 'Unknown error').slice(0, 1000);
@@ -180,6 +182,7 @@ export function failJob(jobId: string, error: string, options?: { permanent?: bo
       UPDATE document_ingest_jobs SET status = 'failed', lease_until = NULL, last_error = ? WHERE id = ?
     `
     ).run(message, jobId);
+    refreshTenderDocState(job.tender_id);
     return 'failed';
   }
 
@@ -192,6 +195,7 @@ export function failJob(jobId: string, error: string, options?: { permanent?: bo
     WHERE id = ?
   `
   ).run(message, delay, jobId);
+  refreshTenderDocState(job.tender_id);
   return 'pending';
 }
 

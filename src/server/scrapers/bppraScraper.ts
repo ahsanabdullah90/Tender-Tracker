@@ -19,6 +19,7 @@ import {
   parseBppraPqnApiResponse,
   parseBppraRfpApiResponse
 } from './bppra/bppraReportParsers.js';
+import { buildBppraFullReportText } from './bppra/bppraReportText.js';
 import { mergeParsedItems, parseBppraPageHtml } from './bppra/bppraListing.js';
 export {
   type BppraDetailMeta,
@@ -108,6 +109,7 @@ export function fetchBppraDetailMetadata(
                 : kind === 'pqn'
                   ? parseBppraPqnApiResponse(parsed)
                   : parseBppraNitApiResponse(parsed);
+            if (meta) meta.reportText = buildBppraFullReportText(parsed) || undefined;
             finishResolve(meta);
           } catch {
             finishResolve(null);
