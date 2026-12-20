@@ -17,7 +17,7 @@ Last updated: 2026-12-18 (version 1.9.0)
 
 ## Planned
 
-- **Document state per tender (DR-1, on branch `w3/dr-1`):** each tender stores one clear document state (downloaded, portal published no files, needs sign-in, retrying, failed) with the reason; Plan 6 builds portal-tile counts, Retry all and the Support Desk notice on it.
+- **Document state per tender (DR-1, merged 2026-12-20, live after a restart):** each tender stores one clear document state (downloaded, portal published no files, needs sign-in, retrying, failed) with the reason; Plan 6 builds portal-tile counts, Retry all and the Support Desk notice on it.
 
 - **EP-1 Federal EPADS portal (merged 2026-12-18):** `epads_federal` added next to EPMS with document download and EPADS-number dedupe; run both federal boards for 1-2 weeks of yield and duplicate comparison before deciding EPMS's future.
 
