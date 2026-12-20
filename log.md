@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-20T09:18:05Z claim Claude `2026-12-20-0918-claude-merging-dr-1`: merging dr-1 (branch merge-lock) [main-merge]
 - 2026-12-20T09:17:43Z release Claude `2026-12-20-0915-claude-merging-b-1`: merging B-1 (branch merge-lock)
 - 2026-12-20T09:17:33Z release Claude `2026-12-19-1902-claude-b-1-bppra-portal-notice-keeps-th`: B-1 BPPRA Portal notice keeps the whole report (branch w2/b-1)
 - 2026-12-20T09:16:02Z claim Claude `2026-12-20-0915-claude-merging-b-1`: merging B-1 (branch merge-lock) [main-merge]
