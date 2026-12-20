@@ -122,6 +122,11 @@ function contentTokens(title: string): Set<string> {
   );
 }
 
+/** A title of three words or fewer once filler words are dropped, such as Procurement of IT Equipment. */
+export function isGenericTitle(title: string): boolean {
+  return contentTokens(title).size <= 3;
+}
+
 /** Different lot, package, phase or part identifiers are separate contracts and must stay distinct. */
 function lotsDiffer(a: string, b: string): boolean {
   const lotPattern = /\b(?:lot|package|pkg|phase|part)\s*[-:]?\s*([0-9a-z]+)\b/gi;
@@ -387,6 +392,10 @@ export function findCanonicalMatch(candidate: {
     const lexicalSim = calculateStringSimilarity(candidate.title, existing.title);
     const orgSim = effectiveOrgSimilarity(candidate.organization, existing.organization);
     const orgEquivalent = areOrganizationsEquivalent(candidate.organization, existing.organization);
+    // A short, generic title (Procurement of IT Equipment) names no particular tender, so two of them from
+    // different organisations on different portals are not one tender; only a shared reference or the same
+    // document file (checked above) may join them (DED-9, B-2).
+    if (isGenericTitle(candidate.title) && isGenericTitle(existing.title) && orgSim < 0.5 && !orgEquivalent) continue;
 
     // Tier 1.5: Exact document SHA-256 hash match with corroborating deadline/org/title signal
     if (candidateDocHashes.size > 0) {
