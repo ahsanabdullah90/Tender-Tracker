@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-20T09:42:18Z claim Claude `2026-12-20-0942-claude-u-1-ungm-ilo-date-check-parser-r`: U-1 UNGM ILO date check, parser regression test (branch w1/u-1) [tests/scraper/ungm-adapter.test.ts]
 - 2026-12-20T09:41:12Z claim Claude `2026-12-20-0941-claude-merging-dr-2`: merging dr-2 (branch merge-lock) [main-merge]
 - 2026-12-20T09:41:01Z release Claude `2026-12-20-0935-claude-merging-b-2`: merging B-2 (branch merge-lock)
 - 2026-12-20T09:40:52Z release Claude `2026-12-19-1853-claude-b-2-stop-unrelated-generic-title`: B-2 stop unrelated generic-title tenders merging across portals (branch w1/b-2) (merged into main)
