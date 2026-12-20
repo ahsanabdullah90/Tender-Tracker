@@ -12,6 +12,7 @@ import {
 import { isDetailPageDiscoveryUrl } from '../../domain/detailDiscovery.js';
 import { reportIgnoredError } from '../../../shared/errors.js';
 import { refreshTenderDocState } from './docStateRepo.js';
+import { DAILY_ELIGIBLE_SQL, scheduleDailyRetry } from './ingestJobRetryRules.js';
 
 export { isDetailPageDiscoveryUrl };
 
@@ -44,20 +45,6 @@ export const DETAIL_DISCOVER_LABEL = '__detail_discover__';
 
 /** Retry delays after the 1st, 2nd, 3rd... failed attempt (minutes). The last value repeats. */
 const JOB_BACKOFF_MINUTES = [2, 10, 30];
-
-/** After those quick retries an open tender's file is tried once a day, for up to this many days (DR-3). */
-const DAILY_RETRY_DAYS = 5;
-const DAILY_RETRY_MINUTES = 24 * 60;
-/** Jobs created with a smaller attempt cap are one-shot on purpose and never get the daily retries. */
-const DEFAULT_MAX_ATTEMPTS = 3;
-/** SQL condition on document_ingest_jobs j: the tender is open and the job is young enough for a daily retry. */
-const DAILY_ELIGIBLE_SQL = `j.max_attempts >= ${DEFAULT_MAX_ATTEMPTS}
-  AND julianday(j.created_at) >= julianday('now', '-${DAILY_RETRY_DAYS} days')
-  AND EXISTS (
-    SELECT 1 FROM tenders t
-    WHERE t.id = j.tender_id AND t.pipeline_status != 'Passed'
-      AND (t.closing_date IS NULL OR julianday(t.closing_date) >= julianday('now'))
-  )`;
 
 /**
  * Corrigenda/addenda/extensions first (they can change the deadline), then the main bidding
@@ -179,17 +166,6 @@ export function completeJob(jobId: string): boolean {
 }
 
 /**
- * True when a job that used its quick retries may still try again tomorrow: the tender is open (no
- * deadline yet, or not passed; not Passed), the job is under `DAILY_RETRY_DAYS` old, and it was not
- * created as a one-shot job (DR-3).
- */
-function canRetryDaily(jobId: string, maxAttempts: number): boolean {
-  if (maxAttempts < DEFAULT_MAX_ATTEMPTS) return false;
-  const row = db.prepare(`SELECT 1 FROM document_ingest_jobs j WHERE j.id = ? AND ${DAILY_ELIGIBLE_SQL}`).get(jobId);
-  return Boolean(row);
-}
-
-/**
  * Records a failed attempt. Retries with exponential backoff (2 → 10 → 30 minutes), then once a day for up
  * to 5 days while the tender is open (DR-3), until the job is out of retries (or immediately when
  * `options.permanent` is true), then marks the job 'failed'. Returns the job's new status.
@@ -201,16 +177,7 @@ export function failJob(jobId: string, error: string, options?: { permanent?: bo
   if (!job) return null;
 
   const message = String(error || 'Unknown error').slice(0, 1000);
-  if (!options?.permanent && job.attempts >= job.max_attempts && canRetryDaily(jobId, job.max_attempts)) {
-    // Portals often attach files a day late or are down for hours: keep trying once a day while the tender is open.
-    db.prepare(
-      `
-      UPDATE document_ingest_jobs
-      SET status = 'pending', lease_until = NULL, last_error = ?, max_attempts = attempts + 1,
-          next_retry_at = datetime('now', '+' || ? || ' minutes')
-      WHERE id = ?
-    `
-    ).run(message, DAILY_RETRY_MINUTES, jobId);
+  if (!options?.permanent && job.attempts >= job.max_attempts && scheduleDailyRetry(jobId, job.max_attempts, message)) {
     refreshTenderDocState(job.tender_id);
     return 'pending';
   }
