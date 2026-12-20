@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-20T10:14:23Z claim Claude `2026-12-20-1014-claude-merging-dr-6`: merging dr-6 (branch merge-lock) [main-merge]
 - 2026-12-20T10:13:00Z claim Claude `2026-12-20-1012-claude-dr-5-start-up-self-check-queues`: DR-5 start-up self-check queues fixable open tenders once (branch w1/dr-5) [db/repositories/docStateQueueRepo.ts, runtime/schedulerTasks.ts]
 - 2026-12-20T10:11:57Z release Claude `2026-12-20-1007-claude-merging-dr-3`: merging DR-3 (branch merge-lock)
 - 2026-12-20T10:11:39Z release Claude `2026-12-20-0954-claude-dr-3-daily-document-retries-for`: DR-3 daily document retries for open tenders (branch w1/dr-3) (merged into main)
