@@ -10,6 +10,8 @@ This document tracks **open work and active operational monitoring**. All histor
 
 The short version of this list is the root [`STATUS.md`](../STATUS.md); keep both in step.
 
+- **P4-7b (20 Dec):** Vite 8.4.4 via `npm audit fix` (critical advisory GHSA-p4f5-76q4-ffq7); on branch `w1/p4-7b`, awaiting merge. CI turns green once it is on GitHub, which needs the owner's push.
+
 **Open now (code & follow-ups):**
 
 - **EP-1 (federal EPADS portal, merged 2026-12-18):** run both federal boards 1-2 weeks, then report EPADS-only count, duplicates and any wrong merge; decide whether EPMS stays a full source.
