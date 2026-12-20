@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-20T09:34:46Z release Claude `2026-12-20-0929-claude-merging-p4-7b`: merging P4-7b (branch merge-lock)
 - 2026-12-20T09:34:35Z release Claude `2026-12-19-1946-claude-p4-7b-vite-security-update-npm-a`: P4-7b Vite security update (npm audit fix) (branch w1/p4-7b) (merged into main)
 - 2026-12-20T09:29:30Z claim Claude `2026-12-20-0929-claude-dr-2-portal-health-counts-only-r`: DR-2 portal health counts only real failures (branch w3/dr-2) [src/server/db/repositories/portalActivityRepo.ts, src/shared/portalHealth.ts, src/server/services/portalWatch.ts, src/client/components/sources/portals, src/server/db/repositories/docStateQueueRepo.ts]
 - 2026-12-20T09:29:16Z claim Claude `2026-12-20-0929-claude-merging-p4-7b`: merging P4-7b (branch merge-lock) [main-merge]
