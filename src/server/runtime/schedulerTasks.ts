@@ -6,6 +6,7 @@ import {
   pruneAlreadyCachedPendingJobs,
   backfillExistingTenderDocumentJobs,
   queueNotCheckedTenders,
+  queueFixableTenders,
   getEarlierDeadlineReviewTenders,
   setTenderDeadline,
   clearTenderReviewFlag,
@@ -111,6 +112,8 @@ export function runDocumentQueueStartupHygiene(): void {
     if (!fullBackfillDone) setAppSetting(DOCUMENT_BACKFILL_SWEEP_KEY, 'done');
     // Open tenders whose documents were never checked get queued once (DR-2, D-8).
     const notChecked = queueNotCheckedTenders();
+    // After an update, open tenders whose files failed or were not published are asked again once (DR-5).
+    const selfChecked = queueFixableTenders();
     if (
       releasedLeases > 0 ||
       filesRenamed > 0 ||
@@ -118,10 +121,11 @@ export function runDocumentQueueStartupHygiene(): void {
       pruned > 0 ||
       reconciledStatuses > 0 ||
       backfilled > 0 ||
-      notChecked > 0
+      notChecked > 0 ||
+      selfChecked > 0
     ) {
       console.log(
-        `[Tender Tracker Scheduler] Document queue hygiene: released ${releasedLeases} expired lease(s), renamed ${filesRenamed} file(s), resolved ${reviewedResolved} corrigendum deadline(s), pruned ${pruned} already-cached job(s), reconciled ${reconciledStatuses} status(es), queued ${backfilled} backfill and ${notChecked} not-checked tender(s).`
+        `[Tender Tracker Scheduler] Document queue hygiene: released ${releasedLeases} expired lease(s), renamed ${filesRenamed} file(s), resolved ${reviewedResolved} corrigendum deadline(s), pruned ${pruned} already-cached job(s), reconciled ${reconciledStatuses} status(es), queued ${backfilled} backfill, ${notChecked} not-checked and ${selfChecked} self-check tender(s).`
       );
     }
   } catch (err) {
