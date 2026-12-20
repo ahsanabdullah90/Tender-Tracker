@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-20T09:29:16Z claim Claude `2026-12-20-0929-claude-merging-p4-7b`: merging P4-7b (branch merge-lock) [main-merge]
 - 2026-12-20T09:29:02Z release Claude `2026-12-20-0918-claude-merging-dr-1`: merging dr-1 (branch merge-lock)
 - 2026-12-20T09:28:54Z release Claude `2026-12-19-1933-claude-dr-2-portal-health-counts-only-r`: DR-2 portal health counts only real failures (branch w3/dr-2) (merged into main)
 - 2026-12-20T09:28:54Z release Claude `2026-12-19-1854-claude-dr-1-stored-document-state-per-t`: DR-1 stored document state per tender (branch w3/dr-1) (merged into main)
