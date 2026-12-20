@@ -70,6 +70,61 @@ export function queueNotCheckedTenders(database: Database.Database = db): number
   return queued;
 }
 
+/**
+ * Self-check after an update (DR-5). Bump this number whenever a portal adapter or a document rule changes so that
+ * open tenders whose files could not be had before are asked again once (like EP-1a, BPPRA and the AJK fixes).
+ */
+export const DOC_SELF_CHECK_REVISION = 1;
+export const DOC_SELF_CHECK_KEY = 'doc_self_check_revision';
+
+/**
+ * At start-up, when the stored revision is older than `DOC_SELF_CHECK_REVISION`, queues once every open tender whose
+ * documents failed, were blocked, or were found to be none published, so an update that can now fix them does so
+ * without anyone re-queuing by hand. Tenders that need a sign-in are left alone (an update cannot give one). Returns
+ * how many tenders got work queued.
+ */
+export function queueFixableTenders(
+  database: Database.Database = db,
+  revision: number = DOC_SELF_CHECK_REVISION
+): number {
+  if (getAppSetting(DOC_SELF_CHECK_KEY) === String(revision)) return 0;
+  const rows = database
+    .prepare(
+      `SELECT id, portal_id, direct_url, attachment_urls FROM tenders
+       WHERE doc_state IN ('failed', 'portal_blocked', 'no_files_published')
+         AND COALESCE(pipeline_status, '') != 'Passed'
+         AND COALESCE(ingestion_status, 'ready') = 'ready'
+         AND (closing_date IS NULL OR julianday(closing_date) >= julianday('now') - 1)
+         AND NOT EXISTS (
+           SELECT 1 FROM document_ingest_jobs j WHERE j.tender_id = tenders.id AND j.status IN ('pending', 'processing')
+         )`
+    )
+    .all() as NotCheckedRow[];
+  let queued = 0;
+  database.transaction(() => {
+    for (const row of rows) {
+      let touched = requeueFailedJobs(row.id);
+      if (touched === 0 && row.direct_url && isDetailPageDiscoveryUrl(row.direct_url, row.portal_id)) {
+        touched = requeueDetailDiscovery(row.id, row.direct_url, JOB_PRIORITY.primary, database);
+      }
+      if (touched === 0) {
+        const urls = collectRowDocumentUrls(row.direct_url, row.attachment_urls);
+        if (urls.length > 0)
+          touched = enqueueDocumentJobs(
+            row.id,
+            urls.map(url => ({ url })),
+            database
+          );
+      }
+      if (touched > 0) {
+        refreshTenderDocFetchStatus(row.id, database);
+        queued++;
+      }
+    }
+  })();
+  setAppSetting(DOC_SELF_CHECK_KEY, String(revision));
+  return queued;
+}
 export interface RetryMissingResult {
   /** Open tenders of the portal that were failed or retrying. */
   tenders: number;
