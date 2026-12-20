@@ -6,6 +6,7 @@ import {
   updatePortalHealth,
   getPortalHealthList,
   getPortalAuthCredentials,
+  queueNotCheckedTenders,
   setAppSetting
 } from '../db/index.js';
 import { ScanRunLog } from './scanRunLog.js';
@@ -19,7 +20,7 @@ import { ScanStateStore, scanState, type ProgressListener } from './scanState.js
 import { processAndSaveTender } from './ingestPipeline.js';
 import { scrapePortal } from './portalScrape.js';
 import { type PlaywrightManager } from './playwrightEngine.js';
-import { asErrorLike, errorFields } from '../../shared/errors.js';
+import { asErrorLike, errorFields, reportIgnoredError } from '../../shared/errors.js';
 
 // ===========================================================================
 // Scan State & Progress Broadcasting
@@ -396,6 +397,12 @@ export async function startCrawlerScan(
         timestamp,
         pausedReason
       });
+      // Open tenders whose documents were never checked are queued once after each scan (DR-2, D-8).
+      try {
+        queueNotCheckedTenders();
+      } catch (err) {
+        reportIgnoredError('Not-checked documents', err);
+      }
     }
     return finalStatus;
   };

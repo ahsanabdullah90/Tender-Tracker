@@ -9,6 +9,10 @@ export interface PortalListingStats {
   relevantWithDocuments: number;
   recentRelevantOpen: number;
   recentMissingDocuments: number;
+  /** Open relevant tenders by stored document state (DR-2): failed, portal published no files, needs sign-in. */
+  failedDocuments: number;
+  noticeOnly: number;
+  needsSignIn: number;
   newThisWeek: number;
   lastNewListingAt: string | null;
   activeDays: string[];
@@ -19,6 +23,9 @@ const EMPTY: PortalListingStats = {
   relevantWithDocuments: 0,
   recentRelevantOpen: 0,
   recentMissingDocuments: 0,
+  failedDocuments: 0,
+  noticeOnly: 0,
+  needsSignIn: 0,
   newThisWeek: 0,
   lastNewListingAt: null,
   activeDays: []
@@ -30,6 +37,9 @@ interface TenderStatsRow {
   with_docs: number | null;
   recent_open: number | null;
   recent_missing: number | null;
+  failed_open: number | null;
+  notice_only: number | null;
+  sign_in: number | null;
 }
 
 export function getPortalListingStats(nowIso: string = new Date().toISOString()): Map<string, PortalListingStats> {
@@ -41,17 +51,26 @@ export function getPortalListingStats(nowIso: string = new Date().toISOString())
   };
 
   // Relevant = New Opportunity, shown in the Inbox (not held for scope) and not closed. A file counts
-  // when a cached dossier has a size; tenders whose documents are still queued are not "missing",
-  // while failed or partial fetches still count as missing even if a portal notice was cached.
+  // when a cached dossier has a size. Only a tender whose stored document state is "failed" counts as missing
+  // (DR-2); "portal published no files" and "needs sign-in" are reported separately, and queued, retrying,
+  // blocked or not-checked tenders are not missing yet. A row with no stored state yet falls back to the old
+  // rule (no file, or a failed or partial fetch).
   const tenderRows = db
     .prepare(
       `SELECT portal_id,
          SUM(is_open) AS relevant_open,
          SUM(is_open * has_file) AS with_docs,
          SUM(is_open * is_recent) AS recent_open,
-         SUM(is_open * is_recent * (CASE WHEN has_file = 0 OR doc_fetch_status IN ('failed', 'partial') THEN 1 ELSE 0 END) * is_settled) AS recent_missing
+         SUM(is_open * is_recent * is_failed * is_settled) AS recent_missing,
+         SUM(is_open * is_failed * is_settled) AS failed_open,
+         SUM(is_open * (doc_state = 'no_files_published')) AS notice_only,
+         SUM(is_open * (doc_state = 'needs_sign_in')) AS sign_in
        FROM (
-         SELECT portal_id,
+         SELECT *,
+           CASE WHEN doc_state IS NULL THEN (has_file = 0 OR doc_fetch_status IN ('failed', 'partial'))
+                ELSE doc_state = 'failed' END AS is_failed
+         FROM (
+         SELECT portal_id, doc_state,
            COALESCE(doc_fetch_status, 'none') AS doc_fetch_status,
            (pipeline_status = 'New Opportunity' AND COALESCE(ingestion_status, 'ready') != 'awaiting_scope'
              AND (closing_date IS NULL OR julianday(closing_date) >= julianday(@now))) AS is_open,
@@ -62,6 +81,7 @@ export function getPortalListingStats(nowIso: string = new Date().toISOString())
              WHERE COALESCE(json_extract(j.value, '$.sizeBytes'), 0) > 0
            ) AS has_file
          FROM tenders
+         )
        )
        GROUP BY portal_id`
     )
@@ -72,6 +92,9 @@ export function getPortalListingStats(nowIso: string = new Date().toISOString())
     s.relevantWithDocuments = r.with_docs ?? 0;
     s.recentRelevantOpen = r.recent_open ?? 0;
     s.recentMissingDocuments = r.recent_missing ?? 0;
+    s.failedDocuments = r.failed_open ?? 0;
+    s.noticeOnly = r.notice_only ?? 0;
+    s.needsSignIn = r.sign_in ?? 0;
   }
 
   const firstSeen = `SELECT portal_id, created_at AS seen_at FROM tenders
