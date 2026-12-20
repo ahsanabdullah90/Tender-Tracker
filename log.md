@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-20T09:15:48Z release Claude `2026-12-19-1852-claude-kp-3-live-re-fetch-of-2-tenders`: KP-3 live re-fetch of 2 tenders (branch merge-lock)
 - 2026-12-19T19:46:14Z claim Claude `2026-12-19-1946-claude-p4-7b-vite-security-update-npm-a`: P4-7b Vite security update (npm audit fix) (branch w1/p4-7b) [package.json, package-lock.json]
 - 2026-12-19T19:33:47Z claim Claude `2026-12-19-1933-claude-dr-2-portal-health-counts-only-r`: DR-2 portal health counts only real failures (branch w3/dr-2) [src/server/db/repositories/portalActivityRepo.ts, src/shared/portalHealth.ts, src/server/services/portalWatch.ts, src/client/components/sources/portals]
 - 2026-12-19T19:02:44Z claim Claude `2026-12-19-1902-claude-b-1-bppra-portal-notice-keeps-th`: B-1 BPPRA Portal notice keeps the whole report (branch w2/b-1) [src/server/scrapers/bppra, src/server/scrapers/bppraScraper.ts, src/server/scrapers/adapters/bppraAdapter.ts, tests/unit/bppra-scraper.test.ts]
