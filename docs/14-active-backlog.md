@@ -10,7 +10,7 @@ This document tracks **open work and active operational monitoring**. All histor
 
 The short version of this list is the root [`STATUS.md`](../STATUS.md); keep both in step.
 
-- **U-1 (20 Dec):** UNGM ILO notice 326099 checked: the portal itself extended 19 to 20 Dec and the app caught it in Alerts; parser test added. On branch `w1/u-1`, awaiting merge.
+- **U-1 (20 Dec):** UNGM ILO notice 326099 checked: the portal itself extended 19 to 20 Dec and the app caught it in Alerts; parser test added. Merged 2026-12-20.
 
 - **B-2 (20 Dec):** short generic titles from different organisations no longer merge across portals (`DED-9`); merged 2026-12-20. Still open: remove the AJK file and "Also listed on" link from live tender TSE-2627121231861 (safety copy, Auditor pass, owner's yes) and let the AJK tender be found again on its next scan.
 - **P4-7b (20 Dec):** Vite 8.4.4 via `npm audit fix` (critical advisory GHSA-p4f5-76q4-ffq7); merged 2026-12-20. CI turns green once it is on GitHub, which needs the owner's push.
