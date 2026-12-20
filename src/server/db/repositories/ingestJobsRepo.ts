@@ -12,6 +12,7 @@ import {
 import { isDetailPageDiscoveryUrl } from '../../domain/detailDiscovery.js';
 import { reportIgnoredError } from '../../../shared/errors.js';
 import { refreshTenderDocState } from './docStateRepo.js';
+import { DAILY_ELIGIBLE_SQL, scheduleDailyRetry } from './ingestJobRetryRules.js';
 
 export { isDetailPageDiscoveryUrl };
 
@@ -165,9 +166,9 @@ export function completeJob(jobId: string): boolean {
 }
 
 /**
- * Records a failed attempt. Retries with exponential backoff (2 → 10 → 30 minutes) until
- * max_attempts is reached (or immediately when `options.permanent` is true), then marks the
- * job 'failed'. Returns the job's new status.
+ * Records a failed attempt. Retries with exponential backoff (2 → 10 → 30 minutes), then once a day for up
+ * to 5 days while the tender is open (DR-3), until the job is out of retries (or immediately when
+ * `options.permanent` is true), then marks the job 'failed'. Returns the job's new status.
  */
 export function failJob(jobId: string, error: string, options?: { permanent?: boolean }): IngestJobStatus | null {
   const job = db
@@ -176,6 +177,10 @@ export function failJob(jobId: string, error: string, options?: { permanent?: bo
   if (!job) return null;
 
   const message = String(error || 'Unknown error').slice(0, 1000);
+  if (!options?.permanent && job.attempts >= job.max_attempts && scheduleDailyRetry(jobId, job.max_attempts, message)) {
+    refreshTenderDocState(job.tender_id);
+    return 'pending';
+  }
   if (options?.permanent || job.attempts >= job.max_attempts) {
     db.prepare(
       `
@@ -208,8 +213,9 @@ export function releaseExpiredLeases(): number {
     const expiredTenders = db
       .prepare(
         `
-      SELECT DISTINCT tender_id FROM document_ingest_jobs
-      WHERE status = 'processing' AND julianday(lease_until) < julianday('now') AND attempts >= max_attempts
+      SELECT DISTINCT j.tender_id FROM document_ingest_jobs j
+      WHERE j.status = 'processing' AND julianday(j.lease_until) < julianday('now') AND j.attempts >= j.max_attempts
+        AND NOT (${DAILY_ELIGIBLE_SQL})
     `
       )
       .all() as { tender_id: string }[];
@@ -219,7 +225,11 @@ export function releaseExpiredLeases(): number {
       UPDATE document_ingest_jobs
       SET status = 'failed', lease_until = NULL,
           last_error = COALESCE(last_error, 'Lease expired (worker interrupted)')
-      WHERE status = 'processing' AND julianday(lease_until) < julianday('now') AND attempts >= max_attempts
+      WHERE id IN (
+        SELECT j.id FROM document_ingest_jobs j
+        WHERE j.status = 'processing' AND julianday(j.lease_until) < julianday('now') AND j.attempts >= j.max_attempts
+          AND NOT (${DAILY_ELIGIBLE_SQL})
+      )
     `
       )
       .run().changes;

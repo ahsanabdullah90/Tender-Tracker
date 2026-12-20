@@ -66,7 +66,10 @@ describe('stored document state (DR-1)', () => {
     expect(retrying.doc_next_try_at).toMatch(/^\d{4}-\d\d-\d\dT[\d:]+Z$/);
     expect(retrying.doc_state_at).toMatch(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/);
 
-    db.prepare('UPDATE document_ingest_jobs SET attempts = max_attempts WHERE id = ?').run(job.id);
+    // Out of quick retries and older than the 5 daily retry days (DR-3): the next failure is final.
+    db.prepare(
+      "UPDATE document_ingest_jobs SET attempts = max_attempts, created_at = datetime('now', '-6 days') WHERE id = ?"
+    ).run(job.id);
     failJob(job.id, 'HTTP 404 not found');
     const failed = row(id);
     expect(failed.doc_state).toBe('failed');
