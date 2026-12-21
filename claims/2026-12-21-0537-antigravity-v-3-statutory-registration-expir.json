@@ -1,0 +1,22 @@
+{
+  "id": "2026-12-21-0537-antigravity-v-3-statutory-registration-expir",
+  "agent": "Antigravity",
+  "agentName": "Antigravity",
+  "task": "V-3: Statutory registration expiry warnings on Today and Bid Checklist",
+  "branch": "feat/v3-expiry-warnings",
+  "worktree": ".worktrees/feat-v3-expiry-warnings",
+  "areas": [
+    "src/shared/vaultExpiry.ts",
+    "src/server/routes/firmVault.routes.ts",
+    "src/server/services/bidChecklistService.ts",
+    "src/server/routes/tenderBidControlRoutes.ts",
+    "src/client/components/today/VaultExpiryWarningsCard.tsx",
+    "src/client/components/TodayScreen.tsx",
+    "src/client/components/inbox/BidChecklistSection.tsx"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-21T05:37:10Z",
+  "heartbeatAt": "2026-12-21T05:37:10Z",
+  "link": "",
+  "takenOverFrom": null
+}
