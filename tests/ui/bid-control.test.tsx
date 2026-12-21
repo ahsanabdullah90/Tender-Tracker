@@ -125,6 +125,62 @@ describe('Phase 2 Bid Control Center UI', () => {
     await user.type(screen.getByLabelText('New checklist item'), 'Audited Financials');
     await user.click(screen.getByRole('button', { name: 'Add' }));
     expect(await screen.findByText('Audited Financials')).toBeInTheDocument();
+    expect(screen.queryByTestId('bid-checklist-expiry-warnings')).toBeNull();
+  });
+
+  it('shows a non-blocking expiry warning banner on BidChecklistSection when registrations are expired or expiring soon', async () => {
+    vi.spyOn(global, 'fetch').mockImplementation(async input => {
+      const url = String(input);
+      if (url.endsWith('/checklist')) {
+        return new Response(
+          JSON.stringify({
+            items: [
+              {
+                id: 'ci-1',
+                tender_id: 't-ui-1',
+                category: 'form',
+                title: 'TECH-1 Profile',
+                source_ref: 'TECH-1',
+                status: 'needed',
+                linked_file: null,
+                due_at: null,
+                sort_order: 0,
+                created_at: '2026-12-14',
+                updated_at: '2026-12-14'
+              }
+            ],
+            summary: { total: 1, ready: 0, inProgress: 0, needed: 1, na: 0 },
+            expiryWarnings: {
+              warnings: [
+                {
+                  companyId: 'c1',
+                  companyShortName: 'DNK',
+                  companyRole: 'own_primary',
+                  registrationId: 'r1',
+                  authorityLabel: 'PEC',
+                  regNo: 'PEC-77',
+                  validUntil: '2026-12-10',
+                  daysLeft: -5,
+                  severity: 'expired'
+                }
+              ],
+              expiredCount: 1,
+              expiringSoonCount: 0
+            }
+          })
+        );
+      }
+      return new Response('{}');
+    });
+
+    render(<BidChecklistSection tenderId="t-ui-1" />);
+    const banner = await screen.findByTestId('bid-checklist-expiry-warnings');
+    expect(banner).toHaveTextContent('Expired registration on bid team');
+    expect(banner).toHaveTextContent('DNK: PEC (PEC-77)');
+    expect(banner).toHaveTextContent('Expired 5 days ago');
+    // Checklist controls stay enabled (non-blocking)
+    expect(screen.getByLabelText('Status for TECH-1 Profile')).toBeEnabled();
+    expect(screen.getByLabelText('New checklist item')).toBeEnabled();
   });
 
   it('renders BidMilestonesSection, PipelineBoard readiness badge, and UpcomingMilestonesCard', async () => {

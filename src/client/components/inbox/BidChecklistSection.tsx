@@ -1,11 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { CheckSquare, FolderSearch, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { CheckSquare, FolderSearch, Plus, Sparkles, Trash2, TriangleAlert } from 'lucide-react';
 import type {
   ChecklistItemStatus,
   ChecklistSummary,
   OneDriveDeliverableMatch,
   TenderChecklistItem
 } from '../../../shared/bidControlTypes';
+import {
+  formatExpiryCountdown,
+  type RegistrationExpiryWarning,
+  type RegistrationExpiryWarningsSummary
+} from '../../../shared/vaultExpiry';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { asErrorLike } from '../../../shared/errors';
 import { Button, Chip, FIELD_INPUT_CLASS } from '../../ui';
@@ -32,6 +37,7 @@ interface BidChecklistSectionProps {
 export function BidChecklistSection({ tenderId }: BidChecklistSectionProps) {
   const [items, setItems] = useState<TenderChecklistItem[]>([]);
   const [summary, setSummary] = useState<ChecklistSummary | null>(null);
+  const [expiryWarnings, setExpiryWarnings] = useState<RegistrationExpiryWarning[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [newTitle, setNewTitle] = useState('');
@@ -39,17 +45,21 @@ export function BidChecklistSection({ tenderId }: BidChecklistSectionProps) {
 
   useEffect(() => {
     let active = true;
-    apiJson<{ items: TenderChecklistItem[]; summary: ChecklistSummary }>(
-      `/api/tenders/${encodeURIComponent(tenderId)}/checklist`
-    )
+    apiJson<{
+      items: TenderChecklistItem[];
+      summary: ChecklistSummary;
+      expiryWarnings?: RegistrationExpiryWarningsSummary;
+    }>(`/api/tenders/${encodeURIComponent(tenderId)}/checklist`)
       .then(res => {
         if (!active) return;
         setItems(Array.isArray(res?.items) ? res.items : []);
         setSummary(res?.summary ?? null);
+        setExpiryWarnings(Array.isArray(res?.expiryWarnings?.warnings) ? res.expiryWarnings.warnings : []);
       })
       .catch(() => {
         if (!active) return;
         setItems([]);
+        setExpiryWarnings([]);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -67,9 +77,13 @@ export function BidChecklistSection({ tenderId }: BidChecklistSectionProps) {
         items: TenderChecklistItem[];
         summary: ChecklistSummary;
         matchedFromOneDrive: OneDriveDeliverableMatch[];
+        expiryWarnings?: RegistrationExpiryWarningsSummary;
       }>(`/api/tenders/${encodeURIComponent(tenderId)}/checklist/seed`, 'POST');
       setItems(res.items);
       setSummary(res.summary);
+      if (Array.isArray(res.expiryWarnings?.warnings)) {
+        setExpiryWarnings(res.expiryWarnings.warnings);
+      }
       setNotice(
         res.matchedFromOneDrive.length > 0
           ? `Seeded checklist and linked ${res.matchedFromOneDrive.length} OneDrive file(s).`
@@ -154,6 +168,7 @@ export function BidChecklistSection({ tenderId }: BidChecklistSectionProps) {
   };
 
   const activeTotal = summary ? Math.max(0, summary.total - summary.na) : 0;
+  const hasExpiredRegistration = expiryWarnings.some(w => w.severity === 'expired');
 
   return (
     <section className="rounded-xl border border-line bg-surface p-4" data-testid="bid-checklist-section">
@@ -178,6 +193,40 @@ export function BidChecklistSection({ tenderId }: BidChecklistSectionProps) {
           </Button>
         </div>
       </div>
+
+      {expiryWarnings.length > 0 && (
+        <div
+          role="status"
+          data-testid="bid-checklist-expiry-warnings"
+          className={`mb-3 rounded-lg border px-3 py-2 text-xs ${
+            hasExpiredRegistration ? 'border-danger bg-danger-soft' : 'border-warn bg-warn-soft'
+          }`}
+        >
+          <div className="mb-1 flex items-center gap-1.5 font-semibold text-ink">
+            <TriangleAlert
+              className={`h-3.5 w-3.5 shrink-0 ${hasExpiredRegistration ? 'text-danger' : 'text-warn'}`}
+              aria-hidden="true"
+            />
+            <span>
+              {hasExpiredRegistration ? 'Expired registration on bid team' : 'Registration expiring soon on bid team'}
+            </span>
+          </div>
+          <ul className="space-y-1">
+            {expiryWarnings.map(w => (
+              <li
+                key={`${w.companyId}:${w.registrationId}`}
+                className="flex flex-wrap items-center justify-between gap-2"
+              >
+                <span className="min-w-0 text-ink">
+                  <strong>{w.companyShortName}</strong>: {w.authorityLabel}
+                  {w.regNo ? ` (${w.regNo})` : ''}
+                </span>
+                <Chip tone={w.severity === 'expired' ? 'danger' : 'warn'}>{formatExpiryCountdown(w.daysLeft)}</Chip>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {notice && <p className="mb-2 text-xs text-ink-muted">{notice}</p>}
 

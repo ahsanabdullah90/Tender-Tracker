@@ -12,6 +12,7 @@ import { PortalWatchLine } from './today/PortalWatchLine';
 import { FitCheckCard } from './today/FitCheckCard';
 import { AiSpendNotice } from './today/AiSpendNotice';
 import { UpcomingMilestonesCard } from './today/UpcomingMilestonesCard';
+import { VaultExpiryWarningsCard } from './today/VaultExpiryWarningsCard';
 import {
   closingWithinDays,
   describeVaultWarning,
@@ -348,6 +349,8 @@ export function TodayScreen(props: TodayScreenProps) {
                 </ul>
               )}
             </TodayCard>
+
+            <VaultExpiryWarningsCard onOpenVault={props.onOpenVault} refreshKey={vaultCount} />
 
             <TodayCard
               testId="today-vault"

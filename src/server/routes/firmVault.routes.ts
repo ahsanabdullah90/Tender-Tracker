@@ -40,6 +40,7 @@ import { defaultVaultFolder } from '../services/vaultBulkImport.js';
 import { registerVaultImportRoutes } from './firmVaultImportRoutes.js';
 import { evaluateVaultReadiness } from '../domain/vaultReadiness.js';
 import { ENTITY_TYPES, FIRM_ROLES, KNOWLEDGE_CARD_TYPES, VAULT_DOCUMENT_KINDS } from '../../shared/types.js';
+import { collectRegistrationExpiryWarnings, DEFAULT_EXPIRY_WARNING_DAYS } from '../../shared/vaultExpiry.js';
 import { asErrorLike } from '../../shared/errors.js';
 
 const companyRegistrationSchema = v.object({
@@ -111,6 +112,10 @@ const upsertCardSchema = v.object({
 
 const duplicateCardsQuerySchema = v.object({
   companyId: v.optional(v.string({ trim: true }))
+});
+
+const expiryWarningsQuerySchema = v.object({
+  days: v.optional(v.number({ coerce: true, integer: true, min: 1, max: 365 }))
 });
 
 const mergeCardsSchema = v.object({
@@ -381,6 +386,12 @@ export function createFirmVaultRouter(): Router {
   // Expiry Warnings (30-day statutory_proof window)
   router.get('/warnings', (_req: Request, res: Response) => {
     res.json({ expiringStatutoryCards: getExpiringStatutoryCards(30) });
+  });
+
+  // Company Registration Expiry Warnings (60-day default window)
+  router.get('/expiry-warnings', validateQuery(expiryWarningsQuerySchema), (_req: Request, res: Response) => {
+    const q = getValidatedQuery<InferSchema<typeof expiryWarningsQuerySchema>>(res);
+    res.json(collectRegistrationExpiryWarnings(listCompanies(), { withinDays: q.days ?? DEFAULT_EXPIRY_WARNING_DAYS }));
   });
 
   // Hybrid SQLite RAG Semantic Search
