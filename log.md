@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-21T04:51:09Z release Antigravity `2026-12-21-0445-antigravity-fix-summary-cleanitem-dropping-t`: Fix summary cleanItem dropping (time not stated) dates and EPADS NIT explicit deadline/PDF extraction (branch fix/summary-closing-date-and-epads-nit) (merged into main)
 - 2026-12-21T04:45:46Z claim Antigravity `2026-12-21-0445-antigravity-fix-summary-cleanitem-dropping-t`: Fix summary cleanItem dropping (time not stated) dates and EPADS NIT explicit deadline/PDF extraction (branch fix/summary-closing-date-and-epads-nit) [src/server/domain/tenderSummary.ts, src/server/domain/dateTimeResolvers.ts, src/server/scrapers/adapters/epadsFederalAdapter.ts, tests/unit/tender-summary.test.ts, tests/scraper/epads-federal-adapter.test.ts, docs/12-decisions-and-changelog.md, STATUS.md]
 - 2026-12-21T04:14:22Z release Claude `2026-12-21-0413-claude-b-0-refresh-bppra-tenders`: B-0 refresh BPPRA tenders (branch merge-lock)
 - 2026-12-21T04:13:38Z claim Claude `2026-12-21-0413-claude-b-0-refresh-bppra-tenders`: B-0 refresh BPPRA tenders (branch merge-lock) [main-merge]
