@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-21T03:59:23Z claim Claude `2026-12-21-0359-claude-b-2-live-clean-up`: B-2 live clean-up (branch merge-lock) [main-merge]
 - 2026-12-21T03:58:52Z release Claude `2026-12-21-0358-claude-b-2-live-clean-up`: B-2 live clean-up (branch merge-lock)
 - 2026-12-21T03:58:24Z claim Claude `2026-12-21-0358-claude-b-2-live-clean-up`: B-2 live clean-up (branch merge-lock) [main-merge]
 - 2026-12-20T10:52:08Z release Claude `2026-12-20-1051-claude-b-2-live-clean-up`: B-2 live clean-up (branch merge-lock)
