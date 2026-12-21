@@ -7,6 +7,7 @@ import { epadsFederalIdFromUrl, toEpadsFederalReference } from '../../src/server
 import { isStrongNormalizedReference, normalizeReferenceNo } from '../../src/server/domain/referenceNo.js';
 import { getPortalAdapter, parseWithAdapters } from '../../src/server/scrapers/adapters/registry.js';
 import {
+  extractEpadsNoticeDeadline,
   extractEpadsSbdDocuments,
   extractEpadsSbdUrl
 } from '../../src/server/scrapers/adapters/epadsFederalAdapter.js';
@@ -195,5 +196,28 @@ describe('EPMS rows copied from EPADS', () => {
   it('keeps the EPMS number for tenders that did not come from EPADS', () => {
     const res = parseWithAdapters(row('LHR/TE/E/017/2026'), epms);
     expect(res.items[0].referenceNo).toBe('TS0000082762E');
+  });
+});
+
+describe('EPADS federal NIT explicit deadline & PQ PDF extraction', () => {
+  it('extracts explicit-time submission deadline from NIT text', () => {
+    const nit =
+      '6. The application, prepared in accordance with the instructions in the Pre-qualification Documents, ' +
+      'must be submitted through EPADS v2.0 on or before Friday, January 22, 2027 02:00 PM.'; // explicit-now
+    const parsed = extractEpadsNoticeDeadline(nit);
+    expect(parsed).toEqual({
+      iso: '2027-01-22T09:00:00.000Z', // explicit-now
+      formatted: '22 Jan 2027, 02:00 PM PKT' // explicit-now
+    });
+  });
+
+  it('captures pre-qualification PDF links while skipping generic procurement-forms', () => {
+    const html = `<html><body>
+      <a href="/procurement/procurement-forms/generic.pdf">Generic</a>
+      <a href="/procurement/PQ/p241683/prequalification-document.pdf">PQ Document</a>
+    </body></html>`;
+    expect(extractEpadsSbdDocuments(html, 'https://pa.epads.gov.pk/procurement/consultancy/241683/sbd')).toEqual([
+      'https://pa.epads.gov.pk/procurement/PQ/p241683/prequalification-document.pdf'
+    ]);
   });
 });

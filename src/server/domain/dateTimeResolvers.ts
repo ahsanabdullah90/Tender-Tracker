@@ -162,7 +162,7 @@ export function resolveAmericaNewYorkDateTime(
  * Display text for a deadline. A deadline without a stated time (the synthetic 14:00 PKT default, or a bare
  * `YYYY-MM-DD`) prints "(time not stated)" instead of an invented "02:00 PM PKT" (D1-3, D7-5, D7-6).
  */
-export function formatClosingDate(isoDate: string | null): string {
+export function formatClosingDate(isoDate: string | null, options?: { explicitTime?: boolean }): string {
   if (!isoDate) return 'Not Available';
   try {
     const bareDate = /^\d{4}-\d{2}-\d{2}$/.test(isoDate.trim());
@@ -174,7 +174,7 @@ export function formatClosingDate(isoDate: string | null): string {
       year: 'numeric',
       timeZone: 'Asia/Karachi'
     });
-    if (bareDate || isDefaultPktDeadlineTime(isoDate)) return `${day} (time not stated)`;
+    if (bareDate || (!options?.explicitTime && isDefaultPktDeadlineTime(isoDate))) return `${day} (time not stated)`;
     return (
       day +
       ', ' +
