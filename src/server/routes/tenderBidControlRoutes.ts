@@ -15,7 +15,11 @@ import {
   updateChecklistItem,
   updateMilestone
 } from '../db/index.js';
-import { seedTenderChecklist, syncOneDriveDeliverablesToChecklist } from '../services/bidChecklistService.js';
+import {
+  getTenderExpiryWarnings,
+  seedTenderChecklist,
+  syncOneDriveDeliverablesToChecklist
+} from '../services/bidChecklistService.js';
 import { seedTenderMilestones } from '../services/bidMilestonesService.js';
 import {
   getValidatedBody,
@@ -72,7 +76,8 @@ export function registerBidControlRoutes(router: Router): void {
     if (!tenderExists(req.params.id)) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
     res.json({
       items: listChecklistItems(req.params.id),
-      summary: getChecklistSummary(req.params.id)
+      summary: getChecklistSummary(req.params.id),
+      expiryWarnings: getTenderExpiryWarnings(req.params.id)
     });
   });
 

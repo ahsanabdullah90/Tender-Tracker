@@ -2,10 +2,13 @@ import fs from 'fs';
 import path from 'path';
 import type { ChecklistSummary, OneDriveDeliverableMatch, TenderChecklistItem } from '../../shared/bidControlTypes.js';
 import type { GapReport } from '../../shared/types.js';
+import { collectRegistrationExpiryWarnings, type RegistrationExpiryWarningsSummary } from '../../shared/vaultExpiry.js';
 import {
   getChecklistSummary,
+  getTenderBidTeam,
   getTenderById,
   listChecklistItems,
+  listCompanies,
   listRfpForms,
   updateChecklistItem,
   upsertSeededChecklistItem
@@ -17,6 +20,28 @@ export interface SeedChecklistResult {
   items: TenderChecklistItem[];
   summary: ChecklistSummary;
   matchedFromOneDrive: OneDriveDeliverableMatch[];
+  expiryWarnings: RegistrationExpiryWarningsSummary;
+}
+
+/**
+ * Computes registration expiry warnings for the tender's assigned bid team companies,
+ * falling back to the primary own company when no bid team is assigned yet.
+ */
+export function getTenderExpiryWarnings(tenderId: string): RegistrationExpiryWarningsSummary {
+  const companies = listCompanies();
+  if (companies.length === 0) {
+    return { warnings: [], expiredCount: 0, expiringSoonCount: 0 };
+  }
+  const team = getTenderBidTeam(tenderId);
+  if (team.length > 0) {
+    const teamIds = new Set(team.map(m => m.company_id));
+    return collectRegistrationExpiryWarnings(companies.filter(c => teamIds.has(c.id)));
+  }
+  const primary =
+    companies.find(c => c.firm_role === 'own_primary') ??
+    companies.find(c => c.firm_role !== 'jv_partner') ??
+    companies[0];
+  return collectRegistrationExpiryWarnings(primary ? [primary] : []);
 }
 
 function collectOneDriveFilenames(folderPath: string): string[] {
@@ -140,6 +165,7 @@ export function seedTenderChecklist(tenderId: string): SeedChecklistResult | nul
   return {
     items: listChecklistItems(tenderId),
     summary: getChecklistSummary(tenderId),
-    matchedFromOneDrive
+    matchedFromOneDrive,
+    expiryWarnings: getTenderExpiryWarnings(tenderId)
   };
 }

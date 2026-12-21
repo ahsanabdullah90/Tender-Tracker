@@ -3,7 +3,7 @@ import os from 'os';
 import path from 'path';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { daysFromNow, pktDateText } from '../setup/dates.js';
+import { daysFromNow, pktDateFromNow, pktDateText } from '../setup/dates.js';
 import { createApp } from '../../server.js';
 import { createRuntimeContext } from '../../src/server/runtime/context.js';
 import {
@@ -11,7 +11,9 @@ import {
   createProposalDraft,
   db,
   initDatabase,
-  replaceRfpFormsForTender
+  replaceRfpFormsForTender,
+  setTenderBidTeam,
+  upsertCompany
 } from '../../src/server/db/index.js';
 import { BID_FOLDER_MARKER, saveBidFolderSettings } from '../../src/server/services/bidFolderSync.js';
 
@@ -21,6 +23,8 @@ describe('Phase 2 Bid Control Center API routes', () => {
 
   beforeEach(() => {
     initDatabase();
+    db.prepare('DELETE FROM tender_bid_teams').run();
+    db.prepare('DELETE FROM companies').run();
     db.prepare('DELETE FROM tender_checklist_items').run();
     db.prepare('DELETE FROM tender_milestones').run();
     db.prepare('DELETE FROM proposal_drafts').run();
@@ -135,5 +139,45 @@ describe('Phase 2 Bid Control Center API routes', () => {
     expect(expRes.body.success).toBe(true);
     expect(expRes.body.folderPath).toContain('04 Submission Package');
     expect(expRes.body.exported[0].filename).toBe('01 Technical Proposal - Bidder - v1.docx');
+  });
+
+  it('includes expiryWarnings for assigned bid team (or primary own company fallback) on GET /checklist', async () => {
+    const primary = upsertCompany({
+      legal_name: 'DNK Education Services',
+      short_name: 'DNK',
+      firm_role: 'own_primary',
+      registrations: [
+        { id: 'r-p1', authorityKey: 'pec', authorityLabel: 'PEC', regNo: 'PEC-9', validUntil: pktDateFromNow(15) }
+      ]
+    });
+    const jv = upsertCompany({
+      legal_name: 'Partner Tech Ltd',
+      short_name: 'Partner',
+      firm_role: 'jv_partner',
+      registrations: [
+        { id: 'r-j1', authorityKey: 'pra', authorityLabel: 'PRA', regNo: 'PRA-7', validUntil: pktDateFromNow(-4) }
+      ]
+    });
+
+    // No bid team yet -> falls back to primary own company only
+    const fallbackRes = await request(app).get('/api/tenders/t-api-p2/checklist');
+    expect(fallbackRes.status).toBe(200);
+    expect(fallbackRes.body.expiryWarnings.expiredCount).toBe(0);
+    expect(fallbackRes.body.expiryWarnings.expiringSoonCount).toBe(1);
+    expect(fallbackRes.body.expiryWarnings.warnings[0].companyShortName).toBe('DNK');
+
+    // Assign JV partner to bid team -> scoped to assigned team
+    setTenderBidTeam('t-api-p2', [
+      { company_id: primary.id, role: 'lead' },
+      { company_id: jv.id, role: 'jv_partner' }
+    ]);
+    const teamRes = await request(app).get('/api/tenders/t-api-p2/checklist');
+    expect(teamRes.status).toBe(200);
+    expect(teamRes.body.expiryWarnings.expiredCount).toBe(1);
+    expect(teamRes.body.expiryWarnings.expiringSoonCount).toBe(1);
+    expect(teamRes.body.expiryWarnings.warnings.map((w: { companyShortName: string }) => w.companyShortName)).toEqual([
+      'Partner',
+      'DNK'
+    ]);
   });
 });

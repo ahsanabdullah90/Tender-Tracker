@@ -7,6 +7,7 @@ import { createApp } from '../../server.js';
 import { db, initDatabase, upsertCompany } from '../../src/server/db/index.js';
 import { createRuntimeContext } from '../../src/server/runtime/context.js';
 import { resetVaultImportJobForTests } from '../../src/server/runtime/vaultImportJob.js';
+import { pktDateFromNow } from '../setup/dates.js';
 
 describe('Phase 1A Firm Vault readiness & bulk import API routes', () => {
   const app = createApp(createRuntimeContext());
@@ -74,5 +75,32 @@ describe('Phase 1A Firm Vault readiness & bulk import API routes', () => {
 
     const cancelRes = await request(app).post('/api/vault/import-folder/cancel');
     expect(cancelRes.body.cancelled).toBe(false); // nothing is running any more
+  });
+
+  it('serves GET /api/vault/expiry-warnings with optional ?days= validation', async () => {
+    upsertCompany({
+      legal_name: 'DNK Education Services',
+      short_name: 'DNK',
+      firm_role: 'own_primary',
+      registrations: [
+        { id: 'r-exp', authorityKey: 'pec', authorityLabel: 'PEC', regNo: 'PEC-1', validUntil: pktDateFromNow(-3) },
+        { id: 'r-soon', authorityKey: 'pra', authorityLabel: 'PRA', regNo: 'PRA-2', validUntil: pktDateFromNow(20) },
+        { id: 'r-later', authorityKey: 'srb', authorityLabel: 'SRB', regNo: 'SRB-3', validUntil: pktDateFromNow(90) },
+        { id: 'r-bad', authorityKey: 'iso', authorityLabel: 'ISO', regNo: 'ISO-4', validUntil: 'invalid' }
+      ]
+    });
+
+    const defRes = await request(app).get('/api/vault/expiry-warnings');
+    expect(defRes.status).toBe(200);
+    expect(defRes.body.expiredCount).toBe(1);
+    expect(defRes.body.expiringSoonCount).toBe(1);
+    expect(defRes.body.warnings.map((w: { registrationId: string }) => w.registrationId)).toEqual(['r-exp', 'r-soon']);
+
+    const wideRes = await request(app).get('/api/vault/expiry-warnings?days=120');
+    expect(wideRes.status).toBe(200);
+    expect(wideRes.body.expiringSoonCount).toBe(2);
+
+    const badRes = await request(app).get('/api/vault/expiry-warnings?days=999');
+    expect(badRes.status).toBe(400);
   });
 });

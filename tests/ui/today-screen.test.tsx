@@ -280,6 +280,79 @@ describe('TodayScreen', () => {
     expect(within(card).getByText('Expired')).toBeInTheDocument();
   });
 
+  it('hides Registration renewals card when empty and shows expired/expiring items with link to Firm Vault', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(global, 'fetch').mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith('/api/vault/expiry-warnings')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            warnings: [],
+            expiredCount: 0,
+            expiringSoonCount: 0
+          })
+        } as Response;
+      }
+      return { ok: true, status: 200, json: async () => ({}) } as Response;
+    });
+    renderToday();
+    await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+    expect(screen.queryByTestId('today-vault-expiry')).toBeNull();
+    cleanup();
+
+    vi.mocked(global.fetch).mockImplementation(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith('/api/vault/expiry-warnings')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            warnings: [
+              {
+                companyId: 'c1',
+                companyShortName: 'DNK',
+                companyRole: 'own_primary',
+                registrationId: 'r1',
+                authorityLabel: 'PEC',
+                regNo: 'PEC-101',
+                validUntil: new Date(NOW - 2 * DAY).toISOString().slice(0, 10),
+                daysLeft: -2,
+                severity: 'expired'
+              },
+              {
+                companyId: 'c2',
+                companyShortName: 'Partner',
+                companyRole: 'jv_partner',
+                registrationId: 'r2',
+                authorityLabel: 'PRA',
+                regNo: 'PRA-202',
+                validUntil: new Date(NOW + 12 * DAY).toISOString().slice(0, 10),
+                daysLeft: 12,
+                severity: 'expiring_soon'
+              }
+            ],
+            expiredCount: 1,
+            expiringSoonCount: 1
+          })
+        } as Response;
+      }
+      return { ok: true, status: 200, json: async () => ({}) } as Response;
+    });
+
+    const props = renderToday();
+    const card = await screen.findByTestId('today-vault-expiry');
+    expect(within(card).getByText('Registration renewals')).toBeInTheDocument();
+    expect(within(card).getByText('1 expired · 1 expiring soon (next 60 days)')).toBeInTheDocument();
+    expect(within(card).getByText('Expired 2 days ago')).toBeInTheDocument();
+    expect(within(card).getByText('Expires in 12 days')).toBeInTheDocument();
+    expect(within(card).getByText(/Partner · JV/)).toBeInTheDocument();
+    await user.click(within(card).getByRole('button', { name: /Open Firm Vault/ }));
+    expect(props.onOpenVault).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
+  });
+
   it('shows skeletons while loading and an error state with Retry', async () => {
     const user = userEvent.setup();
     const onRetry = vi.fn();
