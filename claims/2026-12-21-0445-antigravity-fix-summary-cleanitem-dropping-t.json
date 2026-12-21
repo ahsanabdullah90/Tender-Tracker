@@ -1,0 +1,22 @@
+{
+  "id": "2026-12-21-0445-antigravity-fix-summary-cleanitem-dropping-t",
+  "agent": "Antigravity",
+  "agentName": "Antigravity",
+  "task": "Fix summary cleanItem dropping (time not stated) dates and EPADS NIT explicit deadline/PDF extraction",
+  "branch": "fix/summary-closing-date-and-epads-nit",
+  "worktree": ".worktrees/fix-summary-closing-date-and-epads-nit",
+  "areas": [
+    "src/server/domain/tenderSummary.ts",
+    "src/server/domain/dateTimeResolvers.ts",
+    "src/server/scrapers/adapters/epadsFederalAdapter.ts",
+    "tests/unit/tender-summary.test.ts",
+    "tests/scraper/epads-federal-adapter.test.ts",
+    "docs/12-decisions-and-changelog.md",
+    "STATUS.md"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-21T04:45:44Z",
+  "heartbeatAt": "2026-12-21T04:45:44Z",
+  "link": "",
+  "takenOverFrom": null
+}
