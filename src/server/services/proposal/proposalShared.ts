@@ -1,8 +1,16 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { PROPOSALS_DIR, getCompanyById, getTenderBidTeam, listKnowledgeCards } from '../../db/index.js';
-import type { CompanyProfile, KnowledgeCard, ProposalPackType } from '../../../shared/types.js';
+import {
+  PROPOSALS_DIR,
+  getCompanyById,
+  getTenderBidTeam,
+  getTenderById,
+  listCompanies,
+  listKnowledgeCards
+} from '../../db/index.js';
+import { countIndexedClientDocs, evaluateStudioPreflight } from '../../domain/studioPreflight.js';
+import type { CompanyProfile, KnowledgeCard, ProposalPackType, StudioPreflightSummary } from '../../../shared/types.js';
 
 /**
  * Shared Proposal Studio helpers: pack titles, per-tender output folders, hashing,
@@ -47,12 +55,28 @@ export function resolveTeamContext(tenderId: string): {
     const comp = getCompanyById(m.company_id);
     if (comp) allMembers.push({ company: comp, role: m.role });
   }
-  const lead = allMembers.find(m => m.role === 'lead')?.company ?? allMembers[0]?.company ?? null;
+  const lead = allMembers.find(m => m.role === 'lead' && m.company.firm_role !== 'jv_partner')?.company ?? null;
   const jvPartners = allMembers.filter(m => m.role === 'jv_partner').map(m => m.company);
   const companyIds = allMembers.map(m => m.company.id);
   const verifiedCards =
     companyIds.length > 0 ? listKnowledgeCards({ companyIds, verifiedOnly: true }).filter(c => !isCardExpired(c)) : [];
   return { lead, jvPartners, allMembers, verifiedCards };
+}
+
+/** Builds the non-blocking Proposal Studio pre-flight summary for a tender (S-4, G-11, G-13). */
+export function buildTenderStudioPreflight(tenderId: string, now?: Date): StudioPreflightSummary | null {
+  const tender = getTenderById(tenderId);
+  if (!tender) return null;
+  const bidTeam = getTenderBidTeam(tenderId);
+  const companies = listCompanies();
+  const { verifiedCards } = resolveTeamContext(tenderId);
+  return evaluateStudioPreflight({
+    bidTeam,
+    companies,
+    verifiedCardsCount: verifiedCards.length,
+    indexedDocsCount: countIndexedClientDocs(tender.cached_dossiers),
+    now
+  });
 }
 
 export function writeBufferAtomically(destPath: string, buffer: Buffer): string {

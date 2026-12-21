@@ -10,6 +10,7 @@ export * from './onedriveSyncTypes.js';
 export * from './bidControlTypes.js';
 import type { CompanyRegistration, EntityType, FirmRole } from './vaultOnboardingTypes.js';
 export * from './vaultOnboardingTypes.js';
+export * from './studioPreflight.js';
 export type DocType =
   'notice' | 'bidding-document' | 'rfp' | 'boq' | 'tor' | 'drawings' | 'corrigendum' | 'clarification' | 'other';
 export interface CachedDossier {

@@ -65,9 +65,10 @@ async function runPrepareBidWorkspace(
   };
 
   if (getTenderBidTeam(tenderId).length === 0) {
-    const companies = listCompanies();
-    if (companies.length > 0) {
-      setTenderBidTeam(tenderId, [{ company_id: companies[0].id, role: 'lead' }]);
+    // Only auto-assign an explicit primary company; never guess companies[0] or a JV partner (G-13).
+    const primary = listCompanies().find(c => c.firm_role === 'own_primary');
+    if (primary) {
+      setTenderBidTeam(tenderId, [{ company_id: primary.id, role: 'lead' }]);
       steps.leadAssigned = true;
     }
   }

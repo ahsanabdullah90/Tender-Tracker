@@ -14,11 +14,15 @@ import {
 import {
   PROPOSALS_DIR,
   countProposalDraftsByTender,
+  getCompanyById,
   getProposalDraftById,
+  getTenderBidTeam,
+  listCompanies,
   tenderExists,
   listProposalDrafts,
   listProposalSnapshots,
   listRfpForms,
+  setTenderBidTeam,
   updateRfpFormStatus
 } from '../db/index.js';
 import { detectRfpPrescribedFormsWithAi } from '../services/rfpFormsDetector.js';
@@ -37,6 +41,7 @@ import {
   ProposalOneDriveExportError,
   tryAutoSaveProposalDraftToOneDrive
 } from '../services/proposalOneDriveExport.js';
+import { buildTenderStudioPreflight } from '../services/proposal/proposalShared.js';
 import { PROCUREMENT_TYPES } from '../domain/proposalNaming.js';
 import { promoteDraftToVault } from '../services/vaultCardExtractor.js';
 import { PROPOSAL_PACK_TYPES } from '../../shared/types.js';
@@ -87,6 +92,11 @@ const downloadQuerySchema = v.object({
   kind: v.optional(v.oneOf(['docx', 'working', 'xlsx'] as const))
 });
 
+const updateStudioBidTeamSchema = v.object({
+  leadCompanyId: v.nullish(v.string({ trim: true })),
+  jvPartnerIds: v.optional(v.array(v.string({ trim: true })))
+});
+
 export function createProposalsRouter(): Router {
   const router = Router();
 
@@ -100,8 +110,47 @@ export function createProposalsRouter(): Router {
     res.json({
       forms: listRfpForms(req.params.tenderId),
       drafts: listProposalDrafts(req.params.tenderId),
-      snapshots: listProposalSnapshots(req.params.tenderId)
+      snapshots: listProposalSnapshots(req.params.tenderId),
+      bidTeam: getTenderBidTeam(req.params.tenderId),
+      companies: listCompanies(),
+      preflight: buildTenderStudioPreflight(req.params.tenderId)
     });
+  });
+
+  router.put('/:tenderId/bid-team', validateBody(updateStudioBidTeamSchema), (req: Request, res: Response) => {
+    if (!tenderExists(req.params.tenderId)) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+    const body = getValidatedBody<InferSchema<typeof updateStudioBidTeamSchema>>(res, req);
+    const leadCompanyId = body.leadCompanyId?.trim() || null;
+
+    if (leadCompanyId) {
+      const leadCompany = getCompanyById(leadCompanyId);
+      if (!leadCompany) {
+        return sendError(res, 400, `Unknown leadCompanyId: ${leadCompanyId}`, 'VALIDATION_ERROR');
+      }
+      if (leadCompany.firm_role === 'jv_partner') {
+        return sendError(res, 400, 'A JV partner cannot be selected as the solo Lead Bidder', 'VALIDATION_ERROR');
+      }
+    }
+
+    const seenJv = new Set<string>();
+    const jvPartnerIds: string[] = [];
+    for (const rawId of body.jvPartnerIds ?? []) {
+      const id = rawId.trim();
+      if (!id || id === leadCompanyId || seenJv.has(id)) continue;
+      if (!getCompanyById(id)) {
+        return sendError(res, 400, `Unknown company_id: ${id}`, 'VALIDATION_ERROR');
+      }
+      seenJv.add(id);
+      jvPartnerIds.push(id);
+    }
+
+    const members: Array<{ company_id: string; role: 'lead' | 'jv_partner' }> = [
+      ...(leadCompanyId ? [{ company_id: leadCompanyId, role: 'lead' as const }] : []),
+      ...jvPartnerIds.map(company_id => ({ company_id, role: 'jv_partner' as const }))
+    ];
+    const bidTeam = setTenderBidTeam(req.params.tenderId, members);
+    const preflight = buildTenderStudioPreflight(req.params.tenderId);
+    res.json({ success: true, bidTeam, preflight });
   });
 
   router.post(
