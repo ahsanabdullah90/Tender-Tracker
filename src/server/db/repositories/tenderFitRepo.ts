@@ -12,6 +12,7 @@ import {
   type FitRunSummary
 } from '../../../shared/tenderFit.js';
 import { summarizeFitDisagreements, type EvaluatedFitDecision } from '../../domain/fitDisagreements.js';
+import { isOperationalPassReason } from '../../../shared/triageTypes.js';
 import { isAiProcessingWindowOpen, type AiProcessingWindowConfig } from '../../../shared/aiSchedule.js';
 import { DEEPSEEK_V4_DEFAULT_MODEL, describeAiModel, type AiProviderId } from '../../../shared/aiTools.js';
 import { getPktDateKey } from '../../../shared/pktDate.js';
@@ -210,18 +211,20 @@ export function getFitExamples(limit = 30): { pursued: string[]; passed: string[
   ).map(r => r.title);
   const decided = db
     .prepare(
-      `SELECT title, decision FROM (
-         SELECT title, decision, decided_at, rowid AS seq,
+      `SELECT title, decision, pass_reason FROM (
+         SELECT title, decision, pass_reason, decided_at, rowid AS seq,
                 ROW_NUMBER() OVER (PARTITION BY title ORDER BY decided_at DESC, rowid DESC) AS latest
          FROM triage_decisions
          WHERE decision IN ('track', 'keep', 'pass') AND source != 'bulk' AND undone_at IS NULL
            AND TRIM(COALESCE(title, '')) != ''
        ) WHERE latest = 1 ORDER BY decided_at DESC, seq DESC`
     )
-    .all() as { title: string; decision: string }[];
+    .all() as { title: string; decision: string; pass_reason: string | null }[];
   const kept = decided.filter(d => d.decision !== 'pass').map(d => d.title);
   const pursued = [...new Set([...pipeline, ...kept])].slice(0, limit);
-  const passed = decided.filter(d => d.decision === 'pass' && !pipeline.includes(d.title)).map(d => d.title);
+  const passed = decided
+    .filter(d => d.decision === 'pass' && !isOperationalPassReason(d.pass_reason) && !pipeline.includes(d.title))
+    .map(d => d.title);
   return { pursued, passed: passed.slice(0, limit) };
 }
 
@@ -340,6 +343,7 @@ interface FitDisagreementJoinRow {
   current_fit_score: number | null;
   fit_sector: string | null;
   fit_work_type: string | null;
+  pass_reason: string | null;
 }
 
 /**
@@ -362,7 +366,8 @@ export function listFitDisagreements(
               CASE WHEN td.fit_score IS NOT NULL THEN td.fit_reason ELSE t.fit_reason END AS fit_reason,
               t.fit_score AS current_fit_score,
               t.fit_sector,
-              t.fit_work_type
+              t.fit_work_type,
+              td.pass_reason
        FROM triage_decisions td
        INNER JOIN tenders t ON t.id = td.tender_id
        WHERE td.decision IN ('track', 'watch', 'keep', 'pass')
@@ -384,7 +389,8 @@ export function listFitDisagreements(
     fitReason: r.fit_reason,
     currentFitScore: r.current_fit_score,
     fitSector: r.fit_sector,
-    fitWorkType: r.fit_work_type
+    fitWorkType: r.fit_work_type,
+    passReason: r.pass_reason ?? null
   }));
 
   return summarizeFitDisagreements(mapped, opts);

@@ -72,6 +72,16 @@ describe('PATCH /api/tenders/:id/status triage log', () => {
       .prepare('SELECT notes FROM pipeline_audit_logs WHERE tender_id = ? ORDER BY created_at DESC LIMIT 1')
       .get(`${PREFIX}pass-note`) as { notes: string };
     expect(audit.notes).toBe('Passed reason: Out of scope — No JV partner');
+    expect(listTriageDecisions({ tenderId: `${PREFIX}pass-note` })[0].pass_reason).toBe('Out of scope — No JV partner');
+  });
+
+  it('falls back to notes as pass_reason when passing without explicit pass_reason', async () => {
+    insertTender(`${PREFIX}pass-fallback`);
+    const res = await request(app)
+      .patch(`/api/tenders/${PREFIX}pass-fallback/status`)
+      .send({ status: 'Passed', notes: '  Deadline too tight  ' });
+    expect(res.status).toBe(200);
+    expect(listTriageDecisions({ tenderId: `${PREFIX}pass-fallback` })[0].pass_reason).toBe('Deadline too tight');
   });
 
   it('never fails the status change when the log cannot be written', async () => {

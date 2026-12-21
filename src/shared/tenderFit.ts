@@ -130,6 +130,8 @@ export interface FitDisagreementItem {
   /** True when the tender's current fit verdict (low, middle, high) differs from the score at decision time. */
   fitChanged: boolean;
   kind: FitDisagreementKind;
+  /** Optional sanitized pass reason recorded on `triage_decisions` when decision === 'pass'. */
+  passReason?: string | null;
 }
 
 export interface FitDisagreementSectorStat {

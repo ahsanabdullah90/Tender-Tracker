@@ -39,6 +39,15 @@ describe('classifyFitDisagreement', () => {
     expect(classifyFitDisagreement('restore', 20)).toBe('ignored');
     expect(classifyFitDisagreement('other', 95)).toBe('ignored');
   });
+
+  it('ignores operational pass reasons while keeping scope/eligibility pass reasons', () => {
+    expect(classifyFitDisagreement('pass', 85, 'Deadline too tight')).toBe('ignored');
+    expect(classifyFitDisagreement('pass', 85, 'No JV partner')).toBe('ignored');
+    expect(classifyFitDisagreement('pass', 85, 'Duplicate / closed')).toBe('ignored');
+    expect(classifyFitDisagreement('pass', 85, 'Out of scope')).toBe('false_positive');
+    expect(classifyFitDisagreement('pass', 85, 'Not eligible / gap')).toBe('false_positive');
+    expect(classifyFitDisagreement('pass', 85, 'Out of scope — No JV partner')).toBe('false_positive');
+  });
 });
 
 describe('summarizeFitDisagreements', () => {
@@ -95,5 +104,16 @@ describe('summarizeFitDisagreements', () => {
     expect(empty.totalEvaluated).toBe(0);
     expect(empty.agreementRate).toBeNull();
     expect(empty.items).toEqual([]);
+  });
+
+  it('excludes operational passes from summary counts and keeps passReason on scope disagreements', () => {
+    const res = summarizeFitDisagreements([
+      makeDecision({ tenderId: 't-op', decision: 'pass', fitScore: 88, passReason: 'Deadline too tight' }),
+      makeDecision({ tenderId: 't-sc', decision: 'pass', fitScore: 88, passReason: 'Out of scope — roads' })
+    ]);
+    expect(res.totalEvaluated).toBe(1);
+    expect(res.falsePositives).toBe(1);
+    expect(res.items).toHaveLength(1);
+    expect(res.items[0]).toMatchObject({ tenderId: 't-sc', passReason: 'Out of scope — roads' });
   });
 });

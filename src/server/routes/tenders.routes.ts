@@ -280,7 +280,8 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
     recordTriageDecision(before, status, {
       source: body.source,
       priority_score: body.priority_score,
-      was_top_pick: body.was_top_pick
+      was_top_pick: body.was_top_pick,
+      pass_reason: status === 'Passed' ? body.pass_reason?.trim() || body.notes?.trim() || null : null
     });
     // OneDrive bid folder follows the stage in the background; a folder problem never blocks tracking.
     void defaultBidFolderSync.onStatusChanged(req.params.id).catch(err => reportIgnoredError('BidFolders', err));

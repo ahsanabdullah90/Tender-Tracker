@@ -83,6 +83,7 @@ export interface TriageDecisionRow {
   fit_reason: string | null;
   fit_checked_at: string | null;
   undone_at: string | null;
+  pass_reason: string | null;
 }
 
 /** Aggregated totals queried from `ai_usage_logs`. */

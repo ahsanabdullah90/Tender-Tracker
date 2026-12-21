@@ -271,4 +271,47 @@ describe('Priority learner (ML from triage_decisions)', () => {
     expect(inactiveExp.learned).toBe(false);
     expect(inactiveExp.factors.map(f => f.label)).toEqual(['65% keyword match', 'Good bid window']);
   });
+
+  it('excludes operational pass reasons from penalizing sector/work-type/track learning (T-1)', () => {
+    const pos = Array.from({ length: 6 }, (_, i) =>
+      decision(i, {
+        decision: 'track',
+        domainTracks: ['Education'],
+        fitSector: 'Education',
+        fitWorkType: 'Consultancy',
+        organization: 'SEF'
+      })
+    );
+    const scopeNeg = Array.from({ length: 6 }, (_, i) =>
+      decision(20 + i, {
+        decision: 'pass',
+        passReason: 'Out of scope',
+        domainTracks: ['Roads'],
+        fitSector: 'Roads & Transport',
+        fitWorkType: 'Construction',
+        organization: 'NHA'
+      })
+    );
+    const operationalNeg = Array.from({ length: 10 }, (_, i) =>
+      decision(40 + i, {
+        decision: 'pass',
+        passReason:
+          i % 3 === 0 ? 'Deadline too tight — closes tomorrow' : i % 3 === 1 ? 'No JV partner' : 'Duplicate / closed',
+        domainTracks: ['Education'],
+        fitSector: 'Education',
+        fitWorkType: 'Consultancy',
+        organization: 'SEF'
+      })
+    );
+
+    const model = trainPriorityModel([...pos, ...scopeNeg, ...operationalNeg], { nowMs: NOW });
+    expect(model.active).toBe(true);
+    expect(model.positiveDecisions).toBe(6);
+    expect(model.negativeDecisions).toBe(6);
+    expect(model.totalDecisions).toBe(12);
+    expect(model.affinities.tracks.Education).toBeGreaterThan(0);
+    expect(model.affinities.tracks.Roads).toBeLessThan(0);
+    expect(model.affinities.fitSectors?.education).toBeGreaterThan(0);
+    expect(model.affinities.fitWorkTypes?.consultancy).toBeGreaterThan(0);
+  });
 });

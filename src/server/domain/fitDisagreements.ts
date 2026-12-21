@@ -7,6 +7,7 @@ import {
   type FitDisagreementSectorStat,
   type FitDisagreementSummary
 } from '../../shared/tenderFit.js';
+import { isOperationalPassReason } from '../../shared/triageTypes.js';
 
 export interface EvaluatedFitDecision {
   tenderId: string;
@@ -21,6 +22,8 @@ export interface EvaluatedFitDecision {
   fitWorkType: string | null;
   /** The tender's fit score now, to spot an AI that changed its view since the snapshot (null when none). */
   currentFitScore?: number | null;
+  /** Optional operator pass reason when decision === 'pass'. */
+  passReason?: string | null;
 }
 
 /** Low (below the Review line), high (at or above the Inbox line) or middle: the verdict a score gives. */
@@ -34,12 +37,14 @@ const POSITIVE_DECISIONS = new Set<string>(['track', 'watch', 'keep']);
 /** Classifies whether an operator decision disagreed with the AI tender fit score. */
 export function classifyFitDisagreement(
   decision: string,
-  fitScore: number
+  fitScore: number,
+  passReason?: string | null
 ): FitDisagreementKind | 'agreed' | 'ignored' {
   if (POSITIVE_DECISIONS.has(decision)) {
     return fitScore < FIT_INBOX_MIN ? 'false_negative' : 'agreed';
   }
   if (decision === 'pass') {
+    if (isOperationalPassReason(passReason)) return 'ignored';
     return fitScore >= FIT_INBOX_MIN ? 'false_positive' : 'agreed';
   }
   return 'ignored';
@@ -55,7 +60,7 @@ export function summarizeFitDisagreements(
 ): FitDisagreementSummary {
   const latestByTender = new Map<string, EvaluatedFitDecision>();
   for (const row of rows) {
-    if (classifyFitDisagreement(row.decision, row.fitScore) === 'ignored') continue;
+    if (classifyFitDisagreement(row.decision, row.fitScore, row.passReason) === 'ignored') continue;
     const prev = latestByTender.get(row.tenderId);
     if (!prev || row.decidedAt > prev.decidedAt) {
       latestByTender.set(row.tenderId, row);
@@ -70,7 +75,7 @@ export function summarizeFitDisagreements(
   const allItems: FitDisagreementItem[] = [];
 
   for (const row of latestByTender.values()) {
-    const verdict = classifyFitDisagreement(row.decision, row.fitScore);
+    const verdict = classifyFitDisagreement(row.decision, row.fitScore, row.passReason);
     if (verdict === 'ignored') continue;
     totalEvaluated += 1;
     if (verdict === 'agreed') {
@@ -99,7 +104,8 @@ export function summarizeFitDisagreements(
       fitSector: row.fitSector,
       fitWorkType: row.fitWorkType,
       fitChanged: typeof row.currentFitScore === 'number' && fitBand(row.currentFitScore) !== fitBand(row.fitScore),
-      kind: verdict
+      kind: verdict,
+      passReason: row.passReason ?? null
     });
   }
 

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   db,
+  getFitExamples,
   getTenderById,
   initDatabase,
   listFitDisagreements,
@@ -113,5 +114,26 @@ describe('triage decision fit snapshot and undo', () => {
       fitSector: 'Education',
       fitWorkType: 'Consultancy'
     });
+  });
+
+  it('excludes operational passes from fit disagreements and fit examples while keeping scope pass reasons', () => {
+    insertTender(`${PREFIX}op`, 88);
+    insertTender(`${PREFIX}scope`, 88);
+    db.prepare('UPDATE tenders SET title = ? WHERE id = ?').run('Snapshot Op Pass Tender', `${PREFIX}op`);
+    db.prepare('UPDATE tenders SET title = ? WHERE id = ?').run('Snapshot Scope Pass Tender', `${PREFIX}scope`);
+
+    recordTriageDecision(getTenderById(`${PREFIX}op`)!, 'Passed', { pass_reason: 'Deadline too tight' });
+    recordTriageDecision(getTenderById(`${PREFIX}scope`)!, 'Passed', { pass_reason: 'Out of scope — construction' });
+
+    const items = listFitDisagreements().items.filter(i => i.tenderId.startsWith(PREFIX));
+    expect(items.some(i => i.tenderId === `${PREFIX}op`)).toBe(false);
+    expect(items.find(i => i.tenderId === `${PREFIX}scope`)).toMatchObject({
+      kind: 'false_positive',
+      passReason: 'Out of scope — construction'
+    });
+
+    const examples = getFitExamples(50);
+    expect(examples.passed).not.toContain('Snapshot Op Pass Tender');
+    expect(examples.passed).toContain('Snapshot Scope Pass Tender');
   });
 });

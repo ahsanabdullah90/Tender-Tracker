@@ -1,4 +1,5 @@
 import { parseEstimatedValueToPkr } from '../../shared/currency.js';
+import { isOperationalPassReason } from '../../shared/triageTypes.js';
 import {
   DEFAULT_PRIORITY_WEIGHTS,
   EMPTY_PRIORITY_AFFINITIES,
@@ -27,6 +28,7 @@ export interface TrainingDecision {
   portalId: string | null;
   organization: string | null;
   estimatedValue: string | null;
+  passReason?: string | null;
 }
 
 export const MIN_DECISIONS_FOR_LEARNING = 10;
@@ -76,7 +78,7 @@ function prepareSamples(
   const out: PreparedSample[] = [];
   for (const { d, ms } of byTender.values()) {
     const lbl = labelWeight(d.decision);
-    if (!lbl) continue;
+    if (!lbl || (d.decision === 'pass' && isOperationalPassReason(d.passReason))) continue;
     const ageDays = ms > 0 ? Math.max(0, (nowMs - ms) / DAY_MS) : 0;
     const recency = clamp(Math.pow(0.5, ageDays / RECENCY_HALF_LIFE_DAYS), 0.25, 1);
     const kw = d.matchScore ?? null;
