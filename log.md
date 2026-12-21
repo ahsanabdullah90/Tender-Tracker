@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-21T05:20:17Z release Antigravity `2026-12-21-0518-antigravity-add-t-1-pass-reason-understandin`: Add T-1 pass-reason understanding to Plan 5 docs (branch docs/plan-pass-reason-learning) (merged into main)
 - 2026-12-21T05:18:41Z claim Antigravity `2026-12-21-0518-antigravity-add-t-1-pass-reason-understandin`: Add T-1 pass-reason understanding to Plan 5 docs (branch docs/plan-pass-reason-learning) [docs/plans/2026-12-17-plan5-roadmap-chunks.md, docs/14-active-backlog.md, STATUS.md]
 - 2026-12-21T04:51:09Z release Antigravity `2026-12-21-0445-antigravity-fix-summary-cleanitem-dropping-t`: Fix summary cleanItem dropping (time not stated) dates and EPADS NIT explicit deadline/PDF extraction (branch fix/summary-closing-date-and-epads-nit) (merged into main)
 - 2026-12-21T04:45:46Z claim Antigravity `2026-12-21-0445-antigravity-fix-summary-cleanitem-dropping-t`: Fix summary cleanItem dropping (time not stated) dates and EPADS NIT explicit deadline/PDF extraction (branch fix/summary-closing-date-and-epads-nit) [src/server/domain/tenderSummary.ts, src/server/domain/dateTimeResolvers.ts, src/server/scrapers/adapters/epadsFederalAdapter.ts, tests/unit/tender-summary.test.ts, tests/scraper/epads-federal-adapter.test.ts, docs/12-decisions-and-changelog.md, STATUS.md]
