@@ -1,0 +1,16 @@
+{
+  "id": "2026-12-21-0413-claude-b-0-refresh-bppra-tenders",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "B-0 refresh BPPRA tenders",
+  "branch": "merge-lock",
+  "worktree": ".worktrees/merge-lock",
+  "areas": [
+    "main-merge"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-21T04:13:36Z",
+  "heartbeatAt": "2026-12-21T04:13:36Z",
+  "link": "",
+  "takenOverFrom": null
+}
