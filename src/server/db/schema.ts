@@ -23,6 +23,7 @@ import { BID_CONTROL_MIGRATIONS } from './schemaBidControlMigrations.js';
 import { ELIGIBILITY_MIGRATIONS } from './schemaEligibilityMigrations.js';
 import { RELATIVE_PATH_MIGRATIONS } from './schemaRelativePathMigrations.js';
 import { DOC_STATE_MIGRATIONS } from './schemaDocStateMigrations.js';
+import { PASS_REASON_MIGRATIONS } from './schemaPassReasonMigrations.js';
 import { recomputeOpenDocStates } from './repositories/docStateRepo.js';
 export { seedPortalHealth } from './seeders.js';
 
@@ -352,7 +353,8 @@ export const SCHEMA_MIGRATIONS: readonly Migration[] = [
   ...ELIGIBILITY_MIGRATIONS,
   ...RELATIVE_PATH_MIGRATIONS,
   ...COMPANY_ROLE_MIGRATIONS,
-  ...DOC_STATE_MIGRATIONS
+  ...DOC_STATE_MIGRATIONS,
+  ...PASS_REASON_MIGRATIONS
 ];
 
 export const LATEST_SCHEMA_VERSION = SCHEMA_MIGRATIONS.length;

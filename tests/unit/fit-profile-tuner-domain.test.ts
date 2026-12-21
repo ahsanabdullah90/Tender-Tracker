@@ -33,12 +33,34 @@ describe('Fit line-of-work suggestion: pure logic (MATCH-10)', () => {
     }));
     const prompt = buildTunePrompt('We train teachers.', [
       { title: 'Science lab kits', fitScore: 30, decision: 'track' },
+      {
+        title: 'Road construction',
+        fitScore: 82,
+        decision: 'pass',
+        passReason: 'Out of scope\n— construction only'
+      },
       ...many
     ]);
     expect(prompt.user).toContain('We train teachers.');
     expect(prompt.user).toContain('- scored 30, we wanted it: Science lab kits');
+    expect(prompt.user).toContain('- scored 82, we passed (Out of scope — construction only): Road construction');
     expect(prompt.user).toContain('- scored 85, we passed: Supervision consultancy 0');
     expect(prompt.user.split('\n').filter(line => line.startsWith('- '))).toHaveLength(TUNE_MAX_DISAGREEMENTS);
+  });
+
+  it('truncates oversized pass reasons and flattens newlines in buildTunePrompt', () => {
+    const prompt = buildTunePrompt('We train teachers.', [
+      {
+        title: 'Bridge\nrehab',
+        fitScore: 90,
+        decision: 'pass',
+        passReason: `Not eligible\n${'x'.repeat(200)}`
+      }
+    ]);
+    const line = prompt.user.split('\n').find(l => l.startsWith('- '))!;
+    expect(line).toContain('we passed (Not eligible ');
+    expect(line).toContain('): Bridge rehab');
+    expect(line).not.toContain('x'.repeat(121));
   });
 
   it('reads the new text and at most three reasons, and refuses unusable replies', () => {

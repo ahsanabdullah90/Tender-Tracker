@@ -1,7 +1,7 @@
 import { db, generateRecordId, safeJsonParse } from '../connection.js';
 import type { TriageDecisionRow } from '../rowTypes.js';
 import { isInboxTenderStatus, type Tender } from '../../../shared/types.js';
-import type { TriageContext, TriageSource } from '../../../shared/triageTypes.js';
+import { sanitizePassReason, type TriageContext, type TriageSource } from '../../../shared/triageTypes.js';
 import { reportIgnoredError } from '../../../shared/errors.js';
 import type { TrainingDecision } from '../../domain/priorityLearner.js';
 import { getAppSetting, setAppSetting } from './appSettingsRepo.js';
@@ -37,6 +37,8 @@ export interface TriageDecision {
   fit_checked_at: string | null;
   /** Set when Undo reversed the decision within seconds; such a decision counts for nothing. */
   undone_at: string | null;
+  /** Optional sanitized operator reason/note when passing a tender (null for non-pass decisions or older rows). */
+  pass_reason: string | null;
 }
 
 const DAY_MS = 86_400_000;
@@ -96,12 +98,13 @@ function insertTriageDecision(
 ): string | null {
   try {
     const id = generateRecordId('triage');
+    const passReason = decision === 'pass' ? sanitizePassReason(context.pass_reason) : null;
     db.prepare(
       `INSERT INTO triage_decisions (
          id, tender_id, decision, previous_status, new_status, source, title, match_score, priority_score,
          domain_tracks, matched_keywords, portal_id, organization, days_to_deadline, estimated_value, was_top_pick,
-         fit_score, fit_reason, fit_checked_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         fit_score, fit_reason, fit_checked_at, pass_reason
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       id,
       before.id,
@@ -121,7 +124,8 @@ function insertTriageDecision(
       context.was_top_pick ? 1 : 0,
       typeof before.fit_score === 'number' ? before.fit_score : null,
       before.fit_reason ? before.fit_reason.slice(0, FIT_REASON_MAX) : null,
-      before.fit_checked_at ?? null
+      before.fit_checked_at ?? null,
+      passReason
     );
     if (decision === 'restore') markUndone(id, before.id, before.pipeline_status ?? null);
     return id;
@@ -172,7 +176,8 @@ export function listTriageDecisions(opts: { tenderId?: string; limit?: number } 
     source: r.source as TriageSource,
     domain_tracks: safeJsonParse<string[]>(r.domain_tracks, []),
     matched_keywords: safeJsonParse<string[]>(r.matched_keywords, []),
-    was_top_pick: r.was_top_pick === 1
+    was_top_pick: r.was_top_pick === 1,
+    pass_reason: r.pass_reason ?? null
   }));
 }
 
@@ -213,7 +218,8 @@ export function listTriageTrainingData(sinceIso?: string | null): TrainingDecisi
     matchedKeywords: safeJsonParse<string[]>(r.matched_keywords, []),
     portalId: r.portal_id,
     organization: r.organization,
-    estimatedValue: r.estimated_value
+    estimatedValue: r.estimated_value,
+    passReason: r.pass_reason ?? null
   }));
 }
 
