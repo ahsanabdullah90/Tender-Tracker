@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-21T05:37:06Z claim Antigravity `2026-12-21-0537-antigravity-t-1-pass-reason-understanding-v2`: T-1: Pass reason understanding (v29 migration, Priority Learner, AI Fit) (branch feat/t1-pass-reason-learning) [src/server/db/schemaPassReasonMigrations.ts, src/server/db/schema.ts, src/server/db/rowTypes.ts, src/shared/triageTypes.ts, src/shared/tenderFit.ts, src/server/domain/priorityLearner.ts, src/server/domain/fitDisagreements.ts, src/server/domain/fitProfileTuner.ts, src/server/db/repositories/triageDecisionsRepo.ts, src/server/db/repositories/tenderFitRepo.ts, src/server/routes/tenders.routes.ts]
 - 2026-12-21T05:20:17Z release Antigravity `2026-12-21-0518-antigravity-add-t-1-pass-reason-understandin`: Add T-1 pass-reason understanding to Plan 5 docs (branch docs/plan-pass-reason-learning) (merged into main)
 - 2026-12-21T05:18:41Z claim Antigravity `2026-12-21-0518-antigravity-add-t-1-pass-reason-understandin`: Add T-1 pass-reason understanding to Plan 5 docs (branch docs/plan-pass-reason-learning) [docs/plans/2026-12-17-plan5-roadmap-chunks.md, docs/14-active-backlog.md, STATUS.md]
 - 2026-12-21T04:51:09Z release Antigravity `2026-12-21-0445-antigravity-fix-summary-cleanitem-dropping-t`: Fix summary cleanItem dropping (time not stated) dates and EPADS NIT explicit deadline/PDF extraction (branch fix/summary-closing-date-and-epads-nit) (merged into main)

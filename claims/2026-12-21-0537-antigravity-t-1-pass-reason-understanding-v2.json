@@ -1,0 +1,26 @@
+{
+  "id": "2026-12-21-0537-antigravity-t-1-pass-reason-understanding-v2",
+  "agent": "Antigravity",
+  "agentName": "Antigravity",
+  "task": "T-1: Pass reason understanding (v29 migration, Priority Learner, AI Fit)",
+  "branch": "feat/t1-pass-reason-learning",
+  "worktree": ".worktrees/feat-t1-pass-reason-learning",
+  "areas": [
+    "src/server/db/schemaPassReasonMigrations.ts",
+    "src/server/db/schema.ts",
+    "src/server/db/rowTypes.ts",
+    "src/shared/triageTypes.ts",
+    "src/shared/tenderFit.ts",
+    "src/server/domain/priorityLearner.ts",
+    "src/server/domain/fitDisagreements.ts",
+    "src/server/domain/fitProfileTuner.ts",
+    "src/server/db/repositories/triageDecisionsRepo.ts",
+    "src/server/db/repositories/tenderFitRepo.ts",
+    "src/server/routes/tenders.routes.ts"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-21T05:37:04Z",
+  "heartbeatAt": "2026-12-21T05:37:04Z",
+  "link": "",
+  "takenOverFrom": null
+}
