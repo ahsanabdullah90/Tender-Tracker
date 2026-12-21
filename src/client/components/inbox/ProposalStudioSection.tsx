@@ -2,10 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { FileSpreadsheet, FileText, Lock, RefreshCw, Sparkles } from 'lucide-react';
 import type { BidPrepStepsSummary } from '../../../shared/aiUsageTypes';
 import type {
+  BidTeamMember,
+  CompanyProfile,
   ProposalDraft,
   ProposalPackType,
   ProposalSnapshot,
   RfpPrescribedForm,
+  StudioPreflightSummary,
   Tender
 } from '../../../shared/types';
 import { Button, Chip, FIELD_INPUT_CLASS } from '../../ui';
@@ -20,6 +23,8 @@ import { useLatestRef } from '../../utils/hooks';
 import { asErrorLike } from '../../../shared/errors.js';
 import { SECTION_LABEL_CLASS } from '../../ui/panels';
 import { ClaudeKeyNotice } from '../ClaudeKeyNotice';
+import { StudioBidTeamBar } from '../studio/StudioBidTeamBar';
+import { StudioPreflightStrip } from '../studio/StudioPreflightStrip';
 
 interface ProposalStudioSectionProps {
   tender: Tender;
@@ -38,6 +43,9 @@ export function ProposalStudioSection({ tender, onTenderUpdated }: ProposalStudi
   const [forms, setForms] = useState<RfpPrescribedForm[]>([]);
   const [drafts, setDrafts] = useState<ProposalDraft[]>([]);
   const [snapshots, setSnapshots] = useState<ProposalSnapshot[]>([]);
+  const [bidTeam, setBidTeam] = useState<BidTeamMember[]>([]);
+  const [companies, setCompanies] = useState<CompanyProfile[]>([]);
+  const [preflight, setPreflight] = useState<StudioPreflightSummary | null>(null);
   const [busyPack, setBusyPack] = useState<string | null>(null);
   const [detectingForms, setDetectingForms] = useState(false);
   const [customTitle, setCustomTitle] = useState('');
@@ -58,11 +66,17 @@ export function ProposalStudioSection({ tender, onTenderUpdated }: ProposalStudi
           forms: RfpPrescribedForm[];
           drafts: ProposalDraft[];
           snapshots: ProposalSnapshot[];
+          bidTeam?: BidTeamMember[];
+          companies?: CompanyProfile[];
+          preflight?: StudioPreflightSummary | null;
         }>(`/api/proposals/${expectedTenderId}`);
         if (activeTenderIdRef.current !== expectedTenderId) return;
         setForms(data.forms || []);
         setDrafts(data.drafts || []);
         setSnapshots(data.snapshots || []);
+        if (data.bidTeam) setBidTeam(data.bidTeam);
+        if (data.companies) setCompanies(data.companies);
+        if (data.preflight !== undefined) setPreflight(data.preflight);
       } catch {
         // Ignore initial load error
       }
@@ -112,6 +126,7 @@ export function ProposalStudioSection({ tender, onTenderUpdated }: ProposalStudi
       setForms(res.forms || []);
       setDrafts(res.drafts || []);
       onTenderUpdated?.(res.tender);
+      void load(targetId);
       const doneSteps = [
         res.steps.leadAssigned ? 'Lead assigned' : null,
         res.steps.gapAnalysisRan ? 'Gap analysis ready' : null,
@@ -323,6 +338,22 @@ export function ProposalStudioSection({ tender, onTenderUpdated }: ProposalStudi
       {message && (
         <div role="status" className="rounded bg-accent-soft px-3 py-2 text-xs font-medium text-accent">
           {message}
+        </div>
+      )}
+
+      {(companies.length > 0 || preflight !== null) && (
+        <div className="space-y-2">
+          <StudioBidTeamBar
+            tenderId={tender.id}
+            companies={companies}
+            bidTeam={bidTeam}
+            hasPrimaryCompany={preflight?.hasPrimaryCompany ?? companies.some(c => c.firm_role === 'own_primary')}
+            onSaved={({ bidTeam: nextTeam, preflight: nextPreflight }) => {
+              setBidTeam(nextTeam);
+              setPreflight(nextPreflight);
+            }}
+          />
+          {preflight && <StudioPreflightStrip preflight={preflight} />}
         </div>
       )}
 
