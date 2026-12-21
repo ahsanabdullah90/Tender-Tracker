@@ -1,5 +1,6 @@
 import * as cheerio from 'cheerio';
 import { isDirectDocumentUrl } from '../../../shared/documentUtils.js';
+import { formatClosingDate, parseDateString } from '../../domain/dateParser.js';
 import { epadsFederalIdFromUrl } from '../../domain/epadsReference.js';
 import type { PortalAdapter } from './types.js';
 import { parseEpadsFederalListing } from './epadsFederalParsing.js';
@@ -27,9 +28,10 @@ export function extractEpadsSbdDocuments(sbdHtml: string, sbdUrl: string): strin
   $('a[href]').each((_, a) => {
     const href = ($(a).attr('href') || '').trim();
     if (!href || /\/procurement\/procurement-forms\//i.test(href)) return;
-    const isBiddingDoc = /\/procurement\/SBD\/p\d+\/bidding-document\.pdf/i.test(href);
+    const isBiddingDoc = /\/procurement\/(?:SBD|PQ|EOI|NIT|pre-?qualification)\/[^"']+\.pdf/i.test(href);
+    const isProcurementPdf = /\/procurement\/[^"']+\.pdf/i.test(href);
     const isAnnexure = /\/resources\/system\/procurement\/\d+\/annexure\//i.test(href);
-    if (!isBiddingDoc && !isAnnexure) return;
+    if (!isBiddingDoc && !isProcurementPdf && !isAnnexure) return;
     const abs = toPaUrl(href, sbdUrl);
     if (abs && !urls.includes(abs)) urls.push(abs);
   });
@@ -48,6 +50,25 @@ function noticeText(sbdHtml: string): string {
   const $ = cheerio.load(sbdHtml);
   $('script, style, nav, header, footer, select, option').remove();
   return $('body').text().replace(/\s+/g, ' ').trim().slice(0, MAX_DETAIL_TEXT);
+}
+
+const EPADS_NIT_DEADLINE_PATTERNS: RegExp[] = [
+  /must\s+be\s+submitted[\s\S]{0,120}?\bon\s+or\s+before\s+(?:[A-Za-z]+,\s*)?([A-Za-z]+\s+\d{1,2},\s*\d{4}\s+\d{1,2}:\d{2}\s*(?:AM|PM))/i,
+  /must\s+be\s+submitted[\s\S]{0,120}?\bon\s+or\s+before\s+(?:[A-Za-z]+,\s*)?(\d{1,2}\s+[A-Za-z]+\s+\d{4}\s+\d{1,2}:\d{2}\s*(?:AM|PM))/i,
+  /\bon\s+or\s+before\s+(?:[A-Za-z]+,\s*)?([A-Za-z]+\s+\d{1,2},\s*\d{4}\s+\d{1,2}:\d{2}\s*(?:AM|PM))/i
+];
+
+/** Extracts an explicit-time submission deadline from EPADS v2.0 NIT text (e.g. "Friday, January 22, 2027 02:00 PM"). */
+export function extractEpadsNoticeDeadline(text: string): { iso: string; formatted: string } | null {
+  for (const rx of EPADS_NIT_DEADLINE_PATTERNS) {
+    const match = rx.exec(text);
+    if (!match?.[1]) continue;
+    const raw = match[1].replace(/\s+/g, ' ').trim();
+    const iso = parseDateString(raw);
+    if (!iso) continue;
+    return { iso, formatted: formatClosingDate(iso, { explicitTime: true }) };
+  }
+  return null;
 }
 
 /**
@@ -76,12 +97,21 @@ export const epadsFederalAdapter: PortalAdapter = {
     if (!sbdUrl) return { handled: true, checked: true, discoveredUrls: [] };
     const sbdHtml = await ctx.fetchHtml(sbdUrl);
     const text = noticeText(sbdHtml);
+    const deadline = text ? extractEpadsNoticeDeadline(text) : null;
     return {
       handled: true,
       checked: true,
       discoveredUrls: extractEpadsSbdDocuments(sbdHtml, sbdUrl),
       extractedText: text || undefined,
-      detailText: text || undefined
+      detailText: text || undefined,
+      ...(deadline
+        ? {
+            fieldUpdates: {
+              closing_date: deadline.iso,
+              closing_date_formatted: deadline.formatted
+            }
+          }
+        : {})
     };
   }
 };

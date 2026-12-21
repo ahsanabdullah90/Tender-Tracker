@@ -108,6 +108,14 @@ describe('structured tender Summary (SUM-1)', () => {
     expect(normalizeTenderSummary({ scope: 'Works', keyDates: ['Closing: as per NIT'] }, 'notice')?.keyDates).toEqual(
       []
     );
+    expect(
+      normalizeTenderSummary(
+        { scope: 'Works', keyDates: ['Closing: 22 Jan 2027 (time not stated)'] },
+        'listing'
+      ) // explicit-now
+      ?.keyDates
+    ).toEqual(['Closing: 22 Jan 2027 (time not stated)']); // explicit-now
+    expect(normalizeTenderSummary({ scope: 'Works', money: ['Fee: not stated'] }, 'notice')?.money).toEqual([]);
   });
 
   it('rebuilds when real text arrives or grows', () => {

@@ -63,7 +63,15 @@ function cleanItem(value: unknown, maxChars: number): string {
     .replace(/\s+/g, ' ')
     .trim();
   // "Closing: as per NIT" or "Fee: not stated" says nothing; the heading then shows "Not stated".
-  if (!text || EMPTY_VALUE_RE.test(text) || (/\bnot stated\b|:\s*as per\b/i.test(text) && text.length < 40)) return '';
+  // Keep "(time not stated)" on real dates like "Closing: 22 Jan 2027 (time not stated)".
+  const withoutTimeHint = text.replace(/\(\s*time not stated\s*\)/gi, '').trim();
+  if (
+    !withoutTimeHint ||
+    EMPTY_VALUE_RE.test(withoutTimeHint) ||
+    (/\bnot stated\b|:\s*as per\b/i.test(withoutTimeHint) && withoutTimeHint.length < 40)
+  ) {
+    return '';
+  }
   return text.length > maxChars ? `${text.slice(0, maxChars - 1).trimEnd()}…` : text;
 }
 
