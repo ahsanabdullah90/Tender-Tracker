@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T04:20:56Z claim Claude `2026-12-23-0420-claude-p4-8-keyword-history-on-every-wr`: P4-8 keyword history on every write path (branch w2/p4-8) [src/server/db/repositories/trackChangesRepo.ts, src/shared/keywordChangeTypes.ts, scripts/record-keyword-history.ts, tests/db, tests/unit/keyword-write-governance.test.ts]
 - 2026-12-23T04:20:10Z release Claude `2026-12-23-0419-claude-merging-p4-4`: merging P4-4 (branch merge-lock)
 - 2026-12-23T04:20:02Z release Claude `2026-12-23-0410-claude-p4-4-xlsx-draft-export-button-te`: P4-4 xlsx draft export button test (branch w2/p4-4)
 - 2026-12-23T04:19:43Z claim Claude `2026-12-23-0419-claude-merging-p4-4`: merging P4-4 (branch merge-lock) [main-merge]
