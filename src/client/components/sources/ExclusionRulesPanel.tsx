@@ -1,38 +1,23 @@
 /** Keywords tab: this profile's own exclusion rules (P-4a): M&R works and the value floor. Each profile has its own. */
 import { useEffect, useState } from 'react';
-import type { ProfileRules } from '../../../shared/profileAdmin';
 import { Button, FIELD_INPUT_CLASS, Panel, errorMessageOf } from '../../ui';
-import { apiJson, apiMutate } from '../../utils/apiClient';
-
-interface RulesResponse {
-  rules: ProfileRules;
-}
+import { useProfileSettings } from '../app/ProfileSettingsContext';
 
 const PKR_MILLION = 1_000_000;
 
 export function ExclusionRulesPanel() {
-  const [saved, setSaved] = useState<ProfileRules | null>(null);
+  const { rules: saved, saveRules } = useProfileSettings();
   const [repair, setRepair] = useState(true);
   const [floorMillions, setFloorMillions] = useState('25');
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
+  // Show the saved rules once they arrive, and again after a save.
   useEffect(() => {
-    let live = true;
-    apiJson<RulesResponse>('/api/profile-rules')
-      .then(data => {
-        if (!live || !data?.rules) return;
-        setSaved(data.rules);
-        setRepair(data.rules.excludeRepairMaintenance);
-        setFloorMillions(String(data.rules.minTenderValuePkr / PKR_MILLION));
-      })
-      .catch(() => {
-        if (live) setMessage('Could not load the exclusion rules.');
-      });
-    return () => {
-      live = false;
-    };
-  }, []);
+    if (!saved) return;
+    setRepair(saved.excludeRepairMaintenance);
+    setFloorMillions(String(saved.minTenderValuePkr / PKR_MILLION));
+  }, [saved]);
 
   const floor = Number(floorMillions);
   const floorValid = floorMillions.trim() !== '' && Number.isFinite(floor) && floor >= 0 && floor <= 1_000_000;
@@ -46,12 +31,9 @@ export function ExclusionRulesPanel() {
     setSaving(true);
     setMessage(null);
     try {
-      const res = await apiMutate<RulesResponse & { message?: string }>('/api/profile-rules', 'PUT', {
-        excludeRepairMaintenance: repair,
-        minTenderValuePkr: Math.round(floor * PKR_MILLION)
-      });
-      setSaved(res.rules);
-      setMessage(res.message ?? 'Rules saved.');
+      setMessage(
+        await saveRules({ excludeRepairMaintenance: repair, minTenderValuePkr: Math.round(floor * PKR_MILLION) })
+      );
     } catch (err) {
       setMessage(`Could not save the rules: ${errorMessageOf(err)}`);
     } finally {

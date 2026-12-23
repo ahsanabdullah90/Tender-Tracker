@@ -1,31 +1,10 @@
 /** AI Tools: each profile's fit-check spend today, with a warning over $1 a day (P-4a). It never stops a check. */
-import { useEffect, useState } from 'react';
-import type { FitSpendReport } from '../../../shared/profileSpend';
 import { Chip } from '../../ui';
-import { apiJson } from '../../utils/apiClient';
+import { useProfileSettings } from '../app/ProfileSettingsContext';
 import { DataSection } from './shared';
 
-/** Loads the report once; null while loading or when the route is missing. */
-export function useFitSpendReport(): FitSpendReport | null {
-  const [report, setReport] = useState<FitSpendReport | null>(null);
-  useEffect(() => {
-    let live = true;
-    apiJson<FitSpendReport>('/api/ai/fit-spend')
-      .then(data => {
-        if (live && data && Array.isArray(data.profiles)) setReport(data);
-      })
-      .catch(() => {
-        /* the warning is optional: without the route nothing is shown */
-      });
-    return () => {
-      live = false;
-    };
-  }, []);
-  return report;
-}
-
 export function FitSpendSection() {
-  const report = useFitSpendReport();
+  const report = useProfileSettings().spend;
   if (!report || report.profiles.length === 0) return null;
   return (
     <DataSection

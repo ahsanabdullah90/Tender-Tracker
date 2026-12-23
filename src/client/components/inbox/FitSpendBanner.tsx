@@ -1,9 +1,9 @@
 /** Inbox: a gentle notice when the active profile's AI fit checks passed $1 today (P-4a). It never stops anything. */
 import { AlertTriangle } from 'lucide-react';
-import { useFitSpendReport } from '../sources/FitSpendSection';
+import { useProfileSettings } from '../app/ProfileSettingsContext';
 
 export function FitSpendBanner({ className = 'mb-3' }: { className?: string }) {
-  const report = useFitSpendReport();
+  const report = useProfileSettings().spend;
   const mine = report?.profiles.find(p => p.profileId === report.activeProfileId);
   if (!report || !mine?.overWarning) return null;
   return (
