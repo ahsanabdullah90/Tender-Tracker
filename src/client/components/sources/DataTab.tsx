@@ -14,6 +14,7 @@ import { DangerZonePanel } from './DangerZonePanel';
 import { BackupEntry, SETTINGS_SECTIONS_CLASS, SettingsSubTab, SourcesScreenProps, StorageSummary } from './shared';
 import { StorageLogsPanel } from './StorageLogsPanel';
 import { Notice } from '../../ui/panels';
+import { ProfilesSection } from '../shell/profile/ProfilesSection';
 
 /** Settings sections in order. Sections that save as you change them have no unsaved state. */
 const SECTIONS: { id: SettingsSubTab; label: string; savesInstantly: boolean }[] = [
@@ -184,6 +185,7 @@ export function DataTab({
           <>
             <GeneralSettingsSection active={subTab === 'general'} onMessage={setMessage} />
             <SupportDeskSection active={subTab === 'general'} onMessage={setMessage} />
+            <ProfilesSection />
           </>
         )}
         {panel('appearance', <AppearanceSection />)}
