@@ -14,6 +14,7 @@ import {
   ensureDataDirectories
 } from '../domain/paths.js';
 import { reportIgnoredError } from '../../shared/errors.js';
+import { registerProfileFunctions } from './profileContext.js';
 
 export {
   DATA_DIR,
@@ -39,6 +40,7 @@ db.pragma('journal_mode = WAL');
 db.pragma('busy_timeout = 5000');
 db.pragma('synchronous = NORMAL');
 db.pragma('foreign_keys = ON');
+registerProfileFunctions(db);
 
 export function closeDatabase(): void {
   try {
