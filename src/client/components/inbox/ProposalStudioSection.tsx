@@ -26,6 +26,7 @@ import { ClaudeKeyNotice } from '../ClaudeKeyNotice';
 import { StudioBidTeamBar } from '../studio/StudioBidTeamBar';
 import { StudioPreflightStrip } from '../studio/StudioPreflightStrip';
 import { StudioBestProjects } from '../studio/StudioBestProjects';
+import { KeyPositionsPanel } from '../studio/KeyPositionsPanel';
 
 interface ProposalStudioSectionProps {
   tender: Tender;
@@ -358,6 +359,8 @@ export function ProposalStudioSection({ tender, onTenderUpdated }: ProposalStudi
           <StudioBestProjects tenderId={tender.id} bidTeamKey={bidTeam.map(m => m.company_id).join(',')} />
         </div>
       )}
+
+      <KeyPositionsPanel tenderId={tender.id} />
 
       {/* 1. RFP Prescribed Forms Inventory */}
       {forms.length > 0 && (

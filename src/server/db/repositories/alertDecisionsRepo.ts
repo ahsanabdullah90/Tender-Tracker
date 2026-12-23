@@ -50,8 +50,9 @@ function loadPending(id: string): { alert: TenderAlert; tender: TenderStateRow }
   const alert = getAlert(id);
   if (!alert) throw new AlertDecisionError('Alert not found', 404);
   if (alert.status !== 'pending') throw new AlertDecisionError('This alert was already decided.', 409);
-  const tender = db.prepare('SELECT closing_date, review_reason FROM tenders WHERE id = ?').get(alert.tender_id) as
-    TenderStateRow | undefined;
+  const tender = db
+    .prepare('SELECT closing_date, review_reason FROM tenders_ps AS tenders WHERE id = ?')
+    .get(alert.tender_id) as TenderStateRow | undefined;
   if (!tender) throw new AlertDecisionError('Tender not found', 404);
   return { alert, tender };
 }
@@ -65,7 +66,7 @@ function writeDeadline(tenderId: string, iso: string, formatted: string, source:
 
 function clearDeadlineReview(tenderId: string, tender: TenderStateRow): void {
   if (!isDeadlineReview(tender.review_reason)) return;
-  db.prepare('UPDATE tenders SET needs_review = 0, review_reason = NULL WHERE id = ?').run(tenderId);
+  db.prepare('UPDATE tenders_ps SET needs_review = 0, review_reason = NULL WHERE id = ?').run(tenderId);
 }
 
 /** Writes one accepted line into the tender and returns it as decided. */

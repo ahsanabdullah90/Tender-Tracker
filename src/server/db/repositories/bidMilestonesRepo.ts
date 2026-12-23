@@ -35,7 +35,7 @@ export function listUpcomingMilestones(withinDays = 30): UpcomingMilestoneItem[]
               m.completed_at, m.created_at, m.updated_at,
               t.title AS tender_title, t.organization, t.pipeline_status
        FROM tender_milestones m
-       JOIN tenders t ON t.id = m.tender_id
+       JOIN tenders_ps t ON t.id = m.tender_id
        WHERE m.completed_at IS NULL
          AND m.due_at >= ?
          AND m.due_at <= ?

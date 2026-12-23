@@ -25,7 +25,11 @@ import { RELATIVE_PATH_MIGRATIONS } from './schemaRelativePathMigrations.js';
 import { DOC_STATE_MIGRATIONS } from './schemaDocStateMigrations.js';
 import { PASS_REASON_MIGRATIONS } from './schemaPassReasonMigrations.js';
 import { PROFILE_MIGRATIONS } from './schemaProfileMigrations.js';
+import { PROFILE_DATA_MIGRATIONS } from './schemaProfileDataMigrations.js';
+import { PERSONNEL_MIGRATIONS } from './schemaPersonnelMigrations.js';
 import { FIRM_PROJECT_MIGRATIONS } from './schemaFirmProjectsMigrations.js';
+import { registerProfileFunctions } from './profileContext.js';
+import { ensureTenderProfileView } from './profileView.js';
 import { recomputeOpenDocStates } from './repositories/docStateRepo.js';
 export { seedPortalHealth } from './seeders.js';
 
@@ -358,6 +362,8 @@ export const SCHEMA_MIGRATIONS: readonly Migration[] = [
   ...DOC_STATE_MIGRATIONS,
   ...PASS_REASON_MIGRATIONS,
   ...PROFILE_MIGRATIONS,
+  ...PROFILE_DATA_MIGRATIONS,
+  ...PERSONNEL_MIGRATIONS,
   ...FIRM_PROJECT_MIGRATIONS
 ];
 
@@ -367,6 +373,8 @@ export function initDatabase(database: Database.Database = db): MigrationRunResu
   ensureDataDirectories();
   const result = runMigrations(database, SCHEMA_MIGRATIONS);
   ensureSearchIndex(database);
+  registerProfileFunctions(database);
+  ensureTenderProfileView(database);
   seedDefaultDomainTracks(database);
   seedPortalHealth(database);
   recomputeOpenDocStates(database);

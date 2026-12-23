@@ -120,7 +120,7 @@ function snapshotDatabaseState() {
     .prepare(
       `SELECT id, ingestion_status, domain_tracks, matched_keywords, match_score, semantic_score,
               length(embedding) AS embedding_len
-       FROM tenders
+       FROM tenders_ps AS tenders
        ORDER BY id ASC`
     )
     .all();
@@ -160,7 +160,7 @@ describe('Startup rescoring and embedding backfill yielding', () => {
 
     // Confirm staging row remained untouched
     const stagingRow = db
-      .prepare('SELECT ingestion_status, domain_tracks FROM tenders WHERE id = ?')
+      .prepare('SELECT ingestion_status, domain_tracks FROM tenders_ps AS tenders WHERE id = ?')
       .get(`${PREFIX}staging`) as { ingestion_status: string; domain_tracks: string };
     expect(stagingRow).toEqual({ ingestion_status: 'staging', domain_tracks: '[]' });
 

@@ -12,7 +12,7 @@ describe('Inbox list speed (D4-1, D4-4)', () => {
 
   it('leaves the brief, Summary and gap report out of a summary list but keeps them in the full one', () => {
     const created = createManualTender({ title: 'Solar park supply', organization: 'PEC', reference_no: 'S-1' });
-    db.prepare('UPDATE tenders SET bid_brief = ?, structured_summary = ?, gap_report = ? WHERE id = ?').run(
+    db.prepare('UPDATE tenders_ps SET bid_brief = ?, structured_summary = ?, gap_report = ? WHERE id = ?').run(
       JSON.stringify({ bidSecurityAmount: '2%' }),
       JSON.stringify({ source: 'notice', bidSecurity: '2%' }),
       JSON.stringify({ overall_readiness: 'ready' }),

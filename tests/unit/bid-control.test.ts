@@ -55,7 +55,7 @@ function seedSampleTender(id = 't-phase2-1') {
     `Pre-bid meeting on ${pktDateText(4).dMonY} at 11:00 AM in Peshawar. Bid opening on ${pktDateText(12).dMonY} at 11:30 AM.`
   );
 
-  db.prepare(`UPDATE tenders SET structured_summary = ?, gap_report = ? WHERE id = ?`).run(
+  db.prepare(`UPDATE tenders_ps SET structured_summary = ?, gap_report = ? WHERE id = ?`).run(
     JSON.stringify({
       scope: 'Smart classrooms',
       buyer: 'HED KP',

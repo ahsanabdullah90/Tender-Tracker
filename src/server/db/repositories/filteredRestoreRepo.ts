@@ -44,7 +44,7 @@ export function restoreFilteredTender(id: string, options: RestoreFilteredOption
     let queueDocuments = false;
     if (existing) {
       db.prepare(
-        `UPDATE tenders SET domain_tracks = ?, matched_keywords = ?, match_score = ?, ingestion_status = 'ready',
+        `UPDATE tenders_ps SET domain_tracks = ?, matched_keywords = ?, match_score = ?, ingestion_status = 'ready',
            created_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
          WHERE id = ? AND ingestion_status = 'awaiting_scope'`
       ).run(JSON.stringify(tracks), JSON.stringify(keywords), matchScore, id);

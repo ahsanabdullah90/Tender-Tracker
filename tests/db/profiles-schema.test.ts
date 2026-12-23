@@ -71,7 +71,7 @@ describe('profiles schema (P-1a, v30)', () => {
     }
   });
 
-  it('keeps existing rows untouched when it upgrades a v29 database', () => {
+  it('keeps the old columns and copies the state when it upgrades a v29 database', () => {
     const database = new Database(':memory:');
     database.pragma('foreign_keys = ON');
     open.push(database);
@@ -86,10 +86,13 @@ describe('profiles schema (P-1a, v30)', () => {
       )
       .run();
     const result = runMigrations(database, SCHEMA_MIGRATIONS);
-    expect(result.applied.map(a => a.version)).toEqual([30, 31]);
+    expect(result.applied.map(a => a.version)).toEqual([30, 31, 32, 33]);
     const row = database.prepare("SELECT pipeline_status, is_bookmarked FROM tenders WHERE id = 't1'").get();
     expect(row).toEqual({ pipeline_status: 'Watching', is_bookmarked: 1 });
-    expect((database.prepare('SELECT COUNT(*) AS n FROM tender_profile_state').get() as { n: number }).n).toBe(0);
+    // v31 copies today's state into Profile 1 and leaves the old columns as they were.
+    expect(database.prepare('SELECT stage, is_starred FROM tender_profile_state').all()).toEqual([
+      { stage: 'Watching', is_starred: 1 }
+    ]);
   });
 
   it('allows only one default profile', () => {
@@ -110,9 +113,10 @@ describe('profiles schema (P-1a, v30)', () => {
          VALUES ('t1', 'c1', 'Road works', 'Works Dept', 'sppra', 'SPPRA', 'https://example.com/t1')`
       )
       .run();
-    database
-      .prepare("INSERT INTO tender_profile_state (tender_id, profile_id) VALUES ('t1', ?)")
-      .run(DEFAULT_PROFILE_ID);
+    // A trigger gives each new tender a state row for every profile.
+    expect(database.prepare('SELECT profile_id FROM tender_profile_state WHERE tender_id = ?').all('t1')).toEqual([
+      { profile_id: DEFAULT_PROFILE_ID }
+    ]);
     database.prepare("DELETE FROM tenders WHERE id = 't1'").run();
     expect((database.prepare('SELECT COUNT(*) AS n FROM tender_profile_state').get() as { n: number }).n).toBe(0);
   });

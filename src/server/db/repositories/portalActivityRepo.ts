@@ -85,7 +85,7 @@ export function getPortalListingStats(nowIso: string = new Date().toISOString())
              SELECT 1 FROM json_each(CASE WHEN json_valid(cached_dossiers) THEN cached_dossiers ELSE '[]' END) j
              WHERE COALESCE(json_extract(j.value, '$.sizeBytes'), 0) > 0
            ) AS has_file
-         FROM tenders
+         FROM tenders_ps AS tenders
          )
        )
        GROUP BY portal_id`

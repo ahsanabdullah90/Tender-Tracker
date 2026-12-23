@@ -29,6 +29,7 @@ import { exportFrozenSnapshotToOneDrive, tryAutoSaveProposalDraftToOneDrive } fr
 import { writeWordDocument } from './proposal/proposalDocx.js';
 import { buildPrescribedFormTables } from './proposal/proposalFormTables.js';
 import { rankProjectsForTender } from './projectSuggest.js';
+import { buildTeamCvRows } from './personnel/personnelService.js';
 import { writeFinancialFrameworkXlsx } from './proposal/proposalXlsx.js';
 import { draftMarkdownWithAiOrFallback } from './proposal/proposalDrafting.js';
 import { generateAiCustomOutline } from './proposal/proposalPromptContext.js';
@@ -111,7 +112,8 @@ export async function generateProposalPack(params: {
       forms,
       members: allMembers,
       cards: verifiedCards,
-      projects: rankProjectsForTender(params.tenderId, new Date().toISOString().slice(0, 10))?.best
+      projects: rankProjectsForTender(params.tenderId, new Date().toISOString().slice(0, 10))?.best,
+      teamCvRows: buildTeamCvRows(params.tenderId)
     })
   });
 

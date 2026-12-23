@@ -1,6 +1,6 @@
 # 14. Active Backlog & Next Steps
 
-**Last updated:** 2026-12-21 · **System Baseline:** v1.9.0 (Plans A–F implemented: BidBrief, 48h Closing Alerts & Digest, Two-Speed Pagination, Parallel Portal Workers & `ScraperErrorCode`, Production Runtime Separation, Offline `local_ocr` Fallback, Standalone Desktop Window & System Tray, and Network Health Monitor & Anti-Corruption Safeguards; Master Plan Workstreams A–G, Architectural Milestones #1–#5, Migration `v7`–`v10`, WS1–WS5 Firm Vault & Proposal Studio, UNDP & World Bank Multilateral Connectors, Comprehensive Codebase Audit Waves A–D `AUD-001`–`AUD-068`, Upgrade Wave 2 (`2.1`–`2.5`), Upgrade Waves 4–5 (`4.1`–`5.3`), the A-grade quality pass, and UI/UX Phases 1–4 completed and merged into `main`; §0 below lists what is still open; finished work is in `docs/archive/14-backlog-done.md`).
+**Last updated:** 2026-12-21 Â· **System Baseline:** v1.9.0 (Plans Aâ€“F implemented: BidBrief, 48h Closing Alerts & Digest, Two-Speed Pagination, Parallel Portal Workers & `ScraperErrorCode`, Production Runtime Separation, Offline `local_ocr` Fallback, Standalone Desktop Window & System Tray, and Network Health Monitor & Anti-Corruption Safeguards; Master Plan Workstreams Aâ€“G, Architectural Milestones #1â€“#5, Migration `v7`â€“`v10`, WS1â€“WS5 Firm Vault & Proposal Studio, UNDP & World Bank Multilateral Connectors, Comprehensive Codebase Audit Waves Aâ€“D `AUD-001`â€“`AUD-068`, Upgrade Wave 2 (`2.1`â€“`2.5`), Upgrade Waves 4â€“5 (`4.1`â€“`5.3`), the A-grade quality pass, and UI/UX Phases 1â€“4 completed and merged into `main`; Â§0 below lists what is still open; finished work is in `docs/archive/14-backlog-done.md`).
 
 This document tracks **open work and active operational monitoring**. All historical investigations and archived fix logs live in [`docs/archive/`](./archive/).
 
@@ -10,8 +10,9 @@ This document tracks **open work and active operational monitoring**. All histor
 
 The short version of this list is the root [`STATUS.md`](../STATUS.md); keep both in step.
 
-- **V1 (23 Dec):** Projects register (`firm_projects`, schema `v31`): Vault list and form, drafts from project cards that the operator confirms one by one, best projects per RFP with reasons, TECH-2 filled from confirmed records. On branch `w2/v1`, awaiting Auditor review and merge; live after a restart (its migration runs then, after a safety copy). S4 (approved text library) follows.
-- **P-1a (23 Dec):** Profiles schema `v30` (empty tables, Profile 1 row, `profile_id` columns, shared stage helper); merged 2026-12-23. P-1b (move reads and writes, copy today's state, check script) is next and needs an Auditor review.
+- **V1 (23 Dec):** Projects register (`firm_projects`, schema `v33`): Vault list and form, drafts from project cards that the operator confirms one by one, best projects per RFP with reasons, TECH-2 filled from confirmed records. On branch `w2/v1`, awaiting Auditor review and merge; live after a restart (its migration runs then, after a safety copy). S4 (approved text library) follows.
+- **P-1b (23 Dec):** Profiles data move merged 2026-12-23 after the Auditor's review (follow-ups P1B-1, P1B-2, P1B-4 are P-1c, before a second profile): schema `v31` copies today's state into Profile 1 (count check aborts on a mismatch), reads and writes go through the `tenders_ps` view, retention and the sweeps look at every profile; live data moves at the first restart after a safety copy. Key positions join the duplicate merge once V2 is merged.
+- **P-1a (23 Dec):** Profiles schema `v30` (empty tables, Profile 1 row, `profile_id` columns, shared stage helper); merged 2026-12-23.
 
 - **P-0 (23 Dec):** Profiles survey written (`docs/plans/2026-12-23-p0-profiles-survey.md`); merged 2026-12-23. P-1 to P-5 are not built.
 
@@ -34,10 +35,11 @@ The short version of this list is the root [`STATUS.md`](../STATUS.md); keep bot
 - **KP-2b (merged 2026-12-19, live after a restart):** the start-up backfill and the Inbox detail auto-fetch count a tender's own files, and the old template "Tender Notice" link is dropped once a real file arrives. KP-3 (live re-fetch of 2 tenders) runs after Ahsan restarts the app.
 - **EP-1a (merged 2026-12-19, live after a restart):** federal EPADS tenders are now queued for document download; the start-up backfill fills the 21 existing tenders after Ahsan restarts the app.
 - **EP-2 (federal EPADS embedded annexures and no-file pages, merged 2026-12-23, live after a restart):** the adapter now also reads annexures shown in an `<embed>` viewer and saves the page text for tenders with no document page, so they read "portal published no files". Next: after merge, a safety copy and a re-fetch of the open federal EPADS tenders and EPADS-K-26120814589 (Ahsan's word needed for the live re-fetch).
+- **V2 (Plan 8, personnel database and key-position matcher, merged 2026-12-23, live after a restart and a safety copy; Auditor fixes V2-1, V2-2, V2-5 done):** Vault **Personnel** list and form, **Suggested from CV cards**, Studio **Key positions and team match**, TECH-5/6 filled from confirmed people. Migration v32 runs at the next restart. Next in Plan 8: S1 compliance matrix, then S2 marking-scheme review.
 - **KP-2 (merged 2026-12-19) / KP-3 (live, pending):** KP and Sindh EPADS "Template" labels and the old "Tender Notice" link are fixed in code. KP-3: after a safety copy, a quick Auditor look and the Planner's yes, re-queue the Tender Notice tender and retry the Sindh empty-file tender once; the 64 Passed tenders stay unqueued.
 - **Plan 5: Proposal Studio v2, Multi-Profile Firm Vault & Ops Roadmap ([`plans/2026-12-17-studio-profiles-and-ops-roadmap.md`](plans/2026-12-17-studio-profiles-and-ops-roadmap.md)):** chunks in [`plans/2026-12-17-plan5-roadmap-chunks.md`](plans/2026-12-17-plan5-roadmap-chunks.md), decisions in [`plans/2026-12-17-roadmap-decisions.md`](plans/2026-12-17-roadmap-decisions.md), `R-1` folder rules in [`plans/2026-12-17-folder-rules-R1.md`](plans/2026-12-17-folder-rules-R1.md) (done; keep current OneDrive structure untouched), `R-0` profile design in [`plans/2026-12-17-profile-data-model-R0.md`](plans/2026-12-17-profile-data-model-R0.md) (owner decisions recorded).
-  - **Merged (2026-12-17..18, live after a restart):** `S-1` (Proposal Studio sidebar screen), `S-2` (draft Preview, Open in Word/Excel, Show in folder, Delete), `S-3` (4-subfolder layout, procurement-type naming & auto-save), `V-1` (Firm Vault company roles & dynamic registrations, `v27`), `BP-1` (BPPRA "Documents failing" fix + `Portal notice` caching), `ST-1` (plain-English Storage & logs redesign), `R-2` (sync on launch & close with 1 OneDrive copy and 5 safeguards), `O-1` (Browse…/Open folder for Opportunities & Sync), `R-3a` (missed jobs at launch), and `R-3b` (Settings → General auto wake-up/shutdown).
-  - **Merged (2026-12-21):** `T-1` (pass-reason understanding for AI Fit, Profile Tune-up & Priority Learner, `v29` — live after a restart), `V-3` (registration expiry warnings on **Today** and the Bid Checklist, 60-day default window, no schema change), and `S-4` (per-opportunity Lead Bidder / JV selector and non-blocking pre-flight strip in Proposal Studio, no schema change).
+  - **Merged (2026-12-17..18, live after a restart):** `S-1` (Proposal Studio sidebar screen), `S-2` (draft Preview, Open in Word/Excel, Show in folder, Delete), `S-3` (4-subfolder layout, procurement-type naming & auto-save), `V-1` (Firm Vault company roles & dynamic registrations, `v27`), `BP-1` (BPPRA "Documents failing" fix + `Portal notice` caching), `ST-1` (plain-English Storage & logs redesign), `R-2` (sync on launch & close with 1 OneDrive copy and 5 safeguards), `O-1` (Browseâ€¦/Open folder for Opportunities & Sync), `R-3a` (missed jobs at launch), and `R-3b` (Settings â†’ General auto wake-up/shutdown).
+  - **Merged (2026-12-21):** `T-1` (pass-reason understanding for AI Fit, Profile Tune-up & Priority Learner, `v29` â€” live after a restart), `V-3` (registration expiry warnings on **Today** and the Bid Checklist, 60-day default window, no schema change), and `S-4` (per-opportunity Lead Bidder / JV selector and non-blocking pre-flight strip in Proposal Studio, no schema change).
   - **Skipped by owner (2026-12-21):** `V-2` (Claude certificate extraction per registration).
   - **Remaining open:** `P-1`.. (Multi-Profile workspaces + Profile Switcher).
 - **Plan 6 (document self-repair, [`plans/2026-12-19-document-self-repair.md`](plans/2026-12-19-document-self-repair.md)):** `DR-1` stored document state per tender is merged (2026-12-20; migration v28 runs at the next start, safety copy first). Next: `DR-2` portal health counts only real failures (merged 2026-12-20), `DR-4` Retry all missing on portal tiles (merged 2026-12-20), `DR-6` Support Desk notice (merged 2026-12-20).
@@ -48,14 +50,14 @@ The short version of this list is the root [`STATUS.md`](../STATUS.md); keep bot
 - **Open decisions & deferred items:**
   - Exempting hand-made `npm run backup:safety` copies from the 30-day / 5-file pruning rule (recommended yes).
   - `F-12` making the GitHub repository private (recommended yes).
-  - `punjab_eproc` live subject-text check (portal timed out on 16–17 Dec probes).
-  - Profile Tune-up run in Settings → AI Tender Fit after the 2026-12-17 Solar OFF / tightened works / Education-ECE-TVET-LMS-AI keyword updates.
+  - `punjab_eproc` live subject-text check (portal timed out on 16â€“17 Dec probes).
+  - Profile Tune-up run in Settings â†’ AI Tender Fit after the 2026-12-17 Solar OFF / tightened works / Education-ECE-TVET-LMS-AI keyword updates.
   - Remove the `css-what` npm `overrides` entry in `package.json` once `cheerio` ships a fixed `cheerio-select`.
 
 **Operator checks (after launching the latest build):**
 
 - **Desktop launch & BrightSpyre:** relaunch from the desktop shortcut so `scripts/tray-app.ps1` picks up the Tender Tracker taskbar icon, open the Mirpurkhas BrightSpyre tender to auto-fetch its 4 PDFs and AI Summary, and confirm **Change history** stays at 1 when switching from **Chat**.
-- **OneDrive & CI:** run your first OneDrive sync **Push** when ready, and verify GitHub Actions is green on `main` (`Applied → Submitted` already renamed on OneDrive).
+- **OneDrive & CI:** run your first OneDrive sync **Push** when ready, and verify GitHub Actions is green on `main` (`Applied â†’ Submitted` already renamed on OneDrive).
 
 Finished work merged 2026-12-05 to 2026-12-17 is listed in [`archive/14-backlog-done.md`](./archive/14-backlog-done.md); details are in `docs/12`.
 
@@ -82,9 +84,9 @@ Finished work merged 2026-12-05 to 2026-12-17 is listed in [`archive/14-backlog-
 
 All resolved plans and completed audits have been moved to `docs/archive/` with full historical context:
 
-- `docs/archive/13-ingestion-pipeline-plan.md`: Phases 0–4 ingestion pipeline implementation (Completed Nov 10).
-- `docs/archive/15-fundamental-logic-issues.md`: Issues F1–F7 resolution details (Completed Nov 11).
-- `docs/archive/16-deep-audit-logic-flaws.md`: Flaws A1–A11, B1–B8, C1–C4 deep audit (Completed Nov 11).
+- `docs/archive/13-ingestion-pipeline-plan.md`: Phases 0â€“4 ingestion pipeline implementation (Completed Nov 10).
+- `docs/archive/15-fundamental-logic-issues.md`: Issues F1â€“F7 resolution details (Completed Nov 11).
+- `docs/archive/16-deep-audit-logic-flaws.md`: Flaws A1â€“A11, B1â€“B8, C1â€“C4 deep audit (Completed Nov 11).
 - `docs/archive/17-fix-checklist.md`: 128-point execution checklist (Completed Nov 11).
 - `docs/archive/14-backlog-done.md`: finished follow-ups and completed workstreams moved out of this file on 2026-12-07 and 2026-12-09.
 - `docs/archive/12-changelog-before-2026-12-01.md`: changelog entries before December 1, 2026.

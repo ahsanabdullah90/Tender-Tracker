@@ -196,7 +196,7 @@ describe('Automatic removal guard and removal log (MATCH-6)', () => {
     // Inbox-only Passed tender thoroughly cleaned
     const inboxRow = db
       .prepare(
-        'SELECT cached_dossiers, extracted_text, bid_brief, gap_report, attachment_urls FROM tenders WHERE id = ?'
+        'SELECT cached_dossiers, extracted_text, bid_brief, gap_report, attachment_urls FROM tenders_ps AS tenders WHERE id = ?'
       )
       .get('t-slim-inbox') as {
       cached_dossiers: string;
@@ -231,7 +231,9 @@ describe('Automatic removal guard and removal log (MATCH-6)', () => {
          VALUES (?, ?, 'pseb', 'PSEB', 'REF-NP', 'Post-Submission Bid', 'Ministry', 'https://example.com/np', ?, 'ready')`
       ).run(id, id, status);
       expect(updateTenderStatus(id, 'Passed')).toBe(false);
-      const row = db.prepare('SELECT pipeline_status FROM tenders WHERE id = ?').get(id) as { pipeline_status: string };
+      const row = db.prepare('SELECT pipeline_status FROM tenders_ps AS tenders WHERE id = ?').get(id) as {
+        pipeline_status: string;
+      };
       expect(row.pipeline_status).toBe(status);
     }
 

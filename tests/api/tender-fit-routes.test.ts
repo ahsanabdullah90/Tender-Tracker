@@ -64,13 +64,16 @@ describe('Tender fit routes', () => {
   });
 
   it('marks open tenders for a fresh check only when an AI engine is connected', async () => {
-    db.prepare('UPDATE tenders SET fit_checked_at = CURRENT_TIMESTAMP WHERE id = ?').run(ID);
+    db.prepare('UPDATE tenders_ps SET fit_checked_at = CURRENT_TIMESTAMP WHERE id = ?').run(ID);
     const unconfigured = await request(app).post('/api/ai/fit/recheck').send({});
     expect(unconfigured.status).toBe(200);
     expect(unconfigured.body.state).toBe('not_connected');
     expect(
-      (db.prepare('SELECT fit_checked_at FROM tenders WHERE id = ?').get(ID) as { fit_checked_at: string | null })
-        .fit_checked_at
+      (
+        db.prepare('SELECT fit_checked_at FROM tenders_ps AS tenders WHERE id = ?').get(ID) as {
+          fit_checked_at: string | null;
+        }
+      ).fit_checked_at
     ).toBeTruthy();
 
     setAppSetting('anthropic_api_key', 'sk-ant-recheck-test');
@@ -84,7 +87,7 @@ describe('Tender fit routes', () => {
     const res = await request(app).post('/api/ai/fit/recheck').send({});
     expect(res.status).toBe(200);
     expect(res.body.pending).toBeGreaterThanOrEqual(1);
-    expect(db.prepare('SELECT fit_checked_at, fit_score FROM tenders WHERE id = ?').get(ID)).toEqual({
+    expect(db.prepare('SELECT fit_checked_at, fit_score FROM tenders_ps AS tenders WHERE id = ?').get(ID)).toEqual({
       fit_checked_at: null,
       fit_score: 20
     });

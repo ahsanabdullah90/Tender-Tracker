@@ -32,6 +32,7 @@ import {
 import { CompaniesPanel, ReferenceDocumentsPanel } from './vault/VaultListPanels';
 import { VaultReadinessSection } from './vault/VaultReadinessSection';
 import { ProjectsRegisterPanel } from './vault/projects/ProjectsRegisterPanel';
+import { PersonnelSection } from './vault/personnel/PersonnelSection';
 import { useVaultImport } from './vault/useVaultImport';
 import { ExpiryWarningsBanner, VaultGetStarted, VaultMessageBanner } from './vault/VaultNotices';
 import { inferUploadMimeType } from './vault/uploadMime';
@@ -402,6 +403,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
 
           {/* 4. Projects register (V1): confirmed past projects */}
           <ProjectsRegisterPanel companies={companies} documents={documents} selectedCompanyId={selectedCompanyId} />
+          {selectedCompanyId && <PersonnelSection companyId={selectedCompanyId} documents={documents} />}
         </>
       )}
 

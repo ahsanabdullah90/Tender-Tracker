@@ -31,7 +31,7 @@ export function getKeywordHealth(now = Date.now()): KeywordHealth {
     name: string;
   }[];
   const recentMatch = db.prepare(
-    `SELECT 1 FROM tenders t, json_each(CASE WHEN json_valid(t.domain_tracks) THEN t.domain_tracks ELSE '[]' END) j
+    `SELECT 1 FROM tenders_ps t, json_each(CASE WHEN json_valid(t.domain_tracks) THEN t.domain_tracks ELSE '[]' END) j
      WHERE j.value = ? AND datetime(t.created_at) >= datetime(?) LIMIT 1`
   );
   const quietGroups = groups
@@ -44,7 +44,7 @@ export function getKeywordHealth(now = Date.now()): KeywordHealth {
 
   const inbox = db
     .prepare(
-      `SELECT matched_keywords FROM tenders
+      `SELECT matched_keywords FROM tenders_ps AS tenders
        WHERE COALESCE(ingestion_status, 'ready') = 'ready' AND pipeline_status = 'New Opportunity'`
     )
     .all() as { matched_keywords: string | null }[];

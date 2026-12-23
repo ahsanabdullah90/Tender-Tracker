@@ -411,7 +411,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
       serveDocuments({ [url]: new Error('ECONNRESET') });
       await queueDatedTender('Supply of Laptops', url);
       const id = getAllTenders()[0].id;
-      db.prepare('UPDATE tenders SET is_bookmarked = 1 WHERE id = ?').run(id);
+      db.prepare('UPDATE tenders_ps SET is_bookmarked = 1 WHERE id = ?').run(id);
 
       serveDocuments({ [url]: noticePdf(-3) });
       await processDocumentQueue(5);
@@ -664,7 +664,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
       // Simulate age > 14 days, pipeline stage Under Review, custom notes, and a cached dossier
       db.prepare(
         `
-        UPDATE tenders
+        UPDATE tenders_ps
         SET pipeline_status = 'Under Review',
             status_notes = 'Important evaluation notes',
             created_at = datetime('now', '-20 days'),
@@ -820,7 +820,9 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
       expect(res1.awaitingScope).toBe(true);
 
       // Tender is stored as awaiting_scope
-      const held = db.prepare(`SELECT * FROM tenders WHERE ingestion_status = 'awaiting_scope'`).all() as any[];
+      const held = db
+        .prepare(`SELECT * FROM tenders_ps AS tenders WHERE ingestion_status = 'awaiting_scope'`)
+        .all() as any[];
       expect(held.length).toBe(1);
       const heldId = held[0].id;
 
@@ -847,7 +849,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
       expect(released?.domain_tracks).toContain('IT & Software');
 
       // Item 2 should have been purged and suppressed with reason = 'no-track-match' (MATCH-3)
-      const held2 = db.prepare(`SELECT * FROM tenders WHERE title = 'Tender Notice No 102'`).get();
+      const held2 = db.prepare(`SELECT * FROM tenders_ps AS tenders WHERE title = 'Tender Notice No 102'`).get();
       expect(held2).toBeUndefined();
       const deletedRecord = db
         .prepare(`SELECT reason FROM deleted_tenders WHERE reason = 'no-track-match'`)
@@ -1455,7 +1457,7 @@ describe('Phase 3: ingest flow, scan budget and background document worker', () 
         tracks
       );
       const saved = getAllTenders()[0];
-      db.prepare(`UPDATE tenders SET pipeline_status = 'Under Review' WHERE id = ?`).run(saved.id);
+      db.prepare(`UPDATE tenders_ps SET pipeline_status = 'Under Review' WHERE id = ?`).run(saved.id);
       // Mark initial detail job as done right now
       db.prepare(
         `UPDATE document_ingest_jobs SET status = 'done', next_retry_at = CURRENT_TIMESTAMP WHERE tender_id = ?`

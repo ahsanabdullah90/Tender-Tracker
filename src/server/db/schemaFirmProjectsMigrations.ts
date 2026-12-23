@@ -7,7 +7,7 @@ import type { Migration } from './migrations.js';
  */
 export const FIRM_PROJECT_MIGRATIONS: readonly Migration[] = [
   {
-    version: 31,
+    version: 33,
     name: 'firm_projects_register',
     up: database => {
       database.exec(`

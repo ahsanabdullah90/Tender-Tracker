@@ -9,6 +9,38 @@ export const DEFAULT_PROFILE_ID = 'profile-1';
 /** Name of the profile the migration creates; renamed in the app once profiles can be added (P-3). */
 export const DEFAULT_PROFILE_NAME = 'Profile 1';
 
+/**
+ * The per-profile facts about a tender (R-0 section 2): `[tenders column, tender_profile_state column]`. Since P-1b the
+ * state row is their only home; the old `tenders` columns are frozen (read only by the seed and the fallback in the
+ * `tenders_ps` view, written by nothing else).
+ */
+export const PROFILE_STATE_COLUMN_MAP: readonly (readonly [string, string])[] = [
+  ['pipeline_status', 'stage'],
+  ['status_notes', 'notes'],
+  ['is_bookmarked', 'is_starred'],
+  ['viewed', 'viewed'],
+  ['passed_at', 'passed_at'],
+  ['domain_tracks', 'domain_tracks'],
+  ['matched_keywords', 'matched_keywords'],
+  ['match_score', 'match_score'],
+  ['fit_score', 'fit_score'],
+  ['fit_reason', 'fit_reason'],
+  ['fit_sector', 'fit_sector'],
+  ['fit_work_type', 'fit_work_type'],
+  ['fit_checked_at', 'fit_checked_at'],
+  ['fit_review', 'fit_review'],
+  ['fit_rescued', 'fit_rescued'],
+  ['needs_review', 'needs_review'],
+  ['review_reason', 'review_reason'],
+  ['eligibility_report', 'eligibility_report'],
+  ['eligibility_status', 'eligibility_status'],
+  ['eligibility_checked_at', 'eligibility_checked_at'],
+  ['gap_report', 'gap_report']
+];
+
+/** Name of the read-only view that shows each tender with the active profile's state laid over the shared row. */
+export const TENDERS_VIEW = 'tenders_ps';
+
 export interface Profile {
   id: string;
   name: string;
