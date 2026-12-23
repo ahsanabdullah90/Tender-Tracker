@@ -1,0 +1,16 @@
+{
+  "id": "2026-12-23-0935-claude-merge-lock-for-p-2c",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "merge lock for P-2c",
+  "branch": "merge-lock",
+  "worktree": ".worktrees/merge-lock",
+  "areas": [
+    "main-merge"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-23T09:35:46Z",
+  "heartbeatAt": "2026-12-23T09:35:46Z",
+  "link": "",
+  "takenOverFrom": null
+}
