@@ -7,7 +7,7 @@ import { matchTracks, type ActiveTrackInput, type MatchableItem } from './trackM
  */
 
 /**
- * SQL for \	he active profile has a state row for this tender\ on a \	enders_ps AS tenders\ row. A profile sees only
+ * SQL for "the active profile has a state row for this tender" on a `tenders_ps AS tenders` row. A profile sees only
  * the tenders it has a state row for (R-0 section 4), so every listing, count, digest and expiry query adds it.
  */
 export const IN_ACTIVE_PROFILE_SQL =
