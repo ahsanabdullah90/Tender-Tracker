@@ -44,6 +44,7 @@ import {
 import { buildTenderStudioPreflight } from '../services/proposal/proposalShared.js';
 import { PROCUREMENT_TYPES } from '../domain/proposalNaming.js';
 import { promoteDraftToVault } from '../services/vaultCardExtractor.js';
+import { promoteDraftToLibrary } from '../services/proposal/promoteToLibrary.js';
 import { PROPOSAL_PACK_TYPES } from '../../shared/types.js';
 import { asErrorLike } from '../../shared/errors.js';
 
@@ -196,14 +197,18 @@ export function createProposalsRouter(): Router {
           'VALIDATION_ERROR'
         );
       }
+      let reused: Array<{ id: string; title: string }> = [];
       const draft = await generateProposalPack({
         tenderId: req.params.tenderId,
         packType,
         customTitle,
-        procurementType
+        procurementType,
+        onReused: blocks => {
+          reused = blocks.map(b => ({ id: b.id, title: b.title }));
+        }
       });
       if (!draft) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
-      res.status(201).json({ success: true, draft });
+      res.status(201).json({ success: true, draft, reusedBlocks: reused });
     })
   );
 
@@ -226,7 +231,10 @@ export function createProposalsRouter(): Router {
 
   const promoteDraftSchema = v.object({
     companyId: v.optional(v.string({ trim: true })),
-    cardType: v.optional(v.oneOf(['methodology_block', 'project_credential', 'boilerplate_block'] as const)),
+    // `text_block` writes into the approved text library (S4) instead of a Vault card.
+    cardType: v.optional(
+      v.oneOf(['methodology_block', 'project_credential', 'boilerplate_block', 'text_block'] as const)
+    ),
     title: v.optional(v.string({ trim: true })),
     sectionHeading: v.optional(v.string({ trim: true })),
     bodyOverride: v.optional(v.string())
@@ -240,6 +248,16 @@ export function createProposalsRouter(): Router {
       if (!existing) return sendError(res, 404, 'Proposal draft not found', 'NOT_FOUND');
       const body = getValidatedBody<InferSchema<typeof promoteDraftSchema>>(res, req);
       try {
+        if (body.cardType === 'text_block') {
+          const promoted = await promoteDraftToLibrary({
+            draftId: req.params.draftId,
+            title: body.title,
+            sectionHeading: body.sectionHeading,
+            bodyOverride: body.bodyOverride
+          });
+          if (!promoted) return sendError(res, 404, 'Proposal draft or tender not found', 'NOT_FOUND');
+          return res.status(201).json({ success: true, block: promoted.block, source: promoted.source });
+        }
         const result = await promoteDraftToVault({
           draftId: req.params.draftId,
           companyId: body.companyId,

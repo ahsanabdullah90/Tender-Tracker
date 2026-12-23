@@ -23,7 +23,7 @@ import { resolveTeamContext } from './proposal/proposalShared.js';
  * Picks `<base> - v1.<ext>`, incrementing `v2`, `v3`, ... if a file already exists so
  * operator-edited files in OneDrive are never overwritten.
  */
-function nextVersionedPath(dir: string, baseName: string, ext: '.docx' | '.xlsx'): string {
+export function nextVersionedPath(dir: string, baseName: string, ext: '.docx' | '.xlsx'): string {
   let version = 1;
   while (version < 500) {
     const filename = fitFileName(dir, `${baseName} - v${version}${ext}`);
@@ -44,7 +44,7 @@ export class ProposalOneDriveExportError extends Error {
   }
 }
 
-async function resolveActiveBidFolder(tenderId: string): Promise<string | null> {
+export async function resolveActiveBidFolder(tenderId: string): Promise<string | null> {
   let folderStatus = defaultBidFolderSync.getStatus(tenderId);
   if (!folderStatus.path) {
     folderStatus = await defaultBidFolderSync.makeFolder(tenderId);
