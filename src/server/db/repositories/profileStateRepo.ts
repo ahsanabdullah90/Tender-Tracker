@@ -1,0 +1,137 @@
+import type Database from 'better-sqlite3';
+import { db } from '../connection.js';
+import type { ProfileTenderState } from '../../../shared/profiles.js';
+import { getDefaultProfileId } from './profilesRepo.js';
+
+/**
+ * Per-profile tender state (P-1a). `tender_profile_state` holds one row per tender per profile that matched it.
+ * It is empty until P-1b copies today's data, so every helper here falls back to the shared `tenders` row when a
+ * tender has no state row. With no state rows they all answer exactly as `tenders.pipeline_status` does today.
+ *
+ * This file is the one place that decides what a tender's stage is for a profile and whether a tender is still open
+ * or may be retired. Every stage read goes through it from P-1b on; nothing calls it yet.
+ */
+
+/** Columns a state row can be created or changed with. */
+const STATE_COLUMNS = [
+  'stage',
+  'notes',
+  'is_starred',
+  'viewed',
+  'passed_at',
+  'domain_tracks',
+  'matched_keywords',
+  'match_score',
+  'fit_score',
+  'fit_reason',
+  'fit_sector',
+  'fit_work_type',
+  'fit_checked_at',
+  'fit_review',
+  'fit_rescued',
+  'needs_review',
+  'review_reason',
+  'eligibility_report',
+  'eligibility_status',
+  'eligibility_checked_at',
+  'gap_report'
+] as const;
+
+export type ProfileStatePatch = Partial<Pick<ProfileTenderState, (typeof STATE_COLUMNS)[number]>>;
+
+export function getProfileState(
+  tenderId: string,
+  profileId: string,
+  database: Database.Database = db
+): ProfileTenderState | null {
+  return (
+    (database
+      .prepare('SELECT * FROM tender_profile_state WHERE tender_id = ? AND profile_id = ?')
+      .get(tenderId, profileId) as ProfileTenderState | undefined) ?? null
+  );
+}
+
+export function listProfileStates(tenderId: string, database: Database.Database = db): ProfileTenderState[] {
+  return database
+    .prepare('SELECT * FROM tender_profile_state WHERE tender_id = ? ORDER BY profile_id')
+    .all(tenderId) as ProfileTenderState[];
+}
+
+/** Creates the state row, or changes only the given columns of an existing one. */
+export function upsertProfileState(
+  tenderId: string,
+  profileId: string,
+  patch: ProfileStatePatch,
+  database: Database.Database = db
+): void {
+  const keys = (Object.keys(patch) as (keyof ProfileStatePatch)[]).filter(k =>
+    (STATE_COLUMNS as readonly string[]).includes(k)
+  );
+  const cols = ['tender_id', 'profile_id', ...keys];
+  const values = [tenderId, profileId, ...keys.map(k => patch[k] ?? null)];
+  const updates = [...keys.map(k => `${k} = excluded.${k}`), 'updated_at = CURRENT_TIMESTAMP'].join(', ');
+  database
+    .prepare(
+      `INSERT INTO tender_profile_state (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})
+       ON CONFLICT(tender_id, profile_id) DO UPDATE SET ${updates}`
+    )
+    .run(...values);
+}
+
+/**
+ * A tender's stage for a profile: its state row's stage, else the shared `tenders.pipeline_status`. Null when the
+ * tender does not exist. A tender the profile did not match has no state row and reads as the shared stage until
+ * P-1b decides what a non-matching profile sees.
+ */
+export function activeProfileStage(
+  tenderId: string,
+  profileId?: string,
+  database: Database.Database = db
+): string | null {
+  const wanted = profileId ?? getDefaultProfileId(database);
+  const row = database
+    .prepare(
+      `SELECT COALESCE(
+                (SELECT s.stage FROM tender_profile_state s WHERE s.tender_id = t.id AND s.profile_id = ?),
+                t.pipeline_status
+              ) AS stage
+       FROM tenders t WHERE t.id = ?`
+    )
+    .get(wanted, tenderId) as { stage: string | null } | undefined;
+  return row ? (row.stage ?? null) : null;
+}
+
+/**
+ * SQL for "the tender is still wanted in at least one profile" on a `tenders` alias: some state row is not Passed,
+ * or there are no state rows and the shared stage is not Passed. This is the "open" test for the document queue,
+ * dedup, portal stats and similar shared work. With no state rows it equals `pipeline_status != 'Passed'`
+ * (a missing stage counts as open).
+ */
+export function activeInAnyProfileSql(alias = 'tenders'): string {
+  return `(EXISTS (SELECT 1 FROM tender_profile_state s WHERE s.tender_id = ${alias}.id AND s.stage != 'Passed')
+    OR (NOT EXISTS (SELECT 1 FROM tender_profile_state s WHERE s.tender_id = ${alias}.id)
+        AND COALESCE(${alias}.pipeline_status, '') != 'Passed'))`;
+}
+
+/** The opposite of `activeInAnyProfileSql`: Passed in every profile that has the tender (R-0 section 4, retention). */
+export function passedInEveryProfileSql(alias = 'tenders'): string {
+  return `(NOT EXISTS (SELECT 1 FROM tender_profile_state s WHERE s.tender_id = ${alias}.id AND s.stage != 'Passed')
+    AND (EXISTS (SELECT 1 FROM tender_profile_state s WHERE s.tender_id = ${alias}.id)
+         OR COALESCE(${alias}.pipeline_status, '') = 'Passed'))`;
+}
+
+/** True when the tender exists and is not Passed in every profile that has it. */
+export function isActiveInAnyProfile(tenderId: string, database: Database.Database = db): boolean {
+  const row = database
+    .prepare(`SELECT ${activeInAnyProfileSql('t')} AS active FROM tenders t WHERE t.id = ?`)
+    .get(tenderId) as { active: number } | undefined;
+  return Boolean(row?.active);
+}
+
+/** True when the tender exists and is Passed in every profile that has it (so it may be slimmed, subject to the other protections). */
+export function isPassedInEveryProfile(tenderId: string, database: Database.Database = db): boolean {
+  const row = database
+    .prepare(`SELECT ${passedInEveryProfileSql('t')} AS passed FROM tenders t WHERE t.id = ?`)
+    .get(tenderId) as { passed: number } | undefined;
+  return Boolean(row?.passed);
+}
