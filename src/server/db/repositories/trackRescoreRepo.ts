@@ -19,6 +19,9 @@ import type { KeywordChangeTender } from '../../../shared/keywordChangeTypes.js'
 import { isOperatorEngaged } from '../../domain/tenderRemoval.js';
 import { recordFilteredTender, removeFilteredTender } from './filteredTendersRepo.js';
 import { returnMatchingFilteredTenders } from './filteredRestoreRepo.js';
+import { currentProfileId } from '../profileContext.js';
+import { countProfiles } from './profilesRepo.js';
+import { isProfileBackfillPending } from './profileAdminRepo.js';
 
 /** What one re-score did: the tenders that left the Inbox, the ones that came back, and the ones kept. */
 export interface RescoreResult {
@@ -78,6 +81,39 @@ const RESCORE_SELECT_COLUMNS = `
   direct_url, publish_date, closing_date, estimated_value, location, attachment_urls
 `;
 
+/**
+ * What a re-score needs to know about profiles (P-3). With one profile it is multi: false and the re-score acts exactly
+ * as it always did. With two or more, a tender belongs to a profile only through its state row, so a re-score for one
+ * profile must not back-fill old tenders before the operator has said yes (PR-8), and must never hide, through the shared
+ * ingestion_status, a tender another profile still holds.
+ */
+interface RescoreContext {
+  multi: boolean;
+  profileId: string;
+  /** The profile has not yet answered the back-fill question: old tenders it does not hold stay out. */
+  pending: boolean;
+  /** Tenders the profile holds (has a state row for). */
+  mine: Set<string>;
+  /** Tenders some other profile holds. */
+  others: Set<string>;
+}
+
+function buildRescoreContext(): RescoreContext {
+  const profileId = currentProfileId();
+  if (countProfiles() <= 1) {
+    return { multi: false, profileId, pending: false, mine: new Set(), others: new Set() };
+  }
+  const ids = (sql: string) =>
+    new Set((db.prepare(sql).all(profileId) as { tender_id: string }[]).map(r => r.tender_id));
+  return {
+    multi: true,
+    profileId,
+    pending: isProfileBackfillPending(profileId),
+    mine: ids('SELECT tender_id FROM tender_profile_state WHERE profile_id = ?'),
+    others: ids('SELECT DISTINCT tender_id FROM tender_profile_state WHERE profile_id != ?')
+  };
+}
+
 interface RescoreAccumulator {
   leaving: KeywordChangeTender[];
   returning: KeywordChangeTender[];
@@ -107,7 +143,8 @@ function rescoreSingleTender(
   tracks: ActiveTrackInput[],
   /** Null for a dry run (keyword preview): nothing is written. */
   updateStmt: ReturnType<typeof prepareRescoreUpdateStmt> | null,
-  acc: RescoreAccumulator
+  acc: RescoreAccumulator,
+  ctx: RescoreContext
 ): void {
   const tenderSemanticText = buildTenderEmbeddingText(tender);
   const tenderEmbedBuf = tender.embedding || serializeEmbedding(computeFastSemanticEmbedding(tenderSemanticText));
@@ -141,6 +178,28 @@ function rescoreSingleTender(
         const scopeScore = exactCount > 0 ? Math.min(100, Math.max(30, exactCount * 20)) : 30;
         if (matchScore < scopeScore) matchScore = scopeScore;
       }
+    }
+  }
+
+  if (ctx.multi) {
+    if (!ctx.mine.has(tender.id)) {
+      // Not this profile's tender: nothing to update unless it now matches and the profile may take old tenders up.
+      if (matchedTracks.length === 0 || ctx.pending) return;
+    } else if (
+      matchedTracks.length === 0 &&
+      ctx.others.has(tender.id) &&
+      !isOperatorEngaged(tender) &&
+      !tender.fit_rescued
+    ) {
+      // It lost this profile's last group while another profile still holds it: only this profile lets go of it, the
+      // shared row (and the other profile's view) stays as it is.
+      if (updateStmt)
+        db.prepare('DELETE FROM tender_profile_state WHERE tender_id = ? AND profile_id = ?').run(
+          tender.id,
+          ctx.profileId
+        );
+      acc.leaving.push(toMove(tender));
+      return;
     }
   }
 
@@ -210,6 +269,7 @@ function rescoreSingleTender(
  */
 export function reScoreTendersAgainstTracks(): RescoreResult {
   const tracks = prepareActiveTracks(getMatchTracks());
+  const ctx = buildRescoreContext();
 
   const tenders = db
     .prepare(
@@ -224,9 +284,9 @@ export function reScoreTendersAgainstTracks(): RescoreResult {
   const acc: RescoreAccumulator = { leaving: [], returning: [], keptEngaged: 0 };
   const updateTx = db.transaction(() => {
     for (const tender of tenders) {
-      rescoreSingleTender(tender, tracks, updateStmt, acc);
+      rescoreSingleTender(tender, tracks, updateStmt, acc, ctx);
     }
-    acc.returning.push(...returnMatchingFilteredTenders(tracks));
+    if (!ctx.pending) acc.returning.push(...returnMatchingFilteredTenders(tracks));
   });
 
   updateTx();
@@ -270,6 +330,7 @@ async function runChunkedRescore(
 
   const updateStmt = dryRun ? null : prepareRescoreUpdateStmt();
   const acc: RescoreAccumulator = { leaving: [], returning: [], keptEngaged: 0 };
+  const ctx = buildRescoreContext();
 
   for (let i = 0; i < ids.length; i += safeBatchSize) {
     const chunkIds = ids.slice(i, i + safeBatchSize);
@@ -283,7 +344,7 @@ async function runChunkedRescore(
     const chunkTx = db.transaction((batchIds: string[]) => {
       const tenders = selectChunkStmt.all(...batchIds) as RescoreTenderRow[];
       for (const tender of tenders) {
-        rescoreSingleTender(tender, tracks, updateStmt, acc);
+        rescoreSingleTender(tender, tracks, updateStmt, acc, ctx);
       }
     });
     chunkTx(chunkIds);
@@ -293,7 +354,7 @@ async function runChunkedRescore(
   }
 
   const restoreTx = db.transaction(() => {
-    acc.returning.push(...returnMatchingFilteredTenders(tracks, { dryRun }));
+    if (!ctx.pending) acc.returning.push(...returnMatchingFilteredTenders(tracks, { dryRun }));
   });
   restoreTx();
 
