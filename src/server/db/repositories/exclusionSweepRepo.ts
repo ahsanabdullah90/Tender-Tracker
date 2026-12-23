@@ -66,13 +66,14 @@ export function dropExcludingHolderRows(): number {
     `SELECT s.profile_id, (${untouchedStateSql('s')}) AS untouched
      FROM tender_profile_state s WHERE s.tender_id = ?`
   );
+  const rulesByProfile = getRulesForEveryProfile(); // read once per run, not per holder per tender (P2E-1)
   let dropped = 0;
   for (const tender of tenders) {
     const holders = holdersOf.all(tender.id) as { profile_id: string; untouched: number }[];
     const excludes = holders.map(
       h =>
         checkExclusionForAllProfiles({ title: tender.title, estimatedValue: tender.estimated_value }, [
-          getRulesForProfile(h.profile_id)
+          rulesByProfile.get(h.profile_id) ?? getRulesForProfile(h.profile_id)
         ]) !== null
     );
     const keepers = holders.filter((h, i) => !excludes[i] || !h.untouched);

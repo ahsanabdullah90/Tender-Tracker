@@ -4,6 +4,7 @@ import { runWithProfile } from '../../src/server/db/profileContext.js';
 import { dropExcludingHolderRows } from '../../src/server/db/repositories/exclusionSweepRepo.js';
 import { recordFilteredTender } from '../../src/server/db/repositories/filteredTendersRepo.js';
 import { setRulesForProfile } from '../../src/server/db/repositories/profileRulesRepo.js';
+import { setTenderTracksAndRelease } from '../../src/server/db/repositories/tenderIngestRepo.js';
 import { dropUntouchedProfileRow, upsertProfileState } from '../../src/server/db/repositories/profileStateRepo.js';
 import { runValueRestore } from '../../src/server/services/valueRestore.js';
 import { DEFAULT_PROFILE_ID } from '../../src/shared/profiles.js';
@@ -84,6 +85,16 @@ describe('a tender that stops matching a profile (P-2e)', () => {
     );
     expect(holders(ALONE)).toEqual([P2]);
     expect(status(ALONE)).toBe('ready');
+  });
+
+  it('a hidden tender nobody holds gives the matching profile a row when it is released (P2E-2)', () => {
+    const NOBODY = T('nobody-holds');
+    addTender(NOBODY, 'p2etwo hidden with no holder', 'awaiting_scope');
+    expect(holders(NOBODY)).toEqual([]);
+    const match = { profileId: P2, matchedTracks: ['P2E two'], matchedKeywords: ['p2etwo'], matchScore: 40 };
+    expect(setTenderTracksAndRelease(NOBODY, ['P2E two'], ['p2etwo'], 40, [match])).toBe(true);
+    expect(holders(NOBODY)).toEqual([P2]);
+    expect(status(NOBODY)).toBe('ready');
   });
 
   it('a hidden tender Profile 1 held untouched (a migrated row) becomes visible to Profile 2 once it takes it up (P3R-5)', () => {
