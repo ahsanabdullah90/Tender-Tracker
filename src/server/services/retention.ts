@@ -15,7 +15,7 @@ import {
 } from '../db/repositories/tenderLifecycleRepo.js';
 import { releaseExpiredLeases } from '../db/repositories/ingestJobsRepo.js';
 import { cleanExpiredFilteredTenders } from '../db/repositories/filteredTendersRepo.js';
-import { getExcludedTenderIds } from '../db/repositories/exclusionSweepRepo.js';
+import { dropExcludingHolderRows, getExcludedTenderIds } from '../db/repositories/exclusionSweepRepo.js';
 import type { TenderExclusionReason } from '../domain/tenderExclusions.js';
 import { pruneOldAiUsageLogs } from '../db/repositories/aiUsageRepo.js';
 import { pruneOldPortalScanRuns } from '../db/repositories/portalScanRunsRepo.js';
@@ -172,6 +172,7 @@ export function runRetentionCycle(
 
     // 2b2. Move untouched M&R and low-value tenders (PKR 25M or less) to the Filtered out list
     // (MATCH-12). Catches tenders listed before the rule and values found later in documents.
+    if (!isDryRun) dropExcludingHolderRows(); // P4A-3: a profile whose rules exclude a tender another holder wants lets go of it
     const excluded = getExcludedTenderIds(batchCap);
     for (const [filteredReason, ids] of Object.entries(excluded) as [TenderExclusionReason, string[]][]) {
       if (ids.length === 0) continue;
