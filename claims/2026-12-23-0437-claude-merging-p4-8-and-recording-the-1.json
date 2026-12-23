@@ -1,0 +1,16 @@
+{
+  "id": "2026-12-23-0437-claude-merging-p4-8-and-recording-the-1",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "merging P4-8 and recording the 17 Dec keyword history entry",
+  "branch": "merge-lock",
+  "worktree": ".worktrees/merge-lock",
+  "areas": [
+    "main-merge"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-23T04:37:12Z",
+  "heartbeatAt": "2026-12-23T04:37:12Z",
+  "link": "",
+  "takenOverFrom": null
+}
