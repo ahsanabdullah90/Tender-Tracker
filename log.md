@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T15:48:00Z release Claude `2026-12-23-1541-claude-merging-p-4m`: merging p-4m (branch merge-lock)
 - 2026-12-23T15:47:29Z release Claude `2026-12-23-1528-claude-p-4m-domain-tracks-unique-per-pr`: P-4m domain_tracks unique per profile (migration) (branch w2/p-4m) (merged into main)
 - 2026-12-23T15:42:02Z claim Claude `2026-12-23-1541-claude-merging-p-4m`: merging p-4m (branch merge-lock) [main-merge]
 - 2026-12-23T15:29:01Z claim Claude `2026-12-23-1528-claude-p-4m-domain-tracks-unique-per-pr`: P-4m domain_tracks unique per profile (migration) (branch w2/p-4m) [src/server/db/schemaDomainTrackMigrations.ts, src/server/db/schema.ts, tests/db/migrations.test.ts, tests/db/profiles-schema.test.ts, tests/db/profile-migration.test.ts, tests/db/domain-tracks-unique.test.ts]
