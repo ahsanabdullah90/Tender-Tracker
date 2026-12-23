@@ -30,6 +30,14 @@ export const KEEP_VISIBLE_IN_ANY_PROFILE_SQL = `(portal_id = 'manual' OR restore
     OR TRIM(COALESCE(ps.notes, '')) != '' OR COALESCE(ps.fit_rescued, 0) = 1)))`;
 
 /**
+ * P1B-1: another profile still wants the tender (past New Opportunity, starred, or in its Review list), so an
+ * automatic expiry for the active profile must not delete the shared row. Applied to `tenders`.
+ */
+export const WANTED_BY_OTHER_PROFILE_SQL = `EXISTS (
+  SELECT 1 FROM tender_profile_state ps WHERE ps.tender_id = tenders.id AND ps.profile_id != active_profile() AND (
+    ps.stage != 'New Opportunity' OR COALESCE(ps.is_starred, 0) = 1 OR COALESCE(ps.fit_review, 0) = 1))`;
+
+/**
  * DL-12: an "uncertain past deadline" review flag that retention clears by expiring the tender,
  * because its deadline and its stated publish date are both long past and so agree it is closed.
  */
