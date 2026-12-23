@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T08:43:40Z claim Claude `2026-12-23-0843-claude-merge-lock-p-2b`: merge lock P-2b (branch merge-lock) [main-merge]
 - 2026-12-23T08:42:22Z release Claude `2026-12-23-0821-claude-merging-s4`: merging S4 (branch merge-lock)
 - 2026-12-23T08:41:42Z release Claude `2026-12-23-0750-claude-s4-approved-text-library-content`: S4 approved text library (content_blocks) (branch w2/s4) (merged into main)
 - 2026-12-23T08:21:56Z claim Claude `2026-12-23-0821-claude-merging-s4`: merging S4 (branch merge-lock) [main-merge]
