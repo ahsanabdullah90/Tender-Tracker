@@ -6,12 +6,12 @@ import { writeBufferAtomically } from './proposalShared.js';
 
 type CellValue = string | number | { formula: string } | null | undefined;
 
-interface SheetRow {
+export interface SheetRow {
   cells: CellValue[];
   bold?: boolean;
 }
 
-interface SheetDef {
+export interface SheetDef {
   name: string;
   colWidths: number[];
   rows: SheetRow[];
@@ -189,7 +189,7 @@ function buildStylesXml(): string {
   ].join('');
 }
 
-function buildWorkbookBuffer(sheets: SheetDef[], creator: string): Buffer {
+export function buildWorkbookBuffer(sheets: SheetDef[], creator: string): Buffer {
   const isoNow = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
   const entries = [
     { archivePath: '[Content_Types].xml', data: Buffer.from(buildContentTypesXml(sheets.length), 'utf8') },
