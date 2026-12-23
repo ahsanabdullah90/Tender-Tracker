@@ -22,6 +22,8 @@ export interface RestoreFilteredOptions {
   matchScore?: number;
   /** Replaces the value stored on the listing (F2-14: the old one was a bid-security figure); null clears it. */
   estimatedValue?: string | null;
+  /** Leaves the row on the Filtered out list, for profiles that have not scored it yet (the fit check, P-2d). */
+  keepListing?: boolean;
 }
 
 /**
@@ -54,6 +56,7 @@ export function restoreFilteredTender(id: string, options: RestoreFilteredOption
       const wantsDetailDiscovery =
         attachmentUrls.length === 0 && isDetailPageDiscoveryUrl(row.direct_url, row.portal_id);
       upsertScrapedTender({
+        keep_filtered_listing: options.keepListing,
         id,
         canonical_id: row.canonical_id || id,
         reference_no: row.reference_no,
@@ -103,7 +106,11 @@ export function restoreFilteredTender(id: string, options: RestoreFilteredOption
     db.prepare(
       `DELETE FROM deleted_tenders WHERE (id = ? OR canonical_id = ?) AND COALESCE(reason, 'legacy') != 'user'`
     ).run(id, row.canonical_id || id);
-    db.prepare('DELETE FROM filtered_tenders WHERE id = ?').run(id);
+    if (!options.keepListing) db.prepare('DELETE FROM filtered_tenders WHERE id = ?').run(id);
+    // A tender another profile already brought in becomes this profile's too (P-2d).
+    db.prepare('INSERT OR IGNORE INTO tender_profile_state (tender_id, profile_id) VALUES (?, active_profile())').run(
+      id
+    );
     if (queueDocuments) refreshTenderDocFetchStatus(id);
   });
   tx();

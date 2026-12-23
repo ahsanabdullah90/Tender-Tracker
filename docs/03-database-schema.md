@@ -597,7 +597,7 @@ One lean row for every scanned listing the keyword rules keep out of the Inbox (
 
 #### `filtered_listing_fit` (`v37`, P-2c)
 
-One row per (listing, profile): `listing_id` (a `filtered_tenders.id`), `profile_id` (`profiles.id`, cascades), `fit_score`, `fit_reason`, `fit_sector`, `fit_work_type`, `fit_checked_at`; primary key (`listing_id`, `profile_id`). Written by that profile's fit check (`listingFitRepo.ts`). A listing is brought back only once every profile has a row for it, into each profile whose own verdict says it fits; its rows are then removed (also when the listing is removed from the list).
+One row per (listing, profile): `listing_id` (a `filtered_tenders.id`), `profile_id` (`profiles.id`, cascades), `fit_score`, `fit_reason`, `fit_sector`, `fit_work_type`, `fit_checked_at`; primary key (`listing_id`, `profile_id`). Written by that profile's fit check (`listingFitRepo.ts`). Each profile settles on its own (P-2d): a listing is brought back for a profile as soon as that profile's verdict says it fits, whatever the others have done. The listing stays on the Filtered out list for a profile that has not scored it or taken the tender; once every profile has, the listing and its rows are removed (also when the listing leaves the list).
 
 ---
 

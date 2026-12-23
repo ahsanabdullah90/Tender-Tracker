@@ -236,6 +236,8 @@ function clearFilteredListing(id: string): void {
 }
 
 export interface UpsertScrapedTenderInput {
+  /** Leaves the Filtered out row in place for profiles that have not scored it (the fit check, P-2d). */
+  keep_filtered_listing?: boolean;
   id: string;
   canonical_id: string;
   reference_no: string | null;
@@ -345,12 +347,12 @@ export function upsertScrapedTender(input: UpsertScrapedTenderInput): boolean {
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'New Opportunity', ?)
       `
       ).run(...values, input.id);
-      if (input.ingestion_status !== 'awaiting_scope') clearFilteredListing(input.id);
+      if (input.ingestion_status !== 'awaiting_scope' && !input.keep_filtered_listing) clearFilteredListing(input.id);
       assignScrapedTender(input);
       return true;
     }
     if (existing.ingestion_status !== 'staging' && existing.ingestion_status !== 'awaiting_scope') return false;
-    if (input.ingestion_status !== 'awaiting_scope') clearFilteredListing(input.id);
+    if (input.ingestion_status !== 'awaiting_scope' && !input.keep_filtered_listing) clearFilteredListing(input.id);
     // Shared columns only: each matched profile's tracks, words, score and review flag go to its own state row (P-2b).
     db.prepare(
       `

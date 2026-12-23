@@ -45,7 +45,7 @@ const AWAITING_LISTINGS_SQL = `FROM filtered_tenders f
     AND ${OPEN_SQL.replace(/closing_date/g, 'f.closing_date')}
     AND f.reason NOT IN ('repair_maintenance', 'under_value')
     AND (f.closing_date IS NOT NULL OR julianday('now') - julianday(f.last_seen_at) <= ${UNDATED_LISTING_SEEN_DAYS})
-    AND NOT EXISTS (SELECT 1 FROM tenders_ps t WHERE t.id = f.id AND COALESCE(t.ingestion_status, 'ready') != 'awaiting_scope')
+    AND NOT EXISTS (SELECT 1 FROM tenders_ps AS tenders WHERE tenders.id = f.id AND COALESCE(tenders.ingestion_status, 'ready') != 'awaiting_scope' AND ${IN_ACTIVE_PROFILE_SQL})
     AND NOT EXISTS (SELECT 1 FROM deleted_tenders d
                     WHERE (d.id = f.id OR d.canonical_id = f.canonical_id) AND d.reason = 'user')`;
 
