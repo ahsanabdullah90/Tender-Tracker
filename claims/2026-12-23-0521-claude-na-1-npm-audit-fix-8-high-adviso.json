@@ -1,0 +1,17 @@
+{
+  "id": "2026-12-23-0521-claude-na-1-npm-audit-fix-8-high-adviso",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "NA-1 npm audit fix (8 high advisories)",
+  "branch": "w2/na-1",
+  "worktree": ".worktrees/w2-na1",
+  "areas": [
+    "package.json",
+    "package-lock.json"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-23T05:21:21Z",
+  "heartbeatAt": "2026-12-23T05:21:21Z",
+  "link": "",
+  "takenOverFrom": null
+}

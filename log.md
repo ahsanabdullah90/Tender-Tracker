@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T05:21:50Z claim Claude `2026-12-23-0521-claude-na-1-npm-audit-fix-8-high-adviso`: NA-1 npm audit fix (8 high advisories) (branch w2/na-1) [package.json, package-lock.json]
 - 2026-12-23T05:13:42Z claim Claude `2026-12-23-0513-claude-merging-v2`: merging V2 (branch merge-lock) [main-merge]
 - 2026-12-23T04:51:17Z claim Claude `2026-12-23-0451-claude-v1-projects-register-firm-projec`: V1 projects register (firm_projects) (branch w2/v1) [src/server/db/schemaFirmProjectsMigrations.ts, src/server/db/repositories/firmProjectsRepo.ts, src/server/domain/projectRanking.ts, src/server/services/projectSuggest.ts, src/server/routes/firmProjects.routes.ts, src/shared/firmProjects.ts, src/client/components/sources/vault/projects, tests/db/firm-projects.test.ts, tests/unit/project-ranking.test.ts, tests/unit/project-suggest.test.ts, tests/api/firm-projects-routes.test.ts, tests/ui/vault-projects.test.tsx]
 - 2026-12-23T04:50:59Z release Claude `2026-12-23-0447-claude-v1-projects-register-firm-projec`: V1 projects register (firm_projects) (branch w2/v1)
