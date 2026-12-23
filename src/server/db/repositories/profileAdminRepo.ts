@@ -9,7 +9,12 @@ import {
   type ProfileSummary
 } from '../../../shared/profileAdmin.js';
 import { DEFAULT_PROFILE_ID } from '../../../shared/profiles.js';
-import { getAppSetting, getProfileSetting, setAppSetting, setProfileSetting } from './appSettingsRepo.js';
+import {
+  getProfileSetting,
+  isProfileBackfillPending,
+  setProfileBackfillState,
+  setProfileSetting
+} from './appSettingsRepo.js';
 import { getDefaultProfileId, getProfileById } from './profilesRepo.js';
 import { setFitProfile } from './tenderFitRepo.js';
 import { copyDomainTracksToProfile } from './tracksRepo.js';
@@ -19,7 +24,6 @@ import { copyDomainTracksToProfile } from './tracksRepo.js';
  * copied keyword groups, and the flag that says whether it has answered the back-fill question (PR-8).
  */
 
-const BACKFILL_KEY = 'profile_backfill';
 const NAME_MAX = 60;
 
 export class ProfileAdminError extends Error {
@@ -29,20 +33,6 @@ export class ProfileAdminError extends Error {
   ) {
     super(message);
   }
-}
-
-/**
- * True while old tenders must stay out of the profile: it was added and has not yet said yes to taking them up
- * (`pending`), or said not now (`skipped`), and a later keyword save must not take them up on its own. A profile with
- * no flag (Profile 1) or one that said yes (`done`) is not held back.
- */
-export function isProfileBackfillPending(profileId: string): boolean {
-  const state = getAppSetting(`${BACKFILL_KEY}:${profileId}`);
-  return state === 'pending' || state === 'skipped';
-}
-
-export function setProfileBackfillState(profileId: string, state: 'pending' | 'skipped' | 'done'): void {
-  setAppSetting(`${BACKFILL_KEY}:${profileId}`, state);
 }
 
 /** A profile's own exclusion rules; a profile that has none stored uses today's rules (M&R out, PKR 25 million). */

@@ -1,6 +1,6 @@
 import { db } from '../db/connection.js';
 import { runWithProfile } from '../db/profileContext.js';
-import { isProfileBackfillPending, setProfileBackfillState } from '../db/repositories/profileAdminRepo.js';
+import { isProfileBackfillPending, setProfileBackfillState } from '../db/repositories/appSettingsRepo.js';
 import { getProfileById } from '../db/repositories/profilesRepo.js';
 import { activeInAnyProfileSql, upsertProfileState } from '../db/repositories/profileStateRepo.js';
 import { getMatchTracks } from '../db/repositories/trackRulesRepo.js';

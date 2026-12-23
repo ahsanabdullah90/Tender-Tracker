@@ -1,10 +1,10 @@
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../server.js';
-import { db, initDatabase, saveDomainTrack, setProfileBackfillState } from '../../src/server/db/index.js';
+import { db, initDatabase, saveDomainTrack } from '../../src/server/db/index.js';
 import { runWithProfile } from '../../src/server/db/profileContext.js';
 import { getFitProfile } from '../../src/server/db/repositories/tenderFitRepo.js';
-import { getProfileSetting } from '../../src/server/db/repositories/appSettingsRepo.js';
+import { getProfileSetting, setProfileBackfillState } from '../../src/server/db/repositories/appSettingsRepo.js';
 import { upsertProfileState } from '../../src/server/db/repositories/profileStateRepo.js';
 import { DEFAULT_PROFILE_ID } from '../../src/shared/profiles.js';
 

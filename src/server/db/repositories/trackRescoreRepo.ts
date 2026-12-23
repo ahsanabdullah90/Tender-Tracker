@@ -21,7 +21,7 @@ import { recordFilteredTender, removeFilteredTender } from './filteredTendersRep
 import { returnMatchingFilteredTenders } from './filteredRestoreRepo.js';
 import { currentProfileId } from '../profileContext.js';
 import { countProfiles } from './profilesRepo.js';
-import { isProfileBackfillPending } from './profileAdminRepo.js';
+import { isProfileBackfillPending } from './appSettingsRepo.js';
 import { upsertProfileState } from './profileStateRepo.js';
 
 /** What one re-score did: the tenders that left the Inbox, the ones that came back, and the ones kept. */
