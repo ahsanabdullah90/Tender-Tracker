@@ -1,0 +1,21 @@
+{
+  "id": "2026-12-23-0750-claude-s4-approved-text-library-content",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "S4 approved text library (content_blocks)",
+  "branch": "w2/s4",
+  "worktree": ".worktrees/w2-s4",
+  "areas": [
+    "src/server/db/schemaContentBlocksMigrations.ts",
+    "src/server/db/repositories/contentBlocksRepo.ts",
+    "src/server/domain/contentBlocks.ts",
+    "src/server/routes/contentBlocks.routes.ts",
+    "src/shared/contentBlocks.ts",
+    "src/client/components/sources/vault/blocks"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-23T07:50:07Z",
+  "heartbeatAt": "2026-12-23T07:50:07Z",
+  "link": "",
+  "takenOverFrom": null
+}
