@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T16:46:35Z claim Claude `2026-12-23-1646-claude-merging-p-4a`: merging p-4a (branch merge-lock) [main-merge]
 - 2026-12-23T16:33:55Z claim Claude `2026-12-23-1633-claude-p-2e-a-tender-that-stops-matchin`: P-2e a tender that stops matching a profile drops that profile's untouched row (P3R-5, P4A-3) (branch w1/p-2e) [src/server/db/repositories/trackRescoreRepo.ts, src/server/db/repositories/profileStateRepo.ts, tests/db/profile-p2e.test.ts]
 - 2026-12-23T16:31:54Z release Claude `2026-12-23-1000-claude-p-3-re-score-fix-per-profile`: P-3 re-score fix per profile (branch w3/p-3-rescore)
 - 2026-12-23T16:31:42Z release Claude `2026-12-23-1549-claude-merging-p-3`: merging p-3 (branch merge-lock)
