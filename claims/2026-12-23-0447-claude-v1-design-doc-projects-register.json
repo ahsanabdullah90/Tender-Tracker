@@ -1,0 +1,16 @@
+{
+  "id": "2026-12-23-0447-claude-v1-design-doc-projects-register",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "V1 design doc (projects register)",
+  "branch": "w2/v1",
+  "worktree": ".worktrees/w2-v1",
+  "areas": [
+    "docs/plans/2026-12-23-v1-projects-register.md"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-23T04:47:15Z",
+  "heartbeatAt": "2026-12-23T04:47:15Z",
+  "link": "",
+  "takenOverFrom": null
+}
