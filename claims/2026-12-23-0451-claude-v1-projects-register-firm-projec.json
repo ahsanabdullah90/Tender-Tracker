@@ -1,0 +1,27 @@
+{
+  "id": "2026-12-23-0451-claude-v1-projects-register-firm-projec",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "V1 projects register (firm_projects)",
+  "branch": "w2/v1",
+  "worktree": ".worktrees/w2-v1",
+  "areas": [
+    "src/server/db/schemaFirmProjectsMigrations.ts",
+    "src/server/db/repositories/firmProjectsRepo.ts",
+    "src/server/domain/projectRanking.ts",
+    "src/server/services/projectSuggest.ts",
+    "src/server/routes/firmProjects.routes.ts",
+    "src/shared/firmProjects.ts",
+    "src/client/components/sources/vault/projects",
+    "tests/db/firm-projects.test.ts",
+    "tests/unit/project-ranking.test.ts",
+    "tests/unit/project-suggest.test.ts",
+    "tests/api/firm-projects-routes.test.ts",
+    "tests/ui/vault-projects.test.tsx"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-23T04:51:13Z",
+  "heartbeatAt": "2026-12-23T04:51:13Z",
+  "link": "",
+  "takenOverFrom": null
+}
