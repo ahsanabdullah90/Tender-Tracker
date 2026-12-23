@@ -12,6 +12,7 @@ import { DEFAULT_PROFILE_ID } from '../../../shared/profiles.js';
 import { getAppSetting, getProfileSetting, setAppSetting, setProfileSetting } from './appSettingsRepo.js';
 import { getDefaultProfileId, getProfileById } from './profilesRepo.js';
 import { setFitProfile } from './tenderFitRepo.js';
+import { copyDomainTracksToProfile } from './tracksRepo.js';
 
 /**
  * Adding and renaming profiles (P-3) and the facts that go with a new one: its own rules, its opportunities folder,
@@ -104,33 +105,8 @@ export function renameProfile(id: string, name: unknown): void {
 function copyKeywordGroups(fromId: string, toId: string): number {
   const sourceId = getProfileById(fromId)?.id;
   if (!sourceId) throw new ProfileAdminError('INVALID', 'The profile to copy keyword groups from does not exist.');
-  const defaultId = getDefaultProfileId();
-  const rows = (db.prepare('SELECT * FROM domain_tracks ORDER BY name').all() as Record<string, unknown>[]).filter(
-    r => ((r.profile_id as string | null) || defaultId) === sourceId
-  );
-  const insert = db.prepare(
-    `INSERT INTO domain_tracks (id, name, positive_keywords, negative_keywords, buyer_keywords, required_keywords,
-       always_keep_keywords, use_common_ignore, is_active, embedding, profile_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  );
-  for (const r of rows) {
-    insert.run(
-      generateRecordId('track'),
-      r.name,
-      r.positive_keywords,
-      r.negative_keywords,
-      r.buyer_keywords ?? '[]',
-      r.required_keywords ?? '[]',
-      r.always_keep_keywords ?? '[]',
-      r.use_common_ignore ?? 0,
-      r.is_active ?? 1,
-      r.embedding ?? null,
-      toId
-    );
-  }
-  return rows.length;
+  return copyDomainTracksToProfile(sourceId, toId);
 }
-
 /** Profile 1's keyword groups and others', for the dialog's copy option. */
 export function countKeywordGroups(profileId: string): number {
   const defaultId = getDefaultProfileId();
