@@ -25,6 +25,7 @@ import { SECTION_LABEL_CLASS } from '../../ui/panels';
 import { ClaudeKeyNotice } from '../ClaudeKeyNotice';
 import { StudioBidTeamBar } from '../studio/StudioBidTeamBar';
 import { StudioPreflightStrip } from '../studio/StudioPreflightStrip';
+import { StudioBestProjects } from '../studio/StudioBestProjects';
 
 interface ProposalStudioSectionProps {
   tender: Tender;
@@ -354,6 +355,7 @@ export function ProposalStudioSection({ tender, onTenderUpdated }: ProposalStudi
             }}
           />
           {preflight && <StudioPreflightStrip preflight={preflight} />}
+          <StudioBestProjects tenderId={tender.id} bidTeamKey={bidTeam.map(m => m.company_id).join(',')} />
         </div>
       )}
 

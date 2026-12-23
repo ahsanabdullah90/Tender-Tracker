@@ -31,6 +31,7 @@ import {
 } from './vault/VaultDialogs';
 import { CompaniesPanel, ReferenceDocumentsPanel } from './vault/VaultListPanels';
 import { VaultReadinessSection } from './vault/VaultReadinessSection';
+import { ProjectsRegisterPanel } from './vault/projects/ProjectsRegisterPanel';
 import { useVaultImport } from './vault/useVaultImport';
 import { ExpiryWarningsBanner, VaultGetStarted, VaultMessageBanner } from './vault/VaultNotices';
 import { inferUploadMimeType } from './vault/uploadMime';
@@ -398,6 +399,9 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
             onToggleVerify={card => void handleToggleVerify(card)}
             onDelete={card => setConfirmDelete({ kind: 'card', id: card.id, label: card.title })}
           />
+
+          {/* 4. Projects register (V1): confirmed past projects */}
+          <ProjectsRegisterPanel companies={companies} documents={documents} selectedCompanyId={selectedCompanyId} />
         </>
       )}
 
