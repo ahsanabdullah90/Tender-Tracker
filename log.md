@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T04:36:36Z release Claude `2026-12-23-0426-claude-ep-2-federal-epads-embedded-anne`: EP-2 federal EPADS embedded annexures and no-file notice (branch w3/ep-2) (merged into main)
 - 2026-12-23T04:29:31Z claim Claude `2026-12-23-0429-claude-merging-ep-2`: merging EP-2 (branch merge-lock) [main-merge]
 - 2026-12-23T04:26:05Z claim Claude `2026-12-23-0426-claude-ep-2-federal-epads-embedded-anne`: EP-2 federal EPADS embedded annexures and no-file notice (branch w3/ep-2) [src/server/scrapers/adapters/epadsFederalAdapter.ts, tests/scraper/epads-federal-adapter.test.ts, tests/fixtures/portals/epads_federal]
 - 2026-12-23T04:23:27Z claim Claude `2026-12-23-0423-claude-p-1a-profiles-schema-empty-table`: P-1a Profiles schema (empty tables), profileState repo and shared stage helper (branch w1/p-1a) [src/server/db/schemaProfileMigrations.ts, src/server/db/schema.ts, src/server/db/repositories/profilesRepo.ts, src/server/db/repositories/profileStateRepo.ts, src/shared/profiles.ts]
