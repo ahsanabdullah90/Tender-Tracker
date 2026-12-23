@@ -330,6 +330,14 @@ Firm Vault endpoints (`src/server/routes/firmVault.routes.ts`):
 - `GET /api/vault/import-folder/status`: Returns the live `VaultImportJobState` (`status` idle, running, cancelling, done, cancelled or error; `total`, `processed`, `importedFiles`, `extractedCards`, `failedFiles`; `result` once the run ends, including `remainingFiles` and `cancelled`).
 - `POST /api/vault/import-folder/cancel`: Stops the running import after the file it is on and returns `{ success, cancelled, job }` (`cancelled: false` when nothing runs).
 
+### `/api/compliance/*` (compliance matrix, S1)
+
+- `GET /api/compliance/tender/:tenderId`: the matrix: every saved requirement with its computed status (`auto_status`), the operator's status when set (`status`), the draft proposal section that answers it, the Vault evidence (verified cards and confirmed people of the bid team), a `summary` and whether a draft exists. 404 for an unknown tender.
+- `POST /api/compliance/tender/:tenderId/extract` (`{ force? }`): reads the RFP's requirements and evaluation criteria (with their pages) using the firm-private AI (`gap_analysis` route, Claude only) from the tender's page-tagged document text. Cached per document set unless `force`; a status or note the operator set and lines the operator added survive a re-read. Returns the matrix, or 422 when there is no document text or the AI is off, not connected or over budget.
+- `POST /api/compliance/tender/:tenderId/requirements`: adds a line by hand (`text`, optional `kind`, `category`, `mandatory`, `points`); 201 with the matrix.
+- `PATCH /api/compliance/requirements/:id` (`{ status_override?: covered | partial | missing | null, note? }`) and `DELETE /api/compliance/requirements/:id`: return the matrix; 404 for an unknown line.
+- `POST /api/compliance/tender/:tenderId/export`: the matrix as an Excel file (Matrix and Summary sheets) in the response; when OneDrive bid folders are on, a versioned copy is also saved in the bid folder's `02 Internal Analysis` and its path is returned in the `X-Saved-To` header. 400 when there are no lines.
+
 ### `/api/personnel/*` (Firm Vault personnel and RFP key positions, V2)
 
 - `GET /api/personnel?companyId=&confirmedOnly=`: people with their degrees, years and positions held.

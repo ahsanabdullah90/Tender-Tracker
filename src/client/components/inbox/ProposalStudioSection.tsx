@@ -26,6 +26,7 @@ import { ClaudeKeyNotice } from '../ClaudeKeyNotice';
 import { StudioBidTeamBar } from '../studio/StudioBidTeamBar';
 import { StudioPreflightStrip } from '../studio/StudioPreflightStrip';
 import { KeyPositionsPanel } from '../studio/KeyPositionsPanel';
+import { ComplianceMatrixPanel } from '../studio/matrix/ComplianceMatrixPanel';
 
 interface ProposalStudioSectionProps {
   tender: Tender;
@@ -358,6 +359,7 @@ export function ProposalStudioSection({ tender, onTenderUpdated }: ProposalStudi
         </div>
       )}
 
+      <ComplianceMatrixPanel tenderId={tender.id} />
       <KeyPositionsPanel tenderId={tender.id} />
 
       {/* 1. RFP Prescribed Forms Inventory */}

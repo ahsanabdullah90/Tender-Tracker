@@ -1,0 +1,81 @@
+/** Compliance matrix (S1): what an RFP asks for, and how well the proposal and the Firm Vault answer it. */
+
+export const REQUIREMENT_KINDS = ['requirement', 'criterion'] as const;
+export type RequirementKind = (typeof REQUIREMENT_KINDS)[number];
+
+export const REQUIREMENT_CATEGORIES = ['eligibility', 'technical', 'financial', 'submission', 'other'] as const;
+export type RequirementCategory = (typeof REQUIREMENT_CATEGORIES)[number];
+
+export const REQUIREMENT_CATEGORY_LABELS: Record<RequirementCategory, string> = {
+  eligibility: 'Eligibility',
+  technical: 'Technical',
+  financial: 'Financial',
+  submission: 'Submission',
+  other: 'Other'
+};
+
+export const COVERAGE_STATUSES = ['covered', 'partial', 'missing'] as const;
+export type CoverageStatus = (typeof COVERAGE_STATUSES)[number];
+
+export const COVERAGE_STATUS_LABELS: Record<CoverageStatus, string> = {
+  covered: 'Covered',
+  partial: 'Partial',
+  missing: 'Missing'
+};
+
+/** One line the RFP asks bidders to meet, or one evaluation criterion, as read from the tender documents. */
+export interface TenderRequirement {
+  id: string;
+  tender_id: string;
+  kind: RequirementKind;
+  category: RequirementCategory;
+  /** The requirement in the RFP's words, kept short. */
+  text: string;
+  mandatory: boolean;
+  /** Marks for an evaluation criterion; null when the RFP gives none. */
+  points: number | null;
+  /** Where the RFP says it, such as "RFP.pdf p.12". */
+  source: string;
+  sort_order: number;
+  /** The operator's own status; wins over the computed one. */
+  status_override: CoverageStatus | null;
+  note: string;
+}
+
+/** A Vault record or person that backs a requirement. */
+export interface RequirementEvidence {
+  kind: 'card' | 'person';
+  id: string;
+  label: string;
+}
+
+export interface MatrixRow extends TenderRequirement {
+  /** Computed from the draft proposal and the Vault. */
+  auto_status: CoverageStatus;
+  /** The operator's status when set, else the computed one. */
+  status: CoverageStatus;
+  /** The proposal section that answers it, when one does. */
+  section: string | null;
+  evidence: RequirementEvidence[];
+}
+
+export interface ComplianceMatrix {
+  tender_id: string;
+  rows: MatrixRow[];
+  summary: Record<CoverageStatus, number> & { total: number };
+  /** When the RFP was last read; null when the requirements were only typed by hand or not read yet. */
+  extracted_at: string | null;
+  model: string | null;
+  /** False when no proposal draft exists yet, so coverage rests on the Vault alone. */
+  has_draft: boolean;
+}
+
+export interface RequirementInput {
+  id?: string;
+  kind?: RequirementKind;
+  category?: RequirementCategory;
+  text: string;
+  mandatory?: boolean;
+  points?: number | null;
+  source?: string;
+}

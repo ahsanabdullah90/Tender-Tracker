@@ -1,0 +1,97 @@
+import {
+  cleanRequirementInputs,
+  getTenderById,
+  getTenderRequirementRun,
+  listTenderRequirements,
+  replaceTenderRequirements
+} from '../../db/index.js';
+import { requirementsFromAiJson, selectRequirementBatches } from '../../domain/requirementParsing.js';
+import type { TenderRequirement } from '../../../shared/requirementTypes.js';
+import { tryStartAiTextCall } from '../ingestBudget.js';
+import { parseAiJsonValue } from '../ocrResponseParser.js';
+import { callTextAiCompletionDetailed } from '../textAiClient.js';
+import { ensureTenderChatCorpus } from '../tenderChatCorpus.js';
+
+const SYSTEM_PROMPT =
+  'You read a Pakistani public tender (RFP) and list what bidders must meet and how proposals are scored. Use only the text given and never invent a requirement. Return strict JSON only.';
+
+const TASK_PROMPT = `=== TASK: COMPLIANCE REQUIREMENTS ===
+List every requirement a bidder must meet and every evaluation criterion in the RFP text below. Use only the text. Do NOT invent
+requirements. Each page of the text starts with a tag such as [File.pdf p.18]; copy the tag of the page a line comes from into "citation".
+Keep each "text" to one short sentence in the RFP's words. One line per requirement; do not merge or repeat lines.
+
+Return strictly valid JSON: {"requirements":[{
+  "text": "the requirement or criterion",
+  "kind": "requirement" | "criterion" (criterion = an evaluation or marking line),
+  "category": "eligibility" | "technical" | "financial" | "submission" | "other",
+  "mandatory": true or false (false only when the RFP says optional or desirable),
+  "points": marks for the criterion as a number, or null,
+  "citation": "the page tag"
+}]}
+Use "eligibility" for registrations, turnover, similar experience and joint venture rules, "technical" for the approach, team and
+work plan, "financial" for pricing, taxes and bid security, and "submission" for format, copies, envelopes, signatures, validity and
+deadlines. Return {"requirements":[]} when the text has none.`;
+
+export class RequirementError extends Error {
+  constructor(
+    readonly code: 'NOT_FOUND' | 'NO_TEXT' | 'AI_UNAVAILABLE',
+    message: string
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * Reads the RFP's requirements and evaluation criteria with the firm-private AI (Claude) and saves them for the
+ * tender. The reading is cached against the document set: the same documents are never read twice unless `force` is
+ * set. A status or note the operator already set survives a re-read, and lines the operator added by hand stay.
+ */
+export async function extractTenderRequirements(
+  tenderId: string,
+  options: { force?: boolean } = {}
+): Promise<TenderRequirement[]> {
+  const tender = getTenderById(tenderId);
+  if (!tender) throw new RequirementError('NOT_FOUND', 'Tender not found');
+
+  const corpus = await ensureTenderChatCorpus(tender.id, tender.cached_dossiers ?? [], tender);
+  if (!corpus || !corpus.text.trim()) {
+    throw new RequirementError('NO_TEXT', 'This tender has no readable document text yet. Fetch its documents first.');
+  }
+  const run = getTenderRequirementRun(tender.id);
+  const existing = listTenderRequirements(tender.id);
+  if (!options.force && run && run.fingerprint === corpus.fingerprint && existing.some(r => r.source)) return existing;
+
+  const batches = selectRequirementBatches(corpus.text);
+  if (batches.length === 0) {
+    throw new RequirementError('NO_TEXT', 'The documents have no requirement wording to read.');
+  }
+
+  const collected: unknown[] = [];
+  let model = '';
+  for (const batch of batches) {
+    if (!tryStartAiTextCall('gap_analysis')) {
+      if (collected.length === 0) {
+        throw new RequirementError('AI_UNAVAILABLE', 'Claude is off, not connected, or over its budget for today.');
+      }
+      break;
+    }
+    const res = await callTextAiCompletionDetailed({
+      systemPrompt: SYSTEM_PROMPT,
+      userPrompt: `Tender: ${tender.title}\nProcuring agency: ${tender.organization ?? 'unknown'}\n\n${TASK_PROMPT}\n\nTEXT:\n${batch}`,
+      jsonMode: true,
+      temperature: 0,
+      maxTokens: 8000,
+      privacyClass: 'firm_private',
+      toolId: 'gap_analysis'
+    });
+    if (!res) continue;
+    model = res.model;
+    collected.push(...requirementsFromAiJson(parseAiJsonValue<unknown>(res.text)));
+  }
+
+  const items = cleanRequirementInputs(collected);
+  if (items.length === 0) {
+    throw new RequirementError('AI_UNAVAILABLE', 'The AI could not read any requirements. Try again in a minute.');
+  }
+  return replaceTenderRequirements(tender.id, items, { fingerprint: corpus.fingerprint, model: model || 'unknown' });
+}
