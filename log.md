@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T17:27:55Z release Claude `2026-12-23-1727-claude-merge-lock-for-p-5`: merge lock for P-5 (branch merge-lock)
 - 2026-12-23T17:27:47Z release Claude `2026-12-23-1709-claude-p-5-backup-restore-and-onedrive`: P-5 backup/restore and OneDrive sync carry profiles, drop-columns date, Profiles docs pass (branch w1/p-5) (merged into main)
 - 2026-12-23T17:27:39Z claim Claude `2026-12-23-1727-claude-merge-lock-for-p-5`: merge lock for P-5 (branch merge-lock) [main-merge]
 - 2026-12-23T17:21:06Z release Claude `2026-12-23-1711-claude-merging-p-4b`: merging p-4b (branch merge-lock)
