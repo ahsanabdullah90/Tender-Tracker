@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T08:42:22Z release Claude `2026-12-23-0821-claude-merging-s4`: merging S4 (branch merge-lock)
 - 2026-12-23T08:41:42Z release Claude `2026-12-23-0750-claude-s4-approved-text-library-content`: S4 approved text library (content_blocks) (branch w2/s4) (merged into main)
 - 2026-12-23T08:21:56Z claim Claude `2026-12-23-0821-claude-merging-s4`: merging S4 (branch merge-lock) [main-merge]
 - 2026-12-23T08:18:45Z claim Claude `2026-12-23-0818-claude-s2-marking-scheme-review-proposa`: S2 marking-scheme review (proposal_marking_reviews, review service, Studio panel) (branch w3/s2) [src/server/db/schemaMarkingReviewMigrations.ts, src/server/db/repositories/markingReviewRepo.ts, src/server/domain/markingReview.ts, src/server/services/compliance/markingReviewService.ts, src/server/routes/markingReview.routes.ts, src/shared/markingReviewTypes.ts, src/client/components/studio/review]
