@@ -19,9 +19,9 @@
     "tests/api/firm-projects-routes.test.ts",
     "tests/ui/vault-projects.test.tsx"
   ],
-  "state": "waiting",
+  "state": "working",
   "startedAt": "2026-12-23T04:51:13Z",
-  "heartbeatAt": "2026-12-23T05:28:46Z",
+  "heartbeatAt": "2026-12-23T07:24:27Z",
   "link": "",
   "takenOverFrom": null
 }
