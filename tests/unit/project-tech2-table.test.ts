@@ -7,7 +7,11 @@ import type { CompanyProfile, KnowledgeCard, RfpPrescribedForm } from '../../src
 const company = { id: 'c1', legal_name: 'DNK Education Services', short_name: 'DNK' } as CompanyProfile;
 const members = [{ company, role: 'lead' as const }];
 
-function ranked(extra: Partial<FirmProject> & { id: string; title: string }, qualifies = true): RankedProject {
+function ranked(
+  extra: Partial<FirmProject> & { id: string; title: string },
+  qualifies = true,
+  similar = true
+): RankedProject {
   return {
     project: {
       company_id: 'c1',
@@ -19,6 +23,7 @@ function ranked(extra: Partial<FirmProject> & { id: string; title: string }, qua
     } as FirmProject,
     score: 80,
     qualifies,
+    similar,
     reasons: []
   };
 }
@@ -36,6 +41,7 @@ describe('TECH-2 filled from the projects register (V1)', () => {
           description: 'Built an LMS'
         }),
         ranked({ id: 'b', title: 'Too small', value_pkr: 1_000 }, false),
+        ranked({ id: 'e', title: 'Different subject' }, true, false),
         ranked({ id: 'c', title: 'Other firm', company_id: 'zzz' }),
         ranked({ id: 'd', title: 'No facts' })
       ],

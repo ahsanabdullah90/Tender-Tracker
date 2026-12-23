@@ -129,4 +129,38 @@ describe('rankProjects (V1)', () => {
     const b = project({ id: 'b', title: 'LMS B', value_pkr: 30_000_000, end_date: '2025-01-01' });
     expect(rankProjects([a, b], { sectorWords: ['lms'] }, TODAY).best.map(r => r.project.id)).toEqual(['b', 'a']);
   });
+
+  it('does not let a running project, one with no date, or one off the RFP subject count (V1-1)', () => {
+    const c = buildProjectCriteria({
+      clause: { kind: 'similar_projects', requirement: 'LMS assignments in the last 5 years', count: 1, citation: null }
+    });
+    const good = project({ id: 'g', title: 'LMS rollout', value_pkr: 30_000_000, end_date: '2025-01-01' });
+    const running = project({ id: 'r', title: 'LMS running', value_pkr: 30_000_000, end_date: '2027-06-30' });
+    const undated = project({ id: 'u', title: 'LMS undated', value_pkr: 30_000_000 });
+    const offTopic = project({ id: 'o', title: 'Road survey', value_pkr: 90_000_000, end_date: '2025-01-01' });
+    const result = rankProjects([offTopic, undated, running, good], { ...c, count: 4 }, TODAY);
+    const byId = new Map(result.best.map(r => [r.project.id, r]));
+    expect(byId.get('g')).toMatchObject({ qualifies: true, similar: true });
+    expect(byId.get('r')).toMatchObject({ qualifies: false, similar: true });
+    expect(byId.get('r')?.reasons).toContain('Still running');
+    expect(byId.get('u')?.qualifies).toBe(false);
+    expect(byId.get('u')?.reasons).toContain('No completion date recorded');
+    expect(byId.get('o')).toMatchObject({ qualifies: true, similar: false });
+    expect(result.best[0].project.id).toBe('g');
+  });
+
+  it('keeps running projects eligible when the RFP sets no recency window', () => {
+    const c = buildProjectCriteria({
+      clause: { kind: 'similar_projects', requirement: 'LMS assignments', citation: null }
+    });
+    const running = project({ id: 'r', title: 'LMS running', end_date: '2027-06-30' });
+    expect(rankProjects([running], c, TODAY).best[0].qualifies).toBe(true);
+  });
+
+  it('reads ICT as no province, and IDA as the World Bank only as a standalone capital word (V1-4)', () => {
+    expect(buildProjectCriteria({ tenderTitle: 'ICT infrastructure upgrade' }).province).toBeNull();
+    expect(buildProjectCriteria({ tenderTitle: 'Works in Islamabad' }).province).toBe('Islamabad');
+    expect(buildProjectCriteria({ tenderTitle: 'IDA funded school programme' }).funder).toBe('World Bank');
+    expect(buildProjectCriteria({ tenderTitle: 'Training by Ida Hassan and Aida Ltd' }).funder).toBeNull();
+  });
 });

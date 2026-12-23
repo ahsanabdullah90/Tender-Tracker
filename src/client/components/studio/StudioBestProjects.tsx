@@ -55,8 +55,12 @@ export function StudioBestProjects({ tenderId, bidTeamKey }: StudioBestProjectsP
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="font-semibold">{r.project.title}</span>
               {r.project.value_pkr != null && <Chip>{money(r.project.value_pkr)}</Chip>}
-              <Chip tone={r.qualifies ? 'ok' : 'warn'}>
-                {r.qualifies ? 'Meets the RFP minimums' : 'Below the RFP minimums'}
+              <Chip tone={r.qualifies && r.similar ? 'ok' : 'warn'}>
+                {r.qualifies && r.similar
+                  ? 'Meets the RFP minimums'
+                  : r.similar
+                    ? 'Below the RFP minimums'
+                    : 'Different subject'}
               </Chip>
             </div>
             <ul className="list-disc pl-4 text-ink-muted">

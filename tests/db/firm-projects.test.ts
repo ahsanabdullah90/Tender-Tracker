@@ -122,6 +122,16 @@ describe('Firm Vault projects register (V1)', () => {
     expect(getFirmProjectById(rec.id)?.source_card_id).toBeNull();
   });
 
+  it('lets only one record per card through at the database level, so a race ends in a 409 (V1-6)', () => {
+    const card = upsertKnowledgeCard({ company_id: companyId, card_type: 'project_credential', title: 'Race card' });
+    const insert = () =>
+      db
+        .prepare(`INSERT INTO firm_projects (id, company_id, title, source_card_id) VALUES (?, ?, 'x', ?)`)
+        .run(`p-${Math.random()}`, companyId, card.id);
+    insert();
+    expect(insert).toThrow(/UNIQUE constraint failed: firm_projects\.source_card_id/);
+  });
+
   it('removes a company’s records with the company', () => {
     createFirmProject({ company_id: otherId, title: 'Goes with company' });
     db.prepare('DELETE FROM companies WHERE id = ?').run(otherId);

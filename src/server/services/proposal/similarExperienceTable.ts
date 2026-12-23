@@ -30,7 +30,7 @@ function firm(member: Member | undefined, companyId: string): string {
 
 export function similarExperienceRowsFromProjects(ranked: RankedProject[], members: Member[]): string[][] | null {
   const byId = new Map(members.map(m => [m.company.id, m]));
-  const usable = ranked.filter(r => r.qualifies && byId.has(r.project.company_id));
+  const usable = ranked.filter(r => r.qualifies && r.similar && byId.has(r.project.company_id));
   if (usable.length === 0) return null;
   return usable.map(({ project }, idx) => [
     String(idx + 1),

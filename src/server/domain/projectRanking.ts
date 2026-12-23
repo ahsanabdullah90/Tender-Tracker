@@ -17,7 +17,9 @@ const STOP_WORDS = new Set(
 );
 
 const FUNDERS: Array<[RegExp, string]> = [
-  [/\bworld bank\b|\bibrd\b|\bida\b/i, 'World Bank'],
+  [/\bworld bank\b|\bibrd\b/i, 'World Bank'],
+  // IDA is a standalone capital word only, so names such as Ida or Aida do not match.
+  [/\bIDA\b/, 'World Bank'],
   [/\basian development bank\b|\badb\b/i, 'Asian Development Bank'],
   [/\busaid\b/i, 'USAID'],
   [/\bfcdo\b|\bdfid\b/i, 'FCDO'],
@@ -34,7 +36,7 @@ const PROVINCES: Array<[RegExp, string]> = [
   [/\bpunjab\b/i, 'Punjab'],
   [/\bsindh\b/i, 'Sindh'],
   [/\bbalochistan\b/i, 'Balochistan'],
-  [/\bislamabad\b|\bict\b/i, 'Islamabad'],
+  [/\bislamabad\b/i, 'Islamabad'],
   [/\bazad\b|\bajk\b/i, 'Azad Jammu and Kashmir'],
   [/\bgilgit\b/i, 'Gilgit-Baltistan']
 ];
@@ -91,6 +93,8 @@ function rankOne(project: FirmProject, c: ProjectRankCriteria, today: string): R
   );
   const wanted = c.sectorWords.slice(0, 12);
   const hits = wanted.filter(w => haystack.has(w));
+  // With no subject words from the RFP there is nothing to compare, so every project can be similar.
+  const similar = wanted.length === 0 || hits.length > 0;
   if (wanted.length > 0 && hits.length > 0) {
     score += Math.round(45 * Math.min(1, hits.length / Math.min(wanted.length, 4)));
     reasons.push(`Same subject: ${hits.slice(0, 4).join(', ')}`);
@@ -134,6 +138,8 @@ function rankOne(project: FirmProject, c: ProjectRankCriteria, today: string): R
       reasons.push(`Completed ${project.end_date.slice(0, 7)}, older than ${window} years`);
     }
   } else {
+    // The RFP asks for recent, finished work: a running project or one with no date cannot be shown to meet it.
+    if (c.recentYears) qualifies = false;
     reasons.push(project.end_date ? 'Still running' : 'No completion date recorded');
   }
 
@@ -147,7 +153,7 @@ function rankOne(project: FirmProject, c: ProjectRankCriteria, today: string): R
   }
 
   score = Math.min(100, score);
-  return { project, score: qualifies ? score : Math.round(score / 2), qualifies, reasons };
+  return { project, score: qualifies && similar ? score : Math.round(score / 2), qualifies, similar, reasons };
 }
 
 /** Best projects first: those that meet the RFP's minimums, then by score, then the most recently finished. */
@@ -156,7 +162,7 @@ export function rankProjects(projects: FirmProject[], criteria: ProjectRankCrite
     .map(p => rankOne(p, criteria, today))
     .sort(
       (a, b) =>
-        Number(b.qualifies) - Number(a.qualifies) ||
+        Number(b.qualifies && b.similar) - Number(a.qualifies && a.similar) ||
         b.score - a.score ||
         (b.project.end_date ?? '').localeCompare(a.project.end_date ?? '')
     );

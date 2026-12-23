@@ -86,29 +86,36 @@ export function createFirmProject(input: FirmProjectInput): FirmProject {
   if (input.source_card_id && listConfirmedSourceCardIds().has(input.source_card_id))
     throw new FirmProjectError('That project card already has a confirmed record.', 409);
   const id = generateRecordId('proj');
-  db.prepare(
-    `INSERT INTO firm_projects (
-       id, company_id, title, client, funder, sector, province, value_pkr, start_date, end_date, role,
-       jv_share_pct, reference_no, description, certificate_item_id, source_card_id
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    id,
-    input.company_id,
-    input.title.trim(),
-    clean(input.client),
-    clean(input.funder),
-    clean(input.sector),
-    clean(input.province),
-    input.value_pkr != null ? Math.round(input.value_pkr) : null,
-    clean(input.start_date),
-    clean(input.end_date),
-    input.role ?? 'lead',
-    input.jv_share_pct ?? null,
-    clean(input.reference_no),
-    clean(input.description),
-    clean(input.certificate_item_id),
-    clean(input.source_card_id)
-  );
+  try {
+    db.prepare(
+      `INSERT INTO firm_projects (
+         id, company_id, title, client, funder, sector, province, value_pkr, start_date, end_date, role,
+         jv_share_pct, reference_no, description, certificate_item_id, source_card_id
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      id,
+      input.company_id,
+      input.title.trim(),
+      clean(input.client),
+      clean(input.funder),
+      clean(input.sector),
+      clean(input.province),
+      input.value_pkr != null ? Math.round(input.value_pkr) : null,
+      clean(input.start_date),
+      clean(input.end_date),
+      input.role ?? 'lead',
+      input.jv_share_pct ?? null,
+      clean(input.reference_no),
+      clean(input.description),
+      clean(input.certificate_item_id),
+      clean(input.source_card_id)
+    );
+  } catch (err) {
+    // Two confirms of one card at the same moment: the unique index lets only the first through.
+    if (/UNIQUE constraint failed: firm_projects\.source_card_id/.test(String((err as Error)?.message)))
+      throw new FirmProjectError('That project card already has a confirmed record.', 409);
+    throw err;
+  }
   return getFirmProjectById(id)!;
 }
 

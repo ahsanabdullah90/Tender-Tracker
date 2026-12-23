@@ -70,6 +70,8 @@ export interface RankedProject {
   score: number;
   /** False when the project is below the RFP's minimum value, so it cannot count for the criterion. */
   qualifies: boolean;
+  /** False when the project has nothing in common with the RFP's subject. TECH-2 lists only similar, qualifying projects. */
+  similar: boolean;
   /** Plain reasons for the rank, in order of weight. */
   reasons: string[];
 }

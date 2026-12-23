@@ -150,22 +150,37 @@ describe('Best projects strip (V1)', () => {
   it('shows each best project with its reasons and whether it meets the RFP minimums', async () => {
     stub({
       best: [
-        { project: saved, score: 90, qualifies: true, reasons: ['Same subject: lms', 'Same funder: World Bank'] },
+        {
+          project: saved,
+          score: 90,
+          qualifies: true,
+          similar: true,
+          reasons: ['Same subject: lms', 'Same funder: World Bank']
+        },
         {
           project: { ...saved, id: 'p9', title: 'Small pilot', value_pkr: 1_000_000 },
           score: 20,
           qualifies: false,
+          similar: true,
           reasons: ['Value PKR 1M is below the PKR 20M minimum']
+        },
+        {
+          project: { ...saved, id: 'p8', title: 'Road survey' },
+          score: 10,
+          qualifies: true,
+          similar: false,
+          reasons: ['No words in common with the RFP subject']
         }
       ],
       considered: 4,
       criteria: { sectorWords: [] }
     });
     render(<StudioBestProjects tenderId="t1" bidTeamKey="c1" />);
-    expect(await screen.findByText('Best projects for this bid (2 of 4)')).toBeTruthy();
+    expect(await screen.findByText('Best projects for this bid (3 of 4)')).toBeTruthy();
     expect(screen.getByText('Same subject: lms')).toBeTruthy();
     expect(screen.getByText('Meets the RFP minimums')).toBeTruthy();
     expect(screen.getByText('Below the RFP minimums')).toBeTruthy();
+    expect(screen.getByText('Different subject')).toBeTruthy();
   });
 
   it('points to the Vault when no projects are confirmed, and stays hidden on an odd response', async () => {
