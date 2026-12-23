@@ -7,6 +7,7 @@ import { resolveSafeSubdir } from '../../domain/fileUtils.js';
 import { reportIgnoredError } from '../../../shared/errors.js';
 import type { CachedDossier } from '../../../shared/types.js';
 import type { TenderRow } from '../rowTypes.js';
+import { getProfileState, upsertProfileState } from './profileStateRepo.js';
 /** Recomputes `reference_norm` from `reference_no` (one normalisation for every write path). */
 export function syncReferenceNorm(id: string): void {
   const row = db.prepare('SELECT reference_no FROM tenders WHERE id = ?').get(id) as
@@ -43,13 +44,13 @@ export function findTendersByReferenceNorm(referenceNorm: string): DedupCandidat
     .prepare(
       `
     SELECT ${DEDUP_COLUMNS}
-    FROM tenders
+    FROM tenders_ps AS tenders
     WHERE reference_norm = ? AND COALESCE(ingestion_status, 'ready') != 'awaiting_scope'
     UNION ALL
     -- Rows written before reference_norm existed (or by direct SQL) are matched on the fly. Two
     -- branches, so both use idx_tenders_reference_norm instead of scanning the table (DA-6).
     SELECT ${DEDUP_COLUMNS}
-    FROM tenders
+    FROM tenders_ps AS tenders
     WHERE reference_norm IS NULL AND reference_no IS NOT NULL
       AND LOWER(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(reference_no, '-', ''), '/', ''), ' ', ''), '_', ''), '.', ''), char(9), ''), '(', ''), ')', ''), '&', ''), ',', '')) = ?
       AND COALESCE(ingestion_status, 'ready') != 'awaiting_scope'
@@ -80,7 +81,7 @@ export function findDedupCandidates(
       .prepare(
         `
       SELECT ${DEDUP_COLUMNS}
-      FROM tenders
+      FROM tenders_ps AS tenders
       WHERE (
         -- The date-prefix range lets idx_tenders_closing narrow the rows; the julianday test is exact (DA-6).
         (closing_date >= date(?, '-2 days') AND closing_date < date(?, '+3 days')
@@ -97,7 +98,7 @@ export function findDedupCandidates(
     .prepare(
       `
     SELECT ${DEDUP_COLUMNS}
-    FROM tenders
+    FROM tenders_ps AS tenders
     WHERE (
       (closing_date IS NULL AND created_at >= datetime('now', '-14 days'))
       OR (closing_date IS NOT NULL AND created_at >= datetime('now', '-30 days') AND julianday(closing_date) >= julianday('now', '-2 days'))
@@ -125,7 +126,7 @@ export function findSamePortalExactClosingCandidates(
     .prepare(
       `
       SELECT ${DEDUP_COLUMNS}
-      FROM tenders
+      FROM tenders_ps AS tenders
       WHERE portal_id = ?
         AND closing_date IS NOT NULL
         AND closing_date >= date(?, '-1 day') AND closing_date < date(?, '+2 days')
@@ -178,6 +179,27 @@ export function mergeTenderAttachmentUrls(id: string, attachmentUrls: string[]):
   return db.prepare('UPDATE tenders SET attachment_urls = ? WHERE id = ?').run(JSON.stringify(merged), id).changes > 0;
 }
 
+/** Adds the duplicate's tracks and keywords to the winner's state row, profile by profile. */
+function mergeProfileStates(winnerId: string, duplicateId: string): void {
+  const profiles = db
+    .prepare('SELECT DISTINCT profile_id FROM tender_profile_state WHERE tender_id IN (?, ?)')
+    .all(winnerId, duplicateId) as { profile_id: string }[];
+  for (const { profile_id } of profiles) {
+    const winnerState = getProfileState(winnerId, profile_id);
+    const dupState = getProfileState(duplicateId, profile_id);
+    if (!dupState) continue;
+    const tracks = [...safeJsonParse<string[]>(winnerState?.domain_tracks, [])];
+    for (const t of safeJsonParse<string[]>(dupState.domain_tracks, [])) if (t && !tracks.includes(t)) tracks.push(t);
+    const keywords = [...safeJsonParse<string[]>(winnerState?.matched_keywords, [])];
+    for (const k of safeJsonParse<string[]>(dupState.matched_keywords, []))
+      if (k && !keywords.includes(k)) keywords.push(k);
+    upsertProfileState(winnerId, profile_id, {
+      domain_tracks: JSON.stringify(tracks),
+      matched_keywords: JSON.stringify(keywords)
+    });
+  }
+}
+
 /**
  * Merges a duplicate tender row into an existing canonical winner inside a single transaction.
  * Preserves the duplicate's portal link under `secondary_sources` ("Also listed on"), unions
@@ -189,8 +211,10 @@ export function mergeDuplicateTenders(winnerId: string, duplicateId: string): bo
 
   const tx = db.transaction(
     (): { dupDir: string | null; migratedFiles: Array<{ from: string; to: string }> } | null => {
-      const winner = db.prepare('SELECT * FROM tenders WHERE id = ?').get(winnerId) as TenderRow | undefined;
-      const dup = db.prepare('SELECT * FROM tenders WHERE id = ?').get(duplicateId) as TenderRow | undefined;
+      const winner = db.prepare('SELECT * FROM tenders_ps AS tenders WHERE id = ?').get(winnerId) as
+        TenderRow | undefined;
+      const dup = db.prepare('SELECT * FROM tenders_ps AS tenders WHERE id = ?').get(duplicateId) as
+        TenderRow | undefined;
       if (!winner || !dup) return null;
 
       // 1. Secondary sources ("Also listed on")
@@ -268,15 +292,8 @@ export function mergeDuplicateTenders(winnerId: string, duplicateId: string): bo
         }
       }
 
-      // 3. Tracks & keywords
-      const tracks = [...safeJsonParse<string[]>(winner.domain_tracks, [])];
-      for (const t of safeJsonParse<string[]>(dup.domain_tracks, [])) {
-        if (t && !tracks.includes(t)) tracks.push(t);
-      }
-      const keywords = [...safeJsonParse<string[]>(winner.matched_keywords, [])];
-      for (const k of safeJsonParse<string[]>(dup.matched_keywords, [])) {
-        if (k && !keywords.includes(k)) keywords.push(k);
-      }
+      // 3. Tracks & keywords, merged in every profile's state row (the duplicate's rows go with it, PR-2)
+      mergeProfileStates(winnerId, duplicateId);
 
       // 4. Fill empty metadata fields on winner
       const referenceNo = winner.reference_no || dup.reference_no || null;
@@ -296,12 +313,10 @@ export function mergeDuplicateTenders(winnerId: string, duplicateId: string): bo
 
       db.prepare(
         `
-      UPDATE tenders SET
+      UPDATE tenders_ps SET
         secondary_sources = ?,
         attachment_urls = ?,
         cached_dossiers = ?,
-        domain_tracks = ?,
-        matched_keywords = ?,
         reference_no = ?,
         reference_norm = ?,
         estimated_value = ?,
@@ -315,8 +330,6 @@ export function mergeDuplicateTenders(winnerId: string, duplicateId: string): bo
         JSON.stringify(sources),
         JSON.stringify(attachments),
         JSON.stringify(dossiers),
-        JSON.stringify(tracks),
-        JSON.stringify(keywords),
         referenceNo,
         referenceNorm,
         estimatedValue,

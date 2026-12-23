@@ -25,7 +25,7 @@ export function listSamePortalReferenceRows(): SameReferenceRow[] {
     .prepare(
       `
     WITH visible AS (
-      SELECT * FROM tenders
+      SELECT * FROM tenders_ps AS tenders
       WHERE reference_norm IS NOT NULL AND reference_norm != ''
         AND COALESCE(ingestion_status, 'ready') NOT IN ('staging', 'awaiting_scope')
     )
@@ -61,10 +61,10 @@ export function mergeRepublishedDuplicates(keeper: SameReferenceRow, copies: Sam
     let removed = 0;
     for (const copy of copies) if (mergeDuplicateTenders(keeper.id, copy.id)) removed++;
     db.prepare(
-      'UPDATE tenders SET status_notes = ?, is_bookmarked = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
+      'UPDATE tenders_ps SET status_notes = ?, is_bookmarked = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
     ).run(notes.join('\n\n'), bookmarked ? 1 : 0, keeper.id);
     if (watching && (keeper.pipeline_status || 'New Opportunity') === 'New Opportunity') {
-      db.prepare("UPDATE tenders SET pipeline_status = 'Watching' WHERE id = ?").run(keeper.id);
+      db.prepare("UPDATE tenders_ps SET pipeline_status = 'Watching' WHERE id = ?").run(keeper.id);
     }
     return removed;
   });

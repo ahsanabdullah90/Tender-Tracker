@@ -11,7 +11,7 @@ const DEFAULT_MAX_ATTEMPTS = 3;
 export const DAILY_ELIGIBLE_SQL = `j.max_attempts >= ${DEFAULT_MAX_ATTEMPTS}
   AND julianday(j.created_at) >= julianday('now', '-${DAILY_RETRY_DAYS} days')
   AND EXISTS (
-    SELECT 1 FROM tenders t
+    SELECT 1 FROM tenders_ps t
     WHERE t.id = j.tender_id AND t.pipeline_status != 'Passed'
       AND (t.closing_date IS NULL OR julianday(t.closing_date) >= julianday('now'))
   )`;

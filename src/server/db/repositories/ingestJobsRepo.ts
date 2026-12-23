@@ -115,7 +115,7 @@ export function claimDueJobs(
     : '';
   const select = db.prepare(`
     SELECT j.id FROM document_ingest_jobs j
-    LEFT JOIN tenders t ON t.id = j.tender_id
+    LEFT JOIN tenders_ps t ON t.id = j.tender_id
     WHERE j.status = 'pending' AND julianday(j.next_retry_at) <= julianday('now') ${exclusion}
     ORDER BY
       CASE

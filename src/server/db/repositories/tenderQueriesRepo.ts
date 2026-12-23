@@ -147,7 +147,9 @@ export function getAllTenders(filters?: TenderListFilters): Tender[] {
   const rawSearch = filters?.search?.trim() || '';
 
   if (!rawSearch) {
-    const rows = db.prepare(`SELECT ${selectCols} FROM tenders WHERE ${whereSql}${orderSql}${limitSql}`).all(...params);
+    const rows = db
+      .prepare(`SELECT ${selectCols} FROM tenders_ps AS tenders WHERE ${whereSql}${orderSql}${limitSql}`)
+      .all(...params);
     return attachDocJobCounts((rows as TenderRow[]).map(mapTenderRow));
   }
 
@@ -160,14 +162,16 @@ export function getAllTenders(filters?: TenderListFilters): Tender[] {
   const ftsQuery = buildFts5PrefixQuery(rawSearch);
   const runMatch = (withFts: boolean) => {
     const matchSql = withFts
-      ? `(rowid IN (SELECT rowid FROM tenders_fts WHERE tenders_fts MATCH ?) OR ${likeSql})`
+      ? `(id IN (SELECT r.id FROM tenders r WHERE r.rowid IN (SELECT rowid FROM tenders_fts WHERE tenders_fts MATCH ?)) OR ${likeSql})`
       : `(${likeSql})`;
     const matchParams = withFts ? [ftsQuery as string, ...likeParams] : likeParams;
     return {
       matchSql,
       matchParams,
       rows: db
-        .prepare(`SELECT ${selectCols} FROM tenders WHERE ${whereSql} AND ${matchSql}${orderSql}${limitSql}`)
+        .prepare(
+          `SELECT ${selectCols} FROM tenders_ps AS tenders WHERE ${whereSql} AND ${matchSql}${orderSql}${limitSql}`
+        )
         .all(...params, ...matchParams) as TenderRow[]
     };
   };
@@ -185,7 +189,7 @@ export function getAllTenders(filters?: TenderListFilters): Tender[] {
     const lowerSearch = rawSearch.toLowerCase();
     const candidates = db
       .prepare(
-        `SELECT id, title, organization, embedding FROM tenders WHERE ${whereSql} AND NOT ${result.matchSql}` +
+        `SELECT id, title, organization, embedding FROM tenders_ps AS tenders WHERE ${whereSql} AND NOT ${result.matchSql}` +
           ` ORDER BY updated_at DESC LIMIT ${SEMANTIC_FALLBACK_MAX_ROWS}`
       )
       .all(...params, ...result.matchParams) as Pick<TenderRow, 'id' | 'title' | 'organization' | 'embedding'>[];
@@ -199,7 +203,9 @@ export function getAllTenders(filters?: TenderListFilters): Tender[] {
       .slice(0, limit ? limit - rows.length : undefined);
     if (semanticIds.length > 0) {
       const extra = db
-        .prepare(`SELECT ${selectCols} FROM tenders WHERE id IN (${semanticIds.map(() => '?').join(', ')})${orderSql}`)
+        .prepare(
+          `SELECT ${selectCols} FROM tenders_ps AS tenders WHERE id IN (${semanticIds.map(() => '?').join(', ')})${orderSql}`
+        )
         .all(...semanticIds) as TenderRow[];
       rows = [...rows, ...extra];
     }
@@ -259,7 +265,8 @@ function buildTenderListWhere(filters?: TenderListFilters): { whereSql: string; 
 }
 
 export function getTenderById(id: string): Tender | null {
-  const row = db.prepare(`SELECT ${TENDER_LIST_COLUMNS} FROM tenders WHERE id = ?`).get(id) as TenderRow | undefined;
+  const row = db.prepare(`SELECT ${TENDER_LIST_COLUMNS} FROM tenders_ps AS tenders WHERE id = ?`).get(id) as
+    TenderRow | undefined;
   if (!row) return null;
   return attachDocJobCounts([mapTenderRow(row)])[0];
 }
@@ -341,7 +348,7 @@ export function getPortalTenderSummary(): {
       `
     WITH active_tenders AS (
       SELECT portal_id, portal_name, viewed
-      FROM tenders
+      FROM tenders_ps AS tenders
       WHERE pipeline_status IN ('New Opportunity', 'Watching')
         AND ${NOT_STAGING_SQL}
         AND ${ACTIVE_UNEXPIRED_SQL}

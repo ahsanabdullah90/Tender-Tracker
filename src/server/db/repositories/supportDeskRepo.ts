@@ -21,7 +21,7 @@ export function listSupportProblemRows(limit = 2000): SupportProblemRow[] {
   return db
     .prepare(
       `SELECT id, reference_no, title, portal_id, portal_name, doc_state, doc_state_detail, doc_state_at
-       FROM tenders
+       FROM tenders_ps AS tenders
        WHERE doc_state IN ('failed', 'portal_blocked', 'needs_sign_in')
          AND COALESCE(pipeline_status, '') != 'Passed'
          AND COALESCE(ingestion_status, 'ready') = 'ready'
