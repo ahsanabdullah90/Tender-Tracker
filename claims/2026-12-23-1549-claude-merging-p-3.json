@@ -1,0 +1,16 @@
+{
+  "id": "2026-12-23-1549-claude-merging-p-3",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "merging p-3",
+  "branch": "merge-lock",
+  "worktree": ".worktrees/merge-lock",
+  "areas": [
+    "main-merge"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-23T15:49:10Z",
+  "heartbeatAt": "2026-12-23T15:49:10Z",
+  "link": "",
+  "takenOverFrom": null
+}
