@@ -12,9 +12,12 @@ import { createProposalsRouter } from './proposals.routes.js';
 import { createProposalDraftActionsRouter } from './proposalDraftActionsRoutes.js';
 import { createAlertsRouter } from './alerts.routes.js';
 import { createFitScorecardRouter } from './fitScorecard.routes.js';
+import { profileRequestContext } from './profileRequest.js';
 
 export function createApiRouter(ctx: RuntimeContext = getDefaultRuntimeContext()): Router {
   const router = Router();
+
+  router.use(profileRequestContext());
 
   router.use('/tenders', createTendersRouter(ctx));
   router.use('/portals', createPortalsRouter(ctx));

@@ -16,6 +16,7 @@ Last updated: 2026-12-21 (version 1.9.0)
 - **Agent work board:** every coding agent claims its folders before editing; two agents cannot hold the same files; mirrored to the Notion "Agents at work" table (`docs/11`).
 
 ## Planned
+- **P-2a (Profile context, 23 Dec):** on branch `w1/p-2`, awaiting Auditor review: every request names its profile (`X-Profile-Id`, refused when missing with 2+ profiles) and retention, eligibility and fit-check jobs run once per profile; nothing changes for one profile. Next: P-2b scan matching, P-2c fit check per profile.
 - **P-1c (Profiles follow-ups, 23 Dec):** merged 2026-12-23: automatic expiry leaves a tender another profile still wants, the duplicate merge keeps each profile's own stage, star and notes, and extra database connections get the profile function; nothing changes for one profile.
 - **P-1b (Profiles data move, 23 Dec):** merged 2026-12-23 (live data moves at the first restart after a safety copy): schema `v31` copies today's per-tender state into Profile 1 with a count check that aborts on any difference; the app reads and writes it through a per-profile view; nothing changes for one profile. Live data moves at the first restart after a safety copy.
 - **P-1a (Profiles schema, 23 Dec):** merged 2026-12-23, live after a restart: empty profile tables, the Profile 1 row, `profile_id` columns and one shared stage helper (schema `v30`); no data moves and nothing called the helper until P-1b.
