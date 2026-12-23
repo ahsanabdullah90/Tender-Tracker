@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T15:42:02Z claim Claude `2026-12-23-1541-claude-merging-p-4m`: merging p-4m (branch merge-lock) [main-merge]
 - 2026-12-23T15:29:01Z claim Claude `2026-12-23-1528-claude-p-4m-domain-tracks-unique-per-pr`: P-4m domain_tracks unique per profile (migration) (branch w2/p-4m) [src/server/db/schemaDomainTrackMigrations.ts, src/server/db/schema.ts, tests/db/migrations.test.ts, tests/db/profiles-schema.test.ts, tests/db/profile-migration.test.ts, tests/db/domain-tracks-unique.test.ts]
 - 2026-12-23T10:00:23Z claim Claude `2026-12-23-1000-claude-p-3-re-score-fix-per-profile`: P-3 re-score fix per profile (branch w3/p-3-rescore) [src/server/db/repositories/trackRescoreRepo.ts]
 - 2026-12-23T09:57:59Z claim Claude `2026-12-23-0957-claude-p-3-profile-switcher-add-profile`: P-3 profile switcher, Add profile dialog, Also-in tag (branch w3/p-3) [src/shared/profileAdmin.ts, src/server/db/repositories/profileAdminRepo.ts, src/server/services/profileBackfill.ts, src/server/routes/profiles.routes.ts, src/client/components/shell/profile, src/client/utils/profileContext.ts]
