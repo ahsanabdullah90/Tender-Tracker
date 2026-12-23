@@ -4,6 +4,10 @@ import {
   type ContentBlock,
   type ContentBlockInput
 } from '../../../shared/contentBlocks.js';
+import { VISIBLE_COMPANY_IDS_SQL, isCompanyVisible } from './profileCompaniesRepo.js';
+
+/** Text with no company is shared wording; text tied to a company shows only for a profile that can see that company (P-4b). */
+const OWN = `(company_id IS NULL OR company_id IN (${VISIBLE_COMPANY_IDS_SQL}))`;
 
 /** The approved text library (S4): reusable proposal wording, offered to the drafting only once approved. */
 
@@ -35,8 +39,7 @@ function normalise(input: ContentBlockInput): ContentBlockInput {
   if (body.length > MAX_BODY) throw new ContentBlockError(`The text is longer than ${MAX_BODY} characters.`);
   if (!CONTENT_BLOCK_SECTION_TYPES.includes(input.section_type))
     throw new ContentBlockError('Pick the section this text belongs to.');
-  if (input.company_id && !db.prepare('SELECT 1 FROM companies WHERE id = ?').get(input.company_id))
-    throw new ContentBlockError('Company not found.', 404);
+  if (input.company_id && !isCompanyVisible(input.company_id)) throw new ContentBlockError('Company not found.', 404);
   return {
     title,
     body,
@@ -49,14 +52,16 @@ function normalise(input: ContentBlockInput): ContentBlockInput {
 }
 
 export function listContentBlocks(options: { approvedOnly?: boolean } = {}): ContentBlock[] {
-  const where = options.approvedOnly ? 'WHERE approved_at IS NOT NULL' : '';
+  const where = options.approvedOnly ? `WHERE ${OWN} AND approved_at IS NOT NULL` : `WHERE ${OWN}`;
   return db
     .prepare(`SELECT * FROM content_blocks ${where} ORDER BY section_type, title COLLATE NOCASE`)
     .all() as ContentBlock[];
 }
 
 export function getContentBlockById(id: string): ContentBlock | null {
-  return (db.prepare('SELECT * FROM content_blocks WHERE id = ?').get(id) as ContentBlock | undefined) ?? null;
+  return (
+    (db.prepare(`SELECT * FROM content_blocks WHERE id = ? AND ${OWN}`).get(id) as ContentBlock | undefined) ?? null
+  );
 }
 
 /** New text starts unapproved: a promoted draft or a typed block is not reused until the operator approves it. */
@@ -87,7 +92,7 @@ export function updateContentBlock(id: string, input: ContentBlockInput): Conten
        approved_by = CASE WHEN ? = 1 THEN NULL ELSE approved_by END,
        approved_at = CASE WHEN ? = 1 THEN NULL ELSE approved_at END,
        updated_at = datetime('now')
-     WHERE id = ?`
+     WHERE id = ? AND ${OWN}`
   ).run(v.company_id, v.title, v.body, v.section_type, v.sector, v.buyer, withdraw, withdraw, id);
   return getContentBlockById(id);
 }
@@ -96,20 +101,20 @@ export function approveContentBlock(id: string, approvedBy: string): ContentBloc
   const who = clean(approvedBy);
   if (!who) throw new ContentBlockError('Say who approved the text.');
   db.prepare(
-    `UPDATE content_blocks SET approved_by = ?, approved_at = datetime('now'), updated_at = datetime('now') WHERE id = ?`
+    `UPDATE content_blocks SET approved_by = ?, approved_at = datetime('now'), updated_at = datetime('now') WHERE id = ? AND ${OWN}`
   ).run(who, id);
   return getContentBlockById(id);
 }
 
 export function withdrawContentBlockApproval(id: string): ContentBlock | null {
   db.prepare(
-    `UPDATE content_blocks SET approved_by = NULL, approved_at = NULL, updated_at = datetime('now') WHERE id = ?`
+    `UPDATE content_blocks SET approved_by = NULL, approved_at = NULL, updated_at = datetime('now') WHERE id = ? AND ${OWN}`
   ).run(id);
   return getContentBlockById(id);
 }
 
 export function deleteContentBlock(id: string): boolean {
-  return db.prepare('DELETE FROM content_blocks WHERE id = ?').run(id).changes > 0;
+  return db.prepare(`DELETE FROM content_blocks WHERE id = ? AND ${OWN}`).run(id).changes > 0;
 }
 
 /** Records that a draft reused these blocks (shown as "last used" and a use count in the library). */

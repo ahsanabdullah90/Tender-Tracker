@@ -30,6 +30,14 @@ const MACHINE_LOCAL_SETTING_KEYS: readonly string[] = [
   'app_auto_close_time'
 ];
 
+/** Other profiles keep their bid folder settings as bid_folders_*:<profile id> (P-4b); they stay on this PC too. */
+const PROFILE_BID_FOLDER_KEYS_LIKE = 'bid\\_folders\\_%:%';
+
+/** The condition matching every machine-local key, including the other profiles' bid folder keys. */
+function machineLocalKeyCondition(placeholders: string): string {
+  return `(key IN (${placeholders}) OR key LIKE '${PROFILE_BID_FOLDER_KEYS_LIKE}' ESCAPE '\\')`;
+}
+
 interface LocalPortalAuthRow {
   portal_id: string;
   auth_username: string | null;
@@ -54,7 +62,9 @@ export function captureLocalMachineState(database: Database.Database = db): Loca
   const keys = [...SECRET_SETTING_KEYS, ...MACHINE_LOCAL_SETTING_KEYS];
   const placeholders = keys.map(() => '?').join(', ');
   const rows = database
-    .prepare(`SELECT key, value FROM app_settings WHERE key IN (${placeholders}) AND value IS NOT NULL`)
+    .prepare(
+      `SELECT key, value FROM app_settings WHERE ${machineLocalKeyCondition(placeholders)} AND value IS NOT NULL`
+    )
     .all(...keys) as Array<{ key: string; value: string }>;
 
   const settings = new Map<string, string>();
@@ -82,7 +92,7 @@ export function restoreLocalMachineState(snapshot: LocalMachineStateSnapshot, da
   const placeholders = keys.map(() => '?').join(', ');
 
   database.transaction(() => {
-    database.prepare(`DELETE FROM app_settings WHERE key IN (${placeholders})`).run(...keys);
+    database.prepare(`DELETE FROM app_settings WHERE ${machineLocalKeyCondition(placeholders)}`).run(...keys);
     const insertSetting = database.prepare('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)');
     for (const [key, value] of snapshot.settings.entries()) {
       insertSetting.run(key, value);

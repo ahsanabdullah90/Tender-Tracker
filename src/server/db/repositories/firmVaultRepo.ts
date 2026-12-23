@@ -4,7 +4,6 @@ import { db, FIRM_VAULT_DIR, generateRecordId, safeJsonParse } from '../connecti
 import { resolveSafeSubdir } from '../../domain/fileUtils.js';
 import { fromStoredPath, toStoredPath } from '../../domain/paths.js';
 import type {
-  BidTeamMember,
   CompanyProfile,
   CompanyRegistration,
   CustomRegistrationType,
@@ -22,6 +21,18 @@ import {
 } from '../../domain/vaultReadiness.js';
 import { reportIgnoredError } from '../../../shared/errors.js';
 import type { KnowledgeCardRow, SqlValue } from '../rowTypes.js';
+import { currentProfileId } from '../profileContext.js';
+import {
+  VISIBLE_COMPANY_IDS_SQL,
+  clearCompanyLinks,
+  isCompanyVisible,
+  linkCompanyToProfile,
+  refuseOwnFirmWhileShared,
+  unlinkCompanyFromProfile
+} from './profileCompaniesRepo.js';
+
+/** Vault records follow their company, so each profile sees only the records of its own firms and linked partners (P-4b). */
+const OWN = `company_id IN (${VISIBLE_COMPANY_IDS_SQL})`;
 
 // ---------------------------------------------------------------------------
 // Companies Registry
@@ -72,13 +83,16 @@ function withFullCompanyPaths(row: CompanyRow): CompanyProfile {
 }
 
 export function listCompanies(): CompanyProfile[] {
-  return (db.prepare('SELECT * FROM companies ORDER BY legal_name ASC').all() as CompanyRow[]).map(
-    withFullCompanyPaths
-  );
+  return (
+    db
+      .prepare(`SELECT * FROM companies WHERE id IN (${VISIBLE_COMPANY_IDS_SQL}) ORDER BY legal_name ASC`)
+      .all() as CompanyRow[]
+  ).map(withFullCompanyPaths);
 }
 
 export function getCompanyById(id: string): CompanyProfile | null {
-  const row = db.prepare('SELECT * FROM companies WHERE id = ?').get(id) as CompanyRow | undefined;
+  const row = db.prepare(`SELECT * FROM companies WHERE id = ? AND id IN (${VISIBLE_COMPANY_IDS_SQL})`).get(id) as
+    CompanyRow | undefined;
   return row ? withFullCompanyPaths(row) : null;
 }
 
@@ -86,7 +100,11 @@ export function upsertCompany(
   input: Omit<CompanyProfile, 'id' | 'created_at' | 'updated_at'> & { id?: string }
 ): CompanyProfile {
   const id = input.id && input.id.trim() ? input.id.trim() : generateRecordId('comp');
+  if (db.prepare('SELECT 1 FROM companies WHERE id = ?').get(id) && !isCompanyVisible(id)) {
+    throw Object.assign(new Error('That company belongs to another profile.'), { statusCode: 404 });
+  }
   const firmRole = normalizeFirmRole(input.firm_role);
+  refuseOwnFirmWhileShared(id, firmRole);
   const entityType = normalizeEntityType(input.entity_type);
   const hasStructuredRegs = Array.isArray(input.registrations);
   const registrations = hasStructuredRegs
@@ -133,11 +151,22 @@ export function upsertCompany(
     toStoredPath(input.letterhead_path),
     toStoredPath(input.logo_path)
   );
+  // A JV partner is shared (no owner, linked to each profile that uses it); an own firm belongs to this profile.
+  if (firmRole === 'jv_partner') {
+    db.prepare('UPDATE companies SET profile_id = NULL WHERE id = ?').run(id);
+    linkCompanyToProfile(id);
+  } else {
+    db.prepare('UPDATE companies SET profile_id = COALESCE(profile_id, ?) WHERE id = ?').run(currentProfileId(), id);
+    clearCompanyLinks(id);
+  }
   return getCompanyById(id)!;
 }
 
 export function deleteCompany(id: string): boolean {
   const existing = getCompanyById(id);
+  if (!existing) return false;
+  // A JV partner other profiles still use is only unlinked here; the last profile to drop it deletes it.
+  if (normalizeFirmRole(existing.firm_role) === 'jv_partner' && unlinkCompanyFromProfile(id) > 0) return true;
   const res = db.prepare('DELETE FROM companies WHERE id = ?').run(id);
   if (res.changes > 0) {
     const companyDir = resolveSafeSubdir(FIRM_VAULT_DIR, id);
@@ -176,16 +205,17 @@ function withFullItemPath(item: KnowledgeBaseItem): KnowledgeBaseItem {
 export function listKnowledgeItems(companyId?: string): KnowledgeBaseItem[] {
   const columns =
     'id, company_id, title, doc_kind, filename, local_path, mime_type, size_bytes, chunk_count, created_at';
-  const rows = companyId
-    ? db
-        .prepare(`SELECT ${columns} FROM knowledge_base_items WHERE company_id = ? ORDER BY created_at DESC`)
-        .all(companyId)
-    : db.prepare(`SELECT ${columns} FROM knowledge_base_items ORDER BY created_at DESC`).all();
+  const rows = db
+    .prepare(
+      `SELECT ${columns} FROM knowledge_base_items WHERE ${OWN}${companyId ? ' AND company_id = ?' : ''} ORDER BY created_at DESC`
+    )
+    .all(...(companyId ? [companyId] : []));
   return (rows as KnowledgeBaseItem[]).map(withFullItemPath);
 }
 
 export function getKnowledgeItemById(id: string): KnowledgeBaseItem | null {
-  const row = db.prepare('SELECT * FROM knowledge_base_items WHERE id = ?').get(id) as KnowledgeBaseItem | undefined;
+  const row = db.prepare(`SELECT * FROM knowledge_base_items WHERE id = ? AND ${OWN}`).get(id) as
+    KnowledgeBaseItem | undefined;
   return row ? withFullItemPath(row) : null;
 }
 
@@ -226,7 +256,7 @@ export function createKnowledgeItem(input: {
 export function deleteKnowledgeItem(id: string): KnowledgeBaseItem | null {
   const existing = getKnowledgeItemById(id);
   if (!existing) return null;
-  db.prepare('DELETE FROM knowledge_base_items WHERE id = ?').run(id);
+  db.prepare(`DELETE FROM knowledge_base_items WHERE id = ? AND ${OWN}`).run(id);
   return existing;
 }
 
@@ -302,6 +332,7 @@ export function listChunksForRetrieval(companyIds?: string[]): StoredKbChunk[] {
         FROM knowledge_base_chunks c
         JOIN knowledge_base_items i ON i.id = c.item_id
         WHERE c.company_id IN (${placeholders})
+          AND c.company_id IN (${VISIBLE_COMPANY_IDS_SQL})
           AND c.embedding IS NOT NULL
       `
       )
@@ -315,6 +346,7 @@ export function listChunksForRetrieval(companyIds?: string[]): StoredKbChunk[] {
       FROM knowledge_base_chunks c
       JOIN knowledge_base_items i ON i.id = c.item_id
       WHERE c.embedding IS NOT NULL
+        AND c.company_id IN (${VISIBLE_COMPANY_IDS_SQL})
     `
     )
     .all() as StoredKbChunk[];
@@ -340,7 +372,7 @@ export function listKnowledgeCards(filters?: {
   cardType?: KnowledgeCardType;
   verifiedOnly?: boolean;
 }): KnowledgeCard[] {
-  const clauses: string[] = [];
+  const clauses: string[] = [OWN];
   const params: SqlValue[] = [];
   if (filters?.companyId) {
     clauses.push('company_id = ?');
@@ -365,7 +397,8 @@ export function listKnowledgeCards(filters?: {
 }
 
 export function getKnowledgeCardById(id: string): KnowledgeCard | null {
-  const row = db.prepare('SELECT * FROM knowledge_cards WHERE id = ?').get(id) as KnowledgeCardRow | undefined;
+  const row = db.prepare(`SELECT * FROM knowledge_cards WHERE id = ? AND ${OWN}`).get(id) as
+    KnowledgeCardRow | undefined;
   return row ? parseCardRow(row) : null;
 }
 
@@ -382,6 +415,11 @@ export function upsertKnowledgeCard(input: {
   const id = input.id && input.id.trim() ? input.id.trim() : generateRecordId('card');
   const fieldsJson = JSON.stringify(input.fields ?? {});
   const verified = input.verified ? 1 : 0;
+  const stored = db.prepare('SELECT company_id FROM knowledge_cards WHERE id = ?').get(id) as
+    { company_id: string } | undefined;
+  if (!isCompanyVisible(input.company_id) || (stored && !isCompanyVisible(stored.company_id))) {
+    throw Object.assign(new Error('That company or card belongs to another profile.'), { statusCode: 404 });
+  }
   db.prepare(
     `
     INSERT INTO knowledge_cards (
@@ -412,14 +450,14 @@ export function upsertKnowledgeCard(input: {
 
 export function setKnowledgeCardVerified(id: string, verified: boolean): KnowledgeCard | null {
   const res = db
-    .prepare('UPDATE knowledge_cards SET verified = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
+    .prepare(`UPDATE knowledge_cards SET verified = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND ${OWN}`)
     .run(verified ? 1 : 0, id);
   if (res.changes === 0) return null;
   return getKnowledgeCardById(id);
 }
 
 export function deleteKnowledgeCard(id: string): boolean {
-  return db.prepare('DELETE FROM knowledge_cards WHERE id = ?').run(id).changes > 0;
+  return db.prepare(`DELETE FROM knowledge_cards WHERE id = ? AND ${OWN}`).run(id).changes > 0;
 }
 
 /**
@@ -431,6 +469,7 @@ export function getExpiringStatutoryCards(withinDays: number = 30): Array<Knowle
       `
       SELECT * FROM knowledge_cards
       WHERE card_type = 'statutory_proof'
+        AND ${OWN}
         AND valid_until IS NOT NULL
         AND TRIM(valid_until) != ''
         AND julianday(valid_until) <= julianday('now', '+' || ? || ' days')
@@ -449,44 +488,4 @@ export function getExpiringStatutoryCards(withinDays: number = 30): Array<Knowle
   });
 }
 
-// ---------------------------------------------------------------------------
-// Bid Team (Lead + JV Partners)
-// ---------------------------------------------------------------------------
-
-export function getTenderBidTeam(tenderId: string): BidTeamMember[] {
-  return db
-    .prepare(
-      `
-      SELECT bt.company_id, bt.role, c.legal_name, c.short_name
-      FROM tender_bid_teams bt
-      JOIN companies c ON c.id = bt.company_id
-      WHERE bt.tender_id = ?
-      ORDER BY CASE bt.role WHEN 'lead' THEN 0 ELSE 1 END, c.legal_name ASC
-    `
-    )
-    .all(tenderId) as BidTeamMember[];
-}
-
-export function setTenderBidTeam(
-  tenderId: string,
-  members: Array<{ company_id: string; role: 'lead' | 'jv_partner' }>
-): BidTeamMember[] {
-  const tx = db.transaction(() => {
-    for (const m of members) {
-      const exists = db.prepare('SELECT 1 FROM companies WHERE id = ?').get(m.company_id);
-      if (!exists) {
-        throw new Error(`Unknown company_id: ${m.company_id}`);
-      }
-    }
-    db.prepare('DELETE FROM tender_bid_teams WHERE tender_id = ?').run(tenderId);
-    const ins = db.prepare('INSERT INTO tender_bid_teams (tender_id, company_id, role) VALUES (?, ?, ?)');
-    for (const m of members) {
-      ins.run(tenderId, m.company_id, m.role);
-    }
-    db.prepare(
-      "UPDATE proposal_drafts SET is_stale = 1, stale_reason = 'Bid team assignment updated', updated_at = CURRENT_TIMESTAMP WHERE tender_id = ? AND status != 'submitted'"
-    ).run(tenderId);
-  });
-  tx();
-  return getTenderBidTeam(tenderId);
-}
+export { getTenderBidTeam, setTenderBidTeam } from './tenderBidTeamRepo.js';

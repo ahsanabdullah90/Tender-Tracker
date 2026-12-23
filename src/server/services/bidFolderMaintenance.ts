@@ -6,11 +6,11 @@
 import fs from 'fs';
 import path from 'path';
 import { reportIgnoredError } from '../../shared/errors.js';
-import { getAppSetting, setAppSetting } from '../db/repositories/appSettingsRepo.js';
+
 import { uniqueName } from '../domain/bidFolderNaming.js';
 import { scanMarkedFolders, writeMarker } from './bidFolderFs.js';
 import { BID_DOCS_SUBFOLDER, BID_PORTAL_SHORTCUT } from './bidFolderCopy.js';
-import { BID_FOLDER_SETTING_KEYS } from './bidFolderSettings.js';
+import { BID_FOLDER_SETTING_KEYS, getBidFolderSetting, setBidFolderSetting } from './bidFolderSettings.js';
 
 export const REMOVING_SUFFIX = '.removing';
 const MARKER_CLEAN_VERSION = '1';
@@ -27,7 +27,7 @@ function isDocsEntry(name: string): boolean {
  * the operator's tender.md and Executive Summary). Marker writes only. Returns the number of markers rewritten.
  */
 export function cleanCopiedEntriesOnce(root: string): number {
-  if (getAppSetting(BID_FOLDER_SETTING_KEYS.markersCleaned) === MARKER_CLEAN_VERSION) return 0;
+  if (getBidFolderSetting(BID_FOLDER_SETTING_KEYS.markersCleaned) === MARKER_CLEAN_VERSION) return 0;
   let rewritten = 0;
   for (const { dir, marker } of scanMarkedFolders(root)) {
     const kept = marker.copied.filter(c => typeof c?.name === 'string' && isDocsEntry(c.name));
@@ -35,7 +35,7 @@ export function cleanCopiedEntriesOnce(root: string): number {
     writeMarker(dir, { ...marker, copied: kept });
     rewritten++;
   }
-  setAppSetting(BID_FOLDER_SETTING_KEYS.markersCleaned, MARKER_CLEAN_VERSION);
+  setBidFolderSetting(BID_FOLDER_SETTING_KEYS.markersCleaned, MARKER_CLEAN_VERSION);
   return rewritten;
 }
 
