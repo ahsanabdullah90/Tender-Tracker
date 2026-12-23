@@ -19,6 +19,7 @@ Last updated: 2026-12-21 (version 1.9.0)
 
 - **P-0 (Profiles survey, 23 Dec):** merged 2026-12-23: read-only list of every query, route and screen that touches per-profile data (`docs/plans/2026-12-23-p0-profiles-survey.md`); P-1 to P-5 wait for Ahsan's approval.
 
+- **P4-8 (keyword history, merged 2026-12-23):** every keyword change is recorded (a test stops scripts skipping it) and the missing 17 Dec 06:45 change is now in Recent changes, without Undo.
 - **P4-4 (.xlsx draft export button, merged 2026-12-23):** already working since S-2/S-3; a test now guards it.
 - **DR-5 (start-up document self-check, 20 Dec):** merged 2026-12-20, live after a restart: after an update, open tenders with failed, blocked or not-published documents are queued once at start-up.
 - **DR-3 (daily document retries, 20 Dec):** merged 2026-12-20, live after a restart: after the quick retries, a failed file download is tried once a day for up to 5 days while the tender is open.

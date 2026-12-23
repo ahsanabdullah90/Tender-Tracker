@@ -283,12 +283,45 @@ export function applyKeywordChanges(
   return run;
 }
 
+/**
+ * Adds a history entry for a change that was made outside the app's own save (for example by a script, before
+ * every write path recorded itself). It writes no group and re-scores nothing; each item must carry `recorded`,
+ * so the entry is listed but cannot be undone. Returns the entry id.
+ */
+export function recordKeywordHistoryEntry(entry: {
+  changedAt: string;
+  summary: string;
+  items: KeywordChangeItem[];
+  hiddenCount?: number;
+  returnedCount?: number;
+}): string {
+  if (entry.items.length === 0 || entry.items.some(i => !i.recorded)) {
+    throw new Error('A recorded keyword history entry needs at least one item, each marked recorded.');
+  }
+  const id = generateRecordId('kwchange');
+  db.prepare(
+    `INSERT INTO keyword_changes (id, changed_at, source, summary, changes_json, hidden_count, returned_count)
+     VALUES (?, ?, 'import', ?, ?, ?, ?)`
+  ).run(
+    id,
+    entry.changedAt,
+    entry.summary,
+    JSON.stringify(entry.items),
+    entry.hiddenCount ?? 0,
+    entry.returnedCount ?? 0
+  );
+  return id;
+}
+
 const touchedIds = (row: KeywordChangeRow) =>
   safeJsonParse<KeywordChangeItem[]>(row.changes_json, []).map(i => i.trackId);
 
 /** Newest first. `canUndo` is false once undone, for an undo entry, or when a later change touched the same group. */
 export function listKeywordChanges(limit = 30): KeywordChangeEntry[] {
-  const rows = db.prepare('SELECT * FROM keyword_changes ORDER BY rowid DESC').all() as KeywordChangeRow[];
+  // By time, so an entry recorded afterwards for an earlier change sits in its true place.
+  const rows = db
+    .prepare('SELECT * FROM keyword_changes ORDER BY changed_at DESC, rowid DESC')
+    .all() as KeywordChangeRow[];
   const touchedLater = new Set<string>();
   const entries: KeywordChangeEntry[] = [];
   for (const row of rows) {
@@ -303,7 +336,7 @@ export function listKeywordChanges(limit = 30): KeywordChangeEntry[] {
       hidden_count: row.hidden_count,
       returned_count: row.returned_count,
       undone_at: row.undone_at,
-      canUndo: live && changes.every(c => !touchedLater.has(c.trackId))
+      canUndo: live && changes.every(c => !c.recorded && !touchedLater.has(c.trackId))
     });
     if (live) for (const id of touchedIds(row)) touchedLater.add(id);
   }
@@ -321,6 +354,9 @@ export function undoKeywordChange(id: string): Promise<KeywordChangeResult> {
     const entry = listKeywordChanges(KEYWORD_HISTORY_KEEP).find(e => e.id === id);
     if (!entry) throw new KeywordChangeError('That keyword change is no longer in the history.', 404);
     if (entry.undone_at) throw new KeywordChangeError('That keyword change was already undone.', 409);
+    if (entry.changes.some(c => c.recorded)) {
+      throw new KeywordChangeError('That entry was recorded afterwards and cannot be undone.', 409);
+    }
     if (!entry.canUndo) throw new KeywordChangeError('A later change to the same domain has to be undone first.', 409);
     return entry;
   };
