@@ -1,0 +1,21 @@
+{
+  "id": "2026-12-23-0957-claude-p-4a-per-profile-m-r-and-25m-rul",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "P-4a per-profile M&R and 25M rules, fit spend warning, P2D-1/P2D-2",
+  "branch": "w2/p-4a",
+  "worktree": ".worktrees/w2-p-4a",
+  "areas": [
+    "src/server/domain/tenderExclusions.ts",
+    "src/server/db/repositories/exclusionSweepRepo.ts",
+    "src/server/db/repositories/aiUsageRepo.ts",
+    "src/shared/profileRules.ts",
+    "src/shared/profileSpend.ts",
+    "src/client/components/sources/AiSettingsPanel.tsx"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-23T09:57:31Z",
+  "heartbeatAt": "2026-12-23T09:57:31Z",
+  "link": "",
+  "takenOverFrom": null
+}
