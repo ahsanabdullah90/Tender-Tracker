@@ -11,6 +11,7 @@ import type {
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { fileToBase64 } from '../../utils/format';
 import { useLatestRef } from '../../utils/hooks';
+import { useProfiles } from '../shell/profile/ProfileProvider';
 import { DuplicateCardsReview } from './vault/DuplicateCardsReview';
 import { VerifiedFactsPanel } from './vault/VerifiedFactsPanel';
 
@@ -178,6 +179,19 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
       setMessage(err?.message || 'Could not save company.');
     } finally {
       setSavingCompany(false);
+    }
+  };
+
+  // A JV partner can also be used in another profile (P-4b); an own firm stays with one profile.
+  const { profiles, activeId } = useProfiles();
+  const otherProfiles = profiles.filter(p => p.id !== activeId).map(p => ({ id: p.id, name: p.name }));
+  const handleShareCompany = async (company: CompanyProfile, profileId: string) => {
+    try {
+      await apiMutate(`/api/vault/companies/${company.id}/share`, 'POST', { profile_id: profileId });
+      const target = otherProfiles.find(p => p.id === profileId)?.name ?? 'the other profile';
+      setMessage(`"${company.short_name}" is now also used in ${target}.`);
+    } catch {
+      setMessage('Could not share that company with the other profile.');
     }
   };
 
@@ -373,6 +387,8 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
             onSelect={setSelectedCompanyId}
             onEdit={openEditCompany}
             onDelete={c => setConfirmDelete({ kind: 'company', id: c.id, label: c.short_name || c.legal_name })}
+            otherProfiles={otherProfiles}
+            onShare={handleShareCompany}
           />
 
           {/* 2. Reference Documents (Layer 1 & RAG Chunks) */}

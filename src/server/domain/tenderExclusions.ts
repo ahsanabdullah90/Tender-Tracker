@@ -4,8 +4,7 @@
  * Filtered out list with their own reason, so the operator can still bring one back.
  */
 
-/** Tenders at or below this estimated value (PKR) are filtered out. */
-const MIN_TENDER_VALUE_PKR = 25_000_000;
+import { DEFAULT_PROFILE_RULES, type ProfileRules } from '../../shared/profileAdmin.js';
 
 /** Fixed conversion for USD estimates (World Bank, UNDP), rounded down on purpose. */
 const USD_TO_PKR = 280;
@@ -87,14 +86,43 @@ function formatPkrMillions(value: number): string {
   return `PKR ${millions >= 10 ? Math.round(millions) : Math.round(millions * 10) / 10}M`;
 }
 
-/** Whether a listing falls under the operator's exclusions; null when it does not. */
-export function checkTenderExclusion(item: { title: string; estimatedValue?: string | null }): TenderExclusion | null {
-  if (isRepairMaintenanceTitle(item.title)) {
+/**
+ * Whether a listing falls under one profile's exclusions (P-4a: each profile has its own rules); null when it does
+ * not. Without `rules` the defaults apply (M&R on, PKR 25M), which is what Profile 1 has always had.
+ */
+export function checkTenderExclusion(
+  item: { title: string; estimatedValue?: string | null },
+  rules: ProfileRules = DEFAULT_PROFILE_RULES
+): TenderExclusion | null {
+  if (rules.excludeRepairMaintenance && isRepairMaintenanceTitle(item.title)) {
     return { reason: 'repair_maintenance', detail: 'Repair or maintenance work (M&R)' };
   }
+  const floor = rules.minTenderValuePkr;
   const value = parseTenderValuePkr(item.estimatedValue);
-  if (value !== null && value <= MIN_TENDER_VALUE_PKR) {
-    return { reason: 'under_value', detail: `Estimated ${formatPkrMillions(value)}, at or below PKR 25M` };
+  if (floor > 0 && value !== null && value <= floor) {
+    return {
+      reason: 'under_value',
+      detail: `Estimated ${formatPkrMillions(value)}, at or below ${formatPkrMillions(floor)}`
+    };
   }
   return null;
+}
+
+/**
+ * The shared listing is excluded only when EVERY profile in `rulesList` excludes it (R-0 section 4: a listing one
+ * profile still wants is kept, and the profiles that exclude it simply do not get it). Returns the first profile's
+ * reason; null when at least one profile keeps it or there are no rules.
+ */
+export function checkExclusionForAllProfiles(
+  item: { title: string; estimatedValue?: string | null },
+  rulesList: readonly ProfileRules[]
+): TenderExclusion | null {
+  if (rulesList.length === 0) return checkTenderExclusion(item);
+  let first: TenderExclusion | null = null;
+  for (const rules of rulesList) {
+    const hit = checkTenderExclusion(item, rules);
+    if (!hit) return null;
+    first ??= hit;
+  }
+  return first;
 }

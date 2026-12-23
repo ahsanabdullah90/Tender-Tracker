@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
+import { ProfileProvider } from './components/shell/profile/ProfileProvider';
 import { applyDisplaySize, readDisplaySize } from './displaySize';
 import './index.css';
 
@@ -70,6 +71,8 @@ applyDisplaySize(readDisplaySize());
 
 createRoot(document.getElementById('root')!).render(
   <AppErrorBoundary>
-    <App />
+    <ProfileProvider>
+      <App />
+    </ProfileProvider>
   </AppErrorBoundary>
 );

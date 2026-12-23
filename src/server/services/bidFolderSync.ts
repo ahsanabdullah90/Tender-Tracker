@@ -36,11 +36,11 @@ import {
 import {
   addListing,
   detachListing,
-  findFolderProblems,
   findSameOpportunity,
+  folderDetails,
   listCandidateFolders,
   otherListingIds,
-  suggestSameOpportunity
+  summarizeFolders
 } from './bidFolderListings.js';
 import { BID_DOCS_SUBFOLDER, BID_PORTAL_SHORTCUT, copyBidDocuments, createBidFolder } from './bidFolderCopy.js';
 import { appendRemovalLog, BID_FOLDER_LOG, flushRemovalLog } from './bidFolderLog.js';
@@ -465,13 +465,7 @@ export class BidFolderSync {
     else status = this.setStatus(tenderId, 'none', null);
     const where = status.path ?? folder;
     if (!where) return status;
-    const tender = this.ports.getTender(tenderId);
-    return {
-      ...status,
-      ownFiles: countOwnFiles(where, BID_DOCS_SUBFOLDER, BID_PORTAL_SHORTCUT),
-      sharedWith: otherListingIds(where, tenderId).length,
-      suggestion: tender ? suggestSameOpportunity(settings.root, tender, where) : null
-    };
+    return { ...status, ...folderDetails(settings.root, where, tenderId, this.ports.getTender(tenderId)) };
   }
 
   /** Existing opportunity folders this bid could use ("Use an existing opportunity folder"). */
@@ -493,15 +487,7 @@ export class BidFolderSync {
   summary(): BidFolderSummary {
     const settings = getBidFolderSettings();
     const errors = Array.from(this.statuses.values()).filter(s => s.state === 'error' || s.state === 'mismatch');
-    const problems = settings.enabled && settings.rootExists ? findFolderProblems(settings.root) : null;
-    return {
-      settings,
-      folders: settings.enabled ? new Set(findMarkedFolders(settings.root).values()).size : 0,
-      pending: getPending().length,
-      errors,
-      misplaced: problems?.misplaced ?? [],
-      duplicates: problems?.duplicates ?? []
-    };
+    return summarizeFolders(settings, errors, getPending().length);
   }
 }
 

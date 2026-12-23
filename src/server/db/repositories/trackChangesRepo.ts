@@ -251,8 +251,8 @@ export function applyKeywordChanges(
       if (items.length > 0) {
         changeId = generateRecordId('kwchange');
         db.prepare(
-          `INSERT INTO keyword_changes (id, changed_at, source, summary, changes_json, hidden_count, returned_count)
-           VALUES (?, ?, ?, ?, ?, 0, 0)`
+          `INSERT INTO keyword_changes (id, changed_at, source, summary, changes_json, hidden_count, returned_count, profile_id)
+           VALUES (?, ?, ?, ?, ?, 0, 0, active_profile())`
         ).run(
           changeId,
           new Date().toISOString(),
@@ -261,8 +261,8 @@ export function applyKeywordChanges(
           JSON.stringify(items)
         );
         db.prepare(
-          `DELETE FROM keyword_changes WHERE rowid NOT IN (
-             SELECT rowid FROM keyword_changes ORDER BY rowid DESC LIMIT ${KEYWORD_HISTORY_KEEP}
+          `DELETE FROM keyword_changes WHERE ${OWN_HISTORY_SQL} AND rowid NOT IN (
+             SELECT rowid FROM keyword_changes WHERE ${OWN_HISTORY_SQL} ORDER BY rowid DESC LIMIT ${KEYWORD_HISTORY_KEEP}
            )`
         ).run();
       }
@@ -300,8 +300,8 @@ export function recordKeywordHistoryEntry(entry: {
   }
   const id = generateRecordId('kwchange');
   db.prepare(
-    `INSERT INTO keyword_changes (id, changed_at, source, summary, changes_json, hidden_count, returned_count)
-     VALUES (?, ?, 'import', ?, ?, ?, ?)`
+    `INSERT INTO keyword_changes (id, changed_at, source, summary, changes_json, hidden_count, returned_count, profile_id)
+     VALUES (?, ?, 'import', ?, ?, ?, ?, active_profile())`
   ).run(
     id,
     entry.changedAt,
@@ -316,11 +316,14 @@ export function recordKeywordHistoryEntry(entry: {
 const touchedIds = (row: KeywordChangeRow) =>
   safeJsonParse<KeywordChangeItem[]>(row.changes_json, []).map(i => i.trackId);
 
+/** Each profile keeps its own keyword history (R-0): only the active profile's entries are listed, undone and pruned. */
+const OWN_HISTORY_SQL = 'COALESCE(profile_id, (SELECT id FROM profiles WHERE is_default = 1)) = active_profile()';
+
 /** Newest first. `canUndo` is false once undone, for an undo entry, or when a later change touched the same group. */
 export function listKeywordChanges(limit = 30): KeywordChangeEntry[] {
   // By time, so an entry recorded afterwards for an earlier change sits in its true place.
   const rows = db
-    .prepare('SELECT * FROM keyword_changes ORDER BY changed_at DESC, rowid DESC')
+    .prepare(`SELECT * FROM keyword_changes WHERE ${OWN_HISTORY_SQL} ORDER BY changed_at DESC, rowid DESC`)
     .all() as KeywordChangeRow[];
   const touchedLater = new Set<string>();
   const entries: KeywordChangeEntry[] = [];
@@ -379,7 +382,11 @@ export function undoKeywordChange(id: string): Promise<KeywordChangeResult> {
       findUndoable();
     },
     alsoInTransaction: () => {
-      db.prepare('UPDATE keyword_changes SET undone_at = ? WHERE id = ?').run(new Date().toISOString(), id);
+      // Only this profile's own history entry can be marked undone (P4A-2).
+      db.prepare(`UPDATE keyword_changes SET undone_at = ? WHERE id = ? AND ${OWN_HISTORY_SQL}`).run(
+        new Date().toISOString(),
+        id
+      );
     }
   });
 }

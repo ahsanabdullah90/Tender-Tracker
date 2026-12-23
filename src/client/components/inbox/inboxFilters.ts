@@ -7,6 +7,7 @@ import {
   type PriorityWeights
 } from './priority';
 import { closesWithin, SOON_WINDOW_MS } from '../../utils/deadlineWindows';
+import { withProfileQuery } from '../../utils/profileContext';
 
 /** Tender and unread counts per portal, for the Inbox Portal dropdown. */
 export interface PortalSummaryItem {
@@ -194,5 +195,5 @@ export function buildInboxCsvExportUrl(f: InboxExportFilters): string {
   if (f.corrigendumOnly) params.set('corrigendumOnly', 'true');
   if (f.unreadOnly) params.set('unreadOnly', 'true');
   if (f.watchingOnly) params.set('watchingOnly', 'true');
-  return `/api/export/csv?${params.toString()}`;
+  return withProfileQuery(`/api/export/csv?${params.toString()}`);
 }

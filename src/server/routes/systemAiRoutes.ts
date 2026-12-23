@@ -34,6 +34,7 @@ import {
   type AiProviderId
 } from '../../shared/aiTools.js';
 import { extractTenderFromImage } from '../services/ocrService.js';
+import { buildFitSpendReport } from '../services/fitSpendReport.js';
 import {
   hasAnyVisionEngineConfigured,
   isAnthropicVisionAvailable,
@@ -145,6 +146,11 @@ export function registerAiRoutes(router: Router): void {
     }
     setTextAiToolModels(toolModels ?? null);
     res.json({ success: true, toolModels: getTextAiToolModels(), message: 'Feature choices saved.' });
+  });
+
+  // Each profile's fit-check spend today with a warning over $1 a day; it only reports and never stops a check (P-4a).
+  router.get('/ai/fit-spend', (_req, res) => {
+    res.json(buildFitSpendReport());
   });
 
   router.get('/ai/usage', validateQuery(aiUsageQuerySchema), (_req, res) => {

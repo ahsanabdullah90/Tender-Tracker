@@ -71,3 +71,18 @@ export function memoizeUntilWrite<T>(compute: () => T, envNames: readonly string
 }
 
 const totalChangesStmt = db.prepare('SELECT total_changes() AS n');
+
+// The back-fill flag lives here (not in profileAdminRepo) so the keyword re-score can read it without an import cycle.
+/**
+ * True while old tenders must stay out of the profile: it was added and has not yet said yes to taking them up
+ * (`pending`), or said not now (`skipped`), and a later keyword save must not take them up on its own. A profile with
+ * no flag (Profile 1) or one that said yes (`done`) is not held back.
+ */
+export function isProfileBackfillPending(profileId: string): boolean {
+  const state = getAppSetting(`profile_backfill:${profileId}`);
+  return state === 'pending' || state === 'skipped';
+}
+
+export function setProfileBackfillState(profileId: string, state: 'pending' | 'skipped' | 'done'): void {
+  setAppSetting(`profile_backfill:${profileId}`, state);
+}

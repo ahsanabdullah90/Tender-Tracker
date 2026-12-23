@@ -129,7 +129,8 @@ export function decideAwaitingScope(
     organization: tender.organization,
     description: tender.description,
     referenceNo: tender.reference_no || undefined,
-    directUrl: tender.direct_url
+    directUrl: tender.direct_url,
+    estimatedValue: tender.estimated_value
   };
   if (scope.trim()) {
     // Every profile whose groups match the document's scope gets the tender (P-2b).
