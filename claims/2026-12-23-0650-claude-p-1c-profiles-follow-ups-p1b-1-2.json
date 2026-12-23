@@ -1,0 +1,20 @@
+{
+  "id": "2026-12-23-0650-claude-p-1c-profiles-follow-ups-p1b-1-2",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "P-1c: Profiles follow-ups P1B-1/2/4 (expiry, merge, connection helper)",
+  "branch": "w1/p-1c",
+  "worktree": ".worktrees/w1-p1c",
+  "areas": [
+    "src/server/db/repositories/tenderLifecycleRepo.ts",
+    "src/server/db/repositories/tenderDedupRepo.ts",
+    "src/server/db/profileContext.ts",
+    "src/server/db/repositories/backupRepo.ts",
+    "tests/db/profile-p1c.test.ts"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-23T06:50:27Z",
+  "heartbeatAt": "2026-12-23T06:50:27Z",
+  "link": "",
+  "takenOverFrom": null
+}

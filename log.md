@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T06:50:35Z claim Claude `2026-12-23-0650-claude-p-1c-profiles-follow-ups-p1b-1-2`: P-1c: Profiles follow-ups P1B-1/2/4 (expiry, merge, connection helper) (branch w1/p-1c) [src/server/db/repositories/tenderLifecycleRepo.ts, src/server/db/repositories/tenderDedupRepo.ts, src/server/db/profileContext.ts, src/server/db/repositories/backupRepo.ts, tests/db/profile-p1c.test.ts]
 - 2026-12-23T06:23:17Z claim Claude `2026-12-23-0623-claude-merging-v2`: merging V2 (branch merge-lock) [main-merge]
 - 2026-12-23T06:20:35Z release Claude `2026-12-23-0611-claude-merging-p-1b`: merging P-1b (branch merge-lock)
 - 2026-12-23T06:20:14Z release Claude `2026-12-23-0448-claude-p-1b-profiles-stage-reads-writes`: P-1b Profiles: stage reads/writes onto per-profile state, live data copy migration (v31), check script (branch w1/p-1b) (merged into main)
