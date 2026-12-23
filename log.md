@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T07:34:59Z release Claude `2026-12-23-0712-claude-merge-lock-p-1c`: merge lock P-1c (branch merge-lock)
 - 2026-12-23T07:34:34Z release Claude `2026-12-23-0650-claude-p-1c-profiles-follow-ups-p1b-1-2`: P-1c: Profiles follow-ups P1B-1/2/4 (expiry, merge, connection helper) (branch w1/p-1c) (merged into main)
 - 2026-12-23T07:13:29Z claim Claude `2026-12-23-0713-claude-s1-compliance-matrix-tender-requ`: S1 compliance matrix (tender_requirements, extractor, Studio tab, Excel export) (branch w3/s1) [src/server/db/schemaRequirementsMigrations.ts, src/server/db/repositories/tenderRequirementsRepo.ts, src/server/domain/requirementCoverage.ts, src/server/services/compliance, src/server/routes/tenderRequirements.routes.ts, src/shared/requirementTypes.ts, src/client/components/studio/matrix, tests/unit/requirement, tests/db/tender-requirements, tests/api/tender-requirements, tests/ui/compliance-matrix]
 - 2026-12-23T07:12:15Z claim Claude `2026-12-23-0712-claude-merge-lock-p-1c`: merge lock P-1c (branch merge-lock) [main-merge]
