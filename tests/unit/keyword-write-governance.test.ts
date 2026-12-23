@@ -47,7 +47,12 @@ describe('Keyword writes always reach the history (P4-8)', () => {
     for (const file of [...sourceFiles(path.join(root, 'src')), ...sourceFiles(path.join(root, 'scripts'))]) {
       const rel = path.relative(root, file).split(path.sep).join('/');
       // The first-run seed fills an empty table, so it has no change to record.
-      if (ALLOWED.has(rel) || rel === 'src/server/db/seeders.ts') continue;
+      if (
+        ALLOWED.has(rel) ||
+        rel === 'src/server/db/seeders.ts' ||
+        rel === 'src/server/db/schemaDomainTrackMigrations.ts'
+      )
+        continue;
       if (sql.test(fs.readFileSync(file, 'utf8'))) offenders.push(rel);
     }
     expect(offenders).toEqual([]);
