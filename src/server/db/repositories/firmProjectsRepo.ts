@@ -1,5 +1,9 @@
 import { db, generateRecordId } from '../connection.js';
 import type { FirmProject, FirmProjectInput, FirmProjectRole } from '../../../shared/firmProjects.js';
+import { VISIBLE_COMPANY_IDS_SQL, isCompanyVisible } from './profileCompaniesRepo.js';
+
+/** A profile sees only the projects of its own firms and linked JV partners (P-4b). */
+const OWN = `company_id IN (${VISIBLE_COMPANY_IDS_SQL})`;
 
 /** The projects register (V1): past projects of the Vault companies, one row per confirmed project. */
 
@@ -60,20 +64,26 @@ export function listFirmProjects(companyId?: string): FirmProject[] {
   const rows = companyId
     ? db
         .prepare(
-          `SELECT * FROM firm_projects WHERE company_id = ? ORDER BY COALESCE(end_date, start_date, '') DESC, title`
+          `SELECT * FROM firm_projects WHERE ${OWN} AND company_id = ? ORDER BY COALESCE(end_date, start_date, '') DESC, title`
         )
         .all(companyId)
-    : db.prepare(`SELECT * FROM firm_projects ORDER BY COALESCE(end_date, start_date, '') DESC, title`).all();
+    : db
+        .prepare(`SELECT * FROM firm_projects WHERE ${OWN} ORDER BY COALESCE(end_date, start_date, '') DESC, title`)
+        .all();
   return rows as FirmProjectRow[];
 }
 
 export function getFirmProjectById(id: string): FirmProject | null {
-  return (db.prepare('SELECT * FROM firm_projects WHERE id = ?').get(id) as FirmProjectRow | undefined) ?? null;
+  return (
+    (db.prepare(`SELECT * FROM firm_projects WHERE id = ? AND ${OWN}`).get(id) as FirmProjectRow | undefined) ?? null
+  );
 }
 
 /** Ids of the project cards that already have a confirmed record, so the suggestions skip them. */
 export function listConfirmedSourceCardIds(): Set<string> {
-  const rows = db.prepare('SELECT source_card_id FROM firm_projects WHERE source_card_id IS NOT NULL').all() as Array<{
+  const rows = db
+    .prepare(`SELECT source_card_id FROM firm_projects WHERE source_card_id IS NOT NULL AND ${OWN}`)
+    .all() as Array<{
     source_card_id: string;
   }>;
   return new Set(rows.map(r => r.source_card_id));
@@ -81,8 +91,7 @@ export function listConfirmedSourceCardIds(): Set<string> {
 
 export function createFirmProject(input: FirmProjectInput): FirmProject {
   validate(input);
-  if (!db.prepare('SELECT 1 FROM companies WHERE id = ?').get(input.company_id))
-    throw new FirmProjectError('That company is not in the Vault.');
+  if (!isCompanyVisible(input.company_id)) throw new FirmProjectError('That company is not in the Vault.');
   if (input.source_card_id && listConfirmedSourceCardIds().has(input.source_card_id))
     throw new FirmProjectError('That project card already has a confirmed record.', 409);
   const id = generateRecordId('proj');
@@ -153,5 +162,5 @@ export function updateFirmProject(
 }
 
 export function deleteFirmProject(id: string): boolean {
-  return db.prepare('DELETE FROM firm_projects WHERE id = ?').run(id).changes > 0;
+  return db.prepare(`DELETE FROM firm_projects WHERE id = ? AND ${OWN}`).run(id).changes > 0;
 }

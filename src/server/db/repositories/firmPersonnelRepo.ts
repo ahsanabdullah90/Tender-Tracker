@@ -8,6 +8,10 @@ import {
   type PersonDegree,
   type PersonRole
 } from '../../../shared/personnelTypes.js';
+import { VISIBLE_COMPANY_IDS_SQL, isCompanyVisible } from './profileCompaniesRepo.js';
+
+/** A profile sees only the people of its own firms and linked JV partners (P-4b). */
+const OWN = `company_id IN (${VISIBLE_COMPANY_IDS_SQL})`;
 
 /** Firm Vault personnel database (V2): people and the positions they held. */
 
@@ -102,7 +106,7 @@ function rolesFor(personIds: string[]): Map<string, PersonRole[]> {
 }
 
 export function listFirmPersonnel(filters?: { companyIds?: string[]; confirmedOnly?: boolean }): FirmPerson[] {
-  const clauses: string[] = [];
+  const clauses: string[] = [OWN];
   const params: string[] = [];
   if (filters?.companyIds && filters.companyIds.length > 0) {
     clauses.push(`company_id IN (${filters.companyIds.map(() => '?').join(',')})`);
@@ -119,7 +123,7 @@ export function listFirmPersonnel(filters?: { companyIds?: string[]; confirmedOn
 }
 
 export function getFirmPersonById(id: string): FirmPerson | null {
-  const row = db.prepare('SELECT * FROM firm_personnel WHERE id = ?').get(id) as PersonRow | undefined;
+  const row = db.prepare(`SELECT * FROM firm_personnel WHERE id = ? AND ${OWN}`).get(id) as PersonRow | undefined;
   return row ? toPerson(row, rolesFor([id]).get(id) ?? []) : null;
 }
 
@@ -127,6 +131,10 @@ export function getFirmPersonById(id: string): FirmPerson | null {
 export function saveFirmPerson(input: FirmPersonInput): FirmPerson {
   const id = input.id && input.id.trim() ? input.id.trim() : generateRecordId('pers');
   const availability: PersonAvailability = PERSON_AVAILABILITIES.find(a => a === input.availability) ?? 'available';
+  const stored = db.prepare('SELECT company_id FROM firm_personnel WHERE id = ?').get(id) as
+    { company_id: string } | undefined;
+  if (!isCompanyVisible(input.company_id) || (stored && !isCompanyVisible(stored.company_id)))
+    throw Object.assign(new Error('That company or person belongs to another profile.'), { statusCode: 404 });
   const save = db.transaction(() => {
     db.prepare(
       `INSERT INTO firm_personnel (id, company_id, full_name, degrees_json, total_years, languages_json, availability,
@@ -181,7 +189,7 @@ export function saveFirmPerson(input: FirmPersonInput): FirmPerson {
 }
 
 export function setFirmPersonConfirmed(id: string, confirmed: boolean): FirmPerson | null {
-  db.prepare('UPDATE firm_personnel SET confirmed = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(
+  db.prepare(`UPDATE firm_personnel SET confirmed = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND ${OWN}`).run(
     confirmed ? 1 : 0,
     id
   );
@@ -189,5 +197,5 @@ export function setFirmPersonConfirmed(id: string, confirmed: boolean): FirmPers
 }
 
 export function deleteFirmPerson(id: string): boolean {
-  return db.prepare('DELETE FROM firm_personnel WHERE id = ?').run(id).changes > 0;
+  return db.prepare(`DELETE FROM firm_personnel WHERE id = ? AND ${OWN}`).run(id).changes > 0;
 }

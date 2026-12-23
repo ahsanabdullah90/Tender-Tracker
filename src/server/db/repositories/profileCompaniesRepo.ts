@@ -1,0 +1,41 @@
+import { db } from '../connection.js';
+import { currentProfileId } from '../profileContext.js';
+
+/**
+ * Which companies a profile can see (P-4b, R-0 section 3). An own firm belongs to one profile through
+ * `companies.profile_id` (no profile means the default profile). A JV partner is shared: its `profile_id` stays NULL
+ * and a `company_profiles` row links it to each profile that uses it. Vault documents and cards follow their company.
+ */
+const DEFAULT_PROFILE_SQL = '(SELECT id FROM profiles WHERE is_default = 1)';
+const IS_PARTNER_SQL = "COALESCE(firm_role, 'own_primary') = 'jv_partner'";
+
+/** A sub-select of the ids of the companies the active profile can see; use it as `company_id IN (${...})`. */
+export const VISIBLE_COMPANY_IDS_SQL = `SELECT id FROM companies
+  WHERE (NOT (${IS_PARTNER_SQL}) AND COALESCE(profile_id, ${DEFAULT_PROFILE_SQL}) = active_profile())
+     OR (${IS_PARTNER_SQL} AND id IN (SELECT company_id FROM company_profiles WHERE profile_id = active_profile()))`;
+
+/** True when the active profile can see this company (its own firm, or a JV partner linked to it). */
+export function isCompanyVisible(companyId: string): boolean {
+  return Boolean(db.prepare(`SELECT 1 FROM (${VISIBLE_COMPANY_IDS_SQL}) WHERE id = ?`).get(companyId));
+}
+
+/** True when the company exists at all, whichever profile it belongs to. */
+export function companyExists(companyId: string): boolean {
+  return Boolean(db.prepare('SELECT 1 FROM companies WHERE id = ?').get(companyId));
+}
+
+export function linkCompanyToProfile(companyId: string, profileId: string = currentProfileId()): void {
+  db.prepare('INSERT OR IGNORE INTO company_profiles (company_id, profile_id) VALUES (?, ?)').run(companyId, profileId);
+}
+
+/** Removes the active profile's link to a JV partner and returns how many profiles still use it. */
+export function unlinkCompanyFromProfile(companyId: string, profileId: string = currentProfileId()): number {
+  db.prepare('DELETE FROM company_profiles WHERE company_id = ? AND profile_id = ?').run(companyId, profileId);
+  return (db.prepare('SELECT COUNT(*) AS n FROM company_profiles WHERE company_id = ?').get(companyId) as { n: number })
+    .n;
+}
+
+/** Drops every link of a company (it became an own firm, or it is being deleted). */
+export function clearCompanyLinks(companyId: string): void {
+  db.prepare('DELETE FROM company_profiles WHERE company_id = ?').run(companyId);
+}
