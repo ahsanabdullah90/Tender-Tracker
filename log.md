@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T06:23:17Z claim Claude `2026-12-23-0623-claude-merging-v2`: merging V2 (branch merge-lock) [main-merge]
 - 2026-12-23T06:20:35Z release Claude `2026-12-23-0611-claude-merging-p-1b`: merging P-1b (branch merge-lock)
 - 2026-12-23T06:20:14Z release Claude `2026-12-23-0448-claude-p-1b-profiles-stage-reads-writes`: P-1b Profiles: stage reads/writes onto per-profile state, live data copy migration (v31), check script (branch w1/p-1b) (merged into main)
 - 2026-12-23T06:11:29Z claim Claude `2026-12-23-0611-claude-merging-p-1b`: merging P-1b (branch merge-lock) [main-merge]
