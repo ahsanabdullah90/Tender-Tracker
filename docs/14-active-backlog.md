@@ -10,6 +10,7 @@ This document tracks **open work and active operational monitoring**. All histor
 
 The short version of this list is the root [`STATUS.md`](../STATUS.md); keep both in step.
 
+- **V1 (23 Dec):** Projects register (`firm_projects`, schema `v31`): Vault list and form, drafts from project cards that the operator confirms one by one, best projects per RFP with reasons, TECH-2 filled from confirmed records. On branch `w2/v1`, awaiting Auditor review and merge; live after a restart (its migration runs then, after a safety copy). S4 (approved text library) follows.
 - **P-1a (23 Dec):** Profiles schema `v30` (empty tables, Profile 1 row, `profile_id` columns, shared stage helper); merged 2026-12-23. P-1b (move reads and writes, copy today's state, check script) is next and needs an Auditor review.
 
 - **P-0 (23 Dec):** Profiles survey written (`docs/plans/2026-12-23-p0-profiles-survey.md`); merged 2026-12-23. P-1 to P-5 are not built.
