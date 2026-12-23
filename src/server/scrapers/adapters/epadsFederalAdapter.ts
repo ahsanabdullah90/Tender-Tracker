@@ -19,14 +19,15 @@ function toPaUrl(href: string, base: string): string | null {
 }
 
 /**
- * The bidding document and the agency's own annexures on an embedded SBD page. The generic
+ * The bidding document and the agency's own annexures on an embedded SBD page: PDFs linked with
+ * `<a href>` and annexures shown in an `<embed src>` viewer. The generic
  * `/procurement/procurement-forms/` PDFs are the same on every tender, so they are skipped.
  */
 export function extractEpadsSbdDocuments(sbdHtml: string, sbdUrl: string): string[] {
   const $ = cheerio.load(sbdHtml);
   const urls: string[] = [];
-  $('a[href]').each((_, a) => {
-    const href = ($(a).attr('href') || '').trim();
+  $('a[href], embed[src]').each((_, a) => {
+    const href = ($(a).attr('href') || $(a).attr('src') || '').trim();
     if (!href || /\/procurement\/procurement-forms\//i.test(href)) return;
     const isBiddingDoc = /\/procurement\/(?:SBD|PQ|EOI|NIT|pre-?qualification)\/[^"']+\.pdf/i.test(href);
     const isProcurementPdf = /\/procurement\/[^"']+\.pdf/i.test(href);
@@ -50,6 +51,13 @@ function noticeText(sbdHtml: string): string {
   const $ = cheerio.load(sbdHtml);
   $('script, style, nav, header, footer, select, option').remove();
   return $('body').text().replace(/\s+/g, ' ').trim().slice(0, MAX_DETAIL_TEXT);
+}
+
+/** Text of a federal tender page that has no embedded bidding-document page (menus and jurisdiction picker left out). */
+export function epadsTenderPageText(tenderHtml: string): string {
+  const text = noticeText(tenderHtml);
+  const start = text.indexOf('Go Back');
+  return (start >= 0 && start < 1200 ? text.slice(start + 'Go Back'.length) : text).trim();
 }
 
 const EPADS_NIT_DEADLINE_PATTERNS: RegExp[] = [
@@ -94,7 +102,19 @@ export const epadsFederalAdapter: PortalAdapter = {
 
     const tenderHtml = await ctx.fetchHtml(tender.direct_url);
     const sbdUrl = extractEpadsSbdUrl(tenderHtml);
-    if (!sbdUrl) return { handled: true, checked: true, discoveredUrls: [] };
+    if (!sbdUrl) {
+      // No embedded document page (evaluation stage, item-list tenders): the portal published no files, so
+      // the page's own text is kept as the notice and the tender reads "no files published".
+      const pageText = epadsTenderPageText(tenderHtml);
+      const hasText = pageText.length >= 200;
+      return {
+        handled: true,
+        checked: true,
+        discoveredUrls: [],
+        extractedText: hasText ? pageText : undefined,
+        detailText: hasText ? pageText : undefined
+      };
+    }
     const sbdHtml = await ctx.fetchHtml(sbdUrl);
     const text = noticeText(sbdHtml);
     const deadline = text ? extractEpadsNoticeDeadline(text) : null;
