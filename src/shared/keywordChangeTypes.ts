@@ -60,6 +60,11 @@ export interface KeywordChangeItem {
   trackName: string;
   before: KeywordGroupSnapshot | null;
   after: KeywordGroupSnapshot | null;
+  /**
+   * Entered afterwards from a written record (P4-8): `before` and `after` hold only the words that were removed
+   * and added, not the whole group, so the entry is shown in the history but can never be undone.
+   */
+  recorded?: boolean;
 }
 
 /** One entry of the keyword change history. */

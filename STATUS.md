@@ -20,6 +20,7 @@ Last updated: 2026-12-21 (version 1.9.0)
 
 - **P-0 (Profiles survey, 23 Dec):** merged 2026-12-23: read-only list of every query, route and screen that touches per-profile data (`docs/plans/2026-12-23-p0-profiles-survey.md`); P-1 to P-5 wait for Ahsan's approval.
 
+- **P4-8 (keyword history, merged 2026-12-23):** every keyword change is recorded (a test stops scripts skipping it) and the missing 17 Dec 06:45 change is now in Recent changes, without Undo.
 - **P4-4 (.xlsx draft export button, merged 2026-12-23):** already working since S-2/S-3; a test now guards it.
 - **DR-5 (start-up document self-check, 20 Dec):** merged 2026-12-20, live after a restart: after an update, open tenders with failed, blocked or not-published documents are queued once at start-up.
 - **DR-3 (daily document retries, 20 Dec):** merged 2026-12-20, live after a restart: after the quick retries, a failed file download is tried once a day for up to 5 days while the tender is open.
@@ -27,6 +28,7 @@ Last updated: 2026-12-21 (version 1.9.0)
 - **B-2 (duplicate check fix, 20 Dec):** merged 2026-12-20, live after a restart: two unrelated tenders with a short generic title ("Procurement of IT Equipment") no longer merge across portals, which had put an AJK file on a BPPRA tender. Removing the wrong file from live data still needs a safety copy and the owner's yes.
 - **P4-7b (Vite security update, 20 Dec):** merged 2026-12-20: `npm audit fix` takes Vite to 8.4.4 and clears the critical advisory that kept CI red.
 
+- **Federal EPADS documents (EP-2, merged 2026-12-23, live after a restart):** the adapter also reads annexures shown in an embedded viewer, and tenders whose page has no document page now read "portal published no files" instead of "not checked yet".
 - **Contact the Support Desk (DR-6, merged 2026-12-20, live after a restart):** when the app cannot fix a document problem itself it says so in the bell, on the portal row and under the Inbox tile, with Copy details and Save problem report; the contact is set in Settings & data > General.
 
 - **Retry all missing on portal tiles (DR-4, merged 2026-12-20, live after a restart):** a button under each Inbox portal tile and on each Portals row puts that portal's failed or retrying documents back in the queue now.
