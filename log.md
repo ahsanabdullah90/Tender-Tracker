@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T09:54:17Z release Claude `2026-12-23-0953-claude-merge-lock-for-p-2d`: merge lock for P-2d (branch merge-lock)
 - 2026-12-23T09:54:02Z release Claude `2026-12-23-0937-claude-p-2d-settle-each-profile-s-fit-r`: P-2d: settle each profile's fit rescue on its own (P2C-1) (branch w1/p-2d) (merged into main)
 - 2026-12-23T09:53:50Z claim Claude `2026-12-23-0953-claude-merge-lock-for-p-2d`: merge lock for P-2d (branch merge-lock) [main-merge]
 - 2026-12-23T09:37:10Z claim Claude `2026-12-23-0937-claude-p-2d-settle-each-profile-s-fit-r`: P-2d: settle each profile's fit rescue on its own (P2C-1) (branch w1/p-2d) [src/server/db/repositories/listingFitRepo.ts, src/server/db/repositories/filteredRestoreRepo.ts, src/server/db/repositories/filteredTendersRepo.ts, src/server/db/repositories/tenderFitRepo.ts, src/server/services/tenderFit.ts, tests/db/profile-p2c.test.ts, tests/db/profile-p2d.test.ts]
