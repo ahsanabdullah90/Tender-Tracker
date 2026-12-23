@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T10:00:23Z claim Claude `2026-12-23-1000-claude-p-3-re-score-fix-per-profile`: P-3 re-score fix per profile (branch w3/p-3-rescore) [src/server/db/repositories/trackRescoreRepo.ts]
 - 2026-12-23T09:57:59Z claim Claude `2026-12-23-0957-claude-p-3-profile-switcher-add-profile`: P-3 profile switcher, Add profile dialog, Also-in tag (branch w3/p-3) [src/shared/profileAdmin.ts, src/server/db/repositories/profileAdminRepo.ts, src/server/services/profileBackfill.ts, src/server/routes/profiles.routes.ts, src/client/components/shell/profile, src/client/utils/profileContext.ts]
 - 2026-12-23T09:57:34Z claim Claude `2026-12-23-0957-claude-p-4a-per-profile-m-r-and-25m-rul`: P-4a per-profile M&R and 25M rules, fit spend warning, P2D-1/P2D-2 (branch w2/p-4a) [src/server/domain/tenderExclusions.ts, src/server/db/repositories/exclusionSweepRepo.ts, src/server/db/repositories/aiUsageRepo.ts, src/shared/profileRules.ts, src/shared/profileSpend.ts, src/client/components/sources/AiSettingsPanel.tsx]
 - 2026-12-23T09:54:17Z release Claude `2026-12-23-0953-claude-merge-lock-for-p-2d`: merge lock for P-2d (branch merge-lock)

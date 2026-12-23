@@ -1,0 +1,16 @@
+{
+  "id": "2026-12-23-1000-claude-p-3-re-score-fix-per-profile",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "P-3 re-score fix per profile",
+  "branch": "w3/p-3-rescore",
+  "worktree": ".worktrees/w3-p-3-rescore",
+  "areas": [
+    "src/server/db/repositories/trackRescoreRepo.ts"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-23T10:00:16Z",
+  "heartbeatAt": "2026-12-23T10:00:16Z",
+  "link": "",
+  "takenOverFrom": null
+}
