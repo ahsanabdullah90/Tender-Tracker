@@ -186,8 +186,12 @@ export function assignTenderToProfiles(
  * A state row nobody has worked on (P-2e): still New Opportunity, not starred, not viewed, no notes, not passed, no
  * fit check. Such a row only came from the shared insert or a migration, so letting go of it loses nothing.
  */
-export const UNTOUCHED_STATE_SQL = `stage = 'New Opportunity' AND is_starred = 0 AND viewed = 0 AND COALESCE(notes, '') = ''
-  AND passed_at IS NULL AND fit_checked_at IS NULL AND fit_review = 0 AND fit_rescued = 0`;
+export const untouchedStateSql = (alias = ''): string => {
+  const c = (name: string) => (alias ? `${alias}.${name}` : name);
+  return `${c('stage')} = 'New Opportunity' AND ${c('is_starred')} = 0 AND ${c('viewed')} = 0 AND COALESCE(${c('notes')}, '') = ''
+  AND ${c('passed_at')} IS NULL AND ${c('fit_checked_at')} IS NULL AND ${c('fit_review')} = 0 AND ${c('fit_rescued')} = 0`;
+};
+export const UNTOUCHED_STATE_SQL = untouchedStateSql();
 
 /**
  * Drops the profile's own state row when it is untouched (P-2e: a tender that stops matching a profile leaves that
