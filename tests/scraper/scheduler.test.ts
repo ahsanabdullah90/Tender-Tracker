@@ -298,7 +298,7 @@ describe('scheduler and startup watchdog', () => {
 
       const updated = db
         .prepare(
-          `SELECT closing_date, closing_date_formatted, needs_review, review_reason FROM tenders WHERE id = 't-peima-review'`
+          `SELECT closing_date, closing_date_formatted, needs_review, review_reason FROM tenders_ps AS tenders WHERE id = 't-peima-review'`
         )
         .get() as any;
       expect(updated.closing_date).toBe('2026-11-20T10:00:00.000Z');

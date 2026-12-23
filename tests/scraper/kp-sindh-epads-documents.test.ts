@@ -136,7 +136,7 @@ describe('KP and Sindh EPADS documents: old "Tender Notice" link is not a file',
       const real = tenderWith('KP real file', [dossier('Standard Bidding Document', REAL_URL, 'r4')]);
       for (const id of [noticeOnly, real]) {
         db.prepare(
-          `UPDATE tenders SET portal_id = 'kppra', direct_url = ?, pipeline_status = 'New Opportunity', doc_fetch_status = 'none' WHERE id = ?`
+          `UPDATE tenders_ps SET portal_id = 'kppra', direct_url = ?, pipeline_status = 'New Opportunity', doc_fetch_status = 'none' WHERE id = ?`
         ).run(KP_PAGE, id);
       }
       expect(backfillExistingTenderDocumentJobs()).toBe(1);

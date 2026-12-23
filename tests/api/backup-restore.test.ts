@@ -138,9 +138,9 @@ describe('Upgrade 4.1: POST /api/backups/:filename/restore', () => {
 
   it('GET /api/tenders/:id returns a Passed tender that no list shows (stand-alone detail)', async () => {
     insertTender('t-passed', 'Long closed tender');
-    db.prepare("UPDATE tenders SET pipeline_status = 'Passed', closing_date = '2025-01-01T09:00:00Z' WHERE id = ?").run(
-      't-passed'
-    );
+    db.prepare(
+      "UPDATE tenders_ps SET pipeline_status = 'Passed', closing_date = '2025-01-01T09:00:00Z' WHERE id = ?"
+    ).run('t-passed');
     const res = await request(app).get('/api/tenders/t-passed');
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ id: 't-passed', pipeline_status: 'Passed', title: 'Long closed tender' });
