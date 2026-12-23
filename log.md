@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T09:22:25Z release Claude `2026-12-23-0913-claude-merging-s2`: merging s2 (branch merge-lock) (queued while offline)
 - 2026-12-23T09:20:59Z release Claude `2026-12-23-0818-claude-s2-marking-scheme-review-proposa`: S2 marking-scheme review (proposal_marking_reviews, review service, Studio panel) (branch w3/s2) (merged into main)
 - 2026-12-23T09:13:58Z claim Claude `2026-12-23-0913-claude-merging-s2`: merging s2 (branch merge-lock) [main-merge]
 - 2026-12-23T09:08:16Z claim Claude `2026-12-23-0908-claude-p-2c-fit-check-per-profile-p2b-1`: P-2c: fit check per profile; P2B-1..3 view defaults, viewing adds no membership, digest dedupe (branch w1/p-2c) [src/server/db/profileView.ts, src/server/db/repositories/tenderFitRepo.ts, src/server/db/repositories/tendersRepo.ts, src/server/services/tenderFit.ts, src/server/services/fitProfileTuner.ts, src/server/services/profileDigest.ts, src/server/domain/tenderFit.ts, src/server/routes/tenderFitRoutes.ts, tests/db/profile-p2c.test.ts]
