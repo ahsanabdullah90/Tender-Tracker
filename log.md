@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T06:11:29Z claim Claude `2026-12-23-0611-claude-merging-p-1b`: merging P-1b (branch merge-lock) [main-merge]
 - 2026-12-23T06:08:30Z release Claude `2026-12-23-0513-claude-merging-v2`: merging V2 (branch merge-lock)
 - 2026-12-23T05:24:03Z release Claude `2026-12-23-0521-claude-na-1-npm-audit-fix-8-high-adviso`: NA-1 npm audit fix (8 high advisories) (branch w2/na-1)
 - 2026-12-23T05:21:50Z claim Claude `2026-12-23-0521-claude-na-1-npm-audit-fix-8-high-adviso`: NA-1 npm audit fix (8 high advisories) (branch w2/na-1) [package.json, package-lock.json]
