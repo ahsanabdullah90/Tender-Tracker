@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T04:47:42Z release Claude `2026-12-23-0447-claude-v1-design-doc-projects-register`: V1 design doc (projects register) (branch w2/v1)
 - 2026-12-23T04:47:34Z claim Claude `2026-12-23-0447-claude-v2-personnel-database-matcher-te`: V2 personnel database, matcher, TECH-5/6 fill (new files only until the last commit) (branch w3/v2) [src/server/db/schemaPersonnelMigrations.ts, src/server/db/repositories/firmPersonnelRepo.ts, src/server/db/repositories/tenderKeyPositionsRepo.ts, src/server/domain/personnelMatcher.ts, src/server/domain/personnelDrafts.ts, src/server/services/personnel, src/server/routes/firmPersonnel.routes.ts, src/shared/personnelTypes.ts, src/client/components/sources/vault/personnel, src/client/components/inbox/keyPositions, tests/unit/personnel, tests/db/firm-personnel, tests/api/firm-personnel, tests/ui/personnel]
 - 2026-12-23T04:47:29Z release Claude `2026-12-23-0444-claude-p-1b-profiles-stage-reads-writes`: P-1b Profiles: stage reads/writes onto per-profile state, live data copy migration (v31), check script (branch w1/p-1b)
 - 2026-12-23T04:47:18Z claim Claude `2026-12-23-0447-claude-v1-design-doc-projects-register`: V1 design doc (projects register) (branch w2/v1) [docs/plans/2026-12-23-v1-projects-register.md]
