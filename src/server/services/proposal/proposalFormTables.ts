@@ -112,14 +112,19 @@ function teamCvTable(
   if (teamRows.length > 0) {
     return {
       columns,
-      rows: teamRows.map((r, idx) => [
-        String(idx + 1),
-        orAction(r.full_name, `person for ${r.position}`),
-        r.position,
-        r.full_name ? orAction(r.qualification, 'highest qualification') : '',
-        r.full_name ? orAction(r.experience, 'experience') : '',
-        r.full_name ? memberLabel(membersById.get(r.company_id), r.company_id) : ''
-      ])
+      rows: teamRows.map((r, idx) => {
+        // A person who does not fully meet the position stays visible with the shortfall spelled out.
+        const check = r.full_name && r.flags.length > 0 ? ` [CHECK: ${r.flags.join('; ')}]` : '';
+        const member = membersById.get(r.company_id);
+        return [
+          String(idx + 1),
+          orAction(r.full_name, `person for ${r.position}`),
+          r.position,
+          r.full_name ? orAction(r.qualification, 'highest qualification') : '',
+          r.full_name ? `${orAction(r.experience, 'experience')}${check}` : '',
+          r.full_name ? (member ? memberLabel(member, r.company_id) : r.company_name) : ''
+        ];
+      })
     };
   }
   const cvs = cards.filter(c => c.card_type === 'personnel_cv');

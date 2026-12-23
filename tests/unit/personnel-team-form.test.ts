@@ -46,6 +46,7 @@ describe('TECH-5/6 team table from confirmed people (V2)', () => {
         qualification: 'MSc Hydrology',
         experience: '16 years',
         company_id: 'c1',
+        company_name: 'DNK',
         flags: []
       }
     ]);
@@ -54,7 +55,15 @@ describe('TECH-5/6 team table from confirmed people (V2)', () => {
 
   it('shows an explicit action-required cell for a position nobody fits', () => {
     const t = table([
-      { position: 'Hydrologist', full_name: '', qualification: '', experience: '', company_id: '', flags: ['gap'] }
+      {
+        position: 'Hydrologist',
+        full_name: '',
+        qualification: '',
+        experience: '',
+        company_id: '',
+        company_name: '',
+        flags: ['gap']
+      }
     ]);
     expect(t.rows[0][1]).toBe('[ACTION REQUIRED: person for Hydrologist]');
     expect(t.rows[0][2]).toBe('Hydrologist');
@@ -64,10 +73,56 @@ describe('TECH-5/6 team table from confirmed people (V2)', () => {
 
   it('flags a matched person whose qualification or experience is blank', () => {
     const t = table([
-      { position: 'Expert', full_name: 'Omar', qualification: '', experience: '', company_id: 'c1', flags: [] }
+      {
+        position: 'Expert',
+        full_name: 'Omar',
+        qualification: '',
+        experience: '',
+        company_id: 'c1',
+        company_name: 'DNK',
+        flags: []
+      }
     ]);
     expect(t.rows[0][3]).toBe('[ACTION REQUIRED: highest qualification]');
     expect(t.rows[0][4]).toBe('[ACTION REQUIRED: experience]');
+  });
+
+  it('shows the shortfall of a person who does not fully meet the position (V2-1)', () => {
+    const t = table([
+      {
+        position: 'Hydrologist',
+        full_name: 'Omar',
+        qualification: 'MSc',
+        experience: '8 years',
+        company_id: 'c1',
+        company_name: 'DNK',
+        flags: ['8 years, needs 10']
+      }
+    ]);
+    expect(t.rows[0][1]).toBe('Omar');
+    expect(t.rows[0][4]).toBe('8 years [CHECK: 8 years, needs 10]');
+  });
+
+  it('prints the firm name, never a raw id, when the firm is not on the bid team', () => {
+    const t = buildPrescribedFormTables({
+      packType: 'pack3_technical',
+      forms: [form],
+      members: [],
+      cards: [],
+      teamCvRows: [
+        {
+          position: 'Expert',
+          full_name: 'Sana',
+          qualification: 'BSc',
+          experience: '12 years',
+          company_id: 'comp_abc123',
+          company_name: 'DNK Education',
+          flags: []
+        }
+      ]
+    }).find(x => x.template === 'team_cvs')!;
+    expect(t.rows[0][5]).toBe('DNK Education');
+    expect(t.rows[0].join(' ')).not.toContain('comp_abc123');
   });
 
   it('keeps using verified CV cards when no key positions are saved', () => {

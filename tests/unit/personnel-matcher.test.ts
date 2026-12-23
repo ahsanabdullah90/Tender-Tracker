@@ -44,6 +44,10 @@ const role = (title: string) => ({
 describe('degree and years reading', () => {
   it('reads the degree level from CV wording', () => {
     expect(degreeLevelFromText('PhD in Hydrology')).toBe('phd');
+    // Software names are not degrees (V2-5)
+    expect(degreeLevelFromText('MS Office')).toBe('none');
+    expect(degreeLevelFromText('Certificate in MS-Excel and MS Project')).toBe('none');
+    expect(degreeLevelFromText('MS Civil Engineering')).toBe('masters');
     expect(degreeLevelFromText('M.Sc. Environmental Engineering')).toBe('masters');
     expect(degreeLevelFromText('MBA')).toBe('masters');
     expect(degreeLevelFromText('B.E. Civil Engineering')).toBe('bachelors');

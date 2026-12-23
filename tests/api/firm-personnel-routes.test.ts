@@ -172,6 +172,28 @@ describe('Firm Vault personnel database (V2)', () => {
     });
     expect(rows[1].full_name).toBe('');
     expect(rows[1].flags.length).toBeGreaterThan(0);
+    expect(rows[0].company_name).toBe('DNK');
+  });
+
+  it('with no bid team, considers only the Primary company people and names the firm (V2-2)', async () => {
+    const sister = upsertCompany({
+      legal_name: 'Sister Consulting',
+      short_name: 'Sister',
+      firm_role: 'own_sister'
+    } as Parameters<typeof upsertCompany>[0]).id;
+    await request(app)
+      .post('/api/personnel')
+      .send(body({ full_name: 'Primary Person' }));
+    await request(app)
+      .post('/api/personnel')
+      .send(body({ company_id: sister, full_name: 'Sister Person' }));
+    await request(app)
+      .put(`/api/personnel/tender/${TENDER}/key-positions`)
+      .send({ positions: [{ title: 'Team Leader' }, { title: 'Expert' }] });
+    const rows = buildTeamCvRows(TENDER);
+    expect(rows.map(r => r.full_name)).toEqual(['Primary Person', '']);
+    expect(rows[0].company_name).toBe('DNK');
+    expect(rows[0].company_id).toBe(companyId);
   });
 });
 

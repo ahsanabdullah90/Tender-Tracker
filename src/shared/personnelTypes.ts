@@ -141,6 +141,9 @@ export interface TeamCvRow {
   qualification: string;
   experience: string;
   company_id: string;
+  /** The firm's short or legal name, so the form never prints a raw id. */
+  company_name: string;
+  /** Plain reasons the assigned person (or nobody) falls short, e.g. "8 years, needs 10". */
   flags: string[];
 }
 

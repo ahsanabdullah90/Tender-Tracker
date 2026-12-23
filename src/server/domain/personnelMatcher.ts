@@ -24,7 +24,14 @@ export function degreeRank(level: DegreeLevel): number {
 
 /** Reads the degree level from text such as "MSc Environmental Engineering" or "B.E. Civil". */
 export function degreeLevelFromText(text: string | null | undefined): DegreeLevel {
-  const t = ` ${(text ?? '').toLowerCase().replace(/[.]/g, '')} `;
+  // "MS Office" and similar software names are not degrees ("ms", "ma", "me", "be" are also degree codes).
+  const t = ` ${(text ?? '')
+    .toLowerCase()
+    .replace(/[.]/g, '')
+    .replace(
+      /\b(?:ms|ma|me|be|ba|bs)[\s-]+(?:office|excel|word|project|access|outlook|sql|teams|powerpoint|visio|dynamics|windows|dos|paint|publisher)\b/g,
+      ' '
+    )} `;
   if (/\b(phd|doctorate|doctoral|dphil)\b/.test(t)) return 'phd';
   if (/\b(msc|ms|mphil|ma|mba|me|mtech|mcom|llm|mpa|masters?|post[- ]?graduate)\b/.test(t)) return 'masters';
   if (/\b(bsc|bs|be|beng|ba|bba|btech|bcom|llb|bachelors?|bachelor's|undergraduate|honou?rs)\b/.test(t)) {
