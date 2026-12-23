@@ -260,7 +260,7 @@ export function getFailedSppraTendersNeedingPublishedDocDiscovery(
     .prepare(
       `
     SELECT t.id, t.direct_url
-    FROM tenders t
+    FROM tenders_ps t
     WHERE t.portal_id = 'sppra'
       AND t.direct_url LIKE '%pdid=%'
       AND t.pipeline_status != 'Passed'

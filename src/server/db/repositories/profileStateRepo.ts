@@ -120,6 +120,11 @@ export function passedInEveryProfileSql(alias = 'tenders'): string {
          OR COALESCE(${alias}.pipeline_status, '') = 'Passed'))`;
 }
 
+/** SQL for the latest time any profile passed the tender (retention waits for the last one), else the shared `passed_at`. */
+export function lastPassedAtSql(alias = 'tenders'): string {
+  return `COALESCE((SELECT MAX(s.passed_at) FROM tender_profile_state s WHERE s.tender_id = ${alias}.id), ${alias}.passed_at)`;
+}
+
 /** True when the tender exists and is not Passed in every profile that has it. */
 export function isActiveInAnyProfile(tenderId: string, database: Database.Database = db): boolean {
   const row = database

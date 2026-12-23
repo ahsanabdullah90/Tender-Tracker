@@ -10,7 +10,8 @@ This document tracks **open work and active operational monitoring**. All histor
 
 The short version of this list is the root [`STATUS.md`](../STATUS.md); keep both in step.
 
-- **P-1a (23 Dec):** Profiles schema `v30` (empty tables, Profile 1 row, `profile_id` columns, shared stage helper); merged 2026-12-23. P-1b (move reads and writes, copy today's state, check script) is next and needs an Auditor review.
+- **P-1b (23 Dec):** Profiles data move on branch `w1/p-1b`, awaiting Auditor review and merge: schema `v31` copies today's state into Profile 1 (count check aborts on a mismatch), reads and writes go through the `tenders_ps` view, retention and the sweeps look at every profile; live data moves at the first restart after a safety copy. Key positions join the duplicate merge once V2 is merged.
+- **P-1a (23 Dec):** Profiles schema `v30` (empty tables, Profile 1 row, `profile_id` columns, shared stage helper); merged 2026-12-23.
 
 - **P-0 (23 Dec):** Profiles survey written (`docs/plans/2026-12-23-p0-profiles-survey.md`); merged 2026-12-23. P-1 to P-5 are not built.
 

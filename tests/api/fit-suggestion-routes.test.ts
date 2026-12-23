@@ -22,8 +22,11 @@ describe('Fit line-of-work suggestion routes', () => {
       based_on_decision_count: 6
     });
   const checkedAt = () =>
-    (db.prepare('SELECT fit_checked_at FROM tenders WHERE id = ?').get(ID) as { fit_checked_at: string | null })
-      .fit_checked_at;
+    (
+      db.prepare('SELECT fit_checked_at FROM tenders_ps AS tenders WHERE id = ?').get(ID) as {
+        fit_checked_at: string | null;
+      }
+    ).fit_checked_at;
 
   beforeEach(() => {
     initDatabase();

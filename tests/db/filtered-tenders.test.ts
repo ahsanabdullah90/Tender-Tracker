@@ -250,7 +250,9 @@ describe('Filtered out list (MATCH-7)', () => {
     saveDomainTrack({ name: 'LMS', positive_keywords: ['learning management system'], negative_keywords: [] });
 
     const tender = db
-      .prepare('SELECT ingestion_status, domain_tracks, matched_keywords, restored_at FROM tenders WHERE id = ?')
+      .prepare(
+        'SELECT ingestion_status, domain_tracks, matched_keywords, restored_at FROM tenders_ps AS tenders WHERE id = ?'
+      )
       .get(`${PREFIX}lms`) as Record<string, string | null>;
     expect(tender.ingestion_status).toBe('ready');
     expect(JSON.parse(tender.domain_tracks || '[]')).toEqual(['LMS']);

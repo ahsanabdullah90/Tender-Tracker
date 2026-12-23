@@ -143,7 +143,7 @@ export function recomputeOpenDocStates(database: Database.Database = db): number
   if (!docStateColumnsExist(database)) return 0;
   const ids = database
     .prepare(
-      `SELECT id FROM tenders
+      `SELECT id FROM tenders_ps AS tenders
        WHERE doc_state IS NULL
           OR (COALESCE(pipeline_status, '') != 'Passed'
               AND (closing_date IS NULL OR julianday(closing_date) >= julianday('now') - 1))`

@@ -16,6 +16,11 @@ import type { SqlValue } from '../rowTypes.js';
 
 // Duplicate detection, "Also listed on" sources and duplicate merging live in tenderDedupRepo.ts.
 export * from './tenderDedupRepo.js';
+/** A view update reports no changed rows, so callers that return "did it apply" check the tender exists. */
+function tenderRowExists(id: string): boolean {
+  return db.prepare('SELECT 1 FROM tenders WHERE id = ?').get(id) !== undefined;
+}
+
 export function setTenderIngestionStatus(id: string, status: IngestionStatus): boolean {
   return db.prepare('UPDATE tenders SET ingestion_status = ? WHERE id = ?').run(status, id).changes > 0;
 }
@@ -44,8 +49,9 @@ export function setTenderProvenance(id: string, update: TenderProvenanceUpdate):
     : update;
   const keys = allowed.filter(k => fields[k] !== undefined);
   if (keys.length === 0) return false;
-  const sql = `UPDATE tenders SET ${keys.map(k => `${k} = ?`).join(', ')} WHERE id = ?`;
-  const changed = db.prepare(sql).run(...keys.map(k => fields[k] as SqlValue), id).changes > 0;
+  const sql = `UPDATE tenders_ps SET ${keys.map(k => `${k} = ?`).join(', ')} WHERE id = ?`;
+  db.prepare(sql).run(...keys.map(k => fields[k] as SqlValue), id);
+  const changed = tenderRowExists(id);
   // The stored document state follows the fetch status (DR-1).
   if (changed && keys.includes('doc_fetch_status')) refreshTenderDocState(id);
   return changed;
@@ -53,24 +59,20 @@ export function setTenderProvenance(id: string, update: TenderProvenanceUpdate):
 
 /** Operator confirmed a flagged tender (e.g. a deadline moved earlier): clears the review flag. */
 export function clearTenderReviewFlag(id: string): boolean {
-  return (
-    db
-      .prepare(
-        `
-    UPDATE tenders SET needs_review = 0, review_reason = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?
-  `
-      )
-      .run(id).changes > 0
-  );
+  db.prepare(
+    'UPDATE tenders_ps SET needs_review = 0, review_reason = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
+  ).run(id);
+  return tenderRowExists(id);
 }
 
 /** Replaces a tender's matched tracks and keywords (document-scope re-scoring, Phase 2.5). */
 export function updateTenderTracks(id: string, tracks: string[], keywords: string[]): boolean {
-  return (
-    db
-      .prepare('UPDATE tenders SET domain_tracks = ?, matched_keywords = ? WHERE id = ?')
-      .run(JSON.stringify(tracks), JSON.stringify(Array.from(new Set(keywords))), id).changes > 0
+  db.prepare('UPDATE tenders_ps SET domain_tracks = ?, matched_keywords = ? WHERE id = ?').run(
+    JSON.stringify(tracks),
+    JSON.stringify(Array.from(new Set(keywords))),
+    id
   );
+  return tenderRowExists(id);
 }
 
 function currentClosingDate(tenderId: string): string | null {
@@ -203,16 +205,18 @@ export function setTenderTracksAndRelease(
   keywords: string[],
   matchScore: number
 ): boolean {
+  // A view update reports no changed rows, so check the tender is waiting before releasing it.
   const released =
-    db
-      .prepare(
-        `
-    UPDATE tenders SET domain_tracks = ?, matched_keywords = ?, match_score = ?, ingestion_status = 'ready',
+    db.prepare("SELECT 1 FROM tenders WHERE id = ? AND ingestion_status = 'awaiting_scope'").get(id) !== undefined;
+  if (released) {
+    db.prepare(
+      `
+    UPDATE tenders_ps SET domain_tracks = ?, matched_keywords = ?, match_score = ?, ingestion_status = 'ready',
       created_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
     WHERE id = ? AND ingestion_status = 'awaiting_scope'
   `
-      )
-      .run(JSON.stringify(tracks), JSON.stringify(Array.from(new Set(keywords))), matchScore, id).changes > 0;
+    ).run(JSON.stringify(tracks), JSON.stringify(Array.from(new Set(keywords))), matchScore, id);
+  }
   if (released) clearFilteredListing(id);
   return released;
 }
@@ -316,7 +320,7 @@ export function upsertScrapedTender(input: UpsertScrapedTenderInput): boolean {
     if (input.ingestion_status !== 'awaiting_scope') clearFilteredListing(input.id);
     db.prepare(
       `
-      UPDATE tenders SET
+      UPDATE tenders_ps SET
         canonical_id = ?, reference_no = ?, reference_norm = ?, title = ?, organization = ?, portal_id = ?, portal_name = ?, direct_url = ?,
         domain_tracks = ?, matched_keywords = ?, match_score = ?, semantic_score = ?, embedding = COALESCE(?, embedding),
         publish_date = ?, publish_date_source = ?, closing_date = ?, closing_date_formatted = ?, estimated_value = ?, location = ?,
@@ -336,6 +340,6 @@ export function upsertScrapedTender(input: UpsertScrapedTenderInput): boolean {
  */
 export function deleteStagedTender(id: string): void {
   db.prepare(
-    `DELETE FROM tenders WHERE id = ? AND ingestion_status = 'staging' AND pipeline_status = 'New Opportunity'`
+    `DELETE FROM tenders WHERE id = ? AND ingestion_status = 'staging' AND id IN (SELECT id FROM tenders_ps WHERE pipeline_status = 'New Opportunity')`
   ).run(id);
 }

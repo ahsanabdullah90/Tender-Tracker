@@ -86,7 +86,7 @@ interface RescoreAccumulator {
 
 function prepareRescoreUpdateStmt() {
   return db.prepare(`
-    UPDATE tenders
+    UPDATE tenders_ps
     SET domain_tracks = ?,
         matched_keywords = ?,
         match_score = ?,
@@ -214,9 +214,9 @@ export function reScoreTendersAgainstTracks(): RescoreResult {
   const tenders = db
     .prepare(
       `SELECT ${RESCORE_SELECT_COLUMNS}
-       FROM tenders
+       FROM tenders_ps AS tenders
        WHERE COALESCE(ingestion_status, 'ready') != 'staging'
-       ORDER BY rowid ASC`
+       ORDER BY (SELECT r.rowid FROM tenders r WHERE r.id = tenders.id) ASC`
     )
     .all() as RescoreTenderRow[];
 
@@ -276,9 +276,9 @@ async function runChunkedRescore(
     const placeholders = chunkIds.map(() => '?').join(', ');
     const selectChunkStmt = db.prepare(
       `SELECT ${RESCORE_SELECT_COLUMNS}
-       FROM tenders
+       FROM tenders_ps AS tenders
        WHERE id IN (${placeholders}) AND COALESCE(ingestion_status, 'ready') != 'staging'
-       ORDER BY rowid ASC`
+       ORDER BY (SELECT r.rowid FROM tenders r WHERE r.id = tenders.id) ASC`
     );
     const chunkTx = db.transaction((batchIds: string[]) => {
       const tenders = selectChunkStmt.all(...batchIds) as RescoreTenderRow[];

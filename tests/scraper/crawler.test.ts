@@ -1741,7 +1741,7 @@ describe('Crawler Engine & Scraper Pipeline', () => {
       };
       await processAndSaveTender({ ...item }, psebPortal(), itTracks);
       const id = getAllTenders()[0].id;
-      db.prepare(`UPDATE tenders SET pipeline_status = 'Under Review' WHERE id = ?`).run(id);
+      db.prepare(`UPDATE tenders_ps SET pipeline_status = 'Under Review' WHERE id = ?`).run(id);
 
       repoDelete([id], 'user');
       expect(db.prepare('SELECT 1 FROM deleted_tenders WHERE id = ?').get(id)).toBeDefined();

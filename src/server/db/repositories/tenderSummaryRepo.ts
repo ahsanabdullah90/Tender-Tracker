@@ -132,7 +132,7 @@ export function getTenderSummaryQueueCounts(): TenderSummaryQueueCounts {
               OR COALESCE(length(extracted_text), 0) > COALESCE(summary_source_chars, 0) * 1.2 + 200))
           ) THEN 1 ELSE 0 END
         ) AS needingSummary
-      FROM tenders
+      FROM tenders_ps AS tenders
       WHERE COALESCE(ingestion_status, 'ready') = 'ready' AND slimmed_at IS NULL
         AND COALESCE(pipeline_status, 'New Opportunity') != 'Passed'
         AND (closing_date IS NULL OR julianday(closing_date) IS NULL OR julianday(closing_date) >= julianday('now'))

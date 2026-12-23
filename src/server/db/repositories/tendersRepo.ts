@@ -85,7 +85,7 @@ export function countTenderEmbeddingsBySpace(): {
 }
 
 export function setTenderGapReport(id: string, report: unknown | null): Tender | null {
-  db.prepare('UPDATE tenders SET gap_report = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(
+  db.prepare('UPDATE tenders_ps SET gap_report = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(
     report ? JSON.stringify(report) : null,
     id
   );
@@ -168,7 +168,7 @@ export function updateTenderStatus(
 
     db.prepare(
       `
-      UPDATE tenders 
+      UPDATE tenders_ps 
       SET pipeline_status = ?, status_notes = COALESCE(?, status_notes), updated_at = CURRENT_TIMESTAMP${passedClause}
       WHERE id = ?
     `
@@ -193,7 +193,7 @@ export function toggleTenderBookmark(id: string): { success: boolean; is_bookmar
   const nextState = tender.is_bookmarked === 1 ? 0 : 1;
   db.prepare(
     `
-    UPDATE tenders 
+    UPDATE tenders_ps 
     SET is_bookmarked = ?, updated_at = CURRENT_TIMESTAMP
     WHERE id = ?
   `
@@ -203,25 +203,13 @@ export function toggleTenderBookmark(id: string): { success: boolean; is_bookmar
 }
 
 export function updateTenderNotes(id: string, notes: string): boolean {
-  const res = db
-    .prepare(
-      `
-    UPDATE tenders SET status_notes = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?
-  `
-    )
-    .run(notes, id);
-  return res.changes > 0;
+  db.prepare('UPDATE tenders_ps SET status_notes = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(notes, id);
+  return db.prepare('SELECT 1 FROM tenders WHERE id = ?').get(id) !== undefined; // a view update reports no changes
 }
 
 export function markTenderViewed(id: string, viewed: boolean = true): boolean {
-  const res = db
-    .prepare(
-      `
-    UPDATE tenders SET viewed = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?
-  `
-    )
-    .run(viewed ? 1 : 0, id);
-  return res.changes > 0;
+  db.prepare('UPDATE tenders_ps SET viewed = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(viewed ? 1 : 0, id);
+  return db.prepare('SELECT 1 FROM tenders WHERE id = ?').get(id) !== undefined; // a view update reports no changes
 }
 
 /** Pass null or an empty string to clear the date. */
@@ -461,7 +449,7 @@ export function getEarlierDeadlineReviewTenders(): EarlierDeadlineReviewRow[] {
     .prepare(
       `
     SELECT id, closing_date, deadline_source, deadline_confidence, review_reason, extracted_text
-    FROM tenders
+    FROM tenders_ps AS tenders
     WHERE needs_review = 1
       AND review_reason LIKE 'deadline_moved_earlier:%'
       AND extracted_text IS NOT NULL

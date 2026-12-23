@@ -24,7 +24,7 @@ function insertTender(id: string, fitScore: number | null, status = 'New Opportu
 }
 
 function setFit(id: string, score: number) {
-  db.prepare('UPDATE tenders SET fit_score = ?, fit_reason = ? WHERE id = ?').run(score, 'Now different', id);
+  db.prepare('UPDATE tenders_ps SET fit_score = ?, fit_reason = ? WHERE id = ?').run(score, 'Now different', id);
 }
 
 describe('triage decision fit snapshot and undo', () => {
@@ -101,7 +101,7 @@ describe('triage decision fit snapshot and undo', () => {
 
   it('prefers the decision fit_score snapshot and includes fitSector and fitWorkType in training data (2C)', () => {
     insertTender(`${PREFIX}train`, 84);
-    db.prepare(`UPDATE tenders SET fit_sector = 'Education', fit_work_type = 'Consultancy' WHERE id = ?`).run(
+    db.prepare(`UPDATE tenders_ps SET fit_sector = 'Education', fit_work_type = 'Consultancy' WHERE id = ?`).run(
       `${PREFIX}train`
     );
     recordTriageDecision(getTenderById(`${PREFIX}train`)!, 'Under Review');

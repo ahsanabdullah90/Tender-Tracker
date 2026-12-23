@@ -22,7 +22,7 @@ interface NotCheckedRow {
 export function queueNotCheckedTenders(database: Database.Database = db): number {
   const rows = database
     .prepare(
-      `SELECT id, portal_id, direct_url, attachment_urls FROM tenders
+      `SELECT id, portal_id, direct_url, attachment_urls FROM tenders_ps AS tenders
        WHERE doc_state = 'not_checked'
          AND COALESCE(pipeline_status, '') != 'Passed'
          AND COALESCE(ingestion_status, 'ready') = 'ready'
@@ -90,7 +90,7 @@ export function queueFixableTenders(
   if (getAppSetting(DOC_SELF_CHECK_KEY) === String(revision)) return 0;
   const rows = database
     .prepare(
-      `SELECT id, portal_id, direct_url, attachment_urls FROM tenders
+      `SELECT id, portal_id, direct_url, attachment_urls FROM tenders_ps AS tenders
        WHERE doc_state IN ('failed', 'portal_blocked', 'no_files_published')
          AND COALESCE(pipeline_status, '') != 'Passed'
          AND COALESCE(ingestion_status, 'ready') = 'ready'
@@ -140,7 +140,7 @@ export interface RetryMissingResult {
 export function retryMissingDocuments(portalId: string, database: Database.Database = db): RetryMissingResult {
   const rows = database
     .prepare(
-      `SELECT id, portal_id, direct_url FROM tenders
+      `SELECT id, portal_id, direct_url FROM tenders_ps AS tenders
        WHERE portal_id = ? AND doc_state IN ('failed', 'retrying')
          AND COALESCE(pipeline_status, '') != 'Passed'
          AND COALESCE(ingestion_status, 'ready') = 'ready'

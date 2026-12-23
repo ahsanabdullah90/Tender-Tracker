@@ -40,7 +40,7 @@ const SELECT_ALERTS = `
          t.title AS tender_title, t.portal_name, t.direct_url, t.pipeline_status, t.closing_date_formatted,
          t.cached_dossiers
   FROM corrigendum_logs c
-  JOIN tenders t ON t.id = c.tender_id`;
+  JOIN tenders_ps t ON t.id = c.tender_id`;
 
 function isNoticeFile(d: CachedDossier): boolean {
   return d.docType === 'corrigendum' || isCorrigendumUrlOrLabel(d.label) || isCorrigendumUrlOrLabel(d.originalName);
@@ -162,7 +162,7 @@ export function insertPendingAlert(input: NewAlertInput): string {
     JSON.stringify(input.changes),
     input.appliedAtDetection ? 1 : 0
   );
-  db.prepare('UPDATE tenders SET has_corrigendum = 1, viewed = 0 WHERE id = ?').run(input.tenderId);
+  db.prepare('UPDATE tenders_ps SET has_corrigendum = 1, viewed = 0 WHERE id = ?').run(input.tenderId);
   announceNewAlert(id, input.tenderId);
   return id;
 }
@@ -269,7 +269,7 @@ function writeCorrigendumFieldAlert(tenderId: string, changes: AlertFieldChange[
       JSON.stringify(merged),
       target.row.id
     );
-    db.prepare('UPDATE tenders SET has_corrigendum = 1, viewed = 0 WHERE id = ?').run(tenderId);
+    db.prepare('UPDATE tenders_ps SET has_corrigendum = 1, viewed = 0 WHERE id = ?').run(tenderId);
     return 'merged';
   }
 
