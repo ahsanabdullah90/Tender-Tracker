@@ -52,7 +52,9 @@ export interface EligibilityQueueCounts {
 }
 
 export function getEligibilityQueueCounts(): EligibilityQueueCounts {
-  const waiting = db.prepare(`SELECT COUNT(*) AS n FROM tenders_ps AS tenders WHERE ${CANDIDATE_WHERE}`).get() as { n: number };
+  const waiting = db.prepare(`SELECT COUNT(*) AS n FROM tenders_ps AS tenders WHERE ${CANDIDATE_WHERE}`).get() as {
+    n: number;
+  };
   const checked = db
     .prepare(
       `SELECT COUNT(*) AS checked,
