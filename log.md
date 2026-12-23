@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T08:17:27Z release Claude `2026-12-23-0801-claude-merging-s1`: merging S1 (branch merge-lock)
 - 2026-12-23T08:17:03Z release Claude `2026-12-23-0713-claude-s1-compliance-matrix-tender-requ`: S1 compliance matrix (tender_requirements, extractor, Studio tab, Excel export) (branch w3/s1) (merged into main)
 - 2026-12-23T08:02:00Z claim Claude `2026-12-23-0801-claude-merging-s1`: merging S1 (branch merge-lock) [main-merge]
 - 2026-12-23T07:59:04Z claim Claude `2026-12-23-0759-claude-p-2b-scan-matches-every-profile`: P-2b: scan matches every profile, membership, Auditor follow-ups P2A-1..6 (branch w1/p-2b) [src/server/db/profileContext.ts, src/server/db/profileView.ts, src/server/routes/profileRequest.ts, src/server/domain/profileMatching.ts, src/server/domain/trackMatcher.ts, src/server/scrapers/ingestPipeline.ts, src/server/scrapers/ingest/ingestScope.ts, src/server/scrapers/crawlerEngine.ts, src/server/db/repositories/tenderIngestRepo.ts, src/server/db/repositories/trackRulesRepo.ts, src/server/db/repositories/profileStateRepo.ts, src/server/db/repositories/tenderLifecycleRepo.ts, src/server/db/repositories/digestRepo.ts, src/server/db/repositories/systemRepo.ts, src/server/runtime/awaitingScopeRelease.ts, src/server/services/documentApply.ts, src/server/routes/scan.routes.ts, tests/db/profile-p2b.test.ts, tests/api/profile-request.test.ts]
