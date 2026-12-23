@@ -16,6 +16,7 @@ Last updated: 2026-12-21 (version 1.9.0)
 - **Agent work board:** every coding agent claims its folders before editing; two agents cannot hold the same files; mirrored to the Notion "Agents at work" table (`docs/11`).
 
 ## Planned
+- **P-1a (Profiles schema, 23 Dec):** on branch `w1/p-1a`, awaiting merge: empty profile tables, the Profile 1 row, `profile_id` columns and one shared stage helper (schema `v30`); no data moves and nothing calls the helper yet. P-1b (the data move) is next.
 
 - **P-0 (Profiles survey, 23 Dec):** merged 2026-12-23: read-only list of every query, route and screen that touches per-profile data (`docs/plans/2026-12-23-p0-profiles-survey.md`); P-1 to P-5 wait for Ahsan's approval.
 

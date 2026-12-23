@@ -40,3 +40,5 @@ export * from './repositories/alertsRepo.js';
 export * from './repositories/alertDecisionsRepo.js';
 export * from './repositories/bidChecklistRepo.js';
 export * from './repositories/bidMilestonesRepo.js';
+export * from './repositories/profilesRepo.js';
+export * from './repositories/profileStateRepo.js';

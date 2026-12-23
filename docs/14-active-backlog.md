@@ -10,6 +10,8 @@ This document tracks **open work and active operational monitoring**. All histor
 
 The short version of this list is the root [`STATUS.md`](../STATUS.md); keep both in step.
 
+- **P-1a (23 Dec):** Profiles schema `v30` (empty tables, Profile 1 row, `profile_id` columns, shared stage helper); on branch `w1/p-1a`, awaiting merge. P-1b (move reads and writes, copy today's state, check script) is next and needs an Auditor review.
+
 - **P-0 (23 Dec):** Profiles survey written (`docs/plans/2026-12-23-p0-profiles-survey.md`); merged 2026-12-23. P-1 to P-5 are not built.
 
 - **P4-4 (23 Dec):** the `.xlsx` draft export button was already fixed by S-2/S-3; a UI test now guards it; merged 2026-12-23.
