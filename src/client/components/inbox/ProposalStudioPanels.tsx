@@ -3,7 +3,7 @@ import type { ProposalDraft, Tender } from '../../../shared/types';
 import { Button, Chip, FIELD_INPUT_CLASS } from '../../ui';
 import { ProposalDraftActions } from './ProposalDraftActions';
 
-export type PromoteCardType = 'methodology_block' | 'project_credential';
+export type PromoteCardType = 'methodology_block' | 'project_credential' | 'text_block';
 
 export interface RedraftResult {
   sectionHeading: string;
@@ -90,6 +90,7 @@ export function ProposalDraftsList({
                       >
                         <option value="methodology_block">Methodology block</option>
                         <option value="project_credential">Project credential</option>
+                        <option value="text_block">Approved text (library)</option>
                       </select>
                       <Button size="sm" variant="secondary" disabled={busyPack !== null} onClick={() => onPromote(d)}>
                         {busyPack === `promote:${d.id}` ? 'Promoting…' : 'Promote to Vault'}

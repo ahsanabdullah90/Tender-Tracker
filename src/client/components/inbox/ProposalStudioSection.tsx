@@ -18,6 +18,7 @@ import {
   type PromoteCardType,
   type RedraftResult
 } from './ProposalStudioPanels';
+import { generatedMessage, promotedMessage } from './studioMessages';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { useLatestRef } from '../../utils/hooks';
 import { asErrorLike } from '../../../shared/errors.js';
@@ -156,11 +157,13 @@ export function ProposalStudioSection({ tender, onTenderUpdated }: ProposalStudi
     setBusyPack(packType);
     setMessage(null);
     try {
-      const res = await apiMutate<{ draft: ProposalDraft }>(`/api/proposals/${targetId}/generate`, 'POST', {
-        packType
-      });
+      const res = await apiMutate<{ draft: ProposalDraft; reusedBlocks?: Array<{ title: string }> }>(
+        `/api/proposals/${targetId}/generate`,
+        'POST',
+        { packType }
+      );
       if (activeTenderIdRef.current !== targetId) return;
-      setMessage(`Generated v${res.draft.version} of "${res.draft.title}".`);
+      setMessage(generatedMessage(res.draft, res.reusedBlocks));
       await load(targetId);
     } catch (errCaught) {
       const err = asErrorLike(errCaught);
@@ -246,13 +249,13 @@ export function ProposalStudioSection({ tender, onTenderUpdated }: ProposalStudi
     const targetId = tender.id;
     setBusyPack(`promote:${draft.id}`);
     try {
-      const res = await apiMutate<{ card: { title: string } }>(
+      const res = await apiMutate<{ card?: { title: string }; block?: { title: string } }>(
         `/api/proposals/drafts/${draft.id}/promote-to-vault`,
         'POST',
         { cardType: promoteCardType }
       );
       if (activeTenderIdRef.current !== targetId) return;
-      setMessage(`Promoted "${res.card.title}" to Firm Vault (unverified). Review and verify in Sources → Firm Vault.`);
+      setMessage(promotedMessage(res));
     } catch (errCaught) {
       const err = asErrorLike(errCaught);
       if (activeTenderIdRef.current === targetId) {

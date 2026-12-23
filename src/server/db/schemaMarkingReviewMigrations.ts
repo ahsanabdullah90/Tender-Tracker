@@ -7,7 +7,7 @@ import type { Migration } from './migrations.js';
  */
 export const MARKING_REVIEW_MIGRATIONS: readonly Migration[] = [
   {
-    version: 35,
+    version: 36,
     name: 'proposal_marking_reviews',
     up: database => {
       database.exec(`
