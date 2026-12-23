@@ -1,3 +1,14 @@
+import { profileHeaders, PROFILE_HEADER } from './profileContext';
+
+/** Adds the active profile's header (P-3); with none chosen the request is sent exactly as given. */
+function withProfileHeader(init?: RequestInit): RequestInit | undefined {
+  const named = profileHeaders();
+  if (!named[PROFILE_HEADER]) return init;
+  const headers = new Headers(init?.headers);
+  if (!headers.has(PROFILE_HEADER)) headers.set(PROFILE_HEADER, named[PROFILE_HEADER]);
+  return { ...init, headers };
+}
+
 export interface ApiErrorDetail {
   field: string;
   message: string;
@@ -24,7 +35,8 @@ export class ApiError extends Error {
 }
 
 export async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = init ? await fetch(url, init) : await fetch(url);
+  const sent = withProfileHeader(init);
+  const res = sent ? await fetch(url, sent) : await fetch(url);
   const data = typeof res.json === 'function' ? await res.json().catch(() => null) : null;
   if (
     !res.ok ||

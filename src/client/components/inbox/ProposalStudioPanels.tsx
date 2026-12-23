@@ -2,6 +2,7 @@ import { AlertTriangle, Check, Copy, Download, FolderUp, Sparkles } from 'lucide
 import type { ProposalDraft, Tender } from '../../../shared/types';
 import { Button, Chip, FIELD_INPUT_CLASS } from '../../ui';
 import { ProposalDraftActions } from './ProposalDraftActions';
+import { withProfileQuery } from '../../utils/profileContext';
 
 export type PromoteCardType = 'methodology_block' | 'project_credential' | 'text_block';
 
@@ -64,7 +65,7 @@ export function ProposalDraftsList({
               {d.docx_path && (
                 <>
                   <a
-                    href={`/api/proposals/drafts/${d.id}/download?kind=docx`}
+                    href={withProfileQuery(`/api/proposals/drafts/${d.id}/download?kind=docx`)}
                     className="inline-flex h-7 items-center gap-1 rounded border border-line px-2 font-semibold hover:bg-surface-2"
                   >
                     <Download className="h-3 w-3" /> .docx
@@ -74,7 +75,7 @@ export function ProposalDraftsList({
                   </Button>
                   {d.working_docx_path && (
                     <a
-                      href={`/api/proposals/drafts/${d.id}/download?kind=working`}
+                      href={withProfileQuery(`/api/proposals/drafts/${d.id}/download?kind=working`)}
                       className="inline-flex h-7 items-center gap-1 rounded border border-accent/40 bg-accent-soft px-2 font-semibold text-accent"
                     >
                       <Download className="h-3 w-3" /> -WORKING.docx
@@ -101,7 +102,7 @@ export function ProposalDraftsList({
               )}
               {d.xlsx_path && (
                 <a
-                  href={`/api/proposals/drafts/${d.id}/download?kind=xlsx`}
+                  href={withProfileQuery(`/api/proposals/drafts/${d.id}/download?kind=xlsx`)}
                   className="inline-flex h-7 items-center gap-1 rounded border border-ok/40 bg-ok-soft px-2 font-semibold text-ok"
                 >
                   <Download className="h-3 w-3" /> A4 .xlsx
@@ -237,7 +238,9 @@ export function ProposalRedraftPanel({
                 {copiedSnippet ? 'Copied' : 'Copy Markdown'}
               </Button>
               <a
-                href={`/api/proposals/${tenderId}/snippets/${encodeURIComponent(result.snippetFilename)}`}
+                href={withProfileQuery(
+                  `/api/proposals/${tenderId}/snippets/${encodeURIComponent(result.snippetFilename)}`
+                )}
                 className="inline-flex h-7 items-center gap-1 rounded border border-line bg-surface px-2 font-semibold hover:bg-surface-2"
               >
                 <Download className="h-3 w-3" /> Snippet .docx

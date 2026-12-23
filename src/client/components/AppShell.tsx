@@ -6,6 +6,7 @@ import { Button, Flyout, HIT_AREA_32_CLASS } from '../ui';
 import { useTick } from '../utils/hooks';
 import { Section, SidebarNav } from './shell/SidebarNav';
 import { ThemeSwitch } from './shell/ThemeSwitch';
+import { ProfileSwitcher } from './shell/profile/ProfileSwitcher';
 import { DocQueueIndicator, ScanDeferredNote } from './shell/DocQueueStatus';
 
 export type { Section } from './shell/SidebarNav';
@@ -187,6 +188,8 @@ export function AppShell({
           <img src="/brand/logo-mark.svg" width={28} height={28} alt="" className="h-7 w-7 shrink-0 object-contain" />
           <span className="text-sm font-bold tracking-tight">Tender Tracker</span>
         </div>
+
+        <ProfileSwitcher />
 
         <SidebarNav
           section={section}

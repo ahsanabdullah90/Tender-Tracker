@@ -244,3 +244,32 @@ export function acknowledgeCorrigendum(id: string): boolean {
     throw errCaught;
   }
 }
+
+/** Copies every keyword group of one profile to another, names kept (group names are unique per profile). P-3 "Add profile". */
+export function copyDomainTracksToProfile(fromProfileId: string, toProfileId: string): number {
+  const defaultId = getDefaultProfileId();
+  const rows = (db.prepare('SELECT * FROM domain_tracks ORDER BY name').all() as Record<string, unknown>[]).filter(
+    r => ((r.profile_id as string | null) || defaultId) === fromProfileId
+  );
+  const insert = db.prepare(
+    `INSERT INTO domain_tracks (id, name, positive_keywords, negative_keywords, buyer_keywords, required_keywords,
+       always_keep_keywords, use_common_ignore, is_active, embedding, profile_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  );
+  for (const r of rows) {
+    insert.run(
+      generateRecordId('track'),
+      r.name,
+      r.positive_keywords,
+      r.negative_keywords,
+      r.buyer_keywords ?? '[]',
+      r.required_keywords ?? '[]',
+      r.always_keep_keywords ?? '[]',
+      r.use_common_ignore ?? 0,
+      r.is_active ?? 1,
+      r.embedding ?? null,
+      toProfileId
+    );
+  }
+  return rows.length;
+}

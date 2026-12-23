@@ -4,6 +4,7 @@ import { Button, Chip } from '../../ui';
 import { apiJson } from '../../utils/apiClient';
 import { DataSection, DigestAlertCounts, Field, StorageSummary, SETTINGS_SECTIONS_CLASS } from './shared';
 import { FxRateSection, ToastAlertsSection } from './AlertSettingsSections';
+import { withProfileQuery } from '../../utils/profileContext';
 
 interface AlertsExportPanelProps {
   storage: StorageSummary | null;
@@ -86,7 +87,7 @@ export function AlertsExportPanel({ storage, onMessage, onReload }: AlertsExport
           <Button
             variant="primary"
             onClick={() => {
-              window.location.href = `/api/export/csv?scope=${scope}`;
+              window.location.href = withProfileQuery(`/api/export/csv?scope=${scope}`);
             }}
           >
             <Download className="h-4 w-4" /> Export

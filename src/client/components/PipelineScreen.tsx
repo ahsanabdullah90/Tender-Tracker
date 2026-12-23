@@ -35,6 +35,7 @@ import { STAGES, computePipelineAnalytics, stageOf } from './pipeline/pipelineMo
 import { useHydratedTender } from './pipeline/useHydratedTender';
 import { Board, PipelineSkeleton } from './pipeline/PipelineBoard';
 import { Gantt } from './pipeline/PipelineGantt';
+import { withProfileQuery } from '../utils/profileContext';
 
 type View = 'board' | 'gantt';
 
@@ -219,7 +220,7 @@ export function PipelineScreen(props: PipelineScreenProps) {
         <span className="font-mono text-sm text-ink-muted">{working.length}</span>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <LinkButton
-            href="/api/export/ics?scope=pipeline"
+            href={withProfileQuery('/api/export/ics?scope=pipeline')}
             download
             title="Download your pipeline deadlines as a calendar file (.ics)"
           >
