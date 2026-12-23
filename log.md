@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T07:58:15Z release Claude `2026-12-23-0737-claude-p-2a-profile-context-for-request`: P-2a: profile context for requests and jobs (branch w1/p-2) (merged into main)
 - 2026-12-23T07:50:12Z claim Claude `2026-12-23-0750-claude-s4-approved-text-library-content`: S4 approved text library (content_blocks) (branch w2/s4) [src/server/db/schemaContentBlocksMigrations.ts, src/server/db/repositories/contentBlocksRepo.ts, src/server/domain/contentBlocks.ts, src/server/routes/contentBlocks.routes.ts, src/shared/contentBlocks.ts, src/client/components/sources/vault/blocks]
 - 2026-12-23T07:49:40Z claim Claude `2026-12-23-0749-claude-merge-lock-p-2a`: merge lock P-2a (branch merge-lock) [main-merge]
 - 2026-12-23T07:48:57Z release Claude `2026-12-23-0735-claude-merging-v1`: merging V1 (branch merge-lock)
