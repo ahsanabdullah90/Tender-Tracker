@@ -25,8 +25,8 @@ describe('runForEachProfile', () => {
   });
 
   it('runs one after another with each profile active, and a failing profile does not stop the rest', async () => {
-    db.prepare("INSERT INTO profiles (id, name, is_default, created_at) VALUES (?, 'Two', 0, '2030-01-01')").run(P2);
-    db.prepare("INSERT INTO profiles (id, name, is_default, created_at) VALUES (?, 'Three', 0, '2030-01-02')").run(P3);
+    db.prepare("INSERT INTO profiles (id, name, is_default, created_at) VALUES (?, 'Two', 0, '2090-01-01')").run(P2);
+    db.prepare("INSERT INTO profiles (id, name, is_default, created_at) VALUES (?, 'Three', 0, '2090-01-02')").run(P3);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const order: string[] = [];
     const results = await runForEachProfile('test', async id => {
