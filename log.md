@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T04:26:05Z claim Claude `2026-12-23-0426-claude-ep-2-federal-epads-embedded-anne`: EP-2 federal EPADS embedded annexures and no-file notice (branch w3/ep-2) [src/server/scrapers/adapters/epadsFederalAdapter.ts, tests/scraper/epads-federal-adapter.test.ts, tests/fixtures/portals/epads_federal]
 - 2026-12-23T04:23:27Z claim Claude `2026-12-23-0423-claude-p-1a-profiles-schema-empty-table`: P-1a Profiles schema (empty tables), profileState repo and shared stage helper (branch w1/p-1a) [src/server/db/schemaProfileMigrations.ts, src/server/db/schema.ts, src/server/db/repositories/profilesRepo.ts, src/server/db/repositories/profileStateRepo.ts, src/shared/profiles.ts]
 - 2026-12-23T04:20:56Z claim Claude `2026-12-23-0420-claude-p4-8-keyword-history-on-every-wr`: P4-8 keyword history on every write path (branch w2/p4-8) [src/server/db/repositories/trackChangesRepo.ts, src/shared/keywordChangeTypes.ts, scripts/record-keyword-history.ts, tests/db, tests/unit/keyword-write-governance.test.ts]
 - 2026-12-23T04:20:10Z release Claude `2026-12-23-0419-claude-merging-p4-4`: merging P4-4 (branch merge-lock)
