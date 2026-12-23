@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T17:27:39Z claim Claude `2026-12-23-1727-claude-merge-lock-for-p-5`: merge lock for P-5 (branch merge-lock) [main-merge]
 - 2026-12-23T17:21:06Z release Claude `2026-12-23-1711-claude-merging-p-4b`: merging p-4b (branch merge-lock)
 - 2026-12-23T17:20:22Z release Claude `2026-12-23-1617-claude-p-4b-own-companies-jv-links-and`: P-4b own companies, JV links and bid folder root per profile (branch w2/p-4b) (merged into main)
 - 2026-12-23T17:11:27Z claim Claude `2026-12-23-1711-claude-merging-p-4b`: merging p-4b (branch merge-lock) [main-merge]
