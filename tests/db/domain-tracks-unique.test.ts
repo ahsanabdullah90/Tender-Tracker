@@ -1,6 +1,15 @@
 import Database from 'better-sqlite3';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { SCHEMA_MIGRATIONS, db, initDatabase, runMigrations, saveDomainTrack } from '../../src/server/db/index.js';
+import {
+  SCHEMA_MIGRATIONS,
+  db,
+  deleteDomainTrack,
+  getAllDomainTracks,
+  initDatabase,
+  runMigrations,
+  saveDomainTrack
+} from '../../src/server/db/index.js';
+import { runWithProfile } from '../../src/server/db/profileContext.js';
 
 const open: Database.Database[] = [];
 beforeAll(() => {
@@ -9,6 +18,7 @@ beforeAll(() => {
 afterEach(() => {
   while (open.length) open.pop()!.close();
   db.prepare("DELETE FROM domain_tracks WHERE name LIKE 'P4M %'").run();
+  db.prepare("DELETE FROM profiles WHERE id = 'profile-p4m'").run();
 });
 
 function dbAt(version: number): Database.Database {
@@ -87,5 +97,32 @@ describe('P-4m: a keyword group name is unique per profile', () => {
       error = err as { statusCode?: number };
     }
     expect(error?.statusCode).toBe(409);
+  });
+
+  it('profile 2 can save a group named like one in profile 1 without touching it, and renames freely', () => {
+    db.prepare("INSERT INTO profiles (id, name, is_default) VALUES ('profile-p4m', 'Second', 0)").run();
+    const save = (profile: string | null, name: string, words: string[], id?: string) =>
+      runWithProfile(profile ?? 'profile-1', () =>
+        saveDomainTrack({ id, name, positive_keywords: words, negative_keywords: [] }, { rescore: false })
+      );
+    const one = save(null, 'P4M Solar', ['solar']);
+    const two = save('profile-p4m', 'P4M Solar', ['wind']);
+    expect(two).not.toBe(one);
+    const wordsOf = (profile: string) =>
+      runWithProfile(profile, () => getAllDomainTracks().find(t => t.name === 'P4M Solar')?.positive_keywords);
+    expect(wordsOf('profile-1')).toEqual(['solar']);
+    expect(wordsOf('profile-p4m')).toEqual(['wind']);
+
+    // Saving the same name again in profile 2 edits its own group only.
+    save('profile-p4m', 'P4M Solar', ['wind', 'turbine']);
+    expect(wordsOf('profile-1')).toEqual(['solar']);
+
+    // Renaming to a name only another profile uses works, and another profile's group id is refused.
+    save(null, 'P4M Roads', ['road']);
+    const renamed = save('profile-p4m', 'P4M Roads', ['wind'], two);
+    expect(renamed).toBe(two);
+    expect(() => save('profile-p4m', 'P4M Solar', ['x'], one)).toThrow(/another profile/);
+    runWithProfile('profile-p4m', () => deleteDomainTrack(one, { rescore: false }));
+    expect(wordsOf('profile-1')).toEqual(['solar']);
   });
 });
