@@ -2,12 +2,15 @@ import {
   db,
   getFilteredAttachmentUrls,
   getFilteredTender,
+  closeSettledListing,
   getMatchTracks,
+  getRulesForProfile,
+  listProfiles,
   listValueFilteredListings,
   restoreFilteredTender
 } from '../db/index.js';
 import { isDownloadableCandidateUrl } from '../../shared/documentUtils.js';
-import { getActiveProfileRules } from '../db/repositories/profileRulesRepo.js';
+import { runWithProfile } from '../db/profileContext.js';
 import { decideValueRestore, isDepositWorded, type ValueRestoreDecision } from '../domain/valueRestoreDecision.js';
 import { parseTenderValuePkr } from '../domain/tenderExclusions.js';
 import { matchTracks } from '../domain/trackMatcher.js';
@@ -66,7 +69,13 @@ export async function runValueRestore(options: {
   if (options.apply && scope !== 'deposit_worded') throw new Error('The under_3m scope is a dry run only.');
   const nowMs = options.nowMs ?? Date.now();
   const readValue = options.readValue ?? readValueFromDocuments;
-  const tracks = getMatchTracks().map(t => ({ ...t, preparedSemantic: null }));
+  // Every profile is judged by its own groups and rules, as the scan does (P4A-3): a listing is brought back for each
+  // profile whose rules allow it. With one profile this is the one decision the restore always made.
+  const profiles = listProfiles().map(p => ({
+    id: p.id,
+    rules: getRulesForProfile(p.id),
+    tracks: getMatchTracks(p.id).map(t => ({ ...t, preparedSemantic: null }))
+  }));
   const candidates = listValueFilteredListings(db).filter(r => {
     if (options.onlyId) return r.id === options.onlyId; // named by the operator: scope and stored figure do not apply
     if (scope === 'under_3m') return r.valuePkr !== null && r.valuePkr < LOW_VALUE_PKR;
@@ -79,39 +88,50 @@ export async function runValueRestore(options: {
   for (const candidate of candidates) {
     const listing = getFilteredTender(candidate.id);
     if (!listing) continue;
-    const match = matchTracks(
-      {
-        title: listing.title,
-        organization: listing.organization || '',
-        description: listing.description || '',
-        referenceNo: listing.reference_no || ''
-      },
-      tracks,
-      { preparedTenderVector: null }
-    );
+    const listingText = {
+      title: listing.title,
+      organization: listing.organization || '',
+      description: listing.description || '',
+      referenceNo: listing.reference_no || ''
+    };
     const urls = getFilteredAttachmentUrls(listing.id).filter(u => isDownloadableCandidateUrl(u));
     const documentValueLabel = urls.length > 0 ? await readValue(urls) : null;
-    const decision = decideValueRestore(
-      {
-        title: listing.title,
-        closingDate: listing.closing_date,
-        matchedTracks: match.matchedTracks,
-        // The under_3m check asks what the documents say, so the stored figure must not settle it.
-        storedValueLabel: scope === 'under_3m' || options.onlyId ? null : candidate.estimatedValue,
-        documentValueLabel,
-        rules: getActiveProfileRules()
-      },
-      nowMs
-    );
-    if (options.apply && decision.action === 'restore') {
-      restoreFilteredTender(listing.id, {
-        byOperator: true,
-        tracks: match.matchedTracks,
-        keywords: match.matchedKeywords,
-        matchScore: match.matchScore,
-        estimatedValue: decision.valueLabel
+    const verdicts = profiles.map(profile => {
+      const match = matchTracks(listingText, profile.tracks, { preparedTenderVector: null });
+      const decision = decideValueRestore(
+        {
+          title: listing.title,
+          closingDate: listing.closing_date,
+          matchedTracks: match.matchedTracks,
+          // The under_3m check asks what the documents say, so the stored figure must not settle it.
+          storedValueLabel: scope === 'under_3m' || options.onlyId ? null : candidate.estimatedValue,
+          documentValueLabel,
+          rules: profile.rules
+        },
+        nowMs
+      );
+      return { profileId: profile.id, match, decision };
+    });
+    const restoring = verdicts.filter(v => v.decision.action === 'restore');
+    if (options.apply) {
+      // The listing stays on the Filtered out list for a profile whose rules still exclude it, and leaves once every
+      // profile has taken it (the last restore removes it).
+      restoring.forEach((v, i) => {
+        const last = restoring.length === verdicts.length && i === restoring.length - 1;
+        runWithProfile(v.profileId, () =>
+          restoreFilteredTender(listing.id, {
+            byOperator: true,
+            tracks: v.match.matchedTracks,
+            keywords: v.match.matchedKeywords,
+            matchScore: v.match.matchScore,
+            estimatedValue: v.decision.action === 'restore' ? v.decision.valueLabel : null,
+            keepListing: !last
+          })
+        );
       });
+      if (restoring.length > 0) closeSettledListing(listing.id);
     }
+    const decision = (restoring[0] ?? verdicts[0]).decision;
     rows.push({
       id: listing.id,
       title: listing.title,

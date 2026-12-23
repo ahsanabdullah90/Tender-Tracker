@@ -186,11 +186,11 @@ describe('profiles (P-3)', () => {
         .sort();
     const status = (tid: string) =>
       (db.prepare('SELECT ingestion_status AS s FROM tenders WHERE id = ?').get(tid) as { s: string }).s;
-    // Profile 2 now holds every tender its group matches; Profile 1 keeps exactly what it had.
+    // Profile 2 now holds every tender its group matches. Profile 1 keeps the visible one it holds; its untouched row
+    // for the hidden tender (which it never saw) goes, so the tender is released for Profile 2 (P-2e, P3R-5).
     expect(holds(id)).toEqual([HIDDEN, OWN, READY].sort());
-    expect(holds(DEFAULT_PROFILE_ID)).toEqual([HIDDEN, READY].sort());
-    // The shared status changes only for the tender no other profile holds; the one Profile 1 holds stays as it was.
-    expect([status(READY), status(HIDDEN), status(OWN)]).toEqual(['ready', 'awaiting_scope', 'ready']);
+    expect(holds(DEFAULT_PROFILE_ID)).toEqual([READY]);
+    expect([status(READY), status(HIDDEN), status(OWN)]).toEqual(['ready', 'ready', 'ready']);
   });
 
   it('"not now" keeps old tenders out even when keyword groups are saved later', async () => {
