@@ -1,6 +1,7 @@
 import { db, safeJsonParse } from '../connection.js';
 import type { FilteredReason, FilteredTender, FilteredTenderPage } from '../../../shared/filteredTypes.js';
 import type { SqlValue } from '../rowTypes.js';
+import { IN_ACTIVE_PROFILE_SQL } from '../../domain/profileMatching.js';
 
 /**
  * The Filtered out list (docs/13 MATCH-7): one row for every scanned listing the keyword rules
@@ -150,9 +151,10 @@ function toFilteredTender(row: FilteredTenderRow): FilteredTender {
   return rest;
 }
 
-/** A row is hidden once its tender is visible again, whichever path released it. */
+/** A row is hidden once its tender is visible again to the active profile, whichever path released it. */
 const STILL_FILTERED_SQL = `NOT EXISTS (
-  SELECT 1 FROM tenders t WHERE t.id = f.id AND COALESCE(t.ingestion_status, 'ready') = 'ready'
+  SELECT 1 FROM tenders_ps AS tenders WHERE tenders.id = f.id AND COALESCE(tenders.ingestion_status, 'ready') = 'ready'
+    AND ${IN_ACTIVE_PROFILE_SQL}
 )`;
 
 export interface FilteredTenderQuery {
@@ -256,7 +258,10 @@ export function cleanExpiredFilteredTenders(): number {
        OR (closing_date IS NULL
            AND julianday('now') > julianday(filtered_at, '+${FILTERED_UNDATED_RETENTION_DAYS} days')
            AND julianday('now') > julianday(last_seen_at, '+${FILTERED_UNDATED_SEEN_GRACE_DAYS} days'))
-       OR EXISTS (SELECT 1 FROM tenders t WHERE t.id = filtered_tenders.id AND COALESCE(t.ingestion_status, 'ready') = 'ready')
+       OR (EXISTS (SELECT 1 FROM tenders t WHERE t.id = filtered_tenders.id AND COALESCE(t.ingestion_status, 'ready') = 'ready')
+           AND NOT EXISTS (SELECT 1 FROM profiles p
+                           WHERE NOT EXISTS (SELECT 1 FROM filtered_listing_fit x WHERE x.listing_id = filtered_tenders.id AND x.profile_id = p.id)
+                             AND NOT EXISTS (SELECT 1 FROM tender_profile_state s WHERE s.tender_id = filtered_tenders.id AND s.profile_id = p.id)))
   `
     )
     .run().changes;

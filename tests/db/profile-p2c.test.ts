@@ -12,7 +12,7 @@ import {
   toggleTenderBookmark,
   updateTenderStatus
 } from '../../src/server/db/index.js';
-import { recordFilteredTender } from '../../src/server/db/repositories/filteredTendersRepo.js';
+import { listFilteredTenders, recordFilteredTender } from '../../src/server/db/repositories/filteredTendersRepo.js';
 import { currentProfileId, runWithProfile } from '../../src/server/db/profileContext.js';
 import { getAlertsDigestAllProfiles } from '../../src/server/services/profileDigest.js';
 import { resetTenderFitStateForTests, runTenderFitCheck } from '../../src/server/services/tenderFit.js';
@@ -203,16 +203,20 @@ describe('the fit check per profile (P-2c)', () => {
     expect(p2).toBeGreaterThan(p1);
   });
 
-  it('a listing waits for every profile, then comes back into each profile whose verdict says it fits', async () => {
+  it('P2C-1: a listing comes back for a profile as soon as its own verdict fits, and the other profile still gets its turn', async () => {
     addListing('t-p2c-list', 'Student assessment score 85');
-    await runWithProfile(P1, () => runTenderFitCheck({ force: true }));
-    // Profile 1 has scored it; Profile 2 has not, so nothing is brought back yet.
-    expect(db.prepare('SELECT 1 FROM tenders WHERE id = ?').get('t-p2c-list')).toBeUndefined();
+    const first = await runWithProfile(P1, () => runTenderFitCheck({ force: true }));
+    // Profile 1 settles on its own: nothing waits for Profile 2.
+    expect(first.broughtBack).toBe(1);
+    expect(holders('t-p2c-list')).toEqual([P1]);
+    // The listing stays on the Filtered out list for Profile 2, which has not scored it.
     expect(runWithProfile(P1, () => getListingsAwaitingFit(10))).toHaveLength(0);
     expect(runWithProfile(P2, () => getListingsAwaitingFit(10)).map(l => l.id)).toEqual(['t-p2c-list']);
+    expect(runWithProfile(P2, () => listFilteredTenders().items.map(l => l.id))).toEqual(['t-p2c-list']);
+    expect(runWithProfile(P1, () => listFilteredTenders().items)).toHaveLength(0);
 
-    const report = await runWithProfile(P2, () => runTenderFitCheck({ force: true }));
-    expect(report.broughtBack).toBe(2);
+    const second = await runWithProfile(P2, () => runTenderFitCheck({ force: true }));
+    expect(second.broughtBack).toBe(1);
     expect(holders('t-p2c-list')).toEqual([P1, P2].sort());
     const rows = db
       .prepare(
@@ -223,15 +227,21 @@ describe('the fit check per profile (P-2c)', () => {
       { profile_id: P1, fit_rescued: 1, fit_score: 85 },
       { profile_id: P2, fit_rescued: 1, fit_score: 85 }
     ]);
+    // Every profile has settled, so the listing and its verdicts are gone from the list.
+    expect(db.prepare('SELECT 1 FROM filtered_tenders WHERE id = ?').get('t-p2c-list')).toBeUndefined();
     expect(db.prepare('SELECT COUNT(*) AS c FROM filtered_listing_fit').get()).toEqual({ c: 0 });
   });
 
-  it('a listing only one profile finds a fit goes to that profile alone', async () => {
-    answerByTitle((_title, profileId) => (profileId === P2 ? 90 : 20));
+  it('a profile that never scores blocks nothing, and one that finds no fit gets no row', async () => {
+    answerByTitle((_title, profileId) => (profileId === P2 ? 10 : 90));
     addListing('t-p2c-one', 'Student assessment');
-    await runWithProfile(P1, () => runTenderFitCheck({ force: true }));
-    const report = await runWithProfile(P2, () => runTenderFitCheck({ force: true }));
+    // Profile 2 never runs: Profile 1 still gets the listing.
+    const report = await runWithProfile(P1, () => runTenderFitCheck({ force: true }));
     expect(report.broughtBack).toBe(1);
-    expect(holders('t-p2c-one')).toEqual([P2]);
+    expect(holders('t-p2c-one')).toEqual([P1]);
+    // Profile 2 scores it later, finds no fit, and ends with no row; the listing is then closed.
+    await runWithProfile(P2, () => runTenderFitCheck({ force: true }));
+    expect(holders('t-p2c-one')).toEqual([P1]);
+    expect(db.prepare('SELECT 1 FROM filtered_tenders WHERE id = ?').get('t-p2c-one')).toBeUndefined();
   });
 });

@@ -4,6 +4,7 @@
  * the Inbox's Review list and brings good filtered-out ones back. A failed or unreadable reply moves
  * nothing: those tenders are asked about again later.
  */
+import { currentProfileId } from '../db/profileContext.js';
 import { getNextAiWindowOpenLabel, isWithinDeepSeekOffPeakUtc } from '../../shared/aiSchedule.js';
 import type { FitRunSummary, TenderFitStatus } from '../../shared/tenderFit.js';
 import {
@@ -18,12 +19,11 @@ import {
   getFitExamples,
   getFitMonthSpendUsd,
   getFitProfile,
-  getListingVerdicts,
+  closeSettledListing,
   getListingsAwaitingFit,
   getMatchTracks,
-  getProfilesWithoutVerdict,
   getTendersAwaitingFit,
-  rescueListingForProfiles,
+  rescueListingForProfile,
   saveListingFit,
   saveTenderFit,
   setFitLastRun,
@@ -170,24 +170,18 @@ function applyTenderVerdicts(
 }
 
 /**
- * A listing is brought back only once every profile has scored it (P-2c), into each profile whose own verdict
- * says it fits. With one profile that is the moment it is scored. Returns how many profiles it was brought back for.
+ * Each profile settles on its own (P-2d): a listing is brought back for this profile as soon as its own verdict
+ * says it fits, whatever the other profiles have done, and a profile that never scores blocks no other. The
+ * listing leaves the Filtered out list once every profile has scored it or taken it.
  */
-function settleListing(id: string): number {
-  if (getProfilesWithoutVerdict(id).length > 0) return 0;
-  const picks = getListingVerdicts(id).flatMap(row => {
-    const verdict: FitVerdict = {
-      score: row.fit_score ?? 0,
-      reason: row.fit_reason,
-      sector: row.fit_sector,
-      workType: row.fit_work_type
-    };
-    const place = placeLeftOutListing(verdict.score);
-    return place === 'filtered' ? [] : [{ profileId: row.profile_id, verdict, review: place === 'review' }];
-  });
-  return picks.length > 0 && rescueListingForProfiles(id, picks) ? picks.length : 0;
+function settleListing(id: string, verdict: FitVerdict): number {
+  const place = placeLeftOutListing(verdict.score);
+  const brought =
+    place !== 'filtered' &&
+    rescueListingForProfile(id, { profileId: currentProfileId(), verdict, review: place === 'review' });
+  closeSettledListing(id);
+  return brought ? 1 : 0;
 }
-
 function applyListingVerdicts(
   listings: FitListingCandidate[],
   verdicts: Map<number, FitVerdict>,
@@ -196,7 +190,7 @@ function applyListingVerdicts(
   for (const [index, verdict] of verdicts) {
     const { id } = listings[index];
     saveListingFit(id, verdict);
-    report.broughtBack += settleListing(id);
+    report.broughtBack += settleListing(id, verdict);
     report.checked++;
   }
 }
