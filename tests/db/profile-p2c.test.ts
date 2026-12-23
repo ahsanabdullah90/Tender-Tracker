@@ -8,7 +8,6 @@ import {
   initDatabase,
   markTenderViewed,
   recordAiUsage,
-  saveListingFit,
   setAppSetting,
   toggleTenderBookmark,
   updateTenderStatus
