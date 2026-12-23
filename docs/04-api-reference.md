@@ -753,7 +753,7 @@ Server-Sent Events (SSE) connection streaming real-time scan and background docu
   - `"scan_progress"`: Crawler scan progress updates and scan start/completion transitions; the `status` also carries the `alerts` toast summary (Upgrade 4.3).
   - `"doc_queue_progress"`: Live `docQueue` counter updates while `drainDocumentQueue()` is running.
   - `"documents_updated"`: Emitted after a worker batch completes or expires tenders so connected clients reload tenders, KPIs, and corrigenda immediately.
-  - `"data_restored"` (follow-up F2): Emitted once after `POST /api/backups/:filename/restore` or `POST /api/backups/restore-upload` succeeds (`ScanStateStore.announceDataRestored`), so every other open tab and the desktop window offer a reload; rejected restores send nothing.
+  - `"data_restored"` (follow-up F2): Emitted once after `POST /api/backups/:filename/restore` or `POST /api/backups/restore-upload` succeeds (`ScanStateStore.announceDataRestored`), so every other open tab and the desktop window offer a reload; rejected restores send nothing. A restore brings back every profile with its tender state, companies, keyword groups and per-profile settings (P-5); a backup from before Profiles is migrated at the restore and lands as Profile 1.
 
 ---
 
@@ -919,7 +919,7 @@ Returns and updates the offline learned priority ranking model (`PriorityModelSt
 
 ### `GET /api/sync/onedrive/status`, `PUT /api/sync/onedrive/settings`, `POST /api/sync/onedrive/browse`, `POST /api/sync/onedrive/open-folder`, `POST /api/sync/onedrive/push`, `POST /api/sync/onedrive/pull`
 
-Machine-to-machine snapshot sync via `<OneDrive>\DNK Work\Tender Tracker Sync\` (or a machine-local `sync_dir` override):
+Machine-to-machine snapshot sync via `<OneDrive>\DNK Work\Tender Tracker Sync\` (or a machine-local `sync_dir` override). The snapshot carries every profile (state, companies, per-profile settings); a Pull keeps this PC's sync folder and each profile's bid folder paths (P-5):
 
 - `GET /api/sync/onedrive/status`: Returns `OneDriveSyncStatus` (`machineId`, `autoPushOnScan`, `lastPushAt`, `lastPullAt`, `syncDir`, `syncDirExists`, `remoteManifest`, `remoteMarker`, `updateAvailable`, `localChangesSinceSync`, `pushWouldReplaceNewer` (the snapshot or `sync-marker.json` is from another PC and this PC has not pulled it), `bothChanged` (both OneDrive and this PC changed), `bidFoldersOnOtherPc` (that PC's host name when its snapshot had bid folders on)).
 - `PUT /api/sync/onedrive/settings`: Accepts `{ autoPushOnScan?: boolean, syncDir?: string, syncFolder?: string }` (storing `syncDir`/`syncFolder` in the machine-local `sync_dir` setting; blank resets to default) and returns updated `OneDriveSyncStatus`.
