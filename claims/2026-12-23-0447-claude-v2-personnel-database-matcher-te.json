@@ -1,0 +1,29 @@
+{
+  "id": "2026-12-23-0447-claude-v2-personnel-database-matcher-te",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "V2 personnel database, matcher, TECH-5/6 fill (new files only until the last commit)",
+  "branch": "w3/v2",
+  "worktree": ".worktrees/w3-v2",
+  "areas": [
+    "src/server/db/schemaPersonnelMigrations.ts",
+    "src/server/db/repositories/firmPersonnelRepo.ts",
+    "src/server/db/repositories/tenderKeyPositionsRepo.ts",
+    "src/server/domain/personnelMatcher.ts",
+    "src/server/domain/personnelDrafts.ts",
+    "src/server/services/personnel",
+    "src/server/routes/firmPersonnel.routes.ts",
+    "src/shared/personnelTypes.ts",
+    "src/client/components/sources/vault/personnel",
+    "src/client/components/inbox/keyPositions",
+    "tests/unit/personnel",
+    "tests/db/firm-personnel",
+    "tests/api/firm-personnel",
+    "tests/ui/personnel"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-23T04:47:31Z",
+  "heartbeatAt": "2026-12-23T04:47:31Z",
+  "link": "",
+  "takenOverFrom": null
+}
