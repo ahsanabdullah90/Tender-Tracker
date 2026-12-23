@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T16:31:05Z release Claude `2026-12-23-0957-claude-p-3-profile-switcher-add-profile`: P-3 profile switcher, Add profile dialog, Also-in tag (branch w3/p-3) (merged into main)
 - 2026-12-23T16:17:25Z claim Claude `2026-12-23-1617-claude-p-4b-own-companies-jv-links-and`: P-4b own companies, JV links and bid folder root per profile (branch w2/p-4b) [src/server/db/repositories/firmVaultRepo.ts, src/server/services/bidFolderSettings.ts, src/server/services/bidFolderSync.ts, src/server/runtime/bidFolderWorker.ts, src/server/db/repositories/machineSecretsRepo.ts, src/client/components/sources/BidFoldersPanel.tsx, tests/db/vault-profiles.test.ts, tests/unit/bid-folder-profiles.test.ts, docs/plans/2026-12-23-p4b-companies-and-bid-folders.md]
 - 2026-12-23T16:17:11Z release Claude `2026-12-23-1607-claude-p-4b-plan-own-companies-jv-links`: P-4b plan: own companies, JV links and bid folder root per profile (branch w2/p-4b)
 - 2026-12-23T16:07:42Z claim Claude `2026-12-23-1607-claude-p-4b-plan-own-companies-jv-links`: P-4b plan: own companies, JV links and bid folder root per profile (branch w2/p-4b) [docs/plans/2026-12-23-p4b-companies-and-bid-folders.md]
