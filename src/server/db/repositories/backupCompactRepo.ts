@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
-import Database from 'better-sqlite3';
+import type Database from 'better-sqlite3';
+import { openProfileAwareDatabase } from '../profileContext.js';
 import { createFullBackupBundle, verifyBackupBundle, type ZipEntryInput } from '../../domain/zipArchive.js';
 import { BACKUPS_DIR, DOSSIERS_DIR, FIRM_VAULT_DIR, PROPOSALS_DIR } from '../../domain/paths.js';
 import { safeDecodeURIComponent } from '../../../shared/documentUtils.js';
@@ -92,7 +93,7 @@ export function writeCompactBundle(
     source.prepare('VACUUM INTO ?').run(tmpDb);
     const after = countTenders(source);
 
-    const copy = new Database(tmpDb);
+    const copy = openProfileAwareDatabase(tmpDb);
     let copyTenders: number;
     try {
       copyTenders = countTenders(copy);
@@ -111,7 +112,7 @@ export function writeCompactBundle(
     }
 
     let dossierEntries: ZipEntryInput[] = [];
-    const reader = new Database(tmpDb, { readonly: true, fileMustExist: true });
+    const reader = openProfileAwareDatabase(tmpDb, { readonly: true, fileMustExist: true });
     try {
       dossierEntries = collectOwnUploadEntries(reader, dirs.dossiersDir ?? DOSSIERS_DIR);
     } finally {
