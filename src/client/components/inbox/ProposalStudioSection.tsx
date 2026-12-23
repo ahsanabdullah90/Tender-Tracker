@@ -18,6 +18,7 @@ import {
   type PromoteCardType,
   type RedraftResult
 } from './ProposalStudioPanels';
+import { generatedMessage, promotedMessage } from './studioMessages';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { useLatestRef } from '../../utils/hooks';
 import { asErrorLike } from '../../../shared/errors.js';
@@ -159,11 +160,7 @@ export function ProposalStudioSection({ tender, onTenderUpdated }: ProposalStudi
         { packType }
       );
       if (activeTenderIdRef.current !== targetId) return;
-      const reused = res.reusedBlocks ?? [];
-      setMessage(
-        `Generated v${res.draft.version} of "${res.draft.title}".` +
-          (reused.length > 0 ? ` Reused approved text: ${reused.map(b => b.title).join(', ')}.` : '')
-      );
+      setMessage(generatedMessage(res.draft, res.reusedBlocks));
       await load(targetId);
     } catch (errCaught) {
       const err = asErrorLike(errCaught);
@@ -255,11 +252,7 @@ export function ProposalStudioSection({ tender, onTenderUpdated }: ProposalStudi
         { cardType: promoteCardType }
       );
       if (activeTenderIdRef.current !== targetId) return;
-      setMessage(
-        res.block
-          ? `Saved "${res.block.title}" to the approved text library (not approved yet). Read it and approve it in Sources → Firm Vault.`
-          : `Promoted "${res.card?.title}" to Firm Vault (unverified). Review and verify in Sources → Firm Vault.`
-      );
+      setMessage(promotedMessage(res));
     } catch (errCaught) {
       const err = asErrorLike(errCaught);
       if (activeTenderIdRef.current === targetId) {
