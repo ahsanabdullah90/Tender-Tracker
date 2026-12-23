@@ -9,6 +9,7 @@ import type { CachedDossier } from '../../../shared/types.js';
 import type { TenderRow } from '../rowTypes.js';
 import { mergeProfileStatePair } from '../../domain/profileStateMerge.js';
 import { getProfileState, upsertProfileState } from './profileStateRepo.js';
+import { mergeTenderRequirements } from './tenderRequirementsRepo.js';
 /** Recomputes `reference_norm` from `reference_no` (one normalisation for every write path). */
 export function syncReferenceNorm(id: string): void {
   const row = db.prepare('SELECT reference_no FROM tenders WHERE id = ?').get(id) as
@@ -294,6 +295,9 @@ export function mergeDuplicateTenders(winnerId: string, duplicateId: string): bo
         winnerId,
         duplicateId
       );
+
+      // RFP requirement lines are shared per tender; each profile's status and note follow the line (S1).
+      mergeTenderRequirements(winnerId, duplicateId);
 
       // 4. Fill empty metadata fields on winner
       const referenceNo = winner.reference_no || dup.reference_no || null;

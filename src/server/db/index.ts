@@ -33,6 +33,7 @@ export * from './repositories/supportDeskRepo.js';
 export * from './repositories/firmVaultRepo.js';
 export * from './repositories/firmPersonnelRepo.js';
 export * from './repositories/tenderKeyPositionsRepo.js';
+export * from './repositories/tenderRequirementsRepo.js';
 export * from './repositories/vaultCardMergeRepo.js';
 export * from './repositories/firmProjectsRepo.js';
 export * from './repositories/contentBlocksRepo.js';

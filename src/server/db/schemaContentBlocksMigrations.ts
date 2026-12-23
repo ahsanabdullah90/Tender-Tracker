@@ -7,7 +7,7 @@ import type { Migration } from './migrations.js';
  */
 export const CONTENT_BLOCK_MIGRATIONS: readonly Migration[] = [
   {
-    version: 34,
+    version: 35,
     name: 'content_blocks_library',
     up: database => {
       database.exec(`

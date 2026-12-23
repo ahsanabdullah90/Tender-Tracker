@@ -10,6 +10,7 @@ import { createFirmVaultRouter } from './firmVault.routes.js';
 import { createFirmProjectsRouter } from './firmProjects.routes.js';
 import { createContentBlocksRouter } from './contentBlocks.routes.js';
 import { createFirmPersonnelRouter } from './firmPersonnel.routes.js';
+import { createTenderRequirementsRouter } from './tenderRequirements.routes.js';
 import { createProposalsRouter } from './proposals.routes.js';
 import { createProposalDraftActionsRouter } from './proposalDraftActionsRoutes.js';
 import { createAlertsRouter } from './alerts.routes.js';
@@ -32,6 +33,7 @@ export function createApiRouter(ctx: RuntimeContext = getDefaultRuntimeContext()
   router.use('/vault/blocks', createContentBlocksRouter());
   router.use('/vault', createFirmVaultRouter());
   router.use('/personnel', createFirmPersonnelRouter());
+  router.use('/compliance', createTenderRequirementsRouter());
   router.use('/proposals', createProposalsRouter());
   router.use('/proposals', createProposalDraftActionsRouter());
   router.use('/fit', createFitScorecardRouter());

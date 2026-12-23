@@ -16,7 +16,7 @@ Last updated: 2026-12-21 (version 1.9.0)
 - **Agent work board:** every coding agent claims its folders before editing; two agents cannot hold the same files; mirrored to the Notion "Agents at work" table (`docs/11`).
 
 ## Planned
-- **S4 (Approved text library, 23 Dec):** on branch `w2/s4`, awaiting merge: reusable wording you have approved (firm background, methodology, quality plan) in the Vault, used first by proposal drafting with a list of what was reused, and Promote to Vault can save a draft section into it. Live after a restart (schema `v34`).
+- **S4 (Approved text library, 23 Dec):** on branch `w2/s4`, awaiting merge: reusable wording you have approved (firm background, methodology, quality plan) in the Vault, used first by proposal drafting with a list of what was reused, and Promote to Vault can save a draft section into it. Live after a restart (schema `v35`).
 - **P-2a (Profile context, 23 Dec):** merged 2026-12-23 after the Auditor's review: every request names its profile (`X-Profile-Id`, refused when missing with 2+ profiles) and retention, eligibility and fit-check jobs run once per profile; nothing changes for one profile. Next: P-2b scan matching, P-2c fit check per profile.
 - **V1 (Projects register, 23 Dec):** merged 2026-12-23 (live after a restart; schema `v33` runs then): confirmed past projects in the Vault (drafts from your project cards, confirmed one by one), best projects per RFP with reasons, and the similar-experience form filled from them (schema `v33`). S4 (approved text library) is next.
 - **P-1c (Profiles follow-ups, 23 Dec):** merged 2026-12-23: automatic expiry leaves a tender another profile still wants, the duplicate merge keeps each profile's own stage, star and notes, and extra database connections get the profile function; nothing changes for one profile.
@@ -34,6 +34,7 @@ Last updated: 2026-12-21 (version 1.9.0)
 - **P4-7b (Vite security update, 20 Dec):** merged 2026-12-20: `npm audit fix` takes Vite to 8.4.4 and clears the critical advisory that kept CI red.
 
 - **Personnel database and team match (V2, merged 2026-12-23, live after a restart):** Firm Vault **Personnel** (people, degrees, years, positions, drafts from CV cards you confirm) and Studio **Key positions and team match**; TECH-5/6 fill from confirmed people.
+- **Compliance matrix (S1, merged into `main` 2026-12-23, live after a restart):** Studio panel listing what the RFP asks and how it is marked, with Covered / Partial / Missing, your own status edits and an Excel export.
 - **Federal EPADS documents (EP-2, merged 2026-12-23, live after a restart):** the adapter also reads annexures shown in an embedded viewer, and tenders whose page has no document page now read "portal published no files" instead of "not checked yet".
 - **Contact the Support Desk (DR-6, merged 2026-12-20, live after a restart):** when the app cannot fix a document problem itself it says so in the bell, on the portal row and under the Inbox tile, with Copy details and Save problem report; the contact is set in Settings & data > General.
 

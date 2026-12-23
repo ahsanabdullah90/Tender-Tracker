@@ -24,7 +24,7 @@ export function suggestPersonnelFromCards(companyId: string): PersonnelDraft[] {
  * The bid team's company ids. With no bid team yet, only the Primary company's people are considered,
  * never a sister firm's or a JV partner's.
  */
-function candidateCompanyIds(tenderId: string): string[] {
+export function candidateCompanyIds(tenderId: string): string[] {
   const ids = getTenderBidTeam(tenderId).map(m => m.company_id);
   if (ids.length > 0) return ids;
   return listCompanies()

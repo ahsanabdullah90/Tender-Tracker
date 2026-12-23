@@ -337,6 +337,14 @@ Firm Vault endpoints (`src/server/routes/firmVault.routes.ts`):
 - `GET /api/vault/import-folder/status`: Returns the live `VaultImportJobState` (`status` idle, running, cancelling, done, cancelled or error; `total`, `processed`, `importedFiles`, `extractedCards`, `failedFiles`; `result` once the run ends, including `remainingFiles` and `cancelled`).
 - `POST /api/vault/import-folder/cancel`: Stops the running import after the file it is on and returns `{ success, cancelled, job }` (`cancelled: false` when nothing runs).
 
+### `/api/compliance/*` (compliance matrix, S1)
+
+- `GET /api/compliance/tender/:tenderId`: the matrix: every saved requirement with its computed status (`auto_status`), the active profile's own status when set (`status`), the draft proposal section that answers it, the Vault evidence (verified cards and confirmed people of the bid team that match the line), a `summary`, `reading` (how many parts and pages of the RFP were read, and whether the reading was complete) and whether a draft exists. Evidence alone never gives Covered and eligibility lines are never computed as Covered. 404 for an unknown tender.
+- `POST /api/compliance/tender/:tenderId/extract` (`{ force? }`): reads the RFP's requirements and evaluation criteria (with their pages) using the firm-private AI (`gap_analysis` route, Claude only) from the tender's page-tagged document text, in at most three parts. Cached per document set unless `force`; a reading that lost a part is not cached (`reading.complete` is false) so the next call tries again. A re-read keeps the lines the operator typed and any line with a status or note (marked `from_earlier` when no longer listed). Returns the matrix, or 422 when there is no document text or the AI is off, not connected or over budget.
+- `POST /api/compliance/tender/:tenderId/requirements`: adds a line by hand (`text`, optional `kind`, `category`, `mandatory`, `points`); 201 with the matrix.
+- `PATCH /api/compliance/requirements/:id` (`{ status_override?: covered | partial | missing | null, note? }`; stored for the active profile) and `DELETE /api/compliance/requirements/:id`: return the matrix; 404 for an unknown line.
+- `POST /api/compliance/tender/:tenderId/export`: the matrix as an Excel file (Matrix and Summary sheets) in the response; computed statuses are labelled "(auto)". When OneDrive bid folders are on, a versioned copy is also saved in the bid folder's `02 Internal Analysis` and its path is returned in the `X-Saved-To` header. 400 when there are no lines.
+
 ### `/api/personnel/*` (Firm Vault personnel and RFP key positions, V2)
 
 - `GET /api/personnel?companyId=&confirmedOnly=`: people with their degrees, years and positions held.
