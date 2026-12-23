@@ -10,7 +10,7 @@ This document tracks **open work and active operational monitoring**. All histor
 
 The short version of this list is the root [`STATUS.md`](../STATUS.md); keep both in step.
 
-- **P-1c (23 Dec):** Profiles follow-ups P1B-1, P1B-2, P1B-4 on branch `w1/p-1c`, awaiting merge; the duplicate merge also moves RFP key positions to the kept tender; still open: the P-5 note that `tenders_ps` is dropped before the old columns (P1B-5).
+- **P-1c (23 Dec):** Profiles follow-ups P1B-1, P1B-2, P1B-4 merged 2026-12-23; the duplicate merge also moves RFP key positions to the kept tender; still open: the P-5 note that `tenders_ps` is dropped before the old columns (P1B-5).
 - **P-1b (23 Dec):** Profiles data move merged 2026-12-23 after the Auditor's review (follow-ups P1B-1, P1B-2, P1B-4 are P-1c, before a second profile): schema `v31` copies today's state into Profile 1 (count check aborts on a mismatch), reads and writes go through the `tenders_ps` view, retention and the sweeps look at every profile; live data moves at the first restart after a safety copy. Key positions join the duplicate merge once V2 is merged.
 - **P-1a (23 Dec):** Profiles schema `v30` (empty tables, Profile 1 row, `profile_id` columns, shared stage helper); merged 2026-12-23.
 
