@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T07:11:57Z release Claude `2026-12-23-0623-claude-merging-v2`: merging V2 (branch merge-lock)
 - 2026-12-23T07:11:41Z release Claude `2026-12-23-0447-claude-v2-personnel-database-matcher-te`: V2 personnel database, matcher, TECH-5/6 fill (new files only until the last commit) (branch w3/v2) (merged into main)
 - 2026-12-23T06:50:35Z claim Claude `2026-12-23-0650-claude-p-1c-profiles-follow-ups-p1b-1-2`: P-1c: Profiles follow-ups P1B-1/2/4 (expiry, merge, connection helper) (branch w1/p-1c) [src/server/db/repositories/tenderLifecycleRepo.ts, src/server/db/repositories/tenderDedupRepo.ts, src/server/db/profileContext.ts, src/server/db/repositories/backupRepo.ts, tests/db/profile-p1c.test.ts]
 - 2026-12-23T06:23:17Z claim Claude `2026-12-23-0623-claude-merging-v2`: merging V2 (branch merge-lock) [main-merge]
