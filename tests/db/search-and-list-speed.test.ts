@@ -105,7 +105,7 @@ describe('Search and list speed (audit batch 2)', () => {
     pruneDossiersForPassed(); // clears any cached sizes from earlier suites
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'rfp.pdf'), 'x'.repeat(64));
-    db.prepare(`UPDATE tenders SET pipeline_status = 'Passed' WHERE id = ?`).run(`${PREFIX}passed`);
+    db.prepare(`UPDATE tenders_ps SET pipeline_status = 'Passed' WHERE id = ?`).run(`${PREFIX}passed`);
 
     const stats = await getStorageStats();
     expect(stats.passed_bytes).toBeGreaterThanOrEqual(64);

@@ -500,10 +500,10 @@ describe('Database and Repository Layer', () => {
       reScoreTendersAgainstTracks();
 
       const promoted = db
-        .prepare('SELECT ingestion_status, domain_tracks FROM tenders WHERE id = ?')
+        .prepare('SELECT ingestion_status, domain_tracks FROM tenders_ps AS tenders WHERE id = ?')
         .get('t-promote') as any;
       const demoted = db
-        .prepare('SELECT ingestion_status, domain_tracks FROM tenders WHERE id = ?')
+        .prepare('SELECT ingestion_status, domain_tracks FROM tenders_ps AS tenders WHERE id = ?')
         .get('t-demote') as any;
       const keptReview = db.prepare('SELECT ingestion_status FROM tenders WHERE id = ?').get('t-keep-review') as any;
       const keptBookmarked = db
@@ -570,10 +570,10 @@ describe('Database and Repository Layer', () => {
       expect(getEmbeddingSpace(savedRow.embedding)).toBe('minilm');
 
       const docAwaiting = db
-        .prepare('SELECT ingestion_status, domain_tracks FROM tenders WHERE id = ?')
+        .prepare('SELECT ingestion_status, domain_tracks FROM tenders_ps AS tenders WHERE id = ?')
         .get('t-doc-awaiting') as any;
       const docReady = db
-        .prepare('SELECT ingestion_status, domain_tracks FROM tenders WHERE id = ?')
+        .prepare('SELECT ingestion_status, domain_tracks FROM tenders_ps AS tenders WHERE id = ?')
         .get('t-doc-ready') as any;
       expect(docAwaiting.ingestion_status).toBe('ready');
       expect(JSON.parse(docAwaiting.domain_tracks)).toContain('Solar & Clean Energy');

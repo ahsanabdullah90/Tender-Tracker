@@ -6,6 +6,7 @@ import { db, DOSSIERS_DIR } from '../connection.js';
 import { deleteTenders, NOT_FIT_REVIEW_SQL, NOT_STAGING_SQL } from './tenderLifecycleRepo.js';
 import { getAppSetting, setAppSetting } from './appSettingsRepo.js';
 import { countFilteredTenders } from './filteredTendersRepo.js';
+import { passedInEveryProfileSql } from './profileStateRepo.js';
 import { countReviewTenders, getFitEngine } from './tenderFitRepo.js';
 import { getAiDailySpendCapUsd } from './aiConfigRepo.js';
 import { getTodayCappedSpendUsd } from './aiUsageRepo.js';
@@ -80,7 +81,7 @@ export function getDesktopAlertSummary(): DesktopAlertSummary {
   // COUNT(*) OVER () is the full count before LIMIT, so each list and its total is one query.
   const highMatch = db
     .prepare(
-      `SELECT id, title, match_score, COUNT(*) OVER () AS total FROM tenders
+      `SELECT id, title, match_score, COUNT(*) OVER () AS total FROM tenders_ps AS tenders
        WHERE ${NOT_STAGING_SQL}
          AND pipeline_status = 'New Opportunity'
          AND COALESCE(fit_review, 0) = 0
@@ -93,7 +94,7 @@ export function getDesktopAlertSummary(): DesktopAlertSummary {
     .all(settings.minMatchScore) as { id: string; title: string; match_score: number | null; total: number }[];
   const urgent = db
     .prepare(
-      `SELECT id, title, closing_date, COUNT(*) OVER () AS total FROM tenders
+      `SELECT id, title, closing_date, COUNT(*) OVER () AS total FROM tenders_ps AS tenders
        WHERE ${NOT_STAGING_SQL}
          AND closing_date IS NOT NULL
          AND julianday(closing_date) > julianday('now')
@@ -137,7 +138,7 @@ export function getKpiStats() {
         AND pipeline_status IN ('New Opportunity', 'Watching')
         AND COALESCE(viewed, 0) = 0
         AND ${NOT_FIT_REVIEW_SQL} THEN 1 ELSE 0 END), 0) AS unreadInbox
-    FROM tenders
+    FROM tenders_ps AS tenders
   `
     )
     .get() as { totalTracked: number; closingSoon: number; inPipeline: number; unreadInbox: number };
@@ -200,7 +201,9 @@ export async function getStorageStats() {
   if (!storageSizeCache) await refreshStorageSizes();
   else if (Date.now() - storageSizeCache.at > STORAGE_SIZE_TTL_MS) void refreshStorageSizes();
   const sizes = storageSizeCache?.sizes ?? new Map<string, number>();
-  const passed = db.prepare(`SELECT id FROM tenders WHERE pipeline_status = 'Passed'`).all() as { id: string }[];
+  const passed = db.prepare(`SELECT id FROM tenders WHERE ${passedInEveryProfileSql('tenders')}`).all() as {
+    id: string;
+  }[];
   const passedBytes = passed.reduce((sum, t) => sum + (sizes.get(t.id) ?? 0), 0);
   const withDocs = db
     .prepare(`SELECT COUNT(*) AS n FROM tenders WHERE cached_dossiers IS NOT NULL AND cached_dossiers != '[]'`)
@@ -219,7 +222,9 @@ export async function getStorageStats() {
 
 /** Deletes saved documents for Passed tenders only. Returns the bytes freed. */
 export function pruneDossiersForPassed(): { freed_bytes: number; tenders: number } {
-  const passed = db.prepare(`SELECT id FROM tenders WHERE pipeline_status = 'Passed'`).all() as { id: string }[];
+  const passed = db.prepare(`SELECT id FROM tenders WHERE ${passedInEveryProfileSql('tenders')}`).all() as {
+    id: string;
+  }[];
   let freed = 0;
   let count = 0;
   for (const { id } of passed) {
@@ -247,7 +252,7 @@ export function clearAllTenders(unreviewedOnly: boolean = false) {
     const rows = db
       .prepare(
         `
-      SELECT id FROM tenders WHERE pipeline_status IN ('New Opportunity', 'Passed') AND is_bookmarked = 0
+      SELECT id FROM tenders WHERE NOT EXISTS (SELECT 1 FROM tender_profile_state s WHERE s.tender_id = tenders.id AND (s.stage NOT IN ('New Opportunity', 'Passed') OR s.is_starred = 1))
     `
       )
       .all() as { id: string }[];

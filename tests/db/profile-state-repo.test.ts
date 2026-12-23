@@ -23,7 +23,7 @@ function addTender(id: string, status: string | null) {
        VALUES (?, ?, 'Road works', 'Works Dept', 'sppra', 'SPPRA', 'https://example.com/t', ?)`
     )
     .run(id, id, status);
-  if (status === null) database.prepare('UPDATE tenders SET pipeline_status = NULL WHERE id = ?').run(id);
+  if (status === null) database.prepare('UPDATE tenders_ps SET pipeline_status = NULL WHERE id = ?').run(id);
 }
 const addProfile = (id: string) => database.prepare('INSERT INTO profiles (id, name) VALUES (?, ?)').run(id, id);
 const idsWhere = (sql: string) =>
@@ -37,7 +37,7 @@ beforeEach(() => {
 afterEach(() => database.close());
 
 describe('profile state helpers (P-1a)', () => {
-  it('with no state rows answers exactly as tenders.pipeline_status does today', () => {
+  it('answers as tenders.pipeline_status does today (a missing stage reads as New Opportunity)', () => {
     addTender('open', 'New Opportunity');
     addTender('watch', 'Watching');
     addTender('passed', 'Passed');
@@ -45,7 +45,7 @@ describe('profile state helpers (P-1a)', () => {
     expect(activeProfileStage('open', DEFAULT_PROFILE_ID, database)).toBe('New Opportunity');
     expect(activeProfileStage('passed', DEFAULT_PROFILE_ID, database)).toBe('Passed');
     expect(activeProfileStage('missing', DEFAULT_PROFILE_ID, database)).toBeNull();
-    expect(activeProfileStage('nostage', DEFAULT_PROFILE_ID, database)).toBeNull();
+    expect(activeProfileStage('nostage', DEFAULT_PROFILE_ID, database)).toBe('New Opportunity');
     // Default profile is used when none is named.
     expect(activeProfileStage('watch', undefined, database)).toBe('Watching');
     expect(isActiveInAnyProfile('open', database)).toBe(true);

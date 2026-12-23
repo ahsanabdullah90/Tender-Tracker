@@ -13,12 +13,13 @@ export function getExcludedTenderIds(limit: number = 200): Record<TenderExclusio
     .prepare(
       `SELECT id, title, estimated_value FROM tenders
        WHERE COALESCE(ingestion_status, 'ready') IN ('ready', 'awaiting_scope')
-         AND COALESCE(pipeline_status, 'New Opportunity') = 'New Opportunity'
-         AND COALESCE(is_bookmarked, 0) = 0
-         AND TRIM(COALESCE(status_notes, '')) = ''
          AND portal_id != 'manual'
          AND restored_at IS NULL
-         AND COALESCE(fit_rescued, 0) = 0
+         AND NOT EXISTS (
+           SELECT 1 FROM tender_profile_state ps
+           WHERE ps.tender_id = tenders.id
+             AND (ps.stage != 'New Opportunity' OR ps.is_starred = 1 OR TRIM(ps.notes) != '' OR ps.fit_rescued = 1)
+         )
          AND NOT EXISTS (SELECT 1 FROM proposal_snapshots s WHERE s.tender_id = tenders.id)`
     )
     .all() as { id: string; title: string; estimated_value: string | null }[];

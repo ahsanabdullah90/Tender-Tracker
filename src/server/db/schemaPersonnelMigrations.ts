@@ -3,7 +3,7 @@ import type { Migration } from './migrations.js';
 /** Schema migration for the Firm Vault personnel database and per-tender key positions (V2). Additive only. */
 export const PERSONNEL_MIGRATIONS: readonly Migration[] = [
   {
-    version: 31,
+    version: 32,
     name: 'firm_personnel_roles_and_tender_key_positions',
     up: database => {
       database.exec(`

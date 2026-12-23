@@ -3,13 +3,14 @@ import { db, generateRecordId, safeJsonParse, DOSSIERS_DIR, PROPOSALS_DIR } from
 import { purgeTenderDirsOnDisk } from '../../domain/fileUtils.js';
 import {
   appendRemovalLog,
-  KEEP_VISIBLE_SQL,
+  KEEP_VISIBLE_IN_ANY_PROFILE_SQL,
   LONG_PAST_REVIEW_FLAG_SQL,
   RemovedTenderRow
 } from '../../domain/tenderRemoval.js';
 import type { TenderExclusionReason } from '../../domain/tenderExclusions.js';
 import { recordFilteredTender, removeFilteredTender } from './filteredTendersRepo.js';
 import { recordTenderSuppression } from './tenderSuppressionRepo.js';
+import { lastPassedAtSql, passedInEveryProfileSql } from './profileStateRepo.js';
 
 // The suppression list (deleted_tenders) lives in tenderSuppressionRepo.ts.
 export * from './tenderSuppressionRepo.js';
@@ -54,9 +55,11 @@ const TENDER_SERVICES_UNDATED_MAX_AGE_DAYS = 21;
 
 /** Pipeline stages after triage; a tender that reached any of them is history worth keeping. */
 const PIPELINE_STAGES_SQL = "'Under Review', 'Planned', 'Preparing Bid', 'Submitted', 'Won', 'Lost', 'Cancelled'";
-const PROTECTED_STAGE_SQL = "pipeline_status IN ('Submitted', 'Won', 'Lost', 'Cancelled')";
+// Protected when ANY profile has the tender in a bid or outcome stage (PR-2: the full test applies to each state row).
+const PROTECTED_STAGE_SQL =
+  "EXISTS (SELECT 1 FROM tender_profile_state s WHERE s.tender_id = tenders.id AND s.stage IN ('Submitted', 'Won', 'Lost', 'Cancelled'))";
 const EVER_SUBMITTED_OR_WON_SQL =
-  "(pipeline_status IN ('Submitted', 'Won') OR EXISTS (SELECT 1 FROM pipeline_audit_logs l WHERE l.tender_id = tenders.id AND l.new_status IN ('Submitted', 'Won')) OR EXISTS (SELECT 1 FROM proposal_snapshots s WHERE s.tender_id = tenders.id))";
+  "(EXISTS (SELECT 1 FROM tender_profile_state s WHERE s.tender_id = tenders.id AND s.stage IN ('Submitted', 'Won')) OR EXISTS (SELECT 1 FROM pipeline_audit_logs l WHERE l.tender_id = tenders.id AND l.new_status IN ('Submitted', 'Won')) OR EXISTS (SELECT 1 FROM proposal_snapshots s WHERE s.tender_id = tenders.id))";
 
 /**
  * The date an undated tender is aged from: its publish date when the portal stated one, otherwise
@@ -87,7 +90,7 @@ export function releaseStaleStagingTenders(olderThanMinutes: number = 60): numbe
 /**
  * Controlled deletion of tenders and their physical dossier files. Every removed tender is written
  * with its title to the removal log (domain/tenderRemoval.ts). For 'no-track-match' an engaged tender
- * or AI-rescued tender (KEEP_VISIBLE_SQL, MATCH-6/10) is not deleted: it is made visible ('ready') and returned in `keptIds`.
+ * or AI-rescued tender (KEEP_VISIBLE_IN_ANY_PROFILE_SQL, MATCH-6/10) is not deleted: it is made visible ('ready') and returned in `keptIds`.
  * Every other 'no-track-match' removal is kept on the Filtered out list with `filteredReason` (MATCH-7).
  */
 export function deleteTenders(
@@ -127,7 +130,9 @@ export function deleteTenders(
       }
       if (reason === 'no-track-match' && !options.skipEngagedCheck) {
         const engaged = db
-          .prepare(`SELECT id FROM tenders WHERE id IN (${chunk.map(() => '?').join(',')}) AND ${KEEP_VISIBLE_SQL}`)
+          .prepare(
+            `SELECT id FROM tenders WHERE id IN (${chunk.map(() => '?').join(',')}) AND ${KEEP_VISIBLE_IN_ANY_PROFILE_SQL}`
+          )
           .all(...chunk) as { id: string }[];
         if (engaged.length > 0) {
           const keep = new Set(engaged.map(r => r.id));
@@ -149,7 +154,7 @@ export function deleteTenders(
         .prepare(
           `SELECT id, canonical_id, reference_no, title, organization, portal_id, portal_name, direct_url, description,
                   publish_date, closing_date, estimated_value, location, attachment_urls, pipeline_status, cached_dossiers
-           FROM tenders WHERE id IN (${placeholders})`
+           FROM tenders_ps AS tenders WHERE id IN (${placeholders})`
         )
         .all(...chunk) as RemovedTenderDetailRow[];
       for (const t of rows) {
@@ -247,7 +252,7 @@ export function slimPassedTenders(tenderIds: string[]): { slimmedCount: number; 
       }
       db.prepare(
         `
-        UPDATE tenders
+        UPDATE tenders_ps
         SET cached_dossiers = '[]',
             description = '',
             extracted_text = '',
@@ -299,11 +304,11 @@ export function getPassedTendersPendingSlim(olderThanMinutes: number = 2, limit:
     .prepare(
       `
     SELECT id FROM tenders
-    WHERE pipeline_status = 'Passed'
+    WHERE ${passedInEveryProfileSql('tenders')}
       AND slimmed_at IS NULL
-      AND passed_at IS NOT NULL
-      AND julianday('now') >= julianday(passed_at, '+' || ? || ' minutes')
-    ORDER BY passed_at ASC
+      AND ${lastPassedAtSql('tenders')} IS NOT NULL
+      AND julianday('now') >= julianday(${lastPassedAtSql('tenders')}, '+' || ? || ' minutes')
+    ORDER BY ${lastPassedAtSql('tenders')} ASC
     LIMIT ?
   `
     )
@@ -334,7 +339,7 @@ function getExpiredTenderIdsInStage(
   const rows = db
     .prepare(
       `
-    SELECT id FROM tenders
+    SELECT id FROM tenders_ps AS tenders
     WHERE pipeline_status = ?
       AND is_bookmarked = 0
       AND ${NOT_STAGING_SQL}
@@ -360,7 +365,7 @@ export function retireExpiredWatchingTenders(ids: string[]): { retiredCount: num
   let retiredCount = 0;
   const tx = db.transaction(() => {
     const updateStmt = db.prepare(`
-      UPDATE tenders
+      UPDATE tenders_ps
       SET pipeline_status = 'Passed',
           status_notes = CASE WHEN status_notes IS NULL OR status_notes = '' THEN 'No extension issued' ELSE status_notes || ' (No extension issued)' END,
           passed_at = CURRENT_TIMESTAMP,
@@ -371,12 +376,12 @@ export function retireExpiredWatchingTenders(ids: string[]): { retiredCount: num
       INSERT INTO pipeline_audit_logs (id, tender_id, previous_status, new_status, notes)
       VALUES (?, ?, 'Watching', 'Passed', 'No extension issued')
     `);
+    const exists = db.prepare('SELECT 1 FROM tenders WHERE id = ?');
     for (const id of ids) {
-      const res = updateStmt.run(id);
-      if (res.changes > 0) {
-        retiredCount += res.changes;
-        auditStmt.run(generateRecordId('log'), id);
-      }
+      if (!exists.get(id)) continue; // a view update reports no changed rows
+      updateStmt.run(id);
+      retiredCount += 1;
+      auditStmt.run(generateRecordId('log'), id);
     }
   });
   tx();
@@ -388,15 +393,15 @@ export function getAgedOutPassedTenderIds(retentionDays: number = 10, limit: num
     .prepare(
       `
     SELECT id FROM tenders
-    WHERE pipeline_status = 'Passed'
+    WHERE ${passedInEveryProfileSql('tenders')}
       AND slimmed_at IS NOT NULL
       -- Tenders that were ever in the Pipeline are kept as history with their notes (docs/16 B2).
       AND NOT EXISTS (
         SELECT 1 FROM pipeline_audit_logs l
         WHERE l.tender_id = tenders.id AND l.new_status IN (${PIPELINE_STAGES_SQL})
       )
-      AND julianday('now') >= julianday(COALESCE(closing_date, passed_at, slimmed_at), '+' || ? || ' days')
-    ORDER BY COALESCE(closing_date, passed_at, slimmed_at) ASC
+      AND julianday('now') >= julianday(COALESCE(closing_date, ${lastPassedAtSql('tenders')}, slimmed_at), '+' || ? || ' days')
+    ORDER BY COALESCE(closing_date, ${lastPassedAtSql('tenders')}, slimmed_at) ASC
     LIMIT ?
   `
     )

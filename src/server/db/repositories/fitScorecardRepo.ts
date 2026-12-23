@@ -12,14 +12,14 @@ const TRACKED_SQL = `
     SELECT tender_id AS id FROM triage_decisions
      WHERE decision IN ('track', 'keep') AND undone_at IS NULL AND julianday(decided_at) >= julianday(@now) - @days
     UNION
-    SELECT id FROM tenders
+    SELECT id FROM tenders_ps AS tenders
      WHERE pipeline_status IN ${TAKEN_ON_SQL} AND julianday(created_at) >= julianday(@now) - @days
   )
   SELECT
     COALESCE(SUM(t.portal_id != 'manual' AND COALESCE(t.fit_rescued, 0) = 0), 0) AS keywords,
     COALESCE(SUM(t.portal_id != 'manual' AND COALESCE(t.fit_rescued, 0) = 1), 0) AS aiOnly,
     COALESCE(SUM(t.portal_id = 'manual'), 0) AS manual
-  FROM picked p JOIN tenders t ON t.id = p.id`;
+  FROM picked p JOIN tenders_ps t ON t.id = p.id`;
 
 const DECISIONS_SQL = `
   SELECT
@@ -34,7 +34,7 @@ const DECISIONS_SQL = `
  * `fit_checked_at` is not used because every re-check moves it.
  */
 const NEW_IN_INBOX_SQL = `
-  SELECT COUNT(*) AS c FROM tenders
+  SELECT COUNT(*) AS c FROM tenders_ps AS tenders
   WHERE portal_id != 'manual' AND COALESCE(fit_review, 0) = 0
     AND COALESCE(ingestion_status, 'ready') = 'ready' AND julianday(created_at) >= julianday(@now) - @days`;
 

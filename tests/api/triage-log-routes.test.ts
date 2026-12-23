@@ -54,7 +54,10 @@ describe('PATCH /api/tenders/:id/status triage log', () => {
 
   it('appends optional pass_reason to status_notes without overwriting existing notes and logs audit entry', async () => {
     insertTender(`${PREFIX}pass-note`);
-    db.prepare('UPDATE tenders SET status_notes = ? WHERE id = ?').run('Reviewed by bid team.', `${PREFIX}pass-note`);
+    db.prepare('UPDATE tenders_ps SET status_notes = ? WHERE id = ?').run(
+      'Reviewed by bid team.',
+      `${PREFIX}pass-note`
+    );
 
     const res = await request(app)
       .patch(`/api/tenders/${PREFIX}pass-note/status`)
@@ -63,7 +66,7 @@ describe('PATCH /api/tenders/:id/status triage log', () => {
     expect(res.body.status_notes).toBe('Reviewed by bid team.\n\nPassed reason: Out of scope — No JV partner');
 
     const row = db
-      .prepare('SELECT pipeline_status, status_notes FROM tenders WHERE id = ?')
+      .prepare('SELECT pipeline_status, status_notes FROM tenders_ps AS tenders WHERE id = ?')
       .get(`${PREFIX}pass-note`) as { pipeline_status: string; status_notes: string };
     expect(row.pipeline_status).toBe('Passed');
     expect(row.status_notes).toBe('Reviewed by bid team.\n\nPassed reason: Out of scope — No JV partner');
@@ -92,7 +95,7 @@ describe('PATCH /api/tenders/:id/status triage log', () => {
     try {
       const res = await request(app).patch(`/api/tenders/${PREFIX}3/status`).send({ status: 'Passed' });
       expect(res.status).toBe(200);
-      const row = db.prepare('SELECT pipeline_status FROM tenders WHERE id = ?').get(`${PREFIX}3`) as {
+      const row = db.prepare('SELECT pipeline_status FROM tenders_ps AS tenders WHERE id = ?').get(`${PREFIX}3`) as {
         pipeline_status: string;
       };
       expect(row.pipeline_status).toBe('Passed');

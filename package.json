@@ -21,6 +21,7 @@
     "verify": "tsx scripts/verify.ts",
     "seed:sample": "tsx scripts/seed-sample.ts",
     "backup:safety": "tsx scripts/backup-safety.ts",
+    "check:profile-migration": "tsx scripts/check-profile-migration.ts",
     "report:value-filtered": "tsx scripts/report-value-filtered.ts",
     "record:keyword-history": "tsx scripts/record-keyword-history.ts",
     "restore:value-filtered": "tsx scripts/restore-value-filtered.ts",

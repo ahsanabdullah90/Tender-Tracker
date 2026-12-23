@@ -31,7 +31,7 @@ function insert(
 ): string {
   const row = createManualTender({ title: title(wp), organization: ORG, closing_date: inDays(closingDays) });
   db.prepare(
-    `UPDATE tenders SET portal_id = ?, reference_no = ?, reference_norm = ?, pipeline_status = ?, is_bookmarked = ?,
+    `UPDATE tenders_ps SET portal_id = ?, reference_no = ?, reference_norm = ?, pipeline_status = ?, is_bookmarked = ?,
        ingestion_status = 'ready' WHERE id = ?`
   ).run(
     extra.portal ?? 'sppra',
@@ -209,7 +209,7 @@ describe('a portal re-publishing a tender under the same reference (DED-8)', () 
   it('merges a group in one step and a re-run does not repeat the copy notes', () => {
     const older = insert('550', 5);
     const newer = insert('640', 11);
-    db.prepare('UPDATE tenders SET status_notes = ? WHERE id = ?').run('Call the buyer', older);
+    db.prepare('UPDATE tenders_ps SET status_notes = ? WHERE id = ?').run('Call the buyer', older);
     const rows = () => listSamePortalReferenceRows();
     const [copy, keeper] = [older, newer].map(id => rows().find(r => r.id === id)!);
     expect(mergeRepublishedDuplicates(keeper, [copy])).toBe(1);
@@ -239,7 +239,7 @@ describe('startup document backfill limited to given tenders (DA-10)', () => {
         closing_date: inDays(5)
       });
       db.prepare(
-        `UPDATE tenders SET doc_fetch_status = 'none', cached_dossiers = '[]', pipeline_status = 'New Opportunity' WHERE id = ?`
+        `UPDATE tenders_ps SET doc_fetch_status = 'none', cached_dossiers = '[]', pipeline_status = 'New Opportunity' WHERE id = ?`
       ).run(row.id);
       return row.id;
     };

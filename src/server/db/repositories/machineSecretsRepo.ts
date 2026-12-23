@@ -131,7 +131,7 @@ export function getSyncSnapshotStats(database: Database.Database = db): SyncSnap
     (
       database
         .prepare(
-          `SELECT COUNT(*) AS c FROM tenders
+          `SELECT COUNT(*) AS c FROM tenders_ps AS tenders
            WHERE COALESCE(ingestion_status, 'ready') != 'staging'
              AND pipeline_status IN ('Under Review', 'Planned', 'Preparing Bid', 'Submitted')`
         )

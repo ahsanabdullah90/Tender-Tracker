@@ -170,7 +170,7 @@ describe('stored document state (DR-1)', () => {
     const passed = `${PREFIX}stale-passed`;
     insertTender(open, { dossiers: FILE, docFetchStatus: 'complete' });
     insertTender(passed, { dossiers: FILE, docFetchStatus: 'complete' });
-    db.prepare("UPDATE tenders SET pipeline_status = 'Passed' WHERE id = ?").run(passed);
+    db.prepare("UPDATE tenders_ps SET pipeline_status = 'Passed' WHERE id = ?").run(passed);
     refreshTenderDocFetchStatus(open);
     refreshTenderDocFetchStatus(passed);
     expect(row(open).doc_state).toBe('downloaded');

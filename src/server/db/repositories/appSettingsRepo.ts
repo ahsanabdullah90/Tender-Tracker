@@ -1,6 +1,7 @@
 /** Key/value `app_settings` access. Keys in `SECRET_SETTING_KEYS` are sealed at rest (`SEC-8`). */
 import { db } from '../connection.js';
 import { SECRET_SETTING_KEYS, openSecret, sealSecret } from '../secretCipher.js';
+import { currentProfileId } from '../profileContext.js';
 
 export function getAppSetting(key: string): string | null {
   try {
@@ -11,6 +12,20 @@ export function getAppSetting(key: string): string | null {
     /* app_settings may not exist yet before migrations run */
     return null;
   }
+}
+
+/**
+ * Settings that belong to one profile are stored as `<key>:<profile id>` (R-0 section 3; the v31 migration copied
+ * today's values to `<key>:profile-1`). These read and write the active profile's copy.
+ */
+export function profileSettingKey(key: string): string {
+  return `${key}:${currentProfileId()}`;
+}
+export function getProfileSetting(key: string): string | null {
+  return getAppSetting(profileSettingKey(key));
+}
+export function setProfileSetting(key: string, value: string | null): void {
+  setAppSetting(profileSettingKey(key), value);
 }
 
 /**

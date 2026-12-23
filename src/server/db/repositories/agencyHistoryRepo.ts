@@ -90,7 +90,7 @@ export function getAgencyHistorySummary(organization: string, excludeTenderId: s
     .prepare(
       `SELECT id, title, organization, reference_no, pipeline_status, closing_date, publish_date,
               publish_date_source, has_corrigendum, created_at
-       FROM tenders
+       FROM tenders_ps AS tenders
        WHERE organization IN (SELECT organization FROM agency_names WHERE norm = ?)
          AND id != ? AND ${NOT_STAGING_SQL}`
     )

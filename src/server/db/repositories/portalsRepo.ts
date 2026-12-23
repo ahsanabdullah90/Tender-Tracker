@@ -260,7 +260,7 @@ export function cleanupDeletedPortalResources(
     const unreviewed = db
       .prepare(
         `
-      SELECT id FROM tenders
+      SELECT id FROM tenders_ps AS tenders
       WHERE portal_id = ?
         AND pipeline_status = 'New Opportunity'
         AND COALESCE(is_bookmarked, 0) = 0

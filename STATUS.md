@@ -16,7 +16,8 @@ Last updated: 2026-12-21 (version 1.9.0)
 - **Agent work board:** every coding agent claims its folders before editing; two agents cannot hold the same files; mirrored to the Notion "Agents at work" table (`docs/11`).
 
 ## Planned
-- **P-1a (Profiles schema, 23 Dec):** merged 2026-12-23, live after a restart: empty profile tables, the Profile 1 row, `profile_id` columns and one shared stage helper (schema `v30`); no data moves and nothing calls the helper yet. P-1b (the data move) is next.
+- **P-1b (Profiles data move, 23 Dec):** merged 2026-12-23 (live data moves at the first restart after a safety copy): schema `v31` copies today's per-tender state into Profile 1 with a count check that aborts on any difference; the app reads and writes it through a per-profile view; nothing changes for one profile. Live data moves at the first restart after a safety copy.
+- **P-1a (Profiles schema, 23 Dec):** merged 2026-12-23, live after a restart: empty profile tables, the Profile 1 row, `profile_id` columns and one shared stage helper (schema `v30`); no data moves and nothing called the helper until P-1b.
 
 - **P-0 (Profiles survey, 23 Dec):** merged 2026-12-23: read-only list of every query, route and screen that touches per-profile data (`docs/plans/2026-12-23-p0-profiles-survey.md`); P-1 to P-5 wait for Ahsan's approval.
 
@@ -28,7 +29,7 @@ Last updated: 2026-12-21 (version 1.9.0)
 - **B-2 (duplicate check fix, 20 Dec):** merged 2026-12-20, live after a restart: two unrelated tenders with a short generic title ("Procurement of IT Equipment") no longer merge across portals, which had put an AJK file on a BPPRA tender. Removing the wrong file from live data still needs a safety copy and the owner's yes.
 - **P4-7b (Vite security update, 20 Dec):** merged 2026-12-20: `npm audit fix` takes Vite to 8.4.4 and clears the critical advisory that kept CI red.
 
-- **Personnel database and team match (V2, on branch `w3/v2`, awaiting Auditor review and merge):** Firm Vault **Personnel** (people, degrees, years, positions, drafts from CV cards you confirm) and Studio **Key positions and team match**; TECH-5/6 fill from confirmed people.
+- **Personnel database and team match (V2, merged 2026-12-23, live after a restart):** Firm Vault **Personnel** (people, degrees, years, positions, drafts from CV cards you confirm) and Studio **Key positions and team match**; TECH-5/6 fill from confirmed people.
 - **Federal EPADS documents (EP-2, merged 2026-12-23, live after a restart):** the adapter also reads annexures shown in an embedded viewer, and tenders whose page has no document page now read "portal published no files" instead of "not checked yet".
 - **Contact the Support Desk (DR-6, merged 2026-12-20, live after a restart):** when the app cannot fix a document problem itself it says so in the bell, on the portal row and under the Inbox tile, with Copy details and Save problem report; the contact is set in Settings & data > General.
 

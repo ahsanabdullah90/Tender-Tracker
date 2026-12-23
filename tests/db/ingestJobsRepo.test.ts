@@ -197,7 +197,7 @@ describe('Phase 1: ingestion schema, document job queue and staging visibility',
 
         db.prepare('DELETE FROM document_ingest_jobs').run();
         const passed = useUpAttempts('https://x/passed.pdf');
-        db.prepare("UPDATE tenders SET pipeline_status = 'Passed' WHERE id = ?").run(passed.t.id);
+        db.prepare("UPDATE tenders_ps SET pipeline_status = 'Passed' WHERE id = ?").run(passed.t.id);
         expect(failJob(passed.job.id, 'ETIMEDOUT')).toBe('failed');
 
         db.prepare('DELETE FROM document_ingest_jobs').run();
@@ -304,7 +304,7 @@ describe('Phase 1: ingestion schema, document job queue and staging visibility',
         organization: 'Punjab',
         closing_date: new Date(Date.now() + 25 * 86400000).toISOString()
       });
-      db.prepare(`UPDATE tenders SET is_bookmarked = 1 WHERE id = ?`).run(trackedLater.id);
+      db.prepare(`UPDATE tenders_ps SET is_bookmarked = 1 WHERE id = ?`).run(trackedLater.id);
 
       enqueueDocumentJobs(awaiting.id, [{ url: 'https://x/Corrigendum.pdf', label: 'Corrigendum' }]);
       enqueueDocumentJobs(readyLater.id, [{ url: 'https://x/BiddingDocuments/258.pdf', label: 'Generic Title_Doc' }]);
@@ -500,9 +500,9 @@ describe('Phase 1: ingestion schema, document job queue and staging visibility',
       const tNew = newTender('Inbox New Opportunity');
       const tWatch = newTender('Inbox Watching Tender');
       db.prepare(
-        `UPDATE tenders SET portal_id = 'pseb', portal_name = 'PSEB', viewed = 0, closing_date = datetime('now', '+2 days')`
+        `UPDATE tenders_ps SET portal_id = 'pseb', portal_name = 'PSEB', viewed = 0, closing_date = datetime('now', '+2 days')`
       ).run();
-      db.prepare(`UPDATE tenders SET pipeline_status = 'Watching' WHERE id = ?`).run(tWatch.id);
+      db.prepare(`UPDATE tenders_ps SET pipeline_status = 'Watching' WHERE id = ?`).run(tWatch.id);
 
       const summary = getPortalTenderSummary().find(r => r.portal_id === 'pseb');
       expect(summary).toBeDefined();

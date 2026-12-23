@@ -79,7 +79,7 @@ export function getTendersForKeywordStats(): KeywordStatsTenderRow[] {
   return db
     .prepare(
       `SELECT title, description, organization, reference_no, domain_tracks, matched_keywords, pipeline_status
-       FROM tenders
+       FROM tenders_ps AS tenders
        WHERE COALESCE(ingestion_status, 'ready') NOT IN ('staging', 'failed_verification')
        ORDER BY created_at DESC`
     )
@@ -207,7 +207,7 @@ export function getUnacknowledgedCorrigenda(): (CorrigendumLog & { tender_title:
       `
     SELECT c.*, t.title as tender_title, t.portal_name
     FROM corrigendum_logs c
-    JOIN tenders t ON c.tender_id = t.id
+    JOIN tenders_ps t ON c.tender_id = t.id
     WHERE c.is_acknowledged = 0
     ORDER BY c.detected_at DESC
   `

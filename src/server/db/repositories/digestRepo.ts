@@ -34,7 +34,7 @@ export function getAlertsDigest(withinHours: number = 48): DigestSummary {
       `
     SELECT id, reference_no, title, organization, portal_id, portal_name,
            pipeline_status, closing_date, closing_date_formatted, direct_url, is_bookmarked
-    FROM tenders
+    FROM tenders_ps AS tenders
     WHERE ${NOT_STAGING_SQL}
       AND closing_date IS NOT NULL
       AND julianday(closing_date) > julianday('now')
@@ -82,7 +82,7 @@ export function getAlertsDigest(withinHours: number = 48): DigestSummary {
       db
         .prepare(
           `
-    SELECT COUNT(*) as c FROM tenders
+    SELECT COUNT(*) as c FROM tenders_ps AS tenders
     WHERE ${NOT_STAGING_SQL}
       AND julianday(created_at) >= julianday('now', '-24 hours')
       AND ${NOT_FIT_REVIEW_SQL}
