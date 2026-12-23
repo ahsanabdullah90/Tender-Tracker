@@ -20,7 +20,7 @@ import type { ComplianceMatrix } from '../../../shared/requirementTypes.js';
 import { candidateCompanyIds } from '../personnel/personnelService.js';
 
 /** The newest version of each document the tender's proposal consists of. */
-function latestDrafts(tenderId: string): ProposalDraft[] {
+export function latestDrafts(tenderId: string): ProposalDraft[] {
   const seen = new Set<string>();
   const out: ProposalDraft[] = [];
   // Ordered by pack, newest version first, so the first one seen per pack and title is the current one.

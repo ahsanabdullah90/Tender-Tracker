@@ -1,14 +1,14 @@
 import { addColumnIfMissing, type Migration } from './migrations.js';
 
 /**
- * Schema migration v36 (P-2c, fit check per profile): `filtered_listing_fit` holds each profile's AI fit verdict
+ * Schema migration v37 (P-2c, fit check per profile): `filtered_listing_fit` holds each profile's AI fit verdict
  * for a listing on the shared Filtered out list, and `ai_usage_logs.profile_id` says which profile a fit-check
  * call was for. Scored listings and fit-check spend recorded so far belong to the default profile. The old
  * `filtered_tenders.fit_*` columns keep their values and are no longer written (PR-7).
  */
 export const FIT_PROFILE_MIGRATIONS: readonly Migration[] = [
   {
-    version: 36,
+    version: 37,
     name: 'fit_check_per_profile',
     up: database => {
       database.exec(`
