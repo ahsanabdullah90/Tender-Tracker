@@ -289,6 +289,11 @@ export function mergeDuplicateTenders(winnerId: string, duplicateId: string): bo
 
       // 3. Tracks & keywords, merged in every profile's state row (the duplicate's rows go with it, PR-2)
       mergeProfileStates(winnerId, duplicateId);
+      // RFP key positions are shared per tender (V2): the winner keeps its own, else takes the duplicate's.
+      db.prepare('UPDATE OR IGNORE tender_key_positions SET tender_id = ? WHERE tender_id = ?').run(
+        winnerId,
+        duplicateId
+      );
 
       // 4. Fill empty metadata fields on winner
       const referenceNo = winner.reference_no || dup.reference_no || null;

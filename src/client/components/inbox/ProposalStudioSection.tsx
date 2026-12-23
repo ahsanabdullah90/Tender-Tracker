@@ -25,6 +25,7 @@ import { SECTION_LABEL_CLASS } from '../../ui/panels';
 import { ClaudeKeyNotice } from '../ClaudeKeyNotice';
 import { StudioBidTeamBar } from '../studio/StudioBidTeamBar';
 import { StudioPreflightStrip } from '../studio/StudioPreflightStrip';
+import { KeyPositionsPanel } from '../studio/KeyPositionsPanel';
 
 interface ProposalStudioSectionProps {
   tender: Tender;
@@ -356,6 +357,8 @@ export function ProposalStudioSection({ tender, onTenderUpdated }: ProposalStudi
           {preflight && <StudioPreflightStrip preflight={preflight} />}
         </div>
       )}
+
+      <KeyPositionsPanel tenderId={tender.id} />
 
       {/* 1. RFP Prescribed Forms Inventory */}
       {forms.length > 0 && (

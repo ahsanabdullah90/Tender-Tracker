@@ -28,6 +28,7 @@ import { fitFileName } from '../domain/bidFolderNaming.js';
 import { exportFrozenSnapshotToOneDrive, tryAutoSaveProposalDraftToOneDrive } from './proposalOneDriveExport.js';
 import { writeWordDocument } from './proposal/proposalDocx.js';
 import { buildPrescribedFormTables } from './proposal/proposalFormTables.js';
+import { buildTeamCvRows } from './personnel/personnelService.js';
 import { writeFinancialFrameworkXlsx } from './proposal/proposalXlsx.js';
 import { draftMarkdownWithAiOrFallback } from './proposal/proposalDrafting.js';
 import { generateAiCustomOutline } from './proposal/proposalPromptContext.js';
@@ -109,7 +110,8 @@ export async function generateProposalPack(params: {
       packType: params.packType,
       forms,
       members: allMembers,
-      cards: verifiedCards
+      cards: verifiedCards,
+      teamCvRows: buildTeamCvRows(params.tenderId)
     })
   });
 

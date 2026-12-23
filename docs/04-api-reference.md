@@ -330,6 +330,16 @@ Firm Vault endpoints (`src/server/routes/firmVault.routes.ts`):
 - `GET /api/vault/import-folder/status`: Returns the live `VaultImportJobState` (`status` idle, running, cancelling, done, cancelled or error; `total`, `processed`, `importedFiles`, `extractedCards`, `failedFiles`; `result` once the run ends, including `remainingFiles` and `cancelled`).
 - `POST /api/vault/import-folder/cancel`: Stops the running import after the file it is on and returns `{ success, cancelled, job }` (`cancelled: false` when nothing runs).
 
+### `/api/personnel/*` (Firm Vault personnel and RFP key positions, V2)
+
+- `GET /api/personnel?companyId=&confirmedOnly=`: people with their degrees, years and positions held.
+- `GET /api/personnel/suggestions?companyId=` (required): drafts from the company's `personnel_cv` cards that are not yet people. Nothing is saved; the operator reviews each draft and saves it with `POST /api/personnel`.
+- `POST /api/personnel`: create, or update when `id` is given. Body: `company_id`, `full_name`, `degrees[]` (`{title, level?}`; a missing level is read from the text), `total_years`, `languages[]`, `availability` (`available | partly | unavailable`), `cv_item_id`, `source_card_id`, `confirmed`, `notes`, `roles[]` (`{title, organization, project, start_date, end_date}`; empty end date means current). Returns 201 on create, 200 on update, 404 for an unknown company or person.
+- `POST /api/personnel/:id/confirm` (`{ confirmed }`), `DELETE /api/personnel/:id`.
+- `GET` / `PUT /api/personnel/tender/:tenderId/key-positions`: the key positions the RFP asks for (`{ id, title, min_years, min_degree, field, similar_roles }`); a `PUT` saves the operator's list (`source: 'manual'`).
+- `POST /api/personnel/tender/:tenderId/key-positions/extract` (`{ force? }`): reads the positions from the RFP text with the firm-private AI (`gap_analysis` route, Claude only; `source: 'ai'`). A hand-typed list is kept unless `force` is true. Returns 422 when the RFP text is missing or the AI is off or over budget.
+- `GET /api/personnel/tender/:tenderId/match`: matches the bid team's confirmed people to the saved positions (minimum years, degree and similar roles); each position returns ranked candidates, the assigned person and plain gap reasons. Draft people are never matched.
+
 ### `GET/POST/PATCH /api/proposals/*`
 
 Proposal Studio endpoints (`src/server/routes/proposals.routes.ts`):

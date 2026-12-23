@@ -135,6 +135,27 @@ describe('Profiles follow-ups (P-1c)', () => {
       expect(getProfileState(winner, P2)).toMatchObject({ stage: 'Planned', viewed: 1, is_starred: 0 });
     });
 
+    it('the winner takes the duplicate’s RFP key positions when it has none, and keeps its own otherwise', () => {
+      const put = (id: string, json: string) =>
+        db.prepare('INSERT INTO tender_key_positions (tender_id, positions_json) VALUES (?, ?)').run(id, json);
+      const read = (id: string) =>
+        (
+          db.prepare('SELECT positions_json FROM tender_key_positions WHERE tender_id = ?').get(id) as
+            { positions_json: string } | undefined
+        )?.positions_json;
+      const w1 = insertTender('kw1');
+      const d1 = insertTender('kd1');
+      put(d1, '["Team Leader"]');
+      expect(mergeDuplicateTenders(w1, d1)).toBe(true);
+      expect(read(w1)).toBe('["Team Leader"]');
+      const w2 = insertTender('kw2');
+      const d2 = insertTender('kd2');
+      put(w2, '["Engineer"]');
+      put(d2, '["Other"]');
+      expect(mergeDuplicateTenders(w2, d2)).toBe(true);
+      expect(read(w2)).toBe('["Engineer"]');
+    });
+
     it('does not carry one profile’s star into another profile', () => {
       addSecondProfile();
       const winner = insertTender('xw');

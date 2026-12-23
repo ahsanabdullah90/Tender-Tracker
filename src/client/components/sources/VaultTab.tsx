@@ -31,6 +31,7 @@ import {
 } from './vault/VaultDialogs';
 import { CompaniesPanel, ReferenceDocumentsPanel } from './vault/VaultListPanels';
 import { VaultReadinessSection } from './vault/VaultReadinessSection';
+import { PersonnelSection } from './vault/personnel/PersonnelSection';
 import { useVaultImport } from './vault/useVaultImport';
 import { ExpiryWarningsBanner, VaultGetStarted, VaultMessageBanner } from './vault/VaultNotices';
 import { inferUploadMimeType } from './vault/uploadMime';
@@ -398,6 +399,8 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
             onToggleVerify={card => void handleToggleVerify(card)}
             onDelete={card => setConfirmDelete({ kind: 'card', id: card.id, label: card.title })}
           />
+
+          {selectedCompanyId && <PersonnelSection companyId={selectedCompanyId} documents={documents} />}
         </>
       )}
 
