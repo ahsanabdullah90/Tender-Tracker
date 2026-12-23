@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T04:10:47Z claim Claude `2026-12-23-0410-claude-p4-4-xlsx-draft-export-button-te`: P4-4 xlsx draft export button test (branch w2/p4-4) [tests/ui/proposal-studio-xlsx-button.test.tsx]
 - 2026-12-21T06:36:28Z release Antigravity `2026-12-21-0537-antigravity-s-4-per-opportunity-lead-bidder`: S-4: Per-opportunity Lead Bidder, JV partners and pre-flight strip (branch feat/s4-studio-bid-team-preflight) (merged into main)
 - 2026-12-21T06:33:38Z release Antigravity `2026-12-21-0537-antigravity-v-3-statutory-registration-expir`: V-3: Statutory registration expiry warnings on Today and Bid Checklist (branch feat/v3-expiry-warnings) (merged into main)
 - 2026-12-21T06:32:40Z release Antigravity `2026-12-21-0537-antigravity-t-1-pass-reason-understanding-v2`: T-1: Pass reason understanding (v29 migration, Priority Learner, AI Fit) (branch feat/t1-pass-reason-learning) (merged into main)

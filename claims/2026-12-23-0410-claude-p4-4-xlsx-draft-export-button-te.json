@@ -1,0 +1,16 @@
+{
+  "id": "2026-12-23-0410-claude-p4-4-xlsx-draft-export-button-te",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "P4-4 xlsx draft export button test",
+  "branch": "w2/p4-4",
+  "worktree": ".worktrees/w2-p4-4",
+  "areas": [
+    "tests/ui/proposal-studio-xlsx-button.test.tsx"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-23T04:10:45Z",
+  "heartbeatAt": "2026-12-23T04:10:45Z",
+  "link": "",
+  "takenOverFrom": null
+}
