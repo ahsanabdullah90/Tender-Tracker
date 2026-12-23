@@ -87,7 +87,7 @@ describe('profiles (P-3)', () => {
       25_000_000
     );
     const copied = db.prepare('SELECT name FROM domain_tracks WHERE profile_id = ?').all(id) as { name: string }[];
-    expect(copied.map(c => c.name)).toContain('P3 Solar (P3 Roads)');
+    expect(copied.map(c => c.name)).toContain('P3 Solar'); // same name, so this needs group names unique per profile (P-4m)
 
     const dup = await request(app).post('/api/profiles').send({ name: 'p3 roads' });
     expect(dup.status).toBe(409);

@@ -100,8 +100,8 @@ export function renameProfile(id: string, name: unknown): void {
   db.prepare('UPDATE profiles SET name = ? WHERE id = ?').run(clean, id);
 }
 
-/** Copies another profile's keyword groups to the new one. Names are unique across the table, so a copy is named "<name> (<profile>)". */
-function copyKeywordGroups(fromId: string, toId: string, toName: string): number {
+/** Copies another profile's keyword groups to the new one, with the same names (group names are unique per profile, P-4m). */
+function copyKeywordGroups(fromId: string, toId: string): number {
   const sourceId = getProfileById(fromId)?.id;
   if (!sourceId) throw new ProfileAdminError('INVALID', 'The profile to copy keyword groups from does not exist.');
   const defaultId = getDefaultProfileId();
@@ -116,7 +116,7 @@ function copyKeywordGroups(fromId: string, toId: string, toName: string): number
   for (const r of rows) {
     insert.run(
       generateRecordId('track'),
-      `${String(r.name)} (${toName})`.slice(0, 120),
+      r.name,
       r.positive_keywords,
       r.negative_keywords,
       r.buyer_keywords ?? '[]',
@@ -160,7 +160,7 @@ export function createProfile(input: NewProfileInput): string {
       if (folder) setProfileSetting('bid_folders_root', folder);
     });
     setProfileRules(id, input.rules ?? getProfileRules(DEFAULT_PROFILE_ID));
-    if (input.copy_keywords_from) copyKeywordGroups(input.copy_keywords_from, id, name);
+    if (input.copy_keywords_from) copyKeywordGroups(input.copy_keywords_from, id);
     setProfileBackfillState(id, 'pending');
   })();
   return id;

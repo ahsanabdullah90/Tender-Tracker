@@ -22,6 +22,8 @@ import { copyTextBestEffort, notifyEpadsOpen, resolvePortalLaunchUrl } from '../
 import { BidFolderButton } from './BidFolderButton';
 import { DocStateLine } from './DocStateLine';
 import { EligibilityChip } from './EligibilityInfo';
+import { AlsoInTag } from '../shell/profile/AlsoInTag';
+import { withProfileQuery } from '../../utils/profileContext';
 import { deadlineProvenance, formatCountdown, getTenderDocProcessingState, humanReviewReason } from './detailHelpers';
 import { useTick } from '../../utils/hooks';
 
@@ -177,6 +179,7 @@ export function DetailHeader({
         {tender.location && <> · {tender.location}</>}
       </div>
       <h2 className="mt-1 text-lg font-bold leading-snug">{tender.title}</h2>
+      <AlsoInTag tenderId={tender.id} className="mt-1 inline-block" />
       {tender.eligibility_status && (
         <div className="mt-1">
           <EligibilityChip tender={tender} />
@@ -315,7 +318,7 @@ export function DetailHeader({
                     id: 'ics',
                     label: 'Add to calendar (.ics)',
                     icon: <Calendar className="h-4 w-4" />,
-                    href: `/api/export/ics?tenderId=${encodeURIComponent(tender.id)}`,
+                    href: withProfileQuery(`/api/export/ics?tenderId=${encodeURIComponent(tender.id)}`),
                     download: true,
                     title: 'Download .ics calendar reminder (48h and 24h alerts)'
                   }
