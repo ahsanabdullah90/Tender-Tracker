@@ -77,7 +77,7 @@ flowchart TD
 
     %% Rule 1: a 0-item scan on HTTP 200 never reaches the healer.
 
-    DateNorm --> TrackMatch[Domain Track & Negative Keyword Matching]
+    DateNorm --> TrackMatch[Domain Track & Negative Keyword Matching, once per profile]
     TrackMatch --> Dedupe[Deduplicator: reference, Dice bigram, semantic and document-hash tiers]
     Dedupe --> DB[(SQLite tender_tracker.db)]
 ```

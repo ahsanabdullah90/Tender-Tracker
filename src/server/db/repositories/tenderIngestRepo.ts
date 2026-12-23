@@ -1,4 +1,7 @@
 import { db } from '../connection.js';
+import { currentProfileId } from '../profileContext.js';
+import type { ProfileMatch } from '../../domain/profileMatching.js';
+import { assignTenderToProfiles } from './profileStateRepo.js';
 import { normalizeReferenceNo } from '../../domain/referenceNo.js';
 import { markProposalDraftsStale } from './proposalsRepo.js';
 import { refreshTenderDocState } from './docStateRepo.js';
@@ -198,26 +201,32 @@ export function setTenderDeadline(
   );
 }
 
-/** Releases a tender held for its documents (awaiting_scope) once a track matches (docs/15 F2). */
+/**
+ * Releases a tender held for its documents (awaiting_scope) once a track matches (docs/15 F2). The tracks go to the
+ * profiles that matched (P-2b): `profileMatches` names them, else the active profile gets `tracks`.
+ */
 export function setTenderTracksAndRelease(
   id: string,
   tracks: string[],
   keywords: string[],
-  matchScore: number
+  matchScore: number,
+  profileMatches?: ProfileMatch[]
 ): boolean {
-  // A view update reports no changed rows, so check the tender is waiting before releasing it.
   const released =
     db.prepare("SELECT 1 FROM tenders WHERE id = ? AND ingestion_status = 'awaiting_scope'").get(id) !== undefined;
   if (released) {
     db.prepare(
-      `
-    UPDATE tenders_ps SET domain_tracks = ?, matched_keywords = ?, match_score = ?, ingestion_status = 'ready',
-      created_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-    WHERE id = ? AND ingestion_status = 'awaiting_scope'
-  `
-    ).run(JSON.stringify(tracks), JSON.stringify(Array.from(new Set(keywords))), matchScore, id);
+      `UPDATE tenders SET ingestion_status = 'ready', created_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+       WHERE id = ? AND ingestion_status = 'awaiting_scope'`
+    ).run(id);
+    assignTenderToProfiles(
+      id,
+      profileMatches ?? [
+        { profileId: currentProfileId(), matchedTracks: tracks, matchedKeywords: keywords, matchScore }
+      ]
+    );
+    clearFilteredListing(id);
   }
-  if (released) clearFilteredListing(id);
   return released;
 }
 
@@ -257,6 +266,25 @@ export interface UpsertScrapedTenderInput {
   doc_fetch_status: string;
   needs_review: number;
   review_reason: string | null;
+  /** The profiles whose groups matched, each with its own tracks (P-2b); absent means the active profile and the fields above. */
+  profile_matches?: ProfileMatch[];
+}
+
+/** Gives a scraped tender to the profiles that matched it (P-2b); with no list, the active profile and the input's own tracks. */
+function assignScrapedTender(input: UpsertScrapedTenderInput): void {
+  if (input.ingestion_status === 'awaiting_scope') return;
+  const matches = input.profile_matches ?? [
+    {
+      profileId: currentProfileId(),
+      matchedTracks: input.domain_tracks,
+      matchedKeywords: input.matched_keywords,
+      matchScore: input.match_score
+    }
+  ];
+  assignTenderToProfiles(input.id, matches, {
+    needsReview: input.needs_review === 1,
+    reviewReason: input.review_reason
+  });
 }
 
 /**
@@ -298,6 +326,10 @@ export function upsertScrapedTender(input: UpsertScrapedTenderInput): boolean {
     input.review_reason
   ];
 
+  // Positions in `values` of the per-profile columns (domain_tracks, matched_keywords, match_score, needs_review, review_reason).
+  const perProfile = new Set([8, 9, 10, 27, 28]);
+  const sharedValues = values.filter((_, i) => !perProfile.has(i));
+
   const tx = db.transaction((): boolean => {
     const existing = db.prepare('SELECT ingestion_status FROM tenders WHERE id = ?').get(input.id) as
       { ingestion_status: string | null } | undefined;
@@ -314,21 +346,24 @@ export function upsertScrapedTender(input: UpsertScrapedTenderInput): boolean {
       `
       ).run(...values, input.id);
       if (input.ingestion_status !== 'awaiting_scope') clearFilteredListing(input.id);
+      assignScrapedTender(input);
       return true;
     }
     if (existing.ingestion_status !== 'staging' && existing.ingestion_status !== 'awaiting_scope') return false;
     if (input.ingestion_status !== 'awaiting_scope') clearFilteredListing(input.id);
+    // Shared columns only: each matched profile's tracks, words, score and review flag go to its own state row (P-2b).
     db.prepare(
       `
-      UPDATE tenders_ps SET
+      UPDATE tenders SET
         canonical_id = ?, reference_no = ?, reference_norm = ?, title = ?, organization = ?, portal_id = ?, portal_name = ?, direct_url = ?,
-        domain_tracks = ?, matched_keywords = ?, match_score = ?, semantic_score = ?, embedding = COALESCE(?, embedding),
+        semantic_score = ?, embedding = COALESCE(?, embedding),
         publish_date = ?, publish_date_source = ?, closing_date = ?, closing_date_formatted = ?, estimated_value = ?, location = ?,
         description = ?, cached_dossiers = ?, attachment_urls = ?, has_corrigendum = ?, ingestion_status = ?, deadline_source = ?,
-        deadline_confidence = ?, doc_fetch_status = ?, needs_review = ?, review_reason = ?, updated_at = CURRENT_TIMESTAMP
+        deadline_confidence = ?, doc_fetch_status = ?, updated_at = CURRENT_TIMESTAMP
       WHERE id = ? AND ingestion_status IN ('staging', 'awaiting_scope')
     `
-    ).run(...values, input.id);
+    ).run(...sharedValues, input.id);
+    assignScrapedTender(input);
     return true;
   });
   return tx();

@@ -8,6 +8,7 @@ import {
   RemovedTenderRow,
   WANTED_BY_OTHER_PROFILE_SQL
 } from '../../domain/tenderRemoval.js';
+import { IN_ACTIVE_PROFILE_SQL } from '../../domain/profileMatching.js';
 import type { TenderExclusionReason } from '../../domain/tenderExclusions.js';
 import { recordFilteredTender, removeFilteredTender } from './filteredTendersRepo.js';
 import { recordTenderSuppression } from './tenderSuppressionRepo.js';
@@ -34,9 +35,10 @@ interface RemovedTenderDetailRow extends RemovedTenderRow {
 /**
  * Rows in 'staging' are mid-ingest (documents still being checked) and must not be visible as
  * opportunities: excluded from listing, portal summary, KPIs and retention sweeps. They remain
- * visible to duplicate detection and suppression checks, which query `tenders` directly.
+ * visible to duplicate detection and suppression checks, which query `tenders` directly. It also keeps only the tenders
+ * the active profile has a state row for (P-2b).
  */
-export const NOT_STAGING_SQL = "COALESCE(ingestion_status, 'ready') NOT IN ('staging', 'awaiting_scope')";
+export const NOT_STAGING_SQL = `(COALESCE(ingestion_status, 'ready') NOT IN ('staging', 'awaiting_scope') AND ${IN_ACTIVE_PROFILE_SQL})`;
 
 /** Excludes the Inbox's Review list (low AI fit, not yet decided) from Inbox counts and alerts. */
 export const NOT_FIT_REVIEW_SQL = "NOT (COALESCE(fit_review, 0) = 1 AND pipeline_status = 'New Opportunity')";

@@ -30,7 +30,7 @@ import { PERSONNEL_MIGRATIONS } from './schemaPersonnelMigrations.js';
 import { FIRM_PROJECT_MIGRATIONS } from './schemaFirmProjectsMigrations.js';
 import { REQUIREMENTS_MIGRATIONS } from './schemaRequirementsMigrations.js';
 import { CONTENT_BLOCK_MIGRATIONS } from './schemaContentBlocksMigrations.js';
-import { registerProfileFunctions } from './profileContext.js';
+import { registerProfileFunctions, setProfileCountProbe } from './profileContext.js';
 import { ensureTenderProfileView } from './profileView.js';
 import { recomputeOpenDocStates } from './repositories/docStateRepo.js';
 export { seedPortalHealth } from './seeders.js';
@@ -378,6 +378,9 @@ export function initDatabase(database: Database.Database = db): MigrationRunResu
   const result = runMigrations(database, SCHEMA_MIGRATIONS);
   ensureSearchIndex(database);
   registerProfileFunctions(database);
+  if (database === db) {
+    setProfileCountProbe(() => (database.prepare('SELECT COUNT(*) AS n FROM profiles').get() as { n: number }).n > 1);
+  }
   ensureTenderProfileView(database);
   seedDefaultDomainTracks(database);
   seedPortalHealth(database);

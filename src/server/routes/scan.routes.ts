@@ -8,7 +8,8 @@ import {
   validateQuery,
   type InferSchema
 } from './routeUtils.js';
-import { getDesktopAlertSummary, getDocumentQueueCounts } from '../db/index.js';
+import { getDocumentQueueCounts } from '../db/index.js';
+import { getDesktopAlertSummaryAllProfiles } from '../services/profileDigest.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from '../runtime/context.js';
 import { ScanStatus } from '../../shared/types.js';
 import { ScanProgressEventType } from '../scrapers/scanState.js';
@@ -84,7 +85,7 @@ export function createScanRouter(ctx: RuntimeContext = getDefaultRuntimeContext(
         portalName: e.portal_name,
         line: e.line
       }));
-      return { ...status, alerts: { ...getDesktopAlertSummary(), portalWatch } };
+      return { ...status, alerts: { ...getDesktopAlertSummaryAllProfiles(), portalWatch } };
     } catch (err) {
       reportIgnoredError('ScanRoutes', err);
       return status;

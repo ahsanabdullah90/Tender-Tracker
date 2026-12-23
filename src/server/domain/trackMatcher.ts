@@ -19,6 +19,8 @@ export { containsKeyword } from './keywordMatch.js';
 
 export type ActiveTrackInput = KeywordGroupRules & {
   id?: string | number;
+  /** The profile the group belongs to; empty means the default profile (P-2b). */
+  profile_id?: string | null;
   is_active?: number | boolean | null;
   embedding?: Buffer | Uint8Array | number[] | null;
   /** Optional precomputed track semantic vector for tight loops (`prepareActiveTracks`). */

@@ -1,5 +1,6 @@
 import { AlertDecisionError, acceptAlert } from './alertDecisionsRepo.js';
 import { db, generateRecordId } from '../connection.js';
+import { currentProfileId } from '../profileContext.js';
 import { DomainTrack, CorrigendumLog } from '../../../shared/types.js';
 import { normalizeKeywordWhitespace } from '../../../shared/keywordUtils.js';
 import {
@@ -179,9 +180,9 @@ export function saveDomainTrack(track: DomainTrackInput, options: { rescore?: bo
   } else {
     db.prepare(
       `INSERT INTO domain_tracks (name, positive_keywords, negative_keywords, buyer_keywords, required_keywords,
-         always_keep_keywords, use_common_ignore, is_active, embedding, id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    ).run(...values);
+         always_keep_keywords, use_common_ignore, is_active, embedding, id, profile_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(...values, currentProfileId()); // a new group belongs to the active profile (P-2b)
   }
 
   db.prepare("DELETE FROM app_settings WHERE key = 'domain_tracks_user_cleared'").run();

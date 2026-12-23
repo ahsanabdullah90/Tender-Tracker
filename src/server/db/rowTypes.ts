@@ -51,6 +51,7 @@ export interface DomainTrackRow {
   always_keep_keywords?: string | null;
   use_common_ignore?: number | null;
   embedding?: Buffer | null;
+  profile_id?: string | null;
 }
 
 export type KnowledgeCardRow = Omit<KnowledgeCard, 'fields'> & { fields: string | null };

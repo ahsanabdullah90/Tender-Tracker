@@ -3,6 +3,7 @@ import type { FilteredReason } from '../../../shared/filteredTypes.js';
 import { RawScrapedItem } from '../portalParsers.js';
 import { PortalDefinition } from '../../domain/portalList.js';
 import { isGenericListing } from '../../domain/trackMatcher.js';
+import type { ProfileMatch } from '../../domain/profileMatching.js';
 import type { TenderExclusion } from '../../domain/tenderExclusions.js';
 import { formatClosingDate, normalizeExtractedDate } from '../../domain/dateParser.js';
 import {
@@ -61,6 +62,7 @@ export function buildScrapedTenderPayload(
     doc_fetch_status: 'none' | 'pending' | 'partial' | 'complete' | 'failed';
     needs_review?: number;
     review_reason?: string | null;
+    profile_matches?: ProfileMatch[];
   }
 ): Parameters<typeof upsertScrapedTender>[0] {
   const { tenderId, canonicalId, item, portal, candidates, publishDate, publishDateSource } = base;
@@ -93,7 +95,8 @@ export function buildScrapedTenderPayload(
     deadline_confidence: overrides.deadline_confidence ?? null,
     doc_fetch_status: overrides.doc_fetch_status,
     needs_review: overrides.needs_review ?? 0,
-    review_reason: overrides.review_reason ?? null
+    review_reason: overrides.review_reason ?? null,
+    profile_matches: overrides.profile_matches
   };
 }
 

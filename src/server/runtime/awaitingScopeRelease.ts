@@ -8,13 +8,14 @@ import {
 } from '../db/repositories/ingestJobsRepo.js';
 import { getTenderById, setTenderTracksAndRelease, mergeTenderAttachmentUrls } from '../db/repositories/tendersRepo.js';
 import { deleteTenders } from '../db/repositories/tenderLifecycleRepo.js';
-import { getMatchTracks } from '../db/repositories/trackRulesRepo.js';
+import { getMatchTracksForAllProfiles } from '../db/repositories/trackRulesRepo.js';
 import { deriveDossierLabel } from '../services/dossierManager.js';
 import { extractSppraPublishedDocId, fetchSppraPublishedDocuments } from '../services/sppraClient.js';
 import { DocumentExtractionResult } from '../services/documentExtractor.js';
 import { isDownloadableCandidateUrl } from '../../shared/documentUtils.js';
 import { UPFRONT_MAX_DOCS } from '../services/ingestBudget.js';
-import { applyDocumentScopeToTracks, prepareActiveTracks } from '../domain/trackMatcher.js';
+import { prepareActiveTracks } from '../domain/trackMatcher.js';
+import { matchScopeForProfiles } from '../scrapers/ingest/profileIngest.js';
 import { Tender } from '../../shared/types.js';
 /**
  * Queries SPPRA's `getallpublisheddocumentdetailbypdid` API when the initial listing
@@ -121,7 +122,7 @@ export function decideAwaitingScope(
   result: DocumentExtractionResult,
   jobId: string
 ): 'released' | 'waiting' | 'removed' {
-  const activeTracks = prepareActiveTracks(getMatchTracks());
+  const activeTracks = prepareActiveTracks(getMatchTracksForAllProfiles());
   const scope = [result.scopeText, result.summaryScope].filter(Boolean).join(' ');
   const listing = {
     title: tender.title,
@@ -131,14 +132,11 @@ export function decideAwaitingScope(
     directUrl: tender.direct_url
   };
   if (scope.trim()) {
-    const rescored = applyDocumentScopeToTracks(
-      { matchedTracks: [], matchedKeywords: [] },
-      listing,
-      scope,
-      activeTracks
-    );
-    if (rescored.tracks.length > 0) {
-      setTenderTracksAndRelease(tender.id, rescored.tracks, rescored.keywords, rescored.matchScore ?? 0);
+    // Every profile whose groups match the document's scope gets the tender (P-2b).
+    const matches = matchScopeForProfiles(listing, scope, activeTracks);
+    if (matches.length > 0) {
+      const lead = matches[0];
+      setTenderTracksAndRelease(tender.id, lead.matchedTracks, lead.matchedKeywords, lead.matchScore, matches);
       return 'released';
     }
   }

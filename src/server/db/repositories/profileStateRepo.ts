@@ -1,6 +1,7 @@
 import type Database from 'better-sqlite3';
 import { db } from '../connection.js';
 import type { ProfileTenderState } from '../../../shared/profiles.js';
+import type { ProfileMatch } from '../../domain/profileMatching.js';
 import { getDefaultProfileId } from './profilesRepo.js';
 
 /**
@@ -139,4 +140,58 @@ export function isPassedInEveryProfile(tenderId: string, database: Database.Data
     .prepare(`SELECT ${passedInEveryProfileSql('t')} AS passed FROM tenders t WHERE t.id = ?`)
     .get(tenderId) as { passed: number } | undefined;
   return Boolean(row?.passed);
+}
+
+/**
+ * Gives a listing to the profiles whose keyword groups matched it and takes it from the ones that did not (P-2b,
+ * R-0 section 4): every matched profile gets a state row (created, or its tracks, words and score refreshed); a
+ * profile with an UNTOUCHED row (still New Opportunity, not starred, not viewed, no notes, not passed, no fit check)
+ * that no longer matches loses it, since that row only came from the shared insert. Nothing is touched when no
+ * profile matched (a listing held for its documents). Never reads other profiles' work: touched rows stay.
+ */
+export function assignTenderToProfiles(
+  tenderId: string,
+  matches: ProfileMatch[],
+  review: { needsReview: boolean; reviewReason: string | null } = { needsReview: false, reviewReason: null },
+  database: Database.Database = db
+): void {
+  if (matches.length === 0) return;
+  const upsert = database.prepare(
+    `INSERT INTO tender_profile_state (tender_id, profile_id, domain_tracks, matched_keywords, match_score, needs_review, review_reason)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (tender_id, profile_id) DO UPDATE SET domain_tracks = excluded.domain_tracks,
+       matched_keywords = excluded.matched_keywords, match_score = excluded.match_score,
+       needs_review = excluded.needs_review, review_reason = excluded.review_reason, updated_at = CURRENT_TIMESTAMP`
+  );
+  for (const m of matches) {
+    upsert.run(
+      tenderId,
+      m.profileId,
+      JSON.stringify(m.matchedTracks),
+      JSON.stringify(Array.from(new Set(m.matchedKeywords))),
+      m.matchScore,
+      review.needsReview ? 1 : 0,
+      review.reviewReason
+    );
+  }
+  const keep = matches.map(() => '?').join(', ');
+  database
+    .prepare(
+      `DELETE FROM tender_profile_state WHERE tender_id = ? AND profile_id NOT IN (${keep})
+         AND stage = 'New Opportunity' AND is_starred = 0 AND viewed = 0 AND COALESCE(notes, '') = ''
+         AND passed_at IS NULL AND fit_checked_at IS NULL AND fit_review = 0 AND fit_rescued = 0`
+    )
+    .run(tenderId, ...matches.map(m => m.profileId));
+}
+
+/** The profiles that have a state row for the tender, in the order the profiles were created. */
+export function getProfileIdsForTender(tenderId: string, database: Database.Database = db): string[] {
+  return (
+    database
+      .prepare(
+        `SELECT s.profile_id FROM tender_profile_state s JOIN profiles p ON p.id = s.profile_id
+         WHERE s.tender_id = ? ORDER BY p.is_default DESC, p.created_at, p.id`
+      )
+      .all(tenderId) as { profile_id: string }[]
+  ).map(r => r.profile_id);
 }
