@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T17:21:06Z release Claude `2026-12-23-1711-claude-merging-p-4b`: merging p-4b (branch merge-lock)
 - 2026-12-23T17:20:22Z release Claude `2026-12-23-1617-claude-p-4b-own-companies-jv-links-and`: P-4b own companies, JV links and bid folder root per profile (branch w2/p-4b) (merged into main)
 - 2026-12-23T17:11:27Z claim Claude `2026-12-23-1711-claude-merging-p-4b`: merging p-4b (branch merge-lock) [main-merge]
 - 2026-12-23T17:09:46Z claim Claude `2026-12-23-1709-claude-p-5-backup-restore-and-onedrive`: P-5 backup/restore and OneDrive sync carry profiles, drop-columns date, Profiles docs pass (branch w1/p-5) [src/server/db/repositories/backupRepo.ts, src/server/services/onedriveSync.ts, tests/api/backup-restore-profiles.test.ts, tests/unit/onedrive-sync-profiles.test.ts, docs/02-architecture-and-stack.md, docs/03-database-schema.md, docs/04-api-reference.md, docs/10-operator-guide.md, docs/11-configuration-and-env.md, docs/12-decisions-and-changelog.md, docs/14-active-backlog.md, STATUS.md, README.md]
