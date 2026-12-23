@@ -156,6 +156,11 @@ export function getSyncSnapshotStats(database: Database.Database = db): SyncSnap
         { ts: string | null } | undefined
     )?.ts,
     (database.prepare('SELECT MAX(updated_at) AS ts FROM tenders').get() as { ts: string | null } | undefined)?.ts,
+    // A star, note or stage change is written to the profile's state row, not to `tenders` (P-5): count it as a local change.
+    (
+      database.prepare('SELECT MAX(updated_at) AS ts FROM tender_profile_state').get() as
+        { ts: string | null } | undefined
+    )?.ts,
     (database.prepare('SELECT MAX(decided_at) AS ts FROM triage_decisions').get() as { ts: string | null } | undefined)
       ?.ts,
     (database.prepare('SELECT MAX(updated_at) AS ts FROM knowledge_cards').get() as { ts: string | null } | undefined)
