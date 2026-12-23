@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T04:16:04Z claim Claude `2026-12-23-0416-claude-merging-p-0`: merging P-0 (branch merge-lock) [main-merge]
 - 2026-12-23T04:12:35Z claim Claude `2026-12-23-0412-claude-p-0-profiles-read-only-survey-do`: P-0 Profiles read-only survey (docs only) (branch w1/p-0) [docs/plans/2026-12-23-p0-profiles-survey.md]
 - 2026-12-23T04:10:47Z claim Claude `2026-12-23-0410-claude-p4-4-xlsx-draft-export-button-te`: P4-4 xlsx draft export button test (branch w2/p4-4) [tests/ui/proposal-studio-xlsx-button.test.tsx]
 - 2026-12-21T06:36:28Z release Antigravity `2026-12-21-0537-antigravity-s-4-per-opportunity-lead-bidder`: S-4: Per-opportunity Lead Bidder, JV partners and pre-flight strip (branch feat/s4-studio-bid-team-preflight) (merged into main)
