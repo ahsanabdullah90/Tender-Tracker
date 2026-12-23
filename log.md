@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T09:08:16Z claim Claude `2026-12-23-0908-claude-p-2c-fit-check-per-profile-p2b-1`: P-2c: fit check per profile; P2B-1..3 view defaults, viewing adds no membership, digest dedupe (branch w1/p-2c) [src/server/db/profileView.ts, src/server/db/repositories/tenderFitRepo.ts, src/server/db/repositories/tendersRepo.ts, src/server/services/tenderFit.ts, src/server/services/fitProfileTuner.ts, src/server/services/profileDigest.ts, src/server/domain/tenderFit.ts, src/server/routes/tenderFitRoutes.ts, tests/db/profile-p2c.test.ts]
 - 2026-12-23T09:04:41Z release Claude `2026-12-23-0759-claude-p-2b-scan-matches-every-profile`: P-2b: scan matches every profile, membership, Auditor follow-ups P2A-1..6 (branch w1/p-2b) (merged into main)
 - 2026-12-23T09:04:40Z release Claude `2026-12-23-0843-claude-merge-lock-p-2b`: merge lock P-2b (branch merge-lock) (queued while offline)
 - 2026-12-23T08:43:40Z claim Claude `2026-12-23-0843-claude-merge-lock-p-2b`: merge lock P-2b (branch merge-lock) [main-merge]
