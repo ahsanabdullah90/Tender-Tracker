@@ -177,11 +177,50 @@ export function assignTenderToProfiles(
   const keep = matches.map(() => '?').join(', ');
   database
     .prepare(
-      `DELETE FROM tender_profile_state WHERE tender_id = ? AND profile_id NOT IN (${keep})
-         AND stage = 'New Opportunity' AND is_starred = 0 AND viewed = 0 AND COALESCE(notes, '') = ''
-         AND passed_at IS NULL AND fit_checked_at IS NULL AND fit_review = 0 AND fit_rescued = 0`
+      `DELETE FROM tender_profile_state WHERE tender_id = ? AND profile_id NOT IN (${keep}) AND ${UNTOUCHED_STATE_SQL}`
     )
     .run(tenderId, ...matches.map(m => m.profileId));
+}
+
+/**
+ * A state row nobody has worked on (P-2e): still New Opportunity, not starred, not viewed, no notes, not passed, no
+ * fit check. Such a row only came from the shared insert or a migration, so letting go of it loses nothing.
+ */
+export const UNTOUCHED_STATE_SQL = `stage = 'New Opportunity' AND is_starred = 0 AND viewed = 0 AND COALESCE(notes, '') = ''
+  AND passed_at IS NULL AND fit_checked_at IS NULL AND fit_review = 0 AND fit_rescued = 0`;
+
+/**
+ * Drops the profile's own state row when it is untouched (P-2e: a tender that stops matching a profile leaves that
+ * profile instead of hiding for everyone). Returns true when a row was removed; a touched row stays.
+ */
+export function dropUntouchedProfileRow(
+  tenderId: string,
+  profileId: string,
+  database: Database.Database = db
+): boolean {
+  return (
+    database
+      .prepare(`DELETE FROM tender_profile_state WHERE tender_id = ? AND profile_id = ? AND ${UNTOUCHED_STATE_SQL}`)
+      .run(tenderId, profileId).changes > 0
+  );
+}
+
+/** True when some profile other than `profileId` has a touched row for the tender (an untouched row does not hold it). */
+export function hasTouchedOtherHolder(tenderId: string, profileId: string, database: Database.Database = db): boolean {
+  return (
+    database
+      .prepare(
+        `SELECT 1 FROM tender_profile_state WHERE tender_id = ? AND profile_id != ? AND NOT (${UNTOUCHED_STATE_SQL}) LIMIT 1`
+      )
+      .get(tenderId, profileId) !== undefined
+  );
+}
+
+/** Drops every other profile's untouched row for the tender (P-2e: a hidden tender one profile now takes up). */
+export function dropUntouchedOtherRows(tenderId: string, profileId: string, database: Database.Database = db): number {
+  return database
+    .prepare(`DELETE FROM tender_profile_state WHERE tender_id = ? AND profile_id != ? AND ${UNTOUCHED_STATE_SQL}`)
+    .run(tenderId, profileId).changes;
 }
 
 /** The profiles that have a state row for the tender, in the order the profiles were created. */

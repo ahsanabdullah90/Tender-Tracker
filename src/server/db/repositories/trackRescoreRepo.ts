@@ -22,7 +22,12 @@ import { returnMatchingFilteredTenders } from './filteredRestoreRepo.js';
 import { currentProfileId } from '../profileContext.js';
 import { countProfiles } from './profilesRepo.js';
 import { isProfileBackfillPending } from './appSettingsRepo.js';
-import { upsertProfileState } from './profileStateRepo.js';
+import {
+  upsertProfileState,
+  dropUntouchedProfileRow,
+  hasTouchedOtherHolder,
+  dropUntouchedOtherRows
+} from './profileStateRepo.js';
 
 /** What one re-score did: the tenders that left the Inbox, the ones that came back, and the ones kept. */
 export interface RescoreResult {
@@ -182,6 +187,9 @@ function rescoreSingleTender(
     }
   }
 
+  // P-2e: a tender this profile holds untouched and no longer matches leaves the profile (its untouched row goes)
+  // instead of hiding for everyone; the shared hidden flag is set only when no profile holds the tender.
+  let letGoOfRow = false;
   if (ctx.multi) {
     if (!ctx.mine.has(tender.id)) {
       // Not this profile's tender: nothing to update unless it now matches and the profile may take old tenders up.
@@ -189,23 +197,26 @@ function rescoreSingleTender(
       // It matches and the profile may take it up: the profile gets its own state row first, so the result below lands
       // in that row and the tender is the profile's from now on (P3R-1).
       if (updateStmt) upsertProfileState(tender.id, ctx.profileId, { stage: 'New Opportunity' });
-    } else if (
-      matchedTracks.length === 0 &&
-      ctx.others.has(tender.id) &&
-      !isOperatorEngaged(tender) &&
-      !tender.fit_rescued
-    ) {
-      // It lost this profile's last group while another profile still holds it: only this profile lets go of it, the
-      // shared row (and the other profile's view) stays as it is.
-      if (updateStmt)
-        db.prepare('DELETE FROM tender_profile_state WHERE tender_id = ? AND profile_id = ?').run(
-          tender.id,
-          ctx.profileId
-        );
-      acc.leaving.push(toMove(tender));
-      return;
+    } else if (matchedTracks.length === 0 && !isOperatorEngaged(tender) && !tender.fit_rescued) {
+      if (ctx.others.has(tender.id)) {
+        // Another profile still holds it: only this profile lets go of it, the shared row (and the other profile's
+        // view) stays as it is. A tender that was already hidden has nothing left to report as leaving.
+        if (updateStmt) dropUntouchedProfileRow(tender.id, ctx.profileId);
+        if ((tender.ingestion_status ?? 'ready') === 'ready') acc.leaving.push(toMove(tender));
+        return;
+      }
+      letGoOfRow = true;
     }
   }
+  const letGo = () => {
+    if (letGoOfRow && updateStmt) dropUntouchedProfileRow(tender.id, ctx.profileId);
+  };
+
+  // A hidden tender one profile now takes up is released for it: the untouched rows other profiles hold for the hidden
+  // tender (migrated rows) do not hold it, so they go; a row another profile has worked on keeps the shared flag as it is.
+  let othersHold = ctx.multi && ctx.others.has(tender.id);
+  const releasesOthers = othersHold && matchedTracks.length > 0 && tender.ingestion_status === 'awaiting_scope';
+  if (releasesOthers) othersHold = hasTouchedOtherHolder(tender.id, ctx.profileId);
 
   const visible = (tender.ingestion_status ?? 'ready') === 'ready';
   let nextIngestionStatus = tender.ingestion_status;
@@ -220,7 +231,7 @@ function rescoreSingleTender(
 
   // The shared ingestion_status is every profile's: it changes only when no other profile holds the tender, so one
   // profile's re-score never hides a tender from another or brings back one the other's groups still do not match.
-  if (ctx.multi && ctx.others.has(tender.id)) nextIngestionStatus = tender.ingestion_status;
+  if (othersHold) nextIngestionStatus = tender.ingestion_status;
 
   const nextTracksJson = JSON.stringify(matchedTracks);
   const nextKeywordsJson = JSON.stringify(allMatchedKeywords);
@@ -233,7 +244,10 @@ function rescoreSingleTender(
     (tender.match_score ?? 0) === matchScore &&
     (tender.semantic_score ?? 0) === nextSemanticScore &&
     tender.ingestion_status === nextIngestionStatus;
-  if (unchanged) return;
+  if (unchanged) {
+    letGo();
+    return;
+  }
 
   const wasHidden = tender.ingestion_status === 'awaiting_scope';
   if (!updateStmt) {
@@ -242,6 +256,7 @@ function rescoreSingleTender(
     return;
   }
 
+  if (releasesOthers && !othersHold) dropUntouchedOtherRows(tender.id, ctx.profileId);
   updateStmt.run(
     nextTracksJson,
     nextKeywordsJson,
@@ -252,6 +267,7 @@ function rescoreSingleTender(
     nextIngestionStatus,
     tender.id
   );
+  letGo();
 
   if (!wasHidden && nextIngestionStatus === 'awaiting_scope') {
     acc.leaving.push(toMove(tender));
