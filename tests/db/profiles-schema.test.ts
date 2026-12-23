@@ -86,7 +86,7 @@ describe('profiles schema (P-1a, v30)', () => {
       )
       .run();
     const result = runMigrations(database, SCHEMA_MIGRATIONS);
-    expect(result.applied.map(a => a.version)).toEqual([30, 31, 32, 33]);
+    expect(result.applied.map(a => a.version)).toEqual([30, 31, 32, 33, 34]);
     const row = database.prepare("SELECT pipeline_status, is_bookmarked FROM tenders WHERE id = 't1'").get();
     expect(row).toEqual({ pipeline_status: 'Watching', is_bookmarked: 1 });
     // v31 copies today's state into Profile 1 and leaves the old columns as they were.

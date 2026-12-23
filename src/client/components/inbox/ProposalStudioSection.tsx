@@ -153,11 +153,17 @@ export function ProposalStudioSection({ tender, onTenderUpdated }: ProposalStudi
     setBusyPack(packType);
     setMessage(null);
     try {
-      const res = await apiMutate<{ draft: ProposalDraft }>(`/api/proposals/${targetId}/generate`, 'POST', {
-        packType
-      });
+      const res = await apiMutate<{ draft: ProposalDraft; reusedBlocks?: Array<{ title: string }> }>(
+        `/api/proposals/${targetId}/generate`,
+        'POST',
+        { packType }
+      );
       if (activeTenderIdRef.current !== targetId) return;
-      setMessage(`Generated v${res.draft.version} of "${res.draft.title}".`);
+      const reused = res.reusedBlocks ?? [];
+      setMessage(
+        `Generated v${res.draft.version} of "${res.draft.title}".` +
+          (reused.length > 0 ? ` Reused approved text: ${reused.map(b => b.title).join(', ')}.` : '')
+      );
       await load(targetId);
     } catch (errCaught) {
       const err = asErrorLike(errCaught);
@@ -243,13 +249,17 @@ export function ProposalStudioSection({ tender, onTenderUpdated }: ProposalStudi
     const targetId = tender.id;
     setBusyPack(`promote:${draft.id}`);
     try {
-      const res = await apiMutate<{ card: { title: string } }>(
+      const res = await apiMutate<{ card?: { title: string }; block?: { title: string } }>(
         `/api/proposals/drafts/${draft.id}/promote-to-vault`,
         'POST',
         { cardType: promoteCardType }
       );
       if (activeTenderIdRef.current !== targetId) return;
-      setMessage(`Promoted "${res.card.title}" to Firm Vault (unverified). Review and verify in Sources → Firm Vault.`);
+      setMessage(
+        res.block
+          ? `Saved "${res.block.title}" to the approved text library (not approved yet). Read it and approve it in Sources → Firm Vault.`
+          : `Promoted "${res.card?.title}" to Firm Vault (unverified). Review and verify in Sources → Firm Vault.`
+      );
     } catch (errCaught) {
       const err = asErrorLike(errCaught);
       if (activeTenderIdRef.current === targetId) {
