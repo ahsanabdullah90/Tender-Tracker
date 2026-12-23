@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T08:18:45Z claim Claude `2026-12-23-0818-claude-s2-marking-scheme-review-proposa`: S2 marking-scheme review (proposal_marking_reviews, review service, Studio panel) (branch w3/s2) [src/server/db/schemaMarkingReviewMigrations.ts, src/server/db/repositories/markingReviewRepo.ts, src/server/domain/markingReview.ts, src/server/services/compliance/markingReviewService.ts, src/server/routes/markingReview.routes.ts, src/shared/markingReviewTypes.ts, src/client/components/studio/review]
 - 2026-12-23T08:17:27Z release Claude `2026-12-23-0801-claude-merging-s1`: merging S1 (branch merge-lock)
 - 2026-12-23T08:17:03Z release Claude `2026-12-23-0713-claude-s1-compliance-matrix-tender-requ`: S1 compliance matrix (tender_requirements, extractor, Studio tab, Excel export) (branch w3/s1) (merged into main)
 - 2026-12-23T08:02:00Z claim Claude `2026-12-23-0801-claude-merging-s1`: merging S1 (branch merge-lock) [main-merge]
