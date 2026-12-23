@@ -76,7 +76,11 @@ describe('Profiles follow-ups (P-1c)', () => {
       runWithProfile(P2, () => {
         toggleTenderBookmark(starred);
         updateTenderStatus(moved, 'Under Review');
-        db.prepare('UPDATE tenders_ps SET fit_review = 1 WHERE id = ?').run(review);
+        // The profile holds the tender (a write to a tender it does not hold changes nothing, P2B-2).
+        db.prepare('INSERT INTO tender_profile_state (tender_id, profile_id, fit_review) VALUES (?, ?, 1)').run(
+          review,
+          P2
+        );
       });
       const picked = getExpiredUnreviewedTenderIds(2, 500);
       expect(picked).toContain(plain);

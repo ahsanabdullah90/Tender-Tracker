@@ -31,6 +31,7 @@ import { FIRM_PROJECT_MIGRATIONS } from './schemaFirmProjectsMigrations.js';
 import { REQUIREMENTS_MIGRATIONS } from './schemaRequirementsMigrations.js';
 import { CONTENT_BLOCK_MIGRATIONS } from './schemaContentBlocksMigrations.js';
 import { MARKING_REVIEW_MIGRATIONS } from './schemaMarkingReviewMigrations.js';
+import { FIT_PROFILE_MIGRATIONS } from './schemaFitProfileMigrations.js';
 import { registerProfileFunctions, setProfileCountProbe } from './profileContext.js';
 import { ensureTenderProfileView } from './profileView.js';
 import { recomputeOpenDocStates } from './repositories/docStateRepo.js';
@@ -370,7 +371,8 @@ export const SCHEMA_MIGRATIONS: readonly Migration[] = [
   ...FIRM_PROJECT_MIGRATIONS,
   ...REQUIREMENTS_MIGRATIONS,
   ...CONTENT_BLOCK_MIGRATIONS,
-  ...MARKING_REVIEW_MIGRATIONS
+  ...MARKING_REVIEW_MIGRATIONS,
+  ...FIT_PROFILE_MIGRATIONS
 ];
 
 export const LATEST_SCHEMA_VERSION = SCHEMA_MIGRATIONS.length;

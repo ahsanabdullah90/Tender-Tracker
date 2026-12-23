@@ -25,6 +25,20 @@ type ClosingDigestRow = Pick<
   | 'is_bookmarked'
 > & { closing_date: string };
 
+/** The tenders the active profile got in the last 24 hours (not in Review); the tray unions these across profiles. */
+export function getNewMatchIdsLast24h(): string[] {
+  return (
+    db
+      .prepare(
+        `SELECT id FROM tenders_ps AS tenders
+         WHERE ${NOT_STAGING_SQL}
+           AND julianday(created_at) >= julianday('now', '-24 hours')
+           AND ${NOT_FIT_REVIEW_SQL}`
+      )
+      .all() as { id: string }[]
+  ).map(r => r.id);
+}
+
 export function getAlertsDigest(withinHours: number = 48): DigestSummary {
   const safeHours = Math.max(1, Math.min(336, Math.floor(withinHours) || 48));
   const nowMs = Date.now();
@@ -77,19 +91,7 @@ export function getAlertsDigest(withinHours: number = 48): DigestSummary {
         .get() as CountRow
     ).c || 0;
 
-  const newMatchesLast24hCount =
-    (
-      db
-        .prepare(
-          `
-    SELECT COUNT(*) as c FROM tenders_ps AS tenders
-    WHERE ${NOT_STAGING_SQL}
-      AND julianday(created_at) >= julianday('now', '-24 hours')
-      AND ${NOT_FIT_REVIEW_SQL}
-  `
-        )
-        .get() as CountRow
-    ).c || 0;
+  const newMatchesLast24hCount = getNewMatchIdsLast24h().length;
 
   return {
     generatedAt: new Date(nowMs).toISOString(),

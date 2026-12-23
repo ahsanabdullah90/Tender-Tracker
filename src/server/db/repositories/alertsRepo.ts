@@ -147,6 +147,12 @@ function announceNewAlert(id: string, tenderId: string): void {
 }
 
 /** Writes a pending alert and marks the tender amended and unread. Call inside the caller's transaction. */
+/** A new or merged corrigendum flags the tender and marks it unread in every profile that holds it (it adds none). */
+function markCorrigendumUnread(tenderId: string): void {
+  db.prepare('UPDATE tenders SET has_corrigendum = 1 WHERE id = ?').run(tenderId);
+  db.prepare('UPDATE tender_profile_state SET viewed = 0 WHERE tender_id = ?').run(tenderId);
+}
+
 export function insertPendingAlert(input: NewAlertInput): string {
   const id = generateRecordId('corr');
   db.prepare(
@@ -162,7 +168,7 @@ export function insertPendingAlert(input: NewAlertInput): string {
     JSON.stringify(input.changes),
     input.appliedAtDetection ? 1 : 0
   );
-  db.prepare('UPDATE tenders_ps SET has_corrigendum = 1, viewed = 0 WHERE id = ?').run(input.tenderId);
+  markCorrigendumUnread(input.tenderId);
   announceNewAlert(id, input.tenderId);
   return id;
 }
@@ -269,7 +275,7 @@ function writeCorrigendumFieldAlert(tenderId: string, changes: AlertFieldChange[
       JSON.stringify(merged),
       target.row.id
     );
-    db.prepare('UPDATE tenders_ps SET has_corrigendum = 1, viewed = 0 WHERE id = ?').run(tenderId);
+    markCorrigendumUnread(tenderId);
     return 'merged';
   }
 
