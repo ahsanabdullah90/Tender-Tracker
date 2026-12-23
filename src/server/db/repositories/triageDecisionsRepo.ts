@@ -164,7 +164,7 @@ function markUndone(restoreId: string, tenderId: string, restoredFrom: string | 
 }
 
 /** A decision belongs to the profile that made it; an old row with none counts as the active profile's. */
-const OWN_DECISION_SQL = 'COALESCE(profile_id, active_profile()) = active_profile()';
+const OWN_DECISION_SQL = 'COALESCE(profile_id, (SELECT id FROM profiles WHERE is_default = 1)) = active_profile()';
 
 /** Most recent decisions first (all of them when no limit is given; the log is small and kept indefinitely). */
 export function listTriageDecisions(opts: { tenderId?: string; limit?: number } = {}): TriageDecision[] {
@@ -195,7 +195,7 @@ interface TriageTrainingRow extends TriageDecisionRow {
 /** Decisions in chronological order joined with any saved AI fit snapshot for priority ML training. */
 export function listTriageTrainingData(sinceIso?: string | null): TrainingDecision[] {
   // Learned priority is per profile: it learns only from the active profile's own Track/Pass decisions (P-4a).
-  const own = 'COALESCE(td.profile_id, active_profile()) = active_profile()';
+  const own = 'COALESCE(td.profile_id, (SELECT id FROM profiles WHERE is_default = 1)) = active_profile()';
   const where = sinceIso
     ? `WHERE td.undone_at IS NULL AND ${own} AND td.decided_at >= ?`
     : `WHERE td.undone_at IS NULL AND ${own}`;

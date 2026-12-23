@@ -17,6 +17,7 @@ import {
   setRulesForProfile
 } from '../../src/server/db/index.js';
 import { runWithProfile } from '../../src/server/db/profileContext.js';
+import { applyKeywordChanges, undoKeywordChange } from '../../src/server/db/repositories/trackChangesRepo.js';
 import { getMatchTracksByProfile } from '../../src/server/db/repositories/trackRulesRepo.js';
 import { matchScopeForProfiles } from '../../src/server/scrapers/ingest/profileIngest.js';
 import { DEFAULT_PROFILE_RULES } from '../../src/shared/profileAdmin.js';
@@ -130,6 +131,52 @@ describe('per-profile rules (P-4a)', () => {
       runWithProfile(profileId, () => listTriageTrainingData().map(d => d.tenderId)).filter(i => i.startsWith(PREFIX));
     expect(learned(P1)).toEqual([`${PREFIX}t-d1`]);
     expect(learned(P2)).toEqual([`${PREFIX}t-d2`]);
+  });
+
+  it('rows with no profile belong to the default profile, never to another profile on screen (P4A-1)', () => {
+    runWithProfile(P1, () =>
+      saveDomainTrack(
+        { name: 'P4A Unassigned', positive_keywords: ['solar'], negative_keywords: [] },
+        { rescore: false }
+      )
+    );
+    runWithProfile(P1, () =>
+      recordKeywordHistoryEntry({
+        changedAt: new Date().toISOString(),
+        summary: 'P4A unassigned entry',
+        items: [{ trackId: 'x', trackName: 'x', action: 'update', changes: [], recorded: true } as never]
+      })
+    );
+    db.prepare(
+      `INSERT INTO triage_decisions (id, tender_id, decision, new_status, profile_id) VALUES (?, ?, 'pass', 'Passed', NULL)`
+    ).run(`${PREFIX}null1`, `${PREFIX}t-null1`);
+    db.prepare("UPDATE domain_tracks SET profile_id = NULL WHERE name = 'P4A Unassigned'").run();
+    db.prepare("UPDATE keyword_changes SET profile_id = NULL WHERE summary = 'P4A unassigned entry'").run();
+
+    const names = (p: string) => runWithProfile(p, () => getAllDomainTracks().map(t => t.name));
+    const entries = (p: string) => runWithProfile(p, () => listKeywordChanges(200).map(e => e.summary));
+    const decisions = (p: string) => runWithProfile(p, () => listTriageDecisions().map(d => d.id));
+    expect(names(P1)).toContain('P4A Unassigned');
+    expect(names(P2)).not.toContain('P4A Unassigned');
+    expect(entries(P1)).toContain('P4A unassigned entry');
+    expect(entries(P2)).not.toContain('P4A unassigned entry');
+    expect(decisions(P1)).toContain(`${PREFIX}null1`);
+    expect(decisions(P2)).not.toContain(`${PREFIX}null1`);
+  });
+
+  it("one profile cannot undo another profile's keyword change (P4A-2)", async () => {
+    const created = await runWithProfile(P1, () =>
+      applyKeywordChanges([
+        { type: 'save', track: { name: 'P4A Undo', positive_keywords: ['solar'], negative_keywords: [] } }
+      ])
+    );
+    const entryId = created.changeId;
+    expect(entryId).not.toBe('');
+    await expect(runWithProfile(P2, () => undoKeywordChange(entryId))).rejects.toMatchObject({ statusCode: 404 });
+    expect(db.prepare('SELECT undone_at FROM keyword_changes WHERE id = ?').get(entryId)).toEqual({ undone_at: null });
+    expect(runWithProfile(P1, () => getAllDomainTracks().some(t => t.name === 'P4A Undo'))).toBe(true);
+    await runWithProfile(P1, () => undoKeywordChange(entryId));
+    expect(runWithProfile(P1, () => getAllDomainTracks().some(t => t.name === 'P4A Undo'))).toBe(false);
   });
 
   it('fit spend is reported per profile and warns over $1 a day without stopping anything', () => {

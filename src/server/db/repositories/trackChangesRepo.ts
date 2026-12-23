@@ -317,7 +317,7 @@ const touchedIds = (row: KeywordChangeRow) =>
   safeJsonParse<KeywordChangeItem[]>(row.changes_json, []).map(i => i.trackId);
 
 /** Each profile keeps its own keyword history (R-0): only the active profile's entries are listed, undone and pruned. */
-const OWN_HISTORY_SQL = 'COALESCE(profile_id, active_profile()) = active_profile()';
+const OWN_HISTORY_SQL = 'COALESCE(profile_id, (SELECT id FROM profiles WHERE is_default = 1)) = active_profile()';
 
 /** Newest first. `canUndo` is false once undone, for an undo entry, or when a later change touched the same group. */
 export function listKeywordChanges(limit = 30): KeywordChangeEntry[] {
@@ -382,7 +382,11 @@ export function undoKeywordChange(id: string): Promise<KeywordChangeResult> {
       findUndoable();
     },
     alsoInTransaction: () => {
-      db.prepare('UPDATE keyword_changes SET undone_at = ? WHERE id = ?').run(new Date().toISOString(), id);
+      // Only this profile's own history entry can be marked undone (P4A-2).
+      db.prepare(`UPDATE keyword_changes SET undone_at = ? WHERE id = ? AND ${OWN_HISTORY_SQL}`).run(
+        new Date().toISOString(),
+        id
+      );
     }
   });
 }

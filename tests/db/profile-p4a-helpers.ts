@@ -11,7 +11,9 @@ export const buildFitSpendReportForTests = buildFitSpendReport;
 export function cleanupP4a(): void {
   db.prepare(`DELETE FROM tenders WHERE id LIKE '${PREFIX}%'`).run();
   db.prepare(`DELETE FROM domain_tracks WHERE id LIKE '${PREFIX}%' OR name LIKE 'P4A %'`).run();
-  db.prepare(`DELETE FROM keyword_changes WHERE summary LIKE 'P4A %'`).run();
+  db.prepare(
+    "DELETE FROM keyword_changes WHERE summary LIKE 'P4A %' OR summary LIKE '%P4A %' OR summary LIKE '%P4A'"
+  ).run();
   db.prepare(`DELETE FROM triage_decisions WHERE id LIKE '${PREFIX}%'`).run();
   db.prepare(`DELETE FROM app_settings WHERE key LIKE '%:${P2}'`).run();
   db.prepare('DELETE FROM profiles WHERE id = ?').run(P2);

@@ -10,7 +10,7 @@ const TAKEN_ON_SQL = `('Under Review', 'Planned', 'Preparing Bid', 'Submitted', 
 const TRACKED_SQL = `
   WITH picked AS (
     SELECT tender_id AS id FROM triage_decisions
-     WHERE decision IN ('track', 'keep') AND undone_at IS NULL AND COALESCE(profile_id, active_profile()) = active_profile() AND julianday(decided_at) >= julianday(@now) - @days
+     WHERE decision IN ('track', 'keep') AND undone_at IS NULL AND COALESCE(profile_id, (SELECT id FROM profiles WHERE is_default = 1)) = active_profile() AND julianday(decided_at) >= julianday(@now) - @days
     UNION
     SELECT id FROM tenders_ps AS tenders
      WHERE pipeline_status IN ${TAKEN_ON_SQL} AND julianday(created_at) >= julianday(@now) - @days
@@ -26,7 +26,7 @@ const DECISIONS_SQL = `
     COALESCE(SUM(decision = 'pass'), 0) AS passed,
     COALESCE(SUM(decision IN ('track', 'keep')), 0) AS tracked
   FROM triage_decisions
-  WHERE source != 'bulk' AND undone_at IS NULL AND COALESCE(profile_id, active_profile()) = active_profile() AND julianday(decided_at) >= julianday(@now) - @days`;
+  WHERE source != 'bulk' AND undone_at IS NULL AND COALESCE(profile_id, (SELECT id FROM profiles WHERE is_default = 1)) = active_profile() AND julianday(decided_at) >= julianday(@now) - @days`;
 
 /**
  * New in the Inbox: found by the app (not added by hand), visible and not in Review. A listing brought

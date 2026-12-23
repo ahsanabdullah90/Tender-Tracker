@@ -19,7 +19,7 @@ export function getKeywordHealth(now = Date.now()): KeywordHealth {
   const created = new Map<string, string>();
   const history = db
     .prepare(
-      'SELECT changed_at, changes_json FROM keyword_changes WHERE COALESCE(profile_id, active_profile()) = active_profile()'
+      'SELECT changed_at, changes_json FROM keyword_changes WHERE COALESCE(profile_id, (SELECT id FROM profiles WHERE is_default = 1)) = active_profile()'
     )
     .all() as {
     changed_at: string;
@@ -32,7 +32,7 @@ export function getKeywordHealth(now = Date.now()): KeywordHealth {
   }
   const groups = db
     .prepare(
-      'SELECT id, name FROM domain_tracks WHERE is_active = 1 AND COALESCE(profile_id, active_profile()) = active_profile() ORDER BY name'
+      'SELECT id, name FROM domain_tracks WHERE is_active = 1 AND COALESCE(profile_id, (SELECT id FROM profiles WHERE is_default = 1)) = active_profile() ORDER BY name'
     )
     .all() as {
     id: string;
