@@ -30,6 +30,9 @@ import {
   listKnowledgeCards,
   listKnowledgeItems,
   setKnowledgeCardVerified,
+  companyExists,
+  isCompanyVisible,
+  shareJvPartnerWithProfile,
   upsertCompany,
   upsertKnowledgeCard
 } from '../db/index.js';
@@ -55,6 +58,10 @@ const companyRegistrationSchema = v.object({
 
 const customRegistrationTypeSchema = v.object({
   label: v.nonEmptyString('Registration label is required')
+});
+
+const shareCompanySchema = v.object({
+  profile_id: v.nonEmptyString('profile_id is required')
 });
 
 const upsertCompanySchema = v.object({
@@ -201,6 +208,10 @@ export function createFirmVaultRouter(): Router {
 
   router.post('/companies', validateBody(upsertCompanySchema), (req: Request, res: Response) => {
     const body = getValidatedBody<InferSchema<typeof upsertCompanySchema>>(res, req);
+    // Another profile's firm is refused before any logo or letterhead is written for it (P-4b).
+    if (body.id && companyExists(body.id) && !isCompanyVisible(body.id)) {
+      return sendError(res, 404, 'Company not found', 'NOT_FOUND');
+    }
     const provisionalId = body.id?.trim() || `comp-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
     let letterheadPath: string | null = null;
     let logoPath: string | null = null;
@@ -248,6 +259,19 @@ export function createFirmVaultRouter(): Router {
       logo_path: logoPath
     });
     res.status(body.id ? 200 : 201).json({ success: true, company });
+  });
+
+  router.post('/companies/:id/share', validateBody(shareCompanySchema), (req: Request, res: Response) => {
+    const body = getValidatedBody<InferSchema<typeof shareCompanySchema>>(res, req);
+    if (!shareJvPartnerWithProfile(req.params.id, body.profile_id)) {
+      return sendError(
+        res,
+        404,
+        'Only a JV partner of this profile can be shared with an existing profile',
+        'NOT_FOUND'
+      );
+    }
+    res.json({ success: true });
   });
 
   router.delete('/companies/:id', (req: Request, res: Response) => {

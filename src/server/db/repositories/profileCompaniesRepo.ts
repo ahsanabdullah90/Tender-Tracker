@@ -28,6 +28,21 @@ export function linkCompanyToProfile(companyId: string, profileId: string = curr
   db.prepare('INSERT OR IGNORE INTO company_profiles (company_id, profile_id) VALUES (?, ?)').run(companyId, profileId);
 }
 
+/**
+ * "Also use in <profile>": shares a JV partner the active profile can see with another profile. Only a JV partner can
+ * be shared; an own firm stays with one profile. Returns false when the company is not a visible JV partner or the
+ * profile does not exist.
+ */
+export function shareJvPartnerWithProfile(companyId: string, profileId: string): boolean {
+  if (!isCompanyVisible(companyId)) return false;
+  const partner = db
+    .prepare("SELECT 1 FROM companies WHERE id = ? AND COALESCE(firm_role, 'own_primary') = 'jv_partner'")
+    .get(companyId);
+  if (!partner || !db.prepare('SELECT 1 FROM profiles WHERE id = ?').get(profileId)) return false;
+  linkCompanyToProfile(companyId, profileId);
+  return true;
+}
+
 /** Removes the active profile's link to a JV partner and returns how many profiles still use it. */
 export function unlinkCompanyFromProfile(companyId: string, profileId: string = currentProfileId()): number {
   db.prepare('DELETE FROM company_profiles WHERE company_id = ? AND profile_id = ?').run(companyId, profileId);

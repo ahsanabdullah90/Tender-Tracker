@@ -318,7 +318,7 @@ Reads or assigns the Lead Bidder and JV Partner companies (`{ members: [{ compan
 
 Firm Vault endpoints (`src/server/routes/firmVault.routes.ts`):
 
-- `GET /api/vault/companies`, `POST /api/vault/companies` (accepts `firm_role`, `entity_type`, and structured `registrations` alongside legacy fields), `DELETE /api/vault/companies/:id`
+- `GET /api/vault/companies`, `POST /api/vault/companies` (accepts `firm_role`, `entity_type`, and structured `registrations` alongside legacy fields), `POST /api/vault/companies/:id/share` (body `{ profile_id }`: also use a JV partner in another profile; 404 for an own firm), `DELETE /api/vault/companies/:id` (a JV partner only unlinks from the active profile until the last profile drops it). Every Vault list and record is limited to the profile in `X-Profile-Id`: its own firms and the JV partners linked to it; another profile's firm id gives 404
 - `GET /api/vault/registration-types` & `POST /api/vault/registration-types` (body `{ label }`): List and save custom registration authorities (`vault_custom_reg_types`) for reuse across Firm Vault companies.
 - `GET /api/vault/documents`, `POST /api/vault/documents`, `POST /api/vault/documents/:id/extract-cards` (`firm_private` AI / deterministic unverified Knowledge Card extraction), `DELETE /api/vault/documents/:id`
 - `GET /api/vault/cards`, `POST /api/vault/cards`, `PATCH /api/vault/cards/:id/verify`, `DELETE /api/vault/cards/:id`

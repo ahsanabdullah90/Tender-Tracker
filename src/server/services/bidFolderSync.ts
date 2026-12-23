@@ -16,6 +16,8 @@ import type {
   BidFolderSummary
 } from '../../shared/bidFolderTypes.js';
 import { asErrorLike, reportIgnoredError } from '../../shared/errors.js';
+import { runWithProfile } from '../db/profileContext.js';
+import { listProfiles } from '../db/repositories/profilesRepo.js';
 import { getTenderById } from '../db/repositories/tenderQueriesRepo.js';
 import { updateTenderStatus } from '../db/repositories/tendersRepo.js';
 import { NEW_FOLDER_STAGE, stageForStatus, stageOfFolder, type StageFolder } from '../domain/bidFolderStages.js';
@@ -163,38 +165,51 @@ export class BidFolderSync {
   /** Copies new documents, makes folders still to be made and reports mismatches. It never removes a folder. */
   sweep(): Promise<{ checked: number; errors: number }> {
     return this.serialize(async () => {
-      const settings = getBidFolderSettings();
-      if (!settings.enabled || !settings.rootExists) return { checked: 0, errors: 0 };
-      if (this.skipNext) {
-        // Changes nothing; only re-learns where each folder is, so the restored stages are not overwritten.
-        this.skipNext = false;
-        for (const [id, folder] of findMarkedFolders(settings.root)) {
-          rememberStage(id, { seen: stageOfFolder(settings.root, folder) });
-        }
-        return { checked: 0, errors: 0 };
+      // Each profile has its own bid folder location and bookkeeping, so the sweep runs once per profile (P-4b).
+      const total = { checked: 0, errors: 0 };
+      const skip = this.skipNext;
+      for (const profile of listProfiles()) {
+        const done = await runWithProfile(profile.id, () => this.sweepProfile(skip));
+        total.checked += done.checked;
+        total.errors += done.errors;
       }
-      flushRemovalLog(settings.root);
-      try {
-        cleanCopiedEntriesOnce(settings.root);
-      } catch (err) {
-        reportIgnoredError('BidFolders', err);
-      }
-      const restored = restoreRemovingFolders(settings.root);
-      await this.retryRemovals(settings.root);
-      const folders = findMarkedFolders(settings.root);
-      const ids = new Set([...folders.keys(), ...getPending()]);
-      let errors = 0;
-      for (const id of ids) {
-        const status = await this.reconcile(id, folders.get(id) ?? null, 'sweep');
-        if (status?.state === 'error') errors++;
-        const back = restored.get(id);
-        if (back && status?.state === 'ok') {
-          const note = `Renamed back from “${path.basename(back)}${REMOVING_SUFFIX}” after an interrupted removal.`;
-          this.setStatus(id, 'ok', status.path, note);
-        }
-      }
-      return { checked: ids.size, errors };
+      this.skipNext = false;
+      return total;
     });
+  }
+
+  /** One profile's sweep: its own folder, its own waiting list; `skip` is the one-off pass after a backup restore. */
+  private async sweepProfile(skip: boolean): Promise<{ checked: number; errors: number }> {
+    const settings = getBidFolderSettings();
+    if (!settings.enabled || !settings.rootExists) return { checked: 0, errors: 0 };
+    if (skip) {
+      // Changes nothing; only re-learns where each folder is, so the restored stages are not overwritten.
+      for (const [id, folder] of findMarkedFolders(settings.root)) {
+        rememberStage(id, { seen: stageOfFolder(settings.root, folder) });
+      }
+      return { checked: 0, errors: 0 };
+    }
+    flushRemovalLog(settings.root);
+    try {
+      cleanCopiedEntriesOnce(settings.root);
+    } catch (err) {
+      reportIgnoredError('BidFolders', err);
+    }
+    const restored = restoreRemovingFolders(settings.root);
+    await this.retryRemovals(settings.root);
+    const folders = findMarkedFolders(settings.root);
+    const ids = new Set([...folders.keys(), ...getPending()]);
+    let errors = 0;
+    for (const id of ids) {
+      const status = await this.reconcile(id, folders.get(id) ?? null, 'sweep');
+      if (status?.state === 'error') errors++;
+      const back = restored.get(id);
+      if (back && status?.state === 'ok') {
+        const note = `Renamed back from “${path.basename(back)}${REMOVING_SUFFIX}” after an interrupted removal.`;
+        this.setStatus(id, 'ok', status.path, note);
+      }
+    }
+    return { checked: ids.size, errors };
   }
 
   /** A folder shared with other listings is never removed: Pass or Delete only takes this listing out of it. */

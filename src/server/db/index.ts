@@ -49,3 +49,4 @@ export * from './repositories/bidChecklistRepo.js';
 export * from './repositories/bidMilestonesRepo.js';
 export * from './repositories/profilesRepo.js';
 export * from './repositories/profileStateRepo.js';
+export * from './repositories/profileCompaniesRepo.js';
