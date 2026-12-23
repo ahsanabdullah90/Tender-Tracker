@@ -1,6 +1,6 @@
 # Tender Tracker status
 
-The one-page answer to "what is built, what is planned, what is happening now". Every coding agent (Claude, Codex, Cursor, Antigravity) updates this file in the same commit or PR as its change (`AGENTS.md` Â§4). Details live in `docs/12` (changelog) and `docs/14` (backlog).
+The one-page answer to "what is built, what is planned, what is happening now". Every coding agent (Claude, Codex, Cursor, Antigravity) updates this file in the same commit or PR as its change (`AGENTS.md` §4). Details live in `docs/12` (changelog) and `docs/14` (backlog).
 
 Last updated: 2026-12-21 (version 1.9.0)
 
@@ -42,7 +42,7 @@ Last updated: 2026-12-21 (version 1.9.0)
 
 - **EP-1 Federal EPADS portal (merged 2026-12-18):** `epads_federal` added next to EPMS with document download and EPADS-number dedupe; run both federal boards for 1-2 weeks of yield and duplicate comparison before deciding EPMS's future.
 
-- **BP-1, ST-1, R-2, S-1, S-2, O-1, R-3a, R-3b, V-1, S-3 (merged 2026-12-17..18, live after a restart):** BPPRA "Documents failing" fix + `Portal notice` caching (`BP-1`), plain-English Storage & logs redesign (`ST-1`), launch/close OneDrive sync with 1 copy and 5 safeguards (`R-2`), Proposal Studio sidebar screen (`S-1`), Studio draft actions (`S-2`), Browseâ€¦/Open folder for Opportunities & Sync (`O-1`), missed jobs at launch (`R-3a`), Settings â†’ General auto wake-up/shutdown (`R-3b`), Firm Vault company roles & dynamic registrations (`V-1`, `v27`), and Studio 4-subfolder layout + procurement-type naming + auto-save (`S-3`).
+- **BP-1, ST-1, R-2, S-1, S-2, O-1, R-3a, R-3b, V-1, S-3 (merged 2026-12-17..18, live after a restart):** BPPRA "Documents failing" fix + `Portal notice` caching (`BP-1`), plain-English Storage & logs redesign (`ST-1`), launch/close OneDrive sync with 1 copy and 5 safeguards (`R-2`), Proposal Studio sidebar screen (`S-1`), Studio draft actions (`S-2`), Browse…/Open folder for Opportunities & Sync (`O-1`), missed jobs at launch (`R-3a`), Settings → General auto wake-up/shutdown (`R-3b`), Firm Vault company roles & dynamic registrations (`V-1`, `v27`), and Studio 4-subfolder layout + procurement-type naming + auto-save (`S-3`).
 - **Plan 5 Round 1 (merged 2026-12-21):** `T-1` pass-reason learning (`v29`, live after restart), `V-3` registration expiry warnings on **Today** and **Submission checklist** (no migration), and `S-4` per-opportunity Lead Bidder / JV selector + non-blocking pre-flight strip in **Proposal Studio** (no migration).
 - **Plan 5 remaining chunks (Profiles `P-1`..; `V-2` skipped by owner):** `R-1` folder rules investigation done (`docs/plans/2026-12-17-folder-rules-R1.md`) and `R-0` profile design approved (`docs/plans/2026-12-17-profile-data-model-R0.md`); chunks in `docs/plans/2026-12-17-plan5-roadmap-chunks.md`.
 - **Follow-up plan 2 (`docs/plans/2026-12-16-followups.md`):** `F2-10` done 17 Dec (starred word "examination printing" saved; AJKPPRA-6757, AJKPPRA-6789 and one GCU Lahore tender came back; `AJKPPRA-6775` left Passed on Ahsan's word), `F2-11` / wide-net chunk 4 live re-score (cut-off 60, keep ignore words), and `F2-22` re-measure on 24 Dec.
@@ -51,8 +51,8 @@ Last updated: 2026-12-21 (version 1.9.0)
 - **EP-1a (federal EPADS documents, merged 2026-12-19):** federal EPADS tenders are queued for their bidding documents; the start-up backfill fills the 21 existing ones after the next restart.
 - **KP-2 (KP/Sindh EPADS documents, merged 2026-12-19):** "Template" files are named from the real file (else "Bidding Document") and a tender with only the old "Tender Notice" link is fetched again; KP-3 (live re-queue of 2 tenders) waits for the Planner.
 - **Keyword plan facts (P4-2, merged 2026-12-17):** section 4 of `docs/plans/2026-12-17-priority-2b-2c-and-keywords.md` records the applied keyword change.
-- **Profile Tune-up (2026-12-17):** `Solar & Clean Energy` is OFF, `School, college & university works` is tightened, and Education / ECE / TVET / LMS / AI keywords are added; run Profile Tune-up in Settings â†’ AI Tools when ready.
-- **Open decisions & deferred checks:** exempt manual safety backups from pruning (recommended yes), make the GitHub repo private (`F-12`, recommended yes), `punjab_eproc` live subject-text check (portal timed out on 16â€“17 Dec probes), run first OneDrive sync Push, and check CI green on `main`.
+- **Profile Tune-up (2026-12-17):** `Solar & Clean Energy` is OFF, `School, college & university works` is tightened, and Education / ECE / TVET / LMS / AI keywords are added; run Profile Tune-up in Settings → AI Tools when ready.
+- **Open decisions & deferred checks:** exempt manual safety backups from pruning (recommended yes), make the GitHub repo private (`F-12`, recommended yes), `punjab_eproc` live subject-text check (portal timed out on 16–17 Dec probes), run first OneDrive sync Push, and check CI green on `main`.
 
 ## Now
 

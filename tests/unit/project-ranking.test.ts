@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildProjectCriteria, projectWords, rankProjects } from '../../src/server/domain/projectRanking.js';
 import type { FirmProject } from '../../src/shared/firmProjects.js';
 
-const TODAY = '2026-12-23';
+const TODAY = '2026-12-23'; // explicit-now: handed to the code as its today
 
 function project(extra: Partial<FirmProject> & { id: string; title: string }): FirmProject {
   return {
@@ -135,7 +135,7 @@ describe('rankProjects (V1)', () => {
       clause: { kind: 'similar_projects', requirement: 'LMS assignments in the last 5 years', count: 1, citation: null }
     });
     const good = project({ id: 'g', title: 'LMS rollout', value_pkr: 30_000_000, end_date: '2025-01-01' });
-    const running = project({ id: 'r', title: 'LMS running', value_pkr: 30_000_000, end_date: '2027-06-30' });
+    const running = project({ id: 'r', title: 'LMS running', value_pkr: 30_000_000, end_date: '2027-06-30' }); // explicit-now: compared with TODAY only
     const undated = project({ id: 'u', title: 'LMS undated', value_pkr: 30_000_000 });
     const offTopic = project({ id: 'o', title: 'Road survey', value_pkr: 90_000_000, end_date: '2025-01-01' });
     const result = rankProjects([offTopic, undated, running, good], { ...c, count: 4 }, TODAY);
@@ -153,7 +153,7 @@ describe('rankProjects (V1)', () => {
     const c = buildProjectCriteria({
       clause: { kind: 'similar_projects', requirement: 'LMS assignments', citation: null }
     });
-    const running = project({ id: 'r', title: 'LMS running', end_date: '2027-06-30' });
+    const running = project({ id: 'r', title: 'LMS running', end_date: '2027-06-30' }); // explicit-now: compared with TODAY only
     expect(rankProjects([running], c, TODAY).best[0].qualifies).toBe(true);
   });
 

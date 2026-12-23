@@ -126,7 +126,7 @@ describe('Versioned SQLite Migrations (PRAGMA user_version)', () => {
         `
         UPDATE portal_health
         SET access_mode = 'offline_broken',
-            verified_status = 'Broken â€” Expired TLS certificate on host',
+            verified_status = 'Broken — Expired TLS certificate on host',
             status = 'error'
         WHERE portal_id = 'psda'
       `
