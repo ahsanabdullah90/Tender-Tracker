@@ -1,4 +1,5 @@
 import { checkTenderExclusion, isRepairMaintenanceTitle, parseTenderValuePkr } from './tenderExclusions.js';
+import { DEFAULT_PROFILE_RULES, type ProfileRules } from '../../shared/profileAdmin.js';
 
 /** Why a value-filtered listing stays on the Filtered out list (F2-14). */
 export type ValueKeepReason =
@@ -29,6 +30,8 @@ export interface ValueRestoreInput {
   storedValueLabel: string | null;
   /** The value found in its documents by the fixed extractor (`findEstimatedValue`), or null. */
   documentValueLabel: string | null;
+  /** The rules of the profile the restore runs for (P-4a); the defaults when not given. */
+  rules?: ProfileRules;
 }
 
 /**
@@ -39,7 +42,10 @@ export interface ValueRestoreInput {
  * so it is never kept: the restored tender carries the re-read value, or none.
  */
 export function decideValueRestore(input: ValueRestoreInput, nowMs: number): ValueRestoreDecision {
-  if (isRepairMaintenanceTitle(input.title)) return { action: 'keep', reason: 'repair_maintenance' };
+  const rules = input.rules ?? DEFAULT_PROFILE_RULES;
+  if (rules.excludeRepairMaintenance && isRepairMaintenanceTitle(input.title)) {
+    return { action: 'keep', reason: 'repair_maintenance' };
+  }
   const closingMs = input.closingDate ? new Date(input.closingDate).getTime() : NaN;
   if (Number.isFinite(closingMs) && closingMs < nowMs) return { action: 'keep', reason: 'expired' };
   if (input.matchedTracks.length === 0) return { action: 'keep', reason: 'no_keyword_match' };
@@ -49,7 +55,7 @@ export function decideValueRestore(input: ValueRestoreInput, nowMs: number): Val
     return { action: 'keep', reason: 'stored_value_stands', valueLabel: input.storedValueLabel ?? undefined };
   }
   if (!label || parseTenderValuePkr(label) === null) return { action: 'restore', valueLabel: null };
-  if (checkTenderExclusion({ title: input.title, estimatedValue: label })) {
+  if (checkTenderExclusion({ title: input.title, estimatedValue: label }, rules)) {
     return { action: 'keep', reason: 'at_or_under_25m', valueLabel: label };
   }
   return { action: 'restore', valueLabel: label };

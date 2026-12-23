@@ -39,7 +39,8 @@ import { fetchAndReadDocumentsUpfront, orderDocumentCandidates } from './ingest/
 import { applyRescanToExistingTender } from './ingest/ingestRescan.js';
 import { matchListingForProfiles, rescoreProfileMatches } from './ingest/profileIngest.js';
 import { buildScrapedTenderPayload, filterOutExcludedListing, holdForDocumentScope } from './ingest/ingestScope.js';
-import { checkTenderExclusion } from '../domain/tenderExclusions.js';
+import { checkExclusionForAllProfiles } from '../domain/tenderExclusions.js';
+import { getRulesForEveryProfile } from '../db/repositories/profileRulesRepo.js';
 import { canBriefFromSource, isNonTenderSource } from '../domain/tenderSourceFilter.js';
 
 /**
@@ -93,7 +94,8 @@ export async function processAndSaveTender(
   }
 
   // 1b. The operator's exclusions (M&R work, PKR 25M or less) keep a new listing out (MATCH-12).
-  const exclusion = checkTenderExclusion(item);
+  // Each profile has its own rules: the shared listing is filtered out only when every profile excludes it (P-4a).
+  const exclusion = checkExclusionForAllProfiles(item, [...getRulesForEveryProfile().values()]);
   if (exclusion) return filterOutExcludedListing(tenderId, item, portal, candidates, exclusion);
 
   // Hybrid Keyword + Semantic Matching across tracks, once per profile (P-2b): the listing is kept when any profile

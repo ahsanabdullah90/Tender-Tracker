@@ -3,6 +3,7 @@ import { Archive, CircleHelp, Download, Plus, Search, X } from 'lucide-react';
 import type { KpiStats, Tender } from '../../../shared/types';
 import { Button, IconButton, LinkButton } from '../../ui';
 import { FilteredOutButton } from './FilteredOutPanel';
+import { FitSpendBanner } from './FitSpendBanner';
 
 /** Inbox title row: count, search, Archive expired, Filtered out, Export CSV, Add tender and shortcuts. */
 export function InboxToolbar({
@@ -116,6 +117,8 @@ export function InboxToolbar({
       </IconButton>
 
       {headerActions}
+
+      <FitSpendBanner className="w-full" />
     </div>
   );
 }

@@ -126,6 +126,20 @@ export function getTodayAiSpendUsd(pktDate: string = getPktDateKey()): number {
   return Number((row?.spend ?? 0).toFixed(6));
 }
 
+/**
+ * Today's fit-check spend of every profile that has any (P-4a): rows are tagged with the profile the check ran for
+ * (`profile_id`, P-2c). A profile with no spend today is not listed; the caller fills those in with zero.
+ */
+export function getTodayFitSpendByProfile(pktDate: string = getPktDateKey()): Map<string, number> {
+  const rows = db
+    .prepare(
+      `SELECT profile_id, COALESCE(SUM(estimated_cost_usd), 0) AS spend FROM ai_usage_logs
+       WHERE pkt_date = ? AND tool_id = 'tender_fit' AND profile_id IS NOT NULL GROUP BY profile_id`
+    )
+    .all(pktDate) as { profile_id: string; spend: number }[];
+  return new Map(rows.map(r => [r.profile_id, Number(r.spend.toFixed(6))]));
+}
+
 /** Today's spend that counts toward the daily cap: everything except Claude, which has no cap (F2-25). */
 export function getTodayCappedSpendUsd(pktDate: string = getPktDateKey()): number {
   const row = db
