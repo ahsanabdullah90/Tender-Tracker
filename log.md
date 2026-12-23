@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T04:36:46Z release Claude `2026-12-23-0429-claude-merging-ep-2`: merging EP-2 (branch merge-lock)
 - 2026-12-23T04:36:36Z release Claude `2026-12-23-0426-claude-ep-2-federal-epads-embedded-anne`: EP-2 federal EPADS embedded annexures and no-file notice (branch w3/ep-2) (merged into main)
 - 2026-12-23T04:29:31Z claim Claude `2026-12-23-0429-claude-merging-ep-2`: merging EP-2 (branch merge-lock) [main-merge]
 - 2026-12-23T04:26:05Z claim Claude `2026-12-23-0426-claude-ep-2-federal-epads-embedded-anne`: EP-2 federal EPADS embedded annexures and no-file notice (branch w3/ep-2) [src/server/scrapers/adapters/epadsFederalAdapter.ts, tests/scraper/epads-federal-adapter.test.ts, tests/fixtures/portals/epads_federal]
