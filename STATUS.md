@@ -16,7 +16,10 @@ Last updated: 2026-12-21 (version 1.9.0)
 - **Agent work board:** every coding agent claims its folders before editing; two agents cannot hold the same files; mirrored to the Notion "Agents at work" table (`docs/11`).
 
 ## Planned
+
 - **P-0 (Profiles survey, 23 Dec):** merged 2026-12-23: read-only list of every query, route and screen that touches per-profile data (`docs/plans/2026-12-23-p0-profiles-survey.md`); P-1 to P-5 wait for Ahsan's approval.
+
+- **P4-4 (.xlsx draft export button, merged 2026-12-23):** already working since S-2/S-3; a test now guards it.
 - **DR-5 (start-up document self-check, 20 Dec):** merged 2026-12-20, live after a restart: after an update, open tenders with failed, blocked or not-published documents are queued once at start-up.
 - **DR-3 (daily document retries, 20 Dec):** merged 2026-12-20, live after a restart: after the quick retries, a failed file download is tried once a day for up to 5 days while the tender is open.
 - **U-1 (UNGM ILO date, 20 Dec):** merged 2026-12-20: checked, not a bug. The portal extended the deadline 19 to 20 Dec and the app caught it in Alerts; a regression test pins the reading.

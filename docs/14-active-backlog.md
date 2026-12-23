@@ -12,6 +12,7 @@ The short version of this list is the root [`STATUS.md`](../STATUS.md); keep bot
 
 - **P-0 (23 Dec):** Profiles survey written (`docs/plans/2026-12-23-p0-profiles-survey.md`); merged 2026-12-23. P-1 to P-5 are not built.
 
+- **P4-4 (23 Dec):** the `.xlsx` draft export button was already fixed by S-2/S-3; a UI test now guards it; merged 2026-12-23.
 - **DR-5 (20 Dec):** start-up document self-check once per update; merged 2026-12-20.
 
 - **DR-3 (20 Dec):** daily document retries for up to 5 days on open tenders; merged 2026-12-20. DR-5 (start-up self-check) waits for KP-2b.
