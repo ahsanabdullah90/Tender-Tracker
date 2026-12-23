@@ -1,0 +1,28 @@
+{
+  "id": "2026-12-23-1709-claude-p-5-backup-restore-and-onedrive",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "P-5 backup/restore and OneDrive sync carry profiles, drop-columns date, Profiles docs pass",
+  "branch": "w1/p-5",
+  "worktree": ".worktrees/w1-p5",
+  "areas": [
+    "src/server/db/repositories/backupRepo.ts",
+    "src/server/services/onedriveSync.ts",
+    "tests/api/backup-restore-profiles.test.ts",
+    "tests/unit/onedrive-sync-profiles.test.ts",
+    "docs/02-architecture-and-stack.md",
+    "docs/03-database-schema.md",
+    "docs/04-api-reference.md",
+    "docs/10-operator-guide.md",
+    "docs/11-configuration-and-env.md",
+    "docs/12-decisions-and-changelog.md",
+    "docs/14-active-backlog.md",
+    "STATUS.md",
+    "README.md"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-23T17:09:44Z",
+  "heartbeatAt": "2026-12-23T17:09:44Z",
+  "link": "",
+  "takenOverFrom": null
+}
