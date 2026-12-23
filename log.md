@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T07:13:29Z claim Claude `2026-12-23-0713-claude-s1-compliance-matrix-tender-requ`: S1 compliance matrix (tender_requirements, extractor, Studio tab, Excel export) (branch w3/s1) [src/server/db/schemaRequirementsMigrations.ts, src/server/db/repositories/tenderRequirementsRepo.ts, src/server/domain/requirementCoverage.ts, src/server/services/compliance, src/server/routes/tenderRequirements.routes.ts, src/shared/requirementTypes.ts, src/client/components/studio/matrix, tests/unit/requirement, tests/db/tender-requirements, tests/api/tender-requirements, tests/ui/compliance-matrix]
 - 2026-12-23T07:12:15Z claim Claude `2026-12-23-0712-claude-merge-lock-p-1c`: merge lock P-1c (branch merge-lock) [main-merge]
 - 2026-12-23T07:11:57Z release Claude `2026-12-23-0623-claude-merging-v2`: merging V2 (branch merge-lock)
 - 2026-12-23T07:11:41Z release Claude `2026-12-23-0447-claude-v2-personnel-database-matcher-te`: V2 personnel database, matcher, TECH-5/6 fill (new files only until the last commit) (branch w3/v2) (merged into main)

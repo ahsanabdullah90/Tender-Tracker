@@ -1,0 +1,26 @@
+{
+  "id": "2026-12-23-0713-claude-s1-compliance-matrix-tender-requ",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "S1 compliance matrix (tender_requirements, extractor, Studio tab, Excel export)",
+  "branch": "w3/s1",
+  "worktree": ".worktrees/w3-s1",
+  "areas": [
+    "src/server/db/schemaRequirementsMigrations.ts",
+    "src/server/db/repositories/tenderRequirementsRepo.ts",
+    "src/server/domain/requirementCoverage.ts",
+    "src/server/services/compliance",
+    "src/server/routes/tenderRequirements.routes.ts",
+    "src/shared/requirementTypes.ts",
+    "src/client/components/studio/matrix",
+    "tests/unit/requirement",
+    "tests/db/tender-requirements",
+    "tests/api/tender-requirements",
+    "tests/ui/compliance-matrix"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-23T07:13:17Z",
+  "heartbeatAt": "2026-12-23T07:13:17Z",
+  "link": "",
+  "takenOverFrom": null
+}
