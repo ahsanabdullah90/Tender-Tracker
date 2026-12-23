@@ -361,7 +361,7 @@ The path needs no profile named (it is how the browser learns which one to name)
 - `PATCH /api/profiles/:id` (`{ name }`): renames a profile.
 - `GET /api/profiles/:id/rules`, `PUT /api/profiles/:id/rules` (`{ excludeRepairMaintenance, minTenderValuePkr }`): the profile's own M&R and minimum-value rules.
 - `GET /api/profiles/:id/backfill-preview`: how many open stored tenders the profile's keyword groups match and a rough fit-check cost (`group_count`, `open_listings`, `matching_listings`, `fit_checks`, `estimated_cost_usd`); changes nothing.
-- `POST /api/profiles/:id/backfill` (`{ action: "apply" | "skip" }`): `apply` takes the matching old tenders up (the operator saw the preview first) and `skip` leaves them out for now; 409 once a profile has taken them up. The keyword re-score never adds old tenders to a profile that has not said yes.
+- `POST /api/profiles/:id/backfill` (`{ action: "apply" | "skip" }`): `apply` takes the matching old tenders up (the operator saw the preview first) and `skip` leaves them out for now; 409 once a profile has taken them up. The keyword re-score never adds old tenders to a profile that has not said yes. Once it has, a keyword save gives the active profile its own row for each new match (never changing the shared status of a tender another profile holds), and tenders restored from the filtered list go to the active profile only.
 
 ### `/api/personnel/*` (Firm Vault personnel and RFP key positions, V2)
 

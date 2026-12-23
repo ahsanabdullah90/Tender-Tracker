@@ -22,6 +22,7 @@ import { returnMatchingFilteredTenders } from './filteredRestoreRepo.js';
 import { currentProfileId } from '../profileContext.js';
 import { countProfiles } from './profilesRepo.js';
 import { isProfileBackfillPending } from './profileAdminRepo.js';
+import { upsertProfileState } from './profileStateRepo.js';
 
 /** What one re-score did: the tenders that left the Inbox, the ones that came back, and the ones kept. */
 export interface RescoreResult {
@@ -185,6 +186,9 @@ function rescoreSingleTender(
     if (!ctx.mine.has(tender.id)) {
       // Not this profile's tender: nothing to update unless it now matches and the profile may take old tenders up.
       if (matchedTracks.length === 0 || ctx.pending) return;
+      // It matches and the profile may take it up: the profile gets its own state row first, so the result below lands
+      // in that row and the tender is the profile's from now on (P3R-1).
+      if (updateStmt) upsertProfileState(tender.id, ctx.profileId, { stage: 'New Opportunity' });
     } else if (
       matchedTracks.length === 0 &&
       ctx.others.has(tender.id) &&
@@ -213,6 +217,10 @@ function rescoreSingleTender(
     if (!isOperatorEngaged(tender) && !tender.fit_rescued) nextIngestionStatus = 'awaiting_scope';
     else if (safeJsonParse<string[]>(tender.domain_tracks, []).length > 0) acc.keptEngaged++;
   }
+
+  // The shared ingestion_status is every profile's: it changes only when no other profile holds the tender, so one
+  // profile's re-score never hides a tender from another or brings back one the other's groups still do not match.
+  if (ctx.multi && ctx.others.has(tender.id)) nextIngestionStatus = tender.ingestion_status;
 
   const nextTracksJson = JSON.stringify(matchedTracks);
   const nextKeywordsJson = JSON.stringify(allMatchedKeywords);

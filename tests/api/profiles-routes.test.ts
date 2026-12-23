@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../server.js';
-import { db, initDatabase, saveDomainTrack } from '../../src/server/db/index.js';
+import { db, initDatabase, saveDomainTrack, setProfileBackfillState } from '../../src/server/db/index.js';
 import { runWithProfile } from '../../src/server/db/profileContext.js';
 import { getFitProfile } from '../../src/server/db/repositories/tenderFitRepo.js';
 import { getProfileSetting } from '../../src/server/db/repositories/appSettingsRepo.js';
@@ -155,6 +155,42 @@ describe('profiles (P-3)', () => {
     expect(holds(id)).toEqual([]);
     expect(holds(DEFAULT_PROFILE_ID)).toEqual([ROADS, SOLAR]);
     expect(status(ROADS)).toBe('ready');
+  });
+
+  it('a profile that already took up old tenders gets its own row for a new match and never changes what another profile sees (P3R-1, P3R-2)', async () => {
+    const READY = `${PREFIX}ready-wide`;
+    const HIDDEN = `${PREFIX}hidden-wide`;
+    const OWN = `${PREFIX}own-hidden`;
+    addTender(READY, 'Wide road works');
+    addTender(HIDDEN, 'Wide road survey');
+    addTender(OWN, 'Wide road signage');
+    db.prepare("UPDATE tenders SET ingestion_status = 'awaiting_scope' WHERE id IN (?, ?)").run(HIDDEN, OWN);
+    upsertProfileState(READY, DEFAULT_PROFILE_ID, { stage: 'New Opportunity', domain_tracks: '["Solar"]' });
+    upsertProfileState(HIDDEN, DEFAULT_PROFILE_ID, { stage: 'New Opportunity', domain_tracks: '["Solar"]' });
+    const id = (await request(app).post('/api/profiles').send({ name: 'P3 Roads' })).body.id as string;
+    db.prepare('DELETE FROM tender_profile_state WHERE tender_id = ? AND profile_id = ?').run(OWN, DEFAULT_PROFILE_ID);
+    upsertProfileState(OWN, id, { stage: 'New Opportunity' }); // only Profile 2 holds this hidden one
+    setProfileBackfillState(id, 'done');
+
+    runWithProfile(id, () =>
+      saveDomainTrack({ name: 'P3 Wide group', positive_keywords: ['wide'], negative_keywords: [] })
+    );
+
+    const holds = (profile: string) =>
+      (
+        db
+          .prepare('SELECT tender_id FROM tender_profile_state WHERE profile_id = ? AND tender_id LIKE ?')
+          .all(profile, `${PREFIX}%`) as { tender_id: string }[]
+      )
+        .map(r => r.tender_id)
+        .sort();
+    const status = (tid: string) =>
+      (db.prepare('SELECT ingestion_status AS s FROM tenders WHERE id = ?').get(tid) as { s: string }).s;
+    // Profile 2 now holds every tender its group matches; Profile 1 keeps exactly what it had.
+    expect(holds(id)).toEqual([HIDDEN, OWN, READY].sort());
+    expect(holds(DEFAULT_PROFILE_ID)).toEqual([HIDDEN, READY].sort());
+    // The shared status changes only for the tender no other profile holds; the one Profile 1 holds stays as it was.
+    expect([status(READY), status(HIDDEN), status(OWN)]).toEqual(['ready', 'awaiting_scope', 'ready']);
   });
 
   it('"not now" keeps old tenders out even when keyword groups are saved later', async () => {
