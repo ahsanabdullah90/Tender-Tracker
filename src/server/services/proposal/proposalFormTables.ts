@@ -1,4 +1,5 @@
 import type { CompanyProfile, KnowledgeCard, ProposalPackType, RfpPrescribedForm } from '../../../shared/types.js';
+import type { TeamCvRow } from '../../../shared/personnelTypes.js';
 import { FORM_TEMPLATE_PACK, classifyFormTemplate, type PrescribedFormTemplate } from '../rfpFormsDetector.js';
 import { isCardExpired } from './proposalShared.js';
 
@@ -103,9 +104,29 @@ function similarExperienceTable(
 
 function teamCvTable(
   cards: KnowledgeCard[],
-  membersById: Map<string, TeamMember>
+  membersById: Map<string, TeamMember>,
+  teamRows: TeamCvRow[]
 ): Pick<PrescribedFormTable, 'columns' | 'rows'> {
   const columns = ['Sr.', 'Name', 'Proposed Position', 'Highest Qualification', 'Experience', 'Firm'];
+  // V2: when the RFP's key positions are saved, TECH-5/6 fill from the confirmed person matched to each position.
+  if (teamRows.length > 0) {
+    return {
+      columns,
+      rows: teamRows.map((r, idx) => {
+        // A person who does not fully meet the position stays visible with the shortfall spelled out.
+        const check = r.full_name && r.flags.length > 0 ? ` [CHECK: ${r.flags.join('; ')}]` : '';
+        const member = membersById.get(r.company_id);
+        return [
+          String(idx + 1),
+          orAction(r.full_name, `person for ${r.position}`),
+          r.position,
+          r.full_name ? orAction(r.qualification, 'highest qualification') : '',
+          r.full_name ? `${orAction(r.experience, 'experience')}${check}` : '',
+          r.full_name ? (member ? memberLabel(member, r.company_id) : r.company_name) : ''
+        ];
+      })
+    };
+  }
   const cvs = cards.filter(c => c.card_type === 'personnel_cv');
   if (cvs.length === 0) {
     return { columns, rows: [['1', actionRequired('verified personnel_cv card'), '', '', '', '']] };
@@ -154,6 +175,8 @@ export function buildPrescribedFormTables(params: {
   forms: RfpPrescribedForm[];
   members: TeamMember[];
   cards: KnowledgeCard[];
+  /** Confirmed people matched to the RFP's key positions (V2); empty or missing falls back to CV cards. */
+  teamCvRows?: TeamCvRow[];
 }): PrescribedFormTable[] {
   const membersById = new Map(params.members.map(m => [m.company.id, m]));
   const teamIds = new Set(membersById.keys());
@@ -175,7 +198,7 @@ export function buildPrescribedFormTables(params: {
         : template === 'similar_experience'
           ? similarExperienceTable(cards, membersById)
           : template === 'team_cvs'
-            ? teamCvTable(cards, membersById)
+            ? teamCvTable(cards, membersById, params.teamCvRows ?? [])
             : statutoryTable(cards, membersById);
     tables.push({ formId: form.id, formCode: form.form_code, formTitle: form.title, template, ...body });
   }
