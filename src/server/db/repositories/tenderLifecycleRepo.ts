@@ -5,7 +5,8 @@ import {
   appendRemovalLog,
   KEEP_VISIBLE_IN_ANY_PROFILE_SQL,
   LONG_PAST_REVIEW_FLAG_SQL,
-  RemovedTenderRow
+  RemovedTenderRow,
+  WANTED_BY_OTHER_PROFILE_SQL
 } from '../../domain/tenderRemoval.js';
 import type { TenderExclusionReason } from '../../domain/tenderExclusions.js';
 import { recordFilteredTender, removeFilteredTender } from './filteredTendersRepo.js';
@@ -118,7 +119,8 @@ export function deleteTenders(
         const protectedRows = db
           .prepare(
             `SELECT id FROM tenders WHERE id IN (${chunk.map(() => '?').join(',')})
-             AND (${PROTECTED_STAGE_SQL} OR EXISTS (SELECT 1 FROM proposal_snapshots s WHERE s.tender_id = tenders.id))`
+             AND (${PROTECTED_STAGE_SQL} OR EXISTS (SELECT 1 FROM proposal_snapshots s WHERE s.tender_id = tenders.id)
+               ${reason === 'auto-expired' ? `OR ${WANTED_BY_OTHER_PROFILE_SQL}` : ''})`
           )
           .all(...chunk) as { id: string }[];
         if (protectedRows.length > 0) {
@@ -343,6 +345,7 @@ function getExpiredTenderIdsInStage(
     WHERE pipeline_status = ?
       AND is_bookmarked = 0
       AND ${NOT_STAGING_SQL}
+      AND NOT (${WANTED_BY_OTHER_PROFILE_SQL})
       AND (${expiredSql}${includeLongPastFlagged ? ` OR ${LONG_PAST_REVIEW_FLAG_SQL}` : ''})
     ORDER BY closing_date ASC
     LIMIT ?

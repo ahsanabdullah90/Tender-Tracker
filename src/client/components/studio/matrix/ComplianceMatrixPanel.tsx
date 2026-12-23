@@ -58,6 +58,14 @@ export function ComplianceMatrixPanel({ tenderId }: { tenderId: string }) {
             </>
           )}
           {matrix && summary && summary.total > 0 && !matrix.has_draft && <Chip>No draft yet: Vault only</Chip>}
+          {matrix?.reading && (
+            <Chip
+              tone={matrix.reading.complete ? 'neutral' : 'warn'}
+              title="Only the pages that talk about requirements are sent to Claude."
+            >
+              Read {matrix.reading.pages_read} of {matrix.reading.pages_total} pages
+            </Chip>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <Button size="sm" onClick={() => void readFromRfp(rows.length > 0)} disabled={disabled}>
@@ -78,6 +86,12 @@ export function ComplianceMatrixPanel({ tenderId }: { tenderId: string }) {
       {error && (
         <div role="alert" className="rounded bg-danger-soft px-2.5 py-1.5 font-medium text-danger">
           {error}
+        </div>
+      )}
+      {matrix?.reading && !matrix.reading.complete && (
+        <div role="alert" className="rounded bg-warn-soft px-2.5 py-1.5 font-medium text-warn">
+          Only {matrix.reading.parts_read} of {matrix.reading.parts_total} parts of the RFP were read, so some
+          requirements may be missing. Use Read the RFP again to finish.
         </div>
       )}
       {notice && <p className="rounded bg-ok-soft px-2.5 py-1.5 font-medium text-ok">{notice}</p>}

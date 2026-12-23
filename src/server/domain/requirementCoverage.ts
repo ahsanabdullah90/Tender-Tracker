@@ -93,31 +93,55 @@ function cardWords(card: CoverageCard): Set<string> {
   return new Set(contentWords(parts.join(' ')));
 }
 
-/** Verified cards and confirmed people that back one requirement, best first (at most four). */
+/**
+ * Words that appear in almost every experience or team line and say nothing about what the line is about, so sharing
+ * them proves nothing (S1-3). Evidence has to share at least one other word with the requirement.
+ */
+const GENERIC_WORDS = new Set(
+  `similar project projects experience experienced year years work works completed completion assignment assignments past
+   relevant least minimum maximum number value cost pkr million last previous team key personnel staff expert experts
+   engineer engineers specialist specialists cvs degree qualification qualifications member members position positions
+   reference references detail details related nature size scope`.split(/\s+/)
+);
+
+function subjectWords(text: string): string[] {
+  return contentWords(text).filter(w => !GENERIC_WORDS.has(w));
+}
+
+/** True when the requirement and the record share a word that is about the subject, not just "project" or "years". */
+function sharesSubject(reqSubject: string[], hay: Set<string>): boolean {
+  return reqSubject.some(w => hay.has(w));
+}
+
+/**
+ * Verified cards and confirmed people that back one requirement, best first (at most four). A record only counts when it
+ * is the right kind for the line AND shares a subject word with it: a project card never backs "similar projects" just
+ * because it exists, and a person never backs a team line they do not match.
+ */
 export function findEvidence(
   req: Pick<TenderRequirement, 'text'>,
   cards: CoverageCard[],
   people: CoveragePerson[]
 ): RequirementEvidence[] {
   const reqWords = contentWords(req.text);
+  const reqSubject = subjectWords(req.text);
   const hinted = TYPE_HINTS.filter(h => h.rx.test(req.text));
   const hintedTypes = new Set(hinted.flatMap(h => h.types));
   const scored: Array<{ score: number; ev: RequirementEvidence }> = [];
 
   for (const card of cards) {
+    const hay = cardWords(card);
     const typeMatch = hintedTypes.has(card.card_type);
-    const words = overlap(reqWords, cardWords(card));
-    if (!typeMatch && words < 0.4) continue;
-    if (typeMatch && words === 0 && card.card_type !== 'project_credential' && card.card_type !== 'personnel_cv')
-      continue;
+    const words = overlap(reqWords, hay);
+    if (!(typeMatch ? sharesSubject(reqSubject, hay) : words >= 0.4)) continue;
     scored.push({ score: words + (typeMatch ? 0.25 : 0), ev: { kind: 'card', id: card.id, label: card.title } });
   }
 
   if (hinted.some(h => h.people)) {
     for (const p of people) {
       const hay = new Set(contentWords([p.full_name, ...p.role_titles, ...p.degree_titles].join(' ')));
-      const words = overlap(reqWords, hay);
-      scored.push({ score: 0.2 + words, ev: { kind: 'person', id: p.id, label: p.full_name } });
+      if (!sharesSubject(reqSubject, hay)) continue;
+      scored.push({ score: 0.2 + overlap(reqWords, hay), ev: { kind: 'person', id: p.id, label: p.full_name } });
     }
   }
 
@@ -126,7 +150,6 @@ export function findEvidence(
     .slice(0, 4)
     .map(s => s.ev);
 }
-
 /** The best draft section for a requirement and how much of the requirement's wording it carries (0 to 1). */
 export function findSection(
   req: Pick<TenderRequirement, 'text'>,
@@ -142,16 +165,17 @@ export function findSection(
   return best;
 }
 
-/** Computed status from the best section score and the evidence found. The operator's own status overrides it. */
+/**
+ * Computed status from the best draft section's score and the evidence found. Evidence alone never reaches Covered, and
+ * an eligibility line is never computed as Covered: both need a person's own decision (S1-3). The operator's status
+ * overrides this one.
+ */
 export function autoStatus(sectionScore: number, evidenceCount: number, category: RequirementCategory): CoverageStatus {
-  if (sectionScore >= 0.6) return 'covered';
-  if (evidenceCount > 0 && sectionScore >= 0.3) return 'covered';
-  // A registration or certificate in the Vault answers an eligibility line without any proposal text.
-  if (category === 'eligibility' && evidenceCount > 0) return 'covered';
-  if (sectionScore >= 0.3 || evidenceCount > 0) return 'partial';
-  return 'missing';
+  let status: CoverageStatus = 'missing';
+  if (sectionScore >= 0.6 || (sectionScore >= 0.3 && evidenceCount > 0)) status = 'covered';
+  else if (sectionScore >= 0.3 || evidenceCount > 0) status = 'partial';
+  return category === 'eligibility' && status === 'covered' ? 'partial' : status;
 }
-
 export function buildMatrixRows(params: {
   requirements: TenderRequirement[];
   sections: DraftSection[];

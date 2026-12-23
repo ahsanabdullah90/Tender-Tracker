@@ -38,7 +38,18 @@ export function buildComplianceMatrixWorkbook(
           matrix.has_draft ? 'Matched against the latest draft' : 'No draft yet: matched against the Vault only'
         ]
       },
-      { cells: ['Status is what the operator set, or the computed one when none was set.'] }
+      {
+        cells: [
+          'RFP reading',
+          matrix.reading
+            ? `Read ${matrix.reading.pages_read} of ${matrix.reading.pages_total} pages` +
+              (matrix.reading.complete
+                ? ''
+                : ` (incomplete: ${matrix.reading.parts_read} of ${matrix.reading.parts_total} parts, read again)`)
+            : 'Lines typed by hand only'
+        ]
+      },
+      { cells: ['Status is what the operator set; "(auto)" marks a computed one that nobody has confirmed.'] }
     ]
   };
   const lines: SheetDef = {
@@ -70,10 +81,10 @@ export function buildComplianceMatrixWorkbook(
           r.mandatory ? 'Yes' : 'No',
           r.points,
           r.source,
-          COVERAGE_STATUS_LABELS[r.status],
+          r.status_override ? COVERAGE_STATUS_LABELS[r.status] : `${COVERAGE_STATUS_LABELS[r.status]} (auto)`,
           r.section ?? '',
           r.evidence.map(e => e.label).join('; '),
-          r.note
+          r.from_earlier ? `From the earlier reading. ${r.note}`.trim() : r.note
         ]
       }))
     ]

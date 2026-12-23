@@ -20,10 +20,11 @@ const row = (over: Partial<MatrixRow> = {}): MatrixRow => ({
   status: 'covered',
   section: null,
   evidence: [{ kind: 'card', id: 'k1', label: 'NTN Certificate' }],
+  from_earlier: false,
   ...over
 });
 
-const matrixOf = (rows: MatrixRow[], hasDraft = true): ComplianceMatrix => ({
+const matrixOf = (rows: MatrixRow[], hasDraft = true, partial = false): ComplianceMatrix => ({
   tender_id: 't1',
   rows,
   summary: {
@@ -34,6 +35,7 @@ const matrixOf = (rows: MatrixRow[], hasDraft = true): ComplianceMatrix => ({
   },
   extracted_at: '2026-12-23 07:00:00',
   model: 'claude-test',
+  reading: { complete: !partial, parts_read: partial ? 2 : 3, parts_total: 3, pages_read: 12, pages_total: 40 },
   has_draft: hasDraft
 });
 
@@ -94,6 +96,15 @@ describe('Compliance matrix panel (S1)', () => {
     expect(within(lines[2]).getByText('No proposal section answers this yet')).toBeInTheDocument();
   });
 
+  it('shows how many pages were read, warns about a partial reading, and marks earlier lines', async () => {
+    const user = userEvent.setup();
+    mockApi(matrixOf([row({ from_earlier: true, note: 'Posted' })], true, true));
+    render(<ComplianceMatrixPanel tenderId="t1" />);
+    expect(await screen.findByText('Read 12 of 40 pages')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Only 2 of 3 parts of the RFP were read');
+    await user.click(screen.getByRole('button', { name: /Compliance matrix/ }));
+    expect(screen.getByText('From the earlier reading')).toBeInTheDocument();
+  });
   it('saves the status the operator sets, and clears it back to the computed one', async () => {
     const user = userEvent.setup();
     const calls = mockApi(matrixOf([row({ status: 'missing', auto_status: 'missing', evidence: [] })]));

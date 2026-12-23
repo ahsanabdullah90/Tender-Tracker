@@ -11,7 +11,7 @@ import type {
   StudioPreflightSummary,
   Tender
 } from '../../../shared/types';
-import { Button, Chip, FIELD_INPUT_CLASS } from '../../ui';
+import { Button } from '../../ui';
 import {
   ProposalDraftsList,
   ProposalRedraftPanel,
@@ -26,6 +26,7 @@ import { ClaudeKeyNotice } from '../ClaudeKeyNotice';
 import { StudioBidTeamBar } from '../studio/StudioBidTeamBar';
 import { StudioPreflightStrip } from '../studio/StudioPreflightStrip';
 import { KeyPositionsPanel } from '../studio/KeyPositionsPanel';
+import { CustomDocBuilder, RfpFormsList } from '../studio/StudioFormsAndCustomDoc';
 import { ComplianceMatrixPanel } from '../studio/matrix/ComplianceMatrixPanel';
 
 interface ProposalStudioSectionProps {
@@ -363,41 +364,19 @@ export function ProposalStudioSection({ tender, onTenderUpdated }: ProposalStudi
       <KeyPositionsPanel tenderId={tender.id} />
 
       {/* 1. RFP Prescribed Forms Inventory */}
-      {forms.length > 0 && (
-        <div className="space-y-1.5">
-          <div className="text-xs font-semibold text-ink">RFP Prescribed Forms ({forms.length})</div>
-          <div className="divide-y divide-line rounded-lg border border-line bg-surface">
-            {forms.map(form => (
-              <div key={form.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs">
-                <div>
-                  <span className="font-mono font-bold">{form.form_code}</span> · {form.title}{' '}
-                  <Chip>{form.fidelity}</Chip> <span className="text-ink-muted">({form.page_range})</span>
-                </div>
-                <select
-                  value={form.status}
-                  aria-label={`Status for ${form.form_code}`}
-                  onChange={e => {
-                    const targetId = tender.id;
-                    void apiMutate(`/api/proposals/forms/${form.id}`, 'PATCH', { status: e.target.value })
-                      .then(() => load(targetId))
-                      .catch(() => {
-                        if (activeTenderIdRef.current === targetId) {
-                          setMessage('Could not update form status.');
-                        }
-                      });
-                  }}
-                  className="h-7 rounded border border-line bg-surface px-2 text-xs"
-                >
-                  <option value="include">Include</option>
-                  <option value="skip">Skip</option>
-                  <option value="manual">Attach manually</option>
-                </select>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
+      <RfpFormsList
+        forms={forms}
+        onStatusChange={(form, status) => {
+          const targetId = tender.id;
+          void apiMutate(`/api/proposals/forms/${form.id}`, 'PATCH', { status })
+            .then(() => load(targetId))
+            .catch(() => {
+              if (activeTenderIdRef.current === targetId) {
+                setMessage('Could not update form status.');
+              }
+            });
+        }}
+      />
       {/* 2. Output Pack Generators */}
       <div className="flex flex-wrap gap-2">
         {PACK_OPTIONS.map(opt => (
@@ -419,29 +398,14 @@ export function ProposalStudioSection({ tender, onTenderUpdated }: ProposalStudi
       </div>
 
       {/* 3. Outline-First Custom Document Builder */}
-      <div className="grid gap-2 rounded-lg border border-line bg-surface p-3 sm:grid-cols-3">
-        <input
-          value={customTitle}
-          onChange={e => setCustomTitle(e.target.value)}
-          placeholder="Custom doc title (e.g. Post-Bid Clarification)"
-          className={FIELD_INPUT_CLASS}
-        />
-        <input
-          value={customTopic}
-          onChange={e => setCustomTopic(e.target.value)}
-          placeholder="Topic / instructions"
-          className={FIELD_INPUT_CLASS}
-        />
-        <Button
-          size="sm"
-          variant="primary"
-          disabled={busyPack !== null || !customTitle.trim() || !customTopic.trim()}
-          onClick={() => void handleCreateOutline()}
-        >
-          Draft outline first
-        </Button>
-      </div>
-
+      <CustomDocBuilder
+        title={customTitle}
+        topic={customTopic}
+        disabled={busyPack !== null}
+        onTitleChange={setCustomTitle}
+        onTopicChange={setCustomTopic}
+        onDraftOutline={() => void handleCreateOutline()}
+      />
       {/* 4. Generated Versions & Working Copy Hand-off */}
       {drafts.length > 0 && (
         <ProposalDraftsList

@@ -37,9 +37,12 @@ export interface TenderRequirement {
   /** Where the RFP says it, such as "RFP.pdf p.12". */
   source: string;
   sort_order: number;
-  /** The operator's own status; wins over the computed one. */
+  /** The operator's own status for the active profile; wins over the computed one. */
   status_override: CoverageStatus | null;
+  /** The operator's note for the active profile. */
   note: string;
+  /** True when a later reading of the RFP no longer contains this line but it carries the operator's status or note. */
+  from_earlier: boolean;
 }
 
 /** A Vault record or person that backs a requirement. */
@@ -59,6 +62,16 @@ export interface MatrixRow extends TenderRequirement {
   evidence: RequirementEvidence[];
 }
 
+/** How much of the RFP the last reading covered (S1-1, S1-4). */
+export interface RequirementReading {
+  /** False when a part of the RFP was skipped or failed, so the list may be short. */
+  complete: boolean;
+  parts_read: number;
+  parts_total: number;
+  pages_read: number;
+  pages_total: number;
+}
+
 export interface ComplianceMatrix {
   tender_id: string;
   rows: MatrixRow[];
@@ -66,6 +79,7 @@ export interface ComplianceMatrix {
   /** When the RFP was last read; null when the requirements were only typed by hand or not read yet. */
   extracted_at: string | null;
   model: string | null;
+  reading: RequirementReading | null;
   /** False when no proposal draft exists yet, so coverage rests on the Vault alone. */
   has_draft: boolean;
 }

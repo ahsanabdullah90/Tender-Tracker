@@ -13,12 +13,30 @@ function pageBlocks(corpus: string): string[] {
   }, []);
 }
 
+/** One part of an RFP reading: the text sent to the AI in one call and how many pages it holds. */
+export interface RequirementBatch {
+  text: string;
+  pages: number;
+}
+
+export interface RequirementReadingPlan {
+  batches: RequirementBatch[];
+  /** Every page of the tender text, read or not. */
+  pagesTotal: number;
+}
+
 /**
  * Splits a page-tagged corpus (`[file p.N]` blocks) into batches of the pages that talk about requirements, in
- * document order. When the pack is larger than the budget, the pages with the most requirement wording are kept.
+ * document order. When the pack is larger than the budget, the pages with the most requirement wording are kept; the
+ * plan says how many pages that leaves out so the screen can show "read N of M pages" (S1-4).
  */
-export function selectRequirementBatches(corpus: string, maxCharsPerBatch = 30_000, maxBatches = 3): string[] {
-  const scored = pageBlocks(corpus)
+export function planRequirementReading(
+  corpus: string,
+  maxCharsPerBatch = 30_000,
+  maxBatches = 3
+): RequirementReadingPlan {
+  const blocks = pageBlocks(corpus);
+  const scored = blocks
     .map((text, index) => ({ text, index, score: (text.match(REQUIREMENT_KEYWORDS) ?? []).length }))
     .filter(b => b.score > 0);
   const budget = maxCharsPerBatch * maxBatches;
@@ -31,19 +49,19 @@ export function selectRequirementBatches(corpus: string, maxCharsPerBatch = 30_0
     used += text.length + 2;
   }
   kept.sort((a, b) => a.index - b.index);
-  const batches: string[] = [];
-  let current = '';
+  const batches: RequirementBatch[] = [];
+  let current: RequirementBatch = { text: '', pages: 0 };
   for (const block of kept) {
-    if (current && current.length + block.text.length > maxCharsPerBatch) {
+    if (current.text && current.text.length + block.text.length > maxCharsPerBatch) {
       batches.push(current);
-      current = '';
+      current = { text: '', pages: 0 };
     }
-    current += (current ? '\n\n' : '') + block.text;
+    current.text += (current.text ? '\n\n' : '') + block.text;
+    current.pages++;
   }
-  if (current) batches.push(current);
-  return batches.slice(0, maxBatches);
+  if (current.text) batches.push(current);
+  return { batches: batches.slice(0, maxBatches), pagesTotal: blocks.length };
 }
-
 /** "[RFP.pdf p.12]" or "RFP.pdf p.12" gives "RFP.pdf p.12"; anything else is kept short and plain. */
 export function sourceFromCitation(citation: unknown): string {
   if (typeof citation !== 'string') return '';
@@ -71,7 +89,7 @@ export function requirementsFromAiJson(parsed: unknown): RequirementInput[] {
       text,
       kind: r.kind === 'criterion' ? 'criterion' : 'requirement',
       category: r.category as RequirementInput['category'],
-      mandatory: r.mandatory === false || r.mandatory === 'false' ? false : true,
+      mandatory: r.mandatory !== false && r.mandatory !== 'false',
       points: typeof pointsRaw === 'number' && Number.isFinite(pointsRaw) ? pointsRaw : null,
       source: sourceFromCitation(r.citation)
     });

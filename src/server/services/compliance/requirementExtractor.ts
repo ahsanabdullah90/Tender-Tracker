@@ -5,7 +5,7 @@ import {
   listTenderRequirements,
   replaceTenderRequirements
 } from '../../db/index.js';
-import { requirementsFromAiJson, selectRequirementBatches } from '../../domain/requirementParsing.js';
+import { planRequirementReading, requirementsFromAiJson } from '../../domain/requirementParsing.js';
 import type { TenderRequirement } from '../../../shared/requirementTypes.js';
 import { tryStartAiTextCall } from '../ingestBudget.js';
 import { parseAiJsonValue } from '../ocrResponseParser.js';
@@ -44,7 +44,8 @@ export class RequirementError extends Error {
 /**
  * Reads the RFP's requirements and evaluation criteria with the firm-private AI (Claude) and saves them for the
  * tender. The reading is cached against the document set: the same documents are never read twice unless `force` is
- * set. A status or note the operator already set survives a re-read, and lines the operator added by hand stay.
+ * set, and a reading that skipped or lost a part is never cached as complete (S1-1), so the next click tries again.
+ * A status or note the operator already set survives a re-read, and lines the operator added by hand stay.
  */
 export async function extractTenderRequirements(
   tenderId: string,
@@ -59,25 +60,29 @@ export async function extractTenderRequirements(
   }
   const run = getTenderRequirementRun(tender.id);
   const existing = listTenderRequirements(tender.id);
-  if (!options.force && run && run.fingerprint === corpus.fingerprint && existing.some(r => r.source)) return existing;
+  if (!options.force && run?.complete && run.fingerprint === corpus.fingerprint && existing.some(r => r.source)) {
+    return existing;
+  }
 
-  const batches = selectRequirementBatches(corpus.text);
-  if (batches.length === 0) {
+  const plan = planRequirementReading(corpus.text);
+  if (plan.batches.length === 0) {
     throw new RequirementError('NO_TEXT', 'The documents have no requirement wording to read.');
   }
 
   const collected: unknown[] = [];
   let model = '';
-  for (const batch of batches) {
+  let partsRead = 0;
+  let pagesRead = 0;
+  for (const batch of plan.batches) {
     if (!tryStartAiTextCall('gap_analysis')) {
-      if (collected.length === 0) {
+      if (partsRead === 0) {
         throw new RequirementError('AI_UNAVAILABLE', 'Claude is off, not connected, or over its budget for today.');
       }
       break;
     }
     const res = await callTextAiCompletionDetailed({
       systemPrompt: SYSTEM_PROMPT,
-      userPrompt: `Tender: ${tender.title}\nProcuring agency: ${tender.organization ?? 'unknown'}\n\n${TASK_PROMPT}\n\nTEXT:\n${batch}`,
+      userPrompt: `Tender: ${tender.title}\nProcuring agency: ${tender.organization ?? 'unknown'}\n\n${TASK_PROMPT}\n\nTEXT:\n${batch.text}`,
       jsonMode: true,
       temperature: 0,
       maxTokens: 8000,
@@ -86,6 +91,8 @@ export async function extractTenderRequirements(
     });
     if (!res) continue;
     model = res.model;
+    partsRead++;
+    pagesRead += batch.pages;
     collected.push(...requirementsFromAiJson(parseAiJsonValue<unknown>(res.text)));
   }
 
@@ -93,5 +100,13 @@ export async function extractTenderRequirements(
   if (items.length === 0) {
     throw new RequirementError('AI_UNAVAILABLE', 'The AI could not read any requirements. Try again in a minute.');
   }
-  return replaceTenderRequirements(tender.id, items, { fingerprint: corpus.fingerprint, model: model || 'unknown' });
+  return replaceTenderRequirements(tender.id, items, {
+    fingerprint: corpus.fingerprint,
+    model: model || 'unknown',
+    complete: partsRead === plan.batches.length,
+    parts_read: partsRead,
+    parts_total: plan.batches.length,
+    pages_read: pagesRead,
+    pages_total: plan.pagesTotal
+  });
 }

@@ -1,14 +1,19 @@
 import { db, generateRecordId } from '../connection.js';
+import { currentProfileId } from '../profileContext.js';
 import {
   COVERAGE_STATUSES,
   REQUIREMENT_CATEGORIES,
   REQUIREMENT_KINDS,
   type CoverageStatus,
   type RequirementInput,
+  type RequirementReading,
   type TenderRequirement
 } from '../../../shared/requirementTypes.js';
 
-/** Requirements and evaluation criteria read from each RFP (S1), plus the operator's status edits. */
+/**
+ * Requirements and evaluation criteria read from each RFP (S1). The lines are shared by every profile; the operator's
+ * status and note for a line are per profile (`tender_requirement_marks`, R-0).
+ */
 
 interface RequirementRow {
   id: string;
@@ -20,16 +25,21 @@ interface RequirementRow {
   points: number | null;
   source: string;
   sort_order: number;
+  from_earlier: number;
   status_override: string | null;
-  note: string;
+  note: string | null;
 }
 
-export interface RequirementRun {
+export interface RequirementRun extends RequirementReading {
   tender_id: string;
   fingerprint: string;
   model: string;
   extracted_at: string;
 }
+
+const SELECT_LINES = `SELECT r.*, m.status_override AS status_override, m.note AS note
+  FROM tender_requirements r
+  LEFT JOIN tender_requirement_marks m ON m.requirement_id = r.id AND m.profile_id = ?`;
 
 function mapRow(row: RequirementRow): TenderRequirement {
   return {
@@ -43,11 +53,12 @@ function mapRow(row: RequirementRow): TenderRequirement {
     source: row.source,
     sort_order: row.sort_order,
     status_override: COVERAGE_STATUSES.find(s => s === row.status_override) ?? null,
-    note: row.note
+    note: row.note ?? '',
+    from_earlier: row.from_earlier === 1
   };
 }
 
-/** Lower-case words only, so a reworded repeat of the same line still matches the earlier one. */
+/** Lower-case words only, so a repeat of the same line still matches the earlier one. */
 export function requirementKey(text: string): string {
   return text
     .toLowerCase()
@@ -81,81 +92,103 @@ export function cleanRequirementInputs(raw: unknown, limit = 300): RequirementIn
   return out;
 }
 
-export function listTenderRequirements(tenderId: string): TenderRequirement[] {
+export function listTenderRequirements(tenderId: string, profileId = currentProfileId()): TenderRequirement[] {
   const rows = db
-    .prepare('SELECT * FROM tender_requirements WHERE tender_id = ? ORDER BY sort_order ASC, created_at ASC')
-    .all(tenderId) as RequirementRow[];
+    .prepare(`${SELECT_LINES} WHERE r.tender_id = ? ORDER BY r.sort_order ASC, r.created_at ASC`)
+    .all(profileId, tenderId) as RequirementRow[];
   return rows.map(mapRow);
+}
+
+export function getTenderRequirement(id: string, profileId = currentProfileId()): TenderRequirement | null {
+  const row = db.prepare(`${SELECT_LINES} WHERE r.id = ?`).get(profileId, id) as RequirementRow | undefined;
+  return row ? mapRow(row) : null;
 }
 
 export function getTenderRequirementRun(tenderId: string): RequirementRun | null {
   const row = db.prepare('SELECT * FROM tender_requirement_runs WHERE tender_id = ?').get(tenderId) as
-    RequirementRun | undefined;
-  return row ?? null;
+    (Omit<RequirementRun, 'complete'> & { complete: number }) | undefined;
+  return row ? { ...row, complete: row.complete === 1 } : null;
 }
 
+const HAS_MARKS = `EXISTS (SELECT 1 FROM tender_requirement_marks m
+  WHERE m.requirement_id = ? AND (m.status_override IS NOT NULL OR m.note <> ''))`;
+
 /**
- * Replaces the tender's requirements with a fresh reading of the RFP. A line the operator already gave a status or a
- * note keeps both when the new reading still contains it, and lines the operator added by hand (no source) stay.
+ * Saves a fresh reading of the RFP. A line that is still in the reading keeps its id, so every profile's status and note
+ * stay with it. A line the new reading no longer contains is kept (marked "from the earlier reading") when anyone gave
+ * it a status or note, or when the reading was incomplete; lines the operator typed always stay. Nothing the operator
+ * entered is ever deleted here.
  */
 export function replaceTenderRequirements(
   tenderId: string,
   items: RequirementInput[],
-  run: { fingerprint: string; model: string }
+  run: { fingerprint: string; model: string } & RequirementReading
 ): TenderRequirement[] {
   const insert = db.prepare(
     `INSERT INTO tender_requirements
-       (id, tender_id, kind, category, text, mandatory, points, source, sort_order, status_override, note)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       (id, tender_id, kind, category, text, mandatory, points, source, sort_order, from_earlier)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)`
+  );
+  const update = db.prepare(
+    `UPDATE tender_requirements SET kind = ?, category = ?, text = ?, mandatory = ?, points = ?, source = ?,
+       sort_order = ?, from_earlier = 0, updated_at = CURRENT_TIMESTAMP WHERE id = ?`
   );
   db.transaction(() => {
-    const previous = listTenderRequirements(tenderId);
-    const kept = new Map(
-      previous
-        .filter(r => r.status_override || r.note)
-        .map(r => [requirementKey(r.text), { status: r.status_override, note: r.note }])
-    );
-    const manual = previous.filter(r => !r.source);
-    db.prepare('DELETE FROM tender_requirements WHERE tender_id = ?').run(tenderId);
+    const previous = db
+      .prepare('SELECT * FROM tender_requirements WHERE tender_id = ?')
+      .all(tenderId) as RequirementRow[];
+    const byKey = new Map(previous.map(r => [requirementKey(r.text), r]));
+    const matched = new Set<string>();
     let order = 0;
     for (const item of items) {
-      const carry = kept.get(requirementKey(item.text));
-      insert.run(
-        generateRecordId('req'),
-        tenderId,
+      const prev = byKey.get(requirementKey(item.text));
+      const args = [
         item.kind ?? 'requirement',
         item.category ?? 'other',
         item.text,
         item.mandatory === false ? 0 : 1,
         item.points ?? null,
-        item.source ?? '',
-        order++,
-        carry?.status ?? null,
-        carry?.note ?? ''
-      );
+        item.source ?? ''
+      ] as const;
+      if (prev && !matched.has(prev.id)) {
+        matched.add(prev.id);
+        update.run(...args, order++, prev.id);
+      } else {
+        insert.run(generateRecordId('req'), tenderId, ...args, order++);
+      }
     }
-    for (const m of manual) {
-      if (items.some(i => requirementKey(i.text) === requirementKey(m.text))) continue;
-      insert.run(
-        m.id,
-        tenderId,
-        m.kind,
-        m.category,
-        m.text,
-        m.mandatory ? 1 : 0,
-        m.points,
-        '',
-        order++,
-        m.status_override,
-        m.note
-      );
+    for (const prev of previous) {
+      if (matched.has(prev.id)) continue;
+      const typedByHand = !prev.source && prev.from_earlier === 0;
+      const hasMarks = (db.prepare(`SELECT ${HAS_MARKS} AS yes`).get(prev.id) as { yes: number }).yes === 1;
+      if (typedByHand) {
+        db.prepare('UPDATE tender_requirements SET sort_order = ? WHERE id = ?').run(order++, prev.id);
+      } else if (hasMarks || !run.complete) {
+        db.prepare('UPDATE tender_requirements SET from_earlier = 1, sort_order = ? WHERE id = ?').run(
+          order++,
+          prev.id
+        );
+      } else {
+        db.prepare('DELETE FROM tender_requirements WHERE id = ?').run(prev.id);
+      }
     }
     db.prepare(
-      `INSERT INTO tender_requirement_runs (tender_id, fingerprint, model, extracted_at)
-       VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+      `INSERT INTO tender_requirement_runs
+         (tender_id, fingerprint, model, extracted_at, complete, parts_read, parts_total, pages_read, pages_total)
+       VALUES (?, ?, ?, CURRENT_TIMESTAMP, ?, ?, ?, ?, ?)
        ON CONFLICT(tender_id) DO UPDATE SET fingerprint = excluded.fingerprint, model = excluded.model,
-         extracted_at = CURRENT_TIMESTAMP`
-    ).run(tenderId, run.fingerprint, run.model);
+         extracted_at = CURRENT_TIMESTAMP, complete = excluded.complete, parts_read = excluded.parts_read,
+         parts_total = excluded.parts_total, pages_read = excluded.pages_read, pages_total = excluded.pages_total`
+    ).run(
+      tenderId,
+      run.complete ? run.fingerprint : '',
+      run.model,
+      run.complete ? 1 : 0,
+      run.parts_read,
+      run.parts_total,
+      run.pages_read,
+      run.pages_total
+    );
   })();
   return listTenderRequirements(tenderId);
 }
@@ -184,26 +217,73 @@ export function addTenderRequirement(tenderId: string, input: RequirementInput):
   return getTenderRequirement(id);
 }
 
-export function getTenderRequirement(id: string): TenderRequirement | null {
-  const row = db.prepare('SELECT * FROM tender_requirements WHERE id = ?').get(id) as RequirementRow | undefined;
-  return row ? mapRow(row) : null;
-}
-
-/** Sets the operator's status (null clears it back to the computed one) and note. */
+/** Sets the active profile's status (null clears it back to the computed one) and note for a line. */
 export function updateTenderRequirement(
   id: string,
-  change: { status_override?: CoverageStatus | null; note?: string }
+  change: { status_override?: CoverageStatus | null; note?: string },
+  profileId = currentProfileId()
 ): TenderRequirement | null {
-  const current = getTenderRequirement(id);
+  const current = getTenderRequirement(id, profileId);
   if (!current) return null;
   const status = change.status_override === undefined ? current.status_override : change.status_override;
   const note = change.note === undefined ? current.note : change.note.trim().slice(0, 600);
   db.prepare(
-    'UPDATE tender_requirements SET status_override = ?, note = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
-  ).run(status, note, id);
-  return getTenderRequirement(id);
+    `INSERT INTO tender_requirement_marks (requirement_id, profile_id, status_override, note, updated_at)
+     VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
+     ON CONFLICT(requirement_id, profile_id) DO UPDATE SET status_override = excluded.status_override,
+       note = excluded.note, updated_at = CURRENT_TIMESTAMP`
+  ).run(id, profileId, status, note);
+  return getTenderRequirement(id, profileId);
 }
 
 export function deleteTenderRequirement(id: string): boolean {
   return db.prepare('DELETE FROM tender_requirements WHERE id = ?').run(id).changes > 0;
+}
+
+/**
+ * Folds a duplicate tender's requirement lines into the winner's (P1B-2). A line the winner already has takes over the
+ * duplicate's statuses and notes where its own are empty, profile by profile; lines the winner lacks move across (all
+ * of them when the winner has none, else only the ones the operator typed or marked); the reading record moves when
+ * the winner has none.
+ */
+export function mergeTenderRequirements(winnerId: string, duplicateId: string): void {
+  const lines = (tenderId: string) =>
+    db
+      .prepare('SELECT * FROM tender_requirements WHERE tender_id = ? ORDER BY sort_order')
+      .all(tenderId) as RequirementRow[];
+  const winnerLines = lines(winnerId);
+  const winnerByKey = new Map(winnerLines.map(r => [requirementKey(r.text), r]));
+  let order = winnerLines.reduce((max, r) => Math.max(max, r.sort_order + 1), 0);
+  for (const dup of lines(duplicateId)) {
+    const twin = winnerByKey.get(requirementKey(dup.text));
+    if (twin) {
+      db.prepare(
+        `INSERT OR IGNORE INTO tender_requirement_marks (requirement_id, profile_id, status_override, note)
+         SELECT ?, profile_id, status_override, note FROM tender_requirement_marks WHERE requirement_id = ?`
+      ).run(twin.id, dup.id);
+      db.prepare(
+        `UPDATE tender_requirement_marks SET
+           status_override = COALESCE(status_override,
+             (SELECT d.status_override FROM tender_requirement_marks d
+               WHERE d.requirement_id = ? AND d.profile_id = tender_requirement_marks.profile_id)),
+           note = CASE WHEN note = '' THEN COALESCE(
+             (SELECT d.note FROM tender_requirement_marks d
+               WHERE d.requirement_id = ? AND d.profile_id = tender_requirement_marks.profile_id), '') ELSE note END
+         WHERE requirement_id = ?`
+      ).run(dup.id, dup.id, twin.id);
+      continue;
+    }
+    const hasMarks = (db.prepare(`SELECT ${HAS_MARKS} AS yes`).get(dup.id) as { yes: number }).yes === 1;
+    if (winnerLines.length === 0 || !dup.source || hasMarks) {
+      db.prepare('UPDATE tender_requirements SET tender_id = ?, sort_order = ? WHERE id = ?').run(
+        winnerId,
+        order++,
+        dup.id
+      );
+    }
+  }
+  db.prepare('UPDATE OR IGNORE tender_requirement_runs SET tender_id = ? WHERE tender_id = ?').run(
+    winnerId,
+    duplicateId
+  );
 }

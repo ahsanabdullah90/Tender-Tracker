@@ -16,6 +16,7 @@ Last updated: 2026-12-21 (version 1.9.0)
 - **Agent work board:** every coding agent claims its folders before editing; two agents cannot hold the same files; mirrored to the Notion "Agents at work" table (`docs/11`).
 
 ## Planned
+- **P-1c (Profiles follow-ups, 23 Dec):** merged 2026-12-23: automatic expiry leaves a tender another profile still wants, the duplicate merge keeps each profile's own stage, star and notes, and extra database connections get the profile function; nothing changes for one profile.
 - **P-1b (Profiles data move, 23 Dec):** merged 2026-12-23 (live data moves at the first restart after a safety copy): schema `v31` copies today's per-tender state into Profile 1 with a count check that aborts on any difference; the app reads and writes it through a per-profile view; nothing changes for one profile. Live data moves at the first restart after a safety copy.
 - **P-1a (Profiles schema, 23 Dec):** merged 2026-12-23, live after a restart: empty profile tables, the Profile 1 row, `profile_id` columns and one shared stage helper (schema `v30`); no data moves and nothing called the helper until P-1b.
 
@@ -30,7 +31,7 @@ Last updated: 2026-12-21 (version 1.9.0)
 - **P4-7b (Vite security update, 20 Dec):** merged 2026-12-20: `npm audit fix` takes Vite to 8.4.4 and clears the critical advisory that kept CI red.
 
 - **Personnel database and team match (V2, merged 2026-12-23, live after a restart):** Firm Vault **Personnel** (people, degrees, years, positions, drafts from CV cards you confirm) and Studio **Key positions and team match**; TECH-5/6 fill from confirmed people.
-- **Compliance matrix (S1, on branch `w3/s1`, awaiting Auditor review and merge):** Studio panel listing what the RFP asks and how it is marked, with Covered / Partial / Missing, your own status edits and an Excel export.
+- **Compliance matrix (S1, on branch `w3/s1`, Auditor fixes applied, awaiting merge):** Studio panel listing what the RFP asks and how it is marked, with Covered / Partial / Missing, your own status edits and an Excel export.
 - **Federal EPADS documents (EP-2, merged 2026-12-23, live after a restart):** the adapter also reads annexures shown in an embedded viewer, and tenders whose page has no document page now read "portal published no files" instead of "not checked yet".
 - **Contact the Support Desk (DR-6, merged 2026-12-20, live after a restart):** when the app cannot fix a document problem itself it says so in the bell, on the portal row and under the Inbox tile, with Copy details and Save problem report; the contact is set in Settings & data > General.
 

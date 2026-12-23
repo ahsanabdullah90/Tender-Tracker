@@ -37,6 +37,14 @@ export function MatrixRowItem({ row, index, disabled, onStatus, onNote, onRemove
               <Chip tone="accent">{row.points != null ? `${row.points} marks` : 'Criterion'}</Chip>
             )}
             {!row.mandatory && <Chip>Optional</Chip>}
+            {row.from_earlier && (
+              <Chip
+                tone="warn"
+                title="The latest reading of the RFP did not list this line again. Your status or note is kept."
+              >
+                From the earlier reading
+              </Chip>
+            )}
             {row.source ? <span>RFP: {row.source}</span> : <span>Added by you</span>}
           </p>
         </div>

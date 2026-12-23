@@ -105,6 +105,29 @@ describe('Compliance matrix routes (S1)', () => {
     expect(ai.calls).toBe(2);
   });
 
+  it('does not cache a reading that lost a part, and reads again on the next click', async () => {
+    const page = (n: number) => `[RFP.pdf p.${n}]\n${'The bidder shall comply with the requirement. '.repeat(100)}`;
+    ai.corpus = { fingerprint: 'fp-big', text: Array.from({ length: 15 }, (_, i) => page(i + 1)).join('\n\n') };
+    // The first part is read; the second call fails (no reply).
+    ai.replies = [AI_ANSWER];
+    const first = await request(app).post(`/api/compliance/tender/${TENDER}/extract`).send({});
+    expect(first.status).toBe(200);
+    expect(first.body.reading.complete).toBe(false);
+    expect(first.body.reading.parts_read).toBeLessThan(first.body.reading.parts_total);
+    expect(first.body.reading.pages_total).toBe(15);
+    const callsAfterFirst = ai.calls;
+
+    // Not cached: a normal read asks the AI again and, with every part answered, completes.
+    ai.replies = [AI_ANSWER, AI_ANSWER, AI_ANSWER];
+    const second = await request(app).post(`/api/compliance/tender/${TENDER}/extract`).send({});
+    expect(ai.calls).toBeGreaterThan(callsAfterFirst);
+    expect(second.body.reading.complete).toBe(true);
+
+    // Complete and unchanged: now it is cached.
+    const callsAfterSecond = ai.calls;
+    await request(app).post(`/api/compliance/tender/${TENDER}/extract`).send({});
+    expect(ai.calls).toBe(callsAfterSecond);
+  });
   it('keeps the operator status and hand-added lines when the RFP is read again', async () => {
     await request(app).post(`/api/compliance/tender/${TENDER}/extract`).send({});
     const rows = listTenderRequirements(TENDER);
@@ -165,11 +188,13 @@ describe('Compliance matrix routes (S1)', () => {
     const matrix = (await request(app).get(`/api/compliance/tender/${TENDER}`)).body;
     expect(matrix.has_draft).toBe(true);
     const [ntn, approach, copies] = matrix.rows;
-    expect(ntn).toMatchObject({ status: 'covered' });
+    // Eligibility lines are never computed as Covered, even with a verified card (S1-3).
+    expect(ntn).toMatchObject({ status: 'partial', status_override: null });
     expect(ntn.evidence[0].label).toBe('NTN Certificate');
     expect(approach).toMatchObject({ status: 'covered', section: 'Technical approach and methodology' });
     expect(copies.status).toBe('missing');
-    expect(matrix.summary).toEqual({ covered: 2, partial: 0, missing: 1, total: 3 });
+    expect(matrix.summary).toEqual({ covered: 1, partial: 1, missing: 1, total: 3 });
+    expect(matrix.reading).toMatchObject({ complete: true, parts_read: 1, parts_total: 1, pages_total: 2 });
   });
 
   it('exports an Excel file and refuses when there is nothing to export', async () => {

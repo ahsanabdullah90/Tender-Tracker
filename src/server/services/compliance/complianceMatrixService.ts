@@ -1,5 +1,10 @@
-import { listFirmPersonnel, listKnowledgeCards, listProposalDrafts, listTenderRequirements } from '../../db/index.js';
-import { getTenderRequirementRun } from '../../db/index.js';
+import {
+  getTenderRequirementRun,
+  listFirmPersonnel,
+  listKnowledgeCards,
+  listProposalDrafts,
+  listTenderRequirements
+} from '../../db/index.js';
 import {
   buildMatrixRows,
   splitDraftSections,
@@ -66,6 +71,15 @@ export function buildComplianceMatrix(tenderId: string): ComplianceMatrix {
     summary: summarizeMatrix(rows),
     extracted_at: run?.extracted_at ?? null,
     model: run?.model ?? null,
+    reading: run
+      ? {
+          complete: run.complete,
+          parts_read: run.parts_read,
+          parts_total: run.parts_total,
+          pages_read: run.pages_read,
+          pages_total: run.pages_total
+        }
+      : null,
     has_draft: sections.length > 0
   };
 }

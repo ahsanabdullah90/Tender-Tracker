@@ -7,7 +7,9 @@ import { resolveSafeSubdir } from '../../domain/fileUtils.js';
 import { reportIgnoredError } from '../../../shared/errors.js';
 import type { CachedDossier } from '../../../shared/types.js';
 import type { TenderRow } from '../rowTypes.js';
+import { mergeProfileStatePair } from '../../domain/profileStateMerge.js';
 import { getProfileState, upsertProfileState } from './profileStateRepo.js';
+import { mergeTenderRequirements } from './tenderRequirementsRepo.js';
 /** Recomputes `reference_norm` from `reference_no` (one normalisation for every write path). */
 export function syncReferenceNorm(id: string): void {
   const row = db.prepare('SELECT reference_no FROM tenders WHERE id = ?').get(id) as
@@ -179,24 +181,18 @@ export function mergeTenderAttachmentUrls(id: string, attachmentUrls: string[]):
   return db.prepare('UPDATE tenders SET attachment_urls = ? WHERE id = ?').run(JSON.stringify(merged), id).changes > 0;
 }
 
-/** Adds the duplicate's tracks and keywords to the winner's state row, profile by profile. */
-function mergeProfileStates(winnerId: string, duplicateId: string): void {
-  const profiles = db
-    .prepare('SELECT DISTINCT profile_id FROM tender_profile_state WHERE tender_id IN (?, ?)')
-    .all(winnerId, duplicateId) as { profile_id: string }[];
-  for (const { profile_id } of profiles) {
-    const winnerState = getProfileState(winnerId, profile_id);
+/**
+ * Folds the duplicate's state rows into the winner's, profile by profile (P1B-2): the further stage, the star, joined
+ * notes, the higher fit score, the later Passed time, merged tracks and keywords (domain/profileStateMerge.ts).
+ */
+export function mergeProfileStates(winnerId: string, duplicateId: string): void {
+  const dupStates = db.prepare('SELECT profile_id FROM tender_profile_state WHERE tender_id = ?').all(duplicateId) as {
+    profile_id: string;
+  }[];
+  for (const { profile_id } of dupStates) {
     const dupState = getProfileState(duplicateId, profile_id);
     if (!dupState) continue;
-    const tracks = [...safeJsonParse<string[]>(winnerState?.domain_tracks, [])];
-    for (const t of safeJsonParse<string[]>(dupState.domain_tracks, [])) if (t && !tracks.includes(t)) tracks.push(t);
-    const keywords = [...safeJsonParse<string[]>(winnerState?.matched_keywords, [])];
-    for (const k of safeJsonParse<string[]>(dupState.matched_keywords, []))
-      if (k && !keywords.includes(k)) keywords.push(k);
-    upsertProfileState(winnerId, profile_id, {
-      domain_tracks: JSON.stringify(tracks),
-      matched_keywords: JSON.stringify(keywords)
-    });
+    upsertProfileState(winnerId, profile_id, mergeProfileStatePair(getProfileState(winnerId, profile_id), dupState));
   }
 }
 
@@ -294,6 +290,14 @@ export function mergeDuplicateTenders(winnerId: string, duplicateId: string): bo
 
       // 3. Tracks & keywords, merged in every profile's state row (the duplicate's rows go with it, PR-2)
       mergeProfileStates(winnerId, duplicateId);
+      // RFP key positions are shared per tender (V2): the winner keeps its own, else takes the duplicate's.
+      db.prepare('UPDATE OR IGNORE tender_key_positions SET tender_id = ? WHERE tender_id = ?').run(
+        winnerId,
+        duplicateId
+      );
+
+      // RFP requirement lines are shared per tender; each profile's status and note follow the line (S1).
+      mergeTenderRequirements(winnerId, duplicateId);
 
       // 4. Fill empty metadata fields on winner
       const referenceNo = winner.reference_no || dup.reference_no || null;

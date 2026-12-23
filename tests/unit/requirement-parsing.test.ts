@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  planRequirementReading,
   requirementsFromAiJson,
-  selectRequirementBatches,
   sourceFromCitation
 } from '../../src/server/domain/requirementParsing.js';
 import { cleanRequirementInputs } from '../../src/server/db/repositories/tenderRequirementsRepo.js';
@@ -15,8 +15,11 @@ describe('choosing the pages to read', () => {
   ].join('\n\n');
 
   it('keeps only pages with requirement wording, in document order, with their tags', () => {
-    const batches = selectRequirementBatches(corpus);
-    expect(batches).toHaveLength(1);
+    const { batches: parts, pagesTotal } = planRequirementReading(corpus);
+    const batches = parts.map(p => p.text);
+    expect(parts).toHaveLength(1);
+    expect(parts[0].pages).toBe(2);
+    expect(pagesTotal).toBe(4);
     expect(batches[0]).toContain('[RFP.pdf p.2]');
     expect(batches[0]).toContain('[RFP.pdf p.4]');
     expect(batches[0]).not.toContain('p.3');
@@ -28,13 +31,15 @@ describe('choosing the pages to read', () => {
       { length: 40 },
       (_, i) => `[RFP.pdf p.${i + 1}]\n${'The bidder shall comply. '.repeat(400)}`
     ).join('\n\n');
-    const batches = selectRequirementBatches(long, 10_000, 2);
-    expect(batches.length).toBeLessThanOrEqual(2);
-    expect(batches.every(b => b.length <= 10_000 + 6_100)).toBe(true);
+    const plan = planRequirementReading(long, 10_000, 2);
+    expect(plan.batches.length).toBeLessThanOrEqual(2);
+    expect(plan.batches.every(b => b.text.length <= 10_000 + 6_100)).toBe(true);
+    expect(plan.pagesTotal).toBe(40);
+    expect(plan.batches.reduce((n, b) => n + b.pages, 0)).toBeLessThan(40);
   });
 
   it('gives nothing for a text with no requirement wording', () => {
-    expect(selectRequirementBatches('[a p.1]\nhello world')).toEqual([]);
+    expect(planRequirementReading('[a p.1]\nhello world').batches).toEqual([]);
   });
 });
 

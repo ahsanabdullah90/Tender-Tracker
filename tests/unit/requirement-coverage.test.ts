@@ -23,6 +23,7 @@ const req = (over: Partial<TenderRequirement> = {}): TenderRequirement => ({
   sort_order: 0,
   status_override: null,
   note: '',
+  from_earlier: false,
   ...over
 });
 
@@ -71,7 +72,7 @@ describe('evidence from the Vault', () => {
 
   it('offers project cards for a similar-experience line and people for a team line', () => {
     const projects = findEvidence(
-      req({ text: 'Experience of three similar projects' }),
+      req({ text: 'Experience of three similar water supply projects' }),
       [card({ id: 'p1', card_type: 'project_credential', title: 'Water supply study' })],
       []
     );
@@ -89,14 +90,38 @@ describe('evidence from the Vault', () => {
   });
 });
 
+describe('evidence must really match the line (S1-3)', () => {
+  const people = [
+    { id: 'pe1', full_name: 'Ayesha Khan', role_titles: ['Team Leader'], degree_titles: ['MSc Hydrology'] },
+    { id: 'pe2', full_name: 'Bilal Ahmed', role_titles: ['Procurement Officer'], degree_titles: ['BBA'] }
+  ];
+
+  it('a person backs a team line only when they match its position or subject', () => {
+    const ev = findEvidence(req({ text: 'Key personnel: a hydrology expert with a masters degree' }), [], people);
+    expect(ev.map(e => e.id)).toEqual(['pe1']);
+    expect(findEvidence(req({ text: 'Key personnel: a structural engineer' }), [], people)).toEqual([]);
+  });
+
+  it('a project card backs an experience line only when they share a subject word', () => {
+    const roads = card({ id: 'p1', card_type: 'project_credential', title: 'Rural roads rehabilitation' });
+    expect(findEvidence(req({ text: '3 similar projects of PKR 50 million in 5 years' }), [roads], [])).toEqual([]);
+    expect(findEvidence(req({ text: 'Three similar road projects in the last 5 years' }), [roads], [])).toHaveLength(1);
+  });
+});
+
 describe('status', () => {
   it('is covered, partial or missing from the section score and the evidence', () => {
     expect(autoStatus(0.7, 0, 'technical')).toBe('covered');
     expect(autoStatus(0.4, 1, 'technical')).toBe('covered');
     expect(autoStatus(0.4, 0, 'technical')).toBe('partial');
     expect(autoStatus(0, 1, 'technical')).toBe('partial');
-    expect(autoStatus(0, 1, 'eligibility')).toBe('covered');
     expect(autoStatus(0.1, 0, 'technical')).toBe('missing');
+  });
+
+  it('never computes evidence alone, or any eligibility line, as covered', () => {
+    expect(autoStatus(0, 3, 'technical')).toBe('partial');
+    expect(autoStatus(0, 1, 'eligibility')).toBe('partial');
+    expect(autoStatus(0.9, 2, 'eligibility')).toBe('partial');
   });
 
   it('lets the operator status win and counts the rows', () => {
