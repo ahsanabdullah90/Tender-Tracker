@@ -10,6 +10,8 @@ This document tracks **open work and active operational monitoring**. All histor
 
 The short version of this list is the root [`STATUS.md`](../STATUS.md); keep both in step.
 
+- **P-0 (23 Dec):** Profiles survey written (`docs/plans/2026-12-23-p0-profiles-survey.md`); on branch `w1/p-0`, awaiting merge. P-1 to P-5 are not built.
+
 - **DR-5 (20 Dec):** start-up document self-check once per update; merged 2026-12-20.
 
 - **DR-3 (20 Dec):** daily document retries for up to 5 days on open tenders; merged 2026-12-20. DR-5 (start-up self-check) waits for KP-2b.

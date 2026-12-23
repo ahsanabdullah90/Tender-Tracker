@@ -130,6 +130,7 @@
 
 ### Version 1.9.0
 
+- **P-0: Profiles survey (December 23, 2026, branch `w1/p-0`, awaiting merge)**: read-only survey of every repository function, service, route handler and client file that reads or writes the per-profile data in R-0 section 2, with file and line, counts per layer and suggested chunk boundaries for P-1 to P-5. No code changed; `docs/plans/2026-12-23-p0-profiles-survey.md`.
 - **Plan 5 V-3: Registration expiry warnings on Today and Bid Checklist (December 21, 2026, branch `feat/v3-expiry-warnings`, merged into `main` 2026-12-21)**:
   - Added pure shared helper [`src/shared/vaultExpiry.ts`](../src/shared/vaultExpiry.ts) (`collectRegistrationExpiryWarnings`, `formatExpiryCountdown`) reading `companies[].registrations[].validUntil` on PKT calendar-day boundaries, classifying `expired` (`daysLeft < 0`) and `expiring_soon` (`0 <= daysLeft <= withinDays`, default 60), ignoring missing/invalid dates, and sorting by severity, `daysLeft`, company short name, and authority label.
   - Added `GET /api/vault/expiry-warnings` (`?days=` validated integer `1..365`, default `60`) in [`firmVault.routes.ts`](../src/server/routes/firmVault.routes.ts), and attached `expiryWarnings` for the tender's bid team (falling back to the primary own company) via `getTenderExpiryWarnings` in [`bidChecklistService.ts`](../src/server/services/bidChecklistService.ts) / [`tenderBidControlRoutes.ts`](../src/server/routes/tenderBidControlRoutes.ts).
