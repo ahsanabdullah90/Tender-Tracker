@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T04:38:28Z claim Claude `2026-12-23-0438-claude-merging-p-1a`: merging P-1a (branch merge-lock) [main-merge]
 - 2026-12-23T04:38:17Z release Claude `2026-12-23-0437-claude-merging-p4-8-and-recording-the-1`: merging P4-8 and recording the 17 Dec keyword history entry (branch merge-lock)
 - 2026-12-23T04:37:22Z release Claude `2026-12-23-0420-claude-p4-8-keyword-history-on-every-wr`: P4-8 keyword history on every write path (branch w2/p4-8) (merged into main)
 - 2026-12-23T04:37:14Z claim Claude `2026-12-23-0437-claude-merging-p4-8-and-recording-the-1`: merging P4-8 and recording the 17 Dec keyword history entry (branch merge-lock) [main-merge]
