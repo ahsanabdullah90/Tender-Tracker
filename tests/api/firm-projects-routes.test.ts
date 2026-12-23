@@ -19,15 +19,13 @@ describe('Firm Vault projects register API (V1)', () => {
   });
 
   it('creates, lists, updates and deletes a project', async () => {
-    const created = await request(app)
-      .post('/api/vault/projects')
-      .send({
-        company_id: companyId,
-        title: 'LMS for teachers',
-        value_pkr: 40_000_000,
-        end_date: '2025-06-30',
-        role: 'lead'
-      });
+    const created = await request(app).post('/api/vault/projects').send({
+      company_id: companyId,
+      title: 'LMS for teachers',
+      value_pkr: 40_000_000,
+      end_date: '2025-06-30',
+      role: 'lead'
+    });
     expect(created.status).toBe(201);
     const id = created.body.project.id as string;
 

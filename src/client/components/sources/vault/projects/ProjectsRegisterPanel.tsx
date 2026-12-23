@@ -41,24 +41,28 @@ export function ProjectsRegisterPanel({ companies, documents, selectedCompanyId 
   const [formError, setFormError] = useState<string | null>(null);
   const [busyDeleteId, setBusyDeleteId] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    const query = selectedCompanyId ? `?companyId=${encodeURIComponent(selectedCompanyId)}` : '';
-    try {
-      const [list, suggested] = await Promise.all([
-        apiJson<{ projects: FirmProject[] }>(`/api/vault/projects${query}`),
-        apiJson<{ suggestions: FirmProjectSuggestion[] }>(`/api/vault/projects/suggestions${query}`)
-      ]);
-      setProjects(Array.isArray(list?.projects) ? list.projects : []);
-      setSuggestions(Array.isArray(suggested?.suggestions) ? suggested.suggestions : []);
-    } catch {
-      setMessage('Could not load the projects register.');
-    }
-  }, [selectedCompanyId]);
+  const [reloadTick, setReloadTick] = useState(0);
+  const load = useCallback(() => setReloadTick(n => n + 1), []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
-
+    let live = true;
+    const query = selectedCompanyId ? `?companyId=${encodeURIComponent(selectedCompanyId)}` : '';
+    Promise.all([
+      apiJson<{ projects: FirmProject[] }>(`/api/vault/projects${query}`),
+      apiJson<{ suggestions: FirmProjectSuggestion[] }>(`/api/vault/projects/suggestions${query}`)
+    ])
+      .then(([list, suggested]) => {
+        if (!live) return;
+        setProjects(Array.isArray(list?.projects) ? list.projects : []);
+        setSuggestions(Array.isArray(suggested?.suggestions) ? suggested.suggestions : []);
+      })
+      .catch(() => {
+        if (live) setMessage('Could not load the projects register.');
+      });
+    return () => {
+      live = false;
+    };
+  }, [selectedCompanyId, reloadTick]);
   const companyName = (id: string) => {
     const c = companies.find(x => x.id === id);
     return c ? c.short_name || c.legal_name : 'Unknown company';
@@ -84,7 +88,7 @@ export function ProjectsRegisterPanel({ companies, documents, selectedCompanyId 
       }
       setTarget(null);
       setMessage(target.mode === 'edit' ? 'Project updated.' : 'Project saved to the register.');
-      await load();
+      load();
     } catch (err) {
       setFormError(asErrorLike(err)?.message || 'Could not save the project.');
     } finally {
@@ -96,7 +100,7 @@ export function ProjectsRegisterPanel({ companies, documents, selectedCompanyId 
     setBusyDeleteId(project.id);
     try {
       await apiMutate(`/api/vault/projects/${project.id}`, 'DELETE');
-      await load();
+      load();
     } catch {
       setMessage('Could not delete the project.');
     } finally {

@@ -16,14 +16,14 @@ const money = (n: number) => `PKR ${(n / 1e6).toLocaleString('en-US', { maximumF
  * Advisory only: the TECH-2 form uses the same list, and a project that misses the RFP's minimums is marked.
  */
 export function StudioBestProjects({ tenderId, bidTeamKey }: StudioBestProjectsProps) {
-  const [result, setResult] = useState<ProjectRankResult | null>(null);
+  const [loaded, setLoaded] = useState<{ key: string; result: ProjectRankResult } | null>(null);
+  const key = `|`;
 
   useEffect(() => {
     let live = true;
-    setResult(null);
     apiJson<ProjectRankResult>(`/api/vault/projects/rank/${encodeURIComponent(tenderId)}`)
       .then(r => {
-        if (live && Array.isArray(r?.best)) setResult(r);
+        if (live && Array.isArray(r?.best)) setLoaded({ key, result: r });
       })
       .catch(() => {
         /* the strip is advisory: stay hidden when the list cannot be read */
@@ -31,8 +31,10 @@ export function StudioBestProjects({ tenderId, bidTeamKey }: StudioBestProjectsP
     return () => {
       live = false;
     };
-  }, [tenderId, bidTeamKey]);
+  }, [tenderId, bidTeamKey, key]);
 
+  // A result for an earlier tender or team stays hidden until the new one arrives.
+  const result = loaded?.key === key ? loaded.result : null;
   if (!result) return null;
   if (result.considered === 0) {
     return (
