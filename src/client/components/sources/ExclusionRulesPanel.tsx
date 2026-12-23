@@ -1,5 +1,5 @@
 /** Keywords tab: this profile's own exclusion rules (P-4a): M&R works and the value floor. Each profile has its own. */
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Button, FIELD_INPUT_CLASS, Panel, errorMessageOf } from '../../ui';
 import { useProfileSettings } from '../app/ProfileSettingsContext';
 
@@ -7,17 +7,14 @@ const PKR_MILLION = 1_000_000;
 
 export function ExclusionRulesPanel() {
   const { rules: saved, saveRules } = useProfileSettings();
-  const [repair, setRepair] = useState(true);
-  const [floorMillions, setFloorMillions] = useState('25');
+  // What the operator has typed but not saved yet; null shows the saved rules.
+  const [draft, setDraft] = useState<{ repair: boolean; floor: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
-
-  // Show the saved rules once they arrive, and again after a save.
-  useEffect(() => {
-    if (!saved) return;
-    setRepair(saved.excludeRepairMaintenance);
-    setFloorMillions(String(saved.minTenderValuePkr / PKR_MILLION));
-  }, [saved]);
+  const repair = draft?.repair ?? saved?.excludeRepairMaintenance ?? true;
+  const floorMillions = draft?.floor ?? (saved ? String(saved.minTenderValuePkr / PKR_MILLION) : '25');
+  const setRepair = (value: boolean) => setDraft({ repair: value, floor: floorMillions });
+  const setFloorMillions = (value: string) => setDraft({ repair, floor: value });
 
   const floor = Number(floorMillions);
   const floorValid = floorMillions.trim() !== '' && Number.isFinite(floor) && floor >= 0 && floor <= 1_000_000;
@@ -34,6 +31,7 @@ export function ExclusionRulesPanel() {
       setMessage(
         await saveRules({ excludeRepairMaintenance: repair, minTenderValuePkr: Math.round(floor * PKR_MILLION) })
       );
+      setDraft(null);
     } catch (err) {
       setMessage(`Could not save the rules: ${errorMessageOf(err)}`);
     } finally {
