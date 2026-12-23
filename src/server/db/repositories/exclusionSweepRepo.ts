@@ -1,5 +1,6 @@
 import { db } from '../connection.js';
-import { checkTenderExclusion, type TenderExclusionReason } from '../../domain/tenderExclusions.js';
+import { checkExclusionForAllProfiles, type TenderExclusionReason } from '../../domain/tenderExclusions.js';
+import { getRulesForEveryProfile, getRulesForProfile } from './profileRulesRepo.js';
 
 /**
  * Tenders already in the app that fall under the operator's exclusions (M&R work, PKR 25M or less;
@@ -25,9 +26,17 @@ export function getExcludedTenderIds(limit: number = 200): Record<TenderExclusio
     .all() as { id: string; title: string; estimated_value: string | null }[];
 
   const result: Record<TenderExclusionReason, string[]> = { repair_maintenance: [], under_value: [] };
+  const everyProfile = [...getRulesForEveryProfile().values()];
+  const holders = db.prepare('SELECT profile_id FROM tender_profile_state WHERE tender_id = ?');
   let found = 0;
   for (const row of rows) {
-    const exclusion = checkTenderExclusion({ title: row.title, estimatedValue: row.estimated_value });
+    // Each profile has its own rules (P-4a): a listing leaves only when every profile that holds it excludes it
+    // (every profile when none holds it yet, as for a listing held for its documents).
+    const held = (holders.all(row.id) as { profile_id: string }[]).map(h => getRulesForProfile(h.profile_id));
+    const exclusion = checkExclusionForAllProfiles(
+      { title: row.title, estimatedValue: row.estimated_value },
+      held.length > 0 ? held : everyProfile
+    );
     if (!exclusion) continue;
     result[exclusion.reason].push(row.id);
     if (++found >= limit) break;

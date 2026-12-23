@@ -39,6 +39,7 @@ export * from './repositories/markingReviewRepo.js';
 export * from './repositories/profileAdminRepo.js';
 export * from './repositories/vaultCardMergeRepo.js';
 export * from './repositories/firmProjectsRepo.js';
+export * from './repositories/profileRulesRepo.js';
 export * from './repositories/contentBlocksRepo.js';
 export * from './repositories/proposalsRepo.js';
 export * from './repositories/triageDecisionsRepo.js';

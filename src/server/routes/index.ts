@@ -6,6 +6,7 @@ import { createPortalsRouter } from './portals.routes.js';
 import { createTracksRouter, createKpisRouter, createCorrigendaRouter } from './tracks.routes.js';
 import { createScanRouter } from './scan.routes.js';
 import { createSystemRouter } from './system.routes.js';
+import { createProfileRulesRouter } from './profileRules.routes.js';
 import { createFirmVaultRouter } from './firmVault.routes.js';
 import { createFirmProjectsRouter } from './firmProjects.routes.js';
 import { createContentBlocksRouter } from './contentBlocks.routes.js';
@@ -27,6 +28,7 @@ export function createApiRouter(ctx: RuntimeContext = getDefaultRuntimeContext()
   router.use('/tenders', createTendersRouter(ctx));
   router.use('/portals', createPortalsRouter(ctx));
   router.use('/tracks', createTracksRouter());
+  router.use('/profile-rules', createProfileRulesRouter());
   router.use('/kpis', createKpisRouter());
   router.use('/corrigenda', createCorrigendaRouter());
   router.use('/alerts', createAlertsRouter(ctx));

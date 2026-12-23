@@ -1,20 +1,14 @@
 import { db, generateRecordId } from '../connection.js';
 import { runWithProfile } from '../profileContext.js';
+import { getRulesForProfile, setRulesForProfile } from './profileRulesRepo.js';
 import {
-  DEFAULT_PROFILE_RULES,
-  PROFILE_RULE_KEYS,
   type AlsoInMap,
   type NewProfileInput,
   type ProfileRules,
   type ProfileSummary
 } from '../../../shared/profileAdmin.js';
 import { DEFAULT_PROFILE_ID } from '../../../shared/profiles.js';
-import {
-  getProfileSetting,
-  isProfileBackfillPending,
-  setProfileBackfillState,
-  setProfileSetting
-} from './appSettingsRepo.js';
+import { isProfileBackfillPending, setProfileBackfillState, setProfileSetting } from './appSettingsRepo.js';
 import { getDefaultProfileId, getProfileById } from './profilesRepo.js';
 import { setFitProfile } from './tenderFitRepo.js';
 import { copyDomainTracksToProfile } from './tracksRepo.js';
@@ -37,24 +31,11 @@ export class ProfileAdminError extends Error {
 
 /** A profile's own exclusion rules; a profile that has none stored uses today's rules (M&R out, PKR 25 million). */
 export function getProfileRules(profileId: string): ProfileRules {
-  return runWithProfile(profileId, () => {
-    const mr = getProfileSetting(PROFILE_RULE_KEYS.excludeRepairMaintenance);
-    const floor = Number(getProfileSetting(PROFILE_RULE_KEYS.minTenderValuePkr));
-    return {
-      excludeRepairMaintenance: mr === null ? DEFAULT_PROFILE_RULES.excludeRepairMaintenance : mr !== 'false',
-      minTenderValuePkr:
-        getProfileSetting(PROFILE_RULE_KEYS.minTenderValuePkr) !== null && Number.isFinite(floor) && floor >= 0
-          ? Math.round(floor)
-          : DEFAULT_PROFILE_RULES.minTenderValuePkr
-    };
-  });
+  return getRulesForProfile(profileId);
 }
 
 export function setProfileRules(profileId: string, rules: ProfileRules): void {
-  runWithProfile(profileId, () => {
-    setProfileSetting(PROFILE_RULE_KEYS.excludeRepairMaintenance, rules.excludeRepairMaintenance ? 'true' : 'false');
-    setProfileSetting(PROFILE_RULE_KEYS.minTenderValuePkr, String(Math.max(0, Math.round(rules.minTenderValuePkr))));
-  });
+  setRulesForProfile(profileId, rules);
 }
 
 /** The profiles with how many tenders each holds, default first. */

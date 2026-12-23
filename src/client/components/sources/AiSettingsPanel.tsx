@@ -15,6 +15,7 @@ import { AiUsageSection } from './AiUsageSection';
 import type { PriorityModelStatus } from '../../../shared/priorityModel';
 import { TenderFitSection } from './TenderFitSection';
 import { PriorityModelSection } from './PriorityModelSection';
+import { FitSpendSection } from './FitSpendSection';
 
 interface AiSettingsPanelProps {
   storage: StorageSummary | null;
@@ -128,6 +129,8 @@ export function AiSettingsPanel({
         onMessage={onMessage}
         className={SETTINGS_WIDE_SECTION_CLASS}
       />
+
+      <FitSpendSection />
 
       <AiScanKeywordSection
         storage={storage}

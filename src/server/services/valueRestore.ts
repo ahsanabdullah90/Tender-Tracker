@@ -7,6 +7,7 @@ import {
   restoreFilteredTender
 } from '../db/index.js';
 import { isDownloadableCandidateUrl } from '../../shared/documentUtils.js';
+import { getActiveProfileRules } from '../db/repositories/profileRulesRepo.js';
 import { decideValueRestore, isDepositWorded, type ValueRestoreDecision } from '../domain/valueRestoreDecision.js';
 import { parseTenderValuePkr } from '../domain/tenderExclusions.js';
 import { matchTracks } from '../domain/trackMatcher.js';
@@ -97,7 +98,8 @@ export async function runValueRestore(options: {
         matchedTracks: match.matchedTracks,
         // The under_3m check asks what the documents say, so the stored figure must not settle it.
         storedValueLabel: scope === 'under_3m' || options.onlyId ? null : candidate.estimatedValue,
-        documentValueLabel
+        documentValueLabel,
+        rules: getActiveProfileRules()
       },
       nowMs
     );
