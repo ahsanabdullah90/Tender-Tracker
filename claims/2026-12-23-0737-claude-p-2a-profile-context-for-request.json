@@ -1,0 +1,23 @@
+{
+  "id": "2026-12-23-0737-claude-p-2a-profile-context-for-request",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "P-2a: profile context for requests and jobs",
+  "branch": "w1/p-2",
+  "worktree": ".worktrees/w1-p2",
+  "areas": [
+    "src/server/routes/profileRequest.ts",
+    "src/server/runtime/profileJobs.ts",
+    "src/server/runtime/scheduler.ts",
+    "src/server/runtime/schedulerTasks.ts",
+    "src/server/runtime/bidFolderWorker.ts",
+    "docs/plans/2026-12-23-p2-profile-context-design.md",
+    "tests/api/profile-request.test.ts",
+    "tests/unit/profile-jobs.test.ts"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-23T07:37:18Z",
+  "heartbeatAt": "2026-12-23T07:37:18Z",
+  "link": "",
+  "takenOverFrom": null
+}

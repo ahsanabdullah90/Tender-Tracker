@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T07:37:22Z claim Claude `2026-12-23-0737-claude-p-2a-profile-context-for-request`: P-2a: profile context for requests and jobs (branch w1/p-2) [src/server/routes/profileRequest.ts, src/server/runtime/profileJobs.ts, src/server/runtime/scheduler.ts, src/server/runtime/schedulerTasks.ts, src/server/runtime/bidFolderWorker.ts, docs/plans/2026-12-23-p2-profile-context-design.md, tests/api/profile-request.test.ts, tests/unit/profile-jobs.test.ts]
 - 2026-12-23T07:35:21Z claim Claude `2026-12-23-0735-claude-merging-v1`: merging V1 (branch merge-lock) [main-merge]
 - 2026-12-23T07:34:59Z release Claude `2026-12-23-0712-claude-merge-lock-p-1c`: merge lock P-1c (branch merge-lock)
 - 2026-12-23T07:34:34Z release Claude `2026-12-23-0650-claude-p-1c-profiles-follow-ups-p1b-1-2`: P-1c: Profiles follow-ups P1B-1/2/4 (expiry, merge, connection helper) (branch w1/p-1c) (merged into main)
