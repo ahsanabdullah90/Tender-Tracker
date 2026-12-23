@@ -36,6 +36,7 @@ Last updated: 2026-12-21 (version 1.9.0)
 - **Personnel database and team match (V2, merged 2026-12-23, live after a restart):** Firm Vault **Personnel** (people, degrees, years, positions, drafts from CV cards you confirm) and Studio **Key positions and team match**; TECH-5/6 fill from confirmed people.
 - **Compliance matrix (S1, merged into `main` 2026-12-23, live after a restart):** Studio panel listing what the RFP asks and how it is marked, with Covered / Partial / Missing, your own status edits and an Excel export.
 - **Marking-scheme review (S2, merged):** Studio panel that scores your draft against the RFP's marked criteria and shows where marks are lost and what to add.
+- **Profiles client (P-3, on branch `w3/p-3`, awaiting merge):** profile switcher in the sidebar when there are two or more, **+ Add profile** in Settings, "Also in" tag, and a question (with count and cost) before a new profile takes old tenders.
 - **Federal EPADS documents (EP-2, merged 2026-12-23, live after a restart):** the adapter also reads annexures shown in an embedded viewer, and tenders whose page has no document page now read "portal published no files" instead of "not checked yet".
 - **Contact the Support Desk (DR-6, merged 2026-12-20, live after a restart):** when the app cannot fix a document problem itself it says so in the bell, on the portal row and under the Inbox tile, with Copy details and Save problem report; the contact is set in Settings & data > General.
 

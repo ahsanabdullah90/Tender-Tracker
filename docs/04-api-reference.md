@@ -350,6 +350,19 @@ Firm Vault endpoints (`src/server/routes/firmVault.routes.ts`):
 - `GET /api/marking-review/tender/:tenderId`: the review state for the active profile: how many evaluation criteria with marks the RFP reading found (`criteria_count`, `criteria_marks`, from the compliance matrix), whether a technical, declarations or custom draft exists (`has_draft`), the newest saved review (`latest`: marks per criterion with where marks are lost and what to add, `total_score`, `total_max`, `draft_label`, `truncated`), `current` (false when the draft versions or the criteria changed since), and earlier reviews (`history`). 404 for an unknown tender.
 - `POST /api/marking-review/tender/:tenderId/run` (`{ force? }`): scores the latest draft against the marked criteria with the firm-private AI (`gap_analysis` route, Claude only) and saves the review with the draft versions it scored. The same drafts and criteria are not scored twice unless `force`. Returns the state, or 422 when there are no marked criteria, no draft, or the AI is off, not connected, over budget or unreadable; 404 for an unknown tender.
 
+### `/api/profiles/*` (profiles, P-3)
+
+The path needs no profile named (it is how the browser learns which one to name); every other call names its profile with the `X-Profile-Id` header (or `?profile=<id>` for links and downloads) and with two or more profiles a call that names none is refused (`PROFILE_REQUIRED`).
+
+- `GET /api/profiles`: `{ profiles: [{ id, name, is_default, created_at, tender_count, backfill_pending }], default_id }`.
+- `GET /api/profiles/new-defaults`: what "+ Add profile" starts from: Profile 1's rules (`excludeRepairMaintenance`, `minTenderValuePkr`) and the profiles whose keyword groups can be copied (`keyword_sources`).
+- `GET /api/profiles/also-in`: `{ <tender id>: [profile names] }` for tenders the active profile holds that another profile still works on (not Passed there), for the "Also in" tag.
+- `POST /api/profiles` (`{ name, fit_description?, opportunities_folder?, rules?, copy_keywords_from? }`): adds a profile with its own fit description, rules, folder and optionally a copy of another profile's keyword groups. It takes no old tenders. Returns `201 { id, profiles }`; 409 for a duplicate name, 400 for a missing or too long one.
+- `PATCH /api/profiles/:id` (`{ name }`): renames a profile.
+- `GET /api/profiles/:id/rules`, `PUT /api/profiles/:id/rules` (`{ excludeRepairMaintenance, minTenderValuePkr }`): the profile's own M&R and minimum-value rules.
+- `GET /api/profiles/:id/backfill-preview`: how many open stored tenders the profile's keyword groups match and a rough fit-check cost (`group_count`, `open_listings`, `matching_listings`, `fit_checks`, `estimated_cost_usd`); changes nothing.
+- `POST /api/profiles/:id/backfill` (`{ action: "apply" | "skip" }`): `apply` takes the matching old tenders up (the operator saw the preview first) and `skip` leaves them out for now; 409 once a profile has taken them up. The keyword re-score never adds old tenders to a profile that has not said yes.
+
 ### `/api/personnel/*` (Firm Vault personnel and RFP key positions, V2)
 
 - `GET /api/personnel?companyId=&confirmedOnly=`: people with their degrees, years and positions held.
