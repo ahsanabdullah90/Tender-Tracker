@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T04:19:43Z claim Claude `2026-12-23-0419-claude-merging-p4-4`: merging P4-4 (branch merge-lock) [main-merge]
 - 2026-12-23T04:17:14Z release Claude `2026-12-23-0416-claude-merging-p-0`: merging P-0 (branch merge-lock)
 - 2026-12-23T04:16:27Z release Claude `2026-12-23-0412-claude-p-0-profiles-read-only-survey-do`: P-0 Profiles read-only survey (docs only) (branch w1/p-0) (merged into main)
 - 2026-12-23T04:16:04Z claim Claude `2026-12-23-0416-claude-merging-p-0`: merging P-0 (branch merge-lock) [main-merge]
