@@ -124,8 +124,8 @@ export function seedDefaultDomainTracks(database: Database.Database = db): void 
   ];
 
   const insertStmt = database.prepare(`
-    INSERT INTO domain_tracks (id, name, positive_keywords, negative_keywords, is_active)
-    VALUES (?, ?, ?, ?, 1)
+    INSERT INTO domain_tracks (id, name, positive_keywords, negative_keywords, is_active, profile_id)
+    VALUES (?, ?, ?, ?, 1, (SELECT id FROM profiles WHERE is_default = 1))
   `);
 
   const insertMany = database.transaction((tracks: typeof defaultTracks) => {
