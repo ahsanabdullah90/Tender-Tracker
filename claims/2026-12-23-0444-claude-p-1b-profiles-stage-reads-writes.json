@@ -1,0 +1,23 @@
+{
+  "id": "2026-12-23-0444-claude-p-1b-profiles-stage-reads-writes",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "P-1b Profiles: stage reads/writes onto per-profile state, live data copy migration (v31), check script",
+  "branch": "w1/p-1b",
+  "worktree": ".worktrees/w1-p1b",
+  "areas": [
+    "src/server/db",
+    "src/server/domain/tenderRemoval.ts",
+    "src/server/services",
+    "src/server/runtime",
+    "src/server/scrapers/ingest",
+    "src/server/routes",
+    "src/shared",
+    "tests"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-23T04:44:12Z",
+  "heartbeatAt": "2026-12-23T04:44:12Z",
+  "link": "",
+  "takenOverFrom": null
+}

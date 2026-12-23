@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T04:44:14Z claim Claude `2026-12-23-0444-claude-p-1b-profiles-stage-reads-writes`: P-1b Profiles: stage reads/writes onto per-profile state, live data copy migration (v31), check script (branch w1/p-1b) [src/server/db, src/server/domain/tenderRemoval.ts, src/server/services, src/server/runtime, src/server/scrapers/ingest, src/server/routes, src/shared, tests]
 - 2026-12-23T04:42:46Z release Claude `2026-12-23-0438-claude-merging-p-1a`: merging P-1a (branch merge-lock)
 - 2026-12-23T04:42:37Z release Claude `2026-12-23-0423-claude-p-1a-profiles-schema-empty-table`: P-1a Profiles schema (empty tables), profileState repo and shared stage helper (branch w1/p-1a) (merged into main)
 - 2026-12-23T04:38:28Z claim Claude `2026-12-23-0438-claude-merging-p-1a`: merging P-1a (branch merge-lock) [main-merge]
