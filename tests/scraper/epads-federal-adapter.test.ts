@@ -172,6 +172,48 @@ describe('EPADS federal documents', () => {
     });
     expect(res).toEqual({ handled: true, checked: false, discoveredUrls: [] });
   });
+
+  it('collects the bidding document link and the annexure shown in an embed viewer, not the generic forms', () => {
+    const base = 'https://pa.epads.gov.pk/procurement/consultancy-services/243584/sbd';
+    expect(extractEpadsSbdDocuments(read('sbd-embed.html'), base)).toEqual([
+      'https://pa.epads.gov.pk/procurement/SBD/p252951/bidding-document.pdf?download=true',
+      'https://pa.epads.gov.pk/resources/system/procurement/243584/annexure/PSQCA_Final_Bidding_Document_format_-_3rd_Party_Review_Final.pdf'
+    ]);
+  });
+
+  it('keeps the page text as the notice when a tender page has no embedded document page', async () => {
+    const adapter = getPortalAdapter('epads_federal');
+    const fetched: string[] = [];
+    const res = await adapter.enrichDetail!({
+      tender: { direct_url: 'https://epads.gov.pk/opportunities/federal/procurements/247590' } as Tender,
+      portal,
+      existingDossierCount: 0,
+      forceRefresh: false,
+      fetchHtml: async url => {
+        fetched.push(url);
+        return read('tender-no-sbd.html');
+      }
+    });
+    expect(fetched).toEqual(['https://epads.gov.pk/opportunities/federal/procurements/247590']);
+    expect(res?.checked).toBe(true);
+    expect(res?.discoveredUrls).toEqual([]);
+    expect(res?.detailText).toContain('ARRANGEMENT OF COMPUTER LAB FACILITIES');
+    expect(res?.detailText).not.toContain('Choose Your Jurisdiction');
+    expect(res?.extractedText).toBe(res?.detailText);
+  });
+
+  it('saves nothing for a tender page that is only an empty shell', async () => {
+    const adapter = getPortalAdapter('epads_federal');
+    const res = await adapter.enrichDetail!({
+      tender: { direct_url: 'https://epads.gov.pk/opportunities/federal/procurements/247590' } as Tender,
+      portal,
+      existingDossierCount: 0,
+      forceRefresh: false,
+      fetchHtml: async () => '<html><body><p>Loading</p></body></html>'
+    });
+    expect(res?.extractedText).toBeUndefined();
+    expect(res?.checked).toBe(true);
+  });
 });
 
 describe('EPMS rows copied from EPADS', () => {
