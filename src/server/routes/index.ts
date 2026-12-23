@@ -24,7 +24,7 @@ export function createApiRouter(ctx: RuntimeContext = getDefaultRuntimeContext()
   router.use('/alerts', createAlertsRouter(ctx));
   router.use('/scan', createScanRouter(ctx));
   router.use('/vault', createFirmVaultRouter());
-router.use('/personnel', createFirmPersonnelRouter());
+  router.use('/personnel', createFirmPersonnelRouter());
   router.use('/proposals', createProposalsRouter());
   router.use('/proposals', createProposalDraftActionsRouter());
   router.use('/fit', createFitScorecardRouter());

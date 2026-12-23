@@ -44,12 +44,16 @@ describe('Firm Vault personnel database (V2)', () => {
     availability: 'available',
     confirmed: true,
     notes: '',
-    roles: [{ title: 'Team Leader', organization: 'UNDP', project: 'KP Water', start_date: '2018-01-01', end_date: null }],
+    roles: [
+      { title: 'Team Leader', organization: 'UNDP', project: 'KP Water', start_date: '2018-01-01', end_date: null }
+    ],
     ...over
   });
 
   it('saves, lists, confirms and deletes a person with their positions', async () => {
-    const created = await request(app).post('/api/personnel').send(body({ confirmed: false }));
+    const created = await request(app)
+      .post('/api/personnel')
+      .send(body({ confirmed: false }));
     expect(created.status).toBe(201);
     expect(created.body.confirmed).toBe(0);
     expect(created.body.roles).toHaveLength(1);
@@ -62,7 +66,9 @@ describe('Firm Vault personnel database (V2)', () => {
     expect(confirmed.body.confirmed).toBe(1);
     expect((await request(app).get(`/api/personnel?companyId=${companyId}&confirmedOnly=true`)).body).toHaveLength(1);
 
-    const edited = await request(app).post('/api/personnel').send(body({ id, total_years: 17, roles: [] }));
+    const edited = await request(app)
+      .post('/api/personnel')
+      .send(body({ id, total_years: 17, roles: [] }));
     expect(edited.status).toBe(200);
     expect(edited.body.total_years).toBe(17);
     expect(edited.body.roles).toEqual([]);
@@ -72,8 +78,20 @@ describe('Firm Vault personnel database (V2)', () => {
   });
 
   it('rejects an unknown company and an unknown person to edit', async () => {
-    expect((await request(app).post('/api/personnel').send(body({ company_id: 'nope' }))).status).toBe(404);
-    expect((await request(app).post('/api/personnel').send(body({ id: 'ghost' }))).status).toBe(404);
+    expect(
+      (
+        await request(app)
+          .post('/api/personnel')
+          .send(body({ company_id: 'nope' }))
+      ).status
+    ).toBe(404);
+    expect(
+      (
+        await request(app)
+          .post('/api/personnel')
+          .send(body({ id: 'ghost' }))
+      ).status
+    ).toBe(404);
     expect((await request(app).post('/api/personnel').send({ company_id: companyId })).status).toBe(400);
   });
 

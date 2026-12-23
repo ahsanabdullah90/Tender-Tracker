@@ -13,7 +13,13 @@ import {
 import { cleanKeyPositions } from '../db/repositories/tenderKeyPositionsRepo.js';
 import { extractTenderKeyPositions } from '../services/personnel/keyPositionExtractor.js';
 import { matchTenderPersonnel, suggestPersonnelFromCards } from '../services/personnel/personnelService.js';
-import { PERSON_AVAILABILITIES, type PersonDegree, type PersonRoleInput } from '../../shared/personnelTypes.js';
+import {
+  DEGREE_LEVELS,
+  PERSON_AVAILABILITIES,
+  type PersonDegree,
+  type PersonRoleInput
+} from '../../shared/personnelTypes.js';
+import { degreeLevelFromText } from '../domain/personnelMatcher.js';
 import {
   asyncHandler,
   getValidatedBody,
@@ -89,7 +95,11 @@ export function createFirmPersonnelRouter(): Router {
       ...(body.id ? { id: body.id } : {}),
       company_id: body.company_id,
       full_name: body.full_name,
-      degrees: (body.degrees ?? []) as unknown as PersonDegree[],
+      degrees: (body.degrees ?? []).map((d): PersonDegree => ({
+        title: str(d.title),
+        level: DEGREE_LEVELS.find(l => l === d.level) ?? degreeLevelFromText(str(d.title)),
+        ...(str(d.institution) ? { institution: str(d.institution) } : {})
+      })),
       total_years: body.total_years ?? null,
       languages: body.languages ?? [],
       availability: body.availability ?? 'available',
