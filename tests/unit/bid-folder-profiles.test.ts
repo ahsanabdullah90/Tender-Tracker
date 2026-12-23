@@ -106,6 +106,27 @@ describe('OneDrive bid folders per profile (P-4b)', () => {
     expect([...findMarkedFolders(root2).keys()]).toEqual(['t1']);
   });
 
+  it("refuses a location that equals, sits inside or contains another profile's location (P4B-2)", () => {
+    runWithProfile(P1, () => saveBidFolderSettings({ enabled: true, root: root1 }));
+    const overlap = (root: string) => () => runWithProfile(P2, () => saveBidFolderSettings({ root }));
+    expect(overlap(root1)).toThrow(/overlaps/);
+    expect(overlap(`${root1}${path.sep}`)).toThrow(/overlaps/);
+    expect(overlap(path.join(root1, 'Inner'))).toThrow(/Second|overlaps/);
+    expect(overlap(path.dirname(root1))).toThrow(/overlaps/);
+    expect(overlap(root2)).not.toThrow();
+    // Saving the same profile's own location again is fine.
+    expect(() => runWithProfile(P1, () => saveBidFolderSettings({ root: root1 }))).not.toThrow();
+  });
+
+  it("one tender's folder status is kept per profile (P4B-5)", async () => {
+    tenders.set('t1', makeTender('t1', 'Under Review'));
+    runWithProfile(P1, () => saveBidFolderSettings({ enabled: true, root: root1 }));
+    runWithProfile(P2, () => saveBidFolderSettings({ enabled: true, root: root2 }));
+    await runWithProfile(P1, () => sync.onStatusChanged('t1'));
+    expect(runWithProfile(P1, () => sync.getStatus('t1').state)).toBe('ok');
+    expect(runWithProfile(P2, () => sync.getStatus('t1').state)).toBe('none');
+  });
+
   it("another profile's folder settings stay on this PC when a OneDrive pull replaces the rest", () => {
     runWithProfile(P2, () => saveBidFolderSettings({ enabled: true, root: root2 }));
     const snapshot = captureLocalMachineState();

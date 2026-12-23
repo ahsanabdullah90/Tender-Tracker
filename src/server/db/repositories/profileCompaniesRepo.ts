@@ -50,6 +50,30 @@ export function unlinkCompanyFromProfile(companyId: string, profileId: string = 
     .n;
 }
 
+/**
+ * A JV partner another profile also uses cannot be turned into an own firm: it would leave that profile with a firm
+ * it did not choose (P4B-3). Throws a 409 naming the profile(s); nothing else changes.
+ */
+export function refuseOwnFirmWhileShared(companyId: string, newRole: string): void {
+  if (newRole === 'jv_partner') return;
+  const stored = db.prepare('SELECT firm_role FROM companies WHERE id = ?').get(companyId) as
+    { firm_role: string | null } | undefined;
+  if (!stored || (stored.firm_role ?? 'own_primary') !== 'jv_partner') return;
+  const others = db
+    .prepare(
+      `SELECT p.name FROM company_profiles cp JOIN profiles p ON p.id = cp.profile_id
+       WHERE cp.company_id = ? AND cp.profile_id != ? ORDER BY p.name`
+    )
+    .all(companyId, currentProfileId()) as Array<{ name: string }>;
+  if (others.length === 0) return;
+  throw Object.assign(
+    new Error(
+      `This JV partner is also used in ${others.map(o => `"${o.name}"`).join(', ')}. Remove it there first, then make it your own firm.`
+    ),
+    { statusCode: 409 }
+  );
+}
+
 /** Drops every link of a company (it became an own firm, or it is being deleted). */
 export function clearCompanyLinks(companyId: string): void {
   db.prepare('DELETE FROM company_profiles WHERE company_id = ?').run(companyId);

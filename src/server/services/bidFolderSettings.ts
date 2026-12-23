@@ -7,7 +7,7 @@ import path from 'path';
 import type { BidFolderSettings } from '../../shared/bidFolderTypes.js';
 import { getAppSetting, setAppSetting } from '../db/repositories/appSettingsRepo.js';
 import { currentProfileId } from '../db/profileContext.js';
-import { getDefaultProfileId } from '../db/repositories/profilesRepo.js';
+import { getDefaultProfileId, listProfiles } from '../db/repositories/profilesRepo.js';
 import { STAGE_FOLDERS } from '../domain/bidFolderStages.js';
 import { isDirectory, stageDir } from './bidFolderFs.js';
 
@@ -51,6 +51,40 @@ function defaultBidFolderRoot(): string {
   const oneDrive = oneDriveRoot();
   return oneDrive ? path.join(oneDrive, 'DNK Work', 'Opportunities') : '';
 }
+const comparable = (p: string) =>
+  path
+    .resolve(p)
+    .replace(/[\\/]+$/, '')
+    .toLowerCase();
+
+/**
+ * Two profiles must not share bid folders (P4B-2): their sweeps would move each other's folders. A new location is
+ * refused when it equals, sits inside, or contains the location another profile uses.
+ */
+function assertRootNotShared(root: string): void {
+  const mine = comparable(root);
+  const active = currentProfileId();
+  const defaultId = getDefaultProfileId();
+  for (const profile of listProfiles()) {
+    if (profile.id === active) continue;
+    const other =
+      getAppSetting(
+        profile.id === defaultId ? BID_FOLDER_SETTING_KEYS.root : `${BID_FOLDER_SETTING_KEYS.root}:${profile.id}`
+      ) || (profile.id === defaultId ? defaultBidFolderRoot() : '');
+    if (!other) continue;
+    const theirs = comparable(other);
+    const inside = (a: string, b: string) => a === b || a.startsWith(`${b}${path.sep}`);
+    if (inside(mine, theirs) || inside(theirs, mine)) {
+      throw Object.assign(
+        new Error(
+          `That folder overlaps the bid folder location of the profile "${profile.name}". Pick a separate folder.`
+        ),
+        { statusCode: 400 }
+      );
+    }
+  }
+}
+
 export function getBidFolderSettings(): BidFolderSettings {
   // Another profile never inherits the default location: its folders stay off until its own folder is set.
   const root =
@@ -68,7 +102,11 @@ export function getBidFolderSettings(): BidFolderSettings {
 export function saveBidFolderSettings(update: { enabled?: boolean; root?: string }): void {
   if (update.enabled !== undefined)
     setBidFolderSetting(BID_FOLDER_SETTING_KEYS.enabled, update.enabled ? 'true' : 'false');
-  if (update.root !== undefined) setBidFolderSetting(BID_FOLDER_SETTING_KEYS.root, update.root.trim() || null);
+  if (update.root !== undefined) {
+    const root = update.root.trim();
+    if (root) assertRootNotShared(root);
+    setBidFolderSetting(BID_FOLDER_SETTING_KEYS.root, root || null);
+  }
 }
 
 /** Reads a JSON app setting, falling back when it is missing or was edited into something unreadable. */

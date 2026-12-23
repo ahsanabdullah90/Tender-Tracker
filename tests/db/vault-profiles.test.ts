@@ -13,6 +13,7 @@ import {
   upsertKnowledgeCard
 } from '../../src/server/db/index.js';
 import { linkCompanyToProfile } from '../../src/server/db/repositories/profileCompaniesRepo.js';
+import { mergeKnowledgeCards } from '../../src/server/db/repositories/vaultCardMergeRepo.js';
 import { runWithProfile } from '../../src/server/db/profileContext.js';
 import { DEFAULT_PROFILE_ID } from '../../src/shared/profiles.js';
 import type { CompanyProfile } from '../../src/shared/types.js';
@@ -117,5 +118,73 @@ describe('companies per profile (P-4b)', () => {
       /Unknown company_id/
     );
     expect(runWithProfile(P2, () => getTenderBidTeam(TENDER))).toEqual([]);
+  });
+
+  it("two profiles' teams on one tender both survive, and a shared partner cannot sit on both (P4B-1)", () => {
+    db.prepare(
+      `INSERT OR IGNORE INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url,
+         pipeline_status, ingestion_status, attachment_urls, domain_tracks, matched_keywords)
+       VALUES (?, ?, 'punjab_eproc', 'Punjab', 'P4B tender', 'Works', 'https://example.com/t', 'New Opportunity',
+         'ready', '[]', '[]', '[]')`
+    ).run(TENDER, TENDER);
+    const mine = runWithProfile(P1, () => upsertCompany(firm('P4B Lead One')));
+    const theirs = runWithProfile(P2, () => upsertCompany(firm('P4B Lead Two')));
+    const partner = runWithProfile(P1, () => upsertCompany(firm('P4B Shared Partner', 'jv_partner')));
+    runWithProfile(P2, () => linkCompanyToProfile(partner.id));
+
+    runWithProfile(P1, () => setTenderBidTeam(TENDER, [{ company_id: mine.id, role: 'lead' }]));
+    runWithProfile(P2, () => setTenderBidTeam(TENDER, [{ company_id: theirs.id, role: 'lead' }]));
+    // Saving one profile's team again leaves the other profile's team alone.
+    runWithProfile(P1, () => setTenderBidTeam(TENDER, [{ company_id: mine.id, role: 'lead' }]));
+    expect(runWithProfile(P1, () => getTenderBidTeam(TENDER)).map(m => m.company_id)).toEqual([mine.id]);
+    expect(runWithProfile(P2, () => getTenderBidTeam(TENDER)).map(m => m.company_id)).toEqual([theirs.id]);
+
+    runWithProfile(P1, () =>
+      setTenderBidTeam(TENDER, [
+        { company_id: mine.id, role: 'lead' },
+        { company_id: partner.id, role: 'jv_partner' }
+      ])
+    );
+    expect(() =>
+      runWithProfile(P2, () =>
+        setTenderBidTeam(TENDER, [
+          { company_id: theirs.id, role: 'lead' },
+          { company_id: partner.id, role: 'jv_partner' }
+        ])
+      )
+    ).toThrow(/another profile/);
+    expect(
+      runWithProfile(P1, () => getTenderBidTeam(TENDER))
+        .map(m => m.company_id)
+        .sort()
+    ).toEqual([mine.id, partner.id].sort());
+    expect(runWithProfile(P2, () => getTenderBidTeam(TENDER)).map(m => m.company_id)).toEqual([theirs.id]);
+  });
+
+  it('a JV partner another profile uses cannot become an own firm, and the message names the profile (P4B-3)', () => {
+    const partner = runWithProfile(P1, () => upsertCompany(firm('P4B Switch', 'jv_partner')));
+    runWithProfile(P2, () => linkCompanyToProfile(partner.id));
+    expect(() => runWithProfile(P1, () => upsertCompany(firm('P4B Switch', 'own_primary', partner.id)))).toThrow(
+      /"Second"/
+    );
+    expect(runWithProfile(P1, () => getCompanyById(partner.id))?.firm_role).toBe('jv_partner');
+    // Once the other profile lets go, the change is allowed.
+    runWithProfile(P2, () => deleteCompany(partner.id));
+    expect(runWithProfile(P1, () => upsertCompany(firm('P4B Switch', 'own_primary', partner.id))).firm_role).toBe(
+      'own_primary'
+    );
+  });
+
+  it("another profile cannot merge this profile's cards, and nothing is deleted (P4B-4)", () => {
+    const mine = runWithProfile(P1, () => upsertCompany(firm('P4B Merge')));
+    const card = (title: string) =>
+      runWithProfile(P1, () =>
+        upsertKnowledgeCard({ company_id: mine.id, card_type: 'project_credential', title, fields: { a: title } })
+      );
+    const a = card('P4B Road project');
+    const b = card('P4B Road project 2');
+    expect(() => runWithProfile(P2, () => mergeKnowledgeCards(a.id, b.id))).toThrow(/exist/);
+    expect(runWithProfile(P1, () => listKnowledgeCards().filter(c => c.title.startsWith('P4B ')).length)).toBe(2);
+    expect(runWithProfile(P1, () => mergeKnowledgeCards(a.id, b.id)).id).toBe(a.id);
   });
 });

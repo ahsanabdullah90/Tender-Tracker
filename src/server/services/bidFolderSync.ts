@@ -16,7 +16,7 @@ import type {
   BidFolderSummary
 } from '../../shared/bidFolderTypes.js';
 import { asErrorLike, reportIgnoredError } from '../../shared/errors.js';
-import { runWithProfile } from '../db/profileContext.js';
+import { currentProfileId, runWithProfile } from '../db/profileContext.js';
 import { listProfiles } from '../db/repositories/profilesRepo.js';
 import { getTenderById } from '../db/repositories/tenderQueriesRepo.js';
 import { updateTenderStatus } from '../db/repositories/tendersRepo.js';
@@ -115,7 +115,7 @@ export class BidFolderSync {
       message,
       updatedAt: this.ports.now().toISOString()
     };
-    this.statuses.set(tenderId, status);
+    this.statuses.set(`${currentProfileId()}:${tenderId}`, status);
     return status;
   }
 
@@ -456,7 +456,7 @@ export class BidFolderSync {
   getStatus(tenderId: string): BidFolderStatus {
     const settings = getBidFolderSettings();
     if (!settings.enabled) return this.setStatus(tenderId, 'disabled', null);
-    const known = this.statuses.get(tenderId);
+    const known = this.statuses.get(`${currentProfileId()}:${tenderId}`);
     const folder = findMarkedFolders(settings.root).get(tenderId) ?? null;
     let status: BidFolderStatus;
     if (known && (known.state === 'error' || known.state === 'mismatch')) status = known;
@@ -486,7 +486,10 @@ export class BidFolderSync {
 
   summary(): BidFolderSummary {
     const settings = getBidFolderSettings();
-    const errors = Array.from(this.statuses.values()).filter(s => s.state === 'error' || s.state === 'mismatch');
+    const mine = `${currentProfileId()}:`;
+    const errors = Array.from(this.statuses.entries())
+      .filter(([key, s]) => key.startsWith(mine) && (s.state === 'error' || s.state === 'mismatch'))
+      .map(([, s]) => s);
     return summarizeFolders(settings, errors, getPending().length);
   }
 }

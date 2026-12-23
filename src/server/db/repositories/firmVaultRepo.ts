@@ -27,6 +27,7 @@ import {
   clearCompanyLinks,
   isCompanyVisible,
   linkCompanyToProfile,
+  refuseOwnFirmWhileShared,
   unlinkCompanyFromProfile
 } from './profileCompaniesRepo.js';
 
@@ -103,6 +104,7 @@ export function upsertCompany(
     throw Object.assign(new Error('That company belongs to another profile.'), { statusCode: 404 });
   }
   const firmRole = normalizeFirmRole(input.firm_role);
+  refuseOwnFirmWhileShared(id, firmRole);
   const entityType = normalizeEntityType(input.entity_type);
   const hasStructuredRegs = Array.isArray(input.registrations);
   const registrations = hasStructuredRegs
