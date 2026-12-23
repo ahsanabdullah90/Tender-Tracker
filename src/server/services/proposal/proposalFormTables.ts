@@ -1,6 +1,8 @@
 import type { CompanyProfile, KnowledgeCard, ProposalPackType, RfpPrescribedForm } from '../../../shared/types.js';
 import { FORM_TEMPLATE_PACK, classifyFormTemplate, type PrescribedFormTemplate } from '../rfpFormsDetector.js';
 import { isCardExpired } from './proposalShared.js';
+import type { RankedProject } from '../../../shared/firmProjects.js';
+import { SIMILAR_EXPERIENCE_COLUMNS, similarExperienceRowsFromProjects } from './similarExperienceTable.js';
 
 /**
  * Auto-filled RFP prescribed form tables (Upgrade 5.1). Builds plain table models from the bid
@@ -76,6 +78,11 @@ function firmProfileTable(members: TeamMember[]): Pick<PrescribedFormTable, 'col
     columns: ['Particular', ...ordered.map(m => memberLabel(m, m.company.id))],
     rows: particulars.map(([label, pick, field]) => [label, ...ordered.map(m => orAction(pick(m.company), field))])
   };
+}
+
+function similarExperienceFromRegister(projects: RankedProject[] | undefined, members: TeamMember[]) {
+  const rows = projects ? similarExperienceRowsFromProjects(projects, members) : null;
+  return rows ? { columns: SIMILAR_EXPERIENCE_COLUMNS, rows } : null;
 }
 
 function similarExperienceTable(
@@ -154,6 +161,8 @@ export function buildPrescribedFormTables(params: {
   forms: RfpPrescribedForm[];
   members: TeamMember[];
   cards: KnowledgeCard[];
+  /** Best confirmed projects from the register (V1); TECH-2 uses them before the verified project cards. */
+  projects?: RankedProject[];
 }): PrescribedFormTable[] {
   const membersById = new Map(params.members.map(m => [m.company.id, m]));
   const teamIds = new Set(membersById.keys());
@@ -173,7 +182,8 @@ export function buildPrescribedFormTables(params: {
       template === 'firm_profile'
         ? firmProfileTable(params.members)
         : template === 'similar_experience'
-          ? similarExperienceTable(cards, membersById)
+          ? (similarExperienceFromRegister(params.projects, params.members) ??
+            similarExperienceTable(cards, membersById))
           : template === 'team_cvs'
             ? teamCvTable(cards, membersById)
             : statutoryTable(cards, membersById);
