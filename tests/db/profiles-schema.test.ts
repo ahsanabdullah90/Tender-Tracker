@@ -86,7 +86,7 @@ describe('profiles schema (P-1a, v30)', () => {
       )
       .run();
     const result = runMigrations(database, SCHEMA_MIGRATIONS);
-    expect(result.applied.map(a => a.version)).toEqual([30]);
+    expect(result.applied.map(a => a.version)).toEqual([30, 31]);
     const row = database.prepare("SELECT pipeline_status, is_bookmarked FROM tenders WHERE id = 't1'").get();
     expect(row).toEqual({ pipeline_status: 'Watching', is_bookmarked: 1 });
     expect((database.prepare('SELECT COUNT(*) AS n FROM tender_profile_state').get() as { n: number }).n).toBe(0);
