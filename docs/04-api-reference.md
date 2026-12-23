@@ -344,6 +344,11 @@ Firm Vault endpoints (`src/server/routes/firmVault.routes.ts`):
 - `PATCH /api/compliance/requirements/:id` (`{ status_override?: covered | partial | missing | null, note? }`; stored for the active profile) and `DELETE /api/compliance/requirements/:id`: return the matrix; 404 for an unknown line.
 - `POST /api/compliance/tender/:tenderId/export`: the matrix as an Excel file (Matrix and Summary sheets) in the response; computed statuses are labelled "(auto)". When OneDrive bid folders are on, a versioned copy is also saved in the bid folder's `02 Internal Analysis` and its path is returned in the `X-Saved-To` header. 400 when there are no lines.
 
+### `/api/marking-review/*` (marking-scheme review, S2)
+
+- `GET /api/marking-review/tender/:tenderId`: the review state for the active profile: how many evaluation criteria with marks the RFP reading found (`criteria_count`, `criteria_marks`, from the compliance matrix), whether a technical, declarations or custom draft exists (`has_draft`), the newest saved review (`latest`: marks per criterion with where marks are lost and what to add, `total_score`, `total_max`, `draft_label`, `truncated`), `current` (false when the draft versions or the criteria changed since), and earlier reviews (`history`). 404 for an unknown tender.
+- `POST /api/marking-review/tender/:tenderId/run` (`{ force? }`): scores the latest draft against the marked criteria with the firm-private AI (`gap_analysis` route, Claude only) and saves the review with the draft versions it scored. The same drafts and criteria are not scored twice unless `force`. Returns the state, or 422 when there are no marked criteria, no draft, or the AI is off, not connected, over budget or unreadable; 404 for an unknown tender.
+
 ### `/api/personnel/*` (Firm Vault personnel and RFP key positions, V2)
 
 - `GET /api/personnel?companyId=&confirmedOnly=`: people with their degrees, years and positions held.
