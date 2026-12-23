@@ -54,5 +54,29 @@ export function compareProfileCopy(database: Database.Database, profileId: strin
   );
   if (scoreBefore !== scoreAfter) problems.push(`fit and match score sum: before ${scoreBefore}, after ${scoreAfter}`);
 
+  const owned = [
+    'domain_tracks',
+    'keyword_changes',
+    'triage_decisions',
+    'tender_bid_teams',
+    'tender_checklist_items',
+    'tender_milestones',
+    'proposal_drafts',
+    'proposal_snapshots',
+    'rfp_forms',
+    'tender_chat_messages'
+  ];
+  for (const table of owned) {
+    const left = one(`SELECT COUNT(*) AS n FROM ${table} WHERE profile_id IS NULL`);
+    if (left > 0) problems.push(`${table}: ${left} row(s) have no profile`);
+  }
+  const ownLeft = one(
+    "SELECT COUNT(*) AS n FROM companies WHERE profile_id IS NULL AND COALESCE(firm_role, 'own_primary') != 'jv_partner'"
+  );
+  if (ownLeft > 0) problems.push(`companies: ${ownLeft} own firm(s) have no profile`);
+  const jvUnlinked = one(
+    "SELECT COUNT(*) AS n FROM companies c WHERE c.firm_role = 'jv_partner' AND NOT EXISTS (SELECT 1 FROM company_profiles p WHERE p.company_id = c.id)"
+  );
+  if (jvUnlinked > 0) problems.push(`companies: ${jvUnlinked} JV partner(s) not linked to a profile`);
   return problems;
 }

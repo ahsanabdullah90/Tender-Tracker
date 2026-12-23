@@ -30,6 +30,20 @@ function v30Db(): Database.Database {
   insert.run('b', 'b', 'Watching', 1, 'call buyer', 1, null, '[]', '[]', 55, null, 0);
   insert.run('c', 'c', 'Passed', 0, 'not ours', 1, '2026-12-01', '[]', '[]', 40, 12, 1);
   insert.run('d', 'd', 'Submitted', 0, '', 1, null, '["Solar"]', '[]', 90, 91, 0);
+  database
+    .prepare(
+      `INSERT INTO triage_decisions (id, tender_id, decision, new_status, source, title, decided_at)
+       VALUES ('d1', 'a', 'pass', 'Passed', 'inbox', 'Road works', '2026-12-01T00:00:00Z')`
+    )
+    .run();
+  database
+    .prepare(
+      `INSERT INTO domain_tracks (id, name, positive_keywords, negative_keywords, is_active) VALUES ('tr1', 'Solar', '[]', '[]', 1)`
+    )
+    .run();
+  const company = database.prepare(`INSERT INTO companies (id, legal_name, short_name, firm_role) VALUES (?, ?, ?, ?)`);
+  company.run('own1', 'Acme Pvt Ltd', 'Acme', 'own_primary');
+  company.run('jv1', 'Partner Co', 'Partner', 'jv_partner');
   const setting = database.prepare('INSERT INTO app_settings (key, value) VALUES (?, ?)');
   setting.run('ai_fit_profile', 'We build solar farms.');
   setting.run('priority_ml_enabled', 'false');
@@ -59,6 +73,20 @@ describe('Profiles data migration (v31)', () => {
       },
       { tender_id: 'c', stage: 'Passed', is_starred: 0, notes: 'not ours', viewed: 1, fit_score: 12, fit_review: 1 },
       { tender_id: 'd', stage: 'Submitted', is_starred: 0, notes: '', viewed: 1, fit_score: 91, fit_review: 0 }
+    ]);
+    // P1B-3: profile-owned rows go to Profile 1; the JV partner stays shared and is linked to it.
+    expect(database.prepare('SELECT profile_id FROM triage_decisions').all()).toEqual([
+      { profile_id: DEFAULT_PROFILE_ID }
+    ]);
+    expect(database.prepare('SELECT profile_id FROM domain_tracks WHERE id = ?').get('tr1')).toEqual({
+      profile_id: DEFAULT_PROFILE_ID
+    });
+    expect(database.prepare('SELECT id, profile_id FROM companies ORDER BY id').all()).toEqual([
+      { id: 'jv1', profile_id: null },
+      { id: 'own1', profile_id: DEFAULT_PROFILE_ID }
+    ]);
+    expect(database.prepare('SELECT company_id, profile_id FROM company_profiles').all()).toEqual([
+      { company_id: 'jv1', profile_id: DEFAULT_PROFILE_ID }
     ]);
     const key = (k: string) =>
       (
