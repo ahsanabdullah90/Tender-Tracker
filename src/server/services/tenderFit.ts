@@ -18,10 +18,12 @@ import {
   getFitExamples,
   getFitMonthSpendUsd,
   getFitProfile,
+  getListingVerdicts,
   getListingsAwaitingFit,
   getMatchTracks,
+  getProfilesWithoutVerdict,
   getTendersAwaitingFit,
-  rescueFilteredListing,
+  rescueListingForProfiles,
   saveListingFit,
   saveTenderFit,
   setFitLastRun,
@@ -167,6 +169,25 @@ function applyTenderVerdicts(
   }
 }
 
+/**
+ * A listing is brought back only once every profile has scored it (P-2c), into each profile whose own verdict
+ * says it fits. With one profile that is the moment it is scored. Returns how many profiles it was brought back for.
+ */
+function settleListing(id: string): number {
+  if (getProfilesWithoutVerdict(id).length > 0) return 0;
+  const picks = getListingVerdicts(id).flatMap(row => {
+    const verdict: FitVerdict = {
+      score: row.fit_score ?? 0,
+      reason: row.fit_reason,
+      sector: row.fit_sector,
+      workType: row.fit_work_type
+    };
+    const place = placeLeftOutListing(verdict.score);
+    return place === 'filtered' ? [] : [{ profileId: row.profile_id, verdict, review: place === 'review' }];
+  });
+  return picks.length > 0 && rescueListingForProfiles(id, picks) ? picks.length : 0;
+}
+
 function applyListingVerdicts(
   listings: FitListingCandidate[],
   verdicts: Map<number, FitVerdict>,
@@ -174,9 +195,8 @@ function applyListingVerdicts(
 ): void {
   for (const [index, verdict] of verdicts) {
     const { id } = listings[index];
-    const place = placeLeftOutListing(verdict.score);
     saveListingFit(id, verdict);
-    if (place !== 'filtered' && rescueFilteredListing(id, verdict, place === 'review')) report.broughtBack++;
+    report.broughtBack += settleListing(id);
     report.checked++;
   }
 }

@@ -207,6 +207,7 @@ export function updateTenderNotes(id: string, notes: string): boolean {
   return db.prepare('SELECT 1 FROM tenders WHERE id = ?').get(id) !== undefined; // a view update reports no changes
 }
 
+/** Opening a tender never adds it to a profile (P2B-2): the view ignores the write unless the profile holds it. */
 export function markTenderViewed(id: string, viewed: boolean = true): boolean {
   db.prepare('UPDATE tenders_ps SET viewed = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(viewed ? 1 : 0, id);
   return db.prepare('SELECT 1 FROM tenders WHERE id = ?').get(id) !== undefined; // a view update reports no changes

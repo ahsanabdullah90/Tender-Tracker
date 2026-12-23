@@ -207,9 +207,11 @@ describe('AI tender fit check (MATCH-10)', () => {
     expect(getTenderById('fit-f-out')).toBeNull();
     expect(getTenderById('fit-f-closed')).toBeNull();
     expect(getTenderById('fit-f-deleted')).toBeNull();
-    expect(db.prepare('SELECT fit_score FROM filtered_tenders WHERE id = ?').get('fit-f-out')).toEqual({
-      fit_score: 10
-    });
+    expect(
+      db
+        .prepare('SELECT fit_score FROM filtered_listing_fit WHERE listing_id = ? AND profile_id = active_profile()')
+        .get('fit-f-out')
+    ).toEqual({ fit_score: 10 });
 
     expect(deleteTenders(['fit-f-inbox'], 'no-track-match').keptIds).toEqual(['fit-f-inbox']);
     expect(getTenderById('fit-f-inbox')).not.toBeNull();

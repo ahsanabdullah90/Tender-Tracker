@@ -19,9 +19,9 @@ import { getPktDateKey } from '../../../shared/pktDate.js';
 import type { FitListing, FitVerdict } from '../../domain/tenderFit.js';
 import { OPERATOR_ENGAGED_SQL } from '../../domain/tenderRemoval.js';
 import type { CountRow } from '../rowTypes.js';
-import { getAppSetting, getProfileSetting, setAppSetting, setProfileSetting } from './appSettingsRepo.js';
+import { getProfileSetting, setProfileSetting } from './appSettingsRepo.js';
 import { resolveTextAiConfigForTool } from './aiConfigRepo.js';
-import { restoreFilteredTender } from './filteredRestoreRepo.js';
+import { IN_ACTIVE_PROFILE_SQL } from '../../domain/profileMatching.js';
 
 const FIT_PROFILE_SETTING = 'ai_fit_profile';
 const FIT_LAST_RUN_SETTING = 'ai_fit_last_run';
@@ -33,7 +33,7 @@ const UNDATED_LISTING_SEEN_DAYS = 14;
 const OPEN_SQL = `(closing_date IS NULL OR julianday(closing_date) IS NULL OR julianday(closing_date) >= julianday('now'))`;
 
 const AWAITING_TENDERS_SQL = `FROM tenders_ps AS tenders
-  WHERE COALESCE(ingestion_status, 'ready') = 'ready' AND pipeline_status = 'New Opportunity'
+  WHERE COALESCE(ingestion_status, 'ready') = 'ready' AND ${IN_ACTIVE_PROFILE_SQL} AND pipeline_status = 'New Opportunity'
     AND fit_checked_at IS NULL AND portal_id != 'manual' AND slimmed_at IS NULL AND ${OPEN_SQL}`;
 
 /**
@@ -41,7 +41,8 @@ const AWAITING_TENDERS_SQL = `FROM tenders_ps AS tenders
  * low-value listings (MATCH-12): the operator ruled them out, so no AI is spent on them.
  */
 const AWAITING_LISTINGS_SQL = `FROM filtered_tenders f
-  WHERE f.fit_checked_at IS NULL AND ${OPEN_SQL.replace(/closing_date/g, 'f.closing_date')}
+  WHERE NOT EXISTS (SELECT 1 FROM filtered_listing_fit x WHERE x.listing_id = f.id AND x.profile_id = active_profile())
+    AND ${OPEN_SQL.replace(/closing_date/g, 'f.closing_date')}
     AND f.reason NOT IN ('repair_maintenance', 'under_value')
     AND (f.closing_date IS NOT NULL OR julianday('now') - julianday(f.last_seen_at) <= ${UNDATED_LISTING_SEEN_DAYS})
     AND NOT EXISTS (SELECT 1 FROM tenders_ps t WHERE t.id = f.id AND COALESCE(t.ingestion_status, 'ready') != 'awaiting_scope')
@@ -115,10 +116,6 @@ export function saveTenderFit(id: string, verdict: FitVerdict, review: boolean):
   return !wasInReview && isInReview();
 }
 
-export function saveListingFit(id: string, verdict: FitVerdict): void {
-  db.prepare(`UPDATE filtered_tenders SET ${SET_VERDICT_SQL} WHERE id = ?`).run(...verdictValues(verdict), id);
-}
-
 /**
  * Clears `fit_checked_at` for an untouched Inbox/Review tender whose earlier fit reason said the
  * work scope was unknown or generic, so the next fit pass re-scores it with the new scope.
@@ -134,25 +131,10 @@ export function invalidateGenericFitScore(tenderId: string): boolean {
            OR LOWER(COALESCE(fit_reason, '')) LIKE '%no scope%'
            OR LOWER(COALESCE(fit_reason, '')) LIKE '%unclear%'
          )`;
-  if (!db.prepare(`SELECT 1 FROM tenders_ps AS tenders WHERE ${where}`).get(tenderId)) return false;
+  if (!db.prepare(`SELECT 1 FROM tenders_ps AS tenders WHERE ${where} AND ${IN_ACTIVE_PROFILE_SQL}`).get(tenderId))
+    return false;
   db.prepare(`UPDATE tenders_ps SET fit_checked_at = NULL WHERE ${where}`).run(tenderId);
   return true;
-}
-
-/**
- * Brings a filtered-out listing back because it fits: into the Inbox, or into Review. The keyword
- * rules do not remove it again (`fit_rescued`). Returns false when it is no longer on the list.
- */
-export function rescueFilteredListing(id: string, verdict: FitVerdict, review: boolean): boolean {
-  return db.transaction(() => {
-    if (!restoreFilteredTender(id, { byOperator: false })) return false;
-    db.prepare(`UPDATE tenders_ps SET ${SET_VERDICT_SQL}, fit_review = ?, fit_rescued = 1 WHERE id = ?`).run(
-      ...verdictValues(verdict),
-      review ? 1 : 0,
-      id
-    );
-    return true;
-  })();
 }
 
 /** "Move to Inbox" on a Review tender: it stays in the Inbox for good (`restored_at`). */
@@ -177,7 +159,8 @@ export function countReviewTenders(): number {
 /** Marks one Inbox tender for a fresh score (an accepted addendum changed it); the old score shows until replaced. */
 export function markTenderForFitRecheck(id: string): boolean {
   const where = `id = ? AND pipeline_status = 'New Opportunity'`;
-  if (!db.prepare(`SELECT 1 FROM tenders_ps AS tenders WHERE ${where}`).get(id)) return false;
+  if (!db.prepare(`SELECT 1 FROM tenders_ps AS tenders WHERE ${where} AND ${IN_ACTIVE_PROFILE_SQL}`).get(id))
+    return false;
   db.prepare(`UPDATE tenders_ps SET fit_checked_at = NULL WHERE ${where}`).run(id);
   return true;
 }
@@ -186,7 +169,7 @@ export function markTenderForFitRecheck(id: string): boolean {
 export function resetFitChecks(): number {
   db.transaction(() => {
     db.prepare(`UPDATE tenders_ps SET fit_checked_at = NULL WHERE pipeline_status = 'New Opportunity'`).run();
-    db.prepare('UPDATE filtered_tenders SET fit_checked_at = NULL').run();
+    db.prepare('DELETE FROM filtered_listing_fit WHERE profile_id = active_profile()').run();
   })();
   return countAwaitingFit();
 }
@@ -214,6 +197,7 @@ export function getFitExamples(limit = 30): { pursued: string[]; passed: string[
                 ROW_NUMBER() OVER (PARTITION BY title ORDER BY decided_at DESC, rowid DESC) AS latest
          FROM triage_decisions
          WHERE decision IN ('track', 'keep', 'pass') AND source != 'bulk' AND undone_at IS NULL
+           AND COALESCE(profile_id, active_profile()) = active_profile()
            AND TRIM(COALESCE(title, '')) != ''
        ) WHERE latest = 1 ORDER BY decided_at DESC, seq DESC`
     )
@@ -253,22 +237,23 @@ export function setFitSuggestionRecord(record: FitSuggestionRecord): void {
   setProfileSetting(FIT_SUGGESTION_SETTING, JSON.stringify(record));
 }
 
+/** This month's fit-check spend for the active profile (each call is stamped with the profile it was for). */
 export function getFitMonthSpendUsd(pktDate: string = getPktDateKey()): number {
   const row = db
     .prepare(
       `SELECT COALESCE(SUM(estimated_cost_usd), 0) AS spend FROM ai_usage_logs
-       WHERE tool_id = 'tender_fit' AND pkt_date LIKE ?`
+       WHERE tool_id = 'tender_fit' AND profile_id = active_profile() AND pkt_date LIKE ?`
     )
     .get(`${pktDate.slice(0, 7)}%`) as { spend: number };
   return Number(row.spend.toFixed(6));
 }
 
 export function getFitLastRun(): FitRunSummary | null {
-  return safeJsonParse<FitRunSummary | null>(getAppSetting(FIT_LAST_RUN_SETTING), null);
+  return safeJsonParse<FitRunSummary | null>(getProfileSetting(FIT_LAST_RUN_SETTING), null);
 }
 
 export function setFitLastRun(summary: FitRunSummary): void {
-  setAppSetting(FIT_LAST_RUN_SETTING, JSON.stringify(summary));
+  setProfileSetting(FIT_LAST_RUN_SETTING, JSON.stringify(summary));
 }
 
 export interface FitEngine {

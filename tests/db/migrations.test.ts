@@ -40,13 +40,13 @@ describe('Versioned SQLite Migrations (PRAGMA user_version)', () => {
 
     const result = initDatabase(memDb);
 
-    expect(LATEST_SCHEMA_VERSION).toBe(35);
+    expect(LATEST_SCHEMA_VERSION).toBe(36);
     expect(result.fromVersion).toBe(0);
     expect(result.toVersion).toBe(LATEST_SCHEMA_VERSION);
     expect(result.skipped).toBe(false);
     expect(result.applied.map(a => a.version)).toEqual([
       1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
-      32, 33, 34, 35
+      32, 33, 34, 35, 36
     ]);
     expect(getSchemaVersion(memDb)).toBe(LATEST_SCHEMA_VERSION);
 
@@ -126,7 +126,7 @@ describe('Versioned SQLite Migrations (PRAGMA user_version)', () => {
         `
         UPDATE portal_health
         SET access_mode = 'offline_broken',
-            verified_status = 'Broken — Expired TLS certificate on host',
+            verified_status = 'Broken â€” Expired TLS certificate on host',
             status = 'error'
         WHERE portal_id = 'psda'
       `
@@ -424,7 +424,7 @@ describe('Versioned SQLite Migrations (PRAGMA user_version)', () => {
     expect(result.fromVersion).toBe(6);
     expect(result.toVersion).toBe(LATEST_SCHEMA_VERSION);
     expect(result.applied.map(a => a.version)).toEqual([
-      7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35
+      7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36
     ]);
     expect(hasColumn(memDb, 'companies', 'firm_role')).toBe(true);
     expect(hasColumn(memDb, 'companies', 'entity_type')).toBe(true);

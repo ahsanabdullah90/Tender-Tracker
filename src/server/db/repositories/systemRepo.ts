@@ -13,7 +13,7 @@ import { getTodayCappedSpendUsd } from './aiUsageRepo.js';
 import type { DesktopAlertSummary, KpiStats } from '../../../shared/types.js';
 import type { CountRow } from '../rowTypes.js';
 export { getAppSetting, setAppSetting, listAppSettingsWithPrefix } from './appSettingsRepo.js';
-export { getAlertsDigest } from './digestRepo.js';
+export { getAlertsDigest, getNewMatchIdsLast24h } from './digestRepo.js';
 export {
   backupDatabase,
   listBackups,

@@ -132,9 +132,18 @@ export function getFilteredAttachmentUrls(id: string): string[] {
 }
 
 export function getFilteredTender(id: string): FilteredTender | null {
-  const row = db.prepare('SELECT * FROM filtered_tenders WHERE id = ?').get(id) as FilteredTenderRow | undefined;
+  const row = db.prepare(`SELECT * FROM (${WITH_PROFILE_FIT_SQL}) WHERE id = ?`).get(id) as
+    FilteredTenderRow | undefined;
   return row ? toFilteredTender(row) : null;
 }
+
+/** A listing with the active profile's own fit verdict in place of the frozen shared columns (P-2c). */
+const WITH_PROFILE_FIT_SQL = `SELECT f.id, f.canonical_id, f.reference_no, f.title, f.organization, f.portal_id, f.portal_name,
+  f.direct_url, f.description, f.publish_date, f.closing_date, f.estimated_value, f.location, f.attachment_urls,
+  f.reason, f.reason_detail, f.had_wanted_word, f.filtered_at, f.last_seen_at,
+  x.fit_score, x.fit_reason, x.fit_sector, x.fit_work_type, x.fit_checked_at
+  FROM filtered_tenders f
+  LEFT JOIN filtered_listing_fit x ON x.listing_id = f.id AND x.profile_id = active_profile()`;
 
 function toFilteredTender(row: FilteredTenderRow): FilteredTender {
   const { canonical_id: _canonical, attachment_urls: _urls, ...rest } = row;
@@ -182,12 +191,14 @@ export function listFilteredTenders(query: FilteredTenderQuery = {}): FilteredTe
 
   const rows = db
     .prepare(
-      `SELECT f.* FROM filtered_tenders f WHERE ${whereSql}
+      `SELECT f.* FROM (${WITH_PROFILE_FIT_SQL}) f WHERE ${whereSql}
        ORDER BY f.had_wanted_word DESC, COALESCE(f.fit_score, -1) DESC, f.filtered_at DESC, f.id ASC LIMIT ? OFFSET ?`
     )
     .all(...params, limit, offset) as FilteredTenderRow[];
   const total = (
-    db.prepare(`SELECT COUNT(*) AS c FROM filtered_tenders f WHERE ${whereSql}`).get(...params) as { c: number }
+    db.prepare(`SELECT COUNT(*) AS c FROM (${WITH_PROFILE_FIT_SQL}) f WHERE ${whereSql}`).get(...params) as {
+      c: number;
+    }
   ).c;
 
   const counts = db
@@ -235,7 +246,7 @@ export function countFilteredTenders(): { total: number; hadWantedWord: number; 
  * week), or whose tender is visible in the app again. Returns how many rows were removed.
  */
 export function cleanExpiredFilteredTenders(): number {
-  return db
+  const removed = db
     .prepare(
       `
     DELETE FROM filtered_tenders
@@ -249,4 +260,7 @@ export function cleanExpiredFilteredTenders(): number {
   `
     )
     .run().changes;
+  // The profiles' fit verdicts go with the listing.
+  db.prepare('DELETE FROM filtered_listing_fit WHERE listing_id NOT IN (SELECT id FROM filtered_tenders)').run();
+  return removed;
 }

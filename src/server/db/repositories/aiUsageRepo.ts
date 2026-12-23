@@ -9,6 +9,7 @@ import type {
 import { reportIgnoredError } from '../../../shared/errors.js';
 import { getPktDateKey, PKT_OFFSET_MS } from '../../../shared/pktDate.js';
 import { db } from '../connection.js';
+import { currentProfileId } from '../profileContext.js';
 import type { AiSpendRow, AiUsageAggregateRow, AiUsageModelRow, AiUsageToolRow } from '../rowTypes.js';
 import { getAiDailySpendCapUsd } from './aiConfigRepo.js';
 import { getAppSetting } from './appSettingsRepo.js';
@@ -96,8 +97,8 @@ export function recordAiUsage(entry: RecordAiUsageInput): void {
       `
       INSERT INTO ai_usage_logs (
         id, pkt_date, tool_id, provider, model, prompt_tokens, cache_hit_tokens,
-        cache_miss_tokens, completion_tokens, estimated_cost_usd
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        cache_miss_tokens, completion_tokens, estimated_cost_usd, profile_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `
     ).run(
       crypto.randomUUID(),
@@ -109,7 +110,9 @@ export function recordAiUsage(entry: RecordAiUsageInput): void {
       cacheHitTokens,
       cacheMissTokens,
       completionTokens,
-      estimatedCostUsd
+      estimatedCostUsd,
+      // Only the fit check is counted per profile (P-2c); other tools are shared work.
+      entry.toolId === 'tender_fit' ? currentProfileId() : null
     );
   } catch (err) {
     reportIgnoredError('AiUsage', err);

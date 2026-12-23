@@ -103,8 +103,8 @@ function insertTriageDecision(
       `INSERT INTO triage_decisions (
          id, tender_id, decision, previous_status, new_status, source, title, match_score, priority_score,
          domain_tracks, matched_keywords, portal_id, organization, days_to_deadline, estimated_value, was_top_pick,
-         fit_score, fit_reason, fit_checked_at, pass_reason
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         fit_score, fit_reason, fit_checked_at, pass_reason, profile_id
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, active_profile())`
     ).run(
       id,
       before.id,

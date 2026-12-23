@@ -125,6 +125,7 @@ describe('per-profile state in the repositories (P-1b)', () => {
     });
     const dup = insertTender('dup', 'New Opportunity', { domain_tracks: '["Water"]', matched_keywords: '["pump"]' });
     holdIn(winner, P2);
+    holdIn(dup, P2);
     runWithProfile(P2, () => {
       db.prepare('UPDATE tenders_ps SET domain_tracks = ? WHERE id = ?').run('["Roads"]', dup);
     });

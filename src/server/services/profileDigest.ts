@@ -1,5 +1,5 @@
 import { runWithProfile } from '../db/profileContext.js';
-import { getAlertsDigest, getDesktopAlertSummary } from '../db/index.js';
+import { getAlertsDigest, getDesktopAlertSummary, getNewMatchIdsLast24h } from '../db/index.js';
 import { listProfiles } from '../db/repositories/profilesRepo.js';
 import type { DesktopAlertSummary, DigestAlertItem, DigestSummary } from '../../shared/types.js';
 
@@ -40,7 +40,8 @@ export function getAlertsDigestAllProfiles(withinHours: number): DigestSummary {
   if (profiles.length <= 1) return getAlertsDigest(withinHours);
   const parts = profiles.map(p => ({
     name: p.name,
-    digest: runWithProfile(p.id, () => getAlertsDigest(withinHours))
+    digest: runWithProfile(p.id, () => getAlertsDigest(withinHours)),
+    newIds: runWithProfile(p.id, () => getNewMatchIdsLast24h())
   }));
   const closing = mergeById<DigestAlertItem>(parts.map(p => ({ name: p.name, items: p.digest.closingSoon })));
   closing.sort((a, b) => a.item.hours_remaining - b.item.hours_remaining);
@@ -50,7 +51,8 @@ export function getAlertsDigestAllProfiles(withinHours: number): DigestSummary {
     closingSoon: closing.map(({ item, names }) => ({ ...item, title: named(item.title, names) })),
     // Corrigenda are shared by every profile, so the count is the same in each.
     unacknowledgedCorrigendaCount: Math.max(...parts.map(p => p.digest.unacknowledgedCorrigendaCount)),
-    newMatchesLast24hCount: parts.reduce((sum, p) => sum + p.digest.newMatchesLast24hCount, 0)
+    // A tender two profiles both got counts once (P2B-3).
+    newMatchesLast24hCount: new Set(parts.flatMap(p => p.newIds)).size
   };
 }
 

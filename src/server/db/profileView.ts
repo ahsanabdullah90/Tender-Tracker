@@ -18,11 +18,14 @@ const withDefault = (expr: string, stateCol: string): string =>
   STATE_DEFAULTS[stateCol] ? `COALESCE(${expr}, ${STATE_DEFAULTS[stateCol]})` : expr;
 
 /** Bump when the SQL below changes, so an existing database rebuilds the view and triggers at the next start. */
-const VIEW_REVISION = 2;
+const VIEW_REVISION = 4;
+
+/** Columns whose change means the profile has taken the tender up (a stage change, a star or a note, P2B-2). */
+const ENGAGING_COLUMNS = new Set(['pipeline_status', 'is_bookmarked', 'status_notes']);
 
 /**
  * `tenders_ps` (P-1b): every `tenders` column, with the per-profile ones (R-0 section 2) taken from the active
- * profile's `tender_profile_state` row. A tender without a state row shows its old `tenders` values. Repositories
+ * profile's `tender_profile_state` row. A tender without a state row shows the defaults (P2B-1). Repositories
  * read this view wherever they need a per-profile fact (`FROM tenders_ps AS tenders`) and `UPDATE tenders_ps` to
  * change one: INSTEAD OF triggers send each changed per-profile column to the state row (created on first write) and
  * each changed shared column to `tenders`. Nothing writes the old per-profile `tenders` columns again (PR-7); they
@@ -36,7 +39,10 @@ export function ensureTenderProfileView(database: Database.Database): void {
   const stateCol = new Map(PROFILE_STATE_COLUMN_MAP.map(([tenderCol, state]) => [tenderCol, state]));
   const select = columns.map(col => {
     const state = stateCol.get(col);
-    return state ? `CASE WHEN ps.tender_id IS NULL THEN t.${col} ELSE ps.${state} END AS ${col}` : `t.${col} AS ${col}`;
+    // A profile with no state row for a tender sees the defaults, never the frozen old `tenders` values (P2B-1).
+    return state
+      ? `CASE WHEN ps.tender_id IS NULL THEN ${STATE_DEFAULTS[state] ?? 'NULL'} ELSE ps.${state} END AS ${col}`
+      : `t.${col} AS ${col}`;
   });
   const createSql = `CREATE VIEW ${TENDERS_VIEW} AS /* rev ${VIEW_REVISION} */
       SELECT ${select.join(', ')}
@@ -52,7 +58,12 @@ export function ensureTenderProfileView(database: Database.Database): void {
   const newValues = PROFILE_STATE_COLUMN_MAP.map(([tenderCol, state]) => withDefault(`NEW.${tenderCol}`, state));
   const stmts: string[] = [`DROP VIEW IF EXISTS ${TENDERS_VIEW}`, createSql];
   for (const [tenderCol, state] of PROFILE_STATE_COLUMN_MAP) {
-    stmts.push(`CREATE TRIGGER tenders_ps_u_${tenderCol} INSTEAD OF UPDATE OF ${tenderCol} ON ${TENDERS_VIEW} BEGIN
+    // Without a state row, only an engaging change creates one: a write to anything else (a view mark, a fit
+    // check, a bulk reset) does nothing for a profile that does not hold the tender.
+    const guard = ENGAGING_COLUMNS.has(tenderCol)
+      ? `WHEN NEW.${tenderCol} IS NOT OLD.${tenderCol} OR EXISTS (SELECT 1 FROM tender_profile_state WHERE tender_id = OLD.id AND profile_id = active_profile())`
+      : 'WHEN EXISTS (SELECT 1 FROM tender_profile_state WHERE tender_id = OLD.id AND profile_id = active_profile())';
+    stmts.push(`CREATE TRIGGER tenders_ps_u_${tenderCol} INSTEAD OF UPDATE OF ${tenderCol} ON ${TENDERS_VIEW} ${guard} BEGIN
       INSERT INTO tender_profile_state (${insertCols}) VALUES (OLD.id, active_profile(), ${newValues.join(', ')})
       ON CONFLICT (tender_id, profile_id) DO UPDATE SET ${state} = excluded.${state}, updated_at = CURRENT_TIMESTAMP;
     END`);
