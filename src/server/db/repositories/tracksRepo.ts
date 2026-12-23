@@ -131,7 +131,7 @@ export function saveDomainTrack(track: DomainTrackInput, options: { rescore?: bo
   const posList = normalizeKeywordList(track.positive_keywords);
   const negList = normalizeKeywordList(track.negative_keywords);
   const id = track.id || generateRecordId('track');
-  // Only the active profile's own groups count: two profiles may each have a group of the same name (P-4a), and a
+  // Only the active profile's own groups count: two profiles may each have a group of the same name (P-4m), and a
   // save never edits another profile's group.
   const ownScope = [getDefaultProfileId(), currentProfileId()];
   const existingById = track.id
@@ -145,19 +145,6 @@ export function saveDomainTrack(track: DomainTrackInput, options: { rescore?: bo
   const existingByName = db
     .prepare(`SELECT ${EXISTING_TRACK_COLUMNS} FROM domain_tracks WHERE LOWER(name) = LOWER(?) AND ${OWN_GROUP_SQL}`)
     .get(cleanName, ...ownScope) as ExistingTrackRow | undefined;
-
-  // `domain_tracks.name` is unique across the whole table, so a name another profile already uses cannot be reused
-  // here; say so plainly instead of failing inside SQLite.
-  if (!existingByName) {
-    const takenElsewhere = db.prepare('SELECT name FROM domain_tracks WHERE LOWER(name) = LOWER(?)').get(cleanName) as
-      { name: string } | undefined;
-    if (takenElsewhere) {
-      throw Object.assign(
-        new Error(`A domain named "${takenElsewhere.name}" already exists in another profile. Pick a different name.`),
-        { statusCode: 409 }
-      );
-    }
-  }
 
   if (existingById && existingByName && existingByName.id !== existingById.id) {
     throw Object.assign(new Error(`A domain named "${existingByName.name}" already exists.`), { statusCode: 409 });
@@ -203,8 +190,8 @@ export function saveDomainTrack(track: DomainTrackInput, options: { rescore?: bo
       `UPDATE domain_tracks
        SET name = ?, positive_keywords = ?, negative_keywords = ?, buyer_keywords = ?, required_keywords = ?,
            always_keep_keywords = ?, use_common_ignore = ?, is_active = ?, embedding = ?
-       WHERE id = ?`
-    ).run(...values);
+       WHERE id = ? AND ${OWN_GROUP_SQL}`
+    ).run(...values, ...ownScope);
   } else {
     db.prepare(
       `INSERT INTO domain_tracks (name, positive_keywords, negative_keywords, buyer_keywords, required_keywords,

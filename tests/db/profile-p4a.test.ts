@@ -78,12 +78,6 @@ describe('per-profile rules (P-4a)', () => {
       saveDomainTrack({ name: 'P4A Solar', positive_keywords: ['solar'], negative_keywords: [] }, { rescore: false })
     );
     expect(own(P2).filter(n => n.startsWith('P4A'))).toEqual([]); // a new profile starts empty
-    // A group name is unique across profiles, so the second profile is told plainly to pick another.
-    expect(() =>
-      runWithProfile(P2, () =>
-        saveDomainTrack({ name: 'p4a solar', positive_keywords: ['pv'], negative_keywords: [] }, { rescore: false })
-      )
-    ).toThrow(/already exists in another profile/);
     const p2Id = runWithProfile(P2, () =>
       saveDomainTrack({ name: 'P4A Wind', positive_keywords: ['wind'], negative_keywords: [] }, { rescore: false })
     );
