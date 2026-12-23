@@ -32,6 +32,8 @@ import { rankProjectsForTender } from './projectSuggest.js';
 import { buildTeamCvRows } from './personnel/personnelService.js';
 import { writeFinancialFrameworkXlsx } from './proposal/proposalXlsx.js';
 import { draftMarkdownWithAiOrFallback } from './proposal/proposalDrafting.js';
+import { recordBlockReuse, selectApprovedBlocks } from './proposal/approvedBlocks.js';
+import type { ContentBlock } from '../../shared/contentBlocks.js';
 import { generateAiCustomOutline } from './proposal/proposalPromptContext.js';
 
 export async function generateProposalPack(params: {
@@ -39,6 +41,8 @@ export async function generateProposalPack(params: {
   packType: ProposalPackType;
   customTitle?: string;
   procurementType?: ProcurementType;
+  /** Told which approved library blocks (S4) the draft reused. */
+  onReused?: (blocks: ContentBlock[]) => void;
 }): Promise<ProposalDraft | null> {
   const tender = getTenderById(params.tenderId);
   if (!tender) return null;
@@ -93,7 +97,9 @@ export async function generateProposalPack(params: {
     verifiedCards,
     forms,
     ragExcerpts,
-    extractedText
+    extractedText,
+    approvedBlocks: selectApprovedBlocks(tender, params.packType),
+    onReused: blocks => recordBlockReuse(blocks, params.onReused)
   });
 
   const docxPath = path.join(dir, fitFileName(dir, buildProposalVersionedFilename(baseName, version, '.docx')));
@@ -306,7 +312,9 @@ export async function approveAndBuildCustomDocument(
     forms,
     ragExcerpts,
     extractedText,
-    outline: finalOutline
+    outline: finalOutline,
+    approvedBlocks: selectApprovedBlocks(tender, 'custom_document'),
+    onReused: blocks => recordBlockReuse(blocks)
   });
 
   const dir = ensureTenderProposalDir(draft.tender_id);

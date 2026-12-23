@@ -176,44 +176,14 @@ function sliceSectionFromText(fullText: string, sectionHeading?: string): string
 }
 
 /**
- * Promotes a winning/finalized proposal draft (`-WORKING.docx` preferred over `.docx`) into
- * an unverified (`verified = 0`) Firm Vault `methodology_block`, `project_credential`, or `boilerplate_block` card.
+ * The text to promote from a proposal draft: the operator's override, else the chosen section of the
+ * `-WORKING.docx` (preferred) or `.docx`, else the tender summary. Shared with the approved text library (S4).
  */
-export async function promoteDraftToVault(params: {
-  draftId: string;
-  companyId?: string;
-  cardType?: 'methodology_block' | 'project_credential' | 'boilerplate_block';
-  title?: string;
-  sectionHeading?: string;
-  bodyOverride?: string;
-}): Promise<PromoteDraftResult | null> {
-  const draft = getProposalDraftById(params.draftId);
-  if (!draft) return null;
-  const tender = getTenderById(draft.tender_id);
-  if (!tender) return null;
-
-  let targetCompany = params.companyId ? getCompanyById(params.companyId) : null;
-  if (params.companyId && !targetCompany) {
-    throw Object.assign(new Error('Target company not found in Firm Vault'), { code: 'NOT_FOUND' });
-  }
-
-  if (!targetCompany) {
-    const team = getTenderBidTeam(tender.id);
-    const lead = team.find(m => m.role === 'lead') || team[0];
-    if (lead) {
-      targetCompany = getCompanyById(lead.company_id);
-    }
-    if (!targetCompany) {
-      targetCompany = listCompanies()[0] ?? null;
-    }
-  }
-
-  if (!targetCompany) {
-    throw Object.assign(new Error('Create a company in Firm Vault before promoting winning proposal content'), {
-      code: 'NO_COMPANY'
-    });
-  }
-
+export async function readDraftBody(
+  draft: NonNullable<ReturnType<typeof getProposalDraftById>>,
+  tender: NonNullable<ReturnType<typeof getTenderById>>,
+  params: { sectionHeading?: string; bodyOverride?: string }
+): Promise<{ bodyText: string; source: PromoteDraftResult['source'] }> {
   let source: PromoteDraftResult['source'] = 'tender_metadata';
   let bodyText = '';
 
@@ -252,6 +222,49 @@ export async function promoteDraftToVault(params: {
       source = 'tender_metadata';
     }
   }
+  return { bodyText, source };
+}
+
+/**
+ * Promotes a winning/finalized proposal draft (`-WORKING.docx` preferred over `.docx`) into
+ * an unverified (`verified = 0`) Firm Vault `methodology_block`, `project_credential`, or `boilerplate_block` card.
+ */
+export async function promoteDraftToVault(params: {
+  draftId: string;
+  companyId?: string;
+  cardType?: 'methodology_block' | 'project_credential' | 'boilerplate_block';
+  title?: string;
+  sectionHeading?: string;
+  bodyOverride?: string;
+}): Promise<PromoteDraftResult | null> {
+  const draft = getProposalDraftById(params.draftId);
+  if (!draft) return null;
+  const tender = getTenderById(draft.tender_id);
+  if (!tender) return null;
+
+  let targetCompany = params.companyId ? getCompanyById(params.companyId) : null;
+  if (params.companyId && !targetCompany) {
+    throw Object.assign(new Error('Target company not found in Firm Vault'), { code: 'NOT_FOUND' });
+  }
+
+  if (!targetCompany) {
+    const team = getTenderBidTeam(tender.id);
+    const lead = team.find(m => m.role === 'lead') || team[0];
+    if (lead) {
+      targetCompany = getCompanyById(lead.company_id);
+    }
+    if (!targetCompany) {
+      targetCompany = listCompanies()[0] ?? null;
+    }
+  }
+
+  if (!targetCompany) {
+    throw Object.assign(new Error('Create a company in Firm Vault before promoting winning proposal content'), {
+      code: 'NO_COMPANY'
+    });
+  }
+
+  const { bodyText, source } = await readDraftBody(draft, tender, params);
 
   const cardType = params.cardType ?? 'methodology_block';
   const rawTitle =

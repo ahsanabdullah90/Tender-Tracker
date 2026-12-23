@@ -1,5 +1,8 @@
 import { callTextAiCompletion } from '../textAiClient.js';
 import { tryStartAiTextCall } from '../ingestBudget.js';
+import type { ContentBlock } from '../../../shared/contentBlocks.js';
+import { findReusedBlocks } from '../../domain/contentBlocks.js';
+import { buildApprovedBlocksPrompt, splitReusedMarker } from './approvedBlocks.js';
 import type {
   CompanyProfile,
   GapReport,
@@ -24,8 +27,16 @@ export async function draftMarkdownWithAiOrFallback(params: {
   ragExcerpts: string;
   extractedText?: string;
   outline?: ProposalOutlineSection[];
+  /** Approved text from the library (S4) offered to the writer; the ones the draft reused go to `onReused`. */
+  approvedBlocks?: ContentBlock[];
+  onReused?: (blocks: ContentBlock[]) => void;
 }): Promise<string> {
   const { tender, packType, lead, jvPartners, verifiedCards, forms, ragExcerpts, extractedText, outline } = params;
+  const approvedBlocks = params.approvedBlocks ?? [];
+  const reuse = (markdown: string, declared: number[] = []): string => {
+    if (approvedBlocks.length > 0) params.onReused?.(findReusedBlocks(approvedBlocks, markdown, declared));
+    return markdown;
+  };
   const gapReport = tender.gap_report as GapReport | null;
   const relevantForms = forms.filter(f => f.status !== 'skip' && f.target_pack === packType);
 
@@ -102,15 +113,19 @@ export async function draftMarkdownWithAiOrFallback(params: {
     } else if (packType === 'pack3_technical') {
       sections.push('\n## 1. Executive Summary & Firm Background');
       const boiler = verifiedCards.find(c => c.card_type === 'boilerplate_block');
+      const approvedBackground = approvedBlocks.find(b => b.section_type === 'firm_background');
       sections.push(
-        String(boiler?.fields?.summary || '') ||
+        approvedBackground?.body ||
+          String(boiler?.fields?.summary || '') ||
           `${leadLabel} submits this technical proposal in response to ${tender.title}.`
       );
 
       sections.push('\n## 2. Technical Approach & Methodology');
       const meth = verifiedCards.find(c => c.card_type === 'methodology_block');
+      const approvedMethod = approvedBlocks.find(b => b.section_type === 'methodology');
       sections.push(
-        String(meth?.fields?.summary || '') ||
+        approvedMethod?.body ||
+          String(meth?.fields?.summary || '') ||
           ragExcerpts ||
           '[ACTION REQUIRED: Elaborate project-specific technical methodology]'
       );
@@ -182,6 +197,7 @@ export async function draftMarkdownWithAiOrFallback(params: {
       `Included RFP Prescribed Forms: ${JSON.stringify(relevantForms)}`,
       outline ? `Approved Outline: ${JSON.stringify(outline)}` : '',
       `Reference Excerpts:\n${ragExcerpts.slice(0, 6000) || 'None'}`,
+      buildApprovedBlocksPrompt(approvedBlocks),
       `=== TASK: DRAFT ${PACK_TITLES[packType]} ===\nWrite clean, thorough Markdown with #, ##, ### headings and bullet points tailored to the full RFP requirements above. Use ONLY verified facts from Firm Vault data and RFP details; insert "[ACTION REQUIRED: <what is needed>]" wherever evidence is missing.`
     ]
       .filter(Boolean)
@@ -196,8 +212,11 @@ export async function draftMarkdownWithAiOrFallback(params: {
       privacyClass: 'firm_private',
       toolId: 'proposal_studio'
     });
-    if (out) return out;
+    if (out) {
+      const { markdown, declared } = splitReusedMarker(out);
+      return reuse(markdown, declared);
+    }
   }
 
-  return deterministicBuild();
+  return reuse(deterministicBuild());
 }
