@@ -13,6 +13,7 @@ import { runRetentionCycle } from '../services/retention.js';
 import { backfillModelEmbeddings } from '../services/embeddingBackfill.js';
 import { runTenderSummaries } from '../services/tenderSummary.js';
 import { runEligibilityBatch } from './eligibilityWorker.js';
+import { runForEachProfile, runForEachProfileSync, throwFirstFailure } from './profileJobs.js';
 import { recordPortalWatchChanges } from '../services/portalWatch.js';
 import { AutoPushQueue } from './autoPushQueue.js';
 import { drainDocumentQueue, recoverFailedSppraDocumentJobs, type WorkerReport } from './ingestWorker.js';
@@ -114,11 +115,13 @@ export class SchedulerController {
         }),
       backupDatabase: () => backupDatabase(),
       runBackupMaintenance: opts => runBackupMaintenance(opts),
-      runRetentionCycle: opts => runRetentionCycle(opts),
+      runRetentionCycle: opts => runForEachProfileSync('Retention', () => runRetentionCycle(opts)),
       backfillModelEmbeddings: (limit?: number) => backfillModelEmbeddings(limit),
-      runTenderFitCheck: () => runFitTasks(this.scanState),
+      runTenderFitCheck: async () =>
+        throwFirstFailure(await runForEachProfile('Fit check', () => runFitTasks(this.scanState))),
       runTenderSummaries: () => runTenderSummaries(),
-      runEligibilityChecks: () => runEligibilityBatch(),
+      runEligibilityChecks: async () =>
+        throwFirstFailure(await runForEachProfile('Eligibility checks', () => runEligibilityBatch())),
       drainDocumentQueue: (opts?: { maxBatches?: number; batchSize?: number; concurrency?: number }) =>
         drainDocumentQueue(opts, {
           scanState: this.scanState,
