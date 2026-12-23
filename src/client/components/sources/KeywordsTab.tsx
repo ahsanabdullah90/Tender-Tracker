@@ -11,6 +11,7 @@ import { keywordRoot } from '../../../shared/keywordUtils';
 import type { KeywordChangePreview, KeywordGroupInput } from '../../../shared/keywordChangeTypes';
 import { KeywordChangeConfirm, KeywordChangeLists, previewMovesTenders } from './KeywordChangeConfirm';
 import { KeywordHistory } from './KeywordHistory';
+import { ExclusionRulesPanel } from './ExclusionRulesPanel';
 import { KeywordGroupRow, groupWords } from './KeywordGroupRow';
 import { GroupRuleFields, VariantHint, emptyRuleState, type GroupRuleState } from './GroupRuleFields';
 import { CommonIgnoreList } from './CommonIgnoreList';
@@ -171,6 +172,7 @@ export function KeywordsTab({
         <CommonIgnoreList onPreview={onPreviewTrackChange} onApply={onApplyKeywordChanges} />
       )}
       {onUndoKeywordChange && <KeywordHistory onUndo={onUndoKeywordChange} />}
+      <ExclusionRulesPanel />
 
       {dialogError && !editing && !deleting && (
         <div role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-xs text-danger">

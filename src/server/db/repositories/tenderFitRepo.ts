@@ -355,6 +355,7 @@ export function listFitDisagreements(
        INNER JOIN tenders_ps t ON t.id = td.tender_id
        WHERE td.decision IN ('track', 'watch', 'keep', 'pass')
          AND td.undone_at IS NULL
+         AND COALESCE(td.profile_id, active_profile()) = active_profile()
          AND COALESCE(td.fit_score, t.fit_score) IS NOT NULL
          ${opts.excludeBulk ? "AND td.source != 'bulk'" : ''}
        ORDER BY td.decided_at DESC, td.rowid DESC`

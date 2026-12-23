@@ -152,6 +152,7 @@ function markUndone(restoreId: string, tenderId: string, restoredFrom: string | 
     .prepare(
       `SELECT id, decided_at FROM triage_decisions
        WHERE tender_id = ? AND decision != 'restore' AND undone_at IS NULL AND new_status = ?
+         AND ${OWN_DECISION_SQL}
        ORDER BY decided_at DESC, rowid DESC LIMIT 1`
     )
     .get(tenderId, restoredFrom) as { id: string; decided_at: string } | undefined;
@@ -162,9 +163,13 @@ function markUndone(restoreId: string, tenderId: string, restoredFrom: string | 
   }
 }
 
+/** A decision belongs to the profile that made it; an old row with none counts as the active profile's. */
+const OWN_DECISION_SQL = 'COALESCE(profile_id, active_profile()) = active_profile()';
+
 /** Most recent decisions first (all of them when no limit is given; the log is small and kept indefinitely). */
 export function listTriageDecisions(opts: { tenderId?: string; limit?: number } = {}): TriageDecision[] {
-  const where = opts.tenderId ? 'WHERE tender_id = ?' : '';
+  // The Track/Pass log is per profile (R-0): only the active profile's own decisions are listed.
+  const where = `WHERE ${OWN_DECISION_SQL}${opts.tenderId ? ' AND tender_id = ?' : ''}`;
   const limit = opts.limit && opts.limit > 0 ? `LIMIT ${Math.floor(opts.limit)}` : '';
   const params = opts.tenderId ? [opts.tenderId] : [];
   const rows = db
@@ -189,7 +194,11 @@ interface TriageTrainingRow extends TriageDecisionRow {
 
 /** Decisions in chronological order joined with any saved AI fit snapshot for priority ML training. */
 export function listTriageTrainingData(sinceIso?: string | null): TrainingDecision[] {
-  const where = sinceIso ? 'WHERE td.undone_at IS NULL AND td.decided_at >= ?' : 'WHERE td.undone_at IS NULL';
+  // Learned priority is per profile: it learns only from the active profile's own Track/Pass decisions (P-4a).
+  const own = 'COALESCE(td.profile_id, active_profile()) = active_profile()';
+  const where = sinceIso
+    ? `WHERE td.undone_at IS NULL AND ${own} AND td.decided_at >= ?`
+    : `WHERE td.undone_at IS NULL AND ${own}`;
   const params = sinceIso ? [sinceIso] : [];
   const rows = db
     .prepare(

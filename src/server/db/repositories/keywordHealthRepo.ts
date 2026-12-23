@@ -17,7 +17,11 @@ export function getKeywordHealth(now = Date.now()): KeywordHealth {
 
   // Groups added recently (per the change history) are too new to judge.
   const created = new Map<string, string>();
-  const history = db.prepare('SELECT changed_at, changes_json FROM keyword_changes').all() as {
+  const history = db
+    .prepare(
+      'SELECT changed_at, changes_json FROM keyword_changes WHERE COALESCE(profile_id, active_profile()) = active_profile()'
+    )
+    .all() as {
     changed_at: string;
     changes_json: string;
   }[];
@@ -26,7 +30,11 @@ export function getKeywordHealth(now = Date.now()): KeywordHealth {
       if (item.action === 'create') created.set(item.trackId, row.changed_at);
     }
   }
-  const groups = db.prepare('SELECT id, name FROM domain_tracks WHERE is_active = 1 ORDER BY name').all() as {
+  const groups = db
+    .prepare(
+      'SELECT id, name FROM domain_tracks WHERE is_active = 1 AND COALESCE(profile_id, active_profile()) = active_profile() ORDER BY name'
+    )
+    .all() as {
     id: string;
     name: string;
   }[];

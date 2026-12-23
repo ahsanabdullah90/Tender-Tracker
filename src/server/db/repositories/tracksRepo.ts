@@ -1,6 +1,7 @@
 import { AlertDecisionError, acceptAlert } from './alertDecisionsRepo.js';
 import { db, generateRecordId } from '../connection.js';
 import { currentProfileId } from '../profileContext.js';
+import { getDefaultProfileId } from './profilesRepo.js';
 import { DomainTrack, CorrigendumLog } from '../../../shared/types.js';
 import { normalizeKeywordWhitespace } from '../../../shared/keywordUtils.js';
 import {
@@ -87,8 +88,15 @@ export function getTendersForKeywordStats(): KeywordStatsTenderRow[] {
     .all() as KeywordStatsTenderRow[];
 }
 
+/**
+ * The active profile's own keyword groups (R-0: groups are per profile; a group with no profile belongs to the
+ * default one). The Keywords screen, the history snapshots and the assistant all read this.
+ */
+const OWN_GROUP_SQL = 'COALESCE(profile_id, ?) = ?';
 export function getAllDomainTracks(): DomainTrack[] {
-  const rows = db.prepare('SELECT * FROM domain_tracks ORDER BY name ASC').all() as DomainTrackRow[];
+  const rows = db
+    .prepare(`SELECT * FROM domain_tracks WHERE ${OWN_GROUP_SQL} ORDER BY name ASC`)
+    .all(getDefaultProfileId(), currentProfileId()) as DomainTrackRow[];
   return rows.map(parseTrackRow);
 }
 
@@ -123,13 +131,33 @@ export function saveDomainTrack(track: DomainTrackInput, options: { rescore?: bo
   const posList = normalizeKeywordList(track.positive_keywords);
   const negList = normalizeKeywordList(track.negative_keywords);
   const id = track.id || generateRecordId('track');
+  // Only the active profile's own groups count: two profiles may each have a group of the same name (P-4a), and a
+  // save never edits another profile's group.
+  const ownScope = [getDefaultProfileId(), currentProfileId()];
   const existingById = track.id
-    ? (db.prepare(`SELECT ${EXISTING_TRACK_COLUMNS} FROM domain_tracks WHERE id = ?`).get(track.id) as
-        ExistingTrackRow | undefined)
+    ? (db
+        .prepare(`SELECT ${EXISTING_TRACK_COLUMNS} FROM domain_tracks WHERE id = ? AND ${OWN_GROUP_SQL}`)
+        .get(track.id, ...ownScope) as ExistingTrackRow | undefined)
     : undefined;
+  if (track.id && !existingById && db.prepare('SELECT 1 FROM domain_tracks WHERE id = ?').get(track.id)) {
+    throw Object.assign(new Error('That keyword group belongs to another profile.'), { statusCode: 404 });
+  }
   const existingByName = db
-    .prepare(`SELECT ${EXISTING_TRACK_COLUMNS} FROM domain_tracks WHERE LOWER(name) = LOWER(?)`)
-    .get(cleanName) as ExistingTrackRow | undefined;
+    .prepare(`SELECT ${EXISTING_TRACK_COLUMNS} FROM domain_tracks WHERE LOWER(name) = LOWER(?) AND ${OWN_GROUP_SQL}`)
+    .get(cleanName, ...ownScope) as ExistingTrackRow | undefined;
+
+  // `domain_tracks.name` is unique across the whole table, so a name another profile already uses cannot be reused
+  // here; say so plainly instead of failing inside SQLite.
+  if (!existingByName) {
+    const takenElsewhere = db.prepare('SELECT name FROM domain_tracks WHERE LOWER(name) = LOWER(?)').get(cleanName) as
+      { name: string } | undefined;
+    if (takenElsewhere) {
+      throw Object.assign(
+        new Error(`A domain named "${takenElsewhere.name}" already exists in another profile. Pick a different name.`),
+        { statusCode: 409 }
+      );
+    }
+  }
 
   if (existingById && existingByName && existingByName.id !== existingById.id) {
     throw Object.assign(new Error(`A domain named "${existingByName.name}" already exists.`), { statusCode: 409 });
@@ -191,7 +219,9 @@ export function saveDomainTrack(track: DomainTrackInput, options: { rescore?: bo
   return persistedId;
 }
 export function deleteDomainTrack(id: string, options: { rescore?: boolean } = {}) {
-  const res = db.prepare('DELETE FROM domain_tracks WHERE id = ?').run(id);
+  const res = db
+    .prepare(`DELETE FROM domain_tracks WHERE id = ? AND ${OWN_GROUP_SQL}`)
+    .run(id, getDefaultProfileId(), currentProfileId());
   if (res.changes > 0) {
     const remaining = (db.prepare('SELECT COUNT(*) as c FROM domain_tracks').get() as CountRow).c;
     if (remaining === 0) {
