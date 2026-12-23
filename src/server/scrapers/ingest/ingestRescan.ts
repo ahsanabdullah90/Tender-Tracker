@@ -2,6 +2,7 @@ import { getPktDateKey } from '../../../shared/pktDate.js';
 import { Tender } from '../../../shared/types.js';
 import { RawScrapedItem } from '../portalParsers.js';
 import { PortalDefinition, isStatutoryPortalId } from '../../domain/portalList.js';
+import type { ProfileMatch } from '../../domain/profileMatching.js';
 import { formatClosingDate, normalizeExtractedDate } from '../../domain/dateParser.js';
 import { isGenericListing } from '../../domain/trackMatcher.js';
 import {
@@ -100,14 +101,26 @@ export function applyRescanToExistingTender(
   item: RawScrapedItem,
   portal: PortalDefinition,
   candidates: string[],
-  opts: { trustListingDeadline: boolean; matchedTracks?: string[]; matchedKeywords?: string[]; matchScore?: number }
+  opts: {
+    trustListingDeadline: boolean;
+    matchedTracks?: string[];
+    matchedKeywords?: string[];
+    matchScore?: number;
+    profileMatches?: ProfileMatch[];
+  }
 ): ProcessTenderResult {
   // A tender held for its documents (F2) that now matches a track from its listing is released,
   // then continues through secondary-source, document-queue, and deadline checks.
   let releasedFromScope = false;
   if (existing.ingestion_status === 'awaiting_scope') {
     if (opts.matchedTracks && opts.matchedTracks.length) {
-      setTenderTracksAndRelease(existing.id, opts.matchedTracks, opts.matchedKeywords || [], opts.matchScore || 0);
+      setTenderTracksAndRelease(
+        existing.id,
+        opts.matchedTracks,
+        opts.matchedKeywords || [],
+        opts.matchScore || 0,
+        opts.profileMatches
+      );
       releasedFromScope = true;
     } else {
       touchFilteredTender(existing.id);

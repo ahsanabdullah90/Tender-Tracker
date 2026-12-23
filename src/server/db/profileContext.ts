@@ -9,15 +9,65 @@ import { DEFAULT_PROFILE_ID } from '../../shared/profiles.js';
  * prepared statement built once still follows the profile of each call.
  */
 const store = new AsyncLocalStorage<string>();
+/** Set inside 'runWithoutProfile': the work is shared on purpose, so using the fallback there is expected. */
+const sharedWork = new AsyncLocalStorage<true>();
 let fallbackProfileId = DEFAULT_PROFILE_ID;
 
+/**
+ * Tells the fallback check (P2A-4) how to find out whether more than one profile exists; set by `initDatabase`. The
+ * answer is cached for a while because `currentProfileId()` runs for every row an `active_profile()` query reads.
+ */
+let moreThanOneProfile: (() => boolean) | null = null;
+let probedAt = 0;
+let probedMulti = false;
+let warnedAboutFallback = false;
+const PROBE_EVERY_MS = 30_000;
+
+export function setProfileCountProbe(probe: (() => boolean) | null): void {
+  moreThanOneProfile = probe;
+  probedAt = 0;
+  probedMulti = false;
+  warnedAboutFallback = false;
+}
+
+/** P2A-4: work with no profile falls back to Profile 1; say so once when two or more profiles exist. */
+function noteFallbackUse(): void {
+  if (warnedAboutFallback || !moreThanOneProfile || sharedWork.getStore()) return;
+  const now = Date.now();
+  if (now - probedAt > PROBE_EVERY_MS) {
+    probedAt = now;
+    // Counted after the current query ends: this runs inside `active_profile()`, where the connection is busy.
+    const probe = moreThanOneProfile;
+    queueMicrotask(() => {
+      probedMulti = probe();
+    });
+  }
+  if (probedMulti) {
+    warnedAboutFallback = true;
+    console.warn(
+      '[Profiles] Work with no profile fell back to Profile 1 while two or more profiles exist: shared work must not touch per-profile data.'
+    );
+  }
+}
+
 export function currentProfileId(): string {
-  return store.getStore() ?? fallbackProfileId;
+  const named = store.getStore();
+  if (named !== undefined) return named;
+  noteFallbackUse();
+  return fallbackProfileId;
 }
 
 /** Runs `fn` (and everything it awaits) for the given profile. */
 export function runWithProfile<T>(profileId: string, fn: () => T): T {
   return store.run(profileId, fn);
+}
+
+/**
+ * Runs `fn` with no profile, so shared work started from inside a request (a scan, a queue drain, a worker) does not
+ * keep that request's profile for its whole life (P2A-2). Its per-profile reads and writes use the fallback.
+ */
+export function runWithoutProfile<T>(fn: () => T): T {
+  return store.exit(() => sharedWork.run(true, fn));
 }
 
 /** The profile used when no `runWithProfile` is active. Only the default profile may be used while one profile exists. */

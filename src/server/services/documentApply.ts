@@ -2,7 +2,6 @@ import {
   getTenderById,
   updateTenderFields,
   setTenderProvenance,
-  updateTenderTracks,
   recordDeadlineExtension,
   appendTenderExtractedText,
   getTenderExtractedText,
@@ -12,7 +11,7 @@ import { isRejectedDeadline } from '../db/repositories/alertsRepo.js';
 import { findCanonicalMatch } from './deduplicator.js';
 import { proposeCorrigendumChanges } from './corrigendumAlerts.js';
 import { deleteTenders } from '../db/repositories/tenderLifecycleRepo.js';
-import { getMatchTracks } from '../db/repositories/trackRulesRepo.js';
+import { rescoreTenderForEveryProfile } from './profileRescore.js';
 import { DocumentExtractionResult } from './documentExtractor.js';
 import {
   resolveCanonicalDeadline,
@@ -20,7 +19,7 @@ import {
   DeadlineSourceKind,
   DeadlineConfidence
 } from '../domain/dateParser.js';
-import { applyDocumentScopeToTracks } from '../domain/trackMatcher.js';
+
 import { canBriefFromSource, isNonTenderSource } from '../domain/tenderSourceFilter.js';
 import { Tender } from '../../shared/types.js';
 
@@ -159,10 +158,9 @@ export function applyDocumentResultToTender(
   }
 
   // Re-score tracks with the document's scope of work (Phase 2.5) for tenders not yet triaged.
-  if (result.scopeText && tender.pipeline_status === 'New Opportunity') {
-    const activeTracks = getMatchTracks();
-    const rescored = applyDocumentScopeToTracks(
-      { matchedTracks: tender.domain_tracks || [], matchedKeywords: tender.matched_keywords || [] },
+  if (result.scopeText) {
+    rescoreTenderForEveryProfile(
+      tender.id,
       {
         title: tender.title,
         organization: tender.organization,
@@ -170,10 +168,8 @@ export function applyDocumentResultToTender(
         referenceNo: (updates.reference_no ?? tender.reference_no) || undefined,
         directUrl: tender.direct_url
       },
-      result.scopeText,
-      activeTracks
+      result.scopeText
     );
-    if (rescored.changed) updateTenderTracks(tender.id, rescored.tracks, rescored.keywords);
   }
 
   const provenance: Parameters<typeof setTenderProvenance>[1] = {};

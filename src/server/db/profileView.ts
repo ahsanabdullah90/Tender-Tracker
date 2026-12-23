@@ -18,7 +18,7 @@ const withDefault = (expr: string, stateCol: string): string =>
   STATE_DEFAULTS[stateCol] ? `COALESCE(${expr}, ${STATE_DEFAULTS[stateCol]})` : expr;
 
 /** Bump when the SQL below changes, so an existing database rebuilds the view and triggers at the next start. */
-const VIEW_REVISION = 1;
+const VIEW_REVISION = 2;
 
 /**
  * `tenders_ps` (P-1b): every `tenders` column, with the per-profile ones (R-0 section 2) taken from the active
@@ -26,7 +26,8 @@ const VIEW_REVISION = 1;
  * read this view wherever they need a per-profile fact (`FROM tenders_ps AS tenders`) and `UPDATE tenders_ps` to
  * change one: INSTEAD OF triggers send each changed per-profile column to the state row (created on first write) and
  * each changed shared column to `tenders`. Nothing writes the old per-profile `tenders` columns again (PR-7); they
- * keep the pre-migration values. A trigger on `tenders` gives every new tender a state row for every profile.
+ * keep the pre-migration values. A trigger on `tenders` gives every new tender a state row for the active profile only (P-2b): a profile has a tender once
+ * it has a state row, and the scan adds or removes rows by what each profile's keyword groups match.
  *
  * Rebuilt at start when the live `tenders` column list or `VIEW_REVISION` changed.
  */
@@ -62,7 +63,7 @@ export function ensureTenderProfileView(database: Database.Database): void {
     END`);
   }
   stmts.push(`CREATE TRIGGER tenders_seed_profile_state AFTER INSERT ON tenders BEGIN
-      INSERT OR IGNORE INTO tender_profile_state (${insertCols}) SELECT NEW.id, p.id, ${newValues.join(', ')} FROM profiles p;
+      INSERT OR IGNORE INTO tender_profile_state (${insertCols}) SELECT NEW.id, active_profile(), ${newValues.join(', ')};
     END`);
 
   const old = database

@@ -5,6 +5,7 @@ import { PlaywrightManager, defaultPlaywrightManager } from '../scrapers/playwri
 import { NetworkMonitor, defaultNetworkMonitor } from '../services/networkMonitor.js';
 import { IngestWorker, drainDocumentQueue, processDocumentQueue, type IngestWorkerContext } from './ingestWorker.js';
 import { SchedulerController, defaultScheduler } from './scheduler.js';
+import { runWithoutProfile } from '../db/profileContext.js';
 
 export interface RuntimeContext {
   scanState: ScanStateStore;
@@ -36,28 +37,34 @@ export function createRuntimeContext(overrides: Partial<RuntimeContext> = {}): R
   const localStartCrawlerScan: RuntimeContext['startCrawlerScan'] =
     overrides.startCrawlerScan ??
     ((portalId?: string, awaitCompletion?: boolean, options?: { depth?: ScanDepth }) =>
-      startCrawlerScan(portalId, awaitCompletion, {
-        ...options,
-        scanState: localScanState,
-        networkMonitor: localNetworkMonitor,
-        playwright: localPlaywright
-      }));
+      runWithoutProfile(() =>
+        startCrawlerScan(portalId, awaitCompletion, {
+          ...options,
+          scanState: localScanState,
+          networkMonitor: localNetworkMonitor,
+          playwright: localPlaywright
+        })
+      ));
 
   const localDrainDocumentQueue: typeof drainDocumentQueue =
     overrides.drainDocumentQueue ??
     ((opts, ctx) =>
-      localIngestWorker.drainDocumentQueue(opts, {
-        ...workerCtx,
-        ...ctx
-      }));
+      runWithoutProfile(() =>
+        localIngestWorker.drainDocumentQueue(opts, {
+          ...workerCtx,
+          ...ctx
+        })
+      ));
 
   const localProcessDocumentQueue: typeof processDocumentQueue =
     overrides.processDocumentQueue ??
     ((limit, concurrency, ctx) =>
-      localIngestWorker.processDocumentQueue(limit, concurrency, {
-        ...workerCtx,
-        ...ctx
-      }));
+      runWithoutProfile(() =>
+        localIngestWorker.processDocumentQueue(limit, concurrency, {
+          ...workerCtx,
+          ...ctx
+        })
+      ));
 
   const localScheduler =
     overrides.scheduler ??
@@ -102,24 +109,30 @@ export function getDefaultRuntimeContext(): RuntimeContext {
       playwright: defaultPlaywrightManager,
       scheduler: defaultScheduler,
       startCrawlerScan: (portalId?: string, awaitCompletion?: boolean, options?: { depth?: ScanDepth }) =>
-        startCrawlerScan(portalId, awaitCompletion, {
-          ...options,
-          scanState,
-          networkMonitor: defaultNetworkMonitor,
-          playwright: defaultPlaywrightManager
-        }),
+        runWithoutProfile(() =>
+          startCrawlerScan(portalId, awaitCompletion, {
+            ...options,
+            scanState,
+            networkMonitor: defaultNetworkMonitor,
+            playwright: defaultPlaywrightManager
+          })
+        ),
       drainDocumentQueue: (opts, ctx) =>
-        drainDocumentQueue(opts, {
-          scanState,
-          networkMonitor: defaultNetworkMonitor,
-          ...ctx
-        }),
+        runWithoutProfile(() =>
+          drainDocumentQueue(opts, {
+            scanState,
+            networkMonitor: defaultNetworkMonitor,
+            ...ctx
+          })
+        ),
       processDocumentQueue: (limit, concurrency, ctx) =>
-        processDocumentQueue(limit, concurrency, {
-          scanState,
-          networkMonitor: defaultNetworkMonitor,
-          ...ctx
-        }),
+        runWithoutProfile(() =>
+          processDocumentQueue(limit, concurrency, {
+            scanState,
+            networkMonitor: defaultNetworkMonitor,
+            ...ctx
+          })
+        ),
       getShutdownHandler: () => defaultShutdownHandler,
       setShutdownHandler: (handler: (() => void) | null) => {
         defaultShutdownHandler = handler;
