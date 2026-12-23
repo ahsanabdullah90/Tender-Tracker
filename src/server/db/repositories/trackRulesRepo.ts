@@ -3,7 +3,10 @@ import { db, safeJsonParse } from '../connection.js';
 import type { DomainTrack } from '../../../shared/types.js';
 import { normalizeKeywordWhitespace } from '../../../shared/keywordUtils.js';
 import type { DomainTrackRow } from '../rowTypes.js';
+import { currentProfileId } from '../profileContext.js';
 import { getAppSetting, setAppSetting } from './appSettingsRepo.js';
+import { getDefaultProfileId, listProfiles } from './profilesRepo.js';
+import { groupTracksByProfile } from '../../domain/profileMatching.js';
 
 /** App setting holding the common ignore list (a JSON array of words), shared by groups that switch it on. */
 const COMMON_IGNORE_SETTING = 'common_ignore_keywords';
@@ -47,18 +50,52 @@ export function parseTrackRow(row: DomainTrackRow): DomainTrack {
   };
 }
 
-/** Active groups ready for matching: rules parsed, embedding kept, common ignore list attached where switched on. */
-export function getMatchTracks(): (DomainTrack & {
+type MatchTrack = DomainTrack & {
   embedding: Buffer | null;
   common_ignore_keywords: string[];
-})[] {
-  const rows = db
-    .prepare('SELECT * FROM domain_tracks WHERE is_active = 1 ORDER BY name ASC')
-    .all() as DomainTrackRow[];
+};
+
+function readMatchTracks(rows: DomainTrackRow[]): MatchTrack[] {
   const common = rows.some(r => r.use_common_ignore) ? getCommonIgnoreWords() : [];
   return rows.map(r => ({
     ...parseTrackRow(r),
     embedding: r.embedding ?? null,
     common_ignore_keywords: r.use_common_ignore ? common : []
   }));
+}
+
+const ACTIVE_TRACK_ROWS = 'SELECT * FROM domain_tracks WHERE is_active = 1 ORDER BY name ASC';
+
+/**
+ * Active groups ready for matching, for ONE profile (the active one unless named): rules parsed, embedding kept, common
+ * ignore list attached where switched on. A group with no profile belongs to the default profile (P-2b).
+ */
+export function getMatchTracks(profileId: string = currentProfileId()): MatchTrack[] {
+  const defaultId = getDefaultProfileId();
+  const rows = (db.prepare(ACTIVE_TRACK_ROWS).all() as DomainTrackRow[]).filter(
+    r => (r.profile_id || defaultId) === profileId
+  );
+  return readMatchTracks(rows);
+}
+
+/**
+ * Active groups of every profile, keyed by profile with the default profile first, for the scanner: a listing is
+ * matched against each profile's groups in turn (P-2b).
+ */
+export function getMatchTracksByProfile(): Map<string, MatchTrack[]> {
+  const grouped = groupTracksByProfile(
+    readMatchTracks(db.prepare(ACTIVE_TRACK_ROWS).all() as DomainTrackRow[]),
+    getDefaultProfileId()
+  );
+  const ordered = new Map<string, MatchTrack[]>();
+  for (const { id } of listProfiles()) {
+    const tracks = grouped.get(id);
+    if (tracks) ordered.set(id, tracks);
+  }
+  return ordered;
+}
+
+/** Every profile's active groups as one list, each carrying its profile_id, for the scanner (P-2b). */
+export function getMatchTracksForAllProfiles(): MatchTrack[] {
+  return [...getMatchTracksByProfile().values()].flat();
 }

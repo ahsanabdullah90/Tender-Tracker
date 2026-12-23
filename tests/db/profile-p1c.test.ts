@@ -160,6 +160,7 @@ describe('Profiles follow-ups (P-1c)', () => {
       addSecondProfile();
       const winner = insertTender('xw');
       const dup = insertTender('xd');
+      upsertProfileState(winner, P2, { notes: '' }); // a new tender only gets a row for the profile that matched it
       upsertProfileState(dup, DEFAULT_PROFILE_ID, { is_starred: 1 });
       mergeDuplicateTenders(winner, dup);
       expect(getProfileState(winner, DEFAULT_PROFILE_ID)?.is_starred).toBe(1);

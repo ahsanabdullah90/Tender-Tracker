@@ -1,7 +1,7 @@
 import { runWithConcurrency } from './concurrency.js';
 import { prepareActiveTracks } from '../domain/trackMatcher.js';
 import {
-  getMatchTracks,
+  getMatchTracksForAllProfiles,
   getPortalById,
   updatePortalHealth,
   getPortalHealthList,
@@ -310,7 +310,7 @@ export async function startCrawlerScan(
     let finalStatus: ScanStatus;
     try {
       // Track vectors are prepared once per scan, not once per listing (SCR-8).
-      const activeTracks = prepareActiveTracks(getMatchTracks());
+      const activeTracks = prepareActiveTracks(getMatchTracksForAllProfiles());
       const total = portalsToScan.length;
 
       if (portalsToScan.length <= 1) {

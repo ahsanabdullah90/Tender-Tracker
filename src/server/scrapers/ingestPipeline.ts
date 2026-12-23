@@ -18,13 +18,7 @@ import {
 } from '../db/index.js';
 import { hasAnyVisionEngineConfigured } from '../services/visionAiClient.js';
 import { DETAIL_DISCOVER_LABEL, isDetailPageDiscoveryUrl, JOB_PRIORITY } from '../db/repositories/ingestJobsRepo.js';
-import {
-  matchTracks,
-  applyDocumentScopeToTracks,
-  explainTrackMiss,
-  describeTrackMiss,
-  type ActiveTrackInput
-} from '../domain/trackMatcher.js';
+import { explainTrackMiss, describeTrackMiss, type ActiveTrackInput } from '../domain/trackMatcher.js';
 import { embedTextToBlobAsync, buildTenderEmbeddingText } from '../domain/embeddingService.js';
 import { canRunHeavyNetworkTask, type NetworkMonitor } from '../services/networkMonitor.js';
 import { countRealDossiers } from '../../shared/documentUtils.js';
@@ -43,6 +37,7 @@ import {
 } from './ingest/ingestShared.js';
 import { fetchAndReadDocumentsUpfront, orderDocumentCandidates } from './ingest/ingestDocuments.js';
 import { applyRescanToExistingTender } from './ingest/ingestRescan.js';
+import { matchListingForProfiles, rescoreProfileMatches } from './ingest/profileIngest.js';
 import { buildScrapedTenderPayload, filterOutExcludedListing, holdForDocumentScope } from './ingest/ingestScope.js';
 import { checkTenderExclusion } from '../domain/tenderExclusions.js';
 import { canBriefFromSource, isNonTenderSource } from '../domain/tenderSourceFilter.js';
@@ -86,12 +81,14 @@ export async function processAndSaveTender(
   // the one case that uses it (SCR-8).
   const existingById = getTenderById(tenderId);
   if (existingById) {
-    const heldMatch = existingById.ingestion_status === 'awaiting_scope' ? matchTracks(item, activeTracks) : null;
+    const heldMatches =
+      existingById.ingestion_status === 'awaiting_scope' ? matchListingForProfiles(item, activeTracks) : [];
     return applyRescanToExistingTender(existingById, item, portal, candidates, {
       trustListingDeadline: true,
-      matchedTracks: heldMatch?.matchedTracks,
-      matchedKeywords: heldMatch?.matchedKeywords,
-      matchScore: heldMatch?.matchScore
+      matchedTracks: heldMatches[0]?.matchedTracks,
+      matchedKeywords: heldMatches[0]?.matchedKeywords,
+      matchScore: heldMatches[0]?.matchScore,
+      profileMatches: heldMatches
     });
   }
 
@@ -99,8 +96,14 @@ export async function processAndSaveTender(
   const exclusion = checkTenderExclusion(item);
   if (exclusion) return filterOutExcludedListing(tenderId, item, portal, candidates, exclusion);
 
-  // Hybrid Keyword + Semantic Matching across tracks
-  const { matchedTracks, matchedKeywords, matchScore, semanticScore } = matchTracks(item, activeTracks);
+  // Hybrid Keyword + Semantic Matching across tracks, once per profile (P-2b): the listing is kept when any profile
+  // matches, and only the profiles that matched get it. The first match leads the shared columns.
+  const profileMatches = matchListingForProfiles(item, activeTracks);
+  const lead = profileMatches[0];
+  const matchedTracks = lead?.matchedTracks ?? [];
+  const matchedKeywords = lead?.matchedKeywords ?? [];
+  const matchScore = lead?.matchScore ?? 0;
+  const semanticScore = lead?.semanticScore;
 
   // 2. No track matched from the listing text: check cross-portal canonical match first so
   //    agency listings matching a statutory (ready or awaiting_scope) tender merge instead of
@@ -206,6 +209,7 @@ export async function processAndSaveTender(
           domain_tracks: matchedTracks,
           matched_keywords: matchedKeywords,
           match_score: matchScore,
+          profile_matches: profileMatches,
           semantic_score: semanticScore ?? 0,
           embedding: tenderEmbeddingBuf,
           closing_date: item.closingDate || null,
@@ -297,13 +301,9 @@ export async function processAndSaveTender(
     .filter(Boolean)
     .join(' ')
     .slice(0, 3000);
-  let finalTracks = matchedTracks;
-  let finalKeywords = matchedKeywords;
-  if (scopeText) {
-    const rescored = applyDocumentScopeToTracks({ matchedTracks, matchedKeywords }, item, scopeText, activeTracks);
-    finalTracks = rescored.tracks;
-    finalKeywords = rescored.keywords;
-  }
+  const finalMatches = rescoreProfileMatches(profileMatches, item, scopeText, activeTracks);
+  const finalTracks = finalMatches[0]?.matchedTracks ?? matchedTracks;
+  const finalKeywords = finalMatches[0]?.matchedKeywords ?? matchedKeywords;
 
   const rejectOpts = { staged: runUpfront, hadDossiers: upfront.dossiers.length > 0 };
 
@@ -396,6 +396,7 @@ export async function processAndSaveTender(
         domain_tracks: finalTracks,
         matched_keywords: finalKeywords,
         match_score: matchScore,
+        profile_matches: finalMatches,
         semantic_score: semanticScore ?? 0,
         embedding: embeddingBuf,
         closing_date: item.closingDate || null,
