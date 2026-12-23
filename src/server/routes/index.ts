@@ -7,15 +7,19 @@ import { createTracksRouter, createKpisRouter, createCorrigendaRouter } from './
 import { createScanRouter } from './scan.routes.js';
 import { createSystemRouter } from './system.routes.js';
 import { createFirmVaultRouter } from './firmVault.routes.js';
+import { createFirmProjectsRouter } from './firmProjects.routes.js';
 import { createFirmPersonnelRouter } from './firmPersonnel.routes.js';
 import { createTenderRequirementsRouter } from './tenderRequirements.routes.js';
 import { createProposalsRouter } from './proposals.routes.js';
 import { createProposalDraftActionsRouter } from './proposalDraftActionsRoutes.js';
 import { createAlertsRouter } from './alerts.routes.js';
 import { createFitScorecardRouter } from './fitScorecard.routes.js';
+import { profileRequestContext } from './profileRequest.js';
 
 export function createApiRouter(ctx: RuntimeContext = getDefaultRuntimeContext()): Router {
   const router = Router();
+
+  router.use(profileRequestContext());
 
   router.use('/tenders', createTendersRouter(ctx));
   router.use('/portals', createPortalsRouter(ctx));
@@ -24,6 +28,7 @@ export function createApiRouter(ctx: RuntimeContext = getDefaultRuntimeContext()
   router.use('/corrigenda', createCorrigendaRouter());
   router.use('/alerts', createAlertsRouter(ctx));
   router.use('/scan', createScanRouter(ctx));
+  router.use('/vault/projects', createFirmProjectsRouter());
   router.use('/vault', createFirmVaultRouter());
   router.use('/personnel', createFirmPersonnelRouter());
   router.use('/compliance', createTenderRequirementsRouter());

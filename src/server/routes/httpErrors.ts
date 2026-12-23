@@ -8,6 +8,8 @@ export type ApiErrorCode =
   | 'FORBIDDEN'
   | 'UNPROCESSABLE_ENTITY'
   | 'SERVICE_UNAVAILABLE'
+  | 'PROFILE_REQUIRED'
+  | 'PROFILE_UNKNOWN'
   | 'INTERNAL_ERROR';
 
 /** Field-level validation failure descriptor included in `details`. */

@@ -8,7 +8,7 @@ import type { Migration } from './migrations.js';
  */
 export const REQUIREMENTS_MIGRATIONS: readonly Migration[] = [
   {
-    version: 33,
+    version: 34,
     name: 'tender_requirements',
     up: database => {
       database.exec(`
