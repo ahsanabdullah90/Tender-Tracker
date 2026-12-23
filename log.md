@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T16:47:23Z release Claude `2026-12-23-1646-claude-merging-p-4a`: merging p-4a (branch merge-lock)
 - 2026-12-23T16:46:51Z release Claude `2026-12-23-0957-claude-p-4a-per-profile-m-r-and-25m-rul`: P-4a per-profile M&R and 25M rules, fit spend warning, P2D-1/P2D-2 (branch w2/p-4a) (merged into main)
 - 2026-12-23T16:46:35Z claim Claude `2026-12-23-1646-claude-merging-p-4a`: merging p-4a (branch merge-lock) [main-merge]
 - 2026-12-23T16:33:55Z claim Claude `2026-12-23-1633-claude-p-2e-a-tender-that-stops-matchin`: P-2e a tender that stops matching a profile drops that profile's untouched row (P3R-5, P4A-3) (branch w1/p-2e) [src/server/db/repositories/trackRescoreRepo.ts, src/server/db/repositories/profileStateRepo.ts, tests/db/profile-p2e.test.ts]
