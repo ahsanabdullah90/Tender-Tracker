@@ -90,6 +90,7 @@ describe('a tender that stops matching a profile (P-2e)', () => {
   it('a hidden tender nobody holds gives the matching profile a row when it is released (P2E-2)', () => {
     const NOBODY = T('nobody-holds');
     addTender(NOBODY, 'p2etwo hidden with no holder', 'awaiting_scope');
+    db.prepare('DELETE FROM tender_profile_state WHERE tender_id = ?').run(NOBODY); // the insert trigger gave Profile 1 a row
     expect(holders(NOBODY)).toEqual([]);
     const match = { profileId: P2, matchedTracks: ['P2E two'], matchedKeywords: ['p2etwo'], matchScore: 40 };
     expect(setTenderTracksAndRelease(NOBODY, ['P2E two'], ['p2etwo'], 40, [match])).toBe(true);
