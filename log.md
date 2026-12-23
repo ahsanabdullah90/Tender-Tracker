@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-23T17:06:37Z release Claude `2026-12-23-1633-claude-p-2e-a-tender-that-stops-matchin`: P-2e a tender that stops matching a profile drops that profile's untouched row (P3R-5, P4A-3) (branch w1/p-2e) (merged into main)
 - 2026-12-23T17:06:16Z claim Claude `2026-12-23-1706-claude-merge-lock-for-p-2e`: merge lock for P-2e (branch merge-lock) [main-merge]
 - 2026-12-23T16:47:23Z release Claude `2026-12-23-1646-claude-merging-p-4a`: merging p-4a (branch merge-lock)
 - 2026-12-23T16:46:51Z release Claude `2026-12-23-0957-claude-p-4a-per-profile-m-r-and-25m-rul`: P-4a per-profile M&R and 25M rules, fit spend warning, P2D-1/P2D-2 (branch w2/p-4a) (merged into main)
