@@ -480,6 +480,18 @@ The AI tender fit check (`MATCH-10`). `PUT` body `{profile?}`: the line-of-work 
 
 Returns aggregated Phase 4 AI token consumption, prefix-cache hit rates, and estimated USD spend from `ai_usage_logs` (`?days=30`, `1..365`), along with `dailySpendCapUsd`, `dailyCappedSpendUsd` (today's spend without Claude, which the cap counts), `offPeakBatchOnly`, `autoPrepareOnTrack`, `isOffPeakNow`, `processingWindowMode`, `processingWindows`, `isProcessingWindowOpen`, and `nextProcessingWindowLabel`.
 
+### `GET /api/ai/fit-spend`
+
+Each profile's AI fit-check spend today (Pakistan date) from `ai_usage_logs.profile_id`, with a warning flag over $1 a day (P-4a). It only reports and never stops a check. Response: `{ "date", "warningUsd": 1, "activeProfileId", "profiles": [{ "profileId", "profileName", "todayUsd", "overWarning" }] }`.
+
+### `GET /api/profile-rules`
+
+The active profile's own exclusion rules (P-4a, `X-Profile-Id`): `{ "profileId", "rules": { "excludeRepairMaintenance": true, "minTenderValuePkr": 25000000 } }`. An unset rule is the default, so Profile 1 behaves as before.
+
+### `PUT /api/profile-rules`
+
+Saves the active profile's rules; only the fields sent change. **Request Body**: `{ "excludeRepairMaintenance"?: boolean, "minTenderValuePkr"?: integer 0..1e12 }` (`0` turns the value rule off). Returns `{ success, profileId, rules, message }`. The rules apply to new listings and the next retention clean-up; a listing goes to Filtered out only when every profile excludes it.
+
 ### `POST /api/ai/models`
 
 Lists model IDs from `<baseUrl>/models` with the connection's saved key (`SEC-5` SSRF check on an overridden `baseUrl`).

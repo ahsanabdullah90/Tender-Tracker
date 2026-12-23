@@ -2,7 +2,7 @@
 import { AlertTriangle } from 'lucide-react';
 import { useFitSpendReport } from '../sources/FitSpendSection';
 
-export function FitSpendBanner() {
+export function FitSpendBanner({ className = 'mb-3' }: { className?: string }) {
   const report = useFitSpendReport();
   const mine = report?.profiles.find(p => p.profileId === report.activeProfileId);
   if (!report || !mine?.overWarning) return null;
@@ -10,7 +10,7 @@ export function FitSpendBanner() {
     <div
       role="status"
       data-testid="fit-spend-banner"
-      className="mb-3 flex items-center gap-2 rounded-lg bg-warn-soft px-3 py-2 text-xs text-warn"
+      className={`${className} flex items-center gap-2 rounded-lg bg-warn-soft px-3 py-2 text-xs text-warn`}
     >
       <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
       <span>

@@ -31,7 +31,6 @@ import {
   SPLIT_GRID_CLASS,
   SPLIT_PANE_CLASS
 } from './inbox/InboxStates';
-import { FitSpendBanner } from './inbox/FitSpendBanner';
 import { BulkConfirmDialog, useInboxBulkActions } from './inbox/InboxBulkActions';
 import { PassConfirmModal } from './pipeline/PassConfirmModal';
 import { useInboxKeyboard } from './inbox/useInboxKeyboard';
@@ -419,7 +418,6 @@ export function InboxScreen(props: InboxScreenProps) {
       ) : (
         <div className={SPLIT_GRID_CLASS}>
           <Panel testId="tender-list-pane" className={`overflow-y-auto ${SPLIT_PANE_CLASS}`}>
-            <FitSpendBanner />
             {hiddenClosedTenders.length > 0 && !showClosedTenders && (
               <HiddenClosedBanner
                 count={hiddenClosedTenders.length}
