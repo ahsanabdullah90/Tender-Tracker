@@ -82,7 +82,9 @@ export function BackfillPanel({
           disabled={busy || !preview || preview.matching_listings === 0}
           onClick={() => void answer('apply')}
         >
-          {preview && preview.matching_listings > 0 ? `Take up ${preview.matching_listings} old tenders` : 'Take up old tenders'}
+          {preview && preview.matching_listings > 0
+            ? `Take up ${preview.matching_listings} old tenders`
+            : 'Take up old tenders'}
         </Button>
         <Button disabled={busy} onClick={() => void answer('skip')}>
           Not now
