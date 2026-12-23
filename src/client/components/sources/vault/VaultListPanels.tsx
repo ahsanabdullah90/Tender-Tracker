@@ -18,6 +18,9 @@ export interface CompaniesPanelProps {
   onSelect: (id: string) => void;
   onEdit: (company: CompanyProfile) => void;
   onDelete: (company: CompanyProfile) => void;
+  /** The other profiles a JV partner can also be used in (P-4b); empty with one profile. */
+  otherProfiles?: Array<{ id: string; name: string }>;
+  onShare?: (company: CompanyProfile, profileId: string) => void;
 }
 
 export function CompaniesPanel({
@@ -27,7 +30,9 @@ export function CompaniesPanel({
   onAdd,
   onSelect,
   onEdit,
-  onDelete
+  onDelete,
+  otherProfiles = [],
+  onShare
 }: CompaniesPanelProps) {
   return (
     <Panel className="p-4 space-y-3">
@@ -110,6 +115,13 @@ export function CompaniesPanel({
                 <Trash2 className="h-3 w-3" />
               </button>
             </div>
+            {c.firm_role === 'jv_partner' &&
+              onShare &&
+              otherProfiles.map(p => (
+                <Button key={p.id} size="sm" variant="ghost" onClick={() => onShare(c, p.id)}>
+                  Also use in {p.name}
+                </Button>
+              ))}
           </div>
         ))}
       </div>

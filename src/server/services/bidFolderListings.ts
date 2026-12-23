@@ -7,10 +7,17 @@
 import fs from 'fs';
 import path from 'path';
 import type { Tender } from '../../shared/types.js';
-import type { BidFolderCandidate, BidFolderProblem } from '../../shared/bidFolderTypes.js';
+import type {
+  BidFolderCandidate,
+  BidFolderProblem,
+  BidFolderStatus,
+  BidFolderSummary
+} from '../../shared/bidFolderTypes.js';
 import { isStrongNormalizedReference, normalizeReferenceNo } from '../domain/referenceNo.js';
 import { STAGE_FOLDERS, stageOfFolder } from '../domain/bidFolderStages.js';
 import {
+  countOwnFiles,
+  findMarkedFolders,
   markerListings,
   readMarker,
   scanMarkedFolders,
@@ -18,7 +25,7 @@ import {
   writeMarker,
   type MarkedFolder
 } from './bidFolderFs.js';
-import { listingOf } from './bidFolderCopy.js';
+import { BID_DOCS_SUBFOLDER, BID_PORTAL_SHORTCUT, listingOf } from './bidFolderCopy.js';
 
 type GetTender = (id: string) => Tender | null;
 
@@ -173,6 +180,37 @@ export function listUnlinkedFolderNames(root: string): string[] {
       )
       .filter(Boolean);
   });
+}
+
+/** The Settings and Tasks summary: folder count, bids still to be made, errors and folders needing attention. */
+export function summarizeFolders(
+  settings: BidFolderSummary['settings'],
+  errors: BidFolderStatus[],
+  pending: number
+): BidFolderSummary {
+  const problems = settings.enabled && settings.rootExists ? findFolderProblems(settings.root) : null;
+  return {
+    settings,
+    folders: settings.enabled ? new Set(findMarkedFolders(settings.root).values()).size : 0,
+    pending,
+    errors,
+    misplaced: problems?.misplaced ?? [],
+    duplicates: problems?.duplicates ?? []
+  };
+}
+
+/** What the bid's status shows about its folder: the operator's own files, shared listings and a same-opportunity hint. */
+export function folderDetails(
+  root: string,
+  folder: string,
+  tenderId: string,
+  tender: Tender | null
+): Pick<BidFolderStatus, 'ownFiles' | 'sharedWith' | 'suggestion'> {
+  return {
+    ownFiles: countOwnFiles(folder, BID_DOCS_SUBFOLDER, BID_PORTAL_SHORTCUT),
+    sharedWith: otherListingIds(folder, tenderId).length,
+    suggestion: tender ? suggestSameOpportunity(root, tender, folder) : null
+  };
 }
 
 /** Folders not directly inside a stage folder, and folders carrying a tender id another folder also carries. */

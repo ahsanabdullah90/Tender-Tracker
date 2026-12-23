@@ -52,12 +52,20 @@ describe('OneDrive sync with profiles (P-5)', () => {
       "INSERT OR REPLACE INTO app_settings (key, value) VALUES ('bid_folders_root', 'D:\\Pushed\\Root')"
     ).run();
 
+    // The other PC's per-profile folder keys: one this PC also has, one only the snapshot has.
+    db.prepare(
+      "INSERT INTO app_settings (key, value) VALUES ('bid_folders_root:profile-2-p5s', 'D:\\Pushed\\P2')"
+    ).run();
+    db.prepare("INSERT INTO app_settings (key, value) VALUES ('bid_folders_enabled:profile-2-p5s', 'true')").run();
+
     await request(app).post('/api/sync/onedrive/push').expect(200);
 
     // After the Push: Profile 2 and its work disappear locally and this PC's folder key changes.
     db.prepare('DELETE FROM profiles WHERE id = ?').run(P2);
     db.prepare("DELETE FROM app_settings WHERE key = 'ai_fit_profile:profile-2-p5s'").run();
     db.prepare("INSERT OR REPLACE INTO app_settings (key, value) VALUES ('bid_folders_root', 'E:\\This\\Pc')").run();
+    db.prepare("UPDATE app_settings SET value = 'E:\\This\\P2' WHERE key = 'bid_folders_root:profile-2-p5s'").run();
+    db.prepare("DELETE FROM app_settings WHERE key = 'bid_folders_enabled:profile-2-p5s'").run();
 
     const pulled = await request(app).post('/api/sync/onedrive/pull').send({ force: true }).expect(200);
     expect(pulled.body.success).toBe(true);
@@ -73,6 +81,8 @@ describe('OneDrive sync with profiles (P-5)', () => {
     ).toEqual({ stage: 'Under Review', is_starred: 1, notes: 'profile 2 note' });
     expect(setting('ai_fit_profile:profile-2-p5s')).toBe('Roads only'); // per-profile settings travel
     expect(setting('bid_folders_root')).toBe('E:\\This\\Pc'); // machine-local keys stay on this PC
+    expect(setting('bid_folders_root:profile-2-p5s')).toBe('E:\\This\\P2'); // so do a profile's own folder keys
+    expect(setting('bid_folders_enabled:profile-2-p5s')).toBeNull(); // and the other PC's switch does not arrive
   });
 
   it('a star or stage change in a profile counts as a local change, so Pull asks before replacing it', async () => {

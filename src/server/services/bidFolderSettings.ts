@@ -6,6 +6,8 @@
 import path from 'path';
 import type { BidFolderSettings } from '../../shared/bidFolderTypes.js';
 import { getAppSetting, setAppSetting } from '../db/repositories/appSettingsRepo.js';
+import { currentProfileId } from '../db/profileContext.js';
+import { getDefaultProfileId, listProfiles } from '../db/repositories/profilesRepo.js';
 import { STAGE_FOLDERS } from '../domain/bidFolderStages.js';
 import { isDirectory, stageDir } from './bidFolderFs.js';
 
@@ -19,6 +21,26 @@ export const BID_FOLDER_SETTING_KEYS = {
   markersCleaned: 'bid_folders_markers_cleaned'
 } as const;
 
+/**
+ * Each profile keeps its own bid folder settings and bookkeeping (P-4b). The default profile keeps the bare keys it
+ * always had; any other profile uses `<key>:<profile id>`. Both are machine-local (`machineSecretsRepo.ts`).
+ */
+export function isDefaultProfileActive(): boolean {
+  return currentProfileId() === getDefaultProfileId();
+}
+
+export function bidFolderSettingKey(key: string): string {
+  return isDefaultProfileActive() ? key : `${key}:${currentProfileId()}`;
+}
+
+export function getBidFolderSetting(key: string): string | null {
+  return getAppSetting(bidFolderSettingKey(key));
+}
+
+export function setBidFolderSetting(key: string, value: string | null): void {
+  setAppSetting(bidFolderSettingKey(key), value);
+}
+
 /** The operator's OneDrive folder from the environment, or empty when OneDrive is not installed. */
 export function oneDriveRoot(): string {
   return process.env.OneDrive || process.env.OneDriveConsumer || process.env.OneDriveCommercial || '';
@@ -29,12 +51,48 @@ function defaultBidFolderRoot(): string {
   const oneDrive = oneDriveRoot();
   return oneDrive ? path.join(oneDrive, 'DNK Work', 'Opportunities') : '';
 }
+const comparable = (p: string) =>
+  path
+    .resolve(p)
+    .replace(/[\\/]+$/, '')
+    .toLowerCase();
+
+/**
+ * Two profiles must not share bid folders (P4B-2): their sweeps would move each other's folders. A new location is
+ * refused when it equals, sits inside, or contains the location another profile uses.
+ */
+function assertRootNotShared(root: string): void {
+  const mine = comparable(root);
+  const active = currentProfileId();
+  const defaultId = getDefaultProfileId();
+  for (const profile of listProfiles()) {
+    if (profile.id === active) continue;
+    const other =
+      getAppSetting(
+        profile.id === defaultId ? BID_FOLDER_SETTING_KEYS.root : `${BID_FOLDER_SETTING_KEYS.root}:${profile.id}`
+      ) || (profile.id === defaultId ? defaultBidFolderRoot() : '');
+    if (!other) continue;
+    const theirs = comparable(other);
+    const inside = (a: string, b: string) => a === b || a.startsWith(`${b}${path.sep}`);
+    if (inside(mine, theirs) || inside(theirs, mine)) {
+      throw Object.assign(
+        new Error(
+          `That folder overlaps the bid folder location of the profile "${profile.name}". Pick a separate folder.`
+        ),
+        { statusCode: 400 }
+      );
+    }
+  }
+}
+
 export function getBidFolderSettings(): BidFolderSettings {
-  const root = getAppSetting(BID_FOLDER_SETTING_KEYS.root) || defaultBidFolderRoot();
+  // Another profile never inherits the default location: its folders stay off until its own folder is set.
+  const root =
+    getBidFolderSetting(BID_FOLDER_SETTING_KEYS.root) || (isDefaultProfileActive() ? defaultBidFolderRoot() : '');
   const rootExists = Boolean(root) && isDirectory(root);
   const missingStageFolders = rootExists ? STAGE_FOLDERS.filter(stage => !stageDir(root, stage)) : [];
   return {
-    enabled: getAppSetting(BID_FOLDER_SETTING_KEYS.enabled) === 'true',
+    enabled: getBidFolderSetting(BID_FOLDER_SETTING_KEYS.enabled) === 'true',
     root,
     rootExists,
     missingStageFolders
@@ -42,14 +100,19 @@ export function getBidFolderSettings(): BidFolderSettings {
 }
 
 export function saveBidFolderSettings(update: { enabled?: boolean; root?: string }): void {
-  if (update.enabled !== undefined) setAppSetting(BID_FOLDER_SETTING_KEYS.enabled, update.enabled ? 'true' : 'false');
-  if (update.root !== undefined) setAppSetting(BID_FOLDER_SETTING_KEYS.root, update.root.trim() || null);
+  if (update.enabled !== undefined)
+    setBidFolderSetting(BID_FOLDER_SETTING_KEYS.enabled, update.enabled ? 'true' : 'false');
+  if (update.root !== undefined) {
+    const root = update.root.trim();
+    if (root) assertRootNotShared(root);
+    setBidFolderSetting(BID_FOLDER_SETTING_KEYS.root, root || null);
+  }
 }
 
 /** Reads a JSON app setting, falling back when it is missing or was edited into something unreadable. */
 export function readJsonSetting<T>(key: string, fallback: T, valid: (value: unknown) => boolean): T {
   try {
-    const parsed = JSON.parse(getAppSetting(key) || 'null') as unknown;
+    const parsed = JSON.parse(getBidFolderSetting(key) || 'null') as unknown;
     return parsed !== null && valid(parsed) ? (parsed as T) : fallback;
   } catch {
     /* corrupt setting; start over */
@@ -58,7 +121,7 @@ export function readJsonSetting<T>(key: string, fallback: T, valid: (value: unkn
 }
 
 export function writeJsonSetting(key: string, value: unknown, empty: boolean): void {
-  setAppSetting(key, empty ? null : JSON.stringify(value));
+  setBidFolderSetting(key, empty ? null : JSON.stringify(value));
 }
 
 const isStringList = (v: unknown) => Array.isArray(v) && v.every(x => typeof x === 'string');
