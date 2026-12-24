@@ -128,6 +128,29 @@ describe('Compliance matrix routes (S1)', () => {
     await request(app).post(`/api/compliance/tender/${TENDER}/extract`).send({});
     expect(ai.calls).toBe(callsAfterSecond);
   });
+  it('keeps every old line when a later answer is cut off, and does not cache that reading', async () => {
+    const page = (n: number) => `[RFP.pdf p.${n}]\n${'The bidder shall comply with the requirement. '.repeat(100)}`;
+    ai.corpus = { fingerprint: 'fp-cut', text: Array.from({ length: 15 }, (_, i) => page(i + 1)).join('\n\n') };
+    ai.replies = [AI_ANSWER, AI_ANSWER, AI_ANSWER];
+    const first = await request(app).post(`/api/compliance/tender/${TENDER}/extract`).send({});
+    expect(first.body.reading.complete).toBe(true);
+    const lines = first.body.rows.length;
+
+    // Every answer stops half way: nothing can be read, so nothing is replaced.
+    const cut = AI_ANSWER.slice(0, AI_ANSWER.length / 2);
+    ai.replies = [cut, cut, cut];
+    await request(app).post(`/api/compliance/tender/${TENDER}/extract`).send({ force: true }).expect(422);
+    expect(listTenderRequirements(TENDER)).toHaveLength(lines);
+
+    // One good part and the rest cut off: incomplete, shown as such, and the old lines stay.
+    const one = JSON.stringify({
+      requirements: [{ text: 'Valid NTN registration certificate', citation: '[RFP.pdf p.4]' }]
+    });
+    ai.replies = [one, cut, cut];
+    const second = await request(app).post(`/api/compliance/tender/${TENDER}/extract`).send({ force: true });
+    expect(second.body.reading).toMatchObject({ complete: false, parts_read: 1 });
+    expect(second.body.rows).toHaveLength(lines);
+  });
   it('keeps the operator status and hand-added lines when the RFP is read again', async () => {
     await request(app).post(`/api/compliance/tender/${TENDER}/extract`).send({});
     const rows = listTenderRequirements(TENDER);

@@ -12,7 +12,8 @@ const TARGETS: Partial<Record<HealthSectionId, { label: string; section: Section
   backup: { label: 'Open backups', section: 'settings', subTab: 'storage' },
   sync: { label: 'Open OneDrive sync', section: 'settings', subTab: 'onedrive' },
   database: { label: 'Open backups', section: 'settings', subTab: 'storage' },
-  clients: { label: 'Open Portals page', section: 'portals' }
+  clients: { label: 'Open Portals page', section: 'portals' },
+  restore: { label: 'Open backups', section: 'settings', subTab: 'storage' }
 };
 
 export function HealthSectionCard({

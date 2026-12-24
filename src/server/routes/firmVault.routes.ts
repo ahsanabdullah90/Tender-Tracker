@@ -41,6 +41,7 @@ import { ingestKnowledgeDocument, removeKnowledgeDocument, retrieveTopChunks } f
 import { extractCardsFromVaultDocument } from '../services/vaultCardExtractor.js';
 import { defaultVaultFolder } from '../services/vaultBulkImport.js';
 import { registerVaultImportRoutes } from './firmVaultImportRoutes.js';
+import { registerFirmFactRoutes } from './firmFactsRoutes.js';
 import { evaluateVaultReadiness } from '../domain/vaultReadiness.js';
 import { ENTITY_TYPES, FIRM_ROLES, KNOWLEDGE_CARD_TYPES, VAULT_DOCUMENT_KINDS } from '../../shared/types.js';
 import { collectRegistrationExpiryWarnings, DEFAULT_EXPIRY_WARNING_DAYS } from '../../shared/vaultExpiry.js';
@@ -205,6 +206,7 @@ export function createFirmVaultRouter(): Router {
   });
 
   registerVaultImportRoutes(router);
+  registerFirmFactRoutes(router);
 
   router.post('/companies', validateBody(upsertCompanySchema), (req: Request, res: Response) => {
     const body = getValidatedBody<InferSchema<typeof upsertCompanySchema>>(res, req);

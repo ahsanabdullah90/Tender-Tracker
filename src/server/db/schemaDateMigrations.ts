@@ -3,7 +3,7 @@ import type { Migration } from './migrations.js';
 /** Schema migration for UP-6: the closing date each source gave for a tender. */
 export const DATE_MIGRATIONS: readonly Migration[] = [
   {
-    version: 42,
+    version: 43,
     name: 'tender_date_readings',
     up: database => {
       database.exec(`

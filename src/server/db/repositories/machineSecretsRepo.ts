@@ -25,6 +25,7 @@ const MACHINE_LOCAL_SETTING_KEYS: readonly string[] = [
   'bid_folders_stages',
   'bid_folders_markers_cleaned',
   'health_notice_day',
+  'health_restore_drill',
   'app_auto_start_enabled',
   'app_auto_start_time',
   'app_auto_close_enabled',
@@ -157,6 +158,8 @@ export function getSyncSnapshotStats(database: Database.Database = db): SyncSnap
         { ts: string | null } | undefined
     )?.ts,
     (database.prepare('SELECT MAX(updated_at) AS ts FROM tenders').get() as { ts: string | null } | undefined)?.ts,
+    // A fact typed into the register is a local change too (EX-1a).
+    (database.prepare('SELECT MAX(updated_at) AS ts FROM firm_facts').get() as { ts: string | null } | undefined)?.ts,
     // A star, note or stage change is written to the profile's state row, not to `tenders` (P-5): count it as a local change.
     (
       database.prepare('SELECT MAX(updated_at) AS ts FROM tender_profile_state').get() as

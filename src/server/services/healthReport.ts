@@ -29,6 +29,7 @@ import { reportIgnoredError } from '../../shared/errors.js';
 import { SYNC_LAST_PULL_AT_KEY, SYNC_LAST_PUSH_AT_KEY } from './onedriveSync.js';
 import { buildPortalActivity } from './portalWatch.js';
 import { readLastCrash } from './crashGuard.js';
+import { readRestoreDrill } from './restoreDrill.js';
 
 /**
  * UP-2: gathers the facts behind the Health page, runs the once-a-day database check and hands the tray at most one
@@ -129,7 +130,8 @@ export function buildHealthReport(nowMs: number = Date.now()): HealthReport {
     disk: readDisk(),
     quickCheck: readQuickCheck(),
     lastCrash: readLastCrash(),
-    clients: readClients(nowMs)
+    clients: readClients(nowMs),
+    restoreDrill: readRestoreDrill()
   });
 }
 
