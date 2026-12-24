@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T22:08:05Z claim Claude `2026-12-24-2208-claude-merging-up-3b`: merging UP-3b (branch merge-lock) [main-merge]
 - 2026-12-24T22:07:17Z release Claude `2026-12-24-2158-claude-merging-ex-4a`: merging EX-4a (branch merge-lock)
 - 2026-12-24T22:06:41Z release Claude `2026-12-24-2027-claude-ex-4a-buyer-list-found-via-promp`: EX-4a buyer list, found-via prompt, quiet-buyer alert (stacked on w2/up-3) (branch w2/ex-4a) (merged into main)
 - 2026-12-24T21:58:27Z claim Claude `2026-12-24-2158-claude-merging-ex-4a`: merging EX-4a (branch merge-lock) [main-merge]
