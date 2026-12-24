@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T19:05:45Z release Claude `2026-12-24-1905-claude-merge-lock-for-ci-a`: merge lock for CI-A (branch merge-lock)
 - 2026-12-24T19:05:31Z release Claude `2026-12-24-1441-claude-ci-a-studio-per-profile-checklis`: CI-A: Studio per profile (checklist, milestones, proposals, chat) (branch w1/ci-a) (merged into main)
 - 2026-12-24T19:05:18Z claim Claude `2026-12-24-1905-claude-merge-lock-for-ci-a`: merge lock for CI-A (branch merge-lock) [main-merge]
 - 2026-12-24T18:55:39Z release Claude `2026-12-24-1854-claude-merge-lock-for-ci-a`: merge lock for CI-A (branch merge-lock)
