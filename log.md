@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T21:56:16Z claim Claude `2026-12-24-2156-claude-ex-4b-navttc-own-site-as-a-porta`: EX-4b: NAVTTC own site as a portal, two-week trial (branch w2/ex-4b) [src/server/domain/portalList.ts, src/server/scrapers/adapters/navttcAdapter.ts, src/server/scrapers/adapters/registry.ts, tests/scraper/navttc-adapter.test.ts, tests/scraper/portal-contracts.test.ts, tests/scraper/healer-rules.test.ts, tests/unit/docs-consistency.test.ts, tests/fixtures/portals/navttc, docs/05-portals-and-scraping.md]
 - 2026-12-24T21:56:04Z release Claude `2026-12-24-2136-claude-ex-4b-navttc-own-site-as-a-porta`: EX-4b: NAVTTC own site as a portal, two-week trial (branch w2/ex-4b)
 - 2026-12-24T21:55:43Z release Claude `2026-12-24-2149-claude-merging-up-7`: merging UP-7 (branch merge-lock)
 - 2026-12-24T21:55:29Z release Claude `2026-12-24-2139-claude-up-7-end-to-end-journey-test-aga`: UP-7: end-to-end journey test against the built app (branch w3/up-7) (merged into main)

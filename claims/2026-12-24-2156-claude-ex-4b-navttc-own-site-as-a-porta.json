@@ -1,0 +1,24 @@
+{
+  "id": "2026-12-24-2156-claude-ex-4b-navttc-own-site-as-a-porta",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "EX-4b: NAVTTC own site as a portal, two-week trial",
+  "branch": "w2/ex-4b",
+  "worktree": ".worktrees/w2-ex4b",
+  "areas": [
+    "src/server/domain/portalList.ts",
+    "src/server/scrapers/adapters/navttcAdapter.ts",
+    "src/server/scrapers/adapters/registry.ts",
+    "tests/scraper/navttc-adapter.test.ts",
+    "tests/scraper/portal-contracts.test.ts",
+    "tests/scraper/healer-rules.test.ts",
+    "tests/unit/docs-consistency.test.ts",
+    "tests/fixtures/portals/navttc",
+    "docs/05-portals-and-scraping.md"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-24T21:56:11Z",
+  "heartbeatAt": "2026-12-24T21:56:11Z",
+  "link": "",
+  "takenOverFrom": null
+}
