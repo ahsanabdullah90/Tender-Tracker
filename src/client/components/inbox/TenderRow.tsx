@@ -4,7 +4,7 @@ import { Bookmark, Sparkles } from 'lucide-react';
 import { Tender } from '../../../shared/types';
 import { Chip, DeadlineChip, DocStatusChip, ScoreMeter } from '../../ui';
 import { asList, isSemanticKeyword } from '../../utils/format';
-import { getTenderDocProcessingState } from './Detail';
+import { getTenderDocProcessingState } from './detailHelpers';
 import { FitRowChips } from './FitInfo';
 import { EligibilityChip } from './EligibilityInfo';
 import { AlsoInTag } from '../shell/profile/AlsoInTag';

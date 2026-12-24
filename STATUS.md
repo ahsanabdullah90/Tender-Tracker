@@ -16,6 +16,7 @@ Last updated: 2026-12-21 (version 1.9.0)
 - **Agent work board:** every coding agent claims its folders before editing; two agents cannot hold the same files; mirrored to the Notion "Agents at work" table (`docs/11`).
 
 ## Planned
+- **CI-C (File splits and bundle, 24 Dec):** on branch `w3/ci-c`: five near-limit files split and the start-up bundle cut from 627 kB to about 455 kB; the `types.ts` split waits for CI-A.
 - **P-5 (Backup, sync and docs, 23 Dec):** merged 2026-12-23: tests show a backup or OneDrive snapshot with two profiles comes back whole and an old backup lands as Profile 1; a Pull now asks before replacing a star or stage change made in a profile; the old per-tender columns can be dropped no earlier than 2027-01-22 (30 days after both PCs run Profiles), nothing dropped now.
 - **P-4b (Companies and bid folder per profile, 23 Dec):** merged into `main` 2026-12-23 (firms, Vault records and bid folders per profile; no schema change), with the Vault "Also use in <profile>" button for JV partners. Live after the next restart.
 - **P-4a (Per-profile rules and spend, 23 Dec):** merged into `main` 2026-12-23: each profile has its own "leave out repair works" and value floor (Keywords tab), keyword groups, history, Track/Pass log and learned priority are each profile's own, and AI fit-check spend is shown per profile with a $1 a day warning (never stops anything). P-4b (companies and bid folder per profile) follows.
