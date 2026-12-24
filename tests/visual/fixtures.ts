@@ -78,6 +78,86 @@ const CORRIGENDA = [
   }
 ];
 
+/** The qualify page of the first pipeline tender (EX-1b), made up. */
+const QUALIFY_REPORT = {
+  tender_id: 'qualify',
+  team: ['Example Assessments'],
+  conditions: [
+    {
+      id: 'q1',
+      text: 'The firm must be in business for at least 5 years.',
+      source: 'RFP.pdf p.4',
+      result: 'pass',
+      note: 'Needs at least 5 years; proven 9 years, recorded 9 years.',
+      claims: []
+    },
+    {
+      id: 'q2',
+      text: 'Average annual turnover of at least PKR 200 million.',
+      source: 'RFP.pdf p.4',
+      result: 'fail',
+      note: 'Needs at least PKR 200,000,000; nothing has proof on file, recorded PKR 80,000,000.',
+      claims: []
+    }
+  ],
+  criteria: [
+    {
+      id: 'q3',
+      text: 'Similar assignments completed in the last five years',
+      source: 'RFP.pdf p.9',
+      scoring: 'counted',
+      max: 20,
+      strict: 8,
+      accepted: 12,
+      strict_band: '2 projects = 8 marks',
+      accepted_band: '3 projects = 12 marks',
+      next: '1 project more gives 12 marks',
+      flags: ['This line has both bands and a per-item rule; check which the client uses.'],
+      claims: [
+        {
+          company: 'Example Assessments',
+          label: 'Student assessment services',
+          value: 'PKR 60,000,000',
+          proof: 'Completion certificate',
+          page: null,
+          counts_strict: true,
+          counts_accepted: true,
+          tests: [{ name: 'Finished', ok: true }]
+        }
+      ]
+    },
+    {
+      id: 'q4',
+      text: 'Approach and methodology',
+      source: 'RFP.pdf p.10',
+      scoring: 'judged',
+      max: 40,
+      strict: null,
+      accepted: null,
+      strict_band: '',
+      accepted_band: '',
+      next: null,
+      flags: [],
+      claims: []
+    }
+  ],
+  totals: {
+    marks: 60,
+    counted: 20,
+    judged: 40,
+    unset: 0,
+    unchecked: 0,
+    strict: 8,
+    accepted: 12,
+    judged_share: 67
+  },
+  pass_mark: { marks: 42, from: 'Pass mark 70%' },
+  verdict: 'partner',
+  reasons: ['Not met: Average annual turnover of at least PKR 200 million.'],
+  questions: ['Similar assignments: no band covers between 4 and 5 projects.'],
+  earlier_lines: 0
+};
+
 const HEALTH_REPORT = {
   generatedAt: new Date(NOW).toISOString(),
   overall: 'danger',
@@ -169,6 +249,7 @@ export async function mockApi(page: Page) {
     if (p === '/api/vault/warnings') return json({ expiringStatutoryCards: [] });
     if (p === '/api/vault/companies' || p === '/api/vault/documents' || p === '/api/vault/cards') return json([]);
     if (p === '/api/backups') return json([]);
+    if (p.endsWith('/qualify')) return json(QUALIFY_REPORT);
     if (p === '/api/storage') {
       return json({
         total_bytes: 52_428_800,

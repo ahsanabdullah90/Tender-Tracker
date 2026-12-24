@@ -84,7 +84,7 @@ export function standing(value: number, unit: FactUnit, rules: ScoreRules, mode:
   }
   const points = bandFor(value, rules.bands, mode)?.points ?? 0;
   // "Over 10" is reached at 11 for a count, and just past 10 for an amount.
-  const reached = (b: MarkingBand) => (b.min as number) + (b.min_excluded && COUNTS.includes(unit) ? 1 : 0);
+  const reached = (b: MarkingBand) => (b.min as number) + (b.min_excluded && COUNT_UNITS.includes(unit) ? 1 : 0);
   const next =
     rules.bands
       .filter(b => b.points > points && b.min != null && (b.min > value || (b.min_excluded && b.min === value)))
@@ -93,7 +93,8 @@ export function standing(value: number, unit: FactUnit, rules: ScoreRules, mode:
   return { comparable: true, points, next, gap: next == null ? null : next - value };
 }
 
-const COUNTS: readonly FactUnit[] = ['years', 'contracts', 'projects', 'staff', 'students', 'sittings', 'certificates'];
+/** Units that step in whole numbers. */
+export const COUNT_UNITS: readonly FactUnit[] = ['years', 'contracts', 'projects', 'staff', 'students', 'sittings', 'certificates'];
 
 /** Plain-words faults in a set of bands, each a likely pre-bid question (K8): gaps and overlaps. */
 export function bandFaults(bands: readonly MarkingBand[], unit: FactUnit | null): string[] {
@@ -114,7 +115,7 @@ export function bandFaults(bands: readonly MarkingBand[], unit: FactUnit | null)
       out.push(`Two bands overlap between ${numberText(b.min)} and ${numberText(a.max)}.`);
     } else {
       // Whole counts step by one (5, then 6); amounts and decimals leave a gap for any difference.
-      const step = unit != null && COUNTS.includes(unit) && Number.isInteger(a.max) && Number.isInteger(b.min) ? 1 : 0;
+      const step = unit != null && COUNT_UNITS.includes(unit) && Number.isInteger(a.max) && Number.isInteger(b.min) ? 1 : 0;
       if (b.min - a.max > step) {
         out.push(`No band covers values between ${numberText(a.max)} and ${numberText(b.min)}.`);
       }

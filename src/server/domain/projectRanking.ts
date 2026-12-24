@@ -83,16 +83,21 @@ const yearsBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(
 
 const money = (n: number) => `PKR ${(n / 1e6).toLocaleString('en-US', { maximumFractionDigits: 1 })}M`;
 
+/** The subject words a project shares with the RFP (the first 12 are compared). */
+export function sharedWords(project: FirmProject, sectorWords: readonly string[]): string[] {
+  const haystack = new Set(
+    projectWords(`${project.title} ${project.sector ?? ''} ${project.description ?? ''} ${project.client ?? ''}`)
+  );
+  return sectorWords.slice(0, 12).filter(w => haystack.has(w));
+}
+
 function rankOne(project: FirmProject, c: ProjectRankCriteria, today: string): RankedProject {
   const reasons: string[] = [];
   let score = 0;
   let qualifies = true;
 
-  const haystack = new Set(
-    projectWords(`${project.title} ${project.sector ?? ''} ${project.description ?? ''} ${project.client ?? ''}`)
-  );
   const wanted = c.sectorWords.slice(0, 12);
-  const hits = wanted.filter(w => haystack.has(w));
+  const hits = sharedWords(project, c.sectorWords);
   // With no subject words from the RFP there is nothing to compare, so every project can be similar.
   const similar = wanted.length === 0 || hits.length > 0;
   if (wanted.length > 0 && hits.length > 0) {

@@ -3,7 +3,7 @@ import { AxeBuilder } from '@axe-core/playwright';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mockApi } from './fixtures';
+import { mockApi, PIPELINE } from './fixtures';
 
 /*
   Accessibility scan (axe-core, WCAG 2.x A/AA rules) of the main screens in light and dark
@@ -63,6 +63,16 @@ const SCREENS: { section: string; dialog?: string; ready: (page: Page) => Promis
     ready: async page => {
       await expect(page.getByRole('heading', { name: 'Proposal Studio', level: 1 })).toBeVisible();
       await expect(page.getByTestId('studio-opportunity-list')).toBeVisible();
+    }
+  },
+  {
+    section: 'studio',
+    dialog: 'can-bid',
+    ready: async page => {
+      await page.getByTestId('studio-opportunity-list').getByText(PIPELINE[0].title).first().click();
+      await page.getByRole('button', { name: /Can we bid/ }).click();
+      await expect(page.getByText('Questions to ask the client before bidding')).toBeVisible();
+      await page.getByTestId('qualify-panel').scrollIntoViewIfNeeded();
     }
   },
   {
