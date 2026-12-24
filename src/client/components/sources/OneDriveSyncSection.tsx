@@ -192,6 +192,12 @@ export function OneDriveSyncSection({
             )}
           </div>
 
+          {status.otherPcOpen && (
+            <Notice tone="warn">
+              Tender Tracker is also open on {status.otherPcOpen.hostname} (since{' '}
+              {formatDateTime(status.otherPcOpen.openedAt)}). Close it there before working or pushing here.
+            </Notice>
+          )}
           {status.bothChanged && status.remoteManifest && (
             <Notice tone="warn">
               Both this PC and {status.remoteManifest.hostname} have unsynced changes. Pull to replace local data (after

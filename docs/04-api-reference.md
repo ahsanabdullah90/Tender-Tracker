@@ -929,6 +929,10 @@ Token-guarded graceful shutdown endpoint used by the standalone Windows system t
   - `403 Forbidden`: Returned when `TENDER_SHUTDOWN_TOKEN` is unset (disabled by default in standard `npm run dev` / `npm start` runs) or when the header token is missing/invalid.
   - `503 Service Unavailable`: Returned if no shutdown handler is registered.
 
+### Update-needed mode (UP-9)
+
+When the database is from a newer version of the app, the server reads and writes nothing: every page is the fix steps, `GET /api/scan/status` returns `{ isScanning: false, blocked: "newer_database" }` (the tray's health probe), `POST /api/system/shutdown` works with the tray's token, and every other `/api` call returns `503`.
+
 ### `GET /api/system/network` & `POST /api/system/network/check`
 
 Reports current network connectivity health (`online`, `degraded`, `offline`), measured probe latency, whether heavy network tasks are paused (`heavyTasksPaused`), and deferred queue/scan counts (`deferredHeavyTasks`).
@@ -944,6 +948,8 @@ Returns and updates the offline learned priority ranking model (`PriorityModelSt
 - `PUT /api/system/priority-model`: Accepts `{ enabled?: boolean, reset?: boolean }` to toggle learned ranking or set `priority_ml_reset_at` without deleting stored `triage_decisions`.
 
 ### `GET /api/sync/onedrive/status`, `PUT /api/sync/onedrive/settings`, `POST /api/sync/onedrive/browse`, `POST /api/sync/onedrive/open-folder`, `POST /api/sync/onedrive/push`, `POST /api/sync/onedrive/pull`
+
+`otherPcOpen` (`{ hostname, openedAt, seenAt }` or null) says another PC has the app open now (UP-9); each PC keeps its own note in the sync folder, refreshed every 10 minutes, removed on a clean close and ignored after 3 days.
 
 Machine-to-machine snapshot sync via `<OneDrive>\DNK Work\Tender Tracker Sync\` (or a machine-local `sync_dir` override). The snapshot carries every profile (state, companies, per-profile settings); a Pull keeps this PC's sync folder and each profile's bid folder paths (P-5):
 

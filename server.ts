@@ -27,7 +27,9 @@ import { errorHandler } from './src/server/routes/httpErrors.js';
 import { localOriginGuard } from './src/server/routes/localOriginGuard.js';
 import { initSessionLogger, closeSessionLogger, requestLoggerMiddleware } from './src/server/services/logger.js';
 import { terminateLocalOcrWorker } from './src/server/services/localOcrService.js';
-import { syncOnClose, syncOnLaunch } from './src/server/services/onedriveSync.js';
+import { startOpenNote, syncOnClose, syncOnLaunch } from './src/server/services/onedriveSync.js';
+import { NewerDatabaseError } from './src/server/db/migrations.js';
+import { startNewerDatabaseScreen } from './src/server/routes/newerDatabaseScreen.js';
 import { reportIgnoredError } from './src/shared/errors.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -56,7 +58,13 @@ export async function startServer(ctx: RuntimeContext = getDefaultRuntimeContext
   initSessionLogger();
   // UP-1: a verified copy of the database is made before any pending migration runs; if it fails, start-up stops here.
   enablePreUpgradeBackup();
-  initDatabase();
+  try {
+    initDatabase();
+  } catch (err) {
+    // UP-9: a database from a newer app is not an unexplained failed start: show what to do, and touch nothing.
+    if (err instanceof NewerDatabaseError) return startNewerDatabaseScreen(err);
+    throw err;
+  }
   // D2-6: finish or undo a restore that was cut short before any background work starts.
   await recoverInterruptedRestore();
   // R-2: auto-pull newer OneDrive snapshot on launch when local DB is unchanged.
@@ -64,6 +72,13 @@ export async function startServer(ctx: RuntimeContext = getDefaultRuntimeContext
     await syncOnLaunch();
   } catch (err) {
     reportIgnoredError('LaunchSync', err);
+  }
+  // UP-9: say this PC has the app open, so the other one can warn.
+  let stopOpenNote = () => {};
+  try {
+    stopOpenNote = startOpenNote();
+  } catch (err) {
+    reportIgnoredError('OpenNote', err); // A warning note must never stop the app from starting.
   }
   ctx.scheduler.start();
   startBidFolderWorker();
@@ -137,6 +152,7 @@ export async function startServer(ctx: RuntimeContext = getDefaultRuntimeContext
     } catch (err) {
       reportIgnoredError('CloseSync', err);
     }
+    stopOpenNote();
 
     const shutdownOcr = Promise.resolve(terminateLocalOcrWorker()).catch(() => {});
     const shutdownHitl = Promise.resolve(ctx.playwright.closeAllHitlSessions()).catch(() => {});

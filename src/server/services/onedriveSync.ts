@@ -38,6 +38,7 @@ import { isDirectory } from './bidFolderFs.js';
 import { getBidFolderSettings, oneDriveRoot } from './bidFolderSettings.js';
 import { defaultBidFolderSync } from './bidFolderSync.js';
 import { markDocumentsOnOtherPc } from './dossierOtherPc.js';
+import { readOtherOpenNote, runOpenNote } from './onedrivePresence.js';
 import {
   SYNC_MANIFEST_FILENAME,
   SYNC_MARKER_FILENAME,
@@ -179,7 +180,8 @@ export function getOneDriveSyncStatus(opts: { syncDir?: string } = {}): OneDrive
       rollbackCount: 0,
       pushWouldReplaceNewer: false,
       bothChanged: false,
-      bidFoldersOnOtherPc: null
+      bidFoldersOnOtherPc: null,
+      otherPcOpen: null
     };
   }
 
@@ -218,7 +220,8 @@ export function getOneDriveSyncStatus(opts: { syncDir?: string } = {}): OneDrive
     bidFoldersOnOtherPc:
       remoteManifest && remoteManifest.machineId !== machineId && remoteManifest.bidFoldersEnabled
         ? remoteManifest.hostname
-        : null
+        : null,
+    otherPcOpen: readOtherOpenNote(resolved.dir, machineId)
   };
 }
 
@@ -474,4 +477,12 @@ export function syncOnClose(opts: { syncDir?: string } = {}): OneDriveSyncAutoRe
     console.warn(`[OneDriveSync] Close auto-push skipped: ${msg}`);
     return { action: 'skipped', reason: msg };
   }
+}
+
+/** Says "open on this PC" beside the snapshot while the app runs (UP-9); returns the function that removes it. */
+export function startOpenNote(opts: { syncDir?: string } = {}): () => void {
+  return runOpenNote(() => {
+    const resolved = resolveSyncDir(opts.syncDir);
+    return 'dir' in resolved ? resolved.dir : null;
+  }, getOrCreateMachineId());
 }
