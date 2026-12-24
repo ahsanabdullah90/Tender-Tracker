@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T21:26:51Z claim Claude `2026-12-24-2126-claude-merge-lock-for-up-1-and-up-10`: merge lock for UP-1 and UP-10 (branch merge-lock) [main-merge]
 - 2026-12-24T21:00:19Z claim Claude `2026-12-24-2100-claude-up-1-auditor-fixes-dated-folder`: UP-1 Auditor fixes (dated folder, docs, restore test) (branch w1/up-1) [src/server/db/repositories/preUpgradeBackupRepo.ts, tests/db/pre-upgrade-backup.test.ts, tests/api/backup-restore.test.ts]
 - 2026-12-24T20:55:48Z claim Claude `2026-12-24-2055-claude-up-5-weekly-checks-workflow-and`: UP-5: weekly checks workflow and Windows verify job (branch w3/up-5) [.github/workflows/ci.yml, .github/workflows/weekly.yml, tests/unit/system-governance.test.ts]
 - 2026-12-24T20:54:40Z release Claude `2026-12-24-2040-claude-merging-ex-1b0`: merging EX-1b0 (branch merge-lock)
