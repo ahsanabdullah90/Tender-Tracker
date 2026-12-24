@@ -27,7 +27,7 @@ Proposal:
 - The sweep (`bidFolderWorker.ts`) runs once per profile that has bid folders switched on, each inside `runWithProfile`, and looks only at the tenders that profile holds (its own stage in `tender_profile_state`). One tender held by two profiles gets a folder under each root, each following its own profile's stage.
 - Event hooks (`onStatusChanged`, `onTenderDeleted`) act for the profile the request was made in.
 - Moving or renaming an existing folder stays an always-ask step: the code only creates folders under a profile's own root and follows the existing stage rules; it never moves a folder from one profile's root to another's.
-- Bid folders run only on DESKTOP-3HN7D1V (F-9); the other PC keeps all profile settings off as today.
+- Bid folders run only on the operator's main PC (F-9); the other PC keeps all profile settings off as today.
 - Tests: two profiles with two temporary roots, a tender held by both, a profile with no root does nothing, Profile 1's keys unchanged, the machine-local list covers the suffixed keys.
 
 ## 3. Questions for the Planner (recommendation first)
