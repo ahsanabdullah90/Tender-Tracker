@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T21:27:42Z claim Claude `2026-12-24-2127-claude-merging-up-5`: merging UP-5 (branch merge-lock) [main-merge]
 - 2026-12-24T21:27:14Z release Claude `2026-12-24-2126-claude-merge-lock-for-up-1-and-up-10`: merge lock for UP-1 and UP-10 (branch merge-lock)
 - 2026-12-24T21:27:02Z release Claude `2026-12-24-2100-claude-up-1-auditor-fixes-dated-folder`: UP-1 Auditor fixes (dated folder, docs, restore test) (branch w1/up-1) (merged into main)
 - 2026-12-24T21:27:01Z release Claude `2026-12-24-2049-claude-up-10-catch-crashes-log-and-heal`: UP-10: catch crashes, log and Health line, close DB, exit so tray restarts (stacked on w1/up-1, which is committed and awaiting the Auditor) (branch w1/up-10) (merged into main)
