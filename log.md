@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T22:52:46Z release Claude `2026-12-24-2144-claude-up-9-two-pc-open-elsewhere-warni`: UP-9: two-PC open-elsewhere warning and a clear 'database newer than this app' screen (branch w1/up-9) (merged into main)
 - 2026-12-24T22:45:42Z claim Claude `2026-12-24-2245-claude-merge-lock-for-up-9`: merge lock for UP-9 (branch merge-lock) [main-merge]
 - 2026-12-24T22:45:16Z release Claude `2026-12-24-2237-claude-merging-ex-4b`: merging EX-4b (branch merge-lock)
 - 2026-12-24T22:37:28Z claim Claude `2026-12-24-2237-claude-merging-ex-4b`: merging EX-4b (branch merge-lock) [main-merge]
