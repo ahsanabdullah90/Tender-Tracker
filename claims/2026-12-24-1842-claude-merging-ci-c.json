@@ -1,0 +1,16 @@
+{
+  "id": "2026-12-24-1842-claude-merging-ci-c",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "merging CI-C",
+  "branch": "merge-lock",
+  "worktree": ".worktrees/merge-lock",
+  "areas": [
+    "main-merge"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-24T18:42:09Z",
+  "heartbeatAt": "2026-12-24T18:42:09Z",
+  "link": "",
+  "takenOverFrom": null
+}
