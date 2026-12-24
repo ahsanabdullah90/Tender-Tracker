@@ -605,7 +605,7 @@ Portal health view: per portal, the listing activity and one health state (`buil
 
 ### `GET /api/health/report`
 
-The Health page (UP-2). Returns `{ generatedAt, overall, sections, portals, aiConnections }`. `sections` always holds `portals`, `documents`, `ai`, `backup`, `sync`, `disk`, `database` and `stops` (UP-10: the last unexpected stop), each `{ id, title, tone, line }` with `tone` `ok`, `warn`, `danger` or `muted` (nothing to judge yet). `portals` rows are `{ id, name, tone, label, line, lastGoodScanAt, layoutAlarm }`, worst first; `layoutAlarm` is true while the portal's "Layout changed?" alarm is raised (UP-3b). `aiConnections` rows are `{ id, name, hasKey }`: no key is returned, not even masked. The limits are `HEALTH_LIMITS` in `src/shared/healthReport.ts`.
+The Health page (UP-2). Returns `{ generatedAt, overall, sections, portals, aiConnections }`. `sections` always holds `portals`, `documents`, `ai`, `backup`, `sync`, `disk`, `database`, `stops` (UP-10: the last unexpected stop), `clients` (EX-4a: clients gone quiet) and `restore` (UP-8: the last monthly restore drill), each `{ id, title, tone, line }` with `tone` `ok`, `warn`, `danger` or `muted` (nothing to judge yet). `portals` rows are `{ id, name, tone, label, line, lastGoodScanAt, layoutAlarm }`, worst first; `layoutAlarm` is true while the portal's "Layout changed?" alarm is raised (UP-3b). `aiConnections` rows are `{ id, name, hasKey }`: no key is returned, not even masked. The limits are `HEALTH_LIMITS` in `src/shared/healthReport.ts`.
 
 ### `POST /api/health/notice/claim`
 

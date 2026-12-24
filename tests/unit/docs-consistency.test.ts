@@ -7,8 +7,8 @@ describe('docs-consistency (QA-4 Automated Documentation Consistency)', () => {
   const rootDir = path.resolve(__dirname, '../../');
   const docsDir = path.resolve(rootDir, 'docs');
 
-  it('proves canonical portal count in PORTAL_DEFINITIONS is exactly 21', () => {
-    expect(PORTAL_DEFINITIONS).toHaveLength(21);
+  it('proves canonical portal count in PORTAL_DEFINITIONS is exactly 22', () => {
+    expect(PORTAL_DEFINITIONS).toHaveLength(22);
   });
 
   it('proves all source files quoted in active docs exist on disk (QA-4)', () => {

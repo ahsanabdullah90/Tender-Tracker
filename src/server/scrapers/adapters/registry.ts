@@ -18,6 +18,7 @@ import { undpAdapter } from './undpAdapter.js';
 import { worldbankAdapter } from './worldbankAdapter.js';
 import { akrspAdapter } from './akrspAdapter.js';
 import { gizAdapter } from './gizAdapter.js';
+import { navttcAdapter } from './navttcAdapter.js';
 import { genericAdapter } from './genericAdapter.js';
 import type { AdapterDetailContext, DetailEnrichmentResult, PortalAdapter, PortalWithSession } from './types.js';
 
@@ -44,7 +45,8 @@ const PORTAL_ADAPTERS: readonly PortalAdapter[] = [
   ajkPpraAdapter,
   kppraAdapter,
   brightspyreAdapter,
-  tenderServicesAdapter
+  tenderServicesAdapter,
+  navttcAdapter
 ];
 
 const ADAPTER_BY_PORTAL_ID = new Map<string, PortalAdapter>();

@@ -6,7 +6,7 @@ Last updated: 2026-12-25 (version 1.9.0)
 
 ## Built
 
-- **Scanning:** 22 Pakistani and donor procurement portals (PPRA EPMS, PPRA EPADS, Punjab, Sindh SPPRA, KPPRA, BPPRA, Gilgit, AJK, UNDP, UNGM Pakistan, AKRSP and others), quick and deep scans on a schedule, self-healing links, document download with OCR.
+- **Scanning:** 22 Pakistani and donor procurement portals (PPRA EPMS, PPRA EPADS, Punjab, Sindh SPPRA, KPPRA, BPPRA, Gilgit, AJK, UNDP, UNGM Pakistan, AKRSP and others, plus NAVTTC's own adverts as a two-week trial to 8 Jan 2027), quick and deep scans on a schedule, self-healing links, document download with OCR.
 - **Matching:** keyword groups with ignore words, M&R and PKR 25M-or-less exclusions, re-published duplicate merge, long-past deadlines hidden.
 - **AI fit check:** every listing scored for fit (Claude uncapped, DeepSeek and Gemini held to $3 a day until Ahsan changes it), 60 goes to Inbox, 40 to Review; learned priority ("Why ranked here", AI fit score/sector/work-type learning), fit disagreements list, weekly suggested change to the line-of-work text.
 - **Screens:** Today (incl. "Finding good fits" card and portal watch), Inbox with Top picks, Track/Pass log, EPADS `#/tenders/Epadtenders` + copy-ref launch links, and optional Pass reason chips/notes, Pipeline with centred tender popup, Alerts (corrigenda to accept, edit or reject; blocked/WAF screenshots skipped), Sources and Settings (landscape form dialogs).
@@ -24,6 +24,7 @@ Last updated: 2026-12-25 (version 1.9.0)
 - **UP-5 (GitHub checks, 25 Dec):** merged 2026-12-25: GitHub will also run the full check on Windows, and a weekly run looks for unused code and date-dependent tests. Starts at the next push.
 - **EX-1b first part (Drop reasons and bid results, 25 Dec):** merged 2026-12-25: dropping a tracked tender asks for one reason, and submitted bids can be marked Won, Lost or Cancelled with optional scores and winner, per profile (schema `v40`). The qualify page follows after EX-1a.
 - **UP-2 (Health page, 25 Dec):** merged 2026-12-25: one page for portals, document queue, AI connections, backup, sync, free disk space and a daily database check, with at most one tray notice a day when something is red. A portal with a "Layout changed?" flag can be accepted there (UP-3b, merged 2026-12-25).
+- **UP-8 (restore drill, 25 Dec):** merged 2026-12-25: once a month the app test-restores the newest backup into a temporary copy, checks it, deletes it and shows the result on the Health page.
 - **CI-C (File splits and bundle, 24 Dec):** merged 2026-12-24: five near-limit files split and the start-up bundle cut from 627 kB to about 455 kB; the `types.ts` split (499 lines to 199) merged 2026-12-25.
 
 - **CI-C (File splits and bundle, 24 Dec):** merged 2026-12-24: five near-limit files split and the start-up bundle cut from 627 kB to about 455 kB; the `types.ts` split waits for CI-A.
