@@ -1,7 +1,7 @@
 /**
  * Vault fact register (EX-1a): one recorded figure or statement about one company, with the proof behind it. Each fact
- * has an owner, a unit, the period it covers and whether the work is finished, so a tender's own definition can be
- * tested against it. One company has one value for one fact and period, so a figure can never appear as two numbers.
+ * has one home: the legal name, turnover and signatory stay on the company record, past projects stay in the projects
+ * register, and everything else is one of the fixed facts below, one value per company, year and completion status.
  */
 
 export const FACT_UNITS = [
@@ -28,30 +28,50 @@ export const FACT_COMPLETION_LABELS: Record<FactCompletion, string> = {
   not_applicable: 'Not a piece of work'
 };
 
-/** What a new fact is usually about. The key keeps one figure from being recorded twice under two names. */
-export const FACT_KEY_SUGGESTIONS = [
-  { key: 'legal_name', label: 'Legal name', unit: 'none' },
-  { key: 'legal_form', label: 'Legal form', unit: 'none' },
-  { key: 'registration_date', label: 'Registration date', unit: 'none' },
-  { key: 'authorised_signatory', label: 'Authorised signatory', unit: 'none' },
-  { key: 'years_in_business', label: 'Years in business', unit: 'years' },
-  { key: 'annual_turnover', label: 'Annual turnover', unit: 'PKR' },
-  { key: 'similar_contracts', label: 'Similar contracts', unit: 'contracts' },
-  { key: 'professional_staff', label: 'Professional staff', unit: 'staff' },
-  { key: 'students_assessed', label: 'Students assessed', unit: 'students' }
-] as const satisfies readonly { key: string; label: string; unit: FactUnit }[];
+/**
+ * The fixed list of facts. `identity` facts have one value per company; `yearly` ones one value per year and
+ * completion status. The unit comes from the list, so the same figure cannot be recorded twice under two units.
+ */
+export const FACT_TYPES = [
+  { key: 'legal_form', label: 'Legal form', unit: 'none', kind: 'identity', input: 'text' },
+  { key: 'registration_date', label: 'Registration date', unit: 'none', kind: 'identity', input: 'date' },
+  { key: 'years_in_business', label: 'Years in business', unit: 'years', kind: 'yearly', input: 'number' },
+  { key: 'professional_staff', label: 'Professional staff', unit: 'staff', kind: 'yearly', input: 'number' },
+  { key: 'students_assessed', label: 'Students assessed', unit: 'students', kind: 'yearly', input: 'number' },
+  {
+    key: 'assessment_sittings',
+    label: 'Assessment sittings delivered',
+    unit: 'sittings',
+    kind: 'yearly',
+    input: 'number'
+  },
+  { key: 'certifications_held', label: 'Certifications held', unit: 'certificates', kind: 'yearly', input: 'number' }
+] as const satisfies readonly {
+  key: string;
+  label: string;
+  unit: FactUnit;
+  kind: 'identity' | 'yearly';
+  input: 'text' | 'date' | 'number';
+}[];
+
+export type FactKey = (typeof FACT_TYPES)[number]['key'];
+export const FACT_KEYS = FACT_TYPES.map(t => t.key) as [FactKey, ...FactKey[]];
+
+export const factType = (key: string) => FACT_TYPES.find(t => t.key === key);
 
 export interface FirmFact {
   id: string;
   /** The owner: a claim counts only if this company is a member of the bid. */
   company_id: string;
-  fact_key: string;
+  fact_key: FactKey;
   label: string;
   value_number: number | null;
   value_text: string | null;
   unit: FactUnit;
+  /** The year the figure is for (the year a financial year ends); null for identity facts. */
+  period_year: number | null;
+  /** Optional start of the period, such as 2024-07-01 for a July financial year. */
   period_start: string | null;
-  period_end: string | null;
   completion: FactCompletion;
   /** The Vault file that proves it, and the page in that file. */
   proof_item_id: string | null;
@@ -65,13 +85,18 @@ export interface FirmFact {
 export interface FirmFactInput {
   company_id: string;
   fact_key: string;
-  label: string;
   value_number?: number | null;
   value_text?: string | null;
-  unit?: FactUnit;
+  period_year?: number | null;
   period_start?: string | null;
-  period_end?: string | null;
   completion?: FactCompletion;
   proof_item_id?: string | null;
   proof_page?: string | null;
+}
+
+export interface ProvenProjectCount {
+  company_id: string;
+  /** Projects in the projects register with a completion certificate: the only count of similar contracts. */
+  with_certificate: number;
+  total: number;
 }

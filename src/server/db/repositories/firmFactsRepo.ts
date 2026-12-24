@@ -1,18 +1,22 @@
 import { db, generateRecordId } from '../connection.js';
-import { factKey, factValueText } from '../../domain/factRegister.js';
+import { factValueText, isCalendarDate, pointsElsewhere } from '../../domain/factRegister.js';
+import { parseAmount } from '../../../shared/bandLines.js';
 import {
   FACT_COMPLETIONS,
-  FACT_UNITS,
+  factType,
   type FirmFact,
   type FirmFactInput,
   type FactCompletion,
-  type FactUnit
+  type FactKey,
+  type FactUnit,
+  type ProvenProjectCount
 } from '../../../shared/factTypes.js';
 import { VISIBLE_COMPANY_IDS_SQL, isCompanyVisible } from './profileCompaniesRepo.js';
 
 /**
  * The fact register (EX-1a). A profile sees only the facts of its own firms and linked JV partners. One company has one
- * value per fact, unit and period: a second value for the same one is refused, so a figure cannot be two numbers.
+ * value per fact, year and completion status: a second value is refused, so a figure cannot be two numbers. The legal
+ * name, turnover and signatory are not here: the company record is their only home.
  */
 
 const OWN = `f.company_id IN (${VISIBLE_COMPANY_IDS_SQL})`;
@@ -30,9 +34,10 @@ export class FirmFactError extends Error {
   }
 }
 
-type FactRow = FirmFact;
+type FactRow = Omit<FirmFact, 'label'>;
 
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const mapRow = (row: FactRow): FirmFact => ({ ...row, label: factType(row.fact_key)?.label ?? row.fact_key });
+
 const clean = (value: string | null | undefined, max = 500): string | null => {
   const text = (value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
   return text ? text : null;
@@ -40,40 +45,58 @@ const clean = (value: string | null | undefined, max = 500): string | null => {
 
 interface FactValues {
   company_id: string;
-  fact_key: string;
-  label: string;
+  fact_key: FactKey;
   value_number: number | null;
   value_text: string | null;
   unit: FactUnit;
+  period_year: number | null;
   period_start: string | null;
-  period_end: string | null;
   completion: FactCompletion;
   proof_item_id: string | null;
   proof_page: string | null;
 }
 
-function values(input: FirmFactInput): FactValues {
-  if (!isCompanyVisible(input.company_id)) throw new FirmFactError('Company not found', 404);
-  const key = factKey(input.fact_key || input.label || '');
-  const label = clean(input.label, 160);
-  if (!key || !label) throw new FirmFactError('Name the fact.');
-  const value_number = input.value_number ?? null;
-  const value_text = clean(input.value_text);
-  if (value_number == null && value_text == null) throw new FirmFactError('Give the fact a value.');
+function valueOf(input: FirmFactInput, type: NonNullable<ReturnType<typeof factType>>) {
+  let value_number = input.value_number ?? null;
+  let value_text = clean(input.value_text);
   if (value_number != null && value_text != null)
     throw new FirmFactError('Give a number or words, not both, so the value cannot disagree with itself.');
-  if (value_number != null && !Number.isFinite(value_number)) throw new FirmFactError('The value must be a number.');
-  const period_start = clean(input.period_start, 10);
-  const period_end = clean(input.period_end, 10);
-  for (const date of [period_start, period_end]) {
-    if (date && !DATE.test(date)) throw new FirmFactError('Dates must be written as YYYY-MM-DD.');
+  if (type.input === 'number' && value_text != null) {
+    // "60 million" is a number; words that are not one would never be counted.
+    value_number = parseAmount(value_text);
+    if (value_number == null) throw new FirmFactError(`${type.label} needs a number.`);
+    value_text = null;
   }
-  if (period_start && period_end && period_end < period_start)
-    throw new FirmFactError('The period ends before it starts.');
-  const unit = FACT_UNITS.find(u => u === (input.unit ?? 'none'));
-  if (!unit) throw new FirmFactError('Unknown unit.');
+  if (value_number == null && value_text == null) throw new FirmFactError('Give the fact a value.');
+  if (value_number != null && (!Number.isFinite(value_number) || type.input !== 'number'))
+    throw new FirmFactError(type.input === 'number' ? 'The value must be a number.' : `Write ${type.label} in words.`);
+  if (value_text != null && pointsElsewhere(value_text))
+    throw new FirmFactError('State the fact itself, not where to find it (such as "see annex").');
+  if (value_text != null && type.input === 'date' && !isCalendarDate(value_text))
+    throw new FirmFactError('Write the date as YYYY-MM-DD.');
+  return { value_number, value_text };
+}
+
+function periodOf(input: FirmFactInput, type: NonNullable<ReturnType<typeof factType>>) {
+  if (type.kind === 'identity') {
+    return { period_year: null, period_start: null, completion: 'not_applicable' as const };
+  }
+  const period_year = input.period_year ?? null;
+  if (period_year == null || !Number.isInteger(period_year) || period_year < 1900 || period_year > 2200)
+    throw new FirmFactError('Give the year the figure is for.');
+  const period_start = clean(input.period_start, 10);
+  if (period_start && !isCalendarDate(period_start)) throw new FirmFactError('Write the start date as YYYY-MM-DD.');
+  if (period_start && Number(period_start.slice(0, 4)) > period_year)
+    throw new FirmFactError('The period starts after the year it is for.');
   const completion = FACT_COMPLETIONS.find(c => c === (input.completion ?? 'not_applicable'));
   if (!completion) throw new FirmFactError('Unknown completion status.');
+  return { period_year, period_start, completion };
+}
+
+function values(input: FirmFactInput): FactValues {
+  if (!isCompanyVisible(input.company_id)) throw new FirmFactError('Company not found', 404);
+  const type = factType(input.fact_key);
+  if (!type) throw new FirmFactError('Choose a fact from the list.');
   const proof_item_id = clean(input.proof_item_id, 80);
   if (proof_item_id) {
     // The proof must be a file of the same company: a claim counts only with its owner's own proof (L3).
@@ -84,14 +107,10 @@ function values(input: FirmFactInput): FactValues {
   }
   return {
     company_id: input.company_id,
-    fact_key: key,
-    label,
-    value_number,
-    value_text,
-    unit,
-    period_start,
-    period_end,
-    completion,
+    fact_key: type.key,
+    unit: type.unit,
+    ...valueOf(input, type),
+    ...periodOf(input, type),
     proof_item_id,
     proof_page: proof_item_id ? clean(input.proof_page, 40) : null
   };
@@ -100,29 +119,30 @@ function values(input: FirmFactInput): FactValues {
 function conflictFor(v: FactValues, ownId: string | null): void {
   const other = db
     .prepare(
-      `${SELECT_FACTS} WHERE f.company_id = ? AND f.fact_key = ? AND f.unit = ?
-         AND COALESCE(f.period_start, '') = ? AND COALESCE(f.period_end, '') = ? AND f.id IS NOT ?`
+      `${SELECT_FACTS} WHERE f.company_id = ? AND f.fact_key = ? AND COALESCE(f.period_year, 0) = ?
+         AND f.completion = ? AND f.id IS NOT ?`
     )
-    .get(v.company_id, v.fact_key, v.unit, v.period_start ?? '', v.period_end ?? '', ownId) as FactRow | undefined;
+    .get(v.company_id, v.fact_key, v.period_year ?? 0, v.completion, ownId) as FactRow | undefined;
   if (other) {
+    const year = other.period_year != null ? ` for ${other.period_year}` : '';
     throw new FirmFactError(
-      `"${other.label}" is already recorded for this company and period as ${factValueText(other)}. Edit that fact instead.`,
+      `${factType(v.fact_key)?.label} is already recorded for this company${year} as ${factValueText(other)}. Edit that fact instead.`,
       409
     );
   }
 }
 
 export function listFirmFacts(companyId?: string): FirmFact[] {
-  const order = 'ORDER BY f.fact_key, f.period_end DESC, f.period_start DESC';
+  const order = 'ORDER BY f.fact_key, f.period_year DESC, f.completion';
   const rows = companyId
     ? db.prepare(`${SELECT_FACTS} WHERE ${OWN} AND f.company_id = ? ${order}`).all(companyId)
     : db.prepare(`${SELECT_FACTS} WHERE ${OWN} ${order}`).all();
-  return rows as FactRow[];
+  return (rows as FactRow[]).map(mapRow);
 }
 
 export function getFirmFact(id: string): FirmFact | null {
   const row = db.prepare(`${SELECT_FACTS} WHERE ${OWN} AND f.id = ?`).get(id) as FactRow | undefined;
-  return row ?? null;
+  return row ? mapRow(row) : null;
 }
 
 export function createFirmFact(input: FirmFactInput): FirmFact {
@@ -130,9 +150,9 @@ export function createFirmFact(input: FirmFactInput): FirmFact {
   conflictFor(v, null);
   const id = generateRecordId('fact');
   db.prepare(
-    `INSERT INTO firm_facts (id, company_id, fact_key, label, value_number, value_text, unit, period_start, period_end,
+    `INSERT INTO firm_facts (id, company_id, fact_key, value_number, value_text, unit, period_year, period_start,
        completion, proof_item_id, proof_page)
-     VALUES (@id, @company_id, @fact_key, @label, @value_number, @value_text, @unit, @period_start, @period_end,
+     VALUES (@id, @company_id, @fact_key, @value_number, @value_text, @unit, @period_year, @period_start,
        @completion, @proof_item_id, @proof_page)`
   ).run({ id, ...v });
   return getFirmFact(id) as FirmFact;
@@ -145,8 +165,8 @@ export function updateFirmFact(id: string, input: Omit<FirmFactInput, 'company_i
   const v = values({ ...input, company_id: current.company_id });
   conflictFor(v, id);
   db.prepare(
-    `UPDATE firm_facts SET fact_key = @fact_key, label = @label, value_number = @value_number, value_text = @value_text,
-       unit = @unit, period_start = @period_start, period_end = @period_end, completion = @completion,
+    `UPDATE firm_facts SET fact_key = @fact_key, value_number = @value_number, value_text = @value_text,
+       unit = @unit, period_year = @period_year, period_start = @period_start, completion = @completion,
        proof_item_id = @proof_item_id, proof_page = @proof_page, confirmed_at = CURRENT_TIMESTAMP,
        updated_at = CURRENT_TIMESTAMP WHERE id = @id`
   ).run({ id, ...v });
@@ -157,4 +177,15 @@ export function deleteFirmFact(id: string): boolean {
   if (!getFirmFact(id)) return false;
   db.prepare('DELETE FROM firm_facts WHERE id = ?').run(id);
   return true;
+}
+
+/** Similar contracts are counted from the projects register, with proof, never typed (EX-1b reads this). */
+export function countProvenProjects(companyId?: string): ProvenProjectCount[] {
+  const rows = db
+    .prepare(
+      `SELECT company_id, COUNT(certificate_item_id) AS with_certificate, COUNT(*) AS total FROM firm_projects f
+       WHERE ${OWN} AND (? IS NULL OR f.company_id = ?) GROUP BY company_id ORDER BY company_id`
+    )
+    .all(companyId ?? null, companyId ?? null);
+  return rows as ProvenProjectCount[];
 }

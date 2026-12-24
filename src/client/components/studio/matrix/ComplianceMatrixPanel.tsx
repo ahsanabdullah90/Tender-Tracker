@@ -23,7 +23,7 @@ export function ComplianceMatrixPanel({ tenderId }: { tenderId: string }) {
     setStatus,
     setNote,
     setScoring,
-    setBands,
+    setRules,
     remove,
     add,
     exportExcel
@@ -152,7 +152,7 @@ export function ComplianceMatrixPanel({ tenderId }: { tenderId: string }) {
                 onStatus={(id, status) => void setStatus(id, status)}
                 onNote={(id, note) => void setNote(id, note)}
                 onScoring={(id, scoring) => void setScoring(id, scoring)}
-                onBands={(id, lines) => void setBands(id, lines)}
+                onRules={(id, change) => void setRules(id, change)}
                 onRemove={id => void remove(id)}
               />
             ))}

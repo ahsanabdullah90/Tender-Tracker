@@ -19,9 +19,8 @@ describe('Fact register API (EX-1a)', () => {
   const fact = () => ({
     company_id: companyId,
     fact_key: 'years_in_business',
-    label: 'Years in business',
     value_number: 9,
-    unit: 'years'
+    period_year: 2020
   });
 
   it('records, lists, edits and deletes a fact', async () => {
@@ -51,8 +50,13 @@ describe('Fact register API (EX-1a)', () => {
     expect(second.body.message).toContain('9 years');
     const empty = await request(app)
       .post('/api/vault/facts')
-      .send({ ...fact(), fact_key: 'staff', label: 'Staff', value_number: null });
+      .send({ ...fact(), fact_key: 'professional_staff', value_number: null });
     expect(empty.status).toBe(400);
+    const unknown = await request(app)
+      .post('/api/vault/facts')
+      .send({ ...fact(), fact_key: 'annual_turnover' });
+    expect(unknown.status).toBe(400);
+    expect((await request(app).get('/api/vault/facts/project-counts')).body).toEqual([]);
   });
 
   it('lets the operator set the scoring and bands of a matrix line', async () => {
@@ -70,10 +74,16 @@ describe('Fact register API (EX-1a)', () => {
 
     const set = await request(app)
       .patch(`/api/compliance/requirements/${id}`)
-      .send({ scoring: 'counted', band_lines: '1-3 = 10\n4+ = 20' });
+      .send({ scoring: 'counted', score_unit: 'contracts', band_lines: '1-3 = 10\n4+ = 20' });
     expect(set.status).toBe(200);
     expect(set.body.rows[0]).toMatchObject({ scoring: 'counted' });
     expect(set.body.rows[0].bands).toHaveLength(2);
+    expect(set.body.rows[0]).toMatchObject({ score_unit: 'contracts', scoring_by_hand: true });
+
+    const rule = await request(app)
+      .patch(`/api/compliance/requirements/${id}`)
+      .send({ band_lines: '2 per contract, up to 10' });
+    expect(rule.body.rows[0]).toMatchObject({ per_item_marks: 2, per_item_cap: 10, bands: [] });
 
     const bad = await request(app).patch(`/api/compliance/requirements/${id}`).send({ band_lines: 'plenty' });
     expect(bad.status).toBe(400);

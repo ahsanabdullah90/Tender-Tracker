@@ -8,7 +8,7 @@ import {
   type ScoringKind
 } from '../../../../shared/requirementTypes';
 import { Button, Chip, FIELD_INPUT_CLASS } from '../../../ui';
-import { CriterionScoring } from './CriterionScoring';
+import { CriterionScoring, type ScoreRulesChange } from './CriterionScoring';
 
 const STATUS_TONE: Record<CoverageStatus, 'ok' | 'warn' | 'danger'> = {
   covered: 'ok',
@@ -23,7 +23,7 @@ interface MatrixRowItemProps {
   onStatus: (id: string, status: CoverageStatus | null) => void;
   onNote: (id: string, note: string) => void;
   onScoring: (id: string, scoring: ScoringKind | null) => void;
-  onBands: (id: string, lines: string) => void;
+  onRules: (id: string, change: ScoreRulesChange) => void;
   onRemove: (id: string) => void;
 }
 
@@ -35,7 +35,7 @@ export function MatrixRowItem({
   onStatus,
   onNote,
   onScoring,
-  onBands,
+  onRules,
   onRemove
 }: MatrixRowItemProps) {
   const n = index + 1;
@@ -95,7 +95,7 @@ export function MatrixRowItem({
         )}
       </div>
       {row.kind === 'criterion' && (
-        <CriterionScoring row={row} number={n} disabled={disabled} onScoring={onScoring} onBands={onBands} />
+        <CriterionScoring row={row} number={n} disabled={disabled} onScoring={onScoring} onRules={onRules} />
       )}
       <input
         aria-label={`Note for line ${n}`}

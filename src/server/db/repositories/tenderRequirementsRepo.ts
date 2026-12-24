@@ -8,11 +8,11 @@ import {
   type RequirementInput,
   type RequirementReading,
   type ScoringKind,
-  type MarkingBand,
   type TenderRequirement,
   SCORING_KINDS
 } from '../../../shared/requirementTypes.js';
-import { cleanBands } from '../../domain/factRegister.js';
+import { cleanScoring } from '../../domain/factRegister.js';
+import { FACT_UNITS } from '../../../shared/factTypes.js';
 
 /**
  * Requirements and evaluation criteria read from each RFP (S1). The lines are shared by every profile; the operator's
@@ -34,6 +34,10 @@ interface RequirementRow {
   note: string | null;
   scoring: string | null;
   bands_json: string;
+  score_unit: string | null;
+  per_item_marks: number | null;
+  per_item_cap: number | null;
+  bands_unread_json: string;
   scoring_by_hand: number;
 }
 
@@ -50,13 +54,29 @@ const SELECT_LINES = `SELECT r.*, m.status_override AS status_override, m.note A
 
 const scoringOf = (value: unknown): ScoringKind | null => SCORING_KINDS.find(s => s === value) ?? null;
 
-function bandsOf(json: string): MarkingBand[] {
+function listOf(json: string): unknown[] {
   try {
-    return cleanBands(JSON.parse(json));
+    const parsed: unknown = JSON.parse(json);
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return []; // Only this module writes the column; a damaged value reads as no bands.
+    return []; // Only this module writes the column; a damaged value reads as empty.
   }
 }
+
+/** The six scoring columns, in the order the UPDATE statements list them. */
+function scoringColumns(item: RequirementInput) {
+  return [
+    item.scoring ?? null,
+    JSON.stringify(item.bands ?? []),
+    item.score_unit ?? null,
+    item.per_item_marks ?? null,
+    item.per_item_cap ?? null,
+    JSON.stringify(item.bands_unread ?? [])
+  ] as const;
+}
+
+const SET_SCORING =
+  'scoring = ?, bands_json = ?, score_unit = ?, per_item_marks = ?, per_item_cap = ?, bands_unread_json = ?';
 
 function mapRow(row: RequirementRow): TenderRequirement {
   return {
@@ -73,7 +93,12 @@ function mapRow(row: RequirementRow): TenderRequirement {
     note: row.note ?? '',
     from_earlier: row.from_earlier === 1,
     scoring: scoringOf(row.scoring),
-    bands: bandsOf(row.bands_json)
+    bands: cleanScoring({ bands: listOf(row.bands_json) }).bands,
+    score_unit: FACT_UNITS.find(u => u === row.score_unit) ?? null,
+    per_item_marks: row.per_item_marks,
+    per_item_cap: row.per_item_cap,
+    bands_unread: listOf(row.bands_unread_json).map(String),
+    scoring_by_hand: row.scoring_by_hand === 1
   };
 }
 
@@ -107,7 +132,11 @@ export function cleanRequirementInputs(raw: unknown, limit = 300): RequirementIn
       points: points != null ? Math.min(1000, points) : null,
       source: typeof r.source === 'string' ? r.source.replace(/\s+/g, ' ').trim().slice(0, 160) : '',
       scoring: scoringOf(r.scoring),
-      bands: cleanBands(r.bands)
+      bands: cleanScoring({ bands: r.bands }).bands,
+      score_unit: FACT_UNITS.find(u => u === r.score_unit) ?? null,
+      per_item_marks: r.per_item_marks ?? null,
+      per_item_cap: r.per_item_cap ?? null,
+      bands_unread: (r.bands_unread ?? []).slice(0, 12)
     });
   }
   return out;
@@ -155,7 +184,7 @@ export function replaceTenderRequirements(
        sort_order = ?, from_earlier = 0, updated_at = CURRENT_TIMESTAMP WHERE id = ?`
   );
   const updateScoring = db.prepare(
-    'UPDATE tender_requirements SET scoring = ?, bands_json = ? WHERE id = ? AND scoring_by_hand = 0'
+    `UPDATE tender_requirements SET ${SET_SCORING} WHERE id = ? AND scoring_by_hand = 0`
   );
   db.transaction(() => {
     const previous = db
@@ -177,11 +206,11 @@ export function replaceTenderRequirements(
       if (prev && !matched.has(prev.id)) {
         matched.add(prev.id);
         update.run(...args, order++, prev.id);
-        updateScoring.run(item.scoring ?? null, JSON.stringify(item.bands ?? []), prev.id);
+        updateScoring.run(...scoringColumns(item), prev.id);
       } else {
         const newId = generateRecordId('req');
         insert.run(newId, tenderId, ...args, order++);
-        updateScoring.run(item.scoring ?? null, JSON.stringify(item.bands ?? []), newId);
+        updateScoring.run(...scoringColumns(item), newId);
       }
     }
     for (const prev of previous) {
@@ -190,7 +219,7 @@ export function replaceTenderRequirements(
       const hasMarks = (db.prepare(`SELECT ${HAS_MARKS} AS yes`).get(prev.id) as { yes: number }).yes === 1;
       if (typedByHand) {
         db.prepare('UPDATE tender_requirements SET sort_order = ? WHERE id = ?').run(order++, prev.id);
-      } else if (hasMarks || !run.complete) {
+      } else if (hasMarks || prev.scoring_by_hand === 1 || !run.complete) {
         db.prepare('UPDATE tender_requirements SET from_earlier = 1, sort_order = ? WHERE id = ?').run(
           order++,
           prev.id
@@ -241,22 +270,31 @@ export function addTenderRequirement(tenderId: string, input: RequirementInput):
     clean.points ?? null,
     next.n
   );
-  if (clean.scoring || clean.bands?.length) setRequirementScoring(id, { scoring: clean.scoring, bands: clean.bands });
+  if (clean.scoring || clean.bands?.length || clean.per_item_marks != null) setRequirementScoring(id, clean);
   return getTenderRequirement(id);
 }
 
-/** The operator's own scoring kind and bands for a line. A later reading of the RFP keeps them. */
+/** The operator's own scoring kind and marking rules for a line. A later reading of the RFP keeps them. */
 export function setRequirementScoring(
   id: string,
-  change: { scoring?: ScoringKind | null; bands?: MarkingBand[] }
+  change: Partial<
+    Pick<RequirementInput, 'scoring' | 'bands' | 'score_unit' | 'per_item_marks' | 'per_item_cap' | 'bands_unread'>
+  >
 ): TenderRequirement | null {
   const current = getTenderRequirement(id);
   if (!current) return null;
-  const scoring = change.scoring === undefined ? current.scoring : change.scoring;
-  const bands = change.bands === undefined ? current.bands : cleanBands(change.bands);
+  const next: RequirementInput = {
+    text: current.text,
+    scoring: change.scoring === undefined ? current.scoring : change.scoring,
+    bands: change.bands === undefined ? current.bands : cleanScoring({ bands: change.bands }).bands,
+    score_unit: change.score_unit === undefined ? current.score_unit : change.score_unit,
+    per_item_marks: change.per_item_marks === undefined ? current.per_item_marks : change.per_item_marks,
+    per_item_cap: change.per_item_cap === undefined ? current.per_item_cap : change.per_item_cap,
+    bands_unread: change.bands_unread === undefined ? current.bands_unread : change.bands_unread
+  };
   db.prepare(
-    'UPDATE tender_requirements SET scoring = ?, bands_json = ?, scoring_by_hand = 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?'
-  ).run(scoring, JSON.stringify(bands), id);
+    `UPDATE tender_requirements SET ${SET_SCORING}, scoring_by_hand = 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?`
+  ).run(...scoringColumns(next), id);
   return getTenderRequirement(id);
 }
 
@@ -314,10 +352,13 @@ export function mergeTenderRequirements(winnerId: string, duplicateId: string): 
                WHERE d.requirement_id = ? AND d.profile_id = tender_requirement_marks.profile_id), '') ELSE note END
          WHERE requirement_id = ?`
       ).run(dup.id, dup.id, twin.id);
+      if (dup.scoring_by_hand === 1 && twin.scoring_by_hand === 0) {
+        setRequirementScoring(twin.id, mapRow(dup));
+      }
       continue;
     }
     const hasMarks = (db.prepare(`SELECT ${HAS_MARKS} AS yes`).get(dup.id) as { yes: number }).yes === 1;
-    if (winnerLines.length === 0 || !dup.source || hasMarks) {
+    if (winnerLines.length === 0 || !dup.source || hasMarks || dup.scoring_by_hand === 1) {
       db.prepare('UPDATE tender_requirements SET tender_id = ?, sort_order = ? WHERE id = ?').run(
         winnerId,
         order++,

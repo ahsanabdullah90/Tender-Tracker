@@ -5,17 +5,22 @@ import { FactRegisterPanel } from '../../src/client/components/sources/vault/fac
 import type { FirmFact } from '../../src/shared/factTypes.js';
 import type { CompanyProfile } from '../../src/shared/types.js';
 
-const company = { id: 'c1', legal_name: 'Example Assessments', short_name: 'EA' } as CompanyProfile;
+const company = {
+  id: 'c1',
+  legal_name: 'Example Assessments Ltd',
+  short_name: 'EA',
+  annual_turnover_pkr: '50 million'
+} as CompanyProfile;
 const fact: FirmFact = {
   id: 'f1',
   company_id: 'c1',
-  fact_key: 'annual_turnover',
-  label: 'Annual turnover',
-  value_number: 1500000,
+  fact_key: 'professional_staff',
+  label: 'Professional staff',
+  value_number: 1500,
   value_text: null,
-  unit: 'PKR',
+  unit: 'staff',
   period_start: null,
-  period_end: '2020-06-30',
+  period_year: 2020,
   completion: 'not_applicable',
   proof_item_id: null,
   proof_page: null,
@@ -34,11 +39,16 @@ describe('Fact register panel (EX-1a)', () => {
   it('shows each fact with its value and says when it has no proof', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => json([fact]))
+      vi.fn(async (url: string) =>
+        json(url.includes('project-counts') ? [{ company_id: 'c1', with_certificate: 2, total: 3 }] : [fact])
+      )
     );
     render(<FactRegisterPanel companies={[company]} documents={[]} selectedCompanyId="c1" />);
-    expect(await screen.findByText('PKR 1,500,000', { exact: false })).toBeTruthy();
+    expect(await screen.findByText('1,500 staff', { exact: false })).toBeTruthy();
     expect(screen.getByText('No proof')).toBeTruthy();
+    const record = screen.getByTestId('fact-company-record').textContent ?? '';
+    expect(record).toContain('turnover 50 million');
+    await waitFor(() => expect(screen.getByTestId('fact-company-record').textContent).toContain('2 with a completion'));
   });
 
   it('saves a new fact and shows why a second value is refused', async () => {
@@ -54,8 +64,9 @@ describe('Fact register panel (EX-1a)', () => {
     const user = userEvent.setup();
     render(<FactRegisterPanel companies={[company]} documents={[]} selectedCompanyId="c1" />);
     await user.click(await screen.findByRole('button', { name: 'Add fact' }));
-    await user.type(screen.getByLabelText('Fact'), 'Years in business');
-    await user.type(screen.getByLabelText('Value'), '10');
+    await user.selectOptions(screen.getByLabelText('Fact'), 'years_in_business');
+    await user.type(screen.getByLabelText(/^Value/), '10');
+    await user.type(screen.getByLabelText('Year it is for'), '2020');
     await user.click(screen.getByRole('button', { name: 'Save fact' }));
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Already recorded'));
     const post = calls.find(c => c.method === 'POST');
@@ -63,8 +74,8 @@ describe('Fact register panel (EX-1a)', () => {
     expect(JSON.parse(post?.body ?? '{}')).toMatchObject({
       company_id: 'c1',
       fact_key: 'years_in_business',
-      value_number: 10,
-      unit: 'years'
+      value_text: '10',
+      period_year: 2020
     });
   });
 });

@@ -1,3 +1,5 @@
+import type { FactUnit } from './factTypes.js';
+
 /** Compliance matrix (S1): what an RFP asks for, and how well the proposal and the Firm Vault answer it. */
 
 export const REQUIREMENT_KINDS = ['requirement', 'criterion'] as const;
@@ -53,6 +55,15 @@ export interface TenderRequirement {
   /** Null until the RFP reading (or the operator) says how the criterion is scored. */
   scoring: ScoringKind | null;
   bands: MarkingBand[];
+  /** The unit the bands and per-item rule count in; bands are never compared across units. */
+  score_unit: FactUnit | null;
+  /** "N marks per item, up to M". */
+  per_item_marks: number | null;
+  per_item_cap: number | null;
+  /** Bands the reading gave that could not be read, as written. */
+  bands_unread: string[];
+  /** True when the operator typed the scoring or bands; a later reading keeps them. */
+  scoring_by_hand: boolean;
   /** The operator's own status for the active profile; wins over the computed one. */
   status_override: CoverageStatus | null;
   /** The operator's note for the active profile. */
@@ -110,4 +121,8 @@ export interface RequirementInput {
   source?: string;
   scoring?: ScoringKind | null;
   bands?: MarkingBand[];
+  score_unit?: FactUnit | null;
+  per_item_marks?: number | null;
+  per_item_cap?: number | null;
+  bands_unread?: string[];
 }

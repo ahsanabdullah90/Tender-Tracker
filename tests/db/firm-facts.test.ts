@@ -1,7 +1,9 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   addTenderRequirement,
+  countProvenProjects,
   createFirmFact,
+  createFirmProject,
   db,
   deleteFirmFact,
   getFirmFact,
@@ -43,6 +45,7 @@ describe('Fact register storage (EX-1a)', () => {
     initDatabase();
     db.prepare('DELETE FROM profiles WHERE id = ?').run(P2);
     db.prepare('DELETE FROM firm_facts').run();
+    db.prepare('DELETE FROM firm_projects').run();
     db.prepare('DELETE FROM knowledge_base_items').run();
     db.prepare('DELETE FROM companies').run();
     db.prepare('DELETE FROM tenders WHERE id = ?').run(TENDER);
@@ -52,57 +55,84 @@ describe('Fact register storage (EX-1a)', () => {
     db.prepare('DELETE FROM profiles WHERE id = ?').run(P2);
   });
 
-  const turnover = () => ({
+  const staff = () => ({
     company_id: companyId,
-    fact_key: 'annual_turnover',
-    label: 'Annual turnover',
-    value_number: 1_000_000,
-    unit: 'PKR' as const,
-    period_end: '2020-06-30'
+    fact_key: 'professional_staff',
+    value_number: 12,
+    period_year: 2020
   });
 
-  it('keeps one value per fact, unit and period, so a figure cannot be two numbers', () => {
-    const fact = createFirmFact(turnover());
-    expect(() => createFirmFact({ ...turnover(), value_number: 2_000_000 })).toThrow(/already recorded/);
-    expect(createFirmFact({ ...turnover(), period_end: '2021-06-30' }).id).not.toBe(fact.id);
-    const edited = updateFirmFact(fact.id, { ...turnover(), value_number: 3_000_000 });
-    expect(edited.value_number).toBe(3_000_000);
-    expect(listFirmFacts(companyId)).toHaveLength(2);
+  it('keeps one value per fact, year and status, so a figure cannot be two numbers', () => {
+    const fact = createFirmFact(staff());
+    expect(fact).toMatchObject({ label: 'Professional staff', unit: 'staff' });
+    expect(() => createFirmFact({ ...staff(), value_number: 20 })).toThrow(/already recorded/);
+    expect(() => createFirmFact({ ...staff(), period_start: '2019-07-01', value_number: 20 })).toThrow(
+      /already recorded/
+    );
+    // Ongoing and completed work are two different figures (L5); another year is too.
+    createFirmFact({ ...staff(), completion: 'ongoing', value_number: 3 });
+    createFirmFact({ ...staff(), period_year: 2021 });
+    expect(updateFirmFact(fact.id, { ...staff(), value_number: 30 }).value_number).toBe(30);
+    expect(listFirmFacts(companyId)).toHaveLength(3);
     expect(deleteFirmFact(fact.id)).toBe(true);
     expect(getFirmFact(fact.id)).toBeNull();
   });
 
-  it("refuses a fact with no value, two values, or another company's proof", () => {
+  it('gives identity facts one value per company, whatever the date', () => {
+    const legal = { company_id: companyId, fact_key: 'legal_form', value_text: 'Private limited company' };
+    createFirmFact(legal);
+    expect(() => createFirmFact({ ...legal, value_text: 'Partnership', period_year: 2020 })).toThrow(/already/);
+  });
+
+  it('reads "60 million" as a number and refuses words, pointers and bad dates', () => {
+    const big = createFirmFact({ ...staff(), fact_key: 'students_assessed', value_number: null, value_text: '6 lakh' });
+    expect(big.value_number).toBe(600_000);
     const other = upsertCompany({ legal_name: 'Partner Example', short_name: 'PE' }).id;
     const foreign = proof(other, 'kb-other');
     for (const bad of [
-      { ...turnover(), value_number: null },
-      { ...turnover(), value_text: 'about a million' },
-      { ...turnover(), period_start: '2021-01-01' },
-      { ...turnover(), proof_item_id: foreign }
+      { ...staff(), value_number: null },
+      { ...staff(), value_text: 'about twelve' },
+      { ...staff(), value_number: null, value_text: 'about twelve' },
+      { ...staff(), period_year: null },
+      { ...staff(), period_start: '2024-13-45' },
+      { ...staff(), period_start: '2021-07-01' },
+      { ...staff(), proof_item_id: foreign },
+      { company_id: companyId, fact_key: 'legal_form', value_text: 'See annex B' },
+      { company_id: companyId, fact_key: 'registration_date', value_text: '2024-13-45' },
+      { company_id: companyId, fact_key: 'annual_turnover', value_number: 1 }
     ]) {
       expect(() => createFirmFact(bad)).toThrow(FirmFactError);
     }
     const own = proof(companyId, 'kb-own');
-    const fact = createFirmFact({ ...turnover(), proof_item_id: own, proof_page: '4' });
+    const fact = createFirmFact({ ...staff(), proof_item_id: own, proof_page: '4' });
     expect(fact).toMatchObject({ proof_title: 'Audit letter', proof_page: '4' });
     db.prepare('DELETE FROM knowledge_base_items WHERE id = ?').run(own);
     expect(getFirmFact(fact.id)?.proof_item_id).toBeNull();
   });
 
-  it("never shows one profile the facts of another profile's firm", () => {
+  it("never shows one profile the facts or project counts of another profile's firm", () => {
     db.prepare("INSERT INTO profiles (id, name, is_default) VALUES (?, 'Second', 0)").run(P2);
-    const mine = runWithProfile(DEFAULT_PROFILE_ID, () => createFirmFact(turnover()));
+    const mine = runWithProfile(DEFAULT_PROFILE_ID, () => {
+      createFirmProject({
+        company_id: companyId,
+        title: 'Testing project',
+        certificate_item_id: proof(companyId, 'c')
+      });
+      createFirmProject({ company_id: companyId, title: 'Project without a certificate' });
+      expect(countProvenProjects(companyId)).toEqual([{ company_id: companyId, with_certificate: 1, total: 2 }]);
+      return createFirmFact(staff());
+    });
     runWithProfile(P2, () => {
       expect(listFirmFacts()).toEqual([]);
+      expect(countProvenProjects()).toEqual([]);
       expect(getFirmFact(mine.id)).toBeNull();
       expect(deleteFirmFact(mine.id)).toBe(false);
-      expect(() => createFirmFact({ ...turnover(), fact_key: 'staff', label: 'Staff' })).toThrow('Company not found');
+      expect(() => createFirmFact({ ...staff(), period_year: 2019 })).toThrow('Company not found');
     });
     runWithProfile(DEFAULT_PROFILE_ID, () => expect(listFirmFacts()).toHaveLength(1));
   });
 
-  it("keeps the operator's scoring and bands when the RFP is read again", () => {
+  it("keeps the operator's scoring and bands when the RFP is read again, even worded differently", () => {
     db.prepare(
       `INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url, pipeline_status,
          ingestion_status, attachment_urls, domain_tracks, matched_keywords, match_score)
@@ -110,13 +140,30 @@ describe('Fact register storage (EX-1a)', () => {
          'New Opportunity', 'ready', '[]', '[]', '[]', 60)`
     ).run(TENDER, TENDER);
     const items = [
-      { text: 'Years of experience in assessments', kind: 'criterion' as const, scoring: 'judged' as const }
+      {
+        text: 'Years of experience in assessments',
+        kind: 'criterion' as const,
+        scoring: 'judged' as const,
+        source: 'p'
+      }
     ];
     const [first] = replaceTenderRequirements(TENDER, items, run);
-    expect(first.scoring).toBe('judged');
-    setRequirementScoring(first.id, { scoring: 'counted', bands: [{ min: 5, max: null, points: 5 }] });
+    expect(first).toMatchObject({ scoring: 'judged', scoring_by_hand: false });
+    setRequirementScoring(first.id, {
+      scoring: 'counted',
+      score_unit: 'years',
+      bands: [{ min: 5, max: null, points: 5 }]
+    });
     const [again] = replaceTenderRequirements(TENDER, items, run);
-    expect(again).toMatchObject({ scoring: 'counted', bands: [{ min: 5, max: null, points: 5 }] });
+    expect(again).toMatchObject({ scoring: 'counted', score_unit: 'years', scoring_by_hand: true });
+    expect(again.bands).toEqual([{ min: 5, max: null, points: 5 }]);
+    // A later reading words the line differently: the typed bands stay, marked as from the earlier reading.
+    const reworded = replaceTenderRequirements(
+      TENDER,
+      [{ text: 'Length of experience in the field', kind: 'criterion', source: 'p' }],
+      run
+    );
+    expect(reworded.find(r => r.id === first.id)).toMatchObject({ scoring_by_hand: true, from_earlier: true });
     const typed = addTenderRequirement(TENDER, { text: 'Typed criterion with bands', scoring: 'counted' });
     expect(typed?.scoring).toBe('counted');
   });

@@ -17,6 +17,7 @@ import {
   REQUIREMENT_KINDS,
   SCORING_KINDS
 } from '../../shared/requirementTypes.js';
+import { FACT_UNITS } from '../../shared/factTypes.js';
 import { asyncHandler, getValidatedBody, sendError, v, validateBody, type InferSchema } from './routeUtils.js';
 
 const extractSchema = v.object({ force: v.optional(v.boolean()) });
@@ -34,8 +35,10 @@ const updateSchema = v.object({
   note: v.optional(v.string()),
   /** How the criterion is scored; null clears it. */
   scoring: v.nullish(v.oneOf(SCORING_KINDS)),
-  /** Marking bands typed by hand, one per line, such as "5-10 = 3". */
-  band_lines: v.optional(v.string())
+  /** Marking bands or a per-item rule typed by hand, one per line, such as "5-10 = 3" or "2 per contract, up to 10". */
+  band_lines: v.optional(v.string()),
+  /** What the bands count. */
+  score_unit: v.nullish(v.oneOf(FACT_UNITS))
 });
 
 /** Compliance matrix (S1): the RFP's requirements, how well the proposal and the Vault answer them, Excel export. */
@@ -84,8 +87,18 @@ export function createTenderRequirementsRouter(): Router {
       status_override: body.status_override,
       note: body.note
     });
-    if (updated && (body.scoring !== undefined || parsed)) {
-      updated = setRequirementScoring(req.params.id, { scoring: body.scoring, bands: parsed?.bands });
+    if (updated && (body.scoring !== undefined || body.score_unit !== undefined || parsed)) {
+      updated = setRequirementScoring(req.params.id, {
+        scoring: body.scoring,
+        // A unit written in the lines wins over the menu.
+        score_unit: parsed?.unit ?? body.score_unit,
+        ...(parsed && {
+          bands: parsed.bands,
+          per_item_marks: parsed.perItem,
+          per_item_cap: parsed.cap,
+          bands_unread: []
+        })
+      });
     }
     if (!updated) return sendError(res, 404, 'Requirement not found', 'NOT_FOUND');
     res.json(buildComplianceMatrix(updated.tender_id));

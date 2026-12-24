@@ -7,6 +7,7 @@ import type {
 } from '../../../../shared/requirementTypes';
 import { asErrorLike } from '../../../../shared/errors.js';
 import { apiJson, apiMutate } from '../../../utils/apiClient';
+import type { ScoreRulesChange } from './CriterionScoring';
 
 export type MatrixBusy = 'read' | 'export' | 'edit' | null;
 
@@ -74,10 +75,10 @@ export function useComplianceMatrix(tenderId: string) {
       'Could not change how this line is scored.'
     );
 
-  const setBands = (id: string, band_lines: string) =>
+  const setRules = (id: string, change: ScoreRulesChange) =>
     run(
       'edit',
-      () => apiMutate(`/api/compliance/requirements/${id}`, 'PATCH', { band_lines }),
+      () => apiMutate(`/api/compliance/requirements/${id}`, 'PATCH', change),
       'Could not save the marking bands.'
     );
 
@@ -134,7 +135,7 @@ export function useComplianceMatrix(tenderId: string) {
     setStatus,
     setNote,
     setScoring,
-    setBands,
+    setRules,
     remove,
     add,
     exportExcel

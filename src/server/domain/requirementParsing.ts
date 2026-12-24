@@ -1,5 +1,5 @@
 import type { RequirementInput } from '../../shared/requirementTypes.js';
-import { cleanBands } from './factRegister.js';
+import { cleanScoring } from './factRegister.js';
 
 /** Reading an RFP for its requirements (S1): which pages to send, and how to read the model's answer. */
 
@@ -94,8 +94,25 @@ export function requirementsFromAiJson(parsed: unknown): RequirementInput[] {
       points: typeof pointsRaw === 'number' && Number.isFinite(pointsRaw) ? pointsRaw : null,
       source: sourceFromCitation(r.citation),
       scoring: r.scoring === 'counted' || r.scoring === 'judged' ? r.scoring : null,
-      bands: cleanBands(r.bands)
+      ...scoringFrom(r)
     });
   }
   return out;
+}
+
+/** The marking rules of a criterion as the RFP reading gave them; unreadable bands are kept to be shown. */
+function scoringFrom(r: Record<string, unknown>) {
+  const s = cleanScoring({
+    bands: r.bands,
+    unit: r.bands_unit,
+    per_item_marks: r.per_item_marks,
+    per_item_cap: r.per_item_cap
+  });
+  return {
+    bands: s.bands,
+    score_unit: s.unit,
+    per_item_marks: s.perItem,
+    per_item_cap: s.cap,
+    bands_unread: s.unread
+  };
 }

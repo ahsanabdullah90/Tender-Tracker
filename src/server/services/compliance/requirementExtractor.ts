@@ -28,9 +28,11 @@ Return strictly valid JSON: {"requirements":[{
   "points": marks for the criterion as a number, or null,
   "scoring": "counted" | "judged" | null (criteria only: counted = the marks follow from facts such as years, contracts, turnover, staff or certificates; judged = they depend on how well the proposal is written),
   "bands": [{"from": number or null, "to": number or null, "points": number}] (only when the RFP sets marks by ranges such as "5 to 10 years = 3 marks"; otherwise []),
+  "bands_unit": "years" | "PKR" | "USD" | "contracts" | "projects" | "staff" | "students" | "sittings" | "certificates" | "percent" | null (what the ranges or items count),
+  "per_item_marks": number or null and "per_item_cap": number or null (for "2 marks per contract, up to 10"),
   "citation": "the page tag"
 }]}
-Copy band numbers exactly as written and never fill a gap between bands.
+Write band numbers in full (PKR 50 million is 50000000, 2 crore is 20000000) and never fill a gap between bands.
 Use "eligibility" for registrations, turnover, similar experience and joint venture rules, "technical" for the approach, team and
 work plan, "financial" for pricing, taxes and bid security, and "submission" for format, copies, envelopes, signatures, validity and
 deadlines. Return {"requirements":[]} when the text has none.`;

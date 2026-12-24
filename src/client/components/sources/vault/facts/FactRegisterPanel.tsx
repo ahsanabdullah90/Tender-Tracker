@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ClipboardList, Pencil, Plus, Trash2 } from 'lucide-react';
 import { asErrorLike } from '../../../../../shared/errors';
-import { FACT_COMPLETION_LABELS, type FirmFact } from '../../../../../shared/factTypes';
+import { FACT_COMPLETION_LABELS, type FirmFact, type ProvenProjectCount } from '../../../../../shared/factTypes';
 import type { CompanyProfile, KnowledgeBaseItem } from '../../../../../shared/types';
 import { Button, Chip, Panel } from '../../../../ui';
 import { apiJson, apiMutate } from '../../../../utils/apiClient';
@@ -21,6 +21,7 @@ export function FactRegisterPanel({ companies, documents, selectedCompanyId }: F
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [counts, setCounts] = useState<ProvenProjectCount[]>([]);
   const [tick, setTick] = useState(0);
   const reload = useCallback(() => setTick(n => n + 1), []);
 
@@ -34,10 +35,20 @@ export function FactRegisterPanel({ companies, documents, selectedCompanyId }: F
       .catch(() => {
         if (live) setError('Could not load the fact register.');
       });
+    apiJson<ProvenProjectCount[]>(`/api/vault/facts/project-counts${query}`)
+      .then(list => {
+        if (live) setCounts(Array.isArray(list) ? list : []);
+      })
+      .catch(() => {
+        // The count is a helper line; the register itself works without it.
+      });
     return () => {
       live = false;
     };
   }, [selectedCompanyId, tick]);
+
+  const company = companies.find(c => c.id === selectedCompanyId);
+  const proven = counts.find(c => c.company_id === selectedCompanyId);
 
   const companyName = (id: string) => {
     const c = companies.find(x => x.id === id);
@@ -89,9 +100,17 @@ export function FactRegisterPanel({ companies, documents, selectedCompanyId }: F
         </Button>
       </div>
       <p className="text-2xs text-ink-muted">
-        One figure per company and period, with the file and page that prove it. These stay on this PC and are never
-        sent to an AI.
+        One value per company, fact, year and status, with the file and page that prove it. These stay on this PC and
+        are never sent to an AI.
       </p>
+      {company && (
+        <p className="text-2xs text-ink-muted" data-testid="fact-company-record">
+          From the company record (edit it in the company dialog): {company.legal_name}; turnover{' '}
+          {company.annual_turnover_pkr || 'not set'}; signatory {company.authorized_signatory_name || 'not set'}.
+          Similar contracts are counted from the projects register: {proven?.with_certificate ?? 0} with a completion
+          certificate, {proven?.total ?? 0} in all.
+        </p>
+      )}
       {error && (
         <p role="alert" className="text-xs text-danger">
           {error}
@@ -119,9 +138,9 @@ export function FactRegisterPanel({ companies, documents, selectedCompanyId }: F
                 </p>
                 <p className="flex flex-wrap items-center gap-1.5 text-2xs text-ink-muted">
                   <Chip>{companyName(fact.company_id)}</Chip>
-                  {(fact.period_start || fact.period_end) && (
+                  {fact.period_year != null && (
                     <span>
-                      {fact.period_start ?? '…'} to {fact.period_end ?? '…'}
+                      {fact.period_start ? `From ${fact.period_start}, ` : ''}year {fact.period_year}
                     </span>
                   )}
                   {fact.completion !== 'not_applicable' && <span>{FACT_COMPLETION_LABELS[fact.completion]}</span>}

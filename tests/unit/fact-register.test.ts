@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   bandFaults,
   bandFor,
-  bandStanding,
-  cleanBands,
-  factKey,
+  cleanScoring,
   factStatement,
-  factValueText
+  factValueText,
+  isCalendarDate,
+  pointsElsewhere,
+  standing
 } from '../../src/server/domain/factRegister.js';
-import { formatBandLines, parseBandLines } from '../../src/shared/bandLines.js';
+import { formatBandLines, parseAmount, parseBandLines } from '../../src/shared/bandLines.js';
 import { requirementsFromAiJson } from '../../src/server/domain/requirementParsing.js';
 
 const BANDS = [
@@ -16,12 +17,11 @@ const BANDS = [
   { min: 10, max: null, points: 5 },
   { min: null, max: 4, points: 1 }
 ];
+const RULES = { bands: BANDS, score_unit: 'years' as const, per_item_marks: null, per_item_cap: null };
 
 describe('Fact register rules (EX-1a)', () => {
-  it('names a figure one way and writes the fact itself, not a pointer to an annex', () => {
-    expect(factKey(' Years in Business ')).toBe('years_in_business');
+  it('writes the fact itself, and refuses pointers and impossible dates', () => {
     expect(factValueText({ value_number: 12000000, value_text: null, unit: 'PKR' })).toBe('PKR 12,000,000');
-    expect(factValueText({ value_number: 62.5, value_text: null, unit: 'percent' })).toBe('62.5%');
     expect(factValueText({ value_number: null, value_text: 'Private limited company', unit: 'none' })).toBe(
       'Private limited company'
     );
@@ -29,62 +29,90 @@ describe('Fact register rules (EX-1a)', () => {
       factStatement({
         value_number: 7,
         value_text: null,
-        unit: 'contracts',
-        period_start: '2020-07-01',
-        period_end: '2023-06-30',
+        unit: 'staff',
+        period_year: 2023,
+        period_start: '2022-07-01',
         completion: 'completed'
       })
-    ).toBe('7 contracts (2020-07-01 to 2023-06-30, completed)');
+    ).toBe('7 staff (2022-07-01 to 2023, completed)');
+    expect(pointsElsewhere('See annex B')).toBe(true);
+    expect(pointsElsewhere('Private limited company')).toBe(false);
+    expect(isCalendarDate('2024-13-45')).toBe(false);
+    expect(isCalendarDate('2024-02-29')).toBe(true);
   });
 
-  it('reads the band reached, the next band and the gap to it', () => {
+  it('reads full amounts, whatever way they are written', () => {
+    expect(parseAmount('60 million')).toBe(60_000_000);
+    expect(parseAmount('PKR 5 crore')).toBe(50_000_000);
+    expect(parseAmount('Rs. 2 lakh')).toBe(200_000);
+    expect(parseAmount('1,500M')).toBe(1_500_000_000);
+    expect(parseAmount('about a million')).toBeNull();
+  });
+
+  it('finds the mark, and takes the lower one where bands touch when strict', () => {
     expect(bandFor(3, BANDS)?.points).toBe(1);
     expect(bandFor(10, BANDS)?.points).toBe(5);
-    expect(bandStanding(7, BANDS)).toMatchObject({ points: 3, gap: 3 });
-    expect(bandStanding(14, BANDS)).toMatchObject({ points: 5, next: null, gap: null });
-    expect(bandStanding(4.5, BANDS)).toMatchObject({ band: null, points: 0, gap: 0.5 });
+    expect(bandFor(10, BANDS, 'strict')?.points).toBe(3);
+    expect(standing(7, 'years', RULES)).toMatchObject({ comparable: true, points: 3, next: 10, gap: 3 });
+    expect(standing(14, 'years', RULES)).toMatchObject({ points: 5, next: null, gap: null });
   });
 
-  it('flags bands that leave a gap or overlap', () => {
-    expect(
-      bandFaults([
-        { min: 1, max: 5, points: 1 },
-        { min: 6, max: 10, points: 2 }
-      ])
-    ).toEqual([]);
-    expect(
-      bandFaults([
-        { min: 1, max: 5, points: 1 },
-        { min: 8, max: 10, points: 2 }
-      ])
-    ).toEqual(['No band covers values between 5 and 8.']);
-    expect(
-      bandFaults([
-        { min: 1, max: 8, points: 1 },
-        { min: 5, max: 10, points: 2 }
-      ])
-    ).toEqual(['Two bands overlap between 5 and 8.']);
+  it('never compares across units, so a turnover cannot win full marks by its size alone', () => {
+    const money = {
+      ...parseBandLines('PKR 50 to 100 million = 3\nPKR 100 million or more = 5'),
+      per_item_marks: null,
+      per_item_cap: null
+    };
+    const rules = { bands: money.bands, score_unit: money.unit, per_item_marks: null, per_item_cap: null };
+    expect(rules.score_unit).toBe('PKR');
+    expect(standing(60_000_000, 'PKR', rules)).toMatchObject({ points: 3 });
+    expect(standing(60_000_000, 'USD', rules).comparable).toBe(false);
+    expect(standing(60_000_000, 'PKR', { ...rules, score_unit: null }).comparable).toBe(false);
   });
 
-  it('reads typed band lines, keeps them unchanged on the way back, and reports lines it cannot read', () => {
-    const { bands, errors } = parseBandLines('5-10 = 3\n10+ = 5 marks\nunder 4 = 1\nfull marks for more');
-    expect(errors).toEqual(['full marks for more']);
-    expect(parseBandLines(formatBandLines(bands)).bands).toEqual(bands);
+  it('counts marks per item up to the cap', () => {
+    const parsed = parseBandLines('2 per contract, up to 10');
+    expect(parsed).toMatchObject({ perItem: 2, cap: 10, unit: 'contracts', errors: [] });
+    const rules = { bands: [], score_unit: 'contracts' as const, per_item_marks: 2, per_item_cap: 10 };
+    expect(standing(3, 'contracts', rules)).toMatchObject({ points: 6, next: 4, gap: 1 });
+    expect(standing(8, 'contracts', rules)).toMatchObject({ points: 10, next: null });
   });
 
-  it('keeps only usable bands from the AI reading', () => {
-    expect(
-      cleanBands([
-        { from: '1,000', to: 5000, points: 2 },
-        { from: null, to: null, points: 3 },
-        { from: 9, to: 2, points: 1 },
-        { from: 1, to: 2 },
-        'text'
-      ])
-    ).toEqual([{ min: 1000, max: 5000, points: 2 }]);
+  it('flags bands that touch, overlap or leave a gap, by one step only for whole counts', () => {
+    const two = (a: [number, number], b: [number, number]) => [
+      { min: a[0], max: a[1], points: 1 },
+      { min: b[0], max: b[1], points: 2 }
+    ];
+    expect(bandFaults(two([1, 5], [6, 10]), 'years')).toEqual([]);
+    expect(bandFaults(two([1, 5], [6, 10]), 'PKR')).toEqual(['No band covers values between 5 and 6.']);
+    expect(bandFaults(two([1, 5], [8, 10]), 'years')).toEqual(['No band covers values between 5 and 8.']);
+    expect(bandFaults(two([1, 8], [5, 10]), 'years')).toEqual(['Two bands overlap between 5 and 8.']);
+    expect(bandFaults(two([5, 10], [10, 15]), 'years')[0]).toMatch(/both include 10/);
   });
 
-  it('takes the scoring kind and bands from the RFP reading', () => {
+  it('reads typed lines, keeps them unchanged on the way back, and reports lines it cannot read', () => {
+    const parsed = parseBandLines('5-10 = 3\n10+ = 5 marks\nunder 4 = 1\nfull marks for more');
+    expect(parsed.errors).toEqual(['full marks for more']);
+    const again = parseBandLines(formatBandLines({ bands: parsed.bands }));
+    expect(again.bands).toEqual(parsed.bands);
+    expect(parseBandLines('5 million - 2 = 1').errors).toHaveLength(1);
+    expect(parseBandLines('1-2 years = 1\n3 contracts = 2').errors).toHaveLength(1);
+  });
+
+  it('keeps the bands it cannot read, so they are shown and not dropped', () => {
+    const cleaned = cleanScoring({
+      unit: 'PKR',
+      bands: [
+        { from: '50 million', to: '100 million', points: 2 },
+        { from: 'a lot', to: null, points: 3 },
+        { from: 9, to: 2, points: 1 }
+      ]
+    });
+    expect(cleaned.bands).toEqual([{ min: 50_000_000, max: 100_000_000, points: 2 }]);
+    expect(cleaned.unread).toHaveLength(2);
+  });
+
+  it('takes the scoring, unit, bands and per-item rule from the RFP reading', () => {
     const [line] = requirementsFromAiJson({
       requirements: [
         {
@@ -93,10 +121,20 @@ describe('Fact register rules (EX-1a)', () => {
           points: 20,
           scoring: 'counted',
           bands: [{ from: 1, to: 3, points: 10 }],
+          bands_unit: 'contracts',
+          per_item_marks: 2,
+          per_item_cap: 20,
           citation: '[RFP.pdf p.9]'
         }
       ]
     });
-    expect(line).toMatchObject({ scoring: 'counted', bands: [{ min: 1, max: 3, points: 10 }] });
+    expect(line).toMatchObject({
+      scoring: 'counted',
+      score_unit: 'contracts',
+      bands: [{ min: 1, max: 3, points: 10 }],
+      per_item_marks: 2,
+      per_item_cap: 20,
+      bands_unread: []
+    });
   });
 });

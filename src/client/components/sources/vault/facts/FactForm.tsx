@@ -2,10 +2,10 @@
 import {
   FACT_COMPLETIONS,
   FACT_COMPLETION_LABELS,
-  FACT_KEY_SUGGESTIONS,
-  FACT_UNITS,
+  FACT_TYPES,
+  factType,
   type FactCompletion,
-  type FactUnit
+  type FactKey
 } from '../../../../../shared/factTypes';
 import type { KnowledgeBaseItem } from '../../../../../shared/types';
 import { Button, FIELD_INPUT_CLASS } from '../../../../ui';
@@ -22,10 +22,7 @@ interface FactFormProps {
 
 export function FactForm({ form, documents, saving, onChange, onCancel, onSave }: FactFormProps) {
   const set = (patch: Partial<FactFormState>) => onChange({ ...form, ...patch });
-  const pickLabel = (label: string) => {
-    const known = FACT_KEY_SUGGESTIONS.find(s => s.label === label);
-    set(known ? { label, fact_key: known.key, unit: known.unit } : { label, fact_key: '' });
-  };
+  const type = factType(form.fact_key) ?? FACT_TYPES[0];
   return (
     <form
       className="grid gap-2 rounded-md border border-line p-3 sm:grid-cols-2"
@@ -36,74 +33,68 @@ export function FactForm({ form, documents, saving, onChange, onCancel, onSave }
     >
       <label className="text-2xs text-ink-muted">
         Fact
-        <input
+        <select
           className={FIELD_INPUT_CLASS}
-          list="fact-labels"
-          value={form.label}
-          required
-          onChange={e => pickLabel(e.target.value)}
-        />
-        <datalist id="fact-labels">
-          {FACT_KEY_SUGGESTIONS.map(s => (
-            <option key={s.key} value={s.label} />
+          value={form.fact_key}
+          onChange={e => set({ fact_key: e.target.value as FactKey, value: '' })}
+        >
+          {FACT_TYPES.map(t => (
+            <option key={t.key} value={t.key}>
+              {t.label}
+            </option>
           ))}
-        </datalist>
+        </select>
       </label>
       <label className="text-2xs text-ink-muted">
-        Value
+        Value{type.unit !== 'none' ? ` (${type.unit})` : ''}
         <input
+          type={type.input === 'date' ? 'date' : 'text'}
+          inputMode={type.input === 'number' ? 'decimal' : undefined}
           className={FIELD_INPUT_CLASS}
           value={form.value}
           required
           onChange={e => set({ value: e.target.value })}
         />
       </label>
-      <label className="text-2xs text-ink-muted">
-        Unit
-        <select
-          className={FIELD_INPUT_CLASS}
-          value={form.unit}
-          onChange={e => set({ unit: e.target.value as FactUnit })}
-        >
-          {FACT_UNITS.map(u => (
-            <option key={u} value={u}>
-              {u === 'none' ? '(none)' : u}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="text-2xs text-ink-muted">
-        Status of the work
-        <select
-          className={FIELD_INPUT_CLASS}
-          value={form.completion}
-          onChange={e => set({ completion: e.target.value as FactCompletion })}
-        >
-          {FACT_COMPLETIONS.map(c => (
-            <option key={c} value={c}>
-              {FACT_COMPLETION_LABELS[c]}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="text-2xs text-ink-muted">
-        Period from
-        <input
-          type="date"
-          className={FIELD_INPUT_CLASS}
-          value={form.period_start}
-          onChange={e => set({ period_start: e.target.value })}
-        />
-      </label>
-      <label className="text-2xs text-ink-muted">
-        Period to
-        <input
-          type="date"
-          className={FIELD_INPUT_CLASS}
-          value={form.period_end}
-          onChange={e => set({ period_end: e.target.value })}
-        />
-      </label>
+      {type.kind === 'yearly' && (
+        <>
+          <label className="text-2xs text-ink-muted">
+            Year it is for
+            <input
+              type="number"
+              min={1900}
+              max={2200}
+              className={FIELD_INPUT_CLASS}
+              value={form.period_year}
+              required
+              onChange={e => set({ period_year: e.target.value })}
+            />
+          </label>
+          <label className="text-2xs text-ink-muted">
+            Period starts (optional)
+            <input
+              type="date"
+              className={FIELD_INPUT_CLASS}
+              value={form.period_start}
+              onChange={e => set({ period_start: e.target.value })}
+            />
+          </label>
+          <label className="text-2xs text-ink-muted">
+            Status of the work
+            <select
+              className={FIELD_INPUT_CLASS}
+              value={form.completion}
+              onChange={e => set({ completion: e.target.value as FactCompletion })}
+            >
+              {FACT_COMPLETIONS.map(c => (
+                <option key={c} value={c}>
+                  {FACT_COMPLETION_LABELS[c]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      )}
       <label className="text-2xs text-ink-muted">
         Proof file
         <select
