@@ -13,12 +13,13 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PORT = Number(process.env.TT_VISUAL_PORT || 4317);
-const OUT_DIR = path.join(os.tmpdir(), 'tt-visual-dist');
+// Named after the port, so two runs on different ports (two worktrees) never overwrite each other's build or results.
+const OUT_DIR = path.join(os.tmpdir(), `tt-visual-dist-${PORT}`);
 
 export default defineConfig({
   testDir: '.',
   testMatch: '*.spec.ts',
-  outputDir: path.join(os.tmpdir(), 'tt-visual-results'),
+  outputDir: path.join(os.tmpdir(), `tt-visual-results-${PORT}`),
   fullyParallel: false,
   workers: 1,
   reporter: [['list']],

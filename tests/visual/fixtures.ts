@@ -93,7 +93,13 @@ const HEALTH_REPORT = {
     { id: 'backup', title: 'Last backup', tone: 'danger', line: 'The newest daily backup was made 4 days ago.' },
     { id: 'sync', title: 'OneDrive sync', tone: 'muted', line: 'This PC has not synced through OneDrive.' },
     { id: 'disk', title: 'Free disk space', tone: 'ok', line: '80 GB free of 476 GB.' },
-    { id: 'database', title: 'Database check', tone: 'ok', line: 'No damage found. Checked 3 hours ago.' }
+    { id: 'database', title: 'Database check', tone: 'ok', line: 'No damage found. Checked 3 hours ago.' },
+    {
+      id: 'restore',
+      title: 'Restore drill',
+      tone: 'ok',
+      line: 'A test restore 6 days ago worked: 1,240 tenders and 56 saved files.'
+    }
   ],
   portals: Array.from({ length: 22 }, (_, i) => ({
     id: `hp-${i}`,

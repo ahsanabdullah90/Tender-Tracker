@@ -1,11 +1,13 @@
 /**
  * Slow backup housekeeping run from the scheduler's 30-minute tick: the weekly OneDrive copy of the newest backup,
- * once a day a quick_check of the live database (Health page), and once a month, at a quiet hour, a VACUUM of it.
+ * once a day a quick_check of the live database (Health page), once a month a restore drill on the newest backup
+ * (UP-8), and once a month, at a quiet hour, a VACUUM of the database.
  */
 import { vacuumLiveDatabase } from '../db/index.js';
 import { getAppSetting, setAppSetting } from '../db/repositories/appSettingsRepo.js';
 import { runOffsiteCopy } from '../services/backupOffsite.js';
 import { runDailyQuickCheck } from '../services/healthReport.js';
+import { runRestoreDrillIfDue } from '../services/restoreDrill.js';
 import { reportIgnoredError } from '../../shared/errors.js';
 
 const VACUUM_LAST_KEY = 'backup_vacuum_last_at';
@@ -46,6 +48,11 @@ export function runBackupMaintenance(opts: { isBusy: () => boolean }): void {
     if (!opts.isBusy()) runDailyQuickCheck();
   } catch (err) {
     reportIgnoredError('DailyQuickCheck', err);
+  }
+  try {
+    if (!opts.isBusy()) runRestoreDrillIfDue(); // UP-8: monthly
+  } catch (err) {
+    reportIgnoredError('RestoreDrill', err);
   }
   try {
     const outcome = maybeVacuumLiveDatabase(opts);
