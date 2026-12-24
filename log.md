@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T20:54:26Z release Claude `2026-12-24-2014-claude-ex-1b0-drop-reasons-and-bid-outc`: EX-1b0 drop reasons and bid outcomes (branch w3/ex-1b0) (merged into main)
 - 2026-12-24T20:49:45Z claim Claude `2026-12-24-2049-claude-up-10-catch-crashes-log-and-heal`: UP-10: catch crashes, log and Health line, close DB, exit so tray restarts (stacked on w1/up-1, which is committed and awaiting the Auditor) (branch w1/up-10) [server.ts, scripts/tray-app.ps1, src/server/runtime/crashGuard.ts, src/shared/healthReport.ts, src/server/services/healthReport.ts, src/client/components/health, tests/unit/crash-guard.test.ts, tests/unit/health-report.test.ts]
 - 2026-12-24T20:49:34Z release Claude `2026-12-24-2035-claude-up-1-verified-copy-of-the-databa`: UP-1: verified copy of the database before pending migrations run (branch w1/up-1)
 - 2026-12-24T20:40:26Z claim Claude `2026-12-24-2040-claude-merging-ex-1b0`: merging EX-1b0 (branch merge-lock) [main-merge]
