@@ -5,10 +5,10 @@ import { getAppSetting, setAppSetting } from '../db/index.js';
 import { PKT_OFFSET_MS } from '../../shared/pktDate.js';
 import { asErrorLike } from '../../shared/errors.js';
 
-export const APP_AUTO_START_ENABLED_KEY = 'app_auto_start_enabled';
-export const APP_AUTO_START_TIME_KEY = 'app_auto_start_time';
-export const APP_AUTO_CLOSE_ENABLED_KEY = 'app_auto_close_enabled';
-export const APP_AUTO_CLOSE_TIME_KEY = 'app_auto_close_time';
+const APP_AUTO_START_ENABLED_KEY = 'app_auto_start_enabled';
+const APP_AUTO_START_TIME_KEY = 'app_auto_start_time';
+const APP_AUTO_CLOSE_ENABLED_KEY = 'app_auto_close_enabled';
+const APP_AUTO_CLOSE_TIME_KEY = 'app_auto_close_time';
 
 export const DEFAULT_AUTO_START_TIME = '08:30';
 export const DEFAULT_AUTO_CLOSE_TIME = '20:00';

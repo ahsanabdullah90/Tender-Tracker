@@ -191,7 +191,7 @@ export const untouchedStateSql = (alias = ''): string => {
   return `${c('stage')} = 'New Opportunity' AND ${c('is_starred')} = 0 AND ${c('viewed')} = 0 AND COALESCE(${c('notes')}, '') = ''
   AND ${c('passed_at')} IS NULL AND ${c('fit_checked_at')} IS NULL AND ${c('fit_review')} = 0 AND ${c('fit_rescued')} = 0`;
 };
-export const UNTOUCHED_STATE_SQL = untouchedStateSql();
+const UNTOUCHED_STATE_SQL = untouchedStateSql();
 
 /**
  * Drops the profile's own state row when it is untouched (P-2e: a tender that stops matching a profile leaves that

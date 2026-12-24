@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { PassConfirmModal } from '../../src/client/components/pipeline/PassConfirmModal';
+import { TenderConfirmDialog } from '../../src/client/components/pipeline/TenderConfirmDialog';
 import { PipelineArchivePanel } from '../../src/client/components/pipeline/PipelineArchivePanel';
 import { Tender } from '../../src/shared/types';
 
@@ -39,7 +39,7 @@ function makeTender(overrides: Partial<Tender> = {}): Tender {
   };
 }
 
-describe('PassConfirmModal & PipelineArchivePanel pass reason UX', () => {
+describe('Pass confirm dialog & PipelineArchivePanel pass reason UX', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
   });
@@ -49,7 +49,9 @@ describe('PassConfirmModal & PipelineArchivePanel pass reason UX', () => {
     const onConfirmPass = vi.fn().mockResolvedValue(undefined);
     const onClose = vi.fn();
 
-    render(<PassConfirmModal tender={makeTender()} isOpen onClose={onClose} onConfirmPass={onConfirmPass} />);
+    render(
+      <TenderConfirmDialog kind="pass" tender={makeTender()} isOpen onClose={onClose} onConfirm={onConfirmPass} />
+    );
 
     expect(screen.getByText('Pass this tender?')).toBeInTheDocument();
     expect(screen.queryByText(/delete its cached files after 2 minutes/i)).not.toBeInTheDocument();
@@ -65,7 +67,9 @@ describe('PassConfirmModal & PipelineArchivePanel pass reason UX', () => {
     const user = userEvent.setup();
     const onConfirmPass = vi.fn().mockResolvedValue(undefined);
 
-    render(<PassConfirmModal tender={makeTender()} isOpen onClose={vi.fn()} onConfirmPass={onConfirmPass} />);
+    render(
+      <TenderConfirmDialog kind="pass" tender={makeTender()} isOpen onClose={vi.fn()} onConfirm={onConfirmPass} />
+    );
 
     await user.click(screen.getByRole('button', { name: 'Out of scope' }));
     await user.click(screen.getByRole('button', { name: 'No JV partner' }));
@@ -86,11 +90,12 @@ describe('PassConfirmModal & PipelineArchivePanel pass reason UX', () => {
     } as unknown as Response);
 
     render(
-      <PassConfirmModal
+      <TenderConfirmDialog
+        kind="pass"
         tender={makeTender({ pipeline_status: 'Preparing Bid' })}
         isOpen
         onClose={vi.fn()}
-        onConfirmPass={onConfirmPass}
+        onConfirm={onConfirmPass}
       />
     );
 

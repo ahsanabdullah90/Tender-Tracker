@@ -25,11 +25,9 @@ import { EMPTY_VALUE, LoadErrorPanel, StatTile } from '../ui/panels';
 import { WEEK_LABEL } from '../utils/deadlineWindows';
 import { useTick } from '../utils/hooks';
 import { Detail } from './inbox';
-import { DeleteTenderModal } from './inbox/DeleteTenderModal';
 import { readMutationError } from './inbox/tenderActions';
-import { PassConfirmModal } from './pipeline/PassConfirmModal';
+import { TenderConfirmDialog } from './pipeline/TenderConfirmDialog';
 import { useLatestRef, useResetOnChange } from '../utils/hooks';
-import { LostConfirmModal } from './pipeline/LostConfirmModal';
 import { PipelineArchivePanel } from './pipeline/PipelineArchivePanel';
 import { STAGES, computePipelineAnalytics, stageOf } from './pipeline/pipelineModel';
 import { useHydratedTender } from './pipeline/useHydratedTender';
@@ -384,11 +382,12 @@ export function PipelineScreen(props: PipelineScreenProps) {
       </DetailModal>
 
       {passTarget && (
-        <PassConfirmModal
+        <TenderConfirmDialog
+          kind="pass"
           tender={passTarget}
           isOpen={Boolean(passTarget)}
           onClose={() => setPassTarget(null)}
-          onConfirmPass={async (tenderId, passReason) => {
+          onConfirm={async (tenderId, passReason) => {
             const passedTender = passTarget;
             await (passReason
               ? props.onStatusChange(tenderId, 'Passed', { pass_reason: passReason })
@@ -401,12 +400,13 @@ export function PipelineScreen(props: PipelineScreenProps) {
       )}
 
       {lostTarget && (
-        <LostConfirmModal
+        <TenderConfirmDialog
+          kind="lost"
           key={lostTarget.id}
           tender={lostTarget}
           isOpen={Boolean(lostTarget)}
           onClose={() => setLostTarget(null)}
-          onConfirmLost={async tenderId => {
+          onConfirm={async tenderId => {
             const target = lostTarget;
             await props.onStatusChange(tenderId, 'Lost');
             setLostTarget(null);
@@ -416,11 +416,12 @@ export function PipelineScreen(props: PipelineScreenProps) {
       )}
 
       {deleteTarget && (
-        <DeleteTenderModal
+        <TenderConfirmDialog
+          kind="delete"
           tender={deleteTarget}
           isOpen={Boolean(deleteTarget)}
           onClose={() => setDeleteTarget(null)}
-          onConfirmDelete={async (tenderId, deleteReason) => {
+          onConfirm={async (tenderId, deleteReason) => {
             const target = deleteTarget;
             try {
               await apiMutate(

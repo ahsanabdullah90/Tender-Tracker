@@ -12,17 +12,6 @@ export type DocState =
   | 'retrying'
   | 'failed';
 
-export const DOC_STATES: readonly DocState[] = [
-  'downloaded',
-  'no_files_published',
-  'not_checked',
-  'needs_sign_in',
-  'portal_blocked',
-  'fetching',
-  'retrying',
-  'failed'
-];
-
 /** Short plain-language names for each state. */
 export const DOC_STATE_LABELS: Record<DocState, string> = {
   downloaded: 'Documents downloaded',

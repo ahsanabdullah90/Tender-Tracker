@@ -5,7 +5,7 @@ import { asErrorLike } from '../../../shared/errors';
 import { Button, Dialog } from '../../ui';
 import { apiJson } from '../../utils/apiClient';
 
-export const DRAFT_FILE_LABELS: Record<ProposalDraftFileKind, string> = {
+const DRAFT_FILE_LABELS: Record<ProposalDraftFileKind, string> = {
   working: '-WORKING.docx',
   docx: '.docx',
   xlsx: 'A4 .xlsx'

@@ -10,13 +10,6 @@ export function setTenderEligibility(id: string, report: EligibilityReport): voi
   ).run(JSON.stringify(report), report.verdict, report.generated_at, id);
 }
 
-/** Forgets a tender's eligibility result, so it is checked again. */
-export function clearTenderEligibility(id: string): void {
-  db.prepare(
-    `UPDATE tenders_ps SET eligibility_report = NULL, eligibility_status = NULL, eligibility_checked_at = NULL WHERE id = ?`
-  ).run(id);
-}
-
 const CANDIDATE_WHERE = `
   eligibility_report IS NULL
   AND COALESCE(fit_score, 0) >= ${ELIGIBILITY_MIN_FIT_SCORE}

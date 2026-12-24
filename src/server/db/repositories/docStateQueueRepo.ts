@@ -10,7 +10,7 @@ import { refreshTenderDocFetchStatus, requeueDetailDiscovery } from './ingestJob
  * and after a scan. "Once" is per tender: the id is remembered until its state leaves not-checked/fetching/retrying,
  * so a portal that never gives notice text is not asked again at every start.
  */
-export const NOT_CHECKED_QUEUED_KEY = 'doc_not_checked_queued';
+const NOT_CHECKED_QUEUED_KEY = 'doc_not_checked_queued';
 
 interface NotCheckedRow {
   id: string;
@@ -74,7 +74,7 @@ export function queueNotCheckedTenders(database: Database.Database = db): number
  * Self-check after an update (DR-5). Bump this number whenever a portal adapter or a document rule changes so that
  * open tenders whose files could not be had before are asked again once (like EP-1a, BPPRA and the AJK fixes).
  */
-export const DOC_SELF_CHECK_REVISION = 1;
+const DOC_SELF_CHECK_REVISION = 1;
 export const DOC_SELF_CHECK_KEY = 'doc_self_check_revision';
 
 /**
