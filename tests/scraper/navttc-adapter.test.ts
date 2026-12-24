@@ -44,7 +44,7 @@ describe('NAVTTC own-site adapter (EX-4b)', () => {
       publishDate: '2026-12-18T08:18:04+00:00',
       closingDate: null
     });
-    expect(items[1].closingDate).toMatch(/^2027-01-01T/);
+    expect(items[1].closingDate).toMatch(/^2027-01-01T/); // explicit-now: compared with the card text above
   });
 
   it('skips expired cards and notices that are not calls for bids, and does not fall back to other parsers', () => {
