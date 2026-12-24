@@ -101,7 +101,7 @@ export function HealthScreen({ onNavigate, headerActions }: HealthScreenProps) {
               />
             ))}
           </div>
-          <HealthPortalsTable portals={report.portals} />
+          <HealthPortalsTable portals={report.portals} onChanged={load} />
         </>
       ) : error ? (
         <LoadErrorPanel title="Couldn't load the health report" message={error} onRetry={() => void refresh()} />

@@ -14,14 +14,23 @@ const report: HealthReport = {
     { id: 'disk', title: 'Free disk space', tone: 'ok', line: '80 GB free of 400 GB.' }
   ],
   portals: [
-    { id: 'kppra', name: 'KP PPRA', tone: 'warn', label: 'Quiet', line: 'Quiet for 9 days', lastGoodScanAt: null },
+    {
+      id: 'kppra',
+      name: 'KP PPRA',
+      tone: 'warn',
+      label: 'Quiet',
+      line: 'Quiet for 9 days',
+      lastGoodScanAt: null,
+      layoutAlarm: false
+    },
     {
       id: 'sppra',
       name: 'SPPRA',
       tone: 'ok',
       label: 'Healthy',
       line: 'Last new listing today',
-      lastGoodScanAt: '2026-12-24 07:00:00'
+      lastGoodScanAt: '2026-12-24 07:00:00',
+      layoutAlarm: false
     }
   ],
   aiConnections: [
@@ -70,5 +79,35 @@ describe('UP-2: Health screen', () => {
     render(<HealthScreen onNavigate={vi.fn()} />);
     await userEvent.click(await screen.findByRole('button', { name: 'Retry' }));
     expect(await screen.findByTestId('health-overall')).toBeInTheDocument();
+  });
+
+  it('offers the saved page and Accept only on a portal with a layout alarm, and reloads after accepting', async () => {
+    const flagged: HealthReport = {
+      ...report,
+      portals: [
+        { ...report.portals[0], label: 'Layout changed?', line: 'Fewer fields filled in', layoutAlarm: true },
+        report.portals[1]
+      ]
+    };
+    let accepted = false;
+    const fetchMock = vi.fn(async (url: string) => {
+      if (!url.includes('layout-ack')) return respond(accepted ? report : flagged);
+      accepted = true;
+      return respond({ success: true, cleared: true });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<HealthScreen onNavigate={vi.fn()} />);
+
+    const link = await screen.findByRole('link', { name: 'Download saved page: KP PPRA' });
+    expect(link).toHaveAttribute('href', '/api/portals/kppra/layout-snapshot');
+    expect(screen.getAllByRole('button', { name: /Accept new layout/ })).toHaveLength(1);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Accept new layout: KP PPRA' }));
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/portals/kppra/layout-ack',
+      expect.objectContaining({ method: 'POST' })
+    );
+    expect(await screen.findByRole('row', { name: /KP PPRA Quiet/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Accept new layout/ })).toBeNull();
   });
 });

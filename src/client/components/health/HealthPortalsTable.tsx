@@ -1,6 +1,7 @@
 import type { HealthPortalRow } from '../../../shared/healthReport';
 import { Chip, Panel } from '../../ui';
 import { formatDateTime } from '../../utils/format';
+import { HealthLayoutActions } from './HealthLayoutActions';
 import { HEALTH_TONES } from './healthTone';
 
 /** SQLite timestamps carry no zone and are UTC. */
@@ -9,7 +10,7 @@ function asIso(value: string | null): string | null {
 }
 
 /** Every tracked portal, the ones that need attention first. */
-export function HealthPortalsTable({ portals }: { portals: HealthPortalRow[] }) {
+export function HealthPortalsTable({ portals, onChanged }: { portals: HealthPortalRow[]; onChanged: () => unknown }) {
   if (!portals.length) return null;
   return (
     <Panel className="p-4">
@@ -43,7 +44,10 @@ export function HealthPortalsTable({ portals }: { portals: HealthPortalRow[] }) 
               <td className="whitespace-nowrap py-2 pr-3 text-ink-muted">
                 {formatDateTime(asIso(p.lastGoodScanAt), 'Not yet')}
               </td>
-              <td className="py-2 text-ink-muted">{p.line}</td>
+              <td className="py-2 text-ink-muted">
+                {p.line}
+                {p.layoutAlarm && <HealthLayoutActions portal={p} onAccepted={onChanged} />}
+              </td>
             </tr>
           ))}
         </tbody>

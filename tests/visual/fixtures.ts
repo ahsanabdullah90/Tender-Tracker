@@ -99,9 +99,15 @@ const HEALTH_REPORT = {
     id: `hp-${i}`,
     name: `Procurement portal number ${i + 1}`,
     tone: i < 3 ? 'warn' : 'ok',
-    label: i < 3 ? 'Quiet' : 'Healthy',
-    line: i < 3 ? 'Quiet for 9 days (usually 2)' : 'Last new listing today',
-    lastGoodScanAt: new Date(NOW - 2 * 3_600_000).toISOString()
+    label: i === 0 ? 'Layout changed?' : i < 3 ? 'Quiet' : 'Healthy',
+    line:
+      i === 0
+        ? 'Fewer fields filled in: closing dates'
+        : i < 3
+          ? 'Quiet for 9 days (usually 2)'
+          : 'Last new listing today',
+    lastGoodScanAt: new Date(NOW - 2 * 3_600_000).toISOString(),
+    layoutAlarm: i === 0
   })),
   aiConnections: [
     { id: 'deepseek', name: 'DeepSeek', hasKey: true },
