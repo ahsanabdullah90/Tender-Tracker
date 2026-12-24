@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T22:25:51Z claim Claude `2026-12-24-2225-claude-merging-ex-4a2`: merging EX-4a2 (branch merge-lock) [main-merge]
 - 2026-12-24T22:25:34Z release Claude `2026-12-24-2208-claude-merging-up-3b`: merging UP-3b (branch merge-lock)
 - 2026-12-24T22:25:22Z release Claude `2026-12-24-2156-claude-up-3b-layout-changed-flag-and-ac`: UP-3b: layout-changed flag and accept button on the Health page (branch w3/up-3b) (merged into main)
 - 2026-12-24T22:08:48Z claim Claude `2026-12-24-2208-claude-ex-4a2-client-list-follow-ups-n`: EX-4a2: client list follow-ups N-1 to N-3, H-4, H-5 (branch w2/ex-4a2) [src/server/db/repositories/clientsRepo.ts, src/server/db/schemaClientMigrations.ts, src/server/routes/clients.routes.ts, src/server/domain/clients.ts, src/client/utils/useClients.ts, src/client/components/sources/portals/ClientsPanel.tsx, tests/db/clients.test.ts, tests/ui/clients-panel.test.tsx, tests/unit/clients-domain.test.ts]
