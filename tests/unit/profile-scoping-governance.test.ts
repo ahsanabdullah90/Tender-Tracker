@@ -163,7 +163,7 @@ function sqlLiterals(source: string): { sql: string; line: number }[] {
   const start = /\.(?:prepare|exec)\(\s*/g;
   let m: RegExpExecArray | null;
   while ((m = start.exec(source)) !== null) {
-    let i = m.index + m[0].length;
+    const i = m.index + m[0].length;
     const quote = source[i];
     if (quote !== '`' && quote !== "'" && quote !== '"') continue;
     let j = i + 1;
