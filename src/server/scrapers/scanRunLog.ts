@@ -13,6 +13,7 @@ export class ScanRunLog {
   private readonly startedMs = Date.now();
   private run: Omit<PortalScanRun, 'started_at' | 'finished_at' | 'duration_ms'>;
   private coverage: ListingCoverage | null = null;
+  private measured: ListingCoverage | null = null;
   private pageHtml: string | undefined;
 
   constructor(portalId: string) {
@@ -41,6 +42,14 @@ export class ScanRunLog {
     else this.run.filtered_count++;
   }
 
+  /**
+   * Counts the closing dates, references and document links of the listings as scraped. Call before the items
+   * are saved: saving reads documents and can fill dates and references in, which would hide a layout change (UP-3).
+   */
+  measure(items: ScrapeResult['items']): void {
+    this.measured = items.length > 0 ? measureCoverage(items) : null;
+  }
+
   /** A scrape that returned: `empty` when the page gave nothing (or only the AI fallback read it). */
   finishScrape(result: ScrapeResult, selectorMiss: boolean): void {
     this.setOutcome(selectorMiss ? 'empty' : 'ok', selectorMiss ? 'PARSE_EMPTY' : null);
@@ -50,7 +59,7 @@ export class ScanRunLog {
     this.run.used_ai_fallback = Boolean(result.usedAiFallback);
     // Coverage is measured on a clean read only: an AI-fallback read says nothing about the layout.
     if (!selectorMiss && result.items.length > 0) {
-      this.coverage = measureCoverage(result.items);
+      this.coverage = this.measured ?? measureCoverage(result.items);
       this.pageHtml = result.pageHtml;
       this.run.with_date_count = this.coverage.withDate;
       this.run.with_ref_count = this.coverage.withRef;
@@ -62,7 +71,8 @@ export class ScanRunLog {
     const finished = Date.now();
     if (this.coverage) {
       try {
-        checkLayoutDrift(this.run.portal_id, this.coverage, this.pageHtml);
+        // The scan's own start time is the flag time, so this scan and every later one stay out of the frozen baseline.
+        checkLayoutDrift(this.run.portal_id, this.coverage, this.pageHtml, new Date(this.startedMs).toISOString());
       } catch (err) {
         reportIgnoredError('scanRunLog.layoutDrift', err);
       }

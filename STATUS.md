@@ -2,7 +2,7 @@
 
 The one-page answer to "what is built, what is planned, what is happening now". Every coding agent (Claude, Codex, Cursor, Antigravity) updates this file in the same commit or PR as its change (`AGENTS.md` §4). Details live in `docs/12` (changelog) and `docs/14` (backlog).
 
-Last updated: 2026-12-24 (version 1.9.0)
+Last updated: 2026-12-25 (version 1.9.0)
 
 ## Built
 
@@ -12,14 +12,17 @@ Last updated: 2026-12-24 (version 1.9.0)
 - **Screens:** Today (incl. "Finding good fits" card and portal watch), Inbox with Top picks, Track/Pass log, EPADS `#/tenders/Epadtenders` + copy-ref launch links, and optional Pass reason chips/notes, Pipeline with centred tender popup, Alerts (corrigenda to accept, edit or reject; blocked/WAF screenshots skipped), Sources and Settings (landscape form dialogs).
 - **Per tender:** 500-word Summary (with consolidated bid security, tender fee, method & registrations), document chat with citations, Proposal Studio (with 1-click export to OneDrive), OneDrive bid folders (five stages, two-way), and Phase 2 live bid checklist & milestones.
 - **AI setup:** Claude, DeepSeek and Gemini connections, one AI per feature with backups; firm-private features (proposals, gap analysis, Firm Vault) use Claude only, enforced in AI Tools and the server (D-5, D-5b, merged 2026-12-16).
-- **Portal drift alarm (UP-3, 25 Dec):** on branch `w2/up-3`, awaiting merge: a portal whose listings suddenly lose closing dates, references or document links turns "Layout changed?" and its page is saved for a look.
+- **Portal drift alarm (UP-3, 25 Dec):** merged into `main` 2026-12-25: a portal whose listings suddenly lose closing dates, references or document links turns "Layout changed?" and its page is saved for a look.
 - **Code tidy-up (CI-D, 24 Dec):** merged into `main` 2026-12-25: dead code removed, one confirm dialog for Pass, Lost and Delete, `knip.json` added, time-sweep backup failures fixed.
 - **Data safety:** compact rotating backups (with your own uploaded files), restore that keeps newer tenders' folders 14 days and recovers from a crash mid-restore (D-2, merged 2026-12-16), safety copies (`npm run backup:safety`, kept 30 days, at most 5; merged 2026-12-16), weekly OneDrive copy, monthly VACUUM, and OneDrive machine-to-machine snapshot sync (Push/Pull with per-machine DPAPI secret isolation).
 - **Agent work board:** every coding agent claims its folders before editing; two agents cannot hold the same files; mirrored to the Notion "Agents at work" table (`docs/11`).
 
 ## Planned
+- **UP-2 (Health page, 25 Dec):** merged 2026-12-25: one page for portals, document queue, AI connections, backup, sync, free disk space and a daily database check, with at most one tray notice a day when something is red. The "Layout changed?" flag joins it once UP-3 merges.
+- **CI-C (File splits and bundle, 24 Dec):** merged 2026-12-24: five near-limit files split and the start-up bundle cut from 627 kB to about 455 kB; the `types.ts` split (499 lines to 199) merged 2026-12-25.
 
 - **CI-C (File splits and bundle, 24 Dec):** merged 2026-12-24: five near-limit files split and the start-up bundle cut from 627 kB to about 455 kB; the `types.ts` split waits for CI-A.
+- **CI-B (profile governance checks, 24 Dec):** merged 2026-12-25: a test that every profile-table query names its profile, no SQL outside the db folder, a strict "no profile" error in tests, and personal paths removed from the docs with a check that keeps them out.
 - **CI-A (Studio per profile, 24 Dec):** merged into main: each profile has its own bid checklist, milestones, proposal drafts and versions, submitted snapshots, RFP form choices and saved chat for the same tender; one profile can no longer see, change, delete or lock the other's. Nothing changes with one profile; no schema change.
 - **P-5 (Backup, sync and docs, 23 Dec):** merged 2026-12-23: tests show a backup or OneDrive snapshot with two profiles comes back whole and an old backup lands as Profile 1; a Pull now asks before replacing a star or stage change made in a profile; the old per-tender columns can be dropped no earlier than 2027-01-22 (30 days after both PCs run Profiles), nothing dropped now.
 - **P-4b (Companies and bid folder per profile, 23 Dec):** merged into `main` 2026-12-23 (firms, Vault records and bid folders per profile; no schema change), with the Vault "Also use in <profile>" button for JV partners. Live after the next restart.

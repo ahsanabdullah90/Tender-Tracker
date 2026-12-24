@@ -239,6 +239,18 @@ function Get-ToastAlertInfo {
   }
 }
 
+# UP-2: the Health page's red notice, from alerts.health of GET /api/scan/status. The server stops sending it once the
+# day is claimed (POST /api/health/notice/claim), so it shows at most once a day even after a tray restart.
+function Get-HealthNoticeInfo {
+  param($Alerts)
+
+  if ($null -eq $Alerts -or -not [bool]$Alerts.enabled -or $null -eq $Alerts.health) { return $null }
+  $line = [string]$Alerts.health.line
+  if ([string]::IsNullOrWhiteSpace($line)) { return $null }
+  if ($line.Length -gt 200) { $line = $line.Substring(0, 197) + '...' }
+  return @{ Title = 'Tender Tracker needs attention'; Body = $line; Target = 'health' }
+}
+
 function Get-ServerExitAction {
   param([int]$ExitCode)
 
@@ -712,7 +724,7 @@ function Show-TrayBalloon {
     [string]$Title,
     [string]$Message,
     [System.Windows.Forms.ToolTipIcon]$Icon = [System.Windows.Forms.ToolTipIcon]::Info,
-    # The app screen a click on this balloon opens ('alerts' or 'portals'), or none for the start page.
+    # The app screen a click on this balloon opens ('alerts', 'portals' or 'health'), or none for the start page.
     [string]$Section = $null
   )
 
@@ -1041,6 +1053,18 @@ $statusTimer.Add_Tick({
         $script:LastToastCorrigendaCount = [int]$toast.CorrigendaCount
         if ($toast.Body) {
           Show-TrayBalloon -Title $toast.Title -Message $toast.Body -Section $toast.Target
+        }
+      }
+      # A tender toast goes first; the health notice then waits for the next tick instead of replacing it.
+      $healthNotice = Get-HealthNoticeInfo -Alerts $scanStatus.alerts
+      if ($null -ne $healthNotice -and ($null -eq $toast -or -not $toast.Body)) {
+        try {
+          $claim = Invoke-RestMethod -Uri "$script:BaseUrl/api/health/notice/claim" -Method Post -TimeoutSec 2
+          if ([bool]$claim.claimed) {
+            Show-TrayBalloon -Title $healthNotice.Title -Message $healthNotice.Body -Icon ([System.Windows.Forms.ToolTipIcon]::Warning) -Section $healthNotice.Target
+          }
+        } catch {
+          # A slow claim skips this notice; it must not show the server as reconnecting
         }
       }
     }

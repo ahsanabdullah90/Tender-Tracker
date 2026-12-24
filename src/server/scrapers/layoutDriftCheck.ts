@@ -35,10 +35,42 @@ function saveSnapshot(portalId: string, html: string | undefined): string | null
   }
 }
 
+/** Absolute path of a stored snapshot, or null when it is not a file inside the snapshot folder. */
+export function layoutSnapshotPath(stored: string | null | undefined): string | null {
+  if (!stored) return null;
+  const dir = path.resolve(DATA_DIR, SNAPSHOT_DIR_NAME);
+  const full = path.resolve(DATA_DIR, stored);
+  return path.dirname(full) === dir && full.endsWith('.html') ? full : null;
+}
+
+function deleteSnapshot(stored: string | null): void {
+  const full = layoutSnapshotPath(stored);
+  if (!full) return;
+  try {
+    fs.rmSync(full, { force: true });
+  } catch (err) {
+    reportIgnoredError('layoutDrift.deleteSnapshot', err);
+  }
+}
+
+/**
+ * The operator checked the page and accepts it: lowers the flag, deletes its saved page and starts the
+ * baseline afresh. Returns false (and changes nothing) when no flag is up.
+ */
+export function acceptNewLayout(portalId: string): boolean {
+  const state = getPortalLayoutState(portalId);
+  if (!state.changedAt) return false;
+  clearPortalLayoutChanged(portalId, { acceptNewLayout: true });
+  deleteSnapshot(state.snapshot);
+  return true;
+}
+
 /**
  * Judges one scan against the baseline of the scans before it (call before the scan itself is stored).
  * While a flag is up the baseline stays frozen at the scans from before it was raised; the flag drops by
- * itself when a later scan is back within the normal range.
+ * itself when a later scan is back within the normal range. `nowIso` is the scan's start time: it becomes the
+ * flag time, so the scan that raised the alarm and every later one stay out of the baseline.
+ * The saved page is only ever offered as a plain-text download, never rendered in the app (it is a portal's own HTML).
  */
 export function checkLayoutDrift(
   portalId: string,
@@ -54,5 +86,6 @@ export function checkLayoutDrift(
     setPortalLayoutChanged(portalId, describeLayoutDrops(verdict.drops), snapshot, nowIso ?? new Date().toISOString());
   } else if (state.changedAt && verdict.skipped === null) {
     clearPortalLayoutChanged(portalId);
+    deleteSnapshot(state.snapshot);
   }
 }

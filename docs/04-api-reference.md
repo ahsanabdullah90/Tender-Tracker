@@ -594,6 +594,14 @@ Portal health view: per portal, the listing activity and one health state (`buil
 
 - **Response**: `200 OK` `{ generatedAt, portals: PortalActivity[] }`. Each entry has the `portal_health` scan fields plus `listedLastScan`, `lastGoodScanAt`, `newThisWeek` (first seen in 7 days, kept or filtered out), `relevantOpen` (open New Opportunity tenders in the Inbox), `relevantWithDocuments`, `recentRelevantOpen` / `recentMissingDocuments` (last 14 days), `lastNewListingAt`, `activeDays` (PKT days with a first-seen listing, last 60 days) and `health` (`{ state, tone, label, line, quietAfterDays, usualGapDays }`; states `not_checked`, `blocked`, `page_empty`, `layout_changed` (UP-3 "Layout changed?"), `incomplete`, `documents_failing`, `quiet`, `healthy`, worst wins).
 
+### `GET /api/health/report`
+
+The Health page (UP-2). Returns `{ generatedAt, overall, sections, portals, aiConnections }`. `sections` always holds `portals`, `documents`, `ai`, `backup`, `sync`, `disk` and `database`, each `{ id, title, tone, line }` with `tone` `ok`, `warn`, `danger` or `muted` (nothing to judge yet). `portals` rows are `{ id, name, tone, label, line, lastGoodScanAt }`, worst first. `aiConnections` rows are `{ id, name, hasKey }`: no key is returned, not even masked. The limits are `HEALTH_LIMITS` in `src/shared/healthReport.ts`.
+
+### `POST /api/health/notice/claim`
+
+The tray calls this before it shows the Health notice. Returns `{ claimed: true }` once per Pakistan day, then `{ claimed: false }`; the day is saved, so a restart cannot show a second notice.
+
 ### `GET /api/fit/scorecard`
 
 Read-only numbers for the Today **Finding good fits** card (`getFitScorecard`).
@@ -602,9 +610,13 @@ Read-only numbers for the Today **Finding good fits** card (`getFitScorecard`).
 
 ### `POST /api/portals/:portalId/layout-ack`
 
-The operator checked the page and accepts it: lowers the "Layout changed?" alarm and starts the portal's baseline afresh from now (older scans are ignored). `404` for an unknown portal.
+The operator checked the page and accepts it: lowers the "Layout changed?" alarm, deletes its saved page and starts the portal's baseline afresh from now (older scans are ignored). `404` for an unknown portal. When no alarm is up it changes nothing.
 
-- **Response**: `200 OK` `{ success: true }`.
+- **Response**: `200 OK` `{ success: true, cleared }` (`cleared` is `false` when no alarm was up).
+
+### `GET /api/portals/:portalId/layout-snapshot`
+
+The page saved when the alarm was raised, as a plain-text download only (`text/plain`, `Content-Disposition: attachment`, `nosniff`): it is a portal's own HTML and is never rendered in the app. `404` when the portal has no saved page.
 
 ### `GET /api/portals/:portalId/runs`
 
@@ -714,7 +726,7 @@ Initiates a crawl across all portals or a targeted portal. Multi-portal scans fo
 
 ### `GET /api/scan/status`
 
-Returns immediate snapshot of crawler status. Its `alerts` block (tray toasts) also carries `portalWatch`: portals that turned Blocked or Quiet in the last 6 hours (`{ id, portalName, line }`, one toast per `id`); the daily digest summary carries the last 24 hours of them as `portalWatch`.
+Returns immediate snapshot of crawler status. Its `alerts` block (tray toasts) also carries `portalWatch`: portals that turned Blocked or Quiet in the last 6 hours (`{ id, portalName, line }`, one toast per `id`); the daily digest summary carries the last 24 hours of them as `portalWatch`. `alerts.health` is `{ day, line }` while something on the Health page is red and today's notice is not claimed yet, else `null` (also `null` for the first 10 minutes after a start).
 
 - **Response**: `200 OK`
   ```json

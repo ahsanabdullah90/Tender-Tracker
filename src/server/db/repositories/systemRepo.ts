@@ -17,6 +17,7 @@ export { getAlertsDigest, getNewMatchIdsLast24h } from './digestRepo.js';
 export {
   backupDatabase,
   listBackups,
+  getLatestDailyBackupTimestamp,
   backupNow,
   rotateBackups,
   vacuumLiveDatabase,

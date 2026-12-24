@@ -18,6 +18,7 @@ import { createProposalsRouter } from './proposals.routes.js';
 import { createProposalDraftActionsRouter } from './proposalDraftActionsRoutes.js';
 import { createAlertsRouter } from './alerts.routes.js';
 import { createFitScorecardRouter } from './fitScorecard.routes.js';
+import { createHealthRouter } from './health.routes.js';
 import { profileRequestContext } from './profileRequest.js';
 
 export function createApiRouter(ctx: RuntimeContext = getDefaultRuntimeContext()): Router {
@@ -43,6 +44,7 @@ export function createApiRouter(ctx: RuntimeContext = getDefaultRuntimeContext()
   router.use('/proposals', createProposalsRouter());
   router.use('/proposals', createProposalDraftActionsRouter());
   router.use('/fit', createFitScorecardRouter());
+  router.use('/health', createHealthRouter());
   router.use('/', createSystemRouter(ctx));
 
   router.use((_req, res) => {
