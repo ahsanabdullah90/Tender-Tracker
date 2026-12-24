@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T23:01:37Z release Claude `2026-12-24-2253-claude-merging-ex-4b`: merging EX-4b (branch merge-lock)
 - 2026-12-24T23:01:28Z release Claude `2026-12-24-2156-claude-ex-4b-navttc-own-site-as-a-porta`: EX-4b: NAVTTC own site as a portal, two-week trial (branch w2/ex-4b) (merged into main)
 - 2026-12-24T22:53:23Z claim Claude `2026-12-24-2253-claude-merging-ex-4b`: merging EX-4b (branch merge-lock) [main-merge]
 - 2026-12-24T22:52:55Z release Claude `2026-12-24-2245-claude-merge-lock-for-up-9`: merge lock for UP-9 (branch merge-lock)
