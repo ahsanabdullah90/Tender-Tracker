@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T19:59:04Z release Claude `2026-12-24-1911-claude-ci-b-part-profilebackfill-querie`: CI-B (part): profileBackfill queries into repos, personal paths out of three docs (branch w1/ci-b)
 - 2026-12-24T19:58:26Z release Claude `2026-12-24-1958-claude-merge-lock-for-ci-b`: merge lock for CI-B (branch merge-lock)
 - 2026-12-24T19:58:08Z claim Claude `2026-12-24-1958-claude-merge-lock-for-ci-b`: merge lock for CI-B (branch merge-lock) [main-merge]
 - 2026-12-24T19:58:00Z release Claude `2026-12-24-1945-claude-merging-ci-d`: merging CI-D (branch merge-lock)
