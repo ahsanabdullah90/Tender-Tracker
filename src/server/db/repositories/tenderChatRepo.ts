@@ -1,6 +1,8 @@
 /** Tender document chat storage: the page-tagged corpus, its embedded pieces and saved questions. */
 import crypto from 'crypto';
 import { db } from '../connection.js';
+import { currentProfileId } from '../profileContext.js';
+import { ownRowSql } from './profileOwnedSql.js';
 import type { TenderChatCitation, TenderChatMessage, TenderChatMode } from '../../../shared/tenderChat.js';
 
 export interface TenderChatCorpus {
@@ -23,6 +25,10 @@ export interface TenderChatChunkRow {
   content: string;
   embedding: Buffer | null;
 }
+
+// The corpus and its embedded pieces are the tender's own text and stay shared; the saved questions and answers belong to
+// one profile (CI-A), so the other profile's chat is never shown or cleared.
+const OWN = ownRowSql();
 
 type TenderChatMessageRow = Omit<TenderChatMessage, 'citations'> & { citations: string | null };
 
@@ -79,7 +85,7 @@ function toMessage(row: TenderChatMessageRow): TenderChatMessage {
 export function listTenderChatMessages(tenderId: string): TenderChatMessage[] {
   return (
     db
-      .prepare('SELECT * FROM tender_chat_messages WHERE tender_id = ? ORDER BY created_at, rowid')
+      .prepare(`SELECT * FROM tender_chat_messages WHERE tender_id = ? AND ${OWN} ORDER BY created_at, rowid`)
       .all(tenderId) as TenderChatMessageRow[]
   ).map(toMessage);
 }
@@ -100,8 +106,8 @@ export function insertTenderChatMessage(input: NewTenderChatMessage): TenderChat
   const id = crypto.randomUUID();
   db.prepare(
     `INSERT INTO tender_chat_messages (id, tender_id, question, answer, citations, model, prompt_tokens,
-       cache_hit_tokens, completion_tokens, mode, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       cache_hit_tokens, completion_tokens, mode, created_at, profile_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     id,
     input.tenderId,
@@ -113,11 +119,12 @@ export function insertTenderChatMessage(input: NewTenderChatMessage): TenderChat
     input.cacheHitTokens ?? null,
     input.completionTokens ?? null,
     input.mode,
-    new Date().toISOString()
+    new Date().toISOString(),
+    currentProfileId()
   );
-  return toMessage(db.prepare('SELECT * FROM tender_chat_messages WHERE id = ?').get(id) as TenderChatMessageRow);
+  return toMessage(db.prepare(`SELECT * FROM tender_chat_messages WHERE id = ?`).get(id) as TenderChatMessageRow);
 }
 
 export function clearTenderChatMessages(tenderId: string): number {
-  return db.prepare('DELETE FROM tender_chat_messages WHERE tender_id = ?').run(tenderId).changes;
+  return db.prepare(`DELETE FROM tender_chat_messages WHERE tender_id = ? AND ${OWN}`).run(tenderId).changes;
 }
