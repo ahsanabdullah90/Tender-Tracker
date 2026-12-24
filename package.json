@@ -34,6 +34,7 @@
     "test:ui": "vitest run --project jsdom",
     "test:visual": "playwright test -c tests/visual/playwright.config.ts",
     "test:a11y": "playwright test -c tests/visual/playwright.config.ts a11y",
+    "test:e2e": "npm run build && vitest run --config vitest.e2e.config.ts",
     "test:coverage": "vitest run --coverage --maxWorkers=1",
     "probe:portals": "tsx scripts/probe-portals.ts",
     "shortcut": "powershell -ExecutionPolicy Bypass -File scripts/create-desktop-shortcut.ps1",

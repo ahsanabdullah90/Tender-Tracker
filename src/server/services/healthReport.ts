@@ -10,7 +10,9 @@ import {
   getOldestWaitingDocumentJobAt,
   getTodayAiSpendUsd,
   isDailySpendCapReached,
+  listClients,
   runQuickCheck,
+  seedClients,
   setAppSetting
 } from '../db/index.js';
 import { AI_PROVIDER_IDS, AI_PROVIDER_LABELS } from '../../shared/aiTools.js';
@@ -87,6 +89,18 @@ function latestOf(...times: (string | null)[]): string | null {
   return times.reduce<string | null>((best, t) => (t && (!best || Date.parse(t) > Date.parse(best)) ? t : best), null);
 }
 
+/** New clients are added first, so the quiet count does not wait for the Portals page to be opened. */
+function readClients(nowMs: number): { total: number; quiet: string[] } | undefined {
+  try {
+    seedClients();
+    const clients = listClients(nowMs);
+    return { total: clients.length, quiet: clients.filter(c => c.quiet).map(c => c.name) };
+  } catch (err) {
+    reportIgnoredError('HealthReport.clients', err);
+    return undefined;
+  }
+}
+
 export function buildHealthReport(nowMs: number = Date.now()): HealthReport {
   const queue = getDocumentQueueBreakdown();
   return deriveHealthReport({
@@ -114,7 +128,8 @@ export function buildHealthReport(nowMs: number = Date.now()): HealthReport {
     lastSyncAt: latestOf(getAppSetting(SYNC_LAST_PUSH_AT_KEY), getAppSetting(SYNC_LAST_PULL_AT_KEY)),
     disk: readDisk(),
     quickCheck: readQuickCheck(),
-    lastCrash: readLastCrash()
+    lastCrash: readLastCrash(),
+    clients: readClients(nowMs)
   });
 }
 
