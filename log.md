@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T19:05:18Z claim Claude `2026-12-24-1905-claude-merge-lock-for-ci-a`: merge lock for CI-A (branch merge-lock) [main-merge]
 - 2026-12-24T18:55:39Z release Claude `2026-12-24-1854-claude-merge-lock-for-ci-a`: merge lock for CI-A (branch merge-lock)
 - 2026-12-24T18:54:59Z claim Claude `2026-12-24-1854-claude-merge-lock-for-ci-a`: merge lock for CI-A (branch merge-lock) [main-merge]
 - 2026-12-24T18:54:27Z claim Claude `2026-12-24-1854-claude-up-2-health-page-and-daily-self`: UP-2 Health page and daily self-check (branch w3/up-2) [src/client/components/HealthScreen.tsx, src/client/components/health, src/server/services/healthReport.ts, src/server/routes/health.routes.ts, src/shared/healthReport.ts, src/client/components/AppShell.tsx, src/client/App.tsx, scripts/tray-app.ps1]
