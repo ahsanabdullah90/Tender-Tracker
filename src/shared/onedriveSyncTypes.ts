@@ -29,6 +29,13 @@ export interface OneDriveSyncAutoResult {
   reason: string;
 }
 
+/** Another PC's "the app is open here" note (UP-9). */
+export interface OneDriveOpenNote {
+  hostname: string;
+  openedAt: string;
+  seenAt: string;
+}
+
 export interface OneDriveSyncStatus {
   available: boolean;
   reason: string | null;
@@ -49,6 +56,8 @@ export interface OneDriveSyncStatus {
   pushWouldReplaceNewer: boolean;
   /** Host name of another PC whose last snapshot says its OneDrive bid folders are on (F-9), else null. */
   bidFoldersOnOtherPc: string | null;
+  /** Another PC that has the app open now, or null (UP-9). */
+  otherPcOpen?: OneDriveOpenNote | null;
   /** Marker file beside the OneDrive snapshot (`sync-marker.json`), if present. */
   remoteMarker?: SyncMarker | null;
   /** True when both OneDrive and this PC have unsynced changes (requires operator choice). */

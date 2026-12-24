@@ -75,7 +75,7 @@ npm run test:a11y
 # Run all tests with coverage; fails below the QA-2 floor in vitest.config.ts (CI runs this)
 npm run test:coverage
 
-# Probe live connectivity for all 20 canonical procurement portals
+# Probe live connectivity for all 22 canonical procurement portals
 npm run probe:portals
 
 # Launch standalone desktop window + Windows system tray
