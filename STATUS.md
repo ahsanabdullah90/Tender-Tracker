@@ -26,7 +26,7 @@ Last updated: 2026-12-25 (version 1.9.0)
 - **CI-C (File splits and bundle, 24 Dec):** merged 2026-12-24: five near-limit files split and the start-up bundle cut from 627 kB to about 455 kB; the `types.ts` split (499 lines to 199) merged 2026-12-25.
 
 - **CI-C (File splits and bundle, 24 Dec):** merged 2026-12-24: five near-limit files split and the start-up bundle cut from 627 kB to about 455 kB; the `types.ts` split waits for CI-A.
-- **UP-9 (two-PC guard, 25 Dec):** built on `w1/up-9`, awaiting merge: a warning when the other PC has the app open, and a clear page with fix steps when the database is newer than the app.
+- **UP-9 (two-PC guard, 25 Dec):** merged 2026-12-25: a warning when the other PC has the app open, and a clear page with fix steps when the database is newer than the app.
 - **UP-10 (crash guard, 24 Dec):** merged 2026-12-25: an error nothing caught is logged, shown on Health as **Unexpected stops**, the database is closed cleanly and the tray restarts the app.
 - **UP-1 (safe upgrades, 24 Dec):** merged 2026-12-25: before a pending database upgrade the app saves a verified copy in `data/backups/pre-upgrade-v<N>-<date and time>/` and refuses to start if it cannot, with a clear tray message.
 - **CI-B (profile governance checks, 24 Dec):** merged 2026-12-25: a test that every profile-table query names its profile, no SQL outside the db folder, a strict "no profile" error in tests, and personal paths removed from the docs with a check that keeps them out.
