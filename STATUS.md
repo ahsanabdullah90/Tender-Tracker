@@ -2,7 +2,7 @@
 
 The one-page answer to "what is built, what is planned, what is happening now". Every coding agent (Claude, Codex, Cursor, Antigravity) updates this file in the same commit or PR as its change (`AGENTS.md` §4). Details live in `docs/12` (changelog) and `docs/14` (backlog).
 
-Last updated: 2026-12-24 (version 1.9.0)
+Last updated: 2026-12-25 (version 1.9.0)
 
 ## Built
 
@@ -17,7 +17,7 @@ Last updated: 2026-12-24 (version 1.9.0)
 - **Agent work board:** every coding agent claims its folders before editing; two agents cannot hold the same files; mirrored to the Notion "Agents at work" table (`docs/11`).
 
 ## Planned
-
+- **UP-2 (Health page, 25 Dec):** merged 2026-12-25: one page for portals, document queue, AI connections, backup, sync, free disk space and a daily database check, with at most one tray notice a day when something is red. The "Layout changed?" flag joins it once UP-3 merges.
 - **CI-C (File splits and bundle, 24 Dec):** merged 2026-12-24: five near-limit files split and the start-up bundle cut from 627 kB to about 455 kB; the `types.ts` split waits for CI-A.
 - **CI-A (Studio per profile, 24 Dec):** merged into main: each profile has its own bid checklist, milestones, proposal drafts and versions, submitted snapshots, RFP form choices and saved chat for the same tender; one profile can no longer see, change, delete or lock the other's. Nothing changes with one profile; no schema change.
 - **P-5 (Backup, sync and docs, 23 Dec):** merged 2026-12-23: tests show a backup or OneDrive snapshot with two profiles comes back whole and an old backup lands as Profile 1; a Pull now asks before replacing a star or stage change made in a profile; the old per-tender columns can be dropped no earlier than 2027-01-22 (30 days after both PCs run Profiles), nothing dropped now.

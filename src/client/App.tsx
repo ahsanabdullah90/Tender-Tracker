@@ -8,6 +8,7 @@ import type { PipelineScreen as PipelineScreenType } from './components/Pipeline
 import type { ProposalStudioScreen as ProposalStudioScreenType } from './components/ProposalStudioScreen';
 import { TodayScreen } from './components/TodayScreen';
 import type { AlertsScreen as AlertsScreenType } from './components/AlertsScreen';
+import type { HealthScreen as HealthScreenType } from './components/HealthScreen';
 import { BackgroundTasksScreen } from './components/BackgroundTasksScreen';
 import { AlertsNavProvider } from './components/alerts/AlertsContext';
 import { ProfileSettingsProvider } from './components/app/ProfileSettingsContext';
@@ -28,7 +29,7 @@ import { useScanStream } from './components/app/useScanStream';
 import { useTenderActions } from './components/app/useTenderActions';
 import { useSourceActions } from './components/app/useSourceActions';
 
-/** Settings, Portals, Keywords, Firm Vault, Pipeline, Alerts and the Studio load on first visit, keeping them out of the start-up bundle. */
+/** Settings, Portals, Keywords, Firm Vault, Pipeline, Alerts, Health and the Studio load on first visit, keeping them out of the start-up bundle. */
 const SourcesScreen = lazyWithRetry<SourcesScreenProps>(() =>
   import('./components/SourcesScreen').then(m => ({ default: m.SourcesScreen }))
 );
@@ -37,6 +38,9 @@ const PipelineScreen = lazyWithRetry<ComponentProps<typeof PipelineScreenType>>(
 );
 const AlertsScreen = lazyWithRetry<ComponentProps<typeof AlertsScreenType>>(() =>
   import('./components/AlertsScreen').then(m => ({ default: m.AlertsScreen }))
+);
+const HealthScreen = lazyWithRetry<ComponentProps<typeof HealthScreenType>>(() =>
+  import('./components/HealthScreen').then(m => ({ default: m.HealthScreen }))
 );
 const ProposalStudioScreen = lazyWithRetry<ComponentProps<typeof ProposalStudioScreenType>>(() =>
   import('./components/ProposalStudioScreen').then(m => ({ default: m.ProposalStudioScreen }))
@@ -391,6 +395,8 @@ function AppContent() {
                 focusId={focusTenderId}
                 onTenderUpdated={actions.tenderUpdated}
               />
+            ) : section === 'health' ? (
+              <HealthScreen onNavigate={handleNavigate} headerActions={notificationBell} />
             ) : section === 'tasks' ? (
               <BackgroundTasksScreen
                 scanStatus={scanStatus}

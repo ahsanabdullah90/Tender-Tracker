@@ -78,6 +78,39 @@ const CORRIGENDA = [
   }
 ];
 
+const HEALTH_REPORT = {
+  generatedAt: new Date(NOW).toISOString(),
+  overall: 'danger',
+  sections: [
+    {
+      id: 'portals',
+      title: 'Portals',
+      tone: 'warn',
+      line: '3 of 22 portals need a look. Last good scan: 2 hours ago.'
+    },
+    { id: 'documents', title: 'Document queue', tone: 'ok', line: '4 waiting, 1 downloading now.' },
+    { id: 'ai', title: 'AI connections', tone: 'ok', line: '2 connections with a key. Spent today: $0.42.' },
+    { id: 'backup', title: 'Last backup', tone: 'danger', line: 'The newest daily backup was made 4 days ago.' },
+    { id: 'sync', title: 'OneDrive sync', tone: 'muted', line: 'This PC has not synced through OneDrive.' },
+    { id: 'disk', title: 'Free disk space', tone: 'ok', line: '80 GB free of 476 GB.' },
+    { id: 'database', title: 'Database check', tone: 'ok', line: 'No damage found. Checked 3 hours ago.' }
+  ],
+  portals: Array.from({ length: 22 }, (_, i) => ({
+    id: `hp-${i}`,
+    name: `Procurement portal number ${i + 1}`,
+    tone: i < 3 ? 'warn' : 'ok',
+    label: i < 3 ? 'Quiet' : 'Healthy',
+    line: i < 3 ? 'Quiet for 9 days (usually 2)' : 'Last new listing today',
+    lastGoodScanAt: new Date(NOW - 2 * 3_600_000).toISOString()
+  })),
+  aiConnections: [
+    { id: 'deepseek', name: 'DeepSeek', hasKey: true },
+    { id: 'claude', name: 'Anthropic Claude', hasKey: true },
+    { id: 'gemini', name: 'Google Gemini', hasKey: false },
+    { id: 'openai_compat', name: 'OpenRouter / other OpenAI-compatible', hasKey: false }
+  ]
+};
+
 export async function mockApi(page: Page) {
   await page.route('**/api/**', async (route: Route) => {
     const url = new URL(route.request().url());
@@ -113,6 +146,7 @@ export async function mockApi(page: Page) {
     if (p.startsWith('/api/system/network')) {
       return json({ state: 'online', latencyMs: 30, heavyTasksPaused: false, deferredHeavyTasks: {} });
     }
+    if (p === '/api/health/report') return json(HEALTH_REPORT);
     if (p === '/api/fit/scorecard') {
       return json({
         tracked: { keywords: 9, aiOnly: 3, manual: 2 },

@@ -21,6 +21,7 @@ const VALID_SECTIONS: Section[] = [
   'vault',
   'portals',
   'keywords',
+  'health',
   'tasks',
   'settings'
 ];

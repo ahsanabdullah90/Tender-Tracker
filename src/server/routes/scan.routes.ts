@@ -15,6 +15,7 @@ import { ScanStatus } from '../../shared/types.js';
 import { ScanProgressEventType } from '../scrapers/scanState.js';
 import { reportIgnoredError } from '../../shared/errors.js';
 import { getPortalWatchEvents } from '../services/portalWatch.js';
+import { getHealthNotice } from '../services/healthReport.js';
 
 const startScanBodySchema = v.object({
   portalId: v.nullish(v.string({ trim: true })),
@@ -85,7 +86,7 @@ export function createScanRouter(ctx: RuntimeContext = getDefaultRuntimeContext(
         portalName: e.portal_name,
         line: e.line
       }));
-      return { ...status, alerts: { ...getDesktopAlertSummaryAllProfiles(), portalWatch } };
+      return { ...status, alerts: { ...getDesktopAlertSummaryAllProfiles(), portalWatch, health: getHealthNotice() } };
     } catch (err) {
       reportIgnoredError('ScanRoutes', err);
       return status;
