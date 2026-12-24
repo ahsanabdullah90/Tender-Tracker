@@ -9,7 +9,9 @@ import { writeCompactBundle } from './backupCompactRepo.js';
 
 /**
  * UP-1: a verified copy of the database before an upgrade changes its shape. When the app starts and migrations are
- * pending, `data/backups/pre-upgrade-v<N>/pre-upgrade-v<N>.zip` is written first (N is the schema version being left),
+ * pending, `data/backups/pre-upgrade-v<N>-<yyyymmdd_hhmmss>/<same name>.zip` is written first (N is the schema version
+ * being left; the time keeps a second upgrade from the same version, e.g. after a restore or a OneDrive pull, from
+ * replacing the first copy),
  * with the same method as `npm run backup:safety` (`VACUUM INTO`, integrity check, tender count match, bundle check).
  * If the copy fails the error stops the start-up before any migration runs, so a bad upgrade can always be undone.
  */
@@ -20,7 +22,17 @@ export const PRE_UPGRADE_EXIT_CODE = 78;
 /** How many pre-upgrade folders are kept (the newest). */
 export const PRE_UPGRADE_KEEP = 3;
 
-const FOLDER_PATTERN = /^pre-upgrade-v\d+$/;
+/** `pre-upgrade-v<N>-<yyyymmdd_hhmmss>`, with `-<n>` added when the same second repeats. */
+const FOLDER_PATTERN = /^pre-upgrade-v\d+-\d{8}_\d{6}(?:-\d+)?$/;
+
+/** A folder name no existing folder has: the schema version being left plus the time, never reused. */
+function uniqueFolderName(backupsDir: string, fromVersion: number, now: Date): string {
+  const stamp = now.toISOString().replace(/[-:]/g, '').replace('T', '_').slice(0, 15);
+  const base = `pre-upgrade-v${fromVersion}-${stamp}`;
+  let name = base;
+  for (let n = 2; fs.existsSync(path.resolve(backupsDir, name)); n++) name = `${base}-${n}`;
+  return name;
+}
 
 export class PreUpgradeBackupError extends Error {
   readonly code = 'PRE_UPGRADE_BACKUP_FAILED';
@@ -68,13 +80,15 @@ export function prunePreUpgradeFolders(backupsDir: string = BACKUPS_DIR, keep: n
 export function createPreUpgradeCopy(
   database: Database.Database,
   info: Pick<PendingMigrationsInfo, 'fromVersion'>,
-  backupsDir: string = BACKUPS_DIR
+  backupsDir: string = BACKUPS_DIR,
+  now: Date = new Date()
 ): PreUpgradeResult | null {
   const hasTenders = database.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'tenders'").get();
   if (!hasTenders) return null;
-  const name = `pre-upgrade-v${info.fromVersion}`;
-  const zipPath = path.resolve(backupsDir, name, `${name}.zip`);
+  let zipPath = '';
   try {
+    const name = uniqueFolderName(backupsDir, info.fromVersion, now);
+    zipPath = path.resolve(backupsDir, name, `${name}.zip`);
     const written = writeCompactBundle(database, zipPath);
     prunePreUpgradeFolders(backupsDir);
     console.log(`[DB] Pre-upgrade copy saved: ${zipPath} (${(written.sizeBytes / 1024 / 1024).toFixed(1)} MB)`);
