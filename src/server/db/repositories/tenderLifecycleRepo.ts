@@ -8,6 +8,7 @@ import {
   WANTED_BY_OTHER_PROFILE_SQL
 } from '../../domain/tenderRemoval.js';
 import type { TenderExclusionReason } from '../../domain/tenderExclusions.js';
+import { keepOutcomesOfDeleted } from './bidOutcomesRepo.js';
 import { recordFilteredTender, removeFilteredTender } from './filteredTendersRepo.js';
 import { recordTenderSuppression } from './tenderSuppressionRepo.js';
 import { PIPELINE_STAGES_SQL } from './tenderRetentionRepo.js';
@@ -146,6 +147,7 @@ export function deleteTenders(
           removeFilteredTender(t.id);
         }
       }
+      keepOutcomesOfDeleted(chunk);
       deletedCount += db.prepare(`DELETE FROM tenders WHERE id IN (${placeholders})`).run(...chunk).changes;
     }
   });

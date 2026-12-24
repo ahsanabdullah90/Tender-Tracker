@@ -8,7 +8,7 @@ import {
   isPostSubmissionStatus,
   isPreSubmissionStatus
 } from '../../../shared/types';
-import { Chip, DeadlineChip, DocStatusChip, LoadingRegion, MenuButton, Skeleton } from '../../ui';
+import { Button, Chip, DeadlineChip, DocStatusChip, LoadingRegion, MenuButton, Skeleton } from '../../ui';
 import { deadlineProvenance, getTenderDocProcessingState } from '../inbox/detailHelpers';
 import { useTick } from '../../utils/hooks';
 import { BOARD_COLUMNS, DAY, MOVE_TARGETS, adjacentStatus, elapsedShare, stageOf } from './pipelineModel';
@@ -35,10 +35,11 @@ interface CardProps {
   tender: Tender;
   /** Whether the document queue is working on this tender (a boolean, so SSE updates skip unchanged cards). */
   inActiveQueue?: boolean;
-  /** These four take the tender (or its id), so one stable function serves every card. */
+  /** These five take the tender (or its id), so one stable function serves every card. */
   onOpen: (t: Tender) => void;
   onMove: (t: Tender, status: OpportunityStatus) => void;
   onDelete?: (t: Tender) => void;
+  onRecordResult?: (t: Tender) => void;
   onDragChange: (id: string | null) => void;
   dragging: boolean;
 }
@@ -50,6 +51,7 @@ const Card = memo(function Card({
   onOpen,
   onMove,
   onDelete,
+  onRecordResult,
   onDragChange,
   dragging
 }: CardProps) {
@@ -139,6 +141,11 @@ const Card = memo(function Card({
           </span>
         </div>
       </button>
+      {tender.pipeline_status === 'Submitted' && onRecordResult && (
+        <Button size="sm" className="mt-1 w-full" onClick={() => onRecordResult(tender)}>
+          Record result
+        </Button>
+      )}
       <div className="absolute right-1.5 top-1.5">
         <MenuButton
           label={`Move ${tender.title} to…`}
@@ -191,6 +198,8 @@ export interface BoardProps {
   onOpen: (t: Tender) => void;
   onMove: (t: Tender, status: OpportunityStatus) => void;
   onDelete?: (t: Tender) => void;
+  /** Asks for the result of a Submitted bid. */
+  onRecordResult?: (t: Tender) => void;
   dragId: string | null;
   setDragId: (id: string | null) => void;
 }
@@ -250,6 +259,7 @@ function DropZone({
             onOpen={props.onOpen}
             onMove={props.onMove}
             onDelete={props.onDelete}
+            onRecordResult={props.onRecordResult}
             onDragChange={props.setDragId}
             dragging={props.dragId === t.id}
           />

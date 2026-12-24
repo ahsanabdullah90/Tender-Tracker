@@ -269,8 +269,11 @@ describe('Client Utilities & Shared Modal Accessibility', () => {
       fireEvent.keyDown(window, { key: 'Escape' });
       expect(onClose).toHaveBeenCalledTimes(1);
 
+      // A tracked tender needs a reason to leave the Pipeline (EX-1b).
+      expect(screen.getByRole('button', { name: 'Delete permanently' })).toBeDisabled();
+      await user.click(screen.getByRole('button', { name: 'Not our field' }));
       await user.click(screen.getByRole('button', { name: 'Delete permanently' }));
-      expect(onConfirmDelete).toHaveBeenCalledWith('tender-util-1');
+      expect(onConfirmDelete).toHaveBeenCalledWith('tender-util-1', 'Not our field');
     });
 
     it('Pass confirm dialog renders an accessible dialog with safe Keep Tracking focus and Escape dismissal', async () => {
@@ -296,8 +299,9 @@ describe('Client Utilities & Shared Modal Accessibility', () => {
       fireEvent.keyDown(window, { key: 'Escape' });
       expect(onClose).toHaveBeenCalledTimes(1);
 
+      await user.click(screen.getByRole('button', { name: 'No partner' }));
       await user.click(screen.getByRole('button', { name: 'Pass & Remove Files' }));
-      expect(onConfirmPass).toHaveBeenCalledWith('tender-util-1');
+      expect(onConfirmPass).toHaveBeenCalledWith('tender-util-1', 'No partner');
     });
 
     it('rewrites EPADS portal links to #/tenders/Epadtenders and copies reference_no', () => {

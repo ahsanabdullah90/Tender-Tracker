@@ -1,7 +1,7 @@
 import React from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { Tender, CachedDossier } from '../../../shared/types';
-import { PASS_REASON_PRESETS } from '../../../shared/triageTypes';
+import { DROP_REASON_PRESETS, PASS_REASON_PRESETS } from '../../../shared/triageTypes';
 import type { BidFolderStatus } from '../../../shared/bidFolderTypes';
 import { apiJson } from '../../utils/apiClient';
 import { FIELD_INPUT_CLASS } from '../../ui';
@@ -42,18 +42,44 @@ export function TenderSummaryCard({ tender }: { tender: Tender }) {
   );
 }
 
-export function LostBody() {
+interface ReasonChipsProps {
+  label: string;
+  options: readonly string[];
+  selected: readonly string[];
+  onPick: (option: string) => void;
+}
+
+/** One-tap reasons or choices, as pressed or unpressed buttons. */
+export function ReasonChips({ label, options, selected, onPick }: ReasonChipsProps) {
   return (
-    <p>
-      Use this when you submitted a bid and it was not awarded to you. The tender moves to Outcome and counts towards
-      your win rate. Its files and notes are kept.
-    </p>
+    <div className="flex flex-wrap gap-1.5" role="group" aria-label={label}>
+      {options.map(option => {
+        const active = selected.includes(option);
+        return (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onPick(option)}
+            className={`cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+              active
+                ? 'border-accent bg-accent-soft text-accent'
+                : 'border-line bg-surface-2 text-ink-muted hover:border-ink-muted hover:text-ink'
+            }`}
+          >
+            {option}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
 interface PassBodyProps {
   tender: Tender;
   isActiveBid: boolean;
+  /** True for a tracked tender: one reason must be picked. */
+  reasonNeeded: boolean;
   folder: BidFolderStatus | null;
   presets: string[];
   onTogglePreset: (preset: string) => void;
@@ -65,6 +91,7 @@ interface PassBodyProps {
 export function PassBody({
   tender,
   isActiveBid,
+  reasonNeeded,
   folder,
   presets,
   onTogglePreset,
@@ -77,30 +104,18 @@ export function PassBody({
   return (
     <>
       <div className="space-y-2">
-        <div className="text-xs font-semibold text-ink">Reason for passing (optional)</div>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick pass reasons">
-          {PASS_REASON_PRESETS.map(preset => {
-            const active = presets.includes(preset);
-            return (
-              <button
-                key={preset}
-                type="button"
-                aria-pressed={active}
-                onClick={() => onTogglePreset(preset)}
-                className={`cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium transition ${
-                  active
-                    ? 'border-accent bg-accent-soft text-accent'
-                    : 'border-line bg-surface-2 text-ink-muted hover:border-ink-muted hover:text-ink'
-                }`}
-              >
-                {preset}
-              </button>
-            );
-          })}
+        <div className="text-xs font-semibold text-ink">
+          {reasonNeeded ? 'Why are you dropping it? Pick one' : 'Reason for passing (optional)'}
         </div>
+        <ReasonChips
+          label="Quick pass reasons"
+          options={reasonNeeded ? DROP_REASON_PRESETS : PASS_REASON_PRESETS}
+          selected={presets}
+          onPick={onTogglePreset}
+        />
         <textarea
           rows={2}
-          aria-label="Reason for passing (optional)"
+          aria-label={reasonNeeded ? 'Note (optional)' : 'Reason for passing (optional)'}
           placeholder="Add a custom note (optional)…"
           value={note}
           maxLength={400}
@@ -241,9 +256,20 @@ export function DeleteBody({
       )}
 
       {isPreSubmissionTracked && (
-        <p className="text-ink-muted">
-          If this bid has a OneDrive folder, that folder will move to the Windows Recycle Bin.
-        </p>
+        <>
+          <div className="space-y-2">
+            <div className="text-xs font-semibold text-ink">Why are you dropping it? Pick one</div>
+            <ReasonChips
+              label="Reason for deleting"
+              options={DROP_REASON_PRESETS}
+              selected={[reason]}
+              onPick={onReason}
+            />
+          </div>
+          <p className="text-ink-muted">
+            If this bid has a OneDrive folder, that folder will move to the Windows Recycle Bin.
+          </p>
+        </>
       )}
 
       <div className="rounded-lg bg-surface-2/60 p-2 text-2xs leading-relaxed text-ink-muted">
