@@ -38,6 +38,7 @@ export * from './repositories/firmPersonnelRepo.js';
 export * from './repositories/tenderKeyPositionsRepo.js';
 export * from './repositories/tenderRequirementsRepo.js';
 export * from './repositories/markingReviewRepo.js';
+export * from './repositories/bidOutcomesRepo.js';
 export * from './repositories/profileAdminRepo.js';
 export * from './repositories/vaultCardMergeRepo.js';
 export * from './repositories/firmProjectsRepo.js';

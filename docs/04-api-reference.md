@@ -98,7 +98,7 @@ Upgrade 5.2 agency intelligence from `getAgencyHistorySummary(organization, excl
 
 ### `DELETE /api/tenders/:id`
 
-Deletes a single tender record and adds it to `deleted_tenders` with `reason = 'user'` so future crawls do not re-import it.
+Deletes a single tender record and adds it to `deleted_tenders` with `reason = 'user'` so future crawls do not re-import it. For `Under Review`, `Planned` and `Preparing Bid` the reason is also kept as a `drop` row in `triage_decisions`.
 
 - **Request Body** _(optional for `New Opportunity` / `Watching` / `Under Review` / `Planned` / `Preparing Bid` / `Passed`; **required** for `Submitted`, `Won`, and `Lost`)_:
   ```json
@@ -182,7 +182,8 @@ Updates the pipeline status of a tender.
   - `Passed` (chose not to bid)
 - **Response**: `200 OK` (`{"success": true, "status": "...", "status_notes": "..."}`) or `400 Bad Request` (`Submitted`, `Won`, `Lost` and `Cancelled` bids cannot be moved to `Passed` and return `400 BAD_REQUEST`; use `DELETE /api/tenders/:id` with a `reason` instead).
 - **Optional Inbox & Pass context**: `source` (`inbox`, `dashboard`, `top_picks` or `bulk`; default `inbox`), `priority_score` (0-100), `was_top_pick` (boolean), and `pass_reason` (trimmed string up to 500 chars; when moving to `Passed` without an explicit `notes` body, appends `Passed reason: <pass_reason>` to `status_notes` without overwriting existing notes and records it in `pipeline_audit_logs.notes`). An invalid value is a `400`.
-- **Side effects**: when OneDrive bid folders are on, the bid's folder follows the new stage in the background (a `Passed` status here is the operator's explicit Pass and sends the folder to the Recycle Bin) (see the bid folder endpoints below); a folder problem never fails this request. An Inbox Track, Pass, Watch or restore is also written to `triage_decisions` (`triageDecisionsRepo.ts`) with a snapshot of the tender; a logging failure is reported and never fails the request.
+- **Optional result details**: `outcome_score` (0-100 or `null`) and `outcome_winner` (up to 200 chars or `null`), saved in `bid_outcomes` for the active profile when the new status is `Won`, `Lost` or `Cancelled`. Without either, details already saved for the same result are kept.
+- **Side effects**: when OneDrive bid folders are on, the bid's folder follows the new stage in the background (a `Passed` status here is the operator's explicit Pass and sends the folder to the Recycle Bin) (see the bid folder endpoints below); a folder problem never fails this request. An Inbox Track, Pass, Watch or restore, and a tracked tender moved to `Passed` (`drop`), is also written to `triage_decisions` (`triageDecisionsRepo.ts`) with a snapshot of the tender; a logging failure is reported and never fails the request.
 
 ### OneDrive bid folders: `GET /api/tenders/bid-folders`, `PUT /api/tenders/bid-folders/settings`, `POST /api/tenders/bid-folders/sync`, `POST /api/tenders/bid-folders/browse`, `POST /api/tenders/bid-folders/open-root`, `POST /api/tenders/bid-folders/create-stage-folders`
 
@@ -228,6 +229,13 @@ Saves operator notes on a specific tender.
 
 - **Request Body**: `{"notes": "Follow up with procurement officer."}`
 - **Response**: `200 OK`; `404` for an unknown tender.
+
+### `GET /api/tenders/:id/outcome`, `PUT /api/tenders/:id/outcome`
+
+The active profile's result of a bid (EX-1b).
+
+- **Request Body** (`PUT`): `{"outcome_score": 71.5, "outcome_winner": "Example Consultants"}` (either may be `null`; both are replaced).
+- **Response**: `200 OK` (`{"outcome": "Lost", "score": 71.5, "winner": "Example Consultants", "recorded_at": "..."}`; `outcome` is `null` while the bid has no result). `PUT` returns `400` unless the bid is `Won`, `Lost` or `Cancelled`; `404` for an unknown tender.
 
 ### `PATCH /api/tenders/:id/result-date`
 

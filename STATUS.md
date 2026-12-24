@@ -17,6 +17,7 @@ Last updated: 2026-12-25 (version 1.9.0)
 - **Agent work board:** every coding agent claims its folders before editing; two agents cannot hold the same files; mirrored to the Notion "Agents at work" table (`docs/11`).
 
 ## Planned
+- **EX-1b first part (Drop reasons and bid results, 25 Dec):** built on branch `w3/ex-1b0`, waiting for a quick Auditor review: dropping a tracked tender asks for one reason, and submitted bids can be marked Won, Lost or Cancelled with an optional score and winner, per profile (schema `v39`). The qualify page follows after EX-1a.
 - **UP-2 (Health page, 25 Dec):** merged 2026-12-25: one page for portals, document queue, AI connections, backup, sync, free disk space and a daily database check, with at most one tray notice a day when something is red. The "Layout changed?" flag joins it once UP-3 merges.
 - **CI-C (File splits and bundle, 24 Dec):** merged 2026-12-24: five near-limit files split and the start-up bundle cut from 627 kB to about 455 kB; the `types.ts` split (499 lines to 199) merged 2026-12-25.
 - **CI-A (Studio per profile, 24 Dec):** merged into main: each profile has its own bid checklist, milestones, proposal drafts and versions, submitted snapshots, RFP form choices and saved chat for the same tender; one profile can no longer see, change, delete or lock the other's. Nothing changes with one profile; no schema change.

@@ -9,32 +9,29 @@ const tender = {
   title: 'Supply of IT Equipment',
   reference_no: 'KPITB-1',
   portal_name: 'KPPRA',
-  pipeline_status: 'Submitted',
+  pipeline_status: 'Under Review',
   cached_dossiers: []
 } as unknown as Tender;
 
-describe('TenderConfirmDialog (Pass, Lost and Delete share one dialog)', () => {
-  it('Lost: names the bid, focuses the safe button and confirms with the tender id only', async () => {
+describe('TenderConfirmDialog (Pass and Delete share one dialog)', () => {
+  it('Pass: a tender the buyer cancelled comes with that reason already picked', async () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn().mockResolvedValue(undefined);
-    const onClose = vi.fn();
-    render(<TenderConfirmDialog kind="lost" tender={tender} isOpen onClose={onClose} onConfirm={onConfirm} />);
-    expect(screen.getByRole('dialog', { name: /Mark this bid as lost/i })).toBeInTheDocument();
-    expect(screen.getByText('Supply of IT Equipment')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Keep as is' })).toHaveFocus();
-    await user.click(screen.getByRole('button', { name: 'Mark as lost' }));
-    expect(onConfirm).toHaveBeenCalledWith('t-confirm-1');
-    expect(onClose).toHaveBeenCalled();
+    const cancelled = { ...tender, review_reason: 'corrigendum_cancelled' } as Tender;
+    render(<TenderConfirmDialog kind="pass" tender={cancelled} isOpen onClose={vi.fn()} onConfirm={onConfirm} />);
+    await user.click(screen.getByRole('button', { name: 'Pass & Remove Files' }));
+    expect(onConfirm).toHaveBeenCalledWith('t-confirm-1', 'Cancelled by buyer');
   });
 
   it('shows the failure and stays open when the action fails', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
     const onConfirm = vi.fn().mockRejectedValue(new Error('Server said no'));
-    render(<TenderConfirmDialog kind="lost" tender={tender} isOpen onClose={onClose} onConfirm={onConfirm} />);
-    await user.click(screen.getByRole('button', { name: 'Mark as lost' }));
+    render(<TenderConfirmDialog kind="delete" tender={tender} isOpen onClose={onClose} onConfirm={onConfirm} />);
+    await user.click(screen.getByRole('button', { name: 'Other' }));
+    await user.click(screen.getByRole('button', { name: 'Delete permanently' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Server said no');
     expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Mark as lost' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Delete permanently' })).toBeEnabled();
   });
 });

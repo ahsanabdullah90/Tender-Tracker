@@ -12,6 +12,20 @@ export const PASS_REASON_PRESETS = [
   'Duplicate / closed'
 ] as const;
 
+/** Picked for the operator when a corrigendum cancelled the tender. */
+export const BUYER_CANCELLED_REASON = 'Cancelled by buyer';
+
+/** One-tap reasons asked when a tracked tender is dropped before a bid is sent (EX-1b). */
+export const DROP_REASON_PRESETS = [
+  'Not our field',
+  'Cannot meet eligibility',
+  'No partner',
+  'Too little time',
+  'Price or value',
+  BUYER_CANCELLED_REASON,
+  'Other'
+] as const;
+
 /** Pass reasons that reflect timing, capacity or listing state rather than scope/sector fit. */
 const OPERATIONAL_PASS_REASONS = ['Deadline too tight', 'No JV partner', 'Duplicate / closed'] as const;
 
@@ -54,4 +68,7 @@ export interface TriageContext {
   was_top_pick?: boolean;
   /** Optional operator note / preset reason when moving a tender to Passed. */
   pass_reason?: string | null;
+  /** Recorded with a move to Won, Lost or Cancelled: our score out of 100, and who won. */
+  outcome_score?: number | null;
+  outcome_winner?: string | null;
 }
