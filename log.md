@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T21:39:51Z claim Claude `2026-12-24-2139-claude-up-7-end-to-end-journey-test-aga`: UP-7: end-to-end journey test against the built app (branch w3/up-7) [tests/e2e, package.json, vitest.config.ts, .github/workflows/ci.yml]
 - 2026-12-24T21:39:13Z release Claude `2026-12-24-2127-claude-merging-up-5`: merging UP-5 (branch merge-lock)
 - 2026-12-24T21:39:01Z release Claude `2026-12-24-2055-claude-up-5-weekly-checks-workflow-and`: UP-5: weekly checks workflow and Windows verify job (branch w3/up-5) (merged into main)
 - 2026-12-24T21:37:11Z claim Claude `2026-12-24-2136-claude-ex-4b-navttc-own-site-as-a-porta`: EX-4b: NAVTTC own site as a portal, two-week trial (branch w2/ex-4b) [src/server/domain/portalList.ts, src/server/scrapers/adapters/navttcAdapter.ts, src/server/scrapers/adapters/navttcParsing.ts, src/server/scrapers/adapters/registry.ts, tests/scraper/navttc-adapter.test.ts, tests/scraper/portal-contracts.test.ts, tests/fixtures/portals/navttc, docs/05-portals-and-scraping.md]
