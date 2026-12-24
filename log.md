@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T19:58:00Z release Claude `2026-12-24-1945-claude-merging-ci-d`: merging CI-D (branch merge-lock)
 - 2026-12-24T19:57:14Z release Claude `2026-12-24-1443-claude-ci-d-tidy-up-dead-functions-one`: CI-D tidy-up: dead functions, one prune helper, knip.json, one confirm dialog, backup test +90 days (branch w2/ci-d) (merged into main)
 - 2026-12-24T19:51:23Z claim Claude `2026-12-24-1951-claude-ci-c-follow-up-split-shared-type`: CI-C follow-up: split shared types.ts by area (branch w3/types-split) [src/shared/types.ts, src/shared/scanTypes.ts, src/shared/vaultTypes.ts, src/shared/proposalTypes.ts]
 - 2026-12-24T19:45:06Z claim Claude `2026-12-24-1945-claude-merging-ci-d`: merging CI-D (branch merge-lock) [main-merge]
