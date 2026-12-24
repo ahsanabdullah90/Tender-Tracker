@@ -2,6 +2,7 @@ import {
   backupDatabase,
   updatePortalHealth,
   getLastSuccessfulScanTimestamp,
+  getLatestDailyBackupTimestamp,
   isRestoreInProgress
 } from '../db/index.js';
 import { getAppSetting } from '../db/repositories/systemRepo.js';
@@ -23,7 +24,6 @@ import { runBackupMaintenance } from './backupMaintenance.js';
 import {
   evaluateMissedDailyBackup,
   evaluateMissedScan,
-  getLatestDailyBackupTimestamp,
   isDeepScanDue,
   recheckEarlierDeadlineReviewTenders,
   resetStuckScanningPortals,

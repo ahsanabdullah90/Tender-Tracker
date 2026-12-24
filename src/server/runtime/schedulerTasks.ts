@@ -12,7 +12,7 @@ import {
   clearTenderReviewFlag,
   getLastSuccessfulScanTimestamp,
   isRestoreInProgress,
-  listBackups,
+  getLatestDailyBackupTimestamp,
   countAwaitingFit,
   getFitEngine,
   getAiProcessingWindowConfig,
@@ -20,11 +20,11 @@ import {
   type FitEngine
 } from '../db/index.js';
 import { getAppSetting, setAppSetting } from '../db/repositories/systemRepo.js';
-import { isRotatingBackupName } from '../domain/backupPolicy.js';
 import { formatClosingDate } from '../domain/dateParser.js';
 import { findSubmissionDeadlines } from '../services/documentFieldExtractor.js';
 import { migrateDossierFilenames } from '../services/dossierStore.js';
 import { sweepRepublishedDuplicates } from '../services/republishedDuplicates.js';
+import { runDailyQuickCheck } from '../services/healthReport.js';
 import { runFitProfileTuneUp } from '../services/fitProfileTuner.js';
 import { getTenderFitRuntimeState, runTenderFitCheck, type FitChangeNotifier } from '../services/tenderFit.js';
 import { defaultNetworkMonitor, type NetworkMonitor } from '../services/networkMonitor.js';
@@ -255,18 +255,6 @@ export function evaluateMissedDailyBackup(opts: {
   return { due: false, reason: 'up_to_date' };
 }
 
-/** Returns the ISO timestamp of the newest non-safety rotating backup, or `null` if none exists. */
-export function getLatestDailyBackupTimestamp(nowMs: number = Date.now()): string | null {
-  try {
-    const backups = listBackups(nowMs);
-    const latest = backups.find(b => b.kind !== 'safety' && isRotatingBackupName(b.name));
-    return latest ? latest.created_at : null;
-  } catch (err) {
-    reportIgnoredError('Scheduler', err);
-    return null;
-  }
-}
-
 /** Evaluates whether the AI tender fit check should run at launch, respecting off-peak/schedule rules (R-3a / G-21). */
 export function evaluateMissedFitCheck(opts: {
   pendingCount: number;
@@ -336,6 +324,15 @@ export async function runMissedJobsAtLaunch(deps: MissedJobsLaunchDeps): Promise
     const msg = asErrorLike(err).message;
     console.warn('[Tender Tracker Scheduler] Launch catch-up backup check failed:', err);
     backupOutcome = { triggered: false, reason: 'error', error: msg };
+  }
+
+  // Daily database check, before the scan makes the app busy (the 30-minute tick covers long uptimes)
+  if (!isBusy()) {
+    try {
+      runDailyQuickCheck({ nowMs });
+    } catch (err) {
+      console.warn('[Tender Tracker Scheduler] Launch database check failed:', err);
+    }
   }
 
   // 2. Scheduled scan catch-up (non-blocking kick-off; scanPromise returned so health check can chain after it)

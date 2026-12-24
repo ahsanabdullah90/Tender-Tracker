@@ -4,6 +4,8 @@ import type { TenderFitFields } from './tenderFit.js';
 import type { TenderDocStateFields } from './docState.js';
 import type { OpportunityStatus } from './tenderStatus.js';
 import type { TenderSummary } from './tenderSummary.js';
+import type { DesktopAlertSummary } from './desktopAlerts.js';
+export type { DesktopAlertSummary } from './desktopAlerts.js';
 export * from './tenderStatus.js';
 export type { TenderSummary } from './tenderSummary.js';
 export * from './onedriveSyncTypes.js';
@@ -245,19 +247,6 @@ export interface ScanStatus {
   docQueue?: DocumentQueueStatus;
   /** Scan-completion alert summary for Windows tray toasts (Upgrade 4.3). */
   alerts?: DesktopAlertSummary;
-}
-
-/** Tray toast summary attached to `GET /api/scan/status` and `scan_progress` SSE events (Upgrade 4.3). */
-export interface DesktopAlertSummary {
-  enabled: boolean;
-  minMatchScore: number;
-  highMatchNewCount: number;
-  urgent24hCount: number;
-  unacknowledgedCorrigendaCount: number;
-  highMatch: { id: string; title: string; matchScore: number }[];
-  urgent24h: { id: string; title: string; closingDate: string }[];
-  /** Portals that turned Blocked or Quiet in the last 6 hours (one toast each). */
-  portalWatch?: { id: string; portalName: string; line: string }[];
 }
 
 export interface SessionLogMeta {

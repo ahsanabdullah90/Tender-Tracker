@@ -136,6 +136,17 @@ export function listBackups(now: number = Date.now()): BackupInfo[] {
   return [...top, ...safety].sort((a, b) => b.created_at.localeCompare(a.created_at));
 }
 
+/** ISO time of the newest daily (non-safety) backup, or `null` when there is none. */
+export function getLatestDailyBackupTimestamp(nowMs: number = Date.now()): string | null {
+  try {
+    const latest = listBackups(nowMs).find(b => b.kind !== 'safety' && isRotatingBackupName(b.name));
+    return latest ? latest.created_at : null;
+  } catch (err) {
+    reportIgnoredError('BackupRepo', err);
+    return null;
+  }
+}
+
 function listSafetyFiles(): { name: string; mtimeMs: number; size: number }[] {
   if (!fs.existsSync(SAFETY_DIR)) return [];
   return fs
