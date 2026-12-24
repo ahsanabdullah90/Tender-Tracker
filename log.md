@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T19:58:26Z release Claude `2026-12-24-1958-claude-merge-lock-for-ci-b`: merge lock for CI-B (branch merge-lock)
 - 2026-12-24T19:58:08Z claim Claude `2026-12-24-1958-claude-merge-lock-for-ci-b`: merge lock for CI-B (branch merge-lock) [main-merge]
 - 2026-12-24T19:58:00Z release Claude `2026-12-24-1945-claude-merging-ci-d`: merging CI-D (branch merge-lock)
 - 2026-12-24T19:57:14Z release Claude `2026-12-24-1443-claude-ci-d-tidy-up-dead-functions-one`: CI-D tidy-up: dead functions, one prune helper, knip.json, one confirm dialog, backup test +90 days (branch w2/ci-d) (merged into main)
