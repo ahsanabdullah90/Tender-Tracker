@@ -43,7 +43,7 @@ describe('BidOutcomeDialog', () => {
     expect(screen.queryByLabelText('Who won (optional)')).toBeNull();
     await user.type(screen.getByLabelText('Technical score (optional)'), '520');
     expect(screen.getByRole('button', { name: 'Mark as won' })).toBeEnabled();
-    const total = screen.getByLabelText('Technical score is out of (optional)');
+    const total = screen.getByLabelText('Technical out of (optional)');
     await user.type(total, '100');
     expect(screen.getByText('Technical: enter a score between 0 and 100.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Mark as won' })).toBeDisabled();

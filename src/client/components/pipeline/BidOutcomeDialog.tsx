@@ -65,7 +65,7 @@ function ScoreFields(props: {
   return (
     <div className="grid grid-cols-2 gap-3">
       {box(`${label} score (optional)`, 'score')}
-      {box(`${label} score is out of (optional)`, 'max')}
+      {box(`${label} out of (optional)`, 'max')}
     </div>
   );
 }
