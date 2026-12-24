@@ -48,6 +48,15 @@ function tone(id: HealthSectionId, over: Partial<HealthFacts>): HealthTone {
 }
 
 describe('UP-2: health report rules', () => {
+  it('marks a portal whose layout alarm is raised, so the page can offer to accept it (UP-3b)', () => {
+    const flagged = { ...portal('kppra', 'layout_changed', 'warn', ago(3)), layout_changed_at: ago(2) };
+    const report = deriveHealthReport(facts({ portals: [flagged, portal('sppra', 'healthy', 'ok', ago(3))] }));
+    expect(report.portals.map(p => [p.id, p.layoutAlarm])).toEqual([
+      ['kppra', true],
+      ['sppra', false]
+    ]);
+  });
+
   it('is green with no notice when every part is fine', () => {
     const report = deriveHealthReport(facts());
     expect(report.overall).toBe('ok');
@@ -76,6 +85,16 @@ describe('UP-2: health report rules', () => {
     expect(tone('stops', { lastCrash: crash(30) })).toBe('ok');
     const report = deriveHealthReport(facts({ lastCrash: crash(2) }));
     expect(report.sections.find(s => s.id === 'stops')!.line).toContain('Error: boom');
+    expect(healthNoticeLine(report)).toBeNull();
+  });
+
+  it('shows quiet clients amber, never red, and only when the client list is given (EX-4a)', () => {
+    expect(deriveHealthReport(facts({})).sections.map(s => s.id)).not.toContain('clients');
+    expect(tone('clients', { clients: { total: 0, quiet: [] } })).toBe('muted');
+    expect(tone('clients', { clients: { total: 3, quiet: [] } })).toBe('ok');
+    const report = deriveHealthReport(facts({ clients: { total: 3, quiet: ['Quiet Org'] } }));
+    expect(report.sections.find(s => s.id === 'clients')).toMatchObject({ tone: 'warn' });
+    expect(report.sections.find(s => s.id === 'clients')!.line).toContain('Quiet Org');
     expect(healthNoticeLine(report)).toBeNull();
   });
 

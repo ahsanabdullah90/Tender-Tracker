@@ -3,7 +3,7 @@
  *
  * Stage 1 runs at the same time: the three type checks (whole repo, client-only and
  * server-only environments), oxlint, the Prettier check and both production builds.
- * Stage 2 runs the Vitest suites once stage 1 has passed, so a type or lint error is reported
+ * Stage 2 runs the Vitest suites and the journey test once stage 1 has passed, so a type or lint error is reported
  * in seconds instead of after the tests. Every step is the same command the separate npm
  * scripts run; nothing is skipped or weakened. Exit code is non-zero if any step fails.
  *
@@ -37,7 +37,11 @@ const STAGE_1: Step[] = [
   { name: 'build:server', command: 'npm run -s build:server' }
 ];
 
-const STAGE_2: Step[] = [{ name: 'vitest', command: 'npx vitest run --testTimeout=30000' }];
+const STAGE_2: Step[] = [
+  { name: 'vitest', command: 'npx vitest run --testTimeout=30000' },
+  // UP-7: the journey through the app just built by stage 1.
+  { name: 'e2e', command: 'npx vitest run --config vitest.e2e.config.ts' }
+];
 
 function runStep(step: Step): Promise<StepResult> {
   const started = Date.now();

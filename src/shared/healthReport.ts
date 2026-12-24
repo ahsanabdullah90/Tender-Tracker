@@ -8,7 +8,8 @@ import type { PortalActivity } from './portalHealth.js';
 /** `muted` means "nothing to judge yet" (never red or amber). */
 export type HealthTone = 'ok' | 'warn' | 'danger' | 'muted';
 
-export type HealthSectionId = 'portals' | 'documents' | 'ai' | 'backup' | 'sync' | 'disk' | 'database' | 'stops';
+export type HealthSectionId =
+  'portals' | 'documents' | 'ai' | 'backup' | 'sync' | 'disk' | 'database' | 'stops' | 'clients';
 
 export interface HealthSection {
   id: HealthSectionId;
@@ -26,6 +27,8 @@ export interface HealthPortalRow {
   label: string;
   line: string;
   lastGoodScanAt: string | null;
+  /** UP-3b: the "Layout changed?" alarm is raised, so the page offers to accept the new layout. */
+  layoutAlarm: boolean;
 }
 
 export interface HealthAiConnection {
@@ -65,6 +68,8 @@ export interface HealthFacts {
   disk: { freeBytes: number; totalBytes: number } | null;
   quickCheck: QuickCheckResult | null;
   lastCrash: CrashRecord | null;
+  /** EX-4a: the client list, and the names of the clients that have gone quiet. */
+  clients?: { total: number; quiet: string[] };
 }
 
 export interface HealthReport {
@@ -136,7 +141,8 @@ function portalRow(p: PortalActivity, f: HealthFacts): HealthPortalRow {
     tone: red ? 'danger' : p.health.tone === 'danger' ? 'warn' : p.health.tone,
     label: p.health.label,
     line: p.health.line,
-    lastGoodScanAt: p.lastGoodScanAt
+    lastGoodScanAt: p.lastGoodScanAt,
+    layoutAlarm: Boolean(p.layout_changed_at)
   };
 }
 
@@ -255,6 +261,19 @@ function stopsSection(crash: CrashRecord | null, nowMs: number): HealthSection {
   return { ...base, tone: 'ok', line: `The last unexpected stop was ${ageText(age)}. ${what}` };
 }
 
+/** Amber at most: a quiet client is something to look into, not a fault, so it never raises the tray notice. */
+function clientsSection(c: NonNullable<HealthFacts['clients']>): HealthSection {
+  const base = { id: 'clients', title: 'Quiet clients' } as const;
+  if (!c.total) return { ...base, tone: 'muted', line: 'No clients are listed yet.' };
+  if (!c.quiet.length) return { ...base, tone: 'ok', line: `None of ${count(c.total, 'client')} has gone quiet.` };
+  const names = c.quiet.length <= 3 ? c.quiet.join(', ') : `${c.quiet.slice(0, 3).join(', ')} and others`;
+  return {
+    ...base,
+    tone: 'warn',
+    line: `${count(c.quiet.length, 'client has', 'clients have')} sent nothing new for a while: ${names}.`
+  };
+}
+
 export function deriveHealthReport(f: HealthFacts): HealthReport {
   const portals = f.portals
     .map(p => portalRow(p, f))
@@ -267,7 +286,8 @@ export function deriveHealthReport(f: HealthFacts): HealthReport {
     syncSection(f.lastSyncAt, f.nowMs),
     diskSection(f.disk),
     databaseSection(f.quickCheck, f.nowMs),
-    stopsSection(f.lastCrash, f.nowMs)
+    stopsSection(f.lastCrash, f.nowMs),
+    ...(f.clients ? [clientsSection(f.clients)] : [])
   ];
   return {
     generatedAt: new Date(f.nowMs).toISOString(),

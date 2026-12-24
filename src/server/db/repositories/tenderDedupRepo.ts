@@ -11,6 +11,7 @@ import { mergeProfileStatePair } from '../../domain/profileStateMerge.js';
 import { getProfileState, upsertProfileState } from './profileStateRepo.js';
 import { moveBidOutcomes } from './bidOutcomesRepo.js';
 import { mergeTenderRequirements } from './tenderRequirementsRepo.js';
+import { moveFoundVia } from './clientsRepo.js';
 /** Recomputes `reference_norm` from `reference_no` (one normalisation for every write path). */
 export function syncReferenceNorm(id: string): void {
   const row = db.prepare('SELECT reference_no FROM tenders WHERE id = ?').get(id) as
@@ -300,6 +301,7 @@ export function mergeDuplicateTenders(winnerId: string, duplicateId: string): bo
       // RFP requirement lines are shared per tender; each profile's status and note follow the line (S1).
       mergeTenderRequirements(winnerId, duplicateId);
       moveBidOutcomes(winnerId, duplicateId);
+      moveFoundVia(winnerId, duplicateId);
 
       // 4. Fill empty metadata fields on winner
       const referenceNo = winner.reference_no || dup.reference_no || null;
