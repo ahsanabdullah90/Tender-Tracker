@@ -10,6 +10,7 @@ import { PortalCredentialsModal } from './portals/PortalCredentialsModal';
 import { SourcesScreenProps } from './shared';
 import { PORTAL_STATE_ORDER, portalState } from './portals/portalHelpers';
 import { PortalRow } from './portals/PortalRow';
+import { ClientsPanel } from './portals/ClientsPanel';
 import { usePortalEditor } from './portals/usePortalEditor';
 import { EditPortalDialog } from './portals/EditPortalDialog';
 import { AddPortalDialog } from './portals/AddPortalDialog';
@@ -182,6 +183,7 @@ export function PortalsTab(
           ))
         )}
       </div>
+      <ClientsPanel portals={portals} />
       <EditPortalDialog editor={editor} onRequestDelete={setDeleting} onOpenCredentials={setCredentialsFor} />
 
       <PortalCredentialsModal
