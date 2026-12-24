@@ -18,6 +18,7 @@ Last updated: 2026-12-25 (version 1.9.0)
 - **Agent work board:** every coding agent claims its folders before editing; two agents cannot hold the same files; mirrored to the Notion "Agents at work" table (`docs/11`).
 
 ## Planned
+- **UP-7 (journey test, 25 Dec):** merged 2026-12-25: the full check now also runs the whole app from scan to restore, using a pretend portal and pretend AI.
 - **UP-5 (GitHub checks, 25 Dec):** merged 2026-12-25: GitHub will also run the full check on Windows, and a weekly run looks for unused code and date-dependent tests. Starts at the next push.
 - **EX-1b first part (Drop reasons and bid results, 25 Dec):** merged 2026-12-25: dropping a tracked tender asks for one reason, and submitted bids can be marked Won, Lost or Cancelled with optional scores and winner, per profile (schema `v40`). The qualify page follows after EX-1a.
 - **UP-2 (Health page, 25 Dec):** merged 2026-12-25: one page for portals, document queue, AI connections, backup, sync, free disk space and a daily database check, with at most one tray notice a day when something is red. The "Layout changed?" flag joins it once UP-3 merges.
