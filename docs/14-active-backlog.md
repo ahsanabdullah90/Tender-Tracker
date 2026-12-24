@@ -10,7 +10,7 @@ This document tracks **open work and active operational monitoring**. All histor
 
 The short version of this list is the root [`STATUS.md`](../STATUS.md); keep both in step.
 
-- **EX-1a (25 Dec):** Vault fact register with proof and marking bands in the compliance matrix (branch `w1/ex-1a`, schema `v42`, awaiting the Auditor and merge). EX-1b counts similar contracts from the projects register; EX-1c (form cells state the facts) follows.
+- **EX-1a (25 Dec):** Vault fact register with proof and marking bands in the compliance matrix (merged 2026-12-25, passed by the Auditor; migration v42 runs at the next restart; H-1 open for later). EX-1b counts similar contracts from the projects register; EX-1c (form cells state the facts) follows.
 - **EX-4a (25 Dec):** client list with where each client is found and a quiet-client alert (merged and passed by the Auditor; migration v41 runs at the next restart): Clients panel on the Portals page, "Where did you find it?" prompt for hand-added and source-less tracked tenders. Open: EX-4b (NAVTTC own site as a source); The EX-4a2 follow-ups are merged.
 - **UP-7 (25 Dec):** one journey test against the built app, with one and two profiles, part of `npm run verify` (branch `w3/up-7`, merged into `main` 2026-12-25).
 - **UP-5 (25 Dec):** a Windows check on every push to `main` and a weekly knip and time sweep (branch `w3/up-5`, merged into `main` 2026-12-25). **Open: it starts at the next push; read the first run then.**
