@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T21:49:16Z claim Claude `2026-12-24-2149-claude-merging-up-7`: merging UP-7 (branch merge-lock) [main-merge]
 - 2026-12-24T21:44:35Z claim Claude `2026-12-24-2144-claude-up-9-two-pc-open-elsewhere-warni`: UP-9: two-PC open-elsewhere warning and a clear 'database newer than this app' screen (branch w1/up-9) [server.ts, src/server/db/migrations.ts, src/server/services/onedrivePresence.ts, src/server/services/onedriveSync.ts, src/shared/onedriveSyncTypes.ts, src/server/routes/newerDatabaseScreen.ts, src/client/App.tsx, src/client/components/app/SyncStartupNotice.tsx, src/client/components/sources/OneDriveSyncSection.tsx, tests/unit/onedrive-presence.test.ts, tests/api/newer-database.test.ts, tests/ui/sync-startup-notice.test.tsx]
 - 2026-12-24T21:39:51Z claim Claude `2026-12-24-2139-claude-up-7-end-to-end-journey-test-aga`: UP-7: end-to-end journey test against the built app (branch w3/up-7) [tests/e2e, package.json, vitest.config.ts, .github/workflows/ci.yml]
 - 2026-12-24T21:39:13Z release Claude `2026-12-24-2127-claude-merging-up-5`: merging UP-5 (branch merge-lock)
