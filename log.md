@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T23:28:11Z release Claude `2026-12-24-2129-claude-ex-1a-vault-fact-register-with-p`: EX-1a: Vault fact register with proof, marking bands and counted/judged in the matrix (v42, wires schema.ts after EX-4a merges) (branch w1/ex-1a) (merged into main)
 - 2026-12-24T23:21:07Z claim Claude `2026-12-24-2321-claude-merge-lock-for-ex-1a`: merge lock for EX-1a (branch merge-lock) [main-merge]
 - 2026-12-24T23:20:28Z release Claude `2026-12-24-2319-claude-merge-lock-for-ex-1a`: merge lock for EX-1a (branch merge-lock)
 - 2026-12-24T23:20:01Z claim Claude `2026-12-24-2319-claude-merge-lock-for-ex-1a`: merge lock for EX-1a (branch merge-lock) [main-merge]
