@@ -10,6 +10,7 @@ This document tracks **open work and active operational monitoring**. All histor
 
 The short version of this list is the root [`STATUS.md`](../STATUS.md); keep both in step.
 
+- **UP-7 (25 Dec):** one journey test against the built app, with one and two profiles, part of `npm run verify` (branch `w3/up-7`, merged into `main` 2026-12-25).
 - **UP-5 (25 Dec):** a Windows check on every push to `main` and a weekly knip and time sweep (branch `w3/up-5`, merged into `main` 2026-12-25). **Open: it starts at the next push; read the first run then.**
 - **EX-1b first part (25 Dec):** a reason for every dropped tracked tender, and Won, Lost or Cancelled with scores and winner (branch `w3/ex-1b0`, schema `v40`, merged into `main` 2026-12-25; live after the next restart, safety copy first). **Open: the qualify page itself, after EX-1a merges.**
 - **UP-3 (25 Dec):** portal drift alarm (branch `w2/up-3`, merged into `main` 2026-12-25): "Layout changed?" health state, saved page HTML under `data/layout-snapshots/`, accept endpoint; the Health page button to accept a new layout is open (Worker 3).
