@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T23:19:06Z release Claude `2026-12-24-2226-claude-up-8-monthly-restore-drill-with`: UP-8: monthly restore drill with a Health page result (branch w3/up-8) (merged into main)
 - 2026-12-24T23:04:12Z claim Claude `2026-12-24-2304-claude-up-6-closing-date-sources-disagr`: UP-6: closing date sources, disagreement flag, dates-to-check list on Today (schema after EX-1a) (branch w2/up-6) [src/server/db/schemaDateMigrations.ts, src/server/db/repositories/dateReadingsRepo.ts, src/server/domain/dateReadings.ts, src/server/routes/dateCheck.routes.ts, src/server/services/documentApply.ts, src/server/scrapers/ingestPipeline.ts, src/server/scrapers/ingest/ingestRescan.ts, src/server/routes/tenderDocumentRoutes.ts, src/server/routes/tenders.routes.ts, src/server/db/repositories/alertDecisionsRepo.ts, src/client/components/today/DatesToCheckCard.tsx, src/client/components/TodayScreen.tsx, src/client/components/inbox/DateSources.tsx]
 - 2026-12-24T23:02:29Z claim Claude `2026-12-24-2302-claude-merging-up-8`: merging UP-8 (branch merge-lock) [main-merge]
 - 2026-12-24T23:01:37Z release Claude `2026-12-24-2253-claude-merging-ex-4b`: merging EX-4b (branch merge-lock)
