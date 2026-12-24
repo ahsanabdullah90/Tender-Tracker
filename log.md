@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T22:36:34Z release Claude `2026-12-24-2208-claude-ex-4a2-client-list-follow-ups-n`: EX-4a2: client list follow-ups N-1 to N-3, H-4, H-5 (branch w2/ex-4a2) (merged into main)
 - 2026-12-24T22:26:14Z claim Claude `2026-12-24-2226-claude-up-8-monthly-restore-drill-with`: UP-8: monthly restore drill with a Health page result (branch w3/up-8) [src/server/services/restoreDrill.ts, src/server/db/repositories/restoreDrillRepo.ts, src/shared/healthReport.ts, src/server/services/healthReport.ts, src/server/runtime/schedulerTasks.ts, src/server/runtime/scheduler.ts, tests/db/restore-drill.test.ts]
 - 2026-12-24T22:25:51Z claim Claude `2026-12-24-2225-claude-merging-ex-4a2`: merging EX-4a2 (branch merge-lock) [main-merge]
 - 2026-12-24T22:25:34Z release Claude `2026-12-24-2208-claude-merging-up-3b`: merging UP-3b (branch merge-lock)
