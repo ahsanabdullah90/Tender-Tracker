@@ -14,6 +14,8 @@ import { db, BACKUPS_DIR, DB_PATH, DOSSIERS_DIR, FIRM_VAULT_DIR, PROPOSALS_DIR }
 import { ensureSearchIndex } from '../searchIndex.js';
 import { SAFETY_DIR, createSafetyBackup, pruneSafetyFolder, writeCompactBundle } from './backupCompactRepo.js';
 import { captureLocalMachineState, restoreLocalMachineState } from './machineSecretsRepo.js';
+import { setAppSetting } from './appSettingsRepo.js';
+import { QUICK_CHECK_KEY } from './dbCheckRepo.js';
 import { asErrorLike, reportIgnoredError } from '../../../shared/errors.js';
 
 /** Database backups: compact verified bundles, rotation, the `safety/` folder, listing and one-click restore. */
@@ -391,6 +393,7 @@ export async function restoreBackupBundle(
       ensureSearchIndex(db); // backups leave the search index out
       opts.postRestore?.();
       if (localSecrets) restoreLocalMachineState(localSecrets, db);
+      setAppSetting(QUICK_CHECK_KEY, null); // H-2: this file has not been checked on this PC yet
       restoreOwnUploads(verified.dossierFiles);
     } catch (errCaught) {
       // 5. Roll back

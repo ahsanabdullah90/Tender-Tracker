@@ -21,7 +21,7 @@ import type { BackfillPreview, BackfillResult } from '../../shared/profileAdmin.
  */
 
 /** Rough cost of one fit check with the small model (about a dollar for 4,000 checks, R-0 section 8). */
-export const FIT_CHECK_COST_USD = 0.0003;
+const FIT_CHECK_COST_USD = 0.0003;
 
 export class BackfillError extends Error {
   constructor(

@@ -1058,9 +1058,13 @@ $statusTimer.Add_Tick({
       # A tender toast goes first; the health notice then waits for the next tick instead of replacing it.
       $healthNotice = Get-HealthNoticeInfo -Alerts $scanStatus.alerts
       if ($null -ne $healthNotice -and ($null -eq $toast -or -not $toast.Body)) {
-        $claim = Invoke-RestMethod -Uri "$script:BaseUrl/api/health/notice/claim" -Method Post -TimeoutSec 2
-        if ([bool]$claim.claimed) {
-          Show-TrayBalloon -Title $healthNotice.Title -Message $healthNotice.Body -Icon ([System.Windows.Forms.ToolTipIcon]::Warning) -Section $healthNotice.Target
+        try {
+          $claim = Invoke-RestMethod -Uri "$script:BaseUrl/api/health/notice/claim" -Method Post -TimeoutSec 2
+          if ([bool]$claim.claimed) {
+            Show-TrayBalloon -Title $healthNotice.Title -Message $healthNotice.Body -Icon ([System.Windows.Forms.ToolTipIcon]::Warning) -Section $healthNotice.Target
+          }
+        } catch {
+          # A slow claim skips this notice; it must not show the server as reconnecting
         }
       }
     }

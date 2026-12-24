@@ -2,12 +2,14 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import Database from 'better-sqlite3';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  backupNow,
   db,
   getAppSetting,
   getOldestWaitingDocumentJobAt,
   initDatabase,
+  restoreBackupBundle,
   runQuickCheck,
   setAppSetting
 } from '../../src/server/db/index.js';
@@ -68,6 +70,33 @@ describe('UP-2: database quick_check', () => {
   });
 });
 
+describe('H-1: a failed check is confirmed and re-checked', () => {
+  const bad = { ok: false, detail: 'bad page' };
+  const good = { ok: true, detail: null };
+
+  it('saves red only when the second run fails too, and checks again before the next day', () => {
+    setAppSetting('health_quick_check', null);
+    const once = vi.fn().mockReturnValueOnce(bad).mockReturnValue(good);
+    expect(runDailyQuickCheck({ nowMs: NOON_PKT, check: once })).toMatchObject(good);
+    expect(once).toHaveBeenCalledTimes(2);
+
+    setAppSetting('health_quick_check', null);
+    expect(runDailyQuickCheck({ nowMs: NOON_PKT, check: () => bad })).toMatchObject(bad);
+    expect(runDailyQuickCheck({ nowMs: NOON_PKT + HOUR / 2, check: () => good })).toMatchObject(good);
+    expect(runDailyQuickCheck({ nowMs: NOON_PKT + HOUR, check: () => bad })).toBeNull();
+  });
+});
+
+describe('H-2: a restored database counts as unchecked', () => {
+  it('clears the saved result, because it describes the replaced file', async () => {
+    runDailyQuickCheck({ nowMs: NOON_PKT, check: () => ({ ok: true, detail: null }) });
+    setAppSetting('health_quick_check', JSON.stringify({ at: new Date(NOON_PKT).toISOString(), ok: true }));
+    const backup = await backupNow();
+    await restoreBackupBundle(backup!.name, { postRestore: () => initDatabase() });
+    expect(getAppSetting('health_quick_check')).toBeNull();
+  });
+});
+
 describe('UP-2: the tray notice, at most once a day', () => {
   beforeEach(() => setAppSetting('health_notice_day', null));
 
@@ -106,6 +135,8 @@ describe('UP-2: oldest waiting document job', () => {
     addJob.run('hl-4', 'hl-ready', 'u4', 'pending', null, '2999-01-01 00:00:00');
     expect(getOldestWaitingDocumentJobAt()).toBeNull();
     addJob.run('hl-5', 'hl-ready', 'u5', 'pending', null, '2026-02-01T00:00:00.000Z');
-    expect(getOldestWaitingDocumentJobAt()).toBe('2026-02-01 00:00:00');
+    db.prepare(`UPDATE document_ingest_jobs SET created_at = '2026-01-15 00:00:00' WHERE id = 'hl-5'`).run();
+    // The time it was queued, not its next retry.
+    expect(getOldestWaitingDocumentJobAt()).toBe('2026-01-15 00:00:00');
   });
 });

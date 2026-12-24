@@ -1,6 +1,7 @@
 import fs from 'fs';
 import {
   DATA_DIR,
+  QUICK_CHECK_KEY,
   getAiConnectionConfig,
   getAiDailySpendCapUsd,
   getAppSetting,
@@ -31,7 +32,6 @@ import { buildPortalActivity } from './portalWatch.js';
  * red notice a day. The green/amber/red rules are in `shared/healthReport.ts`.
  */
 
-const QUICK_CHECK_KEY = 'health_quick_check';
 const NOTICE_DAY_KEY = 'health_notice_day';
 /** Start-up catch-up jobs (missed backup, first scan) get this long before anything red reaches the tray. */
 const NOTICE_WARMUP_SECONDS = 10 * 60;
@@ -51,14 +51,22 @@ function readQuickCheck(): QuickCheckResult | null {
   }
 }
 
-/** Runs `PRAGMA quick_check` unless it already ran today (Pakistan time). Returns the new result, or null if not due. */
+/**
+ * Runs `PRAGMA quick_check` unless it already passed today (Pakistan time). A failure is saved only when a second run
+ * fails too, and is checked again at the next call instead of the next day (H-1). Returns null when not due.
+ */
 export function runDailyQuickCheck(
   opts: { nowMs?: number; check?: () => { ok: boolean; detail: string | null } } = {}
 ): QuickCheckResult | null {
   const nowMs = opts.nowMs ?? Date.now();
   const last = readQuickCheck();
-  if (last && getPktDateKey(last.at) === getPktDateKey(nowMs)) return null;
-  const result: QuickCheckResult = { at: new Date(nowMs).toISOString(), ...(opts.check ?? runQuickCheck)() };
+  if (last?.ok && getPktDateKey(last.at) === getPktDateKey(nowMs)) return null;
+  const check = opts.check ?? runQuickCheck;
+  const startedAt = performance.now();
+  const first = check();
+  const tookMs = Math.round(performance.now() - startedAt);
+  console.log(`[Tender Tracker DB] Daily quick_check: ${first.ok ? 'ok' : 'failed'} in ${tookMs} ms.`);
+  const result: QuickCheckResult = { at: new Date(nowMs).toISOString(), ...(first.ok ? first : check()) };
   if (!result.ok) console.error('[Tender Tracker DB] Daily quick_check found a problem:', result.detail);
   setAppSetting(QUICK_CHECK_KEY, JSON.stringify(result));
   return result;

@@ -50,7 +50,7 @@ export const FIT_BATCH_SIZE = 25;
 const FIT_MAX_BATCHES_PER_RUN = 100;
 const FIT_FAILURE_BACKOFF_MS = 2 * 60 * 60 * 1000;
 /** An unreadable reply is asked again once, in pieces this big or smaller (half a batch when that is fewer). */
-export const FIT_RETRY_BATCH_SIZE = 8;
+const FIT_RETRY_BATCH_SIZE = 8;
 const FIT_UNREADABLE = 'The AI reply could not be read.';
 const FIT_MAX_EXAMPLES = 30;
 /** So a long list of folders still leaves room for tender titles. */

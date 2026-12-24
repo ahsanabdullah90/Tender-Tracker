@@ -2,6 +2,8 @@ import type Database from 'better-sqlite3';
 import { db } from '../connection.js';
 import { asErrorLike } from '../../../shared/errors.js';
 
+/** Setting holding the last result; cleared by a restore or Pull, because it describes the database file it replaced. */
+export const QUICK_CHECK_KEY = 'health_quick_check';
 const MAX_DETAIL = 200;
 
 /**

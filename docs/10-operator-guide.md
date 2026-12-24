@@ -211,7 +211,7 @@ Use the grouped left sidebar (**Work**: _Today_, _Alerts_, _Inbox_, _Pipeline_, 
    - **AI connections**: which services have a key saved (the key is never shown) and today's spend. Amber when no key is saved or the daily limit is used up.
    - **Last backup**: the app makes one a day by itself; amber after 36 hours without one, red after 3 days. **OneDrive sync**: amber after 7 days.
    - **Free disk space**: amber under 10 GB, red under 2 GB.
-   - **Database check**: once a day the app checks its own database for damage. Red means restore a backup from **Settings & data → Storage & logs**.
+   - **Database check**: once a day the app checks its own database for damage. It checks twice before it turns red. Red means take a safety copy first, then restore a backup, both in **Settings & data → Storage & logs**.
 5. **Background tasks** (under **System** in the left sidebar, right above **Settings & data**, or via **Open Background tasks** in the footer Activity popover and the Ctrl+K command palette):
    - Shows live status, cadence, last run time, metrics, and native `<progress>` meters for all 10 background subsystems: **Portal Scanner**, **Document Downloads & Reader**, **Structured Tender Summaries**, **AI Tender Fit Check**, **RFP Eligibility & JV Gate**, **Semantic Embedding Backfill**, **OneDrive Bid Folder Sync**, **Firm Vault Folder Import** (with a **Cancel** button while it runs), **Alerts Refresh & Screenshots**, and **Scheduled Maintenance & Network**.
    - **Run now** manually starts runnable workers (`document_queue`, `tender_summaries`, `tender_fit`, `eligibility_check`, `embedding_backfill`, `bid_folders`, `maintenance`), while the header provides **Quick scan**, **Deep scan**, **Refresh**, and network **Recheck**.

@@ -10,7 +10,7 @@ export const PROFILE_HEADER = 'x-profile-id';
  * Where a request that cannot set a header names its profile instead (`?profile=<id>`): the links and downloads a
  * browser opens by itself (the calendar export, proposal drafts and snippets).
  */
-export const PROFILE_QUERY = 'profile';
+const PROFILE_QUERY = 'profile';
 
 /**
  * Routes that carry nothing per-profile, so they work with no profile named: the health check, the profile list the

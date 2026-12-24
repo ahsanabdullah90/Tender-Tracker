@@ -6,7 +6,7 @@ import type { SyncManifest, SyncMarker } from '../../shared/types.js';
 
 export const SYNC_MANIFEST_FILENAME = 'sync-manifest.json';
 export const SYNC_MARKER_FILENAME = 'sync-marker.json';
-export const SYNC_BUNDLE_RE = /^tender_tracker_sync_\d{8}_\d{6}(?:-\d+)?_bundle\.zip$/i;
+const SYNC_BUNDLE_RE = /^tender_tracker_sync_\d{8}_\d{6}(?:-\d+)?_bundle\.zip$/i;
 
 export function computeFileSha256(filePath: string): string {
   const hash = crypto.createHash('sha256');

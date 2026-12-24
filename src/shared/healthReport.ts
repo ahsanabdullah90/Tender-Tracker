@@ -218,7 +218,7 @@ function databaseSection(check: QuickCheckResult | null, nowMs: number): HealthS
     return {
       ...base,
       tone: 'danger',
-      line: `The check found a problem ${ageText(age)}. Restore a backup in Settings & data.`
+      line: `The check found a problem ${ageText(age)}. Take a safety copy first, then restore a backup in Settings & data.`
     };
   }
   return {
