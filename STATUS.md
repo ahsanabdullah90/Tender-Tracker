@@ -19,7 +19,7 @@ Last updated: 2026-12-24 (version 1.9.0)
 ## Planned
 
 - **CI-C (File splits and bundle, 24 Dec):** merged 2026-12-24: five near-limit files split and the start-up bundle cut from 627 kB to about 455 kB; the `types.ts` split waits for CI-A.
-- **CI-B part 1 (24 Dec):** merged 2026-12-25: the two backfill queries moved into the repository and personal paths removed from three docs; the new governance checks wait for CI-D to release `tests/unit`.
+- **CI-B (profile governance checks, 24 Dec):** on branch `w1/ci-b`, awaiting merge: a test that every profile-table query names its profile, no SQL outside the db folder, a strict "no profile" error in tests, and personal paths removed from the docs with a check that keeps them out.
 - **CI-A (Studio per profile, 24 Dec):** merged into main: each profile has its own bid checklist, milestones, proposal drafts and versions, submitted snapshots, RFP form choices and saved chat for the same tender; one profile can no longer see, change, delete or lock the other's. Nothing changes with one profile; no schema change.
 - **P-5 (Backup, sync and docs, 23 Dec):** merged 2026-12-23: tests show a backup or OneDrive snapshot with two profiles comes back whole and an old backup lands as Profile 1; a Pull now asks before replacing a star or stage change made in a profile; the old per-tender columns can be dropped no earlier than 2027-01-22 (30 days after both PCs run Profiles), nothing dropped now.
 - **P-4b (Companies and bid folder per profile, 23 Dec):** merged into `main` 2026-12-23 (firms, Vault records and bid folders per profile; no schema change), with the Vault "Also use in <profile>" button for JV partners. Live after the next restart.

@@ -9,6 +9,8 @@ import {
   replaceTenderRequirements,
   updateTenderRequirement
 } from '../../src/server/db/index.js';
+import { runWithProfile } from '../../src/server/db/profileContext.js';
+import { DEFAULT_PROFILE_ID } from '../../src/shared/profiles.js';
 
 const TENDER = 'tender-req-db-1';
 const DUP = 'tender-req-db-2';
@@ -114,10 +116,15 @@ describe('tender requirements (S1)', () => {
 
   it('stores status and note per profile while the lines stay shared', () => {
     db.prepare("INSERT INTO profiles (id, name) VALUES ('profile-2', 'Profile 2')").run();
-    const line = addTenderRequirement(TENDER, { text: 'Site visit' })!;
-    updateTenderRequirement(line.id, { status_override: 'covered', note: 'Done by P1' });
+    const line = runWithProfile(DEFAULT_PROFILE_ID, () => addTenderRequirement(TENDER, { text: 'Site visit' }))!;
+    runWithProfile(DEFAULT_PROFILE_ID, () =>
+      updateTenderRequirement(line.id, { status_override: 'covered', note: 'Done by P1' })
+    );
     updateTenderRequirement(line.id, { status_override: 'missing', note: 'P2 not yet' }, 'profile-2');
-    expect(listTenderRequirements(TENDER)[0]).toMatchObject({ status_override: 'covered', note: 'Done by P1' });
+    expect(runWithProfile(DEFAULT_PROFILE_ID, () => listTenderRequirements(TENDER))[0]).toMatchObject({
+      status_override: 'covered',
+      note: 'Done by P1'
+    });
     expect(listTenderRequirements(TENDER, 'profile-2')[0]).toMatchObject({
       status_override: 'missing',
       note: 'P2 not yet'
