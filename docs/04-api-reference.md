@@ -602,9 +602,13 @@ Read-only numbers for the Today **Finding good fits** card (`getFitScorecard`).
 
 ### `POST /api/portals/:portalId/layout-ack`
 
-The operator checked the page and accepts it: lowers the "Layout changed?" alarm and starts the portal's baseline afresh from now (older scans are ignored). `404` for an unknown portal.
+The operator checked the page and accepts it: lowers the "Layout changed?" alarm, deletes its saved page and starts the portal's baseline afresh from now (older scans are ignored). `404` for an unknown portal. When no alarm is up it changes nothing.
 
-- **Response**: `200 OK` `{ success: true }`.
+- **Response**: `200 OK` `{ success: true, cleared }` (`cleared` is `false` when no alarm was up).
+
+### `GET /api/portals/:portalId/layout-snapshot`
+
+The page saved when the alarm was raised, as a plain-text download only (`text/plain`, `Content-Disposition: attachment`, `nosniff`): it is a portal's own HTML and is never rendered in the app. `404` when the portal has no saved page.
 
 ### `GET /api/portals/:portalId/runs`
 

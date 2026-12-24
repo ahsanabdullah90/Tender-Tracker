@@ -3,7 +3,13 @@ import path from 'path';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../server.js';
-import { db, initDatabase, recordPortalScanRun, getPortalLayoutState } from '../../src/server/db/index.js';
+import {
+  db,
+  initDatabase,
+  recordPortalScanRun,
+  getPortalLayoutState,
+  getCoverageRuns
+} from '../../src/server/db/index.js';
 import { checkLayoutDrift } from '../../src/server/scrapers/layoutDriftCheck.js';
 import { ScanRunLog } from '../../src/server/scrapers/scanRunLog.js';
 import {
@@ -89,19 +95,66 @@ describe('portal drift alarm (UP-3)', () => {
     expect(recordPortalWatchChanges()).toHaveLength(0);
   });
 
-  it('keeps the first snapshot and the baseline frozen while the flag stays up, then drops it when the layout returns', () => {
-    for (let i = 0; i < 5; i++) recordPortalScanRun(stored(i));
-    checkLayoutDrift(PORTAL, broken, '<html>first</html>');
-    // Later drifted scans are stored but must not become the new normal.
-    for (let i = 5; i < 9; i++) recordPortalScanRun(stored(i, { with_date_count: 1 }));
-    checkLayoutDrift(PORTAL, broken, '<html>second</html>');
-    expect(fs.readFileSync(path.join(DATA_DIR, 'layout-snapshots', 'mofept.html'), 'utf8')).toBe('<html>first</html>');
-    expect(getPortalLayoutState(PORTAL).changedAt).not.toBeNull();
+  it('keeps the baseline frozen at the scans before the alarm, however many drifted scans follow (D-1)', () => {
+    for (let i = 0; i < 3; i++) recordPortalScanRun(stored(i)); // 3 clean scans: the baseline
+    const stuck = { listed: 20, withDate: 12, withRef: 18, withDoc: 20 }; // 60%: 35 points under the 95% baseline
+    const snapshotFile = path.join(DATA_DIR, 'layout-snapshots', 'mofept.html');
+
+    // Each scan is checked with its own start time, then stored with that start time (what ScanRunLog.save does).
+    for (let i = 3; i < 9; i++) {
+      const startedAt = stored(i).started_at;
+      checkLayoutDrift(PORTAL, stuck, `<html>scan ${i}</html>`, startedAt);
+      recordPortalScanRun(stored(i, { with_date_count: 12 }));
+      const state = getPortalLayoutState(PORTAL);
+      expect(state.changedAt).toBe(stored(3).started_at); // raised by the first drifted scan and never moved
+      expect(getCoverageRuns(PORTAL, { before: state.changedAt })).toHaveLength(3); // the baseline did not move
+    }
+    expect(fs.readFileSync(snapshotFile, 'utf8')).toBe('<html>scan 3</html>');
 
     checkLayoutDrift(PORTAL, { listed: 3, withDate: 3, withRef: 3, withDoc: 3 }); // too few listings: no verdict
     expect(getPortalLayoutState(PORTAL).changedAt).not.toBeNull();
-    checkLayoutDrift(PORTAL, normal);
+    checkLayoutDrift(PORTAL, normal); // back to normal: the flag drops and its saved page goes (D-5)
     expect(getPortalLayoutState(PORTAL)).toMatchObject({ changedAt: null, note: null, snapshot: null });
+    expect(fs.existsSync(snapshotFile)).toBe(false);
+  });
+
+  it('ScanRunLog flags with the scan start time, so the alarm scan itself stays out of the baseline (D-1)', () => {
+    for (let i = 0; i < 4; i++) recordPortalScanRun(stored(i));
+    const items = Array.from({ length: 20 }, (_, i) => ({
+      title: `t${i}`,
+      organization: 'o',
+      directUrl: `https://example.org/${i}`,
+      closingDate: i < 2 ? '2026-01-30' : null,
+      referenceNo: `R-${i}`,
+      attachmentUrls: ['https://example.org/a.pdf']
+    }));
+    const log = new ScanRunLog(PORTAL);
+    log.finishScrape({ items, hitlRequired: false, pageHtml: '<html>drift</html>' }, false);
+    log.save();
+    const state = getPortalLayoutState(PORTAL);
+    const run = db.prepare('SELECT started_at FROM portal_scan_runs ORDER BY id DESC LIMIT 1').get() as {
+      started_at: string;
+    };
+    expect(state.changedAt).toBe(run.started_at);
+    expect(getCoverageRuns(PORTAL, { before: state.changedAt })).toHaveLength(4);
+  });
+
+  it('measures the listings before their documents fill dates in (D-2)', () => {
+    const items = Array.from({ length: 6 }, (_, i) => ({
+      title: `t${i}`,
+      organization: 'o',
+      directUrl: `https://example.org/${i}`,
+      closingDate: null as string | null,
+      referenceNo: `R-${i}`,
+      attachmentUrls: [] as string[]
+    }));
+    const log = new ScanRunLog(PORTAL);
+    log.measure(items);
+    for (const item of items) item.closingDate = '2026-01-30'; // saving a tender reads its documents and fills this in
+    log.finishScrape({ items, hitlRequired: false }, false);
+    log.save();
+    const row = db.prepare('SELECT with_date_count AS d, with_ref_count AS r FROM portal_scan_runs').get();
+    expect(row).toEqual({ d: 0, r: 6 });
   });
 
   it('judges nothing without history, and never reads old scans that did not measure coverage', () => {
@@ -146,11 +199,33 @@ describe('portal drift alarm (UP-3)', () => {
     expect((await request(app).post('/api/portals/nope/layout-ack')).status).toBe(404);
     const res = await request(app).post(`/api/portals/${PORTAL}/layout-ack`);
     expect(res.status).toBe(200);
+    expect(res.body).toEqual({ success: true, cleared: true });
+    expect(fs.existsSync(path.join(DATA_DIR, 'layout-snapshots', 'mofept.html'))).toBe(false); // D-5
     const state = getPortalLayoutState(PORTAL);
     expect(state.changedAt).toBeNull();
     expect(state.baselineFrom).not.toBeNull();
     // Old scans no longer count: the same drifted scan now has no baseline and raises nothing.
     checkLayoutDrift(PORTAL, broken, '<html/>');
     expect(getPortalLayoutState(PORTAL).changedAt).toBeNull();
+  });
+
+  it('accepting does nothing when no flag is up (D-4)', async () => {
+    for (let i = 0; i < 5; i++) recordPortalScanRun(stored(i));
+    const res = await request(createApp()).post(`/api/portals/${PORTAL}/layout-ack`);
+    expect(res.body).toEqual({ success: true, cleared: false });
+    expect(getPortalLayoutState(PORTAL).baselineFrom).toBeNull(); // the baseline was not reset
+  });
+
+  it('offers the saved page only as a plain-text download, never as a page to render (D-3)', async () => {
+    const app = createApp();
+    expect((await request(app).get(`/api/portals/${PORTAL}/layout-snapshot`)).status).toBe(404);
+    for (let i = 0; i < 5; i++) recordPortalScanRun(stored(i));
+    checkLayoutDrift(PORTAL, broken, '<html><script>alert(1)</script></html>');
+    const res = await request(app).get(`/api/portals/${PORTAL}/layout-snapshot`);
+    expect(res.status).toBe(200);
+    expect(res.headers['content-type']).toContain('text/plain');
+    expect(res.headers['content-disposition']).toContain('attachment');
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.text).toBe('<html><script>alert(1)</script></html>');
   });
 });

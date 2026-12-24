@@ -174,6 +174,7 @@ async function scanSinglePortal(
         activeScanState.recordBudgetCounts(budgetNow.documentsDeferred, budgetNow.visionDeferred);
       }
 
+      runLog.measure(rawItems);
       for (const item of rawItems) {
         try {
           const result = await processAndSaveTender(item, portal, activeTracks, {
