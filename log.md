@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T20:14:25Z claim Claude `2026-12-24-2014-claude-ex-1b0-drop-reasons-and-bid-outc`: EX-1b0 drop reasons and bid outcomes (branch w3/ex-1b0) [src/server/db/repositories/triageDecisionsRepo.ts, src/server/db/repositories/bidOutcomesRepo.ts, src/server/routes/tenders.routes.ts, src/server/routes/tenderOutcomeRoutes.ts, src/shared/triageTypes.ts, src/client/components/PipelineScreen.tsx, src/client/components/pipeline, src/client/components/inbox/DetailHeader.tsx]
 - 2026-12-24T20:09:11Z release Claude `2026-12-24-1959-claude-merging-up-2-and-the-types-ts-sp`: merging UP-2 and the types.ts split (branch merge-lock)
 - 2026-12-24T20:08:43Z release Claude `2026-12-24-1951-claude-ci-c-follow-up-split-shared-type`: CI-C follow-up: split shared types.ts by area (branch w3/types-split) (merged into main)
 - 2026-12-24T20:08:29Z release Claude `2026-12-24-1854-claude-up-2-health-page-and-daily-self`: UP-2 Health page and daily self-check (branch w3/up-2) (merged into main)
