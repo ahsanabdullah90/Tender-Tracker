@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T19:59:13Z claim Claude `2026-12-24-1959-claude-ci-b-rest-governance-tests-stric`: CI-B rest: governance tests, strict no-profile check, QA-4 personal paths (branch w1/ci-b) [tests/unit/profile-scoping-governance.test.ts, tests/unit/docs-consistency.test.ts, tests/unit/no-prepare-outside-db.test.ts, src/server/db/profileContext.ts, src/server/domain/profileDefaults.ts]
 - 2026-12-24T19:59:04Z release Claude `2026-12-24-1911-claude-ci-b-part-profilebackfill-querie`: CI-B (part): profileBackfill queries into repos, personal paths out of three docs (branch w1/ci-b)
 - 2026-12-24T19:58:26Z release Claude `2026-12-24-1958-claude-merge-lock-for-ci-b`: merge lock for CI-B (branch merge-lock)
 - 2026-12-24T19:58:08Z claim Claude `2026-12-24-1958-claude-merge-lock-for-ci-b`: merge lock for CI-B (branch merge-lock) [main-merge]

@@ -1,0 +1,20 @@
+{
+  "id": "2026-12-24-1959-claude-ci-b-rest-governance-tests-stric",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "CI-B rest: governance tests, strict no-profile check, QA-4 personal paths",
+  "branch": "w1/ci-b",
+  "worktree": ".worktrees/w1-ci-b",
+  "areas": [
+    "tests/unit/profile-scoping-governance.test.ts",
+    "tests/unit/docs-consistency.test.ts",
+    "tests/unit/no-prepare-outside-db.test.ts",
+    "src/server/db/profileContext.ts",
+    "src/server/domain/profileDefaults.ts"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-24T19:59:10Z",
+  "heartbeatAt": "2026-12-24T19:59:10Z",
+  "link": "",
+  "takenOverFrom": null
+}
