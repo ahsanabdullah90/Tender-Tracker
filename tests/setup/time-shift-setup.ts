@@ -4,7 +4,8 @@
  *
  * Run with `npm run test:timesweep -- 30` (any number of days, default 30). It shifts
  *  - JavaScript `Date` (and `Date.now()`), and
- *  - the modification time `fs.statSync` reports (files written during the run are real-time, not shifted), and
+ *  - the modification time `fs.statSync` reports (and `fs.utimesSync` stores, so a time a test sets reads back
+ *    unchanged), and
  *  - SQLite's `'now'` (rewritten to `'now','+N days'` in every prepared statement), which a Vitest fake clock
  *    never reaches.
  * `CURRENT_TIMESTAMP` defaults are shifted the same way, so rows the code inserts agree with the shifted `'now'`.
@@ -40,6 +41,14 @@ if (Number.isFinite(days) && days !== 0) {
     }
     return stats;
   };
+
+  // A time set by a test or by the app is already in shifted time: store it as real time, so the shift above does not
+  // add it a second time.
+  const realUtimesSync = fs.utimesSync;
+  const toRealTime = (time: fs.TimeLike): Date =>
+    new RealDate((time instanceof RealDate ? time.getTime() : Number(time) * 1000) - shiftMs);
+  (fs as unknown as { utimesSync: unknown }).utimesSync = (file: fs.PathLike, atime: fs.TimeLike, mtime: fs.TimeLike) =>
+    realUtimesSync(file, toRealTime(atime), toRealTime(mtime));
 
   // CURRENT_TIMESTAMP (column defaults and updates) becomes datetime('now'), then every 'now' gets the shift.
   const rewrite = (sql: string): string =>
