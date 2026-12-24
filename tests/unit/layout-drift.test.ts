@@ -23,9 +23,9 @@ const scan = (over: Partial<ListingCoverage> = {}): ListingCoverage => ({
 describe('measureCoverage', () => {
   it('counts listings with a closing date, a reference and a document link', () => {
     const c = measureCoverage([
-      { closingDate: '2026-12-30', referenceNo: 'REF-1', attachmentUrls: ['https://example.org/a.pdf'] },
+      { closingDate: '2026-01-30', referenceNo: 'REF-1', attachmentUrls: ['https://example.org/a.pdf'] },
       { closingDate: null, referenceNo: '  ', attachmentUrls: [] },
-      { closingDate: '2026-12-31' }
+      { closingDate: '2026-01-31' }
     ]);
     expect(c).toEqual({ listed: 3, withDate: 2, withRef: 1, withDoc: 1 });
   });

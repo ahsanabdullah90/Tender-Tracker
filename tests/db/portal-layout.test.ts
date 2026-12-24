@@ -66,11 +66,11 @@ describe('portal drift alarm (UP-3)', () => {
 
   it('raises the flag, keeps the page HTML under data/, and logs one event', () => {
     for (let i = 0; i < 5; i++) recordPortalScanRun(stored(i));
-    checkLayoutDrift(PORTAL, broken, '<html>new layout</html>', '2026-12-25T05:00:00.000Z');
+    checkLayoutDrift(PORTAL, broken, '<html>new layout</html>', '2026-12-24T05:00:00.000Z');
 
     const state = getPortalLayoutState(PORTAL);
     expect(state).toMatchObject({
-      changedAt: '2026-12-25T05:00:00.000Z',
+      changedAt: '2026-12-24T05:00:00.000Z',
       note: 'closing date 95% → 5%',
       snapshot: 'layout-snapshots/mofept.html'
     });
@@ -79,7 +79,7 @@ describe('portal drift alarm (UP-3)', () => {
     );
 
     db.prepare(
-      `UPDATE portal_health SET last_scan_at = '2026-12-25T05:00:00.000Z', status = 'online', consecutive_zero_yields = 0
+      `UPDATE portal_health SET last_scan_at = '2026-12-24T05:00:00.000Z', status = 'online', consecutive_zero_yields = 0
        WHERE portal_id = ?`
     ).run(PORTAL);
     const activity = buildPortalActivity().find(p => p.portal_id === PORTAL)!;
@@ -116,7 +116,7 @@ describe('portal drift alarm (UP-3)', () => {
       title: `t${i}`,
       organization: 'o',
       directUrl: `https://example.org/${i}`,
-      closingDate: i < 4 ? '2026-12-30' : null,
+      closingDate: i < 4 ? '2026-01-30' : null,
       referenceNo: `R-${i}`,
       attachmentUrls: i === 0 ? ['https://example.org/a.pdf'] : []
     }));
