@@ -82,7 +82,7 @@ C:\Tender_Tracker/
     tender_tracker.db       # Primary SQLite database
     tender_tracker.db-wal   # Write-Ahead Log buffer
     tender_tracker.db-shm   # Shared memory index
-    backups/                # Compact *_bundle.zip backups (7 days / 4 weeks / 6 months), manual ones, safety/ (safety copies, 30 days, at most 5) and pre-upgrade-v<N>/ (the verified copy made before an upgrade, newest 3)
+    backups/                # Compact *_bundle.zip backups (7 days / 4 weeks / 6 months), manual ones, safety/ (safety copies, 30 days, at most 5) and pre-upgrade-v<N>-<yyyymmdd_hhmmss>/ (the verified copy made before an upgrade, newest 3)
     dossiers/               # Cached bidding documents (PDFs, images, docs); <tenderId>/alert-screenshots/<alertId>.png holds Alerts portal screenshots
     firm-vault/             # Firm Vault reference documents, letterheads and logos per company
     proposals/              # Generated proposal packs, working copies and submitted snapshots

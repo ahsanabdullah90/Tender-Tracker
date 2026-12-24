@@ -22,6 +22,16 @@ describe('verified copy before an upgrade (UP-1)', () => {
   /** Mid-way schema: the first 10 migrations are applied, the rest are pending. */
   const OLD = 10;
 
+  /** Every `<backups>/pre-upgrade-v<N>-<time>/<same name>.zip` written so far. */
+  const copyZips = (dir: string): string[] =>
+    fs.existsSync(dir)
+      ? fs
+          .readdirSync(dir)
+          .filter(n => /^pre-upgrade-v\d+-\d{8}_\d{6}(-\d+)?$/.test(n))
+          .map(n => path.join(dir, n, `${n}.zip`))
+          .filter(z => fs.existsSync(z))
+      : [];
+
   beforeEach(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-up1-'));
     backupsDir = path.join(dir, 'backups');
@@ -52,9 +62,7 @@ describe('verified copy before an upgrade (UP-1)', () => {
       {
         ...SCHEMA_MIGRATIONS[OLD],
         up: (db: Database.Database) => {
-          copyExistedWhenFirstMigrationRan = fs.existsSync(
-            path.join(backupsDir, `pre-upgrade-v${OLD}`, `pre-upgrade-v${OLD}.zip`)
-          );
+          copyExistedWhenFirstMigrationRan = copyZips(backupsDir).length === 1;
           SCHEMA_MIGRATIONS[OLD].up(db);
         }
       },
@@ -65,9 +73,29 @@ describe('verified copy before an upgrade (UP-1)', () => {
     expect(result.toVersion).toBe(SCHEMA_MIGRATIONS.length);
     expect(copyExistedWhenFirstMigrationRan).toBe(true);
 
-    const zip = path.join(backupsDir, `pre-upgrade-v${OLD}`, `pre-upgrade-v${OLD}.zip`);
+    const zip = copyZips(backupsDir)[0];
+    expect(path.basename(zip)).toMatch(/^pre-upgrade-v10-\d{8}_\d{6}\.zip$/);
     expect(fs.statSync(zip).size).toBeGreaterThan(0);
     expect(() => verifyBackupBundle(zip)).not.toThrow();
+  });
+
+  it('never replaces an earlier copy: a second upgrade from the same version gets its own folder (P-1)', () => {
+    const noon = new Date('2026-12-24T12:00:00.000Z');
+    const first = createPreUpgradeCopy(database, { fromVersion: OLD }, backupsDir, noon);
+    const sameSecond = createPreUpgradeCopy(database, { fromVersion: OLD }, backupsDir, noon);
+    const later = createPreUpgradeCopy(
+      database,
+      { fromVersion: OLD },
+      backupsDir,
+      new Date('2026-12-25T08:30:00.000Z')
+    );
+    const zips = [first!.zipPath, sameSecond!.zipPath, later!.zipPath];
+    expect(new Set(zips).size).toBe(3);
+    expect(path.basename(first!.zipPath)).toBe('pre-upgrade-v10-20261224_120000.zip');
+    expect(path.basename(sameSecond!.zipPath)).toBe('pre-upgrade-v10-20261224_120000-2.zip');
+    expect(path.basename(later!.zipPath)).toBe('pre-upgrade-v10-20261225_083000.zip');
+    for (const z of zips) expect(() => verifyBackupBundle(z)).not.toThrow();
+    expect(copyZips(backupsDir)).toHaveLength(3);
   });
 
   it('refuses to migrate when the copy cannot be made, and changes nothing', () => {
@@ -132,7 +160,7 @@ describe('verified copy before an upgrade (UP-1)', () => {
     fs.mkdirSync(backupsDir, { recursive: true });
     const now = Date.now();
     for (let i = 0; i < PRE_UPGRADE_KEEP + 2; i++) {
-      const folder = path.join(backupsDir, `pre-upgrade-v${i}`);
+      const folder = path.join(backupsDir, `pre-upgrade-v${i}-2026120${i}_100000`);
       fs.mkdirSync(folder);
       const when = new Date(now - (PRE_UPGRADE_KEEP + 2 - i) * 86_400_000);
       fs.utimesSync(folder, when, when);
@@ -140,7 +168,7 @@ describe('verified copy before an upgrade (UP-1)', () => {
     fs.writeFileSync(path.join(backupsDir, 'tender_tracker_20261201_bundle.zip'), 'keep me');
     fs.mkdirSync(path.join(backupsDir, 'safety'));
     const removed = prunePreUpgradeFolders(backupsDir);
-    expect(removed.sort()).toEqual(['pre-upgrade-v0', 'pre-upgrade-v1']);
+    expect(removed.sort()).toEqual(['pre-upgrade-v0-20261200_100000', 'pre-upgrade-v1-20261201_100000']);
     expect(fs.existsSync(path.join(backupsDir, 'tender_tracker_20261201_bundle.zip'))).toBe(true);
     expect(fs.existsSync(path.join(backupsDir, 'safety'))).toBe(true);
   });
