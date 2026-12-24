@@ -193,7 +193,9 @@ describe('the fit check per profile (P-2c)', () => {
   });
 
   it('counts the month spend per profile', async () => {
-    recordAiUsage({ toolId: 'tender_fit', provider: 'openai', model: 'deepseek-flash', promptTokens: 1_000_000 });
+    runWithProfile(P1, () =>
+      recordAiUsage({ toolId: 'tender_fit', provider: 'openai', model: 'deepseek-flash', promptTokens: 1_000_000 })
+    );
     runWithProfile(P2, () =>
       recordAiUsage({ toolId: 'tender_fit', provider: 'openai', model: 'deepseek-flash', promptTokens: 3_000_000 })
     );

@@ -144,6 +144,17 @@ for (const vp of VIEWPORTS) {
     expect(m.docScrollWidth, 'no horizontal page scroll').toBeLessThanOrEqual(m.innerWidth);
     expect(m.docScrollHeight, 'window itself never scrolls').toBeLessThanOrEqual(m.innerHeight);
   });
+  test(`Health has no sideways scroll at ${label}`, async ({ page }) => {
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    await page.addInitScript(() => localStorage.setItem('tt_section', 'health'));
+    await mockApi(page);
+    await page.goto('/');
+    await expect(page.getByTestId('health-overall')).toBeVisible();
+    const m = await measure(page);
+    await page.screenshot({ path: path.join(SHOT_DIR, `health-${label}.png`) });
+    expect(m.docScrollWidth, 'no horizontal page scroll').toBeLessThanOrEqual(m.innerWidth);
+    expect(m.docScrollHeight, 'window itself never scrolls').toBeLessThanOrEqual(m.innerHeight);
+  });
   test(`Pipeline has no sideways scroll at ${label}`, async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', err => errors.push(err.message));

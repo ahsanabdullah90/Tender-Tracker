@@ -1,8 +1,9 @@
 import { db } from '../db/connection.js';
+import { getBackfillTenderRows, listBackfillCandidateIds } from '../db/repositories/profileAdminRepo.js';
 import { runWithProfile } from '../db/profileContext.js';
 import { isProfileBackfillPending, setProfileBackfillState } from '../db/repositories/appSettingsRepo.js';
 import { getProfileById } from '../db/repositories/profilesRepo.js';
-import { activeInAnyProfileSql, upsertProfileState } from '../db/repositories/profileStateRepo.js';
+import { upsertProfileState } from '../db/repositories/profileStateRepo.js';
 import { getMatchTracks } from '../db/repositories/trackRulesRepo.js';
 import {
   buildTenderEmbeddingText,
@@ -32,16 +33,6 @@ export class BackfillError extends Error {
   }
 }
 
-interface CandidateRow {
-  id: string;
-  title: string;
-  organization: string | null;
-  description: string | null;
-  reference_no: string | null;
-  extracted_text: string | null;
-  embedding: Buffer | null;
-}
-
 interface Hit {
   id: string;
   tracks: string[];
@@ -49,40 +40,18 @@ interface Hit {
   score: number;
 }
 
-/** Open, stored listings some profile still works on that the profile does not hold yet. */
-function candidateIds(profileId: string): string[] {
-  const today = new Date().toISOString().slice(0, 10);
-  return (
-    db
-      .prepare(
-        `SELECT t.id FROM tenders t
-         WHERE COALESCE(t.ingestion_status, 'ready') = 'ready'
-           AND ${activeInAnyProfileSql('t')}
-           AND (t.closing_date IS NULL OR julianday(t.closing_date) IS NULL OR date(t.closing_date) >= ?)
-           AND NOT EXISTS (SELECT 1 FROM tender_profile_state s WHERE s.tender_id = t.id AND s.profile_id = ?)
-         ORDER BY t.rowid`
-      )
-      .all(today, profileId) as { id: string }[]
-  ).map(r => r.id);
-}
-
 const yieldToEventLoop = () => new Promise<void>(resolve => setImmediate(resolve));
 
 /** Which of the profile's candidate tenders its keyword groups match, in chunks so the app stays responsive. */
 async function findMatches(profileId: string): Promise<{ open: number; groups: number; hits: Hit[] }> {
   const tracks = prepareActiveTracks(runWithProfile(profileId, () => getMatchTracks(profileId)));
-  const ids = candidateIds(profileId);
+  const ids = listBackfillCandidateIds(profileId);
   if (tracks.length === 0) return { open: ids.length, groups: 0, hits: [] };
   const hits: Hit[] = [];
   const CHUNK = 100;
   for (let i = 0; i < ids.length; i += CHUNK) {
     const part = ids.slice(i, i + CHUNK);
-    const rows = db
-      .prepare(
-        `SELECT id, title, organization, description, reference_no, extracted_text, embedding FROM tenders
-         WHERE id IN (${part.map(() => '?').join(', ')})`
-      )
-      .all(...part) as CandidateRow[];
+    const rows = getBackfillTenderRows(part);
     for (const tender of rows) {
       const text = buildTenderEmbeddingText(tender);
       const embedding = tender.embedding || serializeEmbedding(computeFastSemanticEmbedding(text));
