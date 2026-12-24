@@ -604,7 +604,7 @@ Portal health view: per portal, the listing activity and one health state (`buil
 
 ### `GET /api/health/report`
 
-The Health page (UP-2). Returns `{ generatedAt, overall, sections, portals, aiConnections }`. `sections` always holds `portals`, `documents`, `ai`, `backup`, `sync`, `disk`, `database` and `stops` (UP-10: the last unexpected stop), each `{ id, title, tone, line }` with `tone` `ok`, `warn`, `danger` or `muted` (nothing to judge yet). `portals` rows are `{ id, name, tone, label, line, lastGoodScanAt }`, worst first. `aiConnections` rows are `{ id, name, hasKey }`: no key is returned, not even masked. The limits are `HEALTH_LIMITS` in `src/shared/healthReport.ts`.
+The Health page (UP-2). Returns `{ generatedAt, overall, sections, portals, aiConnections }`. `sections` always holds `portals`, `documents`, `ai`, `backup`, `sync`, `disk`, `database` and `stops` (UP-10: the last unexpected stop), each `{ id, title, tone, line }` with `tone` `ok`, `warn`, `danger` or `muted` (nothing to judge yet). `portals` rows are `{ id, name, tone, label, line, lastGoodScanAt, layoutAlarm }`, worst first; `layoutAlarm` is true while the portal's "Layout changed?" alarm is raised (UP-3b). `aiConnections` rows are `{ id, name, hasKey }`: no key is returned, not even masked. The limits are `HEALTH_LIMITS` in `src/shared/healthReport.ts`.
 
 ### `POST /api/health/notice/claim`
 
@@ -638,7 +638,7 @@ Saves the operator's answer for one client: `{ newspaper_only: boolean, sources:
 
 ### `DELETE /api/clients/:clientId`
 
-Takes a client off the list (its tenders stay); the automatic listing does not add it back, but a later "where did you find it?" answer about it does. `404` for an unknown client. Returns the same body as `GET /api/clients`.
+Takes a client off the list (its tenders stay); the automatic listing does not add it back, but a later "where did you find it?" answer about it does, with the sources it had. `404` for an unknown client. Returns the same body as `GET /api/clients`.
 
 ### `POST /api/clients/confirm-suggested`
 

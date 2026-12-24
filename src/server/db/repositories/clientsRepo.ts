@@ -25,6 +25,7 @@ interface ClientRow {
   name: string;
   name_key: string;
   newspaper_only: number;
+  updated_at: string | null;
 }
 interface SourceRow {
   id: number;
@@ -92,8 +93,33 @@ export function seedClients(): number {
        JOIN portal_health ph ON ph.portal_id = t.portal_id
        WHERE c.profile_id = ? AND c.removed = 0 AND c.newspaper_only = 0 AND c.sources_reviewed = 0 AND t.portal_id != 'manual'`
     ).run(profileId);
+    liftNewspaperMarks(profileId);
   })();
   return added;
+}
+
+/**
+ * A portal that sends a "newspaper only" client's tender after the mark was made disproves it: the mark is
+ * lifted and that portal is suggested, so the client can be confirmed and watched again.
+ */
+function liftNewspaperMarks(profileId: string): void {
+  const arrived = db
+    .prepare(
+      `SELECT DISTINCT c.id AS id, t.portal_id AS portal
+       FROM clients c
+       JOIN agency_names a ON a.norm = c.name_key
+       JOIN tenders_ps t ON t.organization = a.organization
+       JOIN portal_health ph ON ph.portal_id = t.portal_id
+       WHERE c.profile_id = ? AND c.removed = 0 AND c.newspaper_only = 1 AND t.portal_id != 'manual'
+         AND julianday(t.created_at) > julianday(c.updated_at)`
+    )
+    .all(profileId) as { id: number; portal: string }[];
+  for (const r of arrived) {
+    db.prepare(
+      `INSERT OR IGNORE INTO client_sources (client_id, kind, portal_id, confirmed) VALUES (?, 'portal', ?, 0)`
+    ).run(r.id, r.portal);
+    db.prepare('UPDATE clients SET newspaper_only = 0 WHERE id = ?').run(r.id);
+  }
 }
 
 /**
@@ -135,7 +161,7 @@ export function listClients(nowMs: number = Date.now()): Client[] {
   const profileId = currentProfileId();
   const clients = db
     .prepare(
-      'SELECT id, name, name_key, newspaper_only FROM clients WHERE profile_id = ? AND removed = 0 ORDER BY name COLLATE NOCASE'
+      'SELECT id, name, name_key, newspaper_only, updated_at FROM clients WHERE profile_id = ? AND removed = 0 ORDER BY name COLLATE NOCASE'
     )
     .all(profileId) as ClientRow[];
   const sources = db
@@ -170,7 +196,11 @@ export function listClients(nowMs: number = Date.now()): Client[] {
       sources: own,
       tenderCount: stat?.count ?? 0,
       lastSeenAt,
-      quiet: isClientQuiet({ newspaperOnly, confirmedSources: confirmed, lastSeenAt }, quietDays, nowMs)
+      quiet: isClientQuiet(
+        { newspaperOnly, confirmedSources: confirmed, lastSeenAt, confirmedAt: c.updated_at },
+        quietDays,
+        nowMs
+      )
     };
   });
 }
@@ -212,12 +242,14 @@ function ownClient(id: number): boolean {
   );
 }
 
-/** Takes a client off the list for good (its tenders stay). Seeding does not add it back. */
+/**
+ * Takes a client off the list (its tenders stay). Seeding does not add it back; if an answer about one of its
+ * tenders brings it back, it returns with the sources it had.
+ */
 export function removeClient(id: number): boolean {
   if (!ownClient(id)) return false;
   db.transaction(() => {
-    db.prepare('DELETE FROM client_sources WHERE client_id = ?').run(id);
-    db.prepare('UPDATE clients SET removed = 1, newspaper_only = 0 WHERE id = ?').run(id);
+    db.prepare('UPDATE clients SET removed = 1 WHERE id = ?').run(id);
     touchClient(id);
   })();
   return true;
@@ -269,14 +301,17 @@ function ensureClientForTender(tenderId: string): number | null {
 /**
  * The "where did you find it?" answer for one tender (the miss log). It also teaches the client list: a portal
  * or an own-site URL becomes a confirmed source, and "newspaper" marks a client that has no other source yet.
- * Returns false when the tender is not in this profile.
+ * Returns false when this profile does not hold the tender.
  */
 export function saveFoundVia(
   tenderId: string,
   input: { answer: FoundViaAnswer; portalId?: string | null; url?: string | null; note?: string | null }
 ): boolean {
-  if (!db.prepare('SELECT 1 FROM tenders_ps WHERE id = ?').get(tenderId)) return false;
   const profileId = currentProfileId();
+  const held = db
+    .prepare('SELECT 1 FROM tender_profile_state WHERE tender_id = ? AND profile_id = ?')
+    .get(tenderId, profileId);
+  if (!held) return false;
   db.transaction(() => {
     db.prepare(
       `INSERT INTO tender_found_via (tender_id, profile_id, answer, portal_id, url, note) VALUES (?, ?, ?, ?, ?, ?)
@@ -294,7 +329,10 @@ export function saveFoundVia(
     if (!clientId) return;
     // The operator is telling us about this client, so a removed one comes back.
     db.prepare('UPDATE clients SET removed = 0 WHERE id = ?').run(clientId);
-    touchClient(clientId);
+    // A first confirmation starts the quiet clock; a later answer about the client must not restart it.
+    // (OneDrive sync counts the answer itself.)
+    const confirmedBefore = db.prepare('SELECT 1 FROM client_sources WHERE client_id = ? AND confirmed = 1');
+    if (!confirmedBefore.get(clientId)) touchClient(clientId);
     if ((input.answer === 'portal' && input.portalId) || (input.answer === 'own_site' && input.url)) {
       db.prepare('UPDATE clients SET newspaper_only = 0 WHERE id = ?').run(clientId);
     }

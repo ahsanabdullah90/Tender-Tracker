@@ -193,6 +193,51 @@ describe('client list (EX-4a)', () => {
     );
   });
 
+  it('lifts a newspaper-only mark when a portal later sends the client`s tender, and suggests that portal', () => {
+    seedClients();
+    const quiet = listClients().find(c => c.name === 'Quiet Org')!;
+    updateClient(quiet.id, { newspaperOnly: true, sources: [] });
+    db.prepare('UPDATE clients SET updated_at = ? WHERE id = ?').run(daysFromNow(-10, 5), quiet.id);
+    seedClients(); // its old portal tender was there before the mark: the operator's answer stands
+    expect(listClients().find(c => c.id === quiet.id)!.newspaperOnly).toBe(true);
+
+    addTender('15', 'Quiet Org', 'pseb', 'New Opportunity');
+    seedClients();
+    const after = listClients().find(c => c.id === quiet.id)!;
+    expect(after).toMatchObject({ newspaperOnly: false, coverage: 'suggested' });
+    expect(after.sources).toMatchObject([{ portal_id: 'pseb', confirmed: false }]);
+  });
+
+  it('a removed client that comes back through an answer keeps the sources it had', () => {
+    seedClients();
+    const quiet = listClients().find(c => c.name === 'Quiet Org')!;
+    updateClient(quiet.id, { newspaperOnly: false, sources: [{ kind: 'portal', portal_id: 'pseb' }] });
+    removeClient(quiet.id);
+    saveFoundVia(`${PREFIX}3`, { answer: 'other' });
+    expect(listClients().find(c => c.id === quiet.id)!.sources).toMatchObject([{ portal_id: 'pseb', confirmed: true }]);
+  });
+
+  it('refuses a found-via answer for a tender this profile does not hold', () => {
+    db.prepare('DELETE FROM tender_profile_state WHERE tender_id = ?').run(`${PREFIX}1`);
+    expect(saveFoundVia(`${PREFIX}1`, { answer: 'newspaper' })).toBe(false);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM tender_found_via').get()).toEqual({ n: 0 });
+  });
+
+  it('counts a confirmed client that never had a listing as quiet from the day it was confirmed', () => {
+    addTender('16', 'Silent Org', 'manual', 'Under Review');
+    seedClients();
+    const silent = () => listClients().find(c => c.name === 'Silent Org')!;
+    updateClient(silent().id, {
+      newspaperOnly: false,
+      sources: [{ kind: 'own_site', url: 'https://silent.example.org' }]
+    });
+    expect(silent()).toMatchObject({ lastSeenAt: null, quiet: false });
+    db.prepare('UPDATE clients SET updated_at = ? WHERE id = ?').run(daysFromNow(-100, 5), silent().id);
+    expect(silent().quiet).toBe(true);
+    saveFoundVia(`${PREFIX}16`, { answer: 'own_site', url: 'https://silent.example.org' });
+    expect(silent().quiet).toBe(true); // a later answer does not restart the clock
+  });
+
   it('keeps the found-via answer when two copies of a tender are merged', () => {
     addTender('12', 'Merge Org', 'manual', 'Under Review');
     addTender('13', 'Merge Org', 'pseb', 'Under Review');
@@ -247,7 +292,8 @@ describe('client list (EX-4a)', () => {
     ).toBe(404);
 
     const days = await request(app).put('/api/clients/quiet-days').send({ days: 90 });
-    expect(days.body).toEqual({ success: true, quietDays: 90 });
+    expect(days.body).toMatchObject({ success: true, quietDays: 90 });
+    expect(days.body.clients.length).toBeGreaterThan(0); // the list comes back with fresh Quiet marks
 
     const confirmed = await request(app).post('/api/clients/confirm-suggested').send({});
     expect(confirmed.status).toBe(200);
