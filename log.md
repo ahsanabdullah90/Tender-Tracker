@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T20:31:22Z release Claude `2026-12-24-2030-claude-merge-lock-for-ci-b`: merge lock for CI-B (branch merge-lock)
 - 2026-12-24T20:31:10Z release Claude `2026-12-24-1959-claude-ci-b-rest-governance-tests-stric`: CI-B rest: governance tests, strict no-profile check, QA-4 personal paths (branch w1/ci-b) (merged into main)
 - 2026-12-24T20:31:00Z claim Claude `2026-12-24-2030-claude-merge-lock-for-ci-b`: merge lock for CI-B (branch merge-lock) [main-merge]
 - 2026-12-24T20:27:19Z claim Claude `2026-12-24-2027-claude-ex-4a-buyer-list-found-via-promp`: EX-4a buyer list, found-via prompt, quiet-buyer alert (stacked on w2/up-3) (branch w2/ex-4a) [src/server/db/schemaBuyerMigrations.ts, src/server/db/schema.ts, src/server/db/repositories/buyersRepo.ts, src/server/db/repositories/agencyHistoryRepo.ts, src/server/domain/buyers.ts, src/server/routes/buyers.routes.ts, src/server/routes/index.ts, src/shared/buyerTypes.ts, src/client/components/sources/portals/BuyersPanel.tsx, src/client/components/sources/portals/BuyerRow.tsx, src/client/components/sources/portals/FoundViaForm.tsx, src/client/components/sources/PortalsTab.tsx, src/client/components/inbox/AddTenderModal.tsx, src/client/utils/useBuyers.ts, tests/unit/buyers-domain.test.ts, tests/db/buyers.test.ts, tests/ui/buyers-panel.test.tsx, tests/db/migrations.test.ts, tests/db/profile-migration.test.ts, tests/db/profiles-schema.test.ts, docs/08-testing-and-coverage.md, docs/11-configuration-and-env.md]
