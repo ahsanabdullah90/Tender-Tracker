@@ -386,13 +386,13 @@ export function getDocumentQueueBreakdown(database: Database.Database = db): Doc
 }
 
 /**
- * When the longest-waiting document job became due, or null when none is due. Jobs held back on purpose (deferred, a
+ * When the oldest document job that is due now was queued, or null when none is due. Jobs held back on purpose (deferred, a
  * later retry, or a tender not in scope yet) are left out.
  */
 export function getOldestWaitingDocumentJobAt(database: Database.Database = db): string | null {
   const row = database
     .prepare(
-      `SELECT MIN(datetime(j.next_retry_at)) AS oldest FROM document_ingest_jobs j
+      `SELECT MIN(datetime(j.created_at)) AS oldest FROM document_ingest_jobs j
        JOIN tenders t ON t.id = j.tender_id
        WHERE j.status = 'pending' AND j.defer_reason IS NULL AND t.ingestion_status = 'ready'
          AND datetime(j.next_retry_at) <= datetime('now')`
