@@ -8,27 +8,29 @@ const OPEN_STAGES = `('New Opportunity', 'Watching', 'Under Review', 'Planned', 
 
 /**
  * Keeps the date one source gave. `changed_at` moves only when the source gives a different day
- * (or on every confirmation by the operator), which is what reopens a checked tender.
+ * (or on every confirmation by the operator), which is what reopens a checked tender. A document is
+ * keyed by its content (`key`), so two files with one label stay apart and a renamed file stays one.
  */
 export function recordDateReading(
   tenderId: string,
   source: DateSourceKind,
   origin: string | undefined,
   closingDate: string | null | undefined,
-  at: string = new Date().toISOString()
+  { at = new Date().toISOString(), key }: { at?: string; key?: string } = {}
 ): void {
   if (!closingDate && source !== 'manual') return;
   if (closingDate && isNaN(new Date(closingDate).getTime())) return;
   db.prepare(
-    `INSERT INTO tender_date_readings (tender_id, source, origin, closing_date, seen_at, changed_at)
-     SELECT id, ?, ?, ?, ?, ? FROM tenders WHERE id = ?
-     ON CONFLICT (tender_id, source, origin) DO UPDATE SET
+    `INSERT INTO tender_date_readings (tender_id, source, origin_key, origin, closing_date, seen_at, changed_at)
+     SELECT id, ?, ?, ?, ?, ?, ? FROM tenders WHERE id = ?
+     ON CONFLICT (tender_id, source, origin_key) DO UPDATE SET
+       origin = excluded.origin,
        changed_at = CASE
          WHEN excluded.source = 'manual' OR date(closing_date, '+5 hours') IS NOT date(excluded.closing_date, '+5 hours')
          THEN excluded.changed_at ELSE changed_at END,
        seen_at = excluded.seen_at,
        closing_date = excluded.closing_date`
-  ).run(source, origin || '', closingDate || null, at, at, tenderId);
+  ).run(source, key || origin || '', origin || '', closingDate || null, at, at, tenderId);
 }
 
 /** The operator's "this is right" for the date the tender has now (or for having none). */
@@ -36,7 +38,7 @@ export function confirmTenderDate(tenderId: string, at?: string): boolean {
   const row = db.prepare('SELECT closing_date FROM tenders WHERE id = ?').get(tenderId) as
     { closing_date: string | null } | undefined;
   if (!row) return false;
-  recordDateReading(tenderId, 'manual', '', row.closing_date, at);
+  recordDateReading(tenderId, 'manual', '', row.closing_date, { at });
   return true;
 }
 
@@ -56,7 +58,7 @@ interface CheckRow {
   portal_name: string | null;
   pipeline_status: string;
   closing_date: string | null;
-  created_at: string | null;
+  deadline_source: string | null;
 }
 
 /**
@@ -66,7 +68,7 @@ interface CheckRow {
 export function listDatesToCheck(): DateCheckItem[] {
   const rows = db
     .prepare(
-      `SELECT id, title, organization, portal_name, pipeline_status, closing_date, created_at
+      `SELECT id, title, organization, portal_name, pipeline_status, closing_date, deadline_source
        FROM tenders_ps AS tenders
        WHERE ${NOT_STAGING_SQL} AND ${NOT_FIT_REVIEW_SQL} AND pipeline_status IN ${OPEN_STAGES}
          AND (${ACTIVE_UNEXPIRED_SQL} OR EXISTS (
@@ -77,7 +79,7 @@ export function listDatesToCheck(): DateCheckItem[] {
     .all() as CheckRow[];
   const items = rows.flatMap((row): DateCheckItem[] => {
     const readings = getDateReadings(row.id);
-    const problem = findDateProblem(row.closing_date, readings);
+    const problem = findDateProblem(row.closing_date, readings, row.deadline_source);
     if (!problem) return [];
     return [
       {

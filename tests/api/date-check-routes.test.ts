@@ -76,7 +76,7 @@ describe('dates to check (UP-6)', () => {
 
   it('shows the readings, and "date is right" silences them until a source gives another day', async () => {
     addTender('a', daysFromNow(10));
-    recordDateReading(id('a'), 'primary_doc', 'notice.pdf', daysFromNow(14), daysFromNow(-2));
+    recordDateReading(id('a'), 'primary_doc', 'notice.pdf', daysFromNow(14), { at: daysFromNow(-2) });
 
     const list = await request(app).get('/api/dates-to-check').expect(200);
     expect(list.body.items.map((i: { tenderId: string }) => i.tenderId)).toContain(id('a'));
@@ -90,9 +90,9 @@ describe('dates to check (UP-6)', () => {
       .expect(200);
     expect(listed()).toEqual([]);
     // The same day read again changes nothing; a different day reopens it.
-    recordDateReading(id('a'), 'primary_doc', 'notice.pdf', daysFromNow(14), daysFromNow(1));
+    recordDateReading(id('a'), 'primary_doc', 'notice.pdf', daysFromNow(14), { at: daysFromNow(1) });
     expect(listed()).toEqual([]);
-    recordDateReading(id('a'), 'primary_doc', 'notice.pdf', daysFromNow(20), daysFromNow(2));
+    recordDateReading(id('a'), 'primary_doc', 'notice.pdf', daysFromNow(20), { at: daysFromNow(2) });
     expect(listed()).toEqual(['a:sources_differ']);
   });
 
@@ -116,7 +116,7 @@ describe('dates to check (UP-6)', () => {
 
   it('takes a date the operator typed as settled', async () => {
     addTender('a', null);
-    recordDateReading(id('a'), 'primary_doc', 'notice.pdf', daysFromNow(14), daysFromNow(-1));
+    recordDateReading(id('a'), 'primary_doc', 'notice.pdf', daysFromNow(14), { at: daysFromNow(-1) });
     await request(app)
       .patch(`/api/tenders/${id('a')}`)
       .send({ closing_date: daysFromNow(10) })
@@ -124,6 +124,49 @@ describe('dates to check (UP-6)', () => {
     expect(listed()).toEqual([]);
   });
 
+  it('keeps two documents apart, and reading them again after a check reopens nothing', async () => {
+    const stored = daysFromNow(10);
+    addTender('a', stored);
+    const read = (closing: string, fileKey: string) =>
+      applyDocumentResultToTender(
+        getTenderById(id('a'))!,
+        { closingDateISO: closing, docType: 'primary', confidence: 'medium' } as never,
+        { label: 'Tender Document', fileKey, allowAutoExpire: false }
+      );
+    const earlier = daysFromNow(7);
+    read(earlier, 'sha-one');
+    read(stored, 'sha-two');
+    expect(getDateReadings(id('a'))).toHaveLength(2);
+    expect(listed()).toEqual(['a:sources_differ']);
+
+    await request(app)
+      .post(`/api/dates-to-check/${id('a')}/confirm`)
+      .expect(200);
+    read(earlier, 'sha-one');
+    read(stored, 'sha-two');
+    expect(listed()).toEqual([]);
+  });
+
+  it('lists a tender again when a document replaces the date the operator had checked', () => {
+    addTender('a', daysFromNow(5));
+    recordDateReading(id('a'), 'manual', '', daysFromNow(5), { at: daysFromNow(-1) });
+    applyDocumentResultToTender(
+      getTenderById(id('a'))!,
+      { closingDateISO: daysFromNow(13), docType: 'primary', confidence: 'medium' } as never,
+      { label: 'notice.pdf', allowAutoExpire: false }
+    );
+    expect(listed()).toEqual(['a:sources_differ']);
+  });
+
+  it('does not call a corrigendum extension a dispute', () => {
+    addTender('a', daysFromNow(15));
+    db.prepare("UPDATE tenders SET deadline_source = 'corrigendum_doc' WHERE id = ?").run(id('a'));
+    recordDateReading(id('a'), 'html_row', 'PPRA', daysFromNow(10));
+    recordDateReading(id('a'), 'corrigendum_doc', 'Corrigendum 1', daysFromNow(15));
+    expect(listed()).toEqual([]);
+    recordDateReading(id('a'), 'html_row', 'PPRA', daysFromNow(20));
+    expect(listed()).toEqual(['a:sources_differ']);
+  });
   it('answers 404 for an unknown tender', async () => {
     expect((await request(app).get('/api/dates-to-check/nope')).status).toBe(404);
     expect((await request(app).post('/api/dates-to-check/nope/confirm')).status).toBe(404);

@@ -225,7 +225,7 @@ export function registerTenderDocumentRoutes(router: Router, ctx: RuntimeContext
           if (aiRes.estimatedValue && !existing.estimated_value) fieldUpdates.estimated_value = aiRes.estimatedValue;
           if (aiRes.closingDateISO) {
             const iso = normalizeExtractedDate(aiRes.closingDateISO) || parseDateString(aiRes.closingDateISO);
-            recordDateReading(existing.id, 'primary_doc', filename || doc.originalName, iso);
+            recordDateReading(existing.id, 'primary_doc', doc.label || doc.originalName, iso, { key: doc.sha256 });
             if (iso && !existing.closing_date) {
               fieldUpdates.closing_date = iso;
               fieldUpdates.closing_date_formatted = aiRes.closingDateFormatted || formatClosingDate(iso);

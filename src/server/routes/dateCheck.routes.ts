@@ -16,7 +16,8 @@ export function createDateCheckRouter(): Router {
     const tender = getTenderById(req.params.id);
     if (!tender) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
     const readings = getDateReadings(tender.id);
-    res.json({ readings, problem: findDateProblem(tender.closing_date ?? null, readings) });
+    const problem = findDateProblem(tender.closing_date ?? null, readings, tender.deadline_source);
+    res.json({ readings, problem });
   });
 
   router.post('/:id/confirm', (req: Request, res: Response) => {

@@ -49,6 +49,8 @@ export interface ApplyDocumentOptions {
   allowAutoExpire?: boolean;
   /** File label or name, used to spot non-tender attachments before saving text or briefs. */
   label?: string;
+  /** The file's content hash: tells one document's date reading from another's (UP-6). */
+  fileKey?: string;
 }
 
 export function applyDocumentResultToTender(
@@ -89,7 +91,8 @@ export function applyDocumentResultToTender(
     deleteTenders([tender.id], 'auto-expired');
     return 'expired';
   }
-  recordDateReading(tender.id, source, options.label || '', normalizeExtractedDate(result.closingDateISO ?? null));
+  const readDate = normalizeExtractedDate(result.closingDateISO ?? null);
+  recordDateReading(tender.id, source, options.label, readDate, { key: options.fileKey });
 
   const updates: Parameters<typeof updateTenderFields>[1] = {};
   let needsReview = resolved.needsReview;

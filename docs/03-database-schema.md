@@ -534,7 +534,7 @@ The organisations that issue the operator's tenders, per profile (EX-4a, `client
 
 ### 5b3. `tender_date_readings` (`v43`, closing date sources)
 
-The closing date each source gave for a tender (UP-6, `dateReadingsRepo.ts`): `tender_id` (FK `ON DELETE CASCADE`), `source` (`html_row`, `html_detail`, `primary_doc`, `corrigendum_doc`, or `manual` for the operator`s confirmation), `origin` (portal or file name), `closing_date`, `seen_at` and `changed_at` (moves only when that source gives a different Pakistan day). Primary key (`tender_id`, `source`, `origin`). Shared by all profiles, like `tenders.closing_date`.
+The closing date each source gave for a tender (UP-6, `dateReadingsRepo.ts`): `tender_id` (FK `ON DELETE CASCADE`), `source` (`html_row`, `html_detail`, `primary_doc`, `corrigendum_doc`, or `manual` for the operator`s confirmation), `origin_key` (the file's content hash, else the portal name), `origin` (portal or file name, for display), `closing_date`, `seen_at` and `changed_at` (moves only when that source gives a different Pakistan day). Primary key (`tender_id`, `source`, `origin_key`). Shared by all profiles, like `tenders.closing_date`.
 
 ### 5c. `tender_checklist_items` & `tender_milestones` (`v24`, Phase 2 Bid Control Center)
 

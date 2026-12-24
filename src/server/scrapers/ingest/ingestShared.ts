@@ -90,7 +90,8 @@ export function recordNewTenderDates(
   recordDateReading(tenderId, 'html_row', portalName, listedDate);
   for (const { dossier, result } of extractions) {
     const source = result.docType === 'corrigendum' ? 'corrigendum_doc' : 'primary_doc';
-    recordDateReading(tenderId, source, dossier.label || dossier.originalName, result.closingDateISO);
+    const origin = dossier.label || dossier.originalName;
+    recordDateReading(tenderId, source, origin, result.closingDateISO, { key: dossier.sha256 });
   }
 }
 

@@ -10,11 +10,12 @@ export const DATE_MIGRATIONS: readonly Migration[] = [
         CREATE TABLE IF NOT EXISTS tender_date_readings (
           tender_id TEXT NOT NULL,
           source TEXT NOT NULL,
+          origin_key TEXT NOT NULL DEFAULT '',
           origin TEXT NOT NULL DEFAULT '',
           closing_date TEXT,
           seen_at TEXT NOT NULL,
           changed_at TEXT NOT NULL,
-          PRIMARY KEY (tender_id, source, origin),
+          PRIMARY KEY (tender_id, source, origin_key),
           FOREIGN KEY (tender_id) REFERENCES tenders(id) ON DELETE CASCADE
         );
       `);

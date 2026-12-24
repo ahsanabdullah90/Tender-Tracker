@@ -11,7 +11,9 @@ const LIMIT = 6;
 function problemText(item: DateCheckItem): string {
   if (item.problem === 'no_date') return 'No closing date found.';
   const said = item.readings
-    .filter(r => r.source !== 'manual' && r.closing_date)
+    .filter(
+      r => r.closing_date && (r.source !== 'manual' || formatDate(r.closing_date) !== formatDate(item.closingDate))
+    )
     .map(r => `${dateSourceName(r)}: ${formatDate(r.closing_date)}`);
   return `Saved as ${formatDate(item.closingDate)}. ${said.join(', ')}.`;
 }
