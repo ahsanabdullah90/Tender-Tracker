@@ -221,7 +221,7 @@ export function getOneDriveSyncStatus(opts: { syncDir?: string } = {}): OneDrive
       remoteManifest && remoteManifest.machineId !== machineId && remoteManifest.bidFoldersEnabled
         ? remoteManifest.hostname
         : null,
-    otherPcOpen: readOtherOpenNote(resolved.dir, machineId)
+    otherPcOpen: readOtherOpenNote(resolved.dir)
   };
 }
 
@@ -481,8 +481,12 @@ export function syncOnClose(opts: { syncDir?: string } = {}): OneDriveSyncAutoRe
 
 /** Says "open on this PC" beside the snapshot while the app runs (UP-9); returns the function that removes it. */
 export function startOpenNote(opts: { syncDir?: string } = {}): () => void {
-  return runOpenNote(() => {
-    const resolved = resolveSyncDir(opts.syncDir);
-    return 'dir' in resolved ? resolved.dir : null;
-  }, getOrCreateMachineId());
+  return runOpenNote(
+    () => {
+      const resolved = resolveSyncDir(opts.syncDir);
+      return 'dir' in resolved ? resolved.dir : null;
+    },
+    getOrCreateMachineId(),
+    () => Boolean(getAppSetting(SYNC_LAST_PUSH_AT_KEY) || getAppSetting(SYNC_LAST_PULL_AT_KEY))
+  );
 }

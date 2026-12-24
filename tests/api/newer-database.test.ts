@@ -30,7 +30,8 @@ describe('Database newer than this app (UP-9)', () => {
     const page = await request(app()).get('/').expect(200);
     expect(page.text).toContain('The database is newer than this app');
     expect(page.text).toContain('version 45');
-    expect(page.text).toContain('Exit');
+    expect(page.text).toContain('Quit Tender Tracker');
+    expect(page.text).toContain('Ask for the latest version to be pushed first');
     await request(app()).get('/settings').expect(200);
     const probe = await request(app()).get('/api/scan/status').expect(200);
     expect(probe.body).toMatchObject({ blocked: 'newer_database', isScanning: false });

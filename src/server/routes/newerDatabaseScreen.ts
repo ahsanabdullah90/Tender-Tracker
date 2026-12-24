@@ -21,12 +21,14 @@ h1{font-size:1.4rem}li{margin:.4rem 0}code{background:#eee;padding:.1rem .3rem;b
 @media (prefers-color-scheme:dark){body{background:#111;color:#eee}}</style></head><body>
 <h1>The database is newer than this app</h1>
 <p>Your tenders and files are safe: nothing was changed. This copy of the app knows database version
-${latest}, but the database is at version ${current}, so a newer copy of the app (usually on your other PC)
-has already upgraded it.</p>
+${latest}, but the database is at version ${current}, so a newer copy of the app (on your other PC, or another
+copy on this one) has already upgraded it.</p>
 <ol>
-<li>Close Tender Tracker: right-click its tray icon and choose Exit.</li>
-<li>Update the app on this PC to the same version as the other one (in the app folder:
-<code>git pull</code>, then <code>npm ci</code> and <code>npm run build</code>).</li>
+<li>Ask for the latest version to be pushed first: on the PC with the newer app, make sure its version is on
+GitHub, as an update here only brings what was pushed.</li>
+<li>Close Tender Tracker here: right-click its tray icon and choose Quit Tender Tracker.</li>
+<li>Update the app on this PC (in the app folder: <code>git pull</code>, then <code>npm ci</code> and
+<code>npm run build</code>).</li>
 <li>Start Tender Tracker again.</li>
 </ol>
 <p>Do not delete or replace the database. To go back to an older database on purpose, use a copy from the

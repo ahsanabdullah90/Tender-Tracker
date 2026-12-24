@@ -11,7 +11,7 @@ import { reportIgnoredError } from '../../shared/errors.js';
 import { isDirectory } from './bidFolderFs.js';
 import { writeJsonAtomic } from './onedriveSyncFiles.js';
 
-const NOTE_NAME = /^open-([a-zA-Z0-9-]{1,64})\.json$/;
+const NOTE_NAME = /^open-[a-zA-Z0-9_-]{1,140}\.json$/;
 export const OPEN_NOTE_REFRESH_MS = 10 * 60_000;
 export const OPEN_NOTE_STALE_MS = 3 * 24 * 60 * 60_000;
 
@@ -19,18 +19,26 @@ interface NoteFile extends OneDriveOpenNote {
   machineId: string;
 }
 
-const noteName = (machineId: string): string => `open-${machineId.replace(/[^a-zA-Z0-9-]/g, '').slice(0, 64)}.json`;
+const safe = (part: string): string => part.replace(/[^a-zA-Z0-9-]/g, '-').slice(0, 64);
+// Host name and database id together: a copied data folder shares its id with the original.
+const noteName = (hostname: string, machineId: string): string => `open-${safe(hostname)}_${safe(machineId)}.json`;
 
 /** Writes this PC's note, keeping the time it was first opened. Does nothing until the sync folder exists. */
-export function writeOpenNote(syncDir: string, machineId: string, openedAt: string, now = new Date()): boolean {
+export function writeOpenNote(
+  syncDir: string,
+  machineId: string,
+  openedAt: string,
+  now = new Date(),
+  hostname = os.hostname()
+): boolean {
   if (!isDirectory(syncDir)) return false;
-  const note: NoteFile = { machineId, hostname: os.hostname(), openedAt, seenAt: now.toISOString() };
-  writeJsonAtomic(os.tmpdir(), path.resolve(syncDir, noteName(machineId)), note);
+  const note: NoteFile = { machineId, hostname, openedAt, seenAt: now.toISOString() };
+  writeJsonAtomic(os.tmpdir(), path.resolve(syncDir, noteName(hostname, machineId)), note);
   return true;
 }
 
-export function removeOpenNote(syncDir: string, machineId: string): void {
-  fs.rmSync(path.resolve(syncDir, noteName(machineId)), { force: true });
+export function removeOpenNote(syncDir: string, machineId: string, hostname = os.hostname()): void {
+  fs.rmSync(path.resolve(syncDir, noteName(hostname, machineId)), { force: true });
 }
 
 function readNote(file: string): NoteFile | null {
@@ -44,15 +52,23 @@ function readNote(file: string): NoteFile | null {
   }
 }
 
-/** The most recently seen note of another PC that has the app open, or null. */
-export function readOtherOpenNote(syncDir: string, machineId: string, now = Date.now()): OneDriveOpenNote | null {
+/**
+ * The most recently seen note of another PC that has the app open, or null. Notes from this PC's own host name (a
+ * sample server, a second copy) are not another PC.
+ */
+export function readOtherOpenNote(
+  syncDir: string,
+  now = Date.now(),
+  hostname = os.hostname()
+): OneDriveOpenNote | null {
   if (!isDirectory(syncDir)) return null;
+  const own = hostname.toLowerCase();
   let newest: NoteFile | null = null;
   try {
     for (const name of fs.readdirSync(syncDir)) {
       if (!NOTE_NAME.test(name)) continue;
       const note = readNote(path.resolve(syncDir, name));
-      if (!note || note.machineId === machineId) continue;
+      if (!note || note.hostname.toLowerCase() === own) continue;
       const seen = Date.parse(note.seenAt);
       if (!Number.isFinite(seen) || now - seen > OPEN_NOTE_STALE_MS) continue;
       if (!newest || note.seenAt > newest.seenAt) newest = note;
@@ -65,9 +81,10 @@ export function readOtherOpenNote(syncDir: string, machineId: string, now = Date
 
 /**
  * Writes this PC's note now and every few minutes, warns in the log when another PC has the app open, and returns the
- * function that removes the note on a clean close. `syncDir` is asked each time, as the operator can change it.
+ * function that removes the note on a clean close. `syncDir` is asked each time, as the operator can change it, and
+ * `mayWrite` keeps a database that never pushed or pulled (a sample server) from announcing itself.
  */
-export function runOpenNote(syncDir: () => string | null, machineId: string): () => void {
+export function runOpenNote(syncDir: () => string | null, machineId: string, mayWrite: () => boolean): () => void {
   const openedAt = new Date().toISOString();
   const withDir = (work: (dir: string) => void) => {
     try {
@@ -77,9 +94,9 @@ export function runOpenNote(syncDir: () => string | null, machineId: string): ()
       reportIgnoredError('OpenNote', err);
     }
   };
-  const beat = () => withDir(dir => void writeOpenNote(dir, machineId, openedAt));
+  const beat = () => withDir(dir => void (mayWrite() && writeOpenNote(dir, machineId, openedAt)));
   withDir(dir => {
-    const other = readOtherOpenNote(dir, machineId);
+    const other = readOtherOpenNote(dir);
     if (other)
       console.warn(`[OneDriveSync] Tender Tracker is also open on ${other.hostname} (since ${other.openedAt}).`);
   });

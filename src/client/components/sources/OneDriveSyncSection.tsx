@@ -6,6 +6,7 @@ import { Button, Chip, Dialog, FIELD_INPUT_CLASS } from '../../ui';
 import { Notice } from '../../ui/panels';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { formatBytes, formatDateTime } from '../../utils/format';
+import { otherPcWarning } from '../app/SyncStartupNotice';
 import { markLocalRestore } from '../../utils/restoreSignal';
 import { asErrorLike } from '../../../shared/errors.js';
 import { DataSection, Field } from './shared';
@@ -48,6 +49,9 @@ export function OneDriveSyncSection({
     // oxlint-disable-next-line react/set-state-in-effect -- async fetch syncs with the API; state is set after await
     void load();
   }, [active, load]);
+
+  // A newer push from the other PC, with nothing of this PC's to lose: pull it before anything is pushed.
+  const pullFirst = Boolean(status?.updateAvailable && !status.bothChanged);
 
   const handlePush = async (force = false) => {
     setBusy('push');
@@ -192,12 +196,7 @@ export function OneDriveSyncSection({
             )}
           </div>
 
-          {status.otherPcOpen && (
-            <Notice tone="warn">
-              Tender Tracker is also open on {status.otherPcOpen.hostname} (since{' '}
-              {formatDateTime(status.otherPcOpen.openedAt)}). Close it there before working or pushing here.
-            </Notice>
-          )}
+          {status.otherPcOpen && <Notice tone="warn">{otherPcWarning(status.otherPcOpen)}</Notice>}
           {status.bothChanged && status.remoteManifest && (
             <Notice tone="warn">
               Both this PC and {status.remoteManifest.hostname} have unsynced changes. Pull to replace local data (after
@@ -207,8 +206,10 @@ export function OneDriveSyncSection({
           {status.pushWouldReplaceNewer && status.remoteManifest && !status.bothChanged && (
             <Notice tone="warn">
               {status.remoteManifest.hostname} pushed a newer snapshot that this PC has not pulled.{' '}
-              {status.autoPushOnScan ? 'Auto-push is paused until you pull it. ' : ''}A manual push asks before it
-              replaces that snapshot.
+              {status.autoPushOnScan ? 'Auto-push is paused until you pull it. ' : ''}
+              {pullFirst
+                ? 'Pull it before you work; Push is off until you do.'
+                : 'A manual push asks before it replaces that snapshot.'}
             </Notice>
           )}
           {status.bidFoldersOnOtherPc && (
@@ -293,7 +294,7 @@ export function OneDriveSyncSection({
             <Button
               variant="primary"
               size="sm"
-              disabled={busy !== null || !status.available}
+              disabled={busy !== null || !status.available || pullFirst}
               onClick={() => void handlePush()}
             >
               <CloudUpload aria-hidden="true" className="h-3.5 w-3.5" />
