@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T22:06:41Z release Claude `2026-12-24-2027-claude-ex-4a-buyer-list-found-via-promp`: EX-4a buyer list, found-via prompt, quiet-buyer alert (stacked on w2/up-3) (branch w2/ex-4a) (merged into main)
 - 2026-12-24T21:58:27Z claim Claude `2026-12-24-2158-claude-merging-ex-4a`: merging EX-4a (branch merge-lock) [main-merge]
 - 2026-12-24T21:56:31Z claim Claude `2026-12-24-2156-claude-up-3b-layout-changed-flag-and-ac`: UP-3b: layout-changed flag and accept button on the Health page (branch w3/up-3b) [src/client/components/health, src/client/components/HealthScreen.tsx, src/shared/healthReport.ts, src/server/services/healthReport.ts, tests/ui/health-screen.test.tsx, tests/api/health-routes.test.ts, tests/unit/health-report.test.ts]
 - 2026-12-24T21:56:16Z claim Claude `2026-12-24-2156-claude-ex-4b-navttc-own-site-as-a-porta`: EX-4b: NAVTTC own site as a portal, two-week trial (branch w2/ex-4b) [src/server/domain/portalList.ts, src/server/scrapers/adapters/navttcAdapter.ts, src/server/scrapers/adapters/registry.ts, tests/scraper/navttc-adapter.test.ts, tests/scraper/portal-contracts.test.ts, tests/scraper/healer-rules.test.ts, tests/unit/docs-consistency.test.ts, tests/fixtures/portals/navttc, docs/05-portals-and-scraping.md]
