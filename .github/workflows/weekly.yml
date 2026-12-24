@@ -1,0 +1,65 @@
+name: Weekly checks
+
+# Slow checks that do not belong in every push (UP-5). Mondays 07:00 in Pakistan, or by hand from the Actions tab.
+# GitHub runs a schedule only from the default branch.
+on:
+  schedule:
+    - cron: '0 2 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-checks
+  cancel-in-progress: true
+
+jobs:
+  unused-code:
+    name: unused files and packages (knip)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      # knip is not a project dependency; the exact version is pinned here. Settings are in knip.json.
+      - name: Unused files and packages
+        run: npx --yes knip@6.56.2 --include files,dependencies,unlisted,unresolved,binaries,duplicates
+
+      # Report only: many of these exports are used by tests alone.
+      - name: List unused exports in the run summary
+        if: always()
+        run: npx --yes knip@6.56.2 --include exports,types --no-exit-code --reporter markdown >> "$GITHUB_STEP_SUMMARY"
+
+  # The whole suite with the clock moved forward, so a test (or rule) that breaks on a date is found early.
+  time-sweep:
+    name: tests ${{ matrix.days }} days ahead
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        days: [30, 90]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run the suite ${{ matrix.days }} days ahead
+        run: npm run test:timesweep -- ${{ matrix.days }}
