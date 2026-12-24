@@ -80,20 +80,20 @@ describe('verified copy before an upgrade (UP-1)', () => {
   });
 
   it('never replaces an earlier copy: a second upgrade from the same version gets its own folder (P-1)', () => {
-    const noon = new Date('2026-12-24T12:00:00.000Z');
+    const noon = new Date('2020-12-24T12:00:00.000Z');
     const first = createPreUpgradeCopy(database, { fromVersion: OLD }, backupsDir, noon);
     const sameSecond = createPreUpgradeCopy(database, { fromVersion: OLD }, backupsDir, noon);
     const later = createPreUpgradeCopy(
       database,
       { fromVersion: OLD },
       backupsDir,
-      new Date('2026-12-25T08:30:00.000Z')
+      new Date('2020-12-25T08:30:00.000Z')
     );
     const zips = [first!.zipPath, sameSecond!.zipPath, later!.zipPath];
     expect(new Set(zips).size).toBe(3);
-    expect(path.basename(first!.zipPath)).toBe('pre-upgrade-v10-20261224_120000.zip');
-    expect(path.basename(sameSecond!.zipPath)).toBe('pre-upgrade-v10-20261224_120000-2.zip');
-    expect(path.basename(later!.zipPath)).toBe('pre-upgrade-v10-20261225_083000.zip');
+    expect(path.basename(first!.zipPath)).toBe('pre-upgrade-v10-20201224_120000.zip');
+    expect(path.basename(sameSecond!.zipPath)).toBe('pre-upgrade-v10-20201224_120000-2.zip');
+    expect(path.basename(later!.zipPath)).toBe('pre-upgrade-v10-20201225_083000.zip');
     for (const z of zips) expect(() => verifyBackupBundle(z)).not.toThrow();
     expect(copyZips(backupsDir)).toHaveLength(3);
   });
