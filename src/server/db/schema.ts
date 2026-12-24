@@ -34,6 +34,7 @@ import { MARKING_REVIEW_MIGRATIONS } from './schemaMarkingReviewMigrations.js';
 import { FIT_PROFILE_MIGRATIONS } from './schemaFitProfileMigrations.js';
 import { DOMAIN_TRACK_MIGRATIONS } from './schemaDomainTrackMigrations.js';
 import { CLIENT_MIGRATIONS } from './schemaClientMigrations.js';
+import { DATE_MIGRATIONS } from './schemaDateMigrations.js';
 import { BID_OUTCOME_MIGRATIONS } from './schemaBidOutcomeMigrations.js';
 import { registerProfileFunctions, setProfileCountProbe } from './profileContext.js';
 import { ensureTenderProfileView } from './profileView.js';
@@ -378,7 +379,8 @@ export const SCHEMA_MIGRATIONS: readonly Migration[] = [
   ...FIT_PROFILE_MIGRATIONS,
   ...DOMAIN_TRACK_MIGRATIONS,
   ...BID_OUTCOME_MIGRATIONS,
-  ...CLIENT_MIGRATIONS
+  ...CLIENT_MIGRATIONS,
+  ...DATE_MIGRATIONS
 ];
 
 export const LATEST_SCHEMA_VERSION = SCHEMA_MIGRATIONS.length;

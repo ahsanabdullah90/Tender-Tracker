@@ -19,6 +19,7 @@ import { TenderChatSection } from './TenderChatSection';
 import { AmendmentsBanner } from './AmendmentsBanner';
 import { TenderChangeHistory } from '../alerts/TenderChangeHistory';
 import { DetailOverview, type NoteSaveState } from './DetailOverview';
+import { DateSources } from './DateSources';
 import type { PriorityModelStatus } from './priority';
 import { createDetailActions, readMutationError } from './tenderActions';
 
@@ -413,6 +414,8 @@ export function Detail({
             }}
           />
         )}
+
+        {detailTab === 'overview' && <DateSources key={`dates-${currentTender.id}`} tender={currentTender} />}
 
         {detailTab === 'overview' && (
           <DetailOverview

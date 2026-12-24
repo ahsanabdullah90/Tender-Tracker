@@ -1,0 +1,131 @@
+import request from 'supertest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createApp } from '../../server.js';
+import { db, getTenderById, initDatabase } from '../../src/server/db/index.js';
+import {
+  getDateReadings,
+  listDatesToCheck,
+  recordDateReading
+} from '../../src/server/db/repositories/dateReadingsRepo.js';
+import { applyRescanToExistingTender } from '../../src/server/scrapers/ingest/ingestRescan.js';
+import { recordNewTenderDates } from '../../src/server/scrapers/ingest/ingestShared.js';
+import { applyDocumentResultToTender } from '../../src/server/services/documentApply.js';
+import { PORTAL_DEFINITIONS } from '../../src/server/domain/portalList.js';
+import { daysFromNow } from '../setup/dates.js';
+
+const PREFIX = 't-dates-';
+const id = (n: string) => `${PREFIX}${n}`;
+const app = createApp();
+
+function addTender(n: string, closing: string | null, status = 'New Opportunity') {
+  db.prepare(
+    `INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url, closing_date,
+       pipeline_status, ingestion_status)
+     VALUES (?, ?, 'ppra', 'PPRA', 'Supply of equipment', 'Client', 'https://example.com/t', ?, 'New Opportunity', 'ready')`
+  ).run(id(n), id(n), closing);
+  db.prepare('UPDATE tenders_ps SET pipeline_status = ? WHERE id = ?').run(status, id(n));
+}
+
+const listed = () =>
+  listDatesToCheck()
+    .filter(i => i.tenderId.startsWith(PREFIX))
+    .map(i => `${i.tenderId.slice(PREFIX.length)}:${i.problem}`);
+
+const cleanup = () => db.prepare(`DELETE FROM tenders WHERE id LIKE '${PREFIX}%'`).run();
+
+describe('dates to check (UP-6)', () => {
+  beforeEach(() => {
+    initDatabase();
+    cleanup();
+  });
+  afterEach(cleanup);
+
+  it('lists open tenders with no date, followed ones first, and leaves out dropped and submitted ones', () => {
+    addTender('a', null);
+    addTender('b', null, 'Under Review');
+    addTender('c', null, 'Passed');
+    addTender('d', null, 'Submitted');
+    addTender('e', daysFromNow(10));
+    expect(listed()).toEqual(['b:no_date', 'a:no_date']);
+  });
+
+  it('records what a re-scan and a document say and flags the tender when they differ', () => {
+    const stored = daysFromNow(10);
+    addTender('a', stored);
+    applyRescanToExistingTender(
+      getTenderById(id('a'))!,
+      { title: 'Supply of equipment', directUrl: 'https://example.com/t', closingDate: stored } as never,
+      PORTAL_DEFINITIONS.find(p => p.id === 'ppra') ?? PORTAL_DEFINITIONS[0],
+      [],
+      { trustListingDeadline: true }
+    );
+    expect(listed()).toEqual([]);
+
+    applyDocumentResultToTender(
+      getTenderById(id('a'))!,
+      { closingDateISO: daysFromNow(14), docType: 'primary', confidence: 'medium' } as never,
+      { label: 'notice.pdf', allowAutoExpire: false }
+    );
+    expect(
+      getDateReadings(id('a'))
+        .map(r => r.source)
+        .sort()
+    ).toEqual(['html_row', 'primary_doc']);
+    expect(listed()).toEqual(['a:sources_differ']);
+  });
+
+  it('shows the readings, and "date is right" silences them until a source gives another day', async () => {
+    addTender('a', daysFromNow(10));
+    recordDateReading(id('a'), 'primary_doc', 'notice.pdf', daysFromNow(14), daysFromNow(-2));
+
+    const list = await request(app).get('/api/dates-to-check').expect(200);
+    expect(list.body.items.map((i: { tenderId: string }) => i.tenderId)).toContain(id('a'));
+    const one = await request(app)
+      .get(`/api/dates-to-check/${id('a')}`)
+      .expect(200);
+    expect(one.body).toMatchObject({ problem: 'sources_differ' });
+
+    await request(app)
+      .post(`/api/dates-to-check/${id('a')}/confirm`)
+      .expect(200);
+    expect(listed()).toEqual([]);
+    // The same day read again changes nothing; a different day reopens it.
+    recordDateReading(id('a'), 'primary_doc', 'notice.pdf', daysFromNow(14), daysFromNow(1));
+    expect(listed()).toEqual([]);
+    recordDateReading(id('a'), 'primary_doc', 'notice.pdf', daysFromNow(20), daysFromNow(2));
+    expect(listed()).toEqual(['a:sources_differ']);
+  });
+
+  it('keeps a past-dated tender on the list while a source says it is still open', () => {
+    addTender('a', daysFromNow(-3));
+    recordDateReading(id('a'), 'html_row', 'PPRA', daysFromNow(5));
+    expect(listed()).toEqual(['a:sources_differ']);
+  });
+
+  it('keeps the listing and every document date of a new tender', () => {
+    addTender('a', daysFromNow(10));
+    recordNewTenderDates(id('a'), 'PPRA', daysFromNow(10), [
+      { dossier: { originalName: 'add.pdf' }, result: { docType: 'corrigendum', closingDateISO: daysFromNow(12) } }
+    ] as never);
+    expect(
+      getDateReadings(id('a'))
+        .map(r => `${r.source}:${r.origin}`)
+        .sort()
+    ).toEqual(['corrigendum_doc:add.pdf', 'html_row:PPRA']);
+  });
+
+  it('takes a date the operator typed as settled', async () => {
+    addTender('a', null);
+    recordDateReading(id('a'), 'primary_doc', 'notice.pdf', daysFromNow(14), daysFromNow(-1));
+    await request(app)
+      .patch(`/api/tenders/${id('a')}`)
+      .send({ closing_date: daysFromNow(10) })
+      .expect(200);
+    expect(listed()).toEqual([]);
+  });
+
+  it('answers 404 for an unknown tender', async () => {
+    await request(app).get('/api/dates-to-check/nope').expect(404);
+    await request(app).post('/api/dates-to-check/nope/confirm').expect(404);
+  });
+});

@@ -11,6 +11,7 @@ import {
   refreshTenderDocFetchStatus,
   type EnqueueJobInput
 } from '../../db/repositories/ingestJobsRepo.js';
+import { recordDateReading } from '../../db/repositories/dateReadingsRepo.js';
 import { asErrorLike, reportIgnoredError } from '../../../shared/errors.js';
 
 /** Shared ingest contracts and helpers: result shapes, deterministic ids, the prior-year rule, and the
@@ -77,6 +78,20 @@ export function resolvePublishDate(
   if (item.publishDate) return { publishDate: item.publishDate, publishDateSource: 'listing', inferred: null };
   const inferred = inferUploadFolderDate(item, candidates);
   return { publishDate: inferred, publishDateSource: inferred ? 'upload_folder' : null, inferred };
+}
+
+/** Keeps what the listing and each document said a new tender's closing date is (UP-6). */
+export function recordNewTenderDates(
+  tenderId: string,
+  portalName: string,
+  listedDate: string | null,
+  extractions: UpfrontExtraction[]
+): void {
+  recordDateReading(tenderId, 'html_row', portalName, listedDate);
+  for (const { dossier, result } of extractions) {
+    const source = result.docType === 'corrigendum' ? 'corrigendum_doc' : 'primary_doc';
+    recordDateReading(tenderId, source, dossier.label || dossier.originalName, result.closingDateISO);
+  }
 }
 
 /**
