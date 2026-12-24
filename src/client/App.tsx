@@ -12,14 +12,14 @@ import type { HealthScreen as HealthScreenType } from './components/HealthScreen
 import { BackgroundTasksScreen } from './components/BackgroundTasksScreen';
 import { AlertsNavProvider } from './components/alerts/AlertsContext';
 import { ProfileSettingsProvider } from './components/app/ProfileSettingsContext';
-import { Tender, isInboxTenderStatus, type OneDriveSyncStatus } from '../shared/types';
+import { Tender, isInboxTenderStatus } from '../shared/types';
+import { SyncStartupNotice } from './components/app/SyncStartupNotice';
 import { isReviewTender } from '../shared/tenderFit';
 import { apiJson } from './utils/apiClient';
 import { isPortalOffline } from './utils/format';
 import { lazyWithRetry } from './utils/lazyWithRetry';
 import type { SourcesScreenProps, SettingsSubTab } from './components/sources/shared';
 import { LoadingRegion, Skeleton, ToastProvider, useToast, errorMessageOf } from './ui';
-import { Notice } from './ui/panels';
 import { readSection, writeSection, type TendersView } from './components/app/appState';
 import { useThemePreference, useCommandPaletteShortcut } from './components/app/shellHooks';
 import { useTendersList } from './components/app/useTendersList';
@@ -77,7 +77,6 @@ function AppContent() {
   // A tender opened by id on its own panel (Agency History links, command palette results).
   const [standaloneTenderId, setStandaloneTenderId] = useState<string | null>(null);
   const [settingsSubTab, setSettingsSubTab] = useState<SettingsSubTab | undefined>(undefined);
-  const [syncUpdate, setSyncUpdate] = useState<OneDriveSyncStatus | null>(null);
 
   const handleNavigate = (next: Section, subTab?: SettingsSubTab) => {
     setSection(next);
@@ -164,19 +163,6 @@ function AppContent() {
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
   }, [hitlPending, fetchPortals]);
-  useEffect(() => {
-    let active = true;
-    apiJson<OneDriveSyncStatus>('/api/sync/onedrive/status')
-      .then(s => {
-        if (active && s?.updateAvailable && s.remoteManifest) setSyncUpdate(s);
-      })
-      .catch(() => {
-        /* best-effort startup check; ignore when offline or in unit tests */
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
   const localInboxUnread = tenders.filter(
     t => isInboxTenderStatus(t.pipeline_status) && !isReviewTender(t) && !t.viewed
   ).length;
@@ -234,28 +220,7 @@ function AppContent() {
             onLaunchHitl={id => void sources.launchHitl(id)}
             onVerifyHitl={id => void sources.verifyHitl(id)}
           />
-          {syncUpdate?.remoteManifest && (
-            <div className="mx-6 mt-3">
-              <Notice tone="warn" onDismiss={() => setSyncUpdate(null)}>
-                <span className="flex flex-wrap items-center gap-3">
-                  <span>
-                    Newer OneDrive snapshot from <strong>{syncUpdate.remoteManifest.hostname}</strong> (
-                    {syncUpdate.remoteManifest.tenderCount} tenders).
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSyncUpdate(null);
-                      handleNavigate('settings', 'onedrive');
-                    }}
-                    className="cursor-pointer font-semibold underline"
-                  >
-                    Review & Pull
-                  </button>
-                </span>
-              </Notice>
-            </div>
-          )}
+          <SyncStartupNotice onReview={() => handleNavigate('settings', 'onedrive')} />
           {paletteOpen && (
             <CommandPalette
               open

@@ -63,7 +63,8 @@ export function createClientsRouter(): Router {
 
   router.put('/quiet-days', validateBody(quietDaysSchema), (_req, res) => {
     const body = getValidatedBody<InferSchema<typeof quietDaysSchema>>(res);
-    res.json({ success: true, quietDays: setClientQuietDays(body.days) });
+    setClientQuietDays(body.days);
+    res.json({ success: true, ...buildClientsResponse() });
   });
 
   router.post('/confirm-suggested', (_req, res) => {

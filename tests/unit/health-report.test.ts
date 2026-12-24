@@ -48,6 +48,15 @@ function tone(id: HealthSectionId, over: Partial<HealthFacts>): HealthTone {
 }
 
 describe('UP-2: health report rules', () => {
+  it('marks a portal whose layout alarm is raised, so the page can offer to accept it (UP-3b)', () => {
+    const flagged = { ...portal('kppra', 'layout_changed', 'warn', ago(3)), layout_changed_at: ago(2) };
+    const report = deriveHealthReport(facts({ portals: [flagged, portal('sppra', 'healthy', 'ok', ago(3))] }));
+    expect(report.portals.map(p => [p.id, p.layoutAlarm])).toEqual([
+      ['kppra', true],
+      ['sppra', false]
+    ]);
+  });
+
   it('is green with no notice when every part is fine', () => {
     const report = deriveHealthReport(facts());
     expect(report.overall).toBe('ok');

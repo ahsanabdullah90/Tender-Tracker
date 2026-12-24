@@ -56,10 +56,7 @@ export function useClients(enabled = true) {
     saveFoundVia: (input: FoundViaInput) => run('/api/clients/found-via', 'POST', input),
     removeClient: (id: number) => run(`/api/clients/${id}`, 'DELETE'),
     confirmSuggested: () => run('/api/clients/confirm-suggested', 'POST'),
-    saveQuietDays: async (days: number) => {
-      const ok = await run('/api/clients/quiet-days', 'PUT', { days });
-      if (ok) setData(prev => (prev ? { ...prev, quietDays: days } : prev));
-      return ok;
-    }
+    // The reply carries the list again, so the Quiet marks follow the new number at once.
+    saveQuietDays: (days: number) => run('/api/clients/quiet-days', 'PUT', { days })
   };
 }
