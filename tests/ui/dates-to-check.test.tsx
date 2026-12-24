@@ -79,7 +79,9 @@ describe('dates to check (UP-6)', () => {
         return init?.method === 'POST' ? json({ success: true }) : json({ readings: [reading], problem });
       })
     );
-    render(<DateSources tender={{ id: 't0', closing_date: '2030-03-10T09:00:00.000Z' }} />); // explicit-now
+    render(<DateSources tenderId="t0" />);
+    expect(fetch).not.toHaveBeenCalled(); // loaded only when opened
+    fireEvent.click(screen.getByRole('button', { name: /Closing date sources/ }));
 
     expect(await screen.findByText(/Tender document \(notice\.pdf\): 15 Mar 2030/)).toBeTruthy();
     fireEvent.click(screen.getByText('Date is right'));

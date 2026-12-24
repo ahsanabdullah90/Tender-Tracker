@@ -415,7 +415,7 @@ export function Detail({
           />
         )}
 
-        {detailTab === 'overview' && <DateSources key={`dates-${currentTender.id}`} tender={currentTender} />}
+        {detailTab === 'overview' && <DateSources key={`dates-${currentTender.id}`} tenderId={currentTender.id} />}
 
         {detailTab === 'overview' && (
           <DetailOverview
