@@ -626,6 +626,31 @@ The operator checked the page and accepts it: lowers the "Layout changed?" alarm
 
 The page saved when the alarm was raised, as a plain-text download only (`text/plain`, `Content-Disposition: attachment`, `nosniff`): it is a portal's own HTML and is never rendered in the app. `404` when the portal has no saved page.
 
+### `GET /api/clients`
+
+The client list (EX-4a). First call adds any client that was ever tracked, submitted or dropped after tracking (names only), and pre-fills unconfirmed portal sources from where each client's tenders were found.
+
+- **Response**: `200 OK` `{ clients: Client[], quietDays, summary: { total, covered, quiet }, prompts: FoundViaPrompt[] }`. A client is `covered` with a confirmed source or "newspaper only", `quiet` with a confirmed source and no new listing for `quietDays` (default 60). `prompts` are tracked tenders with no answer yet that were added by hand or whose client has no source at all. The last-listing date, and so `quiet`, ignores tenders added by hand.
+
+### `PUT /api/clients/:clientId`
+
+Saves the operator's answer for one client: `{ newspaper_only: boolean, sources: [{ kind: 'portal' | 'own_site', portal_id?, url? }] }` (at most 20; every source is stored confirmed). `400` for an unknown portal or a missing address, `404` for an unknown client. Returns the same body as `GET /api/clients`.
+
+### `DELETE /api/clients/:clientId`
+
+Takes a client off the list (its tenders stay); the automatic listing does not add it back, but a later "where did you find it?" answer about it does. `404` for an unknown client. Returns the same body as `GET /api/clients`.
+
+### `POST /api/clients/confirm-suggested`
+
+Confirms the suggested sources of every client that has no confirmed one yet. Returns `{ success, confirmed }` plus the body of `GET /api/clients`.
+
+### `PUT /api/clients/quiet-days`
+
+`{ days }` (7 to 365): how long a client with a source may go without a new listing before it counts as quiet (stored per profile as `client_quiet_days`). Response `{ success, quietDays }`.
+
+### `POST /api/clients/found-via`
+
+The "where did you find it?" answer for a tender: `{ tender_id, answer: 'portal' | 'own_site' | 'newspaper' | 'other', portal_id?, url?, note? }`. A portal or website answer becomes a confirmed source of the tender's client; "newspaper" marks a client that has no source at all, and a portal or website answer lifts that mark. `400` for a portal answer without a known portal or a website answer without an address, `404` for an unknown tender. Returns the same body as `GET /api/clients`.
 ### `GET /api/portals/:portalId/runs`
 
 Scan history from `portal_scan_runs`, oldest first. Query `days` (`1..90`, default `14`).

@@ -1,24 +1,9 @@
 import { db } from '../connection.js';
 import { Tender, TENDER_STATUSES, type AgencyHistorySummary, type OpportunityStatus } from '../../../shared/types.js';
 import { NOT_STAGING_SQL } from './tenderLifecycleRepo.js';
+import { normalizeAgencyName } from '../../domain/clients.js';
 
 /** Agency bid history: normalised procuring-agency names and the per-agency outcome summary (Upgrade 5.2). */
-
-/**
- * Agency name key for history grouping (Upgrade 5.2): case, punctuation, `&`/`and`, a leading
- * "The" and parenthesised acronyms are ignored, so "The Higher Education Commission (HEC)" and
- * "Higher Education Commission" group together.
- */
-function normalizeAgencyName(name: string | null | undefined): string {
-  return (name || '')
-    .toLowerCase()
-    .replace(/\([^)]*\)/g, ' ')
-    .replace(/&/g, ' and ')
-    .replace(/[^a-z0-9]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/^the /, '');
-}
 
 /**
  * Adds the normalised key for any organization string not yet in `agency_names` (DA-9), so the
