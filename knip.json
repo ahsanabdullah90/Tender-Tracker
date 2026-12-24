@@ -2,5 +2,13 @@
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "entry": ["server.ts", "src/client/main.tsx", "scripts/*.ts", "tests/**/*.test.{ts,tsx}", "tests/visual/*.ts"],
   "project": ["src/**/*.{ts,tsx}", "scripts/**/*.ts", "server.ts"],
-  "ignoreDependencies": ["tesseract.js", "@napi-rs/canvas"]
+  "ignoreDependencies": [
+    "tesseract.js",
+    "@napi-rs/canvas",
+    "jszip",
+    "tailwindcss",
+    "@fontsource-variable/jetbrains-mono",
+    "@fontsource-variable/plus-jakarta-sans"
+  ],
+  "ignoreBinaries": ["wscript.exe", "schtasks.exe", "attrib"]
 }
