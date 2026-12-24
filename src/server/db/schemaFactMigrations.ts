@@ -36,7 +36,7 @@ export const FACT_REGISTER_MIGRATIONS: readonly Migration[] = [
       addColumnIfMissing(database, 'tender_requirements', 'per_item_marks', 'REAL DEFAULT NULL');
       addColumnIfMissing(database, 'tender_requirements', 'per_item_cap', 'REAL DEFAULT NULL');
       addColumnIfMissing(database, 'tender_requirements', 'bands_unread_json', "TEXT NOT NULL DEFAULT '[]'");
-      // Set when the operator typed the scoring or bands: a later reading of the RFP never overwrites or drops them.
+      // What the operator typed (1 the scoring, 2 the bands, 3 both): a later reading never overwrites or drops it.
       addColumnIfMissing(database, 'tender_requirements', 'scoring_by_hand', 'INTEGER NOT NULL DEFAULT 0');
     }
   }

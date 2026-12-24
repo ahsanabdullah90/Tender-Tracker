@@ -1,4 +1,5 @@
 import {
+  factByStatus,
   factType,
   FACT_TYPES,
   type FactCompletion,
@@ -51,7 +52,7 @@ export function bodyFromForm(form: FactFormState): Omit<FirmFactInput, 'company_
     value_text: form.value.trim() || null,
     period_year: yearly && form.period_year ? Number(form.period_year) : null,
     period_start: yearly ? form.period_start || null : null,
-    completion: yearly ? form.completion : 'not_applicable',
+    completion: factByStatus(form.fact_key) ? form.completion : 'not_applicable',
     proof_item_id: form.proof_item_id || null,
     proof_page: form.proof_page || null
   };

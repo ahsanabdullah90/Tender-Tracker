@@ -1,6 +1,6 @@
 import type { FirmFact, FactUnit } from '../../shared/factTypes.js';
 import type { MarkingBand } from '../../shared/requirementTypes.js';
-import { parseAmount, unitFromWord } from '../../shared/bandLines.js';
+import { MAX_BANDS, parseAmount, unitFromWord } from '../../shared/bandLines.js';
 
 /** Pure rules of the fact register and marking bands (EX-1a). Code does the counting and arithmetic, never the AI. */
 
@@ -48,7 +48,11 @@ export function bandFor(
   bands: readonly MarkingBand[],
   mode: 'best' | 'strict' = 'best'
 ): MarkingBand | null {
-  const hits = bands.filter(b => (b.min == null || value >= b.min) && (b.max == null || value <= b.max));
+  const hits = bands.filter(
+    b =>
+      (b.min == null || (b.min_excluded ? value > b.min : value >= b.min)) &&
+      (b.max == null || (b.max_excluded ? value < b.max : value <= b.max))
+  );
   return hits.sort((a, b) => (mode === 'best' ? b.points - a.points : a.points - b.points))[0] ?? null;
 }
 
@@ -79,10 +83,13 @@ export function standing(value: number, unit: FactUnit, rules: ScoreRules, mode:
     return { comparable: true, points, next, gap: next == null ? null : next - value };
   }
   const points = bandFor(value, rules.bands, mode)?.points ?? 0;
-  const better = rules.bands
-    .filter(b => b.points > points && b.min != null && b.min > value)
-    .sort((a, b) => (a.min as number) - (b.min as number))[0];
-  const next = better?.min ?? null;
+  // "Over 10" is reached at 11 for a count, and just past 10 for an amount.
+  const reached = (b: MarkingBand) => (b.min as number) + (b.min_excluded && COUNTS.includes(unit) ? 1 : 0);
+  const next =
+    rules.bands
+      .filter(b => b.points > points && b.min != null && (b.min > value || (b.min_excluded && b.min === value)))
+      .map(reached)
+      .sort((a, b) => a - b)[0] ?? null;
   return { comparable: true, points, next, gap: next == null ? null : next - value };
 }
 
@@ -98,7 +105,11 @@ export function bandFaults(bands: readonly MarkingBand[], unit: FactUnit | null)
     if (a.max == null || b.min == null) {
       out.push(`Two bands overlap around ${numberText(b.min ?? a.max ?? 0)}.`);
     } else if (b.min === a.max) {
-      out.push(`Two bands both include ${numberText(b.min)}, so which mark applies there is unclear.`);
+      if (!a.max_excluded && !b.min_excluded) {
+        out.push(`Two bands both include ${numberText(b.min)}, so which mark applies there is unclear.`);
+      } else if (a.max_excluded && b.min_excluded) {
+        out.push(`No band covers ${numberText(b.min)}.`);
+      }
     } else if (b.min < a.max) {
       out.push(`Two bands overlap between ${numberText(b.min)} and ${numberText(a.max)}.`);
     } else {
@@ -135,7 +146,7 @@ const marksOf = (value: unknown): number | null => {
 /** Cleans untrusted band data (from the AI reading or a stored column). */
 export function cleanScoring(
   raw: { bands?: unknown; unit?: unknown; per_item_marks?: unknown; per_item_cap?: unknown },
-  limit = 12
+  limit = MAX_BANDS
 ): CleanScoring {
   const out: CleanScoring = {
     bands: [],
@@ -157,7 +168,14 @@ export function cleanScoring(
       (min != null && max != null && min > max) ||
       out.bands.length >= limit;
     if (bad) out.unread.push(JSON.stringify(item).slice(0, 160));
-    else out.bands.push({ min: min as number | null, max: max as number | null, points: points as number });
+    else
+      out.bands.push({
+        min: min as number | null,
+        max: max as number | null,
+        points: points as number,
+        ...((b?.min_excluded === true || b?.from_excluded === true) && { min_excluded: true }),
+        ...((b?.max_excluded === true || b?.to_excluded === true) && { max_excluded: true })
+      });
   }
   return out;
 }

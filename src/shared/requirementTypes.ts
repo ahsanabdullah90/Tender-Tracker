@@ -36,6 +36,9 @@ export interface MarkingBand {
   min: number | null;
   max: number | null;
   points: number;
+  /** "Over 10" and "less than 5" do not include the number itself. */
+  min_excluded?: boolean;
+  max_excluded?: boolean;
 }
 
 /** One line the RFP asks bidders to meet, or one evaluation criterion, as read from the tender documents. */

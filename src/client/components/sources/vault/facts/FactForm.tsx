@@ -3,6 +3,7 @@ import {
   FACT_COMPLETIONS,
   FACT_COMPLETION_LABELS,
   FACT_TYPES,
+  factByStatus,
   factType,
   type FactCompletion,
   type FactKey
@@ -36,7 +37,10 @@ export function FactForm({ form, documents, saving, onChange, onCancel, onSave }
         <select
           className={FIELD_INPUT_CLASS}
           value={form.fact_key}
-          onChange={e => set({ fact_key: e.target.value as FactKey, value: '' })}
+          onChange={e => {
+            const fact_key = e.target.value as FactKey;
+            set({ fact_key, value: '', completion: factByStatus(fact_key) ? 'completed' : 'not_applicable' });
+          }}
         >
           {FACT_TYPES.map(t => (
             <option key={t.key} value={t.key}>
@@ -79,20 +83,22 @@ export function FactForm({ form, documents, saving, onChange, onCancel, onSave }
               onChange={e => set({ period_start: e.target.value })}
             />
           </label>
-          <label className="text-2xs text-ink-muted">
-            Status of the work
-            <select
-              className={FIELD_INPUT_CLASS}
-              value={form.completion}
-              onChange={e => set({ completion: e.target.value as FactCompletion })}
-            >
-              {FACT_COMPLETIONS.map(c => (
-                <option key={c} value={c}>
-                  {FACT_COMPLETION_LABELS[c]}
-                </option>
-              ))}
-            </select>
-          </label>
+          {factByStatus(form.fact_key) && (
+            <label className="text-2xs text-ink-muted">
+              Status of the work
+              <select
+                className={FIELD_INPUT_CLASS}
+                value={form.completion}
+                onChange={e => set({ completion: e.target.value as FactCompletion })}
+              >
+                {FACT_COMPLETIONS.filter(c => c !== 'not_applicable').map(c => (
+                  <option key={c} value={c}>
+                    {FACT_COMPLETION_LABELS[c]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </>
       )}
       <label className="text-2xs text-ink-muted">

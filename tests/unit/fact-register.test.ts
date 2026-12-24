@@ -99,6 +99,35 @@ describe('Fact register rules (EX-1a)', () => {
     expect(parseBandLines('1-2 years = 1\n3 contracts = 2').errors).toHaveLength(1);
   });
 
+  it('reads years and persons, which contain "rs" (F-1)', () => {
+    const parsed = parseBandLines('5-10 years = 3\n10 years or more = 5\nless than 5 years = 1');
+    expect(parsed).toMatchObject({ unit: 'years', errors: [] });
+    expect(parseAmount('12 years')).toBe(12);
+    expect(parseBandLines('20 persons or more = 4')).toMatchObject({ unit: 'staff', errors: [] });
+    expect(parseAmount('Rs.5,000')).toBe(5000);
+  });
+
+  it('leaves the number out for "less than" and "over" (G-3)', () => {
+    const { bands, errors } = parseBandLines('less than 5 = 1\n5-10 = 3\nover 10 = 5');
+    expect(errors).toEqual([]);
+    expect(bandFaults(bands, 'years')).toEqual([]);
+    expect(bandFor(5, bands, 'strict')?.points).toBe(3);
+    expect(bandFor(10, bands, 'best')?.points).toBe(3);
+    expect(standing(10, 'years', { ...RULES, bands })).toMatchObject({ points: 3, next: 11, gap: 1 });
+    expect(parseBandLines(formatBandLines({ bands })).bands).toEqual(bands);
+    expect(parseBandLines(formatBandLines({ bands: BANDS })).bands).toEqual(BANDS);
+    expect(cleanScoring({ bands: [{ from: null, to: 5, to_excluded: true, points: 1 }] }).bands).toEqual([
+      { min: null, max: 5, points: 1, max_excluded: true }
+    ]);
+  });
+
+  it('reports a thirteenth band instead of dropping it (G-2)', () => {
+    const text = Array.from({ length: 13 }, (_, i) => `${i} = 1`).join('\n');
+    const parsed = parseBandLines(text);
+    expect(parsed.bands).toHaveLength(12);
+    expect(parsed.errors).toEqual(['12 = 1 (more than 12 bands)']);
+  });
+
   it('keeps the bands it cannot read, so they are shown and not dropped', () => {
     const cleaned = cleanScoring({
       unit: 'PKR',

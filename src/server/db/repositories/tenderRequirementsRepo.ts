@@ -63,10 +63,13 @@ function listOf(json: string): unknown[] {
   }
 }
 
-/** The six scoring columns, in the order the UPDATE statements list them. */
-function scoringColumns(item: RequirementInput) {
+/** `scoring_by_hand` records what the operator typed, so a later reading can still fill the rest. */
+const TYPED_SCORING = 1;
+const TYPED_RULES = 2;
+
+/** The five marking-rule columns, in the order `SET_RULES` lists them. */
+function ruleColumns(item: RequirementInput) {
   return [
-    item.scoring ?? null,
     JSON.stringify(item.bands ?? []),
     item.score_unit ?? null,
     item.per_item_marks ?? null,
@@ -75,9 +78,7 @@ function scoringColumns(item: RequirementInput) {
   ] as const;
 }
 
-const SET_SCORING =
-  'scoring = ?, bands_json = ?, score_unit = ?, per_item_marks = ?, per_item_cap = ?, bands_unread_json = ?';
-
+const SET_RULES = 'bands_json = ?, score_unit = ?, per_item_marks = ?, per_item_cap = ?, bands_unread_json = ?';
 function mapRow(row: RequirementRow): TenderRequirement {
   return {
     id: row.id,
@@ -98,7 +99,7 @@ function mapRow(row: RequirementRow): TenderRequirement {
     per_item_marks: row.per_item_marks,
     per_item_cap: row.per_item_cap,
     bands_unread: listOf(row.bands_unread_json).map(String),
-    scoring_by_hand: row.scoring_by_hand === 1
+    scoring_by_hand: row.scoring_by_hand > 0
   };
 }
 
@@ -183,9 +184,17 @@ export function replaceTenderRequirements(
     `UPDATE tender_requirements SET kind = ?, category = ?, text = ?, mandatory = ?, points = ?, source = ?,
        sort_order = ?, from_earlier = 0, updated_at = CURRENT_TIMESTAMP WHERE id = ?`
   );
-  const updateScoring = db.prepare(
-    `UPDATE tender_requirements SET ${SET_SCORING} WHERE id = ? AND scoring_by_hand = 0`
+  // What the operator typed is left as it is; everything else follows the reading.
+  const setScoring = db.prepare(
+    `UPDATE tender_requirements SET scoring = ? WHERE id = ? AND (scoring_by_hand & ${TYPED_SCORING}) = 0`
   );
+  const setRules = db.prepare(
+    `UPDATE tender_requirements SET ${SET_RULES} WHERE id = ? AND (scoring_by_hand & ${TYPED_RULES}) = 0`
+  );
+  const updateScoring = (item: RequirementInput, id: string) => {
+    setScoring.run(item.scoring ?? null, id);
+    setRules.run(...ruleColumns(item), id);
+  };
   db.transaction(() => {
     const previous = db
       .prepare('SELECT * FROM tender_requirements WHERE tender_id = ?')
@@ -206,11 +215,11 @@ export function replaceTenderRequirements(
       if (prev && !matched.has(prev.id)) {
         matched.add(prev.id);
         update.run(...args, order++, prev.id);
-        updateScoring.run(...scoringColumns(item), prev.id);
+        updateScoring(item, prev.id);
       } else {
         const newId = generateRecordId('req');
         insert.run(newId, tenderId, ...args, order++);
-        updateScoring.run(...scoringColumns(item), newId);
+        updateScoring(item, newId);
       }
     }
     for (const prev of previous) {
@@ -219,7 +228,7 @@ export function replaceTenderRequirements(
       const hasMarks = (db.prepare(`SELECT ${HAS_MARKS} AS yes`).get(prev.id) as { yes: number }).yes === 1;
       if (typedByHand) {
         db.prepare('UPDATE tender_requirements SET sort_order = ? WHERE id = ?').run(order++, prev.id);
-      } else if (hasMarks || prev.scoring_by_hand === 1 || !run.complete) {
+      } else if (hasMarks || prev.scoring_by_hand > 0 || !run.complete) {
         db.prepare('UPDATE tender_requirements SET from_earlier = 1, sort_order = ? WHERE id = ?').run(
           order++,
           prev.id
@@ -292,9 +301,20 @@ export function setRequirementScoring(
     per_item_cap: change.per_item_cap === undefined ? current.per_item_cap : change.per_item_cap,
     bands_unread: change.bands_unread === undefined ? current.bands_unread : change.bands_unread
   };
+  const row = db.prepare('SELECT scoring_by_hand FROM tender_requirements WHERE id = ?').get(id) as {
+    scoring_by_hand: number;
+  };
+  // Clearing what was typed releases it, so the next reading of the RFP can fill it again.
+  let typed = row.scoring_by_hand;
+  if (change.scoring !== undefined) typed = (typed & ~TYPED_SCORING) | (next.scoring ? TYPED_SCORING : 0);
+  if ([change.bands, change.score_unit, change.per_item_marks, change.per_item_cap].some(c => c !== undefined)) {
+    const hasRules = Boolean(next.bands?.length) || next.per_item_marks != null;
+    typed = (typed & ~TYPED_RULES) | (hasRules ? TYPED_RULES : 0);
+  }
   db.prepare(
-    `UPDATE tender_requirements SET ${SET_SCORING}, scoring_by_hand = 1, updated_at = CURRENT_TIMESTAMP WHERE id = ?`
-  ).run(...scoringColumns(next), id);
+    `UPDATE tender_requirements SET scoring = ?, ${SET_RULES}, scoring_by_hand = ?, updated_at = CURRENT_TIMESTAMP
+     WHERE id = ?`
+  ).run(next.scoring ?? null, ...ruleColumns(next), typed, id);
   return getTenderRequirement(id);
 }
 
@@ -352,13 +372,25 @@ export function mergeTenderRequirements(winnerId: string, duplicateId: string): 
                WHERE d.requirement_id = ? AND d.profile_id = tender_requirement_marks.profile_id), '') ELSE note END
          WHERE requirement_id = ?`
       ).run(dup.id, dup.id, twin.id);
-      if (dup.scoring_by_hand === 1 && twin.scoring_by_hand === 0) {
-        setRequirementScoring(twin.id, mapRow(dup));
+      // Carry over what was typed on the duplicate and not on the line that stays.
+      const carry = dup.scoring_by_hand & ~twin.scoring_by_hand;
+      if (carry) {
+        const typed = mapRow(dup);
+        setRequirementScoring(twin.id, {
+          ...(carry & TYPED_SCORING && { scoring: typed.scoring }),
+          ...(carry & TYPED_RULES && {
+            bands: typed.bands,
+            score_unit: typed.score_unit,
+            per_item_marks: typed.per_item_marks,
+            per_item_cap: typed.per_item_cap,
+            bands_unread: typed.bands_unread
+          })
+        });
       }
       continue;
     }
     const hasMarks = (db.prepare(`SELECT ${HAS_MARKS} AS yes`).get(dup.id) as { yes: number }).yes === 1;
-    if (winnerLines.length === 0 || !dup.source || hasMarks || dup.scoring_by_hand === 1) {
+    if (winnerLines.length === 0 || !dup.source || hasMarks || dup.scoring_by_hand > 0) {
       db.prepare('UPDATE tender_requirements SET tender_id = ?, sort_order = ? WHERE id = ?').run(
         winnerId,
         order++,

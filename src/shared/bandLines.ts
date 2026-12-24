@@ -58,6 +58,9 @@ export function unitFromWord(word: string): FactUnit | null {
   return UNIT_WORDS[word.trim().toLowerCase()] ?? null;
 }
 
+/** More bands than this is reported, never dropped. */
+export const MAX_BANDS = 12;
+
 const AMOUNT = /^(\d[\d,]*(?:\.\d+)?)\s*(thousand|k|lakhs?|lac|million|mn|m|crores?|cr|billion|bn)?$/i;
 
 interface Amount {
@@ -77,7 +80,8 @@ function amountParts(text: string): Amount | null {
 function splitUnit(text: string): { rest: string; units: FactUnit[] } {
   const units: FactUnit[] = [];
   const rest = text
-    .replace(/(pkr|rupees|rs\.?|usd|us\$|\$|%)/gi, word => {
+    // Whole words only: "years" and "persons" contain "rs" (F-1).
+    .replace(/(?<![a-z])(?:pkr|rupees|rs\.?|usd|us\$)(?![a-z])|\$|%/gi, word => {
       units.push(unitFromWord(word) as FactUnit);
       return ' ';
     })
@@ -97,30 +101,56 @@ export function parseAmount(text: string): number | null {
   return amountParts(splitUnit(text).rest)?.value ?? null;
 }
 
-function rangeOf(range: string): { min: number | null; max: number | null } | null {
-  let found: RegExpMatchArray | null;
-  const one = (s: string) => amountParts(s)?.value ?? null;
-  if ((found = range.match(/^(.+?)\s*(?:-|–|\bto\b)\s*(.+)$/i))) {
-    const low = amountParts(found[1]);
-    const high = amountParts(found[2]);
-    if (!low || !high) return null;
-    // "50 to 100 million" means 50 million to 100 million.
-    const shared = low.multiplier === 1 && high.multiplier > 1 && low.value * high.multiplier <= high.value;
-    const min = shared ? low.value * high.multiplier : low.value;
-    return min <= high.value ? { min, max: high.value } : null;
-  }
-  if ((found = range.match(/^(?:(?:over|above|at least)\s+(.+)|(.+?)\s*(?:\+|or more|and above))$/i))) {
-    const min = one(found[1] ?? found[2]);
-    return min == null ? null : { min, max: null };
-  }
-  if ((found = range.match(/^(?:under|below|up to|less than)\s+(.+)$/i))) {
-    const max = one(found[1]);
-    return max == null ? null : { min: null, max };
-  }
-  const exact = one(range);
-  return exact == null ? null : { min: exact, max: exact };
+/** The units written with a value, so "PKR 60 million" is not taken as a count of students. */
+export function unitsIn(text: string): FactUnit[] {
+  return splitUnit(text).units;
 }
 
+type Range = Omit<MarkingBand, 'points'>;
+
+const BELOW = /^(under|below|less than|up to)\s+(.+)$/i;
+const ABOVE = /^(over|above|more than|at least)\s+(.+)$/i;
+const AND_ABOVE = /^(.+?)\s*(?:\+|or more|and above)$/i;
+
+/** One end of a range, such as "over 5" or "under 10"; "over" and "under" leave the number itself out. */
+function endOf(text: string, prefix: RegExp): { amount: Amount; excluded: boolean } | null {
+  const found = text.trim().match(prefix);
+  const amount = amountParts(found ? found[2] : text);
+  if (!amount) return null;
+  return { amount, excluded: found ? !/^(up to|at least)$/i.test(found[1]) : false };
+}
+
+function band(min: number | null, max: number | null, minOut = false, maxOut = false): Range {
+  return { min, max, ...(minOut && { min_excluded: true }), ...(maxOut && { max_excluded: true }) };
+}
+
+function rangeOf(range: string): Range | null {
+  // One-sided forms first: "up to 5" would otherwise be split at its "to".
+  const below = BELOW.test(range) ? endOf(range, BELOW) : null;
+  if (below) return band(null, below.amount.value, false, below.excluded);
+  const above = ABOVE.test(range) ? endOf(range, ABOVE) : null;
+  if (above) return band(above.amount.value, null, above.excluded);
+  const andAbove = range.match(AND_ABOVE);
+  if (andAbove) {
+    const min = amountParts(andAbove[1]);
+    return min ? band(min.value, null) : null;
+  }
+  const found = range.match(/^(.+?)\s*(?:-|–|\bto\b)\s*(.+)$/i);
+  if (found) {
+    const low = endOf(found[1], ABOVE);
+    const high = endOf(found[2], BELOW);
+    if (!low || !high) return null;
+    // "50 to 100 million" means 50 million to 100 million.
+    const shared =
+      low.amount.multiplier === 1 &&
+      high.amount.multiplier > 1 &&
+      low.amount.value * high.amount.multiplier <= high.amount.value;
+    const min = shared ? low.amount.value * high.amount.multiplier : low.amount.value;
+    return min <= high.amount.value ? band(min, high.amount.value, low.excluded, high.excluded) : null;
+  }
+  const exact = amountParts(range)?.value;
+  return exact == null ? null : band(exact, exact);
+}
 const PER_ITEM =
   /^(\d+(?:\.\d+)?)\s*(?:marks?|points?)?\s*(?:per|for each|for every|each)\s+([a-z]+)(?:\s*,?\s*(?:up to|max(?:imum)?(?: of)?|capped at)\s*(\d+(?:\.\d+)?)(?:\s*(?:marks?|points?))?)?$/i;
 
@@ -162,7 +192,9 @@ export function parseBandLines(text: string): ParsedBandLines {
       out.errors.push(line);
       continue;
     }
-    if (note(units[0], line)) out.bands.push({ ...range, points: Number(m[2]) });
+    if (!note(units[0], line)) continue;
+    if (out.bands.length >= MAX_BANDS) out.errors.push(`${line} (more than ${MAX_BANDS} bands)`);
+    else out.bands.push({ ...range, points: Number(m[2]) });
   }
   return out;
 }
@@ -176,10 +208,13 @@ export function formatBandLines(rules: {
   score_unit?: FactUnit | null;
 }): string {
   const lines = rules.bands.map(b => {
-    let range = `${b.min == null ? '' : full(b.min)}-${b.max == null ? '' : full(b.max)}`;
-    if (b.min == null) range = `under ${full(b.max as number)}`;
-    else if (b.max == null) range = `${full(b.min)}+`;
+    const over = b.min_excluded ? 'over ' : '';
+    const under = b.max_excluded ? 'under ' : '';
+    let range: string;
+    if (b.min == null) range = `${b.max_excluded ? 'under' : 'up to'} ${full(b.max as number)}`;
+    else if (b.max == null) range = b.min_excluded ? `over ${full(b.min)}` : `${full(b.min)}+`;
     else if (b.min === b.max) range = full(b.min);
+    else range = `${over}${full(b.min)}-${under}${full(b.max)}`;
     return `${range} = ${b.points}`;
   });
   if (rules.per_item_marks != null) {

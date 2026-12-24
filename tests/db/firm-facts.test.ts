@@ -69,11 +69,16 @@ describe('Fact register storage (EX-1a)', () => {
     expect(() => createFirmFact({ ...staff(), period_start: '2019-07-01', value_number: 20 })).toThrow(
       /already recorded/
     );
-    // Ongoing and completed work are two different figures (L5); another year is too.
-    createFirmFact({ ...staff(), completion: 'ongoing', value_number: 3 });
+    // One staff count a year, whatever status is sent (G-1); another year is another figure.
+    expect(() => createFirmFact({ ...staff(), completion: 'ongoing', value_number: 3 })).toThrow(/already recorded/);
     createFirmFact({ ...staff(), period_year: 2021 });
+    // Ongoing and completed work are two different figures (L5).
+    const students = { ...staff(), fact_key: 'students_assessed' };
+    expect(() => createFirmFact(students)).toThrow(/completed or ongoing/);
+    createFirmFact({ ...students, completion: 'completed' });
+    createFirmFact({ ...students, completion: 'ongoing', value_number: 3 });
     expect(updateFirmFact(fact.id, { ...staff(), value_number: 30 }).value_number).toBe(30);
-    expect(listFirmFacts(companyId)).toHaveLength(3);
+    expect(listFirmFacts(companyId)).toHaveLength(4);
     expect(deleteFirmFact(fact.id)).toBe(true);
     expect(getFirmFact(fact.id)).toBeNull();
   });
@@ -85,12 +90,15 @@ describe('Fact register storage (EX-1a)', () => {
   });
 
   it('reads "60 million" as a number and refuses words, pointers and bad dates', () => {
-    const big = createFirmFact({ ...staff(), fact_key: 'students_assessed', value_number: null, value_text: '6 lakh' });
+    const students = { ...staff(), fact_key: 'students_assessed', completion: 'completed' as const };
+    const big = createFirmFact({ ...students, value_number: null, value_text: '6 lakh' });
     expect(big.value_number).toBe(600_000);
     const other = upsertCompany({ legal_name: 'Partner Example', short_name: 'PE' }).id;
     const foreign = proof(other, 'kb-other');
     for (const bad of [
       { ...staff(), value_number: null },
+      { ...staff(), value_number: -4 },
+      { ...students, period_year: 2019, value_number: null, value_text: 'PKR 60 million' },
       { ...staff(), value_text: 'about twelve' },
       { ...staff(), value_number: null, value_text: 'about twelve' },
       { ...staff(), period_year: null },
@@ -108,6 +116,24 @@ describe('Fact register storage (EX-1a)', () => {
     expect(fact).toMatchObject({ proof_title: 'Audit letter', proof_page: '4' });
     db.prepare('DELETE FROM knowledge_base_items WHERE id = ?').run(own);
     expect(getFirmFact(fact.id)?.proof_item_id).toBeNull();
+  });
+
+  it('keeps only what was typed, so a later reading still fills the rest (F-3)', () => {
+    db.prepare(
+      `INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url, pipeline_status,
+         ingestion_status, attachment_urls, domain_tracks, matched_keywords, match_score)
+       VALUES (?, ?, 'sppra', 'SPPRA', 'Assessment services', 'Example Dept', 'https://example.com/f',
+         'New Opportunity', 'ready', '[]', '[]', '[]', 60)`
+    ).run(TENDER, TENDER);
+    const plain = [{ text: 'Years of experience', kind: 'criterion' as const, source: 'p' }];
+    const [first] = replaceTenderRequirements(TENDER, plain, run);
+    setRequirementScoring(first.id, { scoring: 'counted' });
+    const read = [{ ...plain[0], scoring: 'judged' as const, score_unit: 'years' as const, per_item_marks: 2 }];
+    const [filled] = replaceTenderRequirements(TENDER, read, run);
+    expect(filled).toMatchObject({ scoring: 'counted', score_unit: 'years', per_item_marks: 2, scoring_by_hand: true });
+    // Clearing what was typed releases the line.
+    expect(setRequirementScoring(first.id, { scoring: null })?.scoring_by_hand).toBe(false);
+    expect(replaceTenderRequirements(TENDER, read, run)[0].scoring).toBe('judged');
   });
 
   it("never shows one profile the facts or project counts of another profile's firm", () => {

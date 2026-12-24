@@ -1,8 +1,9 @@
 import { db, generateRecordId } from '../connection.js';
 import { factValueText, isCalendarDate, pointsElsewhere } from '../../domain/factRegister.js';
-import { parseAmount } from '../../../shared/bandLines.js';
+import { parseAmount, unitsIn } from '../../../shared/bandLines.js';
 import {
   FACT_COMPLETIONS,
+  factByStatus,
   factType,
   type FirmFact,
   type FirmFactInput,
@@ -15,7 +16,8 @@ import { VISIBLE_COMPANY_IDS_SQL, isCompanyVisible } from './profileCompaniesRep
 
 /**
  * The fact register (EX-1a). A profile sees only the facts of its own firms and linked JV partners. One company has one
- * value per fact, year and completion status: a second value is refused, so a figure cannot be two numbers. The legal
+ * value per fact and year (completed and ongoing apart for work delivered): a second value is refused, so a figure
+ * cannot be two numbers. The legal
  * name, turnover and signatory are not here: the company record is their only home.
  */
 
@@ -63,6 +65,8 @@ function valueOf(input: FirmFactInput, type: NonNullable<ReturnType<typeof factT
     throw new FirmFactError('Give a number or words, not both, so the value cannot disagree with itself.');
   if (type.input === 'number' && value_text != null) {
     // "60 million" is a number; words that are not one would never be counted.
+    const other = unitsIn(value_text).find(u => u !== type.unit);
+    if (other) throw new FirmFactError(`${type.label} is counted in ${type.unit}, not ${other}.`);
     value_number = parseAmount(value_text);
     if (value_number == null) throw new FirmFactError(`${type.label} needs a number.`);
     value_text = null;
@@ -70,6 +74,7 @@ function valueOf(input: FirmFactInput, type: NonNullable<ReturnType<typeof factT
   if (value_number == null && value_text == null) throw new FirmFactError('Give the fact a value.');
   if (value_number != null && (!Number.isFinite(value_number) || type.input !== 'number'))
     throw new FirmFactError(type.input === 'number' ? 'The value must be a number.' : `Write ${type.label} in words.`);
+  if (value_number != null && value_number < 0) throw new FirmFactError(`${type.label} cannot be negative.`);
   if (value_text != null && pointsElsewhere(value_text))
     throw new FirmFactError('State the fact itself, not where to find it (such as "see annex").');
   if (value_text != null && type.input === 'date' && !isCalendarDate(value_text))
@@ -88,8 +93,11 @@ function periodOf(input: FirmFactInput, type: NonNullable<ReturnType<typeof fact
   if (period_start && !isCalendarDate(period_start)) throw new FirmFactError('Write the start date as YYYY-MM-DD.');
   if (period_start && Number(period_start.slice(0, 4)) > period_year)
     throw new FirmFactError('The period starts after the year it is for.');
-  const completion = FACT_COMPLETIONS.find(c => c === (input.completion ?? 'not_applicable'));
-  if (!completion) throw new FirmFactError('Unknown completion status.');
+  // One staff count a year, whatever status is sent; only work delivered is split into completed and ongoing (G-1).
+  if (!factByStatus(type.key)) return { period_year, period_start, completion: 'not_applicable' as const };
+  const completion = FACT_COMPLETIONS.find(c => c === input.completion);
+  if (!completion || completion === 'not_applicable')
+    throw new FirmFactError('Say whether this work is completed or ongoing.');
   return { period_year, period_start, completion };
 }
 

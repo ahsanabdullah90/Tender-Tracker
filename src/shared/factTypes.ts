@@ -29,21 +29,30 @@ export const FACT_COMPLETION_LABELS: Record<FactCompletion, string> = {
 };
 
 /**
- * The fixed list of facts. `identity` facts have one value per company; `yearly` ones one value per year and
- * completion status. The unit comes from the list, so the same figure cannot be recorded twice under two units.
+ * The fixed list of facts. `identity` facts have one value per company; `yearly` ones one value per year, or per year
+ * and completion status where `byStatus` is set. The unit comes from the list, so the same figure cannot be recorded
+ * twice under two units.
  */
 export const FACT_TYPES = [
   { key: 'legal_form', label: 'Legal form', unit: 'none', kind: 'identity', input: 'text' },
   { key: 'registration_date', label: 'Registration date', unit: 'none', kind: 'identity', input: 'date' },
   { key: 'years_in_business', label: 'Years in business', unit: 'years', kind: 'yearly', input: 'number' },
   { key: 'professional_staff', label: 'Professional staff', unit: 'staff', kind: 'yearly', input: 'number' },
-  { key: 'students_assessed', label: 'Students assessed', unit: 'students', kind: 'yearly', input: 'number' },
+  {
+    key: 'students_assessed',
+    label: 'Students assessed',
+    unit: 'students',
+    kind: 'yearly',
+    input: 'number',
+    byStatus: true
+  },
   {
     key: 'assessment_sittings',
     label: 'Assessment sittings delivered',
     unit: 'sittings',
     kind: 'yearly',
-    input: 'number'
+    input: 'number',
+    byStatus: true
   },
   { key: 'certifications_held', label: 'Certifications held', unit: 'certificates', kind: 'yearly', input: 'number' }
 ] as const satisfies readonly {
@@ -52,12 +61,20 @@ export const FACT_TYPES = [
   unit: FactUnit;
   kind: 'identity' | 'yearly';
   input: 'text' | 'date' | 'number';
+  /** Completed and ongoing work are two figures; every other fact has one figure a year. */
+  byStatus?: boolean;
 }[];
 
 export type FactKey = (typeof FACT_TYPES)[number]['key'];
 export const FACT_KEYS = FACT_TYPES.map(t => t.key) as [FactKey, ...FactKey[]];
 
 export const factType = (key: string) => FACT_TYPES.find(t => t.key === key);
+
+/** True for the facts recorded separately for completed and ongoing work. */
+export const factByStatus = (key: string): boolean => {
+  const type = factType(key);
+  return type !== undefined && 'byStatus' in type;
+};
 
 export interface FirmFact {
   id: string;

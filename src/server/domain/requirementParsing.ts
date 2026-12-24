@@ -73,6 +73,11 @@ export function sourceFromCitation(citation: unknown): string {
 }
 
 /** Reads the requirement list out of the model's parsed JSON answer; anything unusable gives an empty list. */
+export function isRequirementAnswer(parsed: unknown): boolean {
+  if (Array.isArray(parsed)) return true;
+  return Boolean(parsed) && Array.isArray((parsed as { requirements?: unknown }).requirements);
+}
+
 export function requirementsFromAiJson(parsed: unknown): RequirementInput[] {
   const list = Array.isArray(parsed)
     ? parsed
