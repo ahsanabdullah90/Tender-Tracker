@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T18:53:19Z release Claude `2026-12-24-1842-claude-merging-ci-c`: merging CI-C (branch merge-lock)
 - 2026-12-24T18:53:06Z release Claude `2026-12-24-1441-claude-ci-c-file-splits-and-bundle-size`: CI-C file splits and bundle size (branch w3/ci-c) (merged into main)
 - 2026-12-24T18:42:17Z claim Claude `2026-12-24-1842-claude-merging-ci-c`: merging CI-C (branch merge-lock) [main-merge]
 - 2026-12-24T14:43:54Z claim Claude `2026-12-24-1443-claude-ci-d-tidy-up-dead-functions-one`: CI-D tidy-up: dead functions, one prune helper, knip.json, one confirm dialog, backup test +90 days (branch w2/ci-d) [src/server/db/profileContext.ts, src/server/db/repositories/docStateRepo.ts, src/server/db/repositories/eligibilityRepo.ts, src/server/db/repositories/listingFitRepo.ts, src/server/db/repositories/filteredTendersRepo.ts, src/server/services/compliance, src/server/services/valueRestore.ts, src/client/components/PipelineScreen.tsx, src/client/components/inbox/DeleteTenderModal.tsx, src/client/components/inbox/Detail.tsx, src/client/components/pipeline/PassConfirmModal.tsx, src/client/components/pipeline/LostConfirmModal.tsx, src/client/ui, knip.json, tests/ui, tests/unit, tests/api, docs/12-decisions-and-changelog.md, docs/14-active-backlog.md, STATUS.md]
