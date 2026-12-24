@@ -1,14 +1,19 @@
 import crypto from 'crypto';
 import { db } from '../connection.js';
+import { currentProfileId } from '../profileContext.js';
+import { ownRowSql } from './profileOwnedSql.js';
 import type { MilestoneKind, TenderMilestone, UpcomingMilestoneItem } from '../../../shared/bidControlTypes.js';
 import type { OpportunityStatus } from '../../../shared/tenderStatus.js';
+
+// Every milestone belongs to one profile (CI-A): two profiles keep their own dates and notes for the same tender.
+const OWN = ownRowSql();
 
 export function listMilestones(tenderId: string): TenderMilestone[] {
   return db
     .prepare(
       `SELECT id, tender_id, kind, title, due_at, location_or_note, source, completed_at, created_at, updated_at
        FROM tender_milestones
-       WHERE tender_id = ?
+       WHERE tender_id = ? AND ${OWN}
        ORDER BY due_at ASC, created_at ASC`
     )
     .all(tenderId) as TenderMilestone[];
@@ -18,7 +23,7 @@ export function getMilestoneById(id: string): TenderMilestone | null {
   const row = db
     .prepare(
       `SELECT id, tender_id, kind, title, due_at, location_or_note, source, completed_at, created_at, updated_at
-       FROM tender_milestones WHERE id = ?`
+       FROM tender_milestones WHERE id = ? AND ${OWN}`
     )
     .get(id) as TenderMilestone | undefined;
   return row ?? null;
@@ -36,7 +41,8 @@ export function listUpcomingMilestones(withinDays = 30): UpcomingMilestoneItem[]
               t.title AS tender_title, t.organization, t.pipeline_status
        FROM tender_milestones m
        JOIN tenders_ps t ON t.id = m.tender_id
-       WHERE m.completed_at IS NULL
+       WHERE ${ownRowSql('m.profile_id')}
+         AND m.completed_at IS NULL
          AND m.due_at >= ?
          AND m.due_at <= ?
          AND t.pipeline_status NOT IN ('Passed', 'Lost', 'Won', 'Cancelled')
@@ -75,8 +81,8 @@ export function createMilestone(input: {
 }): TenderMilestone {
   const id = crypto.randomUUID();
   db.prepare(
-    `INSERT INTO tender_milestones (id, tender_id, kind, title, due_at, location_or_note, source)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO tender_milestones (id, tender_id, kind, title, due_at, location_or_note, source, profile_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     id,
     input.tender_id,
@@ -84,7 +90,8 @@ export function createMilestone(input: {
     input.title.trim(),
     input.due_at,
     input.location_or_note ?? null,
-    input.source ?? 'manual'
+    input.source ?? 'manual',
+    currentProfileId()
   );
   return getMilestoneById(id)!;
 }
@@ -102,7 +109,7 @@ export function upsertAutoMilestone(input: {
   source: 'auto' | 'corrigendum';
 }): TenderMilestone {
   const existing = db
-    .prepare(`SELECT id, source FROM tender_milestones WHERE tender_id = ? AND kind = ? LIMIT 1`)
+    .prepare(`SELECT id, source FROM tender_milestones WHERE tender_id = ? AND kind = ? AND ${OWN} LIMIT 1`)
     .get(input.tender_id, input.kind) as { id: string; source: string } | undefined;
 
   if (existing) {
@@ -110,7 +117,7 @@ export function upsertAutoMilestone(input: {
       db.prepare(
         `UPDATE tender_milestones
          SET title = ?, due_at = ?, location_or_note = COALESCE(?, location_or_note), source = ?, updated_at = CURRENT_TIMESTAMP
-         WHERE id = ?`
+         WHERE id = ? AND ${OWN}`
       ).run(input.title.trim(), input.due_at, input.location_or_note ?? null, input.source, existing.id);
     }
     return getMilestoneById(existing.id)!;
@@ -133,7 +140,7 @@ export function updateMilestone(
   db.prepare(
     `UPDATE tender_milestones
      SET title = ?, due_at = ?, location_or_note = ?, completed_at = ?, updated_at = CURRENT_TIMESTAMP
-     WHERE id = ?`
+     WHERE id = ? AND ${OWN}`
   ).run(
     patch.title !== undefined ? patch.title.trim() : existing.title,
     patch.due_at ?? existing.due_at,
@@ -145,6 +152,6 @@ export function updateMilestone(
 }
 
 export function deleteMilestone(id: string): boolean {
-  const info = db.prepare('DELETE FROM tender_milestones WHERE id = ?').run(id);
+  const info = db.prepare(`DELETE FROM tender_milestones WHERE id = ? AND ${OWN}`).run(id);
   return info.changes > 0;
 }

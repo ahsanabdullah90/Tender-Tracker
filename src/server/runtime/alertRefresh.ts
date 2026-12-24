@@ -4,7 +4,8 @@
  * time, and only re-runs AI work the tender already had (a missing gap report or form list is not
  * created here), so an accepted alert costs at most one summary plus what was already in use.
  */
-import { getTenderById, listRfpForms, markTenderForFitRecheck } from '../db/index.js';
+import { getProfileIdsForTender, getTenderById, listRfpForms, markTenderForFitRecheck } from '../db/index.js';
+import { runWithProfile } from '../db/profileContext.js';
 import { analyzeTenderById, fetchDocumentsForTender } from '../scrapers/tenderAnalysis.js';
 import { hasTextAiEngine } from '../services/ocrService.js';
 import { analyzeTenderComplianceGaps } from '../services/gapAnalyzer.js';
@@ -42,6 +43,22 @@ interface AlertRefreshSteps {
   forms: boolean;
 }
 
+/**
+ * Re-reads the RFP form list of every profile that holds the tender and already has one (CI-A-2): the notice changed
+ * for everyone, so no profile keeps the old list. Returns true when at least one profile was refreshed.
+ */
+export async function refreshRfpFormsForEveryProfile(tenderId: string): Promise<boolean> {
+  let refreshed = false;
+  for (const profileId of getProfileIdsForTender(tenderId)) {
+    await runWithProfile(profileId, async () => {
+      if (listRfpForms(tenderId).length === 0) return;
+      await detectRfpPrescribedFormsWithAi(tenderId);
+      refreshed = true;
+    });
+  }
+  return refreshed;
+}
+
 /** The refresh itself; exported for tests. Each step failing is reported and the next one still runs. */
 async function refreshTenderAfterAlert(tenderId: string, scanState?: ScanStateStore): Promise<AlertRefreshSteps> {
   const steps: AlertRefreshSteps = { documents: false, fitMarked: false, gaps: false, forms: false };
@@ -64,10 +81,7 @@ async function refreshTenderAfterAlert(tenderId: string, scanState?: ScanStateSt
     reportIgnoredError('Alerts: refresh compliance gaps', err);
   }
   try {
-    if (listRfpForms(tenderId).length > 0) {
-      await detectRfpPrescribedFormsWithAi(tenderId);
-      steps.forms = true;
-    }
+    steps.forms = await refreshRfpFormsForEveryProfile(tenderId);
   } catch (err) {
     reportIgnoredError('Alerts: refresh RFP forms', err);
   }

@@ -1,6 +1,13 @@
 import type { AlertFieldChange } from '../../shared/alerts.js';
 import type { MilestoneKind, TenderMilestone } from '../../shared/bidControlTypes.js';
-import { getTenderById, getTenderExtractedText, listMilestones, upsertAutoMilestone } from '../db/index.js';
+import {
+  getProfileIdsForTender,
+  getTenderById,
+  getTenderExtractedText,
+  listMilestones,
+  upsertAutoMilestone
+} from '../db/index.js';
+import { currentProfileId, runWithProfile } from '../db/profileContext.js';
 import { parseMilestoneDatesFromText, sortMilestonesByDue } from '../domain/bidChecklistDomain.js';
 import { normalizeExtractedDate } from '../domain/dateParser.js';
 
@@ -96,4 +103,23 @@ export function syncMilestonesFromAcceptedAlert(
     }
   }
   return sortMilestonesByDue(listMilestones(tenderId));
+}
+
+/**
+ * An accepted corrigendum changes the tender for everyone, so every profile that holds the tender gets the revised
+ * dates in its own milestones, not only the profile that accepted it (CI-A-2). Returns the active profile's list.
+ */
+export function syncMilestonesForEveryProfile(
+  tenderId: string,
+  changes: readonly AlertFieldChange[]
+): TenderMilestone[] {
+  const active = currentProfileId();
+  const profiles = new Set<string>(getProfileIdsForTender(tenderId));
+  profiles.add(active);
+  let result: TenderMilestone[] = [];
+  for (const profileId of profiles) {
+    const list = runWithProfile(profileId, () => syncMilestonesFromAcceptedAlert(tenderId, changes));
+    if (profileId === active) result = list;
+  }
+  return result;
 }
