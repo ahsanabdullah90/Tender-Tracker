@@ -1,0 +1,21 @@
+{
+  "id": "2026-12-24-2331-claude-up-9b-only-operator-actions-coun",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "UP-9b: only operator actions count as local changes for OneDrive sync (T-6)",
+  "branch": "w1/up-9b",
+  "worktree": ".worktrees/w1-up-9b",
+  "areas": [
+    "src/server/db/repositories/machineSecretsRepo.ts",
+    "src/server/services/onedriveSync.ts",
+    "src/server/services/bidFolderSync.ts",
+    "src/server/routes/index.ts",
+    "src/server/routes/operatorChangeTracker.ts",
+    "server.ts"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-24T23:31:01Z",
+  "heartbeatAt": "2026-12-24T23:31:01Z",
+  "link": "",
+  "takenOverFrom": null
+}
