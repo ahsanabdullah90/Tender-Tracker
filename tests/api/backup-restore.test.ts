@@ -3,7 +3,16 @@ import path from 'path';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../server.js';
-import { BACKUPS_DIR, FIRM_VAULT_DIR, PROPOSALS_DIR, DATA_DIR, db, initDatabase } from '../../src/server/db/index.js';
+import {
+  BACKUPS_DIR,
+  FIRM_VAULT_DIR,
+  PROPOSALS_DIR,
+  DATA_DIR,
+  db,
+  initDatabase,
+  restoreBackupBundle
+} from '../../src/server/db/index.js';
+import { createPreUpgradeCopy } from '../../src/server/db/repositories/preUpgradeBackupRepo.js';
 import { createZipArchive, readZipArchive } from '../../src/server/domain/zipArchive.js';
 import { scanState, type ScanProgressEventType } from '../../src/server/scrapers/scanState.js';
 
@@ -50,6 +59,20 @@ describe('Upgrade 4.1: POST /api/backups/:filename/restore', () => {
     expect(res.status).toBe(400);
     expect(res.body.error).toMatch(/SHA-256/);
     expect(db.prepare('SELECT COUNT(*) AS c FROM tenders').get()).toEqual({ c: 1 });
+  });
+
+  it('restores a pre-upgrade copy and the data comes back (UP-1, P-3)', async () => {
+    insertTender('t-before-upgrade', 'Before the upgrade');
+    const copy = createPreUpgradeCopy(db, { fromVersion: 10 }, BACKUPS_DIR);
+    expect(copy).not.toBeNull();
+    // The upgrade "goes wrong": the data changes afterwards.
+    db.prepare('DELETE FROM tenders').run();
+    insertTender('t-after-upgrade', 'After the upgrade');
+
+    const result = await restoreBackupBundle(path.basename(copy!.zipPath), { bundlePath: copy!.zipPath });
+    expect(result.restoredFrom).toBeTruthy();
+    const ids = (db.prepare('SELECT id FROM tenders ORDER BY id').all() as { id: string }[]).map(r => r.id);
+    expect(ids).toEqual(['t-before-upgrade']);
   });
 
   it('restores database, Firm Vault and proposals after mutation and keeps a pre_restore safety copy', async () => {

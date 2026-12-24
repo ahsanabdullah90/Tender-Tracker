@@ -10,6 +10,12 @@ import {
   recoverInterruptedRestore,
   isRestoreInProgress
 } from './src/server/db/index.js';
+import {
+  PRE_UPGRADE_EXIT_CODE,
+  PreUpgradeBackupError,
+  enablePreUpgradeBackup
+} from './src/server/db/repositories/preUpgradeBackupRepo.js';
+import { installCrashGuard } from './src/server/services/crashGuard.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from './src/server/runtime/context.js';
 import { startBidFolderWorker, stopBidFolderWorker } from './src/server/runtime/bidFolderWorker.js';
 import { startAlertScreenshots, stopAlertScreenshots } from './src/server/runtime/alertScreenshots.js';
@@ -48,6 +54,8 @@ export function createApp(ctx: RuntimeContext = getDefaultRuntimeContext()): exp
 // Vite Integration & Server Startup
 export async function startServer(ctx: RuntimeContext = getDefaultRuntimeContext()) {
   initSessionLogger();
+  // UP-1: a verified copy of the database is made before any pending migration runs; if it fails, start-up stops here.
+  enablePreUpgradeBackup();
   initDatabase();
   // D2-6: finish or undo a restore that was cut short before any background work starts.
   await recoverInterruptedRestore();
@@ -192,7 +200,14 @@ const isDirectRun = Boolean(
 
 /* v8 ignore next 3 - direct execution branch is impossible by construction when imported by Vitest */
 if (isDirectRun) {
+  // UP-10: an error nothing caught is logged, recorded for the Health page, the database closed, then exit(1) so the tray restarts the app.
+  installCrashGuard({ closeDatabase, closeLogger: closeSessionLogger, exit: code => process.exit(code) });
   startServer().catch(err => {
+    if (err instanceof PreUpgradeBackupError) {
+      // The launcher recognises this exit code and shows the message instead of restarting in a loop.
+      console.error('[Tender Tracker] Not started: ' + err.message);
+      process.exit(PRE_UPGRADE_EXIT_CODE);
+    }
     console.error('[Tender Tracker] Failed to start:', err);
     process.exit(1);
   });

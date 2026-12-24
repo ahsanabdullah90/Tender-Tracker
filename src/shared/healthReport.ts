@@ -8,7 +8,7 @@ import type { PortalActivity } from './portalHealth.js';
 /** `muted` means "nothing to judge yet" (never red or amber). */
 export type HealthTone = 'ok' | 'warn' | 'danger' | 'muted';
 
-export type HealthSectionId = 'portals' | 'documents' | 'ai' | 'backup' | 'sync' | 'disk' | 'database';
+export type HealthSectionId = 'portals' | 'documents' | 'ai' | 'backup' | 'sync' | 'disk' | 'database' | 'stops';
 
 export interface HealthSection {
   id: HealthSectionId;
@@ -43,6 +43,15 @@ export interface QuickCheckResult {
   detail: string | null;
 }
 
+/** UP-10: the last error nothing caught, after which the app closed and restarted (data/last-crash.json). */
+export interface CrashRecord {
+  at: string;
+  kind: 'uncaughtException' | 'unhandledRejection';
+  /** The cause, with secrets removed. */
+  message: string;
+  stack: string | null;
+}
+
 /** Everything the rules read. Times are ISO strings or SQLite UTC timestamps. */
 export interface HealthFacts {
   nowMs: number;
@@ -55,6 +64,7 @@ export interface HealthFacts {
   lastSyncAt: string | null;
   disk: { freeBytes: number; totalBytes: number } | null;
   quickCheck: QuickCheckResult | null;
+  lastCrash: CrashRecord | null;
 }
 
 export interface HealthReport {
@@ -86,7 +96,9 @@ const HEALTH_LIMITS = {
   syncWarnHours: 7 * 24,
   diskWarnBytes: 10 * GB,
   diskDangerBytes: 2 * GB,
-  quickCheckWarnHours: 72
+  quickCheckWarnHours: 72,
+  /** An unexpected stop this recent shows amber; after that it stays listed in green. */
+  crashWarnHours: 24
 } as const;
 
 const TONE_RANK: Record<HealthTone, number> = { danger: 3, warn: 2, ok: 1, muted: 0 };
@@ -228,6 +240,21 @@ function databaseSection(check: QuickCheckResult | null, nowMs: number): HealthS
   };
 }
 
+function stopsSection(crash: CrashRecord | null, nowMs: number): HealthSection {
+  const base = { id: 'stops', title: 'Unexpected stops' } as const;
+  const age = hoursSince(crash?.at ?? null, nowMs);
+  if (!crash || age === null) return { ...base, tone: 'ok', line: 'No unexpected stop has been recorded.' };
+  const what = `The cause: ${crash.message}`;
+  if (age < HEALTH_LIMITS.crashWarnHours) {
+    return {
+      ...base,
+      tone: 'warn',
+      line: `The app stopped unexpectedly ${ageText(age)} and restarted by itself. ${what}`
+    };
+  }
+  return { ...base, tone: 'ok', line: `The last unexpected stop was ${ageText(age)}. ${what}` };
+}
+
 export function deriveHealthReport(f: HealthFacts): HealthReport {
   const portals = f.portals
     .map(p => portalRow(p, f))
@@ -239,7 +266,8 @@ export function deriveHealthReport(f: HealthFacts): HealthReport {
     backupSection(f.lastBackupAt, f.nowMs),
     syncSection(f.lastSyncAt, f.nowMs),
     diskSection(f.disk),
-    databaseSection(f.quickCheck, f.nowMs)
+    databaseSection(f.quickCheck, f.nowMs),
+    stopsSection(f.lastCrash, f.nowMs)
   ];
   return {
     generatedAt: new Date(f.nowMs).toISOString(),

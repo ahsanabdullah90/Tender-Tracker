@@ -38,6 +38,7 @@ function facts(over: Partial<HealthFacts> = {}): HealthFacts {
     lastSyncAt: ago(20),
     disk: { freeBytes: 80 * GB, totalBytes: 400 * GB },
     quickCheck: { at: ago(6), ok: true, detail: null },
+    lastCrash: null,
     ...over
   };
 }
@@ -57,8 +58,24 @@ describe('UP-2: health report rules', () => {
       'backup',
       'sync',
       'disk',
-      'database'
+      'database',
+      'stops'
     ]);
+    expect(healthNoticeLine(report)).toBeNull();
+  });
+
+  it('shows an unexpected stop amber for a day, then green, and never starts a tray notice (UP-10)', () => {
+    const crash = (hours: number) => ({
+      at: ago(hours),
+      kind: 'uncaughtException' as const,
+      message: 'Error: boom',
+      stack: null
+    });
+    expect(tone('stops', { lastCrash: null })).toBe('ok');
+    expect(tone('stops', { lastCrash: crash(2) })).toBe('warn');
+    expect(tone('stops', { lastCrash: crash(30) })).toBe('ok');
+    const report = deriveHealthReport(facts({ lastCrash: crash(2) }));
+    expect(report.sections.find(s => s.id === 'stops')!.line).toContain('Error: boom');
     expect(healthNoticeLine(report)).toBeNull();
   });
 
