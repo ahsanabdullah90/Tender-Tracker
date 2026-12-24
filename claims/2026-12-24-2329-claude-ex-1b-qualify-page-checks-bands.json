@@ -1,0 +1,23 @@
+{
+  "id": "2026-12-24-2329-claude-ex-1b-qualify-page-checks-bands",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "EX-1b: qualify page (checks, bands, two totals, recommendation)",
+  "branch": "w3/ex-1b",
+  "worktree": ".worktrees/w3-ex-1b",
+  "areas": [
+    "src/shared/qualify.ts",
+    "src/server/services/qualify",
+    "src/server/routes/qualify.routes.ts",
+    "src/client/components/studio/qualify",
+    "src/client/components/studio",
+    "tests/unit/qualify.test.ts",
+    "tests/api/qualify-routes.test.ts",
+    "tests/ui/qualify.test.tsx"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-24T23:29:30Z",
+  "heartbeatAt": "2026-12-24T23:29:30Z",
+  "link": "",
+  "takenOverFrom": null
+}
