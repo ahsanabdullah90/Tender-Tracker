@@ -42,7 +42,7 @@ describe('OneDriveSyncSection UI', () => {
 
   it('pushes snapshot and handles conflict-confirmed pull with reload prompt', async () => {
     const user = userEvent.setup();
-    const initial = makeStatus({ localChangesSinceSync: true });
+    const initial = makeStatus({ localChangesSinceSync: true, bothChanged: true });
     const afterPull = makeStatus({
       localChangesSinceSync: false,
       updateAvailable: false,
@@ -115,7 +115,13 @@ describe('OneDriveSyncSection UI', () => {
 
   it('asks before replacing a newer snapshot from the other PC, then forces the push', async () => {
     const user = userEvent.setup();
-    const status = makeStatus({ pushWouldReplaceNewer: true, autoPushOnScan: true, bidFoldersOnOtherPc: 'HOME-PC' });
+    // The marker moved but no newer manifest is visible yet, so Push stays available and asks.
+    const status = makeStatus({
+      updateAvailable: false,
+      pushWouldReplaceNewer: true,
+      autoPushOnScan: true,
+      bidFoldersOnOtherPc: 'HOME-PC'
+    });
     const pushBodies: string[] = [];
 
     vi.spyOn(global, 'fetch').mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -149,6 +155,22 @@ describe('OneDriveSyncSection UI', () => {
     await waitFor(() =>
       expect(pushBodies).toEqual([JSON.stringify({ force: false }), JSON.stringify({ force: true })])
     );
+  });
+
+  it('turns Push off until a newer snapshot is pulled, unless this PC has changes of its own (UP-9)', async () => {
+    const behind = makeStatus({ pushWouldReplaceNewer: true });
+    vi.spyOn(global, 'fetch').mockResolvedValue({ ok: true, json: async () => behind } as unknown as Response);
+    const view = render(<OneDriveSyncSection onMessage={vi.fn()} />);
+    expect(await screen.findByText(/Push is off until you do/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Push snapshot to OneDrive' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Pull latest from OneDrive' })).toBeEnabled();
+    view.unmount();
+
+    const both = makeStatus({ pushWouldReplaceNewer: true, bothChanged: true, localChangesSinceSync: true });
+    vi.spyOn(global, 'fetch').mockResolvedValue({ ok: true, json: async () => both } as unknown as Response);
+    render(<OneDriveSyncSection onMessage={vi.fn()} />);
+    expect(await screen.findByText(/have unsynced changes/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Push snapshot to OneDrive' })).toBeEnabled();
   });
 
   it('shows both-changed notice when both this PC and OneDrive have unsynced changes', async () => {

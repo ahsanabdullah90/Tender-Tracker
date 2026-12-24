@@ -251,6 +251,19 @@ function Get-HealthNoticeInfo {
   return @{ Title = 'Tender Tracker needs attention'; Body = $line; Target = 'health' }
 }
 
+# UP-9: a database from a newer app version. The server answers but nothing runs, so it must not look "Online".
+function Get-BlockedNotice {
+  param($ScanStatus)
+
+  if ($null -eq $ScanStatus -or [string]$ScanStatus.blocked -ne 'newer_database') { return $null }
+  return @{
+    Status = 'Status: Not started (update needed)'
+    Tooltip = 'Tender Tracker - Update needed'
+    Title = 'Tender Tracker needs an update'
+    Body = 'The database is newer than this app, so nothing is running. Click to see what to do.'
+  }
+}
+
 function Get-ServerExitAction {
   param([int]$ExitCode)
 
@@ -556,9 +569,29 @@ $script:LastNetworkPollUtc = [DateTime]::MinValue
 $script:ToastSeenIds = New-Object 'System.Collections.Generic.HashSet[string]'
 $script:LastToastCorrigendaCount = -1
 $script:LastBalloonSection = $null
+$script:StartStatus = $null
+$script:BlockedWarned = $false
 
 function Open-DefaultBrowser {
   Start-Process $script:BaseUrl | Out-Null
+}
+
+# Shows the update-needed state (one balloon that opens the page) and returns whether the app is blocked.
+function Show-BlockedState {
+  param($ScanStatus)
+
+  $notice = Get-BlockedNotice -ScanStatus $ScanStatus
+  if ($null -eq $notice) {
+    $script:BlockedWarned = $false
+    return $false
+  }
+  $script:StatusItem.Text = $notice.Status
+  $script:NotifyIcon.Text = Format-TrayTooltip $notice.Tooltip
+  if (-not $script:BlockedWarned) {
+    $script:BlockedWarned = $true
+    Show-TrayBalloon -Title $notice.Title -Message $notice.Body -Icon ([System.Windows.Forms.ToolTipIcon]::Warning)
+  }
+  return $true
 }
 
 function Test-ServerHealthy {
@@ -582,7 +615,7 @@ function Test-ServerHealthy {
   }
 
   try {
-    $null = Invoke-RestMethod -Uri "$script:BaseUrl/api/scan/status" -Method Get -TimeoutSec 2
+    $script:StartStatus = Invoke-RestMethod -Uri "$script:BaseUrl/api/scan/status" -Method Get -TimeoutSec 2
     return $true
   } catch {
     return $false
@@ -945,10 +978,13 @@ $restartItem.Add_Click({
     $script:NotifyIcon.Text = Format-TrayTooltip 'Tender Tracker - Restarting...'
     Stop-TenderServer
     $script:OwnsServer = $true
+    $script:BlockedWarned = $false
     Start-TenderServer
-    $script:StatusItem.Text = 'Status: Online'
-    $script:NotifyIcon.Text = Format-TrayTooltip 'Tender Tracker - Online'
-    Show-TrayBalloon -Title 'Tender Tracker' -Message 'Server restarted cleanly.'
+    if (-not (Show-BlockedState -ScanStatus $script:StartStatus)) {
+      $script:StatusItem.Text = 'Status: Online'
+      $script:NotifyIcon.Text = Format-TrayTooltip 'Tender Tracker - Online'
+      Show-TrayBalloon -Title 'Tender Tracker' -Message 'Server restarted cleanly.'
+    }
   } catch {
     $script:OwnsServer = $false
     $script:StatusItem.Text = 'Status: Restart failed'
@@ -1023,9 +1059,11 @@ $statusTimer.Add_Tick({
         $script:NotifyIcon.Text = Format-TrayTooltip 'Tender Tracker - Recovering...'
         Stop-TenderServer
         Start-TenderServer
-        $script:StatusItem.Text = 'Status: Online'
-        $script:NotifyIcon.Text = Format-TrayTooltip 'Tender Tracker - Online'
-        Show-TrayBalloon -Title 'Tender Tracker' -Message 'Background server restarted automatically after an unexpected exit.'
+        if (-not (Show-BlockedState -ScanStatus $script:StartStatus)) {
+          $script:StatusItem.Text = 'Status: Online'
+          $script:NotifyIcon.Text = Format-TrayTooltip 'Tender Tracker - Online'
+          Show-TrayBalloon -Title 'Tender Tracker' -Message 'Background server restarted automatically after an unexpected exit.'
+        }
         return
       } catch {
         # Fall through to manual-restart warning if recovery fails
@@ -1046,6 +1084,7 @@ $statusTimer.Add_Tick({
 
   try {
     $scanStatus = Invoke-RestMethod -Uri "$script:BaseUrl/api/scan/status" -Method Get -TimeoutSec 2
+    if (Show-BlockedState -ScanStatus $scanStatus) { return }
     $isScanning = [bool]$scanStatus.isScanning
 
     $desiredInterval = if ($isScanning) { 10000 } else { 60000 }
@@ -1133,8 +1172,11 @@ $digestTimer.Add_Tick({
 $digestTimer.Start()
 
 try {
+  $blocked = Show-BlockedState -ScanStatus $script:StartStatus
   if ($StartMinimized) {
-    Show-TrayBalloon -Title 'Tender Tracker' -Message 'Running quietly in the Windows system tray.'
+    if (-not $blocked) {
+      Show-TrayBalloon -Title 'Tender Tracker' -Message 'Running quietly in the Windows system tray.'
+    }
   } else {
     Open-StandaloneWindow
   }
