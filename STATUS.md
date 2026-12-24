@@ -2,7 +2,7 @@
 
 The one-page answer to "what is built, what is planned, what is happening now". Every coding agent (Claude, Codex, Cursor, Antigravity) updates this file in the same commit or PR as its change (`AGENTS.md` §4). Details live in `docs/12` (changelog) and `docs/14` (backlog).
 
-Last updated: 2026-12-24 (version 1.9.0)
+Last updated: 2026-12-25 (version 1.9.0)
 
 ## Built
 
@@ -17,6 +17,8 @@ Last updated: 2026-12-24 (version 1.9.0)
 - **Agent work board:** every coding agent claims its folders before editing; two agents cannot hold the same files; mirrored to the Notion "Agents at work" table (`docs/11`).
 
 ## Planned
+- **UP-2 (Health page, 25 Dec):** merged 2026-12-25: one page for portals, document queue, AI connections, backup, sync, free disk space and a daily database check, with at most one tray notice a day when something is red. The "Layout changed?" flag joins it once UP-3 merges.
+- **CI-C (File splits and bundle, 24 Dec):** merged 2026-12-24: five near-limit files split and the start-up bundle cut from 627 kB to about 455 kB; the `types.ts` split (499 lines to 199) merged 2026-12-25.
 
 - **CI-C (File splits and bundle, 24 Dec):** merged 2026-12-24: five near-limit files split and the start-up bundle cut from 627 kB to about 455 kB; the `types.ts` split waits for CI-A.
 - **CI-B (profile governance checks, 24 Dec):** merged 2026-12-25: a test that every profile-table query names its profile, no SQL outside the db folder, a strict "no profile" error in tests, and personal paths removed from the docs with a check that keeps them out.

@@ -48,6 +48,12 @@ const SCREENS: { section: string; ready: (page: Page) => Promise<void> }[] = [
     }
   },
   {
+    section: 'health',
+    ready: async page => {
+      await expect(page.getByTestId('health-overall')).toBeVisible();
+    }
+  },
+  {
     section: 'settings',
     ready: async page => {
       await expect(page.getByRole('tablist', { name: 'Settings and data sections' })).toBeVisible();

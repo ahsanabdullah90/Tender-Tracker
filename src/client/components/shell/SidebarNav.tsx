@@ -7,13 +7,24 @@ import {
   Kanban,
   LayoutDashboard,
   Building2,
+  HeartPulse,
   Globe,
   SlidersHorizontal,
   Settings
 } from 'lucide-react';
 
 export type Section =
-  'today' | 'alerts' | 'inbox' | 'pipeline' | 'studio' | 'vault' | 'portals' | 'keywords' | 'tasks' | 'settings';
+  | 'today'
+  | 'alerts'
+  | 'inbox'
+  | 'pipeline'
+  | 'studio'
+  | 'vault'
+  | 'portals'
+  | 'keywords'
+  | 'health'
+  | 'tasks'
+  | 'settings';
 
 /** Only counts the operator can act on get a badge; totals (groups, portals, bids) are left out. */
 interface NavBadgeCounts {
@@ -53,6 +64,7 @@ const navGroups: NavGroup[] = [
   {
     heading: 'Settings',
     items: [
+      { id: 'health', label: 'Health', icon: HeartPulse },
       { id: 'tasks', label: 'Background tasks', icon: Activity },
       { id: 'settings', label: 'Settings & data', icon: Settings }
     ]
