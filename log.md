@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T23:20:28Z release Claude `2026-12-24-2319-claude-merge-lock-for-ex-1a`: merge lock for EX-1a (branch merge-lock)
 - 2026-12-24T23:20:01Z claim Claude `2026-12-24-2319-claude-merge-lock-for-ex-1a`: merge lock for EX-1a (branch merge-lock) [main-merge]
 - 2026-12-24T23:19:36Z release Claude `2026-12-24-2302-claude-merging-up-8`: merging UP-8 (branch merge-lock)
 - 2026-12-24T23:19:06Z release Claude `2026-12-24-2226-claude-up-8-monthly-restore-drill-with`: UP-8: monthly restore drill with a Health page result (branch w3/up-8) (merged into main)
