@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T20:39:26Z release Claude `2026-12-24-2031-claude-merging-up-3`: merging UP-3 (branch merge-lock)
 - 2026-12-24T20:39:00Z release Claude `2026-12-24-2000-claude-up-3-portal-drift-alarm-layout-c`: UP-3 portal drift alarm (Layout changed?) (branch w2/up-3) (merged into main)
 - 2026-12-24T20:35:34Z claim Claude `2026-12-24-2035-claude-up-1-verified-copy-of-the-databa`: UP-1: verified copy of the database before pending migrations run (branch w1/up-1) [src/server/db/migrations.ts, src/server/db/repositories/preUpgradeBackupRepo.ts, server.ts, scripts/tray-app.ps1, tests/db/pre-upgrade-backup.test.ts, tests/unit/tray-toast.test.ts]
 - 2026-12-24T20:31:54Z claim Claude `2026-12-24-2031-claude-merging-up-3`: merging UP-3 (branch merge-lock) [main-merge]
