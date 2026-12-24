@@ -26,6 +26,7 @@ import { getPktDateKey } from '../../shared/pktDate.js';
 import { reportIgnoredError } from '../../shared/errors.js';
 import { SYNC_LAST_PULL_AT_KEY, SYNC_LAST_PUSH_AT_KEY } from './onedriveSync.js';
 import { buildPortalActivity } from './portalWatch.js';
+import { readLastCrash } from './crashGuard.js';
 
 /**
  * UP-2: gathers the facts behind the Health page, runs the once-a-day database check and hands the tray at most one
@@ -112,7 +113,8 @@ export function buildHealthReport(nowMs: number = Date.now()): HealthReport {
     lastBackupAt: getLatestDailyBackupTimestamp(nowMs),
     lastSyncAt: latestOf(getAppSetting(SYNC_LAST_PUSH_AT_KEY), getAppSetting(SYNC_LAST_PULL_AT_KEY)),
     disk: readDisk(),
-    quickCheck: readQuickCheck()
+    quickCheck: readQuickCheck(),
+    lastCrash: readLastCrash()
   });
 }
 
