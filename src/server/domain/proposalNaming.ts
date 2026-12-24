@@ -93,6 +93,8 @@ export function buildProposalPackBaseName(params: {
   procurementType: ProcurementType;
   bidderTag: string;
   customTitle?: string;
+  /** Added for a profile other than the default one, so two profiles never share a file name (CI-A-1). */
+  profileTag?: string;
 }): string {
   const tag = sanitizeFileSegment(params.bidderTag, 24) || 'Bidder';
   let nn = '01';
@@ -135,7 +137,8 @@ export function buildProposalPackBaseName(params: {
     }
   }
 
-  return `${nn} ${label} - ${tag}`;
+  const profile = params.profileTag ? ` [${sanitizeFileSegment(params.profileTag, 14)}]` : '';
+  return `${nn} ${label} - ${tag}${profile}`;
 }
 
 export function buildProposalVersionedFilename(baseName: string, version: number, ext: '.docx' | '.xlsx'): string {

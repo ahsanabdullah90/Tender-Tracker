@@ -25,6 +25,7 @@ import {
   type ProcurementType
 } from '../domain/proposalNaming.js';
 import { fitFileName } from '../domain/bidFolderNaming.js';
+import { freeProposalPath, resolveProposalProfileTag } from './proposal/proposalProfileTag.js';
 import { exportFrozenSnapshotToOneDrive, tryAutoSaveProposalDraftToOneDrive } from './proposalOneDriveExport.js';
 import { writeWordDocument } from './proposal/proposalDocx.js';
 import { buildPrescribedFormTables } from './proposal/proposalFormTables.js';
@@ -57,11 +58,12 @@ export async function generateProposalPack(params: {
     packType: params.packType,
     procurementType,
     bidderTag: resolveBidderTag(lead),
+    profileTag: resolveProposalProfileTag(),
     customTitle: params.customTitle
   });
 
   if (params.packType === 'financial_framework') {
-    const xlsxPath = path.join(dir, fitFileName(dir, buildProposalVersionedFilename(baseName, version, '.xlsx')));
+    const xlsxPath = freeProposalPath(dir, buildProposalVersionedFilename(baseName, version, '.xlsx'));
     const hash = await writeFinancialFrameworkXlsx({
       destPath: xlsxPath,
       tender,
@@ -102,7 +104,7 @@ export async function generateProposalPack(params: {
     onReused: blocks => recordBlockReuse(blocks, params.onReused)
   });
 
-  const docxPath = path.join(dir, fitFileName(dir, buildProposalVersionedFilename(baseName, version, '.docx')));
+  const docxPath = freeProposalPath(dir, buildProposalVersionedFilename(baseName, version, '.docx'));
   const membersMap = new Map(allMembers.map(m => [m.company.id, m]));
   const hash = await writeWordDocument({
     destPath: docxPath,
@@ -125,13 +127,14 @@ export async function generateProposalPack(params: {
 
   // Preserve any existing -WORKING.docx path from prior versions without overwriting it
   const workingPathCandidate = path.join(dir, fitFileName(dir, buildProposalWorkingFilename(baseName)));
-  const legacyWorkingCandidate = path.join(dir, `${params.packType}-WORKING.docx`);
+  // The old untagged name belongs to the default profile only (CI-A-1).
+  const legacyWorkingCandidate = resolveProposalProfileTag() ? '' : path.join(dir, `${params.packType}-WORKING.docx`);
   const priorWorking = listProposalDrafts(params.tenderId).find(
     d => d.pack_type === params.packType && d.working_docx_path && fs.existsSync(d.working_docx_path)
   )?.working_docx_path;
   const existingWorkingPath = fs.existsSync(workingPathCandidate)
     ? workingPathCandidate
-    : fs.existsSync(legacyWorkingCandidate)
+    : legacyWorkingCandidate && fs.existsSync(legacyWorkingCandidate)
       ? legacyWorkingCandidate
       : priorWorking || null;
 
@@ -170,6 +173,7 @@ export function ensureWorkingCopy(draftId: string): { draft: ProposalDraft; crea
         packType: draft.pack_type,
         procurementType: detectProcurementType(tender, forms),
         bidderTag: resolveBidderTag(lead),
+        profileTag: resolveProposalProfileTag(),
         customTitle: draft.title
       })
     : draft.pack_type;
@@ -322,9 +326,14 @@ export async function approveAndBuildCustomDocument(
     packType: 'custom_document',
     procurementType: detectProcurementType(tender, forms),
     bidderTag: resolveBidderTag(lead),
+    profileTag: resolveProposalProfileTag(),
     customTitle: draft.title
   });
-  const docxPath = path.join(dir, fitFileName(dir, buildProposalVersionedFilename(baseName, draft.version, '.docx')));
+  const docxPath = freeProposalPath(
+    dir,
+    buildProposalVersionedFilename(baseName, draft.version, '.docx'),
+    draft.docx_path
+  );
   const hash = await writeWordDocument({
     destPath: docxPath,
     tender,

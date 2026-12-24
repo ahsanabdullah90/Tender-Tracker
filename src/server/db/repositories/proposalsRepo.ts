@@ -1,4 +1,6 @@
 import { db, generateRecordId, safeJsonParse } from '../connection.js';
+import { currentProfileId } from '../profileContext.js';
+import { ownRowSql } from './profileOwnedSql.js';
 import { fromStoredPath, toStoredPath } from '../../domain/paths.js';
 import type {
   ProposalDraft,
@@ -11,13 +13,16 @@ import type {
 } from '../../../shared/types.js';
 import type { ProposalDraftRow } from '../rowTypes.js';
 
+// Drafts, snapshots and RFP forms belong to one profile (CI-A): two profiles keep their own for the same tender.
+const OWN = ownRowSql();
+
 // ---------------------------------------------------------------------------
 // RFP Prescribed Forms Inventory
 // ---------------------------------------------------------------------------
 
 export function listRfpForms(tenderId: string): RfpPrescribedForm[] {
   return db
-    .prepare('SELECT * FROM rfp_forms WHERE tender_id = ? ORDER BY form_code ASC, created_at ASC')
+    .prepare(`SELECT * FROM rfp_forms WHERE tender_id = ? AND ${OWN} ORDER BY form_code ASC, created_at ASC`)
     .all(tenderId) as RfpPrescribedForm[];
 }
 
@@ -35,11 +40,11 @@ export function replaceRfpFormsForTender(
   }>
 ): RfpPrescribedForm[] {
   const tx = db.transaction(() => {
-    db.prepare('DELETE FROM rfp_forms WHERE tender_id = ?').run(tenderId);
+    db.prepare(`DELETE FROM rfp_forms WHERE tender_id = ? AND ${OWN}`).run(tenderId);
     const ins = db.prepare(`
       INSERT INTO rfp_forms (
-        id, tender_id, form_code, title, source_doc, page_range, target_pack, fidelity, status, raw_excerpt
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        id, tender_id, form_code, title, source_doc, page_range, target_pack, fidelity, status, raw_excerpt, profile_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     for (const f of forms) {
       ins.run(
@@ -52,7 +57,8 @@ export function replaceRfpFormsForTender(
         f.target_pack,
         f.fidelity,
         f.status || (f.fidelity === 'manual' ? 'manual' : 'include'),
-        f.raw_excerpt ?? null
+        f.raw_excerpt ?? null,
+        currentProfileId()
       );
     }
   });
@@ -62,10 +68,12 @@ export function replaceRfpFormsForTender(
 
 export function updateRfpFormStatus(formId: string, status: RfpFormStatus): RfpPrescribedForm | null {
   const res = db
-    .prepare('UPDATE rfp_forms SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?')
+    .prepare(`UPDATE rfp_forms SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND ${OWN}`)
     .run(status, formId);
   if (res.changes === 0) return null;
-  return (db.prepare('SELECT * FROM rfp_forms WHERE id = ?').get(formId) as RfpPrescribedForm | undefined) ?? null;
+  return (
+    (db.prepare(`SELECT * FROM rfp_forms WHERE id = ? AND ${OWN}`).get(formId) as RfpPrescribedForm | undefined) ?? null
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -88,14 +96,18 @@ function parseDraftRow(row: ProposalDraftRow): ProposalDraft {
 
 export function listProposalDrafts(tenderId: string): ProposalDraft[] {
   const rows = db
-    .prepare('SELECT * FROM proposal_drafts WHERE tender_id = ? ORDER BY pack_type ASC, version DESC, created_at DESC')
+    .prepare(
+      `SELECT * FROM proposal_drafts WHERE tender_id = ? AND ${OWN} ORDER BY pack_type ASC, version DESC, created_at DESC`
+    )
     .all(tenderId) as ProposalDraftRow[];
   return rows.map(parseDraftRow);
 }
 
 /** Saved draft documents per tender, for the Proposal Studio list badges. */
 export function countProposalDraftsByTender(): Record<string, number> {
-  const rows = db.prepare('SELECT tender_id, COUNT(*) AS c FROM proposal_drafts GROUP BY tender_id').all() as {
+  const rows = db
+    .prepare(`SELECT tender_id, COUNT(*) AS c FROM proposal_drafts WHERE ${OWN} GROUP BY tender_id`)
+    .all() as {
     tender_id: string;
     c: number;
   }[];
@@ -103,13 +115,14 @@ export function countProposalDraftsByTender(): Record<string, number> {
 }
 
 export function getProposalDraftById(id: string): ProposalDraft | null {
-  const row = db.prepare('SELECT * FROM proposal_drafts WHERE id = ?').get(id) as ProposalDraftRow | undefined;
+  const row = db.prepare(`SELECT * FROM proposal_drafts WHERE id = ? AND ${OWN}`).get(id) as
+    ProposalDraftRow | undefined;
   return row ? parseDraftRow(row) : null;
 }
 
 export function getNextDraftVersion(tenderId: string, packType: ProposalPackType): number {
   const row = db
-    .prepare('SELECT MAX(version) as maxVer FROM proposal_drafts WHERE tender_id = ? AND pack_type = ?')
+    .prepare(`SELECT MAX(version) as maxVer FROM proposal_drafts WHERE tender_id = ? AND pack_type = ? AND ${OWN}`)
     .get(tenderId, packType) as { maxVer: number | null } | undefined;
   return (row?.maxVer ?? 0) + 1;
 }
@@ -133,8 +146,8 @@ export function createProposalDraft(input: {
     `
     INSERT INTO proposal_drafts (
       id, tender_id, pack_type, title, version, status, content_markdown, outline_json,
-      outline_approved, docx_path, working_docx_path, xlsx_path, sha256, is_stale
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+      outline_approved, docx_path, working_docx_path, xlsx_path, sha256, is_stale, profile_id
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
   `
   ).run(
     id,
@@ -149,7 +162,8 @@ export function createProposalDraft(input: {
     toStoredPath(input.docx_path),
     toStoredPath(input.working_docx_path),
     toStoredPath(input.xlsx_path),
-    input.sha256 ?? null
+    input.sha256 ?? null,
+    currentProfileId()
   );
   return getProposalDraftById(id)!;
 }
@@ -194,7 +208,7 @@ export function updateProposalDraft(
         is_stale = ?,
         stale_reason = ?,
         updated_at = CURRENT_TIMESTAMP
-    WHERE id = ?
+    WHERE id = ? AND ${OWN}
   `
   ).run(
     updates.title ?? existing.title,
@@ -219,6 +233,7 @@ export function updateProposalDraft(
   return getProposalDraftById(id);
 }
 
+/** A change to the tender itself (a corrigendum, a re-read) makes every profile's drafts for it stale, not only the active one's. */
 export function markProposalDraftsStale(tenderId: string, reason: string): number {
   const res = db
     .prepare(
@@ -230,7 +245,7 @@ export function markProposalDraftsStale(tenderId: string, reason: string): numbe
 
 /** Removes one draft row (its files are handled by the caller first). Returns true when a row was deleted. */
 export function deleteProposalDraft(id: string): boolean {
-  return db.prepare('DELETE FROM proposal_drafts WHERE id = ?').run(id).changes > 0;
+  return db.prepare(`DELETE FROM proposal_drafts WHERE id = ? AND ${OWN}`).run(id).changes > 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -240,7 +255,7 @@ export function deleteProposalDraft(id: string): boolean {
 export function listProposalSnapshots(tenderId: string): ProposalSnapshot[] {
   const rows = db
     .prepare(
-      'SELECT id, tender_id, submitted_at, files_json FROM proposal_snapshots WHERE tender_id = ? ORDER BY submitted_at DESC'
+      `SELECT id, tender_id, submitted_at, files_json FROM proposal_snapshots WHERE tender_id = ? AND ${OWN} ORDER BY submitted_at DESC`
     )
     .all(tenderId) as Array<{ id: string; tender_id: string; submitted_at: string; files_json: string }>;
   return rows.map(r => {
@@ -257,13 +272,14 @@ export function listProposalSnapshots(tenderId: string): ProposalSnapshot[] {
 export function createProposalSnapshot(tenderId: string, files: ProposalSnapshot['files']): ProposalSnapshot {
   const id = generateRecordId('snap');
   const tx = db.transaction(() => {
-    db.prepare('INSERT INTO proposal_snapshots (id, tender_id, files_json) VALUES (?, ?, ?)').run(
+    db.prepare('INSERT INTO proposal_snapshots (id, tender_id, files_json, profile_id) VALUES (?, ?, ?, ?)').run(
       id,
       tenderId,
-      JSON.stringify(files)
+      JSON.stringify(files),
+      currentProfileId()
     );
     db.prepare(
-      "UPDATE proposal_drafts SET status = 'submitted', updated_at = CURRENT_TIMESTAMP WHERE tender_id = ?"
+      `UPDATE proposal_drafts SET status = 'submitted', updated_at = CURRENT_TIMESTAMP WHERE tender_id = ? AND ${OWN}`
     ).run(tenderId);
   });
   tx();
