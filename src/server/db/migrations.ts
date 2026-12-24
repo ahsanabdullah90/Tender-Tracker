@@ -83,6 +83,19 @@ export function addColumnIfMissing(
   return true;
 }
 
+/** The database was upgraded by a newer copy of the app (UP-9): this one must not touch it. */
+export class NewerDatabaseError extends Error {
+  constructor(
+    readonly current: number,
+    readonly latest: number
+  ) {
+    super(
+      `Database schema version ${current} is newer than supported version ${latest}; refusing to run older code against a newer database schema.`
+    );
+    this.name = 'NewerDatabaseError';
+  }
+}
+
 function validateMigrations(migrations: readonly Migration[]): Migration[] {
   const sorted = [...migrations].sort((a, b) => a.version - b.version);
   const seen = new Set<number>();
@@ -121,11 +134,7 @@ export function runMigrations(database: Database.Database, migrations: readonly 
     throw new Error(`Invalid database schema version ${current}; expected >= 0`);
   }
 
-  if (current > latest) {
-    throw new Error(
-      `Database schema version ${current} is newer than supported version ${latest}; refusing to run older code against a newer database schema.`
-    );
-  }
+  if (current > latest) throw new NewerDatabaseError(current, latest);
 
   if (current === latest) {
     return {
