@@ -89,6 +89,7 @@ C:\Tender_Tracker/
     logs/                   # Last 3 session execution logs, plus removed-tenders.log (every removed tender with its title)
     models/                 # Local HuggingFace MiniLM ONNX model cache
     tessdata/               # Offline Tesseract language traineddata cache
+    layout-snapshots/       # UP-3: the page HTML saved when a portal turns "Layout changed?", one <portal id>.html each
     sessions/               # Per-portal sealed login state: cookies.txt and browser-state.sealed (SEC-10)
     app-profile/            # Isolated Edge/Chrome profile for standalone desktop app window (gitignored)
   data-sample/              # Optional isolated sample data created on demand by npm run seed:sample (gitignored)

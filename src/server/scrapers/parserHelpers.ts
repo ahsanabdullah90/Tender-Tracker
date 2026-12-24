@@ -36,6 +36,8 @@ export interface ScrapeResult {
   pagesAvailable?: number;
   /** The items came from the AI list fallback because the selectors found none (SCR-4). */
   usedAiFallback?: boolean;
+  /** The first listing page as fetched, kept for the drift alarm's snapshot (UP-3); never stored with the tenders. */
+  pageHtml?: string;
 }
 
 export const GENERIC_LINK_LABELS =

@@ -2,6 +2,8 @@ import { recordPortalScanRun } from '../db/index.js';
 import type { PortalScanRun } from '../../shared/portalHealth.js';
 import { reportIgnoredError } from '../../shared/errors.js';
 import type { ScrapeResult } from './parserHelpers.js';
+import { measureCoverage, type ListingCoverage } from '../domain/layoutDrift.js';
+import { checkLayoutDrift } from './layoutDriftCheck.js';
 
 /**
  * Collects one portal scan's numbers while `scanSinglePortal` runs and writes them to
@@ -10,6 +12,8 @@ import type { ScrapeResult } from './parserHelpers.js';
 export class ScanRunLog {
   private readonly startedMs = Date.now();
   private run: Omit<PortalScanRun, 'started_at' | 'finished_at' | 'duration_ms'>;
+  private coverage: ListingCoverage | null = null;
+  private pageHtml: string | undefined;
 
   constructor(portalId: string) {
     this.run = {
@@ -44,10 +48,25 @@ export class ScanRunLog {
     this.run.pages_read = result.pagesScanned || 1;
     this.run.pages_available = result.pagesAvailable ?? null;
     this.run.used_ai_fallback = Boolean(result.usedAiFallback);
+    // Coverage is measured on a clean read only: an AI-fallback read says nothing about the layout.
+    if (!selectorMiss && result.items.length > 0) {
+      this.coverage = measureCoverage(result.items);
+      this.pageHtml = result.pageHtml;
+      this.run.with_date_count = this.coverage.withDate;
+      this.run.with_ref_count = this.coverage.withRef;
+      this.run.with_doc_count = this.coverage.withDoc;
+    }
   }
 
   save(): void {
     const finished = Date.now();
+    if (this.coverage) {
+      try {
+        checkLayoutDrift(this.run.portal_id, this.coverage, this.pageHtml);
+      } catch (err) {
+        reportIgnoredError('scanRunLog.layoutDrift', err);
+      }
+    }
     try {
       recordPortalScanRun({
         ...this.run,

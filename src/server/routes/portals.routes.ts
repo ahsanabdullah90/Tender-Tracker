@@ -20,7 +20,8 @@ import {
   type PortalHealthUpdate,
   savePortalCredentials,
   getPortalAuthCredentials,
-  listPortalScanRuns
+  listPortalScanRuns,
+  clearPortalLayoutChanged
 } from '../db/index.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from '../runtime/context.js';
 import { buildPortalActivity } from '../services/portalWatch.js';
@@ -121,6 +122,13 @@ export function createPortalsRouter(ctx: RuntimeContext = getDefaultRuntimeConte
   // Portal health view: listing activity and one health state per portal.
   router.get('/activity', (_req, res) => {
     res.json({ generatedAt: new Date().toISOString(), portals: buildPortalActivity() });
+  });
+
+  // "Layout changed?" alarm (UP-3): the operator checked the page and accepts it as the new normal.
+  router.post('/:portalId/layout-ack', (req, res) => {
+    if (!getPortalById(req.params.portalId)) return sendError(res, 404, 'Portal not found');
+    clearPortalLayoutChanged(req.params.portalId, { acceptNewLayout: true });
+    res.json({ success: true });
   });
 
   // Scan history for one portal (the 14-day strip on the Portals page).

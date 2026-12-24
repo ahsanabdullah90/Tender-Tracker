@@ -12,6 +12,7 @@ export * from './repositories/tenderSummaryRepo.js';
 export * from './repositories/portalsRepo.js';
 export * from './repositories/portalScanRunsRepo.js';
 export * from './repositories/portalActivityRepo.js';
+export * from './repositories/portalLayoutRepo.js';
 export * from './repositories/tracksRepo.js';
 export { reScoreTendersAgainstTracksAsync } from './repositories/trackRescoreRepo.js';
 export * from './repositories/trackChangesRepo.js';
