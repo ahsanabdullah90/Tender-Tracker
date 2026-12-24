@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T22:45:42Z claim Claude `2026-12-24-2245-claude-merge-lock-for-up-9`: merge lock for UP-9 (branch merge-lock) [main-merge]
 - 2026-12-24T22:45:16Z release Claude `2026-12-24-2237-claude-merging-ex-4b`: merging EX-4b (branch merge-lock)
 - 2026-12-24T22:37:28Z claim Claude `2026-12-24-2237-claude-merging-ex-4b`: merging EX-4b (branch merge-lock) [main-merge]
 - 2026-12-24T22:36:47Z release Claude `2026-12-24-2225-claude-merging-ex-4a2`: merging EX-4a2 (branch merge-lock)
