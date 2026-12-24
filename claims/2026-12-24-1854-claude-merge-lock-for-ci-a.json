@@ -1,0 +1,16 @@
+{
+  "id": "2026-12-24-1854-claude-merge-lock-for-ci-a",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "merge lock for CI-A",
+  "branch": "merge-lock",
+  "worktree": ".worktrees/merge-lock",
+  "areas": [
+    "main-merge"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-24T18:54:44Z",
+  "heartbeatAt": "2026-12-24T18:54:44Z",
+  "link": "",
+  "takenOverFrom": null
+}
