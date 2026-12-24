@@ -1,0 +1,23 @@
+{
+  "id": "2026-12-24-2049-claude-up-10-catch-crashes-log-and-heal",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "UP-10: catch crashes, log and Health line, close DB, exit so tray restarts (stacked on w1/up-1, which is committed and awaiting the Auditor)",
+  "branch": "w1/up-10",
+  "worktree": ".worktrees/w1-up10",
+  "areas": [
+    "server.ts",
+    "scripts/tray-app.ps1",
+    "src/server/runtime/crashGuard.ts",
+    "src/shared/healthReport.ts",
+    "src/server/services/healthReport.ts",
+    "src/client/components/health",
+    "tests/unit/crash-guard.test.ts",
+    "tests/unit/health-report.test.ts"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-24T20:49:41Z",
+  "heartbeatAt": "2026-12-24T20:49:41Z",
+  "link": "",
+  "takenOverFrom": null
+}
