@@ -1,3 +1,5 @@
+import type { FactUnit } from './factTypes.js';
+
 /** Compliance matrix (S1): what an RFP asks for, and how well the proposal and the Firm Vault answer it. */
 
 export const REQUIREMENT_KINDS = ['requirement', 'criterion'] as const;
@@ -23,6 +25,22 @@ export const COVERAGE_STATUS_LABELS: Record<CoverageStatus, string> = {
   missing: 'Missing'
 };
 
+/** How a criterion is scored (EX-1a): counted from facts and proof, or judged on how well it is written. */
+export const SCORING_KINDS = ['counted', 'judged'] as const;
+export type ScoringKind = (typeof SCORING_KINDS)[number];
+
+export const SCORING_LABELS: Record<ScoringKind, string> = { counted: 'Counted', judged: 'Judged' };
+
+/** One marking band such as "5 to 10 years = 3 marks"; either end may be open. */
+export interface MarkingBand {
+  min: number | null;
+  max: number | null;
+  points: number;
+  /** "Over 10" and "less than 5" do not include the number itself. */
+  min_excluded?: boolean;
+  max_excluded?: boolean;
+}
+
 /** One line the RFP asks bidders to meet, or one evaluation criterion, as read from the tender documents. */
 export interface TenderRequirement {
   id: string;
@@ -37,6 +55,18 @@ export interface TenderRequirement {
   /** Where the RFP says it, such as "RFP.pdf p.12". */
   source: string;
   sort_order: number;
+  /** Null until the RFP reading (or the operator) says how the criterion is scored. */
+  scoring: ScoringKind | null;
+  bands: MarkingBand[];
+  /** The unit the bands and per-item rule count in; bands are never compared across units. */
+  score_unit: FactUnit | null;
+  /** "N marks per item, up to M". */
+  per_item_marks: number | null;
+  per_item_cap: number | null;
+  /** Bands the reading gave that could not be read, as written. */
+  bands_unread: string[];
+  /** True when the operator typed the scoring or bands; a later reading keeps them. */
+  scoring_by_hand: boolean;
   /** The operator's own status for the active profile; wins over the computed one. */
   status_override: CoverageStatus | null;
   /** The operator's note for the active profile. */
@@ -92,4 +122,10 @@ export interface RequirementInput {
   mandatory?: boolean;
   points?: number | null;
   source?: string;
+  scoring?: ScoringKind | null;
+  bands?: MarkingBand[];
+  score_unit?: FactUnit | null;
+  per_item_marks?: number | null;
+  per_item_cap?: number | null;
+  bands_unread?: string[];
 }

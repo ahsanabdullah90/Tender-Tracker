@@ -35,6 +35,7 @@ import { VaultReadinessSection } from './vault/VaultReadinessSection';
 import { ProjectsRegisterPanel } from './vault/projects/ProjectsRegisterPanel';
 import { ContentBlocksPanel } from './vault/blocks/ContentBlocksPanel';
 import { PersonnelSection } from './vault/personnel/PersonnelSection';
+import { FactRegisterPanel } from './vault/facts/FactRegisterPanel';
 import { useVaultImport } from './vault/useVaultImport';
 import { ExpiryWarningsBanner, VaultGetStarted, VaultMessageBanner } from './vault/VaultNotices';
 import { inferUploadMimeType } from './vault/uploadMime';
@@ -420,6 +421,7 @@ export function VaultTab({ onWarningsChange }: { onWarningsChange?: (count: numb
 
           {/* 4. Projects register (V1): confirmed past projects */}
           <ProjectsRegisterPanel companies={companies} documents={documents} selectedCompanyId={selectedCompanyId} />
+          <FactRegisterPanel companies={companies} documents={documents} selectedCompanyId={selectedCompanyId} />
           {selectedCompanyId && <PersonnelSection companyId={selectedCompanyId} documents={documents} />}
           {/* 5. Approved text library (S4): reviewed wording the drafting reuses first */}
           <ContentBlocksPanel />

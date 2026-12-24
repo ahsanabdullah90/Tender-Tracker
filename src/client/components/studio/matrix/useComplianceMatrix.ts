@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { ComplianceMatrix, CoverageStatus, RequirementCategory } from '../../../../shared/requirementTypes';
+import type {
+  ComplianceMatrix,
+  CoverageStatus,
+  RequirementCategory,
+  ScoringKind
+} from '../../../../shared/requirementTypes';
 import { asErrorLike } from '../../../../shared/errors.js';
 import { apiJson, apiMutate } from '../../../utils/apiClient';
+import type { ScoreRulesChange } from './CriterionScoring';
 
 export type MatrixBusy = 'read' | 'export' | 'edit' | null;
 
@@ -62,6 +68,20 @@ export function useComplianceMatrix(tenderId: string) {
   const setNote = (id: string, note: string) =>
     run('edit', () => apiMutate(`/api/compliance/requirements/${id}`, 'PATCH', { note }), 'Could not save the note.');
 
+  const setScoring = (id: string, scoring: ScoringKind | null) =>
+    run(
+      'edit',
+      () => apiMutate(`/api/compliance/requirements/${id}`, 'PATCH', { scoring }),
+      'Could not change how this line is scored.'
+    );
+
+  const setRules = (id: string, change: ScoreRulesChange) =>
+    run(
+      'edit',
+      () => apiMutate(`/api/compliance/requirements/${id}`, 'PATCH', change),
+      'Could not save the marking bands.'
+    );
+
   const remove = (id: string) =>
     run('edit', () => apiMutate(`/api/compliance/requirements/${id}`, 'DELETE'), 'Could not delete the line.');
 
@@ -106,5 +126,18 @@ export function useComplianceMatrix(tenderId: string) {
     }
   };
 
-  return { matrix, busy, error, notice, readFromRfp, setStatus, setNote, remove, add, exportExcel };
+  return {
+    matrix,
+    busy,
+    error,
+    notice,
+    readFromRfp,
+    setStatus,
+    setNote,
+    setScoring,
+    setRules,
+    remove,
+    add,
+    exportExcel
+  };
 }

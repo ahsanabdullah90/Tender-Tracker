@@ -45,6 +45,7 @@ export * from './repositories/bidOutcomesRepo.js';
 export * from './repositories/profileAdminRepo.js';
 export * from './repositories/vaultCardMergeRepo.js';
 export * from './repositories/firmProjectsRepo.js';
+export * from './repositories/firmFactsRepo.js';
 export * from './repositories/profileRulesRepo.js';
 export * from './repositories/contentBlocksRepo.js';
 export * from './repositories/proposalsRepo.js';
