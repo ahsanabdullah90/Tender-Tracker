@@ -255,6 +255,20 @@ export const PORTAL_DEFINITIONS: PortalDefinition[] = [
     pagination: { kind: 'api', maxPages: 3, quickMaxPages: 2, deepMaxPages: 5 }
   },
 
+  {
+    id: 'navttc',
+    name: 'NAVTTC Notices and Tenders',
+    category: 'Tech & Skills',
+    tier: 'http',
+    baseUrl: 'https://navttc.gov.pk',
+    tendersUrl: 'https://navttc.gov.pk/notices/',
+    fileCode: 'NAVTTC',
+    description: 'National Vocational and Technical Training Commission: own tender and EOI adverts (trial source)',
+    defaultKeywords: ['training', 'tvet', 'vocational', 'consultancy'],
+    accessMode: 'public',
+    verifiedStatus: 'Trial since 25 Dec 2026, review on 8 Jan 2027'
+  },
+
   // 4. International & Multilateral Agencies
   {
     id: 'ungm',
