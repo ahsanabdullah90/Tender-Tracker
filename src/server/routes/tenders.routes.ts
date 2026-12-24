@@ -16,6 +16,7 @@ import {
   getTenderById,
   tenderExists,
   updateTenderStatus,
+  recordTrackedDelete,
   recordTriageDecision,
   updateTenderNotes,
   updateTenderResultDate,
@@ -48,6 +49,12 @@ import { registerFitTenderRoutes } from './tenderFitRoutes.js';
 import { registerTenderChatRoutes } from './tenderChatRoutes.js';
 import { registerEligibilityRoutes } from './tenderEligibilityRoutes.js';
 import { registerBidControlRoutes } from './tenderBidControlRoutes.js';
+import {
+  outcomeDetailsSchema,
+  outcomeProblem,
+  recordOutcomeOfMove,
+  registerOutcomeRoutes
+} from './tenderOutcomeRoutes.js';
 import { defaultBidFolderSync } from '../services/bidFolderSync.js';
 import { prepareBidWorkspace } from '../services/bidPrepService.js';
 import { seedTenderChecklist } from '../services/bidChecklistService.js';
@@ -78,6 +85,7 @@ const updateStatusSchema = v.object({
   }),
   notes: v.nullish(v.string()),
   pass_reason: v.nullish(v.string({ trim: true, maxLength: 500 })),
+  outcome_details: v.nullish(outcomeDetailsSchema),
   // Optional Inbox context for the Track/Pass decision log; never changes the move itself.
   source: v.optional(v.oneOf(TRIAGE_SOURCES)),
   priority_score: v.nullish(v.number({ min: 0, max: 100 })),
@@ -218,6 +226,7 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
   registerTenderChatRoutes(router);
   registerEligibilityRoutes(router);
   registerBidControlRoutes(router);
+  registerOutcomeRoutes(router);
 
   router.get('/:id', (req, res) => {
     const tender = getTenderById(req.params.id);
@@ -248,6 +257,7 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
     }
     const result = deleteTenders([req.params.id], 'user', { userNote: deleteReason });
     if (result.deletedCount > 0) {
+      recordTrackedDelete(before, deleteReason ?? null);
       void defaultBidFolderSync.onTenderDeleted(before).catch(err => reportIgnoredError('BidFolders', err));
     }
     res.json({ success: true, deleted: result.deletedCount, id: req.params.id });
@@ -257,6 +267,8 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
   router.patch('/:id/status', validateBody(updateStatusSchema), (req, res) => {
     const body = getValidatedBody<InferSchema<typeof updateStatusSchema>>(res, req);
     const { status, notes } = body;
+    const badResult = outcomeProblem(body.outcome_details);
+    if (badResult) return sendError(res, 400, badResult, 'VALIDATION_ERROR');
     const before = getTenderById(req.params.id);
     if (!before) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
     if (isPostSubmissionStatus(before.pipeline_status) && status === 'Passed') {
@@ -276,7 +288,8 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
     );
     if (!success) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
     const after = getTenderById(req.params.id);
-    // Best-effort learning log (Track / Pass / Watch / restore); a logging failure never fails the move.
+    recordOutcomeOfMove(req.params.id, status, body.outcome_details);
+    // Best-effort learning log (Track / Pass / Drop / Watch / restore); a logging failure never fails the move.
     recordTriageDecision(before, status, {
       source: body.source,
       priority_score: body.priority_score,

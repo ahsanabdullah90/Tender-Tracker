@@ -81,7 +81,7 @@ describe('Pass confirm dialog & PipelineArchivePanel pass reason UX', () => {
     });
   });
 
-  it('shows active bid warnings and optional reason for Pipeline bids', async () => {
+  it('shows active bid warnings and needs exactly one reason for Pipeline bids (EX-1b)', async () => {
     const user = userEvent.setup();
     const onConfirmPass = vi.fn().mockResolvedValue(undefined);
     vi.spyOn(global, 'fetch').mockResolvedValue({
@@ -102,11 +102,14 @@ describe('Pass confirm dialog & PipelineArchivePanel pass reason UX', () => {
     expect(screen.getByText('Pass this active bid?')).toBeInTheDocument();
     expect(screen.getByText(/delete its cached files after 2 minutes/i)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Deadline too tight' }));
+    expect(screen.getByRole('button', { name: 'Pass & Remove Files' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Price or value' }));
+    await user.click(screen.getByRole('button', { name: 'Too little time' }));
+    expect(screen.getByRole('button', { name: 'Price or value' })).toHaveAttribute('aria-pressed', 'false');
     await user.click(screen.getByRole('button', { name: 'Pass & Remove Files' }));
 
     await waitFor(() => {
-      expect(onConfirmPass).toHaveBeenCalledWith('t-pass-ui-1', 'Deadline too tight');
+      expect(onConfirmPass).toHaveBeenCalledWith('t-pass-ui-1', 'Too little time');
     });
   });
 

@@ -39,7 +39,8 @@ describe('triage decision log', () => {
     expect(deriveTriageDecision('Watching', 'New Opportunity')).toBe('restore');
     expect(deriveTriageDecision('Passed', 'New Opportunity')).toBe('restore');
     expect(deriveTriageDecision('Under Review', 'Preparing Bid')).toBeNull();
-    expect(deriveTriageDecision('Under Review', 'Passed')).toBeNull();
+    expect(deriveTriageDecision('Under Review', 'Passed')).toBe('drop');
+    expect(deriveTriageDecision('Submitted', 'Won')).toBeNull();
     expect(deriveTriageDecision('Passed', 'Passed')).toBeNull();
   });
 

@@ -1,39 +1,44 @@
 import React from 'react';
-import { AlertCircle, AlertTriangle, CircleX, Trash2 } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Trash2 } from 'lucide-react';
 import { Tender, isInboxTenderStatus, isPostSubmissionStatus, isPreSubmissionStatus } from '../../../shared/types';
 import { Button, Dialog } from '../../ui';
 import { useResetOnChange } from '../../utils/hooks';
 import { asErrorLike } from '../../../shared/errors.js';
-import { DeleteBody, LostBody, PassBody, TenderSummaryCard, useBidFolderStatus } from './confirmDialogBodies';
+import { CLIENT_CANCELLED_REASON } from '../../../shared/triageTypes';
+import { DeleteBody, PassBody, TenderSummaryCard, useBidFolderStatus } from './confirmDialogBodies';
 
-export type TenderConfirmKind = 'pass' | 'lost' | 'delete';
+export type TenderConfirmKind = 'pass' | 'delete';
 
 export interface TenderConfirmDialogProps {
-  /** What the dialog confirms: pass a tender, record a submitted bid as lost, or delete a tender permanently. */
+  /** What the dialog confirms: pass a tender, or delete it permanently. */
   kind: TenderConfirmKind;
   tender: Tender;
   isOpen: boolean;
   onClose: () => void;
-  /** Called with the tender id, and the reason when one was given (pass, and delete of a protected bid). */
+  /** Called with the tender id, and the reason when one was given. */
   onConfirm: (tenderId: string, reason?: string) => Promise<void> | void;
 }
 
 /**
- * The one confirm dialog for removing or closing a tender: Pass (Inbox and Pipeline), Lost (Pipeline) and permanent
- * Delete. They share the tender card, the busy state, the error line and the Cancel / confirm buttons; only the
- * wording, the extra inputs and the confirm rule differ by `kind`.
+ * The one confirm dialog for removing a tender: Pass (Inbox and Pipeline) and permanent Delete. They share the tender
+ * card, the busy state, the error line and the Cancel / confirm buttons; only the wording, the extra inputs and the
+ * confirm rule differ by `kind`. A tracked tender needs a reason to leave the Pipeline either way (EX-1b). Results
+ * are recorded in `BidOutcomeDialog.tsx`.
  */
 export function TenderConfirmDialog({ kind, tender, isOpen, onClose, onConfirm }: TenderConfirmDialogProps) {
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
-  const [presets, setPresets] = React.useState<string[]>([]);
+  const isTracked = isPreSubmissionStatus(tender.pipeline_status);
+  const firstReasons =
+    isTracked && tender.review_reason?.startsWith('corrigendum_cancelled') ? [CLIENT_CANCELLED_REASON] : [];
+  const [presets, setPresets] = React.useState<string[]>(firstReasons);
   const [note, setNote] = React.useState('');
   const [deleteReason, setDeleteReason] = React.useState('');
   const [confirmText, setConfirmText] = React.useState('');
 
   useResetOnChange(`${isOpen}|${tender.id}`, () => {
     setErrorMsg(null);
-    setPresets([]);
+    setPresets(firstReasons);
     setNote('');
     setDeleteReason('');
     setConfirmText('');
@@ -45,7 +50,11 @@ export function TenderConfirmDialog({ kind, tender, isOpen, onClose, onConfirm }
   const isProtectedStage = isPostSubmissionStatus(tender.pipeline_status);
   const trimmedDeleteReason = deleteReason.trim();
   const confirmReady =
-    kind !== 'delete' || !isProtectedStage || (trimmedDeleteReason.length > 0 && confirmText.trim() === 'DELETE');
+    kind === 'pass'
+      ? !isTracked || presets.length > 0
+      : isProtectedStage
+        ? trimmedDeleteReason.length > 0 && confirmText.trim() === 'DELETE'
+        : !isTracked || trimmedDeleteReason.length > 0;
 
   const buildPassReason = (): string | undefined => {
     const parts = [...presets];
@@ -59,8 +68,7 @@ export function TenderConfirmDialog({ kind, tender, isOpen, onClose, onConfirm }
     setIsSubmitting(true);
     setErrorMsg(null);
     try {
-      const reason =
-        kind === 'pass' ? buildPassReason() : kind === 'delete' && isProtectedStage ? trimmedDeleteReason : undefined;
+      const reason = kind === 'pass' ? buildPassReason() : trimmedDeleteReason || undefined;
       await (reason ? onConfirm(tender.id, reason) : onConfirm(tender.id));
       onClose();
     } catch (errCaught) {
@@ -89,13 +97,7 @@ export function TenderConfirmDialog({ kind, tender, isOpen, onClose, onConfirm }
             kind === 'pass' ? 'bg-warn-soft text-warn' : 'bg-danger-soft text-danger'
           }`}
         >
-          {kind === 'pass' ? (
-            <AlertCircle className="h-5 w-5" />
-          ) : kind === 'lost' ? (
-            <CircleX className="h-5 w-5" />
-          ) : (
-            <AlertTriangle className="h-5 w-5" />
-          )}
+          {kind === 'pass' ? <AlertCircle className="h-5 w-5" /> : <AlertTriangle className="h-5 w-5" />}
         </div>
       }
       footer={
@@ -122,22 +124,20 @@ export function TenderConfirmDialog({ kind, tender, isOpen, onClose, onConfirm }
           <PassBody
             tender={tender}
             isActiveBid={isActiveBid}
+            reasonNeeded={isTracked}
             folder={folder}
             presets={presets}
-            onTogglePreset={preset =>
-              setPresets(prev => (prev.includes(preset) ? prev.filter(p => p !== preset) : [...prev, preset]))
-            }
+            onTogglePreset={preset => setPresets(prev => nextReasons(prev, preset, isTracked))}
             note={note}
             onNote={setNote}
             onSubmit={() => void handleConfirm()}
           />
         )}
-        {kind === 'lost' && <LostBody />}
         {kind === 'delete' && (
           <DeleteBody
             tender={tender}
             isProtectedStage={isProtectedStage}
-            isPreSubmissionTracked={isPreSubmissionStatus(tender.pipeline_status)}
+            isPreSubmissionTracked={isTracked}
             reason={deleteReason}
             onReason={setDeleteReason}
             confirmText={confirmText}
@@ -154,36 +154,37 @@ export function TenderConfirmDialog({ kind, tender, isOpen, onClose, onConfirm }
   );
 }
 
+/** A dropped bid gets exactly one reason, so reasons can be counted; an Inbox pass may give several. */
+function nextReasons(current: string[], picked: string, single: boolean): string[] {
+  if (single) return [picked];
+  return current.includes(picked) ? current.filter(p => p !== picked) : [...current, picked];
+}
+
 const ERROR_FALLBACK: Record<TenderConfirmKind, string> = {
   pass: 'Could not pass tender. Please try again.',
-  lost: 'Could not mark the tender as lost. Please try again.',
   delete: 'Failed to delete tender.'
 };
 
-const BUSY_LABEL: Record<TenderConfirmKind, string> = { pass: 'Passing...', lost: 'Saving…', delete: 'Deleting…' };
+const BUSY_LABEL: Record<TenderConfirmKind, string> = { pass: 'Passing...', delete: 'Deleting…' };
 
 function titleFor(kind: TenderConfirmKind, isActiveBid: boolean): string {
-  if (kind === 'lost') return 'Mark this bid as lost?';
   if (kind === 'delete') return 'Delete this tender permanently?';
   return isActiveBid ? 'Pass this active bid?' : 'Pass this tender?';
 }
 
 function subtitleFor(kind: TenderConfirmKind, tender: Tender, isActiveBid: boolean): string {
   if (kind === 'delete') return 'This action cannot be undone.';
-  if (kind === 'lost') return `Currently in ${tender.pipeline_status}`;
   return isActiveBid
     ? `Currently tracked in ${tender.pipeline_status}`
     : 'Add an optional reason so you remember why this was passed';
 }
 
 function cancelLabelFor(kind: TenderConfirmKind, isActiveBid: boolean): string {
-  if (kind === 'lost') return 'Keep as is';
   if (kind === 'delete') return 'Cancel';
   return isActiveBid ? 'Keep tracking' : 'Cancel';
 }
 
 function confirmLabelFor(kind: TenderConfirmKind, isActiveBid: boolean): string {
-  if (kind === 'lost') return 'Mark as lost';
   if (kind === 'delete') return 'Delete permanently';
   return isActiveBid ? 'Pass & Remove Files' : 'Pass tender';
 }

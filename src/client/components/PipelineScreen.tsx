@@ -8,6 +8,7 @@ import {
   isPostSubmissionStatus
 } from '../../shared/types';
 import type { TriageContext } from '../../shared/triageTypes';
+import { isBidOutcome, type BidOutcomeStatus } from '../../shared/bidOutcome';
 import { DEFAULT_USD_TO_PKR_RATE, formatPkrCompact } from '../utils/format';
 import { apiMutate } from '../utils/apiClient';
 import {
@@ -26,6 +27,7 @@ import { WEEK_LABEL } from '../utils/deadlineWindows';
 import { useTick } from '../utils/hooks';
 import { Detail } from './inbox';
 import { readMutationError } from './inbox/tenderActions';
+import { BidOutcomeDialog } from './pipeline/BidOutcomeDialog';
 import { TenderConfirmDialog } from './pipeline/TenderConfirmDialog';
 import { useLatestRef, useResetOnChange } from '../utils/hooks';
 import { PipelineArchivePanel } from './pipeline/PipelineArchivePanel';
@@ -76,7 +78,7 @@ export function PipelineScreen(props: PipelineScreenProps) {
   const [openId, setOpenId] = useState<string | null>(props.focusId ?? null);
   const [showArchive, setShowArchive] = useState(false);
   const [passTarget, setPassTarget] = useState<Tender | null>(null);
-  const [lostTarget, setLostTarget] = useState<Tender | null>(null);
+  const [resultTarget, setResultTarget] = useState<{ tender: Tender; outcome: BidOutcomeStatus | null } | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Tender | null>(null);
   const [updatingStatus, setUpdatingStatus] = useState(false);
 
@@ -137,7 +139,7 @@ export function PipelineScreen(props: PipelineScreenProps) {
     }
   };
 
-  /** Every board move (drag, Move to… menu, Alt+Arrow): Pass and Lost ask first. */
+  /** Every board move (drag, Move to… menu, Alt+Arrow): Pass, Won, Lost and Cancelled ask first. */
   const moveTender = (tender: Tender, status: OpportunityStatus) => {
     if (status === tender.pipeline_status) return;
     if (status === 'Passed' && isPostSubmissionStatus(tender.pipeline_status)) {
@@ -148,7 +150,7 @@ export function PipelineScreen(props: PipelineScreenProps) {
       return;
     }
     if (status === 'Passed') setPassTarget(tender);
-    else if (status === 'Lost') setLostTarget(tender);
+    else if (isBidOutcome(status)) setResultTarget({ tender, outcome: status });
     else void handleStatusChange(tender.id, status);
   };
 
@@ -159,6 +161,7 @@ export function PipelineScreen(props: PipelineScreenProps) {
     [moveTenderRef]
   );
   const openCard = useCallback((tender: Tender) => setOpenId(tender.id), []);
+  const recordResult = useCallback((tender: Tender) => setResultTarget({ tender, outcome: null }), []);
   const requestDeleteCard = useCallback((tender: Tender) => setDeleteTarget(tender), []);
 
   // A new focus request (Today, command palette) opens that card.
@@ -191,8 +194,8 @@ export function PipelineScreen(props: PipelineScreenProps) {
           aria-pressed={open.pipeline_status === s.status}
           disabled={updatingStatus}
           onClick={() =>
-            s.status === 'Lost' && open.pipeline_status !== 'Lost'
-              ? setLostTarget(open)
+            isBidOutcome(s.status) && open.pipeline_status !== s.status
+              ? setResultTarget({ tender: open, outcome: s.status })
               : void handleStatusChange(open.id, s.status)
           }
         >
@@ -336,6 +339,7 @@ export function PipelineScreen(props: PipelineScreenProps) {
           onOpen={openCard}
           onMove={moveCard}
           onDelete={requestDeleteCard}
+          onRecordResult={recordResult}
           dragId={dragId}
           setDragId={setDragId}
         />
@@ -399,18 +403,16 @@ export function PipelineScreen(props: PipelineScreenProps) {
         />
       )}
 
-      {lostTarget && (
-        <TenderConfirmDialog
-          kind="lost"
-          key={lostTarget.id}
-          tender={lostTarget}
-          isOpen={Boolean(lostTarget)}
-          onClose={() => setLostTarget(null)}
-          onConfirm={async tenderId => {
-            const target = lostTarget;
-            await props.onStatusChange(tenderId, 'Lost');
-            setLostTarget(null);
-            announceMove(target, target.pipeline_status, 'Lost');
+      {resultTarget && (
+        <BidOutcomeDialog
+          key={resultTarget.tender.id}
+          tender={resultTarget.tender}
+          initialOutcome={resultTarget.outcome}
+          onClose={() => setResultTarget(null)}
+          onConfirm={async (outcome, details) => {
+            const target = resultTarget.tender;
+            await props.onStatusChange(target.id, outcome, { outcome_details: details });
+            announceMove(target, target.pipeline_status, outcome);
           }}
         />
       )}

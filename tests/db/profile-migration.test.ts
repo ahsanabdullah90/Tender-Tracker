@@ -54,7 +54,7 @@ describe('Profiles data migration (v31)', () => {
   it('copies every tender into Profile 1 and the per-profile settings to profile keys', () => {
     const database = v30Db();
     const result = runMigrations(database, SCHEMA_MIGRATIONS);
-    expect(result.applied.map(a => a.version)).toEqual([31, 32, 33, 34, 35, 36, 37, 38]);
+    expect(result.applied.map(a => a.version)).toEqual([31, 32, 33, 34, 35, 36, 37, 38, 39, 40]);
     const rows = database
       .prepare(
         'SELECT tender_id, stage, is_starred, notes, viewed, fit_score, fit_review FROM tender_profile_state ORDER BY tender_id'

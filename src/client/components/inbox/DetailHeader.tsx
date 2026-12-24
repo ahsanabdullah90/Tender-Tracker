@@ -19,6 +19,7 @@ import { isReviewTender } from '../../../shared/tenderFit';
 import { isSafeHttpUrl } from '../../../shared/documentUtils';
 import { Button, Chip, MenuButton, useToast } from '../../ui';
 import { copyTextBestEffort, notifyEpadsOpen, resolvePortalLaunchUrl } from '../../utils/portalLinks';
+import { BidOutcomeLine } from '../pipeline/BidOutcomeLine';
 import { BidFolderButton } from './BidFolderButton';
 import { DocStateLine } from './DocStateLine';
 import { EligibilityChip } from './EligibilityInfo';
@@ -207,6 +208,7 @@ export function DetailHeader({
         {onSetResultDate && isPostSubmissionStatus(tender.pipeline_status) && (
           <ResultDateField value={tender.result_expected_date?.slice(0, 10) ?? ''} onSave={onSetResultDate} />
         )}
+        <BidOutcomeLine tender={tender} />
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">

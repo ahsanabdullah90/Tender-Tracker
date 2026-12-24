@@ -179,6 +179,7 @@ export async function scrapePortal(
 
   const result = parsePortalHtml(html, portal);
   result.items = sanitizeScrapedItems(result.items, portal);
+  result.pageHtml = html;
 
   // Rule 2: Non-Destructive Redirect Handling — only update in-memory URL if redirect target is valid and yielded tenders
   if (redirectedUrl && result.items.length > 0 && isValidHealedTendersUrl(redirectedUrl, portal)) {
