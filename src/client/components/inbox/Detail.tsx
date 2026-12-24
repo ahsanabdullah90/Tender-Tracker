@@ -10,7 +10,7 @@ import { Tabs } from '../../ui';
 import { apiMutate } from '../../utils/apiClient';
 import { useLatestRef } from '../../utils/hooks';
 import { asList } from '../../utils/format';
-import { DeleteTenderModal } from './DeleteTenderModal';
+import { TenderConfirmDialog } from '../pipeline/TenderConfirmDialog';
 import { deadlineProvenance, getTenderDocProcessingState, hasAutoFetchableDocuments } from './detailHelpers';
 import { DetailHeader } from './DetailHeader';
 import { ComplianceGapSection } from './ComplianceGapSection';
@@ -440,11 +440,12 @@ export function Detail({
           />
         )}
       </div>
-      <DeleteTenderModal
+      <TenderConfirmDialog
+        kind="delete"
         tender={currentTender}
         isOpen={deleteModalOpen}
         onClose={() => setDeleteModalOpen(false)}
-        onConfirmDelete={confirmDeleteTender}
+        onConfirm={confirmDeleteTender}
       />
     </div>
   );

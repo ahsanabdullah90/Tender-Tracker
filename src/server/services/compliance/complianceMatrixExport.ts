@@ -14,7 +14,7 @@ import { resolveTeamContext, writeBufferAtomically } from '../proposal/proposalS
 import { buildComplianceMatrix } from './complianceMatrixService.js';
 
 /** The matrix as an Excel workbook: a Matrix sheet (one line per requirement) and a Summary sheet. */
-export function buildComplianceMatrixWorkbook(
+function buildComplianceMatrixWorkbook(
   matrix: ComplianceMatrix,
   tender: { title: string; reference_no?: string | null },
   bidder: string

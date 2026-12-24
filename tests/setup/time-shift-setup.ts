@@ -4,10 +4,12 @@
  *
  * Run with `npm run test:timesweep -- 30` (any number of days, default 30). It shifts
  *  - JavaScript `Date` (and `Date.now()`), and
+ *  - the modification time `fs.statSync` reports (files written during the run are real-time, not shifted), and
  *  - SQLite's `'now'` (rewritten to `'now','+N days'` in every prepared statement), which a Vitest fake clock
  *    never reaches.
  * `CURRENT_TIMESTAMP` defaults are shifted the same way, so rows the code inserts agree with the shifted `'now'`.
  */
+import fs from 'fs';
 import Database from 'better-sqlite3';
 
 const days = Number(process.env.TT_TIME_SHIFT_DAYS ?? '30');
@@ -25,6 +27,19 @@ if (Number.isFinite(days) && days !== 0) {
     }
   }
   (globalThis as { Date: DateConstructor }).Date = ShiftedDate as unknown as DateConstructor;
+
+  // File times are real while `Date.now()` is shifted, so a file written a moment ago would look `days` old to code
+  // that ages files by modification time (the 90-day safety copy rule). Report modification times shifted too.
+  const realStatSync = fs.statSync;
+  (fs as unknown as { statSync: unknown }).statSync = (...args: unknown[]) => {
+    const stats = (realStatSync as (...a: unknown[]) => fs.Stats | undefined)(...args);
+    if (stats && typeof stats.mtimeMs === 'number') {
+      const mtimeMs = stats.mtimeMs + shiftMs;
+      Object.defineProperty(stats, 'mtimeMs', { value: mtimeMs, configurable: true, writable: true });
+      Object.defineProperty(stats, 'mtime', { value: new RealDate(mtimeMs), configurable: true, writable: true });
+    }
+    return stats;
+  };
 
   // CURRENT_TIMESTAMP (column defaults and updates) becomes datetime('now'), then every 'now' gets the shift.
   const rewrite = (sql: string): string =>

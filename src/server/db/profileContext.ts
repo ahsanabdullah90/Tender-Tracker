@@ -11,7 +11,8 @@ import { DEFAULT_PROFILE_ID } from '../../shared/profiles.js';
 const store = new AsyncLocalStorage<string>();
 /** Set inside 'runWithoutProfile': the work is shared on purpose, so using the fallback there is expected. */
 const sharedWork = new AsyncLocalStorage<true>();
-let fallbackProfileId = DEFAULT_PROFILE_ID;
+/** The profile used when no `runWithProfile` is active (always the default profile). */
+const fallbackProfileId = DEFAULT_PROFILE_ID;
 
 /**
  * Tells the fallback check (P2A-4) how to find out whether more than one profile exists; set by `initDatabase`. The
@@ -68,11 +69,6 @@ export function runWithProfile<T>(profileId: string, fn: () => T): T {
  */
 export function runWithoutProfile<T>(fn: () => T): T {
   return store.exit(() => sharedWork.run(true, fn));
-}
-
-/** The profile used when no `runWithProfile` is active. Only the default profile may be used while one profile exists. */
-export function setFallbackProfileId(profileId: string): void {
-  fallbackProfileId = profileId;
 }
 
 /** Makes `active_profile()` available in SQL on this connection. Safe to call again. */
