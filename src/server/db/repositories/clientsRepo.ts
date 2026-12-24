@@ -51,22 +51,28 @@ export function setClientQuietDays(days: number): number {
   return clamped;
 }
 
+/** Marks a client as changed by the operator, so OneDrive sync counts the change. */
+function touchClient(id: number): void {
+  db.prepare('UPDATE clients SET updated_at = CURRENT_TIMESTAMP WHERE id = ?').run(id);
+}
+
 /**
  * Adds every organisation that was ever tracked, submitted or dropped after tracking (in this profile) to the
  * list, and pre-fills each unreviewed client's sources with the portals its tenders were found on (unconfirmed).
- * Safe to call again: it only adds. Returns the number of new clients.
+ * The decision log keeps the organisation of a tender that has since been deleted. Safe to call again: it only
+ * adds, and a removed client stays removed. Returns the number of new clients.
  */
 export function seedClients(): number {
   const profileId = currentProfileId();
   syncAgencyNames();
   const orgs = db
     .prepare(
-      `SELECT DISTINCT t.organization AS organization FROM tenders_ps t
-       WHERE t.organization IS NOT NULL AND TRIM(t.organization) != '' AND t.organization != @none
-         AND (t.pipeline_status IN ${TRACKED_SQL}
-           OR EXISTS (SELECT 1 FROM triage_decisions d WHERE d.tender_id = t.id AND d.profile_id = @profile
-                AND d.undone_at IS NULL AND (d.decision = 'track'
-                  OR (d.decision = 'pass' AND d.previous_status IN ${TRACKED_SQL}))))`
+      `SELECT organization FROM tenders_ps
+       WHERE organization IS NOT NULL AND TRIM(organization) NOT IN ('', @none) AND pipeline_status IN ${TRACKED_SQL}
+       UNION
+       SELECT organization FROM triage_decisions
+       WHERE organization IS NOT NULL AND TRIM(organization) NOT IN ('', @none) AND profile_id = @profile
+         AND undone_at IS NULL AND decision IN ('track', 'drop')`
     )
     .all({ none: NOT_NAMED, profile: profileId }) as { organization: string }[];
   const insert = db.prepare('INSERT OR IGNORE INTO clients (profile_id, name, name_key) VALUES (?, ?, ?)');
@@ -84,13 +90,16 @@ export function seedClients(): number {
        JOIN agency_names a ON a.norm = c.name_key
        JOIN tenders_ps t ON t.organization = a.organization
        JOIN portal_health ph ON ph.portal_id = t.portal_id
-       WHERE c.profile_id = ? AND c.newspaper_only = 0 AND c.sources_reviewed = 0 AND t.portal_id != 'manual'`
+       WHERE c.profile_id = ? AND c.removed = 0 AND c.newspaper_only = 0 AND c.sources_reviewed = 0 AND t.portal_id != 'manual'`
     ).run(profileId);
   })();
   return added;
 }
 
-/** Listings per client key: tenders in this profile and filtered-out listings, with the newest first-seen time. */
+/**
+ * Listings per client key: tenders in this profile and filtered-out listings, with the newest first-seen time.
+ * A tender typed in by hand counts as a tender but not as hearing from the client: no source sent it.
+ */
 function listingStats(): Map<string, { count: number; lastMs: number; lastAt: string | null }> {
   const stats = new Map<string, { count: number; lastMs: number; lastAt: string | null }>();
   const add = (org: string, n: number, at: string | null) => {
@@ -107,8 +116,8 @@ function listingStats(): Map<string, { count: number; lastMs: number; lastAt: st
   };
   for (const r of db
     .prepare(
-      `SELECT organization, COUNT(*) AS n, MAX(created_at) AS last FROM tenders_ps
-       WHERE organization IS NOT NULL GROUP BY organization`
+      `SELECT organization, COUNT(*) AS n, MAX(CASE WHEN portal_id != 'manual' THEN created_at END) AS last
+       FROM tenders_ps WHERE organization IS NOT NULL GROUP BY organization`
     )
     .all() as { organization: string; n: number; last: string | null }[])
     add(r.organization, r.n, r.last);
@@ -125,7 +134,9 @@ function listingStats(): Map<string, { count: number; lastMs: number; lastAt: st
 export function listClients(nowMs: number = Date.now()): Client[] {
   const profileId = currentProfileId();
   const clients = db
-    .prepare('SELECT id, name, name_key, newspaper_only FROM clients WHERE profile_id = ? ORDER BY name COLLATE NOCASE')
+    .prepare(
+      'SELECT id, name, name_key, newspaper_only FROM clients WHERE profile_id = ? AND removed = 0 ORDER BY name COLLATE NOCASE'
+    )
     .all(profileId) as ClientRow[];
   const sources = db
     .prepare(
@@ -176,8 +187,7 @@ function sourceKey(s: ClientSourceInput): { portal: string | null; url: string |
 
 /** Saves the operator's answer for one client: its sources (all confirmed) and whether it is newspaper only. */
 export function updateClient(id: number, input: { newspaperOnly: boolean; sources: ClientSourceInput[] }): boolean {
-  const own = db.prepare('SELECT id FROM clients WHERE id = ? AND profile_id = ?').get(id, currentProfileId());
-  if (!own) return false;
+  if (!ownClient(id)) return false;
   const insert = db.prepare(
     'INSERT OR IGNORE INTO client_sources (client_id, kind, portal_id, url, confirmed) VALUES (?, ?, ?, ?, 1)'
   );
@@ -191,8 +201,53 @@ export function updateClient(id: number, input: { newspaperOnly: boolean; source
       input.newspaperOnly ? 1 : 0,
       id
     );
+    touchClient(id);
   })();
   return true;
+}
+
+function ownClient(id: number): boolean {
+  return Boolean(
+    db.prepare('SELECT 1 FROM clients WHERE id = ? AND profile_id = ? AND removed = 0').get(id, currentProfileId())
+  );
+}
+
+/** Takes a client off the list for good (its tenders stay). Seeding does not add it back. */
+export function removeClient(id: number): boolean {
+  if (!ownClient(id)) return false;
+  db.transaction(() => {
+    db.prepare('DELETE FROM client_sources WHERE client_id = ?').run(id);
+    db.prepare('UPDATE clients SET removed = 1, newspaper_only = 0 WHERE id = ?').run(id);
+    touchClient(id);
+  })();
+  return true;
+}
+
+/** Confirms the suggested sources of every client that has no confirmed one yet. Returns how many clients. */
+export function confirmSuggestedSources(): number {
+  const profileId = currentProfileId();
+  const ids = (
+    db
+      .prepare(
+        `SELECT c.id FROM clients c WHERE c.profile_id = ? AND c.removed = 0 AND c.newspaper_only = 0
+           AND EXISTS (SELECT 1 FROM client_sources s WHERE s.client_id = c.id)
+           AND NOT EXISTS (SELECT 1 FROM client_sources s WHERE s.client_id = c.id AND s.confirmed = 1)`
+      )
+      .all(profileId) as { id: number }[]
+  ).map(r => r.id);
+  db.transaction(() => {
+    for (const id of ids) {
+      db.prepare('UPDATE client_sources SET confirmed = 1 WHERE client_id = ?').run(id);
+      db.prepare('UPDATE clients SET sources_reviewed = 1 WHERE id = ?').run(id);
+      touchClient(id);
+    }
+  })();
+  return ids.length;
+}
+
+/** Duplicate merge: each profile's found-via answer moves to the kept copy, unless that copy has its own. */
+export function moveFoundVia(winnerId: string, duplicateId: string): void {
+  db.prepare('UPDATE OR IGNORE tender_found_via SET tender_id = ? WHERE tender_id = ?').run(winnerId, duplicateId);
 }
 
 function ensureClientForTender(tenderId: string): number | null {
@@ -237,6 +292,12 @@ export function saveFoundVia(
     );
     const clientId = ensureClientForTender(tenderId);
     if (!clientId) return;
+    // The operator is telling us about this client, so a removed one comes back.
+    db.prepare('UPDATE clients SET removed = 0 WHERE id = ?').run(clientId);
+    touchClient(clientId);
+    if ((input.answer === 'portal' && input.portalId) || (input.answer === 'own_site' && input.url)) {
+      db.prepare('UPDATE clients SET newspaper_only = 0 WHERE id = ?').run(clientId);
+    }
     if (input.answer === 'portal' && input.portalId) {
       db.prepare(
         `INSERT OR IGNORE INTO client_sources (client_id, kind, portal_id, confirmed) VALUES (?, 'portal', ?, 0)`
@@ -255,29 +316,33 @@ export function saveFoundVia(
     } else if (input.answer === 'newspaper') {
       db.prepare(
         `UPDATE clients SET newspaper_only = 1 WHERE id = ?
-           AND NOT EXISTS (SELECT 1 FROM client_sources WHERE client_id = clients.id AND confirmed = 1)`
+           AND NOT EXISTS (SELECT 1 FROM client_sources WHERE client_id = clients.id)`
       ).run(clientId);
     }
   })();
   return true;
 }
 
-/** Tracked tenders whose client has no confirmed source and that have no answer yet: the prompts to show. */
+/**
+ * The prompts to show: tracked tenders with no answer yet that were added by hand, or whose client has no source at
+ * all. A tender a scan found needs no question: the app knows where it came from.
+ */
 export function listFoundViaPrompts(clients: readonly Client[] = listClients()): FoundViaPrompt[] {
-  const missing = new Map(clients.filter(c => c.coverage !== 'covered').map(c => [normalizeAgencyName(c.name), c]));
-  if (missing.size === 0) return [];
+  const byKey = new Map(clients.map(c => [normalizeAgencyName(c.name), c]));
+  if (byKey.size === 0) return [];
   const rows = db
     .prepare(
-      `SELECT t.id, t.title, t.organization FROM tenders_ps t
+      `SELECT t.id, t.title, t.organization, t.portal_id FROM tenders_ps t
        WHERE t.pipeline_status IN ${TRACKED_SQL} AND t.organization IS NOT NULL
          AND NOT EXISTS (SELECT 1 FROM tender_found_via f WHERE f.tender_id = t.id AND f.profile_id = ?)
        ORDER BY t.updated_at DESC`
     )
-    .all(currentProfileId()) as { id: string; title: string; organization: string }[];
+    .all(currentProfileId()) as { id: string; title: string; organization: string; portal_id: string }[];
   const prompts: FoundViaPrompt[] = [];
   for (const r of rows) {
-    const c = missing.get(normalizeAgencyName(r.organization));
-    if (c) prompts.push({ tender_id: r.id, title: r.title, client_id: c.id, client: c.name });
+    const c = byKey.get(normalizeAgencyName(r.organization));
+    if (c && (r.portal_id === 'manual' || c.coverage === 'missing'))
+      prompts.push({ tender_id: r.id, title: r.title, client_id: c.id, client: c.name });
   }
   return prompts;
 }

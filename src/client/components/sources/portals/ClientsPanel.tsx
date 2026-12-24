@@ -11,13 +11,14 @@ import { FoundViaForm } from './FoundViaForm';
  * quiet, and the tracked tenders still waiting for a "where did you find it?" answer.
  */
 export function ClientsPanel({ portals }: { portals: PortalHealth[] }) {
-  const { data, error, saveClient, saveFoundVia, saveQuietDays } = useClients(true);
+  const { data, error, saveClient, saveFoundVia, saveQuietDays, removeClient, confirmSuggested } = useClients(true);
   const [days, setDays] = useState<string | null>(null);
   const [answering, setAnswering] = useState<string | null>(null);
 
   if (!data) return error ? <p className="text-sm text-danger">{error}</p> : null;
   const options = portals.map(p => ({ portal_id: p.portal_id, portal_name: p.portal_name }));
   const open = data.clients.length - data.summary.covered;
+  const suggested = data.clients.filter(c => c.coverage === 'suggested').length;
 
   return (
     <section aria-labelledby="clients-heading" className="space-y-2" data-testid="clients-panel">
@@ -33,6 +34,11 @@ export function ClientsPanel({ portals }: { portals: PortalHealth[] }) {
             </span>{' '}
             {open > 0 ? `${open} still to set.` : 'All set.'}
           </span>
+          {suggested > 0 && (
+            <Button size="sm" onClick={() => void confirmSuggested()}>
+              Confirm all suggested ({suggested})
+            </Button>
+          )}
           <label className="ml-auto flex items-center gap-2 text-xs">
             Quiet after
             <input
@@ -96,6 +102,7 @@ export function ClientsPanel({ portals }: { portals: PortalHealth[] }) {
                   client={c}
                   portals={options}
                   onSave={saveClient}
+                  onRemove={removeClient}
                 />
               ))}
           </ul>

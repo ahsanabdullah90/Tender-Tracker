@@ -2,9 +2,11 @@ import { Router } from 'express';
 import { getValidatedBody, sendError, v, validateBody, type InferSchema, type Schema } from './routeUtils.js';
 import {
   getPortalById,
+  confirmSuggestedSources,
   getClientQuietDays,
   listClients,
   listFoundViaPrompts,
+  removeClient,
   saveFoundVia,
   seedClients,
   setClientQuietDays,
@@ -62,6 +64,18 @@ export function createClientsRouter(): Router {
   router.put('/quiet-days', validateBody(quietDaysSchema), (_req, res) => {
     const body = getValidatedBody<InferSchema<typeof quietDaysSchema>>(res);
     res.json({ success: true, quietDays: setClientQuietDays(body.days) });
+  });
+
+  router.post('/confirm-suggested', (_req, res) => {
+    const confirmed = confirmSuggestedSources();
+    res.json({ success: true, confirmed, ...buildClientsResponse() });
+  });
+
+  router.delete('/:clientId', (req, res) => {
+    const id = Number(req.params.clientId);
+    if (!Number.isInteger(id)) return sendError(res, 400, 'Invalid client id.', 'VALIDATION_ERROR');
+    if (!removeClient(id)) return sendError(res, 404, 'Client not found.', 'NOT_FOUND');
+    res.json({ success: true, ...buildClientsResponse() });
   });
 
   // The operator's answer for a tender: where was it found? Also teaches the client list.

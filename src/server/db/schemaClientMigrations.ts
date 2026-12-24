@@ -1,6 +1,6 @@
 import type { Migration } from './migrations.js';
 
-/** Schema migration v40 (EX-4a): the per-profile client list, its sources and the "where did you find it?" log. */
+/** Schema migration v41 (EX-4a): the per-profile client list, its sources and the "where did you find it?" log. */
 export const CLIENT_MIGRATIONS: readonly Migration[] = [
   {
     version: 41,
@@ -14,7 +14,9 @@ export const CLIENT_MIGRATIONS: readonly Migration[] = [
           name_key TEXT NOT NULL,
           newspaper_only INTEGER NOT NULL DEFAULT 0,
           sources_reviewed INTEGER NOT NULL DEFAULT 0,
+          removed INTEGER NOT NULL DEFAULT 0,
           created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+          updated_at TEXT,
           UNIQUE (profile_id, name_key)
         );
         CREATE TABLE IF NOT EXISTS client_sources (

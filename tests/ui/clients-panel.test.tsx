@@ -84,6 +84,8 @@ describe('Clients panel (EX-4a)', () => {
     const prompts = await screen.findByTestId('found-via-prompts');
     expect(prompts).toHaveTextContent('Where did you find Supply of laptops (New Org)?');
     await user.click(within(prompts).getByRole('button', { name: 'Answer' }));
+    expect(within(prompts).getByRole('button', { name: 'Save answer' })).toBeDisabled(); // nothing chosen yet
+    await user.selectOptions(within(prompts).getByRole('combobox', { name: 'Where did you find it?' }), 'newspaper');
     await user.click(within(prompts).getByRole('button', { name: 'Save answer' }));
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(
@@ -95,6 +97,26 @@ describe('Clients panel (EX-4a)', () => {
       )
     );
     await waitFor(() => expect(screen.queryByTestId('found-via-prompts')).toBeNull());
+  });
+
+  it('confirms all suggested sources, and removes a client after a second press', async () => {
+    const user = userEvent.setup();
+    render(<ClientsPanel portals={portals} />);
+    await user.click(await screen.findByRole('button', { name: 'Confirm all suggested (1)' }));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/clients/confirm-suggested',
+        expect.objectContaining({ method: 'POST' })
+      )
+    );
+    const row = screen.getByTestId('client-2');
+    await user.click(within(row).getByRole('button', { name: 'Set source' }));
+    await user.click(within(row).getByRole('button', { name: 'Remove client' }));
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/clients/2', expect.objectContaining({ method: 'DELETE' }));
+    await user.click(within(row).getByRole('button', { name: 'Confirm remove' }));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith('/api/clients/2', expect.objectContaining({ method: 'DELETE' }))
+    );
   });
 
   it('changes the quiet-days setting', async () => {

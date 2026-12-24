@@ -79,6 +79,16 @@ describe('UP-2: health report rules', () => {
     expect(healthNoticeLine(report)).toBeNull();
   });
 
+  it('shows quiet clients amber, never red, and only when the client list is given (EX-4a)', () => {
+    expect(deriveHealthReport(facts({})).sections.map(s => s.id)).not.toContain('clients');
+    expect(tone('clients', { clients: { total: 0, quiet: [] } })).toBe('muted');
+    expect(tone('clients', { clients: { total: 3, quiet: [] } })).toBe('ok');
+    const report = deriveHealthReport(facts({ clients: { total: 3, quiet: ['Quiet Org'] } }));
+    expect(report.sections.find(s => s.id === 'clients')).toMatchObject({ tone: 'warn' });
+    expect(report.sections.find(s => s.id === 'clients')!.line).toContain('Quiet Org');
+    expect(healthNoticeLine(report)).toBeNull();
+  });
+
   it('turns a statutory board red only after a day without a good scan', () => {
     const others = portal('ok', 'healthy', 'ok', ago(1));
     expect(tone('portals', { portals: [others, portal('kppra', 'blocked', 'danger', ago(23))] })).toBe('warn');

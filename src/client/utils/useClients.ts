@@ -36,7 +36,7 @@ export function useClients(enabled = true) {
     };
   }, [enabled]);
 
-  const run = useCallback(async (url: string, method: 'POST' | 'PUT', body: unknown) => {
+  const run = useCallback(async (url: string, method: 'POST' | 'PUT' | 'DELETE', body?: unknown) => {
     setError(null);
     try {
       const res = await apiMutate<ClientsResponse>(url, method, body);
@@ -54,6 +54,8 @@ export function useClients(enabled = true) {
     saveClient: (id: number, newspaperOnly: boolean, sources: ClientSourceInput[]) =>
       run(`/api/clients/${id}`, 'PUT', { newspaper_only: newspaperOnly, sources }),
     saveFoundVia: (input: FoundViaInput) => run('/api/clients/found-via', 'POST', input),
+    removeClient: (id: number) => run(`/api/clients/${id}`, 'DELETE'),
+    confirmSuggested: () => run('/api/clients/confirm-suggested', 'POST'),
     saveQuietDays: async (days: number) => {
       const ok = await run('/api/clients/quiet-days', 'PUT', { days });
       if (ok) setData(prev => (prev ? { ...prev, quietDays: days } : prev));

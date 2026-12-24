@@ -20,13 +20,16 @@ function toDrafts(client: Client): Draft[] {
 export function ClientRow({
   client,
   portals,
-  onSave
+  onSave,
+  onRemove
 }: {
   client: Client;
   portals: PortalOption[];
   onSave: (id: number, newspaperOnly: boolean, sources: ClientSourceInput[]) => Promise<boolean>;
+  onRemove: (id: number) => Promise<boolean>;
 }) {
   const [editing, setEditing] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [newspaperOnly, setNewspaperOnly] = useState(client.newspaperOnly);
   const [drafts, setDrafts] = useState<Draft[]>(() => toDrafts(client));
   const [busy, setBusy] = useState(false);
@@ -37,6 +40,7 @@ export function ClientRow({
   const open = () => {
     setNewspaperOnly(client.newspaperOnly);
     setDrafts(toDrafts(client));
+    setRemoving(false);
     setEditing(true);
   };
   const save = async () => {
@@ -136,6 +140,15 @@ export function ClientRow({
             </Button>
           )}
           <div className="flex justify-end gap-2">
+            {/* Two presses: the first arms it, so a slip does not take a client off the list. */}
+            <Button
+              size="sm"
+              variant="danger"
+              className="mr-auto"
+              onClick={() => (removing ? void onRemove(client.id) : setRemoving(true))}
+            >
+              {removing ? 'Confirm remove' : 'Remove client'}
+            </Button>
             <Button size="sm" onClick={() => setEditing(false)}>
               Cancel
             </Button>
