@@ -105,6 +105,8 @@ for (const vp of VIEWPORTS) {
       await page.goto('/');
       await expect(page.locator('[data-tender-id]').first()).toBeVisible();
       await expect(page.getByRole('button', { name: /^Notifications, 1 need attention/ })).toBeVisible();
+      // The tender panel loads on first open (CI-7): measure only once it is on screen.
+      await expect(page.locator('[data-testid="detail-overview"]')).toBeVisible();
 
       const m = await measure(page);
       const shotName = size === 'default' ? `inbox-${label}.png` : `inbox-${label}-compact.png`;

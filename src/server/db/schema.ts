@@ -3,7 +3,7 @@ import { db, ensureDataDirectories } from './connection.js';
 import { type Migration, type MigrationRunResult, addColumnIfMissing, runMigrations } from './migrations.js';
 import { sealLegacySecrets, sealLegacySessionFiles } from './secretCipher.js';
 import { SESSIONS_DIR } from '../domain/paths.js';
-import { backfillExistingTenderDocumentJobs } from './repositories/ingestJobsRepo.js';
+import { backfillExistingTenderDocumentJobs } from './repositories/ingestJobBackfillRepo.js';
 import { migrateLegacyTextAiSettings } from './repositories/aiConnectionsRepo.js';
 import { reportIgnoredError } from '../../shared/errors.js';
 import { SEARCH_INDEX_SQL, ensureSearchIndex } from './searchIndex.js';

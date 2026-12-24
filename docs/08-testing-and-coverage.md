@@ -42,7 +42,7 @@ tests/
   setup/
     test-env.ts           # Test environment initialization
     node-setup.ts         # Temp directory database isolation & safety assertions
-    jsdom-setup.ts        # JSDOM matchMedia mock & automatic afterEach(cleanup)
+    jsdom-setup.ts        # JSDOM matchMedia mock, automatic afterEach(cleanup), and the lazy tender panel rendered directly
     dates.ts              # Relative fixture dates (daysFromNow, pktClosing, pktDateText, pktLocal, uploadFolder); never type a future date
     time-shift-setup.ts   # Moves JS Date and SQLite 'now' forward for npm run test:timesweep
   unit/                   # Pure function & encapsulation tests (dates, shared-utils, networkMonitor, document extractor, deduplication, embeddings, keywords, theme, urlSafety, route-validation, runtime-context, docs-consistency)
