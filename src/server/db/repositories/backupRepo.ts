@@ -232,7 +232,8 @@ function restoreOwnUploads(entries: ZipEntry[]): void {
   }
 }
 
-function writeEntriesUnder(root: string, prefix: string, entries: ZipEntry[]): void {
+/** Writes the bundle entries under `prefix` into `root`, refusing any path that would leave it. */
+export function writeEntriesUnder(root: string, prefix: string, entries: ZipEntry[]): void {
   fs.mkdirSync(root, { recursive: true });
   for (const entry of entries) {
     const rel = entry.path.slice(prefix.length);

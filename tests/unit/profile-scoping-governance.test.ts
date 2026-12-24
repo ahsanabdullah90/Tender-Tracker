@@ -88,6 +88,11 @@ const ALLOWLIST: { file: string; includes: string; why: string }[] = [
     why: "A corrigendum makes every profile's drafts for the tender stale (tender-wide on purpose)."
   },
   {
+    file: R + 'restoreDrillRepo.ts',
+    includes: 'UNION SELECT docx_path FROM proposal_drafts',
+    why: 'The restore drill checks the whole backup: the saved files of every profile, read from the restored copy.'
+  },
+  {
     file: R + 'systemRepo.ts',
     includes: 'SELECT id FROM tenders WHERE NOT EXISTS',
     why: 'Expiry sweep: a listing nobody in any profile works on.'

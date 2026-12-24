@@ -9,7 +9,7 @@ import type { PortalActivity } from './portalHealth.js';
 export type HealthTone = 'ok' | 'warn' | 'danger' | 'muted';
 
 export type HealthSectionId =
-  'portals' | 'documents' | 'ai' | 'backup' | 'sync' | 'disk' | 'database' | 'stops' | 'clients';
+  'portals' | 'documents' | 'ai' | 'backup' | 'sync' | 'disk' | 'database' | 'stops' | 'clients' | 'restore';
 
 export interface HealthSection {
   id: HealthSectionId;
@@ -46,6 +46,22 @@ export interface QuickCheckResult {
   detail: string | null;
 }
 
+/** UP-8: the last monthly restore drill on the newest backup. Counts only, never file names. */
+export interface RestoreDrillResult {
+  at: string;
+  ok: boolean;
+  /** Why it failed, or null. */
+  detail: string | null;
+  /** The bundle that was tried, and when it was made. */
+  backup: string;
+  backupAt: string;
+  tenders: number;
+  liveTenders: number;
+  /** Saved files the copy's database lists that came back, and those that did not. */
+  files: number;
+  missingFiles: number;
+}
+
 /** UP-10: the last error nothing caught, after which the app closed and restarted (data/last-crash.json). */
 export interface CrashRecord {
   at: string;
@@ -70,6 +86,8 @@ export interface HealthFacts {
   lastCrash: CrashRecord | null;
   /** EX-4a: the client list, and the names of the clients that have gone quiet. */
   clients?: { total: number; quiet: string[] };
+  /** UP-8: null when no drill has run yet. */
+  restoreDrill?: RestoreDrillResult | null;
 }
 
 export interface HealthReport {
@@ -102,6 +120,8 @@ const HEALTH_LIMITS = {
   diskWarnBytes: 10 * GB,
   diskDangerBytes: 2 * GB,
   quickCheckWarnHours: 72,
+  /** A drill older than this means the monthly run has not been happening. */
+  restoreDrillWarnHours: 45 * 24,
   /** An unexpected stop this recent shows amber; after that it stays listed in green. */
   crashWarnHours: 24
 } as const;
@@ -246,6 +266,25 @@ function databaseSection(check: QuickCheckResult | null, nowMs: number): HealthS
   };
 }
 
+function restoreSection(drill: RestoreDrillResult | null, nowMs: number): HealthSection {
+  const base = { id: 'restore', title: 'Restore drill' } as const;
+  const age = hoursSince(drill?.at ?? null, nowMs);
+  if (!drill || age === null) return { ...base, tone: 'muted', line: 'No backup has been test-restored yet.' };
+  if (!drill.ok) {
+    return { ...base, tone: 'danger', line: `The newest backup did not restore, ${ageText(age)}: ${drill.detail}` };
+  }
+  const passed = `A test restore ${ageText(age)} worked: ${count(drill.tenders, 'tender')} and ${count(drill.files, 'saved file')}.`;
+  if (drill.missingFiles > 0) {
+    const missing = count(drill.missingFiles, 'file the app lists is', 'files the app lists are');
+    return { ...base, tone: 'warn', line: `${passed} ${missing} not in the backup.` };
+  }
+  if (drill.tenders < drill.liveTenders / 2) {
+    return { ...base, tone: 'warn', line: `${passed} The app now holds ${count(drill.liveTenders, 'tender')}.` };
+  }
+  if (age > HEALTH_LIMITS.restoreDrillWarnHours) return { ...base, tone: 'warn', line: passed };
+  return { ...base, tone: 'ok', line: passed };
+}
+
 function stopsSection(crash: CrashRecord | null, nowMs: number): HealthSection {
   const base = { id: 'stops', title: 'Unexpected stops' } as const;
   const age = hoursSince(crash?.at ?? null, nowMs);
@@ -287,7 +326,8 @@ export function deriveHealthReport(f: HealthFacts): HealthReport {
     diskSection(f.disk),
     databaseSection(f.quickCheck, f.nowMs),
     stopsSection(f.lastCrash, f.nowMs),
-    ...(f.clients ? [clientsSection(f.clients)] : [])
+    ...(f.clients ? [clientsSection(f.clients)] : []),
+    ...(f.restoreDrill === undefined ? [] : [restoreSection(f.restoreDrill, f.nowMs)])
   ];
   return {
     generatedAt: new Date(f.nowMs).toISOString(),
