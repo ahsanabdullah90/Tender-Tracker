@@ -67,7 +67,7 @@ export function buildCommands(p: Omit<CommandPaletteProps, 'open' | 'onClose' | 
     go('vault', 'Firm Vault', <Building2 className={iconClass} />, 'company documents certificates'),
     go('portals', 'Portals', <Globe className={iconClass} />, 'sources websites'),
     go('keywords', 'Keywords', <SlidersHorizontal className={iconClass} />, 'domains tracks words'),
-    go('health', 'Health', <HeartPulse className={iconClass} />, 'status backup disk database check problems'),
+    go('health', 'Health', <HeartPulse className={iconClass} />, 'status working problems disk database check'),
     go('tasks', 'Background tasks', <Activity className={iconClass} />, 'jobs worker progress sync'),
     go(
       'settings',

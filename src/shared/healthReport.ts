@@ -75,7 +75,7 @@ export interface HealthNotice {
 const HOUR_MS = 3_600_000;
 const GB = 1024 ** 3;
 
-export const HEALTH_LIMITS = {
+const HEALTH_LIMITS = {
   /** A blocked statutory board turns red once its last good scan is this old. */
   keyPortalBlockedHours: 24,
   /** Red when no portal at all had a good scan for this long. */
@@ -91,7 +91,7 @@ export const HEALTH_LIMITS = {
 
 const TONE_RANK: Record<HealthTone, number> = { danger: 3, warn: 2, ok: 1, muted: 0 };
 
-export function worstTone(tones: readonly HealthTone[]): HealthTone {
+function worstTone(tones: readonly HealthTone[]): HealthTone {
   return tones.reduce<HealthTone>((worst, t) => (TONE_RANK[t] > TONE_RANK[worst] ? t : worst), 'muted');
 }
 
@@ -102,7 +102,7 @@ export function hoursSince(value: string | null, nowMs: number): number | null {
   return Number.isFinite(ms) ? Math.max(0, (nowMs - ms) / HOUR_MS) : null;
 }
 
-export function ageText(hours: number): string {
+function ageText(hours: number): string {
   if (hours < 1) return 'less than an hour ago';
   if (hours < 48) return `${Math.floor(hours)} hour${Math.floor(hours) === 1 ? '' : 's'} ago`;
   return `${Math.floor(hours / 24)} days ago`;

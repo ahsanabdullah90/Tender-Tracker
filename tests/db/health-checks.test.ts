@@ -79,7 +79,8 @@ describe('UP-2: the tray notice, at most once a day', () => {
     expect(claimHealthNotice(NOON_PKT)).toBe(true);
     expect(claimHealthNotice(NOON_PKT + HOUR)).toBe(false);
     expect(getHealthNotice({ nowMs: NOON_PKT + HOUR, uptimeSeconds: 900, report })).toBeNull();
-    expect(getHealthNotice({ nowMs: NOON_PKT + 24 * HOUR, uptimeSeconds: 900, report })?.day).toBe('2026-12-25');
+    const nextDay = getHealthNotice({ nowMs: NOON_PKT + 24 * HOUR, uptimeSeconds: 900, report });
+    expect(nextDay?.day).toBe('2026-12-25'); // explicit-now
   });
 
   it('offers nothing when no part is red', () => {
