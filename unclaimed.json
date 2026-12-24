@@ -1,1 +1,15 @@
-{}
+{
+  "b09607f1": {
+    "updatedAt": "2026-12-24T20:49:35Z",
+    "items": [
+      {
+        "branch": "w1/up-1",
+        "lastCommitAt": "2026-12-24T20:39:50Z"
+      },
+      {
+        "branch": "w1/up-10",
+        "lastCommitAt": "2026-12-24T20:39:50Z"
+      }
+    ]
+  }
+}
