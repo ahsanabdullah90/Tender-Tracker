@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AmendmentsBanner } from '../../src/client/components/inbox/AmendmentsBanner.js';
-import { DeleteTenderModal } from '../../src/client/components/inbox/DeleteTenderModal.js';
+import { TenderConfirmDialog } from '../../src/client/components/pipeline/TenderConfirmDialog.js';
 import type { CorrigendumLog, Tender } from '../../src/shared/types.js';
 
 vi.mock('../../src/client/components/inbox/pdfDocument.js', () => ({
@@ -102,16 +102,17 @@ describe('AmendmentsBanner corrigendum attachments', () => {
   });
 });
 
-describe('DeleteTenderModal Submitted/Won/Lost protection', () => {
+describe('Delete confirm dialog Submitted/Won/Lost protection', () => {
   it('requires a reason and typing DELETE before permanently deleting Submitted, Won, or Lost bids', async () => {
     const user = userEvent.setup();
     const onConfirmDelete = vi.fn().mockResolvedValue(undefined);
     const { rerender } = render(
-      <DeleteTenderModal
+      <TenderConfirmDialog
+        kind="delete"
         tender={makeTender({ pipeline_status: 'Submitted' })}
         isOpen={true}
         onClose={vi.fn()}
-        onConfirmDelete={onConfirmDelete}
+        onConfirm={onConfirmDelete}
       />
     );
 
@@ -140,11 +141,12 @@ describe('DeleteTenderModal Submitted/Won/Lost protection', () => {
     for (const stage of ['Won', 'Lost'] as const) {
       onConfirmDelete.mockClear();
       rerender(
-        <DeleteTenderModal
+        <TenderConfirmDialog
+          kind="delete"
           tender={makeTender({ id: `t-ui-${stage}`, pipeline_status: stage })}
           isOpen={true}
           onClose={vi.fn()}
-          onConfirmDelete={onConfirmDelete}
+          onConfirm={onConfirmDelete}
         />
       );
       expect(screen.getByTestId('protected-bid-delete-guard')).toHaveTextContent(new RegExp(stage));
@@ -158,11 +160,12 @@ describe('DeleteTenderModal Submitted/Won/Lost protection', () => {
 
     onConfirmDelete.mockClear();
     rerender(
-      <DeleteTenderModal
+      <TenderConfirmDialog
+        kind="delete"
         tender={makeTender({ id: 't-ui-2', pipeline_status: 'New Opportunity' })}
         isOpen={true}
         onClose={vi.fn()}
-        onConfirmDelete={onConfirmDelete}
+        onConfirm={onConfirmDelete}
       />
     );
     expect(screen.queryByTestId('protected-bid-delete-guard')).not.toBeInTheDocument();

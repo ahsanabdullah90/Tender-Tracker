@@ -2,14 +2,7 @@ import type { OpportunityStatus, Tender } from '../../../shared/types';
 import { stageOf } from '../pipeline/pipelineModel';
 
 /** The tracked stages that have a Proposal Studio workspace (Passed and Cancelled do not). */
-export const STUDIO_STATUSES: OpportunityStatus[] = [
-  'Under Review',
-  'Planned',
-  'Preparing Bid',
-  'Submitted',
-  'Won',
-  'Lost'
-];
+const STUDIO_STATUSES: OpportunityStatus[] = ['Under Review', 'Planned', 'Preparing Bid', 'Submitted', 'Won', 'Lost'];
 
 export type StudioStageFilter = 'all' | OpportunityStatus;
 

@@ -13,7 +13,7 @@ export const OPPORTUNITY_SUBFOLDERS = {
 export type OpportunityOutputSubfolder =
   typeof OPPORTUNITY_SUBFOLDERS.internalAnalysis | typeof OPPORTUNITY_SUBFOLDERS.submissionPackage;
 
-export const EVIDENCE_SUBFOLDERS = [
+const EVIDENCE_SUBFOLDERS = [
   '01 Statutory & Tax',
   '02 Financials & Audit',
   '03 Past Experience',

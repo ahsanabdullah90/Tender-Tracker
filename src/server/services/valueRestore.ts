@@ -34,7 +34,7 @@ export interface ValueRestoreRow {
 }
 
 /** Downloads a listing's documents (nothing is saved) and returns the largest tender value they state, if any. */
-export async function readValueFromDocuments(urls: string[]): Promise<string | null> {
+async function readValueFromDocuments(urls: string[]): Promise<string | null> {
   let best: { label: string; pkr: number } | null = null;
   for (const url of urls.slice(0, MAX_DOCUMENTS)) {
     try {

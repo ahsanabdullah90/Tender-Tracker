@@ -242,6 +242,12 @@ export function countFilteredTenders(): { total: number; hadWantedWord: number; 
   return { total: row.total, hadWantedWord: row.wanted, today: row.today };
 }
 
+/** Forgets the profiles' fit verdicts of listings that are no longer on the Filtered out list. */
+function pruneListingVerdicts(): number {
+  return db.prepare('DELETE FROM filtered_listing_fit WHERE listing_id NOT IN (SELECT id FROM filtered_tenders)').run()
+    .changes;
+}
+
 /**
  * Removes rows that have run their course: closed more than FILTERED_CLOSING_GRACE_DAYS ago,
  * undated and older than FILTERED_UNDATED_RETENTION_DAYS (unless the portal listed it this
@@ -266,6 +272,6 @@ export function cleanExpiredFilteredTenders(): number {
     )
     .run().changes;
   // The profiles' fit verdicts go with the listing.
-  db.prepare('DELETE FROM filtered_listing_fit WHERE listing_id NOT IN (SELECT id FROM filtered_tenders)').run();
+  pruneListingVerdicts();
   return removed;
 }

@@ -34,7 +34,7 @@ export interface SupportDeskResponse {
 export const SUPPORT_ITEMS_PER_PORTAL = 10;
 export const SUPPORT_CONTACT_MAX = 300;
 
-export const SUPPORT_STATE_TEXT: Record<SupportProblemState, string> = {
+const SUPPORT_STATE_TEXT: Record<SupportProblemState, string> = {
   failed: 'The documents could not be downloaded after all retries',
   portal_blocked: 'The portal refused the download',
   needs_sign_in: 'The portal asks for a sign-in the app does not have'

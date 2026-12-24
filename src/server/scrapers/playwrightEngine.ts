@@ -19,7 +19,7 @@ if (!fs.existsSync(SESSIONS_DIR)) {
 }
 
 /** How often an open HITL window's login state is re-sealed to disk. */
-export const HITL_STATE_SAVE_INTERVAL_MS = 15_000;
+const HITL_STATE_SAVE_INTERVAL_MS = 15_000;
 
 interface HitlSession {
   browser: Browser;
@@ -46,7 +46,7 @@ export const defaultImportPlaywright = async (): Promise<PlaywrightModule | null
   return (Function('m', 'return import(m)')('playwright') as Promise<PlaywrightModule>).catch(() => null);
 };
 
-export const defaultHasDisplay = (): boolean => {
+const defaultHasDisplay = (): boolean => {
   return Boolean(
     process.env.DISPLAY || process.env.WAYLAND_DISPLAY || process.platform === 'win32' || process.platform === 'darwin'
   );

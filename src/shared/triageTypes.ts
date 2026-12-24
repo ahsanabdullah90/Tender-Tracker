@@ -13,12 +13,12 @@ export const PASS_REASON_PRESETS = [
 ] as const;
 
 /** Pass reasons that reflect timing, capacity or listing state rather than scope/sector fit. */
-export const OPERATIONAL_PASS_REASONS = ['Deadline too tight', 'No JV partner', 'Duplicate / closed'] as const;
+const OPERATIONAL_PASS_REASONS = ['Deadline too tight', 'No JV partner', 'Duplicate / closed'] as const;
 
 /** Pass reasons that reflect scope, eligibility or value fit. */
-export const SCOPE_PASS_REASONS = ['Out of scope', 'Not eligible / gap', 'Value too low'] as const;
+const SCOPE_PASS_REASONS = ['Out of scope', 'Not eligible / gap', 'Value too low'] as const;
 
-export const PASS_REASON_MAX_CHARS = 240;
+const PASS_REASON_MAX_CHARS = 240;
 
 /** Collapses whitespace/newlines, trims, and caps at 240 chars; returns null when blank. */
 export function sanitizePassReason(reason: string | null | undefined): string | null {

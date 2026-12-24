@@ -5,7 +5,7 @@ import { ensureTenderProfileView, seedProfileStateSql } from './profileView.js';
 import { registerProfileFunctions } from './profileContext.js';
 
 /** Tables whose rows all belong to Profile 1 today (R-0 section 3). Own companies are assigned too; JV partners stay NULL. */
-export const PROFILE_OWNED_TABLES = [
+const PROFILE_OWNED_TABLES = [
   'domain_tracks',
   'keyword_changes',
   'triage_decisions',
@@ -19,7 +19,7 @@ export const PROFILE_OWNED_TABLES = [
 ] as const;
 
 /** Settings that become per-profile keys (`<key>:<profile id>`, R-0 section 3). The old key is left as it is. */
-export const PER_PROFILE_SETTING_KEYS = [
+const PER_PROFILE_SETTING_KEYS = [
   'ai_fit_profile',
   'ai_fit_profile_suggestion',
   'priority_ml_enabled',
