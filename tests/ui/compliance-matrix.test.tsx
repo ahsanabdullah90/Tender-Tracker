@@ -21,6 +21,8 @@ const row = (over: Partial<MatrixRow> = {}): MatrixRow => ({
   section: null,
   evidence: [{ kind: 'card', id: 'k1', label: 'NTN Certificate' }],
   from_earlier: false,
+  scoring: null,
+  bands: [],
   ...over
 });
 

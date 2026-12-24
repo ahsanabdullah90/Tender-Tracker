@@ -23,6 +23,19 @@ export const COVERAGE_STATUS_LABELS: Record<CoverageStatus, string> = {
   missing: 'Missing'
 };
 
+/** How a criterion is scored (EX-1a): counted from facts and proof, or judged on how well it is written. */
+export const SCORING_KINDS = ['counted', 'judged'] as const;
+export type ScoringKind = (typeof SCORING_KINDS)[number];
+
+export const SCORING_LABELS: Record<ScoringKind, string> = { counted: 'Counted', judged: 'Judged' };
+
+/** One marking band such as "5 to 10 years = 3 marks"; either end may be open. */
+export interface MarkingBand {
+  min: number | null;
+  max: number | null;
+  points: number;
+}
+
 /** One line the RFP asks bidders to meet, or one evaluation criterion, as read from the tender documents. */
 export interface TenderRequirement {
   id: string;
@@ -37,6 +50,9 @@ export interface TenderRequirement {
   /** Where the RFP says it, such as "RFP.pdf p.12". */
   source: string;
   sort_order: number;
+  /** Null until the RFP reading (or the operator) says how the criterion is scored. */
+  scoring: ScoringKind | null;
+  bands: MarkingBand[];
   /** The operator's own status for the active profile; wins over the computed one. */
   status_override: CoverageStatus | null;
   /** The operator's note for the active profile. */
@@ -92,4 +108,6 @@ export interface RequirementInput {
   mandatory?: boolean;
   points?: number | null;
   source?: string;
+  scoring?: ScoringKind | null;
+  bands?: MarkingBand[];
 }

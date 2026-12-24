@@ -24,6 +24,8 @@ const req = (over: Partial<TenderRequirement> = {}): TenderRequirement => ({
   status_override: null,
   note: '',
   from_earlier: false,
+  scoring: null,
+  bands: [],
   ...over
 });
 

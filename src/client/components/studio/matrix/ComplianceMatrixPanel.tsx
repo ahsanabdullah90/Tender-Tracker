@@ -14,8 +14,20 @@ import { useComplianceMatrix } from './useComplianceMatrix';
  * saves the lines; coverage is worked out on this PC, and every status can be set by hand. Exports to Excel.
  */
 export function ComplianceMatrixPanel({ tenderId }: { tenderId: string }) {
-  const { matrix, busy, error, notice, readFromRfp, setStatus, setNote, remove, add, exportExcel } =
-    useComplianceMatrix(tenderId);
+  const {
+    matrix,
+    busy,
+    error,
+    notice,
+    readFromRfp,
+    setStatus,
+    setNote,
+    setScoring,
+    setBands,
+    remove,
+    add,
+    exportExcel
+  } = useComplianceMatrix(tenderId);
   const [open, setOpen] = useState(false);
   const [adding, setAdding] = useState(false);
   const [text, setText] = useState('');
@@ -139,6 +151,8 @@ export function ComplianceMatrixPanel({ tenderId }: { tenderId: string }) {
                 disabled={disabled}
                 onStatus={(id, status) => void setStatus(id, status)}
                 onNote={(id, note) => void setNote(id, note)}
+                onScoring={(id, scoring) => void setScoring(id, scoring)}
+                onBands={(id, lines) => void setBands(id, lines)}
                 onRemove={id => void remove(id)}
               />
             ))}

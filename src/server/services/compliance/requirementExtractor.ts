@@ -26,8 +26,11 @@ Return strictly valid JSON: {"requirements":[{
   "category": "eligibility" | "technical" | "financial" | "submission" | "other",
   "mandatory": true or false (false only when the RFP says optional or desirable),
   "points": marks for the criterion as a number, or null,
+  "scoring": "counted" | "judged" | null (criteria only: counted = the marks follow from facts such as years, contracts, turnover, staff or certificates; judged = they depend on how well the proposal is written),
+  "bands": [{"from": number or null, "to": number or null, "points": number}] (only when the RFP sets marks by ranges such as "5 to 10 years = 3 marks"; otherwise []),
   "citation": "the page tag"
 }]}
+Copy band numbers exactly as written and never fill a gap between bands.
 Use "eligibility" for registrations, turnover, similar experience and joint venture rules, "technical" for the approach, team and
 work plan, "financial" for pricing, taxes and bid security, and "submission" for format, copies, envelopes, signatures, validity and
 deadlines. Return {"requirements":[]} when the text has none.`;

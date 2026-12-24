@@ -1,4 +1,5 @@
 import type { RequirementInput } from '../../shared/requirementTypes.js';
+import { cleanBands } from './factRegister.js';
 
 /** Reading an RFP for its requirements (S1): which pages to send, and how to read the model's answer. */
 
@@ -91,7 +92,9 @@ export function requirementsFromAiJson(parsed: unknown): RequirementInput[] {
       category: r.category as RequirementInput['category'],
       mandatory: r.mandatory !== false && r.mandatory !== 'false',
       points: typeof pointsRaw === 'number' && Number.isFinite(pointsRaw) ? pointsRaw : null,
-      source: sourceFromCitation(r.citation)
+      source: sourceFromCitation(r.citation),
+      scoring: r.scoring === 'counted' || r.scoring === 'judged' ? r.scoring : null,
+      bands: cleanBands(r.bands)
     });
   }
   return out;
