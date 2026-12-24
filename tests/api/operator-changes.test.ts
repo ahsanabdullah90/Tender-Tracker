@@ -1,6 +1,9 @@
 import fs from 'node:fs';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import express from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../server.js';
@@ -13,6 +16,7 @@ import {
   setAppSetting,
   startOperatorChangeTracking
 } from '../../src/server/db/index.js';
+import { trackOperatorChanges } from '../../src/server/routes/operatorChangeTracker.js';
 import { createRuntimeContext } from '../../src/server/runtime/context.js';
 import { SYNC_MANIFEST_FILENAME } from '../../src/server/services/onedriveSync.js';
 
@@ -89,6 +93,32 @@ describe('UP-9b: only operator actions are local changes for OneDrive sync', () 
     await request(app).post('/api/sync/onedrive/push').expect(200);
     await request(app).patch('/api/tenders/no-such-tender/notes').send({ notes: 'x' }).expect(404);
     expect((await status()).localChangesSinceSync).toBe(false);
+  });
+
+  it('records a change when the page is closed before the answer comes back', async () => {
+    let received = () => {};
+    let closed = () => {};
+    const gotIt = new Promise<void>(resolve => (received = resolve));
+    const gone = new Promise<void>(resolve => (closed = resolve));
+    const slow = express();
+    slow.use(trackOperatorChanges());
+    slow.post('/drafts', (_req, res) => {
+      res.on('close', () => closed());
+      received();
+    });
+    const server = slow.listen(0);
+    try {
+      const { port } = server.address() as AddressInfo;
+      const dropped = http.request({ port, method: 'POST', path: '/drafts' });
+      dropped.on('error', () => {});
+      dropped.end();
+      await gotIt;
+      dropped.destroy();
+      await gone;
+      expect(getSyncSnapshotStats().latestLocalWriteAt).not.toBeNull();
+    } finally {
+      server.close();
+    }
   });
 
   it('keeps the warning once for work done before the update', () => {

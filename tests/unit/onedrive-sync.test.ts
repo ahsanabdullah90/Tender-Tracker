@@ -247,4 +247,47 @@ describe('OneDrive machine-to-machine snapshot sync (Phase 0B)', () => {
     const conflict = syncOnClose({ syncDir: dir });
     expect(conflict.action).toBe('conflict');
   });
+  it('keeps what a PC only scanned through the next Pull, on both PCs (UP-9b, U-1)', async () => {
+    const dir = syncRoot();
+    const add = (id: string, when = "datetime('now')") =>
+      db
+        .prepare(
+          `INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url, pipeline_status, ingestion_status, updated_at)
+           VALUES (?, ?, 'sppra', 'SPPRA', 'Two PC Tender', 'Org', 'https://example.com/2', 'New Opportunity', 'ready', ${when})`
+        )
+        .run(id, id);
+    const has = (id: string) => Boolean(db.prepare('SELECT 1 FROM tenders WHERE id = ?').get(id));
+    /** This database now stands for the other PC: its own name and sync times. */
+    const asPc = (id: string, lastPushAt: string | null, lastPullAt: string | null) => {
+      setAppSetting(SYNC_MACHINE_ID_KEY, id);
+      setAppSetting('sync_last_push_at', lastPushAt);
+      setAppSetting('sync_last_pull_at', lastPullAt);
+      setAppSetting('sync_local_last_changed_at', null);
+      setAppSetting('sync_last_marker_sha256', null);
+    };
+
+    // PC A pushes, then a scan finds a tender and A is closed.
+    asPc('pc-a', null, null);
+    add('t-two-1');
+    const first = pushOneDriveSnapshot({ syncDir: dir });
+    add('t-two-scanned', "datetime('now', '+2 seconds')");
+    expect(syncOnClose({ syncDir: dir }).action).toBe('pushed');
+    const aPushedAt = getOneDriveSyncStatus({ syncDir: dir }).lastPushAt;
+    expect(aPushedAt).not.toBe(first.manifest.publishedAt);
+
+    // PC B never saw the scan: it gets the tender on launch, writes a note and closes.
+    db.prepare("DELETE FROM tenders WHERE id = 't-two-scanned'").run();
+    asPc('pc-b', null, first.manifest.publishedAt);
+    expect((await syncOnLaunch({ syncDir: dir })).action).toBe('pulled');
+    expect(has('t-two-scanned')).toBe(true);
+    db.prepare("UPDATE tenders SET status_notes = 'from B' WHERE id = 't-two-1'").run();
+    recordLocalDbChange();
+    expect(syncOnClose({ syncDir: dir }).action).toBe('pushed');
+
+    // Back on A, which has not changed anything since its own Push: it pulls B's copy and keeps the tender.
+    db.prepare("UPDATE tenders SET status_notes = NULL WHERE id = 't-two-1'").run();
+    asPc('pc-a', aPushedAt, null);
+    expect((await syncOnLaunch({ syncDir: dir })).action).toBe('pulled');
+    expect(has('t-two-scanned')).toBe(true);
+  });
 });

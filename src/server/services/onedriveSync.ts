@@ -27,6 +27,8 @@ import {
   getSyncSnapshotStats,
   initDatabase,
   isRestoreInProgress,
+  lastSyncMs,
+  latestRowWriteMs,
   restoreBackupBundle,
   setAppSetting,
   startOperatorChangeTracking,
@@ -453,12 +455,15 @@ export async function syncOnLaunch(opts: { syncDir?: string } = {}): Promise<One
 }
 
 /**
- * R-2 Close sync: if local is newer -> auto Push (unless conflict -> skip safely).
+ * R-2 Close sync: if anything is new here, scan results included -> auto Push (unless conflict -> skip safely).
  */
 export function syncOnClose(opts: { syncDir?: string } = {}): OneDriveSyncAutoResult {
   const status = getOneDriveSyncStatus(opts);
   if (!status.available) return { action: 'skipped', reason: status.reason || 'unavailable' };
-  if (!status.localChangesSinceSync) return { action: 'skipped', reason: 'no_local_changes' };
+  // What a scan found is pushed too, or the other PC never gets it and the next Pull removes it here (U-1).
+  if (!status.localChangesSinceSync && latestRowWriteMs() <= lastSyncMs()) {
+    return { action: 'skipped', reason: 'no_local_changes' };
+  }
   if (status.pushWouldReplaceNewer) {
     console.warn('[OneDriveSync] Close sync skipped: remote snapshot is newer and not yet pulled.');
     return { action: 'conflict', reason: 'remote_newer' };

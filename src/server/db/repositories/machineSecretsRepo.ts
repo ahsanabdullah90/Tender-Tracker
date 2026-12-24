@@ -138,11 +138,10 @@ function readSetting(key: string, database: Database.Database): string | null {
 }
 
 /**
- * Once, on the first start with operator-only tracking: work done before the update (seen then only as table times)
- * is still reported as a local change until the next Push or Pull, so it is never replaced without asking.
+ * The newest row time on this PC, whoever wrote it, scans and the app's own jobs included. It says whether there is
+ * anything new to Push (UP-9b, U-1), never that the operator changed something.
  */
-export function startOperatorChangeTracking(database: Database.Database = db): void {
-  if (readSetting('sync_change_tracking', database)) return;
+export function latestRowWriteMs(database: Database.Database = db): number {
   const times = [
     database.prepare('SELECT MAX(updated_at) AS ts FROM tenders'),
     database.prepare('SELECT MAX(updated_at) AS ts FROM tender_profile_state'),
@@ -153,12 +152,25 @@ export function startOperatorChangeTracking(database: Database.Database = db): v
     database.prepare('SELECT MAX(decided_at) AS ts FROM triage_decisions'),
     database.prepare('SELECT MAX(created_at) AS ts FROM tender_found_via')
   ].map(statement => Date.parse(toIsoUtc((statement.get() as { ts: string | null }).ts) ?? '') || 0);
-  const latest = Math.max(0, ...times);
-  const lastSync = Math.max(
+  return Math.max(0, ...times);
+}
+
+/** When this PC last pushed or pulled, 0 when it never has. */
+export function lastSyncMs(database: Database.Database = db): number {
+  return Math.max(
     Date.parse(readSetting('sync_last_push_at', database) ?? '') || 0,
     Date.parse(readSetting('sync_last_pull_at', database) ?? '') || 0
   );
-  if (latest > lastSync) recordLocalDbChange(new Date(latest).toISOString(), database);
+}
+
+/**
+ * Once, on the first start with operator-only tracking: work done before the update (seen then only as row times)
+ * is still reported as a local change until the next Push or Pull, so it is never replaced without asking.
+ */
+export function startOperatorChangeTracking(database: Database.Database = db): void {
+  if (readSetting('sync_change_tracking', database)) return;
+  const latest = latestRowWriteMs(database);
+  if (latest > lastSyncMs(database)) recordLocalDbChange(new Date(latest).toISOString(), database);
   database
     .prepare('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)')
     .run('sync_change_tracking', new Date().toISOString());
