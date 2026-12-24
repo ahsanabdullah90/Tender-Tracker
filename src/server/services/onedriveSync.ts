@@ -23,6 +23,7 @@ import {
   SYNC_LOCAL_LAST_CHANGED_AT_KEY,
   db,
   getAppSetting,
+  getDefaultProfileId,
   getSyncSnapshotStats,
   initDatabase,
   isRestoreInProgress,
@@ -30,6 +31,7 @@ import {
   setAppSetting,
   writeCompactBundle
 } from '../db/index.js';
+import { runWithProfile } from '../db/profileContext.js';
 import { isPlainBackupFileName } from '../domain/backupPolicy.js';
 import { resolveInsideRoot } from '../domain/zipArchive.js';
 import { isDirectory } from './bidFolderFs.js';
@@ -310,7 +312,8 @@ export function pushOneDriveSnapshot(
       tenderCount: stats.tenderCount,
       activePipelineCount: stats.activePipelineCount,
       vaultCardCount: stats.vaultCardCount,
-      bidFoldersEnabled: getBidFolderSettings().enabled,
+      // The sync routes carry no profile; the manifest flag is the first profile's, as it always was.
+      bidFoldersEnabled: runWithProfile(getDefaultProfileId(), () => getBidFolderSettings().enabled),
       lastChangedAt
     };
     const marker: SyncMarker = {

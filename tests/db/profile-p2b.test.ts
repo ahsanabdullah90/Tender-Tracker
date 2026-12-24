@@ -15,7 +15,8 @@ import {
   currentProfileId,
   runWithProfile,
   runWithoutProfile,
-  setProfileCountProbe
+  setProfileCountProbe,
+  setStrictNoProfileForTests
 } from '../../src/server/db/profileContext.js';
 import { assignTenderToProfiles } from '../../src/server/db/repositories/profileStateRepo.js';
 import { getMatchTracks, getMatchTracksByProfile } from '../../src/server/db/repositories/trackRulesRepo.js';
@@ -122,7 +123,7 @@ describe('listings belong to the profiles that matched them (P-2b)', () => {
   });
 
   it('with no profile list the active profile gets the listing, as before Profiles', () => {
-    upsertScrapedTender(scraped('legacy'));
+    runWithoutProfile(() => upsertScrapedTender(scraped('legacy')));
     expect(holders(`${PREFIX}legacy`)).toEqual([DEFAULT_PROFILE_ID]);
     expect(idsSeenBy(P2)).not.toContain(`${PREFIX}legacy`);
   });
@@ -156,7 +157,7 @@ describe('listings belong to the profiles that matched them (P-2b)', () => {
   });
 
   it('assigning to no profile changes nothing', () => {
-    upsertScrapedTender(scraped('none'));
+    runWithoutProfile(() => upsertScrapedTender(scraped('none')));
     assignTenderToProfiles(`${PREFIX}none`, []);
     expect(holders(`${PREFIX}none`)).toEqual([DEFAULT_PROFILE_ID]);
   });
@@ -307,6 +308,7 @@ describe("shared work does not keep a request's profile (P2A-2, P2A-4)", () => {
 
   it('warns once when work with no profile falls back to Profile 1 while two or more profiles exist', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    setStrictNoProfileForTests(false);
     try {
       setProfileCountProbe(() => true);
       currentProfileId(); // schedules the count
@@ -323,6 +325,7 @@ describe("shared work does not keep a request's profile (P2A-2, P2A-4)", () => {
       expect(warn.mock.calls.filter(c => String(c[0]).includes('[Profiles]'))).toHaveLength(1);
     } finally {
       setProfileCountProbe(null);
+      setStrictNoProfileForTests();
       warn.mockRestore();
     }
   });

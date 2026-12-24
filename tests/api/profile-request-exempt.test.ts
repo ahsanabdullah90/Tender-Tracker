@@ -17,7 +17,14 @@ function appUnderTest() {
   const api = express.Router();
   api.use(profileRequestContext());
   api.use((req, res) => {
-    res.json({ profile: currentProfileId(), path: req.path });
+    // A shared route runs with no profile on purpose, and with two profiles that makes the strict check throw: report null.
+    let profile: string | null = null;
+    try {
+      profile = currentProfileId();
+    } catch {
+      /* shared route: no profile */
+    }
+    res.json({ profile, path: req.path });
   });
   app.use('/api', api);
   return app;

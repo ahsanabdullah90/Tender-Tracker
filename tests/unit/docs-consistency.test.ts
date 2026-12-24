@@ -292,6 +292,30 @@ describe('docs-consistency (QA-4 Automated Documentation Consistency)', () => {
     expect(pkg.version).toBe(doc13.match(/\*\*Applies to:\*\*\s*v(\d+\.\d+\.\d+)/)?.[1]);
   });
 
+  it('keeps personal Windows paths and PC names out of the docs and guides (QA-4, CI-B)', () => {
+    const markdown = (dir: string): string[] =>
+      fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) return markdown(full);
+        return entry.name.endsWith('.md') ? [full] : [];
+      });
+    const guides = ['README.md', 'AGENTS.md', 'CLAUDE.md', 'STATUS.md', '.env.example']
+      .map(f => path.resolve(rootDir, f))
+      .filter(f => fs.existsSync(f));
+    // A real user folder (`C:\Users\<someone>`) or a Windows PC name; placeholders like `C:\Users\<you>` or `%USERPROFILE%` are fine.
+    const personal =
+      /[A-Za-z]:[\\/]Users[\\/](?![<%.]|name\b|you\b|user\b|username\b)[^\\/\s`]+|\b(?:DESKTOP|LAPTOP)-[A-Z0-9]{5,}\b/;
+    const offenders: string[] = [];
+    for (const file of [...markdown(docsDir), ...guides]) {
+      fs.readFileSync(file, 'utf8')
+        .split(/\r?\n/)
+        .forEach((line, index) => {
+          if (personal.test(line)) offenders.push(`${path.relative(rootDir, file).replace(/\\/g, '/')}:${index + 1}`);
+        });
+    }
+    expect(offenders).toEqual([]);
+  });
+
   it('proves every environment variable the server reads is documented in docs/11 (QA-4)', () => {
     const doc11 = fs.readFileSync(path.resolve(docsDir, '11-configuration-and-env.md'), 'utf8');
     // Set by the test runner or the operating system, not by the operator.
