@@ -1,0 +1,27 @@
+{
+  "id": "2026-12-24-2144-claude-up-9-two-pc-open-elsewhere-warni",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "UP-9: two-PC open-elsewhere warning and a clear 'database newer than this app' screen",
+  "branch": "w1/up-9",
+  "worktree": ".worktrees/w1-up9",
+  "areas": [
+    "server.ts",
+    "src/server/db/migrations.ts",
+    "src/server/services/onedrivePresence.ts",
+    "src/server/services/onedriveSync.ts",
+    "src/shared/onedriveSyncTypes.ts",
+    "src/server/routes/newerDatabaseScreen.ts",
+    "src/client/App.tsx",
+    "src/client/components/app/SyncStartupNotice.tsx",
+    "src/client/components/sources/OneDriveSyncSection.tsx",
+    "tests/unit/onedrive-presence.test.ts",
+    "tests/api/newer-database.test.ts",
+    "tests/ui/sync-startup-notice.test.tsx"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-24T21:44:27Z",
+  "heartbeatAt": "2026-12-24T21:44:27Z",
+  "link": "",
+  "takenOverFrom": null
+}
