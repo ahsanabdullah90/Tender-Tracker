@@ -8,14 +8,6 @@ import { currentProfileId, runWithProfile } from '../profileContext.js';
 import type { FitVerdict } from '../../domain/tenderFit.js';
 import { restoreFilteredTender } from './filteredRestoreRepo.js';
 
-export interface ListingVerdictRow {
-  profile_id: string;
-  fit_score: number | null;
-  fit_reason: string | null;
-  fit_sector: string | null;
-  fit_work_type: string | null;
-}
-
 export interface ListingRescuePick {
   profileId: string;
   verdict: FitVerdict;
@@ -31,34 +23,6 @@ export function saveListingFit(id: string, verdict: FitVerdict): void {
      ON CONFLICT (listing_id, profile_id) DO UPDATE SET fit_score = excluded.fit_score, fit_reason = excluded.fit_reason,
        fit_sector = excluded.fit_sector, fit_work_type = excluded.fit_work_type, fit_checked_at = excluded.fit_checked_at`
   ).run(id, verdict.score, verdict.reason, verdict.sector, verdict.workType);
-}
-
-/** Every profile's verdict for a listing. */
-export function getListingVerdicts(id: string): ListingVerdictRow[] {
-  return db
-    .prepare(
-      `SELECT profile_id, fit_score, fit_reason, fit_sector, fit_work_type FROM filtered_listing_fit
-       WHERE listing_id = ? ORDER BY profile_id`
-    )
-    .all(id) as ListingVerdictRow[];
-}
-
-/** The profiles a listing still waits for: those with no verdict for it yet. */
-export function getProfilesWithoutVerdict(id: string): string[] {
-  return (
-    db
-      .prepare(
-        `SELECT p.id FROM profiles p
-         WHERE NOT EXISTS (SELECT 1 FROM filtered_listing_fit x WHERE x.listing_id = ? AND x.profile_id = p.id)`
-      )
-      .all(id) as { id: string }[]
-  ).map(r => r.id);
-}
-
-/** Forgets the verdicts of listings that are no longer on the Filtered out list. Returns how many were removed. */
-export function pruneListingVerdicts(): number {
-  return db.prepare('DELETE FROM filtered_listing_fit WHERE listing_id NOT IN (SELECT id FROM filtered_tenders)').run()
-    .changes;
 }
 
 /**

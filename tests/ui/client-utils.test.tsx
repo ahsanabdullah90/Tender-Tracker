@@ -16,8 +16,8 @@ import {
 } from '../../src/client/utils/format.js';
 import { TenderRow } from '../../src/client/components/inbox/TenderRow.js';
 import { ApiError, apiJson, apiMutate } from '../../src/client/utils/apiClient.js';
-import { DeleteTenderModal } from '../../src/client/components/inbox/DeleteTenderModal.js';
-import { PassConfirmModal } from '../../src/client/components/pipeline/PassConfirmModal.js';
+import { TenderConfirmDialog } from '../../src/client/components/pipeline/TenderConfirmDialog.js';
+
 import { isEpadsPortalUrl, notifyEpadsOpen, resolvePortalLaunchUrl } from '../../src/client/utils/portalLinks.js';
 
 const baseTender: Tender = {
@@ -245,13 +245,19 @@ describe('Client Utilities & Shared Modal Accessibility', () => {
   });
 
   describe('Shared Modal Accessibility', () => {
-    it('DeleteTenderModal renders an accessible dialog with safe Cancel focus and Escape dismissal', async () => {
+    it('Delete confirm dialog renders an accessible dialog with safe Cancel focus and Escape dismissal', async () => {
       const user = userEvent.setup();
       const onClose = vi.fn();
       const onConfirmDelete = vi.fn().mockResolvedValue(undefined);
 
       render(
-        <DeleteTenderModal tender={baseTender} isOpen={true} onClose={onClose} onConfirmDelete={onConfirmDelete} />
+        <TenderConfirmDialog
+          kind="delete"
+          tender={baseTender}
+          isOpen={true}
+          onClose={onClose}
+          onConfirm={onConfirmDelete}
+        />
       );
 
       const dialog = screen.getByRole('dialog', { name: 'Delete this tender permanently?' });
@@ -267,12 +273,20 @@ describe('Client Utilities & Shared Modal Accessibility', () => {
       expect(onConfirmDelete).toHaveBeenCalledWith('tender-util-1');
     });
 
-    it('PassConfirmModal renders an accessible dialog with safe Keep Tracking focus and Escape dismissal', async () => {
+    it('Pass confirm dialog renders an accessible dialog with safe Keep Tracking focus and Escape dismissal', async () => {
       const user = userEvent.setup();
       const onClose = vi.fn();
       const onConfirmPass = vi.fn().mockResolvedValue(undefined);
 
-      render(<PassConfirmModal tender={baseTender} isOpen={true} onClose={onClose} onConfirmPass={onConfirmPass} />);
+      render(
+        <TenderConfirmDialog
+          kind="pass"
+          tender={baseTender}
+          isOpen={true}
+          onClose={onClose}
+          onConfirm={onConfirmPass}
+        />
+      );
 
       const dialog = screen.getByRole('dialog', { name: 'Pass this active bid?' });
       expect(dialog).toHaveAttribute('aria-modal', 'true');

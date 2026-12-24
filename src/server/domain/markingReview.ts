@@ -4,7 +4,7 @@ import type { MarkingCriterionResult } from '../../shared/markingReviewTypes.js'
 /** Pure parts of the marking-scheme review (S2): what is sent to the AI, how its answer is read, how it is keyed. */
 
 /** The most draft text one review reads; the rest is left out and the review says so. */
-export const MARKING_DRAFT_CHAR_LIMIT = 70_000;
+const MARKING_DRAFT_CHAR_LIMIT = 70_000;
 
 /** An evaluation criterion that carries marks. */
 export interface MarkingCriterion {
@@ -21,7 +21,7 @@ export interface MarkingDraft {
 }
 
 /** Packs a bid evaluator marks: the technical proposal, the declarations and any custom document. */
-export const MARKED_PACK_TYPES: readonly string[] = ['pack3_technical', 'pack4_declarations', 'custom_document'];
+const MARKED_PACK_TYPES: readonly string[] = ['pack3_technical', 'pack4_declarations', 'custom_document'];
 
 export function isMarkedDraft(draft: Pick<MarkingDraft, 'pack_type'>): boolean {
   return MARKED_PACK_TYPES.includes(draft.pack_type);

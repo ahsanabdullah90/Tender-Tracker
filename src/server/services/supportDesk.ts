@@ -7,7 +7,7 @@ import {
 } from '../../shared/supportDesk.js';
 
 /** `app_settings` key holding the Support Desk contact text (name, phone, e-mail: whatever the operator types). */
-export const SUPPORT_CONTACT_KEY = 'support_desk_contact';
+const SUPPORT_CONTACT_KEY = 'support_desk_contact';
 
 const DETAIL_MAX = 200;
 

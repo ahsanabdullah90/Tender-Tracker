@@ -32,7 +32,7 @@ import {
   SPLIT_PANE_CLASS
 } from './inbox/InboxStates';
 import { BulkConfirmDialog, useInboxBulkActions } from './inbox/InboxBulkActions';
-import { PassConfirmModal } from './pipeline/PassConfirmModal';
+import { TenderConfirmDialog } from './pipeline/TenderConfirmDialog';
 import { useInboxKeyboard } from './inbox/useInboxKeyboard';
 import { InboxToolbar } from './inbox/InboxToolbar';
 import { InboxDashboard } from './inbox/InboxDashboard';
@@ -64,7 +64,6 @@ export function InboxScreen(props: InboxScreenProps) {
   const [deletedIds, setDeletedIds] = useState<Set<string>>(() => new Set());
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
-
   const [addingManual, setAddingManual] = useState(false);
   const [passTarget, setPassTarget] = useState<Tender | null>(null);
 
@@ -487,11 +486,12 @@ export function InboxScreen(props: InboxScreenProps) {
         }}
       />
       {passTarget && (
-        <PassConfirmModal
+        <TenderConfirmDialog
+          kind="pass"
           tender={passTarget}
           isOpen
           onClose={() => setPassTarget(null)}
-          onConfirmPass={async (_id, reason) => act(passTarget, 'Passed', reason)}
+          onConfirm={async (_id, reason) => act(passTarget, 'Passed', reason)}
         />
       )}
     </div>

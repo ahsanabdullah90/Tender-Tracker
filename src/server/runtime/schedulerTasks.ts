@@ -133,9 +133,9 @@ export function runDocumentQueueStartupHygiene(): void {
   }
 }
 
-export const DEFAULT_SCAN_INTERVAL_HOURS = 12;
-export const DEFAULT_DEEP_SCAN_INTERVAL_HOURS = 24;
-export const DAILY_BACKUP_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const DEFAULT_SCAN_INTERVAL_HOURS = 12;
+const DEFAULT_DEEP_SCAN_INTERVAL_HOURS = 24;
+const DAILY_BACKUP_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 export const STARTUP_MISSED_JOBS_DELAY_MS = 1500;
 
 export interface MissedScanDecision {

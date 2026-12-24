@@ -1,0 +1,6 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": ["server.ts", "src/client/main.tsx", "scripts/*.ts", "tests/**/*.test.{ts,tsx}", "tests/visual/*.ts"],
+  "project": ["src/**/*.{ts,tsx}", "scripts/**/*.ts", "server.ts"],
+  "ignoreDependencies": ["tesseract.js", "@napi-rs/canvas"]
+}

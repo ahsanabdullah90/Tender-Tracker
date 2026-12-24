@@ -39,7 +39,7 @@ function docStateColumnsExist(database: Database.Database): boolean {
   return Boolean(found);
 }
 
-export function computeTenderDocState(tenderId: string, database: Database.Database = db): DocStateResult | null {
+function computeTenderDocState(tenderId: string, database: Database.Database = db): DocStateResult | null {
   const row = database
     .prepare(
       `SELECT doc_fetch_status, cached_dossiers, length(COALESCE(extracted_text, '')) AS extracted_text_length
