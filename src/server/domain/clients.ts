@@ -22,14 +22,14 @@ export function normalizeAgencyName(name: string | null | undefined): string {
 
 export type ClientCoverage = 'covered' | 'suggested' | 'missing';
 
-export const DEFAULT_BUYER_QUIET_DAYS = 60;
-export const MIN_BUYER_QUIET_DAYS = 7;
-export const MAX_BUYER_QUIET_DAYS = 365;
+export const DEFAULT_CLIENT_QUIET_DAYS = 60;
+export const MIN_CLIENT_QUIET_DAYS = 7;
+export const MAX_CLIENT_QUIET_DAYS = 365;
 
 export function clampQuietDays(value: number | string | null | undefined): number {
   const n = Math.round(Number(value));
-  if (!Number.isFinite(n)) return DEFAULT_BUYER_QUIET_DAYS;
-  return Math.min(MAX_BUYER_QUIET_DAYS, Math.max(MIN_BUYER_QUIET_DAYS, n));
+  if (!Number.isFinite(n)) return DEFAULT_CLIENT_QUIET_DAYS;
+  return Math.min(MAX_CLIENT_QUIET_DAYS, Math.max(MIN_CLIENT_QUIET_DAYS, n));
 }
 
 /**

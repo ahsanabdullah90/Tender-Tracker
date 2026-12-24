@@ -10,6 +10,7 @@ This document tracks **open work and active operational monitoring**. All histor
 
 The short version of this list is the root [`STATUS.md`](../STATUS.md); keep both in step.
 
+- **EX-4a (25 Dec):** client list with where each client is found and a quiet-client alert (branch `w2/ex-4a`, awaiting merge; needs Auditor review, migration v40): Clients panel on the Portals page, "Where did you find it?" prompt for hand-added and source-less tracked tenders. Open: EX-4b (NAVTTC own site as a source), and the Health page line for quiet clients (Worker 3).
 - **UP-3 (25 Dec):** portal drift alarm (branch `w2/up-3`, merged into `main` 2026-12-25): "Layout changed?" health state, saved page HTML under `data/layout-snapshots/`, accept endpoint; the Health page button to accept a new layout is open (Worker 3).
 - **UP-2 (25 Dec):** Health page, daily `quick_check` and a once-a-day tray notice (branch `w3/up-2`, merged into `main` 2026-12-25). **Open: show UP-3's layout-drift flag in the portals part after UP-3 merges.**
 - **CI-D (24 Dec):** tidy-up (branch `w2/ci-d`, merged into `main` 2026-12-25): dead functions and constants removed, constants used only in their own file un-exported, one fit-verdict prune helper, `knip.json`, one confirm dialog for Pass, Lost and Delete, and the +90-day time-sweep backup failures fixed (a test-clock artifact, not a real expiry). Report only: `@napi-rs/canvas` is `^1.1.1` while `pdfjs-dist` 4.10.38 asks for `^0.1.65`; no dependency changed.
