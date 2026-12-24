@@ -4,7 +4,7 @@ import { Tender, CorrigendumLog, DocumentQueueStatus, isInboxTenderStatus } from
 import { Button, DetailModal, errorMessageOf, useToast } from '../../ui';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { pipelineStatusLabel } from '../../utils/format';
-import { Detail } from './Detail';
+import { Detail } from './LazyDetail';
 
 /**
  * Opens any tender by id, whatever its stage and whether or not it is in the list the current
