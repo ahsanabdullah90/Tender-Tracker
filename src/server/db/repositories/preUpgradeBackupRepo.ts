@@ -54,12 +54,16 @@ export interface PreUpgradeResult {
   tenders: number;
 }
 
-/** Keeps only the newest `keep` pre-upgrade folders. Touches nothing else in the backups folder. */
+/**
+ * Keeps only the newest `keep` pre-upgrade copies. A folder counts only when it holds its zip (which is written only
+ * after verification), so a failed or half-made attempt never pushes out a real copy. Touches nothing else.
+ */
 export function prunePreUpgradeFolders(backupsDir: string = BACKUPS_DIR, keep: number = PRE_UPGRADE_KEEP): string[] {
   if (!fs.existsSync(backupsDir)) return [];
   const folders = fs
     .readdirSync(backupsDir, { withFileTypes: true })
     .filter(e => e.isDirectory() && FOLDER_PATTERN.test(e.name))
+    .filter(e => fs.existsSync(path.resolve(backupsDir, e.name, `${e.name}.zip`)))
     .map(e => ({ name: e.name, time: fs.statSync(path.resolve(backupsDir, e.name)).mtimeMs }))
     .sort((a, b) => b.time - a.time);
   const doomed = folders.slice(keep).map(f => f.name);
@@ -85,15 +89,22 @@ export function createPreUpgradeCopy(
 ): PreUpgradeResult | null {
   const hasTenders = database.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'tenders'").get();
   if (!hasTenders) return null;
-  let zipPath = '';
+  let folder = '';
   try {
     const name = uniqueFolderName(backupsDir, info.fromVersion, now);
-    zipPath = path.resolve(backupsDir, name, `${name}.zip`);
+    folder = path.resolve(backupsDir, name);
+    const zipPath = path.resolve(folder, `${name}.zip`);
     const written = writeCompactBundle(database, zipPath);
     prunePreUpgradeFolders(backupsDir);
     console.log(`[DB] Pre-upgrade copy saved: ${zipPath} (${(written.sizeBytes / 1024 / 1024).toFixed(1)} MB)`);
     return { zipPath, sizeBytes: written.sizeBytes, tenders: written.tenders };
   } catch (err) {
+    // The folder is new (never an earlier copy): leave no empty one behind after a failed attempt.
+    try {
+      if (folder) fs.rmSync(folder, { recursive: true, force: true });
+    } catch (cleanupError) {
+      reportIgnoredError('PreUpgradeBackup', cleanupError);
+    }
     throw new PreUpgradeBackupError(info.fromVersion, err);
   }
 }
