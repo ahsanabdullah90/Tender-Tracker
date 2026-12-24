@@ -46,16 +46,18 @@ export function clientCoverage(b: {
 }
 
 /**
- * Quiet = a covered client with a real source (not "newspaper only", which has nothing to watch) whose
- * last listing is older than `quietDays`. A client with no listing date is not judged.
+ * Quiet = a client with a confirmed source (not "newspaper only", which has nothing to watch) whose last
+ * listing is older than `quietDays`. With no listing at all, the days count from when the operator confirmed
+ * or last edited its sources.
  */
 export function isClientQuiet(
-  b: { newspaperOnly: boolean; confirmedSources: number; lastSeenAt: string | null },
+  b: { newspaperOnly: boolean; confirmedSources: number; lastSeenAt: string | null; confirmedAt?: string | null },
   quietDays: number,
   nowMs: number
 ): boolean {
-  if (b.newspaperOnly || b.confirmedSources === 0 || !b.lastSeenAt) return false;
-  const seen = Date.parse(b.lastSeenAt.includes('T') ? b.lastSeenAt : `${b.lastSeenAt.replace(' ', 'T')}Z`);
+  const since = b.lastSeenAt ?? b.confirmedAt;
+  if (b.newspaperOnly || b.confirmedSources === 0 || !since) return false;
+  const seen = Date.parse(since.includes('T') ? since : `${since.replace(' ', 'T')}Z`);
   return Number.isFinite(seen) && nowMs - seen > quietDays * 86_400_000;
 }
 

@@ -27,6 +27,9 @@ describe('client list rules', () => {
     expect(isClientQuiet({ ...base, newspaperOnly: true }, 60, NOW)).toBe(false);
     expect(isClientQuiet({ ...base, confirmedSources: 0 }, 60, NOW)).toBe(false);
     expect(isClientQuiet({ ...base, lastSeenAt: null }, 60, NOW)).toBe(false);
+    // No listing at all: the days count from when the source was confirmed.
+    expect(isClientQuiet({ ...base, lastSeenAt: null, confirmedAt: daysAgo(61) }, 60, NOW)).toBe(true);
+    expect(isClientQuiet({ ...base, lastSeenAt: null, confirmedAt: daysAgo(5) }, 60, NOW)).toBe(false);
     expect(isClientQuiet({ ...base, lastSeenAt: '2026-10-01 04:00:00' }, 60, NOW)).toBe(true); // SQLite time format
   });
 
