@@ -136,12 +136,14 @@ describe('qualify marking rules (EX-1b)', () => {
     });
     expect(thresholdOf('Team leader with at least 10 years of experience')).toBeNull();
     expect(thresholdOf('The bidder shall submit a work plan')).toBeNull();
+    expect(thresholdOf('Submit 3 copies of the project proposal')).toBeNull();
   });
 
   it('reads a pass mark given in marks or as a percentage', () => {
     expect(passMarkOf([{ text: 'Minimum technical score required is 70 marks' }], 100)?.marks).toBe(70);
     expect(passMarkOf([{ text: 'Pass mark: 70%' }], 700)?.marks).toBe(490);
     expect(passMarkOf([{ text: 'Submit three copies' }], 100)).toBeNull();
+    expect(passMarkOf([{ text: 'Bid security of 2% is required to qualify' }], 100)).toBeNull();
   });
 });
 

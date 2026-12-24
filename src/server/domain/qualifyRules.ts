@@ -93,7 +93,7 @@ export function thresholdOf(text: string): Threshold | null {
     return min ? { source: 'turnover', unit: 'PKR', min } : null;
   }
   const projects =
-    /\b(\d{1,2})\s+(?:(?!years?\b|months?\b|days?\b|million\b|crore\b|marks?\b)[a-z-]+\s+){0,3}?(?:assignments?|contracts?|projects?)\b/.exec(
+    /\b(\d{1,2})\s+(?:(?!years?\b|months?\b|days?\b|million\b|crore\b|marks?\b|of\b|for\b|in\b|on\b|per\b|the\b|copy\b|copies\b)[a-z-]+\s+){0,3}?(?:assignments?|contracts?|projects?)\b/.exec(
       line
     );
   if (projects && !PERSON.test(text)) return { source: 'projects', unit: 'projects', min: Number(projects[1]) };
@@ -112,7 +112,9 @@ export function thresholdOf(text: string): Threshold | null {
 const PASS_WORDS =
   /\b(pass(ing)?[- ]?(marks?|score)|(minimum|min\.)\s+(technical\s+)?(qualifying|qualification|passing|required)?\s*(technical\s+)?(score|marks)|required to qualify|to (technically )?qualify)\b/i;
 
-export const isPassMarkLine = (text: string): boolean => PASS_WORDS.test(text) && /\d/.test(text);
+// The line must talk about marks or a score, so "bid security of 2% required to qualify" is not read as one.
+export const isPassMarkLine = (text: string): boolean =>
+  PASS_WORDS.test(text) && /\b(mark|point|scor)/i.test(text) && /\d/.test(text);
 
 /** The pass mark read from the matrix lines; a percentage is taken of the technical marks. The highest wins. */
 export function passMarkOf(rows: readonly Pick<TenderRequirement, 'text'>[], totalMarks: number): PassMark | null {

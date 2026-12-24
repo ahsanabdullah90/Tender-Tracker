@@ -241,6 +241,7 @@ export function buildQualifyReport(input: QualifyInput): QualifyReport {
       r =>
         r.kind === 'requirement' &&
         r.mandatory &&
+        r.category !== 'submission' &&
         !isPassMarkLine(r.text) &&
         (r.category === 'eligibility' || thresholdOf(r.text) !== null)
     )

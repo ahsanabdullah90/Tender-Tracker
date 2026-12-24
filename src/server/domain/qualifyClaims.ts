@@ -141,11 +141,13 @@ function testProject(project: FirmProject, req: ClaimRequest, today: string) {
   const finished = project.end_date ? project.end_date <= today : null;
   const similar = req.sectorWords.length === 0 || sharedWords(project, req.sectorWords).length > 0;
   const tests: QualifyTest[] = [{ name: 'Finished', ok: finished }];
-  const inPeriod = !req.recentYears
-    ? true
-    : finished
-      ? yearsBetween(project.end_date as string, today) <= req.recentYears
-      : finished;
+  // Work still under way is inside any period, but never counts strictly because it is not finished.
+  const inPeriod =
+    !req.recentYears || finished === false
+      ? true
+      : finished === null
+        ? null
+        : yearsBetween(project.end_date as string, today) <= req.recentYears;
   if (req.recentYears) tests.push({ name: `Within ${req.recentYears} years`, ok: inPeriod });
   const value = project.value_pkr ?? null;
   const above = !req.minValuePkr ? true : value == null ? null : value >= req.minValuePkr;

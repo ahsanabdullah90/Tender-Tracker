@@ -94,7 +94,15 @@ export function standing(value: number, unit: FactUnit, rules: ScoreRules, mode:
 }
 
 /** Units that step in whole numbers. */
-export const COUNT_UNITS: readonly FactUnit[] = ['years', 'contracts', 'projects', 'staff', 'students', 'sittings', 'certificates'];
+export const COUNT_UNITS: readonly FactUnit[] = [
+  'years',
+  'contracts',
+  'projects',
+  'staff',
+  'students',
+  'sittings',
+  'certificates'
+];
 
 /** Plain-words faults in a set of bands, each a likely pre-bid question (K8): gaps and overlaps. */
 export function bandFaults(bands: readonly MarkingBand[], unit: FactUnit | null): string[] {
@@ -115,7 +123,8 @@ export function bandFaults(bands: readonly MarkingBand[], unit: FactUnit | null)
       out.push(`Two bands overlap between ${numberText(b.min)} and ${numberText(a.max)}.`);
     } else {
       // Whole counts step by one (5, then 6); amounts and decimals leave a gap for any difference.
-      const step = unit != null && COUNT_UNITS.includes(unit) && Number.isInteger(a.max) && Number.isInteger(b.min) ? 1 : 0;
+      const step =
+        unit != null && COUNT_UNITS.includes(unit) && Number.isInteger(a.max) && Number.isInteger(b.min) ? 1 : 0;
       if (b.min - a.max > step) {
         out.push(`No band covers values between ${numberText(a.max)} and ${numberText(b.min)}.`);
       }
