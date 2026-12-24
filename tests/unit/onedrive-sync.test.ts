@@ -59,6 +59,7 @@ describe('OneDrive machine-to-machine snapshot sync (Phase 0B)', () => {
     const changedAt = recordLocalDbChange('2099-01-01T10:04:00.000Z');
 
     for (let i = 0; i < 6; i++) {
+      recordLocalDbChange(changedAt);
       pushOneDriveSnapshot({ syncDir: dir, now: new Date(Date.UTC(2026, 11, 14, 10, i, 0)) });
     }
 
@@ -119,6 +120,7 @@ describe('OneDrive machine-to-machine snapshot sync (Phase 0B)', () => {
       `INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url, pipeline_status, ingestion_status, updated_at)
        VALUES ('t-local-b', 't-local-b', 'kppra', 'KPPRA', 'Local Unsynced Tender', 'KPPRA', 'https://example.com/b', 'New Opportunity', 'ready', '2026-12-14T11:30:00.000Z')`
     ).run();
+    recordLocalDbChange('2026-12-14T11:30:00.000Z');
     setAppSetting(SYNC_MACHINE_ID_KEY, 'machine-b-id');
     setAppSetting('sync_last_push_at', null);
     setAppSetting('sync_last_pull_at', null);
@@ -226,6 +228,7 @@ describe('OneDrive machine-to-machine snapshot sync (Phase 0B)', () => {
        VALUES ('t-close-1', 't-close-1', 'sppra', 'SPPRA', 'Close Sync Tender', 'Org', 'https://example.com/c', 'Under Review', 'ready', '2026-12-14T10:00:00.000Z')`
     ).run();
 
+    recordLocalDbChange('2026-12-14T10:00:00.000Z');
     const pushed = syncOnClose({ syncDir: dir });
     expect(pushed.action).toBe('pushed');
 

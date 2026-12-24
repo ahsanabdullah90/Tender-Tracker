@@ -10,6 +10,7 @@ This document tracks **open work and active operational monitoring**. All histor
 
 The short version of this list is the root [`STATUS.md`](../STATUS.md); keep both in step.
 
+- **UP-9b (25 Dec):** only your own actions count as local changes for OneDrive sync (T-6) (branch `w1/up-9b`, awaiting the Auditor and merge).
 - **EX-1a (25 Dec):** Vault fact register with proof and marking bands in the compliance matrix (merged 2026-12-25, passed by the Auditor; migration v42 runs at the next restart; H-1 open for later). EX-1b counts similar contracts from the projects register; EX-1c (form cells state the facts) follows.
 - **EX-4a (25 Dec):** client list with where each client is found and a quiet-client alert (merged and passed by the Auditor; migration v41 runs at the next restart): Clients panel on the Portals page, "Where did you find it?" prompt for hand-added and source-less tracked tenders. The EX-4a2 follow-ups and EX-4b (NAVTTC own site, a trial source) are merged. Open: review the NAVTTC trial on 2027-01-08 and keep or remove it.
 - **UP-7 (25 Dec):** one journey test against the built app, with one and two profiles, part of `npm run verify` (branch `w3/up-7`, merged into `main` 2026-12-25).
@@ -20,7 +21,7 @@ The short version of this list is the root [`STATUS.md`](../STATUS.md); keep bot
 - **UP-8 (25 Dec):** monthly restore drill of the newest backup, reported on the Health page (branch `w3/up-8`, merged into `main` 2026-12-25).
 - **CI-D (24 Dec):** tidy-up (branch `w2/ci-d`, merged into `main` 2026-12-25): dead functions and constants removed, constants used only in their own file un-exported, one fit-verdict prune helper, `knip.json`, one confirm dialog for Pass, Lost and Delete, and the +90-day time-sweep backup failures fixed (a test-clock artifact, not a real expiry). Report only: `@napi-rs/canvas` is `^1.1.1` while `pdfjs-dist` 4.10.38 asks for `^0.1.65`; no dependency changed.
 - **CI-C (24 Dec):** audit items CI-5 and CI-7: five near-limit files split and the main client chunk cut from 627 kB to about 455 kB by lazy-loading Pipeline, Alerts, the Studio and the tender panel (branch `w3/ci-c`, merged 2026-12-24). The `src/shared/types.ts` split is merged too (branch `w3/types-split`, 2026-12-25).
-- **UP-9 (25 Dec):** two-PC guard: "open on the other PC" warning and an update-needed page for a newer database (merged 2026-12-25, passed by the Auditor; T-6 open for later).
+- **UP-9 (25 Dec):** two-PC guard: "open on the other PC" warning and an update-needed page for a newer database (merged 2026-12-25, passed by the Auditor; T-6 is UP-9b).
 - **UP-10 (24 Dec):** crash guard: log, Health card and clean exit after an uncaught error (merged 2026-12-25).
 - **UP-1 (24 Dec):** verified copy of the database before any pending migration, refusing to start if it fails (merged 2026-12-25, passed by the Auditor).
 - **CI-A (24 Dec):** Studio per profile (bid checklist, milestones, drafts, snapshots, RFP forms, tender chat each limited to the active profile; code-integrity fix A). Merged into main 2026-12-24. CI-B (governance test for profile scoping, strict no-profile check under tests, queries out of `profileBackfill.ts`, personal paths out of three docs) follows.
