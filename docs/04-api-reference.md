@@ -638,7 +638,7 @@ Saves the operator's answer for one client: `{ newspaper_only: boolean, sources:
 
 ### `DELETE /api/clients/:clientId`
 
-Takes a client off the list (its tenders stay); the automatic listing does not add it back, but a later "where did you find it?" answer about it does. `404` for an unknown client. Returns the same body as `GET /api/clients`.
+Takes a client off the list (its tenders stay); the automatic listing does not add it back, but a later "where did you find it?" answer about it does, with the sources it had. `404` for an unknown client. Returns the same body as `GET /api/clients`.
 
 ### `POST /api/clients/confirm-suggested`
 
