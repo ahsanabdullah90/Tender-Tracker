@@ -125,7 +125,7 @@ describe('dates to check (UP-6)', () => {
   });
 
   it('answers 404 for an unknown tender', async () => {
-    await request(app).get('/api/dates-to-check/nope').expect(404);
-    await request(app).post('/api/dates-to-check/nope/confirm').expect(404);
+    expect((await request(app).get('/api/dates-to-check/nope')).status).toBe(404);
+    expect((await request(app).post('/api/dates-to-check/nope/confirm')).status).toBe(404);
   });
 });
