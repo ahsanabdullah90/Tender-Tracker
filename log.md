@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T21:56:04Z release Claude `2026-12-24-2136-claude-ex-4b-navttc-own-site-as-a-porta`: EX-4b: NAVTTC own site as a portal, two-week trial (branch w2/ex-4b)
 - 2026-12-24T21:55:43Z release Claude `2026-12-24-2149-claude-merging-up-7`: merging UP-7 (branch merge-lock)
 - 2026-12-24T21:55:29Z release Claude `2026-12-24-2139-claude-up-7-end-to-end-journey-test-aga`: UP-7: end-to-end journey test against the built app (branch w3/up-7) (merged into main)
 - 2026-12-24T21:49:16Z claim Claude `2026-12-24-2149-claude-merging-up-7`: merging UP-7 (branch merge-lock) [main-merge]
