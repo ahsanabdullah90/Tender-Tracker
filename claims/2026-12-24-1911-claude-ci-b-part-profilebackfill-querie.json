@@ -1,0 +1,20 @@
+{
+  "id": "2026-12-24-1911-claude-ci-b-part-profilebackfill-querie",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "CI-B (part): profileBackfill queries into repos, personal paths out of three docs",
+  "branch": "w1/ci-b",
+  "worktree": ".worktrees/w1-ci-b",
+  "areas": [
+    "src/server/services/profileBackfill.ts",
+    "src/server/db/repositories/profileAdminRepo.ts",
+    "src/server/db/index.ts",
+    "docs/plans",
+    "docs/archive"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-24T19:11:32Z",
+  "heartbeatAt": "2026-12-24T19:11:32Z",
+  "link": "",
+  "takenOverFrom": null
+}

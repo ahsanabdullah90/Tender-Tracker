@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T19:11:36Z claim Claude `2026-12-24-1911-claude-ci-b-part-profilebackfill-querie`: CI-B (part): profileBackfill queries into repos, personal paths out of three docs (branch w1/ci-b) [src/server/services/profileBackfill.ts, src/server/db/repositories/profileAdminRepo.ts, src/server/db/index.ts, docs/plans, docs/archive]
 - 2026-12-24T19:05:45Z release Claude `2026-12-24-1905-claude-merge-lock-for-ci-a`: merge lock for CI-A (branch merge-lock)
 - 2026-12-24T19:05:31Z release Claude `2026-12-24-1441-claude-ci-a-studio-per-profile-checklis`: CI-A: Studio per profile (checklist, milestones, proposals, chat) (branch w1/ci-a) (merged into main)
 - 2026-12-24T19:05:18Z claim Claude `2026-12-24-1905-claude-merge-lock-for-ci-a`: merge lock for CI-A (branch merge-lock) [main-merge]
