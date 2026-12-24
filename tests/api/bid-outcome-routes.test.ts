@@ -92,7 +92,7 @@ describe('EX-1b: drop reasons and bid results, per profile', () => {
     expect(await outcome(P1)).toMatchObject({
       outcome: 'Lost',
       combined_score: 64.5,
-      combined_max: 100,
+      combined_max: null,
       winner: 'Example Consultants'
     });
     expect(await outcome(P2)).toMatchObject({ outcome: 'Won', combined_score: 81, winner: null });
@@ -106,7 +106,7 @@ describe('EX-1b: drop reasons and bid results, per profile', () => {
     // A result recorded before this feature has no details yet.
     runWithProfile(P1, () => updateTenderStatus(ID, 'Lost'));
     expect(await outcome(P1)).toMatchObject({ outcome: 'Lost', combined_score: null, recorded_at: null });
-    expect((await put({ combined_score: 101 })).status).toBe(400);
+    expect((await put({ combined_score: 101, combined_max: 100 })).status).toBe(400);
     expect((await put({ technical_weight_pct: 101 })).status).toBe(400);
     const split = {
       technical_score: 620,

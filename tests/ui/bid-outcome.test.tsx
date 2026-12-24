@@ -41,11 +41,14 @@ describe('BidOutcomeDialog', () => {
     expect(screen.getByLabelText('Who won (optional)')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Won' }));
     expect(screen.queryByLabelText('Who won (optional)')).toBeNull();
-    await user.type(screen.getByLabelText('Technical score (optional)'), '120');
+    await user.type(screen.getByLabelText('Technical score (optional)'), '520');
+    expect(screen.getByRole('button', { name: 'Mark as won' })).toBeEnabled();
+    const total = screen.getByLabelText('Technical score is out of (optional)');
+    await user.type(total, '100');
     expect(screen.getByText('Technical: enter a score between 0 and 100.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Mark as won' })).toBeDisabled();
-    await user.clear(screen.getByLabelText('Technical score is out of'));
-    await user.type(screen.getByLabelText('Technical score is out of'), '700');
+    await user.clear(total);
+    await user.type(total, '700');
     expect(screen.getByRole('button', { name: 'Mark as won' })).toBeEnabled();
   });
 
@@ -93,6 +96,14 @@ describe('BidOutcomeLine', () => {
     const [url, init] = fetchSpy.mock.calls[1];
     expect(url).toBe('/api/tenders/t-outcome-1/outcome');
     expect(JSON.parse(String(init?.body))).toEqual({ ...saved, winner: 'Example Ltd' });
+  });
+
+  it('says so when a score came without its total', async () => {
+    vi.spyOn(global, 'fetch').mockResolvedValueOnce(
+      reply({ ...EMPTY_OUTCOME_DETAILS, outcome: 'Won', technical_score: 520, recorded_at: 'x' })
+    );
+    render(<BidOutcomeLine tender={tenderIn('Won')} />);
+    expect(await screen.findByText(/Technical 520 \(total not given\)/)).toBeInTheDocument();
   });
 
   it('asks the server nothing while the bid has no result', () => {

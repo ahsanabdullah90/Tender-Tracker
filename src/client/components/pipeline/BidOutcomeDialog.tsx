@@ -3,7 +3,6 @@ import { Flag } from 'lucide-react';
 import type { Tender } from '../../../shared/types';
 import {
   BID_OUTCOMES,
-  DEFAULT_SCORE_MAX,
   WINNER_MAX_CHARS,
   fillOutcomeDetails,
   outcomeDetailsProblem,
@@ -39,7 +38,7 @@ interface ScoreText {
 
 const scoreText = (score: number | null | undefined, max: number | null | undefined): ScoreText => ({
   score: score?.toString() ?? '',
-  max: (max ?? DEFAULT_SCORE_MAX).toString()
+  max: max?.toString() ?? ''
 });
 const toNumber = (text: string): number | null => (text.trim() ? Number(text) : null);
 
@@ -66,7 +65,7 @@ function ScoreFields(props: {
   return (
     <div className="grid grid-cols-2 gap-3">
       {box(`${label} score (optional)`, 'score')}
-      {box(`${label} score is out of`, 'max')}
+      {box(`${label} score is out of (optional)`, 'max')}
     </div>
   );
 }

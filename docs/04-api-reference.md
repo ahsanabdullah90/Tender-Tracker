@@ -234,7 +234,7 @@ Saves operator notes on a specific tender.
 
 The active profile's result of a bid (EX-1b).
 
-- **Request Body** (`PUT`): `technical_score`, `technical_max`, `financial_score`, `financial_max`, `technical_weight_pct` (0-100), `combined_score`, `combined_max` and `winner` (up to 200 chars). All are optional and all are replaced, so a missing field is cleared. A score must be between 0 and its total, and a score sent without a total is out of 100.
+- **Request Body** (`PUT`): `technical_score`, `technical_max`, `financial_score`, `financial_max`, `technical_weight_pct` (0-100), `combined_score`, `combined_max` and `winner` (up to 200 chars). All are optional and all are replaced, so a missing field is cleared. A score must be between 0 and its total; one sent without a total is kept with the total `null`.
 - **Response**: `200 OK` (the same fields with `outcome` and `recorded_at`; `outcome` is `null` while the bid has no result). `PUT` returns `400` for a score above its total, and unless the bid is `Won`, `Lost` or `Cancelled`; `404` for an unknown tender.
 
 ### `PATCH /api/tenders/:id/result-date`

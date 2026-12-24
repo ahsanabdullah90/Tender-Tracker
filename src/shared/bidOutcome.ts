@@ -3,8 +3,6 @@ export const BID_OUTCOMES = ['Won', 'Lost', 'Cancelled'] as const;
 export type BidOutcomeStatus = (typeof BID_OUTCOMES)[number];
 
 export const WINNER_MAX_CHARS = 200;
-/** What a score is out of unless the client marks out of another total (700, 1,000...). */
-export const DEFAULT_SCORE_MAX = 100;
 export const SCORE_MAX_LIMIT = 100_000;
 
 /** What the client published about the marking. Every field is optional, because clients publish different parts. */
@@ -48,18 +46,20 @@ export function isBidOutcome(status: string): status is BidOutcomeStatus {
   return (BID_OUTCOMES as readonly string[]).includes(status);
 }
 
-/** Fills the gaps with null; a score given without a total is out of 100, so a saved score is never ambiguous. */
+/** Fills the gaps with null. A score given without its total keeps the total empty: the app never guesses it. */
 export function fillOutcomeDetails(given: {
   [K in keyof BidOutcomeDetails]?: BidOutcomeDetails[K];
 }): BidOutcomeDetails {
-  const details = { ...EMPTY_OUTCOME_DETAILS };
-  for (const { score, max } of OUTCOME_SCORES) {
-    details[score] = given[score] ?? null;
-    details[max] = given[max] ?? (details[score] === null ? null : DEFAULT_SCORE_MAX);
-  }
-  details.technical_weight_pct = given.technical_weight_pct ?? null;
-  details.winner = given.winner ?? null;
-  return details;
+  return {
+    technical_score: given.technical_score ?? null,
+    technical_max: given.technical_max ?? null,
+    financial_score: given.financial_score ?? null,
+    financial_max: given.financial_max ?? null,
+    technical_weight_pct: given.technical_weight_pct ?? null,
+    combined_score: given.combined_score ?? null,
+    combined_max: given.combined_max ?? null,
+    winner: given.winner ?? null
+  };
 }
 
 function within(value: number | null, min: number, max: number): boolean {
@@ -70,8 +70,9 @@ function within(value: number | null, min: number, max: number): boolean {
 export function outcomeDetailsProblem(details: BidOutcomeDetails): string | null {
   for (const { label, score, max } of OUTCOME_SCORES) {
     if (!within(details[max], 1, SCORE_MAX_LIMIT)) return `${label}: enter what the score is out of, such as 100.`;
-    if (!within(details[score], 0, details[max] ?? DEFAULT_SCORE_MAX)) {
-      return `${label}: enter a score between 0 and ${details[max] ?? DEFAULT_SCORE_MAX}.`;
+    const top = details[max];
+    if (!within(details[score], 0, top ?? SCORE_MAX_LIMIT)) {
+      return top === null ? `${label}: enter the score as a number.` : `${label}: enter a score between 0 and ${top}.`;
     }
   }
   return within(details.technical_weight_pct, 0, 100) ? null : 'The technical weight must be between 0 and 100.';

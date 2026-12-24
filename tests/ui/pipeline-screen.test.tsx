@@ -675,7 +675,6 @@ describe('PipelineScreen component', () => {
       outcome_details: {
         ...EMPTY_OUTCOME_DETAILS,
         combined_score: 71.5,
-        combined_max: 100,
         winner: 'Example Consultants'
       }
     });

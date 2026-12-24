@@ -27,9 +27,12 @@ export function BidOutcomeLine({ tender }: { tender: Tender }) {
   const outcome = saved?.key === key ? saved.value : null;
   if (!isBidOutcome(status) || !outcome) return null;
   const parts = [
-    ...OUTCOME_SCORES.map(s =>
-      outcome[s.score] === null ? null : `${s.label} ${outcome[s.score]} of ${outcome[s.max]}`
-    ),
+    ...OUTCOME_SCORES.map(s => {
+      const score = outcome[s.score];
+      const max = outcome[s.max];
+      if (score === null) return null;
+      return max === null ? `${s.label} ${score} (total not given)` : `${s.label} ${score} of ${max}`;
+    }),
     outcome.winner ? `Winner: ${outcome.winner}` : null
   ].filter(Boolean);
 
