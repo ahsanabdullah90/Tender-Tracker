@@ -116,7 +116,7 @@ describe('Upgrade 4.3: tray toast dispatcher (scripts/tray-app.ps1)', () => {
   });
 
   it.runIf(process.platform === 'win32')(
-    'exits tray host cleanly on exit code 0 (scheduled auto-close) and recovers on crash codes',
+    'exits tray host cleanly on exit code 0 (scheduled auto-close), recovers on crash codes and stops on the safety-copy code',
     () => {
       const script = `
         $ErrorActionPreference = 'Stop'
@@ -124,6 +124,7 @@ describe('Upgrade 4.3: tray toast dispatcher (scripts/tray-app.ps1)', () => {
         @{
           clean = Get-ServerExitAction -ExitCode 0
           crash = Get-ServerExitAction -ExitCode 1
+          blocked = Get-ServerExitAction -ExitCode 78
         } | ConvertTo-Json -Compress
       `;
       const out = execFileSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script], {
@@ -133,6 +134,8 @@ describe('Upgrade 4.3: tray toast dispatcher (scripts/tray-app.ps1)', () => {
       const result = JSON.parse(out.trim().split(/\r?\n/).pop() as string);
       expect(result.clean).toBe('exit');
       expect(result.crash).toBe('recover');
+      // UP-1: exit code 78 means the safety copy before an upgrade failed; restarting cannot help.
+      expect(result.blocked).toBe('blocked');
     }
   );
 });

@@ -604,7 +604,7 @@ Portal health view: per portal, the listing activity and one health state (`buil
 
 ### `GET /api/health/report`
 
-The Health page (UP-2). Returns `{ generatedAt, overall, sections, portals, aiConnections }`. `sections` always holds `portals`, `documents`, `ai`, `backup`, `sync`, `disk` and `database`, each `{ id, title, tone, line }` with `tone` `ok`, `warn`, `danger` or `muted` (nothing to judge yet). `portals` rows are `{ id, name, tone, label, line, lastGoodScanAt }`, worst first. `aiConnections` rows are `{ id, name, hasKey }`: no key is returned, not even masked. The limits are `HEALTH_LIMITS` in `src/shared/healthReport.ts`.
+The Health page (UP-2). Returns `{ generatedAt, overall, sections, portals, aiConnections }`. `sections` always holds `portals`, `documents`, `ai`, `backup`, `sync`, `disk`, `database` and `stops` (UP-10: the last unexpected stop), each `{ id, title, tone, line }` with `tone` `ok`, `warn`, `danger` or `muted` (nothing to judge yet). `portals` rows are `{ id, name, tone, label, line, lastGoodScanAt }`, worst first. `aiConnections` rows are `{ id, name, hasKey }`: no key is returned, not even masked. The limits are `HEALTH_LIMITS` in `src/shared/healthReport.ts`.
 
 ### `POST /api/health/notice/claim`
 

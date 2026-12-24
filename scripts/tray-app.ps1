@@ -257,6 +257,10 @@ function Get-ServerExitAction {
   if ($ExitCode -eq 0) {
     return 'exit'
   }
+  # UP-1: the server refused to start because the safety copy before an upgrade could not be made; restarting cannot help.
+  if ($ExitCode -eq 78) {
+    return 'blocked'
+  }
   return 'recover'
 }
 
@@ -672,6 +676,9 @@ function Start-TenderServer {
     if ($proc.HasExited) {
       $code = $proc.ExitCode
       Write-TrayLaunchLog "Node server exited early with code $code after $($sw.ElapsedMilliseconds)ms."
+      if ($code -eq 78) {
+        throw 'Tender Tracker could not make the safety copy of the database before upgrading it, so it did not start. Nothing was changed. Free some disk space or check that the data folder can be written to, then start Tender Tracker again.'
+      }
       throw "Tender Tracker server exited early with code $code."
     }
     if (Test-ServerHealthy) {
@@ -991,6 +998,17 @@ $statusTimer.Add_Tick({
       $script:ServerProcess = $null
       $script:ShutdownToken = $null
       [System.Windows.Forms.Application]::Exit()
+      return
+    }
+
+    if ((Get-ServerExitAction -ExitCode $exitCode) -eq 'blocked') {
+      $script:OwnsServer = $false
+      $script:StatusItem.Text = 'Status: Not started (safety copy failed)'
+      $script:NotifyIcon.Text = Format-TrayTooltip 'Tender Tracker - Not started'
+      if (-not $script:ServerCrashWarned) {
+        $script:ServerCrashWarned = $true
+        Show-TrayBalloon -Title 'Tender Tracker did not start' -Message 'It could not make the safety copy of the database before upgrading. Nothing was changed. Free some disk space, then choose Restart Server.' -Icon ([System.Windows.Forms.ToolTipIcon]::Error)
+      }
       return
     }
 
