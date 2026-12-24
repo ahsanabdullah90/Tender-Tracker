@@ -12,10 +12,18 @@ function mapRun({ rn: _rn, ...r }: ScanRunRow): PortalScanRun {
 export function recordPortalScanRun(run: PortalScanRun): void {
   db.prepare(
     `INSERT INTO portal_scan_runs (portal_id, started_at, finished_at, outcome, error_code, listed_count, new_count,
-       relevant_count, filtered_count, pages_read, pages_available, duration_ms, used_ai_fallback)
+       relevant_count, filtered_count, pages_read, pages_available, duration_ms, used_ai_fallback,
+       with_date_count, with_ref_count, with_doc_count)
      VALUES (@portal_id, @started_at, @finished_at, @outcome, @error_code, @listed_count, @new_count,
-       @relevant_count, @filtered_count, @pages_read, @pages_available, @duration_ms, @used_ai_fallback)`
-  ).run({ ...run, used_ai_fallback: run.used_ai_fallback ? 1 : 0 });
+       @relevant_count, @filtered_count, @pages_read, @pages_available, @duration_ms, @used_ai_fallback,
+       @with_date_count, @with_ref_count, @with_doc_count)`
+  ).run({
+    ...run,
+    used_ai_fallback: run.used_ai_fallback ? 1 : 0,
+    with_date_count: run.with_date_count ?? null,
+    with_ref_count: run.with_ref_count ?? null,
+    with_doc_count: run.with_doc_count ?? null
+  });
 }
 
 /** Scans since `sinceIso`, oldest first, optionally for one portal. */

@@ -1,3 +1,4 @@
+import fs from 'fs';
 import { Router } from 'express';
 import {
   asyncHandler,
@@ -20,13 +21,15 @@ import {
   type PortalHealthUpdate,
   savePortalCredentials,
   getPortalAuthCredentials,
-  listPortalScanRuns
+  listPortalScanRuns,
+  getPortalLayoutState
 } from '../db/index.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from '../runtime/context.js';
 import { buildPortalActivity } from '../services/portalWatch.js';
 import { PORTAL_DEFINITIONS } from '../domain/portalList.js';
 import { authenticatePortal } from '../scrapers/portalAuth.js';
 import { healPortalConnection } from '../scrapers/healer.js';
+import { acceptNewLayout, layoutSnapshotPath } from '../scrapers/layoutDriftCheck.js';
 import { getActivePortalsList } from '../scrapers/crawlerEngine.js';
 import { sanitizeOriginUrl } from '../../shared/documentUtils.js';
 
@@ -121,6 +124,25 @@ export function createPortalsRouter(ctx: RuntimeContext = getDefaultRuntimeConte
   // Portal health view: listing activity and one health state per portal.
   router.get('/activity', (_req, res) => {
     res.json({ generatedAt: new Date().toISOString(), portals: buildPortalActivity() });
+  });
+
+  // "Layout changed?" alarm (UP-3): the operator checked the page and accepts it as the new normal.
+  router.post('/:portalId/layout-ack', (req, res) => {
+    if (!getPortalById(req.params.portalId)) return sendError(res, 404, 'Portal not found');
+    res.json({ success: true, cleared: acceptNewLayout(req.params.portalId) });
+  });
+
+  // The saved page of a "Layout changed?" alarm, as a plain-text download: never rendered or run in the app.
+  router.get('/:portalId/layout-snapshot', (req, res) => {
+    const file = layoutSnapshotPath(getPortalLayoutState(req.params.portalId).snapshot);
+    if (!file || !fs.existsSync(file)) return sendError(res, 404, 'No saved page for this portal.', 'NOT_FOUND');
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${req.params.portalId.replace(/[^A-Za-z0-9_-]/g, '')}-page.txt"`
+    );
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.send(fs.readFileSync(file, 'utf8'));
   });
 
   // Scan history for one portal (the 14-day strip on the Portals page).

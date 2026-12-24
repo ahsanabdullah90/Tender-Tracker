@@ -10,6 +10,7 @@ This document tracks **open work and active operational monitoring**. All histor
 
 The short version of this list is the root [`STATUS.md`](../STATUS.md); keep both in step.
 
+- **UP-3 (25 Dec):** portal drift alarm (branch `w2/up-3`, awaiting merge): "Layout changed?" health state, saved page HTML under `data/layout-snapshots/`, accept endpoint; the Health page button to accept a new layout is open (Worker 3).
 - **UP-2 (25 Dec):** Health page, daily `quick_check` and a once-a-day tray notice (branch `w3/up-2`, merged into `main` 2026-12-25). **Open: show UP-3's layout-drift flag in the portals part after UP-3 merges.**
 - **CI-D (24 Dec):** tidy-up (branch `w2/ci-d`, merged into `main` 2026-12-25): dead functions and constants removed, constants used only in their own file un-exported, one fit-verdict prune helper, `knip.json`, one confirm dialog for Pass, Lost and Delete, and the +90-day time-sweep backup failures fixed (a test-clock artifact, not a real expiry). Report only: `@napi-rs/canvas` is `^1.1.1` while `pdfjs-dist` 4.10.38 asks for `^0.1.65`; no dependency changed.
 - **CI-C (24 Dec):** audit items CI-5 and CI-7: five near-limit files split and the main client chunk cut from 627 kB to about 455 kB by lazy-loading Pipeline, Alerts, the Studio and the tender panel (branch `w3/ci-c`, merged 2026-12-24). The `src/shared/types.ts` split is merged too (branch `w3/types-split`, 2026-12-25).

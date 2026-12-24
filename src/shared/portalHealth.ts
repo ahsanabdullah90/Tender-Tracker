@@ -7,7 +7,14 @@
 import { getPktDateKey } from './pktDate.js';
 
 export type PortalHealthState =
-  'not_checked' | 'blocked' | 'page_empty' | 'incomplete' | 'documents_failing' | 'quiet' | 'healthy';
+  | 'not_checked'
+  | 'blocked'
+  | 'page_empty'
+  | 'layout_changed'
+  | 'incomplete'
+  | 'documents_failing'
+  | 'quiet'
+  | 'healthy';
 
 export type PortalHealthTone = 'danger' | 'warn' | 'muted' | 'ok';
 
@@ -25,6 +32,10 @@ export interface PortalScanRun {
   pages_available: number | null;
   duration_ms: number;
   used_ai_fallback: boolean;
+  /** Listings of the scan with a closing date, a reference and a document link (UP-3); null = not measured. */
+  with_date_count?: number | null;
+  with_ref_count?: number | null;
+  with_doc_count?: number | null;
 }
 
 /** Everything the health rules read about one portal. */
@@ -43,6 +54,9 @@ export interface PortalActivityInput {
   lastNewListingAt: string | null;
   recentRelevantOpen: number;
   recentMissingDocuments: number;
+  /** UP-3: when the drift alarm raised "Layout changed?" and what fell (null = no alarm). */
+  layout_changed_at?: string | null;
+  layout_note?: string | null;
 }
 
 export interface PortalHealthVerdict {
@@ -156,6 +170,7 @@ const LABELS: Record<PortalHealthState, string> = {
   not_checked: 'Not checked yet',
   blocked: 'Blocked',
   page_empty: 'Page empty',
+  layout_changed: 'Layout changed?',
   incomplete: 'Incomplete scan',
   documents_failing: 'Documents failing',
   quiet: 'Quiet',
@@ -174,7 +189,8 @@ function verdict(
 
 /**
  * One state per portal; the worst one wins: Not checked yet (never scanned), Blocked (last scan
- * failed, was firewalled or needs a login), Page empty (3 scans in a row found nothing), Incomplete
+ * failed, was firewalled or needs a login), Page empty (3 scans in a row found nothing), Layout changed?
+ * (the drift alarm: listings lost their closing date, reference or document link, UP-3), Incomplete
  * scan (a PPRA board read fewer pages than hold open tenders), Documents failing (2 or more relevant
  * open tenders from the last 14 days have no file), Quiet (no new listing for longer than usual),
  * then Healthy.
@@ -191,6 +207,9 @@ export function derivePortalHealth(p: PortalActivityInput, nowMs: number): Porta
   }
   if (p.consecutive_zero_yields >= 3 || p.status === 'selector_broken') {
     return verdict('page_empty', `Page empty for ${Math.max(3, p.consecutive_zero_yields)} scans`, q);
+  }
+  if (p.layout_changed_at) {
+    return verdict('layout_changed', `Fewer fields filled in: ${p.layout_note ?? 'the page may have changed'}`, q);
   }
   const read = p.pages_scanned ?? 0;
   if (PPRA_PORTAL_IDS.includes(p.portal_id) && p.pages_available && read < p.pages_available) {

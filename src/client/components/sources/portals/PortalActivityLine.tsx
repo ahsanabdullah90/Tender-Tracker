@@ -4,7 +4,7 @@ import { Chip } from '../../../ui';
 import { formatRelativeAge } from '../../../utils/format';
 
 /** Health states that get their own chip on the row (Blocked, Page empty and Not checked yet already have one). */
-const CHIP_STATES = new Set(['quiet', 'incomplete', 'documents_failing']);
+const CHIP_STATES = new Set(['quiet', 'incomplete', 'documents_failing', 'layout_changed']);
 
 export function PortalHealthChip({ activity }: { activity: PortalActivity | undefined }) {
   if (!activity || !CHIP_STATES.has(activity.health.state)) return null;
@@ -18,6 +18,7 @@ export function PortalHealthChip({ activity }: { activity: PortalActivity | unde
 /** "Listed last scan 42 · New this week 3 · Relevant open 5 (4 with documents, 1 missing) · ..." */
 export function portalActivityFacts(a: PortalActivity): string[] {
   const facts: string[] = [];
+  if (a.health.state === 'layout_changed') facts.push(a.health.line);
   if (a.listedLastScan !== null && a.listedLastScan !== undefined) facts.push(`Listed last scan ${a.listedLastScan}`);
   facts.push(`New this week ${a.newThisWeek}`);
   facts.push(
