@@ -19,7 +19,8 @@ describe('UP-2: /api/health', () => {
       'sync',
       'disk',
       'database',
-      'stops'
+      'stops',
+      'clients'
     ]);
     expect(res.body.aiConnections.find((c: { id: string }) => c.id === 'deepseek')).toEqual({
       id: 'deepseek',

@@ -169,6 +169,10 @@ export function getSyncSnapshotStats(database: Database.Database = db): SyncSnap
     (database.prepare('SELECT MAX(updated_at) AS ts FROM knowledge_cards').get() as { ts: string | null } | undefined)
       ?.ts,
     (database.prepare('SELECT MAX(updated_at) AS ts FROM proposal_drafts').get() as { ts: string | null } | undefined)
+      ?.ts,
+    // EX-4a: the operator's answers about clients (sources, newspaper only, removed, "where did you find it?").
+    (database.prepare('SELECT MAX(updated_at) AS ts FROM clients').get() as { ts: string | null } | undefined)?.ts,
+    (database.prepare('SELECT MAX(created_at) AS ts FROM tender_found_via').get() as { ts: string | null } | undefined)
       ?.ts
   ];
 

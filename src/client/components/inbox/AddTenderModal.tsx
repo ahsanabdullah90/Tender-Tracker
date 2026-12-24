@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { Link2, Sparkles, Upload, X } from 'lucide-react';
 import { Tender } from '../../../shared/types';
 import { Button, Dialog, FIELD_INPUT_CLASS } from '../../ui';
-import { apiMutate } from '../../utils/apiClient';
+import { apiJson, apiMutate } from '../../utils/apiClient';
+import type { FoundViaInput } from '../../utils/useClients';
+import { FoundViaForm, type PortalOption } from '../sources/portals/FoundViaForm';
 import { fileToBase64 } from '../../utils/format';
 import { asErrorLike } from '../../../shared/errors.js';
 
@@ -19,6 +21,8 @@ export function AddTenderModal({ open, onClose, onTenderCreated }: AddTenderModa
   const [creatingManual, setCreatingManual] = useState(false);
   const [extractingManualAi, setExtractingManualAi] = useState(false);
   const [manualError, setManualError] = useState<string | null>(null);
+  const [createdId, setCreatedId] = useState<string | null>(null);
+  const [portalOptions, setPortalOptions] = useState<PortalOption[]>([]);
   const [manualFile, setManualFile] = useState<{ filename: string; mimeType: string; dataBase64: string } | null>(null);
   const [manualForm, setManualForm] = useState({
     title: '',
@@ -50,7 +54,18 @@ export function AddTenderModal({ open, onClose, onTenderCreated }: AddTenderModa
 
   const handleClose = () => {
     resetForm();
+    setCreatedId(null);
     onClose();
+  };
+
+  const saveFoundVia = async (input: FoundViaInput) => {
+    try {
+      await apiMutate('/api/clients/found-via', 'POST', input);
+      return true;
+    } catch {
+      setManualError('Could not save the answer.');
+      return false;
+    }
   };
 
   const handleManualFilePicked = async (file: File) => {
@@ -167,7 +182,15 @@ export function AddTenderModal({ open, onClose, onTenderCreated }: AddTenderModa
       if (data.tender) {
         onTenderCreated?.(data.tender);
         resetForm();
-        onClose();
+        // Ask where it was found (EX-4a); a tender without a named client has nothing to teach the client list.
+        if (data.tender.organization?.trim() && data.tender.organization !== 'Not Specified') {
+          setCreatedId(data.tender.id);
+          void apiJson<{ portal_id: string; portal_name: string }[]>('/api/portals')
+            .then(list => Array.isArray(list) && setPortalOptions(list))
+            .catch(() => undefined);
+        } else {
+          onClose();
+        }
       } else {
         setManualError('Failed to create tender.');
       }
@@ -178,6 +201,15 @@ export function AddTenderModal({ open, onClose, onTenderCreated }: AddTenderModa
       setCreatingManual(false);
     }
   };
+
+  if (createdId) {
+    return (
+      <Dialog open={open} size="md" onClose={handleClose} title="Tender added">
+        {manualError && <div className="mb-3 rounded-lg bg-danger-soft p-3 text-xs text-danger">{manualError}</div>}
+        <FoundViaForm tenderId={createdId} portals={portalOptions} onSave={saveFoundVia} onSkip={handleClose} />
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog open={open} size="lg" onClose={handleClose} title="Add tender">

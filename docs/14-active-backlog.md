@@ -10,6 +10,10 @@ This document tracks **open work and active operational monitoring**. All histor
 
 The short version of this list is the root [`STATUS.md`](../STATUS.md); keep both in step.
 
+- **EX-1a (25 Dec):** Vault fact register with proof and marking bands in the compliance matrix (branch `w1/ex-1a`, schema `v42`, awaiting the Auditor and merge). EX-1b counts similar contracts from the projects register; EX-1c (form cells state the facts) follows.
+- **EX-4a (25 Dec):** client list with where each client is found and a quiet-client alert (merged and passed by the Auditor; migration v41 runs at the next restart): Clients panel on the Portals page, "Where did you find it?" prompt for hand-added and source-less tracked tenders. Open: EX-4b (NAVTTC own site as a source); EX-4a2 follow-ups (N-1 to N-3, H-4, H-5).
+- **UP-7 (25 Dec):** one journey test against the built app, with one and two profiles, part of `npm run verify` (branch `w3/up-7`, merged into `main` 2026-12-25).
+- **UP-5 (25 Dec):** a Windows check on every push to `main` and a weekly knip and time sweep (branch `w3/up-5`, merged into `main` 2026-12-25). **Open: it starts at the next push; read the first run then.**
 - **EX-1b first part (25 Dec):** a reason for every dropped tracked tender, and Won, Lost or Cancelled with scores and winner (branch `w3/ex-1b0`, schema `v40`, merged into `main` 2026-12-25; live after the next restart, safety copy first). **Open: the qualify page itself, after EX-1a merges.**
 - **UP-3 (25 Dec):** portal drift alarm (branch `w2/up-3`, merged into `main` 2026-12-25): "Layout changed?" health state, saved page HTML under `data/layout-snapshots/`, accept endpoint; the Health page button to accept a new layout is open (Worker 3).
 - **UP-2 (25 Dec):** Health page, daily `quick_check` and a once-a-day tray notice (branch `w3/up-2`, merged into `main` 2026-12-25). **Open: show UP-3's layout-drift flag in the portals part after UP-3 merges.**

@@ -33,9 +33,32 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Journey test against the built app
+        run: npx vitest run --config vitest.e2e.config.ts
+
       - name: Test with coverage floor (QA-2)
         run: npm run test:coverage
 
+  # The app runs on Windows, so the full local gate also runs there (UP-5): paths, line endings and the tray
+  # script behave differently from Linux.
+  windows:
+    name: verify on Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify (type checks, lint, format, builds, tests)
+        run: npm run verify
   # Browser checks against the built client with mocked APIs (no database, no network).
   # Runs beside the test job; each matrix entry is one of the documented npm scripts.
   browser:
