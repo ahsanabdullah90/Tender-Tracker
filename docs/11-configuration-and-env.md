@@ -87,7 +87,7 @@ C:\Tender_Tracker/
     firm-vault/             # Firm Vault reference documents, letterheads and logos per company
     proposals/              # Generated proposal packs, working copies and submitted snapshots
     secret.key              # DPAPI-wrapped master key for sealed secrets (SEC-8; never commit)
-    logs/                   # Last 3 session execution logs, plus removed-tenders.log (every removed tender with its title)
+    last-crash.json         # UP-10: cause of the last unexpected stop (Health page), overwritten by the next one, plus removed-tenders.log (every removed tender with its title)
     models/                 # Local HuggingFace MiniLM ONNX model cache
     tessdata/               # Offline Tesseract language traineddata cache
     sessions/               # Per-portal sealed login state: cookies.txt and browser-state.sealed (SEC-10)

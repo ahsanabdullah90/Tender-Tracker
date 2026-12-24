@@ -15,6 +15,7 @@ import {
   PreUpgradeBackupError,
   enablePreUpgradeBackup
 } from './src/server/db/repositories/preUpgradeBackupRepo.js';
+import { installCrashGuard } from './src/server/services/crashGuard.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from './src/server/runtime/context.js';
 import { startBidFolderWorker, stopBidFolderWorker } from './src/server/runtime/bidFolderWorker.js';
 import { startAlertScreenshots, stopAlertScreenshots } from './src/server/runtime/alertScreenshots.js';
@@ -199,6 +200,8 @@ const isDirectRun = Boolean(
 
 /* v8 ignore next 3 - direct execution branch is impossible by construction when imported by Vitest */
 if (isDirectRun) {
+  // UP-10: an error nothing caught is logged, recorded for the Health page, the database closed, then exit(1) so the tray restarts the app.
+  installCrashGuard({ closeDatabase, closeLogger: closeSessionLogger, exit: code => process.exit(code) });
   startServer().catch(err => {
     if (err instanceof PreUpgradeBackupError) {
       // The launcher recognises this exit code and shows the message instead of restarting in a loop.
