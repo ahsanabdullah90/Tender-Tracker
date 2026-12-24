@@ -1,0 +1,147 @@
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import Database from 'better-sqlite3';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { SCHEMA_MIGRATIONS } from '../../src/server/db/schema.js';
+import { runMigrations, setBeforeMigrationsHook } from '../../src/server/db/migrations.js';
+import { registerProfileFunctions } from '../../src/server/db/profileContext.js';
+import {
+  PRE_UPGRADE_KEEP,
+  PreUpgradeBackupError,
+  createPreUpgradeCopy,
+  prunePreUpgradeFolders
+} from '../../src/server/db/repositories/preUpgradeBackupRepo.js';
+import { verifyBackupBundle } from '../../src/server/domain/zipArchive.js';
+
+/** UP-1: a verified copy is made before pending migrations run; a failed copy stops them. */
+describe('verified copy before an upgrade (UP-1)', () => {
+  let dir: string;
+  let backupsDir: string;
+  let database: Database.Database;
+  /** Mid-way schema: the first 10 migrations are applied, the rest are pending. */
+  const OLD = 10;
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-up1-'));
+    backupsDir = path.join(dir, 'backups');
+    database = new Database(path.join(dir, 'live.db'));
+    registerProfileFunctions(database);
+    runMigrations(database, SCHEMA_MIGRATIONS.slice(0, OLD));
+    database
+      .prepare(
+        `INSERT INTO tenders (id, canonical_id, portal_id, portal_name, title, organization, direct_url, pipeline_status, ingestion_status)
+         VALUES ('t-up1', 't-up1', 'sppra', 'SPPRA', 'Upgrade copy tender', 'FDE', 'https://example.com/up1', 'New Opportunity', 'ready')`
+      )
+      .run();
+  });
+
+  afterEach(() => {
+    setBeforeMigrationsHook(null);
+    database.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('writes a verified copy of the old database first, then migrates', () => {
+    let copyExistedWhenFirstMigrationRan: boolean | null = null;
+    setBeforeMigrationsHook((db, info) => {
+      createPreUpgradeCopy(db, info, backupsDir);
+    });
+    const probe = [
+      ...SCHEMA_MIGRATIONS.slice(0, OLD),
+      {
+        ...SCHEMA_MIGRATIONS[OLD],
+        up: (db: Database.Database) => {
+          copyExistedWhenFirstMigrationRan = fs.existsSync(
+            path.join(backupsDir, `pre-upgrade-v${OLD}`, `pre-upgrade-v${OLD}.zip`)
+          );
+          SCHEMA_MIGRATIONS[OLD].up(db);
+        }
+      },
+      ...SCHEMA_MIGRATIONS.slice(OLD + 1)
+    ];
+    const result = runMigrations(database, probe);
+    expect(result.fromVersion).toBe(OLD);
+    expect(result.toVersion).toBe(SCHEMA_MIGRATIONS.length);
+    expect(copyExistedWhenFirstMigrationRan).toBe(true);
+
+    const zip = path.join(backupsDir, `pre-upgrade-v${OLD}`, `pre-upgrade-v${OLD}.zip`);
+    expect(fs.statSync(zip).size).toBeGreaterThan(0);
+    expect(() => verifyBackupBundle(zip)).not.toThrow();
+  });
+
+  it('refuses to migrate when the copy cannot be made, and changes nothing', () => {
+    // A plain file where the backups folder should be: the copy cannot be written.
+    const blocker = path.join(dir, 'not-a-folder');
+    fs.writeFileSync(blocker, 'x');
+    setBeforeMigrationsHook((db, info) => {
+      createPreUpgradeCopy(db, info, blocker);
+    });
+    let migrationRan = false;
+    const probe = [
+      ...SCHEMA_MIGRATIONS.slice(0, OLD),
+      {
+        ...SCHEMA_MIGRATIONS[OLD],
+        up: (db: Database.Database) => {
+          migrationRan = true;
+          SCHEMA_MIGRATIONS[OLD].up(db);
+        }
+      },
+      ...SCHEMA_MIGRATIONS.slice(OLD + 1)
+    ];
+    expect(() => runMigrations(database, probe)).toThrow(PreUpgradeBackupError);
+    expect(migrationRan).toBe(false);
+    expect(database.pragma('user_version', { simple: true })).toBe(OLD);
+    expect(database.prepare('SELECT COUNT(*) AS n FROM tenders').get()).toEqual({ n: 1 });
+  });
+
+  it('says what to do when the copy fails', () => {
+    const blocker = path.join(dir, 'not-a-folder');
+    fs.writeFileSync(blocker, 'x');
+    let message = '';
+    try {
+      createPreUpgradeCopy(database, { fromVersion: OLD }, blocker);
+    } catch (err) {
+      message = (err as Error).message;
+    }
+    expect(message).toContain('safety copy');
+    expect(message).toContain('Nothing was changed');
+    expect(message).toContain('Free some disk space');
+  });
+
+  it('makes no copy when nothing is pending', () => {
+    let calls = 0;
+    setBeforeMigrationsHook(() => {
+      calls++;
+    });
+    runMigrations(database, SCHEMA_MIGRATIONS.slice(0, OLD));
+    expect(calls).toBe(0);
+  });
+
+  it('makes no copy on a brand-new empty database (nothing to protect)', () => {
+    const fresh = new Database(path.join(dir, 'fresh.db'));
+    try {
+      expect(createPreUpgradeCopy(fresh, { fromVersion: 0 }, backupsDir)).toBeNull();
+      expect(fs.existsSync(backupsDir)).toBe(false);
+    } finally {
+      fresh.close();
+    }
+  });
+
+  it('keeps only the newest few pre-upgrade folders and leaves other backups alone', () => {
+    fs.mkdirSync(backupsDir, { recursive: true });
+    const now = Date.now();
+    for (let i = 0; i < PRE_UPGRADE_KEEP + 2; i++) {
+      const folder = path.join(backupsDir, `pre-upgrade-v${i}`);
+      fs.mkdirSync(folder);
+      const when = new Date(now - (PRE_UPGRADE_KEEP + 2 - i) * 86_400_000);
+      fs.utimesSync(folder, when, when);
+    }
+    fs.writeFileSync(path.join(backupsDir, 'tender_tracker_20261201_bundle.zip'), 'keep me');
+    fs.mkdirSync(path.join(backupsDir, 'safety'));
+    const removed = prunePreUpgradeFolders(backupsDir);
+    expect(removed.sort()).toEqual(['pre-upgrade-v0', 'pre-upgrade-v1']);
+    expect(fs.existsSync(path.join(backupsDir, 'tender_tracker_20261201_bundle.zip'))).toBe(true);
+    expect(fs.existsSync(path.join(backupsDir, 'safety'))).toBe(true);
+  });
+});

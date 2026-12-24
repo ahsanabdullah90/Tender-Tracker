@@ -6,6 +6,24 @@ export interface Migration {
   up: (database: Database.Database) => void;
 }
 
+/** What a "before migrations" hook is told: the schema it is leaving and the migrations about to run. */
+export interface PendingMigrationsInfo {
+  fromVersion: number;
+  toVersion: number;
+  pending: { version: number; name: string }[];
+}
+
+type BeforeMigrationsHook = (database: Database.Database, info: PendingMigrationsInfo) => void;
+let beforeMigrationsHook: BeforeMigrationsHook | null = null;
+
+/**
+ * Registers work that must finish before any pending migration runs (UP-1: the verified pre-upgrade copy). It runs only
+ * when something is pending, and when it throws no migration runs and the error reaches the caller. Pass null to remove it.
+ */
+export function setBeforeMigrationsHook(hook: BeforeMigrationsHook | null): void {
+  beforeMigrationsHook = hook;
+}
+
 export interface MigrationRunResult {
   fromVersion: number;
   toVersion: number;
@@ -117,6 +135,9 @@ export function runMigrations(database: Database.Database, migrations: readonly 
       skipped: true
     };
   }
+
+  const pending = ordered.filter(m => m.version > current).map(m => ({ version: m.version, name: m.name }));
+  beforeMigrationsHook?.(database, { fromVersion: current, toVersion: latest, pending });
 
   const applied: { version: number; name: string }[] = [];
   for (const m of ordered) {
