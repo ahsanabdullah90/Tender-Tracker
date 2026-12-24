@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T14:41:45Z claim Claude `2026-12-24-1441-claude-ci-c-file-splits-and-bundle-size`: CI-C file splits and bundle size (branch w3/ci-c) [src/shared/types.ts, src/server/db/repositories/tenderLifecycleRepo.ts, src/client/components/InboxScreen.tsx, src/server/services/priorityLearner.ts, src/server/db/repositories/ingestJobsRepo.ts, src/server/services/bidFolderSync.ts, src/client/App.tsx]
 - 2026-12-24T14:41:15Z claim Claude `2026-12-24-1441-claude-ci-a-studio-per-profile-checklis`: CI-A: Studio per profile (checklist, milestones, proposals, chat) (branch w1/ci-a) [src/server/db/repositories/bidChecklistRepo.ts, src/server/db/repositories/bidMilestonesRepo.ts, src/server/db/repositories/proposalsRepo.ts, src/server/db/repositories/tenderChatRepo.ts, tests/db/studio-profiles.test.ts]
 - 2026-12-23T17:27:55Z release Claude `2026-12-23-1727-claude-merge-lock-for-p-5`: merge lock for P-5 (branch merge-lock)
 - 2026-12-23T17:27:47Z release Claude `2026-12-23-1709-claude-p-5-backup-restore-and-onedrive`: P-5 backup/restore and OneDrive sync carry profiles, drop-columns date, Profiles docs pass (branch w1/p-5) (merged into main)
