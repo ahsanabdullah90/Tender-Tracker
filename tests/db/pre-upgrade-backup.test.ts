@@ -98,6 +98,35 @@ describe('verified copy before an upgrade (UP-1)', () => {
     expect(copyZips(backupsDir)).toHaveLength(3);
   });
 
+  it('a failed attempt leaves no folder and never pushes out a good copy (R-1)', () => {
+    const at = (day: number) => new Date(`2026-12-${day}T10:00:00.000Z`);
+    const good = createPreUpgradeCopy(database, { fromVersion: OLD }, backupsDir, at(20))!;
+    // The same database, but the copy step itself fails (a full disk).
+    const failing = new Proxy(database, {
+      get(target, key) {
+        if (key === 'prepare') {
+          return (sql: string) => {
+            if (sql.startsWith('VACUUM')) throw new Error('database or disk is full');
+            return target.prepare(sql);
+          };
+        }
+        const value = Reflect.get(target, key);
+        return typeof value === 'function' ? value.bind(target) : value;
+      }
+    });
+    for (const day of [21, 22, 23]) {
+      expect(() => createPreUpgradeCopy(failing, { fromVersion: OLD }, backupsDir, at(day))).toThrow(
+        PreUpgradeBackupError
+      );
+    }
+    expect(fs.readdirSync(backupsDir)).toEqual([path.basename(path.dirname(good.zipPath))]);
+    // An empty leftover folder (for example from a killed process) is not counted either.
+    fs.mkdirSync(path.join(backupsDir, `pre-upgrade-v${OLD}-20261223_235959`));
+    createPreUpgradeCopy(database, { fromVersion: OLD }, backupsDir, at(24));
+    expect(fs.existsSync(good.zipPath)).toBe(true);
+    expect(copyZips(backupsDir)).toHaveLength(2);
+  });
+
   it('refuses to migrate when the copy cannot be made, and changes nothing', () => {
     // A plain file where the backups folder should be: the copy cannot be written.
     const blocker = path.join(dir, 'not-a-folder');
@@ -162,6 +191,7 @@ describe('verified copy before an upgrade (UP-1)', () => {
     for (let i = 0; i < PRE_UPGRADE_KEEP + 2; i++) {
       const folder = path.join(backupsDir, `pre-upgrade-v${i}-2026120${i}_100000`);
       fs.mkdirSync(folder);
+      fs.writeFileSync(path.join(folder, `${path.basename(folder)}.zip`), 'zip');
       const when = new Date(now - (PRE_UPGRADE_KEEP + 2 - i) * 86_400_000);
       fs.utimesSync(folder, when, when);
     }
