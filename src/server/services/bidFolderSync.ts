@@ -6,7 +6,6 @@
  * or rename folders anywhere under the root. Removals are appended to `<root>\.tender-tracker-log.txt` for the
  * operator's daily sync. Rules: `%OneDrive%\DNK Work\Opportunities\Folder Tracking Rules for Tender Tracker App.md`.
  */
-import fs from 'fs';
 import path from 'path';
 import type { CachedDossier, OpportunityStatus, Tender } from '../../shared/types.js';
 import type {
@@ -29,13 +28,11 @@ import {
   isInside,
   lockedMessage,
   openInExplorer,
-  markerListings,
   readMarker,
   recycleDirectory
 } from './bidFolderFs.js';
 import {
   addListing,
-  detachListing,
   findSameOpportunity,
   folderDetails,
   listCandidateFolders,
@@ -43,7 +40,7 @@ import {
   summarizeFolders
 } from './bidFolderListings.js';
 import { BID_DOCS_SUBFOLDER, BID_PORTAL_SHORTCUT, copyBidDocuments, createBidFolder } from './bidFolderCopy.js';
-import { appendRemovalLog, BID_FOLDER_LOG, flushRemovalLog } from './bidFolderLog.js';
+import { BID_FOLDER_LOG, flushRemovalLog } from './bidFolderLog.js';
 import { cleanCopiedEntriesOnce, REMOVING_SUFFIX, restoreRemovingFolders } from './bidFolderMaintenance.js';
 import {
   getBidFolderSettings,
@@ -56,6 +53,7 @@ import {
   type PendingRemoval
 } from './bidFolderSettings.js';
 import { linkBidFolder } from './bidFolderLinking.js';
+import { detachSharedListing, removalOf, removeBidFolder } from './bidFolderRemoval.js';
 import { readCachedDossier } from './dossierMaintenance.js';
 
 export { BID_DOCS_SUBFOLDER, BID_FOLDER_LOG, BID_FOLDER_MARKER, BID_PORTAL_SHORTCUT };
@@ -158,7 +156,7 @@ export class BidFolderSync {
       const folder = findMarkedFolders(settings.root).get(tender.id) ?? null;
       if (!folder) return this.setStatus(tender.id, 'none', null);
       if (this.detachIfShared(tender, 'deleted', folder, settings.root)) return this.setStatus(tender.id, 'none', null);
-      return this.removeExplicitly(this.removalOf(tender, 'deleted'), folder, settings.root);
+      return this.removeExplicitly(removalOf(tender, 'deleted'), folder, settings.root);
     });
   }
 
@@ -214,18 +212,7 @@ export class BidFolderSync {
 
   /** A folder shared with other listings is never removed: Pass or Delete only takes this listing out of it. */
   private detachIfShared(tender: Tender, reason: string, folder: string, root: string): boolean {
-    if (otherListingIds(folder, tender.id).length === 0) return false;
-    const left = detachListing(folder, tender.id);
-    appendRemovalLog(root, {
-      at: this.ports.now(),
-      tenderId: tender.id,
-      reference: tender.reference_no,
-      title: tender.title,
-      reason: `${reason}; listing removed, folder kept for ${left} other listing(s)`,
-      folderName: path.basename(folder)
-    });
-    rememberStage(tender.id, null);
-    return true;
+    return detachSharedListing(tender, reason, folder, root, this.ports.now());
   }
 
   /** Stages of the other (not passed) listings sharing a folder. */
@@ -247,10 +234,6 @@ export class BidFolderSync {
       for (const id of otherListingIds(result.folder, tender.id)) rememberStage(id, { seen });
     }
     return result;
-  }
-
-  private removalOf(tender: Tender, reason: string): PendingRemoval {
-    return { tenderId: tender.id, reason, title: tender.title, reference: tender.reference_no };
   }
 
   /** Retries Pass/Delete removals that failed because a file was open, while the bid is still passed or deleted. */
@@ -349,7 +332,7 @@ export class BidFolderSync {
       // Passed: only the operator's own Pass removes a folder; the sweep just says so.
       if (mode === 'event') {
         if (this.detachIfShared(tender, 'Passed', folder, root)) return this.setStatus(tenderId, 'none', null);
-        return this.removeExplicitly(this.removalOf(tender, 'Passed'), folder, root);
+        return this.removeExplicitly(removalOf(tender, 'Passed'), folder, root);
       }
       const waiting = getPendingRemovals().some(r => r.tenderId === tenderId);
       return this.setStatus(
@@ -365,34 +348,8 @@ export class BidFolderSync {
     }
   }
 
-  private async removeFolder(removal: PendingRemoval, folder: string, root: string): Promise<void> {
-    const marker = readMarker(folder);
-    const listings = marker ? markerListings(marker) : [];
-    if (listings.length !== 1 || listings[0].tenderId !== removal.tenderId || !isInside(root, folder)) {
-      throw new Error('Refused to remove a folder that is not this bid’s Tender Tracker folder.');
-    }
-    // Renaming first proves nothing inside is locked, so the folder is never half-removed.
-    const staging = `${folder}${REMOVING_SUFFIX}`;
-    fs.renameSync(folder, staging);
-    try {
-      await this.ports.recycle(staging);
-    } catch (err) {
-      try {
-        fs.renameSync(staging, folder);
-      } catch (restoreErr) {
-        reportIgnoredError('BidFolders', restoreErr); // the next sweep renames it back
-      }
-      throw err;
-    }
-    appendRemovalLog(root, {
-      at: this.ports.now(),
-      tenderId: removal.tenderId,
-      reference: removal.reference,
-      title: removal.title,
-      reason: removal.reason,
-      folderName: path.basename(folder)
-    });
-    rememberStage(removal.tenderId, null);
+  private removeFolder(removal: PendingRemoval, folder: string, root: string): Promise<void> {
+    return removeBidFolder(removal, folder, root, this.ports);
   }
 
   /** Makes the folder now for a bid tracked before this feature existed. */
@@ -435,11 +392,7 @@ export class BidFolderSync {
               `Your own files are in “${path.basename(current)}”. Move them to the other folder first, then try again.`
             );
           }
-          await this.removeFolder(
-            this.removalOf(tender, `merged into ${path.basename(wanted)}`),
-            current,
-            settings.root
-          );
+          await this.removeFolder(removalOf(tender, `merged into ${path.basename(wanted)}`), current, settings.root);
         }
       }
       const folder = linkBidFolder(tender, folderPath, settings.root, this.ports.now(), options);

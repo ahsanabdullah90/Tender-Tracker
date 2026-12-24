@@ -6,20 +6,13 @@ import { Panel, type LoadState } from '../ui';
 import { DeadlineRunway, Detail, AddTenderModal } from './inbox';
 import { TenderList } from './inbox/TenderList';
 import { useBoundaryClock } from './inbox/detailHelpers';
-import { DeadlineStripToggle, countRunwayTenders, useDeadlineStripOpen } from './inbox/DeadlineRunway';
+import { DeadlineStripToggle, useDeadlineStripOpen } from './inbox/DeadlineRunway';
 import { useLatestRef } from '../utils/hooks';
 import {
   type InboxSortBy,
-  type PortalSummaryItem,
   buildInboxCsvExportUrl,
   buildPortalNameMap,
-  closesWithinSoonWindow,
-  computePortalSummary,
-  deadlineBoundaryCrossed,
-  filterInboxTenders,
-  isClosedUntracked,
-  orderForTriage,
-  sortInboxTenders
+  deadlineBoundaryCrossed
 } from './inbox/inboxFilters';
 import { InboxFilterBar } from './inbox/InboxFilterBar';
 import { ShortcutsDialog } from './inbox/ShortcutsDialog';
@@ -43,6 +36,7 @@ import { passSeenTargets } from './inbox/inboxDashboardModel';
 import { useInboxHome } from './inbox/useInboxHome';
 import { useReviewView } from './inbox/useReviewView';
 import { InboxViewTabs } from './inbox/InboxViewTabs';
+import { useInboxListModel } from './inbox/useInboxListModel';
 import { useHydratedTender } from './pipeline/useHydratedTender';
 
 export type { InboxScreenProps } from './inbox/inboxScreenProps';
@@ -137,68 +131,39 @@ export function InboxScreen(props: InboxScreenProps) {
   }, [focusId, tenders, onFocusConsumed, setHomeView, setView]);
 
   const listTenders = inReview ? review.reviewTenders : inboxTenders;
-  const { scopeTenders } = home;
-  const activeTenders = useMemo(() => scopeTenders(listTenders), [listTenders, scopeTenders]);
-  const runwayCount = useMemo(() => countRunwayTenders(activeTenders), [activeTenders]);
-
   const portalNameById = useMemo(() => buildPortalNameMap(props.portals), [props.portals]);
-
-  const portalSummary: PortalSummaryItem[] = useMemo(
-    () => computePortalSummary(activeTenders, { showClosed: showClosedTenders, viewedIds, portalNameById, now }),
-    [activeTenders, showClosedTenders, viewedIds, portalNameById, now]
-  );
+  const {
+    activeTenders,
+    runwayCount,
+    portalSummary,
+    closingSoonCount,
+    watchingCount,
+    hiddenClosedTenders,
+    displayTenders,
+    ordered,
+    firstNoDeadlineId,
+    expiredTenders
+  } = useInboxListModel({
+    listTenders,
+    scopeTenders: home.scopeTenders,
+    portalNameById,
+    viewedIds,
+    now,
+    sortBy,
+    priorityWeights,
+    priorityAffinities,
+    showClosedTenders,
+    unreadOnly,
+    closingSoonOnly,
+    watchingOnly,
+    selectedPortalId,
+    selectedRunwayDate
+  });
 
   // A portal filter whose portal has no tenders left falls back to All (adjusted during render).
   if (selectedPortalId !== 'All' && !portalSummary.some(p => p.portal_id === selectedPortalId)) {
     setSelectedPortalId('All');
   }
-
-  // Tenders closing within 48 hours (proactive urgent triage queue)
-  const closingSoonCount = useMemo(
-    () => activeTenders.filter(t => closesWithinSoonWindow(t, now)).length,
-    [activeTenders, now]
-  );
-
-  const watchingCount = useMemo(
-    () => activeTenders.filter(t => t.pipeline_status === 'Watching').length,
-    [activeTenders]
-  );
-
-  // Tenders matching active category filters
-  const filteredTenders = useMemo(
-    () =>
-      filterInboxTenders(activeTenders, {
-        unreadOnly,
-        closingSoonOnly,
-        watchingOnly,
-        selectedPortalId,
-        selectedRunwayDate,
-        viewedIds,
-        now
-      }),
-    [activeTenders, unreadOnly, closingSoonOnly, watchingOnly, now, viewedIds, selectedPortalId, selectedRunwayDate]
-  );
-
-  // Closed tenders in the current filter, hidden unless "Show closed" is on.
-  const hiddenClosedTenders = useMemo(
-    () => filteredTenders.filter(t => isClosedUntracked(t, now)),
-    [filteredTenders, now]
-  );
-
-  const displayTenders = useMemo(
-    () => (showClosedTenders ? filteredTenders : filteredTenders.filter(t => !isClosedUntracked(t, now))),
-    [filteredTenders, showClosedTenders, now]
-  );
-
-  // Tenders flagged for review (e.g. a corrigendum moved the deadline earlier) always come first.
-  const { ordered, firstNoDeadlineId } = useMemo(
-    () => orderForTriage(sortInboxTenders(displayTenders, sortBy, now, priorityWeights, priorityAffinities), sortBy),
-    [displayTenders, sortBy, now, priorityWeights, priorityAffinities]
-  );
-
-  const expiredTenders = useMemo(() => {
-    return ordered.filter(t => t.closing_date && new Date(t.closing_date).getTime() <= now);
-  }, [ordered, now]);
 
   // Maintain active selection
   const selected = ordered.find(t => t.id === selectedId) ?? null;

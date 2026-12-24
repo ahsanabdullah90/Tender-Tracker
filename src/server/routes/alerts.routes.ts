@@ -22,7 +22,7 @@ import {
 } from '../db/index.js';
 import type { RuntimeContext } from '../runtime/context.js';
 import { queueAlertRefresh } from '../runtime/alertRefresh.js';
-import { syncMilestonesFromAcceptedAlert } from '../services/bidMilestonesService.js';
+import { syncMilestonesForEveryProfile } from '../services/bidMilestonesService.js';
 
 const listQuerySchema = v.object({
   status: v.optional(v.oneOf(['pending', 'done', 'all'] as const)),
@@ -77,7 +77,7 @@ export function createAlertsRouter(ctx: RuntimeContext): Router {
     const body = getValidatedBody<InferSchema<typeof acceptSchema>>(res, req);
     try {
       const result = acceptAlert(req.params.id, body.changes ?? []);
-      syncMilestonesFromAcceptedAlert(result.alert.tender_id, result.alert.changes);
+      syncMilestonesForEveryProfile(result.alert.tender_id, result.alert.changes);
       // A refresh already waiting for this tender covers this alert too.
       if (result.needsDocumentRefresh) queueAlertRefresh(result.alert.tender_id, ctx.scanState);
       res.json({

@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
-import { afterEach } from 'vitest';
+import { cleanup, configure } from '@testing-library/react';
+import { afterEach, vi } from 'vitest';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -12,6 +12,17 @@ if (!process.env.TENDER_DATA_DIR) {
 }
 
 assertSafeTestDataDir();
+
+// The tender panel is lazy in the app (CI-7); tests render it straight away so they need no waiting.
+vi.mock('../../src/client/components/inbox/LazyDetail', async () => {
+  const { Detail } = await vi.importActual<typeof import('../../src/client/components/inbox/Detail')>(
+    '../../src/client/components/inbox/Detail'
+  );
+  return { Detail };
+});
+
+// A lazy screen's first load can be slow while other test files run in parallel (CI-7).
+configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => {
   cleanup();
