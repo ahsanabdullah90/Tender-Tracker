@@ -600,7 +600,7 @@ Returns health metrics, access modes, and configuration for all active procureme
 
 Portal health view: per portal, the listing activity and one health state (`buildPortalActivity` in `services/portalWatch.ts`, rules in `src/shared/portalHealth.ts`).
 
-- **Response**: `200 OK` `{ generatedAt, portals: PortalActivity[] }`. Each entry has the `portal_health` scan fields plus `listedLastScan`, `lastGoodScanAt`, `newThisWeek` (first seen in 7 days, kept or filtered out), `relevantOpen` (open New Opportunity tenders in the Inbox), `relevantWithDocuments`, `recentRelevantOpen` / `recentMissingDocuments` (last 14 days), `lastNewListingAt`, `activeDays` (PKT days with a first-seen listing, last 60 days) and `health` (`{ state, tone, label, line, quietAfterDays, usualGapDays }`; states `not_checked`, `blocked`, `page_empty`, `incomplete`, `documents_failing`, `quiet`, `healthy`, worst wins).
+- **Response**: `200 OK` `{ generatedAt, portals: PortalActivity[] }`. Each entry has the `portal_health` scan fields plus `listedLastScan`, `lastGoodScanAt`, `newThisWeek` (first seen in 7 days, kept or filtered out), `relevantOpen` (open New Opportunity tenders in the Inbox), `relevantWithDocuments`, `recentRelevantOpen` / `recentMissingDocuments` (last 14 days), `lastNewListingAt`, `activeDays` (PKT days with a first-seen listing, last 60 days) and `health` (`{ state, tone, label, line, quietAfterDays, usualGapDays }`; states `not_checked`, `blocked`, `page_empty`, `layout_changed` (UP-3 "Layout changed?"), `incomplete`, `documents_failing`, `quiet`, `healthy`, worst wins).
 
 ### `GET /api/health/report`
 
@@ -615,6 +615,16 @@ The tray calls this before it shows the Health notice. Returns `{ claimed: true 
 Read-only numbers for the Today **Finding good fits** card (`getFitScorecard`).
 
 - **Response**: `200 OK` `{ tracked: { keywords, aiOnly, manual }, inbox: { passed, tracked }, newPerDay }`. `tracked` counts distinct tenders with a Track or Move to Inbox decision in the last 30 days, or first seen in that time and now in the Pipeline: added by hand (`portal_id = 'manual'`), found only by the AI (`fit_rescued = 1`) or found by keywords. `inbox` counts Pass and Track / Move to Inbox decisions of the last 30 days, without bulk or undone ones. `newPerDay` is the 7-day average of tenders that arrived in the Inbox (by `created_at`, which a rescue from Filtered out resets), without hand-added, hidden and Review ones.
+
+### `POST /api/portals/:portalId/layout-ack`
+
+The operator checked the page and accepts it: lowers the "Layout changed?" alarm, deletes its saved page and starts the portal's baseline afresh from now (older scans are ignored). `404` for an unknown portal. When no alarm is up it changes nothing.
+
+- **Response**: `200 OK` `{ success: true, cleared }` (`cleared` is `false` when no alarm was up).
+
+### `GET /api/portals/:portalId/layout-snapshot`
+
+The page saved when the alarm was raised, as a plain-text download only (`text/plain`, `Content-Disposition: attachment`, `nosniff`): it is a portal's own HTML and is never rendered in the app. `404` when the portal has no saved page.
 
 ### `GET /api/portals/:portalId/runs`
 

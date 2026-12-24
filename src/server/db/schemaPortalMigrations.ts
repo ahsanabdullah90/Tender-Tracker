@@ -38,5 +38,21 @@ export const PORTAL_MIGRATIONS: readonly Migration[] = [
       // Operator override for the Quiet warning: days without a new listing (NULL = learned from history).
       addColumnIfMissing(database, 'portal_health', 'quiet_after_days', 'INTEGER DEFAULT NULL');
     }
+  },
+  {
+    version: 39,
+    name: 'portal_layout_drift',
+    up: database => {
+      // UP-3 drift alarm: how many listings of a scan carried a closing date, a reference and a document
+      // link (NULL = not measured: old scans, failed scans, AI-fallback reads), and the "Layout changed?" flag.
+      addColumnIfMissing(database, 'portal_scan_runs', 'with_date_count', 'INTEGER DEFAULT NULL');
+      addColumnIfMissing(database, 'portal_scan_runs', 'with_ref_count', 'INTEGER DEFAULT NULL');
+      addColumnIfMissing(database, 'portal_scan_runs', 'with_doc_count', 'INTEGER DEFAULT NULL');
+      addColumnIfMissing(database, 'portal_health', 'layout_changed_at', 'TEXT DEFAULT NULL');
+      addColumnIfMissing(database, 'portal_health', 'layout_note', 'TEXT DEFAULT NULL');
+      addColumnIfMissing(database, 'portal_health', 'layout_snapshot', 'TEXT DEFAULT NULL');
+      // Scans before this time are ignored when the baseline is built (set when the operator accepts a new layout).
+      addColumnIfMissing(database, 'portal_health', 'layout_baseline_from', 'TEXT DEFAULT NULL');
+    }
   }
 ];

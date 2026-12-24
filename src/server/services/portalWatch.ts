@@ -3,6 +3,7 @@ import {
   getLatestPortalScanRuns,
   getPortalHealthList,
   getPortalListingStats,
+  getPortalLayoutFlags,
   emptyPortalListingStats,
   setAppSetting
 } from '../db/index.js';
@@ -16,21 +17,23 @@ import { reportIgnoredError } from '../../shared/errors.js';
 
 /**
  * Portal health view: the activity numbers and state of every tracked portal, and the change log
- * that turns a portal going Blocked or Quiet into one tray toast and one digest line.
+ * that turns a portal going Blocked, Quiet or "Layout changed?" into one tray toast and one digest line.
  */
 
 const STATES_KEY = 'portal_watch_states';
 const EVENTS_KEY = 'portal_watch_events';
 const MAX_EVENTS = 30;
-const ALERT_STATES: ReadonlySet<PortalHealthState> = new Set(['blocked', 'quiet']);
+const ALERT_STATES: ReadonlySet<PortalHealthState> = new Set(['blocked', 'quiet', 'layout_changed']);
 
 export function buildPortalActivity(nowMs: number = Date.now()): PortalActivity[] {
   const nowIso = new Date(nowMs).toISOString();
   const stats = getPortalListingStats(nowIso);
   const runs = getLatestPortalScanRuns();
+  const layoutFlags = getPortalLayoutFlags();
   return getPortalHealthList().map(p => {
     const s = stats.get(p.portal_id) ?? emptyPortalListingStats();
     const run = runs.get(p.portal_id);
+    const layout = layoutFlags.get(p.portal_id);
     const input = {
       portal_id: p.portal_id,
       category: p.category,
@@ -44,7 +47,9 @@ export function buildPortalActivity(nowMs: number = Date.now()): PortalActivity[
       activeDays: s.activeDays,
       lastNewListingAt: s.lastNewListingAt,
       recentRelevantOpen: s.recentRelevantOpen,
-      recentMissingDocuments: s.recentMissingDocuments
+      recentMissingDocuments: s.recentMissingDocuments,
+      layout_changed_at: layout?.changedAt ?? null,
+      layout_note: layout?.note ?? null
     };
     return {
       ...input,

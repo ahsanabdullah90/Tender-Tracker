@@ -8,7 +8,7 @@ import type { Migration } from './migrations.js';
  */
 export const BID_OUTCOME_MIGRATIONS: readonly Migration[] = [
   {
-    version: 39,
+    version: 40,
     name: 'bid_outcomes',
     up: database => {
       database.exec(`
