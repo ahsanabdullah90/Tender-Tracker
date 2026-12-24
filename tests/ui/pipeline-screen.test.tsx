@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { PipelineScreen } from '../../src/client/components/PipelineScreen.js';
 import { bidValueSummary, winRate, computePipelineAnalytics } from '../../src/client/components/pipeline/pipelineModel';
+import { EMPTY_OUTCOME_DETAILS } from '../../src/shared/bidOutcome.js';
 import type { Tender } from '../../src/shared/types.js';
 import { ToastProvider } from '../../src/client/ui/index.js';
 
@@ -255,10 +256,11 @@ describe('PipelineScreen component', () => {
     // Click "Pass" button
     const passBtn = screen.getByRole('button', { name: 'Pass' });
     await user.click(passBtn);
-    // Confirm pass in modal
+    // Pick a reason, then confirm pass in modal
+    await user.click(screen.getByRole('button', { name: 'Not our field' }));
     const confirmBtn = screen.getByRole('button', { name: /Pass & Remove Files/i });
     await user.click(confirmBtn);
-    expect(handleStatusChange).toHaveBeenCalledWith('tender-p1', 'Passed');
+    expect(handleStatusChange).toHaveBeenCalledWith('tender-p1', 'Passed', { pass_reason: 'Not our field' });
   });
 
   it('offers Restore after a Pass in the shared toast and puts the bid back (CL-9)', async () => {
@@ -278,6 +280,7 @@ describe('PipelineScreen component', () => {
       </ToastProvider>
     );
     await user.click(screen.getByRole('button', { name: 'Pass' }));
+    await user.click(screen.getByRole('button', { name: 'Other' }));
     await user.click(screen.getByRole('button', { name: /Pass & Remove Files/i }));
     const toast = await screen.findByTestId('toast');
     expect(toast).toHaveTextContent(/Restore within 2 minutes/);
@@ -538,7 +541,9 @@ describe('PipelineScreen component', () => {
 
     const confirmPassBtn = screen.getByRole('button', { name: /Pass & Remove Files/i });
     await user.click(confirmPassBtn);
-    expect(handleStatusChange).toHaveBeenCalledWith('tender-cancelled', 'Passed');
+    expect(handleStatusChange).toHaveBeenCalledWith('tender-cancelled', 'Passed', {
+      pass_reason: 'Cancelled by client'
+    });
   });
 
   it('displays Pipeline Analytics win rate and Export .ics link (3.4)', () => {
@@ -662,9 +667,40 @@ describe('PipelineScreen component', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Lost', pressed: false }));
     expect(onStatusChange).not.toHaveBeenCalled();
-    expect(screen.getByRole('dialog', { name: /Mark this bid as lost/ })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'What was the result?' })).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Combined score (optional)'), '71.5');
+    await user.type(screen.getByLabelText('Who won (optional)'), 'Example Consultants');
     await user.click(screen.getByRole('button', { name: 'Mark as lost' }));
-    expect(onStatusChange).toHaveBeenCalledWith('p-sub-9', 'Lost');
+    expect(onStatusChange).toHaveBeenCalledWith('p-sub-9', 'Lost', {
+      outcome_details: {
+        ...EMPTY_OUTCOME_DETAILS,
+        combined_score: 71.5,
+        winner: 'Example Consultants'
+      }
+    });
+  });
+
+  it('asks for the result from a Submitted card, and only there (EX-1b)', async () => {
+    const user = userEvent.setup();
+    const onStatusChange = vi.fn().mockResolvedValue(undefined);
+    render(
+      <PipelineScreen
+        tenders={[
+          { ...samplePipelineTenders[0], id: 'p-sub-10', title: 'Sent Bid', pipeline_status: 'Submitted' },
+          { ...samplePipelineTenders[0], id: 'p-plan-10', title: 'Planned Bid', pipeline_status: 'Planned' }
+        ]}
+        corrigenda={[]}
+        onStatusChange={onStatusChange}
+        onSaveNotes={vi.fn()}
+        onToggleBookmark={vi.fn()}
+        onSetResultDate={vi.fn()}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: 'Record result' }));
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Cancelled' }));
+    await user.click(screen.getByRole('button', { name: 'Mark as cancelled' }));
+    expect(onStatusChange).toHaveBeenCalledWith('p-sub-10', 'Cancelled', { outcome_details: EMPTY_OUTCOME_DETAILS });
   });
 
   describe('drag and drop and Move to… (3.2)', () => {
@@ -718,7 +754,7 @@ describe('PipelineScreen component', () => {
       const onStatusChange = renderBoard();
       drag('Drag Me Tender', screen.getByTestId('drop-Lost'));
       expect(onStatusChange).not.toHaveBeenCalled();
-      expect(screen.getByRole('dialog', { name: /Mark this bid as lost/ })).toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: 'What was the result?' })).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Keep as is' }));
 
       drag('Drag Me Tender', screen.getByTestId('drop-Passed'));

@@ -1,6 +1,6 @@
 import { db, generateRecordId, safeJsonParse } from '../connection.js';
 import type { TriageDecisionRow } from '../rowTypes.js';
-import { isInboxTenderStatus, type Tender } from '../../../shared/types.js';
+import { isInboxTenderStatus, isPreSubmissionStatus, type Tender } from '../../../shared/types.js';
 import { sanitizePassReason, type TriageContext, type TriageSource } from '../../../shared/triageTypes.js';
 import { reportIgnoredError } from '../../../shared/errors.js';
 import type { TrainingDecision } from '../../domain/priorityLearner.js';
@@ -11,7 +11,7 @@ import { getProfileSetting, setProfileSetting } from './appSettingsRepo.js';
  * Logging is best effort and never blocks or fails the status change it describes.
  */
 
-export type TriageDecisionKind = 'track' | 'pass' | 'watch' | 'restore' | 'keep';
+export type TriageDecisionKind = 'track' | 'pass' | 'watch' | 'restore' | 'keep' | 'drop';
 
 export interface TriageDecision {
   id: string;
@@ -37,7 +37,7 @@ export interface TriageDecision {
   fit_checked_at: string | null;
   /** Set when Undo reversed the decision within seconds; such a decision counts for nothing. */
   undone_at: string | null;
-  /** Optional sanitized operator reason/note when passing a tender (null for non-pass decisions or older rows). */
+  /** Sanitized operator reason/note when passing or dropping a tender (null for other decisions or older rows). */
   pass_reason: string | null;
 }
 
@@ -49,7 +49,8 @@ const FIT_REASON_MAX = 240;
 /**
  * Which triage decision a status change is, or null when it is not an Inbox decision (for example
  * a move between Pipeline stages). Track = an Inbox tender moved into the Pipeline; restore = a
- * Watching or Passed tender put back to New Opportunity (or a Passed one back to Watching).
+ * Watching or Passed tender put back to New Opportunity (or a Passed one back to Watching); drop = a tracked
+ * tender passed before a bid was sent (EX-1b).
  */
 export function deriveTriageDecision(previous: string | null | undefined, next: string): TriageDecisionKind | null {
   if (!previous || previous === next) return null;
@@ -60,6 +61,7 @@ export function deriveTriageDecision(previous: string | null | undefined, next: 
     return 'track';
   }
   if (previous === 'Passed' && isInboxTenderStatus(next)) return 'restore';
+  if (next === 'Passed' && isPreSubmissionStatus(previous)) return 'drop';
   return null;
 }
 
@@ -80,8 +82,15 @@ export function recordTriageDecision(
   context: TriageContext = {},
   now: number = Date.now()
 ): string | null {
+  if (before.pipeline_status === 'Passed' && isPreSubmissionStatus(newStatus)) undoLatestDrop(before.id);
   const decision = deriveTriageDecision(before.pipeline_status, newStatus);
   return decision ? insertTriageDecision(before, decision, newStatus, context, now) : null;
+}
+
+/** A tracked tender deleted before a bid was sent: the reason outlives the tender (EX-1b). */
+export function recordTrackedDelete(before: Tender, reason: string | null): string | null {
+  if (!isPreSubmissionStatus(before.pipeline_status)) return null;
+  return insertTriageDecision(before, 'drop', 'Deleted', { pass_reason: reason }, Date.now());
 }
 
 /** "Move to Inbox" on a Review tender: a sign the operator wants this kind of work (MATCH-10). */
@@ -98,7 +107,7 @@ function insertTriageDecision(
 ): string | null {
   try {
     const id = generateRecordId('triage');
-    const passReason = decision === 'pass' ? sanitizePassReason(context.pass_reason) : null;
+    const passReason = decision === 'pass' || decision === 'drop' ? sanitizePassReason(context.pass_reason) : null;
     db.prepare(
       `INSERT INTO triage_decisions (
          id, tender_id, decision, previous_status, new_status, source, title, match_score, priority_score,
@@ -163,6 +172,18 @@ function markUndone(restoreId: string, tenderId: string, restoredFrom: string | 
   }
 }
 
+/** A dropped tender put back into the Pipeline is no longer dropped, however long ago that was. */
+function undoLatestDrop(tenderId: string): void {
+  try {
+    db.prepare(
+      `UPDATE triage_decisions SET undone_at = CURRENT_TIMESTAMP
+       WHERE tender_id = ? AND decision = 'drop' AND undone_at IS NULL AND ${OWN_DECISION_SQL}`
+    ).run(tenderId);
+  } catch (err) {
+    reportIgnoredError('TriageLog', err);
+  }
+}
+
 /** A decision belongs to the profile that made it; an old row with none counts as the active profile's. */
 const OWN_DECISION_SQL = 'COALESCE(profile_id, (SELECT id FROM profiles WHERE is_default = 1)) = active_profile()';
 
@@ -192,13 +213,16 @@ interface TriageTrainingRow extends TriageDecisionRow {
   tender_fit_work_type: string | null;
 }
 
-/** Decisions in chronological order joined with any saved AI fit snapshot for priority ML training. */
+/**
+ * Decisions in chronological order joined with any saved AI fit snapshot for priority ML training. Drops are left out:
+ * the tender was worth tracking, so its Track decision still stands.
+ */
 export function listTriageTrainingData(sinceIso?: string | null): TrainingDecision[] {
   // Learned priority is per profile: it learns only from the active profile's own Track/Pass decisions (P-4a).
   const own = 'COALESCE(td.profile_id, (SELECT id FROM profiles WHERE is_default = 1)) = active_profile()';
   const where = sinceIso
-    ? `WHERE td.undone_at IS NULL AND ${own} AND td.decided_at >= ?`
-    : `WHERE td.undone_at IS NULL AND ${own}`;
+    ? `WHERE td.undone_at IS NULL AND td.decision != 'drop' AND ${own} AND td.decided_at >= ?`
+    : `WHERE td.undone_at IS NULL AND td.decision != 'drop' AND ${own}`;
   const params = sinceIso ? [sinceIso] : [];
   const rows = db
     .prepare(

@@ -3,7 +3,7 @@ import type { Migration } from './migrations.js';
 /** Schema migration v40 (EX-4a): the per-profile client list, its sources and the "where did you find it?" log. */
 export const CLIENT_MIGRATIONS: readonly Migration[] = [
   {
-    version: 40,
+    version: 41,
     name: 'client_list',
     up: database => {
       database.exec(`

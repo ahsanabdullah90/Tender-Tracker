@@ -14,7 +14,7 @@ import { mockApi } from './fixtures';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const OUT_DIR = path.join(here, 'screenshots');
 
-const SCREENS: { section: string; ready: (page: Page) => Promise<void> }[] = [
+const SCREENS: { section: string; dialog?: string; ready: (page: Page) => Promise<void> }[] = [
   {
     section: 'today',
     ready: async page => {
@@ -32,6 +32,30 @@ const SCREENS: { section: string; ready: (page: Page) => Promise<void> }[] = [
     ready: async page => {
       await expect(page.getByRole('heading', { name: 'Pipeline', level: 1 })).toBeVisible();
       await expect(page.getByTestId('pipeline-card').first()).toBeVisible();
+    }
+  },
+  {
+    section: 'pipeline',
+    dialog: 'bid result',
+    ready: async page => {
+      await page.getByRole('button', { name: 'Record result' }).first().click();
+      await expect(page.getByRole('dialog', { name: 'What was the result?' })).toBeVisible();
+      await page.getByRole('button', { name: 'Lost', exact: true }).last().click();
+      await page.getByLabel('Technical score (optional)').fill('520');
+    }
+  },
+  {
+    section: 'pipeline',
+    dialog: 'drop reason',
+    ready: async page => {
+      await page
+        .getByTestId('pipeline-card')
+        .first()
+        .getByRole('button', { name: /^Move / })
+        .click();
+      await page.getByRole('menuitem', { name: /Pass/ }).click();
+      await expect(page.getByRole('dialog', { name: 'Pass this active bid?' })).toBeVisible();
+      await page.getByRole('button', { name: 'Cannot meet eligibility' }).click();
     }
   },
   {
@@ -73,7 +97,8 @@ test.afterAll(() => {
 
 for (const theme of ['light', 'dark'] as const) {
   for (const screen of SCREENS) {
-    test(`axe: ${screen.section} (${theme}) has no serious or critical issues`, async ({ page }) => {
+    const name = screen.dialog ? `${screen.section} ${screen.dialog}` : screen.section;
+    test(`axe: ${name} (${theme}) has no serious or critical issues`, async ({ page }) => {
       await page.setViewportSize({ width: 1536, height: 864 });
       await page.addInitScript(
         ([section, t]) => {
@@ -85,12 +110,15 @@ for (const theme of ['light', 'dark'] as const) {
       await mockApi(page);
       await page.goto('/');
       await screen.ready(page);
+      if (screen.dialog) {
+        await page.screenshot({ path: path.join(OUT_DIR, `a11y-${screen.dialog.replace(' ', '-')}-${theme}.png`) });
+      }
 
       const results = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
         .analyze();
       const blocking = results.violations.filter(v => v.impact === 'serious' || v.impact === 'critical');
-      summary[`${screen.section} ${theme}`] = results.violations.map(v => ({
+      summary[`${name} ${theme}`] = results.violations.map(v => ({
         id: v.id,
         impact: v.impact,
         nodes: v.nodes.length,
