@@ -27,6 +27,8 @@ export interface HealthPortalRow {
   label: string;
   line: string;
   lastGoodScanAt: string | null;
+  /** UP-3b: the "Layout changed?" alarm is raised, so the page offers to accept the new layout. */
+  layoutAlarm: boolean;
 }
 
 export interface HealthAiConnection {
@@ -139,7 +141,8 @@ function portalRow(p: PortalActivity, f: HealthFacts): HealthPortalRow {
     tone: red ? 'danger' : p.health.tone === 'danger' ? 'warn' : p.health.tone,
     label: p.health.label,
     line: p.health.line,
-    lastGoodScanAt: p.lastGoodScanAt
+    lastGoodScanAt: p.lastGoodScanAt,
+    layoutAlarm: Boolean(p.layout_changed_at)
   };
 }
 
