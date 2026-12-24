@@ -10,6 +10,7 @@ import {
 import { DEFAULT_PROFILE_ID } from '../../../shared/profiles.js';
 import { isProfileBackfillPending, setProfileBackfillState, setProfileSetting } from './appSettingsRepo.js';
 import { getDefaultProfileId, getProfileById } from './profilesRepo.js';
+import { activeInAnyProfileSql } from './profileStateRepo.js';
 import { setFitProfile } from './tenderFitRepo.js';
 import { copyDomainTracksToProfile } from './tracksRepo.js';
 
@@ -128,4 +129,42 @@ export function listAlsoInOtherProfiles(profileId: string): AlsoInMap {
   const map: AlsoInMap = {};
   for (const r of rows) (map[r.tender_id] ??= []).push(r.name);
   return map;
+}
+
+/** Open, stored listings some profile still works on that the given profile does not hold yet (back-fill candidates). */
+export function listBackfillCandidateIds(profileId: string): string[] {
+  const today = new Date().toISOString().slice(0, 10);
+  return (
+    db
+      .prepare(
+        `SELECT t.id FROM tenders t
+         WHERE COALESCE(t.ingestion_status, 'ready') = 'ready'
+           AND ${activeInAnyProfileSql('t')}
+           AND (t.closing_date IS NULL OR julianday(t.closing_date) IS NULL OR date(t.closing_date) >= ?)
+           AND NOT EXISTS (SELECT 1 FROM tender_profile_state s WHERE s.tender_id = t.id AND s.profile_id = ?)
+         ORDER BY t.rowid`
+      )
+      .all(today, profileId) as { id: string }[]
+  ).map(r => r.id);
+}
+
+/** The columns the keyword matcher reads for the given listings. */
+export interface BackfillTenderRow {
+  id: string;
+  title: string;
+  organization: string | null;
+  description: string | null;
+  reference_no: string | null;
+  extracted_text: string | null;
+  embedding: Buffer | null;
+}
+
+export function getBackfillTenderRows(ids: string[]): BackfillTenderRow[] {
+  if (ids.length === 0) return [];
+  return db
+    .prepare(
+      `SELECT id, title, organization, description, reference_no, extracted_text, embedding FROM tenders
+       WHERE id IN (${ids.map(() => '?').join(', ')})`
+    )
+    .all(...ids) as BackfillTenderRow[];
 }

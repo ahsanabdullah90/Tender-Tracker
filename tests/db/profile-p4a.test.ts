@@ -85,7 +85,7 @@ describe('per-profile rules (P-4a)', () => {
     expect(own(P1).filter(n => n.startsWith('P4A'))).toEqual(['P4A Solar']);
     expect(own(P2).filter(n => n.startsWith('P4A'))).toEqual(['P4A Wind']);
     // One profile cannot edit or delete the other's group.
-    const p1Id = getAllDomainTracks().find(t => t.name === 'P4A Solar')?.id as string;
+    const p1Id = runWithProfile(P1, () => getAllDomainTracks()).find(t => t.name === 'P4A Solar')?.id as string;
     expect(p1Id).not.toBe(p2Id);
     expect(() =>
       runWithProfile(P2, () =>
@@ -181,13 +181,15 @@ describe('per-profile rules (P-4a)', () => {
 
   it('fit spend is reported per profile and warns over $1 a day without stopping anything', () => {
     const day = '2099-02-03';
-    recordAiUsage({
-      toolId: 'tender_fit',
-      provider: 'openai',
-      model: 'deepseek-flash',
-      promptTokens: 1000,
-      pktDate: day
-    });
+    runWithProfile(P1, () =>
+      recordAiUsage({
+        toolId: 'tender_fit',
+        provider: 'openai',
+        model: 'deepseek-flash',
+        promptTokens: 1000,
+        pktDate: day
+      })
+    );
     runWithProfile(P2, () =>
       recordAiUsage({
         toolId: 'tender_fit',
@@ -199,7 +201,7 @@ describe('per-profile rules (P-4a)', () => {
     );
     db.prepare('UPDATE ai_usage_logs SET estimated_cost_usd = 0.4 WHERE pkt_date = ? AND profile_id = ?').run(day, P1);
     db.prepare('UPDATE ai_usage_logs SET estimated_cost_usd = 1.6 WHERE pkt_date = ? AND profile_id = ?').run(day, P2);
-    const report = buildFitSpendReportForTests(day);
+    const report = runWithProfile(P1, () => buildFitSpendReportForTests(day));
     const byId = Object.fromEntries(report.profiles.map(p => [p.profileId, p]));
     expect(report.warningUsd).toBe(1);
     expect(byId[P1]).toMatchObject({ todayUsd: 0.4, overWarning: false });

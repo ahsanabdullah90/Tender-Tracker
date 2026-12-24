@@ -11,7 +11,7 @@ Read sections 1 to 4 before touching code. The rest is reference.
 
 - **App:** "Tender Tracker – Pakistan Procurement Watchdog". A solo-operator tool that scrapes about 18 Pakistani procurement portals, tags tenders against domain keywords, and tracks bids through a pipeline.
 - **Owner / user:** Ahsan Abdullah (sole user). Windows PC, time zone Asia/Karachi. Prefers plain-English updates. Asked for screenshots after each phase.
-- **Local project folder:** `C:\Users\Ahsan Abdullah\Desktop\Tender-Search`
+- **Local project folder:** `<project folder>`
 - **Stack:** React 19, Tailwind 4, Vite 8 (frontend). Express + better-sqlite3 (WAL) + tsx (backend). Cheerio and Playwright scrapers. lucide-react icons. SSE at `/api/scan/stream`.
 - **Why the redesign:** the owner said the UI is cluttered, not modern and not clean. About 540px of chrome sits before any content, the same UI is duplicated in several places, type is tiny, and there is too much colour.
 
@@ -34,7 +34,7 @@ Branch: **`redesign`** (created from `fix/sentinel-review-remediation`, HEAD `bf
 
 ### Phase 0 (done)
 - Branch `redesign` created.
-- Backup of the real DB and sentinel leftovers: `C:\Users\Ahsan Abdullah\Desktop\Tender-Search-backup-20261031\` (contains `tender_tracker.db`, `-wal`, `-shm`, and copies of `sentinel.db*`).
+- Backup of the real DB and sentinel leftovers: `<Desktop>\Tender-Search-backup-20261031\` (contains `tender_tracker.db`, `-wal`, `-shm`, and copies of `sentinel.db*`).
 - `scripts/seed-sample.ts`: writes 20 sample tenders across every stage and 18 portals across every status into `data-sample/`. Never touches `data/`. The script refuses to run if `DATA_DIR` does not point at `data-sample`.
 - `package.json`: added `"seed:sample": "tsx scripts/seed-sample.ts"`.
 - `.gitignore`: added `data-sample/`.
@@ -81,7 +81,7 @@ Branch: **`redesign`** (created from `fix/sentinel-review-remediation`, HEAD `bf
 - Deleted: `TenderDrawer`, `TenderTable`, `TenderKanban`, `TrackFilterBar`, `TrackManagerModal`, `PortalHealthModal`, `SettingsWorkspace`, `SplitPaneWorkspace`, `TenderFeedItem`, `PersistentDossier`, `LiveCountdown`. `src/components` now holds `AppShell`, `InboxScreen`, `PipelineScreen`, `SourcesScreen`, `KpiHeader`, `PortalCredentialsModal`.
 - `App.tsx`: one `section` state (`inbox` / `pipeline` / `sources`), saved under `tt_section`. On first load it carries over the old `tender_tracker_currentView` (kanban means Pipeline), then removes `tender_tracker_currentView`, `tender_tracker_sortBy`, `tender_tracker_isDark` and any `sentinel_*` keys. Dead state and handlers removed. Clicking an amendment banner now opens that tender in the right screen (`focusId`). The Sources link in alert banners uses `onOpenSources`.
 - Documents folder is now consistent: `server.ts`, `dossierManager.ts` and `crawlerEngine.ts` all use `DOSSIERS_DIR` from `db.ts` (honours `TENDER_DATA_DIR`).
-- Sentinel files: fresh backup made at `C:\Users\Ahsan Abdullah\Desktop\Tender-Search-backup-phase5-20261031\` (all of `data\` plus `backups\`, sizes verified), then `data\sentinel.db`, `-wal`, `-shm` were deleted. They were the same size and timestamps as `tender_tracker.db`, so they looked like leftover copies. `tender_tracker.db` was not touched.
+- Sentinel files: fresh backup made at `<Desktop>\Tender-Search-backup-phase5-20261031\` (all of `data\` plus `backups\`, sizes verified), then `data\sentinel.db`, `-wal`, `-shm` were deleted. They were the same size and timestamps as `tender_tracker.db`, so they looked like leftover copies. `tender_tracker.db` was not touched.
 - `README.md` and `.env.example` updated (18 portals, three screens, sample data, `TENDER_DATA_DIR`).
 - Verified on sample data: migration, all three screens, banner link, dark mode on Portals. `npm run lint` passes.
 - Still open: nothing is committed (owner has not asked). Whether to add the optional "Result date not set" cue on Board cards. Wording of the Clear Inbox warning. Restore from backup remains deferred. Vite build (`npm run build`) was not run.
@@ -205,7 +205,7 @@ All sample data is labelled "Sample data for design review".
 ## 6. How to run things
 
 ```powershell
-cd "C:\Users\Ahsan Abdullah\Desktop\Tender-Search"
+cd "<project folder>"
 
 npm run lint                     # type-check (tsc --noEmit). Must pass.
 npm run seed:sample              # rebuild the sample DB in data-sample\ (safe, repeatable)

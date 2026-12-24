@@ -23,7 +23,18 @@ let probedAt = 0;
 let probedMulti = false;
 let warnedAboutFallback = false;
 const PROBE_EVERY_MS = 30_000;
+/**
+ * CI-B: under Vitest, work with no profile throws once two or more profiles exist, so a missing `runWithProfile` fails a
+ * test instead of quietly using Profile 1. Real runs keep the one-time warning. Only the JavaScript path checks (it may
+ * count the profiles); the SQL function cannot query while its own statement runs.
+ */
+const strictByDefault = Boolean(process.env.VITEST);
+let strictNoProfile = strictByDefault;
 
+/** Test-only: lets the one test that checks the fallback warning run with no profile; pass nothing to restore. */
+export function setStrictNoProfileForTests(on: boolean = strictByDefault): void {
+  strictNoProfile = on;
+}
 export function setProfileCountProbe(probe: (() => boolean) | null): void {
   moreThanOneProfile = probe;
   probedAt = 0;
@@ -51,11 +62,20 @@ function noteFallbackUse(): void {
   }
 }
 
-export function currentProfileId(): string {
+function resolveProfileId(fromSql: boolean): string {
   const named = store.getStore();
   if (named !== undefined) return named;
+  if (strictNoProfile && !fromSql && !sharedWork.getStore() && moreThanOneProfile?.()) {
+    throw new Error(
+      'Work with no profile ran while two or more profiles exist: wrap it in runWithProfile(...) or runWithoutProfile(...).'
+    );
+  }
   noteFallbackUse();
   return fallbackProfileId;
+}
+
+export function currentProfileId(): string {
+  return resolveProfileId(false);
 }
 
 /** Runs `fn` (and everything it awaits) for the given profile. */
@@ -73,7 +93,7 @@ export function runWithoutProfile<T>(fn: () => T): T {
 
 /** Makes `active_profile()` available in SQL on this connection. Safe to call again. */
 export function registerProfileFunctions(database: Database.Database): void {
-  database.function('active_profile', () => currentProfileId());
+  database.function('active_profile', () => resolveProfileId(true));
 }
 
 /**

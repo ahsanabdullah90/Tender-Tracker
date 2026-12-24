@@ -37,5 +37,5 @@ Related: [2026-12-17-plan5-roadmap-chunks.md](2026-12-17-plan5-roadmap-chunks.md
 
 ## 4. `Applied → Submitted` Verification (`G-6`)
 
-- **Verified on live OneDrive (2026-12-17):** `C:\Users\Ahsan Abdullah\OneDrive\DNK Work\Opportunities\Submitted` already exists (with 5 folders) and `Applied` is already gone. No manual rename remains.
+- **Verified on live OneDrive (2026-12-17):** `%OneDrive%\DNK Work\Opportunities\Submitted` already exists (with 5 folders) and `Applied` is already gone. No manual rename remains.
 - **In code (`src/server/domain/bidFolderStages.ts`):** `Submitted` is the canonical folder name; `Applied` remains in `LEGACY_STAGE_NAMES` as a read-only alias for older stored `bid_folders_stages` memory.
