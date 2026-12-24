@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-24T20:08:43Z release Claude `2026-12-24-1951-claude-ci-c-follow-up-split-shared-type`: CI-C follow-up: split shared types.ts by area (branch w3/types-split) (merged into main)
 - 2026-12-24T20:08:29Z release Claude `2026-12-24-1854-claude-up-2-health-page-and-daily-self`: UP-2 Health page and daily self-check (branch w3/up-2) (merged into main)
 - 2026-12-24T20:01:11Z claim Claude `2026-12-24-2000-claude-up-3-portal-drift-alarm-layout-c`: UP-3 portal drift alarm (Layout changed?) (branch w2/up-3) [src/server/db/schemaPortalMigrations.ts, src/server/db/repositories/portalLayoutRepo.ts, src/server/db/index.ts, src/server/domain/layoutDrift.ts, src/server/scrapers/layoutDriftCheck.ts, src/server/scrapers/scanRunLog.ts, src/server/scrapers/portalScrape.ts, src/server/scrapers/parserHelpers.ts, src/shared/portalHealth.ts, src/server/services/portalWatch.ts, src/server/routes/portals.routes.ts, src/client/components/sources/portals/PortalActivityLine.tsx, tests/unit/layout-drift.test.ts, tests/db/portal-layout.test.ts, tests/unit/portal-health.test.ts, tests/ui/portal-health-fixtures.ts, docs/02-architecture-and-stack.md, docs/03-database-schema.md, docs/04-api-reference.md, docs/05-portals-and-scraping.md, docs/10-operator-guide.md, docs/12-decisions-and-changelog.md, docs/14-active-backlog.md, STATUS.md]
 - 2026-12-24T19:59:41Z claim Claude `2026-12-24-1959-claude-merging-up-2-and-the-types-ts-sp`: merging UP-2 and the types.ts split (branch merge-lock) [main-merge]
