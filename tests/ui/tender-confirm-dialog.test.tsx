@@ -14,13 +14,13 @@ const tender = {
 } as unknown as Tender;
 
 describe('TenderConfirmDialog (Pass and Delete share one dialog)', () => {
-  it('Pass: a tender the buyer cancelled comes with that reason already picked', async () => {
+  it('Pass: a tender the client cancelled comes with that reason already picked', async () => {
     const user = userEvent.setup();
     const onConfirm = vi.fn().mockResolvedValue(undefined);
     const cancelled = { ...tender, review_reason: 'corrigendum_cancelled' } as Tender;
     render(<TenderConfirmDialog kind="pass" tender={cancelled} isOpen onClose={vi.fn()} onConfirm={onConfirm} />);
     await user.click(screen.getByRole('button', { name: 'Pass & Remove Files' }));
-    expect(onConfirm).toHaveBeenCalledWith('t-confirm-1', 'Cancelled by buyer');
+    expect(onConfirm).toHaveBeenCalledWith('t-confirm-1', 'Cancelled by client');
   });
 
   it('shows the failure and stays open when the action fails', async () => {

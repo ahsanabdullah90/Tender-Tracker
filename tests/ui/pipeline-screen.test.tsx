@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { PipelineScreen } from '../../src/client/components/PipelineScreen.js';
 import { bidValueSummary, winRate, computePipelineAnalytics } from '../../src/client/components/pipeline/pipelineModel';
+import { EMPTY_OUTCOME_DETAILS } from '../../src/shared/bidOutcome.js';
 import type { Tender } from '../../src/shared/types.js';
 import { ToastProvider } from '../../src/client/ui/index.js';
 
@@ -541,7 +542,7 @@ describe('PipelineScreen component', () => {
     const confirmPassBtn = screen.getByRole('button', { name: /Pass & Remove Files/i });
     await user.click(confirmPassBtn);
     expect(handleStatusChange).toHaveBeenCalledWith('tender-cancelled', 'Passed', {
-      pass_reason: 'Cancelled by buyer'
+      pass_reason: 'Cancelled by client'
     });
   });
 
@@ -667,12 +668,16 @@ describe('PipelineScreen component', () => {
     await user.click(screen.getByRole('button', { name: 'Lost', pressed: false }));
     expect(onStatusChange).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog', { name: 'What was the result?' })).toBeInTheDocument();
-    await user.type(screen.getByLabelText('Your score out of 100 (optional)'), '71.5');
+    await user.type(screen.getByLabelText('Combined score (optional)'), '71.5');
     await user.type(screen.getByLabelText('Who won (optional)'), 'Example Consultants');
     await user.click(screen.getByRole('button', { name: 'Mark as lost' }));
     expect(onStatusChange).toHaveBeenCalledWith('p-sub-9', 'Lost', {
-      outcome_score: 71.5,
-      outcome_winner: 'Example Consultants'
+      outcome_details: {
+        ...EMPTY_OUTCOME_DETAILS,
+        combined_score: 71.5,
+        combined_max: 100,
+        winner: 'Example Consultants'
+      }
     });
   });
 
@@ -696,7 +701,7 @@ describe('PipelineScreen component', () => {
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Cancelled' }));
     await user.click(screen.getByRole('button', { name: 'Mark as cancelled' }));
-    expect(onStatusChange).toHaveBeenCalledWith('p-sub-10', 'Cancelled', { outcome_score: null, outcome_winner: null });
+    expect(onStatusChange).toHaveBeenCalledWith('p-sub-10', 'Cancelled', { outcome_details: EMPTY_OUTCOME_DETAILS });
   });
 
   describe('drag and drop and Move to… (3.2)', () => {

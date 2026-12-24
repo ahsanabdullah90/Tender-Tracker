@@ -4,7 +4,7 @@ import { Tender, isInboxTenderStatus, isPostSubmissionStatus, isPreSubmissionSta
 import { Button, Dialog } from '../../ui';
 import { useResetOnChange } from '../../utils/hooks';
 import { asErrorLike } from '../../../shared/errors.js';
-import { BUYER_CANCELLED_REASON } from '../../../shared/triageTypes';
+import { CLIENT_CANCELLED_REASON } from '../../../shared/triageTypes';
 import { DeleteBody, PassBody, TenderSummaryCard, useBidFolderStatus } from './confirmDialogBodies';
 
 export type TenderConfirmKind = 'pass' | 'delete';
@@ -30,7 +30,7 @@ export function TenderConfirmDialog({ kind, tender, isOpen, onClose, onConfirm }
   const [errorMsg, setErrorMsg] = React.useState<string | null>(null);
   const isTracked = isPreSubmissionStatus(tender.pipeline_status);
   const firstReasons =
-    isTracked && tender.review_reason?.startsWith('corrigendum_cancelled') ? [BUYER_CANCELLED_REASON] : [];
+    isTracked && tender.review_reason?.startsWith('corrigendum_cancelled') ? [CLIENT_CANCELLED_REASON] : [];
   const [presets, setPresets] = React.useState<string[]>(firstReasons);
   const [note, setNote] = React.useState('');
   const [deleteReason, setDeleteReason] = React.useState('');

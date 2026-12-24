@@ -1,11 +1,11 @@
 import React from 'react';
 import type { Tender } from '../../../shared/types';
-import { isBidOutcome, type BidOutcome } from '../../../shared/bidOutcome';
+import { OUTCOME_SCORES, isBidOutcome, type BidOutcome } from '../../../shared/bidOutcome';
 import { apiJson, apiMutate } from '../../utils/apiClient';
 import { Button } from '../../ui';
 import { BidOutcomeDialog } from './BidOutcomeDialog';
 
-/** Score and winner of a Won, Lost or Cancelled bid in the tender panel, with a way to add them later (EX-1b). */
+/** Scores and winner of a Won, Lost or Cancelled bid in the tender panel, with a way to add them later (EX-1b). */
 export function BidOutcomeLine({ tender }: { tender: Tender }) {
   const status = tender.pipeline_status;
   const [saved, setSaved] = React.useState<{ key: string; value: BidOutcome } | null>(null);
@@ -27,7 +27,9 @@ export function BidOutcomeLine({ tender }: { tender: Tender }) {
   const outcome = saved?.key === key ? saved.value : null;
   if (!isBidOutcome(status) || !outcome) return null;
   const parts = [
-    typeof outcome.score === 'number' ? `Score ${outcome.score}` : null,
+    ...OUTCOME_SCORES.map(s =>
+      outcome[s.score] === null ? null : `${s.label} ${outcome[s.score]} of ${outcome[s.max]}`
+    ),
     outcome.winner ? `Winner: ${outcome.winner}` : null
   ].filter(Boolean);
 
@@ -37,7 +39,7 @@ export function BidOutcomeLine({ tender }: { tender: Tender }) {
       <div className="flex items-center gap-2 text-sm font-semibold">
         {[status, ...parts].join(' · ')}
         <Button size="sm" onClick={() => setEditing(true)}>
-          {parts.length > 0 ? 'Edit result' : status === 'Lost' ? 'Add score or winner' : 'Add score'}
+          {parts.length > 0 ? 'Edit result' : status === 'Lost' ? 'Add scores or winner' : 'Add scores'}
         </Button>
       </div>
       {editing && (
@@ -48,10 +50,7 @@ export function BidOutcomeLine({ tender }: { tender: Tender }) {
           editing
           onClose={() => setEditing(false)}
           onConfirm={async (_outcome, details) => {
-            const value = await apiMutate<BidOutcome>(url, 'PUT', {
-              outcome_score: details.score,
-              outcome_winner: details.winner
-            });
+            const value = await apiMutate<BidOutcome>(url, 'PUT', details);
             setSaved({ key, value });
           }}
         />

@@ -1,3 +1,5 @@
+import type { BidOutcomeDetails } from './bidOutcome.js';
+
 /** Where an Inbox Track/Pass decision was made, recorded in the triage decision log (`triage_decisions`). */
 export const TRIAGE_SOURCES = ['inbox', 'dashboard', 'top_picks', 'bulk'] as const;
 export type TriageSource = (typeof TRIAGE_SOURCES)[number];
@@ -13,7 +15,7 @@ export const PASS_REASON_PRESETS = [
 ] as const;
 
 /** Picked for the operator when a corrigendum cancelled the tender. */
-export const BUYER_CANCELLED_REASON = 'Cancelled by buyer';
+export const CLIENT_CANCELLED_REASON = 'Cancelled by client';
 
 /** One-tap reasons asked when a tracked tender is dropped before a bid is sent (EX-1b). */
 export const DROP_REASON_PRESETS = [
@@ -22,7 +24,7 @@ export const DROP_REASON_PRESETS = [
   'No partner',
   'Too little time',
   'Price or value',
-  BUYER_CANCELLED_REASON,
+  CLIENT_CANCELLED_REASON,
   'Other'
 ] as const;
 
@@ -68,7 +70,6 @@ export interface TriageContext {
   was_top_pick?: boolean;
   /** Optional operator note / preset reason when moving a tender to Passed. */
   pass_reason?: string | null;
-  /** Recorded with a move to Won, Lost or Cancelled: our score out of 100, and who won. */
-  outcome_score?: number | null;
-  outcome_winner?: string | null;
+  /** Recorded with a move to Won, Lost or Cancelled: the scores and who won. */
+  outcome_details?: BidOutcomeDetails;
 }

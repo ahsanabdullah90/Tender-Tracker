@@ -3,6 +3,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BidOutcomeDialog } from '../../src/client/components/pipeline/BidOutcomeDialog.js';
 import { BidOutcomeLine } from '../../src/client/components/pipeline/BidOutcomeLine.js';
+import { EMPTY_OUTCOME_DETAILS } from '../../src/shared/bidOutcome.js';
 import type { Tender } from '../../src/shared/types.js';
 
 const tenderIn = (pipeline_status: Tender['pipeline_status']) =>
@@ -28,11 +29,11 @@ describe('BidOutcomeDialog', () => {
     expect(screen.getByText('Supply of IT Equipment')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Keep as is' })).toHaveFocus();
     await user.click(screen.getByRole('button', { name: 'Mark as lost' }));
-    expect(onConfirm).toHaveBeenCalledWith('Lost', { score: null, winner: null });
+    expect(onConfirm).toHaveBeenCalledWith('Lost', EMPTY_OUTCOME_DETAILS);
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('refuses a score over 100, and does not ask who won when we did', async () => {
+  it('refuses a score over its total, and does not ask who won when we did', async () => {
     const user = userEvent.setup();
     render(
       <BidOutcomeDialog tender={tenderIn('Submitted')} initialOutcome={null} onClose={vi.fn()} onConfirm={vi.fn()} />
@@ -40,9 +41,12 @@ describe('BidOutcomeDialog', () => {
     expect(screen.getByLabelText('Who won (optional)')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Won' }));
     expect(screen.queryByLabelText('Who won (optional)')).toBeNull();
-    await user.type(screen.getByLabelText('Your score out of 100 (optional)'), '120');
-    expect(screen.getByText('Enter a number from 0 to 100.')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Technical score (optional)'), '120');
+    expect(screen.getByText('Technical: enter a score between 0 and 100.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Mark as won' })).toBeDisabled();
+    await user.clear(screen.getByLabelText('Technical score is out of'));
+    await user.type(screen.getByLabelText('Technical score is out of'), '700');
+    expect(screen.getByRole('button', { name: 'Mark as won' })).toBeEnabled();
   });
 
   it('shows the failure and stays open when saving fails', async () => {
@@ -66,21 +70,29 @@ describe('BidOutcomeDialog', () => {
 describe('BidOutcomeLine', () => {
   const reply = (body: unknown) => ({ ok: true, status: 200, json: async () => body }) as unknown as Response;
 
-  it('shows a saved result and lets the winner be added later', async () => {
+  it('shows a saved result, and adding the winner keeps the fields the dialog does not show', async () => {
     const user = userEvent.setup();
+    const saved = {
+      ...EMPTY_OUTCOME_DETAILS,
+      technical_score: 610,
+      technical_max: 700,
+      financial_score: 25,
+      financial_max: 30,
+      technical_weight_pct: 70
+    };
     const fetchSpy = vi
       .spyOn(global, 'fetch')
-      .mockResolvedValueOnce(reply({ outcome: 'Lost', score: 64, winner: null, recorded_at: 'x' }))
-      .mockResolvedValueOnce(reply({ outcome: 'Lost', score: 64, winner: 'Example Ltd', recorded_at: 'x' }));
+      .mockResolvedValueOnce(reply({ ...saved, outcome: 'Lost', recorded_at: 'x' }))
+      .mockResolvedValueOnce(reply({ ...saved, outcome: 'Lost', winner: 'Example Ltd', recorded_at: 'x' }));
     render(<BidOutcomeLine tender={tenderIn('Lost')} />);
-    expect(await screen.findByText(/Score 64/)).toBeInTheDocument();
+    expect(await screen.findByText(/Technical 610 of 700 · Financial 25 of 30/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Edit result' }));
     await user.type(screen.getByLabelText('Who won (optional)'), 'Example Ltd');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/Winner: Example Ltd/)).toBeInTheDocument();
     const [url, init] = fetchSpy.mock.calls[1];
     expect(url).toBe('/api/tenders/t-outcome-1/outcome');
-    expect(JSON.parse(String(init?.body))).toEqual({ outcome_score: 64, outcome_winner: 'Example Ltd' });
+    expect(JSON.parse(String(init?.body))).toEqual({ ...saved, winner: 'Example Ltd' });
   });
 
   it('asks the server nothing while the bid has no result', () => {

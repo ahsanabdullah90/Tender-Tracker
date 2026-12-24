@@ -3,7 +3,10 @@ import { Flag } from 'lucide-react';
 import type { Tender } from '../../../shared/types';
 import {
   BID_OUTCOMES,
+  DEFAULT_SCORE_MAX,
   WINNER_MAX_CHARS,
+  fillOutcomeDetails,
+  outcomeDetailsProblem,
   type BidOutcomeDetails,
   type BidOutcomeStatus
 } from '../../../shared/bidOutcome';
@@ -17,7 +20,7 @@ export interface BidOutcomeDialogProps {
   initialOutcome: BidOutcomeStatus | null;
   /** Saved details, when an existing result is edited. */
   initialDetails?: BidOutcomeDetails;
-  /** Editing keeps the result and changes only the score and winner. */
+  /** Editing keeps the result and changes only the scores and winner. */
   editing?: boolean;
   onClose: () => void;
   onConfirm: (outcome: BidOutcomeStatus, details: BidOutcomeDetails) => Promise<void> | void;
@@ -26,17 +29,49 @@ export interface BidOutcomeDialogProps {
 const HELP: Record<BidOutcomeStatus, string> = {
   Won: 'Counts towards your win rate. Files and notes are kept.',
   Lost: 'You bid and it was not awarded to you. Counts towards your win rate. Files and notes are kept.',
-  Cancelled: 'The buyer cancelled it. Does not count towards your win rate. Files and notes are kept.'
+  Cancelled: 'The client cancelled it. Does not count towards your win rate. Files and notes are kept.'
 };
 
-/** An empty box is no score; anything outside 0 to 100 is refused. */
-function parseScore(text: string): { ok: boolean; score: number | null } {
-  if (!text.trim()) return { ok: true, score: null };
-  const score = Number(text);
-  return Number.isFinite(score) && score >= 0 && score <= 100 ? { ok: true, score } : { ok: false, score: null };
+interface ScoreText {
+  score: string;
+  max: string;
 }
 
-/** Asks for the result of a bid: Won, Lost or Cancelled, with an optional score and winner (EX-1b). Mount it to open it. */
+const scoreText = (score: number | null | undefined, max: number | null | undefined): ScoreText => ({
+  score: score?.toString() ?? '',
+  max: (max ?? DEFAULT_SCORE_MAX).toString()
+});
+const toNumber = (text: string): number | null => (text.trim() ? Number(text) : null);
+
+function ScoreFields(props: {
+  label: string;
+  value: ScoreText;
+  invalid: boolean;
+  onChange: (next: ScoreText) => void;
+}) {
+  const { label, value, invalid, onChange } = props;
+  const box = (text: string, field: keyof ScoreText) => (
+    <label className="block">
+      <span className="mb-1 block font-semibold text-ink">{text}</span>
+      <input
+        type="text"
+        inputMode="decimal"
+        value={value[field]}
+        aria-invalid={invalid}
+        onChange={e => onChange({ ...value, [field]: e.target.value })}
+        className={FIELD_INPUT_CLASS}
+      />
+    </label>
+  );
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      {box(`${label} score (optional)`, 'score')}
+      {box(`${label} score is out of`, 'max')}
+    </div>
+  );
+}
+
+/** Asks for the result of a bid: Won, Lost or Cancelled, with optional scores and winner (EX-1b). Mount it to open it. */
 export function BidOutcomeDialog({
   tender,
   initialOutcome,
@@ -46,21 +81,35 @@ export function BidOutcomeDialog({
   onConfirm
 }: BidOutcomeDialogProps) {
   const [outcome, setOutcome] = React.useState<BidOutcomeStatus | null>(initialOutcome);
-  const [scoreText, setScoreText] = React.useState(initialDetails?.score?.toString() ?? '');
+  const [technical, setTechnical] = React.useState(() =>
+    scoreText(initialDetails?.technical_score, initialDetails?.technical_max)
+  );
+  const [combined, setCombined] = React.useState(() =>
+    scoreText(initialDetails?.combined_score, initialDetails?.combined_max)
+  );
   const [winner, setWinner] = React.useState(initialDetails?.winner ?? '');
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const scoreId = React.useId();
   const winnerId = React.useId();
-  const parsed = parseScore(scoreText);
   const asksWinner = outcome === null || outcome === 'Lost';
 
+  // Saved fields this dialog does not show (financial score, weight) go back unchanged.
+  const details = fillOutcomeDetails({
+    ...initialDetails,
+    technical_score: toNumber(technical.score),
+    technical_max: technical.score.trim() ? toNumber(technical.max) : null,
+    combined_score: toNumber(combined.score),
+    combined_max: combined.score.trim() ? toNumber(combined.max) : null,
+    winner: asksWinner ? winner.trim() || null : null
+  });
+  const problem = outcomeDetailsProblem(details);
+
   const confirm = async () => {
-    if (!outcome || !parsed.ok || saving) return;
+    if (!outcome || problem || saving) return;
     setSaving(true);
     setError(null);
     try {
-      await onConfirm(outcome, { score: parsed.score, winner: asksWinner ? winner.trim() || null : null });
+      await onConfirm(outcome, details);
       onClose();
     } catch (err) {
       setError(asErrorLike(err).message || 'Could not save the result. Please try again.');
@@ -75,7 +124,7 @@ export function BidOutcomeDialog({
       onClose={() => {
         if (!saving) onClose();
       }}
-      title={editing ? 'Score and winner' : 'What was the result?'}
+      title={editing ? 'Scores and winner' : 'What was the result?'}
       subtitle={`Currently in ${tender.pipeline_status}`}
       icon={
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-accent">
@@ -87,7 +136,7 @@ export function BidOutcomeDialog({
           <Button variant="secondary" autoFocus onClick={onClose} disabled={saving}>
             Keep as is
           </Button>
-          <Button variant="primary" onClick={() => void confirm()} disabled={saving || !outcome || !parsed.ok}>
+          <Button variant="primary" onClick={() => void confirm()} disabled={saving || !outcome || Boolean(problem)}>
             {saving ? 'Saving…' : editing || !outcome ? 'Save' : `Mark as ${outcome.toLowerCase()}`}
           </Button>
         </>
@@ -104,21 +153,19 @@ export function BidOutcomeDialog({
           />
         )}
         {outcome && !editing && <p>{HELP[outcome]}</p>}
-        <div>
-          <label htmlFor={scoreId} className="mb-1 block font-semibold text-ink">
-            Your score out of 100 (optional)
-          </label>
-          <input
-            id={scoreId}
-            type="text"
-            inputMode="decimal"
-            value={scoreText}
-            aria-invalid={!parsed.ok}
-            onChange={e => setScoreText(e.target.value)}
-            className={FIELD_INPUT_CLASS}
-          />
-          {!parsed.ok && <p className="mt-1 text-danger">Enter a number from 0 to 100.</p>}
-        </div>
+        <ScoreFields
+          label="Technical"
+          value={technical}
+          invalid={Boolean(problem?.startsWith('Technical'))}
+          onChange={setTechnical}
+        />
+        <ScoreFields
+          label="Combined"
+          value={combined}
+          invalid={Boolean(problem?.startsWith('Combined'))}
+          onChange={setCombined}
+        />
+        {problem && <p className="text-danger">{problem}</p>}
         {asksWinner && (
           <div>
             <label htmlFor={winnerId} className="mb-1 block font-semibold text-ink">

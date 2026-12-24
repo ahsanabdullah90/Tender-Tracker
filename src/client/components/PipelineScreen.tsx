@@ -411,10 +411,7 @@ export function PipelineScreen(props: PipelineScreenProps) {
           onClose={() => setResultTarget(null)}
           onConfirm={async (outcome, details) => {
             const target = resultTarget.tender;
-            await props.onStatusChange(target.id, outcome, {
-              outcome_score: details.score,
-              outcome_winner: details.winner
-            });
+            await props.onStatusChange(target.id, outcome, { outcome_details: details });
             announceMove(target, target.pipeline_status, outcome);
           }}
         />
