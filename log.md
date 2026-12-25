@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-25T00:08:15Z release Claude `2026-12-25-0008-claude-merge-lock-for-up-9b`: merge lock for UP-9b (branch merge-lock)
 - 2026-12-25T00:08:06Z claim Claude `2026-12-25-0008-claude-merge-lock-for-up-9b`: merge lock for UP-9b (branch merge-lock) [main-merge]
 - 2026-12-25T00:07:53Z release Claude `2026-12-25-0004-claude-merging-up-6`: merging UP-6 (branch merge-lock)
 - 2026-12-25T00:07:43Z release Claude `2026-12-24-2304-claude-up-6-closing-date-sources-disagr`: UP-6: closing date sources, disagreement flag, dates-to-check list on Today (schema after EX-1a) (branch w2/up-6) (merged into main)
