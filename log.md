@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-25T00:18:35Z release Claude `2026-12-25-0008-claude-merge-lock-for-up-9b`: merge lock for UP-9b (branch merge-lock)
 - 2026-12-25T00:18:25Z release Claude `2026-12-24-2331-claude-up-9b-only-operator-actions-coun`: UP-9b: only operator actions count as local changes for OneDrive sync (T-6) (branch w1/up-9b) (merged into main)
 - 2026-12-25T00:08:44Z claim Claude `2026-12-25-0008-claude-merge-lock-for-up-9b`: merge lock for UP-9b (branch merge-lock) [main-merge]
 - 2026-12-25T00:08:27Z claim Claude `2026-12-25-0008-claude-up-6b-date-check-follow-ups-d-3`: UP-6b: date check follow-ups D-3, D-5, D-7, D-8 (branch w2/up-6b) [src/server/db/repositories/dateReadingsRepo.ts, src/server/db/repositories/alertDecisionsRepo.ts, src/server/domain/dateReadings.ts, src/shared/dateCheck.ts, src/client/components/today/DatesToCheckCard.tsx, src/client/components/inbox/DateSources.tsx, tests/api/date-check-routes.test.ts]
