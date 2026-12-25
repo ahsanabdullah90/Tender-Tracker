@@ -284,17 +284,59 @@ describe('qualify report (EX-1b)', () => {
     expect(result(40_000_000)).toBe('fail');
   });
 
+  const judged = (text: string, points: number, page = 3) =>
+    row({ text, points, scoring: 'judged', source: `RFP.pdf p.${page}` });
+
   it('does not count a heading with its parts, or a price line, as technical marks', () => {
     const report = buildQualifyReport(
       input([
         row({ text: 'Experience of the firm', scoring: null, points: 30 }),
-        row({ text: 'Similar assignments', scoring: 'judged', points: 10 }),
-        row({ text: 'Field staff', scoring: 'judged', points: 20 }),
+        judged('Similar assignments', 10),
+        judged('Field staff', 20),
+        judged('Approach and methodology', 70, 6),
         row({ text: 'Financial proposal', scoring: null, points: 20, category: 'financial' })
       ])
     );
-    expect(report.totals.marks).toBe(30);
+    expect(report.totals.marks).toBe(100);
     expect(report.price_lines).toBe(1);
-    expect(report.criteria[0].flags[0]).toContain('heading');
+    expect(report.criteria[0].flags[0]).toContain('not counted again');
+  });
+
+  it('keeps every line of a sheet where two lines only happen to add up to another', () => {
+    const report = buildQualifyReport(
+      input([
+        judged('Methodology', 30, 1),
+        judged('Work plan', 20, 1),
+        judged('Team', 10, 1),
+        judged('Presentation', 30, 5),
+        row({ text: 'Years the firm has been in business', points: 10, source: 'RFP.pdf p.5' }),
+        row({ text: 'Pass mark 70 marks', kind: 'requirement', points: null })
+      ])
+    );
+    expect(report.totals.marks).toBe(100);
+    expect(report.verdict).not.toBe('skip');
+    expect(report.criteria[0].flags[0]).toContain('counted twice');
+  });
+
+  it('leaves a bare pass figure under half of the marks to be checked', () => {
+    const line = [{ text: 'Minimum technical score 70' }];
+    expect(passMarkOf(line, 700)).toEqual({ pass: null, doubt: line[0].text });
+    expect(passMarkOf(line, 100).pass?.marks).toBe(70);
+  });
+
+  it('says how many judged marks are needed when every condition is met', () => {
+    const report = buildQualifyReport(
+      input(
+        [
+          condition('Firm in business for at least 5 years'),
+          years(),
+          judged('Approach and methodology', 95),
+          row({ text: 'Pass mark 70 marks', kind: 'requirement', points: null })
+        ],
+        { facts: [fact({})] }
+      )
+    );
+    expect(report.verdict).toBe('can_pass');
+    expect(report.needs_judged).toEqual({ needed: 65, of: 95 });
   });
 });

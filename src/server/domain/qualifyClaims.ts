@@ -136,7 +136,7 @@ function fromTurnover(req: ClaimRequest, ctx: ClaimContext): Claimed {
       company: company.name,
       label: 'Annual turnover (company record)',
       value: money(amount, currency),
-      proof: 'Company record',
+      proof: 'from company record; no file checked',
       page: null,
       counts_strict: true,
       counts_accepted: true,

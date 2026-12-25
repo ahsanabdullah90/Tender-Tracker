@@ -114,8 +114,11 @@ function conditionOf(input: QualifyInput, row: MatrixRow) {
     : enough(claimed.accepted, combined?.accepted)
       ? 'claimed'
       : 'fail';
-  return done(result, `${needs}; ${have}.`);
+  const note = `${needs}; ${have}.`;
+  return done(result, threshold.source === 'turnover' ? `${note} ${TURNOVER_NOTE}` : note);
 }
+
+const TURNOVER_NOTE = 'Turnover is from company record; no file checked.';
 
 function bandText(value: number | null, unit: FactUnit, points: number): string {
   return value === null ? 'Nothing recorded' : `${amount(value, unit)} = ${marksText(points)}`;
@@ -168,6 +171,7 @@ function criterionOf(input: QualifyInput, row: MatrixRow): QualifyCriterion {
     : bandText(claimed.strict, row.score_unit, out.strict);
   out.accepted_band = bandText(claimed.accepted, row.score_unit, out.accepted);
   out.flags.push(...new Set([...strict.flags, ...accepted.flags]));
+  if (source === 'turnover') out.flags.push(TURNOVER_NOTE);
   const value = claimed.strict ?? 0;
   // With nothing proven, the next step is proof on file rather than a bigger figure.
   const step = unproven(claimed) ? null : nextStep(value, row);
@@ -182,15 +186,13 @@ function criterionOf(input: QualifyInput, row: MatrixRow): QualifyCriterion {
 const pageOf = (source: string) => Number(/p\.?\s*(\d+)/i.exec(source)?.[1] ?? NaN);
 
 /**
- * Lines that would count marks twice: a total, or a heading whose marks are those of the lines right under it (no
- * bands of its own, and its parts on the same or the next page).
+ * Lines that may be headings: their marks are those of the lines right under them, they have no bands of their own,
+ * and the parts are on the same or the next page.
  */
 function headingIds(rows: MatrixRow[]): Set<string> {
   const headings = new Set<string>();
   rows.forEach((head, i) => {
-    if (!head.points) return;
-    if (/^\s*(sub[- ]?)?total\b/i.test(head.text)) headings.add(head.id);
-    if (head.bands.length > 0 || head.per_item_marks != null) return;
+    if (!head.points || head.bands.length > 0 || head.per_item_marks != null) return;
     let sum = 0;
     for (let j = i + 1; j < rows.length && sum < head.points; j++) {
       const part = rows[j];
@@ -242,12 +244,16 @@ function recommend(
   criteria: QualifyCriterion[],
   totals: QualifyTotals,
   mark: PassMarkReading,
-  eligibility: EligibilityReport | null
-): { verdict: QualifyVerdict; reasons: string[] } {
+  eligibility: EligibilityReport | null,
+  /** Some lines may repeat the marks of others, so nothing is concluded against the tender from the pass mark. */
+  twice: boolean
+): Pick<QualifyReport, 'verdict' | 'reasons' | 'needs_judged'> {
   if (!conditions.length && !criteria.length) {
-    return { verdict: 'unknown', reasons: ['No conditions or criteria are listed yet. Read the RFP in the matrix.'] };
+    const reasons = ['No conditions or criteria are listed yet. Read the RFP in the matrix.'];
+    return { verdict: 'unknown', reasons, needs_judged: null };
   }
   const reasons: string[] = [];
+  let judgedNeed: QualifyReport['needs_judged'] = null;
   const against = new Set<'partner' | 'skip'>();
   const { pass, doubt } = mark;
   const count = (result: QualifyCondition['result']) => conditions.filter(c => c.condition.result === result).length;
@@ -266,11 +272,22 @@ function recommend(
     reasons.push(`The eligibility check says: ${eligibility.summary}`);
   }
 
+  const allMet = conditions.length > 0 && count('pass') === conditions.length && eligibility?.verdict !== 'unclear';
+  if (twice) reasons.push('Some marks may be counted twice; check the marking criteria.');
+
   if (pass) {
     const open = Math.round((totals.judged + totals.unset + totals.unchecked) * 100) / 100;
     const needed = Math.round(Math.max(0, pass.marks - totals.strict) * 100) / 100;
     const partnerCanAdd = criteria.some(c => c.strict !== null && c.max !== null && c.strict < c.max);
-    if (totals.accepted + open < pass.marks) {
+    if (twice) {
+      reasons.push(`Pass mark ${pass.marks}: ${totals.strict} marks are proven.`);
+    } else if (needed > 0 && allMet && needed <= totals.judged) {
+      // Every condition is met, so what is left is how well the judged parts are written.
+      judgedNeed = { needed, of: totals.judged };
+      reasons.push(
+        `Pass mark ${pass.marks}: ${totals.strict} marks are proven, so ${needed} of the ${totals.judged} judged marks are needed.`
+      );
+    } else if (totals.accepted + open < pass.marks) {
       against.add(partnerCanAdd ? 'partner' : 'skip');
       reasons.push(
         `Even with every claim accepted and full marks elsewhere, the pass mark of ${pass.marks} is out of reach.`
@@ -292,19 +309,43 @@ function recommend(
   }
   if (count('claimed')) reasons.push(`${count('claimed')} condition(s) lack proof on file: add it before bidding.`);
   if (count('check')) reasons.push(`${count('check')} condition(s) need checking by hand.`);
-  if (against.size) return { verdict: against.has('skip') ? 'skip' : 'partner', reasons };
+  const done = (verdict: QualifyVerdict) => ({ verdict, reasons, needs_judged: judgedNeed });
+  if (against.size) return done(against.has('skip') ? 'skip' : 'partner');
 
   // "Bid" only with every condition met with proof and the proven marks at the pass mark.
-  const allMet = conditions.length > 0 && count('pass') === conditions.length;
-  if (allMet && pass && totals.strict >= pass.marks && eligibility?.verdict !== 'unclear') {
-    return { verdict: 'bid', reasons };
-  }
+  if (allMet && pass && totals.strict >= pass.marks) return done('bid');
+  if (judgedNeed) return done('can_pass');
   if (!conditions.length) reasons.push('No pass or fail conditions are listed, so check the eligibility lines.');
-  const open = nothingRecorded || doubt !== null || count('check') + count('claimed') > 0;
-  return { verdict: open ? 'check' : 'unknown', reasons };
+  const open = twice || nothingRecorded || doubt !== null || count('check') + count('claimed') > 0;
+  return done(open ? 'check' : 'unknown');
 }
 
 const HEADING_FLAG = 'Looks like a heading or total of other lines, so its marks are not counted again.';
+const TWICE_FLAG = 'Marks may be counted twice: this looks like a heading of the lines below it.';
+/** A line that is nothing but the total, such as "Sub-total (30 marks)". */
+const TOTAL_ROW =
+  /^\s*(grand\s+|sub[- ]?)?total(\s+(technical\s+)?(marks|score|points))?\s*[:=(-]?\s*\d*\s*(marks)?\)?\.?\s*$/i;
+
+const pointsOf = (rows: MatrixRow[]) => Math.round(rows.reduce((sum, r) => sum + (r.points ?? 0), 0) * 100) / 100;
+
+/**
+ * The criteria with marks counted once. A guessed heading is left out only when that turns the sheet's total into a
+ * round hundred which it was not before; otherwise every line counts and the guess is flagged.
+ */
+function countOnce(input: QualifyInput, scored: MatrixRow[]) {
+  const lines = scored.filter(r => !TOTAL_ROW.test(r.text));
+  const guesses = headingIds(lines);
+  const without = pointsOf(lines.filter(r => !guesses.has(r.id)));
+  const drop = guesses.size > 0 && pointsOf(lines) % 100 !== 0 && without % 100 === 0;
+  const criteria = scored.map(r => {
+    if (TOTAL_ROW.test(r.text) || (drop && guesses.has(r.id))) {
+      return { ...criterionOf(input, { ...r, scoring: null }), max: null, flags: [HEADING_FLAG] };
+    }
+    const line = criterionOf(input, r);
+    return guesses.has(r.id) ? { ...line, flags: [TWICE_FLAG, ...line.flags] } : line;
+  });
+  return { criteria, twice: guesses.size > 0 && !drop };
+}
 
 export function buildQualifyReport(input: QualifyInput): QualifyReport {
   const current = input.rows.filter(r => !r.from_earlier);
@@ -320,12 +361,7 @@ export function buildQualifyReport(input: QualifyInput): QualifyReport {
     .map(r => conditionOf(input, r));
   const marked = current.filter(r => r.kind === 'criterion' && !isPassMarkLine(r.text));
   const scored = marked.filter(r => !isPriceLine(r));
-  const headings = headingIds(scored);
-  const criteria = scored.map(r =>
-    headings.has(r.id)
-      ? { ...criterionOf(input, { ...r, scoring: null }), max: null, flags: [HEADING_FLAG] }
-      : criterionOf(input, r)
-  );
+  const { criteria, twice } = countOnce(input, scored);
   const totals = totalsOf(criteria);
   const mark = passMarkOf(current, totals.marks);
   return {
@@ -337,7 +373,7 @@ export function buildQualifyReport(input: QualifyInput): QualifyReport {
     pass_mark: mark.pass,
     pass_mark_check: mark.doubt,
     price_lines: marked.length - scored.length,
-    ...recommend(conditions, criteria, totals, mark, input.eligibility),
+    ...recommend(conditions, criteria, totals, mark, input.eligibility, twice),
     questions: scored.flatMap(r => bandFaults(r.bands, r.score_unit).map(fault => `${r.text}: ${fault}`)),
     earlier_lines: input.rows.length - current.length
   };

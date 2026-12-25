@@ -36,6 +36,8 @@ function readLine(text: string, totalMarks: number): number | null {
   const marks = new Set([...line.matchAll(FIGURE)].map(m => (m[2] ? (Number(m[1]) * totalMarks) / 100 : Number(m[1]))));
   if (otherScale || marks.size !== 1) return null;
   const [mark] = marks;
+  // "Minimum technical score 70" on 700 marks most likely means 70%, so a small bare figure is left to be checked.
+  if (!/%|percent/i.test(text) && mark < totalMarks / 2) return null;
   return mark > 0 && mark <= totalMarks ? Math.round(mark * 100) / 100 : null;
 }
 

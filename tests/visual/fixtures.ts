@@ -96,7 +96,7 @@ const QUALIFY_REPORT = {
       text: 'Average annual turnover of at least PKR 200 million.',
       source: 'RFP.pdf p.4',
       result: 'fail',
-      note: 'Needs at least PKR 200,000,000; nothing has proof on file, recorded PKR 80,000,000.',
+      note: 'Needs at least PKR 200,000,000; proven PKR 80,000,000, recorded PKR 80,000,000. Turnover is from company record; no file checked.',
       claims: []
     }
   ],
@@ -154,6 +154,7 @@ const QUALIFY_REPORT = {
   pass_mark: { marks: 42, from: 'Pass mark 70%' },
   pass_mark_check: null,
   price_lines: 1,
+  needs_judged: null,
   verdict: 'partner',
   reasons: ['Not met: Average annual turnover of at least PKR 200 million.'],
   questions: ['Similar assignments: no band covers between 4 and 5 projects.'],

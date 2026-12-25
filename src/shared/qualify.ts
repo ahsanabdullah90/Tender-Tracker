@@ -85,10 +85,11 @@ export interface PassMark {
   from: string;
 }
 
-export type QualifyVerdict = 'bid' | 'partner' | 'skip' | 'check' | 'unknown';
+export type QualifyVerdict = 'bid' | 'can_pass' | 'partner' | 'skip' | 'check' | 'unknown';
 
 export const VERDICT_LABELS: Record<QualifyVerdict, string> = {
   bid: 'Bid',
+  can_pass: 'Can pass on judged marks',
   partner: 'Find a partner',
   skip: 'Skip',
   check: 'Check by hand',
@@ -109,6 +110,8 @@ export interface QualifyReport {
   price_lines: number;
   verdict: QualifyVerdict;
   reasons: string[];
+  /** With `can_pass`: the judged marks still needed, out of how many. */
+  needs_judged: { needed: number; of: number } | null;
   /** Faults in the RFP's bands, worth a pre-bid question. */
   questions: string[];
   /** Lines only an earlier reading of the RFP had; they are not counted. */

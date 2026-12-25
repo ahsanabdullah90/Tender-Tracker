@@ -10,6 +10,7 @@ import { ConditionLine, CriterionLine } from './QualifyLines';
 
 const VERDICT_TONES: Record<QualifyVerdict, 'ok' | 'warn' | 'danger' | 'neutral'> = {
   bid: 'ok',
+  can_pass: 'warn',
   partner: 'warn',
   skip: 'danger',
   check: 'warn',
@@ -76,7 +77,13 @@ export function QualifyPanel({
             )}
             Can we bid?
           </button>
-          {report && !empty && <Chip tone={VERDICT_TONES[report.verdict]}>{VERDICT_LABELS[report.verdict]}</Chip>}
+          {report && !empty && (
+            <Chip tone={VERDICT_TONES[report.verdict]}>
+              {report.needs_judged
+                ? `Can pass: needs ${report.needs_judged.needed} of ${report.needs_judged.of} judged marks`
+                : VERDICT_LABELS[report.verdict]}
+            </Chip>
+          )}
           {totals && totals.marks > 0 && (
             <Chip>
               {totals.strict} of {totals.marks} marks proven
