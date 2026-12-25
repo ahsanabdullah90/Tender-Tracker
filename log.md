@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-25T00:07:43Z release Claude `2026-12-24-2304-claude-up-6-closing-date-sources-disagr`: UP-6: closing date sources, disagreement flag, dates-to-check list on Today (schema after EX-1a) (branch w2/up-6) (merged into main)
 - 2026-12-25T00:04:57Z claim Claude `2026-12-25-0004-claude-merging-up-6`: merging UP-6 (branch merge-lock) [main-merge]
 - 2026-12-24T23:40:20Z release Claude `2026-12-24-2328-claude-up-6-screen-checks`: UP-6 screen checks (branch merge-lock)
 - 2026-12-24T23:31:16Z claim Claude `2026-12-24-2331-claude-up-9b-only-operator-actions-coun`: UP-9b: only operator actions count as local changes for OneDrive sync (T-6) (branch w1/up-9b) [src/server/db/repositories/machineSecretsRepo.ts, src/server/services/onedriveSync.ts, src/server/services/bidFolderSync.ts, src/server/routes/index.ts, src/server/routes/operatorChangeTracker.ts, server.ts]
