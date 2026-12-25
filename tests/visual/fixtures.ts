@@ -152,6 +152,8 @@ const QUALIFY_REPORT = {
     judged_share: 67
   },
   pass_mark: { marks: 42, from: 'Pass mark 70%' },
+  pass_mark_check: null,
+  price_lines: 1,
   verdict: 'partner',
   reasons: ['Not met: Average annual turnover of at least PKR 200 million.'],
   questions: ['Similar assignments: no band covers between 4 and 5 projects.'],

@@ -1,5 +1,6 @@
 import { factValueText } from './factRegister.js';
 import { parseAmountPkr } from './eligibilityParsing.js';
+import { namesForeignMoney, type Amounts, type Currency } from './qualifyText.js';
 import { sharedWords } from './projectRanking.js';
 import type { ClaimSource } from './qualifyRules.js';
 import type { FirmFact } from '../../shared/factTypes.js';
@@ -30,8 +31,13 @@ export interface ClaimRequest {
   /** The line's own words. */
   text: string;
   recentYears: number | null;
-  minValuePkr: number | null;
+  /** The amounts the line names: each project is tested against them, or all together when they are combined. */
+  amounts: Amounts;
+  /** The currency a turnover figure must be in to be compared. */
+  currency: Currency;
+  /** Subject words of the line and the tender title, and of the title alone. */
   sectorWords: string[];
+  subjectWords: string[];
 }
 
 export interface Claimed {
@@ -39,6 +45,8 @@ export interface Claimed {
   /** Null when nothing at all is recorded for the team. */
   strict: number | null;
   accepted: number | null;
+  /** When the line asks for a value of all the projects together: what is needed and what each reading reaches. */
+  combined?: { need: number; strict: number; accepted: number };
 }
 
 /** Counts add up across a joint venture's members; years in business and certifications do not. */
@@ -47,7 +55,8 @@ const ADDS_UP: readonly ClaimSource[] = ['students_assessed', 'assessment_sittin
 const ADDS_OVER_YEARS: readonly ClaimSource[] = ['students_assessed', 'assessment_sittings'];
 
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
-const rupees = (n: number) => `PKR ${n.toLocaleString('en-US')}`;
+const money = (n: number, currency: Currency) =>
+  `${currency === 'other' ? 'Foreign currency' : currency} ${n.toLocaleString('en-US')}`;
 
 /** The facts of one company that count under one mode: the period the line sets, else the latest year. */
 function chosenFacts(rows: FirmFact[], req: ClaimRequest, today: string, mode: QualifyMode) {
@@ -112,34 +121,58 @@ function fromFacts(req: ClaimRequest, ctx: ClaimContext): Claimed {
   };
 }
 
-/** The company record holds turnover with no proof file, so it is never counted strictly. */
-function fromTurnover(ctx: ClaimContext): Claimed {
+/** Turnover has one home, the company record (EX-1a), and is taken as proven from there. */
+function fromTurnover(req: ClaimRequest, ctx: ClaimContext): Claimed {
   const claims: QualifyClaim[] = [];
   const amounts: number[] = [];
   for (const company of ctx.companies) {
-    const amount = parseAmountPkr(company.turnover);
-    if (amount == null) continue;
+    const written = company.turnover ?? '';
+    const amount = parseAmountPkr(written);
+    // A figure in another currency than the line asks for is not converted, so it is not compared.
+    const currency: Currency = !namesForeignMoney(written) ? 'PKR' : /usd|dollar|\$/i.test(written) ? 'USD' : 'other';
+    if (amount == null || currency !== req.currency) continue;
     amounts.push(amount);
     claims.push({
       company: company.name,
       label: 'Annual turnover (company record)',
-      value: rupees(amount),
-      proof: null,
+      value: money(amount, currency),
+      proof: 'Company record',
       page: null,
-      counts_strict: false,
+      counts_strict: true,
       counts_accepted: true,
       tests: []
     });
   }
-  return { claims, strict: amounts.length ? 0 : null, accepted: amounts.length ? sum(amounts) : null };
+  const total = amounts.length ? sum(amounts) : null;
+  return { claims, strict: total, accepted: total };
 }
 
 const yearsBetween = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / (365.25 * 86_400_000);
 
+/** Words that many tenders and clients share, so they never show that two pieces of work are alike. */
+const GENERAL_WORDS = new Set(
+  (
+    'government govt department supported support completion certificate agency hiring public sector client ' +
+    'consultancy consultant provision procurement program programme development organisation organization authority ' +
+    'ministry board commission office district province provincial punjab sindh balochistan khyber pakhtunkhwa ' +
+    'pakistan federal national islamabad proposal request tender rfp eoi phase lot package various conducting ' +
+    'conduct preparation implementation'
+  ).split(' ')
+);
+
+/** The words the project's own title, sector and description share with the wanted ones. The client is left out. */
+function sameSubject(project: FirmProject, wanted: readonly string[]): boolean | null {
+  const words = wanted.filter(w => !GENERAL_WORDS.has(w));
+  if (!words.length) return null;
+  return sharedWords({ ...project, client: '' }, words).length > 0;
+}
+
 /** One project against the line's tests. A record that does not say never passes a test strictly. */
 function testProject(project: FirmProject, req: ClaimRequest, today: string) {
   const finished = project.end_date ? project.end_date <= today : null;
-  const similar = req.sectorWords.length === 0 || sharedWords(project, req.sectorWords).length > 0;
+  const loose = sameSubject(project, req.sectorWords);
+  // "Proven" needs the tender's own subject, not only a word from the line.
+  const close = sameSubject(project, req.subjectWords);
   const tests: QualifyTest[] = [{ name: 'Finished', ok: finished }];
   // Work still under way is inside any period, but never counts strictly because it is not finished.
   const inPeriod =
@@ -149,51 +182,79 @@ function testProject(project: FirmProject, req: ClaimRequest, today: string) {
         ? null
         : yearsBetween(project.end_date as string, today) <= req.recentYears;
   if (req.recentYears) tests.push({ name: `Within ${req.recentYears} years`, ok: inPeriod });
-  const value = project.value_pkr ?? null;
-  const above = !req.minValuePkr ? true : value == null ? null : value >= req.minValuePkr;
-  if (req.minValuePkr) tests.push({ name: `At least ${rupees(req.minValuePkr)}`, ok: above });
-  tests.push({ name: 'Similar subject', ok: similar });
+
+  const values: (boolean | null)[] = [];
+  if (!req.amounts.combined) {
+    for (const { value: need, currency, role } of req.amounts.list) {
+      const have = currency === 'PKR' ? (project.value_pkr ?? null) : null;
+      const ok = have == null ? null : role === 'min' ? have >= need : have <= need;
+      values.push(ok);
+      tests.push({ name: `At ${role === 'min' ? 'least' : 'most'} ${money(need, currency)}`, ok });
+    }
+  }
+  if (req.amounts.unread) {
+    values.push(null);
+    tests.push({ name: 'Value asked for (could not be read)', ok: null });
+  }
+  tests.push({ name: 'Similar subject', ok: close });
   tests.push({ name: 'Completion certificate', ok: Boolean(project.certificate_item_id) });
+  const certified = Boolean(project.certificate_item_id);
   return {
-    similar,
+    similar: loose !== false,
     tests,
-    strict: similar && finished === true && inPeriod === true && above === true && Boolean(project.certificate_item_id),
-    accepted: similar && above !== false && inPeriod !== false
+    strict: close === true && finished === true && inPeriod === true && values.every(v => v === true) && certified,
+    accepted: loose !== false && !values.includes(false) && inPeriod !== false
   };
 }
 
 function fromProjects(req: ClaimRequest, ctx: ClaimContext): Claimed {
-  const claims: QualifyClaim[] = [];
+  const found: { claim: QualifyClaim; value: number }[] = [];
   let recorded = false;
   for (const company of ctx.companies) {
     for (const project of ctx.projects.filter(p => p.company_id === company.id)) {
       recorded = true;
       const result = testProject(project, req, ctx.today);
       if (!result.similar) continue;
-      claims.push({
-        company: company.name,
-        label: project.title,
-        value: project.value_pkr != null ? rupees(project.value_pkr) : 'Value not recorded',
-        proof: project.certificate_item_id ? ctx.proofTitle(project.certificate_item_id) : null,
-        page: null,
-        counts_strict: result.strict,
-        counts_accepted: result.accepted,
-        tests: result.tests
+      found.push({
+        value: project.value_pkr ?? 0,
+        claim: {
+          company: company.name,
+          label: project.title,
+          value: project.value_pkr != null ? money(project.value_pkr, 'PKR') : 'Value not recorded',
+          proof: project.certificate_item_id ? ctx.proofTitle(project.certificate_item_id) : null,
+          page: null,
+          counts_strict: result.strict,
+          counts_accepted: result.accepted,
+          tests: result.tests
+        }
       });
     }
   }
-  claims.sort(
-    (a, b) => Number(b.counts_strict) - Number(a.counts_strict) || Number(b.counts_accepted) - Number(a.counts_accepted)
-  );
-  return {
+  const claims = found
+    .map(f => f.claim)
+    .sort(
+      (a, b) =>
+        Number(b.counts_strict) - Number(a.counts_strict) || Number(b.counts_accepted) - Number(a.counts_accepted)
+    );
+  const out: Claimed = {
     claims,
     strict: recorded ? claims.filter(c => c.counts_strict).length : null,
     accepted: recorded ? claims.filter(c => c.counts_accepted).length : null
   };
+  const [need] = req.amounts.list;
+  if (req.amounts.combined && need) {
+    const total = (counts: (c: QualifyClaim) => boolean) =>
+      need.currency === 'PKR' ? sum(found.filter(f => counts(f.claim)).map(f => f.value)) : 0;
+    out.combined = {
+      need: need.value,
+      strict: total(c => c.counts_strict),
+      accepted: total(c => c.counts_accepted)
+    };
+  }
+  return out;
 }
-
 export function claimsFor(req: ClaimRequest, ctx: ClaimContext): Claimed {
   if (req.source === 'projects') return fromProjects(req, ctx);
-  if (req.source === 'turnover') return fromTurnover(ctx);
+  if (req.source === 'turnover') return fromTurnover(req, ctx);
   return fromFacts(req, ctx);
 }

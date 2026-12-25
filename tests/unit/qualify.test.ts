@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildQualifyReport, type QualifyInput } from '../../src/server/domain/qualifyReport.js';
-import { marksFor, nextStep, passMarkOf, thresholdOf } from '../../src/server/domain/qualifyRules.js';
+import { passMarkOf } from '../../src/server/domain/qualifyPassMark.js';
+import { marksFor, nextStep, thresholdOf } from '../../src/server/domain/qualifyRules.js';
 import type { FirmFact } from '../../src/shared/factTypes.js';
 import type { FirmProject } from '../../src/shared/firmProjects.js';
 import type { MatrixRow } from '../../src/shared/requirementTypes.js';
@@ -140,10 +141,11 @@ describe('qualify marking rules (EX-1b)', () => {
   });
 
   it('reads a pass mark given in marks or as a percentage', () => {
-    expect(passMarkOf([{ text: 'Minimum technical score required is 70 marks' }], 100)?.marks).toBe(70);
-    expect(passMarkOf([{ text: 'Pass mark: 70%' }], 700)?.marks).toBe(490);
-    expect(passMarkOf([{ text: 'Submit three copies' }], 100)).toBeNull();
-    expect(passMarkOf([{ text: 'Bid security of 2% is required to qualify' }], 100)).toBeNull();
+    const read = (text: string, total: number) => passMarkOf([{ text }], total).pass?.marks ?? null;
+    expect(read('Minimum technical score required is 70 marks', 100)).toBe(70);
+    expect(read('Pass mark: 70%', 700)).toBe(490);
+    expect(read('Submit three copies', 100)).toBeNull();
+    expect(read('Bid security of 2% is required to qualify', 100)).toBeNull();
   });
 });
 
@@ -176,7 +178,7 @@ describe('qualify report (EX-1b)', () => {
       accepted: 5
     });
     expect(report.pass_mark?.marks).toBe(12);
-    expect(report.verdict).toBe('bid');
+    expect(report.verdict).toBe('unknown');
     expect(report.criteria[0].claims[0]).toMatchObject({ counts_strict: false, counts_accepted: true });
     expect(report.criteria[0]).toMatchObject({ strict_band: 'no record with proof on file', next: null });
   });
@@ -229,9 +231,70 @@ describe('qualify report (EX-1b)', () => {
     expect(report.verdict).toBe('skip');
   });
 
-  it('adds nothing for a team with no records', () => {
-    const report = buildQualifyReport(input([years()]));
-    expect(report.criteria[0]).toMatchObject({ strict: 0, accepted: 0, strict_band: 'Nothing recorded' });
-    expect(report.verdict).toBe('unknown');
+  it('never says bid for a team with no records', () => {
+    const mark = row({ text: 'Pass mark 70 marks', kind: 'requirement', points: null });
+    const judged = row({ text: 'Approach and methodology', scoring: 'judged', points: 100 });
+    const report = buildQualifyReport(input([judged, years(), mark]));
+    expect(report.criteria[1]).toMatchObject({ strict: null, accepted: null });
+    expect(report.verdict).toBe('check');
+  });
+
+  const condition = (text: string) => row({ kind: 'requirement', category: 'eligibility', text });
+  const counted = () => [years(), row({ text: 'Pass mark 3 marks', kind: 'requirement', points: null })];
+
+  it('says bid only when every condition is met with proof and the proven marks reach the pass mark', () => {
+    const met = condition('Firm in business for at least 5 years');
+    const facts = [fact({})];
+    expect(buildQualifyReport(input([met, ...counted()], { facts })).verdict).toBe('bid');
+    const open = condition('The firm shall have a sound reputation');
+    expect(buildQualifyReport(input([met, open, ...counted()], { facts })).verdict).toBe('check');
+  });
+
+  it('takes turnover as proven from the company record, and leaves another currency to be checked', () => {
+    const report = buildQualifyReport(
+      input([condition('Annual turnover of PKR 50 million'), condition('Turnover of at least USD 1 million')])
+    );
+    expect(report.conditions.map(c => c.result)).toEqual(['pass', 'check']);
+    expect(report.conditions[0].claims[0].value).toBe('PKR 80,000,000');
+  });
+
+  it('does not take work for a government client as similar, and tests both amounts', () => {
+    const report = buildQualifyReport(
+      input([condition('At least 1 similar assignment with government departments')], {
+        projects: [project({ title: 'Road repair', sector: 'Roads', description: 'Asphalt', client: 'Education dept' })]
+      })
+    );
+    expect(report.conditions[0].result).not.toBe('pass');
+    const two = buildQualifyReport(
+      input([condition('At least 1 similar assignment of PKR 100 million or above, max PKR 500 million')], {
+        projects: [project({ value_pkr: 2_000_000 })]
+      })
+    );
+    expect(two.conditions[0].result).toBe('check');
+  });
+
+  it('asks the projects of a combined value to reach it together', () => {
+    const line = condition(
+      'Completed at least 2 similar assessment assignments with a combined value of PKR 100 million'
+    );
+    const result = (value_pkr: number) =>
+      buildQualifyReport(input([line], { projects: [project({ value_pkr }), project({ value_pkr })] })).conditions[0]
+        .result;
+    expect(result(60_000_000)).toBe('pass');
+    expect(result(40_000_000)).toBe('fail');
+  });
+
+  it('does not count a heading with its parts, or a price line, as technical marks', () => {
+    const report = buildQualifyReport(
+      input([
+        row({ text: 'Experience of the firm', scoring: null, points: 30 }),
+        row({ text: 'Similar assignments', scoring: 'judged', points: 10 }),
+        row({ text: 'Field staff', scoring: 'judged', points: 20 }),
+        row({ text: 'Financial proposal', scoring: null, points: 20, category: 'financial' })
+      ])
+    );
+    expect(report.totals.marks).toBe(30);
+    expect(report.price_lines).toBe(1);
+    expect(report.criteria[0].flags[0]).toContain('heading');
   });
 });

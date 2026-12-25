@@ -38,6 +38,8 @@ const report: QualifyReport = {
     judged_share: 0
   },
   pass_mark: { marks: 14, from: 'Pass mark 14' },
+  pass_mark_check: null,
+  price_lines: 0,
   verdict: 'skip',
   reasons: ['Not met: In business for 15 years'],
   questions: [],

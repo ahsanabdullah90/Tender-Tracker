@@ -85,12 +85,13 @@ export interface PassMark {
   from: string;
 }
 
-export type QualifyVerdict = 'bid' | 'partner' | 'skip' | 'unknown';
+export type QualifyVerdict = 'bid' | 'partner' | 'skip' | 'check' | 'unknown';
 
 export const VERDICT_LABELS: Record<QualifyVerdict, string> = {
   bid: 'Bid',
   partner: 'Find a partner',
   skip: 'Skip',
+  check: 'Check by hand',
   unknown: 'Not enough to say'
 };
 
@@ -102,6 +103,10 @@ export interface QualifyReport {
   criteria: QualifyCriterion[];
   totals: QualifyTotals;
   pass_mark: PassMark | null;
+  /** A pass mark line that can be read more than one way. */
+  pass_mark_check: string | null;
+  /** Price lines left out of the technical marks. */
+  price_lines: number;
   verdict: QualifyVerdict;
   reasons: string[];
   /** Faults in the RFP's bands, worth a pre-bid question. */

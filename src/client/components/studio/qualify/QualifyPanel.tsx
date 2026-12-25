@@ -12,6 +12,7 @@ const VERDICT_TONES: Record<QualifyVerdict, 'ok' | 'warn' | 'danger' | 'neutral'
   bid: 'ok',
   partner: 'warn',
   skip: 'danger',
+  check: 'warn',
   unknown: 'neutral'
 };
 
@@ -82,6 +83,7 @@ export function QualifyPanel({
             </Chip>
           )}
           {report?.pass_mark && <Chip>Pass mark {report.pass_mark.marks}</Chip>}
+          {report?.pass_mark_check && <Chip tone="warn">Check the pass mark</Chip>}
         </div>
         <Button size="sm" onClick={() => void load()} disabled={loading}>
           <RefreshCw className="h-3.5 w-3.5" />
@@ -172,6 +174,7 @@ export function QualifyPanel({
 
           <p className="text-2xs text-ink-muted">
             Counted from the records of {report.team.join(', ') || 'no company yet'}.
+            {report.price_lines > 0 && ` ${report.price_lines} price line(s) are scored from the price and left out.`}
             {report.earlier_lines > 0 && ` ${report.earlier_lines} line(s) from an earlier reading are left out.`}
           </p>
         </div>

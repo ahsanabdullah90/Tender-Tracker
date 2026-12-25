@@ -1,12 +1,12 @@
 import { bandFor, COUNT_UNITS, standing } from './factRegister.js';
-import { parseAmountPkr } from './eligibilityParsing.js';
+import { amountsOf, LIMIT_WORDS, plain, withoutSectionNumbers } from './qualifyText.js';
 import type { FactKey, FactUnit } from '../../shared/factTypes.js';
 import type { MarkingBand, TenderRequirement } from '../../shared/requirementTypes.js';
-import type { PassMark, QualifyMode } from '../../shared/qualify.js';
+import type { QualifyMode } from '../../shared/qualify.js';
 
 /**
- * Pure rules of the qualify page (EX-1b): which record a line asks about, what threshold it sets, the pass mark, and
- * the marks a figure earns. When a line's wording is not clear the app says so and claims nothing.
+ * Pure rules of the qualify page (EX-1b): which record a line asks about, what threshold it sets and the marks a
+ * figure earns. When a line's wording is not clear the app says so and claims nothing.
  */
 
 /** Where a figure comes from: the fact register, the company record (turnover) or the projects register. */
@@ -40,30 +40,10 @@ export function sourceOf(text: string, unit: FactUnit | null): ClaimSource | nul
   }
 }
 
-const WORDS = 'one two three four five six seven eight nine ten eleven twelve'.split(' ');
-
-/** Lower case, "five (5)" and "five" as 5, and no thousands commas, so figures can be matched. */
-function plain(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/(\d),(?=\d)/g, '$1')
-    .replace(/\b[a-z]+\s*\((\d+)\)/g, '$1')
-    .replace(new RegExp(`\\b(${WORDS.join('|')})\\b`, 'g'), w => String(WORDS.indexOf(w) + 1));
-}
-
 /** "In the last 5 years" gives 5; null when the line sets no period. */
 export function recentYearsOf(text: string): number | null {
   const found = /(?:last|past|preceding|previous)\s+(\d{1,2})\s+(?:financial\s+|fiscal\s+)?years?/.exec(plain(text));
   return found ? Number(found[1]) : null;
-}
-
-const MONEY =
-  /(?:pkr|rs\.?|rupees)\s*\d+(?:\.\d+)?\s*(?:(?:billion|bn|crore|cr|million|mn|m|lakh|lac|thousand|k)\b)?|\d+(?:\.\d+)?\s*(?:billion|crore|million|lakh)\b/g;
-
-/** The single rupee amount a line names; null when it names none or several different ones. */
-export function moneyOf(text: string): number | null {
-  const found = new Set((plain(text).match(MONEY) ?? []).map(m => parseAmountPkr(m)));
-  return found.size === 1 ? [...found][0] : null;
 }
 
 export interface Threshold {
@@ -74,6 +54,17 @@ export interface Threshold {
 }
 
 const AT_LEAST = '(?:at least|a minimum of|minimum of|minimum|not less than|no less than)\\s+';
+/** A count of projects needs "at least" or a verb such as "completed", so a stray number is never read as one. */
+const DONE = '(?:completed|executed|implemented|delivered|undertaken|carried out|performed|conducted)';
+const FILLER =
+  '(?:(?!years?\\b|months?\\b|days?\\b|million\\b|crore\\b|marks?\\b|of\\b|for\\b|in\\b|on\\b|per\\b|the\\b|copy\\b|copies\\b)[a-z-]+\\s+){0,3}?';
+const PROJECT = '(?:assignments?|contracts?|projects?)\\b(?!\\s+(?:staff|managers?|teams?|members?|personnel))';
+const PROJECT_COUNTS = [
+  new RegExp(`(?:${AT_LEAST}|\\b${DONE}\\s+(?:of\\s+)?)(\\d{1,2})(?![\\d.])\\s+${FILLER}${PROJECT}`),
+  new RegExp(
+    `(?<![\\d.])\\b(\\d{1,2})\\s+${FILLER}${PROJECT}\\s+(?:(?:successfully|been|must be|should be)\\s+)*${DONE}`
+  )
+];
 const COUNTED_WORDS: [RegExp, ClaimSource, FactUnit][] = [
   [
     new RegExp(`${AT_LEAST}(\\d+)\\s+(?:full[- ]time\\s+)?(?:professional|technical|permanent)?\\s*staff`),
@@ -84,56 +75,46 @@ const COUNTED_WORDS: [RegExp, ClaimSource, FactUnit][] = [
   [new RegExp(`${AT_LEAST}(\\d+)\\s+(?:assessment\\s+)?sittings`), 'assessment_sittings', 'sittings'],
   [new RegExp(`${AT_LEAST}(\\d+)\\s+(?:valid\\s+)?certifications`), 'certifications_held', 'certificates']
 ];
+const YEARS = [
+  new RegExp(`${AT_LEAST}(\\d{1,2})\\s*years`),
+  // Not the period in "in the last 5 years of operation".
+  /(?<!(?:last|past|previous|preceding)\s)\b(\d{1,2})\s*\+?\s*years'?\s+(?:of\s+)?(?:experience|existence|operation|in business)/
+];
 
 /** The pass or fail figure a condition sets, when its wording is plain enough to check. */
 export function thresholdOf(text: string): Threshold | null {
-  const line = plain(text);
+  const line = withoutSectionNumbers(plain(text));
+  if (LIMIT_WORDS.test(line)) return null;
   if (/\b(turnover|revenue)\b/.test(line)) {
-    const min = moneyOf(text);
-    return min ? { source: 'turnover', unit: 'PKR', min } : null;
+    const [money, more] = amountsOf(text).list;
+    if (!money || more || money.currency === 'other') return null;
+    return { source: 'turnover', unit: money.currency, min: money.value };
   }
-  const projects =
-    /\b(\d{1,2})\s+(?:(?!years?\b|months?\b|days?\b|million\b|crore\b|marks?\b|of\b|for\b|in\b|on\b|per\b|the\b|copy\b|copies\b)[a-z-]+\s+){0,3}?(?:assignments?|contracts?|projects?)\b/.exec(
-      line
-    );
-  if (projects && !PERSON.test(text)) return { source: 'projects', unit: 'projects', min: Number(projects[1]) };
+  for (const pattern of PROJECT_COUNTS) {
+    const found = pattern.exec(line);
+    if (found) return PERSON.test(text) ? null : { source: 'projects', unit: 'projects', min: Number(found[1]) };
+  }
   for (const [pattern, source, unit] of COUNTED_WORDS) {
     const found = pattern.exec(line);
     if (found) return PERSON.test(text) ? null : { source, unit, min: Number(found[1]) };
   }
-  // "At least 5 years" or "5 years of experience", but not the period in "in the last 5 years".
-  const years =
-    new RegExp(`${AT_LEAST}(\\d{1,2})\\s*years`).exec(line) ??
-    /\b(\d{1,2})\s*\+?\s*years'?\s+(?:of\s+)?(?:experience|existence|operation|in business)/.exec(line);
+  const years = YEARS.map(pattern => pattern.exec(line)).find(Boolean);
   if (years && sourceOf(text, 'years')) return { source: 'years_in_business', unit: 'years', min: Number(years[1]) };
   return null;
 }
 
-const PASS_WORDS =
-  /\b(pass(ing)?[- ]?(marks?|score)|(minimum|min\.)\s+(technical\s+)?(qualifying|qualification|passing|required)?\s*(technical\s+)?(score|marks)|required to qualify|to (technically )?qualify)\b/i;
-
-// The line must talk about marks or a score, so "bid security of 2% required to qualify" is not read as one.
-export const isPassMarkLine = (text: string): boolean =>
-  PASS_WORDS.test(text) && /\b(mark|point|scor)/i.test(text) && /\d/.test(text);
-
-/** The pass mark read from the matrix lines; a percentage is taken of the technical marks. The highest wins. */
-export function passMarkOf(rows: readonly Pick<TenderRequirement, 'text'>[], totalMarks: number): PassMark | null {
-  let best: PassMark | null = null;
-  for (const { text } of rows) {
-    if (!isPassMarkLine(text)) continue;
-    const line = plain(text);
-    const percent = /(\d+(?:\.\d+)?)\s*(?:%|percent)/.exec(line);
-    const stated = /(\d+(?:\.\d+)?)\s*(?:marks?|points?)\b/.exec(line) ?? /(?:is|of|:)\s*(\d+(?:\.\d+)?)\b/.exec(line);
-    const marks = percent ? (Number(percent[1]) * totalMarks) / 100 : stated ? Number(stated[1]) : null;
-    if (marks == null || marks <= 0 || marks > totalMarks) continue;
-    if (!best || marks > best.marks) best = { marks: Math.round(marks * 100) / 100, from: text };
+/** Price lines are scored from the price, not from the Vault, and are no part of the technical marks. */
+export function isPriceLine(row: Pick<TenderRequirement, 'text' | 'category'>): boolean {
+  if (/\b(turnover|revenue|financial (capacity|capability|strength|standing|position|soundness))\b/i.test(row.text)) {
+    return false;
   }
-  return best;
+  return (
+    row.category === 'financial' ||
+    /\b(financial (proposal|bid|score|offer|evaluation)|price (score|bid|proposal|evaluation)|quoted (price|rate))\b|^\s*price\b/i.test(
+      row.text
+    )
+  );
 }
-
-/** Price and financial-bid lines are scored from the price, not from the Vault. */
-export const isPriceLine = (text: string): boolean =>
-  /\b(financial (proposal|bid|score|offer)|price (score|bid|proposal)|quoted (price|rate))\b/i.test(text);
 
 export type ScoredLine = Pick<TenderRequirement, 'points' | 'bands' | 'score_unit' | 'per_item_marks' | 'per_item_cap'>;
 
@@ -141,7 +122,6 @@ export interface Marks {
   points: number;
   flags: string[];
 }
-
 /** The mark from the bands alone. A figure above the last band keeps that band's marks. */
 function bandMarks(value: number, bands: readonly MarkingBand[], mode: QualifyMode, flags: string[]): number {
   const hit = bandFor(value, bands, mode === 'strict' ? 'strict' : 'best');
