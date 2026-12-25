@@ -5,6 +5,7 @@ import { DateSources } from '../../src/client/components/inbox/DateSources';
 
 const reading = {
   source: 'primary_doc',
+  origin_key: 'sha-notice',
   origin: 'notice.pdf',
   closing_date: '2030-03-15T09:00:00.000Z', // explicit-now: only formatted on screen
   seen_at: '2030-03-01T09:00:00.000Z', // explicit-now
@@ -57,7 +58,7 @@ describe('dates to check (UP-6)', () => {
     fireEvent.click(screen.getByText('Tender 1'));
     expect(onOpen).toHaveBeenCalledWith('t1');
 
-    fireEvent.click(screen.getByText('Date is right'));
+    fireEvent.click(screen.getByText('Saved date is right'));
     await waitFor(() => expect(screen.queryByText('Tender 0')).toBeNull());
     expect(posts).toEqual(['/api/dates-to-check/t0/confirm']);
   });
@@ -84,7 +85,7 @@ describe('dates to check (UP-6)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Closing date sources/ }));
 
     expect(await screen.findByText(/Tender document \(notice\.pdf\): 15 Mar 2030/)).toBeTruthy();
-    fireEvent.click(screen.getByText('Date is right'));
-    await waitFor(() => expect(screen.queryByText('Date is right')).toBeNull());
+    fireEvent.click(screen.getByText('Saved date is right'));
+    await waitFor(() => expect(screen.queryByText('Saved date is right')).toBeNull());
   });
 });

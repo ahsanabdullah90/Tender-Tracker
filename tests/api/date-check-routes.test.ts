@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../server.js';
-import { db, getTenderById, initDatabase } from '../../src/server/db/index.js';
+import { acceptAlert, db, getTenderById, initDatabase, proposeLaterDeadline } from '../../src/server/db/index.js';
 import {
   getDateReadings,
   listDatesToCheck,
@@ -166,6 +166,27 @@ describe('dates to check (UP-6)', () => {
     expect(listed()).toEqual([]);
     recordDateReading(id('a'), 'html_row', 'PPRA', daysFromNow(20));
     expect(listed()).toEqual(['a:sources_differ']);
+  });
+  it('does not reopen a checked date for a source first seen with an earlier day', async () => {
+    addTender('a', daysFromNow(10));
+    await request(app)
+      .post(`/api/dates-to-check/${id('a')}/confirm`)
+      .expect(200);
+    recordDateReading(id('a'), 'html_row', 'PPRA', daysFromNow(5), { at: daysFromNow(1) });
+    expect(listed()).toEqual([]);
+    // The same source moving to another day afterwards is news.
+    recordDateReading(id('a'), 'html_row', 'PPRA', daysFromNow(7), { at: daysFromNow(2) });
+    expect(listed()).toEqual(['a:sources_differ']);
+  });
+  it('counts an alert decided with its date line unticked as checked', () => {
+    addTender('a', daysFromNow(10));
+    const later = daysFromNow(14);
+    recordDateReading(id('a'), 'html_row', 'PPRA', later);
+    proposeLaterDeadline(id('a'), later, 'later', 'earlier');
+    expect(listed()).toEqual(['a:sources_differ']);
+    const alert = db.prepare('SELECT id FROM corrigendum_logs WHERE tender_id = ?').get(id('a')) as { id: string };
+    acceptAlert(alert.id, [{ field: 'closing_date', apply: false }]);
+    expect(listed()).toEqual([]);
   });
   it('answers 404 for an unknown tender', async () => {
     expect((await request(app).get('/api/dates-to-check/nope')).status).toBe(404);

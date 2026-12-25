@@ -84,7 +84,7 @@ export function DatesToCheckCard({ onOpenTender }: { onOpenTender: (tenderId: st
               <Chip tone="accent">{pipelineStatusLabel(item.pipelineStatus as never)}</Chip>
             )}
             <Button size="sm" onClick={() => void confirm(item.tenderId)}>
-              {item.problem === 'no_date' ? 'No date is right' : 'Date is right'}
+              {item.problem === 'no_date' ? 'No date is right' : 'Saved date is right'}
             </Button>
           </li>
         ))}

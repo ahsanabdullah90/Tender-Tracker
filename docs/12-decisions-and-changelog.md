@@ -130,6 +130,7 @@
 
 ### Version 1.9.0
 
+- **UP-6b: date check follow-ups (December 25, 2026, merged, live after the next restart)**: a source first seen with an earlier day than the checked date does not reopen it; deciding an alert counts as checked even with the date line unticked; the button reads **Saved date is right**; two files with one label list separately.
 - **UP-9b: only the operator's actions are local changes for OneDrive sync (December 25, 2026, branch `w1/up-9b`, merged into `main` 2026-12-25)**: scans, start-up work and scheduled jobs updated row times, so an untouched PC could report that both PCs had changed. The app now records a change only when the operator does something (a successful write request, or a bid folder moved on OneDrive), and a Push or Pull clears it, so no clocks are compared. Work done before the update is still warned about once. The close Push still runs when only scans changed something, so their tenders reach the other PC; a Vault import or bid preparation that finishes late is recorded too, and so is a request whose page was closed.
 
 - **UP-6: closing date sources and "dates to check" (December 25, 2026, merged, passed by the Auditor, live after the next restart)**: the app now keeps the day each source gave (listing, document, corrigendum) in `tender_date_readings` (v43), flags open tenders whose sources disagree or that have no date, lists them on Today and shows the sources on the tender. A confirmation applies to all profiles, because the closing date itself is shared.

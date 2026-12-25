@@ -87,7 +87,6 @@ function applyChange(
     // The corrigendum is the strongest deadline source: reading the original RFP later cannot undo it.
     writeDeadline(alert.tender_id, iso, formatted, 'corrigendum_doc');
     clearDeadlineReview(alert.tender_id, tender);
-    confirmTenderDate(alert.tender_id);
     return { ...change, applied: true, accepted_value: formatted };
   }
   if (isWritableAlertField(change.field)) {
@@ -136,6 +135,8 @@ export function acceptAlert(id: string, decisions: AlertChangeDecision[] = []): 
       decided.push(done);
       lines.push(`${change.label}: ${change.old_value ?? 'not set'} → ${done.accepted_value}`);
     }
+    // Deciding the alert settles its date too, also when that line was left unticked (UP-6).
+    if (alert.changes.some(c => c.field === 'closing_date')) confirmTenderDate(alert.tender_id);
     const refresh = needsRefresh(alert);
     if (refresh) lines.push('notice added to the documents; summary, fit and forms refresh in the background');
     const note = lines.length ? `Accepted by you. ${lines.join('; ')}.` : 'Accepted by you.';

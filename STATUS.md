@@ -6,7 +6,7 @@ Last updated: 2026-12-25 (version 1.9.0)
 
 ## Built
 
-- **Scanning:** 22 Pakistani and donor procurement portals (PPRA EPMS, PPRA EPADS, Punjab, Sindh SPPRA, KPPRA, BPPRA, Gilgit, AJK, UNDP, UNGM Pakistan, AKRSP and others, plus NAVTTC's own adverts as a two-week trial to 8 Jan 2027); a Dates to check list on Today for tenders whose closing date is missing or disputed, quick and deep scans on a schedule, self-healing links, document download with OCR.
+- **Scanning:** 22 Pakistani and donor procurement portals (PPRA EPMS, PPRA EPADS, Punjab, Sindh SPPRA, KPPRA, BPPRA, Gilgit, AJK, UNDP, UNGM Pakistan, AKRSP and others, plus NAVTTC's own adverts as a two-week trial to 8 Jan 2027); a Dates to check list on Today for tenders whose closing date is missing or disputed, with each date's sources on the tender, quick and deep scans on a schedule, self-healing links, document download with OCR.
 - **Matching:** keyword groups with ignore words, M&R and PKR 25M-or-less exclusions, re-published duplicate merge, long-past deadlines hidden.
 - **AI fit check:** every listing scored for fit (Claude uncapped, DeepSeek and Gemini held to $3 a day until Ahsan changes it), 60 goes to Inbox, 40 to Review; learned priority ("Why ranked here", AI fit score/sector/work-type learning), fit disagreements list, weekly suggested change to the line-of-work text.
 - **Screens:** Today (incl. "Finding good fits" card and portal watch), Inbox with Top picks, Track/Pass log, EPADS `#/tenders/Epadtenders` + copy-ref launch links, and optional Pass reason chips/notes, Pipeline with centred tender popup, Alerts (corrigenda to accept, edit or reject; blocked/WAF screenshots skipped), Sources and Settings (landscape form dialogs).
