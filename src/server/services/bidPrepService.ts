@@ -13,6 +13,7 @@ import { generateProposalPack } from './proposalGenerator.js';
 import { detectRfpPrescribedFormsWithAi } from './rfpFormsDetector.js';
 import { seedTenderChecklist } from './bidChecklistService.js';
 import { seedTenderMilestones } from './bidMilestonesService.js';
+import { recordLocalDbChange } from '../db/repositories/machineSecretsRepo.js';
 
 export interface PrepareBidWorkspaceResult {
   tender: Tender;
@@ -43,6 +44,7 @@ export async function prepareBidWorkspace(
     if (inFlightPrep.get(tenderId) === promise) {
       inFlightPrep.delete(tenderId);
     }
+    recordLocalDbChange(); // may finish after its request, e.g. prepare on Track (UP-9b, U-3)
   });
   inFlightPrep.set(tenderId, promise);
   return promise;
