@@ -130,7 +130,7 @@
 
 ### Version 1.9.0
 
-- **UP-6: closing date sources and "dates to check" (December 25, 2026, awaiting review)**: the app now keeps the day each source gave (listing, document, corrigendum) in `tender_date_readings` (v43), flags open tenders whose sources disagree or that have no date, lists them on Today and shows the sources on the tender. A confirmation applies to all profiles, because the closing date itself is shared.
+- **UP-6: closing date sources and "dates to check" (December 25, 2026, merged, passed by the Auditor, live after the next restart)**: the app now keeps the day each source gave (listing, document, corrigendum) in `tender_date_readings` (v43), flags open tenders whose sources disagree or that have no date, lists them on Today and shows the sources on the tender. A confirmation applies to all profiles, because the closing date itself is shared.
 
 - **EX-1a: Vault fact register and marking bands (December 25, 2026, branch `w1/ex-1a`, schema `v42`, merged into `main` 2026-12-25)**: a fact register under the Firm Vault (a fixed list of facts, one value per company, fact and year, with completed and ongoing apart only for students and sittings, each with its proof file and page; legal name, turnover and signatory stay on the company record and similar contracts are counted from the projects register), and marking bands in the compliance matrix (units with full amounts, per-item rules with a cap, counted or judged, typed bands kept when the RFP is read again, unreadable bands listed rather than dropped, "less than" and "over" leaving the number out; a cut-off AI answer leaves the reading incomplete and the old lines in place). Facts are never sent to an AI.
 
