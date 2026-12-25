@@ -10,7 +10,7 @@ This document tracks **open work and active operational monitoring**. All histor
 
 The short version of this list is the root [`STATUS.md`](../STATUS.md); keep both in step.
 
-- **UP-9b (25 Dec):** only your own actions count as local changes for OneDrive sync (T-6) (branch `w1/up-9b`, awaiting the Auditor and merge).
+- **UP-9b (25 Dec):** only your own actions count as local changes for OneDrive sync (T-6) (merged 2026-12-25, passed by the Auditor).
 - **EX-1a (25 Dec):** Vault fact register with proof and marking bands in the compliance matrix (merged 2026-12-25, passed by the Auditor; migration v42 runs at the next restart; H-1 open for later). EX-1b counts similar contracts from the projects register; EX-1c (form cells state the facts) follows.
 - **EX-4a (25 Dec):** client list with where each client is found and a quiet-client alert (merged and passed by the Auditor; migration v41 runs at the next restart): Clients panel on the Portals page, "Where did you find it?" prompt for hand-added and source-less tracked tenders. The EX-4a2 follow-ups and EX-4b (NAVTTC own site, a trial source) are merged. Open: review the NAVTTC trial on 2027-01-08 and keep or remove it.
 - **UP-7 (25 Dec):** one journey test against the built app, with one and two profiles, part of `npm run verify` (branch `w3/up-7`, merged into `main` 2026-12-25).
