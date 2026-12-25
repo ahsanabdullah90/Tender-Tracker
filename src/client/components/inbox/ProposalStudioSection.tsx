@@ -30,6 +30,7 @@ import { StudioBestProjects } from '../studio/StudioBestProjects';
 import { KeyPositionsPanel } from '../studio/KeyPositionsPanel';
 import { CustomDocBuilder, RfpFormsList } from '../studio/StudioFormsAndCustomDoc';
 import { ComplianceMatrixPanel } from '../studio/matrix/ComplianceMatrixPanel';
+import { QualifyPanel } from '../studio/qualify/QualifyPanel';
 import { MarkingReviewPanel } from '../studio/review/MarkingReviewPanel';
 
 interface ProposalStudioSectionProps {
@@ -366,6 +367,7 @@ export function ProposalStudioSection({ tender, onTenderUpdated }: ProposalStudi
         </div>
       )}
 
+      <QualifyPanel key={tender.id} tender={tender} onTenderUpdated={onTenderUpdated} />
       <ComplianceMatrixPanel tenderId={tender.id} />
       <MarkingReviewPanel tenderId={tender.id} />
       <KeyPositionsPanel tenderId={tender.id} />

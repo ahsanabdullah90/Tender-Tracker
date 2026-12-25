@@ -10,6 +10,7 @@ import {
 import { parseBandLines } from '../../shared/bandLines.js';
 import { RequirementError, extractTenderRequirements } from '../services/compliance/requirementExtractor.js';
 import { buildComplianceMatrix } from '../services/compliance/complianceMatrixService.js';
+import { buildQualifyPage } from '../services/qualify/qualifyService.js';
 import { ComplianceExportError, exportComplianceMatrix } from '../services/compliance/complianceMatrixExport.js';
 import {
   COVERAGE_STATUSES,
@@ -48,6 +49,13 @@ export function createTenderRequirementsRouter(): Router {
   router.get('/tender/:tenderId', (req: Request, res: Response) => {
     if (!getTenderById(req.params.tenderId)) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
     res.json(buildComplianceMatrix(req.params.tenderId));
+  });
+
+  /** The qualify page (EX-1b): conditions, marks, totals and a recommendation. */
+  router.get('/tender/:tenderId/qualify', (req: Request, res: Response) => {
+    const report = buildQualifyPage(req.params.tenderId);
+    if (!report) return sendError(res, 404, 'Tender not found', 'NOT_FOUND');
+    res.json(report);
   });
 
   router.post(
