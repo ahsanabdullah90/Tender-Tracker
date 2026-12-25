@@ -4,12 +4,15 @@ import { FORM_TEMPLATE_PACK, classifyFormTemplate, type PrescribedFormTemplate }
 import { isCardExpired } from './proposalShared.js';
 import type { RankedProject } from '../../../shared/firmProjects.js';
 import { SIMILAR_EXPERIENCE_COLUMNS, similarExperienceRowsFromProjects } from './similarExperienceTable.js';
+import { factType, type FactKey, type FirmFact } from '../../../shared/factTypes.js';
+import { factStatement, pointsElsewhere } from '../../domain/factRegister.js';
 
 /**
  * Auto-filled RFP prescribed form tables (Upgrade 5.1). Builds plain table models from the bid
  * team's company profiles and **verified, unexpired** Firm Vault cards only (Fact-Lock / SEC-4).
  * Every gap becomes an explicit `[ACTION REQUIRED: <field>]` cell, which the Word renderer
- * highlights so operators spot it immediately.
+ * highlights so operators spot it immediately. A cell states the fact itself, from the fact register
+ * where it has one (EX-1c): never a pointer such as "see annex" (L18).
  */
 
 export interface PrescribedFormTable {
@@ -50,7 +53,42 @@ function memberLabel(member: TeamMember | undefined, companyId: string): string 
   return `${name} (${member.role === 'jv_partner' ? 'JV Partner' : 'Lead Bidder'})`;
 }
 
-function firmProfileTable(members: TeamMember[]): Pick<PrescribedFormTable, 'columns' | 'rows'> {
+/**
+ * A register fact as a form cell: the figure with its year, only where a file proves it. Completed and ongoing work
+ * are two figures, each shown for its latest proven year.
+ */
+function factCell(facts: FirmFact[], key: FactKey, companyId: string): string {
+  const label = factType(key)!.label.toLowerCase();
+  const recorded = facts.filter(f => f.company_id === companyId && f.fact_key === key);
+  if (recorded.length === 0) return actionRequired(label);
+  const proven = new Map<string, FirmFact>();
+  for (const fact of recorded.filter(f => f.proof_item_id)) {
+    const best = proven.get(fact.completion);
+    if (!best || (fact.period_year ?? 0) > (best.period_year ?? 0)) proven.set(fact.completion, fact);
+  }
+  if (proven.size === 0) return actionRequired(`attach proof of ${label}`);
+  const stated = [...proven.values()].map(f => factStatement(f)).join('; ');
+  const newer = recorded.find(
+    f => !f.proof_item_id && (f.period_year ?? 0) > (proven.get(f.completion)?.period_year ?? 0)
+  );
+  return newer ? `${stated} ${actionRequired(`attach proof of the ${newer.period_year} figure`)}` : stated;
+}
+
+/** Columns of free text, where words such as "attached" are part of a name or a description. */
+const FREE_TEXT_COLUMNS = new Set(['Particular', 'Assignment / Project', 'Description', 'Credential']);
+
+/** Flags a filled cell that says where the fact is instead of stating it (L18). */
+function flagPointers(columns: string[], rows: string[][]): string[][] {
+  return rows.map(row =>
+    row.map((cell, i) =>
+      !FREE_TEXT_COLUMNS.has(columns[i]) && !ACTION_REQUIRED_RX.test(cell) && pointsElsewhere(cell)
+        ? `${cell} ${actionRequired('state the fact itself, not where to find it')}`
+        : cell
+    )
+  );
+}
+
+function firmProfileTable(members: TeamMember[], facts: FirmFact[]): Pick<PrescribedFormTable, 'columns' | 'rows'> {
   const ordered = [...members].sort((a, b) => (a.role === b.role ? 0 : a.role === 'lead' ? -1 : 1));
   if (ordered.length === 0) {
     return {
@@ -75,9 +113,26 @@ function firmProfileTable(members: TeamMember[]): Pick<PrescribedFormTable, 'col
     ],
     ['Registered address', c => c.registered_address, 'registered address']
   ];
+  const recordRows = particulars.map(([label, pick, field]) => [
+    label,
+    ...ordered.map(m => orAction(pick(m.company), field))
+  ]);
+  const factRow = (key: FactKey) => [factType(key)!.label, ...ordered.map(m => factCell(facts, key, m.company.id))];
+  // These appear only when a bid-team company has recorded them: not every firm or RFP has them.
+  const recorded = (['students_assessed', 'assessment_sittings', 'certifications_held'] as const).filter(key =>
+    facts.some(f => f.fact_key === key && ordered.some(m => m.company.id === f.company_id))
+  );
   return {
     columns: ['Particular', ...ordered.map(m => memberLabel(m, m.company.id))],
-    rows: particulars.map(([label, pick, field]) => [label, ...ordered.map(m => orAction(pick(m.company), field))])
+    rows: [
+      recordRows[0],
+      factRow('legal_form'),
+      factRow('registration_date'),
+      ...recordRows.slice(1),
+      factRow('years_in_business'),
+      factRow('professional_staff'),
+      ...recorded.map(factRow)
+    ]
   };
 }
 
@@ -186,6 +241,8 @@ export function buildPrescribedFormTables(params: {
   projects?: RankedProject[];
   /** Confirmed people matched to the RFP's key positions (V2); empty or missing falls back to CV cards. */
   teamCvRows?: TeamCvRow[];
+  /** The fact register of this profile's firms (EX-1a); the firm profile states these facts. */
+  facts?: FirmFact[];
 }): PrescribedFormTable[] {
   const membersById = new Map(params.members.map(m => [m.company.id, m]));
   const teamIds = new Set(membersById.keys());
@@ -203,14 +260,15 @@ export function buildPrescribedFormTables(params: {
 
     const body =
       template === 'firm_profile'
-        ? firmProfileTable(params.members)
+        ? firmProfileTable(params.members, params.facts ?? [])
         : template === 'similar_experience'
           ? (similarExperienceFromRegister(params.projects, params.members) ??
             similarExperienceTable(cards, membersById))
           : template === 'team_cvs'
             ? teamCvTable(cards, membersById, params.teamCvRows ?? [])
             : statutoryTable(cards, membersById);
-    tables.push({ formId: form.id, formCode: form.form_code, formTitle: form.title, template, ...body });
+    const rows = flagPointers(body.columns, body.rows);
+    tables.push({ formId: form.id, formCode: form.form_code, formTitle: form.title, template, ...body, rows });
   }
   return tables;
 }

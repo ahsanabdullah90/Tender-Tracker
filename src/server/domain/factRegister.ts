@@ -29,7 +29,8 @@ export function factStatement(
 }
 
 /** Phrases that point elsewhere instead of stating the fact (L18). */
-const POINTER = /\b(annex(ure)?s?|appendix|attached|enclosed|see (above|below))\b/i;
+const POINTER =
+  /\b(annex(ure)?s?|appendix|attached|enclosed|see (above|below|page)|refer to|as (stated|mentioned|given|detailed|provided|shown) (in|above|below))\b/i;
 export const pointsElsewhere = (value: string): boolean => POINTER.test(value);
 
 /** A real calendar date written YYYY-MM-DD. */

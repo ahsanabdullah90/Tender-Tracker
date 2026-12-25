@@ -17,7 +17,8 @@ import {
   acceptAlert,
   listAlerts,
   listProposalDrafts,
-  updateRfpFormStatus
+  updateRfpFormStatus,
+  createFirmFact
 } from '../../src/server/db/index.js';
 import { classifyFormTemplate, detectRfpPrescribedForms } from '../../src/server/services/rfpFormsDetector.js';
 import { buildPrescribedFormTables } from '../../src/server/services/proposal/proposalFormTables.js';
@@ -332,6 +333,17 @@ describe('Phase 5 (WS5b-5d): Proposal Studio, Forms Inventory, Word/Excel Packs 
     });
 
     it('fills Pack 3 tables only from verified cards and flags gaps as [ACTION REQUIRED]', async () => {
+      db.prepare(
+        `INSERT OR REPLACE INTO knowledge_base_items (id, company_id, title, doc_kind, filename, local_path, mime_type, size_bytes)
+         VALUES ('p5-proof', ?, 'Audit letter', 'past_proposal', 'a.pdf', 'a.pdf', 'application/pdf', 1)`
+      ).run(leadId);
+      createFirmFact({
+        company_id: leadId,
+        fact_key: 'professional_staff',
+        value_number: 12,
+        period_year: 2025,
+        proof_item_id: 'p5-proof'
+      });
       detectRfpPrescribedForms(tenderId);
       const draft = await generateProposalPack({ tenderId, packType: 'pack3_technical' });
       const { value: text } = await mammoth.extractRawText({ path: draft!.docx_path! });
@@ -341,6 +353,9 @@ describe('Phase 5 (WS5b-5d): Proposal Studio, Forms Inventory, Word/Excel Packs 
       expect(text).toContain('Apex Consulting Engineers Pvt Ltd');
       expect(text).toContain('Delta Solar (JV Partner)');
       expect(text).toContain('[ACTION REQUIRED: SECP registration]');
+      // EX-1c: the cell states the register fact itself
+      expect(text).toContain('12 staff (year 2025)');
+      expect(text).toContain('[ACTION REQUIRED: legal form]');
       // TECH-2 similar experience: verified credential row, missing client flagged
       expect(text).toContain('1MW Campus Solarization');
       expect(text).toContain('[ACTION REQUIRED: client]');

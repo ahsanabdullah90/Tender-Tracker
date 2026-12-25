@@ -7,6 +7,7 @@ import {
   getProposalDraftById,
   getTenderById,
   getTenderExtractedText,
+  listFirmFacts,
   listProposalDrafts,
   listRfpForms,
   updateProposalDraft
@@ -121,7 +122,8 @@ export async function generateProposalPack(params: {
       members: allMembers,
       cards: verifiedCards,
       projects: rankProjectsForTender(params.tenderId, new Date().toISOString().slice(0, 10))?.best,
-      teamCvRows: buildTeamCvRows(params.tenderId)
+      teamCvRows: buildTeamCvRows(params.tenderId),
+      facts: listFirmFacts()
     })
   });
 
