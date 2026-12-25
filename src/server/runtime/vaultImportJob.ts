@@ -1,6 +1,7 @@
 import type { VaultBulkImportResult, VaultImportJobState } from '../../shared/vaultOnboardingTypes.js';
 import { asErrorLike, reportIgnoredError } from '../../shared/errors.js';
 import { importVaultFolder, previewVaultFolder, VaultImportError } from '../services/vaultBulkImport.js';
+import { recordLocalDbChange } from '../db/index.js';
 
 /** One Firm Vault folder import at a time, run in the background so the Vault tab stays usable (F-8). */
 const IDLE: VaultImportJobState = {
@@ -95,6 +96,14 @@ export function startVaultImportJob(
       state = { ...state, status: 'error', finishedAt: new Date().toISOString(), error: message };
       reportIgnoredError('Firm Vault folder import', err);
       onFinish?.({ level: 'error', message: `Firm Vault import failed: ${message}` });
+    })
+    // Cards added after the request answered are the operator's too: the next close pushes them (UP-9b, U-3).
+    .finally(() => {
+      try {
+        recordLocalDbChange();
+      } catch (err) {
+        reportIgnoredError('OperatorChange', err);
+      }
     });
   return getVaultImportJobState();
 }

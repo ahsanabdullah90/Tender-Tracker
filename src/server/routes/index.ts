@@ -20,12 +20,15 @@ import { createAlertsRouter } from './alerts.routes.js';
 import { createFitScorecardRouter } from './fitScorecard.routes.js';
 import { createClientsRouter } from './clients.routes.js';
 import { createHealthRouter } from './health.routes.js';
+import { createDateCheckRouter } from './dateCheck.routes.js';
 import { profileRequestContext } from './profileRequest.js';
+import { trackOperatorChanges } from './operatorChangeTracker.js';
 
 export function createApiRouter(ctx: RuntimeContext = getDefaultRuntimeContext()): Router {
   const router = Router();
 
   router.use(profileRequestContext());
+  router.use(trackOperatorChanges());
 
   router.use('/tenders', createTendersRouter(ctx));
   router.use('/portals', createPortalsRouter(ctx));
@@ -47,6 +50,7 @@ export function createApiRouter(ctx: RuntimeContext = getDefaultRuntimeContext()
   router.use('/fit', createFitScorecardRouter());
   router.use('/clients', createClientsRouter());
   router.use('/health', createHealthRouter());
+  router.use('/dates-to-check', createDateCheckRouter());
   router.use('/', createSystemRouter(ctx));
 
   router.use((_req, res) => {

@@ -53,7 +53,7 @@ describe('OneDrive machine sync API routes', () => {
     expect(fs.existsSync(path.join(oneDriveTmp, 'DNK Work', 'Tender Tracker Sync', SYNC_MANIFEST_FILENAME))).toBe(true);
 
     // Modify local DB after push so localChangesSinceSync triggers 409 confirmation
-    db.prepare("UPDATE tenders SET updated_at = '2099-01-01T00:00:00.000Z' WHERE id = 't-sync-api-1'").run();
+    await request(app).patch('/api/tenders/t-sync-api-1/notes').send({ notes: 'Call the client' }).expect(200);
 
     const conflict = await request(app).post('/api/sync/onedrive/pull').send({}).expect(409);
     expect(conflict.body.needsConfirmation).toBe(true);

@@ -12,6 +12,7 @@ import { PortalWatchLine } from './today/PortalWatchLine';
 import { FitCheckCard } from './today/FitCheckCard';
 import { AiSpendNotice } from './today/AiSpendNotice';
 import { UpcomingMilestonesCard } from './today/UpcomingMilestonesCard';
+import { DatesToCheckCard } from './today/DatesToCheckCard';
 import { VaultExpiryWarningsCard } from './today/VaultExpiryWarningsCard';
 import {
   closingWithinDays,
@@ -234,6 +235,8 @@ export function TodayScreen(props: TodayScreenProps) {
                 <ClosingList closing={closing} onOpen={props.onOpenTender} />
               )}
             </TodayCard>
+
+            <DatesToCheckCard onOpenTender={props.onOpenTender} />
 
             <UpcomingMilestonesCard onOpenTender={props.onOpenTender} />
 

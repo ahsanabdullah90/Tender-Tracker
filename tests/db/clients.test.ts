@@ -4,7 +4,6 @@ import { createApp } from '../../server.js';
 import {
   confirmSuggestedSources,
   db,
-  getSyncSnapshotStats,
   getTenderById,
   initDatabase,
   listClients,
@@ -179,18 +178,13 @@ describe('client list (EX-4a)', () => {
     expect(listClients().map(c => c.name)).not.toContain('Dropped Org');
   });
 
-  it('counts an operator`s client answer as a local change for OneDrive sync, but not the automatic listing', () => {
-    db.prepare(`UPDATE tenders SET updated_at = '2026-01-01 00:00:00' WHERE id LIKE '${PREFIX}%'`).run();
+  it('stamps a client only on an operator answer, never on the automatic listing', () => {
     seedClients();
     const seeded = db.prepare('SELECT MAX(updated_at) AS ts FROM clients').get() as { ts: string | null };
     expect(seeded.ts).toBeNull();
-    const before = getSyncSnapshotStats().latestLocalWriteAt;
-    db.prepare(`UPDATE clients SET updated_at = '2000-01-01 00:00:00'`).run();
     updateClient(listClients()[0].id, { newspaperOnly: true, sources: [] });
-    const touched = db.prepare('SELECT MAX(updated_at) AS ts FROM clients').get() as { ts: string };
-    expect(Date.parse(getSyncSnapshotStats().latestLocalWriteAt!)).toBeGreaterThanOrEqual(
-      Math.max(Date.parse(`${touched.ts.replace(' ', 'T')}Z`), before ? Date.parse(before) : 0)
-    );
+    const touched = db.prepare('SELECT MAX(updated_at) AS ts FROM clients').get() as { ts: string | null };
+    expect(touched.ts).not.toBeNull();
   });
 
   it('lifts a newspaper-only mark when a portal later sends the client`s tender, and suggests that portal', () => {

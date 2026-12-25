@@ -5,6 +5,7 @@
  * tender's change history (what changed, when, and that you decided it).
  */
 import { db } from '../connection.js';
+import { confirmTenderDate } from './dateReadingsRepo.js';
 import {
   isWritableAlertField,
   type AlertChangeDecision,
@@ -134,6 +135,8 @@ export function acceptAlert(id: string, decisions: AlertChangeDecision[] = []): 
       decided.push(done);
       lines.push(`${change.label}: ${change.old_value ?? 'not set'} → ${done.accepted_value}`);
     }
+    // Deciding the alert settles its date too, also when that line was left unticked (UP-6).
+    if (alert.changes.some(c => c.field === 'closing_date')) confirmTenderDate(alert.tender_id);
     const refresh = needsRefresh(alert);
     if (refresh) lines.push('notice added to the documents; summary, fit and forms refresh in the background');
     const note = lines.length ? `Accepted by you. ${lines.join('; ')}.` : 'Accepted by you.';
@@ -161,6 +164,7 @@ export function rejectAlert(id: string): TenderAlert {
         note = `Rejected by you. Previous deadline restored: ${formatted}.`;
       }
       clearDeadlineReview(alert.tender_id, tender);
+      confirmTenderDate(alert.tender_id);
     }
     saveDecision(
       alert,

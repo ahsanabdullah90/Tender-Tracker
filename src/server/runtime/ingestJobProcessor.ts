@@ -208,7 +208,8 @@ export async function processJob(
     applyDocUpgradeIfNeeded();
 
     const applied = applyDocumentResultToTender(getTenderById(current.id) || current, result, {
-      label: doc.label || label
+      label: doc.label || label,
+      fileKey: doc.sha256
     });
     if (applied === 'expired') return { outcome: 'expired', visibleChange: true }; // tender (and its jobs) deleted
 

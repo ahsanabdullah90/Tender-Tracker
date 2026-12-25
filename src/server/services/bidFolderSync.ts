@@ -18,6 +18,7 @@ import { asErrorLike, reportIgnoredError } from '../../shared/errors.js';
 import { currentProfileId, runWithProfile } from '../db/profileContext.js';
 import { listProfiles } from '../db/repositories/profilesRepo.js';
 import { getTenderById } from '../db/repositories/tenderQueriesRepo.js';
+import { recordLocalDbChange } from '../db/repositories/machineSecretsRepo.js';
 import { updateTenderStatus } from '../db/repositories/tendersRepo.js';
 import { NEW_FOLDER_STAGE, stageForStatus, stageOfFolder, type StageFolder } from '../domain/bidFolderStages.js';
 import { followStage, observeStage, type AdoptStatus, type StageResult } from './bidFolderStageSync.js';
@@ -77,7 +78,9 @@ export interface BidFolderPorts {
 type Mode = 'event' | 'sweep' | 'docs';
 
 function adoptStatusInDb(tenderId: string, status: OpportunityStatus, note: string): Tender | null {
-  return updateTenderStatus(tenderId, status, undefined, note) ? getTenderById(tenderId) : null;
+  if (!updateTenderStatus(tenderId, status, undefined, note)) return null;
+  recordLocalDbChange(); // the operator moved the folder, so the stage change is theirs (UP-9b)
+  return getTenderById(tenderId);
 }
 
 export class BidFolderSync {

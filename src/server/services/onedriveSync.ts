@@ -27,8 +27,11 @@ import {
   getSyncSnapshotStats,
   initDatabase,
   isRestoreInProgress,
+  lastSyncMs,
+  latestRowWriteMs,
   restoreBackupBundle,
   setAppSetting,
+  startOperatorChangeTracking,
   writeCompactBundle
 } from '../db/index.js';
 import { runWithProfile } from '../db/profileContext.js';
@@ -151,14 +154,11 @@ export function getOneDriveSyncStatus(opts: { syncDir?: string } = {}): OneDrive
   const lastPullAt = getAppSetting(SYNC_LAST_PULL_AT_KEY) || null;
   const lastMarkerSha256 = getAppSetting(SYNC_LAST_MARKER_SHA256_KEY) || null;
   const autoPushOnScan = isAutoPushOnScanEnabled();
+  startOperatorChangeTracking();
   const stats = getSyncSnapshotStats();
 
-  const lastSyncMs = Math.max(Date.parse(lastPushAt || '') || 0, Date.parse(lastPullAt || '') || 0);
-  const latestWriteMs = stats.latestLocalWriteAt ? Date.parse(stats.latestLocalWriteAt) : 0;
-  const localChangesSinceSync = Boolean(
-    stats.latestLocalWriteAt &&
-    ((lastSyncMs === 0 && stats.tenderCount > 0) || (lastSyncMs > 0 && latestWriteMs > lastSyncMs))
-  );
+  // Recorded on operator actions and cleared by a Push or Pull, so no clock of either PC is compared.
+  const localChangesSinceSync = stats.latestLocalWriteAt !== null;
 
   const resolved = resolveSyncDir(opts.syncDir);
   if ('reason' in resolved) {
@@ -334,6 +334,7 @@ export function pushOneDriveSnapshot(
 
     setAppSetting(SYNC_LAST_PUSH_AT_KEY, manifest.publishedAt);
     setAppSetting(SYNC_LAST_MARKER_SHA256_KEY, sha256);
+    setAppSetting(SYNC_LOCAL_LAST_CHANGED_AT_KEY, null);
     return {
       success: true,
       manifest,
@@ -454,12 +455,15 @@ export async function syncOnLaunch(opts: { syncDir?: string } = {}): Promise<One
 }
 
 /**
- * R-2 Close sync: if local is newer -> auto Push (unless conflict -> skip safely).
+ * R-2 Close sync: if anything is new here, scan results included -> auto Push (unless conflict -> skip safely).
  */
 export function syncOnClose(opts: { syncDir?: string } = {}): OneDriveSyncAutoResult {
   const status = getOneDriveSyncStatus(opts);
   if (!status.available) return { action: 'skipped', reason: status.reason || 'unavailable' };
-  if (!status.localChangesSinceSync) return { action: 'skipped', reason: 'no_local_changes' };
+  // What a scan found is pushed too, or the other PC never gets it and the next Pull removes it here (U-1).
+  if (!status.localChangesSinceSync && latestRowWriteMs() <= lastSyncMs()) {
+    return { action: 'skipped', reason: 'no_local_changes' };
+  }
   if (status.pushWouldReplaceNewer) {
     console.warn('[OneDriveSync] Close sync skipped: remote snapshot is newer and not yet pulled.');
     return { action: 'conflict', reason: 'remote_newer' };

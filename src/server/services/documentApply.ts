@@ -8,6 +8,7 @@ import {
   mergeDuplicateTenders
 } from '../db/repositories/tendersRepo.js';
 import { isRejectedDeadline } from '../db/repositories/alertsRepo.js';
+import { recordDateReading } from '../db/repositories/dateReadingsRepo.js';
 import { findCanonicalMatch } from './deduplicator.js';
 import { proposeCorrigendumChanges } from './corrigendumAlerts.js';
 import { deleteTenders } from '../db/repositories/tenderLifecycleRepo.js';
@@ -16,6 +17,7 @@ import { DocumentExtractionResult } from './documentExtractor.js';
 import {
   resolveCanonicalDeadline,
   formatClosingDate,
+  normalizeExtractedDate,
   DeadlineSourceKind,
   DeadlineConfidence
 } from '../domain/dateParser.js';
@@ -47,6 +49,8 @@ export interface ApplyDocumentOptions {
   allowAutoExpire?: boolean;
   /** File label or name, used to spot non-tender attachments before saving text or briefs. */
   label?: string;
+  /** The file's content hash: tells one document's date reading from another's (UP-6). */
+  fileKey?: string;
 }
 
 export function applyDocumentResultToTender(
@@ -87,6 +91,8 @@ export function applyDocumentResultToTender(
     deleteTenders([tender.id], 'auto-expired');
     return 'expired';
   }
+  const readDate = normalizeExtractedDate(result.closingDateISO ?? null);
+  recordDateReading(tender.id, source, options.label, readDate, { key: options.fileKey });
 
   const updates: Parameters<typeof updateTenderFields>[1] = {};
   let needsReview = resolved.needsReview;
