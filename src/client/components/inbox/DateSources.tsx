@@ -70,8 +70,8 @@ export function DateSources({ tenderId }: { tenderId: string }) {
                 <p className="text-ink-muted">No source has been recorded for this tender yet.</p>
               ) : (
                 <ul className="space-y-1 text-ink-muted">
-                  {sources.readings.map(r => (
-                    <li key={`${r.source}|${r.origin}`}>
+                  {sources.readings.map((r, row) => (
+                    <li key={`${r.source}|${r.origin}|${row}`}>
                       {dateSourceName(r)}: {r.closing_date ? formatDate(r.closing_date) : 'no date'} · seen{' '}
                       {formatDate(r.seen_at)}
                     </li>
