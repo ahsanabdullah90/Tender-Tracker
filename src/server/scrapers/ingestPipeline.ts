@@ -31,6 +31,7 @@ import {
   UpfrontExtraction,
   computeTenderId,
   queueTenderDocuments,
+  recordNewTenderDates,
   referencesOnlyPriorYears,
   rejectNewTender,
   resolvePublishDate
@@ -255,6 +256,7 @@ export async function processAndSaveTender(
     canAutoExpire: result.canAutoExpire,
     cancelled: result.isCancellation
   }));
+  const listedDate = item.closingDate || null;
   const resolved = resolveCanonicalDeadline(
     item.closingDate ? { date: item.closingDate, source: 'html_row' } : null,
     signals,
@@ -416,6 +418,7 @@ export async function processAndSaveTender(
   );
 
   if (wrote) {
+    recordNewTenderDates(tenderId, portal.name, listedDate, upfront.extractions);
     if (upfrontBidBrief) {
       updateTenderFields(tenderId, { bid_brief: upfrontBidBrief });
     }

@@ -92,6 +92,7 @@ Database initialization runs through `initDatabase(database = db)` in `src/serve
 40. `v40` (`bid_outcomes`, EX-1b): Creates `bid_outcomes` (`src/server/db/schemaBidOutcomeMigrations.ts`, repository `bidOutcomesRepo.ts`); additive, no existing row changes.
 41. `v41` (`client_list`, EX-4a): Creates `clients` (one row per client, per profile), `client_sources` (where a client is found: a portal or its own site) and `tender_found_via` (the "where did you find it?" answers), in `src/server/db/schemaClientMigrations.ts`. New tables only; nothing existing is changed.
 42. `v42` (`fact_register_and_marking_bands`, EX-1a): Creates `firm_facts` and adds the scoring columns to `tender_requirements` (`src/server/db/schemaFactMigrations.ts`); additive, no existing row changes.
+43. `v43` (`tender_date_readings`, UP-6): Creates `tender_date_readings` (`src/server/db/schemaDateMigrations.ts`).
 
 - **Safety & Startup Guarantees**:
   - **Safe Legacy `user_version = 0` Upgrade Path**: Pre-versioned production databases and legacy backups start with `PRAGMA user_version = 0`. Every `v1`–`v41` migration uses `IF NOT EXISTS`, `addColumnIfMissing`, conditional backfills (never overwriting existing `deadline_source` or `doc_fetch_status` values), and `app_settings` sentinel keys to upgrade cleanly to `LATEST_SCHEMA_VERSION` (`41`).
@@ -530,6 +531,10 @@ One row per portal scan, written by `scanSinglePortal` (`ScanRunLog` in `scraper
 ### 5b2. `clients`, `client_sources` & `tender_found_via` (`v41`, client list)
 
 The organisations that issue the operator's tenders, per profile (EX-4a, `clientsRepo.ts`). `clients`: `id`, `profile_id`, `name`, `name_key` (the agency-name normalisation of `domain/clients.ts`, so spellings of one agency are one client; unique with `profile_id`), `newspaper_only`, `sources_reviewed` (the operator has answered, so suggestions are no longer added), `removed` (taken off the list; not added again), `created_at`, `updated_at` (the operator's last change, counted by OneDrive sync). `client_sources`: `id`, `client_id` FK `ON DELETE CASCADE`, `kind` (`portal` or `own_site`), `portal_id`, `url`, `confirmed` (`0` = pre-filled from where the client's tenders were found); unique per client, kind, portal and address. `tender_found_via`: the answer per tender and profile (`tender_id` FK `ON DELETE CASCADE`, `profile_id`, `answer` `portal` / `own_site` / `newspaper` / `other`, `portal_id`, `url`, `note`, `created_at`; primary key `tender_id` + `profile_id`). Names and addresses only, no figures.
+
+### 5b3. `tender_date_readings` (`v43`, closing date sources)
+
+The closing date each source gave for a tender (UP-6, `dateReadingsRepo.ts`): `tender_id` (FK `ON DELETE CASCADE`), `source` (`html_row`, `html_detail`, `primary_doc`, `corrigendum_doc`, or `manual` for the operator`s confirmation), `origin_key` (the file's content hash, else the portal name), `origin` (portal or file name, for display), `closing_date`, `seen_at` and `changed_at` (moves only when that source gives a different Pakistan day). Primary key (`tender_id`, `source`, `origin_key`). Shared by all profiles, like `tenders.closing_date`.
 
 ### 5c. `tender_checklist_items` & `tender_milestones` (`v24`, Phase 2 Bid Control Center)
 

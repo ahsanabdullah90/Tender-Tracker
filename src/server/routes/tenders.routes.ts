@@ -32,6 +32,7 @@ import {
   getAgencyHistorySummary,
   isAutoPrepareOnTrackEnabled
 } from '../db/index.js';
+import { confirmTenderDate } from '../db/repositories/dateReadingsRepo.js';
 import { getDefaultRuntimeContext, type RuntimeContext } from '../runtime/context.js';
 import { isPostSubmissionStatus, isPreSubmissionStatus, TENDER_STATUSES } from '../../shared/types.js';
 import { TRIAGE_SOURCES } from '../../shared/triageTypes.js';
@@ -383,6 +384,8 @@ export function createTendersRouter(ctx: RuntimeContext = getDefaultRuntimeConte
     }
 
     const tender = updateTenderFields(existing.id, updates);
+    // A date the operator typed settles it (UP-6).
+    if (body.closing_date !== undefined) confirmTenderDate(existing.id);
     res.json({ success: true, tender });
   });
 

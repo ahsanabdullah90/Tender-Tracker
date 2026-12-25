@@ -5,6 +5,7 @@
  * tender's change history (what changed, when, and that you decided it).
  */
 import { db } from '../connection.js';
+import { confirmTenderDate } from './dateReadingsRepo.js';
 import {
   isWritableAlertField,
   type AlertChangeDecision,
@@ -86,6 +87,7 @@ function applyChange(
     // The corrigendum is the strongest deadline source: reading the original RFP later cannot undo it.
     writeDeadline(alert.tender_id, iso, formatted, 'corrigendum_doc');
     clearDeadlineReview(alert.tender_id, tender);
+    confirmTenderDate(alert.tender_id);
     return { ...change, applied: true, accepted_value: formatted };
   }
   if (isWritableAlertField(change.field)) {
@@ -161,6 +163,7 @@ export function rejectAlert(id: string): TenderAlert {
         note = `Rejected by you. Previous deadline restored: ${formatted}.`;
       }
       clearDeadlineReview(alert.tender_id, tender);
+      confirmTenderDate(alert.tender_id);
     }
     saveDecision(
       alert,

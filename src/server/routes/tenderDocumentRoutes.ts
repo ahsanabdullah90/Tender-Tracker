@@ -19,6 +19,7 @@ import {
   getPortalById,
   retryMissingDocuments
 } from '../db/index.js';
+import { recordDateReading } from '../db/repositories/dateReadingsRepo.js';
 import type { RuntimeContext } from '../runtime/context.js';
 import { analyzeTenderById, fetchDocumentsForTender } from '../scrapers/tenderAnalysis.js';
 import { parseDateString, formatClosingDate } from '../domain/dateParser.js';
@@ -222,9 +223,10 @@ export function registerTenderDocumentRoutes(router: Router, ctx: RuntimeContext
           if (aiRes.summaryScope) fieldUpdates.description = aiRes.summaryScope;
           if (aiRes.referenceNo && !existing.reference_no) fieldUpdates.reference_no = aiRes.referenceNo;
           if (aiRes.estimatedValue && !existing.estimated_value) fieldUpdates.estimated_value = aiRes.estimatedValue;
-          if (aiRes.closingDateISO && !existing.closing_date) {
+          if (aiRes.closingDateISO) {
             const iso = normalizeExtractedDate(aiRes.closingDateISO) || parseDateString(aiRes.closingDateISO);
-            if (iso) {
+            recordDateReading(existing.id, 'primary_doc', doc.label || doc.originalName, iso, { key: doc.sha256 });
+            if (iso && !existing.closing_date) {
               fieldUpdates.closing_date = iso;
               fieldUpdates.closing_date_formatted = aiRes.closingDateFormatted || formatClosingDate(iso);
             }
