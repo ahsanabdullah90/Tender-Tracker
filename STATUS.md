@@ -61,7 +61,7 @@ Last updated: 2026-12-25 (version 1.9.0)
 - **Compliance matrix (S1, merged into `main` 2026-12-23, live after a restart):** Studio panel listing what the RFP asks and how it is marked, with Covered / Partial / Missing, your own status edits and an Excel export.
 - **Marking-scheme review (S2, merged):** Studio panel that scores your draft against the RFP's marked criteria and shows where marks are lost and what to add.
 - **Profiles client (P-3, merged 2026-12-23):** profile switcher in the sidebar when there are two or more, **+ Add profile** in Settings, "Also in" tag, and a question (with count and cost) before a new profile takes old tenders.
-- **Federal EPADS documents (EP-2, merged 2026-12-23, live after a restart):** the adapter also reads annexures shown in an embedded viewer, and tenders whose page has no document page now read "portal published no files" instead of "not checked yet".
+- **Federal EPADS documents (EP-2, merged 2026-12-23, live since 2026-12-25; open tenders re-fetched):** the adapter also reads annexures shown in an embedded viewer, and tenders whose page has no document page now read "portal published no files" instead of "not checked yet".
 - **Contact the Support Desk (DR-6, merged 2026-12-20, live after a restart):** when the app cannot fix a document problem itself it says so in the bell, on the portal row and under the Inbox tile, with Copy details and Save problem report; the contact is set in Settings & data > General.
 
 - **Retry all missing on portal tiles (DR-4, merged 2026-12-20, live after a restart):** a button under each Inbox portal tile and on each Portals row puts that portal's failed or retrying documents back in the queue now.
