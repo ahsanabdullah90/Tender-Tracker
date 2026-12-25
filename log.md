@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-25T00:27:34Z claim Claude `2026-12-25-0027-claude-merging-ex-1b`: merging EX-1b (branch merge-lock) [main-merge]
 - 2026-12-25T00:27:29Z release Claude `2026-12-25-0019-claude-merging-up-6b`: merging UP-6b (branch merge-lock)
 - 2026-12-25T00:27:21Z release Claude `2026-12-25-0008-claude-up-6b-date-check-follow-ups-d-3`: UP-6b: date check follow-ups D-3, D-5, D-7, D-8 (branch w2/up-6b) (merged into main)
 - 2026-12-25T00:19:40Z claim Claude `2026-12-25-0019-claude-merging-up-6b`: merging UP-6b (branch merge-lock) [main-merge]
