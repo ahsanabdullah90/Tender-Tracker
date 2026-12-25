@@ -93,10 +93,8 @@ describe('OneDrive sync with profiles (P-5)', () => {
     ).run(T1, T1);
     await request(app).post('/api/sync/onedrive/push').expect(200);
 
-    // Only the profile's state row changes (this is where a star or stage is stored); `tenders` is untouched.
-    db.prepare(
-      "UPDATE tender_profile_state SET is_starred = 1, updated_at = '2099-01-01 00:00:00' WHERE tender_id = ?"
-    ).run(T1);
+    // A star is written to the profile's state row only; it is the operator's action that counts (UP-9b).
+    await request(app).patch(`/api/tenders/${T1}/bookmark`).expect(200);
 
     const conflict = await request(app).post('/api/sync/onedrive/pull').send({}).expect(409);
     expect(conflict.body.needsConfirmation).toBe(true);

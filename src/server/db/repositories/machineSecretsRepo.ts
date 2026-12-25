@@ -17,6 +17,7 @@ const MACHINE_LOCAL_SETTING_KEYS: readonly string[] = [
   'sync_last_pull_at',
   'sync_last_marker_sha256',
   SYNC_LOCAL_LAST_CHANGED_AT_KEY,
+  'sync_change_tracking',
   'bid_folders_root',
   'bid_folders_enabled',
   'bid_folders_pending',
@@ -121,7 +122,7 @@ function toIsoUtc(raw: string | null | undefined): string | null {
   return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
 }
 
-/** Records a meaningful local DB write timestamp for OneDrive sync change tracking (R-2). */
+/** Notes that the operator changed something on this PC since its last Push or Pull (R-2, UP-9b). */
 export function recordLocalDbChange(timestamp?: string, database: Database.Database = db): string {
   const iso = toIsoUtc(timestamp) ?? new Date().toISOString();
   database
@@ -130,69 +131,63 @@ export function recordLocalDbChange(timestamp?: string, database: Database.Datab
   return iso;
 }
 
-/** Summarizes tender, pipeline, Firm Vault counts, and latest local write timestamp for sync manifests. */
+function readSetting(key: string, database: Database.Database): string | null {
+  const row = database.prepare('SELECT value FROM app_settings WHERE key = ?').get(key) as
+    { value: string | null } | undefined;
+  return row?.value ?? null;
+}
+
+/**
+ * The newest row time on this PC, whoever wrote it, scans and the app's own jobs included. It says whether there is
+ * anything new to Push (UP-9b, U-1), never that the operator changed something.
+ */
+export function latestRowWriteMs(database: Database.Database = db): number {
+  const times = [
+    database.prepare('SELECT MAX(updated_at) AS ts FROM tenders'),
+    database.prepare('SELECT MAX(updated_at) AS ts FROM tender_profile_state'),
+    database.prepare('SELECT MAX(updated_at) AS ts FROM firm_facts'),
+    database.prepare('SELECT MAX(updated_at) AS ts FROM knowledge_cards'),
+    database.prepare('SELECT MAX(updated_at) AS ts FROM proposal_drafts'),
+    database.prepare('SELECT MAX(updated_at) AS ts FROM clients'),
+    database.prepare('SELECT MAX(decided_at) AS ts FROM triage_decisions'),
+    database.prepare('SELECT MAX(created_at) AS ts FROM tender_found_via')
+  ].map(statement => Date.parse(toIsoUtc((statement.get() as { ts: string | null }).ts) ?? '') || 0);
+  return Math.max(0, ...times);
+}
+
+/** When this PC last pushed or pulled, 0 when it never has. */
+export function lastSyncMs(database: Database.Database = db): number {
+  return Math.max(
+    Date.parse(readSetting('sync_last_push_at', database) ?? '') || 0,
+    Date.parse(readSetting('sync_last_pull_at', database) ?? '') || 0
+  );
+}
+
+/**
+ * Once, on the first start with operator-only tracking: work done before the update (seen then only as row times)
+ * is still reported as a local change until the next Push or Pull, so it is never replaced without asking.
+ */
+export function startOperatorChangeTracking(database: Database.Database = db): void {
+  if (readSetting('sync_change_tracking', database)) return;
+  const latest = latestRowWriteMs(database);
+  if (latest > lastSyncMs(database)) recordLocalDbChange(new Date(latest).toISOString(), database);
+  database
+    .prepare('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)')
+    .run('sync_change_tracking', new Date().toISOString());
+}
+
+/** Tender, pipeline and Firm Vault counts for sync manifests, and when the operator last changed something here. */
 export function getSyncSnapshotStats(database: Database.Database = db): SyncSnapshotStats {
-  const tenderCount =
-    (
-      database
-        .prepare(`SELECT COUNT(*) AS c FROM tenders WHERE COALESCE(ingestion_status, 'ready') != 'staging'`)
-        .get() as { c: number }
-    )?.c ?? 0;
-
-  const activePipelineCount =
-    (
-      database
-        .prepare(
-          `SELECT COUNT(*) AS c FROM tenders_ps AS tenders
-           WHERE COALESCE(ingestion_status, 'ready') != 'staging'
-             AND pipeline_status IN ('Under Review', 'Planned', 'Preparing Bid', 'Submitted')`
-        )
-        .get() as { c: number }
-    )?.c ?? 0;
-
-  const vaultCardCount = (database.prepare('SELECT COUNT(*) AS c FROM knowledge_cards').get() as { c: number })?.c ?? 0;
-
-  const writeCandidates = [
-    (
-      database.prepare('SELECT value AS ts FROM app_settings WHERE key = ?').get(SYNC_LOCAL_LAST_CHANGED_AT_KEY) as
-        { ts: string | null } | undefined
-    )?.ts,
-    (database.prepare('SELECT MAX(updated_at) AS ts FROM tenders').get() as { ts: string | null } | undefined)?.ts,
-    // A fact typed into the register is a local change too (EX-1a).
-    (database.prepare('SELECT MAX(updated_at) AS ts FROM firm_facts').get() as { ts: string | null } | undefined)?.ts,
-    // A star, note or stage change is written to the profile's state row, not to `tenders` (P-5): count it as a local change.
-    (
-      database.prepare('SELECT MAX(updated_at) AS ts FROM tender_profile_state').get() as
-        { ts: string | null } | undefined
-    )?.ts,
-    (database.prepare('SELECT MAX(decided_at) AS ts FROM triage_decisions').get() as { ts: string | null } | undefined)
-      ?.ts,
-    (database.prepare('SELECT MAX(updated_at) AS ts FROM knowledge_cards').get() as { ts: string | null } | undefined)
-      ?.ts,
-    (database.prepare('SELECT MAX(updated_at) AS ts FROM proposal_drafts').get() as { ts: string | null } | undefined)
-      ?.ts,
-    // EX-4a: the operator's answers about clients (sources, newspaper only, removed, "where did you find it?").
-    (database.prepare('SELECT MAX(updated_at) AS ts FROM clients').get() as { ts: string | null } | undefined)?.ts,
-    (database.prepare('SELECT MAX(created_at) AS ts FROM tender_found_via').get() as { ts: string | null } | undefined)
-      ?.ts
-  ];
-
-  let latestMs = -1;
-  let latestIso: string | null = null;
-  for (const raw of writeCandidates) {
-    const iso = toIsoUtc(raw);
-    if (!iso) continue;
-    const ms = Date.parse(iso);
-    if (ms > latestMs) {
-      latestMs = ms;
-      latestIso = iso;
-    }
-  }
-
+  const count = (sql: string) => (database.prepare(sql).get() as { c: number } | undefined)?.c ?? 0;
   return {
-    tenderCount,
-    activePipelineCount,
-    vaultCardCount,
-    latestLocalWriteAt: latestIso
+    tenderCount: count(`SELECT COUNT(*) AS c FROM tenders WHERE COALESCE(ingestion_status, 'ready') != 'staging'`),
+    activePipelineCount: count(
+      `SELECT COUNT(*) AS c FROM tenders_ps AS tenders
+       WHERE COALESCE(ingestion_status, 'ready') != 'staging'
+         AND pipeline_status IN ('Under Review', 'Planned', 'Preparing Bid', 'Submitted')`
+    ),
+    vaultCardCount: count('SELECT COUNT(*) AS c FROM knowledge_cards'),
+    // Only operator actions are recorded: the app's own work never counts (UP-9b).
+    latestLocalWriteAt: toIsoUtc(readSetting(SYNC_LOCAL_LAST_CHANGED_AT_KEY, database))
   };
 }
