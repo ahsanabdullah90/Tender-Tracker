@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-25T05:58:37Z claim Claude `2026-12-25-0558-claude-merging-ep-2-docs`: merging EP-2 docs (branch merge-lock) [main-merge]
 - 2026-12-25T05:52:49Z claim Claude `2026-12-25-0552-claude-ep-2-re-fetch-record-the-result`: EP-2 re-fetch: record the result in the docs (branch w3/ep2-refetch) [STATUS.md, docs/12-decisions-and-changelog.md, docs/14-active-backlog.md]
 - 2026-12-25T00:45:38Z release Claude `2026-12-25-0045-claude-merge-lock-for-ex-1c`: merge lock for EX-1c (branch merge-lock)
 - 2026-12-25T00:45:32Z release Claude `2026-12-25-0037-claude-ex-1c-form-cells-state-register`: EX-1c form cells state register facts (branch w1/ex-1c) (merged into main)
