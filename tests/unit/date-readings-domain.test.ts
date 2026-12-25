@@ -7,6 +7,7 @@ const STORED = '2030-03-10T09:00:00.000Z'; // explicit-now
 const LATER = '2030-03-15T09:00:00.000Z'; // explicit-now
 const reading = (source: DateReading['source'], closing: string | null, changed: string): DateReading => ({
   source,
+  origin_key: '',
   origin: '',
   closing_date: closing,
   seen_at: changed,
@@ -30,6 +31,13 @@ describe('closing date problems (UP-6)', () => {
     const checked = reading('manual', STORED, '2');
     expect(findDateProblem(STORED, [old, checked])).toBeNull();
     expect(findDateProblem(STORED, [old, checked, reading('corrigendum_doc', LATER, '3')])).toBe('sources_differ');
+  });
+
+  it('treats a date typed before readings were kept as settled against earlier days only', () => {
+    const earlier = reading('html_row', '2030-03-05T09:00:00.000Z', '1'); // explicit-now
+    expect(findDateProblem(STORED, [earlier], 'manual')).toBeNull();
+    expect(findDateProblem(STORED, [reading('html_row', LATER, '1')], 'manual')).toBe('sources_differ');
+    expect(findDateProblem(STORED, [earlier], 'html_row')).toBe('sources_differ');
   });
 
   it('names the source with its origin', () => {

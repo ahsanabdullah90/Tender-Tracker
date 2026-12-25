@@ -8,8 +8,10 @@ const OPEN_STAGES = `('New Opportunity', 'Watching', 'Under Review', 'Planned', 
 
 /**
  * Keeps the date one source gave. `changed_at` moves only when the source gives a different day
- * (or on every confirmation by the operator), which is what reopens a checked tender. A document is
- * keyed by its content (`key`), so two files with one label stay apart and a renamed file stays one.
+ * (or on every confirmation by the operator), which is what reopens a checked tender. A source seen
+ * for the first time with a day earlier than the checked one is dated as old news, so it reopens
+ * nothing. A document is keyed by its content (`key`), so two files with one label stay apart and a
+ * renamed file stays one.
  */
 export function recordDateReading(
   tenderId: string,
@@ -22,15 +24,20 @@ export function recordDateReading(
   if (closingDate && isNaN(new Date(closingDate).getTime())) return;
   db.prepare(
     `INSERT INTO tender_date_readings (tender_id, source, origin_key, origin, closing_date, seen_at, changed_at)
-     SELECT id, ?, ?, ?, ?, ?, ? FROM tenders WHERE id = ?
+     SELECT t.id, @source, @key, @origin, @closing, @at, COALESCE(
+       (SELECT m.changed_at FROM tender_date_readings m
+         WHERE m.tender_id = t.id AND m.source = 'manual' AND @source <> 'manual'
+           AND date(@closing, '+5 hours') < date(m.closing_date, '+5 hours')),
+       @at)
+     FROM tenders t WHERE t.id = @tenderId
      ON CONFLICT (tender_id, source, origin_key) DO UPDATE SET
        origin = excluded.origin,
        changed_at = CASE
          WHEN excluded.source = 'manual' OR date(closing_date, '+5 hours') IS NOT date(excluded.closing_date, '+5 hours')
-         THEN excluded.changed_at ELSE changed_at END,
+         THEN excluded.seen_at ELSE changed_at END,
        seen_at = excluded.seen_at,
        closing_date = excluded.closing_date`
-  ).run(source, key || origin || '', origin || '', closingDate || null, at, at, tenderId);
+  ).run({ tenderId, source, key: key || origin || '', origin: origin || '', closing: closingDate || null, at });
 }
 
 /** The operator's "this is right" for the date the tender has now (or for having none). */
@@ -45,8 +52,8 @@ export function confirmTenderDate(tenderId: string, at?: string): boolean {
 export function getDateReadings(tenderId: string): DateReading[] {
   return db
     .prepare(
-      `SELECT source, origin, closing_date, seen_at, changed_at FROM tender_date_readings
-       WHERE tender_id = ? ORDER BY changed_at, source, origin`
+      `SELECT source, origin_key, origin, closing_date, seen_at, changed_at FROM tender_date_readings
+       WHERE tender_id = ? ORDER BY changed_at, source, origin, origin_key`
     )
     .all(tenderId) as DateReading[];
 }

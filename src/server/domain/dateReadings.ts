@@ -9,7 +9,8 @@ const day = (iso: string): string => getPktDateKey(new Date(iso).getTime());
  * everything a source had already said; a source that gives a new day afterwards raises it again,
  * and so does the saved date moving away from the confirmed one. When the saved date came from a
  * corrigendum, earlier days are the ones it extended, not a dispute (a corrigendum that moves a
- * deadline earlier waits in Alerts).
+ * deadline earlier waits in Alerts). The same holds for a date the operator typed before readings
+ * were kept, which has no confirmation of its own.
  */
 export function findDateProblem(
   closingDate: string | null,
@@ -23,7 +24,8 @@ export function findDateProblem(
   const differs = readings.some(r => {
     if (r.source === 'manual' || r.closing_date === null) return false;
     const said = day(r.closing_date);
-    if (said === stored || (savedSource === 'corrigendum_doc' && said < stored)) return false;
+    const settled = savedSource === 'corrigendum_doc' || (savedSource === 'manual' && !confirmed);
+    if (said === stored || (settled && said < stored)) return false;
     return !confirmed || r.changed_at > confirmed.changed_at;
   });
   return differs ? 'sources_differ' : null;

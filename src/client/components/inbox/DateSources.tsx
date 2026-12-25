@@ -70,8 +70,8 @@ export function DateSources({ tenderId }: { tenderId: string }) {
                 <p className="text-ink-muted">No source has been recorded for this tender yet.</p>
               ) : (
                 <ul className="space-y-1 text-ink-muted">
-                  {sources.readings.map((r, row) => (
-                    <li key={`${r.source}|${r.origin}|${row}`}>
+                  {sources.readings.map(r => (
+                    <li key={`${r.source}|${r.origin_key}`}>
                       {dateSourceName(r)}: {r.closing_date ? formatDate(r.closing_date) : 'no date'} · seen{' '}
                       {formatDate(r.seen_at)}
                     </li>
@@ -86,7 +86,7 @@ export function DateSources({ tenderId }: { tenderId: string }) {
                       : 'These do not agree. Check the notice before relying on the saved date.'}
                   </p>
                   <Button size="sm" onClick={confirm}>
-                    {sources.problem === 'no_date' ? 'No date is right' : 'Date is right'}
+                    {sources.problem === 'no_date' ? 'No date is right' : 'Saved date is right'}
                   </Button>
                 </div>
               )}

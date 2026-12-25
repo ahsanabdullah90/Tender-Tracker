@@ -5,6 +5,8 @@ export type DateSourceKind = 'corrigendum_doc' | 'primary_doc' | 'html_detail' |
 /** One date one source gave for a tender. A `manual` reading is the operator's own "this is right". */
 export interface DateReading {
   source: DateSourceKind;
+  /** What tells one reading of this source from another: the file's content hash, else the origin. */
+  origin_key: string;
   /** Portal name for a listing, file label for a document, empty when unknown. */
   origin: string;
   closing_date: string | null;
