@@ -15,9 +15,9 @@
     "tests/api/qualify-routes.test.ts",
     "tests/ui/qualify.test.tsx"
   ],
-  "state": "working",
+  "state": "waiting",
   "startedAt": "2026-12-24T23:29:30Z",
-  "heartbeatAt": "2026-12-24T23:29:30Z",
+  "heartbeatAt": "2026-12-25T00:04:29Z",
   "link": "",
   "takenOverFrom": null
 }
