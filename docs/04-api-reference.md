@@ -627,6 +627,14 @@ The operator checked the page and accepts it: lowers the "Layout changed?" alarm
 
 The page saved when the alarm was raised, as a plain-text download only (`text/plain`, `Content-Disposition: attachment`, `nosniff`): it is a portal's own HTML and is never rendered in the app. `404` when the portal has no saved page.
 
+### `GET /api/dates-to-check`
+
+UP-6: `{ items }`, the active profile`s open tenders whose closing date is missing (`problem: "no_date"`) or disputed (`"sources_differ"`), followed tenders first. Each item: `tenderId`, `title`, `organization`, `portalName`, `pipelineStatus`, `closingDate`, `problem`, `readings`.
+
+### `GET /api/dates-to-check/:id` & `POST /api/dates-to-check/:id/confirm`
+
+One tender`s `{ readings, problem }`, and the operator`s "this date is right" (`{ success: true }`). 404 for an unknown tender.
+
 ### `GET /api/clients`
 
 The client list (EX-4a). First call adds any client that was ever tracked, submitted or dropped after tracking (names only), and pre-fills unconfirmed portal sources from where each client's tenders were found.

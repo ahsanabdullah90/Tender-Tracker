@@ -326,6 +326,7 @@ export async function extractAndApplyCachedDossiers(params: {
   const { tender, dossiers, stopOnFirstResult, replaceDescription, catchErrors, warnPrefix } = params;
   let dossiersRenamed = false;
   let firstResult: DocumentExtractionResult | null = null;
+  let firstDoc: CachedDossier | null = null;
   let appliedAny = false;
 
   const orderedIndices = dossiers
@@ -371,6 +372,7 @@ export async function extractAndApplyCachedDossiers(params: {
 
       if (stopOnFirstResult) {
         firstResult = docResult;
+        firstDoc = doc;
         break;
       }
 
@@ -378,7 +380,10 @@ export async function extractAndApplyCachedDossiers(params: {
         updateTenderFields(tender.id, { cached_dossiers: dossiers });
         dossiersRenamed = false;
       }
-      const applied = applyDocumentResultToTender(getTenderById(tender.id) || tender, docResult);
+      const applied = applyDocumentResultToTender(getTenderById(tender.id) || tender, docResult, {
+        label: doc.label,
+        fileKey: doc.sha256
+      });
       appliedAny = true;
       if (applied === 'expired') {
         return { expired: true, appliedAny: true };
@@ -396,7 +401,9 @@ export async function extractAndApplyCachedDossiers(params: {
 
   if (firstResult) {
     const applied = applyDocumentResultToTender(getTenderById(tender.id) || tender, firstResult, {
-      replaceDescription
+      replaceDescription,
+      label: firstDoc?.label,
+      fileKey: firstDoc?.sha256
     });
     return { expired: applied === 'expired', appliedAny: true };
   }

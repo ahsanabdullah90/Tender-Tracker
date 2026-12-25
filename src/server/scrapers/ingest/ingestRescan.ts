@@ -24,6 +24,7 @@ import {
   isDetailPageDiscoveryUrl,
   JOB_PRIORITY
 } from '../../db/repositories/ingestJobsRepo.js';
+import { recordDateReading } from '../../db/repositories/dateReadingsRepo.js';
 import { deriveDossierLabel } from '../../services/dossierManager.js';
 import { UPFRONT_MAX_DOCS } from '../../services/ingestBudget.js';
 import { asErrorLike } from '../../../shared/errors.js';
@@ -186,6 +187,9 @@ export function applyRescanToExistingTender(
     }
   }
 
+  if (opts.trustListingDeadline) {
+    recordDateReading(existing.id, 'html_row', portal.name, normalizeExtractedDate(item.closingDate ?? null));
+  }
   let corrigendumDetected = opts.trustListingDeadline ? applyRescannedDeadline(existing, item.closingDate) : false;
   if (item.isCorrigendum && !existing.has_corrigendum) {
     recordScopeCorrigendum(existing.id, item.title || 'Corrigendum / Addendum detected');

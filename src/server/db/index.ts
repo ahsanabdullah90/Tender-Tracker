@@ -46,6 +46,7 @@ export * from './repositories/profileAdminRepo.js';
 export * from './repositories/vaultCardMergeRepo.js';
 export * from './repositories/firmProjectsRepo.js';
 export * from './repositories/firmFactsRepo.js';
+export * from './repositories/dateReadingsRepo.js';
 export * from './repositories/profileRulesRepo.js';
 export * from './repositories/contentBlocksRepo.js';
 export * from './repositories/proposalsRepo.js';
