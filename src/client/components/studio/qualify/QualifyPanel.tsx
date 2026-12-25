@@ -54,6 +54,9 @@ export function QualifyPanel({
 
   const totals = report?.totals;
   const empty = report !== null && report.conditions.length === 0 && report.criteria.length === 0;
+  // A pass that leans on nearly all the judged marks is advised against, like Skip.
+  const need = report?.needs_judged;
+  const thin = need?.thin === true;
   const toggle = () => {
     // The matrix below may have changed since the page was last worked out.
     if (!open) void load();
@@ -78,9 +81,9 @@ export function QualifyPanel({
             Can we bid?
           </button>
           {report && !empty && (
-            <Chip tone={VERDICT_TONES[report.verdict]}>
-              {report.needs_judged
-                ? `Can pass: needs ${report.needs_judged.needed} of ${report.needs_judged.of} judged marks`
+            <Chip tone={thin ? 'danger' : VERDICT_TONES[report.verdict]}>
+              {need
+                ? `Can pass${thin ? ', very thin' : ''}: needs ${need.needed} of ${need.of} judged marks`
                 : VERDICT_LABELS[report.verdict]}
             </Chip>
           )}
@@ -187,7 +190,7 @@ export function QualifyPanel({
         </div>
       )}
 
-      {report && !empty && (report.verdict === 'skip' || report.verdict === 'partner') && (
+      {report && !empty && (thin || report.verdict === 'skip' || report.verdict === 'partner') && (
         <QualifyDrop tender={tender} onDropped={() => onTenderUpdated?.({ ...tender, pipeline_status: 'Passed' })} />
       )}
     </Panel>

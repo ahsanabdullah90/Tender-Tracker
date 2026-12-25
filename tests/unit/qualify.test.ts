@@ -337,6 +337,25 @@ describe('qualify report (EX-1b)', () => {
       )
     );
     expect(report.verdict).toBe('can_pass');
-    expect(report.needs_judged).toEqual({ needed: 65, of: 95 });
+    expect(report.needs_judged).toEqual({ needed: 65, of: 95, thin: false });
+  });
+
+  it('calls a pass very thin, and advises against it, above 80% of the judged marks', () => {
+    // 5 marks are proven, so the pass mark less 5 has to come from 100 judged marks.
+    const report = (pass: number) =>
+      buildQualifyReport(
+        input(
+          [
+            condition('Firm in business for at least 5 years'),
+            years(),
+            judged('Approach and methodology', 100),
+            row({ text: `Pass mark ${pass} marks`, kind: 'requirement', points: null })
+          ],
+          { facts: [fact({})] }
+        )
+      );
+    expect(report(85).needs_judged).toEqual({ needed: 80, of: 100, thin: false });
+    expect(report(86).needs_judged).toEqual({ needed: 81, of: 100, thin: true });
+    expect(report(86).reasons.join(' ')).toContain('bidding is not advised');
   });
 });

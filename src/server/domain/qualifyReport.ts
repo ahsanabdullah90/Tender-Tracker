@@ -283,10 +283,11 @@ function recommend(
       reasons.push(`Pass mark ${pass.marks}: ${totals.strict} marks are proven.`);
     } else if (needed > 0 && allMet && needed <= totals.judged) {
       // Every condition is met, so what is left is how well the judged parts are written.
-      judgedNeed = { needed, of: totals.judged };
+      judgedNeed = { needed, of: totals.judged, thin: needed > totals.judged * HIGH_SHARE };
       reasons.push(
         `Pass mark ${pass.marks}: ${totals.strict} marks are proven, so ${needed} of the ${totals.judged} judged marks are needed.`
       );
+      if (judgedNeed.thin) reasons.push('That is very thin, so bidding is not advised.');
     } else if (totals.accepted + open < pass.marks) {
       against.add(partnerCanAdd ? 'partner' : 'skip');
       reasons.push(

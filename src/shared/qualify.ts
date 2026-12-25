@@ -110,8 +110,8 @@ export interface QualifyReport {
   price_lines: number;
   verdict: QualifyVerdict;
   reasons: string[];
-  /** With `can_pass`: the judged marks still needed, out of how many. */
-  needs_judged: { needed: number; of: number } | null;
+  /** With `can_pass`: the judged marks still needed, out of how many. Thin (over 80%) advises against bidding. */
+  needs_judged: { needed: number; of: number; thin: boolean } | null;
   /** Faults in the RFP's bands, worth a pre-bid question. */
   questions: string[];
   /** Lines only an earlier reading of the RFP had; they are not counted. */
