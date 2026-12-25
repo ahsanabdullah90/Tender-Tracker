@@ -1,0 +1,16 @@
+{
+  "id": "2026-12-25-0045-claude-merge-lock-for-ex-1c",
+  "agent": "Claude",
+  "agentName": "Claude",
+  "task": "merge lock for EX-1c",
+  "branch": "merge-lock",
+  "worktree": ".worktrees/merge-lock",
+  "areas": [
+    "main-merge"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-25T00:45:15Z",
+  "heartbeatAt": "2026-12-25T00:45:15Z",
+  "link": "",
+  "takenOverFrom": null
+}

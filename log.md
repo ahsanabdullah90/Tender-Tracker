@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-25T00:45:17Z claim Claude `2026-12-25-0045-claude-merge-lock-for-ex-1c`: merge lock for EX-1c (branch merge-lock) [main-merge]
 - 2026-12-25T00:37:52Z claim Claude `2026-12-25-0037-claude-ex-1c-form-cells-state-register`: EX-1c form cells state register facts (branch w1/ex-1c) [src/server/services/proposal/proposalFormTables.ts, src/server/services/proposalGenerator.ts, src/server/domain/factRegister.ts, tests/unit/proposal-fact-cells.test.ts]
 - 2026-12-25T00:35:13Z release Claude `2026-12-25-0027-claude-merging-ex-1b`: merging EX-1b (branch merge-lock)
 - 2026-12-25T00:34:58Z release Claude `2026-12-24-2329-claude-ex-1b-qualify-page-checks-bands`: EX-1b: qualify page (checks, bands, two totals, recommendation) (branch w3/ex-1b) (merged into main)
