@@ -1,0 +1,24 @@
+{
+  "id": "2026-12-26-0639-antigravity-repo-hygiene-cleanup-ci-audit-kn",
+  "agent": "Antigravity",
+  "agentName": "Antigravity",
+  "task": "Repo hygiene cleanup (CI audit, knip exports, docs/plans archive, script & asset prune)",
+  "branch": "cleanup/repo-hygiene",
+  "worktree": ".worktrees/cleanup-repo-hygiene",
+  "areas": [
+    "package.json",
+    "package-lock.json",
+    "knip.json",
+    "STATUS.md",
+    "docs",
+    "scripts",
+    "src",
+    "public/brand",
+    ".agents"
+  ],
+  "state": "working",
+  "startedAt": "2026-12-26T06:39:24Z",
+  "heartbeatAt": "2026-12-26T06:39:24Z",
+  "link": "",
+  "takenOverFrom": null
+}

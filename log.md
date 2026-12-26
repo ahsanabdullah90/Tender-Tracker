@@ -2,6 +2,7 @@
 
 Newest first.
 
+- 2026-12-26T06:39:26Z claim Antigravity `2026-12-26-0639-antigravity-repo-hygiene-cleanup-ci-audit-kn`: Repo hygiene cleanup (CI audit, knip exports, docs/plans archive, script & asset prune) (branch cleanup/repo-hygiene) [package.json, package-lock.json, knip.json, STATUS.md, docs, scripts, src, public/brand, .agents]
 - 2026-12-25T05:58:55Z release Claude `2026-12-25-0558-claude-merging-ep-2-docs`: merging EP-2 docs (branch merge-lock)
 - 2026-12-25T05:58:48Z release Claude `2026-12-25-0552-claude-ep-2-re-fetch-record-the-result`: EP-2 re-fetch: record the result in the docs (branch w3/ep2-refetch) (merged into main)
 - 2026-12-25T05:58:37Z claim Claude `2026-12-25-0558-claude-merging-ep-2-docs`: merging EP-2 docs (branch merge-lock) [main-merge]
